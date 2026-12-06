@@ -5,7 +5,11 @@ import { CONTROL_NAMES, type ControlName, type Mapping } from './input.ts';
 import { CONTROLLER_TYPES, type ControllerType } from './profile.ts';
 
 export const TELEMETRY_VERSION = 1;
-export const LIMITS = { events: 50, name: 40, id: 200, text: 64, bytes: 32 * 1024 };
+export const LIMITS = { events: 50, name: 40, id: 200, text: 64, message: 500, bytes: 32 * 1024 };
+
+/** warning: worked around; error: a feature broke; fatal: the game cannot be played. */
+export const ERROR_LEVELS = ['warning', 'error', 'fatal'] as const;
+export type ErrorLevel = typeof ERROR_LEVELS[number];
 
 /** Which raw channel drives each control, and which way. Ranges are per unit, so not sent. */
 export type Layout = Partial<Record<ControlName, { channel: number; sign: 1 | -1 }>>;
@@ -22,6 +26,12 @@ export type TelemetryEvent =
   | {
     type: 'session_start'; at: number;
     aircraft: string; mode: FlightMode; locale: string; touch: boolean;
+  }
+  | {
+    // code is a stable id (e.g. shader_compile); source says where (e.g. the shader name).
+    // browser is a summary like "Firefox 146 Android", never the user agent.
+    type: 'error'; at: number; level: ErrorLevel; code: string; message: string;
+    source?: string; browser?: string; gpu?: string;
   };
 
 export interface TelemetryBatch {
@@ -77,6 +87,10 @@ function validEvent(e: unknown): e is TelemetryEvent {
     case 'session_start':
       return str(e.aircraft, LIMITS.text) && FLIGHT_MODES.includes(e.mode as FlightMode)
         && str(e.locale, LIMITS.text) && typeof e.touch === 'boolean';
+    case 'error':
+      return ERROR_LEVELS.includes(e.level as ErrorLevel) && str(e.code, LIMITS.text)
+        && str(e.message, LIMITS.message) && optStr(e.source, LIMITS.text)
+        && optStr(e.browser, LIMITS.text) && optStr(e.gpu, LIMITS.id);
     default:
       return false;
   }
@@ -106,6 +120,7 @@ const FIELDS: Record<TelemetryEvent['type'], string[]> = {
   controller_seen: ['type', 'at', 'key', 'id', 'vendorId', 'productId', 'detectedType', 'relay'],
   controller_saved: ['type', 'at', 'key', 'controllerType', 'name', 'layout'],
   session_start: ['type', 'at', 'aircraft', 'mode', 'locale', 'touch'],
+  error: ['type', 'at', 'level', 'code', 'message', 'source', 'browser', 'gpu'],
 };
 function pickKnown(e: TelemetryEvent): TelemetryEvent {
   const src = e as unknown as Obj;

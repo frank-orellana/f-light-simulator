@@ -1,7 +1,8 @@
 # f-light server
 
-Cloudflare Worker + D1. For now it only receives anonymous usage telemetry
-(`POST /v1/events`, `GET /v1/health`).
+Cloudflare Worker + D1. For now it only receives anonymous usage telemetry and client
+error reports (`POST /v1/events`, `GET /v1/health`). Error reports (`type: 'error'`) go to
+the `errors` table, everything else to `events`.
 
 ## Layout (kept portable)
 - `src/app.ts`: routes (Hono). Runs on Workers today and on Node unchanged.
@@ -55,10 +56,21 @@ Add `--remote` to query production instead of the local database.
       FROM events WHERE type = 'controller_saved' AND layout IS NOT NULL
       GROUP BY 1, 2 ORDER BY installs DESC"
 
+    # Errors by level and code, newest version first
+    pnpm exec wrangler d1 execute f-light --local --command "
+      SELECT app_version, level, code, COUNT(DISTINCT install_id) AS installs,
+             json_extract(payload, '$.browser') AS browser
+      FROM errors GROUP BY 1, 2, 3, 5 ORDER BY app_version DESC, installs DESC"
+
+    # Latest fatal errors with details
+    pnpm exec wrangler d1 execute f-light --local --command "
+      SELECT received_at, code, message, payload FROM errors
+      WHERE level = 'fatal' ORDER BY received_at DESC LIMIT 20"
+
 ## Deploy (first time)
     pnpm exec wrangler login
     pnpm exec wrangler d1 create f-light          # put the printed id in wrangler.jsonc
-    pnpm exec wrangler d1 migrations apply f-light --remote
+    pnpm exec wrangler d1 migrations apply f-light --remote   # again after adding a migration
     # set ALLOWED_ORIGINS in wrangler.jsonc to the web app's origin(s)
     pnpm exec wrangler deploy
 
@@ -79,4 +91,5 @@ with each batch sent. Batches go out every 5 s instead of 30 s.
 
 ## Privacy
 No IP address or user agent is stored, and request bodies are not logged (the IP is only
-the rate limiter's in-memory key). Events are deleted after 180 days by the daily cron. Players can turn telemetry off in the menu.
+the rate limiter's in-memory key). Error reports carry only a coarse browser summary
+(e.g. "Firefox 146 Android") and the WebGL renderer name. Events and errors are deleted after 180 days by the daily cron. Players can turn telemetry off in the menu.

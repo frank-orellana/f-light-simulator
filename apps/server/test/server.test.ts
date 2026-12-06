@@ -69,6 +69,23 @@ test('D1 store: real SQL against SQLite', async () => {
   assert.equal(await store.countSince(installId, 0), 0);
 });
 
+test('D1 store: errors go to their own table and count toward the rate limit', async () => {
+  const db = sqliteD1();
+  const store = d1EventStore(db);
+  const app = createApp({ store, allowedOrigins: [ORIGIN], now: () => 5000 });
+  assert.equal((await post(app, body([seen, {
+    type: 'error', at: 4, level: 'fatal', code: 'shader_compile', message: 'syntax error',
+    source: 'default', browser: 'Firefox 146 Windows',
+  }]))).status, 204);
+
+  assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM events').get()!.n, 1);
+  const row = db.raw.prepare('SELECT level, code, message, payload FROM errors').get()!;
+  assert.deepEqual([row.level, row.code, row.message], ['fatal', 'shader_compile', 'syntax error']);
+  assert.equal(JSON.parse(String(row.payload)).browser, 'Firefox 146 Windows');
+  assert.equal(await store.countSince(installId, 0), 2);
+  assert.equal(await store.deleteOlderThan(6000), 2);
+});
+
 test('platform rate limit blocks events before storing, not health', async () => {
   const store = memoryStore();
   const checked: string[] = [];

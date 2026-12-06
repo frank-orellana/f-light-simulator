@@ -18,7 +18,9 @@ Routes in `apps/server/src/app.ts` take an `EventStore`; only `index.ts` and
 In dev, the web app calls `/api/*`, which Vite proxies to `wrangler dev` on :8787.
 **Telemetry** (`POST /v1/events`): anonymous, opt-out in the menu, install id is a random
 UUID per browser. Events: `controller_seen`, `controller_saved` (type, name, channel
-layout), `session_start`. See apps/server/README.md for queries and deploying.
+layout), `session_start`, and `error` (level warning/error/fatal, code, message, coarse
+browser and GPU), which the server stores in its own `errors` table. Report errors with
+`reportError()` in `apps/web/src/platform/telemetry.ts`. See apps/server/README.md for queries and deploying.
 
 ## Seams for later features (not built yet)
 - **Multiplayer:** `Simulation` holds aircraft by id, takes controls per id, has no browser

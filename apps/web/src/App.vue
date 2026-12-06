@@ -10,8 +10,8 @@ import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } 
 import { localProfileStore as store } from './platform/localProfileStore';
 import { createKeyboard } from './platform/keyboard';
 import { prefersTouch } from './platform/device';
-import { setTelemetryEnabled, track } from './platform/telemetry';
-import { startRenderer, type Renderer, type View } from './render/scene';
+import { reportError, setTelemetryEnabled, track } from './platform/telemetry';
+import { startRenderer, type Renderer, type ShaderFailure, type View } from './render/scene';
 import { i18n, languages, setLanguage, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import { defaultControllerName } from './ui/controllerName';
@@ -33,6 +33,7 @@ const device = shallowRef<{ index: number; info: ControllerInfo } | null>(null);
 const calibrating = ref(false);
 const loaded = ref(false);
 const flying = ref(false); // false while the start screen is up
+const graphicsFailed = ref(false);
 // Mode 2 layout: left = throttle/rudder, right = elevator/aileron
 const sticks = reactive({ left: { x: 0, y: -1 }, right: { x: 0, y: 0 } });
 
@@ -56,6 +57,9 @@ function reset() {
   sticks.left = { x: 0, y: -1 };
   sticks.right = { x: 0, y: 0 };
 }
+/** Reload bypassing the cache: Firefox honours the non-standard flag, others ignore it. */
+const reloadPage = () => (location as Location & { reload(force?: boolean): void }).reload(true);
+
 const toggleView = () => { view.value = view.value === 'rc' ? 'cockpit' : 'rc'; };
 
 function saveCalibration(controller: ControllerProfile) {
@@ -147,6 +151,13 @@ function frame(elapsed: number) {
 }
 
 let renderer: Renderer | undefined;
+
+/** Nothing can be drawn: often a stale cached copy that served HTML as shader code. */
+function graphicsFailure({ shader, errors, gpu }: ShaderFailure) {
+  graphicsFailed.value = true;
+  reportError({ level: 'fatal', code: 'shader_compile', message: errors, source: shader, gpu });
+}
+
 onMounted(async () => {
   profile.value = await store.load();
   setLanguage(profile.value.language);
@@ -156,7 +167,7 @@ onMounted(async () => {
     if (code === 'KeyR') reset();
     if (code === 'KeyV') toggleView();
   });
-  renderer = startRenderer(canvas.value!, frame, () => view.value);
+  renderer = startRenderer(canvas.value!, frame, () => view.value, graphicsFailure);
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
 });
 onBeforeUnmount(() => {
@@ -167,6 +178,11 @@ onBeforeUnmount(() => {
 
 <template>
   <canvas ref="canvas" />
+
+  <div v-if="graphicsFailed" class="graphics-error" role="alert">
+    <p>{{ t.graphicsError }}</p>
+    <button @click="reloadPage">{{ t.reload }}</button>
+  </div>
 
   <StartMenu v-if="loaded && !flying" :initial="profile.flight" @fly="fly" />
 
@@ -243,4 +259,11 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   display: flex; justify-content: space-between; pointer-events: none;
 }
 .touch > * { pointer-events: auto; }
+.graphics-error {
+  position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 12px; padding: 24px;
+  background: #000c; color: #fff; font: 15px/1.5 system-ui, sans-serif; text-align: center;
+}
+.graphics-error p { max-width: 420px; margin: 0; }
+.graphics-error button { min-height: 40px; padding: 0 20px; font-size: 15px; }
 </style>

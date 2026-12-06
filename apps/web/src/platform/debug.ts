@@ -7,3 +7,8 @@ const STYLE = 'color:#6cf;font-weight:bold';
 export function debugLog(...args: unknown[]) {
   if (debug) console.log('%c[f-light]', STYLE, ...args);
 }
+
+/** console.error with an [f-light] tag, always on: these are real failures. */
+export function errorLog(...args: unknown[]) {
+  console.error('%c[f-light]', STYLE, ...args);
+}

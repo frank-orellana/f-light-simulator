@@ -12,18 +12,34 @@ import type { AircraftState } from '@f-light/core/flightModel';
 
 export type View = 'rc' | 'cockpit';
 
+/** A shader that failed to compile, with what is needed to debug it. */
+export interface ShaderFailure { shader: string; errors: string; gpu: string }
+
 export interface Renderer {
   setAircraft(look: AirplaneLook): void;
   stop(): void;
 }
 
-/** Draws one aircraft. onFrame advances the simulation and returns what to draw. */
+/**
+ * Draws one aircraft. onFrame advances the simulation and returns what to draw.
+ * onError runs when a shader fails to compile, e.g. a stale cached copy served HTML.
+ */
 export function startRenderer(
   canvas: HTMLCanvasElement,
   onFrame: (elapsed: number) => AircraftState,
   getView: () => View,
+  onError: (failure: ShaderFailure) => void,
 ): Renderer {
   const engine = new Engine(canvas, true);
+  // Fires only once every fallback of an effect has failed.
+  engine.onEffectErrorObservable.add(({ effect, errors }) => {
+    const { name } = effect;
+    onError({
+      shader: typeof name === 'string' ? name : String(name.vertex ?? name.spectorName ?? 'custom'),
+      errors,
+      gpu: engine.getGlInfo().renderer,
+    });
+  });
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.55, 0.72, 0.92, 1);
   new HemisphericLight('sun', new Vector3(0.3, 1, -0.2), scene);

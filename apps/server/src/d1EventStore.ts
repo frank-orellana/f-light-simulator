@@ -15,25 +15,37 @@ export interface D1Like {
 
 const INSERT = `INSERT INTO events (received_at, install_id, app_version, type, controller_key, payload)
   VALUES (?, ?, ?, ?, ?, ?)`;
+const INSERT_ERROR = `INSERT INTO errors (received_at, install_id, app_version, level, code, message, payload)
+  VALUES (?, ?, ?, ?, ?, ?, ?)`;
 
 export function d1EventStore(db: D1Like): EventStore {
   return {
     async insert(batch: TelemetryBatch, receivedAt: number) {
       // One statement per event in a single batch (D1 caps bound parameters per query).
-      await db.batch(batch.events.map((e) => db.prepare(INSERT).bind(
-        receivedAt, batch.installId, batch.appVersion, e.type,
-        'key' in e ? e.key : null, JSON.stringify(e),
-      )));
+      // Error reports go to their own table.
+      await db.batch(batch.events.map((e) => (e.type === 'error'
+        ? db.prepare(INSERT_ERROR).bind(
+          receivedAt, batch.installId, batch.appVersion, e.level, e.code, e.message, JSON.stringify(e),
+        )
+        : db.prepare(INSERT).bind(
+          receivedAt, batch.installId, batch.appVersion, e.type,
+          'key' in e ? e.key : null, JSON.stringify(e),
+        ))));
     },
     async countSince(installId, since) {
-      const row = await db.prepare(
-        'SELECT COUNT(*) AS n FROM events WHERE install_id = ? AND received_at >= ?',
+      // Errors count too, so a crash loop cannot flood the database.
+      const row = await db.prepare(`SELECT
+        (SELECT COUNT(*) FROM events WHERE install_id = ?1 AND received_at >= ?2)
+        + (SELECT COUNT(*) FROM errors WHERE install_id = ?1 AND received_at >= ?2) AS n`,
       ).bind(installId, since).first<{ n: number }>();
       return row?.n ?? 0;
     },
     async deleteOlderThan(before) {
-      const r = await db.prepare('DELETE FROM events WHERE received_at < ?').bind(before).run();
-      return r.meta.changes;
+      const [events, errors] = await db.batch([
+        db.prepare('DELETE FROM events WHERE received_at < ?').bind(before),
+        db.prepare('DELETE FROM errors WHERE received_at < ?').bind(before),
+      ]) as { meta: { changes: number } }[];
+      return events.meta.changes + errors.meta.changes;
     },
   };
 }

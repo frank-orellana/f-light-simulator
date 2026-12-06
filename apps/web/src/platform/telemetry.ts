@@ -1,7 +1,7 @@
 import {
-  LIMITS, TELEMETRY_VERSION, type TelemetryBatch, type TelemetryEvent,
+  LIMITS, TELEMETRY_VERSION, type ErrorLevel, type TelemetryBatch, type TelemetryEvent,
 } from '@f-light/core/telemetry';
-import { debug, debugLog } from './debug';
+import { debug, debugLog, errorLog } from './debug';
 
 // Anonymous usage telemetry. A no-op without VITE_API_URL or when the player opts out.
 // Events are queued and sent every 30 s and when the page is hidden, with sendBeacon
@@ -80,6 +80,12 @@ export function track(event: NewEvent) {
   const e = { ...event, at: Date.now() } as TelemetryEvent;
   if (e.type === 'controller_saved') e.name = clip(e.name, LIMITS.name);
   if (e.type === 'controller_seen') e.id = clip(e.id, LIMITS.id)!;
+  if (e.type === 'error') {
+    e.code = clip(e.code, LIMITS.text)!;
+    e.message = clip(e.message.trim(), LIMITS.message) || '(no message)';
+    e.source = clip(e.source, LIMITS.text);
+    e.gpu = clip(e.gpu, LIMITS.id);
+  }
   if (!enabled) {
     debugLog(`telemetry: ${e.type} (not sent: telemetry off)`, e);
     return;
@@ -96,4 +102,40 @@ export function track(event: NewEvent) {
   }
   queue.push(e);
   debugLog(`telemetry: ${e.type} (queued)`, e);
+}
+
+/** Coarse browser and OS, e.g. "Firefox 146 Android". The full user agent is never sent. */
+function browserSummary() {
+  const ua = navigator.userAgent;
+  const browsers: [RegExp, string][] = [
+    [/Edg\/(\d+)/, 'Edge'], [/OPR\/(\d+)/, 'Opera'], [/(?:Firefox|FxiOS)\/(\d+)/, 'Firefox'],
+    [/(?:Chrome|CriOS)\/(\d+)/, 'Chrome'], [/Version\/(\d+)/, 'Safari'], // checked last: Chrome and Firefox are matched first
+  ];
+  const systems: [RegExp, string][] = [
+    [/Android/, 'Android'], [/iPhone|iPad/, 'iOS'], [/CrOS/, 'ChromeOS'], [/Windows/, 'Windows'],
+    [/Mac OS X/, 'macOS'], [/Linux/, 'Linux'],
+  ];
+  let browser = 'Other';
+  for (const [re, name] of browsers) {
+    const m = re.exec(ua);
+    if (m) { browser = `${name} ${m[1]}`; break; }
+  }
+  const os = systems.find(([re]) => re.test(ua))?.[1] ?? 'Other';
+  return `${browser} ${os}`;
+}
+
+const reported = new Set<string>();
+
+/**
+ * Logs an error to the console and, with telemetry on, reports it once per page load
+ * (per level, code and source), so a failure repeated every frame sends one report.
+ */
+export function reportError(error: {
+  level: ErrorLevel; code: string; message: string; source?: string; gpu?: string;
+}) {
+  errorLog(`${error.level}: ${error.code}`, error);
+  const once = `${error.level}|${error.code}|${error.source ?? ''}`;
+  if (reported.has(once)) return;
+  reported.add(once);
+  track({ type: 'error', ...error, browser: browserSummary() });
 }

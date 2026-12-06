@@ -38,6 +38,17 @@ test('accepts a valid batch and strips unknown fields', () => {
   });
 });
 
+test('accepts error reports with a level', () => {
+  const error = {
+    type: 'error', at: 4, level: 'fatal', code: 'shader_compile', message: 'syntax error',
+    source: 'default', browser: 'Firefox 146 Android', gpu: 'Adreno (TM) 740', stack: 'x',
+  };
+  const r = validateBatch(batch([error]));
+  assert.ok(r.ok);
+  assert.equal('stack' in r.batch.events[0], false);
+  assert.equal(validateBatch(batch([{ type: 'error', at: 4, level: 'error', code: 'c', message: 'm' }])).ok, true);
+});
+
 test('rejects malformed batches', () => {
   const bad = (b: unknown) => assert.equal(validateBatch(b).ok, false);
   bad(null);
@@ -49,6 +60,10 @@ test('rejects malformed batches', () => {
   bad(batch([{ ...seen, detectedType: 'toaster' }]));
   bad(batch([{ type: 'controller_saved', at: 1, key: 'k', controllerType: 'radio', name: 'x'.repeat(41) }]));
   bad(batch([{ type: 'controller_saved', at: 1, key: 'k', controllerType: 'radio', layout: { roll: { channel: -1, sign: 1 } } }]));
+  const error = { type: 'error', at: 1, level: 'error', code: 'c', message: 'm' };
+  bad(batch([{ ...error, level: 'panic' }]));
+  bad(batch([{ ...error, message: '' }]));
+  bad(batch([{ ...error, message: 'x'.repeat(LIMITS.message + 1) }]));
 });
 
 test('telemetry is on by default and kept from saved profiles', () => {
