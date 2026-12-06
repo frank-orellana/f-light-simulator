@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d4f91"/>
+      <stop offset="1" stop-color="#9ccff2"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#71864d"/>
+      <stop offset="1" stop-color="#3a4729"/>
+    </linearGradient>
+  </defs>
+  <rect width="180" height="180" fill="url(#sky)"/>
+  <path d="M0 108L180 92V180H0Z" fill="url(#ground)"/>
+  <!-- HUD combiner glass -->
+  <path d="M62 124L67 60H113L118 124Z" fill="#bff3ff" fill-opacity=".12" stroke="#aeb8c2" stroke-opacity=".7" stroke-width="2"/>
+  <!-- HUD symbology: banked horizon, pitch ladder, flight path marker -->
+  <g fill="none" stroke="#5dff8a" stroke-width="2.5" stroke-linecap="round">
+    <path d="M66 102.4L84 100.8M96 99.7L114 98.1"/>
+    <path d="M70 80.5L84 79.3V82.3M96 78.2L110 77V80"/>
+    <circle cx="90" cy="92" r="5"/>
+    <path d="M77 92H85M95 92H103M90 87V82"/>
+  </g>
+  <!-- canopy frame -->
+  <path d="M0 0H180V72C160 32 126 16 90 16S20 32 0 72Z" fill="#1b1f24"/>
+  <path d="M0 72C20 32 54 16 90 16S160 32 180 72" fill="none" stroke="#454d57" stroke-width="3"/>
+  <!-- instrument panel -->
+  <path d="M0 130C40 119 140 119 180 130V180H0Z" fill="#262b31"/>
+  <path d="M0 130C40 119 140 119 180 130" fill="none" stroke="#3d454e" stroke-width="3"/>
+  <g fill="#0b0f12" stroke="#4b545e" stroke-width="2">
+    <rect x="16" y="137" width="46" height="36" rx="3"/>
+    <rect x="118" y="137" width="46" height="36" rx="3"/>
+    <rect x="72" y="134" width="36" height="16" rx="2"/>
+  </g>
+  <g fill="none" stroke="#5dff8a" stroke-width="2" stroke-linecap="round">
+    <circle cx="39" cy="155" r="11"/>
+    <path d="M39 155L46 148"/>
+    <path d="M124 166L133 156L141 160L150 148L158 152"/>
+    <path d="M78 142H102"/>
+  </g>
+</svg>
