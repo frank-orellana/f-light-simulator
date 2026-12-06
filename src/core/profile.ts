@@ -1,0 +1,45 @@
+import type { Mapping } from './input.ts';
+
+export type TouchMode = 'auto' | 'on' | 'off';
+
+/** Kinds of controller a calibration can be made for. Only 'radio' has a wizard so far. */
+export type ControllerType = 'radio' | 'gamepad' | 'flightstick' | 'yoke';
+export const CONTROLLER_TYPES: ControllerType[] = ['radio', 'gamepad', 'flightstick', 'yoke'];
+
+/** A saved calibration for one controller model. */
+export interface ControllerProfile {
+  type: ControllerType;
+  mapping: Mapping;
+}
+
+/** Everything that should follow a player between devices. */
+export interface Profile {
+  version: 2;
+  updatedAt: number;
+  language: string | null; // null = follow the browser
+  touch: TouchMode;
+  controllers: Record<string, ControllerProfile>; // keyed by controller id (model name)
+}
+
+/** Async on purpose: an account-sync store can replace the local one later. */
+export interface ProfileStore {
+  load(): Promise<Profile>;
+  save(profile: Profile): Promise<void>;
+}
+
+export const defaultProfile = (): Profile => ({
+  version: 2, updatedAt: 0, language: null, touch: 'auto', controllers: {},
+});
+
+/** Brings a stored profile of any known version up to date; anything else gives the default. */
+export function migrateProfile(saved: unknown): Profile {
+  const p = saved as { version?: number; mappings?: Record<string, Mapping> } | null;
+  if (p?.version === 2) return { ...defaultProfile(), ...(p as Partial<Profile>) };
+  if (p?.version === 1) {
+    const { mappings = {}, ...rest } = p;
+    const controllers = Object.fromEntries(Object.entries(mappings)
+      .map(([id, mapping]) => [id, { type: 'radio' as const, mapping }]));
+    return { ...defaultProfile(), ...rest, version: 2, controllers };
+  }
+  return defaultProfile();
+}

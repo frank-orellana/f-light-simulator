@@ -1,0 +1,175 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { readControls, readRaw, type Controls } from './core/input';
+import { SimpleTrainer } from './core/flightModel';
+import { Simulation } from './core/simulation';
+import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from './core/profile';
+import { localProfileStore as store } from './platform/localProfileStore';
+import { createKeyboard } from './platform/keyboard';
+import { prefersTouch } from './platform/device';
+import { startRenderer, type View } from './render/scene';
+import { languages, setLanguage, t } from './i18n';
+import ControllerDialog from './ui/ControllerDialog.vue';
+import FlightStatus from './ui/FlightStatus.vue';
+import { controls, raw, status } from './ui/live';
+import VirtualStick from './ui/VirtualStick.vue';
+
+const LOCAL = 'local';
+const sim = new Simulation();
+sim.add(LOCAL, new SimpleTrainer());
+
+const canvas = ref<HTMLCanvasElement>();
+const view = ref<View>('rc');
+const profile = ref<Profile>(defaultProfile());
+const menuOpen = ref(!prefersTouch());
+const deviceId = ref('');
+const calibrating = ref(false);
+// Mode 2 layout: left = throttle/rudder, right = elevator/aileron
+const sticks = reactive({ left: { x: 0, y: -1 }, right: { x: 0, y: 0 } });
+
+const mapping = computed(() => profile.value.controllers[deviceId.value]?.mapping);
+const radioActive = computed(() => !!mapping.value);
+const showTouch = computed(() => {
+  const mode = profile.value.touch;
+  return !radioActive.value && (mode === 'on' || (mode === 'auto' && prefersTouch()));
+});
+
+const save = () => void store.save(profile.value);
+
+function reset() {
+  sim.get(LOCAL).reset();
+  keyboard?.reset();
+  sticks.left = { x: 0, y: -1 };
+  sticks.right = { x: 0, y: 0 };
+}
+const toggleView = () => { view.value = view.value === 'rc' ? 'cockpit' : 'rc'; };
+
+function saveCalibration(controller: ControllerProfile) {
+  profile.value.controllers[deviceId.value] = controller;
+  calibrating.value = false;
+  save();
+  reset();
+}
+
+function changeLanguage(e: Event) {
+  profile.value.language = (e.target as HTMLSelectElement).value || null;
+  setLanguage(profile.value.language);
+  save();
+}
+function changeTouch(e: Event) {
+  profile.value.touch = (e.target as HTMLSelectElement).value as TouchMode;
+  save();
+}
+
+let keyboard: ReturnType<typeof createKeyboard> | undefined;
+
+function readInput(dt: number): Controls {
+  const pad = Array.from(navigator.getGamepads?.() ?? []).find((p) => p !== null);
+  if ((pad?.id ?? '') !== deviceId.value) {
+    deviceId.value = pad?.id ?? '';
+    calibrating.value = false;
+  }
+  raw.value = pad ? readRaw(pad) : [];
+  const keys = keyboard!.read(dt);
+
+  if (calibrating.value) return { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
+  if (mapping.value) return readControls(raw.value, mapping.value);
+  if (showTouch.value) {
+    const { left, right } = sticks;
+    return { yaw: left.x, throttle: (left.y + 1) / 2, roll: right.x, pitch: 0 - right.y };
+  }
+  return keys;
+}
+
+function frame(elapsed: number) {
+  Object.assign(controls, readInput(Math.min(elapsed, 0.1)));
+  sim.advance(elapsed, () => controls);
+  const s = sim.get(LOCAL).state;
+  status.height = s.position[1];
+  status.speed = Math.hypot(...s.velocity);
+  status.crashed = s.crashed;
+  return s;
+}
+
+let stopRenderer: (() => void) | undefined;
+onMounted(async () => {
+  profile.value = await store.load();
+  setLanguage(profile.value.language);
+  keyboard = createKeyboard((code) => {
+    if (code === 'KeyR') reset();
+    if (code === 'KeyV') toggleView();
+  });
+  stopRenderer = startRenderer(canvas.value!, frame, () => view.value);
+});
+onBeforeUnmount(() => {
+  stopRenderer?.();
+  keyboard?.dispose();
+});
+</script>
+
+<template>
+  <canvas ref="canvas" />
+
+  <section class="panel">
+    <div>
+      <button @click="menuOpen = !menuOpen">{{ t.menu }}</button>
+      <button @click="reset">{{ t.reset }}</button>
+      <button @click="toggleView">{{ t.view }}</button>
+    </div>
+    <FlightStatus />
+
+    <template v-if="menuOpen">
+      <strong>{{ t.title }}</strong>
+      <div>{{ deviceId || t.noController }}</div>
+      <div v-if="!showTouch && !radioActive">{{ t.keyboardHelp }}</div>
+      <label>{{ t.language }}
+        <select :value="profile.language ?? ''" @change="changeLanguage">
+          <option value="">{{ t.auto }}</option>
+          <option v-for="(name, code) in languages" :key="code" :value="code">{{ name }}</option>
+        </select>
+      </label>
+      <label>{{ t.touchControls }}
+        <select :value="profile.touch" @change="changeTouch">
+          <option value="auto">{{ t.auto }}</option>
+          <option value="on">{{ t.on }}</option>
+          <option value="off">{{ t.off }}</option>
+        </select>
+      </label>
+      <button :disabled="!deviceId" @click="calibrating = true">{{ t.controllerConfig }}</button>
+    </template>
+  </section>
+
+  <ControllerDialog
+    v-if="calibrating" :device-id="deviceId" :saved="profile.controllers[deviceId]"
+    @save="saveCalibration" @close="calibrating = false"
+  />
+
+  <div v-if="showTouch" class="touch">
+    <VirtualStick
+      v-bind="sticks.left" :spring-y="false" :label="`${t.controls.throttle} / ${t.controls.yaw}`"
+      @move="(x, y) => (sticks.left = { x, y })"
+    />
+    <VirtualStick
+      v-bind="sticks.right" spring-y :label="`${t.controls.pitch} / ${t.controls.roll}`"
+      @move="(x, y) => (sticks.right = { x, y })"
+    />
+  </div>
+</template>
+
+<style>
+html, body, #app { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+.panel {
+  position: fixed; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left));
+  max-width: 320px; max-height: 60vh; overflow: auto; padding: 10px; border-radius: 8px;
+  background: #000a; color: #fff; font: 13px/1.8 system-ui, sans-serif;
+}
+.panel label { display: block; }
+.panel button { margin-right: 6px; min-height: 28px; }
+.crash { color: #ff8080; font-weight: bold; }
+.touch {
+  position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 16px; right: 16px;
+  display: flex; justify-content: space-between; pointer-events: none;
+}
+.touch > * { pointer-events: auto; }
+</style>

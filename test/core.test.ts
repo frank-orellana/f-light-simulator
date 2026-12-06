@@ -1,0 +1,110 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { detectBinding, isCentred, readCentred, readThrottle, updateRanges } from '../src/core/input.ts';
+import { SimpleTrainer } from '../src/core/flightModel.ts';
+import { rotate } from '../src/core/math.ts';
+import { Simulation } from '../src/core/simulation.ts';
+import { defaultProfile, migrateProfile } from '../src/core/profile.ts';
+
+const idle = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
+const run = (m: SimpleTrainer, c: Partial<typeof idle>, seconds: number) => {
+  for (let i = 0; i < seconds * 240; i++) m.step({ ...idle, ...c }, 1 / 240);
+};
+const airborne = () => {
+  const m = new SimpleTrainer();
+  m.state.position = [0, 60, 0];
+  m.state.velocity = [0, 0, 14];
+  m.state.onGround = false;
+  return m;
+};
+
+test('finds the moved channel and its direction', () => {
+  let ranges = updateRanges([], [-1, -1, -1]);
+  ranges = updateRanges(ranges, [1, 1, 1]);
+  const b = detectBinding([0, 0, -1], [0, -0.9, -1], ranges, []);
+  assert.equal(b?.channel, 1);
+  assert.equal(b?.sign, -1);
+  assert.equal(readCentred([0, -1, -1], b!), 1);
+  assert.equal(readCentred([0, 0, -1], b!), 0);
+});
+
+test('ignores used channels and small wiggles', () => {
+  const ranges = [{ min: -1, max: 1 }, { min: -1, max: 1 }];
+  assert.equal(detectBinding([0, 0], [1, 0.2], ranges, [0]), null);
+});
+
+test('throttle runs 0..1 without a centre, either way round', () => {
+  const b = { channel: 0, rest: -1, min: -1, max: 1, sign: 1 as const };
+  assert.deepEqual([-1, 0, 1].map((v) => readThrottle([v], b)), [0, 0.5, 1]);
+  assert.equal(readThrottle([1], { ...b, rest: 1, sign: -1 }), 0);
+});
+
+test('stays parked at idle', () => {
+  const m = new SimpleTrainer();
+  run(m, {}, 5);
+  assert.ok(m.state.onGround && !m.state.crashed);
+  assert.ok(Math.abs(m.state.position[2] + 40) < 0.01);
+});
+
+test('takes off with throttle and a little up elevator', () => {
+  const m = new SimpleTrainer();
+  run(m, { throttle: 1 }, 3);
+  run(m, { throttle: 1, pitch: 0.2 }, 3);
+  assert.ok(!m.state.crashed);
+  assert.ok(m.state.position[1] > 3, `height ${m.state.position[1]}`);
+});
+
+test('stick directions: right roll, nose up, right yaw', () => {
+  const roll = airborne(); run(roll, { roll: 0.5, throttle: 0.6 }, 0.4);
+  assert.ok(rotate(roll.state.orientation, [1, 0, 0])[1] < -0.1);
+  const pitch = airborne(); run(pitch, { pitch: 0.5, throttle: 0.6 }, 0.3);
+  assert.ok(rotate(pitch.state.orientation, [0, 0, 1])[1] > 0.05);
+  const yaw = airborne(); run(yaw, { yaw: 1, throttle: 0.6 }, 0.4);
+  assert.ok(rotate(yaw.state.orientation, [0, 0, 1])[0] > 0.02);
+});
+
+test('a hard dive into the ground is a crash and numbers stay finite', () => {
+  const m = airborne();
+  m.state.position = [0, 5, 0];
+  m.state.velocity = [0, -10, 10];
+  run(m, {}, 3);
+  assert.ok(m.state.crashed);
+  assert.ok(m.state.position.every(Number.isFinite));
+});
+
+test('left inputs mirror right: roll, yaw', () => {
+  const roll = airborne(); run(roll, { roll: -0.5, throttle: 0.6 }, 0.4);
+  assert.ok(rotate(roll.state.orientation, [1, 0, 0])[1] > 0.1);
+  const yaw = airborne(); run(yaw, { yaw: -1, throttle: 0.6 }, 0.4);
+  assert.ok(rotate(yaw.state.orientation, [0, 0, 1])[0] < -0.02);
+});
+
+test('a stick resting at one end is rejected', () => {
+  const b = { channel: 0, rest: 0, min: -1, max: 1, sign: 1 as const };
+  assert.ok(isCentred(b));
+  assert.ok(!isCentred({ ...b, rest: -1 }));
+});
+
+test('simulation reports takeoff to listeners', () => {
+  const sim = new Simulation();
+  sim.add('a', new SimpleTrainer());
+  const events: string[] = [];
+  sim.on((e) => events.push(e.type));
+  for (let i = 0; i < 60; i++) sim.advance(0.1, () => ({ ...idle, throttle: 1, pitch: i > 30 ? 0.2 : 0 }));
+  assert.equal(events[0], 'takeoff');
+});
+
+test('migrates v1 mappings to radio controller profiles', () => {
+  const b = { channel: 0, rest: 0, min: -1, max: 1, sign: 1 as const };
+  const mapping = { roll: b, pitch: b, yaw: b, throttle: b };
+  const p = migrateProfile({ version: 1, updatedAt: 5, language: 'es', touch: 'on', mappings: { pad: mapping } });
+  assert.equal(p.version, 2);
+  assert.equal(p.language, 'es');
+  assert.deepEqual(p.controllers, { pad: { type: 'radio', mapping } });
+  assert.equal('mappings' in p, false);
+});
+
+test('unknown or missing profiles give the default', () => {
+  assert.deepEqual(migrateProfile(null), defaultProfile());
+  assert.deepEqual(migrateProfile({ version: 99 }), defaultProfile());
+});
