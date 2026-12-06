@@ -15,6 +15,9 @@ const SEEN_KEY = 'f-light.seen'; // controller key -> last controller_seen time
 const DAY = 24 * 60 * 60 * 1000;
 
 let enabled = false;
+// Until the profile says whether the player opted out, events wait in the queue (e.g. an
+// error while loading that profile) and are dropped if telemetry turns out to be off.
+let decided = false;
 let queue: TelemetryEvent[] = [];
 let timer: ReturnType<typeof setInterval> | undefined;
 
@@ -60,6 +63,7 @@ function flush() {
 
 export function setTelemetryEnabled(on: boolean) {
   enabled = on && !!API;
+  decided = true;
   let state = 'on';
   if (!API) state = 'off (no VITE_API_URL)';
   else if (!on) state = 'off (opted out)';
@@ -76,7 +80,7 @@ export function setTelemetryEnabled(on: boolean) {
 const clip = (s: string | undefined, max: number) => s?.slice(0, max);
 
 export function track(event: NewEvent) {
-  if (!enabled && !debug) return;
+  if (decided && !enabled && !debug) return;
   const e = { ...event, at: Date.now() } as TelemetryEvent;
   if (e.type === 'controller_saved') e.name = clip(e.name, LIMITS.name);
   if (e.type === 'controller_seen') e.id = clip(e.id, LIMITS.id)!;
@@ -86,7 +90,7 @@ export function track(event: NewEvent) {
     e.source = clip(e.source, LIMITS.text);
     e.gpu = clip(e.gpu, LIMITS.id);
   }
-  if (!enabled) {
+  if (decided && !enabled) {
     debugLog(`telemetry: ${e.type} (not sent: telemetry off)`, e);
     return;
   }
@@ -125,6 +129,7 @@ function browserSummary() {
 }
 
 const reported = new Set<string>();
+const MAX_REPORTS = 20; // per page load, in case many different errors pile up
 
 /**
  * Logs an error to the console and, with telemetry on, reports it once per page load
@@ -135,7 +140,7 @@ export function reportError(error: {
 }) {
   errorLog(`${error.level}: ${error.code}`, error);
   const once = `${error.level}|${error.code}|${error.source ?? ''}`;
-  if (reported.has(once)) return;
+  if (reported.has(once) || reported.size >= MAX_REPORTS) return;
   reported.add(once);
   track({ type: 'error', ...error, browser: browserSummary() });
 }

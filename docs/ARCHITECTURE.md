@@ -20,7 +20,9 @@ In dev, the web app calls `/api/*`, which Vite proxies to `wrangler dev` on :878
 UUID per browser. Events: `controller_seen`, `controller_saved` (type, name, channel
 layout), `session_start`, and `error` (level warning/error/fatal, code, message, coarse
 browser and GPU), which the server stores in its own `errors` table. Report errors with
-`reportError()` in `apps/web/src/platform/telemetry.ts`. See apps/server/README.md for queries and deploying.
+`reportError()` in `apps/web/src/platform/telemetry.ts`. `platform/errors.ts` reports uncaught
+errors (codes `uncaught`, `unhandled_rejection`, `vue`); others in use: `shader_compile`,
+`profile_load`, `profile_save`. See apps/server/README.md for queries and deploying.
 
 ## Seams for later features (not built yet)
 - **Multiplayer:** `Simulation` holds aircraft by id, takes controls per id, has no browser
