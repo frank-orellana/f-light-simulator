@@ -21,11 +21,28 @@ export interface FlightModel {
   step(controls: Controls, dt: number): void;
 }
 
-const MASS = 1.5, WING_AREA = 0.3, MAX_THRUST = 12, GEAR_HEIGHT = 0.18;
-const RHO = 1.225, G = 9.81, STALL = 0.26, TRIM_ALPHA = 0.025;
+const RHO = 1.225, G = 9.81, TRIM_ALPHA = 0.025;
 
-const initialState = (): AircraftState => ({
-  position: [0, GEAR_HEIGHT, -40],
+/** Tuning for SimpleTrainer. SI units; rates are full-stick body rates in rad/s. */
+export interface TrainerParams {
+  mass: number;
+  wingArea: number;
+  maxThrust: number;
+  topSpeed: number; // thrust fades to zero here
+  gearHeight: number;
+  stall: number; // angle of attack, rad
+  rollRate: number;
+  pitchRate: number;
+  yawRate: number;
+}
+
+export const DEFAULT_TRAINER: TrainerParams = {
+  mass: 1.5, wingArea: 0.3, maxThrust: 12, topSpeed: 35, gearHeight: 0.18,
+  stall: 0.26, rollRate: 3.5, pitchRate: 2.5, yawRate: 1.2,
+};
+
+const initialState = (gearHeight: number): AircraftState => ({
+  position: [0, gearHeight, -40],
   velocity: [0, 0, 0],
   orientation: [0, 0, 0, 1],
   rates: [0, 0, 0],
@@ -35,12 +52,19 @@ const initialState = (): AircraftState => ({
 
 /** PLACEHOLDER arcade-level trainer. Good enough to prove the pipeline, not realistic. */
 export class SimpleTrainer implements FlightModel {
-  state = initialState();
+  state: AircraftState;
+  private readonly p: TrainerParams;
 
-  reset() { this.state = initialState(); }
+  constructor(params: TrainerParams = DEFAULT_TRAINER) {
+    this.p = params;
+    this.state = initialState(params.gearHeight);
+  }
+
+  reset() { this.state = initialState(this.p.gearHeight); }
 
   step(c: Controls, dt: number) {
     const s = this.state;
+    const p = this.p;
     if (s.crashed) return;
 
     const q = s.orientation;
@@ -53,9 +77,9 @@ export class SimpleTrainer implements FlightModel {
     // Control authority grows with airspeed; stability pulls the nose into the airflow.
     const authority = Math.min(speed / 12, 1.2);
     const target: Vec3 = [
-      (-2.5 * c.pitch + 8 * (alpha - TRIM_ALPHA)) * authority,
-      (1.2 * c.yaw + 4 * beta) * authority,
-      -3.5 * c.roll * authority,
+      (-p.pitchRate * c.pitch + 8 * (alpha - TRIM_ALPHA)) * authority,
+      (p.yawRate * c.yaw + 4 * beta) * authority,
+      -p.rollRate * c.roll * authority,
     ];
     const lag = Math.min(1, dt * 10);
     s.rates = add(s.rates, scale(add(target, scale(s.rates, -1)), lag));
@@ -69,29 +93,30 @@ export class SimpleTrainer implements FlightModel {
 
     // Forces
     let cl = 0.3 + 4.5 * alpha;
-    if (Math.abs(alpha) > STALL) cl *= Math.max(0, 1 - (Math.abs(alpha) - STALL) * 6);
+    if (Math.abs(alpha) > p.stall) cl *= Math.max(0, 1 - (Math.abs(alpha) - p.stall) * 6);
     const cd = 0.04 + 0.07 * cl * cl + 0.8 * Math.sin(alpha) ** 2;
-    const qS = 0.5 * RHO * speed * speed * WING_AREA;
+    const qS = 0.5 * RHO * speed * speed * p.wingArea;
 
     const forward = rotate(s.orientation, [0, 0, 1]);
     const right = rotate(s.orientation, [1, 0, 0]);
     const airflow = normalize(s.velocity);
-    const thrust = MAX_THRUST * c.throttle * Math.max(0, 1 - speed / 35);
+    const thrust = p.maxThrust * c.throttle * Math.max(0, 1 - speed / p.topSpeed);
 
-    let force: Vec3 = [0, -MASS * G, 0];
+    let force: Vec3 = [0, -p.mass * G, 0];
     force = add(force, scale(forward, thrust));
     force = add(force, scale(normalize(cross(airflow, right)), qS * cl));
     force = add(force, scale(airflow, -qS * cd));
     force = add(force, scale(right, -qS * 0.8 * beta));
 
-    s.velocity = add(s.velocity, scale(force, dt / MASS));
+    s.velocity = add(s.velocity, scale(force, dt / p.mass));
     s.position = add(s.position, scale(s.velocity, dt));
     this.handleGround(c, dt);
   }
 
   private handleGround(c: Controls, dt: number) {
     const s = this.state;
-    if (s.position[1] > GEAR_HEIGHT) { s.onGround = false; return; }
+    const { gearHeight } = this.p;
+    if (s.position[1] > gearHeight) { s.onGround = false; return; }
 
     const forward = rotate(s.orientation, [0, 0, 1]);
     const up = rotate(s.orientation, [0, 1, 0]);
@@ -101,7 +126,7 @@ export class SimpleTrainer implements FlightModel {
     if (!s.onGround && (s.velocity[1] < -3 || up[1] < 0.8 || pitchUp < -0.2)) s.crashed = true;
 
     s.onGround = true;
-    s.position[1] = GEAR_HEIGHT;
+    s.position[1] = gearHeight;
     s.velocity[1] = Math.max(0, s.velocity[1]);
 
     // Wheels: level the wings, steer with rudder, grip sideways, roll with friction.

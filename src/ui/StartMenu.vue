@@ -1,0 +1,113 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import {
+  AIRCRAFT, AIRCRAFT_CATEGORIES, AVAILABLE_MODES, FLIGHT_MODES, findAircraft, isFlyable,
+  type AircraftCategory, type AircraftSpec, type FlightMode,
+} from '../core/aircraft';
+import { t } from '../i18n';
+
+export interface FlightChoice { aircraft: string; mode: FlightMode }
+
+const props = defineProps<{ initial: FlightChoice }>();
+const emit = defineEmits<{ fly: [choice: FlightChoice] }>();
+
+const category = ref<AircraftCategory>(findAircraft(props.initial.aircraft)?.category ?? 'airplane');
+const aircraft = ref<string | null>(props.initial.aircraft);
+const mode = ref<FlightMode>(props.initial.mode);
+
+const inCategory = computed(() => AIRCRAFT.filter((a) => a.category === category.value));
+const selected = computed(() => (aircraft.value ? findAircraft(aircraft.value) : undefined));
+const canFly = computed(() =>
+  !!selected.value && isFlyable(selected.value) && AVAILABLE_MODES.includes(mode.value));
+
+const text = (a: AircraftSpec) => t.aircraft[a.id as keyof typeof t.aircraft];
+
+function pickCategory(c: AircraftCategory) {
+  category.value = c;
+  if (selected.value?.category !== c) aircraft.value = inCategory.value.find(isFlyable)?.id ?? null;
+}
+function fly() {
+  if (canFly.value && aircraft.value) emit('fly', { aircraft: aircraft.value, mode: mode.value });
+}
+</script>
+
+<template>
+  <div class="start">
+    <div class="sheet">
+      <h1>{{ t.title }}</h1>
+
+      <h2>{{ t.aircraftType }}</h2>
+      <div class="tabs" role="group" :aria-label="t.aircraftType">
+        <button
+          v-for="c in AIRCRAFT_CATEGORIES" :key="c" :aria-pressed="c === category"
+          @click="pickCategory(c)"
+        >{{ t.categories[c] }}</button>
+      </div>
+
+      <h2>{{ t.aircraftLabel }}</h2>
+      <div class="cards" role="group" :aria-label="t.aircraftLabel">
+        <button
+          v-for="a in inCategory" :key="a.id" class="card" :disabled="!isFlyable(a)"
+          :aria-pressed="a.id === aircraft" @click="aircraft = a.id"
+        >
+          <span class="name">{{ text(a).name }}</span>
+          <span v-if="!isFlyable(a)" class="badge">{{ t.soon }}</span>
+          <span class="desc">{{ text(a).description }}</span>
+          <span class="specs">{{ t.specs(a.span.toFixed(2), a.mass.toFixed(1)) }}</span>
+        </button>
+      </div>
+
+      <h2>{{ t.flightMode }}</h2>
+      <div class="cards modes" role="group" :aria-label="t.flightMode">
+        <button
+          v-for="m in FLIGHT_MODES" :key="m" class="card" :disabled="!AVAILABLE_MODES.includes(m)"
+          :aria-pressed="m === mode" @click="mode = m"
+        >
+          <span class="name">{{ t.modes[m].name }}</span>
+          <span v-if="!AVAILABLE_MODES.includes(m)" class="badge">{{ t.soon }}</span>
+          <span class="desc">{{ t.modes[m].description }}</span>
+        </button>
+      </div>
+
+      <button class="fly" :disabled="!canFly" @click="fly">{{ t.fly }}</button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.start {
+  position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; overflow: auto;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  background: linear-gradient(#0b1a2ecc, #0b1a2e99);
+}
+.sheet {
+  width: min(640px, 100%); color: #fff; font: 14px/1.4 system-ui, sans-serif;
+  padding: 18px 20px; border-radius: 14px; background: #141a22e6; box-shadow: 0 12px 40px #000a;
+  box-sizing: border-box;
+}
+h1 { margin: 0 0 6px; font-size: 22px; }
+h2 { margin: 16px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #9ab; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.45; }
+.tabs { display: flex; gap: 6px; }
+.tabs button {
+  flex: 1; min-height: 38px; border-radius: 8px; border: 1px solid #fff3; background: #ffffff0d;
+}
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.card {
+  position: relative; display: flex; flex-direction: column; gap: 4px; text-align: left;
+  padding: 10px 12px; border-radius: 10px; border: 1px solid #fff3; background: #ffffff0d;
+}
+[aria-pressed='true'] { border-color: #6cf; background: #6cf2; box-shadow: inset 0 0 0 1px #6cf; }
+.name { font-weight: 600; }
+.desc { color: #ccd; font-size: 13px; }
+.specs { color: #9ab; font-size: 12px; }
+.badge {
+  position: absolute; top: 8px; right: 8px; padding: 1px 6px; border-radius: 6px;
+  font-size: 11px; background: #fff2;
+}
+.fly {
+  display: block; width: 100%; margin-top: 18px; min-height: 44px; border-radius: 10px;
+  border: 0; background: #2a8cff; font-weight: 700; font-size: 16px;
+}
+</style>

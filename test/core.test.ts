@@ -5,6 +5,7 @@ import { SimpleTrainer } from '../src/core/flightModel.ts';
 import { rotate } from '../src/core/math.ts';
 import { Simulation } from '../src/core/simulation.ts';
 import { defaultProfile, migrateProfile } from '../src/core/profile.ts';
+import { AIRCRAFT, AVAILABLE_MODES, FLIGHT_MODES, isFlyable } from '../src/core/aircraft.ts';
 
 const idle = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
 const run = (m: SimpleTrainer, c: Partial<typeof idle>, seconds: number) => {
@@ -107,4 +108,28 @@ test('migrates v1 mappings to radio controller profiles', () => {
 test('unknown or missing profiles give the default', () => {
   assert.deepEqual(migrateProfile(null), defaultProfile());
   assert.deepEqual(migrateProfile({ version: 99 }), defaultProfile());
+});
+
+test('every flyable aircraft takes off and answers the sticks the right way', () => {
+  for (const a of AIRCRAFT.filter(isFlyable)) {
+    const m = new SimpleTrainer(a.flight!.params);
+    run(m, {}, 2);
+    assert.ok(m.state.onGround && !m.state.crashed, `${a.id} parked`);
+    run(m, { throttle: 1 }, 3);
+    run(m, { throttle: 1, pitch: 0.2 }, 3);
+    assert.ok(!m.state.crashed && m.state.position[1] > 3, `${a.id} height ${m.state.position[1]}`);
+    for (const sign of [1, -1]) {
+      const roll = new SimpleTrainer(a.flight!.params);
+      Object.assign(roll.state, { position: [0, 60, 0], velocity: [0, 0, 14], onGround: false });
+      run(roll, { roll: 0.5 * sign, throttle: 0.6 }, 0.4);
+      assert.ok(rotate(roll.state.orientation, [1, 0, 0])[1] * sign < -0.1, `${a.id} roll ${sign}`);
+    }
+  }
+});
+
+test('catalogue ids are unique and the default choice is flyable', () => {
+  assert.equal(new Set(AIRCRAFT.map((a) => a.id)).size, AIRCRAFT.length);
+  const d = defaultProfile().flight;
+  assert.ok(isFlyable(AIRCRAFT.find((a) => a.id === d.aircraft)!));
+  assert.ok(AVAILABLE_MODES.includes(d.mode) && AVAILABLE_MODES.every((m) => FLIGHT_MODES.includes(m)));
 });

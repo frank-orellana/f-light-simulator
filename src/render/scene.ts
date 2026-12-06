@@ -7,16 +7,22 @@ import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { AirplaneLook } from '../core/aircraft';
 import type { AircraftState } from '../core/flightModel';
 
 export type View = 'rc' | 'cockpit';
+
+export interface Renderer {
+  setAircraft(look: AirplaneLook): void;
+  stop(): void;
+}
 
 /** Draws one aircraft. onFrame advances the simulation and returns what to draw. */
 export function startRenderer(
   canvas: HTMLCanvasElement,
   onFrame: (elapsed: number) => AircraftState,
   getView: () => View,
-) {
+): Renderer {
   const engine = new Engine(canvas, true);
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.55, 0.72, 0.92, 1);
@@ -52,17 +58,25 @@ export function startRenderer(
     box('poleR', [0.4, 3, 0.4], [15, 1.5, z], pole);
   }
 
-  // Box-built trainer, about 1.4 m span.
+  // Box-built airplane, rebuilt whenever the aircraft changes.
   const plane = new TransformNode('plane', scene);
   plane.rotationQuaternion = new Quaternion();
-  const white = paint('white', 0.95, 0.95, 0.95);
-  const red = paint('red', 0.85, 0.1, 0.1);
   const dark = paint('dark', 0.1, 0.1, 0.1);
-  box('fuselage', [0.14, 0.14, 1], [0, 0, 0], white, plane);
-  box('wing', [1.4, 0.03, 0.24], [0, 0.09, 0.08], red, plane);
-  box('tailplane', [0.5, 0.02, 0.14], [0, 0.02, -0.46], red, plane);
-  box('fin', [0.02, 0.22, 0.14], [0, 0.13, -0.46], red, plane);
-  box('gear', [0.3, 0.12, 0.05], [0, -0.12, 0.15], dark, plane);
+  function setAircraft(look: AirplaneLook) {
+    for (const child of plane.getChildMeshes()) {
+      if (child.material !== dark) child.material?.dispose();
+      child.dispose();
+    }
+    const { span, length: l, chord, wingY } = look;
+    const body = paint('fuselage', ...look.fuselage);
+    const wing = paint('wing', ...look.wing);
+    const trim = paint('trim', ...look.trim);
+    box('fuselage', [0.14, 0.14, l], [0, 0, 0], body, plane);
+    box('wing', [span, 0.03, chord], [0, wingY, 0.08 * l], wing, plane);
+    box('tailplane', [span * 0.36, 0.02, chord * 0.6], [0, 0.02, -0.46 * l], trim, plane);
+    box('fin', [0.02, 0.22, chord * 0.6], [0, 0.13, -0.46 * l], trim, plane);
+    box('gear', [0.3, 0.12, 0.05], [0, -0.12, 0.15 * l], dark, plane);
+  }
 
   const camera = new UniversalCamera('camera', new Vector3(-12, 1.7, -30), scene);
   camera.minZ = 0.05;
@@ -97,8 +111,11 @@ export function startRenderer(
 
   const resize = () => engine.resize();
   window.addEventListener('resize', resize);
-  return () => {
-    window.removeEventListener('resize', resize);
-    engine.dispose();
+  return {
+    setAircraft,
+    stop() {
+      window.removeEventListener('resize', resize);
+      engine.dispose();
+    },
   };
 }

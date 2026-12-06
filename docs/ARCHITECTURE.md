@@ -18,5 +18,9 @@
   are there for migrations and conflicts.
 - **Controller types:** `Profile.controllers` stores `{ type, mapping }` per controller id.
   Only `radio` has a calibration wizard; add others to `SUPPORTED` in `ControllerDialog.vue`.
+- **Aircraft catalogue:** `src/core/aircraft.ts` lists aircraft by category with spec,
+  flight params and box-model look; names live in the locales under `aircraft.<id>`. An entry
+  without `flight` shows as coming soon. Flight modes other than those in `AVAILABLE_MODES`
+  likewise.
 - **Aircraft:** implement `FlightModel` (JSBSim adapter next). Helicopters may need more
   than the four current controls (collective curve, switches).

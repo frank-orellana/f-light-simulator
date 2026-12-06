@@ -1,3 +1,4 @@
+import type { FlightMode } from './aircraft.ts';
 import type { Mapping } from './input.ts';
 
 export type TouchMode = 'auto' | 'on' | 'off';
@@ -19,6 +20,7 @@ export interface Profile {
   language: string | null; // null = follow the browser
   touch: TouchMode;
   controllers: Record<string, ControllerProfile>; // keyed by controller id (model name)
+  flight: { aircraft: string; mode: FlightMode }; // last choice on the start screen
 }
 
 /** Async on purpose: an account-sync store can replace the local one later. */
@@ -29,6 +31,7 @@ export interface ProfileStore {
 
 export const defaultProfile = (): Profile => ({
   version: 2, updatedAt: 0, language: null, touch: 'auto', controllers: {},
+  flight: { aircraft: 'cadet', mode: 'freeflight' },
 });
 
 /** Brings a stored profile of any known version up to date; anything else gives the default. */

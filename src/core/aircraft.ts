@@ -1,0 +1,64 @@
+import { DEFAULT_TRAINER, type TrainerParams } from './flightModel.ts';
+
+export type AircraftCategory = 'airplane' | 'helicopter' | 'drone';
+export const AIRCRAFT_CATEGORIES: AircraftCategory[] = ['airplane', 'helicopter', 'drone'];
+
+export type FlightMode = 'training' | 'freeflight' | 'race' | 'mission';
+export const FLIGHT_MODES: FlightMode[] = ['training', 'freeflight', 'race', 'mission'];
+/** Modes that are playable today; the others are listed as coming soon. */
+export const AVAILABLE_MODES: FlightMode[] = ['freeflight'];
+
+export type Rgb = [r: number, g: number, b: number];
+
+/** Box-model proportions for the renderer, in metres. wingY > 0 is a high wing. */
+export interface AirplaneLook {
+  span: number;
+  length: number;
+  chord: number;
+  wingY: number;
+  fuselage: Rgb;
+  wing: Rgb;
+  trim: Rgb;
+}
+
+/** A catalogue entry. Names and descriptions live in the locales under `aircraft.<id>`. */
+export interface AircraftSpec {
+  id: string;
+  category: AircraftCategory;
+  span: number; // m, for the spec line
+  mass: number; // kg
+  /** Missing until the aircraft has a flight model; shown as coming soon. */
+  flight?: { params: TrainerParams; look: AirplaneLook };
+}
+
+export const AIRCRAFT: AircraftSpec[] = [
+  {
+    id: 'cadet', category: 'airplane', span: 1.4, mass: 1.5,
+    flight: {
+      params: DEFAULT_TRAINER,
+      look: {
+        span: 1.4, length: 1, chord: 0.24, wingY: 0.09,
+        fuselage: [0.95, 0.95, 0.95], wing: [0.85, 0.1, 0.1], trim: [0.85, 0.1, 0.1],
+      },
+    },
+  },
+  {
+    id: 'kestrel', category: 'airplane', span: 1.6, mass: 2.2,
+    flight: {
+      // Heavier low-wing trainer: slower rates, more wing, a little more stall margin.
+      params: {
+        mass: 2.2, wingArea: 0.42, maxThrust: 17, topSpeed: 32, gearHeight: 0.2,
+        stall: 0.28, rollRate: 2.8, pitchRate: 2.2, yawRate: 1,
+      },
+      look: {
+        span: 1.6, length: 1.15, chord: 0.27, wingY: -0.05,
+        fuselage: [0.15, 0.3, 0.7], wing: [0.95, 0.8, 0.15], trim: [0.15, 0.3, 0.7],
+      },
+    },
+  },
+  { id: 'heliTrainer', category: 'helicopter', span: 0.7, mass: 0.9 },
+  { id: 'quad', category: 'drone', span: 0.25, mass: 0.6 },
+];
+
+export const findAircraft = (id: string) => AIRCRAFT.find((a) => a.id === id);
+export const isFlyable = (a: AircraftSpec) => !!a.flight;

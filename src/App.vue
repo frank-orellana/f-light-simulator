@@ -2,15 +2,17 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { readControls, readRaw, type Controls } from './core/input';
 import { SimpleTrainer } from './core/flightModel';
+import { AIRCRAFT, findAircraft, isFlyable } from './core/aircraft';
 import { Simulation } from './core/simulation';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from './core/profile';
 import { localProfileStore as store } from './platform/localProfileStore';
 import { createKeyboard } from './platform/keyboard';
 import { prefersTouch } from './platform/device';
-import { startRenderer, type View } from './render/scene';
+import { startRenderer, type Renderer, type View } from './render/scene';
 import { languages, setLanguage, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import FlightStatus from './ui/FlightStatus.vue';
+import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
 import { controls, raw, status } from './ui/live';
 import VirtualStick from './ui/VirtualStick.vue';
 
@@ -24,6 +26,8 @@ const profile = ref<Profile>(defaultProfile());
 const menuOpen = ref(!prefersTouch());
 const deviceId = ref('');
 const calibrating = ref(false);
+const loaded = ref(false);
+const flying = ref(false); // false while the start screen is up
 // Mode 2 layout: left = throttle/rudder, right = elevator/aileron
 const sticks = reactive({ left: { x: 0, y: -1 }, right: { x: 0, y: 0 } });
 
@@ -51,6 +55,20 @@ function saveCalibration(controller: ControllerProfile) {
   reset();
 }
 
+/** Puts the chosen aircraft on the runway; falls back to the first flyable one. */
+function useAircraft(id: string) {
+  const spec = [findAircraft(id), ...AIRCRAFT].find((a) => a && isFlyable(a))!;
+  sim.add(LOCAL, new SimpleTrainer(spec.flight!.params));
+  renderer?.setAircraft(spec.flight!.look);
+  reset();
+}
+function fly(choice: FlightChoice) {
+  profile.value.flight = choice;
+  save();
+  useAircraft(choice.aircraft);
+  flying.value = true;
+}
+
 function changeLanguage(e: Event) {
   profile.value.language = (e.target as HTMLSelectElement).value || null;
   setLanguage(profile.value.language);
@@ -72,7 +90,7 @@ function readInput(dt: number): Controls {
   raw.value = pad ? readRaw(pad) : [];
   const keys = keyboard!.read(dt);
 
-  if (calibrating.value) return { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
+  if (calibrating.value || !flying.value) return { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
   if (mapping.value) return readControls(raw.value, mapping.value);
   if (showTouch.value) {
     const { left, right } = sticks;
@@ -91,18 +109,20 @@ function frame(elapsed: number) {
   return s;
 }
 
-let stopRenderer: (() => void) | undefined;
+let renderer: Renderer | undefined;
 onMounted(async () => {
   profile.value = await store.load();
   setLanguage(profile.value.language);
+  loaded.value = true;
   keyboard = createKeyboard((code) => {
     if (code === 'KeyR') reset();
     if (code === 'KeyV') toggleView();
   });
-  stopRenderer = startRenderer(canvas.value!, frame, () => view.value);
+  renderer = startRenderer(canvas.value!, frame, () => view.value);
+  useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
 });
 onBeforeUnmount(() => {
-  stopRenderer?.();
+  renderer?.stop();
   keyboard?.dispose();
 });
 </script>
@@ -110,9 +130,12 @@ onBeforeUnmount(() => {
 <template>
   <canvas ref="canvas" />
 
-  <section class="panel">
+  <StartMenu v-if="loaded && !flying" :initial="profile.flight" @fly="fly" />
+
+  <section v-if="flying" class="panel">
     <div>
       <button @click="menuOpen = !menuOpen">{{ t.menu }}</button>
+      <button @click="flying = false">{{ t.changeAircraft }}</button>
       <button @click="reset">{{ t.reset }}</button>
       <button @click="toggleView">{{ t.view }}</button>
     </div>
@@ -144,7 +167,7 @@ onBeforeUnmount(() => {
     @save="saveCalibration" @close="calibrating = false"
   />
 
-  <div v-if="showTouch" class="touch">
+  <div v-if="flying && showTouch" class="touch">
     <VirtualStick
       v-bind="sticks.left" :spring-y="false" :label="`${t.controls.throttle} / ${t.controls.yaw}`"
       @move="(x, y) => (sticks.left = { x, y })"
