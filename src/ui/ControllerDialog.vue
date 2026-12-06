@@ -1,27 +1,38 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue';
+import type { ControllerInfo } from '../core/controllerInfo';
 import type { ControlName, Mapping } from '../core/input';
 import { CONTROLLER_TYPES, type ControllerProfile, type ControllerType } from '../core/profile';
 import { t } from '../i18n';
 import { raw } from './live';
+import { defaultControllerName } from './controllerName';
 import { useCalibration } from './useCalibration';
 import LiveControls from './LiveControls.vue';
 import RawChannels from './RawChannels.vue';
 import RadioAnimation, { type RadioFocus } from './RadioAnimation.vue';
 
-const props = defineProps<{ deviceId: string; saved?: ControllerProfile }>();
+const props = defineProps<{
+  deviceId: string; index: number; info: ControllerInfo; saved?: ControllerProfile;
+}>();
 const emit = defineEmits<{ save: [profile: ControllerProfile]; close: [] }>();
 
-/** Controller types that have a guided calibration. */
-const SUPPORTED: ControllerType[] = ['radio'];
 const STEPS = 6; // sweep, centre, four controls
 
 // Edits go to a draft; nothing is stored until Save.
-const type = ref<ControllerType>(props.saved?.type ?? 'radio');
-const mapping = ref<Mapping | null>(props.saved ? structuredClone(toRaw(props.saved.mapping)) : null);
+const type = ref<ControllerType>(props.saved?.type ?? props.info.type ?? 'radio');
+const name = ref(props.saved?.name ?? '');
+const saved = props.saved?.mapping;
+const mapping = ref<Mapping | null>(saved ? structuredClone(toRaw(saved)) : null);
 const dirty = ref(false);
 const phase = ref<'config' | 'guided'>('config');
-watch(type, () => { dirty.value = true; });
+watch([type, name], () => { dirty.value = true; });
+
+const placeholder = computed(() => defaultControllerName(props.info, props.index, type.value));
+const usbIds = computed(() => {
+  const { vendor, vendorId, productId, relay } = props.info;
+  const maker = relay ? t.relayedBy(relay.firmware, relay.board) : vendor;
+  return [maker, vendorId && productId && `${vendorId}:${productId}`].filter(Boolean).join(' · ');
+});
 
 const calibration = useCalibration(raw, (m) => {
   mapping.value = m;
@@ -57,7 +68,11 @@ function invert(name: ControlName) {
   dirty.value = true;
 }
 function save() {
-  if (mapping.value) emit('save', { type: type.value, mapping: structuredClone(toRaw(mapping.value)) });
+  emit('save', {
+    type: type.value,
+    name: name.value.trim() || undefined,
+    mapping: mapping.value ? structuredClone(toRaw(mapping.value)) : undefined,
+  });
 }
 function close() {
   calibration.cancel();
@@ -72,13 +87,16 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
   <div class="backdrop" @click.self="close">
     <div class="dialog" role="dialog" aria-modal="true" :aria-label="t.controllerConfig">
       <h2>{{ t.controllerConfig }}</h2>
-      <div class="device">{{ deviceId }}</div>
+      <label>{{ t.controllerName }}
+        <input v-model="name" :placeholder="placeholder" maxlength="40">
+      </label>
+      <div class="device">{{ deviceId }}<template v-if="usbIds"><br>{{ usbIds }}</template></div>
 
       <template v-if="phase === 'config'">
         <label>{{ t.controllerType }}
           <select v-model="type">
-            <option v-for="kind in CONTROLLER_TYPES" :key="kind" :value="kind" :disabled="!SUPPORTED.includes(kind)">
-              {{ SUPPORTED.includes(kind) ? t.controllerTypes[kind] : t.comingSoon(t.controllerTypes[kind]) }}
+            <option v-for="kind in CONTROLLER_TYPES" :key="kind" :value="kind">
+              {{ kind === info.type ? t.detectedType(t.controllerTypes[kind]) : t.controllerTypes[kind] }}
             </option>
           </select>
         </label>
@@ -91,16 +109,18 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
         <p v-else>{{ t.notCalibrated }}</p>
 
         <div class="actions">
-          <button :disabled="!SUPPORTED.includes(type)" @click="startGuided">{{ t.guidedCalibration }}</button>
-          <button class="primary" :disabled="!dirty || !mapping" @click="save">{{ t.save }}</button>
+          <button @click="startGuided">{{ t.guidedCalibration }}</button>
+          <button class="primary" :disabled="!dirty" @click="save">{{ t.save }}</button>
           <button @click="close">{{ t.cancel }}</button>
         </div>
       </template>
 
       <template v-else>
         <div class="progress">{{ t.guidedCalibration }} · {{ t.stepOf(step, STEPS) }}</div>
-        <RadioAnimation :focus="focus" :mapping="animMapping" />
-        <div class="hint">{{ t.modeHint }}</div>
+        <template v-if="type === 'radio'">
+          <RadioAnimation :focus="focus" :mapping="animMapping" />
+          <div class="hint">{{ t.modeHint }}</div>
+        </template>
         <p v-if="step === 1">{{ t.sweep }}</p>
         <p v-else-if="step === 2">{{ t.centre }}</p>
         <template v-else-if="current">
@@ -130,10 +150,10 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
   padding: 16px 18px; border-radius: 12px; background: #1b1e22f2; color: #fff;
   font: 14px/1.5 system-ui, sans-serif; box-shadow: 0 10px 40px #000a;
 }
-h2 { margin: 0; font-size: 17px; }
-.device { color: #aab; font-size: 12px; overflow-wrap: anywhere; margin-bottom: 10px; }
+h2 { margin: 0 0 8px; font-size: 17px; }
+.device { color: #aab; font-size: 12px; overflow-wrap: anywhere; margin: -4px 0 10px; }
 label { display: block; }
-select { display: block; width: 100%; margin-top: 4px; min-height: 30px; }
+select, input { display: block; width: 100%; margin: 4px 0 8px; min-height: 30px; box-sizing: border-box; }
 .progress { color: #6cf; font-size: 12px; }
 .hint { text-align: center; color: #aab; font-size: 12px; }
 .detected { color: #9e9; font-style: italic; }

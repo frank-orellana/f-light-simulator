@@ -6,6 +6,7 @@ import { rotate } from '../src/core/math.ts';
 import { Simulation } from '../src/core/simulation.ts';
 import { defaultProfile, migrateProfile } from '../src/core/profile.ts';
 import { AIRCRAFT, AVAILABLE_MODES, FLIGHT_MODES, isFlyable } from '../src/core/aircraft.ts';
+import { describeController, parseGamepadId } from '../src/core/controllerInfo.ts';
 
 const idle = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
 const run = (m: SimpleTrainer, c: Partial<typeof idle>, seconds: number) => {
@@ -132,4 +133,43 @@ test('catalogue ids are unique and the default choice is flyable', () => {
   const d = defaultProfile().flight;
   assert.ok(isFlyable(AIRCRAFT.find((a) => a.id === d.aircraft)!));
   assert.ok(AVAILABLE_MODES.includes(d.mode) && AVAILABLE_MODES.every((m) => FLIGHT_MODES.includes(m)));
+});
+
+test('parses gamepad ids from Chrome, Firefox and Safari', () => {
+  assert.deepEqual(parseGamepadId('Xbox 360 Controller (STANDARD GAMEPAD Vendor: 045e Product: 028e)'),
+    { name: 'Xbox 360 Controller', vendorId: '045e', productId: '028e' });
+  assert.deepEqual(parseGamepadId('45e-28e-Xbox 360 Wired Controller'),
+    { name: 'Xbox 360 Wired Controller', vendorId: '045e', productId: '028e' });
+  assert.deepEqual(parseGamepadId('Xbox 360 Controller (XInput STANDARD GAMEPAD)'), { name: 'Xbox 360 Controller' });
+  assert.deepEqual(parseGamepadId('DualSense Wireless Controller'), { name: 'DualSense Wireless Controller' });
+});
+
+test('guesses controller type and vendor', () => {
+  const pad = (id: string, mapping = '') => describeController({ id, index: 0, mapping, axes: 4, buttons: 16 });
+  const radio = pad('RadioMaster TX16S Joystick (Vendor: 1209 Product: 4f54)');
+  assert.equal(radio.type, 'radio');
+  assert.equal(radio.name, 'RadioMaster TX16S Joystick');
+  assert.equal(pad('0483-5710-Joystick').type, 'radio'); // by vendor; generic name
+  assert.equal(pad('0483-5710-Joystick').name, null);
+  assert.equal(pad('Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)', 'standard').vendor, 'Sony');
+  assert.equal(pad('T.16000M (Vendor: 044f Product: b10a)').type, 'flightstick');
+  assert.equal(pad('Saitek Pro Flight Rudder Pedals (Vendor: 06a3 Product: 0763)').type, 'yoke');
+  assert.equal(pad('Some Pad', 'standard').type, 'gamepad');
+  assert.equal(pad('Mystery Device').type, null);
+  assert.equal(pad('Generic   USB  Joystick').name, null);
+});
+
+test('recognises a radio over Bluetooth and USB by its ids', () => {
+  const pad = (id: string) => describeController({ id, index: 0, mapping: '', axes: 8, buttons: 32 });
+  const bt = pad('e502-bbab-Unknown Gamepad');
+  assert.deepEqual([bt.type, bt.name, bt.vendor], ['radio', null, 'ESP32 Bluetooth']);
+  const usb = pad('1209-4f54-Radiomaster Pocket Joystick');
+  assert.deepEqual([usb.type, usb.name, usb.vendor], ['radio', 'Radiomaster Pocket Joystick', 'EdgeTX / OpenTX']);
+});
+
+test('a radio relayed by a drone flight controller is named after the firmware', () => {
+  const info = describeController({ id: '0483-3256-Betaflight STM32F411', index: 0, mapping: '', axes: 8, buttons: 0 });
+  assert.equal(info.type, 'radio');
+  assert.equal(info.name, null);
+  assert.deepEqual(info.relay, { firmware: 'Betaflight', board: 'STM32F411' });
 });

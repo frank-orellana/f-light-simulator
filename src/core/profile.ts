@@ -10,7 +10,8 @@ export const CONTROLLER_TYPES: ControllerType[] = ['radio', 'gamepad', 'flightst
 /** A saved calibration for one controller model. */
 export interface ControllerProfile {
   type: ControllerType;
-  mapping: Mapping;
+  name?: string; // set by the player; a default is shown when missing
+  mapping?: Mapping; // missing until calibrated
 }
 
 /** Everything that should follow a player between devices. */

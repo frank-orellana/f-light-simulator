@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue';
+import { describeController, type ControllerInfo } from './core/controllerInfo';
 import { readControls, readRaw, type Controls } from './core/input';
 import { SimpleTrainer } from './core/flightModel';
 import { AIRCRAFT, findAircraft, isFlyable } from './core/aircraft';
@@ -11,6 +12,7 @@ import { prefersTouch } from './platform/device';
 import { startRenderer, type Renderer, type View } from './render/scene';
 import { languages, setLanguage, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
+import { defaultControllerName } from './ui/controllerName';
 import FlightStatus from './ui/FlightStatus.vue';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
 import { controls, raw, status } from './ui/live';
@@ -25,6 +27,7 @@ const view = ref<View>('rc');
 const profile = ref<Profile>(defaultProfile());
 const menuOpen = ref(!prefersTouch());
 const deviceId = ref('');
+const device = shallowRef<{ index: number; info: ControllerInfo } | null>(null);
 const calibrating = ref(false);
 const loaded = ref(false);
 const flying = ref(false); // false while the start screen is up
@@ -32,6 +35,11 @@ const flying = ref(false); // false while the start screen is up
 const sticks = reactive({ left: { x: 0, y: -1 }, right: { x: 0, y: 0 } });
 
 const mapping = computed(() => profile.value.controllers[deviceId.value]?.mapping);
+const deviceName = computed(() => {
+  const saved = profile.value.controllers[deviceId.value];
+  const d = device.value;
+  return saved?.name ?? (d ? defaultControllerName(d.info, d.index, saved?.type) : '');
+});
 const radioActive = computed(() => !!mapping.value);
 const showTouch = computed(() => {
   const mode = profile.value.touch;
@@ -85,6 +93,12 @@ function readInput(dt: number): Controls {
   const pad = Array.from(navigator.getGamepads?.() ?? []).find((p) => p !== null);
   if ((pad?.id ?? '') !== deviceId.value) {
     deviceId.value = pad?.id ?? '';
+    device.value = pad ? {
+      index: pad.index,
+      info: describeController({
+        id: pad.id, index: pad.index, mapping: pad.mapping, axes: pad.axes.length, buttons: pad.buttons.length,
+      }),
+    } : null;
     calibrating.value = false;
   }
   raw.value = pad ? readRaw(pad) : [];
@@ -143,7 +157,8 @@ onBeforeUnmount(() => {
 
     <template v-if="menuOpen">
       <strong>{{ t.title }}</strong>
-      <div>{{ deviceId || t.noController }}</div>
+      <div v-if="deviceId">{{ deviceName }}<div class="device-id">{{ deviceId }}</div></div>
+      <div v-else>{{ t.noController }}</div>
       <div v-if="!showTouch && !radioActive">{{ t.keyboardHelp }}</div>
       <label>{{ t.language }}
         <select :value="profile.language ?? ''" @change="changeLanguage">
@@ -163,7 +178,8 @@ onBeforeUnmount(() => {
   </section>
 
   <ControllerDialog
-    v-if="calibrating" :device-id="deviceId" :saved="profile.controllers[deviceId]"
+    v-if="calibrating && device" :device-id="deviceId" :index="device.index" :info="device.info"
+    :saved="profile.controllers[deviceId]"
     @save="saveCalibration" @close="calibrating = false"
   />
 
@@ -190,6 +206,7 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 .panel label { display: block; }
 .panel button { margin-right: 6px; min-height: 28px; }
 .crash { color: #ff8080; font-weight: bold; }
+.device-id { color: #aab; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
 .touch {
   position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 16px; right: 16px;
   display: flex; justify-content: space-between; pointer-events: none;
