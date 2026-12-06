@@ -9,6 +9,7 @@ export const FLIGHT_MODES: FlightMode[] = ['training', 'freeflight', 'race', 'mi
 export const AVAILABLE_MODES: FlightMode[] = ['freeflight'];
 
 export type Rgb = [r: number, g: number, b: number];
+export type Vec3 = [x: number, y: number, z: number];
 
 /** Box-model proportions for the renderer, in metres. wingY > 0 is a high wing. */
 export interface AirplaneLook {
@@ -19,6 +20,10 @@ export interface AirplaneLook {
   fuselage: Rgb;
   wing: Rgb;
   trim: Rgb;
+  /** Pilot's eye in the body frame (x right, y up, z forward) and the cockpit's inner width. */
+  cockpit: { eye: Vec3; width: number };
+  /** Chase camera: how far behind and how high above the aircraft. */
+  chase: { distance: number; height: number };
 }
 
 /** A catalogue entry. Names and descriptions live in the locales under `aircraft.<id>`. */
@@ -39,6 +44,9 @@ export const AIRCRAFT: AircraftSpec[] = [
       look: {
         span: 1.4, length: 1, chord: 0.24, wingY: 0.09,
         fuselage: [0.95, 0.95, 0.95], wing: [0.85, 0.1, 0.1], trim: [0.85, 0.1, 0.1],
+        // High wing: the pilot sits inside the fuselage, under the wing.
+        cockpit: { eye: [0, 0.04, 0.12], width: 0.12 },
+        chase: { distance: 5.5, height: 1.6 },
       },
     },
   },
@@ -53,6 +61,9 @@ export const AIRCRAFT: AircraftSpec[] = [
       look: {
         span: 1.6, length: 1.15, chord: 0.27, wingY: -0.05,
         fuselage: [0.15, 0.3, 0.7], wing: [0.95, 0.8, 0.15], trim: [0.15, 0.3, 0.7],
+        // Low wing: the pilot sits above the fuselage, looking over the nose.
+        cockpit: { eye: [0, 0.11, 0.1], width: 0.13 },
+        chase: { distance: 6, height: 1.75 },
       },
     },
   },

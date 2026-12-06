@@ -11,7 +11,7 @@ import { localProfileStore as store } from './platform/localProfileStore';
 import { createKeyboard } from './platform/keyboard';
 import { prefersTouch } from './platform/device';
 import { reportError, setTelemetryEnabled, track } from './platform/telemetry';
-import { startRenderer, type Renderer, type ShaderFailure, type View } from './render/scene';
+import { startRenderer, VIEWS, type Renderer, type ShaderFailure, type View } from './render/scene';
 import { i18n, languages, setLanguage, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import { defaultControllerName } from './ui/controllerName';
@@ -25,7 +25,7 @@ const sim = new Simulation();
 sim.add(LOCAL, new SimpleTrainer());
 
 const canvas = ref<HTMLCanvasElement>();
-const view = ref<View>('rc');
+const view = ref<View>('ground');
 const profile = ref<Profile>(defaultProfile());
 const menuOpen = ref(!prefersTouch());
 const deviceId = ref('');
@@ -60,7 +60,7 @@ function reset() {
 /** Reload bypassing the cache: Firefox honours the non-standard flag, others ignore it. */
 const reloadPage = () => (location as Location & { reload(force?: boolean): void }).reload(true);
 
-const toggleView = () => { view.value = view.value === 'rc' ? 'cockpit' : 'rc'; };
+const nextView = () => { view.value = VIEWS[(VIEWS.indexOf(view.value) + 1) % VIEWS.length]; };
 
 function saveCalibration(controller: ControllerProfile) {
   profile.value.controllers[deviceId.value] = controller;
@@ -165,7 +165,7 @@ onMounted(async () => {
   loaded.value = true;
   keyboard = createKeyboard((code) => {
     if (code === 'KeyR') reset();
-    if (code === 'KeyV') toggleView();
+    if (code === 'KeyV') nextView();
   });
   renderer = startRenderer(canvas.value!, frame, () => view.value, graphicsFailure);
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
       <button @click="menuOpen = !menuOpen">{{ t.menu }}</button>
       <button @click="flying = false">{{ t.changeAircraft }}</button>
       <button @click="reset">{{ t.reset }}</button>
-      <button @click="toggleView">{{ t.view }}</button>
+      <button @click="nextView">{{ t.view }}: {{ t.views[view] }}</button>
     </div>
     <FlightStatus />
 
