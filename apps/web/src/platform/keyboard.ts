@@ -1,4 +1,4 @@
-import type { Controls } from '../core/input';
+import type { Controls } from '@f-light/core/input';
 
 /** Arrows = pitch/roll, A/D = rudder, W/S = throttle. */
 export function createKeyboard(onPress: (code: string) => void) {

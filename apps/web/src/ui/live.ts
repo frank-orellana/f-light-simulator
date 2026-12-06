@@ -1,5 +1,5 @@
 import { reactive, shallowRef } from 'vue';
-import type { Controls } from '../core/input';
+import type { Controls } from '@f-light/core/input';
 
 // Values that change every frame. Read them only in small display components: a template
 // that reads them re-renders every frame, which makes open <select> menus flicker.

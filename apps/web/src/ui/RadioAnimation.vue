@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import {
   readCentred, readThrottle, type ControlName, type Controls, type Mapping,
-} from '../core/input';
+} from '@f-light/core/input';
 import { raw } from './live';
 
 /** What the wizard asks for: one control, a full sweep, resting position, or a final check. */

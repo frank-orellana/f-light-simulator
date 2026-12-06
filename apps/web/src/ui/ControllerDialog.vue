@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue';
-import type { ControllerInfo } from '../core/controllerInfo';
-import type { ControlName, Mapping } from '../core/input';
-import { CONTROLLER_TYPES, type ControllerProfile, type ControllerType } from '../core/profile';
+import type { ControllerInfo } from '@f-light/core/controllerInfo';
+import type { ControlName, Mapping } from '@f-light/core/input';
+import { CONTROLLER_TYPES, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
 import { raw } from './live';
 import { defaultControllerName } from './controllerName';

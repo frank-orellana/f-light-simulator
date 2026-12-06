@@ -22,6 +22,7 @@ export interface Profile {
   touch: TouchMode;
   controllers: Record<string, ControllerProfile>; // keyed by controller id (model name)
   flight: { aircraft: string; mode: FlightMode }; // last choice on the start screen
+  telemetry: boolean; // anonymous usage data; the player can turn it off
 }
 
 /** Async on purpose: an account-sync store can replace the local one later. */
@@ -33,6 +34,7 @@ export interface ProfileStore {
 export const defaultProfile = (): Profile => ({
   version: 2, updatedAt: 0, language: null, touch: 'auto', controllers: {},
   flight: { aircraft: 'cadet', mode: 'freeflight' },
+  telemetry: true,
 });
 
 /** Brings a stored profile of any known version up to date; anything else gives the default. */

@@ -1,3 +1,8 @@
-# pnpm blocks dependency build scripts unless listed. Vite needs this one.
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm blocks dependency build scripts unless listed. Vite needs esbuild; wrangler needs workerd.
 allowBuilds:
   esbuild: true
+  workerd: true

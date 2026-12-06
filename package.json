@@ -1,23 +1,12 @@
 {
   "name": "f-light-simulator",
   "private": true,
-  "version": "0.2.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host",
-    "build": "vue-tsc --noEmit && vite build",
-    "test": "node --test test/*.test.ts"
-  },
-  "dependencies": {
-    "@babylonjs/core": "^9.38.1",
-    "simple-i18n-ts": "^0.1.0",
-    "vue": "^3.5.47"
-  },
-  "devDependencies": {
-    "@vitejs/plugin-vue": "^6.1.1",
-    "typescript": "^5.9.3",
-    "vite": "^7.3.8",
-    "vue-tsc": "^3.3.14"
+    "dev": "pnpm --parallel --filter @f-light/web --filter @f-light/server dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "db:pull": "pnpm --filter @f-light/server db:pull"
   },
   "engines": {
     "node": ">=22.18"

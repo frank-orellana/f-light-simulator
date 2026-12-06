@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue';
-import { describeController, type ControllerInfo } from './core/controllerInfo';
-import { readControls, readRaw, type Controls } from './core/input';
-import { SimpleTrainer } from './core/flightModel';
-import { AIRCRAFT, findAircraft, isFlyable } from './core/aircraft';
-import { Simulation } from './core/simulation';
-import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from './core/profile';
+import { describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
+import { readControls, readRaw, type Controls } from '@f-light/core/input';
+import { controllerKey, layoutOf } from '@f-light/core/telemetry';
+import { SimpleTrainer } from '@f-light/core/flightModel';
+import { AIRCRAFT, findAircraft, isFlyable } from '@f-light/core/aircraft';
+import { Simulation } from '@f-light/core/simulation';
+import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
 import { localProfileStore as store } from './platform/localProfileStore';
 import { createKeyboard } from './platform/keyboard';
 import { prefersTouch } from './platform/device';
+import { setTelemetryEnabled, track } from './platform/telemetry';
 import { startRenderer, type Renderer, type View } from './render/scene';
-import { languages, setLanguage, t } from './i18n';
+import { i18n, languages, setLanguage, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import { defaultControllerName } from './ui/controllerName';
 import FlightStatus from './ui/FlightStatus.vue';
@@ -59,6 +61,10 @@ const toggleView = () => { view.value = view.value === 'rc' ? 'cockpit' : 'rc'; 
 function saveCalibration(controller: ControllerProfile) {
   profile.value.controllers[deviceId.value] = controller;
   calibrating.value = false;
+  track({
+    type: 'controller_saved', key: controllerKey(deviceId.value), controllerType: controller.type,
+    name: controller.name, layout: controller.mapping && layoutOf(controller.mapping),
+  });
   save();
   reset();
 }
@@ -75,11 +81,20 @@ function fly(choice: FlightChoice) {
   save();
   useAircraft(choice.aircraft);
   flying.value = true;
+  track({
+    type: 'session_start', aircraft: choice.aircraft, mode: choice.mode,
+    locale: i18n.realCurrentLang, touch: showTouch.value,
+  });
 }
 
 function changeLanguage(e: Event) {
   profile.value.language = (e.target as HTMLSelectElement).value || null;
   setLanguage(profile.value.language);
+  save();
+}
+function changeTelemetry(e: Event) {
+  profile.value.telemetry = (e.target as HTMLInputElement).checked;
+  setTelemetryEnabled(profile.value.telemetry);
   save();
 }
 function changeTouch(e: Event) {
@@ -100,6 +115,14 @@ function readInput(dt: number): Controls {
       }),
     } : null;
     calibrating.value = false;
+    if (pad && device.value) {
+      const { info } = device.value;
+      track({
+        type: 'controller_seen', key: controllerKey(pad.id), id: pad.id,
+        vendorId: info.vendorId, productId: info.productId, detectedType: info.type,
+        relay: info.relay?.firmware,
+      });
+    }
   }
   raw.value = pad ? readRaw(pad) : [];
   const keys = keyboard!.read(dt);
@@ -127,6 +150,7 @@ let renderer: Renderer | undefined;
 onMounted(async () => {
   profile.value = await store.load();
   setLanguage(profile.value.language);
+  setTelemetryEnabled(profile.value.telemetry);
   loaded.value = true;
   keyboard = createKeyboard((code) => {
     if (code === 'KeyR') reset();
@@ -174,6 +198,11 @@ onBeforeUnmount(() => {
         </select>
       </label>
       <button :disabled="!deviceId" @click="calibrating = true">{{ t.controllerConfig }}</button>
+      <label class="check">
+        <input type="checkbox" :checked="profile.telemetry" @change="changeTelemetry">
+        {{ t.shareUsage }}
+      </label>
+      <div class="note">{{ t.shareUsageNote }}</div>
     </template>
   </section>
 
@@ -207,6 +236,8 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 .panel button { margin-right: 6px; min-height: 28px; }
 .crash { color: #ff8080; font-weight: bold; }
 .device-id { color: #aab; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+.panel label.check { margin-top: 6px; }
+.note { color: #aab; font-size: 11px; line-height: 1.4; }
 .touch {
   position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 16px; right: 16px;
   display: flex; justify-content: space-between; pointer-events: none;

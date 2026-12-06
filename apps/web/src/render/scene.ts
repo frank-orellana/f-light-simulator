@@ -7,8 +7,8 @@ import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import type { AirplaneLook } from '../core/aircraft';
-import type { AircraftState } from '../core/flightModel';
+import type { AirplaneLook } from '@f-light/core/aircraft';
+import type { AircraftState } from '@f-light/core/flightModel';
 
 export type View = 'rc' | 'cockpit';
 

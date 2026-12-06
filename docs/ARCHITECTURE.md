@@ -2,11 +2,23 @@
 
 | Folder | Holds | May depend on |
 |---|---|---|
-| `src/core` | simulation, physics, input maths, profile types | nothing (no DOM, Vue, Babylon) |
-| `src/platform` | storage, keyboard, device detection | core |
-| `src/render` | Babylon scene, reads state only | core |
-| `src/i18n` | locales, via simple-i18n-ts | |
-| `src/ui` + `App.vue` | Vue components and wiring | all of the above |
+| `packages/core` | simulation, physics, input maths, profile types, telemetry contract | nothing (no DOM, Vue, Babylon, Cloudflare) |
+| `apps/web/src/platform` | storage, keyboard, device detection, telemetry sender | core |
+| `apps/web/src/render` | Babylon scene, reads state only | core |
+| `apps/web/src/i18n` | locales, via simple-i18n-ts | |
+| `apps/web/src/ui` + `App.vue` | Vue components and wiring | all of the above |
+| `apps/server` | API (Hono on Cloudflare Workers, D1) | core |
+
+`@f-light/core` is source-only: `import { x } from '@f-light/core/input'` resolves to
+`packages/core/src/input.ts`; Vite and wrangler bundle it.
+
+## Server
+Routes in `apps/server/src/app.ts` take an `EventStore`; only `index.ts` and
+`d1EventStore.ts` know Cloudflare, so moving to Node/Postgres replaces those two files.
+In dev, the web app calls `/api/*`, which Vite proxies to `wrangler dev` on :8787.
+**Telemetry** (`POST /v1/events`): anonymous, opt-out in the menu, install id is a random
+UUID per browser. Events: `controller_seen`, `controller_saved` (type, name, channel
+layout), `session_start`. See apps/server/README.md for queries and deploying.
 
 ## Seams for later features (not built yet)
 - **Multiplayer:** `Simulation` holds aircraft by id, takes controls per id, has no browser
@@ -14,12 +26,16 @@
   determinism across devices (no lockstep).
 - **Missions:** subscribe to `Simulation.on` and read state. New triggers (gates, rescue
   zones) become new events.
-- **Account sync:** implement `ProfileStore` against a backend. `version` and `updatedAt`
-  are there for migrations and conflicts.
+- **Account sync:** implement `ProfileStore` against the server (planned: better-auth on
+  Workers + D1). `version` and `updatedAt` are there for migrations and conflicts. Signing in
+  links the telemetry install id to the account.
+- **Controller config database:** `controller_saved` events carry channel layouts per
+  controller key. Once enough installs agree, serve a default layout by key so a known
+  controller only needs a quick range sweep. It would replace `PRODUCTS` in `controllerInfo.ts`.
 - **Controller types:** `Profile.controllers` stores `{ type, name?, mapping? }` per controller id.
   `describeController` guesses type, name and vendor from the Gamepad id; the guided
   calibration is generic, with the radio animation shown only for `radio`.
-- **Aircraft catalogue:** `src/core/aircraft.ts` lists aircraft by category with spec,
+- **Aircraft catalogue:** `packages/core/src/aircraft.ts` lists aircraft by category with spec,
   flight params and box-model look; names live in the locales under `aircraft.<id>`. An entry
   without `flight` shows as coming soon. Flight modes other than those in `AVAILABLE_MODES`
   likewise.

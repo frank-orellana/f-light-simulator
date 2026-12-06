@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectBinding, isCentred, readCentred, readThrottle, updateRanges } from '../src/core/input.ts';
-import { SimpleTrainer } from '../src/core/flightModel.ts';
-import { rotate } from '../src/core/math.ts';
-import { Simulation } from '../src/core/simulation.ts';
-import { defaultProfile, migrateProfile } from '../src/core/profile.ts';
-import { AIRCRAFT, AVAILABLE_MODES, FLIGHT_MODES, isFlyable } from '../src/core/aircraft.ts';
-import { describeController, parseGamepadId } from '../src/core/controllerInfo.ts';
+import { detectBinding, isCentred, readCentred, readThrottle, updateRanges } from '../src/input.ts';
+import { SimpleTrainer } from '../src/flightModel.ts';
+import { rotate } from '../src/math.ts';
+import { Simulation } from '../src/simulation.ts';
+import { defaultProfile, migrateProfile } from '../src/profile.ts';
+import { AIRCRAFT, AVAILABLE_MODES, FLIGHT_MODES, isFlyable } from '../src/aircraft.ts';
+import { describeController, parseGamepadId } from '../src/controllerInfo.ts';
 
 const idle = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
 const run = (m: SimpleTrainer, c: Partial<typeof idle>, seconds: number) => {

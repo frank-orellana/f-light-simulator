@@ -11,6 +11,8 @@ export const es: Messages = {
   menu: 'Menú',
   language: 'Idioma',
   touchControls: 'Controles táctiles',
+  shareUsage: 'Compartir datos de uso anónimos',
+  shareUsageNote: 'Modelos de control, los nombres que les das y aeronaves voladas. Sin cuenta, correo ni dirección IP.',
   auto: 'Auto',
   on: 'Sí',
   off: 'No',

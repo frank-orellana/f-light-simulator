@@ -3,3 +3,8 @@ declare module '*.vue' {
   const component: DefineComponent<object, object, unknown>;
   export default component;
 }
+
+// Vite env and build constants (tsconfig has "types": [], so declare only what is used).
+interface ImportMetaEnv { readonly VITE_API_URL?: string }
+interface ImportMeta { readonly env: ImportMetaEnv }
+declare const __APP_VERSION__: string;

@@ -1,0 +1,99 @@
+import {
+  LIMITS, TELEMETRY_VERSION, type TelemetryBatch, type TelemetryEvent,
+} from '@f-light/core/telemetry';
+import { debug, debugLog } from './debug';
+
+// Anonymous usage telemetry. A no-op without VITE_API_URL or when the player opts out.
+// Events are queued and sent every 30 s and when the page is hidden, with sendBeacon
+// as text/plain, so the browser sends no CORS preflight.
+
+type NewEvent = TelemetryEvent extends infer E ? (E extends TelemetryEvent ? Omit<E, 'at'> : never) : never;
+
+const API = import.meta.env.VITE_API_URL;
+const INSTALL_KEY = 'f-light.install';
+const SEEN_KEY = 'f-light.seen'; // controller key -> last controller_seen time
+const DAY = 24 * 60 * 60 * 1000;
+
+let enabled = false;
+let queue: TelemetryEvent[] = [];
+let timer: ReturnType<typeof setInterval> | undefined;
+
+function storage<T>(key: string, fallback: T): { get(): T; set(v: T): void } {
+  return {
+    get() {
+      try { return (JSON.parse(localStorage.getItem(key) ?? 'null') as T | null) ?? fallback; } catch { return fallback; }
+    },
+    set(v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* storage blocked */ } },
+  };
+}
+
+/** Random v4 UUID. getRandomValues works over plain http too (phone on the LAN). */
+function uuid() {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+const installStore = storage<string | null>(INSTALL_KEY, null);
+let installId = installStore.get();
+function getInstallId() {
+  if (!installId) { installId = uuid(); installStore.set(installId); }
+  return installId;
+}
+
+function flush() {
+  if (!enabled || !API || queue.length === 0) return;
+  const id = getInstallId();
+  while (queue.length) {
+    const batch: TelemetryBatch = {
+      v: TELEMETRY_VERSION, installId: id, appVersion: __APP_VERSION__,
+      events: queue.splice(0, LIMITS.events),
+    };
+    const url = `${API}/v1/events`;
+    const body = new Blob([JSON.stringify(batch)], { type: 'text/plain' });
+    const accepted = navigator.sendBeacon?.(url, body) ?? false; // best effort: dropped on failure
+    debugLog(`telemetry: sent ${batch.events.length} event(s) → ${url}`, { accepted, batch });
+  }
+}
+
+export function setTelemetryEnabled(on: boolean) {
+  enabled = on && !!API;
+  let state = 'on';
+  if (!API) state = 'off (no VITE_API_URL)';
+  else if (!on) state = 'off (opted out)';
+  // installId may still be null: it is only created when something is sent.
+  debugLog(`telemetry: ${state}`, { endpoint: API ?? null, installId });
+  if (!enabled) { queue = []; return; }
+  if (!timer) {
+    timer = setInterval(flush, debug ? 5_000 : 30_000);
+    addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+  }
+}
+
+const clip = (s: string | undefined, max: number) => s?.slice(0, max);
+
+export function track(event: NewEvent) {
+  if (!enabled && !debug) return;
+  const e = { ...event, at: Date.now() } as TelemetryEvent;
+  if (e.type === 'controller_saved') e.name = clip(e.name, LIMITS.name);
+  if (e.type === 'controller_seen') e.id = clip(e.id, LIMITS.id)!;
+  if (!enabled) {
+    debugLog(`telemetry: ${e.type} (not sent: telemetry off)`, e);
+    return;
+  }
+  if (e.type === 'controller_seen') {
+    // Once per controller per day per install is enough to count users.
+    const seen = storage<Record<string, number>>(SEEN_KEY, {});
+    const all = seen.get();
+    if (Date.now() - (all[e.key] ?? 0) < DAY) {
+      debugLog(`telemetry: ${e.type} (skipped: already sent today)`, e);
+      return;
+    }
+    seen.set({ ...all, [e.key]: Date.now() });
+  }
+  queue.push(e);
+  debugLog(`telemetry: ${e.type} (queued)`, e);
+}

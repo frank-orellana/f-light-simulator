@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { CONTROL_NAMES, readControls, type ControlName, type Mapping } from '../core/input';
+import { CONTROL_NAMES, readControls, type ControlName, type Mapping } from '@f-light/core/input';
 import { t } from '../i18n';
 import { raw } from './live';
 

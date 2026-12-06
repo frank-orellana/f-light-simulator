@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import {
   AIRCRAFT, AIRCRAFT_CATEGORIES, AVAILABLE_MODES, FLIGHT_MODES, findAircraft, isFlyable,
   type AircraftCategory, type AircraftSpec, type FlightMode,
-} from '../core/aircraft';
+} from '@f-light/core/aircraft';
 import { t } from '../i18n';
 
 export interface FlightChoice { aircraft: string; mode: FlightMode }

@@ -1,4 +1,4 @@
-import { defaultProfile, migrateProfile, type ProfileStore } from '../core/profile';
+import { defaultProfile, migrateProfile, type ProfileStore } from '@f-light/core/profile';
 
 const KEY = 'f-light.profile';
 

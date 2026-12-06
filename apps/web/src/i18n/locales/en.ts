@@ -9,6 +9,8 @@ export const en = {
   menu: 'Menu',
   language: 'Language',
   touchControls: 'Touch controls',
+  shareUsage: 'Share anonymous usage data',
+  shareUsageNote: 'Controller models, the names you give them, and aircraft flown. No account, email or IP address.',
   auto: 'Auto',
   on: 'On',
   off: 'Off',

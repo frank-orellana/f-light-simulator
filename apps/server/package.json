@@ -1,0 +1,21 @@
+{
+  "name": "@f-light/server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply f-light --local && wrangler dev --port 8787",
+    "build": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "deploy:check": "wrangler deploy --dry-run --outdir dist",
+    "db:pull": "node scripts/dbPull.ts"
+  },
+  "dependencies": {
+    "@f-light/core": "workspace:*",
+    "hono": "^4.13.23"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "wrangler": "^4.171.0"
+  }
+}

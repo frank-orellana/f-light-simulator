@@ -2,7 +2,7 @@ import { computed, ref, shallowRef, type Ref } from 'vue';
 import {
   CONTROL_NAMES, detectBinding, isCentred, updateRanges,
   type Binding, type Mapping, type Range,
-} from '../core/input';
+} from '@f-light/core/input';
 
 /** Steps: 0 off, 1 sweep, 2 rest, 3..6 one per control. */
 export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping) => void) {

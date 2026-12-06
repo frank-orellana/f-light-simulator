@@ -1,0 +1,13 @@
+{
+  "name": "@f-light/core",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "description": "Simulation, physics, input maths and shared types. No DOM, Vue or Babylon.",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts"
+  }
+}
