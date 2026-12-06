@@ -6,6 +6,7 @@ export const en = {
   crashed: 'CRASHED. Press Reset.',
   reset: 'Reset',
   view: 'View',
+  views: { ground: 'Ground', cockpit: 'Cockpit', onboard: 'Onboard', chase: 'Chase' },
   menu: 'Menu',
   graphicsError: 'The 3D graphics failed to load, usually because the browser kept an outdated copy. Reload the page. If this keeps happening, clear the browser cache for this site.',
   reload: 'Reload',

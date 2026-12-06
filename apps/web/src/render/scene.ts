@@ -1,5 +1,6 @@
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
+import { Camera } from '@babylonjs/core/Cameras/camera';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -10,7 +11,9 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { AircraftState } from '@f-light/core/flightModel';
 
-export type View = 'rc' | 'cockpit';
+/** ground: standing beside the runway; onboard: camera on top of the fuselage; chase: follows behind. */
+export const VIEWS = ['ground', 'cockpit', 'onboard', 'chase'] as const;
+export type View = typeof VIEWS[number];
 
 /** A shader that failed to compile, with what is needed to debug it. */
 export interface ShaderFailure { shader: string; errors: string; gpu: string }
@@ -78,11 +81,18 @@ export function startRenderer(
   const plane = new TransformNode('plane', scene);
   plane.rotationQuaternion = new Quaternion();
   const dark = paint('dark', 0.1, 0.1, 0.1);
+  const panel = paint('panel', 0.16, 0.17, 0.19);
+  const frame = paint('frame', 0.35, 0.36, 0.38);
+  const shared = new Set([dark, panel, frame]);
+  let current: AirplaneLook | undefined;
+  let cockpit: TransformNode | undefined;
   function setAircraft(look: AirplaneLook) {
+    current = look;
     for (const child of plane.getChildMeshes()) {
-      if (child.material !== dark) child.material?.dispose();
+      if (!shared.has(child.material as StandardMaterial)) child.material?.dispose();
       child.dispose();
     }
+    cockpit?.dispose();
     const { span, length: l, chord, wingY } = look;
     const body = paint('fuselage', ...look.fuselage);
     const wing = paint('wing', ...look.wing);
@@ -92,6 +102,37 @@ export function startRenderer(
     box('tailplane', [span * 0.36, 0.02, chord * 0.6], [0, 0.02, -0.46 * l], trim, plane);
     box('fin', [0.02, 0.22, chord * 0.6], [0, 0.13, -0.46 * l], trim, plane);
     box('gear', [0.3, 0.12, 0.05], [0, -0.12, 0.15 * l], dark, plane);
+    cockpit = buildCockpit(look.cockpit.width);
+    cockpit.position.set(...look.cockpit.eye);
+  }
+
+  /**
+   * Cockpit around the pilot's eye, in units of its inner width w: instrument panel, sills,
+   * roof and pillars. The gaps between them are the windscreen and side windows.
+   * Only shown in cockpit view.
+   */
+  function buildCockpit(w: number) {
+    const node = new TransformNode('cockpit', scene);
+    node.parent = plane;
+    const t = 0.06 * w; // wall thickness
+    const side = w / 2 + t / 2;
+    const sill = -0.25 * w; // bottom of the windows, relative to the eye
+    const roof = 0.45 * w;
+    const front = 0.7 * w; // windscreen, ahead of the eye
+    const back = -0.4 * w;
+    const depth = front - back;
+    const midZ = (front + back) / 2;
+    // Instrument panel with a glare shield on top.
+    box('panel', [w, 0.4 * w, t], [0, sill - 0.2 * w, front], panel, node);
+    box('glare', [w, t, 0.2 * w], [0, sill, front - 0.1 * w], panel, node);
+    for (const x of [-side, side]) {
+      box('sill', [t, 0.5 * w, depth], [x, sill - 0.25 * w, midZ], panel, node);
+      box('pillarA', [t, roof - sill, t], [x, (roof + sill) / 2, front], frame, node);
+      box('pillarB', [t, roof - sill, t], [x, (roof + sill) / 2, back + 0.3 * w], frame, node);
+    }
+    box('roof', [w + 2 * t, t, depth], [0, roof, midZ], frame, node);
+    box('bow', [w, t, t], [0, roof - t, front], frame, node); // top of the windscreen
+    return node;
   }
 
   const camera = new UniversalCamera('camera', new Vector3(-12, 1.7, -30), scene);
@@ -99,28 +140,69 @@ export function startRenderer(
   camera.maxZ = 3000;
   camera.inputs.clear(); // the sim drives the camera
 
+  /** Free camera at from, looking at target, horizon level. */
+  function lookAt(from: Vector3, target: Vector3) {
+    camera.rotationQuaternion = null as unknown as Quaternion;
+    camera.updateUpVectorFromRotation = false;
+    camera.upVector.set(0, 1, 0);
+    camera.position.copyFrom(from);
+    camera.setTarget(target);
+  }
+
+  /** Camera fixed to the aircraft at a body-frame offset, tilted down by pitchDown (rad). */
+  function mounted(offset: Vector3, pitchDown: number) {
+    plane.computeWorldMatrix(true);
+    camera.position = Vector3.TransformCoordinates(offset, plane.getWorldMatrix());
+    // multiply() applies the tilt in the aircraft's own frame.
+    camera.rotationQuaternion = plane.rotationQuaternion!.multiply(Quaternion.RotationAxis(Vector3.Right(), pitchDown));
+    camera.updateUpVectorFromRotation = true; // bank with the aircraft
+  }
+
+  // Chase camera: smoothed, follows the heading only, so pitch and roll show on the model.
+  const chaseAt = new Vector3();
+  const heading = new Vector3(0, 0, 1);
+  let chasing = false;
+  function chase(dt: number, look: AirplaneLook) {
+    const forward = Vector3.TransformNormal(new Vector3(0, 0, 1), plane.computeWorldMatrix(true));
+    const flat = new Vector3(forward.x, 0, forward.z);
+    if (flat.lengthSquared() > 0.01) heading.copyFrom(flat.normalize()); // keep it when going straight up or down
+    const { distance, height } = look.chase;
+    const goal = plane.position.subtract(heading.scale(distance));
+    goal.y = Math.max(plane.position.y + height, 0.3);
+    // Snap after a reset or a view change, glide otherwise.
+    if (!chasing || Vector3.Distance(chaseAt, goal) > 30) chaseAt.copyFrom(goal);
+    else Vector3.LerpToRef(chaseAt, goal, 1 - Math.exp(-5 * dt), chaseAt);
+    chasing = true;
+    lookAt(chaseAt, plane.position.add(heading.scale(look.length)));
+    camera.fov = 0.9;
+  }
+
   engine.runRenderLoop(() => {
-    const { position, orientation } = onFrame(engine.getDeltaTime() / 1000);
+    const dt = engine.getDeltaTime() / 1000;
+    const { position, orientation } = onFrame(dt);
 
     plane.position.set(...position);
     plane.rotationQuaternion!.set(...orientation);
 
-    if (getView() === 'cockpit') {
-      plane.computeWorldMatrix(true);
-      const world = plane.getWorldMatrix();
-      camera.position = Vector3.TransformCoordinates(new Vector3(0, 0.16, 0.2), world);
-      camera.rotationQuaternion = plane.rotationQuaternion!.clone();
-      camera.updateUpVectorFromRotation = true; // bank with the aircraft
-      camera.fov = 1.2;
-    } else {
-      // RC pilot standing beside the runway, eyes following the model.
-      camera.rotationQuaternion = null as unknown as Quaternion;
-      camera.updateUpVectorFromRotation = false;
-      camera.upVector.set(0, 1, 0);
-      camera.position.set(-12, 1.7, -30);
-      camera.setTarget(plane.position.clone());
+    const view = getView();
+    if (view !== 'chase') chasing = false;
+    cockpit?.setEnabled(view === 'cockpit');
+    const look = current;
+    camera.fovMode = view === 'onboard' ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
+    if (view === 'ground' || !look) {
+      // Standing beside the runway (an RC pilot or a spectator), eyes following the aircraft.
+      lookAt(new Vector3(-12, 1.7, -30), plane.position.clone());
       const distance = Vector3.Distance(camera.position, plane.position);
       camera.fov = Math.max(0.25, Math.min(0.9, 10 / distance));
+    } else if (view === 'cockpit') {
+      mounted(new Vector3(...look.cockpit.eye), 0);
+      camera.fov = 1.2;
+    } else if (view === 'onboard') {
+      // Above the fuselage, behind the wing: shows the nose and both wings, not the tail.
+      mounted(new Vector3(...look.onboard.eye), look.onboard.pitchDown);
+      camera.fov = look.onboard.fov;
+    } else {
+      chase(dt, look);
     }
     scene.render();
   });
