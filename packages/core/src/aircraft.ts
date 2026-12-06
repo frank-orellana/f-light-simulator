@@ -22,6 +22,11 @@ export interface AirplaneLook {
   trim: Rgb;
   /** Pilot's eye in the body frame (x right, y up, z forward) and the cockpit's inner width. */
   cockpit: { eye: Vec3; width: number };
+  /**
+   * Onboard camera on top of the fuselage: eye in the body frame, pitchDown in rad, and a
+   * horizontal field of view (rad), so the same width of wing shows on any screen shape.
+   */
+  onboard: { eye: Vec3; pitchDown: number; fov: number };
   /** Chase camera: how far behind and how high above the aircraft. */
   chase: { distance: number; height: number };
 }
@@ -46,7 +51,8 @@ export const AIRCRAFT: AircraftSpec[] = [
         fuselage: [0.95, 0.95, 0.95], wing: [0.85, 0.1, 0.1], trim: [0.85, 0.1, 0.1],
         // High wing: the pilot sits inside the fuselage, under the wing.
         cockpit: { eye: [0, 0.04, 0.12], width: 0.12 },
-        chase: { distance: 5.5, height: 1.6 },
+        onboard: { eye: [0, 0.36, -0.3], pitchDown: 0.2, fov: 1.87 },
+        chase: { distance: 5, height: 1.6 },
       },
     },
   },
@@ -63,7 +69,9 @@ export const AIRCRAFT: AircraftSpec[] = [
         fuselage: [0.15, 0.3, 0.7], wing: [0.95, 0.8, 0.15], trim: [0.15, 0.3, 0.7],
         // Low wing: the pilot sits above the fuselage, looking over the nose.
         cockpit: { eye: [0, 0.11, 0.1], width: 0.13 },
-        chase: { distance: 6, height: 1.75 },
+        // Further back and tilted down more: the low wing is otherwise at the screen's edge.
+        onboard: { eye: [0, 0.5, -0.7], pitchDown: 0.35, fov: 1.6 },
+        chase: { distance: 5, height: 1.75 },
       },
     },
   },

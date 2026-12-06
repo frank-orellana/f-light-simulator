@@ -1,5 +1,6 @@
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
+import { Camera } from '@babylonjs/core/Cameras/camera';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -187,6 +188,7 @@ export function startRenderer(
     if (view !== 'chase') chasing = false;
     cockpit?.setEnabled(view === 'cockpit');
     const look = current;
+    camera.fovMode = view === 'onboard' ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
     if (view === 'ground' || !look) {
       // Standing beside the runway (an RC pilot or a spectator), eyes following the aircraft.
       lookAt(new Vector3(-12, 1.7, -30), plane.position.clone());
@@ -197,8 +199,8 @@ export function startRenderer(
       camera.fov = 1.2;
     } else if (view === 'onboard') {
       // Above the fuselage, behind the wing: shows the nose and both wings, not the tail.
-      mounted(new Vector3(0, 0.2 + 0.1 * look.length, -0.25 * look.length), 0.2);
-      camera.fov = 1.3;
+      mounted(new Vector3(...look.onboard.eye), look.onboard.pitchDown);
+      camera.fov = look.onboard.fov;
     } else {
       chase(dt, look);
     }
