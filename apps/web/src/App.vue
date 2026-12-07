@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, shallowRef } from 'vue';
+import {
+  computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, shallowRef, watchEffect,
+} from 'vue';
 import { describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
 import { readControls, readRaw, type Controls } from '@f-light/core/input';
+import { combineControls, type KeyBindings } from '@f-light/core/keys';
 import { controllerKey, layoutOf } from '@f-light/core/telemetry';
 import { SimpleTrainer } from '@f-light/core/flightModel';
 import { AIRCRAFT, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
@@ -23,6 +26,7 @@ import SettingsScreen, { type SettingsTab } from './ui/SettingsScreen.vue';
 import { createZoomGestures } from './platform/zoom';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
 import { controls, raw, status } from './ui/live';
+import { keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
 import VirtualStick from './ui/VirtualStick.vue';
 
@@ -40,6 +44,7 @@ const editingLayout = ref(false); // dragging OSD elements around; also paused
 const deviceId = ref('');
 const device = shallowRef<{ index: number; info: ControllerInfo } | null>(null);
 const calibrating = ref(false);
+const laterFor = reactive(new Set<string>()); // controllers whose calibration prompt was put off
 const loaded = ref(false);
 const flying = ref(false); // false while the start screen is up
 const hasFlown = ref(false); // the start screen can then be closed to resume that flight
@@ -54,6 +59,13 @@ const deviceName = computed(() => {
   return saved?.name ?? (d ? defaultControllerName(d.info, d.index, saved?.type) : '');
 });
 const radioActive = computed(() => !!mapping.value);
+// On a computer the keys are shown on screen and can be changed in the settings.
+const onComputer = !prefersTouch();
+watchEffect(() => { keyHints.value = onComputer ? profile.value.keys : null; });
+// A controller with no calibration yet: new, or the first time the game is opened with it.
+const suggestCalibration = computed(() =>
+  loaded.value && !!device.value && !mapping.value && !calibrating.value && !editingLayout.value
+  && !laterFor.has(deviceId.value));
 const showTouch = computed(() => {
   const mode = profile.value.touch;
   return !radioActive.value && (mode === 'on' || (mode === 'auto' && prefersTouch()));
@@ -62,6 +74,7 @@ const showTouch = computed(() => {
 const save = () => void store.save(profile.value);
 
 function reset() {
+  crashLeft = undefined;
   sim.get(LOCAL).reset();
   keyboard?.reset();
   sticks.left = { x: 0, y: -1 };
@@ -115,6 +128,10 @@ function changeTouch(mode: TouchMode) {
   profile.value.touch = mode;
   save();
 }
+function changeKeys(keys: KeyBindings) {
+  profile.value.keys = keys;
+  save();
+}
 function changeOsd(osd: OsdSettings) {
   profile.value.osd = osd;
   save();
@@ -162,18 +179,30 @@ function readInput(dt: number): Controls {
   const keys = keyboard!.read(dt);
 
   if (calibrating.value || !flying.value) return { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
-  if (mapping.value) return readControls(raw.value, mapping.value);
+  // The keyboard always works, on its own or added to a controller or the touch sticks.
+  if (mapping.value) return combineControls(readControls(raw.value, mapping.value), keys);
   if (showTouch.value) {
     const { left, right } = sticks;
-    return { yaw: left.x, throttle: (left.y + 1) / 2, roll: right.x, pitch: 0 - right.y };
+    return combineControls({ yaw: left.x, throttle: (left.y + 1) / 2, roll: right.x, pitch: 0 - right.y }, keys);
   }
   return keys;
 }
 
+/** Seconds after a crash before the aircraft is put back on the runway. */
+const CRASH_RESET = 5;
+let crashLeft: number | undefined; // counts down while crashed and not paused
+
 function frame(elapsed: number) {
   Object.assign(controls, readInput(Math.min(elapsed, 0.1)));
   // Paused while a menu covers the screen.
-  if (flying.value && !settingsOpen.value && !editingLayout.value) sim.advance(elapsed, () => controls);
+  const running = flying.value && !settingsOpen.value && !editingLayout.value;
+  if (running) sim.advance(elapsed, () => controls);
+  if (!sim.get(LOCAL).state.crashed) crashLeft = undefined;
+  else if (running) {
+    crashLeft = (crashLeft ?? CRASH_RESET) - elapsed;
+    if (crashLeft <= 0) reset();
+  }
+  status.resetIn = crashLeft === undefined ? 0 : Math.max(1, Math.ceil(crashLeft));
   const s = sim.get(LOCAL).state;
   status.height = s.position[1];
   status.speed = Math.hypot(...s.velocity);
@@ -241,23 +270,26 @@ onMounted(async () => {
   profile.value = await store.load();
   setLanguage(profile.value.language);
   setTelemetryEnabled(profile.value.telemetry);
+  // First visit on a computer: show the sticks, labelled with the keys that move them.
+  if (!profile.value.updatedAt && onComputer) profile.value.osd.show.sticks = true;
   loaded.value = true;
-  keyboard = createKeyboard((code) => {
+  keyboard = createKeyboard(() => profile.value.keys, (code) => {
+    const keys = profile.value.keys;
     if (settingsOpen.value) {
       if (code === 'Escape') settingsOpen.value = false;
       return;
     }
     if (editingLayout.value) {
       if (code === 'Escape') finishLayout();
-      if (code === 'KeyV') view.value = nextView(view.value);
+      if (code === keys.view) view.value = nextView(view.value);
       return;
     }
     if (!flying.value) {
       if (code === 'Escape' && hasFlown.value) flying.value = true;
       return;
     }
-    if (code === 'KeyR') reset();
-    if (code === 'KeyV') view.value = nextView(view.value);
+    if (code === keys.reset) reset();
+    if (code === keys.view) view.value = nextView(view.value);
   });
   zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value, zoomBy, zoomDone);
   startRendering();
@@ -299,7 +331,7 @@ onErrorCaptured((_err, instance) => {
     <div>
       <button @click="settingsOpen = true">{{ t.settings }}</button>
       <button @click="flying = false">{{ t.changeAircraft }}</button>
-      <button @click="reset">{{ t.reset }}</button>
+      <button @click="reset">{{ t.reset }}<kbd v-if="keyHints">{{ keyLabel(keyHints.reset) }}</kbd></button>
       <ViewButton v-model="view" />
     </div>
   </section>
@@ -316,10 +348,17 @@ onErrorCaptured((_err, instance) => {
 
   <SettingsScreen
     v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :device-id="deviceId" :device-name="deviceName"
-    :show-keyboard-help="!showTouch && !radioActive"
+    :show-keyboard="onComputer"
     @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
+    @keys="changeKeys"
   />
+
+  <aside v-if="suggestCalibration" class="calibrate-prompt" role="alert">
+    <span>{{ t.newController(deviceName) }}</span>
+    <button @click="calibrating = true">{{ t.calibrate }}</button>
+    <button @click="laterFor.add(deviceId)">{{ t.later }}</button>
+  </aside>
 
   <ControllerDialog
     v-if="calibrating && device" :device-id="deviceId" :index="device.index" :info="device.info"
@@ -353,6 +392,18 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   display: flex; justify-content: space-between; pointer-events: none;
 }
 .touch > * { pointer-events: auto; }
+.calibrate-prompt {
+  position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  z-index: 9; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px;
+  width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: 10px 14px;
+  border-radius: 8px; background: #000d; color: #fff; font: 14px/1.4 system-ui, sans-serif;
+}
+.calibrate-prompt button { min-height: 32px; padding: 0 14px; }
+kbd {
+  display: inline-block; min-width: 1.4em; margin-left: 0.5em; padding: 0 0.3em; box-sizing: border-box;
+  border: 1px solid currentColor; border-radius: 4px; opacity: 0.7;
+  font: 600 0.8em/1.4 system-ui, sans-serif; text-align: center;
+}
 .zoom-hint {
   position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 7; pointer-events: none;
   padding: 8px 14px; border-radius: 8px; background: #000a; color: #fff;
