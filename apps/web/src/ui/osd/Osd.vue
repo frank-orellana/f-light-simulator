@@ -103,7 +103,8 @@ function drop() {
   text-shadow: 0 1px 2px #000; /* readable with a clear background */
 }
 .osd.editing { z-index: 6; }
-.item { position: absolute; padding: 6px 8px; border-radius: 8px; background: var(--osd-bg); }
+/* max-content: near the right edge an absolutely placed box would otherwise wrap its text. */
+.item { position: absolute; width: max-content; padding: 6px 8px; border-radius: 8px; background: var(--osd-bg); }
 .editing .item {
   pointer-events: auto; touch-action: none; cursor: grab; user-select: none;
   outline: 2px dashed #6cf; outline-offset: 2px;
@@ -115,7 +116,8 @@ function drop() {
   font-weight: 700; font-size: 16px;
 }
 .toolbar {
-  position: absolute; pointer-events: auto; touch-action: none; cursor: grab; user-select: none; text-align: center; padding: 12px 16px; border-radius: 12px;
+  position: absolute; pointer-events: auto; touch-action: none; cursor: grab; user-select: none;
+  text-align: center; padding: 12px 16px; border-radius: 12px;
   background: #141a22e6; box-shadow: 0 8px 30px #0009; max-width: min(320px, 90%);
 }
 .toolbar p { margin: 0 0 8px; }
