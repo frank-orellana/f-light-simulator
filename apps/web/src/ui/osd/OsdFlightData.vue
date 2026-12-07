@@ -1,0 +1,33 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { inUnits } from '@f-light/core/instruments';
+import type { OsdSettings } from '@f-light/core/settings';
+import { t } from '../../i18n';
+import { controls, status } from '../live';
+
+const props = defineProps<{ osd: OsdSettings }>();
+const convert = computed(() => inUnits(props.osd.units));
+const height = computed(() => convert.value.height(status.height));
+const speed = computed(() => convert.value.speed(status.speed));
+</script>
+
+<template>
+  <dl>
+    <template v-if="osd.flightData.height">
+      <dt>{{ t.osd.fields.height }}</dt><dd>{{ height.value.toFixed(0) }} <small>{{ height.unit }}</small></dd>
+    </template>
+    <template v-if="osd.flightData.speed">
+      <dt>{{ t.osd.fields.speed }}</dt><dd>{{ speed.value.toFixed(0) }} <small>{{ speed.unit }}</small></dd>
+    </template>
+    <template v-if="osd.flightData.throttle">
+      <dt>{{ t.osd.fields.throttle }}</dt><dd>{{ (controls.throttle * 100).toFixed(0) }} <small>%</small></dd>
+    </template>
+  </dl>
+</template>
+
+<style scoped>
+dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; }
+dt { color: #bcd; }
+dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+small { color: #bcd; font-weight: 400; }
+</style>

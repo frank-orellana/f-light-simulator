@@ -7,7 +7,7 @@ import { SimpleTrainer } from '@f-light/core/flightModel';
 import { AIRCRAFT, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
 import { Simulation } from '@f-light/core/simulation';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
-import type { GraphicsSettings } from '@f-light/core/settings';
+import type { GraphicsSettings, OsdSettings } from '@f-light/core/settings';
 import { localProfileStore as store } from './platform/localProfileStore';
 import { createKeyboard } from './platform/keyboard';
 import { prefersTouch } from './platform/device';
@@ -16,7 +16,7 @@ import { startRenderer, VIEWS, type Renderer, type ShaderFailure, type View } fr
 import { i18n, setLanguage, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import { defaultControllerName } from './ui/controllerName';
-import FlightStatus from './ui/FlightStatus.vue';
+import Osd from './ui/osd/Osd.vue';
 import SettingsScreen from './ui/SettingsScreen.vue';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
 import { controls, raw, status } from './ui/live';
@@ -111,6 +111,10 @@ function changeTouch(mode: TouchMode) {
   profile.value.touch = mode;
   save();
 }
+function changeOsd(osd: OsdSettings) {
+  profile.value.osd = osd;
+  save();
+}
 
 let keyboard: ReturnType<typeof createKeyboard> | undefined;
 
@@ -154,6 +158,8 @@ function frame(elapsed: number) {
   status.height = s.position[1];
   status.speed = Math.hypot(...s.velocity);
   status.crashed = s.crashed;
+  status.orientation = s.orientation;
+  if (elapsed > 0) status.fps = status.fps ? status.fps * 0.95 + 0.05 / elapsed : 1 / elapsed;
   return s;
 }
 
@@ -227,14 +233,15 @@ onBeforeUnmount(() => {
       <button @click="reset">{{ t.reset }}</button>
       <button @click="nextView">{{ t.view }}: {{ t.views[view] }}</button>
     </div>
-    <FlightStatus />
   </section>
+
+  <Osd v-if="flying" :osd="profile.osd" />
 
   <SettingsScreen
     v-if="settingsOpen" :profile="profile" :device-id="deviceId" :device-name="deviceName"
     :show-keyboard-help="!showTouch && !radioActive"
     @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry"
-    @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics"
+    @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd"
   />
 
   <ControllerDialog
@@ -264,7 +271,6 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   background: #000a; color: #fff; font: 13px/1.8 system-ui, sans-serif;
 }
 .panel button { margin-right: 6px; min-height: 28px; }
-.crash { color: #ff8080; font-weight: bold; }
 .touch {
   position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 16px; right: 16px;
   display: flex; justify-content: space-between; pointer-events: none;
