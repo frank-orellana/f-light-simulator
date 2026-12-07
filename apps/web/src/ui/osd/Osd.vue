@@ -117,8 +117,9 @@ function drop() {
 }
 .toolbar {
   position: absolute; pointer-events: auto; touch-action: none; cursor: grab; user-select: none;
-  text-align: center; padding: 12px 16px; border-radius: 12px;
-  background: #141a22e6; box-shadow: 0 8px 30px #0009; max-width: min(320px, 90%);
+  /* A fixed width: shrink-to-fit would resize it, and move its anchor, while dragging. */
+  width: min(320px, 90%); box-sizing: border-box; text-align: center; padding: 12px 16px; border-radius: 12px;
+  background: #141a22e6; box-shadow: 0 8px 30px #0009;
 }
 .toolbar p { margin: 0 0 8px; }
 .orientation { color: #9ab; font-size: 12px; }
