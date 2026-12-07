@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler d1 migrations apply f-light --local && wrangler dev --port 8787",
-    "build": "tsc --noEmit",
+    "build": "tsc --noEmit && tsc --noEmit -p test",
     "test": "node --test test/*.test.ts",
     "deploy:check": "wrangler deploy --dry-run --outdir dist",
     "db:pull": "node scripts/dbPull.ts"
@@ -15,6 +15,7 @@
     "hono": "^4.13.23"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
     "typescript": "^5.9.3",
     "wrangler": "^4.171.0"
   }

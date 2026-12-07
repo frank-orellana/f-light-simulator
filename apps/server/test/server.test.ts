@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createApp, RATE } from '../src/app.ts';
-import { d1EventStore } from '../src/d1EventStore.ts';
-import { memoryStore } from '../src/store.ts';
+import { createApp } from '../src/app.ts';
+import { d1Stores } from '../src/d1/index.ts';
+import { RATE } from '../src/routes/events.ts';
+import { memoryStores } from '../src/stores/index.ts';
 import { sqliteD1 } from './sqliteD1.ts';
 
 const ORIGIN = 'https://fly.example';
@@ -17,24 +18,36 @@ const post = (app: ReturnType<typeof createApp>, text: string, origin = ORIGIN) 
   app.request('/v1/events', { method: 'POST', body: text, headers: { 'content-type': 'text/plain', origin } });
 
 test('stores a valid batch', async () => {
-  const store = memoryStore();
-  const app = createApp({ store, allowedOrigins: [ORIGIN] });
+  const stores = memoryStores();
+  const store = stores.events;
+  const app = createApp({ stores, allowedOrigins: [ORIGIN] });
   const res = await post(app, body([seen, saved]));
   assert.equal(res.status, 204);
   assert.equal(store.rows[0].batch.events.length, 2);
 });
 
 test('rejects bad json, invalid batches and oversize bodies', async () => {
-  const store = memoryStore();
-  const app = createApp({ store, allowedOrigins: [ORIGIN] });
+  const stores = memoryStores();
+  const store = stores.events;
+  const app = createApp({ stores, allowedOrigins: [ORIGIN] });
   assert.equal((await post(app, '{nope')).status, 400);
   assert.equal((await post(app, body([{ ...seen, type: 'x' }]))).status, 400);
   assert.equal((await post(app, body([{ ...saved, name: 'x'.repeat(40_000) }]))).status, 413);
   assert.equal(store.rows.length, 0);
 });
 
+test('errors are JSON with a stable code', async () => {
+  const app = createApp({ stores: memoryStores(), allowedOrigins: [ORIGIN] });
+  assert.deepEqual(await (await post(app, '{nope')).json(), { error: 'bad_json' });
+  const invalid = await (await post(app, body([{ ...seen, type: 'x' }]))).json();
+  assert.equal(invalid.error, 'invalid');
+  const missing = await app.request('/v1/nothing-here');
+  assert.equal(missing.status, 404);
+  assert.deepEqual(await missing.json(), { error: 'not_found' });
+});
+
 test('CORS allows listed origins only', async () => {
-  const app = createApp({ store: memoryStore(), allowedOrigins: [ORIGIN] });
+  const app = createApp({ stores: memoryStores(), allowedOrigins: [ORIGIN] });
   const ok = await post(app, body([seen]));
   assert.equal(ok.headers.get('access-control-allow-origin'), ORIGIN);
   const other = await post(app, body([seen]), 'https://evil.example');
@@ -43,7 +56,7 @@ test('CORS allows listed origins only', async () => {
 
 test('rate limits per install', async () => {
   let now = 1_000_000;
-  const app = createApp({ store: memoryStore(), allowedOrigins: [ORIGIN], now: () => now });
+  const app = createApp({ stores: memoryStores(), allowedOrigins: [ORIGIN], now: () => now });
   const fifty = body(Array(50).fill(seen));
   for (let i = 0; i < RATE.events / 50; i++) assert.equal((await post(app, fifty)).status, 204);
   assert.equal((await post(app, body([seen]))).status, 429);
@@ -53,8 +66,9 @@ test('rate limits per install', async () => {
 
 test('D1 store: real SQL against SQLite', async () => {
   const db = sqliteD1();
-  const store = d1EventStore(db);
-  const app = createApp({ store, allowedOrigins: [ORIGIN], now: () => 5000 });
+  const stores = d1Stores(db);
+  const store = stores.events;
+  const app = createApp({ stores, allowedOrigins: [ORIGIN], now: () => 5000 });
   assert.equal((await post(app, body([seen, saved, {
     type: 'session_start', at: 3, aircraft: 'cadet', mode: 'freeflight', locale: 'en', touch: false,
   }]))).status, 204);
@@ -71,8 +85,9 @@ test('D1 store: real SQL against SQLite', async () => {
 
 test('D1 store: errors go to their own table and count toward the rate limit', async () => {
   const db = sqliteD1();
-  const store = d1EventStore(db);
-  const app = createApp({ store, allowedOrigins: [ORIGIN], now: () => 5000 });
+  const stores = d1Stores(db);
+  const store = stores.events;
+  const app = createApp({ stores, allowedOrigins: [ORIGIN], now: () => 5000 });
   assert.equal((await post(app, body([seen, {
     type: 'error', at: 4, level: 'fatal', code: 'shader_compile', message: 'syntax error',
     source: 'default', browser: 'Firefox 146 Windows',
@@ -87,10 +102,11 @@ test('D1 store: errors go to their own table and count toward the rate limit', a
 });
 
 test('platform rate limit blocks events before storing, not health', async () => {
-  const store = memoryStore();
+  const stores = memoryStores();
+  const store = stores.events;
   const checked: string[] = [];
   const app = createApp({
-    store, allowedOrigins: [ORIGIN],
+    stores, allowedOrigins: [ORIGIN],
     allowRequest: async (req) => { checked.push(new URL(req.url).pathname); return false; },
   });
   assert.equal((await post(app, body([seen]))).status, 429);

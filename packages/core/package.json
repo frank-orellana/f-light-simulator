@@ -8,6 +8,11 @@
     "./*": "./src/*.ts"
   },
   "scripts": {
+    "build": "tsc --noEmit && tsc --noEmit -p test",
     "test": "node --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3"
   }
 }

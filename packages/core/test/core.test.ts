@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectBinding, isCentred, readCentred, readThrottle, updateRanges } from '../src/input.ts';
+import { detectBinding, isCentred, readCentred, readControls, readThrottle, updateRanges } from '../src/input.ts';
 import { SimpleTrainer } from '../src/flightModel.ts';
 import { rotate } from '../src/math.ts';
 import { Simulation } from '../src/simulation.ts';
@@ -106,6 +106,17 @@ test('migrates v1 mappings to radio controller profiles', () => {
   assert.equal('mappings' in p, false);
 });
 
+test('saved controllers are keyed by model, whatever the browser called them', () => {
+  const radio = { type: 'radio' as const };
+  const pad = { type: 'gamepad' as const };
+  const p = migrateProfile({
+    version: 2, updatedAt: 1,
+    controllers: { '1209-4f54-EdgeTX Radio': radio, 'Pad (STANDARD GAMEPAD Vendor: 045e Product: 028e)': pad },
+  });
+  assert.deepEqual(p.controllers, { '1209:4f54': radio, '045e:028e': pad });
+  assert.deepEqual(migrateProfile(p).controllers, p.controllers); // already keyed: unchanged
+});
+
 test('unknown or missing profiles give the default', () => {
   assert.deepEqual(migrateProfile(null), defaultProfile());
   assert.deepEqual(migrateProfile({ version: 99 }), defaultProfile());
@@ -165,6 +176,9 @@ test('recognises a radio over Bluetooth and USB by its ids', () => {
   assert.deepEqual([bt.type, bt.name, bt.vendor], ['radio', null, 'ESP32 Bluetooth']);
   const usb = pad('1209-4f54-Radiomaster Pocket Joystick');
   assert.deepEqual([usb.type, usb.name, usb.vendor], ['radio', 'Radiomaster Pocket Joystick', 'EdgeTX / OpenTX']);
+  const e8 = pad('0483-5710-EMAXJoystick');
+  assert.deepEqual([e8.type, e8.name, e8.vendor], ['radio', 'EMAXJoystick', 'EdgeTX / OpenTX']);
+  assert.deepEqual([pad('2ca3-1020-DJI RC').type, pad('2ca3-1020-DJI RC').vendor], ['radio', 'DJI']);
 });
 
 test('a radio relayed by a drone flight controller is named after the firmware', () => {
@@ -172,4 +186,20 @@ test('a radio relayed by a drone flight controller is named after the firmware',
   assert.equal(info.type, 'radio');
   assert.equal(info.name, null);
   assert.deepEqual(info.relay, { firmware: 'Betaflight', board: 'STM32F411' });
+});
+
+test('reads aux controls only when bound: levers 0..1, switches by position', () => {
+  const stick = { channel: 0, rest: 0, min: -1, max: 1, sign: 1 as const };
+  const sticks = { roll: stick, pitch: stick, yaw: stick, throttle: stick };
+  assert.equal(readControls([0, 0, 0], sticks).aux, undefined);
+  const mapping = {
+    ...sticks,
+    flaps: { channel: 1, rest: -1, min: -1, max: 1, sign: 1 as const },
+    flightMode: { channel: 2, rest: -1, min: -1, max: 1, sign: 1 as const },
+  };
+  assert.deepEqual(readControls([0, 0, -1], mapping).aux, { flaps: 0.5, flightMode: 0 });
+  assert.deepEqual(readControls([0, 1, 0], mapping).aux, { flaps: 1, flightMode: 1 });
+  assert.deepEqual(readControls([0, -1, 1], mapping).aux, { flaps: 0, flightMode: 2 });
+  assert.deepEqual(readControls([0, -1, 0.9], { ...mapping, flightMode: { ...mapping.flightMode, sign: -1 } }).aux,
+    { flaps: 0, flightMode: 0 });
 });

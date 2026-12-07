@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bindKey, combineControls, defaultKeys, normalizeKeys } from '../src/keys.ts';
+import { combineInputs, NEUTRAL } from '../src/input.ts';
+import { bindKey, defaultKeys, normalizeKeys } from '../src/keys.ts';
 import { migrateProfile } from '../src/profile.ts';
 
 test('profiles saved before key bindings get the defaults', () => {
@@ -22,8 +23,18 @@ test('binding a key already in use swaps the two actions', () => {
   assert.equal(bindKey(defaultKeys(), 'view', 'KeyC').view, 'KeyC');
 });
 
-test('the keyboard adds to the controller; throttle takes the higher', () => {
+test('inputs add up; throttle takes the highest', () => {
   const radio = { roll: 0.75, pitch: -0.25, yaw: 0, throttle: 0.75 };
   const keys = { roll: 0.5, pitch: 0.5, yaw: -1, throttle: 0.25 };
-  assert.deepEqual(combineControls(radio, keys), { roll: 1, pitch: 0.25, yaw: -1, throttle: 0.75 });
+  assert.deepEqual(combineInputs([radio, keys]), { roll: 1, pitch: 0.25, yaw: -1, throttle: 0.75 });
+  assert.deepEqual(combineInputs([radio]), radio);
+  assert.deepEqual(combineInputs([]), NEUTRAL);
+});
+
+test('aux controls combine by kind: levers take the highest, switches the last input', () => {
+  const stick = { ...NEUTRAL };
+  const keys = { ...NEUTRAL, aux: { flaps: 0.5, flightMode: 0 } };
+  const radio = { ...NEUTRAL, aux: { flaps: 0.25, flightMode: 2 } };
+  assert.deepEqual(combineInputs([stick, keys, radio]).aux, { flaps: 0.5, flightMode: 2 });
+  assert.equal(combineInputs([stick]).aux, undefined);
 });

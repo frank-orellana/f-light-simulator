@@ -1,18 +1,17 @@
 import type { TelemetryBatch } from '@f-light/core/telemetry';
 
-/**
- * Everything the routes need from storage. The D1 implementation is the only code that
- * knows about Cloudflare; a Postgres or SQLite one can replace it when moving to Node.
- */
+/** Telemetry events and error reports. */
 export interface EventStore {
+  /** Stores a validated batch; error reports and other events may go to separate tables. */
   insert(batch: TelemetryBatch, receivedAt: number): Promise<void>;
   /** Events stored for this install since the given time (ms), for rate limiting. */
   countSince(installId: string, since: number): Promise<number>;
+  /** Deletes everything received before the given time (ms); returns how many rows went. */
   deleteOlderThan(before: number): Promise<number>;
 }
 
 /** In-memory store for tests and quick experiments. */
-export function memoryStore() {
+export function memoryEventStore() {
   const rows: { receivedAt: number; installId: string; batch: TelemetryBatch }[] = [];
   const store: EventStore & { rows: typeof rows } = {
     rows,

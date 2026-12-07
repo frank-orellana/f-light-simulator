@@ -4,10 +4,119 @@
 export type ControlName = 'roll' | 'pitch' | 'yaw' | 'throttle';
 export const CONTROL_NAMES: ControlName[] = ['throttle', 'yaw', 'pitch', 'roll'];
 
-export interface Controls { roll: number; pitch: number; yaw: number; throttle: number }
+/**
+ * Transmitter modes: which control each stick moves. Mode 2 is the most common. A
+ * controller's mapping is saved with the mode it was calibrated in, which says where each
+ * physical stick is; remapMode moves the controls between sticks when the mode changes.
+ */
+export type StickMode = 1 | 2 | 3 | 4;
+export const STICK_MODES: StickMode[] = [1, 2, 3, 4];
+export const DEFAULT_STICK_MODE: StickMode = 2;
+/** The controls on one stick: x is left/right, y is up/down. */
+export interface StickAxes { x: ControlName; y: ControlName }
+const MODES: Record<StickMode, readonly [left: StickAxes, right: StickAxes]> = {
+  1: [{ x: 'yaw', y: 'pitch' }, { x: 'roll', y: 'throttle' }],
+  2: [{ x: 'yaw', y: 'throttle' }, { x: 'roll', y: 'pitch' }],
+  3: [{ x: 'roll', y: 'pitch' }, { x: 'yaw', y: 'throttle' }],
+  4: [{ x: 'roll', y: 'throttle' }, { x: 'yaw', y: 'pitch' }],
+};
+/** [left stick, right stick] for a mode. */
+export const sticksFor = (mode: StickMode) => MODES[mode];
+export const isStickMode = (v: unknown): v is StickMode => STICK_MODES.includes(v as StickMode);
+
+/**
+ * Controls from a stick position (x right, y up, both -1..1). Throttle: bottom is off.
+ * Elevator: pulling back (down) is nose up, which is positive pitch.
+ */
+export function fromStick(axes: StickAxes, x: number, y: number): Partial<Controls> {
+  return { [axes.x]: x, [axes.y]: axes.y === 'throttle' ? (y + 1) / 2 : 0 - y };
+}
+
+/** Where a stick sits for the given controls (x right, y up, -1..1): fromStick reversed. */
+export function toStick(axes: StickAxes, c: Controls): { x: number; y: number } {
+  return { x: c[axes.x], y: axes.y === 'throttle' ? c.throttle * 2 - 1 : 0 - c[axes.y] };
+}
+
+/**
+ * The same physical sticks in another mode: each stick position keeps its channel, and the
+ * control the new mode puts there takes it over. Moving between throttle and elevator flips
+ * the direction (throttle counts up, elevator counts pulling back) and moves the rest point:
+ * the elevator rests in the middle, the throttle at its low end. Aux controls are kept.
+ */
+export function remapMode(m: Mapping, from: StickMode, to: StickMode): Mapping {
+  const out: Mapping = { ...m };
+  const [oldSticks, newSticks] = [sticksFor(from), sticksFor(to)];
+  for (const side of [0, 1] as const) {
+    for (const axis of ['x', 'y'] as const) {
+      const was = oldSticks[side][axis];
+      const now = newSticks[side][axis];
+      const b = { ...m[was] };
+      if ((was === 'throttle') !== (now === 'throttle')) b.sign = b.sign === 1 ? -1 : 1;
+      if (now === 'throttle') b.rest = b.sign === 1 ? b.min : b.max;
+      else if (was === 'throttle') b.rest = (b.min + b.max) / 2;
+      out[now] = b;
+    }
+  }
+  return out;
+}
+
+/**
+ * Controls beyond the four sticks, by function, never by channel: an aircraft asks for
+ * "flightMode", and each player's mapping says which switch drives it. Add new ones here.
+ * - lever: 0..1 and stays where it is put (like the throttle)
+ * - switch: a position from 0 to positions - 1
+ */
+export const AUX_CONTROLS = {
+  collective: { kind: 'lever' }, // helicopter blade pitch
+  flaps: { kind: 'lever' },
+  gear: { kind: 'switch', positions: 2 }, // 0 = up, 1 = down
+  flightMode: { kind: 'switch', positions: 3 }, // what each position means is the aircraft's
+  arm: { kind: 'switch', positions: 2 }, // drone motors: 0 = disarmed
+} as const satisfies Record<string, { kind: 'lever' } | { kind: 'switch'; positions: number }>;
+export type AuxName = keyof typeof AUX_CONTROLS;
+export const AUX_NAMES = Object.keys(AUX_CONTROLS) as AuxName[];
+
+/** Every control a mapping can bind. */
+export type InputName = ControlName | AuxName;
+export const isInputName = (s: string): s is InputName =>
+  (CONTROL_NAMES as string[]).includes(s) || Object.hasOwn(AUX_CONTROLS, s);
+
+/** What the player is doing, as the flight model reads it. aux holds only what is bound. */
+export interface Controls {
+  roll: number; pitch: number; yaw: number; throttle: number;
+  aux?: Partial<Record<AuxName, number>>;
+}
+
+/** Sticks centred, throttle off. */
+export const NEUTRAL: Readonly<Controls> = Object.freeze({ roll: 0, pitch: 0, yaw: 0, throttle: 0 });
+
+const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
+
+/**
+ * Combines every input in use (controllers, keyboard, touch sticks…) so they all work at
+ * once. Stick controls add up, clamped to -1..1; throttle and levers take the highest, so
+ * one input can add power but cannot cut another's; a switch takes the last input's
+ * position (list controllers last so they win). No inputs gives NEUTRAL.
+ */
+export function combineInputs(inputs: readonly Controls[]): Controls {
+  const out = { ...NEUTRAL };
+  const aux: Partial<Record<AuxName, number>> = {};
+  for (const c of inputs) {
+    out.roll += c.roll;
+    out.pitch += c.pitch;
+    out.yaw += c.yaw;
+    out.throttle = Math.max(out.throttle, c.throttle);
+    for (const [name, v] of Object.entries(c.aux ?? {}) as [AuxName, number][]) {
+      aux[name] = AUX_CONTROLS[name].kind === 'lever' ? Math.max(aux[name] ?? 0, v) : v;
+    }
+  }
+  const sticks = { roll: clamp1(out.roll), pitch: clamp1(out.pitch), yaw: clamp1(out.yaw), throttle: out.throttle };
+  return Object.keys(aux).length ? { ...sticks, aux } : sticks;
+}
 export interface Range { min: number; max: number }
 export interface Binding { channel: number; rest: number; min: number; max: number; sign: 1 | -1 }
-export type Mapping = Record<ControlName, Binding>;
+/** The four sticks are always bound; aux controls only when the player (or a default) binds them. */
+export type Mapping = Record<ControlName, Binding> & Partial<Record<AuxName, Binding>>;
 
 export function readRaw(pad: {
   axes: ReadonlyArray<number>;
@@ -42,6 +151,43 @@ export function detectBinding(
   return best;
 }
 
+/**
+ * For assigning a switch or lever: the channel that travelled furthest while the player
+ * moved it through all its positions, as a binding (low end = 0). Channels in `used` (the
+ * sticks) are skipped, and so is anything that moved less than 30% of a full axis.
+ */
+export function detectAux(rest: number[], ranges: Range[], used: number[]): Binding | null {
+  let best: Binding | null = null;
+  let bestTravel = 0.3;
+  ranges.forEach((r, channel) => {
+    const travel = r.max - r.min;
+    if (used.includes(channel) || rest[channel] === undefined || travel <= bestTravel) return;
+    bestTravel = travel;
+    best = { channel, rest: rest[channel], min: r.min, max: r.max, sign: 1 };
+  });
+  return best;
+}
+
+/**
+ * A copy made of plain objects only, safe to store or send. structuredClone cannot copy a
+ * mapping that contains a UI framework's reactive proxies (e.g. bindings carried over from
+ * an edited mapping); this reads through them.
+ */
+export function copyMapping(m: Mapping): Mapping {
+  const out: Partial<Mapping> = {};
+  for (const [name, b] of Object.entries(m) as [keyof Mapping, Binding | undefined][]) {
+    if (b) out[name] = { channel: b.channel, rest: b.rest, min: b.min, max: b.max, sign: b.sign };
+  }
+  return out as Mapping;
+}
+
+/** The aux bindings of a mapping, to keep when the sticks are calibrated again. */
+export function auxOf(m: Partial<Mapping> | null | undefined): Partial<Record<AuxName, Binding>> {
+  const out: Partial<Record<AuxName, Binding>> = {};
+  for (const name of AUX_NAMES) if (m?.[name]) out[name] = m[name];
+  return out;
+}
+
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** Self-centring controls: -1..1 around the captured rest position. */
@@ -59,13 +205,26 @@ export function readThrottle(raw: number[], b: Binding): number {
   return b.sign === 1 ? t : 1 - t;
 }
 
+/** A switch's position: its travel split evenly into positions (0 at the low end). */
+export function readSwitch(raw: number[], b: Binding, positions: number): number {
+  return Math.round(readThrottle(raw, b) * (positions - 1));
+}
+
 export function readControls(raw: number[], m: Mapping): Controls {
-  return {
+  const sticks = {
     roll: readCentred(raw, m.roll),
     pitch: readCentred(raw, m.pitch),
     yaw: readCentred(raw, m.yaw),
     throttle: readThrottle(raw, m.throttle),
   };
+  const aux: Partial<Record<AuxName, number>> = {};
+  for (const name of AUX_NAMES) {
+    const b = m[name];
+    if (!b) continue;
+    const spec = AUX_CONTROLS[name];
+    aux[name] = spec.kind === 'switch' ? readSwitch(raw, b, spec.positions) : readThrottle(raw, b);
+  }
+  return Object.keys(aux).length ? { ...sticks, aux } : sticks;
 }
 
 /** A self-centring stick must rest well inside its travel, or one direction is lost. */

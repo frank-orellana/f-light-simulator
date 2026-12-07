@@ -1,0 +1,7 @@
+{
+  // Tests run on Node (node:test, node:sqlite), so they get Node's types. src/ does not:
+  // it must stay runnable on Workers.
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["**/*.ts"]
+}

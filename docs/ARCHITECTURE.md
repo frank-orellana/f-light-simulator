@@ -13,8 +13,9 @@
 `packages/core/src/input.ts`; Vite and wrangler bundle it.
 
 ## Server
-Routes in `apps/server/src/app.ts` take an `EventStore`; only `index.ts` and
-`d1EventStore.ts` know Cloudflare, so moving to Node/Postgres replaces those two files.
+Routers in `apps/server/src/routes/` take `Stores` (interfaces in `src/stores/`); only
+`src/index.ts` and `src/d1/` know Cloudflare, so moving to Node/Postgres replaces those.
+See apps/server/README.md for adding an endpoint.
 In dev, the web app calls `/api/*`, which Vite proxies to `wrangler dev` on :8787.
 **Telemetry** (`POST /v1/events`): anonymous, opt-out in the menu, install id is a random
 UUID per browser. Events: `controller_seen`, `controller_saved` (type, name, channel
@@ -43,5 +44,8 @@ errors (codes `uncaught`, `unhandled_rejection`, `vue`); others in use: `shader_
   flight params and box-model look; names live in the locales under `aircraft.<id>`. An entry
   without `flight` shows as coming soon. Flight modes other than those in `AVAILABLE_MODES`
   likewise.
-- **Aircraft:** implement `FlightModel` (JSBSim adapter next). Helicopters may need more
-  than the four current controls (collective curve, switches).
+- **Aircraft:** implement `FlightModel` (JSBSim adapter next).
+- **Controls beyond the sticks:** `Controls.aux` holds named functions (`AUX_CONTROLS` in
+  `packages/core/src/input.ts`: collective, flaps, gear, flightMode, arm), each a lever (0..1)
+  or a switch (a position). Aircraft read them by name, never by channel; a `Mapping` binds
+  them to raw channels like the sticks. Add a function there rather than a channel number.

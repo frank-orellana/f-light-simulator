@@ -1,0 +1,102 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  auxOf, copyMapping, detectAux, fromStick, NEUTRAL, readControls, remapMode, sticksFor, STICK_MODES, toStick, type Controls,
+} from '../src/input.ts';
+import { mappingInMode, migrateProfile } from '../src/profile.ts';
+
+test('every mode puts each control on exactly one stick', () => {
+  for (const mode of STICK_MODES) {
+    const names = sticksFor(mode).flatMap((s) => [s.x, s.y]).sort();
+    assert.deepEqual(names, ['pitch', 'roll', 'throttle', 'yaw'], `mode ${mode}`);
+  }
+  assert.deepEqual(sticksFor(2), [{ x: 'yaw', y: 'throttle' }, { x: 'roll', y: 'pitch' }]);
+  assert.deepEqual(sticksFor(1)[1], { x: 'roll', y: 'throttle' });
+});
+
+test('stick positions and controls convert both ways', () => {
+  const [left, right] = sticksFor(2);
+  assert.deepEqual(fromStick(left, 0.5, -1), { yaw: 0.5, throttle: 0 }); // throttle at the bottom
+  assert.deepEqual(fromStick(right, 0, -1), { roll: 0, pitch: 1 }); // pulled back: nose up
+  const c: Controls = { ...NEUTRAL, roll: -0.5, pitch: 0.25, yaw: 1, throttle: 0.75 };
+  for (const mode of STICK_MODES) {
+    const back = Object.assign({}, ...sticksFor(mode).map((s) => {
+      const { x, y } = toStick(s, c);
+      return fromStick(s, x, y);
+    }));
+    assert.deepEqual(back, { roll: -0.5, pitch: 0.25, yaw: 1, throttle: 0.75 }, `mode ${mode}`);
+  }
+});
+
+test('stick modes are kept, and default to mode 2', () => {
+  assert.equal(migrateProfile({ version: 2, stickMode: 3 }).stickMode, 3);
+  assert.equal(migrateProfile({ version: 2, touchStickMode: 1 }).stickMode, 1); // earlier name
+  assert.equal(migrateProfile({ version: 2, stickMode: 7 }).stickMode, 2);
+  assert.equal(migrateProfile({ version: 2 }).stickMode, 2);
+  const p = migrateProfile({ version: 2, controllers: { a: { type: 'gamepad', mode: 3 }, b: { type: 'radio', mode: 9 } } });
+  assert.equal(p.controllers.a.mode, 3);
+  assert.equal('mode' in p.controllers.b, false);
+});
+
+// A Mode 2 radio: left stick = rudder (ch 3) and throttle (ch 2), right = aileron (ch 0)
+// and elevator (ch 1). Axes run -1..1; the throttle rests at the bottom.
+const centred = (channel: number) => ({ channel, rest: 0, min: -1, max: 1, sign: 1 as const });
+const mode2 = {
+  roll: centred(0), pitch: { ...centred(1), sign: -1 as const }, yaw: centred(3),
+  throttle: { channel: 2, rest: -1, min: -1, max: 1, sign: 1 as const },
+  flightMode: centred(5),
+};
+
+test('changing mode keeps each physical stick where it is', () => {
+  const mode1 = remapMode(mode2, 2, 1);
+  // Mode 1 left stick: rudder (x) and elevator (y), on the channels of the left stick.
+  assert.equal(mode1.yaw.channel, 3);
+  assert.equal(mode1.pitch.channel, 2);
+  assert.equal(mode1.throttle.channel, 1);
+  assert.equal(mode1.roll.channel, 0);
+  assert.deepEqual(mode1.flightMode, mode2.flightMode);
+  // Left stick pushed up (channel 2 high): was more throttle, is now nose down.
+  const up = [0, 0, 1, 0];
+  assert.equal(readControls(up, mode2).throttle, 1);
+  assert.equal(readControls(up, mode1).pitch, -1);
+  // Right stick pushed up (channel 1 high: nose down in mode 2, as sign is -1): now full throttle.
+  assert.equal(readControls([0, 1, 0, 0], mode2).pitch, -1);
+  assert.equal(readControls([0, 1, 0, 0], mode1).throttle, 1);
+  assert.equal(readControls([0, 0, 0, 0], mode1).pitch, 0); // elevator rests in the middle
+});
+
+test('changing mode and back gives the same bindings', () => {
+  for (const to of STICK_MODES) {
+    assert.deepEqual(remapMode(remapMode(mode2, 2, to), to, 2), mode2, `via mode ${to}`);
+  }
+});
+
+test('assigning a switch takes the channel that travelled furthest, skipping the sticks', () => {
+  const rest = [0, 0, -1, 0];
+  const ranges = [{ min: -1, max: 1 }, { min: 0, max: 0.1 }, { min: -1, max: 1 }, { min: -0.5, max: 0.5 }];
+  assert.equal(detectAux(rest, ranges, [0])?.channel, 2);
+  assert.equal(detectAux(rest, ranges, [0, 2])?.channel, 3);
+  assert.equal(detectAux(rest, [{ min: 0, max: 0.2 }], []), null);
+});
+
+test('aux bindings can be kept apart from the sticks', () => {
+  const b = { channel: 5, rest: 0, min: -1, max: 1, sign: 1 as const };
+  assert.deepEqual(auxOf({ roll: b, flightMode: b }), { flightMode: b });
+  assert.deepEqual(auxOf(null), {});
+});
+
+test('a mapping copy is plain data, also when its bindings are proxies', () => {
+  const proxied = { ...mode2, flightMode: new Proxy(mode2.flightMode, {}) };
+  assert.throws(() => structuredClone(proxied));
+  const copy = copyMapping(proxied);
+  assert.deepEqual(structuredClone(copy), mode2);
+  assert.notEqual(copy.roll, mode2.roll); // not shared with the original
+});
+
+test("a controller is flown in the pilot's mode, whatever mode it was calibrated in", () => {
+  const radio = { type: 'radio' as const, mapping: mode2 }; // no mode saved: Mode 2
+  assert.deepEqual(mappingInMode(radio, 2), mode2);
+  assert.deepEqual(mappingInMode(radio, 1), remapMode(mode2, 2, 1));
+  assert.deepEqual(mappingInMode({ ...radio, mode: 1 }, 1), mode2);
+  assert.equal(mappingInMode({ type: 'radio' }, 1), undefined);
+});

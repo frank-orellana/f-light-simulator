@@ -38,11 +38,14 @@ const VENDORS: Record<string, { name: string; type?: ControllerType }> = {
   '3344': { name: 'Virpil', type: 'flightstick' },
   '0483': { name: 'STMicroelectronics', type: 'radio' }, // EdgeTX / OpenTX radios
   '1209': { name: 'pid.codes', type: 'radio' }, // open-source hardware, incl. ExpressLRS / EdgeTX
+  '2ca3': { name: 'DJI', type: 'radio' }, // remote controllers that work as a USB joystick
 };
 
 // Exact vendor:product pairs; checked before VENDORS.
 const PRODUCTS: Record<string, { name: string; type?: ControllerType }> = {
   '1209:4f54': { name: 'EdgeTX / OpenTX', type: 'radio' }, // radio in USB joystick mode
+  // ST's joystick id, kept by many STM32 radios running OpenTX or EdgeTX (e.g. EMAX E8).
+  '0483:5710': { name: 'EdgeTX / OpenTX', type: 'radio' },
   // Default id of the ESP32 BLE gamepad library, used by radios in Bluetooth joystick mode
   // (e.g. RadioMaster). Other ESP32 Bluetooth gamepads share it, so this is only a guess.
   'e502:bbab': { name: 'ESP32 Bluetooth', type: 'radio' },
@@ -68,6 +71,18 @@ export function parseGamepadId(id: string): { name: string; vendorId?: string; p
   if (chrome) return { name: chrome[1].trim(), vendorId: hex4(chrome[2]), productId: hex4(chrome[3]) };
   return { name: id.replace(/\s*\([^()]*STANDARD GAMEPAD[^()]*\)\s*$/i, '').trim() };
 }
+
+/**
+ * Stable key for a controller model: "vid:pid" when the id carries USB ids, else the cleaned
+ * name. Browsers format Gamepad.id differently, so configs, telemetry and (later) the server's
+ * default configs all use this key, never the raw id. One model shares one config; note that
+ * some browsers may order a model's axes differently, which matters once configs sync.
+ */
+export function controllerKey(id: string): string {
+  const { vendorId, productId } = parseGamepadId(id);
+  return vendorId && productId ? `${vendorId}:${productId}` : id.trim().replace(/\s+/g, ' ').slice(0, KEY_LENGTH);
+}
+const KEY_LENGTH = 200; // same as the telemetry limit for ids
 
 export function describeController(pad: PadInfo): ControllerInfo {
   const { name, vendorId, productId } = parseGamepadId(pad.id);
