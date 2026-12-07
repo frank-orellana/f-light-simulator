@@ -36,7 +36,8 @@ const orientation = useOrientation();
   color: #fff; font: 13px/1.4 system-ui, sans-serif;
   text-shadow: 0 1px 2px #000; /* readable with a clear background */
 }
-.item { position: absolute; padding: 6px 8px; border-radius: 8px; background: var(--osd-bg); }
+/* max-content: near the right edge an absolutely placed box would otherwise wrap its text. */
+.item { position: absolute; width: max-content; padding: 6px 8px; border-radius: 8px; background: var(--osd-bg); }
 .crash {
   position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%);
   padding: 8px 14px; border-radius: 8px; background: #000a; color: #ff8080;

@@ -58,7 +58,7 @@ export const defaultGraphics = (): GraphicsSettings => ({
 
 export const defaultOsd = (): OsdSettings => ({
   units: 'metric',
-  opacity: 0.55,
+  opacity: 0.25,
   show: { flightData: true, attitude: false, sticks: false, performance: false },
   flightData: { height: true, speed: true, throttle: false },
   layouts: { landscape: {}, portrait: {} },
