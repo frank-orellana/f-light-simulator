@@ -1,6 +1,6 @@
-// Cloudflare Workers entry point: the only file besides d1EventStore.ts that knows the platform.
+// Cloudflare Workers entry point: with src/d1/, the only code that knows the platform.
 import { createApp } from './app.ts';
-import { d1EventStore, type D1Like } from './d1EventStore.ts';
+import { d1Stores, type D1Like } from './d1/index.ts';
 
 interface Env {
   DB: D1Like;
@@ -18,7 +18,7 @@ function appFor(env: Env) {
     cached = {
       env,
       app: createApp({
-        store: d1EventStore(env.DB),
+        stores: d1Stores(env.DB),
         allowedOrigins,
         // Per-IP limit (see "ratelimits" in wrangler.jsonc). The IP is only the limiter's
         // in-memory key: it is never stored or logged.
@@ -35,6 +35,6 @@ export default {
   fetch: (request: Request, env: Env) => appFor(env).fetch(request),
   // Daily cron (see wrangler.jsonc): delete expired events.
   async scheduled(_event: unknown, env: Env) {
-    await d1EventStore(env.DB).deleteOlderThan(Date.now() - RETENTION_MS);
+    await d1Stores(env.DB).events.deleteOlderThan(Date.now() - RETENTION_MS);
   },
 };

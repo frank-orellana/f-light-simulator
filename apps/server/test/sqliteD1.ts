@@ -2,7 +2,7 @@
 // and migrations are exercised without the Workers runtime.
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import type { D1Like, D1Statement } from '../src/d1EventStore.ts';
+import type { D1Like, D1Statement } from '../src/d1/types.ts';
 
 export function sqliteD1(): D1Like & { raw: DatabaseSync } {
   const raw = new DatabaseSync(':memory:');

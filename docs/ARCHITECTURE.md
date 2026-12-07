@@ -13,8 +13,9 @@
 `packages/core/src/input.ts`; Vite and wrangler bundle it.
 
 ## Server
-Routes in `apps/server/src/app.ts` take an `EventStore`; only `index.ts` and
-`d1EventStore.ts` know Cloudflare, so moving to Node/Postgres replaces those two files.
+Routers in `apps/server/src/routes/` take `Stores` (interfaces in `src/stores/`); only
+`src/index.ts` and `src/d1/` know Cloudflare, so moving to Node/Postgres replaces those.
+See apps/server/README.md for adding an endpoint.
 In dev, the web app calls `/api/*`, which Vite proxies to `wrangler dev` on :8787.
 **Telemetry** (`POST /v1/events`): anonymous, opt-out in the menu, install id is a random
 UUID per browser. Events: `controller_seen`, `controller_saved` (type, name, channel

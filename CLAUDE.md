@@ -10,7 +10,7 @@ See docs/ARCHITECTURE.md.
 - Make the smallest change that solves the task. If asked a question, answer; don't edit.
 - No user-facing string in code: add it to every file in `apps/web/src/i18n/locales`.
 - `packages/core` stays free of DOM, Vue, Babylon and Cloudflare, and is covered by `pnpm test`.
-- Server: only `apps/server/src/index.ts` and `d1EventStore.ts` may use Cloudflare APIs, so
+- Server: only `apps/server/src/index.ts` and `src/d1/` may use Cloudflare APIs, so
   the server can move to Node. Plain SQL in `migrations/`. Never store IP addresses.
 - Axes: x right, y up, z forward. SI units. Fixed 240 Hz step.
 - Never hard-code a gamepad layout.

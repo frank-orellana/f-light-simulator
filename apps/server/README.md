@@ -5,12 +5,25 @@ error reports (`POST /v1/events`, `GET /v1/health`). Error reports (`type: 'erro
 the `errors` table, everything else to `events`.
 
 ## Layout (kept portable)
-- `src/app.ts`: routes (Hono). Runs on Workers today and on Node unchanged.
-- `src/store.ts`: `EventStore` interface, plus an in-memory store for tests.
-- `src/d1EventStore.ts`: the only file that talks to D1. Write a Postgres or SQLite
-  version of it to move off Cloudflare.
+- `src/app.ts`: builds the Hono app: CORS, JSON 404 and 500, and mounts each router under
+  `/v1`. Runs on Workers today and on Node unchanged.
+- `src/routes/`: one router per area of the API, e.g. `events.ts` (telemetry). Each takes
+  `AppDeps` (stores, clock, rate limiter) and nothing platform-specific.
+- `src/http.ts`: shared by routes: `apiError`, `rateLimit`, `readJson`.
+- `src/stores/`: storage interfaces, gathered in `Stores`, plus in-memory versions for tests.
+- `src/d1/`: the D1 versions of the stores. With `src/index.ts`, the only code that knows
+  Cloudflare; moving to Node means a Postgres or SQLite twin of this folder.
 - `src/index.ts`: the Workers entry point (bindings, daily cleanup cron).
 - `migrations/`: plain SQL, applied with wrangler.
+
+### Adding an endpoint
+1. If it keeps data: an interface in `src/stores/` (added to `Stores` and `memoryStores`),
+   a D1 version in `src/d1/` (added to `d1Stores`), and a migration.
+2. A router in `src/routes/`, mounted in `createApp`. Validate input with shared code in
+   `packages/core` when the client builds the same data.
+3. Errors: `apiError(c, status, 'code')` gives `{ "error": "code" }`. Clients branch on the
+   code. Add `rateLimit(allowRequest)` to routes that write.
+4. Tests in `test/server.test.ts` (memory stores, and the D1 SQL against SQLite).
 
 The wire format and its validation live in `packages/core/src/telemetry.ts`, shared with
 the web app.
@@ -80,7 +93,7 @@ is off.
 ## Abuse protection
 - Payloads are validated, unknown fields dropped, bodies capped at 32 KB.
 - Per IP: 30 requests a minute (`ratelimits` in wrangler.jsonc). Per install: 300 events
-  in 10 minutes (`RATE` in src/app.ts).
+  in 10 minutes (`RATE` in src/routes/events.ts).
 - CORS only stops other websites in a browser, not scripts. Anything shipped to the
   browser can be copied, so treat telemetry as untrusted: count distinct installs, not rows.
 
