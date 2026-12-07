@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue';
 import { describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
 import { readControls, readRaw, type Controls } from '@f-light/core/input';
 import { controllerKey, layoutOf } from '@f-light/core/telemetry';
 import { SimpleTrainer } from '@f-light/core/flightModel';
-import { AIRCRAFT, findAircraft, isFlyable } from '@f-light/core/aircraft';
+import { AIRCRAFT, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
 import { Simulation } from '@f-light/core/simulation';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
+import type { GraphicsSettings } from '@f-light/core/settings';
 import { localProfileStore as store } from './platform/localProfileStore';
 import { createKeyboard } from './platform/keyboard';
 import { prefersTouch } from './platform/device';
@@ -26,6 +27,7 @@ const sim = new Simulation();
 sim.add(LOCAL, new SimpleTrainer());
 
 const canvas = ref<HTMLCanvasElement>();
+const canvasKey = ref(0); // a new canvas for a new renderer: WebGL fixes antialias per canvas
 const view = ref<View>('ground');
 const profile = ref<Profile>(defaultProfile());
 const settingsOpen = ref(false); // pauses the simulation while open
@@ -79,7 +81,8 @@ function saveCalibration(controller: ControllerProfile) {
 function useAircraft(id: string) {
   const spec = [findAircraft(id), ...AIRCRAFT].find((a) => a && isFlyable(a))!;
   sim.add(LOCAL, new SimpleTrainer(spec.flight!.params));
-  renderer?.setAircraft(spec.flight!.look);
+  look = spec.flight!.look;
+  renderer?.setAircraft(look);
   reset();
 }
 function fly(choice: FlightChoice) {
@@ -155,6 +158,23 @@ function frame(elapsed: number) {
 }
 
 let renderer: Renderer | undefined;
+let look: AirplaneLook | undefined; // what the renderer shows, kept across restarts
+
+function startRendering() {
+  renderer = startRenderer(canvas.value!, frame, () => view.value, graphicsFailure, () => profile.value.graphics);
+  if (look) renderer.setAircraft(look);
+}
+
+async function changeGraphics(graphics: GraphicsSettings) {
+  const restart = graphics.antialias !== profile.value.graphics.antialias;
+  profile.value.graphics = graphics;
+  save();
+  if (!restart) return;
+  renderer?.stop();
+  canvasKey.value++;
+  await nextTick(); // the new canvas is in the page
+  startRendering();
+}
 
 /** Nothing can be drawn: often a stale cached copy that served HTML as shader code. */
 function graphicsFailure({ shader, errors, gpu }: ShaderFailure) {
@@ -179,7 +199,7 @@ onMounted(async () => {
     if (code === 'KeyR') reset();
     if (code === 'KeyV') nextView();
   });
-  renderer = startRenderer(canvas.value!, frame, () => view.value, graphicsFailure);
+  startRendering();
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
 });
 onBeforeUnmount(() => {
@@ -189,7 +209,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <canvas ref="canvas" />
+  <canvas :key="canvasKey" ref="canvas" />
 
   <div v-if="graphicsFailed" class="graphics-error" role="alert">
     <p>{{ t.graphicsError }}</p>
@@ -214,7 +234,7 @@ onBeforeUnmount(() => {
     v-if="settingsOpen" :profile="profile" :device-id="deviceId" :device-name="deviceName"
     :show-keyboard-help="!showTouch && !radioActive"
     @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry"
-    @touch="changeTouch" @calibrate="calibrating = true"
+    @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics"
   />
 
   <ControllerDialog

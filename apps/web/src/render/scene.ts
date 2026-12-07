@@ -10,6 +10,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { AircraftState } from '@f-light/core/flightModel';
+import type { GraphicsSettings, RenderScale } from '@f-light/core/settings';
 
 /** ground: standing beside the runway; onboard: camera on top of the fuselage; chase: follows behind. */
 export const VIEWS = ['ground', 'cockpit', 'onboard', 'chase'] as const;
@@ -24,16 +25,29 @@ export interface Renderer {
 }
 
 /**
+ * Canvas pixels per CSS pixel. 'auto' draws one pixel per CSS pixel, as before these
+ * settings existed; a percentage is of the screen's native (device) resolution.
+ */
+export function pixelRatio(scale: RenderScale, devicePixelRatio = window.devicePixelRatio || 1) {
+  return scale === 'auto' ? 1 : scale * devicePixelRatio;
+}
+
+const DEG = Math.PI / 180;
+
+/**
  * Draws one aircraft. onFrame advances the simulation and returns what to draw.
  * onError runs when a shader fails to compile, e.g. a stale cached copy served HTML.
+ * Graphics settings are read every frame, except antialias: changing it needs a new
+ * canvas, so the caller restarts the renderer.
  */
 export function startRenderer(
   canvas: HTMLCanvasElement,
   onFrame: (elapsed: number) => AircraftState,
   getView: () => View,
   onError: (failure: ShaderFailure) => void,
+  getGraphics: () => GraphicsSettings,
 ): Renderer {
-  const engine = new Engine(canvas, true);
+  const engine = new Engine(canvas, getGraphics().antialias);
   // Fires only once every fallback of an effect has failed.
   engine.onEffectErrorObservable.add(({ effect, errors }) => {
     const { name } = effect;
@@ -177,8 +191,20 @@ export function startRenderer(
     camera.fov = 0.9;
   }
 
+  let lastFrame = performance.now();
   engine.runRenderLoop(() => {
-    const dt = engine.getDeltaTime() / 1000;
+    const graphics = getGraphics();
+    const now = performance.now();
+    // Frame-rate limit: skip this display refresh if the last frame was too recent. The 0.9
+    // absorbs timing jitter, so a 60 limit on a 60 Hz screen still draws every refresh.
+    if (graphics.fpsLimit && now - lastFrame < 900 / graphics.fpsLimit) return;
+    const dt = (now - lastFrame) / 1000;
+    lastFrame = now;
+
+    // Also follows window resizes and moves to a screen with another pixel density.
+    const level = 1 / pixelRatio(graphics.renderScale);
+    if (engine.getHardwareScalingLevel() !== level) engine.setHardwareScalingLevel(level);
+
     const { position, orientation } = onFrame(dt);
 
     plane.position.set(...position);
@@ -204,6 +230,7 @@ export function startRenderer(
     } else {
       chase(dt, look);
     }
+    if (view !== 'ground') camera.fov = Math.max(0.2, camera.fov + graphics.fov[view] * DEG);
     scene.render();
   });
 
