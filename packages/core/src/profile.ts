@@ -1,6 +1,6 @@
 import type { FlightMode } from './aircraft.ts';
 import { controllerKey } from './controllerInfo.ts';
-import { DEFAULT_STICK_MODE, isStickMode, type Mapping, type StickMode } from './input.ts';
+import { DEFAULT_STICK_MODE, isStickMode, remapMode, type Mapping, type StickMode } from './input.ts';
 import { defaultKeys, normalizeKeys, type KeyBindings } from './keys.ts';
 import {
   defaultGraphics, defaultOsd, normalizeGraphics, normalizeOsd, type GraphicsSettings, type OsdSettings,
@@ -17,7 +17,7 @@ export interface ControllerProfile {
   type: ControllerType;
   name?: string; // set by the player; a default is shown when missing
   mapping?: Mapping; // missing until calibrated
-  mode?: StickMode; // where the mapping's controls physically are; missing means Mode 2
+  mode?: StickMode; // the pilot's mode when it was calibrated; missing means Mode 2
 }
 
 /** Everything that should follow a player between devices. */
@@ -32,7 +32,7 @@ export interface Profile {
   graphics: GraphicsSettings;
   osd: OsdSettings;
   keys: KeyBindings;
-  touchStickMode: StickMode; // the on-screen sticks' layout (controllers keep their own)
+  stickMode: StickMode; // the pilot's mode: every controller and the touch sticks follow it
 }
 
 /** Async on purpose: an account-sync store can replace the local one later. */
@@ -48,7 +48,7 @@ export const defaultProfile = (): Profile => ({
   graphics: defaultGraphics(),
   osd: defaultOsd(),
   keys: defaultKeys(),
-  touchStickMode: DEFAULT_STICK_MODE,
+  stickMode: DEFAULT_STICK_MODE,
 });
 
 /** Re-keys saved controllers by model. Profiles saved before 0.3 used the raw Gamepad.id. */
@@ -59,6 +59,21 @@ function withValidMode({ mode, ...c }: ControllerProfile): ControllerProfile {
   return isStickMode(mode) ? { ...c, mode } : c;
 }
 
+/** The pilot's mode; 0.3 development builds saved it as touchStickMode. */
+function pilotMode(saved: Partial<Profile> & { touchStickMode?: unknown }): StickMode {
+  const mode = saved.stickMode ?? saved.touchStickMode;
+  return isStickMode(mode) ? mode : DEFAULT_STICK_MODE;
+}
+
+/**
+ * A controller's mapping as flown in the pilot's mode. It is saved in the mode it was
+ * calibrated in; when the pilot changes mode, the controls move between the physical
+ * sticks (see remapMode) and the saved calibration is left as it was.
+ */
+export function mappingInMode(c: ControllerProfile | undefined, mode: StickMode): Mapping | undefined {
+  return c?.mapping && remapMode(c.mapping, c.mode ?? DEFAULT_STICK_MODE, mode);
+}
+
 /** Brings a stored profile of any known version up to date; anything else gives the default. */
 export function migrateProfile(saved: unknown): Profile {
   const p = saved as { version?: number; mappings?: Record<string, Mapping> } | null;
@@ -67,7 +82,7 @@ export function migrateProfile(saved: unknown): Profile {
     return {
       ...defaultProfile(), ...saved, graphics: normalizeGraphics(saved.graphics), osd: normalizeOsd(saved.osd),
       keys: normalizeKeys(saved.keys), controllers: byModel(saved.controllers ?? {}),
-      touchStickMode: isStickMode(saved.touchStickMode) ? saved.touchStickMode : DEFAULT_STICK_MODE,
+      stickMode: pilotMode(saved),
     };
   }
   if (p?.version === 1) {

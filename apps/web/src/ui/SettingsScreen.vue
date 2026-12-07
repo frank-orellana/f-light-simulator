@@ -30,7 +30,7 @@ const emit = defineEmits<{
   osd: [osd: OsdSettings];
   editLayout: [];
   keys: [keys: KeyBindings];
-  touchStickMode: [mode: StickMode];
+  stickMode: [mode: StickMode];
 }>();
 
 /** Kept by the caller, so the screen reopens on the tab the player left it on. */
@@ -97,6 +97,14 @@ onBeforeUnmount(() => removeEventListener('keydown', takeKey, true));
       </section>
 
       <section v-else-if="tab === 'controls'" role="tabpanel">
+        <h2>{{ t.pilot }}</h2>
+        <label>{{ t.stickMode }}
+          <select :value="profile.stickMode" @change="emit('stickMode', Number(value($event)) as StickMode)">
+            <option v-for="m in STICK_MODES" :key="m" :value="m">{{ t.stickModes[m] }}</option>
+          </select>
+        </label>
+        <p class="note">{{ t.stickModeNote }}</p>
+
         <h2>{{ t.controller }}</h2>
         <div v-if="deviceId">{{ deviceName }}<div class="note">{{ deviceId }}</div></div>
         <div v-else>{{ t.noController }}</div>
@@ -107,14 +115,6 @@ onBeforeUnmount(() => removeEventListener('keydown', takeKey, true));
           <option value="auto">{{ t.auto }}</option>
           <option value="on">{{ t.on }}</option>
           <option value="off">{{ t.off }}</option>
-        </select>
-
-        <h2>{{ t.touchStickMode }}</h2>
-        <select
-          :value="profile.touchStickMode" :aria-label="t.touchStickMode"
-          @change="emit('touchStickMode', Number(value($event)) as StickMode)"
-        >
-          <option v-for="m in STICK_MODES" :key="m" :value="m">{{ t.stickModes[m] }}</option>
         </select>
 
         <template v-if="showKeyboard">

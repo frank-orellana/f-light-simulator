@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   auxOf, copyMapping, detectAux, fromStick, NEUTRAL, readControls, remapMode, sticksFor, STICK_MODES, toStick, type Controls,
 } from '../src/input.ts';
-import { migrateProfile } from '../src/profile.ts';
+import { mappingInMode, migrateProfile } from '../src/profile.ts';
 
 test('every mode puts each control on exactly one stick', () => {
   for (const mode of STICK_MODES) {
@@ -29,9 +29,10 @@ test('stick positions and controls convert both ways', () => {
 });
 
 test('stick modes are kept, and default to mode 2', () => {
-  assert.equal(migrateProfile({ version: 2, touchStickMode: 1 }).touchStickMode, 1);
-  assert.equal(migrateProfile({ version: 2, touchStickMode: 7 }).touchStickMode, 2);
-  assert.equal(migrateProfile({ version: 2 }).touchStickMode, 2);
+  assert.equal(migrateProfile({ version: 2, stickMode: 3 }).stickMode, 3);
+  assert.equal(migrateProfile({ version: 2, touchStickMode: 1 }).stickMode, 1); // earlier name
+  assert.equal(migrateProfile({ version: 2, stickMode: 7 }).stickMode, 2);
+  assert.equal(migrateProfile({ version: 2 }).stickMode, 2);
   const p = migrateProfile({ version: 2, controllers: { a: { type: 'gamepad', mode: 3 }, b: { type: 'radio', mode: 9 } } });
   assert.equal(p.controllers.a.mode, 3);
   assert.equal('mode' in p.controllers.b, false);
@@ -90,4 +91,12 @@ test('a mapping copy is plain data, also when its bindings are proxies', () => {
   const copy = copyMapping(proxied);
   assert.deepEqual(structuredClone(copy), mode2);
   assert.notEqual(copy.roll, mode2.roll); // not shared with the original
+});
+
+test("a controller is flown in the pilot's mode, whatever mode it was calibrated in", () => {
+  const radio = { type: 'radio' as const, mapping: mode2 }; // no mode saved: Mode 2
+  assert.deepEqual(mappingInMode(radio, 2), mode2);
+  assert.deepEqual(mappingInMode(radio, 1), remapMode(mode2, 2, 1));
+  assert.deepEqual(mappingInMode({ ...radio, mode: 1 }, 1), mode2);
+  assert.equal(mappingInMode({ type: 'radio' }, 1), undefined);
 });

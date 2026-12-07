@@ -1,4 +1,4 @@
-// The stick mode the OSD draws sticks in: that of the controller in use, else the touch sticks.
+// The pilot's stick mode, for the OSD's stick display.
 // App keeps it in step with the profile, like keyHints.
 import { ref } from 'vue';
 import { DEFAULT_STICK_MODE, type StickMode } from '@f-light/core/input';

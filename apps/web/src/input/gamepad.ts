@@ -3,7 +3,7 @@
 import { computed, shallowRef, type Ref } from 'vue';
 import { controllerKey, describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
 import { readControls, readRaw } from '@f-light/core/input';
-import type { Profile } from '@f-light/core/profile';
+import { mappingInMode, type Profile } from '@f-light/core/profile';
 import { track } from '../platform/telemetry';
 import { defaultControllerName } from '../ui/controllerName';
 import { raw } from '../ui/live';
@@ -22,8 +22,8 @@ export function useGamepad(profile: Ref<Profile>) {
 
   /** The player's saved config for this model, if any. */
   const config = computed(() => (pad.value ? profile.value.controllers[pad.value.key] : undefined));
-  /** Set once calibrated; without it the controller gives no input. */
-  const mapping = computed(() => config.value?.mapping);
+  /** As flown in the pilot's mode. Set once calibrated; without it the controller gives no input. */
+  const mapping = computed(() => mappingInMode(config.value, profile.value.stickMode));
   /** The name the player gave it, else one made from what the browser reports. */
   const name = computed(() => {
     const p = pad.value;

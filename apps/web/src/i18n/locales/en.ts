@@ -73,9 +73,11 @@ export const en = {
     3: 'Mode 3: elevator and aileron left, throttle and rudder right',
     4: 'Mode 4: throttle and aileron left, elevator and rudder right',
   },
-  controllerModeNote: 'Which controls each stick moves. Changing it swaps them between the sticks.',
-  radioModeNote: "Set it to your radio's mode. To fly another mode, change it on the radio too: its throttle stick does not spring back.",
-  touchStickMode: 'Touch stick mode',
+  pilot: 'Pilot',
+  stickModeNote: 'The mode you fly in. Every controller, the touch sticks and the on-screen sticks follow it.',
+  stickModeShared: 'The same setting as in Settings > Controls: saving applies it to all your controllers.',
+  radioModeMismatch: (mode: number) =>
+    `This radio was calibrated in Mode ${mode}. If you also changed the mode in the radio's own settings and the controls now move the wrong way, run the guided calibration again.`,
   auxTitle: 'Switches and levers',
   auxNote: 'Optional. Aircraft that need them use them, such as flight modes on drones.',
   auxControls: {

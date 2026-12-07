@@ -75,9 +75,11 @@ export const es: Messages = {
     3: 'Modo 3: elevador y alerón a la izquierda, acelerador y timón a la derecha',
     4: 'Modo 4: acelerador y alerón a la izquierda, elevador y timón a la derecha',
   },
-  controllerModeNote: 'Qué controles mueve cada stick. Al cambiarlo se intercambian entre los sticks.',
-  radioModeNote: 'Ponlo en el modo de tu radio. Para volar en otro modo, cámbialo también en la radio: su stick de acelerador no vuelve al centro.',
-  touchStickMode: 'Modo de los sticks táctiles',
+  pilot: 'Piloto',
+  stickModeNote: 'El modo en que vuelas. Todos los mandos, los sticks táctiles y los sticks en pantalla lo siguen.',
+  stickModeShared: 'El mismo ajuste que en Ajustes > Controles: al guardar se aplica a todos tus mandos.',
+  radioModeMismatch: (mode: number) =>
+    `Esta radio se calibró en Modo ${mode}. Si también cambiaste el modo en los ajustes de la propia radio y los controles se mueven al revés, repite la calibración guiada.`,
   auxTitle: 'Interruptores y palancas',
   auxNote: 'Opcionales. Los usan las aeronaves que los necesitan, como los modos de vuelo de los drones.',
   auxControls: {

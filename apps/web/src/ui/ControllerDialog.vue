@@ -17,25 +17,31 @@ import AuxControls from './AuxControls.vue';
 
 const props = defineProps<{
   deviceId: string; index: number; info: ControllerInfo; saved?: ControllerProfile;
+  stickMode: StickMode; // the pilot's mode, shared with Settings > Controls; changed on Save
 }>();
-const emit = defineEmits<{ save: [profile: ControllerProfile]; close: [] }>();
+const emit = defineEmits<{ save: [profile: ControllerProfile]; close: []; stickMode: [mode: StickMode] }>();
 
 const STEPS = 6; // sweep, centre, four controls
 
 // Edits go to a draft; nothing is stored until Save.
 const type = ref<ControllerType>(props.saved?.type ?? props.info.type ?? 'radio');
 const name = ref(props.saved?.name ?? '');
+// The pilot's mode is a draft here too, applied on Save. The draft mapping is edited as
+// flown, in that mode; it is saved in the mode the controller was calibrated in.
+const mode = ref<StickMode>(props.stickMode);
+const calibratedMode = ref<StickMode>(props.saved?.mode ?? DEFAULT_STICK_MODE);
 const saved = props.saved?.mapping;
-const mapping = ref<Mapping | null>(saved ? copyMapping(saved) : null);
-const mode = ref<StickMode>(props.saved?.mode ?? DEFAULT_STICK_MODE);
+const mapping = ref<Mapping | null>(saved ? remapMode(copyMapping(saved), calibratedMode.value, mode.value) : null);
 const dirty = ref(false);
 const phase = ref<'config' | 'guided'>('config');
 watch([type, name], () => { dirty.value = true; });
-// Same physical sticks, other mode: the controls swap sticks (see remapMode).
+// Another mode: the controls swap between the physical sticks (see remapMode).
 watch(mode, (now, was) => {
   if (mapping.value) mapping.value = remapMode(mapping.value, was, now);
   dirty.value = true;
 });
+/** A radio flown in another mode than it was calibrated in: worth a reminder (see the note). */
+const modeMismatch = computed(() => type.value === 'radio' && !!mapping.value && calibratedMode.value !== mode.value);
 
 const placeholder = computed(() => defaultControllerName(props.info, props.index, type.value));
 const usbIds = computed(() => {
@@ -46,6 +52,7 @@ const usbIds = computed(() => {
 
 const calibration = useCalibration(raw, (m) => {
   mapping.value = { ...m, ...auxOf(mapping.value) }; // switches stay assigned
+  calibratedMode.value = mode.value; // calibrated as the pilot flies now
   dirty.value = true;
   phase.value = 'config';
 });
@@ -87,9 +94,10 @@ function save() {
   emit('save', {
     type: type.value,
     name: name.value.trim() || undefined,
-    mapping: mapping.value ? copyMapping(mapping.value) : undefined,
-    mode: mode.value,
+    mapping: mapping.value ? copyMapping(remapMode(mapping.value, mode.value, calibratedMode.value)) : undefined,
+    mode: calibratedMode.value,
   });
+  if (mode.value !== props.stickMode) emit('stickMode', mode.value);
 }
 function close() {
   calibration.cancel();
@@ -122,7 +130,8 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
             <option v-for="m in STICK_MODES" :key="m" :value="m">{{ t.stickModes[m] }}</option>
           </select>
         </label>
-        <p class="note">{{ type === 'radio' ? t.radioModeNote : t.controllerModeNote }}</p>
+        <p v-if="modeMismatch" class="note">{{ t.radioModeMismatch(calibratedMode) }}</p>
+        <p v-else class="note">{{ t.stickModeShared }}</p>
 
         <template v-if="mapping">
           <RadioAnimation v-if="type === 'radio'" :focus="focus" :mapping="animMapping" :mode="mode" />

@@ -2,7 +2,7 @@
 import {
   computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
-import { DEFAULT_STICK_MODE, NEUTRAL, sticksFor, type StickMode } from '@f-light/core/input';
+import { NEUTRAL, sticksFor, type StickMode } from '@f-light/core/input';
 import type { KeyBindings } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import { SimpleTrainer } from '@f-light/core/flightModel';
@@ -67,15 +67,11 @@ const showTouch = computed(() => {
 
 // Every input source in use is combined; see input/sources.ts. The keyboard always works.
 const keyboard = createKeyboard(() => profile.value.keys, onKey);
-const touch = createTouchSticks(() => flying.value && showTouch.value, () => profile.value.touchStickMode);
+const touch = createTouchSticks(() => flying.value && showTouch.value, () => profile.value.stickMode);
 const sticks = touch.sticks;
-const touchAxes = computed(() => sticksFor(profile.value.touchStickMode)); // [left, right]
-watch(() => profile.value.touchStickMode, () => touch.source.reset?.()); // throttle stick back to idle
-// The OSD draws the sticks in the mode of what is being flown: the calibrated controller's,
-// else the touch sticks' (also for the keyboard alone).
-watchEffect(() => {
-  stickMode.value = radioActive.value ? padConfig.value?.mode ?? DEFAULT_STICK_MODE : profile.value.touchStickMode;
-});
+const touchAxes = computed(() => sticksFor(profile.value.stickMode)); // [left, right]
+watch(() => profile.value.stickMode, () => touch.source.reset?.()); // throttle stick back to idle
+watchEffect(() => { stickMode.value = profile.value.stickMode; }); // for the OSD
 const inputs = createInputs([keyboard, touch.source, padSource]);
 
 const save = () => void store.save(profile.value);
@@ -135,8 +131,9 @@ function changeTouch(mode: TouchMode) {
   profile.value.touch = mode;
   save();
 }
-function changeTouchStickMode(mode: StickMode) {
-  profile.value.touchStickMode = mode;
+/** The pilot's stick mode: from Settings > Controls or the controller dialog. */
+function changeStickMode(mode: StickMode) {
+  profile.value.stickMode = mode;
   save();
 }
 function changeKeys(keys: KeyBindings) {
@@ -332,7 +329,7 @@ onErrorCaptured((_err, instance) => {
     :show-keyboard="onComputer"
     @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
-    @keys="changeKeys" @touch-stick-mode="changeTouchStickMode"
+    @keys="changeKeys" @stick-mode="changeStickMode"
   />
 
   <aside v-if="suggestCalibration" class="calibrate-prompt" role="alert">
@@ -343,7 +340,7 @@ onErrorCaptured((_err, instance) => {
 
   <ControllerDialog
     v-if="calibrating && pad" :device-id="pad.id" :index="pad.index" :info="pad.info"
-    :saved="padConfig"
+    :saved="padConfig" :stick-mode="profile.stickMode" @stick-mode="changeStickMode"
     @save="saveCalibration" @close="calibrating = false"
   />
 
