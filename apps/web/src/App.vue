@@ -7,7 +7,7 @@ import { SimpleTrainer } from '@f-light/core/flightModel';
 import { AIRCRAFT, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
 import { Simulation } from '@f-light/core/simulation';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
-import type { GraphicsSettings, OsdSettings } from '@f-light/core/settings';
+import type { GraphicsSettings, Orientation, OsdItem, OsdPlacement, OsdSettings } from '@f-light/core/settings';
 import { localProfileStore as store } from './platform/localProfileStore';
 import { createKeyboard } from './platform/keyboard';
 import { prefersTouch } from './platform/device';
@@ -31,6 +31,7 @@ const canvasKey = ref(0); // a new canvas for a new renderer: WebGL fixes antial
 const view = ref<View>('ground');
 const profile = ref<Profile>(defaultProfile());
 const settingsOpen = ref(false); // pauses the simulation while open
+const editingLayout = ref(false); // dragging OSD elements around; also paused
 const deviceId = ref('');
 const device = shallowRef<{ index: number; info: ControllerInfo } | null>(null);
 const calibrating = ref(false);
@@ -115,6 +116,22 @@ function changeOsd(osd: OsdSettings) {
   profile.value.osd = osd;
   save();
 }
+function moveOsdItem(orientation: Orientation, item: OsdItem, placement: OsdPlacement) {
+  profile.value.osd.layouts[orientation] = { ...profile.value.osd.layouts[orientation], [item]: placement };
+  save();
+}
+function resetOsdLayout(orientation: Orientation) {
+  profile.value.osd.layouts[orientation] = {};
+  save();
+}
+function editLayout() {
+  settingsOpen.value = false;
+  editingLayout.value = true;
+}
+function finishLayout() {
+  editingLayout.value = false;
+  settingsOpen.value = true; // back where the player started
+}
 
 let keyboard: ReturnType<typeof createKeyboard> | undefined;
 
@@ -153,7 +170,7 @@ function readInput(dt: number): Controls {
 function frame(elapsed: number) {
   Object.assign(controls, readInput(Math.min(elapsed, 0.1)));
   // Paused while a menu covers the screen.
-  if (flying.value && !settingsOpen.value) sim.advance(elapsed, () => controls);
+  if (flying.value && !settingsOpen.value && !editingLayout.value) sim.advance(elapsed, () => controls);
   const s = sim.get(LOCAL).state;
   status.height = s.position[1];
   status.speed = Math.hypot(...s.velocity);
@@ -198,6 +215,10 @@ onMounted(async () => {
       if (code === 'Escape') settingsOpen.value = false;
       return;
     }
+    if (editingLayout.value) {
+      if (code === 'Escape') finishLayout();
+      return;
+    }
     if (!flying.value) {
       if (code === 'Escape' && hasFlown.value) flying.value = true;
       return;
@@ -222,7 +243,7 @@ onBeforeUnmount(() => {
     <button @click="reloadPage">{{ t.reload }}</button>
   </div>
 
-  <StartMenu v-if="loaded && !flying" :initial="profile.flight"
+  <StartMenu v-if="loaded && !flying && !editingLayout" :initial="profile.flight"
     :closable="hasFlown" @fly="fly" @settings="settingsOpen = true" @close="flying = true"
   />
 
@@ -235,13 +256,16 @@ onBeforeUnmount(() => {
     </div>
   </section>
 
-  <Osd v-if="flying" :osd="profile.osd" />
+  <Osd
+    v-if="flying || editingLayout" :osd="profile.osd" :editing="editingLayout"
+    @move="moveOsdItem" @reset="resetOsdLayout" @done="finishLayout"
+  />
 
   <SettingsScreen
     v-if="settingsOpen" :profile="profile" :device-id="deviceId" :device-name="deviceName"
     :show-keyboard-help="!showTouch && !radioActive"
     @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry"
-    @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd"
+    @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
   />
 
   <ControllerDialog

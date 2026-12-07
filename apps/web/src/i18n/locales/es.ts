@@ -24,7 +24,16 @@ export const es: Messages = {
     unitNames: { metric: 'Métrico (m, km/h)', imperial: 'Imperial (ft, mph)', knots: 'Aeronáutico (ft, nudos)' },
     heading: (degrees: string) => `RUMBO ${degrees}°`,
     fps: (fps: string, ms: string) => `${fps} fps · ${ms} ms`,
-    layoutSoon: 'Mover los elementos por la pantalla llega en la próxima actualización.',
+    layout: 'Disposición',
+    layoutNote: 'Coloca los elementos donde quieras. Las pantallas en vertical y en horizontal guardan cada una su disposición.',
+    editLayout: 'Editar disposición',
+    layoutHint: 'Arrastra los elementos para moverlos.',
+    editingLayout: {
+      portrait: 'Editando la disposición en vertical. Gira el dispositivo para editar la horizontal.',
+      landscape: 'Editando la disposición en horizontal. Gira el dispositivo para editar la vertical.',
+    },
+    resetLayout: 'Restablecer',
+    done: 'Listo',
   },
   controller: 'Mando o radio',
   graphics: {

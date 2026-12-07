@@ -25,6 +25,7 @@ const emit = defineEmits<{
   calibrate: [];
   graphics: [graphics: GraphicsSettings];
   osd: [osd: OsdSettings];
+  editLayout: [];
 }>();
 
 const tab = ref<SettingsTab>('general');
@@ -157,7 +158,9 @@ const showField = (field: FlightDataField, on: boolean) =>
           <option v-for="u in UNITS" :key="u" :value="u">{{ t.osd.unitNames[u] }}</option>
         </select>
 
-        <p class="note">{{ t.osd.layoutSoon }}</p>
+        <h2>{{ t.osd.layout }}</h2>
+        <p class="note">{{ t.osd.layoutNote }}</p>
+        <button class="action" @click="emit('editLayout')">{{ t.osd.editLayout }}</button>
       </section>
     </div>
   </div>

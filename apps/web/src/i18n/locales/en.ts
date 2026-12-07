@@ -20,7 +20,16 @@ export const en = {
     unitNames: { metric: 'Metric (m, km/h)', imperial: 'Imperial (ft, mph)', knots: 'Aviation (ft, knots)' },
     heading: (degrees: string) => `HDG ${degrees}°`,
     fps: (fps: string, ms: string) => `${fps} fps · ${ms} ms`,
-    layoutSoon: 'Moving the elements around comes in the next update.',
+    layout: 'Layout',
+    layoutNote: 'Place the elements where you want them. Portrait and landscape screens keep their own layout.',
+    editLayout: 'Edit layout',
+    layoutHint: 'Drag the elements to move them.',
+    editingLayout: {
+      portrait: 'Editing the portrait layout. Rotate the device to edit the landscape one.',
+      landscape: 'Editing the landscape layout. Rotate the device to edit the portrait one.',
+    },
+    resetLayout: 'Reset layout',
+    done: 'Done',
   },
   controller: 'Controller',
   graphics: {
