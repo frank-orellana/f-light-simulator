@@ -1,19 +1,26 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { sticksFor, toStick, type ControlName, type StickAxes } from '@f-light/core/input';
 import type { KeyAction } from '@f-light/core/keys';
 import { controls } from '../live';
 import { keyHints, keyLabel } from '../keyHints';
+import { stickMode } from '../stickMode';
 
-// Mode 2, as the sim reads them: left = throttle (up) and rudder, right = elevator and aileron.
-// Elevator back (nose up) is positive and shows the stick pulled down, toward the pilot.
-const dot = (x: number, y: number) => ({ left: `${50 + x * 45}%`, top: `${50 + y * 45}%` });
-const left = computed(() => dot(controls.yaw, 1 - 2 * controls.throttle));
-const right = computed(() => dot(controls.roll, controls.pitch));
+// The sticks as the sim reads them, laid out by the player's stick mode. Elevator back
+// (nose up) is positive and shows the stick pulled down, toward the pilot.
+const dot = (x: number, y: number) => ({ left: `${50 + x * 45}%`, top: `${50 - y * 45}%` });
 
-type Sides = Record<'up' | 'down' | 'left' | 'right', KeyAction>;
-const LEFT_KEYS: Sides = { up: 'throttleUp', down: 'throttleDown', left: 'yawLeft', right: 'yawRight' };
-const RIGHT_KEYS: Sides = { up: 'noseDown', down: 'noseUp', left: 'rollLeft', right: 'rollRight' };
-const sticks = computed(() => [{ dot: left.value, keys: LEFT_KEYS }, { dot: right.value, keys: RIGHT_KEYS }]);
+/** The keys moving each control: [stick left or down, stick right or up]. */
+const KEYS: Record<ControlName, [KeyAction, KeyAction]> = {
+  yaw: ['yawLeft', 'yawRight'], roll: ['rollLeft', 'rollRight'],
+  throttle: ['throttleDown', 'throttleUp'], pitch: ['noseUp', 'noseDown'],
+};
+const keysFor = ({ x, y }: StickAxes) => ({ left: KEYS[x][0], right: KEYS[x][1], down: KEYS[y][0], up: KEYS[y][1] });
+
+const sticks = computed(() => sticksFor(stickMode.value).map((axes) => {
+  const { x, y } = toStick(axes, controls);
+  return { dot: dot(x, y), keys: keysFor(axes) };
+}));
 </script>
 
 <template>

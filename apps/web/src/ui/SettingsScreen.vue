@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue';
 import { bindKey, defaultKeys, KEY_ACTIONS, type KeyAction, type KeyBindings } from '@f-light/core/keys';
+import { STICK_MODES, type StickMode } from '@f-light/core/input';
 import type { Profile, TouchMode } from '@f-light/core/profile';
 import {
   FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, OSD_ITEMS, RENDER_SCALES, UNITS,
@@ -29,6 +30,7 @@ const emit = defineEmits<{
   osd: [osd: OsdSettings];
   editLayout: [];
   keys: [keys: KeyBindings];
+  touchStickMode: [mode: StickMode];
 }>();
 
 /** Kept by the caller, so the screen reopens on the tab the player left it on. */
@@ -105,6 +107,14 @@ onBeforeUnmount(() => removeEventListener('keydown', takeKey, true));
           <option value="auto">{{ t.auto }}</option>
           <option value="on">{{ t.on }}</option>
           <option value="off">{{ t.off }}</option>
+        </select>
+
+        <h2>{{ t.touchStickMode }}</h2>
+        <select
+          :value="profile.touchStickMode" :aria-label="t.touchStickMode"
+          @change="emit('touchStickMode', Number(value($event)) as StickMode)"
+        >
+          <option v-for="m in STICK_MODES" :key="m" :value="m">{{ t.stickModes[m] }}</option>
         </select>
 
         <template v-if="showKeyboard">
@@ -219,7 +229,7 @@ h1 { margin: 0; font-size: 22px; }
 h2 { margin: 16px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #9ab; }
 button, select { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: 0.45; }
-select { min-height: 32px; margin-left: 6px; border-radius: 6px; border: 1px solid #fff3; background: #1d2530; }
+select { max-width: 100%; min-height: 32px; margin-left: 6px; border-radius: 6px; border: 1px solid #fff3; background: #1d2530; }
 h2 + select { margin-left: 0; }
 .close { width: 40px; height: 40px; border-radius: 8px; border: 0; background: #ffffff14; font-size: 18px; }
 .tabs { display: flex; gap: 6px; margin: 14px 0 6px; overflow-x: auto; }

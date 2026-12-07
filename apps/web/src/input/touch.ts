@@ -1,25 +1,38 @@
-// The on-screen sticks, Mode 2: left = throttle and rudder, right = elevator and aileron.
+// The on-screen sticks, laid out by the player's stick mode (Mode 2: left = throttle and
+// rudder, right = elevator and aileron).
 import { reactive } from 'vue';
+import {
+  fromStick, NEUTRAL, sticksFor, type Controls, type StickAxes, type StickMode,
+} from '@f-light/core/input';
 import type { InputSource } from './sources';
 
-export interface StickPosition { x: number; y: number } // -1..1, y down
+export interface StickPosition { x: number; y: number } // -1..1, y up
 
-const LEFT_REST = { x: 0, y: -1 }; // throttle stick stays where it is put; starts at idle
-const RIGHT_REST = { x: 0, y: 0 };
+/** Throttle stays where it is put and starts at idle (bottom); other sticks centre. */
+const restFor = (axes: StickAxes): StickPosition => ({ x: 0, y: axes.y === 'throttle' ? -1 : 0 });
 
-/** active() says whether the sticks are on screen; hidden sticks give no input. */
-export function createTouchSticks(active: () => boolean) {
+/**
+ * active() says whether the sticks are on screen; hidden sticks give no input.
+ * Call source.reset() after the stick mode changes, so the throttle stick starts at idle.
+ */
+export function createTouchSticks(active: () => boolean, mode: () => StickMode) {
+  const [l, r] = sticksFor(mode());
   /** Positions, written by the VirtualStick components. */
-  const sticks = reactive({ left: { ...LEFT_REST }, right: { ...RIGHT_REST } });
+  const sticks = reactive({ left: restFor(l), right: restFor(r) });
   const source: InputSource = {
     read() {
       if (!active()) return null;
-      const { left, right } = sticks;
-      return { yaw: left.x, throttle: (left.y + 1) / 2, roll: right.x, pitch: 0 - right.y };
+      const [left, right] = sticksFor(mode());
+      return {
+        ...NEUTRAL,
+        ...fromStick(left, sticks.left.x, sticks.left.y),
+        ...fromStick(right, sticks.right.x, sticks.right.y),
+      } as Controls;
     },
     reset() {
-      sticks.left = { ...LEFT_REST };
-      sticks.right = { ...RIGHT_REST };
+      const [left, right] = sticksFor(mode());
+      sticks.left = restFor(left);
+      sticks.right = restFor(right);
     },
   };
   return { sticks, source };

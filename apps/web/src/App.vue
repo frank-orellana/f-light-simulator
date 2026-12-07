@@ -2,7 +2,7 @@
 import {
   computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
-import { NEUTRAL } from '@f-light/core/input';
+import { DEFAULT_STICK_MODE, NEUTRAL, sticksFor, type StickMode } from '@f-light/core/input';
 import type { KeyBindings } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import { SimpleTrainer } from '@f-light/core/flightModel';
@@ -28,6 +28,7 @@ import { createZoomGestures } from './platform/zoom';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
 import { controls, raw, status } from './ui/live';
 import { keyHints, keyLabel } from './ui/keyHints';
+import { stickMode } from './ui/stickMode';
 import ViewButton from './ui/ViewButton.vue';
 import VirtualStick from './ui/VirtualStick.vue';
 
@@ -66,8 +67,15 @@ const showTouch = computed(() => {
 
 // Every input source in use is combined; see input/sources.ts. The keyboard always works.
 const keyboard = createKeyboard(() => profile.value.keys, onKey);
-const touch = createTouchSticks(() => flying.value && showTouch.value);
+const touch = createTouchSticks(() => flying.value && showTouch.value, () => profile.value.touchStickMode);
 const sticks = touch.sticks;
+const touchAxes = computed(() => sticksFor(profile.value.touchStickMode)); // [left, right]
+watch(() => profile.value.touchStickMode, () => touch.source.reset?.()); // throttle stick back to idle
+// The OSD draws the sticks in the mode of what is being flown: the calibrated controller's,
+// else the touch sticks' (also for the keyboard alone).
+watchEffect(() => {
+  stickMode.value = radioActive.value ? padConfig.value?.mode ?? DEFAULT_STICK_MODE : profile.value.touchStickMode;
+});
 const inputs = createInputs([keyboard, touch.source, padSource]);
 
 const save = () => void store.save(profile.value);
@@ -87,6 +95,7 @@ function saveCalibration(controller: ControllerProfile) {
   track({
     type: 'controller_saved', key, controllerType: controller.type,
     name: controller.name, layout: controller.mapping && layoutOf(controller.mapping),
+    stickMode: controller.mode,
   });
   save();
   reset();
@@ -124,6 +133,10 @@ function changeTelemetry(on: boolean) {
 }
 function changeTouch(mode: TouchMode) {
   profile.value.touch = mode;
+  save();
+}
+function changeTouchStickMode(mode: StickMode) {
+  profile.value.touchStickMode = mode;
   save();
 }
 function changeKeys(keys: KeyBindings) {
@@ -319,7 +332,7 @@ onErrorCaptured((_err, instance) => {
     :show-keyboard="onComputer"
     @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
-    @keys="changeKeys"
+    @keys="changeKeys" @touch-stick-mode="changeTouchStickMode"
   />
 
   <aside v-if="suggestCalibration" class="calibrate-prompt" role="alert">
@@ -336,11 +349,13 @@ onErrorCaptured((_err, instance) => {
 
   <div v-if="flying && showTouch" class="touch">
     <VirtualStick
-      v-bind="sticks.left" :spring-y="false" :label="`${t.controls.throttle} / ${t.controls.yaw}`"
+      v-bind="sticks.left" :spring-y="touchAxes[0].y !== 'throttle'"
+      :label="`${t.controls[touchAxes[0].y]} / ${t.controls[touchAxes[0].x]}`"
       @move="(x, y) => (sticks.left = { x, y })"
     />
     <VirtualStick
-      v-bind="sticks.right" spring-y :label="`${t.controls.pitch} / ${t.controls.roll}`"
+      v-bind="sticks.right" :spring-y="touchAxes[1].y !== 'throttle'"
+      :label="`${t.controls[touchAxes[1].y]} / ${t.controls[touchAxes[1].x]}`"
       @move="(x, y) => (sticks.right = { x, y })"
     />
   </div>

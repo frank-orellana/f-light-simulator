@@ -5,6 +5,62 @@ export type ControlName = 'roll' | 'pitch' | 'yaw' | 'throttle';
 export const CONTROL_NAMES: ControlName[] = ['throttle', 'yaw', 'pitch', 'roll'];
 
 /**
+ * Transmitter modes: which control each stick moves. Mode 2 is the most common. A
+ * controller's mapping is saved with the mode it was calibrated in, which says where each
+ * physical stick is; remapMode moves the controls between sticks when the mode changes.
+ */
+export type StickMode = 1 | 2 | 3 | 4;
+export const STICK_MODES: StickMode[] = [1, 2, 3, 4];
+export const DEFAULT_STICK_MODE: StickMode = 2;
+/** The controls on one stick: x is left/right, y is up/down. */
+export interface StickAxes { x: ControlName; y: ControlName }
+const MODES: Record<StickMode, readonly [left: StickAxes, right: StickAxes]> = {
+  1: [{ x: 'yaw', y: 'pitch' }, { x: 'roll', y: 'throttle' }],
+  2: [{ x: 'yaw', y: 'throttle' }, { x: 'roll', y: 'pitch' }],
+  3: [{ x: 'roll', y: 'pitch' }, { x: 'yaw', y: 'throttle' }],
+  4: [{ x: 'roll', y: 'throttle' }, { x: 'yaw', y: 'pitch' }],
+};
+/** [left stick, right stick] for a mode. */
+export const sticksFor = (mode: StickMode) => MODES[mode];
+export const isStickMode = (v: unknown): v is StickMode => STICK_MODES.includes(v as StickMode);
+
+/**
+ * Controls from a stick position (x right, y up, both -1..1). Throttle: bottom is off.
+ * Elevator: pulling back (down) is nose up, which is positive pitch.
+ */
+export function fromStick(axes: StickAxes, x: number, y: number): Partial<Controls> {
+  return { [axes.x]: x, [axes.y]: axes.y === 'throttle' ? (y + 1) / 2 : 0 - y };
+}
+
+/** Where a stick sits for the given controls (x right, y up, -1..1): fromStick reversed. */
+export function toStick(axes: StickAxes, c: Controls): { x: number; y: number } {
+  return { x: c[axes.x], y: axes.y === 'throttle' ? c.throttle * 2 - 1 : 0 - c[axes.y] };
+}
+
+/**
+ * The same physical sticks in another mode: each stick position keeps its channel, and the
+ * control the new mode puts there takes it over. Moving between throttle and elevator flips
+ * the direction (throttle counts up, elevator counts pulling back) and moves the rest point:
+ * the elevator rests in the middle, the throttle at its low end. Aux controls are kept.
+ */
+export function remapMode(m: Mapping, from: StickMode, to: StickMode): Mapping {
+  const out: Mapping = { ...m };
+  const [oldSticks, newSticks] = [sticksFor(from), sticksFor(to)];
+  for (const side of [0, 1] as const) {
+    for (const axis of ['x', 'y'] as const) {
+      const was = oldSticks[side][axis];
+      const now = newSticks[side][axis];
+      const b = { ...m[was] };
+      if ((was === 'throttle') !== (now === 'throttle')) b.sign = b.sign === 1 ? -1 : 1;
+      if (now === 'throttle') b.rest = b.sign === 1 ? b.min : b.max;
+      else if (was === 'throttle') b.rest = (b.min + b.max) / 2;
+      out[now] = b;
+    }
+  }
+  return out;
+}
+
+/**
  * Controls beyond the four sticks, by function, never by channel: an aircraft asks for
  * "flightMode", and each player's mapping says which switch drives it. Add new ones here.
  * - lever: 0..1 and stays where it is put (like the throttle)
@@ -93,6 +149,43 @@ export function detectBinding(
     }
   });
   return best;
+}
+
+/**
+ * For assigning a switch or lever: the channel that travelled furthest while the player
+ * moved it through all its positions, as a binding (low end = 0). Channels in `used` (the
+ * sticks) are skipped, and so is anything that moved less than 30% of a full axis.
+ */
+export function detectAux(rest: number[], ranges: Range[], used: number[]): Binding | null {
+  let best: Binding | null = null;
+  let bestTravel = 0.3;
+  ranges.forEach((r, channel) => {
+    const travel = r.max - r.min;
+    if (used.includes(channel) || rest[channel] === undefined || travel <= bestTravel) return;
+    bestTravel = travel;
+    best = { channel, rest: rest[channel], min: r.min, max: r.max, sign: 1 };
+  });
+  return best;
+}
+
+/**
+ * A copy made of plain objects only, safe to store or send. structuredClone cannot copy a
+ * mapping that contains a UI framework's reactive proxies (e.g. bindings carried over from
+ * an edited mapping); this reads through them.
+ */
+export function copyMapping(m: Mapping): Mapping {
+  const out: Partial<Mapping> = {};
+  for (const [name, b] of Object.entries(m) as [keyof Mapping, Binding | undefined][]) {
+    if (b) out[name] = { channel: b.channel, rest: b.rest, min: b.min, max: b.max, sign: b.sign };
+  }
+  return out as Mapping;
+}
+
+/** The aux bindings of a mapping, to keep when the sticks are calibrated again. */
+export function auxOf(m: Partial<Mapping> | null | undefined): Partial<Record<AuxName, Binding>> {
+  const out: Partial<Record<AuxName, Binding>> = {};
+  for (const name of AUX_NAMES) if (m?.[name]) out[name] = m[name];
+  return out;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));

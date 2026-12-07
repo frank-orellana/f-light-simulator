@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import {
-  readCentred, readThrottle, type ControlName, type Controls, type Mapping,
+  readCentred, readThrottle, sticksFor, type ControlName, type Controls, type Mapping, type StickAxes, type StickMode,
 } from '@f-light/core/input';
 import { raw } from './live';
 
 /** What the wizard asks for: one control, a full sweep, resting position, or a final check. */
 export type RadioFocus = ControlName | 'sweep' | 'centre' | 'check';
 
-// Mode 2: left stick = throttle (y) / rudder (x), right stick = elevator (y) / aileron (x).
+// Sticks laid out by the controller's stick mode (Mode 2: left = throttle and rudder).
 // Controls present in `mapping` follow the real input; the others are animated.
-const props = defineProps<{ focus: RadioFocus; mapping: Partial<Mapping> }>();
+const props = defineProps<{ focus: RadioFocus; mapping: Partial<Mapping>; mode: StickMode }>();
 
 const liveValues = computed(() => {
   const out: Partial<Controls> = {};
@@ -21,21 +21,27 @@ const liveValues = computed(() => {
 });
 
 const P = 30; // knob travel from centre, px
-const TARGET: Record<ControlName, { x: number; y: number }> = {
-  throttle: { x: 0, y: -P }, yaw: { x: P, y: P }, pitch: { x: 0, y: P }, roll: { x: P, y: 0 },
-};
+/**
+ * Where the wizard asks the player to hold a control (px from centre, y down): sideways
+ * controls fully right, throttle full, elevator back. A sideways control on the throttle's
+ * stick is shown with the throttle low, where it rests.
+ */
+function targetFor(control: ControlName, { x, y }: StickAxes) {
+  if (control === x) return { x: P, y: y === 'throttle' ? P : 0 };
+  return { x: 0, y: control === 'throttle' ? -P : P };
+}
 
-function stick(axes: [x: ControlName, y: ControlName]) {
+function stick(axes: StickAxes) {
   const { focus } = props;
   const live = liveValues.value;
-  const [ax, ay] = axes;
+  const { x: ax, y: ay } = axes;
   const lowThrottle = focus === 'sweep' ? 0 : P; // throttle rests at the bottom
   let y = (live[ay] ?? 0) * P;
   if (ay === 'throttle') y = live.throttle === undefined ? lowThrottle : P - live.throttle * 2 * P;
   const pos = { x: (live[ax] ?? 0) * P, y };
-  const mine = (axes as RadioFocus[]).includes(focus);
+  const mine = focus === ax || focus === ay;
   const control = mine ? (focus as ControlName) : null;
-  const target = control ? TARGET[control] : null;
+  const target = control ? targetFor(control, axes) : null;
   let anim = '';
   if (focus === 'sweep') anim = 'sweep';
   else if (focus === 'centre') anim = 'pulse';
@@ -51,8 +57,8 @@ function stick(axes: [x: ControlName, y: ControlName]) {
   };
 }
 
-const left = computed(() => stick(['yaw', 'throttle']));
-const right = computed(() => stick(['roll', 'pitch']));
+const left = computed(() => stick(sticksFor(props.mode)[0]));
+const right = computed(() => stick(sticksFor(props.mode)[1]));
 </script>
 
 <template>

@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { ControllerInfo } from '@f-light/core/controllerInfo';
-import type { ControlName, Mapping } from '@f-light/core/input';
+import {
+  auxOf, copyMapping, DEFAULT_STICK_MODE, remapMode, STICK_MODES,
+  type AuxName, type Binding, type ControlName, type Mapping, type StickMode,
+} from '@f-light/core/input';
 import { CONTROLLER_TYPES, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
 import { raw } from './live';
@@ -10,6 +13,7 @@ import { useCalibration } from './useCalibration';
 import LiveControls from './LiveControls.vue';
 import RawChannels from './RawChannels.vue';
 import RadioAnimation, { type RadioFocus } from './RadioAnimation.vue';
+import AuxControls from './AuxControls.vue';
 
 const props = defineProps<{
   deviceId: string; index: number; info: ControllerInfo; saved?: ControllerProfile;
@@ -22,10 +26,16 @@ const STEPS = 6; // sweep, centre, four controls
 const type = ref<ControllerType>(props.saved?.type ?? props.info.type ?? 'radio');
 const name = ref(props.saved?.name ?? '');
 const saved = props.saved?.mapping;
-const mapping = ref<Mapping | null>(saved ? structuredClone(toRaw(saved)) : null);
+const mapping = ref<Mapping | null>(saved ? copyMapping(saved) : null);
+const mode = ref<StickMode>(props.saved?.mode ?? DEFAULT_STICK_MODE);
 const dirty = ref(false);
 const phase = ref<'config' | 'guided'>('config');
 watch([type, name], () => { dirty.value = true; });
+// Same physical sticks, other mode: the controls swap sticks (see remapMode).
+watch(mode, (now, was) => {
+  if (mapping.value) mapping.value = remapMode(mapping.value, was, now);
+  dirty.value = true;
+});
 
 const placeholder = computed(() => defaultControllerName(props.info, props.index, type.value));
 const usbIds = computed(() => {
@@ -35,7 +45,7 @@ const usbIds = computed(() => {
 });
 
 const calibration = useCalibration(raw, (m) => {
-  mapping.value = m;
+  mapping.value = { ...m, ...auxOf(mapping.value) }; // switches stay assigned
   dirty.value = true;
   phase.value = 'config';
 });
@@ -67,11 +77,18 @@ function invert(name: ControlName) {
   b.sign = b.sign === 1 ? -1 : 1;
   dirty.value = true;
 }
+function bindAux(name: AuxName, b: Binding | undefined) {
+  if (!mapping.value) return;
+  if (b) mapping.value[name] = b;
+  else delete mapping.value[name];
+  dirty.value = true;
+}
 function save() {
   emit('save', {
     type: type.value,
     name: name.value.trim() || undefined,
-    mapping: mapping.value ? structuredClone(toRaw(mapping.value)) : undefined,
+    mapping: mapping.value ? copyMapping(mapping.value) : undefined,
+    mode: mode.value,
   });
 }
 function close() {
@@ -100,11 +117,18 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
             </option>
           </select>
         </label>
+        <label>{{ t.stickMode }}
+          <select v-model.number="mode">
+            <option v-for="m in STICK_MODES" :key="m" :value="m">{{ t.stickModes[m] }}</option>
+          </select>
+        </label>
+        <p class="note">{{ type === 'radio' ? t.radioModeNote : t.controllerModeNote }}</p>
 
         <template v-if="mapping">
-          <RadioAnimation v-if="type === 'radio'" :focus="focus" :mapping="animMapping" />
+          <RadioAnimation v-if="type === 'radio'" :focus="focus" :mapping="animMapping" :mode="mode" />
           <p>{{ t.checkHelp }}</p>
           <LiveControls :mapping="mapping" @invert="invert" />
+          <AuxControls :mapping="mapping" @bind="bindAux" />
         </template>
         <p v-else>{{ t.notCalibrated }}</p>
 
@@ -118,8 +142,8 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
       <template v-else>
         <div class="progress">{{ t.guidedCalibration }} · {{ t.stepOf(step, STEPS) }}</div>
         <template v-if="type === 'radio'">
-          <RadioAnimation :focus="focus" :mapping="animMapping" />
-          <div class="hint">{{ t.modeHint }}</div>
+          <RadioAnimation :focus="focus" :mapping="animMapping" :mode="mode" />
+          <div class="hint">{{ t.modeHint(mode) }}</div>
         </template>
         <p v-if="step === 1">{{ t.sweep }}</p>
         <p v-else-if="step === 2">{{ t.centre }}</p>
@@ -155,6 +179,7 @@ h2 { margin: 0 0 8px; font-size: 17px; }
 label { display: block; }
 select, input { display: block; width: 100%; margin: 4px 0 8px; min-height: 30px; box-sizing: border-box; }
 .progress { color: #6cf; font-size: 12px; }
+.note { margin: -4px 0 8px; color: #aab; font-size: 12px; }
 .hint { text-align: center; color: #aab; font-size: 12px; }
 .detected { color: #9e9; font-style: italic; }
 .error { color: #ff8080; font-weight: bold; }
