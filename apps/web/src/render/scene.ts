@@ -15,6 +15,7 @@ import type { GraphicsSettings, RenderScale } from '@f-light/core/settings';
 /** ground: standing beside the runway; onboard: camera on top of the fuselage; chase: follows behind. */
 export const VIEWS = ['ground', 'cockpit', 'onboard', 'chase'] as const;
 export type View = typeof VIEWS[number];
+export const nextView = (view: View) => VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length];
 
 /** A shader that failed to compile, with what is needed to debug it. */
 export interface ShaderFailure { shader: string; errors: string; gpu: string }

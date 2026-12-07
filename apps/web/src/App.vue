@@ -12,7 +12,7 @@ import { localProfileStore as store } from './platform/localProfileStore';
 import { createKeyboard } from './platform/keyboard';
 import { prefersTouch } from './platform/device';
 import { reportError, setTelemetryEnabled, track } from './platform/telemetry';
-import { startRenderer, VIEWS, type Renderer, type ShaderFailure, type View } from './render/scene';
+import { nextView, startRenderer, type Renderer, type ShaderFailure, type View } from './render/scene';
 import { i18n, setLanguage, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import { defaultControllerName } from './ui/controllerName';
@@ -20,6 +20,7 @@ import Osd from './ui/osd/Osd.vue';
 import SettingsScreen from './ui/SettingsScreen.vue';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
 import { controls, raw, status } from './ui/live';
+import ViewButton from './ui/ViewButton.vue';
 import VirtualStick from './ui/VirtualStick.vue';
 
 const LOCAL = 'local';
@@ -64,8 +65,6 @@ function reset() {
 }
 /** Reload bypassing the cache: Firefox honours the non-standard flag, others ignore it. */
 const reloadPage = () => (location as Location & { reload(force?: boolean): void }).reload(true);
-
-const nextView = () => { view.value = VIEWS[(VIEWS.indexOf(view.value) + 1) % VIEWS.length]; };
 
 function saveCalibration(controller: ControllerProfile) {
   profile.value.controllers[deviceId.value] = controller;
@@ -217,6 +216,7 @@ onMounted(async () => {
     }
     if (editingLayout.value) {
       if (code === 'Escape') finishLayout();
+      if (code === 'KeyV') view.value = nextView(view.value);
       return;
     }
     if (!flying.value) {
@@ -224,7 +224,7 @@ onMounted(async () => {
       return;
     }
     if (code === 'KeyR') reset();
-    if (code === 'KeyV') nextView();
+    if (code === 'KeyV') view.value = nextView(view.value);
   });
   startRendering();
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
@@ -252,14 +252,17 @@ onBeforeUnmount(() => {
       <button @click="settingsOpen = true">{{ t.settings }}</button>
       <button @click="flying = false">{{ t.changeAircraft }}</button>
       <button @click="reset">{{ t.reset }}</button>
-      <button @click="nextView">{{ t.view }}: {{ t.views[view] }}</button>
+      <ViewButton v-model="view" />
     </div>
   </section>
 
   <Osd
     v-if="flying || editingLayout" :osd="profile.osd" :editing="editingLayout"
     @move="moveOsdItem" @reset="resetOsdLayout" @done="finishLayout"
-  />
+  >
+    <!-- See the layout over every camera view. -->
+    <template #actions><ViewButton v-model="view" /></template>
+  </Osd>
 
   <SettingsScreen
     v-if="settingsOpen" :profile="profile" :device-id="deviceId" :device-name="deviceName"

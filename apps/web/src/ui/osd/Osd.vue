@@ -87,6 +87,7 @@ function drop() {
       <p>{{ t.osd.layoutHint }}</p>
       <p v-if="canRotate" class="orientation">{{ t.osd.editingLayout[orientation] }}</p>
       <div>
+        <slot name="actions" />
         <button @click="emit('reset', orientation)">{{ t.osd.resetLayout }}</button>
         <button class="done" @click="emit('done')">{{ t.osd.done }}</button>
       </div>
@@ -123,8 +124,9 @@ function drop() {
 }
 .toolbar p { margin: 0 0 8px; }
 .orientation { color: #9ab; font-size: 12px; }
-.toolbar div { display: flex; gap: 8px; justify-content: center; }
-.toolbar button {
+.toolbar div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+/* :slotted styles the buttons the caller puts in the actions slot the same way. */
+.toolbar button, .toolbar :slotted(button) {
   font: inherit; color: inherit; cursor: pointer; min-height: 36px; padding: 0 14px;
   border-radius: 8px; border: 1px solid #fff3; background: #ffffff14;
 }
