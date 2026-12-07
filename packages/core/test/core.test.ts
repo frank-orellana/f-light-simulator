@@ -106,6 +106,17 @@ test('migrates v1 mappings to radio controller profiles', () => {
   assert.equal('mappings' in p, false);
 });
 
+test('saved controllers are keyed by model, whatever the browser called them', () => {
+  const radio = { type: 'radio' as const };
+  const pad = { type: 'gamepad' as const };
+  const p = migrateProfile({
+    version: 2, updatedAt: 1,
+    controllers: { '1209-4f54-EdgeTX Radio': radio, 'Pad (STANDARD GAMEPAD Vendor: 045e Product: 028e)': pad },
+  });
+  assert.deepEqual(p.controllers, { '1209:4f54': radio, '045e:028e': pad });
+  assert.deepEqual(migrateProfile(p).controllers, p.controllers); // already keyed: unchanged
+});
+
 test('unknown or missing profiles give the default', () => {
   assert.deepEqual(migrateProfile(null), defaultProfile());
   assert.deepEqual(migrateProfile({ version: 99 }), defaultProfile());

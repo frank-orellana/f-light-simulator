@@ -69,6 +69,18 @@ export function parseGamepadId(id: string): { name: string; vendorId?: string; p
   return { name: id.replace(/\s*\([^()]*STANDARD GAMEPAD[^()]*\)\s*$/i, '').trim() };
 }
 
+/**
+ * Stable key for a controller model: "vid:pid" when the id carries USB ids, else the cleaned
+ * name. Browsers format Gamepad.id differently, so configs, telemetry and (later) the server's
+ * default configs all use this key, never the raw id. One model shares one config; note that
+ * some browsers may order a model's axes differently, which matters once configs sync.
+ */
+export function controllerKey(id: string): string {
+  const { vendorId, productId } = parseGamepadId(id);
+  return vendorId && productId ? `${vendorId}:${productId}` : id.trim().replace(/\s+/g, ' ').slice(0, KEY_LENGTH);
+}
+const KEY_LENGTH = 200; // same as the telemetry limit for ids
+
 export function describeController(pad: PadInfo): ControllerInfo {
   const { name, vendorId, productId } = parseGamepadId(pad.id);
   const known = vendorId ? (PRODUCTS[`${vendorId}:${productId}`] ?? VENDORS[vendorId]) : undefined;

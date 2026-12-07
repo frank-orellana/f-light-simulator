@@ -1,6 +1,5 @@
 // Wire format for anonymous usage telemetry, shared by the web client and the server.
 import { FLIGHT_MODES, type FlightMode } from './aircraft.ts';
-import { parseGamepadId } from './controllerInfo.ts';
 import { CONTROL_NAMES, type ControlName, type Mapping } from './input.ts';
 import { CONTROLLER_TYPES, type ControllerType } from './profile.ts';
 
@@ -42,12 +41,6 @@ export interface TelemetryBatch {
 }
 
 const clip = (s: string, max: number) => s.trim().replace(/\s+/g, ' ').slice(0, max);
-
-/** Stable key for a controller model: "vid:pid" when the id carries USB ids, else the id. */
-export function controllerKey(id: string): string {
-  const { vendorId, productId } = parseGamepadId(id);
-  return vendorId && productId ? `${vendorId}:${productId}` : clip(id, LIMITS.id);
-}
 
 export function layoutOf(mapping: Mapping): Layout {
   const out: Layout = {};

@@ -2,10 +2,10 @@
 import {
   computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, shallowRef, watchEffect,
 } from 'vue';
-import { describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
+import { controllerKey, describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
 import { readControls, readRaw, type Controls } from '@f-light/core/input';
 import { combineControls, type KeyBindings } from '@f-light/core/keys';
-import { controllerKey, layoutOf } from '@f-light/core/telemetry';
+import { layoutOf } from '@f-light/core/telemetry';
 import { SimpleTrainer } from '@f-light/core/flightModel';
 import { AIRCRAFT, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
 import { Simulation } from '@f-light/core/simulation';
@@ -41,7 +41,8 @@ const profile = ref<Profile>(defaultProfile());
 const settingsOpen = ref(false); // pauses the simulation while open
 const settingsTab = ref<SettingsTab>('general');
 const editingLayout = ref(false); // dragging OSD elements around; also paused
-const deviceId = ref('');
+const deviceId = ref(''); // Gamepad.id, as this browser words it
+const deviceKey = computed(() => controllerKey(deviceId.value)); // the model; configs are saved by it
 const device = shallowRef<{ index: number; info: ControllerInfo } | null>(null);
 const calibrating = ref(false);
 const laterFor = reactive(new Set<string>()); // controllers whose calibration prompt was put off
@@ -52,9 +53,9 @@ const graphicsFailed = ref(false);
 // Mode 2 layout: left = throttle/rudder, right = elevator/aileron
 const sticks = reactive({ left: { x: 0, y: -1 }, right: { x: 0, y: 0 } });
 
-const mapping = computed(() => profile.value.controllers[deviceId.value]?.mapping);
+const mapping = computed(() => profile.value.controllers[deviceKey.value]?.mapping);
 const deviceName = computed(() => {
-  const saved = profile.value.controllers[deviceId.value];
+  const saved = profile.value.controllers[deviceKey.value];
   const d = device.value;
   return saved?.name ?? (d ? defaultControllerName(d.info, d.index, saved?.type) : '');
 });
@@ -65,7 +66,7 @@ watchEffect(() => { keyHints.value = onComputer ? profile.value.keys : null; });
 // A controller with no calibration yet: new, or the first time the game is opened with it.
 const suggestCalibration = computed(() =>
   loaded.value && !!device.value && !mapping.value && !calibrating.value && !editingLayout.value
-  && !laterFor.has(deviceId.value));
+  && !laterFor.has(deviceKey.value));
 const showTouch = computed(() => {
   const mode = profile.value.touch;
   return !radioActive.value && (mode === 'on' || (mode === 'auto' && prefersTouch()));
@@ -84,10 +85,10 @@ function reset() {
 const reloadPage = () => (location as Location & { reload(force?: boolean): void }).reload(true);
 
 function saveCalibration(controller: ControllerProfile) {
-  profile.value.controllers[deviceId.value] = controller;
+  profile.value.controllers[deviceKey.value] = controller;
   calibrating.value = false;
   track({
-    type: 'controller_saved', key: controllerKey(deviceId.value), controllerType: controller.type,
+    type: 'controller_saved', key: deviceKey.value, controllerType: controller.type,
     name: controller.name, layout: controller.mapping && layoutOf(controller.mapping),
   });
   save();
@@ -357,12 +358,12 @@ onErrorCaptured((_err, instance) => {
   <aside v-if="suggestCalibration" class="calibrate-prompt" role="alert">
     <span>{{ t.newController(deviceName) }}</span>
     <button @click="calibrating = true">{{ t.calibrate }}</button>
-    <button @click="laterFor.add(deviceId)">{{ t.later }}</button>
+    <button @click="laterFor.add(deviceKey)">{{ t.later }}</button>
   </aside>
 
   <ControllerDialog
     v-if="calibrating && device" :device-id="deviceId" :index="device.index" :info="device.info"
-    :saved="profile.controllers[deviceId]"
+    :saved="profile.controllers[deviceKey]"
     @save="saveCalibration" @close="calibrating = false"
   />
 

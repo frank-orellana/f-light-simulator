@@ -1,4 +1,5 @@
 import type { FlightMode } from './aircraft.ts';
+import { controllerKey } from './controllerInfo.ts';
 import type { Mapping } from './input.ts';
 import { defaultKeys, normalizeKeys, type KeyBindings } from './keys.ts';
 import {
@@ -24,7 +25,7 @@ export interface Profile {
   updatedAt: number;
   language: string | null; // null = follow the browser
   touch: TouchMode;
-  controllers: Record<string, ControllerProfile>; // keyed by controller id (model name)
+  controllers: Record<string, ControllerProfile>; // keyed by controllerKey (the model)
   flight: { aircraft: string; mode: FlightMode }; // last choice on the start screen
   telemetry: boolean; // anonymous usage data; the player can turn it off
   graphics: GraphicsSettings;
@@ -47,6 +48,10 @@ export const defaultProfile = (): Profile => ({
   keys: defaultKeys(),
 });
 
+/** Re-keys saved controllers by model. Profiles saved before 0.3 used the raw Gamepad.id. */
+const byModel = (controllers: Record<string, ControllerProfile>) =>
+  Object.fromEntries(Object.entries(controllers).map(([id, c]) => [controllerKey(id), c]));
+
 /** Brings a stored profile of any known version up to date; anything else gives the default. */
 export function migrateProfile(saved: unknown): Profile {
   const p = saved as { version?: number; mappings?: Record<string, Mapping> } | null;
@@ -54,13 +59,13 @@ export function migrateProfile(saved: unknown): Profile {
     const saved = p as Partial<Profile>;
     return {
       ...defaultProfile(), ...saved, graphics: normalizeGraphics(saved.graphics), osd: normalizeOsd(saved.osd),
-      keys: normalizeKeys(saved.keys),
+      keys: normalizeKeys(saved.keys), controllers: byModel(saved.controllers ?? {}),
     };
   }
   if (p?.version === 1) {
     const { mappings = {}, ...rest } = p;
-    const controllers = Object.fromEntries(Object.entries(mappings)
-      .map(([id, mapping]) => [id, { type: 'radio' as const, mapping }]));
+    const controllers = byModel(Object.fromEntries(Object.entries(mappings)
+      .map(([id, mapping]) => [id, { type: 'radio' as const, mapping }])));
     return { ...defaultProfile(), ...rest, version: 2, controllers };
   }
   return defaultProfile();

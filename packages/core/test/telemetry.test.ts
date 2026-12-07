@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { controllerKey, layoutOf, validateBatch, LIMITS } from '../src/telemetry.ts';
+import { controllerKey } from '../src/controllerInfo.ts';
+import { layoutOf, validateBatch, LIMITS } from '../src/telemetry.ts';
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
 
 const installId = '3f2c1a9e-8b7d-4c6e-9f10-112233445566';
