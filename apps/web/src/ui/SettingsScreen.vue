@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue';
 import type { Profile, TouchMode } from '@f-light/core/profile';
 import {
   FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, OSD_ITEMS, RENDER_SCALES, UNITS,
   type FlightDataField, type FovView, type GraphicsSettings, type OsdItem, type OsdSettings,
   type RenderScale, type Units,
 } from '@f-light/core/settings';
-import { languages, t } from '../i18n';
+import { languages, signedDegrees, t } from '../i18n';
 
 export type SettingsTab = 'general' | 'controls' | 'graphics' | 'osd';
 const TABS: SettingsTab[] = ['general', 'controls', 'graphics', 'osd'];
@@ -28,7 +27,8 @@ const emit = defineEmits<{
   editLayout: [];
 }>();
 
-const tab = ref<SettingsTab>('general');
+/** Kept by the caller, so the screen reopens on the tab the player left it on. */
+const tab = defineModel<SettingsTab>('tab', { default: 'general' });
 
 const value = (e: Event) => (e.target as HTMLSelectElement).value;
 
@@ -36,7 +36,6 @@ const setGraphics = (patch: Partial<GraphicsSettings>) => emit('graphics', { ...
 const setFov = (view: FovView, degrees: number) =>
   setGraphics({ fov: { ...props.profile.graphics.fov, [view]: degrees } });
 const scaleLabel = (s: RenderScale) => (s === 'auto' ? t.auto : t.graphics.percent(s * 100));
-const signed = (n: number) => t.graphics.degrees(n > 0 ? `+${n}` : String(n));
 
 const setOsd = (patch: Partial<OsdSettings>) => emit('osd', { ...props.profile.osd, ...patch });
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
@@ -130,7 +129,7 @@ const showField = (field: FlightDataField, on: boolean) =>
             type="range" :min="-FOV_RANGE" :max="FOV_RANGE" step="1" :value="profile.graphics.fov[v]"
             @input="setFov(v, Number(($event.target as HTMLInputElement).value))"
           >
-          <output>{{ signed(profile.graphics.fov[v]) }}</output>
+          <output>{{ signedDegrees(profile.graphics.fov[v]) }}</output>
         </label>
         <p class="note">{{ t.graphics.fovNote }}</p>
       </section>

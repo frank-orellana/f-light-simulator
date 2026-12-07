@@ -8,6 +8,8 @@ export const es: Messages = {
   reset: 'Reiniciar',
   view: 'Vista',
   views: { ground: 'Tierra', cockpit: 'Cabina', onboard: 'A bordo', chase: 'Persecución' },
+  zoomHint: (view: string, degrees: string) => `Campo de visión (${view}): ${degrees}`,
+  zoomGround: 'La vista desde tierra ajusta el zoom sola.',
   graphicsError: 'No se pudieron cargar los gráficos 3D, normalmente porque el navegador guardó una copia antigua. Recarga la página. Si sigue pasando, borra la caché del navegador para este sitio.',
   reload: 'Recargar',
   settings: 'Ajustes',

@@ -7,17 +7,20 @@ import { SimpleTrainer } from '@f-light/core/flightModel';
 import { AIRCRAFT, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
 import { Simulation } from '@f-light/core/simulation';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
-import type { GraphicsSettings, Orientation, OsdItem, OsdPlacement, OsdSettings } from '@f-light/core/settings';
+import {
+  FOV_RANGE, type GraphicsSettings, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings,
+} from '@f-light/core/settings';
 import { localProfileStore as store } from './platform/localProfileStore';
 import { createKeyboard } from './platform/keyboard';
 import { prefersTouch } from './platform/device';
 import { reportError, setTelemetryEnabled, track } from './platform/telemetry';
 import { nextView, startRenderer, type Renderer, type ShaderFailure, type View } from './render/scene';
-import { i18n, setLanguage, t } from './i18n';
+import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import { defaultControllerName } from './ui/controllerName';
 import Osd from './ui/osd/Osd.vue';
-import SettingsScreen from './ui/SettingsScreen.vue';
+import SettingsScreen, { type SettingsTab } from './ui/SettingsScreen.vue';
+import { createZoomGestures } from './platform/zoom';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
 import { controls, raw, status } from './ui/live';
 import ViewButton from './ui/ViewButton.vue';
@@ -32,6 +35,7 @@ const canvasKey = ref(0); // a new canvas for a new renderer: WebGL fixes antial
 const view = ref<View>('ground');
 const profile = ref<Profile>(defaultProfile());
 const settingsOpen = ref(false); // pauses the simulation while open
+const settingsTab = ref<SettingsTab>('general');
 const editingLayout = ref(false); // dragging OSD elements around; also paused
 const deviceId = ref('');
 const device = shallowRef<{ index: number; info: ControllerInfo } | null>(null);
@@ -198,6 +202,33 @@ async function changeGraphics(graphics: GraphicsSettings) {
   startRendering();
 }
 
+// Zooming with a pinch or Ctrl + wheel changes the current view's field-of-view setting.
+const zoomHint = ref('');
+let zoomRaw: number | undefined; // unrounded value during a gesture, so small steps add up
+let hideHint: ReturnType<typeof setTimeout> | undefined;
+let zoom: ReturnType<typeof createZoomGestures> | undefined;
+
+function showZoomHint(text: string) {
+  zoomHint.value = text;
+  clearTimeout(hideHint);
+  hideHint = setTimeout(() => { zoomHint.value = ''; }, 1200);
+}
+function zoomBy(degrees: number) {
+  const current = view.value;
+  if (current === 'ground') {
+    showZoomHint(t.zoomGround); // that view zooms by itself
+    return;
+  }
+  const fov = profile.value.graphics.fov;
+  zoomRaw = Math.max(-FOV_RANGE, Math.min(FOV_RANGE, (zoomRaw ?? fov[current]) + degrees));
+  fov[current] = Math.round(zoomRaw);
+  showZoomHint(t.zoomHint(t.views[current], signedDegrees(fov[current])));
+}
+function zoomDone() {
+  zoomRaw = undefined;
+  save();
+}
+
 /** Nothing can be drawn: often a stale cached copy that served HTML as shader code. */
 function graphicsFailure({ shader, errors, gpu }: ShaderFailure) {
   graphicsFailed.value = true;
@@ -226,12 +257,14 @@ onMounted(async () => {
     if (code === 'KeyR') reset();
     if (code === 'KeyV') view.value = nextView(view.value);
   });
+  zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value, zoomBy, zoomDone);
   startRendering();
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
 });
 onBeforeUnmount(() => {
   renderer?.stop();
   keyboard?.dispose();
+  zoom?.dispose();
 });
 </script>
 
@@ -264,8 +297,10 @@ onBeforeUnmount(() => {
     <template #actions><ViewButton v-model="view" /></template>
   </Osd>
 
+  <output v-if="zoomHint" class="zoom-hint">{{ zoomHint }}</output>
+
   <SettingsScreen
-    v-if="settingsOpen" :profile="profile" :device-id="deviceId" :device-name="deviceName"
+    v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :device-id="deviceId" :device-name="deviceName"
     :show-keyboard-help="!showTouch && !radioActive"
     @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
@@ -303,6 +338,11 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   display: flex; justify-content: space-between; pointer-events: none;
 }
 .touch > * { pointer-events: auto; }
+.zoom-hint {
+  position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 7; pointer-events: none;
+  padding: 8px 14px; border-radius: 8px; background: #000a; color: #fff;
+  font: 600 15px/1.4 system-ui, sans-serif; font-variant-numeric: tabular-nums;
+}
 .graphics-error {
   position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 12px; padding: 24px;

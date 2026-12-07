@@ -6,6 +6,8 @@ export const en = {
   reset: 'Reset',
   view: 'View',
   views: { ground: 'Ground', cockpit: 'Cockpit', onboard: 'Onboard', chase: 'Chase' },
+  zoomHint: (view: string, degrees: string) => `${view} field of view: ${degrees}`,
+  zoomGround: 'The Ground view zooms by itself.',
   settings: 'Settings',
   close: 'Close',
   settingsTabs: { general: 'General', controls: 'Controls', graphics: 'Graphics', osd: 'On-screen display' },

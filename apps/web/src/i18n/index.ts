@@ -11,6 +11,9 @@ i18n.add('es', es);
 
 export const t = i18n.msg;
 
+/** A field-of-view change such as "+5°" or "-3°". */
+export const signedDegrees = (n: number) => t.graphics.degrees(n > 0 ? `+${n}` : String(n));
+
 /** null follows the browser language. Called after add() so every language can match. */
 export function setLanguage(lang: string | null) {
   i18n.selectLang(lang ?? undefined);
