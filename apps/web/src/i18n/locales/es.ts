@@ -20,6 +20,8 @@ export const es: Messages = {
       sticks: 'Posición de los sticks', performance: 'Fotogramas por segundo',
     },
     fields: { height: 'Altura', speed: 'Velocidad', throttle: 'Acelerador' },
+    background: 'Fondo',
+    opacity: 'Opacidad',
     units: 'Unidades',
     unitNames: { metric: 'Métrico (m, km/h)', imperial: 'Imperial (ft, mph)', knots: 'Aeronáutico (ft, nudos)' },
     heading: (degrees: string) => `RUMBO ${degrees}°`,

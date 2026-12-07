@@ -44,6 +44,8 @@ export interface OsdPlacement { x: number; y: number }
 
 export interface OsdSettings {
   units: Units;
+  /** How solid the elements' backgrounds are, 0 (clear) to 1; the text stays opaque. */
+  opacity: number;
   show: Record<OsdItem, boolean>;
   flightData: Record<FlightDataField, boolean>;
   /** Only elements the player has moved; the others use the built-in default layout. */
@@ -56,6 +58,7 @@ export const defaultGraphics = (): GraphicsSettings => ({
 
 export const defaultOsd = (): OsdSettings => ({
   units: 'metric',
+  opacity: 0.55,
   show: { flightData: true, attitude: false, sticks: false, performance: false },
   flightData: { height: true, speed: true, throttle: false },
   layouts: { landscape: {}, portrait: {} },
@@ -99,6 +102,7 @@ export function normalizeOsd(saved: unknown): OsdSettings {
   };
   return {
     units: oneOf(s.units, UNITS, d.units),
+    opacity: num(s.opacity, 0, 1, d.opacity),
     show: Object.fromEntries(OSD_ITEMS.map((i) => [i, bool(show[i], d.show[i])])) as Record<OsdItem, boolean>,
     flightData: Object.fromEntries(FLIGHT_DATA_FIELDS.map((f) => [f, bool(fields[f], d.flightData[f])])) as Record<FlightDataField, boolean>,
     layouts: { landscape: layout('landscape'), portrait: layout('portrait') },

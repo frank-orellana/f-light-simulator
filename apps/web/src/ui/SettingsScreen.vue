@@ -149,6 +149,16 @@ const showField = (field: FlightDataField, on: boolean) =>
           </div>
         </template>
 
+        <h2>{{ t.osd.background }}</h2>
+        <label class="slider">
+          <span>{{ t.osd.opacity }}</span>
+          <input
+            type="range" min="0" max="100" step="5" :value="Math.round(profile.osd.opacity * 100)"
+            @input="setOsd({ opacity: Number(($event.target as HTMLInputElement).value) / 100 })"
+          >
+          <output>{{ t.graphics.percent(Math.round(profile.osd.opacity * 100)) }}</output>
+        </label>
+
         <h2>{{ t.osd.units }}</h2>
         <select
           :value="profile.osd.units" :aria-label="t.osd.units"
