@@ -25,33 +25,44 @@ const ELEMENTS: Record<OsdItem, Component> = {
 const orientation = useOrientation();
 const canRotate = useCanRotate(orientation);
 
+/** Anything that can be dragged: an element, or the editor's own toolbar. */
+type Target = OsdItem | 'toolbar';
+
 const area = ref<HTMLElement>();
-const dragged = ref<{ item: OsdItem; placement: OsdPlacement }>();
+const dragged = ref<{ target: Target; placement: OsdPlacement }>();
+// Where the player moved the toolbar out of the way; not saved with the layout.
+const toolbarAt = ref<OsdPlacement>({ x: 0.5, y: 0.5 });
 let grab: { el: HTMLElement; dx: number; dy: number; moved: boolean } | undefined;
 
-const placement = (item: OsdItem) =>
-  (dragged.value?.item === item ? dragged.value.placement : placementOf(props.osd, orientation.value, item));
+function placement(target: Target) {
+  if (dragged.value?.target === target) return dragged.value.placement;
+  return target === 'toolbar' ? toolbarAt.value : placementOf(props.osd, orientation.value, target);
+}
 
-function pick(item: OsdItem, e: PointerEvent) {
-  if (!props.editing) return;
+function pick(target: Target, e: PointerEvent) {
+  if (!props.editing || (e.target as HTMLElement).closest('button')) return;
   const el = e.currentTarget as HTMLElement;
   const r = el.getBoundingClientRect();
   grab = { el, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false };
   el.setPointerCapture(e.pointerId);
-  dragged.value = { item, placement: placement(item) };
+  dragged.value = { target, placement: placement(target) };
 }
 function drag(e: PointerEvent) {
   if (!grab || !dragged.value) return;
   const box = area.value!.getBoundingClientRect();
   grab.moved = true;
   dragged.value = {
-    item: dragged.value.item,
+    target: dragged.value.target,
     placement: placementAt(e.clientX - grab.dx - box.left, e.clientY - grab.dy - box.top, grab.el.getBoundingClientRect(), box),
   };
 }
 function drop() {
   // A tap is not a move: only dragged elements leave the default layout.
-  if (grab?.moved && dragged.value) emit('move', orientation.value, dragged.value.item, dragged.value.placement);
+  if (grab?.moved && dragged.value) {
+    const { target, placement: p } = dragged.value;
+    if (target === 'toolbar') toolbarAt.value = p;
+    else emit('move', orientation.value, target, p);
+  }
   grab = undefined;
   dragged.value = undefined;
 }
@@ -69,7 +80,10 @@ function drop() {
     </template>
     <div v-if="status.crashed && !editing" class="crash" role="alert">{{ t.crashed }}</div>
 
-    <div v-if="editing" class="toolbar">
+    <div
+      v-if="editing" class="toolbar" :style="placementStyle(placement('toolbar'))"
+      @pointerdown="pick('toolbar', $event)" @pointermove="drag" @pointerup="drop" @pointercancel="drop"
+    >
       <p>{{ t.osd.layoutHint }}</p>
       <p v-if="canRotate" class="orientation">{{ t.osd.editingLayout[orientation] }}</p>
       <div>
@@ -101,8 +115,7 @@ function drop() {
   font-weight: 700; font-size: 16px;
 }
 .toolbar {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  pointer-events: auto; text-align: center; padding: 12px 16px; border-radius: 12px;
+  position: absolute; pointer-events: auto; touch-action: none; cursor: grab; user-select: none; text-align: center; padding: 12px 16px; border-radius: 12px;
   background: #141a22e6; box-shadow: 0 8px 30px #0009; max-width: min(320px, 90%);
 }
 .toolbar p { margin: 0 0 8px; }

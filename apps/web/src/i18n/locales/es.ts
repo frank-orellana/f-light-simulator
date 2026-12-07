@@ -29,7 +29,7 @@ export const es: Messages = {
     layout: 'Disposición',
     layoutNote: 'Coloca los elementos donde quieras. Las pantallas en vertical y en horizontal guardan cada una su disposición.',
     editLayout: 'Editar disposición',
-    layoutHint: 'Arrastra los elementos para moverlos.',
+    layoutHint: 'Arrastra los elementos para moverlos. Este cuadro también se puede mover.',
     editingLayout: {
       portrait: 'Editando la disposición en vertical. Gira el dispositivo para editar la horizontal.',
       landscape: 'Editando la disposición en horizontal. Gira el dispositivo para editar la vertical.',
