@@ -1,4 +1,4 @@
-import { onScopeDispose, ref } from 'vue';
+import { onScopeDispose, ref, watch, type Ref } from 'vue';
 import type { Orientation, OsdItem, OsdPlacement, OsdSettings } from '@f-light/core/settings';
 
 /**
@@ -37,4 +37,32 @@ export function useOrientation() {
   query.addEventListener('change', update);
   onScopeDispose(() => query.removeEventListener('change', update));
   return orientation;
+}
+
+const ROTATED_KEY = 'f-light.rotated';
+
+/**
+ * Whether to mention portrait and landscape to the player: on touch devices (phones and
+ * tablets rotate), when the window is portrait now, or once its shape has ever changed.
+ */
+export function useCanRotate(orientation: Ref<Orientation>) {
+  let seen = false;
+  try { seen = localStorage.getItem(ROTATED_KEY) === '1'; } catch { /* storage blocked */ }
+  const canRotate = ref(seen || matchMedia('(pointer: coarse)').matches || orientation.value === 'portrait');
+  watch(orientation, () => {
+    canRotate.value = true;
+    try { localStorage.setItem(ROTATED_KEY, '1'); } catch { /* storage blocked */ }
+  });
+  return canRotate;
+}
+
+/** Placement for an element whose top-left corner is at (left, top) inside the area. */
+export function placementAt(left: number, top: number, size: DOMRect, area: DOMRect): OsdPlacement {
+  const fraction = (offset: number, free: number) => {
+    const f = Math.min(1, Math.max(0, offset / Math.max(1, free)));
+    // Snap to the edges and the centre line.
+    const snapped = [0, 0.5, 1].find((s) => Math.abs(s - f) < 0.02) ?? f;
+    return Math.round(snapped * 1000) / 1000;
+  };
+  return { x: fraction(left, area.width - size.width), y: fraction(top, area.height - size.height) };
 }

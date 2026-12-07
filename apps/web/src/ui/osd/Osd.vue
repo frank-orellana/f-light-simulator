@@ -1,30 +1,97 @@
 <script setup lang="ts">
-import type { Component } from 'vue';
-import { OSD_ITEMS, type OsdItem, type OsdSettings } from '@f-light/core/settings';
+import { ref, type Component } from 'vue';
+import {
+  OSD_ITEMS, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings,
+} from '@f-light/core/settings';
 import { t } from '../../i18n';
 import { status } from '../live';
-import { placementOf, placementStyle, useOrientation } from './layout';
+import { placementAt, placementOf, placementStyle, useCanRotate, useOrientation } from './layout';
 import OsdAttitude from './OsdAttitude.vue';
 import OsdFlightData from './OsdFlightData.vue';
 import OsdPerformance from './OsdPerformance.vue';
 import OsdSticks from './OsdSticks.vue';
 
-defineProps<{ osd: OsdSettings }>();
+/** editing: elements can be dragged; each drop emits move for the current window shape. */
+const props = defineProps<{ osd: OsdSettings; editing: boolean }>();
+const emit = defineEmits<{
+  move: [orientation: Orientation, item: OsdItem, placement: OsdPlacement];
+  reset: [orientation: Orientation];
+  done: [];
+}>();
 
 const ELEMENTS: Record<OsdItem, Component> = {
   flightData: OsdFlightData, attitude: OsdAttitude, sticks: OsdSticks, performance: OsdPerformance,
 };
 const orientation = useOrientation();
+const canRotate = useCanRotate(orientation);
+
+/** Anything that can be dragged: an element, or the editor's own toolbar. */
+type Target = OsdItem | 'toolbar';
+
+const area = ref<HTMLElement>();
+const dragged = ref<{ target: Target; placement: OsdPlacement }>();
+// Where the player moved the toolbar out of the way; not saved with the layout.
+const toolbarAt = ref<OsdPlacement>({ x: 0.5, y: 0.5 });
+let grab: { el: HTMLElement; dx: number; dy: number; moved: boolean } | undefined;
+
+function placement(target: Target) {
+  if (dragged.value?.target === target) return dragged.value.placement;
+  return target === 'toolbar' ? toolbarAt.value : placementOf(props.osd, orientation.value, target);
+}
+
+function pick(target: Target, e: PointerEvent) {
+  if (!props.editing || (e.target as HTMLElement).closest('button')) return;
+  const el = e.currentTarget as HTMLElement;
+  const r = el.getBoundingClientRect();
+  grab = { el, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false };
+  el.setPointerCapture(e.pointerId);
+  dragged.value = { target, placement: placement(target) };
+}
+function drag(e: PointerEvent) {
+  if (!grab || !dragged.value) return;
+  const box = area.value!.getBoundingClientRect();
+  grab.moved = true;
+  dragged.value = {
+    target: dragged.value.target,
+    placement: placementAt(e.clientX - grab.dx - box.left, e.clientY - grab.dy - box.top, grab.el.getBoundingClientRect(), box),
+  };
+}
+function drop() {
+  // A tap is not a move: only dragged elements leave the default layout.
+  if (grab?.moved && dragged.value) {
+    const { target, placement: p } = dragged.value;
+    if (target === 'toolbar') toolbarAt.value = p;
+    else emit('move', orientation.value, target, p);
+  }
+  grab = undefined;
+  dragged.value = undefined;
+}
 </script>
 
 <template>
-  <div class="osd" :style="{ '--osd-bg': `rgba(0, 0, 0, ${osd.opacity})` }">
+  <div ref="area" class="osd" :class="{ editing }" :style="{ '--osd-bg': `rgba(0, 0, 0, ${osd.opacity})` }">
     <template v-for="item in OSD_ITEMS" :key="item">
-      <div v-if="osd.show[item]" class="item" :style="placementStyle(placementOf(osd, orientation, item))">
+      <div
+        v-if="osd.show[item]" class="item" :style="placementStyle(placement(item))"
+        @pointerdown="pick(item, $event)" @pointermove="drag" @pointerup="drop" @pointercancel="drop"
+      >
         <component :is="ELEMENTS[item]" :osd="osd" />
       </div>
     </template>
-    <div v-if="status.crashed" class="crash" role="alert">{{ t.crashed }}</div>
+    <div v-if="status.crashed && !editing" class="crash" role="alert">{{ t.crashed }}</div>
+
+    <div
+      v-if="editing" class="toolbar" :style="placementStyle(placement('toolbar'))"
+      @pointerdown="pick('toolbar', $event)" @pointermove="drag" @pointerup="drop" @pointercancel="drop"
+    >
+      <p>{{ t.osd.layoutHint }}</p>
+      <p v-if="canRotate" class="orientation">{{ t.osd.editingLayout[orientation] }}</p>
+      <div>
+        <slot name="actions" />
+        <button @click="emit('reset', orientation)">{{ t.osd.resetLayout }}</button>
+        <button class="done" @click="emit('done')">{{ t.osd.done }}</button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -36,11 +103,32 @@ const orientation = useOrientation();
   color: #fff; font: 13px/1.4 system-ui, sans-serif;
   text-shadow: 0 1px 2px #000; /* readable with a clear background */
 }
+.osd.editing { z-index: 6; }
 /* max-content: near the right edge an absolutely placed box would otherwise wrap its text. */
 .item { position: absolute; width: max-content; padding: 6px 8px; border-radius: 8px; background: var(--osd-bg); }
+.editing .item {
+  pointer-events: auto; touch-action: none; cursor: grab; user-select: none;
+  outline: 2px dashed #6cf; outline-offset: 2px;
+}
+.editing .item:active { cursor: grabbing; }
 .crash {
   position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%);
   padding: 8px 14px; border-radius: 8px; background: #000a; color: #ff8080;
   font-weight: 700; font-size: 16px;
 }
+.toolbar {
+  position: absolute; pointer-events: auto; touch-action: none; cursor: grab; user-select: none;
+  /* A fixed width: shrink-to-fit would resize it, and move its anchor, while dragging. */
+  width: min(320px, 90%); box-sizing: border-box; text-align: center; padding: 12px 16px; border-radius: 12px;
+  background: #141a22e6; box-shadow: 0 8px 30px #0009;
+}
+.toolbar p { margin: 0 0 8px; }
+.orientation { color: #9ab; font-size: 12px; }
+.toolbar div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+/* :slotted styles the buttons the caller puts in the actions slot the same way. */
+.toolbar button, .toolbar :slotted(button) {
+  font: inherit; color: inherit; cursor: pointer; min-height: 36px; padding: 0 14px;
+  border-radius: 8px; border: 1px solid #fff3; background: #ffffff14;
+}
+.toolbar .done { border: 0; background: #2a8cff; font-weight: 600; }
 </style>

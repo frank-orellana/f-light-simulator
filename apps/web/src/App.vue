@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, shallowRef } from 'vue';
 import { describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
 import { readControls, readRaw, type Controls } from '@f-light/core/input';
 import { controllerKey, layoutOf } from '@f-light/core/telemetry';
@@ -7,19 +7,23 @@ import { SimpleTrainer } from '@f-light/core/flightModel';
 import { AIRCRAFT, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
 import { Simulation } from '@f-light/core/simulation';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
-import type { GraphicsSettings, OsdSettings } from '@f-light/core/settings';
+import {
+  FOV_RANGE, type GraphicsSettings, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings,
+} from '@f-light/core/settings';
 import { localProfileStore as store } from './platform/localProfileStore';
 import { createKeyboard } from './platform/keyboard';
 import { prefersTouch } from './platform/device';
 import { reportError, setTelemetryEnabled, track } from './platform/telemetry';
-import { startRenderer, VIEWS, type Renderer, type ShaderFailure, type View } from './render/scene';
-import { i18n, setLanguage, t } from './i18n';
+import { nextView, startRenderer, type Renderer, type ShaderFailure, type View } from './render/scene';
+import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import { defaultControllerName } from './ui/controllerName';
 import Osd from './ui/osd/Osd.vue';
-import SettingsScreen from './ui/SettingsScreen.vue';
+import SettingsScreen, { type SettingsTab } from './ui/SettingsScreen.vue';
+import { createZoomGestures } from './platform/zoom';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
 import { controls, raw, status } from './ui/live';
+import ViewButton from './ui/ViewButton.vue';
 import VirtualStick from './ui/VirtualStick.vue';
 
 const LOCAL = 'local';
@@ -31,6 +35,8 @@ const canvasKey = ref(0); // a new canvas for a new renderer: WebGL fixes antial
 const view = ref<View>('ground');
 const profile = ref<Profile>(defaultProfile());
 const settingsOpen = ref(false); // pauses the simulation while open
+const settingsTab = ref<SettingsTab>('general');
+const editingLayout = ref(false); // dragging OSD elements around; also paused
 const deviceId = ref('');
 const device = shallowRef<{ index: number; info: ControllerInfo } | null>(null);
 const calibrating = ref(false);
@@ -63,8 +69,6 @@ function reset() {
 }
 /** Reload bypassing the cache: Firefox honours the non-standard flag, others ignore it. */
 const reloadPage = () => (location as Location & { reload(force?: boolean): void }).reload(true);
-
-const nextView = () => { view.value = VIEWS[(VIEWS.indexOf(view.value) + 1) % VIEWS.length]; };
 
 function saveCalibration(controller: ControllerProfile) {
   profile.value.controllers[deviceId.value] = controller;
@@ -115,6 +119,22 @@ function changeOsd(osd: OsdSettings) {
   profile.value.osd = osd;
   save();
 }
+function moveOsdItem(orientation: Orientation, item: OsdItem, placement: OsdPlacement) {
+  profile.value.osd.layouts[orientation] = { ...profile.value.osd.layouts[orientation], [item]: placement };
+  save();
+}
+function resetOsdLayout(orientation: Orientation) {
+  profile.value.osd.layouts[orientation] = {};
+  save();
+}
+function editLayout() {
+  settingsOpen.value = false;
+  editingLayout.value = true;
+}
+function finishLayout() {
+  editingLayout.value = false;
+  settingsOpen.value = true; // back where the player started
+}
 
 let keyboard: ReturnType<typeof createKeyboard> | undefined;
 
@@ -153,7 +173,7 @@ function readInput(dt: number): Controls {
 function frame(elapsed: number) {
   Object.assign(controls, readInput(Math.min(elapsed, 0.1)));
   // Paused while a menu covers the screen.
-  if (flying.value && !settingsOpen.value) sim.advance(elapsed, () => controls);
+  if (flying.value && !settingsOpen.value && !editingLayout.value) sim.advance(elapsed, () => controls);
   const s = sim.get(LOCAL).state;
   status.height = s.position[1];
   status.speed = Math.hypot(...s.velocity);
@@ -182,6 +202,35 @@ async function changeGraphics(graphics: GraphicsSettings) {
   startRendering();
 }
 
+// Zooming with a pinch or Ctrl + wheel changes the current view's field-of-view setting.
+const zoomHint = ref('');
+let zoomRaw: number | undefined; // unrounded value during a gesture, so small steps add up
+let hideHint: ReturnType<typeof setTimeout> | undefined;
+let zoom: ReturnType<typeof createZoomGestures> | undefined;
+
+function showZoomHint(text: string) {
+  zoomHint.value = text;
+  clearTimeout(hideHint);
+  hideHint = setTimeout(() => { zoomHint.value = ''; }, 1200);
+}
+function zoomBy(degrees: number) {
+  const current = view.value;
+  if (current === 'ground') {
+    showZoomHint(t.zoomGround); // that view zooms by itself
+    return;
+  }
+  const fov = profile.value.graphics.fov;
+  zoomRaw = Math.max(-FOV_RANGE, Math.min(FOV_RANGE, (zoomRaw ?? fov[current]) + degrees));
+  fov[current] = Math.round(zoomRaw);
+  // The angle itself, not only the change: zooming out always makes it larger.
+  const angle = Math.round(renderer?.fieldOfView(current, fov[current]) ?? 0);
+  showZoomHint(t.zoomHint(t.views[current], t.graphics.degrees(String(angle)), signedDegrees(fov[current])));
+}
+function zoomDone() {
+  zoomRaw = undefined;
+  save();
+}
+
 /** Nothing can be drawn: often a stale cached copy that served HTML as shader code. */
 function graphicsFailure({ shader, errors, gpu }: ShaderFailure) {
   graphicsFailed.value = true;
@@ -198,19 +247,39 @@ onMounted(async () => {
       if (code === 'Escape') settingsOpen.value = false;
       return;
     }
+    if (editingLayout.value) {
+      if (code === 'Escape') finishLayout();
+      if (code === 'KeyV') view.value = nextView(view.value);
+      return;
+    }
     if (!flying.value) {
       if (code === 'Escape' && hasFlown.value) flying.value = true;
       return;
     }
     if (code === 'KeyR') reset();
-    if (code === 'KeyV') nextView();
+    if (code === 'KeyV') view.value = nextView(view.value);
   });
+  zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value, zoomBy, zoomDone);
   startRendering();
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
 });
 onBeforeUnmount(() => {
   renderer?.stop();
   keyboard?.dispose();
+  zoom?.dispose();
+});
+
+// A settings screen that fails to render would otherwise stay "open" but blank, and the
+// Settings button would do nothing until a reload. Close it so it can be opened again, on
+// a tab that worked. Returning true still passes the error on to be reported.
+onErrorCaptured((_err, instance) => {
+  for (let c = instance?.$ ?? null; c; c = c.parent) {
+    if (c.type !== SettingsScreen) continue;
+    settingsOpen.value = false;
+    settingsTab.value = 'general';
+    break;
+  }
+  return true;
 });
 </script>
 
@@ -222,7 +291,7 @@ onBeforeUnmount(() => {
     <button @click="reloadPage">{{ t.reload }}</button>
   </div>
 
-  <StartMenu v-if="loaded && !flying" :initial="profile.flight"
+  <StartMenu v-if="loaded && !flying && !editingLayout" :initial="profile.flight"
     :closable="hasFlown" @fly="fly" @settings="settingsOpen = true" @close="flying = true"
   />
 
@@ -231,17 +300,25 @@ onBeforeUnmount(() => {
       <button @click="settingsOpen = true">{{ t.settings }}</button>
       <button @click="flying = false">{{ t.changeAircraft }}</button>
       <button @click="reset">{{ t.reset }}</button>
-      <button @click="nextView">{{ t.view }}: {{ t.views[view] }}</button>
+      <ViewButton v-model="view" />
     </div>
   </section>
 
-  <Osd v-if="flying" :osd="profile.osd" />
+  <Osd
+    v-if="flying || editingLayout" :osd="profile.osd" :editing="editingLayout"
+    @move="moveOsdItem" @reset="resetOsdLayout" @done="finishLayout"
+  >
+    <!-- See the layout over every camera view. -->
+    <template #actions><ViewButton v-model="view" /></template>
+  </Osd>
+
+  <output v-if="zoomHint" class="zoom-hint">{{ zoomHint }}</output>
 
   <SettingsScreen
-    v-if="settingsOpen" :profile="profile" :device-id="deviceId" :device-name="deviceName"
+    v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :device-id="deviceId" :device-name="deviceName"
     :show-keyboard-help="!showTouch && !radioActive"
     @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry"
-    @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd"
+    @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
   />
 
   <ControllerDialog
@@ -276,6 +353,11 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   display: flex; justify-content: space-between; pointer-events: none;
 }
 .touch > * { pointer-events: auto; }
+.zoom-hint {
+  position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 7; pointer-events: none;
+  padding: 8px 14px; border-radius: 8px; background: #000a; color: #fff;
+  font: 600 15px/1.4 system-ui, sans-serif; font-variant-numeric: tabular-nums;
+}
 .graphics-error {
   position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 12px; padding: 24px;
