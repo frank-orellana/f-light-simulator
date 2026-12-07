@@ -55,7 +55,14 @@ importers:
         specifier: ^3.4.0
         version: 3.4.0(typescript@5.9.3)
 
-  packages/core: {}
+  packages/core:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
 
 packages:
 
