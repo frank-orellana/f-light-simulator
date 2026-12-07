@@ -38,11 +38,14 @@ const VENDORS: Record<string, { name: string; type?: ControllerType }> = {
   '3344': { name: 'Virpil', type: 'flightstick' },
   '0483': { name: 'STMicroelectronics', type: 'radio' }, // EdgeTX / OpenTX radios
   '1209': { name: 'pid.codes', type: 'radio' }, // open-source hardware, incl. ExpressLRS / EdgeTX
+  '2ca3': { name: 'DJI', type: 'radio' }, // remote controllers that work as a USB joystick
 };
 
 // Exact vendor:product pairs; checked before VENDORS.
 const PRODUCTS: Record<string, { name: string; type?: ControllerType }> = {
   '1209:4f54': { name: 'EdgeTX / OpenTX', type: 'radio' }, // radio in USB joystick mode
+  // ST's joystick id, kept by many STM32 radios running OpenTX or EdgeTX (e.g. EMAX E8).
+  '0483:5710': { name: 'EdgeTX / OpenTX', type: 'radio' },
   // Default id of the ESP32 BLE gamepad library, used by radios in Bluetooth joystick mode
   // (e.g. RadioMaster). Other ESP32 Bluetooth gamepads share it, so this is only a guess.
   'e502:bbab': { name: 'ESP32 Bluetooth', type: 'radio' },

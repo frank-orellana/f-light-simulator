@@ -176,6 +176,9 @@ test('recognises a radio over Bluetooth and USB by its ids', () => {
   assert.deepEqual([bt.type, bt.name, bt.vendor], ['radio', null, 'ESP32 Bluetooth']);
   const usb = pad('1209-4f54-Radiomaster Pocket Joystick');
   assert.deepEqual([usb.type, usb.name, usb.vendor], ['radio', 'Radiomaster Pocket Joystick', 'EdgeTX / OpenTX']);
+  const e8 = pad('0483-5710-EMAXJoystick');
+  assert.deepEqual([e8.type, e8.name, e8.vendor], ['radio', 'EMAXJoystick', 'EdgeTX / OpenTX']);
+  assert.deepEqual([pad('2ca3-1020-DJI RC').type, pad('2ca3-1020-DJI RC').vendor], ['radio', 'DJI']);
 });
 
 test('a radio relayed by a drone flight controller is named after the firmware', () => {
