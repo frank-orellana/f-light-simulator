@@ -8,8 +8,9 @@ import { t } from '../i18n';
 
 export interface FlightChoice { aircraft: string; mode: FlightMode }
 
-const props = defineProps<{ initial: FlightChoice }>();
-const emit = defineEmits<{ fly: [choice: FlightChoice] }>();
+/** closable: opened during a flight, which close returns to unchanged. */
+const props = defineProps<{ initial: FlightChoice; closable: boolean }>();
+const emit = defineEmits<{ fly: [choice: FlightChoice]; settings: []; close: [] }>();
 
 const category = ref<AircraftCategory>(findAircraft(props.initial.aircraft)?.category ?? 'airplane');
 const aircraft = ref<string | null>(props.initial.aircraft);
@@ -34,7 +35,13 @@ function fly() {
 <template>
   <div class="start">
     <div class="sheet">
-      <h1>{{ t.title }}</h1>
+      <header>
+        <h1>{{ t.title }}</h1>
+        <div class="actions">
+          <button class="settings" @click="emit('settings')">{{ t.settings }}</button>
+          <button v-if="closable" class="close" :aria-label="t.close" :title="t.close" @click="emit('close')">✕</button>
+        </div>
+      </header>
 
       <h2>{{ t.aircraftType }}</h2>
       <div class="tabs" role="group" :aria-label="t.aircraftType">
@@ -85,7 +92,11 @@ function fly() {
   padding: 18px 20px; border-radius: 14px; background: #141a22e6; box-shadow: 0 12px 40px #000a;
   box-sizing: border-box;
 }
-h1 { margin: 0 0 6px; font-size: 22px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+h1 { margin: 0; font-size: 22px; }
+.actions { display: flex; gap: 6px; }
+.close { width: 36px; height: 36px; border-radius: 8px; border: 0; background: #ffffff14; font-size: 16px; }
+.settings { min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #fff3; background: #ffffff14; }
 h2 { margin: 16px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #9ab; }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: 0.45; }

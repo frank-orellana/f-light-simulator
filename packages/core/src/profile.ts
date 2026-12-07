@@ -1,5 +1,8 @@
 import type { FlightMode } from './aircraft.ts';
 import type { Mapping } from './input.ts';
+import {
+  defaultGraphics, defaultOsd, normalizeGraphics, normalizeOsd, type GraphicsSettings, type OsdSettings,
+} from './settings.ts';
 
 export type TouchMode = 'auto' | 'on' | 'off';
 
@@ -23,6 +26,8 @@ export interface Profile {
   controllers: Record<string, ControllerProfile>; // keyed by controller id (model name)
   flight: { aircraft: string; mode: FlightMode }; // last choice on the start screen
   telemetry: boolean; // anonymous usage data; the player can turn it off
+  graphics: GraphicsSettings;
+  osd: OsdSettings;
 }
 
 /** Async on purpose: an account-sync store can replace the local one later. */
@@ -35,12 +40,17 @@ export const defaultProfile = (): Profile => ({
   version: 2, updatedAt: 0, language: null, touch: 'auto', controllers: {},
   flight: { aircraft: 'cadet', mode: 'freeflight' },
   telemetry: true,
+  graphics: defaultGraphics(),
+  osd: defaultOsd(),
 });
 
 /** Brings a stored profile of any known version up to date; anything else gives the default. */
 export function migrateProfile(saved: unknown): Profile {
   const p = saved as { version?: number; mappings?: Record<string, Mapping> } | null;
-  if (p?.version === 2) return { ...defaultProfile(), ...(p as Partial<Profile>) };
+  if (p?.version === 2) {
+    const saved = p as Partial<Profile>;
+    return { ...defaultProfile(), ...saved, graphics: normalizeGraphics(saved.graphics), osd: normalizeOsd(saved.osd) };
+  }
   if (p?.version === 1) {
     const { mappings = {}, ...rest } = p;
     const controllers = Object.fromEntries(Object.entries(mappings)

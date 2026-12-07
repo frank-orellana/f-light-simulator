@@ -1,0 +1,118 @@
+<script setup lang="ts">
+import { ref } from 'vue';
+import type { Profile, TouchMode } from '@f-light/core/profile';
+import { languages, t } from '../i18n';
+
+export type SettingsTab = 'general' | 'controls' | 'graphics' | 'osd';
+const TABS: SettingsTab[] = ['general', 'controls', 'graphics', 'osd'];
+
+defineProps<{
+  profile: Profile;
+  deviceId: string; // empty when no controller is connected
+  deviceName: string;
+  showKeyboardHelp: boolean;
+}>();
+const emit = defineEmits<{
+  close: [];
+  language: [lang: string | null];
+  telemetry: [on: boolean];
+  touch: [mode: TouchMode];
+  calibrate: [];
+}>();
+
+const tab = ref<SettingsTab>('general');
+
+const value = (e: Event) => (e.target as HTMLSelectElement).value;
+</script>
+
+<template>
+  <div class="settings" role="dialog" aria-modal="true" :aria-label="t.settings">
+    <div class="sheet">
+      <header>
+        <h1>{{ t.settings }}</h1>
+        <button class="close" :aria-label="t.close" @click="emit('close')">✕</button>
+      </header>
+
+      <div class="tabs" role="tablist">
+        <button
+          v-for="id in TABS" :key="id" role="tab" :aria-selected="id === tab" @click="tab = id"
+        >{{ t.settingsTabs[id] }}</button>
+      </div>
+
+      <section v-if="tab === 'general'" role="tabpanel">
+        <label>{{ t.language }}
+          <select :value="profile.language ?? ''" @change="emit('language', value($event) || null)">
+            <option value="">{{ t.auto }}</option>
+            <option v-for="(name, code) in languages" :key="code" :value="code">{{ name }}</option>
+          </select>
+        </label>
+        <label class="check">
+          <input
+            type="checkbox" :checked="profile.telemetry"
+            @change="emit('telemetry', ($event.target as HTMLInputElement).checked)"
+          >
+          {{ t.shareUsage }}
+        </label>
+        <p class="note">{{ t.shareUsageNote }}</p>
+      </section>
+
+      <section v-else-if="tab === 'controls'" role="tabpanel">
+        <h2>{{ t.controller }}</h2>
+        <div v-if="deviceId">{{ deviceName }}<div class="note">{{ deviceId }}</div></div>
+        <div v-else>{{ t.noController }}</div>
+        <button class="action" :disabled="!deviceId" @click="emit('calibrate')">{{ t.controllerConfig }}</button>
+
+        <h2>{{ t.touchControls }}</h2>
+        <select :value="profile.touch" :aria-label="t.touchControls" @change="emit('touch', value($event) as TouchMode)">
+          <option value="auto">{{ t.auto }}</option>
+          <option value="on">{{ t.on }}</option>
+          <option value="off">{{ t.off }}</option>
+        </select>
+
+        <template v-if="showKeyboardHelp">
+          <h2>{{ t.keyboard }}</h2>
+          <p class="note">{{ t.keyboardHelp }}</p>
+        </template>
+      </section>
+
+      <section v-else role="tabpanel">
+        <p class="note">{{ t.settingsSoon }}</p>
+      </section>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.settings {
+  position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; overflow: auto;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  background: #0b1a2ecc;
+}
+.sheet {
+  width: min(560px, 100%); min-height: min(420px, 100%); color: #fff;
+  font: 14px/1.5 system-ui, sans-serif; padding: 18px 20px; border-radius: 14px;
+  background: #141a22f2; box-shadow: 0 12px 40px #000a; box-sizing: border-box;
+}
+header { display: flex; align-items: center; justify-content: space-between; }
+h1 { margin: 0; font-size: 22px; }
+h2 { margin: 16px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #9ab; }
+button, select { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.45; }
+select { min-height: 32px; margin-left: 6px; border-radius: 6px; border: 1px solid #fff3; background: #1d2530; }
+h2 + select { margin-left: 0; }
+.close { width: 40px; height: 40px; border-radius: 8px; border: 0; background: #ffffff14; font-size: 18px; }
+.tabs { display: flex; gap: 6px; margin: 14px 0 6px; overflow-x: auto; }
+.tabs button {
+  flex: 1 0 auto; min-height: 38px; padding: 0 12px; border-radius: 8px;
+  border: 1px solid #fff3; background: #ffffff0d; white-space: nowrap;
+}
+.tabs [aria-selected='true'] { border-color: #6cf; background: #6cf2; box-shadow: inset 0 0 0 1px #6cf; }
+section { padding-top: 6px; }
+label { display: block; margin: 10px 0; }
+label.check { display: flex; gap: 8px; align-items: center; }
+.note { color: #aab; font-size: 12px; line-height: 1.4; margin: 4px 0; overflow-wrap: anywhere; }
+.action {
+  display: block; margin-top: 10px; min-height: 36px; padding: 0 14px; border-radius: 8px;
+  border: 1px solid #fff3; background: #ffffff14;
+}
+</style>

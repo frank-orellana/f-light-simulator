@@ -12,10 +12,11 @@ import { createKeyboard } from './platform/keyboard';
 import { prefersTouch } from './platform/device';
 import { reportError, setTelemetryEnabled, track } from './platform/telemetry';
 import { startRenderer, VIEWS, type Renderer, type ShaderFailure, type View } from './render/scene';
-import { i18n, languages, setLanguage, t } from './i18n';
+import { i18n, setLanguage, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import { defaultControllerName } from './ui/controllerName';
 import FlightStatus from './ui/FlightStatus.vue';
+import SettingsScreen from './ui/SettingsScreen.vue';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
 import { controls, raw, status } from './ui/live';
 import VirtualStick from './ui/VirtualStick.vue';
@@ -27,12 +28,13 @@ sim.add(LOCAL, new SimpleTrainer());
 const canvas = ref<HTMLCanvasElement>();
 const view = ref<View>('ground');
 const profile = ref<Profile>(defaultProfile());
-const menuOpen = ref(!prefersTouch());
+const settingsOpen = ref(false); // pauses the simulation while open
 const deviceId = ref('');
 const device = shallowRef<{ index: number; info: ControllerInfo } | null>(null);
 const calibrating = ref(false);
 const loaded = ref(false);
 const flying = ref(false); // false while the start screen is up
+const hasFlown = ref(false); // the start screen can then be closed to resume that flight
 const graphicsFailed = ref(false);
 // Mode 2 layout: left = throttle/rudder, right = elevator/aileron
 const sticks = reactive({ left: { x: 0, y: -1 }, right: { x: 0, y: 0 } });
@@ -85,24 +87,25 @@ function fly(choice: FlightChoice) {
   save();
   useAircraft(choice.aircraft);
   flying.value = true;
+  hasFlown.value = true;
   track({
     type: 'session_start', aircraft: choice.aircraft, mode: choice.mode,
     locale: i18n.realCurrentLang, touch: showTouch.value,
   });
 }
 
-function changeLanguage(e: Event) {
-  profile.value.language = (e.target as HTMLSelectElement).value || null;
-  setLanguage(profile.value.language);
+function changeLanguage(lang: string | null) {
+  profile.value.language = lang;
+  setLanguage(lang);
   save();
 }
-function changeTelemetry(e: Event) {
-  profile.value.telemetry = (e.target as HTMLInputElement).checked;
-  setTelemetryEnabled(profile.value.telemetry);
+function changeTelemetry(on: boolean) {
+  profile.value.telemetry = on;
+  setTelemetryEnabled(on);
   save();
 }
-function changeTouch(e: Event) {
-  profile.value.touch = (e.target as HTMLSelectElement).value as TouchMode;
+function changeTouch(mode: TouchMode) {
+  profile.value.touch = mode;
   save();
 }
 
@@ -142,7 +145,8 @@ function readInput(dt: number): Controls {
 
 function frame(elapsed: number) {
   Object.assign(controls, readInput(Math.min(elapsed, 0.1)));
-  sim.advance(elapsed, () => controls);
+  // Paused while a menu covers the screen.
+  if (flying.value && !settingsOpen.value) sim.advance(elapsed, () => controls);
   const s = sim.get(LOCAL).state;
   status.height = s.position[1];
   status.speed = Math.hypot(...s.velocity);
@@ -164,6 +168,14 @@ onMounted(async () => {
   setTelemetryEnabled(profile.value.telemetry);
   loaded.value = true;
   keyboard = createKeyboard((code) => {
+    if (settingsOpen.value) {
+      if (code === 'Escape') settingsOpen.value = false;
+      return;
+    }
+    if (!flying.value) {
+      if (code === 'Escape' && hasFlown.value) flying.value = true;
+      return;
+    }
     if (code === 'KeyR') reset();
     if (code === 'KeyV') nextView();
   });
@@ -184,43 +196,26 @@ onBeforeUnmount(() => {
     <button @click="reloadPage">{{ t.reload }}</button>
   </div>
 
-  <StartMenu v-if="loaded && !flying" :initial="profile.flight" @fly="fly" />
+  <StartMenu v-if="loaded && !flying" :initial="profile.flight"
+    :closable="hasFlown" @fly="fly" @settings="settingsOpen = true" @close="flying = true"
+  />
 
   <section v-if="flying" class="panel">
     <div>
-      <button @click="menuOpen = !menuOpen">{{ t.menu }}</button>
+      <button @click="settingsOpen = true">{{ t.settings }}</button>
       <button @click="flying = false">{{ t.changeAircraft }}</button>
       <button @click="reset">{{ t.reset }}</button>
       <button @click="nextView">{{ t.view }}: {{ t.views[view] }}</button>
     </div>
     <FlightStatus />
-
-    <template v-if="menuOpen">
-      <strong>{{ t.title }}</strong>
-      <div v-if="deviceId">{{ deviceName }}<div class="device-id">{{ deviceId }}</div></div>
-      <div v-else>{{ t.noController }}</div>
-      <div v-if="!showTouch && !radioActive">{{ t.keyboardHelp }}</div>
-      <label>{{ t.language }}
-        <select :value="profile.language ?? ''" @change="changeLanguage">
-          <option value="">{{ t.auto }}</option>
-          <option v-for="(name, code) in languages" :key="code" :value="code">{{ name }}</option>
-        </select>
-      </label>
-      <label>{{ t.touchControls }}
-        <select :value="profile.touch" @change="changeTouch">
-          <option value="auto">{{ t.auto }}</option>
-          <option value="on">{{ t.on }}</option>
-          <option value="off">{{ t.off }}</option>
-        </select>
-      </label>
-      <button :disabled="!deviceId" @click="calibrating = true">{{ t.controllerConfig }}</button>
-      <label class="check">
-        <input type="checkbox" :checked="profile.telemetry" @change="changeTelemetry">
-        {{ t.shareUsage }}
-      </label>
-      <div class="note">{{ t.shareUsageNote }}</div>
-    </template>
   </section>
+
+  <SettingsScreen
+    v-if="settingsOpen" :profile="profile" :device-id="deviceId" :device-name="deviceName"
+    :show-keyboard-help="!showTouch && !radioActive"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry"
+    @touch="changeTouch" @calibrate="calibrating = true"
+  />
 
   <ControllerDialog
     v-if="calibrating && device" :device-id="deviceId" :index="device.index" :info="device.info"
@@ -248,12 +243,8 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   max-width: 320px; max-height: 60vh; overflow: auto; padding: 10px; border-radius: 8px;
   background: #000a; color: #fff; font: 13px/1.8 system-ui, sans-serif;
 }
-.panel label { display: block; }
 .panel button { margin-right: 6px; min-height: 28px; }
 .crash { color: #ff8080; font-weight: bold; }
-.device-id { color: #aab; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
-.panel label.check { margin-top: 6px; }
-.note { color: #aab; font-size: 11px; line-height: 1.4; }
 .touch {
   position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 16px; right: 16px;
   display: flex; justify-content: space-between; pointer-events: none;
