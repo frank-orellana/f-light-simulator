@@ -44,5 +44,8 @@ errors (codes `uncaught`, `unhandled_rejection`, `vue`); others in use: `shader_
   flight params and box-model look; names live in the locales under `aircraft.<id>`. An entry
   without `flight` shows as coming soon. Flight modes other than those in `AVAILABLE_MODES`
   likewise.
-- **Aircraft:** implement `FlightModel` (JSBSim adapter next). Helicopters may need more
-  than the four current controls (collective curve, switches).
+- **Aircraft:** implement `FlightModel` (JSBSim adapter next).
+- **Controls beyond the sticks:** `Controls.aux` holds named functions (`AUX_CONTROLS` in
+  `packages/core/src/input.ts`: collective, flaps, gear, flightMode, arm), each a lever (0..1)
+  or a switch (a position). Aircraft read them by name, never by channel; a `Mapping` binds
+  them to raw channels like the sticks. Add a function there rather than a channel number.

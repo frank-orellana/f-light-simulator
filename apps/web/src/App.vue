@@ -178,7 +178,8 @@ let crashLeft: number | undefined; // counts down while crashed and not paused
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
   const input = inputs.read(Math.min(elapsed, 0.1));
-  Object.assign(controls, calibrating.value || !flying.value ? NEUTRAL : input);
+  // aux: undefined first, so aux controls no longer given (controller unplugged) are cleared.
+  Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
   // Paused while a menu covers the screen.
   const running = flying.value && !settingsOpen.value && !editingLayout.value;
   if (running) sim.advance(elapsed, () => controls);

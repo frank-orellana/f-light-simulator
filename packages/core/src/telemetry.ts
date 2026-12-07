@@ -1,6 +1,6 @@
 // Wire format for anonymous usage telemetry, shared by the web client and the server.
 import { FLIGHT_MODES, type FlightMode } from './aircraft.ts';
-import { CONTROL_NAMES, type ControlName, type Mapping } from './input.ts';
+import { isInputName, type InputName, type Mapping } from './input.ts';
 import { CONTROLLER_TYPES, type ControllerType } from './profile.ts';
 
 export const TELEMETRY_VERSION = 1;
@@ -11,7 +11,7 @@ export const ERROR_LEVELS = ['warning', 'error', 'fatal'] as const;
 export type ErrorLevel = typeof ERROR_LEVELS[number];
 
 /** Which raw channel drives each control, and which way. Ranges are per unit, so not sent. */
-export type Layout = Partial<Record<ControlName, { channel: number; sign: 1 | -1 }>>;
+export type Layout = Partial<Record<InputName, { channel: number; sign: 1 | -1 }>>;
 
 export type TelemetryEvent =
   | {
@@ -44,7 +44,9 @@ const clip = (s: string, max: number) => s.trim().replace(/\s+/g, ' ').slice(0, 
 
 export function layoutOf(mapping: Mapping): Layout {
   const out: Layout = {};
-  for (const name of CONTROL_NAMES) out[name] = { channel: mapping[name].channel, sign: mapping[name].sign };
+  for (const [name, b] of Object.entries(mapping)) {
+    if (b && isInputName(name)) out[name] = { channel: b.channel, sign: b.sign };
+  }
   return out;
 }
 
@@ -62,7 +64,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function validLayout(v: unknown): boolean {
   if (v === undefined) return true;
   if (!isObj(v)) return false;
-  return Object.entries(v).every(([k, b]) => CONTROL_NAMES.includes(k as ControlName) && isObj(b)
+  return Object.entries(v).every(([k, b]) => isInputName(k) && isObj(b)
     && Number.isInteger(b.channel) && (b.channel as number) >= 0 && (b.channel as number) < 256
     && (b.sign === 1 || b.sign === -1));
 }

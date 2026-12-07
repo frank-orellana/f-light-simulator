@@ -22,6 +22,16 @@ test('layout keeps channel and sign only', () => {
   const layout = layoutOf({ roll: b, pitch: b, yaw: b, throttle: { ...b, channel: 0, sign: 1 } });
   assert.deepEqual(layout.throttle, { channel: 0, sign: 1 });
   assert.deepEqual(layout.roll, { channel: 2, sign: -1 });
+  assert.equal('flightMode' in layout, false);
+  assert.deepEqual(layoutOf({ roll: b, pitch: b, yaw: b, throttle: b, flightMode: { ...b, channel: 5 } }).flightMode,
+    { channel: 5, sign: -1 });
+});
+
+test('layouts may bind aux controls, but only known ones', () => {
+  const saved = (layout: unknown) => batch([{ type: 'controller_saved', at: 2, key: 'k', controllerType: 'radio', layout }]);
+  assert.ok(validateBatch(saved({ flightMode: { channel: 5, sign: 1 } })).ok);
+  assert.equal(validateBatch(saved({ bogus: { channel: 5, sign: 1 } })).ok, false);
+  assert.equal(validateBatch(saved({ toString: { channel: 5, sign: 1 } })).ok, false);
 });
 
 test('accepts a valid batch and strips unknown fields', () => {

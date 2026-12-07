@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectBinding, isCentred, readCentred, readThrottle, updateRanges } from '../src/input.ts';
+import { detectBinding, isCentred, readCentred, readControls, readThrottle, updateRanges } from '../src/input.ts';
 import { SimpleTrainer } from '../src/flightModel.ts';
 import { rotate } from '../src/math.ts';
 import { Simulation } from '../src/simulation.ts';
@@ -183,4 +183,20 @@ test('a radio relayed by a drone flight controller is named after the firmware',
   assert.equal(info.type, 'radio');
   assert.equal(info.name, null);
   assert.deepEqual(info.relay, { firmware: 'Betaflight', board: 'STM32F411' });
+});
+
+test('reads aux controls only when bound: levers 0..1, switches by position', () => {
+  const stick = { channel: 0, rest: 0, min: -1, max: 1, sign: 1 as const };
+  const sticks = { roll: stick, pitch: stick, yaw: stick, throttle: stick };
+  assert.equal(readControls([0, 0, 0], sticks).aux, undefined);
+  const mapping = {
+    ...sticks,
+    flaps: { channel: 1, rest: -1, min: -1, max: 1, sign: 1 as const },
+    flightMode: { channel: 2, rest: -1, min: -1, max: 1, sign: 1 as const },
+  };
+  assert.deepEqual(readControls([0, 0, -1], mapping).aux, { flaps: 0.5, flightMode: 0 });
+  assert.deepEqual(readControls([0, 1, 0], mapping).aux, { flaps: 1, flightMode: 1 });
+  assert.deepEqual(readControls([0, -1, 1], mapping).aux, { flaps: 0, flightMode: 2 });
+  assert.deepEqual(readControls([0, -1, 0.9], { ...mapping, flightMode: { ...mapping.flightMode, sign: -1 } }).aux,
+    { flaps: 0, flightMode: 0 });
 });

@@ -30,3 +30,11 @@ test('inputs add up; throttle takes the highest', () => {
   assert.deepEqual(combineInputs([radio]), radio);
   assert.deepEqual(combineInputs([]), NEUTRAL);
 });
+
+test('aux controls combine by kind: levers take the highest, switches the last input', () => {
+  const stick = { ...NEUTRAL };
+  const keys = { ...NEUTRAL, aux: { flaps: 0.5, flightMode: 0 } };
+  const radio = { ...NEUTRAL, aux: { flaps: 0.25, flightMode: 2 } };
+  assert.deepEqual(combineInputs([stick, keys, radio]).aux, { flaps: 0.5, flightMode: 2 });
+  assert.equal(combineInputs([stick]).aux, undefined);
+});
