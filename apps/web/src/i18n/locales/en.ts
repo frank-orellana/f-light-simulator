@@ -2,7 +2,6 @@ export const en = {
   title: 'f-light simulator',
   noController: 'No radio detected. Move a stick or press a switch.',
   keyboardHelp: 'Keys: arrows pitch/roll, A/D rudder, W/S throttle, R reset, V view',
-  flightData: (height: string, speed: string) => `Height ${height} m · Speed ${speed} m/s`,
   crashed: 'CRASHED. Press Reset.',
   reset: 'Reset',
   view: 'View',
@@ -10,7 +9,19 @@ export const en = {
   settings: 'Settings',
   close: 'Close',
   settingsTabs: { general: 'General', controls: 'Controls', graphics: 'Graphics', osd: 'On-screen display' },
-  settingsSoon: 'These settings are coming in the next update.',
+  osd: {
+    elements: 'Elements',
+    items: {
+      flightData: 'Flight data', attitude: 'Attitude and heading',
+      sticks: 'Stick positions', performance: 'Frame rate',
+    },
+    fields: { height: 'Height', speed: 'Speed', throttle: 'Throttle' },
+    units: 'Units',
+    unitNames: { metric: 'Metric (m, km/h)', imperial: 'Imperial (ft, mph)', knots: 'Aviation (ft, knots)' },
+    heading: (degrees: string) => `HDG ${degrees}°`,
+    fps: (fps: string, ms: string) => `${fps} fps · ${ms} ms`,
+    layoutSoon: 'Moving the elements around comes in the next update.',
+  },
   controller: 'Controller',
   graphics: {
     resolution: 'Render resolution',

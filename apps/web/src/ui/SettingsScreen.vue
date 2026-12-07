@@ -2,7 +2,9 @@
 import { ref } from 'vue';
 import type { Profile, TouchMode } from '@f-light/core/profile';
 import {
-  FOV_RANGE, FOV_VIEWS, FPS_LIMITS, RENDER_SCALES, type FovView, type GraphicsSettings, type RenderScale,
+  FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, OSD_ITEMS, RENDER_SCALES, UNITS,
+  type FlightDataField, type FovView, type GraphicsSettings, type OsdItem, type OsdSettings,
+  type RenderScale, type Units,
 } from '@f-light/core/settings';
 import { languages, t } from '../i18n';
 
@@ -22,6 +24,7 @@ const emit = defineEmits<{
   touch: [mode: TouchMode];
   calibrate: [];
   graphics: [graphics: GraphicsSettings];
+  osd: [osd: OsdSettings];
 }>();
 
 const tab = ref<SettingsTab>('general');
@@ -33,6 +36,12 @@ const setFov = (view: FovView, degrees: number) =>
   setGraphics({ fov: { ...props.profile.graphics.fov, [view]: degrees } });
 const scaleLabel = (s: RenderScale) => (s === 'auto' ? t.auto : t.graphics.percent(s * 100));
 const signed = (n: number) => t.graphics.degrees(n > 0 ? `+${n}` : String(n));
+
+const setOsd = (patch: Partial<OsdSettings>) => emit('osd', { ...props.profile.osd, ...patch });
+const checked = (e: Event) => (e.target as HTMLInputElement).checked;
+const showItem = (item: OsdItem, on: boolean) => setOsd({ show: { ...props.profile.osd.show, [item]: on } });
+const showField = (field: FlightDataField, on: boolean) =>
+  setOsd({ flightData: { ...props.profile.osd.flightData, [field]: on } });
 </script>
 
 <template>
@@ -126,7 +135,29 @@ const signed = (n: number) => t.graphics.degrees(n > 0 ? `+${n}` : String(n));
       </section>
 
       <section v-else role="tabpanel">
-        <p class="note">{{ t.settingsSoon }}</p>
+        <h2>{{ t.osd.elements }}</h2>
+        <template v-for="item in OSD_ITEMS" :key="item">
+          <label class="check">
+            <input type="checkbox" :checked="profile.osd.show[item]" @change="showItem(item, checked($event))">
+            {{ t.osd.items[item] }}
+          </label>
+          <div v-if="item === 'flightData' && profile.osd.show.flightData" class="sub">
+            <label v-for="f in FLIGHT_DATA_FIELDS" :key="f" class="check">
+              <input type="checkbox" :checked="profile.osd.flightData[f]" @change="showField(f, checked($event))">
+              {{ t.osd.fields[f] }}
+            </label>
+          </div>
+        </template>
+
+        <h2>{{ t.osd.units }}</h2>
+        <select
+          :value="profile.osd.units" :aria-label="t.osd.units"
+          @change="setOsd({ units: value($event) as Units })"
+        >
+          <option v-for="u in UNITS" :key="u" :value="u">{{ t.osd.unitNames[u] }}</option>
+        </select>
+
+        <p class="note">{{ t.osd.layoutSoon }}</p>
       </section>
     </div>
   </div>
@@ -161,6 +192,8 @@ section { padding-top: 6px; }
 label { display: block; margin: 10px 0; }
 label.check { display: flex; gap: 8px; align-items: center; }
 .note { color: #aab; font-size: 12px; line-height: 1.4; margin: 4px 0; overflow-wrap: anywhere; }
+.sub { margin: -4px 0 6px 26px; display: flex; flex-wrap: wrap; gap: 0 16px; }
+.sub label { margin: 4px 0; }
 .slider { display: grid; grid-template-columns: 80px 1fr 48px; gap: 10px; align-items: center; margin: 6px 0; }
 .slider output { text-align: right; font-variant-numeric: tabular-nums; }
 .action {
