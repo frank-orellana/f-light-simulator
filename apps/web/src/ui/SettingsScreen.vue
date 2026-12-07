@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { onBeforeUnmount, ref, watch } from 'vue';
+import { bindKey, defaultKeys, KEY_ACTIONS, type KeyAction, type KeyBindings } from '@f-light/core/keys';
 import type { Profile, TouchMode } from '@f-light/core/profile';
 import {
   FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, OSD_ITEMS, RENDER_SCALES, UNITS,
@@ -6,6 +8,7 @@ import {
   type RenderScale, type Units,
 } from '@f-light/core/settings';
 import { languages, signedDegrees, t } from '../i18n';
+import { keyLabel } from './keyHints';
 
 export type SettingsTab = 'general' | 'controls' | 'graphics' | 'osd';
 const TABS: SettingsTab[] = ['general', 'controls', 'graphics', 'osd'];
@@ -14,7 +17,7 @@ const props = defineProps<{
   profile: Profile;
   deviceId: string; // empty when no controller is connected
   deviceName: string;
-  showKeyboardHelp: boolean;
+  showKeyboard: boolean; // a computer, where keys are shown and can be changed
 }>();
 const emit = defineEmits<{
   close: [];
@@ -25,6 +28,7 @@ const emit = defineEmits<{
   graphics: [graphics: GraphicsSettings];
   osd: [osd: OsdSettings];
   editLayout: [];
+  keys: [keys: KeyBindings];
 }>();
 
 /** Kept by the caller, so the screen reopens on the tab the player left it on. */
@@ -42,6 +46,21 @@ const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 const showItem = (item: OsdItem, on: boolean) => setOsd({ show: { ...props.profile.osd.show, [item]: on } });
 const showField = (field: FlightDataField, on: boolean) =>
   setOsd({ flightData: { ...props.profile.osd.flightData, [field]: on } });
+
+// Changing a key: the next key pressed is taken, before the game sees it. Escape cancels.
+const binding = ref<KeyAction | null>(null);
+function takeKey(e: KeyboardEvent) {
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.repeat) return;
+  if (e.code !== 'Escape') emit('keys', bindKey(props.profile.keys, binding.value!, e.code));
+  binding.value = null;
+}
+watch(binding, (action) => {
+  if (action) addEventListener('keydown', takeKey, true);
+  else removeEventListener('keydown', takeKey, true);
+});
+onBeforeUnmount(() => removeEventListener('keydown', takeKey, true));
 </script>
 
 <template>
@@ -88,9 +107,18 @@ const showField = (field: FlightDataField, on: boolean) =>
           <option value="off">{{ t.off }}</option>
         </select>
 
-        <template v-if="showKeyboardHelp">
+        <template v-if="showKeyboard">
           <h2>{{ t.keyboard }}</h2>
-          <p class="note">{{ t.keyboardHelp }}</p>
+          <p class="note">{{ t.keyboardNote }}</p>
+          <div class="keys">
+            <div v-for="action in KEY_ACTIONS" :key="action">
+              <span>{{ t.keyActions[action] }}</span>
+              <button :aria-pressed="binding === action" @click="binding = binding === action ? null : action">
+                {{ binding === action ? t.pressKey : keyLabel(profile.keys[action]) }}
+              </button>
+            </div>
+          </div>
+          <button class="action" @click="binding = null; emit('keys', defaultKeys())">{{ t.defaultKeys }}</button>
         </template>
       </section>
 
@@ -208,6 +236,13 @@ label.check { display: flex; gap: 8px; align-items: center; }
 .sub label { margin: 4px 0; }
 .slider { display: grid; grid-template-columns: 80px 1fr 48px; gap: 10px; align-items: center; margin: 6px 0; }
 .slider output { text-align: right; font-variant-numeric: tabular-nums; }
+.keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 20px; margin-top: 8px; }
+.keys div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.keys button {
+  min-width: 48px; min-height: 30px; padding: 0 10px; border-radius: 6px;
+  border: 1px solid #fff3; background: #ffffff14; font-weight: 600;
+}
+.keys [aria-pressed='true'] { border-color: #6cf; background: #6cf2; font-weight: 400; }
 .action {
   display: block; margin-top: 10px; min-height: 36px; padding: 0 14px; border-radius: 8px;
   border: 1px solid #fff3; background: #ffffff14;

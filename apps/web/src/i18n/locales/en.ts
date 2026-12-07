@@ -1,7 +1,6 @@
 export const en = {
   title: 'f-light simulator',
   noController: 'No radio detected. Move a stick or press a switch.',
-  keyboardHelp: 'Keys: arrows pitch/roll, A/D rudder, W/S throttle, R reset, V view',
   crashed: (seconds: number) => `CRASHED. Back on the runway in ${seconds}…`,
   reset: 'Reset',
   view: 'View',
@@ -51,6 +50,18 @@ export const en = {
     degrees: (n: string) => `${n}°`,
   },
   keyboard: 'Keyboard',
+  keyboardNote: 'The keyboard always works, also together with a controller or the touch sticks. To change a key, click it and press the new one.',
+  keyActions: {
+    throttleUp: 'Throttle up', throttleDown: 'Throttle down', yawLeft: 'Rudder left', yawRight: 'Rudder right',
+    noseDown: 'Nose down', noseUp: 'Nose up', rollLeft: 'Roll left', rollRight: 'Roll right',
+    reset: 'Reset', view: 'Change view',
+  },
+  pressKey: 'Press a key…',
+  defaultKeys: 'Default keys',
+  keyNames: {
+    Space: 'Space', Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab',
+    Shift: 'Shift', Control: 'Ctrl', Alt: 'Alt', Meta: 'Meta',
+  } as Record<string, string>,
   graphicsError: 'The 3D graphics failed to load, usually because the browser kept an outdated copy. Reload the page. If this keeps happening, clear the browser cache for this site.',
   reload: 'Reload',
   language: 'Language',

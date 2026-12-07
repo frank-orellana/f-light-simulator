@@ -1,5 +1,6 @@
 import type { FlightMode } from './aircraft.ts';
 import type { Mapping } from './input.ts';
+import { defaultKeys, normalizeKeys, type KeyBindings } from './keys.ts';
 import {
   defaultGraphics, defaultOsd, normalizeGraphics, normalizeOsd, type GraphicsSettings, type OsdSettings,
 } from './settings.ts';
@@ -28,6 +29,7 @@ export interface Profile {
   telemetry: boolean; // anonymous usage data; the player can turn it off
   graphics: GraphicsSettings;
   osd: OsdSettings;
+  keys: KeyBindings;
 }
 
 /** Async on purpose: an account-sync store can replace the local one later. */
@@ -42,6 +44,7 @@ export const defaultProfile = (): Profile => ({
   telemetry: true,
   graphics: defaultGraphics(),
   osd: defaultOsd(),
+  keys: defaultKeys(),
 });
 
 /** Brings a stored profile of any known version up to date; anything else gives the default. */
@@ -49,7 +52,10 @@ export function migrateProfile(saved: unknown): Profile {
   const p = saved as { version?: number; mappings?: Record<string, Mapping> } | null;
   if (p?.version === 2) {
     const saved = p as Partial<Profile>;
-    return { ...defaultProfile(), ...saved, graphics: normalizeGraphics(saved.graphics), osd: normalizeOsd(saved.osd) };
+    return {
+      ...defaultProfile(), ...saved, graphics: normalizeGraphics(saved.graphics), osd: normalizeOsd(saved.osd),
+      keys: normalizeKeys(saved.keys),
+    };
   }
   if (p?.version === 1) {
     const { mappings = {}, ...rest } = p;

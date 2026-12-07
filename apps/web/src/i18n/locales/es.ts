@@ -3,7 +3,6 @@ import type { Messages } from './en';
 export const es: Messages = {
   title: 'f-light simulator',
   noController: 'No se detecta el radio. Mueve un stick o acciona un interruptor.',
-  keyboardHelp: 'Teclas: flechas cabeceo/alabeo, A/D timón, W/S acelerador, R reiniciar, V vista',
   crashed: (seconds: number) => `¡ACCIDENTE! De vuelta en la pista en ${seconds}…`,
   reset: 'Reiniciar',
   view: 'Vista',
@@ -55,6 +54,18 @@ export const es: Messages = {
     degrees: (n: string) => `${n}°`,
   },
   keyboard: 'Teclado',
+  keyboardNote: 'El teclado siempre funciona, también junto a un mando o los sticks táctiles. Para cambiar una tecla, haz clic en ella y pulsa la nueva.',
+  keyActions: {
+    throttleUp: 'Más acelerador', throttleDown: 'Menos acelerador', yawLeft: 'Timón a la izquierda', yawRight: 'Timón a la derecha',
+    noseDown: 'Morro abajo', noseUp: 'Morro arriba', rollLeft: 'Alabeo a la izquierda', rollRight: 'Alabeo a la derecha',
+    reset: 'Reiniciar', view: 'Cambiar vista',
+  },
+  pressKey: 'Pulsa una tecla…',
+  defaultKeys: 'Teclas por defecto',
+  keyNames: {
+    Space: 'Espacio', Enter: 'Intro', Backspace: 'Retroceso', Tab: 'Tab',
+    Shift: 'Mayús', Control: 'Ctrl', Alt: 'Alt', Meta: 'Meta',
+  },
   language: 'Idioma',
   touchControls: 'Controles táctiles',
   shareUsage: 'Compartir datos de uso anónimos',
