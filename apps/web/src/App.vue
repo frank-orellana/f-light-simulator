@@ -40,6 +40,7 @@ const editingLayout = ref(false); // dragging OSD elements around; also paused
 const deviceId = ref('');
 const device = shallowRef<{ index: number; info: ControllerInfo } | null>(null);
 const calibrating = ref(false);
+const laterFor = reactive(new Set<string>()); // controllers whose calibration prompt was put off
 const loaded = ref(false);
 const flying = ref(false); // false while the start screen is up
 const hasFlown = ref(false); // the start screen can then be closed to resume that flight
@@ -54,6 +55,10 @@ const deviceName = computed(() => {
   return saved?.name ?? (d ? defaultControllerName(d.info, d.index, saved?.type) : '');
 });
 const radioActive = computed(() => !!mapping.value);
+// A controller with no calibration yet: new, or the first time the game is opened with it.
+const suggestCalibration = computed(() =>
+  loaded.value && !!device.value && !mapping.value && !calibrating.value && !editingLayout.value
+  && !laterFor.has(deviceId.value));
 const showTouch = computed(() => {
   const mode = profile.value.touch;
   return !radioActive.value && (mode === 'on' || (mode === 'auto' && prefersTouch()));
@@ -333,6 +338,12 @@ onErrorCaptured((_err, instance) => {
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
   />
 
+  <aside v-if="suggestCalibration" class="calibrate-prompt" role="alert">
+    <span>{{ t.newController(deviceName) }}</span>
+    <button @click="calibrating = true">{{ t.calibrate }}</button>
+    <button @click="laterFor.add(deviceId)">{{ t.later }}</button>
+  </aside>
+
   <ControllerDialog
     v-if="calibrating && device" :device-id="deviceId" :index="device.index" :info="device.info"
     :saved="profile.controllers[deviceId]"
@@ -365,6 +376,13 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   display: flex; justify-content: space-between; pointer-events: none;
 }
 .touch > * { pointer-events: auto; }
+.calibrate-prompt {
+  position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  z-index: 9; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px;
+  width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: 10px 14px;
+  border-radius: 8px; background: #000d; color: #fff; font: 14px/1.4 system-ui, sans-serif;
+}
+.calibrate-prompt button { min-height: 32px; padding: 0 14px; }
 .zoom-hint {
   position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 7; pointer-events: none;
   padding: 8px 14px; border-radius: 8px; background: #000a; color: #fff;
