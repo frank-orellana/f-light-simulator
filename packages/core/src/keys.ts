@@ -1,6 +1,5 @@
 // Keyboard bindings. Keys are KeyboardEvent.code values ("KeyW", "ArrowUp"): the physical
 // key, whatever the layout prints on it. Plain strings, so no DOM here.
-import type { Controls } from './input.ts';
 
 export const KEY_ACTIONS = [
   'throttleUp', 'throttleDown', 'yawLeft', 'yawRight',
@@ -35,20 +34,4 @@ export function bindKey(keys: KeyBindings, action: KeyAction, code: string): Key
   if (other) next[other] = keys[action];
   next[action] = code;
   return next;
-}
-
-const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
-
-/**
- * Adds the keyboard to another input (a controller or the touch sticks), so both work at
- * once. Stick controls add up; throttle takes the higher, so keys can add power but cannot
- * cut a radio's.
- */
-export function combineControls(a: Controls, b: Controls): Controls {
-  return {
-    roll: clamp(a.roll + b.roll, -1, 1),
-    pitch: clamp(a.pitch + b.pitch, -1, 1),
-    yaw: clamp(a.yaw + b.yaw, -1, 1),
-    throttle: Math.max(a.throttle, b.throttle),
-  };
 }

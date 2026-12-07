@@ -5,6 +5,27 @@ export type ControlName = 'roll' | 'pitch' | 'yaw' | 'throttle';
 export const CONTROL_NAMES: ControlName[] = ['throttle', 'yaw', 'pitch', 'roll'];
 
 export interface Controls { roll: number; pitch: number; yaw: number; throttle: number }
+
+/** Sticks centred, throttle off. */
+export const NEUTRAL: Readonly<Controls> = Object.freeze({ roll: 0, pitch: 0, yaw: 0, throttle: 0 });
+
+const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
+
+/**
+ * Combines every input in use (controllers, keyboard, touch sticks…) so they all work at
+ * once. Stick controls add up, clamped to -1..1; throttle takes the highest, so one input
+ * can add power but cannot cut another's. No inputs gives NEUTRAL.
+ */
+export function combineInputs(inputs: readonly Controls[]): Controls {
+  const out = { ...NEUTRAL };
+  for (const c of inputs) {
+    out.roll += c.roll;
+    out.pitch += c.pitch;
+    out.yaw += c.yaw;
+    out.throttle = Math.max(out.throttle, c.throttle);
+  }
+  return { roll: clamp1(out.roll), pitch: clamp1(out.pitch), yaw: clamp1(out.yaw), throttle: out.throttle };
+}
 export interface Range { min: number; max: number }
 export interface Binding { channel: number; rest: number; min: number; max: number; sign: 1 | -1 }
 export type Mapping = Record<ControlName, Binding>;
