@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, shallowRef } from 'vue';
 import { describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
 import { readControls, readRaw, type Controls } from '@f-light/core/input';
 import { controllerKey, layoutOf } from '@f-light/core/telemetry';
@@ -222,7 +222,9 @@ function zoomBy(degrees: number) {
   const fov = profile.value.graphics.fov;
   zoomRaw = Math.max(-FOV_RANGE, Math.min(FOV_RANGE, (zoomRaw ?? fov[current]) + degrees));
   fov[current] = Math.round(zoomRaw);
-  showZoomHint(t.zoomHint(t.views[current], signedDegrees(fov[current])));
+  // The angle itself, not only the change: zooming out always makes it larger.
+  const angle = Math.round(renderer?.fieldOfView(current, fov[current]) ?? 0);
+  showZoomHint(t.zoomHint(t.views[current], t.graphics.degrees(String(angle)), signedDegrees(fov[current])));
 }
 function zoomDone() {
   zoomRaw = undefined;
@@ -265,6 +267,19 @@ onBeforeUnmount(() => {
   renderer?.stop();
   keyboard?.dispose();
   zoom?.dispose();
+});
+
+// A settings screen that fails to render would otherwise stay "open" but blank, and the
+// Settings button would do nothing until a reload. Close it so it can be opened again, on
+// a tab that worked. Returning true still passes the error on to be reported.
+onErrorCaptured((_err, instance) => {
+  for (let c = instance?.$ ?? null; c; c = c.parent) {
+    if (c.type !== SettingsScreen) continue;
+    settingsOpen.value = false;
+    settingsTab.value = 'general';
+    break;
+  }
+  return true;
 });
 </script>
 

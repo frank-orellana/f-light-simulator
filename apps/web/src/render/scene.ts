@@ -10,7 +10,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { AircraftState } from '@f-light/core/flightModel';
-import type { GraphicsSettings, RenderScale } from '@f-light/core/settings';
+import type { FovView, GraphicsSettings, RenderScale } from '@f-light/core/settings';
 
 /** ground: standing beside the runway; onboard: camera on top of the fuselage; chase: follows behind. */
 export const VIEWS = ['ground', 'cockpit', 'onboard', 'chase'] as const;
@@ -22,6 +22,8 @@ export interface ShaderFailure { shader: string; errors: string; gpu: string }
 
 export interface Renderer {
   setAircraft(look: AirplaneLook): void;
+  /** The field of view drawn for a view with this change applied, in degrees. */
+  fieldOfView(view: FovView, changeDegrees: number): number;
   stop(): void;
 }
 
@@ -189,7 +191,15 @@ export function startRenderer(
     else Vector3.LerpToRef(chaseAt, goal, 1 - Math.exp(-5 * dt), chaseAt);
     chasing = true;
     lookAt(chaseAt, plane.position.add(heading.scale(look.length)));
-    camera.fov = 0.9;
+  }
+
+  /**
+   * Field of view in radians: the view's own value plus the player's change. Vertical,
+   * except onboard, which is horizontal (see the fovMode below).
+   */
+  function fieldOfView(view: FovView, changeDegrees: number) {
+    const own = { cockpit: 1.2, onboard: current?.onboard.fov ?? 1.3, chase: 0.9 }[view];
+    return Math.max(0.2, own + changeDegrees * DEG);
   }
 
   let lastFrame = performance.now();
@@ -221,17 +231,13 @@ export function startRenderer(
       lookAt(new Vector3(-12, 1.7, -30), plane.position.clone());
       const distance = Vector3.Distance(camera.position, plane.position);
       camera.fov = Math.max(0.25, Math.min(0.9, 10 / distance));
-    } else if (view === 'cockpit') {
-      mounted(new Vector3(...look.cockpit.eye), 0);
-      camera.fov = 1.2;
-    } else if (view === 'onboard') {
-      // Above the fuselage, behind the wing: shows the nose and both wings, not the tail.
-      mounted(new Vector3(...look.onboard.eye), look.onboard.pitchDown);
-      camera.fov = look.onboard.fov;
     } else {
-      chase(dt, look);
+      if (view === 'cockpit') mounted(new Vector3(...look.cockpit.eye), 0);
+      // Above the fuselage, behind the wing: shows the nose and both wings, not the tail.
+      else if (view === 'onboard') mounted(new Vector3(...look.onboard.eye), look.onboard.pitchDown);
+      else chase(dt, look);
+      camera.fov = fieldOfView(view, graphics.fov[view]);
     }
-    if (view !== 'ground') camera.fov = Math.max(0.2, camera.fov + graphics.fov[view] * DEG);
     scene.render();
   });
 
@@ -239,6 +245,7 @@ export function startRenderer(
   window.addEventListener('resize', resize);
   return {
     setAircraft,
+    fieldOfView: (view, changeDegrees) => fieldOfView(view, changeDegrees) / DEG,
     stop() {
       window.removeEventListener('resize', resize);
       engine.dispose();
