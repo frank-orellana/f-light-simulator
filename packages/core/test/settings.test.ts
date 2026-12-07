@@ -14,6 +14,7 @@ test('valid settings are kept', () => {
   const graphics = { renderScale: 0.5, antialias: false, fpsLimit: 30, fov: { cockpit: -5, onboard: 10, chase: 0 } };
   const osd = {
     units: 'knots',
+    opacity: 0.2,
     show: { flightData: false, attitude: true, sticks: true, performance: true },
     flightData: { height: false, speed: true, throttle: true },
     layouts: { landscape: { attitude: { x: 0.5, y: 0 } }, portrait: { sticks: { x: 1, y: 0.2 } } },
@@ -32,6 +33,7 @@ test('invalid or partial settings fall back field by field', () => {
     layouts: { landscape: { sticks: { x: 2, y: -1 }, radar: { x: 0, y: 0 }, attitude: { x: 0.5 } }, portrait: null },
   });
   assert.equal(o.units, 'metric');
+  assert.equal(normalizeOsd({ opacity: 3 }).opacity, 1);
   assert.deepEqual(o.show, { ...defaultOsd().show, attitude: true });
   assert.deepEqual(o.layouts, { landscape: { sticks: { x: 1, y: 0 } }, portrait: {} });
   assert.deepEqual(normalizeOsd(null), defaultOsd());

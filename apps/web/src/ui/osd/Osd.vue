@@ -58,7 +58,7 @@ function drop() {
 </script>
 
 <template>
-  <div ref="area" class="osd" :class="{ editing }">
+  <div ref="area" class="osd" :class="{ editing }" :style="{ '--osd-bg': `rgba(0, 0, 0, ${osd.opacity})` }">
     <template v-for="item in OSD_ITEMS" :key="item">
       <div
         v-if="osd.show[item]" class="item" :style="placementStyle(placement(item))"
@@ -86,9 +86,10 @@ function drop() {
   top: max(8px, env(safe-area-inset-top)); bottom: max(8px, env(safe-area-inset-bottom));
   left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right));
   color: #fff; font: 13px/1.4 system-ui, sans-serif;
+  text-shadow: 0 1px 2px #000; /* readable with a clear background */
 }
 .osd.editing { z-index: 6; }
-.item { position: absolute; padding: 6px 8px; border-radius: 8px; background: #0008; }
+.item { position: absolute; padding: 6px 8px; border-radius: 8px; background: var(--osd-bg); }
 .editing .item {
   pointer-events: auto; touch-action: none; cursor: grab; user-select: none;
   outline: 2px dashed #6cf; outline-offset: 2px;

@@ -16,6 +16,8 @@ export const en = {
       sticks: 'Stick positions', performance: 'Frame rate',
     },
     fields: { height: 'Height', speed: 'Speed', throttle: 'Throttle' },
+    background: 'Background',
+    opacity: 'Opacity',
     units: 'Units',
     unitNames: { metric: 'Metric (m, km/h)', imperial: 'Imperial (ft, mph)', knots: 'Aviation (ft, knots)' },
     heading: (degrees: string) => `HDG ${degrees}°`,
