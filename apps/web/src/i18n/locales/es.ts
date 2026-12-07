@@ -4,7 +4,7 @@ export const es: Messages = {
   title: 'f-light simulator',
   noController: 'No se detecta el radio. Mueve un stick o acciona un interruptor.',
   keyboardHelp: 'Teclas: flechas cabeceo/alabeo, A/D timón, W/S acelerador, R reiniciar, V vista',
-  crashed: '¡ACCIDENTE! Pulsa Reiniciar.',
+  crashed: (seconds: number) => `¡ACCIDENTE! De vuelta en la pista en ${seconds}…`,
   reset: 'Reiniciar',
   view: 'Vista',
   views: { ground: 'Tierra', cockpit: 'Cabina', onboard: 'A bordo', chase: 'Persecución' },

@@ -62,6 +62,7 @@ const showTouch = computed(() => {
 const save = () => void store.save(profile.value);
 
 function reset() {
+  crashLeft = undefined;
   sim.get(LOCAL).reset();
   keyboard?.reset();
   sticks.left = { x: 0, y: -1 };
@@ -170,10 +171,21 @@ function readInput(dt: number): Controls {
   return keys;
 }
 
+/** Seconds after a crash before the aircraft is put back on the runway. */
+const CRASH_RESET = 5;
+let crashLeft: number | undefined; // counts down while crashed and not paused
+
 function frame(elapsed: number) {
   Object.assign(controls, readInput(Math.min(elapsed, 0.1)));
   // Paused while a menu covers the screen.
-  if (flying.value && !settingsOpen.value && !editingLayout.value) sim.advance(elapsed, () => controls);
+  const running = flying.value && !settingsOpen.value && !editingLayout.value;
+  if (running) sim.advance(elapsed, () => controls);
+  if (!sim.get(LOCAL).state.crashed) crashLeft = undefined;
+  else if (running) {
+    crashLeft = (crashLeft ?? CRASH_RESET) - elapsed;
+    if (crashLeft <= 0) reset();
+  }
+  status.resetIn = crashLeft === undefined ? 0 : Math.max(1, Math.ceil(crashLeft));
   const s = sim.get(LOCAL).state;
   status.height = s.position[1];
   status.speed = Math.hypot(...s.velocity);

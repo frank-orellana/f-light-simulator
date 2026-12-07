@@ -78,7 +78,7 @@ function drop() {
         <component :is="ELEMENTS[item]" :osd="osd" />
       </div>
     </template>
-    <div v-if="status.crashed && !editing" class="crash" role="alert">{{ t.crashed }}</div>
+    <div v-if="status.crashed && !editing" class="crash" role="alert">{{ t.crashed(status.resetIn) }}</div>
 
     <div
       v-if="editing" class="toolbar" :style="placementStyle(placement('toolbar'))"

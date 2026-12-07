@@ -2,7 +2,7 @@ export const en = {
   title: 'f-light simulator',
   noController: 'No radio detected. Move a stick or press a switch.',
   keyboardHelp: 'Keys: arrows pitch/roll, A/D rudder, W/S throttle, R reset, V view',
-  crashed: 'CRASHED. Press Reset.',
+  crashed: (seconds: number) => `CRASHED. Back on the runway in ${seconds}…`,
   reset: 'Reset',
   view: 'View',
   views: { ground: 'Ground', cockpit: 'Cockpit', onboard: 'Onboard', chase: 'Chase' },
