@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import type { Profile, TouchMode } from '@f-light/core/profile';
+import {
+  FOV_RANGE, FOV_VIEWS, FPS_LIMITS, RENDER_SCALES, type FovView, type GraphicsSettings, type RenderScale,
+} from '@f-light/core/settings';
 import { languages, t } from '../i18n';
 
 export type SettingsTab = 'general' | 'controls' | 'graphics' | 'osd';
 const TABS: SettingsTab[] = ['general', 'controls', 'graphics', 'osd'];
 
-defineProps<{
+const props = defineProps<{
   profile: Profile;
   deviceId: string; // empty when no controller is connected
   deviceName: string;
@@ -18,11 +21,18 @@ const emit = defineEmits<{
   telemetry: [on: boolean];
   touch: [mode: TouchMode];
   calibrate: [];
+  graphics: [graphics: GraphicsSettings];
 }>();
 
 const tab = ref<SettingsTab>('general');
 
 const value = (e: Event) => (e.target as HTMLSelectElement).value;
+
+const setGraphics = (patch: Partial<GraphicsSettings>) => emit('graphics', { ...props.profile.graphics, ...patch });
+const setFov = (view: FovView, degrees: number) =>
+  setGraphics({ fov: { ...props.profile.graphics.fov, [view]: degrees } });
+const scaleLabel = (s: RenderScale) => (s === 'auto' ? t.auto : t.graphics.percent(s * 100));
+const signed = (n: number) => t.graphics.degrees(n > 0 ? `+${n}` : String(n));
 </script>
 
 <template>
@@ -75,6 +85,46 @@ const value = (e: Event) => (e.target as HTMLSelectElement).value;
         </template>
       </section>
 
+      <section v-else-if="tab === 'graphics'" role="tabpanel">
+        <h2>{{ t.graphics.resolution }}</h2>
+        <select
+          :value="String(profile.graphics.renderScale)" :aria-label="t.graphics.resolution"
+          @change="setGraphics({ renderScale: RENDER_SCALES.find((s) => String(s) === value($event))! })"
+        >
+          <option v-for="s in RENDER_SCALES" :key="s" :value="String(s)">{{ scaleLabel(s) }}</option>
+        </select>
+        <p class="note">{{ t.graphics.resolutionNote }}</p>
+
+        <h2>{{ t.graphics.fpsLimit }}</h2>
+        <select
+          :value="profile.graphics.fpsLimit" :aria-label="t.graphics.fpsLimit"
+          @change="setGraphics({ fpsLimit: Number(value($event)) as GraphicsSettings['fpsLimit'] })"
+        >
+          <option v-for="f in FPS_LIMITS" :key="f" :value="f">{{ f ? t.graphics.fps(f) : t.graphics.noLimit }}</option>
+        </select>
+        <p class="note">{{ t.graphics.fpsNote }}</p>
+
+        <label class="check">
+          <input
+            type="checkbox" :checked="profile.graphics.antialias"
+            @change="setGraphics({ antialias: ($event.target as HTMLInputElement).checked })"
+          >
+          {{ t.graphics.antialias }}
+        </label>
+        <p class="note">{{ t.graphics.antialiasNote }}</p>
+
+        <h2>{{ t.graphics.fov }}</h2>
+        <label v-for="v in FOV_VIEWS" :key="v" class="slider">
+          <span>{{ t.views[v] }}</span>
+          <input
+            type="range" :min="-FOV_RANGE" :max="FOV_RANGE" step="1" :value="profile.graphics.fov[v]"
+            @input="setFov(v, Number(($event.target as HTMLInputElement).value))"
+          >
+          <output>{{ signed(profile.graphics.fov[v]) }}</output>
+        </label>
+        <p class="note">{{ t.graphics.fovNote }}</p>
+      </section>
+
       <section v-else role="tabpanel">
         <p class="note">{{ t.settingsSoon }}</p>
       </section>
@@ -111,6 +161,8 @@ section { padding-top: 6px; }
 label { display: block; margin: 10px 0; }
 label.check { display: flex; gap: 8px; align-items: center; }
 .note { color: #aab; font-size: 12px; line-height: 1.4; margin: 4px 0; overflow-wrap: anywhere; }
+.slider { display: grid; grid-template-columns: 80px 1fr 48px; gap: 10px; align-items: center; margin: 6px 0; }
+.slider output { text-align: right; font-variant-numeric: tabular-nums; }
 .action {
   display: block; margin-top: 10px; min-height: 36px; padding: 0 14px; border-radius: 8px;
   border: 1px solid #fff3; background: #ffffff14;
