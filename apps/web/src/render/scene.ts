@@ -10,6 +10,7 @@ import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { AircraftState } from '@f-light/core/flightModel';
 import type { FovView, GraphicsSettings, RenderScale } from '@f-light/core/settings';
 import { COCKPIT_LAYER, createCameraRig, fieldOfView, type View } from './cameras';
+import { createRadioScreen } from './radioScreen';
 
 export { VIEWS, nextView, type View } from './cameras';
 
@@ -35,7 +36,8 @@ export function pixelRatio(scale: RenderScale, devicePixelRatio = window.deviceP
  * Draws one aircraft. onFrame advances the simulation and returns what to draw.
  * onError runs when a shader fails to compile, e.g. a stale cached copy served HTML.
  * Graphics settings are read every frame, except antialias: changing it needs a new
- * canvas, so the caller restarts the renderer.
+ * canvas, so the caller restarts the renderer. getRadioScreen: the element to draw the
+ * onboard video into, or null when it is not on the page.
  */
 export function startRenderer(
   canvas: HTMLCanvasElement,
@@ -43,6 +45,7 @@ export function startRenderer(
   getView: () => View,
   onError: (failure: ShaderFailure) => void,
   getGraphics: () => GraphicsSettings,
+  getRadioScreen: () => HTMLElement | null,
 ): Renderer {
   const engine = new Engine(canvas, getGraphics().antialias);
   // Fires only once every fallback of an effect has failed.
@@ -148,6 +151,7 @@ export function startRenderer(
   }
 
   const main = createCameraRig(scene, plane, () => current);
+  const radio = createRadioScreen(scene, plane, () => current, main);
 
   let lastFrame = performance.now();
   engine.runRenderLoop(() => {
@@ -169,6 +173,7 @@ export function startRenderer(
     plane.rotationQuaternion!.set(...orientation);
 
     main.update(getView(), dt, graphics.fov);
+    radio.update(getRadioScreen(), canvas, dt, graphics.fov);
     scene.render();
   });
 

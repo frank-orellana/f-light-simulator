@@ -1,30 +1,32 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { t } from '../../i18n';
+import { radioScreen } from '../live';
+
+// The renderer draws the onboard camera into the .screen box, under this element: the box
+// itself is see-through. Only one radio screen is drawn at a time.
+const screen = ref<HTMLElement>();
+onMounted(() => { radioScreen.value = screen.value!; });
+onBeforeUnmount(() => {
+  if (radioScreen.value === screen.value) radioScreen.value = null;
+});
 </script>
 
 <template>
-  <!-- The screen of a radio with a display (DJI RC, an EdgeTX radio). The video comes next:
-       the renderer will draw the onboard camera into the .screen box. -->
+  <!-- The screen of a radio with a display (DJI RC, an EdgeTX radio). -->
   <div class="radio">
-    <div class="screen">
-      <span>{{ t.views.onboard }}</span>
-      <small>{{ t.soon }}</small>
-    </div>
+    <div ref="screen" class="screen" role="img" :aria-label="t.views.onboard" />
   </div>
 </template>
 
 <style scoped>
-.radio {
-  padding: 7px; border-radius: 14px;
-  background: linear-gradient(#2b2f35, #17191d); box-shadow: 0 4px 14px #0008, inset 0 1px #fff2;
-}
+/* The bezel is a border, not a background: the inside must stay see-through. */
+.radio { border: 7px solid #202328; border-radius: 14px; box-shadow: 0 4px 14px #0008; }
+/* Square corners: the video under it is a rectangle. */
 .screen {
-  width: min(320px, max(160px, 26vw)); aspect-ratio: 16 / 9; border-radius: 6px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  background: radial-gradient(#1c2630, #07090c); box-shadow: inset 0 0 0 1px #000;
-  color: #8fa3b8; text-shadow: none;
+  width: min(320px, max(160px, 26vw)); aspect-ratio: 16 / 9;
+  box-shadow: inset 0 0 0 1px #000;
 }
-small { opacity: 0.7; }
 @media (orientation: portrait) {
   .screen { width: min(320px, 60vw); }
 }
