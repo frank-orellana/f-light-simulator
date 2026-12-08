@@ -9,9 +9,14 @@ import { placementAt, placementOf, placementStyle, useCanRotate, useOrientation 
 import OsdAttitude from './OsdAttitude.vue';
 import OsdFlightData from './OsdFlightData.vue';
 import OsdPerformance from './OsdPerformance.vue';
+import OsdRadioScreen from './OsdRadioScreen.vue';
+import type { View } from '../../render/scene';
 
-/** editing: elements can be dragged; each drop emits move for the current window shape. */
-const props = defineProps<{ osd: OsdSettings; editing: boolean }>();
+/**
+ * editing: elements can be dragged; each drop emits move for the current window shape.
+ * view: the camera view, for elements shown only in some views.
+ */
+const props = defineProps<{ osd: OsdSettings; editing: boolean; view: View }>();
 const emit = defineEmits<{
   move: [orientation: Orientation, item: OsdItem, placement: OsdPlacement];
   reset: [orientation: Orientation];
@@ -19,8 +24,13 @@ const emit = defineEmits<{
 }>();
 
 const ELEMENTS: Record<OsdItem, Component> = {
-  flightData: OsdFlightData, attitude: OsdAttitude, performance: OsdPerformance,
+  flightData: OsdFlightData, attitude: OsdAttitude, performance: OsdPerformance, radioScreen: OsdRadioScreen,
 };
+/** Elements that belong to some views only; shown in every view while editing, to place them. */
+const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'] };
+const shown = (item: OsdItem) =>
+  props.osd.show[item] && (props.editing || (ONLY_IN[item]?.includes(props.view) ?? true));
+
 const orientation = useOrientation();
 const canRotate = useCanRotate(orientation);
 
@@ -71,7 +81,7 @@ function drop() {
   <div ref="area" class="osd" :class="{ editing }" :style="{ '--osd-bg': `rgba(0, 0, 0, ${osd.opacity})` }">
     <template v-for="item in OSD_ITEMS" :key="item">
       <div
-        v-if="osd.show[item]" class="item" :style="placementStyle(placement(item))"
+        v-if="shown(item)" class="item" :class="item" :style="placementStyle(placement(item))"
         @pointerdown="pick(item, $event)" @pointermove="drag" @pointerup="drop" @pointercancel="drop"
       >
         <component :is="ELEMENTS[item]" :osd="osd" />
@@ -102,7 +112,13 @@ function drop() {
   color: #fff; font: 13px/1.4 system-ui, sans-serif;
   text-shadow: 0 1px 2px #000; /* readable with a clear background */
 }
+/* Portrait: the sticks take the whole bottom of the screen, so the elements stay above them. */
+@media (orientation: portrait) {
+  .osd { bottom: max(8px, env(safe-area-inset-bottom), calc(var(--sticks-space, 0px) + 8px)); }
+}
 .osd.editing { z-index: 6; }
+/* The radio screen draws its own frame. */
+.item.radioScreen { padding: 0; background: none; }
 /* max-content: near the right edge an absolutely placed box would otherwise wrap its text. */
 .item { position: absolute; width: max-content; padding: 6px 8px; border-radius: 8px; background: var(--osd-bg); }
 .editing .item {
