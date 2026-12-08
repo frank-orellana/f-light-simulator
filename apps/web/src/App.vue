@@ -7,8 +7,8 @@ import type { KeyBindings } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import { SimpleTrainer } from '@f-light/core/flightModel';
 import { AIRCRAFT, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
-import { Simulation } from '@f-light/core/simulation';
-import { distanceFromStart, insideField, TEST_FIELD } from '@f-light/core/map';
+import { TEST_FIELD } from '@f-light/core/map';
+import { FlightSession } from '@f-light/core/session';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
 import {
   FOV_RANGE, lowerPreset, presetOf, withPreset, type GraphicsSettings, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings,
@@ -33,9 +33,8 @@ import { keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
 
-const LOCAL = 'local';
-const sim = new Simulation();
-sim.add(LOCAL, new SimpleTrainer());
+// The game rules live in core (session.ts); this file only shows them and feeds them input.
+const session = new FlightSession(TEST_FIELD, new SimpleTrainer(), () => inputs.reset());
 
 const canvas = ref<HTMLCanvasElement>();
 const canvasKey = ref(0); // a new canvas for a new renderer: WebGL fixes antialias per canvas
@@ -73,12 +72,7 @@ const inputs = createInputs([keyboard, touch.source, padSource]);
 
 const save = () => void store.save(profile.value);
 
-function reset() {
-  crashLeft = undefined;
-  outsideLeft = undefined;
-  sim.get(LOCAL).reset();
-  inputs.reset();
-}
+const reset = () => session.reset();
 /** Reload bypassing the cache: Firefox honours the non-standard flag, others ignore it. */
 const reloadPage = () => (location as Location & { reload(force?: boolean): void }).reload(true);
 
@@ -98,10 +92,9 @@ function saveCalibration(controller: ControllerProfile) {
 /** Puts the chosen aircraft on the runway; falls back to the first flyable one. */
 function useAircraft(id: string) {
   const spec = [findAircraft(id), ...AIRCRAFT].find((a) => a && isFlyable(a))!;
-  sim.add(LOCAL, new SimpleTrainer(spec.flight!.params));
   look = spec.flight!.look;
   renderer?.setAircraft(look);
-  reset();
+  session.setAircraft(new SimpleTrainer(spec.flight!.params));
 }
 function fly(choice: FlightChoice) {
   profile.value.flight = choice;
@@ -179,13 +172,6 @@ function onKey(code: string) {
   if (code === keys.view) view.value = nextView(view.value);
 }
 
-/** Seconds after a crash before the aircraft is put back on the runway. */
-const CRASH_RESET = 5;
-let crashLeft: number | undefined; // counts down while crashed and not paused
-/** Seconds beyond the field's perimeter before the aircraft is put back. */
-const OUTSIDE_RESET = 10;
-let outsideLeft: number | undefined; // counts down while outside, flying and not paused
-
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
   const input = inputs.read(Math.min(elapsed, 0.1));
@@ -193,28 +179,14 @@ function frame(elapsed: number) {
   Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
   // Paused while a menu covers the screen.
   const running = flying.value && !settingsOpen.value && !editingLayout.value;
+  session.update(elapsed, controls, running);
   if (running) {
-    sim.advance(elapsed, () => controls);
     frameStats.add(elapsed, radioScreen.value !== null);
     if (frameStats.seconds >= REPORT_EVERY) reportFrames();
   }
-  if (!sim.get(LOCAL).state.crashed) crashLeft = undefined;
-  else if (running) {
-    crashLeft = (crashLeft ?? CRASH_RESET) - elapsed;
-    if (crashLeft <= 0) reset();
-  }
-  status.resetIn = crashLeft === undefined ? 0 : Math.max(1, Math.ceil(crashLeft));
-  const s = sim.get(LOCAL).state;
-  status.outside = !insideField(TEST_FIELD, s.position[0], s.position[2]);
-  // A crash has its own countdown; otherwise flying back in cancels this one.
-  if (!status.outside || s.crashed) outsideLeft = undefined;
-  else if (running) {
-    outsideLeft = (outsideLeft ?? OUTSIDE_RESET) - elapsed;
-    if (outsideLeft <= 0) reset();
-  }
-  status.returnIn = outsideLeft === undefined ? 0 : Math.max(1, Math.ceil(outsideLeft));
+  const s = session.aircraft.state;
+  Object.assign(status, session.status);
   status.height = s.position[1];
-  status.distance = distanceFromStart(TEST_FIELD, s.position);
   status.speed = Math.hypot(...s.velocity);
   status.crashed = s.crashed;
   status.orientation = s.orientation;

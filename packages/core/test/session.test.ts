@@ -1,0 +1,76 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { AircraftState, FlightModel } from '../src/flightModel.ts';
+import { NEUTRAL } from '../src/input.ts';
+import { TEST_FIELD as map } from '../src/map.ts';
+import { CRASH_RESET, FlightSession, OUTSIDE_RESET } from '../src/session.ts';
+
+/** Stays wherever the test puts it. */
+class Parked implements FlightModel {
+  state!: AircraftState;
+  constructor() { this.reset(); }
+  reset() {
+    this.state = {
+      position: [...map.start], velocity: [0, 0, 0], orientation: [0, 0, 0, 1], rates: [0, 0, 0],
+      onGround: true, crashed: false,
+    };
+  }
+  step() {}
+}
+
+/** Runs the session for some seconds in frames of 1/60 s. */
+function run(session: FlightSession, seconds: number, running = true) {
+  for (let t = 0; t < seconds - 1e-9; t += 1 / 60) session.update(1 / 60, NEUTRAL, running);
+}
+
+test('a crash resets after CRASH_RESET seconds, counting down whole seconds', () => {
+  let resets = 0;
+  const model = new Parked();
+  const session = new FlightSession(map, model, () => resets++);
+  model.state.crashed = true;
+  run(session, 0.5);
+  assert.equal(session.status.resetIn, CRASH_RESET);
+  run(session, CRASH_RESET - 1);
+  assert.equal(session.status.resetIn, 1);
+  run(session, 0.6);
+  assert.equal(model.state.crashed, false);
+  assert.equal(session.status.resetIn, 0);
+  assert.equal(resets, 1);
+});
+
+test('outside the perimeter: flying back cancels, staying out resets', () => {
+  const model = new Parked();
+  const session = new FlightSession(map, model);
+  model.state.position = [map.half + 20, 30, 0];
+  run(session, 2.5);
+  assert.ok(session.status.outside);
+  assert.equal(session.status.returnIn, OUTSIDE_RESET - 2);
+  model.state.position = [0, 30, 0];
+  run(session, 1 / 60);
+  assert.equal(session.status.returnIn, 0);
+  model.state.position = [0, 30, -map.half - 20];
+  run(session, OUTSIDE_RESET + 0.1);
+  assert.deepEqual(model.state.position, map.start);
+  assert.equal(session.status.outside, false);
+});
+
+test('a crash outside uses only the crash countdown', () => {
+  const model = new Parked();
+  const session = new FlightSession(map, model);
+  model.state.position = [map.half + 20, 0, 0];
+  model.state.crashed = true;
+  run(session, 1);
+  assert.equal(session.status.returnIn, 0);
+  assert.ok(session.status.resetIn > 0);
+});
+
+test('paused: countdowns stand still', () => {
+  const model = new Parked();
+  const session = new FlightSession(map, model);
+  model.state.crashed = true;
+  run(session, 1);
+  const left = session.status.resetIn;
+  run(session, 30, false);
+  assert.equal(session.status.resetIn, left);
+  assert.ok(model.state.crashed);
+});
