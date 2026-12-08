@@ -7,9 +7,12 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "db:pull": "pnpm --filter @f-light/server db:pull",
-    "models": "node tools/models/build.ts"
+    "models": "pnpm --filter @f-light/tools models"
   },
   "engines": {
     "node": ">=22.18"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11"
   }
 }
