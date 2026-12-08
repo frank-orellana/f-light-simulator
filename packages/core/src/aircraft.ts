@@ -1,4 +1,5 @@
-import { DEFAULT_TRAINER, type TrainerParams } from './flightModel.ts';
+import { ComponentAirplane, type AirplaneSpec } from './airplane.ts';
+import { SimpleTrainer, type FlightModel, type TrainerParams } from './flightModel.ts';
 
 export type AircraftCategory = 'airplane' | 'helicopter' | 'drone';
 export const AIRCRAFT_CATEGORIES: AircraftCategory[] = ['airplane', 'helicopter', 'drone'];
@@ -31,6 +32,39 @@ export interface AirplaneLook {
   chase: { distance: number; height: number };
 }
 
+/** Which flight model an aircraft uses, with its data. */
+export type FlightSpec =
+  | { model: 'airplane'; spec: AirplaneSpec }
+  | { model: 'trainer'; params: TrainerParams }; // placeholder, until step 4 of FLIGHT_MODEL.md
+
+export function createFlightModel(flight: FlightSpec): FlightModel {
+  return flight.model === 'airplane' ? new ComponentAirplane(flight.spec) : new SimpleTrainer(flight.params);
+}
+
+/** Cadet 140: a high-wing trainer with a flat-bottom wing and a little dihedral. */
+export const CADET: AirplaneSpec = {
+  mass: 1.5,
+  wing: {
+    // 7° of dihedral: the real 4° plus what the high wing adds, so a bank holds hands-off.
+    span: 1.4, chord: 0.24, at: [0, 0.09, 0], dihedral: 0.12, airfoil: 'flatBottom',
+    aileron: { chord: 0.25, throw: 0.3 },
+  },
+  // The incidence sets the hands-off speed: about 45 km/h.
+  stabiliser: { span: 0.5, chord: 0.144, at: [0, 0.02, -0.6], incidence: 0.02, elevator: { chord: 0.4, throw: 0.3 } },
+  fin: { height: 0.22, chord: 0.144, at: [0, 0.07, -0.6], rudder: { chord: 0.45, throw: 0.45 } },
+  body: { length: 1, width: 0.14, height: 0.14 },
+  // A typical 3S trainer setup, 10x6 prop: about 11 N of static thrust at 9700 rpm. The mount
+  // angles, as on the kits: 2° of down thrust keeps a full-power climb steady, and under 1° of
+  // right thrust cancels what the slipstream leaves of the torque, so it flies straight hands
+  // off from 40% to 75% throttle.
+  motor: {
+    kv: 1000, resistance: 0.08, at: [0, 0, 0.5], prop: { diameter: 0.254, pitch: 0.152 },
+    downThrust: 0.035, rightThrust: 0.015,
+  },
+  battery: { cells: 3 },
+  gearHeight: 0.18,
+};
+
 /** A catalogue entry. Names and descriptions live in the locales under `aircraft.<id>`. */
 export interface AircraftSpec {
   id: string;
@@ -38,14 +72,14 @@ export interface AircraftSpec {
   span: number; // m, for the spec line
   mass: number; // kg
   /** Missing until the aircraft has a flight model; shown as coming soon. */
-  flight?: { params: TrainerParams; look: AirplaneLook };
+  flight?: FlightSpec & { look: AirplaneLook };
 }
 
 export const AIRCRAFT: AircraftSpec[] = [
   {
     id: 'cadet', category: 'airplane', span: 1.4, mass: 1.5,
     flight: {
-      params: DEFAULT_TRAINER,
+      model: 'airplane', spec: CADET,
       look: {
         span: 1.4, length: 1, chord: 0.24, wingY: 0.09,
         fuselage: [0.95, 0.95, 0.95], wing: [0.85, 0.1, 0.1], trim: [0.85, 0.1, 0.1],
@@ -60,6 +94,7 @@ export const AIRCRAFT: AircraftSpec[] = [
     id: 'kestrel', category: 'airplane', span: 1.6, mass: 2.2,
     flight: {
       // Heavier low-wing trainer: slower rates, more wing, a little more stall margin.
+      model: 'trainer',
       params: {
         mass: 2.2, span: 1.6, length: 1.15, wingY: -0.05, wingArea: 0.42, maxThrust: 17, topSpeed: 32,
         gearHeight: 0.2, stall: 0.28, rollRate: 2.8, pitchRate: 2.2, yawRate: 1,

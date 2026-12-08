@@ -1,0 +1,103 @@
+{
+  "about": "Whole-aircraft behaviour, as data, so a port of the flight model to another language can run the same checks. Each case starts the aircraft (parked on flat ground, or in the air), applies inputs in order (a number holds a control; [from, to] ramps it over the stretch), and checks the end state against ranges. Units: m, m/s, degrees, degrees per second. bank > 0 is right wing down; rollRate > 0 rolls right; yawRate > 0 turns the nose right; climb > 0 goes up; rpm and thrust (N) come from the motor. minFlyingSpeed is the slowest speed seen while sinking slower than 3 m/s. glideRatio is horizontal speed over sink rate.",
+  "cases": [
+    {
+      "name": "parked at idle: settled, not moving",
+      "aircraft": "cadet",
+      "start": "parked",
+      "inputs": [{ "seconds": 3 }],
+      "expect": { "onGround": true, "crashed": false, "speed": [0, 0.01] }
+    },
+    {
+      "name": "full throttle: the motor spools up in under half a second, about 11 N of thrust",
+      "aircraft": "cadet",
+      "start": "parked",
+      "inputs": [{ "seconds": 0.5, "throttle": 1 }],
+      "expect": { "rpm": [9000, 10500], "thrust": [9.5, 13] }
+    },
+    {
+      "name": "slow, power off: the rudder only has the airspeed",
+      "aircraft": "cadet",
+      "start": { "height": 300, "speed": 8 },
+      "inputs": [{ "seconds": 0.5, "yaw": 1 }],
+      "expect": { "yawRate": [40, 68] }
+    },
+    {
+      "name": "slow, full power: the prop wash makes the rudder bite harder",
+      "aircraft": "cadet",
+      "start": { "height": 300, "speed": 8 },
+      "inputs": [{ "seconds": 0.5, "throttle": 1, "yaw": 1 }],
+      "expect": { "yawRate": [75, 110] }
+    },
+    {
+      "name": "full throttle lifts off hands-free within 5 s",
+      "aircraft": "cadet",
+      "start": "parked",
+      "inputs": [{ "seconds": 5, "throttle": 1 }],
+      "expect": { "onGround": false, "crashed": false, "height": [0.5, 30] }
+    },
+    {
+      "name": "hands off at 55% throttle: level at about 45 km/h, wings nearly level (torque)",
+      "aircraft": "cadet",
+      "start": { "height": 300, "speed": 12 },
+      "inputs": [{ "seconds": 20, "throttle": 0.55 }],
+      "expect": { "speed": [11, 13.5], "climb": [-0.7, 0.7], "bank": [-5, 5] }
+    },
+    {
+      "name": "power-off glide: a trainer's glide ratio",
+      "aircraft": "cadet",
+      "start": { "height": 300, "speed": 12 },
+      "inputs": [{ "seconds": 20 }],
+      "expect": { "glideRatio": [5, 10], "speed": [10, 15] }
+    },
+    {
+      "name": "slow stall: the wing lets go near 7.9 m/s (the spec's stall speed, within 10%)",
+      "aircraft": "cadet",
+      "start": { "height": 300, "speed": 12 },
+      "inputs": [{ "seconds": 15, "pitch": [0, 1] }, { "seconds": 5, "pitch": 1 }],
+      "expect": { "minFlyingSpeed": [7.1, 8.7], "crashed": false }
+    },
+    {
+      "name": "full right aileron rolls right at a trainer's rate",
+      "aircraft": "cadet",
+      "start": { "height": 300, "speed": 12 },
+      "inputs": [{ "seconds": 0.5, "throttle": 0.55, "roll": 1 }],
+      "expect": { "rollRate": [150, 220] }
+    },
+    {
+      "name": "full left aileron mirrors it",
+      "aircraft": "cadet",
+      "start": { "height": 300, "speed": 12 },
+      "inputs": [{ "seconds": 0.5, "throttle": 0.55, "roll": -1 }],
+      "expect": { "rollRate": [-220, -150] }
+    },
+    {
+      "name": "a gentle bank does not tighten into a spiral dive, hands off",
+      "aircraft": "cadet",
+      "start": { "height": 300, "speed": 12 },
+      "inputs": [{ "seconds": 0.3, "throttle": 0.55, "roll": 0.3 }, { "seconds": 30, "throttle": 0.55 }],
+      "expect": { "bank": [-10, 20], "speed": [10, 16] }
+    },
+    {
+      "name": "right rudder yaws and, through the dihedral, banks right",
+      "aircraft": "cadet",
+      "start": { "height": 300, "speed": 12 },
+      "inputs": [{ "seconds": 1.5, "throttle": 0.55, "yaw": 1 }],
+      "expect": { "bank": [5, 90] }
+    },
+    {
+      "name": "a hands-off power-off approach lands without damage",
+      "aircraft": "cadet",
+      "start": { "height": 15, "speed": 12 },
+      "inputs": [{ "seconds": 15 }],
+      "expect": { "onGround": true, "crashed": false }
+    },
+    {
+      "name": "diving into the ground is a crash",
+      "aircraft": "cadet",
+      "start": { "height": 15, "speed": 15 },
+      "inputs": [{ "seconds": 5, "throttle": 0.5, "pitch": -0.6 }],
+      "expect": { "crashed": true }
+    }
+  ]
+}

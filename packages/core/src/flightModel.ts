@@ -1,10 +1,13 @@
 import { airplaneInertia, integrate, type Body } from './rigidBody.ts';
-import { contactForces, suspension, type Contact, type Suspension } from './contacts.ts';
+import {
+  contactForces, contactResult, suspension, tricycleContacts, type Contact, type Suspension,
+} from './contacts.ts';
 import type { Controls } from './input.ts';
 import {
   add, conjugate, cross, fromAxisAngle, length, normalize, rotate, scale, sub,
   type Quat, type Vec3,
 } from './math.ts';
+import type { PowerState } from './propulsion.ts';
 import type { World } from './world.ts';
 
 // World and body axes follow Babylon.js: x right, y up, z forward. Units are SI.
@@ -15,6 +18,8 @@ export interface AircraftState {
   rates: Vec3; // body angular rates, rad/s
   onGround: boolean;
   crashed: boolean;
+  /** Motor, battery and propeller, for models that have them. */
+  power?: PowerState;
 }
 
 /**
@@ -29,6 +34,16 @@ export interface FlightModel {
 }
 
 const G = 9.81, TRIM_ALPHA = 0.025;
+
+/** Standing still on its wheels at `at` (ground level), centre of gravity `height` above it. */
+export const parkedState = (at: Vec3, heading: number, height: number): AircraftState => ({
+  position: [at[0], at[1] + height, at[2]],
+  velocity: [0, 0, 0],
+  orientation: fromAxisAngle([0, 1, 0], heading),
+  rates: [0, 0, 0],
+  onGround: true,
+  crashed: false,
+});
 /** How quickly the body rates follow the stick, 1/s: the placeholder's whole "aerodynamics". */
 const RESPONSE = 10;
 
@@ -54,22 +69,10 @@ export const DEFAULT_TRAINER: TrainerParams = {
   gearHeight: 0.18, stall: 0.26, rollRate: 3.5, pitchRate: 2.5, yawRate: 1.2,
 };
 
-/** Tricycle gear, plus the hard points that end a flight when they hit too hard. */
-function trainerContacts(p: TrainerParams): Contact[] {
-  const { span, length: l, wingY, gearHeight: h } = p;
-  return [
-    { at: [0, -h, 0.3 * l], wheel: 'steered', crashSpeed: 3 },
-    { at: [-0.15, -h, -0.08 * l], wheel: 'fixed', crashSpeed: 3 },
-    { at: [0.15, -h, -0.08 * l], wheel: 'fixed', crashSpeed: 3 },
-    { at: [-span / 2, wingY, 0], crashSpeed: 1.5, crashSlide: 8 }, // wingtips
-    { at: [span / 2, wingY, 0], crashSpeed: 1.5, crashSlide: 8 },
-    { at: [0, 0, 0.5 * l], crashSpeed: 1.5, crashSlide: 2 }, // nose and propeller
-    { at: [0, -0.05, -0.5 * l], crashSpeed: 2 }, // tail: scraping it is harmless
-    { at: [0, 0.2, 0], crashSpeed: 0.5, crashSlide: 1 }, // top: upside down
-  ];
-}
-
-/** PLACEHOLDER arcade-level trainer. Good enough to prove the pipeline, not realistic. */
+/**
+ * PLACEHOLDER arcade-level trainer: the stick sets turn rates directly. Kept until the
+ * Kestrel moves to the component model (docs/FLIGHT_MODEL.md step 4).
+ */
 export class SimpleTrainer implements FlightModel {
   state!: AircraftState;
   private readonly p: TrainerParams;
@@ -77,11 +80,13 @@ export class SimpleTrainer implements FlightModel {
   private readonly contacts: Contact[];
   private readonly spring: Suspension;
   private readonly wheelbase: number;
+  private readonly touch = contactResult();
 
   constructor(params: TrainerParams = DEFAULT_TRAINER) {
     this.p = params;
     this.body = { mass: params.mass, inertia: airplaneInertia(params.mass, params.span, params.length) };
-    this.contacts = trainerContacts(params);
+    const { span, length: l, wingY, gearHeight } = params;
+    this.contacts = tricycleContacts({ span, tipY: wingY, nose: l / 2, tail: -l / 2, gearHeight });
     this.spring = suspension(params.mass, 3);
     this.wheelbase = this.contacts[0].at[2] - this.contacts[1].at[2];
     this.reset([0, 0, 0]);
@@ -89,14 +94,7 @@ export class SimpleTrainer implements FlightModel {
 
   reset(at: Vec3, heading = 0) {
     const rest = this.p.mass * G / (3 * this.spring.stiffness); // springs already settled
-    this.state = {
-      position: [at[0], at[1] + this.p.gearHeight - rest, at[2]],
-      velocity: [0, 0, 0],
-      orientation: fromAxisAngle([0, 1, 0], heading),
-      rates: [0, 0, 0],
-      onGround: true,
-      crashed: false,
-    };
+    this.state = parkedState(at, heading, this.p.gearHeight - rest);
   }
 
   step(c: Controls, dt: number, world: World) {
@@ -144,7 +142,7 @@ export class SimpleTrainer implements FlightModel {
     // rate the rudder gives on the ground about the same at any speed.
     const groundSpeed = Math.hypot(s.velocity[0], s.velocity[2]);
     const steer = c.yaw * Math.atan(this.wheelbase / Math.max(4, groundSpeed));
-    const touch = contactForces(s, this.contacts, this.spring, steer, world);
+    const touch = contactForces(s, this.contacts, this.spring, steer, world, this.touch);
     force = add(force, touch.force);
     moment = add(moment, touch.moment);
 

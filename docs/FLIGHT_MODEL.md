@@ -1,6 +1,6 @@
 # Flight model design: component model
 
-Status: step 1 done (see "Steps"). It replaces the placeholder `SimpleTrainer` (core `flightModel.ts`) for RC
+Status: steps 1 to 3 done (see "Steps"). It replaces the placeholder `SimpleTrainer` (core `flightModel.ts`) for RC
 airplanes first, then drones and helicopters. JSBSim may join later for full-size aircraft
 behind the same interface (see "Other models" below).
 
@@ -72,7 +72,7 @@ and an airfoil. Lift and drag:
 - **Attached flow:** `CL = CL0 + CLα·α`, with `CLα` corrected for aspect ratio. Drag is
   `CD0` plus induced drag `CL²/(π·e·AR)`.
 - **Beyond stall:** blend smoothly (sigmoid around the stall angle) into **flat-plate**
-  values: `CL = 2·sin α·cos α`, `CD = 2·sin² α`. This covers knife edge, harrier, hover and
+  values: `CL = 2·sin α·cos α`, `CD = 1.3·sin² α` (a finite plate; 2 is the infinite one). This covers knife edge, harrier, hover and
   tail slides, all of which RC planes do.
 - **Control surface** (aileron, elevator, rudder, flap) as a fraction of the chord: it adds
   `ΔCL` and a pitching moment, and moves the stall angle a little.
@@ -98,6 +98,11 @@ fuselage side can come later.
 - **Prop wash:** a slipstream from momentum theory, `v_wash = √(v² + 2T/(ρ·A))`. Surface
   panels inside the cylinder behind the prop see it, so the rudder and elevator work in a
   hover with no airspeed.
+- **Swirl:** the slipstream also twists the way the prop turns, carrying the motor's torque
+  (`Q = ṁ·Ω·R²/2`). Over the wing roots it rolls the plane against the torque, and on the
+  fin it yaws the nose left. Only 30% of it reaches the surfaces (`SWIRL_EFFECT`): the
+  fuselage blocks it where it is strongest. Kits balance what's left with the motor mount's
+  **right thrust** and **down thrust** angles, which the spec has too.
 - **Battery sag:** voltage drops with load and charge, so power fades during a flight.
   Optional per aircraft.
 
@@ -170,7 +175,8 @@ or `'jsbsim'`); JSBSim's WebAssembly downloads only when someone picks such an a
 - **Components:** symmetry (mirrored panels give mirrored forces); a flat plate at 90° gives
   drag and no lift; the stall blend is continuous; the prop gives zero thrust at the pitch
   speed; contacts at rest hold the weight.
-- **Whole aircraft,** as data cases in JSON (input sequence and expected range):
+- **Whole aircraft,** as data cases in JSON (`packages/core/test/cases/airplanes.json`: input
+  sequence and expected range):
   - trims to level flight at a mid throttle;
   - stall speed within 10% of the spec;
   - left and right rolls mirror each other apart from torque;
@@ -188,10 +194,20 @@ Each step ends with something flyable and tested.
 1. ~~**Rigid body, World and contacts.**~~ Done: core `world.ts`, `rigidBody.ts`,
    `contacts.ts`. `SimpleTrainer` keeps its aerodynamics; its rate response is now a moment
    on a body with inertia. Tricycle gear, plus wingtips, nose, tail and top as hard points.
-   Not yet: the extra state (rpm, battery) and allocation-free maths, both with step 2.
-2. **Surfaces and body.** Rebuild the Cadet 140 from a geometry spec and pass the component
-   and behaviour tests.
-3. **Motor and propeller:** torque, wash, gyroscopic effects, battery.
+   The extra state (rpm, battery) comes with step 3.
+2. ~~**Surfaces and body.**~~ Done: core `aero.ts` (coefficients), `airplane.ts`
+   (`ComponentAirplane`, panels built from `AirplaneSpec`), the Cadet 140 as `CADET` in
+   `aircraft.ts`. Behaviour cases in `test/cases/airplanes.json`. Allocation-free maths in
+   the new code, the rigid body and the contacts. Placeholders until later steps: thrust
+   (`thrust.max`, `pitchSpeed`) until step 3, a fixed control mapping until the mixer in
+   step 4. Knife edge and hover cases wait for the propeller (step 3). The Kestrel still uses
+   `SimpleTrainer` until step 4.
+3. ~~**Motor and propeller.**~~ Done: core `propulsion.ts` (`ElectricPower`: battery, ESC,
+   motor, prop, wash and swirl), used by `ComponentAirplane`; `AircraftState.power` carries
+   rpm, volts, amps, charge and thrust. Electric power changes the throttle: the Cadet
+   cruises at about 55%, as real electric trainers do. Its battery has no capacity yet, so it
+   never runs down (sag only). Not modelled: P-factor; glow and gas engines. Knife edge and
+   hover cases wait for a 3D plane, the Cadet can do neither.
 4. **Mixer and second aircraft:** the Kestrel 160 from its spec. Tune both by feel. Remove
    `SimpleTrainer`.
 5. **Wind:** steady wind and gusts in `World.air`, a setting for it, and slope lift later.
@@ -200,7 +216,10 @@ Each step ends with something flyable and tested.
 ## Open questions
 - Semi-implicit Euler at 240 Hz should be stable for stiff contacts at these masses; if not,
   sub-step the contacts. Measure in step 1.
-- Panels per wing half: 3 or 4. Compare spin behaviour against cost.
+- Panels per wing half: 4 for now. Compare spin behaviour against cost.
+- The Cadet needs 7° of dihedral to hold a bank hands-off, against about 4° on real
+  trainers: the model has no high-wing effect (sideslip rolling the plane through the
+  fuselage). Add it if other high-wing planes need the same trick.
 - Where airfoil presets and real prop data come from. The UIUC propeller database: check its
   terms before using its numbers.
 - References: Beard & McLain, *Small Unmanned Aircraft* (small-aircraft coefficients, stall

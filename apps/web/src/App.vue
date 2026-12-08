@@ -5,8 +5,7 @@ import {
 import { NEUTRAL, type StickMode } from '@f-light/core/input';
 import type { KeyBindings } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
-import { SimpleTrainer } from '@f-light/core/flightModel';
-import { AIRCRAFT, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
+import { AIRCRAFT, CADET, createFlightModel, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
 import { TEST_FIELD } from '@f-light/core/map';
 import { FlightSession } from '@f-light/core/session';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
@@ -34,7 +33,7 @@ import ViewButton from './ui/ViewButton.vue';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
 
 // The game rules live in core (session.ts); this file only shows them and feeds them input.
-const session = new FlightSession(TEST_FIELD, new SimpleTrainer(), () => inputs.reset());
+const session = new FlightSession(TEST_FIELD, createFlightModel({ model: 'airplane', spec: CADET }), () => inputs.reset());
 
 const canvas = ref<HTMLCanvasElement>();
 const canvasKey = ref(0); // a new canvas for a new renderer: WebGL fixes antialias per canvas
@@ -94,7 +93,7 @@ function useAircraft(id: string) {
   const spec = [findAircraft(id), ...AIRCRAFT].find((a) => a && isFlyable(a))!;
   look = spec.flight!.look;
   renderer?.setAircraft(look);
-  session.setAircraft(new SimpleTrainer(spec.flight!.params));
+  session.setAircraft(createFlightModel(spec.flight!));
 }
 function fly(choice: FlightChoice) {
   profile.value.flight = choice;

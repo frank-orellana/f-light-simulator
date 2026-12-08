@@ -37,3 +37,48 @@ export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] -
 export const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** The opposite rotation: turns world vectors into body vectors. */
 export const conjugate = (q: Quat): Quat => [-q[0], -q[1], -q[2], q[3]];
+
+// In-place versions for code that runs every step: they write into `out` and allocate
+// nothing, so phones don't pause for garbage collection. `out` may be the same array as an
+// input unless noted.
+export const vec3 = (): Vec3 => [0, 0, 0];
+export function setVec(out: Vec3, x: number, y: number, z: number) {
+  out[0] = x; out[1] = y; out[2] = z;
+  return out;
+}
+/** out += v * s */
+export function addScaled(out: Vec3, v: Vec3, s: number) {
+  out[0] += v[0] * s; out[1] += v[1] * s; out[2] += v[2] * s;
+  return out;
+}
+/** out = a × b */
+export function crossInto(out: Vec3, a: Vec3, b: Vec3) {
+  return setVec(out, a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]);
+}
+function rotateBy(out: Vec3, x: number, y: number, z: number, w: number, v: Vec3) {
+  const tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
+  return setVec(out,
+    v[0] + w * tx + y * tz - z * ty,
+    v[1] + w * ty + z * tx - x * tz,
+    v[2] + w * tz + x * ty - y * tx);
+}
+/** out = v rotated by q (body to world). */
+export const rotateInto = (out: Vec3, q: Quat, v: Vec3) => rotateBy(out, q[0], q[1], q[2], q[3], v);
+/** out = v rotated by the inverse of q (world to body). */
+export const unrotateInto = (out: Vec3, q: Quat, v: Vec3) => rotateBy(out, -q[0], -q[1], -q[2], q[3], v);
+/** q = q turned by the body rates w over dt (small-step exponential), normalised. In place. */
+export function turnBy(q: Quat, w: Vec3, dt: number) {
+  const spin = Math.hypot(w[0], w[1], w[2]);
+  if (spin < 1e-9) return q;
+  const half = spin * dt / 2;
+  const k = Math.sin(half) / spin, c = Math.cos(half);
+  const bx = w[0] * k, by = w[1] * k, bz = w[2] * k;
+  const [ax, ay, az, aw] = q;
+  q[0] = aw * bx + ax * c + ay * bz - az * by;
+  q[1] = aw * by - ax * bz + ay * c + az * bx;
+  q[2] = aw * bz + ax * by - ay * bx + az * c;
+  q[3] = aw * c - ax * bx - ay * by - az * bz;
+  const l = Math.hypot(q[0], q[1], q[2], q[3]);
+  q[0] /= l; q[1] /= l; q[2] /= l; q[3] /= l;
+  return q;
+}

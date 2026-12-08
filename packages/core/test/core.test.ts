@@ -1,16 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { detectBinding, isCentred, readCentred, readControls, readThrottle, updateRanges } from '../src/input.ts';
-import { SimpleTrainer } from '../src/flightModel.ts';
+import { SimpleTrainer, type FlightModel } from '../src/flightModel.ts';
 import { rotate } from '../src/math.ts';
 import { Simulation } from '../src/simulation.ts';
 import { FLAT_WORLD } from '../src/world.ts';
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
-import { AIRCRAFT, AVAILABLE_MODES, FLIGHT_MODES, isFlyable } from '../src/aircraft.ts';
+import { AIRCRAFT, AVAILABLE_MODES, createFlightModel, FLIGHT_MODES, isFlyable } from '../src/aircraft.ts';
 import { describeController, parseGamepadId } from '../src/controllerInfo.ts';
 
 const idle = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
-const run = (m: SimpleTrainer, c: Partial<typeof idle>, seconds: number) => {
+const run = (m: FlightModel, c: Partial<typeof idle>, seconds: number) => {
   for (let i = 0; i < seconds * 240; i++) m.step({ ...idle, ...c }, 1 / 240, FLAT_WORLD);
 };
 const airborne = () => {
@@ -125,14 +125,14 @@ test('unknown or missing profiles give the default', () => {
 
 test('every flyable aircraft takes off and answers the sticks the right way', () => {
   for (const a of AIRCRAFT.filter(isFlyable)) {
-    const m = new SimpleTrainer(a.flight!.params);
+    const m = createFlightModel(a.flight!);
     run(m, {}, 2);
     assert.ok(m.state.onGround && !m.state.crashed, `${a.id} parked`);
     run(m, { throttle: 1 }, 3);
     run(m, { throttle: 1, pitch: 0.2 }, 3);
     assert.ok(!m.state.crashed && m.state.position[1] > 3, `${a.id} height ${m.state.position[1]}`);
     for (const sign of [1, -1]) {
-      const roll = new SimpleTrainer(a.flight!.params);
+      const roll = createFlightModel(a.flight!);
       Object.assign(roll.state, { position: [0, 60, 0], velocity: [0, 0, 14], onGround: false });
       run(roll, { roll: 0.5 * sign, throttle: 0.6 }, 0.4);
       assert.ok(rotate(roll.state.orientation, [1, 0, 0])[1] * sign < -0.1, `${a.id} roll ${sign}`);

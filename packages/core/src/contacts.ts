@@ -1,9 +1,9 @@
 // Points of the aircraft that can touch the ground: wheels, and hard points (wingtips, nose,
 // tail, top). Each is a spring and damper against the World's terrain, with friction. A crash
-// is a contact hitting or sliding harder than it can take.
+// is a contact hitting or sliding harder than it can take. Allocation-free per step.
 import type { AircraftState } from './flightModel.ts';
 import {
-  add, conjugate, cross, dot, normalize, rotate, scale, sub, type Vec3,
+  addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3,
 } from './math.ts';
 import type { World } from './world.ts';
 
@@ -18,6 +18,32 @@ export interface Contact {
   crashSlide?: number;
 }
 
+/** Where an RC airplane touches the ground, in body axes from the centre of gravity. */
+export interface AirplaneShape {
+  span: number;
+  /** Wingtip height above the centre of gravity (wing position plus dihedral). */
+  tipY: number;
+  /** Nose (propeller) and tail ends, along z. */
+  nose: number;
+  tail: number;
+  /** Centre of gravity above the ground when parked. */
+  gearHeight: number;
+}
+
+/** Tricycle gear, plus the hard points that end a flight when they hit too hard. */
+export function tricycleContacts({ span, tipY, nose, tail, gearHeight: h }: AirplaneShape): Contact[] {
+  return [
+    { at: [0, -h, 0.6 * nose], wheel: 'steered', crashSpeed: 3 },
+    { at: [-0.15, -h, 0.16 * tail], wheel: 'fixed', crashSpeed: 3 },
+    { at: [0.15, -h, 0.16 * tail], wheel: 'fixed', crashSpeed: 3 },
+    { at: [-span / 2, tipY, 0], crashSpeed: 1.5, crashSlide: 8 }, // wingtips
+    { at: [span / 2, tipY, 0], crashSpeed: 1.5, crashSlide: 8 },
+    { at: [0, 0, nose], crashSpeed: 1.5, crashSlide: 2 }, // nose and propeller
+    { at: [0, -0.05, tail], crashSpeed: 2 }, // tail: scraping it is harmless
+    { at: [0, 0.2, 0], crashSpeed: 0.5, crashSlide: 1 }, // top: upside down
+  ];
+}
+
 /** How hard the ground pushes back: per contact, N/m and N·s/m. */
 export interface Suspension { stiffness: number; damping: number }
 
@@ -28,8 +54,8 @@ export function suspension(mass: number, wheels: number, restDepth = 0.01): Susp
 }
 
 const ROLLING = 0.04; // wheel rolling friction
-const GRIP = 0.8; // wheel sideways and hard-point friction
-const SCRAPE = 0.5;
+const GRIP = 0.8; // wheel sideways friction
+const SCRAPE = 0.5; // hard points sliding
 /** Below these speeds (m/s) friction fades to zero, so the aircraft can rest without jitter. */
 const ROLL_SOFT = 0.2, GRIP_SOFT = 0.05;
 
@@ -42,42 +68,61 @@ export interface ContactResult {
   onGround: boolean;
   crashed: boolean;
 }
+export const contactResult = (): ContactResult =>
+  ({ force: vec3(), moment: vec3(), onGround: false, crashed: false });
 
-/** steer: the steered wheel's angle in rad, positive to the right. */
+// Scratch vectors, reused every call (the simulation is single-threaded).
+const p = vec3(), v = vec3(), along = vec3(), heading = vec3(), forward = vec3(), side = vec3();
+const f = vec3(), fBody = vec3(), arm = vec3();
+
+/** Adds up every contact into `out`. steer: the steered wheel's angle in rad, positive right. */
 export function contactForces(
   s: AircraftState, contacts: readonly Contact[], spring: Suspension, steer: number, world: World,
-): ContactResult {
-  const result: ContactResult = { force: [0, 0, 0], moment: [0, 0, 0], onGround: false, crashed: false };
+  out: ContactResult,
+) {
+  setVec(out.force, 0, 0, 0);
+  setVec(out.moment, 0, 0, 0);
+  out.onGround = false;
+  out.crashed = false;
   const q = s.orientation;
   for (const c of contacts) {
-    const p = add(s.position, rotate(q, c.at));
+    rotateInto(p, q, c.at);
+    addScaled(p, s.position, 1);
     const depth = world.heightAt(p[0], p[2]) - p[1];
     if (depth <= 0) continue;
     const n = world.normalAt(p[0], p[2]);
-    const v = add(s.velocity, rotate(q, cross(s.rates, c.at)));
+    // Velocity of the point: the body's plus its rotation's.
+    crossInto(v, s.rates, c.at);
+    rotateInto(v, q, v);
+    addScaled(v, s.velocity, 1);
     const vn = dot(v, n);
-    if (-vn > c.crashSpeed) result.crashed = true;
+    if (-vn > c.crashSpeed) out.crashed = true;
     const press = Math.max(0, spring.stiffness * depth * n[1] - spring.damping * vn);
-    const along = sub(v, scale(n, vn));
-    let friction: Vec3;
+    setVec(along, v[0], v[1], v[2]);
+    addScaled(along, n, -vn);
+    setVec(f, n[0] * press, n[1] * press, n[2] * press);
     if (c.wheel) {
       const angle = c.wheel === 'steered' ? steer : 0;
-      const heading = rotate(q, [Math.sin(angle), 0, Math.cos(angle)]);
-      const forward = normalize(sub(heading, scale(n, dot(heading, n))));
-      const side = cross(n, forward);
-      friction = add(
-        scale(forward, -ROLLING * press * soft(dot(along, forward), ROLL_SOFT)),
-        scale(side, -GRIP * press * soft(dot(along, side), GRIP_SOFT)),
-      );
-      result.onGround = true;
+      rotateInto(heading, q, setVec(heading, Math.sin(angle), 0, Math.cos(angle)));
+      setVec(forward, heading[0], heading[1], heading[2]);
+      addScaled(forward, n, -dot(heading, n));
+      const length = Math.hypot(forward[0], forward[1], forward[2]);
+      if (length > 1e-6) {
+        forward[0] /= length; forward[1] /= length; forward[2] /= length;
+        crossInto(side, n, forward);
+        addScaled(f, forward, -ROLLING * press * soft(dot(along, forward), ROLL_SOFT));
+        addScaled(f, side, -GRIP * press * soft(dot(along, side), GRIP_SOFT));
+      }
+      out.onGround = true;
     } else {
-      const slide = Math.hypot(...along);
-      if (c.crashSlide !== undefined && slide > c.crashSlide) result.crashed = true;
-      friction = scale(normalize(along), -SCRAPE * press * soft(slide, ROLL_SOFT));
+      const slide = Math.hypot(along[0], along[1], along[2]);
+      if (c.crashSlide !== undefined && slide > c.crashSlide) out.crashed = true;
+      if (slide > 1e-9) addScaled(f, along, -SCRAPE * press * soft(slide, ROLL_SOFT) / slide);
     }
-    const f = add(scale(n, press), friction);
-    result.force = add(result.force, f);
-    result.moment = add(result.moment, cross(c.at, rotate(conjugate(q), f)));
+    addScaled(out.force, f, 1);
+    unrotateInto(fBody, q, f);
+    crossInto(arm, c.at, fBody);
+    addScaled(out.moment, arm, 1);
   }
-  return result;
+  return out;
 }
