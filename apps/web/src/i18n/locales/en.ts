@@ -1,6 +1,7 @@
 export const en = {
   title: 'f-light simulator',
   noController: 'No radio detected. Move a stick or press a switch.',
+  returnToField: (seconds: number) => `Return to the flying zone in ${seconds}…`,
   crashed: (seconds: number) => `CRASHED. Back on the runway in ${seconds}…`,
   reset: 'Reset',
   view: 'View',

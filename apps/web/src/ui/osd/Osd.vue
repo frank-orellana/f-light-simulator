@@ -88,6 +88,7 @@ function drop() {
       </div>
     </template>
     <div v-if="status.crashed && !editing" class="crash" role="alert">{{ t.crashed(status.resetIn) }}</div>
+    <div v-else-if="status.returnIn && !editing" class="crash outside" role="alert">{{ t.returnToField(status.returnIn) }}</div>
 
     <div
       v-if="editing" class="toolbar" :style="placementStyle(placement('toolbar'))"
@@ -131,6 +132,7 @@ function drop() {
   padding: 8px 14px; border-radius: 8px; background: #000a; color: #ff8080;
   font-weight: 700; font-size: 16px;
 }
+.crash.outside { color: #ffb347; }
 .toolbar {
   position: absolute; pointer-events: auto; touch-action: none; cursor: grab; user-select: none;
   /* A fixed width: shrink-to-fit would resize it, and move its anchor, while dragging. */

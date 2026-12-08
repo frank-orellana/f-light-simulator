@@ -75,6 +75,7 @@ const save = () => void store.save(profile.value);
 
 function reset() {
   crashLeft = undefined;
+  outsideLeft = undefined;
   sim.get(LOCAL).reset();
   inputs.reset();
 }
@@ -181,6 +182,9 @@ function onKey(code: string) {
 /** Seconds after a crash before the aircraft is put back on the runway. */
 const CRASH_RESET = 5;
 let crashLeft: number | undefined; // counts down while crashed and not paused
+/** Seconds beyond the field's perimeter before the aircraft is put back. */
+const OUTSIDE_RESET = 10;
+let outsideLeft: number | undefined; // counts down while outside, flying and not paused
 
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
@@ -201,9 +205,16 @@ function frame(elapsed: number) {
   }
   status.resetIn = crashLeft === undefined ? 0 : Math.max(1, Math.ceil(crashLeft));
   const s = sim.get(LOCAL).state;
+  status.outside = !insideField(TEST_FIELD, s.position[0], s.position[2]);
+  // A crash has its own countdown; otherwise flying back in cancels this one.
+  if (!status.outside || s.crashed) outsideLeft = undefined;
+  else if (running) {
+    outsideLeft = (outsideLeft ?? OUTSIDE_RESET) - elapsed;
+    if (outsideLeft <= 0) reset();
+  }
+  status.returnIn = outsideLeft === undefined ? 0 : Math.max(1, Math.ceil(outsideLeft));
   status.height = s.position[1];
   status.distance = distanceFromStart(TEST_FIELD, s.position);
-  status.outside = !insideField(TEST_FIELD, s.position[0], s.position[2]);
   status.speed = Math.hypot(...s.velocity);
   status.crashed = s.crashed;
   status.orientation = s.orientation;

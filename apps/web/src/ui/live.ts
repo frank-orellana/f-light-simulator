@@ -15,4 +15,5 @@ export const status = reactive({
   orientation: [0, 0, 0, 1] as Quat,
   fps: 0, // frames drawn per second, smoothed
   resetIn: 0, // whole seconds until the automatic reset after a crash
+  returnIn: 0, // whole seconds left to fly back inside the perimeter; 0 when inside
 });
