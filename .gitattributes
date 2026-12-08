@@ -1,0 +1,9 @@
+# Linux line endings (LF) in the repository and in every checkout, whatever the
+# local core.autocrlf says (Git for Windows defaults to CRLF checkouts).
+* text=auto eol=lf
+
+# Binary files are never converted.
+*.png binary
+*.jpg binary
+*.glb binary
+*.ico binary
