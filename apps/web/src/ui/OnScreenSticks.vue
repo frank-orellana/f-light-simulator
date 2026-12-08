@@ -41,6 +41,7 @@ onBeforeUnmount(() => {
 .sticks {
   position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 16px; right: 16px;
   display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none;
+  z-index: 2; /* in front of the OSD: the radio's body sits behind the sticks */
 }
 .sticks > * { pointer-events: auto; }
 </style>
