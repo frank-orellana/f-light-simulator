@@ -16,6 +16,4 @@ See docs/ARCHITECTURE.md.
 - Never hard-code a gamepad layout.
 
 ## Open
-- Reported in 0.1: plane only turned right (rudder and ailerons). Root cause NOT confirmed.
-  Core physics passes left-direction tests. 0.2 rejects off-centre calibration. Verify.
 - Next: JSBSim adapter (check LGPL-2.1 obligations), rates/expo/dead zone, switches.
