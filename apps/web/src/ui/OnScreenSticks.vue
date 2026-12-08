@@ -1,20 +1,37 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { sticksFor, type StickMode } from '@f-light/core/input';
 import VirtualStick from './VirtualStick.vue';
 
 /**
  * The two sticks along the bottom of the screen, laid out by the pilot's stick mode, like a
- * radio held in front of the player. The space between them is kept for the radio's own
- * screen (see TODO "Screen on screen"). touchable: the sticks take touch or mouse input.
+ * radio held in front of the player. touchable: the sticks take touch or mouse input.
  */
 const props = defineProps<{ mode: StickMode; touchable: boolean }>();
 const emit = defineEmits<{ move: [side: 'left' | 'right', x: number, y: number] }>();
 const axes = computed(() => sticksFor(props.mode)); // [left, right]
+
+// The height the sticks take from the bottom of the window, as the CSS variable
+// --sticks-space, so other elements can keep clear of them (the OSD does in portrait).
+const el = ref<HTMLElement>();
+const root = document.documentElement.style;
+const measure = () => {
+  if (el.value) root.setProperty('--sticks-space', `${innerHeight - el.value.getBoundingClientRect().top}px`);
+};
+const observer = new ResizeObserver(measure);
+onMounted(() => {
+  observer.observe(el.value!);
+  addEventListener('resize', measure);
+});
+onBeforeUnmount(() => {
+  observer.disconnect();
+  removeEventListener('resize', measure);
+  root.removeProperty('--sticks-space');
+});
 </script>
 
 <template>
-  <div class="sticks">
+  <div ref="el" class="sticks">
     <VirtualStick :axes="axes[0]" :touchable="touchable" @move="(x, y) => emit('move', 'left', x, y)" />
     <VirtualStick :axes="axes[1]" :touchable="touchable" @move="(x, y) => emit('move', 'right', x, y)" />
   </div>

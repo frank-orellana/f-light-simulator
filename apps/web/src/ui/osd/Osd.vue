@@ -112,6 +112,10 @@ function drop() {
   color: #fff; font: 13px/1.4 system-ui, sans-serif;
   text-shadow: 0 1px 2px #000; /* readable with a clear background */
 }
+/* Portrait: the sticks take the whole bottom of the screen, so the elements stay above them. */
+@media (orientation: portrait) {
+  .osd { bottom: max(8px, env(safe-area-inset-bottom), calc(var(--sticks-space, 0px) + 8px)); }
+}
 .osd.editing { z-index: 6; }
 /* The radio screen draws its own frame. */
 .item.radioScreen { padding: 0; background: none; }
