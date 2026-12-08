@@ -68,7 +68,8 @@ export const UNITS: Units[] = ['metric', 'imperial', 'knots'];
 export const OSD_ITEMS = ['flightData', 'attitude', 'performance', 'radioScreen'] as const;
 export type OsdItem = typeof OSD_ITEMS[number];
 
-export const FLIGHT_DATA_FIELDS = ['height', 'speed', 'throttle'] as const;
+// distance: from the start, horizontally.
+export const FLIGHT_DATA_FIELDS = ['height', 'speed', 'distance', 'throttle'] as const;
 export type FlightDataField = typeof FLIGHT_DATA_FIELDS[number];
 
 /** Layouts follow the window's shape, so a narrow desktop window uses the portrait one. */
@@ -100,7 +101,7 @@ export const defaultOsd = (): OsdSettings => ({
   units: 'metric',
   opacity: 0.25,
   show: { flightData: true, attitude: false, performance: false, radioScreen: true },
-  flightData: { height: true, speed: true, throttle: false },
+  flightData: { height: true, speed: true, distance: true, throttle: false },
   layouts: { landscape: {}, portrait: {} },
 });
 

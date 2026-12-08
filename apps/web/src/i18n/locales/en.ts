@@ -17,7 +17,7 @@ export const en = {
       radioScreen: 'Radio screen',
     },
     radioScreenNote: 'Ground view only: the screen of the radio in your hands.',
-    fields: { height: 'Height', speed: 'Speed', throttle: 'Throttle' },
+    fields: { height: 'Height', speed: 'Speed', distance: 'Distance', throttle: 'Throttle' },
     background: 'Background',
     opacity: 'Opacity',
     units: 'Units',

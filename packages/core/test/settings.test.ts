@@ -21,7 +21,7 @@ test('valid settings are kept', () => {
     units: 'knots',
     opacity: 0.2,
     show: { flightData: false, attitude: true, performance: true, radioScreen: false },
-    flightData: { height: false, speed: true, throttle: true },
+    flightData: { height: false, speed: true, distance: false, throttle: true },
     layouts: { landscape: { attitude: { x: 0.5, y: 0 } }, portrait: { performance: { x: 1, y: 0.2 } } },
   };
   const p = migrateProfile({ ...defaultProfile(), graphics, osd });

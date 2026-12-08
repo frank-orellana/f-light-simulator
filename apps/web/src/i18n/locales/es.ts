@@ -21,7 +21,7 @@ export const es: Messages = {
       radioScreen: 'Pantalla de la radio',
     },
     radioScreenNote: 'Solo en la vista desde tierra: la pantalla de la radio en tus manos.',
-    fields: { height: 'Altura', speed: 'Velocidad', throttle: 'Acelerador' },
+    fields: { height: 'Altura', speed: 'Velocidad', distance: 'Distancia', throttle: 'Acelerador' },
     background: 'Fondo',
     opacity: 'Opacidad',
     units: 'Unidades',

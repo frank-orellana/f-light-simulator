@@ -8,6 +8,7 @@ import { layoutOf } from '@f-light/core/telemetry';
 import { SimpleTrainer } from '@f-light/core/flightModel';
 import { AIRCRAFT, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
 import { Simulation } from '@f-light/core/simulation';
+import { distanceFromStart, insideField, TEST_FIELD } from '@f-light/core/map';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
 import {
   FOV_RANGE, lowerPreset, presetOf, withPreset, type GraphicsSettings, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings,
@@ -201,6 +202,8 @@ function frame(elapsed: number) {
   status.resetIn = crashLeft === undefined ? 0 : Math.max(1, Math.ceil(crashLeft));
   const s = sim.get(LOCAL).state;
   status.height = s.position[1];
+  status.distance = distanceFromStart(TEST_FIELD, s.position);
+  status.outside = !insideField(TEST_FIELD, s.position[0], s.position[2]);
   status.speed = Math.hypot(...s.velocity);
   status.crashed = s.crashed;
   status.orientation = s.orientation;

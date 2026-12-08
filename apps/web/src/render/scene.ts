@@ -4,13 +4,14 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AirplaneLook } from '@f-light/core/aircraft';
+import { TEST_FIELD } from '@f-light/core/map';
 import type { AircraftState } from '@f-light/core/flightModel';
 import type { FovView, GraphicsSettings, RenderScale } from '@f-light/core/settings';
 import { COCKPIT_LAYER, createCameraRig, fieldOfView, type View } from './cameras';
+import { buildField } from './field';
 import { createRadioScreen } from './radioScreen';
 
 export { VIEWS, nextView, type View } from './cameras';
@@ -85,21 +86,7 @@ export function startRenderer(
     return mesh;
   };
 
-  // Scenery never moves. Performance: every mesh is a draw call per camera (the radio screen
-  // is a second camera), so meshes sharing a material are merged, and nothing static is
-  // re-positioned every frame.
-  const ground = MeshBuilder.CreateGround('grass', { width: 2000, height: 2000 }, scene);
-  ground.material = paint('grass', 0.25, 0.45, 0.2);
-  const runway = box('runway', [8, 0.02, 120], [0, 0.01, 0], paint('asphalt', 0.3, 0.3, 0.32));
-
-  // Landmarks give a sense of height and distance.
-  const pole = paint('pole', 0.9, 0.5, 0.1);
-  const poles: Mesh[] = [];
-  for (let z = -100; z <= 200; z += 25) {
-    poles.push(box('poleL', [0.4, 3, 0.4], [-15, 1.5, z], pole), box('poleR', [0.4, 3, 0.4], [15, 1.5, z], pole));
-  }
-  const landmarks = Mesh.MergeMeshes(poles, true)!;
-  for (const mesh of [ground, runway, landmarks]) mesh.freezeWorldMatrix();
+  buildField(scene, TEST_FIELD, paint);
 
   // Box-built airplane, rebuilt whenever the aircraft changes.
   const plane = new TransformNode('plane', scene);

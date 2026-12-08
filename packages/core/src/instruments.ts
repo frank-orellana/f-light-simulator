@@ -21,12 +21,14 @@ export function attitude(orientation: Quat) {
   return { pitch, roll, heading };
 }
 
-/** Height and speed in the player's units, with the unit's symbol. */
+/** Height, distance and speed in the player's units, with the unit's symbol. */
 export function inUnits(units: Units) {
   const feet = units !== 'metric';
   const speed = { metric: { factor: 3.6, unit: 'km/h' }, imperial: { factor: 2.23694, unit: 'mph' }, knots: { factor: 1.94384, unit: 'kt' } }[units];
+  const length = (m: number) => ({ value: feet ? m * 3.28084 : m, unit: feet ? 'ft' : 'm' });
   return {
-    height: (m: number) => ({ value: feet ? m * 3.28084 : m, unit: feet ? 'ft' : 'm' }),
+    height: length,
+    distance: length,
     speed: (mps: number) => ({ value: mps * speed.factor, unit: speed.unit }),
   };
 }

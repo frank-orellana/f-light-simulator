@@ -3,6 +3,7 @@ import {
   add, cross, fromAxisAngle, length, multiply, normalize, normalizeQuat, rotate, scale,
   type Quat, type Vec3,
 } from './math.ts';
+import { TEST_FIELD } from './map.ts';
 
 // World and body axes follow Babylon.js: x right, y up, z forward. Units are SI.
 export interface AircraftState {
@@ -42,7 +43,7 @@ export const DEFAULT_TRAINER: TrainerParams = {
 };
 
 const initialState = (gearHeight: number): AircraftState => ({
-  position: [0, gearHeight, -40],
+  position: [TEST_FIELD.start[0], gearHeight, TEST_FIELD.start[2]], // on the field's start
   velocity: [0, 0, 0],
   orientation: [0, 0, 0, 1],
   rates: [0, 0, 0],
