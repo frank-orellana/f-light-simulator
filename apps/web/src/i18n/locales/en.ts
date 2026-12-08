@@ -13,8 +13,7 @@ export const en = {
   osd: {
     elements: 'Elements',
     items: {
-      flightData: 'Flight data', attitude: 'Attitude and heading',
-      sticks: 'Stick positions', performance: 'Frame rate',
+      flightData: 'Flight data', attitude: 'Attitude and heading', performance: 'Frame rate',
     },
     fields: { height: 'Height', speed: 'Speed', throttle: 'Throttle' },
     background: 'Background',
@@ -50,7 +49,7 @@ export const en = {
     degrees: (n: string) => `${n}°`,
   },
   keyboard: 'Keyboard',
-  keyboardNote: 'The keyboard always works, also together with a controller or the touch sticks. To change a key, click it and press the new one.',
+  keyboardNote: 'The keyboard always works, also together with a controller or the on-screen sticks. To change a key, click it and press the new one.',
   keyActions: {
     throttleUp: 'Throttle up', throttleDown: 'Throttle down', yawLeft: 'Rudder left', yawRight: 'Rudder right',
     noseDown: 'Nose down', noseUp: 'Nose up', rollLeft: 'Roll left', rollRight: 'Roll right',
@@ -65,7 +64,8 @@ export const en = {
   graphicsError: 'The 3D graphics failed to load, usually because the browser kept an outdated copy. Reload the page. If this keeps happening, clear the browser cache for this site.',
   reload: 'Reload',
   language: 'Language',
-  touchControls: 'Touch controls',
+  onScreenSticks: 'On-screen sticks',
+  onScreenSticksNote: 'Shown while flying. Touch or drag them to fly; with a controller, they show its sticks.',
   stickMode: 'Stick mode',
   stickModes: {
     1: 'Mode 1: elevator and rudder left, throttle and aileron right',
@@ -74,7 +74,7 @@ export const en = {
     4: 'Mode 4: throttle and aileron left, elevator and rudder right',
   },
   pilot: 'Pilot',
-  stickModeNote: 'The mode you fly in. Every controller, the touch sticks and the on-screen sticks follow it.',
+  stickModeNote: 'The mode you fly in. Every controller and the on-screen sticks follow it.',
   stickModeShared: 'The same setting as in Settings > Controls: saving applies it to all your controllers.',
   radioModeMismatch: (mode: number) =>
     `This radio was calibrated in Mode ${mode}. If you also changed the mode in the radio's own settings and the controls now move the wrong way, run the guided calibration again.`,

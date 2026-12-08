@@ -2,7 +2,7 @@
 import {
   computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
-import { NEUTRAL, sticksFor, type StickMode } from '@f-light/core/input';
+import { NEUTRAL, type StickMode } from '@f-light/core/input';
 import type { KeyBindings } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import { SimpleTrainer } from '@f-light/core/flightModel';
@@ -28,9 +28,8 @@ import { createZoomGestures } from './platform/zoom';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
 import { controls, raw, status } from './ui/live';
 import { keyHints, keyLabel } from './ui/keyHints';
-import { stickMode } from './ui/stickMode';
 import ViewButton from './ui/ViewButton.vue';
-import VirtualStick from './ui/VirtualStick.vue';
+import OnScreenSticks from './ui/OnScreenSticks.vue';
 
 const LOCAL = 'local';
 const sim = new Simulation();
@@ -60,18 +59,14 @@ watchEffect(() => { keyHints.value = onComputer ? profile.value.keys : null; });
 const suggestCalibration = computed(() =>
   loaded.value && !!pad.value && !mapping.value && !calibrating.value && !editingLayout.value
   && !laterFor.has(pad.value.key));
-const showTouch = computed(() => {
-  const mode = profile.value.touch;
-  return !radioActive.value && (mode === 'on' || (mode === 'auto' && prefersTouch()));
-});
+/** The on-screen sticks show the controls while flying; they take input without a controller. */
+const showSticks = computed(() => flying.value && profile.value.touch === 'on');
+const touchable = computed(() => showSticks.value && !radioActive.value);
 
 // Every input source in use is combined; see input/sources.ts. The keyboard always works.
 const keyboard = createKeyboard(() => profile.value.keys, onKey);
-const touch = createTouchSticks(() => flying.value && showTouch.value, () => profile.value.stickMode);
-const sticks = touch.sticks;
-const touchAxes = computed(() => sticksFor(profile.value.stickMode)); // [left, right]
+const touch = createTouchSticks(() => touchable.value, () => profile.value.stickMode);
 watch(() => profile.value.stickMode, () => touch.source.reset?.()); // throttle stick back to idle
-watchEffect(() => { stickMode.value = profile.value.stickMode; }); // for the OSD
 const inputs = createInputs([keyboard, touch.source, padSource]);
 
 const save = () => void store.save(profile.value);
@@ -113,7 +108,7 @@ function fly(choice: FlightChoice) {
   hasFlown.value = true;
   track({
     type: 'session_start', aircraft: choice.aircraft, mode: choice.mode,
-    locale: i18n.realCurrentLang, touch: showTouch.value,
+    locale: i18n.realCurrentLang, touch: touchable.value && prefersTouch(),
   });
 }
 
@@ -266,8 +261,6 @@ onMounted(async () => {
   profile.value = await store.load();
   setLanguage(profile.value.language);
   setTelemetryEnabled(profile.value.telemetry);
-  // First visit on a computer: show the sticks, labelled with the keys that move them.
-  if (!profile.value.updatedAt && onComputer) profile.value.osd.show.sticks = true;
   loaded.value = true;
   zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value, zoomBy, zoomDone);
   startRendering();
@@ -344,18 +337,10 @@ onErrorCaptured((_err, instance) => {
     @save="saveCalibration" @close="calibrating = false"
   />
 
-  <div v-if="flying && showTouch" class="touch">
-    <VirtualStick
-      v-bind="sticks.left" :spring-y="touchAxes[0].y !== 'throttle'"
-      :label="`${t.controls[touchAxes[0].y]} / ${t.controls[touchAxes[0].x]}`"
-      @move="(x, y) => (sticks.left = { x, y })"
-    />
-    <VirtualStick
-      v-bind="sticks.right" :spring-y="touchAxes[1].y !== 'throttle'"
-      :label="`${t.controls[touchAxes[1].y]} / ${t.controls[touchAxes[1].x]}`"
-      @move="(x, y) => (sticks.right = { x, y })"
-    />
-  </div>
+  <OnScreenSticks
+    v-if="showSticks" :mode="profile.stickMode" :touchable="touchable"
+    @move="(side, x, y) => (touch.sticks[side] = { x, y })"
+  />
 </template>
 
 <style>
@@ -367,11 +352,6 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   background: #000a; color: #fff; font: 13px/1.8 system-ui, sans-serif;
 }
 .panel button { margin-right: 6px; min-height: 28px; }
-.touch {
-  position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 16px; right: 16px;
-  display: flex; justify-content: space-between; pointer-events: none;
-}
-.touch > * { pointer-events: auto; }
 .calibrate-prompt {
   position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
   z-index: 9; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px;

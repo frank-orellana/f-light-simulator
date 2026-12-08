@@ -1,7 +1,5 @@
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
-import { Camera } from '@babylonjs/core/Cameras/camera';
-import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
@@ -11,11 +9,9 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { AircraftState } from '@f-light/core/flightModel';
 import type { FovView, GraphicsSettings, RenderScale } from '@f-light/core/settings';
+import { COCKPIT_LAYER, createCameraRig, fieldOfView, type View } from './cameras';
 
-/** ground: standing beside the runway; onboard: camera on top of the fuselage; chase: follows behind. */
-export const VIEWS = ['ground', 'cockpit', 'onboard', 'chase'] as const;
-export type View = typeof VIEWS[number];
-export const nextView = (view: View) => VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length];
+export { VIEWS, nextView, type View } from './cameras';
 
 /** A shader that failed to compile, with what is needed to debug it. */
 export interface ShaderFailure { shader: string; errors: string; gpu: string }
@@ -34,8 +30,6 @@ export interface Renderer {
 export function pixelRatio(scale: RenderScale, devicePixelRatio = window.devicePixelRatio || 1) {
   return scale === 'auto' ? 1 : scale * devicePixelRatio;
 }
-
-const DEG = Math.PI / 180;
 
 /**
  * Draws one aircraft. onFrame advances the simulation and returns what to draw.
@@ -126,7 +120,7 @@ export function startRenderer(
   /**
    * Cockpit around the pilot's eye, in units of its inner width w: instrument panel, sills,
    * roof and pillars. The gaps between them are the windscreen and side windows.
-   * Only shown in cockpit view.
+   * Only cameras in cockpit view see it (COCKPIT_LAYER).
    */
   function buildCockpit(w: number) {
     const node = new TransformNode('cockpit', scene);
@@ -149,58 +143,11 @@ export function startRenderer(
     }
     box('roof', [w + 2 * t, t, depth], [0, roof, midZ], frame, node);
     box('bow', [w, t, t], [0, roof - t, front], frame, node); // top of the windscreen
+    for (const mesh of node.getChildMeshes()) mesh.layerMask = COCKPIT_LAYER;
     return node;
   }
 
-  const camera = new UniversalCamera('camera', new Vector3(-12, 1.7, -30), scene);
-  camera.minZ = 0.05;
-  camera.maxZ = 3000;
-  camera.inputs.clear(); // the sim drives the camera
-
-  /** Free camera at from, looking at target, horizon level. */
-  function lookAt(from: Vector3, target: Vector3) {
-    camera.rotationQuaternion = null as unknown as Quaternion;
-    camera.updateUpVectorFromRotation = false;
-    camera.upVector.set(0, 1, 0);
-    camera.position.copyFrom(from);
-    camera.setTarget(target);
-  }
-
-  /** Camera fixed to the aircraft at a body-frame offset, tilted down by pitchDown (rad). */
-  function mounted(offset: Vector3, pitchDown: number) {
-    plane.computeWorldMatrix(true);
-    camera.position = Vector3.TransformCoordinates(offset, plane.getWorldMatrix());
-    // multiply() applies the tilt in the aircraft's own frame.
-    camera.rotationQuaternion = plane.rotationQuaternion!.multiply(Quaternion.RotationAxis(Vector3.Right(), pitchDown));
-    camera.updateUpVectorFromRotation = true; // bank with the aircraft
-  }
-
-  // Chase camera: smoothed, follows the heading only, so pitch and roll show on the model.
-  const chaseAt = new Vector3();
-  const heading = new Vector3(0, 0, 1);
-  let chasing = false;
-  function chase(dt: number, look: AirplaneLook) {
-    const forward = Vector3.TransformNormal(new Vector3(0, 0, 1), plane.computeWorldMatrix(true));
-    const flat = new Vector3(forward.x, 0, forward.z);
-    if (flat.lengthSquared() > 0.01) heading.copyFrom(flat.normalize()); // keep it when going straight up or down
-    const { distance, height } = look.chase;
-    const goal = plane.position.subtract(heading.scale(distance));
-    goal.y = Math.max(plane.position.y + height, 0.3);
-    // Snap after a reset or a view change, glide otherwise.
-    if (!chasing || Vector3.Distance(chaseAt, goal) > 30) chaseAt.copyFrom(goal);
-    else Vector3.LerpToRef(chaseAt, goal, 1 - Math.exp(-5 * dt), chaseAt);
-    chasing = true;
-    lookAt(chaseAt, plane.position.add(heading.scale(look.length)));
-  }
-
-  /**
-   * Field of view in radians: the view's own value plus the player's change. Vertical,
-   * except onboard, which is horizontal (see the fovMode below).
-   */
-  function fieldOfView(view: FovView, changeDegrees: number) {
-    const own = { cockpit: 1.2, onboard: current?.onboard.fov ?? 1.3, chase: 0.9 }[view];
-    return Math.max(0.2, own + changeDegrees * DEG);
-  }
+  const main = createCameraRig(scene, plane, () => current);
 
   let lastFrame = performance.now();
   engine.runRenderLoop(() => {
@@ -221,23 +168,7 @@ export function startRenderer(
     plane.position.set(...position);
     plane.rotationQuaternion!.set(...orientation);
 
-    const view = getView();
-    if (view !== 'chase') chasing = false;
-    cockpit?.setEnabled(view === 'cockpit');
-    const look = current;
-    camera.fovMode = view === 'onboard' ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
-    if (view === 'ground' || !look) {
-      // Standing beside the runway (an RC pilot or a spectator), eyes following the aircraft.
-      lookAt(new Vector3(-12, 1.7, -30), plane.position.clone());
-      const distance = Vector3.Distance(camera.position, plane.position);
-      camera.fov = Math.max(0.25, Math.min(0.9, 10 / distance));
-    } else {
-      if (view === 'cockpit') mounted(new Vector3(...look.cockpit.eye), 0);
-      // Above the fuselage, behind the wing: shows the nose and both wings, not the tail.
-      else if (view === 'onboard') mounted(new Vector3(...look.onboard.eye), look.onboard.pitchDown);
-      else chase(dt, look);
-      camera.fov = fieldOfView(view, graphics.fov[view]);
-    }
+    main.update(getView(), dt, graphics.fov);
     scene.render();
   });
 
@@ -245,7 +176,7 @@ export function startRenderer(
   window.addEventListener('resize', resize);
   return {
     setAircraft,
-    fieldOfView: (view, changeDegrees) => fieldOfView(view, changeDegrees) / DEG,
+    fieldOfView: (view, changeDegrees) => fieldOfView(current, view, changeDegrees) * (180 / Math.PI),
     stop() {
       window.removeEventListener('resize', resize);
       engine.dispose();

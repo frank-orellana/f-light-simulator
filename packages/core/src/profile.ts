@@ -6,7 +6,8 @@ import {
   defaultGraphics, defaultOsd, normalizeGraphics, normalizeOsd, type GraphicsSettings, type OsdSettings,
 } from './settings.ts';
 
-export type TouchMode = 'auto' | 'on' | 'off';
+/** The on-screen sticks: shown while flying, and touchable unless a controller is in use. */
+export type TouchMode = 'on' | 'off';
 
 /** Kinds of controller a calibration can be made for. Only 'radio' has a wizard so far. */
 export type ControllerType = 'radio' | 'gamepad' | 'flightstick' | 'yoke';
@@ -42,7 +43,7 @@ export interface ProfileStore {
 }
 
 export const defaultProfile = (): Profile => ({
-  version: 2, updatedAt: 0, language: null, touch: 'auto', controllers: {},
+  version: 2, updatedAt: 0, language: null, touch: 'on', controllers: {},
   flight: { aircraft: 'cadet', mode: 'freeflight' },
   telemetry: true,
   graphics: defaultGraphics(),
@@ -83,6 +84,7 @@ export function migrateProfile(saved: unknown): Profile {
       ...defaultProfile(), ...saved, graphics: normalizeGraphics(saved.graphics), osd: normalizeOsd(saved.osd),
       keys: normalizeKeys(saved.keys), controllers: byModel(saved.controllers ?? {}),
       stickMode: pilotMode(saved),
+      touch: saved.touch === 'off' ? 'off' : 'on', // 'auto' before 0.3: now always shown
     };
   }
   if (p?.version === 1) {

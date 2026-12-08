@@ -9,7 +9,6 @@ import { placementAt, placementOf, placementStyle, useCanRotate, useOrientation 
 import OsdAttitude from './OsdAttitude.vue';
 import OsdFlightData from './OsdFlightData.vue';
 import OsdPerformance from './OsdPerformance.vue';
-import OsdSticks from './OsdSticks.vue';
 
 /** editing: elements can be dragged; each drop emits move for the current window shape. */
 const props = defineProps<{ osd: OsdSettings; editing: boolean }>();
@@ -20,7 +19,7 @@ const emit = defineEmits<{
 }>();
 
 const ELEMENTS: Record<OsdItem, Component> = {
-  flightData: OsdFlightData, attitude: OsdAttitude, sticks: OsdSticks, performance: OsdPerformance,
+  flightData: OsdFlightData, attitude: OsdAttitude, performance: OsdPerformance,
 };
 const orientation = useOrientation();
 const canRotate = useCanRotate(orientation);

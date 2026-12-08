@@ -1,0 +1,108 @@
+// Camera rigs: each one points its own camera for a view. The renderer can run several at
+// once (the main view, a picture-in-picture screen, more monitors), each keeping its own
+// state, such as the chase camera's smoothing.
+import { Camera } from '@babylonjs/core/Cameras/camera';
+import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { Scene } from '@babylonjs/core/scene';
+import type { AirplaneLook } from '@f-light/core/aircraft';
+import type { FovView } from '@f-light/core/settings';
+
+/** ground: standing beside the runway; onboard: camera on top of the fuselage; chase: follows behind. */
+export const VIEWS = ['ground', 'cockpit', 'onboard', 'chase'] as const;
+export type View = typeof VIEWS[number];
+export const nextView = (view: View) => VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length];
+
+/** Layer of meshes only seen from the cockpit view. Babylon's default masks leave it out. */
+export const COCKPIT_LAYER = 0x10000000;
+const DEFAULT_LAYERS = 0x0fffffff;
+
+const DEG = Math.PI / 180;
+/** Where the RC pilot stands, beside the runway. */
+const PILOT = new Vector3(-12, 1.7, -30);
+
+/**
+ * Field of view in radians: the view's own value plus the player's change. Vertical,
+ * except onboard, which is horizontal (see fovMode in update).
+ */
+export function fieldOfView(look: AirplaneLook | undefined, view: FovView, changeDegrees: number) {
+  const own = { cockpit: 1.2, onboard: look?.onboard.fov ?? 1.3, chase: 0.9 }[view];
+  return Math.max(0.2, own + changeDegrees * DEG);
+}
+
+export interface CameraRig {
+  readonly camera: UniversalCamera;
+  /**
+   * Points the camera at the aircraft for this view. dt: seconds since the last update;
+   * fov: degrees the player added to each view's field of view.
+   */
+  update(view: View, dt: number, fov: Record<FovView, number>): void;
+}
+
+/** A camera following plane; look() is the aircraft shown, if any. */
+export function createCameraRig(
+  scene: Scene, plane: TransformNode, look: () => AirplaneLook | undefined, name = 'camera',
+): CameraRig {
+  const camera = new UniversalCamera(name, PILOT.clone(), scene);
+  camera.minZ = 0.05;
+  camera.maxZ = 3000;
+  camera.inputs.clear(); // the sim drives the camera
+
+  /** Free camera at from, looking at target, horizon level. */
+  function lookAt(from: Vector3, target: Vector3) {
+    camera.rotationQuaternion = null as unknown as Quaternion;
+    camera.updateUpVectorFromRotation = false;
+    camera.upVector.set(0, 1, 0);
+    camera.position.copyFrom(from);
+    camera.setTarget(target);
+  }
+
+  /** Camera fixed to the aircraft at a body-frame offset, tilted down by pitchDown (rad). */
+  function mounted(offset: Vector3, pitchDown: number) {
+    plane.computeWorldMatrix(true);
+    camera.position = Vector3.TransformCoordinates(offset, plane.getWorldMatrix());
+    // multiply() applies the tilt in the aircraft's own frame.
+    camera.rotationQuaternion = plane.rotationQuaternion!.multiply(Quaternion.RotationAxis(Vector3.Right(), pitchDown));
+    camera.updateUpVectorFromRotation = true; // bank with the aircraft
+  }
+
+  // Chase camera: smoothed, follows the heading only, so pitch and roll show on the model.
+  const chaseAt = new Vector3();
+  const heading = new Vector3(0, 0, 1);
+  let chasing = false;
+  function chase(dt: number, look: AirplaneLook) {
+    const forward = Vector3.TransformNormal(new Vector3(0, 0, 1), plane.computeWorldMatrix(true));
+    const flat = new Vector3(forward.x, 0, forward.z);
+    if (flat.lengthSquared() > 0.01) heading.copyFrom(flat.normalize()); // keep it when going straight up or down
+    const { distance, height } = look.chase;
+    const goal = plane.position.subtract(heading.scale(distance));
+    goal.y = Math.max(plane.position.y + height, 0.3);
+    // Snap after a reset or a view change, glide otherwise.
+    if (!chasing || Vector3.Distance(chaseAt, goal) > 30) chaseAt.copyFrom(goal);
+    else Vector3.LerpToRef(chaseAt, goal, 1 - Math.exp(-5 * dt), chaseAt);
+    chasing = true;
+    lookAt(chaseAt, plane.position.add(heading.scale(look.length)));
+  }
+
+  function update(view: View, dt: number, fov: Record<FovView, number>) {
+    if (view !== 'chase') chasing = false;
+    camera.layerMask = view === 'cockpit' ? DEFAULT_LAYERS | COCKPIT_LAYER : DEFAULT_LAYERS;
+    camera.fovMode = view === 'onboard' ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
+    const aircraft = look();
+    if (view === 'ground' || !aircraft) {
+      // Standing beside the runway (an RC pilot or a spectator), eyes following the aircraft.
+      lookAt(PILOT, plane.position.clone());
+      const distance = Vector3.Distance(camera.position, plane.position);
+      camera.fov = Math.max(0.25, Math.min(0.9, 10 / distance));
+      return;
+    }
+    if (view === 'cockpit') mounted(new Vector3(...aircraft.cockpit.eye), 0);
+    // Above the fuselage, behind the wing: shows the nose and both wings, not the tail.
+    else if (view === 'onboard') mounted(new Vector3(...aircraft.onboard.eye), aircraft.onboard.pitchDown);
+    else chase(dt, aircraft);
+    camera.fov = fieldOfView(aircraft, view, fov[view]);
+  }
+
+  return { camera, update };
+}

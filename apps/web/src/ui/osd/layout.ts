@@ -3,7 +3,7 @@ import type { Orientation, OsdItem, OsdPlacement, OsdSettings } from '@f-light/c
 
 /**
  * Built-in positions, used for every element the player has not moved. Landscape keeps the
- * corners and the top centre; portrait stacks along the top, leaving the bottom to the touch
+ * corners and the top centre; portrait stacks along the top, leaving the bottom to the on-screen
  * sticks. The top-left corner belongs to the in-flight buttons.
  */
 export const DEFAULT_LAYOUTS: Record<Orientation, Record<OsdItem, OsdPlacement>> = {
@@ -11,13 +11,11 @@ export const DEFAULT_LAYOUTS: Record<Orientation, Record<OsdItem, OsdPlacement>>
     flightData: { x: 0, y: 0.3 },
     attitude: { x: 0.5, y: 0 },
     performance: { x: 1, y: 0 },
-    sticks: { x: 0.5, y: 1 },
   },
   portrait: {
     flightData: { x: 0, y: 0.14 },
     performance: { x: 1, y: 0.14 },
     attitude: { x: 0.5, y: 0.26 },
-    sticks: { x: 0.5, y: 0.62 },
   },
 };
 

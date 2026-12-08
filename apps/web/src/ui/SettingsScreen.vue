@@ -110,12 +110,12 @@ onBeforeUnmount(() => removeEventListener('keydown', takeKey, true));
         <div v-else>{{ t.noController }}</div>
         <button class="action" :disabled="!deviceId" @click="emit('calibrate')">{{ t.controllerConfig }}</button>
 
-        <h2>{{ t.touchControls }}</h2>
-        <select :value="profile.touch" :aria-label="t.touchControls" @change="emit('touch', value($event) as TouchMode)">
-          <option value="auto">{{ t.auto }}</option>
+        <h2>{{ t.onScreenSticks }}</h2>
+        <select :value="profile.touch" :aria-label="t.onScreenSticks" @change="emit('touch', value($event) as TouchMode)">
           <option value="on">{{ t.on }}</option>
           <option value="off">{{ t.off }}</option>
         </select>
+        <p class="note">{{ t.onScreenSticksNote }}</p>
 
         <template v-if="showKeyboard">
           <h2>{{ t.keyboard }}</h2>

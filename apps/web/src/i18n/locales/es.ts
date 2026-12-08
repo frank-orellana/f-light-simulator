@@ -17,8 +17,7 @@ export const es: Messages = {
   osd: {
     elements: 'Elementos',
     items: {
-      flightData: 'Datos de vuelo', attitude: 'Actitud y rumbo',
-      sticks: 'Posición de los sticks', performance: 'Fotogramas por segundo',
+      flightData: 'Datos de vuelo', attitude: 'Actitud y rumbo', performance: 'Fotogramas por segundo',
     },
     fields: { height: 'Altura', speed: 'Velocidad', throttle: 'Acelerador' },
     background: 'Fondo',
@@ -54,7 +53,7 @@ export const es: Messages = {
     degrees: (n: string) => `${n}°`,
   },
   keyboard: 'Teclado',
-  keyboardNote: 'El teclado siempre funciona, también junto a un mando o los sticks táctiles. Para cambiar una tecla, haz clic en ella y pulsa la nueva.',
+  keyboardNote: 'El teclado siempre funciona, también junto a un mando o los sticks en pantalla. Para cambiar una tecla, haz clic en ella y pulsa la nueva.',
   keyActions: {
     throttleUp: 'Más acelerador', throttleDown: 'Menos acelerador', yawLeft: 'Timón a la izquierda', yawRight: 'Timón a la derecha',
     noseDown: 'Morro abajo', noseUp: 'Morro arriba', rollLeft: 'Alabeo a la izquierda', rollRight: 'Alabeo a la derecha',
@@ -67,7 +66,8 @@ export const es: Messages = {
     Shift: 'Mayús', Control: 'Ctrl', Alt: 'Alt', Meta: 'Meta',
   },
   language: 'Idioma',
-  touchControls: 'Controles táctiles',
+  onScreenSticks: 'Sticks en pantalla',
+  onScreenSticksNote: 'Se muestran al volar. Tócalos o arrástralos para volar; con un mando, muestran sus sticks.',
   stickMode: 'Modo de los sticks',
   stickModes: {
     1: 'Modo 1: elevador y timón a la izquierda, acelerador y alerón a la derecha',
@@ -76,7 +76,7 @@ export const es: Messages = {
     4: 'Modo 4: acelerador y alerón a la izquierda, elevador y timón a la derecha',
   },
   pilot: 'Piloto',
-  stickModeNote: 'El modo en que vuelas. Todos los mandos, los sticks táctiles y los sticks en pantalla lo siguen.',
+  stickModeNote: 'El modo en que vuelas. Todos los mandos y los sticks en pantalla lo siguen.',
   stickModeShared: 'El mismo ajuste que en Ajustes > Controles: al guardar se aplica a todos tus mandos.',
   radioModeMismatch: (mode: number) =>
     `Esta radio se calibró en Modo ${mode}. Si también cambiaste el modo en los ajustes de la propia radio y los controles se mueven al revés, repite la calibración guiada.`,
