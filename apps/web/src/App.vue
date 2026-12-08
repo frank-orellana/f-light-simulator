@@ -10,15 +10,16 @@ import { AIRCRAFT, findAircraft, isFlyable, type AirplaneLook } from '@f-light/c
 import { Simulation } from '@f-light/core/simulation';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
 import {
-  FOV_RANGE, type GraphicsSettings, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings,
+  FOV_RANGE, lowerPreset, presetOf, withPreset, type GraphicsSettings, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings,
 } from '@f-light/core/settings';
 import { localProfileStore as store } from './platform/localProfileStore';
 import { useGamepad } from './input/gamepad';
 import { createKeyboard } from './input/keyboard';
 import { createInputs } from './input/sources';
 import { createTouchSticks } from './input/touch';
-import { prefersTouch } from './platform/device';
-import { reportError, setTelemetryEnabled, track } from './platform/telemetry';
+import { deviceMemory, guessPreset, prefersTouch } from './platform/device';
+import { createFrameStats } from './platform/frameStats';
+import { browserSummary, reportError, setTelemetryEnabled, track } from './platform/telemetry';
 import { nextView, startRenderer, type Renderer, type ShaderFailure, type View } from './render/scene';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
@@ -187,7 +188,11 @@ function frame(elapsed: number) {
   Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
   // Paused while a menu covers the screen.
   const running = flying.value && !settingsOpen.value && !editingLayout.value;
-  if (running) sim.advance(elapsed, () => controls);
+  if (running) {
+    sim.advance(elapsed, () => controls);
+    frameStats.add(elapsed, radioScreen.value !== null);
+    if (frameStats.seconds >= REPORT_EVERY) reportFrames();
+  }
   if (!sim.get(LOCAL).state.crashed) crashLeft = undefined;
   else if (running) {
     crashLeft = (crashLeft ?? CRASH_RESET) - elapsed;
@@ -203,6 +208,41 @@ function frame(elapsed: number) {
   return s;
 }
 
+// Frame rate: reported every REPORT_EVERY seconds of flying and when the page is hidden. An
+// automatic graphics preset steps down when the last SLOW_SECONDS averaged under SLOW_FPS.
+const REPORT_EVERY = 120;
+const MIN_REPORT = 10; // shorter stretches say little
+const SLOW_SECONDS = 20;
+const SLOW_FPS = 40;
+const recentFps: number[] = [];
+const frameStats = createFrameStats(checkFrameRate);
+
+function reportFrames() {
+  const totals = frameStats.take();
+  if (!totals || totals.seconds < MIN_REPORT || !renderer) return;
+  const g = profile.value.graphics;
+  track({
+    type: 'performance', ...totals, ...renderer.info(), preset: presetOf(g), autoPreset: g.autoPreset,
+    browser: browserSummary(), cores: navigator.hardwareConcurrency || undefined, memory: deviceMemory(),
+  });
+}
+// Registered before telemetry's own listener (setTelemetryEnabled, after the profile loads),
+// so the report is queued before the queue is sent.
+document.addEventListener('visibilitychange', () => { if (document.hidden) reportFrames(); });
+
+function checkFrameRate(fps: number) {
+  recentFps.push(fps);
+  if (recentFps.length > SLOW_SECONDS) recentFps.shift();
+  const g = profile.value.graphics;
+  // With a frame-rate limit, slow is what the player asked for.
+  if (!g.autoPreset || g.fpsLimit || recentFps.length < SLOW_SECONDS) return;
+  if (recentFps.reduce((a, b) => a + b) / recentFps.length >= SLOW_FPS) return;
+  const lower = lowerPreset(g);
+  if (!lower) return;
+  void applyGraphics(withPreset(g, lower, true));
+  showHint(t.graphics.lowered(t.graphics.presets[lower]), 4000);
+}
+
 let renderer: Renderer | undefined;
 let look: AirplaneLook | undefined; // what the renderer shows, kept across restarts
 
@@ -212,7 +252,12 @@ function startRendering() {
   if (look) renderer.setAircraft(look);
 }
 
-async function changeGraphics(graphics: GraphicsSettings) {
+/** From the settings screen: the player chose, so the game no longer changes the preset. */
+const changeGraphics = (graphics: GraphicsSettings) => applyGraphics({ ...graphics, autoPreset: false });
+
+async function applyGraphics(graphics: GraphicsSettings) {
+  reportFrames(); // what was measured belongs to the old settings
+  recentFps.length = 0;
   const restart = graphics.antialias !== profile.value.graphics.antialias;
   profile.value.graphics = graphics;
   save();
@@ -224,20 +269,20 @@ async function changeGraphics(graphics: GraphicsSettings) {
 }
 
 // Zooming with a pinch or Ctrl + wheel changes the current view's field-of-view setting.
-const zoomHint = ref('');
+const hint = ref(''); // a short message over the view
 let zoomRaw: number | undefined; // unrounded value during a gesture, so small steps add up
 let hideHint: ReturnType<typeof setTimeout> | undefined;
 let zoom: ReturnType<typeof createZoomGestures> | undefined;
 
-function showZoomHint(text: string) {
-  zoomHint.value = text;
+function showHint(text: string, ms = 1200) {
+  hint.value = text;
   clearTimeout(hideHint);
-  hideHint = setTimeout(() => { zoomHint.value = ''; }, 1200);
+  hideHint = setTimeout(() => { hint.value = ''; }, ms);
 }
 function zoomBy(degrees: number) {
   const current = view.value;
   if (current === 'ground') {
-    showZoomHint(t.zoomGround); // that view zooms by itself
+    showHint(t.zoomGround); // that view zooms by itself
     return;
   }
   const fov = profile.value.graphics.fov;
@@ -245,7 +290,7 @@ function zoomBy(degrees: number) {
   fov[current] = Math.round(zoomRaw);
   // The angle itself, not only the change: zooming out always makes it larger.
   const angle = Math.round(renderer?.fieldOfView(current, fov[current]) ?? 0);
-  showZoomHint(t.zoomHint(t.views[current], t.graphics.degrees(String(angle)), signedDegrees(fov[current])));
+  showHint(t.zoomHint(t.views[current], t.graphics.degrees(String(angle)), signedDegrees(fov[current])));
 }
 function zoomDone() {
   zoomRaw = undefined;
@@ -262,6 +307,9 @@ onMounted(async () => {
   profile.value = await store.load();
   setLanguage(profile.value.language);
   setTelemetryEnabled(profile.value.telemetry);
+  // First visit: graphics to suit the device, until measured (see checkFrameRate).
+  const g = profile.value.graphics;
+  if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true);
   loaded.value = true;
   zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value, zoomBy, zoomDone);
   startRendering();
@@ -316,7 +364,7 @@ onErrorCaptured((_err, instance) => {
     <template #actions><ViewButton v-model="view" /></template>
   </Osd>
 
-  <output v-if="zoomHint" class="zoom-hint">{{ zoomHint }}</output>
+  <output v-if="hint" class="hint">{{ hint }}</output>
 
   <SettingsScreen
     v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :device-id="pad?.id ?? ''" :device-name="padName"
@@ -365,7 +413,7 @@ kbd {
   border: 1px solid currentColor; border-radius: 4px; opacity: 0.7;
   font: 600 0.8em/1.4 system-ui, sans-serif; text-align: center;
 }
-.zoom-hint {
+.hint {
   position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 7; pointer-events: none;
   padding: 8px 14px; border-radius: 8px; background: #000a; color: #fff;
   font: 600 15px/1.4 system-ui, sans-serif; font-variant-numeric: tabular-nums;

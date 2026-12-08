@@ -4,9 +4,9 @@ import { bindKey, defaultKeys, KEY_ACTIONS, type KeyAction, type KeyBindings } f
 import { STICK_MODES, type StickMode } from '@f-light/core/input';
 import type { Profile, TouchMode } from '@f-light/core/profile';
 import {
-  FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, OSD_ITEMS, RENDER_SCALES, UNITS,
-  type FlightDataField, type FovView, type GraphicsSettings, type OsdItem, type OsdSettings,
-  type RenderScale, type Units,
+  FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, GRAPHICS_PRESETS, OSD_ITEMS, RENDER_SCALES, UNITS,
+  VIDEO_QUALITIES, presetOf, withPreset, type FlightDataField, type FovView, type GraphicsPreset,
+  type GraphicsSettings, type OsdItem, type OsdSettings, type RenderScale, type Units, type VideoQuality,
 } from '@f-light/core/settings';
 import { languages, signedDegrees, t } from '../i18n';
 import { keyLabel } from './keyHints';
@@ -133,6 +133,16 @@ onBeforeUnmount(() => removeEventListener('keydown', takeKey, true));
       </section>
 
       <section v-else-if="tab === 'graphics'" role="tabpanel">
+        <h2>{{ t.graphics.quality }}</h2>
+        <select
+          :value="presetOf(profile.graphics)" :aria-label="t.graphics.quality"
+          @change="emit('graphics', withPreset(profile.graphics, value($event) as GraphicsPreset, false))"
+        >
+          <option v-for="p in GRAPHICS_PRESETS" :key="p" :value="p">{{ t.graphics.presets[p] }}</option>
+          <option v-if="presetOf(profile.graphics) === 'custom'" value="custom" disabled>{{ t.graphics.presets.custom }}</option>
+        </select>
+        <p class="note">{{ profile.graphics.autoPreset ? t.graphics.qualityAuto : t.graphics.qualityNote }}</p>
+
         <h2>{{ t.graphics.resolution }}</h2>
         <select
           :value="String(profile.graphics.renderScale)" :aria-label="t.graphics.resolution"
@@ -159,6 +169,15 @@ onBeforeUnmount(() => removeEventListener('keydown', takeKey, true));
           {{ t.graphics.antialias }}
         </label>
         <p class="note">{{ t.graphics.antialiasNote }}</p>
+
+        <h2>{{ t.graphics.radioVideo }}</h2>
+        <select
+          :value="profile.graphics.radioVideo" :aria-label="t.graphics.radioVideo"
+          @change="setGraphics({ radioVideo: value($event) as VideoQuality })"
+        >
+          <option v-for="v in VIDEO_QUALITIES" :key="v" :value="v">{{ t.graphics.presets[v] }}</option>
+        </select>
+        <p class="note">{{ t.graphics.radioVideoNote }}</p>
 
         <h2>{{ t.graphics.fov }}</h2>
         <label v-for="v in FOV_VIEWS" :key="v" class="slider">

@@ -15,12 +15,49 @@ export type FovView = typeof FOV_VIEWS[number];
 /** Largest field-of-view change either way, in degrees. */
 export const FOV_RANGE = 20;
 
+/** How sharp and smooth the radio screen's video is; see render/radioScreen.ts. */
+export type VideoQuality = 'low' | 'medium' | 'high';
+export const VIDEO_QUALITIES: VideoQuality[] = ['low', 'medium', 'high'];
+
 export interface GraphicsSettings {
   renderScale: RenderScale;
   antialias: boolean;
   fpsLimit: FpsLimit;
   /** Degrees added to each view's own field of view. */
   fov: Record<FovView, number>;
+  radioVideo: VideoQuality;
+  /**
+   * The game chose the preset (see presetOf) and may lower it if the game runs slowly.
+   * False once the player changes any graphics setting.
+   */
+  autoPreset: boolean;
+}
+
+/**
+ * Graphics presets: the settings that trade looks for speed. The frame-rate limit (battery)
+ * and the field of view (taste) are the player's and are left alone. More settings join
+ * the presets as the graphics grow (shadows, view distance, texture quality).
+ */
+export const GRAPHICS_PRESETS = ['low', 'medium', 'high'] as const;
+export type GraphicsPreset = typeof GRAPHICS_PRESETS[number];
+type PresetValues = Pick<GraphicsSettings, 'renderScale' | 'antialias' | 'radioVideo'>;
+export const PRESETS: Record<GraphicsPreset, PresetValues> = {
+  low: { renderScale: 'auto', antialias: false, radioVideo: 'low' },
+  medium: { renderScale: 'auto', antialias: true, radioVideo: 'medium' },
+  high: { renderScale: 1, antialias: true, radioVideo: 'high' },
+};
+
+/** The preset these settings match, or custom when the player changed any of its values. */
+export function presetOf(g: GraphicsSettings): GraphicsPreset | 'custom' {
+  return GRAPHICS_PRESETS.find((p) => (Object.keys(PRESETS[p]) as (keyof PresetValues)[])
+    .every((k) => PRESETS[p][k] === g[k])) ?? 'custom';
+}
+export const withPreset = (g: GraphicsSettings, preset: GraphicsPreset, autoPreset: boolean): GraphicsSettings =>
+  ({ ...g, ...PRESETS[preset], autoPreset });
+/** The next preset down, or null at the lowest or when the settings are custom. */
+export function lowerPreset(g: GraphicsSettings): GraphicsPreset | null {
+  const i = GRAPHICS_PRESETS.indexOf(presetOf(g) as GraphicsPreset);
+  return i > 0 ? GRAPHICS_PRESETS[i - 1] : null;
 }
 
 export type Units = 'metric' | 'imperial' | 'knots';
@@ -54,8 +91,9 @@ export interface OsdSettings {
   layouts: Record<Orientation, Partial<Record<OsdItem, OsdPlacement>>>;
 }
 
+/** Medium until the web app guesses better for the device; see platform/device.ts. */
 export const defaultGraphics = (): GraphicsSettings => ({
-  renderScale: 'auto', antialias: true, fpsLimit: 0, fov: { cockpit: 0, onboard: 0, chase: 0 },
+  ...PRESETS.medium, fpsLimit: 0, fov: { cockpit: 0, onboard: 0, chase: 0 }, autoPreset: true,
 });
 
 export const defaultOsd = (): OsdSettings => ({
@@ -83,6 +121,9 @@ export function normalizeGraphics(saved: unknown): GraphicsSettings {
     antialias: bool(s.antialias, d.antialias),
     fpsLimit: oneOf(s.fpsLimit, FPS_LIMITS, d.fpsLimit),
     fov: Object.fromEntries(FOV_VIEWS.map((v) => [v, num(fov[v], -FOV_RANGE, FOV_RANGE, 0)])) as Record<FovView, number>,
+    radioVideo: oneOf(s.radioVideo, VIDEO_QUALITIES, d.radioVideo),
+    // Settings saved before presets existed were the player's own: leave them alone.
+    autoPreset: bool(s.autoPreset, saved === undefined),
   };
 }
 

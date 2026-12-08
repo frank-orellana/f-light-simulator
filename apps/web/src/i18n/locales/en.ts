@@ -37,6 +37,13 @@ export const en = {
   },
   controller: 'Controller',
   graphics: {
+    quality: 'Graphics quality',
+    presets: { low: 'Low', medium: 'Medium', high: 'High', custom: 'Custom' },
+    qualityAuto: 'Chosen for this device. It is lowered automatically if the game runs slowly, until you choose one.',
+    qualityNote: 'Sets the options below. Lower is faster and saves battery.',
+    lowered: (preset: string) => `Graphics quality lowered to ${preset} for a smoother frame rate`,
+    radioVideo: 'Radio screen video',
+    radioVideoNote: 'Sharpness and frame rate of the camera video on the radio\'s screen.',
     resolution: 'Render resolution',
     resolutionNote: 'Percent of the screen\'s full resolution. Lower is faster and saves battery; Auto suits most devices.',
     percent: (n: number) => `${n}%`,

@@ -41,6 +41,13 @@ export const es: Messages = {
   },
   controller: 'Mando o radio',
   graphics: {
+    quality: 'Calidad gráfica',
+    presets: { low: 'Baja', medium: 'Media', high: 'Alta', custom: 'Personalizada' },
+    qualityAuto: 'Elegida para este dispositivo. Se baja sola si el juego va lento, hasta que elijas una.',
+    qualityNote: 'Ajusta las opciones de abajo. Más baja es más fluida y ahorra batería.',
+    lowered: (preset: string) => `Calidad gráfica bajada a ${preset} para mayor fluidez`,
+    radioVideo: 'Vídeo de la pantalla de la radio',
+    radioVideoNote: 'Nitidez y fotogramas del vídeo de la cámara en la pantalla de la radio.',
     resolution: 'Resolución de renderizado',
     resolutionNote: 'Porcentaje de la resolución completa de la pantalla. Menos es más rápido y ahorra batería; Auto sirve para la mayoría de dispositivos.',
     percent: (n: number) => `${n} %`,

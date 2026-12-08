@@ -25,6 +25,21 @@ browser and GPU), which the server stores in its own `errors` table. Report erro
 errors (codes `uncaught`, `unhandled_rejection`, `vue`); others in use: `shader_compile`,
 `profile_load`, `profile_save`. See apps/server/README.md for queries and deploying.
 
+## Performance
+
+The game must run on old phones (a 2019 budget phone is the reference). Every view drawn is
+a camera pass, and the radio screen is a second one, so scene cost counts twice.
+- **Fewer draw calls:** merge static meshes that share a material (the runway poles are one
+  mesh); use thin instances for repeated objects (trees, buildings).
+- **Static is frozen:** freeze world matrices of scenery and materials that never change.
+- **No garbage per frame:** reuse vectors and viewports in the render loop.
+- **Before adding detail:** compressed textures (KTX2), level of detail, and a view distance
+  with fog to hide the cut.
+- **Presets:** anything that trades looks for speed joins `PRESETS` in core `settings.ts`
+  (low, medium, high). The first visit guesses from the device (`platform/device.ts`); an
+  automatic preset steps down when the game averages under 40 fps for 20 s (`App.vue`).
+- **Measured:** `performance` telemetry events report the frame rate per device and preset.
+
 ## Seams for later features (not built yet)
 - **Multiplayer:** `Simulation` holds aircraft by id, takes controls per id, has no browser
   dependency. Plan for server-authoritative state sync; do not assume floating-point

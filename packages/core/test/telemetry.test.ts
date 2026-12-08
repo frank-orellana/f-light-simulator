@@ -82,3 +82,18 @@ test('telemetry is on by default and kept from saved profiles', () => {
   assert.equal(migrateProfile({ ...defaultProfile(), telemetry: false }).telemetry, false);
   assert.equal(migrateProfile({ version: 2, controllers: {} }).telemetry, true);
 });
+
+test('accepts frame-rate reports, keeping known fields only', () => {
+  const perf = {
+    type: 'performance', at: 5, seconds: 120, fps: { avg: 55.2, min: 31, max: 61, extra: 1 }, slow: 0.01,
+    preset: 'medium', autoPreset: true, radioScreen: 0.5, width: 720, height: 1280,
+    browser: 'Chrome 140 Android', gpu: 'Mali-G52', cores: 8, memory: 4, userAgent: 'not kept',
+  };
+  const r = validateBatch(batch([perf]));
+  assert.ok(r.ok);
+  const { userAgent: _, ...kept } = perf;
+  assert.deepEqual(r.batch.events[0], { ...kept, fps: { avg: 55.2, min: 31, max: 61 } });
+  assert.equal(validateBatch(batch([{ ...perf, slow: 2 }])).ok, false);
+  assert.equal(validateBatch(batch([{ ...perf, preset: 'ultra' }])).ok, false);
+  assert.equal(validateBatch(batch([{ ...perf, fps: { avg: Infinity, min: 0, max: 0 } }])).ok, false);
+});

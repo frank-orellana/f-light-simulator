@@ -22,6 +22,8 @@ export interface Renderer {
   setAircraft(look: AirplaneLook): void;
   /** The field of view drawn for a view with this change applied, in degrees. */
   fieldOfView(view: FovView, changeDegrees: number): number;
+  /** For performance reports: the GPU's name and the pixels drawn. */
+  info(): { gpu: string; width: number; height: number };
   stop(): void;
 }
 
@@ -67,6 +69,7 @@ export function startRenderer(
     const m = new StandardMaterial(name, scene);
     m.diffuseColor = new Color3(r, g, b);
     m.specularColor = Color3.Black();
+    m.freeze(); // colours never change: skip re-checking the material every frame
     return m;
   };
   const box = (
@@ -180,7 +183,7 @@ export function startRenderer(
     plane.rotationQuaternion!.set(...orientation);
 
     main.update(getView(), dt, graphics.fov);
-    radio.update(getRadioScreen(), canvas, dt, graphics.fov);
+    radio.update(getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
     scene.render();
   });
 
@@ -188,6 +191,7 @@ export function startRenderer(
   window.addEventListener('resize', resize);
   return {
     setAircraft,
+    info: () => ({ gpu: engine.getGlInfo().renderer, width: engine.getRenderWidth(), height: engine.getRenderHeight() }),
     fieldOfView: (view, changeDegrees) => fieldOfView(current, view, changeDegrees) * (180 / Math.PI),
     stop() {
       window.removeEventListener('resize', resize);

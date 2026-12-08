@@ -11,23 +11,27 @@ import { Viewport } from '@babylonjs/core/Maths/math.viewport';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { AirplaneLook } from '@f-light/core/aircraft';
-import type { FovView } from '@f-light/core/settings';
+import type { FovView, VideoQuality } from '@f-light/core/settings';
 import { createCameraRig, type CameraRig } from './cameras';
 
 /**
- * Video width in pixels: this fraction of the screen's physical pixels, in steps of STEP and
- * at most MAX. Lower than the screen's: it is a video link, and it is cheaper to draw.
+ * Per quality: sharpness, the video's width as a fraction of the screen's physical pixels
+ * (lower than the screen's: it is a video link, and cheaper); max, its largest width; every,
+ * drawn every this many frames (2 is 30 fps on a 60 Hz display).
  */
-const SHARPNESS = 0.6;
+const QUALITY: Record<VideoQuality, { sharpness: number; max: number; every: number }> = {
+  low: { sharpness: 0.4, max: 256, every: 3 },
+  medium: { sharpness: 0.6, max: 384, every: 2 },
+  high: { sharpness: 0.8, max: 512, every: 1 },
+};
+/** Widths change in steps, so dragging the screen does not resize the video every pixel. */
 const STEP = 32;
-const MAX = 384;
 /** Video pixels for a screen box: 16:9 like the screen. */
-function videoSize(cssWidth: number) {
-  const width = Math.min(MAX, Math.max(STEP, Math.round((cssWidth * devicePixelRatio * SHARPNESS) / STEP) * STEP));
+function videoSize(cssWidth: number, quality: VideoQuality) {
+  const { sharpness, max } = QUALITY[quality];
+  const width = Math.min(max, Math.max(STEP, Math.round((cssWidth * devicePixelRatio * sharpness) / STEP) * STEP));
   return { width, height: Math.round((width * 9) / 16) };
 }
-/** The video is drawn every this many frames: 2 is 30 fps on a 60 Hz display. */
-const EVERY = 2;
 /** The only layer the display camera sees: the video, never the scene's meshes. */
 const SCREEN_LAYER = 0x20000000;
 
@@ -36,7 +40,10 @@ export interface RadioScreen {
    * Called every frame before the scene is drawn: aims the onboard camera and places the
    * video over the element's box, or turns it all off when there is no element.
    */
-  update(screen: HTMLElement | null, canvas: HTMLCanvasElement, dt: number, fov: Record<FovView, number>): void;
+  update(
+    screen: HTMLElement | null, canvas: HTMLCanvasElement, dt: number,
+    fov: Record<FovView, number>, quality: VideoQuality,
+  ): void;
 }
 
 export function createRadioScreen(
@@ -45,13 +52,12 @@ export function createRadioScreen(
   const rig = createCameraRig(scene, plane, look, 'radio');
 
   // The onboard view, drawn into a texture.
-  const video = new RenderTargetTexture('radioVideo', videoSize(0), scene);
+  const video = new RenderTargetTexture('radioVideo', videoSize(0, 'low'), scene);
   video.activeCamera = rig.camera;
   // Every mesh its camera's layer mask allows. Without a list it would reuse the meshes the
   // scene picked for another camera (the display camera's: none).
   video.renderListPredicate = () => true;
   video.forceLayerMaskCheck = true;
-  video.refreshRate = EVERY;
 
   // A square showing the texture, far below the ground, and an orthographic camera that sees
   // only it, drawn inside the screen's box. Not a Babylon Layer: its shader fails to compile
@@ -76,6 +82,7 @@ export function createRadioScreen(
   display.minZ = 0.5;
   display.maxZ = 1.5;
   display.layerMask = SCREEN_LAYER;
+  display.viewport = new Viewport(0, 0, 1, 1); // moved every frame, not replaced: no garbage
 
   let on = false;
   function turn(value: boolean) {
@@ -88,21 +95,24 @@ export function createRadioScreen(
     scene.activeCamera = main.camera; // drawing with several cameras leaves another one active
   }
 
-  function update(screen: HTMLElement | null, canvas: HTMLCanvasElement, dt: number, fov: Record<FovView, number>) {
+  function update(
+    screen: HTMLElement | null, canvas: HTMLCanvasElement, dt: number,
+    fov: Record<FovView, number>, quality: VideoQuality,
+  ) {
     const box = screen?.getBoundingClientRect();
     const area = canvas.getBoundingClientRect();
     turn(!!box && box.width > 0 && box.height > 0);
     if (!on || !box) return;
-    const size = videoSize(box.width);
-    if (size.width !== video.getSize().width) video.resize(size); // steps: not on every pixel of a drag
+    const size = videoSize(box.width, quality);
+    if (size.width !== video.getSize().width) video.resize(size);
+    video.refreshRate = QUALITY[quality].every;
     rig.update('onboard', dt, fov);
     // Viewports are fractions of the canvas, measured from its bottom-left corner.
-    display.viewport = new Viewport(
-      (box.left - area.left) / area.width,
-      (area.bottom - box.bottom) / area.height,
-      box.width / area.width,
-      box.height / area.height,
-    );
+    const v = display.viewport;
+    v.x = (box.left - area.left) / area.width;
+    v.y = (area.bottom - box.bottom) / area.height;
+    v.width = box.width / area.width;
+    v.height = box.height / area.height;
   }
 
   return { update };

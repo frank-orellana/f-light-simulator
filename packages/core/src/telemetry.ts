@@ -2,6 +2,7 @@
 import { FLIGHT_MODES, type FlightMode } from './aircraft.ts';
 import { isInputName, isStickMode, type InputName, type Mapping, type StickMode } from './input.ts';
 import { CONTROLLER_TYPES, type ControllerType } from './profile.ts';
+import { GRAPHICS_PRESETS, type GraphicsPreset } from './settings.ts';
 
 export const TELEMETRY_VERSION = 1;
 export const LIMITS = { events: 50, name: 40, id: 200, text: 64, message: 500, bytes: 32 * 1024 };
@@ -26,6 +27,16 @@ export type TelemetryEvent =
   | {
     type: 'session_start'; at: number;
     aircraft: string; mode: FlightMode; locale: string; touch: boolean;
+  }
+  | {
+    // Frame rate over a stretch of flying (pauses excluded), measured in 1-second windows:
+    // fps.min and fps.max are the slowest and fastest windows. slow: share of frames over
+    // 50 ms (stutter). radioScreen: share of the time the radio screen was drawn.
+    // width and height: pixels drawn. Device details are coarse: no user agent.
+    type: 'performance'; at: number; seconds: number;
+    fps: { avg: number; min: number; max: number }; slow: number;
+    preset: GraphicsPreset | 'custom'; autoPreset: boolean; radioScreen: number;
+    width: number; height: number; browser?: string; gpu?: string; cores?: number; memory?: number;
   }
   | {
     // code is a stable id (e.g. shader_compile); source says where (e.g. the shader name).
@@ -60,6 +71,9 @@ const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !
 const str = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
 const optStr = (v: unknown, max: number) => v === undefined || str(v, max);
 const hex4 = (v: unknown) => v === undefined || (typeof v === 'string' && /^[0-9a-f]{4}$/.test(v));
+const num = (v: unknown, min: number, max: number): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
+const optNum = (v: unknown, min: number, max: number) => v === undefined || num(v, min, max);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function validLayout(v: unknown): boolean {
@@ -84,6 +98,17 @@ function validEvent(e: unknown): e is TelemetryEvent {
     case 'session_start':
       return str(e.aircraft, LIMITS.text) && FLIGHT_MODES.includes(e.mode as FlightMode)
         && str(e.locale, LIMITS.text) && typeof e.touch === 'boolean';
+    case 'performance': {
+      const fps = e.fps as Obj;
+      return num(e.seconds, 1, 3600) && isObj(fps)
+        && num(fps.avg, 0, 1000) && num(fps.min, 0, 1000) && num(fps.max, 0, 1000)
+        && num(e.slow, 0, 1) && num(e.radioScreen, 0, 1)
+        && (e.preset === 'custom' || GRAPHICS_PRESETS.includes(e.preset as GraphicsPreset))
+        && typeof e.autoPreset === 'boolean'
+        && num(e.width, 1, 16384) && num(e.height, 1, 16384)
+        && optStr(e.browser, LIMITS.text) && optStr(e.gpu, LIMITS.id)
+        && optNum(e.cores, 1, 1024) && optNum(e.memory, 0, 1024);
+    }
     case 'error':
       return ERROR_LEVELS.includes(e.level as ErrorLevel) && str(e.code, LIMITS.text)
         && str(e.message, LIMITS.message) && optStr(e.source, LIMITS.text)
@@ -117,12 +142,17 @@ const FIELDS: Record<TelemetryEvent['type'], string[]> = {
   controller_seen: ['type', 'at', 'key', 'id', 'vendorId', 'productId', 'detectedType', 'relay'],
   controller_saved: ['type', 'at', 'key', 'controllerType', 'name', 'layout', 'stickMode'],
   session_start: ['type', 'at', 'aircraft', 'mode', 'locale', 'touch'],
+  performance: [
+    'type', 'at', 'seconds', 'fps', 'slow', 'preset', 'autoPreset', 'radioScreen',
+    'width', 'height', 'browser', 'gpu', 'cores', 'memory',
+  ],
   error: ['type', 'at', 'level', 'code', 'message', 'source', 'browser', 'gpu'],
 };
 function pickKnown(e: TelemetryEvent): TelemetryEvent {
   const src = e as unknown as Obj;
   const out: Obj = {};
   for (const k of FIELDS[e.type]) if (src[k] !== undefined) out[k] = src[k];
+  if (e.type === 'performance') out.fps = { avg: e.fps.avg, min: e.fps.min, max: e.fps.max };
   if (e.type === 'controller_saved' && e.layout) {
     out.layout = Object.fromEntries(Object.entries(e.layout)
       .map(([k, b]) => [k, { channel: b!.channel, sign: b!.sign }]));

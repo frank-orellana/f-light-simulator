@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
-import { defaultGraphics, defaultOsd, normalizeGraphics, normalizeOsd, FOV_RANGE } from '../src/settings.ts';
+import {
+  defaultGraphics, defaultOsd, lowerPreset, normalizeGraphics, normalizeOsd, presetOf, withPreset, FOV_RANGE,
+} from '../src/settings.ts';
 
 test('profiles saved before graphics and OSD settings get the defaults', () => {
   const p = migrateProfile({ version: 2, updatedAt: 1, language: 'es', touch: 'on', controllers: {} });
@@ -11,7 +13,10 @@ test('profiles saved before graphics and OSD settings get the defaults', () => {
 });
 
 test('valid settings are kept', () => {
-  const graphics = { renderScale: 0.5, antialias: false, fpsLimit: 30, fov: { cockpit: -5, onboard: 10, chase: 0 } };
+  const graphics = {
+    renderScale: 0.5, antialias: false, fpsLimit: 30, fov: { cockpit: -5, onboard: 10, chase: 0 },
+    radioVideo: 'high', autoPreset: false,
+  };
   const osd = {
     units: 'knots',
     opacity: 0.2,
@@ -26,7 +31,7 @@ test('valid settings are kept', () => {
 
 test('invalid or partial settings fall back field by field', () => {
   const g = normalizeGraphics({ renderScale: 2, antialias: 'yes', fpsLimit: 45, fov: { cockpit: 99, onboard: 'x' } });
-  assert.deepEqual(g, { ...defaultGraphics(), fov: { cockpit: FOV_RANGE, onboard: 0, chase: 0 } });
+  assert.deepEqual(g, { ...defaultGraphics(), fov: { cockpit: FOV_RANGE, onboard: 0, chase: 0 }, autoPreset: false });
 
   const o = normalizeOsd({
     units: 'furlongs', show: { attitude: true, radar: true },
@@ -46,4 +51,19 @@ test('the on-screen sticks are shown unless turned off; they left the OSD', () =
   const osd = normalizeOsd({ show: { sticks: true }, layouts: { landscape: { sticks: { x: 0, y: 0 } } } });
   assert.equal('sticks' in osd.show, false);
   assert.deepEqual(osd.layouts.landscape, {});
+});
+
+test('graphics presets are read from the values, and only an automatic one is lowered', () => {
+  const g = defaultGraphics();
+  assert.equal(presetOf(g), 'medium');
+  assert.equal(g.autoPreset, true);
+  assert.equal(presetOf({ ...g, antialias: false, radioVideo: 'low' }), 'low');
+  assert.equal(presetOf({ ...g, antialias: false }), 'custom');
+  assert.equal(presetOf({ ...g, renderScale: 0.5 }), 'custom');
+  assert.equal(lowerPreset(withPreset(g, 'high', true)), 'medium');
+  assert.equal(lowerPreset(withPreset(g, 'low', true)), null);
+  assert.equal(lowerPreset({ ...g, renderScale: 0.5 }), null);
+  // The player's own settings from before presets are never changed automatically.
+  assert.equal(normalizeGraphics({ renderScale: 1 }).autoPreset, false);
+  assert.equal(normalizeGraphics(undefined).autoPreset, true);
 });

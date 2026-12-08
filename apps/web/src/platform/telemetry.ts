@@ -109,7 +109,7 @@ export function track(event: NewEvent) {
 }
 
 /** Coarse browser and OS, e.g. "Firefox 146 Android". The full user agent is never sent. */
-function browserSummary() {
+export function browserSummary() {
   const ua = navigator.userAgent;
   const browsers: [RegExp, string][] = [
     [/Edg\/(\d+)/, 'Edge'], [/OPR\/(\d+)/, 'Opera'], [/(?:Firefox|FxiOS)\/(\d+)/, 'Firefox'],
