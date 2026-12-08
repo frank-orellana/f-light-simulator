@@ -4,8 +4,12 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import type { AssetContainer } from '@babylonjs/core/assetContainer';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import { TEST_FIELD } from '@f-light/core/map';
 import type { AircraftState } from '@f-light/core/flightModel';
@@ -15,6 +19,9 @@ import { buildField } from './field';
 import { createRadioScreen } from './radioScreen';
 
 export { VIEWS, nextView, type View } from './cameras';
+
+// glTF and the other formats, each fetched only when a file of its kind loads.
+registerBuiltInLoaders();
 
 /** A shader that failed to compile, with what is needed to debug it. */
 export interface ShaderFailure { shader: string; errors: string; gpu: string }
@@ -108,13 +115,37 @@ export function startRenderer(
     const body = paint('fuselage', ...look.fuselage);
     const wing = paint('wing', ...look.wing);
     const trim = paint('trim', ...look.trim);
-    box('fuselage', [0.14, 0.14, l], [0, 0, 0], body, plane);
-    box('wing', [span, 0.03, chord], [0, wingY, 0.08 * l], wing, plane);
-    box('tailplane', [span * 0.36, 0.02, chord * 0.6], [0, 0.02, -0.46 * l], trim, plane);
-    box('fin', [0.02, 0.22, chord * 0.6], [0, 0.13, -0.46 * l], trim, plane);
-    box('gear', [0.3, 0.12, 0.05], [0, -0.12, 0.15 * l], dark, plane);
+    const boxes = [
+      box('fuselage', [0.14, 0.14, l], [0, 0, 0], body, plane),
+      box('wing', [span, 0.03, chord], [0, wingY, 0.08 * l], wing, plane),
+      box('tailplane', [span * 0.36, 0.02, chord * 0.6], [0, 0.02, -0.46 * l], trim, plane),
+      box('fin', [0.02, 0.22, chord * 0.6], [0, 0.13, -0.46 * l], trim, plane),
+      box('gear', [0.3, 0.12, 0.05], [0, -0.12, 0.15 * l], dark, plane),
+    ];
     cockpit = buildCockpit(look.cockpit.width);
     cockpit.position.set(...look.cockpit.eye);
+    if (look.model) void loadModel(look.model, ++loads, boxes);
+  }
+
+  /** Swaps the boxes for the aircraft's 3D model once it has loaded; keeps them if it fails. */
+  let loads = 0;
+  async function loadModel(name: string, load: number, boxes: Mesh[]) {
+    let model: AssetContainer;
+    try {
+      model = await LoadAssetContainerAsync(`models/${name}.glb` /* public/, next to index.html */, scene);
+    } catch (e) {
+      console.warn(`model ${name}:`, e);
+      return;
+    }
+    if (load !== loads) return model.dispose(); // another aircraft was picked meanwhile
+    model.addAllToScene();
+    // The loader's root node turns glTF's right-handed axes into the scene's.
+    for (const node of model.rootNodes) node.parent = plane;
+    for (const material of model.materials) material.freeze();
+    for (const mesh of boxes) {
+      if (!shared.has(mesh.material as StandardMaterial)) mesh.material?.dispose();
+      mesh.dispose();
+    }
   }
 
   /**

@@ -6,7 +6,8 @@
     "dev": "pnpm --parallel --filter @f-light/web --filter @f-light/server dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
-    "db:pull": "pnpm --filter @f-light/server db:pull"
+    "db:pull": "pnpm --filter @f-light/server db:pull",
+    "models": "node tools/models/build.ts"
   },
   "engines": {
     "node": ">=22.18"

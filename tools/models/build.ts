@@ -1,0 +1,50 @@
+// Builds the aircraft models with Blender, from the same specs the physics uses.
+//
+//   node tools/models/build.ts [aircraft id] [--previews <dir>]
+//
+// Writes apps/web/public/models/<id>.glb (high detail) and <id>-low.glb. Set BLENDER to
+// Blender's executable if it is not on the PATH or in its default Windows folder.
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { AIRCRAFT } from '../../packages/core/src/aircraft.ts';
+
+const root = new URL('../../', import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
+const args = process.argv.slice(2);
+const previews = args.includes('--previews') ? args[args.indexOf('--previews') + 1] : undefined;
+const ids = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--previews');
+
+function blender() {
+  if (process.env.BLENDER) return process.env.BLENDER;
+  const base = 'C:/Program Files/Blender Foundation';
+  if (existsSync(base)) {
+    for (const v of ['5.3', '5.2', '5.1', '5.0', '4.5', '4.4', '4.3', '4.2']) {
+      const exe = `${base}/Blender ${v}/blender.exe`;
+      if (existsSync(exe)) return exe;
+    }
+  }
+  return 'blender';
+}
+
+const temp = mkdtempSync(join(tmpdir(), 'f-light-models-'));
+for (const aircraft of AIRCRAFT) {
+  const flight = aircraft.flight;
+  if (!flight || (ids.length && !ids.includes(aircraft.id))) continue;
+  for (const detail of ['high', 'low'] as const) {
+    const specFile = join(temp, `${aircraft.id}-${detail}.json`);
+    writeFileSync(specFile, JSON.stringify({ spec: flight.spec, look: flight.look, detail }));
+    const out = join(root, 'apps/web/public/models', `${aircraft.id}${detail === 'low' ? '-low' : ''}.glb`);
+    const run = spawnSync(blender(), [
+      '--background', '--factory-startup', '--python', join(root, 'tools/models/airplane.py'), '--',
+      specFile, out, ...(previews ? [join(previews, aircraft.id)] : []),
+    ], { encoding: 'utf8' });
+    const log = `${run.stdout}${run.stderr}`;
+    const line = log.split('\n').find((l) => l.startsWith('MODEL'));
+    if (run.status !== 0 || !line) {
+      console.error(log);
+      process.exit(1);
+    }
+    console.log(line);
+  }
+}

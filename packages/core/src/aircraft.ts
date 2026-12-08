@@ -14,6 +14,11 @@ export type Vec3 = [x: number, y: number, z: number];
 
 /** Box-model proportions for the renderer, in metres. wingY > 0 is a high wing. */
 export interface AirplaneLook {
+  /**
+   * The 3D model's name: models/<name>.glb, built by tools/models from the flight spec. The
+   * boxes stand in while it loads, or when there is none.
+   */
+  model?: string;
   span: number;
   length: number;
   chord: number;
@@ -98,6 +103,7 @@ export const AIRCRAFT: AircraftSpec[] = [
     flight: {
       model: 'airplane', spec: CADET,
       look: {
+        model: 'cadet',
         span: 1.4, length: 1, chord: 0.24, wingY: 0.09,
         fuselage: [0.95, 0.95, 0.95], wing: [0.85, 0.1, 0.1], trim: [0.85, 0.1, 0.1],
         // High wing: the pilot sits inside the fuselage, under the wing.
