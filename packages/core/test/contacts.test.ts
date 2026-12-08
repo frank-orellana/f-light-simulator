@@ -1,17 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SimpleTrainer } from '../src/flightModel.ts';
+import { ComponentAirplane } from '../src/airplane.ts';
+import { CADET } from '../src/aircraft.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { TEST_FIELD } from '../src/map.ts';
 import { fromAxisAngle, rotate } from '../src/math.ts';
 import { fieldWorld, FLAT_WORLD, type World } from '../src/world.ts';
 
-const run = (m: SimpleTrainer, c: Partial<Controls>, seconds: number, world: World = FLAT_WORLD) => {
+const run = (m: ComponentAirplane, c: Partial<Controls>, seconds: number, world: World = FLAT_WORLD) => {
   for (let i = 0; i < seconds * 240; i++) m.step({ ...NEUTRAL, ...c }, 1 / 240, world);
 };
 /** Gliding down onto flat ground at 12 m/s, from 0.5 m, with this bank (rad) and sink rate. */
 function landing(bank: number, sink: number) {
-  const m = new SimpleTrainer();
+  const m = new ComponentAirplane(CADET);
   Object.assign(m.state, {
     position: [0, 0.5, 0], velocity: [0, -sink, 12], onGround: false,
     orientation: fromAxisAngle([0, 0, 1], bank),
@@ -20,7 +21,7 @@ function landing(bank: number, sink: number) {
 }
 
 test('parked on its wheels: settled, no bounce, no creep', () => {
-  const m = new SimpleTrainer();
+  const m = new ComponentAirplane(CADET);
   const start = [...m.state.position];
   run(m, {}, 3);
   assert.ok(m.state.onGround && !m.state.crashed);
@@ -41,7 +42,7 @@ test('a gentle landing rolls out; a steep bank or a hard one crashes', () => {
 });
 
 test('upside down on the ground is a crash', () => {
-  const m = new SimpleTrainer();
+  const m = new ComponentAirplane(CADET);
   Object.assign(m.state, { position: [0, 1, 0], orientation: fromAxisAngle([0, 0, 1], Math.PI), onGround: false });
   run(m, {}, 2);
   assert.ok(m.state.crashed);
@@ -49,7 +50,7 @@ test('upside down on the ground is a crash', () => {
 
 test('the nose wheel steers with the rudder, both ways', () => {
   for (const sign of [1, -1]) {
-    const m = new SimpleTrainer();
+    const m = new ComponentAirplane(CADET);
     run(m, { throttle: 0.3, yaw: sign }, 3);
     const heading = rotate(m.state.orientation, [0, 0, 1]);
     assert.ok(m.state.onGround && !m.state.crashed);
@@ -62,7 +63,7 @@ test('hills are solid: flying into one is a crash', () => {
   const x = 1000; // inside the hills, behind the perimeter
   assert.ok(world.heightAt(x, 0) > 20);
   assert.notDeepEqual(world.normalAt(x, 0), [0, 1, 0]);
-  const m = new SimpleTrainer();
+  const m = new ComponentAirplane(CADET);
   // 300 m before the hill, nose towards it (+x), slightly down.
   Object.assign(m.state, {
     position: [x - 300, world.heightAt(x, 0) + 5, 0], velocity: [20, 0, 0], onGround: false,

@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { detectBinding, isCentred, readCentred, readControls, readThrottle, updateRanges } from '../src/input.ts';
-import { SimpleTrainer, type FlightModel } from '../src/flightModel.ts';
+import type { FlightModel } from '../src/flightModel.ts';
+import { ComponentAirplane } from '../src/airplane.ts';
 import { rotate } from '../src/math.ts';
 import { Simulation } from '../src/simulation.ts';
 import { FLAT_WORLD } from '../src/world.ts';
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
-import { AIRCRAFT, AVAILABLE_MODES, createFlightModel, FLIGHT_MODES, isFlyable } from '../src/aircraft.ts';
+import { AIRCRAFT, AVAILABLE_MODES, CADET, createFlightModel, FLIGHT_MODES, isFlyable } from '../src/aircraft.ts';
 import { describeController, parseGamepadId } from '../src/controllerInfo.ts';
 
 const idle = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
@@ -14,7 +15,7 @@ const run = (m: FlightModel, c: Partial<typeof idle>, seconds: number) => {
   for (let i = 0; i < seconds * 240; i++) m.step({ ...idle, ...c }, 1 / 240, FLAT_WORLD);
 };
 const airborne = () => {
-  const m = new SimpleTrainer();
+  const m = new ComponentAirplane(CADET);
   m.state.position = [0, 60, 0];
   m.state.velocity = [0, 0, 14];
   m.state.onGround = false;
@@ -43,14 +44,14 @@ test('throttle runs 0..1 without a centre, either way round', () => {
 });
 
 test('stays parked at idle', () => {
-  const m = new SimpleTrainer();
+  const m = new ComponentAirplane(CADET);
   run(m, {}, 5);
   assert.ok(m.state.onGround && !m.state.crashed);
   assert.ok(Math.hypot(m.state.position[0], m.state.position[2]) < 0.01);
 });
 
 test('takes off with throttle and a little up elevator', () => {
-  const m = new SimpleTrainer();
+  const m = new ComponentAirplane(CADET);
   run(m, { throttle: 1 }, 3);
   run(m, { throttle: 1, pitch: 0.2 }, 3);
   assert.ok(!m.state.crashed);
@@ -90,7 +91,7 @@ test('a stick resting at one end is rejected', () => {
 
 test('simulation reports takeoff to listeners', () => {
   const sim = new Simulation();
-  sim.add('a', new SimpleTrainer());
+  sim.add('a', new ComponentAirplane(CADET));
   const events: string[] = [];
   sim.on((e) => events.push(e.type));
   for (let i = 0; i < 60; i++) sim.advance(0.1, () => ({ ...idle, throttle: 1, pitch: i > 30 ? 0.2 : 0 }));

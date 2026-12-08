@@ -98,6 +98,76 @@
       "start": { "height": 15, "speed": 15 },
       "inputs": [{ "seconds": 5, "throttle": 0.5, "pitch": -0.6 }],
       "expect": { "crashed": true }
+    },
+    {
+      "name": "Kestrel parked at idle: settled, not moving",
+      "aircraft": "kestrel",
+      "start": "parked",
+      "inputs": [{ "seconds": 3 }],
+      "expect": { "onGround": true, "crashed": false, "speed": [0, 0.01] }
+    },
+    {
+      "name": "Kestrel full throttle: about 18 N from its 12x6 prop on 4S",
+      "aircraft": "kestrel",
+      "start": "parked",
+      "inputs": [{ "seconds": 1, "throttle": 1 }],
+      "expect": { "rpm": [7800, 9200], "thrust": [15, 21] }
+    },
+    {
+      "name": "Kestrel full throttle lifts off hands-free within 6 s",
+      "aircraft": "kestrel",
+      "start": "parked",
+      "inputs": [{ "seconds": 6, "throttle": 1 }],
+      "expect": { "onGround": false, "crashed": false, "height": [0.5, 30] }
+    },
+    {
+      "name": "Kestrel hands off at 60% throttle: level at about 45 km/h",
+      "aircraft": "kestrel",
+      "start": { "height": 300, "speed": 13 },
+      "inputs": [{ "seconds": 20, "throttle": 0.6 }],
+      "expect": { "speed": [11, 14], "climb": [-0.7, 0.7], "bank": [-10, 10] }
+    },
+    {
+      "name": "Kestrel power-off glide",
+      "aircraft": "kestrel",
+      "start": { "height": 300, "speed": 13 },
+      "inputs": [{ "seconds": 20 }],
+      "expect": { "glideRatio": [5, 10], "speed": [11, 15] }
+    },
+    {
+      "name": "Kestrel slow stall: heavier wing loading, a little faster than the Cadet",
+      "aircraft": "kestrel",
+      "start": { "height": 300, "speed": 13 },
+      "inputs": [{ "seconds": 15, "pitch": [0, 1] }, { "seconds": 5, "pitch": 1 }],
+      "expect": { "minFlyingSpeed": [7.6, 9.2], "crashed": false }
+    },
+    {
+      "name": "Kestrel rolls slower than the Cadet",
+      "aircraft": "kestrel",
+      "start": { "height": 300, "speed": 13 },
+      "inputs": [{ "seconds": 0.6, "throttle": 0.6, "roll": 1 }],
+      "expect": { "rollRate": [110, 160] }
+    },
+    {
+      "name": "Kestrel full left aileron mirrors it",
+      "aircraft": "kestrel",
+      "start": { "height": 300, "speed": 13 },
+      "inputs": [{ "seconds": 0.6, "throttle": 0.6, "roll": -1 }],
+      "expect": { "rollRate": [-160, -110] }
+    },
+    {
+      "name": "Kestrel: a gentle bank does not tighten into a spiral dive, hands off",
+      "aircraft": "kestrel",
+      "start": { "height": 300, "speed": 13 },
+      "inputs": [{ "seconds": 0.3, "throttle": 0.6, "roll": 0.3 }, { "seconds": 30, "throttle": 0.6 }],
+      "expect": { "bank": [-10, 20], "speed": [10, 16] }
+    },
+    {
+      "name": "Kestrel: a hands-off power-off approach lands without damage",
+      "aircraft": "kestrel",
+      "start": { "height": 15, "speed": 13 },
+      "inputs": [{ "seconds": 15 }],
+      "expect": { "onGround": true, "crashed": false }
     }
   ]
 }

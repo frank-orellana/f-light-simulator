@@ -1,5 +1,5 @@
 import { ComponentAirplane, type AirplaneSpec } from './airplane.ts';
-import { SimpleTrainer, type FlightModel, type TrainerParams } from './flightModel.ts';
+import type { FlightModel } from './flightModel.ts';
 
 export type AircraftCategory = 'airplane' | 'helicopter' | 'drone';
 export const AIRCRAFT_CATEGORIES: AircraftCategory[] = ['airplane', 'helicopter', 'drone'];
@@ -33,12 +33,10 @@ export interface AirplaneLook {
 }
 
 /** Which flight model an aircraft uses, with its data. */
-export type FlightSpec =
-  | { model: 'airplane'; spec: AirplaneSpec }
-  | { model: 'trainer'; params: TrainerParams }; // placeholder, until step 4 of FLIGHT_MODEL.md
+export type FlightSpec = { model: 'airplane'; spec: AirplaneSpec };
 
 export function createFlightModel(flight: FlightSpec): FlightModel {
-  return flight.model === 'airplane' ? new ComponentAirplane(flight.spec) : new SimpleTrainer(flight.params);
+  return new ComponentAirplane(flight.spec);
 }
 
 /** Cadet 140: a high-wing trainer with a flat-bottom wing and a little dihedral. */
@@ -63,6 +61,25 @@ export const CADET: AirplaneSpec = {
   },
   battery: { cells: 3 },
   gearHeight: 0.18,
+};
+
+/** Kestrel 160: a heavier low-wing trainer, semi-symmetric wing, 4S power. */
+export const KESTREL: AirplaneSpec = {
+  mass: 2.2,
+  wing: {
+    span: 1.6, chord: 0.27, at: [0, -0.05, 0], dihedral: 0.15, airfoil: 'semiSymmetric',
+    aileron: { chord: 0.25, throw: 0.3 },
+  },
+  stabiliser: { span: 0.6, chord: 0.16, at: [0, 0.02, -0.7], incidence: -0.02, elevator: { chord: 0.4, throw: 0.3 } },
+  fin: { height: 0.25, chord: 0.16, at: [0, 0.07, -0.7], rudder: { chord: 0.45, throw: 0.45 } },
+  body: { length: 1.15, width: 0.15, height: 0.16 },
+  motor: {
+    kv: 600, resistance: 0.06, at: [0, 0, 0.58], prop: { diameter: 0.305, pitch: 0.152 },
+    downThrust: 0.06, rightThrust: 0.012,
+  },
+  battery: { cells: 4 },
+  gearHeight: 0.2,
+  mixer: { differential: 0.3 },
 };
 
 /** A catalogue entry. Names and descriptions live in the locales under `aircraft.<id>`. */
@@ -93,12 +110,7 @@ export const AIRCRAFT: AircraftSpec[] = [
   {
     id: 'kestrel', category: 'airplane', span: 1.6, mass: 2.2,
     flight: {
-      // Heavier low-wing trainer: slower rates, more wing, a little more stall margin.
-      model: 'trainer',
-      params: {
-        mass: 2.2, span: 1.6, length: 1.15, wingY: -0.05, wingArea: 0.42, maxThrust: 17, topSpeed: 32,
-        gearHeight: 0.2, stall: 0.28, rollRate: 2.8, pitchRate: 2.2, yawRate: 1,
-      },
+      model: 'airplane', spec: KESTREL,
       look: {
         span: 1.6, length: 1.15, chord: 0.27, wingY: -0.05,
         fuselage: [0.15, 0.3, 0.7], wing: [0.95, 0.8, 0.15], trim: [0.15, 0.3, 0.7],

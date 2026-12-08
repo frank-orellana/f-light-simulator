@@ -1,6 +1,6 @@
 # Flight model design: component model
 
-Status: steps 1 to 3 done (see "Steps"). It replaces the placeholder `SimpleTrainer` (core `flightModel.ts`) for RC
+Status: steps 1 to 4 done (see "Steps"). It replaced the placeholder `SimpleTrainer` for RC
 airplanes first, then drones and helicopters. JSBSim may join later for full-size aircraft
 behind the same interface (see "Other models" below).
 
@@ -125,6 +125,11 @@ Aircraft data says how controls reach the parts:
 - elevons, V-tail and flaperons;
 - aileron differential, flaps from aux, throttle curve.
 
+Done (core `mixer.ts`, `AirplaneSpec.mixer`): the normal setup, aileron differential,
+flaperons from the flaps lever, throttle curve, and V-tail (with `stabiliser.dihedral` and no
+fin). Elevons wait for a flying wing, which needs sweep in the geometry. Flaps as their own
+surfaces come with an aircraft that has them.
+
 Rates, expo and dead zone belong to the **input** layer instead, as on a real radio
 (TODO). They apply to every model. The mixer is the airframe; the input layer is the
 transmitter.
@@ -208,8 +213,13 @@ Each step ends with something flyable and tested.
    cruises at about 55%, as real electric trainers do. Its battery has no capacity yet, so it
    never runs down (sag only). Not modelled: P-factor; glow and gas engines. Knife edge and
    hover cases wait for a 3D plane, the Cadet can do neither.
-4. **Mixer and second aircraft:** the Kestrel 160 from its spec. Tune both by feel. Remove
-   `SimpleTrainer`.
+4. ~~**Mixer and second aircraft.**~~ Done: core `mixer.ts`; the Kestrel 160 as `KESTREL` in
+   `aircraft.ts` (low wing, semi-symmetric airfoil, 4S with a 12x6 prop, 30% aileron
+   differential); `SimpleTrainer` removed. The Kestrel cruises at about 60% throttle, stalls
+   near 8.3 m/s and rolls at about 130°/s against the Cadet's 180°/s. It needs 3.4° of down
+   thrust, or a hands-off full-power takeoff climbs into a stall. Also fixed: the battery's
+   sag swung between full and no current when the pack's resistance matched the motor's
+   (now solved together).
 5. **Wind:** steady wind and gusts in `World.air`, a setting for it, and slope lift later.
 6. **Quad,** then **helicopter,** on the same base.
 
@@ -219,7 +229,9 @@ Each step ends with something flyable and tested.
 - Panels per wing half: 4 for now. Compare spin behaviour against cost.
 - The Cadet needs 7° of dihedral to hold a bank hands-off, against about 4° on real
   trainers: the model has no high-wing effect (sideslip rolling the plane through the
-  fuselage). Add it if other high-wing planes need the same trick.
+  fuselage). Add it if other high-wing planes need the same trick. The low-wing Kestrel uses
+  8.6°, against about 5° on real low-wing trainers, so the model may be short of roll
+  stability in general, not only of the high-wing effect.
 - Where airfoil presets and real prop data come from. The UIUC propeller database: check its
   terms before using its numbers.
 - References: Beard & McLain, *Small Unmanned Aircraft* (small-aircraft coefficients, stall

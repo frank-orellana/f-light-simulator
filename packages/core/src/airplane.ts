@@ -10,6 +10,7 @@ import type { Controls } from './input.ts';
 import {
   addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3,
 } from './math.ts';
+import { mix, surfaces, type MixerSpec, type SurfaceName } from './mixer.ts';
 import { ElectricPower, type BatterySpec, type MotorSpec, type PropSpec } from './propulsion.ts';
 import { airplaneInertia, integrate, type Body } from './rigidBody.ts';
 import type { World } from './world.ts';
@@ -39,9 +40,10 @@ export interface SurfaceSpec {
 export interface AirplaneSpec {
   mass: number;
   wing: SurfaceSpec & { dihedral?: number; aileron: ControlSurface };
-  stabiliser: SurfaceSpec & { elevator: ControlSurface };
-  /** at: quarter-chord point at the fin's base. */
-  fin: { height: number; chord: number; at: Vec3; rudder: ControlSurface };
+  /** dihedral: a V-tail's angle from flat, rad; then the elevator is the ruddervators. */
+  stabiliser: SurfaceSpec & { dihedral?: number; elevator: ControlSurface };
+  /** at: quarter-chord point at the fin's base. None on a V-tail. */
+  fin?: { height: number; chord: number; at: Vec3; rudder: ControlSurface };
   /** Fuselage box, for drag. */
   body: { length: number; width: number; height: number };
   /**
@@ -52,9 +54,9 @@ export interface AirplaneSpec {
   battery: BatterySpec;
   /** Centre of gravity above the ground when parked. */
   gearHeight: number;
+  /** How the controls reach the surfaces and the motor. Default: the normal setup. */
+  mixer?: MixerSpec;
 }
-
-type ControlName = 'aileronLeft' | 'aileronRight' | 'elevator' | 'rudder';
 
 interface Panel {
   at: Vec3;
@@ -69,7 +71,7 @@ interface Panel {
   /** Of the whole surface it belongs to. */
   aspect: number;
   incidence: number;
-  control?: ControlName;
+  control?: SurfaceName;
   /** Angle of attack added at full deflection, rad. */
   authority: number;
   isWing: boolean;
@@ -92,7 +94,7 @@ function buildPanels(spec: AirplaneSpec): Panel[] {
   const foil = (name?: AirfoilName) => AIRFOILS[name ?? 'symmetric'];
 
   const half = (surface: SurfaceSpec, count: number, tilt: number, isWing: boolean,
-    control: (distance: number, side: 1 | -1) => [ControlName, number] | undefined) => {
+    control: (distance: number, side: 1 | -1) => [SurfaceName, number] | undefined) => {
     const width = surface.span / 2 / count;
     for (const side of [1, -1] as const) {
       for (let i = 0; i < count; i++) {
@@ -116,10 +118,12 @@ function buildPanels(spec: AirplaneSpec): Panel[] {
   const aileronFrom = wing.span / 2 * (1 - (aileron.span ?? 0.5));
   half(wing, WING_PANELS, dihedral, true, (d, side) => (d < aileronFrom ? undefined
     : [side > 0 ? 'aileronRight' : 'aileronLeft', flapEffectiveness(aileron.chord) * aileron.throw]));
-  half(stab, 1, 0, false, () => ['elevator', flapEffectiveness(elevator.chord) * elevator.throw]);
+  half(stab, 1, stab.dihedral ?? 0, false,
+    (_, side) => [side > 0 ? 'tailRight' : 'tailLeft', flapEffectiveness(elevator.chord) * elevator.throw]);
 
   // The fin in two panels, one above the other. The fuselage acts as an end plate: it works
   // as half of a wing twice its height.
+  if (!fin) return panels;
   const { rudder } = fin;
   for (let j = 0; j < 2; j++) {
     const normal: Vec3 = [1, 0, 0];
@@ -135,20 +139,11 @@ function buildPanels(spec: AirplaneSpec): Panel[] {
   return panels;
 }
 
-/** Deflection of a control, -1..1, positive trailing edge down (or left, for the rudder). */
-function deflection(control: ControlName, c: Controls) {
-  switch (control) {
-    case 'aileronRight': return -c.roll; // right roll: right aileron up
-    case 'aileronLeft': return c.roll;
-    case 'elevator': return -c.pitch; // nose up: elevator up
-    case 'rudder': return -c.yaw; // nose right: rudder right pushes the tail left
-  }
-}
-
 // Scratch, reused every step (the simulation is single-threaded).
 const airVelocity = vec3(), u = vec3(), lift = vec3(), f = vec3(), arm = vec3(), fromProp = vec3();
 const force = vec3(), moment = vec3(), worldForce = vec3();
 const cf: [number, number] = [0, 0];
+const out = surfaces();
 
 export class ComponentAirplane implements FlightModel {
   state: AircraftState;
@@ -222,11 +217,12 @@ export class ComponentAirplane implements FlightModel {
     const vb = unrotateInto(this.airspeed, q, airVelocity);
     setVec(force, 0, 0, 0);
     setVec(moment, 0, 0, 0);
+    mix(c, this.spec.mixer ?? {}, out);
     const halfRho = 0.5 * air.density;
 
     // Motor and propeller first: the panels behind it feel its wash.
     const prop = this.spec.motor.at;
-    const thrust = this.power.step(c.throttle, dot(vb, this.thrustLine), air.density, dt);
+    const thrust = this.power.step(out.throttle, dot(vb, this.thrustLine), air.density, dt);
     const { washSpeed, washRadius } = this.power;
     const swirl = this.spin * this.power.washSwirl * SWIRL_EFFECT;
     addScaled(force, this.thrustLine, thrust);
@@ -256,7 +252,7 @@ export class ComponentAirplane implements FlightModel {
       if (v2 < 1e-4) continue;
       const speed = Math.sqrt(v2);
       let alpha = Math.atan2(-dot(u, p.normal), dot(u, p.chord)) + p.incidence;
-      if (p.control) alpha += p.authority * deflection(p.control, c);
+      if (p.control) alpha += p.authority * out[p.control];
       if (p.inDownwash && wingArea > 0) alpha -= 2 * (wingLift / wingArea) / (Math.PI * this.wingAspect);
       coefficients(alpha, p.foil, p.aspect, cf);
       if (p.isWing) { wingLift += cf[0] * p.area; wingArea += p.area; }

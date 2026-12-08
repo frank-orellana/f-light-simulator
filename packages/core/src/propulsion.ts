@@ -102,10 +102,13 @@ export class ElectricPower {
     const D = this.prop.diameter;
     const n = this.omega / TWO_PI; // rev/s
 
-    // The battery sags with the current drawn on the previous step.
-    s.volts = Math.max(0, this.restVolts() - s.amps * cells * resistance);
-    // The ESC feeds the motor a share of the battery's voltage; it never brakes.
-    const motorAmps = Math.max(0, (throttle * s.volts - this.omega / this.kv) / this.motor.resistance);
+    // The ESC feeds the motor a share of the battery's voltage (it never brakes), and the
+    // battery sags with the current it gives. Solved together: using the last step's current
+    // instead swings between full and none when the pack's resistance matches the motor's.
+    const rest = this.restVolts(), packResistance = cells * resistance;
+    const motorAmps = Math.max(0, (throttle * rest - this.omega / this.kv)
+      / (this.motor.resistance + throttle * throttle * packResistance));
+    s.volts = Math.max(0, rest - throttle * motorAmps * packResistance);
     const friction = this.idleCurrent * Math.min(1, this.omega / 50);
     this.torque = (motorAmps - friction) / this.kv;
     s.amps = throttle * motorAmps;

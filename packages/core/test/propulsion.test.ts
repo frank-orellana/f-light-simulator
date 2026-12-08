@@ -45,6 +45,16 @@ test('the battery sags under load, recovers at idle, and runs down when it has a
   assert.equal(endless.state.charge, 1);
 });
 
+test('a big pack on a low-resistance motor settles: no current swinging between steps', () => {
+  // The Kestrel's setup: the pack's resistance (4 × 15 mΩ) equals the motor's.
+  const p = new ElectricPower({ kv: 600, resistance: 0.06 }, { diameter: 0.305, pitch: 0.152 }, { cells: 4 });
+  spin(p, 1, 0, 1);
+  const before = p.state.amps;
+  spin(p, 1, 0, DT);
+  assert.ok(before > 10 && Math.abs(p.state.amps - before) < 0.1, `${before} A then ${p.state.amps} A`);
+  assert.ok(p.state.volts < 16.8 - 0.5, `${p.state.volts} V`);
+});
+
 /** An airborne Cadet after `seconds` at this throttle. */
 function flown(throttle: number, seconds: number) {
   const m = new ComponentAirplane(CADET);

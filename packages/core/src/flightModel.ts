@@ -1,12 +1,5 @@
-import { airplaneInertia, integrate, type Body } from './rigidBody.ts';
-import {
-  contactForces, contactResult, suspension, tricycleContacts, type Contact, type Suspension,
-} from './contacts.ts';
 import type { Controls } from './input.ts';
-import {
-  add, conjugate, cross, fromAxisAngle, length, normalize, rotate, scale, sub,
-  type Quat, type Vec3,
-} from './math.ts';
+import { fromAxisAngle, type Quat, type Vec3 } from './math.ts';
 import type { PowerState } from './propulsion.ts';
 import type { World } from './world.ts';
 
@@ -23,8 +16,8 @@ export interface AircraftState {
 }
 
 /**
- * The rest of the game only knows this interface, so other models (the component model,
- * JSBSim) can replace the placeholder. See docs/FLIGHT_MODEL.md.
+ * The rest of the game only knows this interface, so other models (JSBSim, helicopters,
+ * drones) can sit beside the component airplane. See docs/FLIGHT_MODEL.md.
  */
 export interface FlightModel {
   readonly state: AircraftState;
@@ -32,8 +25,6 @@ export interface FlightModel {
   reset(at: Vec3, heading?: number): void;
   step(controls: Controls, dt: number, world: World): void;
 }
-
-const G = 9.81, TRIM_ALPHA = 0.025;
 
 /** Standing still on its wheels at `at` (ground level), centre of gravity `height` above it. */
 export const parkedState = (at: Vec3, heading: number, height: number): AircraftState => ({
@@ -44,110 +35,3 @@ export const parkedState = (at: Vec3, heading: number, height: number): Aircraft
   onGround: true,
   crashed: false,
 });
-/** How quickly the body rates follow the stick, 1/s: the placeholder's whole "aerodynamics". */
-const RESPONSE = 10;
-
-/** Tuning for SimpleTrainer. SI units; rates are full-stick body rates in rad/s. */
-export interface TrainerParams {
-  mass: number;
-  /** Size, for inertia and where the wingtips, nose and tail touch the ground. */
-  span: number;
-  length: number;
-  wingY: number; // wing height above the centre of gravity
-  wingArea: number;
-  maxThrust: number;
-  topSpeed: number; // thrust fades to zero here
-  gearHeight: number; // centre of gravity above the ground when parked
-  stall: number; // angle of attack, rad
-  rollRate: number;
-  pitchRate: number;
-  yawRate: number;
-}
-
-export const DEFAULT_TRAINER: TrainerParams = {
-  mass: 1.5, span: 1.4, length: 1, wingY: 0.09, wingArea: 0.3, maxThrust: 12, topSpeed: 35,
-  gearHeight: 0.18, stall: 0.26, rollRate: 3.5, pitchRate: 2.5, yawRate: 1.2,
-};
-
-/**
- * PLACEHOLDER arcade-level trainer: the stick sets turn rates directly. Kept until the
- * Kestrel moves to the component model (docs/FLIGHT_MODEL.md step 4).
- */
-export class SimpleTrainer implements FlightModel {
-  state!: AircraftState;
-  private readonly p: TrainerParams;
-  private readonly body: Body;
-  private readonly contacts: Contact[];
-  private readonly spring: Suspension;
-  private readonly wheelbase: number;
-  private readonly touch = contactResult();
-
-  constructor(params: TrainerParams = DEFAULT_TRAINER) {
-    this.p = params;
-    this.body = { mass: params.mass, inertia: airplaneInertia(params.mass, params.span, params.length) };
-    const { span, length: l, wingY, gearHeight } = params;
-    this.contacts = tricycleContacts({ span, tipY: wingY, nose: l / 2, tail: -l / 2, gearHeight });
-    this.spring = suspension(params.mass, 3);
-    this.wheelbase = this.contacts[0].at[2] - this.contacts[1].at[2];
-    this.reset([0, 0, 0]);
-  }
-
-  reset(at: Vec3, heading = 0) {
-    const rest = this.p.mass * G / (3 * this.spring.stiffness); // springs already settled
-    this.state = parkedState(at, heading, this.p.gearHeight - rest);
-  }
-
-  step(c: Controls, dt: number, world: World) {
-    const s = this.state;
-    const p = this.p;
-    if (s.crashed) return;
-
-    const q = s.orientation;
-    const air = world.air(s.position, 0);
-    const airspeed = sub(s.velocity, air.wind);
-    const body = rotate(conjugate(q), airspeed);
-    const speed = length(airspeed);
-    const alpha = speed > 1 ? Math.atan2(-body[1], body[2]) : 0;
-    const beta = speed > 1 ? Math.atan2(body[0], body[2]) : 0;
-
-    // Control authority grows with airspeed; stability pulls the nose into the airflow. The
-    // moment drives the body rates towards these, as fast as RESPONSE.
-    const authority = Math.min(speed / 12, 1.2);
-    const target: Vec3 = [
-      (-p.pitchRate * c.pitch + 8 * (alpha - TRIM_ALPHA)) * authority,
-      (p.yawRate * c.yaw + 4 * beta) * authority,
-      -p.rollRate * c.roll * authority,
-    ];
-    const I = this.body.inertia;
-    let moment: Vec3 = [0, 1, 2].map((i) => I[i] * RESPONSE * (target[i] - s.rates[i])) as Vec3;
-
-    // Forces, in world axes
-    let cl = 0.3 + 4.5 * alpha;
-    if (Math.abs(alpha) > p.stall) cl *= Math.max(0, 1 - (Math.abs(alpha) - p.stall) * 6);
-    const cd = 0.04 + 0.07 * cl * cl + 0.8 * Math.sin(alpha) ** 2;
-    const qS = 0.5 * air.density * speed * speed * p.wingArea;
-
-    const forward = rotate(q, [0, 0, 1]);
-    const right = rotate(q, [1, 0, 0]);
-    const airflow = normalize(airspeed);
-    const thrust = p.maxThrust * c.throttle * Math.max(0, 1 - speed / p.topSpeed);
-
-    let force: Vec3 = [0, -p.mass * G, 0];
-    force = add(force, scale(forward, thrust));
-    force = add(force, scale(normalize(cross(airflow, right)), qS * cl));
-    force = add(force, scale(airflow, -qS * cd));
-    force = add(force, scale(right, -qS * 0.8 * beta));
-
-    // Wheels and hard points. The nose wheel steers less as speed grows, keeping the turn
-    // rate the rudder gives on the ground about the same at any speed.
-    const groundSpeed = Math.hypot(s.velocity[0], s.velocity[2]);
-    const steer = c.yaw * Math.atan(this.wheelbase / Math.max(4, groundSpeed));
-    const touch = contactForces(s, this.contacts, this.spring, steer, world, this.touch);
-    force = add(force, touch.force);
-    moment = add(moment, touch.moment);
-
-    integrate(s, this.body, force, moment, dt);
-    s.onGround = touch.onGround;
-    if (touch.crashed) s.crashed = true;
-  }
-}

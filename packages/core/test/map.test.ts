@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { distanceFromStart, heightAt, insideField, TEST_FIELD as map } from '../src/map.ts';
-import { SimpleTrainer } from '../src/flightModel.ts';
+import { ComponentAirplane } from '../src/airplane.ts';
+import { CADET } from '../src/aircraft.ts';
 import { FlightSession } from '../src/session.ts';
 
 test('the field is flat inside, with hills only beyond the perimeter', () => {
@@ -13,7 +14,7 @@ test('the field is flat inside, with hills only beyond the perimeter', () => {
 });
 
 test('aircraft start on the map start, and distance is measured from there', () => {
-  const s = new FlightSession(map, new SimpleTrainer()).aircraft.state;
+  const s = new FlightSession(map, new ComponentAirplane(CADET)).aircraft.state;
   assert.equal(distanceFromStart(map, s.position), 0);
   assert.equal(distanceFromStart(map, [30, 50, map.start[2] + 40]), 50); // horizontal only
 });
