@@ -1,0 +1,205 @@
+# Flight model design: component model
+
+Status: proposal. It replaces the placeholder `SimpleTrainer` (core `flightModel.ts`) for RC
+airplanes first, then drones and helicopters. JSBSim may join later for full-size aircraft
+behind the same interface (see "Other models" below).
+
+## Goals
+- **Feels like the real RC plane.** That covers stalls and spins (one wing first), knife edge,
+  hover on the prop, prop torque and prop wash over the tail, and gusty wind. Flight that is
+  hard to tell from the real one matters more than numbers that exactly match the real plane.
+- **Aircraft come from their specs.** Span, chord, mass, motor and prop, as on a kit box or
+  a product page. No aerodynamic tables to invent. A few numbers give a flyable aircraft;
+  more numbers refine it.
+- **Portable and cheap.** Plain TypeScript in `packages/core`: no DOM, no allocations per
+  step, a few hundred force evaluations per step at 240 Hz even on old phones.
+- **Testable.** Each part has unit tests. Whole-aircraft behaviour is checked against cases
+  stored as data files, so a port to another language can run the same checks.
+
+Not goals for now: full-size accuracy (JSBSim's job), engine thermodynamics, structural
+damage beyond "crashed".
+
+## Overview
+The aircraft is one rigid body. Each frame of 1/240 s:
+
+1. The **mixer** turns controls (and aux) into what each part does: surface deflections,
+   motor throttle, wheel steering.
+2. Every **component** works out its force and moment from the airflow it sees where it
+   sits. That airflow combines the aircraft's own motion, its rotation (so the wing tips see
+   different air), the wind there, and the prop wash if the part is behind the prop.
+3. **Contacts** (wheels and other hard points) push back against the terrain and add
+   friction.
+4. The **rigid body** sums everything and integrates (semi-implicit Euler, quaternion
+   orientation).
+
+```
+controls ─► mixer ─► components (surfaces, body, motor+prop) ─┐
+world (terrain, air, wind) ─────────────────────────────────┤
+contacts (wheels, wingtips, nose) ──────────────────────────┴─► rigid body ─► state
+```
+
+## The interface
+`FlightModel` stays the only thing the rest of the game knows, extended with the world, so
+every model (ours, JSBSim) flies over the same ground and in the same wind:
+
+```ts
+interface World {
+  heightAt(x: number, z: number): number;     // from the shared Terrain (TODO "Terrain in parts")
+  normalAt(x: number, z: number): Vec3;
+  air(position: Vec3, time: number): { density: number; wind: Vec3 }; // gusts, later thermals
+}
+interface FlightModel {
+  readonly state: AircraftState;              // gains motor rpm, battery, surface deflections
+  reset(at: Vec3, heading: number): void;     // start comes from the map, not a global
+  step(controls: Controls, dt: number, world: World): void;
+}
+```
+
+The session (core `session.ts`) owns the `World`. Today it would be `TEST_FIELD` and still
+air.
+
+## Components
+All positions and directions are in body axes (x right, y up, z forward, metres), measured
+from the centre of gravity.
+
+### Lifting surface
+Wing halves, stabiliser and fin, each split into a few **panels** (wing: 3–4 per side).
+Separate panels give roll damping, tip stall, spins and differential lift with no extra
+rules.
+
+Per panel: position, area, chord, span direction and normal (for dihedral and incidence),
+and an airfoil. Lift and drag:
+- **Attached flow:** `CL = CL0 + CLα·α`, with `CLα` corrected for aspect ratio. Drag is
+  `CD0` plus induced drag `CL²/(π·e·AR)`.
+- **Beyond stall:** blend smoothly (sigmoid around the stall angle) into **flat-plate**
+  values: `CL = 2·sin α·cos α`, `CD = 2·sin² α`. This covers knife edge, harrier, hover and
+  tail slides, all of which RC planes do.
+- **Control surface** (aileron, elevator, rudder, flap) as a fraction of the chord: it adds
+  `ΔCL` and a pitching moment, and moves the stall angle a little.
+- **Downwash:** the stabiliser sees the airflow bent by the wing's lift (`ε = k·CL_wing`,
+  with `k` tunable).
+
+Typical airfoils (flat, symmetric, semi-symmetric, flat-bottom) are presets: aircraft data
+names one, with optional overrides.
+
+### Body
+Fuselage, gear legs and other parts that don't lift: drag in all three body axes, from front,
+side and top areas. The side area gives knife-edge side force. A small lift from the
+fuselage side can come later.
+
+### Motor and propeller (electric first)
+- **Motor:** KV, resistance, battery cells and capacity. Rpm follows the throttle with a
+  spool-up lag.
+- **Propeller:** diameter and pitch. Thrust and torque from simple coefficients that fall
+  as the advance ratio (airspeed against prop-tip speed) grows. That replaces
+  "thrust fades at top speed".
+- **Reaction torque** rolls the plane against the prop. **Gyroscopic moment** comes from the
+  spinning prop: pitch and yaw couple in hard manoeuvres.
+- **Prop wash:** a slipstream from momentum theory, `v_wash = √(v² + 2T/(ρ·A))`. Surface
+  panels inside the cylinder behind the prop see it, so the rudder and elevator work in a
+  hover with no airspeed.
+- **Battery sag:** voltage drops with load and charge, so power fades during a flight.
+  Optional per aircraft.
+
+Glow and gas engines come later: same propeller, different power curve.
+
+### Contacts
+Hard points: wheels, tail skid or tail wheel, wingtips, nose, prop tip. Each is a spring and
+damper against `World.heightAt` and `normalAt`:
+- **Wheels:** rolling friction forward, strong grip sideways, steering from the rudder for a
+  steerable tail or nose wheel, brakes later.
+- **Other points:** sliding friction. Grass and runway get different friction later, from
+  the map.
+- **Crash:** a contact's impact speed or force over its limit (wheels tolerate more than a
+  wingtip), or the prop touching the ground under power. It replaces today's rules for sink
+  rate and attitude. It also makes the hills and the TODO "terrain collision" work.
+
+## The mixer
+Aircraft data says how controls reach the parts:
+- the normal setup (aileron, elevator, rudder, throttle);
+- elevons, V-tail and flaperons;
+- aileron differential, flaps from aux, throttle curve.
+
+Rates, expo and dead zone belong to the **input** layer instead, as on a real radio
+(TODO). They apply to every model. The mixer is the airframe; the input layer is the
+transmitter.
+
+## Describing an aircraft
+A small spec, plus a builder that generates the components, with defaults for everything
+else:
+
+```ts
+{
+  model: 'component',
+  mass: 1.5,
+  wing: { span: 1.4, chord: 0.22, dihedral: 3, airfoil: 'flatBottom', position: [0, 0.08, 0.05],
+          aileron: 0.25 },
+  stabiliser: { span: 0.5, chord: 0.12, position: [0, 0.02, -0.75], elevator: 0.4 },
+  fin: { height: 0.2, chord: 0.14, position: [0, 0.1, -0.75], rudder: 0.45 },
+  body: { length: 1.1, width: 0.12, height: 0.15 },
+  motor: { kv: 1000, cells: 3, prop: { diameter: 0.254, pitch: 0.152 }, position: [0, 0, 0.45] },
+  gear: { type: 'tricycle', height: 0.18 },
+}
+```
+
+The inertia comes from the component masses when given, otherwise an estimate from the
+sizes. The visual model (`AirplaneLook`) stays separate; later both can come from one glTF
+with named parts.
+
+## Drones and helicopters
+They reuse the rigid body, contacts, world and mixer. Only the components differ:
+- **Quad:** four rotors (thrust and torque with rpm lag, motor KV) plus a flight controller
+  (rate and angle modes). The flight controller is the "assist layer" from the TODO, not
+  part of the model.
+- **Helicopter:** a main rotor disk (collective and cyclic, inflow lag, ground effect), a
+  tail rotor and a heading-hold gyro. Coaxial for the hover trainer.
+
+## Other models
+JSBSim, if it comes, implements the same `FlightModel` and reads the same `World`. JSBSim
+can take the ground height from us. Each aircraft names its model in its data (`'component'`
+or `'jsbsim'`); JSBSim's WebAssembly downloads only when someone picks such an aircraft.
+
+## Performance
+- A plane has about 15 panels, 1 motor and 6 contacts: a few hundred floating-point
+  operations each, 240 times a second. Cheap.
+- The real risk is garbage collection on phones. Today's math helpers return new arrays.
+  The new step uses scratch vectors allocated once per model (`addTo(out, a, b)` style
+  helpers), so it allocates nothing per step.
+
+## Testing
+- **Components:** symmetry (mirrored panels give mirrored forces); a flat plate at 90° gives
+  drag and no lift; the stall blend is continuous; the prop gives zero thrust at the pitch
+  speed; contacts at rest hold the weight.
+- **Whole aircraft,** as data cases in JSON (input sequence and expected range):
+  - trims to level flight at a mid throttle;
+  - stall speed within 10% of the spec;
+  - left and right rolls mirror each other apart from torque;
+  - a power-off glide ratio in range;
+  - knife edge needs rudder;
+  - hovers at the expected throttle (for 3D planes);
+  - lands from a normal approach without crashing, and crashes from a steep one.
+- **Feel:** a debug overlay that draws the force vectors (TODO "Developer debug screen"),
+  and parameters editable while flying. Later, compare against real flight logs
+  (Betaflight blackbox, ArduPilot).
+
+## Steps
+Each step ends with something flyable and tested.
+
+1. **Rigid body, World and contacts.** Keep today's aerodynamics inside the new structure.
+   Same feel, but the hills and the ground are now solid, and crashes come from contacts.
+2. **Surfaces and body.** Rebuild the Cadet 140 from a geometry spec and pass the component
+   and behaviour tests.
+3. **Motor and propeller:** torque, wash, gyroscopic effects, battery.
+4. **Mixer and second aircraft:** the Kestrel 160 from its spec. Tune both by feel. Remove
+   `SimpleTrainer`.
+5. **Wind:** steady wind and gusts in `World.air`, a setting for it, and slope lift later.
+6. **Quad,** then **helicopter,** on the same base.
+
+## Open questions
+- Semi-implicit Euler at 240 Hz should be stable for stiff contacts at these masses; if not,
+  sub-step the contacts. Measure in step 1.
+- Panels per wing half: 3 or 4. Compare spin behaviour against cost.
+- Where airfoil presets and real prop data come from. The UIUC propeller database: check its
+  terms before using its numbers.
+- References: Beard & McLain, *Small Unmanned Aircraft* (small-aircraft coefficients, stall
+  blending); Stevens & Lewis, *Aircraft Control and Simulation* (rigid body, integration).
