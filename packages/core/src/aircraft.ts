@@ -106,8 +106,8 @@ export const AIRCRAFT: AircraftSpec[] = [
         model: 'cadet',
         span: 1.4, length: 1, chord: 0.24, wingY: 0.09,
         fuselage: [0.95, 0.95, 0.95], wing: [0.85, 0.1, 0.1], trim: [0.85, 0.1, 0.1],
-        // High wing: the pilot sits inside the fuselage, under the wing.
-        cockpit: { eye: [0, 0.04, 0.12], width: 0.12 },
+        // High wing: the pilot sits in the cabin under the wing, eyes just above the cowl.
+        cockpit: { eye: [0, 0.08, 0.02], width: 0.12 },
         onboard: { eye: [0, 0.36, -0.3], pitchDown: 0.2, fov: 1.87 },
         chase: { distance: 5, height: 1.6 },
       },

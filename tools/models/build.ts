@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AIRCRAFT } from '../../packages/core/src/aircraft.ts';
+import { AIRCRAFT, createFlightModel } from '../../packages/core/src/aircraft.ts';
 
 const root = new URL('../../', import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
 const args = process.argv.slice(2);
@@ -33,7 +33,11 @@ for (const aircraft of AIRCRAFT) {
   if (!flight || (ids.length && !ids.includes(aircraft.id))) continue;
   for (const detail of ['high', 'low'] as const) {
     const specFile = join(temp, `${aircraft.id}-${detail}.json`);
-    writeFileSync(specFile, JSON.stringify({ spec: flight.spec, look: flight.look, detail }));
+    // Parked, the springs have settled: the wheels go where they then touch the ground.
+    const model = createFlightModel(flight);
+    model.reset([0, 0, 0]);
+    const restHeight = model.state.position[1];
+    writeFileSync(specFile, JSON.stringify({ spec: flight.spec, look: flight.look, detail, restHeight }));
     const out = join(root, 'apps/web/public/models', `${aircraft.id}${detail === 'low' ? '-low' : ''}.glb`);
     const run = spawnSync(blender(), [
       '--background', '--factory-startup', '--python', join(root, 'tools/models/airplane.py'), '--',

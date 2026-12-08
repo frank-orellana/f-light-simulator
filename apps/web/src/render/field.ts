@@ -48,7 +48,7 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint) {
   meshes.push(ground);
 
   const runway = MeshBuilder.CreateBox('runway', { width: 8, height: 0.02, depth: 120 }, scene);
-  runway.position.y = 0.01;
+  runway.position.y = -0.009; // top just above the ground, where the wheels roll
   runway.material = paint('asphalt', 0.3, 0.3, 0.32);
   meshes.push(runway);
 

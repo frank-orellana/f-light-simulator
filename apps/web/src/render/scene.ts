@@ -14,7 +14,7 @@ import type { AirplaneLook } from '@f-light/core/aircraft';
 import { TEST_FIELD } from '@f-light/core/map';
 import type { AircraftState } from '@f-light/core/flightModel';
 import type { FovView, GraphicsSettings, RenderScale } from '@f-light/core/settings';
-import { COCKPIT_LAYER, createCameraRig, fieldOfView, type View } from './cameras';
+import { COCKPIT_LAYER, EXTERIOR_LAYER, createCameraRig, fieldOfView, type View } from './cameras';
 import { buildField } from './field';
 import { createRadioScreen } from './radioScreen';
 
@@ -142,6 +142,8 @@ export function startRenderer(
     // The loader's root node turns glTF's right-handed axes into the scene's.
     for (const node of model.rootNodes) node.parent = plane;
     for (const material of model.materials) material.freeze();
+    // The windows are dark from outside; from the cockpit the pilot looks out through them.
+    for (const mesh of model.meshes) if (mesh.material?.name === 'glass') mesh.layerMask = EXTERIOR_LAYER;
     for (const mesh of boxes) {
       if (!shared.has(mesh.material as StandardMaterial)) mesh.material?.dispose();
       mesh.dispose();

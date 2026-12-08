@@ -16,6 +16,8 @@ export const nextView = (view: View) => VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.
 
 /** Layer of meshes only seen from the cockpit view. Babylon's default masks leave it out. */
 export const COCKPIT_LAYER = 0x10000000;
+/** Layer of meshes every view sees but the cockpit's, such as the windows' outside. */
+export const EXTERIOR_LAYER = 0x40000000;
 const DEFAULT_LAYERS = 0x0fffffff;
 
 const DEG = Math.PI / 180;
@@ -87,7 +89,7 @@ export function createCameraRig(
 
   function update(view: View, dt: number, fov: Record<FovView, number>) {
     if (view !== 'chase') chasing = false;
-    camera.layerMask = view === 'cockpit' ? DEFAULT_LAYERS | COCKPIT_LAYER : DEFAULT_LAYERS;
+    camera.layerMask = DEFAULT_LAYERS | (view === 'cockpit' ? COCKPIT_LAYER : EXTERIOR_LAYER);
     camera.fovMode = view === 'onboard' ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
     const aircraft = look();
     if (view === 'ground' || !aircraft) {

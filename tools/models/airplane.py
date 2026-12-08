@@ -41,6 +41,7 @@ def material(name, rgb, rough=0.55, metal=0.0):
     bsdf.inputs['Metallic'].default_value = metal
     m.diffuse_color = (*rgb, 1)
     m.use_backface_culling = True  # single-sided: the cockpit camera sits inside the fuselage
+    # The renderer hides glass in cockpit view, so the pilot looks out through the windows.
     return m
 
 
@@ -266,14 +267,22 @@ def ring(z, w, h, cy):
     return pts
 
 
-rings = []
-for a, b in zip(stations, stations[1:]):
-    for s in range(STATION_STEPS):
-        t = s / STATION_STEPS
-        rings.append(ring(*(a[k] + (b[k] - a[k]) * t for k in range(4))))
-rings.append(ring(*stations[-1]))
-v, f = loft(rings)
-make('fuselage', v, f, M['body'])
+def body_part(name, part):
+    rings = []
+    for a, b in zip(part, part[1:]):
+        for s in range(STATION_STEPS):
+            t = s / STATION_STEPS
+            rings.append(ring(*(a[k] + (b[k] - a[k]) * t for k in range(4))))
+    rings.append(ring(*part[-1]))
+    v, f = loft(rings)
+    make(name, v, f, M['body'])
+
+
+# Two closed pieces meeting at the windscreen's foot: the cowl, and the cabin with the tail.
+# The cockpit camera sits inside the cabin, where single-sided faces vanish, but outside the
+# cowl, so the pilot sees the nose ahead.
+body_part('cowl', stations[:3])
+body_part('fuselage', stations[2:])
 
 # Windows: a windscreen from the cowl up to the wing, and a side window each side.
 ws_front = (nose_z - 0.06 - 0.03, H / 2 * 0.9)
@@ -325,7 +334,7 @@ for sgn in (1, -1):
 make('prop', blade_v, blade_f, M['prop'], smooth=False, origin=tuple(prop_at), basis=((1, 0, 0), (0, 1, 0)))
 
 # ---- landing gear ---------------------------------------------------------------------
-gear_y = -spec['gearHeight']
+gear_y = -data['restHeight']  # the ground, parked: the springs have settled a little
 
 
 def wheel(name, centre, radius, width):
