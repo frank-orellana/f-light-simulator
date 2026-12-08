@@ -26,7 +26,7 @@ import Osd from './ui/osd/Osd.vue';
 import SettingsScreen, { type SettingsTab } from './ui/SettingsScreen.vue';
 import { createZoomGestures } from './platform/zoom';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
-import { controls, raw, status } from './ui/live';
+import { controls, radioScreen, raw, status } from './ui/live';
 import { keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
@@ -207,7 +207,8 @@ let renderer: Renderer | undefined;
 let look: AirplaneLook | undefined; // what the renderer shows, kept across restarts
 
 function startRendering() {
-  renderer = startRenderer(canvas.value!, frame, () => view.value, graphicsFailure, () => profile.value.graphics);
+  renderer = startRenderer(canvas.value!, frame, () => view.value, graphicsFailure, () => profile.value.graphics,
+    () => radioScreen.value);
   if (look) renderer.setAircraft(look);
 }
 

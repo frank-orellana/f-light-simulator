@@ -6,6 +6,8 @@ import type { Quat } from '@f-light/core/math';
 // that reads them re-renders every frame, which makes open <select> menus flicker.
 export const raw = shallowRef<number[]>([]);
 export const controls = reactive<Controls>({ roll: 0, pitch: 0, yaw: 0, throttle: 0 });
+/** The radio screen's video box while it is on the page; the renderer draws into it. */
+export const radioScreen = shallowRef<HTMLElement | null>(null);
 export const status = reactive({
   height: 0, speed: 0, crashed: false,
   orientation: [0, 0, 0, 1] as Quat,
