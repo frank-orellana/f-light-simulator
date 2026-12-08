@@ -18,7 +18,9 @@ export const es: Messages = {
     elements: 'Elementos',
     items: {
       flightData: 'Datos de vuelo', attitude: 'Actitud y rumbo', performance: 'Fotogramas por segundo',
+      radioScreen: 'Pantalla de la radio',
     },
+    radioScreenNote: 'Solo en la vista desde tierra: la pantalla de la radio en tus manos.',
     fields: { height: 'Altura', speed: 'Velocidad', throttle: 'Acelerador' },
     background: 'Fondo',
     opacity: 'Opacidad',

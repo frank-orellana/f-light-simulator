@@ -308,7 +308,7 @@ onErrorCaptured((_err, instance) => {
   </section>
 
   <Osd
-    v-if="flying || editingLayout" :osd="profile.osd" :editing="editingLayout"
+    v-if="flying || editingLayout" :osd="profile.osd" :editing="editingLayout" :view="view"
     @move="moveOsdItem" @reset="resetOsdLayout" @done="finishLayout"
   >
     <!-- See the layout over every camera view. -->

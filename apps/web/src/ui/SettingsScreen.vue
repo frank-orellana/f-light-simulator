@@ -179,6 +179,7 @@ onBeforeUnmount(() => removeEventListener('keydown', takeKey, true));
             <input type="checkbox" :checked="profile.osd.show[item]" @change="showItem(item, checked($event))">
             {{ t.osd.items[item] }}
           </label>
+          <p v-if="item === 'radioScreen'" class="note sub">{{ t.osd.radioScreenNote }}</p>
           <div v-if="item === 'flightData' && profile.osd.show.flightData" class="sub">
             <label v-for="f in FLIGHT_DATA_FIELDS" :key="f" class="check">
               <input type="checkbox" :checked="profile.osd.flightData[f]" @change="showField(f, checked($event))">

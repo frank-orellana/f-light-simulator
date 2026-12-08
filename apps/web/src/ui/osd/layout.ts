@@ -11,11 +11,13 @@ export const DEFAULT_LAYOUTS: Record<Orientation, Record<OsdItem, OsdPlacement>>
     flightData: { x: 0, y: 0.3 },
     attitude: { x: 0.5, y: 0 },
     performance: { x: 1, y: 0 },
+    radioScreen: { x: 0.5, y: 1 }, // between the sticks
   },
   portrait: {
     flightData: { x: 0, y: 0.14 },
     performance: { x: 1, y: 0.14 },
     attitude: { x: 0.5, y: 0.26 },
+    radioScreen: { x: 0.5, y: 0.76 }, // above the sticks: there is no room between them
   },
 };
 

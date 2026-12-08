@@ -72,7 +72,7 @@ function up(e: PointerEvent) {
 
 <style scoped>
 .wrap { position: relative; }
-.wrap.keyed { padding: 18px 24px; }
+.wrap.keyed { padding: 26px 28px; } /* clear of the knob at the edges */
 .stick {
   position: relative; width: min(38vw, 160px); aspect-ratio: 1; border-radius: 16px;
   background: #0006; border: 2px solid #fff8; touch-action: none; user-select: none;

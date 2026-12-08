@@ -14,7 +14,9 @@ export const en = {
     elements: 'Elements',
     items: {
       flightData: 'Flight data', attitude: 'Attitude and heading', performance: 'Frame rate',
+      radioScreen: 'Radio screen',
     },
+    radioScreenNote: 'Ground view only: the screen of the radio in your hands.',
     fields: { height: 'Height', speed: 'Speed', throttle: 'Throttle' },
     background: 'Background',
     opacity: 'Opacity',
