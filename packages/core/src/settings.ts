@@ -26,7 +26,8 @@ export interface GraphicsSettings {
 export type Units = 'metric' | 'imperial' | 'knots';
 export const UNITS: Units[] = ['metric', 'imperial', 'knots'];
 
-export const OSD_ITEMS = ['flightData', 'attitude', 'sticks', 'performance'] as const;
+// The stick positions are shown by the on-screen sticks (see Profile.touch), not the OSD.
+export const OSD_ITEMS = ['flightData', 'attitude', 'performance'] as const;
 export type OsdItem = typeof OSD_ITEMS[number];
 
 export const FLIGHT_DATA_FIELDS = ['height', 'speed', 'throttle'] as const;
@@ -59,7 +60,7 @@ export const defaultGraphics = (): GraphicsSettings => ({
 export const defaultOsd = (): OsdSettings => ({
   units: 'metric',
   opacity: 0.25,
-  show: { flightData: true, attitude: false, sticks: false, performance: false },
+  show: { flightData: true, attitude: false, performance: false },
   flightData: { height: true, speed: true, throttle: false },
   layouts: { landscape: {}, portrait: {} },
 });

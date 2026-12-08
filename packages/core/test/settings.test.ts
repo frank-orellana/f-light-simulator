@@ -15,9 +15,9 @@ test('valid settings are kept', () => {
   const osd = {
     units: 'knots',
     opacity: 0.2,
-    show: { flightData: false, attitude: true, sticks: true, performance: true },
+    show: { flightData: false, attitude: true, performance: true },
     flightData: { height: false, speed: true, throttle: true },
-    layouts: { landscape: { attitude: { x: 0.5, y: 0 } }, portrait: { sticks: { x: 1, y: 0.2 } } },
+    layouts: { landscape: { attitude: { x: 0.5, y: 0 } }, portrait: { performance: { x: 1, y: 0.2 } } },
   };
   const p = migrateProfile({ ...defaultProfile(), graphics, osd });
   assert.deepEqual(p.graphics, graphics);
@@ -30,11 +30,20 @@ test('invalid or partial settings fall back field by field', () => {
 
   const o = normalizeOsd({
     units: 'furlongs', show: { attitude: true, radar: true },
-    layouts: { landscape: { sticks: { x: 2, y: -1 }, radar: { x: 0, y: 0 }, attitude: { x: 0.5 } }, portrait: null },
+    layouts: { landscape: { performance: { x: 2, y: -1 }, sticks: { x: 0, y: 0 }, radar: { x: 0, y: 0 }, attitude: { x: 0.5 } }, portrait: null },
   });
   assert.equal(o.units, 'metric');
   assert.equal(normalizeOsd({ opacity: 3 }).opacity, 1);
   assert.deepEqual(o.show, { ...defaultOsd().show, attitude: true });
-  assert.deepEqual(o.layouts, { landscape: { sticks: { x: 1, y: 0 } }, portrait: {} });
+  assert.deepEqual(o.layouts, { landscape: { performance: { x: 1, y: 0 } }, portrait: {} });
   assert.deepEqual(normalizeOsd(null), defaultOsd());
+});
+
+test('the on-screen sticks are shown unless turned off; they left the OSD', () => {
+  assert.equal(migrateProfile({ version: 2, touch: 'auto' }).touch, 'on'); // before 0.3
+  assert.equal(migrateProfile({ version: 2, touch: 'off' }).touch, 'off');
+  assert.equal(migrateProfile({ version: 2 }).touch, 'on');
+  const osd = normalizeOsd({ show: { sticks: true }, layouts: { landscape: { sticks: { x: 0, y: 0 } } } });
+  assert.equal('sticks' in osd.show, false);
+  assert.deepEqual(osd.layouts.landscape, {});
 });
