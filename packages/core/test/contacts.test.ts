@@ -1,0 +1,73 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SimpleTrainer } from '../src/flightModel.ts';
+import { NEUTRAL, type Controls } from '../src/input.ts';
+import { TEST_FIELD } from '../src/map.ts';
+import { fromAxisAngle, rotate } from '../src/math.ts';
+import { fieldWorld, FLAT_WORLD, type World } from '../src/world.ts';
+
+const run = (m: SimpleTrainer, c: Partial<Controls>, seconds: number, world: World = FLAT_WORLD) => {
+  for (let i = 0; i < seconds * 240; i++) m.step({ ...NEUTRAL, ...c }, 1 / 240, world);
+};
+/** Gliding down onto flat ground at 12 m/s, from 0.5 m, with this bank (rad) and sink rate. */
+function landing(bank: number, sink: number) {
+  const m = new SimpleTrainer();
+  Object.assign(m.state, {
+    position: [0, 0.5, 0], velocity: [0, -sink, 12], onGround: false,
+    orientation: fromAxisAngle([0, 0, 1], bank),
+  });
+  return m;
+}
+
+test('parked on its wheels: settled, no bounce, no creep', () => {
+  const m = new SimpleTrainer();
+  const start = [...m.state.position];
+  run(m, {}, 3);
+  assert.ok(m.state.onGround && !m.state.crashed);
+  assert.ok(Math.abs(m.state.position[1] - start[1]) < 0.002, `height ${m.state.position[1]}`);
+  assert.ok(Math.hypot(...m.state.velocity) < 0.01);
+});
+
+test('a gentle landing rolls out; a steep bank or a hard one crashes', () => {
+  const good = landing(0.05, 1);
+  run(good, {}, 3);
+  assert.ok(good.state.onGround && !good.state.crashed);
+  const banked = landing(0.6, 1); // the wingtip digs in
+  run(banked, {}, 3);
+  assert.ok(banked.state.crashed);
+  const hard = landing(0, 5);
+  run(hard, {}, 3);
+  assert.ok(hard.state.crashed);
+});
+
+test('upside down on the ground is a crash', () => {
+  const m = new SimpleTrainer();
+  Object.assign(m.state, { position: [0, 1, 0], orientation: fromAxisAngle([0, 0, 1], Math.PI), onGround: false });
+  run(m, {}, 2);
+  assert.ok(m.state.crashed);
+});
+
+test('the nose wheel steers with the rudder, both ways', () => {
+  for (const sign of [1, -1]) {
+    const m = new SimpleTrainer();
+    run(m, { throttle: 0.3, yaw: sign }, 3);
+    const heading = rotate(m.state.orientation, [0, 0, 1]);
+    assert.ok(m.state.onGround && !m.state.crashed);
+    assert.ok(heading[0] * sign > 0.2, `heading ${heading[0]} for yaw ${sign}`);
+  }
+});
+
+test('hills are solid: flying into one is a crash', () => {
+  const world = fieldWorld(TEST_FIELD);
+  const x = 1000; // inside the hills, behind the perimeter
+  assert.ok(world.heightAt(x, 0) > 20);
+  assert.notDeepEqual(world.normalAt(x, 0), [0, 1, 0]);
+  const m = new SimpleTrainer();
+  // 300 m before the hill, nose towards it (+x), slightly down.
+  Object.assign(m.state, {
+    position: [x - 300, world.heightAt(x, 0) + 5, 0], velocity: [20, 0, 0], onGround: false,
+    orientation: fromAxisAngle([0, 1, 0], Math.PI / 2),
+  });
+  run(m, { throttle: 0.5, pitch: -0.3 }, 20, world);
+  assert.ok(m.state.crashed);
+});

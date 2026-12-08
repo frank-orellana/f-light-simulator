@@ -5,6 +5,7 @@ import type { FlightModel } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import { distanceFromStart, insideField, type FieldMap } from './map.ts';
 import { Simulation } from './simulation.ts';
+import { fieldWorld } from './world.ts';
 
 /** Seconds after a crash before the aircraft is put back on the runway. */
 export const CRASH_RESET = 5;
@@ -27,7 +28,7 @@ const LOCAL = 'local';
 const wholeSeconds = (left: number | undefined) => (left === undefined ? 0 : Math.max(1, Math.ceil(left)));
 
 export class FlightSession {
-  readonly sim = new Simulation();
+  readonly sim: Simulation;
   readonly status: SessionStatus = { distance: 0, outside: false, resetIn: 0, returnIn: 0 };
   private crashLeft: number | undefined; // counts down while crashed and running
   private outsideLeft: number | undefined; // counts down while outside, flying and running
@@ -39,7 +40,9 @@ export class FlightSession {
   constructor(map: FieldMap, model: FlightModel, onReset = () => {}) {
     this.map = map;
     this.onReset = onReset;
+    this.sim = new Simulation(fieldWorld(map));
     this.sim.add(LOCAL, model);
+    model.reset(map.start);
     this.refresh();
   }
 
@@ -55,7 +58,7 @@ export class FlightSession {
   reset() {
     this.crashLeft = undefined;
     this.outsideLeft = undefined;
-    this.aircraft.reset();
+    this.aircraft.reset(this.map.start);
     this.onReset();
     this.refresh();
   }

@@ -1,5 +1,6 @@
 import type { FlightModel } from './flightModel.ts';
 import type { Controls } from './input.ts';
+import { FLAT_WORLD, type World } from './world.ts';
 
 export type SimEventType = 'takeoff' | 'landing' | 'crash';
 export interface SimEvent { type: SimEventType; id: string; time: number }
@@ -15,6 +16,11 @@ export class Simulation {
   private pending = 0;
   private aircraft = new Map<string, FlightModel>();
   private listeners = new Set<(e: SimEvent) => void>();
+
+  /** The ground and air every aircraft flies in. */
+  readonly world: World;
+
+  constructor(world: World = FLAT_WORLD) { this.world = world; }
 
   add(id: string, model: FlightModel) { this.aircraft.set(id, model); }
 
@@ -37,7 +43,7 @@ export class Simulation {
       this.time += STEP;
       for (const [id, model] of this.aircraft) {
         const { onGround, crashed } = model.state;
-        model.step(controlsFor(id), STEP);
+        model.step(controlsFor(id), STEP, this.world);
         const now = model.state;
         if (!crashed && now.crashed) this.emit('crash', id);
         else if (onGround && !now.onGround) this.emit('takeoff', id);

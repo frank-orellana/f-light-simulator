@@ -1,6 +1,6 @@
 # Flight model design: component model
 
-Status: proposal. It replaces the placeholder `SimpleTrainer` (core `flightModel.ts`) for RC
+Status: step 1 done (see "Steps"). It replaces the placeholder `SimpleTrainer` (core `flightModel.ts`) for RC
 airplanes first, then drones and helicopters. JSBSim may join later for full-size aircraft
 behind the same interface (see "Other models" below).
 
@@ -185,8 +185,10 @@ or `'jsbsim'`); JSBSim's WebAssembly downloads only when someone picks such an a
 ## Steps
 Each step ends with something flyable and tested.
 
-1. **Rigid body, World and contacts.** Keep today's aerodynamics inside the new structure.
-   Same feel, but the hills and the ground are now solid, and crashes come from contacts.
+1. ~~**Rigid body, World and contacts.**~~ Done: core `world.ts`, `rigidBody.ts`,
+   `contacts.ts`. `SimpleTrainer` keeps its aerodynamics; its rate response is now a moment
+   on a body with inertia. Tricycle gear, plus wingtips, nose, tail and top as hard points.
+   Not yet: the extra state (rpm, battery) and allocation-free maths, both with step 2.
 2. **Surfaces and body.** Rebuild the Cadet 140 from a geometry spec and pass the component
    and behaviour tests.
 3. **Motor and propeller:** torque, wash, gyroscopic effects, battery.

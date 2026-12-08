@@ -4,13 +4,14 @@ import { detectBinding, isCentred, readCentred, readControls, readThrottle, upda
 import { SimpleTrainer } from '../src/flightModel.ts';
 import { rotate } from '../src/math.ts';
 import { Simulation } from '../src/simulation.ts';
+import { FLAT_WORLD } from '../src/world.ts';
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
 import { AIRCRAFT, AVAILABLE_MODES, FLIGHT_MODES, isFlyable } from '../src/aircraft.ts';
 import { describeController, parseGamepadId } from '../src/controllerInfo.ts';
 
 const idle = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
 const run = (m: SimpleTrainer, c: Partial<typeof idle>, seconds: number) => {
-  for (let i = 0; i < seconds * 240; i++) m.step({ ...idle, ...c }, 1 / 240);
+  for (let i = 0; i < seconds * 240; i++) m.step({ ...idle, ...c }, 1 / 240, FLAT_WORLD);
 };
 const airborne = () => {
   const m = new SimpleTrainer();
@@ -45,7 +46,7 @@ test('stays parked at idle', () => {
   const m = new SimpleTrainer();
   run(m, {}, 5);
   assert.ok(m.state.onGround && !m.state.crashed);
-  assert.ok(Math.abs(m.state.position[2] + 40) < 0.01);
+  assert.ok(Math.hypot(m.state.position[0], m.state.position[2]) < 0.01);
 });
 
 test('takes off with throttle and a little up elevator', () => {

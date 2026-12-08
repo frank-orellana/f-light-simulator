@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AircraftState, FlightModel } from '../src/flightModel.ts';
+import type { Vec3 } from '../src/math.ts';
 import { NEUTRAL } from '../src/input.ts';
 import { TEST_FIELD as map } from '../src/map.ts';
 import { CRASH_RESET, FlightSession, OUTSIDE_RESET } from '../src/session.ts';
@@ -8,10 +9,10 @@ import { CRASH_RESET, FlightSession, OUTSIDE_RESET } from '../src/session.ts';
 /** Stays wherever the test puts it. */
 class Parked implements FlightModel {
   state!: AircraftState;
-  constructor() { this.reset(); }
-  reset() {
+  constructor() { this.reset(map.start); }
+  reset(at: Vec3) {
     this.state = {
-      position: [...map.start], velocity: [0, 0, 0], orientation: [0, 0, 0, 1], rates: [0, 0, 0],
+      position: [...at], velocity: [0, 0, 0], orientation: [0, 0, 0, 1], rates: [0, 0, 0],
       onGround: true, crashed: false,
     };
   }

@@ -61,8 +61,8 @@ export const AIRCRAFT: AircraftSpec[] = [
     flight: {
       // Heavier low-wing trainer: slower rates, more wing, a little more stall margin.
       params: {
-        mass: 2.2, wingArea: 0.42, maxThrust: 17, topSpeed: 32, gearHeight: 0.2,
-        stall: 0.28, rollRate: 2.8, pitchRate: 2.2, yawRate: 1,
+        mass: 2.2, span: 1.6, length: 1.15, wingY: -0.05, wingArea: 0.42, maxThrust: 17, topSpeed: 32,
+        gearHeight: 0.2, stall: 0.28, rollRate: 2.8, pitchRate: 2.2, yawRate: 1,
       },
       look: {
         span: 1.6, length: 1.15, chord: 0.27, wingY: -0.05,
