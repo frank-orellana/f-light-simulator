@@ -21,7 +21,7 @@ import { useGamepad } from './input/gamepad';
 import { createKeyboard } from './input/keyboard';
 import { createInputs } from './input/sources';
 import { createTouchSticks } from './input/touch';
-import { deviceMemory, guessPreset, prefersTouch } from './platform/device';
+import { deviceMemory, guessPreset, isHeadset, prefersTouch } from './platform/device';
 import { createFrameStats } from './platform/frameStats';
 import { browserSummary, reportError, setTelemetryEnabled, track } from './platform/telemetry';
 import { nextView, startRenderer, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
@@ -70,9 +70,11 @@ const graphicsFailed = ref(false);
 const { pad, config: padConfig, mapping, name: padName, source: padSource } = useGamepad(profile);
 watch(() => pad.value?.id, () => { calibrating.value = false; }); // that controller went away
 const radioActive = computed(() => !!mapping.value);
-// On a computer the keys are shown on screen and can be changed in the settings.
-const onComputer = !prefersTouch();
-watchEffect(() => { keyHints.value = onComputer ? profile.value.keys : null; });
+// On a computer the keys are shown on screen and can be changed in the settings; on phones
+// and headsets too, once a key is pressed (a keyboard is connected).
+const onComputer = ref(!prefersTouch() && !isHeadset());
+if (!onComputer.value) addEventListener('keydown', () => { onComputer.value = true; }, { once: true });
+watchEffect(() => { keyHints.value = onComputer.value ? profile.value.keys : null; });
 // A controller with no calibration yet: new, or the first time the game is opened with it.
 const suggestCalibration = computed(() =>
   loaded.value && !!pad.value && !mapping.value && !calibrating.value && !editingLayout.value
