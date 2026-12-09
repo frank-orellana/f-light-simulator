@@ -37,6 +37,13 @@ export interface Structure {
 /** A place on Earth: degrees, and metres above sea level. */
 export interface GeoPoint { lat: number; lon: number; elevation: number }
 
+/**
+ * An aerial photo laid on the ground: a square of side 2 x half metres, north up, centred
+ * on the origin or on centre [x, z], in a file under the web app's public folder (made by
+ * tools/maps).
+ */
+export interface GroundImage { file: string; half: number; pixels: number; centre?: [number, number] }
+
 export interface FieldMap {
   id: string;
   /** Where the map's origin is on Earth, for real places: x east, z north, y up from there. */
@@ -57,6 +64,10 @@ export interface FieldMap {
   hills: { from: number; ramp: number; height: number };
   trees: Tree[];
   structures: Structure[];
+  /** Aerial photos of the ground, widest first; each sharper one is drawn over the last. */
+  imagery?: GroundImage[];
+  /** Who the photos are from, as they ask to be credited (a name: not translated). */
+  imageryCredit?: string;
 }
 
 /** Repeatable random numbers in 0..1 (mulberry32): the same seed gives the same map. */
@@ -101,6 +112,12 @@ export function geoToLocal(origin: GeoPoint, lat: number, lon: number): [number,
   const perLat = 111132.92 - 559.82 * Math.cos(2 * phi) + 1.175 * Math.cos(4 * phi);
   const perLon = 111412.84 * Math.cos(phi) - 93.5 * Math.cos(3 * phi);
   return [(lon - origin.lon) * perLon, (lat - origin.lat) * perLat];
+}
+
+/** The reverse of geoToLocal: [lat, lon] of the point x metres east and z north of origin. */
+export function localToGeo(origin: GeoPoint, x: number, z: number): [number, number] {
+  const [east, north] = geoToLocal(origin, origin.lat + 1, origin.lon + 1); // metres per degree
+  return [origin.lat + z / north, origin.lon + x / east];
 }
 
 /** Horizontal distance from the start, in metres. */

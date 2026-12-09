@@ -55,6 +55,7 @@ function fly() {
           <span class="desc">{{ place(m.id).description }}</span>
         </button>
       </div>
+      <p v-if="findMap(map).imageryCredit" class="credit">{{ t.imageryCredit(findMap(map).imageryCredit!) }}</p>
 
       <h2>{{ t.aircraftType }}</h2>
       <div class="tabs" role="group" :aria-label="t.aircraftType">
@@ -126,6 +127,7 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .name { font-weight: 600; }
 .desc { color: #ccd; font-size: 13px; }
 .specs { color: #9ab; font-size: 12px; }
+.credit { margin: 6px 0 0; color: #9ab; font-size: 11px; }
 .badge {
   position: absolute; top: 8px; right: 8px; padding: 1px 6px; border-radius: 6px;
   font-size: 11px; background: #fff2;

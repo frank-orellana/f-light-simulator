@@ -140,6 +140,7 @@ export const en = {
   modeHint: (mode: number) => `Shown as Mode ${mode}. If your radio uses another mode, go back and change it first.`,
   waiting: 'Waiting for movement…',
   mapLabel: 'Airfield',
+  imageryCredit: (source: string) => `Aerial imagery: ${source}`,
   maps: {
     marshfield: { name: 'Marshfield, MA', description: 'A real municipal airport by the marshes: one long runway. The place to start.' },
     town: { name: 'Town airfield', description: 'Two strips, hangars and a flat roof to land on. For practice.' },

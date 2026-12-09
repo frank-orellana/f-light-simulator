@@ -15,7 +15,7 @@ import type { FieldMap } from '@f-light/core/map';
 import type { AircraftState } from '@f-light/core/flightModel';
 import type { FovView, GraphicsSettings, RenderScale } from '@f-light/core/settings';
 import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, type View } from './cameras';
-import { buildField } from './field';
+import { buildField, SUN } from './field';
 import { createRadioScreen } from './radioScreen';
 
 export { VIEWS, nextView, type View } from './cameras';
@@ -73,7 +73,7 @@ export function startRenderer(
   const scene = new Scene(engine);
   scene.skipPointerMovePicking = true; // nothing in the scene is picked with the pointer
   scene.clearColor = new Color4(0.55, 0.72, 0.92, 1);
-  new HemisphericLight('sun', new Vector3(0.3, 1, -0.2), scene);
+  new HemisphericLight('sun', SUN, scene);
 
   const paint = (name: string, r: number, g: number, b: number) => {
     const m = new StandardMaterial(name, scene);

@@ -3,7 +3,9 @@
 // per camera, so repeated objects are thin instances of one mesh (one draw call for all),
 // and everything is frozen in place.
 import '@babylonjs/core/Meshes/thinInstanceMesh';
+import type { Material } from '@babylonjs/core/Materials/material';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
@@ -11,6 +13,11 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { heightAt, type FieldMap, type Structure } from '@f-light/core/map';
+import { groundMaterial } from './groundMaterial';
+
+/** Where the scene's light comes from (above, a little east and south). */
+export const SUN = new Vector3(0.3, 1, -0.2);
+const GRASS = new Color3(0.25, 0.45, 0.2);
 
 type Paint = (name: string, r: number, g: number, b: number) => StandardMaterial;
 
@@ -35,8 +42,10 @@ const at = (x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) =>
  * aprons, hangars with their doors, the lounge with window bands and a roof. Each box stands
  * from just below the ground to its top, which is where the physics puts its surface.
  */
-function buildStructures(scene: Scene, structures: readonly Structure[], paint: Paint) {
-  const parts = {
+/** photo: the ground's material when it shows aerial photos, which then show on paving too. */
+function buildStructures(scene: Scene, structures: readonly Structure[], paint: Paint, photo?: Material) {
+  const parts: Record<string, Material> = {
+    paving: photo ?? paint('paving', 0.3, 0.3, 0.32),
     asphalt: paint('asphalt', 0.3, 0.3, 0.32),
     concrete: paint('concrete', 0.62, 0.62, 0.6),
     marking: paint('marking', 0.95, 0.95, 0.95),
@@ -46,8 +55,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     window: paint('window', 0.15, 0.2, 0.28),
     roof: paint('roof', 0.4, 0.38, 0.36),
   };
-  const placed: Record<keyof typeof parts, Matrix[]> =
-    { asphalt: [], concrete: [], marking: [], hangar: [], door: [], wall: [], window: [], roof: [] };
+  const placed: Record<string, Matrix[]> = Object.fromEntries(Object.keys(parts).map((p) => [p, []]));
   const BELOW = 0.02; // boxes reach this far into the ground, so no gap shows
   for (const s of structures) {
     const turn = Quaternion.RotationAxis(Vector3.Up(), s.heading ?? 0);
@@ -58,7 +66,8 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     };
     const h = s.top + BELOW;
     const body = (part: keyof typeof parts) => add(part, 0, s.top - h / 2, 0, s.width, h, s.length);
-    if (s.kind === 'runway') {
+    if (photo && (s.kind === 'runway' || s.kind === 'apron')) body('paving'); // markings in the photo
+    else if (s.kind === 'runway') {
       body('asphalt');
       // Centre-line dashes: half of every runway width, or of every 4 m on narrow strips.
       const every = Math.max(4, s.width), dash = every / 2, y = s.top + 0.005;
@@ -82,7 +91,10 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   }
   const meshes: Mesh[] = [];
   for (const part of Object.keys(parts) as (keyof typeof parts)[]) {
-    if (!placed[part].length) continue;
+    if (!placed[part].length) {
+      if (parts[part] !== photo) parts[part].dispose(); // not on this map
+      continue;
+    }
     const mesh = MeshBuilder.CreateBox(part, { size: 1 }, scene);
     mesh.material = parts[part];
     instances(mesh, placed[part]);
@@ -106,10 +118,11 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint) {
   ground.updateVerticesData(VertexBuffer.PositionKind, positions);
   ground.updateVerticesData(VertexBuffer.NormalKind, normals);
   ground.refreshBoundingInfo();
-  ground.material = paint('grass', 0.25, 0.45, 0.2);
+  const photo = map.imagery?.length ? groundMaterial(scene, map.imagery, GRASS, SUN) : undefined;
+  ground.material = photo ?? paint('grass', GRASS.r, GRASS.g, GRASS.b);
   meshes.push(ground);
 
-  meshes.push(...buildStructures(scene, map.structures, paint));
+  meshes.push(...buildStructures(scene, map.structures, paint, photo));
 
   // The perimeter: red and white posts, a tall one at each corner.
   const post = MeshBuilder.CreateBox('fencePost', { width: 0.2, height: 1, depth: 0.2 }, scene);
@@ -143,5 +156,9 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint) {
   meshes.push(trunk, crown);
 
   for (const mesh of meshes) mesh.freezeWorldMatrix();
-  return () => { for (const mesh of meshes) mesh.dispose(false, true); };
+  return () => {
+    const materials = new Set(meshes.map((m) => m.material));
+    for (const mesh of meshes) mesh.dispose();
+    for (const m of materials) m?.dispose(true, true);
+  };
 }

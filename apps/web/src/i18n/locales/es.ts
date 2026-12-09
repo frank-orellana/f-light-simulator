@@ -142,6 +142,7 @@ export const es: Messages = {
   modeHint: (mode: number) => `Se muestra en Modo ${mode}. Si tu radio usa otro modo, vuelve atrás y cámbialo primero.`,
   waiting: 'Esperando movimiento…',
   mapLabel: 'Aeródromo',
+  imageryCredit: (source: string) => `Imágenes aéreas: ${source}`,
   maps: {
     marshfield: { name: 'Marshfield, MA', description: 'Un aeropuerto municipal real junto a las marismas: una pista larga. Para empezar.' },
     town: { name: 'Aeródromo del pueblo', description: 'Dos pistas, hangares y una azotea donde aterrizar. Para practicar.' },

@@ -4,7 +4,7 @@
 // (public domain, credit: MassGIS (Bureau of Geographic Information), Commonwealth of
 // Massachusetts EOTSS).
 import {
-  geoToLocal, HILLS, PERIMETER, scatterTrees, type FieldMap, type GeoPoint, type Structure,
+  geoToLocal, HILLS, PERIMETER, type FieldMap, type GeoPoint, type Structure,
 } from './map.ts';
 import type { Vec3 } from './math.ts';
 
@@ -42,6 +42,8 @@ const at = (along: number, across: number, y: number): Vec3 => {
   return [x, y, z];
 };
 
+const xz = ([x, , z]: Vec3): [number, number] => [Math.round(x), Math.round(z)];
+
 export const MARSHFIELD: FieldMap = {
   id: 'marshfield',
   origin: ORIGIN,
@@ -52,11 +54,15 @@ export const MARSHFIELD: FieldMap = {
   // On the grass between the runway and the parallel taxiway, near the apron.
   pilot: at(-200, -35, 1.7),
   hills: HILLS,
-  trees: scatterTrees(11, HILLS.from, [
-    { x: CENTRE[0], z: CENTRE[1], halfX: 90, halfZ: RUNWAY_LENGTH / 2 + 600, heading: RUNWAY_HEADING },
-    { ...xz(onRunway(-250, -160)), halfX: 110, halfZ: 220, heading: RUNWAY_HEADING }, // apron, hangars
-  ]),
+  // The photo shows the real woods; trees in 3D come later, from land-cover data.
+  trees: [],
   structures: STRUCTURES,
+  // MassGIS 2025 aerial imagery (tools/maps): the flying area at 2.4 m a pixel, the 2 km
+  // around the airport (the ground view's area) at 1 m, and 600 m around the RC pilot at 0.3 m.
+  imagery: [
+    { file: 'maps/marshfield/far.jpg', half: 2500, pixels: 2048 },
+    { file: 'maps/marshfield/near.jpg', half: 1000, pixels: 2048 },
+    { file: 'maps/marshfield/pilot.jpg', half: 300, pixels: 2048, centre: xz(at(-200, -35, 0)) },
+  ],
+  imageryCredit: 'MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS',
 };
-
-function xz([x, z]: [number, number]) { return { x, z }; }
