@@ -9,6 +9,7 @@ import { layoutOf } from '@f-light/core/telemetry';
 import { AIRCRAFT, CADET, createFlightModel, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
 import { findMap } from '@f-light/core/maps';
 import { FlightSession } from '@f-light/core/session';
+import { stallWarning } from '@f-light/core/flightModel';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
 import {
   FOV_RANGE, lowerPreset, presetOf, withPreset, type GraphicsSettings, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings,
@@ -211,6 +212,7 @@ function frame(elapsed: number) {
   status.height = s.position[1];
   status.speed = Math.hypot(...s.velocity);
   status.crashed = s.crashed;
+  status.stall = stallWarning(s, status.stall);
   status.orientation = [...s.orientation] as Quat; // a copy: the model turns its own in place, unseen by Vue
   if (elapsed > 0) status.fps = status.fps ? status.fps * 0.95 + 0.05 / elapsed : 1 / elapsed;
   return s;

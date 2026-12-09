@@ -89,6 +89,7 @@ function drop() {
     </template>
     <div v-if="status.crashed && !editing" class="crash" role="alert">{{ t.crashed(status.resetIn) }}</div>
     <div v-else-if="status.returnIn && !editing" class="crash outside" role="alert">{{ t.returnToField(status.returnIn) }}</div>
+    <div v-if="status.stall && !editing" class="stall" role="alert">{{ t.stall }}</div>
 
     <div
       v-if="editing" class="toolbar" :style="placementStyle(placement('toolbar'))"
@@ -133,6 +134,14 @@ function drop() {
   font-weight: 700; font-size: 16px;
 }
 .crash.outside { color: #ffb347; }
+/* Above the crash message's place, blinking like a warning light. */
+.stall {
+  position: absolute; left: 50%; top: 28%; transform: translate(-50%, -50%);
+  padding: 6px 16px; border-radius: 8px; background: #b00020d9; color: #fff;
+  font-weight: 800; font-size: 18px; letter-spacing: 0.12em;
+  animation: stall-blink 0.5s steps(1) infinite alternate;
+}
+@keyframes stall-blink { to { opacity: 0.35; } }
 .toolbar {
   position: absolute; pointer-events: auto; touch-action: none; cursor: grab; user-select: none;
   /* A fixed width: shrink-to-fit would resize it, and move its anchor, while dragging. */

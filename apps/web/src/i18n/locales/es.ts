@@ -4,6 +4,7 @@ export const es: Messages = {
   title: 'f-light simulator',
   noController: 'No se detecta el radio. Mueve un stick o acciona un interruptor.',
   returnToField: (seconds: number) => `Vuelve a la zona de vuelo en ${seconds}…`,
+  stall: 'PÉRDIDA',
   crashed: (seconds: number) => `¡ACCIDENTE! De vuelta en la pista en ${seconds}…`,
   reset: 'Reiniciar',
   view: 'Vista',
