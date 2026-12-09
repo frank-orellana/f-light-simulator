@@ -3,10 +3,11 @@ import {
   computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
 import { NEUTRAL, type StickMode } from '@f-light/core/input';
+import type { Quat } from '@f-light/core/math';
 import type { KeyBindings } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import { AIRCRAFT, CADET, createFlightModel, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
-import { TEST_FIELD } from '@f-light/core/map';
+import { findMap } from '@f-light/core/maps';
 import { FlightSession } from '@f-light/core/session';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
 import {
@@ -33,11 +34,13 @@ import ViewButton from './ui/ViewButton.vue';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
 
 // The game rules live in core (session.ts); this file only shows them and feeds them input.
-const session = new FlightSession(TEST_FIELD, createFlightModel({ model: 'airplane', spec: CADET }), () => inputs.reset());
+const session = new FlightSession(findMap(undefined), createFlightModel({ model: 'airplane', spec: CADET }), () => inputs.reset());
 
 const canvas = ref<HTMLCanvasElement>();
 const canvasKey = ref(0); // a new canvas for a new renderer: WebGL fixes antialias per canvas
 const view = ref<View>('ground');
+// From the ground view the aircraft must stay in sight: a smaller flying area.
+watch(view, (v) => { session.standing = v === 'ground'; }, { immediate: true });
 const profile = ref<Profile>(defaultProfile());
 const settingsOpen = ref(false); // pauses the simulation while open
 const settingsTab = ref<SettingsTab>('general');
@@ -95,9 +98,16 @@ function useAircraft(id: string) {
   renderer?.setAircraft(look);
   session.setAircraft(createFlightModel(spec.flight!));
 }
+/** Puts the session and the scenery on this map (the default one if unknown). */
+function useMap(id: string | undefined) {
+  const map = findMap(id);
+  renderer?.setMap(map);
+  if (session.map !== map) session.setMap(map);
+}
 function fly(choice: FlightChoice) {
   profile.value.flight = choice;
   save();
+  useMap(choice.map);
   useAircraft(choice.aircraft);
   flying.value = true;
   hasFlown.value = true;
@@ -171,6 +181,7 @@ function onKey(code: string) {
   if (code === keys.view) view.value = nextView(view.value);
 }
 
+let lastResetSwitch: number | undefined;
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
   const input = inputs.read(Math.min(elapsed, 0.1));
@@ -178,6 +189,10 @@ function frame(elapsed: number) {
   Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
   // Paused while a menu covers the screen.
   const running = flying.value && !settingsOpen.value && !editingLayout.value;
+  // A reset button or switch: once per move to on, never while a menu is open (assigning it).
+  const resetSwitch = running ? input.aux?.reset : undefined;
+  if (resetSwitch === 1 && lastResetSwitch === 0) reset();
+  lastResetSwitch = resetSwitch;
   session.update(elapsed, controls, running);
   if (running) {
     frameStats.add(elapsed, radioScreen.value !== null);
@@ -188,7 +203,7 @@ function frame(elapsed: number) {
   status.height = s.position[1];
   status.speed = Math.hypot(...s.velocity);
   status.crashed = s.crashed;
-  status.orientation = s.orientation;
+  status.orientation = [...s.orientation] as Quat; // a copy: the model turns its own in place, unseen by Vue
   if (elapsed > 0) status.fps = status.fps ? status.fps * 0.95 + 0.05 / elapsed : 1 / elapsed;
   return s;
 }
@@ -235,6 +250,7 @@ function startRendering() {
   renderer = startRenderer(canvas.value!, frame, () => view.value, graphicsFailure, () => profile.value.graphics,
     () => radioScreen.value);
   if (look) renderer.setAircraft(look);
+  renderer.setMap(session.map);
 }
 
 /** From the settings screen: the player chose, so the game no longer changes the preset. */
@@ -298,6 +314,7 @@ onMounted(async () => {
   loaded.value = true;
   zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value, zoomBy, zoomDone);
   startRendering();
+  useMap(profile.value.flight.map);
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
 });
 onBeforeUnmount(() => {

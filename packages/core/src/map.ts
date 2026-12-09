@@ -1,6 +1,7 @@
-// The test field: a flat 1 km square around the runway with trees for reference, and hills
-// beyond it as a backdrop. Plain data and pure functions, so the renderer and later the
-// physics read the same map, and maps can later come from files (see TODO "Maps as data").
+// Field maps: flat ground around an airfield, with trees and structures, and hills beyond
+// as a backdrop. Plain data and pure functions, so the renderer and the physics read the
+// same map, and maps can later come from files (see TODO "Maps as data"). The maps
+// themselves: town.ts, marshfield.ts; the list of them: maps.ts.
 import type { Vec3 } from './math.ts';
 
 export interface Tree { x: number; z: number; height: number }
@@ -33,11 +34,25 @@ export interface Structure {
   door?: number;
 }
 
+/** A place on Earth: degrees, and metres above sea level. */
+export interface GeoPoint { lat: number; lon: number; elevation: number }
+
 export interface FieldMap {
-  /** Half the side of the flying field in metres: a square centred on the origin. */
-  half: number;
+  id: string;
+  /** Where the map's origin is on Earth, for real places: x east, z north, y up from there. */
+  origin?: GeoPoint;
+  /**
+   * Half the side of the flying area in metres, a square centred on the origin: from the
+   * ground view (standing beside the field, the aircraft must stay in sight) and from the
+   * views that follow the aircraft.
+   */
+  perimeter: { ground: number; following: number };
   /** Where aircraft start: x and z, on the highest surface there (y is ignored). */
   start: Vec3;
+  /** Which way they face at the start, rad: 0 is +z (north), positive turns towards +x. */
+  startHeading: number;
+  /** The RC pilot's eyes, for the ground view. */
+  pilot: Vec3;
   /** Hills begin this far from the centre (in the square's own measure), rise over ramp. */
   hills: { from: number; ramp: number; height: number };
   trees: Tree[];
@@ -45,7 +60,7 @@ export interface FieldMap {
 }
 
 /** Repeatable random numbers in 0..1 (mulberry32): the same seed gives the same map. */
-function random(seed: number) {
+export function random(seed: number) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -70,33 +85,50 @@ export function heightAt(map: FieldMap, x: number, z: number) {
   return height * rise * waves;
 }
 
-export const insideField = (map: FieldMap, x: number, z: number) => squareDistance(x, z) <= map.half;
+/** Inside the flying area; standing: as seen from the ground view. */
+export const insideField = (map: FieldMap, x: number, z: number, standing = false) =>
+  squareDistance(x, z) <= (standing ? map.perimeter.ground : map.perimeter.following);
+
+/** The flying areas every map has for now: 2 km square from the ground, 5 km following. */
+export const PERIMETER = { ground: 1000, following: 2500 };
+/** Hills beyond the flying area: begin just past it, rise over 1.5 km. */
+export const HILLS = { from: PERIMETER.following + 150, ramp: 1500, height: 120 };
+
+/** Metres east (x) and north (z) of origin, for a place nearby (a few km: flat Earth). */
+export function geoToLocal(origin: GeoPoint, lat: number, lon: number): [number, number] {
+  const phi = origin.lat * Math.PI / 180;
+  // Metres per degree on the WGS84 ellipsoid at this latitude.
+  const perLat = 111132.92 - 559.82 * Math.cos(2 * phi) + 1.175 * Math.cos(4 * phi);
+  const perLon = 111412.84 * Math.cos(phi) - 93.5 * Math.cos(3 * phi);
+  return [(lon - origin.lon) * perLon, (lat - origin.lat) * perLat];
+}
 
 /** Horizontal distance from the start, in metres. */
 export const distanceFromStart = (map: FieldMap, position: Vec3) =>
   Math.hypot(position[0] - map.start[0], position[2] - map.start[2]);
 
-/** Places to keep free of trees: the airfield (see AIRFIELD) with its approaches. */
-const CLEAR = [
-  { x: 0, z: 0, halfX: 30, halfZ: 160 }, // the small strip
-  { x: -12, z: -30, halfX: 25, halfZ: 25 }, // the RC pilot's spot
-  { x: 70, z: 0, halfX: 45, halfZ: 650 }, // the main runway
-  { x: 115, z: -15, halfX: 50, halfZ: 90 }, // apron and hangars
-  { x: -38, z: 10, halfX: 25, halfZ: 60 }, // lounge and small hangars
-];
-const isClear = (x: number, z: number) =>
-  CLEAR.some((c) => Math.abs(x - c.x) < c.halfX && Math.abs(z - c.z) < c.halfZ);
+/** A rectangle kept free of trees, turned by heading like a structure. */
+export interface Clearing { x: number; z: number; halfX: number; halfZ: number; heading?: number }
 
-/** Trees in clumps and alone, inside the field and a little beyond, never near the runway. */
-function scatterTrees(seed: number, half: number): Tree[] {
+function inClearing(c: Clearing, x: number, z: number) {
+  const dx = x - c.x, dz = z - c.z;
+  const cos = Math.cos(c.heading ?? 0), sin = Math.sin(c.heading ?? 0);
+  return Math.abs(dx * cos - dz * sin) < c.halfX && Math.abs(dx * sin + dz * cos) < c.halfZ;
+}
+
+/**
+ * Trees in clumps and alone up to reach (square measure) from the centre, never in a
+ * clearing. Clumps as dense as on the first 1.4 km test field, wherever the reach.
+ */
+export function scatterTrees(seed: number, reach: number, clear: readonly Clearing[]): Tree[] {
   const rand = random(seed);
   const trees: Tree[] = [];
-  const reach = half * 1.4;
+  const area = (reach / 700) ** 2;
   const add = (x: number, z: number) => {
-    if (squareDistance(x, z) > reach || isClear(x, z)) return;
+    if (squareDistance(x, z) > reach || clear.some((c) => inClearing(c, x, z))) return;
     trees.push({ x, z, height: 5 + rand() * 7 });
   };
-  for (let c = 0; c < 14; c++) {
+  for (let c = 0; c < Math.round(14 * area); c++) {
     const cx = (rand() * 2 - 1) * reach;
     const cz = (rand() * 2 - 1) * reach;
     for (let i = 0; i < 18; i++) {
@@ -105,32 +137,6 @@ function scatterTrees(seed: number, half: number): Tree[] {
       add(cx + Math.cos(angle) * r, cz + Math.sin(angle) * r);
     }
   }
-  for (let i = 0; i < 80; i++) add((rand() * 2 - 1) * reach, (rand() * 2 - 1) * reach);
+  for (let i = 0; i < Math.round(80 * area); i++) add((rand() * 2 - 1) * reach, (rand() * 2 - 1) * reach);
   return trees;
 }
-
-/**
- * A small-town airfield. A 700 m main runway for light aircraft (x 70), with an apron and
- * three hangars east of it. A 160 m strip for RC models, gliders and ultralights (x 0), where
- * the RC pilot stands, with two small hangars and the pilots' lounge (offices, flat roof
- * 6 m up, long enough to land an RC model on) to the west.
- */
-const AIRFIELD: Structure[] = [
-  { kind: 'runway', x: 70, z: 0, width: 18, length: 700, top: 0.05, surface: 'asphalt' },
-  { kind: 'runway', x: 0, z: 20, width: 10, length: 160, top: 0.03, surface: 'asphalt' },
-  { kind: 'apron', x: 100, z: -15, width: 42, length: 150, top: 0.05, surface: 'concrete' },
-  ...[-65, -40, -15].map((z): Structure =>
-    ({ kind: 'hangar', x: 134, z, width: 26, length: 22, top: 8, surface: 'concrete', door: -1 })),
-  ...[35, 55].map((z): Structure =>
-    ({ kind: 'hangar', x: -30, z, width: 10, length: 14, top: 4.5, surface: 'concrete', door: 1 })),
-  { kind: 'building', x: -42, z: -20, width: 16, length: 34, top: 6, surface: 'concrete' },
-];
-
-const HALF = 500;
-export const TEST_FIELD: FieldMap = {
-  half: HALF,
-  start: [0, 0, -40],
-  hills: { from: HALF + 150, ramp: 400, height: 90 },
-  trees: scatterTrees(7, HALF),
-  structures: AIRFIELD,
-};

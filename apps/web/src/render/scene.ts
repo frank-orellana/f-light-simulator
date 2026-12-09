@@ -11,10 +11,10 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { AirplaneLook } from '@f-light/core/aircraft';
-import { TEST_FIELD } from '@f-light/core/map';
+import type { FieldMap } from '@f-light/core/map';
 import type { AircraftState } from '@f-light/core/flightModel';
 import type { FovView, GraphicsSettings, RenderScale } from '@f-light/core/settings';
-import { COCKPIT_LAYER, EXTERIOR_LAYER, createCameraRig, fieldOfView, type View } from './cameras';
+import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, type View } from './cameras';
 import { buildField } from './field';
 import { createRadioScreen } from './radioScreen';
 
@@ -28,6 +28,8 @@ export interface ShaderFailure { shader: string; errors: string; gpu: string }
 
 export interface Renderer {
   setAircraft(look: AirplaneLook): void;
+  /** Builds this map's scenery in place of the last one's. */
+  setMap(map: FieldMap): void;
   /** The field of view drawn for a view with this change applied, in degrees. */
   fieldOfView(view: FovView, changeDegrees: number): number;
   /** For performance reports: the GPU's name and the pixels drawn. */
@@ -93,7 +95,12 @@ export function startRenderer(
     return mesh;
   };
 
-  buildField(scene, TEST_FIELD, paint);
+  let field: (() => void) | undefined;
+  function setMap(map: FieldMap) {
+    field?.();
+    field = buildField(scene, map, paint);
+    PILOT.set(...map.pilot);
+  }
 
   // Box-built airplane, rebuilt whenever the aircraft changes.
   const plane = new TransformNode('plane', scene);
@@ -211,6 +218,7 @@ export function startRenderer(
   window.addEventListener('resize', resize);
   return {
     setAircraft,
+    setMap,
     info: () => ({ gpu: engine.getGlInfo().renderer, width: engine.getRenderWidth(), height: engine.getRenderHeight() }),
     fieldOfView: (view, changeDegrees) => fieldOfView(current, view, changeDegrees) * (180 / Math.PI),
     stop() {

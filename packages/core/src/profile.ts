@@ -28,7 +28,7 @@ export interface Profile {
   language: string | null; // null = follow the browser
   touch: TouchMode;
   controllers: Record<string, ControllerProfile>; // keyed by controllerKey (the model)
-  flight: { aircraft: string; mode: FlightMode }; // last choice on the start screen
+  flight: { aircraft: string; mode: FlightMode; map?: string }; // last choice on the start screen; map: see maps.ts
   telemetry: boolean; // anonymous usage data; the player can turn it off
   graphics: GraphicsSettings;
   osd: OsdSettings;
@@ -44,7 +44,7 @@ export interface ProfileStore {
 
 export const defaultProfile = (): Profile => ({
   version: 2, updatedAt: 0, language: null, touch: 'on', controllers: {},
-  flight: { aircraft: 'cadet', mode: 'freeflight' },
+  flight: { aircraft: 'cadet', mode: 'freeflight', map: 'marshfield' },
   telemetry: true,
   graphics: defaultGraphics(),
   osd: defaultOsd(),

@@ -92,6 +92,7 @@ export const en = {
   auxNote: 'Optional. Aircraft that need them use them, such as flight modes on drones.',
   auxControls: {
     collective: 'Collective', flaps: 'Flaps', gear: 'Landing gear', flightMode: 'Flight mode', arm: 'Arm motors',
+    reset: 'Reset (button or switch)',
   },
   assign: 'Assign',
   clear: 'Clear',
@@ -138,6 +139,11 @@ export const en = {
   stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
   modeHint: (mode: number) => `Shown as Mode ${mode}. If your radio uses another mode, go back and change it first.`,
   waiting: 'Waiting for movement…',
+  mapLabel: 'Airfield',
+  maps: {
+    marshfield: { name: 'Marshfield, MA', description: 'A real municipal airport by the marshes: one long runway. The place to start.' },
+    town: { name: 'Town airfield', description: 'Two strips, hangars and a flat roof to land on. For practice.' },
+  },
   aircraftType: 'Aircraft type',
   aircraftLabel: 'Aircraft',
   flightMode: 'Flight mode',

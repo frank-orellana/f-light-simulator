@@ -21,8 +21,8 @@ export const EXTERIOR_LAYER = 0x40000000;
 const DEFAULT_LAYERS = 0x0fffffff;
 
 const DEG = Math.PI / 180;
-/** Where the RC pilot stands, beside the runway. */
-const PILOT = new Vector3(-12, 1.7, -30);
+/** The RC pilot's eyes, beside the runway: the map's (FieldMap.pilot), set by the renderer. */
+export const PILOT = new Vector3(0, 1.7, 0);
 
 /**
  * Field of view in radians: the view's own value plus the player's change. Vertical,
@@ -48,7 +48,7 @@ export function createCameraRig(
 ): CameraRig {
   const camera = new UniversalCamera(name, PILOT.clone(), scene);
   camera.minZ = 0.05;
-  camera.maxZ = 3000;
+  camera.maxZ = 12000; // the hills at the far side of the ground
   camera.inputs.clear(); // the sim drives the camera
 
   /** Free camera at from, looking at target, horizon level. */
