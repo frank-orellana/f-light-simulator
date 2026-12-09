@@ -24,6 +24,7 @@ export const es: Messages = {
     },
     radioScreenNote: 'Solo en la vista desde tierra: la pantalla de la radio en tus manos.',
     fields: { height: 'Altura', speed: 'Velocidad', distance: 'Distancia', throttle: 'Acelerador' },
+    flaps: 'Flaps',
     background: 'Fondo',
     opacity: 'Opacidad',
     units: 'Unidades',
@@ -72,7 +73,7 @@ export const es: Messages = {
   keyActions: {
     throttleUp: 'Más acelerador', throttleDown: 'Menos acelerador', yawLeft: 'Timón a la izquierda', yawRight: 'Timón a la derecha',
     noseDown: 'Morro abajo', noseUp: 'Morro arriba', rollLeft: 'Alabeo a la izquierda', rollRight: 'Alabeo a la derecha',
-    reset: 'Reiniciar', view: 'Cambiar vista',
+    flapsDown: 'Bajar flaps', flapsUp: 'Subir flaps', reset: 'Reiniciar', view: 'Cambiar vista',
   },
   pressKey: 'Pulsa una tecla…',
   defaultKeys: 'Teclas por defecto',

@@ -6,6 +6,9 @@ import type { InputSource } from './sources';
 const typing = (e: KeyboardEvent) =>
   e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
 
+/** Flap lever positions past up, as on light aircraft: 10°, 20°, 30°. */
+const FLAP_NOTCHES = 3;
+
 /**
  * An input source flying with the player's key bindings; always in use. onPress also gets
  * every key pressed, for the menus and shortcuts (reset, view).
@@ -13,11 +16,17 @@ const typing = (e: KeyboardEvent) =>
 export function createKeyboard(bindings: () => KeyBindings, onPress: (code: string) => void) {
   const keys = new Set<string>();
   let throttle = 0;
+  let flaps = 0; // in notches: a key press moves the lever one
   const handle = (e: KeyboardEvent) => {
     if (e.type === 'keyup') { keys.delete(e.code); return; }
     if (typing(e)) return;
     if (e.code.startsWith('Arrow')) e.preventDefault();
-    if (!e.repeat) onPress(e.code);
+    if (!e.repeat) {
+      const k = bindings();
+      if (e.code === k.flapsDown) flaps = Math.min(FLAP_NOTCHES, flaps + 1);
+      if (e.code === k.flapsUp) flaps = Math.max(0, flaps - 1);
+      onPress(e.code);
+    }
     keys.add(e.code);
   };
   const clear = () => keys.clear();
@@ -36,9 +45,10 @@ export function createKeyboard(bindings: () => KeyBindings, onPress: (code: stri
         pitch: axis(k.noseUp, k.noseDown) * 0.4,
         yaw: axis(k.yawRight, k.yawLeft),
         throttle,
+        ...(flaps && { aux: { flaps: flaps / FLAP_NOTCHES } }),
       };
     },
-    reset() { throttle = 0; },
+    reset() { throttle = 0; flaps = 0; },
     dispose() {
       window.removeEventListener('keydown', handle);
       window.removeEventListener('keyup', handle);

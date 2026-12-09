@@ -20,6 +20,7 @@ export const en = {
     },
     radioScreenNote: 'Ground view only: the screen of the radio in your hands.',
     fields: { height: 'Height', speed: 'Speed', distance: 'Distance', throttle: 'Throttle' },
+    flaps: 'Flaps', // shown with the flight data while they are down
     background: 'Background',
     opacity: 'Opacity',
     units: 'Units',
@@ -68,7 +69,7 @@ export const en = {
   keyActions: {
     throttleUp: 'Throttle up', throttleDown: 'Throttle down', yawLeft: 'Rudder left', yawRight: 'Rudder right',
     noseDown: 'Nose down', noseUp: 'Nose up', rollLeft: 'Roll left', rollRight: 'Roll right',
-    reset: 'Reset', view: 'Change view',
+    flapsDown: 'Flaps down', flapsUp: 'Flaps up', reset: 'Reset', view: 'Change view',
   },
   pressKey: 'Press a key…',
   defaultKeys: 'Default keys',
