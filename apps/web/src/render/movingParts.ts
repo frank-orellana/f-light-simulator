@@ -13,6 +13,8 @@ import type { AircraftState, MovingParts } from '@f-light/core/flightModel';
 
 /** Above this the blades would strobe at 60 frames a second: the disc is shown instead. */
 const BLUR_RPM = 300;
+/** The disc's mesh name: it casts no shadow (a turning prop's is a faint blur). */
+export const PROP_DISC = 'propDisc';
 
 /**
  * Each part turns about its node's own axis: hinges lie along local X (glTF keeps Blender's
@@ -50,7 +52,7 @@ export function moveParts(scene: Scene, plane: TransformNode, nodes: readonly Tr
     prop.computeWorldMatrix(true);
     const box = prop.getBoundingInfo().boundingBox;
     const diameter = 2 * Math.max(box.extendSizeWorld.x, box.extendSizeWorld.y);
-    disc = MeshBuilder.CreateDisc('propDisc', { radius: diameter / 2, tessellation: 48, sideOrientation: Mesh.DOUBLESIDE }, scene);
+    disc = MeshBuilder.CreateDisc(PROP_DISC, { radius: diameter / 2, tessellation: 48, sideOrientation: Mesh.DOUBLESIDE }, scene);
     const material = new StandardMaterial('propDisc', scene);
     material.diffuseColor = new Color3(0.1, 0.1, 0.1);
     material.specularColor = Color3.Black();

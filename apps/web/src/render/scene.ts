@@ -6,6 +6,7 @@ import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
@@ -19,9 +20,11 @@ import { buildField, inFront, type Field } from './field';
 import { createSun } from './sun';
 import { createRadioScreen } from './radioScreen';
 import { buildCabin, type Cabin } from './cabin';
-import { moveParts, type MovingModel } from './movingParts';
+import { moveParts, PROP_DISC, type MovingModel } from './movingParts';
 
 export { VIEWS, nextView, type View } from './cameras';
+
+const NO_MESHES: readonly Mesh[] = [];
 
 // glTF and the other formats, each fetched only when a file of its kind loads.
 registerBuiltInLoaders();
@@ -147,7 +150,13 @@ export function startRenderer(
     else cockpit = buildCockpit(look.cockpit.width);
     (cabin?.node ?? cockpit)!.position.set(...look.cockpit.eye);
     if (look.model) void loadModel(look.model, ++loads, boxes);
+    shadowCasters = undefined;
   }
+
+  /** The aircraft's meshes seen from outside: what casts its shadow. Undefined when changed. */
+  let shadowCasters: AbstractMesh[] | undefined;
+  const castsShadow = (mesh: AbstractMesh) =>
+    mesh.layerMask !== COCKPIT_LAYER && mesh.name !== PROP_DISC;
 
   /** Swaps the boxes for the aircraft's 3D model once it has loaded; keeps them if it fails. */
   let loads = 0;
@@ -175,6 +184,7 @@ export function startRenderer(
       if (!shared.has(mesh.material as StandardMaterial)) mesh.material?.dispose();
       mesh.dispose();
     }
+    shadowCasters = undefined;
   }
 
   /**
@@ -226,7 +236,8 @@ export function startRenderer(
 
     if (fieldMap && graphics.scenery !== scenery) setMap(fieldMap);
     if (graphics.season !== season) {
-      field?.setSeason(season = graphics.season);
+      season = graphics.season;
+      field?.setSeason(season);
       if (fieldMap) sun.place(fieldMap, season);
     }
 
@@ -237,6 +248,8 @@ export function startRenderer(
     plane.rotationQuaternion!.set(...orientation);
     if (fieldMap) boundary.update(getView() === 'ground' ? fieldMap.perimeter.ground : fieldMap.perimeter.following, plane.position);
 
+    shadowCasters ??= plane.getChildMeshes().filter(castsShadow);
+    sun.update(graphics.shadows, shadowCasters, field?.casters ?? NO_MESHES, plane.position);
     main.update(getView(), dt, graphics.fov);
     if (cabin && getView() === 'cockpit') cabin.update(state);
     moving?.update(state);

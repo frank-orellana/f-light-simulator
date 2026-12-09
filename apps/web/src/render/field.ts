@@ -311,6 +311,8 @@ function plantTrees(scene: Scene, paint: Paint, trees: readonly PlantedTree[], m
 }
 
 export interface Field {
+  /** What casts shadows: structures and trees (not the ground); grows as trees load. */
+  readonly casters: readonly Mesh[];
   /** Recolours the trees. */
   setSeason(season: Season): void;
   /** Removes the scenery, materials included. */
@@ -337,27 +339,36 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
   ground.material = photo ?? paint('grass', GRASS.r, GRASS.g, GRASS.b);
   meshes.push(ground);
 
-  meshes.push(...buildStructures(scene, map.structures, paint, reach, photo));
+  const casters = buildStructures(scene, map.structures, paint, reach, photo);
 
   // The perimeter is drawn by boundary.ts, at the active view's.
   const listed = plantTrees(scene, paint, map.trees.map((t) => ({ ...t, kind: CONIFER })), map, share, reach);
-  meshes.push(...listed.meshes);
+  casters.push(...listed.meshes);
+  meshes.push(...casters);
   const forests = [listed];
-  for (const mesh of meshes) mesh.freezeWorldMatrix();
+  for (const mesh of meshes) {
+    mesh.freezeWorldMatrix();
+    mesh.receiveShadows = true;
+  }
   // Trees from a file (FieldMap.treeFile): planted when it has loaded.
   let removed = false;
   if (map.treeFile) {
     void loadTreeFile(map.treeFile).then((trees) => {
       if (removed) return;
       const planted = plantTrees(scene, paint, trees, map, share, reach);
-      for (const mesh of planted.meshes) mesh.freezeWorldMatrix();
+      for (const mesh of planted.meshes) {
+        mesh.freezeWorldMatrix();
+        mesh.receiveShadows = true;
+      }
       meshes.push(...planted.meshes);
+      casters.push(...planted.meshes);
       planted.show(season);
       forests.push(planted);
     }).catch(() => { /* no trees: the photo still shows the woods */ });
   }
   listed.show(season);
   return {
+    casters,
     setSeason(next) {
       season = next;
       for (const forest of forests) forest.show(season);

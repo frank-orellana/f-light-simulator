@@ -8,8 +8,8 @@ import {
 } from '@f-light/core/profile';
 import {
   FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, GRAPHICS_PRESETS, OSD_ITEMS, RENDER_SCALES, SCENERY_DETAILS,
-  SEASONS, UNITS, VIDEO_QUALITIES, presetOf, withPreset, type FlightDataField, type FovView, type GraphicsPreset,
-  type GraphicsSettings, type OsdItem, type OsdSettings, type RenderScale, type SceneryDetail, type Season, type Units,
+  SEASONS, SHADOW_DETAILS, UNITS, VIDEO_QUALITIES, presetOf, withPreset, type FlightDataField, type FovView, type GraphicsPreset,
+  type GraphicsSettings, type OsdItem, type OsdSettings, type RenderScale, type SceneryDetail, type Season, type ShadowDetail, type Units,
   type VideoQuality,
 } from '@f-light/core/settings';
 import { languages, signedDegrees, t } from '../i18n';
@@ -272,6 +272,15 @@ async function importFile(e: Event) {
           <option v-for="v in SCENERY_DETAILS" :key="v" :value="v">{{ t.graphics.presets[v] }}</option>
         </select>
         <p class="note">{{ t.graphics.sceneryNote }}</p>
+
+        <h2>{{ t.graphics.shadows }}</h2>
+        <select
+          :value="profile.graphics.shadows" :aria-label="t.graphics.shadows"
+          @change="setGraphics({ shadows: value($event) as ShadowDetail })"
+        >
+          <option v-for="v in SHADOW_DETAILS" :key="v" :value="v">{{ t.graphics.shadowLevels[v] }}</option>
+        </select>
+        <p class="note">{{ t.graphics.shadowsNote }}</p>
 
         <h2>{{ t.graphics.season }}</h2>
         <select
