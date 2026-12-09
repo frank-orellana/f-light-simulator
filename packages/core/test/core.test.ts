@@ -145,8 +145,8 @@ test('every flyable aircraft takes off and answers the sticks the right way', ()
     const m = createFlightModel(a.flight!);
     run(m, {}, 2);
     assert.ok(m.state.onGround && !m.state.crashed, `${a.id} parked`);
-    run(m, { throttle: 1 }, 3 * k);
-    run(m, { throttle: 1, pitch: 0.2 }, 3 * k);
+    run(m, { throttle: 1 }, 4 * k); // full size: a piston engine pulls less per kg
+    run(m, { throttle: 1, pitch: 0.2 }, 4 * k);
     assert.ok(!m.state.crashed && m.state.position[1] > 3, `${a.id} height ${m.state.position[1]}`);
     for (const sign of [1, -1]) {
       const roll = createFlightModel(a.flight!);

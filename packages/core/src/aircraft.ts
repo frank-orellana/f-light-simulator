@@ -106,16 +106,16 @@ export const TOURER: AirplaneSpec = {
   // The box is centred on the centre of gravity: its front is at the prop, as on the real one.
   body: { length: 6.4, width: 1.1, height: 1.4, frontDrag: 0.25 }, // cowled and faired: half a box's
   motor: {
-    kv: 7, resistance: 0.1, idleCurrent: 5, at: [0, 0, 3.1], prop: { diameter: 1.9, pitch: 1.4 },
+    piston: { power: 120e3, ratedRpm: 2700, idleRpm: 600 }, // 160 hp, as the real one
+    at: [0, 0, 3.1], prop: { diameter: 1.9, pitch: 1.4 },
     downThrust: 0.03, rightThrust: 0.02,
   },
-  battery: { cells: 100, resistance: 0.0003 },
   gearHeight: 1.3,
   gearTrack: 2.5,
   // The dihedral is far more than the real 1.7° (no fuselage or high-wing effects in the
   // model), and the mix stands in for rigging: hands off it flies nearly straight at cruise
   // power and drifts left at full power, as the real one does without right rudder.
-  mixer: { throttleToRoll: 0.024 },
+  mixer: { throttleToRoll: 0.026 },
 };
 
 /** A catalogue entry. Names and descriptions live in the locales under `aircraft.<id>`. */
