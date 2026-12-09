@@ -27,9 +27,6 @@ const selected = computed(() => (aircraft.value ? findAircraft(aircraft.value) :
 const canFly = computed(() =>
   !!selected.value && isFlyable(selected.value) && AVAILABLE_MODES.includes(mode.value));
 
-/** Only quads fly the assist levels so far; airplanes are next. */
-const assisted = computed(() => selected.value?.flight?.model === 'quad');
-
 const text = (a: AircraftSpec) => t.aircraft[a.id as keyof typeof t.aircraft];
 
 function pickCategory(c: AircraftCategory) {
@@ -88,8 +85,8 @@ function fly() {
         </button>
       </div>
 
-      <h2 v-if="assisted">{{ t.assistLabel }}</h2>
-      <div v-if="assisted" class="cards modes" role="group" :aria-label="t.assistLabel">
+      <h2>{{ t.assistLabel }}</h2>
+      <div class="cards modes" role="group" :aria-label="t.assistLabel">
         <button
           v-for="a in ASSIST_LEVELS" :key="a" class="card" :aria-pressed="a === assist" @click="assist = a"
         >

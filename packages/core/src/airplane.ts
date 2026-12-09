@@ -18,6 +18,8 @@ import {
 } from './propulsion.ts';
 import { airplaneInertia, integrate, type Body } from './rigidBody.ts';
 import type { World } from './world.ts';
+import type { AssistLevel } from './assist.ts';
+import { Stabiliser } from './stabiliser.ts';
 
 const G = 9.81;
 
@@ -191,6 +193,9 @@ export class ComponentAirplane implements FlightModel {
   private readonly thrustLine: Vec3;
   /** Body-axis velocity through the air, kept for tests and instruments. */
   readonly airspeed = vec3();
+  /** The assist level (assist.ts); acro, the sticks as they are, unless the session sets one. */
+  assist: AssistLevel = 'acro';
+  private readonly stabiliser: Stabiliser;
 
   constructor(spec: AirplaneSpec) {
     this.spec = spec;
@@ -210,6 +215,7 @@ export class ComponentAirplane implements FlightModel {
     this.bodyAreas = [body.length * body.height, body.length * body.width, body.width * body.height];
     this.bodyDrag = [BODY_DRAG[0], BODY_DRAG[1], body.frontDrag ?? BODY_DRAG[2]];
     this.wingAspect = wing.span / wing.chord;
+    this.stabiliser = new Stabiliser(wing.span);
     const { motor, battery } = spec;
     if (!('piston' in motor) && !battery) throw new Error('An electric motor needs a battery');
     this.power = 'piston' in motor ? new PistonPower(motor.piston, motor.prop) : new ElectricPower(motor, motor.prop, battery!);
@@ -226,7 +232,10 @@ export class ComponentAirplane implements FlightModel {
     return { ...parkedState(at, heading, this.restHeight()), power: this.power.state, parts: movingParts() };
   }
 
-  reset(at: Vec3, heading = 0) { this.state = this.parked(at, heading); }
+  reset(at: Vec3, heading = 0) {
+    this.state = this.parked(at, heading);
+    this.stabiliser.reset();
+  }
 
   /** The share of a panel's width inside the prop's slipstream (a cylinder behind the prop). */
   private inWash(p: Panel, prop: Vec3, radius: number) {
@@ -240,13 +249,14 @@ export class ComponentAirplane implements FlightModel {
     return Math.max(0, overlap) / p.width;
   }
 
-  step(c: Controls, dt: number, world: World) {
+  step(sticks: Controls, dt: number, world: World) {
     const s = this.state;
     if (s.crashed) return;
     const q = s.orientation;
     const air = world.air(s.position, 0);
     setVec(airVelocity, s.velocity[0] - air.wind[0], s.velocity[1] - air.wind[1], s.velocity[2] - air.wind[2]);
     const vb = unrotateInto(this.airspeed, q, airVelocity);
+    const c = this.stabiliser.apply(this.assist, sticks, s, vb, dt);
     setVec(force, 0, 0, 0);
     setVec(moment, 0, 0, 0);
     mix(c, this.spec.mixer ?? {}, out);

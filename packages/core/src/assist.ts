@@ -1,5 +1,6 @@
 // How much the aircraft helps its pilot: one level for every aircraft, each type doing what
-// the level means for it (a quad's flight controller modes, an airplane's stabiliser).
+// the level means for it (a quad's flight controller modes, quadcopter.ts; an airplane's
+// stabiliser, stabiliser.ts). Below, as on a quad.
 // - easy: for kids and a first flight. Sticks ask for a tilt (limited), the aircraft levels
 //   and slows itself when they are let go, and a quad holds its height (throttle centred).
 // - trainer: Angle. Sticks ask for a tilt, at most 55°; let go, it levels. Throttle is yours.

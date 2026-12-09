@@ -1,0 +1,71 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { AIRCRAFT, createFlightModel } from '../src/aircraft.ts';
+import type { AssistLevel } from '../src/assist.ts';
+import { NEUTRAL, type Controls } from '../src/input.ts';
+import { attitude } from '../src/instruments.ts';
+import { fromAxisAngle } from '../src/math.ts';
+import { Stabiliser } from '../src/stabiliser.ts';
+import { FLAT_WORLD } from '../src/world.ts';
+
+const AIRPLANES = AIRCRAFT.filter((a) => a.flight?.model === 'airplane');
+
+/** An airplane in this level, cruising high up, banked 30° left. */
+function upset(id: string, assist: AssistLevel) {
+  const a = AIRPLANES.find((p) => p.id === id)!;
+  const m = createFlightModel(a.flight!);
+  m.assist = assist;
+  Object.assign(m.state, {
+    position: [0, 800, 0], velocity: [0, 0, 16 * Math.sqrt(a.span / 1.4)], onGround: false,
+    orientation: fromAxisAngle([0, 0, 1], -30 * Math.PI / 180),
+  });
+  return m;
+}
+const fly = (m: ReturnType<typeof upset>, c: Partial<Controls>, seconds: number) => {
+  for (let i = 0; i < seconds * 240; i++) m.step({ ...NEUTRAL, throttle: 0.6, ...c }, 1 / 240, FLAT_WORLD);
+  return attitude(m.state.orientation);
+};
+
+test('easy and trainer: hands off they level; full stick banks and pitches only so far', () => {
+  for (const { id } of AIRPLANES) {
+    for (const [level, bank, pitch] of [['easy', 30, 20], ['trainer', 45, 30]] as const) {
+      const m = upset(id, level);
+      assert.ok(Math.abs(fly(m, {}, 3).roll) < 3, `${id} ${level} levels`);
+      assert.ok(Math.abs(fly(m, { roll: 1 }, 4).roll - bank) < 4, `${id} ${level} bank`);
+      assert.ok(Math.abs(fly(m, {}, 3).roll) < 3, `${id} ${level} levels again`);
+      assert.ok(Math.abs(fly(m, { pitch: 1 }, 2).pitch - pitch) < 4, `${id} ${level} pitch`);
+      assert.ok(!m.state.crashed);
+    }
+  }
+});
+
+test('sport: full stick rolls right over; let go, it comes back level, the tourer too', () => {
+  for (const { id } of AIRPLANES) {
+    const m = upset(id, 'sport');
+    let over = false;
+    for (let i = 0; i < 16 && !over; i++) over = Math.abs(fly(m, { roll: 1 }, 0.25).roll) > 150;
+    assert.ok(over, `${id} rolls over`);
+    const level = fly(m, {}, 5);
+    assert.ok(Math.abs(level.roll) < 5 && Math.abs(level.pitch) < 15, `${id} recovers ${level.roll} ${level.pitch}`);
+  }
+});
+
+test('acro, and on the ground: the sticks as they are, the stabiliser out of the way', () => {
+  const m = upset('cadet', 'acro'), sticks = { ...NEUTRAL, roll: 0.3 };
+  const st = new Stabiliser(1.4);
+  assert.equal(st.apply('acro', sticks, m.state, [0, 0, 16], 1 / 240), sticks);
+  assert.equal(st.apply('trainer', sticks, { ...m.state, onGround: true }, [0, 0, 16], 1 / 240), sticks);
+  assert.notEqual(st.apply('trainer', sticks, m.state, [0, 0, 16], 1 / 240), sticks);
+});
+
+test('the stabilised turn is coordinated: little air from the side', () => {
+  const m = upset('cadet', 'trainer');
+  fly(m, {}, 2);
+  let slip = 0;
+  for (let i = 0; i < 4 * 240; i++) {
+    m.step({ ...NEUTRAL, throttle: 0.6, roll: 1 }, 1 / 240, FLAT_WORLD);
+    const air = (m as unknown as { airspeed: number[] }).airspeed;
+    slip = Math.max(slip, Math.abs(Math.atan2(air[0], air[2])) * 180 / Math.PI);
+  }
+  assert.ok(slip < 4, `slip ${slip}`);
+});

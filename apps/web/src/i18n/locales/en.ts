@@ -204,7 +204,7 @@ export const en = {
   },
   assistLabel: 'Assists',
   assists: {
-    easy: { name: 'Easy', description: 'For kids and first flights. Levels itself, holds its height and stops when you let go.' },
+    easy: { name: 'Easy', description: 'For kids and first flights. Gentle limits, levels itself, keeps out of a stall; a drone also holds its height.' },
     trainer: { name: 'Trainer', description: 'Sticks tilt it, never too far; let go and it levels. The throttle is yours.' },
     sport: { name: 'Sport', description: 'Levels like Trainer near the centre; full stick flips and rolls.' },
     acro: { name: 'Acro', description: 'No help: sticks set how fast it turns. Let go and it holds its attitude.' },

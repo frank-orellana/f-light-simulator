@@ -194,7 +194,7 @@ async function fly(choice: FlightChoice) {
   hasFlown.value = true;
   track({
     type: 'session_start', aircraft: choice.aircraft, mode: choice.mode,
-    ...(findAircraft(choice.aircraft)?.flight?.model === 'quad' && { assist: session.assist }),
+    assist: session.assist,
     locale: i18n.realCurrentLang, touch: touchable.value && prefersTouch(),
   });
 }
