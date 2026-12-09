@@ -30,7 +30,11 @@ const NO_MESHES: readonly Mesh[] = [];
 // glTF and the other formats, each fetched only when a file of its kind loads.
 registerBuiltInLoaders();
 
-export interface ScreenPoint { x: number; y: number; ahead: boolean }
+export interface ScreenPoint {
+  x: number; y: number; ahead: boolean;
+  /** Level from the camera, whatever its pitch: rad from where it faces (positive right), and metres. */
+  bearing: number; distance: number;
+}
 
 /** A shader that failed to compile, with what is needed to debug it. */
 export interface ShaderFailure { shader: string; errors: string; gpu: string }
@@ -44,7 +48,8 @@ export interface Renderer {
   /**
    * Where a world point is on screen, as the main camera last saw it: x and y -1..1 from the
    * centre (right, up), stretched past 1 off screen; ahead false when it is behind the camera
-   * (x and y then still say which way it lies). Fills out and returns it.
+   * (x and y then still say which way it lies); its level bearing and distance from the
+   * camera. Fills out and returns it.
    */
   screenPoint(at: Vec3, out: ScreenPoint): ScreenPoint;
   /** For performance reports: the GPU's name and the pixels drawn. */
@@ -271,7 +276,7 @@ export function startRenderer(
     scene.render();
   });
 
-  const seen = new Vector3();
+  const seen = new Vector3(), facing = new Vector3();
   function screenPoint([x, y, z]: Vec3, out: ScreenPoint) {
     const camera = main.camera;
     Vector3.TransformCoordinatesFromFloatsToRef(x, y, z, camera.getViewMatrix(), seen);
@@ -280,6 +285,13 @@ export function startRenderer(
     out.x = seen.x * projection[0] / depth;
     out.y = seen.y * projection[5] / depth;
     out.ahead = seen.z > 0;
+    // Level: which way the camera faces (its up when it looks straight down) and where the point is.
+    const eye = camera.globalPosition;
+    camera.getDirectionToRef(Vector3.Forward(), facing);
+    if (Math.hypot(facing.x, facing.z) < 1e-3) camera.getDirectionToRef(Vector3.Up(), facing);
+    const dx = x - eye.x, dz = z - eye.z;
+    out.bearing = Math.atan2(dx, dz) - Math.atan2(facing.x, facing.z);
+    out.distance = Math.hypot(dx, dz);
     return out;
   }
 

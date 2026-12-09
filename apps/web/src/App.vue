@@ -257,7 +257,7 @@ function onKey(code: string) {
 }
 
 let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
-const home: ScreenPoint = { x: 0, y: 0, ahead: true };
+const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
   const input = inputs.read(Math.min(elapsed, 0.1));
@@ -283,6 +283,8 @@ function frame(elapsed: number) {
     status.homeX = home.x;
     status.homeY = home.y;
     status.homeAhead = home.ahead;
+    status.homeBearing = home.bearing;
+    status.homeDistance = home.distance;
   }
   if (running) {
     frameStats.add(elapsed, radioScreen.value !== null);

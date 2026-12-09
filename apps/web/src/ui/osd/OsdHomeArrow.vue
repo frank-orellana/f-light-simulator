@@ -4,15 +4,18 @@ import { t } from '../../i18n';
 import { status } from '../live';
 
 /**
- * Where the start is on screen (status.home*, from the renderer): an arrow at the screen's
- * edge pointing to it while it is out of sight, a ring on it while it is in sight.
+ * Where the start is (status.home*, from the renderer): a ring on it while it is in sight;
+ * otherwise an arrow at the screen's edge, turned by its level bearing like a compass: up
+ * is ahead, down behind, whatever the camera's pitch (a cockpit looks a little down).
+ * Nothing while the aircraft is on the start.
  */
 const EDGE = 0.9; // how far out the arrow sits, as a share of the half screen
+const NEAR = 30; // m: on the start
 const at = computed(() => {
-  let { homeX: x, homeY: y } = status;
-  const ahead = status.homeAhead;
-  if (ahead && Math.abs(x) <= 1 && Math.abs(y) <= 1) return { inSight: true, x, y, angle: 0 };
-  if (!ahead && Math.hypot(x, y) < 1e-3) y = -1; // straight behind: point down
+  const { homeX, homeY, homeAhead, homeBearing, homeDistance } = status;
+  if (homeDistance < NEAR) return undefined;
+  if (homeAhead && Math.abs(homeX) <= 1 && Math.abs(homeY) <= 1) return { inSight: true, x: homeX, y: homeY, angle: 0 };
+  let x = Math.sin(homeBearing), y = Math.cos(homeBearing);
   const s = EDGE / Math.max(Math.abs(x), Math.abs(y));
   x *= s;
   y *= s;
@@ -24,7 +27,7 @@ const at = computed(() => {
 
 <template>
   <div
-    class="home" :class="{ ring: at.inSight }" role="img" :aria-label="t.osd.items.homeArrow"
+    v-if="at" class="home" :class="{ ring: at.inSight }" role="img" :aria-label="t.osd.items.homeArrow"
     :style="{ left: `${50 + at.x * 50}%`, top: `${50 - at.y * 50}%`, transform: `translate(-50%, -50%) rotate(${at.angle}deg)` }"
   >
     <svg v-if="!at.inSight" viewBox="0 0 24 24" width="34" height="34" aria-hidden="true">
