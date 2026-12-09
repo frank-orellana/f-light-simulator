@@ -30,6 +30,7 @@ import { nextView, startRenderer, type Renderer, type ScreenPoint, type ShaderFa
 import { loadTerrain, loadTreeFile, treeShare } from './render/field';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
+import ControllerStatus from './ui/ControllerStatus.vue';
 import Osd from './ui/osd/Osd.vue';
 import SettingsScreen, { type SettingsTab } from './ui/SettingsScreen.vue';
 import { createZoomGestures } from './platform/zoom';
@@ -457,6 +458,11 @@ onErrorCaptured((_err, instance) => {
     <p>{{ t.graphicsError }}</p>
     <button @click="reloadPage">{{ t.reload }}</button>
   </div>
+
+  <ControllerStatus
+    v-if="loaded && !settingsOpen && !editingLayout" :connected="!!pad" :ready="!!mapping" :name="padName"
+    @open="settingsTab = 'controls'; settingsOpen = true"
+  />
 
   <StartMenu v-if="loaded && !flying && !editingLayout" :initial="profile.flight"
     :closable="hasFlown" @fly="fly" @change="pickAssist" @settings="settingsOpen = true" @close="flying = true"

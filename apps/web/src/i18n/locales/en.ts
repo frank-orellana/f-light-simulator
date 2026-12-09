@@ -196,6 +196,12 @@ export const en = {
     whoop: { name: 'Whoop 75', description: 'Tiny 1S brushless whoop in ducts, flown through its camera. Bounces off things.' },
     quad: { name: 'Quad 250', description: 'Five-inch quadcopter for acro and racing.' },
   },
+  padStatus: {
+    none: 'No controller connected',
+    ready: (name: string) => `${name}: connected and set up`,
+    unset: (name: string) => `${name}: connected, not set up yet`,
+    unnamed: 'Controller',
+  },
   assistLabel: 'Assists',
   assists: {
     easy: { name: 'Easy', description: 'For kids and first flights. Levels itself, holds its height and stops when you let go.' },

@@ -198,6 +198,12 @@ export const es: Messages = {
     whoop: { name: 'Whoop 75', description: 'Whoop diminuto 1S sin escobillas, con hélices carenadas, volado por su cámara. Rebota contra todo.' },
     quad: { name: 'Quad 250', description: 'Cuadricóptero de cinco pulgadas para acrobacia y carreras.' },
   },
+  padStatus: {
+    none: 'Ningún control conectado',
+    ready: (name: string) => `${name}: conectado y configurado`,
+    unset: (name: string) => `${name}: conectado, sin configurar`,
+    unnamed: 'Control',
+  },
   assistLabel: 'Ayudas',
   assists: {
     easy: { name: 'Fácil', description: 'Para niños y primeros vuelos. Se nivela sola, mantiene la altura y se detiene al soltar.' },
