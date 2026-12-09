@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { distanceFromStart, geoToLocal, heightAt, insideField, waterAt } from '../src/map.ts';
+import { distanceFromStart, flyingArea, geoToLocal, heightAt, insideField, waterAt } from '../src/map.ts';
 import { findMap, MAPS } from '../src/maps.ts';
 import { MARSHFIELD, RUNWAY_HEADING, RUNWAY_LENGTH } from '../src/marshfield.ts';
 import { TOWN_AIRFIELD as map } from '../src/town.ts';
@@ -82,4 +82,12 @@ test('Marshfield has water: the sea north-east, none at the start, the runway or
   assert.ok(!waterAt(water, 9999, 0)); // beyond the grid: dry
   const t = touch();
   assert.equal(fieldWorld(MARSHFIELD).touchAt([2400, -0.1, 2400], t).surface, 'water');
+});
+
+test('following views fly as far as the world terrain is baked; the RC pilot keeps the aircraft in sight', () => {
+  assert.equal(flyingArea(map), map.perimeter.following, 'no world terrain');
+  assert.equal(flyingArea(MARSHFIELD), MARSHFIELD.worldReach);
+  assert.ok(insideField(MARSHFIELD, 9000, -9000));
+  assert.ok(!insideField(MARSHFIELD, 9000, 0, true, 2));
+  assert.ok(flyingArea(MARSHFIELD, true, 30) <= MARSHFIELD.perimeter.following);
 });

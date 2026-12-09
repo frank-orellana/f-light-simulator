@@ -1,12 +1,12 @@
 // The world's terrain tiles (core worldTiles.ts) around a place: every tile a camera within
-// radius of it may draw (WORLD_TILES), with their coarser parents, each a terrain file of
+// the square radius around it may draw (WORLD_TILES), with their coarser parents, each a terrain file of
 // one chunk (core terrain.ts). Heights are metres above sea level (the sea clamped to 0), in
 // rows from the south, sampled evenly in latitude and longitude over the tile, so they lie
 // evenly in a map's local frame. Each tile keeps the fewest samples that hold its ground
 // within a tolerance (the sea takes 3 x 3), simplified like the maps' (core rtin.ts).
 // Tiles already written are skipped. Writes apps/web/public/tiles/terrain/z/x/y.bin, not kept
 // in git: served from our host, never from the data providers.
-//   pnpm world-terrain [map id | lat,lon] [radius km, default 10]
+//   pnpm world-terrain [map id | lat,lon] [radius km; default: the map's worldReach, or 10]
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +24,7 @@ const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'apps', 'w
 /** How far the mesh may stray from the ground, as a share of the samples' spacing. */
 const TOLERANCE = 1 / 16;
 
-/** The tiles cameras within radius m of the origin may draw, and their parents. */
+/** The tiles cameras within the square radius m around the origin may draw, and their parents. */
 function tilesNear(origin: GeoPoint, radius: number) {
   const found = new Map<string, TileKey>();
   const add = (t: TileKey) => {
@@ -35,7 +35,7 @@ function tilesNear(origin: GeoPoint, radius: number) {
   const step = 1000;
   for (let x = -radius; x <= radius; x += step) {
     for (let z = -radius; z <= radius; z += step) {
-      if (Math.hypot(x, z) <= radius) for (const t of tilesAround(origin, x, z, 0, WORLD_TILES)) add(t);
+      for (const t of tilesAround(origin, x, z, 0, WORLD_TILES)) add(t);
     }
   }
   return [...found.values()].sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x);
@@ -82,16 +82,16 @@ async function bake(tile: TileKey, tolerance: number) {
   return { chunk, triangles };
 }
 
-function where(arg: string | undefined): { name: string; origin: GeoPoint } {
+function where(arg: string | undefined): { name: string; origin: GeoPoint; reach?: number } {
   const map = MAPS.find((m) => m.id === (arg ?? 'marshfield'));
-  if (map?.origin) return { name: map.id, origin: map.origin };
+  if (map?.origin) return { name: map.id, origin: map.origin, reach: map.worldReach };
   const [lat, lon] = (arg ?? '').split(',').map(Number);
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error('usage: world-terrain [map id | lat,lon] [radius km]');
   return { name: `${lat},${lon}`, origin: { lat, lon, elevation: 0 } };
 }
 
-const { name, origin } = where(process.argv[2]);
-const radius = Number(process.argv[3] ?? 10) * 1000;
+const { name, origin, reach } = where(process.argv[2]);
+const radius = process.argv[3] ? Number(process.argv[3]) * 1000 : reach ?? 10000;
 const tiles = tilesNear(origin, radius);
 let written = 0, bytes = 0, triangles = 0;
 for (const [n, tile] of tiles.entries()) {

@@ -67,6 +67,7 @@ export const MARSHFIELD: FieldMap = {
   id: 'marshfield',
   origin: ORIGIN,
   perimeter: PERIMETER,
+  worldReach: 10000,
   // On the runway's north-west half, 200 m before the middle, facing 24.
   start: at(-185, -8, 0),
   startHeading: RUNWAY_HEADING,

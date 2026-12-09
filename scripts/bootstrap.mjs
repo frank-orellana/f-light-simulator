@@ -19,6 +19,6 @@ step('Packages', 'pnpm install');
 step('Local database (the API\'s, in apps/server/.wrangler)',
   'pnpm --filter @f-light/server exec wrangler d1 migrations apply f-light --local');
 // Downloads elevation tiles (cached in tools/.cache) on the first run: a few minutes.
-step('World terrain around the maps', 'pnpm world-terrain marshfield 3');
+step('World terrain around the maps', 'pnpm world-terrain marshfield');
 step('Tests', 'pnpm test');
 console.log('\nReady: pnpm dev');

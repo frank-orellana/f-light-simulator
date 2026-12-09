@@ -129,6 +129,11 @@ export interface FieldMap {
    * (worldTiles.ts). Where none is shown, the terrain's edge carries on.
    */
   world?: WorldGround;
+  /**
+   * Half the side of the square around the origin whose world terrain tiles are baked
+   * (pnpm world-terrain), m: the views following the aircraft may fly that far.
+   */
+  worldReach?: number;
 }
 
 /**
@@ -213,13 +218,14 @@ export function waterAt(grid: WaterGrid, x: number, z: number) {
 export const SIGHT_SPANS = 700;
 
 /**
- * Half the side of the flying area (m). Following the aircraft: up to the scenery's edge.
+ * Half the side of the flying area (m). Following the aircraft: up to the scenery's edge, or
+ * as far as the world's terrain is baked.
  * Standing (the ground view): as far as an aircraft of this wingspan (m) stays in sight, at
  * least perimeter.ground and never past the scenery's edge.
  */
 export const flyingArea = (map: FieldMap, standing = false, span = 0) => standing
   ? Math.min(map.perimeter.following, Math.max(map.perimeter.ground, SIGHT_SPANS * span))
-  : map.perimeter.following;
+  : Math.max(map.perimeter.following, map.worldReach ?? 0);
 
 /** Inside the flying area; standing: as seen from the ground view (see flyingArea). */
 export const insideField = (map: FieldMap, x: number, z: number, standing = false, span = 0) =>

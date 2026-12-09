@@ -61,8 +61,8 @@ the aircraft approaches, and some POIs ship with the app.
    *Started:* core `worldTiles.ts` (Web Mercator z/x/y, about square on the ground, axis-
    aligned in a map's frame; `tilesAround` picks them by a quadtree) and
    `pnpm world-terrain [map | lat,lon] [km]`, which bakes every tile a camera within that
-   radius may draw into `apps/web/public/tiles/terrain` (not in git: 174 tiles, 3.5 MB for
-   2 km around Marshfield). Zoom 9 to 13 (a sample every 28 m), drawn to 12 km.
+   radius may draw into `apps/web/public/tiles/terrain` (not in git: 216 tiles, about
+   5 MB, for the 10 km square around Marshfield). Zoom 9 to 13 (a sample every 28 m), drawn to 12 km.
 2. **Floating origin.** GPU positions are 32-bit, sharp to a few millimetres only within
    about 10 km of the origin. The physics keeps 64-bit positions in a local frame. When the
    aircraft goes far from the origin, that frame moves to a new origin (lat, lon) and
@@ -84,8 +84,12 @@ the aircraft approaches, and some POIs ship with the app.
    The physics stands on the tiles shown: the renderer hands them to `FieldMap.world`
    (core `WorldGround`), whose sea counts as water. Where no tile is shown, the edge of the
    map's terrain carries on. At Marshfield the two meet within 0.4 m on average (2.7 m at
-   worst). A tile turning into its children can still shift the ground slightly. Next: a
-   floating origin for the physics frame, and moving the flying area with the aircraft.
+   worst). A tile turning into its children can still shift the ground slightly.
+   The views following the aircraft may fly as far as the world terrain is baked
+   (`FieldMap.worldReach`, 10 km at Marshfield, which `pnpm world-terrain marshfield`
+   bakes); the RC view keeps its line-of-sight limit. Not yet: a floating origin for the
+   physics frame. Its 64-bit positions are precise anywhere; it matters once flights go far
+   enough for the flat map frame to drift from the Earth (about 50 km).
 4. **POI packages.** A POI is fine terrain plus imagery, trees and structures. A shipped
    POI is in the app (web bundle, or Capacitor assets). A downloadable one is fetched on
    approach and cached (Cache API on the web, files on native).
