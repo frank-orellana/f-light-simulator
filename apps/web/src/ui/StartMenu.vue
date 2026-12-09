@@ -56,6 +56,7 @@ function fly() {
         </button>
       </div>
       <p v-if="findMap(map).imageryCredit" class="credit">{{ t.imageryCredit(findMap(map).imageryCredit!) }}</p>
+      <p v-if="findMap(map).terrainCredit" class="credit">{{ t.terrainCredit(findMap(map).terrainCredit!) }}</p>
 
       <h2>{{ t.aircraftType }}</h2>
       <div class="tabs" role="group" :aria-label="t.aircraftType">
