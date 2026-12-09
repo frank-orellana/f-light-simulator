@@ -33,6 +33,7 @@ import { controls, radioScreen, raw, status } from './ui/live';
 import { keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
+import { savedControllerLabel } from './ui/controllerName';
 
 // The game rules live in core (session.ts); this file only shows them and feeds them input.
 const session = new FlightSession(findMap(undefined), createFlightModel({ model: 'airplane', spec: CADET }), () => inputs.reset());
@@ -81,7 +82,7 @@ const reloadPage = () => (location as Location & { reload(force?: boolean): void
 
 function saveCalibration(controller: ControllerProfile) {
   const key = pad.value!.key; // the dialog is only open while the controller is connected
-  profile.value.controllers[key] = controller;
+  profile.value.controllers[key] = withProduct(controller);
   calibrating.value = false;
   track({
     type: 'controller_saved', key, controllerType: controller.type,
@@ -96,10 +97,28 @@ function saveCalibration(controller: ControllerProfile) {
 function useController(c: ControllerProfile) {
   const key = pad.value!.key; // the button is only enabled while a controller is connected
   const name = profile.value.controllers[key]?.name;
-  const { name: _, ...rest } = c;
-  profile.value.controllers[key] = name ? { ...rest, name } : rest;
+  const { name: _, product: __, ...rest } = c;
+  profile.value.controllers[key] = withProduct(name ? { ...rest, name } : rest);
   save();
 }
+/** With the connected controller's own name, to list it by while it is unplugged. */
+function withProduct(c: ControllerProfile): ControllerProfile {
+  const product = pad.value?.info.name;
+  return product ? { ...c, product } : c;
+}
+// Controllers saved before their product name was kept get it the next time they connect.
+watch([() => pad.value?.key, loaded], ([key]) => {
+  const saved = key && loaded.value ? profile.value.controllers[key] : undefined;
+  if (saved && !saved.product && pad.value!.info.name) {
+    profile.value.controllers[key!] = withProduct(saved);
+    save();
+  }
+});
+/** The other saved, calibrated controllers, to copy a setup from in the controller dialog. */
+const otherControllers = computed(() => Object.entries(profile.value.controllers)
+  .filter(([key, c]) => key !== pad.value?.key && c.mapping)
+  .map(([key, c]) => ({ key, label: savedControllerLabel(key, c).title, profile: c }))
+  .sort((a, b) => a.label.localeCompare(b.label)));
 function deleteController(key: string) {
   delete profile.value.controllers[key];
   save();
@@ -409,7 +428,7 @@ onErrorCaptured((_err, instance) => {
 
   <ControllerDialog
     v-if="calibrating && pad" :device-id="pad.id" :index="pad.index" :info="pad.info"
-    :saved="padConfig" :stick-mode="profile.stickMode" @stick-mode="changeStickMode"
+    :saved="padConfig" :others="otherControllers" :stick-mode="profile.stickMode" @stick-mode="changeStickMode"
     @save="saveCalibration" @close="calibrating = false"
   />
 

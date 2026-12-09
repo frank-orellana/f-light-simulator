@@ -13,6 +13,7 @@ import {
 } from '@f-light/core/settings';
 import { languages, signedDegrees, t } from '../i18n';
 import { keyLabel } from './keyHints';
+import { savedControllerLabel } from './controllerName';
 
 export type SettingsTab = 'general' | 'controls' | 'graphics' | 'osd';
 const TABS: SettingsTab[] = ['general', 'controls', 'graphics', 'osd'];
@@ -72,12 +73,10 @@ watch(binding, (action) => {
 onBeforeUnmount(() => removeEventListener('keydown', takeKey, true));
 
 // Saved controllers: the connected one first, then the others by name.
-const savedName = (key: string, c: ControllerProfile) =>
-  c.name || (key === props.deviceKey && props.deviceName) || t.controllerKinds[c.type];
 const saved = computed(() => Object.entries(props.profile.controllers)
-  .map(([key, c]) => ({ key, c, name: savedName(key, c) }))
+  .map(([key, c]) => ({ key, c, ...savedControllerLabel(key, c, key === props.deviceKey ? props.deviceName : undefined) }))
   .sort((a, b) => Number(b.key === props.deviceKey) - Number(a.key === props.deviceKey)
-    || a.name.localeCompare(b.name)));
+    || a.title.localeCompare(b.title)));
 /** The text shown for copying by hand, with whether the clipboard took it too. */
 const copying = ref<{ key: string; text: string; copied: boolean } | null>(null);
 function copy(key: string, c: ControllerProfile) {
@@ -158,12 +157,12 @@ function usePasted() {
         <h2>{{ t.savedControllers }}</h2>
         <p class="note">{{ t.savedControllersNote }}</p>
         <p v-if="!saved.length" class="note">{{ t.noSavedControllers }}</p>
-        <div v-for="{ key, c, name } in saved" :key="key" class="saved">
+        <div v-for="{ key, c, title, detail } in saved" :key="key" class="saved">
           <div class="saved-row">
             <span>
-              {{ name }}
+              {{ title }}
               <span class="note">
-                {{ t.controllerKinds[c.type] }}{{ key === deviceKey ? ` · ${t.connectedNow}` : '' }}{{
+                {{ detail }}{{ key === deviceKey ? ` · ${t.connectedNow}` : '' }}{{
                   c.mapping ? '' : ` · ${t.uncalibrated}` }}
               </span>
             </span>
@@ -173,12 +172,12 @@ function usePasted() {
                 @click="emit('useController', controllerFromText(controllerToText(key, c))!)"
               >{{ t.useForThis }}</button>
               <button @click="copy(key, c)">{{ t.copyText }}</button>
-              <button @click="remove(key, name)">{{ t.deleteController }}</button>
+              <button @click="remove(key, title)">{{ t.deleteController }}</button>
             </span>
           </div>
           <template v-if="copying?.key === key">
             <p class="note">{{ copying.copied ? t.copiedText : t.copyByHand }}</p>
-            <textarea readonly rows="3" :value="copying.text" :aria-label="name" @focus="selectAll" />
+            <textarea readonly rows="3" :value="copying.text" :aria-label="title" @focus="selectAll" />
           </template>
         </div>
         <label>{{ t.pasteController }}

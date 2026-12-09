@@ -17,6 +17,8 @@ import AuxControls from './AuxControls.vue';
 
 const props = defineProps<{
   deviceId: string; index: number; info: ControllerInfo; saved?: ControllerProfile;
+  /** The player's other calibrated controllers, by name: a setup to start from. */
+  others: { key: string; label: string; profile: ControllerProfile }[];
   stickMode: StickMode; // the pilot's mode, shared with Settings > Controls; changed on Save
 }>();
 const emit = defineEmits<{ save: [profile: ControllerProfile]; close: []; stickMode: [mode: StickMode] }>();
@@ -69,6 +71,18 @@ const animMapping = computed<Partial<Mapping>>(() => {
   if (phase.value === 'config') return mapping.value ?? {};
   return candidate.value && current.value ? { [current.value]: candidate.value } : {};
 });
+
+// Another controller's setup as a starting point: its calibration, switches and type.
+const copyKey = ref('');
+function copyFrom() {
+  const other = props.others.find((o) => o.key === copyKey.value)?.profile;
+  if (!other?.mapping) return;
+  mapping.value = remapMode(copyMapping(other.mapping), other.mode ?? DEFAULT_STICK_MODE, mode.value);
+  calibratedMode.value = mode.value;
+  type.value = other.type;
+  copyKey.value = '';
+  dirty.value = true;
+}
 
 function startGuided() {
   phase.value = 'guided';
@@ -133,6 +147,17 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
         <p v-if="modeMismatch" class="note">{{ t.radioModeMismatch(calibratedMode) }}</p>
         <p v-else class="note">{{ t.stickModeShared }}</p>
 
+        <div v-if="others.length" class="copy">
+          <label>{{ t.copySetupFrom }}
+            <select v-model="copyKey">
+              <option value="" disabled>{{ t.chooseController }}</option>
+              <option v-for="o in others" :key="o.key" :value="o.key">{{ o.label }}</option>
+            </select>
+          </label>
+          <button :disabled="!copyKey" @click="copyFrom">{{ t.copySetup }}</button>
+          <p class="note">{{ t.copySetupNote }}</p>
+        </div>
+
         <template v-if="mapping">
           <RadioAnimation v-if="type === 'radio'" :focus="focus" :mapping="animMapping" :mode="mode" />
           <p>{{ t.checkHelp }}</p>
@@ -194,6 +219,8 @@ select, input { display: block; width: 100%; margin: 4px 0 8px; min-height: 30px
 .hint { text-align: center; color: #aab; font-size: 12px; }
 .detected { color: #9e9; font-style: italic; }
 .error { color: #ff8080; font-weight: bold; }
+.copy { margin: 4px 0 10px; padding: 8px 10px; border-radius: 8px; background: #ffffff0d; }
+.copy .note { margin: 6px 0 0; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 button { min-height: 30px; }
 .primary { font-weight: bold; }
