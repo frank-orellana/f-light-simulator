@@ -13,7 +13,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { heightAt, type FieldMap, type Structure } from '@f-light/core/map';
+import { decodeTrees, heightAt, treeShown, type FieldMap, type FileTree, type Structure } from '@f-light/core/map';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { groundMaterial } from './groundMaterial';
 
@@ -239,7 +239,22 @@ const BROADLEAF: readonly (readonly Leaves[])[] = [
   [RED_MAPLE, RED_MAPLE, RED_MAPLE, RED_MAPLE, RED_MAPLE, RED_MAPLE, BIRCH],
   [OAK],
 ];
-interface PlantedTree { x: number; z: number; height: number; kind: number }
+type PlantedTree = FileTree;
+
+/** The share of trees drawn at this scenery detail: the physics makes the same ones solid. */
+export const treeShare = (scenery: SceneryDetail) => SCENERY[scenery].trees;
+
+const treeFiles = new Map<string, Promise<FileTree[]>>();
+/** A map's tree file (FieldMap.treeFile), fetched once for the scenery and the physics. */
+export function loadTreeFile(file: string): Promise<FileTree[]> {
+  let trees = treeFiles.get(file);
+  if (!trees) {
+    trees = fetch(file).then((r) => r.arrayBuffer()).then(decodeTrees);
+    trees.catch(() => treeFiles.delete(file)); // try again next time
+    treeFiles.set(file, trees);
+  }
+  return trees;
+}
 /** A tree that is not from a file: an upland conifer. */
 const CONIFER = 1;
 
@@ -264,7 +279,7 @@ function plantTrees(scene: Scene, paint: Paint, trees: readonly PlantedTree[], m
     tiles.add(t.x, t.z, Matrix.Compose(size.set(w, h, d), turn, centre.set(t.x, y, t.z)), ...looks);
   };
   for (const [i, t] of trees.entries()) {
-    if (pick(i + 0.75) >= share) continue;
+    if (!treeShown(i, share)) continue;
     const r = (k: number) => pick(i + k * 0.137); // this tree's own random numbers
     const ground = heightAt(map, t.x, t.z), h = t.height, conifer = t.kind % 2 === 1, where = Math.floor(t.kind / 2);
     const yaw = r(1) * Math.PI * 2, lean = r(2) * 0.08, leanTo = r(3) * Math.PI * 2;
@@ -334,12 +349,8 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
   // Trees from a file (FieldMap.treeFile): planted when it has loaded.
   let removed = false;
   if (map.treeFile) {
-    void fetch(map.treeFile).then((r) => r.arrayBuffer()).then((buffer) => {
+    void loadTreeFile(map.treeFile).then((trees) => {
       if (removed) return;
-      const data = new Int16Array(buffer), trees: PlantedTree[] = [];
-      for (let i = 0; i + 3 < data.length; i += 4) {
-        trees.push({ x: data[i] / 10, z: data[i + 1] / 10, height: data[i + 2] / 10, kind: data[i + 3] });
-      }
       const planted = plantTrees(scene, paint, trees, map, share, reach);
       for (const mesh of planted.meshes) mesh.freezeWorldMatrix();
       meshes.push(...planted.meshes);
