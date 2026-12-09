@@ -14,6 +14,11 @@ export default defineConfig(({ command }) => ({
   base: './',
   plugins: [vue()],
   define: { __APP_VERSION__: JSON.stringify(version) },
+  // Babylon is plain ES modules and loads its shaders by dynamic import. Pre-bundled, the
+  // shader chunks get new names whenever Vite bundles again (a new Babylon import), and a
+  // page still open (a phone on the LAN) then fetches the old names and gets index.html
+  // as shader code: "'<' : syntax error". Served as they are, the URLs never change.
+  optimizeDeps: { exclude: ['@babylonjs/core', '@babylonjs/loaders'] },
   ...(command === 'serve' && useLocalI18n && {
     resolve: { alias: { 'simple-i18n-ts': `${i18nLib}/src/i18n.ts` } },
   }),
