@@ -6,7 +6,7 @@ import { ComponentAirplane } from '../src/airplane.ts';
 import { rotate } from '../src/math.ts';
 import { Simulation } from '../src/simulation.ts';
 import { FLAT_WORLD } from '../src/world.ts';
-import { defaultProfile, migrateProfile } from '../src/profile.ts';
+import { controllerFromText, controllerToText, defaultProfile, migrateProfile } from '../src/profile.ts';
 import { AIRCRAFT, AVAILABLE_MODES, CADET, createFlightModel, FLIGHT_MODES, isFlyable } from '../src/aircraft.ts';
 import { describeController, parseGamepadId } from '../src/controllerInfo.ts';
 
@@ -117,6 +117,20 @@ test('saved controllers are keyed by model, whatever the browser called them', (
   });
   assert.deepEqual(p.controllers, { '1209:4f54': radio, '045e:028e': pad });
   assert.deepEqual(migrateProfile(p).controllers, p.controllers); // already keyed: unchanged
+});
+
+test('a saved controller survives being copied as text; broken text is refused', () => {
+  const b = (channel: number) => ({ channel, rest: 0, min: -1, max: 1, sign: 1 as const });
+  const mapping = { throttle: b(2), yaw: b(3), pitch: b(1), roll: b(0), flaps: b(5) };
+  const c = { type: 'radio' as const, name: 'Pocket USB', mode: 2 as const, mapping };
+  assert.deepEqual(controllerFromText(controllerToText('1209:4f54', c)), c);
+  assert.deepEqual(controllerFromText('{"type":"gamepad"}'), { type: 'gamepad' }); // not calibrated yet
+  assert.equal(controllerFromText('not json'), undefined);
+  assert.equal(controllerFromText('{"type":"toaster"}'), undefined);
+  const { roll: _, ...noRoll } = mapping;
+  assert.equal(controllerFromText(JSON.stringify({ type: 'radio', mapping: noRoll })), undefined);
+  const badSign = { ...mapping, yaw: { ...b(3), sign: 0 } };
+  assert.equal(controllerFromText(JSON.stringify({ type: 'radio', mapping: badSign })), undefined);
 });
 
 test('unknown or missing profiles give the default', () => {
