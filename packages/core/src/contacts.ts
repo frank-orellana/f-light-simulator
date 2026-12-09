@@ -1,11 +1,12 @@
 // Points of the aircraft that can touch the ground: wheels, and hard points (wingtips, nose,
-// tail, top). Each is a spring and damper against the World's terrain, with friction. A crash
-// is a contact hitting or sliding harder than it can take. Allocation-free per step.
+// tail, top). Each is a spring and damper against whatever solid it is in (terrain, a runway, a
+// roof, a wall), with that surface's friction. A crash is a contact hitting or sliding harder
+// than it can take. Allocation-free per step.
 import type { AircraftState } from './flightModel.ts';
 import {
   addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3,
 } from './math.ts';
-import type { World } from './world.ts';
+import { SURFACES, touch, type World } from './world.ts';
 
 export interface Contact {
   /** Body axes, metres from the centre of gravity. */
@@ -53,9 +54,9 @@ export function suspension(mass: number, wheels: number, restDepth = 0.01): Susp
   return { stiffness, damping: 1.4 * Math.sqrt(stiffness * mass / wheels) };
 }
 
-const ROLLING = 0.04; // wheel rolling friction
-const GRIP = 0.8; // wheel sideways friction
 const SCRAPE = 0.5; // hard points sliding
+/** Wheels roll on surfaces at least this level (normal's up part); steeper is a wall. */
+const LEVEL = 0.7;
 /** Below these speeds (m/s) friction fades to zero, so the aircraft can rest without jitter. */
 const ROLL_SOFT = 0.2, GRIP_SOFT = 0.05;
 
@@ -74,6 +75,7 @@ export const contactResult = (): ContactResult =>
 // Scratch vectors, reused every call (the simulation is single-threaded).
 const p = vec3(), v = vec3(), along = vec3(), heading = vec3(), forward = vec3(), side = vec3();
 const f = vec3(), fBody = vec3(), arm = vec3();
+const hit = touch();
 
 /** Adds up every contact into `out`. steer: the steered wheel's angle in rad, positive right. */
 export function contactForces(
@@ -88,20 +90,20 @@ export function contactForces(
   for (const c of contacts) {
     rotateInto(p, q, c.at);
     addScaled(p, s.position, 1);
-    const depth = world.heightAt(p[0], p[2]) - p[1];
+    const { depth, normal: n } = world.touchAt(p, hit);
     if (depth <= 0) continue;
-    const n = world.normalAt(p[0], p[2]);
     // Velocity of the point: the body's plus its rotation's.
     crossInto(v, s.rates, c.at);
     rotateInto(v, q, v);
     addScaled(v, s.velocity, 1);
     const vn = dot(v, n);
     if (-vn > c.crashSpeed) out.crashed = true;
-    const press = Math.max(0, spring.stiffness * depth * n[1] - spring.damping * vn);
+    const press = Math.max(0, spring.stiffness * depth - spring.damping * vn);
     setVec(along, v[0], v[1], v[2]);
     addScaled(along, n, -vn);
     setVec(f, n[0] * press, n[1] * press, n[2] * press);
-    if (c.wheel) {
+    if (c.wheel && n[1] > LEVEL) {
+      const { rolling, grip } = SURFACES[hit.surface];
       const angle = c.wheel === 'steered' ? steer : 0;
       rotateInto(heading, q, setVec(heading, Math.sin(angle), 0, Math.cos(angle)));
       setVec(forward, heading[0], heading[1], heading[2]);
@@ -110,8 +112,8 @@ export function contactForces(
       if (length > 1e-6) {
         forward[0] /= length; forward[1] /= length; forward[2] /= length;
         crossInto(side, n, forward);
-        addScaled(f, forward, -ROLLING * press * soft(dot(along, forward), ROLL_SOFT));
-        addScaled(f, side, -GRIP * press * soft(dot(along, side), GRIP_SOFT));
+        addScaled(f, forward, -rolling * press * soft(dot(along, forward), ROLL_SOFT));
+        addScaled(f, side, -grip * press * soft(dot(along, side), GRIP_SOFT));
       }
       out.onGround = true;
     } else {

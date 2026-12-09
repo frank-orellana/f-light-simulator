@@ -5,7 +5,7 @@ import { CADET } from '../src/aircraft.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { TEST_FIELD } from '../src/map.ts';
 import { fromAxisAngle, rotate } from '../src/math.ts';
-import { fieldWorld, FLAT_WORLD, type World } from '../src/world.ts';
+import { fieldWorld, FLAT_WORLD, touch, type World } from '../src/world.ts';
 
 const run = (m: ComponentAirplane, c: Partial<Controls>, seconds: number, world: World = FLAT_WORLD) => {
   for (let i = 0; i < seconds * 240; i++) m.step({ ...NEUTRAL, ...c }, 1 / 240, world);
@@ -62,7 +62,7 @@ test('hills are solid: flying into one is a crash', () => {
   const world = fieldWorld(TEST_FIELD);
   const x = 1000; // inside the hills, behind the perimeter
   assert.ok(world.heightAt(x, 0) > 20);
-  assert.notDeepEqual(world.normalAt(x, 0), [0, 1, 0]);
+  assert.notDeepEqual(world.touchAt([x, 0, 0], touch()).normal, [0, 1, 0]);
   const m = new ComponentAirplane(CADET);
   // 300 m before the hill, nose towards it (+x), slightly down.
   Object.assign(m.state, {

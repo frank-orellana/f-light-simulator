@@ -5,14 +5,41 @@ import type { Vec3 } from './math.ts';
 
 export interface Tree { x: number; z: number; height: number }
 
+/** What wheels roll on: see SURFACES in world.ts. */
+export type SurfaceKind = 'grass' | 'asphalt' | 'concrete';
+
+/**
+ * A solid box standing on the field: a runway's pavement, an apron, a hangar, a building.
+ * Aircraft land on its top and crash into its sides. Metres, in world axes.
+ */
+export interface Structure {
+  /** What it is, for the renderer: how it looks. */
+  kind: 'runway' | 'apron' | 'hangar' | 'building';
+  /** Centre of its footprint. */
+  x: number;
+  z: number;
+  /** Across (local x) and along (local z), before turning by heading. */
+  width: number;
+  length: number;
+  /** Height of its top. */
+  top: number;
+  /** Height of its underside; default -1, buried in the ground. Above the ground: a bridge. */
+  bottom?: number;
+  /** Turned about the vertical axis, rad: positive turns its length from +z towards +x. */
+  heading?: number;
+  /** What its top is made of. */
+  surface: SurfaceKind;
+}
+
 export interface FieldMap {
   /** Half the side of the flying field in metres: a square centred on the origin. */
   half: number;
-  /** Where aircraft start, on the ground. */
+  /** Where aircraft start: x and z, on the highest surface there (y is ignored). */
   start: Vec3;
   /** Hills begin this far from the centre (in the square's own measure), rise over ramp. */
   hills: { from: number; ramp: number; height: number };
   trees: Tree[];
+  structures: Structure[];
 }
 
 /** Repeatable random numbers in 0..1 (mulberry32): the same seed gives the same map. */
@@ -83,4 +110,5 @@ export const TEST_FIELD: FieldMap = {
   start: [0, 0, -40],
   hills: { from: HALF + 150, ramp: 400, height: 90 },
   trees: scatterTrees(7, HALF),
+  structures: [],
 };
