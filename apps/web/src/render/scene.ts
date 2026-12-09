@@ -19,6 +19,7 @@ import { createBoundary } from './boundary';
 import { buildField, inFront, SUN, type Field } from './field';
 import { createRadioScreen } from './radioScreen';
 import { buildCabin, type Cabin } from './cabin';
+import { moveParts, type MovingModel } from './movingParts';
 
 export { VIEWS, nextView, type View } from './cameras';
 
@@ -119,6 +120,7 @@ export function startRenderer(
   let current: AirplaneLook | undefined;
   let cockpit: TransformNode | undefined;
   let cabin: Cabin | undefined;
+  let moving: MovingModel | undefined;
   function setAircraft(look: AirplaneLook) {
     current = look;
     for (const child of plane.getChildMeshes()) {
@@ -127,7 +129,8 @@ export function startRenderer(
     }
     cockpit?.dispose();
     cabin?.dispose();
-    cockpit = cabin = undefined;
+    moving?.dispose();
+    cockpit = cabin = moving = undefined;
     const { span, length: l, chord, wingY } = look;
     const body = paint('fuselage', ...look.fuselage);
     const wing = paint('wing', ...look.wing);
@@ -159,6 +162,7 @@ export function startRenderer(
     model.addAllToScene();
     // The loader's root node turns glTF's right-handed axes into the scene's.
     for (const node of model.rootNodes) node.parent = plane;
+    moving = moveParts(scene, plane, [...model.transformNodes, ...model.meshes]);
     for (const material of model.materials) {
       // The windows lie a hair off the fuselage: drawn in front of it however far away.
       if (material.name === 'glass') inFront(material);
@@ -231,6 +235,7 @@ export function startRenderer(
 
     main.update(getView(), dt, graphics.fov);
     if (cabin && getView() === 'cockpit') cabin.update(state);
+    moving?.update(state);
     radio.update(getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
     scene.render();
   });
