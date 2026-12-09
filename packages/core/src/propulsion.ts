@@ -1,4 +1,5 @@
-// Electric power: battery, ESC, motor and propeller, spinning up and down at the fixed step.
+// Power: a propeller turned by an electric motor (battery, ESC, motor) or a piston engine,
+// spinning up and down at the fixed step.
 // Simple coefficient models, good enough for the feel: thrust that falls with airspeed, a
 // motor that takes a moment to spool, a battery that sags under load and (optionally) runs
 // down. Allocation-free: numbers only.
@@ -50,11 +51,15 @@ export function propCoefficients(pitchRatio: number) {
   };
 }
 
-export class ElectricPower {
+/**
+ * A fixed-pitch propeller and whatever turns it: the drives below set `torque` each step,
+ * then spin() turns the prop. Positive spin is the prop's turning direction.
+ */
+export abstract class PropDrive {
   readonly state: PowerState = { rpm: 0, volts: 0, amps: 0, charge: 1, thrust: 0 };
   /** Prop and rotor spin, rad/s, positive in the prop's turning direction. */
   omega = 0;
-  /** Motor torque on the rotor this step, N·m: the airframe gets the opposite. */
+  /** Motor or engine torque on the rotor this step, N·m: the airframe gets the opposite. */
   torque = 0;
   /** Extra air speed far behind the prop (momentum theory), m/s, and that stream's radius. */
   washSpeed = 0;
@@ -64,56 +69,35 @@ export class ElectricPower {
   washSwirl = 0;
   /** Rotor inertia, kg·m². */
   readonly inertia: number;
-  private readonly kv: number; // rad/s per volt
-  private readonly idleCurrent: number;
-  private readonly ct0: number;
-  private readonly cp0: number;
+  protected readonly ct0: number;
+  protected readonly cp0: number;
   private readonly j0: number;
   private readonly disc: number; // prop disc area
+  protected readonly prop: PropSpec;
 
-  private readonly motor: MotorSpec;
-  private readonly prop: PropSpec;
-  private readonly battery: BatterySpec;
-
-  constructor(motor: MotorSpec, prop: PropSpec, battery: BatterySpec) {
-    this.motor = motor; this.prop = prop; this.battery = battery;
-    this.kv = motor.kv * TWO_PI / 60;
-    this.idleCurrent = motor.idleCurrent ?? 0.8;
+  /** inertia: of what turns with the prop, besides its blades. */
+  constructor(prop: PropSpec, inertia: number) {
+    this.prop = prop;
     const c = propCoefficients(prop.pitch / prop.diameter);
     this.ct0 = c.thrust; this.cp0 = c.power; this.j0 = c.zeroThrust;
     this.disc = Math.PI * (prop.diameter / 2) ** 2;
-    // Blades as a rod across the diameter (about 0.2 kg/m² of disc), plus the motor's bell.
-    this.inertia = 0.0167 * prop.diameter ** 4 + 3e-5;
-    this.reset();
+    // Blades as a rod across the diameter (about 0.2 kg/m² of disc).
+    this.inertia = 0.0167 * prop.diameter ** 4 + inertia;
   }
 
   reset() {
     this.omega = 0; this.torque = 0; this.washSpeed = 0; this.washRadius = 0; this.washSwirl = 0;
     Object.assign(this.state, { rpm: 0, amps: 0, charge: 1, thrust: 0 });
-    this.state.volts = this.restVolts();
   }
 
-  private restVolts() { return this.battery.cells * (EMPTY_CELL + (FULL_CELL - EMPTY_CELL) * this.state.charge); }
-
   /** Advances one step. axial: airspeed along the prop's axis, m/s. Returns the thrust, N. */
-  step(throttle: number, axial: number, density: number, dt: number) {
+  abstract step(throttle: number, axial: number, density: number, dt: number): number;
+
+  /** Turns the prop one step with this step's torque; returns the thrust, N. */
+  protected spin(axial: number, density: number, dt: number) {
     const s = this.state;
-    const { cells, resistance = 0.015, capacity } = this.battery;
     const D = this.prop.diameter;
     const n = this.omega / TWO_PI; // rev/s
-
-    // The ESC feeds the motor a share of the battery's voltage (it never brakes), and the
-    // battery sags with the current it gives. Solved together: using the last step's current
-    // instead swings between full and none when the pack's resistance matches the motor's.
-    const rest = this.restVolts(), packResistance = cells * resistance;
-    const motorAmps = Math.max(0, (throttle * rest - this.omega / this.kv)
-      / (this.motor.resistance + throttle * throttle * packResistance));
-    s.volts = Math.max(0, rest - throttle * motorAmps * packResistance);
-    const friction = this.idleCurrent * Math.min(1, this.omega / 50);
-    this.torque = (motorAmps - friction) / this.kv;
-    s.amps = throttle * motorAmps;
-    if (capacity) s.charge = Math.max(0, s.charge - s.amps * dt / (capacity * 3.6));
-
     // The propeller: thrust falls as the advance ratio J grows; past zeroThrust it brakes,
     // and with no power it windmills (negative torque) in a dive.
     let thrust = 0, drag = 0;
@@ -137,5 +121,90 @@ export class ElectricPower {
     const massFlow = density * this.disc * (v + this.washSpeed / 2);
     this.washSwirl = massFlow > 1e-6 ? 2 * Math.max(0, drag) / (massFlow * this.washRadius ** 2) : 0;
     return thrust;
+  }
+}
+
+export class ElectricPower extends PropDrive {
+  private readonly kv: number; // rad/s per volt
+  private readonly idleCurrent: number;
+  private readonly motor: MotorSpec;
+  private readonly battery: BatterySpec;
+
+  constructor(motor: MotorSpec, prop: PropSpec, battery: BatterySpec) {
+    super(prop, 3e-5); // the motor's bell
+    this.motor = motor; this.battery = battery;
+    this.kv = motor.kv * TWO_PI / 60;
+    this.idleCurrent = motor.idleCurrent ?? 0.8;
+    this.reset();
+  }
+
+  reset() {
+    super.reset();
+    this.state.volts = this.restVolts();
+  }
+
+  private restVolts() { return this.battery.cells * (EMPTY_CELL + (FULL_CELL - EMPTY_CELL) * this.state.charge); }
+
+  step(throttle: number, axial: number, density: number, dt: number) {
+    const s = this.state;
+    const { cells, resistance = 0.015, capacity } = this.battery;
+    // The ESC feeds the motor a share of the battery's voltage (it never brakes), and the
+    // battery sags with the current it gives. Solved together: using the last step's current
+    // instead swings between full and none when the pack's resistance matches the motor's.
+    const rest = this.restVolts(), packResistance = cells * resistance;
+    const motorAmps = Math.max(0, (throttle * rest - this.omega / this.kv)
+      / (this.motor.resistance + throttle * throttle * packResistance));
+    s.volts = Math.max(0, rest - throttle * motorAmps * packResistance);
+    const friction = this.idleCurrent * Math.min(1, this.omega / 50);
+    this.torque = (motorAmps - friction) / this.kv;
+    s.amps = throttle * motorAmps;
+    if (capacity) s.charge = Math.max(0, s.charge - s.amps * dt / (capacity * 3.6));
+    return this.spin(axial, density, dt);
+  }
+}
+
+/** A piston engine turning a fixed-pitch propeller directly, as on most light aircraft. */
+export interface PistonSpec {
+  /** Rated power at sea level with the throttle open, W, at ratedRpm. */
+  power: number;
+  ratedRpm: number;
+  /** With the throttle closed, standing still. */
+  idleRpm: number;
+  /** Crankshaft, flywheel and hub, kg·m². Default 0.5. */
+  inertia?: number;
+}
+
+/** Engine friction and pumping at the rated rpm, as a share of the torque: grows with rpm. */
+const PISTON_FRICTION = 0.1;
+const SEA_LEVEL_DENSITY = 1.225;
+
+/**
+ * About the same torque at any rpm, so power grows with rpm; the throttle sets how much of
+ * it. Closed, the engine still idles. Power falls with altitude as the air thins (Gagg and
+ * Ferrar). No mixture, carburettor heat or fuel yet; the starter is implied.
+ */
+export class PistonPower extends PropDrive {
+  private readonly maxTorque: number;
+  private readonly ratedOmega: number;
+  /** Share of the torque with the throttle closed: what holds idleRpm standing still. */
+  private readonly idleShare: number;
+
+  constructor(engine: PistonSpec, prop: PropSpec) {
+    super(prop, engine.inertia ?? 0.5);
+    this.ratedOmega = engine.ratedRpm * TWO_PI / 60;
+    this.maxTorque = engine.power / this.ratedOmega;
+    const n = engine.idleRpm / 60, idleOmega = n * TWO_PI;
+    const propTorque = this.cp0 * SEA_LEVEL_DENSITY * n * n * prop.diameter ** 5 / TWO_PI;
+    const friction = PISTON_FRICTION * this.maxTorque * idleOmega / this.ratedOmega;
+    this.idleShare = Math.min(1, (propTorque + friction) / this.maxTorque);
+    this.reset();
+  }
+
+  step(throttle: number, axial: number, density: number, dt: number) {
+    const air = Math.max(0, (density / SEA_LEVEL_DENSITY - 0.12) / 0.88);
+    const open = this.idleShare + (1 - this.idleShare) * Math.max(0, Math.min(1, throttle));
+    const friction = PISTON_FRICTION * this.maxTorque * this.omega / this.ratedOmega;
+    this.torque = this.maxTorque * open * air - friction; // below zero: engine braking
+    return this.spin(axial, density, dt);
   }
 }

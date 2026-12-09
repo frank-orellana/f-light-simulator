@@ -13,7 +13,9 @@ import {
   addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3,
 } from './math.ts';
 import { mix, surfaces, type MixerSpec, type SurfaceName } from './mixer.ts';
-import { ElectricPower, type BatterySpec, type MotorSpec, type PropSpec } from './propulsion.ts';
+import {
+  ElectricPower, PistonPower, type BatterySpec, type MotorSpec, type PistonSpec, type PropDrive, type PropSpec,
+} from './propulsion.ts';
 import { airplaneInertia, integrate, type Body } from './rigidBody.ts';
 import type { World } from './world.ts';
 
@@ -51,10 +53,12 @@ export interface AirplaneSpec {
   body: { length: number; width: number; height: number; frontDrag?: number };
   /**
    * at: the propeller's centre. The prop pulls along +z, turned by the mount's right thrust
-   * and down thrust (rad), which kits use to cancel torque and the climb with power.
+   * and down thrust (rad), which kits use to cancel torque and the climb with power. An
+   * electric motor (kv, …) or a piston engine (piston).
    */
-  motor: MotorSpec & { at: Vec3; prop: PropSpec; rightThrust?: number; downThrust?: number };
-  battery: BatterySpec;
+  motor: (MotorSpec | { piston: PistonSpec }) & { at: Vec3; prop: PropSpec; rightThrust?: number; downThrust?: number };
+  /** For an electric motor. */
+  battery?: BatterySpec;
   /** Centre of gravity above the ground when parked. */
   gearHeight: number;
   /** Main wheels' distance apart; default 0.3 m (RC models). */
@@ -180,7 +184,7 @@ export class ComponentAirplane implements FlightModel {
   private readonly bodyDrag: Vec3;
   private readonly wingAspect: number;
   private readonly touch = contactResult();
-  private readonly power: ElectricPower;
+  private readonly power: PropDrive;
   /** The prop's spin axis is body z; -1 when it turns clockwise seen from behind. */
   private readonly spin: number;
   /** Unit vector the prop pulls along. */
@@ -206,7 +210,9 @@ export class ComponentAirplane implements FlightModel {
     this.bodyAreas = [body.length * body.height, body.length * body.width, body.width * body.height];
     this.bodyDrag = [BODY_DRAG[0], BODY_DRAG[1], body.frontDrag ?? BODY_DRAG[2]];
     this.wingAspect = wing.span / wing.chord;
-    this.power = new ElectricPower(spec.motor, spec.motor.prop, spec.battery);
+    const { motor, battery } = spec;
+    if (!('piston' in motor) && !battery) throw new Error('An electric motor needs a battery');
+    this.power = 'piston' in motor ? new PistonPower(motor.piston, motor.prop) : new ElectricPower(motor, motor.prop, battery!);
     this.spin = spec.motor.prop.turns === 'counterclockwise' ? 1 : -1;
     const { rightThrust = 0, downThrust = 0 } = spec.motor;
     this.thrustLine = [Math.sin(rightThrust), -Math.sin(downThrust), Math.cos(rightThrust) * Math.cos(downThrust)];
