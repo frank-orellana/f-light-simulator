@@ -1,0 +1,84 @@
+// Terrain anywhere on Earth: tiles on the Web Mercator grid every web map uses (zoom z, column
+// x from the antimeridian eastwards, row y from the north), so the same address names the
+// same ground everywhere, baked once (tools/maps/worldTerrain.ts) and shared by every map.
+// Mercator keeps shapes: each tile is about square on the ground. In a map's local frame
+// (geoToLocal: x east, z north, straight lines of longitude and latitude) a tile is an
+// axis-aligned rectangle.
+//
+// Which tiles to draw around a camera is a quadtree: a tile splits into its four children
+// while the camera is close to it compared with its size, so the ground is fine nearby and
+// coarse far away (tilesAround).
+import { geoToLocal, localToGeo, type GeoPoint } from './map.ts';
+
+export interface TileKey { z: number; x: number; y: number }
+
+/** 'z/x/y', the tile's path and name. */
+export const tileName = ({ z, x, y }: TileKey) => `${z}/${x}/${y}`;
+
+/** Latitude (deg) of a tile row's northern edge at zoom z; y may be fractional. */
+const rowLat = (y: number, z: number) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / 2 ** z))) * 180 / Math.PI;
+
+/** The tile holding this place at zoom z. Latitudes past Mercator's ±85.05° are clamped. */
+export function tileOf(lat: number, lon: number, z: number): TileKey {
+  const n = 2 ** z;
+  const phi = Math.max(-85.05, Math.min(85.05, lat)) * Math.PI / 180;
+  const x = Math.floor((lon + 180) / 360 * n);
+  const y = Math.floor((1 - Math.log(Math.tan(Math.PI / 4 + phi / 2)) / Math.PI) / 2 * n);
+  return { z, x: ((x % n) + n) % n, y: Math.min(n - 1, Math.max(0, y)) };
+}
+
+/** A tile's edges in degrees. */
+export function tileBounds({ z, x, y }: TileKey) {
+  const n = 2 ** z;
+  return { west: x / n * 360 - 180, east: (x + 1) / n * 360 - 180, north: rowLat(y, z), south: rowLat(y + 1, z) };
+}
+
+/** A tile in a map's local frame: metres east (x) and north (z) of its origin. */
+export function tileRect(origin: GeoPoint, tile: TileKey) {
+  const { west, east, south, north } = tileBounds(tile);
+  const [x0, z0] = geoToLocal(origin, south, west);
+  const [x1, z1] = geoToLocal(origin, north, east);
+  return { x0, z0, x1, z1 };
+}
+
+export interface TileChoice {
+  /** The coarsest tiles, always drawn, and the finest any place gets. */
+  minZoom: number;
+  maxZoom: number;
+  /** How far around the camera to cover, m. */
+  reach: number;
+  /** A tile splits while the camera is closer than this many of its sides. */
+  split: number;
+}
+
+/**
+ * The tiles to draw around a camera at x, z in the map's local frame, height metres above
+ * the ground: they cover reach around it without gaps or overlaps, each as fine as its
+ * distance asks (TileChoice.split), at most maxZoom.
+ */
+export function tilesAround(origin: GeoPoint, x: number, z: number, height: number, choice: TileChoice): TileKey[] {
+  const { minZoom, maxZoom, reach, split } = choice;
+  const out: TileKey[] = [];
+  const visit = (tile: TileKey) => {
+    const r = tileRect(origin, tile);
+    const dx = Math.max(r.x0 - x, 0, x - r.x1), dz = Math.max(r.z0 - z, 0, z - r.z1);
+    if (Math.hypot(dx, dz) > reach) return; // out of reach
+    const side = r.x1 - r.x0;
+    if (tile.z < maxZoom && Math.hypot(dx, dz, height) < split * side) {
+      for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) visit({ z: tile.z + 1, x: tile.x * 2 + i, y: tile.y * 2 + j });
+    } else out.push(tile);
+  };
+  // The coarsest tiles around the camera: as many as reach needs.
+  const [lat, lon] = localToGeo(origin, x, z);
+  const centre = tileOf(lat, lon, minZoom);
+  const n = 2 ** minZoom;
+  const side = tileRect(origin, centre);
+  const across = Math.ceil(reach / Math.min(side.x1 - side.x0, side.z1 - side.z0)) + 1;
+  for (let j = -across; j <= across; j++) {
+    const y = centre.y + j;
+    if (y < 0 || y >= n) continue;
+    for (let i = -across; i <= across; i++) visit({ z: minZoom, x: (((centre.x + i) % n) + n) % n, y });
+  }
+  return out;
+}
+
