@@ -5,7 +5,7 @@
 pnpm workspace: `apps/web` (the game), `apps/server` (Cloudflare Worker, see its README),
 `packages/core` (shared simulation and types).
 
-    pnpm install
+    pnpm bootstrap   # a new computer: packages, local database, world terrain, tests
     pnpm test
     pnpm dev      # web http://localhost:5173 (phone: the "Network" URL) + API on :8787
     pnpm build    # type-check and production build

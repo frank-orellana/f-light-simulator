@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "bootstrap": "node scripts/bootstrap.mjs",
     "dev": "pnpm --parallel --filter @f-light/web --filter @f-light/server dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
