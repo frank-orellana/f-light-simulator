@@ -3,12 +3,13 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { bindKey, defaultKeys, KEY_ACTIONS, type KeyAction, type KeyBindings } from '@f-light/core/keys';
 import { STICK_MODES, type StickMode } from '@f-light/core/input';
 import {
-  controllerFromText, controllerToText, type ControllerProfile, type Profile, type TouchMode,
+  CONTROLLER_FILE_END, controllerFromText, controllerToFile, readControllerFile,
+  type ControllerProfile, type Profile, type TouchMode,
 } from '@f-light/core/profile';
 import {
   FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, GRAPHICS_PRESETS, OSD_ITEMS, RENDER_SCALES, SCENERY_DETAILS,
-  SEASONS, UNITS, VIDEO_QUALITIES, presetOf, withPreset, type FlightDataField, type FovView, type GraphicsPreset,
-  type GraphicsSettings, type OsdItem, type OsdSettings, type RenderScale, type SceneryDetail, type Season, type Units,
+  SEASONS, SHADOW_DETAILS, UNITS, VIDEO_QUALITIES, presetOf, withPreset, type FlightDataField, type FovView, type GraphicsPreset,
+  type GraphicsSettings, type OsdItem, type OsdSettings, type RenderScale, type SceneryDetail, type Season, type ShadowDetail, type Units,
   type VideoQuality,
 } from '@f-light/core/settings';
 import { languages, signedDegrees, t } from '../i18n';
@@ -33,6 +34,7 @@ const emit = defineEmits<{
   touch: [mode: TouchMode];
   calibrate: [];
   useController: [controller: ControllerProfile]; // for the connected controller
+  importController: [key: string, controller: ControllerProfile];
   deleteController: [key: string];
   graphics: [graphics: GraphicsSettings];
   osd: [osd: OsdSettings];
@@ -77,27 +79,39 @@ const saved = computed(() => Object.entries(props.profile.controllers)
   .map(([key, c]) => ({ key, c, ...savedControllerLabel(key, c, key === props.deviceKey ? props.deviceName : undefined) }))
   .sort((a, b) => Number(b.key === props.deviceKey) - Number(a.key === props.deviceKey)
     || a.title.localeCompare(b.title)));
-/** The text shown for copying by hand, with whether the clipboard took it too. */
-const copying = ref<{ key: string; text: string; copied: boolean } | null>(null);
-function copy(key: string, c: ControllerProfile) {
-  const text = controllerToText(key, c);
-  copying.value = { key, text, copied: false };
-  // The clipboard needs a secure page (https or localhost): elsewhere the text is selected by hand.
-  navigator.clipboard?.writeText(text).then(() => {
-    if (copying.value?.text === text) copying.value.copied = true;
-  }, () => {});
+/** A deep, checked copy of a saved controller. */
+const cloned = (c: ControllerProfile) => controllerFromText(JSON.stringify(c))!;
+/** Saves the controller as a file, named after it, through the browser's download. */
+function exportController(key: string, c: ControllerProfile, title: string) {
+  const blob = new Blob([controllerToFile(key, c)], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = (title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'controller') + CONTROLLER_FILE_END;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
-const selectAll = (e: Event) => (e.target as HTMLTextAreaElement).select();
 function remove(key: string, name: string) {
   if (!confirm(t.confirmDeleteController(name))) return;
-  if (copying.value?.key === key) copying.value = null;
   emit('deleteController', key);
 }
-const pasted = ref('');
-const pastedController = computed(() => controllerFromText(pasted.value));
-function usePasted() {
-  emit('useController', pastedController.value!);
-  pasted.value = '';
+/** Reads a controller file into the saved list, under the model it was made with. */
+const importMessage = ref('');
+async function importFile(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = ''; // the same file can be picked again
+  if (!file) return;
+  const imported = readControllerFile(await file.text(), file.name);
+  const key = imported && (imported.model || props.deviceKey);
+  if (!imported || !key) {
+    importMessage.value = imported ? t.importNeedsController : t.importInvalid;
+    return;
+  }
+  const existing = props.profile.controllers[key];
+  const label = savedControllerLabel(key, imported.controller).title;
+  if (existing && !confirm(t.importReplace(savedControllerLabel(key, existing).title))) return;
+  emit('importController', key, imported.controller);
+  importMessage.value = t.imported(label);
 }
 </script>
 
@@ -169,24 +183,17 @@ function usePasted() {
             <span class="saved-actions">
               <button
                 v-if="key !== deviceKey" :disabled="!deviceKey || !c.mapping"
-                @click="emit('useController', controllerFromText(controllerToText(key, c))!)"
+                @click="emit('useController', cloned(c))"
               >{{ t.useForThis }}</button>
-              <button @click="copy(key, c)">{{ t.copyText }}</button>
+              <button @click="exportController(key, c, title)">{{ t.exportController }}</button>
               <button @click="remove(key, title)">{{ t.deleteController }}</button>
             </span>
           </div>
-          <template v-if="copying?.key === key">
-            <p class="note">{{ copying.copied ? t.copiedText : t.copyByHand }}</p>
-            <textarea readonly rows="3" :value="copying.text" :aria-label="title" @focus="selectAll" />
-          </template>
         </div>
-        <label>{{ t.pasteController }}
-          <textarea v-model.trim="pasted" rows="2" :placeholder="t.pastePlaceholder" />
+        <label class="action file">{{ t.importController }}
+          <input type="file" accept=".json,application/json" @change="importFile">
         </label>
-        <p v-if="pasted && !pastedController" class="note" role="alert">{{ t.pasteInvalid }}</p>
-        <button v-if="pasted" class="action" :disabled="!deviceKey || !pastedController" @click="usePasted">
-          {{ t.useForThis }}
-        </button>
+        <p v-if="importMessage" class="note" role="status">{{ importMessage }}</p>
 
         <h2>{{ t.onScreenSticks }}</h2>
         <select :value="profile.touch" :aria-label="t.onScreenSticks" @change="emit('touch', value($event) as TouchMode)">
@@ -265,6 +272,15 @@ function usePasted() {
           <option v-for="v in SCENERY_DETAILS" :key="v" :value="v">{{ t.graphics.presets[v] }}</option>
         </select>
         <p class="note">{{ t.graphics.sceneryNote }}</p>
+
+        <h2>{{ t.graphics.shadows }}</h2>
+        <select
+          :value="profile.graphics.shadows" :aria-label="t.graphics.shadows"
+          @change="setGraphics({ shadows: value($event) as ShadowDetail })"
+        >
+          <option v-for="v in SHADOW_DETAILS" :key="v" :value="v">{{ t.graphics.shadowLevels[v] }}</option>
+        </select>
+        <p class="note">{{ t.graphics.shadowsNote }}</p>
 
         <h2>{{ t.graphics.season }}</h2>
         <select
@@ -376,10 +392,8 @@ label.check { display: flex; gap: 8px; align-items: center; }
 .saved-actions button {
   min-height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #fff3; background: #ffffff14;
 }
-textarea {
-  display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 6px; border-radius: 6px;
-  border: 1px solid #fff3; background: #1d2530; color: inherit; font: 12px/1.4 ui-monospace, monospace;
-}
+.file { display: inline-flex; align-items: center; cursor: pointer; }
+.file input { display: none; }
 .keys [aria-pressed='true'] { border-color: #6cf; background: #6cf2; font-weight: 400; }
 .action {
   display: block; margin-top: 10px; min-height: 36px; padding: 0 14px; border-radius: 8px;

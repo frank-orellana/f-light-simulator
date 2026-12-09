@@ -23,6 +23,10 @@ export const VIDEO_QUALITIES: VideoQuality[] = ['low', 'medium', 'high'];
 export type SceneryDetail = 'low' | 'medium' | 'high';
 export const SCENERY_DETAILS: SceneryDetail[] = ['low', 'medium', 'high'];
 
+/** What casts shadows in the sun: nothing, the aircraft only, or the scenery too; see render/sun.ts. */
+export type ShadowDetail = 'off' | 'aircraft' | 'all';
+export const SHADOW_DETAILS: ShadowDetail[] = ['off', 'aircraft', 'all'];
+
 /** The trees' colours. */
 export type Season = 'summer' | 'autumn';
 export const SEASONS: Season[] = ['summer', 'autumn'];
@@ -35,6 +39,7 @@ export interface GraphicsSettings {
   fov: Record<FovView, number>;
   radioVideo: VideoQuality;
   scenery: SceneryDetail;
+  shadows: ShadowDetail;
   season: Season;
   /**
    * The game chose the preset (see presetOf) and may lower it if the game runs slowly.
@@ -46,15 +51,15 @@ export interface GraphicsSettings {
 /**
  * Graphics presets: the settings that trade looks for speed. The frame-rate limit (battery)
  * and the field of view (taste) are the player's and are left alone. More settings join
- * the presets as the graphics grow (shadows, texture quality). The season is taste too.
+ * the presets as the graphics grow (texture quality). The season is taste too.
  */
 export const GRAPHICS_PRESETS = ['low', 'medium', 'high'] as const;
 export type GraphicsPreset = typeof GRAPHICS_PRESETS[number];
-type PresetValues = Pick<GraphicsSettings, 'renderScale' | 'antialias' | 'radioVideo' | 'scenery'>;
+type PresetValues = Pick<GraphicsSettings, 'renderScale' | 'antialias' | 'radioVideo' | 'scenery' | 'shadows'>;
 export const PRESETS: Record<GraphicsPreset, PresetValues> = {
-  low: { renderScale: 'auto', antialias: false, radioVideo: 'low', scenery: 'low' },
-  medium: { renderScale: 'auto', antialias: true, radioVideo: 'medium', scenery: 'medium' },
-  high: { renderScale: 1, antialias: true, radioVideo: 'high', scenery: 'high' },
+  low: { renderScale: 'auto', antialias: false, radioVideo: 'low', scenery: 'low', shadows: 'off' },
+  medium: { renderScale: 'auto', antialias: true, radioVideo: 'medium', scenery: 'medium', shadows: 'aircraft' },
+  high: { renderScale: 1, antialias: true, radioVideo: 'high', scenery: 'high', shadows: 'all' },
 };
 
 /** The preset these settings match, or custom when the player changed any of its values. */
@@ -133,13 +138,18 @@ export function normalizeGraphics(saved: unknown): GraphicsSettings {
   // Saved before scenery was a setting: the one of the preset the rest matches, so it stays that preset.
   const matching = GRAPHICS_PRESETS.find((p) => PRESETS[p].renderScale === renderScale
     && PRESETS[p].antialias === antialias && PRESETS[p].radioVideo === radioVideo);
+  const scenery = oneOf(s.scenery, SCENERY_DETAILS, matching ? PRESETS[matching].scenery : d.scenery);
+  // Likewise before shadows were.
+  const kept = matching && PRESETS[matching].scenery === scenery;
+  const shadows = oneOf(s.shadows, SHADOW_DETAILS, kept ? PRESETS[matching].shadows : d.shadows);
   return {
     renderScale,
     antialias,
     fpsLimit: oneOf(s.fpsLimit, FPS_LIMITS, d.fpsLimit),
     fov: Object.fromEntries(FOV_VIEWS.map((v) => [v, num(fov[v], -FOV_RANGE, FOV_RANGE, 0)])) as Record<FovView, number>,
     radioVideo,
-    scenery: oneOf(s.scenery, SCENERY_DETAILS, matching ? PRESETS[matching].scenery : d.scenery),
+    scenery,
+    shadows,
     season: oneOf(s.season, SEASONS, d.season),
     // Settings saved before presets existed were the player's own: leave them alone.
     autoPreset: bool(s.autoPreset, saved === undefined),

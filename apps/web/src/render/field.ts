@@ -13,12 +13,14 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { decodeTrees, heightAt, treeShown, type FieldMap, type FileTree, type Structure } from '@f-light/core/map';
+import {
+  decodeTrees, heightAt, treeShown, withTerrain, type FieldMap, type FileTree, type Structure,
+} from '@f-light/core/map';
+import { decodeTerrain } from '@f-light/core/terrain';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { groundMaterial } from './groundMaterial';
+import { terrainMeshes } from './terrain';
 
-/** Where the scene's light comes from (above, a little east and south). */
-export const SUN = new Vector3(0.3, 1, -0.2);
 const GRASS = new Color3(0.25, 0.45, 0.2);
 
 type Paint = (name: string, r: number, g: number, b: number) => StandardMaterial;
@@ -157,7 +159,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       placed[part].where.push(s.x, s.z);
       if (colour) placed[part].colours.push(colour);
     };
-    const h = s.top + BELOW;
+    const ground = s.ground ?? 0, h = s.top - ground + BELOW;
     const body = (part: string, colour?: number[]) => add(part, 0, s.top - h / 2, 0, s.width, h, s.length, colour);
     /** A pitched roof from the top to the ridge, overhanging by eave metres; its gable ends. */
     const pitched = (slopes: string, ends: string, eave: number, roof?: number[], wall?: number[]) => {
@@ -181,8 +183,8 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       if (s.ridge !== undefined) pitched('hangarRoof', 'hangarEnds', 0.3);
       else add('roof', 0, s.top - 0.15, 0, s.width + 0.04, 0.3, s.length + 0.04);
       if (s.door !== undefined) {
-        const doorHeight = s.top * 0.75;
-        add('door', s.door * (s.width / 2 + 0.03), doorHeight / 2, 0, 0.06, doorHeight, s.length * 0.8);
+        const doorHeight = (s.top - ground) * 0.75;
+        add('door', s.door * (s.width / 2 + 0.03), ground + doorHeight / 2, 0, 0.06, doorHeight, s.length * 0.8);
       }
     } else if (s.kind === 'house' || s.ridge !== undefined) {
       const wall = WALLS[Math.floor(pick(n) * WALLS.length)], roof = ROOFS[Math.floor(pick(n + 0.5) * ROOFS.length)];
@@ -193,8 +195,8 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       body('wall');
       add('roof', 0, s.top - 0.2, 0, s.width + 0.06, 0.4, s.length + 0.06);
       // A band of windows on every side of each floor (3 m floors).
-      for (let floor = 0; floor + 3 <= s.top; floor += 3) {
-        add('window', 0, floor + 1.6, 0, s.width + 0.04, 1.2, s.length + 0.04);
+      for (let floor = 0; floor + 3 <= s.top - ground; floor += 3) {
+        add('window', 0, ground + floor + 1.6, 0, s.width + 0.04, 1.2, s.length + 0.04);
       }
     }
   }
@@ -255,6 +257,25 @@ export function loadTreeFile(file: string): Promise<FileTree[]> {
   }
   return trees;
 }
+const onTerrain = new Map<string, Promise<FieldMap>>();
+/**
+ * The map on its terrain file (FieldMap.terrainFile), fetched once: the same object every
+ * time. The map as it is without one, or when the file fails to load (flat, with hills).
+ */
+export function loadTerrain(map: FieldMap): Promise<FieldMap> {
+  if (!map.terrainFile) return Promise.resolve(map);
+  let loaded = onTerrain.get(map.id);
+  if (!loaded) {
+    loaded = fetch(map.terrainFile).then((r) => r.arrayBuffer()).then((b) => withTerrain(map, decodeTerrain(b)));
+    loaded.catch(() => onTerrain.delete(map.id)); // try again next time
+    onTerrain.set(map.id, loaded);
+  }
+  return loaded.catch((e: unknown) => {
+    console.warn(`terrain ${map.terrainFile}:`, e);
+    return map;
+  });
+}
+
 /** A tree that is not from a file: an upland conifer. */
 const CONIFER = 1;
 
@@ -313,6 +334,8 @@ function plantTrees(scene: Scene, paint: Paint, trees: readonly PlantedTree[], m
 }
 
 export interface Field {
+  /** What casts shadows: structures and trees (not the ground); grows as trees load. */
+  readonly casters: readonly Mesh[];
   /** Recolours the trees. */
   setSeason(season: Season): void;
   /** Removes the scenery, materials included. */
@@ -324,42 +347,55 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
   const meshes: Mesh[] = [];
   const { trees: share, reach } = SCENERY[scenery];
 
-  // Ground: flat inside the field, hills beyond (heightAt), lit by recomputed normals.
-  const ground = MeshBuilder.CreateGround(
-    'ground', { width: GROUND, height: GROUND, subdivisions: GROUND / CELL, updatable: true }, scene,
-  );
-  const positions = ground.getVerticesData(VertexBuffer.PositionKind)!;
-  for (let i = 0; i < positions.length; i += 3) positions[i + 1] = heightAt(map, positions[i], positions[i + 2]);
-  const normals: number[] = [];
-  VertexData.ComputeNormals(positions, ground.getIndices()!, normals);
-  ground.updateVerticesData(VertexBuffer.PositionKind, positions);
-  ground.updateVerticesData(VertexBuffer.NormalKind, normals);
-  ground.refreshBoundingInfo();
-  const photo = map.imagery?.length ? groundMaterial(scene, map.imagery, GRASS, SUN) : undefined;
-  ground.material = photo ?? paint('grass', GRASS.r, GRASS.g, GRASS.b);
-  meshes.push(ground);
+  const photo = map.imagery?.length ? groundMaterial(scene, map.imagery, GRASS) : undefined;
+  const groundPaint = photo ?? paint('grass', GRASS.r, GRASS.g, GRASS.b);
+  if (map.terrain) meshes.push(...terrainMeshes(scene, map.terrain, groundPaint));
+  else {
+    // Ground: flat inside the field, hills beyond (heightAt), lit by recomputed normals.
+    const ground = MeshBuilder.CreateGround(
+      'ground', { width: GROUND, height: GROUND, subdivisions: GROUND / CELL, updatable: true }, scene,
+    );
+    const positions = ground.getVerticesData(VertexBuffer.PositionKind)!;
+    for (let i = 0; i < positions.length; i += 3) positions[i + 1] = heightAt(map, positions[i], positions[i + 2]);
+    const normals: number[] = [];
+    VertexData.ComputeNormals(positions, ground.getIndices()!, normals);
+    ground.updateVerticesData(VertexBuffer.PositionKind, positions);
+    ground.updateVerticesData(VertexBuffer.NormalKind, normals);
+    ground.refreshBoundingInfo();
+    ground.material = groundPaint;
+    meshes.push(ground);
+  }
 
-  meshes.push(...buildStructures(scene, map.structures, paint, reach, photo));
+  const casters = buildStructures(scene, map.structures, paint, reach, photo);
 
   // The perimeter is drawn by boundary.ts, at the active view's.
   const listed = plantTrees(scene, paint, map.trees.map((t) => ({ ...t, kind: CONIFER })), map, share, reach);
-  meshes.push(...listed.meshes);
+  casters.push(...listed.meshes);
+  meshes.push(...casters);
   const forests = [listed];
-  for (const mesh of meshes) mesh.freezeWorldMatrix();
+  for (const mesh of meshes) {
+    mesh.freezeWorldMatrix();
+    mesh.receiveShadows = true;
+  }
   // Trees from a file (FieldMap.treeFile): planted when it has loaded.
   let removed = false;
   if (map.treeFile) {
     void loadTreeFile(map.treeFile).then((trees) => {
       if (removed) return;
       const planted = plantTrees(scene, paint, trees, map, share, reach);
-      for (const mesh of planted.meshes) mesh.freezeWorldMatrix();
+      for (const mesh of planted.meshes) {
+        mesh.freezeWorldMatrix();
+        mesh.receiveShadows = true;
+      }
       meshes.push(...planted.meshes);
+      casters.push(...planted.meshes);
       planted.show(season);
       forests.push(planted);
     }).catch(() => { /* no trees: the photo still shows the woods */ });
   }
   listed.show(season);
   return {
+    casters,
     setSeason(next) {
       season = next;
       for (const forest of forests) forest.show(season);

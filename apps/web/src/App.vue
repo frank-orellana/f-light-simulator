@@ -24,7 +24,7 @@ import { deviceMemory, guessPreset, prefersTouch } from './platform/device';
 import { createFrameStats } from './platform/frameStats';
 import { browserSummary, reportError, setTelemetryEnabled, track } from './platform/telemetry';
 import { nextView, startRenderer, type Renderer, type ShaderFailure, type View } from './render/scene';
-import { loadTreeFile, treeShare } from './render/field';
+import { loadTerrain, loadTreeFile, treeShare } from './render/field';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import Osd from './ui/osd/Osd.vue';
@@ -121,6 +121,11 @@ const otherControllers = computed(() => Object.entries(profile.value.controllers
   .filter(([key, c]) => key !== pad.value?.key && c.mapping)
   .map(([key, c]) => ({ key, label: savedControllerLabel(key, c).title, profile: c }))
   .sort((a, b) => a.label.localeCompare(b.label)));
+/** Settings > Controls: a controller file read in, saved under its model. */
+function importController(key: string, controller: ControllerProfile) {
+  profile.value.controllers[key] = controller;
+  save();
+}
 function deleteController(key: string) {
   delete profile.value.controllers[key];
   save();
@@ -133,9 +138,10 @@ function useAircraft(id: string) {
   renderer?.setAircraft(look);
   session.setAircraft(createFlightModel(spec.flight!));
 }
-/** Puts the session and the scenery on this map (the default one if unknown). */
-function useMap(id: string | undefined) {
-  const map = findMap(id);
+/** Puts the session and the scenery on this map (the default one if unknown), on its terrain. */
+async function useMap(id: string | undefined) {
+  const map = await loadTerrain(findMap(id));
+  if (map.id !== findMap(profile.value.flight.map).id) return; // another was chosen meanwhile
   renderer?.setMap(map);
   if (session.map !== map) session.setMap(map);
   void solidTrees();
@@ -151,10 +157,10 @@ async function solidTrees() {
   session.setTrees([...shownTrees(map.trees, share), ...shownTrees(fromFile, share)]);
 }
 watch(() => profile.value.graphics.scenery, () => void solidTrees());
-function fly(choice: FlightChoice) {
+async function fly(choice: FlightChoice) {
   profile.value.flight = choice;
   save();
-  useMap(choice.map);
+  await useMap(choice.map);
   useAircraft(choice.aircraft);
   flying.value = true;
   hasFlown.value = true;
@@ -371,7 +377,7 @@ onMounted(async () => {
   loaded.value = true;
   zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value, zoomBy, zoomDone);
   startRendering();
-  useMap(profile.value.flight.map);
+  void useMap(profile.value.flight.map);
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
 });
 onBeforeUnmount(() => {
@@ -428,7 +434,7 @@ onErrorCaptured((_err, instance) => {
   <SettingsScreen
     v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :device-id="pad?.id ?? ''" :device-name="padName"
     :device-key="pad?.key ?? ''" :show-keyboard="onComputer"
-    @use-controller="useController" @delete-controller="deleteController"
+    @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
     @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @stick-mode="changeStickMode"

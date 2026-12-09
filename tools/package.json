@@ -6,7 +6,8 @@
     "build": "tsc --noEmit",
     "models": "node models/build.ts",
     "ground": "node maps/ground.ts",
-    "features": "node maps/features.ts"
+    "features": "node maps/features.ts",
+    "terrain": "node maps/terrain.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

@@ -1,0 +1,81 @@
+# Terrain
+
+How the ground's shape is made, loaded and drawn, and the plan for flying anywhere.
+
+## Today: a terrain file per map
+
+- **Source.** [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/)
+  (Mapzen's terrarium PNGs: height = R·256 + G + B/256 − 32768 m). Free, no key, credit
+  required (shown on the start screen). In the US the data is USGS 3DEP (about 3–10 m);
+  elsewhere SRTM and others (about 30–90 m).
+- **Importer.** `pnpm terrain [map]` (`tools/maps/terrain.ts`) runs on our machines only.
+  Tiles are cached in `tools/.cache`. Players get our file and never contact AWS.
+- **Places that matter (POIs).** `FieldMap.pois` has a position and a radius for each. The
+  terrain is sharpest over POIs and coarser with distance. Only airports have `flatten` and
+  are levelled (with a `blend` ramp). Every other POI, such as a canyon or a mountain, keeps
+  its shape.
+- **Chunks.** The area is 28 × 28 chunks of 512 m. Each chunk has its own grid of
+  2^k + 1 samples a side, and its own tolerance (how far the mesh may stray from the data):
+
+  | Distance from the nearest POI | Sample spacing | Tolerance |
+  | --- | --- | --- |
+  | Over a POI | 4 m | 0.3 m |
+  | Up to 1.5 km | 8 m | 0.3 m → 1.3 m |
+  | Up to 4 km | 16 m | 2 m |
+  | Farther | 32 m | 4 m |
+
+- **Simplification.** RTIN (`core/rtin.ts`, the Martini method) leaves out as many samples
+  as the tolerance allows. Each triangle's error is the worst of all the samples under it,
+  so the tolerance is a true bound. The simplified surface is then written back into the
+  grid (`flattenToMesh`), so the physics flies over exactly what is drawn.
+- **Format.** `core/terrain.ts` holds the chunk sizes and Int16 heights at a 1 cm step.
+  Marshfield is 1.7 MB (0.7 MB gzipped) and 104k triangles.
+- **Loading.** The app fetches the file before flying (`loadTerrain`), and `withTerrain`
+  stands every structure on the ground under it. The browser meshes each chunk again at
+  1 cm, which rebuilds the same mesh. It takes about 0.35 s for Marshfield on a desktop.
+  The ground is 49 meshes (blocks of 4 × 4 chunks), with skirts where neighbouring chunks
+  of different detail meet.
+
+### Kept for later
+
+- **Option 2: pre-built meshes.** If meshing at load is too slow on phones, the importer
+  could also write each chunk's mesh (vertices and triangles), so the browser only uploads
+  it. The file grows by roughly the size of the mesh. A Web Worker is a cheaper first step.
+- **Better data where it exists.** USGS 3DEP 1 m lidar for US maps (shapes of runways,
+  ditches and dunes). Copernicus DEM GLO-30 (30 m, free, with attribution) for the rest of
+  the world, sharper and newer than SRTM.
+- **Seams.** Neighbouring chunks are simplified separately, so their edge heights can
+  differ by up to the coarser one's tolerance. Skirts hide this from the eye, but the
+  physics sees a step that small. If it matters, simplify both edges together.
+
+## Plan: fly anywhere
+
+The goal: the whole world is flyable at coarse detail, finer terrain loads near a POI as
+the aircraft approaches, and some POIs ship with the app.
+
+1. **Tiles on a global grid.** The same chunks, but addressed on a world grid (for
+   example Web Mercator tile x, y and zoom) rather than per map. The coarsest level covers
+   the world. A POI adds finer levels around itself. They are baked by the same importer
+   and served from our host (e.g. Cloudflare R2 behind a CDN), never from the data
+   providers.
+2. **Floating origin.** GPU positions are 32-bit, sharp to a few millimetres only within
+   about 10 km of the origin. The physics keeps 64-bit positions in a local frame. When the
+   aircraft goes far from the origin, that frame moves to a new origin (lat, lon) and
+   every position shifts with it. Earth's curvature can be ignored within about 50 km of
+   the origin.
+3. **Streaming.** A quadtree around each camera picks a level per tile: fine nearby,
+   coarse far away. The physics never waits for a download: it reads the finest tile
+   already loaded under the aircraft, and the coarse level is always loaded. Prefetch
+   ahead along the velocity, and switch levels while well above the ground, so the ground
+   never jumps under the wheels.
+4. **POI packages.** A POI is fine terrain plus imagery, trees and structures. A shipped
+   POI is in the app (web bundle, or Capacitor assets). A downloadable one is fetched on
+   approach and cached (Cache API on the web, files on native).
+5. **The rest of the world.** Terrain everywhere. Ground colour from land cover (ESA
+   WorldCover, CC BY 4.0), because aerial photos usually cannot be redistributed. It looks
+   plain but is flyable.
+6. **Performance.** Mesh in a Web Worker, add level of detail by distance, and set a view
+   distance with fog to hide where the terrain ends. Each level joins the graphics presets.
+
+Order: floating origin first (needed by everything else), then the global grid and
+streaming with a coarse world, then POI packages.
