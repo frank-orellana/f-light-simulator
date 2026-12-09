@@ -96,6 +96,7 @@ function remove(key: string, name: string) {
 }
 /** Reads a controller file into the saved list, under the model it was made with. */
 const importMessage = ref('');
+const importInput = ref<HTMLInputElement>();
 async function importFile(e: Event) {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0];
@@ -190,9 +191,8 @@ async function importFile(e: Event) {
             </span>
           </div>
         </div>
-        <label class="action file">{{ t.importController }}
-          <input type="file" accept=".json,application/json" @change="importFile">
-        </label>
+        <button class="action" @click="importInput?.click()">{{ t.importController }}</button>
+        <input ref="importInput" type="file" accept=".json,application/json" :aria-label="t.importController" hidden @change="importFile">
         <p v-if="importMessage" class="note" role="status">{{ importMessage }}</p>
 
         <h2>{{ t.onScreenSticks }}</h2>
@@ -393,8 +393,6 @@ label.check { display: flex; gap: 8px; align-items: center; }
 .saved-actions button {
   min-height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #fff3; background: #ffffff14;
 }
-.file { display: inline-flex; align-items: center; cursor: pointer; }
-.file input { display: none; }
 .keys [aria-pressed='true'] { border-color: #6cf; background: #6cf2; font-weight: 400; }
 .action {
   display: block; margin-top: 10px; min-height: 36px; padding: 0 14px; border-radius: 8px;
