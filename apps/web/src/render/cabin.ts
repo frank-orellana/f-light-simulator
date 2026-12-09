@@ -14,6 +14,8 @@ import { rotate } from '@f-light/core/math';
 const DEG = Math.PI / 180;
 const KNOTS = 1.9438, FEET = 3.2808, FPM = 196.85; // per m/s, m, m/s
 const TEXTURE = 256;
+/** The yoke per rad of surface: wheel turn (rad) per aileron, travel (m) per elevator. */
+const YOKE_TURN = 2.5, YOKE_TRAVEL = 0.35;
 
 export interface Cabin {
   readonly node: TransformNode;
@@ -209,6 +211,23 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   box('dot', [0.08 * r, 0.08 * r, 0.002], [0, 0, -0.005], orange, attitude.at);
   box('lubber', [0.05 * r, 0.25 * r, 0.002], [0, 0.8 * r, -0.005], orange, heading.at);
 
+  // The yoke, just below the view with its horns either side of the gauges (as from a seat):
+  // its column slides out of the panel as it is pulled, and the wheel turns with the ailerons.
+  const black = paint('yoke', 0.06, 0.06, 0.07);
+  const hubY = -0.27 * w, hubZ = 0.38 * w;
+  const yoke = new TransformNode('yoke', scene);
+  yoke.parent = node;
+  yoke.position.set(0, hubY, hubZ);
+  // The column slopes down into the panel under the gauges, not across them.
+  const reach = front - hubZ, drop = 0.15 * w;
+  const column = box('column', [0.025 * w, 0.025 * w, Math.hypot(reach, drop)], [0, -drop / 2, reach / 2], black, yoke);
+  column.rotation.x = Math.atan2(drop, reach);
+  const wheel = new TransformNode('wheel', scene);
+  wheel.parent = yoke;
+  const half = 0.17 * w, horn = 0.09 * w, bar = 0.022 * w;
+  box('bar', [2 * half, bar, bar], [0, 0, 0], black, wheel);
+  for (const x of [-half, half]) box('grip', [bar * 1.2, horn, bar * 1.2], [x, horn / 2, 0], black, wheel);
+
   for (const mesh of node.getChildMeshes()) mesh.layerMask = layer;
 
   return {
@@ -229,6 +248,12 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
       const bank = Math.atan2(-right[1], up[1]); // right wing down: positive
       attitude.face.rotation.z = bank; // banked right, the horizon tilts anticlockwise
       attitude.texture.vOffset = -(pitch / DEG) * ATTITUDE_PER_DEGREE; // nose up: the horizon drops
+      const parts = s.parts;
+      if (parts) {
+        // Full aileron (about 0.3 rad) turns the wheel about 45°; full up elevator pulls 10 cm.
+        wheel.rotation.z = -(parts.aileronLeft - parts.aileronRight) / 2 * YOKE_TURN;
+        yoke.position.z = hubZ + parts.elevator * YOKE_TRAVEL;
+      }
     },
     dispose() {
       node.dispose(false, true); // with its own materials and textures
