@@ -272,3 +272,13 @@ test('flaps: more lift and more drag at the same speed, and a lower stall speed'
   };
   assert.ok(sink(1) > sink(0) + 1, `sink at 22 m/s: flaps ${sink(1)}, clean ${sink(0)}`);
 });
+
+test('moving parts follow the controls, and the prop turns with power', () => {
+  const m = new ComponentAirplane(CADET);
+  run(m, { roll: 1, pitch: 1, yaw: 1, throttle: 0.5 }, 0.5);
+  const p = m.state.parts!;
+  assert.ok(p.aileronRight < 0 && p.aileronLeft > 0, 'right roll: right aileron up');
+  assert.ok(p.elevator < 0, 'nose up: elevator up');
+  assert.ok(p.rudder < 0, 'nose right: trailing edge right');
+  assert.ok(p.prop !== 0 && Math.abs(p.prop) < 2 * Math.PI);
+});

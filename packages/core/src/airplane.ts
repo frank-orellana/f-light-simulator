@@ -7,7 +7,7 @@ import {
 import {
   contactForces, contactResult, suspension, tricycleContacts, type Contact, type Suspension,
 } from './contacts.ts';
-import { parkedState, type AircraftState, type FlightModel } from './flightModel.ts';
+import { movingParts, parkedState, type AircraftState, type FlightModel } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import {
   addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3,
@@ -223,7 +223,7 @@ export class ComponentAirplane implements FlightModel {
 
   private parked(at: Vec3, heading: number): AircraftState {
     this.power.reset();
-    return { ...parkedState(at, heading, this.restHeight()), power: this.power.state };
+    return { ...parkedState(at, heading, this.restHeight()), power: this.power.state, parts: movingParts() };
   }
 
   reset(at: Vec3, heading = 0) { this.state = this.parked(at, heading); }
@@ -251,10 +251,17 @@ export class ComponentAirplane implements FlightModel {
     setVec(moment, 0, 0, 0);
     mix(c, this.spec.mixer ?? {}, out);
     const halfRho = 0.5 * air.density;
+    const parts = s.parts!, { wing, stabiliser, fin } = this.spec;
+    parts.aileronLeft = out.aileronLeft * wing.aileron.throw;
+    parts.aileronRight = out.aileronRight * wing.aileron.throw;
+    parts.elevator = (out.tailLeft + out.tailRight) / 2 * stabiliser.elevator.throw;
+    parts.rudder = fin ? out.rudder * fin.rudder.throw : 0;
+    parts.flap = wing.flap ? out.flap * wing.flap.throw : 0;
 
     // Motor and propeller first: the panels behind it feel its wash.
     const prop = this.spec.motor.at;
     const thrust = this.power.step(out.throttle, dot(vb, this.thrustLine), air.density, dt);
+    parts.prop = (parts.prop + this.spin * this.power.omega * dt) % (2 * Math.PI);
     const { washSpeed, washRadius } = this.power;
     const swirl = this.spin * this.power.washSwirl * SWIRL_EFFECT;
     addScaled(force, this.thrustLine, thrust);

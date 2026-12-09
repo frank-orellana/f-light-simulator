@@ -18,7 +18,25 @@ export interface AircraftState {
    * stall angle, 1 or more stalled; 0 with no airflow. For models that know it.
    */
   stall?: number;
+  /** Moving parts, for drawing them. For models that have them. */
+  parts?: MovingParts;
 }
+
+/**
+ * Angles in rad from neutral. Surfaces: trailing edge down is positive (the rudder's: to
+ * the left, so lift to the right). prop: how far it has turned about the forward axis,
+ * anticlockwise seen from behind positive, within ±2π.
+ */
+export interface MovingParts {
+  aileronLeft: number;
+  aileronRight: number;
+  elevator: number;
+  rudder: number;
+  flap: number;
+  prop: number;
+}
+export const movingParts = (): MovingParts =>
+  ({ aileronLeft: 0, aileronRight: 0, elevator: 0, rudder: 0, flap: 0, prop: 0 });
 
 /**
  * The rest of the game only knows this interface, so other models (JSBSim, helicopters,
