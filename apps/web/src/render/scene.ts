@@ -16,7 +16,7 @@ import type { AircraftState } from '@f-light/core/flightModel';
 import type { FovView, GraphicsSettings, RenderScale, SceneryDetail, Season } from '@f-light/core/settings';
 import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, type View } from './cameras';
 import { createBoundary } from './boundary';
-import { buildField, SUN, type Field } from './field';
+import { buildField, inFront, SUN, type Field } from './field';
 import { createRadioScreen } from './radioScreen';
 
 export { VIEWS, nextView, type View } from './cameras';
@@ -154,7 +154,11 @@ export function startRenderer(
     model.addAllToScene();
     // The loader's root node turns glTF's right-handed axes into the scene's.
     for (const node of model.rootNodes) node.parent = plane;
-    for (const material of model.materials) material.freeze();
+    for (const material of model.materials) {
+      // The windows lie a hair off the fuselage: drawn in front of it however far away.
+      if (material.name === 'glass') inFront(material);
+      material.freeze();
+    }
     // The windows are dark from outside; from the cockpit the pilot looks out through them.
     for (const mesh of model.meshes) if (mesh.material?.name === 'glass') mesh.layerMask = EXTERIOR_LAYER;
     for (const mesh of boxes) {

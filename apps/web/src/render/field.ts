@@ -27,6 +27,16 @@ type Paint = (name: string, r: number, g: number, b: number) => StandardMaterial
 const GROUND = 14000;
 const CELL = 100;
 
+/**
+ * Drawn in front of what lies in the same plane or a few centimetres behind it: a depth
+ * bias. The depth range is 5 cm to 12 km, so far away a depth step is several centimetres
+ * and such surfaces would flicker in and out.
+ */
+export function inFront(material: Material) {
+  material.zOffset = -1;
+  material.zOffsetUnits = -4;
+}
+
 /** Side of the tiles of houses and trees, in metres. */
 const TILE = 500;
 /**
@@ -131,6 +141,10 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     gables: { material: white, shape: 'ends', tinted: true },
     slopes: { material: white, shape: 'slopes', tinted: true },
   };
+  // Flat roofs share their top with the walls'; window bands sit 2 cm out from them.
+  inFront(parts.roof.material);
+  inFront(parts.window.material);
+  inFront(parts.marking.material); // 5 mm above the runway
   const placed: Record<string, { matrices: Matrix[]; colours: number[][]; where: number[] }> =
     Object.fromEntries(Object.keys(parts).map((p) => [p, { matrices: [], colours: [], where: [] }]));
   const BELOW = 0.02; // boxes reach this far into the ground, so no gap shows

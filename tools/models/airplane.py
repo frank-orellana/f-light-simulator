@@ -21,6 +21,9 @@ AIRFOIL_POINTS = 32 if HIGH else 10   # per surface (upper or lower)
 SECTION_POINTS = 8 if HIGH else 3     # per rounded corner of the fuselage
 STATION_STEPS = 3 if HIGH else 1      # loft steps between fuselage stations
 WHEEL_SEGMENTS = 32 if HIGH else 10
+# Small details (windows, wheels, prop blades, gaps) are sized for an RC trainer's 14 cm wide
+# fuselage and scale with the fuselage width: 1 for the Cadet, about 8 for a full-size tourer.
+S = spec['body']['width'] / 0.14
 
 
 def B(p):
@@ -222,7 +225,7 @@ if fin:
     f_hinge = 1 - rud['chord']
     f_root, f_tip = f_chord * 2 / (1 + 0.6), f_chord * 2 * 0.6 / (1 + 0.6)
     f_lead_z = fin['at'][2] + 0.25 * f_chord
-    base_y, top_y = fin['at'][1] - 0.02, fin['at'][1] + f_height
+    base_y, top_y = fin['at'][1] - 0.02 * S, fin['at'][1] + f_height
     hinge_z = f_lead_z - f_root * f_hinge
     side_n = (1, 0, 0)
     # The fixed fin: swept leading edge, straight hinge line.
@@ -230,7 +233,7 @@ if fin:
     def fin_ring(y, lead_z):
         c = lead_z - hinge_z
         return [(p[1] * c, y, lead_z - p[0] * c) for p in f_fixed]
-    v, f = loft([fin_ring(base_y, f_lead_z + 0.02), fin_ring(top_y, hinge_z + f_tip * f_hinge)])
+    v, f = loft([fin_ring(base_y, f_lead_z + 0.02 * S), fin_ring(top_y, hinge_z + f_tip * f_hinge)])
     make('fin', v, f, M['trim'])
     r_root = f_root * rud['chord']
     def rud_ring(y, c):
@@ -241,19 +244,19 @@ if fin:
 # ---- fuselage ---------------------------------------------------------------------------
 body = spec['body']
 L, W, H = body['length'], body['width'], body['height']
-nose_z = spec['motor']['at'][2] - 0.03
-tail_z = min(-L / 2, stab['at'][2] - 0.75 * s_chord) - 0.01
-cabin_top = w_y - 0.005  # the wing sits on the cabin
+nose_z = spec['motor']['at'][2] - 0.03 * S
+tail_z = min(-L / 2, stab['at'][2] - 0.75 * s_chord) - 0.01 * S
+cabin_top = w_y - 0.005 * S  # the wing sits on the cabin
 # Stations: z, width, height, centre height. A boxy trainer: cowl, cabin up to the wing,
 # then a straight taper to the tail post.
 stations = [
-    (nose_z, W * 0.72, H * 0.72, -0.005),
-    (nose_z - 0.06, W * 0.92, H * 0.9, 0),
-    (w_lead_z + 0.12, W, H, 0),
+    (nose_z, W * 0.72, H * 0.72, -0.005 * S),
+    (nose_z - 0.06 * S, W * 0.92, H * 0.9, 0),
+    (w_lead_z + 0.12 * S, W, H, 0),
     (w_lead_z, W, cabin_top + H / 2, (cabin_top - H / 2) / 2),
     (w_lead_z - w_chord, W, cabin_top + H / 2, (cabin_top - H / 2) / 2),
-    (w_lead_z - w_chord - 0.12, W * 0.85, H * 0.8, 0.0),
-    (tail_z, W * 0.22, H * 0.3, s_y + 0.01),
+    (w_lead_z - w_chord - 0.12 * S, W * 0.85, H * 0.8, 0.0),
+    (tail_z, W * 0.22, H * 0.3, s_y + 0.01 * S),
 ]
 
 
@@ -285,8 +288,7 @@ body_part('cowl', stations[:3])
 body_part('fuselage', stations[2:])
 
 # Windows: a windscreen from the cowl up to the wing, and a side window each side.
-ws_front = (nose_z - 0.06 - 0.03, H / 2 * 0.9)
-def slab(name, corners, mat, thickness=0.004):
+def slab(name, corners, mat, thickness=0.004 * S):
     """A thin plate from 4 corners (sim axes), pushed out along its own normal."""
     a, b, c, d = (Vector(p) for p in corners)
     n = (b - a).cross(d - a).normalized() * thickness
@@ -295,22 +297,22 @@ def slab(name, corners, mat, thickness=0.004):
     return make(name, verts, faces, mat, smooth=False)
 
 
-z0, z1 = w_lead_z + 0.11, w_lead_z + 0.005
-y0, y1 = H / 2 - 0.004, cabin_top + 0.001
+z0, z1 = w_lead_z + 0.11 * S, w_lead_z + 0.005 * S
+y0, y1 = H / 2 - 0.004 * S, cabin_top + 0.001 * S
 slab('windscreen', [(-W * 0.38, y0, z0), (W * 0.38, y0, z0), (W * 0.38, y1, z1), (-W * 0.38, y1, z1)], M['glass'])
 for sx in (1, -1):
-    x = sx * (W / 2 + 0.001)
-    slab(f'window_{"R" if sx > 0 else "L"}', [(x, 0.0, w_lead_z + 0.06), (x, 0.0, w_lead_z - 0.12),
-                                            (x, cabin_top - 0.012, w_lead_z - 0.10), (x, cabin_top - 0.012, w_lead_z + 0.03)], M['glass'])
+    x = sx * (W / 2 + 0.001 * S)
+    slab(f'window_{"R" if sx > 0 else "L"}', [(x, 0.0, w_lead_z + 0.06 * S), (x, 0.0, w_lead_z - 0.12 * S),
+                                            (x, cabin_top - 0.012 * S, w_lead_z - 0.10 * S), (x, cabin_top - 0.012 * S, w_lead_z + 0.03 * S)], M['glass'])
 
 # ---- motor, spinner and prop ----------------------------------------------------------
 motor = spec['motor']
 prop_at = motor['at']
 D = motor['prop']['diameter']
 seg = WHEEL_SEGMENTS
-spin_r, spin_len = W * 0.24, 0.06
+spin_r, spin_len = W * 0.24, 0.06 * S
 cone = [[(spin_r * (1 - t) * math.cos(2 * math.pi * i / seg), prop_at[1] + spin_r * (1 - t) * math.sin(2 * math.pi * i / seg),
-          prop_at[2] - 0.005 + spin_len * t) for i in range(seg)] for t in (0, 0.35, 0.7, 0.93)]
+          prop_at[2] - 0.005 * S + spin_len * t) for i in range(seg)] for t in (0, 0.35, 0.7, 0.93)]
 v, f = loft(cone)
 make('spinner', v, f, M['trim'])
 # Two twisted blades around the prop hub, in the prop's frame (spins about local Z).
@@ -318,10 +320,11 @@ blade_v, blade_f = [], []
 for sgn in (1, -1):
     rings = []
     for i in range(6 if HIGH else 3):
-        r = 0.015 + (D / 2 - 0.015) * i / ((6 if HIGH else 3) - 1)
-        c = 0.028 * (1 - 0.55 * (r / (D / 2)) ** 2)
-        pitch = math.atan2(motor['prop']['pitch'], 2 * math.pi * max(r, 0.03))
-        outline = [(-0.5 * c, 0), (0.5 * c, 0.002), (0.5 * c, -0.002 + 0.0), (-0.5 * c, -0.002)]
+        r = 0.015 * S + (D / 2 - 0.015 * S) * i / ((6 if HIGH else 3) - 1)
+        c = 0.028 * S * (1 - 0.55 * (r / (D / 2)) ** 2)
+        pitch = math.atan2(motor['prop']['pitch'], 2 * math.pi * max(r, 0.03 * S))
+        t = 0.002 * S
+        outline = [(-0.5 * c, 0), (0.5 * c, t), (0.5 * c, -t), (-0.5 * c, -t)]
         pts = []
         for (u, w) in outline:
             # Chord across the spin direction, tilted by the blade angle.
@@ -358,19 +361,27 @@ def rod(name, a, b, radius, mat):
 
 
 main_z = 0.16 * tail_z
-main_r, nose_r = 0.035, 0.03
+main_r, nose_r = 0.035 * S, 0.03 * S
+track = spec.get('gearTrack', 0.3) / 2  # as the physics has it (contacts.ts)
 for sx, tag in ((1, 'R'), (-1, 'L')):
-    axle = (sx * 0.15, gear_y + main_r, main_z)
-    wheel(f'wheel_{tag}', axle, main_r, 0.022)
-    rod(f'gear_{tag}', (sx * 0.03, -H / 2 + 0.01, main_z), (sx * 0.135, axle[1], main_z), 0.003, M['metal'])
+    axle = (sx * track, gear_y + main_r, main_z)
+    wheel(f'wheel_{tag}', axle, main_r, 0.022 * S)
+    rod(f'gear_{tag}', (sx * 0.03 * S, -H / 2 + 0.01 * S, main_z), (sx * (track - 0.015 * S), axle[1], main_z), 0.003 * S, M['metal'])
 nose_z_wheel = 0.6 * (L / 2)
 nose_axle = (0, gear_y + nose_r, nose_z_wheel)
-wheel('nosewheel', nose_axle, nose_r, 0.018)
+wheel('nosewheel', nose_axle, nose_r, 0.018 * S)
 # The nose leg comes straight down from the fuselage, a little ahead of the wheel (trail).
-fork = (0, nose_axle[1] + 0.012, nose_z_wheel + 0.015)
-rod('nosegear', (0, -H / 2 * 0.8, nose_z_wheel + 0.025), fork, 0.004, M['metal'])
+fork = (0, nose_axle[1] + 0.012 * S, nose_z_wheel + 0.015 * S)
+rod('nosegear', (0, -H / 2 * 0.8, nose_z_wheel + 0.025 * S), fork, 0.004 * S, M['metal'])
 for sx, tag in ((1, 'R'), (-1, 'L')):
-    rod(f'nosefork_{tag}', fork, (sx * 0.012, nose_axle[1], nose_z_wheel), 0.0025, M['metal'])
+    rod(f'nosefork_{tag}', fork, (sx * 0.012 * S, nose_axle[1], nose_z_wheel), 0.0025 * S, M['metal'])
+
+# Wing struts (look.struts): from the fuselage's lower side up to the wing, near mid-span.
+if look.get('struts'):
+    for sx, tag in ((1, 'R'), (-1, 'L')):
+        z = w_lead_z - 0.3 * w_chord
+        top = along_wing(sx, w_half * 0.45)
+        rod(f'strut_{tag}', (sx * W * 0.45, -H / 2 * 0.55, z), (top[0], top[1] - 0.04 * w_chord, z), 0.005 * S, M['wing'])
 
 # ---- export ---------------------------------------------------------------------------
 os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
@@ -398,9 +409,10 @@ if PREVIEWS:
     cam.data.lens = 50
     scene.collection.objects.link(cam)
     scene.camera = cam
-    target = B((0, 0, -0.05))
+    k = wing['span'] / 1.4  # the views were set for the Cadet's 1.4 m span
+    target = B((0, 0, -0.05 * k))
     for name, at in (('front', (1.3, 0.7, 1.6)), ('side', (2.6, 0.15, 0)), ('rear', (-1.2, 0.9, -1.8)), ('top', (0.01, 2.7, -0.05))):
-        cam.location = B(at)
+        cam.location = B(tuple(v * k for v in at))
         cam.rotation_euler = (target - cam.location).to_track_quat('-Z', 'Y').to_euler()
         scene.render.filepath = os.path.join(PREVIEWS, f'{detail}-{name}.png')
         bpy.ops.render.render(write_still=True)
