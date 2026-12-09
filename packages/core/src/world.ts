@@ -2,7 +2,7 @@
 // session, so every model (ours, a future JSBSim) flies over the same hills in the same wind.
 // Solid things are the terrain and the map's structures: boxes such as a runway's pavement, a
 // hangar or a building, which can be landed on and flown into.
-import { heightAt, type FieldMap, type Structure, type SurfaceKind } from './map.ts';
+import { heightAt, waterAt, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
 import { normalize, setVec, type Vec3 } from './math.ts';
 
 export interface Air { density: number; wind: Vec3 }
@@ -31,6 +31,8 @@ export const SURFACES: Record<SurfaceKind, { rolling: number; grip: number }> = 
   grass: { rolling: 0.04, grip: 0.8 },
   asphalt: { rolling: 0.02, grip: 0.9 },
   concrete: { rolling: 0.025, grip: 0.85 },
+  water: { rolling: 1, grip: 1 }, // never rolled on: touching it is a crash
+  tree: { rolling: 1, grip: 1 }, // the same
 };
 
 /**
@@ -53,28 +55,47 @@ export const FLAT_WORLD: World = {
   air: () => STILL,
 };
 
+// Where the last point looked at lies in a structure's own axes: lx across, lz along.
+let lx = 0, lz = 0;
+
+/** The height of the structure's top above x, z (its roof, sloping if pitched); NaN outside. */
+export function topAt(s: Structure, x: number, z: number): number {
+  const heading = s.heading ?? 0;
+  const dx = x - s.x, dz = z - s.z;
+  const cos = Math.cos(heading), sin = Math.sin(heading);
+  lx = dx * cos - dz * sin;
+  lz = dx * sin + dz * cos;
+  if (Math.abs(lx) >= s.width / 2 || Math.abs(lz) >= s.length / 2) return NaN;
+  // A pitched roof: highest along the middle (the ridge runs along the length), down to the
+  // top (the eaves) at the sides.
+  return s.ridge === undefined ? s.top : s.ridge - (s.ridge - s.top) * Math.abs(lx) / (s.width / 2);
+}
+
 /** Whether p is inside the structure: if so fills `out` with the nearest way out. */
 export function insideStructure(s: Structure, p: Vec3, out: Touch): boolean {
   const { bottom = -1, heading = 0 } = s;
   const y = p[1];
-  if (y >= s.top || y <= bottom) return false;
-  const dx = p[0] - s.x, dz = p[2] - s.z;
-  const cos = Math.cos(heading), sin = Math.sin(heading);
-  const lx = dx * cos - dz * sin; // across the structure
-  const lz = dx * sin + dz * cos; // along it
+  if (y >= (s.ridge ?? s.top) || y <= bottom) return false;
+  const roof = topAt(s, p[0], p[2]);
+  if (!(y < roof)) return false; // outside the footprint (NaN) or above the roof
   const sideX = s.width / 2 - Math.abs(lx), sideZ = s.length / 2 - Math.abs(lz);
-  if (sideX <= 0 || sideZ <= 0) return false;
+  const cos = Math.cos(heading), sin = Math.sin(heading);
   out.surface = s.surface;
-  const top = s.top - y;
+  // How deep under the roof, along its normal: the slope k tilts it away from the ridge.
+  const k = s.ridge === undefined ? 0 : (s.ridge - s.top) / (s.width / 2);
+  const tilt = Math.sqrt(1 + k * k);
+  const top = (roof - y) / tilt;
   // A kerb or a top just touched counts as the top, even when a side is nearer.
   if (top <= KERB || (top <= sideX && top <= sideZ && top <= y - bottom)) {
+    const across = (Math.sign(lx) || 1) * k / tilt; // local x axis in world: (cos, 0, -sin)
     out.depth = top;
-    setVec(out.normal, 0, 1, 0);
+    if (k === 0) setVec(out.normal, 0, 1, 0);
+    else setVec(out.normal, across * cos, 1 / tilt, -across * sin);
   } else if (y - bottom <= sideX && y - bottom <= sideZ) {
     out.depth = y - bottom;
     setVec(out.normal, 0, -1, 0);
   } else if (sideX <= sideZ) {
-    const sign = Math.sign(lx) || 1; // local x axis in world: (cos, 0, -sin)
+    const sign = Math.sign(lx) || 1;
     out.depth = sideX;
     setVec(out.normal, sign * cos, 0, -sign * sin);
   } else {
@@ -85,17 +106,94 @@ export function insideStructure(s: Structure, p: Vec3, out: Touch): boolean {
   return true;
 }
 
-/** A field map's terrain and structures, in still air. */
-export function fieldWorld(map: FieldMap): World {
+/**
+ * Structures by the ground they stand on, in square cells: a point only looks at those in
+ * its cell, so a town of thousands of buildings costs a few checks a contact.
+ */
+function structureGrid(structures: readonly Structure[], cell = 32) {
+  const cells = new Map<number, Structure[]>();
+  const key = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
+  for (const s of structures) {
+    const r = Math.hypot(s.width, s.length) / 2;
+    for (let iz = Math.floor((s.z - r) / cell); iz <= Math.floor((s.z + r) / cell); iz++) {
+      for (let ix = Math.floor((s.x - r) / cell); ix <= Math.floor((s.x + r) / cell); ix++) {
+        const k = key(ix, iz);
+        const list = cells.get(k);
+        if (list) list.push(s);
+        else cells.set(k, [s]);
+      }
+    }
+  }
+  const none: Structure[] = [];
+  return (x: number, z: number) => cells.get(key(Math.floor(x / cell), Math.floor(z / cell))) ?? none;
+}
+
+/** What of a tree is solid, as shares of its height: a thin trunk, and a crown a little
+ *  narrower than drawn (clipping a leafy edge is forgiven). */
+const TRUNK = 0.04, CROWN_FROM = 0.3, CROWN = 0.2;
+const TREE_CELL = 16; // m
+
+/**
+ * Trees by the ground they stand on, in square cells, as packed numbers: x, z, ground,
+ * height per tree. A point costs one lookup, and none while above every tree's top.
+ */
+export function treeGrid(trees: readonly Tree[], ground: (x: number, z: number) => number) {
+  const lists = new Map<number, number[]>();
+  const key = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
+  let highest = -Infinity;
+  for (const t of trees) {
+    const g = ground(t.x, t.z), r = CROWN * t.height;
+    highest = Math.max(highest, g + t.height);
+    for (let iz = Math.floor((t.z - r) / TREE_CELL); iz <= Math.floor((t.z + r) / TREE_CELL); iz++) {
+      for (let ix = Math.floor((t.x - r) / TREE_CELL); ix <= Math.floor((t.x + r) / TREE_CELL); ix++) {
+        const k = key(ix, iz);
+        const list = lists.get(k) ?? [];
+        if (!list.length) lists.set(k, list);
+        list.push(t.x, t.z, g, t.height);
+      }
+    }
+  }
+  const cells = new Map<number, Float64Array>();
+  for (const [k, list] of lists) cells.set(k, Float64Array.from(list));
+  /** Fills out when p is inside a tree (the way out is sideways); false otherwise. */
+  return (p: Vec3, out: Touch): boolean => {
+    if (p[1] >= highest) return false;
+    const cell = cells.get(key(Math.floor(p[0] / TREE_CELL), Math.floor(p[2] / TREE_CELL)));
+    if (!cell) return false;
+    for (let i = 0; i < cell.length; i += 4) {
+      const up = p[1] - cell[i + 2], h = cell[i + 3];
+      if (up < 0 || up >= h) continue;
+      const r = (up >= CROWN_FROM * h ? CROWN : TRUNK) * h;
+      const dx = p[0] - cell[i], dz = p[2] - cell[i + 1];
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= r * r) continue;
+      const d = Math.sqrt(d2);
+      out.depth = r - d;
+      if (d > 1e-6) setVec(out.normal, dx / d, 0, dz / d);
+      else setVec(out.normal, 0, 1, 0);
+      out.surface = 'tree';
+      return true;
+    }
+    return false;
+  };
+}
+
+/**
+ * A field map's terrain, structures and trees, in still air. trees: the ones that are solid,
+ * by default the map's list (the renderer's file trees are given by the app once loaded).
+ */
+export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees): World {
   const height = (x: number, z: number) => heightAt(map, x, z);
   const e = 0.5; // metres either side, for the slope
   const inside = touch();
+  const near = structureGrid(map.structures);
+  const inTree = treeGrid(trees, height);
   return {
     heightAt: (x, z) => {
       let h = height(x, z);
-      for (const s of map.structures) {
-        // A point just under the top, so only structures standing at x, z count.
-        if (s.top > h && insideStructure(s, [x, s.top - 1e-6, z], inside)) h = s.top;
+      for (const s of near(x, z)) {
+        const top = topAt(s, x, z);
+        if (top > h) h = top;
       }
       return h;
     },
@@ -103,7 +201,7 @@ export function fieldWorld(map: FieldMap): World {
       // Inside a structure: the nearest way out of the shallowest one. Structures stand on
       // the terrain, so they come first.
       out.depth = Infinity;
-      for (const s of map.structures) {
+      for (const s of near(p[0], p[2])) {
         if (insideStructure(s, p, inside) && inside.depth < out.depth) {
           out.depth = inside.depth;
           setVec(out.normal, inside.normal[0], inside.normal[1], inside.normal[2]);
@@ -111,9 +209,10 @@ export function fieldWorld(map: FieldMap): World {
         }
       }
       if (out.depth !== Infinity) return out;
+      if (inTree(p, out)) return out;
       const x = p[0], z = p[2];
       const h = height(x, z);
-      out.surface = 'grass';
+      out.surface = map.water && waterAt(map.water, x, z) ? 'water' : 'grass';
       if (h <= p[1]) {
         out.depth = h - p[1];
         setVec(out.normal, 0, 1, 0);

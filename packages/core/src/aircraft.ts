@@ -26,13 +26,18 @@ export interface AirplaneLook {
   fuselage: Rgb;
   wing: Rgb;
   trim: Rgb;
-  /** Pilot's eye in the body frame (x right, y up, z forward) and the cockpit's inner width. */
-  cockpit: { eye: Vec3; width: number };
+  /**
+   * Pilot's eye in the body frame (x right, y up, z forward) and the cockpit's inner width.
+   * cabin: a full-size cabin with a thin frame and live instruments, instead of the RC box.
+   */
+  cockpit: { eye: Vec3; width: number; cabin?: boolean };
   /**
    * Onboard camera on top of the fuselage: eye in the body frame, pitchDown in rad, and a
    * horizontal field of view (rad), so the same width of wing shows on any screen shape.
    */
   onboard: { eye: Vec3; pitchDown: number; fov: number };
+  /** Wing struts from the fuselage to the wing (strut-braced high wings). */
+  struts?: boolean;
   /** Chase camera: how far behind and how high above the aircraft. */
   chase: { distance: number; height: number };
 }
@@ -87,6 +92,35 @@ export const KESTREL: AirplaneSpec = {
   mixer: { differential: 0.3 },
 };
 
+/**
+ * Tourer: a full-size four-seat high-wing tourer, about 11 m of span and a tonne, 172-class.
+ * Its engine is the electric model scaled up (about 130 kW, a 1.9 m prop at 2,700 rpm) until
+ * there is a piston engine model; it flies on the same physics as the RC models. Lifts off
+ * at about 115 km/h, climbs about 3 m/s; hands off it flies at 110-180 km/h with power.
+ */
+export const TOURER: AirplaneSpec = {
+  mass: 1000,
+  wing: {
+    span: 11, chord: 1.48, at: [0, 1, 0.1], incidence: 0.04, dihedral: 0.2, airfoil: 'naca2412',
+    aileron: { chord: 0.25, throw: 0.3 }, flap: { chord: 0.3, throw: 0.52 }, // 30°
+  },
+  stabiliser: { span: 3.4, chord: 1.1, at: [0, 0.1, -4.6], incidence: -0.015, elevator: { chord: 0.4, throw: 0.3 } },
+  fin: { height: 1.3, chord: 1.1, at: [0, 0.4, -4.8], rudder: { chord: 0.4, throw: 0.4 } },
+  // The box is centred on the centre of gravity: its front is at the prop, as on the real one.
+  body: { length: 6.4, width: 1.1, height: 1.4, frontDrag: 0.25 }, // cowled and faired: half a box's
+  motor: {
+    piston: { power: 120e3, ratedRpm: 2700, idleRpm: 600 }, // 160 hp, as the real one
+    at: [0, 0, 3.1], prop: { diameter: 1.9, pitch: 1.4 },
+    downThrust: 0.03, rightThrust: 0.02,
+  },
+  gearHeight: 1.3,
+  gearTrack: 2.5,
+  // The dihedral is far more than the real 1.7° (no fuselage or high-wing effects in the
+  // model), and the mix stands in for rigging: hands off it flies nearly straight at cruise
+  // power and drifts left at full power, as the real one does without right rudder.
+  mixer: { throttleToRoll: 0.026 },
+};
+
 /** A catalogue entry. Names and descriptions live in the locales under `aircraft.<id>`. */
 export interface AircraftSpec {
   id: string;
@@ -125,6 +159,21 @@ export const AIRCRAFT: AircraftSpec[] = [
         // Further back and tilted down more: the low wing is otherwise at the screen's edge.
         onboard: { eye: [0, 0.5, -0.7], pitchDown: 0.35, fov: 1.6 },
         chase: { distance: 5, height: 1.75 },
+      },
+    },
+  },
+  {
+    id: 'tourer', category: 'airplane', span: 11, mass: 1000,
+    flight: {
+      model: 'airplane', spec: TOURER,
+      look: {
+        model: 'tourer', struts: true,
+        span: 11, length: 8.6, chord: 1.48, wingY: 1,
+        fuselage: [0.95, 0.95, 0.95], wing: [0.92, 0.92, 0.92], trim: [0.12, 0.22, 0.5],
+        // In the cabin under the wing, looking over the cowl.
+        cockpit: { eye: [0, 0.85, 0.4], width: 1.1, cabin: true },
+        onboard: { eye: [0, 3.2, -8], pitchDown: 0.18, fov: 1.6 },
+        chase: { distance: 24, height: 6 },
       },
     },
   },

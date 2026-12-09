@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
 import {
-  defaultGraphics, defaultOsd, lowerPreset, normalizeGraphics, normalizeOsd, presetOf, withPreset, FOV_RANGE,
+  defaultGraphics, defaultOsd, lowerPreset, normalizeGraphics, normalizeOsd, presetOf, withPreset, FOV_RANGE, PRESETS,
 } from '../src/settings.ts';
 
 test('profiles saved before graphics and OSD settings get the defaults', () => {
@@ -15,7 +15,7 @@ test('profiles saved before graphics and OSD settings get the defaults', () => {
 test('valid settings are kept', () => {
   const graphics = {
     renderScale: 0.5, antialias: false, fpsLimit: 30, fov: { cockpit: -5, onboard: 10, chase: 0 },
-    radioVideo: 'high', autoPreset: false,
+    radioVideo: 'high', scenery: 'low', season: 'autumn', autoPreset: false,
   };
   const osd = {
     units: 'knots',
@@ -57,7 +57,8 @@ test('graphics presets are read from the values, and only an automatic one is lo
   const g = defaultGraphics();
   assert.equal(presetOf(g), 'medium');
   assert.equal(g.autoPreset, true);
-  assert.equal(presetOf({ ...g, antialias: false, radioVideo: 'low' }), 'low');
+  assert.equal(presetOf({ ...g, antialias: false, radioVideo: 'low', scenery: 'low' }), 'low');
+  assert.equal(presetOf({ ...g, season: 'autumn' }), 'medium'); // taste, not speed
   assert.equal(presetOf({ ...g, antialias: false }), 'custom');
   assert.equal(presetOf({ ...g, renderScale: 0.5 }), 'custom');
   assert.equal(lowerPreset(withPreset(g, 'high', true)), 'medium');
@@ -66,4 +67,11 @@ test('graphics presets are read from the values, and only an automatic one is lo
   // The player's own settings from before presets are never changed automatically.
   assert.equal(normalizeGraphics({ renderScale: 1 }).autoPreset, false);
   assert.equal(normalizeGraphics(undefined).autoPreset, true);
+});
+
+test('settings saved before scenery existed keep their preset', () => {
+  const { scenery: _, season: __, ...high } = { ...defaultGraphics(), ...PRESETS.high, autoPreset: false };
+  const p = migrateProfile({ ...defaultProfile(), graphics: high });
+  assert.equal(presetOf(p.graphics), 'high');
+  assert.equal(p.graphics.season, 'summer');
 });

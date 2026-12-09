@@ -3,8 +3,8 @@
 // VR, a native client) shows `status` and calls `update` and `reset`.
 import type { FlightModel } from './flightModel.ts';
 import type { Controls } from './input.ts';
-import type { Vec3 } from './math.ts';
-import { distanceFromStart, insideField, type FieldMap } from './map.ts';
+import { rotate, type Vec3 } from './math.ts';
+import { distanceFromStart, insideField, waterAt, type FieldMap, type Tree } from './map.ts';
 import { Simulation } from './simulation.ts';
 import { fieldWorld } from './world.ts';
 
@@ -40,6 +40,11 @@ export class FlightSession {
    * of the pilot (FieldMap.perimeter).
    */
   standing = false;
+  /**
+   * After a crash, start again where it happened (upright, same heading) instead of at the
+   * map's start; not in water or outside the perimeter. A manual reset always goes to the start.
+   */
+  restartInPlace = false;
   private onReset: () => void;
 
   /** onReset: called on every reset, manual or automatic (e.g. to recentre touch sticks). */
@@ -58,6 +63,11 @@ export class FlightSession {
   setAircraft(model: FlightModel) {
     this.sim.add(LOCAL, model);
     this.reset();
+  }
+
+  /** The trees that are solid on this map (see fieldWorld); the aircraft stays where it is. */
+  setTrees(trees: readonly Tree[]) {
+    this.sim.world = fieldWorld(this.map, trees);
   }
 
   /** Another map: its ground under every aircraft, and back to its start. */
@@ -86,7 +96,7 @@ export class FlightSession {
     if (!s.crashed) this.crashLeft = undefined;
     else if (running) {
       this.crashLeft = (this.crashLeft ?? CRASH_RESET) - elapsed;
-      if (this.crashLeft <= 0) return this.reset();
+      if (this.crashLeft <= 0) return this.restart();
     }
     const outside = !insideField(this.map, s.position[0], s.position[2], this.standing);
     // A crash has its own countdown; otherwise flying back in cancels this one.
@@ -95,6 +105,20 @@ export class FlightSession {
       this.outsideLeft = (this.outsideLeft ?? OUTSIDE_RESET) - elapsed;
       if (this.outsideLeft <= 0) return this.reset();
     }
+    this.refresh();
+  }
+
+  /** After a crash: where it happened if asked for and possible, else the start. */
+  private restart() {
+    const { position: [x, , z], orientation } = this.aircraft.state;
+    const wet = this.map.water !== undefined && waterAt(this.map.water, x, z);
+    if (!this.restartInPlace || wet || !insideField(this.map, x, z, this.standing)) return this.reset();
+    this.crashLeft = undefined;
+    this.outsideLeft = undefined;
+    const nose = rotate(orientation, [0, 0, 1]);
+    const heading = Math.atan2(nose[0], nose[2]); // flattened: 0 is +z, positive towards +x
+    this.aircraft.reset([x, this.sim.world.heightAt(x, z), z], heading);
+    this.onReset();
     this.refresh();
   }
 

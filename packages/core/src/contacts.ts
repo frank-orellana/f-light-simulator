@@ -1,7 +1,7 @@
 // Points of the aircraft that can touch the ground: wheels, and hard points (wingtips, nose,
 // tail, top). Each is a spring and damper against whatever solid it is in (terrain, a runway, a
 // roof, a wall), with that surface's friction. A crash is a contact hitting or sliding harder
-// than it can take. Allocation-free per step.
+// than it can take, or touching water or a tree. Allocation-free per step.
 import type { AircraftState } from './flightModel.ts';
 import {
   addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3,
@@ -29,14 +29,16 @@ export interface AirplaneShape {
   tail: number;
   /** Centre of gravity above the ground when parked. */
   gearHeight: number;
+  /** Main wheels' distance apart; default 0.3 m. */
+  gearTrack?: number;
 }
 
 /** Tricycle gear, plus the hard points that end a flight when they hit too hard. */
-export function tricycleContacts({ span, tipY, nose, tail, gearHeight: h }: AirplaneShape): Contact[] {
+export function tricycleContacts({ span, tipY, nose, tail, gearHeight: h, gearTrack = 0.3 }: AirplaneShape): Contact[] {
   return [
     { at: [0, -h, 0.6 * nose], wheel: 'steered', crashSpeed: 3 },
-    { at: [-0.15, -h, 0.16 * tail], wheel: 'fixed', crashSpeed: 3 },
-    { at: [0.15, -h, 0.16 * tail], wheel: 'fixed', crashSpeed: 3 },
+    { at: [-gearTrack / 2, -h, 0.16 * tail], wheel: 'fixed', crashSpeed: 3 },
+    { at: [gearTrack / 2, -h, 0.16 * tail], wheel: 'fixed', crashSpeed: 3 },
     { at: [-span / 2, tipY, 0], crashSpeed: 1.5, crashSlide: 8 }, // wingtips
     { at: [span / 2, tipY, 0], crashSpeed: 1.5, crashSlide: 8 },
     { at: [0, 0, nose], crashSpeed: 1.5, crashSlide: 2 }, // nose and propeller
@@ -97,7 +99,7 @@ export function contactForces(
     rotateInto(v, q, v);
     addScaled(v, s.velocity, 1);
     const vn = dot(v, n);
-    if (-vn > c.crashSpeed) out.crashed = true;
+    if (-vn > c.crashSpeed || hit.surface === 'water' || hit.surface === 'tree') out.crashed = true;
     const press = Math.max(0, spring.stiffness * depth - spring.damping * vn);
     setVec(along, v[0], v[1], v[2]);
     addScaled(along, n, -vn);

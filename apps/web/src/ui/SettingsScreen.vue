@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { bindKey, defaultKeys, KEY_ACTIONS, type KeyAction, type KeyBindings } from '@f-light/core/keys';
 import { STICK_MODES, type StickMode } from '@f-light/core/input';
-import type { Profile, TouchMode } from '@f-light/core/profile';
 import {
-  FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, GRAPHICS_PRESETS, OSD_ITEMS, RENDER_SCALES, UNITS,
-  VIDEO_QUALITIES, presetOf, withPreset, type FlightDataField, type FovView, type GraphicsPreset,
-  type GraphicsSettings, type OsdItem, type OsdSettings, type RenderScale, type Units, type VideoQuality,
+  controllerFromText, controllerToText, type ControllerProfile, type Profile, type TouchMode,
+} from '@f-light/core/profile';
+import {
+  FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, GRAPHICS_PRESETS, OSD_ITEMS, RENDER_SCALES, SCENERY_DETAILS,
+  SEASONS, UNITS, VIDEO_QUALITIES, presetOf, withPreset, type FlightDataField, type FovView, type GraphicsPreset,
+  type GraphicsSettings, type OsdItem, type OsdSettings, type RenderScale, type SceneryDetail, type Season, type Units,
+  type VideoQuality,
 } from '@f-light/core/settings';
 import { languages, signedDegrees, t } from '../i18n';
 import { keyLabel } from './keyHints';
+import { savedControllerLabel } from './controllerName';
 
 export type SettingsTab = 'general' | 'controls' | 'graphics' | 'osd';
 const TABS: SettingsTab[] = ['general', 'controls', 'graphics', 'osd'];
@@ -17,6 +21,7 @@ const TABS: SettingsTab[] = ['general', 'controls', 'graphics', 'osd'];
 const props = defineProps<{
   profile: Profile;
   deviceId: string; // empty when no controller is connected
+  deviceKey: string; // its model, as profile.controllers is keyed
   deviceName: string;
   showKeyboard: boolean; // a computer, where keys are shown and can be changed
 }>();
@@ -24,8 +29,11 @@ const emit = defineEmits<{
   close: [];
   language: [lang: string | null];
   telemetry: [on: boolean];
+  restartInPlace: [on: boolean];
   touch: [mode: TouchMode];
   calibrate: [];
+  useController: [controller: ControllerProfile]; // for the connected controller
+  deleteController: [key: string];
   graphics: [graphics: GraphicsSettings];
   osd: [osd: OsdSettings];
   editLayout: [];
@@ -63,6 +71,34 @@ watch(binding, (action) => {
   else removeEventListener('keydown', takeKey, true);
 });
 onBeforeUnmount(() => removeEventListener('keydown', takeKey, true));
+
+// Saved controllers: the connected one first, then the others by name.
+const saved = computed(() => Object.entries(props.profile.controllers)
+  .map(([key, c]) => ({ key, c, ...savedControllerLabel(key, c, key === props.deviceKey ? props.deviceName : undefined) }))
+  .sort((a, b) => Number(b.key === props.deviceKey) - Number(a.key === props.deviceKey)
+    || a.title.localeCompare(b.title)));
+/** The text shown for copying by hand, with whether the clipboard took it too. */
+const copying = ref<{ key: string; text: string; copied: boolean } | null>(null);
+function copy(key: string, c: ControllerProfile) {
+  const text = controllerToText(key, c);
+  copying.value = { key, text, copied: false };
+  // The clipboard needs a secure page (https or localhost): elsewhere the text is selected by hand.
+  navigator.clipboard?.writeText(text).then(() => {
+    if (copying.value?.text === text) copying.value.copied = true;
+  }, () => {});
+}
+const selectAll = (e: Event) => (e.target as HTMLTextAreaElement).select();
+function remove(key: string, name: string) {
+  if (!confirm(t.confirmDeleteController(name))) return;
+  if (copying.value?.key === key) copying.value = null;
+  emit('deleteController', key);
+}
+const pasted = ref('');
+const pastedController = computed(() => controllerFromText(pasted.value));
+function usePasted() {
+  emit('useController', pastedController.value!);
+  pasted.value = '';
+}
 </script>
 
 <template>
@@ -94,6 +130,14 @@ onBeforeUnmount(() => removeEventListener('keydown', takeKey, true));
           {{ t.shareUsage }}
         </label>
         <p class="note">{{ t.shareUsageNote }}</p>
+        <label class="check">
+          <input
+            type="checkbox" :checked="profile.restartInPlace"
+            @change="emit('restartInPlace', ($event.target as HTMLInputElement).checked)"
+          >
+          {{ t.restartInPlace }}
+        </label>
+        <p class="note">{{ t.restartInPlaceNote }}</p>
       </section>
 
       <section v-else-if="tab === 'controls'" role="tabpanel">
@@ -109,6 +153,40 @@ onBeforeUnmount(() => removeEventListener('keydown', takeKey, true));
         <div v-if="deviceId">{{ deviceName }}<div class="note">{{ deviceId }}</div></div>
         <div v-else>{{ t.noController }}</div>
         <button class="action" :disabled="!deviceId" @click="emit('calibrate')">{{ t.controllerConfig }}</button>
+
+        <h2>{{ t.savedControllers }}</h2>
+        <p class="note">{{ t.savedControllersNote }}</p>
+        <p v-if="!saved.length" class="note">{{ t.noSavedControllers }}</p>
+        <div v-for="{ key, c, title, detail } in saved" :key="key" class="saved">
+          <div class="saved-row">
+            <span>
+              {{ title }}
+              <span class="note">
+                {{ detail }}{{ key === deviceKey ? ` · ${t.connectedNow}` : '' }}{{
+                  c.mapping ? '' : ` · ${t.uncalibrated}` }}
+              </span>
+            </span>
+            <span class="saved-actions">
+              <button
+                v-if="key !== deviceKey" :disabled="!deviceKey || !c.mapping"
+                @click="emit('useController', controllerFromText(controllerToText(key, c))!)"
+              >{{ t.useForThis }}</button>
+              <button @click="copy(key, c)">{{ t.copyText }}</button>
+              <button @click="remove(key, title)">{{ t.deleteController }}</button>
+            </span>
+          </div>
+          <template v-if="copying?.key === key">
+            <p class="note">{{ copying.copied ? t.copiedText : t.copyByHand }}</p>
+            <textarea readonly rows="3" :value="copying.text" :aria-label="title" @focus="selectAll" />
+          </template>
+        </div>
+        <label>{{ t.pasteController }}
+          <textarea v-model.trim="pasted" rows="2" :placeholder="t.pastePlaceholder" />
+        </label>
+        <p v-if="pasted && !pastedController" class="note" role="alert">{{ t.pasteInvalid }}</p>
+        <button v-if="pasted" class="action" :disabled="!deviceKey || !pastedController" @click="usePasted">
+          {{ t.useForThis }}
+        </button>
 
         <h2>{{ t.onScreenSticks }}</h2>
         <select :value="profile.touch" :aria-label="t.onScreenSticks" @change="emit('touch', value($event) as TouchMode)">
@@ -179,6 +257,23 @@ onBeforeUnmount(() => removeEventListener('keydown', takeKey, true));
         </select>
         <p class="note">{{ t.graphics.radioVideoNote }}</p>
 
+        <h2>{{ t.graphics.scenery }}</h2>
+        <select
+          :value="profile.graphics.scenery" :aria-label="t.graphics.scenery"
+          @change="setGraphics({ scenery: value($event) as SceneryDetail })"
+        >
+          <option v-for="v in SCENERY_DETAILS" :key="v" :value="v">{{ t.graphics.presets[v] }}</option>
+        </select>
+        <p class="note">{{ t.graphics.sceneryNote }}</p>
+
+        <h2>{{ t.graphics.season }}</h2>
+        <select
+          :value="profile.graphics.season" :aria-label="t.graphics.season"
+          @change="setGraphics({ season: value($event) as Season })"
+        >
+          <option v-for="v in SEASONS" :key="v" :value="v">{{ t.graphics.seasons[v] }}</option>
+        </select>
+
         <h2>{{ t.graphics.fov }}</h2>
         <label v-for="v in FOV_VIEWS" :key="v" class="slider">
           <span>{{ t.views[v] }}</span>
@@ -235,12 +330,14 @@ onBeforeUnmount(() => removeEventListener('keydown', takeKey, true));
 
 <style scoped>
 .settings {
-  position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; overflow: auto;
+  position: fixed; inset: 0; z-index: 8; display: flex; overflow: auto;
+  /* Centred by auto margins: unlike place-items: center, a sheet taller than the screen
+     still scrolls to its top (landscape phones). */
   padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
   background: #0b1a2ecc;
 }
 .sheet {
-  width: min(560px, 100%); min-height: min(420px, 100%); color: #fff;
+  margin: auto; width: min(560px, 100%); min-height: min(420px, 100%); color: #fff;
   font: 14px/1.5 system-ui, sans-serif; padding: 18px 20px; border-radius: 14px;
   background: #141a22f2; box-shadow: 0 12px 40px #000a; box-sizing: border-box;
 }
@@ -271,6 +368,17 @@ label.check { display: flex; gap: 8px; align-items: center; }
 .keys button {
   min-width: 48px; min-height: 30px; padding: 0 10px; border-radius: 6px;
   border: 1px solid #fff3; background: #ffffff14; font-weight: 600;
+}
+.saved { padding: 6px 0; border-bottom: 1px solid #fff1; }
+.saved-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.saved-row .note { display: block; margin: 0; }
+.saved-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.saved-actions button {
+  min-height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #fff3; background: #ffffff14;
+}
+textarea {
+  display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 6px; border-radius: 6px;
+  border: 1px solid #fff3; background: #1d2530; color: inherit; font: 12px/1.4 ui-monospace, monospace;
 }
 .keys [aria-pressed='true'] { border-color: #6cf; background: #6cf2; font-weight: 400; }
 .action {

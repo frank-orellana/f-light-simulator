@@ -13,10 +13,13 @@ import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { FieldMap } from '@f-light/core/map';
 import type { AircraftState } from '@f-light/core/flightModel';
-import type { FovView, GraphicsSettings, RenderScale } from '@f-light/core/settings';
+import type { FovView, GraphicsSettings, RenderScale, SceneryDetail, Season } from '@f-light/core/settings';
 import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, type View } from './cameras';
-import { buildField } from './field';
+import { createBoundary } from './boundary';
+import { buildField, inFront, SUN, type Field } from './field';
 import { createRadioScreen } from './radioScreen';
+import { buildCabin, type Cabin } from './cabin';
+import { moveParts, type MovingModel } from './movingParts';
 
 export { VIEWS, nextView, type View } from './cameras';
 
@@ -73,7 +76,9 @@ export function startRenderer(
   const scene = new Scene(engine);
   scene.skipPointerMovePicking = true; // nothing in the scene is picked with the pointer
   scene.clearColor = new Color4(0.55, 0.72, 0.92, 1);
-  new HemisphericLight('sun', new Vector3(0.3, 1, -0.2), scene);
+  // The flying area's edge fades to a paler sky colour.
+  const boundary = createBoundary(scene, new Vector3(0.75, 0.83, 0.93));
+  new HemisphericLight('sun', SUN, scene);
 
   const paint = (name: string, r: number, g: number, b: number) => {
     const m = new StandardMaterial(name, scene);
@@ -95,10 +100,13 @@ export function startRenderer(
     return mesh;
   };
 
-  let field: (() => void) | undefined;
+  // The field is rebuilt when the scenery detail changes, and recoloured with the season.
+  let field: Field | undefined, fieldMap: FieldMap | undefined, scenery: SceneryDetail, season: Season;
   function setMap(map: FieldMap) {
-    field?.();
-    field = buildField(scene, map, paint);
+    field?.dispose();
+    ({ scenery, season } = getGraphics());
+    field = buildField(scene, map, paint, scenery, season);
+    fieldMap = map;
     PILOT.set(...map.pilot);
   }
 
@@ -111,6 +119,8 @@ export function startRenderer(
   const shared = new Set([dark, panel, frame]);
   let current: AirplaneLook | undefined;
   let cockpit: TransformNode | undefined;
+  let cabin: Cabin | undefined;
+  let moving: MovingModel | undefined;
   function setAircraft(look: AirplaneLook) {
     current = look;
     for (const child of plane.getChildMeshes()) {
@@ -118,6 +128,9 @@ export function startRenderer(
       child.dispose();
     }
     cockpit?.dispose();
+    cabin?.dispose();
+    moving?.dispose();
+    cockpit = cabin = moving = undefined;
     const { span, length: l, chord, wingY } = look;
     const body = paint('fuselage', ...look.fuselage);
     const wing = paint('wing', ...look.wing);
@@ -129,8 +142,9 @@ export function startRenderer(
       box('fin', [0.02, 0.22, chord * 0.6], [0, 0.13, -0.46 * l], trim, plane),
       box('gear', [0.3, 0.12, 0.05], [0, -0.12, 0.15 * l], dark, plane),
     ];
-    cockpit = buildCockpit(look.cockpit.width);
-    cockpit.position.set(...look.cockpit.eye);
+    if (look.cockpit.cabin) cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER);
+    else cockpit = buildCockpit(look.cockpit.width);
+    (cabin?.node ?? cockpit)!.position.set(...look.cockpit.eye);
     if (look.model) void loadModel(look.model, ++loads, boxes);
   }
 
@@ -148,7 +162,12 @@ export function startRenderer(
     model.addAllToScene();
     // The loader's root node turns glTF's right-handed axes into the scene's.
     for (const node of model.rootNodes) node.parent = plane;
-    for (const material of model.materials) material.freeze();
+    moving = moveParts(scene, plane, [...model.transformNodes, ...model.meshes]);
+    for (const material of model.materials) {
+      // The windows lie a hair off the fuselage: drawn in front of it however far away.
+      if (material.name === 'glass') inFront(material);
+      material.freeze();
+    }
     // The windows are dark from outside; from the cockpit the pilot looks out through them.
     for (const mesh of model.meshes) if (mesh.material?.name === 'glass') mesh.layerMask = EXTERIOR_LAYER;
     for (const mesh of boxes) {
@@ -204,12 +223,19 @@ export function startRenderer(
     const level = 1 / pixelRatio(graphics.renderScale);
     if (engine.getHardwareScalingLevel() !== level) engine.setHardwareScalingLevel(level);
 
-    const { position, orientation } = onFrame(dt);
+    if (fieldMap && graphics.scenery !== scenery) setMap(fieldMap);
+    if (graphics.season !== season) field?.setSeason(season = graphics.season);
+
+    const state = onFrame(dt);
+    const { position, orientation } = state;
 
     plane.position.set(...position);
     plane.rotationQuaternion!.set(...orientation);
+    if (fieldMap) boundary.update(getView() === 'ground' ? fieldMap.perimeter.ground : fieldMap.perimeter.following, plane.position);
 
     main.update(getView(), dt, graphics.fov);
+    if (cabin && getView() === 'cockpit') cabin.update(state);
+    moving?.update(state);
     radio.update(getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
     scene.render();
   });

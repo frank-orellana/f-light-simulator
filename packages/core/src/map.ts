@@ -5,9 +5,34 @@
 import type { Vec3 } from './math.ts';
 
 export interface Tree { x: number; z: number; height: number }
+/** A tree from a map's tree file: kind as FieldMap.treeFile describes it. */
+export interface FileTree extends Tree { kind: number }
+
+/** Reads a tree file (FieldMap.treeFile): Int16 quads x, z, height (dm), kind. */
+export function decodeTrees(buffer: ArrayBuffer): FileTree[] {
+  const data = new Int16Array(buffer), trees: FileTree[] = [];
+  for (let i = 0; i + 3 < data.length; i += 4) {
+    trees.push({ x: data[i] / 10, z: data[i + 1] / 10, height: data[i + 2] / 10, kind: data[i + 3] });
+  }
+  return trees;
+}
+
+/**
+ * Whether the tree at this place in its list is among the share drawn at a lower scenery
+ * detail. The renderer and the physics both ask, so the trees flown into are those shown.
+ */
+export function treeShown(index: number, share: number) {
+  if (share >= 1) return true;
+  const v = Math.sin((index + 0.75) * 12.9898) * 43758.5453;
+  return v - Math.floor(v) < share;
+}
+/** The trees of a list drawn at this share (see treeShown). */
+export const shownTrees = <T extends Tree>(trees: readonly T[], share: number) =>
+  share >= 1 ? trees : trees.filter((_, i) => treeShown(i, share));
 
 /** What wheels roll on: see SURFACES in world.ts. */
-export type SurfaceKind = 'grass' | 'asphalt' | 'concrete';
+/** Water is the terrain's only, trees are trees': anything touching either has crashed. */
+export type SurfaceKind = 'grass' | 'asphalt' | 'concrete' | 'water' | 'tree';
 
 /**
  * A solid box standing on the field: a runway's pavement, an apron, a hangar, a building.
@@ -15,15 +40,17 @@ export type SurfaceKind = 'grass' | 'asphalt' | 'concrete';
  */
 export interface Structure {
   /** What it is, for the renderer: how it looks. */
-  kind: 'runway' | 'apron' | 'hangar' | 'building';
+  kind: 'runway' | 'taxiway' | 'apron' | 'hangar' | 'building' | 'house';
   /** Centre of its footprint. */
   x: number;
   z: number;
   /** Across (local x) and along (local z), before turning by heading. */
   width: number;
   length: number;
-  /** Height of its top. */
+  /** Height of its top: for a pitched roof, of its eaves. */
   top: number;
+  /** A pitched roof: the height of its ridge, which runs along the length. */
+  ridge?: number;
   /** Height of its underside; default -1, buried in the ground. Above the ground: a bridge. */
   bottom?: number;
   /** Turned about the vertical axis, rad: positive turns its length from +z towards +x. */
@@ -36,6 +63,20 @@ export interface Structure {
 
 /** A place on Earth: degrees, and metres above sea level. */
 export interface GeoPoint { lat: number; lon: number; elevation: number }
+
+/**
+ * An aerial photo laid on the ground: a square of side 2 x half metres, north up, centred
+ * on the origin or on centre [x, z], in a file under the web app's public folder (made by
+ * tools/maps).
+ */
+export interface GroundImage { file: string; half: number; pixels: number; centre?: [number, number] }
+
+/**
+ * Where the ground is water: square cells of side cell metres over the square of side
+ * 2 x reach on the origin, in rows from the south; each row lists runs of wet columns as
+ * [from, to) pairs. Made by tools/maps.
+ */
+export interface WaterGrid { cell: number; reach: number; rows: number[][] }
 
 export interface FieldMap {
   id: string;
@@ -57,6 +98,16 @@ export interface FieldMap {
   hills: { from: number; ramp: number; height: number };
   trees: Tree[];
   structures: Structure[];
+  /**
+   * Trees beyond the list above, for the renderer: Int16 quads x, z, height (dm), kind:
+   * shape + 2 x place, shape 0 broadleaf or 1 conifer, place 0 upland, 1 swamp or 2 scrub.
+   */
+  treeFile?: string;
+  /** Aerial photos of the ground, widest first; each sharper one is drawn over the last. */
+  imagery?: GroundImage[];
+  /** Who the photos are from, as they ask to be credited (a name: not translated). */
+  imageryCredit?: string;
+  water?: WaterGrid;
 }
 
 /** Repeatable random numbers in 0..1 (mulberry32): the same seed gives the same map. */
@@ -85,6 +136,15 @@ export function heightAt(map: FieldMap, x: number, z: number) {
   return height * rise * waves;
 }
 
+/** Whether the ground at x, z is water. */
+export function waterAt(grid: WaterGrid, x: number, z: number) {
+  const row = grid.rows[Math.floor((z + grid.reach) / grid.cell)];
+  if (!row) return false;
+  const i = Math.floor((x + grid.reach) / grid.cell);
+  for (let k = 0; k < row.length && row[k] <= i; k += 2) if (i < row[k + 1]) return true;
+  return false;
+}
+
 /** Inside the flying area; standing: as seen from the ground view. */
 export const insideField = (map: FieldMap, x: number, z: number, standing = false) =>
   squareDistance(x, z) <= (standing ? map.perimeter.ground : map.perimeter.following);
@@ -101,6 +161,12 @@ export function geoToLocal(origin: GeoPoint, lat: number, lon: number): [number,
   const perLat = 111132.92 - 559.82 * Math.cos(2 * phi) + 1.175 * Math.cos(4 * phi);
   const perLon = 111412.84 * Math.cos(phi) - 93.5 * Math.cos(3 * phi);
   return [(lon - origin.lon) * perLon, (lat - origin.lat) * perLat];
+}
+
+/** The reverse of geoToLocal: [lat, lon] of the point x metres east and z north of origin. */
+export function localToGeo(origin: GeoPoint, x: number, z: number): [number, number] {
+  const [east, north] = geoToLocal(origin, origin.lat + 1, origin.lon + 1); // metres per degree
+  return [origin.lat + z / north, origin.lon + x / east];
 }
 
 /** Horizontal distance from the start, in metres. */

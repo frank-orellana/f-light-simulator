@@ -41,6 +41,16 @@ test('a gentle landing rolls out; a steep bank or a hard one crashes', () => {
   assert.ok(hard.state.crashed);
 });
 
+test('touching water is a crash, however gentle', () => {
+  const lake = fieldWorld({ ...TEST_FIELD, structures: [], water: { cell: 10, reach: 100, rows: Array.from({ length: 20 }, () => [0, 20]) } });
+  const m = landing(0, 0.3);
+  run(m, {}, 2, lake);
+  assert.ok(m.state.crashed);
+  const dry = landing(0, 0.3);
+  run(dry, {}, 2, fieldWorld({ ...TEST_FIELD, structures: [] }));
+  assert.ok(!dry.state.crashed);
+});
+
 test('upside down on the ground is a crash', () => {
   const m = new ComponentAirplane(CADET);
   Object.assign(m.state, { position: [0, 1, 0], orientation: fromAxisAngle([0, 0, 1], Math.PI), onGround: false });

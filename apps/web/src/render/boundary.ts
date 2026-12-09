@@ -1,0 +1,110 @@
+// The flying area's edge (FieldMap.perimeter), drawn as a wall of haze: what lies beyond it
+// is washed out, like distance, and where the aircraft comes near it a grid lights up, a
+// barrier it is about to cross. Four see-through quads and one shader: cheap on phones, no
+// post-processing pass.
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { Constants } from '@babylonjs/core/Engines/constants';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { Scene } from '@babylonjs/core/scene';
+
+/** The wall's height, m: it fades out towards the top. */
+const HEIGHT = 800;
+/** Within this distance of the aircraft the grid shows, brightest close by (m). */
+const NEAR = 250;
+
+const vertex = /* glsl */ `
+precision highp float;
+attribute vec3 position;
+uniform mat4 world;
+uniform mat4 viewProjection;
+varying vec3 vWorld;
+void main() {
+  vec4 p = world * vec4(position, 1.0);
+  vWorld = p.xyz;
+  gl_Position = viewProjection * p;
+}`;
+
+const fragment = /* glsl */ `
+precision highp float;
+varying vec3 vWorld;
+uniform vec3 eye;
+uniform vec3 aircraft;
+uniform vec3 haze;
+uniform float height;
+uniform float near;
+
+// 1 on a grid line every 'every' metres, as wide as about a pixel at this distance.
+float grid(vec2 p, float every, float width) {
+  vec2 d = abs(fract(p / every + 0.5) - 0.5) * every;
+  return 1.0 - smoothstep(0.0, width, min(d.x, d.y));
+}
+
+void main() {
+  float fade = 1.0 - smoothstep(height * 0.4, height, vWorld.y);
+  // The wall's own horizontal measure: whichever of x and z runs along it.
+  vec2 along = vec2(abs(vWorld.x) > abs(vWorld.z) ? vWorld.z : vWorld.x, vWorld.y);
+  float width = 0.15 + distance(eye, vWorld) * 0.0015;
+  float close = 1.0 - smoothstep(near * 0.15, near, distance(aircraft, vWorld));
+  float lines = grid(along, 10.0, width) * close;
+  float alpha = (0.32 + 0.25 * close + 0.55 * lines) * fade;
+  vec3 colour = mix(haze, vec3(1.0, 0.55, 0.35), lines * 0.8);
+  gl_FragColor = vec4(colour, alpha);
+}`;
+
+export interface Boundary {
+  /** Each frame: the active perimeter's half side (m), and where the aircraft is. */
+  update(half: number, aircraft: Vector3): void;
+  dispose(): void;
+}
+
+/** haze: the colour things fade to beyond the edge (the sky's, near the horizon). */
+export function createBoundary(scene: Scene, haze: Vector3): Boundary {
+  // A unit square's four sides, x and z -1..1, y 0..1 (from just under the ground).
+  const positions: number[] = [], indices: number[] = [];
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  corners.forEach(([x0, z0], i) => {
+    const [x1, z1] = corners[(i + 1) % 4], n = positions.length / 3;
+    positions.push(x0, -0.01, z0, x1, -0.01, z1, x1, 1, z1, x0, 1, z0);
+    indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  });
+  const data = new VertexData();
+  data.positions = positions;
+  data.indices = indices;
+  const wall = new Mesh('boundary', scene);
+  data.applyToMesh(wall);
+
+  const material = new ShaderMaterial('boundary', scene, { vertexSource: vertex, fragmentSource: fragment }, {
+    attributes: ['position'],
+    uniforms: ['world', 'viewProjection', 'eye', 'aircraft', 'haze', 'height', 'near'],
+    needAlphaBlending: true,
+  });
+  material.backFaceCulling = false; // seen from inside and out
+  material.disableDepthWrite = true; // what is behind it still draws
+  material.alphaMode = Constants.ALPHA_COMBINE;
+  material.setVector3('haze', haze);
+  material.setFloat('height', HEIGHT);
+  material.setFloat('near', NEAR);
+  const aircraft = new Vector3();
+  material.onBindObservable.add(() => {
+    const effect = material.getEffect();
+    const camera = scene.activeCamera;
+    if (camera) effect?.setVector3('eye', camera.globalPosition);
+    effect?.setVector3('aircraft', aircraft);
+  });
+  wall.material = material;
+  wall.isPickable = false;
+  wall.alwaysSelectAsActiveMesh = true; // it surrounds the camera: never culled
+
+  return {
+    update(half, at) {
+      wall.scaling.set(half, HEIGHT, half);
+      aircraft.copyFrom(at);
+    },
+    dispose() {
+      wall.dispose();
+      material.dispose();
+    },
+  };
+}

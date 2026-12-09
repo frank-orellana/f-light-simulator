@@ -1,6 +1,8 @@
 import type { FlightMode } from './aircraft.ts';
 import { controllerKey } from './controllerInfo.ts';
-import { DEFAULT_STICK_MODE, isStickMode, remapMode, type Mapping, type StickMode } from './input.ts';
+import {
+  AUX_NAMES, CONTROL_NAMES, DEFAULT_STICK_MODE, isStickMode, remapMode, type Binding, type Mapping, type StickMode,
+} from './input.ts';
 import { defaultKeys, normalizeKeys, type KeyBindings } from './keys.ts';
 import {
   defaultGraphics, defaultOsd, normalizeGraphics, normalizeOsd, type GraphicsSettings, type OsdSettings,
@@ -17,6 +19,7 @@ export const CONTROLLER_TYPES: ControllerType[] = ['radio', 'gamepad', 'flightst
 export interface ControllerProfile {
   type: ControllerType;
   name?: string; // set by the player; a default is shown when missing
+  product?: string; // the name the controller gave itself, to list it while unplugged
   mapping?: Mapping; // missing until calibrated
   mode?: StickMode; // the pilot's mode when it was calibrated; missing means Mode 2
 }
@@ -34,6 +37,7 @@ export interface Profile {
   osd: OsdSettings;
   keys: KeyBindings;
   stickMode: StickMode; // the pilot's mode: every controller and the touch sticks follow it
+  restartInPlace: boolean; // after a crash: see FlightSession.restartInPlace
 }
 
 /** Async on purpose: an account-sync store can replace the local one later. */
@@ -50,6 +54,7 @@ export const defaultProfile = (): Profile => ({
   osd: defaultOsd(),
   keys: defaultKeys(),
   stickMode: DEFAULT_STICK_MODE,
+  restartInPlace: false,
 });
 
 /** Re-keys saved controllers by model. Profiles saved before 0.3 used the raw Gamepad.id. */
@@ -75,6 +80,37 @@ export function mappingInMode(c: ControllerProfile | undefined, mode: StickMode)
   return c?.mapping && remapMode(c.mapping, c.mode ?? DEFAULT_STICK_MODE, mode);
 }
 
+/**
+ * A saved controller as text, to copy to another device or to send in as a built-in
+ * default. The model key says which controller it was made with; reading ignores it.
+ */
+export const controllerToText = (key: string, c: ControllerProfile) => JSON.stringify({ model: key, ...c });
+
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isBinding = (b: unknown): b is Binding => {
+  const v = b as Partial<Binding> | null;
+  return !!v && Number.isInteger(v.channel) && v.channel! >= 0 && isNumber(v.rest) && isNumber(v.min)
+    && isNumber(v.max) && v.min <= v.max && (v.sign === 1 || v.sign === -1);
+};
+
+/** Reads controllerToText's output back; undefined unless it is a whole, valid controller. */
+export function controllerFromText(text: string): ControllerProfile | undefined {
+  let v: (Partial<ControllerProfile> & { mapping?: Record<string, unknown> }) | null;
+  try { v = JSON.parse(text); } catch { return undefined; }
+  if (!v || typeof v !== 'object' || !CONTROLLER_TYPES.includes(v.type!)) return undefined;
+  const out: ControllerProfile = { type: v.type! };
+  if (typeof v.name === 'string' && v.name.trim()) out.name = v.name.trim().slice(0, 40);
+  if (typeof v.product === 'string' && v.product.trim()) out.product = v.product.trim().slice(0, 100);
+  if (isStickMode(v.mode)) out.mode = v.mode;
+  if (v.mapping !== undefined) {
+    const m = v.mapping;
+    if (!m || !CONTROL_NAMES.every((n) => isBinding(m[n]))) return undefined;
+    out.mapping = Object.fromEntries([...CONTROL_NAMES, ...AUX_NAMES]
+      .filter((n) => isBinding(m[n])).map((n) => [n, { ...(m[n] as Binding) }])) as Mapping;
+  }
+  return out;
+}
+
 /** Brings a stored profile of any known version up to date; anything else gives the default. */
 export function migrateProfile(saved: unknown): Profile {
   const p = saved as { version?: number; mappings?: Record<string, Mapping> } | null;
@@ -84,6 +120,7 @@ export function migrateProfile(saved: unknown): Profile {
       ...defaultProfile(), ...saved, graphics: normalizeGraphics(saved.graphics), osd: normalizeOsd(saved.osd),
       keys: normalizeKeys(saved.keys), controllers: byModel(saved.controllers ?? {}),
       stickMode: pilotMode(saved),
+      restartInPlace: saved.restartInPlace === true,
       touch: saved.touch === 'off' ? 'off' : 'on', // 'auto' before 0.3: now always shown
     };
   }

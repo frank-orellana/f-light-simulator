@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { distanceFromStart, geoToLocal, heightAt, insideField } from '../src/map.ts';
+import { distanceFromStart, geoToLocal, heightAt, insideField, waterAt } from '../src/map.ts';
 import { findMap, MAPS } from '../src/maps.ts';
 import { MARSHFIELD, RUNWAY_HEADING, RUNWAY_LENGTH } from '../src/marshfield.ts';
 import { TOWN_AIRFIELD as map } from '../src/town.ts';
@@ -62,5 +62,24 @@ test('Marshfield is on real coordinates: runway 6/24 is 1,189 m long, about 46°
   assert.ok(Math.abs(Math.atan2(ahead[0], ahead[2]) - RUNWAY_HEADING) < 1e-6);
   const [px, , pz] = MARSHFIELD.pilot;
   assert.ok(Math.hypot(s.position[0] - px, s.position[2] - pz) < 60);
-  assert.ok(MARSHFIELD.trees.every((t) => fieldWorld(MARSHFIELD).heightAt(t.x, t.z) === 0), 'a tree on the runway');
+  // The pilot stands on open grass; the taxiway is paved; the airport has its hangars.
+  const world = fieldWorld(MARSHFIELD);
+  assert.equal(world.heightAt(px, pz), 0);
+  assert.equal(world.touchAt([px, -0.01, pz], touch()).surface, 'grass');
+  const h = RUNWAY_HEADING, along = -100, across = -72;
+  const taxiway = [along * Math.sin(h) + across * Math.cos(h), 0.01, along * Math.cos(h) - across * Math.sin(h)] as const;
+  assert.equal(world.touchAt([...taxiway], touch()).surface, 'asphalt');
+  assert.ok(MARSHFIELD.structures.filter((s) => s.kind === 'hangar').length >= 5);
+  assert.ok(MARSHFIELD.structures.filter((s) => s.kind === 'house').length > 1000);
+});
+
+test('Marshfield has water: the sea north-east, none at the start, the runway or the pilot', () => {
+  const water = MARSHFIELD.water!;
+  assert.ok(waterAt(water, 2400, 2400)); // the bay, beyond the beach
+  assert.ok(!waterAt(water, MARSHFIELD.start[0], MARSHFIELD.start[2]));
+  assert.ok(!waterAt(water, 0, 0)); // the airport reference point, on the runway
+  assert.ok(!waterAt(water, MARSHFIELD.pilot[0], MARSHFIELD.pilot[2]));
+  assert.ok(!waterAt(water, 9999, 0)); // beyond the grid: dry
+  const t = touch();
+  assert.equal(fieldWorld(MARSHFIELD).touchAt([2400, -0.1, 2400], t).surface, 'water');
 });

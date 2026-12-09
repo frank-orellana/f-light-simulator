@@ -55,6 +55,7 @@ function fly() {
           <span class="desc">{{ place(m.id).description }}</span>
         </button>
       </div>
+      <p v-if="findMap(map).imageryCredit" class="credit">{{ t.imageryCredit(findMap(map).imageryCredit!) }}</p>
 
       <h2>{{ t.aircraftType }}</h2>
       <div class="tabs" role="group" :aria-label="t.aircraftType">
@@ -96,12 +97,14 @@ function fly() {
 
 <style scoped>
 .start {
-  position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; overflow: auto;
+  position: fixed; inset: 0; z-index: 5; display: flex; overflow: auto;
+  /* Centred by auto margins: unlike place-items: center, a sheet taller than the screen
+     still scrolls to its top (landscape phones). */
   padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
   background: linear-gradient(#0b1a2ecc, #0b1a2e99);
 }
 .sheet {
-  width: min(640px, 100%); color: #fff; font: 14px/1.4 system-ui, sans-serif;
+  margin: auto; width: min(640px, 100%); color: #fff; font: 14px/1.4 system-ui, sans-serif;
   padding: 18px 20px; border-radius: 14px; background: #141a22e6; box-shadow: 0 12px 40px #000a;
   box-sizing: border-box;
 }
@@ -126,6 +129,7 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .name { font-weight: 600; }
 .desc { color: #ccd; font-size: 13px; }
 .specs { color: #9ab; font-size: 12px; }
+.credit { margin: 6px 0 0; color: #9ab; font-size: 11px; }
 .badge {
   position: absolute; top: 8px; right: 8px; padding: 1px 6px; border-radius: 6px;
   font-size: 11px; background: #fff2;

@@ -28,6 +28,9 @@ const distance = computed(() => convert.value.distance(status.distance));
     <template v-if="osd.flightData.throttle">
       <dt>{{ t.osd.fields.throttle }}</dt><dd>{{ (controls.throttle * 100).toFixed(0) }} <small>%</small></dd>
     </template>
+    <template v-if="controls.aux?.flaps">
+      <dt>{{ t.osd.flaps }}</dt><dd>{{ (controls.aux.flaps * 100).toFixed(0) }} <small>%</small></dd>
+    </template>
   </dl>
 </template>
 

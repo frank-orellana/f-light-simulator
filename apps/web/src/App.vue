@@ -8,7 +8,9 @@ import type { KeyBindings } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import { AIRCRAFT, CADET, createFlightModel, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
 import { findMap } from '@f-light/core/maps';
+import { shownTrees } from '@f-light/core/map';
 import { FlightSession } from '@f-light/core/session';
+import { stallWarning } from '@f-light/core/flightModel';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
 import {
   FOV_RANGE, lowerPreset, presetOf, withPreset, type GraphicsSettings, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings,
@@ -22,6 +24,7 @@ import { deviceMemory, guessPreset, prefersTouch } from './platform/device';
 import { createFrameStats } from './platform/frameStats';
 import { browserSummary, reportError, setTelemetryEnabled, track } from './platform/telemetry';
 import { nextView, startRenderer, type Renderer, type ShaderFailure, type View } from './render/scene';
+import { loadTreeFile, treeShare } from './render/field';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import Osd from './ui/osd/Osd.vue';
@@ -32,6 +35,7 @@ import { controls, radioScreen, raw, status } from './ui/live';
 import { keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
+import { savedControllerLabel } from './ui/controllerName';
 
 // The game rules live in core (session.ts); this file only shows them and feeds them input.
 const session = new FlightSession(findMap(undefined), createFlightModel({ model: 'airplane', spec: CADET }), () => inputs.reset());
@@ -80,7 +84,7 @@ const reloadPage = () => (location as Location & { reload(force?: boolean): void
 
 function saveCalibration(controller: ControllerProfile) {
   const key = pad.value!.key; // the dialog is only open while the controller is connected
-  profile.value.controllers[key] = controller;
+  profile.value.controllers[key] = withProduct(controller);
   calibrating.value = false;
   track({
     type: 'controller_saved', key, controllerType: controller.type,
@@ -89,6 +93,37 @@ function saveCalibration(controller: ControllerProfile) {
   });
   save();
   reset();
+}
+
+/** Settings > Controls: another saved (or pasted) calibration for the connected controller. Its own name stays. */
+function useController(c: ControllerProfile) {
+  const key = pad.value!.key; // the button is only enabled while a controller is connected
+  const name = profile.value.controllers[key]?.name;
+  const { name: _, product: __, ...rest } = c;
+  profile.value.controllers[key] = withProduct(name ? { ...rest, name } : rest);
+  save();
+}
+/** With the connected controller's own name, to list it by while it is unplugged. */
+function withProduct(c: ControllerProfile): ControllerProfile {
+  const product = pad.value?.info.name;
+  return product ? { ...c, product } : c;
+}
+// Controllers saved before their product name was kept get it the next time they connect.
+watch([() => pad.value?.key, loaded], ([key]) => {
+  const saved = key && loaded.value ? profile.value.controllers[key] : undefined;
+  if (saved && !saved.product && pad.value!.info.name) {
+    profile.value.controllers[key!] = withProduct(saved);
+    save();
+  }
+});
+/** The other saved, calibrated controllers, to copy a setup from in the controller dialog. */
+const otherControllers = computed(() => Object.entries(profile.value.controllers)
+  .filter(([key, c]) => key !== pad.value?.key && c.mapping)
+  .map(([key, c]) => ({ key, label: savedControllerLabel(key, c).title, profile: c }))
+  .sort((a, b) => a.label.localeCompare(b.label)));
+function deleteController(key: string) {
+  delete profile.value.controllers[key];
+  save();
 }
 
 /** Puts the chosen aircraft on the runway; falls back to the first flyable one. */
@@ -103,7 +138,19 @@ function useMap(id: string | undefined) {
   const map = findMap(id);
   renderer?.setMap(map);
   if (session.map !== map) session.setMap(map);
+  void solidTrees();
 }
+/**
+ * Makes the trees drawn at the player's scenery detail solid, the tree file's too once it
+ * has loaded: what can be seen can be hit, and nothing else.
+ */
+async function solidTrees() {
+  const map = session.map, share = treeShare(profile.value.graphics.scenery);
+  const fromFile = map.treeFile ? await loadTreeFile(map.treeFile).catch(() => []) : [];
+  if (session.map !== map || share !== treeShare(profile.value.graphics.scenery)) return; // changed meanwhile
+  session.setTrees([...shownTrees(map.trees, share), ...shownTrees(fromFile, share)]);
+}
+watch(() => profile.value.graphics.scenery, () => void solidTrees());
 function fly(choice: FlightChoice) {
   profile.value.flight = choice;
   save();
@@ -120,6 +167,10 @@ function fly(choice: FlightChoice) {
 function changeLanguage(lang: string | null) {
   profile.value.language = lang;
   setLanguage(lang);
+  save();
+}
+function changeRestartInPlace(on: boolean) {
+  profile.value.restartInPlace = session.restartInPlace = on;
   save();
 }
 function changeTelemetry(on: boolean) {
@@ -181,7 +232,7 @@ function onKey(code: string) {
   if (code === keys.view) view.value = nextView(view.value);
 }
 
-let lastResetSwitch: number | undefined;
+let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined;
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
   const input = inputs.read(Math.min(elapsed, 0.1));
@@ -189,10 +240,14 @@ function frame(elapsed: number) {
   Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
   // Paused while a menu covers the screen.
   const running = flying.value && !settingsOpen.value && !editingLayout.value;
-  // A reset button or switch: once per move to on, never while a menu is open (assigning it).
+  // Reset and view buttons or switches: once per move to on, never while a menu is open
+  // (assigning them).
   const resetSwitch = running ? input.aux?.reset : undefined;
   if (resetSwitch === 1 && lastResetSwitch === 0) reset();
   lastResetSwitch = resetSwitch;
+  const viewSwitch = running ? input.aux?.view : undefined;
+  if (viewSwitch === 1 && lastViewSwitch === 0) view.value = nextView(view.value);
+  lastViewSwitch = viewSwitch;
   session.update(elapsed, controls, running);
   if (running) {
     frameStats.add(elapsed, radioScreen.value !== null);
@@ -203,6 +258,7 @@ function frame(elapsed: number) {
   status.height = s.position[1];
   status.speed = Math.hypot(...s.velocity);
   status.crashed = s.crashed;
+  status.stall = stallWarning(s, status.stall);
   status.orientation = [...s.orientation] as Quat; // a copy: the model turns its own in place, unseen by Vue
   if (elapsed > 0) status.fps = status.fps ? status.fps * 0.95 + 0.05 / elapsed : 1 / elapsed;
   return s;
@@ -308,6 +364,7 @@ onMounted(async () => {
   profile.value = await store.load();
   setLanguage(profile.value.language);
   setTelemetryEnabled(profile.value.telemetry);
+  session.restartInPlace = profile.value.restartInPlace;
   // First visit: graphics to suit the device, until measured (see checkFrameRate).
   const g = profile.value.graphics;
   if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true);
@@ -370,8 +427,9 @@ onErrorCaptured((_err, instance) => {
 
   <SettingsScreen
     v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :device-id="pad?.id ?? ''" :device-name="padName"
-    :show-keyboard="onComputer"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry"
+    :device-key="pad?.key ?? ''" :show-keyboard="onComputer"
+    @use-controller="useController" @delete-controller="deleteController"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @stick-mode="changeStickMode"
   />
@@ -384,7 +442,7 @@ onErrorCaptured((_err, instance) => {
 
   <ControllerDialog
     v-if="calibrating && pad" :device-id="pad.id" :index="pad.index" :info="pad.info"
-    :saved="padConfig" :stick-mode="profile.stickMode" @stick-mode="changeStickMode"
+    :saved="padConfig" :others="otherControllers" :stick-mode="profile.stickMode" @stick-mode="changeStickMode"
     @save="saveCalibration" @close="calibrating = false"
   />
 

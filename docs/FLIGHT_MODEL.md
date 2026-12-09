@@ -115,11 +115,15 @@ structures, boxes such as a runway's pavement, a hangar or a building.
 - **Wheels:** rolling friction forward, strong grip sideways, steering from the rudder for a
   steerable tail or nose wheel, brakes later.
 - **Surfaces:** each top is grass, asphalt or concrete, with its own rolling and sideways
-  friction (`SURFACES` in `world.ts`).
+  friction (`SURFACES` in `world.ts`). The terrain can be water (a map's `WaterGrid`, from
+  land cover): touching it is a crash, however gentle.
 - **Structures:** a point inside one leaves by its top (landing on a runway or a roof) or by
   the nearest side (hitting a wall). Wheels ride up an edge up to `KERB` (8 cm) high; above
   that it is a wall. Wheels only roll on level tops; against a wall they are hard points.
-  A structure can have an underside above the ground, so aircraft can pass under it.
+  A structure can have an underside above the ground, so aircraft can pass under it, and a
+  pitched roof (`ridge`): its slopes tilt the way out, so a steep roof tips an aircraft off
+  or into a crash, and a shallow one can be landed on. Structures are looked up in a 32 m
+  grid, so a town of thousands costs a few checks a contact.
 - **Other points:** sliding friction.
 - **Crash:** a contact's impact speed or force over its limit (wheels tolerate more than a
   wingtip), or the prop touching the ground under power. It replaces today's rules for sink

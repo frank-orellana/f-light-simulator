@@ -19,6 +19,14 @@ export const FOV_RANGE = 20;
 export type VideoQuality = 'low' | 'medium' | 'high';
 export const VIDEO_QUALITIES: VideoQuality[] = ['low', 'medium', 'high'];
 
+/** How much scenery is drawn: trees, and how far houses and trees show; see render/field.ts. */
+export type SceneryDetail = 'low' | 'medium' | 'high';
+export const SCENERY_DETAILS: SceneryDetail[] = ['low', 'medium', 'high'];
+
+/** The trees' colours. */
+export type Season = 'summer' | 'autumn';
+export const SEASONS: Season[] = ['summer', 'autumn'];
+
 export interface GraphicsSettings {
   renderScale: RenderScale;
   antialias: boolean;
@@ -26,6 +34,8 @@ export interface GraphicsSettings {
   /** Degrees added to each view's own field of view. */
   fov: Record<FovView, number>;
   radioVideo: VideoQuality;
+  scenery: SceneryDetail;
+  season: Season;
   /**
    * The game chose the preset (see presetOf) and may lower it if the game runs slowly.
    * False once the player changes any graphics setting.
@@ -36,15 +46,15 @@ export interface GraphicsSettings {
 /**
  * Graphics presets: the settings that trade looks for speed. The frame-rate limit (battery)
  * and the field of view (taste) are the player's and are left alone. More settings join
- * the presets as the graphics grow (shadows, view distance, texture quality).
+ * the presets as the graphics grow (shadows, texture quality). The season is taste too.
  */
 export const GRAPHICS_PRESETS = ['low', 'medium', 'high'] as const;
 export type GraphicsPreset = typeof GRAPHICS_PRESETS[number];
-type PresetValues = Pick<GraphicsSettings, 'renderScale' | 'antialias' | 'radioVideo'>;
+type PresetValues = Pick<GraphicsSettings, 'renderScale' | 'antialias' | 'radioVideo' | 'scenery'>;
 export const PRESETS: Record<GraphicsPreset, PresetValues> = {
-  low: { renderScale: 'auto', antialias: false, radioVideo: 'low' },
-  medium: { renderScale: 'auto', antialias: true, radioVideo: 'medium' },
-  high: { renderScale: 1, antialias: true, radioVideo: 'high' },
+  low: { renderScale: 'auto', antialias: false, radioVideo: 'low', scenery: 'low' },
+  medium: { renderScale: 'auto', antialias: true, radioVideo: 'medium', scenery: 'medium' },
+  high: { renderScale: 1, antialias: true, radioVideo: 'high', scenery: 'high' },
 };
 
 /** The preset these settings match, or custom when the player changed any of its values. */
@@ -94,7 +104,7 @@ export interface OsdSettings {
 
 /** Medium until the web app guesses better for the device; see platform/device.ts. */
 export const defaultGraphics = (): GraphicsSettings => ({
-  ...PRESETS.medium, fpsLimit: 0, fov: { cockpit: 0, onboard: 0, chase: 0 }, autoPreset: true,
+  ...PRESETS.medium, season: 'summer', fpsLimit: 0, fov: { cockpit: 0, onboard: 0, chase: 0 }, autoPreset: true,
 });
 
 export const defaultOsd = (): OsdSettings => ({
@@ -117,12 +127,20 @@ export function normalizeGraphics(saved: unknown): GraphicsSettings {
   const s = obj(saved);
   const d = defaultGraphics();
   const fov = obj(s.fov);
+  const renderScale = oneOf(s.renderScale, RENDER_SCALES, d.renderScale);
+  const antialias = bool(s.antialias, d.antialias);
+  const radioVideo = oneOf(s.radioVideo, VIDEO_QUALITIES, d.radioVideo);
+  // Saved before scenery was a setting: the one of the preset the rest matches, so it stays that preset.
+  const matching = GRAPHICS_PRESETS.find((p) => PRESETS[p].renderScale === renderScale
+    && PRESETS[p].antialias === antialias && PRESETS[p].radioVideo === radioVideo);
   return {
-    renderScale: oneOf(s.renderScale, RENDER_SCALES, d.renderScale),
-    antialias: bool(s.antialias, d.antialias),
+    renderScale,
+    antialias,
     fpsLimit: oneOf(s.fpsLimit, FPS_LIMITS, d.fpsLimit),
     fov: Object.fromEntries(FOV_VIEWS.map((v) => [v, num(fov[v], -FOV_RANGE, FOV_RANGE, 0)])) as Record<FovView, number>,
-    radioVideo: oneOf(s.radioVideo, VIDEO_QUALITIES, d.radioVideo),
+    radioVideo,
+    scenery: oneOf(s.scenery, SCENERY_DETAILS, matching ? PRESETS[matching].scenery : d.scenery),
+    season: oneOf(s.season, SEASONS, d.season),
     // Settings saved before presets existed were the player's own: leave them alone.
     autoPreset: bool(s.autoPreset, saved === undefined),
   };

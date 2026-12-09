@@ -1,17 +1,21 @@
 // The component flight model for airplanes (docs/FLIGHT_MODEL.md): the wing, stabiliser and
 // fin are split into panels that each feel their own airflow (prop wash included), plus
 // fuselage drag, the motor and propeller, and the contacts. Built from a geometry spec, as on a kit box. Allocation-free per step.
-import { AIRFOILS, coefficients, flapEffectiveness, type Airfoil, type AirfoilName } from './aero.ts';
+import {
+  AIRFOILS, coefficients, flapEffectiveness, liftSlope, type Airfoil, type AirfoilName,
+} from './aero.ts';
 import {
   contactForces, contactResult, suspension, tricycleContacts, type Contact, type Suspension,
 } from './contacts.ts';
-import { parkedState, type AircraftState, type FlightModel } from './flightModel.ts';
+import { movingParts, parkedState, type AircraftState, type FlightModel } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import {
   addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3,
 } from './math.ts';
 import { mix, surfaces, type MixerSpec, type SurfaceName } from './mixer.ts';
-import { ElectricPower, type BatterySpec, type MotorSpec, type PropSpec } from './propulsion.ts';
+import {
+  ElectricPower, PistonPower, type BatterySpec, type MotorSpec, type PistonSpec, type PropDrive, type PropSpec,
+} from './propulsion.ts';
 import { airplaneInertia, integrate, type Body } from './rigidBody.ts';
 import type { World } from './world.ts';
 
@@ -39,21 +43,26 @@ export interface SurfaceSpec {
 
 export interface AirplaneSpec {
   mass: number;
-  wing: SurfaceSpec & { dihedral?: number; aileron: ControlSurface };
+  /** flap: on the inner span, up to the ailerons; moved by the flaps lever (aux). */
+  wing: SurfaceSpec & { dihedral?: number; aileron: ControlSurface; flap?: Omit<ControlSurface, 'span'> };
   /** dihedral: a V-tail's angle from flat, rad; then the elevator is the ruddervators. */
   stabiliser: SurfaceSpec & { dihedral?: number; elevator: ControlSurface };
   /** at: quarter-chord point at the fin's base. None on a V-tail. */
   fin?: { height: number; chord: number; at: Vec3; rudder: ControlSurface };
-  /** Fuselage box, for drag. */
-  body: { length: number; width: number; height: number };
+  /** Fuselage box, for drag. frontDrag: its coefficient head on; default 0.5, a box's. */
+  body: { length: number; width: number; height: number; frontDrag?: number };
   /**
    * at: the propeller's centre. The prop pulls along +z, turned by the mount's right thrust
-   * and down thrust (rad), which kits use to cancel torque and the climb with power.
+   * and down thrust (rad), which kits use to cancel torque and the climb with power. An
+   * electric motor (kv, …) or a piston engine (piston).
    */
-  motor: MotorSpec & { at: Vec3; prop: PropSpec; rightThrust?: number; downThrust?: number };
-  battery: BatterySpec;
+  motor: (MotorSpec | { piston: PistonSpec }) & { at: Vec3; prop: PropSpec; rightThrust?: number; downThrust?: number };
+  /** For an electric motor. */
+  battery?: BatterySpec;
   /** Centre of gravity above the ground when parked. */
   gearHeight: number;
+  /** Main wheels' distance apart; default 0.3 m (RC models). */
+  gearTrack?: number;
   /** How the controls reach the surfaces and the motor. Default: the normal setup. */
   mixer?: MixerSpec;
 }
@@ -75,6 +84,9 @@ interface Panel {
   /** Angle of attack added at full deflection, rad. */
   authority: number;
   isWing: boolean;
+  /** With the flaps fully down: lift coefficient added, and profile drag added. */
+  flapLift: number;
+  flapDrag: number;
   /** Sits in the wing's downwash (the stabiliser). */
   inDownwash: boolean;
 }
@@ -86,6 +98,13 @@ const SWIRL_EFFECT = 0.3;
 const WING_PANELS = 4;
 /** Fuselage drag coefficients along the body axes: side on (x), top on (y), head on (z). */
 const BODY_DRAG: Vec3 = [1, 1, 0.5];
+/**
+ * Flaps work as added camber: lift up and the stall at about the same angle of attack. Thin
+ * airfoil theory gives twice the lift real flaps make at large deflections, hence the half.
+ * Their profile drag: the moving part as a plate, across the flow by the sine of the angle.
+ */
+const FLAP_LIFT = 0.5;
+const FLAP_DRAG = 1;
 
 function buildPanels(spec: AirplaneSpec): Panel[] {
   const panels: Panel[] = [];
@@ -108,7 +127,7 @@ function buildPanels(spec: AirplaneSpec): Panel[] {
           area: width * surface.chord, width, foil: foil(surface.airfoil), aspect: surface.span / surface.chord,
           incidence: surface.incidence ?? 0,
           control: moving?.[0], authority: moving?.[1] ?? 0,
-          isWing, inDownwash: !isWing,
+          isWing, flapLift: 0, flapDrag: 0, inDownwash: !isWing,
         });
       }
     }
@@ -120,6 +139,14 @@ function buildPanels(spec: AirplaneSpec): Panel[] {
     : [side > 0 ? 'aileronRight' : 'aileronLeft', flapEffectiveness(aileron.chord) * aileron.throw]));
   half(stab, 1, stab.dihedral ?? 0, false,
     (_, side) => [side > 0 ? 'tailRight' : 'tailLeft', flapEffectiveness(elevator.chord) * elevator.throw]);
+  if (wing.flap) {
+    const { chord, throw: angle } = wing.flap;
+    for (const p of panels) {
+      if (!p.isWing || p.control) continue; // the inner wing panels, before the ailerons
+      p.flapLift = FLAP_LIFT * liftSlope(p.aspect) * flapEffectiveness(chord) * angle;
+      p.flapDrag = FLAP_DRAG * chord * Math.sin(angle) ** 2;
+    }
+  }
 
   // The fin in two panels, one above the other. The fuselage acts as an end plate: it works
   // as half of a wing twice its height.
@@ -133,7 +160,7 @@ function buildPanels(spec: AirplaneSpec): Panel[] {
       normal, chord, span: crossInto(vec3(), normal, chord),
       area: fin.height / 2 * fin.chord, width: fin.height / 2, foil: AIRFOILS.symmetric, aspect: 2 * fin.height / fin.chord,
       incidence: 0, control: 'rudder', authority: flapEffectiveness(rudder.chord) * rudder.throw,
-      isWing: false, inDownwash: false,
+      isWing: false, flapLift: 0, flapDrag: 0, inDownwash: false,
     });
   }
   return panels;
@@ -154,9 +181,10 @@ export class ComponentAirplane implements FlightModel {
   private readonly spring: Suspension;
   private readonly wheelbase: number;
   private readonly bodyAreas: Vec3;
+  private readonly bodyDrag: Vec3;
   private readonly wingAspect: number;
   private readonly touch = contactResult();
-  private readonly power: ElectricPower;
+  private readonly power: PropDrive;
   /** The prop's spin axis is body z; -1 when it turns clockwise seen from behind. */
   private readonly spin: number;
   /** Unit vector the prop pulls along. */
@@ -175,12 +203,16 @@ export class ComponentAirplane implements FlightModel {
       nose: body.length / 2,
       tail: Math.min(-body.length / 2, stabiliser.at[2] - 0.75 * stabiliser.chord),
       gearHeight: spec.gearHeight,
+      gearTrack: spec.gearTrack,
     });
     this.spring = suspension(spec.mass, 3);
     this.wheelbase = this.contacts[0].at[2] - this.contacts[1].at[2];
     this.bodyAreas = [body.length * body.height, body.length * body.width, body.width * body.height];
+    this.bodyDrag = [BODY_DRAG[0], BODY_DRAG[1], body.frontDrag ?? BODY_DRAG[2]];
     this.wingAspect = wing.span / wing.chord;
-    this.power = new ElectricPower(spec.motor, spec.motor.prop, spec.battery);
+    const { motor, battery } = spec;
+    if (!('piston' in motor) && !battery) throw new Error('An electric motor needs a battery');
+    this.power = 'piston' in motor ? new PistonPower(motor.piston, motor.prop) : new ElectricPower(motor, motor.prop, battery!);
     this.spin = spec.motor.prop.turns === 'counterclockwise' ? 1 : -1;
     const { rightThrust = 0, downThrust = 0 } = spec.motor;
     this.thrustLine = [Math.sin(rightThrust), -Math.sin(downThrust), Math.cos(rightThrust) * Math.cos(downThrust)];
@@ -191,7 +223,7 @@ export class ComponentAirplane implements FlightModel {
 
   private parked(at: Vec3, heading: number): AircraftState {
     this.power.reset();
-    return { ...parkedState(at, heading, this.restHeight()), power: this.power.state };
+    return { ...parkedState(at, heading, this.restHeight()), power: this.power.state, parts: movingParts() };
   }
 
   reset(at: Vec3, heading = 0) { this.state = this.parked(at, heading); }
@@ -219,10 +251,17 @@ export class ComponentAirplane implements FlightModel {
     setVec(moment, 0, 0, 0);
     mix(c, this.spec.mixer ?? {}, out);
     const halfRho = 0.5 * air.density;
+    const parts = s.parts!, { wing, stabiliser, fin } = this.spec;
+    parts.aileronLeft = out.aileronLeft * wing.aileron.throw;
+    parts.aileronRight = out.aileronRight * wing.aileron.throw;
+    parts.elevator = (out.tailLeft + out.tailRight) / 2 * stabiliser.elevator.throw;
+    parts.rudder = fin ? out.rudder * fin.rudder.throw : 0;
+    parts.flap = wing.flap ? out.flap * wing.flap.throw : 0;
 
     // Motor and propeller first: the panels behind it feel its wash.
     const prop = this.spec.motor.at;
     const thrust = this.power.step(out.throttle, dot(vb, this.thrustLine), air.density, dt);
+    parts.prop = (parts.prop + this.spin * this.power.omega * dt) % (2 * Math.PI);
     const { washSpeed, washRadius } = this.power;
     const swirl = this.spin * this.power.washSwirl * SWIRL_EFFECT;
     addScaled(force, this.thrustLine, thrust);
@@ -236,7 +275,7 @@ export class ComponentAirplane implements FlightModel {
     moment[1] += s.rates[0] * h;
 
     // Panels: wing first, so the stabiliser knows the wing's lift for the downwash.
-    let wingLift = 0, wingArea = 0;
+    let wingLift = 0, wingArea = 0, stall = 0;
     for (const p of this.panels) {
       crossInto(u, s.rates, p.at); // the panel's velocity through the air
       addScaled(u, vb, 1);
@@ -254,8 +293,12 @@ export class ComponentAirplane implements FlightModel {
       let alpha = Math.atan2(-dot(u, p.normal), dot(u, p.chord)) + p.incidence;
       if (p.control) alpha += p.authority * out[p.control];
       if (p.inDownwash && wingArea > 0) alpha -= 2 * (wingLift / wingArea) / (Math.PI * this.wingAspect);
-      coefficients(alpha, p.foil, p.aspect, cf);
-      if (p.isWing) { wingLift += cf[0] * p.area; wingArea += p.area; }
+      coefficients(alpha, p.foil, p.aspect, cf, p.flapLift * out.flap);
+      cf[1] += p.flapDrag * out.flap;
+      if (p.isWing) {
+        wingLift += cf[0] * p.area; wingArea += p.area;
+        stall = Math.max(stall, Math.abs(alpha) / p.foil.stall);
+      }
       const qS = halfRho * v2 * p.area;
       crossInto(lift, u, p.span); // perpendicular to the airflow, length = speed
       setVec(f, 0, 0, 0);
@@ -265,8 +308,10 @@ export class ComponentAirplane implements FlightModel {
       addScaled(moment, crossInto(arm, p.at, f), 1);
     }
 
+    s.stall = stall;
+
     // Fuselage drag along each body axis.
-    for (let i = 0; i < 3; i++) force[i] -= halfRho * BODY_DRAG[i] * this.bodyAreas[i] * vb[i] * Math.abs(vb[i]);
+    for (let i = 0; i < 3; i++) force[i] -= halfRho * this.bodyDrag[i] * this.bodyAreas[i] * vb[i] * Math.abs(vb[i]);
 
     rotateInto(worldForce, q, force);
     worldForce[1] -= this.spec.mass * G;

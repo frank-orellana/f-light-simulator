@@ -16,6 +16,12 @@ export interface MixerSpec {
    * straight lines. Default: straight, [0, 1].
    */
   throttleCurve?: number[];
+  /**
+   * Throttle to aileron, as a radio mixes it: right roll per unit of throttle (after the
+   * curve), against the engine torque's roll to the left. Full-size aircraft rig their wings
+   * for it instead. Default 0.
+   */
+  throttleToRoll?: number;
   /** 'vTail': the two tail halves are ruddervators (elevator and rudder mixed). Default 'normal'. */
   tail?: 'normal' | 'vTail';
 }
@@ -30,12 +36,14 @@ export interface Surfaces {
   tailLeft: number;
   tailRight: number;
   rudder: number;
+  /** Flaps, 0..1: up to fully down. */
+  flap: number;
   throttle: number;
 }
 export type SurfaceName = Exclude<keyof Surfaces, 'throttle'>;
 
 export const surfaces = (): Surfaces =>
-  ({ aileronLeft: 0, aileronRight: 0, tailLeft: 0, tailRight: 0, rudder: 0, throttle: 0 });
+  ({ aileronLeft: 0, aileronRight: 0, tailLeft: 0, tailRight: 0, rudder: 0, flap: 0, throttle: 0 });
 
 const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
 
@@ -47,11 +55,14 @@ function curve(points: number[], x: number) {
 
 /** Sets every part of `out` from the controls. No allocations. */
 export function mix(c: Controls, m: MixerSpec, out: Surfaces): Surfaces {
+  out.throttle = m.throttleCurve ? curve(m.throttleCurve, c.throttle) : c.throttle;
   // Right roll: right aileron up, left aileron down (less, with differential).
   const down = 1 - (m.differential ?? 0);
-  const flaps = (m.flaperon ?? 0) * (c.aux?.flaps ?? 0);
-  out.aileronLeft = clamp1((c.roll > 0 ? c.roll * down : c.roll) + flaps);
-  out.aileronRight = clamp1((c.roll < 0 ? -c.roll * down : -c.roll) + flaps);
+  out.flap = Math.max(0, Math.min(1, c.aux?.flaps ?? 0));
+  const flaps = (m.flaperon ?? 0) * out.flap;
+  const roll = c.roll + (m.throttleToRoll ?? 0) * out.throttle;
+  out.aileronLeft = clamp1((roll > 0 ? roll * down : roll) + flaps);
+  out.aileronRight = clamp1((roll < 0 ? -roll * down : -roll) + flaps);
 
   // Nose up: elevator up. Nose right: rudder right, pushing the tail left.
   if (m.tail === 'vTail') {
@@ -64,6 +75,5 @@ export function mix(c: Controls, m: MixerSpec, out: Surfaces): Surfaces {
     out.tailLeft = out.tailRight = clamp1(-c.pitch);
     out.rudder = clamp1(-c.yaw);
   }
-  out.throttle = m.throttleCurve ? curve(m.throttleCurve, c.throttle) : c.throttle;
   return out;
 }

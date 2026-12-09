@@ -10,6 +10,7 @@ export const controls = reactive<Controls>({ roll: 0, pitch: 0, yaw: 0, throttle
 export const radioScreen = shallowRef<HTMLElement | null>(null);
 export const status = reactive({
   height: 0, speed: 0, crashed: false,
+  stall: false, // the stall warning (core stallWarning)
   distance: 0, // from the start, horizontally
   outside: false, // beyond the field's perimeter
   orientation: [0, 0, 0, 1] as Quat,

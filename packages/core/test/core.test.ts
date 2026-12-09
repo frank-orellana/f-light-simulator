@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectBinding, isCentred, readCentred, readControls, readThrottle, updateRanges } from '../src/input.ts';
-import type { FlightModel } from '../src/flightModel.ts';
+import { NEUTRAL, detectBinding, isCentred, readCentred, readControls, readThrottle, updateRanges } from '../src/input.ts';
+import { stallWarning, type FlightModel } from '../src/flightModel.ts';
 import { ComponentAirplane } from '../src/airplane.ts';
 import { rotate } from '../src/math.ts';
 import { Simulation } from '../src/simulation.ts';
 import { FLAT_WORLD } from '../src/world.ts';
-import { defaultProfile, migrateProfile } from '../src/profile.ts';
-import { AIRCRAFT, AVAILABLE_MODES, CADET, createFlightModel, FLIGHT_MODES, isFlyable } from '../src/aircraft.ts';
-import { describeController, parseGamepadId } from '../src/controllerInfo.ts';
+import { controllerFromText, controllerToText, defaultProfile, migrateProfile } from '../src/profile.ts';
+import { AIRCRAFT, AVAILABLE_MODES, CADET, createFlightModel, FLIGHT_MODES, isFlyable, TOURER } from '../src/aircraft.ts';
+import { describeController, describeKey, parseGamepadId } from '../src/controllerInfo.ts';
 
 const idle = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
 const run = (m: FlightModel, c: Partial<typeof idle>, seconds: number) => {
@@ -119,6 +119,20 @@ test('saved controllers are keyed by model, whatever the browser called them', (
   assert.deepEqual(migrateProfile(p).controllers, p.controllers); // already keyed: unchanged
 });
 
+test('a saved controller survives being copied as text; broken text is refused', () => {
+  const b = (channel: number) => ({ channel, rest: 0, min: -1, max: 1, sign: 1 as const });
+  const mapping = { throttle: b(2), yaw: b(3), pitch: b(1), roll: b(0), flaps: b(5) };
+  const c = { type: 'radio' as const, name: 'Pocket USB', product: 'Radiomaster Pocket Joystick', mode: 2 as const, mapping };
+  assert.deepEqual(controllerFromText(controllerToText('1209:4f54', c)), c);
+  assert.deepEqual(controllerFromText('{"type":"gamepad"}'), { type: 'gamepad' }); // not calibrated yet
+  assert.equal(controllerFromText('not json'), undefined);
+  assert.equal(controllerFromText('{"type":"toaster"}'), undefined);
+  const { roll: _, ...noRoll } = mapping;
+  assert.equal(controllerFromText(JSON.stringify({ type: 'radio', mapping: noRoll })), undefined);
+  const badSign = { ...mapping, yaw: { ...b(3), sign: 0 } };
+  assert.equal(controllerFromText(JSON.stringify({ type: 'radio', mapping: badSign })), undefined);
+});
+
 test('unknown or missing profiles give the default', () => {
   assert.deepEqual(migrateProfile(null), defaultProfile());
   assert.deepEqual(migrateProfile({ version: 99 }), defaultProfile());
@@ -126,16 +140,18 @@ test('unknown or missing profiles give the default', () => {
 
 test('every flyable aircraft takes off and answers the sticks the right way', () => {
   for (const a of AIRCRAFT.filter(isFlyable)) {
+    // Larger aircraft are slower in time and faster in speed: both by the square root of size.
+    const k = Math.sqrt(a.span / 1.4);
     const m = createFlightModel(a.flight!);
     run(m, {}, 2);
     assert.ok(m.state.onGround && !m.state.crashed, `${a.id} parked`);
-    run(m, { throttle: 1 }, 3);
-    run(m, { throttle: 1, pitch: 0.2 }, 3);
+    run(m, { throttle: 1 }, 4 * k); // full size: a piston engine pulls less per kg
+    run(m, { throttle: 1, pitch: 0.2 }, 4 * k);
     assert.ok(!m.state.crashed && m.state.position[1] > 3, `${a.id} height ${m.state.position[1]}`);
     for (const sign of [1, -1]) {
       const roll = createFlightModel(a.flight!);
-      Object.assign(roll.state, { position: [0, 60, 0], velocity: [0, 0, 14], onGround: false });
-      run(roll, { roll: 0.5 * sign, throttle: 0.6 }, 0.4);
+      Object.assign(roll.state, { position: [0, 60 * k, 0], velocity: [0, 0, 14 * k], onGround: false });
+      run(roll, { roll: 0.5 * sign, throttle: 0.6 }, 0.4 * k);
       assert.ok(rotate(roll.state.orientation, [1, 0, 0])[1] * sign < -0.1, `${a.id} roll ${sign}`);
     }
   }
@@ -155,6 +171,13 @@ test('parses gamepad ids from Chrome, Firefox and Safari', () => {
     { name: 'Xbox 360 Wired Controller', vendorId: '045e', productId: '028e' });
   assert.deepEqual(parseGamepadId('Xbox 360 Controller (XInput STANDARD GAMEPAD)'), { name: 'Xbox 360 Controller' });
   assert.deepEqual(parseGamepadId('DualSense Wireless Controller'), { name: 'DualSense Wireless Controller' });
+});
+
+test('a saved model key in words', () => {
+  assert.equal(describeKey('1209:4f54'), 'EdgeTX / OpenTX (1209:4f54)');
+  assert.equal(describeKey('046d:c262'), 'Logitech (046d:c262)');
+  assert.equal(describeKey('abcd:0001'), 'abcd:0001');
+  assert.equal(describeKey('Some Pad'), 'Some Pad');
 });
 
 test('guesses controller type and vendor', () => {
@@ -204,4 +227,58 @@ test('reads aux controls only when bound: levers 0..1, switches by position', ()
   assert.deepEqual(readControls([0, -1, 1], mapping).aux, { flaps: 0, flightMode: 2 });
   assert.deepEqual(readControls([0, -1, 0.9], { ...mapping, flightMode: { ...mapping.flightMode, sign: -1 } }).aux,
     { flaps: 0, flightMode: 0 });
+});
+
+test('the stall measure: low in cruise, past 1 when the stick is held back at low power', () => {
+  for (const a of AIRCRAFT.filter(isFlyable)) {
+    const k = Math.sqrt(a.span / 1.4);
+    const cruise = createFlightModel(a.flight!);
+    Object.assign(cruise.state, { position: [0, 300 * k, 0], velocity: [0, 0, 16 * k], onGround: false });
+    run(cruise, { throttle: 0.6 }, 1);
+    assert.ok(cruise.state.stall! < 0.7, `${a.id} cruise ${cruise.state.stall}`);
+    const pulled = createFlightModel(a.flight!);
+    Object.assign(pulled.state, { position: [0, 300 * k, 0], velocity: [0, 0, 16 * k], onGround: false });
+    let most = 0;
+    for (let i = 0; i < 8 * k * 240; i++) { pulled.step({ ...NEUTRAL, throttle: 0.2, pitch: 1 }, 1 / 240, FLAT_WORLD); most = Math.max(most, pulled.state.stall!); }
+    assert.ok(most >= 1, `${a.id} pulled ${most}`);
+  }
+});
+
+test('the stall warning comes on near the stall, goes off a little lower, never on the ground', () => {
+  const s = { ...createFlightModel(AIRCRAFT[0].flight!).state, onGround: false, crashed: false };
+  assert.equal(stallWarning({ ...s, stall: 0.84 }, false), false);
+  assert.equal(stallWarning({ ...s, stall: 0.86 }, false), true);
+  assert.equal(stallWarning({ ...s, stall: 0.82 }, true), true); // stays on
+  assert.equal(stallWarning({ ...s, stall: 0.78 }, true), false);
+  assert.equal(stallWarning({ ...s, stall: 1.2, onGround: true }, false), false);
+});
+
+test('flaps: more lift and more drag at the same speed, and a lower stall speed', () => {
+  const after = (flaps: number, speed: number) => {
+    const m = new ComponentAirplane(TOURER);
+    Object.assign(m.state, { position: [0, 500, 0], velocity: [0, 0, speed], onGround: false });
+    for (let i = 0; i < 60; i++) m.step({ ...idle, aux: { flaps } }, 1 / 240, FLAT_WORLD);
+    return m.state;
+  };
+  const clean = after(0, 35), down = after(1, 35);
+  assert.ok(down.velocity[1] > clean.velocity[1] + 0.5, `lift ${down.velocity[1]} vs ${clean.velocity[1]}`);
+  assert.ok(down.velocity[2] < clean.velocity[2] - 0.05, `drag ${down.velocity[2]} vs ${clean.velocity[2]}`);
+  // The slowest level flight: pulled to just below the stall, how fast the plane sinks.
+  const sink = (flaps: number) => {
+    const m = new ComponentAirplane(TOURER);
+    Object.assign(m.state, { position: [0, 500, 0], velocity: [0, 0, 22], onGround: false });
+    for (let i = 0; i < 240; i++) m.step({ ...idle, aux: { flaps } }, 1 / 240, FLAT_WORLD);
+    return m.state.velocity[1];
+  };
+  assert.ok(sink(1) > sink(0) + 1, `sink at 22 m/s: flaps ${sink(1)}, clean ${sink(0)}`);
+});
+
+test('moving parts follow the controls, and the prop turns with power', () => {
+  const m = new ComponentAirplane(CADET);
+  run(m, { roll: 1, pitch: 1, yaw: 1, throttle: 0.5 }, 0.5);
+  const p = m.state.parts!;
+  assert.ok(p.aileronRight < 0 && p.aileronLeft > 0, 'right roll: right aileron up');
+  assert.ok(p.elevator < 0, 'nose up: elevator up');
+  assert.ok(p.rudder < 0, 'nose right: trailing edge right');
+  assert.ok(p.prop !== 0 && Math.abs(p.prop) < 2 * Math.PI);
 });

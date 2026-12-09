@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { ComponentAirplane } from '../src/airplane.ts';
 import { CADET } from '../src/aircraft.ts';
 import { NEUTRAL } from '../src/input.ts';
-import { ElectricPower, propCoefficients } from '../src/propulsion.ts';
+import { ElectricPower, PistonPower, propCoefficients } from '../src/propulsion.ts';
 import { FLAT_WORLD } from '../src/world.ts';
 
 const DT = 1 / 240;
 const motor = { kv: 1000, resistance: 0.08 };
 const prop = { diameter: 0.254, pitch: 0.152 };
-const spin = (p: ElectricPower, throttle: number, axial: number, seconds: number) => {
-  for (let i = 0; i < seconds / DT; i++) p.step(throttle, axial, 1.225, DT);
+const spin = (p: ElectricPower | PistonPower, throttle: number, axial: number, seconds: number, density = 1.225) => {
+  for (let i = 0; i < seconds / DT; i++) p.step(throttle, axial, density, DT);
 };
 
 test('a 10x6 prop: typical coefficients, thrust gone near its pitch speed', () => {
@@ -88,4 +88,23 @@ test('gyroscope: pitching up with the prop spinning yaws the nose right', () => 
   }
   assert.ok(spinning.state.rates[1] - idle.state.rates[1] > 0.01,
     `yaw ${spinning.state.rates[1]} vs ${idle.state.rates[1]}`);
+});
+
+test('a piston engine: idles where it should, revs up with throttle and airspeed, loses power up high', () => {
+  const engine = { power: 120e3, ratedRpm: 2700, idleRpm: 700 };
+  const prop = { diameter: 1.9, pitch: 1.4 };
+  const idle = new PistonPower(engine, prop);
+  spin(idle, 0, 0, 10);
+  assert.ok(Math.abs(idle.state.rpm - 700) < 20, `idle ${idle.state.rpm}`);
+  const full = new PistonPower(engine, prop);
+  spin(full, 1, 0, 10);
+  assert.ok(full.state.rpm > 2000 && full.state.rpm < 2600, `static ${full.state.rpm}`); // fixed pitch: below rated
+  assert.ok(full.state.thrust > 2500, `static thrust ${full.state.thrust}`);
+  assert.ok(full.torque > 0, 'the airframe feels the engine torque');
+  const static_ = { rpm: full.state.rpm, thrust: full.state.thrust };
+  spin(full, 1, 55, 10);
+  assert.ok(full.state.rpm > static_.rpm + 150, `cruise ${full.state.rpm}`); // the prop unloads
+  const high = new PistonPower(engine, prop);
+  spin(high, 1, 0, 10, 0.9); // about 3 km up
+  assert.ok(high.state.thrust < static_.thrust * 0.75 && high.state.rpm < static_.rpm, `3 km ${high.state.thrust} N`);
 });

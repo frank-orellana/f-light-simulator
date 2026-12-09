@@ -20,6 +20,8 @@ export const AIRFOILS = {
   semiSymmetric: { cl0: 0.15, stall: 0.25, cd0: 0.018 },
   /** Trainers: lots of lift at low speed, gentle stall. */
   flatBottom: { cl0: 0.3, stall: 0.24, cd0: 0.02 },
+  /** Full-size light aircraft (NACA 2412): at their Reynolds numbers, far less drag. */
+  naca2412: { cl0: 0.22, stall: 0.27, cd0: 0.008 },
 } satisfies Record<string, Airfoil>;
 export type AirfoilName = keyof typeof AIRFOILS;
 
@@ -49,10 +51,13 @@ export function separation(alpha: number, stall: number) {
   return (1 + above + below) / ((1 + above) * (1 + below));
 }
 
-/** Writes [lift, drag] coefficients into out. alpha in rad, any value. */
-export function coefficients(alpha: number, foil: Airfoil, aspect: number, out: [number, number]) {
+/**
+ * Writes [lift, drag] coefficients into out. alpha in rad, any value. camber: lift added
+ * while the flow is attached (flaps); the stall stays at the same angle of attack.
+ */
+export function coefficients(alpha: number, foil: Airfoil, aspect: number, out: [number, number], camber = 0) {
   const a = Math.atan2(Math.sin(alpha), Math.cos(alpha)); // -π..π
-  const attached = foil.cl0 + liftSlope(aspect) * a;
+  const attached = foil.cl0 + camber + liftSlope(aspect) * a;
   const sin = Math.sin(a);
   const plateLift = 2 * sin * Math.cos(a);
   const sigma = separation(a, foil.stall);
