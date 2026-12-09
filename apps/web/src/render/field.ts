@@ -110,14 +110,6 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint) {
 
   meshes.push(...buildStructures(scene, map.structures, paint));
 
-  // Poles along the runway give a sense of height and distance.
-  const pole = MeshBuilder.CreateBox('pole', { width: 0.4, height: 3, depth: 0.4 }, scene);
-  pole.material = paint('pole', 0.9, 0.5, 0.1);
-  const poles: Matrix[] = [];
-  for (let z = -100; z <= 200; z += 25) poles.push(at(-15, 1.5, z), at(15, 1.5, z));
-  instances(pole, poles);
-  meshes.push(pole);
-
   // The perimeter: red and white posts, a tall one at each corner.
   const post = MeshBuilder.CreateBox('fencePost', { width: 0.2, height: 1, depth: 0.2 }, scene);
   post.material = paint('fence', 0.85, 0.2, 0.15);

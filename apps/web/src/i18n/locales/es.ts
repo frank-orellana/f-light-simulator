@@ -94,6 +94,7 @@ export const es: Messages = {
   auxNote: 'Opcionales. Los usan las aeronaves que los necesitan, como los modos de vuelo de los drones.',
   auxControls: {
     collective: 'Colectivo', flaps: 'Flaps', gear: 'Tren de aterrizaje', flightMode: 'Modo de vuelo', arm: 'Armar motores',
+    reset: 'Reiniciar (botón o interruptor)',
   },
   assign: 'Asignar',
   clear: 'Quitar',

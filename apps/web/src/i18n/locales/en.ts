@@ -92,6 +92,7 @@ export const en = {
   auxNote: 'Optional. Aircraft that need them use them, such as flight modes on drones.',
   auxControls: {
     collective: 'Collective', flaps: 'Flaps', gear: 'Landing gear', flightMode: 'Flight mode', arm: 'Arm motors',
+    reset: 'Reset (button or switch)',
   },
   assign: 'Assign',
   clear: 'Clear',

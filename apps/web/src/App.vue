@@ -3,6 +3,7 @@ import {
   computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
 import { NEUTRAL, type StickMode } from '@f-light/core/input';
+import type { Quat } from '@f-light/core/math';
 import type { KeyBindings } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import { AIRCRAFT, CADET, createFlightModel, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
@@ -171,6 +172,7 @@ function onKey(code: string) {
   if (code === keys.view) view.value = nextView(view.value);
 }
 
+let lastResetSwitch: number | undefined;
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
   const input = inputs.read(Math.min(elapsed, 0.1));
@@ -178,6 +180,10 @@ function frame(elapsed: number) {
   Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
   // Paused while a menu covers the screen.
   const running = flying.value && !settingsOpen.value && !editingLayout.value;
+  // A reset button or switch: once per move to on, never while a menu is open (assigning it).
+  const resetSwitch = running ? input.aux?.reset : undefined;
+  if (resetSwitch === 1 && lastResetSwitch === 0) reset();
+  lastResetSwitch = resetSwitch;
   session.update(elapsed, controls, running);
   if (running) {
     frameStats.add(elapsed, radioScreen.value !== null);
@@ -188,7 +194,7 @@ function frame(elapsed: number) {
   status.height = s.position[1];
   status.speed = Math.hypot(...s.velocity);
   status.crashed = s.crashed;
-  status.orientation = s.orientation;
+  status.orientation = [...s.orientation] as Quat; // a copy: the model turns its own in place, unseen by Vue
   if (elapsed > 0) status.fps = status.fps ? status.fps * 0.95 + 0.05 / elapsed : 1 / elapsed;
   return s;
 }
