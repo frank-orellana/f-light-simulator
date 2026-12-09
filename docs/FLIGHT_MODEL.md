@@ -177,8 +177,10 @@ They reuse the rigid body, contacts, world and mixer. Only the components differ
   - sport: horizon;
   - acro: rates only.
 
-  A bound flight-mode switch picks trainer, sport or acro, as on a real quad. Airplanes get
-  their own meaning of the same levels next (a stabiliser).
+  A bound flight-mode switch picks trainer, sport or acro, as on a real quad. Airplanes fly the
+  same levels through `stabiliser.ts`, like an RC gyro receiver. Easy and trainer are angle
+  mode with a coordinated rudder; sport is horizon; acro passes the sticks through. Its gains
+  scale with airspeed over span, and it never pulls the wing into a stall.
 - **Helicopter:** a main rotor disk (collective and cyclic, inflow lag, ground effect), a
   tail rotor and a heading-hold gyro. Coaxial for the hover trainer.
 
