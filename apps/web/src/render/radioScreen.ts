@@ -105,7 +105,8 @@ export function createRadioScreen(
     if (!on || !box) return;
     const size = videoSize(box.width, quality);
     if (size.width !== video.getSize().width) video.resize(size);
-    video.refreshRate = QUALITY[quality].every;
+    // Only on a change: setting it restarts the count, and the video would draw every frame.
+    if (video.refreshRate !== QUALITY[quality].every) video.refreshRate = QUALITY[quality].every;
     rig.update('onboard', dt, fov);
     // Viewports are fractions of the canvas, measured from its bottom-left corner.
     const v = display.viewport;
