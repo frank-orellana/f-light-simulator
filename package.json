@@ -8,7 +8,8 @@
     "test": "pnpm -r test",
     "db:pull": "pnpm --filter @f-light/server db:pull",
     "models": "pnpm --filter @f-light/tools models",
-    "terrain": "pnpm --filter @f-light/tools terrain"
+    "terrain": "pnpm --filter @f-light/tools terrain",
+    "world-terrain": "pnpm --filter @f-light/tools world-terrain"
   },
   "engines": {
     "node": ">=22.18"

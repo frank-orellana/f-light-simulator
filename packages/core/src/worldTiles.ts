@@ -52,6 +52,15 @@ export interface TileChoice {
 }
 
 /**
+ * The world's terrain: zoom 9 tiles (about 60 km at 40°, for high above) to zoom 13 (3.6 km,
+ * a sample every 28 m), drawn as far as the cameras see (12 km). Places that matter bring
+ * finer ground of their own (FieldMap.terrainFile).
+ */
+export const WORLD_TILES: TileChoice = { minZoom: 9, maxZoom: 13, reach: 12000, split: 1.5 };
+/** Samples a side of a world tile at most: 2^k + 1. */
+export const TILE_K = 7;
+
+/**
  * The tiles to draw around a camera at x, z in the map's local frame, height metres above
  * the ground: they cover reach around it without gaps or overlaps, each as fine as its
  * distance asks (TileChoice.split), at most maxZoom.
