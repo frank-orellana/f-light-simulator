@@ -18,10 +18,9 @@ import {
 } from '@f-light/core/map';
 import { decodeTerrain } from '@f-light/core/terrain';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
-import { groundMaterial } from './groundMaterial';
+import { GRASS, groundMaterial } from './groundMaterial';
 import { terrainMeshes } from './terrain';
 
-const GRASS = new Color3(0.25, 0.45, 0.2);
 
 type Paint = (name: string, r: number, g: number, b: number) => StandardMaterial;
 
@@ -347,7 +346,7 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
   const meshes: Mesh[] = [];
   const { trees: share, reach } = SCENERY[scenery];
 
-  const photo = map.imagery?.length ? groundMaterial(scene, map.imagery, GRASS) : undefined;
+  const photo = map.imagery?.length ? groundMaterial(scene, map.imagery, GRASS, map.origin ? -map.origin.elevation : -Infinity) : undefined;
   const groundPaint = photo ?? paint('grass', GRASS.r, GRASS.g, GRASS.b);
   if (map.terrain) meshes.push(...terrainMeshes(scene, map.terrain, groundPaint));
   else {

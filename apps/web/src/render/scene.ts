@@ -22,6 +22,7 @@ import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, typ
 import { createBoundary } from './boundary';
 import { buildField, inFront, type Field } from './field';
 import { createSun } from './sun';
+import { createWorldTerrain } from './worldTerrain';
 import { createRadioScreen } from './radioScreen';
 import { buildCabin, type Cabin } from './cabin';
 import { moveParts, PROP_DISC, type MovingModel } from './movingParts';
@@ -109,9 +110,16 @@ export function startRenderer(
   const scene = new Scene(engine);
   scene.skipPointerMovePicking = true; // nothing in the scene is picked with the pointer
   scene.clearColor = new Color4(0.55, 0.72, 0.92, 1);
+  // Haze: the ground fades into the sky before the cameras' far end (12 km), so the world's
+  // terrain (worldTerrain.ts) has no visible edge.
+  scene.fogMode = Scene.FOGMODE_LINEAR;
+  scene.fogStart = 6000;
+  scene.fogEnd = 11500;
+  scene.fogColor = new Color3(0.55, 0.72, 0.92);
   // The flying area's edge fades to a paler sky colour.
   const boundary = createBoundary(scene, new Vector3(0.75, 0.83, 0.93));
   const sun = createSun(scene);
+  const world = createWorldTerrain(scene);
 
   const paint = (name: string, r: number, g: number, b: number) => {
     const m = new StandardMaterial(name, scene);
@@ -140,6 +148,7 @@ export function startRenderer(
     ({ scenery, season } = getGraphics());
     field = buildField(scene, map, paint, scenery, season);
     fieldMap = map;
+    world.setMap(map);
     sun.place(map, season);
     PILOT.set(...map.pilot);
   }
@@ -292,6 +301,8 @@ export function startRenderer(
     shadowCasters ??= plane.getChildMeshes().filter(castsShadow);
     sun.update(graphics.shadows, shadowCasters, field?.casters ?? NO_MESHES, plane.position);
     main.update(getView(), dt, graphics.fov);
+    const eye = main.camera.globalPosition;
+    world.update(dt, eye.x, eye.z, eye.y);
     if (cabin && getView() === 'cockpit') cabin.update(state);
     moving?.update(state);
     radio.update(getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
