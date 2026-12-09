@@ -92,6 +92,19 @@ function saveCalibration(controller: ControllerProfile) {
   reset();
 }
 
+/** Settings > Controls: another saved (or pasted) calibration for the connected controller. Its own name stays. */
+function useController(c: ControllerProfile) {
+  const key = pad.value!.key; // the button is only enabled while a controller is connected
+  const name = profile.value.controllers[key]?.name;
+  const { name: _, ...rest } = c;
+  profile.value.controllers[key] = name ? { ...rest, name } : rest;
+  save();
+}
+function deleteController(key: string) {
+  delete profile.value.controllers[key];
+  save();
+}
+
 /** Puts the chosen aircraft on the runway; falls back to the first flyable one. */
 function useAircraft(id: string) {
   const spec = [findAircraft(id), ...AIRCRAFT].find((a) => a && isFlyable(a))!;
@@ -381,7 +394,8 @@ onErrorCaptured((_err, instance) => {
 
   <SettingsScreen
     v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :device-id="pad?.id ?? ''" :device-name="padName"
-    :show-keyboard="onComputer"
+    :device-key="pad?.key ?? ''" :show-keyboard="onComputer"
+    @use-controller="useController" @delete-controller="deleteController"
     @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @stick-mode="changeStickMode"
