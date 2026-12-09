@@ -139,6 +139,11 @@ export const en = {
   stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
   modeHint: (mode: number) => `Shown as Mode ${mode}. If your radio uses another mode, go back and change it first.`,
   waiting: 'Waiting for movement…',
+  mapLabel: 'Airfield',
+  maps: {
+    marshfield: { name: 'Marshfield, MA', description: 'A real municipal airport by the marshes: one long runway. The place to start.' },
+    town: { name: 'Town airfield', description: 'Two strips, hangars and a flat roof to land on. For practice.' },
+  },
   aircraftType: 'Aircraft type',
   aircraftLabel: 'Aircraft',
   flightMode: 'Flight mode',

@@ -15,8 +15,8 @@ import { heightAt, type FieldMap, type Structure } from '@f-light/core/map';
 type Paint = (name: string, r: number, g: number, b: number) => StandardMaterial;
 
 /** Ground size and the spacing of its grid, in metres: hills need vertices to bend. */
-const GROUND = 5000;
-const CELL = 40;
+const GROUND = 14000;
+const CELL = 100;
 /** Fence posts along the perimeter, this far apart. */
 const POST_EVERY = 20;
 
@@ -91,6 +91,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   return meshes;
 }
 
+/** Builds the map's scenery; returns what removes it again, materials included. */
 export function buildField(scene: Scene, map: FieldMap, paint: Paint) {
   const meshes: Mesh[] = [];
 
@@ -114,7 +115,7 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint) {
   const post = MeshBuilder.CreateBox('fencePost', { width: 0.2, height: 1, depth: 0.2 }, scene);
   post.material = paint('fence', 0.85, 0.2, 0.15);
   const posts: Matrix[] = [];
-  const { half } = map;
+  const half = map.perimeter.ground; // the ground view's: the RC pilot's reference
   for (let s = -half; s < half; s += POST_EVERY) {
     for (const [x, z] of [[s, -half], [half, s], [-s, half], [-half, -s]]) {
       const corner = Math.abs(x) === half && Math.abs(z) === half;
@@ -142,4 +143,5 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint) {
   meshes.push(trunk, crown);
 
   for (const mesh of meshes) mesh.freezeWorldMatrix();
+  return () => { for (const mesh of meshes) mesh.dispose(false, true); };
 }

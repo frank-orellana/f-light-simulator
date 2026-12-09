@@ -7,7 +7,7 @@ import type { Quat } from '@f-light/core/math';
 import type { KeyBindings } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import { AIRCRAFT, CADET, createFlightModel, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
-import { TEST_FIELD } from '@f-light/core/map';
+import { findMap } from '@f-light/core/maps';
 import { FlightSession } from '@f-light/core/session';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
 import {
@@ -34,11 +34,13 @@ import ViewButton from './ui/ViewButton.vue';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
 
 // The game rules live in core (session.ts); this file only shows them and feeds them input.
-const session = new FlightSession(TEST_FIELD, createFlightModel({ model: 'airplane', spec: CADET }), () => inputs.reset());
+const session = new FlightSession(findMap(undefined), createFlightModel({ model: 'airplane', spec: CADET }), () => inputs.reset());
 
 const canvas = ref<HTMLCanvasElement>();
 const canvasKey = ref(0); // a new canvas for a new renderer: WebGL fixes antialias per canvas
 const view = ref<View>('ground');
+// From the ground view the aircraft must stay in sight: a smaller flying area.
+watch(view, (v) => { session.standing = v === 'ground'; }, { immediate: true });
 const profile = ref<Profile>(defaultProfile());
 const settingsOpen = ref(false); // pauses the simulation while open
 const settingsTab = ref<SettingsTab>('general');
@@ -96,9 +98,16 @@ function useAircraft(id: string) {
   renderer?.setAircraft(look);
   session.setAircraft(createFlightModel(spec.flight!));
 }
+/** Puts the session and the scenery on this map (the default one if unknown). */
+function useMap(id: string | undefined) {
+  const map = findMap(id);
+  renderer?.setMap(map);
+  if (session.map !== map) session.setMap(map);
+}
 function fly(choice: FlightChoice) {
   profile.value.flight = choice;
   save();
+  useMap(choice.map);
   useAircraft(choice.aircraft);
   flying.value = true;
   hasFlown.value = true;
@@ -241,6 +250,7 @@ function startRendering() {
   renderer = startRenderer(canvas.value!, frame, () => view.value, graphicsFailure, () => profile.value.graphics,
     () => radioScreen.value);
   if (look) renderer.setAircraft(look);
+  renderer.setMap(session.map);
 }
 
 /** From the settings screen: the player chose, so the game no longer changes the preset. */
@@ -304,6 +314,7 @@ onMounted(async () => {
   loaded.value = true;
   zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value, zoomBy, zoomDone);
   startRendering();
+  useMap(profile.value.flight.map);
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
 });
 onBeforeUnmount(() => {

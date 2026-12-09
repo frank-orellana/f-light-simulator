@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ComponentAirplane } from '../src/airplane.ts';
 import { CADET } from '../src/aircraft.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
-import { TEST_FIELD } from '../src/map.ts';
+import { TOWN_AIRFIELD as TEST_FIELD } from '../src/town.ts';
 import { fromAxisAngle, rotate } from '../src/math.ts';
 import { fieldWorld, FLAT_WORLD, touch, type World } from '../src/world.ts';
 
@@ -60,7 +60,7 @@ test('the nose wheel steers with the rudder, both ways', () => {
 
 test('hills are solid: flying into one is a crash', () => {
   const world = fieldWorld(TEST_FIELD);
-  const x = 1000; // inside the hills, behind the perimeter
+  const x = 4000; // inside the hills, behind the perimeter
   assert.ok(world.heightAt(x, 0) > 20);
   assert.notDeepEqual(world.touchAt([x, 0, 0], touch()).normal, [0, 1, 0]);
   const m = new ComponentAirplane(CADET);

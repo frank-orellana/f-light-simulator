@@ -18,7 +18,7 @@ export class Simulation {
   private listeners = new Set<(e: SimEvent) => void>();
 
   /** The ground and air every aircraft flies in. */
-  readonly world: World;
+  world: World;
 
   constructor(world: World = FLAT_WORLD) { this.world = world; }
 

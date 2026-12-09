@@ -141,6 +141,11 @@ export const es: Messages = {
   stepOf: (n: number, total: number) => `Paso ${n} de ${total}`,
   modeHint: (mode: number) => `Se muestra en Modo ${mode}. Si tu radio usa otro modo, vuelve atrás y cámbialo primero.`,
   waiting: 'Esperando movimiento…',
+  mapLabel: 'Aeródromo',
+  maps: {
+    marshfield: { name: 'Marshfield, MA', description: 'Un aeropuerto municipal real junto a las marismas: una pista larga. Para empezar.' },
+    town: { name: 'Aeródromo del pueblo', description: 'Dos pistas, hangares y una azotea donde aterrizar. Para practicar.' },
+  },
   aircraftType: 'Tipo de aeronave',
   aircraftLabel: 'Aeronave',
   flightMode: 'Modo de vuelo',

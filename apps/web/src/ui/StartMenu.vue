@@ -4,9 +4,10 @@ import {
   AIRCRAFT, AIRCRAFT_CATEGORIES, AVAILABLE_MODES, FLIGHT_MODES, findAircraft, isFlyable,
   type AircraftCategory, type AircraftSpec, type FlightMode,
 } from '@f-light/core/aircraft';
+import { findMap, MAPS, type MapId } from '@f-light/core/maps';
 import { t } from '../i18n';
 
-export interface FlightChoice { aircraft: string; mode: FlightMode }
+export interface FlightChoice { aircraft: string; mode: FlightMode; map?: string }
 
 /** closable: opened during a flight, which close returns to unchanged. */
 const props = defineProps<{ initial: FlightChoice; closable: boolean }>();
@@ -15,6 +16,8 @@ const emit = defineEmits<{ fly: [choice: FlightChoice]; settings: []; close: [] 
 const category = ref<AircraftCategory>(findAircraft(props.initial.aircraft)?.category ?? 'airplane');
 const aircraft = ref<string | null>(props.initial.aircraft);
 const mode = ref<FlightMode>(props.initial.mode);
+const map = ref(findMap(props.initial.map).id);
+const place = (id: string) => t.maps[id as MapId];
 
 const inCategory = computed(() => AIRCRAFT.filter((a) => a.category === category.value));
 const selected = computed(() => (aircraft.value ? findAircraft(aircraft.value) : undefined));
@@ -28,7 +31,7 @@ function pickCategory(c: AircraftCategory) {
   if (selected.value?.category !== c) aircraft.value = inCategory.value.find(isFlyable)?.id ?? null;
 }
 function fly() {
-  if (canFly.value && aircraft.value) emit('fly', { aircraft: aircraft.value, mode: mode.value });
+  if (canFly.value && aircraft.value) emit('fly', { aircraft: aircraft.value, mode: mode.value, map: map.value });
 }
 </script>
 
@@ -42,6 +45,16 @@ function fly() {
           <button v-if="closable" class="close" :aria-label="t.close" :title="t.close" @click="emit('close')">✕</button>
         </div>
       </header>
+
+      <h2>{{ t.mapLabel }}</h2>
+      <div class="cards" role="group" :aria-label="t.mapLabel">
+        <button
+          v-for="m in MAPS" :key="m.id" class="card" :aria-pressed="m.id === map" @click="map = m.id"
+        >
+          <span class="name">{{ place(m.id).name }}</span>
+          <span class="desc">{{ place(m.id).description }}</span>
+        </button>
+      </div>
 
       <h2>{{ t.aircraftType }}</h2>
       <div class="tabs" role="group" :aria-label="t.aircraftType">

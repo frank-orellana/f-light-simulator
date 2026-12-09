@@ -34,7 +34,12 @@ export class FlightSession {
   private crashLeft: number | undefined; // counts down while crashed and running
   private outsideLeft: number | undefined; // counts down while outside, flying and running
 
-  readonly map: FieldMap;
+  map: FieldMap;
+  /**
+   * Seen from the ground view: the aircraft must stay in the smaller flying area, in sight
+   * of the pilot (FieldMap.perimeter).
+   */
+  standing = false;
   private onReset: () => void;
 
   /** onReset: called on every reset, manual or automatic (e.g. to recentre touch sticks). */
@@ -43,7 +48,7 @@ export class FlightSession {
     this.onReset = onReset;
     this.sim = new Simulation(fieldWorld(map));
     this.sim.add(LOCAL, model);
-    model.reset(this.start());
+    model.reset(this.start(), map.startHeading);
     this.refresh();
   }
 
@@ -55,11 +60,18 @@ export class FlightSession {
     this.reset();
   }
 
+  /** Another map: its ground under every aircraft, and back to its start. */
+  setMap(map: FieldMap) {
+    this.map = map;
+    this.sim.world = fieldWorld(map);
+    this.reset();
+  }
+
   /** Back on the runway, countdowns cleared. */
   reset() {
     this.crashLeft = undefined;
     this.outsideLeft = undefined;
-    this.aircraft.reset(this.start());
+    this.aircraft.reset(this.start(), this.map.startHeading);
     this.onReset();
     this.refresh();
   }
@@ -76,7 +88,7 @@ export class FlightSession {
       this.crashLeft = (this.crashLeft ?? CRASH_RESET) - elapsed;
       if (this.crashLeft <= 0) return this.reset();
     }
-    const outside = !insideField(this.map, s.position[0], s.position[2]);
+    const outside = !insideField(this.map, s.position[0], s.position[2], this.standing);
     // A crash has its own countdown; otherwise flying back in cancels this one.
     if (!outside || s.crashed) this.outsideLeft = undefined;
     else if (running) {
@@ -95,7 +107,7 @@ export class FlightSession {
   private refresh() {
     const { position } = this.aircraft.state;
     this.status.distance = distanceFromStart(this.map, position);
-    this.status.outside = !insideField(this.map, position[0], position[2]);
+    this.status.outside = !insideField(this.map, position[0], position[2], this.standing);
     this.status.resetIn = wholeSeconds(this.crashLeft);
     this.status.returnIn = wholeSeconds(this.outsideLeft);
   }

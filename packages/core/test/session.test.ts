@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { AircraftState, FlightModel } from '../src/flightModel.ts';
 import type { Vec3 } from '../src/math.ts';
 import { NEUTRAL } from '../src/input.ts';
-import { TEST_FIELD as map } from '../src/map.ts';
+import { TOWN_AIRFIELD as map } from '../src/town.ts';
 import { CRASH_RESET, FlightSession, OUTSIDE_RESET } from '../src/session.ts';
 
 /** Stays wherever the test puts it. */
@@ -42,23 +42,34 @@ test('a crash resets after CRASH_RESET seconds, counting down whole seconds', ()
 test('outside the perimeter: flying back cancels, staying out resets', () => {
   const model = new Parked();
   const session = new FlightSession(map, model);
-  model.state.position = [map.half + 20, 30, 0];
+  model.state.position = [map.perimeter.following + 20, 30, 0];
   run(session, 2.5);
   assert.ok(session.status.outside);
   assert.equal(session.status.returnIn, OUTSIDE_RESET - 2);
   model.state.position = [0, 30, 0];
   run(session, 1 / 60);
   assert.equal(session.status.returnIn, 0);
-  model.state.position = [0, 30, -map.half - 20];
+  model.state.position = [0, 30, -map.perimeter.following - 20];
   run(session, OUTSIDE_RESET + 0.1);
   assert.deepEqual(model.state.position, [map.start[0], 0.03, map.start[2]]); // on the strip
   assert.equal(session.status.outside, false);
 });
 
+test('from the ground view the flying area is smaller', () => {
+  const model = new Parked();
+  const session = new FlightSession(map, model);
+  model.state.position = [map.perimeter.ground + 20, 30, 0];
+  run(session, 0.1);
+  assert.equal(session.status.outside, false);
+  session.standing = true;
+  run(session, 0.1);
+  assert.ok(session.status.outside);
+});
+
 test('a crash outside uses only the crash countdown', () => {
   const model = new Parked();
   const session = new FlightSession(map, model);
-  model.state.position = [map.half + 20, 0, 0];
+  model.state.position = [map.perimeter.following + 20, 0, 0];
   model.state.crashed = true;
   run(session, 1);
   assert.equal(session.status.returnIn, 0);
