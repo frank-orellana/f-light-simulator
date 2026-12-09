@@ -86,12 +86,13 @@ export function createBoundary(scene: Scene, haze: Vector3): Boundary {
   material.setVector3('haze', haze);
   material.setFloat('height', HEIGHT);
   material.setFloat('near', NEAR);
-  const aircraft = new Vector3();
+  const aircraft = new Vector3(), relative = new Vector3();
+  // Positions in the shader are relative to the floating origin (scene.ts): these too.
   material.onBindObservable.add(() => {
     const effect = material.getEffect();
-    const camera = scene.activeCamera;
-    if (camera) effect?.setVector3('eye', camera.globalPosition);
-    effect?.setVector3('aircraft', aircraft);
+    const camera = scene.activeCamera, origin = scene.floatingOriginOffset;
+    if (camera) effect?.setVector3('eye', camera.globalPosition.subtractToRef(origin, relative));
+    effect?.setVector3('aircraft', aircraft.subtractToRef(origin, relative));
   });
   wall.material = material;
   wall.isPickable = false;

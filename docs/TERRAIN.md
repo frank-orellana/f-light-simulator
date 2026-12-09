@@ -63,6 +63,11 @@ the aircraft approaches, and some POIs ship with the app.
    aircraft goes far from the origin, that frame moves to a new origin (lat, lon) and
    every position shifts with it. Earth's curvature can be ignored within about 50 km of
    the origin.
+   *Started:* the engine uses Babylon's large-world rendering (64-bit matrices, everything
+   drawn relative to the camera), and the custom shaders take positions relative to
+   `scene.floatingOriginOffset`. Terrain blocks hold vertices relative to their own centre.
+   Still absolute float32: thin-instance matrices (trees, buildings), so each streamed
+   tile must carry its own local origin.
 3. **Streaming.** A quadtree around each camera picks a level per tile: fine nearby,
    coarse far away. The physics never waits for a download: it reads the finest tile
    already loaded under the aircraft, and the coarse level is always loaded. Prefetch

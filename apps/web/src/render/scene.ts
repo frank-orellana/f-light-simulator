@@ -75,7 +75,10 @@ export function startRenderer(
   getGraphics: () => GraphicsSettings,
   getRadioScreen: () => HTMLElement | null,
 ): Renderer {
-  const engine = new Engine(canvas, getGraphics().antialias);
+  // Large worlds: 64-bit matrices, and everything drawn relative to the camera (a floating
+  // origin), so the scenery stays sharp however far from the map's origin. World positions
+  // in shaders are then the camera's offset away (scene.floatingOriginOffset).
+  const engine = new Engine(canvas, getGraphics().antialias, { useLargeWorldRendering: true });
   // Fires only once every fallback of an effect has failed.
   engine.onEffectErrorObservable.add(({ effect, errors }) => {
     const { name } = effect;

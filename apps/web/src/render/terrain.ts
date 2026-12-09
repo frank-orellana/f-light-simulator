@@ -15,17 +15,21 @@ const BLOCK = 4;
 /** How far skirts hang below the edge, m: more than neighbouring chunks can disagree. */
 const SKIRT = 6;
 
-/** A mesh being built: vertices with the terrain's normals, and triangles. */
+/**
+ * A mesh being built: vertices with the terrain's normals, and triangles. Vertices are kept
+ * relative to the block's centre (x0, z0), where the mesh is placed: 32-bit vertex positions
+ * stay sharp however far the block is from the map's origin.
+ */
 class Builder {
   readonly positions: number[] = [];
   readonly normals: number[] = [];
   readonly indices: number[] = [];
-  constructor(private readonly terrain: Terrain) {}
+  constructor(private readonly terrain: Terrain, private readonly x0: number, private readonly z0: number) {}
 
-  /** A vertex; e: how far apart to sample the slope (the chunk's spacing). */
+  /** A vertex at x, y, z (map axes); e: how far apart to sample the slope (the chunk's spacing). */
   vertex(x: number, y: number, z: number, e: number) {
     const t = this.terrain;
-    this.positions.push(x, y, z);
+    this.positions.push(x - this.x0, y, z - this.z0);
     const dx = (terrainHeight(t, x + e, z) - terrainHeight(t, x - e, z)) / (2 * e);
     const dz = (terrainHeight(t, x, z + e) - terrainHeight(t, x, z - e)) / (2 * e);
     const l = Math.hypot(dx, 1, dz);
@@ -61,8 +65,8 @@ class Builder {
   /** A skirt below the edge between vertices i and j, both faces: seen from either side. */
   private skirt(i: number, j: number, spacing: number) {
     const p = this.positions;
-    const li = this.vertex(p[3 * i], p[3 * i + 1] - SKIRT, p[3 * i + 2], spacing);
-    const lj = this.vertex(p[3 * j], p[3 * j + 1] - SKIRT, p[3 * j + 2], spacing);
+    const li = this.vertex(p[3 * i] + this.x0, p[3 * i + 1] - SKIRT, p[3 * i + 2] + this.z0, spacing);
+    const lj = this.vertex(p[3 * j] + this.x0, p[3 * j + 1] - SKIRT, p[3 * j + 2] + this.z0, spacing);
     this.indices.push(i, li, j, j, li, lj, i, j, li, j, lj, li);
   }
 
@@ -73,6 +77,7 @@ class Builder {
     data.normals = this.normals;
     data.indices = this.indices;
     data.applyToMesh(mesh);
+    mesh.position.set(this.x0, 0, this.z0);
     mesh.material = material;
     return mesh;
   }
@@ -83,7 +88,7 @@ export function terrainMeshes(scene: Scene, terrain: Terrain, material: Material
   const tolerance = FLAT + terrain.step; // the file's rounding
   for (let bj = 0; bj < terrain.count; bj += BLOCK) {
     for (let bi = 0; bi < terrain.count; bi += BLOCK) {
-      const block = new Builder(terrain);
+      const block = new Builder(terrain, -reach + (bi + BLOCK / 2) * terrain.chunk, -reach + (bj + BLOCK / 2) * terrain.chunk);
       for (let cj = bj; cj < Math.min(terrain.count, bj + BLOCK); cj++) {
         for (let ci = bi; ci < Math.min(terrain.count, bi + BLOCK); ci++) {
           block.chunk(ci, cj, -reach + ci * terrain.chunk, -reach + cj * terrain.chunk, tolerance);

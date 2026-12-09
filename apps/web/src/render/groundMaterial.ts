@@ -78,21 +78,24 @@ class PhotoGround extends MaterialPluginBase {
         { name: 'square1', size: 4, type: 'vec4' },
         { name: 'square2', size: 4, type: 'vec4' },
         { name: 'grass', size: 3, type: 'vec3' },
+        { name: 'origin', size: 3, type: 'vec3' },
       ],
       fragment: `#ifdef PHOTO_GROUND
 uniform vec4 square0;
 uniform vec4 square1;
 uniform vec4 square2;
 uniform vec3 grass;
+uniform vec3 origin;
 #endif`,
     };
   }
-  override bindForSubMesh(ubo: UniformBuffer) {
+  override bindForSubMesh(ubo: UniformBuffer, scene: Scene) {
     for (let i = 0; i < LAYERS; i++) {
       ubo.updateVector4(`square${i}`, this.squares[i]);
       ubo.setTexture(`photo${i}`, this.textures[i]);
     }
     ubo.updateColor3('grass', this.grass);
+    ubo.updateVector3('origin', scene.floatingOriginOffset);
   }
   override getCustomCode(shaderType: string) {
     if (shaderType !== 'fragment') return null;
@@ -100,7 +103,9 @@ uniform vec3 grass;
       CUSTOM_FRAGMENT_DEFINITIONS: definitions,
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
 #ifdef PHOTO_GROUND
-  diffuseColor = groundColour(vPositionW, vEyePosition.xyz);
+  // Shader positions are relative to the floating origin (scene.ts); the photos are placed
+  // in the map's own.
+  diffuseColor = groundColour(vPositionW + origin, vEyePosition.xyz + origin);
 #endif`,
     };
   }
