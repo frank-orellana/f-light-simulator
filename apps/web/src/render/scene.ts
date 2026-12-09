@@ -1,6 +1,5 @@
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
-import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -16,7 +15,8 @@ import type { AircraftState } from '@f-light/core/flightModel';
 import type { FovView, GraphicsSettings, RenderScale, SceneryDetail, Season } from '@f-light/core/settings';
 import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, type View } from './cameras';
 import { createBoundary } from './boundary';
-import { buildField, inFront, SUN, type Field } from './field';
+import { buildField, inFront, type Field } from './field';
+import { createSun } from './sun';
 import { createRadioScreen } from './radioScreen';
 import { buildCabin, type Cabin } from './cabin';
 import { moveParts, type MovingModel } from './movingParts';
@@ -78,7 +78,7 @@ export function startRenderer(
   scene.clearColor = new Color4(0.55, 0.72, 0.92, 1);
   // The flying area's edge fades to a paler sky colour.
   const boundary = createBoundary(scene, new Vector3(0.75, 0.83, 0.93));
-  new HemisphericLight('sun', SUN, scene);
+  const sun = createSun(scene);
 
   const paint = (name: string, r: number, g: number, b: number) => {
     const m = new StandardMaterial(name, scene);
@@ -107,6 +107,7 @@ export function startRenderer(
     ({ scenery, season } = getGraphics());
     field = buildField(scene, map, paint, scenery, season);
     fieldMap = map;
+    sun.place(map, season);
     PILOT.set(...map.pilot);
   }
 
@@ -224,7 +225,10 @@ export function startRenderer(
     if (engine.getHardwareScalingLevel() !== level) engine.setHardwareScalingLevel(level);
 
     if (fieldMap && graphics.scenery !== scenery) setMap(fieldMap);
-    if (graphics.season !== season) field?.setSeason(season = graphics.season);
+    if (graphics.season !== season) {
+      field?.setSeason(season = graphics.season);
+      if (fieldMap) sun.place(fieldMap, season);
+    }
 
     const state = onFrame(dt);
     const { position, orientation } = state;

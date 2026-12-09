@@ -17,8 +17,6 @@ import { decodeTrees, heightAt, treeShown, type FieldMap, type FileTree, type St
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { groundMaterial } from './groundMaterial';
 
-/** Where the scene's light comes from (above, a little east and south). */
-export const SUN = new Vector3(0.3, 1, -0.2);
 const GRASS = new Color3(0.25, 0.45, 0.2);
 
 type Paint = (name: string, r: number, g: number, b: number) => StandardMaterial;
@@ -335,7 +333,7 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
   ground.updateVerticesData(VertexBuffer.PositionKind, positions);
   ground.updateVerticesData(VertexBuffer.NormalKind, normals);
   ground.refreshBoundingInfo();
-  const photo = map.imagery?.length ? groundMaterial(scene, map.imagery, GRASS, SUN) : undefined;
+  const photo = map.imagery?.length ? groundMaterial(scene, map.imagery, GRASS) : undefined;
   ground.material = photo ?? paint('grass', GRASS.r, GRASS.g, GRASS.b);
   meshes.push(ground);
 
