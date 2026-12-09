@@ -64,13 +64,15 @@ export function pixelRatio(scale: RenderScale, devicePixelRatio = window.deviceP
  * Draws one aircraft. onFrame advances the simulation and returns what to draw.
  * onError runs when a shader fails to compile, e.g. a stale cached copy served HTML.
  * Graphics settings are read every frame, except antialias: changing it needs a new
- * canvas, so the caller restarts the renderer. getRadioScreen: the element to draw the
+ * canvas, so the caller restarts the renderer. getPerimeter: half the side of the
+ * active flying area (m), where the haze wall stands. getRadioScreen: the element to draw the
  * onboard video into, or null when it is not on the page.
  */
 export function startRenderer(
   canvas: HTMLCanvasElement,
   onFrame: (elapsed: number) => AircraftState,
   getView: () => View,
+  getPerimeter: () => number,
   onError: (failure: ShaderFailure) => void,
   getGraphics: () => GraphicsSettings,
   getRadioScreen: () => HTMLElement | null,
@@ -258,7 +260,7 @@ export function startRenderer(
 
     plane.position.set(...position);
     plane.rotationQuaternion!.set(...orientation);
-    if (fieldMap) boundary.update(getView() === 'ground' ? fieldMap.perimeter.ground : fieldMap.perimeter.following, plane.position);
+    if (fieldMap) boundary.update(getPerimeter(), plane.position);
 
     shadowCasters ??= plane.getChildMeshes().filter(castsShadow);
     sun.update(graphics.shadows, shadowCasters, field?.casters ?? NO_MESHES, plane.position);

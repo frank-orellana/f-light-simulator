@@ -147,6 +147,7 @@ function useAircraft(id: string) {
   const spec = [findAircraft(id), ...AIRCRAFT].find((a) => a && isFlyable(a))!;
   look = spec.flight!.look;
   renderer?.setAircraft(look);
+  session.span = spec.span;
   session.setAircraft(createFlightModel(spec.flight!));
 }
 /** Puts the session and the scenery on this map (the default one if unknown), on its terrain. */
@@ -332,7 +333,7 @@ let renderer: Renderer | undefined;
 let look: AirplaneLook | undefined; // what the renderer shows, kept across restarts
 
 function startRendering() {
-  renderer = startRenderer(canvas.value!, frame, () => view.value, graphicsFailure, () => profile.value.graphics,
+  renderer = startRenderer(canvas.value!, frame, () => view.value, () => session.status.perimeter, graphicsFailure, () => profile.value.graphics,
     () => radioScreen.value);
   if (look) renderer.setAircraft(look);
   renderer.setMap(session.map);

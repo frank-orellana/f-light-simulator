@@ -87,8 +87,9 @@ export interface FieldMap {
   origin?: GeoPoint;
   /**
    * Half the side of the flying area in metres, a square centred on the origin: from the
-   * ground view (standing beside the field, the aircraft must stay in sight) and from the
-   * views that follow the aircraft.
+   * ground view (standing beside the field, the aircraft must stay in sight; the least, it
+   * grows with the wingspan: flyingArea) and from the views that follow the aircraft (the
+   * scenery's edge).
    */
   perimeter: { ground: number; following: number };
   /** Where aircraft start: x and z, on the highest surface there (y is ignored). */
@@ -191,9 +192,21 @@ export function waterAt(grid: WaterGrid, x: number, z: number) {
   return false;
 }
 
-/** Inside the flying area; standing: as seen from the ground view. */
-export const insideField = (map: FieldMap, x: number, z: number, standing = false) =>
-  squareDistance(x, z) <= (standing ? map.perimeter.ground : map.perimeter.following);
+/** From the ground view, a pilot keeps an aircraft in sight to about this many wingspans away. */
+export const SIGHT_SPANS = 700;
+
+/**
+ * Half the side of the flying area (m). Following the aircraft: up to the scenery's edge.
+ * Standing (the ground view): as far as an aircraft of this wingspan (m) stays in sight, at
+ * least perimeter.ground and never past the scenery's edge.
+ */
+export const flyingArea = (map: FieldMap, standing = false, span = 0) => standing
+  ? Math.min(map.perimeter.following, Math.max(map.perimeter.ground, SIGHT_SPANS * span))
+  : map.perimeter.following;
+
+/** Inside the flying area; standing: as seen from the ground view (see flyingArea). */
+export const insideField = (map: FieldMap, x: number, z: number, standing = false, span = 0) =>
+  squareDistance(x, z) <= flyingArea(map, standing, span);
 
 /** The flying areas every map has for now: 2 km square from the ground, 5 km following. */
 export const PERIMETER = { ground: 1000, following: 2500 };

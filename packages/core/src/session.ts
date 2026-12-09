@@ -4,14 +4,16 @@
 import type { FlightModel } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import { rotate, type Vec3 } from './math.ts';
-import { distanceFromStart, insideField, waterAt, type FieldMap, type Tree } from './map.ts';
+import { distanceFromStart, flyingArea, insideField, waterAt, type FieldMap, type Tree } from './map.ts';
 import { Simulation } from './simulation.ts';
 import { fieldWorld } from './world.ts';
 
 /** Seconds after a crash before the aircraft is put back on the runway. */
 export const CRASH_RESET = 5;
-/** Seconds beyond the field's perimeter before the aircraft is put back. */
+/** Seconds beyond the scenery's edge before the aircraft is put back. */
 export const OUTSIDE_RESET = 10;
+/** Seconds out of the pilot's sight (the ground view's flying area) before it is put back. */
+export const OUT_OF_SIGHT_RESET = 30;
 
 export interface SessionStatus {
   /** Horizontal metres from the start. */
@@ -22,6 +24,8 @@ export interface SessionStatus {
   resetIn: number;
   /** Whole seconds left to fly back inside the perimeter; 0 when not counting. */
   returnIn: number;
+  /** Half the side of the active flying area, m (flyingArea). */
+  perimeter: number;
 }
 
 const LOCAL = 'local';
@@ -30,7 +34,7 @@ const wholeSeconds = (left: number | undefined) => (left === undefined ? 0 : Mat
 
 export class FlightSession {
   readonly sim: Simulation;
-  readonly status: SessionStatus = { distance: 0, outside: false, resetIn: 0, returnIn: 0 };
+  readonly status: SessionStatus = { distance: 0, outside: false, resetIn: 0, returnIn: 0, perimeter: 0 };
   private crashLeft: number | undefined; // counts down while crashed and running
   private outsideLeft: number | undefined; // counts down while outside, flying and running
 
@@ -40,6 +44,8 @@ export class FlightSession {
    * of the pilot (FieldMap.perimeter).
    */
   standing = false;
+  /** The aircraft's wingspan, m: from the ground view, bigger aircraft stay in sight farther. */
+  span = 0;
   /**
    * After a crash, start again where it happened (upright, same heading) instead of at the
    * map's start; not in water or outside the perimeter. A manual reset always goes to the start.
@@ -98,11 +104,11 @@ export class FlightSession {
       this.crashLeft = (this.crashLeft ?? CRASH_RESET) - elapsed;
       if (this.crashLeft <= 0) return this.restart();
     }
-    const outside = !insideField(this.map, s.position[0], s.position[2], this.standing);
+    const outside = !this.inside(s.position[0], s.position[2]);
     // A crash has its own countdown; otherwise flying back in cancels this one.
     if (!outside || s.crashed) this.outsideLeft = undefined;
     else if (running) {
-      this.outsideLeft = (this.outsideLeft ?? OUTSIDE_RESET) - elapsed;
+      this.outsideLeft = (this.outsideLeft ?? (this.standing ? OUT_OF_SIGHT_RESET : OUTSIDE_RESET)) - elapsed;
       if (this.outsideLeft <= 0) return this.reset();
     }
     this.refresh();
@@ -112,7 +118,7 @@ export class FlightSession {
   private restart() {
     const { position: [x, , z], orientation } = this.aircraft.state;
     const wet = this.map.water !== undefined && waterAt(this.map.water, x, z);
-    if (!this.restartInPlace || wet || !insideField(this.map, x, z, this.standing)) return this.reset();
+    if (!this.restartInPlace || wet || !this.inside(x, z)) return this.reset();
     this.crashLeft = undefined;
     this.outsideLeft = undefined;
     const nose = rotate(orientation, [0, 0, 1]);
@@ -128,10 +134,15 @@ export class FlightSession {
     return [x, this.sim.world.heightAt(x, z), z];
   }
 
+  private inside(x: number, z: number) {
+    return insideField(this.map, x, z, this.standing, this.span);
+  }
+
   private refresh() {
     const { position } = this.aircraft.state;
     this.status.distance = distanceFromStart(this.map, position);
-    this.status.outside = !insideField(this.map, position[0], position[2], this.standing);
+    this.status.outside = !this.inside(position[0], position[2]);
+    this.status.perimeter = flyingArea(this.map, this.standing, this.span);
     this.status.resetIn = wholeSeconds(this.crashLeft);
     this.status.returnIn = wholeSeconds(this.outsideLeft);
   }

@@ -4,7 +4,7 @@ import type { AircraftState, FlightModel } from '../src/flightModel.ts';
 import { fromAxisAngle, type Vec3 } from '../src/math.ts';
 import { NEUTRAL } from '../src/input.ts';
 import { TOWN_AIRFIELD as map } from '../src/town.ts';
-import { CRASH_RESET, FlightSession, OUTSIDE_RESET } from '../src/session.ts';
+import { CRASH_RESET, FlightSession, OUT_OF_SIGHT_RESET, OUTSIDE_RESET } from '../src/session.ts';
 
 /** Stays wherever the test puts it. */
 class Parked implements FlightModel {
@@ -64,6 +64,24 @@ test('from the ground view the flying area is smaller', () => {
   session.standing = true;
   run(session, 0.1);
   assert.ok(session.status.outside);
+});
+
+test('from the ground view: bigger aircraft may go farther, up to the scenery, and for longer', () => {
+  const model = new Parked();
+  const session = new FlightSession(map, model);
+  session.standing = true;
+  session.span = 1.4; // a small model: the map's least
+  run(session, 0.1);
+  assert.equal(session.status.perimeter, map.perimeter.ground);
+  session.span = 11; // a full-size aircraft: as far as the scenery goes
+  run(session, 0.1);
+  assert.equal(session.status.perimeter, map.perimeter.following);
+  session.span = 1.4;
+  model.state.position = [map.perimeter.ground + 20, 30, 0];
+  run(session, OUTSIDE_RESET + 0.1);
+  assert.equal(session.status.returnIn, OUT_OF_SIGHT_RESET - OUTSIDE_RESET);
+  run(session, OUT_OF_SIGHT_RESET - OUTSIDE_RESET);
+  assert.equal(session.status.outside, false); // put back at the start
 });
 
 test('a crash outside uses only the crash countdown', () => {
