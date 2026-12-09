@@ -29,14 +29,16 @@ export interface AirplaneShape {
   tail: number;
   /** Centre of gravity above the ground when parked. */
   gearHeight: number;
+  /** Main wheels' distance apart; default 0.3 m. */
+  gearTrack?: number;
 }
 
 /** Tricycle gear, plus the hard points that end a flight when they hit too hard. */
-export function tricycleContacts({ span, tipY, nose, tail, gearHeight: h }: AirplaneShape): Contact[] {
+export function tricycleContacts({ span, tipY, nose, tail, gearHeight: h, gearTrack = 0.3 }: AirplaneShape): Contact[] {
   return [
     { at: [0, -h, 0.6 * nose], wheel: 'steered', crashSpeed: 3 },
-    { at: [-0.15, -h, 0.16 * tail], wheel: 'fixed', crashSpeed: 3 },
-    { at: [0.15, -h, 0.16 * tail], wheel: 'fixed', crashSpeed: 3 },
+    { at: [-gearTrack / 2, -h, 0.16 * tail], wheel: 'fixed', crashSpeed: 3 },
+    { at: [gearTrack / 2, -h, 0.16 * tail], wheel: 'fixed', crashSpeed: 3 },
     { at: [-span / 2, tipY, 0], crashSpeed: 1.5, crashSlide: 8 }, // wingtips
     { at: [span / 2, tipY, 0], crashSpeed: 1.5, crashSlide: 8 },
     { at: [0, 0, nose], crashSpeed: 1.5, crashSlide: 2 }, // nose and propeller

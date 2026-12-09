@@ -20,6 +20,8 @@ export const AIRFOILS = {
   semiSymmetric: { cl0: 0.15, stall: 0.25, cd0: 0.018 },
   /** Trainers: lots of lift at low speed, gentle stall. */
   flatBottom: { cl0: 0.3, stall: 0.24, cd0: 0.02 },
+  /** Full-size light aircraft (NACA 2412): at their Reynolds numbers, far less drag. */
+  naca2412: { cl0: 0.22, stall: 0.27, cd0: 0.008 },
 } satisfies Record<string, Airfoil>;
 export type AirfoilName = keyof typeof AIRFOILS;
 

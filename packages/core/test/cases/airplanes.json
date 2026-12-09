@@ -168,6 +168,20 @@
       "start": { "height": 15, "speed": 13 },
       "inputs": [{ "seconds": 15 }],
       "expect": { "onGround": true, "crashed": false }
+    },
+    {
+      "name": "tourer, full size: parked, it settles on its wheels",
+      "aircraft": "tourer",
+      "start": "parked",
+      "inputs": [{ "seconds": 3 }],
+      "expect": { "onGround": true, "crashed": false, "speed": [0, 0.05] }
+    },
+    {
+      "name": "tourer: full power and a gentle pull from 6 s, it lifts off and climbs away",
+      "aircraft": "tourer",
+      "start": "parked",
+      "inputs": [{ "seconds": 6, "throttle": 1 }, { "seconds": 8, "throttle": 1, "pitch": 0.3 }, { "seconds": 10, "throttle": 1 }],
+      "expect": { "onGround": false, "crashed": false, "height": [25, 120], "speed": [28, 60] }
     }
   ]
 }

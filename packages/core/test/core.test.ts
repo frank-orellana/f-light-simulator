@@ -126,16 +126,18 @@ test('unknown or missing profiles give the default', () => {
 
 test('every flyable aircraft takes off and answers the sticks the right way', () => {
   for (const a of AIRCRAFT.filter(isFlyable)) {
+    // Larger aircraft are slower in time and faster in speed: both by the square root of size.
+    const k = Math.sqrt(a.span / 1.4);
     const m = createFlightModel(a.flight!);
     run(m, {}, 2);
     assert.ok(m.state.onGround && !m.state.crashed, `${a.id} parked`);
-    run(m, { throttle: 1 }, 3);
-    run(m, { throttle: 1, pitch: 0.2 }, 3);
+    run(m, { throttle: 1 }, 3 * k);
+    run(m, { throttle: 1, pitch: 0.2 }, 3 * k);
     assert.ok(!m.state.crashed && m.state.position[1] > 3, `${a.id} height ${m.state.position[1]}`);
     for (const sign of [1, -1]) {
       const roll = createFlightModel(a.flight!);
-      Object.assign(roll.state, { position: [0, 60, 0], velocity: [0, 0, 14], onGround: false });
-      run(roll, { roll: 0.5 * sign, throttle: 0.6 }, 0.4);
+      Object.assign(roll.state, { position: [0, 60 * k, 0], velocity: [0, 0, 14 * k], onGround: false });
+      run(roll, { roll: 0.5 * sign, throttle: 0.6 }, 0.4 * k);
       assert.ok(rotate(roll.state.orientation, [1, 0, 0])[1] * sign < -0.1, `${a.id} roll ${sign}`);
     }
   }

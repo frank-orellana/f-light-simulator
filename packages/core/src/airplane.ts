@@ -44,8 +44,8 @@ export interface AirplaneSpec {
   stabiliser: SurfaceSpec & { dihedral?: number; elevator: ControlSurface };
   /** at: quarter-chord point at the fin's base. None on a V-tail. */
   fin?: { height: number; chord: number; at: Vec3; rudder: ControlSurface };
-  /** Fuselage box, for drag. */
-  body: { length: number; width: number; height: number };
+  /** Fuselage box, for drag. frontDrag: its coefficient head on; default 0.5, a box's. */
+  body: { length: number; width: number; height: number; frontDrag?: number };
   /**
    * at: the propeller's centre. The prop pulls along +z, turned by the mount's right thrust
    * and down thrust (rad), which kits use to cancel torque and the climb with power.
@@ -54,6 +54,8 @@ export interface AirplaneSpec {
   battery: BatterySpec;
   /** Centre of gravity above the ground when parked. */
   gearHeight: number;
+  /** Main wheels' distance apart; default 0.3 m (RC models). */
+  gearTrack?: number;
   /** How the controls reach the surfaces and the motor. Default: the normal setup. */
   mixer?: MixerSpec;
 }
@@ -154,6 +156,7 @@ export class ComponentAirplane implements FlightModel {
   private readonly spring: Suspension;
   private readonly wheelbase: number;
   private readonly bodyAreas: Vec3;
+  private readonly bodyDrag: Vec3;
   private readonly wingAspect: number;
   private readonly touch = contactResult();
   private readonly power: ElectricPower;
@@ -175,10 +178,12 @@ export class ComponentAirplane implements FlightModel {
       nose: body.length / 2,
       tail: Math.min(-body.length / 2, stabiliser.at[2] - 0.75 * stabiliser.chord),
       gearHeight: spec.gearHeight,
+      gearTrack: spec.gearTrack,
     });
     this.spring = suspension(spec.mass, 3);
     this.wheelbase = this.contacts[0].at[2] - this.contacts[1].at[2];
     this.bodyAreas = [body.length * body.height, body.length * body.width, body.width * body.height];
+    this.bodyDrag = [BODY_DRAG[0], BODY_DRAG[1], body.frontDrag ?? BODY_DRAG[2]];
     this.wingAspect = wing.span / wing.chord;
     this.power = new ElectricPower(spec.motor, spec.motor.prop, spec.battery);
     this.spin = spec.motor.prop.turns === 'counterclockwise' ? 1 : -1;
@@ -266,7 +271,7 @@ export class ComponentAirplane implements FlightModel {
     }
 
     // Fuselage drag along each body axis.
-    for (let i = 0; i < 3; i++) force[i] -= halfRho * BODY_DRAG[i] * this.bodyAreas[i] * vb[i] * Math.abs(vb[i]);
+    for (let i = 0; i < 3; i++) force[i] -= halfRho * this.bodyDrag[i] * this.bodyAreas[i] * vb[i] * Math.abs(vb[i]);
 
     rotateInto(worldForce, q, force);
     worldForce[1] -= this.spec.mass * G;

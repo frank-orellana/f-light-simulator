@@ -25,6 +25,7 @@ const emit = defineEmits<{
   close: [];
   language: [lang: string | null];
   telemetry: [on: boolean];
+  restartInPlace: [on: boolean];
   touch: [mode: TouchMode];
   calibrate: [];
   graphics: [graphics: GraphicsSettings];
@@ -95,6 +96,14 @@ onBeforeUnmount(() => removeEventListener('keydown', takeKey, true));
           {{ t.shareUsage }}
         </label>
         <p class="note">{{ t.shareUsageNote }}</p>
+        <label class="check">
+          <input
+            type="checkbox" :checked="profile.restartInPlace"
+            @change="emit('restartInPlace', ($event.target as HTMLInputElement).checked)"
+          >
+          {{ t.restartInPlace }}
+        </label>
+        <p class="note">{{ t.restartInPlaceNote }}</p>
       </section>
 
       <section v-else-if="tab === 'controls'" role="tabpanel">

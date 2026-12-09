@@ -122,6 +122,10 @@ function changeLanguage(lang: string | null) {
   setLanguage(lang);
   save();
 }
+function changeRestartInPlace(on: boolean) {
+  profile.value.restartInPlace = session.restartInPlace = on;
+  save();
+}
 function changeTelemetry(on: boolean) {
   profile.value.telemetry = on;
   setTelemetryEnabled(on);
@@ -312,6 +316,7 @@ onMounted(async () => {
   profile.value = await store.load();
   setLanguage(profile.value.language);
   setTelemetryEnabled(profile.value.telemetry);
+  session.restartInPlace = profile.value.restartInPlace;
   // First visit: graphics to suit the device, until measured (see checkFrameRate).
   const g = profile.value.graphics;
   if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true);
@@ -375,7 +380,7 @@ onErrorCaptured((_err, instance) => {
   <SettingsScreen
     v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :device-id="pad?.id ?? ''" :device-name="padName"
     :show-keyboard="onComputer"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @stick-mode="changeStickMode"
   />

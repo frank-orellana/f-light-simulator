@@ -1,4 +1,4 @@
-// The scenery of a field map (core map.ts): ground with its hills, structures, perimeter fence,
+// The scenery of a field map (core map.ts): ground with its hills, structures,
 // landmarks and trees. Built once and never moved. Performance: each mesh is a draw call
 // per camera, so repeated objects are thin instances of one mesh (one draw call for all),
 // and everything is frozen in place. Houses and trees, by the thousand, are in square tiles
@@ -26,8 +26,6 @@ type Paint = (name: string, r: number, g: number, b: number) => StandardMaterial
 /** Ground size and the spacing of its grid, in metres: hills need vertices to bend. */
 const GROUND = 14000;
 const CELL = 100;
-/** Fence posts along the perimeter, this far apart. */
-const POST_EVERY = 20;
 
 /** Side of the tiles of houses and trees, in metres. */
 const TILE = 500;
@@ -83,9 +81,6 @@ function tiled(source: Mesh, reach: number) {
     },
   };
 }
-
-const at = (x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) =>
-  Matrix.Compose(new Vector3(sx, sy, sz), Quaternion.Identity(), new Vector3(x, y, z));
 
 /** A unit prism for pitched roofs: x and z -0.5..0.5, y 0..1, ridge along z. slopes or gable ends. */
 function prism(name: string, scene: Scene, part: 'slopes' | 'ends') {
@@ -317,21 +312,7 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
 
   meshes.push(...buildStructures(scene, map.structures, paint, reach, photo));
 
-  // The perimeter: red and white posts, a tall one at each corner.
-  const post = MeshBuilder.CreateBox('fencePost', { width: 0.2, height: 1, depth: 0.2 }, scene);
-  post.material = paint('fence', 0.85, 0.2, 0.15);
-  const posts: Matrix[] = [];
-  const half = map.perimeter.ground; // the ground view's: the RC pilot's reference
-  for (let s = -half; s < half; s += POST_EVERY) {
-    for (const [x, z] of [[s, -half], [half, s], [-s, half], [-half, -s]]) {
-      const corner = Math.abs(x) === half && Math.abs(z) === half;
-      const h = corner ? 6 : 1.2;
-      posts.push(at(x, h / 2, z, 1, h, 1));
-    }
-  }
-  instances(post, posts);
-  meshes.push(post);
-
+  // The perimeter is drawn by boundary.ts, at the active view's.
   const listed = plantTrees(scene, paint, map.trees.map((t) => ({ ...t, kind: CONIFER })), map, share, reach);
   meshes.push(...listed.meshes);
   const forests = [listed];

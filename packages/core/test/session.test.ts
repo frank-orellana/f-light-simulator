@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AircraftState, FlightModel } from '../src/flightModel.ts';
-import type { Vec3 } from '../src/math.ts';
+import { fromAxisAngle, type Vec3 } from '../src/math.ts';
 import { NEUTRAL } from '../src/input.ts';
 import { TOWN_AIRFIELD as map } from '../src/town.ts';
 import { CRASH_RESET, FlightSession, OUTSIDE_RESET } from '../src/session.ts';
@@ -85,4 +85,27 @@ test('paused: countdowns stand still', () => {
   run(session, 30, false);
   assert.equal(session.status.resetIn, left);
   assert.ok(model.state.crashed);
+});
+
+test('restart in place: after a crash, where it happened and facing the same way; a manual reset goes to the start', () => {
+  let heading = 0;
+  class Turned extends Parked {
+    reset(at: Vec3, h = 0) { super.reset(at); heading = h; }
+  }
+  const model = new Turned();
+  const session = new FlightSession(map, model);
+  session.restartInPlace = true;
+  const crashAt = (x: number, z: number) => Object.assign(model.state, {
+    position: [x, 0, z], orientation: fromAxisAngle([0, 1, 0], 1), crashed: true,
+  });
+  crashAt(30, 50);
+  run(session, CRASH_RESET + 0.1);
+  assert.deepEqual([model.state.position[0], model.state.position[2]], [30, 50]);
+  assert.ok(Math.abs(heading - 1) < 1e-9 && !model.state.crashed);
+  session.reset();
+  assert.deepEqual([model.state.position[0], model.state.position[2]], [map.start[0], map.start[2]]);
+  session.restartInPlace = false;
+  crashAt(30, 50);
+  run(session, CRASH_RESET + 0.1);
+  assert.deepEqual([model.state.position[0], model.state.position[2]], [map.start[0], map.start[2]]);
 });

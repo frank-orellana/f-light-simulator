@@ -34,6 +34,7 @@ export interface Profile {
   osd: OsdSettings;
   keys: KeyBindings;
   stickMode: StickMode; // the pilot's mode: every controller and the touch sticks follow it
+  restartInPlace: boolean; // after a crash: see FlightSession.restartInPlace
 }
 
 /** Async on purpose: an account-sync store can replace the local one later. */
@@ -50,6 +51,7 @@ export const defaultProfile = (): Profile => ({
   osd: defaultOsd(),
   keys: defaultKeys(),
   stickMode: DEFAULT_STICK_MODE,
+  restartInPlace: false,
 });
 
 /** Re-keys saved controllers by model. Profiles saved before 0.3 used the raw Gamepad.id. */
@@ -84,6 +86,7 @@ export function migrateProfile(saved: unknown): Profile {
       ...defaultProfile(), ...saved, graphics: normalizeGraphics(saved.graphics), osd: normalizeOsd(saved.osd),
       keys: normalizeKeys(saved.keys), controllers: byModel(saved.controllers ?? {}),
       stickMode: pilotMode(saved),
+      restartInPlace: saved.restartInPlace === true,
       touch: saved.touch === 'off' ? 'off' : 'on', // 'auto' before 0.3: now always shown
     };
   }

@@ -106,6 +106,8 @@ export const en = {
   assignDone: 'Done',
   switchPosition: (n: number, of: number) => `${n} of ${of}`,
   shareUsage: 'Share anonymous usage data',
+  restartInPlace: 'After a crash, restart where it happened',
+  restartInPlaceNote: 'Upright and facing the same way, on the ground there. Reset (R) still goes back to the start.',
   shareUsageNote: 'Controller models, the names you give them, aircraft flown, and error reports. No account, email or IP address.',
   auto: 'Auto',
   on: 'On',
@@ -161,6 +163,7 @@ export const en = {
   aircraft: {
     cadet: { name: 'Cadet 140', description: 'High-wing trainer. Stable and forgiving: the place to start.' },
     kestrel: { name: 'Kestrel 160', description: 'Larger low-wing trainer. Heavier and calmer, with gentler rates.' },
+    tourer: { name: 'Tourer', description: 'Full-size four-seat high-wing tourer. Much faster: give it room.' },
     heliTrainer: { name: 'Hover Trainer', description: 'Coaxial helicopter for learning to hover.' },
     quad: { name: 'Quad 250', description: 'Five-inch quadcopter for acro and racing.' },
   },

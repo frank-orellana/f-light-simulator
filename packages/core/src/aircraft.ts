@@ -87,6 +87,34 @@ export const KESTREL: AirplaneSpec = {
   mixer: { differential: 0.3 },
 };
 
+/**
+ * Tourer: a full-size four-seat high-wing tourer, about 11 m of span and a tonne, 172-class.
+ * Its engine is the electric model scaled up (about 130 kW, a 1.9 m prop at 2,700 rpm) until
+ * there is a piston engine model; it flies on the same physics as the RC models. Lifts off
+ * at about 115 km/h, climbs about 3 m/s; hands off it flies at 110-180 km/h with power.
+ */
+export const TOURER: AirplaneSpec = {
+  mass: 1000,
+  wing: {
+    span: 11, chord: 1.48, at: [0, 1, 0.1], incidence: 0.04, dihedral: 0.2, airfoil: 'naca2412',
+    aileron: { chord: 0.25, throw: 0.3 },
+  },
+  stabiliser: { span: 3.4, chord: 1.1, at: [0, 0.1, -4.6], incidence: -0.015, elevator: { chord: 0.4, throw: 0.3 } },
+  fin: { height: 1.3, chord: 1.1, at: [0, 0.4, -4.8], rudder: { chord: 0.4, throw: 0.4 } },
+  body: { length: 7.6, width: 1.1, height: 1.4, frontDrag: 0.25 }, // cowled and faired: half a box's
+  motor: {
+    kv: 7, resistance: 0.1, idleCurrent: 5, at: [0, 0, 2.4], prop: { diameter: 1.9, pitch: 1.4 },
+    downThrust: 0.03, rightThrust: 0.02,
+  },
+  battery: { cells: 100, resistance: 0.0003 },
+  gearHeight: 1.3,
+  gearTrack: 2.5,
+  // The dihedral is far more than the real 1.7° (no fuselage or high-wing effects in the
+  // model), and the mix stands in for rigging: hands off it flies nearly straight at cruise
+  // power and drifts left at full power, as the real one does without right rudder.
+  mixer: { throttleToRoll: 0.026 },
+};
+
 /** A catalogue entry. Names and descriptions live in the locales under `aircraft.<id>`. */
 export interface AircraftSpec {
   id: string;
@@ -125,6 +153,20 @@ export const AIRCRAFT: AircraftSpec[] = [
         // Further back and tilted down more: the low wing is otherwise at the screen's edge.
         onboard: { eye: [0, 0.5, -0.7], pitchDown: 0.35, fov: 1.6 },
         chase: { distance: 5, height: 1.75 },
+      },
+    },
+  },
+  {
+    id: 'tourer', category: 'airplane', span: 11, mass: 1000,
+    flight: {
+      model: 'airplane', spec: TOURER,
+      look: {
+        span: 11, length: 8.3, chord: 1.48, wingY: 1,
+        fuselage: [0.95, 0.95, 0.95], wing: [0.92, 0.92, 0.92], trim: [0.12, 0.22, 0.5],
+        // In the cabin under the wing, looking over the cowl.
+        cockpit: { eye: [0, 0.55, 0.5], width: 1.1 },
+        onboard: { eye: [0, 3.2, -8], pitchDown: 0.18, fov: 1.6 },
+        chase: { distance: 24, height: 6 },
       },
     },
   },

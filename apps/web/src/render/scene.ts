@@ -15,6 +15,7 @@ import type { FieldMap } from '@f-light/core/map';
 import type { AircraftState } from '@f-light/core/flightModel';
 import type { FovView, GraphicsSettings, RenderScale, SceneryDetail, Season } from '@f-light/core/settings';
 import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, type View } from './cameras';
+import { createBoundary } from './boundary';
 import { buildField, SUN, type Field } from './field';
 import { createRadioScreen } from './radioScreen';
 
@@ -73,6 +74,8 @@ export function startRenderer(
   const scene = new Scene(engine);
   scene.skipPointerMovePicking = true; // nothing in the scene is picked with the pointer
   scene.clearColor = new Color4(0.55, 0.72, 0.92, 1);
+  // The flying area's edge fades to a paler sky colour.
+  const boundary = createBoundary(scene, new Vector3(0.75, 0.83, 0.93));
   new HemisphericLight('sun', SUN, scene);
 
   const paint = (name: string, r: number, g: number, b: number) => {
@@ -214,6 +217,7 @@ export function startRenderer(
 
     plane.position.set(...position);
     plane.rotationQuaternion!.set(...orientation);
+    if (fieldMap) boundary.update(getView() === 'ground' ? fieldMap.perimeter.ground : fieldMap.perimeter.following, plane.position);
 
     main.update(getView(), dt, graphics.fov);
     radio.update(getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);

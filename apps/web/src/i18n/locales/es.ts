@@ -108,6 +108,8 @@ export const es: Messages = {
   assignDone: 'Listo',
   switchPosition: (n: number, of: number) => `${n} de ${of}`,
   shareUsage: 'Compartir datos de uso anónimos',
+  restartInPlace: 'Tras un choque, reiniciar donde ocurrió',
+  restartInPlaceNote: 'Derecho y mirando hacia el mismo lado, en el suelo de ese lugar. Reiniciar (R) sigue volviendo al inicio.',
   shareUsageNote: 'Modelos de control, los nombres que les das, aeronaves voladas e informes de errores. Sin cuenta, correo ni dirección IP.',
   auto: 'Auto',
   on: 'Sí',
@@ -163,6 +165,7 @@ export const es: Messages = {
   aircraft: {
     cadet: { name: 'Cadet 140', description: 'Entrenador de ala alta. Estable y noble: el lugar para empezar.' },
     kestrel: { name: 'Kestrel 160', description: 'Entrenador de ala baja más grande. Más pesado y tranquilo, con tasas suaves.' },
+    tourer: { name: 'Tourer', description: 'Avioneta de ala alta de cuatro plazas, a escala real. Mucho más rápida: dale espacio.' },
     heliTrainer: { name: 'Hover Trainer', description: 'Helicóptero coaxial para aprender a mantenerse en el aire.' },
     quad: { name: 'Quad 250', description: 'Cuadricóptero de cinco pulgadas para acrobacia y carreras.' },
   },
