@@ -1,0 +1,242 @@
+# To do
+
+Features still to build, roughly in order within each section. Design notes for several of
+them are in ARCHITECTURE.md ("Seams for later features"). Ideas marked *(maybe)* may never be
+built, but are listed so today's design doesn't rule them out.
+
+## Decide early
+Cheap to allow for now, expensive to retrofit. Check these before building nearby code.
+- ~~**Input sources as a list.**~~ Done: `input/sources.ts`.
+- ~~**More than four controls.**~~ D one: `Controls.aux` (collective, flaps, gear, flight
+  mode, arm).
+- ~~**Assist modes as a layer.**~~ Done: core `assist.ts` (easy, trainer, sport, acro), flown
+  by a quad's flight controller (`quadcopter.ts`) and an airplane's stabiliser
+  (`stabiliser.ts`). A realism setting (below) is the other half.
+- **Renderer with any number of views.** Multiple monitors, VR and split-screen goggles all
+  need several cameras or viewports. Started: camera rigs are separate (`render/cameras.ts`)
+  and the radio screen is a second view.
+- **OSD per aircraft category.** Elements and layouts may differ for airplanes and drones.
+- **Accounts with linked logins.** One account, many logins (Google, Steam, Google Play…),
+  so linking is built in, not bolted on.
+- **Maps as data.** Terrain, spawn points, gates and mission triggers in a format that
+  doesn't depend on the renderer, so maps can be made outside the code. Started: the test
+  field is data in core `map.ts` (size, start, hills as a height function, trees).
+- **Terrain in parts (streaming).** Large maps load tiles near the aircraft and every
+  camera, at lower detail far away. Started: real terrain per map in 512 m chunks of their
+  own detail (TERRAIN.md). Done: floating origin for the renderer, world tiles on a global
+  grid streamed around the camera, physics on them. Next: POI packages (shipped or
+  downloaded), a floating origin for the physics once flights pass about 50 km. See
+  TERRAIN.md "Plan: fly anywhere".
+- **Performance budget.** Old phones must stay playable. Follow ARCHITECTURE.md
+  "Performance"; anything that trades looks for speed joins the graphics presets.
+- ~~**Game rules outside the UI.**~~ Done: core `session.ts` (`FlightSession`) owns the
+  clock, the field and the crash and perimeter resets. New rules (missions, races) go there
+  or beside it, never in Vue. Each UI only shows state and sends commands.
+- **Engine-neutral content.** Models in glTF, maps and aircraft in JSON. No Babylon-only
+  formats, so another renderer or engine can load the same content.
+- **Physics tests as data.** Inputs and expected outputs in JSON files, so a port to
+  another language (or to WebAssembly) can be checked against the same cases.
+- **Core language.** Stay in TypeScript for now. Revisit (Rust or C++ to WebAssembly)
+  when one is true: a console port is real, JSBSim becomes the main flight model, or the
+  physics is too slow in JS. Until then, keep core small, pure and covered by the test data.
+- **Controller-first menus.** Every screen usable with a gamepad alone (focus moves through
+  buttons), as consoles, TVs and Steam Deck need; touch and mouse stay as extras.
+- **Networking once.** Multiplayer rooms and the phone-as-controller both need pairing and
+  a live connection; build one mechanism for both. Choose the room server with portability
+  in mind (Durable Objects are Cloudflare-only).
+- **Scaling.** Will the architecture scale? The sim runs on each device, so the load is
+  rooms and sync, not physics. Measure before choosing.
+
+## Bugs and checks
+Known issues, to deal with later:
+- [ ] Samsung S21 Ultra: no yaw in the raw channels on Firefox (Chrome shows it). Check what
+      Firefox reports for that axis (index, range) and whether the mapping needs it.
+- [ ] Quest 3 (2D browser, tested on main 2026-12-09): its own controllers are not gamepads
+      outside WebXR; a RadioMaster Pocket (ExpressELRS) works. High: 44-45 fps, RC view 27.
+      Medium: 72 fps (the display's cap), RC view 53. Profile why the RC view costs so much
+      more (a level look across the whole field: every tree and house in view, long shadow
+      cascades).
+- [ ] Dev server: right after Vite re-optimises the Babylon dependencies, the first load can
+      fail a shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon
+      import. A page left open while render code changes can also report "program is null"
+      (hot reload swapping modules under a running scene): dev only.
+- [ ] Window bands and roofs show through the boundary wall from outside the flying area
+      (depth bias); only free cameras get there.
+
+- [ ] Firefox error reports hold a stack trace instead of the shader's compile log: send the
+      log too.
+- [ ] Automatic graphics preset: phones in low-power mode cap at 30 fps, which may lower it
+      to Low needlessly. Check the `performance` reports.
+- [ ] First-visit guess is High on every computer: weak laptops with sharp screens start slow
+      until the step-down (20 s).
+- [ ] Blackview (PowerVR GE8320): the dev-server shader error is fixed (Vite no longer
+      pre-bundles Babylon); check it loads, and its frame rate on each preset.
+- [ ] Runway and taxiway paving: the 5 cm photo texture shimmers in the distance (mipmaps,
+      or a coarser texture far away).
+- [ ] Boundary haze wall: check it up close on a phone and on a computer.
+- [ ] SB switch shows nothing in the raw channels over Bluetooth: Bluetooth HID may carry
+      only 8 channels. Check over USB.
+- [ ] Stall warning: tune the 0.85 on / 0.80 off thresholds in flight; later a sound and
+      a buffet before the stall.
+
+## Flight and controls
+- [ ] Component flight model: docs/FLIGHT_MODEL.md, steps 5–6 (1–4 done).
+- [ ] OSD: rpm, battery volts, current and charge (`AircraftState.power`). Then battery
+      capacity per aircraft and a flight-time setting (unlimited by default).
+- [ ] *(maybe)* JSBSim adapter as a `FlightModel`, only for full-size aircraft, as a separate
+      WebAssembly module loaded on demand (LGPL-2.1: library source offered, replaceable
+      module, no ban on reverse engineering in our terms; not on consoles).
+- [ ] Rates, expo and dead zone per control; for quads, rates per assist level in the settings
+      (fixed per level today, Betaflight's defaults in acro).
+- [ ] Realism setting, beside the assist level: relaxed (engine running, ready to go, quick
+      resets) or realistic (start the engine, taxi with brakes and nose-wheel steering, flap
+      limits, battery sag and a flight timer for RC, fuel and checklists for full size; wind
+      and turbulence once there are any).
+- [ ] Assist follow-ups: an airplane's easy level could also hold speed (auto throttle) and
+      pull up near the ground; a rescue switch (level now) for every level; tune the levels
+      with real pilots.
+- [ ] Built-in controller profiles (RadioMaster Pocket USB and Bluetooth, Logitech G920,
+      …) offered next to the saved ones: made from copies of tested calibrations
+      (Settings > Controls > Copy).
+- [ ] Guided calibration for gamepads, flight sticks and yokes (only radios have a wizard).
+- [ ] Keyboard: adjustable rates (roll 0.6 and pitch 0.4 are fixed today) and throttle speed.
+- [ ] Mouse: pitch and roll with the mouse.
+- [ ] Phone as a controller: a page or app on the same network that controls the PC session
+      with touch sticks.
+- [ ] Tree collision follow-ups: wing panels between the tip and the fuselage have no
+      contact point, so a trunk there passes through; trees beyond the scenery reach on Low
+      and Medium are still solid if drawn share includes them (distance is not checked).
+- [ ] Marshfield: building heights from lidar (3DEP surface minus ground) instead of
+      guesses; trees beyond the 2 km square (sparser, or impostors); hangar doors facing
+      the taxiway; move the 280 KB building list out of the core bundle into a fetched
+      file once the physics can load map data asynchronously.
+
+## Aircraft and modes
+- [ ] More airplanes, including aerobatic ones.
+- [ ] Tourer follow-ups: wheel brakes (it creeps at idle, 10 cm/s on grass); a yoke and
+      rudder pedals in the cabin, moving with the controls; turn coordinator, compass and
+      a fuel gauge (fuel burn); flaps and surfaces moving on the 3D model; flaps for touch
+      players; tune the spiral and phugoid (big pitch swings hands off).
+- [ ] Helicopter (Hover Trainer): needs collective and probably more than four controls.
+- [ ] Whoop 75 follow-ups: it feels floaty; compare with a real Air75 II (Racing, 25000 kV
+      assumed) in acro with the same rates, then tune drag, motor response and inertia. Prop
+      wash wobble, ground effect, battery drain (with the realism setting), turtle mode. The
+      ground view loses it past about 30 m.
+- [ ] Keyboard and quads: outside easy, hovering needs fine W/S taps (the throttle stays where
+      it is put); maybe a spring-centred keyboard throttle for quads.
+- [ ] Quad 250 (five-inch): a second QuadSpec on the same model.
+- [ ] Glider: an airplane without a motor; later thermals and slope lift.
+- [ ] Show propellers, ailerons and other moving parts.
+- [ ] Training mode: guided lessons, from taxiing to landing. Offered from the start screen,
+      with options to skip it or log in.
+- [ ] Training pursuit: follow an orb or something more fun.
+- [ ] Race mode: gates against the clock.
+- [ ] Mission mode: rescues, deliveries, pursuit, air shows (via `Simulation.on` events).
+- [ ] Radio screen follow-ups: analog video look (noise, breakup with distance), an
+      EdgeTX-style telemetry screen for planes, a tilted 3D radio held in front of the Ground
+      camera (the video as its screen texture, no extra display camera), gimbals that move.
+
+## Aircraft models
+- [ ] 3D models: `pnpm models` builds each airplane in Blender from its flight spec
+      (tools/models), to apps/web/public/models. Cadet done (high and low detail). Next: the
+      Kestrel; moving surfaces and prop from the mixer (parts are named, pivots on the hinges);
+      a prop disc when spinning; model detail in the graphics presets (low file on low) and
+      the low file far away (distance LOD); meshopt compression once the files grow; hand
+      detail and paint in Blender on top of the generated base.
+
+## Maps
+- [ ] Terrain: Option 2 (pre-built meshes in the file) or a Web Worker, if meshing at load is
+      slow on phones (0.35 s for Marshfield on desktop). Measure first.
+- [ ] Terrain data: USGS 3DEP 1 m lidar for US maps; Copernicus GLO-30 elsewhere.
+- [ ] Terrain: check the Terrain Tiles attribution wording for each source region.
+- [ ] Shadows: measure the high preset's cascades on phones; fewer cascades or a shorter
+      distance if slow.
+- [ ] Shadows: bake the scenery's (trees, buildings) into each ground tile once (per sun
+      step), and keep cascades for the aircraft and the nearest ground only. Fits the world
+      tiles: a tile's shadow mask is made when it loads.
+- [ ] World terrain: faint lines at the map terrain's chunk edges over the sea (skirts showing
+      through); hosting the tiles (R2 behind the CDN) and baking more of the world. The ground
+      can shift a little when a tile turns into its children (physics stands on the shown
+      tile); a step of up to 2.7 m where Marshfield's own terrain meets the tiles.
+- [ ] Plymouth (PYM) and Boston Logan (BOS) as maps: world tiles are baked 10 km around each
+      (`pnpm world-terrain 41.909,-70.729 10` and `42.363,-71.006 10`, not in the bootstrap).
+      Flying between them from Marshfield needs a wider worldReach (22 and 41 km away) and,
+      for Boston, the physics floating origin.
+- [ ] Fantasy map: floating mountains.
+- [ ] El Salvador, possibly with my own drone footage as imagery.
+- [ ] Global data, not only US: OurAirports (runways), ESA WorldCover (land cover and
+      trees), Copernicus DEM (height), Overture Maps (buildings).
+- [ ] Map workflow: how to build custom maps (Blender, glTF, height maps?), loaded from files
+      into the `FieldMap` shape.
+- [ ] Test field: more reference objects (buildings, hangar, windsock) once textures and
+      models are in; measure each with the `performance` reports.
+
+## Screen and settings
+- [ ] Fine-tune camera views per aircraft; check portrait and landscape.
+- [ ] Graphics presets: add shadows, view distance and texture quality as they arrive.
+- [ ] OSD: opacity per element (one slider for all today).
+- [ ] OSD for airplanes: throttle lever, pedals, yoke, stick or wheel.
+- [ ] OSD for drones: Betaflight-like, with horizon and crosshair.
+- [ ] Sound: engine, wind, crash.
+- [ ] Multiple monitors, for professional simulator setups (in the desktop app if the browser
+      can't).
+- [ ] VR headsets (e.g. Quest 3), like Assetto Corsa's OpenVR support; WebXR in the browser.
+- [ ] FPV goggles: split screen, stereoscopic or duplicated.
+
+## Accounts and online
+- [ ] Production deployment: Cloudflare Worker, D1 and the remote migrations.
+- [ ] Accounts and profile sync across platforms (web, Google Play, Steam…), with OAuth and
+      linking further accounts to one profile.
+- [ ] Controller database: default layouts by controller model, from `controller_saved`.
+- [ ] Admin dashboards for the telemetry: frame rate and cost per view by device, GPU,
+      preset and version; errors by code and version; controllers seen and saved; aircraft
+      and assist levels flown. Behind a
+      login, reading D1 (or an export of it).
+- [ ] Multiplayer rooms, public and private: host one, join a private one, or join a random
+      one.
+- [ ] Multiplayer modes: free flight, infinite racing, co-op missions *(maybe)*.
+- [ ] In-game feedback.
+- [ ] Developer debug screen.
+- [ ] Admin app: statistics, default controller settings, player support, frame rate by
+      device and preset (from `performance` events).
+
+## Platforms
+- [ ] Android and iOS with Capacitor.
+- [ ] Desktop build (Electron or similar) and Steam. Check that WebXR (PC VR through
+      SteamVR's OpenXR) works inside the chosen shell before committing to it.
+- [ ] Quest 3 immersive VR (WebXR). First a small test: enter VR in Ground view, fly with a
+      gamepad or a real radio (USB or Bluetooth in the Quest browser?), no UI, and measure
+      frame rate (72–90 fps, drawn per eye). Then in-world UI (the DOM is not visible in
+      immersive VR), headset cameras for Ground and Cockpit, no Chase view (motion sickness).
+      Could ship as a web app in the Meta store.
+- [ ] PC VR in the browser (Chrome and Edge run WebXR on OpenXR, e.g. SteamVR).
+- [ ] *(maybe)* PS5, Xbox, Switch: no web runtime there, so a native client (Godot, Unity
+      or Unreal) reusing core, content and the server API. Needs developer approval and kits.
+      Babylon Native is not a proven route to consoles.
+
+## Far future *(maybe)*
+- [ ] SDR: see your real drone on screen with an SDR-capable Wi-Fi chip, or even control it.
+- [ ] Own hardware that works seamlessly with the app: controller, SDR dongle, drones, FPV
+      systems (goggles, VRx), controlling or watching a drone from the PC.
+
+## Done
+- [x] Translations
+- [x] Touch controls
+- [x] Screen on screen: the radio screen shows the onboard camera in the Ground view.
+- [x] On-screen sticks show the controls from any source; stick mode per pilot.
+- [x] Graphics presets (low, medium, high) with a first-visit guess and automatic step-down.
+- [x] Frame-rate telemetry (`performance` events).
+- [x] Test field: 1 km perimeter, trees, hills beyond, distance from the start in the OSD.
+- [x] Perimeter: 60 s countdown to fly back inside (30 s out of sight from the ground view),
+      then the aircraft is reset. Chase and cockpit views fly as far as the world terrain is
+      baked.
+- [x] Stall warning on the OSD.
+- [x] Saved controllers: copy as text, paste, use for another controller, delete.
+- [x] Tourer: cabin with live instruments, 160 hp piston engine, flaps (F/G keys).
+- [x] Assist levels (easy, trainer, sport, acro) for quads and airplanes, picked on the start
+      screen or by a flight mode switch once moved; shown on the OSD.
+- [x] Whoop 75: the first drone, flown through its FPV camera.
+- [x] Controller icon (top right): set up, not set up, none.
+- [x] Fast forward 1×, 2×, 4×; telemetry per view with the version each device ran.
+- [x] Trees are solid (the share drawn at the scenery detail); controllers named by model,
+      setup copied from another controller in the controller dialog.
