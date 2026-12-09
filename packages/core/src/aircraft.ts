@@ -40,6 +40,8 @@ export interface AirplaneLook {
   struts?: boolean;
   /** Chase camera: how far behind and how high above the aircraft. */
   chase: { distance: number; height: number };
+  /** The view a flight starts in; default 'ground', an RC model seen by its pilot. */
+  startView?: 'ground' | 'cockpit' | 'onboard' | 'chase';
 }
 
 /** Which flight model an aircraft uses, with its data. */
@@ -174,6 +176,7 @@ export const AIRCRAFT: AircraftSpec[] = [
         cockpit: { eye: [0, 0.85, 0.4], width: 1.1, cabin: true },
         onboard: { eye: [0, 3.2, -8], pitchDown: 0.18, fov: 1.6 },
         chase: { distance: 24, height: 6 },
+        startView: 'cockpit', // full size: flown from the seat
       },
     },
   },

@@ -80,7 +80,12 @@ export const UNITS: Units[] = ['metric', 'imperial', 'knots'];
 
 // The stick positions are shown by the on-screen sticks (see Profile.touch), not the OSD.
 // radioScreen: the screen of the radio in the pilot's hands, shown in the Ground view.
-export const OSD_ITEMS = ['flightData', 'attitude', 'performance', 'radioScreen'] as const;
+// homeArrow: points to the start from the screen's edge while it is out of sight; it is
+// placed by where the start is, not by the layout.
+export const OSD_ITEMS = ['flightData', 'attitude', 'performance', 'radioScreen', 'homeArrow'] as const;
+/** The elements the player places (see OsdSettings.layouts). */
+export type PlacedOsdItem = Exclude<OsdItem, 'homeArrow'>;
+export const PLACED_OSD_ITEMS = OSD_ITEMS.filter((i): i is PlacedOsdItem => i !== 'homeArrow');
 export type OsdItem = typeof OSD_ITEMS[number];
 
 // distance: from the start, horizontally.
@@ -104,7 +109,7 @@ export interface OsdSettings {
   show: Record<OsdItem, boolean>;
   flightData: Record<FlightDataField, boolean>;
   /** Only elements the player has moved; the others use the built-in default layout. */
-  layouts: Record<Orientation, Partial<Record<OsdItem, OsdPlacement>>>;
+  layouts: Record<Orientation, Partial<Record<PlacedOsdItem, OsdPlacement>>>;
 }
 
 /** Medium until the web app guesses better for the device; see platform/device.ts. */
@@ -115,7 +120,7 @@ export const defaultGraphics = (): GraphicsSettings => ({
 export const defaultOsd = (): OsdSettings => ({
   units: 'metric',
   opacity: 0.25,
-  show: { flightData: true, attitude: false, performance: false, radioScreen: true },
+  show: { flightData: true, attitude: false, performance: false, radioScreen: true, homeArrow: true },
   flightData: { height: true, speed: true, distance: true, throttle: false },
   layouts: { landscape: {}, portrait: {} },
 });
@@ -165,8 +170,8 @@ export function normalizeOsd(saved: unknown): OsdSettings {
   const layouts = obj(s.layouts);
   const layout = (o: Orientation) => {
     const l = obj(layouts[o]);
-    const out: Partial<Record<OsdItem, OsdPlacement>> = {};
-    for (const item of OSD_ITEMS) {
+    const out: Partial<Record<PlacedOsdItem, OsdPlacement>> = {};
+    for (const item of PLACED_OSD_ITEMS) {
       const p = obj(l[item]);
       if (typeof p.x === 'number' && typeof p.y === 'number') out[item] = { x: num(p.x, 0, 1, 0), y: num(p.y, 0, 1, 0) };
     }

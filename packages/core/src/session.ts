@@ -123,7 +123,7 @@ export class FlightSession {
   }
 
   /** The map's start, on whatever is there: the ground, a runway, a roof. */
-  private start(): Vec3 {
+  start(): Vec3 {
     const [x, , z] = this.map.start;
     return [x, this.sim.world.heightAt(x, z), z];
   }

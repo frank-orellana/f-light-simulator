@@ -74,6 +74,7 @@ export const AUX_CONTROLS = {
   arm: { kind: 'switch', positions: 2 }, // drone motors: 0 = disarmed
   reset: { kind: 'switch', positions: 2 }, // the game, not the aircraft: resets on each move to 1
   view: { kind: 'switch', positions: 2 }, // the game too: the next view on each move to 1
+  fastForward: { kind: 'switch', positions: 2 }, // the game: double speed on or off on each move to 1
 } as const satisfies Record<string, { kind: 'lever' } | { kind: 'switch'; positions: number }>;
 export type AuxName = keyof typeof AUX_CONTROLS;
 export const AUX_NAMES = Object.keys(AUX_CONTROLS) as AuxName[];
