@@ -49,6 +49,10 @@ export const es: Messages = {
     lowered: (preset: string) => `Calidad gráfica bajada a ${preset} para mayor fluidez`,
     radioVideo: 'Vídeo de la pantalla de la radio',
     radioVideoNote: 'Nitidez y fotogramas del vídeo de la cámara en la pantalla de la radio.',
+    scenery: 'Paisaje',
+    sceneryNote: 'Cuántos árboles, y hasta qué distancia se dibujan casas y árboles.',
+    season: 'Estación',
+    seasons: { summer: 'Verano', autumn: 'Otoño' },
     resolution: 'Resolución de renderizado',
     resolutionNote: 'Porcentaje de la resolución completa de la pantalla. Menos es más rápido y ahorra batería; Auto sirve para la mayoría de dispositivos.',
     percent: (n: number) => `${n} %`,
@@ -95,6 +99,7 @@ export const es: Messages = {
   auxControls: {
     collective: 'Colectivo', flaps: 'Flaps', gear: 'Tren de aterrizaje', flightMode: 'Modo de vuelo', arm: 'Armar motores',
     reset: 'Reiniciar (botón o interruptor)',
+    view: 'Cambiar vista (botón o interruptor)',
   },
   assign: 'Asignar',
   clear: 'Quitar',

@@ -2,7 +2,7 @@
 // session, so every model (ours, a future JSBSim) flies over the same hills in the same wind.
 // Solid things are the terrain and the map's structures: boxes such as a runway's pavement, a
 // hangar or a building, which can be landed on and flown into.
-import { heightAt, type FieldMap, type Structure, type SurfaceKind } from './map.ts';
+import { heightAt, waterAt, type FieldMap, type Structure, type SurfaceKind } from './map.ts';
 import { normalize, setVec, type Vec3 } from './math.ts';
 
 export interface Air { density: number; wind: Vec3 }
@@ -31,6 +31,7 @@ export const SURFACES: Record<SurfaceKind, { rolling: number; grip: number }> = 
   grass: { rolling: 0.04, grip: 0.8 },
   asphalt: { rolling: 0.02, grip: 0.9 },
   concrete: { rolling: 0.025, grip: 0.85 },
+  water: { rolling: 1, grip: 1 }, // never rolled on: touching it is a crash
 };
 
 /**
@@ -155,7 +156,7 @@ export function fieldWorld(map: FieldMap): World {
       if (out.depth !== Infinity) return out;
       const x = p[0], z = p[2];
       const h = height(x, z);
-      out.surface = 'grass';
+      out.surface = map.water && waterAt(map.water, x, z) ? 'water' : 'grass';
       if (h <= p[1]) {
         out.depth = h - p[1];
         setVec(out.normal, 0, 1, 0);

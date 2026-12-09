@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { distanceFromStart, geoToLocal, heightAt, insideField } from '../src/map.ts';
+import { distanceFromStart, geoToLocal, heightAt, insideField, waterAt } from '../src/map.ts';
 import { findMap, MAPS } from '../src/maps.ts';
 import { MARSHFIELD, RUNWAY_HEADING, RUNWAY_LENGTH } from '../src/marshfield.ts';
 import { TOWN_AIRFIELD as map } from '../src/town.ts';
@@ -71,4 +71,15 @@ test('Marshfield is on real coordinates: runway 6/24 is 1,189 m long, about 46°
   assert.equal(world.touchAt([...taxiway], touch()).surface, 'asphalt');
   assert.ok(MARSHFIELD.structures.filter((s) => s.kind === 'hangar').length >= 5);
   assert.ok(MARSHFIELD.structures.filter((s) => s.kind === 'house').length > 1000);
+});
+
+test('Marshfield has water: the sea north-east, none at the start, the runway or the pilot', () => {
+  const water = MARSHFIELD.water!;
+  assert.ok(waterAt(water, 2400, 2400)); // the bay, beyond the beach
+  assert.ok(!waterAt(water, MARSHFIELD.start[0], MARSHFIELD.start[2]));
+  assert.ok(!waterAt(water, 0, 0)); // the airport reference point, on the runway
+  assert.ok(!waterAt(water, MARSHFIELD.pilot[0], MARSHFIELD.pilot[2]));
+  assert.ok(!waterAt(water, 9999, 0)); // beyond the grid: dry
+  const t = touch();
+  assert.equal(fieldWorld(MARSHFIELD).touchAt([2400, -0.1, 2400], t).surface, 'water');
 });

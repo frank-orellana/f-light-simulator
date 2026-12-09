@@ -4,9 +4,10 @@ import { bindKey, defaultKeys, KEY_ACTIONS, type KeyAction, type KeyBindings } f
 import { STICK_MODES, type StickMode } from '@f-light/core/input';
 import type { Profile, TouchMode } from '@f-light/core/profile';
 import {
-  FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, GRAPHICS_PRESETS, OSD_ITEMS, RENDER_SCALES, UNITS,
-  VIDEO_QUALITIES, presetOf, withPreset, type FlightDataField, type FovView, type GraphicsPreset,
-  type GraphicsSettings, type OsdItem, type OsdSettings, type RenderScale, type Units, type VideoQuality,
+  FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, GRAPHICS_PRESETS, OSD_ITEMS, RENDER_SCALES, SCENERY_DETAILS,
+  SEASONS, UNITS, VIDEO_QUALITIES, presetOf, withPreset, type FlightDataField, type FovView, type GraphicsPreset,
+  type GraphicsSettings, type OsdItem, type OsdSettings, type RenderScale, type SceneryDetail, type Season, type Units,
+  type VideoQuality,
 } from '@f-light/core/settings';
 import { languages, signedDegrees, t } from '../i18n';
 import { keyLabel } from './keyHints';
@@ -179,6 +180,23 @@ onBeforeUnmount(() => removeEventListener('keydown', takeKey, true));
         </select>
         <p class="note">{{ t.graphics.radioVideoNote }}</p>
 
+        <h2>{{ t.graphics.scenery }}</h2>
+        <select
+          :value="profile.graphics.scenery" :aria-label="t.graphics.scenery"
+          @change="setGraphics({ scenery: value($event) as SceneryDetail })"
+        >
+          <option v-for="v in SCENERY_DETAILS" :key="v" :value="v">{{ t.graphics.presets[v] }}</option>
+        </select>
+        <p class="note">{{ t.graphics.sceneryNote }}</p>
+
+        <h2>{{ t.graphics.season }}</h2>
+        <select
+          :value="profile.graphics.season" :aria-label="t.graphics.season"
+          @change="setGraphics({ season: value($event) as Season })"
+        >
+          <option v-for="v in SEASONS" :key="v" :value="v">{{ t.graphics.seasons[v] }}</option>
+        </select>
+
         <h2>{{ t.graphics.fov }}</h2>
         <label v-for="v in FOV_VIEWS" :key="v" class="slider">
           <span>{{ t.views[v] }}</span>
@@ -235,12 +253,14 @@ onBeforeUnmount(() => removeEventListener('keydown', takeKey, true));
 
 <style scoped>
 .settings {
-  position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; overflow: auto;
+  position: fixed; inset: 0; z-index: 8; display: flex; overflow: auto;
+  /* Centred by auto margins: unlike place-items: center, a sheet taller than the screen
+     still scrolls to its top (landscape phones). */
   padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
   background: #0b1a2ecc;
 }
 .sheet {
-  width: min(560px, 100%); min-height: min(420px, 100%); color: #fff;
+  margin: auto; width: min(560px, 100%); min-height: min(420px, 100%); color: #fff;
   font: 14px/1.5 system-ui, sans-serif; padding: 18px 20px; border-radius: 14px;
   background: #141a22f2; box-shadow: 0 12px 40px #000a; box-sizing: border-box;
 }

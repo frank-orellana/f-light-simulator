@@ -1,7 +1,7 @@
 // Points of the aircraft that can touch the ground: wheels, and hard points (wingtips, nose,
 // tail, top). Each is a spring and damper against whatever solid it is in (terrain, a runway, a
 // roof, a wall), with that surface's friction. A crash is a contact hitting or sliding harder
-// than it can take. Allocation-free per step.
+// than it can take, or touching water. Allocation-free per step.
 import type { AircraftState } from './flightModel.ts';
 import {
   addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3,
@@ -97,7 +97,7 @@ export function contactForces(
     rotateInto(v, q, v);
     addScaled(v, s.velocity, 1);
     const vn = dot(v, n);
-    if (-vn > c.crashSpeed) out.crashed = true;
+    if (-vn > c.crashSpeed || hit.surface === 'water') out.crashed = true;
     const press = Math.max(0, spring.stiffness * depth - spring.damping * vn);
     setVec(along, v[0], v[1], v[2]);
     addScaled(along, n, -vn);

@@ -97,12 +97,14 @@ function fly() {
 
 <style scoped>
 .start {
-  position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; overflow: auto;
+  position: fixed; inset: 0; z-index: 5; display: flex; overflow: auto;
+  /* Centred by auto margins: unlike place-items: center, a sheet taller than the screen
+     still scrolls to its top (landscape phones). */
   padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
   background: linear-gradient(#0b1a2ecc, #0b1a2e99);
 }
 .sheet {
-  width: min(640px, 100%); color: #fff; font: 14px/1.4 system-ui, sans-serif;
+  margin: auto; width: min(640px, 100%); color: #fff; font: 14px/1.4 system-ui, sans-serif;
   padding: 18px 20px; border-radius: 14px; background: #141a22e6; box-shadow: 0 12px 40px #000a;
   box-sizing: border-box;
 }

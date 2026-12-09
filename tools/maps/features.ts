@@ -3,7 +3,9 @@
 //   rectangle, with heights and roofs guessed from size and place (the data has no heights);
 //   written into core (they are solid) as packages/core/src/data/<map>-buildings.json;
 // - forest in a land-cover raster becomes trees on a jittered grid, written for the
-//   renderer as apps/web/public/maps/<map>/trees.bin.
+//   renderer as apps/web/public/maps/<map>/trees.bin;
+// - water in it becomes a grid of 5 m cells, in core (landing on water is a crash) as
+//   packages/core/src/data/<map>-water.json.
 // Answers are cached in tools/.cache, so running it again downloads nothing.
 //   pnpm --filter @f-light/tools features [map id]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -17,9 +19,10 @@ import type { BuildingRow } from '../../packages/core/src/buildings.ts';
 interface Sources {
   /** ArcGIS feature layer of footprint polygons. */
   footprints: string;
-  /** ArcGIS image service of land-cover classes, and which classes are trees: kind per class. */
+  /** ArcGIS image service of land-cover classes, and which classes grow trees, and how. */
   landCover: string;
-  forest: Record<number, TreeKind>;
+  forest: Record<number, Stand>;
+  water: number[];
   /** Buildings are fetched this far from the origin (square measure), trees this far. */
   buildingReach: number;
   treeReach: number;
@@ -35,14 +38,26 @@ const marshfieldRunway = (x: number, z: number) => {
   return { along: x * Math.sin(h) + z * Math.cos(h), across: x * Math.cos(h) - z * Math.sin(h) };
 };
 
-/** 0 deciduous, 1 evergreen, 2 swamp (forested wetland: shorter, sparser). */
-type TreeKind = 0 | 1 | 2;
+/**
+ * Trees of one land-cover class: where they grow (0 upland, 1 swamp, 2 scrub), the share of
+ * conifers (the rest are broadleaf), the share of grid cells with a tree, and heights (m).
+ * Stands are mixed, as real ones are: the class only says what most of the trees are.
+ * Each tree is written as kind = shape + 2 x place, shape 0 broadleaf, 1 conifer.
+ */
+interface Stand { place: 0 | 1 | 2; conifers: number; density: number; height: [number, number] }
 
 const SOURCES: Record<string, Sources> = {
   marshfield: {
     footprints: 'https://services1.arcgis.com/hGdibHYSPO59RG1h/ArcGIS/rest/services/Building_Structures/FeatureServer/0',
     landCover: 'https://gis.eea.mass.gov/imgsvr/rest/services/Hosted/Massachusetts_C_CAP_Land_Cover_High_Res_2016/ImageServer',
-    forest: { 9: 0, 10: 1, 13: 2 },
+    forest: {
+      9: { place: 0, conifers: 0.2, density: 1, height: [10, 22] }, // deciduous: oaks, maples, some white pine
+      10: { place: 0, conifers: 0.75, density: 1, height: [9, 24] }, // evergreen: pines, with oaks
+      13: { place: 1, conifers: 0.12, density: 0.5, height: [5, 13] }, // forested wetland: red maple, some cedar
+      12: { place: 2, conifers: 0.35, density: 0.25, height: [3, 7] }, // scrub: shrubby oaks, pitch pine
+    },
+    // Open water, palustrine and estuarine aquatic beds; 0 (no data) is the sea beyond the coast.
+    water: [0, 21, 22, 23],
     buildingReach: 2500,
     treeReach: 1000,
     airport: (x, z) => {
@@ -192,39 +207,50 @@ async function buildings(map: FieldMap, s: Sources) {
 
 // --- Trees -----------------------------------------------------------------------------
 
-/** Land-cover classes over the square, one byte a metre, north up. */
-async function landCover(map: FieldMap, s: Sources, origin: GeoPoint) {
-  const size = 2 * s.treeReach; // 1 m a pixel
-  const [south, west] = localToGeo(origin, -s.treeReach, -s.treeReach);
-  const [north, east] = localToGeo(origin, s.treeReach, s.treeReach);
+/**
+ * Land-cover classes over (at least) the square of side 2 x reach, size pixels a side, north
+ * up, with the extent they cover: the service widens the box to square pixels in degrees.
+ */
+async function landCover(map: FieldMap, s: Sources, origin: GeoPoint, reach = s.treeReach, size = 2 * reach) {
+  const [south, west] = localToGeo(origin, -reach, -reach);
+  const [north, east] = localToGeo(origin, reach, reach);
   const url = `${s.landCover}/exportImage?bbox=${west},${south},${east},${north}&bboxSR=4326&imageSR=4326`
-    + `&size=${size},${size}&format=tiff&pixelType=U8&interpolation=RSP_NearestNeighbor&f=image`;
-  const tiff = await cached(`landcover/${map.id}_${s.treeReach}.tif`, url);
-  const { data, info } = await sharp(tiff).raw().toBuffer({ resolveWithObject: true });
-  return { data, info, south, west, north, east };
+    + `&size=${size},${size}&format=tiff&pixelType=U8&interpolation=RSP_NearestNeighbor&compression=None`;
+  const key = `landcover/${map.id}_${reach}_${size}`;
+  const tiff = await cached(`${key}.tif`, `${url}&f=image`);
+  const { extent } = JSON.parse((await cached(`${key}.json`, `${url}&f=json`)).toString());
+  // Tiles with no data at all (the open sea) come back broken: read them as 0.
+  const { data, info } = await sharp(tiff, { failOn: 'none' }).raw().toBuffer({ resolveWithObject: true });
+  return { data, info, south: extent.ymin, west: extent.xmin, north: extent.ymax, east: extent.xmax };
 }
 
-async function trees(map: FieldMap, s: Sources) {
-  const origin = map.origin!;
-  const cover = await landCover(map, s, origin);
+/** The land-cover class at x, z (metres east and north of the origin); 0 outside. */
+function classes(origin: GeoPoint, cover: Awaited<ReturnType<typeof landCover>>) {
   const { width, height, channels } = cover.info;
-  const classAt = (x: number, z: number) => {
+  return (x: number, z: number) => {
     const [lat, lon] = localToGeo(origin, x, z);
     const i = Math.floor((lon - cover.west) / (cover.east - cover.west) * width);
     const j = Math.floor((cover.north - lat) / (cover.north - cover.south) * height);
     if (i < 0 || j < 0 || i >= width || j >= height) return 0;
     return cover.data[(j * width + i) * channels];
   };
-  // A jittered grid: one tree a cell where the cell's point is forest (swamp: every other).
+}
+
+async function trees(map: FieldMap, s: Sources) {
+  const origin = map.origin!;
+  const classAt = classes(origin, await landCover(map, s, origin));
+  // A jittered grid: a tree in a cell where the cell's point is in a stand, as dense as it is.
   const SPACING = 9;
   const rand = random(17);
   const out: number[] = [];
   for (let z = -s.treeReach; z < s.treeReach; z += SPACING) {
     for (let x = -s.treeReach; x < s.treeReach; x += SPACING) {
-      const tx = x + rand() * SPACING, tz = z + rand() * SPACING, r = rand();
-      const kind = s.forest[classAt(tx, tz)];
-      if (kind === undefined || (kind === 2 && r < 0.5) || s.treeless(tx, tz)) continue;
-      const tall = kind === 2 ? 5 + r * 6 : 11 + r * 9;
+      const tx = x + rand() * SPACING, tz = z + rand() * SPACING, here = rand(), conifer = rand(), size = rand();
+      const stand = s.forest[classAt(tx, tz)];
+      if (!stand || here >= stand.density || s.treeless(tx, tz)) continue;
+      const [low, high] = stand.height;
+      const tall = low + (high - low) * Math.sqrt(size); // more tall trees than short ones
+      const kind = (conifer < stand.conifers ? 1 : 0) + 2 * stand.place;
       out.push(Math.round(tx * 10), Math.round(tz * 10), Math.round(tall * 10), kind);
     }
   }
@@ -234,10 +260,36 @@ async function trees(map: FieldMap, s: Sources) {
   console.log(`${map.id}: ${out.length / 4} trees, ${(out.length * 2 / 1024).toFixed(0)} KB`);
 }
 
+// --- Water -----------------------------------------------------------------------------
+
+/** Water over the whole flying area: rows of 5 m cells from the south, as runs of columns. */
+async function water(map: FieldMap, s: Sources) {
+  const origin = map.origin!;
+  const CELL = 5, reach = map.perimeter.following, n = 2 * reach / CELL;
+  const classAt = classes(origin, await landCover(map, s, origin, reach, 2000));
+  const wet = new Set(s.water);
+  const rows: number[][] = [];
+  let cells = 0;
+  for (let j = 0; j < n; j++) {
+    const runs: number[] = [];
+    let from = -1;
+    for (let i = 0; i <= n; i++) {
+      const isWet = i < n && wet.has(classAt(-reach + (i + 0.5) * CELL, -reach + (j + 0.5) * CELL));
+      if (isWet && from < 0) from = i;
+      if (!isWet && from >= 0) { runs.push(from, i); cells += i - from; from = -1; }
+    }
+    rows.push(runs);
+  }
+  const file = join(CORE_DATA, `${map.id}-water.json`);
+  writeFileSync(file, JSON.stringify({ cell: CELL, reach, rows }) + '\n');
+  console.log(`${map.id}: water ${(cells * CELL * CELL / 1e6).toFixed(2)} km², ${(JSON.stringify(rows).length / 1024).toFixed(0)} KB`);
+}
+
 const only = process.argv[2];
 for (const map of MAPS) {
   const s = SOURCES[map.id];
   if (!s || !map.origin || (only && map.id !== only)) continue;
   await buildings(map, s);
   await trees(map, s);
+  await water(map, s);
 }

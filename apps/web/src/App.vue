@@ -181,7 +181,7 @@ function onKey(code: string) {
   if (code === keys.view) view.value = nextView(view.value);
 }
 
-let lastResetSwitch: number | undefined;
+let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined;
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
   const input = inputs.read(Math.min(elapsed, 0.1));
@@ -189,10 +189,14 @@ function frame(elapsed: number) {
   Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
   // Paused while a menu covers the screen.
   const running = flying.value && !settingsOpen.value && !editingLayout.value;
-  // A reset button or switch: once per move to on, never while a menu is open (assigning it).
+  // Reset and view buttons or switches: once per move to on, never while a menu is open
+  // (assigning them).
   const resetSwitch = running ? input.aux?.reset : undefined;
   if (resetSwitch === 1 && lastResetSwitch === 0) reset();
   lastResetSwitch = resetSwitch;
+  const viewSwitch = running ? input.aux?.view : undefined;
+  if (viewSwitch === 1 && lastViewSwitch === 0) view.value = nextView(view.value);
+  lastViewSwitch = viewSwitch;
   session.update(elapsed, controls, running);
   if (running) {
     frameStats.add(elapsed, radioScreen.value !== null);

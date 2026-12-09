@@ -45,6 +45,10 @@ export const en = {
     lowered: (preset: string) => `Graphics quality lowered to ${preset} for a smoother frame rate`,
     radioVideo: 'Radio screen video',
     radioVideoNote: 'Sharpness and frame rate of the camera video on the radio\'s screen.',
+    scenery: 'Scenery',
+    sceneryNote: 'How many trees, and how far away houses and trees are drawn.',
+    season: 'Season',
+    seasons: { summer: 'Summer', autumn: 'Autumn' },
     resolution: 'Render resolution',
     resolutionNote: 'Percent of the screen\'s full resolution. Lower is faster and saves battery; Auto suits most devices.',
     percent: (n: number) => `${n}%`,
@@ -93,6 +97,7 @@ export const en = {
   auxControls: {
     collective: 'Collective', flaps: 'Flaps', gear: 'Landing gear', flightMode: 'Flight mode', arm: 'Arm motors',
     reset: 'Reset (button or switch)',
+    view: 'Change view (button or switch)',
   },
   assign: 'Assign',
   clear: 'Clear',

@@ -9,6 +9,7 @@ import {
 import type { Vec3 } from './math.ts';
 import { fromRows, type BuildingRow } from './buildings.ts';
 import buildings from './data/marshfield-buildings.json' with { type: 'json' };
+import water from './data/marshfield-water.json' with { type: 'json' };
 
 /** Airport reference point; elevation 8.9 ft. */
 const ORIGIN: GeoPoint = { lat: 42.097499, lon: -70.67302, elevation: 2.7 };
@@ -75,6 +76,7 @@ export const MARSHFIELD: FieldMap = {
   // Trees where the land cover says forest (tools/maps/features.ts), drawn from a file.
   trees: [],
   treeFile: 'maps/marshfield/trees.bin',
+  water,
   structures: STRUCTURES,
   // MassGIS 2025 aerial imagery (tools/maps): the flying area at 2.4 m a pixel, the 2 km
   // around the airport (the ground view's area) at 1 m, and 600 m around the RC pilot at 0.3 m.

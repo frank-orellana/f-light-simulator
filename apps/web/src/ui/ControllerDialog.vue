@@ -175,11 +175,13 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
 
 <style scoped>
 .backdrop {
-  position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
+  position: fixed; inset: 0; z-index: 10; display: flex; overflow: auto;
+  /* Centred by auto margins: unlike place-items: center, a sheet taller than the screen
+     still scrolls to its top (landscape phones). */
   background: #0008; padding: 12px;
 }
 .dialog {
-  width: min(400px, 100%); max-height: 100%; overflow: auto; box-sizing: border-box;
+  margin: auto; width: min(400px, 100%); max-height: 100%; overflow: auto; box-sizing: border-box;
   padding: 16px 18px; border-radius: 12px; background: #1b1e22f2; color: #fff;
   font: 14px/1.5 system-ui, sans-serif; box-shadow: 0 10px 40px #000a;
 }

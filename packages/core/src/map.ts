@@ -7,7 +7,8 @@ import type { Vec3 } from './math.ts';
 export interface Tree { x: number; z: number; height: number }
 
 /** What wheels roll on: see SURFACES in world.ts. */
-export type SurfaceKind = 'grass' | 'asphalt' | 'concrete';
+/** Water is the terrain's only: anything touching it has crashed. */
+export type SurfaceKind = 'grass' | 'asphalt' | 'concrete' | 'water';
 
 /**
  * A solid box standing on the field: a runway's pavement, an apron, a hangar, a building.
@@ -46,6 +47,13 @@ export interface GeoPoint { lat: number; lon: number; elevation: number }
  */
 export interface GroundImage { file: string; half: number; pixels: number; centre?: [number, number] }
 
+/**
+ * Where the ground is water: square cells of side cell metres over the square of side
+ * 2 x reach on the origin, in rows from the south; each row lists runs of wet columns as
+ * [from, to) pairs. Made by tools/maps.
+ */
+export interface WaterGrid { cell: number; reach: number; rows: number[][] }
+
 export interface FieldMap {
   id: string;
   /** Where the map's origin is on Earth, for real places: x east, z north, y up from there. */
@@ -66,12 +74,16 @@ export interface FieldMap {
   hills: { from: number; ramp: number; height: number };
   trees: Tree[];
   structures: Structure[];
-  /** Trees beyond the list above, for the renderer: Int16 quads x, z, height (dm), kind (0 deciduous, 1 evergreen, 2 swamp). */
+  /**
+   * Trees beyond the list above, for the renderer: Int16 quads x, z, height (dm), kind:
+   * shape + 2 x place, shape 0 broadleaf or 1 conifer, place 0 upland, 1 swamp or 2 scrub.
+   */
   treeFile?: string;
   /** Aerial photos of the ground, widest first; each sharper one is drawn over the last. */
   imagery?: GroundImage[];
   /** Who the photos are from, as they ask to be credited (a name: not translated). */
   imageryCredit?: string;
+  water?: WaterGrid;
 }
 
 /** Repeatable random numbers in 0..1 (mulberry32): the same seed gives the same map. */
@@ -98,6 +110,15 @@ export function heightAt(map: FieldMap, x: number, z: number) {
   // Rolling hills from a few long waves, 0..1.
   const waves = (Math.sin(x * 0.011 + 1.3) * Math.cos(z * 0.009) + Math.sin((x + z) * 0.006) * 0.6 + 1.6) / 3.2;
   return height * rise * waves;
+}
+
+/** Whether the ground at x, z is water. */
+export function waterAt(grid: WaterGrid, x: number, z: number) {
+  const row = grid.rows[Math.floor((z + grid.reach) / grid.cell)];
+  if (!row) return false;
+  const i = Math.floor((x + grid.reach) / grid.cell);
+  for (let k = 0; k < row.length && row[k] <= i; k += 2) if (i < row[k + 1]) return true;
+  return false;
 }
 
 /** Inside the flying area; standing: as seen from the ground view. */

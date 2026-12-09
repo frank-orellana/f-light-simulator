@@ -13,9 +13,9 @@ import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { FieldMap } from '@f-light/core/map';
 import type { AircraftState } from '@f-light/core/flightModel';
-import type { FovView, GraphicsSettings, RenderScale } from '@f-light/core/settings';
+import type { FovView, GraphicsSettings, RenderScale, SceneryDetail, Season } from '@f-light/core/settings';
 import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, type View } from './cameras';
-import { buildField, SUN } from './field';
+import { buildField, SUN, type Field } from './field';
 import { createRadioScreen } from './radioScreen';
 
 export { VIEWS, nextView, type View } from './cameras';
@@ -95,10 +95,13 @@ export function startRenderer(
     return mesh;
   };
 
-  let field: (() => void) | undefined;
+  // The field is rebuilt when the scenery detail changes, and recoloured with the season.
+  let field: Field | undefined, fieldMap: FieldMap | undefined, scenery: SceneryDetail, season: Season;
   function setMap(map: FieldMap) {
-    field?.();
-    field = buildField(scene, map, paint);
+    field?.dispose();
+    ({ scenery, season } = getGraphics());
+    field = buildField(scene, map, paint, scenery, season);
+    fieldMap = map;
     PILOT.set(...map.pilot);
   }
 
@@ -203,6 +206,9 @@ export function startRenderer(
     // Also follows window resizes and moves to a screen with another pixel density.
     const level = 1 / pixelRatio(graphics.renderScale);
     if (engine.getHardwareScalingLevel() !== level) engine.setHardwareScalingLevel(level);
+
+    if (fieldMap && graphics.scenery !== scenery) setMap(fieldMap);
+    if (graphics.season !== season) field?.setSeason(season = graphics.season);
 
     const { position, orientation } = onFrame(dt);
 
