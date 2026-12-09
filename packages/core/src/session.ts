@@ -4,7 +4,7 @@
 import type { FlightModel } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import { rotate, type Vec3 } from './math.ts';
-import { distanceFromStart, insideField, waterAt, type FieldMap } from './map.ts';
+import { distanceFromStart, insideField, waterAt, type FieldMap, type Tree } from './map.ts';
 import { Simulation } from './simulation.ts';
 import { fieldWorld } from './world.ts';
 
@@ -63,6 +63,11 @@ export class FlightSession {
   setAircraft(model: FlightModel) {
     this.sim.add(LOCAL, model);
     this.reset();
+  }
+
+  /** The trees that are solid on this map (see fieldWorld); the aircraft stays where it is. */
+  setTrees(trees: readonly Tree[]) {
+    this.sim.world = fieldWorld(this.map, trees);
   }
 
   /** Another map: its ground under every aircraft, and back to its start. */

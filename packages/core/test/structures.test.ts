@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ComponentAirplane } from '../src/airplane.ts';
 import { CADET } from '../src/aircraft.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
-import type { Structure } from '../src/map.ts';
+import { shownTrees, type Structure } from '../src/map.ts';
 import { TOWN_AIRFIELD as TEST_FIELD } from '../src/town.ts';
 import type { Vec3 } from '../src/math.ts';
 import { FlightSession } from '../src/session.ts';
@@ -137,4 +137,34 @@ test('a gentle hangar roof can be landed on, along its ridge', () => {
   assert.ok(m.state.onGround && !m.state.crashed);
   assert.ok(Math.abs(m.state.position[1] - (8.2 + REST)) < 0.05, `height ${m.state.position[1]}`);
   // Main wheels either side of the ridge: it drifts down one slope as it rolls, as it would.
+});
+
+test('a tree: solid trunk and crown, nothing above it or beside it', () => {
+  const world = fieldWorld({ ...TEST_FIELD, structures: [], trees: [] }, [{ x: 100, z: 0, height: 10 }]);
+  const at = (x: number, y: number, z = 0) => world.touchAt([x, y, z], touch());
+  assert.equal(at(100.2, 1).surface, 'tree'); // the trunk, 0.4 m across
+  assert.notEqual(at(101, 1).surface, 'tree'); // beside the trunk, under the crown
+  assert.equal(at(101.5, 6).surface, 'tree'); // in the crown: 2 m radius from 3 m up
+  assert.ok(at(101.5, 6).normal[0] > 0.9); // the way out: sideways, away from the middle
+  assert.notEqual(at(100, 10.5).surface, 'tree'); // above the top
+  assert.notEqual(at(103, 6).surface, 'tree'); // beyond the crown
+});
+
+test('flying into a tree is a crash; over it is not', () => {
+  const tree = [{ x: 0, z: 30, height: 10 }];
+  const world = fieldWorld({ ...TEST_FIELD, structures: [], trees: [] }, tree);
+  for (const [y, crash] of [[5, true], [14, false]] as const) {
+    const m = new ComponentAirplane(CADET);
+    Object.assign(m.state, { position: [0, y, 0], velocity: [0, 0, 14], onGround: false });
+    run(m, { throttle: 0.6 }, 3, world);
+    assert.equal(m.state.crashed, crash, `at ${y} m`);
+  }
+});
+
+test('the trees shown at a lower detail are a steady share, the same each time', () => {
+  const trees = Array.from({ length: 2000 }, (_, i) => ({ x: i, z: 0, height: 5 }));
+  const half = shownTrees(trees, 0.5);
+  assert.ok(half.length > 900 && half.length < 1100, `${half.length}`);
+  assert.deepEqual(shownTrees(trees, 0.5), half);
+  assert.equal(shownTrees(trees, 1), trees);
 });

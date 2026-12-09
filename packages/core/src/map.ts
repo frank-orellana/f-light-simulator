@@ -5,10 +5,34 @@
 import type { Vec3 } from './math.ts';
 
 export interface Tree { x: number; z: number; height: number }
+/** A tree from a map's tree file: kind as FieldMap.treeFile describes it. */
+export interface FileTree extends Tree { kind: number }
+
+/** Reads a tree file (FieldMap.treeFile): Int16 quads x, z, height (dm), kind. */
+export function decodeTrees(buffer: ArrayBuffer): FileTree[] {
+  const data = new Int16Array(buffer), trees: FileTree[] = [];
+  for (let i = 0; i + 3 < data.length; i += 4) {
+    trees.push({ x: data[i] / 10, z: data[i + 1] / 10, height: data[i + 2] / 10, kind: data[i + 3] });
+  }
+  return trees;
+}
+
+/**
+ * Whether the tree at this place in its list is among the share drawn at a lower scenery
+ * detail. The renderer and the physics both ask, so the trees flown into are those shown.
+ */
+export function treeShown(index: number, share: number) {
+  if (share >= 1) return true;
+  const v = Math.sin((index + 0.75) * 12.9898) * 43758.5453;
+  return v - Math.floor(v) < share;
+}
+/** The trees of a list drawn at this share (see treeShown). */
+export const shownTrees = <T extends Tree>(trees: readonly T[], share: number) =>
+  share >= 1 ? trees : trees.filter((_, i) => treeShown(i, share));
 
 /** What wheels roll on: see SURFACES in world.ts. */
-/** Water is the terrain's only: anything touching it has crashed. */
-export type SurfaceKind = 'grass' | 'asphalt' | 'concrete' | 'water';
+/** Water is the terrain's only, trees are trees': anything touching either has crashed. */
+export type SurfaceKind = 'grass' | 'asphalt' | 'concrete' | 'water' | 'tree';
 
 /**
  * A solid box standing on the field: a runway's pavement, an apron, a hangar, a building.
