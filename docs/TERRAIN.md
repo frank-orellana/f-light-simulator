@@ -58,6 +58,11 @@ the aircraft approaches, and some POIs ship with the app.
    the world. A POI adds finer levels around itself. They are baked by the same importer
    and served from our host (e.g. Cloudflare R2 behind a CDN), never from the data
    providers.
+   *Started:* core `worldTiles.ts` (Web Mercator z/x/y, about square on the ground, axis-
+   aligned in a map's frame; `tilesAround` picks them by a quadtree) and
+   `pnpm world-terrain [map | lat,lon] [km]`, which bakes every tile a camera within that
+   radius may draw into `apps/web/public/tiles/terrain` (not in git: 174 tiles, 3.5 MB for
+   2 km around Marshfield). Zoom 9 to 13 (a sample every 28 m), drawn to 12 km.
 2. **Floating origin.** GPU positions are 32-bit, sharp to a few millimetres only within
    about 10 km of the origin. The physics keeps 64-bit positions in a local frame. When the
    aircraft goes far from the origin, that frame moves to a new origin (lat, lon) and
@@ -73,6 +78,11 @@ the aircraft approaches, and some POIs ship with the app.
    already loaded under the aircraft, and the coarse level is always loaded. Prefetch
    ahead along the velocity, and switch levels while well above the ground, so the ground
    never jumps under the wheels.
+   *Started:* drawing only (`render/worldTerrain.ts`): tiles around the camera every half
+   second, a loaded parent standing in for a tile still loading, the map's own terrain drawn
+   where it has some, all fading into haze from 6 km. Plain land and sea colours. Next: the
+   physics on the tiles (beyond the map's terrain it still sees the edge's height), a
+   floating origin for the physics frame, and moving the flying area with the aircraft.
 4. **POI packages.** A POI is fine terrain plus imagery, trees and structures. A shipped
    POI is in the app (web bundle, or Capacitor assets). A downloadable one is fetched on
    approach and cached (Cache API on the web, files on native).
