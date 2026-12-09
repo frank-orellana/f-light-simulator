@@ -1,0 +1,154 @@
+// Right-triangulated irregular networks (RTIN): a square grid of heights, (2^k + 1) samples a
+// side, as few triangles as keep every sample within a tolerance of the surface. Each triangle
+// splits in two at the middle of its long side until the height there is close enough to the
+// long side's average; a split point counts the worst error of both triangles that share that
+// side, so neighbours split together and the mesh has no cracks. The method of Evans, Kirkpatrick
+// and Townsend (2001), arranged as in Vladimir Agafonkin's Martini (ISC).
+
+/** One mesh: vertices as grid column and row pairs; triangles as vertex index triples. */
+export interface GridMesh { vertices: Uint16Array; triangles: Uint32Array }
+
+const cache = new Map<number, Rtin>();
+
+/** The triangulator for grids of this many samples a side (2^k + 1); one per size. */
+export function rtinFor(size: number) {
+  let rtin = cache.get(size);
+  if (!rtin) {
+    rtin = new Rtin(size);
+    cache.set(size, rtin);
+  }
+  return rtin;
+}
+
+export class Rtin {
+  readonly size: number;
+  /** Every triangle's long side (ax, ay, bx, by), finest first when read backwards. */
+  private readonly sides: Uint16Array;
+  private readonly parents: number;
+
+  constructor(size: number) {
+    const cells = size - 1;
+    if (size < 2 || (cells & (cells - 1)) !== 0) throw new Error(`grid size ${size} is not 2^k + 1`);
+    this.size = size;
+    // The binary tree of triangles, by id: 2 and 3 halve the square, ids 2n and 2n + 1 halve
+    // triangle n. Ids grow level by level, so every child comes after its parent.
+    const count = cells * cells * 2 - 2;
+    this.parents = count - cells * cells;
+    this.sides = new Uint16Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      let id = i + 2;
+      let ax = 0, ay = 0, bx = 0, by = 0, cx = 0, cy = 0;
+      if (id & 1) bx = by = cx = cells;
+      else ax = ay = cy = cells;
+      while ((id >>= 1) > 1) {
+        const mx = (ax + bx) >> 1, my = (ay + by) >> 1;
+        if (id & 1) { bx = ax; by = ay; ax = cx; ay = cy; } else { ax = bx; ay = by; bx = cx; by = cy; }
+        cx = mx;
+        cy = my;
+      }
+      this.sides.set([ax, ay, bx, by], i * 4);
+    }
+  }
+
+  /**
+   * For each split point, how far the samples stray from the surface unless it is split
+   * there: what mesh() compares to its tolerance. The worst sample under each triangle
+   * counts, not only the split point (as in Martini), so the tolerance is a true bound.
+   */
+  errors(heights: ArrayLike<number>): Float32Array {
+    const { size, sides } = this;
+    const errors = new Float32Array(size * size);
+    for (let i = sides.length / 4 - 1; i >= 0; i--) {
+      const k = i * 4;
+      const ax = sides[k], ay = sides[k + 1], bx = sides[k + 2], by = sides[k + 3];
+      const mx = (ax + bx) >> 1, my = (ay + by) >> 1;
+      const cx = mx + my - ay, cy = my + ax - mx;
+      const middle = my * size + mx;
+      let e = Math.max(errors[middle], stray(heights, size, ax, ay, bx, by, cx, cy));
+      if (i < this.parents) { // its children's split points, worst of their own subtrees
+        e = Math.max(e, errors[((ay + cy) >> 1) * size + ((ax + cx) >> 1)], errors[((by + cy) >> 1) * size + ((bx + cx) >> 1)]);
+      }
+      errors[middle] = e;
+    }
+    return errors;
+  }
+
+  /** The fewest triangles that keep every sample within tolerance (same units as the heights). */
+  mesh(errors: Float32Array, tolerance: number): GridMesh {
+    const { size } = this;
+    const max = size - 1;
+    const index = new Int32Array(size * size).fill(-1);
+    const vertices: number[] = [], triangles: number[] = [];
+    const vertex = (x: number, y: number) => {
+      const i = y * size + x;
+      if (index[i] < 0) {
+        index[i] = vertices.length / 2;
+        vertices.push(x, y);
+      }
+      return index[i];
+    };
+    const visit = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => {
+      const mx = (ax + bx) >> 1, my = (ay + by) >> 1;
+      if (Math.abs(ax - cx) + Math.abs(ay - cy) > 1 && errors[my * size + mx] > tolerance) {
+        visit(cx, cy, ax, ay, mx, my);
+        visit(bx, by, cx, cy, mx, my);
+      } else {
+        triangles.push(vertex(ax, ay), vertex(bx, by), vertex(cx, cy));
+      }
+    };
+    visit(0, 0, max, max, max, 0);
+    visit(max, max, 0, 0, 0, max);
+    return { vertices: Uint16Array.from(vertices), triangles: Uint32Array.from(triangles) };
+  }
+}
+
+/**
+ * Calls visit(x, y, height) for each grid point in the triangle a, b, c (on its edges too),
+ * with the height of the flat triangle through the samples at its corners.
+ */
+function overTriangle(
+  heights: ArrayLike<number>, size: number, ax: number, ay: number, bx: number, by: number, cx: number, cy: number,
+  visit: (x: number, y: number, h: number) => void,
+) {
+  const ha = heights[ay * size + ax], hb = heights[by * size + bx], hc = heights[cy * size + cx];
+  const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+  for (let y = Math.min(ay, by, cy); y <= Math.max(ay, by, cy); y++) {
+    for (let x = Math.min(ax, bx, cx); x <= Math.max(ax, bx, cx); x++) {
+      const wa = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / det;
+      const wb = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / det;
+      const wc = 1 - wa - wb;
+      if (wa < -1e-9 || wb < -1e-9 || wc < -1e-9) continue;
+      visit(x, y, wa * ha + wb * hb + wc * hc);
+    }
+  }
+}
+
+/** The farthest any sample in the triangle lies from the flat triangle through its corners. */
+function stray(heights: ArrayLike<number>, size: number, ax: number, ay: number, bx: number, by: number, cx: number, cy: number) {
+  let worst = 0;
+  overTriangle(heights, size, ax, ay, bx, by, cx, cy, (x, y, h) => {
+    const d = Math.abs(heights[y * size + x] - h);
+    if (d > worst) worst = d;
+  });
+  return worst;
+}
+
+/** A tolerance that rebuilds the mesh of a flattened grid (flattenToMesh), metres. */
+export const FLAT = 0.01;
+
+/**
+ * Sets every sample to the height of the mesh over it, so the grid is the surface drawn and
+ * the physics flies over what is seen: meshed again at FLAT, it gives that mesh (or one as
+ * good with fewer triangles). Returns the mesh.
+ */
+export function flattenToMesh(heights: Float32Array, size: number, tolerance: number): GridMesh {
+  const rtin = rtinFor(size);
+  const mesh = rtin.mesh(rtin.errors(heights), tolerance);
+  const { vertices: v, triangles: t } = mesh;
+  const source = heights.slice();
+  for (let k = 0; k < t.length; k += 3) {
+    overTriangle(source, size, v[2 * t[k]], v[2 * t[k] + 1], v[2 * t[k + 1]], v[2 * t[k + 1] + 1],
+      v[2 * t[k + 2]], v[2 * t[k + 2] + 1], (x, y, h) => { heights[y * size + x] = h; });
+  }
+  return mesh;
+}

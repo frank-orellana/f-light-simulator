@@ -1,0 +1,75 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { flattenToMesh, FLAT, rtinFor } from '../src/rtin.ts';
+
+/** The height of the mesh at grid point (x, y): from the triangle holding it. */
+function meshHeight(heights: Float32Array, size: number, mesh: ReturnType<ReturnType<typeof rtinFor>['mesh']>, x: number, y: number) {
+  const { vertices: v, triangles: t } = mesh;
+  for (let k = 0; k < t.length; k += 3) {
+    const [a, b, c] = [t[k], t[k + 1], t[k + 2]].map((i) => [v[2 * i], v[2 * i + 1]]);
+    const det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+    const wa = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / det;
+    const wb = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / det;
+    const wc = 1 - wa - wb;
+    if (wa < -1e-9 || wb < -1e-9 || wc < -1e-9) continue;
+    const h = (p: number[]) => heights[p[1] * size + p[0]];
+    return wa * h(a) + wb * h(b) + wc * h(c);
+  }
+  throw new Error(`no triangle over ${x}, ${y}`);
+}
+
+const hills = (size: number) => {
+  const heights = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) heights[y * size + x] = 20 * Math.sin(x / 5) * Math.cos(y / 7) + (x === 9 && y === 20 ? 8 : 0);
+  }
+  return heights;
+};
+
+test('flat ground is two triangles', () => {
+  const rtin = rtinFor(33);
+  const mesh = rtin.mesh(rtin.errors(new Float32Array(33 * 33).fill(4)), 0.1);
+  assert.equal(mesh.triangles.length, 6);
+  assert.equal(mesh.vertices.length, 8);
+});
+
+test('only grids of 2^k + 1 samples', () => {
+  assert.throws(() => rtinFor(30));
+});
+
+test('every sample is within the tolerance of the mesh', () => {
+  const size = 65, heights = hills(size), rtin = rtinFor(size);
+  for (const tolerance of [0.3, 2]) {
+    const mesh = rtin.mesh(rtin.errors(heights), tolerance);
+    assert.ok(mesh.triangles.length / 3 < (size - 1) ** 2 * 2, 'simpler than the full grid');
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        assert.ok(Math.abs(meshHeight(heights, size, mesh, x, y) - heights[y * size + x]) <= tolerance + 1e-4, `${x},${y}`);
+      }
+    }
+  }
+});
+
+test('a lone spike is kept', () => {
+  const size = 33, heights = new Float32Array(size * size);
+  heights[10 * size + 7] = 5;
+  const rtin = rtinFor(size);
+  const mesh = rtin.mesh(rtin.errors(heights), 0.5);
+  const kept = [...Array(mesh.vertices.length / 2).keys()].some((i) => mesh.vertices[2 * i] === 7 && mesh.vertices[2 * i + 1] === 10);
+  assert.ok(kept);
+});
+
+test('after flattening, the grid is the mesh: meshed again, no error left', () => {
+  const size = 65, heights = hills(size);
+  const original = heights.slice();
+  const mesh = flattenToMesh(heights, size, 1);
+  for (let i = 0; i < heights.length; i++) assert.ok(Math.abs(heights[i] - original[i]) <= 1 + 1e-4);
+  const rtin = rtinFor(size);
+  const again = rtin.mesh(rtin.errors(heights), FLAT);
+  assert.ok(again.triangles.length <= mesh.triangles.length);
+  for (let y = 0; y < size; y += 3) {
+    for (let x = 0; x < size; x += 3) {
+      assert.ok(Math.abs(meshHeight(heights, size, again, x, y) - heights[y * size + x]) < 1e-3);
+    }
+  }
+});
