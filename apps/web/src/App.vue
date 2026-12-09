@@ -44,8 +44,10 @@ const session = new FlightSession(findMap(undefined), createFlightModel({ model:
 const canvas = ref<HTMLCanvasElement>();
 const canvasKey = ref(0); // a new canvas for a new renderer: WebGL fixes antialias per canvas
 const view = ref<View>('ground');
-/** Fast forward: the flight runs at twice the speed (button, key or controller). */
-const fastForward = ref(false);
+/** Fast forward: the flight runs this many times faster (button, key or controller). */
+const SPEEDS = [1, 2, 4];
+const speed = ref(1);
+const nextSpeed = () => { speed.value = SPEEDS[(SPEEDS.indexOf(speed.value) + 1) % SPEEDS.length]; };
 /** Full screen, where the browser allows it (not on iPhones). */
 const canFullscreen = document.fullscreenEnabled;
 const fullscreen = ref(false);
@@ -251,7 +253,7 @@ function onKey(code: string) {
   }
   if (code === keys.reset) reset();
   if (code === keys.view) view.value = nextView(view.value);
-  if (code === keys.fastForward) fastForward.value = !fastForward.value;
+  if (code === keys.fastForward) nextSpeed();
 }
 
 let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
@@ -272,9 +274,10 @@ function frame(elapsed: number) {
   if (viewSwitch === 1 && lastViewSwitch === 0) view.value = nextView(view.value);
   lastViewSwitch = viewSwitch;
   const fastSwitch = running ? input.aux?.fastForward : undefined;
-  if (fastSwitch === 1 && lastFastSwitch === 0) fastForward.value = !fastForward.value;
+  if (fastSwitch === 1 && lastFastSwitch === 0) nextSpeed();
   lastFastSwitch = fastSwitch;
-  session.update(elapsed * (fastForward.value ? 2 : 1), controls, running);
+  // A long frame (a hitch, a hidden tab) is cut short, then sped up (MAX_ADVANCE).
+  session.update(Math.min(elapsed, 0.1) * speed.value, controls, running);
   if (renderer && profile.value.osd.show.homeArrow) {
     renderer.screenPoint(session.start(), home);
     status.homeX = home.x;
@@ -444,8 +447,8 @@ onErrorCaptured((_err, instance) => {
       <button @click="flying = false">{{ t.changeAircraft }}</button>
       <button @click="reset">{{ t.reset }}<kbd v-if="keyHints">{{ keyLabel(keyHints.reset) }}</kbd></button>
       <ViewButton v-model="view" />
-      <button :aria-pressed="fastForward" :title="t.fastForward" :aria-label="t.fastForward" @click="fastForward = !fastForward">
-        2×<kbd v-if="keyHints">{{ keyLabel(keyHints.fastForward) }}</kbd>
+      <button :aria-pressed="speed > 1" :title="t.fastForward" :aria-label="t.fastForward" @click="nextSpeed">
+        {{ speed }}×<kbd v-if="keyHints">{{ keyLabel(keyHints.fastForward) }}</kbd>
       </button>
       <button
         v-if="canFullscreen" :aria-pressed="fullscreen" :title="t.fullscreen" :aria-label="t.fullscreen"

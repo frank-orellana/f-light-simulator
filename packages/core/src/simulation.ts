@@ -6,6 +6,8 @@ export type SimEventType = 'takeoff' | 'landing' | 'crash';
 export interface SimEvent { type: SimEventType; id: string; time: number }
 
 export const STEP = 1 / 240;
+/** The most simulated seconds one advance runs: a 0.1 s frame at 4× fast forward. */
+export const MAX_ADVANCE = 0.4;
 
 /**
  * Owns the clock and every aircraft. No DOM or renderer, so it can later run in tests,
@@ -35,9 +37,12 @@ export class Simulation {
     return () => { this.listeners.delete(listener); };
   }
 
-  /** Advance by real elapsed seconds in fixed steps. */
+  /**
+   * Advance by elapsed seconds in fixed steps. Callers cap a long real frame (a hitch, a
+   * paused tab) before any fast forward; past MAX_ADVANCE the time is dropped, not caught up.
+   */
   advance(elapsed: number, controlsFor: (id: string) => Controls) {
-    this.pending += Math.min(elapsed, 0.1);
+    this.pending += Math.min(elapsed, MAX_ADVANCE);
     while (this.pending >= STEP) {
       this.pending -= STEP;
       this.time += STEP;
