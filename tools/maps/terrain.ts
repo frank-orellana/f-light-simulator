@@ -1,10 +1,10 @@
 // Real ground heights for the maps (FieldMap.terrainFile, core terrain.ts): elevation tiles
-// from Terrain Tiles on AWS (Mapzen's terrarium PNGs, free, no key), resampled onto square
-// chunks around each map's origin, finer near its places that matter (FieldMap.pois) and
-// coarser far away. Airports are levelled; the sea is clamped to sea level. Each chunk is
-// then simplified to as few triangles as its tolerance allows, and the grid made to match
-// (core rtin.ts), so the physics flies over what is drawn. Writes a terrain file into the web
-// app's public folder. The players' devices get our file, never the tiles.
+// (elevation.ts) resampled onto square chunks around each map's origin, finer near its places
+// that matter (FieldMap.pois) and coarser far away. Airports are levelled; the sea is clamped
+// to sea level. Each chunk is then simplified to as few triangles as its tolerance allows, and
+// the grid made to match (core rtin.ts), so the physics flies over what is drawn. Writes a
+// terrain file into the web app's public folder. The players' devices get our file, never
+// the tiles.
 //   pnpm --filter @f-light/tools terrain [map id]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -13,10 +13,8 @@ import { localToGeo, type FieldMap, type Poi } from '../../packages/core/src/map
 import { MAPS } from '../../packages/core/src/maps.ts';
 import { flattenToMesh } from '../../packages/core/src/rtin.ts';
 import { encodeTerrain, type TerrainChunk } from '../../packages/core/src/terrain.ts';
-import { mercatorPixel, tile, TILE, zoomFor } from './tiles.ts';
-
-const TERRARIUM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
-const MAX_ZOOM = 15;
+import { elevation, MAX_ZOOM } from './elevation.ts';
+import { mercatorPixel, zoomFor } from './tiles.ts';
 
 /** Chunk side, m, and how many a side: 28 x 512 m covers the 14 km the scenery draws. */
 const CHUNK = 512;
@@ -41,30 +39,6 @@ function nearest(pois: readonly Poi[], x0: number, z0: number) {
     best = Math.min(best, Math.max(0, Math.hypot(dx, dz) - p.radius));
   }
   return best;
-}
-
-const decoded = new Map<string, Promise<Buffer>>();
-const terrarium = (z: number, x: number, y: number) => {
-  const key = `${z}/${x}/${y}`;
-  let data = decoded.get(key);
-  if (!data) {
-    data = tile('terrarium', TERRARIUM, z, x, y);
-    decoded.set(key, data);
-  }
-  return data;
-};
-
-/** Height above sea level (m) at a Web Mercator pixel, between the tiles' pixels. */
-async function elevation(z: number, px: number, py: number) {
-  const x0 = Math.floor(px - 0.5), y0 = Math.floor(py - 0.5);
-  const tx = px - 0.5 - x0, ty = py - 0.5 - y0;
-  const at = async (x: number, y: number) => {
-    const data = await terrarium(z, Math.floor(x / TILE), Math.floor(y / TILE));
-    const i = ((y % TILE) * TILE + (x % TILE)) * 3;
-    return data[i] * 256 + data[i + 1] + data[i + 2] / 256 - 32768;
-  };
-  const [a, b, c, d] = await Promise.all([at(x0, y0), at(x0 + 1, y0), at(x0, y0 + 1), at(x0 + 1, y0 + 1)]);
-  return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
 }
 
 /** Levels the airports: their height within radius, blending into the land over blend m. */
