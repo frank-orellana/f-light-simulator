@@ -1,8 +1,9 @@
-// Field maps: flat ground around an airfield, with trees and structures, and hills beyond
-// as a backdrop. Plain data and pure functions, so the renderer and the physics read the
+// Field maps: the ground around an airfield (real terrain from a file, or flat with hills
+// beyond as a backdrop), with trees and structures. Plain data and pure functions, so the renderer and the physics read the
 // same map, and maps can later come from files (see TODO "Maps as data"). The maps
 // themselves: town.ts, marshfield.ts; the list of them: maps.ts.
 import type { Vec3 } from './math.ts';
+import { terrainHeight, type Terrain } from './terrain.ts';
 
 export interface Tree { x: number; z: number; height: number }
 /** A tree from a map's tree file: kind as FieldMap.treeFile describes it. */
@@ -53,6 +54,8 @@ export interface Structure {
   ridge?: number;
   /** Height of its underside; default -1, buried in the ground. Above the ground: a bridge. */
   bottom?: number;
+  /** Height of the ground it stands on, default 0: set by withTerrain, for the renderer. */
+  ground?: number;
   /** Turned about the vertical axis, rad: positive turns its length from +z towards +x. */
   heading?: number;
   /** What its top is made of. */
@@ -108,7 +111,25 @@ export interface FieldMap {
   /** Who the photos are from, as they ask to be credited (a name: not translated). */
   imageryCredit?: string;
   water?: WaterGrid;
+  /**
+   * Where the terrain is detailed (tools/maps/terrain.ts makes terrainFile from them):
+   * airports, and whatever else is worth flying to.
+   */
+  pois?: Poi[];
+  /** Real ground heights (core terrain.ts), under the web app's public folder. */
+  terrainFile?: string;
+  /** Who the heights are from, as they ask to be credited (a name: not translated). */
+  terrainCredit?: string;
+  /** The terrain file once loaded (withTerrain): the ground's heights, in place of hills. */
+  terrain?: Terrain;
 }
+
+/**
+ * A place that matters, x and z on the map, radius in metres: the terrain is sharpest within
+ * it. An airport's ground is levelled to flatten (m) over the radius, blending into the land
+ * around over blend metres; other places (a canyon, a mountain) keep their shape.
+ */
+export interface Poi { name: string; x: number; z: number; radius: number; flatten?: number; blend?: number }
 
 /** Repeatable random numbers in 0..1 (mulberry32): the same seed gives the same map. */
 export function random(seed: number) {
@@ -125,8 +146,9 @@ export function random(seed: number) {
 /** Distance from the centre as the square measures it: equal along each side. */
 const squareDistance = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z));
 
-/** Ground height in metres. Flat (0) inside the field: the flight model assumes it. */
+/** Ground height in metres: the terrain's, or flat (0) inside the field and hills beyond. */
 export function heightAt(map: FieldMap, x: number, z: number) {
+  if (map.terrain) return terrainHeight(map.terrain, x, z);
   const { from, ramp, height } = map.hills;
   const t = Math.min(1, Math.max(0, (squareDistance(x, z) - from) / ramp));
   if (t === 0) return 0;
@@ -134,6 +156,30 @@ export function heightAt(map: FieldMap, x: number, z: number) {
   // Rolling hills from a few long waves, 0..1.
   const waves = (Math.sin(x * 0.011 + 1.3) * Math.cos(z * 0.009) + Math.sin((x + z) * 0.006) * 0.6 + 1.6) / 3.2;
   return height * rise * waves;
+}
+
+/**
+ * The map on this terrain: its heights, and each structure standing on the ground under its
+ * middle (its heights were above 0), sunk to below the lowest corner.
+ */
+export function withTerrain(map: FieldMap, terrain: Terrain): FieldMap {
+  const structures = map.structures.map((s): Structure => {
+    const ground = terrainHeight(terrain, s.x, s.z);
+    const cos = Math.cos(s.heading ?? 0), sin = Math.sin(s.heading ?? 0);
+    let low = ground;
+    for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const x = lx * s.width / 2, z = lz * s.length / 2; // a corner, in the structure's own axes
+      low = Math.min(low, terrainHeight(terrain, s.x + x * cos + z * sin, s.z - x * sin + z * cos));
+    }
+    return {
+      ...s,
+      ground,
+      top: s.top + ground,
+      ridge: s.ridge === undefined ? undefined : s.ridge + ground,
+      bottom: s.bottom === undefined ? low - 1 : s.bottom + ground,
+    };
+  });
+  return { ...map, terrain, structures };
 }
 
 /** Whether the ground at x, z is water. */
