@@ -44,8 +44,8 @@ every model (ours, JSBSim) flies over the same ground and in the same wind:
 
 ```ts
 interface World {
-  heightAt(x: number, z: number): number;     // from the shared Terrain (TODO "Terrain in parts")
-  normalAt(x: number, z: number): Vec3;
+  heightAt(x: number, z: number): number;     // highest top: terrain or a structure's roof
+  touchAt(p: Vec3, out: Touch): Touch;        // depth inside something solid, way out, surface
   air(position: Vec3, time: number): { density: number; wind: Vec3 }; // gusts, later thermals
 }
 interface FlightModel {
@@ -110,11 +110,17 @@ Glow and gas engines come later: same propeller, different power curve.
 
 ### Contacts
 Hard points: wheels, tail skid or tail wheel, wingtips, nose, prop tip. Each is a spring and
-damper against `World.heightAt` and `normalAt`:
+damper against whatever solid it is in (`World.touchAt`): the terrain or one of the map's
+structures, boxes such as a runway's pavement, a hangar or a building.
 - **Wheels:** rolling friction forward, strong grip sideways, steering from the rudder for a
   steerable tail or nose wheel, brakes later.
-- **Other points:** sliding friction. Grass and runway get different friction later, from
-  the map.
+- **Surfaces:** each top is grass, asphalt or concrete, with its own rolling and sideways
+  friction (`SURFACES` in `world.ts`).
+- **Structures:** a point inside one leaves by its top (landing on a runway or a roof) or by
+  the nearest side (hitting a wall). Wheels ride up an edge up to `KERB` (8 cm) high; above
+  that it is a wall. Wheels only roll on level tops; against a wall they are hard points.
+  A structure can have an underside above the ground, so aircraft can pass under it.
+- **Other points:** sliding friction.
 - **Crash:** a contact's impact speed or force over its limit (wheels tolerate more than a
   wingtip), or the prop touching the ground under power. It replaces today's rules for sink
   rate and attitude. It also makes the hills and the TODO "terrain collision" work.

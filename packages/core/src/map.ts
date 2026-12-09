@@ -5,14 +5,43 @@ import type { Vec3 } from './math.ts';
 
 export interface Tree { x: number; z: number; height: number }
 
+/** What wheels roll on: see SURFACES in world.ts. */
+export type SurfaceKind = 'grass' | 'asphalt' | 'concrete';
+
+/**
+ * A solid box standing on the field: a runway's pavement, an apron, a hangar, a building.
+ * Aircraft land on its top and crash into its sides. Metres, in world axes.
+ */
+export interface Structure {
+  /** What it is, for the renderer: how it looks. */
+  kind: 'runway' | 'apron' | 'hangar' | 'building';
+  /** Centre of its footprint. */
+  x: number;
+  z: number;
+  /** Across (local x) and along (local z), before turning by heading. */
+  width: number;
+  length: number;
+  /** Height of its top. */
+  top: number;
+  /** Height of its underside; default -1, buried in the ground. Above the ground: a bridge. */
+  bottom?: number;
+  /** Turned about the vertical axis, rad: positive turns its length from +z towards +x. */
+  heading?: number;
+  /** What its top is made of. */
+  surface: SurfaceKind;
+  /** Hangars: the side with the door, along local x (-1 or 1). */
+  door?: number;
+}
+
 export interface FieldMap {
   /** Half the side of the flying field in metres: a square centred on the origin. */
   half: number;
-  /** Where aircraft start, on the ground. */
+  /** Where aircraft start: x and z, on the highest surface there (y is ignored). */
   start: Vec3;
   /** Hills begin this far from the centre (in the square's own measure), rise over ramp. */
   hills: { from: number; ramp: number; height: number };
   trees: Tree[];
+  structures: Structure[];
 }
 
 /** Repeatable random numbers in 0..1 (mulberry32): the same seed gives the same map. */
@@ -47,10 +76,13 @@ export const insideField = (map: FieldMap, x: number, z: number) => squareDistan
 export const distanceFromStart = (map: FieldMap, position: Vec3) =>
   Math.hypot(position[0] - map.start[0], position[2] - map.start[2]);
 
-/** Places to keep free of trees: the runway with its approaches, and the pilot's spot. */
+/** Places to keep free of trees: the airfield (see AIRFIELD) with its approaches. */
 const CLEAR = [
-  { x: 0, z: 0, halfX: 30, halfZ: 160 },
-  { x: -12, z: -30, halfX: 25, halfZ: 25 },
+  { x: 0, z: 0, halfX: 30, halfZ: 160 }, // the small strip
+  { x: -12, z: -30, halfX: 25, halfZ: 25 }, // the RC pilot's spot
+  { x: 70, z: 0, halfX: 45, halfZ: 650 }, // the main runway
+  { x: 115, z: -15, halfX: 50, halfZ: 90 }, // apron and hangars
+  { x: -38, z: 10, halfX: 25, halfZ: 60 }, // lounge and small hangars
 ];
 const isClear = (x: number, z: number) =>
   CLEAR.some((c) => Math.abs(x - c.x) < c.halfX && Math.abs(z - c.z) < c.halfZ);
@@ -77,10 +109,28 @@ function scatterTrees(seed: number, half: number): Tree[] {
   return trees;
 }
 
+/**
+ * A small-town airfield. A 700 m main runway for light aircraft (x 70), with an apron and
+ * three hangars east of it. A 160 m strip for RC models, gliders and ultralights (x 0), where
+ * the RC pilot stands, with two small hangars and the pilots' lounge (offices, flat roof
+ * 6 m up, long enough to land an RC model on) to the west.
+ */
+const AIRFIELD: Structure[] = [
+  { kind: 'runway', x: 70, z: 0, width: 18, length: 700, top: 0.05, surface: 'asphalt' },
+  { kind: 'runway', x: 0, z: 20, width: 10, length: 160, top: 0.03, surface: 'asphalt' },
+  { kind: 'apron', x: 100, z: -15, width: 42, length: 150, top: 0.05, surface: 'concrete' },
+  ...[-65, -40, -15].map((z): Structure =>
+    ({ kind: 'hangar', x: 134, z, width: 26, length: 22, top: 8, surface: 'concrete', door: -1 })),
+  ...[35, 55].map((z): Structure =>
+    ({ kind: 'hangar', x: -30, z, width: 10, length: 14, top: 4.5, surface: 'concrete', door: 1 })),
+  { kind: 'building', x: -42, z: -20, width: 16, length: 34, top: 6, surface: 'concrete' },
+];
+
 const HALF = 500;
 export const TEST_FIELD: FieldMap = {
   half: HALF,
   start: [0, 0, -40],
   hills: { from: HALF + 150, ramp: 400, height: 90 },
   trees: scatterTrees(7, HALF),
+  structures: AIRFIELD,
 };

@@ -3,6 +3,7 @@
 // VR, a native client) shows `status` and calls `update` and `reset`.
 import type { FlightModel } from './flightModel.ts';
 import type { Controls } from './input.ts';
+import type { Vec3 } from './math.ts';
 import { distanceFromStart, insideField, type FieldMap } from './map.ts';
 import { Simulation } from './simulation.ts';
 import { fieldWorld } from './world.ts';
@@ -42,7 +43,7 @@ export class FlightSession {
     this.onReset = onReset;
     this.sim = new Simulation(fieldWorld(map));
     this.sim.add(LOCAL, model);
-    model.reset(map.start);
+    model.reset(this.start());
     this.refresh();
   }
 
@@ -58,7 +59,7 @@ export class FlightSession {
   reset() {
     this.crashLeft = undefined;
     this.outsideLeft = undefined;
-    this.aircraft.reset(this.map.start);
+    this.aircraft.reset(this.start());
     this.onReset();
     this.refresh();
   }
@@ -83,6 +84,12 @@ export class FlightSession {
       if (this.outsideLeft <= 0) return this.reset();
     }
     this.refresh();
+  }
+
+  /** The map's start, on whatever is there: the ground, a runway, a roof. */
+  private start(): Vec3 {
+    const [x, , z] = this.map.start;
+    return [x, this.sim.world.heightAt(x, z), z];
   }
 
   private refresh() {

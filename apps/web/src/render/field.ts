@@ -1,4 +1,4 @@
-// The scenery of a field map (core map.ts): ground with its hills, runway, perimeter fence,
+// The scenery of a field map (core map.ts): ground with its hills, structures, perimeter fence,
 // landmarks and trees. Built once and never moved. Performance: each mesh is a draw call
 // per camera, so repeated objects are thin instances of one mesh (one draw call for all),
 // and everything is frozen in place.
@@ -10,7 +10,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { heightAt, type FieldMap } from '@f-light/core/map';
+import { heightAt, type FieldMap, type Structure } from '@f-light/core/map';
 
 type Paint = (name: string, r: number, g: number, b: number) => StandardMaterial;
 
@@ -30,6 +30,67 @@ function instances(mesh: Mesh, transforms: Matrix[]) {
 const at = (x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) =>
   Matrix.Compose(new Vector3(sx, sy, sz), Quaternion.Identity(), new Vector3(x, y, z));
 
+/**
+ * The map's structures as boxes, one draw call per part: runways with centre-line dashes,
+ * aprons, hangars with their doors, the lounge with window bands and a roof. Each box stands
+ * from just below the ground to its top, which is where the physics puts its surface.
+ */
+function buildStructures(scene: Scene, structures: readonly Structure[], paint: Paint) {
+  const parts = {
+    asphalt: paint('asphalt', 0.3, 0.3, 0.32),
+    concrete: paint('concrete', 0.62, 0.62, 0.6),
+    marking: paint('marking', 0.95, 0.95, 0.95),
+    hangar: paint('hangarWall', 0.68, 0.72, 0.76),
+    door: paint('hangarDoor', 0.32, 0.36, 0.42),
+    wall: paint('buildingWall', 0.9, 0.86, 0.76),
+    window: paint('window', 0.15, 0.2, 0.28),
+    roof: paint('roof', 0.4, 0.38, 0.36),
+  };
+  const placed: Record<keyof typeof parts, Matrix[]> =
+    { asphalt: [], concrete: [], marking: [], hangar: [], door: [], wall: [], window: [], roof: [] };
+  const BELOW = 0.02; // boxes reach this far into the ground, so no gap shows
+  for (const s of structures) {
+    const turn = Quaternion.RotationAxis(Vector3.Up(), s.heading ?? 0);
+    // A box in the structure's own axes: centre (x, y, z) from its footprint's centre.
+    const add = (part: keyof typeof parts, x: number, y: number, z: number, w: number, h: number, l: number) => {
+      const offset = new Vector3(x, y, z).applyRotationQuaternion(turn);
+      placed[part].push(Matrix.Compose(new Vector3(w, h, l), turn, offset.addInPlaceFromFloats(s.x, 0, s.z)));
+    };
+    const h = s.top + BELOW;
+    const body = (part: keyof typeof parts) => add(part, 0, s.top - h / 2, 0, s.width, h, s.length);
+    if (s.kind === 'runway') {
+      body('asphalt');
+      // Centre-line dashes: half of every runway width, or of every 4 m on narrow strips.
+      const every = Math.max(4, s.width), dash = every / 2, y = s.top + 0.005;
+      for (let z = -s.length / 2 + every; z < s.length / 2 - every / 2; z += every) {
+        add('marking', 0, y, z, Math.max(0.15, s.width / 60), 0.01, dash);
+      }
+    } else if (s.kind === 'apron') body('concrete');
+    else if (s.kind === 'hangar') {
+      body('hangar');
+      add('roof', 0, s.top - 0.15, 0, s.width + 0.04, 0.3, s.length + 0.04);
+      const doorHeight = s.top * 0.75;
+      add('door', (s.door ?? -1) * (s.width / 2 + 0.03), doorHeight / 2, 0, 0.06, doorHeight, s.length * 0.8);
+    } else {
+      body('wall');
+      add('roof', 0, s.top - 0.2, 0, s.width + 0.06, 0.4, s.length + 0.06);
+      // A band of windows on every side of each floor (3 m floors).
+      for (let floor = 0; floor + 3 <= s.top; floor += 3) {
+        add('window', 0, floor + 1.6, 0, s.width + 0.04, 1.2, s.length + 0.04);
+      }
+    }
+  }
+  const meshes: Mesh[] = [];
+  for (const part of Object.keys(parts) as (keyof typeof parts)[]) {
+    if (!placed[part].length) continue;
+    const mesh = MeshBuilder.CreateBox(part, { size: 1 }, scene);
+    mesh.material = parts[part];
+    instances(mesh, placed[part]);
+    meshes.push(mesh);
+  }
+  return meshes;
+}
+
 export function buildField(scene: Scene, map: FieldMap, paint: Paint) {
   const meshes: Mesh[] = [];
 
@@ -47,10 +108,7 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint) {
   ground.material = paint('grass', 0.25, 0.45, 0.2);
   meshes.push(ground);
 
-  const runway = MeshBuilder.CreateBox('runway', { width: 8, height: 0.02, depth: 120 }, scene);
-  runway.position.y = -0.009; // top just above the ground, where the wheels roll
-  runway.material = paint('asphalt', 0.3, 0.3, 0.32);
-  meshes.push(runway);
+  meshes.push(...buildStructures(scene, map.structures, paint));
 
   // Poles along the runway give a sense of height and distance.
   const pole = MeshBuilder.CreateBox('pole', { width: 0.4, height: 3, depth: 0.4 }, scene);
