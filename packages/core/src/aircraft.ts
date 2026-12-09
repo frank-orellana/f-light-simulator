@@ -26,8 +26,11 @@ export interface AirplaneLook {
   fuselage: Rgb;
   wing: Rgb;
   trim: Rgb;
-  /** Pilot's eye in the body frame (x right, y up, z forward) and the cockpit's inner width. */
-  cockpit: { eye: Vec3; width: number };
+  /**
+   * Pilot's eye in the body frame (x right, y up, z forward) and the cockpit's inner width.
+   * cabin: a full-size cabin with a thin frame and live instruments, instead of the RC box.
+   */
+  cockpit: { eye: Vec3; width: number; cabin?: boolean };
   /**
    * Onboard camera on top of the fuselage: eye in the body frame, pitchDown in rad, and a
    * horizontal field of view (rad), so the same width of wing shows on any screen shape.
@@ -168,7 +171,7 @@ export const AIRCRAFT: AircraftSpec[] = [
         span: 11, length: 8.6, chord: 1.48, wingY: 1,
         fuselage: [0.95, 0.95, 0.95], wing: [0.92, 0.92, 0.92], trim: [0.12, 0.22, 0.5],
         // In the cabin under the wing, looking over the cowl.
-        cockpit: { eye: [0, 0.85, 0.4], width: 1.1 },
+        cockpit: { eye: [0, 0.85, 0.4], width: 1.1, cabin: true },
         onboard: { eye: [0, 3.2, -8], pitchDown: 0.18, fov: 1.6 },
         chase: { distance: 24, height: 6 },
       },

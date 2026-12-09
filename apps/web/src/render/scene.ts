@@ -18,6 +18,7 @@ import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, typ
 import { createBoundary } from './boundary';
 import { buildField, inFront, SUN, type Field } from './field';
 import { createRadioScreen } from './radioScreen';
+import { buildCabin, type Cabin } from './cabin';
 
 export { VIEWS, nextView, type View } from './cameras';
 
@@ -117,6 +118,7 @@ export function startRenderer(
   const shared = new Set([dark, panel, frame]);
   let current: AirplaneLook | undefined;
   let cockpit: TransformNode | undefined;
+  let cabin: Cabin | undefined;
   function setAircraft(look: AirplaneLook) {
     current = look;
     for (const child of plane.getChildMeshes()) {
@@ -124,6 +126,8 @@ export function startRenderer(
       child.dispose();
     }
     cockpit?.dispose();
+    cabin?.dispose();
+    cockpit = cabin = undefined;
     const { span, length: l, chord, wingY } = look;
     const body = paint('fuselage', ...look.fuselage);
     const wing = paint('wing', ...look.wing);
@@ -135,8 +139,9 @@ export function startRenderer(
       box('fin', [0.02, 0.22, chord * 0.6], [0, 0.13, -0.46 * l], trim, plane),
       box('gear', [0.3, 0.12, 0.05], [0, -0.12, 0.15 * l], dark, plane),
     ];
-    cockpit = buildCockpit(look.cockpit.width);
-    cockpit.position.set(...look.cockpit.eye);
+    if (look.cockpit.cabin) cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER);
+    else cockpit = buildCockpit(look.cockpit.width);
+    (cabin?.node ?? cockpit)!.position.set(...look.cockpit.eye);
     if (look.model) void loadModel(look.model, ++loads, boxes);
   }
 
@@ -217,13 +222,15 @@ export function startRenderer(
     if (fieldMap && graphics.scenery !== scenery) setMap(fieldMap);
     if (graphics.season !== season) field?.setSeason(season = graphics.season);
 
-    const { position, orientation } = onFrame(dt);
+    const state = onFrame(dt);
+    const { position, orientation } = state;
 
     plane.position.set(...position);
     plane.rotationQuaternion!.set(...orientation);
     if (fieldMap) boundary.update(getView() === 'ground' ? fieldMap.perimeter.ground : fieldMap.perimeter.following, plane.position);
 
     main.update(getView(), dt, graphics.fov);
+    if (cabin && getView() === 'cockpit') cabin.update(state);
     radio.update(getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
     scene.render();
   });
