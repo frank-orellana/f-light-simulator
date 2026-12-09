@@ -241,7 +241,7 @@ export class ComponentAirplane implements FlightModel {
     moment[1] += s.rates[0] * h;
 
     // Panels: wing first, so the stabiliser knows the wing's lift for the downwash.
-    let wingLift = 0, wingArea = 0;
+    let wingLift = 0, wingArea = 0, stall = 0;
     for (const p of this.panels) {
       crossInto(u, s.rates, p.at); // the panel's velocity through the air
       addScaled(u, vb, 1);
@@ -260,7 +260,10 @@ export class ComponentAirplane implements FlightModel {
       if (p.control) alpha += p.authority * out[p.control];
       if (p.inDownwash && wingArea > 0) alpha -= 2 * (wingLift / wingArea) / (Math.PI * this.wingAspect);
       coefficients(alpha, p.foil, p.aspect, cf);
-      if (p.isWing) { wingLift += cf[0] * p.area; wingArea += p.area; }
+      if (p.isWing) {
+        wingLift += cf[0] * p.area; wingArea += p.area;
+        stall = Math.max(stall, Math.abs(alpha) / p.foil.stall);
+      }
       const qS = halfRho * v2 * p.area;
       crossInto(lift, u, p.span); // perpendicular to the airflow, length = speed
       setVec(f, 0, 0, 0);
@@ -269,6 +272,8 @@ export class ComponentAirplane implements FlightModel {
       addScaled(force, f, 1);
       addScaled(moment, crossInto(arm, p.at, f), 1);
     }
+
+    s.stall = stall;
 
     // Fuselage drag along each body axis.
     for (let i = 0; i < 3; i++) force[i] -= halfRho * this.bodyDrag[i] * this.bodyAreas[i] * vb[i] * Math.abs(vb[i]);

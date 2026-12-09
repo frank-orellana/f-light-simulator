@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectBinding, isCentred, readCentred, readControls, readThrottle, updateRanges } from '../src/input.ts';
-import type { FlightModel } from '../src/flightModel.ts';
+import { NEUTRAL, detectBinding, isCentred, readCentred, readControls, readThrottle, updateRanges } from '../src/input.ts';
+import { stallWarning, type FlightModel } from '../src/flightModel.ts';
 import { ComponentAirplane } from '../src/airplane.ts';
 import { rotate } from '../src/math.ts';
 import { Simulation } from '../src/simulation.ts';
@@ -206,4 +206,28 @@ test('reads aux controls only when bound: levers 0..1, switches by position', ()
   assert.deepEqual(readControls([0, -1, 1], mapping).aux, { flaps: 0, flightMode: 2 });
   assert.deepEqual(readControls([0, -1, 0.9], { ...mapping, flightMode: { ...mapping.flightMode, sign: -1 } }).aux,
     { flaps: 0, flightMode: 0 });
+});
+
+test('the stall measure: low in cruise, past 1 when the stick is held back at low power', () => {
+  for (const a of AIRCRAFT.filter(isFlyable)) {
+    const k = Math.sqrt(a.span / 1.4);
+    const cruise = createFlightModel(a.flight!);
+    Object.assign(cruise.state, { position: [0, 300 * k, 0], velocity: [0, 0, 16 * k], onGround: false });
+    run(cruise, { throttle: 0.6 }, 1);
+    assert.ok(cruise.state.stall! < 0.7, `${a.id} cruise ${cruise.state.stall}`);
+    const pulled = createFlightModel(a.flight!);
+    Object.assign(pulled.state, { position: [0, 300 * k, 0], velocity: [0, 0, 16 * k], onGround: false });
+    let most = 0;
+    for (let i = 0; i < 8 * k * 240; i++) { pulled.step({ ...NEUTRAL, throttle: 0.2, pitch: 1 }, 1 / 240, FLAT_WORLD); most = Math.max(most, pulled.state.stall!); }
+    assert.ok(most >= 1, `${a.id} pulled ${most}`);
+  }
+});
+
+test('the stall warning comes on near the stall, goes off a little lower, never on the ground', () => {
+  const s = { ...createFlightModel(AIRCRAFT[0].flight!).state, onGround: false, crashed: false };
+  assert.equal(stallWarning({ ...s, stall: 0.84 }, false), false);
+  assert.equal(stallWarning({ ...s, stall: 0.86 }, false), true);
+  assert.equal(stallWarning({ ...s, stall: 0.82 }, true), true); // stays on
+  assert.equal(stallWarning({ ...s, stall: 0.78 }, true), false);
+  assert.equal(stallWarning({ ...s, stall: 1.2, onGround: true }, false), false);
 });
