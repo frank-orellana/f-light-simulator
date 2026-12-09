@@ -306,7 +306,7 @@ function frame(elapsed: number) {
 // Frame rate: reported every REPORT_EVERY seconds of flying (more often on the dev server,
 // for testing on devices) and when the page is hidden. An
 // automatic graphics preset steps down when the last SLOW_SECONDS averaged under SLOW_FPS.
-const REPORT_EVERY = import.meta.env.DEV ? 30 : 120;
+const REPORT_EVERY = import.meta.env.DEV ? 10 : 120;
 const MIN_REPORT = 10; // shorter stretches say little
 const SLOW_SECONDS = 20;
 const SLOW_FPS = 40;
@@ -322,6 +322,7 @@ function reportFrames() {
     type: 'performance', ...totals, ...renderer.info(), preset: presetOf(g), autoPreset: g.autoPreset,
     browser: browserSummary(), cores: navigator.hardwareConcurrency || undefined, memory: deviceMemory(),
     aircraft: profile.value.flight.aircraft, shadows: g.shadows, scenery: g.scenery, views,
+    page: Math.round(performance.now() / 1000),
   });
 }
 // Registered before telemetry's own listener (setTelemetryEnabled, after the profile loads),

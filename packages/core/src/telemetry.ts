@@ -48,6 +48,7 @@ export type TelemetryEvent =
     preset: GraphicsPreset | 'custom'; autoPreset: boolean; radioScreen: number;
     width: number; height: number; browser?: string; gpu?: string; cores?: number; memory?: number;
     aircraft?: string; shadows?: ShadowDetail; scenery?: SceneryDetail; views?: Record<string, ViewCost>;
+    page?: number; // seconds since the page loaded: whether it runs the latest code
   }
   | {
     // code is a stable id (e.g. shader_compile); source says where (e.g. the shader name).
@@ -130,7 +131,7 @@ function validEvent(e: unknown): e is TelemetryEvent {
         && optStr(e.aircraft, LIMITS.text)
         && (e.shadows === undefined || SHADOW_DETAILS.includes(e.shadows as ShadowDetail))
         && (e.scenery === undefined || SCENERY_DETAILS.includes(e.scenery as SceneryDetail))
-        && validViews(e.views);
+        && validViews(e.views) && optNum(e.page, 0, 1e7);
     }
     case 'error':
       return ERROR_LEVELS.includes(e.level as ErrorLevel) && str(e.code, LIMITS.text)
@@ -167,7 +168,7 @@ const FIELDS: Record<TelemetryEvent['type'], string[]> = {
   session_start: ['type', 'at', 'aircraft', 'mode', 'locale', 'touch'],
   performance: [
     'type', 'at', 'seconds', 'fps', 'slow', 'preset', 'autoPreset', 'radioScreen',
-    'width', 'height', 'browser', 'gpu', 'cores', 'memory', 'aircraft', 'shadows', 'scenery',
+    'width', 'height', 'browser', 'gpu', 'cores', 'memory', 'aircraft', 'shadows', 'scenery', 'page',
   ],
   error: ['type', 'at', 'level', 'code', 'message', 'source', 'browser', 'gpu'],
 };

@@ -71,7 +71,7 @@ export function setTelemetryEnabled(on: boolean) {
   debugLog(`telemetry: ${state}`, { endpoint: API ?? null, installId });
   if (!enabled) { queue = []; return; }
   if (!timer) {
-    timer = setInterval(flush, debug ? 5_000 : 30_000);
+    timer = setInterval(flush, debug || import.meta.env.DEV ? 5_000 : 30_000);
     addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
   }
