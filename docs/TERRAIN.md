@@ -78,10 +78,13 @@ the aircraft approaches, and some POIs ship with the app.
    already loaded under the aircraft, and the coarse level is always loaded. Prefetch
    ahead along the velocity, and switch levels while well above the ground, so the ground
    never jumps under the wheels.
-   *Started:* drawing only (`render/worldTerrain.ts`): tiles around the camera every half
-   second, a loaded parent standing in for a tile still loading, the map's own terrain drawn
-   where it has some, all fading into haze from 6 km. Plain land and sea colours. Next: the
-   physics on the tiles (beyond the map's terrain it still sees the edge's height), a
+   *Started:* `render/worldTerrain.ts` draws tiles around the camera every half second. A
+   loaded parent stands in for a tile still loading, the map's own terrain is drawn where it
+   has some, and everything fades into haze from 6 km. Plain land and sea colours.
+   The physics stands on the tiles shown: the renderer hands them to `FieldMap.world`
+   (core `WorldGround`), whose sea counts as water. Where no tile is shown, the edge of the
+   map's terrain carries on. At Marshfield the two meet within 0.4 m on average (2.7 m at
+   worst). A tile turning into its children can still shift the ground slightly. Next: a
    floating origin for the physics frame, and moving the flying area with the aircraft.
 4. **POI packages.** A POI is fine terrain plus imagery, trees and structures. A shipped
    POI is in the app (web bundle, or Capacitor assets). A downloadable one is fetched on

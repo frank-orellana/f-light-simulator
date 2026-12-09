@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { heightAt, withTerrain, type FieldMap } from '../src/map.ts';
 import { MAPS } from '../src/maps.ts';
 import { decodeTerrain, encodeTerrain, terrainHeight, terrainReach, type TerrainChunk } from '../src/terrain.ts';
-import { fieldWorld } from '../src/world.ts';
+import { fieldWorld, touch } from '../src/world.ts';
+import { tileOf, tileRect } from '../src/worldTiles.ts';
 
 /** count x count chunks of side chunk metres, heights from f(x, z). */
 function makeTerrain(count: number, chunk: number, size: number, f: (x: number, z: number) => number) {
@@ -62,4 +63,23 @@ test('a map on terrain: heights from it, structures standing on it', () => {
   assert.ok(Math.abs(world.heightAt(40, 20) - (8 + ground)) < 1e-3);
   assert.ok(Math.abs(world.heightAt(-30, 60) - slope(-30, 60)) < 1e-3);
   assert.equal(map.structures[0].top, 5, 'the map itself is left as it was');
+});
+
+test("beyond a real place's terrain, the world's tiles shown are the ground; their sea is water", () => {
+  const origin = { lat: 42.0984, lon: -70.6722, elevation: 3 };
+  const on = withTerrain({ ...MAPS[0], origin, water: undefined }, { ...makeTerrain(2, 64, 9, slope), step: 0.01 });
+  const tile = tileOf(origin.lat, origin.lon, 12), r = tileRect(origin, tile);
+  // A tile rising eastwards from the sea (0 m above sea level) to 100 m.
+  const size = 9, heights = new Float32Array(size * size);
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) heights[j * size + i] = i * 12.5;
+  const x = r.x0 + (r.x1 - r.x0) * 0.75, z = (r.z0 + r.z1) / 2; // beyond the terrain (64 m)
+  assert.equal(heightAt(on, x, z), terrainHeight(on.terrain!, x, z), 'none shown: the edge carries on');
+  on.world!.show(tile, { size, heights });
+  assert.ok(Math.abs(heightAt(on, x, z) - (75 - 3)) < 1e-3, 'above the map origin');
+  assert.ok(Math.abs(heightAt(on, 10, 10) - slope(10, 10)) < 1e-4, 'the terrain where it is');
+  const world = fieldWorld(on), out = touch();
+  assert.equal(world.touchAt([x, 80, z], out).surface, 'grass');
+  assert.equal(world.touchAt([r.x0 + 1, 0, z], out).surface, 'water');
+  on.world!.hide(tile);
+  assert.equal(heightAt(on, x, z), terrainHeight(on.terrain!, x, z));
 });

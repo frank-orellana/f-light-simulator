@@ -9,6 +9,7 @@
 // while the camera is close to it compared with its size, so the ground is fine nearby and
 // coarse far away (tilesAround).
 import { geoToLocal, localToGeo, type GeoPoint } from './map.ts';
+import type { TerrainChunk } from './terrain.ts';
 
 export interface TileKey { z: number; x: number; y: number }
 
@@ -91,3 +92,58 @@ export function tilesAround(origin: GeoPoint, x: number, z: number, height: numb
   return out;
 }
 
+
+/** Ground at most this high above sea level is sea, m (the terrain tools clamp the sea to 0). */
+export const SEA_LEVEL = 0.05;
+
+interface GroundTile { x0: number; z0: number; x1: number; z1: number; chunk: TerrainChunk }
+
+/**
+ * The world tiles' ground for the physics: the tiles the renderer shows (never overlapping),
+ * so the ground flown into is the ground seen. Heights in the map's frame (above its origin).
+ */
+export class WorldGround {
+  private tiles = new Map<string, GroundTile>();
+  private last?: GroundTile;
+  readonly origin: GeoPoint;
+  constructor(origin: GeoPoint) {
+    this.origin = origin;
+  }
+
+  show(tile: TileKey, chunk: TerrainChunk) {
+    this.tiles.set(tileName(tile), { ...tileRect(this.origin, tile), chunk });
+  }
+
+  hide(tile: TileKey) {
+    if (this.tiles.get(tileName(tile)) === this.last) this.last = undefined;
+    this.tiles.delete(tileName(tile));
+  }
+
+  /** Ground height at x, z, or undefined where no tile is shown. */
+  heightAt(x: number, z: number): number | undefined {
+    let t = this.last;
+    if (!t || x < t.x0 || x > t.x1 || z < t.z0 || z > t.z1) {
+      t = undefined;
+      for (const r of this.tiles.values()) {
+        if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) {
+          t = r;
+          break;
+        }
+      }
+      if (!t) return undefined;
+      this.last = t;
+    }
+    const { size, heights } = t.chunk, n = size - 1;
+    const fx = (x - t.x0) / (t.x1 - t.x0) * n, fz = (z - t.z0) / (t.z1 - t.z0) * n;
+    const ix = Math.min(n - 1, Math.floor(fx)), iz = Math.min(n - 1, Math.floor(fz));
+    const tx = fx - ix, tz = fz - iz, at = iz * size + ix;
+    const south = heights[at] + (heights[at + 1] - heights[at]) * tx;
+    const north = heights[at + size] + (heights[at + size + 1] - heights[at + size]) * tx;
+    return south + (north - south) * tz - this.origin.elevation;
+  }
+
+  /** Whether ground this high (map frame) is the sea. */
+  isSea(height: number) {
+    return height <= SEA_LEVEL - this.origin.elevation;
+  }
+}

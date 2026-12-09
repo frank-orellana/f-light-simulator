@@ -3,7 +3,8 @@
 // same map, and maps can later come from files (see TODO "Maps as data"). The maps
 // themselves: town.ts, marshfield.ts; the list of them: maps.ts.
 import type { Vec3 } from './math.ts';
-import { terrainHeight, type Terrain } from './terrain.ts';
+import { terrainHeight, terrainReach, type Terrain } from './terrain.ts';
+import { WorldGround } from './worldTiles.ts';
 
 export interface Tree { x: number; z: number; height: number }
 /** A tree from a map's tree file: kind as FieldMap.treeFile describes it. */
@@ -123,6 +124,11 @@ export interface FieldMap {
   terrainCredit?: string;
   /** The terrain file once loaded (withTerrain): the ground's heights, in place of hills. */
   terrain?: Terrain;
+  /**
+   * Beyond the terrain, for real places (withTerrain): the world's tiles the renderer shows
+   * (worldTiles.ts). Where none is shown, the terrain's edge carries on.
+   */
+  world?: WorldGround;
 }
 
 /**
@@ -149,7 +155,10 @@ const squareDistance = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(
 
 /** Ground height in metres: the terrain's, or flat (0) inside the field and hills beyond. */
 export function heightAt(map: FieldMap, x: number, z: number) {
-  if (map.terrain) return terrainHeight(map.terrain, x, z);
+  if (map.terrain) {
+    const world = onWorld(map, x, z) ? map.world!.heightAt(x, z) : undefined;
+    return world ?? terrainHeight(map.terrain, x, z);
+  }
   const { from, ramp, height } = map.hills;
   const t = Math.min(1, Math.max(0, (squareDistance(x, z) - from) / ramp));
   if (t === 0) return 0;
@@ -158,6 +167,14 @@ export function heightAt(map: FieldMap, x: number, z: number) {
   const waves = (Math.sin(x * 0.011 + 1.3) * Math.cos(z * 0.009) + Math.sin((x + z) * 0.006) * 0.6 + 1.6) / 3.2;
   return height * rise * waves;
 }
+
+/** Whether x, z is beyond the map's terrain, where the world's tiles are the ground. */
+const onWorld = (map: FieldMap, x: number, z: number) =>
+  map.world !== undefined && map.terrain !== undefined && squareDistance(x, z) >= terrainReach(map.terrain);
+
+/** Whether the ground at x, z, this high, is the sea beyond the map (its own water: waterAt). */
+export const worldSea = (map: FieldMap, x: number, z: number, height: number) =>
+  onWorld(map, x, z) && map.world!.isSea(height);
 
 /**
  * The map on this terrain: its heights, and each structure standing on the ground under its
@@ -180,7 +197,7 @@ export function withTerrain(map: FieldMap, terrain: Terrain): FieldMap {
       bottom: s.bottom === undefined ? low - 1 : s.bottom + ground,
     };
   });
-  return { ...map, terrain, structures };
+  return { ...map, terrain, structures, world: map.origin && new WorldGround(map.origin) };
 }
 
 /** Whether the ground at x, z is water. */

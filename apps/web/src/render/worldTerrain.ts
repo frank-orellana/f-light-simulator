@@ -20,7 +20,7 @@ const EVERY = 0.5;
 /** Tiles kept loaded (shown or not) before the least recently wanted are dropped. */
 const KEEP = 160;
 
-interface Loaded { tile: TileKey; mesh?: Mesh; used: number }
+interface Loaded { tile: TileKey; mesh?: Mesh; chunk?: TerrainChunk; used: number }
 
 /** A tile's ground as a mesh placed at its centre; triangles inside skip (the map's own terrain) left out. */
 function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile: TileKey, chunk: TerrainChunk, skip: number) {
@@ -97,14 +97,25 @@ export function createWorldTerrain(scene: Scene) {
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
       .then((buffer) => {
         if (map !== forMap || loaded.get(name) !== entry) return; // moved on meanwhile
-        entry.mesh = tileMesh(scene, material, forMap, tile, decodeTerrain(buffer).chunks[0], skip);
+        entry.chunk = decodeTerrain(buffer).chunks[0];
+        entry.mesh = tileMesh(scene, material, forMap, tile, entry.chunk, skip);
         entry.mesh.setEnabled(false);
       })
       .catch(() => { /* not baked here: its parents stand in */ });
   }
 
+  /** Shows a tile or not, to the eye and to the physics (FieldMap.world). */
+  function show(entry: Loaded, on: boolean) {
+    if (!entry.mesh || entry.mesh.isEnabled(false) === on) return;
+    entry.mesh.setEnabled(on);
+    if (on) map?.world?.show(entry.tile, entry.chunk!);
+    else map?.world?.hide(entry.tile);
+  }
+
   function drop(name: string) {
-    loaded.get(name)?.mesh?.dispose();
+    const entry = loaded.get(name);
+    if (entry) show(entry, false);
+    entry?.mesh?.dispose();
     loaded.delete(name);
   }
 
@@ -150,7 +161,7 @@ export function createWorldTerrain(scene: Scene) {
           }
         }
       }
-      for (const [name, entry] of loaded) entry.mesh?.setEnabled(shown.has(name));
+      for (const [name, entry] of loaded) show(entry, shown.has(name));
       if (loaded.size > KEEP) {
         const old = [...loaded.entries()].filter(([name]) => !shown.has(name)).sort((a, b) => a[1].used - b[1].used);
         for (const [name] of old.slice(0, loaded.size - KEEP)) drop(name);
