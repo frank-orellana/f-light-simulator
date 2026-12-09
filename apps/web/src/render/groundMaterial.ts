@@ -21,10 +21,23 @@ uniform mat4 world;
 uniform mat4 viewProjection;
 varying vec3 vWorld;
 varying vec3 vNormal;
+// Paving is drawn as instances of one box (field.ts): each has its own matrix. Without it,
+// every instance would be the unit box at the origin.
+#ifdef INSTANCES
+attribute vec4 world0;
+attribute vec4 world1;
+attribute vec4 world2;
+attribute vec4 world3;
+#endif
 void main() {
-  vec4 p = world * vec4(position, 1.0);
+#ifdef INSTANCES
+  mat4 finalWorld = world * mat4(world0, world1, world2, world3);
+#else
+  mat4 finalWorld = world;
+#endif
+  vec4 p = finalWorld * vec4(position, 1.0);
   vWorld = p.xyz;
-  vNormal = normalize(mat3(world) * normal);
+  vNormal = normalize(mat3(finalWorld) * normal);
   gl_Position = viewProjection * p;
 }`;
 
