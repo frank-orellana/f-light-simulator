@@ -307,6 +307,7 @@ function frame(elapsed: number) {
   Object.assign(status, session.status);
   status.height = s.position[1];
   status.assist = session.aircraft.assist;
+  status.assistBySwitch = session.status.assistBySwitch;
   status.speed = Math.hypot(...s.velocity);
   status.crashed = s.crashed;
   status.stall = stallWarning(s, status.stall);

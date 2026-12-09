@@ -13,6 +13,7 @@ export const status = reactive({
   height: 0, speed: 0, crashed: false,
   stall: false, // the stall warning (core stallWarning)
   assist: undefined as AssistLevel | undefined, // the level flown, switch included; none: no levels
+  assistBySwitch: false, // picked by the flight mode switch, not the menu
   distance: 0, // from the start, horizontally
   outside: false, // beyond the field's perimeter
   orientation: [0, 0, 0, 1] as Quat,

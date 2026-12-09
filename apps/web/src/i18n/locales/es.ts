@@ -26,6 +26,7 @@ export const es: Messages = {
     },
     radioScreenNote: 'Solo en la vista desde tierra: la pantalla de la radio en tus manos.',
     homeArrowNote: 'Señala el inicio desde el borde de la pantalla cuando no se ve. No en la vista desde tierra.',
+    bySwitch: (mode: string) => `${mode} (interruptor)`,
     fields: { height: 'Altura', speed: 'Velocidad', distance: 'Distancia', throttle: 'Acelerador', mode: 'Modo' },
     flaps: 'Flaps',
     background: 'Fondo',

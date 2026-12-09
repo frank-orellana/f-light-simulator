@@ -22,6 +22,7 @@ export const en = {
     },
     radioScreenNote: 'Ground view only: the screen of the radio in your hands.',
     homeArrowNote: 'Points to the start from the edge of the screen when it is out of sight. Not in the ground view.',
+    bySwitch: (mode: string) => `${mode} (switch)`,
     fields: { height: 'Height', speed: 'Speed', distance: 'Distance', throttle: 'Throttle', mode: 'Mode' },
     flaps: 'Flaps', // shown with the flight data while they are down
     background: 'Background',

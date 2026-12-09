@@ -30,6 +30,8 @@ export interface SessionStatus {
   returnIn: number;
   /** Half the side of the active flying area, m (flyingArea). */
   perimeter: number;
+  /** The flight mode switch picked the assist level flown, not the menu (FlightSession.assist). */
+  assistBySwitch: boolean;
 }
 
 const LOCAL = 'local';
@@ -38,7 +40,7 @@ const wholeSeconds = (left: number | undefined) => (left === undefined ? 0 : Mat
 
 export class FlightSession {
   readonly sim: Simulation;
-  readonly status: SessionStatus = { distance: 0, outside: false, resetIn: 0, returnIn: 0, perimeter: 0 };
+  readonly status: SessionStatus = { distance: 0, outside: false, resetIn: 0, returnIn: 0, perimeter: 0, assistBySwitch: false };
   private crashLeft: number | undefined; // counts down while crashed and running
   private outsideLeft: number | undefined; // counts down while outside, flying and running
 
@@ -55,8 +57,19 @@ export class FlightSession {
    * map's start; not in water or outside the perimeter. A manual reset always goes to the start.
    */
   restartInPlace = false;
-  /** The assist level chosen; a bound flight mode switch picks another (assistFromSwitch). */
-  assist: AssistLevel = DEFAULT_ASSIST;
+  /**
+   * The assist level chosen in the menu. A bound flight mode switch picks another
+   * (assistFromSwitch), but only once it is moved: the last one touched wins, so a switch
+   * left in some position never overrides a choice unnoticed.
+   */
+  get assist() { return this.chosenAssist; }
+  set assist(level: AssistLevel) {
+    this.chosenAssist = level;
+    this.switchedAssist = undefined;
+  }
+  private chosenAssist: AssistLevel = DEFAULT_ASSIST;
+  private switchedAssist: AssistLevel | undefined;
+  private lastSwitch: number | undefined;
   private onReset: () => void;
 
   /** onReset: called on every reset, manual or automatic (e.g. to recentre touch sticks). */
@@ -104,7 +117,13 @@ export class FlightSession {
    */
   update(elapsed: number, controls: Controls, running: boolean) {
     const model = this.aircraft;
-    if ('assist' in model) model.assist = assistFromSwitch(controls.aux?.flightMode, this.assist);
+    const position = controls.aux?.flightMode === undefined ? undefined : Math.round(controls.aux.flightMode);
+    if (position !== undefined && this.lastSwitch !== undefined && position !== this.lastSwitch) {
+      this.switchedAssist = assistFromSwitch(position, this.chosenAssist);
+    }
+    this.lastSwitch = position;
+    if ('assist' in model) model.assist = this.switchedAssist ?? this.chosenAssist;
+    this.status.assistBySwitch = this.switchedAssist !== undefined;
     if (running) this.sim.advance(elapsed, () => controls);
     const s = this.aircraft.state;
     if (!s.crashed) this.crashLeft = undefined;

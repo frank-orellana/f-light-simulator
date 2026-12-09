@@ -245,6 +245,12 @@ export class Quadcopter implements FlightModel {
         tiltPitch = clamp(tiltPitch + BRAKE * vf * (1 - Math.abs(c.pitch)), mode.angle);
         tiltRoll = clamp(tiltRoll - BRAKE * vr * (1 - Math.abs(c.roll)), mode.angle);
       }
+      // The limit is on the whole tilt: both sticks to a corner lean it no further than one.
+      const tilt = Math.hypot(tiltRoll, tiltPitch);
+      if (tilt > mode.angle) {
+        tiltRoll *= mode.angle / tilt;
+        tiltPitch *= mode.angle / tilt;
+      }
       const levelRoll = LEVEL_GAIN * (tiltRoll - roll), levelPitch = LEVEL_GAIN * (tiltPitch - pitch);
       // Horizon: levelling fades out towards full stick, where the rates take over.
       const d = mode.horizon ? Math.max(Math.abs(c.roll), Math.abs(c.pitch)) : 0;
