@@ -86,4 +86,8 @@ export const MARSHFIELD: FieldMap = {
     { file: 'maps/marshfield/pilot.jpg', half: 300, pixels: 2048, centre: xz(at(-200, -35, 0)) },
   ],
   imageryCredit: 'MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS',
+  // The airport, levelled out to just past the runway's ends (tools/maps/terrain.ts).
+  pois: [{ name: 'KGHG', x: CENTRE[0], z: CENTRE[1], radius: RUNWAY_LENGTH / 2 + 100, flatten: 0, blend: 300 }],
+  terrainFile: 'maps/marshfield/terrain.bin',
+  terrainCredit: 'USGS 3DEP, via Terrain Tiles on AWS (Mapzen)',
 };
