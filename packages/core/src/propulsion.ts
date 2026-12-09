@@ -11,6 +11,8 @@ export interface MotorSpec {
   resistance: number;
   /** Current with no load, amps: friction and iron losses. */
   idleCurrent?: number;
+  /** What turns besides the prop (the bell), kg·m²; default 3e-5, an RC airplane's motor. */
+  inertia?: number;
 }
 
 export interface PropSpec {
@@ -18,6 +20,8 @@ export interface PropSpec {
   pitch: number; // m: how far one turn would screw it forward
   /** Seen from behind, as the pilot sees it. Most props turn clockwise. */
   turns?: 'clockwise' | 'counterclockwise';
+  /** Default 2. More blades: more thrust and drag from the same disc, not in proportion. */
+  blades?: number;
 }
 
 export interface BatterySpec {
@@ -79,10 +83,11 @@ export abstract class PropDrive {
   constructor(prop: PropSpec, inertia: number) {
     this.prop = prop;
     const c = propCoefficients(prop.pitch / prop.diameter);
-    this.ct0 = c.thrust; this.cp0 = c.power; this.j0 = c.zeroThrust;
+    const blades = ((prop.blades ?? 2) / 2) ** 0.8;
+    this.ct0 = c.thrust * blades; this.cp0 = c.power * blades; this.j0 = c.zeroThrust;
     this.disc = Math.PI * (prop.diameter / 2) ** 2;
     // Blades as a rod across the diameter (about 0.2 kg/m² of disc).
-    this.inertia = 0.0167 * prop.diameter ** 4 + inertia;
+    this.inertia = 0.0167 * prop.diameter ** 4 * (prop.blades ?? 2) / 2 + inertia;
   }
 
   reset() {
@@ -131,7 +136,7 @@ export class ElectricPower extends PropDrive {
   private readonly battery: BatterySpec;
 
   constructor(motor: MotorSpec, prop: PropSpec, battery: BatterySpec) {
-    super(prop, 3e-5); // the motor's bell
+    super(prop, motor.inertia ?? 3e-5); // the motor's bell
     this.motor = motor; this.battery = battery;
     this.kv = motor.kv * TWO_PI / 60;
     this.idleCurrent = motor.idleCurrent ?? 0.8;

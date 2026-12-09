@@ -1,5 +1,6 @@
 import { ComponentAirplane, type AirplaneSpec } from './airplane.ts';
 import type { FlightModel } from './flightModel.ts';
+import { Quadcopter, type QuadSpec } from './quadcopter.ts';
 
 export type AircraftCategory = 'airplane' | 'helicopter' | 'drone';
 export const AIRCRAFT_CATEGORIES: AircraftCategory[] = ['airplane', 'helicopter', 'drone'];
@@ -45,11 +46,28 @@ export interface AirplaneLook {
 }
 
 /** Which flight model an aircraft uses, with its data. */
-export type FlightSpec = { model: 'airplane'; spec: AirplaneSpec };
+export type FlightSpec = { model: 'airplane'; spec: AirplaneSpec } | { model: 'quad'; spec: QuadSpec };
 
 export function createFlightModel(flight: FlightSpec): FlightModel {
-  return new ComponentAirplane(flight.spec);
+  return flight.model === 'quad' ? new Quadcopter(flight.spec) : new ComponentAirplane(flight.spec);
 }
+
+/**
+ * Whoop 75: a 75 mm 1S brushless whoop, props in ducts. Its numbers are those of the popular
+ * ones (about 20 g dry, 0802 25000 kV motors, 40 mm three-blade props, a 450 mAh 1S pack):
+ * an indoor and backyard flyer, around 5:1 thrust to weight.
+ */
+export const WHOOP: QuadSpec = {
+  mass: 0.033, // 20.5 g dry and a 12.5 g pack
+  size: 0.075,
+  body: { width: 0.1, height: 0.03 },
+  drag: { top: 1.2, side: 0.9 },
+  motor: { kv: 25000, resistance: 0.45, idleCurrent: 0.2, inertia: 3e-9 },
+  prop: { diameter: 0.0406, pitch: 0.0356, blades: 3 }, // 1.6 x 1.4 in
+  // Each motor's model sees the pack alone: four times its resistance makes it sag as it
+  // does for all four together.
+  battery: { cells: 1, resistance: 0.1 },
+};
 
 /** Cadet 140: a high-wing trainer with a flat-bottom wing and a little dihedral. */
 export const CADET: AirplaneSpec = {

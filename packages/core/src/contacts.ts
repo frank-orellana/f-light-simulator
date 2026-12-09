@@ -11,8 +11,11 @@ import { SURFACES, touch, type World } from './world.ts';
 export interface Contact {
   /** Body axes, metres from the centre of gravity. */
   at: Vec3;
-  /** Wheels roll forward and grip sideways; a steered wheel turns with the rudder. */
-  wheel?: 'fixed' | 'steered';
+  /**
+   * Wheels roll forward and grip sideways; a steered wheel turns with the rudder. A skid (a
+   * drone's foot) grips every way. Each of them stands the aircraft on the ground.
+   */
+  wheel?: 'fixed' | 'steered' | 'skid';
   /** Crash when hitting the ground faster than this along its normal, m/s. */
   crashSpeed: number;
   /** Hard points: crash when sliding faster than this, m/s. Missing: scraping is harmless. */
@@ -104,7 +107,11 @@ export function contactForces(
     setVec(along, v[0], v[1], v[2]);
     addScaled(along, n, -vn);
     setVec(f, n[0] * press, n[1] * press, n[2] * press);
-    if (c.wheel && n[1] > LEVEL) {
+    if (c.wheel === 'skid' && n[1] > LEVEL) {
+      const slide = Math.hypot(along[0], along[1], along[2]);
+      if (slide > 1e-9) addScaled(f, along, -SURFACES[hit.surface].grip * press * soft(slide, GRIP_SOFT) / slide);
+      out.onGround = true;
+    } else if (c.wheel && n[1] > LEVEL) {
       const { rolling, grip } = SURFACES[hit.surface];
       const angle = c.wheel === 'steered' ? steer : 0;
       rotateInto(heading, q, setVec(heading, Math.sin(angle), 0, Math.cos(angle)));

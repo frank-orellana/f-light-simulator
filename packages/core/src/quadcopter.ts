@@ -1,0 +1,320 @@
+// A quadcopter (docs/FLIGHT_MODEL.md): four electric motors and props on an X frame, and the
+// flight controller every real one has, which turns the sticks into motor speeds at each
+// step: the assist level (assist.ts) picks its mode. The motors, battery and props are the
+// airplanes' (propulsion.ts): they spool up and down, sag the battery and lose thrust with
+// inflow, so throttle, punch-outs and dives feel like the real thing.
+//
+// Body axes as everywhere: x right, y up, z forward; the props push along +y. Body rates:
+// a pitch up is negative about x, a yaw right positive about y, a roll right negative about z.
+import type { AssistLevel } from './assist.ts';
+import { contactForces, contactResult, suspension, type Contact, type Suspension } from './contacts.ts';
+import { parkedState, type AircraftState, type FlightModel } from './flightModel.ts';
+import type { Controls } from './input.ts';
+import { addScaled, crossInto, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
+import { ElectricPower, type BatterySpec, type MotorSpec, type PowerState, type PropSpec } from './propulsion.ts';
+import { integrate, type Body } from './rigidBody.ts';
+import type { World } from './world.ts';
+
+const G = 9.81;
+const DEG = Math.PI / 180;
+
+export interface QuadSpec {
+  /** Ready to fly, battery included, kg. */
+  mass: number;
+  /** Motor to motor across the diagonal, m (the frame's "75 mm"). */
+  size: number;
+  /** The frame with its ducts or guards: width across (m) and height (m), for drag and contacts. */
+  body: { width: number; height: number };
+  /** Drag coefficients: from above (ducts and props) and from the side. */
+  drag: { top: number; side: number };
+  motor: MotorSpec;
+  prop: PropSpec;
+  battery: BatterySpec;
+  /** Fastest turn in acro and sport, °/s at full stick. Default 670 (Betaflight's). */
+  maxRate?: number;
+}
+
+/**
+ * Stick to turn rate, °/s, as Betaflight's "actual" rates: centre sensitivity (°/s per unit of
+ * stick near the centre), the rate at full stick, and expo, how much of the stick's travel
+ * stays gentle (0..1).
+ */
+export function stickRate(stick: number, centre: number, max: number, expo: number) {
+  const a = Math.abs(stick);
+  const curve = a * (a ** 5 * expo + a * (1 - expo)); // flat at the centre: its slope is centre
+  return Math.sign(stick) * (a * centre + Math.max(0, max - centre) * curve);
+}
+
+/** What a level asks of the flight controller. */
+interface ModeTuning {
+  /** Tilt at full stick in the levelled modes, rad; 0: never levels (acro). */
+  angle: number;
+  /** Rates: centre and full stick, °/s, and expo. */
+  centre: number;
+  max: number;
+  expo: number;
+  /** Mixes in rates towards full stick (horizon). */
+  horizon: boolean;
+  /** Holds its height (throttle centred) and brakes when the sticks are let go. */
+  hold: boolean;
+}
+
+const tuning = (level: AssistLevel, max: number): ModeTuning => ({
+  easy: { angle: 30 * DEG, centre: 60, max: 150, expo: 0.3, horizon: false, hold: true },
+  trainer: { angle: 55 * DEG, centre: 70, max: 300, expo: 0.4, horizon: false, hold: false },
+  sport: { angle: 55 * DEG, centre: 70, max, expo: 0.54, horizon: true, hold: false },
+  acro: { angle: 0, centre: 70, max, expo: 0.54, horizon: false, hold: false },
+})[level];
+
+/** Motor output with the throttle down, armed: Betaflight's idle, so the props keep turning. */
+const IDLE = 0.055;
+/** How fast the levelled modes return to the asked tilt: rad/s per rad off. */
+const LEVEL_GAIN = 7;
+/** Easy: the tilt it leans to brake, rad per m/s, and the climb at full throttle, m/s. */
+const BRAKE = 0.06, CLIMB = 3;
+
+// Scratch, reused every step.
+const up = vec3(), right = vec3(), forward = vec3(), vb = vec3(), force = vec3(), moment = vec3();
+const worldForce = vec3(), f = vec3(), arm = vec3(), u = vec3();
+
+export class Quadcopter implements FlightModel {
+  state: AircraftState;
+  /** The assist level the flight controller flies in (assist.ts). */
+  assist: AssistLevel = 'trainer';
+  readonly spec: QuadSpec;
+  /** Motor output at a hover, 0..1, and the most thrust of one motor (N): from the spec. */
+  readonly hoverOutput: number;
+  readonly maxThrust: number;
+  /** Body-axis velocity through the air, for instruments. */
+  readonly airspeed = vec3();
+  private readonly body: Body;
+  private readonly motors: ElectricPower[];
+  /** Each motor: where it is (body axes) and which way its prop turns about +y (+1 or -1). */
+  private readonly at: Vec3[];
+  private readonly spin: number[];
+  private readonly contacts: Contact[];
+  private readonly spring: Suspension;
+  private readonly touch = contactResult();
+  private readonly power: PowerState = { rpm: 0, volts: 0, amps: 0, charge: 1, thrust: 0 };
+  private readonly outputs = [0, 0, 0, 0];
+  /** The flight controller's memory: rate integrals (roll, pitch, yaw), last rates, climb integral. */
+  private readonly integral = vec3();
+  private readonly lastRate = vec3();
+  private climbIntegral = 0;
+  private armed = false;
+  /** Angular acceleration per unit of command, rad/s² (roll, pitch, yaw). */
+  private readonly authority: Vec3;
+
+  constructor(spec: QuadSpec) {
+    this.spec = spec;
+    const { mass, size, body } = spec;
+    const a = size / 2 / Math.SQRT2; // each motor's distance along x and z
+    // Front right, back right, back left, front left; diagonal pairs turn the same way.
+    this.at = [[a, 0, a], [a, 0, -a], [-a, 0, -a], [-a, 0, a]];
+    this.spin = [-1, 1, -1, 1];
+    this.motors = this.at.map(() => new ElectricPower(spec.motor, spec.prop, spec.battery));
+    // Mass: motors, props and ducts at the corners, the rest (battery, board) in the middle.
+    const outer = 0.45 * mass / 4, centre = mass - 4 * outer;
+    const box = (p: number, q: number) => centre * (p * p + q * q) / 12;
+    const middle = body.width / 2.5;
+    this.body = {
+      mass,
+      inertia: [4 * outer * a * a + box(body.height, middle), 8 * outer * a * a + box(middle, middle), 4 * outer * a * a + box(body.height, middle)],
+    };
+    const h = body.height / 2, reach = body.width / 2;
+    this.contacts = [
+      ...this.at.map((p): Contact => ({ at: [p[0], -h, p[2]], wheel: 'skid', crashSpeed: 6 })),
+      // Whoops bounce off things: only a hard hit ends the flight.
+      { at: [reach, 0, 0], crashSpeed: 7 }, { at: [-reach, 0, 0], crashSpeed: 7 },
+      { at: [0, 0, reach], crashSpeed: 7 }, { at: [0, 0, -reach], crashSpeed: 7 },
+      { at: [0, h + 0.01, 0], crashSpeed: 7 },
+    ];
+    this.spring = suspension(mass, 4, 0.003);
+    this.maxThrust = steadyThrust(spec, 1);
+    this.hoverOutput = outputFor(spec, mass * G / 4);
+    // A whole unit of roll command is about the difference between a motor at full and one
+    // at idle, on each side; yaw is the props' drag torque, a small share of their thrust.
+    const lever = 2 * this.maxThrust * a;
+    const yaw = 4 * this.maxThrust * spec.prop.diameter * 0.03;
+    this.authority = [lever / this.body.inertia[2], lever / this.body.inertia[0], yaw / this.body.inertia[1]];
+    this.state = this.parked([0, 0, 0], 0);
+  }
+
+  private restHeight() { return this.spec.body.height / 2 - this.spec.mass * G / (4 * this.spring.stiffness); }
+
+  private parked(at: Vec3, heading: number): AircraftState {
+    for (const m of this.motors) m.reset();
+    setVec(this.integral, 0, 0, 0);
+    setVec(this.lastRate, 0, 0, 0);
+    this.climbIntegral = 0;
+    this.armed = false;
+    Object.assign(this.power, { rpm: 0, amps: 0, thrust: 0, charge: 1, volts: this.motors[0].state.volts });
+    return { ...parkedState(at, heading, this.restHeight()), power: this.power };
+  }
+
+  reset(at: Vec3, heading = 0) { this.state = this.parked(at, heading); }
+
+  /** The motor outputs, 0..1, as the flight controller set them last step. */
+  get motorOutputs(): readonly number[] { return this.outputs; }
+
+  step(c: Controls, dt: number, world: World) {
+    const s = this.state;
+    if (s.crashed) return;
+    const q = s.orientation;
+    const air = world.air(s.position, 0);
+    setVec(f, s.velocity[0] - air.wind[0], s.velocity[1] - air.wind[1], s.velocity[2] - air.wind[2]);
+    unrotateInto(vb, q, f);
+    this.airspeed[0] = vb[0]; this.airspeed[1] = vb[1]; this.airspeed[2] = vb[2];
+
+    this.control(c, dt);
+
+    // Motors and props: thrust up the body's y at each corner, the drive's torque turning
+    // the frame the other way, and the spinning props' gyroscopic push.
+    setVec(force, 0, 0, 0);
+    setVec(moment, 0, 0, 0);
+    let rpm = 0, amps = 0, thrust = 0, volts = Infinity, momentum = 0;
+    for (let i = 0; i < 4; i++) {
+      const m = this.motors[i], p = this.at[i];
+      crossInto(u, s.rates, p);
+      const t = m.step(this.outputs[i], vb[1] + u[1], air.density, dt);
+      setVec(f, 0, t, 0);
+      force[1] += t;
+      addScaled(moment, crossInto(arm, p, f), 1);
+      moment[1] -= this.spin[i] * m.torque;
+      momentum += this.spin[i] * m.inertia * m.omega;
+      rpm += m.state.rpm / 4; amps += m.state.amps; thrust += t; volts = Math.min(volts, m.state.volts);
+    }
+    moment[0] += s.rates[2] * momentum;
+    moment[2] -= s.rates[0] * momentum;
+    // Each motor drew on the same pack: one sag for all four, a little understated.
+    Object.assign(this.power, { rpm, amps, thrust, volts, charge: this.motors[0].state.charge });
+
+    // The frame's drag along each body axis, and a little damping of its turning.
+    const halfRho = 0.5 * air.density, { width, height } = this.spec.body, { top, side } = this.spec.drag;
+    const areas = [width * height, width * width * 0.6, width * height];
+    const cd = [side, top, side];
+    for (let i = 0; i < 3; i++) force[i] -= halfRho * cd[i] * areas[i] * vb[i] * Math.abs(vb[i]);
+    const damping = 2e-6;
+    addScaled(moment, s.rates, -damping);
+
+    rotateInto(worldForce, q, force);
+    worldForce[1] -= this.spec.mass * G;
+    const touch = contactForces(s, this.contacts, this.spring, 0, world, this.touch);
+    addScaled(worldForce, touch.force, 1);
+    addScaled(moment, touch.moment, 1);
+    integrate(s, this.body, worldForce, moment, dt);
+    s.onGround = touch.onGround;
+    if (touch.crashed) s.crashed = true;
+  }
+
+  /** The flight controller: sticks and the aircraft's attitude to four motor outputs. */
+  private control(c: Controls, dt: number) {
+    const s = this.state, out = this.outputs;
+    const mode = tuning(this.assist, this.spec.maxRate ?? 670);
+    // Armed by its switch; with none, by raising the throttle, until it is down on the ground.
+    const sw = c.aux?.arm;
+    if (sw !== undefined) this.armed = sw >= 0.5;
+    else if (c.throttle > 0.05) this.armed = true;
+    else if (s.onGround && c.throttle < 0.02) this.armed = false;
+    if (!this.armed) {
+      out.fill(0);
+      setVec(this.integral, 0, 0, 0);
+      this.climbIntegral = 0;
+      return;
+    }
+
+    // Attitude: roll right and pitch up positive, rad, from where the body's axes point.
+    const q = s.orientation;
+    rotateInto(up, q, setVec(up, 0, 1, 0));
+    rotateInto(right, q, setVec(right, 1, 0, 0));
+    rotateInto(forward, q, setVec(forward, 0, 0, 1));
+    const roll = Math.atan2(-right[1], up[1]);
+    const pitch = Math.asin(Math.max(-1, Math.min(1, forward[1])));
+
+    // Turn rates asked for, rad/s: roll right, pitch up, yaw right.
+    const rate = (stick: number) => stickRate(stick, mode.centre, mode.max, mode.expo) * DEG;
+    let wantRoll = rate(c.roll), wantPitch = rate(c.pitch);
+    const wantYaw = rate(c.yaw);
+    if (mode.angle > 0) {
+      let tiltRoll = c.roll * mode.angle, tiltPitch = c.pitch * mode.angle;
+      if (mode.hold) {
+        // Lean against the drift, in the heading's own frame: the sticks let go, it stops.
+        const h = Math.hypot(forward[0], forward[2]) || 1;
+        const vf = (s.velocity[0] * forward[0] + s.velocity[2] * forward[2]) / h;
+        const vr = (s.velocity[0] * forward[2] - s.velocity[2] * forward[0]) / h;
+        tiltPitch = clamp(tiltPitch + BRAKE * vf * (1 - Math.abs(c.pitch)), mode.angle);
+        tiltRoll = clamp(tiltRoll - BRAKE * vr * (1 - Math.abs(c.roll)), mode.angle);
+      }
+      const levelRoll = LEVEL_GAIN * (tiltRoll - roll), levelPitch = LEVEL_GAIN * (tiltPitch - pitch);
+      // Horizon: levelling fades out towards full stick, where the rates take over.
+      const d = mode.horizon ? Math.max(Math.abs(c.roll), Math.abs(c.pitch)) : 0;
+      wantRoll = (1 - d) * levelRoll + d * wantRoll;
+      wantPitch = (1 - d) * levelPitch + d * wantPitch;
+    }
+
+    // Rate PID per axis, on angular acceleration, scaled by what the motors can do.
+    const now = [-s.rates[2], -s.rates[0], s.rates[1]];
+    const want = [wantRoll, wantPitch, wantYaw];
+    const cmd = [0, 0, 0];
+    const grounded = s.onGround && c.throttle < 0.1;
+    for (let i = 0; i < 3; i++) {
+      const p = i === 2 ? 12 : 30, k = i === 2 ? 20 : 40, d = i === 2 ? 0 : 0.6;
+      const error = want[i] - now[i];
+      // No winding up while sitting on the ground: the feet hold it, not the motors.
+      if (!grounded) this.integral[i] = clamp(this.integral[i] + error * dt, 2);
+      else this.integral[i] = 0;
+      const accel = p * error + k * this.integral[i] - d * (now[i] - this.lastRate[i]) / dt;
+      cmd[i] = accel / this.authority[i];
+      this.lastRate[i] = now[i];
+    }
+
+    // Collective: the throttle, or in easy, a climb rate (throttle centred holds height).
+    let throttle = c.throttle;
+    if (mode.hold) {
+      const stick = (c.throttle - 0.5) * 2;
+      const climb = Math.abs(stick) < 0.1 ? 0 : stick * CLIMB;
+      if (s.onGround && climb <= 0) {
+        throttle = 0;
+        this.climbIntegral = 0;
+      } else {
+        this.climbIntegral = clamp(this.climbIntegral + (climb - s.velocity[1]) * dt, 3);
+        const tilt = Math.max(0.5, up[1]);
+        throttle = Math.max(0, (this.hoverOutput + 0.08 * (climb - s.velocity[1]) + 0.05 * this.climbIntegral) / tilt);
+      }
+    }
+
+    // Mix, Betaflight-style with airmode: the turn commands keep their authority at any
+    // throttle, squeezed only when together they ask for more than the motors' range.
+    let low = Infinity, high = -Infinity;
+    for (let i = 0; i < 4; i++) {
+      const [x, , z] = this.at[i];
+      out[i] = -Math.sign(x) * cmd[0] + Math.sign(z) * cmd[1] - this.spin[i] * cmd[2];
+      low = Math.min(low, out[i]); high = Math.max(high, out[i]);
+    }
+    const squeeze = high - low > 1 ? 1 / (high - low) : 1;
+    low *= squeeze; high *= squeeze;
+    const base = Math.min(1 - high, Math.max(-low, throttle));
+    for (let i = 0; i < 4; i++) out[i] = IDLE + (1 - IDLE) * (base + out[i] * squeeze);
+  }
+}
+
+const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
+
+/** One motor's thrust (N) once spooled up at this output. */
+function steadyThrust(spec: QuadSpec, output: number) {
+  const m = new ElectricPower(spec.motor, spec.prop, { ...spec.battery, capacity: undefined });
+  let thrust = 0;
+  for (let i = 0; i < 480; i++) thrust = m.step(output, 0, 1.225, 1 / 240);
+  return thrust;
+}
+
+/** The output where one motor gives this thrust, standing still (a hover). */
+function outputFor(spec: QuadSpec, thrust: number) {
+  let low = 0, high = 1;
+  for (let i = 0; i < 14; i++) {
+    const mid = (low + high) / 2;
+    if (steadyThrust(spec, IDLE + (1 - IDLE) * mid) < thrust) low = mid;
+    else high = mid;
+  }
+  return (low + high) / 2;
+}

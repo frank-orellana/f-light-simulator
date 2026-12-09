@@ -1,0 +1,110 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { WHOOP } from '../src/aircraft.ts';
+import { assistFromSwitch } from '../src/assist.ts';
+import { NEUTRAL, type Controls } from '../src/input.ts';
+import { attitude } from '../src/instruments.ts';
+import { Quadcopter, stickRate } from '../src/quadcopter.ts';
+import { FLAT_WORLD } from '../src/world.ts';
+
+const run = (q: Quadcopter, c: Partial<Controls>, seconds: number) => {
+  for (let i = 0; i < seconds * 240; i++) q.step({ ...NEUTRAL, ...c }, 1 / 240, FLAT_WORLD);
+};
+/** A whoop in this mode, hovering 10 m up, level and still. */
+function hovering(assist: Quadcopter['assist']) {
+  const q = new Quadcopter(WHOOP);
+  q.assist = assist;
+  Object.assign(q.state, { position: [0, 10, 0], onGround: false });
+  run(q, { throttle: q.hoverOutput }, 0.5);
+  return q;
+}
+const DEG = 180 / Math.PI;
+
+test('a whoop hovers at about a third of its throttle, and outclimbs its weight five times over', () => {
+  const q = new Quadcopter(WHOOP);
+  assert.ok(q.hoverOutput > 0.2 && q.hoverOutput < 0.4, `hover ${q.hoverOutput}`);
+  assert.ok(4 * q.maxThrust / (WHOOP.mass * 9.81) > 4.5);
+});
+
+test('stick to rate: gentle near the centre, the full rate at full stick', () => {
+  assert.equal(stickRate(0, 70, 670, 0.54), 0);
+  assert.ok(Math.abs(stickRate(1, 70, 670, 0.54) - 670) < 1e-9);
+  assert.equal(stickRate(-0.5, 70, 670, 0.54), -stickRate(0.5, 70, 670, 0.54));
+  assert.ok(stickRate(0.1, 70, 670, 0.54) < 0.1 * 670 / 2);
+});
+
+test('throttle down on the ground: disarmed, props still; raised, it lifts off', () => {
+  const q = new Quadcopter(WHOOP);
+  run(q, {}, 1);
+  assert.ok(q.motorOutputs.every((o) => o === 0) && q.state.onGround);
+  run(q, { throttle: 0.6 }, 1);
+  assert.ok(!q.state.onGround && q.state.position[1] > 1 && !q.state.crashed);
+  // A bound arm switch wins over the throttle.
+  const off = new Quadcopter(WHOOP);
+  run(off, { throttle: 0.6, aux: { arm: 0 } }, 1);
+  assert.ok(off.state.onGround);
+});
+
+test('trainer: full stick tilts it to 55°, then let go it levels', () => {
+  const q = hovering('trainer');
+  run(q, { throttle: q.hoverOutput, roll: 1 }, 0.6);
+  assert.ok(Math.abs(attitude(q.state.orientation).roll - 55) < 4, `roll ${attitude(q.state.orientation).roll}`);
+  run(q, { throttle: q.hoverOutput }, 0.6);
+  assert.ok(Math.abs(attitude(q.state.orientation).roll) < 3);
+  run(q, { throttle: q.hoverOutput, pitch: -1 }, 0.6);
+  assert.ok(Math.abs(attitude(q.state.orientation).pitch + 55) < 4, 'stick forward: nose down');
+});
+
+test('acro: full stick rolls at its full rate; let go, it holds the attitude it is in', () => {
+  const q = hovering('acro');
+  run(q, { throttle: 0.35, roll: 1 }, 0.3);
+  assert.ok(Math.abs(-q.state.rates[2] * DEG - 670) < 120, `rate ${-q.state.rates[2] * DEG}`);
+  run(q, { throttle: 0.35, roll: 1 }, 0.1);
+  run(q, { throttle: 0.35 }, 0.4);
+  const held = attitude(q.state.orientation).roll;
+  run(q, { throttle: 0.35 }, 0.5);
+  assert.ok(Math.abs(attitude(q.state.orientation).roll - held) < 5, 'no self-levelling');
+});
+
+test('sport: small sticks tilt and level as trainer; full stick flips it over', () => {
+  const q = hovering('sport');
+  run(q, { throttle: q.hoverOutput, roll: 0.3 }, 0.6);
+  const small = attitude(q.state.orientation).roll;
+  assert.ok(small > 5 && small < 30, `small ${small}`);
+  const flip = hovering('sport');
+  let over = false;
+  for (let i = 0; i < 0.6 * 240 && !over; i++) {
+    run(flip, { throttle: 0.35, roll: 1 }, 1 / 240);
+    over = Math.abs(attitude(flip.state.orientation).roll) > 150;
+  }
+  assert.ok(over, 'upside down at full stick');
+});
+
+test('easy: throttle centred holds the height; sticks let go, it stops', () => {
+  const q = hovering('easy');
+  const y = q.state.position[1];
+  run(q, { throttle: 0.5 }, 2);
+  assert.ok(Math.abs(q.state.position[1] - y) < 0.5);
+  run(q, { throttle: 0.5, pitch: -1 }, 2);
+  assert.ok(q.state.velocity[2] > 4, 'flies forward');
+  assert.ok(Math.abs(attitude(q.state.orientation).pitch) <= 31, 'tilt limited');
+  run(q, { throttle: 0.5 }, 4);
+  assert.ok(Math.hypot(q.state.velocity[0], q.state.velocity[2]) < 1.5, 'stopped');
+  assert.ok(Math.abs(q.state.position[1] - y) < 1.5);
+});
+
+test('it lands softly at a slow descent, and breaks when dropped hard', () => {
+  const q = new Quadcopter(WHOOP);
+  Object.assign(q.state, { position: [0, 0.3, 0], velocity: [0, -1.5, 0], onGround: false });
+  run(q, {}, 1);
+  assert.ok(q.state.onGround && !q.state.crashed);
+  const hard = new Quadcopter(WHOOP);
+  Object.assign(hard.state, { position: [0, 0.3, 0], velocity: [0, -9, 0], onGround: false });
+  run(hard, {}, 0.5);
+  assert.ok(hard.state.crashed);
+});
+
+test('a flight mode switch picks trainer, sport or acro; unbound, the chosen level', () => {
+  assert.equal(assistFromSwitch(undefined, 'easy'), 'easy');
+  assert.deepEqual([0, 1, 2].map((p) => assistFromSwitch(p, 'easy')), ['trainer', 'sport', 'acro']);
+});
