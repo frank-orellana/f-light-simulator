@@ -11,7 +11,11 @@ import { t } from '../i18n';
 export interface FlightChoice { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel }
 
 /** closable: opened during a flight, which close returns to unchanged. */
-const props = defineProps<{ initial: FlightChoice; closable: boolean }>();
+/**
+ * switchBound: the controller has a flight mode switch, which can pick another level in
+ * flight; switchLevel: the level it picked, flown now instead of the one chosen here.
+ */
+const props = defineProps<{ initial: FlightChoice; closable: boolean; switchBound?: boolean; switchLevel?: AssistLevel }>();
 /** change: each pick, kept even if the menu is closed without flying. */
 const emit = defineEmits<{ fly: [choice: FlightChoice]; change: [choice: FlightChoice]; settings: []; close: [] }>();
 
@@ -33,9 +37,15 @@ function pickCategory(c: AircraftCategory) {
   category.value = c;
   if (selected.value?.category !== c) aircraft.value = inCategory.value.find(isFlyable)?.id ?? null;
 }
-watch([aircraft, mode, map, assist], () => {
+const changed = () => {
   if (aircraft.value) emit('change', { aircraft: aircraft.value, mode: mode.value, map: map.value, assist: assist.value });
-});
+};
+watch([aircraft, mode, map, assist], changed);
+/** A level tapped: also the one already chosen, to take it back from the switch. */
+function pickLevel(a: AssistLevel) {
+  if (a === assist.value) changed();
+  else assist.value = a;
+}
 function fly() {
   if (canFly.value && aircraft.value) emit('fly', { aircraft: aircraft.value, mode: mode.value, map: map.value, assist: assist.value });
 }
@@ -88,12 +98,14 @@ function fly() {
       <h2>{{ t.assistLabel }}</h2>
       <div class="cards modes" role="group" :aria-label="t.assistLabel">
         <button
-          v-for="a in ASSIST_LEVELS" :key="a" class="card" :aria-pressed="a === assist" @click="assist = a"
+          v-for="a in ASSIST_LEVELS" :key="a" class="card" :aria-pressed="a === assist" @click="pickLevel(a)"
         >
           <span class="name">{{ t.assists[a].name }}</span>
+          <span v-if="a === switchLevel" class="badge switch">{{ t.assistSwitchBadge }}</span>
           <span class="desc">{{ t.assists[a].description }}</span>
         </button>
       </div>
+      <p v-if="switchBound" class="note">{{ t.assistSwitchNote }}</p>
 
       <h2>{{ t.flightMode }}</h2>
       <div class="cards modes" role="group" :aria-label="t.flightMode">
@@ -147,6 +159,8 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .desc { color: #ccd; font-size: 13px; }
 .specs { color: #9ab; font-size: 12px; }
 .credit { margin: 6px 0 0; color: #9ab; font-size: 11px; }
+.note { margin: 6px 0 0; color: #6cf; font-size: 12px; }
+.badge.switch { background: #6cf3; color: #6cf; }
 .badge {
   position: absolute; top: 8px; right: 8px; padding: 1px 6px; border-radius: 6px;
   font-size: 11px; background: #fff2;

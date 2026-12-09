@@ -176,9 +176,12 @@ async function solidTrees() {
   session.setTrees([...shownTrees(map.trees, share), ...shownTrees(fromFile, share)]);
 }
 watch(() => profile.value.graphics.scenery, () => void solidTrees());
-/** The assist level takes effect as soon as it is picked, also mid-flight; the rest on Fly. */
+/**
+ * The assist level takes effect as soon as it is picked, also mid-flight, and over the flight
+ * mode switch; the rest waits for Fly.
+ */
 function pickAssist({ assist }: FlightChoice) {
-  if (!isAssistLevel(assist) || assist === profile.value.flight.assist) return;
+  if (!isAssistLevel(assist)) return;
   profile.value.flight = { ...profile.value.flight, assist };
   session.assist = assist;
   save();
@@ -466,7 +469,8 @@ onErrorCaptured((_err, instance) => {
   />
 
   <StartMenu v-if="loaded && !flying && !editingLayout" :initial="profile.flight"
-    :closable="hasFlown" @fly="fly" @change="pickAssist" @settings="settingsOpen = true" @close="flying = true"
+    :closable="hasFlown" :switch-bound="!!mapping?.flightMode"
+    :switch-level="status.assistBySwitch ? status.assist : undefined" @fly="fly" @change="pickAssist" @settings="settingsOpen = true" @close="flying = true"
   />
 
   <section v-if="flying" class="panel">

@@ -27,6 +27,7 @@ export const es: Messages = {
     radioScreenNote: 'Solo en la vista desde tierra: la pantalla de la radio en tus manos.',
     homeArrowNote: 'Señala el inicio desde el borde de la pantalla cuando no se ve. No en la vista desde tierra.',
     bySwitch: (mode: string) => `${mode} (interruptor)`,
+    switchCall: (mode: string) => `Interruptor de modo de vuelo: ${mode}`,
     fields: { height: 'Altura', speed: 'Velocidad', distance: 'Distancia', throttle: 'Acelerador', mode: 'Modo' },
     flaps: 'Flaps',
     background: 'Fondo',
@@ -206,6 +207,8 @@ export const es: Messages = {
     unnamed: 'Control',
   },
   assistLabel: 'Ayudas',
+  assistSwitchBadge: 'Interruptor',
+  assistSwitchNote: 'Tu control tiene un interruptor de modo de vuelo: al moverlo en vuelo elige Entrenador, Sport o Acro en lugar del nivel elegido aquí, hasta que elijas uno aquí de nuevo.',
   assists: {
     easy: { name: 'Fácil', description: 'Para niños y primeros vuelos. Límites suaves, se nivela sola y evita la pérdida; un dron además mantiene la altura.' },
     trainer: { name: 'Entrenador', description: 'Los sticks la inclinan, nunca demasiado; al soltar se nivela. El acelerador es tuyo.' },

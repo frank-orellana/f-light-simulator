@@ -23,6 +23,7 @@ export const en = {
     radioScreenNote: 'Ground view only: the screen of the radio in your hands.',
     homeArrowNote: 'Points to the start from the edge of the screen when it is out of sight. Not in the ground view.',
     bySwitch: (mode: string) => `${mode} (switch)`,
+    switchCall: (mode: string) => `Flight mode switch: ${mode}`,
     fields: { height: 'Height', speed: 'Speed', distance: 'Distance', throttle: 'Throttle', mode: 'Mode' },
     flaps: 'Flaps', // shown with the flight data while they are down
     background: 'Background',
@@ -204,6 +205,8 @@ export const en = {
     unnamed: 'Controller',
   },
   assistLabel: 'Assists',
+  assistSwitchBadge: 'Switch',
+  assistSwitchNote: 'Your controller has a flight mode switch: moving it in flight picks Trainer, Sport or Acro instead of the level chosen here, until you pick one here again.',
   assists: {
     easy: { name: 'Easy', description: 'For kids and first flights. Gentle limits, levels itself, keeps out of a stall; a drone also holds its height.' },
     trainer: { name: 'Trainer', description: 'Sticks tilt it, never too far; let go and it levels. The throttle is yours.' },

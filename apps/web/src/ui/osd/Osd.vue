@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref, type Component } from 'vue';
+import { onBeforeUnmount, ref, watch, type Component } from 'vue';
 import {
   PLACED_OSD_ITEMS, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings, type PlacedOsdItem,
 } from '@f-light/core/settings';
 import { t } from '../../i18n';
 import { status } from '../live';
+import type { AssistLevel } from '@f-light/core/assist';
 import { placementAt, placementOf, placementStyle, useCanRotate, useOrientation } from './layout';
 import OsdAttitude from './OsdAttitude.vue';
 import OsdFlightData from './OsdFlightData.vue';
@@ -37,6 +38,20 @@ const orientation = useOrientation();
 const canRotate = useCanRotate(orientation);
 
 /** Anything that can be dragged: an element, or the editor's own toolbar. */
+/**
+ * The flight mode switch's call-out: a moment on screen each time the switch picks a level,
+ * as a radio announces it, so a switch never changes the aircraft's behaviour unseen.
+ */
+const called = ref<AssistLevel>();
+let calledTimer: ReturnType<typeof setTimeout> | undefined;
+watch(() => [status.assist, status.assistBySwitch] as const, ([level, bySwitch]) => {
+  if (!bySwitch || !level) return;
+  called.value = level;
+  clearTimeout(calledTimer);
+  calledTimer = setTimeout(() => { called.value = undefined; }, 2500);
+});
+onBeforeUnmount(() => clearTimeout(calledTimer));
+
 type Target = PlacedOsdItem | 'toolbar';
 
 const area = ref<HTMLElement>();
@@ -93,6 +108,7 @@ function drop() {
     <div v-if="status.crashed && !editing" class="crash" role="alert">{{ t.crashed(status.resetIn) }}</div>
     <div v-else-if="status.returnIn && !editing" class="crash outside" role="alert">{{ t.returnToField(status.returnIn) }}</div>
     <div v-if="status.stall && !editing" class="stall" role="alert">{{ t.stall }}</div>
+    <div v-if="called && !editing" class="called" role="status">{{ t.osd.switchCall(t.assists[called].name) }}</div>
 
     <div
       v-if="editing" class="toolbar" :style="placementStyle(placement('toolbar'))"
@@ -137,6 +153,11 @@ function drop() {
   font-weight: 700; font-size: 16px;
 }
 .crash.outside { color: #ffb347; }
+.called {
+  position: absolute; left: 50%; top: 18%; transform: translate(-50%, -50%);
+  padding: 6px 14px; border-radius: 8px; background: #000a; color: #6cf;
+  font-weight: 700; font-size: 16px;
+}
 /* Above the crash message's place, blinking like a warning light. */
 .stall {
   position: absolute; left: 50%; top: 28%; transform: translate(-50%, -50%);
