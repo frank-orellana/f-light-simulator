@@ -66,6 +66,65 @@ async function tile(source: string, url: string, z: number, x: number, y: number
   return data;
 }
 
+/**
+ * Where the source has no photo (open sea, past a state's survey) its tiles are black. Large
+ * black areas (not shadows or dark roofs), with a fringe where JPEG smears their edge, take
+ * the average colour of the real pixels just beyond: the sea beside them, so the gap blends in.
+ */
+function fillNoData(rgb: Buffer, n: number) {
+  const MIN_AREA = 5000, FRINGE = 3, RING = 12; // px
+  const dark = (i: number) => rgb[i * 3] + rgb[i * 3 + 1] + rgb[i * 3 + 2] < 30;
+  const mark = new Uint8Array(n * n); // 1: to fill, 2: sampled
+  const seen = new Uint8Array(n * n);
+  const neighbours = (i: number) => {
+    const x = i % n, out: number[] = [];
+    if (x > 0) out.push(i - 1);
+    if (x < n - 1) out.push(i + 1);
+    if (i >= n) out.push(i - n);
+    if (i < n * n - n) out.push(i + n);
+    return out;
+  };
+  // The large black areas, by flood fill.
+  for (let start = 0; start < n * n; start++) {
+    if (seen[start] || !dark(start)) continue;
+    const area = [start];
+    seen[start] = 1;
+    for (let k = 0; k < area.length; k++) {
+      for (const j of neighbours(area[k])) if (!seen[j] && dark(j)) { seen[j] = 1; area.push(j); }
+    }
+    if (area.length >= MIN_AREA) for (const i of area) mark[i] = 1;
+  }
+  // Grow them over the fringe, then mark a ring beyond to sample.
+  let edge: number[] = [];
+  for (let i = 0; i < n * n; i++) if (mark[i]) edge.push(i);
+  for (let step = 0; step < FRINGE + RING; step++) {
+    const next: number[] = [];
+    for (const i of edge) {
+      for (const j of neighbours(i)) if (!mark[j]) { mark[j] = step < FRINGE ? 1 : 2; next.push(j); }
+    }
+    edge = next;
+  }
+  const sum = [0, 0, 0];
+  let count = 0, filled = 0;
+  for (let i = 0; i < n * n; i++) {
+    if (mark[i] !== 2) continue;
+    for (let c = 0; c < 3; c++) sum[c] += rgb[i * 3 + c];
+    count++;
+  }
+  if (!count) return;
+  const fill = sum.map((v) => Math.round(v / count));
+  // A little speckle, the same each build, like the waves in the photo around it.
+  let seed = 1;
+  const noise = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
+  for (let i = 0; i < n * n; i++) {
+    if (mark[i] !== 1) continue;
+    const shade = noise() * 14;
+    for (let c = 0; c < 3; c++) rgb[i * 3 + c] = Math.max(0, Math.min(255, Math.round(fill[c] + shade)));
+    filled++;
+  }
+  console.log(`  filled ${filled} pixels without a photo with rgb(${fill.join(", ")})`);
+}
+
 /** The photo for one GroundImage of a map: resampled pixel by pixel from the tiles. */
 async function build(map: FieldMap, image: GroundImage) {
   const origin = map.origin!;
@@ -112,6 +171,7 @@ async function build(map: FieldMap, image: GroundImage) {
       }
     }
   }
+  fillNoData(out, n);
   const file = join(PUBLIC, image.file);
   mkdirSync(dirname(file), { recursive: true });
   const jpeg = await sharp(out, { raw: { width: n, height: n, channels: 3 } }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
