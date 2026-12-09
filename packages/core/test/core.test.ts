@@ -7,7 +7,7 @@ import { rotate } from '../src/math.ts';
 import { Simulation } from '../src/simulation.ts';
 import { FLAT_WORLD } from '../src/world.ts';
 import { controllerFromText, controllerToText, defaultProfile, migrateProfile } from '../src/profile.ts';
-import { AIRCRAFT, AVAILABLE_MODES, CADET, createFlightModel, FLIGHT_MODES, isFlyable } from '../src/aircraft.ts';
+import { AIRCRAFT, AVAILABLE_MODES, CADET, createFlightModel, FLIGHT_MODES, isFlyable, TOURER } from '../src/aircraft.ts';
 import { describeController, parseGamepadId } from '../src/controllerInfo.ts';
 
 const idle = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
@@ -244,4 +244,24 @@ test('the stall warning comes on near the stall, goes off a little lower, never 
   assert.equal(stallWarning({ ...s, stall: 0.82 }, true), true); // stays on
   assert.equal(stallWarning({ ...s, stall: 0.78 }, true), false);
   assert.equal(stallWarning({ ...s, stall: 1.2, onGround: true }, false), false);
+});
+
+test('flaps: more lift and more drag at the same speed, and a lower stall speed', () => {
+  const after = (flaps: number, speed: number) => {
+    const m = new ComponentAirplane(TOURER);
+    Object.assign(m.state, { position: [0, 500, 0], velocity: [0, 0, speed], onGround: false });
+    for (let i = 0; i < 60; i++) m.step({ ...idle, aux: { flaps } }, 1 / 240, FLAT_WORLD);
+    return m.state;
+  };
+  const clean = after(0, 35), down = after(1, 35);
+  assert.ok(down.velocity[1] > clean.velocity[1] + 0.5, `lift ${down.velocity[1]} vs ${clean.velocity[1]}`);
+  assert.ok(down.velocity[2] < clean.velocity[2] - 0.05, `drag ${down.velocity[2]} vs ${clean.velocity[2]}`);
+  // The slowest level flight: pulled to just below the stall, how fast the plane sinks.
+  const sink = (flaps: number) => {
+    const m = new ComponentAirplane(TOURER);
+    Object.assign(m.state, { position: [0, 500, 0], velocity: [0, 0, 22], onGround: false });
+    for (let i = 0; i < 240; i++) m.step({ ...idle, aux: { flaps } }, 1 / 240, FLAT_WORLD);
+    return m.state.velocity[1];
+  };
+  assert.ok(sink(1) > sink(0) + 1, `sink at 22 m/s: flaps ${sink(1)}, clean ${sink(0)}`);
 });

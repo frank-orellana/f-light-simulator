@@ -1,7 +1,9 @@
 // The component flight model for airplanes (docs/FLIGHT_MODEL.md): the wing, stabiliser and
 // fin are split into panels that each feel their own airflow (prop wash included), plus
 // fuselage drag, the motor and propeller, and the contacts. Built from a geometry spec, as on a kit box. Allocation-free per step.
-import { AIRFOILS, coefficients, flapEffectiveness, type Airfoil, type AirfoilName } from './aero.ts';
+import {
+  AIRFOILS, coefficients, flapEffectiveness, liftSlope, type Airfoil, type AirfoilName,
+} from './aero.ts';
 import {
   contactForces, contactResult, suspension, tricycleContacts, type Contact, type Suspension,
 } from './contacts.ts';
@@ -39,7 +41,8 @@ export interface SurfaceSpec {
 
 export interface AirplaneSpec {
   mass: number;
-  wing: SurfaceSpec & { dihedral?: number; aileron: ControlSurface };
+  /** flap: on the inner span, up to the ailerons; moved by the flaps lever (aux). */
+  wing: SurfaceSpec & { dihedral?: number; aileron: ControlSurface; flap?: Omit<ControlSurface, 'span'> };
   /** dihedral: a V-tail's angle from flat, rad; then the elevator is the ruddervators. */
   stabiliser: SurfaceSpec & { dihedral?: number; elevator: ControlSurface };
   /** at: quarter-chord point at the fin's base. None on a V-tail. */
@@ -77,6 +80,9 @@ interface Panel {
   /** Angle of attack added at full deflection, rad. */
   authority: number;
   isWing: boolean;
+  /** With the flaps fully down: lift coefficient added, and profile drag added. */
+  flapLift: number;
+  flapDrag: number;
   /** Sits in the wing's downwash (the stabiliser). */
   inDownwash: boolean;
 }
@@ -88,6 +94,13 @@ const SWIRL_EFFECT = 0.3;
 const WING_PANELS = 4;
 /** Fuselage drag coefficients along the body axes: side on (x), top on (y), head on (z). */
 const BODY_DRAG: Vec3 = [1, 1, 0.5];
+/**
+ * Flaps work as added camber: lift up and the stall at about the same angle of attack. Thin
+ * airfoil theory gives twice the lift real flaps make at large deflections, hence the half.
+ * Their profile drag: the moving part as a plate, across the flow by the sine of the angle.
+ */
+const FLAP_LIFT = 0.5;
+const FLAP_DRAG = 1;
 
 function buildPanels(spec: AirplaneSpec): Panel[] {
   const panels: Panel[] = [];
@@ -110,7 +123,7 @@ function buildPanels(spec: AirplaneSpec): Panel[] {
           area: width * surface.chord, width, foil: foil(surface.airfoil), aspect: surface.span / surface.chord,
           incidence: surface.incidence ?? 0,
           control: moving?.[0], authority: moving?.[1] ?? 0,
-          isWing, inDownwash: !isWing,
+          isWing, flapLift: 0, flapDrag: 0, inDownwash: !isWing,
         });
       }
     }
@@ -122,6 +135,14 @@ function buildPanels(spec: AirplaneSpec): Panel[] {
     : [side > 0 ? 'aileronRight' : 'aileronLeft', flapEffectiveness(aileron.chord) * aileron.throw]));
   half(stab, 1, stab.dihedral ?? 0, false,
     (_, side) => [side > 0 ? 'tailRight' : 'tailLeft', flapEffectiveness(elevator.chord) * elevator.throw]);
+  if (wing.flap) {
+    const { chord, throw: angle } = wing.flap;
+    for (const p of panels) {
+      if (!p.isWing || p.control) continue; // the inner wing panels, before the ailerons
+      p.flapLift = FLAP_LIFT * liftSlope(p.aspect) * flapEffectiveness(chord) * angle;
+      p.flapDrag = FLAP_DRAG * chord * Math.sin(angle) ** 2;
+    }
+  }
 
   // The fin in two panels, one above the other. The fuselage acts as an end plate: it works
   // as half of a wing twice its height.
@@ -135,7 +156,7 @@ function buildPanels(spec: AirplaneSpec): Panel[] {
       normal, chord, span: crossInto(vec3(), normal, chord),
       area: fin.height / 2 * fin.chord, width: fin.height / 2, foil: AIRFOILS.symmetric, aspect: 2 * fin.height / fin.chord,
       incidence: 0, control: 'rudder', authority: flapEffectiveness(rudder.chord) * rudder.throw,
-      isWing: false, inDownwash: false,
+      isWing: false, flapLift: 0, flapDrag: 0, inDownwash: false,
     });
   }
   return panels;
@@ -259,7 +280,8 @@ export class ComponentAirplane implements FlightModel {
       let alpha = Math.atan2(-dot(u, p.normal), dot(u, p.chord)) + p.incidence;
       if (p.control) alpha += p.authority * out[p.control];
       if (p.inDownwash && wingArea > 0) alpha -= 2 * (wingLift / wingArea) / (Math.PI * this.wingAspect);
-      coefficients(alpha, p.foil, p.aspect, cf);
+      coefficients(alpha, p.foil, p.aspect, cf, p.flapLift * out.flap);
+      cf[1] += p.flapDrag * out.flap;
       if (p.isWing) {
         wingLift += cf[0] * p.area; wingArea += p.area;
         stall = Math.max(stall, Math.abs(alpha) / p.foil.stall);

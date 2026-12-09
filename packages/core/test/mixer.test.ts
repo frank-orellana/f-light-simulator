@@ -10,7 +10,7 @@ const mixed = (c: Partial<Controls>, m: MixerSpec = {}) => mix({ ...NEUTRAL, ...
 
 test('the normal setup: right roll raises the right aileron, up elevator raises the tail, right rudder', () => {
   assert.deepEqual(mixed({ roll: 1, pitch: 0.5, yaw: 0.5, throttle: 0.3 }),
-    { aileronLeft: 1, aileronRight: -1, tailLeft: -0.5, tailRight: -0.5, rudder: -0.5, throttle: 0.3 });
+    { aileronLeft: 1, aileronRight: -1, tailLeft: -0.5, tailRight: -0.5, rudder: -0.5, flap: 0, throttle: 0.3 });
 });
 
 test('aileron differential: the down-going aileron moves less, both ways', () => {
