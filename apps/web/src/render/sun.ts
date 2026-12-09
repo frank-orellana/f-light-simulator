@@ -9,7 +9,8 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { CascadedShadowGenerator } from '@babylonjs/core/Lights/Shadows/cascadedShadowGenerator';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Frustum } from '@babylonjs/core/Maths/math.frustum';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { FieldMap } from '@f-light/core/map';
@@ -25,6 +26,29 @@ const BEFORE = 50;
 const REACH = 2000;
 /** How far from the camera the scenery's shadows are drawn, in metres. */
 const SCENERY_SHADOWS = 2500;
+
+/**
+ * Each cascade draws only the casters whose bounds reach into it, seen from the sun: Babylon
+ * draws every caster into every cascade (4 × the scenery). Only the sides are tested: the
+ * cascade's near plane may lie past a caster that still shades it (depthClamp).
+ */
+function onlyInCascade(csm: CascadedShadowGenerator) {
+  const planes = Frustum.GetPlanes(Matrix.Identity());
+  const lists: AbstractMesh[][] = [];
+  csm.getShadowMap()!.getCustomRenderList = (layer, all, length) => {
+    if (!all) return null;
+    Frustum.GetPlanesToRef(csm.getCascadeTransformMatrix(layer)!, planes);
+    const list = lists[layer] ??= [];
+    list.length = 0;
+    for (let i = 0; i < length; i++) {
+      const { centerWorld, radiusWorld } = all[i].getBoundingInfo().boundingSphere;
+      let inside = true;
+      for (let p = 2; p < 6 && inside; p++) inside = planes[p].dotCoordinate(centerWorld) > -radiusWorld;
+      if (inside) list.push(all[i]);
+    }
+    return list;
+  };
+}
 
 export function createSun(scene: Scene) {
   // Light from the whole sky: faces turned away from the sun are not black.
@@ -55,6 +79,7 @@ export function createSun(scene: Scene) {
       csm.depthClamp = true;
       csm.bias = 0.004;
       csm.normalBias = 0.03;
+      onlyInCascade(csm);
       generator = csm;
     } else if (next !== 'off') {
       generator = new ShadowGenerator(1024, sun, true);
