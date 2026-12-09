@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
   AIRCRAFT, AIRCRAFT_CATEGORIES, AVAILABLE_MODES, FLIGHT_MODES, findAircraft, isFlyable,
   type AircraftCategory, type AircraftSpec, type FlightMode,
@@ -12,7 +12,8 @@ export interface FlightChoice { aircraft: string; mode: FlightMode; map?: string
 
 /** closable: opened during a flight, which close returns to unchanged. */
 const props = defineProps<{ initial: FlightChoice; closable: boolean }>();
-const emit = defineEmits<{ fly: [choice: FlightChoice]; settings: []; close: [] }>();
+/** change: each pick, kept even if the menu is closed without flying. */
+const emit = defineEmits<{ fly: [choice: FlightChoice]; change: [choice: FlightChoice]; settings: []; close: [] }>();
 
 const category = ref<AircraftCategory>(findAircraft(props.initial.aircraft)?.category ?? 'airplane');
 const aircraft = ref<string | null>(props.initial.aircraft);
@@ -35,6 +36,9 @@ function pickCategory(c: AircraftCategory) {
   category.value = c;
   if (selected.value?.category !== c) aircraft.value = inCategory.value.find(isFlyable)?.id ?? null;
 }
+watch([aircraft, mode, map, assist], () => {
+  if (aircraft.value) emit('change', { aircraft: aircraft.value, mode: mode.value, map: map.value, assist: assist.value });
+});
 function fly() {
   if (canFly.value && aircraft.value) emit('fly', { aircraft: aircraft.value, mode: mode.value, map: map.value, assist: assist.value });
 }

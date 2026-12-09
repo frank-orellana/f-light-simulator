@@ -1,4 +1,5 @@
 import { reactive, shallowRef } from 'vue';
+import type { AssistLevel } from '@f-light/core/assist';
 import type { Controls } from '@f-light/core/input';
 import type { Quat } from '@f-light/core/math';
 
@@ -11,6 +12,7 @@ export const radioScreen = shallowRef<HTMLElement | null>(null);
 export const status = reactive({
   height: 0, speed: 0, crashed: false,
   stall: false, // the stall warning (core stallWarning)
+  assist: undefined as AssistLevel | undefined, // the level flown, switch included; none: no levels
   distance: 0, // from the start, horizontally
   outside: false, // beyond the field's perimeter
   orientation: [0, 0, 0, 1] as Quat,

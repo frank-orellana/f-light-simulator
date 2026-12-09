@@ -89,7 +89,8 @@ export const PLACED_OSD_ITEMS = OSD_ITEMS.filter((i): i is PlacedOsdItem => i !=
 export type OsdItem = typeof OSD_ITEMS[number];
 
 // distance: from the start, horizontally.
-export const FLIGHT_DATA_FIELDS = ['height', 'speed', 'distance', 'throttle'] as const;
+/** mode: the assist level flown, for aircraft that have them (assist.ts). */
+export const FLIGHT_DATA_FIELDS = ['height', 'speed', 'distance', 'throttle', 'mode'] as const;
 export type FlightDataField = typeof FLIGHT_DATA_FIELDS[number];
 
 /** Layouts follow the window's shape, so a narrow desktop window uses the portrait one. */
@@ -121,7 +122,7 @@ export const defaultOsd = (): OsdSettings => ({
   units: 'metric',
   opacity: 0.25,
   show: { flightData: true, attitude: false, performance: false, radioScreen: true, homeArrow: true },
-  flightData: { height: true, speed: true, distance: true, throttle: false },
+  flightData: { height: true, speed: true, distance: true, throttle: false, mode: true },
   layouts: { landscape: {}, portrait: {} },
 });
 
