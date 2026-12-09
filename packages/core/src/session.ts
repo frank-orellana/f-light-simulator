@@ -7,6 +7,7 @@ import { rotate, type Vec3 } from './math.ts';
 import { distanceFromStart, flyingArea, insideField, waterAt, type FieldMap, type Tree } from './map.ts';
 import { Simulation } from './simulation.ts';
 import { fieldWorld } from './world.ts';
+import { assistFromSwitch, DEFAULT_ASSIST, type AssistLevel } from './assist.ts';
 
 /** Seconds after a crash before the aircraft is put back on the runway. */
 export const CRASH_RESET = 5;
@@ -54,6 +55,8 @@ export class FlightSession {
    * map's start; not in water or outside the perimeter. A manual reset always goes to the start.
    */
   restartInPlace = false;
+  /** The assist level chosen; a bound flight mode switch picks another (assistFromSwitch). */
+  assist: AssistLevel = DEFAULT_ASSIST;
   private onReset: () => void;
 
   /** onReset: called on every reset, manual or automatic (e.g. to recentre touch sticks). */
@@ -100,6 +103,8 @@ export class FlightSession {
    * aircraft and the countdowns stand still, but status stays current.
    */
   update(elapsed: number, controls: Controls, running: boolean) {
+    const model = this.aircraft;
+    if ('assist' in model) model.assist = assistFromSwitch(controls.aux?.flightMode, this.assist);
     if (running) this.sim.advance(elapsed, () => controls);
     const s = this.aircraft.state;
     if (!s.crashed) this.crashLeft = undefined;

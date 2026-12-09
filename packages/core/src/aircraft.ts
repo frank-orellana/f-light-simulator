@@ -30,13 +30,20 @@ export interface AirplaneLook {
   /**
    * Pilot's eye in the body frame (x right, y up, z forward) and the cockpit's inner width.
    * cabin: a full-size cabin with a thin frame and live instruments, instead of the RC box.
+   * fpv: no cockpit, a drone's FPV camera tilted up by tilt (rad), with a vertical field of
+   * view fov (rad).
    */
-  cockpit: { eye: Vec3; width: number; cabin?: boolean };
+  cockpit: { eye: Vec3; width: number; cabin?: boolean; fpv?: { tilt: number; fov: number } };
   /**
    * Onboard camera on top of the fuselage: eye in the body frame, pitchDown in rad, and a
    * horizontal field of view (rad), so the same width of wing shows on any screen shape.
    */
   onboard: { eye: Vec3; pitchDown: number; fov: number };
+  /**
+   * A quadcopter, drawn as its frame, ducts and props instead of the airplane's boxes: motor
+   * to motor across the diagonal and the ducts' diameter, m.
+   */
+  quad?: { size: number; duct: number };
   /** Wing struts from the fuselage to the wing (strut-braced high wings). */
   struts?: boolean;
   /** Chase camera: how far behind and how high above the aircraft. */
@@ -199,6 +206,22 @@ export const AIRCRAFT: AircraftSpec[] = [
     },
   },
   { id: 'heliTrainer', category: 'helicopter', span: 0.7, mass: 0.9 },
+  {
+    id: 'whoop', category: 'drone', span: 0.1, mass: 0.033,
+    flight: {
+      model: 'quad', spec: WHOOP,
+      look: {
+        quad: { size: 0.075, duct: 0.048 },
+        span: 0.1, length: 0.1, chord: 0.1, wingY: 0,
+        fuselage: [0.12, 0.12, 0.13], wing: [0.95, 0.45, 0.1], trim: [0.2, 0.2, 0.22],
+        // The FPV camera at the front of the canopy, tilted up for flying forward fast.
+        cockpit: { eye: [0, 0.012, 0.02], width: 0.03, fpv: { tilt: 20 * Math.PI / 180, fov: 1.6 } },
+        onboard: { eye: [0, 0.12, -0.35], pitchDown: 0.3, fov: 1.6 },
+        chase: { distance: 0.7, height: 0.25 },
+        startView: 'cockpit', // flown through its camera, like the real ones with goggles
+      },
+    },
+  },
   { id: 'quad', category: 'drone', span: 0.25, mass: 0.6 },
 ];
 

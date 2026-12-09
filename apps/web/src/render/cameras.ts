@@ -29,7 +29,7 @@ export const PILOT = new Vector3(0, 1.7, 0);
  * except onboard, which is horizontal (see fovMode in update).
  */
 export function fieldOfView(look: AirplaneLook | undefined, view: FovView, changeDegrees: number) {
-  const own = { cockpit: 1.2, onboard: look?.onboard.fov ?? 1.3, chase: 0.9 }[view];
+  const own = { cockpit: look?.cockpit.fpv?.fov ?? 1.2, onboard: look?.onboard.fov ?? 1.3, chase: 0.9 }[view];
   return Math.max(0.2, own + changeDegrees * DEG);
 }
 
@@ -95,11 +95,13 @@ export function createCameraRig(
     if (view === 'ground' || !aircraft) {
       // Standing beside the runway (an RC pilot or a spectator), eyes following the aircraft.
       lookAt(PILOT, plane.position.clone());
+      // Zoomed in on far aircraft: smaller ones (a whoop) closer, so they stay in sight.
       const distance = Vector3.Distance(camera.position, plane.position);
-      camera.fov = Math.max(0.25, Math.min(0.9, 10 / distance));
+      const small = Math.min(1, (aircraft?.span ?? 1.4) / 1.4);
+      camera.fov = Math.max(0.25 * Math.max(small, 0.4), Math.min(0.9, 10 * small / distance));
       return;
     }
-    if (view === 'cockpit') mounted(new Vector3(...aircraft.cockpit.eye), 0);
+    if (view === 'cockpit') mounted(new Vector3(...aircraft.cockpit.eye), -(aircraft.cockpit.fpv?.tilt ?? 0));
     // Above the fuselage, behind the wing: shows the nose and both wings, not the tail.
     else if (view === 'onboard') mounted(new Vector3(...aircraft.onboard.eye), aircraft.onboard.pitchDown);
     else chase(dt, aircraft);

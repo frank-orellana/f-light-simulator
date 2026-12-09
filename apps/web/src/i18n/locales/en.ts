@@ -193,7 +193,15 @@ export const en = {
     kestrel: { name: 'Kestrel 160', description: 'Larger low-wing trainer. Heavier and calmer, with gentler rates.' },
     tourer: { name: 'Tourer', description: 'Full-size four-seat high-wing tourer. Much faster: give it room.' },
     heliTrainer: { name: 'Hover Trainer', description: 'Coaxial helicopter for learning to hover.' },
+    whoop: { name: 'Whoop 75', description: 'Tiny 1S brushless whoop in ducts, flown through its camera. Bounces off things.' },
     quad: { name: 'Quad 250', description: 'Five-inch quadcopter for acro and racing.' },
+  },
+  assistLabel: 'Assists',
+  assists: {
+    easy: { name: 'Easy', description: 'For kids and first flights. Levels itself, holds its height and stops when you let go.' },
+    trainer: { name: 'Trainer', description: 'Sticks tilt it, never too far; let go and it levels. The throttle is yours.' },
+    sport: { name: 'Sport', description: 'Levels like Trainer near the centre; full stick flips and rolls.' },
+    acro: { name: 'Acro', description: 'No help: sticks set how fast it turns. Let go and it holds its attitude.' },
   },
   modes: {
     training: { name: 'Training', description: 'Guided lessons, from taxiing to landing.' },

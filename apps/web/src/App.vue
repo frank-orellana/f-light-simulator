@@ -11,6 +11,7 @@ import { findMap } from '@f-light/core/maps';
 import { shownTrees } from '@f-light/core/map';
 import { FlightSession } from '@f-light/core/session';
 import { stallWarning } from '@f-light/core/flightModel';
+import { DEFAULT_ASSIST, isAssistLevel } from '@f-light/core/assist';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
 import {
   FOV_RANGE, lowerPreset, presetOf, withPreset, type GraphicsSettings, type Orientation, type OsdPlacement,
@@ -176,6 +177,7 @@ async function solidTrees() {
 watch(() => profile.value.graphics.scenery, () => void solidTrees());
 async function fly(choice: FlightChoice) {
   profile.value.flight = choice;
+  session.assist = isAssistLevel(choice.assist) ? choice.assist : DEFAULT_ASSIST;
   save();
   await useMap(choice.map);
   useAircraft(choice.aircraft);
@@ -184,6 +186,7 @@ async function fly(choice: FlightChoice) {
   hasFlown.value = true;
   track({
     type: 'session_start', aircraft: choice.aircraft, mode: choice.mode,
+    ...(findAircraft(choice.aircraft)?.flight?.model === 'quad' && { assist: session.assist }),
     locale: i18n.realCurrentLang, touch: touchable.value && prefersTouch(),
   });
 }
@@ -408,6 +411,8 @@ onMounted(async () => {
   setLanguage(profile.value.language);
   setTelemetryEnabled(profile.value.telemetry);
   session.restartInPlace = profile.value.restartInPlace;
+  const assist = profile.value.flight.assist;
+  session.assist = isAssistLevel(assist) ? assist : DEFAULT_ASSIST;
   // First visit: graphics to suit the device, until measured (see checkFrameRate).
   const g = profile.value.graphics;
   if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true);

@@ -233,7 +233,7 @@ test('reads aux controls only when bound: levers 0..1, switches by position', ()
 });
 
 test('the stall measure: low in cruise, past 1 when the stick is held back at low power', () => {
-  for (const a of AIRCRAFT.filter(isFlyable)) {
+  for (const a of AIRCRAFT.filter((a) => a.flight?.model === 'airplane')) {
     const k = Math.sqrt(a.span / 1.4);
     const cruise = createFlightModel(a.flight!);
     Object.assign(cruise.state, { position: [0, 300 * k, 0], velocity: [0, 0, 16 * k], onGround: false });

@@ -195,7 +195,15 @@ export const es: Messages = {
     kestrel: { name: 'Kestrel 160', description: 'Entrenador de ala baja más grande. Más pesado y tranquilo, con tasas suaves.' },
     tourer: { name: 'Tourer', description: 'Avioneta de ala alta de cuatro plazas, a escala real. Mucho más rápida: dale espacio.' },
     heliTrainer: { name: 'Hover Trainer', description: 'Helicóptero coaxial para aprender a mantenerse en el aire.' },
+    whoop: { name: 'Whoop 75', description: 'Whoop diminuto 1S sin escobillas, con hélices carenadas, volado por su cámara. Rebota contra todo.' },
     quad: { name: 'Quad 250', description: 'Cuadricóptero de cinco pulgadas para acrobacia y carreras.' },
+  },
+  assistLabel: 'Ayudas',
+  assists: {
+    easy: { name: 'Fácil', description: 'Para niños y primeros vuelos. Se nivela sola, mantiene la altura y se detiene al soltar.' },
+    trainer: { name: 'Entrenador', description: 'Los sticks la inclinan, nunca demasiado; al soltar se nivela. El acelerador es tuyo.' },
+    sport: { name: 'Sport', description: 'Se nivela como Entrenador cerca del centro; con stick a fondo da vueltas y flips.' },
+    acro: { name: 'Acro', description: 'Sin ayudas: los sticks fijan la velocidad de giro. Al soltar mantiene su actitud.' },
   },
   modes: {
     training: { name: 'Entrenamiento', description: 'Lecciones guiadas, desde rodar hasta aterrizar.' },

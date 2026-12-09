@@ -1,5 +1,6 @@
 // Wire format for anonymous usage telemetry, shared by the web client and the server.
 import { FLIGHT_MODES, type FlightMode } from './aircraft.ts';
+import { isAssistLevel, type AssistLevel } from './assist.ts';
 import { isInputName, isStickMode, type InputName, type Mapping, type StickMode } from './input.ts';
 import { CONTROLLER_TYPES, type ControllerType } from './profile.ts';
 import {
@@ -37,6 +38,8 @@ export type TelemetryEvent =
   | {
     type: 'session_start'; at: number;
     aircraft: string; mode: FlightMode; locale: string; touch: boolean;
+    /** The assist level, for aircraft that fly them. */
+    assist?: AssistLevel;
   }
   | {
     // Frame rate over a stretch of flying (pauses excluded), measured in 1-second windows:
@@ -117,7 +120,8 @@ function validEvent(e: unknown): e is TelemetryEvent {
         && (e.stickMode === undefined || isStickMode(e.stickMode));
     case 'session_start':
       return str(e.aircraft, LIMITS.text) && FLIGHT_MODES.includes(e.mode as FlightMode)
-        && str(e.locale, LIMITS.text) && typeof e.touch === 'boolean';
+        && str(e.locale, LIMITS.text) && typeof e.touch === 'boolean'
+        && (e.assist === undefined || isAssistLevel(e.assist));
     case 'performance': {
       const fps = e.fps as Obj;
       return num(e.seconds, 1, 3600) && isObj(fps)
@@ -165,7 +169,7 @@ export function validateBatch(input: unknown): Result {
 const FIELDS: Record<TelemetryEvent['type'], string[]> = {
   controller_seen: ['type', 'at', 'key', 'id', 'vendorId', 'productId', 'detectedType', 'relay'],
   controller_saved: ['type', 'at', 'key', 'controllerType', 'name', 'layout', 'stickMode'],
-  session_start: ['type', 'at', 'aircraft', 'mode', 'locale', 'touch'],
+  session_start: ['type', 'at', 'aircraft', 'mode', 'locale', 'touch', 'assist'],
   performance: [
     'type', 'at', 'seconds', 'fps', 'slow', 'preset', 'autoPreset', 'radioScreen',
     'width', 'height', 'browser', 'gpu', 'cores', 'memory', 'aircraft', 'shadows', 'scenery', 'page',

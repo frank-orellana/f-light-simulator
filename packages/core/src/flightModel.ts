@@ -1,3 +1,4 @@
+import type { AssistLevel } from './assist.ts';
 import type { Controls } from './input.ts';
 import { fromAxisAngle, type Quat, type Vec3 } from './math.ts';
 import type { PowerState } from './propulsion.ts';
@@ -44,6 +45,8 @@ export const movingParts = (): MovingParts =>
  */
 export interface FlightModel {
   readonly state: AircraftState;
+  /** How much it helps the pilot (assist.ts), for the models that can; the session sets it. */
+  assist?: AssistLevel;
   /** On the ground at `at` (ground level), nose towards `heading` (rad, 0 = +z). */
   reset(at: Vec3, heading?: number): void;
   step(controls: Controls, dt: number, world: World): void;

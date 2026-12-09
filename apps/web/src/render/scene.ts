@@ -8,7 +8,7 @@ import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -178,6 +178,11 @@ export function startRenderer(
     const body = paint('fuselage', ...look.fuselage);
     const wing = paint('wing', ...look.wing);
     const trim = paint('trim', ...look.trim);
+    if (look.quad) {
+      buildQuad(look.quad, body, wing, trim);
+      shadowCasters = undefined;
+      return;
+    }
     const boxes = [
       box('fuselage', [0.14, 0.14, l], [0, 0, 0], body, plane),
       box('wing', [span, 0.03, chord], [0, wingY, 0.08 * l], wing, plane),
@@ -191,6 +196,37 @@ export function startRenderer(
     if (look.model) void loadModel(look.model, ++loads, boxes);
     shadowCasters = undefined;
   }
+
+  /**
+   * A quadcopter: its frame and battery, a canopy with the camera, and at each corner a duct
+   * round a prop, drawn as a faint disc (it spins far too fast to see). No cockpit: the
+   * cockpit view is its FPV camera.
+   */
+  function buildQuad({ size, duct }: { size: number; duct: number }, frameColour: StandardMaterial, ductColour: StandardMaterial, canopyColour: StandardMaterial) {
+    const a = size / 2 / Math.SQRT2;
+    box('frame', [2 * a, 0.004, 2 * a], [0, -0.006, 0], frameColour, plane);
+    box('battery', [0.016, 0.008, 0.045], [0, -0.012, -0.004], frameColour, plane);
+    box('canopy', [0.024, 0.016, 0.034], [0, 0.004, 0.004], canopyColour, plane);
+    box('camera', [0.012, 0.012, 0.008], [0, 0.006, 0.024], dark, plane);
+    for (const [x, z] of [[a, a], [a, -a], [-a, -a], [-a, a]]) {
+      const ring = MeshBuilder.CreateCylinder('duct', {
+        diameter: duct, height: 0.016, tessellation: 24, cap: Mesh.NO_CAP, sideOrientation: Mesh.DOUBLESIDE,
+      }, scene);
+      ring.position.set(x, -0.002, z);
+      ring.material = ductColour;
+      ring.parent = plane;
+      const disc = MeshBuilder.CreateDisc(PROP_DISC, { radius: duct / 2 - 0.002, tessellation: 24, sideOrientation: Mesh.DOUBLESIDE }, scene);
+      disc.rotation.x = Math.PI / 2; // facing up
+      disc.position.set(x, 0, z);
+      disc.material = propBlur;
+      disc.parent = plane;
+    }
+  }
+  const propBlur = paint('propBlur', 0.1, 0.1, 0.1);
+  propBlur.unfreeze();
+  propBlur.alpha = 0.25;
+  propBlur.freeze();
+  shared.add(propBlur);
 
   /** The aircraft's meshes seen from outside: what casts its shadow. Undefined when changed. */
   let shadowCasters: AbstractMesh[] | undefined;

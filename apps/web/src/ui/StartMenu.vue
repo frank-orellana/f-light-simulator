@@ -4,10 +4,11 @@ import {
   AIRCRAFT, AIRCRAFT_CATEGORIES, AVAILABLE_MODES, FLIGHT_MODES, findAircraft, isFlyable,
   type AircraftCategory, type AircraftSpec, type FlightMode,
 } from '@f-light/core/aircraft';
+import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { findMap, MAPS, type MapId } from '@f-light/core/maps';
 import { t } from '../i18n';
 
-export interface FlightChoice { aircraft: string; mode: FlightMode; map?: string }
+export interface FlightChoice { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel }
 
 /** closable: opened during a flight, which close returns to unchanged. */
 const props = defineProps<{ initial: FlightChoice; closable: boolean }>();
@@ -17,12 +18,16 @@ const category = ref<AircraftCategory>(findAircraft(props.initial.aircraft)?.cat
 const aircraft = ref<string | null>(props.initial.aircraft);
 const mode = ref<FlightMode>(props.initial.mode);
 const map = ref(findMap(props.initial.map).id);
+const assist = ref<AssistLevel>(isAssistLevel(props.initial.assist) ? props.initial.assist : DEFAULT_ASSIST);
 const place = (id: string) => t.maps[id as MapId];
 
 const inCategory = computed(() => AIRCRAFT.filter((a) => a.category === category.value));
 const selected = computed(() => (aircraft.value ? findAircraft(aircraft.value) : undefined));
 const canFly = computed(() =>
   !!selected.value && isFlyable(selected.value) && AVAILABLE_MODES.includes(mode.value));
+
+/** Only quads fly the assist levels so far; airplanes are next. */
+const assisted = computed(() => selected.value?.flight?.model === 'quad');
 
 const text = (a: AircraftSpec) => t.aircraft[a.id as keyof typeof t.aircraft];
 
@@ -31,7 +36,7 @@ function pickCategory(c: AircraftCategory) {
   if (selected.value?.category !== c) aircraft.value = inCategory.value.find(isFlyable)?.id ?? null;
 }
 function fly() {
-  if (canFly.value && aircraft.value) emit('fly', { aircraft: aircraft.value, mode: mode.value, map: map.value });
+  if (canFly.value && aircraft.value) emit('fly', { aircraft: aircraft.value, mode: mode.value, map: map.value, assist: assist.value });
 }
 </script>
 
@@ -75,7 +80,17 @@ function fly() {
           <span class="name">{{ text(a).name }}</span>
           <span v-if="!isFlyable(a)" class="badge">{{ t.soon }}</span>
           <span class="desc">{{ text(a).description }}</span>
-          <span class="specs">{{ t.specs(a.span.toFixed(2), a.mass.toFixed(1)) }}</span>
+          <span class="specs">{{ t.specs(a.span.toFixed(2), a.mass.toFixed(a.mass < 0.1 ? 3 : 1)) }}</span>
+        </button>
+      </div>
+
+      <h2 v-if="assisted">{{ t.assistLabel }}</h2>
+      <div v-if="assisted" class="cards modes" role="group" :aria-label="t.assistLabel">
+        <button
+          v-for="a in ASSIST_LEVELS" :key="a" class="card" :aria-pressed="a === assist" @click="assist = a"
+        >
+          <span class="name">{{ t.assists[a].name }}</span>
+          <span class="desc">{{ t.assists[a].description }}</span>
         </button>
       </div>
 

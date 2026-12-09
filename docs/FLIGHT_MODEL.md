@@ -168,9 +168,17 @@ with named parts.
 
 ## Drones and helicopters
 They reuse the rigid body, contacts, world and mixer. Only the components differ:
-- **Quad:** four rotors (thrust and torque with rpm lag, motor KV) plus a flight controller
-  (rate and angle modes). The flight controller is the "assist layer" from the TODO, not
-  part of the model.
+- **Quad** (`quadcopter.ts`, the Whoop 75): four of the electric drives above on an X
+  frame. Thrust pushes along the body's y at each corner, the drive torque yaws the frame,
+  and the feet are skids. Its flight controller works like Betaflight: "actual" rates, a rate
+  PID per axis, and an airmode mixer. The assist level (`assist.ts`) picks its mode:
+  - easy: angle mode with height hold and braking;
+  - trainer: angle;
+  - sport: horizon;
+  - acro: rates only.
+
+  A bound flight-mode switch picks trainer, sport or acro, as on a real quad. Airplanes get
+  their own meaning of the same levels next (a stabiliser).
 - **Helicopter:** a main rotor disk (collective and cyclic, inflow lag, ground effect), a
   tail rotor and a heading-hold gyro. Coaxial for the hover trainer.
 

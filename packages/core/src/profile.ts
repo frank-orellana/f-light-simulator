@@ -1,4 +1,5 @@
 import type { FlightMode } from './aircraft.ts';
+import type { AssistLevel } from './assist.ts';
 import { controllerKey } from './controllerInfo.ts';
 import {
   AUX_NAMES, CONTROL_NAMES, DEFAULT_STICK_MODE, isStickMode, remapMode, type Binding, type Mapping, type StickMode,
@@ -31,7 +32,8 @@ export interface Profile {
   language: string | null; // null = follow the browser
   touch: TouchMode;
   controllers: Record<string, ControllerProfile>; // keyed by controllerKey (the model)
-  flight: { aircraft: string; mode: FlightMode; map?: string }; // last choice on the start screen; map: see maps.ts
+  // The last choice on the start screen; map: see maps.ts; assist: assist.ts.
+  flight: { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel };
   telemetry: boolean; // anonymous usage data; the player can turn it off
   graphics: GraphicsSettings;
   osd: OsdSettings;
