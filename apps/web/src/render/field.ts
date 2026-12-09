@@ -7,7 +7,7 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
@@ -37,36 +37,74 @@ function instances(mesh: Mesh, transforms: Matrix[]) {
 const at = (x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) =>
   Matrix.Compose(new Vector3(sx, sy, sz), Quaternion.Identity(), new Vector3(x, y, z));
 
+/** A unit prism for pitched roofs: x and z -0.5..0.5, y 0..1, ridge along z. slopes or gable ends. */
+function prism(name: string, scene: Scene, part: 'slopes' | 'ends') {
+  const positions = part === 'slopes'
+    ? [-0.5, 0, -0.5, 0, 1, -0.5, 0, 1, 0.5, -0.5, 0, 0.5, 0.5, 0, 0.5, 0, 1, 0.5, 0, 1, -0.5, 0.5, 0, -0.5]
+    : [-0.5, 0, -0.5, 0.5, 0, -0.5, 0, 1, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5, 0, 1, 0.5];
+  const indices = part === 'slopes' ? [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7] : [0, 2, 1, 3, 5, 4];
+  const data = new VertexData();
+  data.positions = positions;
+  data.indices = indices;
+  data.normals = [];
+  VertexData.ComputeNormals(positions, indices, data.normals);
+  const mesh = new Mesh(name, scene);
+  data.applyToMesh(mesh);
+  return mesh;
+}
+
+/** Repeatable 0..1 from a number, for colours that stay put. */
+const pick = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
+// House walls and roofs, as New England has them: white, grey, beige, pale blue, yellow, red.
+const WALLS = [[0.92, 0.92, 0.9], [0.75, 0.76, 0.75], [0.85, 0.8, 0.68], [0.68, 0.76, 0.82], [0.9, 0.84, 0.6], [0.6, 0.3, 0.25]];
+const ROOFS = [[0.25, 0.25, 0.27], [0.36, 0.3, 0.26], [0.18, 0.18, 0.2], [0.42, 0.42, 0.42]];
+
 /**
- * The map's structures as boxes, one draw call per part: runways with centre-line dashes,
- * aprons, hangars with their doors, the lounge with window bands and a roof. Each box stands
- * from just below the ground to its top, which is where the physics puts its surface.
+ * The map's structures, one draw call per part: runways with centre-line dashes (or the
+ * photo's markings), taxiways, aprons, hangars, buildings and houses with flat or pitched
+ * roofs. Each stands from just below the ground to its top, where the physics puts its
+ * surface; a pitched roof rises from its top (eaves) to its ridge, as in the physics.
+ * photo: the ground's material when it shows aerial photos, which then show on paving too.
  */
-/** photo: the ground's material when it shows aerial photos, which then show on paving too. */
 function buildStructures(scene: Scene, structures: readonly Structure[], paint: Paint, photo?: Material) {
-  const parts: Record<string, Material> = {
-    paving: photo ?? paint('paving', 0.3, 0.3, 0.32),
-    asphalt: paint('asphalt', 0.3, 0.3, 0.32),
-    concrete: paint('concrete', 0.62, 0.62, 0.6),
-    marking: paint('marking', 0.95, 0.95, 0.95),
-    hangar: paint('hangarWall', 0.68, 0.72, 0.76),
-    door: paint('hangarDoor', 0.32, 0.36, 0.42),
-    wall: paint('buildingWall', 0.9, 0.86, 0.76),
-    window: paint('window', 0.15, 0.2, 0.28),
-    roof: paint('roof', 0.4, 0.38, 0.36),
+  const white = paint('tinted', 1, 1, 1); // coloured per instance
+  const parts: Record<string, { material: Material; shape: 'box' | 'slopes' | 'ends'; tinted?: boolean }> = {
+    paving: { material: photo ?? paint('paving', 0.3, 0.3, 0.32), shape: 'box' },
+    asphalt: { material: paint('asphalt', 0.3, 0.3, 0.32), shape: 'box' },
+    concrete: { material: paint('concrete', 0.62, 0.62, 0.6), shape: 'box' },
+    marking: { material: paint('marking', 0.95, 0.95, 0.95), shape: 'box' },
+    hangar: { material: paint('hangarWall', 0.68, 0.72, 0.76), shape: 'box' },
+    hangarEnds: { material: paint('hangarEnds', 0.68, 0.72, 0.76), shape: 'ends' },
+    hangarRoof: { material: paint('hangarRoof', 0.5, 0.52, 0.55), shape: 'slopes' },
+    door: { material: paint('hangarDoor', 0.32, 0.36, 0.42), shape: 'box' },
+    wall: { material: paint('buildingWall', 0.9, 0.86, 0.76), shape: 'box' },
+    window: { material: paint('window', 0.15, 0.2, 0.28), shape: 'box' },
+    roof: { material: paint('roof', 0.4, 0.38, 0.36), shape: 'box' },
+    walls: { material: white, shape: 'box', tinted: true },
+    gables: { material: white, shape: 'ends', tinted: true },
+    slopes: { material: white, shape: 'slopes', tinted: true },
   };
-  const placed: Record<string, Matrix[]> = Object.fromEntries(Object.keys(parts).map((p) => [p, []]));
+  const placed: Record<string, { matrices: Matrix[]; colours: number[] }> =
+    Object.fromEntries(Object.keys(parts).map((p) => [p, { matrices: [], colours: [] }]));
   const BELOW = 0.02; // boxes reach this far into the ground, so no gap shows
-  for (const s of structures) {
+  for (const [n, s] of structures.entries()) {
     const turn = Quaternion.RotationAxis(Vector3.Up(), s.heading ?? 0);
-    // A box in the structure's own axes: centre (x, y, z) from its footprint's centre.
-    const add = (part: keyof typeof parts, x: number, y: number, z: number, w: number, h: number, l: number) => {
+    // A part in the structure's own axes: centre (x, y, z) from its footprint's centre.
+    const add = (part: string, x: number, y: number, z: number, w: number, h: number, l: number, colour?: number[]) => {
       const offset = new Vector3(x, y, z).applyRotationQuaternion(turn);
-      placed[part].push(Matrix.Compose(new Vector3(w, h, l), turn, offset.addInPlaceFromFloats(s.x, 0, s.z)));
+      placed[part].matrices.push(Matrix.Compose(new Vector3(w, h, l), turn, offset.addInPlaceFromFloats(s.x, 0, s.z)));
+      if (colour) placed[part].colours.push(colour[0], colour[1], colour[2], 1);
     };
     const h = s.top + BELOW;
-    const body = (part: keyof typeof parts) => add(part, 0, s.top - h / 2, 0, s.width, h, s.length);
-    if (photo && (s.kind === 'runway' || s.kind === 'apron')) body('paving'); // markings in the photo
+    const body = (part: string, colour?: number[]) => add(part, 0, s.top - h / 2, 0, s.width, h, s.length, colour);
+    /** A pitched roof from the top to the ridge, overhanging by eave metres; its gable ends. */
+    const pitched = (slopes: string, ends: string, eave: number, roof?: number[], wall?: number[]) => {
+      const rise = s.ridge! - s.top, drop = eave * rise / (s.width / 2); // the slope carried on past the walls
+      add(slopes, 0, s.top - drop, 0, s.width + 2 * eave, rise + drop, s.length + 2 * eave, roof);
+      add(ends, 0, s.top, 0, s.width, rise, s.length, wall);
+    };
+    const paving = s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron';
+    if (photo && paving) body('paving'); // markings in the photo
     else if (s.kind === 'runway') {
       body('asphalt');
       // Centre-line dashes: half of every runway width, or of every 4 m on narrow strips.
@@ -74,12 +112,21 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       for (let z = -s.length / 2 + every; z < s.length / 2 - every / 2; z += every) {
         add('marking', 0, y, z, Math.max(0.15, s.width / 60), 0.01, dash);
       }
-    } else if (s.kind === 'apron') body('concrete');
+    } else if (s.kind === 'taxiway') body('asphalt');
+    else if (s.kind === 'apron') body('concrete');
     else if (s.kind === 'hangar') {
       body('hangar');
-      add('roof', 0, s.top - 0.15, 0, s.width + 0.04, 0.3, s.length + 0.04);
-      const doorHeight = s.top * 0.75;
-      add('door', (s.door ?? -1) * (s.width / 2 + 0.03), doorHeight / 2, 0, 0.06, doorHeight, s.length * 0.8);
+      if (s.ridge !== undefined) pitched('hangarRoof', 'hangarEnds', 0.3);
+      else add('roof', 0, s.top - 0.15, 0, s.width + 0.04, 0.3, s.length + 0.04);
+      if (s.door !== undefined) {
+        const doorHeight = s.top * 0.75;
+        add('door', s.door * (s.width / 2 + 0.03), doorHeight / 2, 0, 0.06, doorHeight, s.length * 0.8);
+      }
+    } else if (s.kind === 'house' || s.ridge !== undefined) {
+      const wall = WALLS[Math.floor(pick(n) * WALLS.length)], roof = ROOFS[Math.floor(pick(n + 0.5) * ROOFS.length)];
+      body('walls', wall);
+      if (s.ridge !== undefined) pitched('slopes', 'gables', 0.4, roof, wall);
+      else add('walls', 0, s.top, 0, s.width + 0.2, 0.3, s.length + 0.2, roof);
     } else {
       body('wall');
       add('roof', 0, s.top - 0.2, 0, s.width + 0.06, 0.4, s.length + 0.06);
@@ -90,16 +137,63 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     }
   }
   const meshes: Mesh[] = [];
-  for (const part of Object.keys(parts) as (keyof typeof parts)[]) {
-    if (!placed[part].length) {
-      if (parts[part] !== photo) parts[part].dispose(); // not on this map
-      continue;
-    }
-    const mesh = MeshBuilder.CreateBox(part, { size: 1 }, scene);
-    mesh.material = parts[part];
-    instances(mesh, placed[part]);
+  const used = new Set<Material>();
+  for (const [name, part] of Object.entries(parts)) {
+    const { matrices, colours } = placed[name];
+    if (!matrices.length) continue;
+    const mesh = part.shape === 'box' ? MeshBuilder.CreateBox(name, { size: 1 }, scene) : prism(name, scene, part.shape);
+    mesh.material = part.material;
+    used.add(part.material);
+    instances(mesh, matrices);
+    if (part.tinted) mesh.thinInstanceSetBuffer('color', new Float32Array(colours), 4, true);
     meshes.push(mesh);
   }
+  // Materials not on this map.
+  for (const material of new Set(Object.values(parts).map((p) => p.material))) {
+    if (!used.has(material) && material !== photo) material.dispose();
+  }
+  return meshes;
+}
+
+const enum TreeKind { Deciduous = 0, Evergreen = 1, Swamp = 2 }
+interface PlantedTree { x: number; z: number; height: number; kind: number }
+
+/**
+ * Trees, one draw call per part: trunks; cones for evergreens; round crowns for broadleaf
+ * trees (shorter and darker in swamps). Each crown coloured a little differently.
+ */
+function plantTrees(scene: Scene, paint: Paint, trees: readonly PlantedTree[], map: FieldMap): Mesh[] {
+  if (!trees.length) return [];
+  const trunk = MeshBuilder.CreateCylinder('trunk', { height: 1, diameter: 1, tessellation: 5 }, scene);
+  trunk.material = paint('bark', 0.35, 0.24, 0.15);
+  const cone = MeshBuilder.CreateCylinder('conifer', { height: 1, diameterTop: 0, diameterBottom: 1, tessellation: 7 }, scene);
+  const round = MeshBuilder.CreateIcoSphere('broadleaf', { radius: 0.5, subdivisions: 1, flat: true }, scene);
+  const leaves = paint('leaves', 1, 1, 1); // coloured per tree
+  cone.material = round.material = leaves;
+  const parts = { trunk: [] as Matrix[], cone: [] as Matrix[], round: [] as Matrix[] };
+  const colours = { cone: [] as number[], round: [] as number[] };
+  for (const [i, t] of trees.entries()) {
+    const y = heightAt(map, t.x, t.z), h = t.height, shade = 0.85 + pick(i + 0.25) * 0.3;
+    if (t.kind === TreeKind.Evergreen) {
+      parts.trunk.push(at(t.x, y + h * 0.15, t.z, h * 0.03, h * 0.3, h * 0.03));
+      parts.cone.push(at(t.x, y + h * 0.6, t.z, h * 0.35, h * 0.8, h * 0.35));
+      colours.cone.push(0.13 * shade, 0.29 * shade, 0.14 * shade, 1);
+    } else {
+      const swamp = t.kind === TreeKind.Swamp, wide = h * (0.55 + pick(i) * 0.2);
+      parts.trunk.push(at(t.x, y + h * 0.25, t.z, h * 0.035, h * 0.5, h * 0.035));
+      parts.round.push(at(t.x, y + h * 0.65, t.z, wide, h * 0.62, wide));
+      const [r, g, b] = swamp ? [0.22, 0.3, 0.14] : [0.27, 0.4, 0.16];
+      colours.round.push(r * shade, g * shade, b * shade, 1);
+    }
+  }
+  const meshes: Mesh[] = [];
+  for (const [mesh, list] of [[trunk, parts.trunk], [cone, parts.cone], [round, parts.round]] as const) {
+    if (!list.length) { mesh.dispose(); continue; }
+    instances(mesh, list);
+    meshes.push(mesh);
+  }
+  if (parts.cone.length) cone.thinInstanceSetBuffer('color', new Float32Array(colours.cone), 4, true);
+  if (parts.round.length) round.thinInstanceSetBuffer('color', new Float32Array(colours.round), 4, true);
   return meshes;
 }
 
@@ -139,24 +233,24 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint) {
   instances(post, posts);
   meshes.push(post);
 
-  // Trees: a trunk and a cone-shaped crown, each scaled to the tree's height.
-  const trunk = MeshBuilder.CreateCylinder('trunk', { height: 1, diameter: 0.08, tessellation: 5 }, scene);
-  trunk.material = paint('bark', 0.35, 0.24, 0.15);
-  const crown = MeshBuilder.CreateCylinder('crown', { height: 1, diameterTop: 0, diameterBottom: 0.45, tessellation: 7 }, scene);
-  crown.material = paint('leaves', 0.16, 0.36, 0.14);
-  const trunks: Matrix[] = [];
-  const crowns: Matrix[] = [];
-  for (const t of map.trees) {
-    const y = heightAt(map, t.x, t.z);
-    trunks.push(at(t.x, y + t.height * 0.2, t.z, t.height, t.height * 0.4, t.height));
-    crowns.push(at(t.x, y + t.height * 0.6, t.z, t.height, t.height * 0.8, t.height));
-  }
-  instances(trunk, trunks);
-  instances(crown, crowns);
-  meshes.push(trunk, crown);
-
+  meshes.push(...plantTrees(scene, paint, map.trees.map((t) => ({ ...t, kind: TreeKind.Evergreen })), map));
   for (const mesh of meshes) mesh.freezeWorldMatrix();
+  // Trees from a file (FieldMap.treeFile): planted when it has loaded.
+  let removed = false;
+  if (map.treeFile) {
+    void fetch(map.treeFile).then((r) => r.arrayBuffer()).then((buffer) => {
+      if (removed) return;
+      const data = new Int16Array(buffer), trees: PlantedTree[] = [];
+      for (let i = 0; i + 3 < data.length; i += 4) {
+        trees.push({ x: data[i] / 10, z: data[i + 1] / 10, height: data[i + 2] / 10, kind: data[i + 3] });
+      }
+      const planted = plantTrees(scene, paint, trees, map);
+      for (const mesh of planted) mesh.freezeWorldMatrix();
+      meshes.push(...planted);
+    }).catch(() => { /* no trees: the photo still shows the woods */ });
+  }
   return () => {
+    removed = true;
     const materials = new Set(meshes.map((m) => m.material));
     for (const mesh of meshes) mesh.dispose();
     for (const m of materials) m?.dispose(true, true);

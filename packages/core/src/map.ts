@@ -15,15 +15,17 @@ export type SurfaceKind = 'grass' | 'asphalt' | 'concrete';
  */
 export interface Structure {
   /** What it is, for the renderer: how it looks. */
-  kind: 'runway' | 'apron' | 'hangar' | 'building';
+  kind: 'runway' | 'taxiway' | 'apron' | 'hangar' | 'building' | 'house';
   /** Centre of its footprint. */
   x: number;
   z: number;
   /** Across (local x) and along (local z), before turning by heading. */
   width: number;
   length: number;
-  /** Height of its top. */
+  /** Height of its top: for a pitched roof, of its eaves. */
   top: number;
+  /** A pitched roof: the height of its ridge, which runs along the length. */
+  ridge?: number;
   /** Height of its underside; default -1, buried in the ground. Above the ground: a bridge. */
   bottom?: number;
   /** Turned about the vertical axis, rad: positive turns its length from +z towards +x. */
@@ -64,6 +66,8 @@ export interface FieldMap {
   hills: { from: number; ramp: number; height: number };
   trees: Tree[];
   structures: Structure[];
+  /** Trees beyond the list above, for the renderer: Int16 quads x, z, height (dm), kind (0 deciduous, 1 evergreen, 2 swamp). */
+  treeFile?: string;
   /** Aerial photos of the ground, widest first; each sharper one is drawn over the last. */
   imagery?: GroundImage[];
   /** Who the photos are from, as they ask to be credited (a name: not translated). */

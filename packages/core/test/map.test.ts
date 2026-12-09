@@ -62,5 +62,13 @@ test('Marshfield is on real coordinates: runway 6/24 is 1,189 m long, about 46°
   assert.ok(Math.abs(Math.atan2(ahead[0], ahead[2]) - RUNWAY_HEADING) < 1e-6);
   const [px, , pz] = MARSHFIELD.pilot;
   assert.ok(Math.hypot(s.position[0] - px, s.position[2] - pz) < 60);
-  assert.ok(MARSHFIELD.trees.every((t) => fieldWorld(MARSHFIELD).heightAt(t.x, t.z) === 0), 'a tree on the runway');
+  // The pilot stands on open grass; the taxiway is paved; the airport has its hangars.
+  const world = fieldWorld(MARSHFIELD);
+  assert.equal(world.heightAt(px, pz), 0);
+  assert.equal(world.touchAt([px, -0.01, pz], touch()).surface, 'grass');
+  const h = RUNWAY_HEADING, along = -100, across = -72;
+  const taxiway = [along * Math.sin(h) + across * Math.cos(h), 0.01, along * Math.cos(h) - across * Math.sin(h)] as const;
+  assert.equal(world.touchAt([...taxiway], touch()).surface, 'asphalt');
+  assert.ok(MARSHFIELD.structures.filter((s) => s.kind === 'hangar').length >= 5);
+  assert.ok(MARSHFIELD.structures.filter((s) => s.kind === 'house').length > 1000);
 });

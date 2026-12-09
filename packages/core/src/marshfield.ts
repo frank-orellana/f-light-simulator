@@ -7,6 +7,8 @@ import {
   geoToLocal, HILLS, PERIMETER, type FieldMap, type GeoPoint, type Structure,
 } from './map.ts';
 import type { Vec3 } from './math.ts';
+import { fromRows, type BuildingRow } from './buildings.ts';
+import buildings from './data/marshfield-buildings.json' with { type: 'json' };
 
 /** Airport reference point; elevation 8.9 ft. */
 const ORIGIN: GeoPoint = { lat: 42.097499, lon: -70.67302, elevation: 2.7 };
@@ -33,8 +35,24 @@ const aligned = (along: number, across: number, s: Omit<Structure, 'x' | 'z' | '
   return { ...s, x, z, heading: RUNWAY_HEADING };
 };
 
+/** Paving between along a0..a1 and across c0..c1 (runway axes), traced off the 0.3 m photo. */
+const paved = (kind: 'taxiway' | 'apron', a0: number, a1: number, c0: number, c1: number) =>
+  aligned((a0 + a1) / 2, (c0 + c1) / 2, {
+    kind, width: c1 - c0, length: a1 - a0, top: 0.04, surface: kind === 'apron' ? 'concrete' : 'asphalt',
+  });
+
 const STRUCTURES: Structure[] = [
   aligned(0, 0, { kind: 'runway', width: 30.48, length: RUNWAY_LENGTH, top: 0.05, surface: 'asphalt' }),
+  // The parallel taxiway, 72 m north-west of the centre line, and its connectors.
+  paved('taxiway', -538, 482, -78, -66),
+  ...[-532, -242, 156, 476].map((a) => paved('taxiway', a - 6, a + 6, -72, -15)),
+  paved('taxiway', 70, 80, 15, 60), // towards the compass circle, south-east
+  // The apron with its tie-downs, the paving in front of the hangar row, the painted pad.
+  paved('apron', -350, -150, -200, -78),
+  paved('apron', -180, -40, -107, -78),
+  paved('apron', -30, 95, -120, -78),
+  // Buildings from MassGIS footprints (tools/maps/features.ts).
+  ...fromRows(buildings as BuildingRow[]),
 ];
 
 const at = (along: number, across: number, y: number): Vec3 => {
@@ -54,8 +72,9 @@ export const MARSHFIELD: FieldMap = {
   // On the grass between the runway and the parallel taxiway, near the apron.
   pilot: at(-200, -35, 1.7),
   hills: HILLS,
-  // The photo shows the real woods; trees in 3D come later, from land-cover data.
+  // Trees where the land cover says forest (tools/maps/features.ts), drawn from a file.
   trees: [],
+  treeFile: 'maps/marshfield/trees.bin',
   structures: STRUCTURES,
   // MassGIS 2025 aerial imagery (tools/maps): the flying area at 2.4 m a pixel, the 2 km
   // around the airport (the ground view's area) at 1 m, and 600 m around the RC pilot at 0.3 m.
