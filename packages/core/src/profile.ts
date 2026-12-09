@@ -19,6 +19,7 @@ export const CONTROLLER_TYPES: ControllerType[] = ['radio', 'gamepad', 'flightst
 export interface ControllerProfile {
   type: ControllerType;
   name?: string; // set by the player; a default is shown when missing
+  product?: string; // the name the controller gave itself, to list it while unplugged
   mapping?: Mapping; // missing until calibrated
   mode?: StickMode; // the pilot's mode when it was calibrated; missing means Mode 2
 }
@@ -99,6 +100,7 @@ export function controllerFromText(text: string): ControllerProfile | undefined 
   if (!v || typeof v !== 'object' || !CONTROLLER_TYPES.includes(v.type!)) return undefined;
   const out: ControllerProfile = { type: v.type! };
   if (typeof v.name === 'string' && v.name.trim()) out.name = v.name.trim().slice(0, 40);
+  if (typeof v.product === 'string' && v.product.trim()) out.product = v.product.trim().slice(0, 100);
   if (isStickMode(v.mode)) out.mode = v.mode;
   if (v.mapping !== undefined) {
     const m = v.mapping;

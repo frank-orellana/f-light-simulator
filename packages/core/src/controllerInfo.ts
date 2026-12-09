@@ -84,6 +84,14 @@ export function controllerKey(id: string): string {
 }
 const KEY_LENGTH = 200; // same as the telemetry limit for ids
 
+/** A saved controller's model in words, from its key: "Logitech (046d:c262)", or the name. */
+export function describeKey(key: string): string {
+  const ids = /^([0-9a-f]{4}):([0-9a-f]{4})$/.exec(key);
+  if (!ids) return key;
+  const known = PRODUCTS[key] ?? VENDORS[ids[1]];
+  return known ? `${known.name} (${key})` : key;
+}
+
 export function describeController(pad: PadInfo): ControllerInfo {
   const { name, vendorId, productId } = parseGamepadId(pad.id);
   const known = vendorId ? (PRODUCTS[`${vendorId}:${productId}`] ?? VENDORS[vendorId]) : undefined;

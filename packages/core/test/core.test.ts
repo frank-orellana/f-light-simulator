@@ -8,7 +8,7 @@ import { Simulation } from '../src/simulation.ts';
 import { FLAT_WORLD } from '../src/world.ts';
 import { controllerFromText, controllerToText, defaultProfile, migrateProfile } from '../src/profile.ts';
 import { AIRCRAFT, AVAILABLE_MODES, CADET, createFlightModel, FLIGHT_MODES, isFlyable, TOURER } from '../src/aircraft.ts';
-import { describeController, parseGamepadId } from '../src/controllerInfo.ts';
+import { describeController, describeKey, parseGamepadId } from '../src/controllerInfo.ts';
 
 const idle = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
 const run = (m: FlightModel, c: Partial<typeof idle>, seconds: number) => {
@@ -122,7 +122,7 @@ test('saved controllers are keyed by model, whatever the browser called them', (
 test('a saved controller survives being copied as text; broken text is refused', () => {
   const b = (channel: number) => ({ channel, rest: 0, min: -1, max: 1, sign: 1 as const });
   const mapping = { throttle: b(2), yaw: b(3), pitch: b(1), roll: b(0), flaps: b(5) };
-  const c = { type: 'radio' as const, name: 'Pocket USB', mode: 2 as const, mapping };
+  const c = { type: 'radio' as const, name: 'Pocket USB', product: 'Radiomaster Pocket Joystick', mode: 2 as const, mapping };
   assert.deepEqual(controllerFromText(controllerToText('1209:4f54', c)), c);
   assert.deepEqual(controllerFromText('{"type":"gamepad"}'), { type: 'gamepad' }); // not calibrated yet
   assert.equal(controllerFromText('not json'), undefined);
@@ -171,6 +171,13 @@ test('parses gamepad ids from Chrome, Firefox and Safari', () => {
     { name: 'Xbox 360 Wired Controller', vendorId: '045e', productId: '028e' });
   assert.deepEqual(parseGamepadId('Xbox 360 Controller (XInput STANDARD GAMEPAD)'), { name: 'Xbox 360 Controller' });
   assert.deepEqual(parseGamepadId('DualSense Wireless Controller'), { name: 'DualSense Wireless Controller' });
+});
+
+test('a saved model key in words', () => {
+  assert.equal(describeKey('1209:4f54'), 'EdgeTX / OpenTX (1209:4f54)');
+  assert.equal(describeKey('046d:c262'), 'Logitech (046d:c262)');
+  assert.equal(describeKey('abcd:0001'), 'abcd:0001');
+  assert.equal(describeKey('Some Pad'), 'Some Pad');
 });
 
 test('guesses controller type and vendor', () => {
