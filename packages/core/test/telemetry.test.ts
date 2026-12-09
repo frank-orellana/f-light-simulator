@@ -97,3 +97,19 @@ test('accepts frame-rate reports, keeping known fields only', () => {
   assert.equal(validateBatch(batch([{ ...perf, preset: 'ultra' }])).ok, false);
   assert.equal(validateBatch(batch([{ ...perf, fps: { avg: Infinity, min: 0, max: 0 } }])).ok, false);
 });
+
+test('frame-rate reports may break the cost down by view', () => {
+  const ground = { seconds: 30, fps: 41.5, cpu: 12.1, draws: 591, triangles: 1329, gpu: 20.4, extra: 1 };
+  const perf = {
+    type: 'performance', at: 5, seconds: 60, fps: { avg: 50, min: 40, max: 60 }, slow: 0, preset: 'high',
+    autoPreset: false, radioScreen: 0.5, width: 1280, height: 800, aircraft: 'tourer', shadows: 'all',
+    scenery: 'high', views: { ground, cockpit: { seconds: 30, fps: 60, cpu: 9, draws: 400, triangles: 900 } },
+  };
+  const r = validateBatch(batch([perf]));
+  assert.ok(r.ok);
+  const { extra: _, ...kept } = ground;
+  assert.deepEqual((r.batch.events[0] as { views: object }).views, { ground: kept, cockpit: perf.views.cockpit });
+  assert.equal(validateBatch(batch([{ ...perf, shadows: 'ultra' }])).ok, false);
+  assert.equal(validateBatch(batch([{ ...perf, views: { 'Not a view': ground } }])).ok, false);
+  assert.equal(validateBatch(batch([{ ...perf, views: { ground: { ...ground, cpu: -1 } } }])).ok, false);
+});

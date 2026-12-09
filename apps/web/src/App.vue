@@ -23,6 +23,7 @@ import { createInputs } from './input/sources';
 import { createTouchSticks } from './input/touch';
 import { deviceMemory, guessPreset, isHeadset, prefersTouch } from './platform/device';
 import { createFrameStats } from './platform/frameStats';
+import { createViewCosts } from './platform/viewCosts';
 import { browserSummary, reportError, setTelemetryEnabled, track } from './platform/telemetry';
 import { nextView, startRenderer, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { loadTerrain, loadTreeFile, treeShare } from './render/field';
@@ -288,6 +289,7 @@ function frame(elapsed: number) {
   }
   if (running) {
     frameStats.add(elapsed, radioScreen.value !== null);
+    if (renderer) viewCosts.add(view.value, elapsed, renderer.cost());
     if (frameStats.seconds >= REPORT_EVERY) reportFrames();
   }
   const s = session.aircraft.state;
@@ -301,22 +303,25 @@ function frame(elapsed: number) {
   return s;
 }
 
-// Frame rate: reported every REPORT_EVERY seconds of flying and when the page is hidden. An
+// Frame rate: reported every REPORT_EVERY seconds of flying (more often on the dev server,
+// for testing on devices) and when the page is hidden. An
 // automatic graphics preset steps down when the last SLOW_SECONDS averaged under SLOW_FPS.
-const REPORT_EVERY = 120;
+const REPORT_EVERY = import.meta.env.DEV ? 30 : 120;
 const MIN_REPORT = 10; // shorter stretches say little
 const SLOW_SECONDS = 20;
 const SLOW_FPS = 40;
 const recentFps: number[] = [];
 const frameStats = createFrameStats(checkFrameRate);
+const viewCosts = createViewCosts();
 
 function reportFrames() {
-  const totals = frameStats.take();
+  const totals = frameStats.take(), views = viewCosts.take();
   if (!totals || totals.seconds < MIN_REPORT || !renderer) return;
   const g = profile.value.graphics;
   track({
     type: 'performance', ...totals, ...renderer.info(), preset: presetOf(g), autoPreset: g.autoPreset,
     browser: browserSummary(), cores: navigator.hardwareConcurrency || undefined, memory: deviceMemory(),
+    aircraft: profile.value.flight.aircraft, shadows: g.shadows, scenery: g.scenery, views,
   });
 }
 // Registered before telemetry's own listener (setTelemetryEnabled, after the profile loads),

@@ -2,7 +2,9 @@
 import { FLIGHT_MODES, type FlightMode } from './aircraft.ts';
 import { isInputName, isStickMode, type InputName, type Mapping, type StickMode } from './input.ts';
 import { CONTROLLER_TYPES, type ControllerType } from './profile.ts';
-import { GRAPHICS_PRESETS, type GraphicsPreset } from './settings.ts';
+import {
+  GRAPHICS_PRESETS, SCENERY_DETAILS, SHADOW_DETAILS, type GraphicsPreset, type SceneryDetail, type ShadowDetail,
+} from './settings.ts';
 
 export const TELEMETRY_VERSION = 1;
 export const LIMITS = { events: 50, name: 40, id: 200, text: 64, message: 500, bytes: 32 * 1024 };
@@ -12,6 +14,14 @@ export const ERROR_LEVELS = ['warning', 'error', 'fatal'] as const;
 export type ErrorLevel = typeof ERROR_LEVELS[number];
 
 /** Which raw channel drives each control, and which way. Ranges are per unit, so not sent. */
+/**
+ * The cost of a frame in one camera view, averaged over the frames in it: cpu, the script's
+ * work (simulation and handing the frame to the GPU) in ms; gpu, the GPU's ms where the
+ * browser can measure it; draws, draw calls; triangles, thousands in the main view.
+ */
+export interface ViewCost { seconds: number; fps: number; cpu: number; draws: number; triangles: number; gpu?: number }
+export const MAX_VIEWS = 8;
+
 export type Layout = Partial<Record<InputName, { channel: number; sign: 1 | -1 }>>;
 
 export type TelemetryEvent =
@@ -37,6 +47,7 @@ export type TelemetryEvent =
     fps: { avg: number; min: number; max: number }; slow: number;
     preset: GraphicsPreset | 'custom'; autoPreset: boolean; radioScreen: number;
     width: number; height: number; browser?: string; gpu?: string; cores?: number; memory?: number;
+    aircraft?: string; shadows?: ShadowDetail; scenery?: SceneryDetail; views?: Record<string, ViewCost>;
   }
   | {
     // code is a stable id (e.g. shader_compile); source says where (e.g. the shader name).
@@ -84,6 +95,14 @@ function validLayout(v: unknown): boolean {
     && (b.sign === 1 || b.sign === -1));
 }
 
+function validViews(v: unknown): boolean {
+  if (v === undefined) return true;
+  if (!isObj(v) || Object.keys(v).length > MAX_VIEWS) return false;
+  return Object.entries(v).every(([k, c]) => /^[a-z]{1,16}$/.test(k) && isObj(c)
+    && num(c.seconds, 0, 3600) && num(c.fps, 0, 1000) && num(c.cpu, 0, 10000)
+    && num(c.draws, 0, 1e6) && num(c.triangles, 0, 1e6) && optNum(c.gpu, 0, 10000));
+}
+
 function validEvent(e: unknown): e is TelemetryEvent {
   if (!isObj(e) || typeof e.at !== 'number' || !Number.isFinite(e.at)) return false;
   switch (e.type) {
@@ -107,7 +126,11 @@ function validEvent(e: unknown): e is TelemetryEvent {
         && typeof e.autoPreset === 'boolean'
         && num(e.width, 1, 16384) && num(e.height, 1, 16384)
         && optStr(e.browser, LIMITS.text) && optStr(e.gpu, LIMITS.id)
-        && optNum(e.cores, 1, 1024) && optNum(e.memory, 0, 1024);
+        && optNum(e.cores, 1, 1024) && optNum(e.memory, 0, 1024)
+        && optStr(e.aircraft, LIMITS.text)
+        && (e.shadows === undefined || SHADOW_DETAILS.includes(e.shadows as ShadowDetail))
+        && (e.scenery === undefined || SCENERY_DETAILS.includes(e.scenery as SceneryDetail))
+        && validViews(e.views);
     }
     case 'error':
       return ERROR_LEVELS.includes(e.level as ErrorLevel) && str(e.code, LIMITS.text)
@@ -144,7 +167,7 @@ const FIELDS: Record<TelemetryEvent['type'], string[]> = {
   session_start: ['type', 'at', 'aircraft', 'mode', 'locale', 'touch'],
   performance: [
     'type', 'at', 'seconds', 'fps', 'slow', 'preset', 'autoPreset', 'radioScreen',
-    'width', 'height', 'browser', 'gpu', 'cores', 'memory',
+    'width', 'height', 'browser', 'gpu', 'cores', 'memory', 'aircraft', 'shadows', 'scenery',
   ],
   error: ['type', 'at', 'level', 'code', 'message', 'source', 'browser', 'gpu'],
 };
@@ -152,7 +175,15 @@ function pickKnown(e: TelemetryEvent): TelemetryEvent {
   const src = e as unknown as Obj;
   const out: Obj = {};
   for (const k of FIELDS[e.type]) if (src[k] !== undefined) out[k] = src[k];
-  if (e.type === 'performance') out.fps = { avg: e.fps.avg, min: e.fps.min, max: e.fps.max };
+  if (e.type === 'performance') {
+    out.fps = { avg: e.fps.avg, min: e.fps.min, max: e.fps.max };
+    if (e.views) {
+      out.views = Object.fromEntries(Object.entries(e.views).map(([k, c]) => [k, {
+        seconds: c.seconds, fps: c.fps, cpu: c.cpu, draws: c.draws, triangles: c.triangles,
+        ...(c.gpu === undefined ? {} : { gpu: c.gpu }),
+      }]));
+    }
+  }
   if (e.type === 'controller_saved' && e.layout) {
     out.layout = Object.fromEntries(Object.entries(e.layout)
       .map(([k, b]) => [k, { channel: b!.channel, sign: b!.sign }]));

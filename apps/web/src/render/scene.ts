@@ -1,4 +1,7 @@
 import { Engine } from '@babylonjs/core/Engines/engine';
+import '@babylonjs/core/Engines/AbstractEngine/abstractEngine.timeQuery';
+import '@babylonjs/core/Engines/Extensions/engine.query';
+import { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation';
 import { Scene } from '@babylonjs/core/scene';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
@@ -36,6 +39,8 @@ export interface ScreenPoint {
   bearing: number; distance: number;
 }
 
+export interface FrameCost { cpu: number; draws: number; triangles: number; gpu?: number }
+
 /** A shader that failed to compile, with what is needed to debug it. */
 export interface ShaderFailure { shader: string; errors: string; gpu: string }
 
@@ -52,6 +57,12 @@ export interface Renderer {
    * camera. Fills out and returns it.
    */
   screenPoint(at: Vec3, out: ScreenPoint): ScreenPoint;
+  /**
+   * For performance reports, the last frame's cost: cpu, ms of script (simulation and
+   * handing the frame over); draws, draw calls; triangles in the main view; gpu, ms the GPU
+   * took (average over the last second) where the browser can measure it.
+   */
+  cost(): FrameCost;
   /** For performance reports: the GPU's name and the pixels drawn. */
   info(): { gpu: string; width: number; height: number };
   stop(): void;
@@ -239,6 +250,17 @@ export function startRenderer(
   const main = createCameraRig(scene, plane, () => current);
   const radio = createRadioScreen(scene, plane, () => current, main);
 
+  // Frame costs for the performance reports. GPU time where timer queries exist (not on
+  // desktop Chrome, which hides them).
+  const counters = new SceneInstrumentation(scene);
+  let timed = false;
+  try {
+    if (engine.getCaps().timerQuery) engine.captureGPUFrameTime(timed = true);
+  } catch {
+    timed = false; // measuring must never stop the game
+  }
+  const cost: FrameCost = { cpu: 0, draws: 0, triangles: 0 };
+
   let lastFrame = performance.now();
   engine.runRenderLoop(() => {
     const graphics = getGraphics();
@@ -274,6 +296,10 @@ export function startRenderer(
     moving?.update(state);
     radio.update(getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
     scene.render();
+    cost.cpu = performance.now() - now;
+    cost.draws = counters.drawCallsCounter.current;
+    cost.triangles = scene.getActiveIndices() / 3;
+    if (timed) cost.gpu = engine.getGPUFrameTimeCounter().lastSecAverage / 1e6; // ns
   });
 
   const seen = new Vector3(), facing = new Vector3();
@@ -301,6 +327,7 @@ export function startRenderer(
     setAircraft,
     setMap,
     screenPoint,
+    cost: () => cost,
     info: () => ({ gpu: engine.getGlInfo().renderer, width: engine.getRenderWidth(), height: engine.getRenderHeight() }),
     fieldOfView: (view, changeDegrees) => fieldOfView(current, view, changeDegrees) * (180 / Math.PI),
     stop() {
