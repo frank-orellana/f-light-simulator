@@ -6,7 +6,7 @@ import { ComponentAirplane } from '../src/airplane.ts';
 import { rotate } from '../src/math.ts';
 import { Simulation } from '../src/simulation.ts';
 import { FLAT_WORLD } from '../src/world.ts';
-import { controllerFromText, controllerToText, defaultProfile, migrateProfile } from '../src/profile.ts';
+import { controllerFromText, controllerToFile, defaultProfile, migrateProfile, readControllerFile } from '../src/profile.ts';
 import { AIRCRAFT, AVAILABLE_MODES, CADET, createFlightModel, FLIGHT_MODES, isFlyable, TOURER } from '../src/aircraft.ts';
 import { describeController, describeKey, parseGamepadId } from '../src/controllerInfo.ts';
 
@@ -119,11 +119,14 @@ test('saved controllers are keyed by model, whatever the browser called them', (
   assert.deepEqual(migrateProfile(p).controllers, p.controllers); // already keyed: unchanged
 });
 
-test('a saved controller survives being copied as text; broken text is refused', () => {
+test('a saved controller survives export and import; broken files are refused', () => {
   const b = (channel: number) => ({ channel, rest: 0, min: -1, max: 1, sign: 1 as const });
   const mapping = { throttle: b(2), yaw: b(3), pitch: b(1), roll: b(0), flaps: b(5) };
   const c = { type: 'radio' as const, name: 'Pocket USB', product: 'Radiomaster Pocket Joystick', mode: 2 as const, mapping };
-  assert.deepEqual(controllerFromText(controllerToText('1209:4f54', c)), c);
+  assert.deepEqual(readControllerFile(controllerToFile('1209:4f54', c), 'pocket.controller.json'), { model: '1209:4f54', controller: c });
+  assert.deepEqual(readControllerFile(JSON.stringify(c), 'old.json'), { controller: c }); // before files had a format
+  assert.equal(readControllerFile(JSON.stringify({ ...c, format: 'something-else' }), 'x.json'), undefined);
+  assert.equal(readControllerFile('<vdf>', 'x.vdf'), undefined);
   assert.deepEqual(controllerFromText('{"type":"gamepad"}'), { type: 'gamepad' }); // not calibrated yet
   assert.equal(controllerFromText('not json'), undefined);
   assert.equal(controllerFromText('{"type":"toaster"}'), undefined);

@@ -81,10 +81,44 @@ export function mappingInMode(c: ControllerProfile | undefined, mode: StickMode)
 }
 
 /**
- * A saved controller as text, to copy to another device or to send in as a built-in
- * default. The model key says which controller it was made with; reading ignores it.
+ * Controller files: a saved controller exported to move it to another device, keep it, or
+ * send it in as a built-in default. JSON, named "<name>.controller.json" so it is told apart
+ * from other JSON and still opens in any editor.
  */
-export const controllerToText = (key: string, c: ControllerProfile) => JSON.stringify({ model: key, ...c });
+export const CONTROLLER_FILE_END = '.controller.json';
+const CONTROLLER_FORMAT = 'f-light-controller';
+
+/** A controller as a file's text; model: the controller model it was made with. */
+export const controllerToFile = (model: string, c: ControllerProfile) =>
+  JSON.stringify({ format: CONTROLLER_FORMAT, version: 1, model, ...c }, null, 2);
+
+/** A controller read from a file, with the model it was made with when the file says. */
+export interface ImportedController { model?: string; controller: ControllerProfile }
+
+/** Our own files; also the bare JSON of earlier builds (no format field). */
+function readOwnFile(text: string): ImportedController | undefined {
+  let v: { format?: unknown; model?: unknown } | null;
+  try { v = JSON.parse(text); } catch { return undefined; }
+  if (!v || typeof v !== 'object' || (v.format !== undefined && v.format !== CONTROLLER_FORMAT)) return undefined;
+  const controller = controllerFromText(text);
+  if (!controller) return undefined;
+  return typeof v.model === 'string' && v.model ? { model: v.model, controller } : { controller };
+}
+
+/**
+ * Readers of controller files, tried in order. Other formats (SDL game controller mappings,
+ * Betaflight, Steam Input's VDF) can be added here, each turning its file into a controller.
+ */
+const CONTROLLER_READERS: ((text: string, fileName: string) => ImportedController | undefined)[] = [readOwnFile];
+
+/** A controller file of any known format; undefined if none can read it. */
+export function readControllerFile(text: string, fileName: string): ImportedController | undefined {
+  for (const read of CONTROLLER_READERS) {
+    const imported = read(text, fileName);
+    if (imported) return imported;
+  }
+  return undefined;
+}
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isBinding = (b: unknown): b is Binding => {
@@ -93,7 +127,7 @@ const isBinding = (b: unknown): b is Binding => {
     && isNumber(v.max) && v.min <= v.max && (v.sign === 1 || v.sign === -1);
 };
 
-/** Reads controllerToText's output back; undefined unless it is a whole, valid controller. */
+/** A controller from JSON, checked; undefined unless it is a whole, valid controller. */
 export function controllerFromText(text: string): ControllerProfile | undefined {
   let v: (Partial<ControllerProfile> & { mapping?: Record<string, unknown> }) | null;
   try { v = JSON.parse(text); } catch { return undefined; }
