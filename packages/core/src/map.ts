@@ -29,6 +29,8 @@ export interface Structure {
   heading?: number;
   /** What its top is made of. */
   surface: SurfaceKind;
+  /** Hangars: the side with the door, along local x (-1 or 1). */
+  door?: number;
 }
 
 export interface FieldMap {
@@ -74,10 +76,13 @@ export const insideField = (map: FieldMap, x: number, z: number) => squareDistan
 export const distanceFromStart = (map: FieldMap, position: Vec3) =>
   Math.hypot(position[0] - map.start[0], position[2] - map.start[2]);
 
-/** Places to keep free of trees: the runway with its approaches, and the pilot's spot. */
+/** Places to keep free of trees: the airfield (see AIRFIELD) with its approaches. */
 const CLEAR = [
-  { x: 0, z: 0, halfX: 30, halfZ: 160 },
-  { x: -12, z: -30, halfX: 25, halfZ: 25 },
+  { x: 0, z: 0, halfX: 30, halfZ: 160 }, // the small strip
+  { x: -12, z: -30, halfX: 25, halfZ: 25 }, // the RC pilot's spot
+  { x: 70, z: 0, halfX: 45, halfZ: 650 }, // the main runway
+  { x: 115, z: -15, halfX: 50, halfZ: 90 }, // apron and hangars
+  { x: -38, z: 10, halfX: 25, halfZ: 60 }, // lounge and small hangars
 ];
 const isClear = (x: number, z: number) =>
   CLEAR.some((c) => Math.abs(x - c.x) < c.halfX && Math.abs(z - c.z) < c.halfZ);
@@ -104,11 +109,28 @@ function scatterTrees(seed: number, half: number): Tree[] {
   return trees;
 }
 
+/**
+ * A small-town airfield. A 700 m main runway for light aircraft (x 70), with an apron and
+ * three hangars east of it. A 160 m strip for RC models, gliders and ultralights (x 0), where
+ * the RC pilot stands, with two small hangars and the pilots' lounge (offices, flat roof
+ * 6 m up, long enough to land an RC model on) to the west.
+ */
+const AIRFIELD: Structure[] = [
+  { kind: 'runway', x: 70, z: 0, width: 18, length: 700, top: 0.05, surface: 'asphalt' },
+  { kind: 'runway', x: 0, z: 20, width: 10, length: 160, top: 0.03, surface: 'asphalt' },
+  { kind: 'apron', x: 100, z: -15, width: 42, length: 150, top: 0.05, surface: 'concrete' },
+  ...[-65, -40, -15].map((z): Structure =>
+    ({ kind: 'hangar', x: 134, z, width: 26, length: 22, top: 8, surface: 'concrete', door: -1 })),
+  ...[35, 55].map((z): Structure =>
+    ({ kind: 'hangar', x: -30, z, width: 10, length: 14, top: 4.5, surface: 'concrete', door: 1 })),
+  { kind: 'building', x: -42, z: -20, width: 16, length: 34, top: 6, surface: 'concrete' },
+];
+
 const HALF = 500;
 export const TEST_FIELD: FieldMap = {
   half: HALF,
   start: [0, 0, -40],
   hills: { from: HALF + 150, ramp: 400, height: 90 },
   trees: scatterTrees(7, HALF),
-  structures: [],
+  structures: AIRFIELD,
 };

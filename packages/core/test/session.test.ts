@@ -51,7 +51,7 @@ test('outside the perimeter: flying back cancels, staying out resets', () => {
   assert.equal(session.status.returnIn, 0);
   model.state.position = [0, 30, -map.half - 20];
   run(session, OUTSIDE_RESET + 0.1);
-  assert.deepEqual(model.state.position, map.start);
+  assert.deepEqual(model.state.position, [map.start[0], 0.03, map.start[2]]); // on the strip
   assert.equal(session.status.outside, false);
 });
 
