@@ -78,9 +78,9 @@ test('from the ground view: bigger aircraft may go farther, up to the scenery, a
   assert.equal(session.status.perimeter, map.perimeter.following);
   session.span = 1.4;
   model.state.position = [map.perimeter.ground + 20, 30, 0];
-  run(session, OUTSIDE_RESET + 0.1);
-  assert.equal(session.status.returnIn, OUT_OF_SIGHT_RESET - OUTSIDE_RESET);
-  run(session, OUT_OF_SIGHT_RESET - OUTSIDE_RESET);
+  run(session, 10.1);
+  assert.equal(session.status.returnIn, OUT_OF_SIGHT_RESET - 10);
+  run(session, OUT_OF_SIGHT_RESET - 10);
   assert.equal(session.status.outside, false); // put back at the start
 });
 

@@ -10,8 +10,11 @@ import { fieldWorld } from './world.ts';
 
 /** Seconds after a crash before the aircraft is put back on the runway. */
 export const CRASH_RESET = 5;
-/** Seconds beyond the scenery's edge before the aircraft is put back. */
-export const OUTSIDE_RESET = 10;
+/**
+ * Seconds beyond the scenery's edge before the aircraft is put back: time for a full-size
+ * aircraft to turn back (a standard-rate turn, 3°/s, takes a minute for 180°).
+ */
+export const OUTSIDE_RESET = 60;
 /** Seconds out of the pilot's sight (the ground view's flying area) before it is put back. */
 export const OUT_OF_SIGHT_RESET = 30;
 
