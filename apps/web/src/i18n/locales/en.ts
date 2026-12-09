@@ -6,6 +6,8 @@ export const en = {
   crashed: (seconds: number) => `CRASHED. Back on the runway in ${seconds}…`,
   reset: 'Reset',
   view: 'View',
+  fastForward: 'Fast forward (2× speed)',
+  fullscreen: 'Full screen',
   views: { ground: 'Ground', cockpit: 'Cockpit', onboard: 'Onboard', chase: 'Chase' },
   zoomHint: (view: string, angle: string, change: string) => `${view} field of view: ${angle} (${change})`,
   zoomGround: 'The Ground view zooms by itself.',
@@ -16,9 +18,10 @@ export const en = {
     elements: 'Elements',
     items: {
       flightData: 'Flight data', attitude: 'Attitude and heading', performance: 'Frame rate',
-      radioScreen: 'Radio screen',
+      radioScreen: 'Radio screen', homeArrow: 'Arrow to the start',
     },
     radioScreenNote: 'Ground view only: the screen of the radio in your hands.',
+    homeArrowNote: 'Points to the start from the edge of the screen when it is out of sight. Not in the ground view.',
     fields: { height: 'Height', speed: 'Speed', distance: 'Distance', throttle: 'Throttle' },
     flaps: 'Flaps', // shown with the flight data while they are down
     background: 'Background',
@@ -72,7 +75,7 @@ export const en = {
   keyActions: {
     throttleUp: 'Throttle up', throttleDown: 'Throttle down', yawLeft: 'Rudder left', yawRight: 'Rudder right',
     noseDown: 'Nose down', noseUp: 'Nose up', rollLeft: 'Roll left', rollRight: 'Roll right',
-    flapsDown: 'Flaps down', flapsUp: 'Flaps up', reset: 'Reset', view: 'Change view',
+    flapsDown: 'Flaps down', flapsUp: 'Flaps up', reset: 'Reset', view: 'Change view', fastForward: 'Fast forward',
   },
   pressKey: 'Press a key…',
   defaultKeys: 'Default keys',
@@ -103,6 +106,7 @@ export const en = {
     collective: 'Collective', flaps: 'Flaps', gear: 'Landing gear', flightMode: 'Flight mode', arm: 'Arm motors',
     reset: 'Reset (button or switch)',
     view: 'Change view (button or switch)',
+    fastForward: 'Fast forward on/off (button or switch)',
   },
   assign: 'Assign',
   clear: 'Clear',

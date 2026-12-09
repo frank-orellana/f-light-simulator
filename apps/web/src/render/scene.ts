@@ -11,6 +11,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { AirplaneLook } from '@f-light/core/aircraft';
+import type { Vec3 } from '@f-light/core/math';
 import type { FieldMap } from '@f-light/core/map';
 import type { AircraftState } from '@f-light/core/flightModel';
 import type { FovView, GraphicsSettings, RenderScale, SceneryDetail, Season } from '@f-light/core/settings';
@@ -29,6 +30,8 @@ const NO_MESHES: readonly Mesh[] = [];
 // glTF and the other formats, each fetched only when a file of its kind loads.
 registerBuiltInLoaders();
 
+export interface ScreenPoint { x: number; y: number; ahead: boolean }
+
 /** A shader that failed to compile, with what is needed to debug it. */
 export interface ShaderFailure { shader: string; errors: string; gpu: string }
 
@@ -38,6 +41,12 @@ export interface Renderer {
   setMap(map: FieldMap): void;
   /** The field of view drawn for a view with this change applied, in degrees. */
   fieldOfView(view: FovView, changeDegrees: number): number;
+  /**
+   * Where a world point is on screen, as the main camera last saw it: x and y -1..1 from the
+   * centre (right, up), stretched past 1 off screen; ahead false when it is behind the camera
+   * (x and y then still say which way it lies). Fills out and returns it.
+   */
+  screenPoint(at: Vec3, out: ScreenPoint): ScreenPoint;
   /** For performance reports: the GPU's name and the pixels drawn. */
   info(): { gpu: string; width: number; height: number };
   stop(): void;
@@ -257,11 +266,24 @@ export function startRenderer(
     scene.render();
   });
 
+  const seen = new Vector3();
+  function screenPoint([x, y, z]: Vec3, out: ScreenPoint) {
+    const camera = main.camera;
+    Vector3.TransformCoordinatesFromFloatsToRef(x, y, z, camera.getViewMatrix(), seen);
+    const projection = camera.getProjectionMatrix().m;
+    const depth = Math.max(Math.abs(seen.z), 1e-6);
+    out.x = seen.x * projection[0] / depth;
+    out.y = seen.y * projection[5] / depth;
+    out.ahead = seen.z > 0;
+    return out;
+  }
+
   const resize = () => engine.resize();
   window.addEventListener('resize', resize);
   return {
     setAircraft,
     setMap,
+    screenPoint,
     info: () => ({ gpu: engine.getGlInfo().renderer, width: engine.getRenderWidth(), height: engine.getRenderHeight() }),
     fieldOfView: (view, changeDegrees) => fieldOfView(current, view, changeDegrees) * (180 / Math.PI),
     stop() {

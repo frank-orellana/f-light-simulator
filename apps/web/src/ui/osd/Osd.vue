@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { ref, type Component } from 'vue';
 import {
-  OSD_ITEMS, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings,
+  PLACED_OSD_ITEMS, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings, type PlacedOsdItem,
 } from '@f-light/core/settings';
 import { t } from '../../i18n';
 import { status } from '../live';
 import { placementAt, placementOf, placementStyle, useCanRotate, useOrientation } from './layout';
 import OsdAttitude from './OsdAttitude.vue';
 import OsdFlightData from './OsdFlightData.vue';
+import OsdHomeArrow from './OsdHomeArrow.vue';
 import OsdPerformance from './OsdPerformance.vue';
 import OsdRadioScreen from './OsdRadioScreen.vue';
 import type { View } from '../../render/scene';
@@ -18,16 +19,17 @@ import type { View } from '../../render/scene';
  */
 const props = defineProps<{ osd: OsdSettings; editing: boolean; view: View }>();
 const emit = defineEmits<{
-  move: [orientation: Orientation, item: OsdItem, placement: OsdPlacement];
+  move: [orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement];
   reset: [orientation: Orientation];
   done: [];
 }>();
 
-const ELEMENTS: Record<OsdItem, Component> = {
+const ELEMENTS: Record<PlacedOsdItem, Component> = {
   flightData: OsdFlightData, attitude: OsdAttitude, performance: OsdPerformance, radioScreen: OsdRadioScreen,
 };
 /** Elements that belong to some views only; shown in every view while editing, to place them. */
-const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'] };
+// In the ground view the pilot stands at the start: no arrow needed.
+const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'onboard', 'chase'] };
 const shown = (item: OsdItem) =>
   props.osd.show[item] && (props.editing || (ONLY_IN[item]?.includes(props.view) ?? true));
 
@@ -35,7 +37,7 @@ const orientation = useOrientation();
 const canRotate = useCanRotate(orientation);
 
 /** Anything that can be dragged: an element, or the editor's own toolbar. */
-type Target = OsdItem | 'toolbar';
+type Target = PlacedOsdItem | 'toolbar';
 
 const area = ref<HTMLElement>();
 const dragged = ref<{ target: Target; placement: OsdPlacement }>();
@@ -79,7 +81,8 @@ function drop() {
 
 <template>
   <div ref="area" class="osd" :class="{ editing }" :style="{ '--osd-bg': `rgba(0, 0, 0, ${osd.opacity})` }">
-    <template v-for="item in OSD_ITEMS" :key="item">
+    <OsdHomeArrow v-if="shown('homeArrow') && !editing" />
+    <template v-for="item in PLACED_OSD_ITEMS" :key="item">
       <div
         v-if="shown(item)" class="item" :class="item" :style="placementStyle(placement(item))"
         @pointerdown="pick(item, $event)" @pointermove="drag" @pointerup="drop" @pointercancel="drop"

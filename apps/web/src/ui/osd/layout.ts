@@ -1,12 +1,12 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue';
-import type { Orientation, OsdItem, OsdPlacement, OsdSettings } from '@f-light/core/settings';
+import type { Orientation, OsdPlacement, OsdSettings, PlacedOsdItem } from '@f-light/core/settings';
 
 /**
  * Built-in positions, used for every element the player has not moved. Landscape keeps the
  * corners and the top centre; portrait stacks along the top, and its area ends above the
  * on-screen sticks (see Osd.vue). The top-left corner belongs to the in-flight buttons.
  */
-export const DEFAULT_LAYOUTS: Record<Orientation, Record<OsdItem, OsdPlacement>> = {
+export const DEFAULT_LAYOUTS: Record<Orientation, Record<PlacedOsdItem, OsdPlacement>> = {
   landscape: {
     flightData: { x: 0, y: 0.3 },
     attitude: { x: 0.5, y: 0 },
@@ -21,7 +21,7 @@ export const DEFAULT_LAYOUTS: Record<Orientation, Record<OsdItem, OsdPlacement>>
   },
 };
 
-export const placementOf = (osd: OsdSettings, orientation: Orientation, item: OsdItem) =>
+export const placementOf = (osd: OsdSettings, orientation: Orientation, item: PlacedOsdItem) =>
   osd.layouts[orientation][item] ?? DEFAULT_LAYOUTS[orientation][item];
 
 /** CSS for a placement: the element's own anchor sits at the same fraction of the screen. */

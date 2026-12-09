@@ -310,6 +310,7 @@ async function importFile(e: Event) {
             {{ t.osd.items[item] }}
           </label>
           <p v-if="item === 'radioScreen'" class="note sub">{{ t.osd.radioScreenNote }}</p>
+          <p v-if="item === 'homeArrow'" class="note sub">{{ t.osd.homeArrowNote }}</p>
           <div v-if="item === 'flightData' && profile.osd.show.flightData" class="sub">
             <label v-for="f in FLIGHT_DATA_FIELDS" :key="f" class="check">
               <input type="checkbox" :checked="profile.osd.flightData[f]" @change="showField(f, checked($event))">

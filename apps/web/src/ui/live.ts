@@ -17,4 +17,6 @@ export const status = reactive({
   fps: 0, // frames drawn per second, smoothed
   resetIn: 0, // whole seconds until the automatic reset after a crash
   returnIn: 0, // whole seconds left to fly back inside the perimeter; 0 when inside
+  // The start as the camera sees it: -1..1 across the screen (x right, y up) when ahead.
+  homeX: 0, homeY: 0, homeAhead: true,
 });

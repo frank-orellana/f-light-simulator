@@ -13,7 +13,8 @@ import { FlightSession } from '@f-light/core/session';
 import { stallWarning } from '@f-light/core/flightModel';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
 import {
-  FOV_RANGE, lowerPreset, presetOf, withPreset, type GraphicsSettings, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings,
+  FOV_RANGE, lowerPreset, presetOf, withPreset, type GraphicsSettings, type Orientation, type OsdPlacement,
+  type OsdSettings, type PlacedOsdItem,
 } from '@f-light/core/settings';
 import { localProfileStore as store } from './platform/localProfileStore';
 import { useGamepad } from './input/gamepad';
@@ -23,7 +24,7 @@ import { createTouchSticks } from './input/touch';
 import { deviceMemory, guessPreset, prefersTouch } from './platform/device';
 import { createFrameStats } from './platform/frameStats';
 import { browserSummary, reportError, setTelemetryEnabled, track } from './platform/telemetry';
-import { nextView, startRenderer, type Renderer, type ShaderFailure, type View } from './render/scene';
+import { nextView, startRenderer, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { loadTerrain, loadTreeFile, treeShare } from './render/field';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
@@ -43,6 +44,16 @@ const session = new FlightSession(findMap(undefined), createFlightModel({ model:
 const canvas = ref<HTMLCanvasElement>();
 const canvasKey = ref(0); // a new canvas for a new renderer: WebGL fixes antialias per canvas
 const view = ref<View>('ground');
+/** Fast forward: the flight runs at twice the speed (button, key or controller). */
+const fastForward = ref(false);
+/** Full screen, where the browser allows it (not on iPhones). */
+const canFullscreen = document.fullscreenEnabled;
+const fullscreen = ref(false);
+document.addEventListener('fullscreenchange', () => { fullscreen.value = document.fullscreenElement !== null; });
+function toggleFullscreen() {
+  if (document.fullscreenElement) void document.exitFullscreen();
+  else void document.documentElement.requestFullscreen().catch(() => { /* refused: stays as it is */ });
+}
 // From the ground view the aircraft must stay in sight: a smaller flying area.
 watch(view, (v) => { session.standing = v === 'ground'; }, { immediate: true });
 const profile = ref<Profile>(defaultProfile());
@@ -162,6 +173,7 @@ async function fly(choice: FlightChoice) {
   save();
   await useMap(choice.map);
   useAircraft(choice.aircraft);
+  view.value = look?.startView ?? 'ground';
   flying.value = true;
   hasFlown.value = true;
   track({
@@ -201,7 +213,7 @@ function changeOsd(osd: OsdSettings) {
   profile.value.osd = osd;
   save();
 }
-function moveOsdItem(orientation: Orientation, item: OsdItem, placement: OsdPlacement) {
+function moveOsdItem(orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement) {
   profile.value.osd.layouts[orientation] = { ...profile.value.osd.layouts[orientation], [item]: placement };
   save();
 }
@@ -236,9 +248,11 @@ function onKey(code: string) {
   }
   if (code === keys.reset) reset();
   if (code === keys.view) view.value = nextView(view.value);
+  if (code === keys.fastForward) fastForward.value = !fastForward.value;
 }
 
-let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined;
+let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
+const home: ScreenPoint = { x: 0, y: 0, ahead: true };
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
   const input = inputs.read(Math.min(elapsed, 0.1));
@@ -254,7 +268,16 @@ function frame(elapsed: number) {
   const viewSwitch = running ? input.aux?.view : undefined;
   if (viewSwitch === 1 && lastViewSwitch === 0) view.value = nextView(view.value);
   lastViewSwitch = viewSwitch;
-  session.update(elapsed, controls, running);
+  const fastSwitch = running ? input.aux?.fastForward : undefined;
+  if (fastSwitch === 1 && lastFastSwitch === 0) fastForward.value = !fastForward.value;
+  lastFastSwitch = fastSwitch;
+  session.update(elapsed * (fastForward.value ? 2 : 1), controls, running);
+  if (renderer && profile.value.osd.show.homeArrow) {
+    renderer.screenPoint(session.start(), home);
+    status.homeX = home.x;
+    status.homeY = home.y;
+    status.homeAhead = home.ahead;
+  }
   if (running) {
     frameStats.add(elapsed, radioScreen.value !== null);
     if (frameStats.seconds >= REPORT_EVERY) reportFrames();
@@ -418,6 +441,15 @@ onErrorCaptured((_err, instance) => {
       <button @click="flying = false">{{ t.changeAircraft }}</button>
       <button @click="reset">{{ t.reset }}<kbd v-if="keyHints">{{ keyLabel(keyHints.reset) }}</kbd></button>
       <ViewButton v-model="view" />
+      <button :aria-pressed="fastForward" :title="t.fastForward" :aria-label="t.fastForward" @click="fastForward = !fastForward">
+        2×<kbd v-if="keyHints">{{ keyLabel(keyHints.fastForward) }}</kbd>
+      </button>
+      <button
+        v-if="canFullscreen" :aria-pressed="fullscreen" :title="t.fullscreen" :aria-label="t.fullscreen"
+        @click="toggleFullscreen"
+      >
+        ⛶
+      </button>
     </div>
   </section>
 
@@ -467,6 +499,7 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   background: #000a; color: #fff; font: 13px/1.8 system-ui, sans-serif;
 }
 .panel button { margin-right: 6px; min-height: 28px; }
+.panel button[aria-pressed="true"] { background: #ffd34d; color: #000; }
 .calibrate-prompt {
   position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
   z-index: 9; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px;
