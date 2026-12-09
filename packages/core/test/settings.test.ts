@@ -15,7 +15,7 @@ test('profiles saved before graphics and OSD settings get the defaults', () => {
 test('valid settings are kept', () => {
   const graphics = {
     renderScale: 0.5, antialias: false, fpsLimit: 30, fov: { cockpit: -5, onboard: 10, chase: 0 },
-    radioVideo: 'high', scenery: 'low', season: 'autumn', autoPreset: false,
+    radioVideo: 'high', scenery: 'low', shadows: 'all', season: 'autumn', autoPreset: false,
   };
   const osd = {
     units: 'knots',
@@ -57,7 +57,7 @@ test('graphics presets are read from the values, and only an automatic one is lo
   const g = defaultGraphics();
   assert.equal(presetOf(g), 'medium');
   assert.equal(g.autoPreset, true);
-  assert.equal(presetOf({ ...g, antialias: false, radioVideo: 'low', scenery: 'low' }), 'low');
+  assert.equal(presetOf({ ...g, antialias: false, radioVideo: 'low', scenery: 'low', shadows: 'off' }), 'low');
   assert.equal(presetOf({ ...g, season: 'autumn' }), 'medium'); // taste, not speed
   assert.equal(presetOf({ ...g, antialias: false }), 'custom');
   assert.equal(presetOf({ ...g, renderScale: 0.5 }), 'custom');
@@ -69,9 +69,14 @@ test('graphics presets are read from the values, and only an automatic one is lo
   assert.equal(normalizeGraphics(undefined).autoPreset, true);
 });
 
-test('settings saved before scenery existed keep their preset', () => {
-  const { scenery: _, season: __, ...high } = { ...defaultGraphics(), ...PRESETS.high, autoPreset: false };
+test('settings saved before scenery and shadows existed keep their preset', () => {
+  const { scenery: _, shadows: __, season: ___, ...high } = { ...defaultGraphics(), ...PRESETS.high, autoPreset: false };
   const p = migrateProfile({ ...defaultProfile(), graphics: high });
   assert.equal(presetOf(p.graphics), 'high');
   assert.equal(p.graphics.season, 'summer');
+  // Saved with scenery but before shadows: the preset still holds.
+  const { shadows: ____, ...low } = { ...defaultGraphics(), ...PRESETS.low, autoPreset: false };
+  assert.equal(presetOf(migrateProfile({ ...defaultProfile(), graphics: low }).graphics), 'low');
+  // Custom settings get the default shadows.
+  assert.equal(normalizeGraphics({ renderScale: 0.5 }).shadows, defaultGraphics().shadows);
 });
