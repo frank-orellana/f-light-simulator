@@ -257,7 +257,7 @@ Known issues, to deal with later:
       systems (goggles, VRx), controlling or watching a drone from the PC.
 
 ## Done
-- [x] Whoop 75 fitted to the user's Air75 II blackbox; Blender model like theirs (4 mm ducts);
+- [x] Whoop 75 fitted to the user's own whoop's blackbox; Blender model like theirs (4 mm ducts);
       FPV camera angle per aircraft, with the front ducts in view as on the real one.
 - [x] Translations
 - [x] Touch controls

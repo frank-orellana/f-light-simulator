@@ -177,7 +177,7 @@ They reuse the rigid body, contacts, world and mixer. Only the components differ
   - sport: horizon;
   - acro: rates only.
 
-  The Whoop 75 is fitted to a real Air75 II's blackbox (Betaflight, 800 Hz):
+  The Whoop 75 is fitted to a real 75 mm whoop's blackbox (Betaflight, 800 Hz):
   - Replaying the logged motor outputs and voltage through the drive model and matching the
     logged rpm and current gave kv 20500, 0.215 Ω, and prop coefficients 0.238 thrust and
     0.184 power. It hovers at 27 % output and 19 600 rpm on 34.5 g (weighed).
