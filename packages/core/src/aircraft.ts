@@ -259,8 +259,9 @@ export const AIRCRAFT: AircraftSpec[] = [
         quad: { size: 0.21, duct: 0, motor: [0.05, 0.05, 0.055], prop: [0.95, 0.12, 0.08] },
         span: 0.21, length: 0.2, chord: 0.2, wingY: 0,
         fuselage: [0.06, 0.06, 0.065], wing: [0.07, 0.07, 0.075], trim: [0.09, 0.085, 0.085],
-        // The FPV camera at the front of the pod, tilted up for flying fast; racers fly 25 to 40°.
-        cockpit: { eye: [0, 0.022, 0.059], width: 0.04, fpv: { tilt: 30 * Math.PI / 180, fov: 1.6 } },
+        // The FPV camera at the front of the pod, 5 mm over the props so the front ones show low
+        // in its view, tilted up for flying fast; racers fly 25 to 40°.
+        cockpit: { eye: [0, 0.027, 0.059], width: 0.04, fpv: { tilt: 30 * Math.PI / 180, fov: 1.6 } },
         onboard: { eye: [0, 0.25, -0.75], pitchDown: 0.3, fov: 1.6 },
         chase: { distance: 1.6, height: 0.45 },
         startView: 'cockpit',

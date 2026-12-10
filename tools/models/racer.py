@@ -127,8 +127,8 @@ for i, (x, z) in enumerate(MOTORS):
 # The pod: rounded sections from its tail to its nose, tallest over the camera.
 POD_LOW = PLATE_HIGH
 POD = [  # z, half width, top
-    (-0.048, 0.009, 0.012), (-0.04, 0.014, 0.022), (-0.025, 0.0175, 0.030), (-0.005, 0.019, 0.036),
-    (0.015, 0.0195, 0.040), (0.028, 0.019, 0.040), (0.034, 0.0175, 0.038),
+    (-0.048, 0.009, 0.012), (-0.04, 0.014, 0.022), (-0.025, 0.0175, 0.031), (-0.005, 0.019, 0.039),
+    (0.015, 0.0195, 0.045), (0.028, 0.019, 0.045), (0.034, 0.0175, 0.043),
 ]
 
 
@@ -144,13 +144,13 @@ def arch(z, w, top, p=3.0):
 
 pod = [loft([arch(*s) for s in POD])]
 # The hood round the camera: a cheek each side and a brow over it.
-CAM = (0, 0.022, 0.042)  # the camera's centre
+CAM = (0, 0.027, 0.042)  # the camera's centre: 5 mm over the props, so the front ones show low in its view
 CAM_SIZE = 0.019
 for sx in (-1, 1):
-    pod.append(box((sx * 0.0128, 0.024, 0.042), (0.003, 0.026, 0.016)))
-pod.append(box((0, 0.0375, 0.041), (0.0286, 0.003, 0.014)))
+    pod.append(box((sx * 0.0128, 0.029, 0.042), (0.003, 0.026, 0.016)))
+pod.append(box((0, 0.0425, 0.041), (0.0286, 0.003, 0.014)))
 join('outside_pod', pod, M['pod'])
-join('outside_mount', [box((0, POD_LOW + 0.003, 0.043), (0.02, 0.006, 0.014))], M['red'], smooth=False)
+join('outside_mount', [box((0, POD_LOW + 0.0055, 0.043), (0.02, 0.011, 0.014))], M['red'], smooth=False)
 
 # Built level, pivoting on its centre: the renderer tilts it to the player's camera angle.
 join('outside_camera', [box(CAM, (CAM_SIZE, CAM_SIZE, 0.016))], M['dark'], origin=CAM)
