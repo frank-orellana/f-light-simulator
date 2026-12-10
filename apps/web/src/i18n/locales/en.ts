@@ -110,6 +110,8 @@ export const en = {
     reset: 'Reset (button or switch)',
     view: 'Change view (button or switch)',
     fastForward: 'Fast forward: the next speed, 1×, 2× or 4× (button or switch)',
+    throttleHold: 'Throttle hold (helicopters): engine to idle, for autorotations',
+    governor: 'Rotor governor (helicopters): on or off',
   },
   assign: 'Assign',
   clear: 'Clear',

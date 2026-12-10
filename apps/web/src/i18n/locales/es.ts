@@ -111,6 +111,8 @@ export const es: Messages = {
     reset: 'Reiniciar (botón o interruptor)',
     view: 'Cambiar vista (botón o interruptor)',
     fastForward: 'Avance rápido: la velocidad siguiente, 1×, 2× o 4× (botón o interruptor)',
+    throttleHold: 'Corte de motor (helicópteros): motor al ralentí, para autorrotaciones',
+    governor: 'Gobernador del rotor (helicópteros): encendido o apagado',
   },
   assign: 'Asignar',
   clear: 'Quitar',

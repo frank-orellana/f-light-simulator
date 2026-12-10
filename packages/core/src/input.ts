@@ -75,6 +75,8 @@ export const AUX_CONTROLS = {
   reset: { kind: 'switch', positions: 2 }, // the game, not the aircraft: resets on each move to 1
   view: { kind: 'switch', positions: 2 }, // the game too: the next view on each move to 1
   fastForward: { kind: 'switch', positions: 2 }, // the game: the next speed (1×, 2×, 4×) on each move to 1
+  throttleHold: { kind: 'switch', positions: 2 }, // helicopter: 1 = engine to idle, motor off (autorotation)
+  governor: { kind: 'switch', positions: 2 }, // helicopter: 0 = governor off; unbound, the assist level decides
 } as const satisfies Record<string, { kind: 'lever' } | { kind: 'switch'; positions: number }>;
 export type AuxName = keyof typeof AUX_CONTROLS;
 export const AUX_NAMES = Object.keys(AUX_CONTROLS) as AuxName[];
