@@ -30,15 +30,26 @@ export interface QuadSpec {
   motor: MotorSpec;
   prop: PropSpec;
   battery: BatterySpec;
-  /** Fastest turn in acro and sport, °/s at full stick. Default 670 (Betaflight's). */
-  maxRate?: number;
+  /** The flight controller's rates in acro and sport, as it ships. Default Betaflight's. */
+  rates?: QuadRates;
 }
 
 /**
- * Stick to turn rate, °/s, as Betaflight's "actual" rates: centre sensitivity (°/s per unit of
- * stick near the centre), the rate at full stick, and expo, how much of the stick's travel
+ * One axis's rate, as Betaflight's "actual" rates: centre sensitivity (°/s per unit of stick
+ * near the centre), the rate at full stick (°/s), and expo, how much of the stick's travel
  * stays gentle (0..1).
  */
+export interface QuadRate { centre: number; max: number; expo: number }
+export type QuadRates = Record<'roll' | 'pitch' | 'yaw', QuadRate>;
+
+/** Betaflight's rates as it ships. */
+export const BETAFLIGHT_RATES: QuadRates = {
+  roll: { centre: 70, max: 670, expo: 0.54 },
+  pitch: { centre: 70, max: 670, expo: 0.54 },
+  yaw: { centre: 70, max: 670, expo: 0.54 },
+};
+
+/** Stick to turn rate, °/s, for one axis's rate. */
 export function stickRate(stick: number, centre: number, max: number, expo: number) {
   const a = Math.abs(stick);
   const curve = a * (a ** 5 * expo + a * (1 - expo)); // flat at the centre: its slope is centre
@@ -49,22 +60,20 @@ export function stickRate(stick: number, centre: number, max: number, expo: numb
 interface ModeTuning {
   /** Tilt at full stick in the levelled modes, rad; 0: never levels (acro). */
   angle: number;
-  /** Rates: centre and full stick, °/s, and expo. */
-  centre: number;
-  max: number;
-  expo: number;
+  /** The level's own rates on every axis; none: the quad's (the player's in its setup). */
+  rate?: QuadRate;
   /** Mixes in rates towards full stick (horizon). */
   horizon: boolean;
   /** Holds its height (throttle centred) and brakes when the sticks are let go. */
   hold: boolean;
 }
 
-const tuning = (level: AssistLevel, max: number): ModeTuning => ({
-  easy: { angle: 30 * DEG, centre: 60, max: 150, expo: 0.3, horizon: false, hold: true },
-  trainer: { angle: 55 * DEG, centre: 70, max: 300, expo: 0.4, horizon: false, hold: false },
-  sport: { angle: 55 * DEG, centre: 70, max, expo: 0.54, horizon: true, hold: false },
-  acro: { angle: 0, centre: 70, max, expo: 0.54, horizon: false, hold: false },
-})[level];
+const TUNING: Record<AssistLevel, ModeTuning> = {
+  easy: { angle: 30 * DEG, rate: { centre: 60, max: 150, expo: 0.3 }, horizon: false, hold: true },
+  trainer: { angle: 55 * DEG, rate: { centre: 70, max: 300, expo: 0.4 }, horizon: false, hold: false },
+  sport: { angle: 55 * DEG, horizon: true, hold: false },
+  acro: { angle: 0, horizon: false, hold: false },
+};
 
 /** Motor output with the throttle down, armed: Betaflight's idle, so the props keep turning. */
 const IDLE = 0.055;
@@ -82,6 +91,8 @@ export class Quadcopter implements FlightModel {
   /** The assist level the flight controller flies in (assist.ts). */
   assist: AssistLevel = 'trainer';
   readonly spec: QuadSpec;
+  /** Rates in acro and sport: the spec's, or the player's from the aircraft's setup. */
+  rates: QuadRates;
   /** Motor output at a hover, 0..1, and the most thrust of one motor (N): from the spec. */
   readonly hoverOutput: number;
   readonly maxThrust: number;
@@ -107,6 +118,7 @@ export class Quadcopter implements FlightModel {
 
   constructor(spec: QuadSpec) {
     this.spec = spec;
+    this.rates = spec.rates ?? BETAFLIGHT_RATES;
     const { mass, size, body } = spec;
     const a = size / 2 / Math.SQRT2; // each motor's distance along x and z
     // Front right, back right, back left, front left; diagonal pairs turn the same way.
@@ -215,7 +227,7 @@ export class Quadcopter implements FlightModel {
   /** The flight controller: sticks and the aircraft's attitude to four motor outputs. */
   private control(c: Controls, dt: number) {
     const s = this.state, out = this.outputs;
-    const mode = tuning(this.assist, this.spec.maxRate ?? 670);
+    const mode = TUNING[this.assist];
     // Armed by its switch; with none, by raising the throttle, until it is down on the ground.
     const sw = c.aux?.arm;
     if (sw !== undefined) this.armed = sw >= 0.5;
@@ -237,9 +249,12 @@ export class Quadcopter implements FlightModel {
     const pitch = Math.asin(Math.max(-1, Math.min(1, forward[1])));
 
     // Turn rates asked for, rad/s: roll right, pitch up, yaw right.
-    const rate = (stick: number) => stickRate(stick, mode.centre, mode.max, mode.expo) * DEG;
-    let wantRoll = rate(c.roll), wantPitch = rate(c.pitch);
-    const wantYaw = rate(c.yaw);
+    const rate = (stick: number, axis: keyof QuadRates) => {
+      const r = mode.rate ?? this.rates[axis];
+      return stickRate(stick, r.centre, r.max, r.expo) * DEG;
+    };
+    let wantRoll = rate(c.roll, 'roll'), wantPitch = rate(c.pitch, 'pitch');
+    const wantYaw = rate(c.yaw, 'yaw');
     if (mode.angle > 0) {
       let tiltRoll = c.roll * mode.angle, tiltPitch = c.pitch * mode.angle;
       if (mode.hold) {

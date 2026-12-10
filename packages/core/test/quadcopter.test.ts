@@ -58,7 +58,7 @@ test('trainer: full stick tilts it to 55°, then let go it levels', () => {
 test('acro: full stick rolls at its full rate; let go, it holds the attitude it is in', () => {
   const q = hovering('acro');
   run(q, { throttle: 0.35, roll: 1 }, 0.3);
-  assert.ok(Math.abs(-q.state.rates[2] * DEG - 670) < 120, `rate ${-q.state.rates[2] * DEG}`);
+  assert.ok(Math.abs(-q.state.rates[2] * DEG - 750) < 120, `rate ${-q.state.rates[2] * DEG}`);
   run(q, { throttle: 0.35, roll: 1 }, 0.1);
   run(q, { throttle: 0.35 }, 0.4);
   const held = attitude(q.state.orientation).roll;
@@ -145,4 +145,16 @@ test('a five-inch racer punches out fast, and flat out it goes as fast as the re
   run(f, { throttle: 0.75, pitch: -1 }, 8);
   const speed = Math.hypot(...f.state.velocity) * 3.6;
   assert.ok(speed > 90 && speed < 220 && !f.state.crashed, `${speed} km/h`);
+});
+
+test('acro: each axis turns at its own rate, and the rates can change in flight', () => {
+  const q = hovering('acro');
+  run(q, { throttle: 0.35, yaw: 1 }, 0.4);
+  assert.ok(Math.abs(q.state.rates[1] * DEG - 700) < 40, `yaw ${q.state.rates[1] * DEG}`);
+  q.rates = { ...q.rates, yaw: { centre: 70, max: 300, expo: 0 } };
+  run(q, { throttle: 0.35, yaw: 1 }, 0.4);
+  assert.ok(Math.abs(q.state.rates[1] * DEG - 300) < 20, `yaw ${q.state.rates[1] * DEG}`);
+  // Half stick: the curve keeps it well under half the full rate.
+  run(q, { throttle: 0.35, yaw: 0.5 }, 0.4);
+  assert.ok(q.state.rates[1] * DEG < 120, `half stick ${q.state.rates[1] * DEG}`);
 });
