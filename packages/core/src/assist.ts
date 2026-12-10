@@ -14,7 +14,8 @@ export const isAssistLevel = (v: unknown): v is AssistLevel => ASSIST_LEVELS.inc
 
 /**
  * The level a three-position flight mode switch picks, as on a real quad: trainer, sport,
- * acro. Unbound (undefined): the level chosen in the settings.
+ * acro; -1, a stepping button's extra stop, is easy. Unbound (undefined): the level chosen
+ * in the settings.
  */
 export const assistFromSwitch = (position: number | undefined, chosen: AssistLevel): AssistLevel =>
-  position === undefined ? chosen : (['trainer', 'sport', 'acro'] as const)[Math.min(2, Math.max(0, Math.round(position)))];
+  position === undefined ? chosen : ASSIST_LEVELS[Math.min(3, Math.max(0, Math.round(position) + 1))];

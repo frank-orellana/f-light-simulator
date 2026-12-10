@@ -109,6 +109,7 @@ test('it lands softly at a slow descent, and breaks when dropped hard', () => {
 test('a flight mode switch picks trainer, sport or acro; unbound, the chosen level', () => {
   assert.equal(assistFromSwitch(undefined, 'easy'), 'easy');
   assert.deepEqual([0, 1, 2].map((p) => assistFromSwitch(p, 'easy')), ['trainer', 'sport', 'acro']);
+  assert.equal(assistFromSwitch(-1, 'acro'), 'easy'); // a stepping button's extra stop
 });
 
 test('like the real one: throttle cut, it drops at once; sticks let go, it soon stops', () => {

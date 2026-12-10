@@ -6,6 +6,7 @@ import {
   AUX_CONTROLS, AUX_NAMES, CONTROL_NAMES, detectAux, readControls, updateRanges,
   type AuxName, type Binding, type Mapping, type Range, type SwitchSteps,
 } from '@f-light/core/input';
+import { assistFromSwitch } from '@f-light/core/assist';
 import { t } from '../i18n';
 import { raw } from './live';
 import { useAutoNext } from './useCalibration';
@@ -26,6 +27,7 @@ function shown(name: AuxName) {
   const v = values.value[name];
   if (v === undefined) return t.notAssigned;
   const spec = AUX_CONTROLS[name];
+  if (name === 'flightMode') return t.assists[assistFromSwitch(v, 'trainer')].name;
   return spec.kind === 'switch' ? t.switchPosition(v + 1, spec.positions) : t.graphics.percent(Math.round(v * 100));
 }
 
@@ -77,6 +79,13 @@ function toggleStep(name: AuxName) {
   const { step: _, ...rest } = b;
   emit('bind', name, b.step ? rest : { ...b, step: true });
 }
+/** A flight mode button's presses also stop at Easy. */
+function toggleEasy() {
+  const b = props.mapping.flightMode;
+  if (!b) return;
+  const { easy: _, ...rest } = b;
+  emit('bind', 'flightMode', b.easy ? rest : { ...b, easy: true });
+}
 function invert(name: AuxName) {
   const b = props.mapping[name];
   if (b) emit('bind', name, { ...b, sign: b.sign === 1 ? -1 : 1 });
@@ -105,6 +114,9 @@ function invert(name: AuxName) {
         <template v-if="mapping[name]">
           <label v-if="steppable(name)" class="step" :title="t.stepSwitchNote">
             <input type="checkbox" :checked="!!mapping[name]!.step" @change="toggleStep(name)"> {{ t.stepSwitch }}
+          </label>
+          <label v-if="name === 'flightMode' && mapping[name]!.step" class="step" :title="t.stepEasyNote">
+            <input type="checkbox" :checked="!!mapping[name]!.easy" @change="toggleEasy"> {{ t.stepEasy }}
           </label>
           <button @click="invert(name)">{{ t.invert }}</button>
           <button @click="emit('bind', name, undefined)">{{ t.clear }}</button>

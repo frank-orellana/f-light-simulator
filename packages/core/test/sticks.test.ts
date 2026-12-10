@@ -166,6 +166,10 @@ test('a switch on a button that steps moves on each press; without stepping it h
   assert.equal(mode(1), 0); // and round
   assert.equal(readControls([0, 1], { ...m, flightMode: y }, steps).aux!.flightMode, 2); // held, not stepping
   assert.equal(readControls([0, 0], { ...m, flightMode: y }, steps).aux!.flightMode, 0);
+  // With Easy in the rotation: Easy (-1), then trainer, sport, acro, and round.
+  const easy: SwitchSteps = {};
+  const withEasy = (pressed: number) => readControls([0, pressed], { ...m, flightMode: { ...y, step: true, easy: true } }, easy).aux!.flightMode;
+  assert.deepEqual([0, 1, 0, 1, 0, 1, 0, 1].map(withEasy), [-1, 0, 0, 1, 1, 2, 2, -1]);
 });
 
 test('keys and d-pads: part of the throw at a press, full after holding, centre at once on release', () => {

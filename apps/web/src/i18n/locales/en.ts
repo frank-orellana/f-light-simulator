@@ -122,6 +122,8 @@ export const en = {
   assignDone: 'Done',
   stepSwitch: 'Press steps',
   stepSwitchNote: 'For a button: each press moves the switch to its next position. Off: it reads where the input is, right for a radio\'s switches.',
+  stepEasy: 'Easy too',
+  stepEasyNote: 'Each press also stops at Easy, before Trainer, Sport and Acro.',
   switchPosition: (n: number, of: number) => `${n} of ${of}`,
   shareUsage: 'Share anonymous usage data',
   restartInPlace: 'After a crash, restart where it happened',

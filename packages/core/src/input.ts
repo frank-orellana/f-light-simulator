@@ -148,6 +148,9 @@ export interface Binding {
   /** A switch on a button: each press steps to the next position (and round), instead of
    *  holding a position only while pressed. */
   step?: boolean;
+  /** The flight mode switch on a stepping button: its presses also stop at Easy, before
+   *  Trainer (read as position -1). */
+  easy?: boolean;
 }
 
 /**
@@ -263,6 +266,7 @@ function copyBinding(b: Binding): Binding {
   if (b.opposite) out.opposite = copyBinding(b.opposite);
   if (b.hat) out.hat = b.hat;
   if (b.step) out.step = true;
+  if (b.easy) out.easy = true;
   return out;
 }
 
@@ -350,11 +354,12 @@ export function readControls(raw: number[], m: Mapping, steps?: SwitchSteps): Co
     if (!b) continue;
     const spec = AUX_CONTROLS[name];
     if (spec.kind === 'switch' && b.step && steps) {
+      const extra = name === 'flightMode' && b.easy ? 1 : 0; // Easy, before the first position
       const down = readThrottle(raw, b) > 0.5;
       const s = (steps[name] ??= { down, position: 0 });
-      if (down && !s.down) s.position = (s.position + 1) % spec.positions;
+      if (down && !s.down) s.position = (s.position + 1) % (spec.positions + extra);
       s.down = down;
-      aux[name] = s.position;
+      aux[name] = Math.min(s.position, spec.positions - 1 + extra) - extra;
     } else aux[name] = spec.kind === 'switch' ? readSwitch(raw, b, spec.positions) : readThrottle(raw, b);
   }
   return Object.keys(aux).length ? { ...sticks, aux } : sticks;
