@@ -5,12 +5,13 @@ import type { AirplaneLook, FlightSpec } from './aircraft.ts';
 import { ComponentAirplane } from './airplane.ts';
 import type { FlightModel } from './flightModel.ts';
 import { FULL_THROWS, type StickRate, type StickRates } from './input.ts';
-import { BETAFLIGHT_RATES, Quadcopter, type QuadRate, type QuadRates } from './quadcopter.ts';
+import { Quadcopter } from './quadcopter.ts';
+import { AXES, DEFAULT_RATES, normalizeRates, type QuadRates } from './rates.ts';
 
 export interface AircraftSetup {
   /** How far the FPV camera tilts up, degrees. Missing: the aircraft's own. */
   cameraTilt?: number;
-  /** A quad's rates in acro and sport. Missing: its own. */
+  /** A quad's rates in acro and sport (rates.ts), in the type the player picked. Missing: its own. */
   quadRates?: QuadRates;
   /** An airplane's dual rates and expo. Missing: full throw, no expo. */
   stickRates?: StickRates;
@@ -18,11 +19,8 @@ export interface AircraftSetup {
 
 /** Steepest FPV camera angle, degrees: racers fly up to about 50. */
 export const CAMERA_TILT_MAX = 60;
-/** Quad rates' limits, °/s: Betaflight's (its actual rates top out near 2000). */
-export const QUAD_CENTRE_MAX = 500, QUAD_RATE_MAX = 1800;
 /** The least dual rate, a share of the throw: below it a control hardly moves. */
 export const STICK_RATE_MIN = 0.1;
-export const AXES = ['roll', 'pitch', 'yaw'] as const;
 const DEG = Math.PI / 180;
 
 /** The FPV camera's angle this setup gives, degrees; undefined for aircraft without one. */
@@ -36,7 +34,7 @@ export function cameraTilt(look: AirplaneLook, setup?: AircraftSetup) {
 export function ratesOf(flight: FlightSpec, setup?: AircraftSetup):
   { model: 'quad'; rates: QuadRates } | { model: 'airplane'; rates: StickRates } {
   return flight.model === 'quad'
-    ? { model: 'quad', rates: setup?.quadRates ?? flight.spec.rates ?? BETAFLIGHT_RATES }
+    ? { model: 'quad', rates: setup?.quadRates ?? flight.spec.rates ?? DEFAULT_RATES }
     : { model: 'airplane', rates: setup?.stickRates ?? FULL_THROWS };
 }
 
@@ -49,7 +47,7 @@ export function withSetup(look: AirplaneLook, setup?: AircraftSetup): AirplaneLo
 
 /** Puts the setup's rates into a flight model, flying or not. */
 export function applySetup(model: FlightModel, setup?: AircraftSetup) {
-  if (model instanceof Quadcopter) model.rates = setup?.quadRates ?? model.spec.rates ?? BETAFLIGHT_RATES;
+  if (model instanceof Quadcopter) model.rates = setup?.quadRates ?? model.spec.rates ?? DEFAULT_RATES;
   else if (model instanceof ComponentAirplane) model.stickRates = setup?.stickRates ?? FULL_THROWS;
 }
 
@@ -68,10 +66,6 @@ function axes<T>(saved: unknown, check: (r: Record<string, unknown>) => T | unde
   }
   return out as Record<typeof AXES[number], T>;
 }
-const quadRate = ({ centre, max, expo }: Record<string, unknown>): QuadRate | undefined =>
-  isNumber(centre) && isNumber(max) && isNumber(expo)
-    ? { centre: clamp(centre, 0, QUAD_CENTRE_MAX), max: clamp(max, 0, QUAD_RATE_MAX), expo: clamp(expo, 0, 1) }
-    : undefined;
 const stickRate = ({ rate, expo }: Record<string, unknown>): StickRate | undefined =>
   isNumber(rate) && isNumber(expo) ? { rate: clamp(rate, STICK_RATE_MIN, 1), expo: clamp(expo, 0, 1) } : undefined;
 
@@ -84,7 +78,7 @@ export function normalizeSetups(saved: unknown): Record<string, AircraftSetup> {
     const { cameraTilt: tilt, quadRates, stickRates } = s as Record<string, unknown>;
     const setup: AircraftSetup = {};
     if (isNumber(tilt)) setup.cameraTilt = clamp(tilt, 0, CAMERA_TILT_MAX);
-    const quad = axes(quadRates, quadRate);
+    const quad = normalizeRates(quadRates);
     if (quad) setup.quadRates = quad;
     const stick = axes(stickRates, stickRate);
     if (stick) setup.stickRates = stick;

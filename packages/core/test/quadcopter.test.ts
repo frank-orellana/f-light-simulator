@@ -4,7 +4,8 @@ import { RACER, WHOOP } from '../src/aircraft.ts';
 import { assistFromSwitch } from '../src/assist.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { attitude } from '../src/instruments.ts';
-import { Quadcopter, stickRate } from '../src/quadcopter.ts';
+import { Quadcopter } from '../src/quadcopter.ts';
+import { rateAt } from '../src/rates.ts';
 import { FLAT_WORLD } from '../src/world.ts';
 
 const run = (q: Quadcopter, c: Partial<Controls>, seconds: number) => {
@@ -27,10 +28,11 @@ test('a whoop hovers at about a third of its throttle, and outclimbs its weight 
 });
 
 test('stick to rate: gentle near the centre, the full rate at full stick', () => {
-  assert.equal(stickRate(0, 70, 670, 0.54), 0);
-  assert.ok(Math.abs(stickRate(1, 70, 670, 0.54) - 670) < 1e-9);
-  assert.equal(stickRate(-0.5, 70, 670, 0.54), -stickRate(0.5, 70, 670, 0.54));
-  assert.ok(stickRate(0.1, 70, 670, 0.54) < 0.1 * 670 / 2);
+  const stickRate = (x: number) => rateAt('actual', { rcRate: 70, rate: 670, expo: 0.54 }, x);
+  assert.equal(stickRate(0), 0);
+  assert.ok(Math.abs(stickRate(1) - 670) < 1e-9);
+  assert.equal(stickRate(-0.5), -stickRate(0.5));
+  assert.ok(stickRate(0.1) < 0.1 * 670 / 2);
 });
 
 test('throttle down on the ground: disarmed, props still; raised, it lifts off', () => {
@@ -151,7 +153,7 @@ test('acro: each axis turns at its own rate, and the rates can change in flight'
   const q = hovering('acro');
   run(q, { throttle: 0.35, yaw: 1 }, 0.4);
   assert.ok(Math.abs(q.state.rates[1] * DEG - 700) < 40, `yaw ${q.state.rates[1] * DEG}`);
-  q.rates = { ...q.rates, yaw: { centre: 70, max: 300, expo: 0 } };
+  q.rates = { ...q.rates, yaw: { rcRate: 70, rate: 300, expo: 0 } };
   run(q, { throttle: 0.35, yaw: 1 }, 0.4);
   assert.ok(Math.abs(q.state.rates[1] * DEG - 300) < 20, `yaw ${q.state.rates[1] * DEG}`);
   // Half stick: the curve keeps it well under half the full rate.

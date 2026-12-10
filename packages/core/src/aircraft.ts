@@ -80,11 +80,12 @@ export const WHOOP: QuadSpec = {
   // Each motor's model sees the pack alone: four times its resistance makes it sag as it
   // does for all four together.
   battery: { cells: 1, resistance: 0.12 },
-  // Its blackbox: Betaflight's actual rates as it ships on the Air75 II.
+  // Its blackbox: Betaflight's Actual rates as it ships on the Air75 II.
   rates: {
-    roll: { centre: 70, max: 750, expo: 0.1 },
-    pitch: { centre: 70, max: 750, expo: 0.1 },
-    yaw: { centre: 70, max: 700, expo: 0.05 },
+    type: 'actual',
+    roll: { rcRate: 70, rate: 750, expo: 0.1 },
+    pitch: { rcRate: 70, rate: 750, expo: 0.1 },
+    yaw: { rcRate: 70, rate: 700, expo: 0.05 },
   },
 };
 

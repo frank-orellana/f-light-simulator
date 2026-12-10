@@ -4,11 +4,11 @@
 import { computed, ref, watch } from 'vue';
 import type { AircraftSpec } from '@f-light/core/aircraft';
 import { shapeStick, type StickRates } from '@f-light/core/input';
-import { stickRate, type QuadRates } from '@f-light/core/quadcopter';
 import {
-  AXES, CAMERA_TILT_MAX, QUAD_CENTRE_MAX, QUAD_RATE_MAX, STICK_RATE_MIN, cameraTilt, ratesOf,
-  type AircraftSetup,
-} from '@f-light/core/setup';
+  AXES, RATE_FIELDS, RATES_TYPES, centreAndMax, convertRates, rateAt, tidyAxis,
+  type AxisRates, type QuadRates, type RatesType,
+} from '@f-light/core/rates';
+import { CAMERA_TILT_MAX, STICK_RATE_MIN, cameraTilt, ratesOf, type AircraftSetup } from '@f-light/core/setup';
 import { t } from '../i18n';
 
 const props = defineProps<{ aircraft: AircraftSpec; setup: AircraftSetup }>();
@@ -30,12 +30,48 @@ type Axis = typeof AXES[number];
 const COLOURS: Record<Axis, string> = { roll: '#6cf', pitch: '#fc6', yaw: '#c9f' };
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 const input = (e: Event) => Number((e.target as HTMLInputElement).value);
-function setQuad(axis: Axis, key: 'centre' | 'max' | 'expo', e: Event) {
+const FIELDS = ['rcRate', 'rate', 'expo'] as const;
+/**
+ * A quad's rates in another type: converted, unless the player has just come from it without
+ * changing anything, when their own numbers come back exactly.
+ */
+const unchanged = ref<Partial<Record<RatesType, QuadRates>>>({});
+const converted = ref<{ from: RatesType; full: number; within: number } | null>(null);
+watch(() => props.aircraft.id, () => { unchanged.value = {}; converted.value = null; });
+function setType(e: Event) {
+  const to = (e.target as HTMLSelectElement).value as RatesType;
+  const r = rates.value;
+  if (r?.model !== 'quad' || r.rates.type === to) return;
+  unchanged.value = { ...unchanged.value, [r.rates.type]: r.rates };
+  const back = unchanged.value[to];
+  const quadRates = back ?? convertRates(r.rates, to);
+  // How far the new curve is from the old: at full stick, and anywhere.
+  let full = 0, within = 0;
+  for (const axis of AXES) {
+    for (let i = 0; i <= 20; i++) {
+      const off = Math.abs(rateAt(to, quadRates[axis], i / 20) - rateAt(r.rates.type, r.rates[axis], i / 20));
+      within = Math.max(within, off);
+      if (i === 20) full = Math.max(full, off);
+    }
+  }
+  converted.value = back ? null : { from: r.rates.type, full: Math.ceil(full), within: Math.ceil(within) };
+  emit('change', { ...props.setup, quadRates });
+}
+function setQuad(axis: Axis, key: keyof AxisRates, e: Event) {
   const value = input(e);
   if (rates.value?.model !== 'quad' || !Number.isFinite(value)) return;
-  const high = { centre: QUAD_CENTRE_MAX, max: QUAD_RATE_MAX, expo: 1 }[key];
-  const quadRates: QuadRates = { ...rates.value.rates, [axis]: { ...rates.value.rates[axis], [key]: clamp(value, 0, high) } };
+  const { type } = rates.value.rates;
+  const quadRates: QuadRates = { ...rates.value.rates, [axis]: tidyAxis(type, { ...rates.value.rates[axis], [key]: value }) };
+  // Changed: the numbers kept for the other types no longer match these.
+  unchanged.value = {};
+  converted.value = null;
   emit('change', { ...props.setup, quadRates });
+}
+/** What the configurator shows beside the numbers: centre sensitivity and full-stick rate, °/s. */
+function range(axis: Axis) {
+  if (rates.value?.model !== 'quad') return '';
+  const { centre, max } = centreAndMax(rates.value.rates.type, rates.value.rates[axis]);
+  return t.rateRangeValue(Math.round(centre), Math.round(max));
 }
 /** Airplane rates are shown as percentages. */
 function setStick(axis: Axis, key: 'rate' | 'expo', e: Event) {
@@ -54,7 +90,7 @@ const curves = computed(() => {
   const r = rates.value;
   if (!r) return [];
   const out = (axis: Axis, x: number) => r.model === 'quad'
-    ? stickRate(x, r.rates[axis].centre, r.rates[axis].max, r.rates[axis].expo)
+    ? rateAt(r.rates.type, r.rates[axis], x)
     : shapeStick(x, r.rates[axis]);
   const top = r.model === 'quad' ? Math.max(100, ...AXES.map((a) => out(a, 1))) : 1;
   return AXES.map((axis) => ({
@@ -87,9 +123,19 @@ const curves = computed(() => {
 
       <template v-if="rates">
         <h2>{{ t.setupRates }}</h2>
+        <label v-if="rates.model === 'quad'" class="type">
+          <span>{{ t.ratesType }}</span>
+          <select :value="rates.rates.type" @change="setType">
+            <option v-for="type in RATES_TYPES" :key="type" :value="type">{{ t.ratesTypes[type] }}</option>
+          </select>
+        </label>
         <table class="rates">
           <thead v-if="rates.model === 'quad'">
-            <tr><th /><th>{{ t.rateCentre }}</th><th>{{ t.rateMax }}</th><th>{{ t.rateExpo }}</th></tr>
+            <tr>
+              <th />
+              <th v-for="(label, i) in t.rateFields[rates.rates.type]" :key="i">{{ label }}</th>
+              <th>{{ t.rateRange }}</th>
+            </tr>
           </thead>
           <thead v-else>
             <tr><th /><th>{{ t.rateThrow }}</th><th>{{ t.rateExpo }} %</th></tr>
@@ -98,24 +144,14 @@ const curves = computed(() => {
             <tr v-for="axis in AXES" :key="axis">
               <th scope="row"><span class="dot" :style="{ background: COLOURS[axis] }" />{{ axisName(axis) }}</th>
               <template v-if="rates.model === 'quad'">
-                <td>
+                <td v-for="(key, i) in FIELDS" :key="key">
                   <input
-                    type="number" min="0" :max="QUAD_CENTRE_MAX" step="5" :value="rates.rates[axis].centre"
-                    :aria-label="`${axisName(axis)} ${t.rateCentre}`" @change="setQuad(axis, 'centre', $event)"
+                    type="number" :min="RATE_FIELDS[rates.rates.type][key].min" :max="RATE_FIELDS[rates.rates.type][key].max"
+                    :step="RATE_FIELDS[rates.rates.type][key].step" :value="rates.rates[axis][key]"
+                    :aria-label="`${axisName(axis)} ${t.rateFields[rates.rates.type][i]}`" @change="setQuad(axis, key, $event)"
                   >
                 </td>
-                <td>
-                  <input
-                    type="number" min="0" :max="QUAD_RATE_MAX" step="10" :value="rates.rates[axis].max"
-                    :aria-label="`${axisName(axis)} ${t.rateMax}`" @change="setQuad(axis, 'max', $event)"
-                  >
-                </td>
-                <td>
-                  <input
-                    type="number" min="0" max="1" step="0.01" :value="rates.rates[axis].expo"
-                    :aria-label="`${axisName(axis)} ${t.rateExpo}`" @change="setQuad(axis, 'expo', $event)"
-                  >
-                </td>
+                <td class="range">{{ range(axis) }}</td>
               </template>
               <template v-else>
                 <td>
@@ -138,10 +174,11 @@ const curves = computed(() => {
           <rect x="0" y="0" :width="W" :height="H" />
           <polyline v-for="c in curves" :key="c.axis" :points="c.points" :stroke="COLOURS[c.axis]" />
         </svg>
+        <p v-if="converted" class="explain converted" role="status">{{ t.ratesConverted(t.ratesTypes[converted.from], converted.full, converted.within) }}</p>
         <p class="explain">{{ rates.model === 'quad' ? t.quadRatesNote : t.planeRatesNote }}</p>
       </template>
 
-      <button class="defaults" :disabled="!Object.keys(setup).length" @click="emit('change', {})">
+      <button class="defaults" :disabled="!Object.keys(setup).length" @click="unchanged = {}; converted = null; emit('change', {})">
         {{ t.setupDefaults }}
       </button>
     </div>
@@ -177,6 +214,13 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   width: 100%; box-sizing: border-box; min-height: 32px; padding: 0 6px; border-radius: 6px;
   border: 1px solid #fff3; background: #1d2530; color: inherit; font: inherit; font-variant-numeric: tabular-nums;
 }
+.type { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.type select {
+  min-height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid #fff3;
+  background: #1d2530; color: inherit; font: inherit;
+}
+.range { color: #9ab; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.converted { color: #fc6; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 .curve { display: block; width: 100%; height: auto; margin-top: 8px; }
 .curve rect { fill: #ffffff08; stroke: #fff2; }
