@@ -41,9 +41,10 @@ export interface AirplaneLook {
   onboard: { eye: Vec3; pitchDown: number; fov: number };
   /**
    * A quadcopter, drawn as its frame, ducts and props instead of the airplane's boxes: motor
-   * to motor across the diagonal and the ducts' diameter, m.
+   * to motor across the diagonal and the ducts' diameter, m, and the motor bells' colour.
+   * The fuselage colour is its board, the wing's its ducts, the trim its canopy.
    */
-  quad?: { size: number; duct: number };
+  quad?: { size: number; duct: number; motor: Vec3 };
   /** Wing struts from the fuselage to the wing (strut-braced high wings). */
   struts?: boolean;
   /** Chase camera: how far behind and how high above the aircraft. */
@@ -216,9 +217,10 @@ export const AIRCRAFT: AircraftSpec[] = [
     flight: {
       model: 'quad', spec: WHOOP,
       look: {
-        quad: { size: 0.075, duct: 0.048 },
+        // Pale aqua ducts, teal motor bells and a frosted canopy, like the user's own.
+        quad: { size: 0.075, duct: 0.048, motor: [0.08, 0.5, 0.58] },
         span: 0.1, length: 0.1, chord: 0.1, wingY: 0,
-        fuselage: [0.12, 0.12, 0.13], wing: [0.95, 0.45, 0.1], trim: [0.2, 0.2, 0.22],
+        fuselage: [0.05, 0.07, 0.06], wing: [0.5, 0.82, 0.84], trim: [0.86, 0.93, 0.92],
         // The FPV camera at the front of the canopy, tilted up for flying forward fast.
         cockpit: { eye: [0, 0.012, 0.02], width: 0.03, fpv: { tilt: 20 * Math.PI / 180, fov: 1.6 } },
         onboard: { eye: [0, 0.12, -0.35], pitchDown: 0.3, fov: 1.6 },

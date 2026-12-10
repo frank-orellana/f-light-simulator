@@ -25,7 +25,7 @@ import { createSun } from './sun';
 import { createWorldTerrain } from './worldTerrain';
 import { createRadioScreen } from './radioScreen';
 import { buildCabin, type Cabin } from './cabin';
-import { moveParts, PROP_DISC, type MovingModel } from './movingParts';
+import { BLUR_RPM, moveParts, PROP_DISC, type MovingModel } from './movingParts';
 
 export { VIEWS, nextView, type View } from './cameras';
 
@@ -179,7 +179,7 @@ export function startRenderer(
     const wing = paint('wing', ...look.wing);
     const trim = paint('trim', ...look.trim);
     if (look.quad) {
-      buildQuad(look.quad, body, wing, trim);
+      buildQuad(look.quad, look.cockpit.fpv?.tilt ?? 0, body, wing, trim);
       shadowCasters = undefined;
       return;
     }
@@ -198,31 +198,106 @@ export function startRenderer(
   }
 
   /**
-   * A quadcopter: its frame and battery, a canopy with the camera, and at each corner a duct
-   * round a prop, drawn as a faint disc (it spins far too fast to see). No cockpit: the
-   * cockpit view is its FPV camera.
+   * A quadcopter, like a whoop: a board on a small frame with the battery under it, a frosted
+   * canopy arching over it holding the camera and the antenna, a few LEDs, and at each corner
+   * a duct (a ring with lips, on spokes) round a motor and a three-blade prop. Spinning, the
+   * blades give way to a faint disc. No cockpit: the cockpit view is its FPV camera, which
+   * sees the ducts but not the canopy it sits in.
    */
-  function buildQuad({ size, duct }: { size: number; duct: number }, frameColour: StandardMaterial, ductColour: StandardMaterial, canopyColour: StandardMaterial) {
+  function buildQuad(
+    { size, duct, motor }: { size: number; duct: number; motor: Vec3 }, tilt: number,
+    board: StandardMaterial, ductColour: StandardMaterial, canopyColour: StandardMaterial,
+  ) {
     const a = size / 2 / Math.SQRT2;
-    box('frame', [2 * a, 0.004, 2 * a], [0, -0.006, 0], frameColour, plane);
-    box('battery', [0.016, 0.008, 0.045], [0, -0.012, -0.004], frameColour, plane);
-    box('canopy', [0.024, 0.016, 0.034], [0, 0.004, 0.004], canopyColour, plane);
-    box('camera', [0.012, 0.012, 0.008], [0, 0.006, 0.024], dark, plane);
-    for (const [x, z] of [[a, a], [a, -a], [-a, -a], [-a, a]]) {
-      const ring = MeshBuilder.CreateCylinder('duct', {
-        diameter: duct, height: 0.016, tessellation: 24, cap: Mesh.NO_CAP, sideOrientation: Mesh.DOUBLESIDE,
-      }, scene);
-      ring.position.set(x, -0.002, z);
-      ring.material = ductColour;
-      ring.parent = plane;
-      const disc = MeshBuilder.CreateDisc(PROP_DISC, { radius: duct / 2 - 0.002, tessellation: 24, sideOrientation: Mesh.DOUBLESIDE }, scene);
-      disc.rotation.x = Math.PI / 2; // facing up
-      disc.position.set(x, 0, z);
-      disc.material = propBlur;
-      disc.parent = plane;
+    const outside: Mesh[] = [];
+    const part = <M extends Mesh>(mesh: M, material: StandardMaterial, at: Vec3, parent: TransformNode = plane) => {
+      mesh.material = material;
+      mesh.position.set(...at);
+      mesh.parent = parent;
+      return mesh;
+    };
+    const bell = paint('motor', ...motor);
+    // The ducts are seen from inside too: lit on both faces, not dark.
+    ductColour.unfreeze(); ductColour.twoSidedLighting = true; ductColour.freeze();
+    const clear = paint('propBlade', 0.88, 0.9, 0.86);
+    clear.unfreeze(); clear.alpha = 0.6; clear.freeze();
+    const glow = (name: string, r: number, g: number, b: number) => {
+      const m = paint(name, r, g, b);
+      m.unfreeze(); m.emissiveColor = new Color3(r, g, b); m.disableLighting = true; m.freeze();
+      return m;
+    };
+
+    // Frame, board and battery.
+    box('frame', [0.034, 0.003, 0.034], [0, -0.007, 0], ductColour, plane);
+    box('board', [0.026, 0.0025, 0.026], [0, -0.004, 0], board, plane);
+    box('battery', [0.017, 0.009, 0.042], [0, -0.0135, -0.003], dark, plane);
+    // The canopy: side rails along the board and two arches over it; the camera at the front.
+    for (const x of [-0.011, 0.011]) box('canopy', [0.003, 0.006, 0.032], [x, -0.0005, 0.001], canopyColour, plane);
+    for (const [z, h] of [[0.015, 0.015], [-0.007, 0.012]] as const) {
+      const path = Array.from({ length: 13 }, (_, i) => {
+        const u = Math.PI * i / 12;
+        return new Vector3(0.011 * Math.cos(u), 0.0025 + h * Math.sin(u), z);
+      });
+      outside.push(part(MeshBuilder.CreateTube('canopy', { path, radius: 0.0012, tessellation: 8 }, scene), canopyColour, [0, 0, 0]));
     }
+    const camera = new TransformNode('fpvCamera', scene);
+    camera.parent = plane;
+    camera.position.set(0, 0.008, 0.015);
+    camera.rotation.x = -tilt; // tilted up
+    outside.push(part(MeshBuilder.CreateBox('camera', { width: 0.012, height: 0.012, depth: 0.009 }, scene), dark, [0, 0, 0], camera));
+    const lens = part(MeshBuilder.CreateCylinder('lens', { diameter: 0.009, height: 0.006, tessellation: 16 }, scene), dark, [0, 0, 0.0065], camera);
+    lens.rotation.x = Math.PI / 2;
+    outside.push(lens);
+    outside.push(part(MeshBuilder.CreateCylinder('antenna', { diameter: 0.0035, height: 0.024, tessellation: 8 }, scene), dark, [0, 0.014, 0.001]));
+    part(MeshBuilder.CreateBox('led', { size: 0.0025 }, scene), glow('ledGreen', 0.25, 1, 0.45), [0.009, -0.002, 0.011]);
+    part(MeshBuilder.CreateBox('led', { size: 0.0025 }, scene), glow('ledBlue', 0.2, 0.5, 1), [0.002, -0.002, -0.004]);
+    part(MeshBuilder.CreateBox('led', { size: 0.0025 }, scene), glow('ledRed', 1, 0.15, 0.1), [-0.012, -0.002, 0.008]);
+    for (const mesh of outside) mesh.layerMask = EXTERIOR_LAYER;
+
+    // Ducts, motors and props.
+    const blades: TransformNode[] = [], discs: Mesh[] = [];
+    const r = duct / 2;
+    for (const [x, z] of [[a, a], [a, -a], [-a, -a], [-a, a]]) {
+      part(MeshBuilder.CreateCylinder('duct', {
+        diameter: duct, height: 0.008, tessellation: 32, cap: Mesh.NO_CAP, sideOrientation: Mesh.DOUBLESIDE,
+      }, scene), ductColour, [x, -0.002, z]);
+      for (const y of [0.002, -0.006]) part(MeshBuilder.CreateTorus('ductLip', { diameter: duct, thickness: 0.0025, tessellation: 32 }, scene), ductColour, [x, y, z]);
+      // Spokes from the rim's bottom to the motor's mount.
+      for (let k = 0; k < 5; k++) {
+        const u = 2 * Math.PI * k / 5 + Math.atan2(-x, -z);
+        const spoke = part(MeshBuilder.CreateBox('spoke', { width: 0.002, height: 0.0018, depth: r }, scene), ductColour,
+          [x + Math.sin(u) * r / 2, -0.006, z + Math.cos(u) * r / 2]);
+        spoke.rotation.y = u;
+      }
+      part(MeshBuilder.CreateCylinder('motor', { diameter: 0.009, height: 0.008, tessellation: 16 }, scene), bell, [x, -0.003, z]);
+      const prop = new TransformNode('prop', scene);
+      prop.parent = plane;
+      prop.position.set(x, 0.0025, z);
+      part(MeshBuilder.CreateCylinder('hub', { diameter: 0.0045, height: 0.004, tessellation: 12 }, scene), clear, [0, 0, 0], prop);
+      for (let k = 0; k < 3; k++) {
+        const arm = new TransformNode('blade', scene);
+        arm.parent = prop;
+        arm.rotation.y = 2 * Math.PI * k / 3;
+        const blade = part(MeshBuilder.CreateBox('blade', { width: r - 0.004, height: 0.0008, depth: 0.0065 }, scene), clear, [(r - 0.002) / 2 + 0.001, 0, 0], arm);
+        blade.rotation.x = 0.35; // its pitch
+      }
+      blades.push(prop);
+      const disc = part(MeshBuilder.CreateDisc(PROP_DISC, { radius: r - 0.0015, tessellation: 32, sideOrientation: Mesh.DOUBLESIDE }, scene), propBlur, [x, 0.0025, z]);
+      disc.rotation.x = Math.PI / 2; // facing up
+      discs.push(disc);
+    }
+    moving = {
+      update(state) {
+        const blur = (state.power?.rpm ?? 0) > BLUR_RPM;
+        for (const b of blades) b.setEnabled(!blur);
+        for (const d of discs) d.setEnabled(blur);
+      },
+      dispose() {
+        for (const b of blades) b.dispose();
+      },
+    };
   }
-  const propBlur = paint('propBlur', 0.1, 0.1, 0.1);
+  const propBlur = paint('propBlur', 0.6, 0.62, 0.6);
   propBlur.unfreeze();
   propBlur.alpha = 0.25;
   propBlur.freeze();

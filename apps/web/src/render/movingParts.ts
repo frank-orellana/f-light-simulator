@@ -12,7 +12,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { AircraftState, MovingParts } from '@f-light/core/flightModel';
 
 /** Above this the blades would strobe at 60 frames a second: the disc is shown instead. */
-const BLUR_RPM = 300;
+export const BLUR_RPM = 300;
 /** The disc's mesh name: it casts no shadow (a turning prop's is a faint blur). */
 export const PROP_DISC = 'propDisc';
 
