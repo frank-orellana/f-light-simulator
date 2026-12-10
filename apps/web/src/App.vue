@@ -72,7 +72,10 @@ const laterFor = reactive(new Set<string>()); // controllers whose calibration p
 const loaded = ref(false);
 const flying = ref(false); // false while the start screen is up
 const hasFlown = ref(false); // the start screen can then be closed to resume that flight
+const firstVisit = ref(false); // never played: the start menu opens on the modes
 const graphicsFailed = ref(false);
+/** The start menu covers the whole screen: the 3D view is not drawn under it. */
+const startMenuUp = computed(() => loaded.value && !flying.value && !editingLayout.value);
 
 const { pad, config: padConfig, mapping, name: padName, source: padSource } = useGamepad(profile);
 watch(() => pad.value?.id, () => { calibrating.value = false; }); // that controller went away
@@ -382,7 +385,9 @@ function startRendering() {
     () => radioScreen.value);
   if (look) renderer.setAircraft(look);
   renderer.setMap(session.map);
+  renderer.setDrawing(!startMenuUp.value);
 }
+watch(startMenuUp, (up) => renderer?.setDrawing(!up));
 
 /** From the settings screen: the player chose, so the game no longer changes the preset. */
 const changeGraphics = (graphics: GraphicsSettings) => applyGraphics({ ...graphics, autoPreset: false });
@@ -444,6 +449,7 @@ onMounted(async () => {
   session.assist = isAssistLevel(assist) ? assist : DEFAULT_ASSIST;
   // First visit: graphics to suit the device, until measured (see checkFrameRate).
   const g = profile.value.graphics;
+  firstVisit.value = !profile.value.updatedAt;
   if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true);
   loaded.value = true;
   zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value, zoomBy, zoomDone);
@@ -484,8 +490,8 @@ onErrorCaptured((_err, instance) => {
     @open="settingsTab = 'controls'; settingsOpen = true"
   />
 
-  <StartMenu v-if="loaded && !flying && !editingLayout" :initial="profile.flight"
-    :closable="hasFlown" :switch-bound="!!mapping?.flightMode"
+  <StartMenu v-if="startMenuUp" :initial="profile.flight"
+    :closable="hasFlown" :first-visit="firstVisit" :switch-bound="!!mapping?.flightMode"
     :switch-level="status.assistBySwitch ? status.assist : undefined" @fly="fly" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
   />
 

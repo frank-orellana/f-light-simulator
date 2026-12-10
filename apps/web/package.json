@@ -11,6 +11,8 @@
     "@babylonjs/core": "^9.38.1",
     "@babylonjs/loaders": "^9.38.1",
     "@f-light/core": "workspace:*",
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
     "simple-i18n-ts": "^0.1.1",
     "vue": "^3.5.47"
   },

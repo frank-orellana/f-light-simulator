@@ -1,49 +1,74 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import '@fontsource/barlow/400.css';
+import '@fontsource/barlow/600.css';
+import '@fontsource/barlow-condensed/700.css';
 import {
-  AIRCRAFT, AIRCRAFT_CATEGORIES, AVAILABLE_MODES, FLIGHT_MODES, findAircraft, isFlyable,
+  AIRCRAFT_CATEGORIES, AVAILABLE_MODES, FLIGHT_MODES, findAircraft, isFlyable,
   type AircraftCategory, type AircraftSpec, type FlightMode,
 } from '@f-light/core/aircraft';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { findMap, MAPS, type MapId } from '@f-light/core/maps';
+import { aircraftIn, backFrom, canFly, firstAircraft, startScreen, stepAircraft, type MenuScreen } from '@f-light/core/menu';
 import { hasSetup } from '@f-light/core/setup';
 import { t } from '../i18n';
+import AircraftPreview from './AircraftPreview.vue';
+import { MAP_ART, SKY } from './mapArt';
 
 export interface FlightChoice { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel }
 
-/** closable: opened during a flight, which close returns to unchanged. */
 /**
- * switchBound: the controller has a flight mode switch, which can pick another level in
- * flight; switchLevel: the level it picked, flown now instead of the one chosen here.
+ * closable: opened during a flight, which close returns to unchanged. firstVisit: never
+ * played, so the menu opens on the modes. switchBound: the controller has a flight mode
+ * switch, which can pick another level in flight; switchLevel: the level it picked, flown
+ * now instead of the one chosen here.
  */
-const props = defineProps<{ initial: FlightChoice; closable: boolean; switchBound?: boolean; switchLevel?: AssistLevel }>();
+const props = defineProps<{
+  initial: FlightChoice; closable: boolean; firstVisit?: boolean; switchBound?: boolean; switchLevel?: AssistLevel;
+}>();
 /** change: each pick, kept even if the menu is closed without flying; configure: open an aircraft's setup. */
 const emit = defineEmits<{
   fly: [choice: FlightChoice]; change: [choice: FlightChoice]; configure: [aircraft: string]; settings: []; close: [];
 }>();
 
-const category = ref<AircraftCategory>(findAircraft(props.initial.aircraft)?.category ?? 'airplane');
-const aircraft = ref<string | null>(props.initial.aircraft);
+const screen = ref<MenuScreen>(startScreen(!!props.firstVisit, props.closable));
+const aircraft = ref(findAircraft(props.initial.aircraft) ?? firstAircraft('airplane')!);
 const mode = ref<FlightMode>(props.initial.mode);
-const map = ref(findMap(props.initial.map).id);
+const map = ref(findMap(props.initial.map).id as MapId);
 const assist = ref<AssistLevel>(isAssistLevel(props.initial.assist) ? props.initial.assist : DEFAULT_ASSIST);
-const place = (id: string) => t.maps[id as MapId];
-
-const inCategory = computed(() => AIRCRAFT.filter((a) => a.category === category.value));
-const selected = computed(() => (aircraft.value ? findAircraft(aircraft.value) : undefined));
-const canFly = computed(() =>
-  !!selected.value && isFlyable(selected.value) && AVAILABLE_MODES.includes(mode.value));
 
 const text = (a: AircraftSpec) => t.aircraft[a.id as keyof typeof t.aircraft];
-const configurable = computed(() => !!selected.value?.flight && hasSetup(selected.value.flight.look));
+const place = (id: string) => t.maps[id as MapId];
+const art = (id: string) => MAP_ART[id as MapId];
+const inType = computed(() => aircraftIn(aircraft.value.category));
+const soon = computed(() => !isFlyable(aircraft.value));
+const flyable = computed(() => canFly(aircraft.value.id, mode.value));
+const configurable = computed(() => !!aircraft.value.flight && hasSetup(aircraft.value.flight.look));
+const title = computed(() => ({ mode: t.title, select: t.flightTitle, maps: t.chooseMap })[screen.value]);
+const back = computed(() => backFrom(screen.value));
+const credits = computed(() => [...new Set(MAPS.flatMap((m) => [
+  m.imageryCredit && t.imageryCredit(m.imageryCredit), m.terrainCredit && t.terrainCredit(m.terrainCredit),
+]).filter((c): c is string => !!c))]);
+const summary = computed(() => (soon.value
+  ? t.comingSoon(text(aircraft.value).name)
+  : t.readyAt(text(aircraft.value).name, place(map.value).name)));
 
-function pickCategory(c: AircraftCategory) {
-  category.value = c;
-  if (selected.value?.category !== c) aircraft.value = inCategory.value.find(isFlyable)?.id ?? null;
+function pickType(c: AircraftCategory) {
+  if (aircraft.value.category !== c) aircraft.value = firstAircraft(c)!;
 }
-const changed = () => {
-  if (aircraft.value) emit('change', { aircraft: aircraft.value, mode: mode.value, map: map.value, assist: assist.value });
-};
+const step = (n: number) => { aircraft.value = stepAircraft(aircraft.value.id, n)!; };
+function pickMode(m: FlightMode) {
+  mode.value = m;
+  screen.value = 'select';
+}
+function pickMap(id: string) {
+  map.value = id as MapId;
+  screen.value = 'select';
+}
+
+const choice = (): FlightChoice => ({ aircraft: aircraft.value.id, mode: mode.value, map: map.value, assist: assist.value });
+/** Only flyable aircraft are remembered: a coming-soon one couldn't be flown next time either. */
+const changed = () => { if (!soon.value) emit('change', choice()); };
 watch([aircraft, mode, map, assist], changed);
 /** A level tapped: also the one already chosen, to take it back from the switch. */
 function pickLevel(a: AssistLevel) {
@@ -51,132 +76,222 @@ function pickLevel(a: AssistLevel) {
   else assist.value = a;
 }
 function fly() {
-  if (canFly.value && aircraft.value) emit('fly', { aircraft: aircraft.value, mode: mode.value, map: map.value, assist: assist.value });
+  if (flyable.value) emit('fly', choice());
+}
+
+// A swipe across the aircraft's name steps to the next or previous one.
+let swipeFrom: number | undefined;
+function swipeEnd(e: PointerEvent) {
+  const d = e.clientX - (swipeFrom ?? e.clientX);
+  swipeFrom = undefined;
+  if (Math.abs(d) > 40) step(d < 0 ? 1 : -1);
 }
 </script>
 
 <template>
   <div class="start">
-    <div class="sheet">
-      <header>
-        <h1>{{ t.title }}</h1>
-        <div class="actions">
-          <button class="settings" @click="emit('settings')">{{ t.settings }}</button>
-          <button v-if="closable" class="close" :aria-label="t.close" :title="t.close" @click="emit('close')">✕</button>
-        </div>
-      </header>
+    <header class="wide">
+      <button v-if="back" class="icon" :aria-label="t.back" :title="t.back" @click="screen = back">‹</button>
+      <h1>{{ title }}</h1>
+      <span v-if="screen !== 'mode'" class="mode">{{ t.modes[mode].name }}</span>
+      <button class="text" @click="emit('settings')">{{ t.settings }}</button>
+      <button v-if="closable" class="icon" :aria-label="t.close" :title="t.close" @click="emit('close')">×</button>
+    </header>
 
-      <h2>{{ t.mapLabel }}</h2>
-      <div class="cards" role="group" :aria-label="t.mapLabel">
-        <button
-          v-for="m in MAPS" :key="m.id" class="card" :aria-pressed="m.id === map" @click="map = m.id"
-        >
-          <span class="name">{{ place(m.id).name }}</span>
-          <span class="desc">{{ place(m.id).description }}</span>
-        </button>
-      </div>
-      <p v-if="findMap(map).imageryCredit" class="credit">{{ t.imageryCredit(findMap(map).imageryCredit!) }}</p>
-      <p v-if="findMap(map).terrainCredit" class="credit">{{ t.terrainCredit(findMap(map).terrainCredit!) }}</p>
-
-      <h2>{{ t.aircraftType }}</h2>
-      <div class="tabs" role="group" :aria-label="t.aircraftType">
-        <button
-          v-for="c in AIRCRAFT_CATEGORIES" :key="c" :aria-pressed="c === category"
-          @click="pickCategory(c)"
-        >{{ t.categories[c] }}</button>
-      </div>
-
-      <h2>{{ t.aircraftLabel }}</h2>
-      <div class="cards" role="group" :aria-label="t.aircraftLabel">
-        <button
-          v-for="a in inCategory" :key="a.id" class="card" :disabled="!isFlyable(a)"
-          :aria-pressed="a.id === aircraft" @click="aircraft = a.id"
-        >
-          <span class="name">{{ text(a).name }}</span>
-          <span v-if="!isFlyable(a)" class="badge">{{ t.soon }}</span>
-          <span class="desc">{{ text(a).description }}</span>
-          <span class="specs">{{ t.specs(a.span.toFixed(2), a.mass.toFixed(a.mass < 0.1 ? 3 : 1)) }}</span>
-        </button>
-      </div>
-      <button v-if="configurable && selected" class="configure" @click="emit('configure', selected.id)">
-        {{ t.setupOpen(text(selected).name) }}
+    <div v-if="screen === 'mode'" class="modes wide" role="group" :aria-label="t.flightMode">
+      <button
+        v-for="(m, i) in FLIGHT_MODES" :key="m" :disabled="!AVAILABLE_MODES.includes(m)"
+        :aria-pressed="m === mode" @click="pickMode(m)"
+      >
+        <span class="number">{{ i + 1 }}</span>
+        <span class="name">{{ t.modes[m].name }}</span>
+        <span class="desc">{{ t.modes[m].description }}</span>
+        <span v-if="!AVAILABLE_MODES.includes(m)" class="soon">{{ t.soon }}</span>
       </button>
+    </div>
 
-      <h2>{{ t.assistLabel }}</h2>
-      <div class="cards modes" role="group" :aria-label="t.assistLabel">
-        <button
-          v-for="a in ASSIST_LEVELS" :key="a" class="card" :aria-pressed="a === assist" @click="pickLevel(a)"
-        >
-          <span class="name">{{ t.assists[a].name }}</span>
-          <span v-if="a === switchLevel" class="badge switch">{{ t.assistSwitchBadge }}</span>
-          <span class="desc">{{ t.assists[a].description }}</span>
-        </button>
+    <template v-else-if="screen === 'select'">
+      <div class="split wide">
+        <section class="pane" :aria-label="t.aircraftLabel">
+          <div class="chips" role="group" :aria-label="t.aircraftType">
+            <button
+              v-for="c in AIRCRAFT_CATEGORIES" :key="c" :aria-pressed="c === aircraft.category" @click="pickType(c)"
+            >{{ t.categories[c] }}</button>
+          </div>
+          <AircraftPreview :aircraft="aircraft" :name="text(aircraft).name" />
+          <div class="picker" @pointerdown="swipeFrom = $event.clientX" @pointerup="swipeEnd">
+            <button class="icon" :aria-label="t.previousAircraft" :title="t.previousAircraft" @click="step(-1)">‹</button>
+            <div class="about">
+              <h2>{{ text(aircraft).name }}</h2>
+              <div class="desc">{{ text(aircraft).description }}</div>
+              <div class="dots" aria-hidden="true">
+                <span v-for="a in inType" :key="a.id" :class="{ on: a === aircraft }" />
+              </div>
+            </div>
+            <button class="icon" :aria-label="t.nextAircraft" :title="t.nextAircraft" @click="step(1)">›</button>
+          </div>
+          <div class="stats">
+            <span><span class="label">{{ t.span }}</span> <b>{{ t.metres(aircraft.span.toFixed(2)) }}</b></span>
+            <span>
+              <span class="label">{{ t.weight }}</span> <b>{{ t.kilograms(aircraft.mass.toFixed(aircraft.mass < 0.1 ? 3 : 1)) }}</b>
+            </span>
+          </div>
+          <button v-if="configurable" class="text configure" @click="emit('configure', aircraft.id)">
+            {{ t.setupOpen(text(aircraft).name) }}
+          </button>
+        </section>
+
+        <section class="pane settings" :aria-label="t.flightSettings">
+          <div class="thumb">
+            <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <rect width="160" height="90" :fill="SKY" />
+              <path :d="art(map).far" :fill="art(map).farColour" />
+              <path :d="art(map).near" :fill="art(map).nearColour" />
+              <path :d="art(map).feature" :fill="art(map).featureColour" />
+            </svg>
+            <div class="caption">
+              <div class="about"><h3>{{ place(map).name }}</h3><div class="desc">{{ place(map).description }}</div></div>
+              <button class="text" @click="screen = 'maps'">{{ t.changeMap }}</button>
+            </div>
+          </div>
+          <h3 class="label">{{ t.assistLabel }}</h3>
+          <div class="chips assists" role="group" :aria-label="t.assistLabel">
+            <button v-for="a in ASSIST_LEVELS" :key="a" :aria-pressed="a === assist" @click="pickLevel(a)">
+              {{ t.assists[a].name }}<span v-if="a === switchLevel" class="badge">{{ t.assistSwitchBadge }}</span>
+            </button>
+          </div>
+          <p>{{ t.assists[assist].description }}</p>
+          <p v-if="switchBound" class="note">{{ t.assistSwitchNote }}</p>
+        </section>
       </div>
-      <p v-if="switchBound" class="note">{{ t.assistSwitchNote }}</p>
-
-      <h2>{{ t.flightMode }}</h2>
-      <div class="cards modes" role="group" :aria-label="t.flightMode">
-        <button
-          v-for="m in FLIGHT_MODES" :key="m" class="card" :disabled="!AVAILABLE_MODES.includes(m)"
-          :aria-pressed="m === mode" @click="mode = m"
-        >
-          <span class="name">{{ t.modes[m].name }}</span>
-          <span v-if="!AVAILABLE_MODES.includes(m)" class="badge">{{ t.soon }}</span>
-          <span class="desc">{{ t.modes[m].description }}</span>
-        </button>
+      <div class="bar wide">
+        <span role="status">{{ summary }}</span>
+        <button class="fly" :disabled="!flyable" @click="fly">{{ t.fly }}</button>
       </div>
+    </template>
 
-      <button class="fly" :disabled="!canFly" @click="fly">{{ t.fly }}</button>
+    <div v-else class="maps wide" role="group" :aria-label="t.mapLabel">
+      <button v-for="m in MAPS" :key="m.id" :aria-pressed="m.id === map" @click="pickMap(m.id)">
+        <svg viewBox="0 0 160 90" aria-hidden="true">
+          <rect width="160" height="90" :fill="SKY" />
+          <path :d="art(m.id).far" :fill="art(m.id).farColour" />
+          <path :d="art(m.id).near" :fill="art(m.id).nearColour" />
+          <path :d="art(m.id).feature" :fill="art(m.id).featureColour" />
+        </svg>
+        <span class="caption"><b>{{ place(m.id).name }}</b><span class="desc">{{ place(m.id).description }}</span></span>
+      </button>
+      <p class="credits"><template v-for="c in credits" :key="c">{{ c }}<br></template></p>
     </div>
   </div>
 </template>
 
 <style scoped>
+/* Container queries: the layout follows the menu's own shape (portrait, short landscape). */
 .start {
-  position: fixed; inset: 0; z-index: 5; display: flex; overflow: auto;
-  /* Centred by auto margins: unlike place-items: center, a sheet taller than the screen
-     still scrolls to its top (landscape phones). */
-  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
-  background: linear-gradient(#0b1a2ecc, #0b1a2e99);
+  position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; container-type: size;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: #0d141c; color: #eef3f7; font: 15px/1.4 Barlow, system-ui, sans-serif;
 }
-.sheet {
-  margin: auto; width: min(640px, 100%); color: #fff; font: 14px/1.4 system-ui, sans-serif;
-  padding: 18px 20px; border-radius: 14px; background: #141a22e6; box-shadow: 0 12px 40px #000a;
-  box-sizing: border-box;
+.wide { width: 100%; max-width: 1600px; margin-inline: auto; box-sizing: border-box; }
+h1, h2, h3, .number, .name, .fly, .maps b {
+  margin: 0; font-family: 'Barlow Condensed', Barlow, system-ui, sans-serif; font-weight: 700;
 }
-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
-h1 { margin: 0; font-size: 22px; }
-.actions { display: flex; gap: 6px; }
-.close { width: 36px; height: 36px; border-radius: 8px; border: 0; background: #ffffff14; font-size: 16px; }
-.settings { min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #fff3; background: #ffffff14; }
-h2 { margin: 16px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #9ab; }
-button { font: inherit; color: inherit; cursor: pointer; }
-button:disabled { cursor: not-allowed; opacity: 0.45; }
-.tabs { display: flex; gap: 6px; }
-.tabs button {
-  flex: 1; min-height: 38px; border-radius: 8px; border: 1px solid #fff3; background: #ffffff0d;
+button {
+  font: inherit; color: inherit; cursor: pointer; min-height: 44px;
+  border: 1px solid #2c3d4e; background: #17222e; border-radius: 10px;
 }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
-.card {
-  position: relative; display: flex; flex-direction: column; gap: 4px; text-align: left;
-  padding: 10px 12px; border-radius: 10px; border: 1px solid #fff3; background: #ffffff0d;
+button:disabled { opacity: 0.45; cursor: default; }
+.icon { width: 44px; font-size: 22px; flex: none; }
+.text { padding: 0 14px; font-weight: 600; }
+.desc { font-size: 13px; color: #a9bac9; }
+.label { color: #a9bac9; }
+p { margin: 0; font-size: 14px; }
+.note { font-size: 13px; color: #6fd0ff; }
+
+header {
+  display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 8px 16px; border-bottom: 1px solid #223140;
 }
-[aria-pressed='true'] { border-color: #6cf; background: #6cf2; box-shadow: inset 0 0 0 1px #6cf; }
-.name { font-weight: 600; }
-.desc { color: #ccd; font-size: 13px; }
-.specs { color: #9ab; font-size: 12px; }
-.credit { margin: 6px 0 0; color: #9ab; font-size: 11px; }
-.note { margin: 6px 0 0; color: #6cf; font-size: 12px; }
-.configure {
-  margin-top: 8px; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #fff3; background: #ffffff14;
+h1 { flex: 1; min-width: 0; font-size: 24px; }
+.mode {
+  padding: 5px 10px; border-radius: 99px; white-space: nowrap;
+  background: #ff8a3d; color: #1a0d02; font-size: 13px; font-weight: 600;
 }
-.badge.switch { background: #6cf3; color: #6cf; }
-.badge {
-  position: absolute; top: 8px; right: 8px; padding: 1px 6px; border-radius: 6px;
-  font-size: 11px; background: #fff2;
+
+.modes {
+  flex: 1; min-height: 0; overflow: auto; padding: 24px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px;
 }
-.fly {
-  display: block; width: 100%; margin-top: 18px; min-height: 44px; border-radius: 10px;
-  border: 0; background: #2a8cff; font-weight: 700; font-size: 16px;
+.modes button {
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 6px;
+  padding: 20px; text-align: left;
+}
+.number { font-size: 56px; color: #ff8a3d; }
+.modes .name { font-size: 30px; }
+.modes .desc { font-size: 15px; }
+.soon { font-size: 13px; font-weight: 600; }
+
+.split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.pane {
+  min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; box-sizing: border-box;
+}
+.settings { background: #111b25; }
+.chips { display: flex; gap: 8px; }
+.chips button { flex: 1; font-weight: 600; }
+.assists { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.chips [aria-pressed='true'] { background: #eef3f7; color: #0d141c; }
+.badge { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #6fd0ff33; color: #2a8cc0; font-size: 11px; }
+.picker { display: flex; align-items: center; gap: 8px; touch-action: pan-y; user-select: none; }
+.about { flex: 1; min-width: 0; }
+.picker .about { text-align: center; }
+h2 { font-size: 28px; }
+.dots { display: flex; justify-content: center; gap: 6px; margin-top: 6px; }
+.dots span { width: 6px; height: 6px; border-radius: 3px; background: #3a4d60; }
+.dots .on { width: 20px; background: #ff8a3d; }
+.stats { display: flex; justify-content: center; gap: 24px; font-size: 14px; }
+.configure { align-self: center; }
+
+.thumb { position: relative; flex: 1 0 150px; border-radius: 14px; overflow: hidden; }
+.thumb svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.thumb .caption {
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; background: #080d13d1;
+}
+.thumb h3 { font-size: 22px; }
+.thumb .desc { color: #c3d0db; }
+h3.label { font-size: 17px; }
+
+.bar {
+  display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding: 10px 16px; border-top: 1px solid #223140;
+}
+.bar [role='status'] { flex: 1; font-size: 14px; color: #a9bac9; }
+.fly { min-height: 52px; padding: 0 40px; border-color: #ff8a3d; background: #ff8a3d; color: #1a0d02; font-size: 24px; }
+
+.maps {
+  flex: 1; min-height: 0; overflow: auto; padding: 16px; align-content: start;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px;
+}
+.maps button { padding: 0; overflow: hidden; text-align: left; border: 3px solid #2c3d4e; }
+.maps [aria-pressed='true'] { border-color: #ff8a3d; }
+.maps svg { display: block; width: 100%; }
+.maps .caption { display: block; padding: 10px 12px; }
+.maps b { display: block; font-size: 22px; }
+.credits { grid-column: 1 / -1; font-size: 12px; line-height: 1.5; color: #a9bac9; }
+
+@container (orientation: portrait) {
+  .split { display: block; overflow: auto; }
+  .pane { overflow: visible; }
+  .stage { flex: none; height: 250px; }
+  .thumb { flex: none; height: 180px; }
+  .assists { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .modes { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(130px, 1fr); gap: 12px; padding: 16px; }
+}
+@container (orientation: landscape) and (max-height: 500px) {
+  header { min-height: 48px; padding-block: 2px; }
+  .bar { padding-block: 4px; }
+  .fly { min-height: 44px; }
+  .pane { padding: 8px; gap: 6px; }
+  .stage { flex: 1 0 110px; }
+  .thumb { flex: 1 0 120px; }
+  .assists { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>

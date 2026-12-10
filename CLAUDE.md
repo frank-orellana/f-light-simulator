@@ -16,4 +16,4 @@ See docs/ARCHITECTURE.md.
 - Never hard-code a gamepad layout.
 
 ## Open
-- Next: JSBSim adapter (check LGPL-2.1 obligations), rates/expo/dead zone, switches.
+See docs/TODO.md for open items and next steps.

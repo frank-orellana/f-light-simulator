@@ -1,0 +1,165 @@
+// The start menu's aircraft on a turntable: its 3D model, framed whole whatever its size (a
+// 10 cm whoop or an 11 m tourer), turned by dragging. Its own small engine and scene, drawn
+// only when something changes. Later the same turntable can stand in a VR menu.
+import { Engine } from '@babylonjs/core/Engines/engine';
+import { EngineStore } from '@babylonjs/core/Engines/engineStore';
+import { OverrideMatrixFunctions } from '@babylonjs/core/Materials/floatingOriginMatrixOverrides';
+import { Scene } from '@babylonjs/core/scene';
+import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
+import type { AircraftSpec } from '@f-light/core/aircraft';
+
+registerBuiltInLoaders();
+
+export interface Preview {
+  show(aircraft: AircraftSpec): void;
+  /** Turns the view: yaw round the aircraft and pitch up or down, rad. */
+  turn(yaw: number, pitch: number): void;
+  resize(): void;
+  dispose(): void;
+}
+
+/** The view starts from ahead and to the left, a little above. */
+const START = { alpha: -2.2, beta: 1.15 };
+const PITCH = { min: 0.25, max: 1.75 };
+/** Room round the aircraft, as a share of the view. */
+const MARGIN = 1.15;
+
+export function createPreview(canvas: HTMLCanvasElement): Preview {
+  const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false }, true);
+  const scene = new Scene(engine);
+  scene.clearColor = new Color4(0, 0, 0, 0); // the stage's gradient shows through
+  scene.skipPointerMovePicking = true;
+  const camera = new ArcRotateCamera('preview', START.alpha, START.beta, 1, Vector3.Zero(), scene);
+  camera.fov = 0.6;
+  const sky = new HemisphericLight('sky', Vector3.Up(), scene);
+  sky.intensity = 0.7;
+  sky.groundColor = new Color3(0.35, 0.4, 0.45);
+  const sun = new DirectionalLight('sun', new Vector3(-0.4, -1, 0.6), scene);
+  sun.intensity = 0.8;
+
+  const holder = new TransformNode('aircraft', scene);
+  let radius = 1;
+  let shown = 0;
+  let dirty = true;
+  engine.runRenderLoop(() => {
+    if (!dirty) return;
+    dirty = false;
+    scene.render();
+  });
+
+  const paint = (r: number, g: number, b: number, alpha = 1) => {
+    const m = new StandardMaterial('paint', scene);
+    m.diffuseColor = new Color3(r, g, b);
+    m.specularColor = Color3.Black();
+    m.alpha = alpha;
+    return m;
+  };
+  const box = (size: [number, number, number], at: [number, number, number], material: StandardMaterial) => {
+    const mesh = MeshBuilder.CreateBox('box', { width: size[0], height: size[1], depth: size[2] }, scene);
+    mesh.position.set(...at);
+    mesh.material = material;
+    mesh.parent = holder;
+  };
+
+  /** Simple shapes from the catalogue: aircraft with no model yet, or none at all (coming soon). */
+  function placeholder(a: AircraftSpec) {
+    const look = a.flight?.look;
+    const s = a.span;
+    const body = look ? paint(...look.fuselage) : paint(0.55, 0.6, 0.65);
+    const wing = look ? paint(...look.wing) : paint(0.75, 0.78, 0.8);
+    if (a.category === 'drone') {
+      const arm = s / 2;
+      box([s * 0.25, s * 0.08, s * 0.4], [0, 0, 0], body);
+      for (const [x, z] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) {
+        const disc = MeshBuilder.CreateDisc('prop', { radius: s * 0.22, sideOrientation: Mesh.DOUBLESIDE }, scene);
+        disc.rotation.x = Math.PI / 2;
+        disc.position.set((x * arm) / Math.SQRT2, s * 0.05, (z * arm) / Math.SQRT2);
+        disc.material = paint(0.8, 0.85, 0.9, 0.35);
+        disc.parent = holder;
+        box([s * 0.04, s * 0.03, arm * 1.1], [(x * arm) / 2 / Math.SQRT2, 0, (z * arm) / 2 / Math.SQRT2], body);
+      }
+    } else if (a.category === 'helicopter') {
+      box([s * 0.25, s * 0.3, s * 0.5], [0, 0, 0], body);
+      box([s * 0.06, s * 0.06, s * 0.6], [0, s * 0.05, -s * 0.5], body);
+      const rotor = MeshBuilder.CreateDisc('rotor', { radius: s / 2, sideOrientation: Mesh.DOUBLESIDE }, scene);
+      rotor.rotation.x = Math.PI / 2;
+      rotor.position.y = s * 0.25;
+      rotor.material = paint(0.8, 0.85, 0.9, 0.3);
+      rotor.parent = holder;
+    } else {
+      const l = look?.length ?? s * 0.7;
+      const chord = look?.chord ?? s * 0.17;
+      box([l * 0.13, l * 0.13, l], [0, 0, 0], body);
+      box([s, chord * 0.12, chord], [0, look?.wingY ?? l * 0.08, 0.08 * l], wing);
+      box([s * 0.36, chord * 0.08, chord * 0.6], [0, 0.02 * l, -0.46 * l], wing);
+      box([chord * 0.08, l * 0.2, chord * 0.6], [0, 0.12 * l, -0.46 * l], wing);
+    }
+  }
+
+  /** Points the camera at the aircraft's middle, far enough back to see all of it. */
+  function frame() {
+    const { min, max } = holder.getHierarchyBoundingVectors(true);
+    camera.target = min.add(max).scale(0.5);
+    radius = Math.max(max.subtract(min).length() / 2, 0.01);
+    fit();
+  }
+  function fit() {
+    const aspect = engine.getAspectRatio(camera);
+    // The narrower of the two: the vertical field of view on a wide stage, else the horizontal.
+    const half = Math.min(camera.fov / 2, Math.atan(Math.tan(camera.fov / 2) * aspect));
+    camera.radius = (radius * MARGIN) / Math.sin(half);
+    camera.minZ = camera.radius / 100;
+    camera.maxZ = camera.radius * 10;
+    dirty = true;
+  }
+
+  function clear() {
+    for (const child of holder.getChildren()) child.dispose(false, true);
+  }
+
+  return {
+    show(aircraft) {
+      const load = ++shown;
+      clear();
+      camera.alpha = START.alpha;
+      camera.beta = START.beta;
+      placeholder(aircraft);
+      frame();
+      const model = aircraft.flight?.look.model;
+      if (!model) return;
+      LoadAssetContainerAsync(`models/${model}.glb`, scene).then((container) => {
+        if (load !== shown) return container.dispose(); // another aircraft was picked meanwhile
+        clear();
+        container.addAllToScene();
+        for (const node of container.rootNodes) node.parent = holder;
+        frame();
+      }, (e: unknown) => console.warn(`model ${model}:`, e)); // the shapes stay
+    },
+    turn(yaw, pitch) {
+      camera.alpha -= yaw;
+      camera.beta = Math.min(PITCH.max, Math.max(PITCH.min, camera.beta - pitch));
+      dirty = true;
+    },
+    resize() {
+      engine.resize();
+      fit();
+    },
+    dispose() {
+      engine.dispose();
+      // Babylon (9.38) puts back its floating-origin matrix functions, shared by the whole page,
+      // when the last scene of *an* engine goes: this one's. The game's scene still draws
+      // relative to its camera, so they go back in while any such scene is left.
+      if (EngineStore.Instances.some((e) => e.scenes.some((s) => s.floatingOriginMode))) OverrideMatrixFunctions();
+    },
+  };
+}

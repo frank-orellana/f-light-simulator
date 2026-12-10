@@ -98,6 +98,8 @@ Known issues, to deal with later:
       module, no ban on reverse engineering in our terms; not on consoles).
 - [ ] Rates, expo and dead zone per control; for quads, rates per assist level in the settings
       (fixed per level today, Betaflight's defaults in acro).
+- [ ] Switches: bind and use controller switches for `Controls.aux` functions (flight mode,
+      flaps, gear, arm, etc.).
 - [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
       profile): the FPV camera angle is the first. Next: the FPV camera's field of view (now a
       per-view setting in Settings > Graphics; per camera would fit real lenses), the quad's
@@ -191,6 +193,7 @@ Known issues, to deal with later:
       models are in; measure each with the `performance` reports.
 
 ## Screen and settings
+- [ ] Hide unreleased features (modes, aircraft, maps) in release builds; show them in dev.
 - [ ] Fine-tune camera views per aircraft; check portrait and landscape.
 - [ ] Graphics presets: add shadows, view distance and texture quality as they arrive.
 - [ ] OSD: opacity per element (one slider for all today).

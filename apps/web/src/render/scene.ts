@@ -68,6 +68,8 @@ export interface Renderer {
   cost(): FrameCost;
   /** For performance reports: the GPU's name and the pixels drawn. */
   info(): { gpu: string; width: number; height: number };
+  /** Off while a full-screen menu hides the view: frames then only read the controls. */
+  setDrawing(on: boolean): void;
   stop(): void;
 }
 
@@ -323,6 +325,8 @@ export function startRenderer(
   const cost: FrameCost = { cpu: 0, draws: 0, triangles: 0 };
 
   let lastFrame = performance.now();
+  let drawing = true;
+  let warm = false; // drawn until its shaders are built, so flying does not start with a stall
   engine.runRenderLoop(() => {
     const graphics = getGraphics();
     const now = performance.now();
@@ -344,6 +348,7 @@ export function startRenderer(
     }
 
     const state = onFrame(dt);
+    if (!drawing && warm) return;
     const { position, orientation } = state;
 
     plane.position.set(...position);
@@ -359,6 +364,7 @@ export function startRenderer(
     moving?.update(state);
     radio.update(getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
     scene.render();
+    warm ||= scene.isReady();
     cost.cpu = performance.now() - now;
     cost.draws = counters.drawCallsCounter.current;
     cost.triangles = scene.getActiveIndices() / 3;
@@ -387,12 +393,21 @@ export function startRenderer(
   const resize = () => engine.resize();
   window.addEventListener('resize', resize);
   return {
-    setAircraft,
-    setMap,
+    setAircraft(look) {
+      warm = false; // its shaders
+      setAircraft(look);
+    },
+    setMap(map) {
+      warm = false; // its scenery's shaders
+      setMap(map);
+    },
     screenPoint,
     cost: () => cost,
     info: () => ({ gpu: engine.getGlInfo().renderer, width: engine.getRenderWidth(), height: engine.getRenderHeight() }),
     fieldOfView: (view, changeDegrees) => fieldOfView(current, view, changeDegrees) * (180 / Math.PI),
+    setDrawing(on) {
+      drawing = on;
+    },
     stop() {
       window.removeEventListener('resize', resize);
       engine.dispose();
