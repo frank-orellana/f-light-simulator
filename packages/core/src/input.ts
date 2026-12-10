@@ -93,6 +93,21 @@ export interface Controls {
 /** Sticks centred, throttle off. */
 export const NEUTRAL: Readonly<Controls> = Object.freeze({ roll: 0, pitch: 0, yaw: 0, throttle: 0 });
 
+/**
+ * A radio's dual rate and expo on one stick: the share of the control's throw full stick
+ * gives (0..1), and how much of the stick's travel stays gentle near the centre (0..1).
+ */
+export interface StickRate { rate: number; expo: number }
+export type StickRates = Record<'roll' | 'pitch' | 'yaw', StickRate>;
+/** Full throw and no expo: the sticks as they are. */
+export const FULL_THROWS: StickRates = {
+  roll: { rate: 1, expo: 0 }, pitch: { rate: 1, expo: 0 }, yaw: { rate: 1, expo: 0 },
+};
+
+/** A stick through its rate and expo, as a radio's: expo bends it to a cubic near the centre. */
+export const shapeStick = (stick: number, r: StickRate) =>
+  r.rate * (r.expo * stick ** 3 + (1 - r.expo) * stick);
+
 const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
 
 /**

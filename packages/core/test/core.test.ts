@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NEUTRAL, detectBinding, isCentred, readCentred, readControls, readThrottle, updateRanges } from '../src/input.ts';
+import { FULL_THROWS, NEUTRAL, detectBinding, isCentred, readCentred, readControls, readThrottle, shapeStick, updateRanges } from '../src/input.ts';
 import { stallWarning, type FlightModel } from '../src/flightModel.ts';
 import { ComponentAirplane } from '../src/airplane.ts';
 import { rotate } from '../src/math.ts';
@@ -284,4 +284,16 @@ test('moving parts follow the controls, and the prop turns with power', () => {
   assert.ok(p.elevator < 0, 'nose up: elevator up');
   assert.ok(p.rudder < 0, 'nose right: trailing edge right');
   assert.ok(p.prop !== 0 && Math.abs(p.prop) < 2 * Math.PI);
+});
+
+test('dual rates and expo, as a radio: less throw at full stick, gentler near the centre', () => {
+  assert.equal(shapeStick(1, { rate: 0.6, expo: 0.3 }), 0.6);
+  assert.equal(shapeStick(-0.5, { rate: 1, expo: 0 }), -0.5);
+  assert.ok(shapeStick(0.2, { rate: 1, expo: 0.5 }) < 0.11);
+  const full = new ComponentAirplane(CADET), low = new ComponentAirplane(CADET);
+  low.stickRates = { ...FULL_THROWS, roll: { rate: 0.5, expo: 0 } };
+  run(full, { roll: 1 }, 0.1);
+  run(low, { roll: 1 }, 0.1);
+  assert.ok(Math.abs(low.state.parts!.aileronLeft - full.state.parts!.aileronLeft / 2) < 1e-9, 'half the aileron');
+  assert.equal(low.state.parts!.elevator, full.state.parts!.elevator);
 });

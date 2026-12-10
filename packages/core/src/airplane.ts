@@ -8,7 +8,7 @@ import {
   contactForces, contactResult, suspension, tricycleContacts, type Contact, type Suspension,
 } from './contacts.ts';
 import { movingParts, parkedState, type AircraftState, type FlightModel } from './flightModel.ts';
-import type { Controls } from './input.ts';
+import { FULL_THROWS, shapeStick, type Controls, type StickRates } from './input.ts';
 import {
   addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3,
 } from './math.ts';
@@ -195,6 +195,9 @@ export class ComponentAirplane implements FlightModel {
   readonly airspeed = vec3();
   /** The assist level (assist.ts); acro, the sticks as they are, unless the session sets one. */
   assist: AssistLevel = 'acro';
+  /** The radio's dual rates and expo on the sticks (the player's, from the aircraft's setup). */
+  stickRates: StickRates = FULL_THROWS;
+  private readonly shaped: Controls = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
   private readonly stabiliser: Stabiliser;
 
   constructor(spec: AirplaneSpec) {
@@ -256,7 +259,15 @@ export class ComponentAirplane implements FlightModel {
     const air = world.air(s.position, 0);
     setVec(airVelocity, s.velocity[0] - air.wind[0], s.velocity[1] - air.wind[1], s.velocity[2] - air.wind[2]);
     const vb = unrotateInto(this.airspeed, q, airVelocity);
-    const c = this.stabiliser.apply(this.assist, sticks, s, vb, dt);
+    // The radio's rates and expo come first, as on a real one: the receiver's gyro (the
+    // stabiliser) sees the sticks as shaped.
+    const shaped = this.shaped, r = this.stickRates;
+    shaped.roll = shapeStick(sticks.roll, r.roll);
+    shaped.pitch = shapeStick(sticks.pitch, r.pitch);
+    shaped.yaw = shapeStick(sticks.yaw, r.yaw);
+    shaped.throttle = sticks.throttle;
+    shaped.aux = sticks.aux;
+    const c = this.stabiliser.apply(this.assist, shaped, s, vb, dt);
     setVec(force, 0, 0, 0);
     setVec(moment, 0, 0, 0);
     mix(c, this.spec.mixer ?? {}, out);
