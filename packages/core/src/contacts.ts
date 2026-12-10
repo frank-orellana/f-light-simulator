@@ -20,6 +20,9 @@ export interface Contact {
   crashSpeed: number;
   /** Hard points: crash when sliding faster than this, m/s. Missing: scraping is harmless. */
   crashSlide?: number;
+  /** Skids: the sliding speed below which their grip fades, m/s; default 0.05. Wider for a
+   *  tall, narrow aircraft, whose grip would otherwise rock it at the fixed step. */
+  slip?: number;
 }
 
 /** Where an RC airplane touches the ground, in body axes from the centre of gravity. */
@@ -109,7 +112,7 @@ export function contactForces(
     setVec(f, n[0] * press, n[1] * press, n[2] * press);
     if (c.wheel === 'skid' && n[1] > LEVEL) {
       const slide = Math.hypot(along[0], along[1], along[2]);
-      if (slide > 1e-9) addScaled(f, along, -SURFACES[hit.surface].grip * press * soft(slide, GRIP_SOFT) / slide);
+      if (slide > 1e-9) addScaled(f, along, -SURFACES[hit.surface].grip * press * soft(slide, c.slip ?? GRIP_SOFT) / slide);
       out.onGround = true;
     } else if (c.wheel && n[1] > LEVEL) {
       const { rolling, grip } = SURFACES[hit.surface];
