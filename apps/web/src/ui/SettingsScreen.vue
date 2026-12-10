@@ -161,6 +161,7 @@ async function importFile(e: Event) {
           >
           {{ t.showWelcome }}
         </label>
+        <p class="note">{{ t.aircraftDisclaimer }}</p>
       </section>
 
       <section v-else-if="tab === 'controls'" role="tabpanel">
