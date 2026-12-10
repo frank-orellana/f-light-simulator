@@ -13,7 +13,7 @@ import { FlightSession } from '@f-light/core/session';
 import { stallWarning } from '@f-light/core/flightModel';
 import { DEFAULT_ASSIST, isAssistLevel } from '@f-light/core/assist';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
-import { hasSetup, withSetup, type AircraftSetup } from '@f-light/core/setup';
+import { applySetup, withSetup, type AircraftSetup } from '@f-light/core/setup';
 import {
   FOV_RANGE, lowerPreset, presetOf, withPreset, type GraphicsSettings, type Orientation, type OsdPlacement,
   type OsdSettings, type PlacedOsdItem,
@@ -154,15 +154,18 @@ function deleteController(key: string) {
 const flown = ref<string>();
 const setupFor = ref<string | null>(null);
 const setupAircraft = computed(() => (setupFor.value ? findAircraft(setupFor.value) : undefined));
-/** What the flown aircraft offers: a setup screen (opened from the top bar too), an FPV camera. */
+/** Whether the flown aircraft has an FPV camera: its cockpit view is called FPV. */
 const flownLook = computed(() => (flown.value ? findAircraft(flown.value)?.flight?.look : undefined));
-const flownConfigurable = computed(() => !!flownLook.value && hasSetup(flownLook.value));
 const flownFpv = computed(() => !!flownLook.value?.cockpit.fpv);
 function changeSetup(id: string, setup: AircraftSetup) {
+  const before = profile.value.setups[id];
   profile.value.setups = { ...profile.value.setups, [id]: setup };
   save();
   const spec = findAircraft(id);
-  if (id === flown.value && spec?.flight) {
+  if (id !== flown.value || !spec?.flight) return;
+  // Rates take effect at once, mid-flight; a new camera angle redraws the aircraft.
+  applySetup(session.aircraft, setup);
+  if (before?.cameraTilt !== setup.cameraTilt) {
     look = withSetup(spec.flight.look, setup);
     renderer?.setAircraft(look);
   }
@@ -174,7 +177,9 @@ function useAircraft(id: string) {
   flown.value = spec.id;
   renderer?.setAircraft(look);
   session.span = spec.span;
-  session.setAircraft(createFlightModel(spec.flight!));
+  const model = createFlightModel(spec.flight!);
+  applySetup(model, profile.value.setups[spec.id]);
+  session.setAircraft(model);
 }
 /** Puts the session and the scenery on this map (the default one if unknown), on its terrain. */
 async function useMap(id: string | undefined) {
@@ -523,7 +528,7 @@ onErrorCaptured((_err, instance) => {
       <button @click="settingsOpen = true">{{ t.settings }}</button>
       <button @click="flying = false">{{ t.changeAircraft }}</button>
       <button @click="reset">{{ t.reset }}<kbd v-if="keyHints">{{ keyLabel(keyHints.reset) }}</kbd></button>
-      <button v-if="flownConfigurable" @click="setupFor = flown!">{{ t.setupButton }}</button>
+      <button v-if="flown" @click="setupFor = flown">{{ t.setupButton }}</button>
       <ViewButton v-model="view" :fpv="flownFpv" />
       <button :aria-pressed="speed > 1" :title="t.fastForward" :aria-label="t.fastForward" @click="nextSpeed">
         {{ speed }}×<kbd v-if="keyHints">{{ keyLabel(keyHints.fastForward) }}</kbd>

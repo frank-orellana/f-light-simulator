@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findAircraft } from '../src/aircraft.ts';
-import { cameraTilt, hasSetup, normalizeSetups, withSetup } from '../src/setup.ts';
+import { createFlightModel, findAircraft, RACER, WHOOP } from '../src/aircraft.ts';
+import { ComponentAirplane } from '../src/airplane.ts';
+import { FULL_THROWS } from '../src/input.ts';
+import { BETAFLIGHT_RATES, Quadcopter } from '../src/quadcopter.ts';
+import { applySetup, cameraTilt, normalizeSetups, ratesOf, withSetup } from '../src/setup.ts';
 
 const whoop = findAircraft('whoop')!.flight!.look;
 const cadet = findAircraft('cadet')!.flight!.look;
@@ -14,7 +17,24 @@ test("a drone's FPV camera angle: its own until set, then the player's", () => {
   // Airplanes have no FPV camera: nothing to set.
   assert.equal(cameraTilt(cadet), undefined);
   assert.equal(withSetup(cadet, { cameraTilt: 30 }), cadet);
-  assert.ok(hasSetup(whoop) && !hasSetup(cadet));
+});
+
+test("rates: a quad's own until set, an airplane's full throw; applied to a model in flight", () => {
+  const slow = { ...BETAFLIGHT_RATES, roll: { centre: 50, max: 400, expo: 0.2 } };
+  assert.deepEqual(ratesOf(findAircraft('whoop')!.flight!), { model: 'quad', rates: WHOOP.rates });
+  assert.deepEqual(ratesOf(findAircraft('racer')!.flight!), { model: 'quad', rates: RACER.rates ?? BETAFLIGHT_RATES });
+  assert.deepEqual(ratesOf(findAircraft('whoop')!.flight!, { quadRates: slow }).rates, slow);
+  assert.deepEqual(ratesOf(findAircraft('cadet')!.flight!), { model: 'airplane', rates: FULL_THROWS });
+
+  const quad = createFlightModel(findAircraft('whoop')!.flight!) as Quadcopter;
+  applySetup(quad, { quadRates: slow });
+  assert.equal(quad.rates, slow);
+  applySetup(quad, {});
+  assert.equal(quad.rates, WHOOP.rates);
+  const plane = createFlightModel(findAircraft('cadet')!.flight!) as ComponentAirplane;
+  const low = { ...FULL_THROWS, pitch: { rate: 0.7, expo: 0.3 } };
+  applySetup(plane, { stickRates: low });
+  assert.equal(plane.stickRates, low);
 });
 
 test('stored setups: kept when valid, clamped to the range, dropped otherwise', () => {
@@ -23,4 +43,12 @@ test('stored setups: kept when valid, clamped to the range, dropped otherwise', 
   });
   assert.deepEqual(normalizeSetups(undefined), {});
   assert.deepEqual(normalizeSetups([1]), {});
+  const rate = { centre: 70, max: 9000, expo: 2 };
+  assert.deepEqual(normalizeSetups({ q: { quadRates: { roll: rate, pitch: rate, yaw: rate } } }).q.quadRates!.roll,
+    { centre: 70, max: 1800, expo: 1 });
+  // An axis missing: the rates are dropped, the rest of the setup kept.
+  assert.deepEqual(normalizeSetups({ q: { cameraTilt: 10, quadRates: { roll: rate } } }), { q: { cameraTilt: 10 } });
+  const stick = { rate: 0, expo: 0.4 };
+  assert.deepEqual(normalizeSetups({ p: { stickRates: { roll: stick, pitch: stick, yaw: stick } } }).p.stickRates!.yaw,
+    { rate: 0.1, expo: 0.4 });
 });

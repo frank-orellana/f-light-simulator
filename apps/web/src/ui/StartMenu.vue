@@ -10,7 +10,6 @@ import {
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { findMap, MAPS, type MapId } from '@f-light/core/maps';
 import { aircraftIn, backFrom, canFly, firstAircraft, startScreen, stepAircraft, type MenuScreen } from '@f-light/core/menu';
-import { hasSetup } from '@f-light/core/setup';
 import { t } from '../i18n';
 import AircraftPreview from './AircraftPreview.vue';
 import { canFullscreen, fullscreen, toggleFullscreen } from './fullscreen';
@@ -44,7 +43,7 @@ const art = (id: string) => MAP_ART[id as MapId];
 const inType = computed(() => aircraftIn(aircraft.value.category));
 const soon = computed(() => !isFlyable(aircraft.value));
 const flyable = computed(() => canFly(aircraft.value.id, mode.value));
-const configurable = computed(() => !!aircraft.value.flight && hasSetup(aircraft.value.flight.look));
+const configurable = computed(() => !!aircraft.value.flight); // every flyable one has rates to set
 const title = computed(() => ({ mode: t.title, select: t.flightTitle, maps: t.chooseMap })[screen.value]);
 const back = computed(() => backFrom(screen.value));
 const credits = computed(() => [...new Set(MAPS.flatMap((m) => [
