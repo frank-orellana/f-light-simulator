@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auxOf, copyMapping, detectAux, detectBinding, fromStick, invertBinding, isCentred, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
+  auxOf, copyMapping, detectAux, detectBinding, DIGITAL_THROWS, fromStick, invertBinding, isCentred, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
   toStick, type Binding, type Controls, type SwitchSteps,
 } from '../src/input.ts';
 import { controllerFromText, mappingInMode, migrateProfile } from '../src/profile.ts';
@@ -163,4 +163,14 @@ test('a switch on a button that steps moves on each press; without stepping it h
   assert.equal(mode(1), 0); // and round
   assert.equal(readControls([0, 1], { ...m, flightMode: y }, steps).aux!.flightMode, 2); // held, not stepping
   assert.equal(readControls([0, 0], { ...m, flightMode: y }, steps).aux!.flightMode, 0);
+});
+
+test('a d-pad flies like the keys: part of the roll and pitch throw, all of the rudder', () => {
+  const pad = (hat: 'x' | 'y'): Binding => ({ channel: 0, rest: 9 / 7, min: -1, max: 1, sign: 1, hat });
+  const thr: Binding = { channel: 1, rest: 0, min: 0, max: 1, sign: 1 };
+  const right = -3 / 7;
+  const c = readControls([right, 0], { roll: pad('x'), pitch: pad('y'), yaw: pad('x'), throttle: thr });
+  assert.equal(c.roll, DIGITAL_THROWS.roll);
+  assert.equal(c.yaw, DIGITAL_THROWS.yaw);
+  assert.equal(c.pitch, 0);
 });

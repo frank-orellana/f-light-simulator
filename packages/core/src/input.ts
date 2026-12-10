@@ -277,6 +277,12 @@ export function invertBinding(b: Binding): Binding {
   return { ...opposite, opposite: positive };
 }
 
+/**
+ * How far a key or a d-pad (on or off, nothing between) moves each centred control: full roll
+ * or pitch would flick the aircraft over at a touch, so they give part of it.
+ */
+export const DIGITAL_THROWS = { roll: 0.6, pitch: 0.4, yaw: 1 } as const;
+
 /** Self-centring controls: -1..1 around the captured rest position, or a split pair's difference. */
 export function readCentred(raw: number[], b: Binding): number {
   if (b.hat) return readHat(raw, b) + 0;
@@ -307,9 +313,9 @@ export type SwitchSteps = Partial<Record<AuxName, { down: boolean; position: num
  *  without it such a switch reads as held. */
 export function readControls(raw: number[], m: Mapping, steps?: SwitchSteps): Controls {
   const sticks = {
-    roll: readCentred(raw, m.roll),
-    pitch: readCentred(raw, m.pitch),
-    yaw: readCentred(raw, m.yaw),
+    roll: readCentred(raw, m.roll) * (m.roll.hat ? DIGITAL_THROWS.roll : 1),
+    pitch: readCentred(raw, m.pitch) * (m.pitch.hat ? DIGITAL_THROWS.pitch : 1),
+    yaw: readCentred(raw, m.yaw) * (m.yaw.hat ? DIGITAL_THROWS.yaw : 1),
     throttle: readThrottle(raw, m.throttle),
   };
   const aux: Partial<Record<AuxName, number>> = {};

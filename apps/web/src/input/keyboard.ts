@@ -1,4 +1,4 @@
-import type { Controls } from '@f-light/core/input';
+import { DIGITAL_THROWS, type Controls } from '@f-light/core/input';
 import type { KeyBindings } from '@f-light/core/keys';
 import type { InputSource } from './sources';
 
@@ -41,9 +41,9 @@ export function createKeyboard(bindings: () => KeyBindings, onPress: (code: stri
       const k = bindings();
       throttle = Math.max(0, Math.min(1, throttle + axis(k.throttleUp, k.throttleDown) * dt));
       return {
-        roll: axis(k.rollRight, k.rollLeft) * 0.6,
-        pitch: axis(k.noseUp, k.noseDown) * 0.4,
-        yaw: axis(k.yawRight, k.yawLeft),
+        roll: axis(k.rollRight, k.rollLeft) * DIGITAL_THROWS.roll,
+        pitch: axis(k.noseUp, k.noseDown) * DIGITAL_THROWS.pitch,
+        yaw: axis(k.yawRight, k.yawLeft) * DIGITAL_THROWS.yaw,
         throttle,
         ...(flaps && { aux: { flaps: flaps / FLAP_NOTCHES } }),
       };
