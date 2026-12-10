@@ -96,14 +96,15 @@ Known issues, to deal with later:
 - [ ] *(maybe)* JSBSim adapter as a `FlightModel`, only for full-size aircraft, as a separate
       WebAssembly module loaded on demand (LGPL-2.1: library source offered, replaceable
       module, no ban on reverse engineering in our terms; not on consoles).
-- [ ] Rates, expo and dead zone per control; for quads, rates per assist level in the settings
-      (fixed per level today, Betaflight's defaults in acro).
+- [ ] Dead zone per control. Rates and expo are in the aircraft setup (below); the easy and
+      trainer levels' own rates are still fixed.
 - [ ] Switches: bind and use controller switches for `Controls.aux` functions (flight mode,
       flaps, gear, arm, etc.).
 - [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
-      profile): the FPV camera angle is the first. Next: the FPV camera's field of view (now a
-      per-view setting in Settings > Graphics; per camera would fit real lenses), the quad's
-      rates (above), and for airplanes control throws and expo.
+      profile, opened from the start menu or the flight bar): the FPV camera angle, and rates
+      (a quad's Betaflight rates per axis, an airplane's dual rates and expo). Next: the FPV
+      camera's field of view (now a per-view setting in Settings > Graphics; per camera would
+      fit real lenses), and a rate switch (low/high rates on a controller switch).
 - [ ] Realism setting, beside the assist level: relaxed (engine running, ready to go, quick
       resets) or realistic (start the engine, taxi with brakes and nose-wheel steering, flap
       limits, battery sag and a flight timer for RC, fuel and checklists for full size; wind
