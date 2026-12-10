@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "vue-tsc --noEmit && vite build"
+    "build": "vue-tsc --noEmit && vite build && node ../../tools/brand/check.ts"
   },
   "dependencies": {
     "@babylonjs/core": "^9.38.1",

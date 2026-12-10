@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit",
+    "test": "node --test brand/*.test.ts && node brand/check.ts",
+    "brand": "node brand/check.ts",
     "models": "node models/build.ts",
     "ground": "node maps/ground.ts",
     "features": "node maps/features.ts",

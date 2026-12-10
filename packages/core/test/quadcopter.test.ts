@@ -112,7 +112,7 @@ test('a flight mode switch picks trainer, sport or acro; unbound, the chosen lev
 });
 
 test('like the real one: throttle cut, it drops at once; sticks let go, it soon stops', () => {
-  // Measured on an Air75 II's blackbox: its ESCs brake the props, and its ducts drag.
+  // Measured on a real whoop's blackbox: its ESCs brake the props, and its ducts drag.
   const q = hovering('acro');
   const v = q.state.velocity[1];
   run(q, { throttle: 0 }, 0.1);

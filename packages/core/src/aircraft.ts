@@ -1,4 +1,5 @@
 import { ComponentAirplane, type AirplaneSpec } from './airplane.ts';
+import type { AircraftBrand } from './brand.ts';
 import type { FlightModel } from './flightModel.ts';
 import { Quadcopter, type QuadSpec } from './quadcopter.ts';
 
@@ -71,7 +72,7 @@ export const WHOOP: QuadSpec = {
   size: 0.075,
   body: { width: 0.1, height: 0.03 },
   drag: { top: 1.2, side: 0.9 },
-  // Fitted to a real Air75 II's blackbox (docs/FLIGHT_MODEL.md): rpm against motor output and
+  // Fitted to a real one's blackbox (docs/FLIGHT_MODEL.md): rpm against motor output and
   // battery current, hovering at 27 % and 19 600 rpm, 38 500 rpm at full throttle on a sagging
   // pack, and an ESC that brakes the props down as quickly as it spins them up.
   motor: { kv: 20500, resistance: 0.215, idleCurrent: 0.05, inertia: 1e-9, braking: true },
@@ -80,7 +81,7 @@ export const WHOOP: QuadSpec = {
   // Each motor's model sees the pack alone: four times its resistance makes it sag as it
   // does for all four together.
   battery: { cells: 1, resistance: 0.12 },
-  // Its blackbox: Betaflight's Actual rates as it ships on the Air75 II.
+  // Its blackbox: Betaflight's Actual rates as the real one ships.
   rates: {
     type: 'actual',
     roll: { rcRate: 70, rate: 750, expo: 0.1 },
@@ -185,6 +186,8 @@ export interface AircraftSpec {
   category: AircraftCategory;
   span: number; // m, for the spec line
   mass: number; // kg
+  /** Generic unless licensed (brand.ts); missing: generic. Its name is t.aircraft[id]. */
+  brand?: AircraftBrand;
   /** Missing until the aircraft has a flight model; shown as coming soon. */
   flight?: FlightSpec & { look: AirplaneLook };
 }
