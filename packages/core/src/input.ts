@@ -52,7 +52,7 @@ export function remapMode(m: Mapping, from: StickMode, to: StickMode): Mapping {
       const now = newSticks[side][axis];
       const b = { ...m[was] };
       if ((was === 'throttle') !== (now === 'throttle')) b.sign = b.sign === 1 ? -1 : 1;
-      if (now === 'throttle') b.rest = b.sign === 1 ? b.min : b.max;
+      if (now === 'throttle') { b.rest = b.sign === 1 ? b.min : b.max; delete b.opposite; }
       else if (was === 'throttle') b.rest = (b.min + b.max) / 2;
       out[now] = b;
     }
@@ -134,7 +134,15 @@ export function combineInputs(inputs: readonly Controls[]): Controls {
   return Object.keys(aux).length ? { ...sticks, aux } : sticks;
 }
 export interface Range { min: number; max: number }
-export interface Binding { channel: number; rest: number; min: number; max: number; sign: 1 | -1 }
+export interface Binding {
+  channel: number; rest: number; min: number; max: number; sign: 1 | -1;
+  /**
+   * A centred control split over two inputs that each move one way only (two buttons, two
+   * pedals, two triggers): this binding is the positive way, from its rest in its sign's
+   * direction, and opposite the negative way.
+   */
+  opposite?: Binding;
+}
 /** The four sticks are always bound; aux controls only when the player (or a default) binds them. */
 export type Mapping = Record<ControlName, Binding> & Partial<Record<AuxName, Binding>>;
 
@@ -196,7 +204,7 @@ export function detectAux(rest: number[], ranges: Range[], used: number[]): Bind
 export function copyMapping(m: Mapping): Mapping {
   const out: Partial<Mapping> = {};
   for (const [name, b] of Object.entries(m) as [keyof Mapping, Binding | undefined][]) {
-    if (b) out[name] = { channel: b.channel, rest: b.rest, min: b.min, max: b.max, sign: b.sign };
+    if (b) out[name] = copyBinding(b);
   }
   return out as Mapping;
 }
@@ -210,8 +218,29 @@ export function auxOf(m: Partial<Mapping> | null | undefined): Partial<Record<Au
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-/** Self-centring controls: -1..1 around the captured rest position. */
+function copyBinding(b: Binding): Binding {
+  const out: Binding = { channel: b.channel, rest: b.rest, min: b.min, max: b.max, sign: b.sign };
+  if (b.opposite) out.opposite = copyBinding(b.opposite);
+  return out;
+}
+
+/** One way only, 0..1: how far the input has moved from its rest in its sign's direction. */
+export function readOneWay(raw: number[], b: Binding): number {
+  const offset = ((raw[b.channel] ?? b.rest) - b.rest) * b.sign;
+  const span = b.sign === 1 ? b.max - b.rest : b.rest - b.min;
+  return span > 0 ? clamp(offset / span, 0, 1) : 0;
+}
+
+/** The same control the other way round: a split one swaps its two inputs. */
+export function invertBinding(b: Binding): Binding {
+  if (!b.opposite) return { ...b, sign: b.sign === 1 ? -1 : 1 };
+  const { opposite, ...positive } = b;
+  return { ...opposite, opposite: positive };
+}
+
+/** Self-centring controls: -1..1 around the captured rest position, or a split pair's difference. */
 export function readCentred(raw: number[], b: Binding): number {
+  if (b.opposite) return clamp(readOneWay(raw, b) - readOneWay(raw, b.opposite), -1, 1) + 0;
   const offset = (raw[b.channel] ?? b.rest) - b.rest;
   const span = offset >= 0 ? b.max - b.rest : b.rest - b.min;
   return span > 0 ? clamp((offset / span) * b.sign, -1, 1) + 0 : 0; // + 0 turns -0 into 0

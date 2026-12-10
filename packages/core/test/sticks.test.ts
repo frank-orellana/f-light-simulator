@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auxOf, copyMapping, detectAux, fromStick, NEUTRAL, readControls, remapMode, sticksFor, STICK_MODES, toStick, type Controls,
+  auxOf, copyMapping, detectAux, fromStick, invertBinding, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
+  toStick, type Binding, type Controls,
 } from '../src/input.ts';
-import { mappingInMode, migrateProfile } from '../src/profile.ts';
+import { controllerFromText, mappingInMode, migrateProfile } from '../src/profile.ts';
 
 test('every mode puts each control on exactly one stick', () => {
   for (const mode of STICK_MODES) {
@@ -99,4 +100,25 @@ test("a controller is flown in the pilot's mode, whatever mode it was calibrated
   assert.deepEqual(mappingInMode(radio, 1), remapMode(mode2, 2, 1));
   assert.deepEqual(mappingInMode({ ...radio, mode: 1 }, 1), mode2);
   assert.equal(mappingInMode({ type: 'radio' }, 1), undefined);
+});
+
+test('a centred control split over two one-way inputs (buttons, pedals) reads their difference', () => {
+  // Right on button 9 (rests at 0, pressed 1), left on a pedal at 10 resting at 1, pressed -1.
+  const right: Binding = { channel: 9, rest: 0, min: 0, max: 1, sign: 1 };
+  const left: Binding = { channel: 10, rest: 1, min: -1, max: 1, sign: -1 };
+  const yaw: Binding = { ...right, opposite: left };
+  const raw = (button: number, pedal: number) => { const r = new Array(11).fill(0); r[9] = button; r[10] = pedal; return r; };
+  assert.equal(readCentred(raw(0, 1), yaw), 0);
+  assert.equal(readCentred(raw(1, 1), yaw), 1);
+  assert.equal(readCentred(raw(0, -1), yaw), -1);
+  assert.equal(readCentred(raw(0, 0), yaw), -0.5);
+  assert.equal(readCentred(raw(1, -1), yaw), 0); // both: they cancel
+  const flipped = invertBinding(yaw);
+  assert.equal(readCentred(raw(1, 1), flipped), -1);
+  assert.equal(readCentred(raw(0, -1), flipped), 1);
+  // Saved and read back.
+  const mapping = { roll: right, pitch: right, throttle: right, yaw };
+  const back = controllerFromText(JSON.stringify({ type: 'gamepad', mapping }));
+  assert.deepEqual(back?.mapping?.yaw, yaw);
+  assert.equal(controllerFromText(JSON.stringify({ type: 'gamepad', mapping: { ...mapping, yaw: { ...right, opposite: { channel: 'x' } } } })), undefined);
 });

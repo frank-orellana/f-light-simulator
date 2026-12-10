@@ -15,7 +15,7 @@ const values = computed(() => readControls(raw.value, props.mapping));
     <span>{{ t.controls[name] }}</span>
     <meter :min="name === 'throttle' ? 0 : -1" max="1" :value="values[name]" />
     <span class="value">{{ values[name].toFixed(2) }}</span>
-    <span class="channel">{{ t.channel(mapping[name].channel) }}</span>
+    <span class="channel">{{ t.channel(mapping[name].channel) }}{{ mapping[name].opposite ? ` · ${t.channel(mapping[name].opposite!.channel)}` : '' }}</span>
     <button @click="$emit('invert', name)">{{ t.invert }}</button>
   </div>
 </template>

@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { ControllerInfo } from '@f-light/core/controllerInfo';
 import {
-  auxOf, copyMapping, DEFAULT_STICK_MODE, remapMode, STICK_MODES,
+  auxOf, copyMapping, DEFAULT_STICK_MODE, invertBinding, remapMode, STICK_MODES,
   type AuxName, type Binding, type ControlName, type Mapping, type StickMode,
 } from '@f-light/core/input';
 import { CONTROLLER_TYPES, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
@@ -58,7 +58,7 @@ const calibration = useCalibration(raw, (m) => {
   dirty.value = true;
   phase.value = 'config';
 });
-const { step, current, candidate, offCentre, canAdvance } = calibration;
+const { step, current, candidate, oneWay, half, canAdvance } = calibration;
 watch(raw, calibration.update);
 
 const focus = computed<RadioFocus>(() => {
@@ -69,7 +69,8 @@ const focus = computed<RadioFocus>(() => {
 });
 const animMapping = computed<Partial<Mapping>>(() => {
   if (phase.value === 'config') return mapping.value ?? {};
-  return candidate.value && current.value ? { [current.value]: candidate.value } : {};
+  const b = half.value && candidate.value ? { ...half.value, opposite: candidate.value } : candidate.value;
+  return b && current.value ? { [current.value]: b } : {};
 });
 
 // Another controller's setup as a starting point: its calibration, switches and type.
@@ -95,7 +96,7 @@ function backToConfig() {
 function invert(name: ControlName) {
   const b = mapping.value?.[name];
   if (!b) return;
-  b.sign = b.sign === 1 ? -1 : 1;
+  mapping.value![name] = invertBinding(b);
   dirty.value = true;
 }
 function bindAux(name: AuxName, b: Binding | undefined) {
@@ -182,9 +183,9 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
         <p v-if="step === 1">{{ t.sweep }}</p>
         <p v-else-if="step === 2">{{ t.centre }}</p>
         <template v-else-if="current">
-          <p>{{ t.prompts[current] }}</p>
+          <p>{{ half ? t.otherWay : t.prompts[current] }}</p>
           <p class="detected">{{ candidate ? t.detected(candidate.channel) : t.waiting }}</p>
-          <p v-if="offCentre" class="error">{{ t.notCentred }}</p>
+          <p v-if="oneWay" class="note">{{ t.oneWay }}</p>
         </template>
         <div class="actions">
           <button class="primary" :disabled="!canAdvance" @click="calibration.next">{{ t.next }}</button>

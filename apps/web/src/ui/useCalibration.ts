@@ -8,22 +8,27 @@ import {
 export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping) => void) {
   const step = ref(0);
   const candidate = shallowRef<Binding | null>(null);
+  /** A centred control's input that moves one way only (a button, a pedal): its first half,
+   *  kept while the player shows the input for the other way. */
+  const half = shallowRef<Binding | null>(null);
   const current = computed(() => CONTROL_NAMES[step.value - 3]);
-  const offCentre = computed(() =>
-    !!candidate.value && current.value !== 'throttle' && !isCentred(candidate.value));
-  const canAdvance = computed(() => step.value < 3 || (!!candidate.value && !offCentre.value));
+  /** The input found rests at one end: it gives one way only, so the other way is asked next. */
+  const oneWay = computed(() =>
+    !half.value && !!candidate.value && current.value !== 'throttle' && !isCentred(candidate.value));
+  const canAdvance = computed(() => step.value < 3 || !!candidate.value);
   let ranges: Range[] = [];
   let rest: number[] = [];
   let found: Partial<Mapping> = {};
 
-  function start() { ranges = []; found = {}; candidate.value = null; step.value = 1; }
+  function start() { ranges = []; found = {}; candidate.value = half.value = null; step.value = 1; }
   function cancel() { step.value = 0; }
 
   function update() {
     if (!step.value) return;
     ranges = updateRanges(ranges, raw.value);
     if (step.value >= 3) {
-      const used = Object.values(found).map((b) => b.channel);
+      const used = Object.values(found).flatMap((b) => (b.opposite ? [b.channel, b.opposite.channel] : [b.channel]));
+      if (half.value) used.push(half.value.channel);
       const b = detectBinding(rest, raw.value, ranges, used);
       const c = candidate.value;
       // Replace only on a real change, so the dialog does not re-render every frame.
@@ -37,13 +42,16 @@ export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping
     if (!canAdvance.value) return;
     if (step.value === 1) step.value = 2;
     else if (step.value === 2) { rest = [...raw.value]; step.value = 3; }
-    else if (candidate.value && current.value) {
-      found[current.value] = candidate.value;
+    else if (oneWay.value) {
+      half.value = candidate.value;
       candidate.value = null;
+    } else if (candidate.value && current.value) {
+      found[current.value] = half.value ? { ...half.value, opposite: candidate.value } : candidate.value;
+      candidate.value = half.value = null;
       if (step.value < 6) step.value++;
       else { step.value = 0; onDone(found as Mapping); }
     }
   }
 
-  return { step, current, candidate, offCentre, canAdvance, start, cancel, next, update };
+  return { step, current, candidate, half, oneWay, canAdvance, start, cancel, next, update };
 }
