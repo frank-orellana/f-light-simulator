@@ -8,6 +8,7 @@ import {
 } from '@f-light/core/input';
 import { t } from '../i18n';
 import { raw } from './live';
+import { useAutoNext } from './useCalibration';
 
 const props = defineProps<{ mapping: Mapping }>();
 /** A new binding for a control, or undefined to clear it. */
@@ -28,8 +29,9 @@ function shown(name: AuxName) {
   return spec.kind === 'switch' ? t.switchPosition(v + 1, spec.positions) : t.graphics.percent(Math.round(v * 100));
 }
 
-// Assigning: from the moment Assign is pressed, every channel's travel is recorded; Done
-// takes the one that moved furthest, skipping channels other controls already use.
+// Assigning: from the moment Assign is pressed, every channel's travel is recorded. Done, or
+// a few seconds with no new travel, takes the one that moved furthest, skipping channels
+// other controls already use.
 const assigning = ref<AuxName | null>(null);
 const candidate = shallowRef<Binding | null>(null);
 let rest: number[] = [];
@@ -40,13 +42,17 @@ const usedChannels = computed(() => [
   ...AUX_NAMES.filter((n) => n !== assigning.value).flatMap((n) => props.mapping[n]?.channel ?? []),
 ]);
 
+const { countdown, tick } = useAutoNext(() => done());
+
 watch(raw, (now) => {
   if (!assigning.value) return;
   ranges = updateRanges(ranges, now);
   const b = detectAux(rest, ranges, usedChannels.value);
   const c = candidate.value;
   // Replace only on a real change, so the dialog does not re-render every frame.
-  if (b && (!c || b.channel !== c.channel || b.min !== c.min || b.max !== c.max)) candidate.value = b;
+  const changed = !!b && (!c || b.channel !== c.channel || b.min !== c.min || b.max !== c.max);
+  if (changed) candidate.value = b;
+  if (candidate.value) tick(changed);
 });
 
 function start(name: AuxName) {
@@ -84,6 +90,7 @@ function invert(name: AuxName) {
   <div v-if="assigning" class="assigning">
     <p>{{ t.assignHelp(t.auxControls[assigning]) }}</p>
     <p class="detected">{{ candidate ? t.detected(candidate.channel) : t.waiting }}</p>
+    <p v-if="candidate" class="note">{{ t.autoNext(countdown) }}</p>
     <button class="primary" :disabled="!candidate" @click="done">{{ t.assignDone }}</button>
     <button @click="assigning = null">{{ t.cancel }}</button>
   </div>

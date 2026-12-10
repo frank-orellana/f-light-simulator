@@ -4,8 +4,24 @@ import {
   type Binding, type Mapping, type Range,
 } from '@f-light/core/input';
 
-/** Seconds an input stays detected, unchanged, before the next control is asked for. */
+/** Seconds an input stays detected, unchanged, before moving on by itself. */
 const AUTO_NEXT = 4;
+
+/** Moves on by itself once a detected input has stayed the same for AUTO_NEXT seconds. */
+export function useAutoNext(onDue: () => void) {
+  /** Whole seconds left, shown while an input is detected. */
+  const countdown = ref(AUTO_NEXT);
+  let since = 0; // when the detected input last changed, in ms
+  /** Each frame while an input is detected; changed: it differs from the last frame's. */
+  function tick(changed: boolean) {
+    const now = performance.now();
+    if (changed) since = now;
+    const left = Math.ceil(AUTO_NEXT - (now - since) / 1000);
+    if (left <= 0) onDue();
+    else if (left !== countdown.value) countdown.value = left;
+  }
+  return { countdown, tick };
+}
 
 /** Steps: 0 off, 1 sweep, 2 rest, 3..6 one per control. */
 export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping) => void) {
@@ -18,9 +34,7 @@ export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping
   /** The input found rests at one end: it gives one way only, so the other way is asked next. */
   const oneWay = computed(() =>
     !half.value && !!candidate.value && current.value !== 'throttle' && !isCentred(candidate.value));
-  /** Whole seconds left before moving on by itself, while an input is detected. */
-  const countdown = ref(AUTO_NEXT);
-  let since = 0; // when the candidate last changed, in ms
+  const { countdown, tick } = useAutoNext(() => next());
   const canAdvance = computed(() => step.value < 3 || !!candidate.value);
   let ranges: Range[] = [];
   let rest: number[] = [];
@@ -41,15 +55,9 @@ export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping
       const b = detectBinding(rest, raw.value, ranges, used, hats);
       const c = candidate.value;
       // Replace only on a real change, so the dialog does not re-render every frame.
-      if (b && (!c || b.channel !== c.channel || b.sign !== c.sign || b.hat !== c.hat || b.min !== c.min || b.max !== c.max)) {
-        candidate.value = b;
-        since = performance.now();
-      }
-      if (candidate.value) {
-        const left = Math.ceil(AUTO_NEXT - (performance.now() - since) / 1000);
-        if (left <= 0) next();
-        else if (left !== countdown.value) countdown.value = left;
-      }
+      const changed = !!b && (!c || b.channel !== c.channel || b.sign !== c.sign || b.hat !== c.hat || b.min !== c.min || b.max !== c.max);
+      if (changed) candidate.value = b;
+      if (candidate.value) tick(changed);
     }
   }
 
