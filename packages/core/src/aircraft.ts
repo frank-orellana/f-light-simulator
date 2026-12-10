@@ -218,11 +218,12 @@ export const AIRCRAFT: AircraftSpec[] = [
       model: 'quad', spec: WHOOP,
       look: {
         // Pale aqua ducts, teal motor bells and a frosted canopy, like the user's own.
+        model: 'whoop', // tools/models/quad.py
         quad: { size: 0.075, duct: 0.048, motor: [0.08, 0.5, 0.58] },
         span: 0.1, length: 0.1, chord: 0.1, wingY: 0,
-        fuselage: [0.05, 0.07, 0.06], wing: [0.5, 0.82, 0.84], trim: [0.86, 0.93, 0.92],
+        fuselage: [0.05, 0.07, 0.06], wing: [0.4, 0.78, 0.8], trim: [0.86, 0.93, 0.92],
         // The FPV camera at the front of the canopy, tilted up for flying forward fast.
-        cockpit: { eye: [0, 0.012, 0.02], width: 0.03, fpv: { tilt: 20 * Math.PI / 180, fov: 1.6 } },
+        cockpit: { eye: [0, 0.0045, 0.02], width: 0.03, fpv: { tilt: 20 * Math.PI / 180, fov: 1.6 } },
         onboard: { eye: [0, 0.12, -0.35], pitchDown: 0.3, fov: 1.6 },
         chase: { distance: 0.7, height: 0.25 },
         startView: 'cockpit', // flown through its camera, like the real ones with goggles

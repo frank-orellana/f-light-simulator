@@ -12,7 +12,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { AircraftState, MovingParts } from '@f-light/core/flightModel';
 
 /** Above this the blades would strobe at 60 frames a second: the disc is shown instead. */
-export const BLUR_RPM = 300;
+const BLUR_RPM = 300;
 /** The disc's mesh name: it casts no shadow (a turning prop's is a faint blur). */
 export const PROP_DISC = 'propDisc';
 
@@ -64,11 +64,34 @@ export function moveParts(scene: Scene, plane: TransformNode, nodes: readonly Tr
     disc.setEnabled(false);
   }
 
+  // A quad's props (prop_0, prop_1, ...): shown standing still; spinning, a pale disc each,
+  // facing up, as wide as the blades.
+  const rotors = nodes.filter((n): n is AbstractMesh => /^prop_\d+$/.test(n.name) && 'getBoundingInfo' in n);
+  let rotorBlur: StandardMaterial | undefined;
+  const rotorDiscs = rotors.map((rotor) => {
+    rotorBlur ??= Object.assign(new StandardMaterial('rotorDisc', scene), {
+      diffuseColor: new Color3(0.6, 0.62, 0.6), specularColor: Color3.Black(), alpha: 0.25,
+    });
+    rotor.computeWorldMatrix(true);
+    const box = rotor.getBoundingInfo().boundingBox;
+    const d = MeshBuilder.CreateDisc(PROP_DISC, {
+      radius: Math.max(Math.abs(box.extendSize.x), Math.abs(box.extendSize.z)), tessellation: 32, sideOrientation: Mesh.DOUBLESIDE,
+    }, scene);
+    d.rotation.x = Math.PI / 2;
+    d.material = rotorBlur;
+    d.parent = plane;
+    d.position = Vector3.TransformCoordinates(box.centerWorld, plane.computeWorldMatrix(true).clone().invert());
+    d.setEnabled(false);
+    return d;
+  });
+
   return {
     update(state) {
+      const blur = (state.power?.rpm ?? 0) > BLUR_RPM;
+      for (const rotor of rotors) rotor.setEnabled(!blur);
+      for (const d of rotorDiscs) d.setEnabled(blur);
       const parts = state.parts;
       if (!parts) return;
-      const blur = (state.power?.rpm ?? 0) > BLUR_RPM;
       for (const p of found) {
         if (p.name === 'prop') p.node.setEnabled(!blur);
         Quaternion.RotationAxisToRef(p.axis, p.angle(parts), turn);
@@ -79,6 +102,8 @@ export function moveParts(scene: Scene, plane: TransformNode, nodes: readonly Tr
     dispose() {
       disc?.material?.dispose();
       disc?.dispose();
+      for (const d of rotorDiscs) d.dispose();
+      rotorBlur?.dispose();
     },
   };
 }

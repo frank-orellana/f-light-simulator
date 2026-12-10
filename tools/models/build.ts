@@ -1,4 +1,5 @@
-// Builds the aircraft models with Blender, from the same specs the physics uses.
+// Builds the aircraft models with Blender, from the same specs the physics uses: airplanes
+// with airplane.py, quads with quad.py.
 //
 //   node tools/models/build.ts [aircraft id] [--previews <dir>]
 //
@@ -40,7 +41,7 @@ for (const aircraft of AIRCRAFT) {
     writeFileSync(specFile, JSON.stringify({ spec: flight.spec, look: flight.look, detail, restHeight }));
     const out = join(root, 'apps/web/public/models', `${aircraft.id}${detail === 'low' ? '-low' : ''}.glb`);
     const run = spawnSync(blender(), [
-      '--background', '--factory-startup', '--python', join(root, 'tools/models/airplane.py'), '--',
+      '--background', '--factory-startup', '--python', join(root, 'tools/models', `${flight.model === 'quad' ? 'quad' : 'airplane'}.py`), '--',
       specFile, out, ...(previews ? [join(previews, aircraft.id)] : []),
     ], { encoding: 'utf8' });
     const log = `${run.stdout}${run.stderr}`;
