@@ -6,19 +6,21 @@ import {
   AIRCRAFT, AVAILABLE_MODES, findAircraft, isFlyable, type AircraftCategory, type AircraftSpec, type FlightMode,
 } from './aircraft.ts';
 
-export type MenuScreen = 'mode' | 'select' | 'maps';
+export type MenuScreen = 'mode' | 'select' | 'maps' | 'training';
 
 /**
  * The screen the menu opens on: the mode screen on a first visit, otherwise straight to the
- * flight set up with the last choices, one tap from flying. Opened during a flight, always
- * the set-up screen.
+ * flight set up (or lessons in training mode) with the last choices, one tap from flying.
+ * Opened during a flight, always the current mode's set-up screen.
  */
-export const startScreen = (firstVisit: boolean, inFlight: boolean): MenuScreen =>
-  firstVisit && !inFlight ? 'mode' : 'select';
+export const startScreen = (firstVisit: boolean, inFlight: boolean, mode: FlightMode = 'freeflight'): MenuScreen =>
+  firstVisit && !inFlight ? 'mode' : mode === 'training' ? 'training' : 'select';
 
-/** Where Back goes: the maps screen back to the set-up, the set-up back to the modes. */
-export const backFrom = (screen: MenuScreen): MenuScreen | undefined =>
-  screen === 'maps' ? 'select' : screen === 'select' ? 'mode' : undefined;
+/** Where Back goes: maps back to the active set-up screen, set-up or training back to modes. */
+export const backFrom = (screen: MenuScreen, mode: FlightMode = 'freeflight'): MenuScreen | undefined =>
+  screen === 'maps' ? (mode === 'training' ? 'training' : 'select')
+    : screen === 'select' || screen === 'training' ? 'mode'
+    : undefined;
 
 export const aircraftIn = (category: AircraftCategory): AircraftSpec[] =>
   AIRCRAFT.filter((a) => a.category === category);

@@ -10,12 +10,23 @@ import {
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { findMap, MAPS, type MapId } from '@f-light/core/maps';
 import { aircraftIn, backFrom, canFly, firstAircraft, startScreen, stepAircraft, type MenuScreen } from '@f-light/core/menu';
+import {
+  TUTORIAL_TRACK_IDS, canStartTutorial, defaultTutorialAircraft, defaultTutorialMap,
+  findTutorial, firstTutorial, isTutorialPlayable, tutorialAircraft, tutorialMaps, tutorialsIn,
+  type TutorialSpec, type TutorialTrackId,
+} from '@f-light/core/tutorials';
 import { t } from '../i18n';
 import AircraftPreview from './AircraftPreview.vue';
 import { canFullscreen, fullscreen, toggleFullscreen } from './fullscreen';
 import { MAP_ART, SKY } from './mapArt';
 
-export interface FlightChoice { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel }
+export interface FlightChoice {
+  aircraft: string;
+  mode: FlightMode;
+  map?: string;
+  assist?: AssistLevel;
+  tutorial?: string;
+}
 
 /**
  * closable: opened during a flight, which close returns to unchanged. firstVisit: never
@@ -31,27 +42,51 @@ const emit = defineEmits<{
   fly: [choice: FlightChoice]; change: [choice: FlightChoice]; configure: [aircraft: string]; settings: []; close: [];
 }>();
 
-const screen = ref<MenuScreen>(startScreen(!!props.firstVisit, props.closable));
-const aircraft = ref(findAircraft(props.initial.aircraft) ?? firstAircraft('airplane')!);
 const mode = ref<FlightMode>(props.initial.mode);
+const screen = ref<MenuScreen>(startScreen(!!props.firstVisit, props.closable, mode.value));
+const aircraft = ref(findAircraft(props.initial.aircraft) ?? firstAircraft('airplane')!);
 const map = ref(findMap(props.initial.map).id as MapId);
 const assist = ref<AssistLevel>(isAssistLevel(props.initial.assist) ? props.initial.assist : DEFAULT_ASSIST);
+const tutorial = ref<TutorialSpec>(findTutorial(props.initial.tutorial) ?? firstTutorial()!);
+const trainingAircraft = ref<string | undefined>(
+  tutorial.value.aircraft.includes(props.initial.aircraft)
+    ? props.initial.aircraft
+    : defaultTutorialAircraft(tutorial.value),
+);
+const trainingMap = ref<MapId>(
+  (props.initial.map && tutorial.value.maps.includes(props.initial.map as MapId)
+    ? props.initial.map as MapId
+    : defaultTutorialMap(tutorial.value)) ?? map.value,
+);
 
 const text = (a: AircraftSpec) => t.aircraft[a.id as keyof typeof t.aircraft];
+const lessonText = (lesson: TutorialSpec) => t.tutorials[lesson.id as keyof typeof t.tutorials];
 const place = (id: string) => t.maps[id as MapId];
 const art = (id: string) => MAP_ART[id as MapId];
 const inType = computed(() => aircraftIn(aircraft.value.category));
 const soon = computed(() => !isFlyable(aircraft.value));
 const flyable = computed(() => canFly(aircraft.value.id, mode.value));
 const configurable = computed(() => !!aircraft.value.flight); // every flyable one has rates to set
-const title = computed(() => ({ mode: t.title, select: t.flightTitle, maps: t.chooseMap })[screen.value]);
-const back = computed(() => backFrom(screen.value));
-const credits = computed(() => [...new Set(MAPS.flatMap((m) => [
+const trackLessons = computed(() => tutorialsIn(tutorial.value.track));
+const lessonAircraft = computed(() => tutorialAircraft(tutorial.value));
+const lessonMaps = computed(() => tutorialMaps(tutorial.value));
+const trainingAircraftSpec = computed(() => (trainingAircraft.value ? findAircraft(trainingAircraft.value) : undefined));
+const trainingFlyable = computed(() => canStartTutorial(tutorial.value.id, trainingAircraft.value, trainingMap.value));
+const shownMaps = computed(() => (mode.value === 'training' ? lessonMaps.value : MAPS));
+const activeMap = computed(() => (mode.value === 'training' ? trainingMap.value : map.value));
+const title = computed(() => ({
+  mode: t.title, select: t.flightTitle, training: t.trainingTitle, maps: t.chooseMap,
+})[screen.value]);
+const back = computed(() => backFrom(screen.value, mode.value));
+const credits = computed(() => [...new Set(shownMaps.value.flatMap((m) => [
   m.imageryCredit && t.imageryCredit(m.imageryCredit), m.terrainCredit && t.terrainCredit(m.terrainCredit),
 ]).filter((c): c is string => !!c))]);
 const summary = computed(() => (soon.value
   ? t.comingSoon(text(aircraft.value).name)
   : t.readyAt(text(aircraft.value).name, place(map.value).name)));
+const trainingSummary = computed(() => (trainingFlyable.value && trainingAircraftSpec.value
+  ? t.trainingReady(lessonText(tutorial.value).name, text(trainingAircraftSpec.value).name, place(trainingMap.value).name)
+  : t.trainingComingSoon(t.tutorialTracks[tutorial.value.track])));
 
 function pickType(c: AircraftCategory) {
   if (aircraft.value.category !== c) aircraft.value = firstAircraft(c)!;
@@ -61,26 +96,60 @@ const step = (n: number) => { aircraft.value = stepAircraft(aircraft.value.id, n
 const peeks = computed(() => (['prev', 'next'] as const)
   .map((side) => ({ side, aircraft: stepAircraft(aircraft.value.id, side === 'prev' ? -1 : 1) }))
   .filter((p): p is { side: 'prev' | 'next'; aircraft: AircraftSpec } => !!p.aircraft));
+function pickTutorial(next: TutorialSpec) {
+  tutorial.value = next;
+  if (!trainingAircraft.value || !next.aircraft.includes(trainingAircraft.value)) {
+    trainingAircraft.value = defaultTutorialAircraft(next);
+  }
+  if (!next.maps.includes(trainingMap.value)) {
+    trainingMap.value = defaultTutorialMap(next) ?? trainingMap.value;
+  }
+  assist.value = next.assist;
+}
+function pickTrack(track: TutorialTrackId) {
+  const next = firstTutorial(track);
+  if (next) pickTutorial(next);
+}
 function pickMode(m: FlightMode) {
   mode.value = m;
-  screen.value = 'select';
+  if (m === 'training') {
+    pickTutorial(tutorial.value);
+    screen.value = 'training';
+  } else {
+    screen.value = 'select';
+  }
 }
 function pickMap(id: string) {
-  map.value = id as MapId;
-  screen.value = 'select';
+  if (mode.value === 'training') {
+    trainingMap.value = id as MapId;
+    screen.value = 'training';
+  } else {
+    map.value = id as MapId;
+    screen.value = 'select';
+  }
 }
 
-const choice = (): FlightChoice => ({ aircraft: aircraft.value.id, mode: mode.value, map: map.value, assist: assist.value });
-/** Only flyable aircraft are remembered: a coming-soon one couldn't be flown next time either. */
-const changed = () => { if (!soon.value) emit('change', choice()); };
-watch([aircraft, mode, map, assist], changed);
+const choice = (): FlightChoice => (mode.value === 'training'
+  ? {
+      aircraft: trainingAircraft.value ?? aircraft.value.id,
+      mode: 'training',
+      map: trainingMap.value,
+      assist: assist.value,
+      tutorial: tutorial.value.id,
+    }
+  : { aircraft: aircraft.value.id, mode: mode.value, map: map.value, assist: assist.value });
+/** Only flyable selections are remembered: a coming-soon one couldn't be flown next time either. */
+const changed = () => {
+  if (mode.value === 'training' ? trainingFlyable.value : !soon.value) emit('change', choice());
+};
+watch([aircraft, mode, map, assist, tutorial, trainingAircraft, trainingMap], changed);
 /** A level tapped: also the one already chosen, to take it back from the switch. */
 function pickLevel(a: AssistLevel) {
   if (a === assist.value) changed();
   else assist.value = a;
 }
 function fly() {
-  if (flyable.value) emit('fly', choice());
+  if (mode.value === 'training' ? trainingFlyable.value : flyable.value) emit('fly', choice());
 }
 
 // A swipe across the aircraft's name steps to the next or previous one.
@@ -193,8 +262,82 @@ function swipeEnd(e: PointerEvent) {
       </div>
     </template>
 
+    <template v-else-if="screen === 'training'">
+      <div class="split wide">
+        <section class="pane" :aria-label="t.trainingLessons">
+          <div class="chips tracks" role="group" :aria-label="t.trainingTrack">
+            <button
+              v-for="track in TUTORIAL_TRACK_IDS" :key="track" :aria-pressed="track === tutorial.track"
+              @click="pickTrack(track)"
+            >{{ t.tutorialTracks[track] }}</button>
+          </div>
+          <div class="lessons" role="group" :aria-label="t.trainingLessons">
+            <button
+              v-for="(lesson, i) in trackLessons" :key="lesson.id" :aria-pressed="lesson.id === tutorial.id"
+              @click="pickTutorial(lesson)"
+            >
+              <span class="lesson-num">{{ i + 1 }}</span>
+              <span class="about">
+                <h3>{{ lessonText(lesson).name }}</h3>
+                <span class="desc">{{ lessonText(lesson).description }}</span>
+              </span>
+              <span v-if="!isTutorialPlayable(lesson)" class="soon">{{ t.soon }}</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="pane settings" :aria-label="t.trainingSetup">
+          <h3 class="label">{{ t.aircraftLabel }}</h3>
+          <template v-if="lessonAircraft.length">
+            <div class="chips" role="group" :aria-label="t.aircraftLabel">
+              <button
+                v-for="a in lessonAircraft" :key="a.id" :aria-pressed="a.id === trainingAircraft"
+                @click="trainingAircraft = a.id"
+              >
+                {{ text(a).name }}<span v-if="!isFlyable(a)" class="soon-inline">{{ t.soon }}</span>
+              </button>
+            </div>
+            <p v-if="trainingAircraftSpec" class="desc">{{ text(trainingAircraftSpec).description }}</p>
+            <button
+              v-if="trainingAircraftSpec?.flight" class="text configure"
+              @click="emit('configure', trainingAircraftSpec.id)"
+            >
+              {{ t.setupOpen(text(trainingAircraftSpec).name) }}
+            </button>
+          </template>
+          <p v-else class="desc">{{ t.trainingNoAircraft }}</p>
+
+          <div class="thumb">
+            <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <rect width="160" height="90" :fill="SKY" />
+              <path :d="art(trainingMap).far" :fill="art(trainingMap).farColour" />
+              <path :d="art(trainingMap).near" :fill="art(trainingMap).nearColour" />
+              <path :d="art(trainingMap).feature" :fill="art(trainingMap).featureColour" />
+            </svg>
+            <div class="caption">
+              <div class="about"><h3>{{ place(trainingMap).name }}</h3><div class="desc">{{ place(trainingMap).description }}</div></div>
+              <button v-if="lessonMaps.length > 1" class="text" @click="screen = 'maps'">{{ t.changeMap }}</button>
+            </div>
+          </div>
+
+          <h3 class="label assists-title">{{ t.assistLabel }}</h3>
+          <div class="chips assists" role="group" :aria-label="t.assistLabel">
+            <button v-for="a in ASSIST_LEVELS" :key="a" :aria-pressed="a === assist" @click="pickLevel(a)">
+              {{ t.assists[a].name }}<span v-if="a === switchLevel" class="badge">{{ t.assistSwitchBadge }}</span>
+            </button>
+          </div>
+          <p class="assist-text">{{ t.assists[assist].description }}</p>
+          <p v-if="switchBound" class="note">{{ t.assistSwitchNote }}</p>
+        </section>
+      </div>
+      <div class="bar wide">
+        <span role="status">{{ trainingSummary }}</span>
+        <button class="fly" :disabled="!trainingFlyable" @click="fly">{{ t.fly }}</button>
+      </div>
+    </template>
+
     <div v-else class="maps wide" role="group" :aria-label="t.mapLabel">
-      <button v-for="m in MAPS" :key="m.id" :aria-pressed="m.id === map" @click="pickMap(m.id)">
+      <button v-for="m in shownMaps" :key="m.id" :aria-pressed="m.id === activeMap" @click="pickMap(m.id)">
         <svg viewBox="0 0 160 90" aria-hidden="true">
           <rect width="160" height="90" :fill="SKY" />
           <path :d="art(m.id).far" :fill="art(m.id).farColour" />
@@ -260,6 +403,17 @@ h1 { flex: 1; min-width: 0; font-size: 24px; }
 .settings { background: #111b25; }
 .chips { display: flex; gap: 8px; }
 .chips button { flex: 1; font-weight: 600; }
+.tracks { flex-wrap: wrap; }
+.tracks button { flex: 1 1 auto; padding: 0 10px; white-space: nowrap; }
+.lessons { display: flex; flex-direction: column; gap: 8px; }
+.lessons button { display: flex; align-items: center; gap: 12px; padding: 12px 14px; text-align: left; }
+.lessons [aria-pressed='true'] { border-color: #ff8a3d; background: #1e2d3d; }
+.lesson-num {
+  flex: none; width: 26px; font: 700 22px 'Barlow Condensed', Barlow, sans-serif; color: #ff8a3d; text-align: center;
+}
+.lessons h3 { font-size: 20px; }
+.lessons .desc { display: block; }
+.soon-inline { margin-left: 6px; font-size: 11px; opacity: 0.75; }
 .assists { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .chips [aria-pressed='true'] { background: #eef3f7; color: #0d141c; }
 .badge { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #6fd0ff33; color: #2a8cc0; font-size: 11px; }

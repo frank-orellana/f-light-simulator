@@ -1,0 +1,58 @@
+{
+  "tracks": [
+    {
+      "id": "rcPlane",
+      "aircraft": ["cadet", "kestrel"],
+      "maps": ["town"],
+      "tutorials": [
+        { "id": "rc-plane-controls", "assist": "trainer" },
+        { "id": "rc-plane-takeoff", "assist": "trainer" },
+        { "id": "rc-plane-turns", "assist": "trainer" },
+        { "id": "rc-plane-landing", "assist": "trainer" }
+      ]
+    },
+    {
+      "id": "realPlane",
+      "aircraft": ["tourer"],
+      "maps": ["town"],
+      "tutorials": [
+        { "id": "real-plane-cockpit", "assist": "trainer" },
+        { "id": "real-plane-takeoff", "assist": "trainer" },
+        { "id": "real-plane-circuit", "assist": "trainer" },
+        { "id": "real-plane-landing", "assist": "trainer" }
+      ]
+    },
+    {
+      "id": "rcHeli",
+      "aircraft": ["heliTrainer"],
+      "maps": ["town"],
+      "tutorials": [
+        { "id": "rc-heli-hover", "assist": "trainer" },
+        { "id": "rc-heli-orientation", "assist": "trainer" },
+        { "id": "rc-heli-forward", "assist": "trainer" },
+        { "id": "rc-heli-landing", "assist": "trainer" }
+      ]
+    },
+    {
+      "id": "realHeli",
+      "aircraft": [],
+      "maps": ["town"],
+      "tutorials": [
+        { "id": "real-heli-hover", "assist": "trainer" },
+        { "id": "real-heli-transition", "assist": "trainer" },
+        { "id": "real-heli-approach", "assist": "trainer" }
+      ]
+    },
+    {
+      "id": "fpvDrone",
+      "aircraft": ["whoop", "racer"],
+      "maps": ["town"],
+      "tutorials": [
+        { "id": "fpv-drone-hover", "assist": "easy" },
+        { "id": "fpv-drone-forward", "assist": "trainer" },
+        { "id": "fpv-drone-acro", "assist": "acro" },
+        { "id": "fpv-drone-landing", "assist": "trainer" }
+      ]
+    }
+  ]
+}

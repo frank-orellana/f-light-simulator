@@ -33,8 +33,8 @@ export interface Profile {
   language: string | null; // null = follow the browser
   touch: TouchMode;
   controllers: Record<string, ControllerProfile>; // keyed by controllerKey (the model)
-  // The last choice on the start screen; map: see maps.ts; assist: assist.ts.
-  flight: { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel };
+  // The last choice on the start screen; map: see maps.ts; assist: assist.ts; tutorial: tutorials.ts.
+  flight: { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel; tutorial?: string };
   setups: Record<string, AircraftSetup>; // per aircraft id: see setup.ts
   telemetry: boolean; // anonymous usage data; the player can turn it off
   graphics: GraphicsSettings;

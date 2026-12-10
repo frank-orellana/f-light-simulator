@@ -8,7 +8,7 @@ export const AIRCRAFT_CATEGORIES: AircraftCategory[] = ['airplane', 'helicopter'
 export type FlightMode = 'training' | 'freeflight' | 'race' | 'mission';
 export const FLIGHT_MODES: FlightMode[] = ['training', 'freeflight', 'race', 'mission'];
 /** Modes that are playable today; the others are listed as coming soon. */
-export const AVAILABLE_MODES: FlightMode[] = ['freeflight'];
+export const AVAILABLE_MODES: FlightMode[] = ['training', 'freeflight'];
 
 export type Rgb = [r: number, g: number, b: number];
 export type Vec3 = [x: number, y: number, z: number];

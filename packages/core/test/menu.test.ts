@@ -6,8 +6,12 @@ test('the menu opens on the modes the first time, then on the last flight set up
   assert.equal(startScreen(true, false), 'mode');
   assert.equal(startScreen(false, false), 'select');
   assert.equal(startScreen(true, true), 'select'); // opened during a flight
+  assert.equal(startScreen(false, false, 'training'), 'training');
+  assert.equal(startScreen(true, true, 'training'), 'training');
   assert.equal(backFrom('maps'), 'select');
+  assert.equal(backFrom('maps', 'training'), 'training');
   assert.equal(backFrom('select'), 'mode');
+  assert.equal(backFrom('training'), 'mode');
   assert.equal(backFrom('mode'), undefined);
 });
 
@@ -24,6 +28,7 @@ test('aircraft step through their type, flyable or not, and stop at its ends', (
 
 test('a flight starts only with a flyable aircraft in a playable mode', () => {
   assert.ok(canFly('whoop', 'freeflight'));
+  assert.ok(canFly('cadet', 'training'));
   assert.ok(!canFly('heliTrainer', 'freeflight')); // coming soon
   assert.ok(!canFly('whoop', 'race'));
   assert.ok(!canFly(undefined, 'freeflight'));
