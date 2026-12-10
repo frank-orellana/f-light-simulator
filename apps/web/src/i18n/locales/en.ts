@@ -143,6 +143,7 @@ export const en = {
   otherWay: 'Now hold the input for the OTHER way, then press Next.',
   controllerConfig: 'Controller config',
   controllerPick: 'Controller to set up',
+  controllerNotListed: 'Another controller not listed? Press a button on it: after the page loads, the browser shows each controller only once it is used.',
   controllerNotSetUp: (name: string) => `${name} (not set up)`,
   controllersTogether: 'Every controller that is set up flies at once: their sticks add up, and the throttle takes the highest.',
   newController: (name: string) => `New controller: ${name}. Calibrate it now?`,

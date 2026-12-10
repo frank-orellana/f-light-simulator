@@ -144,6 +144,7 @@ export const es: Messages = {
   otherWay: 'Ahora mantén el control para el OTRO sentido y pulsa Siguiente.',
   controllerConfig: 'Configurar control',
   controllerPick: 'Control a configurar',
+  controllerNotListed: '¿Falta otro control? Pulsa un botón en él: tras cargar la página, el navegador muestra cada control solo cuando se usa.',
   controllerNotSetUp: (name: string) => `${name} (sin configurar)`,
   controllersTogether: 'Todos los controles configurados vuelan a la vez: sus palancas se suman y el acelerador toma el más alto.',
   newController: (name: string) => `Control nuevo: ${name}. ¿Calibrarlo ahora?`,

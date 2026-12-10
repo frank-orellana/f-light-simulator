@@ -188,6 +188,7 @@ async function importFile(e: Event) {
         </template>
         <div v-if="deviceId">{{ deviceName }}<div class="note">{{ deviceId }}</div></div>
         <div v-else>{{ t.noController }}</div>
+        <p v-if="deviceId" class="note">{{ t.controllerNotListed }}</p>
         <button class="action" :disabled="!deviceId" @click="emit('calibrate')">{{ t.controllerConfig }}</button>
 
         <h2>{{ t.savedControllers }}</h2>
