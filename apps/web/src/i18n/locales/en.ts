@@ -3,6 +3,7 @@ export const en = {
   noController: 'No radio detected. Move a stick or press a switch.',
   returnToField: (seconds: number) => `Return to the flying zone in ${seconds}…`,
   stall: 'STALL',
+  rotorWarnings: { lowRpm: 'LOW ROTOR RPM', lowG: 'LOW G', vortexRing: 'VORTEX RING', highRpm: 'HIGH ROTOR RPM' },
   crashed: (seconds: number) => `CRASHED. Back on the runway in ${seconds}…`,
   reset: 'Reset',
   view: 'View',
@@ -27,6 +28,7 @@ export const en = {
     switchCall: (mode: string) => `Flight mode switch: ${mode}`,
     fields: { height: 'Height', speed: 'Speed', distance: 'Distance', throttle: 'Throttle', mode: 'Mode' },
     flaps: 'Flaps', // shown with the flight data while they are down
+    rotor: 'Rotor', // a helicopter's rotor speed
     background: 'Background',
     opacity: 'Opacity',
     units: 'Units',

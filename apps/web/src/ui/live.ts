@@ -3,6 +3,8 @@ import type { AssistLevel } from '@f-light/core/assist';
 import type { Controls } from '@f-light/core/input';
 import type { Quat } from '@f-light/core/math';
 
+export type RotorWarning = 'lowRpm' | 'lowG' | 'vortexRing' | 'highRpm';
+
 // Values that change every frame. Read them only in small display components: a template
 // that reads them re-renders every frame, which makes open <select> menus flicker.
 export const raw = shallowRef<number[]>([]);
@@ -12,6 +14,9 @@ export const radioScreen = shallowRef<HTMLElement | null>(null);
 export const status = reactive({
   height: 0, speed: 0, crashed: false,
   stall: false, // the stall warning (core stallWarning)
+  rotorRpm: 0, // a helicopter's rotor speed, a share of 100 %; 0: no rotor
+  /** A helicopter's most urgent warning, if any. */
+  rotorWarning: undefined as RotorWarning | undefined,
   assist: undefined as AssistLevel | undefined, // the level flown, switch included; none: no levels
   assistBySwitch: false, // picked by the flight mode switch, not the menu
   distance: 0, // from the start, horizontally

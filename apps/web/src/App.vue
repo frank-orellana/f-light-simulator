@@ -348,6 +348,10 @@ function frame(elapsed: number) {
   status.speed = Math.hypot(...s.velocity);
   status.crashed = s.crashed;
   status.stall = stallWarning(s, status.stall);
+  const r = s.rotor;
+  status.rotorRpm = r?.rpm ?? 0;
+  status.rotorWarning = !r || s.crashed ? undefined
+    : r.lowRpm ? 'lowRpm' : r.lowG ? 'lowG' : r.vortexRing ? 'vortexRing' : r.highRpm ? 'highRpm' : undefined;
   status.orientation = [...s.orientation] as Quat; // a copy: the model turns its own in place, unseen by Vue
   if (elapsed > 0) status.fps = status.fps ? status.fps * 0.95 + 0.05 / elapsed : 1 / elapsed;
   return s;

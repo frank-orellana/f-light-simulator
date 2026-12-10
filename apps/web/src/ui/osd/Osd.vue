@@ -108,6 +108,7 @@ function drop() {
     <div v-if="status.crashed && !editing" class="crash" role="alert">{{ t.crashed(status.resetIn) }}</div>
     <div v-else-if="status.returnIn && !editing" class="crash outside" role="alert">{{ t.returnToField(status.returnIn) }}</div>
     <div v-if="status.stall && !editing" class="stall" role="alert">{{ t.stall }}</div>
+    <div v-else-if="status.rotorWarning && !editing" class="stall" role="alert">{{ t.rotorWarnings[status.rotorWarning] }}</div>
     <div v-if="called && !editing" class="called" role="status">{{ t.osd.switchCall(t.assists[called].name) }}</div>
 
     <div
