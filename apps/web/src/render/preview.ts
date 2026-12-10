@@ -18,6 +18,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { AircraftSpec } from '@f-light/core/aircraft';
+import { buildHeli } from './heli';
 
 registerBuiltInLoaders();
 
@@ -120,6 +121,10 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
         disc.parent = holder;
         box([s * 0.04, s * 0.03, arm * 1.1], [(x * arm) / 2 / Math.SQRT2, 0, (z * arm) / 2 / Math.SQRT2], body);
       }
+    } else if (look?.heli) {
+      buildHeli(scene, holder, look.heli, {
+        body, blades: wing, trim: paint(...look.trim), dark: paint(0.1, 0.1, 0.1), blur: paint(0.8, 0.85, 0.9, 0.3),
+      }, false);
     } else if (a.category === 'helicopter') {
       box([s * 0.25, s * 0.3, s * 0.5], [0, 0, 0], body);
       box([s * 0.06, s * 0.06, s * 0.6], [0, s * 0.05, -s * 0.5], body);

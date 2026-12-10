@@ -26,6 +26,7 @@ import { createWorldTerrain } from './worldTerrain';
 import { createRadioScreen } from './radioScreen';
 import { buildCabin, type Cabin } from './cabin';
 import { moveParts, PROP_DISC, type MovingModel } from './movingParts';
+import { buildHeli, type HeliModel } from './heli';
 
 export { VIEWS, nextView, type View } from './cameras';
 
@@ -169,6 +170,7 @@ export function startRenderer(
   let cabin: Cabin | undefined;
   let moving: MovingModel | undefined;
   let quadNode: TransformNode | undefined;
+  let heli: HeliModel | undefined;
   function setAircraft(look: AirplaneLook) {
     current = look;
     for (const child of plane.getChildMeshes()) {
@@ -179,7 +181,8 @@ export function startRenderer(
     cabin?.dispose();
     moving?.dispose();
     quadNode?.dispose();
-    cockpit = cabin = moving = quadNode = undefined;
+    heli?.dispose();
+    cockpit = cabin = moving = quadNode = heli = undefined;
     const { span, length: l, chord, wingY } = look;
     const body = paint('fuselage', ...look.fuselage);
     const wing = paint('wing', ...look.wing);
@@ -188,6 +191,20 @@ export function startRenderer(
       // Drawn from simple shapes until its model has loaded (or if it fails to).
       quadNode = buildQuad(look.quad, body, wing);
       if (look.model) void loadModel(look.model, ++loads, quadNode.getChildMeshes());
+      shadowCasters = undefined;
+      return;
+    }
+    if (look.heli) {
+      // A rotor's blur: darker and denser than a small prop's, seen from far behind.
+      const blur = paint('rotorBlur', 0.22, 0.22, 0.24);
+      blur.unfreeze();
+      blur.alpha = 0.4;
+      blur.freeze();
+      heli = buildHeli(scene, plane, look.heli, { body, blades: wing, trim, dark, blur });
+      if (look.cockpit.cabin) {
+        cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER);
+        cabin.node.position.set(...look.cockpit.eye);
+      }
       shadowCasters = undefined;
       return;
     }
@@ -367,6 +384,7 @@ export function startRenderer(
     world.update(dt, eye.x, eye.z, eye.y);
     if (cabin && getView() === 'cockpit') cabin.update(state);
     moving?.update(state);
+    heli?.update(state);
     radio.update(getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
     scene.render();
     warm ||= scene.isReady();
