@@ -3,7 +3,8 @@
 // panel can later. Screens: pick a mode, set up the flight (aircraft, map, assists), choose
 // a map.
 import {
-  AIRCRAFT, AVAILABLE_MODES, findAircraft, isFlyable, type AircraftCategory, type AircraftSpec, type FlightMode,
+  AIRCRAFT, AVAILABLE_MODES, findAircraft, isFlyable, offeredIn, type AircraftCategory, type AircraftSpec,
+  type FlightMode,
 } from './aircraft.ts';
 
 export type MenuScreen = 'mode' | 'select' | 'maps' | 'training';
@@ -42,8 +43,8 @@ export function stepAircraft(id: string, step: number): AircraftSpec | undefined
   return list[list.indexOf(a) + step];
 }
 
-/** Whether a flight can start: an aircraft that flies, in a mode that is playable. */
+/** Whether a flight can start: an aircraft that flies, in a mode that is playable and offers it. */
 export function canFly(aircraft: string | undefined, mode: FlightMode) {
   const a = aircraft ? findAircraft(aircraft) : undefined;
-  return !!a && isFlyable(a) && AVAILABLE_MODES.includes(mode);
+  return !!a && isFlyable(a) && AVAILABLE_MODES.includes(mode) && offeredIn(a, mode);
 }

@@ -39,7 +39,7 @@
     {
       "id": "realHeli",
       "achievement": "track_real_heli",
-      "aircraft": [],
+      "aircraft": ["heliPiston"],
       "maps": ["town"],
       "tutorials": [
         { "id": "real-heli-hover", "achievement": "tutorial_real_heli_hover", "assist": "trainer" },

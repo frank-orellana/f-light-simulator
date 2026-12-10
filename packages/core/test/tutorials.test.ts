@@ -40,20 +40,20 @@ test('playability follows whether a tutorial has a flyable aircraft and a map', 
   assert.ok(isTrackPlayable('rcPlane'));
   assert.ok(isTrackPlayable('realPlane'));
   assert.ok(isTrackPlayable('fpvDrone'));
-  assert.ok(!isTrackPlayable('rcHeli')); // heliTrainer is coming soon
-  assert.ok(!isTrackPlayable('realHeli')); // no full-size helicopter yet
+  assert.ok(isTrackPlayable('rcHeli'));
+  assert.ok(isTrackPlayable('realHeli'));
 
   const rcPlane = firstTutorial('rcPlane')!;
   assert.ok(isTutorialPlayable(rcPlane));
   assert.equal(defaultTutorialAircraft(rcPlane), 'cadet');
 
   const rcHeli = firstTutorial('rcHeli')!;
-  assert.ok(!isTutorialPlayable(rcHeli));
+  assert.ok(isTutorialPlayable(rcHeli));
   assert.equal(defaultTutorialAircraft(rcHeli), 'heliTrainer');
 
   const realHeli = firstTutorial('realHeli')!;
-  assert.ok(!isTutorialPlayable(realHeli));
-  assert.equal(defaultTutorialAircraft(realHeli), undefined);
+  assert.ok(isTutorialPlayable(realHeli));
+  assert.equal(defaultTutorialAircraft(realHeli), 'heliPiston');
 });
 
 test('a tutorial starts only with an allowed, flyable aircraft on an allowed map', () => {
@@ -67,7 +67,9 @@ test('a tutorial starts only with an allowed, flyable aircraft on an allowed map
   assert.ok(canStartTutorial('fpv-drone-hover', 'whoop', 'town'));
   assert.ok(canStartTutorial('fpv-drone-acro', 'racer', 'town'));
 
-  assert.ok(!canStartTutorial('rc-heli-hover', 'heliTrainer', 'town')); // coming soon
+  assert.ok(canStartTutorial('rc-heli-hover', 'heliTrainer', 'town'));
+  assert.ok(canStartTutorial('real-heli-hover', 'heliPiston', 'town'));
+  assert.ok(!canStartTutorial('real-heli-hover', 'heliTrainer', 'town')); // wrong aircraft for track
   assert.ok(!canStartTutorial('real-heli-hover', undefined, 'town'));
   assert.ok(!canStartTutorial('unknown-lesson', 'cadet', 'town'));
 });

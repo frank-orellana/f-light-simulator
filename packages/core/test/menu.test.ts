@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { findAircraft, offeredIn } from '../src/aircraft.ts';
 import { backFrom, canFly, firstAircraft, startScreen, stepAircraft } from '../src/menu.ts';
 
 test('the menu opens on the modes the first time, then on the last flight set up', () => {
@@ -23,13 +24,21 @@ test('aircraft step through their type, flyable or not, and stop at its ends', (
   assert.equal(stepAircraft('tourer', -1)?.id, 'kestrel');
   assert.equal(stepAircraft('nothing', 1), undefined);
   assert.equal(firstAircraft('drone')?.id, 'whoop');
-  assert.equal(firstAircraft('helicopter')?.id, 'heliTrainer'); // only coming soon: still shown
+  assert.equal(firstAircraft('helicopter')?.id, 'heliTrainer');
 });
 
 test('a flight starts only with a flyable aircraft in a playable mode', () => {
   assert.ok(canFly('whoop', 'freeflight'));
   assert.ok(canFly('cadet', 'training'));
-  assert.ok(!canFly('heliTrainer', 'freeflight')); // coming soon
+  assert.ok(canFly('heliTrainer', 'freeflight'));
+  assert.ok(canFly('heliPiston', 'training'));
   assert.ok(!canFly('whoop', 'race'));
   assert.ok(!canFly(undefined, 'freeflight'));
+});
+
+test('an aircraft is offered only in its own modes', () => {
+  const rc = findAircraft('heliTrainer')!, piston = findAircraft('heliPiston')!;
+  assert.ok(offeredIn(rc, 'freeflight') && offeredIn(rc, 'training') && !offeredIn(rc, 'mission'));
+  assert.ok(offeredIn(piston, 'mission') && !offeredIn(piston, 'race'));
+  assert.ok(offeredIn(findAircraft('cadet')!, 'race')); // no list: every mode
 });

@@ -1,6 +1,8 @@
 import { ComponentAirplane, type AirplaneSpec } from './airplane.ts';
 import type { AircraftBrand } from './brand.ts';
 import type { FlightModel } from './flightModel.ts';
+import { Helicopter, type HeliSpec } from './helicopter.ts';
+import { PISTON_TRAINER, SPORT_450 } from './helicopters.ts';
 import { Quadcopter, type QuadSpec } from './quadcopter.ts';
 
 export type AircraftCategory = 'airplane' | 'helicopter' | 'drone';
@@ -47,6 +49,9 @@ export interface AirplaneLook {
    * the wing's its frame (or ducts), the trim its canopy.
    */
   quad?: { size: number; duct: number; motor: Rgb; prop?: Rgb };
+  /** A helicopter, drawn as its rotors, cabin, boom and skids instead of the airplane's boxes.
+   *  The fuselage colour is its cabin, the wing's its blades, the trim its boom and skids. */
+  heli?: HeliShape;
   /** Wing struts from the fuselage to the wing (strut-braced high wings). */
   struts?: boolean;
   /** Chase camera: how far behind and how high above the aircraft. */
@@ -55,11 +60,34 @@ export interface AirplaneLook {
   startView?: 'ground' | 'cockpit' | 'onboard' | 'chase';
 }
 
+/** A helicopter's shapes for the renderer, body axes in metres: most of it from its flight data. */
+export interface HeliShape {
+  rotor: { radius: number; hub: Vec3; blades: number; turns: 'clockwise' | 'counterclockwise' };
+  tail: { radius: number; at: Vec3 };
+  skids: { height: number; track: number; front: number; back: number };
+  /** The cabin: width, height and length, and its centre. */
+  cabin: { size: Vec3; at: Vec3 };
+}
+
+export const heliShape = ({ rotor, tail, skids }: HeliSpec, cabin: HeliShape['cabin']): HeliShape => ({
+  rotor: { radius: rotor.radius, hub: rotor.hub, blades: rotor.blades, turns: rotor.turns },
+  tail: { radius: tail.radius, at: tail.at },
+  skids,
+  cabin,
+});
+
 /** Which flight model an aircraft uses, with its data. */
-export type FlightSpec = { model: 'airplane'; spec: AirplaneSpec } | { model: 'quad'; spec: QuadSpec };
+export type FlightSpec =
+  | { model: 'airplane'; spec: AirplaneSpec }
+  | { model: 'quad'; spec: QuadSpec }
+  | { model: 'heli'; spec: HeliSpec };
 
 export function createFlightModel(flight: FlightSpec): FlightModel {
-  return flight.model === 'quad' ? new Quadcopter(flight.spec) : new ComponentAirplane(flight.spec);
+  switch (flight.model) {
+    case 'quad': return new Quadcopter(flight.spec);
+    case 'heli': return new Helicopter(flight.spec);
+    default: return new ComponentAirplane(flight.spec);
+  }
 }
 
 /**
@@ -188,6 +216,8 @@ export interface AircraftSpec {
   mass: number; // kg
   /** Generic unless licensed (brand.ts); missing: generic. Its name is t.aircraft[id]. */
   brand?: AircraftBrand;
+  /** The modes it is offered in; missing: every mode. */
+  modes?: FlightMode[];
   /** Missing until the aircraft has a flight model; shown as coming soon. */
   flight?: FlightSpec & { look: AirplaneLook };
 }
@@ -239,7 +269,41 @@ export const AIRCRAFT: AircraftSpec[] = [
       },
     },
   },
-  { id: 'heliTrainer', category: 'helicopter', span: 0.7, mass: 0.9 },
+  {
+    // A 450-class flybarless RC helicopter (helicopters.ts).
+    id: 'heliTrainer', category: 'helicopter', span: 0.71, mass: SPORT_450.mass,
+    modes: ['freeflight', 'training'],
+    flight: {
+      model: 'heli', spec: SPORT_450,
+      look: {
+        heli: heliShape(SPORT_450, { size: [0.07, 0.09, 0.2], at: [0, 0.01, 0.05] }),
+        span: 0.71, length: 0.64, chord: 0.07, wingY: 0,
+        fuselage: [0.95, 0.72, 0.1], wing: [0.08, 0.08, 0.09], trim: [0.16, 0.16, 0.18],
+        // A camera on the canopy's nose.
+        cockpit: { eye: [0, 0.03, 0.15], width: 0.06 },
+        onboard: { eye: [0, 0.35, -1.1], pitchDown: 0.25, fov: 1.6 },
+        chase: { distance: 2.2, height: 0.7 },
+      },
+    },
+  },
+  {
+    // A two-seat piston trainer helicopter (helicopters.ts).
+    id: 'heliPiston', category: 'helicopter', span: 7.67, mass: PISTON_TRAINER.mass,
+    modes: ['training', 'freeflight', 'mission'],
+    flight: {
+      model: 'heli', spec: PISTON_TRAINER,
+      look: {
+        heli: heliShape(PISTON_TRAINER, { size: [1.1, 1.5, 2.4], at: [0, 0.2, 0.5] }),
+        span: 7.67, length: 6.24, chord: 1.1, wingY: 0,
+        fuselage: [0.72, 0.78, 0.84], wing: [0.18, 0.18, 0.2], trim: [0.12, 0.3, 0.52],
+        // In the right seat, looking out over the low panel through the bubble.
+        cockpit: { eye: [0.25, 0.55, 0.85], width: 1.05, cabin: true },
+        onboard: { eye: [0, 2.6, -3.5], pitchDown: 0.2, fov: 1.6 },
+        chase: { distance: 14, height: 4 },
+        startView: 'cockpit',
+      },
+    },
+  },
   {
     id: 'whoop', category: 'drone', span: 0.1, mass: 0.0345,
     flight: {
@@ -281,3 +345,5 @@ export const AIRCRAFT: AircraftSpec[] = [
 
 export const findAircraft = (id: string) => AIRCRAFT.find((a) => a.id === id);
 export const isFlyable = (a: AircraftSpec) => !!a.flight;
+/** Whether it is offered in this mode (flyable or not). */
+export const offeredIn = (a: AircraftSpec, mode: FlightMode) => !a.modes || a.modes.includes(mode);
