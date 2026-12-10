@@ -686,7 +686,10 @@ export class Helicopter implements FlightModel {
           tiltPitch = clamp(tiltPitch + BRAKE * (vf + 0.5 * d[0]) * (1 - Math.abs(c.pitch)), mode.angle);
           tiltRoll = clamp(tiltRoll - BRAKE * (vr + 0.5 * d[1]) * (1 - Math.abs(c.roll)), mode.angle);
         }
-        wantRoll = LEVEL_GAIN * (tiltRoll - rollAngle);
+        // Level is leaning a little against the tail rotor's push, as every helicopter hovers
+        // (with a counterclockwise rotor, left skid low): no drift with the sticks centred.
+        const push = -this.spin * this.tailLoads.thrust / (spec.mass * G);
+        wantRoll = LEVEL_GAIN * (tiltRoll - push - rollAngle);
         wantPitch = LEVEL_GAIN * (tiltPitch - pitchAngle);
       }
       const bandwidth = spec.flybarless ? 12 : 3; // ESTIMATE: rad/s, how briskly it answers
@@ -717,8 +720,8 @@ export class Helicopter implements FlightModel {
       // With a counterclockwise main rotor, less tail pitch yaws right.
       // Feed-forward: the tail pitch that answers the main rotor's torque (a gyro's collective
       // precompensation); the rate loop does the rest.
-      const answer = this.hover.tail * Math.max(-0.5, Math.min(2, this.loads.torque / this.hover.torque));
-      tailPitch = answer + this.spin * bandwidth / this.authority[2] * (error + bandwidth / 4 * this.integral[2]);
+      const answer = this.hover.tail * Math.max(-0.5, Math.min(3, this.loads.torque / this.hover.torque));
+      tailPitch = answer + this.spin * bandwidth / this.authority[2] * (error + bandwidth / 2 * this.integral[2]);
     }
     this.tailPitch = Math.max(least, Math.min(most, tailPitch));
 
