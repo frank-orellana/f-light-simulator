@@ -21,6 +21,8 @@ export const EXTERIOR_LAYER = 0x40000000;
 const DEFAULT_LAYERS = 0x0fffffff;
 
 const DEG = Math.PI / 180;
+/** The chase view's width at the airplane, in wingspans: the wings and a fifth more. */
+const CHASE_WIDTH = 1.2;
 /** The RC pilot's eyes, beside the runway: the map's (FieldMap.pilot), set by the renderer. */
 export const PILOT = new Vector3(0, 1.7, 0);
 
@@ -69,7 +71,22 @@ export function createCameraRig(
     camera.updateUpVectorFromRotation = true; // bank with the aircraft
   }
 
+  /**
+   * How far behind an airplane the chase camera sits: the wings and a fifth more across the
+   * screen at the view's own field of view (the player's change widens it), in landscape or
+   * portrait, never closer than 1.3 lengths, so the tail does not fill the view. Drones and
+   * helicopters keep their own distance.
+   */
+  function chaseDistance(look: AirplaneLook) {
+    if (look.quad || look.heli) return look.chase.distance;
+    const halfWidth = Math.tan(fieldOfView(look, 'chase', 0) / 2) * camera.getEngine().getAspectRatio(camera);
+    return Math.max((CHASE_WIDTH * look.span) / (2 * halfWidth), 1.3 * look.length);
+  }
+
   // Chase camera: smoothed, follows the heading only, so pitch and roll show on the model.
+  // Behind an airplane its offset is what glides, so it swings round in turns but does not
+  // fall behind with speed; behind drones and helicopters the spot glides, and it trails.
+  const chaseOffset = new Vector3();
   const chaseAt = new Vector3();
   const heading = new Vector3(0, 0, 1);
   let chasing = false;
@@ -77,14 +94,25 @@ export function createCameraRig(
     const forward = Vector3.TransformNormal(new Vector3(0, 0, 1), plane.computeWorldMatrix(true));
     const flat = new Vector3(forward.x, 0, forward.z);
     if (flat.lengthSquared() > 0.01) heading.copyFrom(flat.normalize()); // keep it when going straight up or down
-    const { distance, height } = look.chase;
-    const goal = plane.position.subtract(heading.scale(distance));
-    goal.y = Math.max(plane.position.y + height, 0.3);
+    // Nearer or farther than the look's own distance, at the same angle and framing.
+    const distance = chaseDistance(look);
+    const scale = distance / look.chase.distance;
+    const goal = heading.scale(-distance);
+    goal.y = look.chase.height * scale;
+    const airplane = !look.quad && !look.heli;
+    if (chasing && !airplane) chaseAt.subtractToRef(plane.position, chaseOffset);
     // Snap after a reset or a view change, glide otherwise.
-    if (!chasing || Vector3.Distance(chaseAt, goal) > 30) chaseAt.copyFrom(goal);
-    else Vector3.LerpToRef(chaseAt, goal, 1 - Math.exp(-5 * dt), chaseAt);
+    if (!chasing || chaseOffset.subtract(goal).length() > 30) chaseOffset.copyFrom(goal);
+    else {
+      Vector3.LerpToRef(chaseOffset, goal, 1 - Math.exp(-5 * dt), chaseOffset);
+      // Round the aircraft, not across: a turn does not bring it nearer.
+      const across = Math.hypot(chaseOffset.x, chaseOffset.z);
+      if (airplane && across > 0.01) { chaseOffset.x *= distance / across; chaseOffset.z *= distance / across; }
+    }
+    plane.position.addToRef(chaseOffset, chaseAt);
+    chaseAt.y = Math.max(chaseAt.y, 0.3); // above the ground
     chasing = true;
-    lookAt(chaseAt, plane.position.add(heading.scale(look.length)));
+    lookAt(chaseAt, plane.position.add(heading.scale(look.length * scale)));
   }
 
   function update(view: View, dt: number, fov: Record<FovView, number>) {
