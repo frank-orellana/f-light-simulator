@@ -281,6 +281,7 @@ export const es: Messages = {
   trainingTrack: 'Categoría de entrenamiento',
   trainingLessons: 'Lecciones',
   trainingSetup: 'Preparación de la lección',
+  lessonCompleted: 'Completada',
   trainingNoAircraft: 'Aún no hay aeronaves disponibles para esta categoría.',
   trainingReady: (lesson: string, aircraft: string, map: string) => `${lesson} · ${aircraft} en ${map}`,
   trainingComingSoon: (track: string) => `Las lecciones de ${track} llegarán pronto`,

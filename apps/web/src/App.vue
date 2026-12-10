@@ -13,12 +13,14 @@ import { FlightSession } from '@f-light/core/session';
 import { stallWarning } from '@f-light/core/flightModel';
 import { DEFAULT_ASSIST, isAssistLevel } from '@f-light/core/assist';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
+import { syncAchievements } from '@f-light/core/gameAccount';
 import { applySetup, withSetup, type AircraftSetup } from '@f-light/core/setup';
 import {
   FOV_RANGE, lowerPreset, presetOf, withPreset, type GraphicsSettings, type Orientation, type OsdPlacement,
   type OsdSettings, type PlacedOsdItem,
 } from '@f-light/core/settings';
 import { localProfileStore as store } from './platform/localProfileStore';
+import { localGameAccount } from './platform/gameAccount';
 import { useGamepad } from './input/gamepad';
 import { createKeyboard } from './input/keyboard';
 import { createInputs } from './input/sources';
@@ -479,6 +481,12 @@ onMounted(async () => {
   startRendering();
   void useMap(profile.value.flight.map);
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
+  void syncAchievements(profile.value.progress, localGameAccount).then(({ progress, pushed, pulled }) => {
+    if (pushed.length || pulled.length) {
+      profile.value.progress = progress;
+      save();
+    }
+  });
 });
 onBeforeUnmount(() => {
   renderer?.stop();
@@ -518,7 +526,7 @@ onErrorCaptured((_err, instance) => {
     @done="closeWelcome" @calibrate="closeWelcome($event); calibrating = true"
     @setup="closeWelcome($event); settingsTab = 'controls'; settingsOpen = true"
   />
-  <StartMenu v-if="startMenuUp && !welcomeUp" :initial="profile.flight"
+  <StartMenu v-if="startMenuUp && !welcomeUp" :initial="profile.flight" :progress="profile.progress"
     :closable="hasFlown" :first-visit="firstVisit" :switch-bound="!!mapping?.flightMode"
     :switch-level="status.assistBySwitch ? status.assist : undefined" @fly="fly" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
   />

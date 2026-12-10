@@ -280,6 +280,7 @@ export const en = {
   trainingTrack: 'Training category',
   trainingLessons: 'Lessons',
   trainingSetup: 'Lesson setup',
+  lessonCompleted: 'Completed',
   trainingNoAircraft: 'No aircraft available for this category yet.',
   trainingReady: (lesson: string, aircraft: string, map: string) => `${lesson} · ${aircraft} at ${map}`,
   trainingComingSoon: (track: string) => `${track} lessons are coming soon`,

@@ -50,6 +50,12 @@ a camera pass, and the radio screen is a second one, so scene cost counts twice.
 - **Account sync:** implement `ProfileStore` against the server (planned: better-auth on
   Workers + D1). `version` and `updatedAt` are there for migrations and conflicts. Signing in
   links the telemetry install id to the account.
+- **Game accounts & achievements:** `packages/core/src/achievements.ts`, `progress.ts` and
+  `gameAccount.ts` hold canonical achievement IDs (with optional `platformIds` per store in
+  `data/tutorials.json`), offline-first `Profile.progress` with monotonic `mergeProgress`,
+  and the `GameAccountBridge` interface (`syncAchievements`). Web uses a no-op stub in
+  `apps/web/src/platform/gameAccount.ts` until Steam, Google Play Games or Game Center bridges
+  are wired in.
 - **Controller config database:** `controller_saved` events carry channel layouts per
   controller key. Once enough installs agree, serve a default layout by key so a known
   controller only needs a quick range sweep. It would replace `PRODUCTS` in `controllerInfo.ts`.

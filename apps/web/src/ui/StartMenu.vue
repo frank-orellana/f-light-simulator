@@ -10,6 +10,7 @@ import {
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { findMap, MAPS, type MapId } from '@f-light/core/maps';
 import { aircraftIn, backFrom, canFly, firstAircraft, startScreen, stepAircraft, type MenuScreen } from '@f-light/core/menu';
+import { isTutorialCompleted, trackCompletion, type Progress } from '@f-light/core/progress';
 import {
   TUTORIAL_TRACK_IDS, canStartTutorial, defaultTutorialAircraft, defaultTutorialMap,
   findTutorial, firstTutorial, isTutorialPlayable, tutorialAircraft, tutorialMaps, tutorialsIn,
@@ -35,7 +36,7 @@ export interface FlightChoice {
  * now instead of the one chosen here.
  */
 const props = defineProps<{
-  initial: FlightChoice; closable: boolean; firstVisit?: boolean; switchBound?: boolean; switchLevel?: AssistLevel;
+  initial: FlightChoice; progress?: Progress; closable: boolean; firstVisit?: boolean; switchBound?: boolean; switchLevel?: AssistLevel;
 }>();
 /** change: each pick, kept even if the menu is closed without flying; configure: open an aircraft's setup. */
 const emit = defineEmits<{
@@ -269,14 +270,20 @@ function swipeEnd(e: PointerEvent) {
             <button
               v-for="track in TUTORIAL_TRACK_IDS" :key="track" :aria-pressed="track === tutorial.track"
               @click="pickTrack(track)"
-            >{{ t.tutorialTracks[track] }}</button>
+            >
+              {{ t.tutorialTracks[track] }}
+              <span v-if="trackCompletion(progress, track).completed > 0" class="track-progress">
+                {{ trackCompletion(progress, track).completed }}/{{ trackCompletion(progress, track).total }}
+              </span>
+            </button>
           </div>
           <div class="lessons" role="group" :aria-label="t.trainingLessons">
             <button
               v-for="(lesson, i) in trackLessons" :key="lesson.id" :aria-pressed="lesson.id === tutorial.id"
               @click="pickTutorial(lesson)"
             >
-              <span class="lesson-num">{{ i + 1 }}</span>
+              <span v-if="isTutorialCompleted(progress, lesson.id)" class="lesson-num done" :aria-label="t.lessonCompleted">✓</span>
+              <span v-else class="lesson-num">{{ i + 1 }}</span>
               <span class="about">
                 <h3>{{ lessonText(lesson).name }}</h3>
                 <span class="desc">{{ lessonText(lesson).description }}</span>
@@ -411,6 +418,8 @@ h1 { flex: 1; min-width: 0; font-size: 24px; }
 .lesson-num {
   flex: none; width: 26px; font: 700 22px 'Barlow Condensed', Barlow, sans-serif; color: #ff8a3d; text-align: center;
 }
+.lesson-num.done { color: #8be3a1; }
+.track-progress { margin-left: 6px; font-size: 12px; opacity: 0.75; }
 .lessons h3 { font-size: 20px; }
 .lessons .desc { display: block; }
 .soon-inline { margin-left: 6px; font-size: 11px; opacity: 0.75; }
