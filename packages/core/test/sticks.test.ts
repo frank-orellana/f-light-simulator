@@ -178,6 +178,8 @@ test('keys and d-pads: part of the throw at a press, full after holding, centre 
   assert.equal(ramp.read('roll', 0, 1 / 60), 0);
   assert.equal(ramp.read('roll', -1, 1 / 60), -DIGITAL_START.roll); // starts over the other way
   assert.equal(ramp.read('roll', 1, 1 / 60), DIGITAL_START.roll); // reversing too
+  ramp.read('pitch', 1, 1 / 60);
+  assert.equal(ramp.read('pitch', 1, DIGITAL_RAMP * 2), DIGITAL_START.pitch); // pitch stays steady
 });
 
 test('a d-pad reads full throw before the ramp', () => {

@@ -283,9 +283,11 @@ export function invertBinding(b: Binding): Binding {
 /**
  * Keys and d-pads are on or off, nothing between. A press moves each centred control to part
  * of its throw (full roll or pitch would flick the aircraft over at a touch); held, it climbs
- * to full over DIGITAL_RAMP seconds; let go, it is back at centre at once.
+ * to DIGITAL_FULL over DIGITAL_RAMP seconds; let go, it is back at centre at once. Pitch stays
+ * at its start: climbing to full felt worse than a steady 40 %.
  */
 export const DIGITAL_START = { roll: 0.6, pitch: 0.4, yaw: 0.5 } as const;
+export const DIGITAL_FULL = { roll: 1, pitch: 0.4, yaw: 1 } as const;
 export const DIGITAL_RAMP = 0.5;
 
 type DigitalAxis = keyof typeof DIGITAL_START;
@@ -303,7 +305,7 @@ export class DigitalSticks {
     if (dir !== h.dir) { h.dir = dir; h.t = 0; } else h.t += dt;
     if (!dir) return 0;
     const start = DIGITAL_START[axis];
-    return dir * (start + (1 - start) * Math.min(1, h.t / DIGITAL_RAMP));
+    return dir * (start + (DIGITAL_FULL[axis] - start) * Math.min(1, h.t / DIGITAL_RAMP));
   }
 }
 
