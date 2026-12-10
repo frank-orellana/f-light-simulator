@@ -31,6 +31,7 @@ const emit = defineEmits<{
   language: [lang: string | null];
   telemetry: [on: boolean];
   restartInPlace: [on: boolean];
+  showWelcome: [on: boolean];
   touch: [mode: TouchMode];
   calibrate: [];
   useController: [controller: ControllerProfile]; // for the connected controller
@@ -153,6 +154,13 @@ async function importFile(e: Event) {
           {{ t.restartInPlace }}
         </label>
         <p class="note">{{ t.restartInPlaceNote }}</p>
+        <label class="check">
+          <input
+            type="checkbox" :checked="profile.showWelcome"
+            @change="emit('showWelcome', ($event.target as HTMLInputElement).checked)"
+          >
+          {{ t.showWelcome }}
+        </label>
       </section>
 
       <section v-else-if="tab === 'controls'" role="tabpanel">

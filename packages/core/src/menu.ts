@@ -29,13 +29,15 @@ export function firstAircraft(category: AircraftCategory): AircraftSpec | undefi
   return list.find(isFlyable) ?? list[0];
 }
 
-/** The aircraft step places before or after this one in its type, wrapping round. */
+/**
+ * The aircraft step places before or after this one in its type; undefined past either end
+ * (the carousel stops there, showing what is beside it instead of wrapping round).
+ */
 export function stepAircraft(id: string, step: number): AircraftSpec | undefined {
   const a = findAircraft(id);
   if (!a) return undefined;
   const list = aircraftIn(a.category);
-  const i = list.indexOf(a);
-  return list[(((i + step) % list.length) + list.length) % list.length];
+  return list[list.indexOf(a) + step];
 }
 
 /** Whether a flight can start: an aircraft that flies, in a mode that is playable. */

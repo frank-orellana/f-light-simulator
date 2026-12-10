@@ -80,3 +80,9 @@ test('settings saved before scenery and shadows existed keep their preset', () =
   // Custom settings get the default shadows.
   assert.equal(normalizeGraphics({ renderScale: 0.5 }).shadows, defaultGraphics().shadows);
 });
+
+test('the welcome message shows till it is turned off, also for profiles saved before it', () => {
+  assert.equal(migrateProfile({ version: 2 }).showWelcome, true);
+  assert.equal(migrateProfile({ version: 2, showWelcome: false }).showWelcome, false);
+  assert.equal(defaultProfile().showWelcome, true);
+});

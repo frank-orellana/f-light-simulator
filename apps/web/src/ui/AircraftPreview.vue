@@ -4,7 +4,7 @@ import type { AircraftSpec } from '@f-light/core/aircraft';
 import { createPreview, type Preview } from '../render/preview';
 import { t } from '../i18n';
 
-/** The aircraft on a turntable: drag to turn it, or the buttons (keyboard). */
+/** The aircraft on a turntable, turning slowly by itself: drag to turn it. The slot: buttons over it. */
 const props = defineProps<{ aircraft: AircraftSpec; name: string }>();
 
 const canvas = ref<HTMLCanvasElement>();
@@ -52,10 +52,7 @@ function up() {
       <span class="spinner" aria-hidden="true" />{{ t.loadingModel }}
     </div>
     <span v-else class="drag">{{ t.dragToRotate }}</span>
-    <div class="turn">
-      <button :aria-label="t.rotateLeft" :title="t.rotateLeft" @click="preview?.turn(-0.5, 0)">↺</button>
-      <button :aria-label="t.rotateRight" :title="t.rotateRight" @click="preview?.turn(0.5, 0)">↻</button>
-    </div>
+    <slot />
   </div>
 </template>
 
@@ -77,9 +74,4 @@ canvas:active { cursor: grabbing; }
 }
 @keyframes spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
-.turn { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
-.turn button {
-  width: 44px; min-height: 44px; font: inherit; font-size: 20px; color: inherit; cursor: pointer;
-  border: 1px solid #2c3d4e; background: #17222ecc; border-radius: 10px;
-}
 </style>

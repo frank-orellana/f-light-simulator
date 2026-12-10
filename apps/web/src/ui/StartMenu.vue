@@ -57,7 +57,11 @@ const summary = computed(() => (soon.value
 function pickType(c: AircraftCategory) {
   if (aircraft.value.category !== c) aircraft.value = firstAircraft(c)!;
 }
-const step = (n: number) => { aircraft.value = stepAircraft(aircraft.value.id, n)!; };
+/** Steps through the type; stays put past its ends. */
+const step = (n: number) => { aircraft.value = stepAircraft(aircraft.value.id, n) ?? aircraft.value; };
+const peeks = computed(() => (['prev', 'next'] as const)
+  .map((side) => ({ side, aircraft: stepAircraft(aircraft.value.id, side === 'prev' ? -1 : 1) }))
+  .filter((p): p is { side: 'prev' | 'next'; aircraft: AircraftSpec } => !!p.aircraft));
 function pickMode(m: FlightMode) {
   mode.value = m;
   screen.value = 'select';
@@ -129,9 +133,19 @@ function swipeEnd(e: PointerEvent) {
               v-for="c in AIRCRAFT_CATEGORIES" :key="c" :aria-pressed="c === aircraft.category" @click="pickType(c)"
             >{{ t.categories[c] }}</button>
           </div>
-          <AircraftPreview :aircraft="aircraft" :name="text(aircraft).name" />
+          <AircraftPreview :aircraft="aircraft" :name="text(aircraft).name">
+            <!-- The aircraft before and after this one in its type, a picture of each. -->
+            <button
+              v-for="p in peeks" :key="p.side" class="peek" :class="p.side"
+              :aria-label="`${p.side === 'prev' ? t.previousAircraft : t.nextAircraft}: ${text(p.aircraft).name}`"
+              :title="text(p.aircraft).name" @click="step(p.side === 'prev' ? -1 : 1)"
+            >
+              <span aria-hidden="true">{{ p.side === 'prev' ? '‹' : '' }} {{ isFlyable(p.aircraft) ? '' : t.soon }} {{ p.side === 'next' ? '›' : '' }}</span>
+              <img v-if="p.aircraft.flight?.look.model" :src="`models/${p.aircraft.flight.look.model}-thumb.png`" alt="">
+              <span v-else class="peek-name">{{ text(p.aircraft).name }}</span>
+            </button>
+          </AircraftPreview>
           <div class="picker" @pointerdown="swipeFrom = $event.clientX" @pointerup="swipeEnd">
-            <button class="icon" :aria-label="t.previousAircraft" :title="t.previousAircraft" @click="step(-1)">‹</button>
             <div class="about">
               <h2>{{ text(aircraft).name }}</h2>
               <div class="desc">{{ text(aircraft).description }}</div>
@@ -139,7 +153,6 @@ function swipeEnd(e: PointerEvent) {
                 <span v-for="a in inType" :key="a.id" :class="{ on: a === aircraft }" />
               </div>
             </div>
-            <button class="icon" :aria-label="t.nextAircraft" :title="t.nextAircraft" @click="step(1)">›</button>
           </div>
           <div class="stats">
             <span><span class="label">{{ t.span }}</span> <b>{{ t.metres(aircraft.span.toFixed(2)) }}</b></span>
@@ -260,6 +273,15 @@ h2 { font-size: 28px; }
 .dots .on { width: 20px; background: #ff8a3d; }
 .stats { display: flex; justify-content: center; gap: 24px; font-size: 14px; }
 .configure { align-self: center; }
+/* The aircraft either side, at the edges of the turntable. */
+.stage .peek {
+  position: absolute; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center;
+  gap: 2px; width: 72px; min-height: 60px; padding: 4px; font-size: 12px; background: #0d141c99;
+}
+.peek.prev { left: 6px; }
+.peek.next { right: 6px; }
+.peek img { display: block; width: 64px; height: 42px; object-fit: contain; opacity: 0.85; }
+.peek-name { font-size: 11px; line-height: 1.2; color: #a9bac9; }
 
 .thumb { position: relative; flex: 1 0 150px; border-radius: 14px; overflow: hidden; }
 .thumb svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -325,7 +347,6 @@ h3.label { font-size: 17px; }
   .assists-title, .thumb .desc { display: none; }
   .pane { padding: 6px 8px; gap: 5px; }
   .pane button { min-height: 32px; font-size: 13px; }
-  .picker .icon { font-size: 20px; }
   h2 { font-size: 20px; }
   .thumb h3 { font-size: 17px; }
   .picker .desc, .assist-text, .stats { font-size: 12px; line-height: 1.3; }
@@ -345,6 +366,8 @@ h3.label { font-size: 17px; }
   .picker .desc, .note, .stage :deep(.drag) { display: none; }
   .stage { flex: 1 0 78px; }
   .thumb { flex: 1 0 70px; }
-  .pane button, .stage :deep(.turn button) { min-height: 28px; }
+  .pane button { min-height: 28px; }
+  .stage .peek { width: 60px; min-height: 48px; }
+  .peek img { width: 48px; height: 32px; }
 }
 </style>

@@ -34,7 +34,22 @@ function script(flight: NonNullable<AircraftSpec['flight']>) {
   return flight.look.quad?.duct ? 'quad' : 'racer';
 }
 
+/** Runs one of the Blender scripts here; stops the build if it fails or prints no marker line. */
+function blenderRun(name: string, args: string[], marker: string) {
+  const run = spawnSync(blender(), [
+    '--background', '--factory-startup', '--python', join(root, 'tools/models', `${name}.py`), '--', ...args,
+  ], { encoding: 'utf8' });
+  const log = `${run.stdout}${run.stderr}`;
+  const line = log.split('\n').find((l) => l.startsWith(marker));
+  if (run.status !== 0 || !line) {
+    console.error(log);
+    process.exit(1);
+  }
+  console.log(line);
+}
+
 const temp = mkdtempSync(join(tmpdir(), 'f-light-models-'));
+const models = join(root, 'apps/web/public/models');
 for (const aircraft of AIRCRAFT) {
   const flight = aircraft.flight;
   if (!flight || (ids.length && !ids.includes(aircraft.id))) continue;
@@ -45,17 +60,9 @@ for (const aircraft of AIRCRAFT) {
     model.reset([0, 0, 0]);
     const restHeight = model.state.position[1];
     writeFileSync(specFile, JSON.stringify({ spec: flight.spec, look: flight.look, detail, restHeight }));
-    const out = join(root, 'apps/web/public/models', `${aircraft.id}${detail === 'low' ? '-low' : ''}.glb`);
-    const run = spawnSync(blender(), [
-      '--background', '--factory-startup', '--python', join(root, 'tools/models', `${script(flight)}.py`), '--',
-      specFile, out, ...(previews ? [join(previews, aircraft.id)] : []),
-    ], { encoding: 'utf8' });
-    const log = `${run.stdout}${run.stderr}`;
-    const line = log.split('\n').find((l) => l.startsWith('MODEL'));
-    if (run.status !== 0 || !line) {
-      console.error(log);
-      process.exit(1);
-    }
-    console.log(line);
+    const out = join(models, `${aircraft.id}${detail === 'low' ? '-low' : ''}.glb`);
+    blenderRun(script(flight), [specFile, out, ...(previews ? [join(previews, aircraft.id)] : [])], 'MODEL');
   }
+  // The start menu's picture of it, beside the turntable: models/<id>-thumb.png.
+  blenderRun('thumb', [join(models, `${aircraft.id}.glb`), join(models, `${aircraft.id}-thumb.png`)], 'THUMB');
 }

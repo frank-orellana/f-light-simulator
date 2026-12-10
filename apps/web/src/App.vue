@@ -36,6 +36,7 @@ import Osd from './ui/osd/Osd.vue';
 import SettingsScreen, { type SettingsTab } from './ui/SettingsScreen.vue';
 import { createZoomGestures } from './platform/zoom';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
+import WelcomeScreen from './ui/WelcomeScreen.vue';
 import AircraftSetupScreen from './ui/AircraftSetup.vue';
 import { controls, radioScreen, raw, status } from './ui/live';
 import { keyHints, keyLabel } from './ui/keyHints';
@@ -67,6 +68,8 @@ const flying = ref(false); // false while the start screen is up
 const hasFlown = ref(false); // the start screen can then be closed to resume that flight
 const firstVisit = ref(false); // never played: the start menu opens on the modes
 const graphicsFailed = ref(false);
+/** The welcome message, before the start menu: at each start till the player turns it off. */
+const welcomeUp = ref(false);
 /** The start menu covers the whole screen: the 3D view is not drawn under it. */
 const startMenuUp = computed(() => loaded.value && !flying.value && !editingLayout.value);
 
@@ -80,7 +83,7 @@ if (!onComputer.value) addEventListener('keydown', () => { onComputer.value = tr
 watchEffect(() => { keyHints.value = onComputer.value ? profile.value.keys : null; });
 // A controller with no calibration yet: new, or the first time the game is opened with it.
 const suggestCalibration = computed(() =>
-  loaded.value && !!pad.value && !mapping.value && !calibrating.value && !editingLayout.value
+  loaded.value && !welcomeUp.value && !!pad.value && !mapping.value && !calibrating.value && !editingLayout.value
   && !laterFor.has(pad.value.key));
 /** The on-screen sticks show the controls while flying; they take input without a controller. */
 const showSticks = computed(() => flying.value && profile.value.touch === 'on');
@@ -221,6 +224,10 @@ function changeLanguage(lang: string | null) {
 }
 function changeRestartInPlace(on: boolean) {
   profile.value.restartInPlace = session.restartInPlace = on;
+  save();
+}
+function changeShowWelcome(on: boolean) {
+  profile.value.showWelcome = on;
   save();
 }
 function changeTelemetry(on: boolean) {
@@ -427,6 +434,14 @@ function zoomDone() {
   save();
 }
 
+/** never: "Don't show this again" was ticked. */
+function closeWelcome(never: boolean) {
+  welcomeUp.value = false;
+  if (!never) return;
+  profile.value.showWelcome = false;
+  save();
+}
+
 /** Nothing can be drawn: often a stale cached copy that served HTML as shader code. */
 function graphicsFailure({ shader, errors, gpu }: ShaderFailure) {
   graphicsFailed.value = true;
@@ -443,6 +458,7 @@ onMounted(async () => {
   // First visit: graphics to suit the device, until measured (see checkFrameRate).
   const g = profile.value.graphics;
   firstVisit.value = !profile.value.updatedAt;
+  welcomeUp.value = profile.value.showWelcome;
   if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true);
   loaded.value = true;
   zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value, zoomBy, zoomDone);
@@ -479,11 +495,16 @@ onErrorCaptured((_err, instance) => {
   </div>
 
   <ControllerStatus
-    v-if="loaded && !settingsOpen && !editingLayout" :connected="!!pad" :ready="!!mapping" :name="padName"
+    v-if="loaded && !welcomeUp && !settingsOpen && !editingLayout" :connected="!!pad" :ready="!!mapping" :name="padName"
     @open="settingsTab = 'controls'; settingsOpen = true"
   />
 
-  <StartMenu v-if="startMenuUp" :initial="profile.flight"
+  <WelcomeScreen
+    v-if="welcomeUp" :controller="pad ? padName : undefined" :ready="!!mapping" :touch="prefersTouch()"
+    @done="closeWelcome" @calibrate="closeWelcome($event); calibrating = true"
+    @setup="closeWelcome($event); settingsTab = 'controls'; settingsOpen = true"
+  />
+  <StartMenu v-if="startMenuUp && !welcomeUp" :initial="profile.flight"
     :closable="hasFlown" :first-visit="firstVisit" :switch-bound="!!mapping?.flightMode"
     :switch-level="status.assistBySwitch ? status.assist : undefined" @fly="fly" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
   />
@@ -524,7 +545,7 @@ onErrorCaptured((_err, instance) => {
     v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :device-id="pad?.id ?? ''" :device-name="padName"
     :device-key="pad?.key ?? ''" :show-keyboard="onComputer"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @show-welcome="changeShowWelcome"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @stick-mode="changeStickMode"
   />

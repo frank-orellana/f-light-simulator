@@ -42,6 +42,7 @@ export interface Profile {
   keys: KeyBindings;
   stickMode: StickMode; // the pilot's mode: every controller and the touch sticks follow it
   restartInPlace: boolean; // after a crash: see FlightSession.restartInPlace
+  showWelcome: boolean; // the welcome message at start, till the player turns it off
 }
 
 /** Async on purpose: an account-sync store can replace the local one later. */
@@ -60,6 +61,7 @@ export const defaultProfile = (): Profile => ({
   keys: defaultKeys(),
   stickMode: DEFAULT_STICK_MODE,
   restartInPlace: false,
+  showWelcome: true,
 });
 
 /** Re-keys saved controllers by model. Profiles saved before 0.3 used the raw Gamepad.id. */
@@ -161,6 +163,7 @@ export function migrateProfile(saved: unknown): Profile {
       setups: normalizeSetups(saved.setups),
       stickMode: pilotMode(saved),
       restartInPlace: saved.restartInPlace === true,
+      showWelcome: saved.showWelcome !== false,
       touch: saved.touch === 'off' ? 'off' : 'on', // 'auto' before 0.3: now always shown
     };
   }

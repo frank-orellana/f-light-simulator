@@ -194,6 +194,9 @@ Known issues, to deal with later:
 
 ## Screen and settings
 - [ ] Hide unreleased features (modes, aircraft, maps) in release builds; show them in dev.
+- [ ] Welcome screen: a "recommended radio controllers" link (affiliate, with its "we may earn a
+      commission" note) once there is a page to link to; "how to set up your controller" opens
+      Settings > Controls until there is a guide page.
 - [ ] Fine-tune camera views per aircraft; check portrait and landscape.
 - [ ] Graphics presets: add shadows, view distance and texture quality as they arrive.
 - [ ] OSD: opacity per element (one slider for all today).

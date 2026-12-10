@@ -11,11 +11,12 @@ test('the menu opens on the modes the first time, then on the last flight set up
   assert.equal(backFrom('mode'), undefined);
 });
 
-test('aircraft step round their type, flyable or not', () => {
+test('aircraft step through their type, flyable or not, and stop at its ends', () => {
   assert.equal(stepAircraft('whoop', 1)?.id, 'racer');
-  assert.equal(stepAircraft('whoop', -1)?.id, 'racer'); // two drones: both ways wrap
-  assert.equal(stepAircraft('cadet', -1)?.id, 'tourer');
-  assert.equal(stepAircraft('tourer', 1)?.id, 'cadet');
+  assert.equal(stepAircraft('whoop', -1), undefined); // the first: nothing before it
+  assert.equal(stepAircraft('racer', 1), undefined);
+  assert.equal(stepAircraft('cadet', 1)?.id, 'kestrel');
+  assert.equal(stepAircraft('tourer', -1)?.id, 'kestrel');
   assert.equal(stepAircraft('nothing', 1), undefined);
   assert.equal(firstAircraft('drone')?.id, 'whoop');
   assert.equal(firstAircraft('helicopter')?.id, 'heliTrainer'); // only coming soon: still shown
