@@ -212,7 +212,7 @@ export const en = {
     tourer: { name: 'Tourer', description: 'Full-size four-seat high-wing tourer. Much faster: give it room.' },
     heliTrainer: { name: 'Hover Trainer', description: 'Coaxial helicopter for learning to hover.' },
     whoop: { name: 'Whoop 75', description: 'Tiny 1S brushless whoop in ducts, flown through its camera. Bounces off things.' },
-    quad: { name: 'Quad 250', description: 'Five-inch quadcopter for acro and racing.' },
+    racer: { name: 'Racer 5', description: 'Five-inch 4S racing quad: eleven times its weight in thrust. Flown through its camera.' },
   },
   padStatus: {
     none: 'No controller connected',

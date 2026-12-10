@@ -1,5 +1,5 @@
 // Builds the aircraft models with Blender, from the same specs the physics uses: airplanes
-// with airplane.py, quads with quad.py.
+// with airplane.py, the whoop with quad.py, open-prop quads with racer.py.
 //
 //   node tools/models/build.ts [aircraft id] [--previews <dir>]
 //
@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AIRCRAFT, createFlightModel } from '../../packages/core/src/aircraft.ts';
+import { AIRCRAFT, createFlightModel, type AircraftSpec } from '../../packages/core/src/aircraft.ts';
 
 const root = new URL('../../', import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
 const args = process.argv.slice(2);
@@ -28,6 +28,12 @@ function blender() {
   return 'blender';
 }
 
+/** Ducted quads (whoops), open-prop quads and airplanes each have their own builder. */
+function script(flight: NonNullable<AircraftSpec['flight']>) {
+  if (flight.model === 'airplane') return 'airplane';
+  return flight.look.quad?.duct ? 'quad' : 'racer';
+}
+
 const temp = mkdtempSync(join(tmpdir(), 'f-light-models-'));
 for (const aircraft of AIRCRAFT) {
   const flight = aircraft.flight;
@@ -41,7 +47,7 @@ for (const aircraft of AIRCRAFT) {
     writeFileSync(specFile, JSON.stringify({ spec: flight.spec, look: flight.look, detail, restHeight }));
     const out = join(root, 'apps/web/public/models', `${aircraft.id}${detail === 'low' ? '-low' : ''}.glb`);
     const run = spawnSync(blender(), [
-      '--background', '--factory-startup', '--python', join(root, 'tools/models', `${flight.model === 'quad' ? 'quad' : 'airplane'}.py`), '--',
+      '--background', '--factory-startup', '--python', join(root, 'tools/models', `${script(flight)}.py`), '--',
       specFile, out, ...(previews ? [join(previews, aircraft.id)] : []),
     ], { encoding: 'utf8' });
     const log = `${run.stdout}${run.stderr}`;

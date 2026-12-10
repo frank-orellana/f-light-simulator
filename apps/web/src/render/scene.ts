@@ -213,20 +213,25 @@ export function startRenderer(
     const node = new TransformNode('quadShapes', scene);
     node.parent = plane;
     const a = size / 2 / Math.SQRT2;
-    box('frame', [2 * a, 0.003, 2 * a], [0, -0.006, 0], ductColour, node);
-    box('board', [0.026, 0.003, 0.026], [0, -0.004, 0], frameColour, node);
-    box('battery', [0.016, 0.008, 0.042], [0, -0.0105, -0.003], dark, node);
-    box('camera', [0.012, 0.012, 0.008], [0, 0.007, 0.015], dark, node).layerMask = EXTERIOR_LAYER;
+    const k = size / 0.075; // sized for a 75 mm whoop, scaled for bigger frames
+    box('frame', [2 * a, 0.003 * k, 2 * a], [0, -0.006 * k, 0], ductColour, node);
+    box('board', [0.026 * k, 0.003 * k, 0.026 * k], [0, -0.004 * k, 0], frameColour, node);
+    box('battery', [0.016 * k, 0.008 * k, 0.042 * k], [0, -0.0105 * k, -0.003 * k], dark, node);
+    box('camera', [0.012 * k, 0.012 * k, 0.008 * k], [0, 0.007 * k, 0.015 * k], dark, node).layerMask = EXTERIOR_LAYER;
     for (const [x, z] of [[a, a], [a, -a], [-a, -a], [-a, a]]) {
-      const ring = MeshBuilder.CreateCylinder('duct', {
-        diameter: duct, height: 0.004, tessellation: 24, cap: Mesh.NO_CAP, sideOrientation: Mesh.DOUBLESIDE,
-      }, scene);
-      ring.position.set(x, -0.0049, z);
-      ring.material = ductColour;
-      ring.parent = node;
-      const disc = MeshBuilder.CreateDisc(PROP_DISC, { radius: duct / 2 - 0.002, tessellation: 24, sideOrientation: Mesh.DOUBLESIDE }, scene);
+      if (duct) {
+        const ring = MeshBuilder.CreateCylinder('duct', {
+          diameter: duct, height: 0.004, tessellation: 24, cap: Mesh.NO_CAP, sideOrientation: Mesh.DOUBLESIDE,
+        }, scene);
+        ring.position.set(x, -0.0049, z);
+        ring.material = ductColour;
+        ring.parent = node;
+      }
+      // Open props: about as wide as the arms are long.
+      const radius = duct ? duct / 2 - 0.002 : 0.6 * a;
+      const disc = MeshBuilder.CreateDisc(PROP_DISC, { radius, tessellation: 24, sideOrientation: Mesh.DOUBLESIDE }, scene);
       disc.rotation.x = Math.PI / 2; // facing up
-      disc.position.set(x, -0.0042, z);
+      disc.position.set(x, duct ? -0.0042 : 0.02, z);
       disc.material = propBlur;
       disc.parent = node;
     }

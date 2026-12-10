@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WHOOP } from '../src/aircraft.ts';
+import { RACER, WHOOP } from '../src/aircraft.ts';
 import { assistFromSwitch } from '../src/assist.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { attitude } from '../src/instruments.ts';
@@ -123,4 +123,26 @@ test('like the real one: throttle cut, it drops at once; sticks let go, it soon 
   run(t, { throttle: t.hoverOutput }, 4);
   const coasted = Math.hypot(t.state.position[0] - from[0], t.state.position[2] - from[2]);
   assert.ok(coasted < 10 && Math.hypot(t.state.velocity[0], t.state.velocity[2]) < 0.5, `coasted ${coasted} m`);
+});
+
+test('a five-inch racer: a sixth of its throttle hovers it, ten times its weight in thrust', () => {
+  const q = new Quadcopter(RACER);
+  assert.ok(q.hoverOutput > 0.12 && q.hoverOutput < 0.22, `hover ${q.hoverOutput}`);
+  const ratio = 4 * q.maxThrust / (RACER.mass * 9.81);
+  assert.ok(ratio > 9 && ratio < 13, `thrust to weight ${ratio}`);
+});
+
+test('a five-inch racer punches out fast, and flat out it goes as fast as the real ones', () => {
+  const q = new Quadcopter(RACER);
+  q.assist = 'acro';
+  Object.assign(q.state, { position: [0, 50, 0], onGround: false });
+  run(q, { throttle: 1 }, 1);
+  assert.ok(q.state.velocity[1] > 15, `climbing at ${q.state.velocity[1]} m/s after a second`);
+  // Tilted 60° forward at full throttle (angle mode holds the tilt): racers top out around 150 km/h.
+  const f = new Quadcopter(RACER);
+  f.assist = 'trainer';
+  Object.assign(f.state, { position: [0, 200, 0], onGround: false });
+  run(f, { throttle: 0.75, pitch: -1 }, 8);
+  const speed = Math.hypot(...f.state.velocity) * 3.6;
+  assert.ok(speed > 90 && speed < 220 && !f.state.crashed, `${speed} km/h`);
 });

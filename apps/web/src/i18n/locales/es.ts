@@ -214,7 +214,7 @@ export const es: Messages = {
     tourer: { name: 'Tourer', description: 'Avioneta de ala alta de cuatro plazas, a escala real. Mucho más rápida: dale espacio.' },
     heliTrainer: { name: 'Hover Trainer', description: 'Helicóptero coaxial para aprender a mantenerse en el aire.' },
     whoop: { name: 'Whoop 75', description: 'Whoop diminuto 1S sin escobillas, con hélices carenadas, volado por su cámara. Rebota contra todo.' },
-    quad: { name: 'Quad 250', description: 'Cuadricóptero de cinco pulgadas para acrobacia y carreras.' },
+    racer: { name: 'Racer 5', description: 'Cuadricóptero de carreras de cinco pulgadas y 4S: empuja once veces su peso. Se vuela por su cámara.' },
   },
   padStatus: {
     none: 'Ningún control conectado',

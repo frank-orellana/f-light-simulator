@@ -144,7 +144,7 @@ function swipeEnd(e: PointerEvent) {
           <div class="stats">
             <span><span class="label">{{ t.span }}</span> <b>{{ t.metres(aircraft.span.toFixed(2)) }}</b></span>
             <span>
-              <span class="label">{{ t.weight }}</span> <b>{{ t.kilograms(aircraft.mass.toFixed(aircraft.mass < 0.1 ? 3 : 1)) }}</b>
+              <span class="label">{{ t.weight }}</span> <b>{{ t.kilograms(String(Number(aircraft.mass.toPrecision(2)))) }}</b>
             </span>
           </div>
           <button v-if="configurable" class="text configure" @click="emit('configure', aircraft.id)">

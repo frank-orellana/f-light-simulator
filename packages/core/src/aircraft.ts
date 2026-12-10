@@ -41,10 +41,11 @@ export interface AirplaneLook {
   onboard: { eye: Vec3; pitchDown: number; fov: number };
   /**
    * A quadcopter, drawn as its frame, ducts and props instead of the airplane's boxes: motor
-   * to motor across the diagonal and the ducts' diameter, m, and the motor bells' colour.
-   * The fuselage colour is its board, the wing's its ducts, the trim its canopy.
+   * to motor across the diagonal and the ducts' diameter (0: open props), m, and the motor
+   * bells' colour; prop: the props' colour, if not clear. The fuselage colour is its board,
+   * the wing's its frame (or ducts), the trim its canopy.
    */
-  quad?: { size: number; duct: number; motor: Vec3 };
+  quad?: { size: number; duct: number; motor: Rgb; prop?: Rgb };
   /** Wing struts from the fuselage to the wing (strut-braced high wings). */
   struts?: boolean;
   /** Chase camera: how far behind and how high above the aircraft. */
@@ -80,6 +81,24 @@ export const WHOOP: QuadSpec = {
   // does for all four together.
   battery: { cells: 1, resistance: 0.12 },
   maxRate: 750, // Betaflight's rates as it ships
+};
+
+/**
+ * Racer 5: a five-inch racing quad, built like the common ready-to-fly ones (a 210 mm X
+ * frame, 2306 2400 kV motors, 5.1 x 4.3 three-blade props, 4S), 265 g dry and a 1500 mAh
+ * pack. On the bench such a motor and prop give about 1.3 kg of thrust at 30 A or more:
+ * eleven times its weight, hovering at a sixth of the throttle.
+ */
+export const RACER: QuadSpec = {
+  mass: 0.45,
+  size: 0.21,
+  body: { width: 0.2, height: 0.07 },
+  drag: { top: 1, side: 1 },
+  motor: { kv: 2400, resistance: 0.06, idleCurrent: 1.1, inertia: 2.5e-6, braking: true },
+  prop: { diameter: 0.1295, pitch: 0.109, blades: 3 },
+  // A 100C pack, about 7 mΩ a cell; four times that, as the whoop's, since each motor's
+  // model sees the pack alone.
+  battery: { cells: 4, resistance: 0.03 },
 };
 
 /** Cadet 140: a high-wing trainer with a flat-bottom wing and a little dihedral. */
@@ -230,7 +249,24 @@ export const AIRCRAFT: AircraftSpec[] = [
       },
     },
   },
-  { id: 'quad', category: 'drone', span: 0.25, mass: 0.6 },
+  {
+    id: 'racer', category: 'drone', span: 0.21, mass: 0.45,
+    flight: {
+      model: 'quad', spec: RACER,
+      look: {
+        // Carbon frame, black canopy pod, black bells on red LED bases, red props.
+        model: 'racer', // tools/models/racer.py
+        quad: { size: 0.21, duct: 0, motor: [0.05, 0.05, 0.055], prop: [0.95, 0.12, 0.08] },
+        span: 0.21, length: 0.2, chord: 0.2, wingY: 0,
+        fuselage: [0.06, 0.06, 0.065], wing: [0.07, 0.07, 0.075], trim: [0.09, 0.085, 0.085],
+        // The FPV camera at the front of the pod, tilted up for flying fast; racers fly 25 to 40°.
+        cockpit: { eye: [0, 0.022, 0.059], width: 0.04, fpv: { tilt: 30 * Math.PI / 180, fov: 1.6 } },
+        onboard: { eye: [0, 0.25, -0.75], pitchDown: 0.3, fov: 1.6 },
+        chase: { distance: 1.6, height: 0.45 },
+        startView: 'cockpit',
+      },
+    },
+  },
 ];
 
 export const findAircraft = (id: string) => AIRCRAFT.find((a) => a.id === id);

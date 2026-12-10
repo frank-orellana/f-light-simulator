@@ -12,8 +12,8 @@ test('the menu opens on the modes the first time, then on the last flight set up
 });
 
 test('aircraft step round their type, flyable or not', () => {
-  assert.equal(stepAircraft('whoop', 1)?.id, 'quad');
-  assert.equal(stepAircraft('whoop', -1)?.id, 'quad'); // two drones: both ways wrap
+  assert.equal(stepAircraft('whoop', 1)?.id, 'racer');
+  assert.equal(stepAircraft('whoop', -1)?.id, 'racer'); // two drones: both ways wrap
   assert.equal(stepAircraft('cadet', -1)?.id, 'tourer');
   assert.equal(stepAircraft('tourer', 1)?.id, 'cadet');
   assert.equal(stepAircraft('nothing', 1), undefined);
@@ -23,7 +23,7 @@ test('aircraft step round their type, flyable or not', () => {
 
 test('a flight starts only with a flyable aircraft in a playable mode', () => {
   assert.ok(canFly('whoop', 'freeflight'));
-  assert.ok(!canFly('quad', 'freeflight')); // coming soon
+  assert.ok(!canFly('heliTrainer', 'freeflight')); // coming soon
   assert.ok(!canFly('whoop', 'race'));
   assert.ok(!canFly(undefined, 'freeflight'));
 });

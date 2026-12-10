@@ -4,3 +4,4 @@ dist
 .cache
 # World terrain tiles (pnpm world-terrain): served from our host, not kept in git
 apps/web/public/tiles
+__pycache__/

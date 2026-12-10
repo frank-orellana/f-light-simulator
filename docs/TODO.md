@@ -145,7 +145,7 @@ Known issues, to deal with later:
         flat blades in a blur disc when spinning, no motion blur.
 - [ ] Keyboard and quads: outside easy, hovering needs fine W/S taps (the throttle stays where
       it is put); maybe a spring-centred keyboard throttle for quads.
-- [ ] Quad 250 (five-inch): a second QuadSpec on the same model.
+- [x] Racer 5 (five-inch, 4S): a second QuadSpec on the same model; open props, built by tools/models/racer.py. Next: crash speeds per quad (it shares the whoop's 6–7 m/s), and tuning against a real 5" blackbox like the whoop's.
 - [ ] Glider: an airplane without a motor; later thermals and slope lift.
 - [ ] Show propellers, ailerons and other moving parts.
 - [ ] Training mode: guided lessons, from taxiing to landing. Offered from the start screen,
