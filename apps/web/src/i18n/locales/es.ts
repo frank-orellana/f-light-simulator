@@ -201,6 +201,7 @@ export const es: Messages = {
   previousAircraft: 'Aeronave anterior',
   nextAircraft: 'Aeronave siguiente',
   dragToRotate: 'Arrastra para girar',
+  loadingModel: 'Cargando el modelo…',
   rotateLeft: 'Girar a la izquierda',
   rotateRight: 'Girar a la derecha',
   previewLabel: (name: string) => `${name}, arrastra para girar`,

@@ -199,6 +199,7 @@ export const en = {
   previousAircraft: 'Previous aircraft',
   nextAircraft: 'Next aircraft',
   dragToRotate: 'Drag to rotate',
+  loadingModel: 'Loading the model…',
   rotateLeft: 'Rotate left',
   rotateRight: 'Rotate right',
   previewLabel: (name: string) => `${name}, drag to rotate`,

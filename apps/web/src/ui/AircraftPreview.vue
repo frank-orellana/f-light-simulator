@@ -8,12 +8,13 @@ import { t } from '../i18n';
 const props = defineProps<{ aircraft: AircraftSpec; name: string }>();
 
 const canvas = ref<HTMLCanvasElement>();
+const loading = ref(true);
 let preview: Preview | undefined;
 let observer: ResizeObserver | undefined;
 let drag: { x: number; y: number } | undefined;
 
 onMounted(() => {
-  preview = createPreview(canvas.value!);
+  preview = createPreview(canvas.value!, (on) => { loading.value = on; });
   preview.show(props.aircraft);
   observer = new ResizeObserver(() => preview?.resize());
   observer.observe(canvas.value!);
@@ -42,7 +43,10 @@ const up = () => { drag = undefined; };
       ref="canvas" role="img" :aria-label="t.previewLabel(name)"
       @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up"
     />
-    <span class="drag">{{ t.dragToRotate }}</span>
+    <div v-if="loading" class="loading" role="status">
+      <span class="spinner" aria-hidden="true" />{{ t.loadingModel }}
+    </div>
+    <span v-else class="drag">{{ t.dragToRotate }}</span>
     <div class="turn">
       <button :aria-label="t.rotateLeft" :title="t.rotateLeft" @click="preview?.turn(-0.5, 0)">↺</button>
       <button :aria-label="t.rotateRight" :title="t.rotateRight" @click="preview?.turn(0.5, 0)">↻</button>
@@ -58,6 +62,16 @@ const up = () => { drag = undefined; };
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 canvas:active { cursor: grabbing; }
 .drag { position: absolute; left: 12px; top: 10px; font-size: 13px; color: #a9bac9; pointer-events: none; }
+.loading {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; font-size: 13px; color: #a9bac9; pointer-events: none;
+}
+.spinner {
+  width: 28px; height: 28px; border-radius: 50%; border: 3px solid #2c3d4e; border-top-color: #ff8a3d;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
 .turn { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
 .turn button {
   width: 44px; min-height: 44px; font: inherit; font-size: 20px; color: inherit; cursor: pointer;

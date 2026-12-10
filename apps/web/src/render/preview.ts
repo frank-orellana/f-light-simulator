@@ -34,7 +34,8 @@ const PITCH = { min: 0.25, max: 1.75 };
 /** Room round the aircraft, as a share of the view. */
 const MARGIN = 1.15;
 
-export function createPreview(canvas: HTMLCanvasElement): Preview {
+/** onLoading: true while a model loads and its shaders build, for a loading screen meanwhile. */
+export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: boolean) => void): Preview {
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false }, true);
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0, 0, 0, 0); // the stage's gradient shows through
@@ -51,10 +52,20 @@ export function createPreview(canvas: HTMLCanvasElement): Preview {
   let radius = 1;
   let shown = 0;
   let dirty = true;
+  /** A model on its way: the loading screen stays up till it is in and drawn. */
+  let pending = false;
+  let loading = false;
+  const setLoading = (on: boolean) => {
+    if (on === loading) return;
+    loading = on;
+    onLoading(on);
+  };
   engine.runRenderLoop(() => {
     if (!dirty) return;
-    dirty = false;
     scene.render();
+    // Shaders and textures get ready over several frames, drawing nothing till then: draw again till they are.
+    dirty = !scene.isReady();
+    if (!dirty && !pending) setLoading(false);
   });
 
   const paint = (r: number, g: number, b: number, alpha = 1) => {
@@ -108,6 +119,7 @@ export function createPreview(canvas: HTMLCanvasElement): Preview {
 
   /** Points the camera at the aircraft's middle, far enough back to see all of it. */
   function frame() {
+    if (!holder.getChildren().length) return fit(); // still loading: nothing to frame
     const { min, max } = holder.getHierarchyBoundingVectors(true);
     camera.target = min.add(max).scale(0.5);
     radius = Math.max(max.subtract(min).length() / 2, 0.01);
@@ -133,17 +145,25 @@ export function createPreview(canvas: HTMLCanvasElement): Preview {
       clear();
       camera.alpha = START.alpha;
       camera.beta = START.beta;
-      placeholder(aircraft);
-      frame();
       const model = aircraft.flight?.look.model;
+      // No model (yet): simple shapes. Else nothing, under the loading screen, till it is in.
+      if (!model) placeholder(aircraft);
+      pending = !!model;
+      setLoading(true);
+      frame();
       if (!model) return;
       LoadAssetContainerAsync(`models/${model}.glb`, scene).then((container) => {
         if (load !== shown) return container.dispose(); // another aircraft was picked meanwhile
-        clear();
         container.addAllToScene();
         for (const node of container.rootNodes) node.parent = holder;
+      }, (e: unknown) => {
+        console.warn(`model ${model}:`, e);
+        if (load === shown) placeholder(aircraft); // the shapes, then
+      }).finally(() => {
+        if (load !== shown) return;
+        pending = false;
         frame();
-      }, (e: unknown) => console.warn(`model ${model}:`, e)); // the shapes stay
+      });
     },
     turn(yaw, pitch) {
       camera.alpha -= yaw;
