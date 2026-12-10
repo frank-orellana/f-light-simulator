@@ -13,7 +13,7 @@ import { FlightSession } from '@f-light/core/session';
 import { stallWarning } from '@f-light/core/flightModel';
 import { DEFAULT_ASSIST, isAssistLevel } from '@f-light/core/assist';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
-import { withSetup, type AircraftSetup } from '@f-light/core/setup';
+import { hasSetup, withSetup, type AircraftSetup } from '@f-light/core/setup';
 import {
   FOV_RANGE, lowerPreset, presetOf, withPreset, type GraphicsSettings, type Orientation, type OsdPlacement,
   type OsdSettings, type PlacedOsdItem,
@@ -151,14 +151,18 @@ function deleteController(key: string) {
 }
 
 /** The aircraft being flown (its id); the one whose setup screen is open; a setup changed there. */
-let flown: string | undefined;
+const flown = ref<string>();
 const setupFor = ref<string | null>(null);
 const setupAircraft = computed(() => (setupFor.value ? findAircraft(setupFor.value) : undefined));
+/** What the flown aircraft offers: a setup screen (opened from the top bar too), an FPV camera. */
+const flownLook = computed(() => (flown.value ? findAircraft(flown.value)?.flight?.look : undefined));
+const flownConfigurable = computed(() => !!flownLook.value && hasSetup(flownLook.value));
+const flownFpv = computed(() => !!flownLook.value?.cockpit.fpv);
 function changeSetup(id: string, setup: AircraftSetup) {
   profile.value.setups = { ...profile.value.setups, [id]: setup };
   save();
   const spec = findAircraft(id);
-  if (id === flown && spec?.flight) {
+  if (id === flown.value && spec?.flight) {
     look = withSetup(spec.flight.look, setup);
     renderer?.setAircraft(look);
   }
@@ -167,7 +171,7 @@ function changeSetup(id: string, setup: AircraftSetup) {
 function useAircraft(id: string) {
   const spec = [findAircraft(id), ...AIRCRAFT].find((a) => a && isFlyable(a))!;
   look = withSetup(spec.flight!.look, profile.value.setups[spec.id]);
-  flown = spec.id;
+  flown.value = spec.id;
   renderer?.setAircraft(look);
   session.span = spec.span;
   session.setAircraft(createFlightModel(spec.flight!));
@@ -276,6 +280,10 @@ function onKey(code: string) {
     if (code === 'Escape') settingsOpen.value = false;
     return;
   }
+  if (setupFor.value) {
+    if (code === 'Escape') setupFor.value = null;
+    return;
+  }
   if (editingLayout.value) {
     if (code === 'Escape') finishLayout();
     if (code === keys.view) view.value = nextView(view.value);
@@ -298,7 +306,7 @@ function frame(elapsed: number) {
   // aux: undefined first, so aux controls no longer given (controller unplugged) are cleared.
   Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
   // Paused while a menu covers the screen.
-  const running = flying.value && !settingsOpen.value && !editingLayout.value;
+  const running = flying.value && !settingsOpen.value && !editingLayout.value && !setupFor.value;
   // Reset and view buttons or switches: once per move to on, never while a menu is open
   // (assigning them).
   const resetSwitch = running ? input.aux?.reset : undefined;
@@ -427,7 +435,8 @@ function zoomBy(degrees: number) {
   fov[current] = Math.round(zoomRaw);
   // The angle itself, not only the change: zooming out always makes it larger.
   const angle = Math.round(renderer?.fieldOfView(current, fov[current]) ?? 0);
-  showHint(t.zoomHint(t.views[current], t.graphics.degrees(String(angle)), signedDegrees(fov[current])));
+  const name = t.views[flownFpv.value && current === 'cockpit' ? 'fpv' : current];
+  showHint(t.zoomHint(name, t.graphics.degrees(String(angle)), signedDegrees(fov[current])));
 }
 function zoomDone() {
   zoomRaw = undefined;
@@ -514,7 +523,8 @@ onErrorCaptured((_err, instance) => {
       <button @click="settingsOpen = true">{{ t.settings }}</button>
       <button @click="flying = false">{{ t.changeAircraft }}</button>
       <button @click="reset">{{ t.reset }}<kbd v-if="keyHints">{{ keyLabel(keyHints.reset) }}</kbd></button>
-      <ViewButton v-model="view" />
+      <button v-if="flownConfigurable" @click="setupFor = flown!">{{ t.setupButton }}</button>
+      <ViewButton v-model="view" :fpv="flownFpv" />
       <button :aria-pressed="speed > 1" :title="t.fastForward" :aria-label="t.fastForward" @click="nextSpeed">
         {{ speed }}×<kbd v-if="keyHints">{{ keyLabel(keyHints.fastForward) }}</kbd>
       </button>
@@ -532,7 +542,7 @@ onErrorCaptured((_err, instance) => {
     @move="moveOsdItem" @reset="resetOsdLayout" @done="finishLayout"
   >
     <!-- See the layout over every camera view. -->
-    <template #actions><ViewButton v-model="view" /></template>
+    <template #actions><ViewButton v-model="view" :fpv="flownFpv" /></template>
   </Osd>
 
   <output v-if="hint" class="hint">{{ hint }}</output>
