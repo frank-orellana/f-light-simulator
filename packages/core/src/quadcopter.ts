@@ -113,13 +113,15 @@ export class Quadcopter implements FlightModel {
     this.at = [[a, 0, a], [a, 0, -a], [-a, 0, -a], [-a, 0, a]];
     this.spin = [-1, 1, -1, 1];
     this.motors = this.at.map(() => new ElectricPower(spec.motor, spec.prop, spec.battery));
-    // Mass: motors, props and ducts at the corners, the rest (battery, board) in the middle.
+    // Mass: motors, props and ducts at the corners (a ring round each prop), the rest
+    // (battery, board) in the middle.
     const outer = 0.45 * mass / 4, centre = mass - 4 * outer;
+    const ring = (spec.prop.diameter / 2) ** 2 / 2;
     const box = (p: number, q: number) => centre * (p * p + q * q) / 12;
     const middle = body.width / 2.5;
     this.body = {
       mass,
-      inertia: [4 * outer * a * a + box(body.height, middle), 8 * outer * a * a + box(middle, middle), 4 * outer * a * a + box(body.height, middle)],
+      inertia: [4 * outer * (a * a + ring) + box(body.height, middle), 4 * outer * (2 * a * a + 2 * ring) + box(middle, middle), 4 * outer * (a * a + ring) + box(body.height, middle)],
     };
     const h = body.height / 2, reach = body.width / 2;
     this.contacts = [
@@ -169,7 +171,10 @@ export class Quadcopter implements FlightModel {
     this.control(c, dt);
 
     // Motors and props: thrust up the body's y at each corner, the drive's torque turning
-    // the frame the other way, and the spinning props' gyroscopic push.
+    // the frame the other way, and the spinning props' gyroscopic push. Air crossing a disc
+    // sideways is turned to go through it: that takes its sideways speed, a drag that grows
+    // with the air the prop moves (momentum drag, strongest in a duct). It is most of what
+    // stops a whoop when the sticks are let go.
     setVec(force, 0, 0, 0);
     setVec(moment, 0, 0, 0);
     let rpm = 0, amps = 0, thrust = 0, volts = Infinity, momentum = 0;
@@ -177,8 +182,8 @@ export class Quadcopter implements FlightModel {
       const m = this.motors[i], p = this.at[i];
       crossInto(u, s.rates, p);
       const t = m.step(this.outputs[i], vb[1] + u[1], air.density, dt);
-      setVec(f, 0, t, 0);
-      force[1] += t;
+      setVec(f, -m.massFlow * (vb[0] + u[0]), t, -m.massFlow * (vb[2] + u[2]));
+      addScaled(force, f, 1);
       addScaled(moment, crossInto(arm, p, f), 1);
       moment[1] -= this.spin[i] * m.torque;
       momentum += this.spin[i] * m.inertia * m.omega;

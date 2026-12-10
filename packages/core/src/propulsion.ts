@@ -13,6 +13,9 @@ export interface MotorSpec {
   idleCurrent?: number;
   /** What turns besides the prop (the bell), kg·m²; default 3e-5, an RC airplane's motor. */
   inertia?: number;
+  /** The ESC brakes the motor when asked for less (damped mode, as quads' ESCs run): it slows
+   *  as quickly as it speeds up, and the energy goes back to the battery. Default: it coasts. */
+  braking?: boolean;
 }
 
 export interface PropSpec {
@@ -22,6 +25,9 @@ export interface PropSpec {
   turns?: 'clockwise' | 'counterclockwise';
   /** Default 2. More blades: more thrust and drag from the same disc, not in proportion. */
   blades?: number;
+  /** Measured static thrust and power coefficients (blades and any duct included), in place of
+   *  the fit below. */
+  coefficients?: { thrust: number; power: number };
 }
 
 export interface BatterySpec {
@@ -68,6 +74,8 @@ export abstract class PropDrive {
   /** Extra air speed far behind the prop (momentum theory), m/s, and that stream's radius. */
   washSpeed = 0;
   washRadius = 0;
+  /** Air through the disc, kg/s (momentum theory). */
+  massFlow = 0;
   /** How fast the slipstream twists, rad/s, the way the prop turns: the motor's torque goes
    *  into the air as spin. */
   washSwirl = 0;
@@ -84,14 +92,16 @@ export abstract class PropDrive {
     this.prop = prop;
     const c = propCoefficients(prop.pitch / prop.diameter);
     const blades = ((prop.blades ?? 2) / 2) ** 0.8;
-    this.ct0 = c.thrust * blades; this.cp0 = c.power * blades; this.j0 = c.zeroThrust;
+    this.ct0 = prop.coefficients?.thrust ?? c.thrust * blades;
+    this.cp0 = prop.coefficients?.power ?? c.power * blades;
+    this.j0 = c.zeroThrust;
     this.disc = Math.PI * (prop.diameter / 2) ** 2;
     // Blades as a rod across the diameter (about 0.2 kg/m² of disc).
     this.inertia = 0.0167 * prop.diameter ** 4 * (prop.blades ?? 2) / 2 + inertia;
   }
 
   reset() {
-    this.omega = 0; this.torque = 0; this.washSpeed = 0; this.washRadius = 0; this.washSwirl = 0;
+    this.omega = 0; this.torque = 0; this.washSpeed = 0; this.washRadius = 0; this.washSwirl = 0; this.massFlow = 0;
     Object.assign(this.state, { rpm: 0, amps: 0, charge: 1, thrust: 0 });
   }
 
@@ -123,7 +133,7 @@ export abstract class PropDrive {
     this.washRadius = this.prop.diameter / 2
       * Math.sqrt((v + this.washSpeed / 2) / Math.max(1e-6, v + this.washSpeed));
     // A stream turning as one body carries the prop's torque away: Q = ṁ·Ω·R²/2.
-    const massFlow = density * this.disc * (v + this.washSpeed / 2);
+    const massFlow = this.massFlow = density * this.disc * (v + this.washSpeed / 2);
     this.washSwirl = massFlow > 1e-6 ? 2 * Math.max(0, drag) / (massFlow * this.washRadius ** 2) : 0;
     return thrust;
   }
@@ -153,17 +163,19 @@ export class ElectricPower extends PropDrive {
   step(throttle: number, axial: number, density: number, dt: number) {
     const s = this.state;
     const { cells, resistance = 0.015, capacity } = this.battery;
-    // The ESC feeds the motor a share of the battery's voltage (it never brakes), and the
-    // battery sags with the current it gives. Solved together: using the last step's current
-    // instead swings between full and none when the pack's resistance matches the motor's.
+    // The ESC feeds the motor a share of the battery's voltage, and the battery sags with the
+    // current it gives; a braking ESC also lets the current run back (regeneration). Solved
+    // together: using the last step's current instead swings between full and none when the
+    // pack's resistance matches the motor's.
     const rest = this.restVolts(), packResistance = cells * resistance;
-    const motorAmps = Math.max(0, (throttle * rest - this.omega / this.kv)
-      / (this.motor.resistance + throttle * throttle * packResistance));
+    const drive = (throttle * rest - this.omega / this.kv)
+      / (this.motor.resistance + throttle * throttle * packResistance);
+    const motorAmps = this.motor.braking ? drive : Math.max(0, drive);
     s.volts = Math.max(0, rest - throttle * motorAmps * packResistance);
     const friction = this.idleCurrent * Math.min(1, this.omega / 50);
     this.torque = (motorAmps - friction) / this.kv;
     s.amps = throttle * motorAmps;
-    if (capacity) s.charge = Math.max(0, s.charge - s.amps * dt / (capacity * 3.6));
+    if (capacity) s.charge = Math.min(1, Math.max(0, s.charge - s.amps * dt / (capacity * 3.6)));
     return this.spin(axial, density, dt);
   }
 }

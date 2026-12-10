@@ -177,6 +177,19 @@ They reuse the rigid body, contacts, world and mixer. Only the components differ
   - sport: horizon;
   - acro: rates only.
 
+  The Whoop 75 is fitted to a real Air75 II's blackbox (Betaflight, 800 Hz):
+  - Replaying the logged motor outputs and voltage through the drive model and matching the
+    logged rpm and current gave kv 20500, 0.215 Ω, and prop coefficients 0.238 thrust and
+    0.184 power. It hovers at 27 % output and 19 600 rpm on 34.5 g (weighed).
+  - Its ESCs brake (damped mode, `MotorSpec.braking`). A coasting motor fitted the rpm twice as
+    badly, and the drone kept a third of its thrust 0.2 s after a throttle cut.
+  - Momentum drag: each prop takes the sideways speed of the air it pulls through (ṁ·v,
+    strongest in a duct). Without it, a whoop let go at 6 m/s coasted 21 m; now about 6 m.
+  - The flip in the log reached 750°/s in about 65 ms; the model takes about 90 ms.
+  - The moments of inertia (ducts as rings round each prop, about 1.7e-5 kg·m² in roll)
+    roughly match the log's flip. The log was too noisy to fit them closely.
+  - The log has no speed, so the drag is physics, not a fit.
+
   A bound flight-mode switch picks trainer, sport or acro, as on a real quad. Airplanes fly the
   same levels through `stabiliser.ts`, like an RC gyro receiver. Easy and trainer are angle
   mode with a coordinated rudder; sport is horizon; acro passes the sticks through. Its gains

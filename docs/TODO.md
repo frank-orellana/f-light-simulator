@@ -118,10 +118,13 @@ Known issues, to deal with later:
       a fuel gauge (fuel burn); flaps and surfaces moving on the 3D model; flaps for touch
       players; tune the spiral and phugoid (big pitch swings hands off).
 - [ ] Helicopter (Hover Trainer): needs collective and probably more than four controls.
-- [ ] Whoop 75 follow-ups: it feels floaty; compare with a real Air75 II (Racing, 25000 kV
-      assumed) in acro with the same rates, then tune drag, motor response and inertia. Prop
-      wash wobble, ground effect, battery drain (with the realism setting), turtle mode. The
-      ground view loses it past about 30 m.
+- [ ] Whoop 75 follow-ups: fitted to the user's Air75 II Freestyle blackbox (braking ESC,
+      momentum drag; docs/FLIGHT_MODEL.md). Still open:
+      - the flip is about 90 ms to 750°/s, against 65 ms in the log (rate PID, feedforward);
+      - check the drag at speed: a timed straight run, or a log with a GPS module (the user
+        may fit one later);
+      - prop wash wobble, ground effect, battery drain (with the realism setting), turtle mode;
+      - the ground view loses it past about 30 m.
 - [ ] Keyboard and quads: outside easy, hovering needs fine W/S taps (the throttle stays where
       it is put); maybe a spring-centred keyboard throttle for quads.
 - [ ] Quad 250 (five-inch): a second QuadSpec on the same model.

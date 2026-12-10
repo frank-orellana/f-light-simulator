@@ -108,3 +108,19 @@ test('a flight mode switch picks trainer, sport or acro; unbound, the chosen lev
   assert.equal(assistFromSwitch(undefined, 'easy'), 'easy');
   assert.deepEqual([0, 1, 2].map((p) => assistFromSwitch(p, 'easy')), ['trainer', 'sport', 'acro']);
 });
+
+test('like the real one: throttle cut, it drops at once; sticks let go, it soon stops', () => {
+  // Measured on an Air75 II's blackbox: its ESCs brake the props, and its ducts drag.
+  const q = hovering('acro');
+  const v = q.state.velocity[1];
+  run(q, { throttle: 0 }, 0.1);
+  const felt = (q.state.velocity[1] - v) / 0.1 / 9.81 + 1;
+  assert.ok(felt < 0.45, `still ${felt} g of thrust 0.1 s after the cut`);
+
+  const t = hovering('trainer');
+  run(t, { throttle: t.hoverOutput + 0.1, pitch: -1 }, 1);
+  const from = [...t.state.position];
+  run(t, { throttle: t.hoverOutput }, 4);
+  const coasted = Math.hypot(t.state.position[0] - from[0], t.state.position[2] - from[2]);
+  assert.ok(coasted < 10 && Math.hypot(t.state.velocity[0], t.state.velocity[2]) < 0.5, `coasted ${coasted} m`);
+});

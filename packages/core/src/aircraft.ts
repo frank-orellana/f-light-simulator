@@ -65,15 +65,20 @@ export function createFlightModel(flight: FlightSpec): FlightModel {
  * an indoor and backyard flyer, around 5:1 thrust to weight.
  */
 export const WHOOP: QuadSpec = {
-  mass: 0.033, // 20.5 g dry and a 12.5 g pack
+  mass: 0.0345, // weighed ready to fly, battery in
   size: 0.075,
   body: { width: 0.1, height: 0.03 },
   drag: { top: 1.2, side: 0.9 },
-  motor: { kv: 25000, resistance: 0.45, idleCurrent: 0.2, inertia: 3e-9 },
-  prop: { diameter: 0.0406, pitch: 0.0356, blades: 3 }, // 1.6 x 1.4 in
+  // Fitted to a real Air75 II's blackbox (docs/FLIGHT_MODEL.md): rpm against motor output and
+  // battery current, hovering at 27 % and 19 600 rpm, 38 500 rpm at full throttle on a sagging
+  // pack, and an ESC that brakes the props down as quickly as it spins them up.
+  motor: { kv: 20500, resistance: 0.215, idleCurrent: 0.05, inertia: 1e-9, braking: true },
+  // 1.6 x 1.4 in, three blades, in a duct: what holds 34.5 g up at the logged hover rpm.
+  prop: { diameter: 0.0406, pitch: 0.0356, blades: 3, coefficients: { thrust: 0.238, power: 0.184 } },
   // Each motor's model sees the pack alone: four times its resistance makes it sag as it
   // does for all four together.
-  battery: { cells: 1, resistance: 0.1 },
+  battery: { cells: 1, resistance: 0.12 },
+  maxRate: 750, // Betaflight's rates as it ships
 };
 
 /** Cadet 140: a high-wing trainer with a flat-bottom wing and a little dihedral. */
@@ -207,7 +212,7 @@ export const AIRCRAFT: AircraftSpec[] = [
   },
   { id: 'heliTrainer', category: 'helicopter', span: 0.7, mass: 0.9 },
   {
-    id: 'whoop', category: 'drone', span: 0.1, mass: 0.033,
+    id: 'whoop', category: 'drone', span: 0.1, mass: 0.0345,
     flight: {
       model: 'quad', spec: WHOOP,
       look: {

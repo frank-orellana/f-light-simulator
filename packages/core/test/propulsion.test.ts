@@ -108,3 +108,11 @@ test('a piston engine: idles where it should, revs up with throttle and airspeed
   spin(high, 1, 0, 10, 0.9); // about 3 km up
   assert.ok(high.state.thrust < static_.thrust * 0.75 && high.state.rpm < static_.rpm, `3 km ${high.state.thrust} N`);
 });
+
+test('a braking ESC slows the prop as quickly as it spins it up; one that coasts lags', () => {
+  const whoop = { kv: 20500, resistance: 0.215, inertia: 1e-9 }, small = { diameter: 0.0406, pitch: 0.0356, blades: 3 };
+  const coast = new ElectricPower(whoop, small, { cells: 1 });
+  const brake = new ElectricPower({ ...whoop, braking: true }, small, { cells: 1 });
+  for (const p of [coast, brake]) { spin(p, 0.6, 0, 0.5); spin(p, 0.06, 0, 0.05); }
+  assert.ok(brake.state.rpm < coast.state.rpm * 0.75, `${brake.state.rpm} vs ${coast.state.rpm}`);
+});
