@@ -15,5 +15,11 @@ See docs/ARCHITECTURE.md.
 - Axes: x right, y up, z forward. SI units. Fixed 240 Hz step.
 - Never hard-code a gamepad layout.
 
+## Git workflow
+- Other agents work at the same time in other copies of the repo, on the same branch.
+- Commit each requested change in small, separate commits (one concern each), for review.
+- Before every push: `git pull --rebase`, fix any conflicts (re-run tests and type checks if
+  code was merged), then push. Push after each finished task.
+
 ## Open
 See docs/TODO.md for open items and next steps.
