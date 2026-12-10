@@ -42,6 +42,7 @@ import { keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
 import { savedControllerLabel } from './ui/controllerName';
+import { canFullscreen, fullscreen, toggleFullscreen } from './ui/fullscreen';
 
 // The game rules live in core (session.ts); this file only shows them and feeds them input.
 const session = new FlightSession(findMap(undefined), createFlightModel({ model: 'airplane', spec: CADET }), () => inputs.reset());
@@ -53,14 +54,6 @@ const view = ref<View>('ground');
 const SPEEDS = [1, 2, 4];
 const speed = ref(1);
 const nextSpeed = () => { speed.value = SPEEDS[(SPEEDS.indexOf(speed.value) + 1) % SPEEDS.length]; };
-/** Full screen, where the browser allows it (not on iPhones). */
-const canFullscreen = document.fullscreenEnabled;
-const fullscreen = ref(false);
-document.addEventListener('fullscreenchange', () => { fullscreen.value = document.fullscreenElement !== null; });
-function toggleFullscreen() {
-  if (document.fullscreenElement) void document.exitFullscreen();
-  else void document.documentElement.requestFullscreen().catch(() => { /* refused: stays as it is */ });
-}
 // From the ground view the aircraft must stay in sight: a smaller flying area.
 watch(view, (v) => { session.standing = v === 'ground'; }, { immediate: true });
 const profile = ref<Profile>(defaultProfile());

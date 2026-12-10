@@ -13,6 +13,7 @@ import { aircraftIn, backFrom, canFly, firstAircraft, startScreen, stepAircraft,
 import { hasSetup } from '@f-light/core/setup';
 import { t } from '../i18n';
 import AircraftPreview from './AircraftPreview.vue';
+import { canFullscreen, fullscreen, toggleFullscreen } from './fullscreen';
 import { MAP_ART, SKY } from './mapArt';
 
 export interface FlightChoice { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel }
@@ -94,7 +95,17 @@ function swipeEnd(e: PointerEvent) {
       <button v-if="back" class="icon" :aria-label="t.back" :title="t.back" @click="screen = back">‹</button>
       <h1>{{ title }}</h1>
       <span v-if="screen !== 'mode'" class="mode">{{ t.modes[mode].name }}</span>
-      <button class="text" @click="emit('settings')">{{ t.settings }}</button>
+      <button class="text" :aria-label="t.settings" @click="emit('settings')">
+        <span class="long">{{ t.settings }}</span><span class="short" aria-hidden="true">⚙︎</span>
+      </button>
+      <button
+        v-if="canFullscreen" class="icon" :aria-pressed="fullscreen" :aria-label="t.fullscreen" :title="t.fullscreen"
+        @click="toggleFullscreen"
+      >
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4" />
+        </svg>
+      </button>
       <button v-if="closable" class="icon" :aria-label="t.close" :title="t.close" @click="emit('close')">×</button>
     </header>
 
@@ -154,13 +165,13 @@ function swipeEnd(e: PointerEvent) {
               <button class="text" @click="screen = 'maps'">{{ t.changeMap }}</button>
             </div>
           </div>
-          <h3 class="label">{{ t.assistLabel }}</h3>
+          <h3 class="label assists-title">{{ t.assistLabel }}</h3>
           <div class="chips assists" role="group" :aria-label="t.assistLabel">
             <button v-for="a in ASSIST_LEVELS" :key="a" :aria-pressed="a === assist" @click="pickLevel(a)">
               {{ t.assists[a].name }}<span v-if="a === switchLevel" class="badge">{{ t.assistSwitchBadge }}</span>
             </button>
           </div>
-          <p>{{ t.assists[assist].description }}</p>
+          <p class="assist-text">{{ t.assists[assist].description }}</p>
           <p v-if="switchBound" class="note">{{ t.assistSwitchNote }}</p>
         </section>
       </div>
@@ -277,21 +288,63 @@ h3.label { font-size: 17px; }
 .maps b { display: block; font-size: 22px; }
 .credits { grid-column: 1 / -1; font-size: 12px; line-height: 1.5; color: #a9bac9; }
 
+.short { display: none; }
+
 @container (orientation: portrait) {
   .split { display: block; overflow: auto; }
   .pane { overflow: visible; }
   .stage { flex: none; height: 250px; }
   .thumb { flex: none; height: 180px; }
   .assists { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .modes { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(130px, 1fr); gap: 12px; padding: 16px; }
+  /* Rows never shorter than their cards: the page scrolls instead of the cards spilling over. */
+  .modes { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(min-content, 1fr); gap: 12px; padding: 16px; }
 }
 @container (orientation: landscape) and (max-height: 500px) {
-  header { min-height: 48px; padding-block: 2px; }
-  .bar { padding-block: 4px; }
-  .fly { min-height: 44px; }
   .pane { padding: 8px; gap: 6px; }
   .stage { flex: 1 0 110px; }
   .thumb { flex: 1 0 120px; }
   .assists { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Narrow phones: the header keeps only its icons. */
+@container (orientation: portrait) and (max-width: 500px) {
+  .mode, .long { display: none; }
+  .short { display: inline; }
+}
+/* Phones: a slim header and bar, leaving the room to the content. */
+@container ((orientation: portrait) and (max-width: 500px)) or ((orientation: landscape) and (max-height: 500px)) {
+  header { min-height: 40px; padding: 2px 8px; }
+  h1 { font-size: 17px; }
+  .start header button { position: relative; min-height: 32px; height: 32px; min-width: 32px; width: auto; padding: 0 8px; font-size: 14px; }
+  .start header button::after { content: ''; position: absolute; inset: -5px -3px; } /* a bigger target to tap */
+  .bar { padding: 3px 8px; gap: 8px; }
+  .bar [role='status'] { font-size: 12px; }
+  .fly { min-height: 36px; padding: 0 28px; font-size: 19px; }
+}
+/* Small phones: smaller type, and the headings and texts that can go do. */
+@container ((orientation: portrait) and (max-width: 380px)) or ((orientation: landscape) and (max-height: 340px)) {
+  .assists-title, .thumb .desc { display: none; }
+  .pane { padding: 6px 8px; gap: 5px; }
+  .pane button { min-height: 32px; font-size: 13px; }
+  .picker .icon { font-size: 20px; }
+  h2 { font-size: 20px; }
+  .thumb h3 { font-size: 17px; }
+  .picker .desc, .assist-text, .stats { font-size: 12px; line-height: 1.3; }
+  .note { font-size: 11px; line-height: 1.3; }
+  .assists { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .modes { gap: 6px; padding: 8px; }
+  .modes button { padding: 10px; gap: 2px; }
+  .number { font-size: 26px; }
+  .modes .name { font-size: 20px; }
+  .modes .desc { font-size: 12px; }
+}
+@container (orientation: portrait) and (max-width: 380px) {
+  .stage { flex: none; height: 180px; }
+  .thumb { height: 120px; }
+}
+@container (orientation: landscape) and (max-height: 340px) {
+  .picker .desc, .note, .stage :deep(.drag) { display: none; }
+  .stage { flex: 1 0 78px; }
+  .thumb { flex: 1 0 70px; }
+  .pane button, .stage :deep(.turn button) { min-height: 28px; }
 }
 </style>
