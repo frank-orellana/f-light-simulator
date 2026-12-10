@@ -21,6 +21,24 @@ export interface AircraftState {
   stall?: number;
   /** Moving parts, for drawing them. For models that have them. */
   parts?: MovingParts;
+  /** A helicopter's rotor, engine and warnings. */
+  rotor?: RotorState;
+}
+
+/** A helicopter's rotor and what its pilot is warned of. Speeds are shares of their 100 %. */
+export interface RotorState {
+  rpm: number;
+  /** The engine's or motor's speed. */
+  engine: number;
+  /** The governor is holding the rotor's speed. */
+  governor: boolean;
+  /** Below the power-on limit (horn and light), above the high-rpm alert. */
+  lowRpm: boolean;
+  highRpm: boolean;
+  /** Settling into its own downwash: descending slowly, at little forward speed. */
+  vortexRing: boolean;
+  /** Little or no load on the rotor: a teetering rotor loses its control there. */
+  lowG: boolean;
 }
 
 /**
@@ -35,6 +53,12 @@ export interface MovingParts {
   rudder: number;
   flap: number;
   prop: number;
+  /** A helicopter: how far each rotor has turned (rad, within ±2π), and the main rotor disc's
+   *  tilt from the mast, rad: forward and to the right positive. */
+  rotor?: number;
+  tailRotor?: number;
+  discPitch?: number;
+  discRoll?: number;
 }
 export const movingParts = (): MovingParts =>
   ({ aileronLeft: 0, aileronRight: 0, elevator: 0, rudder: 0, flap: 0, prop: 0 });

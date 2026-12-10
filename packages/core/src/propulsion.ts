@@ -48,7 +48,7 @@ export interface PowerState {
   thrust: number; // N
 }
 
-const FULL_CELL = 4.2, EMPTY_CELL = 3.5; // volts, at rest
+export const FULL_CELL = 4.2, EMPTY_CELL = 3.5; // volts, at rest
 const TWO_PI = 2 * Math.PI;
 
 /** Static thrust and power coefficients and the advance ratio where thrust ends, from the

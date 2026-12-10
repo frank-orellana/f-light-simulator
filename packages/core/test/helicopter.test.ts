@@ -1,0 +1,154 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  availablePower, Helicopter, hoverPower, trimRotor, type HeliSpec,
+} from '../src/helicopter.ts';
+import { PISTON_TRAINER, SPORT_450 } from '../src/helicopters.ts';
+import { NEUTRAL, type Controls } from '../src/input.ts';
+import { FEET, FLAT_WORLD, isaDensity } from '../src/world.ts';
+
+const HZ = 240;
+const run = (h: Helicopter, c: Partial<Controls>, seconds: number, each?: () => void) => {
+  for (let i = 0; i < seconds * HZ; i++) {
+    h.step({ ...NEUTRAL, ...c }, 1 / HZ, FLAT_WORLD);
+    each?.();
+  }
+};
+/** In the air at `height`, level, still, the collective at a hover. */
+function flying(spec: HeliSpec, assist: Helicopter['assist'], height = 30) {
+  const h = new Helicopter(spec);
+  h.assist = assist;
+  Object.assign(h.state, { position: [0, height, 0], onGround: false });
+  return h;
+}
+/** Holds it level, not turning, at this horizontal velocity: a rig for the rotor alone. */
+const rig = (h: Helicopter, vx: number, vz: number) => () => {
+  const s = h.state;
+  s.orientation = [0, 0, 0, 1];
+  s.rates = [0, 0, 0];
+  s.velocity[0] = vx; s.velocity[2] = vz;
+};
+const HP = 745.7;
+const W = PISTON_TRAINER.mass;
+
+test('both helicopters load, park on their skids and start at their governed rotor speed', () => {
+  for (const spec of [PISTON_TRAINER, SPORT_450]) {
+    const h = new Helicopter(spec);
+    h.reset([0, 0, 0]);
+    run(h, {}, 3);
+    const s = h.state;
+    assert.ok(s.onGround && !s.crashed);
+    assert.ok(Math.abs(s.position[1] - spec.skids.height) < 0.05 * spec.skids.height + 0.01, `height ${s.position[1]}`);
+    assert.ok(Math.abs(s.rotor!.rpm - spec.governed) < 0.02, `rpm ${s.rotor!.rpm}`);
+    assert.ok(Math.hypot(s.velocity[0], s.velocity[2]) < 0.05 && Math.abs(s.rates[1]) < 0.05, 'stays put');
+    assert.ok(!s.rotor!.lowRpm);
+  }
+});
+
+test('piston trainer: hover at max gross at sea level takes less power than it has', () => {
+  const need = hoverPower(PISTON_TRAINER, W, isaDensity(0)).power;
+  assert.ok(need < availablePower(PISTON_TRAINER, isaDensity(0)), `${need / HP} hp`);
+});
+
+test('piston trainer: its hover ceilings at max gross, out of ground effect 5000 ft, in it 9400 ft', () => {
+  const at = (ft: number) => isaDensity(ft * FEET);
+  const oge5000 = hoverPower(PISTON_TRAINER, W, at(5000)).power;
+  assert.ok(Math.abs(oge5000 / availablePower(PISTON_TRAINER, at(5000)) - 1) < 0.03, `${oge5000 / HP} hp`);
+  // At 9400 ft density altitude: no hover out of ground effect; at a 2 ft skid height, about.
+  const oge = hoverPower(PISTON_TRAINER, W, at(9400)).power, ige = hoverPower(PISTON_TRAINER, W, at(9400), 2 * FEET).power;
+  const has = availablePower(PISTON_TRAINER, at(9400));
+  assert.ok(oge > 1.1 * has, `OGE ${oge / HP} hp, has ${has / HP}`);
+  assert.ok(Math.abs(ige / has - 1) < 0.05, `IGE ${ige / HP} hp, has ${has / HP}`);
+});
+
+test('translational lift: the same thrust takes less power with the air crossing the disc', () => {
+  const { rotor } = PISTON_TRAINER;
+  const omega = rotor.rpm * 2 * Math.PI / 60 * 1.04;
+  const hover = trimRotor(rotor, omega, W * 9.81, 0, 0, 1.225);
+  const moving = trimRotor(rotor, omega, W * 9.81, 0, 10, 1.225);
+  assert.ok(moving.power < 0.85 * hover.power, `${moving.power / HP} hp against ${hover.power / HP}`);
+});
+
+test('450: the hover takes about a quarter of what the pack can give', () => {
+  const need = hoverPower(SPORT_450, SPORT_450.mass, 1.225).power, has = availablePower(SPORT_450, 1.225);
+  assert.ok(need > 60 && need < 250 && has > 2.5 * need, `${need} W of ${has} W`);
+});
+
+test('piston trainer in trainer mode: lifts off, holds a hover, and holds its heading', () => {
+  const h = new Helicopter(PISTON_TRAINER);
+  h.assist = 'trainer';
+  h.reset([0, 0, 0]);
+  run(h, { throttle: h.hoverLever + 0.08 }, 4);
+  run(h, { throttle: h.hoverLever }, 6);
+  const s = h.state;
+  assert.ok(!s.crashed && !s.onGround, 'flying');
+  assert.ok(s.position[1] > 2, `height ${s.position[1]}`);
+  assert.ok(Math.abs(s.velocity[1]) < 1, `climb ${s.velocity[1]}`);
+  assert.ok(Math.abs(s.rates[1]) < 0.05, `yaw ${s.rates[1]}`);
+  assert.ok(Math.abs(s.rotor!.rpm - 1.04) < 0.02, `rpm ${s.rotor!.rpm}`);
+});
+
+test('easy mode holds the height with the collective centred', () => {
+  for (const spec of [PISTON_TRAINER, SPORT_450]) {
+    const h = flying(spec, 'easy', 20);
+    run(h, { throttle: 0.5 }, 8);
+    const s = h.state;
+    assert.ok(!s.crashed && Math.abs(s.position[1] - 20) < 2 && Math.abs(s.velocity[1]) < 0.3, `${s.position[1]} ${s.velocity[1]}`);
+    assert.ok(Math.hypot(s.velocity[0], s.velocity[2]) < 1, 'stays over the spot');
+  }
+});
+
+test('the main rotor torque yaws a counterclockwise-rotor helicopter right when the pedals are left alone', () => {
+  const h = flying(PISTON_TRAINER, 'acro');
+  // Centred pedals give less tail thrust than a hover needs.
+  run(h, { throttle: h.hoverLever }, 1);
+  assert.ok(h.state.rates[1] > 0.05, `yaw rate ${h.state.rates[1]}`);
+});
+
+test('autorotation: throttle to idle at 65 kt, collective down, the rotor stays within its power-off limits', () => {
+  const h = flying(PISTON_TRAINER, 'acro', 1500);
+  const speed = 65 * 0.5144;
+  h.state.velocity[2] = speed;
+  const hold = rig(h, 0, speed);
+  run(h, { throttle: 0, aux: { throttleHold: 1 } }, 20, hold);
+  const r = h.state.rotor!;
+  assert.ok(r.rpm > 0.9 && r.rpm < 1.1, `rpm ${r.rpm}`);
+  assert.ok(r.engine < r.rpm - 0.1, 'the clutch lets the rotor overrun the engine');
+  const sink = -h.state.velocity[1];
+  assert.ok(sink > 4 && sink < 12, `descending ${sink} m/s`);
+});
+
+test('engine off in a hover: the rotor slows and the low-rpm horn sounds within a second or two', () => {
+  const h = flying(PISTON_TRAINER, 'acro');
+  const hold = rig(h, 0, 0);
+  run(h, { throttle: h.hoverLever }, 1, hold);
+  assert.ok(!h.state.rotor!.lowRpm);
+  let when = Infinity, t = 0;
+  run(h, { throttle: h.hoverLever, aux: { throttleHold: 1 } }, 3, () => {
+    hold();
+    t += 1 / HZ;
+    if (h.state.rotor!.lowRpm && t < when) when = t;
+  });
+  assert.ok(when < 2, `horn after ${when} s`);
+});
+
+test('450: the governor holds the headspeed through a collective punch', () => {
+  const h = flying(SPORT_450, 'sport');
+  run(h, { throttle: h.hoverLever }, 1);
+  let low = Infinity;
+  run(h, { throttle: 0.95 }, 1.5, () => { low = Math.min(low, h.state.rotor!.rpm); });
+  assert.ok(low > 0.95, `headspeed fell to ${low}`);
+  assert.ok(h.state.rotor!.governor);
+  assert.ok(h.state.velocity[1] > 3, `climbing ${h.state.velocity[1]}`);
+});
+
+test('vortex ring: a slow vertical descent with power on warns, a fast forward one does not', () => {
+  const h = flying(PISTON_TRAINER, 'acro', 1000);
+  const hold = rig(h, 0, 0);
+  // About the hover's own downwash (~ 7.5 m/s): descending at 4 m/s, at the hover collective.
+  run(h, { throttle: h.hoverLever }, 2, () => { hold(); h.state.velocity[1] = -4; });
+  assert.ok(h.state.rotor!.vortexRing, 'warns');
+  const fast = flying(PISTON_TRAINER, 'acro', 1000);
+  run(fast, { throttle: fast.hoverLever }, 2, () => { rig(fast, 0, 25)(); fast.state.velocity[1] = -4; });
+  assert.ok(!fast.state.rotor!.vortexRing, 'not in forward flight');
+});

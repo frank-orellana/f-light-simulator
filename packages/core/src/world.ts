@@ -43,6 +43,11 @@ export const KERB = 0.08;
 
 const STILL: Air = { density: 1.225, wind: [0, 0, 0] };
 
+/** Air density in the standard atmosphere at a (density) altitude, kg/m³: the troposphere's. */
+export const isaDensity = (altitude: number) => 1.225 * Math.max(0, 1 - 2.25577e-5 * altitude) ** 4.2559;
+/** Feet to metres, for the published altitudes. */
+export const FEET = 0.3048;
+
 /** Endless flat grass at height 0: for tests. */
 export const FLAT_WORLD: World = {
   heightAt: () => 0,
