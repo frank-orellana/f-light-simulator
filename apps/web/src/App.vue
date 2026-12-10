@@ -75,9 +75,11 @@ const welcomeUp = ref(false);
 /** The start menu covers the whole screen: the 3D view is not drawn under it. */
 const startMenuUp = computed(() => loaded.value && !flying.value && !editingLayout.value);
 
-const { pad, config: padConfig, mapping, name: padName, source: padSource } = useGamepad(profile);
+const {
+  pad, pads, select: selectPad, active: padActive, config: padConfig, mapping, name: padName, source: padSource,
+} = useGamepad(profile);
 watch(() => pad.value?.id, () => { calibrating.value = false; }); // that controller went away
-const radioActive = computed(() => !!mapping.value);
+const radioActive = computed(() => padActive.value);
 // On a computer the keys are shown on screen and can be changed in the settings; on phones
 // and headsets too, once a key is pressed (a keyboard is connected).
 const onComputer = ref(!prefersTouch() && !isHeadset());
@@ -571,6 +573,7 @@ onErrorCaptured((_err, instance) => {
   <SettingsScreen
     v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :device-id="pad?.id ?? ''" :device-name="padName"
     :device-key="pad?.key ?? ''" :show-keyboard="onComputer"
+    :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
     @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @show-welcome="changeShowWelcome"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"

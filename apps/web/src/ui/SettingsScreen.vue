@@ -24,6 +24,9 @@ const props = defineProps<{
   deviceId: string; // empty when no controller is connected
   deviceKey: string; // its model, as profile.controllers is keyed
   deviceName: string;
+  /** Every connected controller, to pick the one set up here; and the picked one's index. */
+  devices: { index: number; id: string; name: string; ready: boolean }[];
+  deviceIndex?: number;
   showKeyboard: boolean; // a computer, where keys are shown and can be changed
 }>();
 const emit = defineEmits<{
@@ -34,6 +37,7 @@ const emit = defineEmits<{
   showWelcome: [on: boolean];
   touch: [mode: TouchMode];
   calibrate: [];
+  selectController: [index: number];
   useController: [controller: ControllerProfile]; // for the connected controller
   importController: [key: string, controller: ControllerProfile];
   deleteController: [key: string];
@@ -174,6 +178,14 @@ async function importFile(e: Event) {
         <p class="note">{{ t.stickModeNote }}</p>
 
         <h2>{{ t.controller }}</h2>
+        <template v-if="devices.length > 1">
+          <label>{{ t.controllerPick }}
+            <select :value="deviceIndex" @change="emit('selectController', Number(value($event)))">
+              <option v-for="d in devices" :key="d.index" :value="d.index">{{ d.ready ? d.name : t.controllerNotSetUp(d.name) }}</option>
+            </select>
+          </label>
+          <p class="note">{{ t.controllersTogether }}</p>
+        </template>
         <div v-if="deviceId">{{ deviceName }}<div class="note">{{ deviceId }}</div></div>
         <div v-else>{{ t.noController }}</div>
         <button class="action" :disabled="!deviceId" @click="emit('calibrate')">{{ t.controllerConfig }}</button>

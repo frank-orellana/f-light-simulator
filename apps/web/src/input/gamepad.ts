@@ -1,8 +1,10 @@
-// A gamepad, flight stick or radio connected through the browser's Gamepad API.
-// For now only the first connected one is used; each further one could be its own source.
-import { computed, shallowRef, type Ref } from 'vue';
+// Gamepads, flight sticks, wheels and radios connected through the browser's Gamepad API.
+// Every connected controller that has been set up flies, combined like the other sources
+// (sticks add up, throttle takes the highest). One of them is selected: the one the settings,
+// the calibration and the raw channels are about.
+import { computed, ref, shallowRef, type Ref } from 'vue';
 import { controllerKey, describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
-import { readControls, readRaw } from '@f-light/core/input';
+import { combineInputs, readControls, readRaw, type Controls } from '@f-light/core/input';
 import { mappingInMode, type Profile } from '@f-light/core/profile';
 import { track } from '../platform/telemetry';
 import { defaultControllerName } from '../ui/controllerName';
@@ -16,45 +18,70 @@ export interface ConnectedPad {
   info: ControllerInfo;
 }
 
-/** The connected controller, its saved config from the profile, and its input source. */
+/** The connected controllers, the selected one with its saved config, and the input source. */
 export function useGamepad(profile: Ref<Profile>) {
-  const pad = shallowRef<ConnectedPad | null>(null);
+  const pads = shallowRef<ConnectedPad[]>([]);
+  /** The selected controller's Gamepad.index; missing or gone: the first connected. */
+  const selected = ref<number>();
+  const pad = computed(() => pads.value.find((p) => p.index === selected.value) ?? pads.value[0] ?? null);
 
-  /** The player's saved config for this model, if any. */
-  const config = computed(() => (pad.value ? profile.value.controllers[pad.value.key] : undefined));
+  const configOf = (p: ConnectedPad) => profile.value.controllers[p.key];
+  const mappingOf = (p: ConnectedPad) => mappingInMode(configOf(p), profile.value.stickMode);
+  const nameOf = (p: ConnectedPad) => configOf(p)?.name ?? defaultControllerName(p.info, p.index, configOf(p)?.type);
+
+  /** The selected controller's saved config for its model, if any. */
+  const config = computed(() => (pad.value ? configOf(pad.value) : undefined));
   /** As flown in the pilot's mode. Set once calibrated; without it the controller gives no input. */
-  const mapping = computed(() => mappingInMode(config.value, profile.value.stickMode));
+  const mapping = computed(() => (pad.value ? mappingOf(pad.value) : undefined));
   /** The name the player gave it, else one made from what the browser reports. */
-  const name = computed(() => {
-    const p = pad.value;
-    return config.value?.name ?? (p ? defaultControllerName(p.info, p.index, config.value?.type) : '');
-  });
+  const name = computed(() => (pad.value ? nameOf(pad.value) : ''));
+  /** Every connected controller, for picking one in the settings. */
+  const list = computed(() => pads.value.map((p) => ({ index: p.index, id: p.id, name: nameOf(p), ready: !!mappingOf(p) })));
+  /** Some connected controller is set up and flying. */
+  const active = computed(() => pads.value.some((p) => !!mappingOf(p)));
 
-  /** Notices a controller being connected, unplugged or swapped. */
-  function detect(gamepad: Gamepad | undefined) {
-    if ((gamepad?.id ?? '') === (pad.value?.id ?? '')) return;
-    if (!gamepad) { pad.value = null; return; }
-    const info = describeController({
-      id: gamepad.id, index: gamepad.index, mapping: gamepad.mapping,
-      axes: gamepad.axes.length, buttons: gamepad.buttons.length,
-    });
-    pad.value = { id: gamepad.id, key: controllerKey(gamepad.id), index: gamepad.index, info };
-    track({
-      type: 'controller_seen', key: pad.value.key, id: gamepad.id,
-      vendorId: info.vendorId, productId: info.productId, detectedType: info.type,
-      relay: info.relay?.firmware,
+  /** Notices controllers being connected, unplugged or swapped. */
+  function detect(gamepads: Gamepad[]) {
+    const now = pads.value;
+    if (gamepads.length === now.length && gamepads.every((g, i) => g.id === now[i].id && g.index === now[i].index)) return;
+    pads.value = gamepads.map((g) => {
+      const known = now.find((p) => p.index === g.index && p.id === g.id);
+      if (known) return known;
+      const info = describeController({ id: g.id, index: g.index, mapping: g.mapping, axes: g.axes.length, buttons: g.buttons.length });
+      const added: ConnectedPad = { id: g.id, key: controllerKey(g.id), index: g.index, info };
+      track({
+        type: 'controller_seen', key: added.key, id: g.id,
+        vendorId: info.vendorId, productId: info.productId, detectedType: info.type,
+        relay: info.relay?.firmware,
+      });
+      // A new controller with no setup yet becomes the selected one: the game offers to set it up.
+      if (!configOf(added)?.mapping) selected.value = g.index;
+      return added;
     });
   }
 
+  const readings: Controls[] = [];
   const source: InputSource = {
     read() {
       // Browsers only list a controller after a button or stick moves on the page.
-      const gamepad = Array.from(navigator.getGamepads?.() ?? []).find((p) => p !== null) ?? undefined;
-      detect(gamepad);
-      raw.value = gamepad ? readRaw(gamepad) : []; // also shown while calibrating
-      return mapping.value ? readControls(raw.value, mapping.value) : null;
+      const gamepads = Array.from(navigator.getGamepads?.() ?? []).filter((g): g is Gamepad => g !== null);
+      detect(gamepads);
+      readings.length = 0;
+      let shown: number[] = [];
+      for (const g of gamepads) {
+        const p = pads.value.find((q) => q.index === g.index);
+        if (!p) continue;
+        const values = readRaw(g);
+        if (p === pad.value) shown = values;
+        const m = mappingOf(p);
+        if (m) readings.push(readControls(values, m));
+      }
+      raw.value = shown; // the selected controller's, also shown while calibrating
+      return readings.length ? combineInputs(readings) : null;
     },
   };
 
-  return { pad, config, mapping, name, source };
+  const select = (index: number) => { selected.value = index; };
+
+  return { pad, pads: list, select, active, config, mapping, name, source };
 }
