@@ -14,7 +14,7 @@
 import type { AssistLevel } from './assist.ts';
 import { contactForces, contactResult, suspension, type Contact, type Suspension } from './contacts.ts';
 import { movingParts, parkedState, type AircraftState, type FlightModel, type RotorState } from './flightModel.ts';
-import type { Controls } from './input.ts';
+import { FULL_THROWS, shapeStick, type Controls, type StickRates } from './input.ts';
 import { addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
 import { EMPTY_CELL, FULL_CELL, type BatterySpec, type PowerState } from './propulsion.ts';
 import { integrate, type Body } from './rigidBody.ts';
@@ -316,6 +316,9 @@ export class Helicopter implements FlightModel {
   state: AircraftState;
   assist: AssistLevel = 'trainer';
   readonly spec: HeliSpec;
+  /** The radio's dual rate and expo on the cyclic and pedals (the aircraft's setup). */
+  stickRates: StickRates = FULL_THROWS;
+  private readonly shaped: Controls = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
   /** Body-axis velocity through the air, for instruments. */
   readonly airspeed = vec3();
   private readonly body: Body;
@@ -439,7 +442,13 @@ export class Helicopter implements FlightModel {
     rotateInto(up, q, setVec(up, 0, 1, 0));
 
     this.rho = rho;
-    const control = this.control(c, dt);
+    const shaped = this.shaped, throws = this.stickRates;
+    shaped.roll = shapeStick(c.roll, throws.roll);
+    shaped.pitch = shapeStick(c.pitch, throws.pitch);
+    shaped.yaw = shapeStick(c.yaw, throws.yaw);
+    shaped.throttle = c.throttle;
+    shaped.aux = c.aux;
+    const control = this.control(shaped, dt);
 
     // Main rotor: the air at the hub, through the tip-path plane.
     crossInto(local, s.rates, rotor.hub);

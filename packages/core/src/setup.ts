@@ -4,6 +4,7 @@
 import type { AirplaneLook, FlightSpec } from './aircraft.ts';
 import { ComponentAirplane } from './airplane.ts';
 import type { FlightModel } from './flightModel.ts';
+import { Helicopter } from './helicopter.ts';
 import { FULL_THROWS, type StickRate, type StickRates } from './input.ts';
 import { Quadcopter } from './quadcopter.ts';
 import { AXES, DEFAULT_RATES, normalizeRates, type QuadRates } from './rates.ts';
@@ -30,7 +31,7 @@ export function cameraTilt(look: AirplaneLook, setup?: AircraftSetup) {
   return setup?.cameraTilt ?? Math.round(fpv.tilt / DEG);
 }
 
-/** The rates this setup gives: a quad's flight controller's, or an airplane's radio's. */
+/** The rates this setup gives: a quad's flight controller's, or a radio's (airplanes, helicopters). */
 export function ratesOf(flight: FlightSpec, setup?: AircraftSetup):
   { model: 'quad'; rates: QuadRates } | { model: 'airplane'; rates: StickRates } {
   return flight.model === 'quad'
@@ -48,7 +49,7 @@ export function withSetup(look: AirplaneLook, setup?: AircraftSetup): AirplaneLo
 /** Puts the setup's rates into a flight model, flying or not. */
 export function applySetup(model: FlightModel, setup?: AircraftSetup) {
   if (model instanceof Quadcopter) model.rates = setup?.quadRates ?? model.spec.rates ?? DEFAULT_RATES;
-  else if (model instanceof ComponentAirplane) model.stickRates = setup?.stickRates ?? FULL_THROWS;
+  else if (model instanceof ComponentAirplane || model instanceof Helicopter) model.stickRates = setup?.stickRates ?? FULL_THROWS;
 }
 
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
