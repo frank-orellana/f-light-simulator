@@ -16,6 +16,10 @@ export interface ConnectedPad {
   key: string; // the model (controllerKey): configs are saved and looked up by it
   index: number;
   info: ControllerInfo;
+  /** As the browser lays it out: its standard gamepad or not, and how many axes and buttons. */
+  standard: boolean;
+  axes: number;
+  buttons: number;
 }
 
 /** The connected controllers, the selected one with its saved config, and the input source. */
@@ -48,7 +52,10 @@ export function useGamepad(profile: Ref<Profile>) {
       const known = now.find((p) => p.index === g.index && p.id === g.id);
       if (known) return known;
       const info = describeController({ id: g.id, index: g.index, mapping: g.mapping, axes: g.axes.length, buttons: g.buttons.length });
-      const added: ConnectedPad = { id: g.id, key: controllerKey(g.id), index: g.index, info };
+      const added: ConnectedPad = {
+        id: g.id, key: controllerKey(g.id), index: g.index, info,
+        standard: g.mapping === 'standard', axes: g.axes.length, buttons: g.buttons.length,
+      };
       track({
         type: 'controller_seen', key: added.key, id: g.id,
         vendorId: info.vendorId, productId: info.productId, detectedType: info.type,

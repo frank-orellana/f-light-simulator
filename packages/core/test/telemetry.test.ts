@@ -17,14 +17,33 @@ test('controller keys use USB ids when present, else the id', () => {
   assert.equal(controllerKey('  DualSense   Wireless Controller '), 'DualSense Wireless Controller');
 });
 
-test('layout keeps channel and sign only', () => {
-  const b = { channel: 2, rest: 0.1, min: -1, max: 1, sign: -1 as const };
+test('layout keeps channel, sign and a rounded rest, not the range', () => {
+  const b = { channel: 2, rest: 0.13, min: -1, max: 1, sign: -1 as const };
   const layout = layoutOf({ roll: b, pitch: b, yaw: b, throttle: { ...b, channel: 0, sign: 1 } });
-  assert.deepEqual(layout.throttle, { channel: 0, sign: 1 });
-  assert.deepEqual(layout.roll, { channel: 2, sign: -1 });
+  assert.deepEqual(layout.throttle, { channel: 0, sign: 1, rest: 0.1 });
+  assert.deepEqual(layout.roll, { channel: 2, sign: -1, rest: 0.1 });
   assert.equal('flightMode' in layout, false);
-  assert.deepEqual(layoutOf({ roll: b, pitch: b, yaw: b, throttle: b, flightMode: { ...b, channel: 5 } }).flightMode,
-    { channel: 5, sign: -1 });
+  assert.deepEqual(layoutOf({ roll: b, pitch: b, yaw: b, throttle: b, flightMode: { ...b, channel: 5, step: true } }).flightMode,
+    { channel: 5, sign: -1, rest: 0.1, step: true });
+});
+
+test('layout tells d-pads, split controls and stepping buttons apart', () => {
+  const hat = { channel: 9, rest: 9 / 7, min: -1, max: 1, sign: 1 as const, hat: 'x' as const };
+  const right = { channel: 4, rest: 0, min: 0, max: 1, sign: 1 as const };
+  const pair = { ...right, opposite: { ...right, channel: 5 } };
+  const layout = layoutOf({ roll: pair, pitch: hat, yaw: hat, throttle: right });
+  assert.deepEqual(layout.yaw, { channel: 9, sign: 1, rest: 1.3, hat: 'x' });
+  assert.deepEqual(layout.roll, { channel: 4, sign: 1, rest: 0, opposite: { channel: 5, sign: 1, rest: 0 } });
+  const r = validateBatch(batch([{
+    type: 'controller_saved', at: 2, key: '046d:c262', controllerType: 'gamepad', layout,
+    id: 'G920 Driving Force Racing Wheel (Vendor: 046d Product: c262)', browser: 'Chrome 140 Windows',
+    standard: false, axes: 10, buttons: 17,
+  }]));
+  assert.ok(r.ok);
+  assert.deepEqual((r.batch.events[0] as { layout: unknown }).layout, layout);
+  assert.equal((r.batch.events[0] as { browser: string }).browser, 'Chrome 140 Windows');
+  assert.equal(validateBatch(batch([{ type: 'controller_saved', at: 2, key: 'k', controllerType: 'gamepad',
+    layout: { yaw: { ...layout.yaw, hat: 'z' } } }])).ok, false);
 });
 
 test('layouts may bind aux controls, but only known ones', () => {
@@ -45,7 +64,7 @@ test('accepts a valid batch and strips unknown fields', () => {
   assert.equal('ip' in r.batch.events[0], false);
   assert.deepEqual(r.batch.events[1], {
     type: 'controller_saved', at: 2, key: 'e502:bbab', controllerType: 'radio', name: 'My E8',
-    layout: { roll: { channel: 0, sign: 1 } },
+    layout: { roll: { channel: 0, sign: 1, rest: 0 } },
   });
 });
 

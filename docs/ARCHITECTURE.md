@@ -57,7 +57,10 @@ a camera pass, and the radio screen is a second one, so scene cost counts twice.
   `apps/web/src/platform/gameAccount.ts` until Steam, Google Play Games or Game Center bridges
   are wired in.
 - **Controller config database:** `controller_saved` events carry channel layouts per
-  controller key. Once enough installs agree, serve a default layout by key so a known
+  controller key (with d-pad, split and stepping details and a rounded rest), plus what the
+  channels depend on: the browser's id string, coarse browser and OS, standard mapping or not,
+  axis and button counts. Cable and Bluetooth usually show as different ids. Once enough
+  installs agree for the same key, browser and OS, serve a default layout so a known
   controller only needs a quick range sweep. It would replace `PRODUCTS` in `controllerInfo.ts`.
 - **Controller types:** `Profile.controllers` stores `{ type, name?, mapping? }` per controller id.
   `describeController` guesses type, name and vendor from the Gamepad id; the guided

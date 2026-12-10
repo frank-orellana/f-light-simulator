@@ -14,7 +14,6 @@ export const LIMITS = { events: 50, name: 40, id: 200, text: 64, message: 500, b
 export const ERROR_LEVELS = ['warning', 'error', 'fatal'] as const;
 export type ErrorLevel = typeof ERROR_LEVELS[number];
 
-/** Which raw channel drives each control, and which way. Ranges are per unit, so not sent. */
 /**
  * The cost of a frame in one camera view, averaged over the frames in it: cpu, the script's
  * work (simulation and handing the frame to the GPU) in ms; gpu, the GPU's ms where the
@@ -23,7 +22,18 @@ export type ErrorLevel = typeof ERROR_LEVELS[number];
 export interface ViewCost { seconds: number; fps: number; cpu: number; draws: number; triangles: number; gpu?: number }
 export const MAX_VIEWS = 8;
 
-export type Layout = Partial<Record<InputName, { channel: number; sign: 1 | -1 }>>;
+/**
+ * Which raw channel drives each control, and which way: what a guess for another player with
+ * the same controller, browser and system would need. Ranges are per unit, so not sent; the
+ * rest position, to a tenth, tells how the browser reports it (a trigger resting at -1 or 0).
+ * hat: a d-pad reported as one axis, and which of its axes; opposite: the input for the other
+ * way of a control split over two (buttons, pedals); step: a button stepping a switch.
+ */
+export interface LayoutEntry {
+  channel: number; sign: 1 | -1; rest?: number; hat?: 'x' | 'y'; step?: true;
+  opposite?: { channel: number; sign: 1 | -1; rest?: number };
+}
+export type Layout = Partial<Record<InputName, LayoutEntry>>;
 
 export type TelemetryEvent =
   | {
@@ -34,6 +44,11 @@ export type TelemetryEvent =
     type: 'controller_saved'; at: number; key: string;
     controllerType: ControllerType; name?: string; layout?: Layout;
     stickMode?: StickMode; // the mode the layout was calibrated in
+    // The same controller can read differently by system, browser and connection (a cable
+    // or Bluetooth often shows as another product id or name): id is the browser's own name
+    // for it, browser a summary like "Chrome 140 Windows" (never the user agent), standard
+    // whether the browser laid it out as its standard gamepad, axes and buttons the counts.
+    id?: string; browser?: string; standard?: boolean; axes?: number; buttons?: number;
   }
   | {
     type: 'session_start'; at: number;
@@ -69,10 +84,17 @@ export interface TelemetryBatch {
 
 const clip = (s: string, max: number) => s.trim().replace(/\s+/g, ' ').slice(0, max);
 
+const tenth = (v: number) => Math.round(v * 10) / 10 + 0; // + 0 turns -0 into 0
+
 export function layoutOf(mapping: Mapping): Layout {
   const out: Layout = {};
   for (const [name, b] of Object.entries(mapping)) {
-    if (b && isInputName(name)) out[name] = { channel: b.channel, sign: b.sign };
+    if (!b || !isInputName(name)) continue;
+    out[name] = {
+      channel: b.channel, sign: b.sign, rest: tenth(b.rest),
+      ...(b.hat && { hat: b.hat }), ...(b.step && { step: true as const }),
+      ...(b.opposite && { opposite: { channel: b.opposite.channel, sign: b.opposite.sign, rest: tenth(b.opposite.rest) } }),
+    };
   }
   return out;
 }
@@ -91,12 +113,17 @@ const num = (v: unknown, min: number, max: number): v is number =>
 const optNum = (v: unknown, min: number, max: number) => v === undefined || num(v, min, max);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const validInput = (b: unknown): b is Obj => isObj(b)
+  && Number.isInteger(b.channel) && (b.channel as number) >= 0 && (b.channel as number) < 256
+  && (b.sign === 1 || b.sign === -1) && optNum(b.rest, -2, 2);
+
 function validLayout(v: unknown): boolean {
   if (v === undefined) return true;
   if (!isObj(v)) return false;
-  return Object.entries(v).every(([k, b]) => isInputName(k) && isObj(b)
-    && Number.isInteger(b.channel) && (b.channel as number) >= 0 && (b.channel as number) < 256
-    && (b.sign === 1 || b.sign === -1));
+  return Object.entries(v).every(([k, b]) => isInputName(k) && validInput(b)
+    && (b.hat === undefined || b.hat === 'x' || b.hat === 'y')
+    && (b.step === undefined || b.step === true)
+    && (b.opposite === undefined || validInput(b.opposite)));
 }
 
 function validViews(v: unknown): boolean {
@@ -117,7 +144,10 @@ function validEvent(e: unknown): e is TelemetryEvent {
     case 'controller_saved':
       return str(e.key, LIMITS.id) && CONTROLLER_TYPES.includes(e.controllerType as ControllerType)
         && optStr(e.name, LIMITS.name) && validLayout(e.layout)
-        && (e.stickMode === undefined || isStickMode(e.stickMode));
+        && (e.stickMode === undefined || isStickMode(e.stickMode))
+        && optStr(e.id, LIMITS.id) && optStr(e.browser, LIMITS.text)
+        && (e.standard === undefined || typeof e.standard === 'boolean')
+        && optNum(e.axes, 0, 256) && optNum(e.buttons, 0, 256);
     case 'session_start':
       return str(e.aircraft, LIMITS.text) && FLIGHT_MODES.includes(e.mode as FlightMode)
         && str(e.locale, LIMITS.text) && typeof e.touch === 'boolean'
@@ -168,7 +198,10 @@ export function validateBatch(input: unknown): Result {
 // Only known fields are kept, so clients cannot store arbitrary data.
 const FIELDS: Record<TelemetryEvent['type'], string[]> = {
   controller_seen: ['type', 'at', 'key', 'id', 'vendorId', 'productId', 'detectedType', 'relay'],
-  controller_saved: ['type', 'at', 'key', 'controllerType', 'name', 'layout', 'stickMode'],
+  controller_saved: [
+    'type', 'at', 'key', 'controllerType', 'name', 'layout', 'stickMode',
+    'id', 'browser', 'standard', 'axes', 'buttons',
+  ],
   session_start: ['type', 'at', 'aircraft', 'mode', 'locale', 'touch', 'assist'],
   performance: [
     'type', 'at', 'seconds', 'fps', 'slow', 'preset', 'autoPreset', 'radioScreen',
@@ -190,8 +223,12 @@ function pickKnown(e: TelemetryEvent): TelemetryEvent {
     }
   }
   if (e.type === 'controller_saved' && e.layout) {
-    out.layout = Object.fromEntries(Object.entries(e.layout)
-      .map(([k, b]) => [k, { channel: b!.channel, sign: b!.sign }]));
+    const input = (b: { channel: number; sign: 1 | -1; rest?: number }) =>
+      ({ channel: b.channel, sign: b.sign, ...(b.rest !== undefined && { rest: b.rest }) });
+    out.layout = Object.fromEntries(Object.entries(e.layout).map(([k, b]) => [k, {
+      ...input(b!), ...(b!.hat && { hat: b!.hat }), ...(b!.step && { step: true }),
+      ...(b!.opposite && { opposite: input(b!.opposite) }),
+    }]));
   }
   return out as unknown as TelemetryEvent;
 }

@@ -106,13 +106,16 @@ const reset = () => session.reset();
 const reloadPage = () => (location as Location & { reload(force?: boolean): void }).reload(true);
 
 function saveCalibration(controller: ControllerProfile) {
-  const key = pad.value!.key; // the dialog is only open while the controller is connected
+  const p = pad.value!; // the dialog is only open while the controller is connected
+  const key = p.key;
   profile.value.controllers[key] = withProduct(controller);
   calibrating.value = false;
   track({
     type: 'controller_saved', key, controllerType: controller.type,
     name: controller.name, layout: controller.mapping && layoutOf(controller.mapping),
     stickMode: controller.mode,
+    // What the same controller's channels depend on, for guessing them for other players.
+    id: p.id, browser: browserSummary(), standard: p.standard, axes: p.axes, buttons: p.buttons,
   });
   save();
   reset();
