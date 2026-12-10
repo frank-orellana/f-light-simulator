@@ -4,10 +4,20 @@ Features still to build, roughly in order within each section. Design notes for 
 them are in ARCHITECTURE.md ("Seams for later features"). Ideas marked *(maybe)* may never be
 built, but are listed so today's design doesn't rule them out.
 
+## Next (from 2026-12-10)
+The user has started both; bring in their work, then build on it.
+- [ ] Aircraft menu redesign (the user's design): the start menu's aircraft choice. The setup
+      screen (`ui/AircraftSetup.vue`, opened by "Set up …" under the aircraft cards) should
+      find its place in it.
+- [ ] Airport imagery fetcher (the user's): more aerial imagery around airports. Fit it to
+      the existing ground pipeline (`pnpm --filter @f-light/tools ground`, cached in
+      `tools/.cache`), check each source's licence and attribution, and use it for the
+      Plymouth and Boston maps (Maps, below).
+
 ## Decide early
 Cheap to allow for now, expensive to retrofit. Check these before building nearby code.
 - ~~**Input sources as a list.**~~ Done: `input/sources.ts`.
-- ~~**More than four controls.**~~ D one: `Controls.aux` (collective, flaps, gear, flight
+- ~~**More than four controls.**~~ Done: `Controls.aux` (collective, flaps, gear, flight
   mode, arm).
 - ~~**Assist modes as a layer.**~~ Done: core `assist.ts` (easy, trainer, sport, acro), flown
   by a quad's flight controller (`quadcopter.ts`) and an airplane's stabiliser
@@ -88,9 +98,10 @@ Known issues, to deal with later:
       module, no ban on reverse engineering in our terms; not on consoles).
 - [ ] Rates, expo and dead zone per control; for quads, rates per assist level in the settings
       (fixed per level today, Betaflight's defaults in acro).
-- [ ] Aircraft setup (setup.ts, the start menu's Setup row, saved per aircraft): the FPV camera
-      angle is the first. Next: the quad's rates (above), camera field of view, and for
-      airplanes control throws and expo. May want its own screen once it grows.
+- [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
+      profile): the FPV camera angle is the first. Next: the FPV camera's field of view (now a
+      per-view setting in Settings > Graphics; per camera would fit real lenses), the quad's
+      rates (above), and for airplanes control throws and expo.
 - [ ] Realism setting, beside the assist level: relaxed (engine running, ready to go, quick
       resets) or realistic (start the engine, taxi with brakes and nose-wheel steering, flap
       limits, battery sag and a flight timer for RC, fuel and checklists for full size; wind
@@ -127,7 +138,9 @@ Known issues, to deal with later:
       - check the drag at speed: a timed straight run, or a log with a GPS module (the user
         may fit one later);
       - prop wash wobble, ground effect, battery drain (with the realism setting), turtle mode;
-      - the ground view loses it past about 30 m.
+      - the ground view loses it past about 30 m;
+      - the model (tools/models/quad.py): its canopy cheeks are still blocks; the props are
+        flat blades in a blur disc when spinning, no motion blur.
 - [ ] Keyboard and quads: outside easy, hovering needs fine W/S taps (the throttle stays where
       it is put); maybe a spring-centred keyboard throttle for quads.
 - [ ] Quad 250 (five-inch): a second QuadSpec on the same model.
@@ -226,6 +239,8 @@ Known issues, to deal with later:
       systems (goggles, VRx), controlling or watching a drone from the PC.
 
 ## Done
+- [x] Whoop 75 fitted to the user's Air75 II blackbox; Blender model like theirs (4 mm ducts);
+      FPV camera angle per aircraft, with the front ducts in view as on the real one.
 - [x] Translations
 - [x] Touch controls
 - [x] Screen on screen: the radio screen shows the onboard camera in the Ground view.

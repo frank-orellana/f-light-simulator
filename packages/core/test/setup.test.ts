@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findAircraft } from '../src/aircraft.ts';
-import { cameraTilt, normalizeSetups, withSetup } from '../src/setup.ts';
+import { cameraTilt, hasSetup, normalizeSetups, withSetup } from '../src/setup.ts';
 
 const whoop = findAircraft('whoop')!.flight!.look;
 const cadet = findAircraft('cadet')!.flight!.look;
@@ -14,6 +14,7 @@ test("a drone's FPV camera angle: its own until set, then the player's", () => {
   // Airplanes have no FPV camera: nothing to set.
   assert.equal(cameraTilt(cadet), undefined);
   assert.equal(withSetup(cadet, { cameraTilt: 30 }), cadet);
+  assert.ok(hasSetup(whoop) && !hasSetup(cadet));
 });
 
 test('stored setups: kept when valid, clamped to the range, dropped otherwise', () => {

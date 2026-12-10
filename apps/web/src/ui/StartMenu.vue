@@ -6,7 +6,7 @@ import {
 } from '@f-light/core/aircraft';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { findMap, MAPS, type MapId } from '@f-light/core/maps';
-import { CAMERA_TILT_MAX, cameraTilt, type AircraftSetup } from '@f-light/core/setup';
+import { hasSetup } from '@f-light/core/setup';
 import { t } from '../i18n';
 
 export interface FlightChoice { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel }
@@ -16,15 +16,10 @@ export interface FlightChoice { aircraft: string; mode: FlightMode; map?: string
  * switchBound: the controller has a flight mode switch, which can pick another level in
  * flight; switchLevel: the level it picked, flown now instead of the one chosen here.
  */
-/** setups: the player's setup of each aircraft, by id (setup.ts). */
-const props = defineProps<{
-  initial: FlightChoice; closable: boolean; switchBound?: boolean; switchLevel?: AssistLevel;
-  setups: Record<string, AircraftSetup>;
-}>();
-/** change: each pick, kept even if the menu is closed without flying; setup: an aircraft's setup changed. */
+const props = defineProps<{ initial: FlightChoice; closable: boolean; switchBound?: boolean; switchLevel?: AssistLevel }>();
+/** change: each pick, kept even if the menu is closed without flying; configure: open an aircraft's setup. */
 const emit = defineEmits<{
-  fly: [choice: FlightChoice]; change: [choice: FlightChoice]; setup: [aircraft: string, setup: AircraftSetup];
-  settings: []; close: [];
+  fly: [choice: FlightChoice]; change: [choice: FlightChoice]; configure: [aircraft: string]; settings: []; close: [];
 }>();
 
 const category = ref<AircraftCategory>(findAircraft(props.initial.aircraft)?.category ?? 'airplane');
@@ -40,17 +35,7 @@ const canFly = computed(() =>
   !!selected.value && isFlyable(selected.value) && AVAILABLE_MODES.includes(mode.value));
 
 const text = (a: AircraftSpec) => t.aircraft[a.id as keyof typeof t.aircraft];
-
-// The selected aircraft's FPV camera angle, degrees, while the slider moves; saved on release.
-const tilt = ref<number | undefined>();
-watch([selected, () => props.setups], () => {
-  const look = selected.value?.flight?.look;
-  tilt.value = look && cameraTilt(look, props.setups[selected.value!.id]);
-}, { immediate: true });
-function setTilt() {
-  if (!selected.value || tilt.value === undefined) return;
-  emit('setup', selected.value.id, { ...props.setups[selected.value.id], cameraTilt: tilt.value });
-}
+const configurable = computed(() => !!selected.value?.flight && hasSetup(selected.value.flight.look));
 
 function pickCategory(c: AircraftCategory) {
   category.value = c;
@@ -113,6 +98,9 @@ function fly() {
           <span class="specs">{{ t.specs(a.span.toFixed(2), a.mass.toFixed(a.mass < 0.1 ? 3 : 1)) }}</span>
         </button>
       </div>
+      <button v-if="configurable && selected" class="configure" @click="emit('configure', selected.id)">
+        {{ t.setupOpen(text(selected).name) }}
+      </button>
 
       <h2>{{ t.assistLabel }}</h2>
       <div class="cards modes" role="group" :aria-label="t.assistLabel">
@@ -125,16 +113,6 @@ function fly() {
         </button>
       </div>
       <p v-if="switchBound" class="note">{{ t.assistSwitchNote }}</p>
-
-      <template v-if="tilt !== undefined">
-        <h2>{{ t.setupLabel }}</h2>
-        <label class="slider">
-          <span>{{ t.cameraTilt }}</span>
-          <input v-model.number="tilt" type="range" min="0" :max="CAMERA_TILT_MAX" step="1" @change="setTilt">
-          <output>{{ t.degrees(tilt) }}</output>
-        </label>
-        <p class="explain">{{ t.cameraTiltNote }}</p>
-      </template>
 
       <h2>{{ t.flightMode }}</h2>
       <div class="cards modes" role="group" :aria-label="t.flightMode">
@@ -189,10 +167,9 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .specs { color: #9ab; font-size: 12px; }
 .credit { margin: 6px 0 0; color: #9ab; font-size: 11px; }
 .note { margin: 6px 0 0; color: #6cf; font-size: 12px; }
-.explain { margin: 6px 0 0; color: #9ab; font-size: 12px; }
-.slider { display: flex; align-items: center; gap: 12px; }
-.slider input { flex: 1; accent-color: #6cf; }
-.slider output { min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+.configure {
+  margin-top: 8px; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #fff3; background: #ffffff14;
+}
 .badge.switch { background: #6cf3; color: #6cf; }
 .badge {
   position: absolute; top: 8px; right: 8px; padding: 1px 6px; border-radius: 6px;

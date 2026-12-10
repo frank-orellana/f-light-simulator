@@ -18,6 +18,9 @@ export function cameraTilt(look: AirplaneLook, setup?: AircraftSetup) {
   return setup?.cameraTilt ?? Math.round(fpv.tilt / DEG);
 }
 
+/** Whether the aircraft has anything to set up. */
+export const hasSetup = (look: AirplaneLook) => cameraTilt(look) !== undefined;
+
 /** The aircraft's look with the setup applied. */
 export function withSetup(look: AirplaneLook, setup?: AircraftSetup): AirplaneLook {
   const fpv = look.cockpit.fpv;

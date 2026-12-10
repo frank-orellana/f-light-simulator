@@ -36,6 +36,7 @@ import Osd from './ui/osd/Osd.vue';
 import SettingsScreen, { type SettingsTab } from './ui/SettingsScreen.vue';
 import { createZoomGestures } from './platform/zoom';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
+import AircraftSetupScreen from './ui/AircraftSetup.vue';
 import { controls, radioScreen, raw, status } from './ui/live';
 import { keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
@@ -150,8 +151,10 @@ function deleteController(key: string) {
   save();
 }
 
-/** The aircraft being flown (its id), and its setup changed from the start menu. */
+/** The aircraft being flown (its id); the one whose setup screen is open; a setup changed there. */
 let flown: string | undefined;
+const setupFor = ref<string | null>(null);
+const setupAircraft = computed(() => (setupFor.value ? findAircraft(setupFor.value) : undefined));
 function changeSetup(id: string, setup: AircraftSetup) {
   profile.value.setups = { ...profile.value.setups, [id]: setup };
   save();
@@ -483,7 +486,7 @@ onErrorCaptured((_err, instance) => {
 
   <StartMenu v-if="loaded && !flying && !editingLayout" :initial="profile.flight"
     :closable="hasFlown" :switch-bound="!!mapping?.flightMode"
-    :switch-level="status.assistBySwitch ? status.assist : undefined" :setups="profile.setups" @fly="fly" @change="pickAssist" @setup="changeSetup" @settings="settingsOpen = true" @close="flying = true"
+    :switch-level="status.assistBySwitch ? status.assist : undefined" @fly="fly" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
   />
 
   <section v-if="flying" class="panel">
@@ -514,6 +517,10 @@ onErrorCaptured((_err, instance) => {
 
   <output v-if="hint" class="hint">{{ hint }}</output>
 
+  <AircraftSetupScreen
+    v-if="setupAircraft" :aircraft="setupAircraft" :setup="profile.setups[setupAircraft.id] ?? {}"
+    @change="changeSetup(setupAircraft.id, $event)" @close="setupFor = null"
+  />
   <SettingsScreen
     v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :device-id="pad?.id ?? ''" :device-name="padName"
     :device-key="pad?.key ?? ''" :show-keyboard="onComputer"
