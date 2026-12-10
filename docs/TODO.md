@@ -134,8 +134,19 @@ Known issues, to deal with later:
       rudder pedals in the cabin, moving with the controls; turn coordinator, compass and
       a fuel gauge (fuel burn); flaps and surfaces moving on the 3D model; flaps for touch
       players; tune the spiral and phugoid (big pitch swings hands off).
-- [ ] Helicopter (Hover Trainer): needs collective and probably more than four controls.
-- [ ] Whoop 75 follow-ups: fitted to the user's Air75 II Freestyle blackbox (braking ESC,
+- [ ] Helicopter follow-ups (`heliTrainer`, the 450; `heliPiston`, the piston trainer):
+      - a start-up and spool-up procedure: both start spun up at their governed rpm;
+      - views per aircraft (RC: ground, chase, onboard; full size: cockpit, chase,
+        external): the view list is still the same for every aircraft;
+      - a helicopter cabin and instruments (rotor and engine tachometer, manifold pressure)
+        in place of the airplane's;
+      - a twist-grip throttle for realistic (acro), where the governor is off and only the
+        correlator follows the collective;
+      - validate the estimates (docs/aircraft-open-questions.md) with an RC pilot and a
+        helicopter instructor; the 450's rates overshoot (about 320°/s on 250);
+      - 3D models (original, no maker's trade dress); mission mode for the piston trainer;
+      - check the helicopter lessons' steps against these aircraft.
+- [ ] Whoop 75 follow-ups: fitted to the user's own 75 mm whoop's blackbox (braking ESC,
       momentum drag; docs/FLIGHT_MODEL.md). Still open:
       - the flip is about 90 ms to 750°/s, against 65 ms in the log (rate PID, feedforward);
       - check the drag at speed: a timed straight run, or a log with a GPS module (the user
