@@ -139,6 +139,7 @@ export const en = {
   sweep: 'Move every stick to all its extremes, then press Next.',
   centre: 'Centre the sticks, throttle fully LOW, then press Next.',
   detected: (channel: number) => `Detected channel ${channel}`,
+  autoNext: (seconds: number) => `Moving on in ${seconds} s…`,
   oneWay: 'That one moves one way only (a button or a pedal): press Next, then show the one for the other way.',
   otherWay: 'Now hold the input for the OTHER way, then press Next.',
   controllerConfig: 'Controller config',

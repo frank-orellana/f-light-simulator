@@ -4,6 +4,9 @@ import {
   type Binding, type Mapping, type Range,
 } from '@f-light/core/input';
 
+/** Seconds an input stays detected, unchanged, before the next control is asked for. */
+const AUTO_NEXT = 4;
+
 /** Steps: 0 off, 1 sweep, 2 rest, 3..6 one per control. */
 export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping) => void) {
   const step = ref(0);
@@ -15,6 +18,9 @@ export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping
   /** The input found rests at one end: it gives one way only, so the other way is asked next. */
   const oneWay = computed(() =>
     !half.value && !!candidate.value && current.value !== 'throttle' && !isCentred(candidate.value));
+  /** Whole seconds left before moving on by itself, while an input is detected. */
+  const countdown = ref(AUTO_NEXT);
+  let since = 0; // when the candidate last changed, in ms
   const canAdvance = computed(() => step.value < 3 || !!candidate.value);
   let ranges: Range[] = [];
   let rest: number[] = [];
@@ -37,6 +43,12 @@ export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping
       // Replace only on a real change, so the dialog does not re-render every frame.
       if (b && (!c || b.channel !== c.channel || b.sign !== c.sign || b.hat !== c.hat || b.min !== c.min || b.max !== c.max)) {
         candidate.value = b;
+        since = performance.now();
+      }
+      if (candidate.value) {
+        const left = Math.ceil(AUTO_NEXT - (performance.now() - since) / 1000);
+        if (left <= 0) next();
+        else if (left !== countdown.value) countdown.value = left;
       }
     }
   }
@@ -56,5 +68,5 @@ export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping
     }
   }
 
-  return { step, current, candidate, half, oneWay, canAdvance, start, cancel, next, update };
+  return { step, current, candidate, half, oneWay, canAdvance, countdown, start, cancel, next, update };
 }

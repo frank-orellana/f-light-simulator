@@ -140,6 +140,7 @@ export const es: Messages = {
   sweep: 'Mueve cada stick a todos sus extremos y pulsa Siguiente.',
   centre: 'Centra los sticks, acelerador al MÍNIMO, y pulsa Siguiente.',
   detected: (channel: number) => `Canal detectado: ${channel}`,
+  autoNext: (seconds: number) => `Sigue en ${seconds} s…`,
   oneWay: 'Ese solo se mueve en un sentido (un botón o un pedal): pulsa Siguiente y luego muestra el del otro sentido.',
   otherWay: 'Ahora mantén el control para el OTRO sentido y pulsa Siguiente.',
   controllerConfig: 'Configurar control',

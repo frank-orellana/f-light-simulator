@@ -58,7 +58,7 @@ const calibration = useCalibration(raw, (m) => {
   dirty.value = true;
   phase.value = 'config';
 });
-const { step, current, candidate, oneWay, half, canAdvance } = calibration;
+const { step, current, candidate, oneWay, half, canAdvance, countdown } = calibration;
 watch(raw, calibration.update);
 
 const focus = computed<RadioFocus>(() => {
@@ -185,6 +185,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
         <template v-else-if="current">
           <p>{{ half ? t.otherWay : t.prompts[current] }}</p>
           <p class="detected">{{ candidate ? t.detected(candidate.channel) : t.waiting }}</p>
+          <p v-if="candidate" class="note">{{ t.autoNext(countdown) }}</p>
           <p v-if="oneWay" class="note">{{ t.oneWay }}</p>
         </template>
         <div class="actions">
