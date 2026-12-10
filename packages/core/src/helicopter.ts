@@ -285,19 +285,21 @@ interface HeliTuning {
   governor: boolean;
   /** The 3D collective range (RC). */
   wide: boolean;
+  /** Backs the collective off when the rotor droops: no overpitching (full size). */
+  protect: boolean;
 }
 
 const FULL_SIZE: Record<AssistLevel, HeliTuning> = {
-  easy: { cyclic: 'attitude', angle: 20 * DEG, rate: 30 * DEG, pedals: 'rate', hold: true, governor: true, wide: false },
-  trainer: { cyclic: 'attitude', angle: 25 * DEG, rate: 30 * DEG, pedals: 'rate', hold: false, governor: true, wide: false },
-  sport: { cyclic: 'rate', angle: 0, rate: 45 * DEG, pedals: 'rate', hold: false, governor: true, wide: false },
-  acro: { cyclic: 'direct', angle: 0, rate: 0, pedals: 'direct', hold: false, governor: false, wide: false },
+  easy: { cyclic: 'attitude', angle: 20 * DEG, rate: 30 * DEG, pedals: 'rate', hold: true, governor: true, wide: false, protect: true },
+  trainer: { cyclic: 'attitude', angle: 25 * DEG, rate: 30 * DEG, pedals: 'rate', hold: false, governor: true, wide: false, protect: true },
+  sport: { cyclic: 'rate', angle: 0, rate: 45 * DEG, pedals: 'rate', hold: false, governor: true, wide: false, protect: true },
+  acro: { cyclic: 'direct', angle: 0, rate: 0, pedals: 'direct', hold: false, governor: false, wide: false, protect: false },
 };
 const RC: Record<AssistLevel, HeliTuning> = {
-  easy: { cyclic: 'attitude', angle: 25 * DEG, rate: 150 * DEG, pedals: 'rate', hold: true, governor: true, wide: false },
-  trainer: { cyclic: 'attitude', angle: 40 * DEG, rate: 200 * DEG, pedals: 'rate', hold: false, governor: true, wide: false },
-  sport: { cyclic: 'rate', angle: 0, rate: 250 * DEG, pedals: 'rate', hold: false, governor: true, wide: true },
-  acro: { cyclic: 'rate', angle: 0, rate: 400 * DEG, pedals: 'rate', hold: false, governor: true, wide: true },
+  easy: { cyclic: 'attitude', angle: 25 * DEG, rate: 150 * DEG, pedals: 'rate', hold: true, governor: true, wide: false, protect: false },
+  trainer: { cyclic: 'attitude', angle: 40 * DEG, rate: 200 * DEG, pedals: 'rate', hold: false, governor: true, wide: false, protect: false },
+  sport: { cyclic: 'rate', angle: 0, rate: 250 * DEG, pedals: 'rate', hold: false, governor: true, wide: true, protect: false },
+  acro: { cyclic: 'rate', angle: 0, rate: 400 * DEG, pedals: 'rate', hold: false, governor: true, wide: true, protect: false },
 };
 /** Full-size yaw rate at full pedal in rate mode, RC's (a heading-hold gyro's), rad/s. */
 const YAW_RATE = { full: 40 * DEG, rc: 400 * DEG };
@@ -335,6 +337,8 @@ export class Helicopter implements FlightModel {
   private discPitch = 0;
   private discRoll = 0;
   private time = 0;
+  /** Air density this step. */
+  private rho = SEA_LEVEL;
   private charge = 1;
   private volts = 0;
   /** Controller memories: rate integrals (roll, pitch, yaw), governor, climb. */
@@ -343,6 +347,8 @@ export class Helicopter implements FlightModel {
   /** Easy: the drift summed up (forward, right), so the hover leans against the tail rotor's push. */
   private readonly drift = [0, 0];
   private climbIntegral = 0;
+  /** Rotor protection: how far the collective's top is brought down, rad. */
+  private pitchCut = 0;
   /** Collective and tail pitch in the hover at sea level; control power per rad of disc tilt
    *  (roll, pitch, rad/s²) and of tail pitch (yaw). */
   private readonly hover: { collective: number; tail: number; torque: number; thrustSlope: number };
@@ -399,7 +405,7 @@ export class Helicopter implements FlightModel {
     this.time = 0;
     this.charge = 1;
     setVec(this.integral, 0, 0, 0);
-    this.governorIntegral = this.climbIntegral = 0;
+    this.governorIntegral = this.climbIntegral = this.pitchCut = 0;
     this.drift[0] = this.drift[1] = 0;
     const d = this.spec.drive;
     if (d.kind === 'electric') {
@@ -432,6 +438,7 @@ export class Helicopter implements FlightModel {
     this.airspeed[0] = vb[0]; this.airspeed[1] = vb[1]; this.airspeed[2] = vb[2];
     rotateInto(up, q, setVec(up, 0, 1, 0));
 
+    this.rho = rho;
     const control = this.control(c, dt);
 
     // Main rotor: the air at the hub, through the tip-path plane.
@@ -606,6 +613,14 @@ export class Helicopter implements FlightModel {
     return this.driveFree;
   }
 
+  /** The most torque the drive gives the rotor at its speed now, throttle open (rotor terms). */
+  private maxDrive() {
+    const d = this.spec.drive;
+    if (d.kind !== 'piston') return Infinity;
+    const rated = this.omega100 * this.spec.governed, reference = PISTON_FRICTION * d.limit / rated;
+    return (Math.min(d.power * altitudeLapse(this.rho), d.limit) / rated + reference * (1 - this.engine / rated)) * (1 - d.losses);
+  }
+
   /** Assists and the pilot's controls to blade pitches and throttle. */
   private control(c: Controls, dt: number) {
     const s = this.state, spec = this.spec, mode = this.tuning;
@@ -633,7 +648,16 @@ export class Helicopter implements FlightModel {
         collective = this.hover.collective + (gain * (error + 0.5 * this.climbIntegral)) / Math.max(0.5, up[1]);
       }
     }
-    this.collective = Math.max(low, Math.min(high, collective));
+    // Rotor protection, a power limiter: the collective's top comes down while the rotors ask
+    // for more torque than the engine has (3 % kept for the governor), or the rotor droops past
+    // 3 %, and goes back up when they stop (ESTIMATE: the gains).
+    const load = this.loads.torque + this.tailLoads.torque * spec.tail.gear;
+    const excess = load / this.maxDrive() - 0.97;
+    const droop = Math.max(0, spec.governed - this.omega / this.omega100 - 0.03);
+    const cut = Math.max(-5, Math.min(30, 150 * excess + 60 * droop)) * DEG;
+    if (mode.protect) this.pitchCut = Math.max(0, Math.min(high - low, this.pitchCut + cut * dt));
+    else this.pitchCut = 0;
+    this.collective = Math.max(low, Math.min(high - this.pitchCut, collective));
 
     // Cyclic: a share of the most disc tilt, from the sticks or the assists.
     let roll = c.roll, pitch = c.pitch;
