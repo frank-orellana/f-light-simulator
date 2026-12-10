@@ -121,6 +121,8 @@ export const es: Messages = {
   notAssigned: 'Sin asignar',
   assignHelp: (name: string) => `${name}: muévelo por todas sus posiciones y pulsa Listo.`,
   assignDone: 'Listo',
+  stepSwitch: 'Avanza al pulsar',
+  stepSwitchNote: 'Para un botón: cada pulsación pasa el interruptor a su posición siguiente. Desactivado: lee dónde está el control, lo correcto para los interruptores de una emisora.',
   switchPosition: (n: number, of: number) => `${n} de ${of}`,
   shareUsage: 'Compartir datos de uso anónimos',
   restartInPlace: 'Tras un choque, reiniciar donde ocurrió',

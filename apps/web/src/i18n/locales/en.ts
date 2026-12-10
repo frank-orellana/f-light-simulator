@@ -120,6 +120,8 @@ export const en = {
   notAssigned: 'Not assigned',
   assignHelp: (name: string) => `${name}: move it through all its positions, then press Done.`,
   assignDone: 'Done',
+  stepSwitch: 'Press steps',
+  stepSwitchNote: 'For a button: each press moves the switch to its next position. Off: it reads where the input is, right for a radio\'s switches.',
   switchPosition: (n: number, of: number) => `${n} of ${of}`,
   shareUsage: 'Share anonymous usage data',
   restartInPlace: 'After a crash, restart where it happened',

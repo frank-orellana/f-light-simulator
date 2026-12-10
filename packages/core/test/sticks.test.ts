@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   auxOf, copyMapping, detectAux, detectBinding, fromStick, invertBinding, isCentred, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
-  toStick, type Binding, type Controls,
+  toStick, type Binding, type Controls, type SwitchSteps,
 } from '../src/input.ts';
 import { controllerFromText, mappingInMode, migrateProfile } from '../src/profile.ts';
 
@@ -146,4 +146,21 @@ test('a d-pad reported as one hat axis gives whole centred controls, one per axi
   assert.equal(detectBinding(rest, at(UP_RIGHT), ranges, []), null); // a diagonal: which axis?
   const back = controllerFromText(JSON.stringify({ type: 'gamepad', mapping: { roll: yaw, pitch, yaw, throttle: yaw } }));
   assert.equal(back?.mapping?.pitch.hat, 'y');
+});
+
+test('a switch on a button that steps moves on each press; without stepping it holds only while pressed', () => {
+  const axis: Binding = { channel: 0, rest: 0, min: -1, max: 1, sign: 1 };
+  const y: Binding = { channel: 1, rest: 0, min: 0, max: 1, sign: 1 };
+  const m = { roll: axis, pitch: axis, yaw: axis, throttle: axis, flightMode: { ...y, step: true } };
+  const steps: SwitchSteps = {};
+  const mode = (pressed: number) => readControls([0, pressed], m, steps).aux!.flightMode;
+  assert.equal(mode(0), 0);
+  assert.equal(mode(1), 1); // pressed: the next position
+  assert.equal(mode(1), 1); // held: stays
+  assert.equal(mode(0), 1); // let go: stays
+  assert.equal(mode(1), 2);
+  assert.equal(mode(0), 2);
+  assert.equal(mode(1), 0); // and round
+  assert.equal(readControls([0, 1], { ...m, flightMode: y }, steps).aux!.flightMode, 2); // held, not stepping
+  assert.equal(readControls([0, 0], { ...m, flightMode: y }, steps).aux!.flightMode, 0);
 });

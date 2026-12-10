@@ -64,7 +64,8 @@ export function remapMode(m: Mapping, from: StickMode, to: StickMode): Mapping {
  * Controls beyond the four sticks, by function, never by channel: an aircraft asks for
  * "flightMode", and each player's mapping says which switch drives it. Add new ones here.
  * - lever: 0..1 and stays where it is put (like the throttle)
- * - switch: a position from 0 to positions - 1
+ * - switch: a position from 0 to positions - 1; press: acts on each move to 1 (a button is
+ *   enough, stepping makes no sense)
  */
 export const AUX_CONTROLS = {
   collective: { kind: 'lever' }, // helicopter blade pitch
@@ -72,12 +73,12 @@ export const AUX_CONTROLS = {
   gear: { kind: 'switch', positions: 2 }, // 0 = up, 1 = down
   flightMode: { kind: 'switch', positions: 3 }, // what each position means is the aircraft's
   arm: { kind: 'switch', positions: 2 }, // drone motors: 0 = disarmed
-  reset: { kind: 'switch', positions: 2 }, // the game, not the aircraft: resets on each move to 1
-  view: { kind: 'switch', positions: 2 }, // the game too: the next view on each move to 1
-  fastForward: { kind: 'switch', positions: 2 }, // the game: the next speed (1×, 2×, 4×) on each move to 1
+  reset: { kind: 'switch', positions: 2, press: true }, // the game, not the aircraft: resets on each move to 1
+  view: { kind: 'switch', positions: 2, press: true }, // the game too: the next view on each move to 1
+  fastForward: { kind: 'switch', positions: 2, press: true }, // the game: the next speed (1×, 2×, 4×) on each move to 1
   throttleHold: { kind: 'switch', positions: 2 }, // helicopter: 1 = engine to idle, motor off (autorotation)
   governor: { kind: 'switch', positions: 2 }, // helicopter: 0 = governor off; unbound, the assist level decides
-} as const satisfies Record<string, { kind: 'lever' } | { kind: 'switch'; positions: number }>;
+} as const satisfies Record<string, { kind: 'lever' } | { kind: 'switch'; positions: number; press?: true }>;
 export type AuxName = keyof typeof AUX_CONTROLS;
 export const AUX_NAMES = Object.keys(AUX_CONTROLS) as AuxName[];
 
@@ -144,6 +145,9 @@ export interface Binding {
   opposite?: Binding;
   /** A hat switch (a d-pad reported as one axis): which of its two axes this control reads. */
   hat?: 'x' | 'y';
+  /** A switch on a button: each press steps to the next position (and round), instead of
+   *  holding a position only while pressed. */
+  step?: boolean;
 }
 
 /**
@@ -255,6 +259,7 @@ function copyBinding(b: Binding): Binding {
   const out: Binding = { channel: b.channel, rest: b.rest, min: b.min, max: b.max, sign: b.sign };
   if (b.opposite) out.opposite = copyBinding(b.opposite);
   if (b.hat) out.hat = b.hat;
+  if (b.step) out.step = true;
   return out;
 }
 
@@ -295,7 +300,12 @@ export function readSwitch(raw: number[], b: Binding, positions: number): number
   return Math.round(readThrottle(raw, b) * (positions - 1));
 }
 
-export function readControls(raw: number[], m: Mapping): Controls {
+/** Switches on buttons that step (Binding.step): whether each was down, and where it is. */
+export type SwitchSteps = Partial<Record<AuxName, { down: boolean; position: number }>>;
+
+/** steps: kept by the caller between reads, so a stepping switch moves on each press;
+ *  without it such a switch reads as held. */
+export function readControls(raw: number[], m: Mapping, steps?: SwitchSteps): Controls {
   const sticks = {
     roll: readCentred(raw, m.roll),
     pitch: readCentred(raw, m.pitch),
@@ -307,7 +317,13 @@ export function readControls(raw: number[], m: Mapping): Controls {
     const b = m[name];
     if (!b) continue;
     const spec = AUX_CONTROLS[name];
-    aux[name] = spec.kind === 'switch' ? readSwitch(raw, b, spec.positions) : readThrottle(raw, b);
+    if (spec.kind === 'switch' && b.step && steps) {
+      const down = readThrottle(raw, b) > 0.5;
+      const s = (steps[name] ??= { down, position: 0 });
+      if (down && !s.down) s.position = (s.position + 1) % spec.positions;
+      s.down = down;
+      aux[name] = s.position;
+    } else aux[name] = spec.kind === 'switch' ? readSwitch(raw, b, spec.positions) : readThrottle(raw, b);
   }
   return Object.keys(aux).length ? { ...sticks, aux } : sticks;
 }

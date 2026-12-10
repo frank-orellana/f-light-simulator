@@ -4,7 +4,7 @@
 // the calibration and the raw channels are about.
 import { computed, ref, shallowRef, type Ref } from 'vue';
 import { controllerKey, describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
-import { combineInputs, readControls, readRaw, type Controls } from '@f-light/core/input';
+import { combineInputs, readControls, readRaw, type Controls, type SwitchSteps } from '@f-light/core/input';
 import { mappingInMode, type Profile } from '@f-light/core/profile';
 import { track } from '../platform/telemetry';
 import { defaultControllerName } from '../ui/controllerName';
@@ -61,11 +61,14 @@ export function useGamepad(profile: Ref<Profile>) {
   }
 
   const readings: Controls[] = [];
+  /** Each controller's stepping switches (buttons), by Gamepad.index. */
+  const steps = new Map<number, SwitchSteps>();
   const source: InputSource = {
     read() {
       // Browsers only list a controller after a button or stick moves on the page.
       const gamepads = Array.from(navigator.getGamepads?.() ?? []).filter((g): g is Gamepad => g !== null);
       detect(gamepads);
+      for (const index of steps.keys()) if (!gamepads.some((g) => g.index === index)) steps.delete(index);
       readings.length = 0;
       let shown: number[] = [];
       for (const g of gamepads) {
@@ -74,7 +77,8 @@ export function useGamepad(profile: Ref<Profile>) {
         const values = readRaw(g);
         if (p === pad.value) shown = values;
         const m = mappingOf(p);
-        if (m) readings.push(readControls(values, m));
+        if (!steps.has(g.index)) steps.set(g.index, {});
+        if (m) readings.push(readControls(values, m, steps.get(g.index)));
       }
       raw.value = shown; // the selected controller's, also shown while calibrating
       return readings.length ? combineInputs(readings) : null;

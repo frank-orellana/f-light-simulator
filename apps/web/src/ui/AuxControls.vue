@@ -4,7 +4,7 @@
 import { computed, ref, shallowRef, watch } from 'vue';
 import {
   AUX_CONTROLS, AUX_NAMES, CONTROL_NAMES, detectAux, readControls, updateRanges,
-  type AuxName, type Binding, type Mapping, type Range,
+  type AuxName, type Binding, type Mapping, type Range, type SwitchSteps,
 } from '@f-light/core/input';
 import { t } from '../i18n';
 import { raw } from './live';
@@ -13,7 +13,12 @@ const props = defineProps<{ mapping: Mapping }>();
 /** A new binding for a control, or undefined to clear it. */
 const emit = defineEmits<{ bind: [name: AuxName, binding: Binding | undefined] }>();
 
-const values = computed(() => readControls(raw.value, props.mapping).aux ?? {});
+// Its own stepping state, so a button that steps a switch shows it stepping here too.
+const steps: SwitchSteps = {};
+const values = computed(() => readControls(raw.value, props.mapping, steps).aux ?? {});
+
+/** A switch that holds a position (not a press action): it can be stepped by a button. */
+const steppable = (name: AuxName) => { const spec = AUX_CONTROLS[name]; return spec.kind === 'switch' && !('press' in spec); };
 
 /** The value as the player thinks of it: "2 of 3" for a switch, a percentage for a lever. */
 function shown(name: AuxName) {
@@ -51,8 +56,20 @@ function start(name: AuxName) {
   candidate.value = null;
 }
 function done() {
-  if (assigning.value && candidate.value) emit('bind', assigning.value, candidate.value);
+  const name = assigning.value, b = candidate.value;
+  if (name && b) {
+    // A button: travels 0..1 and is let go again by now. It steps a switch on each press,
+    // or the switch would only hold its position while pressed.
+    const button = b.min === 0 && b.max === 1 && (raw.value[b.channel] ?? 0) === b.rest;
+    emit('bind', name, steppable(name) && button ? { ...b, step: true } : b);
+  }
   assigning.value = null;
+}
+function toggleStep(name: AuxName) {
+  const b = props.mapping[name];
+  if (!b) return;
+  const { step: _, ...rest } = b;
+  emit('bind', name, b.step ? rest : { ...b, step: true });
 }
 function invert(name: AuxName) {
   const b = props.mapping[name];
@@ -79,6 +96,9 @@ function invert(name: AuxName) {
       <span class="buttons">
         <button @click="start(name)">{{ t.assign }}</button>
         <template v-if="mapping[name]">
+          <label v-if="steppable(name)" class="step" :title="t.stepSwitchNote">
+            <input type="checkbox" :checked="!!mapping[name]!.step" @change="toggleStep(name)"> {{ t.stepSwitch }}
+          </label>
           <button @click="invert(name)">{{ t.invert }}</button>
           <button @click="emit('bind', name, undefined)">{{ t.clear }}</button>
         </template>
@@ -93,7 +113,8 @@ h3 { margin: 14px 0 2px; font-size: 14px; }
 .row { display: grid; grid-template-columns: 1fr 64px 40px auto; gap: 8px; align-items: center; margin: 4px 0; }
 .value { font-variant-numeric: tabular-nums; }
 .none, .channel { color: #aab; font-size: 12px; }
-.buttons { display: flex; gap: 4px; justify-content: end; }
+.buttons { display: flex; gap: 4px; justify-content: end; align-items: center; }
+.step { font-size: 12px; color: #ccd; white-space: nowrap; }
 .assigning { padding: 8px 10px; border-radius: 8px; background: #ffffff0d; }
 .assigning p { margin: 0 0 6px; }
 .assigning button { margin-right: 6px; }
