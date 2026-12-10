@@ -27,12 +27,15 @@ export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping
     if (!step.value) return;
     ranges = updateRanges(ranges, raw.value);
     if (step.value >= 3) {
-      const used = Object.values(found).flatMap((b) => (b.opposite ? [b.channel, b.opposite.channel] : [b.channel]));
+      const taken = Object.values(found);
+      // A hat switch's channel stays free for its other axis.
+      const used = taken.filter((b) => !b.hat).flatMap((b) => (b.opposite ? [b.channel, b.opposite.channel] : [b.channel]));
       if (half.value) used.push(half.value.channel);
-      const b = detectBinding(rest, raw.value, ranges, used);
+      const hats = taken.filter((b) => b.hat).map((b) => b.channel + b.hat!);
+      const b = detectBinding(rest, raw.value, ranges, used, hats);
       const c = candidate.value;
       // Replace only on a real change, so the dialog does not re-render every frame.
-      if (b && (!c || b.channel !== c.channel || b.sign !== c.sign || b.min !== c.min || b.max !== c.max)) {
+      if (b && (!c || b.channel !== c.channel || b.sign !== c.sign || b.hat !== c.hat || b.min !== c.min || b.max !== c.max)) {
         candidate.value = b;
       }
     }

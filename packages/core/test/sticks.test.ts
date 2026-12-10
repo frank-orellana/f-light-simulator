@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auxOf, copyMapping, detectAux, fromStick, invertBinding, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
+  auxOf, copyMapping, detectAux, detectBinding, fromStick, invertBinding, isCentred, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
   toStick, type Binding, type Controls,
 } from '../src/input.ts';
 import { controllerFromText, mappingInMode, migrateProfile } from '../src/profile.ts';
@@ -121,4 +121,29 @@ test('a centred control split over two one-way inputs (buttons, pedals) reads th
   const back = controllerFromText(JSON.stringify({ type: 'gamepad', mapping }));
   assert.deepEqual(back?.mapping?.yaw, yaw);
   assert.equal(controllerFromText(JSON.stringify({ type: 'gamepad', mapping: { ...mapping, yaw: { ...right, opposite: { channel: 'x' } } } })), undefined);
+});
+
+test('a d-pad reported as one hat axis gives whole centred controls, one per axis', () => {
+  // As a steering wheel's d-pad reads in Chrome: let go 9/7, right -3/7, left 5/7, down 1/7.
+  const LET_GO = 9 / 7, RIGHT = -3 / 7, LEFT = 5 / 7, DOWN = 1 / 7, UP_RIGHT = -5 / 7;
+  const at = (v: number) => [0, 0, v];
+  const rest = at(LET_GO);
+  const ranges = [{ min: 0, max: 0 }, { min: 0, max: 0 }, { min: -1, max: LET_GO }];
+  // Rudder: held right, it becomes the hat's x axis, right positive.
+  const yaw = detectBinding(rest, at(RIGHT), ranges, [])!;
+  assert.deepEqual({ channel: yaw.channel, hat: yaw.hat, sign: yaw.sign }, { channel: 2, hat: 'x', sign: 1 });
+  assert.equal(readCentred(at(RIGHT), yaw), 1);
+  assert.equal(readCentred(at(LEFT), yaw), -1);
+  assert.equal(readCentred(at(LET_GO), yaw), 0);
+  assert.equal(readCentred(at(UP_RIGHT), yaw), 1); // diagonals count
+  assert.ok(isCentred(yaw));
+  // Elevator back (toward you) on the same d-pad's y axis, while its x axis is taken.
+  assert.equal(detectBinding(rest, at(RIGHT), ranges, [], ['2x']), null);
+  const pitch = detectBinding(rest, at(DOWN), ranges, [], ['2x'])!;
+  assert.deepEqual({ hat: pitch.hat, sign: pitch.sign }, { hat: 'y', sign: -1 });
+  assert.equal(readCentred(at(DOWN), pitch), 1);
+  assert.equal(readCentred(at(RIGHT), pitch), 0);
+  assert.equal(detectBinding(rest, at(UP_RIGHT), ranges, []), null); // a diagonal: which axis?
+  const back = controllerFromText(JSON.stringify({ type: 'gamepad', mapping: { roll: yaw, pitch, yaw, throttle: yaw } }));
+  assert.equal(back?.mapping?.pitch.hat, 'y');
 });

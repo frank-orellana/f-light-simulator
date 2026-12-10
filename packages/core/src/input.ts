@@ -142,7 +142,29 @@ export interface Binding {
    * direction, and opposite the negative way.
    */
   opposite?: Binding;
+  /** A hat switch (a d-pad reported as one axis): which of its two axes this control reads. */
+  hat?: 'x' | 'y';
 }
+
+/**
+ * Hat switches: browsers report a d-pad as one axis, a value per direction, from up (-1)
+ * clockwise in eighths of 2/7, and 9/7 (outside -1..1) when it is let go.
+ */
+const HAT_STEP = 2 / 7;
+const HAT_X = [0, 1, 1, 1, 0, -1, -1, -1];
+const HAT_Y = [1, 1, 0, -1, -1, -1, 0, 1];
+/** A channel resting outside -1..1 by about a hat's step: a hat switch let go. */
+export const isHatRest = (v: number) => v > 1 + HAT_STEP / 2 && v < 1 + 1.5 * HAT_STEP;
+/** The hat's direction: x right, y up, each -1, 0 or 1; centred when let go. */
+export function hatDirection(v: number): { x: number; y: number } {
+  if (!(v >= -1 - HAT_STEP / 2 && v <= 1 + HAT_STEP / 2)) return { x: 0, y: 0 };
+  const k = ((Math.round((v + 1) / HAT_STEP) % 8) + 8) % 8;
+  return { x: HAT_X[k], y: HAT_Y[k] };
+}
+const readHat = (raw: number[], b: Binding) => {
+  const d = hatDirection(raw[b.channel] ?? b.rest);
+  return (b.hat === 'x' ? d.x : d.y) * b.sign;
+};
 /** The four sticks are always bound; aux controls only when the player (or a default) binds them. */
 export type Mapping = Record<ControlName, Binding> & Partial<Record<AuxName, Binding>>;
 
@@ -162,14 +184,25 @@ export function updateRanges(ranges: Range[], raw: number[]): Range[] {
 
 /** Find the unassigned channel that moved furthest from rest (at least 30% of its travel). */
 export function detectBinding(
-  rest: number[], current: number[], ranges: Range[], used: number[],
+  rest: number[], current: number[], ranges: Range[], used: number[], hatsUsed: readonly string[] = [],
 ): Binding | null {
+  // A hat switch pushed one way (not a diagonal): a whole centred axis in one, the way pushed
+  // positive. Each of its two axes can be a control of its own: hatsUsed lists the taken ones
+  // ("9x", "9y"), and used holds no hat channels.
+  for (let channel = 0; channel < current.length; channel++) {
+    if (rest[channel] === undefined || !isHatRest(rest[channel])) continue;
+    const { x, y } = hatDirection(current[channel]);
+    if ((x === 0) === (y === 0)) continue; // let go, or a diagonal
+    const hat = x ? 'x' : 'y';
+    if (used.includes(channel) || hatsUsed.includes(channel + hat)) continue;
+    return { channel, rest: rest[channel], min: -1, max: 1, sign: (x || y) > 0 ? 1 : -1, hat };
+  }
   let best: Binding | null = null;
   let bestMove = 0.3;
   current.forEach((value, channel) => {
     const r = ranges[channel];
     const start = rest[channel];
-    if (!r || start === undefined || used.includes(channel) || r.max - r.min < 0.2) return;
+    if (!r || start === undefined || used.includes(channel) || isHatRest(start) || r.max - r.min < 0.2) return;
     const move = Math.abs(value - start) / (r.max - r.min);
     if (move > bestMove) {
       bestMove = move;
@@ -221,6 +254,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 function copyBinding(b: Binding): Binding {
   const out: Binding = { channel: b.channel, rest: b.rest, min: b.min, max: b.max, sign: b.sign };
   if (b.opposite) out.opposite = copyBinding(b.opposite);
+  if (b.hat) out.hat = b.hat;
   return out;
 }
 
@@ -240,6 +274,7 @@ export function invertBinding(b: Binding): Binding {
 
 /** Self-centring controls: -1..1 around the captured rest position, or a split pair's difference. */
 export function readCentred(raw: number[], b: Binding): number {
+  if (b.hat) return readHat(raw, b) + 0;
   if (b.opposite) return clamp(readOneWay(raw, b) - readOneWay(raw, b.opposite), -1, 1) + 0;
   const offset = (raw[b.channel] ?? b.rest) - b.rest;
   const span = offset >= 0 ? b.max - b.rest : b.rest - b.min;
@@ -248,6 +283,7 @@ export function readCentred(raw: number[], b: Binding): number {
 
 /** Throttle has no centre: 0 at the low end of travel, 1 at the high end. */
 export function readThrottle(raw: number[], b: Binding): number {
+  if (b.hat) return Math.max(0, readHat(raw, b)); // full while held that way
   const span = b.max - b.min;
   if (span <= 0) return 0;
   const t = clamp(((raw[b.channel] ?? b.rest) - b.min) / span, 0, 1);
@@ -278,6 +314,7 @@ export function readControls(raw: number[], m: Mapping): Controls {
 
 /** A self-centring stick must rest well inside its travel, or one direction is lost. */
 export function isCentred(b: Binding): boolean {
+  if (b.hat) return true;
   const margin = (b.max - b.min) * 0.25;
   return b.rest - b.min > margin && b.max - b.rest > margin;
 }

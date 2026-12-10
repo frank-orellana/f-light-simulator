@@ -135,7 +135,8 @@ const isBinding = (b: unknown): b is Binding => {
   const v = b as Partial<Binding> | null;
   return !!v && Number.isInteger(v.channel) && v.channel! >= 0 && isNumber(v.rest) && isNumber(v.min)
     && isNumber(v.max) && v.min <= v.max && (v.sign === 1 || v.sign === -1)
-    && (v.opposite === undefined || (isBinding(v.opposite) && v.opposite.opposite === undefined));
+    && (v.opposite === undefined || (isBinding(v.opposite) && v.opposite.opposite === undefined))
+    && (v.hat === undefined || v.hat === 'x' || v.hat === 'y');
 };
 
 /** A controller from JSON, checked; undefined unless it is a whole, valid controller. */
