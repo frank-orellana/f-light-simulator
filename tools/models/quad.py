@@ -186,9 +186,16 @@ def tilted(piece, about, angle):
 
 
 # ---- ducts and frame: one soft piece --------------------------------------------------
-DUCT_LOW, DUCT_HIGH = FLOOR + 0.0005, FLOOR + 0.0105
-WALL = 0.0011
-LIP = 0.0013  # how far the rounded lips stand out and in
+# Each motor stands on a mount at the feet; its prop turns near the top of a short duct
+# (4 mm tall, as on the real one) held up round it by slanting spokes.
+MOUNT_LOW, MOUNT_HIGH = FLOOR + 0.0004, FLOOR + 0.0024
+BELL_LOW, BELL_HIGH = MOUNT_HIGH, MOUNT_HIGH + 0.006
+PROP_Y = BELL_HIGH + 0.0012
+DUCT_HIGH = PROP_Y + 0.0012
+DUCT_LOW = DUCT_HIGH - 0.004
+WALL = 0.0009
+LIP = 0.0008  # how far the rounded lips stand out and in
+PLATE_Y = FLOOR + 0.009  # the middle plate the board and battery hang from
 
 
 def duct_profile():
@@ -200,7 +207,7 @@ def duct_profile():
         for i in range(LIP_POINTS + 1):
             a = math.pi * i / LIP_POINTS
             a = (math.pi - a) if top else (2 * math.pi - a)
-            pts.append((r0 + LIP * math.cos(a) * 1.4 + 0.0004, mid + LIP * math.sin(a)))
+            pts.append((r0 + LIP * math.cos(a) * 1.4 + 0.0003, mid + LIP * math.sin(a)))
         if top:
             pts.append((R_IN + WALL, DUCT_HIGH - LIP))
             pts.append((R_IN + WALL, DUCT_LOW + LIP))
@@ -208,31 +215,28 @@ def duct_profile():
 
 
 frame = []
-mount_y = DUCT_LOW
 for (x, z) in MOTORS:
     frame.append(revolve(duct_profile(), (x, 0, z)))
-    frame.append(cylinder((x, mount_y, z), 0.006, 0.0022))  # the motor's mount
-    # Spokes from the mount to the duct's bottom, one along the arm and spread round.
+    frame.append(cylinder((x, MOUNT_LOW, z), 0.006, MOUNT_HIGH - MOUNT_LOW))
+    # Spokes from the mount up to the duct's bottom, spread round the arm.
     toward = math.atan2(-x, -z)
     for k in range(4):
         a = toward + 2 * math.pi * k / 4 + math.pi / 4
-        mid = (0.006 + R_IN) / 2
-        frame.append(box((x + math.sin(a) * mid, mount_y + 0.0009, z + math.cos(a) * mid), (0.0022, 0.0018, R_IN - 0.005), a))
-    # The arm, from the mount to the middle.
-    frame.append(box((x / 2, mount_y + 0.0012, z / 2), (0.005, 0.0024, math.hypot(x, z)), toward))
+        inner = (x + math.sin(a) * 0.005, MOUNT_HIGH - 0.001, z + math.cos(a) * 0.005)
+        outer = (x + math.sin(a) * (R_IN + 0.0003), DUCT_LOW + 0.0006, z + math.cos(a) * (R_IN + 0.0003))
+        frame.append(tube([inner, outer], 0.001, n=6))
+    # The arm, from the mount to the middle plate.
+    frame.append(tube([(x * 0.8, MOUNT_HIGH - 0.0008, z * 0.8), (x * 0.35, PLATE_Y, z * 0.35)], 0.0018, n=6))
 # Where neighbouring ducts touch, a bridge holds them together.
 for (x1, z1), (x2, z2) in zip(MOTORS, MOTORS[1:] + MOTORS[:1]):
     mx, mz = (x1 + x2) / 2, (z1 + z2) / 2
     out = math.atan2(mx, mz)
     reach = max(0, R_IN + WALL - math.hypot(x1 - x2, z1 - z2) / 2) + 0.004
-    frame.append(box((mx, DUCT_LOW + 0.001, mz), (0.006, 0.002, reach), out))
-# The middle plate the board and battery hang from.
-frame.append(box((0, FLOOR + 0.009, 0), (0.03, 0.0018, 0.032)))
+    frame.append(box((mx, DUCT_LOW + 0.0008, mz), (0.005, 0.0016, reach), out))
+frame.append(box((0, PLATE_Y, 0), (0.03, 0.0018, 0.032)))
 join('frame', frame, M['duct'])
 
 # ---- motors and props -----------------------------------------------------------------
-BELL_LOW, BELL_HIGH = DUCT_LOW + 0.0022, DUCT_LOW + 0.0082
-PROP_Y = BELL_HIGH + 0.0012
 for i, (x, z) in enumerate(MOTORS):
     join(f'stator_{i}', [cylinder((x, BELL_LOW, z), 0.0042, 0.0016)], M['dark'])
     join(f'winding_{i}', [cylinder((x, BELL_LOW + 0.0016, z), 0.0043, 0.0012)], M['copper'])

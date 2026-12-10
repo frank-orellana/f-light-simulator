@@ -217,14 +217,14 @@ export function startRenderer(
     box('camera', [0.012, 0.012, 0.008], [0, 0.007, 0.015], dark, node).layerMask = EXTERIOR_LAYER;
     for (const [x, z] of [[a, a], [a, -a], [-a, -a], [-a, a]]) {
       const ring = MeshBuilder.CreateCylinder('duct', {
-        diameter: duct, height: 0.01, tessellation: 24, cap: Mesh.NO_CAP, sideOrientation: Mesh.DOUBLESIDE,
+        diameter: duct, height: 0.004, tessellation: 24, cap: Mesh.NO_CAP, sideOrientation: Mesh.DOUBLESIDE,
       }, scene);
-      ring.position.set(x, -0.0095, z);
+      ring.position.set(x, -0.0049, z);
       ring.material = ductColour;
       ring.parent = node;
       const disc = MeshBuilder.CreateDisc(PROP_DISC, { radius: duct / 2 - 0.002, tessellation: 24, sideOrientation: Mesh.DOUBLESIDE }, scene);
       disc.rotation.x = Math.PI / 2; // facing up
-      disc.position.set(x, -0.0055, z);
+      disc.position.set(x, -0.0042, z);
       disc.material = propBlur;
       disc.parent = node;
     }
