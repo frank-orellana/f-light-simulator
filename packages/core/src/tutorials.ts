@@ -15,9 +15,19 @@ export const TUTORIAL_TRACK_IDS: readonly TutorialTrackId[] = [
   'rcPlane', 'realPlane', 'rcHeli', 'realHeli', 'fpvDrone',
 ];
 
+/** External platform stores whose achievement IDs can be mapped onto our own. */
+export type GamePlatform = 'steam' | 'googlePlay' | 'gameCenter';
+export const GAME_PLATFORMS: readonly GamePlatform[] = ['steam', 'googlePlay', 'gameCenter'];
+
+/** Optional store-specific achievement IDs (e.g. Steam API name, Google Play CgkI… id). */
+export type PlatformIds = Partial<Record<GamePlatform, string>>;
+
 /** A discipline of lessons, with its default allowed aircraft and maps. */
 export interface TutorialTrack {
   id: TutorialTrackId;
+  /** Stable achievement id unlocked when every lesson in this track is completed. */
+  achievement: string;
+  platformIds?: PlatformIds;
   aircraft: readonly string[];
   maps: readonly MapId[];
 }
@@ -26,6 +36,9 @@ export interface TutorialTrack {
 export interface TutorialSpec {
   id: string;
   track: TutorialTrackId;
+  /** Stable achievement id unlocked when this lesson is completed. */
+  achievement: string;
+  platformIds?: PlatformIds;
   aircraft: readonly string[];
   maps: readonly MapId[];
   assist: AssistLevel;
@@ -33,6 +46,8 @@ export interface TutorialSpec {
 
 interface RawLesson {
   id: string;
+  achievement: string;
+  platformIds?: PlatformIds;
   aircraft?: string[];
   maps?: MapId[];
   assist: AssistLevel;
@@ -40,6 +55,8 @@ interface RawLesson {
 
 interface RawTrack {
   id: TutorialTrackId;
+  achievement: string;
+  platformIds?: PlatformIds;
   aircraft: string[];
   maps: MapId[];
   tutorials: RawLesson[];
@@ -47,14 +64,18 @@ interface RawTrack {
 
 const config = rawConfig as { tracks: RawTrack[] };
 
-export const TUTORIAL_TRACKS: readonly TutorialTrack[] = config.tracks.map(({ id, aircraft, maps }) => ({
-  id, aircraft, maps,
-}));
+export const TUTORIAL_TRACKS: readonly TutorialTrack[] = config.tracks.map(
+  ({ id, achievement, platformIds, aircraft, maps }) => ({
+    id, achievement, ...(platformIds ? { platformIds } : {}), aircraft, maps,
+  }),
+);
 
 export const TUTORIALS: readonly TutorialSpec[] = config.tracks.flatMap((track) =>
   track.tutorials.map((lesson): TutorialSpec => ({
     id: lesson.id,
     track: track.id,
+    achievement: lesson.achievement,
+    ...(lesson.platformIds ? { platformIds: lesson.platformIds } : {}),
     aircraft: lesson.aircraft ?? track.aircraft,
     maps: lesson.maps ?? track.maps,
     assist: lesson.assist,

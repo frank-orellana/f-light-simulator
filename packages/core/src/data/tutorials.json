@@ -2,56 +2,61 @@
   "tracks": [
     {
       "id": "rcPlane",
+      "achievement": "track_rc_plane",
       "aircraft": ["cadet", "kestrel"],
       "maps": ["town"],
       "tutorials": [
-        { "id": "rc-plane-controls", "assist": "trainer" },
-        { "id": "rc-plane-takeoff", "assist": "trainer" },
-        { "id": "rc-plane-turns", "assist": "trainer" },
-        { "id": "rc-plane-landing", "assist": "trainer" }
+        { "id": "rc-plane-controls", "achievement": "tutorial_rc_plane_controls", "assist": "trainer" },
+        { "id": "rc-plane-takeoff", "achievement": "tutorial_rc_plane_takeoff", "assist": "trainer" },
+        { "id": "rc-plane-turns", "achievement": "tutorial_rc_plane_turns", "assist": "trainer" },
+        { "id": "rc-plane-landing", "achievement": "tutorial_rc_plane_landing", "assist": "trainer" }
       ]
     },
     {
       "id": "realPlane",
+      "achievement": "track_real_plane",
       "aircraft": ["tourer"],
       "maps": ["town"],
       "tutorials": [
-        { "id": "real-plane-cockpit", "assist": "trainer" },
-        { "id": "real-plane-takeoff", "assist": "trainer" },
-        { "id": "real-plane-circuit", "assist": "trainer" },
-        { "id": "real-plane-landing", "assist": "trainer" }
+        { "id": "real-plane-cockpit", "achievement": "tutorial_real_plane_cockpit", "assist": "trainer" },
+        { "id": "real-plane-takeoff", "achievement": "tutorial_real_plane_takeoff", "assist": "trainer" },
+        { "id": "real-plane-circuit", "achievement": "tutorial_real_plane_circuit", "assist": "trainer" },
+        { "id": "real-plane-landing", "achievement": "tutorial_real_plane_landing", "assist": "trainer" }
       ]
     },
     {
       "id": "rcHeli",
+      "achievement": "track_rc_heli",
       "aircraft": ["heliTrainer"],
       "maps": ["town"],
       "tutorials": [
-        { "id": "rc-heli-hover", "assist": "trainer" },
-        { "id": "rc-heli-orientation", "assist": "trainer" },
-        { "id": "rc-heli-forward", "assist": "trainer" },
-        { "id": "rc-heli-landing", "assist": "trainer" }
+        { "id": "rc-heli-hover", "achievement": "tutorial_rc_heli_hover", "assist": "trainer" },
+        { "id": "rc-heli-orientation", "achievement": "tutorial_rc_heli_orientation", "assist": "trainer" },
+        { "id": "rc-heli-forward", "achievement": "tutorial_rc_heli_forward", "assist": "trainer" },
+        { "id": "rc-heli-landing", "achievement": "tutorial_rc_heli_landing", "assist": "trainer" }
       ]
     },
     {
       "id": "realHeli",
+      "achievement": "track_real_heli",
       "aircraft": [],
       "maps": ["town"],
       "tutorials": [
-        { "id": "real-heli-hover", "assist": "trainer" },
-        { "id": "real-heli-transition", "assist": "trainer" },
-        { "id": "real-heli-approach", "assist": "trainer" }
+        { "id": "real-heli-hover", "achievement": "tutorial_real_heli_hover", "assist": "trainer" },
+        { "id": "real-heli-transition", "achievement": "tutorial_real_heli_transition", "assist": "trainer" },
+        { "id": "real-heli-approach", "achievement": "tutorial_real_heli_approach", "assist": "trainer" }
       ]
     },
     {
       "id": "fpvDrone",
+      "achievement": "track_fpv_drone",
       "aircraft": ["whoop", "racer"],
       "maps": ["town"],
       "tutorials": [
-        { "id": "fpv-drone-hover", "assist": "easy" },
-        { "id": "fpv-drone-forward", "assist": "trainer" },
-        { "id": "fpv-drone-acro", "assist": "acro" },
-        { "id": "fpv-drone-landing", "assist": "trainer" }
+        { "id": "fpv-drone-hover", "achievement": "tutorial_fpv_drone_hover", "assist": "easy" },
+        { "id": "fpv-drone-forward", "achievement": "tutorial_fpv_drone_forward", "assist": "trainer" },
+        { "id": "fpv-drone-acro", "achievement": "tutorial_fpv_drone_acro", "assist": "acro" },
+        { "id": "fpv-drone-landing", "achievement": "tutorial_fpv_drone_landing", "assist": "trainer" }
       ]
     }
   ]

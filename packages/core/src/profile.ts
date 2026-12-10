@@ -5,6 +5,7 @@ import {
   AUX_NAMES, CONTROL_NAMES, DEFAULT_STICK_MODE, isStickMode, remapMode, type Binding, type Mapping, type StickMode,
 } from './input.ts';
 import { defaultKeys, normalizeKeys, type KeyBindings } from './keys.ts';
+import { emptyProgress, normalizeProgress, type Progress } from './progress.ts';
 import { normalizeSetups, type AircraftSetup } from './setup.ts';
 import {
   defaultGraphics, defaultOsd, normalizeGraphics, normalizeOsd, type GraphicsSettings, type OsdSettings,
@@ -36,6 +37,7 @@ export interface Profile {
   // The last choice on the start screen; map: see maps.ts; assist: assist.ts; tutorial: tutorials.ts.
   flight: { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel; tutorial?: string };
   setups: Record<string, AircraftSetup>; // per aircraft id: see setup.ts
+  progress: Progress; // completed lessons and unlocked achievements: see progress.ts
   telemetry: boolean; // anonymous usage data; the player can turn it off
   graphics: GraphicsSettings;
   osd: OsdSettings;
@@ -55,6 +57,7 @@ export const defaultProfile = (): Profile => ({
   version: 2, updatedAt: 0, language: null, touch: 'on', controllers: {},
   flight: { aircraft: 'cadet', mode: 'freeflight', map: 'marshfield' },
   setups: {},
+  progress: emptyProgress(),
   telemetry: true,
   graphics: defaultGraphics(),
   osd: defaultOsd(),
@@ -161,6 +164,7 @@ export function migrateProfile(saved: unknown): Profile {
       ...defaultProfile(), ...saved, graphics: normalizeGraphics(saved.graphics), osd: normalizeOsd(saved.osd),
       keys: normalizeKeys(saved.keys), controllers: byModel(saved.controllers ?? {}),
       setups: normalizeSetups(saved.setups),
+      progress: normalizeProgress(saved.progress),
       stickMode: pilotMode(saved),
       restartInPlace: saved.restartInPlace === true,
       showWelcome: saved.showWelcome !== false,
