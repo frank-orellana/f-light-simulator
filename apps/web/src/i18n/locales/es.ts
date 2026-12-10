@@ -207,6 +207,10 @@ export const es: Messages = {
     unnamed: 'Control',
   },
   assistLabel: 'Ayudas',
+  setupLabel: 'Ajustes',
+  cameraTilt: 'Ángulo de cámara',
+  cameraTiltNote: 'Cuánto se inclina hacia arriba la cámara FPV. Menos muestra el frente de los ductos y va bien para volar lento; más va bien para volar rápido.',
+  degrees: (n: number) => `${n}°`,
   assistSwitchBadge: 'Interruptor',
   assistSwitchNote: 'Tu control tiene un interruptor de modo de vuelo: al moverlo en vuelo elige Entrenador, Sport o Acro en lugar del nivel elegido aquí, hasta que elijas uno aquí de nuevo.',
   assists: {

@@ -92,6 +92,9 @@ export function createCameraRig(
     camera.layerMask = DEFAULT_LAYERS | (view === 'cockpit' ? COCKPIT_LAYER : EXTERIOR_LAYER);
     camera.fovMode = view === 'onboard' ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
     const aircraft = look();
+    // A drone's FPV camera sits a few centimetres behind its front ducts, which show in the
+    // picture as on the real one: the near plane comes in to 1 cm for it.
+    camera.minZ = view === 'cockpit' && aircraft?.cockpit.fpv ? 0.01 : 0.05;
     if (view === 'ground' || !aircraft) {
       // Standing beside the runway (an RC pilot or a spectator), eyes following the aircraft.
       lookAt(PILOT, plane.position.clone());

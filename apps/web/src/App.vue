@@ -13,6 +13,7 @@ import { FlightSession } from '@f-light/core/session';
 import { stallWarning } from '@f-light/core/flightModel';
 import { DEFAULT_ASSIST, isAssistLevel } from '@f-light/core/assist';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
+import { withSetup, type AircraftSetup } from '@f-light/core/setup';
 import {
   FOV_RANGE, lowerPreset, presetOf, withPreset, type GraphicsSettings, type Orientation, type OsdPlacement,
   type OsdSettings, type PlacedOsdItem,
@@ -149,10 +150,22 @@ function deleteController(key: string) {
   save();
 }
 
+/** The aircraft being flown (its id), and its setup changed from the start menu. */
+let flown: string | undefined;
+function changeSetup(id: string, setup: AircraftSetup) {
+  profile.value.setups = { ...profile.value.setups, [id]: setup };
+  save();
+  const spec = findAircraft(id);
+  if (id === flown && spec?.flight) {
+    look = withSetup(spec.flight.look, setup);
+    renderer?.setAircraft(look);
+  }
+}
 /** Puts the chosen aircraft on the runway; falls back to the first flyable one. */
 function useAircraft(id: string) {
   const spec = [findAircraft(id), ...AIRCRAFT].find((a) => a && isFlyable(a))!;
-  look = spec.flight!.look;
+  look = withSetup(spec.flight!.look, profile.value.setups[spec.id]);
+  flown = spec.id;
   renderer?.setAircraft(look);
   session.span = spec.span;
   session.setAircraft(createFlightModel(spec.flight!));
@@ -470,7 +483,7 @@ onErrorCaptured((_err, instance) => {
 
   <StartMenu v-if="loaded && !flying && !editingLayout" :initial="profile.flight"
     :closable="hasFlown" :switch-bound="!!mapping?.flightMode"
-    :switch-level="status.assistBySwitch ? status.assist : undefined" @fly="fly" @change="pickAssist" @settings="settingsOpen = true" @close="flying = true"
+    :switch-level="status.assistBySwitch ? status.assist : undefined" :setups="profile.setups" @fly="fly" @change="pickAssist" @setup="changeSetup" @settings="settingsOpen = true" @close="flying = true"
   />
 
   <section v-if="flying" class="panel">

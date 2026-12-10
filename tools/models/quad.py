@@ -9,7 +9,8 @@
 #
 # Named objects the renderer looks for: prop_0..prop_3, one per motor, their origin on the
 # motor's axis (shown standing still, a faint disc when spinning); outside_*, the canopy,
-# camera and antenna, hidden from the FPV camera that sits among them.
+# camera and antenna, hidden from the FPV camera that sits among them. The camera, lens and
+# glass are level and pivot on the camera's centre, for the renderer to tilt.
 import bpy, bmesh, json, math, os, sys
 from mathutils import Matrix, Vector
 
@@ -281,16 +282,16 @@ join('ledBlue', [box((0.001, BOARD_Y + 0.002, 0.002), (0.0018, 0.0012, 0.0018))]
 join('ledRed', [box((-0.0115, BOARD_Y + 0.002, 0.009), (0.002, 0.0012, 0.0025))], M['red'], smooth=False)
 
 # ---- canopy, camera and antenna (outside only) ----------------------------------------
-CAM = (0, FLOOR + 0.0195, 0.015)  # the camera's centre
+CAM = (0, FLOOR + 0.022, 0.015)  # the camera's centre
 CAM_SIZE = 0.0115
-cam_parts = [box(CAM, (CAM_SIZE, CAM_SIZE, 0.008))]
-join('outside_camera', [tilted(p, CAM, TILT) for p in cam_parts], M['dark'])
+# Built level, pivoting on its centre: the renderer tilts it to the player's camera angle.
+join('outside_camera', [box(CAM, (CAM_SIZE, CAM_SIZE, 0.008))], M['dark'], origin=CAM)
 barrel = cylinder((0, 0, 0), 0.0045, 0.006)
 barrel = ([(x + CAM[0], CAM[1] + z, CAM[2] + 0.004 + y) for x, y, z in barrel[0]], barrel[1])  # pointing forward
-join('outside_lens', [tilted(barrel, CAM, TILT)], M['dark'])
+join('outside_lens', [barrel], M['dark'], origin=CAM)
 glass = cylinder((0, 0, 0), 0.0034, 0.0006)
 glass = ([(x + CAM[0], CAM[1] + z, CAM[2] + 0.0101 + y) for x, y, z in glass[0]], glass[1])
-join('outside_glass', [tilted(glass, CAM, TILT)], M['lens'])
+join('outside_glass', [glass], M['lens'], origin=CAM)
 
 side = CAM_SIZE / 2 + 0.0012
 canopy = []

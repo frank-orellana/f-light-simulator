@@ -88,6 +88,9 @@ Known issues, to deal with later:
       module, no ban on reverse engineering in our terms; not on consoles).
 - [ ] Rates, expo and dead zone per control; for quads, rates per assist level in the settings
       (fixed per level today, Betaflight's defaults in acro).
+- [ ] Aircraft setup (setup.ts, the start menu's Setup row, saved per aircraft): the FPV camera
+      angle is the first. Next: the quad's rates (above), camera field of view, and for
+      airplanes control throws and expo. May want its own screen once it grows.
 - [ ] Realism setting, beside the assist level: relaxed (engine running, ready to go, quick
       resets) or realistic (start the engine, taxi with brakes and nose-wheel steering, flap
       limits, battery sag and a flight timer for RC, fuel and checklists for full size; wind

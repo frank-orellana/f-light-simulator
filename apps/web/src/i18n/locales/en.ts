@@ -205,6 +205,10 @@ export const en = {
     unnamed: 'Controller',
   },
   assistLabel: 'Assists',
+  setupLabel: 'Setup',
+  cameraTilt: 'Camera angle',
+  cameraTiltNote: 'How far the FPV camera tilts up. Lower shows the front of the ducts and suits slow flying; higher suits flying fast.',
+  degrees: (n: number) => `${n}°`,
   assistSwitchBadge: 'Switch',
   assistSwitchNote: 'Your controller has a flight mode switch: moving it in flight picks Trainer, Sport or Acro instead of the level chosen here, until you pick one here again.',
   assists: {

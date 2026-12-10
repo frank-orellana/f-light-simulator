@@ -30,6 +30,8 @@ import { moveParts, PROP_DISC, type MovingModel } from './movingParts';
 export { VIEWS, nextView, type View } from './cameras';
 
 const NO_MESHES: readonly Mesh[] = [];
+/** A quad model's camera parts (tools/models/quad.py). */
+const FPV_CAMERA = ['outside_camera', 'outside_lens', 'outside_glass'];
 
 // glTF and the other formats, each fetched only when a file of its kind loads.
 registerBuiltInLoaders();
@@ -212,7 +214,7 @@ export function startRenderer(
     box('frame', [2 * a, 0.003, 2 * a], [0, -0.006, 0], ductColour, node);
     box('board', [0.026, 0.003, 0.026], [0, -0.004, 0], frameColour, node);
     box('battery', [0.016, 0.008, 0.042], [0, -0.0105, -0.003], dark, node);
-    box('camera', [0.012, 0.012, 0.008], [0, 0.0045, 0.015], dark, node).layerMask = EXTERIOR_LAYER;
+    box('camera', [0.012, 0.012, 0.008], [0, 0.007, 0.015], dark, node).layerMask = EXTERIOR_LAYER;
     for (const [x, z] of [[a, a], [a, -a], [-a, -a], [-a, a]]) {
       const ring = MeshBuilder.CreateCylinder('duct', {
         diameter: duct, height: 0.01, tessellation: 24, cap: Mesh.NO_CAP, sideOrientation: Mesh.DOUBLESIDE,
@@ -261,8 +263,11 @@ export function startRenderer(
     }
     // The windows are dark from outside; from the cockpit the pilot looks out through them.
     // A quad's canopy and camera (outside_*) would block the view of the FPV camera among them.
+    // Its camera is modelled level: tilted here to the angle it is set to.
+    const tilt = current?.cockpit.fpv?.tilt ?? 0;
     for (const mesh of model.meshes) {
       if (mesh.material?.name === 'glass' || mesh.name.startsWith('outside_')) mesh.layerMask = EXTERIOR_LAYER;
+      if (FPV_CAMERA.includes(mesh.name)) mesh.rotationQuaternion = Quaternion.RotationAxis(Vector3.Right(), -tilt);
     }
     for (const mesh of boxes) {
       if (!shared.has(mesh.material as StandardMaterial)) mesh.material?.dispose();
