@@ -144,6 +144,9 @@ test('a d-pad reported as one hat axis gives whole centred controls, one per axi
   assert.equal(readCentred(at(DOWN), pitch), 1);
   assert.equal(readCentred(at(RIGHT), pitch), 0);
   assert.equal(detectBinding(rest, at(UP_RIGHT), ranges, []), null); // a diagonal: which axis?
+  // The G920 reads 1.0 for up, the browser's up-left: with x taken, it is the y axis, up.
+  const up = detectBinding(rest, at(1), ranges, [], ['2x'])!;
+  assert.deepEqual({ hat: up.hat, sign: up.sign }, { hat: 'y', sign: 1 });
   const back = controllerFromText(JSON.stringify({ type: 'gamepad', mapping: { roll: yaw, pitch, yaw, throttle: yaw } }));
   assert.equal(back?.mapping?.pitch.hat, 'y');
 });

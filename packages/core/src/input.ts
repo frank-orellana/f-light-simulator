@@ -196,10 +196,13 @@ export function detectBinding(
   for (let channel = 0; channel < current.length; channel++) {
     if (rest[channel] === undefined || !isHatRest(rest[channel])) continue;
     const { x, y } = hatDirection(current[channel]);
-    if ((x === 0) === (y === 0)) continue; // let go, or a diagonal
-    const hat = x ? 'x' : 'y';
-    if (used.includes(channel) || hatsUsed.includes(channel + hat)) continue;
-    return { channel, rest: rest[channel], min: -1, max: 1, sign: (x || y) > 0 ? 1 : -1, hat };
+    if (used.includes(channel) || (!x && !y)) continue; // taken, or let go
+    const free = (['x', 'y'] as const).filter((a) => (a === 'x' ? x : y) && !hatsUsed.includes(channel + a));
+    // A diagonal is taken as its free axis when the other is taken; with both free it is
+    // unclear which was meant. (Some wheels report up where the browser expects up-left.)
+    if (free.length !== 1) continue;
+    const hat = free[0];
+    return { channel, rest: rest[channel], min: -1, max: 1, sign: (hat === 'x' ? x : y) > 0 ? 1 : -1, hat };
   }
   let best: Binding | null = null;
   let bestMove = 0.3;
