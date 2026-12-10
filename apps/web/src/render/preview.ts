@@ -1,6 +1,7 @@
 // The start menu's aircraft on a turntable: its 3D model, framed whole whatever its size (a
-// 10 cm whoop or an 11 m tourer), turned by dragging. Its own small engine and scene, drawn
-// only when something changes. Later the same turntable can stand in a VR menu.
+// 10 cm whoop or an 11 m tourer), turning slowly and turned by dragging. Its own small engine
+// and scene, drawn only while turning or when something changes. Later the same turntable can
+// stand in a VR menu.
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { EngineStore } from '@babylonjs/core/Engines/engineStore';
 import { OverrideMatrixFunctions } from '@babylonjs/core/Materials/floatingOriginMatrixOverrides';
@@ -24,6 +25,8 @@ export interface Preview {
   show(aircraft: AircraftSpec): void;
   /** Turns the view: yaw round the aircraft and pitch up or down, rad. */
   turn(yaw: number, pitch: number): void;
+  /** Holds the turntable still while the user is dragging it. */
+  hold(held: boolean): void;
   resize(): void;
   dispose(): void;
 }
@@ -33,6 +36,9 @@ const START = { alpha: -2.2, beta: 1.15 };
 const PITCH = { min: 0.25, max: 1.75 };
 /** Room round the aircraft, as a share of the view. */
 const MARGIN = 1.15;
+/** Turntable spin speed (rad/s) and pause after the user turns it (ms). */
+const SPIN = 0.25;
+const PAUSE_MS = 2000;
 
 /** onLoading: true while a model loads and its shaders build, for a loading screen meanwhile. */
 export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: boolean) => void): Preview {
@@ -60,7 +66,22 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
     loading = on;
     onLoading(on);
   };
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let held = false;
+  let pauseUntil = 0;
+  let lastTime = 0;
   engine.runRenderLoop(() => {
+    const now = performance.now();
+    const spinning = !reducedMotion?.matches && !loading && !pending && !held && now >= pauseUntil;
+    if (spinning) {
+      if (lastTime) {
+        camera.alpha -= SPIN * Math.min((now - lastTime) / 1000, 0.1);
+        dirty = true;
+      }
+      lastTime = now;
+    } else {
+      lastTime = 0;
+    }
     if (!dirty) return;
     scene.render();
     // Shaders and textures get ready over several frames, drawing nothing till then: draw again till they are.
@@ -145,6 +166,8 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
       clear();
       camera.alpha = START.alpha;
       camera.beta = START.beta;
+      pauseUntil = 0;
+      lastTime = 0;
       const model = aircraft.flight?.look.model;
       // No model (yet): simple shapes. Else nothing, under the loading screen, till it is in.
       if (!model) placeholder(aircraft);
@@ -168,7 +191,12 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
     turn(yaw, pitch) {
       camera.alpha -= yaw;
       camera.beta = Math.min(PITCH.max, Math.max(PITCH.min, camera.beta - pitch));
+      pauseUntil = performance.now() + PAUSE_MS;
       dirty = true;
+    },
+    hold(on) {
+      held = on;
+      if (!on) pauseUntil = performance.now() + PAUSE_MS;
     },
     resize() {
       engine.resize();

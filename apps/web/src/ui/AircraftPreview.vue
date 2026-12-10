@@ -27,6 +27,7 @@ watch(() => props.aircraft, (a) => preview?.show(a));
 
 function down(e: PointerEvent) {
   drag = { x: e.clientX, y: e.clientY };
+  preview?.hold(true);
   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 }
 function move(e: PointerEvent) {
@@ -34,7 +35,11 @@ function move(e: PointerEvent) {
   preview?.turn((e.clientX - drag.x) * 0.012, (e.clientY - drag.y) * 0.01);
   drag = { x: e.clientX, y: e.clientY };
 }
-const up = () => { drag = undefined; };
+function up() {
+  if (!drag) return;
+  drag = undefined;
+  preview?.hold(false);
+}
 </script>
 
 <template>
