@@ -278,10 +278,31 @@ export function invertBinding(b: Binding): Binding {
 }
 
 /**
- * How far a key or a d-pad (on or off, nothing between) moves each centred control: full roll
- * or pitch would flick the aircraft over at a touch, so they give part of it.
+ * Keys and d-pads are on or off, nothing between. A press moves each centred control to part
+ * of its throw (full roll or pitch would flick the aircraft over at a touch); held, it climbs
+ * to full over DIGITAL_RAMP seconds; let go, it is back at centre at once.
  */
-export const DIGITAL_THROWS = { roll: 0.6, pitch: 0.4, yaw: 1 } as const;
+export const DIGITAL_START = { roll: 0.6, pitch: 0.4, yaw: 0.5 } as const;
+export const DIGITAL_RAMP = 0.5;
+
+type DigitalAxis = keyof typeof DIGITAL_START;
+
+/** The ramp above, per axis: kept by each key or d-pad source between reads. */
+export class DigitalSticks {
+  private held: Record<DigitalAxis, { dir: number; t: number }> = {
+    roll: { dir: 0, t: 0 }, pitch: { dir: 0, t: 0 }, yaw: { dir: 0, t: 0 },
+  };
+
+  /** dir: -1, 0 or 1 (which way it is pushed); dt: seconds since the last read. */
+  read(axis: DigitalAxis, dir: number, dt: number): number {
+    const h = this.held[axis];
+    dir = Math.sign(dir);
+    if (dir !== h.dir) { h.dir = dir; h.t = 0; } else h.t += dt;
+    if (!dir) return 0;
+    const start = DIGITAL_START[axis];
+    return dir * (start + (1 - start) * Math.min(1, h.t / DIGITAL_RAMP));
+  }
+}
 
 /** Self-centring controls: -1..1 around the captured rest position, or a split pair's difference. */
 export function readCentred(raw: number[], b: Binding): number {
@@ -313,9 +334,9 @@ export type SwitchSteps = Partial<Record<AuxName, { down: boolean; position: num
  *  without it such a switch reads as held. */
 export function readControls(raw: number[], m: Mapping, steps?: SwitchSteps): Controls {
   const sticks = {
-    roll: readCentred(raw, m.roll) * (m.roll.hat ? DIGITAL_THROWS.roll : 1),
-    pitch: readCentred(raw, m.pitch) * (m.pitch.hat ? DIGITAL_THROWS.pitch : 1),
-    yaw: readCentred(raw, m.yaw) * (m.yaw.hat ? DIGITAL_THROWS.yaw : 1),
+    roll: readCentred(raw, m.roll),
+    pitch: readCentred(raw, m.pitch),
+    yaw: readCentred(raw, m.yaw),
     throttle: readThrottle(raw, m.throttle),
   };
   const aux: Partial<Record<AuxName, number>> = {};

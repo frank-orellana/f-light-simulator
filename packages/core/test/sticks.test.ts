@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auxOf, copyMapping, detectAux, detectBinding, DIGITAL_THROWS, fromStick, invertBinding, isCentred, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
+  auxOf, copyMapping, detectAux, detectBinding, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, invertBinding, isCentred, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
   toStick, type Binding, type Controls, type SwitchSteps,
 } from '../src/input.ts';
 import { controllerFromText, mappingInMode, migrateProfile } from '../src/profile.ts';
@@ -165,12 +165,24 @@ test('a switch on a button that steps moves on each press; without stepping it h
   assert.equal(readControls([0, 0], { ...m, flightMode: y }, steps).aux!.flightMode, 0);
 });
 
-test('a d-pad flies like the keys: part of the roll and pitch throw, all of the rudder', () => {
+test('keys and d-pads: part of the throw at a press, full after holding, centre at once on release', () => {
+  const ramp = new DigitalSticks();
+  assert.equal(ramp.read('roll', 1, 1 / 60), DIGITAL_START.roll);
+  assert.equal(ramp.read('yaw', -1, 1 / 60), -DIGITAL_START.yaw);
+  const half = ramp.read('roll', 1, DIGITAL_RAMP / 2);
+  assert.ok(Math.abs(half - (DIGITAL_START.roll + 1) / 2) < 1e-9);
+  assert.equal(ramp.read('roll', 1, DIGITAL_RAMP), 1); // held long enough: full, no further
+  assert.equal(ramp.read('roll', 0, 1 / 60), 0);
+  assert.equal(ramp.read('roll', -1, 1 / 60), -DIGITAL_START.roll); // starts over the other way
+  assert.equal(ramp.read('roll', 1, 1 / 60), DIGITAL_START.roll); // reversing too
+});
+
+test('a d-pad reads full throw before the ramp', () => {
   const pad = (hat: 'x' | 'y'): Binding => ({ channel: 0, rest: 9 / 7, min: -1, max: 1, sign: 1, hat });
   const thr: Binding = { channel: 1, rest: 0, min: 0, max: 1, sign: 1 };
   const right = -3 / 7;
   const c = readControls([right, 0], { roll: pad('x'), pitch: pad('y'), yaw: pad('x'), throttle: thr });
-  assert.equal(c.roll, DIGITAL_THROWS.roll);
-  assert.equal(c.yaw, DIGITAL_THROWS.yaw);
+  assert.equal(c.roll, 1);
+  assert.equal(c.yaw, 1);
   assert.equal(c.pitch, 0);
 });

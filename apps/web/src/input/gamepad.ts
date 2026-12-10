@@ -4,7 +4,7 @@
 // the calibration and the raw channels are about.
 import { computed, ref, shallowRef, type Ref } from 'vue';
 import { controllerKey, describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
-import { combineInputs, readControls, readRaw, type Controls, type SwitchSteps } from '@f-light/core/input';
+import { combineInputs, DigitalSticks, readControls, readRaw, type Controls, type SwitchSteps } from '@f-light/core/input';
 import { mappingInMode, type Profile } from '@f-light/core/profile';
 import { track } from '../platform/telemetry';
 import { defaultControllerName } from '../ui/controllerName';
@@ -63,12 +63,14 @@ export function useGamepad(profile: Ref<Profile>) {
   const readings: Controls[] = [];
   /** Each controller's stepping switches (buttons), by Gamepad.index. */
   const steps = new Map<number, SwitchSteps>();
+  /** Each controller's d-pad (hat) sticks, ramping like the keys, by Gamepad.index. */
+  const ramps = new Map<number, DigitalSticks>();
   const source: InputSource = {
-    read() {
+    read(dt: number) {
       // Browsers only list a controller after a button or stick moves on the page.
       const gamepads = Array.from(navigator.getGamepads?.() ?? []).filter((g): g is Gamepad => g !== null);
       detect(gamepads);
-      for (const index of steps.keys()) if (!gamepads.some((g) => g.index === index)) steps.delete(index);
+      for (const index of steps.keys()) if (!gamepads.some((g) => g.index === index)) { steps.delete(index); ramps.delete(index); }
       readings.length = 0;
       let shown: number[] = [];
       for (const g of gamepads) {
@@ -77,8 +79,13 @@ export function useGamepad(profile: Ref<Profile>) {
         const values = readRaw(g);
         if (p === pad.value) shown = values;
         const m = mappingOf(p);
-        if (!steps.has(g.index)) steps.set(g.index, {});
-        if (m) readings.push(readControls(values, m, steps.get(g.index)));
+        if (!steps.has(g.index)) { steps.set(g.index, {}); ramps.set(g.index, new DigitalSticks()); }
+        if (!m) continue;
+        const c = readControls(values, m, steps.get(g.index));
+        const ramp = ramps.get(g.index)!;
+        // Only d-pad directions ramp; sticks, wheels and pedals read as they are.
+        for (const axis of ['roll', 'pitch', 'yaw'] as const) if (m[axis].hat) c[axis] = ramp.read(axis, c[axis], dt);
+        readings.push(c);
       }
       raw.value = shown; // the selected controller's, also shown while calibrating
       return readings.length ? combineInputs(readings) : null;

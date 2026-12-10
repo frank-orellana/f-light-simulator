@@ -1,4 +1,4 @@
-import { DIGITAL_THROWS, type Controls } from '@f-light/core/input';
+import { DigitalSticks, type Controls } from '@f-light/core/input';
 import type { KeyBindings } from '@f-light/core/keys';
 import type { InputSource } from './sources';
 
@@ -15,6 +15,7 @@ const FLAP_NOTCHES = 3;
  */
 export function createKeyboard(bindings: () => KeyBindings, onPress: (code: string) => void) {
   const keys = new Set<string>();
+  const ramp = new DigitalSticks();
   let throttle = 0;
   let flaps = 0; // in notches: a key press moves the lever one
   const handle = (e: KeyboardEvent) => {
@@ -41,9 +42,9 @@ export function createKeyboard(bindings: () => KeyBindings, onPress: (code: stri
       const k = bindings();
       throttle = Math.max(0, Math.min(1, throttle + axis(k.throttleUp, k.throttleDown) * dt));
       return {
-        roll: axis(k.rollRight, k.rollLeft) * DIGITAL_THROWS.roll,
-        pitch: axis(k.noseUp, k.noseDown) * DIGITAL_THROWS.pitch,
-        yaw: axis(k.yawRight, k.yawLeft) * DIGITAL_THROWS.yaw,
+        roll: ramp.read('roll', axis(k.rollRight, k.rollLeft), dt),
+        pitch: ramp.read('pitch', axis(k.noseUp, k.noseDown), dt),
+        yaw: ramp.read('yaw', axis(k.yawRight, k.yawLeft), dt),
         throttle,
         ...(flaps && { aux: { flaps: flaps / FLAP_NOTCHES } }),
       };
