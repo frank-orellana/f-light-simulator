@@ -89,7 +89,9 @@ function startGuided() {
   phase.value = 'guided';
   calibration.start();
 }
-function backToConfig() {
+/** Back one step; from the first, out of the guided calibration. */
+function back() {
+  if (calibration.back()) return;
   calibration.cancel();
   phase.value = 'config';
 }
@@ -191,7 +193,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
         <div class="actions">
           <button class="primary" :disabled="!canAdvance" @click="calibration.next">{{ t.next }}</button>
           <button @click="startGuided">{{ t.restart }}</button>
-          <button @click="backToConfig">{{ t.back }}</button>
+          <button @click="back">{{ t.back }}</button>
         </div>
       </template>
 

@@ -76,5 +76,16 @@ export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping
     }
   }
 
-  return { step, current, candidate, half, oneWay, canAdvance, countdown, start, cancel, next, update };
+  /** One step back: the first way of a split control, else the control before (asked again),
+   *  else the step before. False on the first step: there is nothing before it. */
+  function back(): boolean {
+    candidate.value = null;
+    if (half.value) half.value = null;
+    else if (step.value > 3) delete found[CONTROL_NAMES[--step.value - 3]];
+    else if (step.value > 1) step.value--;
+    else return false;
+    return true;
+  }
+
+  return { step, current, candidate, half, oneWay, canAdvance, countdown, start, cancel, next, back, update };
 }
