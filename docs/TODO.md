@@ -160,9 +160,13 @@ Known issues, to deal with later:
 - [x] Racer 5 (five-inch, 4S): a second QuadSpec on the same model; open props, built by tools/models/racer.py. Next: crash speeds per quad (it shares the whoop's 6–7 m/s), and tuning against a real 5" blackbox like the whoop's.
 - [ ] Glider: an airplane without a motor; later thermals and slope lift.
 - [ ] Show propellers, ailerons and other moving parts.
-- [ ] Training mode: guided lessons, from taxiing to landing. Offered from the start screen,
-      with options to skip it or log in.
-- [ ] Training pursuit: follow an orb or something more fun.
+- [ ] Training mode: guided lessons across all five disciplines, from taxiing to landing
+      (see [TRAINING.md](TRAINING.md) for the full design, HTML vs 3D/WebXR split, lesson
+      specs and implementation phases). Catalogue, progression, achievements and training
+      menu are built; next: core lesson runner & spawns, 3D markers, first vertical slice
+      (RC planes + HUD), remaining tracks, and in-world WebXR board.
+- [ ] Training pursuit: follow a moving 3D orb along a path with adaptive pacing and ribbon
+      trail (see [TRAINING.md](TRAINING.md), Phase 4).
 - [ ] Race mode: gates against the clock.
 - [ ] Mission mode: rescues, deliveries, pursuit, air shows (via `Simulation.on` events).
 - [ ] Radio screen follow-ups: analog video look (noise, breakup with distance), an

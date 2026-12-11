@@ -16,6 +16,9 @@
 **Controllers** are a main feature: types, input kinds, mapping inputs to functions, best
 guesses and setup are in [CONTROLLERS.md](CONTROLLERS.md).
 
+**Training mode** (lesson runner, pursuit orb, 5-track curriculum, and the HTML vs 3D/WebXR
+boundary) is specified in [TRAINING.md](TRAINING.md).
+
 ## Server
 Routers in `apps/server/src/routes/` take `Stores` (interfaces in `src/stores/`); only
 `src/index.ts` and `src/d1/` know Cloudflare, so moving to Node/Postgres replaces those.
