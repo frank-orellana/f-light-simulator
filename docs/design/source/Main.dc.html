@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>f-light: choose mode, aircraft and map</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&amp;family=Barlow+Condensed:wght@600;700&amp;display=swap">
+<style>
+body{margin:0}
+.fl{container-type:size;width:100%;height:100vh;overflow:hidden;background:#0d141c;color:#eef3f7;font-family:Barlow,system-ui,sans-serif}
+.fl button{font:inherit;color:inherit;cursor:pointer;border:1px solid #2c3d4e;background:#17222e;border-radius:10px;min-height:44px}
+.fl h1,.fl h2,.fl h3{margin:0;font-family:'Barlow Condensed',Barlow,sans-serif}
+.app{display:flex;flex-direction:column;height:100%}
+.hd,.bar,.split,.modes,.maps{width:100%;max-width:1600px;margin-inline:auto;box-sizing:border-box}
+.fl button:disabled{opacity:.45;cursor:default}
+.assist{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.split{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.pane{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:16px;box-sizing:border-box}
+.stage{position:relative;flex:1 0 220px}
+.thumb{flex:1 0 150px}
+.modes{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:24px}
+.maps{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));align-content:start;gap:16px;padding:16px}
+@container (orientation: portrait){
+.split{display:block;overflow:auto}
+.pane{overflow:visible}
+.stage{height:250px}
+.thumb{flex:none;height:180px}
+.assist{grid-template-columns:repeat(2,minmax(0,1fr))}
+.modes{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(min-content,1fr);gap:12px;padding:16px}
+}
+@container (orientation: landscape) and (max-height:500px){
+.hd{min-height:48px!important;padding-block:2px!important}
+.bar{padding-block:4px!important}
+.bar button{min-height:44px!important}
+.pane{padding:8px;gap:6px}
+.stage{flex:1 0 110px}
+.thumb{flex:1 0 120px}
+.assist{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.gear{display:none}
+@container (orientation: portrait) and (max-width:500px){
+.chip,.lbl{display:none}
+.gear{display:inline}
+}
+@container ((orientation: portrait) and (max-width:500px)) or ((orientation: landscape) and (max-height:500px)){
+.hd{min-height:40px!important;padding:2px 8px!important;gap:8px!important}
+.hd h1{font-size:17px!important}
+.fl .hd button{position:relative;min-height:32px!important;height:32px;min-width:32px;width:auto!important;padding:0 8px!important;font-size:14px!important}
+.fl .hd button::after{content:"";position:absolute;inset:-5px -3px}
+.bar{padding:3px 8px!important;gap:8px!important}
+.bar span{font-size:12px!important}
+.fl .bar button{min-height:36px!important;font-size:19px!important;padding:0 28px!important}
+}
+@container (orientation: landscape) and (max-height:500px){
+.thumbs{display:none!important}
+.dots{display:flex!important}
+}
+@container ((orientation: portrait) and (max-width:380px)) or ((orientation: landscape) and (max-height:340px)){
+.thumbs,.ah,.mapd{display:none!important}
+.dots{display:flex!important}
+.pane{padding:6px 8px;gap:5px}
+.fl .pane button{min-height:32px;font-size:13px!important}
+.fl .pane button.arrow{font-size:20px!important}
+.acn{font-size:20px!important}
+.mapn{font-size:17px!important}
+.acd,.atext,.specs{font-size:12px!important;line-height:1.3!important}
+.note{font-size:11px!important;line-height:1.3!important}
+.assist{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.modes{gap:6px;padding:8px}
+.fl .modes button{padding:10px!important;gap:2px!important}
+.num{font-size:26px!important}
+.mn{font-size:20px!important}
+.mt{font-size:12px!important}
+}
+@container (orientation: portrait) and (max-width:380px){
+.stage{flex:none;height:180px}
+.thumb{height:120px}
+}
+@container (orientation: landscape) and (max-height:340px){
+.acd,.note{display:none}
+.stage{flex:1 0 78px}
+.thumb{flex:1 0 70px}
+.fl .pane button{min-height:28px}
+.stage button{min-height:28px}
+.hint{display:none}
+}
+.fl .stage button.peek{position:absolute;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;width:72px;min-height:60px;padding:4px;font-size:12px!important;background:rgba(13,20,28,.6)}
+.peek canvas{display:block;width:64px;height:42px;opacity:.85}
+@container (max-height:340px){.fl .stage button.peek{width:60px;min-height:48px}.peek canvas{width:48px;height:32px} }
+</style>
+</helmet>
+<div class="fl"><div class="app">
+
+<header class="hd" style="display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid #223140;min-height:60px">
+<sc-if value="{{ canBack }}" hint-placeholder-val="{{ true }}"><button onClick="{{ back }}" aria-label="Back" style="width:44px;font-size:22px">‹</button></sc-if>
+<h1 style="font-size:24px;flex:1;min-width:0">{{ title }}</h1>
+<sc-if value="{{ canBack }}" hint-placeholder-val="{{ true }}"><span class="chip" style="font-size:13px;font-weight:600;padding:5px 10px;border-radius:99px;background:#ff8a3d;color:#1a0d02;white-space:nowrap">{{ modeName }}</span></sc-if>
+<button aria-label="Settings" style="padding:0 14px"><span class="lbl">Settings</span><span class="gear" aria-hidden="true">⚙︎</span></button>
+<sc-if value="{{ canFs }}" hint-placeholder-val="{{ true }}"><button onClick="{{ fullscreen }}" aria-label="Toggle fullscreen" style="width:44px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4"></path></svg></button></sc-if>
+<button onClick="{{ close }}" aria-label="Close" style="width:44px;font-size:22px">×</button>
+</header>
+
+<sc-if value="{{ isMode }}" hint-placeholder-val="{{ false }}">
+<div class="modes">
+<sc-for list="{{ modes }}" as="m" hint-placeholder-count="4">
+<button onClick="{{ m.pick }}" disabled="{{ m.soon }}" style="display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;gap:6px;padding:20px">
+<span class="num" style="font:700 56px 'Barlow Condensed',sans-serif;color:#ff8a3d">{{ m.n }}</span>
+<span class="mn" style="font:700 30px 'Barlow Condensed',sans-serif">{{ m.name }}</span>
+<span class="mt" style="font-size:15px;color:#a9bac9">{{ m.text }}</span>
+<sc-if value="{{ m.soon }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;font-weight:600">Coming soon</span></sc-if>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isSelect }}" hint-placeholder-val="{{ true }}">
+<div class="split">
+<section class="pane" aria-label="Aircraft">
+<div style="display:flex;gap:8px">
+<sc-for list="{{ types }}" as="t" hint-placeholder-count="3"><button onClick="{{ t.pick }}" aria-pressed="{{ t.on }}" style="flex:1;font-weight:600;background:{{ t.bg }};color:{{ t.fg }}">{{ t.name }}</button></sc-for>
+</div>
+<div class="stage" style="background:radial-gradient(ellipse at 50% 60%,#22364a,#101a24 70%);border-radius:14px">
+<canvas ref="{{ cv }}" onPointerDown="{{ down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onPointerCancel="{{ up }}" role="img" aria-label="{{ acName }}, drag to rotate" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab"></canvas>
+<span class="hint" style="position:absolute;left:12px;top:10px;font-size:13px;color:#a9bac9;pointer-events:none">Drag to rotate</span>
+<sc-if value="{{ hasPrev }}" hint-placeholder-val="{{ false }}"><button class="peek" onClick="{{ prev }}" aria-label="Previous aircraft: {{ prevItem.name }}" style="left:6px"><span aria-hidden="true">&#8249; {{ prevItem.tag }}</span><canvas ref="{{ prevItem.ref }}" width="128" height="84"></canvas></button></sc-if>
+<sc-if value="{{ hasNext }}" hint-placeholder-val="{{ true }}"><button class="peek" onClick="{{ next }}" aria-label="Next aircraft: {{ nextItem.name }}" style="right:6px"><span aria-hidden="true">{{ nextItem.tag }} &#8250;</span><canvas ref="{{ nextItem.ref }}" width="128" height="84"></canvas></button></sc-if>
+</div>
+<div onPointerDown="{{ swipeStart }}" onPointerUp="{{ swipeEnd }}" style="display:flex;align-items:center;gap:8px;touch-action:pan-y;user-select:none;cursor:grab">
+<div style="flex:1;text-align:center;min-width:0">
+<h2 class="acn" style="font-size:28px">{{ acName }}</h2>
+<div class="acd" style="font-size:13px;color:#a9bac9">{{ acDesc }}</div>
+<div class="dots" style="display:flex;justify-content:center;gap:6px;margin-top:4px"><sc-for list="{{ dots }}" as="d" hint-placeholder-count="3"><span style="width:{{ d.w }};height:6px;border-radius:3px;background:{{ d.c }}"></span></sc-for></div>
+</div>
+</div>
+<div class="specs" style="display:flex;justify-content:center;gap:24px;font-size:14px">
+<sc-for list="{{ stats }}" as="s" hint-placeholder-count="2"><span><span style="color:#a9bac9">{{ s.label }}</span> <b>{{ s.value }}</b></span></sc-for>
+</div>
+</section>
+
+<section class="pane" aria-label="Map and settings" style="background:#111b25">
+<div class="thumb" style="position:relative;border-radius:14px;overflow:hidden">
+<svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%"><rect width="160" height="90" fill="{{ map.sky }}"></rect><path d="{{ map.far }}" fill="{{ map.farC }}"></path><path d="{{ map.near }}" fill="{{ map.nearC }}"></path><path d="{{ map.feat }}" fill="{{ map.featC }}"></path></svg>
+<div style="position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:12px;padding:10px 12px;background:rgba(8,13,19,.82)">
+<div style="flex:1;min-width:0"><h3 class="mapn" style="font-size:22px">{{ map.name }}</h3><div class="mapd" style="font-size:13px;color:#c3d0db">{{ map.text }}</div></div>
+<button onClick="{{ openMaps }}" style="padding:0 16px;font-weight:600">Change map</button>
+</div>
+</div>
+<h3 class="ah" style="font-size:17px;color:#a9bac9">Assists</h3>
+<div class="assist"><sc-for list="{{ assists }}" as="o" hint-placeholder-count="4"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="font-weight:600;background:{{ o.bg }};color:{{ o.fg }}">{{ o.name }}</button></sc-for></div>
+<div class="atext" style="font-size:14px;line-height:1.4">{{ assistText }}</div>
+<div class="note" style="font-size:13px;line-height:1.4;color:#6fd0ff">Your controller's flight mode switch picks Trainer, Sport or Acro in flight, until you pick a level here again.</div>
+</section>
+</div>
+<div class="bar" style="padding:10px 16px;border-top:1px solid #223140;display:flex;justify-content:flex-end;align-items:center;gap:16px">
+<span role="status" style="flex:1;font-size:14px;color:#a9bac9">{{ summary }}</span>
+<button onClick="{{ fly }}" disabled="{{ soon }}" style="background:#ff8a3d;border-color:#ff8a3d;color:#1a0d02;font:700 24px 'Barlow Condensed',sans-serif;padding:0 40px;min-height:52px">{{ flyLabel }}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isMaps }}" hint-placeholder-val="{{ false }}">
+<div class="maps">
+<sc-for list="{{ mapCards }}" as="c" hint-placeholder-count="3">
+<button onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="padding:0;overflow:hidden;text-align:left;border:3px solid {{ c.ring }}">
+<svg viewBox="0 0 160 90" aria-hidden="true" style="display:block;width:100%"><rect width="160" height="90" fill="{{ c.sky }}"></rect><path d="{{ c.far }}" fill="{{ c.farC }}"></path><path d="{{ c.near }}" fill="{{ c.nearC }}"></path><path d="{{ c.feat }}" fill="{{ c.featC }}"></path></svg>
+<span style="display:block;padding:10px 12px"><b style="display:block;font:700 22px 'Barlow Condensed',sans-serif">{{ c.name }}</b><span style="font-size:13px;color:#a9bac9">{{ c.text }}</span></span>
+</button>
+</sc-for>
+<p style="grid-column:1/-1;margin:0;font-size:12px;line-height:1.5;color:#a9bac9">Aerial imagery: MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS<br>Elevation: USGS 3DEP, via Terrain Tiles on AWS (Mapzen)</p>
+</div>
+</sc-if>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":"enum","options":["mode","select"],"default":"mode"},"$preview":{"width":1280,"height":720}}'>
+const MODES = [['training','Training','Guided lessons, from taxiing to landing.',true],['free','Free flight','Fly anywhere, no goals.',false],['race','Race','Fly through gates against the clock.',true],['mission','Mission','Goals such as rescues and deliveries.',true]];
+const TYPES = [['plane','Airplane'],['heli','Helicopter'],['drone','Drone']];
+// type, name, description, span, weight, model, color, coming soon
+const AC = [
+['plane','[Airplane name]','[Airplane description]','[span]','[weight]','trainer','#e9eef2',false],
+['heli','[Helicopter name]','[Helicopter description]','[span]','[weight]','heli','#e5534b',false],
+['drone','Whoop 75','Tiny 1S brushless whoop in ducts, flown through its camera. Bounces off things.','0.10 m','0.035 kg','whoop','#c58cff',false],
+['drone','Quad 250','Five-inch quadcopter for acro and racing.','0.25 m','0.6 kg','racer','#ffd447',true]];
+const MAPS = [
+['marsh','Marshfield, MA','A real municipal airport by the marshes: one long runway. The place to start.','M0 52 Q40 47 80 51 T160 49 V90 H0Z','#4d7a55','M0 60 H160 V90 H0Z','#8a9a52','M8 90 L72 60 H88 L120 90Z','#8d969c'],
+['town','Town airfield','Two strips, hangars and a flat roof to land on. For practice.','M0 56 H18 V46 H34 V56 H44 V42 H66 V56 H160 V90 H0Z','#7d8894','M0 58 H160 V90 H0Z','#5f9448','M0 72 H160 V80 H0Z M60 90 L78 58 H86 L96 90Z','#9aa3a8']];
+const SKY='#8cc8f0';
+const ASSISTS=[['Easy','For kids and first flights. Gentle limits, levels itself, keeps out of a stall; a drone also holds its height.'],['Trainer','Sticks tilt it, never too far; let go and it levels. The throttle is yours.'],['Sport','Levels like Trainer near the centre; full stick flips and rolls.'],['Acro','No help: sticks set how fast it turns. Let go and it holds its attitude.']];
+
+function model(kind,col){
+const f=[], dark='#2a333d', glass='#35516b';
+const box=(x0,x1,y0,y1,z0,z1,c,k=1)=>{const v=[[x0*k,y0*k,z0],[x1*k,y0*k,z0],[x1*k,y1*k,z0],[x0*k,y1*k,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];[[0,1,2,3],[4,5,6,7],[0,1,5,4],[3,2,6,7],[0,3,7,4],[1,2,6,5]].forEach(q=>f.push({p:q.map(i=>v[i]),c}));};
+const disc=(x,y,z,r,vert,c)=>{const p=[];for(let i=0;i<16;i++){const a=i*Math.PI/8;p.push(vert?[x+r*Math.cos(a),y+r*Math.sin(a),z]:[x+r*Math.cos(a),y,z+r*Math.sin(a)]);}f.push({p,c,a:.28});};
+if(['trainer','aerobat','warbird'].includes(kind)){
+const wy=kind==='trainer'?.2:kind==='aerobat'?0:-.14;
+box(-.17,.17,-.17,.17,.1,.75,col);box(-.12,.12,-.12,.12,.75,1.05,dark);box(-.17,.17,-.17,.17,-.35,.1,col);box(-.17,.17,-.17,.17,-1.15,-.35,col,.35);
+box(-.1,.1,.17,.3,-.05,.35,glass);
+[-1,1].forEach(s=>{box(Math.min(s*.17,s*.8),Math.max(s*.17,s*.8),wy,wy+.05,0,.45,col);box(Math.min(s*.8,s*1.35),Math.max(s*.8,s*1.35),wy,wy+.05,.05,.4,'#d94b3d');box(Math.min(0,s*.5),Math.max(0,s*.5),0,.03,-1.15,-.9,col);box(s*.28-.02,s*.28+.02,-.42,-.17,.4,.44,dark);box(s*.28-.05,s*.28+.05,-.5,-.4,.36,.48,dark);});
+box(-.02,.02,.05,.48,-1.15,-.9,'#d94b3d');disc(0,0,1.07,.38,true,'#dfe8ef');
+}else if(kind==='heli'||kind==='coax'){
+box(-.24,.24,-.25,.22,-.15,.55,col);box(-.16,.16,-.16,.14,.55,.85,glass);box(-.07,.07,-.02,.1,-1.25,-.15,col);box(-.02,.02,0,.38,-1.3,-1.12,dark);box(-.03,.03,.22,.45,.1,.18,dark);
+[-.32,.32].forEach(x=>{box(x-.03,x+.03,-.5,-.44,-.3,.75,dark);box(x-.02,x+.02,-.46,-.2,.15,.2,dark);});
+const rotor=y=>{box(-1.15,1.15,y,y+.02,.1,.18,dark);disc(0,y,.14,1.15,false,'#dfe8ef');};
+rotor(.45);if(kind==='coax'){box(-.02,.02,.45,.62,.12,.16,dark);box(-.04,.04,.62,.64,-.85,1.13,dark);}
+disc(.08,.06,-1.22,.22,true,'#dfe8ef');
+}else{
+const r=kind==='whoop'?.55:.72;
+box(-.24,.24,-.08,.08,-.34,.34,col);box(-.12,.12,.08,.2,-.12,.18,dark);box(-.09,.09,-.04,.1,.34,.46,glass);
+[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>{for(let i=1;i<=6;i++){const x=a*r*i/6,z=b*r*i/6;box(x-.07,x+.07,-.04,.02,z-.07,z+.07,dark);}box(a*r-.07,a*r+.07,-.06,.12,b*r-.07,b*r+.07,col);disc(a*r,.14,b*r,kind==='whoop'?.4:.34,false,col);});
+if(kind==='camera'){box(-.1,.1,-.3,-.1,.12,.32,'#222');[-.28,.28].forEach(x=>box(x-.02,x+.02,-.38,-.05,-.2,.2,dark));}
+}
+return f;
+}
+
+class Component extends DCLogic {
+state={screen:null,mode:'free',type:'drone',idx:0,map:'marsh',assist:'Acro',yaw:.7,pitch:.35,flown:false};
+cv=el=>{if(this.ro)this.ro.disconnect();this.el=el;if(el){this.ro=new ResizeObserver(()=>this.draw());this.ro.observe(el);this.draw();}};
+componentDidUpdate(){this.draw();}
+yaw=.7;
+componentDidMount(){
+if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+let last=0;const spin=t=>{this.raf=requestAnimationFrame(spin);if(t-last<33)return;const dt=Math.min(100,t-last);last=t;if(this.el&&!this.drag&&t>(this.resume||0)){this.yaw+=dt*.0004;this.draw();}};
+this.raf=requestAnimationFrame(spin);
+}
+componentWillUnmount(){cancelAnimationFrame(this.raf);if(this.ro)this.ro.disconnect();}
+list(){return AC.filter(a=>a[0]===this.state.type);}
+current(){const l=this.list();return l[Math.min(this.state.idx,l.length-1)];}
+step(d){this.yaw=.7;const n=this.list().length;this.setState(s=>({idx:Math.max(0,Math.min(n-1,Math.min(s.idx,n-1)+d)),yaw:.7,flown:false}));}
+draw(){
+const el=this.el;if(!el)return;const w=el.clientWidth,h=el.clientHeight,d=window.devicePixelRatio||1;if(!w||!h)return;
+if(el.width!==Math.round(w*d)||el.height!==Math.round(h*d)){el.width=Math.round(w*d);el.height=Math.round(h*d);}const g=el.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
+this.paint(g,w,h,this.current(),this.yaw,this.state.pitch,true);
+}
+paint(g,w,h,a,yaw,pitch,ring){
+const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+const rot=([x,y,z])=>{const X=x*cy+z*sy,Z=-x*sy+z*cy;return [X,y*cp-Z*sp,y*sp+Z*cp];};
+const s=Math.min(w/2.9,h/1.9);
+if(ring){g.strokeStyle='rgba(111,208,255,.25)';g.beginPath();g.ellipse(w/2,h*.76,s*1.15,s*1.15*Math.max(.08,Math.sin(Math.abs(pitch))),0,0,7);g.stroke();}
+model(a[5],a[6]).map(f=>{const p=f.p.map(rot);return {f,p,z:p.reduce((t,v)=>t+v[2],0)/p.length};}).sort((m,n)=>m.z-n.z).forEach(({f,p})=>{
+const u=p[1].map((v,i)=>v-p[0][i]),v=p[2].map((q,i)=>q-p[0][i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+const light=.55+.45*Math.abs((n[0]*.3+n[1]*.8+n[2]*.52)/(Math.hypot(...n)||1));
+const c=[1,3,5].map(i=>Math.round(parseInt(f.c.slice(i,i+2),16)*light));
+g.fillStyle='rgba('+c.join(',')+','+(f.a||1)+')';g.beginPath();
+p.forEach(([x,y,z],i)=>{const k=s*5/(5-z);g[i?'lineTo':'moveTo'](w/2+x*k,h/2-y*k);});g.closePath();g.fill();
+});
+}
+tr={};
+thumbRef(i){return this.tr[i]||(this.tr[i]=el=>{if(!el)return;const g=el.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,64,42);this.paint(g,64,42,AC[i],.7,.35,false);});}
+peek(x){return x?{name:x[1],tag:x[7]?'Soon':'',ref:this.thumbRef(AC.indexOf(x))}:null;}
+down=e=>{this.drag=[e.clientX,e.clientY];e.currentTarget.setPointerCapture(e.pointerId);};
+move=e=>{if(!this.drag)return;const dx=e.clientX-this.drag[0],dy=e.clientY-this.drag[1];this.drag=[e.clientX,e.clientY];this.yaw+=dx*.012;this.setState(s=>({pitch:Math.max(-.3,Math.min(1.3,s.pitch+dy*.01))}));};
+up=()=>{this.drag=null;this.resume=performance.now()+2000;};
+swipeStart=e=>{this.sx=e.clientX;};
+swipeEnd=e=>{const d=e.clientX-this.sx;if(Math.abs(d)>40)this.step(d<0?1:-1);};
+renderVals(){
+const st=this.state,screen=st.screen||this.props.start||'mode',a=this.current(),list=this.list();
+const chip=on=>({on,bg:on?'#eef3f7':'#17222e',fg:on?'#0d141c':'#eef3f7'});
+const mp=MAPS.find(m=>m[0]===st.map)||MAPS[0];
+const view=m=>({name:m[1],text:m[2],sky:SKY,far:m[3],farC:m[4],near:m[5],nearC:m[6],feat:m[7],featC:m[8]});
+const soon=a[7];
+const modeName=MODES.find(m=>m[0]===st.mode)[1];
+return {
+isMode:screen==='mode',isSelect:screen==='select',isMaps:screen==='maps',canBack:screen!=='mode',modeName,
+title:screen==='mode'?'f-light simulator':screen==='maps'?'Choose a map':'Set up your flight',
+back:()=>this.setState({screen:screen==='maps'?'select':'mode',flown:false}),
+canFs:!!document.documentElement.requestFullscreen,
+fullscreen:()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();if(p)p.catch(()=>{});},
+hasPrev:list.indexOf(a)>0,hasNext:list.indexOf(a)<list.length-1,
+prevItem:this.peek(list[list.indexOf(a)-1]),nextItem:this.peek(list[list.indexOf(a)+1]),
+close:()=>this.setState({screen:'mode',flown:false}),
+modes:MODES.map((m,i)=>({n:i+1,name:m[1],text:m[2],soon:m[3],pick:()=>this.setState({screen:'select',mode:m[0],flown:false})})),
+types:TYPES.map(t=>({name:t[1],...chip(t[0]===st.type),pick:()=>{this.yaw=.7;this.setState({type:t[0],idx:0,flown:false});}})),
+cv:this.cv,down:this.down,move:this.move,up:this.up,swipeStart:this.swipeStart,swipeEnd:this.swipeEnd,
+prev:()=>this.step(-1),next:()=>this.step(1),
+acName:a[1],acDesc:a[2],soon,
+dots:list.map(x=>({w:x===a?'20px':'6px',c:x===a?'#ff8a3d':'#3a4d60'})),
+stats:[{label:'Span',value:a[3]},{label:'Weight',value:a[4]}],
+map:view(mp),openMaps:()=>this.setState({screen:'maps'}),
+mapCards:MAPS.map(m=>({...view(m),on:m===mp,ring:m===mp?'#ff8a3d':'#2c3d4e',pick:()=>this.setState({map:m[0],screen:'select',flown:false})})),
+assists:ASSISTS.map(o=>({name:o[0],...chip(st.assist===o[0]),pick:()=>this.setState({assist:o[0],flown:false})})),
+assistText:ASSISTS.find(o=>o[0]===st.assist)[1],
+summary:soon?a[1]+' is coming soon':st.flown?'Ready: this is where the sim would load.':a[1]+' at '+mp[1],
+flyLabel:'Fly',fly:()=>this.setState({flown:true})
+};
+}
+}
+</script>
+</body>
+</html>

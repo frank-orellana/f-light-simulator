@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>f-light: welcome message for new users</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+body{margin:0}
+.wl{container-type:size;width:100%;height:100vh;background:#0d141c;color:#eef3f7;font-family:Barlow,system-ui,sans-serif}
+.wl .wrap{height:100%;overflow:auto;display:flex;flex-direction:column;align-items:center;box-sizing:border-box;padding:16px}
+.wl .hero{position:relative;flex:1 0 190px;width:100%;max-width:900px;container-type:size;pointer-events:none;overflow:hidden}
+.wl .orbit{position:absolute;left:14%;right:14%;top:34%;height:30%;border:2px solid rgba(111,208,255,.28);border-radius:50%;box-shadow:0 0 40px rgba(111,208,255,.15),inset 0 0 40px rgba(111,208,255,.1)}
+.wl .item{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;animation:wheel 14s linear infinite;will-change:transform,opacity}
+.wl .item svg{width:auto;height:min(46cqh,26cqw,150px);filter:drop-shadow(0 0 8px rgba(111,208,255,.6))}
+.wl .item span{font:700 18px 'Barlow Condensed',sans-serif}
+.wl .i1{animation-delay:-10.5s}.wl .i2{animation-delay:-7s}.wl .i3{animation-delay:-3.5s}
+@keyframes wheel{0%{transform:translate(0.0%,14.0%) scale(1.20);opacity:1.00;z-index:19}14%{transform:translate(0.0%,14.0%) scale(1.20);opacity:1.00;z-index:19}16.75%{transform:translate(13.8%,12.9%) scale(1.17);opacity:0.93;z-index:18}19.5%{transform:translate(25.5%,9.6%) scale(1.08);opacity:0.75;z-index:16}22.25%{transform:translate(33.3%,4.7%) scale(0.94);opacity:0.50;z-index:13}25%{transform:translate(36.0%,-1.0%) scale(0.78);opacity:0.26;z-index:10}39%{transform:translate(36.0%,-1.0%) scale(0.78);opacity:0.26;z-index:10}41.75%{transform:translate(33.3%,-6.7%) scale(0.62);opacity:0.08;z-index:6}44.5%{transform:translate(25.5%,-11.6%) scale(0.48);opacity:0.00;z-index:3}47.25%{transform:translate(13.8%,-14.9%) scale(0.39);opacity:0.00;z-index:1}50%{transform:translate(0.0%,-16.0%) scale(0.36);opacity:0.00;z-index:1}64%{transform:translate(0.0%,-16.0%) scale(0.36);opacity:0.00;z-index:1}66.75%{transform:translate(-13.8%,-14.9%) scale(0.39);opacity:0.00;z-index:1}69.5%{transform:translate(-25.5%,-11.6%) scale(0.48);opacity:0.00;z-index:3}72.25%{transform:translate(-33.3%,-6.7%) scale(0.62);opacity:0.08;z-index:6}75%{transform:translate(-36.0%,-1.0%) scale(0.78);opacity:0.26;z-index:9}89%{transform:translate(-36.0%,-1.0%) scale(0.78);opacity:0.26;z-index:9}91.75%{transform:translate(-33.3%,4.7%) scale(0.94);opacity:0.50;z-index:13}94.5%{transform:translate(-25.5%,9.6%) scale(1.08);opacity:0.75;z-index:16}97.25%{transform:translate(-13.8%,12.9%) scale(1.17);opacity:0.93;z-index:18}100%{transform:translate(-0.0%,14.0%) scale(1.20);opacity:1.00;z-index:19} }
+@media (prefers-reduced-motion:reduce){.wl .item{animation-play-state:paused} }
+.wl .card{flex:none;margin:0 auto;width:100%;max-width:640px;box-sizing:border-box;background:#111b25;border:1px solid #223140;border-radius:16px;padding:28px;display:grid;gap:18px}
+.wl h1{margin:0;font:700 34px/1.1 'Barlow Condensed',sans-serif;text-wrap:balance}
+.wl p{margin:0;font-size:15px;line-height:1.4;color:#a9bac9}
+.wl button{font:600 16px Barlow,sans-serif;color:#eef3f7;cursor:pointer;border:1px solid #2c3d4e;background:#17222e;border-radius:10px;min-height:48px;padding:0 18px}
+.wl a{color:#6fd0ff}.wl a:hover{color:#a8e2ff}
+.wl{position:relative}
+.wl .wrap{position:relative;z-index:1}
+.wl .sky{display:none;position:absolute;inset:0;overflow:hidden;pointer-events:none}
+@container (min-width:1000px) and (min-height:600px){.wl .sky{display:block} }
+.wl .fly{position:absolute;width:170px;height:170px;opacity:0;fill:none;stroke:#6fd0ff;stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(111,208,255,.6));animation:25s linear infinite backwards}
+.wl .tl{left:40px;top:40px;--x:1;--y:1}.wl .tr{right:40px;top:40px;--x:-1;--y:1}.wl .bl{left:40px;bottom:-57px;--x:1;--y:-1}.wl .br{right:40px;bottom:-57px;--x:-1;--y:-1}
+.wl .jet{animation-name:cruise}.wl .rotor{animation-name:hover}
+@keyframes cruise{0%{opacity:0;transform:translate(calc(var(--x)*-70px),0) rotate(calc(var(--x)*95deg)) scale(.7)}3%{opacity:.8;transform:translate(0,0) rotate(calc(var(--x)*100deg)) scale(1.1)}8%{opacity:.8;transform:translate(calc(var(--x)*60px),calc(var(--y)*14px)) perspective(500px) rotate(calc(var(--x)*75deg)) rotateY(calc(var(--x)*50deg)) scale(1)}12%{opacity:.7;transform:translate(calc(var(--x)*100px),calc(var(--y)*4px)) perspective(500px) rotate(calc(var(--x)*40deg)) rotateY(calc(var(--x)*25deg)) scale(.7)}18%,100%{opacity:0;transform:translate(calc(var(--x)*150px),-60px) rotate(calc(var(--x)*30deg)) scale(.12)} }
+@keyframes hover{0%{opacity:0;transform:translate(calc(var(--x)*-60px),0) scale(.7)}3%{opacity:.8;transform:translate(0,0) rotate(calc(var(--x)*10deg)) scale(1.05)}7%{opacity:.8;transform:translate(calc(var(--x)*30px),calc(var(--y)*20px)) rotate(0deg) scale(1.05)}11%{opacity:.75;transform:translate(calc(var(--x)*70px),calc(var(--y)*10px)) perspective(500px) rotate(calc(var(--x)*-14deg)) rotateY(calc(var(--x)*55deg)) scale(.8)}18%,100%{opacity:0;transform:translate(calc(var(--x)*170px),-70px) rotate(calc(var(--x)*18deg)) scale(.12)} }
+@media (prefers-reduced-motion:reduce){.wl .sky{display:none!important} }
+.wl .actions{display:flex;flex-direction:column;gap:8px}
+.wl label{display:flex;align-items:center;gap:8px;font-size:14px;color:#a9bac9;min-height:32px}
+@container (max-width:420px){
+.wl .wrap{padding:8px}
+.wl .card{padding:16px;gap:12px}
+.wl h1{font-size:25px}
+.wl p{font-size:13px}
+.wl button{min-height:44px;font-size:15px}
+.wl .hero{flex-basis:150px}
+.wl .item span{font-size:15px}
+}
+@container (orientation: landscape) and (max-height:500px){
+.wl .wrap{flex-direction:row;gap:8px;padding:8px}
+.wl .hero{flex:1 1 0;min-width:0;height:100%}
+.wl .card{flex:1.25 1 0;min-width:0;margin:auto 0;max-width:none;gap:6px;padding:12px}
+.wl h1{font-size:21px}
+.wl p{font-size:12px}
+.wl .actions{flex-direction:row}
+.wl .actions button{flex:1;min-height:40px;font-size:13px;padding:0 8px}
+.wl .item span{font-size:13px}
+}
+</style>
+</helmet>
+<div class="wl">
+<div class="sky" aria-hidden="true">
+<svg class="fly jet bl" viewBox="0 0 100 100" style="animation-delay:0s"><path d="M47 16Q50 9 53 16L55 34H92V44L55 46L53 72L66 76V83H34V76L47 72L45 46L8 44V34H45Z"></path><path d="M42 12h16"></path></svg>
+<svg class="fly jet br" viewBox="0 0 100 100" style="animation-delay:5s"><path d="M50 4L55 26L57 42L88 64V70L58 64L57 76L70 86V91L54 87H46L30 91V86L43 76L42 64L12 70V64L43 42L45 26Z"></path><path d="M50 22v14"></path></svg>
+<svg class="fly rotor bl" viewBox="0 0 100 100" style="animation-delay:10s"><path d="M8 42L14 40L20 52H46L54 42H64L70 48H78Q90 52 94 62Q88 68 78 68H52L44 62L20 58L10 58Z"></path><path d="M64 48v7h16M42 64h18v6H42ZM54 42v-8M12 30h86M12 40v-14M5 33h14M76 68l4 10M50 70l-4 8M42 78h42"></path></svg>
+<svg class="fly rotor br" viewBox="0 0 100 100" style="animation-delay:15s"><circle cx="26" cy="26" r="20"></circle><circle cx="74" cy="26" r="20"></circle><circle cx="26" cy="74" r="20"></circle><circle cx="74" cy="74" r="20"></circle><path d="M40 40H60V60H40ZM30 30L40 40M70 30L60 40M30 70L40 60M70 70L60 60M17 26h18M65 26h18M17 74h18M65 74h18"></path><circle cx="50" cy="45" r="4"></circle></svg>
+<svg class="fly rotor bl" viewBox="0 0 100 100" style="animation-delay:20s"><path d="M42 32H58V70H42ZM42 40L22 24M58 40L78 24M42 62L22 78M58 62L78 78M45 32V24H55V32"></path><circle cx="20" cy="22" r="17" stroke-dasharray="22 8"></circle><circle cx="80" cy="22" r="17" stroke-dasharray="22 8"></circle><circle cx="20" cy="80" r="17" stroke-dasharray="22 8"></circle><circle cx="80" cy="80" r="17" stroke-dasharray="22 8"></circle></svg>
+</div>
+<div class="wrap">
+
+<sc-if value="{{ showing }}" hint-placeholder-val="{{ true }}">
+<div class="hero" aria-hidden="true">
+<div class="orbit"></div>
+<div class="item i0"><svg width="52" height="40" viewBox="0 0 52 40" fill="none" stroke="#6fd0ff" stroke-width="1.5" aria-hidden="true"><path d="M14 11H38C47 11 50 33 44 33C39 33 37 26 33 26H19C15 26 13 33 8 33C2 33 5 11 14 11Z"></path><path d="M14 16v8M10 20h8"></path><circle cx="36" cy="18" r="1.5"></circle><circle cx="40" cy="22" r="1.5"></circle></svg><span>Gamepad</span></div>
+<div class="item i1"><svg width="52" height="40" viewBox="0 0 52 40" fill="none" stroke="#6fd0ff" stroke-width="1.5" aria-hidden="true"><rect x="8" y="12" width="36" height="25" rx="5"></rect><path d="M26 12V2M20 31h12"></path><circle cx="17" cy="22" r="5"></circle><circle cx="35" cy="22" r="5"></circle><path d="M17 22v-3M35 22v-3"></path></svg><span>RC radio</span></div>
+<div class="item i2"><svg width="52" height="40" viewBox="0 0 52 40" fill="none" stroke="#6fd0ff" stroke-width="1.5" aria-hidden="true"><path d="M10 6C3 12 4 26 14 28H38C48 26 49 12 42 6M10 6h6M42 6h-6M20 28v-6h12v6M26 28v10"></path></svg><span>Yoke</span></div>
+<div class="item i3"><svg width="52" height="40" viewBox="0 0 52 40" fill="none" stroke="#6fd0ff" stroke-width="1.5" aria-hidden="true"><path d="M22 28L21 8C21 1 33 1 32 8L30 28M24 8h5"></path><rect x="10" y="28" width="32" height="9" rx="3"></rect></svg><span>Flight stick</span></div>
+</div>
+<div class="card" role="dialog" aria-labelledby="wt" onPointerDown="{{ hold }}" onKeyDown="{{ hold }}">
+<div style="display:grid;gap:6px">
+<h1 id="wt">{{ headline }}</h1>
+<p style="color:#6fd0ff;font-weight:600">Works with gamepads, RC radios, yokes and flight sticks.</p>
+</div>
+
+<div style="display:grid;gap:10px;align-content:center">
+<sc-if value="{{ connected }}" hint-placeholder-val="{{ false }}">
+<p role="status" style="color:#8be3a1;font-weight:600">&#10003; {{ padName }} connected</p>
+<button onClick="{{ calibrate }}">Calibrate controller</button>
+</sc-if>
+<sc-if value="{{ missing }}" hint-placeholder-val="{{ true }}">
+<p>Already plugged in? Press a button or move a stick so we can see it.</p>
+<p>No controller? You can still play with {{ fallback }}.</p>
+<p><a href="#recommended-radios">See our recommended radio controllers</a><br><span style="font-size:11px">We may earn a commission.</span></p>
+</sc-if>
+<p><a href="#controller-setup">See how to connect and set up your controller</a></p>
+<div class="actions">
+<sc-if value="{{ canFs }}" hint-placeholder-val="{{ true }}"><button onClick="{{ goFs }}" style="background:#ff8a3d;border-color:#ff8a3d;color:#1a0d02">Go fullscreen and continue</button></sc-if>
+<button onClick="{{ done }}" style="position:relative;overflow:hidden">{{ continueLabel }}<span aria-hidden="true" style="position:absolute;left:0;bottom:0;height:3px;background:#6fd0ff;width:{{ progress }}"></span></button>
+</div>
+<label><input type="checkbox" checked="{{ never }}" onChange="{{ toggleNever }}"> Don't show this again</label>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ finished }}" hint-placeholder-val="{{ false }}">
+<div class="card" style="text-align:center;display:grid;margin:auto">
+<h1>{{ nextTitle }}</h1>
+<p>Placeholder: this screen is not part of this design.</p>
+<button onClick="{{ again }}">Show the welcome message again</button>
+</div>
+</sc-if>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["app","mobile"],"default":"app"},"controller":{"editor":"enum","options":["detect","connected"],"default":"detect"},"seconds":{"editor":"int","default":10,"min":3,"max":30},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+state={left:null,held:false,next:null,never:false,pad:null};
+total(){return Number(this.props.seconds??10);}
+componentDidMount(){
+this.timer=setInterval(()=>{
+let p=null;try{p=[...navigator.getGamepads()].find(Boolean);}catch(e){}
+const name=p?p.id.split('(')[0].trim()||'Controller':null;
+if(name!==this.state.pad)this.setState({pad:name});
+const {held,next}=this.state;
+if(held||next||name||this.props.controller==='connected')return;
+const left=(this.state.left??this.total())-1;
+this.setState(left<=0?{next:'menu',left:0}:{left});
+},1000);
+}
+componentWillUnmount(){clearInterval(this.timer);}
+renderVals(){
+const st=this.state,mobile=this.props.platform==='mobile';
+const connected=this.props.controller==='connected'||!!st.pad;
+const left=st.left??this.total(),counting=!connected&&!st.held;
+return {
+showing:!st.next,finished:!!st.next,connected,missing:!connected,
+headline:mobile?'This game works better in Fullscreen and with a controller or radio connected':'This game works better with a controller connected',
+padName:st.pad||'Radio controller',fallback:mobile?'touch':'your keyboard',
+canFs:mobile&&!!document.documentElement.requestFullscreen,
+goFs:()=>{const p=document.documentElement.requestFullscreen();if(p)p.catch(()=>{});this.setState({next:'menu'});},
+done:()=>this.setState({next:'menu'}),
+calibrate:()=>this.setState({next:'calibration'}),
+continueLabel:counting?'Continue ('+left+')':'Continue',
+progress:counting?Math.round(left/this.total()*100)+'%':'0%',
+hold:()=>{if(!this.state.held)this.setState({held:true});},
+never:st.never,toggleNever:()=>this.setState(s=>({never:!s.never})),
+nextTitle:st.next==='calibration'?'Controller calibration':'Main menu',
+again:()=>this.setState({next:null,left:null,held:false})
+};
+}
+}
+</script>
+</body>
+</html>
