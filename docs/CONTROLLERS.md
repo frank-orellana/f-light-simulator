@@ -109,13 +109,18 @@ Add a function there, by name, with its kind. Never add a channel number.
 Rows are what the game needs, columns what the controller has. ✓ built, ○ planned, – makes no
 sense.
 
-| Function kind | Centred axis | One-end axis | Switch on an axis | Button | Split pair | Hat axis |
-|---|---|---|---|---|---|---|
-| centred (roll, pitch, yaw) | ✓ | ✓ two needed, as a pair | – | – | ✓ (buttons should ramp ○) | ✓ ramps |
-| throttle | ✓ (stick without spring) | ✓ | – | ○ two buttons nudge it up and down | ○ nudge | ✓ full while held; ○ nudge |
-| lever (flaps, collective) | ✓ | ✓ | ✓ (2 or 3 stops) | ○ each press steps to the next stop | ○ up and down a stop | ○ up and down a stop |
-| switch (gear, arm, flight mode…) | ✓ split into positions | ✓ | ✓ | ✓ held (on while pressed) or stepping | ○ one steps up, one down | ○ one direction per position |
-| press (reset, view, fast forward) | ✓ on crossing the middle | ✓ | ✓ | ✓ | – | ○ one direction |
+| Function kind | Centred axis | One-end axis | Two one-end axes (pedals, triggers) | Switch on an axis | One button | Two buttons | Hat axis |
+|---|---|---|---|---|---|---|---|
+| centred (roll, pitch, yaw) | ✓ | – one way only | ✓ as a pair | – | – one way only | ✓ as a pair, like the arrow keys (ramp ○) | ✓ ramps |
+| throttle | ✓ (stick without spring) | ✓ | – | – | ✓ full while held | ○ nudge up and down | ✓ full while held; ○ nudge |
+| lever (flaps, collective) | ✓ | ✓ | – | ✓ (2 or 3 stops) | ✓ full while held; ○ each press steps to the next stop | ○ up and down a stop | ○ up and down a stop |
+| switch (gear, arm, flight mode…) | ✓ split into positions | ✓ | – | ✓ | ✓ held (on while pressed) or stepping | ○ one steps up, one down; ○ one per position | ○ one direction per position |
+| press (reset, view, fast forward) | ✓ on crossing the middle | ✓ | – | ✓ | ✓ | – each is a press of its own | ○ one direction |
+
+Centred functions on buttons: one button can only push one way, so roll, pitch or yaw takes
+two, one each way, as the arrow keys do. That works today (the calibration asks for "the other
+way" and stores a split pair); it is less precise than an axis but some players want it (a
+gamepad's shoulder buttons for yaw, a wheel's paddles). Gap: such a pair does not ramp yet.
 
 Planned additions to `Binding` this needs, each optional, so old setups still read the same:
 - **Nudge:** a lever or throttle moved by two buttons (or a hat axis): held, it moves at a set
@@ -197,6 +202,103 @@ Each needs a test on each connection it supports, in Chrome on Windows and Andro
 Built-in profiles are made by setting up a real controller in the game and copying it (Settings
 > Controls > Copy), then adding it to the data with its key, browser and OS.
 
+## Rigs: setups for controllers used together
+A controller may be wanted differently depending on what else is connected. A Logitech G920
+alone has to fly everything: wheel for roll, gas for throttle, the other pedals for yaw. With a
+radio, the radio flies and the pedals help: clutch and gas as rudder pedals (yaw), brake for
+flaps. So a setup can belong to one controller (as today) or to a **rig**: a set of controller
+models flown together, with a mapping for each.
+
+- **Which applies:** when controllers connect, the game takes the saved rig whose models are
+  all connected, the largest one if several fit. Controllers outside it use their own setup.
+  G920 alone: its own setup. G920 and the radio: the "radio + G920" rig.
+- **Saving:** with more than one controller connected, Save asks what the change is for: "this
+  controller, always" or "these controllers together" (named after them, e.g. "RadioMaster
+  Pocket + G920"; the player can rename it). The default is "together" when the setup gives up
+  or shares a function another connected controller drives, else "always".
+- **One picture:** the live view shows the whole rig combined (`combineInputs`), and each
+  function lists every input driving it ("Yaw: radio, left stick; G920, clutch and gas"). A
+  function on two controllers is allowed (they add up), but shown, so it is a choice.
+- **Switching:** Settings > Controls lists the rigs and single setups that fit what is
+  connected; the player can pick one for this session.
+- **Later:** more than one named setup for the same rig (e.g. "Drones" and "Airplanes", the
+  pedals on collective for helicopters), chosen by aircraft category.
+- **Data (planned):** `Profile.rigs`: `{ models: string[] (model keys, sorted), name?,
+  mappings: Record<modelKey, Mapping> }[]`. Type stays per controller in `Profile.controllers`.
+  Needs the four stick bindings to become optional (see Gaps). `controller_saved` adds the
+  other models in the rig, so the community defaults can learn "pedals with a radio" too.
+
+## Suggestions
+The game tells the player how their controller is usually set up, and offers to do it. The
+same suggestions feed the guided calibration (what each step proposes), the ? help ("Usual
+choice on your wheel: …"), the type templates among the best guesses, and the messages when a
+controller connects. They live in one table of data (planned: in core, next to
+`controllerInfo.ts`), never as branches in code, and every one can be refused.
+
+Suggestions use what we know, in this order:
+1. **What the controller has.** Before calibration: type, standard mapping, axis and button
+   counts. After the first sweep (done early for this reason): how many axes are centred, rest
+   at one end (levers, pedals, triggers), or jump between levels (switches), and how many hats.
+   A "flight stick" without a twist axis gets a different yaw suggestion than one with it.
+2. **The type** (radio, gamepad, flight stick, yoke, wheel, pedals).
+3. **What else is connected:** pedals next to a radio change what the pedals are for.
+4. **The aircraft:** flight mode and arm matter for drones, flaps and gear for airplanes,
+   collective and throttle hold for helicopters. Suggest those first, the rest on request.
+
+Wording here is for us; the game's text goes in the locales.
+
+### By what the controller has
+| When | Suggest |
+|---|---|
+| Two self-centring sticks (gamepad, or 4+ centred axes) | Sticks by stick mode, as a radio. "Your controller has two sticks: we set them up like a radio in Mode 2." |
+| A stick that rests at the bottom and stays (radio throttle) | Throttle on it. |
+| Throttle would be on a self-centring stick (gamepad) | Say it springs to half power. Offer the right trigger instead (rests at off), or nudge with the stick (planned). |
+| A third centred axis on a flight stick (twist) | Yaw on the twist. |
+| No axis left for yaw | Yaw on two buttons (shoulder buttons, paddles, two base buttons) or on the hat's left and right. |
+| Two axes resting at one end (pedals, triggers) and yaw not yet bound | Yaw on the pair, left one yaws left. |
+| Pedals that are one centred axis (rudder pedals) | Yaw. Toe brakes: wheel brakes (planned function) or flaps. |
+| A slider, knob or spare lever | Throttle if not bound, else flaps (airplanes) or collective (helicopters). |
+| An axis that jumps between 3 levels (radio switch) | Flight mode (drones and airplanes), flaps. |
+| An axis that jumps between 2 levels | Arm (a switch out of easy reach), gear, throttle hold. |
+| A hat | Change view or look around (planned), or flaps up and down (planned nudge). |
+| Buttons only left | Flight mode on one button with Press steps; reset and view on two more. |
+
+### By type
+The usual choice per function, shown in the ? help and proposed by the guided calibration.
+
+| Function | Radio | Gamepad | Flight stick | Yoke | Wheel |
+|---|---|---|---|---|---|
+| Throttle | the stick that stays (by mode) | left stick up/down, or right trigger | slider or throttle lever | quadrant lever | gas pedal |
+| Yaw | stick (by mode) | left stick left/right, or shoulder buttons | twist, else two base buttons | pedals, else the hat's left and right | clutch and brake as a pair (alone), else the paddles |
+| Pitch | stick (by mode) | right stick up/down | push and pull | push and pull | paddles or d-pad up/down |
+| Roll | stick (by mode) | right stick left/right | left and right | turn the yoke | turn the wheel |
+| Flight mode | 3-position switch | shoulder button, Press steps | base button, Press steps | panel switch | wheel button, Press steps |
+| Arm | 2-position switch out of easy reach | Start / Menu | base button away from the thumb | toggle switch | a button not hit while turning |
+| Flaps | 3-position switch or knob | d-pad up/down (planned nudge) | two base buttons (planned) | flap lever | two wheel buttons (planned); the brake pedal when yaw is elsewhere |
+| Gear | 2-position switch | a face button | base button | gear lever or switch | wheel button |
+| Collective | the throttle stick | left stick up/down | slider | spare lever | gas pedal |
+| Throttle hold | 2-position switch | shoulder button | base button | panel switch | wheel button |
+| Reset | momentary switch or button | Back / View | base button | yoke button | wheel button |
+| Change view | momentary button | top face button | hat | hat | d-pad |
+
+### With other controllers
+| Connected together | Suggest |
+|---|---|
+| Radio or gamepad + pedals | Yaw on the pedals; offer to clear yaw from the stick or keep both. Spare pedals (brake): flaps. Wheel pedals: clutch and gas as the yaw pair, brake for flaps. Save as a rig. |
+| Flight stick + separate throttle | Throttle (and flaps, collective) on the throttle unit; the stick's own slider freed. |
+| Yoke + pedals (+ quadrant) | Yaw on the pedals; throttle, flaps, collective on the quadrant's levers. |
+| Anything + keyboard or touch | Nothing to set up: they keep working alongside. |
+
+### When suggestions show
+- **On connect:** one short line with the main suggestion and a button to apply it ("Wheel and
+  pedals found. Fly with the wheel for roll, the gas for power, clutch and brake for yaw?
+  [Set it up] [Later]").
+- **When a companion connects:** "Pedals connected. Use them for yaw? [Yes] [No]", then offer
+  to save the rig.
+- **In the guided calibration:** each step names the usual choice ("Turn the wheel"), but
+  accepts whatever the player moves.
+- **In the ? help** of each function, for the controller's type.
+
 ## Live view: always two virtual sticks
 Whatever the controller (radio, gamepad, flight stick, yoke, wheel, pedals, or several of them
 together), the setup screens show the same live picture: two virtual sticks, laid out in the
@@ -259,9 +361,11 @@ Later changes: Settings > Controls (Controls, Setup and Raw tabs in the design):
 Assign/Reassign, Invert, Press steps, Clear; Copy from another controller; export and import
 (`ImportedController`); start again.
 
-Guided calibration today: only radios have a wizard (sticks only); aux functions are assigned
-one by one in `AuxControls.vue`. Gap: a guided calibration per type, and aux functions in the
-guided flow.
+Guided calibration is to be built for every type, not only radios. Today only radios have a
+wizard, and it covers the four sticks only; aux functions are assigned one by one in
+`AuxControls.vue`. To build: the guided calibration for gamepads, flight sticks, yokes, wheels
+and pedals, each step proposing the type's usual choice (see Suggestions), skippable functions
+the controller does not have, and the aux functions for the aircraft in the same flow.
 
 ## Telemetry
 `controller_seen` (key, id, ids, detected type, relay) and `controller_saved` (type, name,
@@ -278,9 +382,13 @@ In the code:
    one button per position, no up/down stepping.
 4. Split pairs of buttons do not ramp like keys and hats.
 5. No dead zone.
-6. Guided calibration only for radios, sticks only.
+6. Guided calibration is built only for radios, sticks only: build it for every type (see Setup
+   flow).
 7. No built-in profiles, type templates or community defaults; `PRODUCTS` only names models.
 8. A guessed setup is not looked up by browser and OS.
+9. No rigs: a setup belongs to one controller model only.
+10. No suggestions table; the usual choices exist only as placeholders in the design.
+11. Functions the suggestions need that do not exist yet: wheel brakes, look around (hat).
 
 In the design (`Controller.dc.html`), for the design work to settle:
 1. The live view draws each controller type (radio, gamepad, yoke, flight stick, wheel). Replace
@@ -304,3 +412,8 @@ In the design (`Controller.dc.html`), for the design work to settle:
 8. Dead zone per function (gamepads, sticks) in the Edit row.
 9. Guided calibration screens per type, including the first-connect flow above.
 10. The controller-only path through every screen.
+11. Rigs: the Save choice ("this controller, always" or "these controllers together"), the list
+    of rigs and setups that fit what is connected, and a function driven from two controllers.
+12. Suggestions: the on-connect line, the companion prompt ("Pedals connected. Use them for
+    yaw?"), and the usual choice in each guided step. The design's per-type hints and "Usual
+    choice" texts should follow the Suggestions tables here.
