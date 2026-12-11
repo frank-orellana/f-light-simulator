@@ -1,5 +1,15 @@
 /** Developer diagnostics, switched on with `?debug=1` in the URL. */
-export const debug = new URLSearchParams(location.search).get('debug') === '1';
+const params = new URLSearchParams(location.search);
+export const debug = params.get('debug') === '1';
+
+/**
+ * In debug mode, where the RC pilot stands instead of the map's spot: `&pilot=x,z` (metres in
+ * the map's frame), for test spots such as one inside a wood (docs/TREES.md, Step 1).
+ */
+export const debugPilot = (() => {
+  const at = params.get('pilot')?.split(',').map(Number);
+  return debug && at?.length === 2 && at.every(Number.isFinite) ? at as [number, number] : undefined;
+})();
 
 const STYLE = 'color:#6cf;font-weight:bold';
 

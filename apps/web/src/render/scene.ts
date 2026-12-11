@@ -15,7 +15,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { Vec3 } from '@f-light/core/math';
-import type { FieldMap } from '@f-light/core/map';
+import { heightAt, type FieldMap } from '@f-light/core/map';
 import type { AircraftState } from '@f-light/core/flightModel';
 import type { PartCallout, TrainingMarker } from '@f-light/core/training';
 import type { FovView, GraphicsSettings, RenderScale, SceneryDetail, Season } from '@f-light/core/settings';
@@ -29,7 +29,7 @@ import { buildCabin, type Cabin } from './cabin';
 import { moveParts, PROP_DISC, type MovingModel } from './movingParts';
 import { buildHeli, type HeliModel } from './heli';
 import { createTrainingVisuals } from './training';
-import { debug } from '../platform/debug';
+import { debug, debugPilot } from '../platform/debug';
 
 export { VIEWS, nextView, type View } from './cameras';
 
@@ -171,7 +171,8 @@ export function startRenderer(
     fieldMap = map;
     world.setMap(map);
     sun.place(map, season);
-    PILOT.set(...map.pilot);
+    if (debugPilot) PILOT.set(debugPilot[0], heightAt(map, debugPilot[0], debugPilot[1]) + 1.7, debugPilot[1]);
+    else PILOT.set(...map.pilot);
   }
 
   // Box-built airplane, rebuilt whenever the aircraft changes.
@@ -455,6 +456,7 @@ export function startRenderer(
       trainingCallout = callout;
     },
     setPilot(at) {
+      if (debugPilot) return; // a test spot stays put
       PILOT.set(at[0], at[1], at[2]);
     },
     screenPoint,
