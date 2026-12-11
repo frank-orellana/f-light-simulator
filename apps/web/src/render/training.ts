@@ -402,11 +402,14 @@ export function createTrainingVisuals(
       } else if (m.kind === 'orb' && oi < ORB_POOL) {
         const o = orbs[oi++];
         const r = m.radius ?? 1.5;
+        const pulse = 1 + 0.08 * Math.sin(time * 5);
         o.node.position.set(m.position[0], m.position[1], m.position[2]);
-        o.node.rotation.set(0, time * 1.4, 0);
-        o.node.scaling.set(r, r, r);
+        o.node.rotation.set(0, time * 1.8, 0);
+        o.node.scaling.set(r * pulse, r * pulse, r * pulse);
         o.sphere.material = stateMat(m.state);
-        o.halo.material = (m.progress ?? 0) > 0 ? passedMat : nextMat;
+        const haloScale = 0.9 + 0.35 * (m.progress ?? 0);
+        o.halo.scaling.set(haloScale, haloScale, haloScale);
+        o.halo.material = m.state === 'passed' ? passedMat : nextMat;
         o.node.setEnabled(true);
       }
     }

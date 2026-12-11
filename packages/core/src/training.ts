@@ -154,6 +154,27 @@ export type StepGoal =
       holdSeconds?: number;
     }
   | {
+      kind: 'pursuit';
+      /** Anchor-local waypoints [right, agl, forward] (m) forming a smooth spline path. */
+      waypoints: readonly Vec3[];
+      /** Whether the path closes into a continuous loop (default true). */
+      loop?: boolean;
+      /** Cruise speed of the orb along the path, m/s. */
+      baseSpeed: number;
+      /** Minimum speed when waiting for the pilot to catch up, m/s (default 0.72 * baseSpeed). */
+      minSpeed?: number;
+      /** Maximum speed when the pilot overtakes the orb, m/s (default 1.35 * baseSpeed). */
+      maxSpeed?: number;
+      /** Capture sphere radius around the orb, m. */
+      captureRadius: number;
+      /** Cumulative seconds inside captureRadius to finish this step. */
+      targetSeconds: number;
+      /** Score weight for this pursuit step. */
+      weight?: number;
+      /** Score breakdown label key (default 'pursuit'). */
+      labelKey?: string;
+    }
+  | {
       kind: 'all';
       goals: readonly StepGoal[];
       /** When true, sub-goals complete one after another instead of simultaneously. */
@@ -449,12 +470,48 @@ function gateCrossResult(
   return null;
 }
 
+/** Evaluates a uniform Catmull-Rom spline at normalized parameter t in [0, count) (looping or clamped). */
+function sampleSpline(pts: readonly Vec3[], loop: boolean, u: number): Vec3 {
+  const n = pts.length;
+  if (n === 0) return [0, 0, 0];
+  if (n === 1) return pts[0];
+  const segCount = loop ? n : n - 1;
+  const wrapped = loop ? ((u % segCount) + segCount) % segCount : Math.max(0, Math.min(segCount - 1e-6, u));
+  const i = Math.floor(wrapped);
+  const t = wrapped - i;
+  const idx = (k: number) => (loop ? ((k % n) + n) % n : Math.max(0, Math.min(n - 1, k)));
+  const p0 = pts[idx(i - 1)], p1 = pts[idx(i)], p2 = pts[idx(i + 1)], p3 = pts[idx(i + 2)];
+  const t2 = t * t, t3 = t2 * t;
+  const axis = (c: 0 | 1 | 2) => 0.5 * (
+    (2 * p1[c])
+    + (-p0[c] + p2[c]) * t
+    + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2
+    + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3
+  );
+  return [axis(0), axis(1), axis(2)];
+}
+
+/** Approximate chord length of a waypoint polyline/loop, m. */
+function pathLength(pts: readonly Vec3[], loop: boolean): number {
+  const n = pts.length;
+  if (n < 2) return 1;
+  const count = loop ? n : n - 1;
+  let total = 0;
+  for (let i = 0; i < count; i++) {
+    const a = pts[i], b = pts[(i + 1) % n];
+    total += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  }
+  return Math.max(1, total);
+}
+
 /** Per-node mutable runtime state for a StepGoal tree (reset on each step start / retry). */
 interface GoalRuntime {
   hold: number;
   gateIndex: number;
   gateStatus?: ('pending' | 'passed' | 'missed')[];
   gateFlash?: number[];
+  orbDist: number;
+  orbCaptured: number;
   seqIndex: number;
   turnAccum: number;
   lastHeading?: number;
@@ -467,6 +524,8 @@ function createGoalRuntime(goal: StepGoal): GoalRuntime {
   const rt: GoalRuntime = {
     hold: 0,
     gateIndex: 0,
+    orbDist: 0,
+    orbCaptured: 0,
     seqIndex: 0,
     turnAccum: 0,
     touchedDown: false,
@@ -711,6 +770,67 @@ function evaluateGoal(goal: StepGoal, rt: GoalRuntime, ctx: EvalContext, idPrefi
       return res;
     }
 
+    case 'pursuit': {
+      const loop = goal.loop ?? true;
+      const worldPts = goal.waypoints.map((w) => anchorToWorld(anchor, w, groundAt));
+      const totalLen = pathLength(worldPts, loop);
+      const segCount = Math.max(1, loop ? worldPts.length : worldPts.length - 1);
+      const distToU = (d: number) => (d / totalLen) * segCount;
+
+      const orbPos = sampleSpline(worldPts, loop, distToU(rt.orbDist));
+      const aheadPos = sampleSpline(worldPts, loop, distToU(rt.orbDist + 2));
+      const tx = aheadPos[0] - orbPos[0], ty = aheadPos[1] - orbPos[1], tz = aheadPos[2] - orbPos[2];
+      const tLen = Math.hypot(tx, ty, tz) || 1;
+      const nx = tx / tLen, ny = ty / tLen, nz = tz / tLen;
+
+      const dx = orbPos[0] - pos[0], dy = orbPos[1] - pos[1], dz = orbPos[2] - pos[2];
+      const dist = Math.hypot(dx, dy, dz);
+      const lead = dx * nx + dy * ny + dz * nz;
+      const inRange = !state.crashed && dist <= goal.captureRadius;
+      if (inRange) rt.orbCaptured = Math.min(goal.targetSeconds, rt.orbCaptured + dt);
+
+      // Adaptive rubber-banding: slow down if the pilot falls behind, pull ahead if overtaken.
+      const minSpeed = goal.minSpeed ?? goal.baseSpeed * 0.72;
+      const maxSpeed = goal.maxSpeed ?? goal.baseSpeed * 1.35;
+      let orbSpeed = goal.baseSpeed;
+      if (lead > goal.captureRadius * 1.3) orbSpeed = minSpeed;
+      else if (lead < goal.captureRadius * 0.25) orbSpeed = maxSpeed;
+      rt.orbDist += orbSpeed * dt;
+      if (loop) rt.orbDist = ((rt.orbDist % totalLen) + totalLen) % totalLen;
+      else rt.orbDist = Math.min(totalLen, rt.orbDist);
+
+      const progress = clamp01(rt.orbCaptured / Math.max(1e-6, goal.targetSeconds));
+      const remaining = Math.max(0, Math.ceil((goal.targetSeconds - rt.orbCaptured) * 10) / 10);
+      params.holdLeft = remaining.toFixed(1);
+
+      // Emit the 3D orb + a short preview ribbon trail along the upcoming curve.
+      markers.push({
+        id: `${idPrefix}-orb`,
+        kind: 'orb',
+        state: inRange ? 'passed' : 'active',
+        position: orbPos,
+        radius: Math.max(1.1, Math.min(3.2, goal.captureRadius * 0.14)),
+        progress,
+      });
+      const trailStep = Math.max(3, goal.baseSpeed * 0.45);
+      const trailPts: Vec3[] = [];
+      const trailStates: ('pending' | 'passed' | 'missed')[] = [];
+      for (let k = -1; k <= 5; k++) {
+        trailPts.push(sampleSpline(worldPts, loop, distToU(rt.orbDist + k * trailStep)));
+        if (k < 5) trailStates.push(inRange && k <= 0 ? 'passed' : 'pending');
+      }
+      markers.push({
+        id: `${idPrefix}-orb-trail`,
+        kind: 'path',
+        state: 'active',
+        position: orbPos,
+        points: trailPts,
+        pointsState: trailStates,
+      });
+
+      return { done: rt.orbCaptured >= goal.targetSeconds - 1e-6, progress };
+    }
+
     case 'all': {
       const children = rt.children!;
       if (goal.goals.length === 0) return { done: true, progress: 1 };
@@ -914,6 +1034,13 @@ export class TrainingRunner {
         earned: possible * (passed / total) * retryFactor,
         possible,
       });
+    } else if (step.goal.kind === 'pursuit') {
+      const possible = step.goal.weight ?? step.scoreWeight ?? 25;
+      items.push({
+        labelKey: step.goal.labelKey ?? step.scoreLabelKey ?? 'pursuit',
+        earned: skipped ? 0 : possible * retryFactor,
+        possible,
+      });
     } else {
       const possible = step.scoreWeight ?? 10;
       items.push({
@@ -947,6 +1074,8 @@ export class TrainingRunner {
         }
         if (step.goal.kind === 'gateSequence') {
           add(step.goal.labelKey ?? step.scoreLabelKey ?? 'rings', 0, step.goal.weight ?? step.scoreWeight ?? 10);
+        } else if (step.goal.kind === 'pursuit') {
+          add(step.goal.labelKey ?? step.scoreLabelKey ?? 'pursuit', 0, step.goal.weight ?? step.scoreWeight ?? 25);
         } else {
           add(step.scoreLabelKey ?? 'step', 0, step.scoreWeight ?? 10);
         }

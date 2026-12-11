@@ -458,3 +458,46 @@ test('path boxes, forgiving rings, lateral trackGuide and weighted 70% grading w
   assert.equal(snap.grade.score, 100);
   assert.equal(snap.grade.passed, true);
 });
+
+test('pursuit goal moves an orb along a spline with adaptive pacing and completes once captured long enough', () => {
+  const lesson: LessonDefinition = {
+    id: 'pursuit-test',
+    track: 'rcPlane',
+    recommendedView: 'ground',
+    spawn: { anchor: 'rcStrip', offset: [0, 30, 0], speed: 12 },
+    steps: [
+      {
+        id: 'follow',
+        promptKey: 'follow',
+        goal: {
+          kind: 'pursuit',
+          waypoints: [[0, 30, 0], [0, 30, 60], [-60, 30, 60], [-60, 30, 0]],
+          baseSpeed: 12,
+          captureRadius: 20,
+          targetSeconds: 1.0,
+          weight: 100,
+        },
+      },
+    ],
+  };
+
+  const runner = new TrainingRunner(lesson, map, flatGround);
+  runner.start();
+
+  // Start far behind -> orb slows down, progress stays 0, orb + ribbon trail markers emitted.
+  let snap = runner.update(0.2, makeState({ position: [0, 30, -100], onGround: false }), NEUTRAL);
+  const orb = snap.markers.find((m) => m.kind === 'orb');
+  const trail = snap.markers.find((m) => m.kind === 'path');
+  assert.ok(orb && trail);
+  assert.equal(orb.state, 'active');
+  assert.equal(snap.stepProgress, 0);
+
+  // Stay right on the orb's position for 1.0 s -> orb turns green ('passed') and step completes.
+  for (let i = 0; i < 12 && snap.phase === 'running'; i++) {
+    const curOrb = snap.markers.find((m) => m.kind === 'orb')!;
+    snap = runner.update(0.1, makeState({ position: [...curOrb.position], onGround: false }), NEUTRAL);
+  }
+  assert.equal(snap.phase, 'lesson_complete');
+  assert.equal(snap.grade.score, 100);
+  assert.equal(snap.grade.passed, true);
+});
