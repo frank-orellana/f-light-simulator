@@ -85,8 +85,6 @@ Known issues, to deal with later:
       to Low needlessly. Check the `performance` reports.
 - [ ] First-visit guess is High on every computer: weak laptops with sharp screens start slow
       until the step-down (20 s).
-- [ ] Blackview (PowerVR GE8320): the dev-server shader error is fixed (Vite no longer
-      pre-bundles Babylon); check it loads, and its frame rate on each preset.
 - [ ] Runway and taxiway paving: the 5 cm photo texture shimmers in the distance (mipmaps,
       or a coarser texture far away).
 - [ ] Boundary haze wall: check it up close on a phone and on a computer.
