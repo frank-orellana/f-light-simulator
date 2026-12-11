@@ -54,13 +54,13 @@ const QUALITY: Record<SceneryDetail, QualitySpec> = {
     gateTess: 52, zoneTess: 44,
     guidePoints: 32, guideTess: 12,
     orbSegs: 28, orbHaloTess: 48,
-    glowSize: 256, glowBlur: 24, glowIntensity: 1.35,
+    glowSize: 256, glowBlur: 20, glowIntensity: 0.65,
   },
   high: {
     gateTess: 72, zoneTess: 64,
     guidePoints: 48, guideTess: 16,
     orbSegs: 36, orbHaloTess: 64,
-    glowSize: 512, glowBlur: 48, glowIntensity: 1.5,
+    glowSize: 512, glowBlur: 36, glowIntensity: 0.78,
   },
 };
 
@@ -229,13 +229,13 @@ export function createTrainingVisuals(
     orbAuraPassed = makeAura('trainOrbAuraP', 0.34, 0.95, 0.56);
   }
 
-  // Neon tube materials: bright white-hot core + rich saturated neon edge.
-  const neonActive = neon('trainNeonActive', [1.0, 0.46, 0.08], [1.0, 0.94, 0.82]);
-  const neonNext = neon('trainNeonNext', [0.16, 0.72, 1.0], [0.8, 0.96, 1.0], 0.82);
-  const neonPassed = neon('trainNeonPassed', [0.14, 0.94, 0.46], [0.85, 1.0, 0.9]);
-  const neonWarn = neon('trainNeonWarn', [1.0, 0.18, 0.18], [1.0, 0.86, 0.86]);
-  const neonGuideActive = neon('trainNeonGuideA', [0.18, 0.84, 1.0], [0.9, 0.99, 1.0]);
-  const neonGuidePassed = neon('trainNeonGuideP', [0.16, 0.96, 0.52], [0.88, 1.0, 0.92]);
+  // Neon tube materials: tinted luminous core + rich saturated neon edge (avoids blowing out to white).
+  const neonActive = neon('trainNeonActive', [0.95, 0.34, 0.04], [1.0, 0.66, 0.24]);
+  const neonNext = neon('trainNeonNext', [0.08, 0.52, 0.98], [0.38, 0.82, 1.0], 0.82);
+  const neonPassed = neon('trainNeonPassed', [0.08, 0.82, 0.32], [0.38, 0.96, 0.56]);
+  const neonWarn = neon('trainNeonWarn', [0.95, 0.14, 0.14], [1.0, 0.44, 0.42]);
+  const neonGuideActive = neon('trainNeonGuideA', [0.08, 0.64, 0.98], [0.38, 0.88, 1.0]);
+  const neonGuidePassed = neon('trainNeonGuideP', [0.08, 0.86, 0.38], [0.4, 0.98, 0.6]);
 
   const activeMat = flat('trainActive', 1.0, 0.56, 0.18);
   const zoneActiveMat = flat('trainZoneActive', 1.0, 0.56, 0.18, 0.24, true);
@@ -263,7 +263,14 @@ export function createTrainingVisuals(
   const neonStateMat = (state: TrainingMarker['state']) =>
     state === 'passed' ? neonPassed : state === 'next' ? neonNext : state === 'warning' ? neonWarn : neonActive;
 
-  // Static neon-tube gates: one crisp high-tessellation torus tube per gate, glowing purely via GlowLayer.
+  // Semicircle path for ground-standing neon arch gates (zero geometry below ground = zero underground glow).
+  const archSteps = Math.max(20, Math.round(q.gateTess / 2));
+  const archPath = Array.from({ length: archSteps + 1 }, (_, k) => {
+    const a = (k / archSteps) * Math.PI;
+    return new Vector3(-Math.cos(a), Math.max(0.015, Math.sin(a)), 0);
+  });
+
+  // Static neon-tube gates: full ring for sky gates + standing arch for ground gates, glowing via GlowLayer.
   const gates = Array.from({ length: GATE_POOL }, (_, i) => {
     const node = new TransformNode(`trainGate${i}`, scene);
     node.parent = root;
@@ -273,8 +280,15 @@ export function createTrainingVisuals(
     ring.rotation.x = Math.PI / 2;
     ring.isPickable = false;
     ring.parent = node;
+
+    const arch = addGlow(MeshBuilder.CreateTube(`trainGateArch${i}`, {
+      path: archPath, radius: 0.022, tessellation: Math.max(10, q.guideTess),
+    }, scene));
+    arch.isPickable = false;
+    arch.parent = node;
+
     node.setEnabled(false);
-    return { node, ring };
+    return { node, ring, arch };
   });
 
   // Ground zones: translucent floor tint + crisp static neon-tube border.
@@ -353,11 +367,11 @@ export function createTrainingVisuals(
     return mesh;
   });
 
-  // Slim continuous neon-tube 3D guide line (radius 0.028 m ≈ inner tube diameter, 1 draw call per path).
+  // Slim continuous neon-tube 3D guide line (radius 0.014 m ≈ 2.8 cm diameter, 1 draw call per path).
   const guides = Array.from({ length: GUIDE_POOL }, (_, i) => {
     const scratchPath = Array.from({ length: q.guidePoints }, (_, k) => new Vector3(0, 0, k));
     const tube = addGlow(MeshBuilder.CreateTube(`trainGuideTube${i}`, {
-      path: scratchPath, radius: 0.028, tessellation: q.guideTess, updatable: true,
+      path: scratchPath, radius: 0.014, tessellation: q.guideTess, updatable: true,
     }, scene));
     tube.isPickable = false;
     tube.parent = root;
@@ -529,13 +543,18 @@ export function createTrainingVisuals(
     for (let i = 0; i < markers.length; i++) {
       const m = markers[i];
       if (m.kind === 'gate' && gi < GATE_POOL) {
-        // Static neon tube ring: no scale/position wobble; glow comes purely from GlowLayer bloom.
+        // Static neon tube: standing arch on the ground (no underground glow) or full ring in the sky.
         const g = gates[gi++];
         const r = m.radius ?? 5;
-        g.node.position.set(m.position[0], m.position[1], m.position[2]);
-        g.node.rotation.set(m.pitch ?? 0, m.heading ?? 0, 0);
+        const mat = neonStateMat(m.state);
+        const isArch = !!m.arch;
+        g.node.position.set(m.position[0], isArch ? (m.groundY ?? 0) : m.position[1], m.position[2]);
+        g.node.rotation.set(isArch ? 0 : (m.pitch ?? 0), m.heading ?? 0, 0);
         g.node.scaling.set(r, r, r);
-        g.ring.material = neonStateMat(m.state);
+        g.ring.setEnabled(!isArch);
+        g.arch.setEnabled(isArch);
+        g.ring.material = mat;
+        g.arch.material = mat;
         g.node.setEnabled(true);
       } else if (m.kind === 'zone' && zi < ZONE_POOL) {
         const z = zones[zi++];
@@ -605,7 +624,7 @@ export function createTrainingVisuals(
             gd.tube.setEnabled(false);
             continue;
           }
-          MeshBuilder.CreateTube('', { path: gd.scratchPath, radius: 0.028 * scale, instance: gd.tube });
+          MeshBuilder.CreateTube('', { path: gd.scratchPath, radius: 0.014 * scale, instance: gd.tube });
           gd.tube.refreshBoundingInfo();
           gd.lastSig = sig;
         }
