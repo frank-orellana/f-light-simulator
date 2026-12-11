@@ -255,3 +255,53 @@ test('resolveSpawnPose applies anchor heading, local offsets and airborne speed'
   assert.equal(spawn.heading, 0);
   assert.deepEqual(spawn.options, { agl: 90, speed: 38 });
 });
+
+test('overshoot fail restarts the step at its checkpoint, and step view/callout propagate to snapshot', () => {
+  const stopZone = { center: [0, 0, 95] as Vec3, shape: 'rect' as const, size: [12, 0, 30] as Vec3 };
+  const lesson: LessonDefinition = {
+    id: 'overshoot-test',
+    track: 'rcPlane',
+    recommendedView: 'ground',
+    spawn: { anchor: 'rcStrip' },
+    steps: [
+      {
+        id: 'rudder',
+        promptKey: 'rudder',
+        view: 'chase',
+        callout: 'rudder',
+        goal: { kind: 'control', control: 'yaw', absMin: 0.5 },
+      },
+      {
+        id: 'stop',
+        promptKey: 'stop',
+        checkpoint: { anchor: 'rcStrip', offset: [0, 0, 50] },
+        goal: { kind: 'zone', zone: stopZone, maxSpeed: 1, holdSeconds: 0.5 },
+        fail: [{ kind: 'overshoot', zone: stopZone, margin: 4, reasonKey: 'overshotBox' }],
+      },
+    ],
+  };
+
+  const runner = new TrainingRunner(lesson, map, flatGround);
+  runner.start();
+  let snap = runner.snapshot();
+  assert.equal(snap.view, 'chase');
+  assert.equal(snap.partCallout, 'rudder');
+
+  // Complete step 0 -> step 1 switches back to recommendedView ('ground') and clears callout.
+  runner.update(0.1, makeState(), { ...NEUTRAL, yaw: 0.7 });
+  snap = runner.update(STEP_COMPLETE_PAUSE + 0.1, makeState(), NEUTRAL);
+  assert.equal(snap.stepIndex, 1);
+  assert.equal(snap.view, 'ground');
+  assert.equal(snap.partCallout, null);
+
+  // Roll past far end of stopZone: rcStrip z=-40 + center 95 + halfLen 15 + margin 4 = +74.
+  snap = runner.update(0.1, makeState({ position: [0, 0, 76], velocity: [0, 0, 5] }), NEUTRAL);
+  assert.equal(snap.phase, 'failed');
+  assert.equal(snap.failKey, 'overshotBox');
+
+  // Auto-resets to step 1 checkpoint [0, 0, 10] after FAIL_RESET_DELAY.
+  snap = runner.update(FAIL_RESET_DELAY + 0.1, makeState({ position: [0, 0, 76] }), NEUTRAL);
+  assert.equal(snap.phase, 'running');
+  assert.equal(snap.attempts, 2);
+  assert.deepEqual(runner.currentCheckpoint().at, [0, 0, 10]);
+});

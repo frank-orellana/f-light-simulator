@@ -1,5 +1,8 @@
 // RC airplane training track (Cadet 140 / Kestrel 160) on the RC strip anchor.
-import type { LessonDefinition } from '../training.ts';
+import type { LessonDefinition, ZoneSpec } from '../training.ts';
+
+const TAXI_STOP_BOX: ZoneSpec = { center: [0, 0, 96], shape: 'rect', size: [14, 0, 38] };
+const LANDING_STRIP_ZONE: ZoneSpec = { center: [0, 0, 55], shape: 'rect', size: [14, 0, 145] };
 
 export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
   {
@@ -9,51 +12,75 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
     spawn: { anchor: 'rcStrip' },
     steps: [
       {
-        id: 'check-sticks',
-        promptKey: 'rcPlaneControls.checkSticks',
-        controlHint: { control: 'roll', direction: 1 },
+        id: 'meet-rudder',
+        promptKey: 'rcPlaneControls.meetRudder',
+        view: 'chase',
+        callout: 'rudder',
+        controlHint: { control: 'yaw', direction: 0 },
         hintAfter: 10,
-        goal: {
-          kind: 'all',
-          sequential: true,
-          goals: [
-            { kind: 'control', control: 'roll', absMin: 0.45 },
-            { kind: 'control', control: 'pitch', absMin: 0.45 },
-            { kind: 'control', control: 'yaw', absMin: 0.45 },
-          ],
-        },
+        goal: { kind: 'control', control: 'yaw', absMin: 0.45, holdSeconds: 0.35 },
+      },
+      {
+        id: 'meet-elevator',
+        promptKey: 'rcPlaneControls.meetElevator',
+        view: 'chase',
+        callout: 'elevator',
+        controlHint: { control: 'pitch', direction: 0 },
+        hintAfter: 10,
+        goal: { kind: 'control', control: 'pitch', absMin: 0.45, holdSeconds: 0.35 },
+      },
+      {
+        id: 'meet-ailerons',
+        promptKey: 'rcPlaneControls.meetAilerons',
+        view: 'chase',
+        callout: 'ailerons',
+        controlHint: { control: 'roll', direction: 0 },
+        hintAfter: 10,
+        goal: { kind: 'control', control: 'roll', absMin: 0.45, holdSeconds: 0.35 },
       },
       {
         id: 'taxi-gates',
         promptKey: 'rcPlaneControls.taxiGates',
+        view: 'ground',
         controlHint: { control: 'throttle', direction: 1 },
         hintAfter: 15,
+        checkpoint: { anchor: 'rcStrip' },
         markers: [
           {
             kind: 'path',
-            points: [[0, 0, 5], [0, 0, 20], [0, 0, 35], [0, 0, 50], [0, 0, 65]],
+            points: [[0, 0, 5], [0, 0, 20], [0, 0, 35], [0, 0, 50], [0, 0, 62]],
           },
         ],
         goal: {
           kind: 'gateSequence',
           gates: [
             { at: [0, 1.8, 25], radius: 6 },
-            { at: [0, 1.8, 65], radius: 6 },
+            { at: [0, 1.8, 60], radius: 6 },
           ],
         },
+        fail: [
+          { kind: 'offGround', reasonKey: 'leftGround' },
+          { kind: 'overshoot', zone: TAXI_STOP_BOX, margin: 8, reasonKey: 'overshotBox' },
+        ],
       },
       {
         id: 'stop-in-box',
         promptKey: 'rcPlaneControls.stopInBox',
+        view: 'ground',
         controlHint: { control: 'throttle', direction: -1 },
         hintAfter: 12,
+        checkpoint: { anchor: 'rcStrip', offset: [0, 0, 50] },
         goal: {
           kind: 'zone',
-          zone: { center: [0, 0, 98], shape: 'rect', size: [12, 0, 34] },
+          zone: TAXI_STOP_BOX,
           onGround: true,
           maxSpeed: 1.5,
           holdSeconds: 0.8,
         },
+        fail: [
+          { kind: 'overshoot', zone: TAXI_STOP_BOX, margin: 5, reasonKey: 'overshotBox' },
+          { kind: 'offGround', reasonKey: 'leftGround' },
+        ],
       },
     ],
   },
@@ -185,12 +212,15 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         checkpoint: { anchor: 'rcStrip', offset: [0, 10, -45], speed: 12 },
         goal: {
           kind: 'landing',
-          zone: { center: [0, 0, 55], shape: 'rect', size: [14, 0, 145] },
+          zone: LANDING_STRIP_ZONE,
           maxSinkRate: 4,
           stopSpeed: 2,
           maxThrottle: 0.2,
           holdSeconds: 0.6,
         },
+        fail: [
+          { kind: 'overshoot', zone: LANDING_STRIP_ZONE, margin: 15, reasonKey: 'overshotRunway' },
+        ],
       },
     ],
   },

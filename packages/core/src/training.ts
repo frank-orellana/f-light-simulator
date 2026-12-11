@@ -15,6 +15,10 @@ export const STEP_COMPLETE_PAUSE = 1.1;
 export const FAIL_RESET_DELAY = 2.2;
 
 export type ControlHintName = 'roll' | 'pitch' | 'yaw' | 'throttle' | 'collective' | 'flaps' | 'arm';
+/** Aircraft part to highlight with a 3D world-space arrow on the model itself. */
+export type PartCallout = 'rudder' | 'elevator' | 'ailerons' | 'throttle';
+/** Preferred camera view for a step on flat screens (WebXR always stays in ground or cockpit). */
+export type StepView = 'ground' | 'cockpit' | 'chase';
 
 export interface ControlHint {
   control: ControlHintName;
@@ -155,7 +159,8 @@ export type StepGoal =
 export type StepFail =
   | { kind: 'maxDistance'; radius: number; reasonKey?: string }
   | { kind: 'offGround'; reasonKey?: string }
-  | { kind: 'onGround'; reasonKey?: string };
+  | { kind: 'onGround'; reasonKey?: string }
+  | { kind: 'overshoot'; zone: ZoneSpec; margin?: number; reasonKey?: string };
 
 export interface StepPathMarker {
   kind: 'path';
@@ -169,6 +174,10 @@ export interface LessonStep {
   id: string;
   /** Locale key under `training.steps.<lessonId>.<stepId>` (or explicit key). */
   promptKey: string;
+  /** Optional per-step camera view override on flat screens (e.g. 'chase' to inspect surfaces). */
+  view?: StepView;
+  /** Optional 3D arrow pointing directly at a moving surface or prop on the aircraft. */
+  callout?: PartCallout;
   controlHint?: ControlHint;
   /** Seconds on this step without completing before showing its hint. */
   hintAfter?: number;
@@ -221,6 +230,8 @@ export interface TrainingSnapshot {
   hintKey: string | null;
   promptParams: Record<string, number | string>;
   stepProgress: number;
+  view: StepView;
+  partCallout: PartCallout | null;
   controlHint: ControlHint | null;
   warningKey: string | null;
   failKey: string | null;
@@ -294,22 +305,22 @@ function insideZone(
   zone: ZoneSpec,
   anchor: MapAnchor,
   groundAt: (x: number, z: number) => number,
-): { inside: boolean; worldCenter: Vec3; heading: number } {
+): { inside: boolean; worldCenter: Vec3; heading: number; localRight: number; localForward: number } {
   const worldCenter = anchorToWorld(anchor, zone.center, groundAt);
   const heading = wrapAngle(anchor.heading + (zone.headingOffset ?? 0));
   const dx = pos[0] - worldCenter[0];
   const dz = pos[2] - worldCenter[2];
-  if (zone.shape === 'circle') {
-    const r = zone.size[0];
-    return { inside: dx * dx + dz * dz <= r * r, worldCenter, heading };
-  }
   const cos = Math.cos(heading);
   const sin = Math.sin(heading);
   // Transform world delta into zone's local [right, forward] frame.
   const localRight = dx * cos - dz * sin;
   const localForward = dx * sin + dz * cos;
+  if (zone.shape === 'circle') {
+    const r = zone.size[0];
+    return { inside: dx * dx + dz * dz <= r * r, worldCenter, heading, localRight, localForward };
+  }
   const inside = Math.abs(localRight) <= zone.size[0] / 2 && Math.abs(localForward) <= zone.size[2] / 2;
-  return { inside, worldCenter, heading };
+  return { inside, worldCenter, heading, localRight, localForward };
 }
 
 /**
@@ -780,28 +791,36 @@ export class TrainingRunner {
     // Hard fail on crash.
     if (state.crashed) {
       this.triggerFail('crashed');
-      this.lastSnapshot = this.buildSnapshot(0, [], {}, null);
+      this.lastSnapshot = this.buildSnapshot(0, this.lastSnapshot.markers, {}, null);
       return this.lastSnapshot;
     }
 
-    // Soft step fail checks (e.g. straying outside lesson area).
+    // Soft step fail checks (e.g. straying outside lesson area, overshooting a stop box).
     if (step.fail) {
       for (const f of step.fail) {
         if (f.kind === 'maxDistance') {
           const d = Math.hypot(state.position[0] - anchor.position[0], state.position[2] - anchor.position[2]);
           if (d > f.radius) {
             this.triggerFail(f.reasonKey ?? 'outOfArea');
-            this.lastSnapshot = this.buildSnapshot(0, [], {}, null);
+            this.lastSnapshot = this.buildSnapshot(0, this.lastSnapshot.markers, {}, null);
             return this.lastSnapshot;
           }
         } else if (f.kind === 'offGround' && !state.onGround) {
           this.triggerFail(f.reasonKey ?? 'leftGround');
-          this.lastSnapshot = this.buildSnapshot(0, [], {}, null);
+          this.lastSnapshot = this.buildSnapshot(0, this.lastSnapshot.markers, {}, null);
           return this.lastSnapshot;
         } else if (f.kind === 'onGround' && state.onGround) {
           this.triggerFail(f.reasonKey ?? 'touchedGround');
-          this.lastSnapshot = this.buildSnapshot(0, [], {}, null);
+          this.lastSnapshot = this.buildSnapshot(0, this.lastSnapshot.markers, {}, null);
           return this.lastSnapshot;
+        } else if (f.kind === 'overshoot') {
+          const { localForward } = insideZone(state.position, f.zone, anchor, this.groundAt);
+          const halfLength = f.zone.shape === 'circle' ? f.zone.size[0] : f.zone.size[2] / 2;
+          if (localForward > halfLength + (f.margin ?? 4)) {
+            this.triggerFail(f.reasonKey ?? 'overshotBox');
+            this.lastSnapshot = this.buildSnapshot(0, this.lastSnapshot.markers, {}, null);
+            return this.lastSnapshot;
+          }
         }
       }
     }
@@ -887,6 +906,8 @@ export class TrainingRunner {
       hintKey: showHint ? `${step.promptKey}.hint` : null,
       promptParams,
       stepProgress,
+      view: step.view ?? this.lesson.recommendedView,
+      partCallout: this.phase === 'running' ? (step.callout ?? null) : null,
       controlHint: step.controlHint ?? null,
       warningKey,
       failKey: this.failKey,
