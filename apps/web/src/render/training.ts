@@ -172,12 +172,13 @@ export function createTrainingVisuals(
     rim: [number, number, number],
     core: [number, number, number],
     alpha = 1,
+    intensity = 1,
   ) => {
     const m = new StandardMaterial(name, scene);
     m.disableLighting = true;
     m.diffuseColor = Color3.Black();
     m.specularColor = Color3.Black();
-    m.emissiveColor = Color3.White();
+    m.emissiveColor = new Color3(intensity, intensity, intensity);
     const fp = new FresnelParameters();
     fp.isEnabled = true;
     fp.bias = 0.08;
@@ -236,6 +237,10 @@ export function createTrainingVisuals(
   const neonWarn = neon('trainNeonWarn', [0.95, 0.14, 0.14], [1.0, 0.44, 0.42]);
   const neonGuideActive = neon('trainNeonGuideA', [0.08, 0.64, 0.98], [0.38, 0.88, 1.0]);
   const neonGuidePassed = neon('trainNeonGuideP', [0.08, 0.86, 0.38], [0.4, 0.98, 0.6]);
+  // Dedicated orb neon materials: lowered emissive intensity compensates for filled-sphere bloom area
+  // so the orb glows vivid amber/emerald without blowing out to white inside GlowLayer.
+  const orbNeonActive = neon('trainOrbNeonA', [1.0, 0.36, 0.04], [0.95, 0.56, 0.14], 0.92, 0.62);
+  const orbNeonPassed = neon('trainOrbNeonP', [0.08, 0.88, 0.38], [0.24, 0.94, 0.52], 0.92, 0.62);
 
   const activeMat = flat('trainActive', 1.0, 0.56, 0.18);
   const zoneActiveMat = flat('trainZoneActive', 1.0, 0.56, 0.18, 0.24, true);
@@ -254,6 +259,7 @@ export function createTrainingVisuals(
 
   const materials: Material[] = [
     neonActive, neonNext, neonPassed, neonWarn, neonGuideActive, neonGuidePassed,
+    orbNeonActive, orbNeonPassed,
     activeMat, zoneActiveMat, zoneNextMat, zonePassedMat,
     volumeActiveMat, volumeNextMat, volumePassedMat, pathMat, partGlowMat,
     ...(orbAuraActive ? [orbAuraActive] : []),
@@ -636,7 +642,7 @@ export function createTrainingVisuals(
         const passed = m.state === 'passed';
         o.node.position.set(m.position[0], m.position[1], m.position[2]);
         o.node.scaling.set(r, r, r);
-        o.sphere.material = passed ? neonPassed : neonActive;
+        o.sphere.material = passed ? orbNeonPassed : orbNeonActive;
         const haloScale = 0.92 + 0.32 * (m.progress ?? 0);
         o.halo.rotation.y = time * 1.4;
         o.halo.scaling.set(haloScale, haloScale, haloScale);
