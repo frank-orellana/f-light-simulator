@@ -63,6 +63,14 @@ export interface MovingParts {
 export const movingParts = (): MovingParts =>
   ({ aileronLeft: 0, aileronRight: 0, elevator: 0, rudder: 0, flap: 0, prop: 0 });
 
+/** Optional airborne spawn parameters for FlightModel.reset. */
+export interface SpawnOptions {
+  /** Height above ground at `at` (m). Absent or <= 0: parked on the ground. */
+  agl?: number;
+  /** Initial forward airspeed along `heading` (m/s) when airborne. */
+  speed?: number;
+}
+
 /**
  * The rest of the game only knows this interface, so other models (JSBSim, helicopters,
  * drones) can sit beside the component airplane. See docs/FLIGHT_MODEL.md.
@@ -71,8 +79,11 @@ export interface FlightModel {
   readonly state: AircraftState;
   /** How much it helps the pilot (assist.ts), for the models that can; the session sets it. */
   assist?: AssistLevel;
-  /** On the ground at `at` (ground level), nose towards `heading` (rad, 0 = +z). */
-  reset(at: Vec3, heading?: number): void;
+  /**
+   * On the ground at `at` (ground level), nose towards `heading` (rad, 0 = +z).
+   * When `spawn.agl > 0`, starts airborne at that height above `at` moving forward at `spawn.speed`.
+   */
+  reset(at: Vec3, heading?: number, spawn?: SpawnOptions): void;
   step(controls: Controls, dt: number, world: World): void;
 }
 
@@ -92,5 +103,15 @@ export const parkedState = (at: Vec3, heading: number, height: number): Aircraft
   orientation: fromAxisAngle([0, 1, 0], heading),
   rates: [0, 0, 0],
   onGround: true,
+  crashed: false,
+});
+
+/** Level in flight `agl` metres above `at`, facing `heading` at forward `speed` (m/s). */
+export const airborneState = (at: Vec3, heading: number, agl: number, speed = 0): AircraftState => ({
+  position: [at[0], at[1] + agl, at[2]],
+  velocity: [Math.sin(heading) * speed, 0, Math.cos(heading) * speed],
+  orientation: fromAxisAngle([0, 1, 0], heading),
+  rates: [0, 0, 0],
+  onGround: false,
   crashed: false,
 });

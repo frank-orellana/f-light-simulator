@@ -7,7 +7,7 @@ import {
 import {
   contactForces, contactResult, suspension, tricycleContacts, type Contact, type Suspension,
 } from './contacts.ts';
-import { movingParts, parkedState, type AircraftState, type FlightModel } from './flightModel.ts';
+import { airborneState, movingParts, parkedState, type AircraftState, type FlightModel, type SpawnOptions } from './flightModel.ts';
 import { FULL_THROWS, shapeStick, type Controls, type StickRates } from './input.ts';
 import {
   addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3,
@@ -235,9 +235,19 @@ export class ComponentAirplane implements FlightModel {
     return { ...parkedState(at, heading, this.restHeight()), power: this.power.state, parts: movingParts() };
   }
 
-  reset(at: Vec3, heading = 0) {
-    this.state = this.parked(at, heading);
+  reset(at: Vec3, heading = 0, spawn?: SpawnOptions) {
     this.stabiliser.reset();
+    if (spawn?.agl && spawn.agl > 0) {
+      const speed = spawn.speed ?? 0;
+      this.power.reset();
+      if (speed > 0) {
+        // Warm-start the propeller to cruise spin so airborne lessons do not start with prop braking.
+        for (let i = 0; i < 60; i++) this.power.step(0.55, speed, 1.225, 1 / 240);
+      }
+      this.state = { ...airborneState(at, heading, spawn.agl, speed), power: this.power.state, parts: movingParts() };
+      return;
+    }
+    this.state = this.parked(at, heading);
   }
 
   /** The share of a panel's width inside the prop's slipstream (a cylinder behind the prop). */

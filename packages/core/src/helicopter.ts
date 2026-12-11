@@ -13,7 +13,7 @@
 // x, a yaw right positive about y (clockwise seen from above), a roll right negative about z.
 import type { AssistLevel } from './assist.ts';
 import { contactForces, contactResult, suspension, type Contact, type Suspension } from './contacts.ts';
-import { movingParts, parkedState, type AircraftState, type FlightModel, type RotorState } from './flightModel.ts';
+import { airborneState, movingParts, parkedState, type AircraftState, type FlightModel, type RotorState, type SpawnOptions } from './flightModel.ts';
 import { FULL_THROWS, shapeStick, type Controls, type StickRates } from './input.ts';
 import { addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
 import { EMPTY_CELL, FULL_CELL, type BatterySpec, type PowerState } from './propulsion.ts';
@@ -422,7 +422,17 @@ export class Helicopter implements FlightModel {
     return { ...parkedState(at, heading, rest), power: this.power, rotor: this.rotor, parts };
   }
 
-  reset(at: Vec3, heading = 0) { this.state = this.parked(at, heading); }
+  reset(at: Vec3, heading = 0, spawn?: SpawnOptions) {
+    const base = this.parked(at, heading);
+    if (spawn?.agl && spawn.agl > 0) {
+      this.state = {
+        ...airborneState(at, heading, spawn.agl, spawn.speed ?? 0),
+        power: base.power, rotor: base.rotor, parts: base.parts,
+      };
+      return;
+    }
+    this.state = base;
+  }
 
   /** Where the collective lever (0..1) holds a hover at sea level, in the current assist level. */
   get hoverLever() {

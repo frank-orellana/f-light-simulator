@@ -8,7 +8,7 @@
 // a pitch up is negative about x, a yaw right positive about y, a roll right negative about z.
 import type { AssistLevel } from './assist.ts';
 import { contactForces, contactResult, suspension, type Contact, type Suspension } from './contacts.ts';
-import { parkedState, type AircraftState, type FlightModel } from './flightModel.ts';
+import { airborneState, parkedState, type AircraftState, type FlightModel, type SpawnOptions } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import { addScaled, crossInto, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
 import { ElectricPower, type BatterySpec, type MotorSpec, type PowerState, type PropSpec } from './propulsion.ts';
@@ -145,7 +145,16 @@ export class Quadcopter implements FlightModel {
     return { ...parkedState(at, heading, this.restHeight()), power: this.power };
   }
 
-  reset(at: Vec3, heading = 0) { this.state = this.parked(at, heading); }
+  reset(at: Vec3, heading = 0, spawn?: SpawnOptions) {
+    this.state = this.parked(at, heading);
+    if (spawn?.agl && spawn.agl > 0) {
+      this.armed = true;
+      for (const m of this.motors) {
+        for (let i = 0; i < 30; i++) m.step(this.hoverOutput, 0, 1.225, 1 / 240);
+      }
+      this.state = { ...airborneState(at, heading, spawn.agl, spawn.speed ?? 0), power: this.power };
+    }
+  }
 
   /** The motor outputs, 0..1, as the flight controller set them last step. */
   get motorOutputs(): readonly number[] { return this.outputs; }

@@ -1,7 +1,7 @@
 // The rules of a flight, for one local pilot: the clock, the field, and the automatic resets
 // after a crash or too long outside the perimeter. No DOM or renderer: every UI (web, in-world
 // VR, a native client) shows `status` and calls `update` and `reset`.
-import type { FlightModel } from './flightModel.ts';
+import type { FlightModel, SpawnOptions } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import { rotate, type Vec3 } from './math.ts';
 import { distanceFromStart, flyingArea, insideField, waterAt, type FieldMap, type Tree } from './map.ts';
@@ -104,9 +104,15 @@ export class FlightSession {
 
   /** Back on the runway, countdowns cleared. */
   reset() {
+    this.resetTo(this.start(), this.map.startHeading);
+  }
+
+  /** Places the aircraft at a specific ground point (plus optional airborne SpawnOptions), clearing countdowns. */
+  resetTo(at: Vec3, heading = 0, spawn?: SpawnOptions) {
     this.crashLeft = undefined;
     this.outsideLeft = undefined;
-    this.aircraft.reset(this.start(), this.map.startHeading);
+    const grounded: Vec3 = [at[0], this.sim.world.heightAt(at[0], at[2]), at[2]];
+    this.aircraft.reset(grounded, heading, spawn);
     this.onReset();
     this.refresh();
   }

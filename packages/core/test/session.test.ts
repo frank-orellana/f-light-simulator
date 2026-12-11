@@ -1,9 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AircraftState, FlightModel } from '../src/flightModel.ts';
-import { fromAxisAngle, type Vec3 } from '../src/math.ts';
-import { NEUTRAL } from '../src/input.ts';
+import { CADET, WHOOP } from '../src/aircraft.ts';
+import { ComponentAirplane } from '../src/airplane.ts';
 import type { AssistLevel } from '../src/assist.ts';
+import type { AircraftState, FlightModel } from '../src/flightModel.ts';
+import { Helicopter } from '../src/helicopter.ts';
+import { SPORT_450 } from '../src/helicopters.ts';
+import { NEUTRAL } from '../src/input.ts';
+import { anchorToWorld, mapAnchor } from '../src/map.ts';
+import { fromAxisAngle, type Vec3 } from '../src/math.ts';
+import { Quadcopter } from '../src/quadcopter.ts';
 import { TOWN_AIRFIELD as map } from '../src/town.ts';
 import { CRASH_RESET, FlightSession, OUT_OF_SIGHT_RESET, OUTSIDE_RESET } from '../src/session.ts';
 
@@ -145,4 +151,47 @@ test('the assist level: the menu choice holds until the flight mode switch is mo
   at(1);
   assert.equal(model.assist, 'trainer');
   assert.equal(session.status.assistBySwitch, false);
+});
+
+test('mapAnchor and anchorToWorld resolve named airfield spots and local offsets', () => {
+  const runway = mapAnchor(map, 'mainRunway');
+  assert.deepEqual(runway.position, [70, 0, -300]);
+  assert.equal(runway.heading, 0);
+
+  const fallback = mapAnchor(map, 'unknown');
+  assert.deepEqual(fallback.position, map.start);
+
+  const rotated = { position: [10, 0, 20] as Vec3, heading: Math.PI / 2 }; // facing +x
+  const pt = anchorToWorld(rotated, [5, 12, 30], () => 2);
+  assert.ok(Math.abs(pt[0] - 40) < 1e-6); // forward 30 along +x
+  assert.ok(Math.abs(pt[1] - 14) < 1e-6); // ground 2 + agl 12
+  assert.ok(Math.abs(pt[2] - 15) < 1e-6); // right 5 is -z when facing +x
+});
+
+test('airborne SpawnOptions starts airplanes, quads and helicopters in flight at height and speed', () => {
+  const heading = Math.PI / 2; // facing +x
+  const plane = new ComponentAirplane(CADET);
+  plane.reset([0, 0, 0], heading, { agl: 30, speed: 14 });
+  assert.equal(plane.state.onGround, false);
+  assert.equal(plane.state.position[1], 30);
+  assert.ok(Math.abs(plane.state.velocity[0] - 14) < 1e-6);
+  assert.ok((plane.state.power?.rpm ?? 0) > 1000);
+
+  const quad = new Quadcopter(WHOOP);
+  quad.reset([0, 0, 0], 0, { agl: 15, speed: 5 });
+  assert.equal(quad.state.onGround, false);
+  assert.equal(quad.state.position[1], 15);
+  assert.ok(Math.abs(quad.state.velocity[2] - 5) < 1e-6);
+
+  const heli = new Helicopter(SPORT_450);
+  heli.reset([0, 0, 0], 0, { agl: 10, speed: 6 });
+  assert.equal(heli.state.onGround, false);
+  assert.equal(heli.state.position[1], 10);
+  assert.ok(Math.abs(heli.state.velocity[2] - 6) < 1e-6);
+  assert.ok((heli.state.rotor?.rpm ?? 0) > 0.9);
+
+  const session = new FlightSession(map, plane);
+  session.resetTo([70, 0, -300], 0, { agl: 25, speed: 12 });
+  assert.equal(plane.state.onGround, false);
+  assert.ok(Math.abs(plane.state.position[1] - 25.05) < 1e-6); // runway top 0.05 + 25 agl
 });

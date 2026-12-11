@@ -24,6 +24,13 @@ export const TOWN_AIRFIELD: FieldMap = {
   start: [0, 0, -40],
   startHeading: 0,
   pilot: [-12, 1.7, -30],
+  anchors: {
+    rcStrip: { position: [0, 0, -40], heading: 0, pilot: [-12, 1.7, -30] },
+    rcPad: { position: [0, 0, -10], heading: 0, pilot: [-12, 1.7, -30] },
+    mainRunway: { position: [70, 0, -300], heading: 0 },
+    apron: { position: [100, 0, -15], heading: 0 },
+    roof: { position: [-42, 6, -20], heading: 0, pilot: [-12, 1.7, -30] },
+  },
   hills: HILLS,
   trees: scatterTrees(7, HILLS.from, [
     { x: 0, z: 0, halfX: 30, halfZ: 160 }, // the small strip

@@ -82,6 +82,16 @@ export interface GroundImage { file: string; half: number; pixels: number; centr
  */
 export interface WaterGrid { cell: number; reach: number; rows: number[][] }
 
+/** A named reference spot on an airfield (runway threshold, RC strip, apron, pad, roof). */
+export interface MapAnchor {
+  /** World x, y, z (m). */
+  position: Vec3;
+  /** Direction the anchor faces, rad: 0 is +z (north), positive turns towards +x. */
+  heading: number;
+  /** Optional RC pilot eye position for Ground view when using this anchor. */
+  pilot?: Vec3;
+}
+
 export interface FieldMap {
   id: string;
   /** Where the map's origin is on Earth, for real places: x east, z north, y up from there. */
@@ -99,6 +109,8 @@ export interface FieldMap {
   startHeading: number;
   /** The RC pilot's eyes, for the ground view. */
   pilot: Vec3;
+  /** Named spots on the airfield used by training lessons, races and missions. */
+  anchors?: Record<string, MapAnchor>;
   /** Hills begin this far from the centre (in the square's own measure), rise over ramp. */
   hills: { from: number; ramp: number; height: number };
   trees: Tree[];
@@ -254,6 +266,29 @@ export function localToGeo(origin: GeoPoint, x: number, z: number): [number, num
 /** Horizontal distance from the start, in metres. */
 export const distanceFromStart = (map: FieldMap, position: Vec3) =>
   Math.hypot(position[0] - map.start[0], position[2] - map.start[2]);
+
+/** A named anchor on the map, falling back to the map's default start spot. */
+export function mapAnchor(map: FieldMap, name?: string): MapAnchor {
+  if (name && map.anchors?.[name]) return map.anchors[name];
+  return { position: map.start, heading: map.startHeading, pilot: map.pilot };
+}
+
+/**
+ * Converts an anchor-local offset [right, agl, forward] (m) to world coordinates.
+ * When `groundAt` is supplied, `y` is measured above the surface at (x, z); otherwise above anchor.position[1].
+ */
+export function anchorToWorld(
+  anchor: MapAnchor,
+  offset: Vec3 = [0, 0, 0],
+  groundAt?: (x: number, z: number) => number,
+): Vec3 {
+  const cos = Math.cos(anchor.heading);
+  const sin = Math.sin(anchor.heading);
+  const x = anchor.position[0] + offset[0] * cos + offset[2] * sin;
+  const z = anchor.position[2] - offset[0] * sin + offset[2] * cos;
+  const baseY = groundAt ? groundAt(x, z) : anchor.position[1];
+  return [x, baseY + offset[1], z];
+}
 
 /** A rectangle kept free of trees, turned by heading like a structure. */
 export interface Clearing { x: number; z: number; halfX: number; halfZ: number; heading?: number }
