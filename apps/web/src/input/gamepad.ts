@@ -4,7 +4,7 @@
 // the calibration and the raw channels are about.
 import { computed, ref, shallowRef, type Ref } from 'vue';
 import { controllerKey, describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
-import { combineInputs, DigitalSticks, readControls, readRaw, type Controls, type SwitchSteps } from '@f-light/core/input';
+import { combineInputs, DigitalSticks, readControls, readRaw, ThrottleArbiter, type Controls, type SwitchSteps } from '@f-light/core/input';
 import { mappingInMode, type Profile } from '@f-light/core/profile';
 import { track } from '../platform/telemetry';
 import { defaultControllerName } from '../ui/controllerName';
@@ -68,6 +68,8 @@ export function useGamepad(profile: Ref<Profile>) {
   }
 
   const readings: Controls[] = [];
+  const throttles: [string, number][] = [];
+  const throttleArbiter = new ThrottleArbiter();
   /** Each controller's stepping switches (buttons), by Gamepad.index. */
   const steps = new Map<number, SwitchSteps>();
   /** Each controller's d-pad (hat) sticks, ramping like the keys, by Gamepad.index. */
@@ -79,6 +81,7 @@ export function useGamepad(profile: Ref<Profile>) {
       detect(gamepads);
       for (const index of steps.keys()) if (!gamepads.some((g) => g.index === index)) { steps.delete(index); ramps.delete(index); }
       readings.length = 0;
+      throttles.length = 0;
       let shown: number[] = [];
       for (const g of gamepads) {
         const p = pads.value.find((q) => q.index === g.index);
@@ -93,13 +96,22 @@ export function useGamepad(profile: Ref<Profile>) {
         // Only d-pad directions ramp; sticks, wheels and pedals read as they are.
         for (const axis of ['roll', 'pitch', 'yaw'] as const) if (m[axis]?.hat) c[axis] = ramp.read(axis, c[axis], dt);
         readings.push(c);
+        if (m.throttle) throttles.push([`pad-${g.index}`, c.throttle]);
       }
       raw.value = shown; // the selected controller's, also shown while calibrating
-      return readings.length ? combineInputs(readings) : null;
+      if (!readings.length) {
+        throttleArbiter.read([]);
+        return null;
+      }
+      const combined = combineInputs(readings);
+      return { ...combined, throttle: throttleArbiter.read(throttles) };
     },
   };
 
-  const select = (index: number) => { selected.value = index; };
+  const select = (index: number) => {
+    selected.value = index;
+    throttleArbiter.claim(`pad-${index}`);
+  };
 
   return { pad, pads: list, select, active, config, mapping, name, source };
 }

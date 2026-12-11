@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   auxOf, bindingInputs, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
-  toStick, type Binding, type Controls, type SwitchSteps,
+  ThrottleArbiter, toStick, type Binding, type Controls, type SwitchSteps,
 } from '../src/input.ts';
 import { controllerFromText, mappingInMode, migrateProfile, withDeadZones } from '../src/profile.ts';
 
@@ -292,4 +292,24 @@ test('mirrorHalf: a stick moved one way from the middle reads both ways; a trigg
   assert.deepEqual(mirrorHalf(trigger), trigger);
   const hat = { channel: 9, rest: 3.29, min: -1, max: 1, sign: 1 as const, hat: 'x' as const };
   assert.deepEqual(mirrorHalf(hat), hat);
+});
+
+test('ThrottleArbiter: last-moved throttle wins, ignoring idle controllers and small jitter', () => {
+  const arbiter = new ThrottleArbiter();
+  // Two controllers plugged in: pocket parked at 0.35, HOTAS at 0.50 -> falls back to max before anyone moves.
+  assert.equal(arbiter.read([['pocket', 0.35], ['hotas', 0.5]]), 0.5);
+  // HOTAS pulls all the way back to 0 while pocket stays parked at 0.35 -> HOTAS owns throttle and reaches 0!
+  assert.equal(arbiter.read([['pocket', 0.35], ['hotas', 0.2]]), 0.2);
+  assert.equal(arbiter.read([['pocket', 0.35], ['hotas', 0]]), 0);
+  // Small potentiometer jitter (< 0.02) on untouched pocket does not steal ownership.
+  assert.equal(arbiter.read([['pocket', 0.358], ['hotas', 0]]), 0);
+  assert.equal(arbiter.read([['pocket', 0.345], ['hotas', 0]]), 0);
+  // Slow smooth move on pocket eventually crosses threshold from its untouched baseline and takes over.
+  assert.equal(arbiter.read([['pocket', 0.362], ['hotas', 0]]), 0);
+  assert.equal(arbiter.read([['pocket', 0.375], ['hotas', 0]]), 0.375);
+  // Claiming a controller immediately switches ownership without needing movement first.
+  arbiter.claim('hotas');
+  assert.equal(arbiter.read([['pocket', 0.375], ['hotas', 0]]), 0);
+  // Unplugging the owner falls back cleanly to the remaining source.
+  assert.equal(arbiter.read([['pocket', 0.375]]), 0.375);
 });

@@ -136,6 +136,75 @@ export function combineInputs(inputs: readonly Controls[]): Controls {
   const sticks = { roll: clamp1(out.roll), pitch: clamp1(out.pitch), yaw: clamp1(out.yaw), throttle: out.throttle };
   return Object.keys(aux).length ? { ...sticks, aux } : sticks;
 }
+
+/** Minimum change in throttle (0..1) that counts as deliberately moving a source (ignores jitter). */
+export const THROTTLE_MOVE_THRESHOLD = 0.02;
+
+/**
+ * Picks throttle across multiple active sources (several controllers, keyboard, touch):
+ * whichever source moved most recently owns throttle, so an untouched controller parked
+ * above zero never acts as a floor while flying another.
+ */
+export class ThrottleArbiter {
+  private last = new Map<string, number>();
+  private owner: string | null = null;
+
+  /** Entries: [id, throttle] for each active source that binds/provides throttle. */
+  read(entries: readonly (readonly [id: string, value: number])[]): number {
+    if (entries.length === 0) {
+      this.last.clear();
+      this.owner = null;
+      return 0;
+    }
+    const present = new Set<string>();
+    let movedId: string | null = null;
+    let movedDelta = THROTTLE_MOVE_THRESHOLD;
+
+    for (const [id, value] of entries) {
+      present.add(id);
+      const prev = this.last.get(id);
+      if (prev === undefined) {
+        this.last.set(id, value);
+      } else {
+        const delta = Math.abs(value - prev);
+        if (delta >= movedDelta) {
+          movedDelta = delta;
+          movedId = id;
+        }
+        // Keep the untouched anchor on non-owners so slow smooth movements still cross the threshold.
+        if (delta >= THROTTLE_MOVE_THRESHOLD || id === this.owner) {
+          this.last.set(id, value);
+        }
+      }
+    }
+
+    for (const id of this.last.keys()) {
+      if (!present.has(id)) this.last.delete(id);
+    }
+    if (this.owner && !present.has(this.owner)) this.owner = null;
+    if (movedId) this.owner = movedId;
+
+    if (this.owner) {
+      const owned = entries.find(([id]) => id === this.owner);
+      if (owned) return owned[1];
+    }
+    if (entries.length === 1) return entries[0][1];
+    let max = 0;
+    for (const [, v] of entries) if (v > max) max = v;
+    return max;
+  }
+
+  /** Lets a freshly calibrated or selected controller claim throttle immediately. */
+  claim(id: string) {
+    this.owner = id;
+  }
+
+  /** Clears ownership and baselines (e.g. after a flight reset) so resets don't look like movement. */
+  reset() {
+    this.owner = null;
+    this.last.clear();
+  }
+}
 export interface Range { min: number; max: number }
 export interface Binding {
   channel: number; rest: number; min: number; max: number; sign: 1 | -1;
