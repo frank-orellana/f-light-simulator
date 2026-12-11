@@ -43,7 +43,8 @@ controller), `profile.ts` (saved setups); `apps/web/src/input/` (sources), `ui/C
 ## Controller types
 `ControllerType` today: `radio`, `gamepad`, `flightstick`, `yoke`. The design also has
 **wheel** (wheel and pedals); it must be added to the type list. The type picks the setup
-wording, the live picture, the usual choices offered in help, and the guess template.
+wording, the usual choices offered in help, and the guess template. It does not pick the live
+picture: that is always the two virtual sticks (see Live view).
 
 | Type | Usual inputs | Notes |
 |---|---|---|
@@ -196,6 +197,37 @@ Each needs a test on each connection it supports, in Chrome on Windows and Andro
 Built-in profiles are made by setting up a real controller in the game and copying it (Settings
 > Controls > Copy), then adding it to the data with its key, browser and OS.
 
+## Live view: always two virtual sticks
+Whatever the controller (radio, gamepad, flight stick, yoke, wheel, pedals, or several of them
+together), the setup screens show the same live picture: two virtual sticks, laid out in the
+pilot's stick mode, the same sticks as the touch controls on screen. What is being set up is
+the four functions (throttle, yaw, pitch, roll), and the two sticks show all four at once.
+The physical controller is only a way to move them.
+
+Why:
+- It shows the result, not the hardware: a yoke turn, a wheel, a twist grip or a pedal pair is
+  correct when the right virtual stick moves the right way. Swapped or inverted functions are
+  obvious at a glance.
+- One picture for every controller: no drawing per wheel, HOTAS or pedal set, and a setup spread
+  over several controllers (yoke plus pedals plus quadrant) still shows as one picture.
+- The same picture as the touch sticks and the radio in the game, so players learn it once.
+
+How:
+- The sticks show what the aircraft receives: after range, direction, dead zone and the
+  on/off ramp (hats, buttons), before the aircraft's rates and expo. A hat or button pair moves
+  the stick the way it will fly, ramp included.
+- Each stick axis is labelled with its function in flying words (Power, Yaw, Pitch, Roll), not
+  "left stick, up and down": a yoke or wheel player does not think in sticks.
+- A function not set up shows as such on its axis (greyed, "not set"); during guided calibration
+  the axis being asked for is highlighted.
+- The throttle axis rests at the bottom (no spring), like a radio's.
+- Aux functions (flight mode, flaps, arm…) show next to the sticks as small switches and levers
+  with their current position, as a radio's switches would be.
+- Stick mode sets the layout for every controller type. Radio and gamepad players are asked
+  for it; others get Mode 2 and can change it in Setup.
+- Type-specific words stay in each control's help ("Usual choice on your wheel: the gas
+  pedal"), not in the picture.
+
 ## Setup flow
 Principles:
 - **Never block.** Keyboard and touch keep working; a controller with no setup yet gives no
@@ -204,8 +236,8 @@ Principles:
   (axis, button, hat, pair) and direction. Assign lists no channels to choose from.
 - **Auto-advance.** A detected input that stays put for a few seconds moves on by itself
   (`useAutoNext`); Back always works.
-- **Live everywhere.** The live picture of the controller and each control's value move as the
-  player moves them, in setup and on the Raw tab.
+- **Live everywhere.** The two virtual sticks and each control's value move as the player
+  moves them, in setup and on the Raw tab.
 - **Explain in flying words.** Each function shows its everyday name (pitch, roll, yaw,
   power), one line on what it does, and the usual choice for this controller type.
 - **Ask once.** Stick mode is the pilot's, for all their controllers; asked once (radios and
@@ -251,21 +283,24 @@ In the code:
 8. A guessed setup is not looked up by browser and OS.
 
 In the design (`Controller.dc.html`), for the design work to settle:
-1. A control's source is shown as "Ch N". It should say what the input is, in the player's
+1. The live view draws each controller type (radio, gamepad, yoke, flight stick, wheel). Replace
+   it with the two virtual sticks for every type (see Live view), with function labels on each
+   axis and the aux switches beside them.
+2. A control's source is shown as "Ch N". It should say what the input is, in the player's
    words: "Axis 3", "Button 5", "Hat, up and down", "Buttons 4 and 5", "Switch on axis 6
    (3 positions)". Channel numbers alone mean nothing to a player.
-2. The wheel's hints use inputs the code cannot read yet for those functions: paddle
+3. The wheel's hints use inputs the code cannot read yet for those functions: paddle
    shifters for rudder (a split pair of buttons: fine, but should ramp), d-pad up and down
    for elevator (a hat or a button pair), brake pedal for flaps (fine: a one-end axis), "two
    base buttons" or "D-pad up and down" for flaps (needs nudge or stops, planned).
-3. Assign must show what was detected and allow the two-step case: a centred function on two
+4. Assign must show what was detected and allow the two-step case: a centred function on two
    one-way inputs ("now the other way"), as the guided calibration does.
-4. Where a setup came from (own, built-in, community, template, none) and its confidence, with
+5. Where a setup came from (own, built-in, community, template, none) and its confidence, with
    the quick sweep as the main action when a guess exists.
-5. Functions a controller does not have ("No rudder on this controller") and setups spread over
+6. Functions a controller does not have ("No rudder on this controller") and setups spread over
    several controllers (yoke, pedals, quadrant).
-6. Switch options beyond Press steps: which levels a 2-position flight mode switch picks,
+7. Switch options beyond Press steps: which levels a 2-position flight mode switch picks,
    Easy too, up/down stepping, one button per position.
-7. Dead zone per function (gamepads, sticks) in the Edit row.
-8. Guided calibration screens per type, including the first-connect flow above.
-9. The controller-only path through every screen.
+8. Dead zone per function (gamepads, sticks) in the Edit row.
+9. Guided calibration screens per type, including the first-connect flow above.
+10. The controller-only path through every screen.
