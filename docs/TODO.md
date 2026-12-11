@@ -155,7 +155,8 @@ The plan is TREES.md; steps in its order.
 
 ## Aircraft and modes
 - [ ] More airplanes, including aerobatic ones.
-- [ ] Tourer follow-ups: wheel brakes (it creeps at idle, 10 cm/s on grass); a yoke and
+- [ ] Tourer follow-ups: dedicated wheel brake control (automatic idle braking in easy/trainer
+      and down-elevator braking in sport/acro are now in `contacts.ts`/`airplane.ts`); a yoke and
       rudder pedals in the cabin, moving with the controls; turn coordinator, compass and
       a fuel gauge (fuel burn); flaps and surfaces moving on the 3D model; flaps for touch
       players; tune the spiral and phugoid (big pitch swings hands off).
@@ -170,7 +171,8 @@ The plan is TREES.md; steps in its order.
       - validate the estimates (docs/aircraft-open-questions.md) with an RC pilot and a
         helicopter instructor; the 450's rates overshoot (about 320°/s on 250);
       - 3D models (original, no maker's trade dress); mission mode for the piston trainer;
-      - check the helicopter lessons' steps against these aircraft.
+      - playtest and tune the helicopter lessons' steps (`rcHeli.ts`, `realHeli.ts`, now
+        authored and unit-tested against `SPORT_450` and `PISTON_TRAINER`).
 - [ ] Whoop 75 follow-ups: fitted to the user's own 75 mm whoop's blackbox (braking ESC,
       momentum drag; docs/FLIGHT_MODEL.md). Still open:
       - the flip is about 90 ms to 750°/s, against 65 ms in the log (rate PID, feedforward);
@@ -186,12 +188,14 @@ The plan is TREES.md; steps in its order.
 - [ ] Glider: an airplane without a motor; later thermals and slope lift.
 - [ ] Show propellers, ailerons and other moving parts.
 - [ ] Training mode: guided lessons across all five disciplines, from taxiing to landing
-      (see [TRAINING.md](TRAINING.md) for the full design, HTML vs 3D/WebXR split, lesson
-      specs and implementation phases). Catalogue, progression, achievements and training
-      menu are built; next: core lesson runner & spawns, 3D markers, first vertical slice
-      (RC planes + HUD), remaining tracks, and in-world WebXR board.
-- [ ] Training pursuit: follow a moving 3D orb along a path with adaptive pacing and ribbon
-      trail (see [TRAINING.md](TRAINING.md), Phase 4).
+      (see [TRAINING.md](TRAINING.md)). Phases 1–5 are built: core runner & spawns, pooled 3D
+      markers & pulsing surface callouts, weighted 70% grading & timer, redesigned training
+      menu (`Training.dc.html`), and all 5 tracks / 19 lessons (`en`/`es`). Next: Phase 6
+      in-world WebXR board (`render/xrBoard.ts`), live playtest tuning on the 4 newer tracks,
+      training telemetry events, and optional leaderboards / account sync.
+- [x] Training pursuit: moving 3D orb along a Catmull-Rom spline with adaptive pacing, halo
+      progress ring, and ribbon trail (`packages/core/src/training.ts`, `render/training.ts`),
+      integrated into `rc-plane-turns`, `fpv-drone-forward`, and `rc-heli-forward`.
 - [ ] Race mode: gates against the clock.
 - [ ] Mission mode: rescues, deliveries, pursuit, air shows (via `Simulation.on` events).
 - [ ] Radio screen follow-ups: analog video look (noise, breakup with distance), an

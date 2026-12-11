@@ -14,23 +14,27 @@ phased implementation plan.
 Code already built:
 - `packages/core/src/data/tutorials.json` and `packages/core/src/tutorials.ts` (tracks,
   lessons, allowed aircraft/maps, default assist level)
+- `packages/core/src/map.ts`, `town.ts`, `flightModel.ts`, `session.ts`, `contacts.ts`
+  (named map anchors, airborne spawns, main-wheel braking)
+- `packages/core/src/training.ts` (lesson step engine, goal evaluators including `pursuit`,
+  checkpoints, `lockControls`, `speedGuide`, `trackGuide`, weighted 70% grading, `TrainingSnapshot`)
+- `packages/core/src/lessons/` (`rcPlane.ts`, `realPlane.ts`, `rcHeli.ts`, `realHeli.ts`,
+  `fpvDrone.ts`, `lessons.ts` — all 19/19 lessons across 5 tracks, covered by `pnpm test`)
 - `packages/core/src/achievements.ts`, `progress.ts`, `gameAccount.ts` (lesson & track
-  achievements, monotonic `Profile.progress`, `GameAccountBridge`)
-- `packages/core/src/menu.ts` and `apps/web/src/ui/StartMenu.vue` (`training` screen, track
-  tabs, completion badges)
-- `apps/web/src/platform/gameAccount.ts` (local web stub) and `apps/web/src/i18n/locales/`
-  (`tutorialTracks`, `tutorials`)
+  achievements, monotonic `Profile.progress` with `bestScore` & `bestTime`, `GameAccountBridge`)
+- `apps/web/src/render/training.ts` and `scene.ts` (pooled 3D gates, zones, hover volumes,
+  blue/green/orange path boxes, pursuit orb + ribbon trail, pulsing control-surface highlights & pointers)
+- `apps/web/src/ui/StartMenu.vue` (`training` screen per `docs/design/source/Training.dc.html`),
+  `TrainingHud.vue`, `TrainingSummary.vue`, `VirtualStick.vue` (controller-aware cues, speed/steer
+  stick feedback, 4 s fail countdown, graded summary card)
+- `apps/web/src/platform/gameAccount.ts` (local web stub) and `apps/web/src/i18n/locales/{en,es}.ts`
+  (full English & Spanish copy for all 5 tracks and 19 lessons)
 
-Code to build:
-- `packages/core/src/training.ts` (lesson step engine, goal evaluators, checkpoints,
-  pursuit path, `TrainingSnapshot`)
-- `packages/core/src/lessons/` (lesson step data for all 5 tracks + pursuit drills)
-- `apps/web/src/render/training.ts` (3D gates, pads, hover volumes, ribbons, pursuit orb,
-  3D pointers)
-- `apps/web/src/ui/TrainingHud.vue` and `TrainingSummary.vue` (flat-screen HUD and
-  completion overlay)
+Code still to build:
 - `apps/web/src/render/xrBoard.ts` (in-world 3D instructor/completion board for WebXR,
   paired with the Quest 3 WebXR work)
+- Training telemetry events (`tutorial_start`, `tutorial_finish`) and optional leaderboards /
+  account sync (paired with Accounts and online)
 
 ## Goals
 
@@ -60,14 +64,16 @@ Code to build:
 | Piece | Status | Notes |
 |---|---|---|
 | Track & lesson catalogue | Built | 5 tracks, 19 lessons in `data/tutorials.json` and `tutorials.ts`; all 5 tracks have flyable aircraft on `town`. |
-| Achievements & offline progress | Built | `progress.ts` (`completedAt`, `bestStep`, `aircraft`), `achievements.ts` (lesson + incremental track unlocks), `mergeProgress`, `syncAchievements`. |
-| Training start menu | Built | `StartMenu.vue` (`training` screen) shows tracks, completion counts (`completed/total`), checkmarks, aircraft/map/assist pickers. |
-| Lesson execution engine | Missing | Clicking **Fly** currently launches normal free flight (`FlightSession`); no steps run and `recordTutorialStep` / `recordTutorialCompletion` are never called. |
-| Map spawn anchors & airborne starts | Missing | `FlightSession` spawns every aircraft on `map.start` (`x = 0` 160 m RC strip on `town`, parked on the ground). Full-size planes need the 700 m runway (`x = 70`), helis need a pad, and approach/turn/acro lessons need airborne starts. |
-| 3D training visuals | Missing | No gates, landing zones, hover boxes, approach paths, or pursuit orb in `apps/web/src/render/`. |
-| In-flight coaching & summary UI | Missing | No flat-screen HUD (`TrainingHud.vue` / `TrainingSummary.vue`) and no WebXR in-world board (`xrBoard.ts`). |
-| Training pursuit | Missing | No moving orb target, parametric path, or capture scoring. |
-| First-visit onboarding & account prompt | Partial | First visit opens the `mode` screen (Training first, Free flight to skip); no login/sync link yet (waits on Account sync). |
+| Achievements & offline progress | Built | `progress.ts` (`completedAt`, `bestStep`, `bestScore`, `bestTime`, `aircraft`), `achievements.ts` (lesson + incremental track unlocks), `mergeProgress`, `syncAchievements`. |
+| Training start menu | Built | `StartMenu.vue` (`training` screen redesigned per `Training.dc.html`): track pill counters, auto-select next unfinished lesson, score/time status pills, live aircraft preview, locked lesson assist. |
+| Lesson execution engine | Built | `packages/core/src/training.ts` wired into `App.vue`: all goal primitives (including `pursuit`), `lockControls`, `speedGuide`, `trackGuide`, 4 s fail countdown, weighted 70% grading, and `recordTutorialStep` / `recordTutorialScore` / `recordTutorialCompletion`. |
+| Map spawn anchors & airborne starts | Built | Named anchors (`rcStrip`, `rcPad`, `mainRunway`, `apron`, `roof`) on `TOWN_AIRFIELD`; optional `SpawnOptions` (`agl`, `speed`) on all three flight models and `FlightSession.resetTo()`. |
+| 3D training visuals | Built | `apps/web/src/render/training.ts`: pooled frozen-material gates (green/red flash), ground zones, hover cylinders, blue/green/orange path boxes, pulsing control-surface highlights + pointers, and pursuit orb + ribbon trail. |
+| All 5 lesson tracks (19/19 lessons) | Built | `packages/core/src/lessons/{rcPlane,realPlane,rcHeli,realHeli,fpvDrone}.ts` + `en.ts`/`es.ts`. Spawn/checkpoint/grading unit-tested with real flight models; needs live pilot playtest tuning on the 4 newer tracks. |
+| Training pursuit | Built | Catmull-Rom spline orb with adaptive rubber-banding and preview ribbon trail, integrated into `rc-plane-turns`, `fpv-drone-forward`, and `rc-heli-forward`. |
+| Flat-screen HUD & graded summary | Built | `TrainingHud.vue` (controller-aware input cues, live timer, warnings, 4 s fail countdown), `VirtualStick.vue` (green speed-reached & steer cues), `TrainingSummary.vue` (70% pass-mark bar, score breakdown, Replay / Next lesson / Menu). |
+| WebXR in-world board (`xrBoard.ts`) | Missing (Phase 6) | Deferred until Quest 3 WebXR session work begins; `TrainingSnapshot` is already WebXR-ready. |
+| Telemetry, leaderboards & account sync | Partial | First visit opens the `mode` screen; `bestScore`/`bestTime` stored locally; `tutorial_start`/`tutorial_finish` telemetry events, leaderboards, and account login/sync wait on Accounts & online. |
 
 ## HTML vs 3D environment (WebXR boundary)
 
@@ -473,40 +479,27 @@ keep rotor RPM in green, watch low-G and vortex ring warnings.)*
 
 Ship in small, reviewable vertical slices (one commit per concern):
 
-1. **Phase 1 — Core spawns & training engine (`packages/core`):**
-   - Add named map anchors (`FieldMap.anchors`) on `TOWN_AIRFIELD` and optional
-     `SpawnOptions` (`agl`, `speed`) on `FlightModel.reset` for all three flight models.
-   - Implement `packages/core/src/training.ts`: `TrainingRunner`, all goal primitives
-     (except `pursuit` if split into Phase 4), checkpoint resets, `TrainingSnapshot`.
-   - Cover every goal primitive, airborne spawn, checkpoint reset, and lesson completion
-     flow in `packages/core/test/training.test.ts` (`pnpm test`).
-2. **Phase 2 — 3D spatial markers (`apps/web/src/render/training.ts`):**
-   - Build the pooled 3D marker renderer (gates, ground zones, hover volumes, paths, 3D
-     pointers) driven by `TrainingSnapshot.markers`.
-   - Hook into `apps/web/src/render/scene.ts` (`renderer.setTraining(markers)`), keeping
-     materials frozen and zero per-frame allocations.
-3. **Phase 3 — First playable vertical slice (RC Plane track + flat-screen HUD):**
-   - Author the 4 `rcPlane` lessons in `packages/core/src/lessons/rcPlane.ts` and add all
-     step prompts/hints to `apps/web/src/i18n/locales/en.ts` and `es.ts`.
-   - Wire `TrainingRunner` into `apps/web/src/App.vue` when `choice.mode === 'training'`,
-     calling `recordTutorialStep`, `recordTutorialCompletion`, and `syncAchievements`.
-   - Build `apps/web/src/ui/TrainingHud.vue` (active prompt, step counter, progress bar,
-     warnings, skip/restart step) and `apps/web/src/ui/TrainingSummary.vue` (completion
-     card, unlocked achievements, Replay / Next lesson / Menu).
-   - Add optional directional highlight arrows on `OnScreenSticks.vue` driven by
-     `snapshot.controlHint`.
-4. **Phase 4 — Training pursuit (orb & ribbon):**
-   - Add `PursuitPath` evaluation and rubber-banding orb logic to `packages/core/src/training.ts`
-     (with unit tests).
-   - Render the 3D orb, progress halo, and trail ribbon in `render/training.ts`.
-   - Integrate pursuit into `rc-plane-turns`, `fpv-drone-forward` and `rc-heli-forward`
-     (and optionally add a dedicated pursuit lesson or drill).
-5. **Phase 5 — Remaining 4 tracks (`fpvDrone`, `realPlane`, `rcHeli`, `realHeli`):**
-   - Author and playtest the remaining 15 lessons, one track per commit, with full `en.ts`
-     and `es.ts` translations.
-   - Verify helicopter steps against `heliTrainer` (`SPORT_450`) and `heliPiston`
-     (`PISTON_TRAINER`) physics (resolving the helicopter lessons TODO).
-6. **Phase 6 — WebXR in-world training UI (with Quest 3 WebXR):**
+1. **Phase 1 — Core spawns & training engine (`packages/core`) — Done:**
+   - Named map anchors (`FieldMap.anchors`) on `TOWN_AIRFIELD`, optional `SpawnOptions`
+     (`agl`, `speed`) on all three flight models, and main-wheel braking in `contacts.ts`/`airplane.ts`.
+   - `packages/core/src/training.ts`: `TrainingRunner`, all goal primitives, checkpoint resets,
+     `lockControls`, `speedGuide`, `trackGuide`, weighted 70% grading, `TrainingSnapshot`,
+     covered by `packages/core/test/training.test.ts`.
+2. **Phase 2 — 3D spatial markers (`apps/web/src/render/training.ts`) — Done:**
+   - Pooled frozen-material 3D markers (gates, ground zones, hover volumes, blue/green/orange
+     path boxes, pulsing control-surface highlights, 3D pointers) hooked into `scene.ts`.
+3. **Phase 3 — First playable vertical slice (RC Plane track + flat-screen HUD + menu) — Done:**
+   - All 4 `rcPlane` lessons, `TrainingHud.vue`, `TrainingSummary.vue`, animated stick cues in
+     `VirtualStick.vue`, redesigned Training menu (`Training.dc.html`), and `progress.ts` wiring.
+4. **Phase 4 — Training pursuit (orb & ribbon) — Done:**
+   - Catmull-Rom spline `pursuit` goal with adaptive rubber-banding in `training.ts` (unit-tested),
+     pulsing orb + progress halo + ribbon trail in `render/training.ts`, integrated into
+     `rc-plane-turns`, `fpv-drone-forward`, and `rc-heli-forward`.
+5. **Phase 5 — Remaining 4 tracks (`fpvDrone`, `realPlane`, `rcHeli`, `realHeli`) — Done:**
+   - All 15 remaining lessons (19/19 total) authored with weighted 70% grading and full `en.ts`
+     and `es.ts` translations; spawns, checkpoints, and weights verified with real flight models
+     in `packages/core/test/lessons.test.ts` (live pilot playtest tuning still open).
+6. **Phase 6 — WebXR in-world training UI (with Quest 3 WebXR) — Next:**
    - Build `apps/web/src/render/xrBoard.ts` (`DynamicTexture` quad reading
      `TrainingSnapshot`, anchored per view: pilot lectern in Ground, kneeboard/glareshield
      in Cockpit, curved goggle strip in FPV).
@@ -517,9 +510,10 @@ Ship in small, reviewable vertical slices (one commit per concern):
 
 ## Open questions & dependencies
 
-- **Tourer wheel brakes:** `tourer` currently creeps at ~10 cm/s at idle (`TODO.md`).
-  `real-plane-cockpit` and `real-plane-landing` should accept low groundspeed (< 1 m/s)
-  with idle throttle until wheel brakes land.
+- **Tourer wheel brakes:** Automatic idle braking (`easy`/`trainer`) and manual down-elevator
+  braking (`sport`/`acro`) now live in `contacts.ts`/`airplane.ts`, so `real-plane-cockpit`
+  and `real-plane-landing` stop cleanly inside their boxes. A dedicated brake pedal/button
+  control remains open in `TODO.md`.
 - **Helicopter spool-up:** Both helicopters currently start spun up at governed RPM. Keep
   hover lessons starting spun up for now, and add a start-up step once realistic start-up
   is built.
