@@ -107,6 +107,8 @@ export interface OsdSettings {
   units: Units;
   /** How solid the elements' backgrounds are, 0 (clear) to 1; the text stays opaque. */
   opacity: number;
+  /** Elements whose background differs from opacity's (0..1); the others follow it. */
+  itemOpacity: Partial<Record<PlacedOsdItem, number>>;
   show: Record<OsdItem, boolean>;
   flightData: Record<FlightDataField, boolean>;
   /** Only elements the player has moved; the others use the built-in default layout. */
@@ -121,6 +123,7 @@ export const defaultGraphics = (): GraphicsSettings => ({
 export const defaultOsd = (): OsdSettings => ({
   units: 'metric',
   opacity: 0.25,
+  itemOpacity: {},
   show: { flightData: true, attitude: false, performance: false, radioScreen: true, homeArrow: true },
   flightData: { height: true, speed: true, distance: true, throttle: false, mode: true },
   layouts: { landscape: {}, portrait: {} },
@@ -162,6 +165,9 @@ export function normalizeGraphics(saved: unknown): GraphicsSettings {
   };
 }
 
+/** How solid an element's background is: its own setting, else the one for all. */
+export const osdOpacity = (osd: OsdSettings, item: PlacedOsdItem) => osd.itemOpacity[item] ?? osd.opacity;
+
 /** Fills in every missing or invalid field with its default; drops unknown elements. */
 export function normalizeOsd(saved: unknown): OsdSettings {
   const s = obj(saved);
@@ -169,6 +175,7 @@ export function normalizeOsd(saved: unknown): OsdSettings {
   const show = obj(s.show);
   const fields = obj(s.flightData);
   const layouts = obj(s.layouts);
+  const itemOpacity = obj(s.itemOpacity);
   const layout = (o: Orientation) => {
     const l = obj(layouts[o]);
     const out: Partial<Record<PlacedOsdItem, OsdPlacement>> = {};
@@ -181,6 +188,8 @@ export function normalizeOsd(saved: unknown): OsdSettings {
   return {
     units: oneOf(s.units, UNITS, d.units),
     opacity: num(s.opacity, 0, 1, d.opacity),
+    itemOpacity: Object.fromEntries(PLACED_OSD_ITEMS.filter((i) => typeof itemOpacity[i] === 'number')
+      .map((i) => [i, num(itemOpacity[i], 0, 1, d.opacity)])),
     show: Object.fromEntries(OSD_ITEMS.map((i) => [i, bool(show[i], d.show[i])])) as Record<OsdItem, boolean>,
     flightData: Object.fromEntries(FLIGHT_DATA_FIELDS.map((f) => [f, bool(fields[f], d.flightData[f])])) as Record<FlightDataField, boolean>,
     layouts: { landscape: layout('landscape'), portrait: layout('portrait') },

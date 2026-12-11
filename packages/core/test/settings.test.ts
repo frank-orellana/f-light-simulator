@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
 import {
-  defaultGraphics, defaultOsd, lowerPreset, normalizeGraphics, normalizeOsd, presetOf, withPreset, FOV_RANGE, PRESETS,
+  defaultGraphics, defaultOsd, lowerPreset, normalizeGraphics, normalizeOsd, osdOpacity, presetOf, withPreset, FOV_RANGE, PRESETS,
 } from '../src/settings.ts';
 
 test('profiles saved before graphics and OSD settings get the defaults', () => {
@@ -20,6 +20,7 @@ test('valid settings are kept', () => {
   const osd = {
     units: 'knots',
     opacity: 0.2,
+    itemOpacity: { attitude: 0.6 },
     show: { flightData: false, attitude: true, performance: true, radioScreen: false, homeArrow: false },
     flightData: { height: false, speed: true, distance: false, throttle: true, mode: false },
     layouts: { landscape: { attitude: { x: 0.5, y: 0 } }, portrait: { performance: { x: 1, y: 0.2 } } },
@@ -85,4 +86,12 @@ test('the welcome message shows till it is turned off, also for profiles saved b
   assert.equal(migrateProfile({ version: 2 }).showWelcome, true);
   assert.equal(migrateProfile({ version: 2, showWelcome: false }).showWelcome, false);
   assert.equal(defaultProfile().showWelcome, true);
+});
+
+test('OSD opacity per element: its own, else the one for all; unknown and invalid dropped', () => {
+  const osd = normalizeOsd({ opacity: 0.3, itemOpacity: { attitude: 0.8, radioScreen: 4, sticks: 0.1, performance: 'x' } });
+  assert.deepEqual(osd.itemOpacity, { attitude: 0.8, radioScreen: 1 });
+  assert.equal(osdOpacity(osd, 'attitude'), 0.8);
+  assert.equal(osdOpacity(osd, 'flightData'), 0.3);
+  assert.deepEqual(normalizeOsd({}).itemOpacity, {});
 });
