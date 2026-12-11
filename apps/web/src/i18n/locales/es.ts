@@ -166,6 +166,7 @@ export const es: Messages = {
     noSetupText: 'La calibración guiada tarda un minuto, o asigna los controles uno a uno abajo.',
     startGuided: 'Empezar calibración guiada',
     startAgain: 'Empezar de nuevo',
+    import: 'Importar',
     rawNote: 'Ejes y botones tal como los informa el navegador.',
     unsaved: 'Cambios sin guardar',
     unset: (n: number) => (n === 1 ? '1 control de vuelo sin asignar' : `${n} controles de vuelo sin asignar`),

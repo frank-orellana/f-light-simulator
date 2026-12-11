@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { bindKey, defaultKeys, KEY_ACTIONS, type KeyAction, type KeyBindings } from '@f-light/core/keys';
 import { STICK_MODES, type StickMode } from '@f-light/core/input';
 import {
-  CONTROLLER_FILE_END, controllerFromText, controllerToFile, readControllerFile,
+  controllerFromText, readControllerFile,
   type ControllerProfile, type Profile, type TouchMode,
 } from '@f-light/core/profile';
 import {
@@ -15,6 +15,7 @@ import {
 import { languages, signedDegrees, t } from '../i18n';
 import { keyLabel } from './keyHints';
 import { savedControllerLabel } from './controllerName';
+import { downloadController } from './controllerFile';
 
 export type SettingsTab = 'general' | 'controls' | 'graphics' | 'osd';
 const TABS: SettingsTab[] = ['general', 'controls', 'graphics', 'osd'];
@@ -86,15 +87,7 @@ const saved = computed(() => Object.entries(props.profile.controllers)
     || a.title.localeCompare(b.title)));
 /** A deep, checked copy of a saved controller. */
 const cloned = (c: ControllerProfile) => controllerFromText(JSON.stringify(c))!;
-/** Saves the controller as a file, named after it, through the browser's download. */
-function exportController(key: string, c: ControllerProfile, title: string) {
-  const blob = new Blob([controllerToFile(key, c)], { type: 'application/json' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = (title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'controller') + CONTROLLER_FILE_END;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
+const exportController = downloadController;
 function remove(key: string, name: string) {
   if (!confirm(t.confirmDeleteController(name))) return;
   emit('deleteController', key);

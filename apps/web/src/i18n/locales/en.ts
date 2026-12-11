@@ -166,6 +166,7 @@ export const en = {
     noSetupText: 'Guided calibration takes about a minute, or assign controls one by one below.',
     startGuided: 'Start guided calibration',
     startAgain: 'Start again',
+    import: 'Import',
     rawNote: 'Axes and buttons as the browser reports them.',
     unsaved: 'Unsaved changes',
     unset: (n: number) => (n === 1 ? '1 flying control not set' : `${n} flying controls not set`),

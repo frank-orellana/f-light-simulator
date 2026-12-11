@@ -6,7 +6,8 @@ import {
   AUX_NAMES, auxOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, readControls, remapMode, STICK_MODES,
   type AuxName, type Binding, type ControlName, type Mapping, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
-import { CONTROLLER_TYPES, withDeadZones, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
+import { CONTROLLER_TYPES, readControllerFile, withDeadZones, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
+import { downloadController } from './controllerFile';
 import { t } from '../i18n';
 import { raw } from './live';
 import { defaultControllerName } from './controllerName';
@@ -18,7 +19,9 @@ import GuidedCalibration from './GuidedCalibration.vue';
 import SetupSticks from './SetupSticks.vue';
 
 const props = defineProps<{
-  deviceId: string; index: number; info: ControllerInfo; saved?: ControllerProfile;
+  deviceId: string; index: number;
+  deviceKey: string; // the controller model, saved with an exported file
+  info: ControllerInfo; saved?: ControllerProfile;
   axes: number; // the controller's axis count: raw channels after these are buttons
   /** The player's other calibrated controllers, by name: a setup to start from. */
   others: { key: string; label: string; profile: ControllerProfile }[];
@@ -131,15 +134,40 @@ function bindAux(name: AuxName, b: Binding | undefined) {
   else delete mapping.value[name];
   dirty.value = true;
 }
-function save() {
+/** The draft as it is saved: the mapping in the mode the controller was calibrated in. */
+function draft(): ControllerProfile {
   const m = remapMode(mapping.value, mode.value, calibratedMode.value);
-  emit('save', {
+  return {
     type: type.value,
     name: name.value.trim() || undefined,
     mapping: Object.keys(m).length ? copyMapping(m) : undefined,
     mode: calibratedMode.value,
-  });
+  };
+}
+function save() {
+  emit('save', draft());
   if (mode.value !== props.stickMode) emit('stickMode', mode.value);
+}
+
+// Export the draft to a file; import one as a starting point, as Copy does.
+const fileInput = ref<HTMLInputElement>();
+const fileError = ref('');
+function exportFile() {
+  downloadController(props.deviceKey, draft(), name.value.trim() || placeholder.value);
+}
+async function importFile(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = ''; // the same file can be picked again
+  if (!file) return;
+  const imported = readControllerFile(await file.text(), file.name)?.controller;
+  fileError.value = imported?.mapping ? '' : t.importInvalid;
+  if (!imported?.mapping) return;
+  mapping.value = remapMode(copyMapping(imported.mapping), imported.mode ?? DEFAULT_STICK_MODE, mode.value);
+  calibratedMode.value = mode.value;
+  type.value = imported.type;
+  dirty.value = true;
+  tab.value = 'controls';
 }
 function close() {
   emit('close');
@@ -216,8 +244,12 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
                 </label>
                 <p class="muted">{{ t.copySetupNote }}</p>
               </template>
+              <p v-if="fileError" class="warn">{{ fileError }}</p>
               <div class="row-buttons">
                 <button v-if="others.length" :disabled="!copyKey" @click="copyFrom">{{ t.copySetup }}</button>
+                <button @click="exportFile">{{ t.exportController }}</button>
+                <button @click="fileInput?.click()">{{ t.setupScreen.import }}</button>
+                <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
                 <button @click="startAgain">{{ t.setupScreen.startAgain }}</button>
               </div>
             </template>
@@ -289,6 +321,7 @@ h1 { margin: 0; font-size: 22px; line-height: 1.1; }
 .note > span { flex: 1 1 200px; }
 .field { display: grid; gap: 4px; margin-top: 10px; }
 .scroll p { margin: 4px 0 0; }
+.warn { color: #ff8a3d; }
 .row-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 @container (orientation: portrait) {
   .body { display: flex; flex-direction: column; }
