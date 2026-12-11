@@ -81,8 +81,6 @@ Known issues, to deal with later:
 - [ ] Window bands and roofs show through the boundary wall from outside the flying area
       (depth bias); only free cameras get there.
 
-- [ ] Firefox error reports hold a stack trace instead of the shader's compile log: send the
-      log too.
 - [ ] Automatic graphics preset: phones in low-power mode cap at 30 fps, which may lower it
       to Low needlessly. Check the `performance` reports.
 - [ ] First-visit guess is High on every computer: weak laptops with sharp screens start slow

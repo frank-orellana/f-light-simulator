@@ -115,9 +115,15 @@ export function startRenderer(
   // Fires only once every fallback of an effect has failed.
   engine.onEffectErrorObservable.add(({ effect, errors }) => {
     const { name } = effect;
+    // Babylon reports the error's stack. Firefox's stack leaves out the message, which holds
+    // the compile log, so the log is taken from the WebGL pipeline context, where Babylon keeps it.
+    const context = effect.getPipelineContext() as {
+      vertexCompilationError?: string | null; fragmentCompilationError?: string | null; programLinkError?: string | null;
+    } | null;
+    const log = context?.vertexCompilationError ?? context?.fragmentCompilationError ?? context?.programLinkError;
     onError({
       shader: typeof name === 'string' ? name : String(name.vertex ?? name.spectorName ?? 'custom'),
-      errors,
+      errors: log && !errors.includes(log) ? `${log}\n${errors}` : errors,
       gpu: engine.getGlInfo().renderer,
     });
   });
