@@ -41,8 +41,7 @@ controller), `profile.ts` (saved setups); `apps/web/src/input/` (sources), `ui/C
 - **Setup:** a controller's saved `ControllerProfile`: type, name, mapping, stick mode.
 
 ## Controller types
-`ControllerType` today: `radio`, `gamepad`, `flightstick`, `yoke`. The design also has
-**wheel** (wheel and pedals); it must be added to the type list. The type picks the setup
+`ControllerType`: `radio`, `gamepad`, `flightstick`, `yoke`, `wheel`. The type picks the setup
 wording, the usual choices offered in help, and the guess template. It does not pick the live
 picture: that is always the two virtual sticks (see Live view).
 
@@ -89,8 +88,9 @@ Between the raw value and the function:
   the quick check for a guessed setup.
 - **Direction:** `sign`, set by the direction moved during calibration; Invert flips it (a
   split pair swaps its two inputs).
-- **Dead zone** (planned, TODO): per function. Radios need none; gamepad sticks and worn
-  potentiometers need some. A guess per type, adjustable.
+- **Dead zone:** `Binding.dead`, per centred function, read by `readCentred`. Radios need none;
+  gamepad sticks and worn potentiometers need some. Planned: a guess per type, and the setting
+  in the Edit row.
 - **Rates and expo:** per aircraft (`setup.ts`), not per controller.
 
 ## Functions
@@ -361,11 +361,12 @@ Later changes: Settings > Controls (Controls, Setup and Raw tabs in the design):
 Assign/Reassign, Invert, Press steps, Clear; Copy from another controller; export and import
 (`ImportedController`); start again.
 
-Guided calibration is to be built for every type, not only radios. Today only radios have a
-wizard, and it covers the four sticks only; aux functions are assigned one by one in
-`AuxControls.vue`. To build: the guided calibration for gamepads, flight sticks, yokes, wheels
-and pedals, each step proposing the type's usual choice (see Suggestions), skippable functions
-the controller does not have, and the aux functions for the aircraft in the same flow.
+Guided calibration (`ui/GuidedCalibration.vue`) is the same for every type: controller type and
+stick mode, full range, rest, the four sticks, flight mode and arm (skippable), and a last check
+with Invert, each step with the type's usual choice. A controller with no setup starts in it.
+Still to build: skipping a stick function the controller does not have (needs gap 1), the
+aircraft's other functions (flaps, gear, collective, throttle hold) and reset and view in the
+flow, and suggestions from what the controller has (not only its type).
 
 ## Telemetry
 `controller_seen` (key, id, ids, detected type, relay) and `controller_saved` (type, name,
@@ -375,19 +376,20 @@ controllers get built-in profiles first and feed the community defaults.
 
 ## Gaps
 In the code:
-1. Wheel is not a `ControllerType`.
-2. The four sticks must all be bound: a controller cannot supply only some functions
-   (pedals, quadrant).
-3. No nudge (lever or throttle from two buttons), no lever stops on a button, no switch from
+1. The four sticks must all be bound: a controller cannot supply only some functions
+   (pedals, quadrant), and the guided calibration cannot skip one.
+2. No nudge (lever or throttle from two buttons), no lever stops on a button, no switch from
    one button per position, no up/down stepping.
-4. Split pairs of buttons do not ramp like keys and hats.
-5. No dead zone.
-6. Guided calibration is built only for radios, sticks only: build it for every type (see Setup
-   flow).
+3. Split pairs of buttons do not ramp like keys and hats.
+4. Dead zone: in core, not yet in the setup screen, and no guess per type.
+5. Guided calibration: see Setup flow for what it still lacks.
+6. The setup screen is still the old dialog with the virtual sticks added: the full-screen
+   layout of the design (sticks beside the Controls, Setup and Raw tabs, Edit rows, help
+   dialogs, where the setup came from) is next.
 7. No built-in profiles, type templates or community defaults; `PRODUCTS` only names models.
 8. A guessed setup is not looked up by browser and OS.
 9. No rigs: a setup belongs to one controller model only.
-10. No suggestions table; the usual choices exist only as placeholders in the design.
+10. Suggestions: only the guided calibration's usual choice per type, in the locales.
 11. Functions the suggestions need that do not exist yet: wheel brakes, look around (hat).
 
 In the design (`Controller.dc.html`; its decisions and open items are in

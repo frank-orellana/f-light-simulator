@@ -707,7 +707,7 @@ onErrorCaptured((_err, instance) => {
   </aside>
 
   <ControllerDialog
-    v-if="calibrating && pad" :device-id="pad.id" :index="pad.index" :info="pad.info"
+    v-if="calibrating && pad" :device-id="pad.id" :index="pad.index" :info="pad.info" :axes="pad.axes"
     :saved="padConfig" :others="otherControllers" :stick-mode="profile.stickMode" @stick-mode="changeStickMode"
     @save="saveCalibration" @close="calibrating = false"
   />

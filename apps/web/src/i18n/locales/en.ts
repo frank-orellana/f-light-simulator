@@ -134,16 +134,10 @@ export const en = {
   auto: 'Auto',
   on: 'On',
   off: 'Off',
-  next: 'Next',
   cancel: 'Cancel',
   invert: 'Invert',
   rawChannels: 'Raw channels (axes, then buttons)',
-  sweep: 'Move every stick to all its extremes, then press Next.',
-  centre: 'Centre the sticks, throttle fully LOW, then press Next.',
-  detected: (channel: number) => `Detected channel ${channel}`,
   autoNext: (seconds: number) => `Moving on in ${seconds} s…`,
-  oneWay: 'That one moves one way only (a button or a pedal): press Next, then show the one for the other way.',
-  otherWay: 'Now hold the input for the OTHER way, then press Next.',
   controllerConfig: 'Controller config',
   controllerPick: 'Controller to set up',
   controllerNotListed: 'Another controller not listed? Press a button on it: after the page loads, the browser shows each controller only once it is used.',
@@ -155,7 +149,6 @@ export const en = {
   guidedCalibration: 'Guided calibration',
   back: 'Back',
   notCalibrated: 'Not calibrated yet. Run the guided calibration.',
-  channel: (n: number) => `Ch ${n}`,
   checkHelp: 'Move the sticks to check them. Invert any control that moves the wrong way, then save.',
   controllerType: 'Controller type',
   controllerTypes: {
@@ -187,10 +180,7 @@ export const en = {
   radioVia: (firmware: string) => `Radio via ${firmware}`,
   relayedBy: (firmware: string, board: string) =>
     `Radio relayed by a ${firmware} flight controller${board ? ` (${board})` : ''}`,
-  restart: 'Start over',
   save: 'Save',
-  stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
-  modeHint: (mode: number) => `Shown as Mode ${mode}. If your radio uses another mode, go back and change it first.`,
   waiting: 'Waiting for movement…',
   mapLabel: 'Airfield',
   imageryCredit: (source: string) => `Aerial imagery: ${source}`,
@@ -408,11 +398,74 @@ export const en = {
     },
   },
   controls: { throttle: 'Throttle', yaw: 'Rudder', pitch: 'Elevator', roll: 'Aileron' },
-  prompts: {
-    throttle: 'Push THROTTLE to full and hold, then press Next.',
-    yaw: 'Hold RUDDER fully RIGHT, then press Next.',
-    pitch: 'Hold ELEVATOR fully BACK (toward you), then press Next.',
-    roll: 'Hold AILERON fully RIGHT, then press Next.',
+  // Players count axes and buttons from 1; a hat is a d-pad read as one axis.
+  inputNames: {
+    axis: (n: number) => `Axis ${n}`,
+    button: (n: number) => `Button ${n}`,
+    pair: (a: string, b: string) => `${a} and ${b}`,
+    hat: (input: string, way: 'x' | 'y') => `Hat (${input}), ${way === 'x' ? 'left and right' : 'up and down'}`,
+  },
+  // The guided calibration: one instruction per screen (docs/CONTROLLERS.md, Setup flow).
+  guided: {
+    title: 'Guided calibration',
+    progress: (n: number, of: number) => `Step ${n} of ${of}`,
+    exit: 'Exit',
+    next: 'Next',
+    looksRight: 'Looks right',
+    saveAndFly: 'Save and fly',
+    skip: 'Skip',
+    tryAgain: 'Try again',
+    found: { title: 'Is this your controller?', text: (name: string) => `${name}. Change anything that is wrong.` },
+    type: 'Type',
+    stickMode: 'Stick mode',
+    range: {
+      title: 'Move everything all the way',
+      text: 'Every stick, pedal, lever and knob, as far as it goes. This teaches the sim how far yours can travel.',
+    },
+    rest: { title: 'Now let go', text: 'Leave the sticks and pedals alone, with power at its lowest.' },
+    steps: {
+      throttle: { title: 'Give it full power', text: 'Move what you want for the motor to maximum, and hold it there.' },
+      yaw: { title: 'Turn the nose right', text: 'Yaw (rudder) points the nose left or right.' },
+      pitch: { title: 'Pull back to climb', text: 'Pitch (elevator) tips the nose up or down.' },
+      roll: { title: 'Roll to the right', text: 'Roll (aileron) leans the wings to turn.' },
+      flightMode: { title: 'Pick your flight mode control', text: 'Flip or press what you want to use to change how much the sim helps you.' },
+      arm: { title: 'Pick your arm control', text: 'Flip or press what will switch the motors on and off, so they never start by accident.' },
+    },
+    done: { title: 'Try it out', text: 'Move your controls and check the sticks follow. Invert anything that goes the wrong way.' },
+    // The usual choice per controller type (docs/CONTROLLERS.md, Suggestions).
+    usual: (choice: string) => `Usually: ${choice}.`,
+    usualBy: {
+      radio: { throttle: 'the stick that stays where you leave it', flightMode: 'a 3-position switch', arm: 'a 2-position switch out of easy reach' },
+      gamepad: {
+        throttle: 'left stick, or the right trigger', yaw: 'left stick, or the shoulder buttons', pitch: 'right stick',
+        roll: 'right stick', flightMode: 'a shoulder button', arm: 'Start or Menu',
+      },
+      flightstick: {
+        throttle: 'the slider or throttle lever', yaw: 'twist the grip, or two base buttons', pitch: 'push and pull',
+        roll: 'left and right', flightMode: 'a base button', arm: 'a base button away from your thumb',
+      },
+      yoke: {
+        throttle: 'a throttle lever', yaw: 'rudder pedals, or the hat', pitch: 'push and pull',
+        roll: 'turn the yoke', flightMode: 'a panel switch', arm: 'a toggle switch',
+      },
+      wheel: {
+        throttle: 'the gas pedal', yaw: 'clutch and brake', pitch: 'the paddles or D-pad',
+        roll: 'turn the wheel', flightMode: 'a wheel button', arm: 'a button you will not hit while turning',
+      },
+    } as Record<'radio' | 'gamepad' | 'flightstick' | 'yoke' | 'wheel', Partial<Record<'throttle' | 'yaw' | 'pitch' | 'roll' | 'flightMode' | 'arm', string>>>,
+    waiting: 'Waiting for you to move something…',
+    got: (input: string) => `Got it: ${input}`,
+    oneWay: (input: string) => `Found ${input}. It moves one way only: next, the other way.`,
+    otherWay: (input: string) => `Found ${input}. Now the other way.`,
+    readingRest: 'Reading the resting position…',
+    // On the virtual sticks: each axis by what it does.
+    sticks: { throttle: 'Power', yaw: 'Yaw', pitch: 'Pitch', roll: 'Roll' },
+    notSet: (name: string) => `${name} (not set)`,
+    stickLabel: (side: 'left' | 'right', vertical: string, horizontal: string) =>
+      `${side === 'left' ? 'Left' : 'Right'} virtual stick: ${vertical} and ${horizontal}`,
+    invert: 'Invert',
+    inverted: 'Inverted',
+    skipped: 'Skipped',
   },
 };
 

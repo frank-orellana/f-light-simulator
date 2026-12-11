@@ -38,16 +38,17 @@ export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping
   const canAdvance = computed(() => step.value < 3 || !!candidate.value);
   let ranges: Range[] = [];
   let rest: number[] = [];
-  let found: Partial<Mapping> = {};
+  /** The controls found so far, shown live while the rest are asked for. */
+  const found = shallowRef<Partial<Mapping>>({});
 
-  function start() { ranges = []; found = {}; candidate.value = half.value = null; step.value = 1; }
+  function start() { ranges = []; found.value = {}; candidate.value = half.value = null; step.value = 1; }
   function cancel() { step.value = 0; }
 
   function update() {
     if (!step.value) return;
     ranges = updateRanges(ranges, raw.value);
     if (step.value >= 3) {
-      const taken = Object.values(found);
+      const taken = Object.values(found.value);
       // A hat switch's channel stays free for its other axis.
       const used = taken.filter((b) => !b.hat).flatMap((b) => (b.opposite ? [b.channel, b.opposite.channel] : [b.channel]));
       if (half.value) used.push(half.value.channel);
@@ -69,10 +70,10 @@ export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping
       half.value = candidate.value;
       candidate.value = null;
     } else if (candidate.value && current.value) {
-      found[current.value] = half.value ? { ...half.value, opposite: candidate.value } : candidate.value;
+      found.value = { ...found.value, [current.value]: half.value ? { ...half.value, opposite: candidate.value } : candidate.value };
       candidate.value = half.value = null;
       if (step.value < 6) step.value++;
-      else { step.value = 0; onDone(found as Mapping); }
+      else { step.value = 0; onDone(found.value as Mapping); }
     }
   }
 
@@ -81,11 +82,20 @@ export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping
   function back(): boolean {
     candidate.value = null;
     if (half.value) half.value = null;
-    else if (step.value > 3) delete found[CONTROL_NAMES[--step.value - 3]];
+    else if (step.value > 3) { const { [CONTROL_NAMES[--step.value - 3]]: _, ...kept } = found.value; found.value = kept; }
     else if (step.value > 1) step.value--;
     else return false;
     return true;
   }
 
-  return { step, current, candidate, half, oneWay, canAdvance, countdown, start, cancel, next, back, update };
+  /** After the last control: back to it, asked again (the sweep and rest are kept). */
+  function reopen() {
+    const last = CONTROL_NAMES[CONTROL_NAMES.length - 1];
+    const { [last]: _, ...kept } = found.value;
+    found.value = kept;
+    candidate.value = half.value = null;
+    step.value = 2 + CONTROL_NAMES.length;
+  }
+
+  return { step, current, candidate, half, oneWay, found, canAdvance, countdown, start, cancel, next, back, reopen, update };
 }
