@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>In-game menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.ig{container:ig/size;width:100%;height:100vh;overflow:hidden;position:relative;background:#8ec9f0;color:#eef3f7;font-family:Barlow,system-ui,sans-serif;font-size:15px}
+.ig button{font:inherit;color:inherit;cursor:pointer;border:1px solid #2c3d4e;background:#17222e;border-radius:10px;min-height:44px;min-width:0;padding:0 14px}
+.ig button:focus-visible{outline:3px solid #6fd0ff;outline-offset:2px}
+.ig h2{margin:0;font-family:'Barlow Condensed',Barlow,sans-serif}
+.ig .scene{position:absolute;inset:0}.ig .scene svg{width:100%;height:100%;display:block}
+.ig .qb{position:absolute;top:12px;left:12px;display:flex;gap:6px;z-index:3}
+.ig .qb button{display:flex;align-items:center;gap:7px;background:rgba(13,20,28,.78);backdrop-filter:blur(6px);font-weight:600;white-space:nowrap}
+.ig .ic{font-size:18px;line-height:1}
+.ig kbd{font:600 11px ui-monospace,monospace;padding:0 6px;border-radius:5px;border:1px solid #6d7f90;color:#c3d0db;background:rgba(255,255,255,.08)}
+.ig .tr{position:absolute;top:12px;right:12px;display:flex;gap:6px;z-index:3}
+.ig .pill{display:flex;align-items:center;padding:0 10px;min-height:32px;border-radius:10px;background:rgba(13,20,28,.78);font-size:13px;color:#c3d0db}
+.ig .tel{position:absolute;top:68px;left:12px;display:grid;grid-template-columns:auto auto;gap:3px 14px;padding:8px 12px;border-radius:10px;background:rgba(13,20,28,.62);font-size:14px;line-height:1.25}
+.ig .tel span{color:#a9bac9}.ig .tel b{text-align:right;font-variant-numeric:tabular-nums}
+.ig .att{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:min(26cqh,140px);text-align:center;font-size:12px;font-weight:600;text-shadow:0 1px 3px #000}
+.ig .att svg{width:100%;display:block}
+.ig .sticks{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:0 16px 16px;pointer-events:none}
+.ig .pad{position:relative;width:min(30cqh,170px);aspect-ratio:1;border-radius:20%;border:2px solid rgba(238,243,247,.5);background:rgba(13,20,28,.3);box-sizing:border-box}
+.ig .pad i{position:absolute;background:rgba(238,243,247,.28)}
+.ig .knob{position:absolute;width:36%;height:36%;margin:-18% 0 0 -18%;border-radius:50%;background:rgba(238,243,247,.85)}
+.ig .toast{position:absolute;left:50%;bottom:22%;transform:translateX(-50%);padding:8px 16px;border-radius:99px;background:rgba(13,20,28,.88);font-weight:600;z-index:5}
+.ig .veil{position:absolute;inset:0;background:rgba(5,9,13,.62);display:flex;padding:12px;box-sizing:border-box;overflow:auto;z-index:6}
+.ig .panel{margin:auto;width:min(760px,100%);box-sizing:border-box;border-radius:16px;border:1px solid #2c3d4e;background:#0f1923;display:flex;flex-direction:column;max-height:100%}
+.ig .ph{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #223140}
+.ig .pb{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:0 20px;padding:12px 16px 16px;align-content:start}
+.ig .grp{display:flex;flex-direction:column;gap:8px}
+.ig .gt{margin:6px 0 0;font:700 16px 'Barlow Condensed',sans-serif;color:#6fd0ff}
+.ig .row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:52px}
+.ig .rl{flex:1;min-width:0}.ig .rl b{display:block;font-weight:600}.ig .rl span{display:block;font-size:12px;color:#a9bac9;line-height:1.25}
+.ig .seg{display:flex;gap:6px;flex-wrap:wrap}.ig .seg button{flex:1 0 auto;min-height:40px;font-weight:600}
+.ig .segrow{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:12px;background:#17222e;border:1px solid #2c3d4e}
+.ig .segrow>b{font-weight:600;font-size:14px;display:flex;justify-content:space-between}
+.ig .pf{padding:8px 16px;border-top:1px solid #223140;display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;font-size:13px;color:#c3d0db}
+.ig .pf b{display:inline-block;min-width:22px;text-align:center;padding:0 6px;margin-right:5px;border-radius:99px;background:#243444;color:#eef3f7}
+.ig .primary{background:#ff8a3d!important;border-color:#ff8a3d!important;color:#1a0d02!important;font-weight:700}
+.ig .nar{display:none}
+@container ig (max-width:640px){.ig .pb{grid-template-columns:1fr}}
+@container ig ((orientation:portrait) and (max-width:500px)) or ((orientation:landscape) and (max-height:500px)){
+.ig{font-size:13px}
+.ig .qb{top:8px;left:8px;gap:5px}
+.ig .qb button{min-height:40px;min-width:40px;padding:0 10px;justify-content:center}
+.ig .lbl,.ig kbd{display:none}.ig .nar{display:inline}
+.ig .tr{top:8px;right:8px}.ig .pill{min-height:28px;font-size:12px}
+.ig .tel{top:56px;left:8px;font-size:12px;padding:5px 9px;gap:1px 10px}
+.ig .tel .opt{display:none}
+.ig .att{left:auto;right:8px;top:44px;transform:none;width:84px}
+.ig .pad{width:min(26cqw,110px)}
+.ig .sticks{padding:0 10px 10px}
+.ig .ph{padding:8px 10px}.ig .pb{padding:6px 10px 10px;gap:0 12px}
+.ig .row{min-height:44px;padding:0 10px}
+.ig .seg button{min-height:34px}
+.ig .segrow{padding:6px 8px}
+.ig .veil{padding:8px}
+}
+@container ig (orientation:landscape) and (max-height:340px){
+.ig .qb{top:6px;left:6px}.ig .qb button{min-height:34px;min-width:34px}
+.ig .tel{top:46px;left:6px}
+.ig .att{right:60px;top:6px;width:70px}
+.ig .tr{top:6px;right:6px}
+.ig .pad{width:76px}
+.ig .row{min-height:36px}.ig .rl span{display:none}
+.ig .seg button{min-height:30px}
+.ig .ph{padding:5px 10px}.ig .ph h2{font-size:20px!important}.ig .ph button{min-height:34px}
+.ig .pb{padding:4px 10px 8px}.ig .gt{margin:2px 0 0}
+.ig .grp{gap:5px}
+.ig .pf{display:none}
+.ig .segrow{padding:4px 8px}
+}
+@container ig (orientation:portrait) and (max-width:500px){.ig .nar{display:inline}}
+@container ig (orientation:portrait) and (max-width:380px){.ig .tel{grid-template-columns:auto auto}.ig .att{width:72px}.ig .rl span{display:none}}
+@container ig (orientation:portrait){.ig .pb{grid-template-columns:1fr}.ig .veil{align-items:flex-end}.ig .panel{margin-bottom:0}}
+@media (prefers-reduced-motion:reduce){.ig *{transition:none!important}}
+</style>
+</helmet>
+<div class="ig">
+<div class="scene" aria-hidden="true"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"><rect width="160" height="90" fill="#8ec9f0"></rect><path d="M0 58H22V52H34V58H46V50H70V58H100V54H116V58H160V90H0Z" fill="#8b6d52"></path><path d="M0 60H160V90H0Z" fill="#7d8894"></path><path d="M62 90L76 60H84L108 90Z" fill="#9aa3aa"></path><path d="M80 62V90" stroke="#eef3f7" stroke-width=".8" stroke-dasharray="3 3"></path></svg></div>
+
+<div class="qb">
+<button onClick="{{ toggle }}" aria-label="Menu" aria-expanded="{{ open }}"><span class="ic" aria-hidden="true">&#9776;</span><span class="lbl">Menu</span><sc-if value="{{ keys }}" hint-placeholder-val="{{ true }}"><kbd>Esc</kbd></sc-if></button>
+<button onClick="{{ reset }}" aria-label="Reset flight"><span class="ic" aria-hidden="true">&#8634;</span><span class="lbl">Reset</span><sc-if value="{{ keys }}" hint-placeholder-val="{{ true }}"><kbd>R</kbd></sc-if></button>
+<button onClick="{{ nextView }}" aria-label="Change view, now {{ viewName }}"><span class="ic" aria-hidden="true">&#9673;</span><span class="lbl">View: {{ viewName }}</span><span class="nar" style="font-size:12px;font-weight:600">{{ viewShort }}</span><sc-if value="{{ keys }}" hint-placeholder-val="{{ true }}"><kbd>V</kbd></sc-if></button>
+<button onClick="{{ nextSpeed }}" aria-label="Time speed, now {{ speedName }}"><span class="ic" aria-hidden="true">&#9193;</span><span>{{ speedName }}</span><sc-if value="{{ keys }}" hint-placeholder-val="{{ true }}"><kbd>T</kbd></sc-if></button>
+</div>
+<div class="tr"><span class="pill" aria-label="Controller connected" style="color:#3ecf8e">&#127918;</span><span class="pill">48 fps</span></div>
+<div class="tel" aria-label="Flight data"><span>Height</span><b>0 m</b><span>Speed</span><b>0 km/h</b><span class="opt">Distance</span><b class="opt">0 m</b><span>Mode</span><b>Trainer</b><span class="opt">Flaps</span><b class="opt">100 %</b></div>
+<div class="att" aria-hidden="true"><svg viewBox="0 0 100 100"><clipPath id="c"><circle cx="50" cy="50" r="46"></circle></clipPath><g clip-path="url(#c)"><rect width="100" height="50" fill="#3b82d6"></rect><rect y="50" width="100" height="50" fill="#8a5a2b"></rect></g><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(238,243,247,.7)" stroke-width="3"></circle><path d="M30 52l12-2 8 6 8-6 12 2" fill="none" stroke="#ffd447" stroke-width="3" stroke-linecap="round"></path></svg><span class="opt">HDG 046&deg;</span></div>
+<sc-if value="{{ touch }}" hint-placeholder-val="{{ false }}"><div class="sticks" aria-hidden="true"><div class="pad"><i style="left:50%;top:8%;bottom:8%;width:1px"></i><i style="top:50%;left:8%;right:8%;height:1px"></i><div class="knob" style="left:50%;top:92%"></div></div><div class="pad"><i style="left:50%;top:8%;bottom:8%;width:1px"></i><i style="top:50%;left:8%;right:8%;height:1px"></i><div class="knob" style="left:50%;top:50%"></div></div></div></sc-if>
+<sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}"><div class="toast" role="status">{{ toast }}</div></sc-if>
+
+<sc-if value="{{ open }}" hint-placeholder-val="{{ false }}"><div class="veil"><div class="panel" role="dialog" aria-modal="true" aria-labelledby="pt">
+<div class="ph"><h2 id="pt" style="font-size:30px;flex:1">Paused</h2><button class="primary" onClick="{{ resume }}" style="padding:0 22px;outline:{{ resumeRing }};outline-offset:2px">Resume<sc-if value="{{ keys }}" hint-placeholder-val="{{ true }}"> <kbd style="color:#1a0d02;border-color:#1a0d0255">Esc</kbd></sc-if></button></div>
+<div class="pb">
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="2"><div class="grp"><h3 class="gt">{{ g.title }}</h3>
+<sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="3">
+<sc-if value="{{ r.isBtn }}" hint-placeholder-val="{{ true }}"><button class="row" onClick="{{ r.act }}" style="outline:{{ r.ring }};outline-offset:2px"><span class="ic" aria-hidden="true">{{ r.icon }}</span><span class="rl"><b>{{ r.label }}</b><span>{{ r.sub }}</span></span><sc-if value="{{ r.key }}" hint-placeholder-val="{{ true }}"><kbd>{{ r.key }}</kbd></sc-if></button></sc-if>
+<sc-if value="{{ r.isSeg }}" hint-placeholder-val="{{ false }}"><div class="segrow" style="outline:{{ r.ring }};outline-offset:2px"><b><span>{{ r.label }}</span><sc-if value="{{ r.key }}" hint-placeholder-val="{{ true }}"><kbd>{{ r.key }}</kbd></sc-if></b><div class="seg" role="group" aria-label="{{ r.label }}"><sc-for list="{{ r.opts }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="background:{{ o.bg }};color:{{ o.fg }};border-color:{{ o.bd }}">{{ o.name }}</button></sc-for></div></div></sc-if>
+</sc-for></div></sc-for>
+</div>
+<sc-if value="{{ pad }}" hint-placeholder-val="{{ false }}"><div class="pf" role="note"><span><b>A</b>Select</span><span><b>B</b>Resume</span><span><b>&#9650;&#9660;</b>Move</span><span><b>&#9668;&#9658;</b>Change</span></div></sc-if>
+</div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["play","menu"],"default":"play"},"input":{"editor":"enum","options":["keyboard","touch","pad"],"default":"keyboard"},"$preview":{"width":1280,"height":720}}'>
+const VIEWS=[['FPV','FPV'],['Cockpit','Cock'],['Chase','Chase'],['Ground','Gnd']];
+const SPEEDS=['1×','2×','4×'];
+const ORDER=['resume','reset','view','speed','fs','setup','settings','change'];
+class Component extends DCLogic {
+state={open:null,view:0,speed:0,toast:'',foc:0};
+componentDidMount(){
+this.kd=e=>{
+const s=this.state,open=this.isOpen();
+if(e.key==='Escape'){this.setState({open:!open});return;}
+const k=e.key.toLowerCase();
+if(k==='r'&&!open)this.doReset();
+else if(k==='v')this.setState({view:(s.view+1)%VIEWS.length});
+else if(k==='t')this.setState({speed:(s.speed+1)%SPEEDS.length});
+else if(open&&e.key==='ArrowDown'){e.preventDefault();this.setState({foc:Math.min(ORDER.length-1,s.foc+1)});}
+else if(open&&e.key==='ArrowUp'){e.preventDefault();this.setState({foc:Math.max(0,s.foc-1)});}
+};
+window.addEventListener('keydown',this.kd);
+}
+componentWillUnmount(){window.removeEventListener('keydown',this.kd);clearTimeout(this.tt);}
+isOpen(){return this.state.open===null?(this.props.view==='menu'):this.state.open;}
+say(m){clearTimeout(this.tt);this.setState({toast:m});this.tt=setTimeout(()=>this.setState({toast:''}),1600);}
+doReset(){this.setState({open:false});this.say('Flight reset');}
+renderVals(){
+const s=this.state,open=this.isOpen(),inp=this.props.input||'keyboard',pad=inp==='pad',keys=inp!=='touch';
+const ring=id=>pad&&ORDER[s.foc]===id?'3px solid #6fd0ff':'none';
+const seg=(arr,cur,set)=>arr.map((n,i)=>({name:n,on:i===cur,pick:()=>set(i),bg:i===cur?'#eef3f7':'#17222e',fg:i===cur?'#0d141c':'#eef3f7',bd:i===cur?'#eef3f7':'#2c3d4e'}));
+const btn=(id,icon,label,sub,key,act)=>({isBtn:true,isSeg:false,id,icon,label,sub,key:keys?key:'',act,ring:ring(id),opts:[]});
+const sg=(id,label,key,opts)=>({isBtn:false,isSeg:true,id,icon:'',label,sub:'',key:keys?key:'',act:null,ring:ring(id),opts});
+return {
+open,keys,pad,touch:inp==='touch',
+toggle:()=>this.setState({open:!open}),resume:()=>this.setState({open:false}),resumeRing:ring('resume'),
+reset:()=>this.doReset(),nextView:()=>this.setState({view:(s.view+1)%VIEWS.length}),nextSpeed:()=>this.setState({speed:(s.speed+1)%SPEEDS.length}),
+viewName:VIEWS[s.view][0],viewShort:VIEWS[s.view][1],speedName:SPEEDS[s.speed],toast:s.toast,
+groups:[
+{title:'Flight',rows:[
+btn('reset','↺','Reset flight','Back to the start of this flight','R',()=>this.doReset()),
+sg('view','View','V',seg(VIEWS.map(v=>v[0]),s.view,i=>this.setState({view:i}))),
+sg('speed','Time speed','T',seg(SPEEDS,s.speed,i=>this.setState({speed:i}))),
+btn('fs','⛶','Fullscreen','','F',()=>this.say('Fullscreen toggled'))]},
+{title:'Aircraft and settings',rows:[
+btn('setup','⚙︎','Aircraft setup','Rates, mixes, assists','',()=>this.say('Opens aircraft setup')),
+btn('settings','☰','Settings','Controls, graphics, sound','',()=>this.say('Opens settings')),
+btn('change','✈︎','Change flight','Aircraft, map or lesson','',()=>this.say('Opens the selection screens'))]}
+]};
+}
+}
+</script>
+</body>
+</html>

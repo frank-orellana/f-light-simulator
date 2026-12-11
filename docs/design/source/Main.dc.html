@@ -53,7 +53,7 @@ body{margin:0}
 .fl .hd button::after{content:"";position:absolute;inset:-5px -3px}
 .bar{padding:3px 8px!important;gap:8px!important}
 .bar span{font-size:12px!important}
-.fl .bar button{min-height:36px!important;font-size:19px!important;padding:0 28px!important}
+.fl .bar button{min-height:36px!important;font-size:19px!important;padding:0 28px!important}.fl .bar button.two{padding:0 16px!important}
 }
 @container (orientation: landscape) and (max-height:500px){
 .thumbs{display:none!important}
@@ -101,7 +101,8 @@ body{margin:0}
 <sc-if value="{{ canBack }}" hint-placeholder-val="{{ true }}"><span class="chip" style="font-size:13px;font-weight:600;padding:5px 10px;border-radius:99px;background:#ff8a3d;color:#1a0d02;white-space:nowrap">{{ modeName }}</span></sc-if>
 <button aria-label="Settings" style="padding:0 14px"><span class="lbl">Settings</span><span class="gear" aria-hidden="true">⚙︎</span></button>
 <sc-if value="{{ canFs }}" hint-placeholder-val="{{ true }}"><button onClick="{{ fullscreen }}" aria-label="Toggle fullscreen" style="width:44px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4"></path></svg></button></sc-if>
-<button onClick="{{ close }}" aria-label="Close" style="width:44px;font-size:22px">×</button>
+<sc-if value="{{ inFlight }}" hint-placeholder-val="{{ false }}"><button onClick="{{ backToFlight }}" style="padding:0 14px;font-weight:600;border-color:#6fd0ff;color:#6fd0ff;white-space:nowrap"><span class="lbl">Back to flight</span><span class="gear" aria-label="Back to flight" style="font-size:18px">&#8617;</span></button></sc-if>
+<sc-if value="{{ notFlight }}" hint-placeholder-val="{{ true }}"><button onClick="{{ close }}" aria-label="Close" style="width:44px;font-size:22px">×</button></sc-if>
 </header>
 
 <sc-if value="{{ isMode }}" hint-placeholder-val="{{ false }}">
@@ -156,8 +157,9 @@ body{margin:0}
 </section>
 </div>
 <div class="bar" style="padding:10px 16px;border-top:1px solid #223140;display:flex;justify-content:flex-end;align-items:center;gap:16px">
-<span role="status" style="flex:1;font-size:14px;color:#a9bac9">{{ summary }}</span>
-<button onClick="{{ fly }}" disabled="{{ soon }}" style="background:#ff8a3d;border-color:#ff8a3d;color:#1a0d02;font:700 24px 'Barlow Condensed',sans-serif;padding:0 40px;min-height:52px">{{ flyLabel }}</button>
+<span role="status" style="flex:1;min-width:0;font-size:14px;color:#a9bac9">{{ summary }}<sc-if value="{{ inFlight }}" hint-placeholder-val="{{ false }}"><span class="hint" style="display:block;font-size:12px;color:{{ noteColor }}">{{ flightNote }}</span></sc-if></span>
+<sc-if value="{{ canResume }}" hint-placeholder-val="{{ false }}"><button class="two" onClick="{{ resume }}" style="background:#ff8a3d;border-color:#ff8a3d;color:#1a0d02;font:700 24px 'Barlow Condensed',sans-serif;padding:0 32px;min-height:52px">Resume</button></sc-if>
+<button class="two" onClick="{{ fly }}" disabled="{{ soon }}" style="background:{{ flyBg }};border-color:{{ flyBd }};color:{{ flyFg }};font:700 24px 'Barlow Condensed',sans-serif;padding:0 32px;min-height:52px">{{ flyLabel }}</button>
 </div>
 </sc-if>
 
@@ -174,7 +176,7 @@ body{margin:0}
 </sc-if>
 </div></div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":"enum","options":["mode","select"],"default":"mode"},"$preview":{"width":1280,"height":720}}'>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":"enum","options":["mode","select"],"default":"mode"},"flight":{"editor":"enum","options":["no","yes","same","new"],"default":"no"},"$preview":{"width":1280,"height":720}}'>
 const MODES = [['training','Training','Guided lessons, from taxiing to landing.',true],['free','Free flight','Fly anywhere, no goals.',false],['race','Race','Fly through gates against the clock.',true],['mission','Mission','Goals such as rescues and deliveries.',true]];
 const TYPES = [['plane','Airplane'],['heli','Helicopter'],['drone','Drone']];
 // type, name, description, span, weight, model, color, coming soon
@@ -260,6 +262,8 @@ const chip=on=>({on,bg:on?'#eef3f7':'#17222e',fg:on?'#0d141c':'#eef3f7'});
 const mp=MAPS.find(m=>m[0]===st.map)||MAPS[0];
 const view=m=>({name:m[1],text:m[2],sky:SKY,far:m[3],farC:m[4],near:m[5],nearC:m[6],feat:m[7],featC:m[8]});
 const soon=a[7];
+const pf=this.props.flight,inF=pf==='yes'||pf==='same'||pf==='new';
+const fl=pf==='same'||pf==='new'?pf:(st.type!=='drone'||st.map!=='marsh'?'new':st.idx!==0?'same':'none');
 const modeName=MODES.find(m=>m[0]===st.mode)[1];
 return {
 isMode:screen==='mode',isSelect:screen==='select',isMaps:screen==='maps',canBack:screen!=='mode',modeName,
@@ -281,8 +285,12 @@ map:view(mp),openMaps:()=>this.setState({screen:'maps'}),
 mapCards:MAPS.map(m=>({...view(m),on:m===mp,ring:m===mp?'#ff8a3d':'#2c3d4e',pick:()=>this.setState({map:m[0],screen:'select',flown:false})})),
 assists:ASSISTS.map(o=>({name:o[0],...chip(st.assist===o[0]),pick:()=>this.setState({assist:o[0],flown:false})})),
 assistText:ASSISTS.find(o=>o[0]===st.assist)[1],
-summary:soon?a[1]+' is coming soon':st.flown?'Ready: this is where the sim would load.':a[1]+' at '+mp[1],
-flyLabel:'Fly',fly:()=>this.setState({flown:true})
+summary:soon?a[1]+' is coming soon':st.flown==='back'?'Back to your paused flight: this is where the sim would resume.':st.flown==='resume'?'Resuming with '+a[1]+': this is where the sim would continue.':st.flown?'Ready: this is where the sim would load.':a[1]+' at '+mp[1],
+flyLabel:inF?'New flight':'Fly',inFlight:inF,notFlight:!inF,backToFlight:()=>this.setState({type:'drone',idx:0,map:'marsh',flown:'back'}),
+canResume:inF&&fl==='same',resume:()=>this.setState({flown:'resume'}),
+flightNote:fl==='same'?'Resume keeps your position and swaps the aircraft.':fl==='new'?'This starts a new flight. Your current progress will be lost.':'Back to flight (top right) returns to where you paused.',
+noteColor:fl==='new'?'#ffb36b':'#6fd0ff',
+flyBg:inF&&fl==='same'?'#17222e':'#ff8a3d',flyBd:inF&&fl==='same'?'#2c3d4e':'#ff8a3d',flyFg:inF&&fl==='same'?'#eef3f7':'#1a0d02',fly:()=>this.setState({flown:true})
 };
 }
 }

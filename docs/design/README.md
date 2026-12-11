@@ -99,6 +99,27 @@ design viewer to run.
 - Found step has a quiet "Copy from another controller / Load a file" row. Loading
   jumps to the final check.
 
+### In-game menu (page "In-game menu", `source/InGame.dc.html`, `Ig*.dc.html` views)
+- Four quick buttons stay on screen during flight: Menu, Reset, View, Time speed. Icons
+  only on phones (the view button adds a short name). Key hints (Esc, R, V, T) show for
+  keyboard players only.
+- Menu pauses the sim and opens a "Paused" panel: Resume first, then Flight (reset, view,
+  time speed, fullscreen) and Aircraft and settings (aircraft setup, settings, change
+  flight). Portrait panels slide up from the bottom. Controller: focus ring, A/B hints.
+- "Aircraft" is renamed "Change flight" (aircraft, map or lesson); "Set up" is
+  "Aircraft setup". Names are open to change.
+- Screen zones in flight: quick buttons top left, flight data below them, attitude
+  indicator top centre (top right on phones), controller and fps chips top right, touch
+  sticks at the bottom. The Training HUD card also sits top centre; on phones the
+  attitude indicator must stay right of it or hide during lessons.
+- Selection screens opened from a flight show Back to flight (top right, discards any
+  changes) in place of the close button. Fly becomes New flight. What the bottom bar shows
+  depends on what the player changed:
+  nothing changed: New flight only; another aircraft of the same category (airplane,
+  helicopter, drone): Resume (swaps the aircraft, keeps position) and New flight; different
+  map or category: New flight only, with a note that progress will be lost.
+  Reset becomes Restart lesson in Training (not drawn).
+
 ## Open items
 - Airplane and helicopter names and specs are placeholders.
 - Recommended-radios and controller-setup links are placeholders.
