@@ -17,6 +17,7 @@ import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { Vec3 } from '@f-light/core/math';
 import type { FieldMap } from '@f-light/core/map';
 import type { AircraftState } from '@f-light/core/flightModel';
+import type { TrainingMarker } from '@f-light/core/training';
 import type { FovView, GraphicsSettings, RenderScale, SceneryDetail, Season } from '@f-light/core/settings';
 import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, type View } from './cameras';
 import { createBoundary } from './boundary';
@@ -27,6 +28,7 @@ import { createRadioScreen } from './radioScreen';
 import { buildCabin, type Cabin } from './cabin';
 import { moveParts, PROP_DISC, type MovingModel } from './movingParts';
 import { buildHeli, type HeliModel } from './heli';
+import { createTrainingVisuals } from './training';
 
 export { VIEWS, nextView, type View } from './cameras';
 
@@ -52,6 +54,10 @@ export interface Renderer {
   setAircraft(look: AirplaneLook): void;
   /** Builds this map's scenery in place of the last one's. */
   setMap(map: FieldMap): void;
+  /** Sets the 3D spatial markers for an active training lesson (empty list hides all). */
+  setTraining(markers: readonly TrainingMarker[]): void;
+  /** Moves the RC pilot's eyes in Ground view (e.g. for a lesson anchor). */
+  setPilot(at: Vec3): void;
   /** The field of view drawn for a view with this change applied, in degrees. */
   fieldOfView(view: FovView, changeDegrees: number): number;
   /**
@@ -125,6 +131,8 @@ export function startRenderer(
   const boundary = createBoundary(scene, new Vector3(0.75, 0.83, 0.93));
   const sun = createSun(scene);
   const world = createWorldTerrain(scene);
+  const training = createTrainingVisuals(scene);
+  let trainingMarkers: readonly TrainingMarker[] = [];
 
   const paint = (name: string, r: number, g: number, b: number) => {
     const m = new StandardMaterial(name, scene);
@@ -385,6 +393,7 @@ export function startRenderer(
     if (cabin && getView() === 'cockpit') cabin.update(state);
     moving?.update(state);
     heli?.update(state);
+    training.update(trainingMarkers, dt);
     radio.update(getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
     scene.render();
     warm ||= scene.isReady();
@@ -424,6 +433,12 @@ export function startRenderer(
       warm = false; // its scenery's shaders
       setMap(map);
     },
+    setTraining(markers) {
+      trainingMarkers = markers;
+    },
+    setPilot(at) {
+      PILOT.set(at[0], at[1], at[2]);
+    },
     screenPoint,
     cost: () => cost,
     info: () => ({ gpu: engine.getGlInfo().renderer, width: engine.getRenderWidth(), height: engine.getRenderHeight() }),
@@ -433,6 +448,7 @@ export function startRenderer(
     },
     stop() {
       window.removeEventListener('resize', resize);
+      training.dispose();
       engine.dispose();
     },
   };
