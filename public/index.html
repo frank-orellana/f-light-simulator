@@ -32,6 +32,31 @@ code{background:#eef0f4;padding:0 3px;border-radius:3px;user-select:all;word-bre
 .tipwrap{display:inline-flex}
 #tip{position:fixed;z-index:9999;max-width:300px;padding:6px 8px;border-radius:5px;background:#1d2330;color:#f7f8fa;font:12px/1.35 system-ui,Segoe UI,sans-serif;box-shadow:0 3px 12px #0004;pointer-events:none;opacity:0;transition:opacity .1s;white-space:pre-line}
 #tip.on{opacity:1}
+.leaflet-tooltip.poi-tt{background:#1d2330;color:#f7f8fa;border:1px solid #394357;border-radius:6px;padding:6px 9px;box-shadow:0 4px 14px #0005;font:12px/1.4 system-ui,Segoe UI,sans-serif;max-width:310px;white-space:normal}
+.leaflet-tooltip.poi-tt::before{border-top-color:#1d2330}
+.poi-tt .tt-title{font-weight:600;font-size:12.5px;color:#fff}
+.poi-tt .tt-sub{color:#c6d0e3;font-size:11.5px}
+.poi-tt .tt-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.poi-tt .tt-b{border-radius:8px;padding:0 6px;font-size:10.5px;background:#2f3a4f;color:#dce6f8}
+.poi-tt .tt-b.ok{background:#1a5e2f;color:#d6fae0}.poi-tt .tt-b.info{background:#1e4599;color:#d8e7ff}
+.poi-tt .tt-hint{margin-top:4px;font-size:10.5px;color:#93a2be}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:3px;vertical-align:middle}
+#poiPanel{display:none;width:410px;min-width:340px;max-width:44vw;overflow-y:auto;border-left:1px solid #d6dbe4;background:#f7f8fa;padding:0 0 16px}
+#poiPanel.open{display:block}
+.poi-hd{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #d6dbe4;padding:10px 12px}
+.poi-hd-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.poi-hd-title{font-size:14.5px;font-weight:600;line-height:1.25}
+.poi-close{padding:1px 7px;font-size:15px;line-height:1.2}
+.poi-body{padding:8px 12px}
+.psec{background:#fff;border:1px solid #d6dbe4;border-radius:6px;padding:8px 10px;margin:8px 0}
+.psec h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#59647a;margin:0 0 6px;display:flex;justify-content:space-between;align-items:center}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px}
+.kv dt{color:#59647a}.kv dd{margin:0;word-break:break-word}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.thumb{display:block;text-decoration:none;color:inherit;border:1px solid #d6dbe4;border-radius:4px;overflow:hidden;background:#111}
+.thumb img{display:block;width:100%;height:78px;object-fit:cover}
+.thumb div{background:#fff;padding:3px 5px;font-size:10.5px;color:#3a4457;line-height:1.25}
+.plist{margin:4px 0 0;padding:0;list-style:none}.plist li{padding:4px 0;border-bottom:1px solid #eef0f4;font-size:12px}.plist li:last-child{border-bottom:0}
 </style></head><body>
 <div id="side">
 <h2 data-tip="Set the reference point used to probe source coverage, pre-fill the download label, and center the Radius selector."><span>1</span>Location</h2>
@@ -66,8 +91,10 @@ code{background:#eef0f4;padding:0 3px;border-radius:3px;user-select:all;word-bre
 <h2 data-tip="Download jobs saved in data/tiles/ (and synced to data/index.sqlite). Jobs persist across restarts — interrupted or cancelled jobs can be resumed without re-downloading tiles already on disk.">Jobs</h2><div id="jobs" class="small">No jobs yet.</div>
 </div>
 <div style="position:relative;flex:1;display:flex"><div id="map"></div>
-<div class="mode"><label data-tip="Click anywhere on the map to move the pinned Location and re-check source coverage.&#10;Red airport dots (visible at zoom 8+) snap to that airport when clicked."><input type="radio" name="mode" value="pick" checked> Pick point</label><label data-tip="Shows the Selection tile level grid on the map.&#10;Click a cell to toggle it, Shift+drag to add a box, or Shift+Alt+drag to remove a box."><input type="radio" name="mode" value="tiles"> Select tiles</label>
-<label data-tip="Toggle the live preview overlay of the selected source on top of OpenStreetMap (fetched on demand through the local server, not saved to disk)."><input type="checkbox" id="showSrc" checked> source imagery</label> <span id="gridHint" class="small" data-tip="Grid lines hide when more than 1,500 cells are in view to keep the map responsive. Zoom in or pick a lower Selection tile level."></span></div></div>
+<div class="mode"><label data-tip="Click anywhere on the map to move the pinned Location and re-check source coverage.&#10;Airport dots open the POI side panel with runways, built place data, downloads, and cache."><input type="radio" name="mode" value="pick" checked> Pick point</label><label data-tip="Shows the Selection tile level grid on the map.&#10;Click a cell to toggle it, Shift+drag to add a box, or Shift+Alt+drag to remove a box."><input type="radio" name="mode" value="tiles"> Select tiles</label>
+<label data-tip="Toggle the live preview overlay of the selected source on top of OpenStreetMap (fetched on demand through the local server, not saved to disk)."><input type="checkbox" id="showSrc" checked> source imagery</label>
+<span class="small" style="margin-left:4px" data-tip="Map POI marker colours:&#10;• Green: built place in data/places/&#10;• Blue: recipe ready or downloaded tile job&#10;• Red: airport (visible at zoom 8+)"><span class="dot" style="background:#1a7f37"></span>built <span class="dot" style="background:#2b5fd9"></span>recipe/tiles <span class="dot" style="background:#c0392b"></span>airport</span> <span id="gridHint" class="small" data-tip="Grid lines hide when more than 1,500 cells are in view to keep the map responsive. Zoom in or pick a lower Selection tile level."></span></div></div>
+<aside id="poiPanel" aria-label="POI details"></aside>
 <div id="tip"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -79,7 +106,7 @@ const fmt=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':(b/
 const lon2x=(lon,z)=>Math.max(0,Math.min(2**z-1,Math.floor((lon+180)/360*2**z)));
 const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.max(0,Math.min(2**z-1,Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)))};
 const x2lon=(x,z)=>x/2**z*360-180, y2lat=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI;
-const S={loc:null,sources:[],probe:{},src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true};
+const S={loc:null,sources:[],probe:{},src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true,poi:null,poiFootprintSlug:null,featuredCodes:new Set()};
 
 // ---- tooltips
 const tipEl=$('#tip'); let tipTarget=null;
@@ -109,7 +136,7 @@ document.addEventListener('mousedown',()=>{tipTarget=null;tipEl.classList.remove
 // ---- map
 const map=L.map('map',{boxZoom:false}).setView([39,-98],4);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
-const canvas=L.canvas({padding:.5}), gridG=L.layerGroup().addTo(map), selG=L.layerGroup().addTo(map), apG=L.layerGroup().addTo(map);
+const canvas=L.canvas({padding:.5}), gridG=L.layerGroup().addTo(map), selG=L.layerGroup().addTo(map), placeG=L.layerGroup().addTo(map), apG=L.layerGroup().addTo(map), featG=L.layerGroup().addTo(map);
 let marker=null;
 const mode=()=>document.querySelector('input[name=mode]:checked').value;
 
@@ -125,7 +152,8 @@ function setLoc(lat,lon,label,code,name,zoom,faa){
   S.loc={lat,lon,label,code,name};
   if(marker)map.removeLayer(marker); marker=L.marker([lat,lon]).addTo(map);
   map.setView([lat,lon],zoom||13);
-  $('#locInfo').innerHTML=`<b>${esc(label)}</b> ${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+  $('#locInfo').innerHTML=`<b>${esc(label)}</b> ${lat.toFixed(5)}, ${lon.toFixed(5)} <a href="#" id="openPoiLink" data-tip="Open the right-hand POI panel with detailed runways, built place info, downloads, and build cache.">POI details</a>`;
+  $('#openPoiLink').onclick=e=>{e.preventDefault();openPoi({code,ident:code,lat,lon,name:name||label})};
   renderFaa(faa||null);
   if(!faa&&code){api('/api/faa/'+encodeURIComponent(code)).then(d=>{if(S.loc?.code===code)renderFaa(d)}).catch(()=>{})}
   $('#label').value=code||label.replace(/[^A-Za-z0-9]+/g,'_').slice(0,20);
@@ -136,19 +164,255 @@ function setLoc(lat,lon,label,code,name,zoom,faa){
 }
 let aT; $('#aq').oninput=()=>{clearTimeout(aT);aT=setTimeout(async()=>{const q=$('#aq').value.trim();if(q.length<2){$('#acRes').innerHTML='';return}
   try{const r=await api('/api/airports?q='+encodeURIComponent(q));$('#acRes').innerHTML=r.map((a,i)=>`<div data-i="${i}"><b>${esc(a.code)}</b> ${esc(a.name)} <span class=small>${esc(a.city||'')} ${esc(a.country)} · ${a.type.replace('_',' ')}${a.faa?.runways?.length?` · ${a.faa.runways.length} rwy`:''}</span></div>`).join('');
-  $('#acRes').querySelectorAll('div').forEach(d=>d.onclick=()=>{const a=r[+d.dataset.i];$('#acRes').innerHTML='';$('#aq').value=a.code+' '+a.name;setLoc(a.lat,a.lon,a.code+' '+a.name,a.code,a.name,14,a.faa)})}
+  $('#acRes').querySelectorAll('div').forEach(d=>d.onclick=()=>{const a=r[+d.dataset.i];$('#acRes').innerHTML='';$('#aq').value=a.code+' '+a.name;setLoc(a.lat,a.lon,a.code+' '+a.name,a.code,a.name,14,a.faa);openPoi({code:a.code,ident:a.ident,lat:a.lat,lon:a.lon,name:a.name})})}
   catch(e){$('#acRes').innerHTML='<div class=err>'+esc(e.message)+'</div>'}},200)};
 $('#pq').onkeydown=async e=>{if(e.key!=='Enter')return;try{const r=await api('/api/geocode?q='+encodeURIComponent(e.target.value));if(!r.length)return $('#locInfo').textContent='No results.';
   $('#acRes').innerHTML=r.map((a,i)=>`<div data-i="${i}">${esc(a.name)}</div>`).join('');$('#acRes').querySelectorAll('div').forEach(d=>d.onclick=()=>{const a=r[+d.dataset.i];$('#acRes').innerHTML='';setLoc(a.lat,a.lon,a.name.split(',')[0],null,null,14)})}catch(er){$('#locInfo').textContent=er.message}};
 $('#llGo').onclick=()=>{const m=$('#ll').value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);if(m)setLoc(+m[1],+m[2],'Custom point',null,null,14)};
 
+// ---- POI map markers, rich hover tooltips, and right-hand detail panel
+const fmtType=t=>t?t.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()):'Airport';
+const fmtUse=u=>u==='PU'?'Public':u==='PR'?'Private':u||'';
+const ftToM=ft=>ft!=null?Math.round(ft*0.3048):null;
+
+function poiTooltipHtml(a){
+  const faa=a.faaSummary, p=a.poi||{};
+  const placeLine=[fmtType(a.type),a.city,a.region||a.country,fmtUse(faa?.use)].filter(Boolean).join(' · ');
+  const elevFt=a.elevation_ft;
+  const elevTxt=elevFt!=null?`Elev ${Math.round(elevFt).toLocaleString()} ft (${ftToM(elevFt)} m)`:'';
+  const lr=faa?.longestRunway;
+  const rwyTxt=lr?`Rwy ${lr.id} ${lr.length_ft?Math.round(lr.length_ft).toLocaleString():'?'}×${lr.width_ft||'?'} ft ${lr.surface||''}${faa.runwayCount>1?` (+${faa.runwayCount-1} more)`:''}`:'';
+  const techLine=[elevTxt,rwyTxt].filter(Boolean).join(' · ');
+  const badges=[];
+  if(p.hasPlace)badges.push(`<span class="tt-b ok">✓ Built place (${esc(p.placeSlug)} · ${fmt(p.placeBytes)}${p.placeShippable?' · shippable':''})</span>`);
+  else if(p.hasRecipe)badges.push(`<span class="tt-b info">Recipe: ${esc(p.recipeSlug)}</span>`);
+  if(p.tileJobs>0)badges.push(`<span class="tt-b info">${p.tileJobs} tile job${p.tileJobs>1?'s':''}</span>`);
+  if(p.inRegionRecommended>0)badges.push(`<span class="tt-b">${p.inRegionRecommended} recommended imagery source${p.inRegionRecommended>1?'s':''}</span>`);
+  return `<div class="tt-title">${esc(a.code)} — ${esc(a.name)}</div>`+
+    (placeLine?`<div class="tt-sub">${esc(placeLine)}</div>`:'')+
+    (techLine?`<div class="tt-sub">${esc(techLine)}</div>`:'')+
+    (badges.length?`<div class="tt-badges">${badges.join('')}</div>`:'')+
+    `<div class="tt-hint">Click for details, downloads &amp; cache</div>`;
+}
+
+function addAirportMarker(a,group){
+  const p=a.poi||{};
+  const style=p.hasPlace
+    ?{radius:7,color:'#0f5223',fillColor:'#1a7f37',weight:2,fillOpacity:.9}
+    :(p.hasRecipe||p.tileJobs>0)
+      ?{radius:6,color:'#1a42a0',fillColor:'#2b5fd9',weight:2,fillOpacity:.85}
+      :{radius:5,color:'#c0392b',fillColor:'#e04f43',weight:1,fillOpacity:.8};
+  L.circleMarker([a.lat,a.lon],style)
+    .bindTooltip(poiTooltipHtml(a),{direction:'top',offset:[0,-6],opacity:.97,className:'poi-tt'})
+    .on('click',ev=>{
+      L.DomEvent.stopPropagation(ev);
+      $('#aq').value=a.code+' '+a.name;
+      setLoc(a.lat,a.lon,a.code+' '+a.name,a.code,a.name,Math.max(map.getZoom(),13));
+      openPoi({code:a.code,ident:a.ident,lat:a.lat,lon:a.lon,name:a.name});
+    })
+    .addTo(group);
+}
+
+async function loadFeaturedPois(){
+  try{
+    const list=await api('/api/pois');
+    featG.clearLayers(); S.featuredCodes.clear();
+    list.forEach(a=>{S.featuredCodes.add(a.code.toUpperCase());addAirportMarker(a,featG)});
+  }catch{}
+}
+
 // airports in view
 let apT;function loadAp(){clearTimeout(apT);apT=setTimeout(async()=>{apG.clearLayers();if(map.getZoom()<8)return;const b=map.getBounds();
   try{const r=await api(`/api/airports-in?s=${b.getSouth()}&w=${b.getWest()}&n=${b.getNorth()}&e=${b.getEast()}&all=${map.getZoom()>=12?1:0}`);
-  r.forEach(a=>L.circleMarker([a.lat,a.lon],{radius:5,color:'#c0392b',weight:1,fillOpacity:.8}).bindTooltip(`${a.code} ${a.name}`).on('click',ev=>{L.DomEvent.stopPropagation(ev);$('#aq').value=a.code+' '+a.name;setLoc(a.lat,a.lon,a.code+' '+a.name,a.code,a.name,14)}).addTo(apG))}catch{}},300)}
+  r.forEach(a=>{if(!S.featuredCodes.has(a.code.toUpperCase()))addAirportMarker(a,apG)})}catch{}},300)}
+
+function clearPlaceFootprint(){placeG.clearLayers();S.poiFootprintSlug=null}
+function togglePlaceFootprint(pl){
+  if(!pl?.bounds){return}
+  if(S.poiFootprintSlug===pl.slug){clearPlaceFootprint();renderPoiPanel();return}
+  clearPlaceFootprint(); S.poiFootprintSlug=pl.slug;
+  const b=pl.bounds;
+  L.rectangle([[b.south,b.west],[b.north,b.east]],{color:'#1a7f37',weight:2,fillOpacity:.06,interactive:false}).bindTooltip(`Built place bounds (±${pl.bounds.half_m||'?'} m)`).addTo(placeG);
+  const o=S.poi;
+  if(pl.imagery?.rings?.length&&o){
+    const mPerDegLat=111320, mPerDegLon=111320*Math.cos(o.lat*Math.PI/180);
+    pl.imagery.rings.forEach(r=>{
+      const cx=r.centre?.[0]||0, cz=r.centre?.[1]||0;
+      const clat=o.lat+cz/mPerDegLat, clon=o.lon+cx/mPerDegLon;
+      const dLat=r.half_m/mPerDegLat, dLon=r.half_m/mPerDegLon;
+      L.rectangle([[clat-dLat,clon-dLon],[clat+dLat,clon+dLon]],{color:'#2b5fd9',weight:1.5,dashArray:'5 4',fillOpacity:.04,interactive:false}).addTo(placeG);
+    });
+  }
+  map.fitBounds([[b.south,b.west],[b.north,b.east]],{padding:[24,24]});
+  renderPoiPanel();
+}
+
+function closePoi(){
+  $('#poiPanel').classList.remove('open');
+  setTimeout(()=>map.invalidateSize(),50);
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#poiPanel').classList.contains('open'))closePoi()});
+
+async function openPoi(q){
+  const panel=$('#poiPanel');
+  const wasOpen=panel.classList.contains('open');
+  panel.classList.add('open');
+  panel.innerHTML='<div class="poi-hd"><div class="poi-hd-top"><div class="poi-hd-title">Loading POI…</div><button class="poi-close" onclick="closePoi()">×</button></div></div>';
+  if(!wasOpen)setTimeout(()=>map.invalidateSize(),50);
+  const usp=new URLSearchParams();
+  if(q.code)usp.set('code',q.code);
+  if(q.ident)usp.set('ident',q.ident);
+  if(q.name)usp.set('name',q.name);
+  if(q.lat!=null&&Number.isFinite(q.lat))usp.set('lat',String(q.lat));
+  if(q.lon!=null&&Number.isFinite(q.lon))usp.set('lon',String(q.lon));
+  try{
+    S.poi=await api('/api/poi?'+usp.toString());
+    renderPoiPanel();
+  }catch(e){
+    panel.innerHTML=`<div class="poi-hd"><div class="poi-hd-top"><div class="poi-hd-title err">Failed to load POI</div><button class="poi-close" onclick="closePoi()">×</button></div></div><div class="poi-body err">${esc(e.message)}</div>`;
+  }
+}
+
+function renderPoiPanel(){
+  const d=S.poi, panel=$('#poiPanel');
+  if(!d||!panel.classList.contains('open'))return;
+  const sub=[fmtType(d.type),d.city,d.region||d.country,fmtUse(d.faa?.use)].filter(Boolean).join(' · ');
+  const g=`https://www.google.com/maps/@${d.lat},${d.lon},17z/data=!3m1!1e3`, o=`https://www.openstreetmap.org/#map=17/${d.lat}/${d.lon}`, bi=`https://www.bing.com/maps?cp=${d.lat}~${d.lon}&lvl=17&style=h`;
+  const elevTxt=d.elevation_ft!=null?`${Math.round(d.elevation_ft).toLocaleString()} ft (${(d.elevation_ft*0.3048).toFixed(1)} m) MSL`:'—';
+  const idList=[d.code,d.iata&&`IATA ${d.iata}`,d.local&&d.local!==d.code&&`FAA ${d.local}`].filter(Boolean).join(' · ')||'—';
+
+  // Runways table
+  let rwyHtml='<div class="small">No FAA runway records indexed for this location.</div>';
+  if(d.faa?.runways?.length){
+    rwyHtml=`<table><tr><th>Rwy</th><th>Size</th><th>Surface</th><th>Ends &amp; True Hdg</th></tr>`+
+      d.faa.runways.map(r=>{
+        const lenM=r.length_ft?Math.round(r.length_ft*0.3048):null, widM=r.width_ft?Math.round(r.width_ft*0.3048):null;
+        const size=r.length_ft?`${Math.round(r.length_ft).toLocaleString()}×${r.width_ft||'?'} ft<br><span class="small">${lenM}×${widM||'?'} m</span>`:'—';
+        const ends=(r.ends||[]).map(e=>{
+          const bits=[];
+          if(e.true_heading!=null)bits.push(String(Math.round(e.true_heading)).padStart(3,'0')+'°');
+          if(e.displaced_threshold_ft)bits.push(`DT ${e.displaced_threshold_ft} ft`);
+          if(e.right_traffic)bits.push('RT');
+          return `<b>${esc(e.id)}</b>${bits.length?' ('+esc(bits.join(', '))+')':''}`;
+        }).join('<br>')||'—';
+        return `<tr><td><b>${esc(r.id)}</b></td><td>${size}</td><td>${esc(r.surface||'—')}</td><td style="text-align:left">${ends}</td></tr>`;
+      }).join('')+`</table>`;
+  }
+
+  // Built place & recipe section
+  let placeHtml='';
+  if(d.place){
+    const pl=d.place, fpOn=S.poiFootprintSlug===pl.slug;
+    const rings=(pl.imagery?.rings||[]).map(r=>{
+      const url=`/places/${encodeURIComponent(pl.slug)}/${encodeURIComponent(r.file)}`;
+      return `<a class="thumb" target="_blank" href="${url}" data-tip="Open ${esc(r.file)} (${r.pixels}px, ±${r.half_m} m, source: ${esc(r.sourceId)})"><img src="${url}" alt="${esc(r.name)}"><div><b>${esc(r.name)}</b><br>±${r.half_m} m · ${r.pixels}px</div></a>`;
+    }).join('');
+    const feats=pl.features?Object.entries(pl.features).filter(([,v])=>v).map(([k,v])=>`${k} (${v.sourceId||v.file})`).join(', '):'';
+    const filesHtml=(pl.files||[]).map(f=>`<li><a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/${encodeURIComponent(f.path)}">${esc(f.path)}</a> <span class="small">· ${fmt(f.bytes)}</span></li>`).join('');
+    const srcsHtml=(pl.sources||[]).map(s=>`<li><b>${esc(s.id)}</b>${s.vintage?` (${esc(s.vintage)})`:''} · <span class="small">commercial: ${esc(s.commercialRedistribution||'?')} · ${esc(s.licence||'')}</span></li>`).join('');
+    placeHtml=`<div class="row"><span class="b ok">Built v${pl.version}</span><span class="b ${pl.shippable?'ok':'blocked'}">${pl.shippable?'shippable':'not shippable'}</span><span class="small">${fmt(pl.totalBytes)} · built ${esc((pl.built||'').slice(0,16).replace('T',' '))}</span></div>`+
+      (pl.reasons?.length?`<div class="small err">${esc(pl.reasons.join('; '))}</div>`:'')+
+      `<div class="row">${pl.bounds?`<button id="poiFpBtn">${fpOn?'Hide':'Show'} footprint &amp; rings on map</button>`:''}<a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/place.json" class="small">place.json</a> · <a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/ATTRIBUTION.txt" class="small">ATTRIBUTION.txt</a></div>`+
+      (rings?`<div class="thumbs">${rings}</div>`:'')+
+      `<dl class="kv" style="margin-top:6px"><dt>Folder</dt><dd><code>${esc(pl.dir)}</code></dd>`+
+      (pl.terrain?`<dt>Terrain</dt><dd>${esc(pl.terrain.file)} (${esc(pl.terrain.format||'')}, ${esc(pl.terrain.sourceId||'')})</dd>`:'')+
+      (feats?`<dt>Features</dt><dd>${esc(feats)}</dd>`:'')+
+      (pl.worldReach_m?`<dt>World reach</dt><dd>±${(pl.worldReach_m/1000).toFixed(1)} km</dd>`:'')+
+      `</dl>`+
+      (filesHtml?`<details><summary>Files (${pl.files.length})</summary><ul class="plist">${filesHtml}</ul></details>`:'')+
+      (srcsHtml?`<details><summary>Sources &amp; licences (${pl.sources.length})</summary><ul class="plist">${srcsHtml}</ul></details>`:'');
+  }
+  if(d.recipe){
+    const rc=d.recipe;
+    placeHtml+=`<div style="margin-top:${d.place?8:0}px"><span class="b cov">Recipe: ${esc(rc.slug)}</span> <span class="small">world reach ±${(rc.worldReach_m/1000).toFixed(0)} km${rc.imagerySourceId?` · ${esc(rc.imagerySourceId)}`:''}</span><div class="small" style="margin-top:3px">Build: <code>${esc(rc.buildCommand)}</code></div></div>`;
+  }
+  if(!d.place&&!d.recipe){
+    placeHtml='<div class="small">No built place or recipe for this airport yet.</div>';
+  }
+
+  // Tile jobs & SQLite assets
+  let dlHtml='';
+  if(d.tileJobs?.length){
+    dlHtml+=`<ul class="plist">`+d.tileJobs.map(j=>{
+      const st=j.stats, done=st.ok+st.missing+st.failed, pct=st.total?Math.round(done/st.total*100):0;
+      const pv=S.previews[j.id]?'Hide':'Preview';
+      return `<li><b>${esc(j.label)}</b> <span class="b ${j.match==='airport'?'cov':'nocov'}">${j.match==='airport'?'airport':'covers area'}</span><br>`+
+        `<span class="small">${esc(j.source_name)} · z${j.zmin}–${j.zmax} · ${esc(j.status)} (${pct}%) · ${fmt(st.bytes)}</span>`+
+        `<div class="row"><button onclick="preview('${j.id}','${j.folder}','${j.ext}',${j.zmin},${j.zmax});renderPoiPanel()">${pv} on map</button><code class="small">${esc(j.dir)}</code></div></li>`;
+    }).join('')+`</ul>`;
+  } else {
+    dlHtml+='<div class="small">No tile download jobs for this location yet.</div>';
+  }
+  if(d.assets?.length){
+    dlHtml+=`<details open><summary>SQLite assets (${d.assets.length})</summary><ul class="plist">`+
+      d.assets.map(a=>`<li><b>${esc(a.what)}</b> <span class="small">(${esc(a.source)} · ${esc(a.status)} · ${fmt(a.bytes||0)})</span>${a.path?`<br><code class="small">${esc(a.path)}</code>`:''}</li>`).join('')+`</ul></details>`;
+  }
+
+  // Build cache
+  const c=d.cache;
+  let cacheHtml='';
+  if(c&&c.totalBytes>0){
+    const rows=[];
+    if(c.footprints)rows.push(`<li><b>Building footprints</b>: ${c.footprints.files} file(s) · ${fmt(c.footprints.bytes)}<br><code class="small">${esc(c.footprints.dir)}</code></li>`);
+    if(c.landcover)rows.push(`<li><b>Land cover</b>: ${c.landcover.files} file(s) · ${fmt(c.landcover.bytes)}<br><span class="small">${c.landcover.items.map(i=>`${esc(i.name)} (${fmt(i.bytes)})`).join(', ')}</span></li>`);
+    c.tiles.forEach(t=>{
+      const zTxt=t.zooms.length>1?`z${t.zooms[0]}–z${t.zooms[t.zooms.length-1]} (${t.zooms.map(z=>'z'+z).join(', ')})`:`z${t.zooms[0]}`;
+      rows.push(`<li><b>Cached tiles · ${esc(t.sourceKey)}</b>: ${t.tiles.toLocaleString()} tile(s) · ${fmt(t.bytes)}<br><span class="small">${esc(zTxt)}</span></li>`);
+    });
+    cacheHtml=`<ul class="plist">${rows.join('')}</ul>`;
+  } else {
+    cacheHtml='<div class="small">No cached build artifacts near this location.</div>';
+  }
+
+  // In-region imagery sources
+  const recSrcs=(d.inRegionSources||[]).filter(s=>s.recommended);
+  const notRecSrcs=(d.inRegionSources||[]).filter(s=>!s.recommended);
+  const srcHtml=recSrcs.length
+    ?`<ul class="plist">`+recSrcs.map(s=>`<li style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span><b>${esc(s.name)}</b><br><span class="b ${s.policyLevel}">${esc(s.automated_download)}</span><span class="small">${esc(s.resolution_m||'?')} m · max z${s.maxZoom}</span></span><button onclick="selectSourceFromPoi('${esc(s.id)}')">Use</button></li>`).join('')+`</ul>`+
+      (notRecSrcs.length?`<div class="small" style="margin-top:4px">+ ${notRecSrcs.length} not-recommended source(s) in region (enable toggle in Step 2 to view).</div>`:'')
+    :'<div class="small">No recommended tile sources match this region.</div>';
+
+  // Nearby landmarks
+  const lmHtml=d.nearbyLandmarks?.length
+    ?`<ul class="plist">`+d.nearbyLandmarks.map(l=>`<li><b>${esc(l.name)}</b> <span class="small">${esc(l.kind||'landmark')} · ${l.dist_km.toFixed(1)} km</span></li>`).join('')+`</ul>`
+    :`<div class="small">${d.totalLandmarksInDb?`No landmarks within 25 km (${d.totalLandmarksInDb.toLocaleString()} in index).`:'Only airports are indexed right now (0 landmarks in data/index.sqlite).'}</div>`;
+
+  panel.innerHTML=
+    `<div class="poi-hd">`+
+      `<div class="poi-hd-top"><div><div class="poi-hd-title">${d.code?`<span class="b cov">${esc(d.code)}</span> `:''}${esc(d.name)}</div>`+
+      `<div class="small" style="margin-top:2px">${esc(sub||'Point of interest')}</div></div>`+
+      `<button class="poi-close" onclick="closePoi()" title="Close panel (Esc)">×</button></div>`+
+      `<div class="small" style="margin-top:4px">${d.lat.toFixed(5)}, ${d.lon.toFixed(5)} · <a href="#" id="poiCp">copy</a> · <a target="_blank" href="${g}">Google</a> · <a target="_blank" href="${o}">OSM</a> · <a target="_blank" href="${bi}">Bing</a></div>`+
+      `<div class="row" style="margin-top:6px"><button id="poiZoom">Zoom here</button><button id="poiProbe">Check coverage</button><button id="poiRefresh">Refresh</button></div>`+
+    `</div>`+
+    `<div class="poi-body">`+
+      `<div class="psec"><h3>Airport &amp; Runways${d.faa?.cycle?`<span>FAA ${esc(d.faa.cycle)}</span>`:''}</h3>`+
+        `<dl class="kv"><dt>Identifiers</dt><dd>${esc(idList)}</dd><dt>Elevation</dt><dd>${esc(elevTxt)}</dd>`+
+        (d.faa?.pattern_altitude_ft!=null?`<dt>TPA</dt><dd>${d.faa.pattern_altitude_ft} ft MSL</dd>`:'')+
+        (d.faa?.site_no?`<dt>FAA site no.</dt><dd>${esc(d.faa.site_no)}</dd>`:'')+
+        `</dl><div style="margin-top:6px">${rwyHtml}</div></div>`+
+      `<div class="psec"><h3>Built Place &amp; Recipe</h3>${placeHtml}</div>`+
+      `<div class="psec"><h3>Tile Downloads &amp; Assets</h3>${dlHtml}</div>`+
+      `<div class="psec"><h3>Build Cache${c?.totalBytes?`<span>${fmt(c.totalBytes)}</span>`:''}</h3>${cacheHtml}</div>`+
+      `<div class="psec"><h3>Imagery Sources in Region (${recSrcs.length})</h3>${srcHtml}</div>`+
+      `<div class="psec"><h3>Nearby Landmarks</h3>${lmHtml}</div>`+
+    `</div>`;
+
+  $('#poiCp').onclick=e=>{e.preventDefault();navigator.clipboard.writeText(d.lat+', '+d.lon)};
+  $('#poiZoom').onclick=()=>map.setView([d.lat,d.lon],14);
+  $('#poiProbe').onclick=()=>{setLoc(d.lat,d.lon,(d.code?d.code+' ':'')+d.name,d.code,d.name,Math.max(map.getZoom(),13),d.faa)};
+  $('#poiRefresh').onclick=()=>openPoi({code:d.code,ident:d.ident,lat:d.lat,lon:d.lon,name:d.name});
+  const fpBtn=$('#poiFpBtn'); if(fpBtn)fpBtn.onclick=()=>togglePlaceFootprint(d.place);
+}
+
+function selectSourceFromPoi(id){
+  const s=S.sources.find(x=>x.id===id);
+  if(s&&!s.recommended&&!S.showNotRec){S.showNotRec=true;$('#showNotRec').checked=true;}
+  pickSource(id);
+}
 
 // ---- sources
-async function init(){S.sources=await api('/api/sources');renderSources();
+async function init(){S.sources=await api('/api/sources');renderSources();loadFeaturedPois();
   const zs=$('#zsel');for(let z=4;z<=14;z++)zs.add(new Option(z,z,z===12,z===12));fillLevels();}
 function covTip(s,p){
   const z=Math.min(15,s.maxZoom);
@@ -296,7 +560,7 @@ let jt;async function pollJobs(){clearTimeout(jt);let jobs=[];try{jobs=await api
   if(jobs.some(j=>j.running))jt=setTimeout(pollJobs,1500)}
 async function jobAct(id,a){await post(`/api/jobs/${id}/${a}`,{});pollJobs()}
 function preview(id,folder,ext,zmin,zmax){if(S.previews[id]){map.removeLayer(S.previews[id]);delete S.previews[id]}
-  else{S.previews[id]=L.tileLayer(`/dl/${encodeURIComponent(folder)}/tiles/{z}/{x}/{y}.${ext}`,{minNativeZoom:zmin,maxNativeZoom:zmax,maxZoom:22,zIndex:10,errorTileUrl:'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}).addTo(map)}pollJobs()}
+  else{S.previews[id]=L.tileLayer(`/dl/${encodeURIComponent(folder)}/tiles/{z}/{x}/{y}.${ext}`,{minNativeZoom:zmin,maxNativeZoom:zmax,maxZoom:22,zIndex:10,errorTileUrl:'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}).addTo(map)}pollJobs();renderPoiPanel()}
 init();pollJobs();
 // ---- live reload (reloads browser when index.html, SQLite sources, or server.ts updates)
 let bootId=null;
