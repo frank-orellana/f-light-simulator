@@ -163,8 +163,13 @@ export function createTrainingVisuals(
     return m;
   };
 
+  // Unified neon luminance: toned down when GlowLayer is active so EVERY element (gates, arches,
+  // guide tubes, strip boxes, zone borders, hover rings, and orbs) shares the exact same crisp
+  // coloured neon glow without blowing out to white; full brightness on `low` without GlowLayer.
+  const neonLevel = glowLayer ? 0.62 : 1.0;
+
   /**
-   * Real neon glass tube material: white-hot plasma center facing the camera blending into a
+   * Real neon glass tube material: tinted luminous core facing the camera blending into a
    * saturated neon colour at grazing edges via native FresnelParameters, paired with GlowLayer.
    */
   const neon = (
@@ -172,13 +177,12 @@ export function createTrainingVisuals(
     rim: [number, number, number],
     core: [number, number, number],
     alpha = 1,
-    intensity = 1,
   ) => {
     const m = new StandardMaterial(name, scene);
     m.disableLighting = true;
     m.diffuseColor = Color3.Black();
     m.specularColor = Color3.Black();
-    m.emissiveColor = new Color3(intensity, intensity, intensity);
+    m.emissiveColor = new Color3(neonLevel, neonLevel, neonLevel);
     const fp = new FresnelParameters();
     fp.isEnabled = true;
     fp.bias = 0.08;
@@ -230,17 +234,13 @@ export function createTrainingVisuals(
     orbAuraPassed = makeAura('trainOrbAuraP', 0.34, 0.95, 0.56);
   }
 
-  // Neon tube materials: tinted luminous core + rich saturated neon edge (avoids blowing out to white).
-  const neonActive = neon('trainNeonActive', [0.95, 0.34, 0.04], [1.0, 0.66, 0.24]);
-  const neonNext = neon('trainNeonNext', [0.08, 0.52, 0.98], [0.38, 0.82, 1.0], 0.82);
-  const neonPassed = neon('trainNeonPassed', [0.08, 0.82, 0.32], [0.38, 0.96, 0.56]);
-  const neonWarn = neon('trainNeonWarn', [0.95, 0.14, 0.14], [1.0, 0.44, 0.42]);
-  const neonGuideActive = neon('trainNeonGuideA', [0.08, 0.64, 0.98], [0.38, 0.88, 1.0]);
-  const neonGuidePassed = neon('trainNeonGuideP', [0.08, 0.86, 0.38], [0.4, 0.98, 0.6]);
-  // Dedicated orb neon materials: lowered emissive intensity compensates for filled-sphere bloom area
-  // so the orb glows vivid amber/emerald without blowing out to white inside GlowLayer.
-  const orbNeonActive = neon('trainOrbNeonA', [1.0, 0.36, 0.04], [0.95, 0.56, 0.14], 0.92, 0.62);
-  const orbNeonPassed = neon('trainOrbNeonP', [0.08, 0.88, 0.38], [0.24, 0.94, 0.52], 0.92, 0.62);
+  // Unified neon tube materials shared across all glowing training elements (gates, arches, guide, boxes, borders, orbs).
+  const neonActive = neon('trainNeonActive', [0.95, 0.34, 0.04], [1.0, 0.58, 0.16]);
+  const neonNext = neon('trainNeonNext', [0.08, 0.52, 0.98], [0.34, 0.8, 1.0], 0.82);
+  const neonPassed = neon('trainNeonPassed', [0.08, 0.84, 0.34], [0.3, 0.95, 0.52]);
+  const neonWarn = neon('trainNeonWarn', [0.95, 0.14, 0.14], [1.0, 0.4, 0.38]);
+  const neonGuideActive = neon('trainNeonGuideA', [0.08, 0.62, 0.98], [0.32, 0.86, 1.0]);
+  const neonGuidePassed = neon('trainNeonGuideP', [0.08, 0.86, 0.38], [0.32, 0.96, 0.56]);
 
   const activeMat = flat('trainActive', 1.0, 0.56, 0.18);
   const zoneActiveMat = flat('trainZoneActive', 1.0, 0.56, 0.18, 0.24, true);
@@ -259,7 +259,6 @@ export function createTrainingVisuals(
 
   const materials: Material[] = [
     neonActive, neonNext, neonPassed, neonWarn, neonGuideActive, neonGuidePassed,
-    orbNeonActive, orbNeonPassed,
     activeMat, zoneActiveMat, zoneNextMat, zonePassedMat,
     volumeActiveMat, volumeNextMat, volumePassedMat, pathMat, partGlowMat,
     ...(orbAuraActive ? [orbAuraActive] : []),
@@ -642,7 +641,7 @@ export function createTrainingVisuals(
         const passed = m.state === 'passed';
         o.node.position.set(m.position[0], m.position[1], m.position[2]);
         o.node.scaling.set(r, r, r);
-        o.sphere.material = passed ? orbNeonPassed : orbNeonActive;
+        o.sphere.material = passed ? neonPassed : neonActive;
         const haloScale = 0.92 + 0.32 * (m.progress ?? 0);
         o.halo.rotation.y = time * 1.4;
         o.halo.scaling.set(haloScale, haloScale, haloScale);
