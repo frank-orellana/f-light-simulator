@@ -13,6 +13,9 @@
 `@f-light/core` is source-only: `import { x } from '@f-light/core/input'` resolves to
 `packages/core/src/input.ts`; Vite and wrangler bundle it.
 
+**Controllers** are a main feature: types, input kinds, mapping inputs to functions, best
+guesses and setup are in [CONTROLLERS.md](CONTROLLERS.md).
+
 ## Server
 Routers in `apps/server/src/routes/` take `Stores` (interfaces in `src/stores/`); only
 `src/index.ts` and `src/d1/` know Cloudflare, so moving to Node/Postgres replaces those.
