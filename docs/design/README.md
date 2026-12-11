@@ -9,6 +9,7 @@ design viewer to run.
 - `source/Main.dc.html`: mode select, aircraft and map selection, map picker
 - `source/Welcome.dc.html`: first-run welcome message
 - `source/Controller.dc.html`: controller setup (radio, gamepad, yoke, flight stick, wheel)
+- `source/ControllerPedals.dc.html`, `source/ControllerNew.dc.html`: rig and not-set-up states
 - Other `.dc.html` files: these screens at other sizes
 - `source/canvas.json`: view sizes and titles
 
@@ -20,18 +21,28 @@ design viewer to run.
 - Fullscreen button from the first screen, hidden where unsupported.
 - Welcome: continues after 10 s; stops on touch or when a controller is connected.
 - Controller wheel on all sizes; aircraft fly-bys only on large screens, lower corners.
-- Controller setup: live view beside (landscape) or above (portrait) the Controls,
-  Setup and Raw tabs. Save and Cancel always visible. Row actions sit behind Edit.
-- Beginner help: each control shows its everyday name (yaw, pitch, roll), one line
-  on what it does, and for the four axes a small aircraft that follows the input.
-- Every control has a ? help dialog with a usual choice for the controller type. Small
-  screens hide the inline help and aircraft. Radio and gamepad sticks are labelled by mode.
+- Controller setup follows `docs/CONTROLLERS.md`. Every type shows two virtual
+  sticks, laid out by stick mode and labelled Power, Yaw, Pitch and Roll, with
+  switch positions below them. Controller type changes wording, not the picture.
+- Live view beside (landscape) or above (portrait) the Controls, Setup and Raw
+  tabs. Save and Cancel always visible. Row actions sit behind Edit.
+- Bindings are named by what they are (Axis 3, Button 5, switch positions).
+- A banner says where the setup came from, with Quick sweep and Start from scratch.
+- Assign shows what it found; two one-way inputs are asked for one at a time.
+- Pedals prompt offers pedals only or radio and pedals. Saving then asks between
+  these controllers together and this controller always.
+- Every control has a ? help dialog with the usual choice for the controller type.
+  Small screens hide the inline help and aircraft.
 
 ## Open items
 - Airplane and helicopter names and specs are placeholders.
 - Recommended-radios and controller-setup links are placeholders.
-- Settings and guided calibration screens are not designed.
-- Controller setup: per-type channel mappings and control hints are placeholders.
+- Settings and guided calibration screens (including first connect) are not designed.
+- Controller setup still needs: a controller-only navigation path, and Copy,
+  Export and Import beyond placeholders.
+- Controller setup: example bindings, devices and the "240 players" figure are
+  placeholders. Press steps, up/down, one button per position and Easy too are
+  planned features; do not treat their presence here as built.
 - "Don't show this again" is not saved.
 - iPhone and Quest need their own welcome wording.
 - Mode screen could be skipped while only Free flight is available.
