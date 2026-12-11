@@ -1,14 +1,13 @@
 // Fills the index with every FAA landing facility from the current NASR cycle (every 28
-// days): airports, runways and runway ends, plus syncs catalog/imagery_sources.csv into SQLite.
-// Downloads are cached in data/cache (with legacy fallback to data/downloads).
+// days): airports, runways and runway ends. Downloads are cached in data/cache.
 //   pnpm airports
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
 import { parseCsv } from './csv.ts';
-import { openIndex, syncCatalogSources } from './db.ts';
-import { CACHE, DATA, UA } from './paths.ts';
-import { loadCatalog } from './sources.ts';
+import { ensureSourcesSeeded, openIndex } from './db.ts';
+import { DEFAULT_SOURCES } from './defaultSources.ts';
+import { CACHE, UA } from './paths.ts';
 
 const PAGE = 'https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -31,9 +30,7 @@ const cycle = await currentCycle();
 const [y, m, d] = cycle.split('-');
 const name = `${d}_${MONTHS[Number(m) - 1]}_${y}_APT_CSV.zip`;
 mkdirSync(CACHE, { recursive: true });
-const cacheZip = join(CACHE, name);
-const legacyZip = join(DATA, 'downloads', name);
-const zip = existsSync(cacheZip) ? cacheZip : existsSync(legacyZip) ? legacyZip : cacheZip;
+const zip = join(CACHE, name);
 
 if (!existsSync(zip)) {
   console.log(`Downloading ${name}`);
@@ -48,7 +45,7 @@ const files = unzipSync(readFileSync(zip), { filter: (f) => f.name.endsWith('.cs
 const csv = (file: string) => parseCsv(strFromU8(files[file]));
 
 const db = openIndex();
-syncCatalogSources(db, loadCatalog());
+ensureSourcesSeeded(db, DEFAULT_SOURCES);
 
 db.exec('BEGIN');
 db.exec('DELETE FROM airports; DELETE FROM airports_area; DELETE FROM runways; DELETE FROM runway_ends;');

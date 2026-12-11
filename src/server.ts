@@ -1,6 +1,6 @@
 // f-light geodata local web server & tile fetcher UI.
-// Serves the Leaflet UI, probes sources, estimates tile sizes, downloads z/x/y tiles to disk,
-// and keeps data/index.sqlite (sources, FAA airports/runways, assets) in sync.
+// Reads sources directly from data/index.sqlite, probes coverage, estimates tile sizes,
+// downloads z/x/y tiles to disk, and keeps `assets` in data/index.sqlite in sync.
 import { spawn } from 'node:child_process';
 import fs, { promises as fsp } from 'node:fs';
 import http from 'node:http';
@@ -8,12 +8,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { lookupFaaAirport, openIndex, syncCatalogSources } from './db.ts';
+import { ensureSourcesSeeded, lookupFaaAirport, openIndex } from './db.ts';
+import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { createJob, JOBS, jobSummary, listJobSummaries, loadJobs, rebuildIndex, runJob, writeConsumerDoc } from './jobs.ts';
 import type { CreateJobInput } from './jobs.ts';
 import { airportsInBounds, searchAirports } from './ourairports.ts';
-import { CACHE, CATALOG_CSV, PUBLIC_DIR, TILES_DIR, UA } from './paths.ts';
-import { boxesIntersect, loadCatalog, publicSource, toTileSources } from './sources.ts';
+import { CACHE, DATA, INDEX_DB, PUBLIC_DIR, TILES_DIR, UA } from './paths.ts';
+import { boxesIntersect, loadTileSourcesFromDb, publicSource } from './sources.ts';
 import type { TileSource } from './sources.ts';
 import { estimateSelection, getTile, HttpError, httpErr, probeAll, sleep, tileWgsBBox } from './tiles.ts';
 import type { EstimateRequest } from './tiles.ts';
@@ -23,11 +24,15 @@ const PORT = Number(process.env.PORT) || 8787;
 
 let db: DatabaseSync;
 let SOURCES: TileSource[] = [];
+let sourcesFingerprint = '';
 
-function reloadCatalog(): void {
-  const catalog = loadCatalog(CATALOG_CSV);
-  SOURCES = toTileSources(catalog);
-  syncCatalogSources(db, catalog);
+function reloadSourcesFromDb(): boolean {
+  const next = loadTileSourcesFromDb(db);
+  const fp = JSON.stringify(next);
+  SOURCES = next;
+  if (fp === sourcesFingerprint) return false;
+  sourcesFingerprint = fp;
+  return true;
 }
 
 // ---------- live reload (SSE) ----------
@@ -46,7 +51,7 @@ function notifyLive(msg = 'reload'): void {
 
 function watchFiles(): void {
   let pubT: ReturnType<typeof setTimeout> | undefined;
-  let csvT: ReturnType<typeof setTimeout> | undefined;
+  let dbT: ReturnType<typeof setTimeout> | undefined;
   try {
     fs.watch(PUBLIC_DIR, () => {
       clearTimeout(pubT);
@@ -56,19 +61,20 @@ function watchFiles(): void {
     /* ignore */
   }
   try {
-    const csvName = path.basename(CATALOG_CSV).toLowerCase();
-    fs.watch(path.dirname(CATALOG_CSV), (_, fn) => {
-      if (fn && fn.toLowerCase() !== csvName) return;
-      clearTimeout(csvT);
-      csvT = setTimeout(() => {
+    const dbBase = path.basename(INDEX_DB).toLowerCase();
+    fs.watch(DATA, (_, fn) => {
+      if (fn && !fn.toLowerCase().startsWith(dbBase)) return;
+      clearTimeout(dbT);
+      dbT = setTimeout(() => {
         try {
-          reloadCatalog();
-          console.log(`Reloaded ${SOURCES.length} tile sources`);
-          notifyLive('reload');
+          if (reloadSourcesFromDb()) {
+            console.log(`Reloaded ${SOURCES.length} tile sources from SQLite`);
+            notifyLive('reload');
+          }
         } catch (e) {
-          console.error('CSV reload error:', e instanceof Error ? e.message : e);
+          console.error('SQLite reload error:', e instanceof Error ? e.message : e);
         }
-      }, 150);
+      }, 200);
     }).unref();
   } catch {
     /* ignore */
@@ -132,7 +138,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return;
   }
 
-  if (req.method === 'GET' && p === '/api/sources') return send(res, 200, SOURCES.map(publicSource));
+  if (req.method === 'GET' && p === '/api/sources') {
+    reloadSourcesFromDb();
+    return send(res, 200, SOURCES.map(publicSource));
+  }
   if (req.method === 'GET' && p === '/api/airports') {
     return send(res, 200, await searchAirports(q.get('q') || '', db));
   }
@@ -267,7 +276,8 @@ async function shouldOpenBrowser(): Promise<boolean> {
 
 async function main(): Promise<void> {
   db = openIndex();
-  reloadCatalog();
+  ensureSourcesSeeded(db, DEFAULT_SOURCES);
+  reloadSourcesFromDb();
   await fsp.mkdir(TILES_DIR, { recursive: true });
   await writeConsumerDoc();
   await loadJobs(SOURCES, db);
@@ -300,7 +310,7 @@ async function main(): Promise<void> {
   const url = `http://${HOST}:${port}`;
   console.log(
     `f-light geodata UI: ${url}${port !== PORT ? ` (port ${PORT} was in use)` : ''}\n` +
-      `Sources: ${SOURCES.length} tile-capable (${CATALOG_CSV})\n` +
+      `Sources: ${SOURCES.length} tile-capable (${INDEX_DB})\n` +
       `Tiles: ${TILES_DIR}`,
   );
   if (await shouldOpenBrowser()) openBrowser(url);

@@ -1,25 +1,67 @@
-// The index: one SQLite file (data/index.sqlite) that says what exists, where, under which
-// licence, and what has been fetched or built. Node's built-in SQLite, with an R*Tree for
-// finding things by area.
+// The index: one SQLite file (data/index.sqlite) that is the single source of truth for
+// data sources, FAA airports/runways (with R*Tree spatial index), landmarks, and downloaded assets.
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { DATA } from './paths.ts';
-import type { CatalogSource } from './sources.ts';
+import { DATA, INDEX_DB } from './paths.ts';
+import type { SourceRecord } from './sources.ts';
 
 const SCHEMA = `
--- Where data comes from, and what it allows.
+-- Where data comes from, what it allows, and how to preview/fetch it.
 CREATE TABLE IF NOT EXISTS sources (
   id TEXT PRIMARY KEY,          -- e.g. 'faa-nasr', 'us-ma-massgis-ortho-2025'
   name TEXT NOT NULL,
   kind TEXT NOT NULL,           -- airports | imagery | buildings | landcover | dem | landmarks
-  coverage TEXT NOT NULL,       -- 'US', 'US-MA', or free-text coverage
-  licence TEXT NOT NULL,        -- 'public domain', 'CC0', 'CC BY 4.0', 'ODbL 1.0' ...
-  credit TEXT,                  -- the credit line the source asks for, if any
-  endpoint TEXT,                -- service address (tile template, feature or image service)
-  resolution_m REAL,            -- imagery and rasters: metres a pixel (or range text)
-  notes TEXT
+  coverage TEXT NOT NULL,       -- geographic/temporal extent
+  licence TEXT NOT NULL,        -- licence name or summary
+  credit TEXT,                  -- required or suggested attribution text
+  endpoint TEXT,                -- primary service or access URL
+  resolution_m REAL,            -- ground sample distance in metres (number or range text)
+  notes TEXT,
+  provider TEXT,
+  region TEXT,
+  commercial_redistribution TEXT,
+  attribution_required TEXT,
+  download_method TEXT,
+  access_url TEXT,
+  alt_access TEXT,
+  auth TEXT,
+  cost TEXT,
+  automated_download TEXT,
+  automation_notes TEXT,
+  format TEXT,
+  pipeline_role TEXT,
+  verification TEXT,
+  verified_on TEXT,
+  terms_url TEXT,
+  sample_type TEXT,
+  sample_url TEXT,
+  sample_layers TEXT,
+  sample_format TEXT,
+  sample_lat REAL,
+  sample_lon REAL,
+  sample_zoom INTEGER,
+  sample_max_native_zoom INTEGER,
+  sample_note TEXT,
+  sample_status TEXT,
+  sample_bbox TEXT
 );
+CREATE INDEX IF NOT EXISTS idx_sources_kind ON sources(kind);
+CREATE INDEX IF NOT EXISTS idx_sources_region ON sources(region);
+CREATE INDEX IF NOT EXISTS idx_sources_role ON sources(pipeline_role);
+
+CREATE VIEW IF NOT EXISTS usable_imagery AS
+SELECT * FROM sources
+WHERE kind = 'imagery'
+  AND pipeline_role IN ('primary', 'fallback')
+  AND commercial_redistribution = 'yes'
+  AND automated_download IN ('yes', 'yes_fair_use', 'yes_with_key');
+
+CREATE VIEW IF NOT EXISTS needs_work AS
+SELECT id, name, region, automated_download, commercial_redistribution, verification, notes
+FROM sources
+WHERE automated_download = 'unknown'
+   OR commercial_redistribution = 'check'
+   OR verification IN ('unverified', 'partial');
 
 -- Every FAA landing facility (FAA NASR, refreshed every 28 days).
 CREATE TABLE IF NOT EXISTS airports (
@@ -102,7 +144,12 @@ const EXTRA_SOURCE_COLUMNS: [string, string][] = [
   ['sample_url', 'TEXT'],
   ['sample_layers', 'TEXT'],
   ['sample_format', 'TEXT'],
+  ['sample_lat', 'REAL'],
+  ['sample_lon', 'REAL'],
+  ['sample_zoom', 'INTEGER'],
   ['sample_max_native_zoom', 'INTEGER'],
+  ['sample_note', 'TEXT'],
+  ['sample_status', 'TEXT'],
   ['sample_bbox', 'TEXT'],
 ];
 
@@ -119,76 +166,93 @@ function migrateSourcesTable(db: DatabaseSync) {
 
 export function openIndex(): DatabaseSync {
   mkdirSync(DATA, { recursive: true });
-  const db = new DatabaseSync(join(DATA, 'index.sqlite'));
+  const db = new DatabaseSync(INDEX_DB);
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA);
   migrateSourcesTable(db);
   return db;
 }
 
-export function syncCatalogSources(db: DatabaseSync, rows: CatalogSource[]): void {
+export function upsertSources(db: DatabaseSync, rows: SourceRecord[], pruneUnreferenced = false): void {
   const stmt = db.prepare(`INSERT OR REPLACE INTO sources (
     id, name, kind, coverage, licence, credit, endpoint, resolution_m, notes,
     provider, region, commercial_redistribution, attribution_required,
     download_method, access_url, alt_access, auth, cost, automated_download,
     automation_notes, format, pipeline_role, verification, verified_on, terms_url,
-    sample_type, sample_url, sample_layers, sample_format, sample_max_native_zoom, sample_bbox
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    sample_type, sample_url, sample_layers, sample_format,
+    sample_lat, sample_lon, sample_zoom, sample_max_native_zoom,
+    sample_note, sample_status, sample_bbox
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
 
   db.exec('BEGIN');
   try {
     for (const r of rows) {
-      const resNum = r.resolution_m && /^\d+(\.\d+)?$/.test(r.resolution_m.trim())
-        ? Number(r.resolution_m)
-        : (r.resolution_m || null);
-      const maxZoom = r.sample_max_native_zoom ? Number(r.sample_max_native_zoom) : null;
       stmt.run(
-        r.source_id,
+        r.id,
         r.name,
-        r.category || 'imagery',
-        r.coverage || r.region || '',
-        r.licence || '',
-        r.attribution_text || null,
-        r.sample_url || r.access_url || null,
-        resNum,
-        r.notes || null,
-        r.provider || null,
-        r.region || null,
-        r.commercial_redistribution || null,
-        r.attribution_required || null,
-        r.download_method || null,
-        r.access_url || null,
-        r.alt_access || null,
-        r.auth || null,
-        r.cost || null,
-        r.automated_download || null,
-        r.automation_notes || null,
-        r.format || null,
-        r.pipeline_role || null,
-        r.verification || null,
-        r.verified_on || null,
-        r.terms_url || null,
-        r.sample_type || null,
-        r.sample_url || null,
-        r.sample_layers || null,
-        r.sample_format || null,
-        Number.isFinite(maxZoom) ? maxZoom : null,
-        r.sample_bbox || r.bbox || null,
+        r.kind,
+        r.coverage,
+        r.licence,
+        r.credit ?? null,
+        r.endpoint ?? r.sample_url ?? r.access_url ?? null,
+        r.resolution_m ?? null,
+        r.notes ?? null,
+        r.provider ?? null,
+        r.region ?? null,
+        r.commercial_redistribution ?? null,
+        r.attribution_required ?? null,
+        r.download_method ?? null,
+        r.access_url ?? null,
+        r.alt_access ?? null,
+        r.auth ?? null,
+        r.cost ?? null,
+        r.automated_download ?? null,
+        r.automation_notes ?? null,
+        r.format ?? null,
+        r.pipeline_role ?? null,
+        r.verification ?? null,
+        r.verified_on ?? null,
+        r.terms_url ?? null,
+        r.sample_type ?? null,
+        r.sample_url ?? null,
+        r.sample_layers ?? null,
+        r.sample_format ?? null,
+        r.sample_lat ?? null,
+        r.sample_lon ?? null,
+        r.sample_zoom ?? null,
+        r.sample_max_native_zoom ?? null,
+        r.sample_note ?? null,
+        r.sample_status ?? null,
+        r.sample_bbox ?? null,
       );
     }
-    const keep = new Set(rows.map((r) => r.source_id));
-    const existingIds = (db.prepare('SELECT id FROM sources').all() as { id: string }[]).map((r) => r.id);
-    const del = db.prepare(
-      'DELETE FROM sources WHERE id = ? AND NOT EXISTS (SELECT 1 FROM assets WHERE source = ?) AND NOT EXISTS (SELECT 1 FROM landmarks WHERE source = ?)',
-    );
-    for (const id of existingIds) {
-      if (!keep.has(id)) del.run(id, id, id);
+    if (pruneUnreferenced) {
+      const keep = new Set(rows.map((r) => r.id));
+      const existingIds = (db.prepare('SELECT id FROM sources').all() as { id: string }[]).map((r) => r.id);
+      const del = db.prepare(
+        'DELETE FROM sources WHERE id = ? AND NOT EXISTS (SELECT 1 FROM assets WHERE source = ?) AND NOT EXISTS (SELECT 1 FROM landmarks WHERE source = ?)',
+      );
+      for (const id of existingIds) {
+        if (!keep.has(id)) del.run(id, id, id);
+      }
     }
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');
     throw err;
   }
+}
+
+/** Seeds `sources` from defaults only when the table is empty, so direct SQLite edits are preserved. */
+export function ensureSourcesSeeded(db: DatabaseSync, defaults: SourceRecord[]): number {
+  const { n } = db.prepare('SELECT count(*) AS n FROM sources').get() as { n: number };
+  if (n > 0) return n;
+  upsertSources(db, defaults, false);
+  return defaults.length;
+}
+
+export function listAllSources(db: DatabaseSync): SourceRecord[] {
+  return db.prepare('SELECT * FROM sources ORDER BY id').all() as unknown as SourceRecord[];
 }
 
 export interface AssetRecord {

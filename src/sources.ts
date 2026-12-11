@@ -1,49 +1,47 @@
-// Canonical data-source catalog (loaded from catalog/imagery_sources.csv),
-// region bounding-box geofencing, and automated-download policies.
-import { readFileSync } from 'node:fs';
-import { parseCsv } from './csv.ts';
-import { CATALOG_CSV } from './paths.ts';
+// Data-source types, SQLite query loader, region bounding-box geofencing, and automation policies.
+// The single source of truth at runtime is the `sources` table in data/index.sqlite.
+import type { DatabaseSync } from 'node:sqlite';
 
 /** WGS84 [west, south, east, north] bounding box. */
 export type BBox = [number, number, number, number];
 
-export interface CatalogSource {
-  source_id: string;
+export interface SourceRecord {
+  id: string;
   name: string;
-  provider: string;
-  category: string;
-  region: string;
+  kind: string;
   coverage: string;
-  resolution_m: string;
   licence: string;
-  commercial_redistribution: string;
-  attribution_required: string;
-  attribution_text: string;
-  download_method: string;
-  access_url: string;
-  alt_access: string;
-  auth: string;
-  cost: string;
-  automated_download: string;
-  automation_notes: string;
-  format: string;
-  pipeline_role: string;
-  verification: string;
-  verified_on: string;
-  terms_url: string;
-  notes: string;
-  sample_type: string;
-  sample_url: string;
-  sample_layers: string;
-  sample_format: string;
-  sample_lat: string;
-  sample_lon: string;
-  sample_zoom: string;
-  sample_max_native_zoom: string;
-  sample_note: string;
-  sample_status: string;
-  sample_bbox?: string;
-  bbox?: string;
+  credit?: string | null;
+  endpoint?: string | null;
+  resolution_m?: number | string | null;
+  notes?: string | null;
+  provider?: string | null;
+  region?: string | null;
+  commercial_redistribution?: string | null;
+  attribution_required?: string | null;
+  download_method?: string | null;
+  access_url?: string | null;
+  alt_access?: string | null;
+  auth?: string | null;
+  cost?: string | null;
+  automated_download?: string | null;
+  automation_notes?: string | null;
+  format?: string | null;
+  pipeline_role?: string | null;
+  verification?: string | null;
+  verified_on?: string | null;
+  terms_url?: string | null;
+  sample_type?: string | null;
+  sample_url?: string | null;
+  sample_layers?: string | null;
+  sample_format?: string | null;
+  sample_lat?: number | null;
+  sample_lon?: number | null;
+  sample_zoom?: number | null;
+  sample_max_native_zoom?: number | null;
+  sample_note?: string | null;
+  sample_status?: string | null;
+  sample_bbox?: string | null;
 }
 
 export interface SourcePolicy {
@@ -129,7 +127,7 @@ export const REGION_BBOXES: Record<string, BBox[] | null> = {
   'AU-NSW': [[140.8, -37.7, 153.8, -28.0]],
 };
 
-export function parseBBoxes(str?: string): BBox[] | null {
+export function parseBBoxes(str?: string | null): BBox[] | null {
   if (!str) return null;
   const boxes = String(str)
     .split(';')
@@ -138,7 +136,7 @@ export function parseBBoxes(str?: string): BBox[] | null {
   return boxes.length ? boxes : null;
 }
 
-export function regionBBoxes(region?: string): BBox[] | null {
+export function regionBBoxes(region?: string | null): BBox[] | null {
   if (!region) return null;
   if (Object.prototype.hasOwnProperty.call(REGION_BBOXES, region)) return REGION_BBOXES[region];
   const base = region.split('-')[0];
@@ -153,8 +151,9 @@ export function boxesIntersect(bboxes: BBox[] | null, [w2, s2, e2, n2]: BBox): b
   return !bboxes || bboxes.some(([w, s, e, n]) => w <= e2 && e >= w2 && s <= n2 && n >= s2);
 }
 
-export function policyFor(automatedDownload: string): SourcePolicy {
-  if (automatedDownload === 'no' || automatedDownload === 'tool_only') {
+export function policyFor(automatedDownload: string | null | undefined): SourcePolicy {
+  const a = automatedDownload || 'unknown';
+  if (a === 'no' || a === 'tool_only') {
     return {
       level: 'blocked',
       conc: 1,
@@ -163,8 +162,8 @@ export function policyFor(automatedDownload: string): SourcePolicy {
       msg: "Automated download is not allowed or only possible with the provider's own tool. Get permission first.",
     };
   }
-  if (automatedDownload === 'yes') return { level: 'ok', conc: 6, delay: 0, cap: 250000, msg: '' };
-  if (automatedDownload === 'limited_fair_use') {
+  if (a === 'yes') return { level: 'ok', conc: 6, delay: 0, cap: 250000, msg: '' };
+  if (a === 'limited_fair_use') {
     return {
       level: 'caution',
       conc: 1,
@@ -173,7 +172,7 @@ export function policyFor(automatedDownload: string): SourcePolicy {
       msg: "Fair-use only: keep it small and slow. Prefer the provider's bulk copy for larger areas.",
     };
   }
-  if (automatedDownload === 'unknown') {
+  if (a === 'unknown') {
     return {
       level: 'caution',
       conc: 2,
@@ -191,44 +190,51 @@ export function policyFor(automatedDownload: string): SourcePolicy {
   };
 }
 
-export function loadCatalog(csvPath = CATALOG_CSV): CatalogSource[] {
-  const rows = parseCsv(readFileSync(csvPath, 'utf8'));
-  return rows.filter((r) => Boolean(r.source_id)) as unknown as CatalogSource[];
-}
-
-export function toTileSources(rows: CatalogSource[]): TileSource[] {
+export function toTileSources(rows: SourceRecord[]): TileSource[] {
   return rows
-    .filter((r) => (r.sample_type === 'xyz' || r.sample_type === 'wms' || r.sample_type === 'terrarium') && r.sample_url)
+    .filter(
+      (r) =>
+        (r.sample_type === 'xyz' || r.sample_type === 'wms' || r.sample_type === 'terrarium') &&
+        Boolean(r.sample_url),
+    )
     .map((r) => {
       const kind = r.sample_type as 'xyz' | 'wms' | 'terrarium';
       return {
-        id: r.source_id,
+        id: r.id,
         name: r.name,
-        provider: r.provider,
-        region: r.region,
-        coverage: r.coverage,
-        resolution_m: r.resolution_m,
-        licence: r.licence,
-        commercial_redistribution: r.commercial_redistribution,
-        attribution_required: r.attribution_required,
-        attribution_text: r.attribution_text,
-        automated_download: r.automated_download,
-        automation_notes: r.automation_notes,
-        terms_url: r.terms_url,
+        provider: r.provider ?? '',
+        region: r.region ?? '',
+        coverage: r.coverage ?? '',
+        resolution_m: r.resolution_m != null ? String(r.resolution_m) : '',
+        licence: r.licence ?? '',
+        commercial_redistribution: r.commercial_redistribution ?? 'check',
+        attribution_required: r.attribution_required ?? '',
+        attribution_text: r.credit ?? '',
+        automated_download: r.automated_download ?? 'unknown',
+        automation_notes: r.automation_notes ?? '',
+        terms_url: r.terms_url ?? '',
         type: kind === 'wms' ? 'wms' : 'xyz',
         kind,
-        url: r.sample_url,
-        layers: r.sample_layers,
-        format: r.sample_format,
+        url: r.sample_url as string,
+        layers: r.sample_layers ?? '',
+        format: r.sample_format ?? '',
         maxZoom: Number(r.sample_max_native_zoom) || (kind === 'terrarium' ? 15 : kind === 'wms' ? 17 : 19),
-        bboxes: parseBBoxes(r.sample_bbox || r.bbox) || regionBBoxes(r.region),
+        bboxes: parseBBoxes(r.sample_bbox) || regionBBoxes(r.region),
         policy: policyFor(r.automated_download),
       };
     });
 }
 
-export function loadTileSources(csvPath = CATALOG_CSV): TileSource[] {
-  return toTileSources(loadCatalog(csvPath));
+export function loadTileSourcesFromDb(db: DatabaseSync): TileSource[] {
+  const rows = db
+    .prepare(
+      `SELECT * FROM sources
+       WHERE sample_type IN ('xyz', 'wms', 'terrarium')
+         AND sample_url IS NOT NULL AND sample_url != ''
+       ORDER BY name`,
+    )
+    .all() as unknown as SourceRecord[];
+  return toTileSources(rows);
 }
 
 export function publicSource(s: TileSource): Omit<TileSource, 'url'> {

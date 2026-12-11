@@ -10,12 +10,13 @@
     "build": "tsc --noEmit",
     "start": "node --watch --watch-preserve-output src/server.ts",
     "serve": "node src/server.ts",
+    "seed": "node src/seed.ts",
     "airports": "node src/airports.ts",
     "places": "node src/places.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
-    "fflate": "^0.8.4",
+    "fflate": "^0.8.2",
     "typescript": "^5.9.3"
   }
 }

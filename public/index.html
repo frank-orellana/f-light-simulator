@@ -40,7 +40,7 @@ code{background:#eef0f4;padding:0 3px;border-radius:3px;user-select:all;word-bre
 <div id="faaInfo" class="small"></div>
 <div id="links" class="small"></div>
 
-<h2 data-tip="Choose an imagery or elevation source from catalog/imagery_sources.csv to preview on the map and download."><span>2</span>Source</h2>
+<h2 data-tip="Choose an imagery or elevation source from data/index.sqlite (sources table) to preview on the map and download."><span>2</span>Source</h2>
 <div class="row"><span class="tipwrap" data-tip="Tests which sources have imagery at the pinned Location.&#10;Skips out-of-region sources locally, then fetches 1 sample tile (up to z15) per in-region source and rejects 404s or blank solid tiles."><button id="probeBtn" disabled>Check coverage here</button></span><span id="probeStat" class="small"></span></div>
 <div id="srcList"></div>
 
@@ -265,7 +265,7 @@ async function jobAct(id,a){await post(`/api/jobs/${id}/${a}`,{});pollJobs()}
 function preview(id,folder,ext,zmin,zmax){if(S.previews[id]){map.removeLayer(S.previews[id]);delete S.previews[id]}
   else{S.previews[id]=L.tileLayer(`/dl/${encodeURIComponent(folder)}/tiles/{z}/{x}/{y}.${ext}`,{minNativeZoom:zmin,maxNativeZoom:zmax,maxZoom:22,zIndex:10,errorTileUrl:'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}).addTo(map)}pollJobs()}
 init();pollJobs();
-// ---- live reload (reloads browser when index.html, CSV, or server.ts updates)
+// ---- live reload (reloads browser when index.html, SQLite sources, or server.ts updates)
 let bootId=null;
 const liveEv=new EventSource('/api/live');
 liveEv.onmessage=e=>{if(e.data==='reload'||(bootId&&e.data!==bootId))location.reload();bootId=e.data};

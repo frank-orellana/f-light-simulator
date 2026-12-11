@@ -495,7 +495,8 @@ Rules when reindexing for the app:
 
 export async function writeConsumerDoc(): Promise<void> {
   await fsp.mkdir(TILES_DIR, { recursive: true });
-  const target = join(TILES_DIR, 'README_FOR_CLAUDE_CODE.md');
+  const target = join(TILES_DIR, 'README.md');
   const prev = await fsp.readFile(target, 'utf8').catch(() => '');
   if (prev !== CONSUMER_DOC) await fsp.writeFile(target, CONSUMER_DOC);
+  await fsp.rm(join(TILES_DIR, 'README_FOR_CLAUDE_CODE.md'), { force: true });
 }
