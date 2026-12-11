@@ -441,3 +441,14 @@ export function isCentred(b: Binding): boolean {
   const margin = (b.max - b.min) * 0.25;
   return b.rest - b.min > margin && b.max - b.rest > margin;
 }
+
+/**
+ * A stick axis seen moving one way only from a rest near its middle (one control assigned
+ * without the full-range sweep): its other half is taken as the mirror of the half seen, so
+ * it reads both ways. Anything resting near an end (a trigger, a pedal) is kept as it is.
+ */
+export function mirrorHalf(b: Binding): Binding {
+  if (b.hat || b.opposite || Math.abs(b.rest) > 0.5) return b;
+  const reach = Math.max(b.max - b.rest, b.rest - b.min);
+  return { ...b, min: Math.max(-1, b.rest - reach), max: Math.min(1, b.rest + reach) };
+}

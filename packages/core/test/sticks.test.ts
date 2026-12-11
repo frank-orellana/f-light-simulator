@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auxOf, bindingInputs, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, invertBinding, isCentred, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
+  auxOf, bindingInputs, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
   toStick, type Binding, type Controls, type SwitchSteps,
 } from '../src/input.ts';
 import { controllerFromText, mappingInMode, migrateProfile, withDeadZones } from '../src/profile.ts';
@@ -281,4 +281,15 @@ test('a stick control not bound reads as neutral, survives a mode change and an 
   assert.deepEqual(controllerFromText(JSON.stringify({ type: 'yoke', mapping: noRudder }))?.mapping, noRudder);
   const pedalsOnly = { yaw: b };
   assert.deepEqual(readControls([0.5], pedalsOnly), { roll: 0, pitch: 0, yaw: 0.5, throttle: 0 });
+});
+
+test('mirrorHalf: a stick moved one way from the middle reads both ways; a trigger does not', () => {
+  const right = { channel: 0, rest: 0.02, min: 0.02, max: 0.98, sign: 1 as const };
+  const both = mirrorHalf(right);
+  assert.ok(isCentred(both));
+  assert.ok(Math.abs(both.min - -0.94) < 1e-9 && both.max === 0.98);
+  const trigger = { channel: 5, rest: -1, min: -1, max: 1, sign: 1 as const };
+  assert.deepEqual(mirrorHalf(trigger), trigger);
+  const hat = { channel: 9, rest: 3.29, min: -1, max: 1, sign: 1 as const, hat: 'x' as const };
+  assert.deepEqual(mirrorHalf(hat), hat);
 });
