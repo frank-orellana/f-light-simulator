@@ -57,6 +57,9 @@ code{background:#eef0f4;padding:0 3px;border-radius:3px;user-select:all;word-bre
 .thumb img{display:block;width:100%;height:78px;object-fit:cover}
 .thumb div{background:#fff;padding:3px 5px;font-size:10.5px;color:#3a4457;line-height:1.25}
 .plist{margin:4px 0 0;padding:0;list-style:none}.plist li{padding:4px 0;border-bottom:1px solid #eef0f4;font-size:12px}.plist li:last-child{border-bottom:0}
+.rwy-lbl{background:rgba(15,23,42,.88);color:#fff;border:1px solid #00d4ff;border-radius:3px;padding:1px 4px;font:700 10.5px/1.15 system-ui,Segoe UI,sans-serif;white-space:nowrap;transform:translate(-50%,-50%);box-shadow:0 1px 4px #0006}
+#rwyBar{display:none;margin-left:6px;padding-left:6px;border-left:1px solid #d6dbe4}
+#rwyBar.on{display:inline-flex;gap:5px;align-items:center}
 </style></head><body>
 <div id="side">
 <h2 data-tip="Set the reference point used to probe source coverage, pre-fill the download label, and center the Radius selector."><span>1</span>Location</h2>
@@ -93,7 +96,8 @@ code{background:#eef0f4;padding:0 3px;border-radius:3px;user-select:all;word-bre
 <div style="position:relative;flex:1;display:flex"><div id="map"></div>
 <div class="mode"><label data-tip="Click anywhere on the map to move the pinned Location and re-check source coverage.&#10;Airport dots open the POI side panel with runways, built place data, downloads, and cache."><input type="radio" name="mode" value="pick" checked> Pick point</label><label data-tip="Shows the Selection tile level grid on the map.&#10;Click a cell to toggle it, Shift+drag to add a box, or Shift+Alt+drag to remove a box."><input type="radio" name="mode" value="tiles"> Select tiles</label>
 <label data-tip="Toggle the live preview overlay of the selected source on top of OpenStreetMap (fetched on demand through the local server, not saved to disk)."><input type="checkbox" id="showSrc" checked> source imagery</label>
-<span class="small" style="margin-left:4px" data-tip="Map POI marker colours:&#10;• Green: built place in data/places/&#10;• Blue: recipe ready or downloaded tile job&#10;• Red: airport (visible at zoom 8+)"><span class="dot" style="background:#1a7f37"></span>built <span class="dot" style="background:#2b5fd9"></span>recipe/tiles <span class="dot" style="background:#c0392b"></span>airport</span> <span id="gridHint" class="small" data-tip="Grid lines hide when more than 1,500 cells are in view to keep the map responsive. Zoom in or pick a lower Selection tile level."></span></div></div>
+<span class="small" style="margin-left:4px" data-tip="Map POI marker colours:&#10;• Green: built place in data/places/&#10;• Blue: recipe ready or downloaded tile job&#10;• Red: airport (visible at zoom 8+)"><span class="dot" style="background:#1a7f37"></span>built <span class="dot" style="background:#2b5fd9"></span>recipe/tiles <span class="dot" style="background:#c0392b"></span>airport</span>
+<span id="rwyBar" class="small"><span id="rwyBarTxt"></span><button id="rwyBarFit" style="padding:1px 6px;font-size:11px" data-tip="Zoom the map to fit the currently displayed runway overlay.">Fit</button><button id="rwyBarClr" style="padding:1px 6px;font-size:11px" data-tip="Remove the runway overlay from the map.">Hide</button></span> <span id="gridHint" class="small" data-tip="Grid lines hide when more than 1,500 cells are in view to keep the map responsive. Zoom in or pick a lower Selection tile level."></span></div></div>
 <aside id="poiPanel" aria-label="POI details"></aside>
 <div id="tip"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -106,7 +110,7 @@ const fmt=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':(b/
 const lon2x=(lon,z)=>Math.max(0,Math.min(2**z-1,Math.floor((lon+180)/360*2**z)));
 const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.max(0,Math.min(2**z-1,Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)))};
 const x2lon=(x,z)=>x/2**z*360-180, y2lat=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI;
-const S={loc:null,sources:[],probe:{},src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true,poi:null,poiFootprintSlug:null,featuredCodes:new Set()};
+const S={loc:null,sources:[],probe:{},src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true,poi:null,poiFootprintSlug:null,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()}};
 
 // ---- tooltips
 const tipEl=$('#tip'); let tipTarget=null;
@@ -136,7 +140,7 @@ document.addEventListener('mousedown',()=>{tipTarget=null;tipEl.classList.remove
 // ---- map
 const map=L.map('map',{boxZoom:false}).setView([39,-98],4);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
-const canvas=L.canvas({padding:.5}), gridG=L.layerGroup().addTo(map), selG=L.layerGroup().addTo(map), placeG=L.layerGroup().addTo(map), apG=L.layerGroup().addTo(map), featG=L.layerGroup().addTo(map);
+const canvas=L.canvas({padding:.5}), gridG=L.layerGroup().addTo(map), selG=L.layerGroup().addTo(map), placeG=L.layerGroup().addTo(map), rwyG=L.layerGroup().addTo(map), apG=L.layerGroup().addTo(map), featG=L.layerGroup().addTo(map);
 let marker=null;
 const mode=()=>document.querySelector('input[name=mode]:checked').value;
 
@@ -247,6 +251,123 @@ function togglePlaceFootprint(pl){
   renderPoiPanel();
 }
 
+// ---- runway geometry overlay
+function runwayGeom(r){
+  const pts=(r.ends||[]).filter(e=>e.lat!=null&&e.lon!=null&&Number.isFinite(e.lat)&&Number.isFinite(e.lon));
+  let e0,e1,ux,uy,lenM,mLat,mLon;
+  if(pts.length>=2){
+    e0=pts[0]; e1=pts[1];
+    const midLat=(e0.lat+e1.lat)/2;
+    mLat=111320; mLon=111320*Math.cos(midLat*Math.PI/180);
+    const dx=(e1.lon-e0.lon)*mLon, dy=(e1.lat-e0.lat)*mLat;
+    lenM=Math.hypot(dx,dy);
+    if(lenM<1)return null;
+    ux=dx/lenM; uy=dy/lenM;
+  } else if(pts.length===1&&pts[0].true_heading!=null&&r.length_ft){
+    e0=pts[0];
+    const rad=e0.true_heading*Math.PI/180;
+    ux=Math.sin(rad); uy=Math.cos(rad);
+    lenM=r.length_ft*0.3048;
+    mLat=111320; mLon=111320*Math.cos(e0.lat*Math.PI/180);
+    const opp=(r.ends||[]).find(x=>x!==e0);
+    e1={id:opp?.id||'',lat:e0.lat+(uy*lenM)/mLat,lon:e0.lon+(ux*lenM)/mLon,true_heading:(e0.true_heading+180)%360,elevation_ft:opp?.elevation_ft??null,displaced_threshold_ft:opp?.displaced_threshold_ft??null,right_traffic:opp?.right_traffic??null};
+  } else {
+    return null;
+  }
+  const px=uy, py=-ux;
+  const widthM=(r.width_ft||50)*0.3048, halfW=widthM/2;
+  const off=(lat,lon,ex,ny)=>[lat+ny/mLat,lon+ex/mLon];
+  const corners=[
+    off(e0.lat,e0.lon,-px*halfW,-py*halfW),
+    off(e0.lat,e0.lon,px*halfW,py*halfW),
+    off(e1.lat,e1.lon,px*halfW,py*halfW),
+    off(e1.lat,e1.lon,-px*halfW,-py*halfW),
+  ];
+  return {e0,e1,ux,uy,px,py,lenM,widthM,halfW,off,corners};
+}
+
+function renderRunwayOverlay(fit=false){
+  rwyG.clearLayers();
+  const ov=S.rwyOverlay;
+  const active=(ov.runways||[]).filter(r=>ov.ids.has(r.id));
+  const bar=$('#rwyBar');
+  if(!active.length){bar.classList.remove('on');return}
+  const allPts=[];
+  active.forEach(r=>{
+    const g=runwayGeom(r);
+    if(!g)return;
+    allPts.push(...g.corners);
+    const lenM=r.length_ft?Math.round(r.length_ft*0.3048):Math.round(g.lenM);
+    const widM=r.width_ft?Math.round(r.width_ft*0.3048):Math.round(g.widthM);
+    const endSum=(r.ends||[]).map(e=>`${e.id}${e.true_heading!=null?' ('+String(Math.round(e.true_heading)).padStart(3,'0')+'°)':''}`).join(' / ');
+    const rwyTip=`<div class="tt-title">${esc(ov.code||'')} · Rwy ${esc(r.id)}</div>`+
+      `<div class="tt-sub">${r.length_ft?`${Math.round(r.length_ft).toLocaleString()}×${r.width_ft||'?'} ft (${lenM}×${widM} m)`:`${lenM}×${widM} m`}${r.surface?` · ${esc(r.surface)}`:''}</div>`+
+      (endSum?`<div class="tt-sub">True hdg: ${esc(endSum)}</div>`:'');
+    L.polygon(g.corners,{color:'#00d4ff',weight:2,fillColor:'#00d4ff',fillOpacity:.22}).bindTooltip(rwyTip,{sticky:true,className:'poi-tt',opacity:.96}).addTo(rwyG);
+    L.polyline([[g.e0.lat,g.e0.lon],[g.e1.lat,g.e1.lon]],{color:'#fff',weight:1.5,dashArray:'6 6',opacity:.9,interactive:false}).addTo(rwyG);
+
+    [[g.e0,1],[g.e1,-1]].forEach(([end,dir])=>{
+      if(!end)return;
+      if(end.displaced_threshold_ft>0){
+        const dtM=Math.min(end.displaced_threshold_ft*0.3048,g.lenM*0.45);
+        const dtLat=end.lat+(dir*g.uy*dtM)/111320;
+        const dtLon=end.lon+(dir*g.ux*dtM)/(111320*Math.cos(end.lat*Math.PI/180));
+        const zone=[
+          g.off(end.lat,end.lon,-g.px*g.halfW,-g.py*g.halfW),
+          g.off(end.lat,end.lon,g.px*g.halfW,g.py*g.halfW),
+          g.off(dtLat,dtLon,g.px*g.halfW,g.py*g.halfW),
+          g.off(dtLat,dtLon,-g.px*g.halfW,-g.py*g.halfW),
+        ];
+        const dtTip=`<div class="tt-title">Rwy ${esc(end.id)} displaced threshold</div><div class="tt-sub">${Math.round(end.displaced_threshold_ft).toLocaleString()} ft (${Math.round(end.displaced_threshold_ft*0.3048)} m)</div>`;
+        L.polygon(zone,{color:'#ffb300',weight:0,fillColor:'#ffb300',fillOpacity:.32}).bindTooltip(dtTip,{sticky:true,className:'poi-tt',opacity:.96}).addTo(rwyG);
+        L.polyline([g.off(dtLat,dtLon,-g.px*g.halfW,-g.py*g.halfW),g.off(dtLat,dtLon,g.px*g.halfW,g.py*g.halfW)],{color:'#ffb300',weight:3}).bindTooltip(dtTip,{sticky:true,className:'poi-tt',opacity:.96}).addTo(rwyG);
+      }
+      const endTip=`<div class="tt-title">${esc(ov.code||'')} · Rwy ${esc(end.id||r.id)}</div>`+
+        `<div class="tt-sub">${end.true_heading!=null?`True heading: ${String(Math.round(end.true_heading)).padStart(3,'0')}°`:''}${end.elevation_ft!=null?`${end.true_heading!=null?' · ':''}Elev ${end.elevation_ft} ft (${(end.elevation_ft*0.3048).toFixed(1)} m)`:''}</div>`+
+        (end.displaced_threshold_ft?`<div class="tt-sub">Displaced threshold: ${Math.round(end.displaced_threshold_ft).toLocaleString()} ft (${Math.round(end.displaced_threshold_ft*0.3048)} m)</div>`:'')+
+        (end.right_traffic?`<div class="tt-sub">Traffic pattern: Right traffic</div>`:'');
+      L.circleMarker([end.lat,end.lon],{radius:3.5,color:'#0f172a',fillColor:'#00e5ff',weight:1.5,fillOpacity:1}).bindTooltip(endTip,{direction:'top',offset:[0,-4],className:'poi-tt',opacity:.96}).addTo(rwyG);
+      if(end.id){
+        const lblPos=g.off(end.lat,end.lon,-dir*g.ux*28,-dir*g.uy*28);
+        L.marker(lblPos,{icon:L.divIcon({className:'rwy-lbl',html:esc(end.id),iconSize:null})}).bindTooltip(endTip,{direction:'top',offset:[0,-8],className:'poi-tt',opacity:.96}).addTo(rwyG);
+      }
+    });
+  });
+  $('#rwyBarTxt').textContent=`Runways (${ov.code||''}: ${active.length}/${ov.runways.length})`;
+  bar.classList.add('on');
+  if(fit&&allPts.length)map.fitBounds(L.latLngBounds(allPts),{padding:[48,48],maxZoom:17});
+}
+
+function clearRunwayOverlay(){
+  S.rwyOverlay={code:null,runways:[],ids:new Set()};
+  renderRunwayOverlay(false);
+  renderPoiPanel();
+}
+
+function toggleRunwayOnMap(rwyId,checked){
+  const d=S.poi; if(!d?.faa?.runways?.length)return;
+  const code=d.code||d.name;
+  if(S.rwyOverlay.code!==code){S.rwyOverlay={code,runways:d.faa.runways,ids:new Set()};}
+  else {S.rwyOverlay.runways=d.faa.runways;}
+  if(checked)S.rwyOverlay.ids.add(rwyId); else S.rwyOverlay.ids.delete(rwyId);
+  if(!S.rwyOverlay.ids.size)S.rwyOverlay.code=null;
+  renderRunwayOverlay(checked&&S.rwyOverlay.ids.size===1);
+  renderPoiPanel();
+}
+
+function toggleAllRunwaysOnMap(showAll){
+  const d=S.poi; if(!d?.faa?.runways?.length)return;
+  const code=d.code||d.name;
+  const drawable=d.faa.runways.filter(r=>Boolean(runwayGeom(r)));
+  if(!showAll||!drawable.length){clearRunwayOverlay();return}
+  S.rwyOverlay={code,runways:d.faa.runways,ids:new Set(drawable.map(r=>r.id))};
+  renderRunwayOverlay(true);
+  renderPoiPanel();
+}
+
+$('#rwyBarFit').onclick=()=>renderRunwayOverlay(true);
+$('#rwyBarClr').onclick=clearRunwayOverlay;
+
 function closePoi(){
   $('#poiPanel').classList.remove('open');
   setTimeout(()=>map.invalidateSize(),50);
@@ -284,8 +405,18 @@ function renderPoiPanel(){
   // Runways table
   let rwyHtml='<div class="small">No FAA runway records indexed for this location.</div>';
   if(d.faa?.runways?.length){
-    rwyHtml=`<table><tr><th>Rwy</th><th>Size</th><th>Surface</th><th>Ends &amp; True Hdg</th></tr>`+
+    const poiKey=d.code||d.name;
+    const sameAp=S.rwyOverlay.code===poiKey;
+    const drawableIds=d.faa.runways.filter(r=>Boolean(runwayGeom(r))).map(r=>r.id);
+    const activeCnt=sameAp?drawableIds.filter(id=>S.rwyOverlay.ids.has(id)).length:0;
+    const allOn=drawableIds.length>0&&activeCnt===drawableIds.length;
+    const ctrl=drawableIds.length
+      ?`<div class="row" style="margin-bottom:5px"><button id="poiRwyAll">${allOn?'Hide all runways':`Show all runways (${drawableIds.length})`}</button>${activeCnt?`<button id="poiRwyFit">Fit on map</button><button id="poiRwyClr">Clear</button>`:''}</div>`
+      :'';
+    rwyHtml=ctrl+`<table><tr><th style="width:22px"><input type="checkbox" id="poiRwyChkAll" ${allOn?'checked':''} ${drawableIds.length?'':'disabled'} data-tip="Toggle all runways on the map."></th><th>Rwy</th><th>Size</th><th>Surface</th><th>Ends &amp; True Hdg</th></tr>`+
       d.faa.runways.map(r=>{
+        const canDraw=Boolean(runwayGeom(r));
+        const isOn=sameAp&&S.rwyOverlay.ids.has(r.id);
         const lenM=r.length_ft?Math.round(r.length_ft*0.3048):null, widM=r.width_ft?Math.round(r.width_ft*0.3048):null;
         const size=r.length_ft?`${Math.round(r.length_ft).toLocaleString()}×${r.width_ft||'?'} ft<br><span class="small">${lenM}×${widM||'?'} m</span>`:'—';
         const ends=(r.ends||[]).map(e=>{
@@ -295,7 +426,7 @@ function renderPoiPanel(){
           if(e.right_traffic)bits.push('RT');
           return `<b>${esc(e.id)}</b>${bits.length?' ('+esc(bits.join(', '))+')':''}`;
         }).join('<br>')||'—';
-        return `<tr><td><b>${esc(r.id)}</b></td><td>${size}</td><td>${esc(r.surface||'—')}</td><td style="text-align:left">${ends}</td></tr>`;
+        return `<tr><td><input type="checkbox" class="poiRwyChk" value="${esc(r.id)}" ${isOn?'checked':''} ${canDraw?'':'disabled'} data-tip="${canDraw?`Show or hide runway ${esc(r.id)} geometry on the map (outline, centreline, displaced thresholds, and end labels).`:'No FAA end coordinates available for this runway.'}"></td><td><b>${esc(r.id)}</b></td><td>${size}</td><td>${esc(r.surface||'—')}</td><td style="text-align:left">${ends}</td></tr>`;
       }).join('')+`</table>`;
   }
 
@@ -403,6 +534,11 @@ function renderPoiPanel(){
   $('#poiProbe').onclick=()=>{setLoc(d.lat,d.lon,(d.code?d.code+' ':'')+d.name,d.code,d.name,Math.max(map.getZoom(),13),d.faa)};
   $('#poiRefresh').onclick=()=>openPoi({code:d.code,ident:d.ident,lat:d.lat,lon:d.lon,name:d.name});
   const fpBtn=$('#poiFpBtn'); if(fpBtn)fpBtn.onclick=()=>togglePlaceFootprint(d.place);
+  const rwyAll=$('#poiRwyAll'); if(rwyAll)rwyAll.onclick=()=>{const allOn=$('#poiRwyChkAll')?.checked;toggleAllRunwaysOnMap(!allOn)};
+  const rwyChkAll=$('#poiRwyChkAll'); if(rwyChkAll)rwyChkAll.onchange=e=>toggleAllRunwaysOnMap(e.target.checked);
+  const rwyFit=$('#poiRwyFit'); if(rwyFit)rwyFit.onclick=()=>renderRunwayOverlay(true);
+  const rwyClr=$('#poiRwyClr'); if(rwyClr)rwyClr.onclick=clearRunwayOverlay;
+  panel.querySelectorAll('.poiRwyChk').forEach(cb=>cb.onchange=()=>toggleRunwayOnMap(cb.value,cb.checked));
 }
 
 function selectSourceFromPoi(id){
