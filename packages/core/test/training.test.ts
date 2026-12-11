@@ -591,18 +591,22 @@ test('crossing a step gate keeps markers visible through step_complete and groun
   assert.ok(startGuide.points[0][1] <= 0.3, `ground guide should start near wheel level, got ${startGuide.points[0][1]}`);
   const endY = startGuide.points[startGuide.points.length - 1][1];
   assert.ok(endY >= 12, `chained guide should already climb toward upcoming gate (got endY=${endY})`);
-  assert.ok(snap.markers.some((m) => m.kind === 'gate' && m.state === 'active'), 'active ground gate visible');
-  assert.ok(snap.markers.some((m) => m.kind === 'gate' && m.state === 'next'), 'upcoming climb gate visible before crossing gate 0');
+  const activeGate = snap.markers.find((m) => m.kind === 'gate' && m.state === 'active');
+  const nextGate = snap.markers.find((m) => m.kind === 'gate' && m.state === 'next');
+  assert.ok(activeGate?.arch, 'ground-level gate should be flagged as a standing arch');
+  assert.equal(activeGate?.groundY, 0);
+  assert.ok(nextGate && !nextGate.arch, 'sky gate above ground should remain a full ring');
 
-  // Cross gate 0 at z = -10 -> enters step_complete, next step's guide & climb gate preview stay visible.
+  // Cross gate 0 at z = -10 -> enters step_complete, course guide stays identical (not deleted or reshaped).
   snap = runner.update(0.1, makeState({ position: [0, 0, -5], onGround: true }), NEUTRAL);
   assert.equal(snap.phase, 'step_complete');
-  assert.ok(snap.markers.some((m) => m.kind === 'guide'), 'guide should remain visible during step_complete');
+  const stepDoneGuide = snap.markers.find((m) => m.kind === 'guide');
+  assert.deepEqual(stepDoneGuide?.points, startGuide.points);
   assert.ok(snap.markers.some((m) => m.kind === 'gate' && m.state === 'next'), 'upcoming climb gate should preview');
 
-  // Entering step 1 immediately retains markers (no blank frame).
+  // Entering step 1 keeps the exact same continuous course guide (nothing deleted behind us).
   snap = runner.update(STEP_COMPLETE_PAUSE + 0.1, makeState({ position: [0, 0, 5], onGround: true }), NEUTRAL);
   assert.equal(snap.stepIndex, 1);
-  assert.ok(snap.markers.some((m) => m.kind === 'guide'));
+  assert.deepEqual(snap.markers.find((m) => m.kind === 'guide')?.points, startGuide.points);
   assert.ok(snap.markers.some((m) => m.kind === 'gate' && m.state === 'next'));
 });
