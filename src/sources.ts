@@ -42,6 +42,7 @@ export interface SourceRecord {
   sample_note?: string | null;
   sample_status?: string | null;
   sample_bbox?: string | null;
+  project_impact?: string | null;
 }
 
 export interface SourcePolicy {
@@ -65,6 +66,9 @@ export interface TileSource {
   attribution_text: string;
   automated_download: string;
   automation_notes: string;
+  pipeline_role: string;
+  project_impact: string;
+  recommended: boolean;
   terms_url: string;
   type: 'wms' | 'xyz';
   kind: 'xyz' | 'wms' | 'terrarium';
@@ -190,6 +194,20 @@ export function policyFor(automatedDownload: string | null | undefined): SourceP
   };
 }
 
+export function isRecommended(r: {
+  commercial_redistribution?: string | null;
+  pipeline_role?: string | null;
+  automated_download?: string | null;
+}): boolean {
+  const policy = policyFor(r.automated_download);
+  return (
+    (r.commercial_redistribution ?? 'check') === 'yes' &&
+    policy.level !== 'blocked' &&
+    r.pipeline_role !== 'avoid' &&
+    r.pipeline_role !== 'check_legal'
+  );
+}
+
 export function toTileSources(rows: SourceRecord[]): TileSource[] {
   return rows
     .filter(
@@ -199,6 +217,7 @@ export function toTileSources(rows: SourceRecord[]): TileSource[] {
     )
     .map((r) => {
       const kind = r.sample_type as 'xyz' | 'wms' | 'terrarium';
+      const policy = policyFor(r.automated_download);
       return {
         id: r.id,
         name: r.name,
@@ -212,6 +231,9 @@ export function toTileSources(rows: SourceRecord[]): TileSource[] {
         attribution_text: r.credit ?? '',
         automated_download: r.automated_download ?? 'unknown',
         automation_notes: r.automation_notes ?? '',
+        pipeline_role: r.pipeline_role ?? '',
+        project_impact: r.project_impact ?? '',
+        recommended: isRecommended(r),
         terms_url: r.terms_url ?? '',
         type: kind === 'wms' ? 'wms' : 'xyz',
         kind,
@@ -220,7 +242,7 @@ export function toTileSources(rows: SourceRecord[]): TileSource[] {
         format: r.sample_format ?? '',
         maxZoom: Number(r.sample_max_native_zoom) || (kind === 'terrarium' ? 15 : kind === 'wms' ? 17 : 19),
         bboxes: parseBBoxes(r.sample_bbox) || regionBBoxes(r.region),
-        policy: policyFor(r.automated_download),
+        policy,
       };
     });
 }

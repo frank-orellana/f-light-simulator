@@ -95,7 +95,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "sample_lon": -70.6722,
     "sample_zoom": 15,
     "sample_note": "Overpass query for aeroway features in view (zoom 13+). Small queries only.",
-    "sample_status": "untested"
+    "sample_status": "untested",
+    "project_impact": "Safe for commercial f-light simulator builds ONLY if baked into compiled/non-extractable game assets ('Produced Work' under ODbL 1.0) with '© OpenStreetMap contributors' credit. Shipping raw/queryable OSM vectors or merging them into a queryable airport DB triggers ODbL share-alike. Use Geofabrik extracts instead of public Overpass for bulk pulls."
   },
   {
     "id": "overture-buildings",
@@ -536,7 +537,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "verified_on": "2026-12-09",
     "terms_url": "https://www.maanmittauslaitos.fi/en/node/10745",
     "sample_type": "none",
-    "sample_note": "No simple open tile service identified (see access_url)."
+    "sample_note": "No simple open tile service identified (see access_url).",
+    "project_impact": "Commercial use and bundling in f-light simulator are permitted under CC BY 4.0 with dated NLS Finland attribution. Caution is only that automated downloads require a free personal NLS API key and have no uptime SLA."
   },
   {
     "id": "ch-swissimage",
@@ -571,7 +573,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "sample_zoom": 17,
     "sample_max_native_zoom": 19,
     "sample_note": "swisstopo WMTS (viewing service), Samedan airfield.",
-    "sample_status": "ok"
+    "sample_status": "ok",
+    "project_impact": "Commercial use and bundling in f-light simulator are fully allowed under swisstopo OGD (no fees/permission needed) with attribution ('Source: Federal Office of Topography swisstopo'). Caution is only WMTS fair use: modest POI downloads here are fine with a descriptive User-Agent; use swisstopo STAC/CSV bulk downloads for large regions and self-host tiles for players."
   },
   {
     "id": "fr-ign-bdortho",
@@ -606,7 +609,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "sample_zoom": 16,
     "sample_max_native_zoom": 19,
     "sample_note": "Geoplateforme WMTS, Toussus-le-Noble. IGN publishes usage limits: viewing only.",
-    "sample_status": "ok"
+    "sample_status": "ok",
+    "project_impact": "Commercial use and bundling in f-light simulator are fully allowed under France's Licence Ouverte v2.0 (CC BY compatible) with attribution ('Source: IGN - BD ORTHO'). Geoplateforme WMTS has no hard IP rate cap, so modest POI pulls are fine; caution is only fair use against abusive scraping—use IGN's bulk download API for large areas and self-host baked tiles."
   },
   {
     "id": "es-pnoa",
@@ -641,7 +645,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "sample_zoom": 16,
     "sample_max_native_zoom": 19,
     "sample_note": "PNOA WMTS (max currency), Cuatro Vientos.",
-    "sample_status": "ok"
+    "sample_status": "ok",
+    "project_impact": "Licence is commercial-friendly (CC BY 4.0: allowed in f-light simulator with 'PNOA CC BY 4.0 ign.es' credit). Blocked here only because IGN's official bulk route is the CNIG download center / JNLP tool rather than automated WMTS tile scraping—use CNIG downloads for large areas or ask CNIG before automating WMTS pulls."
   },
   {
     "id": "dk-dataforsyningen-ortho",
@@ -668,7 +673,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "verified_on": "2026-12-09",
     "terms_url": "https://loar.kb.dk/bitstreams/c0a750fd-2040-492c-8f39-3aa5ad45daa9/download",
     "sample_type": "none",
-    "sample_note": "No simple open tile service identified (see access_url)."
+    "sample_note": "No simple open tile service identified (see access_url).",
+    "project_impact": "Commercial use and bundling in f-light simulator are allowed for the free SPRING (pre-foliage) orthophoto with dated agency credit—do NOT use summer (SOP) orthophotos (licensed/non-free). Caution is only that automated access needs a free Dataforsyningen account token."
   },
   {
     "id": "no-norge-i-bilder",
@@ -738,7 +744,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "verified_on": "2026-12-09",
     "terms_url": "https://lantmateriet.se/en/geodata/geodata-products/product-list/historical-orthophotos",
     "sample_type": "none",
-    "sample_note": "No simple open tile service identified (see access_url)."
+    "sample_note": "No simple open tile service identified (see access_url).",
+    "project_impact": "Historical flights are CC0 (safe for commercial use and bundling without attribution), but imagery is outdated and requires a manual Geotorget account order; scripting policy is unverified. Do not confuse with current Lantmäteriet orthophotos (paid/restricted)."
   },
   {
     "id": "de-berlin-dop",
@@ -786,7 +793,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "pipeline_role": "check_legal",
     "verification": "unverified",
     "sample_type": "none",
-    "sample_note": "No simple open tile service identified (see access_url)."
+    "sample_note": "No simple open tile service identified (see access_url).",
+    "project_impact": "Do not bundle in a shipped f-light simulator build without checking the specific German state's licence first—terms vary by Bundesland (some CC0/dl-de-zero, some CC BY, some restricted). Prefer the already-verified state entries (Berlin, Bavaria, NRW)."
   },
   {
     "id": "ee-maaamet-ortho",
@@ -814,7 +822,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "verified_on": "2026-12-09",
     "terms_url": "https://geoportaal.maaamet.ee/opendata-licence",
     "sample_type": "none",
-    "sample_note": "Public WMS serves EPSG:3301 only (no Web Mercator), so it cannot be previewed on this map without proj4. Layer EESTIFOTO exists."
+    "sample_note": "Public WMS serves EPSG:3301 only (no Web Mercator), so it cannot be previewed on this map without proj4. Layer EESTIFOTO exists.",
+    "project_impact": "Commercial use and bundling in f-light simulator are allowed under the Estonian Land Board open data licence (credit licensor, title, and imagery date). Caution is only that bulk scripting terms are unstated (sheet downloads require accepting terms; check with Maa-amet before large automated pulls)."
   },
   {
     "id": "lv-lgia-ortho",
@@ -872,7 +881,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "sample_zoom": 16,
     "sample_max_native_zoom": 18,
     "sample_note": "GSI seamless photo tiles, Chofu. Viewing only: see legal note.",
-    "sample_status": "ok"
+    "sample_status": "ok",
+    "project_impact": "Do not ship baked tiles in a commercial f-light simulator build without legal review. While Japan's Standard Terms of Use v2.0 allow commercial use with GSI credit, seamlessphoto blends multiple aerial/satellite sources that may carry third-party rights, and offline bulk packaging can trigger Japan Survey Act (Articles 29–30) replication/use approval unlike live web streaming. Prefer the source.coop PMTiles copy over hitting GSI's live tile server."
   },
   {
     "id": "world-sentinel2-l2a",
@@ -935,7 +945,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "sample_zoom": 12,
     "sample_max_native_zoom": 14,
     "sample_note": "2016 CC BY 4.0 layer (s2cloudless_3857). Verified live up to z14 (~10 m/px native).",
-    "sample_status": "ok"
+    "sample_status": "ok",
+    "project_impact": "Safe for commercial use and bundling in f-light simulator ONLY because this source pins the 2016 CC BY 4.0 layer (s2cloudless_3857)—never switch to 2017–2025 layers (CC BY-NC-SA 4.0, non-commercial). Include EOX + Copernicus credit and integrate tiles into game assets (no reselling as a raw GIS tile service). Caution is WMTS fair use (no SLA): modest POI pulls are fine; use s3://eox-s2maps/ or world-sentinel2-l2a for wide areas."
   },
   {
     "id": "world-nasa-landsat-weld",
@@ -970,7 +981,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "sample_zoom": 11,
     "sample_max_native_zoom": 12,
     "sample_note": "NASA GIBS EPSG:3857 GoogleMapsCompatible_Level12 (30 m). Verified live over Ilopango, Marshfield, and Tokyo.",
-    "sample_status": "ok"
+    "sample_status": "ok",
+    "project_impact": "Public domain (US Government / CC0)—fully safe to bundle and redistribute commercially in f-light simulator as a global 30 m fallback. Include NASA GIBS / EOSDIS acknowledgment and do not use NASA logos or imply endorsement. Caution is only polite WMTS rate-limiting (keep pulls modest and self-host baked tiles for players)."
   },
   {
     "id": "world-nasa-bluemarble",
@@ -1005,7 +1017,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "sample_zoom": 8,
     "sample_max_native_zoom": 8,
     "sample_note": "NASA GIBS Blue Marble EPSG:3857 GoogleMapsCompatible_Level8 (500 m). Verified live globally.",
-    "sample_status": "ok"
+    "sample_status": "ok",
+    "project_impact": "Public domain (US Government / CC0)—fully safe to bundle and redistribute commercially in f-light simulator for high-altitude / globe overview tiles (z0–z8). Include NASA GIBS / Earth Observatory acknowledgment and do not use NASA logos or imply endorsement. Caution is only polite WMTS rate-limiting; z0–z8 is small enough to fetch once and self-host."
   },
   {
     "id": "world-esa-worldcover",
@@ -1123,7 +1136,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "verified_on": "2026-12-09",
     "terms_url": "https://openaerialmap.org/legal",
     "sample_type": "none",
-    "sample_note": "Bulk/cloud-optimised files only: no tile service to preview from a browser."
+    "sample_note": "Bulk/cloud-optimised files only: no tile service to preview from a browser.",
+    "project_impact": "Do not bundle blindly—licences vary per uploaded image (default CC BY 4.0, but some imagery such as Maxar open-data uploads is CC BY-NC non-commercial or SA). Always check each image's licence metadata before baking into f-light simulator, and contact OAM before heavy API/bulk pulls."
   },
   {
     "id": "world-wikidata",
@@ -1149,7 +1163,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "verified_on": "2026-12-08",
     "terms_url": "https://www.wikidata.org/wiki/Wikidata:Licensing",
     "sample_type": "none",
-    "sample_note": "SPARQL endpoint; no tile preview."
+    "sample_note": "SPARQL endpoint; no tile preview.",
+    "project_impact": "CC0 1.0 public domain—completely safe to bake landmark names, coordinates, and heights into f-light simulator with no commercial restrictions. Caution is only Wikidata SPARQL fair use (send a descriptive User-Agent and throttle queries)."
   },
   {
     "id": "us-usgs-gnis",
@@ -1280,7 +1295,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "verified_on": "2026-12-09",
     "terms_url": "https://ckan.publishing.service.gov.uk/dataset/vertical-aerial-photography",
     "sample_type": "none",
-    "sample_note": "No simple open tile service identified (see access_url)."
+    "sample_note": "No simple open tile service identified (see access_url).",
+    "project_impact": "Commercial use and bundling in f-light simulator are allowed under the UK Open Government Licence with Environment Agency copyright credit, though coverage is patchy (England only). Caution is that portal bulk-download scripting rules are unstated; confirm licence metadata per survey."
   },
   {
     "id": "at-bev-dop",
@@ -1372,7 +1388,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "verified_on": "2026-12-11",
     "terms_url": "https://data.ontario.ca/en/dataset/open-ontario-imagery",
     "sample_type": "none",
-    "sample_note": "No simple open tile service identified (see access_url)."
+    "sample_note": "No simple open tile service identified (see access_url).",
+    "project_impact": "Do not ship blindly—OGL-Ontario allows commercial reuse with credit ONLY for collections where Ontario owns the IP (partner-funded collections are restricted and need a paid licence). Verify each collection on Ontario GeoHub first; bulk WMTS scripting policy is also unstated."
   },
   {
     "id": "ca-qc-ortho",
@@ -1454,7 +1471,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "verified_on": "2026-12-11",
     "terms_url": "https://data.nsw.gov.au/data/dataset/4ecd6575-ed2d-49a7-87ae-aea9e0243ad7",
     "sample_type": "none",
-    "sample_note": "No simple open tile service identified (see access_url)."
+    "sample_note": "No simple open tile service identified (see access_url).",
+    "project_impact": "Commercial use and bundling in f-light simulator are allowed under CC BY 3.0 AU / 4.0 with NSW Spatial Services credit (check per-layer metadata to exclude third-party layers). Caution is only that bulk automated download rules are unverified."
   },
   {
     "id": "pl-gugik-ortho",
@@ -1556,7 +1574,8 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "sample_zoom": 16,
     "sample_max_native_zoom": 19,
     "sample_note": "Digitaal Vlaanderen WMTS (layer omwrgbmrvl, PNG only), Antwerp.",
-    "sample_status": "ok"
+    "sample_status": "ok",
+    "project_impact": "Commercial use and bundling in f-light simulator are fully allowed under the Flemish Open Data Licence v1.2 with attribution ('Bron: Orthofotomozaïek Vlaanderen [jaar], Digitaal Vlaanderen') and no implied government endorsement. Caution is only WMTS server fair use: modest POI pulls are fine; use WCS/downloads for large regions and self-host baked tiles."
   },
   {
     "id": "de-by-dop20",

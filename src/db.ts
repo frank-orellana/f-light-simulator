@@ -43,7 +43,8 @@ CREATE TABLE IF NOT EXISTS sources (
   sample_max_native_zoom INTEGER,
   sample_note TEXT,
   sample_status TEXT,
-  sample_bbox TEXT
+  sample_bbox TEXT,
+  project_impact TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_sources_kind ON sources(kind);
 CREATE INDEX IF NOT EXISTS idx_sources_region ON sources(region);
@@ -151,6 +152,7 @@ const EXTRA_SOURCE_COLUMNS: [string, string][] = [
   ['sample_note', 'TEXT'],
   ['sample_status', 'TEXT'],
   ['sample_bbox', 'TEXT'],
+  ['project_impact', 'TEXT'],
 ];
 
 function migrateSourcesTable(db: DatabaseSync) {
@@ -181,8 +183,8 @@ export function upsertSources(db: DatabaseSync, rows: SourceRecord[], pruneUnref
     automation_notes, format, pipeline_role, verification, verified_on, terms_url,
     sample_type, sample_url, sample_layers, sample_format,
     sample_lat, sample_lon, sample_zoom, sample_max_native_zoom,
-    sample_note, sample_status, sample_bbox
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    sample_note, sample_status, sample_bbox, project_impact
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
 
   db.exec('BEGIN');
   try {
@@ -224,6 +226,7 @@ export function upsertSources(db: DatabaseSync, rows: SourceRecord[], pruneUnref
         r.sample_note ?? null,
         r.sample_status ?? null,
         r.sample_bbox ?? null,
+        r.project_impact ?? null,
       );
     }
     if (pruneUnreferenced) {

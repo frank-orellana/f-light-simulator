@@ -7,7 +7,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { upsertAsset } from './db.ts';
 import type { AssetRecord } from './db.ts';
 import { DATA, TILES_DIR } from './paths.ts';
-import { boxesIntersect, policyFor, regionBBoxes } from './sources.ts';
+import { boxesIntersect, isRecommended, policyFor, regionBBoxes } from './sources.ts';
 import type { BBox, TileSource } from './sources.ts';
 import {
   countLevels,
@@ -452,6 +452,9 @@ export async function loadJobs(sources: TileSource[], db: DatabaseSync | null): 
         attribution_text: m.source.attribution_text,
         automated_download: m.source.automated_download,
         automation_notes: '',
+        pipeline_role: '',
+        project_impact: '',
+        recommended: isRecommended(m.source),
         terms_url: m.source.terms_url,
         type: m.source.type,
         kind: m.source.kind,
