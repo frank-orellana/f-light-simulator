@@ -67,6 +67,8 @@ const SCRAPE = 0.5; // hard points sliding
 const LEVEL = 0.7;
 /** Below these speeds (m/s) friction fades to zero, so the aircraft can rest without jitter. */
 const ROLL_SOFT = 0.2, GRIP_SOFT = 0.05;
+/** Wheel braking friction added to fixed main wheels at full brake (0..1): ~0.35 g decel. */
+const BRAKE_FRICTION = 0.35;
 
 const soft = (v: number, width: number) => Math.max(-1, Math.min(1, v / width));
 
@@ -85,10 +87,10 @@ const p = vec3(), v = vec3(), along = vec3(), heading = vec3(), forward = vec3()
 const f = vec3(), fBody = vec3(), arm = vec3();
 const hit = touch();
 
-/** Adds up every contact into `out`. steer: the steered wheel's angle in rad, positive right. */
+/** Adds up every contact into `out`. steer: steered wheel angle (rad, positive right). brake: 0..1 on main wheels. */
 export function contactForces(
   s: AircraftState, contacts: readonly Contact[], spring: Suspension, steer: number, world: World,
-  out: ContactResult,
+  out: ContactResult, brake = 0,
 ) {
   setVec(out.force, 0, 0, 0);
   setVec(out.moment, 0, 0, 0);
@@ -124,7 +126,8 @@ export function contactForces(
       if (length > 1e-6) {
         forward[0] /= length; forward[1] /= length; forward[2] /= length;
         crossInto(side, n, forward);
-        addScaled(f, forward, -rolling * press * soft(dot(along, forward), ROLL_SOFT));
+        const drag = rolling + (c.wheel === 'fixed' ? brake * BRAKE_FRICTION : 0);
+        addScaled(f, forward, -drag * press * soft(dot(along, forward), ROLL_SOFT));
         addScaled(f, side, -grip * press * soft(dot(along, side), GRIP_SOFT));
       }
       out.onGround = true;

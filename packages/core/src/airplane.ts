@@ -349,7 +349,11 @@ export class ComponentAirplane implements FlightModel {
 
     const groundSpeed = Math.hypot(s.velocity[0], s.velocity[2]);
     const steer = c.yaw * Math.atan(this.wheelbase / Math.max(4, groundSpeed));
-    const touch = contactForces(s, this.contacts, this.spring, steer, world, this.touch);
+    // Wheel braking: automatic gentle braking at idle throttle in easy/trainer so landings and
+    // taxiing stop inside short strips; in sport/acro, push forward elevator at idle to brake.
+    const idle = out.throttle < 0.03;
+    const brake = idle ? Math.max(this.assist === 'easy' || this.assist === 'trainer' ? 0.7 : 0, c.pitch < -0.5 ? 0.8 : 0) : 0;
+    const touch = contactForces(s, this.contacts, this.spring, steer, world, this.touch, brake);
     addScaled(worldForce, touch.force, 1);
     addScaled(moment, touch.moment, 1);
 

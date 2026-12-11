@@ -82,3 +82,24 @@ test('hills are solid: flying into one is a crash', () => {
   run(m, { throttle: 0.5, pitch: -0.3 }, 20, world);
   assert.ok(m.state.crashed);
 });
+
+test('wheel braking slows the airplane down quickly at idle in trainer mode and with down-elevator in acro', () => {
+  const coast = new ComponentAirplane(CADET);
+  coast.assist = 'acro';
+  coast.state.velocity[2] = 8;
+  run(coast, {}, 3);
+
+  const trainer = new ComponentAirplane(CADET);
+  trainer.assist = 'trainer';
+  trainer.state.velocity[2] = 8;
+  run(trainer, {}, 3);
+
+  const manual = new ComponentAirplane(CADET);
+  manual.assist = 'acro';
+  manual.state.velocity[2] = 8;
+  run(manual, { pitch: -0.8 }, 3);
+
+  assert.ok(trainer.state.velocity[2] < 2.5, `trainer speed ${trainer.state.velocity[2]}`);
+  assert.ok(trainer.state.position[2] < coast.state.position[2] - 4, `trainer ${trainer.state.position[2]} vs coast ${coast.state.position[2]}`);
+  assert.ok(manual.state.velocity[2] < 2.5, `manual brake speed ${manual.state.velocity[2]}`);
+});
