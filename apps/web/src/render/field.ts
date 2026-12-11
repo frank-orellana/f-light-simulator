@@ -3,7 +3,6 @@
 // per camera, so repeated objects are thin instances of one mesh (one draw call for all),
 // and everything is frozen in place. Houses and trees, by the thousand, are in square tiles
 // instead: a camera skips the tiles out of its sight, and those beyond the scenery's reach.
-import '@babylonjs/core/Meshes/thinInstanceMesh';
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -22,6 +21,7 @@ import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { GRASS, groundMaterial } from './groundMaterial';
 import { terrainMeshes } from './terrain';
+import { instances, levelDistance, tiled } from './tiles';
 
 
 type Paint = (name: string, r: number, g: number, b: number) => StandardMaterial;
@@ -40,8 +40,6 @@ export function inFront(material: Material) {
   material.zOffsetUnits = -4;
 }
 
-/** Side of the tiles of houses and trees, in metres. */
-const TILE = 500;
 /**
  * Per scenery detail: the share of trees drawn far away; how near the camera or the aircraft
  * every tree is drawn (dense: a tile of the others shows while a part of it is this near);
@@ -59,54 +57,6 @@ const SCENERY: Record<SceneryDetail, { trees: number; dense: number; reach: numb
 const FADE = 0.85;
 /** Trunks show this far at most, m: farther, one is under a pixel wide even at 1080p. */
 const TRUNKS = 800;
-
-/** Level distance from (x, z) to the nearest part of a mesh's box, m (0 inside it). */
-function levelDistance(mesh: AbstractMesh, x: number, z: number) {
-  const { minimumWorld: min, maximumWorld: max } = mesh.getBoundingInfo().boundingBox;
-  return Math.hypot(Math.max(min.x - x, 0, x - max.x), Math.max(min.z - z, 0, z - max.z));
-}
-
-/** Copies of mesh at each transform, drawn in one call. */
-function instances(mesh: Mesh, transforms: Matrix[]) {
-  const buffer = new Float32Array(transforms.length * 16);
-  transforms.forEach((m, i) => m.copyToArray(buffer, i * 16));
-  mesh.thinInstanceSetBuffer('matrix', buffer, 16, true);
-  mesh.thinInstanceRefreshBoundingInfo(); // culled as a whole: the box must hold them all
-}
-/**
- * Copies of one mesh, gathered into tiles by where they stand: a copy of the mesh per tile,
- * each one draw call, hidden from cameras farther than reach.
- * Colours: per copy, one list per look (season), the first shown.
- */
-function tiled(source: Mesh, reach: number) {
-  const tiles = new Map<string, { matrices: Matrix[]; looks: number[][] }>();
-  return {
-    add(x: number, z: number, matrix: Matrix, ...looks: number[][]) {
-      const key = `${Math.floor(x / TILE)},${Math.floor(z / TILE)}`;
-      let tile = tiles.get(key);
-      if (!tile) tiles.set(key, tile = { matrices: [], looks: looks.map(() => []) });
-      tile.matrices.push(matrix);
-      looks.forEach((colour, i) => tile.looks[i].push(colour[0], colour[1], colour[2], 1));
-    },
-    /** The tiles' meshes, and what shows look i on all of them. Then dispose of the source. */
-    build() {
-      const meshes: Mesh[] = [], shows: ((look: number) => void)[] = [];
-      for (const [key, { matrices, looks }] of tiles) {
-        const mesh = source.clone(`${source.name}@${key}`);
-        mesh.makeGeometryUnique(); // instances are kept in the geometry: shared, every tile would draw the last's
-        instances(mesh, matrices);
-        if (reach !== Infinity) mesh.addLODLevel(reach + TILE * 0.71, null);
-        if (looks.length) {
-          const colours = new Float32Array(looks[0]);
-          mesh.thinInstanceSetBuffer('color', colours, 4, false);
-          shows.push((look) => { colours.set(looks[look]); mesh.thinInstanceBufferUpdated('color'); });
-        }
-        meshes.push(mesh);
-      }
-      return { meshes, show: (look: number) => { for (const s of shows) s(look); } };
-    },
-  };
-}
 
 /** A unit prism for pitched roofs: x and z -0.5..0.5, y 0..1, ridge along z. slopes or gable ends. */
 function prism(name: string, scene: Scene, part: 'slopes' | 'ends') {
