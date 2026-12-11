@@ -1,9 +1,12 @@
-// 3D spatial visuals for Training mode (docs/TRAINING.md): gates, landing zones, hover
-// volumes, continuous hazy glowing guide tubes, and layered glow pursuit orbs. Always rendered
-// in 3D inside Babylon so flat screens and stereo WebXR headsets share the exact same world
-// markers. Tessellation and glow layers scale cleanly with graphics quality (low/medium/high).
-// Performance: fixed pre-allocated pools, shared frozen unlit materials, zero per-frame garbage.
+// 3D spatial visuals for Training mode (docs/TRAINING.md): static neon-tube gates, slim
+// continuous neon guide lines, landing zones, hover volumes, and neon pursuit orbs. Always
+// rendered in 3D inside Babylon so flat screens and stereo WebXR share the exact same world
+// markers. Uses Fresnel white-hot-core neon materials + a whitelisted, main-camera-only
+// GlowLayer (fixed texture size, disabled outside training) scaled by graphics quality.
+import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Constants } from '@babylonjs/core/Engines/constants';
+import { GlowLayer } from '@babylonjs/core/Layers/glowLayer';
+import { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
@@ -20,7 +23,7 @@ import type { SceneryDetail } from '@f-light/core/settings';
 import type { PartCallout, TrainingMarker } from '@f-light/core/training';
 import { inFront } from './field';
 
-const GATE_POOL = 8;
+const GATE_POOL = 12;
 const ZONE_POOL = 4;
 const VOLUME_POOL = 2;
 const PATH_POOL = 24;
@@ -29,31 +32,35 @@ const ORB_POOL = 1;
 
 interface QualitySpec {
   gateTess: number;
-  gateOuterHaze: boolean;
   zoneTess: number;
   guidePoints: number;
   guideTess: number;
-  guideOuterHaze: boolean;
   orbSegs: number;
   orbHaloTess: number;
-  orbOuterHaze: boolean;
+  /** GlowLayer fixed RTT size (0 disables GlowLayer on low for budget phones). */
+  glowSize: number;
+  glowBlur: number;
+  glowIntensity: number;
 }
 
 const QUALITY: Record<SceneryDetail, QualitySpec> = {
   low: {
-    gateTess: 28, gateOuterHaze: false, zoneTess: 28,
-    guidePoints: 18, guideTess: 6, guideOuterHaze: false,
-    orbSegs: 16, orbHaloTess: 28, orbOuterHaze: false,
+    gateTess: 32, zoneTess: 28,
+    guidePoints: 18, guideTess: 8,
+    orbSegs: 18, orbHaloTess: 32,
+    glowSize: 0, glowBlur: 0, glowIntensity: 0,
   },
   medium: {
-    gateTess: 44, gateOuterHaze: false, zoneTess: 44,
-    guidePoints: 28, guideTess: 10, guideOuterHaze: true,
-    orbSegs: 24, orbHaloTess: 44, orbOuterHaze: true,
+    gateTess: 52, zoneTess: 44,
+    guidePoints: 32, guideTess: 12,
+    orbSegs: 28, orbHaloTess: 48,
+    glowSize: 256, glowBlur: 24, glowIntensity: 1.35,
   },
   high: {
-    gateTess: 64, gateOuterHaze: true, zoneTess: 64,
-    guidePoints: 40, guideTess: 16, guideOuterHaze: true,
-    orbSegs: 32, orbHaloTess: 60, orbOuterHaze: true,
+    gateTess: 72, zoneTess: 64,
+    guidePoints: 48, guideTess: 16,
+    orbSegs: 36, orbHaloTess: 64,
+    glowSize: 512, glowBlur: 48, glowIntensity: 1.5,
   },
 };
 
@@ -115,12 +122,33 @@ export function createTrainingVisuals(
   scene: Scene,
   plane: TransformNode,
   look: () => AirplaneLook | undefined,
+  camera: Camera,
   quality: SceneryDetail = 'medium',
 ): TrainingVisuals {
   const q = QUALITY[quality];
   const root = new TransformNode('trainingVisuals', scene);
 
-  const glow = (name: string, r: number, g: number, b: number, alpha = 1, depthBias = false) => {
+  // Real optical light bloom restricted strictly to whitelisted neon training meshes on the main camera.
+  // Never runs on the radio PiP camera and disables itself completely when no training markers are shown.
+  const glowLayer = q.glowSize > 0
+    ? new GlowLayer('trainingNeon', scene, {
+        camera,
+        mainTextureFixedSize: q.glowSize,
+        blurKernelSize: q.glowBlur,
+        excludeByDefault: true,
+      })
+    : null;
+  if (glowLayer) {
+    glowLayer.intensity = q.glowIntensity;
+    glowLayer.isEnabled = false;
+  }
+  const addGlow = (mesh: Mesh) => {
+    glowLayer?.addIncludedOnlyMesh(mesh);
+    return mesh;
+  };
+
+  /** Unlit translucent/solid helper material for ground fills and callouts. */
+  const flat = (name: string, r: number, g: number, b: number, alpha = 1, depthBias = false) => {
     const m = new StandardMaterial(name, scene);
     m.disableLighting = true;
     m.diffuseColor = Color3.Black();
@@ -135,99 +163,88 @@ export function createTrainingVisuals(
     return m;
   };
 
-  const additive = (name: string, r: number, g: number, b: number, alpha: number) => {
+  /**
+   * Real neon glass tube material: white-hot plasma center facing the camera blending into a
+   * saturated neon colour at grazing edges via native FresnelParameters, paired with GlowLayer.
+   */
+  const neon = (
+    name: string,
+    rim: [number, number, number],
+    core: [number, number, number],
+    alpha = 1,
+  ) => {
     const m = new StandardMaterial(name, scene);
     m.disableLighting = true;
     m.diffuseColor = Color3.Black();
     m.specularColor = Color3.Black();
-    m.emissiveColor = new Color3(r, g, b);
-    m.alpha = alpha;
-    m.alphaMode = Constants.ALPHA_ADD;
-    m.disableDepthWrite = true;
-    m.backFaceCulling = false;
+    m.emissiveColor = Color3.White();
+    const fp = new FresnelParameters();
+    fp.isEnabled = true;
+    fp.bias = 0.08;
+    fp.power = 1.65;
+    fp.leftColor = new Color3(...rim);
+    fp.rightColor = new Color3(...core);
+    m.emissiveFresnelParameters = fp;
+    if (alpha < 1) {
+      m.alpha = alpha;
+      m.backFaceCulling = false;
+    }
     m.freeze();
     return m;
   };
 
-  // One shared soft radial gradient texture drawn once at startup for hazy billboard orb glow.
-  const hazeTex = new DynamicTexture('trainHazeTex', 128, scene, false);
-  hazeTex.hasAlpha = true;
-  {
+  // Fallback soft billboard aura for orbs only on `low` quality (when GlowLayer is disabled).
+  let hazeTex: DynamicTexture | null = null;
+  let orbAuraActive: StandardMaterial | null = null;
+  let orbAuraPassed: StandardMaterial | null = null;
+  if (!glowLayer) {
+    hazeTex = new DynamicTexture('trainHazeTex', 128, scene, false);
+    hazeTex.hasAlpha = true;
     const g = hazeTex.getContext();
     const grad = g.createRadialGradient(64, 64, 2, 64, 64, 64);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-    grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.52)');
-    grad.addColorStop(0.62, 'rgba(255, 255, 255, 0.14)');
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+    grad.addColorStop(0.35, 'rgba(255, 255, 255, 0.42)');
+    grad.addColorStop(0.7, 'rgba(255, 255, 255, 0.1)');
     grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
     g.clearRect(0, 0, 128, 128);
     g.fillStyle = grad;
     g.fillRect(0, 0, 128, 128);
     hazeTex.update();
+    const makeAura = (name: string, r: number, gC: number, b: number) => {
+      const m = new StandardMaterial(name, scene);
+      m.disableLighting = true;
+      m.diffuseColor = Color3.Black();
+      m.specularColor = Color3.Black();
+      m.emissiveColor = new Color3(r, gC, b);
+      m.emissiveTexture = hazeTex;
+      m.opacityTexture = hazeTex;
+      m.alpha = 0.78;
+      m.alphaMode = Constants.ALPHA_ADD;
+      m.disableDepthWrite = true;
+      m.backFaceCulling = false;
+      m.freeze();
+      return m;
+    };
+    orbAuraActive = makeAura('trainOrbAuraA', 1.0, 0.6, 0.18);
+    orbAuraPassed = makeAura('trainOrbAuraP', 0.34, 0.95, 0.56);
   }
-  const hazeBillboard = (name: string, r: number, g: number, b: number, alpha: number) => {
-    const m = new StandardMaterial(name, scene);
-    m.disableLighting = true;
-    m.diffuseColor = Color3.Black();
-    m.specularColor = Color3.Black();
-    m.emissiveColor = new Color3(r, g, b);
-    m.emissiveTexture = hazeTex;
-    m.opacityTexture = hazeTex;
-    m.alpha = alpha;
-    m.alphaMode = Constants.ALPHA_ADD;
-    m.disableDepthWrite = true;
-    m.backFaceCulling = false;
-    m.freeze();
-    return m;
-  };
 
-  const activeMat = glow('trainActive', 1.0, 0.56, 0.18);
-  const nextMat = glow('trainNext', 0.44, 0.82, 1.0, 0.48);
-  const passedMat = glow('trainPassed', 0.36, 0.9, 0.52);
-  const warningMat = glow('trainWarn', 1.0, 0.3, 0.3);
+  // Neon tube materials: bright white-hot core + rich saturated neon edge.
+  const neonActive = neon('trainNeonActive', [1.0, 0.46, 0.08], [1.0, 0.94, 0.82]);
+  const neonNext = neon('trainNeonNext', [0.16, 0.72, 1.0], [0.8, 0.96, 1.0], 0.82);
+  const neonPassed = neon('trainNeonPassed', [0.14, 0.94, 0.46], [0.85, 1.0, 0.9]);
+  const neonWarn = neon('trainNeonWarn', [1.0, 0.18, 0.18], [1.0, 0.86, 0.86]);
+  const neonGuideActive = neon('trainNeonGuideA', [0.18, 0.84, 1.0], [0.9, 0.99, 1.0]);
+  const neonGuidePassed = neon('trainNeonGuideP', [0.16, 0.96, 0.52], [0.88, 1.0, 0.92]);
 
-  // Smooth luminous gate materials: bright core + translucent ring + hazy additive aura.
-  const gateCoreActive = glow('trainGateCoreA', 1.0, 0.88, 0.68);
-  const gateCoreNext = glow('trainGateCoreN', 0.72, 0.94, 1.0, 0.75);
-  const gateCorePassed = glow('trainGateCoreP', 0.8, 1.0, 0.86);
-  const gateCoreWarn = glow('trainGateCoreW', 1.0, 0.75, 0.75);
-  const gateShellActive = glow('trainGateShellA', 1.0, 0.56, 0.18, 0.82);
-  const gateShellNext = glow('trainGateShellN', 0.42, 0.82, 1.0, 0.45);
-  const gateShellPassed = glow('trainGateShellP', 0.34, 0.92, 0.54, 0.85);
-  const gateShellWarn = glow('trainGateShellW', 1.0, 0.3, 0.3, 0.82);
-  const gateHazeInActive = additive('trainGateHazeInA', 1.0, 0.54, 0.16, 0.28);
-  const gateHazeInNext = additive('trainGateHazeInN', 0.36, 0.8, 1.0, 0.16);
-  const gateHazeInPassed = additive('trainGateHazeInP', 0.3, 0.94, 0.56, 0.32);
-  const gateHazeInWarn = additive('trainGateHazeInW', 1.0, 0.26, 0.26, 0.3);
-  const gateHazeOutActive = additive('trainGateHazeOutA', 1.0, 0.48, 0.12, 0.11);
-  const gateHazeOutNext = additive('trainGateHazeOutN', 0.3, 0.76, 1.0, 0.07);
-  const gateHazeOutPassed = additive('trainGateHazeOutP', 0.24, 0.9, 0.52, 0.13);
-  const gateHazeOutWarn = additive('trainGateHazeOutW', 1.0, 0.22, 0.22, 0.12);
-
-  const zoneActiveMat = glow('trainZoneActive', 1.0, 0.58, 0.2, 0.32, true);
-  const zonePassedMat = glow('trainZonePassed', 0.36, 0.9, 0.52, 0.38, true);
-  const volumeActiveMat = glow('trainVolActive', 0.3, 0.8, 1.0, 0.2);
-  const volumePassedMat = glow('trainVolPassed', 0.36, 0.9, 0.52, 0.26);
-  const pathMat = glow('trainPath', 0.45, 0.88, 1.0, 0.72, true);
-
-  // Sleek hazy glowing 3D guide line materials (slim bright core + soft additive sheaths).
-  const guideCoreActive = glow('trainGuideCoreA', 0.82, 0.97, 1.0, 0.92);
-  const guideCorePassed = glow('trainGuideCoreP', 0.78, 1.0, 0.86, 0.92);
-  const guideHazeInActive = additive('trainGuideHazeInA', 0.35, 0.86, 1.0, 0.3);
-  const guideHazeInPassed = additive('trainGuideHazeInP', 0.32, 0.95, 0.58, 0.3);
-  const guideHazeOutActive = additive('trainGuideHazeOutA', 0.24, 0.76, 1.0, 0.12);
-  const guideHazeOutPassed = additive('trainGuideHazeOutP', 0.24, 0.9, 0.52, 0.12);
-
-  // High-quality luminous orb materials (white-hot core + smooth shell + layered hazy glow).
-  const orbCoreActive = glow('trainOrbCoreA', 1.0, 0.94, 0.78);
-  const orbCorePassed = glow('trainOrbCoreP', 0.86, 1.0, 0.9);
-  const orbShellActive = glow('trainOrbShellA', 1.0, 0.62, 0.2, 0.88);
-  const orbShellPassed = glow('trainOrbShellP', 0.34, 0.94, 0.58, 0.88);
-  const orbHazeInActive = additive('trainOrbHazeInA', 1.0, 0.56, 0.16, 0.34);
-  const orbHazeInPassed = additive('trainOrbHazeInP', 0.32, 0.94, 0.58, 0.34);
-  const orbHazeOutActive = additive('trainOrbHazeOutA', 1.0, 0.48, 0.12, 0.15);
-  const orbHazeOutPassed = additive('trainOrbHazeOutP', 0.24, 0.88, 0.55, 0.15);
-  const orbAuraActive = hazeBillboard('trainOrbAuraA', 1.0, 0.62, 0.22, 0.85);
-  const orbAuraPassed = hazeBillboard('trainOrbAuraP', 0.36, 0.96, 0.62, 0.85);
+  const activeMat = flat('trainActive', 1.0, 0.56, 0.18);
+  const zoneActiveMat = flat('trainZoneActive', 1.0, 0.56, 0.18, 0.24, true);
+  const zoneNextMat = flat('trainZoneNext', 0.24, 0.76, 1.0, 0.16, true);
+  const zonePassedMat = flat('trainZonePassed', 0.28, 0.92, 0.52, 0.3, true);
+  const volumeActiveMat = flat('trainVolActive', 0.28, 0.8, 1.0, 0.16);
+  const volumeNextMat = flat('trainVolNext', 0.28, 0.8, 1.0, 0.1);
+  const volumePassedMat = flat('trainVolPassed', 0.3, 0.92, 0.52, 0.24);
+  const pathMat = flat('trainPath', 0.42, 0.88, 1.0, 0.72, true);
 
   // Warm pulsing highlight for focused aircraft control surfaces (kept lit so deflection shading stays clear).
   const partGlowMat = new StandardMaterial('trainPartGlow', scene);
@@ -235,73 +252,32 @@ export function createTrainingVisuals(
   partGlowMat.specularColor = Color3.Black();
   partGlowMat.emissiveColor = new Color3(0.75, 0.38, 0.06);
 
-  const materials = [
-    activeMat, nextMat, passedMat, warningMat,
-    gateCoreActive, gateCoreNext, gateCorePassed, gateCoreWarn,
-    gateShellActive, gateShellNext, gateShellPassed, gateShellWarn,
-    gateHazeInActive, gateHazeInNext, gateHazeInPassed, gateHazeInWarn,
-    gateHazeOutActive, gateHazeOutNext, gateHazeOutPassed, gateHazeOutWarn,
-    zoneActiveMat, zonePassedMat, volumeActiveMat, volumePassedMat, pathMat,
-    guideCoreActive, guideCorePassed, guideHazeInActive, guideHazeInPassed,
-    guideHazeOutActive, guideHazeOutPassed,
-    orbCoreActive, orbCorePassed, orbShellActive, orbShellPassed,
-    orbHazeInActive, orbHazeInPassed, orbHazeOutActive, orbHazeOutPassed,
-    orbAuraActive, orbAuraPassed, partGlowMat,
+  const materials: Material[] = [
+    neonActive, neonNext, neonPassed, neonWarn, neonGuideActive, neonGuidePassed,
+    activeMat, zoneActiveMat, zoneNextMat, zonePassedMat,
+    volumeActiveMat, volumeNextMat, volumePassedMat, pathMat, partGlowMat,
+    ...(orbAuraActive ? [orbAuraActive] : []),
+    ...(orbAuraPassed ? [orbAuraPassed] : []),
   ];
 
-  const gateMats = (state: TrainingMarker['state']) => {
-    if (state === 'passed') {
-      return { core: gateCorePassed, shell: gateShellPassed, hazeIn: gateHazeInPassed, hazeOut: gateHazeOutPassed };
-    }
-    if (state === 'next') {
-      return { core: gateCoreNext, shell: gateShellNext, hazeIn: gateHazeInNext, hazeOut: gateHazeOutNext };
-    }
-    if (state === 'warning') {
-      return { core: gateCoreWarn, shell: gateShellWarn, hazeIn: gateHazeInWarn, hazeOut: gateHazeOutWarn };
-    }
-    return { core: gateCoreActive, shell: gateShellActive, hazeIn: gateHazeInActive, hazeOut: gateHazeOutActive };
-  };
+  const neonStateMat = (state: TrainingMarker['state']) =>
+    state === 'passed' ? neonPassed : state === 'next' ? neonNext : state === 'warning' ? neonWarn : neonActive;
 
-  // Gates: smooth quality-scaled glowing ring (slim bright core + translucent shell + hazy glow).
+  // Static neon-tube gates: one crisp high-tessellation torus tube per gate, glowing purely via GlowLayer.
   const gates = Array.from({ length: GATE_POOL }, (_, i) => {
     const node = new TransformNode(`trainGate${i}`, scene);
     node.parent = root;
-    const core = MeshBuilder.CreateTorus(`trainGateCore${i}`, {
-      diameter: 2, thickness: 0.036, tessellation: q.gateTess,
-    }, scene);
-    core.rotation.x = Math.PI / 2;
-    core.isPickable = false;
-    core.parent = node;
-
-    const shell = MeshBuilder.CreateTorus(`trainGateShell${i}`, {
-      diameter: 2, thickness: 0.078, tessellation: q.gateTess,
-    }, scene);
-    shell.rotation.x = Math.PI / 2;
-    shell.isPickable = false;
-    shell.parent = node;
-
-    const hazeIn = MeshBuilder.CreateTorus(`trainGateHazeIn${i}`, {
-      diameter: 2, thickness: 0.2, tessellation: Math.max(24, q.gateTess - 12),
-    }, scene);
-    hazeIn.rotation.x = Math.PI / 2;
-    hazeIn.isPickable = false;
-    hazeIn.parent = node;
-
-    let hazeOut: Mesh | null = null;
-    if (q.gateOuterHaze) {
-      hazeOut = MeshBuilder.CreateTorus(`trainGateHazeOut${i}`, {
-        diameter: 2, thickness: 0.36, tessellation: Math.max(24, q.gateTess - 16),
-      }, scene);
-      hazeOut.rotation.x = Math.PI / 2;
-      hazeOut.isPickable = false;
-      hazeOut.parent = node;
-    }
-
+    const ring = addGlow(MeshBuilder.CreateTorus(`trainGateRing${i}`, {
+      diameter: 2, thickness: 0.044, tessellation: q.gateTess,
+    }, scene));
+    ring.rotation.x = Math.PI / 2;
+    ring.isPickable = false;
+    ring.parent = node;
     node.setEnabled(false);
-    return { node, core, shell, hazeIn, hazeOut };
+    return { node, ring };
   });
 
-  // Ground zones: pooled circle disc + rectangle plane laid flat just above the ground.
+  // Ground zones: translucent floor tint + crisp static neon-tube border.
   const zones = Array.from({ length: ZONE_POOL }, (_, i) => {
     const node = new TransformNode(`trainZone${i}`, scene);
     node.parent = root;
@@ -312,9 +288,9 @@ export function createTrainingVisuals(
     disc.isPickable = false;
     disc.parent = node;
 
-    const ring = MeshBuilder.CreateTorus(`trainZoneEdge${i}`, {
-      diameter: 2, thickness: 0.06, tessellation: q.zoneTess,
-    }, scene);
+    const ring = addGlow(MeshBuilder.CreateTorus(`trainZoneEdge${i}`, {
+      diameter: 2, thickness: 0.042, tessellation: q.zoneTess,
+    }, scene));
     ring.isPickable = false;
     ring.parent = node;
 
@@ -326,7 +302,11 @@ export function createTrainingVisuals(
     rect.parent = node;
 
     const border = Array.from({ length: 4 }, (_, b) => {
-      const edge = MeshBuilder.CreateBox(`trainZoneBorder${i}_${b}`, { width: 1, height: 0.06, depth: 1 }, scene);
+      const edge = addGlow(MeshBuilder.CreateCylinder(`trainZoneBorder${i}_${b}`, {
+        diameter: 0.14, height: 1, tessellation: 10,
+      }, scene));
+      edge.rotation.z = b < 2 ? Math.PI / 2 : 0;
+      edge.rotation.x = b >= 2 ? Math.PI / 2 : 0;
       edge.isPickable = false;
       edge.parent = node;
       return edge;
@@ -336,7 +316,7 @@ export function createTrainingVisuals(
     return { node, disc, ring, rect, border };
   });
 
-  // Hover volumes: translucent cylinder + base ring + rising progress ring.
+  // Hover volumes: subtle translucent cylinder + neon base ring + rising neon progress ring.
   const volumes = Array.from({ length: VOLUME_POOL }, (_, i) => {
     const node = new TransformNode(`trainVol${i}`, scene);
     node.parent = root;
@@ -346,16 +326,16 @@ export function createTrainingVisuals(
     cyl.isPickable = false;
     cyl.parent = node;
 
-    const base = MeshBuilder.CreateTorus(`trainVolBase${i}`, {
-      diameter: 2, thickness: 0.055, tessellation: q.zoneTess,
-    }, scene);
+    const base = addGlow(MeshBuilder.CreateTorus(`trainVolBase${i}`, {
+      diameter: 2, thickness: 0.045, tessellation: q.zoneTess,
+    }, scene));
     base.position.y = -0.5;
     base.isPickable = false;
     base.parent = node;
 
-    const fill = MeshBuilder.CreateTorus(`trainVolFill${i}`, {
-      diameter: 1.94, thickness: 0.075, tessellation: q.zoneTess,
-    }, scene);
+    const fill = addGlow(MeshBuilder.CreateTorus(`trainVolFill${i}`, {
+      diameter: 1.94, thickness: 0.055, tessellation: q.zoneTess,
+    }, scene));
     fill.isPickable = false;
     fill.parent = node;
 
@@ -363,9 +343,9 @@ export function createTrainingVisuals(
     return { node, cyl, base, fill };
   });
 
-  // Path markers: lightweight directional bars spaced along ground strip path points.
+  // Ground path markers (taxi strip boxes): slim neon bars turning green when hit, orange when missed.
   const pathNodes = Array.from({ length: PATH_POOL }, (_, i) => {
-    const mesh = MeshBuilder.CreateBox(`trainPath${i}`, { width: 1.4, height: 0.14, depth: 2.2 }, scene);
+    const mesh = addGlow(MeshBuilder.CreateBox(`trainPath${i}`, { width: 1.2, height: 0.08, depth: 2.0 }, scene));
     mesh.material = pathMat;
     mesh.isPickable = false;
     mesh.parent = root;
@@ -373,72 +353,40 @@ export function createTrainingVisuals(
     return mesh;
   });
 
-  // Continuous smooth 3D guide tubes: slim glowing beam + soft additive haze sheaths.
-  // Pre-allocated once and updated in-place via `instance` only when path points change.
+  // Slim continuous neon-tube 3D guide line (radius 0.028 m ≈ inner tube diameter, 1 draw call per path).
   const guides = Array.from({ length: GUIDE_POOL }, (_, i) => {
-    const node = new TransformNode(`trainGuide${i}`, scene);
-    node.parent = root;
     const scratchPath = Array.from({ length: q.guidePoints }, (_, k) => new Vector3(0, 0, k));
-    const core = MeshBuilder.CreateTube(`trainGuideCore${i}`, {
+    const tube = addGlow(MeshBuilder.CreateTube(`trainGuideTube${i}`, {
       path: scratchPath, radius: 0.028, tessellation: q.guideTess, updatable: true,
-    }, scene);
-    core.isPickable = false;
-    core.parent = node;
-
-    const hazeIn = MeshBuilder.CreateTube(`trainGuideHazeIn${i}`, {
-      path: scratchPath, radius: 0.095, tessellation: q.guideTess, updatable: true,
-    }, scene);
-    hazeIn.isPickable = false;
-    hazeIn.parent = node;
-
-    let hazeOut: Mesh | null = null;
-    if (q.guideOuterHaze) {
-      hazeOut = MeshBuilder.CreateTube(`trainGuideHazeOut${i}`, {
-        path: scratchPath, radius: 0.22, tessellation: Math.max(6, q.guideTess - 2), updatable: true,
-      }, scene);
-      hazeOut.isPickable = false;
-      hazeOut.parent = node;
-    }
-
-    node.setEnabled(false);
-    return { node, core, hazeIn, hazeOut, scratchPath, lastSig: '' };
+    }, scene));
+    tube.isPickable = false;
+    tube.parent = root;
+    tube.setEnabled(false);
+    return { tube, scratchPath, lastSig: '' };
   });
 
-  // High-quality pursuit orb: luminous core, smooth shell, layered hazy glow shells, billboard aura, progress halo.
+  // Neon pursuit orb: smooth white-hot Fresnel sphere + crisp neon progress ring (+ billboard aura on low).
   const orbs = Array.from({ length: ORB_POOL }, (_, i) => {
     const node = new TransformNode(`trainOrb${i}`, scene);
     node.parent = root;
-    const core = MeshBuilder.CreateSphere(`trainOrbCore${i}`, { diameter: 1.15, segments: q.orbSegs }, scene);
-    core.isPickable = false;
-    core.parent = node;
-    const sphere = MeshBuilder.CreateSphere(`trainOrbSphere${i}`, { diameter: 1.85, segments: q.orbSegs }, scene);
+    const sphere = addGlow(MeshBuilder.CreateSphere(`trainOrbSphere${i}`, { diameter: 1.8, segments: q.orbSegs }, scene));
     sphere.isPickable = false;
     sphere.parent = node;
-    const hazeIn = MeshBuilder.CreateSphere(
-      `trainOrbHazeIn${i}`, { diameter: 2.75, segments: Math.max(14, q.orbSegs - 4) }, scene,
-    );
-    hazeIn.isPickable = false;
-    hazeIn.parent = node;
-    let hazeOut: Mesh | null = null;
-    if (q.orbOuterHaze) {
-      hazeOut = MeshBuilder.CreateSphere(
-        `trainOrbHazeOut${i}`, { diameter: 4.1, segments: Math.max(12, q.orbSegs - 8) }, scene,
-      );
-      hazeOut.isPickable = false;
-      hazeOut.parent = node;
-    }
-    const aura = MeshBuilder.CreatePlane(`trainOrbAura${i}`, { size: 5.8 }, scene);
-    aura.billboardMode = Mesh.BILLBOARDMODE_ALL;
-    aura.isPickable = false;
-    aura.parent = node;
-    const halo = MeshBuilder.CreateTorus(
-      `trainOrbHalo${i}`, { diameter: 3.0, thickness: 0.11, tessellation: q.orbHaloTess }, scene,
-    );
+    const halo = addGlow(MeshBuilder.CreateTorus(
+      `trainOrbHalo${i}`, { diameter: 2.8, thickness: 0.075, tessellation: q.orbHaloTess }, scene,
+    ));
     halo.rotation.x = Math.PI / 2;
     halo.isPickable = false;
     halo.parent = node;
+    let aura: Mesh | null = null;
+    if (!glowLayer) {
+      aura = MeshBuilder.CreatePlane(`trainOrbAura${i}`, { size: 5.0 }, scene);
+      aura.billboardMode = Mesh.BILLBOARDMODE_ALL;
+      aura.isPickable = false;
+      aura.parent = node;
+    }
     node.setEnabled(false);
-    return { node, core, sphere, hazeIn, hazeOut, aura, halo };
+    return { node, sphere, halo, aura };
   });
 
   // 3D aircraft part callout pointers + surface glow: tracks plane pose without parenting under
@@ -581,24 +529,21 @@ export function createTrainingVisuals(
     for (let i = 0; i < markers.length; i++) {
       const m = markers[i];
       if (m.kind === 'gate' && gi < GATE_POOL) {
+        // Static neon tube ring: no scale/position wobble; glow comes purely from GlowLayer bloom.
         const g = gates[gi++];
         const r = m.radius ?? 5;
-        const pulse = m.state === 'active'
-          ? 1 + 0.025 * Math.sin(time * 4.2)
-          : m.state === 'passed' ? 1.08 : 1;
-        const mats = gateMats(m.state);
         g.node.position.set(m.position[0], m.position[1], m.position[2]);
         g.node.rotation.set(m.pitch ?? 0, m.heading ?? 0, 0);
-        g.node.scaling.set(r * pulse, r * pulse, r * pulse);
-        g.core.material = mats.core;
-        g.shell.material = mats.shell;
-        g.hazeIn.material = mats.hazeIn;
-        if (g.hazeOut) g.hazeOut.material = mats.hazeOut;
+        g.node.scaling.set(r, r, r);
+        g.ring.material = neonStateMat(m.state);
         g.node.setEnabled(true);
       } else if (m.kind === 'zone' && zi < ZONE_POOL) {
         const z = zones[zi++];
         const isRect = m.shape === 'rect';
         const passed = m.state === 'passed';
+        const isNext = m.state === 'next';
+        const edgeMat = neonStateMat(m.state);
+        const floorMat = passed ? zonePassedMat : isNext ? zoneNextMat : zoneActiveMat;
         z.node.position.set(m.position[0], m.position[1] + 0.06, m.position[2]);
         z.node.rotation.set(0, m.heading ?? 0, 0);
         z.disc.setEnabled(!isRect);
@@ -608,25 +553,23 @@ export function createTrainingVisuals(
         if (isRect) {
           const sx = m.size?.[0] ?? 10;
           const sz = m.size?.[2] ?? 20;
-          const t = 0.3;
-          const edgeMat = passed ? passedMat : activeMat;
           z.rect.scaling.set(sx, sz, 1);
-          z.rect.material = passed ? zonePassedMat : zoneActiveMat;
-          z.border[0].position.set(0, 0.04, sz / 2);
-          z.border[0].scaling.set(sx + t, 1, t);
-          z.border[1].position.set(0, 0.04, -sz / 2);
-          z.border[1].scaling.set(sx + t, 1, t);
-          z.border[2].position.set(-sx / 2, 0.04, 0);
-          z.border[2].scaling.set(t, 1, sz);
-          z.border[3].position.set(sx / 2, 0.04, 0);
-          z.border[3].scaling.set(t, 1, sz);
+          z.rect.material = floorMat;
+          z.border[0].position.set(0, 0.06, sz / 2);
+          z.border[0].scaling.set(1, sx, 1);
+          z.border[1].position.set(0, 0.06, -sz / 2);
+          z.border[1].scaling.set(1, sx, 1);
+          z.border[2].position.set(-sx / 2, 0.06, 0);
+          z.border[2].scaling.set(1, sz, 1);
+          z.border[3].position.set(sx / 2, 0.06, 0);
+          z.border[3].scaling.set(1, sz, 1);
           for (const edge of z.border) edge.material = edgeMat;
         } else {
           const r = m.radius ?? m.size?.[0] ?? 5;
           z.disc.scaling.set(r, r, 1);
           z.ring.scaling.set(r, 1, r);
-          z.disc.material = passed ? zonePassedMat : zoneActiveMat;
-          z.ring.material = passed ? passedMat : activeMat;
+          z.disc.material = floorMat;
+          z.ring.material = edgeMat;
         }
         z.node.setEnabled(true);
       } else if (m.kind === 'volume' && vi < VOLUME_POOL) {
@@ -634,11 +577,12 @@ export function createTrainingVisuals(
         const r = m.radius ?? 4;
         const h = Math.max(0.5, m.size?.[1] ?? 2);
         const passed = m.state === 'passed';
+        const isNext = m.state === 'next';
         v.node.position.set(m.position[0], m.position[1], m.position[2]);
         v.node.scaling.set(r, h, r);
-        v.cyl.material = passed ? volumePassedMat : volumeActiveMat;
-        v.base.material = passed ? passedMat : activeMat;
-        v.fill.material = passedMat;
+        v.cyl.material = passed ? volumePassedMat : isNext ? volumeNextMat : volumeActiveMat;
+        v.base.material = neonStateMat(m.state);
+        v.fill.material = neonPassed;
         v.fill.position.y = -0.5 + (m.progress ?? 0);
         v.fill.setEnabled((m.progress ?? 0) > 0.01);
         v.node.setEnabled(true);
@@ -647,13 +591,9 @@ export function createTrainingVisuals(
           const a = m.points[k], b = m.points[k + 1];
           const mesh = pathNodes[pi++];
           const boxState = m.pointsState?.[k] ?? 'pending';
-          mesh.position.set((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5 + 0.08, (a[2] + b[2]) * 0.5);
+          mesh.position.set((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5 + 0.06, (a[2] + b[2]) * 0.5);
           mesh.rotation.set(0, Math.atan2(b[0] - a[0], b[2] - a[2]), 0);
-          mesh.material = boxState === 'passed' ? passedMat : boxState === 'missed' ? activeMat : pathMat;
-          const wave = boxState === 'passed'
-            ? 1.12
-            : boxState === 'missed' ? 0.9 : 0.88 + 0.2 * Math.sin(time * 4 - k * 0.8);
-          mesh.scaling.set(wave, 1, wave);
+          mesh.material = boxState === 'passed' ? neonPassed : boxState === 'missed' ? neonActive : neonGuideActive;
           mesh.setEnabled(true);
         }
       } else if (m.kind === 'guide' && m.points && m.points.length >= 2 && gui < GUIDE_POOL) {
@@ -662,46 +602,27 @@ export function createTrainingVisuals(
         const sig = pointsSignature(m.points, scale);
         if (sig !== gd.lastSig) {
           if (!resamplePolyline(m.points, gd.scratchPath)) {
-            gd.node.setEnabled(false);
+            gd.tube.setEnabled(false);
             continue;
           }
-          MeshBuilder.CreateTube('', { path: gd.scratchPath, radius: 0.028 * scale, instance: gd.core });
-          gd.core.refreshBoundingInfo();
-          MeshBuilder.CreateTube('', { path: gd.scratchPath, radius: 0.095 * scale, instance: gd.hazeIn });
-          gd.hazeIn.refreshBoundingInfo();
-          if (gd.hazeOut) {
-            MeshBuilder.CreateTube('', { path: gd.scratchPath, radius: 0.22 * scale, instance: gd.hazeOut });
-            gd.hazeOut.refreshBoundingInfo();
-          }
+          MeshBuilder.CreateTube('', { path: gd.scratchPath, radius: 0.028 * scale, instance: gd.tube });
+          gd.tube.refreshBoundingInfo();
           gd.lastSig = sig;
         }
-        const passed = m.state === 'passed';
-        gd.core.material = passed ? guideCorePassed : guideCoreActive;
-        gd.hazeIn.material = passed ? guideHazeInPassed : guideHazeInActive;
-        if (gd.hazeOut) gd.hazeOut.material = passed ? guideHazeOutPassed : guideHazeOutActive;
-        gd.node.setEnabled(true);
+        gd.tube.material = m.state === 'passed' ? neonGuidePassed : neonGuideActive;
+        gd.tube.setEnabled(true);
       } else if (m.kind === 'orb' && oi < ORB_POOL) {
         const o = orbs[oi++];
         const r = m.radius ?? 1.5;
         const passed = m.state === 'passed';
-        const pulse = 1 + 0.06 * Math.sin(time * 4.2);
-        const hazePulse = 1 + 0.1 * Math.sin(time * 3.1 + 0.7);
         o.node.position.set(m.position[0], m.position[1], m.position[2]);
-        o.node.scaling.set(r * pulse, r * pulse, r * pulse);
-        o.core.material = passed ? orbCorePassed : orbCoreActive;
-        o.sphere.material = passed ? orbShellPassed : orbShellActive;
-        o.hazeIn.material = passed ? orbHazeInPassed : orbHazeInActive;
-        o.hazeIn.scaling.set(hazePulse, hazePulse, hazePulse);
-        if (o.hazeOut) {
-          o.hazeOut.material = passed ? orbHazeOutPassed : orbHazeOutActive;
-          o.hazeOut.scaling.set(hazePulse, hazePulse, hazePulse);
-        }
-        o.aura.material = passed ? orbAuraPassed : orbAuraActive;
-        o.aura.scaling.set(hazePulse, hazePulse, 1);
-        const haloScale = 0.92 + 0.35 * (m.progress ?? 0);
-        o.halo.rotation.y = time * 1.6;
+        o.node.scaling.set(r, r, r);
+        o.sphere.material = passed ? neonPassed : neonActive;
+        const haloScale = 0.92 + 0.32 * (m.progress ?? 0);
+        o.halo.rotation.y = time * 1.4;
         o.halo.scaling.set(haloScale, haloScale, haloScale);
-        o.halo.material = passed ? passedMat : nextMat;
+        o.halo.material = passed ? neonPassed : neonNext;
+        if (o.aura) o.aura.material = passed ? orbAuraPassed : orbAuraActive;
         o.node.setEnabled(true);
       }
     }
@@ -710,8 +631,12 @@ export function createTrainingVisuals(
     for (; zi < ZONE_POOL; zi++) zones[zi].node.setEnabled(false);
     for (; vi < VOLUME_POOL; vi++) volumes[vi].node.setEnabled(false);
     for (; pi < PATH_POOL; pi++) pathNodes[pi].setEnabled(false);
-    for (; gui < GUIDE_POOL; gui++) guides[gui].node.setEnabled(false);
+    for (; gui < GUIDE_POOL; gui++) guides[gui].tube.setEnabled(false);
     for (; oi < ORB_POOL; oi++) orbs[oi].node.setEnabled(false);
+
+    if (glowLayer) {
+      glowLayer.isEnabled = gi + zi + vi + pi + gui + oi > 0;
+    }
   }
 
   return {
@@ -719,9 +644,10 @@ export function createTrainingVisuals(
     clearHighlight,
     dispose() {
       clearHighlight();
+      glowLayer?.dispose();
       root.dispose(false, false);
       for (const m of materials) m.dispose();
-      hazeTex.dispose();
+      hazeTex?.dispose();
     },
   };
 }

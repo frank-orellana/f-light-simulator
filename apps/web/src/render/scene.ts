@@ -376,7 +376,7 @@ export function startRenderer(
     scene, plane, () => current, main, (mesh, eye) => !!field?.treeBeyond(mesh, eye.x, eye.z, RADIO_TREES),
   );
   let trainingQuality: SceneryDetail = getGraphics().scenery;
-  let training = createTrainingVisuals(scene, plane, () => current, trainingQuality);
+  let training = createTrainingVisuals(scene, plane, () => current, main.camera, trainingQuality);
   let trainingMarkers: readonly TrainingMarker[] = [];
   let trainingCallout: PartCallout | null = null;
 
@@ -411,7 +411,7 @@ export function startRenderer(
     if (graphics.scenery !== trainingQuality) {
       trainingQuality = graphics.scenery;
       training.dispose();
-      training = createTrainingVisuals(scene, plane, () => current, trainingQuality);
+      training = createTrainingVisuals(scene, plane, () => current, main.camera, trainingQuality);
     }
     if (graphics.season !== season) {
       season = graphics.season;
