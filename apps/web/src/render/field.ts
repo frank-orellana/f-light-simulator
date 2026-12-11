@@ -97,6 +97,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     asphalt: { material: paint('asphalt', 0.3, 0.3, 0.32), shape: 'box' },
     concrete: { material: paint('concrete', 0.62, 0.62, 0.6), shape: 'box' },
     marking: { material: paint('marking', 0.95, 0.95, 0.95), shape: 'box' },
+    taxiLine: { material: paint('taxiLine', 0.92, 0.74, 0.14), shape: 'box' },
     hangar: { material: paint('hangarWall', 0.68, 0.72, 0.76), shape: 'box' },
     hangarEnds: { material: paint('hangarEnds', 0.68, 0.72, 0.76), shape: 'ends' },
     hangarRoof: { material: paint('hangarRoof', 0.5, 0.52, 0.55), shape: 'slopes' },
@@ -112,6 +113,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   inFront(parts.roof.material);
   inFront(parts.window.material);
   inFront(parts.marking.material); // 5 mm above the runway
+  inFront(parts.taxiLine.material); // 5 mm above taxiways
   const placed: Record<string, { matrices: Matrix[]; colours: number[][]; where: number[] }> =
     Object.fromEntries(Object.keys(parts).map((p) => [p, { matrices: [], colours: [], where: [] }]));
   const BELOW = 0.02; // boxes reach this far into the ground, so no gap shows
@@ -141,8 +143,13 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       for (let z = -s.length / 2 + every; z < s.length / 2 - every / 2; z += every) {
         add('marking', 0, y, z, Math.max(0.15, s.width / 60), 0.01, dash);
       }
-    } else if (s.kind === 'taxiway') body('asphalt');
-    else if (s.kind === 'apron') body('concrete');
+    } else if (s.kind === 'taxiway') {
+      body('asphalt');
+      // Continuous yellow centerline so taxiways read distinctly from runways.
+      if (s.length > 1) {
+        add('taxiLine', 0, s.top + 0.005, 0, Math.max(0.14, s.width / 45), 0.01, s.length - 0.4);
+      }
+    } else if (s.kind === 'apron') body('concrete');
     else if (s.kind === 'hangar') {
       body('hangar');
       if (s.ridge !== undefined) pitched('hangarRoof', 'hangarEnds', 0.3);
