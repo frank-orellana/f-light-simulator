@@ -18,6 +18,7 @@ import {
 } from '@f-light/core/map';
 import { decodeTerrain } from '@f-light/core/terrain';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
+import { fadeWithDistance } from './distanceFade';
 import { GRASS, groundMaterial } from './groundMaterial';
 import { terrainMeshes } from './terrain';
 
@@ -41,14 +42,17 @@ export function inFront(material: Material) {
 /** Side of the tiles of houses and trees, in metres. */
 const TILE = 500;
 /**
- * Per scenery detail: the share of trees drawn, and how far tiles of houses and trees show
- * (at least: a tile shows while its centre is within reach plus half its diagonal).
+ * Per scenery detail: the share of trees drawn, how far tiles of houses show (at least: a
+ * tile shows while its centre is within reach plus half its diagonal), and how far trees
+ * do: they fade out over the last part of it (FADE), so no tile's edge shows.
  */
-const SCENERY: Record<SceneryDetail, { trees: number; reach: number }> = {
-  low: { trees: 0.3, reach: 900 },
-  medium: { trees: 0.55, reach: 1500 },
-  high: { trees: 1, reach: Infinity },
+const SCENERY: Record<SceneryDetail, { trees: number; reach: number; treeReach: number }> = {
+  low: { trees: 0.3, reach: 900, treeReach: 900 },
+  medium: { trees: 0.55, reach: 1500, treeReach: 1500 },
+  high: { trees: 1, reach: Infinity, treeReach: 2500 },
 };
+/** Trees fade out from this share of their reach. */
+const FADE = 0.85;
 
 /** Copies of mesh at each transform, drawn in one call. */
 function instances(mesh: Mesh, transforms: Matrix[]) {
@@ -292,6 +296,7 @@ function plantTrees(scene: Scene, paint: Paint, trees: readonly PlantedTree[], m
   const coneMesh = MeshBuilder.CreateCylinder('conifer', { height: 1, diameterTop: 0, diameterBottom: 1, tessellation: 6, cap: Mesh.NO_CAP }, scene);
   const crownMesh = MeshBuilder.CreateIcoSphere('crown', { radius: 0.5, subdivisions: 1, flat: true }, scene);
   coneMesh.material = crownMesh.material = paint('leaves', 1, 1, 1); // coloured per tree
+  for (const material of [trunkMesh.material, coneMesh.material]) fadeWithDistance(material, reach * FADE, reach);
   const trunk = tiled(trunkMesh, reach), cone = tiled(coneMesh, reach), crown = tiled(crownMesh, reach);
   const turn = new Quaternion(), size = new Vector3(), centre = new Vector3();
   const place = (tiles: typeof crown, t: PlantedTree, y: number, w: number, h: number, d: number, yaw: number, lean: number, leanTo: number, ...looks: number[][]) => {
@@ -346,7 +351,7 @@ export interface Field {
 /** Builds the map's scenery, with this much detail, its trees coloured for the season. */
 export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: SceneryDetail, season: Season): Field {
   const meshes: Mesh[] = [];
-  const { trees: share, reach } = SCENERY[scenery];
+  const { trees: share, reach, treeReach } = SCENERY[scenery];
 
   const photo = map.imagery?.length ? groundMaterial(scene, map.imagery, GRASS, map.origin ? -map.origin.elevation : -Infinity) : undefined;
   const groundPaint = photo ?? paint('grass', GRASS.r, GRASS.g, GRASS.b);
@@ -370,7 +375,7 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
   const casters = buildStructures(scene, map.structures, paint, reach, photo);
 
   // The perimeter is drawn by boundary.ts, at the active view's.
-  const listed = plantTrees(scene, paint, map.trees.map((t) => ({ ...t, kind: CONIFER })), map, share, reach);
+  const listed = plantTrees(scene, paint, map.trees.map((t) => ({ ...t, kind: CONIFER })), map, share, treeReach);
   casters.push(...listed.meshes);
   const trees = [...listed.meshes];
   meshes.push(...casters);
@@ -384,7 +389,7 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
   if (map.treeFile) {
     void loadTreeFile(map.treeFile).then((fromFile) => {
       if (removed) return;
-      const planted = plantTrees(scene, paint, fromFile, map, share, reach);
+      const planted = plantTrees(scene, paint, fromFile, map, share, treeReach);
       for (const mesh of planted.meshes) {
         mesh.freezeWorldMatrix();
         mesh.receiveShadows = true;
