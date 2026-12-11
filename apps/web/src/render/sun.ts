@@ -26,13 +26,18 @@ const BEFORE = 50;
 const REACH = 2000;
 /** How far from the camera the scenery's shadows are drawn, in metres. */
 const SCENERY_SHADOWS = 2500;
+/**
+ * Trees cast into this many of the cascades, the nearest (out to some 400 m): farther, their
+ * shadows are a few pixels wide and the aerial photo already shows them. See docs/TREES.md.
+ */
+const TREE_CASCADES = 3;
 
 /**
  * Each cascade draws only the casters whose bounds reach into it, seen from the sun: Babylon
  * draws every caster into every cascade (4 × the scenery). Only the sides are tested: the
  * cascade's near plane may lie past a caster that still shades it (depthClamp).
  */
-function onlyInCascade(csm: CascadedShadowGenerator) {
+function onlyInCascade(csm: CascadedShadowGenerator, nearOnly: ReadonlySet<AbstractMesh>) {
   const planes = Frustum.GetPlanes(Matrix.Identity());
   const lists: AbstractMesh[][] = [];
   csm.getShadowMap()!.getCustomRenderList = (layer, all, length) => {
@@ -41,6 +46,7 @@ function onlyInCascade(csm: CascadedShadowGenerator) {
     const list = lists[layer] ??= [];
     list.length = 0;
     for (let i = 0; i < length; i++) {
+      if (layer >= TREE_CASCADES && nearOnly.has(all[i])) continue;
       const { centerWorld, radiusWorld } = all[i].getBoundingInfo().boundingSphere;
       let inside = true;
       for (let p = 2; p < 6 && inside; p++) inside = planes[p].dotCoordinate(centerWorld) > -radiusWorld;
@@ -66,6 +72,7 @@ export function createSun(scene: Scene) {
   let generator: ShadowGenerator | undefined;
   let cascaded = false;
   let listed: { aircraft?: readonly AbstractMesh[]; scenery?: readonly AbstractMesh[]; count?: number } = {};
+  const trees = new Set<AbstractMesh>(); // casters in the near cascades only
 
   function makeGenerator(next: ShadowDetail) {
     generator?.dispose();
@@ -79,7 +86,7 @@ export function createSun(scene: Scene) {
       csm.depthClamp = true;
       csm.bias = 0.004;
       csm.normalBias = 0.03;
-      onlyInCascade(csm);
+      onlyInCascade(csm, trees);
       generator = csm;
     } else if (next !== 'off') {
       generator = new ShadowGenerator(1024, sun, true);
@@ -103,9 +110,13 @@ export function createSun(scene: Scene) {
     },
     /**
      * Each frame: the shadows asked for, of the aircraft's meshes (a new list when they
-     * change) and the scenery's (a list that only grows), with the aircraft at this place.
+     * change) and the scenery's (a list that only grows, the trees among it), with the
+     * aircraft at this place.
      */
-    update(next: ShadowDetail, aircraft: readonly AbstractMesh[], scenery: readonly AbstractMesh[], at: Vector3) {
+    update(
+      next: ShadowDetail, aircraft: readonly AbstractMesh[], scenery: readonly AbstractMesh[],
+      sceneryTrees: readonly AbstractMesh[], at: Vector3,
+    ) {
       if (next !== detail) {
         detail = next;
         makeGenerator(next);
@@ -114,6 +125,8 @@ export function createSun(scene: Scene) {
       if (listed.aircraft !== aircraft || listed.scenery !== scenery || listed.count !== scenery.length) {
         generator.getShadowMap()!.renderList = cascaded ? [...aircraft, ...scenery] : [...aircraft];
         listed = { aircraft, scenery, count: scenery.length };
+        trees.clear();
+        for (const tree of sceneryTrees) trees.add(tree);
       }
       if (!cascaded) sun.position.copyFrom(at).subtractInPlace(sun.direction.scale(BEFORE));
     },

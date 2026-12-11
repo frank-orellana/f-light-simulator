@@ -397,7 +397,7 @@ export function startRenderer(
     if (fieldMap) boundary.update(getPerimeter(), plane.position);
 
     shadowCasters ??= plane.getChildMeshes().filter(castsShadow);
-    sun.update(graphics.shadows, shadowCasters, field?.casters ?? NO_MESHES, plane.position);
+    sun.update(graphics.shadows, shadowCasters, field?.casters ?? NO_MESHES, field?.trees ?? NO_MESHES, plane.position);
     main.update(getView(), dt, graphics.fov);
     const eye = main.camera.globalPosition;
     world.update(dt, eye.x, eye.z, eye.y);
