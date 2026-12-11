@@ -261,6 +261,76 @@ function sign(scene: Scene, at: Vector3, lines: string[]) {
   return plane;
 }
 
+/**
+ * A free view of the lab by mouse, to judge the trees close up: drag to orbit, right-drag or
+ * Shift-drag to pan, wheel to zoom; double-click goes back to the game's camera. It takes
+ * over the main camera just before it draws, and only once the mouse has been used.
+ * Returns the function that stops it.
+ */
+function orbitView(scene: Scene, centre: Vector3, from: Vector3) {
+  const canvas = scene.getEngine().getRenderingCanvas();
+  if (!canvas) return () => {};
+  const target = centre.clone();
+  let yaw = Math.atan2(from.x, from.z), pitch = 0.2, radius = 50, on = false;
+  let drag: { x: number; y: number; pan: boolean } | undefined;
+  const down = (e: PointerEvent) => {
+    drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey };
+    on = true;
+    canvas.setPointerCapture(e.pointerId);
+  };
+  const move = (e: PointerEvent) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    if (drag.pan) { // the scene follows the mouse
+      const k = radius * 0.0015;
+      target.x += Math.cos(yaw) * dx * k;
+      target.z -= Math.sin(yaw) * dx * k;
+      target.y += dy * k;
+    } else {
+      yaw -= dx * 0.005;
+      pitch = Math.max(-1.4, Math.min(1.5, pitch + dy * 0.005));
+    }
+  };
+  const up = (e: PointerEvent) => {
+    drag = undefined;
+    if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+  };
+  const wheel = (e: WheelEvent) => {
+    on = true;
+    radius = Math.max(1.5, Math.min(300, radius * Math.exp(e.deltaY * 0.0012)));
+    e.preventDefault();
+  };
+  const reset = () => { on = false; };
+  const menu = (e: Event) => e.preventDefault();
+  canvas.addEventListener('pointerdown', down);
+  canvas.addEventListener('pointermove', move);
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', wheel, { passive: false });
+  canvas.addEventListener('dblclick', reset);
+  canvas.addEventListener('contextmenu', menu);
+  const eye = new Vector3();
+  const observer = scene.onBeforeCameraRenderObservable.add((camera) => {
+    if (!on || camera.name !== 'camera') return;
+    const flat = Math.cos(pitch);
+    eye.set(Math.sin(yaw) * flat, Math.sin(pitch), Math.cos(yaw) * flat).scaleInPlace(radius).addInPlace(target);
+    (camera as unknown as { position: Vector3; setTarget(t: Vector3): void }).position.copyFrom(eye);
+    (camera as unknown as { setTarget(t: Vector3): void }).setTarget(target);
+  });
+  return () => {
+    scene.onBeforeCameraRenderObservable.remove(observer);
+    canvas.removeEventListener('pointerdown', down);
+    canvas.removeEventListener('pointermove', move);
+    canvas.removeEventListener('pointerup', up);
+    canvas.removeEventListener('pointercancel', up);
+    canvas.removeEventListener('wheel', wheel);
+    canvas.removeEventListener('dblclick', reset);
+    canvas.removeEventListener('contextmenu', menu);
+  };
+}
+
 export interface TreeLab {
   /** The trees, to cast shadows. */
   casters: Mesh[];
@@ -327,10 +397,12 @@ export async function createTreeLab(scene: Scene, map: FieldMap, sun: Directiona
     }
   }
   const casters = shown.flatMap((t) => t.meshes);
+  const stopView = orbitView(scene, at(0, 44).add(new Vector3(0, 5, 0)), look.negate());
   debugLog('tree lab:', shown.map((t) => t.id).join(' '));
   return {
     casters,
     dispose() {
+      stopView();
       for (const mesh of [...casters, ...signs]) mesh.dispose(false, true);
     },
   };
