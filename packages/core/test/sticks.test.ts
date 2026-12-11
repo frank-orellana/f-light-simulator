@@ -225,3 +225,46 @@ test('a new gamepad calibration starts with a dead zone on its centred sticks; a
   assert.deepEqual([pad.roll.dead, pad.pitch.dead, pad.yaw.dead, pad.throttle.dead], [0.08, 0.08, 0.02, undefined]);
   assert.equal(withDeadZones(m, 'radio'), m);
 });
+
+test('flight mode on two buttons steps up and down, stopping at the ends', () => {
+  const stick: Binding = { channel: 0, rest: 0, min: -1, max: 1, sign: 1 };
+  const btn = (channel: number): Binding => ({ channel, rest: 0, min: 0, max: 1, sign: 1 });
+  const m = { roll: stick, pitch: stick, yaw: stick, throttle: stick, flightMode: { ...btn(4), step: true, opposite: btn(5) } };
+  const steps: SwitchSteps = {};
+  const read = (up: number, down: number) => readControls([0, 0, 0, 0, up, down], m, steps).aux!.flightMode;
+  assert.equal(read(0, 0), 0);
+  assert.equal(read(0, 1), 0); // already at the bottom
+  read(0, 0);
+  assert.equal(read(1, 0), 1);
+  read(0, 0);
+  assert.equal(read(1, 0), 2);
+  read(0, 0);
+  assert.equal(read(1, 0), 2); // stops at the top, no wrap
+  read(0, 0);
+  assert.equal(read(0, 1), 1);
+});
+
+test('flight mode on one button per position: the last pressed sets it', () => {
+  const stick: Binding = { channel: 0, rest: 0, min: -1, max: 1, sign: 1 };
+  const m = { roll: stick, pitch: stick, yaw: stick, throttle: stick, flightMode: { channel: 4, rest: 0, min: 0, max: 1, sign: 1 as const, each: [4, 5, 6] } };
+  const steps: SwitchSteps = {};
+  const read = (...b: number[]) => readControls([0, 0, 0, 0, ...b], m, steps).aux!.flightMode;
+  assert.equal(read(0, 0, 0), 0);
+  assert.equal(read(0, 0, 1), 2);
+  assert.equal(read(0, 0, 0), 2); // stays after it is let go
+  assert.equal(read(0, 1, 0), 1);
+  assert.equal(readControls([0, 0, 0, 0, 0, 0, 1], m).aux!.flightMode, 2); // no kept state: the one held
+});
+
+test('a 2-position switch stands for the switch positions chosen', () => {
+  const stick: Binding = { channel: 0, rest: 0, min: -1, max: 1, sign: 1 };
+  const sw: Binding = { channel: 4, rest: -1, min: -1, max: 1, sign: 1 };
+  const m = (positions?: number[]) => ({ roll: stick, pitch: stick, yaw: stick, throttle: stick, flightMode: positions ? { ...sw, positions } : sw });
+  const at = (v: number, positions?: number[]) => readControls([0, 0, 0, 0, v], m(positions)).aux!.flightMode;
+  assert.deepEqual([at(-1), at(1)], [0, 2]); // all three positions: the ends
+  assert.deepEqual([at(-1, [0, 1]), at(1, [0, 1])], [0, 1]); // trainer and sport
+  assert.deepEqual([at(-1, [1, 2]), at(1, [1, 2])], [1, 2]); // sport and acro
+  const back = controllerFromText(JSON.stringify({ type: 'radio', mapping: m([1, 2]) }));
+  assert.deepEqual(back?.mapping?.flightMode?.positions, [1, 2]);
+  assert.deepEqual(copyMapping(m([0, 2])).flightMode?.positions, [0, 2]);
+});

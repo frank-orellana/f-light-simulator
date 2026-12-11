@@ -146,8 +146,16 @@ export interface Binding {
   /** A hat switch (a d-pad reported as one axis): which of its two axes this control reads. */
   hat?: 'x' | 'y';
   /** A switch on a button: each press steps to the next position (and round), instead of
-   *  holding a position only while pressed. */
+   *  holding a position only while pressed. With opposite, two buttons: this one steps up and
+   *  opposite steps down, each stopping at the end. */
   step?: boolean;
+  /** A switch on one button per position (raw channels, in position order; channel is the
+   *  first): the last one pressed sets the position. */
+  each?: number[];
+  /** A switch on an input with fewer positions than the switch has: the switch position each
+   *  of the input's own stands for, low end first. A 2-position switch for flight mode as
+   *  trainer and acro is [0, 2]. */
+  positions?: number[];
   /** The flight mode switch on a stepping button: its presses also stop at Easy, before
    *  Trainer (read as position -1). */
   easy?: boolean;
@@ -284,6 +292,8 @@ function copyBinding(b: Binding): Binding {
   if (b.step) out.step = true;
   if (b.easy) out.easy = true;
   if (b.dead) out.dead = b.dead;
+  if (b.each) out.each = [...b.each];
+  if (b.positions) out.positions = [...b.positions];
   return out;
 }
 
@@ -355,13 +365,19 @@ export function readThrottle(raw: number[], b: Binding): number {
   return b.sign === 1 ? t : 1 - t;
 }
 
-/** A switch's position: its travel split evenly into positions (0 at the low end). */
+/** A switch's position: its travel split evenly into positions (0 at the low end), or into
+ *  its own positions standing for the switch's (Binding.positions). */
 export function readSwitch(raw: number[], b: Binding, positions: number): number {
-  return Math.round(readThrottle(raw, b) * (positions - 1));
+  const own = b.positions?.length ?? positions;
+  const i = Math.round(readThrottle(raw, b) * (own - 1));
+  return b.positions ? b.positions[i] : i;
 }
 
-/** Switches on buttons that step (Binding.step): whether each was down, and where it is. */
-export type SwitchSteps = Partial<Record<AuxName, { down: boolean; position: number }>>;
+/** Switches on buttons that step (Binding.step) or have one per position (Binding.each):
+ *  whether each button was down, and where the switch is. */
+export type SwitchSteps = Partial<Record<AuxName, { down: boolean; position: number; back?: boolean; held?: boolean[] }>>;
+
+const pressed = (raw: number[], channel: number) => (raw[channel] ?? 0) > 0.5;
 
 /** steps: kept by the caller between reads, so a stepping switch moves on each press;
  *  without it such a switch reads as held. */
@@ -377,13 +393,29 @@ export function readControls(raw: number[], m: Mapping, steps?: SwitchSteps): Co
     const b = m[name];
     if (!b) continue;
     const spec = AUX_CONTROLS[name];
-    if (spec.kind === 'switch' && b.step && steps) {
-      const extra = name === 'flightMode' && b.easy ? 1 : 0; // Easy, before the first position
+    const extra = spec.kind === 'switch' && name === 'flightMode' && b.easy ? 1 : 0; // Easy, before the first position
+    if (spec.kind === 'switch' && b.each) {
+      // One button per position: the last pressed sets it; without kept state, the one held.
+      const last = spec.positions - 1 + extra;
+      const now = b.each.map((ch) => pressed(raw, ch));
+      if (!steps) { const i = now.lastIndexOf(true); aux[name] = Math.min(Math.max(i, 0), last) - extra; continue; }
+      const s = (steps[name] ??= { down: false, position: 0, held: now });
+      now.forEach((on, i) => { if (on && !s.held?.[i]) s.position = i; });
+      s.held = now;
+      aux[name] = Math.min(s.position, last) - extra;
+    } else if (spec.kind === 'switch' && b.step && steps) {
+      const total = spec.positions + extra;
       const down = readThrottle(raw, b) > 0.5;
-      const s = (steps[name] ??= { down, position: 0 });
-      if (down && !s.down) s.position = (s.position + 1) % (spec.positions + extra);
+      const back = b.opposite ? readThrottle(raw, b.opposite) > 0.5 : false;
+      const s = (steps[name] ??= { down, back, position: 0 });
+      if (b.opposite) {
+        // Two buttons: up and down, each stopping at the end.
+        if (down && !s.down) s.position = Math.min(s.position + 1, total - 1);
+        if (back && !s.back) s.position = Math.max(s.position - 1, 0);
+      } else if (down && !s.down) s.position = (s.position + 1) % total;
       s.down = down;
-      aux[name] = Math.min(s.position, spec.positions - 1 + extra) - extra;
+      s.back = back;
+      aux[name] = Math.min(s.position, total - 1) - extra;
     } else aux[name] = spec.kind === 'switch' ? readSwitch(raw, b, spec.positions) : readThrottle(raw, b);
   }
   return Object.keys(aux).length ? { ...sticks, aux } : sticks;

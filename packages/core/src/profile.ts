@@ -147,6 +147,9 @@ export function readControllerFile(text: string, fileName: string): ImportedCont
 }
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** A short list of whole numbers from 0 up to below max (channels, switch positions). */
+const isIndexList = (v: unknown, max: number) => Array.isArray(v) && v.length > 0 && v.length <= 8
+  && v.every((n) => Number.isInteger(n) && n >= 0 && n < max);
 const isBinding = (b: unknown): b is Binding => {
   const v = b as Partial<Binding> | null;
   return !!v && Number.isInteger(v.channel) && v.channel! >= 0 && isNumber(v.rest) && isNumber(v.min)
@@ -154,7 +157,8 @@ const isBinding = (b: unknown): b is Binding => {
     && (v.opposite === undefined || (isBinding(v.opposite) && v.opposite.opposite === undefined))
     && (v.hat === undefined || v.hat === 'x' || v.hat === 'y') && (v.step === undefined || typeof v.step === 'boolean')
     && (v.easy === undefined || typeof v.easy === 'boolean')
-    && (v.dead === undefined || (isNumber(v.dead) && v.dead >= 0 && v.dead <= 0.5));
+    && (v.dead === undefined || (isNumber(v.dead) && v.dead >= 0 && v.dead <= 0.5))
+    && (v.each === undefined || isIndexList(v.each, 256)) && (v.positions === undefined || isIndexList(v.positions, 8));
 };
 
 /** A controller from JSON, checked; undefined unless it is a whole, valid controller. */
