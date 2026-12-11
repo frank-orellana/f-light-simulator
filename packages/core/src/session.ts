@@ -3,7 +3,7 @@
 // VR, a native client) shows `status` and calls `update` and `reset`.
 import type { FlightModel, SpawnOptions } from './flightModel.ts';
 import type { Controls } from './input.ts';
-import { rotate, type Vec3 } from './math.ts';
+import { length, rotate, type Vec3 } from './math.ts';
 import { distanceFromStart, flyingArea, insideField, waterAt, type FieldMap, type Tree } from './map.ts';
 import { Simulation } from './simulation.ts';
 import { fieldWorld } from './world.ts';
@@ -90,6 +90,19 @@ export class FlightSession {
     this.reset();
   }
 
+  /**
+   * Another aircraft where this one is: same place and heading, at the same height and
+   * speed when flying (the in-flight menu's Resume). A crashed one is put back on its wheels.
+   */
+  swapAircraft(model: FlightModel) {
+    const { position: [x, y, z], velocity, onGround, crashed } = this.aircraft.state;
+    const heading = this.heading();
+    const agl = y - this.sim.world.heightAt(x, z);
+    this.sim.add(LOCAL, model);
+    const airborne = !onGround && !crashed && agl > 0;
+    this.resetTo([x, 0, z], heading, airborne ? { agl, speed: length(velocity) } : undefined);
+  }
+
   /** The trees that are solid on this map (see fieldWorld); the aircraft stays where it is. */
   setTrees(trees: readonly Tree[]) {
     this.sim.world = fieldWorld(this.map, trees);
@@ -149,16 +162,20 @@ export class FlightSession {
 
   /** After a crash: where it happened if asked for and possible, else the start. */
   private restart() {
-    const { position: [x, , z], orientation } = this.aircraft.state;
+    const { position: [x, , z] } = this.aircraft.state;
     const wet = this.map.water !== undefined && waterAt(this.map.water, x, z);
     if (!this.restartInPlace || wet || !this.inside(x, z)) return this.reset();
     this.crashLeft = undefined;
     this.outsideLeft = undefined;
-    const nose = rotate(orientation, [0, 0, 1]);
-    const heading = Math.atan2(nose[0], nose[2]); // flattened: 0 is +z, positive towards +x
-    this.aircraft.reset([x, this.sim.world.heightAt(x, z), z], heading);
+    this.aircraft.reset([x, this.sim.world.heightAt(x, z), z], this.heading());
     this.onReset();
     this.refresh();
+  }
+
+  /** Where the nose points, flattened: 0 is +z, positive towards +x. */
+  private heading() {
+    const nose = rotate(this.aircraft.state.orientation, [0, 0, 1]);
+    return Math.atan2(nose[0], nose[2]);
   }
 
   /** The map's start, on whatever is there: the ground, a runway, a roof. */

@@ -195,3 +195,30 @@ test('airborne SpawnOptions starts airplanes, quads and helicopters in flight at
   assert.equal(plane.state.onGround, false);
   assert.ok(Math.abs(plane.state.position[1] - 25.05) < 1e-6); // runway top 0.05 + 25 agl
 });
+
+test('swapAircraft keeps the place, heading, height and speed', () => {
+  const session = new FlightSession(map, new ComponentAirplane(CADET));
+  const [x, , z] = map.start;
+  session.resetTo([x + 40, 0, z + 30], Math.PI / 2, { agl: 25, speed: 18 });
+  const ground = session.sim.world.heightAt(x + 40, z + 30);
+  const next = new ComponentAirplane(CADET);
+  session.swapAircraft(next);
+  assert.equal(session.aircraft, next);
+  const s = next.state;
+  assert.ok(Math.abs(s.position[0] - (x + 40)) < 1e-6 && Math.abs(s.position[2] - (z + 30)) < 1e-6);
+  assert.ok(Math.abs(s.position[1] - ground - 25) < 0.5, `height ${s.position[1] - ground}`);
+  assert.ok(Math.abs(Math.hypot(...s.velocity) - 18) < 0.5);
+  assert.ok(s.velocity[0] > 17, 'flies along the same heading (+x)');
+  assert.equal(s.onGround, false);
+});
+
+test('swapAircraft puts a crashed aircraft back on the ground where it was', () => {
+  const model = new Parked();
+  const session = new FlightSession(map, model);
+  model.state.crashed = true;
+  model.state.position = [map.start[0] + 10, map.start[1] + 5, map.start[2]];
+  const next = new Parked();
+  session.swapAircraft(next);
+  assert.equal(next.state.position[0], map.start[0] + 10);
+  assert.equal(next.state.position[1], session.sim.world.heightAt(map.start[0] + 10, map.start[2]));
+});
