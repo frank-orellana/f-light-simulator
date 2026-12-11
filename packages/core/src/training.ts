@@ -12,7 +12,7 @@ import type { TutorialTrackId } from './tutorials.ts';
 /** Pause after finishing a step so the pilot sees the green feedback before advancing, s. */
 export const STEP_COMPLETE_PAUSE = 1.1;
 /** Seconds after a crash or fail before automatically resetting to the step checkpoint. */
-export const FAIL_RESET_DELAY = 2.2;
+export const FAIL_RESET_DELAY = 4;
 
 export type ControlHintName = 'roll' | 'pitch' | 'yaw' | 'throttle' | 'collective' | 'flaps' | 'arm';
 /** Aircraft part to highlight with a 3D world-space arrow on the model itself. */
@@ -176,8 +176,10 @@ export interface LessonStep {
   promptKey: string;
   /** Optional per-step camera view override on flat screens (e.g. 'chase' to inspect surfaces). */
   view?: StepView;
-  /** Optional 3D arrow pointing directly at a moving surface or prop on the aircraft. */
+  /** Optional 3D arrow/glow highlighting a moving surface or prop on the aircraft. */
   callout?: PartCallout;
+  /** Controls held neutral while on this step (e.g. ['throttle'] during ground control checks). */
+  lockControls?: readonly ControlHintName[];
   controlHint?: ControlHint;
   /** Seconds on this step without completing before showing its hint. */
   hintAfter?: number;
@@ -235,6 +237,8 @@ export interface TrainingSnapshot {
   controlHint: ControlHint | null;
   warningKey: string | null;
   failKey: string | null;
+  /** Whole seconds left until automatic checkpoint restart after a fail; 0 when not failed. */
+  failResetIn: number;
   markers: readonly TrainingMarker[];
   elapsed: number;
   attempts: number;
@@ -713,6 +717,27 @@ export class TrainingRunner {
     return this.lastSnapshot;
   }
 
+  /** Neutralises any controls locked by the current step (e.g. throttle during pre-flight checks). */
+  filterControls(controls: Controls): Controls {
+    const locked = this.currentStep.lockControls;
+    if (!locked?.length || this.phase === 'lesson_complete') return controls;
+    const out: Controls = {
+      roll: controls.roll,
+      pitch: controls.pitch,
+      yaw: controls.yaw,
+      throttle: controls.throttle,
+      ...(controls.aux ? { aux: { ...controls.aux } } : {}),
+    };
+    for (const name of locked) {
+      if (name === 'roll' || name === 'pitch' || name === 'yaw' || name === 'throttle') {
+        out[name] = 0;
+      } else if (out.aux && name in out.aux) {
+        out.aux[name] = 0;
+      }
+    }
+    return out;
+  }
+
   private enterStep(index: number, allowTeleport: boolean) {
     this.stepIndex = index;
     this.phase = 'running';
@@ -911,6 +936,7 @@ export class TrainingRunner {
       controlHint: step.controlHint ?? null,
       warningKey,
       failKey: this.failKey,
+      failResetIn: this.phase === 'failed' ? Math.max(1, Math.ceil(this.phaseTimer)) : 0,
       markers,
       elapsed: this.elapsed,
       attempts: this.attempts,

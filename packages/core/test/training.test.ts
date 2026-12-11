@@ -298,10 +298,52 @@ test('overshoot fail restarts the step at its checkpoint, and step view/callout 
   snap = runner.update(0.1, makeState({ position: [0, 0, 76], velocity: [0, 0, 5] }), NEUTRAL);
   assert.equal(snap.phase, 'failed');
   assert.equal(snap.failKey, 'overshotBox');
+  assert.equal(snap.failResetIn, FAIL_RESET_DELAY);
+
+  // Countdown ticks down cleanly in whole seconds.
+  snap = runner.update(1.5, makeState({ position: [0, 0, 76] }), NEUTRAL);
+  assert.equal(snap.phase, 'failed');
+  assert.equal(snap.failResetIn, FAIL_RESET_DELAY - 1);
 
   // Auto-resets to step 1 checkpoint [0, 0, 10] after FAIL_RESET_DELAY.
-  snap = runner.update(FAIL_RESET_DELAY + 0.1, makeState({ position: [0, 0, 76] }), NEUTRAL);
+  snap = runner.update(FAIL_RESET_DELAY, makeState({ position: [0, 0, 76] }), NEUTRAL);
   assert.equal(snap.phase, 'running');
+  assert.equal(snap.failResetIn, 0);
   assert.equal(snap.attempts, 2);
   assert.deepEqual(runner.currentCheckpoint().at, [0, 0, 10]);
+});
+
+test('lockControls neutralises locked axes while letting other controls pass through', () => {
+  const lesson: LessonDefinition = {
+    id: 'lock-test',
+    track: 'rcPlane',
+    recommendedView: 'ground',
+    spawn: { anchor: 'rcStrip' },
+    steps: [
+      {
+        id: 'rudder',
+        promptKey: 'rudder',
+        lockControls: ['throttle'],
+        goal: { kind: 'control', control: 'yaw', absMin: 0.5 },
+      },
+      {
+        id: 'taxi',
+        promptKey: 'taxi',
+        goal: { kind: 'control', control: 'throttle', min: 0.3 },
+      },
+    ],
+  };
+  const runner = new TrainingRunner(lesson, map, flatGround);
+  runner.start();
+
+  const input: Controls = { roll: 0.2, pitch: -0.3, yaw: 0.8, throttle: 0.9 };
+  const filtered = runner.filterControls(input);
+  assert.equal(filtered.throttle, 0);
+  assert.equal(filtered.yaw, 0.8);
+  assert.equal(filtered.roll, 0.2);
+
+  // Advance to step 1 (unlocked) -> throttle passes through untouched.
+  runner.update(0.1, makeState(), filtered);
+  runner.update(STEP_COMPLETE_PAUSE + 0.1, makeState(), filtered);
+  assert.equal(runner.filterControls(input).throttle, 0.9);
 });
