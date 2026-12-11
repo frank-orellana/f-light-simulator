@@ -80,26 +80,35 @@ million tree triangles a frame on high, before overdraw.
 ### Step 2: cheap wins in the current renderer
 
 Keep the meshes, change how they are drawn. Each item is small and measurable alone.
+Done (2026-12-11) but for smaller tiles. From the RC pilot's spot on High with the radio
+screen on, tree draw calls fell from 234 to 123 a frame (main 97 → 56, radio 56 → 27,
+the far cascade 41 → 0); on Low it is 30 (main 20, radio 10).
 
 - **A view distance for trees on high too** (e.g. 2.5 km). The scene's fog starts at 6 km,
   too far to hide it, so trees fade out themselves (dithered, in the material) over the
-  last 10–20 % of their reach.
-- **No trunks far away.** Past a few hundred metres a trunk is a pixel or two: trunk tiles
-  get their own shorter reach, a third fewer draw calls far away.
+  last 10–20 % of their reach. Done: 2.5 km on High, a 4 × 4 Bayer dither over the last
+  15 % on every preset (`render/distanceFade.ts`).
+- **No trunks far away.** Trunk tiles get their own shorter reach. Done: 800 m. At 400 m the
+  fade showed as a dotted row under the wood line across the runway; at 800 m a trunk is
+  under a pixel wide even at 1080p.
 - **Smaller tiles** (250 m, or 125 m within 500 m of the field): finer frustum and distance
   culling, but up to four times the tiles. Only together with the distance cuts above,
   or a level look across the field draws more calls than today.
-- **Shadows near only.** Trees cast into the first one or two cascades only (a distance
-  test beside `onlyInCascade`), and later not at all once ground tiles bake the scenery's
+- **Shadows near only.** Trees cast into the near cascades only (a test in
+  `onlyInCascade`). Done: the first three, out to about 420 m (two would end at 200 m, inside
+  the wood line seen from the pilot's spot), and later not at all once ground tiles bake the scenery's
   shadows (TODO "Maps"); the photo already holds
   the far shadows.
-- **The radio screen draws near trees only** (a shorter reach for its camera, e.g. 600 m).
+- **The radio screen draws near trees only.** Done: tiles with a part within 600 m of its
+  camera. Its trees do not fade at that edge (the fade is per material, not per camera);
+  in the small video the cut does not show.
 - **Distance thinning instead of index thinning:** full density within the near ring
   around the camera and around the aircraft on every preset, the share applies only beyond
   both. Babylon's LOD measures from the camera only (in the RC view, the pilot), so each
   tile's dense part is switched on per frame when the tile is near the camera or the
-  aircraft: a cheap test over some hundred tiles. Then make every tree solid in the physics (principle 2) and drop `shownTrees` from
-  `App.vue`. See "Fairness: the cost" below.
+  aircraft: a cheap test over some hundred tiles. Then make every tree solid in the physics
+  (principle 2) and drop `shownTrees` from `App.vue`. See "Fairness: the cost" below.
+  Done: rings of 300 m (Low) and 500 m (Medium) from a tile's nearest edge.
 
 ### Step 3: tree models with levels of detail
 
@@ -169,7 +178,7 @@ What each preset sets for vegetation (values to be tuned with Step 1's measureme
 | LOD1 reach | 300 m | 500 m | 600 m | 400 m |
 | Impostor reach | 1.2 km | 1.8 km | 2.5 km | 1.5 km |
 | Density past LOD1 | 40 % | 70 % | 100 % | 60 % |
-| Tree shadows | none (blob or none) | none | first 2 cascades | first cascade |
+| Tree shadows | none (blob or none) | none | first 3 cascades (420 m) | first cascade |
 | Wind | off | off | on | off |
 | Atlas size | 512 | 1024 | 2048 | 1024 |
 

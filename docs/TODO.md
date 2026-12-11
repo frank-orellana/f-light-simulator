@@ -124,8 +124,7 @@ Known issues, to deal with later:
 - [ ] Phone as a controller: a page or app on the same network that controls the PC session
       with touch sticks.
 - [ ] Tree collision follow-up: wing panels between the tip and the fuselage have no
-      contact point, so a trunk there passes through. (Solid trees by preset: see Trees
-      and vegetation.)
+      contact point, so a trunk there passes through.
 - [ ] Marshfield: building heights from lidar (3DEP surface minus ground) instead of
       guesses; hangar doors facing the taxiway; move the 280 KB building list out of the
       core bundle into a fetched file once the physics can load map data asynchronously.
@@ -136,10 +135,13 @@ The plan is TREES.md; steps in its order.
 - [ ] Measure trees: ~~a dev readout of tree draw calls, instances and triangles per pass~~
       (done: `?debug=1`, render/treeStats.ts); fixed camera spots, a baseline per preset on
       a desktop, the budget phone and Quest 3.
-- [ ] Cheap wins: a tree view distance on High too, with a fade; smaller tiles; shadows
-      from near trees only; the radio screen draws near trees only.
-- [ ] Fair trees: every tree solid on every device (drop `shownTrees` from the physics);
-      full density near the camera and the aircraft, thinning only far away.
+- [x] Cheap wins: a tree view distance on High too, with a fade; trunks to 800 m; shadows
+      from near trees only; the radio screen draws near trees only. See TREES.md, Step 2.
+- [ ] Smaller tree tiles *(maybe)*: only if the baseline shows culling is too coarse.
+- [x] Fair trees: every tree solid on every device; full density near the camera and the
+      aircraft, thinning only far away.
+- [ ] Check the fade on Low (no antialiasing): trees at the edge of their reach dither as
+      dots. If it shows too much, a longer fade, or a smoother 8 × 8 pattern.
 - [ ] Tree models (tools/models/trees.py, our own Blender script): a species family with
       LOD0 leaf cards, LOD1 and hemi-octahedral impostors; KTX2 atlases; alpha to
       coverage. First an oak, end to end.
