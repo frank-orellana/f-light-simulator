@@ -50,7 +50,10 @@ const screen = ref<MenuScreen>(startScreen(!!props.firstVisit, props.closable, m
 const aircraft = ref(findAircraft(props.initial.aircraft) ?? firstAircraft('airplane')!);
 const map = ref(findMap(props.initial.map).id as MapId);
 const assist = ref<AssistLevel>(isAssistLevel(props.initial.assist) ? props.initial.assist : DEFAULT_ASSIST);
-const tutorial = ref<TutorialSpec>(findTutorial(props.initial.tutorial) ?? firstTutorial()!);
+const savedTutorial = findTutorial(props.initial.tutorial);
+const tutorial = ref<TutorialSpec>(
+  (savedTutorial && isTutorialPlayable(savedTutorial) ? savedTutorial : undefined) ?? firstTutorial()!,
+);
 const trainingAircraft = ref<string | undefined>(
   tutorial.value.aircraft.includes(props.initial.aircraft)
     ? props.initial.aircraft
@@ -331,6 +334,7 @@ function swipeEnd(e: PointerEvent) {
             <button
               v-for="track in TUTORIAL_TRACK_IDS" :key="track" role="tab"
               :aria-selected="track === tutorial.track" :aria-pressed="track === tutorial.track"
+              :class="{ muted: !isTrackPlayable(track) }"
               @click="pickTrack(track)"
             >
               <span>{{ t.tutorialTracks[track] }}</span>
@@ -486,6 +490,7 @@ h1 { flex: 1; min-width: 0; font-size: 24px; }
   flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 8px;
   padding: 0 12px; white-space: nowrap;
 }
+.tracks button.muted { opacity: 0.65; }
 .track-cnt {
   font-size: 12px; padding: 1px 7px; border-radius: 99px; background: #243444; color: #c3d0db;
 }

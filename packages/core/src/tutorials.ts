@@ -30,6 +30,8 @@ export interface TutorialTrack {
   platformIds?: PlatformIds;
   aircraft: readonly string[];
   maps: readonly MapId[];
+  /** True when the track is not yet ready to fly and should be shown as coming soon. */
+  comingSoon?: boolean;
 }
 
 /** One guided lesson, with the aircraft and maps it allows and its starting assist level. */
@@ -42,6 +44,8 @@ export interface TutorialSpec {
   aircraft: readonly string[];
   maps: readonly MapId[];
   assist: AssistLevel;
+  /** True when the lesson is disabled and shown as coming soon. */
+  comingSoon?: boolean;
 }
 
 interface RawLesson {
@@ -51,6 +55,7 @@ interface RawLesson {
   aircraft?: string[];
   maps?: MapId[];
   assist: AssistLevel;
+  comingSoon?: boolean;
 }
 
 interface RawTrack {
@@ -59,27 +64,33 @@ interface RawTrack {
   platformIds?: PlatformIds;
   aircraft: string[];
   maps: MapId[];
+  comingSoon?: boolean;
   tutorials: RawLesson[];
 }
 
 const config = rawConfig as { tracks: RawTrack[] };
 
 export const TUTORIAL_TRACKS: readonly TutorialTrack[] = config.tracks.map(
-  ({ id, achievement, platformIds, aircraft, maps }) => ({
+  ({ id, achievement, platformIds, aircraft, maps, comingSoon }) => ({
     id, achievement, ...(platformIds ? { platformIds } : {}), aircraft, maps,
+    ...(comingSoon ? { comingSoon } : {}),
   }),
 );
 
 export const TUTORIALS: readonly TutorialSpec[] = config.tracks.flatMap((track) =>
-  track.tutorials.map((lesson): TutorialSpec => ({
-    id: lesson.id,
-    track: track.id,
-    achievement: lesson.achievement,
-    ...(lesson.platformIds ? { platformIds: lesson.platformIds } : {}),
-    aircraft: lesson.aircraft ?? track.aircraft,
-    maps: lesson.maps ?? track.maps,
-    assist: lesson.assist,
-  })),
+  track.tutorials.map((lesson): TutorialSpec => {
+    const comingSoon = lesson.comingSoon ?? track.comingSoon;
+    return {
+      id: lesson.id,
+      track: track.id,
+      achievement: lesson.achievement,
+      ...(lesson.platformIds ? { platformIds: lesson.platformIds } : {}),
+      aircraft: lesson.aircraft ?? track.aircraft,
+      maps: lesson.maps ?? track.maps,
+      assist: lesson.assist,
+      ...(comingSoon ? { comingSoon } : {}),
+    };
+  }),
 );
 
 export const findTutorial = (id: string | undefined): TutorialSpec | undefined =>
@@ -96,9 +107,9 @@ export const tutorialAircraft = (tutorial: TutorialSpec): AircraftSpec[] =>
 export const tutorialMaps = (tutorial: TutorialSpec): FieldMap[] =>
   tutorial.maps.map((id) => MAPS.find((m) => m.id === id)).filter((m): m is FieldMap => !!m);
 
-/** Whether a tutorial can be flown today: at least one flyable allowed aircraft and one map. */
+/** Whether a tutorial can be flown today: enabled, with at least one flyable allowed aircraft and one map. */
 export const isTutorialPlayable = (tutorial: TutorialSpec): boolean =>
-  tutorialAircraft(tutorial).some(isFlyable) && tutorialMaps(tutorial).length > 0;
+  !tutorial.comingSoon && tutorialAircraft(tutorial).some(isFlyable) && tutorialMaps(tutorial).length > 0;
 
 /** Whether a track has at least one playable tutorial today. */
 export const isTrackPlayable = (track: TutorialTrackId): boolean =>
@@ -129,7 +140,7 @@ export function canStartTutorial(
 ): boolean {
   if (!AVAILABLE_MODES.includes('training')) return false;
   const tutorial = findTutorial(tutorialId);
-  if (!tutorial || !aircraftId || !mapId) return false;
+  if (!tutorial || tutorial.comingSoon || !aircraftId || !mapId) return false;
   if (!tutorial.aircraft.includes(aircraftId) || !tutorial.maps.includes(mapId as MapId)) return false;
   const aircraft = findAircraft(aircraftId);
   const map = MAPS.find((m) => m.id === mapId);

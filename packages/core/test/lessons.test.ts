@@ -61,13 +61,14 @@ test('every tutorial in data/tutorials.json has an authored lesson with valid sp
   }
 });
 
-test('all five tracks are linked sequentially with nextLessonInTrack', () => {
+test('playable tracks are linked sequentially and coming-soon lessons are skipped by nextLessonInTrack', () => {
   for (const track of TUTORIAL_TRACK_IDS) {
-    const ids = tutorialsIn(track).map((t) => t.id);
-    assert.ok(ids.length >= 3, `track ${track} should have lessons`);
-    for (let i = 0; i < ids.length; i++) {
-      assert.equal(findTutorial(ids[i])?.track, track);
-      assert.equal(nextLessonInTrack(ids[i]), ids[i + 1] ?? null);
+    const specs = tutorialsIn(track);
+    assert.ok(specs.length >= 3, `track ${track} should have lessons`);
+    for (let i = 0; i < specs.length; i++) {
+      assert.equal(findTutorial(specs[i].id)?.track, track);
+      const nextPlayable = specs.slice(i + 1).find((s) => !s.comingSoon)?.id ?? null;
+      assert.equal(nextLessonInTrack(specs[i].id), nextPlayable);
     }
   }
 });

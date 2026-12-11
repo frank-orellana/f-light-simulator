@@ -14,6 +14,7 @@
     },
     {
       "id": "realPlane",
+      "comingSoon": true,
       "achievement": "track_real_plane",
       "aircraft": ["tourer"],
       "maps": ["town"],
@@ -26,6 +27,7 @@
     },
     {
       "id": "rcHeli",
+      "comingSoon": true,
       "achievement": "track_rc_heli",
       "aircraft": ["heliTrainer"],
       "maps": ["town"],
@@ -38,6 +40,7 @@
     },
     {
       "id": "realHeli",
+      "comingSoon": true,
       "achievement": "track_real_heli",
       "aircraft": ["heliPiston"],
       "maps": ["town"],
@@ -49,6 +52,7 @@
     },
     {
       "id": "fpvDrone",
+      "comingSoon": true,
       "achievement": "track_fpv_drone",
       "aircraft": ["whoop", "racer"],
       "maps": ["town"],
