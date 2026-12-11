@@ -39,6 +39,10 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   TERRAIN.md "Plan: fly anywhere".
 - **Performance budget.** Old phones must stay playable. Follow ARCHITECTURE.md
   "Performance"; anything that trades looks for speed joins the graphics presets.
+- **Vegetation by distance, one forest for all.** Trees get their level of detail from
+  distance (models, impostors, nothing); presets only move the rings and thin the far
+  forest. Every tree is solid on every device, and every tree near the camera or the
+  aircraft is drawn, so the game is fair across devices. See TREES.md.
 - ~~**Game rules outside the UI.**~~ Done: core `session.ts` (`FlightSession`) owns the
   clock, the field and the crash and perimeter resets. New rules (missions, races) go there
   or beside it, never in Vue. Each UI only shows state and sends commands.
@@ -65,7 +69,7 @@ Known issues, to deal with later:
       outside WebXR; a RadioMaster Pocket (ExpressELRS) works. High: 44-45 fps, RC view 27.
       Medium: 72 fps (the display's cap), RC view 53. Profile why the RC view costs so much
       more (a level look across the whole field: every tree and house in view, long shadow
-      cascades).
+      cascades). See TREES.md, Steps 1 and 2.
 - [ ] Dev server: right after Vite re-optimises the Babylon dependencies, the first load can
       fail a shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon
       import. A page left open while render code changes can also report "program is null"
@@ -115,13 +119,33 @@ Known issues, to deal with later:
 - [ ] Mouse: pitch and roll with the mouse.
 - [ ] Phone as a controller: a page or app on the same network that controls the PC session
       with touch sticks.
-- [ ] Tree collision follow-ups: wing panels between the tip and the fuselage have no
-      contact point, so a trunk there passes through; trees beyond the scenery reach on Low
-      and Medium are still solid if drawn share includes them (distance is not checked).
+- [ ] Tree collision follow-up: wing panels between the tip and the fuselage have no
+      contact point, so a trunk there passes through. (Solid trees by preset: see Trees
+      and vegetation.)
 - [ ] Marshfield: building heights from lidar (3DEP surface minus ground) instead of
-      guesses; trees beyond the 2 km square (sparser, or impostors); hangar doors facing
-      the taxiway; move the 280 KB building list out of the core bundle into a fetched
-      file once the physics can load map data asynchronously.
+      guesses; hangar doors facing the taxiway; move the 280 KB building list out of the
+      core bundle into a fetched file once the physics can load map data asynchronously.
+      Trees beyond the 2 km square: see Trees and vegetation.
+
+## Trees and vegetation
+The plan is TREES.md; steps in its order.
+- [ ] Measure trees: ~~a dev readout of tree draw calls, instances and triangles per pass~~
+      (done: `?debug=1`, render/treeStats.ts); fixed camera spots, a baseline per preset on
+      a desktop, the budget phone and Quest 3.
+- [ ] Cheap wins: a tree view distance on High too, with a fade; smaller tiles; shadows
+      from near trees only; the radio screen draws near trees only.
+- [ ] Fair trees: every tree solid on every device (drop `shownTrees` from the physics);
+      full density near the camera and the aircraft, thinning only far away.
+- [ ] Tree models (tools/models/trees.py, our own Blender script): a species family with
+      LOD0 leaf cards, LOD1 and hemi-octahedral impostors; KTX2 atlases; alpha to
+      coverage. First an oak, end to end.
+- [ ] `render/vegetation.ts` out of `field.ts`: tiles × levels of detail, buffers built in a
+      Web Worker, floating-origin safe shaders.
+- [ ] Wind sway on High; autumn atlas; winter (bare branches) *(maybe)*.
+- [ ] Tree file v2 (header, species, sorted by tile), made by f-light-geodata and named
+      with a format in place.json.
+- [ ] Trees beyond a map's square on the world tiles, impostors only, sparser.
+- [ ] Bushes and hedgerows near POIs *(maybe)*; grass as ground texture detail only.
 
 ## Aircraft and modes
 - [ ] More airplanes, including aerobatic ones.
@@ -209,7 +233,8 @@ Known issues, to deal with later:
       commission" note) once there is a page to link to; "how to set up your controller" opens
       Settings > Controls until there is a guide page.
 - [ ] Fine-tune camera views per aircraft; check portrait and landscape.
-- [ ] Graphics presets: add shadows, view distance and texture quality as they arrive.
+- [ ] Graphics presets: add shadows, view distance, vegetation rings (TREES.md) and texture
+      quality as they arrive.
 - [ ] OSD: opacity per element (one slider for all today).
 - [ ] OSD for airplanes: throttle lever, pedals, yoke, stick or wheel.
 - [ ] OSD for drones: Betaflight-like, with horizon and crosshair.
