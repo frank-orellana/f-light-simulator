@@ -5,6 +5,7 @@
 // instead: a camera skips the tiles out of its sight, and those beyond the scenery's reach.
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import type { Material } from '@babylonjs/core/Materials/material';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -55,6 +56,12 @@ const SCENERY: Record<SceneryDetail, { trees: number; reach: number; treeReach: 
 const FADE = 0.85;
 /** Trunks show this far at most, m: farther, one is under a pixel wide even at 1080p. */
 const TRUNKS = 800;
+
+/** Level distance from (x, z) to the nearest part of a mesh's box, m (0 inside it). */
+function levelDistance(mesh: AbstractMesh, x: number, z: number) {
+  const { minimumWorld: min, maximumWorld: max } = mesh.getBoundingInfo().boundingBox;
+  return Math.hypot(Math.max(min.x - x, 0, x - max.x), Math.max(min.z - z, 0, z - max.z));
+}
 
 /** Copies of mesh at each transform, drawn in one call. */
 function instances(mesh: Mesh, transforms: Matrix[]) {
@@ -346,6 +353,8 @@ export interface Field {
   readonly casters: readonly Mesh[];
   /** The trees' meshes (a part and tile each); grows as trees load. */
   readonly trees: readonly Mesh[];
+  /** Whether mesh is a tree tile with no part within reach (level metres) of (x, z). */
+  treeBeyond(mesh: AbstractMesh, x: number, z: number, reach: number): boolean;
   /** Recolours the trees. */
   setSeason(season: Season): void;
   /** Removes the scenery, materials included. */
@@ -382,6 +391,7 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
   const listed = plantTrees(scene, paint, map.trees.map((t) => ({ ...t, kind: CONIFER })), map, share, treeReach);
   casters.push(...listed.meshes);
   const trees = [...listed.meshes];
+  const isTree = new Set<AbstractMesh>(trees);
   meshes.push(...casters);
   const forests = [listed];
   for (const mesh of meshes) {
@@ -401,6 +411,7 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
       meshes.push(...planted.meshes);
       casters.push(...planted.meshes);
       trees.push(...planted.meshes);
+      for (const mesh of planted.meshes) isTree.add(mesh);
       planted.show(season);
       forests.push(planted);
     }).catch(() => { /* no trees: the photo still shows the woods */ });
@@ -409,6 +420,7 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
   return {
     casters,
     trees,
+    treeBeyond: (mesh, x, z, reach) => isTree.has(mesh) && levelDistance(mesh, x, z) > reach,
     setSeason(next) {
       season = next;
       for (const forest of forests) forest.show(season);

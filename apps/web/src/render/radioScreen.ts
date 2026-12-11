@@ -8,6 +8,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Viewport } from '@babylonjs/core/Maths/math.viewport';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { AirplaneLook } from '@f-light/core/aircraft';
@@ -46,17 +47,21 @@ export interface RadioScreen {
   ): void;
 }
 
+/**
+ * skip: meshes its camera, at eye, leaves out though it could see them (far trees).
+ */
 export function createRadioScreen(
   scene: Scene, plane: TransformNode, look: () => AirplaneLook | undefined, main: CameraRig,
+  skip: (mesh: AbstractMesh, eye: Vector3) => boolean,
 ): RadioScreen {
   const rig = createCameraRig(scene, plane, look, 'radio');
 
   // The onboard view, drawn into a texture.
   const video = new RenderTargetTexture('radioVideo', videoSize(0, 'low'), scene);
   video.activeCamera = rig.camera;
-  // Every mesh its camera's layer mask allows. Without a list it would reuse the meshes the
-  // scene picked for another camera (the display camera's: none).
-  video.renderListPredicate = () => true;
+  // Every mesh its camera's layer mask allows, but those skipped. Without a list it would
+  // reuse the meshes the scene picked for another camera (the display camera's: none).
+  video.renderListPredicate = (mesh) => !skip(mesh, rig.camera.globalPosition);
   video.forceLayerMaskCheck = true;
 
   // A square showing the texture, far below the ground, and an orthographic camera that sees

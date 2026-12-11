@@ -34,6 +34,8 @@ import { debug } from '../platform/debug';
 export { VIEWS, nextView, type View } from './cameras';
 
 const NO_MESHES: readonly Mesh[] = [];
+/** The radio screen draws the tiles of trees with a part this near its camera, m. */
+const RADIO_TREES = 600;
 /** A quad model's camera parts (tools/models/quad.py). */
 const FPV_CAMERA = ['outside_camera', 'outside_lens', 'outside_glass'];
 
@@ -349,7 +351,10 @@ export function startRenderer(
   }
 
   const main = createCameraRig(scene, plane, () => current);
-  const radio = createRadioScreen(scene, plane, () => current, main);
+  // The radio's small video shows near trees only.
+  const radio = createRadioScreen(
+    scene, plane, () => current, main, (mesh, eye) => !!field?.treeBeyond(mesh, eye.x, eye.z, RADIO_TREES),
+  );
   const training = createTrainingVisuals(scene, plane, () => current);
   let trainingMarkers: readonly TrainingMarker[] = [];
   let trainingCallout: PartCallout | null = null;
