@@ -20,7 +20,7 @@ pnpm airports
 
 # 2. Launch the Tile Fetcher web UI (auto-reloads on code/UI/SQLite edits; or double-click start.bat)
 pnpm start
-# open http://127.0.0.1:8787
+# open http://127.0.0.1:8790
 
 # 3. Search FAA airports/runways and downloaded assets from the CLI
 pnpm places GHG                   # by FAA or ICAO id
@@ -103,7 +103,7 @@ Open `data/index.sqlite` in DBeaver or `sqlite3` — two built-in views help man
 ## Env vars
 
 - `F_LIGHT_DATA`: base directory for `index.sqlite`, `cache/`, and `tiles/` (default: `./data`).
-- `PORT`: local web UI port (default: `8787`, automatically increments if in use).
+- `PORT`: local web UI port (default: `8790`, automatically increments if in use).
 - `DOWNLOAD_DIR`: override directory for tile jobs (default: `<DATA>/tiles`).
 - `F_LIGHT_BUILD_CACHE`: place builder cache (default: `<DATA>/cache/build`).
 - `F_LIGHT_PLACES`: built places (default: `<DATA>/places`).

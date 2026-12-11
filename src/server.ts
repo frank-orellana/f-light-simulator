@@ -20,7 +20,7 @@ import { estimateSelection, getTile, HttpError, httpErr, probeAll, sleep, tileWg
 import type { EstimateRequest } from './tiles.ts';
 
 const HOST = '127.0.0.1';
-const PORT = Number(process.env.PORT) || 8787;
+const PORT = Number(process.env.PORT) || 8790;
 
 let db: DatabaseSync;
 let SOURCES: TileSource[] = [];
