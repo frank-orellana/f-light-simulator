@@ -378,6 +378,31 @@ export function readSwitch(raw: number[], b: Binding, positions: number): number
 export type SwitchSteps = Partial<Record<AuxName, { down: boolean; position: number; back?: boolean; held?: boolean[] }>>;
 
 const pressed = (raw: number[], channel: number) => (raw[channel] ?? 0) > 0.5;
+type StepState = NonNullable<SwitchSteps[AuxName]>;
+
+/** One button per position (Binding.each), as a position counted from 0 over total: the last
+ *  pressed; without kept state, the one held. */
+function readEach(raw: number[], each: number[], total: number, s: StepState | undefined): number {
+  const now = each.map((ch) => pressed(raw, ch));
+  if (!s) return Math.min(Math.max(now.lastIndexOf(true), 0), total - 1);
+  now.forEach((on, i) => { if (on && !s.held?.[i]) s.position = i; });
+  s.held = now;
+  return Math.min(s.position, total - 1);
+}
+
+/** A stepping switch (Binding.step), as a position counted from 0 over total: round on one
+ *  button; up and down on two (with opposite), stopping at the ends. */
+function readStep(raw: number[], b: Binding, total: number, s: StepState): number {
+  const down = readThrottle(raw, b) > 0.5;
+  const back = b.opposite ? readThrottle(raw, b.opposite) > 0.5 : false;
+  if (b.opposite) {
+    if (down && !s.down) s.position = Math.min(s.position + 1, total - 1);
+    if (back && !s.back) s.position = Math.max(s.position - 1, 0);
+  } else if (down && !s.down) s.position = (s.position + 1) % total;
+  s.down = down;
+  s.back = back;
+  return Math.min(s.position, total - 1);
+}
 
 /** steps: kept by the caller between reads, so a stepping switch moves on each press;
  *  without it such a switch reads as held. */
@@ -393,30 +418,16 @@ export function readControls(raw: number[], m: Mapping, steps?: SwitchSteps): Co
     const b = m[name];
     if (!b) continue;
     const spec = AUX_CONTROLS[name];
-    const extra = spec.kind === 'switch' && name === 'flightMode' && b.easy ? 1 : 0; // Easy, before the first position
-    if (spec.kind === 'switch' && b.each) {
-      // One button per position: the last pressed sets it; without kept state, the one held.
-      const last = spec.positions - 1 + extra;
-      const now = b.each.map((ch) => pressed(raw, ch));
-      if (!steps) { const i = now.lastIndexOf(true); aux[name] = Math.min(Math.max(i, 0), last) - extra; continue; }
-      const s = (steps[name] ??= { down: false, position: 0, held: now });
-      now.forEach((on, i) => { if (on && !s.held?.[i]) s.position = i; });
-      s.held = now;
-      aux[name] = Math.min(s.position, last) - extra;
-    } else if (spec.kind === 'switch' && b.step && steps) {
-      const total = spec.positions + extra;
-      const down = readThrottle(raw, b) > 0.5;
-      const back = b.opposite ? readThrottle(raw, b.opposite) > 0.5 : false;
-      const s = (steps[name] ??= { down, back, position: 0 });
-      if (b.opposite) {
-        // Two buttons: up and down, each stopping at the end.
-        if (down && !s.down) s.position = Math.min(s.position + 1, total - 1);
-        if (back && !s.back) s.position = Math.max(s.position - 1, 0);
-      } else if (down && !s.down) s.position = (s.position + 1) % total;
-      s.down = down;
-      s.back = back;
-      aux[name] = Math.min(s.position, total - 1) - extra;
-    } else aux[name] = spec.kind === 'switch' ? readSwitch(raw, b, spec.positions) : readThrottle(raw, b);
+    if (spec.kind !== 'switch') { aux[name] = readThrottle(raw, b); continue; }
+    const extra = name === 'flightMode' && b.easy ? 1 : 0; // Easy, before the first position
+    const total = spec.positions + extra;
+    if (b.each) {
+      const s = steps ? (steps[name] ??= { down: false, position: 0 }) : undefined;
+      aux[name] = readEach(raw, b.each, total, s) - extra;
+    } else if (b.step && steps) {
+      const s = (steps[name] ??= { down: readThrottle(raw, b) > 0.5, back: false, position: 0 });
+      aux[name] = readStep(raw, b, total, s) - extra;
+    } else aux[name] = readSwitch(raw, b, spec.positions);
   }
   return Object.keys(aux).length ? { ...sticks, aux } : sticks;
 }

@@ -89,8 +89,8 @@ Between the raw value and the function:
 - **Direction:** `sign`, set by the direction moved during calibration; Invert flips it (a
   split pair swaps its two inputs).
 - **Dead zone:** `Binding.dead`, per centred function, read by `readCentred`. Radios need none;
-  gamepad sticks and worn potentiometers need some. Planned: a guess per type, and the setting
-  in the Edit row.
+  gamepad sticks and worn potentiometers need some: a slider per stick in the setup, and
+  gamepads start at 8 % (`DEAD_ZONE_GUESS` in `profile.ts`).
 - **Rates and expo:** per aircraft (`setup.ts`), not per controller.
 
 ## Functions
@@ -114,7 +114,7 @@ sense.
 | centred (roll, pitch, yaw) | ✓ | – one way only | ✓ as a pair | – | – one way only | ✓ as a pair, like the arrow keys (ramp ○) | ✓ ramps |
 | throttle | ✓ (stick without spring) | ✓ | – | – | ✓ full while held | ○ nudge up and down | ✓ full while held; ○ nudge |
 | lever (flaps, collective) | ✓ | ✓ | – | ✓ (2 or 3 stops) | ✓ full while held; ○ each press steps to the next stop | ○ up and down a stop | ○ up and down a stop |
-| switch (gear, arm, flight mode…) | ✓ split into positions | ✓ | – | ✓ | ✓ held (on while pressed) or stepping | ○ one steps up, one down; ○ one per position | ○ one direction per position |
+| switch (gear, arm, flight mode…) | ✓ split into positions | ✓ | – | ✓ | ✓ held (on while pressed) or stepping | ✓ one steps up, one down; ✓ one per position | ○ one direction per position |
 | press (reset, view, fast forward) | ✓ on crossing the middle | ✓ | – | ✓ | ✓ | – each is a press of its own | ○ one direction |
 
 Centred functions on buttons: one button can only push one way, so roll, pitch or yaw takes
@@ -127,21 +127,21 @@ Planned additions to `Binding` this needs, each optional, so old setups still re
   speed; let go, it stays.
 - **Stops for levers:** flaps on a 3-position switch or stepping button read as 0, ½, 1
   (already true for a switch on an axis); a lever on a button steps through stops.
-- **One button per position:** some radios send a 3-position switch as two or three buttons
-  (top, middle by none, bottom). Bind a switch to a list of channels, one per position.
-- **Up/down stepping:** a split pair or hat axis that steps a switch up and down instead of
-  round.
+- **One button per position** (built: `Binding.each`): the last pressed sets the switch. Some
+  radios send a 3-position switch as buttons with none for the middle: not covered yet.
+- **Up/down stepping** (built for two buttons: `Binding.step` with `opposite`); a hat axis
+  stepping up and down is planned.
 
 ### Example: flight mode
 `flightMode` is a 3-position switch. What each position means is the aircraft's (assist level
 for drones and airplanes: `assistFromSwitch`). It can be driven by:
 - a radio's 3-position switch (the usual choice): position = assist level;
-- a radio's 2-position switch: its two positions map to two levels (which two: ○ a setting;
-  today the first and last, as its travel is split into three);
-- a button with "Press steps": each press goes to the next level and round; "Easy too" adds
+- a radio's 2-position switch: its two positions map to two levels, chosen in the setup
+  (`Binding.positions`: trainer and acro unless changed);
+- one button that goes round: each press goes to the next level; "Easy too" adds
   Easy before Trainer in the rotation (`Binding.easy`);
-- ○ two buttons or a hat axis: one steps up, one steps down, stopping at the ends;
-- ○ one button per position;
+- two buttons: one steps up, one steps down, stopping at the ends (a hat axis: ○);
+- one button per position;
 - unbound: the assist level chosen in the menu stays.
 
 The same applies to any switch function: the game offers what fits the controller's inputs and
@@ -378,10 +378,11 @@ controllers get built-in profiles first and feed the community defaults.
 In the code:
 1. The four sticks must all be bound: a controller cannot supply only some functions
    (pedals, quadrant), and the guided calibration cannot skip one.
-2. No nudge (lever or throttle from two buttons), no lever stops on a button, no switch from
-   one button per position, no up/down stepping.
+2. No nudge (lever or throttle from two buttons), no lever stops on a button, no up/down
+   stepping on a hat, no radio switch sent as buttons with none for the middle.
 3. Split pairs of buttons do not ramp like keys and hats.
-4. Dead zone: in core, not yet in the setup screen, and no guess per type.
+4. Dead zone: a slider per stick in the setup; gamepads start at 8 % after a guided
+   calibration (`DEAD_ZONE_GUESS`). Other types start at none.
 5. Guided calibration: see Setup flow for what it still lacks.
 6. The setup screen is still the old dialog with the virtual sticks added: the full-screen
    layout of the design (sticks beside the Controls, Setup and Raw tabs, Edit rows, help
