@@ -1,9 +1,7 @@
-// Tree lab (developers: ?debug=1&treelab=1): the same five kinds of tree (broad, tall,
-// spreading, spruce, bush) made by each technique, one bordered square per technique,
-// across the runway from the RC pilot and under a big sign with its name and cost, to judge
-// how each looks against what it costs (docs/TREES.md, "Tree lab"). Space colonization and
-// Weber-Penn, the costliest, are pinned: &treelab=all adds them. &treelab=<technique> plants
-// instead a wood of 400 of one, to compare frame rates.
+// Tree lab (developers: ?debug=1&treelab=1): groves of the same broad tree made by several
+// techniques, side by side across the runway from the RC pilot, each under a sign with its
+// name and cost, to judge how each looks against what it costs (docs/TREES.md, "Tree lab").
+// &treelab=<id> instead plants a wood of 400 of that one, to compare frame rates.
 // Models: tools/models/treeLab.py (pnpm trees lab) and the oak (trees.py). Every tree is
 // drawn whole at every distance (no levels of detail) and is not solid. Signs in English:
 // a developer's tool, like the tree readout.
@@ -12,9 +10,8 @@ import { Material } from '@babylonjs/core/Materials/material';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
-import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
-import { Constants } from '@babylonjs/core/Engines/constants';
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -25,7 +22,7 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import type { Scene } from '@babylonjs/core/scene';
 import { heightAt, type FieldMap } from '@f-light/core/map';
 import type { Season } from '@f-light/core/settings';
-import { levelMeshes, loadSpecies } from './vegetation';
+import { levelMeshes, loadSpecies, type Species } from './vegetation';
 import { debugLog } from '../platform/debug';
 
 /** The oak's leaves (field.ts), summer and autumn. */
@@ -119,34 +116,15 @@ uniform vec3 labSunColour;
   }
 }
 
-
 // ---- the techniques ---------------------------------------------------------------------------
-
-/** One kind of tree in a technique: its meshes (a tree 1 m tall at the origin) and its trees' heights, m. */
-interface Entry {
-  id: string;
-  meshes: Mesh[];
-  heights: number[];
-  /** Leaf colour against the oak's. */
-  tint: [number, number, number];
-}
 
 interface Technique {
   id: string;
   title: string;
   note: string;
-  pinned?: boolean;
-  entries: Entry[];
+  /** A tree 1 m tall at the origin: its meshes, untinted (instances carry 'tint'). */
+  meshes: Mesh[];
 }
-
-interface LabList {
-  variants: { id: string; label: string; tint: [number, number, number] }[];
-  models: { id: string; technique: string; variant: string; cutOut: boolean }[];
-}
-
-/** How tall each kind of tree stands, m. */
-const HEIGHT: Record<string, number> = { round: 10, tall: 12, spread: 8, spruce: 12, bush: 4.5 };
-const pair = (id: string) => [HEIGHT[id] * 0.95, HEIGHT[id] * 1.08];
 
 /** One mesh of a lab model (public/trees/lab), in the game's axes. */
 async function labGeometry(scene: Scene, id: string) {
@@ -161,52 +139,47 @@ async function labGeometry(scene: Scene, id: string) {
 
 /**
  * Crossed billboards, the classic: three quads through the trunk, 60 deg apart, each showing
- * a view of the tree rendered from its side (tools/models/treeLab.py), branches and all.
- * Normals out from the crown's centre, so it is lit round.
+ * the impostor's view from its side. Normals out from the crown's centre, so it is lit round.
  */
-function crossedBillboards(scene: Scene, id: string) {
-  const up = Vector3.Up(), c = new Vector3(0, 0.5, 0), half = 0.6;
+function crossedBillboards(scene: Scene, oak: Species) {
+  const { grid, radius, centre } = oak.info;
+  const c = new Vector3(...centre), up = Vector3.Up();
   const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
+  const corners = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
   for (let q = 0; q < 3; q++) {
     const a = (q * Math.PI) / 3, view = new Vector3(Math.sin(a), 0, Math.cos(a));
     const right = Vector3.Cross(view, up);
+    // The view's cell, as vegetation.ts's impostor picks it (level: local y 0).
+    const s = Math.abs(view.x) + Math.abs(view.z), px = view.x / s, py = view.z / s;
+    const cell = [Math.floor(((px + py) * 0.5 + 0.5) * (grid - 1) + 0.5), Math.floor(((px - py) * 0.5 + 0.5) * (grid - 1) + 0.5)];
     const base = positions.length / 3;
-    for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      const p = c.add(right.scale(cx * half)).add(up.scale(cy * half));
+    for (const [cx, cy] of corners) {
+      const p = c.add(right.scale(cx * 2 * radius)).add(up.scale(cy * 2 * radius));
       const n = p.subtract(c).normalize().add(view.scale(0.3)).normalize();
       positions.push(p.x, p.y, p.z);
       normals.push(n.x, n.y, n.z);
-      uvs.push((q + (cx + 1) / 2) / 3, (cy + 1) / 2);
+      uvs.push((cell[0] + cx + 0.5) / grid, (cell[1] + cy + 0.5) / grid);
     }
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
   const data = new VertexData();
   Object.assign(data, { positions, normals, uvs, indices });
-  const mesh = new Mesh(`labBillboards_${id}`, scene);
+  const mesh = new Mesh('labBillboards', scene);
   data.applyToMesh(mesh);
-  const texture = new Texture(`trees/lab/bb_${id}.png`, scene);
-  texture.hasAlpha = true;
-  texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
-  return { mesh, texture };
+  return mesh;
 }
 
-/** The game's old shapes (field.ts), five ways: a four-sided trunk, a flat-shaded crown or cone. */
-function oldShapes(scene: Scene, id: string, bark: StandardMaterial, leaves: StandardMaterial) {
-  // trunk: height, width; crown: width, height, depth and centre height (a tree 1 m tall)
-  const shape: Record<string, { trunk: [number, number]; crown: [number, number, number, number]; cone?: boolean }> = {
-    round: { trunk: [0.4, 0.035], crown: [0.68, 0.6, 0.6, 0.7] },
-    tall: { trunk: [0.3, 0.03], crown: [0.4, 0.7, 0.4, 0.65] },
-    spread: { trunk: [0.35, 0.04], crown: [0.95, 0.4, 0.9, 0.66] },
-    spruce: { trunk: [0.25, 0.025], crown: [0.5, 0.86, 0.5, 0.57], cone: true },
-    bush: { trunk: [0.1, 0.03], crown: [0.8, 0.5, 0.8, 0.28] },
-  };
-  const s = shape[id], [th, tw] = s.trunk, [w, h, d, y] = s.crown;
-  const trunk = MeshBuilder.CreateCylinder(`labOldTrunk_${id}`, { height: 1, diameter: 1, tessellation: 4, cap: Mesh.NO_CAP }, scene);
-  const crown = s.cone
-    ? MeshBuilder.CreateCylinder(`labOldCone_${id}`, { height: 1, diameterTop: 0, diameterBottom: 1, tessellation: 6, cap: Mesh.NO_CAP }, scene)
-    : MeshBuilder.CreateIcoSphere(`labOldCrown_${id}`, { radius: 0.5, subdivisions: 1, flat: true }, scene);
-  trunk.bakeTransformIntoVertices(Matrix.Compose(new Vector3(tw, th, tw), Quaternion.Identity(), new Vector3(0, th / 2, 0)));
-  crown.bakeTransformIntoVertices(Matrix.Compose(new Vector3(w, h, d), Quaternion.Identity(), new Vector3(0, y, 0)));
+/** The game's old broadleaf (field.ts): a four-sided trunk and a flat-shaded crown. */
+function oldShapes(scene: Scene) {
+  const trunk = MeshBuilder.CreateCylinder('labOldTrunk', { height: 1, diameter: 1, tessellation: 4, cap: Mesh.NO_CAP }, scene);
+  const crown = MeshBuilder.CreateIcoSphere('labOldCrown', { radius: 0.5, subdivisions: 1, flat: true }, scene);
+  // A tree 1 m tall (field.ts's proportions, mid range): crown 0.6 deep and 0.68 wide.
+  trunk.bakeTransformIntoVertices(Matrix.Compose(new Vector3(0.035, 0.4, 0.035), Quaternion.Identity(), new Vector3(0, 0.2, 0)));
+  crown.bakeTransformIntoVertices(Matrix.Compose(new Vector3(0.68, 0.6, 0.6), Quaternion.Identity(), new Vector3(0, 0.7, 0)));
+  const bark = new StandardMaterial('labOldBark', scene), leaves = new StandardMaterial('labOldLeaves', scene);
+  bark.diffuseColor = BARK;
+  leaves.diffuseColor = Color3.White();
+  for (const m of [bark, leaves]) m.specularColor = Color3.Black();
   trunk.material = bark;
   crown.material = leaves;
   return [trunk, crown];
@@ -214,9 +187,9 @@ function oldShapes(scene: Scene, id: string, bark: StandardMaterial, leaves: Sta
 
 async function techniques(scene: Scene, sun: DirectionalLight): Promise<Technique[]> {
   const oak = await loadSpecies(scene, 'oak');
-  const lab = (await fetch('trees/lab/lab.json').then((r) => r.json())) as LabList;
+  const listing = (await fetch('trees/lab/lab.json').then((r) => r.json())) as { models: { id: string; cutOut: boolean }[] };
   const barkU = oak.info.barkU;
-  const material = (name: string, cutOut: boolean, through: number, texture: Texture, leafU = barkU) => {
+  const material = (name: string, cutOut: boolean, through: number, texture: Texture, mask?: Texture) => {
     const m = new StandardMaterial(name, scene);
     m.diffuseTexture = texture;
     m.specularColor = Color3.Black();
@@ -229,88 +202,62 @@ async function techniques(scene: Scene, sun: DirectionalLight): Promise<Techniqu
     } else {
       m.transparencyMode = Material.MATERIAL_OPAQUE; // the atlas is shared, its hasAlpha set
     }
-    new LabLook(m, sun, leafU, through);
+    new LabLook(m, sun, barkU, through, mask);
     return m;
   };
-  const model = async (id: string, cutOut: boolean) => {
+  const model = async (id: string) => {
     const mesh = new Mesh(`lab_${id}`, scene);
     (await labGeometry(scene, id)).applyToMesh(mesh);
+    const cutOut = listing.models.find((m) => m.id === id)?.cutOut ?? true;
     mesh.material = material(`lab_${id}`, cutOut, cutOut ? 0.9 : 0.35, oak.atlas);
     return [mesh];
   };
-  const kinds = (technique: string) => Promise.all(lab.variants.map(async (v): Promise<Entry> => {
-    const m = lab.models.find((x) => x.technique === technique && x.variant === v.id)!;
-    return { id: v.id, meshes: await model(m.id, m.cutOut), heights: pair(v.id), tint: v.tint };
-  }));
-  const bark = new StandardMaterial('labOldBark', scene), leaves = new StandardMaterial('labOldLeaves', scene);
-  bark.diffuseColor = BARK;
-  leaves.diffuseColor = Color3.White();
-  for (const m of [bark, leaves]) m.specularColor = Color3.Black();
   const [lod0, lod1, impostor] = levelMeshes(scene, oak);
-  lod0.dispose();
-  lod1.dispose(); // not their materials: the atlas is shared
-  const pinned = async (id: string, title: string, note: string): Promise<Technique> => ({
-    id, title, note, pinned: true,
-    entries: [{ id: 'round', meshes: await model(id, true), heights: pair('round'), tint: [1, 1, 1] }],
-  });
+  lod1.dispose(); // not its material: the atlas is shared
+  const billboards = crossedBillboards(scene, oak);
+  billboards.material = material('labBillboards', true, 0.9, oak.impostor, oak.impostorNormal);
   return [
-    {
-      id: 'old', title: 'Old shapes (the game today)', note: 'a trunk and a flat crown or cone',
-      entries: lab.variants.map((v) => ({ id: v.id, meshes: oldShapes(scene, v.id, bark, leaves), heights: pair(v.id), tint: v.tint })),
-    },
-    { id: 'cards', title: 'Leaf cards + AO + light through', note: 'folded cards round a skeleton', entries: await kinds('cards') },
-    { id: 'cards_low', title: 'Leaf cards, ~30 triangles', note: 'trunk and six big cards', entries: await kinds('cards_low') },
-    { id: 'l_system', title: 'L-system', note: 'rewriting rules (ABOP fig. 1.25)', entries: await kinds('l_system') },
-    { id: 'clumps', title: 'Solid clumps (stylized)', note: 'opaque blobs, no cut-out', entries: await kinds('clumps') },
-    {
-      id: 'billboards', title: 'Crossed billboards', note: '3 quads with baked views, branches too',
-      entries: lab.variants.map((v) => {
-        const { mesh, texture } = crossedBillboards(scene, v.id);
-        mesh.material = material(`labBillboards_${v.id}`, true, 0, texture, 0); // colours baked: no tint
-        return { id: v.id, meshes: [mesh], heights: pair(v.id), tint: [1, 1, 1] as [number, number, number] };
-      }),
-    },
-    {
-      id: 'impostor', title: 'Impostor (the oak only)', note: '1 quad, 8x8 views: the far level today',
-      entries: [{ id: 'oak', meshes: [impostor], heights: [6, 7, 8, 9, 10, 10.5, 11, 12, 13, 14], tint: [1, 1, 1] }],
-    },
-    await pinned('space_colonization', 'Space colonization (pinned)', 'grown into the crown (Runions 2007)'),
-    await pinned('weber_penn', 'Weber-Penn (pinned)', 'branch levels by parameters (1995)'),
+    { id: 'old', title: 'Old shapes (the game today)', note: 'trunk + flat crown', meshes: oldShapes(scene) },
+    { id: 'cards', title: 'Leaf cards (the oak today, LOD0)', note: 'folded cards round a skeleton', meshes: [lod0] },
+    { id: 'cards_ao', title: 'Leaf cards + AO + light through', note: 'same, crown occlusion, backlight', meshes: await model('cards_ao') },
+    { id: 'space_colonization', title: 'Space colonization', note: 'grown into the crown (Runions 2007)', meshes: await model('space_colonization') },
+    { id: 'weber_penn', title: 'Weber-Penn parametric', note: 'branch levels by parameters (1995)', meshes: await model('weber_penn') },
+    { id: 'l_system', title: 'L-system', note: 'rewriting rules (ABOP fig. 1.25)', meshes: await model('l_system') },
+    { id: 'clumps', title: 'Solid clumps (stylized)', note: 'opaque blobs, no cut-out', meshes: await model('clumps') },
+    { id: 'billboards', title: 'Crossed billboards', note: '3 quads, impostor views', meshes: [billboards] },
+    { id: 'impostor', title: 'Impostor only', note: '1 quad, 8x8 views (far level today)', meshes: [impostor] },
   ];
 }
 
-// ---- the squares ------------------------------------------------------------------------------
+// ---- the groves -------------------------------------------------------------------------------
 
+/** A grove's trees, in the grove's frame (along the runway, away from it), and heights, m. */
+const GROVE: [number, number, number][] = [[0, 0, 12], [-7, 6, 9], [6, 7, 10]];
 const NEAR_TREES = 1000;
-const PLOT = { width: 54, depth: 42, halfX: 25, halfZ: 19 };
-/** Metres across a sign at 1 m scale; signs grow with distance to stay readable. */
-const SIGN_WIDTH = 14, SIGN_AT = 100;
 
 function sign(scene: Scene, at: Vector3, lines: string[]) {
-  const width = 1024, height = 320;
+  const width = 1024, height = 300;
   const texture = new DynamicTexture('labSign', { width, height }, scene, true);
   const ctx = texture.getContext() as CanvasRenderingContext2D;
-  ctx.fillStyle = 'rgba(15, 20, 30, 0.9)';
+  ctx.fillStyle = 'rgba(15, 20, 30, 0.82)';
   ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = '#fff';
-  ctx.font = 'bold 66px sans-serif';
-  ctx.fillText(lines[0], 24, 76, width - 48);
-  ctx.font = '48px sans-serif';
+  ctx.font = 'bold 64px sans-serif';
+  ctx.fillText(lines[0], 28, 78);
+  ctx.font = '44px sans-serif';
   lines.slice(1).forEach((line, i) => {
-    ctx.fillStyle = ['#bcd', '#9c9', '#fd8'][i] ?? '#fff';
-    ctx.fillText(line, 24, 150 + i * 70, width - 48);
+    ctx.fillStyle = i === 0 ? '#bcd' : '#fd8';
+    ctx.fillText(line, 28, 150 + i * 60);
   });
   texture.update();
-  const plane = MeshBuilder.CreatePlane('labSign', { width: SIGN_WIDTH, height: SIGN_WIDTH * height / width }, scene);
+  const plane = MeshBuilder.CreatePlane('labSign', { width: 8, height: 8 * height / width }, scene);
   const m = new StandardMaterial('labSign', scene);
   m.diffuseTexture = texture;
   m.emissiveColor = Color3.White();
   m.disableLighting = true;
-  m.alpha = 0.99; // drawn with the transparent ones, after the trees...
-  m.depthFunction = Constants.ALWAYS; // ...and never behind one
   plane.material = m;
   plane.position.copyFrom(at);
-  plane.billboardMode = Mesh.BILLBOARDMODE_ALL;
+  plane.billboardMode = Mesh.BILLBOARDMODE_Y;
   return plane;
 }
 
@@ -320,11 +267,11 @@ function sign(scene: Scene, at: Vector3, lines: string[]) {
  * over the main camera just before it draws, and only once the mouse has been used.
  * Returns the function that stops it.
  */
-function orbitView(scene: Scene, centre: Vector3, from: Vector3, distance: number) {
+function orbitView(scene: Scene, centre: Vector3, from: Vector3) {
   const canvas = scene.getEngine().getRenderingCanvas();
   if (!canvas) return () => {};
   const target = centre.clone();
-  let yaw = Math.atan2(from.x, from.z), pitch = 0.35, radius = distance, on = false;
+  let yaw = Math.atan2(from.x, from.z), pitch = 0.2, radius = 50, on = false;
   let drag: { x: number; y: number; pan: boolean } | undefined;
   const down = (e: PointerEvent) => {
     drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey };
@@ -384,7 +331,6 @@ function orbitView(scene: Scene, centre: Vector3, from: Vector3, distance: numbe
   };
 }
 
-
 export interface TreeLab {
   /** The trees, to cast shadows. */
   casters: Mesh[];
@@ -392,112 +338,72 @@ export interface TreeLab {
 }
 
 /**
- * The lab on this map: a square per technique (`only` 'all' adds the pinned ones), or (only)
- * a wood of 400 of the technique `only` names. Beyond the start as the RC pilot sees it.
+ * The lab on this map: groves of every technique, or (only) a wood of 400 of one. On the far
+ * side of the runway from the RC pilot, near the start.
  */
 export async function createTreeLab(scene: Scene, map: FieldMap, sun: DirectionalLight, season: Season, only?: string): Promise<TreeLab> {
   const all = await techniques(scene, sun);
-  const wood = only && only !== 'all' ? all.find((t) => t.id === only) : undefined;
-  const shown = wood ? [wood] : all.filter((t) => !t.pinned || only === 'all');
-  for (const t of all) if (!shown.includes(t)) for (const e of t.entries) for (const m of e.meshes) m.dispose(); // the textures are shared
-  // From the pilot over the start and beyond: depth along that line, a square's width across it.
+  const shown = only ? all.filter((t) => t.id === only) : all;
+  for (const t of all) if (!shown.includes(t)) for (const m of t.meshes) m.dispose(); // the textures are shared
+  // Rows along the runway, b metres beyond the start, centred where the pilot looks across
+  // them over the start: in view from the ground at once, or nearly.
+  const along = new Vector3(Math.sin(map.startHeading), 0, Math.cos(map.startHeading));
+  let away = new Vector3(along.z, 0, -along.x);
   const start = new Vector3(map.start[0], 0, map.start[2]);
-  const look = start.subtract(new Vector3(map.pilot[0], 0, map.pilot[2]));
-  look.y = 0;
-  look.normalize();
-  const across = new Vector3(look.z, 0, -look.x);
-  const at = (x: number, z: number) => start.add(across.scale(x)).add(look.scale(z));
-  const ground = (p: Vector3) => { p.y = heightAt(map, p.x, p.z); return p; };
-  const tint = LEAVES[season];
+  const look = start.subtract(new Vector3(map.pilot[0], 0, map.pilot[2])).normalize();
+  if (Vector3.Dot(away, look) < 0) away = away.negate();
+  const across = Math.max(0.3, Vector3.Dot(away, look));
+  const at = (a: number, b: number) => start.add(look.scale(b / across)).add(along.scale(a));
 
-  // Where each tree stands: [entry, height, position].
-  const planted = new Map<Entry, { p: Vector3; h: number }[]>();
-  const put = (e: Entry, p: Vector3, h: number) => planted.set(e, [...planted.get(e) ?? [], { p: ground(p), h }]);
-  const lines: Mesh[] = [], signs: Mesh[] = [];
-  const COLUMNS = 4, FIRST = 40;
-  if (wood) { // 20 by 20, 12 m apart, evenly among its kinds
-    for (let i = 0; i < 400; i++) {
-      const e = wood.entries[i % wood.entries.length];
-      put(e, at((i % 20 - 9.5) * 12 + Math.sin(i * 7.1) * 3, FIRST + Math.floor(i / 20) * 12 + Math.cos(i * 3.3) * 3), e.heights[i % e.heights.length] * (0.9 + 0.2 * ((i * 0.618) % 1)));
-    }
-  } else {
-    shown.forEach((t, k) => {
-      const row = Math.floor(k / COLUMNS), inRow = Math.min(COLUMNS, shown.length - row * COLUMNS);
-      const cx = (k % COLUMNS - (inRow - 1) / 2) * PLOT.width, cz = FIRST + PLOT.depth / 2 + row * (PLOT.depth + 8);
-      // Its trees: one of each kind, then the second of each, five to a row.
-      const trees = [0, 1].flatMap((n) => t.entries.map((e) => ({ e, h: e.heights[n % e.heights.length] })))
-        .concat(t.entries.length === 1 ? t.entries[0].heights.slice(2).map((h) => ({ e: t.entries[0], h })) : []);
-      const rows = Math.ceil(trees.length / 5);
-      trees.forEach(({ e, h }, i) => {
-        const col = i % 5, r = Math.floor(i / 5);
-        put(e, at(cx + (col - 2) * 9 + Math.sin(i * 3.7) * 1.2, cz + (r - (rows - 1) / 2) * 15 + Math.cos(i * 2.9) * 1.5), h);
-      });
-      // Its square, on the ground, and its sign above the near edge.
-      const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([a, b]) => [cx + a * PLOT.halfX, cz + b * PLOT.halfZ]);
-      const edge: Vector3[] = [];
-      for (let c = 0; c < 4; c++) {
-        for (let s = 0; s < 10; s++) {
-          const f = s / 10;
-          const p = at(corners[c][0] + (corners[c + 1][0] - corners[c][0]) * f, corners[c][1] + (corners[c + 1][1] - corners[c][1]) * f);
-          edge.push(ground(p).add(new Vector3(0, 0.25, 0)));
-        }
+  const signs: Mesh[] = [];
+  const tint = LEAVES[season];
+  for (const [k, t] of shown.entries()) {
+    const trees: [Vector3, number][] = [];
+    if (only) { // a wood: 20 by 20, 12 m apart, beyond the runway
+      for (let i = 0; i < 400; i++) {
+        const p = at((i % 20 - 9.5) * 12 + Math.sin(i * 7.1) * 3, 40 + Math.floor(i / 20) * 12 + Math.cos(i * 3.3) * 3);
+        trees.push([p, 9 + (i * 37 % 7)]);
       }
-      edge.push(edge[0]);
-      const line = MeshBuilder.CreateLines(`labSquare_${t.id}`, { points: edge }, scene);
-      line.color = new Color3(1, 0.95, 0.5);
-      lines.push(line);
-      const tris = t.entries.map((e) => e.meshes.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0));
-      const range = Math.min(...tris) === Math.max(...tris) ? `${tris[0].toLocaleString('en')}` : `${Math.min(...tris).toLocaleString('en')}-${Math.max(...tris).toLocaleString('en')}`;
-      const average = tris.reduce((a, b) => a + b, 0) / tris.length;
-      const draws = t.entries.reduce((sum, e) => sum + e.meshes.length, 0);
-      signs.push(sign(scene, ground(at(cx, cz - PLOT.halfZ - 2)).add(new Vector3(0, 15, 0)), [
+    } else { // groves: two rows, the back one between the front one's groves
+      const row = k < 5 ? 0 : 1, place = row ? k - 5 - 1.5 : k - 2;
+      for (const [a, b, h] of GROVE) trees.push([at(place * 28 + a, 30 + row * 28 + b), h]);
+    }
+    const matrices = new Float32Array(16 * trees.length), tints = new Float32Array(4 * trees.length);
+    const m = new Matrix(), turn = new Quaternion();
+    trees.forEach(([p, h], i) => {
+      p.y = heightAt(map, p.x, p.z);
+      Quaternion.RotationYawPitchRollToRef(i * 2.4, 0, 0, turn);
+      const wide = 0.9 + 0.2 * Math.sin(i * 5.7);
+      Matrix.ComposeToRef(new Vector3(h * wide, h, h * wide), turn, p, m);
+      m.copyToArray(matrices, 16 * i);
+      const shade = 0.88 + 0.24 * ((i * 0.618) % 1);
+      tints.set([tint[0] * shade, tint[1] * shade, tint[2] * shade, 1], 4 * i);
+    });
+    for (const mesh of t.meshes) {
+      mesh.thinInstanceSetBuffer('matrix', matrices, 16, true);
+      if (mesh.name === 'labOldCrown') mesh.thinInstanceSetBuffer('color', tints, 4, true);
+      else mesh.thinInstanceSetBuffer('tint', tints, 4, true);
+      mesh.alwaysSelectAsActiveMesh = true; // thin instances far from the source's box
+      mesh.receiveShadows = false; // as the oak's models (vegetation.ts)
+    }
+    const triangles = t.meshes.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0);
+    if (!only) { // low, in front of the grove
+      signs.push(sign(scene, trees[0][0].subtract(away.scale(8)).add(new Vector3(0, 1.4, 0)), [
         t.title,
         t.note,
-        `${t.entries.map((e) => e.id).join(' / ')}`,
-        `${range} triangles a tree, ${draws} draws | ${NEAR_TREES} trees: ${(average * NEAR_TREES / 1e6).toFixed(2)} M`,
+        `${triangles.toLocaleString('en')} triangles a tree, ${t.meshes.length} draw${t.meshes.length > 1 ? 's' : ''}`,
+        `${NEAR_TREES} trees: ${(triangles * NEAR_TREES / 1e6).toFixed(2)} M triangles`,
       ]));
-    });
-  }
-
-  const matrices = new Matrix(), turn = new Quaternion();
-  let n = 0;
-  for (const t of shown) {
-    for (const e of t.entries) {
-      const trees = planted.get(e) ?? [];
-      const m = new Float32Array(16 * trees.length), tints = new Float32Array(4 * trees.length);
-      trees.forEach(({ p, h }, i) => {
-        Quaternion.RotationYawPitchRollToRef(++n * 2.4, 0, 0, turn);
-        const wide = 0.9 + 0.2 * Math.sin(n * 5.7);
-        Matrix.ComposeToRef(new Vector3(h * wide, h, h * wide), turn, p, matrices);
-        matrices.copyToArray(m, 16 * i);
-        const shade = 0.88 + 0.24 * ((n * 0.618) % 1);
-        tints.set([tint[0] * e.tint[0] * shade, tint[1] * e.tint[1] * shade, tint[2] * e.tint[2] * shade, 1], 4 * i);
-      });
-      for (const mesh of e.meshes) {
-        mesh.thinInstanceSetBuffer('matrix', m, 16, true);
-        mesh.thinInstanceSetBuffer(/^labOld(Crown|Cone)/.test(mesh.name) ? 'color' : 'tint', tints, 4, true);
-        mesh.alwaysSelectAsActiveMesh = true; // thin instances far from the source's box
-        mesh.receiveShadows = false; // as the oak's models (vegetation.ts)
-      }
     }
   }
-  const casters = shown.flatMap((t) => t.entries.flatMap((e) => e.meshes));
-
-  const middle = at(0, FIRST + PLOT.depth / 2 + (Math.ceil(shown.length / COLUMNS) - 1) * (PLOT.depth + 8) / 2);
-  const stopView = wood ? () => {} : orbitView(scene, ground(middle).add(new Vector3(0, 4, 0)), look.negate(), 130);
-  // Signs grow with their distance from the main camera (not the radio's), after the orbit moved it.
-  const sizeSigns = scene.onBeforeCameraRenderObservable.add((camera) => {
-    if (camera.name !== 'camera') return;
-    const eye = (camera as unknown as { position: Vector3 }).position;
-    for (const s of signs) s.scaling.setAll(Math.max(0.2, Vector3.Distance(eye, s.position) / SIGN_AT));
-  });
+  const casters = shown.flatMap((t) => t.meshes);
+  const stopView = orbitView(scene, at(0, 44).add(new Vector3(0, 5, 0)), look.negate());
   debugLog('tree lab:', shown.map((t) => t.id).join(' '));
   return {
     casters,
     dispose() {
-      scene.onBeforeCameraRenderObservable.remove(sizeSigns);
       stopView();
-      for (const mesh of [...casters, ...signs, ...lines]) mesh.dispose(false, true);
+      for (const mesh of [...casters, ...signs]) mesh.dispose(false, true);
     },
   };
 }
