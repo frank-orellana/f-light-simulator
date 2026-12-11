@@ -29,8 +29,15 @@ const KEYS: Record<ControlName, [KeyAction, KeyAction]> = {
   pitch: ['noseUp', 'noseDown'],
 };
 
+const speedReached = computed(() =>
+  props.snapshot.phase === 'running'
+  && props.snapshot.speedState === 'ok'
+  && props.snapshot.controlHint?.control === 'throttle'
+  && props.snapshot.controlHint.direction > 0);
+
 /** Compact, controller-aware visual action cue (respects stick mode, keys, or controller type). */
 const inputCue = computed(() => {
+  if (speedReached.value) return t.training.speedGood;
   const h = props.snapshot.controlHint;
   if (!h || props.snapshot.phase !== 'running') return '';
   const c = h.control;
@@ -116,7 +123,7 @@ const failText = computed(() => {
     </p>
     <p v-else class="prompt">{{ stepCopy?.prompt ?? snapshot.promptKey }}</p>
 
-    <div v-if="inputCue" class="cue-pill">{{ inputCue }}</div>
+    <div v-if="inputCue" class="cue-pill" :class="{ ok: speedReached }">{{ inputCue }}</div>
 
     <p v-if="snapshot.phase === 'running' && snapshot.hintKey && stepCopy?.hint" class="hint-line">
       {{ stepCopy.hint }}
@@ -201,6 +208,11 @@ const failText = computed(() => {
   color: #ffc580;
   font-size: 13px;
   font-weight: 600;
+}
+.cue-pill.ok {
+  border-color: #5ee07e88;
+  background: #5ee07e22;
+  color: #8beea4;
 }
 .hint-line {
   margin: 4px 0 0;

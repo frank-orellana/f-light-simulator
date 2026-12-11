@@ -349,7 +349,9 @@ export const en = {
       vortexRing: 'Vortex ring: move forward gently',
       lowG: 'Low G: ease cyclic smoothly',
       stall: 'Stall warning: lower the nose or add power',
+      tooFast: 'Slow down — ease off the throttle',
     },
+    speedGood: 'Good speed — hold steady',
     restartingIn: (seconds: number) => `Restarting step in ${seconds}…`,
     fails: {
       crashed: 'Crashed.',

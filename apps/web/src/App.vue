@@ -725,7 +725,8 @@ onErrorCaptured((_err, instance) => {
   />
 
   <OnScreenSticks
-    v-if="showSticks" :mode="profile.stickMode" :touchable="touchable" :hint="trainingStickHint"
+    v-if="showSticks" :mode="profile.stickMode" :touchable="touchable"
+    :hint="trainingStickHint" :speed-state="trainingSnapshot?.speedState ?? null"
     @move="(side, x, y) => (touch.sticks[side] = { x, y })"
   />
 </template>

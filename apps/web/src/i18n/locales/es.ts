@@ -350,7 +350,9 @@ export const es: Messages = {
       vortexRing: 'Anillo de vórtice: avanza suavemente',
       lowG: 'Bajo G: suaviza el cíclico',
       stall: 'Aviso de pérdida: baja el morro o añade potencia',
+      tooFast: 'Más despacio — reduce el acelerador',
     },
+    speedGood: 'Buena velocidad — mantén el ritmo',
     restartingIn: (seconds: number) => `Reiniciando paso en ${seconds}…`,
     fails: {
       crashed: 'Choque.',

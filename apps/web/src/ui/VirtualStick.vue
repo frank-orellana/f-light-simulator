@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { toStick, type ControlName, type StickAxes } from '@f-light/core/input';
 import type { KeyAction } from '@f-light/core/keys';
-import type { ControlHint } from '@f-light/core/training';
+import type { ControlHint, SpeedState } from '@f-light/core/training';
 import { t } from '../i18n';
 import { keyHints, keyLabel } from './keyHints';
 import { controls } from './live';
@@ -12,18 +12,27 @@ import { controls } from './live';
  * touch combined), or the finger while touched. touchable: false shows without taking input,
  * e.g. while a controller is in use. Elevator back (nose up) shows the stick pulled down.
  */
-const props = defineProps<{ axes: StickAxes; touchable: boolean; hint?: ControlHint | null }>();
+const props = defineProps<{
+  axes: StickAxes; touchable: boolean; hint?: ControlHint | null; speedState?: SpeedState | null;
+}>();
 const emit = defineEmits<{ move: [x: number, y: number] }>();
 
 type GuideDir = 'left' | 'right' | 'up' | 'down' | 'horizontal' | 'vertical';
 
+const throttleSpeed = computed<SpeedState | null>(() =>
+  props.axes.y === 'throttle' ? (props.speedState ?? null) : null);
+
 const guideDir = computed<GuideDir | null>(() => {
+  // If this is the throttle stick and the tutorial says we are going too fast, point down.
+  if (throttleSpeed.value === 'high') return 'down';
   const h = props.hint;
   if (!h) return null;
   if (h.control === props.axes.x) {
     return h.direction === 0 ? 'horizontal' : h.direction > 0 ? 'right' : 'left';
   }
   if (h.control === props.axes.y) {
+    // When target taxi speed is already reached, hide the "throttle up" arrow so the pilot holds steady.
+    if (h.control === 'throttle' && h.direction > 0 && throttleSpeed.value === 'ok') return null;
     // Pitch positive (nose up / pull back) moves the stick DOWN; throttle positive moves it UP.
     const stickSign = props.axes.y === 'pitch' ? -h.direction : h.direction;
     return stickSign === 0 ? 'vertical' : stickSign > 0 ? 'up' : 'down';
@@ -83,7 +92,14 @@ function up(e: PointerEvent) {
 <template>
   <div class="wrap" :class="{ keyed: keyHints }">
     <div
-      class="stick" :class="{ touchable, guided: !!guideDir }" role="group"
+      class="stick"
+      :class="{
+        touchable,
+        guided: !!guideDir && throttleSpeed !== 'high',
+        speedOk: throttleSpeed === 'ok',
+        speedHigh: throttleSpeed === 'high',
+      }"
+      role="group"
       :aria-label="`${t.controls[axes.y]} / ${t.controls[axes.x]}`"
       @pointerdown.prevent="down" @pointermove="track" @pointerup="up" @pointercancel="up"
     >
@@ -133,6 +149,18 @@ function up(e: PointerEvent) {
   border-color: #ff9a2e;
   box-shadow: 0 0 0 2px #ff9a2e44, 0 0 18px #ff9a2e55;
 }
+.stick.speedOk {
+  border-color: #5ee07e;
+  background: #14362288;
+  box-shadow: 0 0 0 2px #5ee07e44, 0 0 18px #5ee07e55;
+}
+.stick.speedHigh {
+  border-color: #ff5c5c;
+  background: #3a141488;
+  box-shadow: 0 0 0 2px #ff5c5c44, 0 0 18px #ff5c5c55;
+}
+.stick.speedHigh .guide { stroke: #ff7a7a; }
+.stick.speedHigh .guide .ghost { fill: #ff5c5c99; }
 .guide {
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
   fill: none; stroke: #ffaa44; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round;
