@@ -65,10 +65,10 @@ def leaf_cell(rng, w, h):
         inside = (u > 0) & (u < 1) & (np.abs(v) < half)
         if not inside.any():
             continue
-        bright = rng.uniform(0.72, 1.0)
+        bright = rng.uniform(0.86, 1.0)
         tone = np.array([rng.uniform(0.9, 1.0), 1.0, rng.uniform(0.78, 0.9)], np.float32) * bright
-        shade = 1 - 0.25 * (np.abs(v) / np.maximum(half, 1e-3)) ** 2   # darker at the edges
-        shade = np.where(np.abs(v) < 0.012, 0.8, shade)                 # the midrib
+        shade = 1 - 0.15 * (np.abs(v) / np.maximum(half, 1e-3)) ** 2   # darker at the edges
+        shade = np.where(np.abs(v) < 0.012, 0.85, shade)                # the midrib
         block = img[lo_y:hi_y, lo_x:hi_x]
         for k in range(3):
             block[..., k] = np.where(inside, tone[k] * shade, block[..., k])
