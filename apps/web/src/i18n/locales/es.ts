@@ -391,6 +391,9 @@ export const es: Messages = {
       stopBox: 'Recuadro final',
       takeoff: 'Despegue',
       levelOut: 'Vuelo nivelado',
+      pursuit: 'Persecución',
+      hover: 'Estacionario',
+      turns: 'Giros',
       step: 'Objetivo',
     },
     retryStep: 'Reiniciar paso',
@@ -495,8 +498,8 @@ export const es: Messages = {
         hint: 'Al volar hacia ti se invierten izquierda y derecha — corrige hacia el ala más baja.',
       },
       'rcPlaneTurns.completeOval': {
-        prompt: 'Completa el giro por la puerta final sobre la pista.',
-        hint: 'Nivela en rumbo de pista apuntando al aro naranja.',
+        prompt: 'Sigue la esfera luminosa alrededor del óvalo.',
+        hint: 'Mantén un gas constante y alabea suave siguiendo la estela azul.',
       },
       'rcPlaneLanding.approachGates': {
         prompt: 'Reduce gas y desciende por las dos puertas de aproximación.',
@@ -505,6 +508,186 @@ export const es: Messages = {
       'rcPlaneLanding.touchdown': {
         prompt: 'Corta gas, recoge suave y detente sobre la pista.',
         hint: 'Tira ligeramente del elevador justo sobre el asfalto para posar suave.',
+      },
+      'fpvHover.lowHover': {
+        prompt: 'Da un poco de gas y mantén estacionario en el aro bajo.',
+        hint: 'Sube suavemente dentro del cilindro luminoso y aguanta 2,5 s.',
+      },
+      'fpvHover.highHover': {
+        prompt: 'Sube al aro superior y mantén el estacionario.',
+        hint: 'Añade algo más de gas hasta estabilizarte entre 4 m y 8 m.',
+      },
+      'fpvHover.yawSpot': {
+        prompt: 'Gira 180° en el sitio para observar el aeródromo.',
+        hint: 'Usa guiñada suave mientras mantienes constante la altura.',
+      },
+      'fpvForward.pitchForward': {
+        prompt: 'Inclina suave el morro y cruza la primera puerta.',
+        hint: 'Empuja un poco el cabeceo hacia delante y ajusta el gas para no perder altura.',
+      },
+      'fpvForward.slalom': {
+        prompt: 'Coordina alabeo y guiñada por las tres puertas de slalom.',
+        hint: 'Combina pequeños toques de alabeo y guiñada al mismo lado para girar plano.',
+      },
+      'fpvForward.orbChase': {
+        prompt: 'Sigue la esfera luminosa suavemente por el recorrido.',
+        hint: 'Iguala el ritmo de la esfera siguiendo la estela azul hasta llenar el anillo.',
+      },
+      'fpvAcro.holdLevel': {
+        prompt: 'Mantén el vuelo nivelado a mano sin autonivelado.',
+        hint: 'En Acro, centra el stick al nivelar: el dron mantendrá su ángulo.',
+      },
+      'fpvAcro.bankTurn': {
+        prompt: 'Alabea 90° a la izquierda y nivela de nuevo a mano.',
+        hint: 'Alabea a la izquierda, centra y luego alabea a la derecha para nivelar.',
+      },
+      'fpvAcro.airGates': {
+        prompt: 'Cruza limpiamente las tres puertas aéreas en Acro.',
+        hint: 'Haz movimientos pequeños y anticipa el siguiente aro naranja.',
+      },
+      'fpvLanding.approach': {
+        prompt: 'Reduce gas y desciende por ambas puertas de aproximación.',
+        hint: 'Tira ligeramente atrás para frenar mientras bajas hacia la plataforma.',
+      },
+      'fpvLanding.touchdown': {
+        prompt: 'Pósate suave en la zona y corta el gas a cero.',
+        hint: 'Frena sobre el círculo luminoso, baja despacio y lleva el gas al mínimo.',
+      },
+      'realPlaneCockpit.checkYoke': {
+        prompt: 'Comprueba alabeo, cabeceo y pedales antes de rodar.',
+        hint: 'Mueve alabeo, cabeceo y timón y observa los mandos de la cabina.',
+      },
+      'realPlaneCockpit.taxiRunway': {
+        prompt: 'Da un poco de gas y rueda por ambas puertas de pista.',
+        hint: 'Sigue las cajas centrales y corrige con toques suaves de timón.',
+      },
+      'realPlaneCockpit.holdShort': {
+        prompt: 'Reduce a ralentí y frena dentro del punto de espera.',
+        hint: 'Baja el acelerador a cero: el freno te detendrá dentro del recuadro.',
+      },
+      'realPlaneTakeoff.fullPower': {
+        prompt: 'Aplica potencia máxima y mantén el eje por la puerta.',
+        hint: 'Lleva el gas a fondo y compensa el desvío con timón derecho.',
+      },
+      'realPlaneTakeoff.rotate': {
+        prompt: 'Tira suavemente de los cuernos para despegar.',
+        hint: 'Cuando ganes velocidad, levanta el morro con suavidad sin entrar en pérdida.',
+      },
+      'realPlaneTakeoff.climbOut': {
+        prompt: 'Mantén un ascenso estable por ambas puertas de salida.',
+        hint: 'Conserva potencia máxima y vigila la velocidad para evitar la pérdida.',
+      },
+      'realPlaneCircuit.crosswind': {
+        prompt: 'Gira a la izquierda a viento cruzado por la puerta.',
+        hint: 'Haz un giro suave de 90° a la izquierda manteniendo la altura del circuito.',
+      },
+      'realPlaneCircuit.downwind': {
+        prompt: 'Gira a viento en cola y cruza ambas puertas.',
+        hint: 'Ajusta el gas a crucero y vuela paralelo a la pista a altura constante.',
+      },
+      'realPlaneCircuit.baseFinal': {
+        prompt: 'Gira a base y final alineándote con la pista principal.',
+        hint: 'Reduce potencia poco a poco al girar a la izquierda por ambos aros.',
+      },
+      'realPlaneLanding.setFlaps': {
+        prompt: 'Despliega flaps o baja de 35 m/s para final.',
+        hint: 'Usa el mando de flaps (tecla F) y reduce ligeramente el acelerador.',
+      },
+      'realPlaneLanding.glideslope': {
+        prompt: 'Sigue la senda por las tres puertas de aproximación.',
+        hint: 'Regula el descenso con el gas y la velocidad con el cabeceo.',
+      },
+      'realPlaneLanding.touchdown': {
+        prompt: 'Recoge suave sobre la pista y frena hasta detenerte.',
+        hint: 'Corta gas sobre el umbral, sube un poco el morro y mantente centrado.',
+      },
+      'rcHeliHover.liftHover': {
+        prompt: 'Sube colectivo suave hasta un estacionario bajo de cola.',
+        hint: 'Añade potencia despacio hasta elevar los patines dentro del cilindro.',
+      },
+      'rcHeliHover.steadyHover': {
+        prompt: 'Mantén un estacionario firme de cola dentro del cilindro.',
+        hint: 'Haz correcciones mínimas de cíclico y mantén la cola hacia ti.',
+      },
+      'rcHeliHover.setDown': {
+        prompt: 'Baja el colectivo despacio y posa dentro de la zona.',
+        hint: 'Desciende suave sobre el círculo y baja el colectivo al apoyar patines.',
+      },
+      'rcHeliOrientation.tailIn': {
+        prompt: 'Mantén un estacionario firme de cola sobre la zona.',
+        hint: 'Conserva la cola apuntando hacia ti con toques suaves de cíclico.',
+      },
+      'rcHeliOrientation.sideLeft': {
+        prompt: 'Gira 90° a la izquierda (lateral) y aguanta en el aro.',
+        hint: 'Apunta el morro hacia tu izquierda y mantén la posición 3 s.',
+      },
+      'rcHeliOrientation.sideRight': {
+        prompt: 'Gira a 90° a la derecha (lateral) y mantente firme.',
+        hint: 'Rota despacio hasta apuntar el morro a tu derecha y estabiliza.',
+      },
+      'rcHeliOrientation.noseIn': {
+        prompt: 'Gira el morro hacia ti y aguanta dentro del cilindro.',
+        hint: 'Recuerda que izquierda y derecha se invierten cuando el morro te mira.',
+      },
+      'rcHeliForward.depart': {
+        prompt: 'Inclina suave el morro adelante y cruza la puerta.',
+        hint: 'Empuja el cíclico con tacto y añade un poco de colectivo al acelerar.',
+      },
+      'rcHeliForward.ovalOrb': {
+        prompt: 'Sigue la esfera luminosa suavemente por el óvalo.',
+        hint: 'Inclina con suavidad siguiendo la estela azul y conserva la altura.',
+      },
+      'rcHeliForward.returnHover': {
+        prompt: 'Frena sobre la zona y estabiliza en estacionario.',
+        hint: 'Tira suave del cíclico atrás para frenar y aguanta dentro del cilindro.',
+      },
+      'rcHeliLanding.hoverTaxi': {
+        prompt: 'Desplázate en estacionario hasta la zona de aterrizaje.',
+        hint: 'Avanza despacio hacia el cilindro luminoso sin apresurarte.',
+      },
+      'rcHeliLanding.descend': {
+        prompt: 'Desciende estable dentro del cilindro hacia la zona.',
+        hint: 'Baja el colectivo poco a poco para evitar una caída rápida.',
+      },
+      'rcHeliLanding.touchdown': {
+        prompt: 'Apoya los patines suavemente dentro del círculo.',
+        hint: 'Mantén nivelado y reduce el colectivo con tacto al tocar suelo.',
+      },
+      'realHeliHover.liftHover': {
+        prompt: 'Sube el colectivo con suavidad a estacionario bajo.',
+        hint: 'Acompaña con pedales suaves para mantener el rumbo al despegar.',
+      },
+      'realHeliHover.holdHover': {
+        prompt: 'Mantén un estacionario estable sobre la plataforma.',
+        hint: 'Conserva las RPM del rotor en verde con ajustes suaves de cíclico y pedales.',
+      },
+      'realHeliHover.pedalTurn': {
+        prompt: 'Haz un giro de pedales de 90° a la derecha en estacionario.',
+        hint: 'Aplica pedal derecho suave sin salirte de la plataforma.',
+      },
+      'realHeliTransition.hoverCheck': {
+        prompt: 'Despega a un estacionario estable sobre la plataforma.',
+        hint: 'Estabiliza entre 2 y 4 m antes de iniciar el avance.',
+      },
+      'realHeliTransition.climbGates': {
+        prompt: 'Inclina suave el cíclico y asciende por ambas puertas.',
+        hint: 'Acelera limpio al vuelo traslacional vigilando las RPM del rotor.',
+      },
+      'realHeliTransition.cruise': {
+        prompt: 'Mantén velocidad de crucero y altura estables 3 s.',
+        hint: 'Conserva más de 18 m/s entre 30 m y 85 m sobre el terreno.',
+      },
+      'realHeliApproach.glidepath': {
+        prompt: 'Sigue la senda por las tres puertas de aproximación.',
+        hint: 'Baja el colectivo con tacto manteniendo avance para evitar anillo de vórtice.',
+      },
+      'realHeliApproach.flareHover': {
+        prompt: 'Recoge suave para frenar a estacionario sobre la plataforma.',
+        hint: 'Tira atrás del cíclico poco a poco al entrar en el cilindro.',
+      },
+      'realHeliApproach.touchdown': {
+        prompt: 'Baja el colectivo suave para posar en la plataforma.',
+        hint: 'Desciende vertical dentro del círculo y baja el colectivo al apoyar.',
       },
     },
   },

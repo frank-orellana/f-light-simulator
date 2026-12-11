@@ -392,6 +392,9 @@ export const en = {
       stopBox: 'Final stop box',
       takeoff: 'Takeoff',
       levelOut: 'Level flight',
+      pursuit: 'Orb pursuit',
+      hover: 'Hover',
+      turns: 'Turns',
       step: 'Objective',
     },
     retryStep: 'Restart step',
@@ -496,8 +499,8 @@ export const en = {
         hint: 'Flying toward yourself reverses left and right — nudge toward the lower wing to level.',
       },
       'rcPlaneTurns.completeOval': {
-        prompt: 'Finish the turn through the final gate over the strip.',
-        hint: 'Roll smoothly onto runway heading and aim for the orange ring.',
+        prompt: 'Follow the glowing orb around the oval.',
+        hint: 'Keep steady throttle and bank smoothly along the blue path ribbon.',
       },
       'rcPlaneLanding.approachGates': {
         prompt: 'Ease off throttle and descend through both approach gates.',
@@ -506,6 +509,186 @@ export const en = {
       'rcPlaneLanding.touchdown': {
         prompt: 'Cut throttle, flare gently and roll to a stop on the strip.',
         hint: 'Pull a little back elevator just above the asphalt to touch down softly.',
+      },
+      'fpvHover.lowHover': {
+        prompt: 'Add gentle throttle and hover inside the low ring.',
+        hint: 'Rise smoothly into the glowing cylinder and hold steady for 2.5 s.',
+      },
+      'fpvHover.highHover': {
+        prompt: 'Climb into the higher hover ring and hold steady.',
+        hint: 'Add a touch more throttle until you settle between 4 m and 8 m.',
+      },
+      'fpvHover.yawSpot': {
+        prompt: 'Yaw slowly 180° in place to scan the airfield.',
+        hint: 'Use gentle yaw inputs while keeping your height steady.',
+      },
+      'fpvForward.pitchForward': {
+        prompt: 'Pitch nose down gently and fly through the first gate.',
+        hint: 'Tilt forward a little and add just enough throttle to stay level.',
+      },
+      'fpvForward.slalom': {
+        prompt: 'Coordinate roll and yaw through the three slalom gates.',
+        hint: 'Mix small roll and yaw inputs in the same direction for flat turns.',
+      },
+      'fpvForward.orbChase': {
+        prompt: 'Follow the glowing orb smoothly around the course.',
+        hint: 'Match the orb’s pace along the blue ribbon to fill the ring.',
+      },
+      'fpvAcro.holdLevel': {
+        prompt: 'Hold level flight manually without self-levelling.',
+        hint: 'In Acro, centre the stick once level — the quad holds its angle.',
+      },
+      'fpvAcro.bankTurn': {
+        prompt: 'Bank left 90°, then counter-roll back to level.',
+        hint: 'Roll left to start the turn, centre, then roll right to level the wings.',
+      },
+      'fpvAcro.airGates': {
+        prompt: 'Fly smoothly through all three sky gates in Acro.',
+        hint: 'Keep small stick inputs and look ahead to the next orange ring.',
+      },
+      'fpvLanding.approach': {
+        prompt: 'Ease throttle and descend through both approach gates.',
+        hint: 'Pitch back gently to slow down while dropping toward the pad.',
+      },
+      'fpvLanding.touchdown': {
+        prompt: 'Set down softly on the pad and cut throttle to zero.',
+        hint: 'Slow over the glowing circle, ease down, and pull throttle all the way down.',
+      },
+      'realPlaneCockpit.checkYoke': {
+        prompt: 'Check yoke roll, pitch, and rudder pedals before taxi.',
+        hint: 'Move roll, then pitch, then yaw — watch the cockpit controls respond.',
+      },
+      'realPlaneCockpit.taxiRunway': {
+        prompt: 'Add gentle power and taxi through both runway gates.',
+        hint: 'Follow the centerline boxes and steer with small rudder inputs.',
+      },
+      'realPlaneCockpit.holdShort': {
+        prompt: 'Cut power to idle and brake inside the hold-short box.',
+        hint: 'Bring throttle to zero — the brakes will bring you to a stop inside the box.',
+      },
+      'realPlaneTakeoff.fullPower': {
+        prompt: 'Apply full power and hold centerline through the gate.',
+        hint: 'Push throttle full forward and use right rudder to keep straight.',
+      },
+      'realPlaneTakeoff.rotate': {
+        prompt: 'Pull back smoothly on the yoke to lift off.',
+        hint: 'Once speed builds, raise the nose gently without stalling.',
+      },
+      'realPlaneTakeoff.climbOut': {
+        prompt: 'Hold a steady climb through both departure gates.',
+        hint: 'Keep full power and watch airspeed so you stay clear of the stall warning.',
+      },
+      'realPlaneCircuit.crosswind': {
+        prompt: 'Bank left onto crosswind through the first sky gate.',
+        hint: 'Make a smooth 90° left turn while holding circuit height.',
+      },
+      'realPlaneCircuit.downwind': {
+        prompt: 'Turn left onto downwind and fly through both gates.',
+        hint: 'Ease throttle to cruise and fly parallel to the runway at steady height.',
+      },
+      'realPlaneCircuit.baseFinal': {
+        prompt: 'Turn base and final, lining up with the main runway.',
+        hint: 'Reduce power slightly as you turn left through both approach rings.',
+      },
+      'realPlaneLanding.setFlaps': {
+        prompt: 'Deploy flaps or slow below 35 m/s for final approach.',
+        hint: 'Use your flaps control (F key) and ease back throttle.',
+      },
+      'realPlaneLanding.glideslope': {
+        prompt: 'Follow the glideslope through all three approach gates.',
+        hint: 'Use throttle to control descent rate and pitch to hold approach speed.',
+      },
+      'realPlaneLanding.touchdown': {
+        prompt: 'Flare gently over the runway and brake to a stop.',
+        hint: 'Cut throttle over the threshold, lift the nose slightly, and stay centered.',
+      },
+      'rcHeliHover.liftHover': {
+        prompt: 'Raise collective smoothly into a low tail-in hover.',
+        hint: 'Add power slowly until the skids lift into the glowing cylinder.',
+      },
+      'rcHeliHover.steadyHover': {
+        prompt: 'Hold a steady tail-in hover inside the cylinder.',
+        hint: 'Make tiny cyclic corrections and keep the tail pointed toward you.',
+      },
+      'rcHeliHover.setDown': {
+        prompt: 'Lower collective smoothly and land inside the pad.',
+        hint: 'Descend slowly over the circle and lower collective once on the skids.',
+      },
+      'rcHeliOrientation.tailIn': {
+        prompt: 'Hold a steady tail-in hover over the pad.',
+        hint: 'Keep the tail facing you and stay calm on the cyclic stick.',
+      },
+      'rcHeliOrientation.sideLeft': {
+        prompt: 'Yaw 90° left (side-in) and hold steady in the ring.',
+        hint: 'Turn the nose to your left and hold position for 3 s.',
+      },
+      'rcHeliOrientation.sideRight': {
+        prompt: 'Yaw to 90° right (side-in) and hold steady.',
+        hint: 'Rotate smoothly until the nose points to your right, then hold.',
+      },
+      'rcHeliOrientation.noseIn': {
+        prompt: 'Yaw nose-in facing you and hold inside the cylinder.',
+        hint: 'Remember left and right roll reverse when the nose faces you.',
+      },
+      'rcHeliForward.depart': {
+        prompt: 'Tilt the nose forward gently and fly through the gate.',
+        hint: 'Push cyclic forward smoothly and add a little collective as you accelerate.',
+      },
+      'rcHeliForward.ovalOrb': {
+        prompt: 'Follow the glowing orb smoothly around the oval.',
+        hint: 'Bank gently along the blue ribbon and keep a steady height.',
+      },
+      'rcHeliForward.returnHover': {
+        prompt: 'Slow down over the pad and settle into a hover.',
+        hint: 'Pull cyclic back gently to bleed off speed and hold inside the cylinder.',
+      },
+      'rcHeliLanding.hoverTaxi': {
+        prompt: 'Hover-taxi smoothly across to the landing pad.',
+        hint: 'Fly slowly toward the glowing cylinder without rushing.',
+      },
+      'rcHeliLanding.descend': {
+        prompt: 'Descend steadily inside the cylinder toward the pad.',
+        hint: 'Lower collective gently so you avoid a fast vertical drop.',
+      },
+      'rcHeliLanding.touchdown': {
+        prompt: 'Set the skids down softly inside the landing circle.',
+        hint: 'Keep level and reduce collective smoothly once the skids touch.',
+      },
+      'realHeliHover.liftHover': {
+        prompt: 'Raise collective smoothly into a low hover.',
+        hint: 'Use gentle pedal inputs to hold heading as the skids leave the apron.',
+      },
+      'realHeliHover.holdHover': {
+        prompt: 'Hold a steady hover inside the apron box.',
+        hint: 'Keep rotor RPM in the green and use small cyclic and pedal corrections.',
+      },
+      'realHeliHover.pedalTurn': {
+        prompt: 'Make a smooth 90° right pedal turn in hover.',
+        hint: 'Add gentle right pedal while keeping position over the apron.',
+      },
+      'realHeliTransition.hoverCheck': {
+        prompt: 'Lift into a steady hover above the apron.',
+        hint: 'Stabilise at 2–4 m AGL before starting forward transition.',
+      },
+      'realHeliTransition.climbGates': {
+        prompt: 'Ease cyclic forward and climb through both gates.',
+        hint: 'Accelerate smoothly through translational lift and watch rotor RPM.',
+      },
+      'realHeliTransition.cruise': {
+        prompt: 'Hold steady climb/cruise speed and altitude for 3 s.',
+        hint: 'Keep airspeed above 18 m/s between 30 m and 85 m AGL.',
+      },
+      'realHeliApproach.glidepath': {
+        prompt: 'Follow the glidepath through all three approach gates.',
+        hint: 'Lower collective gently and keep forward speed to avoid vortex ring.',
+      },
+      'realHeliApproach.flareHover': {
+        prompt: 'Flare gently to slow into a hover over the apron.',
+        hint: 'Pull cyclic back smoothly to bleed off speed as you enter the cylinder.',
+      },
+      'realHeliApproach.touchdown': {
+        prompt: 'Lower collective smoothly for a soft apron touchdown.',
+        hint: 'Set down vertically inside the circle and lower collective cleanly.',
       },
     },
   },

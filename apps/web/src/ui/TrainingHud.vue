@@ -40,7 +40,7 @@ const inputCue = computed(() => {
   if (speedReached.value) return t.training.speedGood;
   const h = props.snapshot.controlHint;
   if (!h || props.snapshot.phase !== 'running') return '';
-  const c = h.control;
+  const c = h.control === 'collective' ? 'throttle' : h.control;
   if (c !== 'roll' && c !== 'pitch' && c !== 'yaw' && c !== 'throttle') return '';
 
   // Physical direction arrow (for pitch, positive nose-up is pulling the stick/yoke down/back).

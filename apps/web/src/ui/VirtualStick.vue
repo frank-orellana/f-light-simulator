@@ -41,9 +41,10 @@ const guideY = computed<GuideY | null>(() => {
   // If this is the throttle stick and the tutorial says we are going too fast, point down.
   if (throttleSpeed.value === 'high') return 'down';
   const h = props.hint;
-  if (!h || h.control !== props.axes.y) return null;
+  const control = h?.control === 'collective' ? 'throttle' : h?.control;
+  if (!h || control !== props.axes.y) return null;
   // When target taxi speed is already reached, hide the "throttle up" arrow so the pilot holds steady.
-  if (h.control === 'throttle' && h.direction > 0 && throttleSpeed.value === 'ok') return null;
+  if (control === 'throttle' && h.direction > 0 && throttleSpeed.value === 'ok') return null;
   // Pitch positive (nose up / pull back) moves the stick DOWN; throttle positive moves it UP.
   const stickSign = props.axes.y === 'pitch' ? -h.direction : h.direction;
   return stickSign === 0 ? 'vertical' : stickSign > 0 ? 'up' : 'down';
