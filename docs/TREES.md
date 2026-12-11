@@ -176,8 +176,7 @@ The oak still looked unnatural, so the same broad tree is made by several techni
 shown side by side, to judge each one's look against its cost. Developers' tool:
 `?debug=1&treelab=1` plants nine labelled groves (3 trees each) across the runway from the
 RC pilot; `&treelab=<id>` plants instead a wood of 400 of one, to compare frame rates on a
-device. Mouse: drag orbits, right-drag or Shift-drag pans, wheel zooms, double-click returns
-to the game camera. Lab trees are whole at every distance (no levels of detail), cast shadows and are
+device. Lab trees are whole at every distance (no levels of detail), cast shadows and are
 not solid. Code: `render/treeLab.ts`; models: `tools/models/treeLab.py` (`pnpm trees lab`,
 into `public/trees/lab/`, using the oak's atlas).
 
