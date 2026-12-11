@@ -11,6 +11,7 @@ import { inputLabel } from './inputLabel';
 import { raw } from './live';
 import { useStickAssign } from './useStickAssign';
 import ControlHelp from './ControlHelp.vue';
+import ControlDemo from './ControlDemo.vue';
 
 const props = defineProps<{ mapping: Mapping; axes: number; type: ControllerType }>();
 /** dead: the new dead zone, a share of travel each side of rest. bind: a new binding, or
@@ -69,9 +70,12 @@ function clear(name: ControlName) {
   <h2 class="grp">{{ t.setupScreen.flying }}</h2>
   <div v-for="name in CONTROL_NAMES" :key="name" class="row">
     <div class="what">
-      <b>{{ t.controls[name] }}</b>
-      <span v-if="mapping[name]" class="value">{{ values[name].toFixed(2) }}</span>
-      <div class="muted">{{ mapping[name] ? inputLabel(mapping[name]!, axes) : t.notOnController }}</div>
+      <ControlDemo v-if="mapping[name]" class="inline-demo" :name="name" :value="values[name]" />
+      <div>
+        <b>{{ t.controls[name] }}</b>
+        <span v-if="mapping[name]" class="value">{{ values[name].toFixed(2) }}</span>
+        <div class="muted">{{ mapping[name] ? inputLabel(mapping[name]!, axes) : t.notOnController }}</div>
+      </div>
     </div>
     <div class="acts">
       <button class="q" :aria-label="t.setupScreen.help(t.controls[name])" @click="help = name">?</button>
@@ -103,3 +107,6 @@ function clear(name: ControlName) {
 </template>
 
 <style scoped src="./setupRows.css"></style>
+<style scoped>
+@container (max-width: 420px) or (max-height: 420px) { .inline-demo { display: none; } }
+</style>

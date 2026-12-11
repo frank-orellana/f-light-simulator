@@ -145,13 +145,13 @@ function invert(name: AuxName) {
 <template>
   <template v-for="g in GROUPS" :key="g.key">
     <h2 class="grp">{{ t.setupScreen.groups[g.key] }}</h2>
-    <p v-if="g.key === 'switches'" class="muted">{{ t.auxNote }}</p>
+    <p v-if="g.key === 'switches'" class="muted full">{{ t.auxNote }}</p>
     <div v-for="name in g.names" :key="name" class="row">
-      <div class="what">
+      <div class="what"><div>
         <b>{{ t.auxControls[name] }}</b>
         <span v-if="mapping[name]" class="value">{{ shown(name) }}</span>
         <div class="muted">{{ mapping[name] ? inputLabel(mapping[name]!, axes) : t.notAssigned }}</div>
-      </div>
+      </div></div>
       <div class="acts">
         <button class="q" :aria-label="t.setupScreen.help(t.auxControls[name])" @click="help = name">?</button>
         <button v-if="!mapping[name]" :disabled="assigning === name" @click="assign(name)">{{ t.assign }}</button>

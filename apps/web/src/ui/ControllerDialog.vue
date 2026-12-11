@@ -184,8 +184,10 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
                 <span><b>{{ t.setupScreen.noSetup }}</b><br><span class="muted">{{ t.setupScreen.noSetupText }}</span></span>
                 <button class="accent" @click="guided = true">{{ t.setupScreen.startGuided }}</button>
               </div>
-              <LiveControls :mapping="mapping" :axes="axes" :type="type" @invert="invert" @dead="setDead" @bind="bindStick" />
-              <AuxControls :mapping="mapping" :axes="axes" :type="type" @bind="bindAux" />
+              <div class="list">
+                <LiveControls :mapping="mapping" :axes="axes" :type="type" @invert="invert" @dead="setDead" @bind="bindStick" />
+                <AuxControls :mapping="mapping" :axes="axes" :type="type" @bind="bindAux" />
+              </div>
             </template>
 
             <template v-else-if="tab === 'setup'">
@@ -280,6 +282,9 @@ h1 { margin: 0; font-size: 22px; line-height: 1.1; }
 .tabs button { flex: 1; font-weight: 600; }
 .tabs .on { background: #eef3f7; color: #0d141c; }
 .scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 12px 12px; }
+/* The controls list: two columns on wide screens, so it fits without scrolling. */
+.list { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 20px; align-content: start; }
+@container (min-width: 1100px) { .list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .note { margin: 0 0 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid #2c3d4e; background: #17222e; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .note > span { flex: 1 1 200px; }
 .field { display: grid; gap: 4px; margin-top: 10px; }

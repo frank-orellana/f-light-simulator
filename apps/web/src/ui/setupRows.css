@@ -1,7 +1,10 @@
 /* Rows of the controls list in controller setup (LiveControls, AuxControls). */
+/* In a two-column list, headings and notes span both columns. */
+.grp, .full { grid-column: 1 / -1; }
+.full { margin: 0; }
 .grp { margin: 12px 0 0; font-size: 16px; color: #6fd0ff; }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #223140; }
-.what { min-width: 0; }
+.what { min-width: 0; display: flex; gap: 10px; align-items: center; }
 .value { margin-left: 6px; color: #3ecf8e; font-variant-numeric: tabular-nums; }
 .muted { color: #a9bac9; font-size: 12px; }
 .acts { display: flex; gap: 6px; justify-content: flex-end; }
