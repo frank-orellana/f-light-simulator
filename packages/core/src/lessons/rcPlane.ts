@@ -1,0 +1,197 @@
+// RC airplane training track (Cadet 140 / Kestrel 160) on the RC strip anchor.
+import type { LessonDefinition } from '../training.ts';
+
+export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
+  {
+    id: 'rc-plane-controls',
+    track: 'rcPlane',
+    recommendedView: 'ground',
+    spawn: { anchor: 'rcStrip' },
+    steps: [
+      {
+        id: 'check-sticks',
+        promptKey: 'rcPlaneControls.checkSticks',
+        controlHint: { control: 'roll', direction: 1 },
+        hintAfter: 10,
+        goal: {
+          kind: 'all',
+          sequential: true,
+          goals: [
+            { kind: 'control', control: 'roll', absMin: 0.45 },
+            { kind: 'control', control: 'pitch', absMin: 0.45 },
+            { kind: 'control', control: 'yaw', absMin: 0.45 },
+          ],
+        },
+      },
+      {
+        id: 'taxi-gates',
+        promptKey: 'rcPlaneControls.taxiGates',
+        controlHint: { control: 'throttle', direction: 1 },
+        hintAfter: 15,
+        markers: [
+          {
+            kind: 'path',
+            points: [[0, 0, 5], [0, 0, 20], [0, 0, 35], [0, 0, 50], [0, 0, 65]],
+          },
+        ],
+        goal: {
+          kind: 'gateSequence',
+          gates: [
+            { at: [0, 1.8, 25], radius: 6 },
+            { at: [0, 1.8, 65], radius: 6 },
+          ],
+        },
+      },
+      {
+        id: 'stop-in-box',
+        promptKey: 'rcPlaneControls.stopInBox',
+        controlHint: { control: 'throttle', direction: -1 },
+        hintAfter: 12,
+        goal: {
+          kind: 'zone',
+          zone: { center: [0, 0, 98], shape: 'rect', size: [12, 0, 34] },
+          onGround: true,
+          maxSpeed: 1.5,
+          holdSeconds: 0.8,
+        },
+      },
+    ],
+  },
+  {
+    id: 'rc-plane-takeoff',
+    track: 'rcPlane',
+    recommendedView: 'ground',
+    spawn: { anchor: 'rcStrip' },
+    steps: [
+      {
+        id: 'roll-out',
+        promptKey: 'rcPlaneTakeoff.rollOut',
+        controlHint: { control: 'throttle', direction: 1 },
+        hintAfter: 10,
+        goal: {
+          kind: 'gateSequence',
+          gates: [{ at: [0, 2, 30], radius: 7 }],
+        },
+      },
+      {
+        id: 'liftoff',
+        promptKey: 'rcPlaneTakeoff.liftoff',
+        controlHint: { control: 'pitch', direction: 1 },
+        hintAfter: 10,
+        goal: { kind: 'takeoff', minAgl: 2.5 },
+      },
+      {
+        id: 'climb-gates',
+        promptKey: 'rcPlaneTakeoff.climbGates',
+        controlHint: { control: 'pitch', direction: 1 },
+        hintAfter: 18,
+        checkpoint: { anchor: 'rcStrip', offset: [0, 10, 55], speed: 14 },
+        goal: {
+          kind: 'gateSequence',
+          gates: [
+            { at: [0, 14, 100], radius: 11 },
+            { at: [0, 28, 180], radius: 13 },
+          ],
+        },
+      },
+      {
+        id: 'level-out',
+        promptKey: 'rcPlaneTakeoff.levelOut',
+        controlHint: { control: 'pitch', direction: 0 },
+        hintAfter: 15,
+        checkpoint: { anchor: 'rcStrip', offset: [0, 30, 180], speed: 14 },
+        goal: { kind: 'altitude', minAgl: 20, maxAgl: 55, holdSeconds: 3 },
+      },
+    ],
+  },
+  {
+    id: 'rc-plane-turns',
+    track: 'rcPlane',
+    recommendedView: 'ground',
+    spawn: { anchor: 'rcStrip', offset: [0, 30, 0], speed: 14 },
+    steps: [
+      {
+        id: 'turn-away',
+        promptKey: 'rcPlaneTurns.turnAway',
+        controlHint: { control: 'roll', direction: -1 },
+        hintAfter: 20,
+        checkpoint: { anchor: 'rcStrip', offset: [0, 30, 0], speed: 14 },
+        goal: {
+          kind: 'gateSequence',
+          gates: [
+            { at: [0, 30, 70], headingOffset: 0, radius: 15 },
+            { at: [-50, 30, 120], headingOffset: -Math.PI / 2, radius: 17 },
+          ],
+        },
+      },
+      {
+        id: 'fly-back',
+        promptKey: 'rcPlaneTurns.flyBack',
+        controlHint: { control: 'roll', direction: -1 },
+        hintAfter: 22,
+        checkpoint: { anchor: 'rcStrip', offset: [-70, 30, 110], headingOffset: -Math.PI * 0.75, speed: 14 },
+        goal: {
+          kind: 'gateSequence',
+          gates: [
+            { at: [-90, 30, 40], headingOffset: Math.PI, radius: 17 },
+            { at: [-65, 30, -35], headingOffset: Math.PI * 0.75, radius: 17 },
+          ],
+        },
+      },
+      {
+        id: 'complete-oval',
+        promptKey: 'rcPlaneTurns.completeOval',
+        controlHint: { control: 'roll', direction: -1 },
+        hintAfter: 20,
+        checkpoint: { anchor: 'rcStrip', offset: [-45, 30, -65], headingOffset: Math.PI / 2, speed: 14 },
+        goal: {
+          kind: 'gateSequence',
+          gates: [{ at: [0, 30, -35], headingOffset: 0, radius: 17 }],
+        },
+      },
+    ],
+  },
+  {
+    id: 'rc-plane-landing',
+    track: 'rcPlane',
+    recommendedView: 'ground',
+    spawn: { anchor: 'rcStrip', offset: [0, 22, -110], speed: 13 },
+    steps: [
+      {
+        id: 'approach-gates',
+        promptKey: 'rcPlaneLanding.approachGates',
+        controlHint: { control: 'throttle', direction: -1 },
+        hintAfter: 18,
+        checkpoint: { anchor: 'rcStrip', offset: [0, 22, -110], speed: 13 },
+        markers: [
+          {
+            kind: 'path',
+            points: [[0, 16, -85], [0, 12, -60], [0, 8, -35], [0, 4, -10]],
+          },
+        ],
+        goal: {
+          kind: 'gateSequence',
+          gates: [
+            { at: [0, 14, -65], radius: 11 },
+            { at: [0, 6, -20], radius: 10 },
+          ],
+        },
+      },
+      {
+        id: 'touchdown',
+        promptKey: 'rcPlaneLanding.touchdown',
+        controlHint: { control: 'pitch', direction: 1 },
+        hintAfter: 18,
+        checkpoint: { anchor: 'rcStrip', offset: [0, 10, -45], speed: 12 },
+        goal: {
+          kind: 'landing',
+          zone: { center: [0, 0, 55], shape: 'rect', size: [14, 0, 145] },
+          maxSinkRate: 4,
+          stopSpeed: 2,
+          maxThrottle: 0.2,
+          holdSeconds: 0.6,
+        },
+      },
+    ],
+  },
+];
