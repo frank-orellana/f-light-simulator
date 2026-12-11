@@ -15,7 +15,6 @@ from mathutils.kdtree import KDTree
 
 args = sys.argv[sys.argv.index('--') + 1:]
 OUT, ATLAS = args[0], args[1]
-PREVIEWS = args[2] if len(args) > 2 else None
 
 BARK_U = 0.875
 INSET = 0.01
@@ -33,29 +32,54 @@ def clamp(v, lo, hi):
 
 
 class Crown:
-    """The crown's ellipsoid: the leaves' normals point out of it, its depth gives occlusion."""
-    def __init__(self, centre, radii):
-        self.centre, self.radii = Vector(centre), Vector(radii)
+    """The crown: an ellipsoid, or a cone (spruce). The leaves' normals point out of it and its
+    depth gives occlusion."""
+    def __init__(self, centre, radii, cone=False):
+        self.centre, self.radii, self.cone = Vector(centre), Vector(radii), cone
 
     def local(self, p):
         d = p - self.centre
         return Vector((d.x / self.radii.x, d.y / self.radii.y, d.z / self.radii.z))
 
+    def height(self, p):
+        """0 at the crown's bottom, 1 at its top."""
+        return clamp((p.z - (self.centre.z - self.radii.z)) / (2 * self.radii.z), 0, 1)
+
     def normal(self, p):
+        if self.cone:
+            out = Vector((p.x - self.centre.x, p.y - self.centre.y, 0))
+            n = (out.normalized() if out.length > 1e-6 else Vector((0, 0, 0))) + Vector((0, 0, 0.45))
+            return n.normalized()
         q = self.local(p)
         n = Vector((q.x / self.radii.x, q.y / self.radii.y, q.z / self.radii.z))
         return n.normalized() if n.length > 1e-6 else Vector((0, 0, 1))
 
     def occlusion(self, p):
         """1 open, lower shaded: by depth in the crown, darker low in it and under it."""
-        depth = min(1.0, self.local(p).length)
+        if self.cone:
+            q = self.local(p)
+            depth = min(1.0, math.hypot(q.x, q.y) / max(1 - self.height(p), 0.15))
+        else:
+            depth = min(1.0, self.local(p).length)
         bottom = self.centre.z - self.radii.z
         if p.z < bottom:   # under the crown: the trunk in its shade
             return 0.55 + 0.15 * clamp(1 - p.z / max(bottom, 1e-3), 0, 1)
-        up = clamp((p.z - bottom) / (2 * self.radii.z), 0, 1)
+        up = self.height(p)
         return clamp((0.5 + 0.5 * depth ** 1.5) * (0.8 + 0.2 * up), 0.4, 1.0)
 
+    def _cone(self, rng, lo, hi, floor):
+        bottom = self.centre.z - self.radii.z
+        while True:
+            t = rng.random() ** 1.3   # more of it low, where the cone is wide
+            z = bottom + t * 2 * self.radii.z
+            if z <= floor:
+                continue
+            a, r = rng.uniform(0, 2 * math.pi), (1 - t) * rng.uniform(lo, hi)
+            return Vector((self.centre.x + math.cos(a) * r * self.radii.x, self.centre.y + math.sin(a) * r * self.radii.y, z))
+
     def point(self, rng, scale_lo, scale_hi, floor):
+        if self.cone:
+            return self._cone(rng, scale_lo, scale_hi, floor)
         while True:
             d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1)))
             if d.length < 1e-6:
@@ -68,6 +92,8 @@ class Crown:
 
     def inside(self, rng, floor):
         """A point anywhere in the crown, evenly spread."""
+        if self.cone:
+            return self._cone(rng, 0.0, 1.0, floor)
         while True:
             q = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1)))
             if q.length <= 1:
@@ -171,44 +197,100 @@ class Builder:
         return obj
 
 
-OAK_CROWN = Crown((0, 0, 0.66), (0.42, 0.42, 0.32))
-FLOOR = 0.36   # no leaves below this
+# The kinds of tree: each technique makes all of them, a tree 1 m tall (crown by ellipsoid
+# or cone), so the techniques can be compared kind by kind. tint: leaf colour against the oak's.
+VARIANTS = [
+    dict(id='round', label='broad', centre=(0, 0, 0.66), radii=(0.42, 0.42, 0.32), fork=0.3, limbs=5, sub=2,
+         trunk=0.034, leaf=0.15, cards=300, tint=(1.0, 1.0, 1.0), lsys=(18.95, 80.0, 5)),
+    dict(id='tall', label='tall', centre=(0, 0, 0.6), radii=(0.21, 0.21, 0.4), fork=0.2, limbs=4, sub=2,
+         trunk=0.03, leaf=0.14, cards=260, tint=(1.1, 1.1, 0.9), lsys=(12.0, 110.0, 5)),
+    dict(id='spread', label='spreading', centre=(0, 0, 0.62), radii=(0.5, 0.5, 0.2), fork=0.35, limbs=6, sub=2,
+         trunk=0.04, leaf=0.16, cards=300, tint=(1.0, 0.95, 0.9), lsys=(27.0, 45.0, 5)),
+    dict(id='spruce', label='spruce', centre=(0, 0, 0.5), radii=(0.26, 0.26, 0.5), cone=True, fork=0.0, limbs=0, sub=0,
+         trunk=0.02, leaf=0.12, cards=320, tint=(0.55, 0.78, 0.85), lsys=(9.0, 140.0, 5)),
+    dict(id='bush', label='bush', centre=(0, 0, 0.3), radii=(0.42, 0.42, 0.28), fork=0.03, limbs=7, sub=1,
+         trunk=0.015, leaf=0.12, cards=240, tint=(1.15, 1.1, 0.95), lsys=(24.0, 18.0, 5)),
+]
+LEAVES_SUMMER = (0.24, 0.36, 0.13)   # the game's oak leaves (field.ts): what the billboards bake
 
 
-def oak_limbs(build, rng, count=5, sides=6, sub=2):
-    """The oak's skeleton (as trees.py): a stout trunk forking into spreading limbs."""
-    crown, fork = build.crown, 0.3
-    build.tube([(Vector((0, 0, -0.02)), 0.036), (Vector((0, 0, fork * 0.5)), 0.03), (Vector((0, 0, fork + 0.02)), 0.027)], sides)
+def crown_of(v):
+    return Crown(v['centre'], v['radii'], v.get('cone', False))
+
+
+def floor_of(v):
+    return v['centre'][2] - v['radii'][2] + 0.04   # no leaves below this
+
+
+OAK_CROWN = crown_of(VARIANTS[0])   # the pinned techniques make the broad tree only
+FLOOR = floor_of(VARIANTS[0])
+
+
+def skeleton(build, rng, v):
+    """Trunk and limbs of a kind of tree; returns where its twigs end, for leaves."""
+    crown, fork, tr, sides = build.crown, v['fork'], v['trunk'], 6
     tips = []
-    for k in range(count):
-        a = 2 * math.pi * (k + rng.uniform(-0.25, 0.25)) / count
+    if crown.cone:   # a straight trunk, whorls of short drooping branches, shorter higher up
+        top = crown.centre.z + crown.radii.z
+        build.tube([(Vector((0, 0, -0.02)), tr), (Vector((0, 0, top * 0.5)), tr * 0.6), (Vector((0, 0, top)), 0.003)], 5)
+        bottom, levels = crown.centre.z - crown.radii.z, 7
+        for k in range(levels):
+            t = 0.08 + 0.82 * k / (levels - 1)
+            z = bottom + t * 2 * crown.radii.z
+            for j in range(3):
+                a = 2 * math.pi * (j / 3 + k * 0.37) + rng.uniform(-0.2, 0.2)
+                reach = crown.radii.x * (1 - t) * 0.9
+                start, end = Vector((0, 0, z)), Vector((math.cos(a) * reach, math.sin(a) * reach, z - 0.05 * (1 - t)))
+                build.tube([(start, 0.006), (start.lerp(end, 0.5) + Vector((0, 0, 0.01)), 0.004), (end, 0.002)], 3)
+                tips.append(end)
+        return tips
+    build.tube([(Vector((0, 0, -0.02)), tr), (Vector((0, 0, fork * 0.5)), tr * 0.88), (Vector((0, 0, fork + 0.02)), tr * 0.8)], sides)
+    for k in range(v['limbs']):
+        a = 2 * math.pi * (k + rng.uniform(-0.25, 0.25)) / v['limbs']
         rise = rng.uniform(0.35, 0.75)
         start = Vector((0, 0, fork - 0.01))
         end = crown.centre + Vector((math.cos(a) * crown.radii.x * 0.8 * math.cos(rise), math.sin(a) * crown.radii.y * 0.8 * math.cos(rise),
                                      crown.radii.z * 0.8 * math.sin(rise) - 0.05))
         mid = start.lerp(end, 0.5) + Vector((0, 0, 0.05))
-        build.tube([(start, 0.017), (mid, 0.011), (end, 0.005)], max(3, sides - 2))
+        build.tube([(start, tr * 0.5), (mid, tr * 0.32), (end, tr * 0.15)], max(3, sides - 2))
         tips.append(end)
-        for _ in range(sub):
-            twig = mid.lerp(end, 0.4) + (crown.point(rng, 0.85, 0.85, FLOOR) - mid).normalized() * 0.16
-            build.tube([(mid.lerp(end, 0.4), 0.006), (twig, 0.002)], 3)
+        for _ in range(v['sub']):
+            twig = mid.lerp(end, 0.4) + (crown.point(rng, 0.85, 0.85, floor_of(v)) - mid).normalized() * 0.16
+            build.tube([(mid.lerp(end, 0.4), tr * 0.18), (twig, 0.002)], 3)
             tips.append(twig)
     return tips
 
 
 # ---- 1. leaf cards with occlusion (the oak's LOD0, shaded) -------------------------------------
 
-def cards_ao():
-    rng = random.Random('cards')
-    build = Builder(OAK_CROWN)
-    tips = oak_limbs(build, rng)
-    for _ in range(300):
-        if rng.random() < 0.57:
+def cards(v):
+    rng = random.Random('cards_' + v['id'])
+    crown = crown_of(v)
+    build = Builder(crown)
+    tips = skeleton(build, rng, v)
+    for _ in range(v['cards']):
+        if tips and rng.random() < 0.57:
             t = rng.choice(tips)
             p = t + Vector((rng.gauss(0, 0.09), rng.gauss(0, 0.09), rng.gauss(0, 0.06)))
         else:
-            p = OAK_CROWN.point(rng, 0.55, 1.0, FLOOR)
-        build.card(rng, p, 0.15 * rng.uniform(0.85, 1.15))
+            p = crown.point(rng, 0.55, 1.0, floor_of(v))
+        build.card(rng, p, v['leaf'] * rng.uniform(0.85, 1.15))
+    return build
+
+
+def cards_low(v):
+    """About 30 triangles: a plain four-sided trunk and six large folded cards (4 each)."""
+    rng = random.Random('cards_low_' + v['id'])
+    crown = crown_of(v)
+    build = Builder(crown)
+    build.tube([(Vector((0, 0, -0.02)), v['trunk']), (Vector((0, 0, crown.centre.z)), v['trunk'] * 0.6)], 4)
+    size = 1.1 * max(crown.radii.x, crown.radii.z) * 1.1
+    for k in range(6):   # round the crown, low and high
+        a = 2 * math.pi * k / 6 + rng.uniform(-0.2, 0.2)
+        h = 0.3 if k % 2 == 0 else 0.7
+        r = 0.55 * (1 - h) if crown.cone else 0.55
+        p = crown.centre + Vector((math.cos(a) * crown.radii.x * r, math.sin(a) * crown.radii.y * r, (h - 0.5) * 2 * crown.radii.z * 0.8))
+        build.card(rng, p, size)
     return build
 
 
@@ -339,14 +421,14 @@ def weber_penn():
 
 # ---- 4. L-system (Prusinkiewicz and Lindenmayer, ABOP fig. 1.25) ------------------------------
 
-def l_system():
+def l_system(v):
     """Rewriting rules grow the tree: each apex A turns into a segment and three new apices
     at fixed angles; older segments grow longer (F) and thicker (!). A turtle draws the
-    result; leaves where the apices end."""
-    rng = random.Random('l-system')
-    d1, d2, a, lr, vr, n = 94.74, 132.63, 18.95, 1.109, 1.732, 5
-    # Symbols: ('F', length) ('!', width) ('/', deg) ('&', deg) ('[',) (']',) ('A',)
-    word = [('!', 1.0), ('F', 80.0), ('/', 45.0), ('A',)]   # ABOP starts with F(200): a taller trunk
+    result; leaves where the apices end. The branching angle and trunk differ per kind."""
+    rng = random.Random('l-system-' + v['id'])
+    d1, d2, lr, vr = 94.74, 132.63, 1.109, 1.732
+    a, f0, n = v['lsys']
+    word = [('!', 1.0), ('F', f0), ('/', 45.0), ('A',)]
     for _ in range(n):
         out = []
         for s in word:
@@ -360,15 +442,13 @@ def l_system():
             else:
                 out.append(s)
         word = out
-    # The turtle: heading H, left L, up U (columns of a matrix), z up.
     pos, width = Vector((0, 0, 0)), 1.0
     frame = Matrix(((0, 0, 1), (1, 0, 0), (0, 1, 0))).transposed()  # heading up (z), left x, up y
     stack, segments, apices = [], [], []
     for s in word:
         c = s[0]
         if c == 'F':
-            h = frame.col[0]
-            new = pos + h * s[1]
+            new = pos + frame.col[0] * s[1]
             segments.append((pos.copy(), new.copy(), width))
             pos = new
         elif c == '!':
@@ -383,13 +463,14 @@ def l_system():
             pos, frame, width = stack.pop()
         elif c == 'A':
             apices.append(pos.copy())
-    # Fit to a tree 1 m tall, its crown from the apices.
-    # Fit in a tree 1 m tall and 0.84 m wide, like the oak: the rules alone make it wider.
+    # Fit in the kind's crown: the rules alone make it too wide or too tall.
+    crown0 = crown_of(v)
     top = max(q.z for p, q, w in segments)
     wide = max(max(abs(q.x), abs(q.y)) for p, q, w in segments)
-    fit = Vector((0.42 / wide, 0.42 / wide, 0.96 / top))
-    def k(v):
-        return Vector((v.x * fit.x, v.y * fit.y, v.z * fit.z))
+    t = crown0.centre.z + crown0.radii.z - 0.02
+    fit = Vector((crown0.radii.x / wide, crown0.radii.y / wide, t / top))
+    def k(p):
+        return Vector((p.x * fit.x, p.y * fit.y, p.z * fit.z))
     segments = [(k(p), k(q), w) for p, q, w in segments]
     apices = [k(p) for p in apices]
     xs = [p.x for p in apices]; ys = [p.y for p in apices]; zs = [p.z for p in apices]
@@ -398,12 +479,12 @@ def l_system():
     build = Builder(Crown(centre, radii))
     widest = max(w for _, _, w in segments)
     for p, q, w in segments:
-        r = 0.034 * (w / widest) ** 0.75
+        r = v['trunk'] * (w / widest) ** 0.75
         if r < 0.003:
             continue
         build.tube([(p, r), (q, r * 0.92)], 6 if r > 0.012 else 4 if r > 0.005 else 3)
     for p in apices:
-        build.card(rng, p, 0.15 * rng.uniform(0.85, 1.15))
+        build.card(rng, p, v['leaf'] * rng.uniform(0.85, 1.15))
     return build
 
 
@@ -425,30 +506,35 @@ def opaque_leaf_uv():
     return at
 
 
-def clumps():
-    rng = random.Random('clumps')
-    build = Builder(OAK_CROWN)
-    tips = oak_limbs(build, rng)
+def clumps(v):
+    rng = random.Random('clumps_' + v['id'])
+    crown = crown_of(v)
+    build = Builder(crown)
+    tips = skeleton(build, rng, v)
     uv = opaque_leaf_uv()
     for t in tips:
-        build.blob(rng, t + Vector((0, 0, 0.04)), rng.uniform(0.13, 0.17), uv)
+        build.blob(rng, t + Vector((0, 0, 0.04)), v['leaf'] * rng.uniform(0.85, 1.1), uv)
     for _ in range(14):
-        build.blob(rng, OAK_CROWN.point(rng, 0.55, 0.8, FLOOR + 0.04), rng.uniform(0.12, 0.17), uv)
+        build.blob(rng, crown.point(rng, 0.55, 0.8, floor_of(v) + 0.04), v['leaf'] * rng.uniform(0.8, 1.1), uv)
     return build
 
 
-MODELS = [
-    ('cards_ao', cards_ao, True),
-    ('space_colonization', space_colonization, True),
-    ('weber_penn', weber_penn, True),
+# technique id, its title, model maker, whether its leaves are cut out
+TECHNIQUES = [
+    ('cards', cards, True),
+    ('cards_low', cards_low, True),
     ('l_system', l_system, True),
     ('clumps', clumps, False),
 ]
+# Pinned for now (the costliest): the broad tree only.
+PINNED = [('space_colonization', space_colonization, True), ('weber_penn', weber_penn, True)]
 
 os.makedirs(OUT, exist_ok=True)
-listing = []
-for ident, make, cut_out in MODELS:
-    obj = make().mesh(f'lab_{ident}')
+listing, objects = [], {}
+
+
+def export(ident, technique, variant, make, cut_out, v=None):
+    obj = (make(v) if v else make()).mesh(f'lab_{ident}')
     triangles = sum(len(p.vertices) - 2 for p in obj.data.polygons)
     bpy.ops.object.select_all(action='DESELECT')
     obj.select_set(True)
@@ -458,59 +544,104 @@ for ident, make, cut_out in MODELS:
         bpy.ops.export_scene.gltf(**options, export_vertex_color='ACTIVE')
     except TypeError:
         bpy.ops.export_scene.gltf(**options, export_colors=True)
-    listing.append({'id': ident, 'triangles': triangles, 'cutOut': cut_out})
-    print(f'{ident}: {triangles} triangles')
+    listing.append({'id': ident, 'technique': technique, 'variant': variant, 'triangles': triangles, 'cutOut': cut_out})
     obj.hide_render = True
-json.dump({'models': listing}, open(os.path.join(OUT, 'lab.json'), 'w'), indent=2)
+    objects[ident] = obj
+    print(f'{ident}: {triangles} triangles')
 
 
-# ---- previews (optional): all side by side, lit, occlusion shown ----------------------------------
+for technique, make, cut_out in TECHNIQUES:
+    for v in VARIANTS:
+        export(f'{technique}_{v["id"]}', technique, v['id'], make, cut_out, v)
+for technique, make, cut_out in PINNED:
+    export(technique, technique, 'round', make, cut_out)
 
-if PREVIEWS:
-    os.makedirs(PREVIEWS, exist_ok=True)
-    lit = bpy.data.materials.new('lit')
-    lit.use_nodes = True
-    nodes, links = lit.node_tree.nodes, lit.node_tree.links
-    bsdf = nodes['Principled BSDF']
-    tex = nodes.new('ShaderNodeTexImage')
+
+# ---- billboards: three views of each kind (leaf cards) rendered with their branches, for crossed quads ----
+
+def baking_material(tint):
+    """Atlas colour (leaves tinted as in the game) times the occlusion, emitted; cut out by its alpha."""
+    m = bpy.data.materials.new('bake')
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    new = nt.nodes.new
+    out, tex = new('ShaderNodeOutputMaterial'), new('ShaderNodeTexImage')
     tex.image = atlas_image
-    ao = nodes.new('ShaderNodeVertexColor')
-    ao.layer_name = 'Col'
-    tint = nodes.new('ShaderNodeMix')
-    tint.data_type, tint.blend_type = 'RGBA', 'MULTIPLY'
-    tint.inputs['Factor'].default_value = 1
-    tint.inputs['B'].default_value = (0.35, 0.5, 0.2, 1)
-    shade = nodes.new('ShaderNodeMix')
+    coords, split, below = new('ShaderNodeTexCoord'), new('ShaderNodeSeparateXYZ'), new('ShaderNodeMath')
+    below.operation = 'LESS_THAN'
+    below.inputs[1].default_value = BARK_U
+    nt.links.new(coords.outputs['UV'], split.inputs[0])
+    nt.links.new(split.outputs['X'], below.inputs[0])
+    tinted = new('ShaderNodeMix')   # RGBA mixes: A is input 6, B 7, the result output 2
+    tinted.data_type, tinted.blend_type = 'RGBA', 'MULTIPLY'
+    tinted.inputs[0].default_value = 1
+    tinted.inputs[7].default_value = (*[a * b for a, b in zip(LEAVES_SUMMER, tint)], 1)
+    nt.links.new(tex.outputs['Color'], tinted.inputs[6])
+    pick = new('ShaderNodeMix')   # leaves tinted, bark as it is
+    pick.data_type = 'RGBA'
+    nt.links.new(below.outputs[0], pick.inputs[0])
+    nt.links.new(tex.outputs['Color'], pick.inputs[6])
+    nt.links.new(tinted.outputs[2], pick.inputs[7])
+    shade, ao = new('ShaderNodeMix'), new('ShaderNodeVertexColor')
     shade.data_type, shade.blend_type = 'RGBA', 'MULTIPLY'
-    shade.inputs['Factor'].default_value = 1
-    links.new(tex.outputs['Color'], tint.inputs['A'])
-    links.new(tint.outputs['Result'], shade.inputs['A'])
-    links.new(ao.outputs['Color'], shade.inputs['B'])
-    links.new(shade.outputs['Result'], bsdf.inputs['Base Color'])
-    links.new(tex.outputs['Alpha'], bsdf.inputs['Alpha'])
-    for k, obj in enumerate(o for o in scene.objects if o.name.startswith('lab_')):
-        obj.data.materials.append(lit)
-        obj.hide_render = False
-        obj.location.x = k * 1.1
-    sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
-    sun.data.energy = 3
-    sun.rotation_euler = (math.radians(40), 0, math.radians(30))
-    scene.collection.objects.link(sun)
-    scene.world = bpy.data.worlds.new('sky')
-    scene.world.use_nodes = True
-    scene.world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.5, 0.6, 0.75, 1)
-    cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
-    cam.data.type = 'ORTHO'
-    cam.data.ortho_scale = 5.8
-    scene.collection.objects.link(cam)
-    cam.matrix_world = Matrix.Translation((2.2, -6, 0.5)) @ Matrix.Rotation(math.radians(90), 4, 'X')
-    scene.camera = cam
-    scene.render.engine = 'CYCLES'
-    scene.cycles.samples = 32
-    scene.cycles.use_denoising = False
-    scene.render.resolution_x, scene.render.resolution_y = 1600, 320
-    scene.view_settings.view_transform = 'Standard'
-    scene.render.filepath = os.path.join(PREVIEWS, 'lab.png')
-    bpy.ops.render.render(write_still=True)
+    shade.inputs[0].default_value = 1
+    ao.layer_name = 'Col'
+    nt.links.new(pick.outputs[2], shade.inputs[6])
+    nt.links.new(ao.outputs['Color'], shade.inputs[7])
+    emit, clear, cut = new('ShaderNodeEmission'), new('ShaderNodeBsdfTransparent'), new('ShaderNodeMixShader')
+    nt.links.new(shade.outputs[2], emit.inputs['Color'])
+    nt.links.new(tex.outputs['Alpha'], cut.inputs[0])
+    nt.links.new(clear.outputs[0], cut.inputs[1])
+    nt.links.new(emit.outputs[0], cut.inputs[2])
+    nt.links.new(cut.outputs[0], out.inputs['Surface'])
+    return m
 
+
+scene.render.engine = 'CYCLES'
+scene.cycles.device = 'CPU'
+scene.cycles.samples = 16
+scene.cycles.use_denoising = False
+scene.render.film_transparent = True
+scene.render.resolution_x = scene.render.resolution_y = 256
+scene.render.image_settings.file_format = 'PNG'
+scene.render.image_settings.color_mode = 'RGBA'
+scene.view_settings.view_transform = 'Standard'
+cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
+cam.data.type, cam.data.ortho_scale = 'ORTHO', 1.2
+scene.collection.objects.link(cam)
+scene.camera = cam
+CENTRE = Vector((0, 0, 0.5))
+for v in VARIANTS:
+    obj = objects[f'cards_{v["id"]}']
+    obj.data.materials.append(baking_material(v['tint']))
+    obj.hide_render = False
+    views = []
+    for k in range(3):   # the view along quad k's normal in the game: from angle k * 60 deg
+        a = k * math.pi / 3
+        d = Vector((-math.sin(a), -math.cos(a), 0))
+        cam.location = CENTRE + d * 5
+        cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler()
+        path = os.path.join(OUT, f'_view{k}.png')
+        scene.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        image = bpy.data.images.load(path)
+        image.colorspace_settings.name = 'Non-Color'
+        w, h = image.size
+        px = np.empty(w * h * 4, np.float32)
+        image.pixels.foreach_get(px)
+        views.append(px.reshape(h, w, 4))
+        bpy.data.images.remove(image)
+        os.remove(path)
+    obj.hide_render = True
+    strip = np.concatenate(views, axis=1)
+    atlas = bpy.data.images.new(f'bb_{v["id"]}', strip.shape[1], strip.shape[0], alpha=True)
+    atlas.colorspace_settings.name = 'Non-Color'
+    atlas.pixels.foreach_set(strip.ravel())
+    atlas.filepath_raw = os.path.join(OUT, f'bb_{v["id"]}.png')
+    atlas.file_format = 'PNG'
+    atlas.save()
+
+json.dump({'variants': [{'id': v['id'], 'label': v['label'], 'tint': v['tint']} for v in VARIANTS], 'models': listing},
+          open(os.path.join(OUT, 'lab.json'), 'w'), indent=2)
 print('TREELAB ' + ', '.join(f"{m['id']} {m['triangles']}" for m in listing))
