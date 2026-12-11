@@ -49,7 +49,7 @@ import { controls, radioScreen, raw, status } from './ui/live';
 import { keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
-import TrainingHud from './ui/TrainingHud.vue';
+import TrainingHud, { type TrainingInputKind } from './ui/TrainingHud.vue';
 import TrainingSummary from './ui/TrainingSummary.vue';
 import { savedControllerLabel } from './ui/controllerName';
 import { canFullscreen, fullscreen, toggleFullscreen } from './ui/fullscreen';
@@ -96,9 +96,15 @@ watchEffect(() => { keyHints.value = onComputer.value ? profile.value.keys : nul
 const suggestCalibration = computed(() =>
   loaded.value && !welcomeUp.value && !!pad.value && !mapping.value && !calibrating.value && !editingLayout.value
   && !laterFor.has(pad.value.key));
-/** The on-screen sticks show the controls while flying; they take input without a controller. */
-const showSticks = computed(() => flying.value && profile.value.touch === 'on');
+/** The on-screen sticks show the controls while flying; shown during training hints too so sticks can highlight. */
+const showSticks = computed(() => flying.value && (profile.value.touch === 'on' || !!trainingSnapshot.value?.controlHint));
 const touchable = computed(() => showSticks.value && !radioActive.value);
+const trainingInputKind = computed<TrainingInputKind>(() => {
+  if (radioActive.value) return padConfig.value?.type ?? pad.value?.info.type ?? 'gamepad';
+  return onComputer.value ? 'keyboard' : 'touch';
+});
+const trainingStickHint = computed(() =>
+  trainingSnapshot.value?.phase === 'running' ? trainingSnapshot.value.controlHint : null);
 
 // Every input source in use is combined; see input/sources.ts. The keyboard always works.
 const keyboard = createKeyboard(() => profile.value.keys, onKey);
@@ -122,7 +128,7 @@ function stopTraining() {
   trainingRunner = null;
   trainingSnapshot.value = null;
   trainingUnlocked.value = [];
-  renderer?.setTraining([]);
+  renderer?.setTraining([], null);
   renderer?.setPilot(session.map.pilot);
 }
 
@@ -142,6 +148,9 @@ function startTraining(choice: FlightChoice): boolean {
   runner.on((e) => {
     if (e.type === 'spawn_requested') {
       applySpawn(e.spawn);
+    } else if (e.type === 'step_started') {
+      const stepView = lesson.steps[e.stepIndex]?.view ?? lesson.recommendedView;
+      view.value = stepView;
     } else if (e.type === 'step_completed') {
       profile.value.progress = recordTutorialStep(profile.value.progress, lesson.id, e.stepIndex + 1);
       save();
@@ -161,8 +170,8 @@ function startTraining(choice: FlightChoice): boolean {
   trainingRunner = runner;
   runner.start();
   trainingSnapshot.value = runner.snapshot();
-  renderer?.setTraining(trainingSnapshot.value.markers);
-  view.value = lesson.recommendedView;
+  renderer?.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
+  view.value = trainingSnapshot.value.view;
   return true;
 }
 
@@ -171,21 +180,21 @@ function replayLesson() {
   trainingUnlocked.value = [];
   trainingRunner.start();
   trainingSnapshot.value = trainingRunner.snapshot();
-  renderer?.setTraining(trainingSnapshot.value.markers);
+  renderer?.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
 }
 
 function retryTrainingStep() {
   if (!trainingRunner) return;
   trainingRunner.restartStep();
   trainingSnapshot.value = trainingRunner.snapshot();
-  renderer?.setTraining(trainingSnapshot.value.markers);
+  renderer?.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
 }
 
 function skipTrainingStep() {
   if (!trainingRunner) return;
   trainingRunner.skipStep();
   trainingSnapshot.value = trainingRunner.snapshot();
-  renderer?.setTraining(trainingSnapshot.value.markers);
+  renderer?.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
 }
 
 function startNextLesson(tutorialId: string) {
@@ -436,7 +445,7 @@ function frame(elapsed: number) {
   if (trainingRunner && running) {
     const snap = trainingRunner.update(stepDt, session.aircraft.state, controls, session.aircraft.assist);
     trainingSnapshot.value = snap;
-    renderer?.setTraining(snap.markers);
+    renderer?.setTraining(snap.markers, snap.partCallout);
   }
   if (renderer && profile.value.osd.show.homeArrow) {
     renderer.screenPoint(session.start(), home);
@@ -515,7 +524,7 @@ function startRendering() {
     () => radioScreen.value);
   if (look) renderer.setAircraft(look);
   renderer.setMap(session.map);
-  if (trainingSnapshot.value) renderer.setTraining(trainingSnapshot.value.markers);
+  if (trainingSnapshot.value) renderer.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
   renderer.setDrawing(!startMenuUp.value);
 }
 watch(startMenuUp, (up) => renderer?.setDrawing(!up));
@@ -678,6 +687,7 @@ onErrorCaptured((_err, instance) => {
 
   <TrainingHud
     v-if="flying && trainingSnapshot" :snapshot="trainingSnapshot"
+    :input-kind="trainingInputKind" :stick-mode="profile.stickMode"
     @retry-step="retryTrainingStep" @skip-step="skipTrainingStep"
   />
   <TrainingSummary
@@ -713,7 +723,7 @@ onErrorCaptured((_err, instance) => {
   />
 
   <OnScreenSticks
-    v-if="showSticks" :mode="profile.stickMode" :touchable="touchable"
+    v-if="showSticks" :mode="profile.stickMode" :touchable="touchable" :hint="trainingStickHint"
     @move="(side, x, y) => (touch.sticks[side] = { x, y })"
   />
 </template>

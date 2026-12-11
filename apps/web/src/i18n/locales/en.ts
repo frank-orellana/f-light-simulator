@@ -345,19 +345,48 @@ export const en = {
       outOfArea: 'Too far from the lesson area — resetting…',
       leftGround: 'Stay on the ground — resetting…',
       touchedGround: 'Stay airborne — resetting…',
+      overshotBox: 'You rolled past the stop box — resetting step…',
+      overshotRunway: 'You went past the strip — resetting approach…',
+    },
+    cues: {
+      stickLeft: 'Left stick',
+      stickRight: 'Right stick',
+      moveStick: (stick: string, dir: string) => `${stick} ${dir}`,
+      dragStick: (stick: string, dir: string) => `Drag ${stick.toLowerCase()} ${dir}`,
+      pressKeys: (keys: string) => `Keys: ${keys}`,
+      flightstick: {
+        yaw: (dir: string) => `Twist stick ${dir}`,
+        pitch: (dir: string) => `Move stick ${dir}`,
+        roll: (dir: string) => `Tilt stick ${dir}`,
+        throttle: (dir: string) => `Throttle slider ${dir}`,
+      },
+      yoke: {
+        yaw: (dir: string) => `Rudder pedals ${dir}`,
+        pitch: (dir: string) => `Yoke ${dir}`,
+        roll: (dir: string) => `Turn yoke ${dir}`,
+        throttle: (dir: string) => `Throttle lever ${dir}`,
+      },
     },
     steps: {
-      'rcPlaneControls.checkSticks': {
-        prompt: 'Move aileron, elevator and rudder to check the controls.',
-        hint: 'Deflect roll, pitch and yaw one by one while watching the model.',
+      'rcPlaneControls.meetRudder': {
+        prompt: 'Steer left or right — watch the tail fin (rudder) and nose wheel.',
+        hint: 'Move the highlighted control left or right and hold briefly.',
+      },
+      'rcPlaneControls.meetElevator': {
+        prompt: 'Tilt the nose up or down — watch the rear flap (elevator).',
+        hint: 'Move the highlighted control up or down and watch the tail flap tilt.',
+      },
+      'rcPlaneControls.meetAilerons': {
+        prompt: 'Tilt the wings left or right — watch the wing flaps (ailerons).',
+        hint: 'Move the highlighted control left or right — one wing flap rises while the other drops.',
       },
       'rcPlaneControls.taxiGates': {
-        prompt: 'Add gentle throttle and steer through both strip gates.',
-        hint: 'Use rudder to keep on the blue line; stay slow enough to stay on the ground.',
+        prompt: 'Add gentle power and steer through both gates on the strip.',
+        hint: 'Follow the blue markers on the strip and stay slow enough to stay on the ground.',
       },
       'rcPlaneControls.stopInBox': {
-        prompt: 'Cut throttle and roll to a stop inside the marked zone.',
-        hint: 'Bring throttle all the way down early so the plane slows inside the box.',
+        prompt: 'Cut power to zero to brake and stop inside the glowing box.',
+        hint: 'Pull throttle all the way down — automatic brakes slow you down inside the box.',
       },
       'rcPlaneTakeoff.rollOut': {
         prompt: 'Add steady throttle and roll straight through the runway gate.',

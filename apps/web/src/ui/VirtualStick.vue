@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { toStick, type ControlName, type StickAxes } from '@f-light/core/input';
 import type { KeyAction } from '@f-light/core/keys';
+import type { ControlHint } from '@f-light/core/training';
 import { t } from '../i18n';
 import { keyHints, keyLabel } from './keyHints';
 import { controls } from './live';
@@ -11,8 +12,32 @@ import { controls } from './live';
  * touch combined), or the finger while touched. touchable: false shows without taking input,
  * e.g. while a controller is in use. Elevator back (nose up) shows the stick pulled down.
  */
-const props = defineProps<{ axes: StickAxes; touchable: boolean }>();
+const props = defineProps<{ axes: StickAxes; touchable: boolean; hint?: ControlHint | null }>();
 const emit = defineEmits<{ move: [x: number, y: number] }>();
+
+type GuideDir = 'left' | 'right' | 'up' | 'down' | 'horizontal' | 'vertical';
+
+const guideDir = computed<GuideDir | null>(() => {
+  const h = props.hint;
+  if (!h) return null;
+  if (h.control === props.axes.x) {
+    return h.direction === 0 ? 'horizontal' : h.direction > 0 ? 'right' : 'left';
+  }
+  if (h.control === props.axes.y) {
+    // Pitch positive (nose up / pull back) moves the stick DOWN; throttle positive moves it UP.
+    const stickSign = props.axes.y === 'pitch' ? -h.direction : h.direction;
+    return stickSign === 0 ? 'vertical' : stickSign > 0 ? 'up' : 'down';
+  }
+  return null;
+});
+
+const keyHighlighted = (side: 'left' | 'right' | 'up' | 'down') => {
+  const g = guideDir.value;
+  if (!g) return false;
+  if (g === 'horizontal') return side === 'left' || side === 'right';
+  if (g === 'vertical') return side === 'up' || side === 'down';
+  return g === side;
+};
 
 let pointer: number | null = null;
 const finger = ref<{ x: number; y: number } | null>(null);
@@ -58,14 +83,40 @@ function up(e: PointerEvent) {
 <template>
   <div class="wrap" :class="{ keyed: keyHints }">
     <div
-      class="stick" :class="{ touchable }" role="group"
+      class="stick" :class="{ touchable, guided: !!guideDir }" role="group"
       :aria-label="`${t.controls[axes.y]} / ${t.controls[axes.x]}`"
       @pointerdown.prevent="down" @pointermove="track" @pointerup="up" @pointercancel="up"
     >
+      <svg v-if="guideDir" class="guide" :class="guideDir" viewBox="0 0 100 100" aria-hidden="true">
+        <template v-if="guideDir === 'horizontal'">
+          <path d="M22 50 H78 M32 40 L20 50 L32 60 M68 40 L80 50 L68 60" />
+          <circle class="ghost" cx="50" cy="50" r="8" />
+        </template>
+        <template v-else-if="guideDir === 'vertical'">
+          <path d="M50 22 V78 M40 32 L50 20 L60 32 M40 68 L50 80 L60 68" />
+          <circle class="ghost" cx="50" cy="50" r="8" />
+        </template>
+        <template v-else-if="guideDir === 'right'">
+          <path d="M46 50 H80 M68 40 L80 50 L68 60" />
+          <circle class="ghost" cx="50" cy="50" r="8" />
+        </template>
+        <template v-else-if="guideDir === 'left'">
+          <path d="M54 50 H20 M32 40 L20 50 L32 60" />
+          <circle class="ghost" cx="50" cy="50" r="8" />
+        </template>
+        <template v-else-if="guideDir === 'up'">
+          <path d="M50 56 V20 M40 32 L50 20 L60 32" />
+          <circle class="ghost" cx="50" cy="50" r="8" />
+        </template>
+        <template v-else-if="guideDir === 'down'">
+          <path d="M50 44 V80 M40 68 L50 80 L60 68" />
+          <circle class="ghost" cx="50" cy="50" r="8" />
+        </template>
+      </svg>
       <div class="knob" :style="{ left: `${(shown.x + 1) * 50}%`, top: `${(1 - shown.y) * 50}%` }" />
     </div>
     <template v-if="keyHints">
-      <kbd v-for="(action, side) in keys" :key="side" :class="side" aria-hidden="true">{{ keyLabel(keyHints[action]) }}</kbd>
+      <kbd v-for="(action, side) in keys" :key="side" :class="[side, { active: keyHighlighted(side) }]" aria-hidden="true">{{ keyLabel(keyHints[action]) }}</kbd>
     </template>
   </div>
 </template>
@@ -78,6 +129,28 @@ function up(e: PointerEvent) {
   background: #0006; border: 2px solid #fff8; touch-action: none; user-select: none;
 }
 .stick.touchable { cursor: grab; }
+.stick.guided {
+  border-color: #ff9a2e;
+  box-shadow: 0 0 0 2px #ff9a2e44, 0 0 18px #ff9a2e55;
+}
+.guide {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  fill: none; stroke: #ffaa44; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round;
+}
+.guide .ghost { fill: #ff9a2e88; stroke: none; }
+.guide.horizontal .ghost { animation: slide-h 1.4s ease-in-out infinite; }
+.guide.vertical .ghost { animation: slide-v 1.4s ease-in-out infinite; }
+.guide.right .ghost { animation: slide-r 1.2s ease-out infinite; }
+.guide.left .ghost { animation: slide-l 1.2s ease-out infinite; }
+.guide.up .ghost { animation: slide-u 1.2s ease-out infinite; }
+.guide.down .ghost { animation: slide-d 1.2s ease-out infinite; }
+@keyframes slide-h { 0%, 100% { transform: translateX(-22px); } 50% { transform: translateX(22px); } }
+@keyframes slide-v { 0%, 100% { transform: translateY(-22px); } 50% { transform: translateY(22px); } }
+@keyframes slide-r { 0% { transform: translateX(0); opacity: 0.9; } 100% { transform: translateX(26px); opacity: 0; } }
+@keyframes slide-l { 0% { transform: translateX(0); opacity: 0.9; } 100% { transform: translateX(-26px); opacity: 0; } }
+@keyframes slide-u { 0% { transform: translateY(10px); opacity: 0.9; } 100% { transform: translateY(-26px); opacity: 0; } }
+@keyframes slide-d { 0% { transform: translateY(-10px); opacity: 0.9; } 100% { transform: translateY(26px); opacity: 0; } }
+kbd.active { color: #ffaa44; border-color: #ffaa44; opacity: 1; background: #ff9a2e22; }
 .stick::before, .stick::after { content: ''; position: absolute; background: #fff3; pointer-events: none; }
 .stick::before { left: 50%; top: 0; bottom: 0; width: 1px; }
 .stick::after { top: 50%; left: 0; right: 0; height: 1px; }

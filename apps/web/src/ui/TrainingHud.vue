@@ -1,9 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { sticksFor, type ControlName, type StickMode } from '@f-light/core/input';
+import type { KeyAction } from '@f-light/core/keys';
+import type { ControllerType } from '@f-light/core/profile';
 import type { TrainingSnapshot } from '@f-light/core/training';
 import { t } from '../i18n';
+import { keyHints, keyLabel } from './keyHints';
 
-const props = defineProps<{ snapshot: TrainingSnapshot }>();
+export type TrainingInputKind = ControllerType | 'keyboard' | 'touch';
+
+const props = defineProps<{
+  snapshot: TrainingSnapshot;
+  inputKind: TrainingInputKind;
+  stickMode: StickMode;
+}>();
 const emit = defineEmits<{ retryStep: []; skipStep: [] }>();
 
 const lessonName = computed(() =>
@@ -11,6 +21,54 @@ const lessonName = computed(() =>
 
 const stepCopy = computed(() =>
   t.training.steps[props.snapshot.promptKey as keyof typeof t.training.steps]);
+
+const KEYS: Record<ControlName, [KeyAction, KeyAction]> = {
+  yaw: ['yawLeft', 'yawRight'],
+  roll: ['rollLeft', 'rollRight'],
+  throttle: ['throttleDown', 'throttleUp'],
+  pitch: ['noseUp', 'noseDown'],
+};
+
+/** Compact, controller-aware visual action cue (respects stick mode, keys, or controller type). */
+const inputCue = computed(() => {
+  const h = props.snapshot.controlHint;
+  if (!h || props.snapshot.phase !== 'running') return '';
+  const c = h.control;
+  if (c !== 'roll' && c !== 'pitch' && c !== 'yaw' && c !== 'throttle') return '';
+
+  // Physical direction arrow (for pitch, positive nose-up is pulling the stick/yoke down/back).
+  const isHorizontal = c === 'roll' || c === 'yaw';
+  const sign = c === 'pitch' ? -h.direction : h.direction;
+  const dir = isHorizontal
+    ? (sign === 0 ? '◄ ►' : sign > 0 ? '►' : '◄')
+    : (sign === 0 ? '▲ ▼' : sign > 0 ? '▲' : '▼');
+
+  if (props.inputKind === 'keyboard' && keyHints.value) {
+    const [negAction, posAction] = KEYS[c];
+    const negKey = keyLabel(keyHints.value[negAction]);
+    const posKey = keyLabel(keyHints.value[posAction]);
+    // For pitch, KEYS.pitch is [noseUp (pitch +1), noseDown (pitch -1)].
+    const keys = c === 'pitch'
+      ? (h.direction === 0 ? `${negKey} / ${posKey}` : h.direction > 0 ? negKey : posKey)
+      : (h.direction === 0 ? `${negKey} / ${posKey}` : h.direction > 0 ? posKey : negKey);
+    return `${t.training.cues.pressKeys(keys)} ${dir}`;
+  }
+
+  if (props.inputKind === 'flightstick') {
+    return t.training.cues.flightstick[c](dir);
+  }
+  if (props.inputKind === 'yoke') {
+    return t.training.cues.yoke[c](dir);
+  }
+
+  // Radio, gamepad, or touch: resolve left vs right stick from the pilot's stick mode.
+  const [left] = sticksFor(props.stickMode);
+  const onLeft = left.x === c || left.y === c;
+  const stickName = onLeft ? t.training.cues.stickLeft : t.training.cues.stickRight;
+  return props.inputKind === 'touch'
+    ? t.training.cues.dragStick(stickName, dir)
+    : t.training.cues.moveStick(stickName, dir);
+});
 
 const statusDetail = computed(() => {
   const p = props.snapshot.promptParams;
@@ -54,6 +112,8 @@ const failText = computed(() => {
     <p v-if="snapshot.phase === 'step_complete'" class="prompt done">{{ t.training.stepComplete }}</p>
     <p v-else-if="snapshot.phase === 'failed'" class="prompt fail">{{ failText }}</p>
     <p v-else class="prompt">{{ stepCopy?.prompt ?? snapshot.promptKey }}</p>
+
+    <div v-if="inputCue" class="cue-pill">{{ inputCue }}</div>
 
     <p v-if="snapshot.phase === 'running' && snapshot.hintKey && stepCopy?.hint" class="hint-line">
       {{ stepCopy.hint }}
@@ -123,6 +183,17 @@ const failText = computed(() => {
 }
 .prompt.done { color: #7ef09a; }
 .prompt.fail { color: #ff8080; }
+.cue-pill {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 10px;
+  border-radius: 99px;
+  border: 1px solid #ff9a2e88;
+  background: #ff9a2e22;
+  color: #ffc580;
+  font-size: 13px;
+  font-weight: 600;
+}
 .hint-line {
   margin: 4px 0 0;
   font-size: 13px;
@@ -164,7 +235,7 @@ const failText = computed(() => {
   white-space: nowrap;
 }
 @media (max-width: 640px) {
-  .training-hud { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); padding: 8px 10px; }
+  .training-hud { top: max(8px, env(safe-area-inset-top)); padding: 8px 10px; }
   .prompt { font-size: 14px; }
 }
 </style>

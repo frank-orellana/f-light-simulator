@@ -346,19 +346,48 @@ export const es: Messages = {
       outOfArea: 'Demasiado lejos de la zona — reiniciando…',
       leftGround: 'Mantente en el suelo — reiniciando…',
       touchedGround: 'Mantente en el aire — reiniciando…',
+      overshotBox: 'Te pasaste del recuadro de parada — reiniciando paso…',
+      overshotRunway: 'Te pasaste de la pista — reiniciando aproximación…',
+    },
+    cues: {
+      stickLeft: 'Stick izquierdo',
+      stickRight: 'Stick derecho',
+      moveStick: (stick: string, dir: string) => `${stick} ${dir}`,
+      dragStick: (stick: string, dir: string) => `Arrastra ${stick.toLowerCase()} ${dir}`,
+      pressKeys: (keys: string) => `Teclas: ${keys}`,
+      flightstick: {
+        yaw: (dir: string) => `Gira el joystick ${dir}`,
+        pitch: (dir: string) => `Mueve el joystick ${dir}`,
+        roll: (dir: string) => `Inclina el joystick ${dir}`,
+        throttle: (dir: string) => `Palanca de gas ${dir}`,
+      },
+      yoke: {
+        yaw: (dir: string) => `Pedales de timón ${dir}`,
+        pitch: (dir: string) => `Cuernos ${dir}`,
+        roll: (dir: string) => `Gira los cuernos ${dir}`,
+        throttle: (dir: string) => `Palanca de gas ${dir}`,
+      },
     },
     steps: {
-      'rcPlaneControls.checkSticks': {
-        prompt: 'Mueve alerón, elevador y timón para comprobar los mandos.',
-        hint: 'Mueve alabeo, cabeceo y guiñada uno por uno observando el avión.',
+      'rcPlaneControls.meetRudder': {
+        prompt: 'Gira a izquierda o derecha — observa el timón de cola y la rueda delantera.',
+        hint: 'Mueve el control resaltado a los lados y mantenlo un instante.',
+      },
+      'rcPlaneControls.meetElevator': {
+        prompt: 'Sube o baja el morro — observa la aleta trasera (elevador).',
+        hint: 'Mueve el control resaltado arriba o abajo y observa la cola.',
+      },
+      'rcPlaneControls.meetAilerons': {
+        prompt: 'Inclina las alas a los lados — observa los alerones en las alas.',
+        hint: 'Mueve el control resaltado a los lados: un alerón sube y el otro baja.',
       },
       'rcPlaneControls.taxiGates': {
-        prompt: 'Da un poco de gas y rueda por las dos puertas de la pista.',
-        hint: 'Usa el timón para seguir la línea azul; mantén poca velocidad en tierra.',
+        prompt: 'Da un poco de gas y pasa por las dos puertas de la pista.',
+        hint: 'Sigue las marcas azules sobre la pista y mantén poca velocidad en tierra.',
       },
       'rcPlaneControls.stopInBox': {
-        prompt: 'Corta gas y detente dentro de la zona marcada.',
-        hint: 'Reduce el acelerador al mínimo con antelación para frenar dentro del recuadro.',
+        prompt: 'Baja el gas a cero para frenar y detenerte dentro del recuadro.',
+        hint: 'Lleva el acelerador al mínimo: el freno automático te detendrá en la zona.',
       },
       'rcPlaneTakeoff.rollOut': {
         prompt: 'Acelera de forma constante y rueda recto por la puerta de pista.',
