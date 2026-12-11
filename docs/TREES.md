@@ -172,31 +172,30 @@ the upland broadleaf trees) with it; all other trees keep the old shapes.
 
 ### Tree lab: techniques side by side
 
-The oak still looked unnatural, so each technique makes the same five kinds of tree (broad,
-tall, spreading, spruce, bush) and they are shown side by side, one bordered square per
-technique under a big sign, to judge each one's look against its cost. Developers' tool:
-`?debug=1&treelab=1`, across the runway from the RC pilot; `&treelab=all` adds the pinned
-techniques; `&treelab=<id>` plants instead a wood of 400 of one, to compare frame rates on a
+The oak still looked unnatural, so the same broad tree is made by several techniques and
+shown side by side, to judge each one's look against its cost. Developers' tool:
+`?debug=1&treelab=1` plants nine labelled groves (3 trees each) across the runway from the
+RC pilot; `&treelab=<id>` plants instead a wood of 400 of one, to compare frame rates on a
 device. Mouse: drag orbits, right-drag or Shift-drag pans, wheel zooms, double-click returns
-to the game camera. Lab trees are whole at every distance (no levels of detail), cast shadows
-and are not solid. Code: `render/treeLab.ts`; models: `tools/models/treeLab.py`
-(`pnpm trees lab`, into `public/trees/lab/`, using the oak's atlas).
+to the game camera. Lab trees are whole at every distance (no levels of detail), cast shadows and are
+not solid. Code: `render/treeLab.ts`; models: `tools/models/treeLab.py` (`pnpm trees lab`,
+into `public/trees/lab/`, using the oak's atlas).
 
 | id | Technique | Triangles a tree |
 |---|---|---|
-| old | The old shapes: trunk and flat crown or cone | 28-40 |
-| cards | Folded leaf cards round a skeleton, crown occlusion and light through the leaves | 1,100-1,600 |
-| cards_low | Trunk and six big cards, a budget of about 30 triangles | 32 |
-| l_system | Rewriting rules (Prusinkiewicz and Lindenmayer, ABOP fig. 1.25) | 2,000-5,100 |
-| clumps | Stylized: opaque lumpy blobs, normals bent out of the crown, no cut-out | 2,200-3,100 |
-| billboards | Three crossed quads with views of the leaf-card tree rendered in Blender (branches included), colours baked | 6 |
-| impostor | One camera-facing quad, 8x8 views, the oak only (the far level today) | 2 |
-| space_colonization | Pinned. Branches grown into the crown (Runions et al. 2007), pipe-model radii | 5,400 |
-| weber_penn | Pinned. Branch levels set by parameters (Weber and Penn 1995; Blender's Sapling) | 3,900 |
+| old | The old shapes: trunk and flat crown | 28 |
+| cards | Folded leaf cards round a skeleton (the oak's LOD0 today) | 1,364 |
+| cards_ao | Same, with crown occlusion (vertex colours) and light through the leaves | 1,364 |
+| space_colonization | Branches grown into the crown (Runions et al. 2007), pipe-model radii | 5,470 |
+| weber_penn | Branch levels set by parameters (Weber and Penn 1995; Blender's Sapling) | 3,876 |
+| l_system | Rewriting rules (Prusinkiewicz and Lindenmayer, ABOP fig. 1.25) | 5,064 |
+| clumps | Stylized: opaque lumpy blobs, normals bent out of the crown, no cut-out | 2,484 |
+| billboards | Three crossed quads showing the impostor's side views | 6 |
+| impostor | One camera-facing quad, 8×8 views (the far level today) | 2 |
 
-Occlusion and light through the leaves (a back-lit term after Habel et al. 2007, simplified)
-are on all but old, billboards (baked) and impostor. Whichever look wins still needs levels
-of detail and an impostor of its own.
+All but old, cards and impostor carry occlusion and light through the leaves (a back-lit
+term after Habel et al. 2007, simplified). Whichever look wins still needs levels of detail
+and an impostor of its own.
 
 ### Step 4: a vegetation module
 
