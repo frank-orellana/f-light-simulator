@@ -728,22 +728,32 @@ export const es: Messages = {
     done: { title: 'Pruébalo', text: 'Mueve los sticks y pulsa los botones. Comprueba que cada uno hace lo que esperas.' },
     usual: (choice: string) => `Lo habitual: ${choice}.`,
     usualBy: {
-      radio: { throttle: 'el stick que se queda donde lo dejas', flightMode: 'un interruptor de 3 posiciones', arm: 'un interruptor de 2 posiciones fuera de tu alcance fácil' },
+      radio: {
+        throttle: 'el stick que se queda donde lo dejas', yaw: 'un stick, según tu modo', pitch: 'un stick, según tu modo',
+        roll: 'un stick, según tu modo', flightMode: 'un interruptor de 3 posiciones', arm: 'un interruptor de 2 posiciones fuera de tu alcance fácil',
+        flaps: 'un interruptor de 3 posiciones o una rueda', gear: 'un interruptor de 2 posiciones', collective: 'el stick de gases',
+        throttleHold: 'un interruptor de 2 posiciones', reset: 'un interruptor momentáneo o un botón', view: 'un botón momentáneo',
+      },
       gamepad: {
         throttle: 'el gatillo derecho. El stick izquierdo vuelve solo a media potencia', yaw: 'el stick izquierdo, o los botones superiores', pitch: 'el stick derecho',
-        roll: 'el stick derecho', flightMode: 'un botón superior', arm: 'Start o Menú',
+        roll: 'el stick derecho', flightMode: 'un botón superior', arm: 'Start o Menú', flaps: 'la cruceta arriba y abajo', gear: 'un botón frontal',
+        collective: 'el stick izquierdo arriba y abajo', throttleHold: 'un botón superior', reset: 'Back o Vista', view: 'el botón frontal de arriba',
       },
       flightstick: {
         throttle: 'el deslizador o la palanca de gases', yaw: 'girar la empuñadura, o dos botones de la base', pitch: 'empujar y tirar',
-        roll: 'izquierda y derecha', flightMode: 'un botón de la base', arm: 'un botón de la base lejos del pulgar',
+        roll: 'izquierda y derecha', flightMode: 'un botón de la base', arm: 'un botón de la base lejos del pulgar', flaps: 'dos botones de la base',
+        gear: 'un botón de la base', collective: 'el deslizador', throttleHold: 'un botón de la base', reset: 'un botón de la base', view: 'el hat',
       },
       yoke: {
         throttle: 'una palanca de gases', yaw: 'los pedales, o el hat', pitch: 'empujar y tirar',
-        roll: 'girar el yugo', flightMode: 'un interruptor del panel', arm: 'un interruptor de palanca',
+        roll: 'girar el yugo', flightMode: 'un interruptor del panel', arm: 'un interruptor de palanca', flaps: 'la palanca de flaps',
+        gear: 'la palanca del tren o un interruptor', collective: 'una palanca libre', throttleHold: 'un interruptor del panel', reset: 'un botón del yugo', view: 'el hat',
       },
       wheel: {
         throttle: 'el acelerador', yaw: 'embrague y freno', pitch: 'las levas o la cruceta',
         roll: 'girar el volante', flightMode: 'un botón del volante', arm: 'un botón que no pulses al girar',
+        flaps: 'dos botones del volante', gear: 'un botón del volante', collective: 'el acelerador', throttleHold: 'un botón del volante',
+        reset: 'un botón del volante', view: 'la cruceta',
       },
     },
     more: {

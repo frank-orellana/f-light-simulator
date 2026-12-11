@@ -732,24 +732,34 @@ export const en = {
     // The usual choice per controller type (docs/CONTROLLERS.md, Suggestions).
     usual: (choice: string) => `Usually: ${choice}.`,
     usualBy: {
-      radio: { throttle: 'the stick that stays where you leave it', flightMode: 'a 3-position switch', arm: 'a 2-position switch out of easy reach' },
+      radio: {
+        throttle: 'the stick that stays where you leave it', yaw: 'a stick, by your stick mode', pitch: 'a stick, by your stick mode',
+        roll: 'a stick, by your stick mode', flightMode: 'a 3-position switch', arm: 'a 2-position switch out of easy reach',
+        flaps: 'a 3-position switch or a knob', gear: 'a 2-position switch', collective: 'the throttle stick',
+        throttleHold: 'a 2-position switch', reset: 'a momentary switch or button', view: 'a momentary button',
+      },
       gamepad: {
         throttle: 'the right trigger. The left stick springs back to half power', yaw: 'left stick, or the shoulder buttons', pitch: 'right stick',
-        roll: 'right stick', flightMode: 'a shoulder button', arm: 'Start or Menu',
+        roll: 'right stick', flightMode: 'a shoulder button', arm: 'Start or Menu', flaps: 'D-pad up and down', gear: 'a face button',
+        collective: 'left stick up and down', throttleHold: 'a shoulder button', reset: 'Back or View', view: 'the top face button',
       },
       flightstick: {
         throttle: 'the slider or throttle lever', yaw: 'twist the grip, or two base buttons', pitch: 'push and pull',
-        roll: 'left and right', flightMode: 'a base button', arm: 'a base button away from your thumb',
+        roll: 'left and right', flightMode: 'a base button', arm: 'a base button away from your thumb', flaps: 'two base buttons',
+        gear: 'a base button', collective: 'the slider', throttleHold: 'a base button', reset: 'a base button', view: 'the hat',
       },
       yoke: {
         throttle: 'a throttle lever', yaw: 'rudder pedals, or the hat', pitch: 'push and pull',
-        roll: 'turn the yoke', flightMode: 'a panel switch', arm: 'a toggle switch',
+        roll: 'turn the yoke', flightMode: 'a panel switch', arm: 'a toggle switch', flaps: 'the flap lever',
+        gear: 'the gear lever or a switch', collective: 'a spare lever', throttleHold: 'a panel switch', reset: 'a yoke button', view: 'the hat',
       },
       wheel: {
         throttle: 'the gas pedal', yaw: 'clutch and brake', pitch: 'the paddles or D-pad',
         roll: 'turn the wheel', flightMode: 'a wheel button', arm: 'a button you will not hit while turning',
+        flaps: 'two wheel buttons', gear: 'a wheel button', collective: 'the gas pedal', throttleHold: 'a wheel button',
+        reset: 'a wheel button', view: 'the D-pad',
       },
-    } as Record<'radio' | 'gamepad' | 'flightstick' | 'yoke' | 'wheel', Partial<Record<'throttle' | 'yaw' | 'pitch' | 'roll' | 'flightMode' | 'arm', string>>>,
+    } as Record<'radio' | 'gamepad' | 'flightstick' | 'yoke' | 'wheel', Partial<Record<'throttle' | 'yaw' | 'pitch' | 'roll' | 'flightMode' | 'arm' | 'flaps' | 'gear' | 'collective' | 'throttleHold' | 'reset' | 'view', string>>>,
     more: {
       title: 'Anything else?',
       text: 'Optional. Add the actions you want on your controller. You can do this later too.',
