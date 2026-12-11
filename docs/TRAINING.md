@@ -17,16 +17,21 @@ Code already built:
 - `packages/core/src/map.ts`, `town.ts`, `flightModel.ts`, `session.ts`, `contacts.ts`
   (named map anchors, airborne spawns, main-wheel braking)
 - `packages/core/src/training.ts` (lesson step engine, goal evaluators including `pursuit`,
-  checkpoints, `lockControls`, `speedGuide`, `trackGuide`, weighted 70% grading, `TrainingSnapshot`)
+  checkpoints, `lockControls`, `speedGuide`, `trackGuide`, live center coaching cues `liveCue`,
+  persistent full-course guide splines, weighted 70% grading, `TrainingSnapshot`)
 - `packages/core/src/lessons/` (`rcPlane.ts`, `realPlane.ts`, `rcHeli.ts`, `realHeli.ts`,
-  `fpvDrone.ts`, `lessons.ts` — all 19/19 lessons across 5 tracks, covered by `pnpm test`)
+  `fpvDrone.ts`, `lessons.ts` — all 19/19 lessons across 5 tracks, covered by `pnpm test`;
+  unplaytested tracks gated via `comingSoon` in `data/tutorials.json`)
 - `packages/core/src/achievements.ts`, `progress.ts`, `gameAccount.ts` (lesson & track
   achievements, monotonic `Profile.progress` with `bestScore` & `bestTime`, `GameAccountBridge`)
-- `apps/web/src/render/training.ts` and `scene.ts` (pooled 3D gates, zones, hover volumes,
-  blue/green/orange path boxes, pursuit orb + ribbon trail, pulsing control-surface highlights & pointers)
+- `apps/web/src/render/training.ts` and `scene.ts` (static Fresnel neon-tube gates — standing
+  arches on the ground, full rings in the sky — slim persistent `CreateTube` guide lines,
+  zones, hover volumes, blue/green/orange path boxes, neon pursuit orbs, quality-scaled
+  whitelisted `GlowLayer` on main camera only, pulsing control-surface highlights & pointers)
 - `apps/web/src/ui/StartMenu.vue` (`training` screen per `docs/design/source/Training.dc.html`),
-  `TrainingHud.vue`, `TrainingSummary.vue`, `VirtualStick.vue` (controller-aware cues, speed/steer
-  stick feedback, 4 s fail countdown, graded summary card)
+  `TrainingHud.vue`, `TrainingSummary.vue`, `VirtualStick.vue` (controller-aware cues, center
+  live coaching pill, Restart step / Restart lesson, speed/steer stick feedback, 4 s fail
+  countdown, manual view-switch preservation, graded summary card)
 - `apps/web/src/platform/gameAccount.ts` (local web stub) and `apps/web/src/i18n/locales/{en,es}.ts`
   (full English & Spanish copy for all 5 tracks and 19 lessons)
 
@@ -68,10 +73,10 @@ Code still to build:
 | Training start menu | Built | `StartMenu.vue` (`training` screen redesigned per `Training.dc.html`): track pill counters, auto-select next unfinished lesson, score/time status pills, live aircraft preview, locked lesson assist. |
 | Lesson execution engine | Built | `packages/core/src/training.ts` wired into `App.vue`: all goal primitives (including `pursuit`), `lockControls`, `speedGuide`, `trackGuide`, 4 s fail countdown, weighted 70% grading, and `recordTutorialStep` / `recordTutorialScore` / `recordTutorialCompletion`. |
 | Map spawn anchors & airborne starts | Built | Named anchors (`rcStrip`, `rcPad`, `mainRunway`, `apron`, `roof`) on `TOWN_AIRFIELD`; optional `SpawnOptions` (`agl`, `speed`) on all three flight models and `FlightSession.resetTo()`. |
-| 3D training visuals | Built | `apps/web/src/render/training.ts`: pooled frozen-material gates (green/red flash), ground zones, hover cylinders, blue/green/orange path boxes, pulsing control-surface highlights + pointers, and pursuit orb + ribbon trail. |
-| All 5 lesson tracks (19/19 lessons) | Built | `packages/core/src/lessons/{rcPlane,realPlane,rcHeli,realHeli,fpvDrone}.ts` + `en.ts`/`es.ts`. Spawn/checkpoint/grading unit-tested with real flight models; needs live pilot playtest tuning on the 4 newer tracks. |
-| Training pursuit | Built | Catmull-Rom spline orb with adaptive rubber-banding and preview ribbon trail, integrated into `rc-plane-turns`, `fpv-drone-forward`, and `rc-heli-forward`. |
-| Flat-screen HUD & graded summary | Built | `TrainingHud.vue` (controller-aware input cues, live timer, warnings, 4 s fail countdown), `VirtualStick.vue` (green speed-reached & steer cues), `TrainingSummary.vue` (70% pass-mark bar, score breakdown, Replay / Next lesson / Menu). |
+| 3D training visuals | Built | `apps/web/src/render/training.ts`: static Fresnel neon-tube gates (standing arches on ground, full rings in sky), slim persistent `CreateTube` course guide lines, ground zones, hover cylinders, blue/green/orange path boxes, neon pursuit orb, pulsing control-surface highlights + pointers, and quality-scaled main-camera `GlowLayer` (off on `low` and outside training). |
+| All 5 lesson tracks (19/19 lessons) | Built | `packages/core/src/lessons/{rcPlane,realPlane,rcHeli,realHeli,fpvDrone}.ts` + `en.ts`/`es.ts`. All 4 RC plane lessons are enabled; the other 4 tracks are authored and unit-tested with real flight models and gated via `comingSoon` in `data/tutorials.json` until live-playtested. |
+| Training pursuit | Built | Catmull-Rom spline neon orb with adaptive rubber-banding and continuous guide line, integrated into `rc-plane-turns`, `fpv-drone-forward`, and `rc-heli-forward`. |
+| Flat-screen HUD & graded summary | Built | `TrainingHud.vue` (controller-aware cues, center `liveCue` pill, Restart step & Restart lesson, live timer, warnings, 4 s fail countdown), `VirtualStick.vue` (green speed-reached & steer cues), `TrainingSummary.vue` (70% pass-mark bar, score breakdown, Replay / Next lesson / Menu). |
 | WebXR in-world board (`xrBoard.ts`) | Missing (Phase 6) | Deferred until Quest 3 WebXR session work begins; `TrainingSnapshot` is already WebXR-ready. |
 | Telemetry, leaderboards & account sync | Partial | First visit opens the `mode` screen; `bestScore`/`bestTime` stored locally; `tutorial_start`/`tutorial_finish` telemetry events, leaderboards, and account login/sync wait on Accounts & online. |
 

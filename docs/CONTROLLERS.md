@@ -55,12 +55,20 @@ picture: that is always the two virtual sticks (see Live view).
 | Keyboard, touch, phone (later), mouse (later) | Keys (on/off), touch sticks | Built in sources, not set up per model. Keys ramp (`DigitalSticks`). |
 
 ### Several controllers at once
-All set-up controllers fly together (`combineInputs`: sticks add, throttle and levers take the
-highest, switches take the last). So a yoke plus pedals plus a throttle quadrant works if each
-is set up for its own functions.
+All set-up controllers (and keyboard/touch) fly together through per-axis last-moved-wins
+arbitration (`InputArbiter` in `input.ts`): whichever source moved a stick, lever (`throttle`,
+`collective`, `flaps`) or switch most recently owns that function (past `AXIS_MOVE_THRESHOLD`
+so potentiometer jitter is ignored). Before movement, centred axes prefer the source nearest
+zero, levers take the highest, and selecting or calibrating a controller immediately claims
+its bound functions. So a yoke plus pedals plus a throttle quadrant each drive their own bound
+functions simultaneously, while an untouched second controller parked above zero throttle or
+with stick drift never acts as a floor or pulls off-centre.
 
 A stick control may be left unbound (`Mapping`), so pedals alone or a quadrant alone can be set
-up for just their functions; the guided calibration offers "I have no … control" per stick.
+up for just their functions (only bound axes participate in arbitration); the guided
+calibration offers "I have no … control" per stick. The top-right controller icon
+(`ui/ControllerStatus.vue`) shows a compact count badge (highlighted when two or more
+controllers are connected) so players always notice when multiple controllers are active.
 
 ## Raw input kinds
 The game learns the kind of an input from its rest value and how it moves, never from a
@@ -215,9 +223,9 @@ models flown together, with a mapping for each.
   controller, always" or "these controllers together" (named after them, e.g. "RadioMaster
   Pocket + G920"; the player can rename it). The default is "together" when the setup gives up
   or shares a function another connected controller drives, else "always".
-- **One picture:** the live view shows the whole rig combined (`combineInputs`), and each
+- **One picture:** the live view shows the whole rig combined (`InputArbiter`), and each
   function lists every input driving it ("Yaw: radio, left stick; G920, clutch and gas"). A
-  function on two controllers is allowed (they add up), but shown, so it is a choice.
+  function on two controllers is allowed (last-moved wins per axis), and shown, so it is a choice.
 - **Switching:** Settings > Controls lists the rigs and single setups that fit what is
   connected; the player can pick one for this session.
 - **Later:** more than one named setup for the same rig (e.g. "Drones" and "Airplanes", the
