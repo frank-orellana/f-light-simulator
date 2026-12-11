@@ -1064,20 +1064,15 @@ export class TrainingRunner {
     const cacheKey = `${segStart}-${segEnd}`;
     if (this.courseGuideCache.has(cacheKey)) return this.courseGuideCache.get(cacheKey)!;
 
-    // If a ground-taxi segment uses explicit strip boxes and no step defines a guidePath, skip auto guide.
     let hasGuideData = false;
-    let hasBoxesOnly = true;
     for (let k = segStart; k <= segEnd; k++) {
       const s = this.lesson.steps[k];
-      if (s.guidePath && s.guidePath.length >= 2) {
+      if ((s.guidePath && s.guidePath.length >= 2) || (s.goal.kind === 'gateSequence' && s.goal.gates.length > 0)) {
         hasGuideData = true;
-        hasBoxesOnly = false;
-      } else if (s.goal.kind === 'gateSequence' && s.goal.gates.length > 0) {
-        hasGuideData = true;
-        if (!s.markers?.some((m) => m.kind === 'path')) hasBoxesOnly = false;
+        break;
       }
     }
-    if (!hasGuideData || hasBoxesOnly) {
+    if (!hasGuideData) {
       this.courseGuideCache.set(cacheKey, null);
       return null;
     }
@@ -1090,15 +1085,18 @@ export class TrainingRunner {
       }
     };
 
-    // Start smoothly at the segment's initial spawn (wheel height on ground, slightly below in air).
+    // Start 1 m in front of the aircraft's initial spawn (wheel height on ground, slightly below in air)
+    // so the tube never intersects the nose, gear, or cockpit camera.
     const firstStep = this.lesson.steps[segStart];
     const startPose = resolveSpawnPose(this.map, firstStep.checkpoint ?? this.lesson.spawn, this.groundAt);
-    const startGround = this.groundAt(startPose.at[0], startPose.at[2]);
+    const startX = startPose.at[0] + Math.sin(startPose.heading);
+    const startZ = startPose.at[2] + Math.cos(startPose.heading);
+    const startGround = this.groundAt(startX, startZ);
     const startAgl = startPose.options?.agl ?? 0;
     const startY = startAgl > 1
       ? Math.max(startGround + 0.18, startPose.at[1] + startAgl - 0.25)
       : startGround + 0.16;
-    pushDedup([startPose.at[0], startY, startPose.at[2]]);
+    pushDedup([startX, startY, startZ]);
 
     let lastGate: { anchor: MapAnchor; gate: GateSpec } | null = null;
     for (let k = segStart; k <= segEnd; k++) {
@@ -1112,6 +1110,11 @@ export class TrainingRunner {
           pushDedup(this.gateGuidePoint(a, g));
           lastGate = { anchor: a, gate: g };
         }
+      } else if (s.goal.kind === 'zone' && s.goal.onGround) {
+        // Lead ground taxi guides cleanly into the center of the stop box.
+        const zc = anchorToWorld(a, s.goal.zone.center, this.groundAt);
+        pushDedup([zc[0], this.groundAt(zc[0], zc[2]) + 0.16, zc[2]]);
+        lastGate = null;
       }
     }
 

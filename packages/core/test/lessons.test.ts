@@ -101,3 +101,26 @@ test('rc-plane-landing has a smooth monotonic approach guide and rc-plane-turns 
   const dist = Math.hypot(dx, dz);
   assert.ok(forwardDot > 15 && dist < 50, `orb should start ahead of last gate (forwardDot=${forwardDot.toFixed(1)}, dist=${dist.toFixed(1)})`);
 });
+
+test('rc-plane-controls taxi step emits a continuous guide tube starting 1 m ahead of spawn into the stop box', () => {
+  const controls = findLesson('rc-plane-controls')!;
+  const runner = new TrainingRunner(controls, TOWN_AIRFIELD, () => 0);
+  runner.start();
+  // Skip the 3 control-check steps (rudder, elevator, ailerons) into step 3 (taxi-gates).
+  runner.skipStep();
+  runner.skipStep();
+  runner.skipStep();
+  const snap = runner.snapshot();
+  assert.equal(snap.stepId, 'taxi-gates');
+  const guide = snap.markers.find((m) => m.kind === 'guide');
+  assert.ok(guide?.points && guide.points.length >= 10, 'taxiing lesson should emit a guide tube');
+  const spawn = resolveSpawnPose(TOWN_AIRFIELD, controls.steps[3].checkpoint ?? controls.spawn, () => 0);
+  const expectedStartX = spawn.at[0] + Math.sin(spawn.heading);
+  const expectedStartZ = spawn.at[2] + Math.cos(spawn.heading);
+  assert.ok(
+    Math.hypot(guide.points[0][0] - expectedStartX, guide.points[0][2] - expectedStartZ) < 0.05,
+    `taxi guide should start 1 m ahead of spawn (${expectedStartX}, ${expectedStartZ}), got (${guide.points[0][0]}, ${guide.points[0][2]})`,
+  );
+  const last = guide.points[guide.points.length - 1];
+  assert.ok(last[2] > spawn.at[2] + 90, `taxi guide should reach into the stop box (got end z=${last[2]})`);
+});

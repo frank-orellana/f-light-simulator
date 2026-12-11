@@ -583,11 +583,12 @@ test('crossing a step gate keeps markers visible through step_complete and groun
   const runner = new TrainingRunner(lesson, map, flatGround);
   runner.start();
 
-  // Initial guide path for a ground strip gate should start near wheel level (<= 0.3 m AGL)
+  // Initial guide path for a ground strip gate should start 1 m ahead of spawn near wheel level (<= 0.3 m AGL)
   // AND already show the upcoming climb gate + chained climb guide BEFORE crossing gate 0.
   let snap = runner.update(0.1, makeState({ position: [0, 0, -40], onGround: true }), NEUTRAL);
   const startGuide = snap.markers.find((m) => m.kind === 'guide');
   assert.ok(startGuide && startGuide.points && startGuide.points.length >= 10);
+  assert.ok(Math.abs(startGuide.points[0][2] - -39) < 0.05, `guide should start 1 m ahead of spawn (z=-39), got ${startGuide.points[0][2]}`);
   assert.ok(startGuide.points[0][1] <= 0.3, `ground guide should start near wheel level, got ${startGuide.points[0][1]}`);
   const endY = startGuide.points[startGuide.points.length - 1][1];
   assert.ok(endY >= 12, `chained guide should already climb toward upcoming gate (got endY=${endY})`);
