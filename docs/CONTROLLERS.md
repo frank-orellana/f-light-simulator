@@ -361,14 +361,17 @@ Assign/Reassign, Invert, Press steps, Clear; Copy from another controller; expor
 (`ImportedController`); start again.
 
 Guided calibration (`ui/GuidedCalibration.vue`) is the same for every type: controller type and
-stick mode, full range, rest, the four sticks, flight mode and arm (skippable), and a last check
-with Invert, each step with the type's usual choice. A controller with no setup starts in it.
-Still to build, as settled in docs/design/README.md: gamepad power on the right trigger first
-(a self-centring stick warns and does not move on by itself); arm asked only for drones, and an
-optional step adding more actions by aircraft (flaps, gear, collective, throttle hold, reset,
-view); the final check showing switches react; starting with no controller (from the welcome
-screen and Settings); Exit asking to save or discard once the sticks are done; and suggestions
-from what the controller has (not only its type).
+stick mode (or copy another controller's setup, or load a file, straight to the last check),
+full range, rest, the four sticks, flight mode, arm (drones only), more actions by aircraft
+(flaps, gear, collective, throttle hold, governor, view, reset, fast forward), and a last check
+where switches react and sticks can be inverted. Each step shows the type's usual choice; stick
+steps draw the controller type with the part to move (placeholder drawings) and offer other
+ways (twist, two buttons, the hat, pedals, paddles). Gamepad power asks for the right trigger;
+a stick that springs back warns and does not move on by itself. A skipped stick control is saved
+as one the controller does not have (`ControllerProfile.none`). Exit asks to save or discard once
+the sticks are done. A controller with no setup starts in it; with none connected (welcome
+screen, Settings) it waits for one ("Press any button"). Still to build: "Another controller"
+as a way (needs rigs), and suggestions from what the controller has (not only its type).
 
 ## Telemetry
 `controller_seen` (key, id, ids, detected type, relay) and `controller_saved` (type, name,
@@ -380,8 +383,8 @@ controllers get built-in profiles first and feed the community defaults.
 In the code:
 1. A stick control can be left unbound (it reads as neutral; keys or touch cover it), and the
    guided calibration offers "I have no … control". Assign in the list adds one control by
-   moving it (`mirrorHalf` gives a stick axis its other half). Not yet: marking a control as
-   "My controller has no …" in the list, so the footer stops counting it as not set.
+   moving it (`mirrorHalf` gives a stick axis its other half). "My controller has no …" is
+   saved (`ControllerProfile.none`) and not counted as not set.
 2. No nudge (lever or throttle from two buttons), no lever stops on a button, no up/down
    stepping on a hat, no radio switch sent as buttons with none for the middle.
 3. Split pairs of buttons do not ramp like keys and hats.
@@ -390,13 +393,14 @@ In the code:
 5. Guided calibration: see Setup flow for what it still lacks.
 6. Setup screen: the full-screen layout is built (sticks and switch chips beside the Controls,
    Setup and Raw tabs, Edit rows, ? help with the usual choice, Assign showing what it found,
-   the no-setup banner, Start again). Not yet: the banner for a guessed setup (needs 7), the
-   small aircraft drawings that move with each stick control, Export and Import in the Setup
-   tab (they are in Settings), and the usual choice for switches beyond flight mode and arm.
+   the no-setup banner, small aircraft that move with each stick control, two columns on wide
+   screens, Export, Import and Start again). Not yet: the banner for a guessed setup (needs 7)
+   and the pedals prompt (needs 9).
 7. No built-in profiles, type templates or community defaults; `PRODUCTS` only names models.
 8. A guessed setup is not looked up by browser and OS.
 9. No rigs: a setup belongs to one controller model only.
-10. Suggestions: only the guided calibration's usual choice per type, in the locales.
+10. Suggestions: the usual choice per type for every function with one, in the locales; not yet
+    from what the controller has.
 11. Functions the suggestions need that do not exist yet: wheel brakes, look around (hat).
 
 In the design (`Controller.dc.html`; its decisions and open items are in
