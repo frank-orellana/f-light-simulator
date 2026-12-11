@@ -11,6 +11,12 @@ export const debugPilot = (() => {
   return debug && at?.length === 2 && at.every(Number.isFinite) ? at as [number, number] : undefined;
 })();
 
+/**
+ * In debug mode, the tree lab (render/treeLab.ts): `&treelab=1` for groves of every technique
+ * near the start, `&treelab=<technique>` for a wood of 400 of one.
+ */
+export const debugTreeLab = debug ? params.get('treelab') ?? undefined : undefined;
+
 const STYLE = 'color:#6cf;font-weight:bold';
 
 /** console.log with an [f-light] tag, only in debug mode. */
