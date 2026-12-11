@@ -131,7 +131,8 @@ test('a saved controller survives export and import; broken files are refused', 
   assert.equal(controllerFromText('not json'), undefined);
   assert.equal(controllerFromText('{"type":"toaster"}'), undefined);
   const { roll: _, ...noRoll } = mapping;
-  assert.equal(controllerFromText(JSON.stringify({ type: 'radio', mapping: noRoll })), undefined);
+  // A stick control may be missing (no aileron on this controller): kept as it is.
+  assert.deepEqual(controllerFromText(JSON.stringify({ type: 'radio', mapping: noRoll }))?.mapping, noRoll);
   const badSign = { ...mapping, yaw: { ...b(3), sign: 0 } };
   assert.equal(controllerFromText(JSON.stringify({ type: 'radio', mapping: badSign })), undefined);
 });

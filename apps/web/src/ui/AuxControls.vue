@@ -38,7 +38,7 @@ const extra = ref<{ kind: 'down' } | { kind: 'each'; got: number[]; total: numbe
 // Assigning by moving it, skipping channels other controls already use (and, for extra
 // buttons, the switch's own).
 const used = (name: AuxName) => [
-  ...CONTROL_NAMES.map((n) => props.mapping[n].channel),
+  ...CONTROL_NAMES.flatMap((n) => props.mapping[n]?.channel ?? []),
   ...AUX_NAMES.filter((n) => n !== name).flatMap((n) => props.mapping[n]?.channel ?? []),
   ...(extra.value?.kind === 'down' ? [props.mapping[name]?.channel ?? -1] : []),
   ...(extra.value?.kind === 'each' ? extra.value.got : []),

@@ -59,9 +59,8 @@ All set-up controllers fly together (`combineInputs`: sticks add, throttle and l
 highest, switches take the last). So a yoke plus pedals plus a throttle quadrant works if each
 is set up for its own functions.
 
-Gap: a `Mapping` must bind all four sticks, so pedals alone or a quadrant alone cannot be set
-up. Bindings for the four sticks must become optional, with the calibration offering "this
-controller has no rudder" (skip) per function.
+A stick control may be left unbound (`Mapping`), so pedals alone or a quadrant alone can be set
+up for just their functions; the guided calibration offers "I have no … control" per stick.
 
 ## Raw input kinds
 The game learns the kind of an input from its rest value and how it moves, never from a
@@ -225,7 +224,7 @@ models flown together, with a mapping for each.
   pedals on collective for helicopters), chosen by aircraft category.
 - **Data (planned):** `Profile.rigs`: `{ models: string[] (model keys, sorted), name?,
   mappings: Record<modelKey, Mapping> }[]`. Type stays per controller in `Profile.controllers`.
-  Needs the four stick bindings to become optional (see Gaps). `controller_saved` adds the
+  Stick bindings are optional, so pedals alone can be set up. `controller_saved` adds the
   other models in the rig, so the community defaults can learn "pedals with a radio" too.
 
 ## Suggestions
@@ -364,9 +363,12 @@ Assign/Reassign, Invert, Press steps, Clear; Copy from another controller; expor
 Guided calibration (`ui/GuidedCalibration.vue`) is the same for every type: controller type and
 stick mode, full range, rest, the four sticks, flight mode and arm (skippable), and a last check
 with Invert, each step with the type's usual choice. A controller with no setup starts in it.
-Still to build: skipping a stick function the controller does not have (needs gap 1), the
-aircraft's other functions (flaps, gear, collective, throttle hold) and reset and view in the
-flow, and suggestions from what the controller has (not only its type).
+Still to build, as settled in docs/design/README.md: gamepad power on the right trigger first
+(a self-centring stick warns and does not move on by itself); arm asked only for drones, and an
+optional step adding more actions by aircraft (flaps, gear, collective, throttle hold, reset,
+view); the final check showing switches react; starting with no controller (from the welcome
+screen and Settings); Exit asking to save or discard once the sticks are done; and suggestions
+from what the controller has (not only its type).
 
 ## Telemetry
 `controller_seen` (key, id, ids, detected type, relay) and `controller_saved` (type, name,
@@ -376,8 +378,9 @@ controllers get built-in profiles first and feed the community defaults.
 
 ## Gaps
 In the code:
-1. The four sticks must all be bound: a controller cannot supply only some functions
-   (pedals, quadrant), and the guided calibration cannot skip one.
+1. A stick control can be left unbound (it reads as neutral; keys or touch cover it), and the
+   guided calibration offers "I have no … control". Not yet: adding one control to a setup
+   without running the guided calibration again (Assign for sticks in the list).
 2. No nudge (lever or throttle from two buttons), no lever stops on a button, no up/down
    stepping on a hat, no radio switch sent as buttons with none for the middle.
 3. Split pairs of buttons do not ramp like keys and hats.

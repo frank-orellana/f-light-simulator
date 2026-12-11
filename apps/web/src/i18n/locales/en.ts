@@ -118,6 +118,7 @@ export const en = {
   assign: 'Assign',
   clear: 'Clear',
   notAssigned: 'Not assigned',
+  notOnController: 'Not on this controller: keys or touch cover it',
   assignHelp: (name: string) => `${name}: move it through all its positions, then press Done.`,
   assignDone: 'Done',
   switchHow: 'How it is used',
@@ -439,7 +440,8 @@ export const en = {
       },
     },
   },
-  controls: { throttle: 'Throttle', yaw: 'Rudder', pitch: 'Elevator', roll: 'Aileron' },
+  // In lists: the flying word, then the RC name (docs/design/README.md).
+  controls: { throttle: 'Power (throttle)', yaw: 'Yaw (rudder)', pitch: 'Pitch (elevator)', roll: 'Roll (aileron)' },
   // Players count axes and buttons from 1; a hat is a d-pad read as one axis.
   inputNames: {
     axis: (n: number) => `Axis ${n}`,
@@ -456,6 +458,7 @@ export const en = {
     looksRight: 'Looks right',
     saveAndFly: 'Save and fly',
     skip: 'Skip',
+    noControl: (name: string) => `I have no ${name.toLowerCase()} control`,
     tryAgain: 'Try again',
     found: { title: 'Is this your controller?', text: (name: string) => `${name}. Change anything that is wrong.` },
     type: 'Type',

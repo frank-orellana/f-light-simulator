@@ -177,14 +177,18 @@ const doneRows = computed(() => {
   const m = final.value;
   if (!m) return [];
   return [
-    ...CONTROL_NAMES.map((n) => ({ key: n, name: t.guided.sticks[n], input: inputLabel(m[n], props.axes), stick: n as ControlName | null, inverted: !!inverted.value[n] })),
+    ...CONTROL_NAMES.map((n) => {
+      const b = m[n];
+      return { key: n, name: t.guided.sticks[n], input: b ? inputLabel(b, props.axes) : t.guided.skipped, stick: b ? n as ControlName : null, inverted: !!inverted.value[n] };
+    }),
     ...AUX_STEPS.map((n) => ({ key: n, name: t.auxControls[n], input: m[n] ? inputLabel(m[n]!, props.axes) : t.guided.skipped, stick: null, inverted: false })),
   ];
 });
 const inverted = ref<Partial<Record<ControlName, boolean>>>({});
 function invert(name: ControlName) {
-  if (!sticks.value) return;
-  sticks.value = { ...sticks.value, [name]: invertBinding(sticks.value[name]) };
+  const b = sticks.value?.[name];
+  if (!sticks.value || !b) return;
+  sticks.value = { ...sticks.value, [name]: invertBinding(b) };
   inverted.value = { ...inverted.value, [name]: !inverted.value[name] };
 }
 const doneControls = computed(() => (final.value ? readControls(raw.value, final.value) : null));
@@ -203,6 +207,7 @@ function next() {
   else if (final.value) emit('done', final.value, type.value, mode.value);
 }
 function skip() {
+  if (phase.value === 'calib' && calStep.value >= 3) { calibration.skip(); return; } // no such stick control
   if (phase.value !== 'aux') return;
   const name = auxStep.value;
   aux.cancel();
@@ -310,6 +315,7 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
 
       <footer class="ft">
         <button v-if="phase === 'aux'" @click="skip">{{ t.guided.skip }}</button>
+        <button v-else-if="phase === 'calib' && current && calStep >= 3" @click="skip">{{ t.guided.noControl(t.guided.sticks[current]) }}</button>
         <button v-if="got" @click="retry">{{ t.guided.tryAgain }}</button>
         <span class="gap" />
         <button class="primary" :disabled="waiting" @click="next">{{ nextLabel }}</button>

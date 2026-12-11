@@ -51,10 +51,10 @@ const mode2 = {
 test('changing mode keeps each physical stick where it is', () => {
   const mode1 = remapMode(mode2, 2, 1);
   // Mode 1 left stick: rudder (x) and elevator (y), on the channels of the left stick.
-  assert.equal(mode1.yaw.channel, 3);
-  assert.equal(mode1.pitch.channel, 2);
-  assert.equal(mode1.throttle.channel, 1);
-  assert.equal(mode1.roll.channel, 0);
+  assert.equal(mode1.yaw!.channel, 3);
+  assert.equal(mode1.pitch!.channel, 2);
+  assert.equal(mode1.throttle!.channel, 1);
+  assert.equal(mode1.roll!.channel, 0);
   assert.deepEqual(mode1.flightMode, mode2.flightMode);
   // Left stick pushed up (channel 2 high): was more throttle, is now nose down.
   const up = [0, 0, 1, 0];
@@ -148,7 +148,7 @@ test('a d-pad reported as one hat axis gives whole centred controls, one per axi
   const up = detectBinding(rest, at(1), ranges, [], ['2x'])!;
   assert.deepEqual({ hat: up.hat, sign: up.sign }, { hat: 'y', sign: 1 });
   const back = controllerFromText(JSON.stringify({ type: 'gamepad', mapping: { roll: yaw, pitch, yaw, throttle: yaw } }));
-  assert.equal(back?.mapping?.pitch.hat, 'y');
+  assert.equal(back?.mapping?.pitch?.hat, 'y');
 });
 
 test('a switch on a button that steps moves on each press; without stepping it holds only while pressed', () => {
@@ -206,7 +206,7 @@ test('a dead zone reads as centre and the rest of the travel still reaches full'
   // A split pair keeps its dead zone when inverted.
   const pair: Binding = { ...b, channel: 4, rest: 0, min: 0, max: 1, opposite: { channel: 5, rest: 0, min: 0, max: 1, sign: 1 } };
   assert.equal(invertBinding(pair).dead, 0.1);
-  assert.equal(copyMapping({ roll: b, pitch: b, yaw: b, throttle: b }).roll.dead, 0.1);
+  assert.equal(copyMapping({ roll: b, pitch: b, yaw: b, throttle: b }).roll!.dead, 0.1);
 });
 
 test('inputs are named as the player counts them: axes, then buttons, from 1', () => {
@@ -222,7 +222,7 @@ test('a new gamepad calibration starts with a dead zone on its centred sticks; a
   const b: Binding = { channel: 0, rest: 0, min: -1, max: 1, sign: 1 };
   const m = { roll: b, pitch: b, yaw: { ...b, dead: 0.02 }, throttle: b };
   const pad = withDeadZones(m, 'gamepad');
-  assert.deepEqual([pad.roll.dead, pad.pitch.dead, pad.yaw.dead, pad.throttle.dead], [0.08, 0.08, 0.02, undefined]);
+  assert.deepEqual([pad.roll!.dead, pad.pitch!.dead, pad.yaw!.dead, pad.throttle!.dead], [0.08, 0.08, 0.02, undefined]);
   assert.equal(withDeadZones(m, 'radio'), m);
 });
 
@@ -267,4 +267,18 @@ test('a 2-position switch stands for the switch positions chosen', () => {
   const back = controllerFromText(JSON.stringify({ type: 'radio', mapping: m([1, 2]) }));
   assert.deepEqual(back?.mapping?.flightMode?.positions, [1, 2]);
   assert.deepEqual(copyMapping(m([0, 2])).flightMode?.positions, [0, 2]);
+});
+
+test('a stick control not bound reads as neutral, survives a mode change and an import', () => {
+  const b: Binding = { channel: 0, rest: 0, min: -1, max: 1, sign: 1 };
+  const t: Binding = { channel: 2, rest: -1, min: -1, max: 1, sign: 1 };
+  const noRudder = { roll: b, pitch: { ...b, channel: 1 }, throttle: t };
+  assert.deepEqual(readControls([1, 0, 1], noRudder), { roll: 1, pitch: 0, yaw: 0, throttle: 1 });
+  // Mode 2 to 1: yaw's place (left stick, x) stays empty, whatever control moves there.
+  const mode1 = remapMode(noRudder, 2, 1);
+  assert.equal(mode1.yaw, undefined);
+  assert.deepEqual(Object.keys(mode1).sort(), ['pitch', 'roll', 'throttle']);
+  assert.deepEqual(controllerFromText(JSON.stringify({ type: 'yoke', mapping: noRudder }))?.mapping, noRudder);
+  const pedalsOnly = { yaw: b };
+  assert.deepEqual(readControls([0.5], pedalsOnly), { roll: 0, pitch: 0, yaw: 0.5, throttle: 0 });
 });

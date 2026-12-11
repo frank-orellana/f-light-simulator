@@ -101,7 +101,8 @@ export function withDeadZones(m: Mapping, type: ControllerType): Mapping {
   if (!dead) return m;
   const out = { ...m };
   for (const name of ['roll', 'pitch', 'yaw'] as const) {
-    if (!out[name].hat && out[name].dead === undefined) out[name] = { ...out[name], dead };
+    const b = out[name];
+    if (b && !b.hat && b.dead === undefined) out[name] = { ...b, dead };
   }
   return out;
 }
@@ -172,7 +173,8 @@ export function controllerFromText(text: string): ControllerProfile | undefined 
   if (isStickMode(v.mode)) out.mode = v.mode;
   if (v.mapping !== undefined) {
     const m = v.mapping;
-    if (!m || !CONTROL_NAMES.every((n) => isBinding(m[n]))) return undefined;
+    // Stick controls may be missing (keys or touch cover them); any given must be valid.
+    if (!m || !CONTROL_NAMES.every((n) => m[n] === undefined || isBinding(m[n]))) return undefined;
     out.mapping = Object.fromEntries([...CONTROL_NAMES, ...AUX_NAMES]
       .filter((n) => isBinding(m[n])).map((n) => [n, { ...(m[n] as Binding) }])) as Mapping;
   }

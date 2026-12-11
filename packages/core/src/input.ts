@@ -50,7 +50,9 @@ export function remapMode(m: Mapping, from: StickMode, to: StickMode): Mapping {
     for (const axis of ['x', 'y'] as const) {
       const was = oldSticks[side][axis];
       const now = newSticks[side][axis];
-      const b = { ...m[was] };
+      const bound = m[was];
+      if (!bound) { delete out[now]; continue; } // not bound: the new place stays empty too
+      const b = { ...bound };
       if ((was === 'throttle') !== (now === 'throttle')) b.sign = b.sign === 1 ? -1 : 1;
       if (now === 'throttle') { b.rest = b.sign === 1 ? b.min : b.max; delete b.opposite; }
       else if (was === 'throttle') b.rest = (b.min + b.max) / 2;
@@ -183,8 +185,9 @@ const readHat = (raw: number[], b: Binding) => {
   const d = hatDirection(raw[b.channel] ?? b.rest);
   return (b.hat === 'x' ? d.x : d.y) * b.sign;
 };
-/** The four sticks are always bound; aux controls only when the player (or a default) binds them. */
-export type Mapping = Record<ControlName, Binding> & Partial<Record<AuxName, Binding>>;
+/** Each control bound to the controller, by name. A stick control may be missing (a controller
+ *  without a rudder, pedals alone): it reads as neutral, so keys or touch can cover it. */
+export type Mapping = Partial<Record<ControlName, Binding>> & Partial<Record<AuxName, Binding>>;
 
 /** One physical input as the player counts them: axes and buttons each from 1. */
 export interface InputRef { kind: 'axis' | 'button'; n: number }
@@ -408,10 +411,10 @@ function readStep(raw: number[], b: Binding, total: number, s: StepState): numbe
  *  without it such a switch reads as held. */
 export function readControls(raw: number[], m: Mapping, steps?: SwitchSteps): Controls {
   const sticks = {
-    roll: readCentred(raw, m.roll),
-    pitch: readCentred(raw, m.pitch),
-    yaw: readCentred(raw, m.yaw),
-    throttle: readThrottle(raw, m.throttle),
+    roll: m.roll ? readCentred(raw, m.roll) : 0, // not bound: neutral, for keys or touch to cover
+    pitch: m.pitch ? readCentred(raw, m.pitch) : 0,
+    yaw: m.yaw ? readCentred(raw, m.yaw) : 0,
+    throttle: m.throttle ? readThrottle(raw, m.throttle) : 0,
   };
   const aux: Partial<Record<AuxName, number>> = {};
   for (const name of AUX_NAMES) {

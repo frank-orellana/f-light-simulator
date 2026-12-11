@@ -68,7 +68,8 @@ function guidedDone(m: Mapping, newType: ControllerType, newMode: StickMode) {
 
 // The two virtual sticks: what the aircraft receives from this controller's draft mapping.
 const live = computed(() => (mapping.value ? readControls(raw.value, mapping.value) : null));
-const allSet = Object.fromEntries(CONTROL_NAMES.map((n) => [n, true]));
+/** Bound stick controls: the others show greyed, "not set". */
+const bound = computed(() => Object.fromEntries(CONTROL_NAMES.map((n) => [n, !!mapping.value?.[n]])));
 
 // Another controller's setup as a starting point: its calibration, switches and type.
 const copyKey = ref('');
@@ -155,7 +156,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
         </div>
 
         <template v-if="mapping && live">
-          <div class="live"><SetupSticks :mode="mode" :controls="live" :set="allSet" /></div>
+          <div class="live"><SetupSticks :mode="mode" :controls="live" :set="bound" /></div>
           <p>{{ t.checkHelp }}</p>
           <LiveControls :mapping="mapping" :axes="axes" @invert="invert" @dead="setDead" />
           <AuxControls :mapping="mapping" :axes="axes" @bind="bindAux" />

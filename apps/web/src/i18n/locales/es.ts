@@ -119,6 +119,7 @@ export const es: Messages = {
   assign: 'Asignar',
   clear: 'Quitar',
   notAssigned: 'Sin asignar',
+  notOnController: 'No está en este control: lo cubren las teclas o la pantalla',
   assignHelp: (name: string) => `${name}: muévelo por todas sus posiciones y pulsa Listo.`,
   assignDone: 'Listo',
   switchHow: 'Cómo se usa',
@@ -440,7 +441,7 @@ export const es: Messages = {
       },
     },
   },
-  controls: { throttle: 'Acelerador', yaw: 'Timón', pitch: 'Elevador', roll: 'Alerón' },
+  controls: { throttle: 'Potencia (acelerador)', yaw: 'Guiñada (timón)', pitch: 'Cabeceo (elevador)', roll: 'Alabeo (alerón)' },
   // Players count axes and buttons from 1; a hat is a d-pad read as one axis.
   inputNames: {
     axis: (n: number) => `Eje ${n}`,
@@ -456,6 +457,7 @@ export const es: Messages = {
     looksRight: 'Está bien',
     saveAndFly: 'Guardar y volar',
     skip: 'Omitir',
+    noControl: (name: string) => `No tengo control de ${name.toLowerCase()}`,
     tryAgain: 'Otra vez',
     found: { title: '¿Es este tu control?', text: (name: string) => `${name}. Cambia lo que no esté bien.` },
     type: 'Tipo',

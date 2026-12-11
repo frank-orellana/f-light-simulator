@@ -104,6 +104,15 @@ export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping
     return true;
   }
 
+  /** The controller has no input for the control asked now: on to the next, leaving it unbound
+   *  (keys or touch cover it). */
+  function skip() {
+    if (step.value < 3) return;
+    candidate.value = half.value = null;
+    if (step.value < 2 + CONTROL_NAMES.length) step.value++;
+    else { step.value = 0; onDone(found.value as Mapping); }
+  }
+
   /** After the last control: back to it, asked again (the sweep and rest are kept). */
   function reopen() {
     const last = CONTROL_NAMES[CONTROL_NAMES.length - 1];
@@ -113,5 +122,5 @@ export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping
     step.value = 2 + CONTROL_NAMES.length;
   }
 
-  return { step, current, candidate, half, oneWay, found, swept, canAdvance, countdown, start, cancel, next, back, reopen, update };
+  return { step, current, candidate, half, oneWay, found, swept, canAdvance, countdown, start, cancel, next, back, reopen, skip, update };
 }

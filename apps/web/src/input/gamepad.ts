@@ -91,7 +91,7 @@ export function useGamepad(profile: Ref<Profile>) {
         const c = readControls(values, m, steps.get(g.index));
         const ramp = ramps.get(g.index)!;
         // Only d-pad directions ramp; sticks, wheels and pedals read as they are.
-        for (const axis of ['roll', 'pitch', 'yaw'] as const) if (m[axis].hat) c[axis] = ramp.read(axis, c[axis], dt);
+        for (const axis of ['roll', 'pitch', 'yaw'] as const) if (m[axis]?.hat) c[axis] = ramp.read(axis, c[axis], dt);
         readings.push(c);
       }
       raw.value = shown; // the selected controller's, also shown while calibrating
