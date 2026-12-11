@@ -8,6 +8,7 @@ import {
 } from '@f-light/core/input';
 import { assistFromSwitch } from '@f-light/core/assist';
 import { t } from '../i18n';
+import { auxValue } from './auxValue';
 import { inputLabel } from './inputLabel';
 import { raw } from './live';
 import { steppable, useAuxAssign } from './useAuxAssign';
@@ -20,14 +21,7 @@ const emit = defineEmits<{ bind: [name: AuxName, binding: Binding | undefined] }
 const steps: SwitchSteps = {};
 const values = computed(() => readControls(raw.value, props.mapping, steps).aux ?? {});
 
-/** The value as the player thinks of it: "2 of 3" for a switch, a percentage for a lever. */
-function shown(name: AuxName) {
-  const v = values.value[name];
-  if (v === undefined) return t.notAssigned;
-  const spec = AUX_CONTROLS[name];
-  if (name === 'flightMode') return t.assists[assistFromSwitch(v, 'trainer')].name;
-  return spec.kind === 'switch' ? t.switchPosition(v + 1, spec.positions) : t.graphics.percent(Math.round(v * 100));
-}
+const shown = (name: AuxName) => auxValue(name, values.value[name]);
 
 /**
  * Extra buttons being asked for after the switch's first: the one that steps down, or one per

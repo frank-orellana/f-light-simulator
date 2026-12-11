@@ -2,13 +2,14 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { ControllerInfo } from '@f-light/core/controllerInfo';
 import {
-  auxOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, readControls, remapMode, STICK_MODES,
-  type AuxName, type Binding, type ControlName, type Mapping, type StickMode,
+  AUX_NAMES, auxOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, readControls, remapMode, STICK_MODES,
+  type AuxName, type Binding, type ControlName, type Mapping, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
 import { CONTROLLER_TYPES, withDeadZones, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
 import { raw } from './live';
 import { defaultControllerName } from './controllerName';
+import { auxValue } from './auxValue';
 import LiveControls from './LiveControls.vue';
 import RawChannels from './RawChannels.vue';
 import AuxControls from './AuxControls.vue';
@@ -32,21 +33,24 @@ const name = ref(props.saved?.name ?? '');
 const mode = ref<StickMode>(props.stickMode);
 const calibratedMode = ref<StickMode>(props.saved?.mode ?? DEFAULT_STICK_MODE);
 const saved = props.saved?.mapping;
-const mapping = ref<Mapping | null>(saved ? remapMode(copyMapping(saved), calibratedMode.value, mode.value) : null);
+/** Every control is optional: an empty mapping is a controller with no setup yet. */
+const mapping = ref<Mapping>(saved ? remapMode(copyMapping(saved), calibratedMode.value, mode.value) : {});
 const dirty = ref(false);
 /** A controller with no setup yet starts in the guided calibration; Exit leads to the setup. */
-const guided = ref(!props.saved?.mapping);
+const guided = ref(!saved);
+const tab = ref<'controls' | 'setup' | 'raw'>('controls');
+const TABS = ['controls', 'setup', 'raw'] as const;
 watch([type, name], () => { dirty.value = true; });
 // Another mode: the controls swap between the physical sticks (see remapMode). Not after a
 // guided calibration, whose mapping is already in the mode it was made in.
 let keepMapping = false;
 watch(mode, (now, was) => {
-  if (mapping.value && !keepMapping) mapping.value = remapMode(mapping.value, was, now);
+  if (!keepMapping) mapping.value = remapMode(mapping.value, was, now);
   keepMapping = false;
   dirty.value = true;
 });
 /** A radio flown in another mode than it was calibrated in: worth a reminder (see the note). */
-const modeMismatch = computed(() => type.value === 'radio' && !!mapping.value && calibratedMode.value !== mode.value);
+const modeMismatch = computed(() => type.value === 'radio' && !!saved && calibratedMode.value !== mode.value);
 
 const placeholder = computed(() => defaultControllerName(props.info, props.index, type.value));
 const usbIds = computed(() => {
@@ -66,10 +70,21 @@ function guidedDone(m: Mapping, newType: ControllerType, newMode: StickMode) {
   save();
 }
 
-// The two virtual sticks: what the aircraft receives from this controller's draft mapping.
-const live = computed(() => (mapping.value ? readControls(raw.value, mapping.value) : null));
+// The live view: what the aircraft receives from this controller's draft mapping. Its own
+// stepping state, so a button that steps a switch shows it stepping here too.
+const steps: SwitchSteps = {};
+const live = computed(() => readControls(raw.value, mapping.value, steps));
 /** Bound stick controls: the others show greyed, "not set". */
-const bound = computed(() => Object.fromEntries(CONTROL_NAMES.map((n) => [n, !!mapping.value?.[n]])));
+const bound = computed(() => Object.fromEntries(CONTROL_NAMES.map((n) => [n, !!mapping.value[n]])));
+const chips = computed(() => AUX_NAMES.filter((n) => mapping.value[n])
+  .map((n) => ({ name: n, label: t.auxControls[n], value: auxValue(n, live.value.aux?.[n]) })));
+/** Nothing bound: a banner offers the guided calibration. */
+const empty = computed(() => !CONTROL_NAMES.some((n) => mapping.value[n]) && !chips.value.length);
+const unset = computed(() => CONTROL_NAMES.filter((n) => !mapping.value[n]).length);
+const status = computed(() => {
+  if (!empty.value && unset.value) return t.setupScreen.unset(unset.value);
+  return dirty.value ? t.setupScreen.unsaved : '';
+});
 
 // Another controller's setup as a starting point: its calibration, switches and type.
 const copyKey = ref('');
@@ -81,32 +96,39 @@ function copyFrom() {
   type.value = other.type;
   copyKey.value = '';
   dirty.value = true;
+  tab.value = 'controls';
+}
+/** Clears every control, to assign them again one by one or by the guided calibration. */
+function startAgain() {
+  mapping.value = {};
+  dirty.value = true;
+  tab.value = 'controls';
 }
 
 function invert(name: ControlName) {
-  const b = mapping.value?.[name];
+  const b = mapping.value[name];
   if (!b) return;
-  mapping.value![name] = invertBinding(b);
+  mapping.value[name] = invertBinding(b);
   dirty.value = true;
 }
 function setDead(name: ControlName, dead: number) {
-  const b = mapping.value?.[name];
+  const b = mapping.value[name];
   if (!b) return;
   const { dead: _, ...rest } = b;
-  mapping.value![name] = dead > 0 ? { ...rest, dead } : rest;
+  mapping.value[name] = dead > 0 ? { ...rest, dead } : rest;
   dirty.value = true;
 }
 function bindAux(name: AuxName, b: Binding | undefined) {
-  if (!mapping.value) return;
   if (b) mapping.value[name] = b;
   else delete mapping.value[name];
   dirty.value = true;
 }
 function save() {
+  const m = remapMode(mapping.value, mode.value, calibratedMode.value);
   emit('save', {
     type: type.value,
     name: name.value.trim() || undefined,
-    mapping: mapping.value ? copyMapping(remapMode(mapping.value, mode.value, calibratedMode.value)) : undefined,
+    mapping: Object.keys(m).length ? copyMapping(m) : undefined,
     mode: calibratedMode.value,
   });
   if (mode.value !== props.stickMode) emit('stickMode', mode.value);
@@ -120,57 +142,86 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
 </script>
 
 <template>
-  <div class="backdrop" @click.self="close">
-    <div class="dialog" role="dialog" aria-modal="true" :aria-label="t.controllerConfig">
-      <h2>{{ t.controllerConfig }}</h2>
-      <label>{{ t.controllerName }}
-        <input v-model="name" :placeholder="placeholder" maxlength="40">
-      </label>
-      <div class="device">{{ deviceId }}<template v-if="usbIds"><br>{{ usbIds }}</template></div>
-
-      <template v-if="!guided">
-        <label>{{ t.controllerType }}
-          <select v-model="type">
-            <option v-for="kind in CONTROLLER_TYPES" :key="kind" :value="kind">
-              {{ kind === info.type ? t.detectedType(t.controllerTypes[kind]) : t.controllerTypes[kind] }}
-            </option>
-          </select>
-        </label>
-        <label>{{ t.stickMode }}
-          <select v-model.number="mode">
-            <option v-for="m in STICK_MODES" :key="m" :value="m">{{ t.stickModes[m] }}</option>
-          </select>
-        </label>
-        <p v-if="modeMismatch" class="note">{{ t.radioModeMismatch(calibratedMode) }}</p>
-        <p v-else class="note">{{ t.stickModeShared }}</p>
-
-        <div v-if="others.length" class="copy">
-          <label>{{ t.copySetupFrom }}
-            <select v-model="copyKey">
-              <option value="" disabled>{{ t.chooseController }}</option>
-              <option v-for="o in others" :key="o.key" :value="o.key">{{ o.label }}</option>
-            </select>
-          </label>
-          <button :disabled="!copyKey" @click="copyFrom">{{ t.copySetup }}</button>
-          <p class="note">{{ t.copySetupNote }}</p>
+  <div class="cs" role="dialog" aria-modal="true" :aria-label="t.setupScreen.title">
+    <div class="app">
+      <header class="hd">
+        <button class="back" :aria-label="t.back" @click="close">‹</button>
+        <div class="title">
+          <h1>{{ t.setupScreen.title }}</h1>
+          <div class="muted sub">{{ name.trim() || placeholder }} · {{ deviceId }}<template v-if="usbIds"> · {{ usbIds }}</template></div>
         </div>
+        <button class="accent" @click="guided = true">
+          <span class="wide">{{ t.guidedCalibration }}</span><span class="narrow">{{ t.setupScreen.calibrate }}</span>
+        </button>
+      </header>
 
-        <template v-if="mapping && live">
-          <div class="live"><SetupSticks :mode="mode" :controls="live" :set="bound" /></div>
-          <p>{{ t.checkHelp }}</p>
-          <LiveControls :mapping="mapping" :axes="axes" @invert="invert" @dead="setDead" />
-          <AuxControls :mapping="mapping" :axes="axes" @bind="bindAux" />
-        </template>
-        <p v-else>{{ t.notCalibrated }}</p>
+      <div class="body">
+        <section class="left" :aria-label="t.setupScreen.live">
+          <div class="sticks"><SetupSticks :mode="mode" :controls="live" :set="bound" /></div>
+          <div v-if="chips.length" class="aux">
+            <div v-for="c in chips" :key="c.name"><span class="muted">{{ c.label }}</span><br><b>{{ c.value }}</b></div>
+          </div>
+        </section>
 
-        <div class="actions">
-          <button @click="guided = true">{{ t.guidedCalibration }}</button>
-          <button class="primary" :disabled="!dirty" @click="save">{{ t.save }}</button>
-          <button @click="close">{{ t.cancel }}</button>
-        </div>
-      </template>
+        <section class="right">
+          <div class="tabs" role="tablist">
+            <button
+              v-for="k in TABS" :key="k" role="tab" :aria-selected="tab === k" :class="{ on: tab === k }"
+              @click="tab = k"
+            >{{ t.setupScreen.tabs[k] }}</button>
+          </div>
+          <div class="scroll" role="tabpanel">
+            <template v-if="tab === 'controls'">
+              <div v-if="empty" class="note" role="status">
+                <span><b>{{ t.setupScreen.noSetup }}</b><br><span class="muted">{{ t.setupScreen.noSetupText }}</span></span>
+                <button class="accent" @click="guided = true">{{ t.setupScreen.startGuided }}</button>
+              </div>
+              <LiveControls :mapping="mapping" :axes="axes" @invert="invert" @dead="setDead" />
+              <AuxControls :mapping="mapping" :axes="axes" @bind="bindAux" />
+            </template>
 
-      <RawChannels />
+            <template v-else-if="tab === 'setup'">
+              <label class="field">{{ t.controllerName }}
+                <input v-model="name" type="text" :placeholder="placeholder" maxlength="40">
+              </label>
+              <label class="field">{{ t.controllerType }}
+                <select v-model="type">
+                  <option v-for="kind in CONTROLLER_TYPES" :key="kind" :value="kind">
+                    {{ kind === info.type ? t.detectedType(t.controllerTypes[kind]) : t.controllerTypes[kind] }}
+                  </option>
+                </select>
+              </label>
+              <label class="field">{{ t.stickMode }}
+                <select v-model.number="mode">
+                  <option v-for="m in STICK_MODES" :key="m" :value="m">{{ t.stickModes[m] }}</option>
+                </select>
+              </label>
+              <p class="muted">{{ modeMismatch ? t.radioModeMismatch(calibratedMode) : t.stickModeShared }}</p>
+              <template v-if="others.length">
+                <label class="field">{{ t.copySetupFrom }}
+                  <select v-model="copyKey">
+                    <option value="" disabled>{{ t.chooseController }}</option>
+                    <option v-for="o in others" :key="o.key" :value="o.key">{{ o.label }}</option>
+                  </select>
+                </label>
+                <p class="muted">{{ t.copySetupNote }}</p>
+              </template>
+              <div class="row-buttons">
+                <button v-if="others.length" :disabled="!copyKey" @click="copyFrom">{{ t.copySetup }}</button>
+                <button @click="startAgain">{{ t.setupScreen.startAgain }}</button>
+              </div>
+            </template>
+
+            <RawChannels v-else :axes="axes" />
+          </div>
+        </section>
+      </div>
+
+      <footer class="ft">
+        <span class="muted status" role="status">{{ status }}</span>
+        <button @click="close">{{ t.cancel }}</button>
+        <button class="primary" :disabled="!dirty" @click="save">{{ t.save }}</button>
+      </footer>
     </div>
     <GuidedCalibration
       v-if="guided" :type="type" :mode="mode" :name="name.trim() || placeholder" :axes="axes"
@@ -180,27 +231,79 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
 </template>
 
 <style scoped>
-.backdrop {
-  position: fixed; inset: 0; z-index: 10; display: flex; overflow: auto;
-  /* Centred by auto margins: unlike place-items: center, a sheet taller than the screen
-     still scrolls to its top (landscape phones). */
-  background: #0008; padding: 12px;
+/* Full screen, as docs/design/source/Controller.dc.html: live view left (above on portrait),
+   Controls, Setup and Raw tabs right, Save and Cancel always visible. */
+.cs {
+  position: fixed; inset: 0; z-index: 10; container-type: size; overflow: hidden;
+  background: #0d141c; color: #eef3f7; font: 14px/1.4 system-ui, sans-serif;
 }
-.dialog {
-  margin: auto; width: min(400px, 100%); max-height: 100%; overflow: auto; box-sizing: border-box;
-  padding: 16px 18px; border-radius: 12px; background: #1b1e22f2; color: #fff;
-  font: 14px/1.5 system-ui, sans-serif; box-shadow: 0 10px 40px #000a;
+.app {
+  height: 100%; display: flex; flex-direction: column; max-width: 1500px; margin: 0 auto;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  box-sizing: border-box;
 }
-h2 { margin: 0 0 8px; font-size: 17px; }
-.device { color: #aab; font-size: 12px; overflow-wrap: anywhere; margin: -4px 0 10px; }
-label { display: block; }
-select, input { display: block; width: 100%; margin: 4px 0 8px; min-height: 30px; box-sizing: border-box; }
-.live { container-type: inline-size; height: 150px; margin: 4px 0 8px; --pad: min(34cqw, 110px); }
-.note { margin: -4px 0 8px; color: #aab; font-size: 12px; }
-.error { color: #ff8080; font-weight: bold; }
-.copy { margin: 4px 0 10px; padding: 8px 10px; border-radius: 8px; background: #ffffff0d; }
-.copy .note { margin: 6px 0 0; }
-.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-button { min-height: 30px; }
-.primary { font-weight: bold; }
+.cs :deep(button), .cs :deep(select), .cs :deep(input[type=text]) {
+  font: inherit; color: #eef3f7; background: #17222e; border: 1px solid #2c3d4e; border-radius: 8px;
+  min-height: 40px; padding: 0 12px; box-sizing: border-box; min-width: 0; cursor: pointer;
+}
+.cs :deep(input[type=text]) { cursor: text; }
+.cs :deep(button:disabled) { opacity: .4; cursor: default; }
+.cs :deep(button:focus-visible), .cs :deep(select:focus-visible), .cs :deep(input:focus-visible) { outline: 3px solid #ff8a3d; outline-offset: 2px; }
+h1 { margin: 0; font-size: 22px; line-height: 1.1; }
+.muted { color: #a9bac9; font-size: 12px; }
+.hd, .ft { display: flex; align-items: center; gap: 10px; padding: 8px 14px; }
+.hd { border-bottom: 1px solid #223140; }
+.ft { border-top: 1px solid #223140; }
+.back { font-size: 20px; }
+.title { flex: 1; min-width: 0; }
+.sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.accent { border-color: #6fd0ff !important; font-weight: 600; }
+.primary { background: #ff8a3d !important; border-color: #ff8a3d !important; color: #1a0d02 !important; font-weight: 600; padding: 0 24px !important; }
+.status { flex: 1; }
+.narrow { display: none; }
+.body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+.left { container-type: size; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.sticks { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; --pad: min(40cqw, 52cqh, 240px); }
+.aux { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-height: 30cqh; overflow: auto; }
+.aux div { padding: 3px 8px; border-radius: 8px; background: #17222e; border: 1px solid #2c3d4e; font-size: 12px; text-align: center; line-height: 1.25; }
+.right { min-height: 0; display: flex; flex-direction: column; background: #111b25; }
+.tabs { display: flex; gap: 6px; padding: 10px 12px; }
+.tabs button { flex: 1; font-weight: 600; }
+.tabs .on { background: #eef3f7; color: #0d141c; }
+.scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 12px 12px; }
+.note { margin: 0 0 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid #2c3d4e; background: #17222e; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.note > span { flex: 1 1 200px; }
+.field { display: grid; gap: 4px; margin-top: 10px; }
+.scroll p { margin: 4px 0 0; }
+.row-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+@container (orientation: portrait) {
+  .body { display: flex; flex-direction: column; }
+  .left { flex: none; height: 34%; padding: 8px; }
+  .right { flex: 1; }
+}
+@container (max-width: 500px) or ((orientation: landscape) and (max-height: 500px)) {
+  .cs { font-size: 13px; }
+  .hd, .ft { padding: 3px 8px; gap: 6px; }
+  h1 { font-size: 18px; }
+  .cs :deep(button), .cs :deep(select), .cs :deep(input[type=text]) { min-height: 32px; padding: 0 8px; }
+  .left { padding: 6px; gap: 4px; }
+  .tabs { padding: 5px 8px; gap: 4px; }
+  .scroll { padding: 0 8px 8px; }
+  .sub { display: none; }
+}
+@container (max-width: 420px) or (max-height: 420px) {
+  .wide { display: none; }
+  .narrow { display: inline; }
+  .cs { font-size: 12px; }
+  h1 { font-size: 16px; }
+  .cs :deep(button), .cs :deep(select), .cs :deep(input[type=text]) { min-height: 30px; border-radius: 7px; }
+  .sticks { --pad: min(25cqw, 42cqh, 96px); }
+  .aux { gap: 3px; }
+  .aux div { padding: 0 6px; font-size: 10px; border-radius: 6px; }
+  .aux br { display: none; }
+  .aux b { margin-left: 4px; }
+  .note { padding: 5px 8px; margin-bottom: 4px; gap: 4px; }
+  .tabs button { min-height: 28px; }
+}
+@container (orientation: portrait) and (max-width: 420px) { .left { height: 27%; } }
 </style>
