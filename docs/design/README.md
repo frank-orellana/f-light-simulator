@@ -88,6 +88,17 @@ design viewer to run.
   the 65-character limit in `TRAINING.md`; "Next lesson" shows the next lesson's name,
   which the summary does not have today.
 
+### Guided calibration, second pass
+- Footer has Back and Start over in words; the header keeps progress and Exit.
+- Each stick, lever or pedal step shows an animation of the player's controller type
+  with the part to move highlighted, beside the virtual sticks. Placeholder drawings.
+- Missing controls: steps for yaw (and power on sticks and yokes) offer other ways:
+  twist, two buttons, the hat, pedals or another controller. The last waits for a second
+  controller and adds it to the setup. "Use keyboard or touch instead" skips, with a
+  note that another controller can be added in Settings.
+- Found step has a quiet "Copy from another controller / Load a file" row. Loading
+  jumps to the final check.
+
 ## Open items
 - Airplane and helicopter names and specs are placeholders.
 - Recommended-radios and controller-setup links are placeholders.

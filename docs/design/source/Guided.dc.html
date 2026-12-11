@@ -24,10 +24,15 @@ body{margin:0}
 .gc p{margin:0;color:#c2d0dc;max-width:560px;line-height:1.35}
 .gc .stage{container-type:size;flex:1;min-height:0;align-self:stretch}
 .gc .art{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3cqh}
-.gc .plane{width:min(30cqw,26cqh,150px);flex:none}
+.gc .alts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.gc .alts button{min-height:34px;font-size:13px;padding:0 12px;border-radius:999px}
+.gc .viz{display:flex;align-items:center;justify-content:center;gap:4cqw}
+.gc .cv{height:30cqh;width:auto;aspect-ratio:240/150;flex:none}
+.gc .lnk{min-height:32px;padding:0 4px;background:transparent;border:none;color:#a9bac9;text-decoration:underline;font-size:14px}
+.gc .note{font-weight:400;font-size:12px;color:#8aa0b3;max-width:520px;line-height:1.3}
+.gc .plane{width:min(20cqw,22cqh,110px);flex:none}
 .gc .sticks{display:flex;gap:6cqw;justify-content:center}
 .gc .stk{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;font-weight:600}
-.gc .pad{position:relative;width:min(36cqw,52cqh,230px);aspect-ratio:1;border-radius:50%;border:2px solid #2c3d4e;background:#101a24;box-sizing:border-box}
+.gc .pad{position:relative;width:min(36cqw,36cqh,190px);aspect-ratio:1;border-radius:50%;border:2px solid #2c3d4e;background:#101a24;box-sizing:border-box}
 .gc .pad i{position:absolute;background:#2c3d4e}
 .gc .knob{position:absolute;width:22%;height:22%;margin:-11% 0 0 -11%;border-radius:50%;background:#eef3f7;box-shadow:0 3px 10px rgba(0,0,0,.5)}
 .gc .arrow{position:absolute;transform:translate(-50%,-50%);font-size:26px;line-height:1;color:#ff8a3d}
@@ -35,7 +40,7 @@ body{margin:0}
 .gc .line{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:#17222e}
 .gc .big{height:min(60cqh,140px);aspect-ratio:1;border-radius:50%;border:3px solid #6fd0ff;display:grid;place-items:center;font-size:min(22cqh,48px);animation:gcp 1.6s ease-in-out infinite}
 @keyframes gcp{50%{transform:scale(1.08);border-color:#ff8a3d}}
-.gc .status{min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-weight:600}
+.gc .status{min-height:44px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-weight:600}
 .gc .count{width:180px;height:4px;border-radius:2px;background:#243444;overflow:hidden}
 .gc .count span{display:block;height:100%;background:#3ecf8e}
 @container gc (orientation:landscape) and (max-height:430px){
@@ -48,14 +53,14 @@ body{margin:0}
 .gc .stage{grid-column:2;grid-row:1/3}
 .gc h1{font-size:24px}
 .gc .stk{font-size:11px;gap:2px}
-.gc .pad{width:min(40cqw,48cqh,150px)}
+.gc .pad{width:min(30cqw,30cqh,120px)}.gc .cv{height:24cqh}.gc .note{display:none}
 }
 @container gc (orientation:portrait) and (max-width:420px){
 .gc{font-size:14px}
 .gc .app{padding:8px 12px}
 .gc h1{font-size:28px}
 .gc button,.gc select{min-height:38px;padding:0 12px}
-.gc .pad{width:min(38cqw,40cqh,140px)}
+.gc .pad{width:min(32cqw,30cqh,120px)}.gc .cv{height:26cqh}.gc .note{font-size:11px}
 }
 .gc .art.done .pad{width:min(30cqw,26cqh,130px)}
 .gc .art.done .card{flex:1 1 0;min-height:0}
@@ -71,7 +76,6 @@ body{margin:0}
 </helmet>
 <div class="gc"><div class="app">
 <header class="hd">
-<button onClick="{{ back }}" aria-label="Back" style="font-size:20px;padding:0 14px">&#8249;</button>
 <div class="prog" role="img" aria-label="{{ progressText }}"><sc-for list="{{ bars }}" as="b" hint-placeholder-count="9"><i style="background:{{ b.c }}"></i></sc-for></div>
 <button onClick="{{ exit }}">Exit</button>
 </header>
@@ -81,6 +85,7 @@ body{margin:0}
 <h1>{{ title }}</h1>
 <p>{{ text }}</p>
 <sc-if value="{{ hasUsual }}" hint-placeholder-val="{{ false }}"><p style="color:#8be3a1">{{ usual }}</p></sc-if>
+<sc-if value="{{ hasAlts }}" hint-placeholder-val="{{ false }}"><div class="alts" role="group" aria-label="Other ways to do this"><sc-for list="{{ alts }}" as="a" hint-placeholder-count="3"><button onClick="{{ a.pick }}" aria-pressed="{{ a.on }}" style="background:{{ a.bg }};color:{{ a.fg }};border-color:{{ a.bd }}">{{ a.name }}</button></sc-for></div></sc-if>
 </div>
 
 <div class="stage"><div class="art {{ artClass }}">
@@ -88,8 +93,25 @@ body{margin:0}
 <sc-if value="{{ isFound }}" hint-placeholder-val="{{ false }}"><div class="card">
 <label class="line">Type<select value="{{ type }}" onChange="{{ setType }}"><option value="radio">RC radio</option><option value="pad">Gamepad</option><option value="stick">Flight stick</option><option value="yoke">Yoke</option><option value="wheel">Wheel and pedals</option></select></label>
 <sc-if value="{{ asksMode }}" hint-placeholder-val="{{ true }}"><label class="line">Stick mode<select value="{{ mode }}" onChange="{{ setMode }}"><option value="1">Mode 1: power on the right</option><option value="2">Mode 2: power on the left</option><option value="3">Mode 3</option><option value="4">Mode 4</option></select></label></sc-if>
+<div class="line" style="flex-direction:column;align-items:stretch;background:transparent;border:1px dashed #2c3d4e;gap:6px">
+<sc-if value="{{ loadClosed }}" hint-placeholder-val="{{ true }}"><span style="color:#a9bac9;font-size:13px">Already set up somewhere else?
+<button onClick="{{ openCopy }}" style="min-height:32px;padding:0 6px;background:transparent;border:none;color:#6fd0ff;text-decoration:underline">Copy from another controller</button>
+<button onClick="{{ openFile }}" style="min-height:32px;padding:0 6px;background:transparent;border:none;color:#6fd0ff;text-decoration:underline">Load a file</button></span></sc-if>
+<sc-if value="{{ loadCopy }}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:8px"><select aria-label="Controller to copy" style="flex:1;min-height:36px"><option>G920 Driving Force Racing Wheel</option><option>Radiomaster Pocket (BT)</option><option>Extreme 3D Pro</option></select><button onClick="{{ useLoad }}" style="min-height:36px;font-weight:600">Use these</button><button onClick="{{ closeLoad }}" style="min-height:36px">Cancel</button></div></sc-if>
+<sc-if value="{{ loadFile }}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:8px;align-items:center"><span style="flex:1;color:#a9bac9;font-size:13px">Pick a controller file you exported earlier.</span><button onClick="{{ useLoad }}" style="min-height:36px;font-weight:600">Choose file</button><button onClick="{{ closeLoad }}" style="min-height:36px">Cancel</button></div></sc-if>
+<sc-if value="{{ loadDone }}" hint-placeholder-val="{{ false }}"><span style="color:#3ecf8e;font-size:13px">Settings loaded. Check them on the next screen, change anything that is wrong.</span></sc-if>
+</div>
 </div></sc-if>
+<sc-if value="{{ hasViz }}" hint-placeholder-val="{{ true }}"><div class="viz">
+<svg class="cv" viewBox="0 0 240 150" fill="none" stroke="#2c3d4e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="{{ vizLabel }}">
+<sc-if value="{{ isRadio }}" hint-placeholder-val="{{ true }}"><g><rect x="16" y="26" width="208" height="96" rx="18" fill="#17222e"></rect><circle cx="70" cy="74" r="27" fill="#101a24"></circle><circle cx="170" cy="74" r="27" fill="#101a24"></circle><path d="M98 14v12M142 14v12M105 44h30" stroke-width="3"></path><circle r="9" fill="{{ cv.c1 }}" stroke="none" transform="{{ cv.t1 }}"></circle><circle r="9" fill="{{ cv.c2 }}" stroke="none" transform="{{ cv.t2 }}"></circle></g></sc-if>
+<sc-if value="{{ isPad }}" hint-placeholder-val="{{ false }}"><g><path d="M32 46Q32 26 58 26H182Q208 26 208 46L220 108Q224 128 204 128Q188 128 180 110L172 102H68L60 110Q52 128 36 128Q16 128 20 108Z" fill="#17222e"></path><circle cx="68" cy="62" r="19" fill="#101a24"></circle><circle cx="150" cy="90" r="19" fill="#101a24"></circle><path d="M96 82h14M103 75v14" stroke-width="4"></path><circle cx="170" cy="56" r="5" fill="#2c3d4e"></circle><circle cx="186" cy="68" r="5" fill="#2c3d4e"></circle><circle cx="170" cy="80" r="5" fill="#2c3d4e"></circle><circle cx="154" cy="68" r="5" fill="#2c3d4e"></circle><circle r="10" fill="{{ cv.c1 }}" stroke="none" transform="{{ cv.t1 }}"></circle><circle r="10" fill="{{ cv.c2 }}" stroke="none" transform="{{ cv.t2 }}"></circle></g></sc-if>
+<sc-if value="{{ isStick }}" hint-placeholder-val="{{ false }}"><g><ellipse cx="90" cy="124" rx="56" ry="14" fill="#17222e"></ellipse><circle cx="48" cy="124" r="4" fill="#2c3d4e"></circle><circle cx="132" cy="124" r="4" fill="#2c3d4e"></circle><path d="{{ cv.lever }}" stroke="#6d7f90" stroke-width="10"></path><g transform="{{ cv.t1 }}"><ellipse cx="90" cy="48" rx="19" ry="25" fill="{{ cv.c1 }}" stroke="none"></ellipse><g transform="{{ cv.t2 }}"><path d="M78 48H102" stroke="#0d141c" stroke-width="6"></path><path d="M102 48l-6-5M102 48l-6 5" stroke="{{ cv.c2 }}" stroke-width="3"></path></g></g><rect x="176" y="22" width="14" height="100" rx="7" fill="#101a24"></rect><rect x="170" y="-4" width="26" height="16" rx="5" fill="{{ cv.c3 }}" stroke="none" transform="{{ cv.t3 }}"></rect><circle cx="214" cy="40" r="5" fill="#2c3d4e"></circle><circle cx="214" cy="60" r="5" fill="#2c3d4e"></circle></g></sc-if>
+<sc-if value="{{ isYoke }}" hint-placeholder-val="{{ false }}"><g><rect x="112" y="64" width="16" height="64" fill="#17222e"></rect><g transform="{{ cv.t2 }}"><g transform="{{ cv.t1 }}"><path d="M70 40H88V52H152V40H170V68H70Z" fill="#17222e" stroke="{{ cv.c1 }}"></path><circle cx="70" cy="40" r="9" fill="{{ cv.c1 }}" stroke="none"></circle><circle cx="170" cy="40" r="9" fill="{{ cv.c1 }}" stroke="none"></circle></g></g><rect x="196" y="22" width="12" height="96" rx="6" fill="#101a24"></rect><rect x="192" y="0" width="20" height="14" rx="4" fill="{{ cv.c3 }}" stroke="none" transform="{{ cv.t3 }}"></rect><rect x="20" y="108" width="26" height="12" rx="4" fill="{{ cv.c4 }}" stroke="none" transform="{{ cv.t4 }}"></rect><rect x="52" y="108" width="26" height="12" rx="4" fill="{{ cv.c4 }}" stroke="none" transform="{{ cv.t5 }}"></rect></g></sc-if>
+<sc-if value="{{ isWheel }}" hint-placeholder-val="{{ false }}"><g><g transform="{{ cv.t1 }}"><circle cx="76" cy="62" r="40" fill="#17222e" stroke="{{ cv.c1 }}" stroke-width="7"></circle><path d="M76 62V102M76 62L42 48M76 62L110 48" stroke-width="5"></path><circle cx="76" cy="62" r="7" fill="{{ cv.c1 }}" stroke="none"></circle></g><rect x="40" y="108" width="14" height="22" rx="4" fill="{{ cv.c5 }}" stroke="none"></rect><rect x="98" y="108" width="14" height="22" rx="4" fill="{{ cv.c5 }}" stroke="none"></rect><rect x="150" y="48" width="20" height="62" rx="6" fill="{{ cv.c3 }}" stroke="none" transform="{{ cv.t3 }}"></rect><rect x="178" y="48" width="20" height="62" rx="6" fill="{{ cv.c4 }}" stroke="none" transform="{{ cv.t4 }}"></rect><rect x="206" y="48" width="20" height="62" rx="6" fill="{{ cv.c2 }}" stroke="none" transform="{{ cv.t2 }}"></rect></g></sc-if>
+</svg>
 <sc-if value="{{ hasPlane }}" hint-placeholder-val="{{ true }}"><svg class="plane" viewBox="0 0 48 36" fill="none" stroke="#6fd0ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ planeD }}" transform="{{ planeT }}"></path></svg></sc-if>
+</div></sc-if>
 <sc-if value="{{ hasSticks }}" hint-placeholder-val="{{ true }}"><div class="sticks">
 <sc-for list="{{ sticks }}" as="p" hint-placeholder-count="2">
 <div class="stk">
@@ -113,12 +135,17 @@ body{margin:0}
 <div class="status" role="status">
 <span style="color:{{ statusColor }}">{{ status }}</span>
 <sc-if value="{{ counting }}" hint-placeholder-val="{{ false }}"><div class="count"><span style="width:{{ countW }}"></span></div></sc-if>
+<div style="display:flex;gap:14px;justify-content:center;font-weight:400">
+<sc-if value="{{ canRetry }}" hint-placeholder-val="{{ false }}"><button class="lnk" onClick="{{ retry }}">Try again</button></sc-if>
+<sc-if value="{{ canSkip }}" hint-placeholder-val="{{ true }}"><button class="lnk" onClick="{{ skip }}">{{ skipLabel }}</button></sc-if>
+</div>
+<sc-if value="{{ canSkip }}" hint-placeholder-val="{{ true }}"><span class="note">{{ skipNote }}</span></sc-if>
 </div>
 </main>
 
 <footer class="ft">
-<sc-if value="{{ canSkip }}" hint-placeholder-val="{{ true }}"><button onClick="{{ skip }}">{{ skipLabel }}</button></sc-if>
-<sc-if value="{{ canRetry }}" hint-placeholder-val="{{ false }}"><button onClick="{{ retry }}">Try again</button></sc-if>
+<sc-if value="{{ canBack }}" hint-placeholder-val="{{ true }}"><button onClick="{{ back }}">&#8249; Back</button></sc-if>
+<sc-if value="{{ canRestart }}" hint-placeholder-val="{{ true }}"><button onClick="{{ restart }}" style="background:transparent;border-color:transparent;color:#a9bac9;text-decoration:underline">Start over</button></sc-if>
 <span style="flex:1"></span>
 <button onClick="{{ next }}" disabled="{{ waiting }}" style="background:{{ nextBg }};border-color:{{ nextBg }};color:{{ nextFg }};font-weight:600">{{ nextLabel }}</button>
 </footer>
@@ -131,7 +158,7 @@ body{margin:0}
 </div></div></sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"step":{"editor":"enum","options":["connect","found","range","rest","thr","rud","ele","ail","fmode","arm","more","done"],"default":"connect"},"aircraft":{"editor":"enum","options":["drone","airplane","heli"],"default":"drone"},"type":{"editor":"enum","options":["radio","pad","stick","yoke","wheel"],"default":"radio"},"$preview":{"width":1280,"height":720}}'>
+<script type="text/x-dc" data-dc-script data-props='{"step":{"editor":"enum","options":["connect","found","range","rest","thr","rud","ele","ail","fmode","arm","more","done"],"default":"connect"},"load":{"editor":"enum","options":["none","copy","file"],"default":"none"},"aircraft":{"editor":"enum","options":["drone","airplane","heli"],"default":"drone"},"type":{"editor":"enum","options":["radio","pad","stick","yoke","wheel"],"default":"radio"},"$preview":{"width":1280,"height":720}}'>
 const STEPS=['connect','found','range','rest','thr','rud','ele','ail','fmode','arm','more','done'];
 const EXTRAS={drone:['view','reset','ff'],airplane:['flaps','gear','view','reset','ff'],heli:['coll','hold','gov','view','reset','ff']};
 const MORE={flaps:'Flaps',gear:'Landing gear',coll:'Collective',hold:'Throttle hold',gov:'Rotor governor',view:'Change view',reset:'Reset',ff:'Fast forward'};
@@ -146,8 +173,40 @@ const KIND={radio:'radio',pad:'gamepad',stick:'flight stick',yoke:'yoke',wheel:'
 const FOUND={radio:'thr Axis 3|rud Axis 4|ele Axis 2|ail Axis 1|fmode Switch on axis 8|arm Switch on axis 5',pad:'thr Axis 2|rud Axis 1|ele Axis 4|ail Axis 3|fmode Button 6|arm Button 10',stick:'thr Axis 4|rud Axis 3|ele Axis 2|ail Axis 1|fmode Button 3|arm Button 7',yoke:'thr Axis 3|rud Hat, left and right|ele Axis 2|ail Axis 1|fmode Button 4|arm Button 2',wheel:'thr Gas pedal|rud Clutch and brake|ele Buttons 5 and 6|ail Wheel|fmode Button 4|arm Button 8'};
 const USUAL={radio:{thr:'the stick that stays where you leave it',fmode:'a 3-position switch',arm:'a 2-position switch out of easy reach'},pad:{thr:'the right trigger. The left stick springs back to half power',rud:'left stick, or the shoulder buttons',ele:'right stick',ail:'right stick',fmode:'a shoulder button',arm:'Start or Menu'},stick:{thr:'the slider or throttle lever',rud:'twist the grip',ele:'push and pull',ail:'left and right',fmode:'a base button',arm:'a base button away from your thumb'},yoke:{thr:'a throttle lever',rud:'rudder pedals, or the hat',ele:'push and pull',ail:'turn the yoke',fmode:'a panel switch',arm:'a toggle switch'},wheel:{thr:'the gas pedal',rud:'clutch and brake',ele:'the paddles or D-pad',ail:'turn the wheel',fmode:'a wheel button',arm:'a button you will not hit while turning'}};
 
+const ALTS={
+rud:{pad:['Left stick, left and right','Shoulder buttons','Another controller'],stick:['Twist the grip','Two buttons','The hat','Pedals or another controller'],yoke:['Rudder pedals','The hat','Two buttons','Another controller'],wheel:['Clutch and brake','Paddles','Another controller']},
+thr:{stick:['Slider or lever','Two buttons','Another controller'],yoke:['Throttle lever','Two buttons','Another controller']}};
+const ALT_TEXT=['',
+'Press the button for one way, then the button for the other.',
+'Push the hat one way, then the other.',
+'Plug in your pedals or other controller and move it. We add it to this setup.'];
+const ALT_SRC=['','Buttons 5 and 6','Hat, left and right','Pedals: Axis 1'];
+function altKind(name){return /button/i.test(name)?1:/hat/i.test(name)?2:/another|pedals or|rudder pedals/i.test(name)?3:0;}
+const ON='#ff8a3d',OFF='#cfd8de',RG='#6fd0ff';
+function ctlViz(type,k,t,wave,kn,mode){
+const rng=k==='range',aim=!!AIM[k],col=on=>rng?RG:on?ON:OFF;
+const u=rng?Math.sin(t*2):wave,r=n=>Math.round(n*10)/10;
+const o={t1:'',t2:'',t3:'',t4:'',t5:'',c1:OFF,c2:OFF,c3:OFF,c4:OFF,c5:OFF,lever:''};
+if(type==='radio'||type==='pad'){
+const cx=type==='radio'?[70,170]:[68,150],cy=type==='radio'?[74,74]:[62,90],R=type==='radio'?16:10;
+STICKS[mode].forEach((pr,n)=>{o['t'+(n+1)]='translate('+r(cx[n]+kn[n].x*R)+' '+r(cy[n]-kn[n].y*R)+')';o['c'+(n+1)]=col(pr.includes(k));});
+}else if(type==='stick'){
+const dx=rng?Math.cos(t*2)*14:k==='ail'?u*14:0,dy=rng?Math.sin(t*2)*14:k==='ele'?u*14:0,tw=rng?Math.sin(t*2.5)*30:k==='rud'?u*30:0,sl=rng?Math.sin(t*2)*22:k==='thr'?22-u*44:22;
+o.t1='translate('+r(dx)+' '+r(dy)+')';o.t2='rotate('+r(tw)+' 90 48)';o.t3='translate(0 '+r(sl+22)+')';o.lever='M90 118L'+r(90+dx)+' '+r(60+dy);
+o.c1=col(k==='ail'||k==='ele');o.c2=col(k==='rud');o.c3=col(k==='thr');
+}else if(type==='yoke'){
+const roll=rng?Math.sin(t*2)*35:k==='ail'?u*35:0,push=rng?Math.cos(t*2)*10:k==='ele'?u*12:0,lev=rng?Math.sin(t*2)*20:k==='thr'?20-u*40:20,ped=rng?Math.sin(t*2)*8:k==='rud'?u*8:0;
+o.t1='rotate('+r(roll)+' 120 54)';o.t2='translate(0 '+r(push)+')';o.t3='translate(0 '+r(lev+22)+')';o.t4='translate(0 '+r(ped)+')';o.t5='translate(0 '+r(-ped)+')';
+o.c1=col(k==='ail'||k==='ele');o.c3=col(k==='thr');o.c4=col(k==='rud');
+}else{
+const rot=rng?Math.sin(t*2)*60:k==='ail'?u*60:0,gas=rng?Math.max(0,Math.sin(t*2))*16:k==='thr'?u*16:0,cl=rng?Math.max(0,Math.sin(t*2))*14:k==='rud'?u*14:0,br=rng?Math.max(0,-Math.sin(t*2))*14:k==='rud'?(1-u)*14:0;
+o.t1='rotate('+r(rot)+' 76 62)';o.t2='translate(0 '+r(gas)+')';o.t3='translate(0 '+r(cl)+')';o.t4='translate(0 '+r(br)+')';
+o.c1=col(k==='ail');o.c2=col(k==='thr');o.c3=col(k==='rud');o.c4=col(k==='rud');o.c5=rng?RG:k==='ele'?(u>.5?ON:'#ffd9bd'):OFF;
+}
+return o;
+}
 class Component extends DCLogic {
-state={added:{},adding:null,leaving:false,i:null,type:null,mode:'2',t:0,since:0,got:{},inv:{},skipped:{}};
+state={alt:{},load:undefined,loaded:false,added:{},adding:null,leaving:false,i:null,type:null,mode:'2',t:0,since:0,got:{},inv:{},skipped:{}};
 componentDidMount(){
 this.timer=setInterval(()=>{
 this.setState(s=>({t:s.t+.1,since:s.since+.1}));
@@ -165,18 +224,20 @@ steps(){return STEPS.filter(k=>k!=='arm'||(this.props.aircraft||'drone')==='dron
 index(){return this.state.i??Math.max(0,this.steps().indexOf(this.props.step||'connect'));}
 step(){return this.steps()[this.index()];}
 go(d){this.setState({i:Math.min(this.steps().length-1,Math.max(0,this.index()+d)),since:0});}
-reset(){this.setState({i:0,got:{},skipped:{},inv:{},added:{},adding:null,leaving:false,since:0});}
+reset(){this.setState({alt:{},load:'none',loaded:false,i:0,got:{},skipped:{},inv:{},added:{},adding:null,leaving:false,since:0});}
 renderVals(){
 const s=this.state,STEPS=this.steps(),aircraft=this.props.aircraft||'drone',k=this.step(),i=this.index(),type=s.type||this.props.type||'radio',t=s.t;
 const src={};FOUND[type].split('|').forEach(x=>{const n=x.indexOf(' ');src[x.slice(0,n)]=x.slice(n+1);});
 const isFn=!!WORD[k],aim=AIM[k],got=!!s.got[k];
 const wave=(1-Math.cos(t*2.6))/2;
+const kn=[{x:0,y:0},{x:0,y:0}];
 const sticks=STICKS[s.mode].map((p,n)=>{
 const [h,v]=p,hotH=h===k,hotV=v===k,hot=hotH||hotV;
 let x=0,y=v==='thr'?-1:0;
 if(k==='range'){const w=t*2+n*2;x=Math.cos(w);y=Math.sin(w);}
 if(hot&&aim){if(hotH)x=aim[0]*wave;else y=v==='thr'?-1+2*wave:aim[1]*wave;}
 if(k==='done'){x=Math.sin(t*.8+n)*.6;y=Math.cos(t*.6+n)*.5;}
+kn[n]={x,y};
 return {x:(50+x*34)+'%',y:(50-y*34)+'%',hot,
 arrow:hotH?'→':aim&&aim[1]<0?'↓':'↑',
 ax:hotH?'86%':'50%',ay:hotV?(aim&&aim[1]<0?'86%':'14%'):'50%',
@@ -197,6 +258,8 @@ fmode:['Pick your flight mode control','Flip or press what you want to use to ch
 arm:['Pick your arm control','Flip or press what will switch the motors on and off, so they never start by accident.'],
 done:['Try it out','Move your sticks and press your buttons. Check that each one does what you expect.']};
 const usual=USUAL[type][k];
+const altList=ALTS[k]&&ALTS[k][type],altN=altList?altKind(altList[s.alt[k]||0]):0;
+const ld=s.load===undefined?(this.props.load||'none'):s.load;
 const planeK=isFn&&aim?k:null;
 const v=wave*(planeK==='ele'?-1:1);
 const planeD=planeK==='thr'?'M32 6v22 M16 17h32 M26 28h12 M'+(18-v*14)+' 12H20 M'+(18-v*12)+' 20H20':PLANE;
@@ -206,7 +269,7 @@ const multi=src.fmode&&src.fmode.startsWith('Switch');
 const seg=(names,on)=>names.map((n,j)=>({name:n,bg:j===on?'#3ecf8e':'transparent',fg:j===on?'#06130d':'#a9bac9'}));
 const beat=Math.floor(t/1.6);
 const row=(f,extra)=>({name:FULL[f]||MORE[f],src:'',axis:false,live:false,states:[],on:false,label:'',invert:null,border:'transparent',...extra});
-const done=['thr','rud','ele','ail'].map(f=>s.skipped[f]?row(f,{src:'Not on this controller. Use keyboard or touch.'}):row(f,{src:src[f]+(f==='thr'&&type==='pad'?'. Springs back to half power.':''),axis:true,on:!!s.inv[f],label:s.inv[f]?'Inverted':'Invert',invert:()=>this.setState({inv:{...s.inv,[f]:!s.inv[f]}})}));
+const done=['thr','rud','ele','ail'].map(f=>s.skipped[f]?row(f,{src:'Using keyboard, touch or another controller.'}):row(f,{src:(s.alt[f]?ALT_SRC[altKind((ALTS[f]&&ALTS[f][type]||[])[s.alt[f]]||'')]||src[f]:src[f])+(f==='thr'&&type==='pad'?'. Springs back to half power.':''),axis:true,on:!!s.inv[f],label:s.inv[f]?'Inverted':'Invert',invert:()=>this.setState({inv:{...s.inv,[f]:!s.inv[f]}})}));
 done.push(s.skipped.fmode?row('fmode',{src:'Not set. Choose it in the game menu.'}):row('fmode',{src:src.fmode+(multi?'. Flip it to change.':'. Each press picks the next.'),live:true,states:seg(['Trainer','Sport','Acro'],beat%3),border:'#3ecf8e'}));
 if(aircraft==='drone')done.push(s.skipped.arm?row('arm',{src:'Not set.'}):row('arm',{src:src.arm+'. Motors stay still during setup.',live:true,states:seg(['Off','Armed'],beat%2),border:beat%2?'#3ecf8e':'transparent'}));
 EXTRAS[aircraft].filter(f=>s.added[f]).forEach((f,j)=>{const hit=beat%4===j%4;done.push(row(f,{src:'Button '+(11+j),live:true,states:seg(['Pressed'],hit?0:-1),border:hit?'#3ecf8e':'transparent'}));});
@@ -220,17 +283,24 @@ const optional=k==='fmode'||k==='arm';
 return {
 type,mode:s.mode,setType:e=>this.setState({type:e.target.value,since:0}),setMode:e=>this.setState({mode:e.target.value}),asksMode:type==='radio'||type==='pad',
 bars:STEPS.slice(1).map((_,n)=>({c:n<i-1?'#3ecf8e':n===i-1?'#ff8a3d':'#2c3d4e'})),progressText:'Step '+(i+1)+' of '+STEPS.length,
-title:TEXT[k][0],text:TEXT[k][1],hasUsual:!!usual,usual:usual?'Usually: '+usual+'.':'',
+title:TEXT[k][0],text:altN?ALT_TEXT[altN]:TEXT[k][1],
+hasAlts:!!altList,alts:(altList||[]).map((nm,n)=>({name:nm,on:n===(s.alt[k]||0),pick:()=>this.setState({alt:{...s.alt,[k]:n},got:{...s.got,[k]:false},since:0}),bg:n===(s.alt[k]||0)?'#eef3f7':'#17222e',fg:n===(s.alt[k]||0)?'#0d141c':'#eef3f7',bd:n===(s.alt[k]||0)?'#eef3f7':'#2c3d4e'})),
+hasViz:['range','rest','thr','rud','ele','ail'].includes(k),vizLabel:'Your '+KIND[type]+' with the part to move highlighted',cv:ctlViz(type,k,t,wave,kn,s.mode),
+isRadio:type==='radio',isPad:type==='pad',isStick:type==='stick',isYoke:type==='yoke',isWheel:type==='wheel',
+canBack:i>0,canRestart:i>=2,restart:()=>this.reset(),
+loadClosed:ld==='none'&&!s.loaded,loadCopy:ld==='copy'&&!s.loaded,loadFile:ld==='file'&&!s.loaded,loadDone:!!s.loaded,
+openCopy:()=>this.setState({load:'copy'}),openFile:()=>this.setState({load:'file'}),closeLoad:()=>this.setState({load:'none'}),useLoad:()=>this.setState({load:'none',loaded:true}),
+skipNote:optional?'You can set this up later in Settings.':'Skip it and use the keyboard, touch or another controller for this. You can add one any time in Settings.',hasUsual:!!usual,usual:usual?'Usually: '+usual+'.':'',
 isConnect:k==='connect',isFound:k==='found',isDone:k==='done',isMore:k==='more',more,artClass:k==='done'?'done':'',
 leaving:s.leaving,stay:()=>this.setState({leaving:false}),saveLeave:()=>this.reset(),discard:()=>this.reset(),hasPlane:!!planeK,planeD,planeT,
 hasSticks:['range','rest','thr','rud','ele','ail','done'].includes(k),sticks,done,
-status:k==='thr'&&got&&type==='pad'?'Got it: '+src[k]+'. This stick springs back to half power. Try again with the right trigger, or keep it.':k==='connect'?'Waiting for a controller...':isFn?(got?'Got it: '+src[k]:'Waiting for you to move something...'):k==='rest'?'Reading the resting position...':'',
+status:altN===3&&!got?'Waiting for another controller...':k==='thr'&&got&&type==='pad'?'Got it: '+src[k]+'. This stick springs back to half power. Try again with the right trigger, or keep it.':k==='connect'?'Waiting for a controller...':isFn?(got?'Got it: '+(s.alt[k]?ALT_SRC[altN]||src[k]:src[k]):'Waiting for you to move something...'):k==='rest'?'Reading the resting position...':'',
 statusColor:k==='thr'&&got&&type==='pad'?'#ff8a3d':got?'#3ecf8e':'#a9bac9',
 counting:s.i!==null&&!(k==='thr'&&type==='pad')&&((isFn&&got)||k==='rest'),countW:Math.min(100,s.since/(k==='rest'?3:2.5)*100)+'%',
-canSkip:isFn,skipLabel:optional?'Skip':'My controller can\u2019t do this',
+canSkip:isFn,skipLabel:optional?'Skip':'Use keyboard or touch instead',
 skip:()=>{this.setState({skipped:{...s.skipped,[k]:true}});this.go(1);},
 canRetry:isFn&&got,retry:()=>this.setState({got:{...s.got,[k]:false},since:0}),
-waiting,next:()=>this.go(1),nextLabel:k==='done'?'Save and fly':k==='found'?'Looks right':k==='more'&&!Object.values(s.added).some(Boolean)?'Skip':'Next',
+waiting,next:()=>k==='found'&&s.loaded?this.setState({i:STEPS.indexOf('done'),since:0}):this.go(1),nextLabel:k==='done'?'Save and fly':k==='found'?(s.loaded?'Check settings':'Looks right'):k==='more'&&!Object.values(s.added).some(Boolean)?'Skip':'Next',
 nextBg:waiting?'#17222e':'#ff8a3d',nextFg:waiting?'#6d7f90':'#1a0d02',
 back:()=>{if(WORD[STEPS[i-1]])this.setState({got:{...s.got,[STEPS[i-1]]:false}});this.go(-1);},
 exit:()=>i>=STEPS.indexOf('fmode')?this.setState({leaving:true}):this.reset()
