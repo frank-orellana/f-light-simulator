@@ -122,7 +122,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
           forgiving: true,
           weight: 20,
           labelKey: 'rings',
-          gates: [{ at: [0, 2, 30], radius: 7 }],
+          gates: [{ at: [0, 1.4, 30], radius: 5.5 }],
         },
       },
       {
@@ -132,7 +132,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         scoreWeight: 20,
         scoreLabelKey: 'takeoff',
         hintAfter: 10,
-        guidePath: [[0, 1.2, 20], [0, 3.5, 50], [0, 9, 80], [0, 14, 105]],
+        guidePath: [[0, 0.2, 22], [0, 0.6, 42], [0, 3.5, 65], [0, 9, 85], [0, 14, 100]],
         goal: { kind: 'takeoff', minAgl: 2.5 },
       },
       {
@@ -273,7 +273,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         scoreLabelKey: 'stopBox',
         hintAfter: 18,
         checkpoint: { anchor: 'rcStrip', offset: [0, 10, -45], speed: 12 },
-        guidePath: [[0, 9, -40], [0, 3, 0], [0, 0.8, 35], [0, 0.5, 80]],
+        guidePath: [[0, 8, -40], [0, 2.2, 0], [0, 0.35, 35], [0, 0.2, 80]],
         goal: {
           kind: 'landing',
           zone: LANDING_STRIP_ZONE,

@@ -553,3 +553,51 @@ test('gateSequence emits a smooth 3D guide path and liveCue responds to throttle
   assert.equal(snap.liveCue?.key, 'holdLevel');
   assert.equal(snap.liveCue?.tone, 'ok');
 });
+
+test('crossing a step gate keeps markers visible through step_complete and ground guides start near wheel level', () => {
+  const lesson: LessonDefinition = {
+    id: 'continuity-test',
+    track: 'rcPlane',
+    recommendedView: 'ground',
+    spawn: { anchor: 'rcStrip' },
+    steps: [
+      {
+        id: 'roll',
+        promptKey: 'roll',
+        goal: { kind: 'gateSequence', gates: [{ at: [0, 1.4, 30], radius: 5.5 }] },
+      },
+      {
+        id: 'liftoff',
+        promptKey: 'liftoff',
+        guidePath: [[0, 0.2, 22], [0, 4, 65], [0, 14, 100]],
+        goal: { kind: 'takeoff', minAgl: 2.5 },
+      },
+      {
+        id: 'climb',
+        promptKey: 'climb',
+        goal: { kind: 'gateSequence', gates: [{ at: [0, 14, 100], radius: 11 }] },
+      },
+    ],
+  };
+
+  const runner = new TrainingRunner(lesson, map, flatGround);
+  runner.start();
+
+  // Initial guide path for a ground strip gate should start near wheel level (<= 0.3 m AGL).
+  let snap = runner.update(0.1, makeState({ position: [0, 0, -40], onGround: true }), NEUTRAL);
+  const startGuide = snap.markers.find((m) => m.kind === 'guide');
+  assert.ok(startGuide && startGuide.points && startGuide.points.length >= 10);
+  assert.ok(startGuide.points[0][1] <= 0.3, `ground guide should start near wheel level, got ${startGuide.points[0][1]}`);
+
+  // Cross gate 0 at z = -10 -> enters step_complete, next step's guide & climb gate preview stay visible.
+  snap = runner.update(0.1, makeState({ position: [0, 0, -5], onGround: true }), NEUTRAL);
+  assert.equal(snap.phase, 'step_complete');
+  assert.ok(snap.markers.some((m) => m.kind === 'guide'), 'guide should remain visible during step_complete');
+  assert.ok(snap.markers.some((m) => m.kind === 'gate' && m.state === 'next'), 'upcoming climb gate should preview');
+
+  // Entering step 1 immediately retains markers (no blank frame).
+  snap = runner.update(STEP_COMPLETE_PAUSE + 0.1, makeState({ position: [0, 0, 5], onGround: true }), NEUTRAL);
+  assert.equal(snap.stepIndex, 1);
+  assert.ok(snap.markers.some((m) => m.kind === 'guide'));
+  assert.ok(snap.markers.some((m) => m.kind === 'gate' && m.state === 'next'));
+});
