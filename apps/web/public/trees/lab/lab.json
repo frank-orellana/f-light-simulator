@@ -48,6 +48,76 @@
   ],
   "models": [
     {
+      "id": "cards_round",
+      "technique": "cards",
+      "variant": "round",
+      "triangles": 1364,
+      "cutOut": true
+    },
+    {
+      "id": "cards_tall",
+      "technique": "cards",
+      "variant": "tall",
+      "triangles": 1176,
+      "cutOut": true
+    },
+    {
+      "id": "cards_spread",
+      "technique": "cards",
+      "variant": "spread",
+      "triangles": 1392,
+      "cutOut": true
+    },
+    {
+      "id": "cards_spruce",
+      "technique": "cards",
+      "variant": "spruce",
+      "triangles": 1552,
+      "cutOut": true
+    },
+    {
+      "id": "cards_bush",
+      "technique": "cards",
+      "variant": "bush",
+      "triangles": 1138,
+      "cutOut": true
+    },
+    {
+      "id": "cards_low_round",
+      "technique": "cards_low",
+      "variant": "round",
+      "triangles": 32,
+      "cutOut": true
+    },
+    {
+      "id": "cards_low_tall",
+      "technique": "cards_low",
+      "variant": "tall",
+      "triangles": 32,
+      "cutOut": true
+    },
+    {
+      "id": "cards_low_spread",
+      "technique": "cards_low",
+      "variant": "spread",
+      "triangles": 32,
+      "cutOut": true
+    },
+    {
+      "id": "cards_low_spruce",
+      "technique": "cards_low",
+      "variant": "spruce",
+      "triangles": 32,
+      "cutOut": true
+    },
+    {
+      "id": "cards_low_bush",
+      "technique": "cards_low",
+      "variant": "bush",
+      "triangles": 32,
+      "cutOut": true
+    },
+    {
       "id": "l_system_round",
       "technique": "l_system",
       "variant": "round",
@@ -118,75 +188,18 @@
       "cutOut": false
     },
     {
-      "id": "space_colonization_round",
+      "id": "space_colonization",
       "technique": "space_colonization",
       "variant": "round",
-      "triangles": 5432,
+      "triangles": 5418,
       "cutOut": true
     },
     {
-      "id": "space_colonization_tall",
-      "technique": "space_colonization",
-      "variant": "tall",
-      "triangles": 2924,
-      "cutOut": true
-    },
-    {
-      "id": "space_colonization_spread",
-      "technique": "space_colonization",
-      "variant": "spread",
-      "triangles": 5636,
-      "cutOut": true
-    },
-    {
-      "id": "space_colonization_spruce",
-      "technique": "space_colonization",
-      "variant": "spruce",
-      "triangles": 1988,
-      "cutOut": true
-    },
-    {
-      "id": "space_colonization_bush",
-      "technique": "space_colonization",
-      "variant": "bush",
-      "triangles": 3234,
-      "cutOut": true
-    },
-    {
-      "id": "weber_penn_round",
+      "id": "weber_penn",
       "technique": "weber_penn",
       "variant": "round",
       "triangles": 3876,
       "cutOut": true
-    },
-    {
-      "id": "weber_penn_tall",
-      "technique": "weber_penn",
-      "variant": "tall",
-      "triangles": 3852,
-      "cutOut": true
-    },
-    {
-      "id": "weber_penn_spread",
-      "technique": "weber_penn",
-      "variant": "spread",
-      "triangles": 3892,
-      "cutOut": true
-    },
-    {
-      "id": "weber_penn_spruce",
-      "technique": "weber_penn",
-      "variant": "spruce",
-      "triangles": 3780,
-      "cutOut": true
-    },
-    {
-      "id": "weber_penn_bush",
-      "technique": "weber_penn",
-      "variant": "bush",
-      "triangles": 3780,
-      "cutOut": true
     }
-  ],
-  "views": 12
+  ]
 }

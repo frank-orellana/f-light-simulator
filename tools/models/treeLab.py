@@ -222,6 +222,9 @@ def floor_of(v):
     return v['centre'][2] - v['radii'][2] + 0.04   # no leaves below this
 
 
+OAK_CROWN = crown_of(VARIANTS[0])   # the pinned techniques make the broad tree only
+FLOOR = floor_of(VARIANTS[0])
+
 
 def skeleton(build, rng, v):
     """Trunk and limbs of a kind of tree; returns where its twigs end, for leaves."""
@@ -258,7 +261,7 @@ def skeleton(build, rng, v):
     return tips
 
 
-# ---- 1. leaf cards with occlusion: rendered into the billboards' views ------------------------------
+# ---- 1. leaf cards with occlusion (the oak's LOD0, shaded) -------------------------------------
 
 def cards(v):
     rng = random.Random('cards_' + v['id'])
@@ -275,19 +278,35 @@ def cards(v):
     return build
 
 
+def cards_low(v):
+    """About 30 triangles: a plain four-sided trunk and six large folded cards (4 each)."""
+    rng = random.Random('cards_low_' + v['id'])
+    crown = crown_of(v)
+    build = Builder(crown)
+    build.tube([(Vector((0, 0, -0.02)), v['trunk']), (Vector((0, 0, crown.centre.z)), v['trunk'] * 0.6)], 4)
+    size = 1.1 * max(crown.radii.x, crown.radii.z) * 1.1
+    for k in range(6):   # round the crown, low and high
+        a = 2 * math.pi * k / 6 + rng.uniform(-0.2, 0.2)
+        h = 0.3 if k % 2 == 0 else 0.7
+        r = 0.55 * (1 - h) if crown.cone else 0.55
+        p = crown.centre + Vector((math.cos(a) * crown.radii.x * r, math.sin(a) * crown.radii.y * r, (h - 0.5) * 2 * crown.radii.z * 0.8))
+        build.card(rng, p, size)
+    return build
+
+
 # ---- 2. space colonization (Runions, Lane, Prusinkiewicz 2007) ---------------------------------
 
-def space_colonization(v):
+def space_colonization():
     """Branches grow step by step towards points spread through the crown (free space),
     each point claimed by its nearest branch tip and removed once reached. Radii by the
     pipe model: a branch's area is the sum of its children's."""
-    rng = random.Random('colonization_' + v['id'])
-    crown = crown_of(v)
+    rng = random.Random('colonization')
+    crown = OAK_CROWN
     build = Builder(crown)
     step, reach, kill = 0.028, 0.22, 0.05
-    points = [crown.inside(rng, floor_of(v)) for _ in range(900)]
+    points = [crown.inside(rng, FLOOR) for _ in range(900)]
     nodes, parent = [Vector((0, 0, -0.02))], [-1]
-    while nodes[-1].z < floor_of(v) - 0.04:   # the trunk, straight up to the crown
+    while nodes[-1].z < 0.32:   # the trunk, straight up to the crown
         nodes.append(nodes[-1] + Vector((0, 0, step)))
         parent.append(len(nodes) - 2)
     for _ in range(160):
@@ -325,9 +344,8 @@ def space_colonization(v):
     radius = [0.0] * len(nodes)
     for i in reversed(range(len(nodes))):
         radius[i] = max(0.0016, sum(radius[c] ** 2.5 for c in children[i]) ** (1 / 2.5)) if children[i] else 0.0016
-    tr = v['trunk'] * 1.06
-    scale = tr / radius[0]
-    radius = [min(r * scale, tr) for r in radius]
+    scale = 0.036 / radius[0]
+    radius = [r * scale if r * scale < 0.036 else 0.036 for r in radius]
     # Chains: follow the thickest child; the others start chains of their own.
     stack = [0]
     while stack:
@@ -350,40 +368,37 @@ def space_colonization(v):
     tips = [nodes[i] for i in range(len(nodes)) if not children[i]]
     rng.shuffle(tips)
     for p in tips[:300]:
-        build.card(rng, p + Vector((0, 0, 0.01)), v['leaf'] * rng.uniform(0.85, 1.15))
+        build.card(rng, p + Vector((0, 0, 0.01)), 0.15 * rng.uniform(0.85, 1.15))
     return build
 
 
 # ---- 3. Weber-Penn (1995): branches by level, set by parameters ----------------------------------
 
-def weber_penn(v):
+def weber_penn():
     """A trunk; on it level-1 branches at a turn of 140 deg each, their length by the crown's
     shape at that height, angled down less higher up and curving up; on those level-2
     branches; leaves along the level-2 branches."""
-    rng = random.Random('weber-penn_' + v['id'])
-    crown = crown_of(v)
+    rng = random.Random('weber-penn')
+    crown = OAK_CROWN
     build = Builder(crown)
-    top = (crown.centre.z + crown.radii.z) * 0.82
-    t0 = clamp((crown.centre.z - crown.radii.z) / top, 0.05, 0.8)   # the first branch
-    wide = crown.radii.x / 0.42
-    trunk = [(Vector((rng.gauss(0, 0.006), rng.gauss(0, 0.006), top * k / 9)), v['trunk'] * (1 - 0.85 * k / 9)) for k in range(10)]
-    trunk[0] = (Vector((0, 0, -0.02)), v['trunk'] * 1.06)
+    top = 0.8
+    trunk = [(Vector((rng.gauss(0, 0.006), rng.gauss(0, 0.006), top * k / 9)), 0.034 * (1 - 0.85 * k / 9)) for k in range(10)]
+    trunk[0] = (Vector((0, 0, -0.02)), 0.036)
     build.tube(trunk, 6)
     turn = rng.uniform(0, 2 * math.pi)
     count = 18
     for k in range(count):
-        u = k / (count - 1)
-        t = t0 + (0.98 - t0) * u      # height on the trunk, as a share of its length
+        t = 0.38 + 0.6 * k / (count - 1)      # height on the trunk, as a share of its length
         base = Vector((0, 0, t * top))
-        shape = 1 - u ** (1.0 if crown.cone else 1.6)   # Weber-Penn's "tend flame" (a cone for the spruce)
-        length = 0.5 * wide * (0.2 + 0.8 * shape)
-        down = math.radians((88 if crown.cone else 78) - 50 * u + rng.uniform(-8, 8))
+        shape = 1 - ((t - 0.38) / 0.6) ** 1.6   # Weber-Penn's "tend flame": long low, short high
+        length = 0.5 * (0.2 + 0.8 * shape)
+        down = math.radians(78 - 50 * (t - 0.38) / 0.6 + rng.uniform(-8, 8))
         turn += math.radians(140 + rng.uniform(-15, 15))
         d = Vector((math.cos(turn) * math.sin(down), math.sin(turn) * math.sin(down), math.cos(down)))
-        path, p, r0 = [], base.copy(), v['trunk'] * 0.38 * (0.4 + 0.6 * shape)
+        path, p, r0 = [], base.copy(), 0.013 * (0.4 + 0.6 * shape)
         for s in range(5):
             path.append((p.copy(), r0 * (1 - 0.8 * s / 4)))
-            d = (d + Vector((0, 0, 0.0 if crown.cone else 0.07))).normalized()    # curving up
+            d = (d + Vector((0, 0, 0.07))).normalized()    # curving up
             p = p + d * (length / 4)
         build.tube(path, 5 if r0 > 0.009 else 4)
         # Level 2: along the outer two thirds of the branch.
@@ -399,8 +414,8 @@ def weber_penn(v):
             end = at + twig_dir * tl
             build.tube([(at, 0.003), (at.lerp(end, 0.5), 0.002), (end, 0.0012)], 3)
             for q in range(3):
-                build.card(rng, at.lerp(end, 0.45 + 0.27 * q) + Vector((0, 0, 0.012)), v['leaf'] * 0.8 * rng.uniform(0.85, 1.15))
-        build.card(rng, path[-1][0], v['leaf'] * 0.93)
+                build.card(rng, at.lerp(end, 0.45 + 0.27 * q) + Vector((0, 0, 0.012)), 0.12 * rng.uniform(0.85, 1.15))
+        build.card(rng, path[-1][0], 0.14)
     return build
 
 
@@ -506,22 +521,20 @@ def clumps(v):
 
 # technique id, its title, model maker, whether its leaves are cut out
 TECHNIQUES = [
+    ('cards', cards, True),
+    ('cards_low', cards_low, True),
     ('l_system', l_system, True),
     ('clumps', clumps, False),
-    ('space_colonization', space_colonization, True),
-    ('weber_penn', weber_penn, True),
 ]
+# Pinned for now (the costliest): the broad tree only.
+PINNED = [('space_colonization', space_colonization, True), ('weber_penn', weber_penn, True)]
 
 os.makedirs(OUT, exist_ok=True)
 listing, objects = [], {}
 
 
-def export(ident, technique, variant, make, cut_out, v, write=True):
-    obj = make(v).mesh(f'lab_{ident}')
-    obj.hide_render = True
-    objects[ident] = obj
-    if not write:   # made only to render the billboards' views
-        return
+def export(ident, technique, variant, make, cut_out, v=None):
+    obj = (make(v) if v else make()).mesh(f'lab_{ident}')
     triangles = sum(len(p.vertices) - 2 for p in obj.data.polygons)
     bpy.ops.object.select_all(action='DESELECT')
     obj.select_set(True)
@@ -532,20 +545,19 @@ def export(ident, technique, variant, make, cut_out, v, write=True):
     except TypeError:
         bpy.ops.export_scene.gltf(**options, export_colors=True)
     listing.append({'id': ident, 'technique': technique, 'variant': variant, 'triangles': triangles, 'cutOut': cut_out})
+    obj.hide_render = True
+    objects[ident] = obj
     print(f'{ident}: {triangles} triangles')
 
 
 for technique, make, cut_out in TECHNIQUES:
     for v in VARIANTS:
         export(f'{technique}_{v["id"]}', technique, v['id'], make, cut_out, v)
-for v in VARIANTS:
-    export(f'cards_{v["id"]}', 'cards', v['id'], cards, True, v, write=False)
+for technique, make, cut_out in PINNED:
+    export(technique, technique, 'round', make, cut_out)
 
 
-# ---- billboards: views of each kind (leaf cards) rendered with their branches, for crossed quads ----
-# Twelve, every 15 deg over half a turn (a quad shows one view from the front, its mirror from
-# behind): 3, 4 or 6 quads each find theirs.
-VIEWS = 12
+# ---- billboards: three views of each kind (leaf cards) rendered with their branches, for crossed quads ----
 
 def baking_material(tint):
     """Atlas colour (leaves tinted as in the game) times the occlusion, emitted; cut out by its alpha."""
@@ -605,8 +617,8 @@ for v in VARIANTS:
     obj.data.materials.append(baking_material(v['tint']))
     obj.hide_render = False
     views = []
-    for k in range(VIEWS):   # the view along a quad's normal in the game, from angle k * 15 deg
-        a = k * math.pi / VIEWS
+    for k in range(3):   # the view along quad k's normal in the game: from angle k * 60 deg
+        a = k * math.pi / 3
         d = Vector((-math.sin(a), -math.cos(a), 0))
         cam.location = CENTRE + d * 5
         cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler()
@@ -630,6 +642,6 @@ for v in VARIANTS:
     atlas.file_format = 'PNG'
     atlas.save()
 
-json.dump({'variants': [{'id': v['id'], 'label': v['label'], 'tint': v['tint']} for v in VARIANTS], 'models': listing, 'views': VIEWS},
+json.dump({'variants': [{'id': v['id'], 'label': v['label'], 'tint': v['tint']} for v in VARIANTS], 'models': listing},
           open(os.path.join(OUT, 'lab.json'), 'w'), indent=2)
 print('TREELAB ' + ', '.join(f"{m['id']} {m['triangles']}" for m in listing))
