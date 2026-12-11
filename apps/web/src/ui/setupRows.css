@@ -1,0 +1,17 @@
+/* Rows of the controls list in controller setup (LiveControls, AuxControls). */
+.grp { margin: 12px 0 0; font-size: 16px; color: #6fd0ff; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #223140; }
+.what { min-width: 0; }
+.value { margin-left: 6px; color: #3ecf8e; font-variant-numeric: tabular-nums; }
+.muted { color: #a9bac9; font-size: 12px; }
+.acts { display: flex; gap: 6px; justify-content: flex-end; }
+.q { min-width: 32px; padding: 0 !important; color: #6fd0ff !important; font-weight: 600; }
+.bar { grid-column: 1 / -1; position: relative; height: 8px; border-radius: 4px; background: #243444; overflow: hidden; }
+.bar span { position: absolute; top: 0; bottom: 0; background: #3ecf8e; }
+.found { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; padding: 8px; border-radius: 8px; border: 1px solid #6fd0ff; }
+.found > span { flex: 1 1 160px; }
+.extra { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: flex-end; }
+.extra label { display: flex; gap: 6px; align-items: center; }
+.dead { flex: 1 1 200px; }
+.dead input { flex: 1; min-width: 0; margin: 0; }
+.light { background: #eef3f7 !important; color: #0d141c !important; }

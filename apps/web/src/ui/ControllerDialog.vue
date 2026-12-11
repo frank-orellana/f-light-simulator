@@ -118,6 +118,11 @@ function setDead(name: ControlName, dead: number) {
   mapping.value[name] = dead > 0 ? { ...rest, dead } : rest;
   dirty.value = true;
 }
+function bindStick(name: ControlName, b: Binding | undefined) {
+  if (b) mapping.value[name] = withDeadZones({ [name]: b }, type.value)[name];
+  else delete mapping.value[name];
+  dirty.value = true;
+}
 function bindAux(name: AuxName, b: Binding | undefined) {
   if (b) mapping.value[name] = b;
   else delete mapping.value[name];
@@ -176,7 +181,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
                 <span><b>{{ t.setupScreen.noSetup }}</b><br><span class="muted">{{ t.setupScreen.noSetupText }}</span></span>
                 <button class="accent" @click="guided = true">{{ t.setupScreen.startGuided }}</button>
               </div>
-              <LiveControls :mapping="mapping" :axes="axes" @invert="invert" @dead="setDead" />
+              <LiveControls :mapping="mapping" :axes="axes" :type="type" @invert="invert" @dead="setDead" @bind="bindStick" />
               <AuxControls :mapping="mapping" :axes="axes" @bind="bindAux" />
             </template>
 

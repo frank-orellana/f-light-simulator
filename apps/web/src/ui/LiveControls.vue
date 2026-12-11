@@ -1,45 +1,105 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { CONTROL_NAMES, readControls, type ControlName, type Mapping } from '@f-light/core/input';
+// The flying controls in controller setup: each one's live value and input, Assign when not
+// set, and behind Edit: dead zone, Reassign, Invert and Clear. ? explains the control.
+import { computed, ref } from 'vue';
+import {
+  AUX_NAMES, CONTROL_NAMES, readControls, type Binding, type ControlName, type Mapping,
+} from '@f-light/core/input';
+import type { ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
 import { inputLabel } from './inputLabel';
 import { raw } from './live';
+import { useStickAssign } from './useStickAssign';
+import ControlHelp from './ControlHelp.vue';
 
-const props = defineProps<{ mapping: Mapping; axes: number }>();
-/** dead: the new dead zone, a share of travel each side of rest. */
-const emit = defineEmits<{ invert: [name: ControlName]; dead: [name: ControlName, dead: number] }>();
+const props = defineProps<{ mapping: Mapping; axes: number; type: ControllerType }>();
+/** dead: the new dead zone, a share of travel each side of rest. bind: a new binding, or
+ *  undefined to clear it. */
+const emit = defineEmits<{
+  invert: [name: ControlName]; dead: [name: ControlName, dead: number]; bind: [name: ControlName, binding: Binding | undefined];
+}>();
 
 const values = computed(() => readControls(raw.value, props.mapping));
 /** A stick that rests a little off centre (worn or loose) reads as centre within its dead zone. */
 const deadPercent = (name: ControlName) => Math.round((props.mapping[name]?.dead ?? 0) * 100);
 const setDead = (name: ControlName, e: Event) => emit('dead', name, Number((e.target as HTMLInputElement).value) / 100);
+/** The value bar: from the centre for a centred control, from the left for power. */
+function bar(name: ControlName) {
+  const v = values.value[name];
+  if (name === 'throttle') return { left: '0%', width: `${v * 100}%` };
+  return { left: `${v < 0 ? 50 + v * 50 : 50}%`, width: `${Math.abs(v) * 50}%` };
+}
+
+const open = ref<ControlName | null>(null);
+const help = ref<ControlName | null>(null);
+
+// Assigning by moving it, skipping the inputs the other controls use.
+function used(name: ControlName) {
+  const others = [...CONTROL_NAMES.filter((n) => n !== name), ...AUX_NAMES]
+    .map((n) => props.mapping[n]).filter((b): b is Binding => !!b);
+  return {
+    channels: others.filter((b) => !b.hat).flatMap((b) => [b.channel, ...(b.opposite ? [b.opposite.channel] : []), ...(b.each ?? [])]),
+    hats: others.filter((b) => b.hat).map((b) => b.channel + b.hat!),
+  };
+}
+const { assigning, half, found, start, accept, cancel } = useStickAssign(raw, () => props.axes, used);
+function assign(name: ControlName) {
+  help.value = null;
+  open.value = null;
+  start(name);
+}
+function use() {
+  const name = assigning.value, b = accept();
+  if (name && b) emit('bind', name, b);
+}
+const prompt = computed(() => {
+  const name = assigning.value;
+  if (!name) return '';
+  if (found.value) return t.setupScreen.found(inputLabel(found.value, props.axes));
+  if (half.value) return t.guided.otherWay(inputLabel(half.value, props.axes));
+  return t.setupScreen.moveNow(t.guided.steps[name].title);
+});
+function clear(name: ControlName) {
+  open.value = null;
+  emit('bind', name, undefined);
+}
 </script>
 
 <template>
+  <h2 class="grp">{{ t.setupScreen.flying }}</h2>
   <div v-for="name in CONTROL_NAMES" :key="name" class="row">
-    <span>{{ t.controls[name] }}</span>
-    <template v-if="mapping[name]">
-      <meter :min="name === 'throttle' ? 0 : -1" max="1" :value="values[name]" />
-      <span class="value">{{ values[name].toFixed(2) }}</span>
-      <span class="channel">{{ inputLabel(mapping[name]!, axes) }}</span>
-      <button @click="emit('invert', name)">{{ t.invert }}</button>
+    <div class="what">
+      <b>{{ t.controls[name] }}</b>
+      <span v-if="mapping[name]" class="value">{{ values[name].toFixed(2) }}</span>
+      <div class="muted">{{ mapping[name] ? inputLabel(mapping[name]!, axes) : t.notOnController }}</div>
+    </div>
+    <div class="acts">
+      <button class="q" :aria-label="t.setupScreen.help(t.controls[name])" @click="help = name">?</button>
+      <button v-if="!mapping[name]" :disabled="assigning === name" @click="assign(name)">{{ t.assign }}</button>
+      <button v-else :aria-expanded="open === name" @click="open = open === name ? null : name">
+        {{ open === name ? t.setupScreen.done : t.setupScreen.edit }}
+      </button>
+    </div>
+    <div v-if="mapping[name]" class="bar"><span :style="bar(name)" /></div>
+    <div v-if="assigning === name" class="found" role="status">
+      <span>{{ prompt }}</span>
+      <template v-if="found">
+        <button class="light" @click="use">{{ t.setupScreen.useIt }}</button>
+        <button @click="start(name)">{{ t.guided.tryAgain }}</button>
+      </template>
+      <button @click="cancel">{{ t.cancel }}</button>
+    </div>
+    <div v-if="open === name && mapping[name]" class="extra">
       <label v-if="name !== 'throttle' && !mapping[name]!.hat" class="dead">
         {{ t.deadZone(deadPercent(name)) }}
         <input type="range" min="0" max="20" step="1" :value="deadPercent(name)" @input="setDead(name, $event)">
       </label>
-    </template>
-    <!-- Not on this controller: keys or touch cover it. The guided calibration can add it. -->
-    <span v-else class="unset">{{ t.notOnController }}</span>
+      <button @click="assign(name)">{{ t.setupScreen.reassign }}</button>
+      <button @click="emit('invert', name)">{{ t.invert }}</button>
+      <button @click="clear(name)">{{ t.clear }}</button>
+    </div>
   </div>
+  <ControlHelp v-if="help" :name="help" :type="type" @assign="assign(help!)" @close="help = null" />
 </template>
 
-<style scoped>
-.row { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 40px minmax(0, 1.2fr) auto; gap: 2px 8px; align-items: center; margin-bottom: 4px; }
-meter { width: 100%; }
-.value { text-align: right; font-variant-numeric: tabular-nums; }
-.channel, .unset { color: #aab; font-size: 12px; }
-.unset { grid-column: 2 / -1; }
-.dead { grid-column: 2 / -1; display: flex; gap: 8px; align-items: center; color: #aab; font-size: 12px; white-space: nowrap; }
-.dead input { flex: 1; min-width: 0; margin: 0; }
-button { min-height: 28px; }
-</style>
+<style scoped src="./setupRows.css"></style>
