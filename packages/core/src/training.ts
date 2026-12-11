@@ -1077,7 +1077,138 @@ export class TrainingRunner {
     if (allowTeleport && step.teleportOnEnter && step.checkpoint) {
       this.emit({ type: 'spawn_requested', spawn: this.currentCheckpoint() });
     }
-    this.lastSnapshot = this.buildSnapshot(0, this.previewMarkersForStep(index, false), {}, null);
+    const initMarkers = this.previewMarkersForStep(index, false);
+    this.appendUpcomingMarkers(index, initMarkers);
+    this.lastSnapshot = this.buildSnapshot(0, initMarkers, {}, null);
+  }
+
+  /** Gate guide anchor point: wheel height for ground strip gates, gate center for sky gates. */
+  private gateGuidePoint(anchor: MapAnchor, g: GateSpec): Vec3 {
+    const w = anchorToWorld(anchor, g.at, this.groundAt);
+    const gy = this.groundAt(w[0], w[2]);
+    return g.at[1] <= 3.5 && g.at[1] <= g.radius ? [w[0], gy + 0.22, w[2]] : w;
+  }
+
+  /** Appends upcoming contiguous steps' gates/zones ('next') and chains their guide path seamlessly. */
+  private appendUpcomingMarkers(fromIndex: number, markers: TrainingMarker[]) {
+    const current = this.lesson.steps[fromIndex];
+    if (!current || current.goal.kind === 'control' || current.goal.kind === 'pursuit') return;
+
+    const extraGuideCtrl: Vec3[] = [];
+    const maxLookahead = Math.min(this.lesson.steps.length - 1, fromIndex + 2);
+    for (let k = fromIndex + 1; k <= maxLookahead; k++) {
+      const next = this.lesson.steps[k];
+      if (next.teleportOnEnter || next.goal.kind === 'control' || next.goal.kind === 'pursuit') break;
+      const nextAnchor = resolveAnchor(this.map, next.checkpoint ?? this.lesson.spawn);
+
+      if (next.guidePath && next.guidePath.length >= 2) {
+        for (const p of next.guidePath) {
+          extraGuideCtrl.push(anchorToWorld(nextAnchor, p, this.groundAt));
+        }
+      }
+
+      const goal = next.goal;
+      if (goal.kind === 'gateSequence' && goal.gates.length > 0) {
+        for (let i = 0; i < goal.gates.length; i++) {
+          const g = goal.gates[i];
+          markers.push({
+            id: `${next.id}-ahead-gate-${i}`,
+            kind: 'gate',
+            state: 'next',
+            position: anchorToWorld(nextAnchor, g.at, this.groundAt),
+            heading: wrapAngle(nextAnchor.heading + (g.headingOffset ?? 0)),
+            pitch: g.pitch ?? 0,
+            radius: g.radius,
+          });
+          if (!next.guidePath) extraGuideCtrl.push(this.gateGuidePoint(nextAnchor, g));
+        }
+      } else if (goal.kind === 'zone' || goal.kind === 'landing') {
+        const z = goal.zone;
+        markers.push({
+          id: `${next.id}-ahead-zone`,
+          kind: 'zone',
+          state: 'next',
+          position: anchorToWorld(nextAnchor, z.center, this.groundAt),
+          heading: wrapAngle(nextAnchor.heading + (z.headingOffset ?? 0)),
+          shape: z.shape,
+          size: z.size,
+          radius: z.shape === 'circle' ? z.size[0] : undefined,
+        });
+      } else if (goal.kind === 'hover') {
+        const c = anchorToWorld(nextAnchor, goal.center, this.groundAt);
+        markers.push({
+          id: `${next.id}-ahead-hover`,
+          kind: 'volume',
+          state: 'next',
+          position: [c[0], this.groundAt(c[0], c[2]) + (goal.minAgl + goal.maxAgl) / 2, c[2]],
+          radius: goal.radius,
+          size: [goal.radius * 2, goal.maxAgl - goal.minAgl, goal.radius * 2],
+          progress: 0,
+        });
+      }
+    }
+
+    if (extraGuideCtrl.length === 0) return;
+
+    // Chain upcoming guide waypoints seamlessly onto the active guide line (or create one if none yet).
+    const existingIdx = markers.findIndex((m) => m.kind === 'guide');
+    const dedupPush = (list: Vec3[], pt: Vec3) => {
+      const prev = list[list.length - 1];
+      if (!prev || Math.hypot(pt[0] - prev[0], pt[1] - prev[1], pt[2] - prev[2]) > 3.5) {
+        list.push(pt);
+      }
+    };
+
+    if (existingIdx >= 0 && markers[existingIdx].points && markers[existingIdx].points.length >= 2) {
+      const existing = markers[existingIdx].points;
+      // Keep the active step's guide up to near the first upcoming waypoint (trimming any overshoot tail).
+      const firstNext = extraGuideCtrl[0];
+      let cut = existing.length;
+      let bestDist = Infinity;
+      for (let i = 1; i < existing.length; i++) {
+        const d = Math.hypot(existing[i][0] - firstNext[0], existing[i][1] - firstNext[1], existing[i][2] - firstNext[2]);
+        if (d < bestDist) {
+          bestDist = d;
+          cut = i + 1;
+        }
+      }
+      // Subsample existing prefix into clean control points and append upcoming waypoints.
+      const prefix = bestDist < 30 ? existing.slice(0, Math.max(2, cut)) : existing;
+      const ctrl: Vec3[] = [];
+      const stride = Math.max(1, Math.floor(prefix.length / 5));
+      for (let i = 0; i < prefix.length; i += stride) dedupPush(ctrl, prefix[i]);
+      dedupPush(ctrl, prefix[prefix.length - 1]);
+      for (const p of extraGuideCtrl) dedupPush(ctrl, p);
+
+      if (ctrl.length >= 2) {
+        const samples = Math.min(44, Math.max(16, (ctrl.length - 1) * 7));
+        const chained: Vec3[] = [];
+        for (let s = 0; s <= samples; s++) {
+          chained.push(sampleSpline(ctrl, false, (s / samples) * (ctrl.length - 1)));
+        }
+        markers[existingIdx] = {
+          ...markers[existingIdx],
+          points: chained,
+        };
+      }
+    } else if (extraGuideCtrl.length >= 2) {
+      const ctrl: Vec3[] = [];
+      for (const p of extraGuideCtrl) dedupPush(ctrl, p);
+      if (ctrl.length >= 2) {
+        const samples = Math.min(36, Math.max(14, (ctrl.length - 1) * 7));
+        const pts: Vec3[] = [];
+        for (let s = 0; s <= samples; s++) {
+          pts.push(sampleSpline(ctrl, false, (s / samples) * (ctrl.length - 1)));
+        }
+        markers.push({
+          id: `${current.id}-ahead-guide`,
+          kind: 'guide',
+          state: 'active',
+          position: pts[0],
+          points: pts,
+        });
+      }
+    }
   }
 
   /** Builds static preview markers for a step so transitions never leave an empty sky. */
@@ -1119,31 +1250,30 @@ export class TrainingRunner {
         });
       }
       if (!step.guidePath && !step.markers?.some((m) => m.kind === 'path')) {
-        const ctrl = goal.gates.map((g) => {
-          const w = anchorToWorld(anchor, g.at, this.groundAt);
-          const gy = this.groundAt(w[0], w[2]);
-          return g.at[1] <= 3.5 && g.at[1] <= g.radius ? [w[0], gy + 0.22, w[2]] as Vec3 : w;
-        });
-        if (ctrl.length === 1) {
-          const g0 = goal.gates[0];
-          const h0 = wrapAngle(anchor.heading + (g0.headingOffset ?? 0));
-          const lead = Math.min(35, Math.max(14, g0.radius * 2.5));
-          const lx = ctrl[0][0] - Math.sin(h0) * lead;
-          const lz = ctrl[0][2] - Math.cos(h0) * lead;
-          ctrl.unshift([lx, Math.max(ctrl[0][1], this.groundAt(lx, lz) + 0.2), lz]);
+        const ctrl = goal.gates.map((g) => this.gateGuidePoint(anchor, g));
+        const cp = resolveSpawnPose(this.map, step.checkpoint ?? this.lesson.spawn, this.groundAt);
+        const startGround = this.groundAt(cp.at[0], cp.at[2]);
+        const startY = (cp.options?.agl ?? 0) > 1
+          ? Math.max(startGround + 0.2, cp.at[1] + (cp.options?.agl ?? 0) - 0.25)
+          : startGround + 0.18;
+        const startPt: Vec3 = [cp.at[0], startY, cp.at[2]];
+        if (Math.hypot(ctrl[0][0] - startPt[0], ctrl[0][2] - startPt[2]) > 6) {
+          ctrl.unshift(startPt);
         }
-        const samples = Math.min(32, Math.max(12, (ctrl.length - 1) * 7));
-        const pts: Vec3[] = [];
-        for (let s = 0; s <= samples; s++) {
-          pts.push(sampleSpline(ctrl, false, (s / samples) * (ctrl.length - 1)));
+        if (ctrl.length >= 2) {
+          const samples = Math.min(32, Math.max(12, (ctrl.length - 1) * 7));
+          const pts: Vec3[] = [];
+          for (let s = 0; s <= samples; s++) {
+            pts.push(sampleSpline(ctrl, false, (s / samples) * (ctrl.length - 1)));
+          }
+          out.push({
+            id: `${step.id}-preview-seq-guide`,
+            kind: 'guide',
+            state: 'active',
+            position: pts[0],
+            points: pts,
+          });
         }
-        out.push({
-          id: `${step.id}-preview-seq-guide`,
-          kind: 'guide',
-          state: 'active',
-          position: pts[0],
-          points: pts,
-        });
       }
     } else if (goal.kind === 'zone' || goal.kind === 'landing') {
       const z = goal.zone;
@@ -1168,22 +1298,6 @@ export class TrainingRunner {
         size: [goal.radius * 2, goal.maxAgl - goal.minAgl, goal.radius * 2],
         progress: 0,
       });
-    } else if (goal.kind === 'takeoff') {
-      // If the step right after takeoff is a climb gate sequence, preview its first gate in 'next' blue.
-      const nextStep = this.lesson.steps[index + 1];
-      if (nextStep && !nextStep.teleportOnEnter && nextStep.goal.kind === 'gateSequence' && nextStep.goal.gates.length > 0) {
-        const nextAnchor = resolveAnchor(this.map, nextStep.checkpoint ?? this.lesson.spawn);
-        const g0 = nextStep.goal.gates[0];
-        out.push({
-          id: `${nextStep.id}-lookahead-gate-0`,
-          kind: 'gate',
-          state: 'next',
-          position: anchorToWorld(nextAnchor, g0.at, this.groundAt),
-          heading: wrapAngle(nextAnchor.heading + (g0.headingOffset ?? 0)),
-          pitch: g0.pitch ?? 0,
-          radius: g0.radius,
-        });
-      }
     }
     return out;
   }
@@ -1437,24 +1551,6 @@ export class TrainingRunner {
       });
     }
 
-    // During a takeoff step, preview the upcoming climb gate in 'next' blue so the climb path leads somewhere visible.
-    if (step.goal.kind === 'takeoff') {
-      const nextStep = this.lesson.steps[this.stepIndex + 1];
-      if (nextStep && !nextStep.teleportOnEnter && nextStep.goal.kind === 'gateSequence' && nextStep.goal.gates.length > 0) {
-        const nextAnchor = resolveAnchor(this.map, nextStep.checkpoint ?? this.lesson.spawn);
-        const g0 = nextStep.goal.gates[0];
-        markers.push({
-          id: `${nextStep.id}-lookahead-gate-0`,
-          kind: 'gate',
-          state: 'next',
-          position: anchorToWorld(nextAnchor, g0.at, this.groundAt),
-          heading: wrapAngle(nextAnchor.heading + (g0.headingOffset ?? 0)),
-          pitch: g0.pitch ?? 0,
-          radius: g0.radius,
-        });
-      }
-    }
-
     const cp = this.currentCheckpoint();
     const stepStartWorld: Vec3 = [cp.at[0], cp.at[1] + (cp.options?.agl ?? 0), cp.at[2]];
     const hasPathBoxes = !!step.markers?.some((m) => m.kind === 'path');
@@ -1474,6 +1570,12 @@ export class TrainingRunner {
       suppressAutoGuide: hasPathBoxes || !!step.guidePath,
       onGatePassed: (gateIndex, totalGates) => this.emit({ type: 'gate_passed', gateIndex, totalGates }),
     }, step.id);
+
+    // Show upcoming contiguous steps' gates/zones ('next') and chain the guide line ahead
+    // so the pilot can read the upcoming course without crossing gates first.
+    if (!evalRes.done) {
+      this.appendUpcomingMarkers(this.stepIndex, markers);
+    }
 
     // Tutorial-only speed band evaluation (green when target speed reached, warning when too fast).
     let speedState: SpeedState | null = null;
@@ -1534,12 +1636,15 @@ export class TrainingRunner {
         this.completeLesson();
         return this.lastSnapshot;
       }
-      // Keep the passed markers visible AND immediately preview the next step's markers
+      // Keep the passed markers visible AND immediately preview the next step + its lookahead
       // (unless it teleports) so markers never disappear during the step transition pause.
       const nextStep = this.lesson.steps[this.stepIndex + 1];
-      const transitionMarkers = nextStep && !nextStep.teleportOnEnter
-        ? [...markers, ...this.previewMarkersForStep(this.stepIndex + 1, true)]
-        : markers;
+      let transitionMarkers = markers;
+      if (nextStep && !nextStep.teleportOnEnter) {
+        const nextPreview = this.previewMarkersForStep(this.stepIndex + 1, true);
+        this.appendUpcomingMarkers(this.stepIndex + 1, nextPreview);
+        transitionMarkers = [...markers, ...nextPreview];
+      }
       this.phase = 'step_complete';
       this.phaseTimer = STEP_COMPLETE_PAUSE;
       this.lastSnapshot = this.buildSnapshot(1, transitionMarkers, params, warningKey, speedState, null, null);
