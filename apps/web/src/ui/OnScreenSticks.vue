@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { sticksFor, type StickMode } from '@f-light/core/input';
-import type { ControlHint, SpeedState } from '@f-light/core/training';
+import type { ControlHint, SpeedState, SteerCue } from '@f-light/core/training';
 import VirtualStick from './VirtualStick.vue';
 
 /**
@@ -9,7 +9,11 @@ import VirtualStick from './VirtualStick.vue';
  * radio held in front of the player. touchable: the sticks take touch or mouse input.
  */
 const props = defineProps<{
-  mode: StickMode; touchable: boolean; hint?: ControlHint | null; speedState?: SpeedState | null;
+  mode: StickMode;
+  touchable: boolean;
+  hint?: ControlHint | null;
+  speedState?: SpeedState | null;
+  steerCue?: SteerCue | null;
 }>();
 const emit = defineEmits<{ move: [side: 'left' | 'right', x: number, y: number] }>();
 const axes = computed(() => sticksFor(props.mode)); // [left, right]
@@ -35,8 +39,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="el" class="sticks">
-    <VirtualStick :axes="axes[0]" :touchable="touchable" :hint="hint" :speed-state="speedState" @move="(x, y) => emit('move', 'left', x, y)" />
-    <VirtualStick :axes="axes[1]" :touchable="touchable" :hint="hint" :speed-state="speedState" @move="(x, y) => emit('move', 'right', x, y)" />
+    <VirtualStick :axes="axes[0]" :touchable="touchable" :hint="hint" :speed-state="speedState" :steer-cue="steerCue" @move="(x, y) => emit('move', 'left', x, y)" />
+    <VirtualStick :axes="axes[1]" :touchable="touchable" :hint="hint" :speed-state="speedState" :steer-cue="steerCue" @move="(x, y) => emit('move', 'right', x, y)" />
   </div>
 </template>
 

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { toStick, type ControlName, type StickAxes } from '@f-light/core/input';
 import type { KeyAction } from '@f-light/core/keys';
-import type { ControlHint, SpeedState } from '@f-light/core/training';
+import type { ControlHint, SpeedState, SteerCue } from '@f-light/core/training';
 import { t } from '../i18n';
 import { keyHints, keyLabel } from './keyHints';
 import { controls } from './live';
@@ -13,39 +13,49 @@ import { controls } from './live';
  * e.g. while a controller is in use. Elevator back (nose up) shows the stick pulled down.
  */
 const props = defineProps<{
-  axes: StickAxes; touchable: boolean; hint?: ControlHint | null; speedState?: SpeedState | null;
+  axes: StickAxes;
+  touchable: boolean;
+  hint?: ControlHint | null;
+  speedState?: SpeedState | null;
+  steerCue?: SteerCue | null;
 }>();
 const emit = defineEmits<{ move: [x: number, y: number] }>();
 
-type GuideDir = 'left' | 'right' | 'up' | 'down' | 'horizontal' | 'vertical';
+type GuideX = 'left' | 'right' | 'horizontal';
+type GuideY = 'up' | 'down' | 'vertical';
 
 const throttleSpeed = computed<SpeedState | null>(() =>
   props.axes.y === 'throttle' ? (props.speedState ?? null) : null);
 
-const guideDir = computed<GuideDir | null>(() => {
+const steerMatch = computed(() =>
+  props.steerCue && props.steerCue.control === props.axes.x ? props.steerCue : null);
+
+const guideX = computed<GuideX | null>(() => {
+  if (steerMatch.value) return steerMatch.value.direction > 0 ? 'right' : 'left';
+  const h = props.hint;
+  if (!h || h.control !== props.axes.x) return null;
+  return h.direction === 0 ? 'horizontal' : h.direction > 0 ? 'right' : 'left';
+});
+
+const guideY = computed<GuideY | null>(() => {
   // If this is the throttle stick and the tutorial says we are going too fast, point down.
   if (throttleSpeed.value === 'high') return 'down';
   const h = props.hint;
-  if (!h) return null;
-  if (h.control === props.axes.x) {
-    return h.direction === 0 ? 'horizontal' : h.direction > 0 ? 'right' : 'left';
-  }
-  if (h.control === props.axes.y) {
-    // When target taxi speed is already reached, hide the "throttle up" arrow so the pilot holds steady.
-    if (h.control === 'throttle' && h.direction > 0 && throttleSpeed.value === 'ok') return null;
-    // Pitch positive (nose up / pull back) moves the stick DOWN; throttle positive moves it UP.
-    const stickSign = props.axes.y === 'pitch' ? -h.direction : h.direction;
-    return stickSign === 0 ? 'vertical' : stickSign > 0 ? 'up' : 'down';
-  }
-  return null;
+  if (!h || h.control !== props.axes.y) return null;
+  // When target taxi speed is already reached, hide the "throttle up" arrow so the pilot holds steady.
+  if (h.control === 'throttle' && h.direction > 0 && throttleSpeed.value === 'ok') return null;
+  // Pitch positive (nose up / pull back) moves the stick DOWN; throttle positive moves it UP.
+  const stickSign = props.axes.y === 'pitch' ? -h.direction : h.direction;
+  return stickSign === 0 ? 'vertical' : stickSign > 0 ? 'up' : 'down';
 });
 
+const hasWarn = computed(() => throttleSpeed.value === 'high' || steerMatch.value?.severity === 'warn');
+
 const keyHighlighted = (side: 'left' | 'right' | 'up' | 'down') => {
-  const g = guideDir.value;
-  if (!g) return false;
-  if (g === 'horizontal') return side === 'left' || side === 'right';
-  if (g === 'vertical') return side === 'up' || side === 'down';
-  return g === side;
+  if (side === 'left' || side === 'right') {
+    return guideX.value === 'horizontal' || guideX.value === side;
+  }
+  return guideY.value === 'vertical' || guideY.value === side;
 };
 
 let pointer: number | null = null;
@@ -95,36 +105,38 @@ function up(e: PointerEvent) {
       class="stick"
       :class="{
         touchable,
-        guided: !!guideDir && throttleSpeed !== 'high',
-        speedOk: throttleSpeed === 'ok',
-        speedHigh: throttleSpeed === 'high',
+        guided: (!!guideX || !!guideY) && !hasWarn && throttleSpeed !== 'ok',
+        speedOk: throttleSpeed === 'ok' && !hasWarn,
+        speedHigh: hasWarn,
       }"
       role="group"
       :aria-label="`${t.controls[axes.y]} / ${t.controls[axes.x]}`"
       @pointerdown.prevent="down" @pointermove="track" @pointerup="up" @pointercancel="up"
     >
-      <svg v-if="guideDir" class="guide" :class="guideDir" viewBox="0 0 100 100" aria-hidden="true">
-        <template v-if="guideDir === 'horizontal'">
+      <svg v-if="guideX" class="guide" :class="[guideX, { warn: steerMatch?.severity === 'warn' }]" viewBox="0 0 100 100" aria-hidden="true">
+        <template v-if="guideX === 'horizontal'">
           <path d="M22 50 H78 M32 40 L20 50 L32 60 M68 40 L80 50 L68 60" />
           <circle class="ghost" cx="50" cy="50" r="8" />
         </template>
-        <template v-else-if="guideDir === 'vertical'">
-          <path d="M50 22 V78 M40 32 L50 20 L60 32 M40 68 L50 80 L60 68" />
-          <circle class="ghost" cx="50" cy="50" r="8" />
-        </template>
-        <template v-else-if="guideDir === 'right'">
+        <template v-else-if="guideX === 'right'">
           <path d="M46 50 H80 M68 40 L80 50 L68 60" />
           <circle class="ghost" cx="50" cy="50" r="8" />
         </template>
-        <template v-else-if="guideDir === 'left'">
+        <template v-else-if="guideX === 'left'">
           <path d="M54 50 H20 M32 40 L20 50 L32 60" />
           <circle class="ghost" cx="50" cy="50" r="8" />
         </template>
-        <template v-else-if="guideDir === 'up'">
+      </svg>
+      <svg v-if="guideY" class="guide" :class="[guideY, { warn: throttleSpeed === 'high' }]" viewBox="0 0 100 100" aria-hidden="true">
+        <template v-if="guideY === 'vertical'">
+          <path d="M50 22 V78 M40 32 L50 20 L60 32 M40 68 L50 80 L60 68" />
+          <circle class="ghost" cx="50" cy="50" r="8" />
+        </template>
+        <template v-else-if="guideY === 'up'">
           <path d="M50 56 V20 M40 32 L50 20 L60 32" />
           <circle class="ghost" cx="50" cy="50" r="8" />
         </template>
-        <template v-else-if="guideDir === 'down'">
+        <template v-else-if="guideY === 'down'">
           <path d="M50 44 V80 M40 68 L50 80 L60 68" />
           <circle class="ghost" cx="50" cy="50" r="8" />
         </template>
@@ -159,8 +171,8 @@ function up(e: PointerEvent) {
   background: #3a141488;
   box-shadow: 0 0 0 2px #ff5c5c44, 0 0 18px #ff5c5c55;
 }
-.stick.speedHigh .guide { stroke: #ff7a7a; }
-.stick.speedHigh .guide .ghost { fill: #ff5c5c99; }
+.stick.speedHigh .guide.warn { stroke: #ff7a7a; }
+.stick.speedHigh .guide.warn .ghost { fill: #ff5c5c99; }
 .guide {
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
   fill: none; stroke: #ffaa44; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round;

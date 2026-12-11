@@ -154,16 +154,22 @@ function startTraining(choice: FlightChoice): boolean {
       profile.value.progress = recordTutorialStep(profile.value.progress, lesson.id, e.stepIndex + 1);
       save();
     } else if (e.type === 'lesson_completed') {
-      const res = recordTutorialCompletion(profile.value.progress, lesson.id, { aircraft: choice.aircraft });
-      profile.value.progress = res.progress;
-      trainingUnlocked.value = res.unlocked;
-      save();
-      void syncAchievements(profile.value.progress, localGameAccount).then(({ progress, pushed, pulled }) => {
-        if (pushed.length || pulled.length) {
-          profile.value.progress = progress;
-          save();
-        }
-      });
+      if (e.grade.passed) {
+        const res = recordTutorialCompletion(profile.value.progress, lesson.id, {
+          aircraft: choice.aircraft,
+          score: e.grade.score,
+          elapsed: e.elapsed,
+        });
+        profile.value.progress = res.progress;
+        trainingUnlocked.value = res.unlocked;
+        save();
+        void syncAchievements(profile.value.progress, localGameAccount).then(({ progress, pushed, pulled }) => {
+          if (pushed.length || pulled.length) {
+            profile.value.progress = progress;
+            save();
+          }
+        });
+      }
     }
   });
   trainingRunner = runner;
@@ -694,6 +700,7 @@ onErrorCaptured((_err, instance) => {
   <TrainingSummary
     v-if="flying && trainingSnapshot?.phase === 'lesson_complete'"
     :snapshot="trainingSnapshot" :unlocked="trainingUnlocked"
+    :best="profile.progress.tutorials[trainingSnapshot.tutorialId]"
     @replay="replayLesson" @next="startNextLesson" @menu="flying = false"
   />
 
@@ -726,6 +733,7 @@ onErrorCaptured((_err, instance) => {
   <OnScreenSticks
     v-if="showSticks" :mode="profile.stickMode" :touchable="touchable"
     :hint="trainingStickHint" :speed-state="trainingSnapshot?.speedState ?? null"
+    :steer-cue="trainingSnapshot?.steerCue ?? null"
     @move="(side, x, y) => (touch.sticks[side] = { x, y })"
   />
 </template>

@@ -97,6 +97,13 @@ const failText = computed(() => {
   const k = props.snapshot.failKey;
   return k ? t.training.fails[k as keyof typeof t.training.fails] : '';
 });
+
+const timerText = computed(() => {
+  const s = Math.max(0, props.snapshot.elapsed);
+  const mins = Math.floor(s / 60);
+  const rem = (s % 60).toFixed(1).padStart(4, '0');
+  return `${mins}:${rem}`;
+});
 </script>
 
 <template>
@@ -110,6 +117,7 @@ const failText = computed(() => {
     <div class="top">
       <span class="lesson">{{ lessonName }}</span>
       <span class="step">{{ t.training.stepOf(snapshot.stepIndex + 1, snapshot.stepCount) }}</span>
+      <span class="timer">{{ timerText }}</span>
       <div class="actions">
         <button type="button" @click="emit('retryStep')">{{ t.training.retryStep }}</button>
         <button type="button" @click="emit('skipStep')">{{ t.training.skipStep }}</button>
@@ -174,6 +182,11 @@ const failText = computed(() => {
   background: #ff8a3d33;
   color: #ffb178;
   font-weight: 600;
+}
+.timer {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #c7d6e3;
 }
 .actions { margin-left: auto; display: flex; gap: 6px; }
 .actions button {
