@@ -105,7 +105,6 @@ export const en = {
   stickModeShared: 'The same setting as in Settings > Controls: saving applies it to all your controllers.',
   radioModeMismatch: (mode: number) =>
     `This radio was calibrated in Mode ${mode}. If you also changed the mode in the radio's own settings and the controls now move the wrong way, run the guided calibration again.`,
-  auxTitle: 'Switches and levers',
   auxNote: 'Optional. Aircraft that need them use them, such as flight modes on drones.',
   auxControls: {
     collective: 'Collective', flaps: 'Flaps', gear: 'Landing gear', flightMode: 'Flight mode', arm: 'Arm motors',

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Switches and levers (AUX_CONTROLS): shows each one's live value and lets the player
-// assign it to a channel by moving it, invert it or clear it.
+// Switches and levers (AUX_CONTROLS) in controller setup, in groups: each one's live value
+// and input, Assign by moving it when not set, and behind Edit: how a button is used, the
+// flight mode's levels, Reassign, Invert and Clear. ? explains the control.
 import { computed, ref } from 'vue';
 import {
   AUX_CONTROLS, AUX_NAMES, CONTROL_NAMES, readControls,
@@ -12,8 +13,10 @@ import { auxValue } from './auxValue';
 import { inputLabel } from './inputLabel';
 import { raw } from './live';
 import { steppable, useAuxAssign } from './useAuxAssign';
+import ControlHelp from './ControlHelp.vue';
+import type { ControllerType } from '@f-light/core/profile';
 
-const props = defineProps<{ mapping: Mapping; axes: number }>();
+const props = defineProps<{ mapping: Mapping; axes: number; type: ControllerType }>();
 /** A new binding for a control, or undefined to clear it. */
 const emit = defineEmits<{ bind: [name: AuxName, binding: Binding | undefined] }>();
 
@@ -39,6 +42,24 @@ const used = (name: AuxName) => [
 ];
 const { assigning, candidate, countdown, start, done, cancel: stop } = useAuxAssign(raw, used, found);
 function cancel() { extra.value = null; stop(); }
+
+const GROUPS = [
+  { key: 'switches', names: ['flightMode', 'arm', 'flaps', 'gear'] },
+  { key: 'helicopter', names: ['collective', 'throttleHold', 'governor'] },
+  { key: 'simulator', names: ['reset', 'view', 'fastForward'] },
+] as const satisfies { key: string; names: AuxName[] }[];
+const open = ref<AuxName | null>(null);
+const help = ref<AuxName | null>(null);
+function assign(name: AuxName) {
+  help.value = null;
+  open.value = null;
+  extra.value = null;
+  start(name);
+}
+function clear(name: AuxName) {
+  open.value = null;
+  emit('bind', name, undefined);
+}
 
 /** A switch's binding without the ways it is used, to set one of them. */
 function plain(b: Binding): Binding {
@@ -122,61 +143,51 @@ function invert(name: AuxName) {
 </script>
 
 <template>
-  <h3>{{ t.auxTitle }}</h3>
-  <p class="note">{{ t.auxNote }}</p>
-
-  <div v-if="assigning" class="assigning">
-    <p>{{ prompt }}</p>
-    <p class="detected">{{ candidate ? t.guided.got(inputLabel(candidate, axes)) : t.waiting }}</p>
-    <p v-if="candidate" class="note">{{ t.autoNext(countdown) }}</p>
-    <button class="primary" :disabled="!candidate" @click="done">{{ t.assignDone }}</button>
-    <button @click="cancel">{{ t.cancel }}</button>
-  </div>
-
-  <template v-else>
-    <div v-for="name in AUX_NAMES" :key="name" class="row">
-      <span>{{ t.auxControls[name] }}</span>
-      <span class="value" :class="{ none: !mapping[name] }">{{ shown(name) }}</span>
-      <span class="channel">{{ mapping[name] ? inputLabel(mapping[name]!, axes) : '' }}</span>
-      <span class="buttons">
-        <button @click="start(name)">{{ t.assign }}</button>
-        <template v-if="mapping[name]">
-          <select
-            v-if="steppable(name) && onButtons(mapping[name]!)" class="step" :aria-label="t.switchHow" :title="t.switchHowNote"
-            :value="howOf(mapping[name]!)" @change="setHow(name, $event)"
-          >
-            <option v-for="h in HOWS" :key="h" :value="h">{{ t.switchHows[h] }}</option>
-          </select>
-          <select
-            v-if="name === 'flightMode' && !mapping[name]!.step && !mapping[name]!.each" class="step"
-            :aria-label="t.switchLevels" :title="t.switchLevelsNote"
-            :value="mapping[name]!.positions?.join(',') ?? ''" @change="setLevels"
-          >
-            <option v-for="k in LEVELS" :key="k" :value="k">{{ levelName(k) }}</option>
-          </select>
-          <label v-if="name === 'flightMode' && mapping[name]!.step" class="step" :title="t.stepEasyNote">
-            <input type="checkbox" :checked="!!mapping[name]!.easy" @change="toggleEasy"> {{ t.stepEasy }}
-          </label>
-          <button @click="invert(name)">{{ t.invert }}</button>
-          <button @click="emit('bind', name, undefined)">{{ t.clear }}</button>
-        </template>
-      </span>
+  <template v-for="g in GROUPS" :key="g.key">
+    <h2 class="grp">{{ t.setupScreen.groups[g.key] }}</h2>
+    <p v-if="g.key === 'switches'" class="muted">{{ t.auxNote }}</p>
+    <div v-for="name in g.names" :key="name" class="row">
+      <div class="what">
+        <b>{{ t.auxControls[name] }}</b>
+        <span v-if="mapping[name]" class="value">{{ shown(name) }}</span>
+        <div class="muted">{{ mapping[name] ? inputLabel(mapping[name]!, axes) : t.notAssigned }}</div>
+      </div>
+      <div class="acts">
+        <button class="q" :aria-label="t.setupScreen.help(t.auxControls[name])" @click="help = name">?</button>
+        <button v-if="!mapping[name]" :disabled="assigning === name" @click="assign(name)">{{ t.assign }}</button>
+        <button v-else :aria-expanded="open === name" @click="open = open === name ? null : name">
+          {{ open === name ? t.setupScreen.done : t.setupScreen.edit }}
+        </button>
+      </div>
+      <div v-if="assigning === name" class="found" role="status">
+        <span>{{ prompt }}<br><span class="muted">{{ candidate ? t.guided.got(inputLabel(candidate, axes)) : t.waiting }}<template v-if="candidate"> · {{ t.autoNext(countdown) }}</template></span></span>
+        <button class="light" :disabled="!candidate" @click="done">{{ t.assignDone }}</button>
+        <button @click="cancel">{{ t.cancel }}</button>
+      </div>
+      <div v-if="open === name && mapping[name]" class="extra">
+        <select
+          v-if="steppable(name) && onButtons(mapping[name]!)" :aria-label="t.switchHow" :title="t.switchHowNote"
+          :value="howOf(mapping[name]!)" @change="setHow(name, $event)"
+        >
+          <option v-for="h in HOWS" :key="h" :value="h">{{ t.switchHows[h] }}</option>
+        </select>
+        <select
+          v-if="name === 'flightMode' && !mapping[name]!.step && !mapping[name]!.each"
+          :aria-label="t.switchLevels" :title="t.switchLevelsNote"
+          :value="mapping[name]!.positions?.join(',') ?? ''" @change="setLevels"
+        >
+          <option v-for="k in LEVELS" :key="k" :value="k">{{ levelName(k) }}</option>
+        </select>
+        <label v-if="name === 'flightMode' && mapping[name]!.step" :title="t.stepEasyNote">
+          <input type="checkbox" :checked="!!mapping[name]!.easy" @change="toggleEasy"> {{ t.stepEasy }}
+        </label>
+        <button @click="assign(name)">{{ t.setupScreen.reassign }}</button>
+        <button @click="invert(name)">{{ t.invert }}</button>
+        <button @click="clear(name)">{{ t.clear }}</button>
+      </div>
     </div>
   </template>
+  <ControlHelp v-if="help" :name="help" :type="type" @assign="assign(help!)" @close="help = null" />
 </template>
 
-<style scoped>
-h3 { margin: 14px 0 2px; font-size: 14px; }
-.note { margin: 0 0 6px; color: #aab; font-size: 12px; }
-.row { display: grid; grid-template-columns: 1fr 64px minmax(0, 1fr) auto; gap: 8px; align-items: center; margin: 4px 0; }
-.value { font-variant-numeric: tabular-nums; }
-.none, .channel { color: #aab; font-size: 12px; }
-.buttons { display: flex; gap: 4px; justify-content: end; align-items: center; }
-.step { font-size: 12px; color: #ccd; white-space: nowrap; }
-.assigning { padding: 8px 10px; border-radius: 8px; background: #ffffff0d; }
-.assigning p { margin: 0 0 6px; }
-.assigning button { margin-right: 6px; }
-.detected { color: #9e9; font-style: italic; }
-button { min-height: 28px; }
-.primary { font-weight: bold; }
-</style>
+<style scoped src="./setupRows.css"></style>

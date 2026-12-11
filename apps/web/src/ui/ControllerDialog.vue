@@ -182,7 +182,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
                 <button class="accent" @click="guided = true">{{ t.setupScreen.startGuided }}</button>
               </div>
               <LiveControls :mapping="mapping" :axes="axes" :type="type" @invert="invert" @dead="setDead" @bind="bindStick" />
-              <AuxControls :mapping="mapping" :axes="axes" @bind="bindAux" />
+              <AuxControls :mapping="mapping" :axes="axes" :type="type" @bind="bindAux" />
             </template>
 
             <template v-else-if="tab === 'setup'">

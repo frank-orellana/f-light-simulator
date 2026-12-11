@@ -106,7 +106,6 @@ export const es: Messages = {
   stickModeShared: 'El mismo ajuste que en Ajustes > Controles: al guardar se aplica a todos tus mandos.',
   radioModeMismatch: (mode: number) =>
     `Esta radio se calibró en Modo ${mode}. Si también cambiaste el modo en los ajustes de la propia radio y los controles se mueven al revés, repite la calibración guiada.`,
-  auxTitle: 'Interruptores y palancas',
   auxNote: 'Opcionales. Los usan las aeronaves que los necesitan, como los modos de vuelo de los drones.',
   auxControls: {
     collective: 'Colectivo', flaps: 'Flaps', gear: 'Tren de aterrizaje', flightMode: 'Modo de vuelo', arm: 'Armar motores',
