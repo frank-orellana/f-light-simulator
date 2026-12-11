@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import '@fontsource/barlow/400.css';
 import '@fontsource/barlow/600.css';
 import '@fontsource/barlow-condensed/700.css';
@@ -8,12 +8,14 @@ import {
   type AircraftCategory, type AircraftSpec, type FlightMode,
 } from '@f-light/core/aircraft';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
+import { findLesson } from '@f-light/core/lessons';
 import { findMap, MAPS, type MapId } from '@f-light/core/maps';
 import { aircraftIn, backFrom, canFly, firstAircraft, startScreen, stepAircraft, type MenuScreen } from '@f-light/core/menu';
 import { isTutorialCompleted, trackCompletion, type Progress } from '@f-light/core/progress';
+import { DEFAULT_PASS_SCORE } from '@f-light/core/training';
 import {
   TUTORIAL_TRACK_IDS, canStartTutorial, defaultTutorialAircraft, defaultTutorialMap,
-  findTutorial, firstTutorial, isTutorialPlayable, tutorialAircraft, tutorialMaps, tutorialsIn,
+  findTutorial, firstTutorial, isTrackPlayable, isTutorialPlayable, tutorialAircraft, tutorialMaps, tutorialsIn,
   type TutorialSpec, type TutorialTrackId,
 } from '@f-light/core/tutorials';
 import { t } from '../i18n';
@@ -97,6 +99,38 @@ const step = (n: number) => { aircraft.value = stepAircraft(aircraft.value.id, n
 const peeks = computed(() => (['prev', 'next'] as const)
   .map((side) => ({ side, aircraft: stepAircraft(aircraft.value.id, side === 'prev' ? -1 : 1) }))
   .filter((p): p is { side: 'prev' | 'next'; aircraft: AircraftSpec } => !!p.aircraft));
+function formatLessonTime(sec: number) {
+  const whole = Math.max(0, Math.round(sec));
+  const mins = Math.floor(whole / 60);
+  const rem = String(whole % 60).padStart(2, '0');
+  return `${mins}:${rem}`;
+}
+
+function trackBadge(track: TutorialTrackId) {
+  if (!isTrackPlayable(track)) return { text: t.training.trackSoon, full: false };
+  const { completed, total } = trackCompletion(props.progress, track);
+  if (total > 0 && completed >= total) return { text: '✓', full: true };
+  return { text: `${completed}/${total}`, full: false };
+}
+
+function lessonStatus(lesson: TutorialSpec): { text: string; tone: 'soon' | 'done' | 'progress' | 'none' } {
+  if (!isTutorialPlayable(lesson)) return { text: t.soon, tone: 'soon' };
+  const entry = props.progress?.tutorials[lesson.id];
+  if (entry?.completedAt !== undefined) {
+    const time = entry.bestTime !== undefined ? formatLessonTime(entry.bestTime) : undefined;
+    return { text: t.training.rowCompleted(entry.bestScore, time), tone: 'done' };
+  }
+  if (entry?.bestScore !== undefined) {
+    const pass = findLesson(lesson.id)?.passScore ?? DEFAULT_PASS_SCORE;
+    return { text: t.training.rowLowScore(entry.bestScore, pass), tone: 'progress' };
+  }
+  if (entry?.bestStep !== undefined && entry.bestStep > 0) {
+    const total = findLesson(lesson.id)?.steps.length;
+    if (total) return { text: t.training.stepOf(Math.min(entry.bestStep, total), total), tone: 'progress' };
+  }
+  return { text: '', tone: 'none' };
+}
+
 function pickTutorial(next: TutorialSpec) {
   tutorial.value = next;
   if (!trainingAircraft.value || !next.aircraft.includes(trainingAircraft.value)) {
@@ -108,9 +142,36 @@ function pickTutorial(next: TutorialSpec) {
   assist.value = next.assist;
 }
 function pickTrack(track: TutorialTrackId) {
-  const next = firstTutorial(track);
+  const list = tutorialsIn(track);
+  const next = list.find((l) => isTutorialPlayable(l) && !isTutorialCompleted(props.progress, l.id))
+    ?? firstTutorial(track);
   if (next) pickTutorial(next);
 }
+
+// Keyboard & controller-friendly navigation on the training menu screen (Training.dc.html).
+function onTrainingKey(e: KeyboardEvent) {
+  if (screen.value !== 'training') return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const list = trackLessons.value;
+    const idx = list.findIndex((l) => l.id === tutorial.value.id);
+    const next = list[Math.max(0, Math.min(list.length - 1, idx + (e.key === 'ArrowDown' ? 1 : -1)))];
+    if (next) pickTutorial(next);
+  } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && lessonAircraft.value.length > 1) {
+    e.preventDefault();
+    const list = lessonAircraft.value;
+    const idx = list.findIndex((a) => a.id === trainingAircraft.value);
+    const next = list[Math.max(0, Math.min(list.length - 1, idx + (e.key === 'ArrowRight' ? 1 : -1)))];
+    if (next) trainingAircraft.value = next.id;
+  } else if (e.key === 'PageUp' || e.key === 'PageDown') {
+    e.preventDefault();
+    const idx = TUTORIAL_TRACK_IDS.indexOf(tutorial.value.track);
+    const next = TUTORIAL_TRACK_IDS[Math.max(0, Math.min(TUTORIAL_TRACK_IDS.length - 1, idx + (e.key === 'PageDown' ? 1 : -1)))];
+    if (next) pickTrack(next);
+  }
+}
+onMounted(() => window.addEventListener('keydown', onTrainingKey));
+onBeforeUnmount(() => window.removeEventListener('keydown', onTrainingKey));
 function pickMode(m: FlightMode) {
   mode.value = m;
   if (m === 'training') {
@@ -266,29 +327,43 @@ function swipeEnd(e: PointerEvent) {
     <template v-else-if="screen === 'training'">
       <div class="split wide">
         <section class="pane" :aria-label="t.trainingLessons">
-          <div class="chips tracks" role="group" :aria-label="t.trainingTrack">
+          <div class="chips tracks" role="tablist" :aria-label="t.trainingTrack">
             <button
-              v-for="track in TUTORIAL_TRACK_IDS" :key="track" :aria-pressed="track === tutorial.track"
+              v-for="track in TUTORIAL_TRACK_IDS" :key="track" role="tab"
+              :aria-selected="track === tutorial.track" :aria-pressed="track === tutorial.track"
               @click="pickTrack(track)"
             >
-              {{ t.tutorialTracks[track] }}
-              <span v-if="trackCompletion(progress, track).completed > 0" class="track-progress">
-                {{ trackCompletion(progress, track).completed }}/{{ trackCompletion(progress, track).total }}
+              <span>{{ t.tutorialTracks[track] }}</span>
+              <span class="track-cnt" :class="{ full: trackBadge(track).full }">
+                {{ trackBadge(track).text }}
               </span>
             </button>
           </div>
-          <div class="lessons" role="group" :aria-label="t.trainingLessons">
+          <div class="lessons" role="list" :aria-label="t.trainingLessons">
             <button
-              v-for="(lesson, i) in trackLessons" :key="lesson.id" :aria-pressed="lesson.id === tutorial.id"
+              v-for="(lesson, i) in trackLessons" :key="lesson.id" role="listitem"
+              :aria-current="lesson.id === tutorial.id ? 'true' : undefined"
+              :aria-pressed="lesson.id === tutorial.id"
+              :class="{ muted: !isTutorialPlayable(lesson) }"
               @click="pickTutorial(lesson)"
             >
-              <span v-if="isTutorialCompleted(progress, lesson.id)" class="lesson-num done" :aria-label="t.lessonCompleted">✓</span>
-              <span v-else class="lesson-num">{{ i + 1 }}</span>
+              <span
+                class="lesson-num"
+                :class="{
+                  done: isTutorialCompleted(progress, lesson.id),
+                  partial: !isTutorialCompleted(progress, lesson.id) && lessonStatus(lesson).tone === 'progress',
+                }"
+                :aria-label="isTutorialCompleted(progress, lesson.id) ? t.lessonCompleted : undefined"
+              >
+                {{ isTutorialCompleted(progress, lesson.id) ? '✓' : i + 1 }}
+              </span>
               <span class="about">
                 <h3>{{ lessonText(lesson).name }}</h3>
-                <span class="desc">{{ lessonText(lesson).description }}</span>
+                <span class="desc ldesc">{{ lessonText(lesson).description }}</span>
               </span>
-              <span v-if="!isTutorialPlayable(lesson)" class="soon">{{ t.soon }}</span>
+              <span v-if="lessonStatus(lesson).text" class="lesson-stat" :class="lessonStatus(lesson).tone">
+                {{ lessonStatus(lesson).text }}
+              </span>
             </button>
           </div>
         </section>
@@ -296,7 +371,7 @@ function swipeEnd(e: PointerEvent) {
         <section class="pane settings" :aria-label="t.trainingSetup">
           <h3 class="label">{{ t.aircraftLabel }}</h3>
           <template v-if="lessonAircraft.length">
-            <div class="chips" role="group" :aria-label="t.aircraftLabel">
+            <div v-if="lessonAircraft.length > 1" class="chips" role="group" :aria-label="t.aircraftLabel">
               <button
                 v-for="a in lessonAircraft" :key="a.id" :aria-pressed="a.id === trainingAircraft"
                 @click="trainingAircraft = a.id"
@@ -304,6 +379,7 @@ function swipeEnd(e: PointerEvent) {
                 {{ text(a).name }}<span v-if="!isFlyable(a)" class="soon-inline">{{ t.soon }}</span>
               </button>
             </div>
+            <h2 v-else-if="trainingAircraftSpec">{{ text(trainingAircraftSpec).name }}</h2>
             <p v-if="trainingAircraftSpec" class="desc">{{ text(trainingAircraftSpec).description }}</p>
             <button
               v-if="trainingAircraftSpec?.flight" class="text configure"
@@ -311,35 +387,29 @@ function swipeEnd(e: PointerEvent) {
             >
               {{ t.setupOpen(text(trainingAircraftSpec).name) }}
             </button>
+            <AircraftPreview
+              v-if="trainingAircraftSpec" :aircraft="trainingAircraftSpec" :name="text(trainingAircraftSpec).name"
+            />
           </template>
           <p v-else class="desc">{{ t.trainingNoAircraft }}</p>
 
-          <div class="thumb">
+          <div class="map-row">
             <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
               <rect width="160" height="90" :fill="SKY" />
               <path :d="art(trainingMap).far" :fill="art(trainingMap).farColour" />
               <path :d="art(trainingMap).near" :fill="art(trainingMap).nearColour" />
               <path :d="art(trainingMap).feature" :fill="art(trainingMap).featureColour" />
             </svg>
-            <div class="caption">
-              <div class="about"><h3>{{ place(trainingMap).name }}</h3><div class="desc">{{ place(trainingMap).description }}</div></div>
-              <button v-if="lessonMaps.length > 1" class="text" @click="screen = 'maps'">{{ t.changeMap }}</button>
-            </div>
+            <div class="about"><h3>{{ place(trainingMap).name }}</h3></div>
+            <button v-if="lessonMaps.length > 1" class="text" @click="screen = 'maps'">{{ t.changeMap }}</button>
           </div>
 
-          <h3 class="label assists-title">{{ t.assistLabel }}</h3>
-          <div class="chips assists" role="group" :aria-label="t.assistLabel">
-            <button v-for="a in ASSIST_LEVELS" :key="a" :aria-pressed="a === assist" @click="pickLevel(a)">
-              {{ t.assists[a].name }}<span v-if="a === switchLevel" class="badge">{{ t.assistSwitchBadge }}</span>
-            </button>
-          </div>
-          <p class="assist-text">{{ t.assists[assist].description }}</p>
-          <p v-if="switchBound" class="note">{{ t.assistSwitchNote }}</p>
+          <p v-if="tutorial.assist === 'acro'" class="note">{{ t.training.acroNote }}</p>
         </section>
       </div>
       <div class="bar wide">
         <span role="status">{{ trainingSummary }}</span>
-        <button class="fly" :disabled="!trainingFlyable" @click="fly">{{ t.fly }}</button>
+        <button class="fly" :disabled="!trainingFlyable" @click="fly">{{ trainingFlyable ? t.fly : t.soon }}</button>
       </div>
     </template>
 
@@ -374,6 +444,7 @@ button {
   border: 1px solid #2c3d4e; background: #17222e; border-radius: 10px;
 }
 button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
 .icon { width: 44px; font-size: 22px; flex: none; }
 .text { padding: 0 14px; font-weight: 600; }
 .desc { font-size: 13px; color: #a9bac9; }
@@ -410,19 +481,44 @@ h1 { flex: 1; min-width: 0; font-size: 24px; }
 .settings { background: #111b25; }
 .chips { display: flex; gap: 8px; }
 .chips button { flex: 1; font-weight: 600; }
-.tracks { flex-wrap: wrap; }
-.tracks button { flex: 1 1 auto; padding: 0 10px; white-space: nowrap; }
-.lessons { display: flex; flex-direction: column; gap: 8px; }
-.lessons button { display: flex; align-items: center; gap: 12px; padding: 12px 14px; text-align: left; }
-.lessons [aria-pressed='true'] { border-color: #ff8a3d; background: #1e2d3d; }
-.lesson-num {
-  flex: none; width: 26px; font: 700 22px 'Barlow Condensed', Barlow, sans-serif; color: #ff8a3d; text-align: center;
+.tracks { overflow-x: auto; flex: none; padding-bottom: 2px; }
+.tracks button {
+  flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 0 12px; white-space: nowrap;
 }
-.lesson-num.done { color: #8be3a1; }
-.track-progress { margin-left: 6px; font-size: 12px; opacity: 0.75; }
-.lessons h3 { font-size: 20px; }
+.track-cnt {
+  font-size: 12px; padding: 1px 7px; border-radius: 99px; background: #243444; color: #c3d0db;
+}
+.tracks [aria-pressed='true'] .track-cnt { background: #d5dde4; color: #0d141c; }
+.track-cnt.full, .tracks [aria-pressed='true'] .track-cnt.full { background: #3ecf8e; color: #06130d; }
+.lessons { display: flex; flex-direction: column; gap: 8px; }
+.lessons button {
+  display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px;
+  border-radius: 12px; text-align: left; width: 100%;
+}
+.lessons button.muted { opacity: 0.55; }
+.lessons [aria-pressed='true'] { border-color: #ff8a3d; background: #1b2c3d; }
+.lesson-num {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  border: 2px solid transparent; font: 700 20px 'Barlow Condensed', Barlow, sans-serif; color: #ff8a3d;
+}
+.lesson-num.done { background: #3ecf8e; color: #06130d; }
+.lesson-num.partial { border-color: #ff8a3d; }
+.lesson-stat {
+  flex: none; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap;
+}
+.lesson-stat.done { background: #3ecf8e22; color: #8be3a1; }
+.lesson-stat.progress { background: #ff8a3d33; color: #ffb178; }
+.lesson-stat.soon { background: #243444; color: #c3d0db; }
+.lessons h3 { font-size: 19px; }
 .lessons .desc { display: block; }
 .soon-inline { margin-left: 6px; font-size: 11px; opacity: 0.75; }
+.map-row {
+  display: flex; align-items: center; gap: 12px; border-radius: 12px; background: #17222e; overflow: hidden; flex: none;
+}
+.map-row svg { width: 96px; height: 54px; flex: none; display: block; }
+.map-row h3 { font-size: 20px; padding: 6px 0; }
+.map-row button { margin-right: 8px; }
 .assists { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .chips [aria-pressed='true'] { background: #eef3f7; color: #0d141c; }
 .badge { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #6fd0ff33; color: #2a8cc0; font-size: 11px; }
@@ -506,7 +602,9 @@ h3.label { font-size: 17px; }
 }
 /* Small phones: smaller type, and the headings and texts that can go do. */
 @container ((orientation: portrait) and (max-width: 380px)) or ((orientation: landscape) and (max-height: 340px)) {
-  .assists-title, .thumb .desc { display: none; }
+  .assists-title, .thumb .desc, .ldesc { display: none; }
+  .settings .stage { display: none; }
+  .map-row svg { width: 64px; height: 36px; }
   .pane { padding: 6px 8px; gap: 5px; }
   .pane button { min-height: 32px; font-size: 13px; }
   h2 { font-size: 20px; }

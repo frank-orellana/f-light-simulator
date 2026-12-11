@@ -371,11 +371,20 @@ export const en = {
     stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
     stepComplete: 'Step complete',
     lessonComplete: 'Lesson complete',
-    lessonNotPassed: 'Almost there — try again',
-    passNeeded: (score: number) => `Reach ${score}% or higher to complete this lesson.`,
-    tryAgain: 'Try again',
+    lessonNotPassed: 'Not quite yet',
+    passMark: (score: number) => `Pass mark ${score}%`,
+    passNeeded: (score: number) => `You need ${score}% to complete this lesson.`,
+    pointsOf: (earned: number, possible: number) => `${earned} of ${possible}`,
+    tryAgain: 'Replay',
     bestScore: (score: number) => `Best score ${score}%`,
     bestTime: (time: string) => `Best time ${time}`,
+    trackSoon: 'Soon',
+    acroNote: 'This lesson flies without self-levelling. Set your controller’s flight mode switch to Acro.',
+    rowCompleted: (score?: number, time?: string) =>
+      score !== undefined && time ? `Completed · ${score}% · ${time}`
+        : score !== undefined ? `Completed · ${score}%`
+        : 'Completed',
+    rowLowScore: (best: number, pass: number) => `Best ${best}% · needs ${pass}%`,
     scoreLabels: {
       controls: 'Controls',
       boxes: 'Strip boxes',
@@ -434,10 +443,16 @@ export const en = {
         roll: (dir: string) => `Turn yoke ${dir}`,
         throttle: (dir: string) => `Throttle lever ${dir}`,
       },
+      wheel: {
+        yaw: (dir: string) => `Pedals ${dir}`,
+        pitch: (dir: string) => `Paddles ${dir}`,
+        roll: (dir: string) => `Turn wheel ${dir}`,
+        throttle: (dir: string) => `Gas pedal ${dir}`,
+      },
     },
     steps: {
       'rcPlaneControls.meetRudder': {
-        prompt: 'Steer left or right — watch the tail fin (rudder) and nose wheel.',
+        prompt: 'Steer left or right — watch the tail fin (rudder).',
         hint: 'Move the highlighted control left or right and hold briefly.',
       },
       'rcPlaneControls.meetElevator': {

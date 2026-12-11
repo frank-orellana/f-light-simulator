@@ -370,11 +370,20 @@ export const es: Messages = {
     stepOf: (n: number, total: number) => `Paso ${n} de ${total}`,
     stepComplete: 'Paso completado',
     lessonComplete: 'Lección completada',
-    lessonNotPassed: 'Casi lo logras — inténtalo de nuevo',
-    passNeeded: (score: number) => `Consigue ${score}% o más para completar esta lección.`,
-    tryAgain: 'Intentar de nuevo',
+    lessonNotPassed: 'Aún no',
+    passMark: (score: number) => `Nota mínima ${score}%`,
+    passNeeded: (score: number) => `Necesitas un ${score}% para completar esta lección.`,
+    pointsOf: (earned: number, possible: number) => `${earned} de ${possible}`,
+    tryAgain: 'Repetir',
     bestScore: (score: number) => `Mejor nota ${score}%`,
     bestTime: (time: string) => `Mejor tiempo ${time}`,
+    trackSoon: 'Pronto',
+    acroNote: 'Esta lección vuela sin autonivelado. Pon el interruptor de modo de vuelo en Acro.',
+    rowCompleted: (score?: number, time?: string) =>
+      score !== undefined && time ? `Completada · ${score}% · ${time}`
+        : score !== undefined ? `Completada · ${score}%`
+        : 'Completada',
+    rowLowScore: (best: number, pass: number) => `Mejor ${best}% · pide ${pass}%`,
     scoreLabels: {
       controls: 'Controles',
       boxes: 'Cajas de pista',
@@ -433,10 +442,16 @@ export const es: Messages = {
         roll: (dir: string) => `Gira los cuernos ${dir}`,
         throttle: (dir: string) => `Palanca de gas ${dir}`,
       },
+      wheel: {
+        yaw: (dir: string) => `Pedales ${dir}`,
+        pitch: (dir: string) => `Levas ${dir}`,
+        roll: (dir: string) => `Gira el volante ${dir}`,
+        throttle: (dir: string) => `Pedal de gas ${dir}`,
+      },
     },
     steps: {
       'rcPlaneControls.meetRudder': {
-        prompt: 'Gira a izquierda o derecha — observa el timón de cola y la rueda delantera.',
+        prompt: 'Gira izquierda o derecha — observa el timón de cola.',
         hint: 'Mueve el control resaltado a los lados y mantenlo un instante.',
       },
       'rcPlaneControls.meetElevator': {
