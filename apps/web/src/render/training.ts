@@ -1,6 +1,7 @@
 // 3D spatial visuals for Training mode (docs/TRAINING.md): gates, landing zones, hover
-// volumes, glideslope/taxi paths and pursuit orbs. Always rendered in 3D inside Babylon so
-// flat screens and stereo WebXR headsets share the exact same world-space markers.
+// volumes, continuous hazy glowing guide tubes, and layered glow pursuit orbs. Always rendered
+// in 3D inside Babylon so flat screens and stereo WebXR headsets share the exact same world
+// markers. Tessellation and glow layers scale cleanly with graphics quality (low/medium/high).
 // Performance: fixed pre-allocated pools, shared frozen unlit materials, zero per-frame garbage.
 import { Constants } from '@babylonjs/core/Engines/constants';
 import type { Material } from '@babylonjs/core/Materials/material';
@@ -14,6 +15,8 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { AirplaneLook } from '@f-light/core/aircraft';
+import type { Vec3 } from '@f-light/core/math';
+import type { SceneryDetail } from '@f-light/core/settings';
 import type { PartCallout, TrainingMarker } from '@f-light/core/training';
 import { inFront } from './field';
 
@@ -21,8 +24,38 @@ const GATE_POOL = 8;
 const ZONE_POOL = 4;
 const VOLUME_POOL = 2;
 const PATH_POOL = 24;
-const GUIDE_SEG_POOL = 40;
+const GUIDE_POOL = 2;
 const ORB_POOL = 1;
+
+interface QualitySpec {
+  gateTess: number;
+  gateOuterHaze: boolean;
+  zoneTess: number;
+  guidePoints: number;
+  guideTess: number;
+  guideOuterHaze: boolean;
+  orbSegs: number;
+  orbHaloTess: number;
+  orbOuterHaze: boolean;
+}
+
+const QUALITY: Record<SceneryDetail, QualitySpec> = {
+  low: {
+    gateTess: 28, gateOuterHaze: false, zoneTess: 28,
+    guidePoints: 18, guideTess: 6, guideOuterHaze: false,
+    orbSegs: 16, orbHaloTess: 28, orbOuterHaze: false,
+  },
+  medium: {
+    gateTess: 44, gateOuterHaze: false, zoneTess: 44,
+    guidePoints: 28, guideTess: 10, guideOuterHaze: true,
+    orbSegs: 24, orbHaloTess: 44, orbOuterHaze: true,
+  },
+  high: {
+    gateTess: 64, gateOuterHaze: true, zoneTess: 64,
+    guidePoints: 40, guideTess: 16, guideOuterHaze: true,
+    orbSegs: 32, orbHaloTess: 60, orbOuterHaze: true,
+  },
+};
 
 /** Model node/mesh names (GLB and box fallback) to glow for each PartCallout. */
 const CALLOUT_PARTS: Record<PartCallout, readonly string[]> = {
@@ -40,11 +73,51 @@ export interface TrainingVisuals {
   dispose(): void;
 }
 
+/** Resamples a 3D polyline evenly by arc length into `out` (reusing Vector3s, zero allocations). */
+function resamplePolyline(pts: readonly Vec3[], out: Vector3[]): boolean {
+  const n = pts.length;
+  if (n < 2) return false;
+  let total = 0;
+  for (let i = 1; i < n; i++) {
+    total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]);
+  }
+  if (total < 1e-3) return false;
+  const count = out.length;
+  let seg = 0;
+  let segStart = 0;
+  let segLen = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1], pts[1][2] - pts[0][2]);
+  for (let i = 0; i < count; i++) {
+    const target = (i / (count - 1)) * total;
+    while (seg < n - 2 && segStart + segLen < target - 1e-6) {
+      segStart += segLen;
+      seg++;
+      segLen = Math.hypot(
+        pts[seg + 1][0] - pts[seg][0],
+        pts[seg + 1][1] - pts[seg][1],
+        pts[seg + 1][2] - pts[seg][2],
+      );
+    }
+    const t = segLen > 1e-6 ? Math.min(1, Math.max(0, (target - segStart) / segLen)) : 0;
+    const a = pts[seg], b = pts[seg + 1];
+    out[i].set(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
+  }
+  return true;
+}
+
+function pointsSignature(pts: readonly Vec3[], radius: number): string {
+  const a = pts[0], m = pts[pts.length >> 1], b = pts[pts.length - 1];
+  return `${pts.length}|${radius.toFixed(2)}|${a[0].toFixed(2)},${a[1].toFixed(2)},${a[2].toFixed(2)}|`
+    + `${m[0].toFixed(2)},${m[1].toFixed(2)},${m[2].toFixed(2)}|`
+    + `${b[0].toFixed(2)},${b[1].toFixed(2)},${b[2].toFixed(2)}`;
+}
+
 export function createTrainingVisuals(
   scene: Scene,
   plane: TransformNode,
   look: () => AirplaneLook | undefined,
+  quality: SceneryDetail = 'medium',
 ): TrainingVisuals {
+  const q = QUALITY[quality];
   const root = new TransformNode('trainingVisuals', scene);
 
   const glow = (name: string, r: number, g: number, b: number, alpha = 1, depthBias = false) => {
@@ -83,8 +156,8 @@ export function createTrainingVisuals(
     const g = hazeTex.getContext();
     const grad = g.createRadialGradient(64, 64, 2, 64, 64, 64);
     grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-    grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.55)');
-    grad.addColorStop(0.62, 'rgba(255, 255, 255, 0.16)');
+    grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.52)');
+    grad.addColorStop(0.62, 'rgba(255, 255, 255, 0.14)');
     grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
     g.clearRect(0, 0, 128, 128);
     g.fillStyle = grad;
@@ -108,24 +181,45 @@ export function createTrainingVisuals(
   };
 
   const activeMat = glow('trainActive', 1.0, 0.56, 0.18);
-  const nextMat = glow('trainNext', 0.44, 0.82, 1.0, 0.45);
+  const nextMat = glow('trainNext', 0.44, 0.82, 1.0, 0.48);
   const passedMat = glow('trainPassed', 0.36, 0.9, 0.52);
   const warningMat = glow('trainWarn', 1.0, 0.3, 0.3);
+
+  // Smooth luminous gate materials: bright core + translucent ring + hazy additive aura.
+  const gateCoreActive = glow('trainGateCoreA', 1.0, 0.88, 0.68);
+  const gateCoreNext = glow('trainGateCoreN', 0.72, 0.94, 1.0, 0.75);
+  const gateCorePassed = glow('trainGateCoreP', 0.8, 1.0, 0.86);
+  const gateCoreWarn = glow('trainGateCoreW', 1.0, 0.75, 0.75);
+  const gateShellActive = glow('trainGateShellA', 1.0, 0.56, 0.18, 0.82);
+  const gateShellNext = glow('trainGateShellN', 0.42, 0.82, 1.0, 0.45);
+  const gateShellPassed = glow('trainGateShellP', 0.34, 0.92, 0.54, 0.85);
+  const gateShellWarn = glow('trainGateShellW', 1.0, 0.3, 0.3, 0.82);
+  const gateHazeInActive = additive('trainGateHazeInA', 1.0, 0.54, 0.16, 0.28);
+  const gateHazeInNext = additive('trainGateHazeInN', 0.36, 0.8, 1.0, 0.16);
+  const gateHazeInPassed = additive('trainGateHazeInP', 0.3, 0.94, 0.56, 0.32);
+  const gateHazeInWarn = additive('trainGateHazeInW', 1.0, 0.26, 0.26, 0.3);
+  const gateHazeOutActive = additive('trainGateHazeOutA', 1.0, 0.48, 0.12, 0.11);
+  const gateHazeOutNext = additive('trainGateHazeOutN', 0.3, 0.76, 1.0, 0.07);
+  const gateHazeOutPassed = additive('trainGateHazeOutP', 0.24, 0.9, 0.52, 0.13);
+  const gateHazeOutWarn = additive('trainGateHazeOutW', 1.0, 0.22, 0.22, 0.12);
+
   const zoneActiveMat = glow('trainZoneActive', 1.0, 0.58, 0.2, 0.32, true);
   const zonePassedMat = glow('trainZonePassed', 0.36, 0.9, 0.52, 0.38, true);
   const volumeActiveMat = glow('trainVolActive', 0.3, 0.8, 1.0, 0.2);
   const volumePassedMat = glow('trainVolPassed', 0.36, 0.9, 0.52, 0.26);
   const pathMat = glow('trainPath', 0.45, 0.88, 1.0, 0.72, true);
-  // Hazy glowing 3D guide line materials (bright core + soft inner & outer additive haze).
-  const guideCoreActive = glow('trainGuideCoreA', 0.78, 0.96, 1.0, 0.92);
-  const guideCorePassed = glow('trainGuideCoreP', 0.75, 1.0, 0.84, 0.92);
-  const guideHazeInActive = additive('trainGuideHazeInA', 0.35, 0.85, 1.0, 0.28);
-  const guideHazeInPassed = additive('trainGuideHazeInP', 0.32, 0.95, 0.58, 0.28);
-  const guideHazeOutActive = additive('trainGuideHazeOutA', 0.25, 0.75, 1.0, 0.11);
-  const guideHazeOutPassed = additive('trainGuideHazeOutP', 0.26, 0.9, 0.52, 0.11);
-  // High-quality luminous orb materials (white-hot core + main shell + layered hazy glow).
-  const orbCoreActive = glow('trainOrbCoreA', 1.0, 0.93, 0.75);
-  const orbCorePassed = glow('trainOrbCoreP', 0.85, 1.0, 0.9);
+
+  // Sleek hazy glowing 3D guide line materials (slim bright core + soft additive sheaths).
+  const guideCoreActive = glow('trainGuideCoreA', 0.82, 0.97, 1.0, 0.92);
+  const guideCorePassed = glow('trainGuideCoreP', 0.78, 1.0, 0.86, 0.92);
+  const guideHazeInActive = additive('trainGuideHazeInA', 0.35, 0.86, 1.0, 0.3);
+  const guideHazeInPassed = additive('trainGuideHazeInP', 0.32, 0.95, 0.58, 0.3);
+  const guideHazeOutActive = additive('trainGuideHazeOutA', 0.24, 0.76, 1.0, 0.12);
+  const guideHazeOutPassed = additive('trainGuideHazeOutP', 0.24, 0.9, 0.52, 0.12);
+
+  // High-quality luminous orb materials (white-hot core + smooth shell + layered hazy glow).
+  const orbCoreActive = glow('trainOrbCoreA', 1.0, 0.94, 0.78);
+  const orbCorePassed = glow('trainOrbCoreP', 0.86, 1.0, 0.9);
   const orbShellActive = glow('trainOrbShellA', 1.0, 0.62, 0.2, 0.88);
   const orbShellPassed = glow('trainOrbShellP', 0.34, 0.94, 0.58, 0.88);
   const orbHazeInActive = additive('trainOrbHazeInA', 1.0, 0.56, 0.16, 0.34);
@@ -134,14 +228,20 @@ export function createTrainingVisuals(
   const orbHazeOutPassed = additive('trainOrbHazeOutP', 0.24, 0.88, 0.55, 0.15);
   const orbAuraActive = hazeBillboard('trainOrbAuraA', 1.0, 0.62, 0.22, 0.85);
   const orbAuraPassed = hazeBillboard('trainOrbAuraP', 0.36, 0.96, 0.62, 0.85);
+
   // Warm pulsing highlight for focused aircraft control surfaces (kept lit so deflection shading stays clear).
   const partGlowMat = new StandardMaterial('trainPartGlow', scene);
   partGlowMat.diffuseColor = new Color3(1.0, 0.62, 0.16);
   partGlowMat.specularColor = Color3.Black();
   partGlowMat.emissiveColor = new Color3(0.75, 0.38, 0.06);
+
   const materials = [
-    activeMat, nextMat, passedMat, warningMat, zoneActiveMat, zonePassedMat,
-    volumeActiveMat, volumePassedMat, pathMat,
+    activeMat, nextMat, passedMat, warningMat,
+    gateCoreActive, gateCoreNext, gateCorePassed, gateCoreWarn,
+    gateShellActive, gateShellNext, gateShellPassed, gateShellWarn,
+    gateHazeInActive, gateHazeInNext, gateHazeInPassed, gateHazeInWarn,
+    gateHazeOutActive, gateHazeOutNext, gateHazeOutPassed, gateHazeOutWarn,
+    zoneActiveMat, zonePassedMat, volumeActiveMat, volumePassedMat, pathMat,
     guideCoreActive, guideCorePassed, guideHazeInActive, guideHazeInPassed,
     guideHazeOutActive, guideHazeOutPassed,
     orbCoreActive, orbCorePassed, orbShellActive, orbShellPassed,
@@ -149,21 +249,56 @@ export function createTrainingVisuals(
     orbAuraActive, orbAuraPassed, partGlowMat,
   ];
 
-  const stateMat = (state: TrainingMarker['state']) =>
-    state === 'passed' ? passedMat : state === 'next' ? nextMat : state === 'warning' ? warningMat : activeMat;
+  const gateMats = (state: TrainingMarker['state']) => {
+    if (state === 'passed') {
+      return { core: gateCorePassed, shell: gateShellPassed, hazeIn: gateHazeInPassed, hazeOut: gateHazeOutPassed };
+    }
+    if (state === 'next') {
+      return { core: gateCoreNext, shell: gateShellNext, hazeIn: gateHazeInNext, hazeOut: gateHazeOutNext };
+    }
+    if (state === 'warning') {
+      return { core: gateCoreWarn, shell: gateShellWarn, hazeIn: gateHazeInWarn, hazeOut: gateHazeOutWarn };
+    }
+    return { core: gateCoreActive, shell: gateShellActive, hazeIn: gateHazeInActive, hazeOut: gateHazeOutActive };
+  };
 
-  // Gates: unit-radius vertical ring (diameter 2 m) inside a TransformNode rotated by heading/pitch.
+  // Gates: smooth quality-scaled glowing ring (slim bright core + translucent shell + hazy glow).
   const gates = Array.from({ length: GATE_POOL }, (_, i) => {
     const node = new TransformNode(`trainGate${i}`, scene);
     node.parent = root;
-    const ring = MeshBuilder.CreateTorus(`trainGateRing${i}`, {
-      diameter: 2, thickness: 0.14, tessellation: 24,
+    const core = MeshBuilder.CreateTorus(`trainGateCore${i}`, {
+      diameter: 2, thickness: 0.036, tessellation: q.gateTess,
     }, scene);
-    ring.rotation.x = Math.PI / 2; // stand upright facing +z
-    ring.isPickable = false;
-    ring.parent = node;
+    core.rotation.x = Math.PI / 2;
+    core.isPickable = false;
+    core.parent = node;
+
+    const shell = MeshBuilder.CreateTorus(`trainGateShell${i}`, {
+      diameter: 2, thickness: 0.078, tessellation: q.gateTess,
+    }, scene);
+    shell.rotation.x = Math.PI / 2;
+    shell.isPickable = false;
+    shell.parent = node;
+
+    const hazeIn = MeshBuilder.CreateTorus(`trainGateHazeIn${i}`, {
+      diameter: 2, thickness: 0.2, tessellation: Math.max(24, q.gateTess - 12),
+    }, scene);
+    hazeIn.rotation.x = Math.PI / 2;
+    hazeIn.isPickable = false;
+    hazeIn.parent = node;
+
+    let hazeOut: Mesh | null = null;
+    if (q.gateOuterHaze) {
+      hazeOut = MeshBuilder.CreateTorus(`trainGateHazeOut${i}`, {
+        diameter: 2, thickness: 0.36, tessellation: Math.max(24, q.gateTess - 16),
+      }, scene);
+      hazeOut.rotation.x = Math.PI / 2;
+      hazeOut.isPickable = false;
+      hazeOut.parent = node;
+    }
+
     node.setEnabled(false);
-    return { node, ring };
+    return { node, core, shell, hazeIn, hazeOut };
   });
 
   // Ground zones: pooled circle disc + rectangle plane laid flat just above the ground.
@@ -171,14 +306,14 @@ export function createTrainingVisuals(
     const node = new TransformNode(`trainZone${i}`, scene);
     node.parent = root;
     const disc = MeshBuilder.CreateDisc(`trainZoneDisc${i}`, {
-      radius: 1, tessellation: 32, sideOrientation: Mesh.DOUBLESIDE,
+      radius: 1, tessellation: q.zoneTess, sideOrientation: Mesh.DOUBLESIDE,
     }, scene);
     disc.rotation.x = Math.PI / 2;
     disc.isPickable = false;
     disc.parent = node;
 
     const ring = MeshBuilder.CreateTorus(`trainZoneEdge${i}`, {
-      diameter: 2, thickness: 0.08, tessellation: 32,
+      diameter: 2, thickness: 0.06, tessellation: q.zoneTess,
     }, scene);
     ring.isPickable = false;
     ring.parent = node;
@@ -190,9 +325,8 @@ export function createTrainingVisuals(
     rect.isPickable = false;
     rect.parent = node;
 
-    // Crisp glowing outline around rectangular ground boxes so stop/landing boundaries stand out.
     const border = Array.from({ length: 4 }, (_, b) => {
-      const edge = MeshBuilder.CreateBox(`trainZoneBorder${i}_${b}`, { width: 1, height: 0.08, depth: 1 }, scene);
+      const edge = MeshBuilder.CreateBox(`trainZoneBorder${i}_${b}`, { width: 1, height: 0.06, depth: 1 }, scene);
       edge.isPickable = false;
       edge.parent = node;
       return edge;
@@ -207,20 +341,20 @@ export function createTrainingVisuals(
     const node = new TransformNode(`trainVol${i}`, scene);
     node.parent = root;
     const cyl = MeshBuilder.CreateCylinder(`trainVolCyl${i}`, {
-      diameter: 2, height: 1, tessellation: 28, cap: Mesh.NO_CAP, sideOrientation: Mesh.DOUBLESIDE,
+      diameter: 2, height: 1, tessellation: q.zoneTess, cap: Mesh.NO_CAP, sideOrientation: Mesh.DOUBLESIDE,
     }, scene);
     cyl.isPickable = false;
     cyl.parent = node;
 
     const base = MeshBuilder.CreateTorus(`trainVolBase${i}`, {
-      diameter: 2, thickness: 0.06, tessellation: 28,
+      diameter: 2, thickness: 0.055, tessellation: q.zoneTess,
     }, scene);
     base.position.y = -0.5;
     base.isPickable = false;
     base.parent = node;
 
     const fill = MeshBuilder.CreateTorus(`trainVolFill${i}`, {
-      diameter: 1.92, thickness: 0.08, tessellation: 28,
+      diameter: 1.94, thickness: 0.075, tessellation: q.zoneTess,
     }, scene);
     fill.isPickable = false;
     fill.parent = node;
@@ -229,9 +363,9 @@ export function createTrainingVisuals(
     return { node, cyl, base, fill };
   });
 
-  // Path markers: lightweight directional diamonds/bars spaced along path points.
+  // Path markers: lightweight directional bars spaced along ground strip path points.
   const pathNodes = Array.from({ length: PATH_POOL }, (_, i) => {
-    const mesh = MeshBuilder.CreateBox(`trainPath${i}`, { width: 1.4, height: 0.18, depth: 2.2 }, scene);
+    const mesh = MeshBuilder.CreateBox(`trainPath${i}`, { width: 1.4, height: 0.14, depth: 2.2 }, scene);
     mesh.material = pathMat;
     mesh.isPickable = false;
     mesh.parent = root;
@@ -239,60 +373,73 @@ export function createTrainingVisuals(
     return mesh;
   });
 
-  // Hazy glowing 3D guide line segments: slim bright core + dual additive haze sheaths.
-  const guideSegs = Array.from({ length: GUIDE_SEG_POOL }, (_, i) => {
+  // Continuous smooth 3D guide tubes: slim glowing beam + soft additive haze sheaths.
+  // Pre-allocated once and updated in-place via `instance` only when path points change.
+  const guides = Array.from({ length: GUIDE_POOL }, (_, i) => {
     const node = new TransformNode(`trainGuide${i}`, scene);
-    node.rotationQuaternion = new Quaternion();
     node.parent = root;
-    const core = MeshBuilder.CreateCylinder(`trainGuideCore${i}`, {
-      diameter: 0.24, height: 1, tessellation: 8, cap: Mesh.NO_CAP,
+    const scratchPath = Array.from({ length: q.guidePoints }, (_, k) => new Vector3(0, 0, k));
+    const core = MeshBuilder.CreateTube(`trainGuideCore${i}`, {
+      path: scratchPath, radius: 0.028, tessellation: q.guideTess, updatable: true,
     }, scene);
     core.isPickable = false;
     core.parent = node;
-    const hazeIn = MeshBuilder.CreateCylinder(`trainGuideHazeIn${i}`, {
-      diameter: 0.9, height: 1, tessellation: 10, cap: Mesh.NO_CAP,
+
+    const hazeIn = MeshBuilder.CreateTube(`trainGuideHazeIn${i}`, {
+      path: scratchPath, radius: 0.095, tessellation: q.guideTess, updatable: true,
     }, scene);
     hazeIn.isPickable = false;
     hazeIn.parent = node;
-    const hazeOut = MeshBuilder.CreateCylinder(`trainGuideHazeOut${i}`, {
-      diameter: 1.85, height: 1, tessellation: 10, cap: Mesh.NO_CAP,
-    }, scene);
-    hazeOut.isPickable = false;
-    hazeOut.parent = node;
+
+    let hazeOut: Mesh | null = null;
+    if (q.guideOuterHaze) {
+      hazeOut = MeshBuilder.CreateTube(`trainGuideHazeOut${i}`, {
+        path: scratchPath, radius: 0.22, tessellation: Math.max(6, q.guideTess - 2), updatable: true,
+      }, scene);
+      hazeOut.isPickable = false;
+      hazeOut.parent = node;
+    }
+
     node.setEnabled(false);
-    return { node, core, hazeIn, hazeOut };
+    return { node, core, hazeIn, hazeOut, scratchPath, lastSig: '' };
   });
 
-  // High-quality pursuit orb: luminous core, smooth shell, dual hazy glow shells, billboard aura, progress halo.
+  // High-quality pursuit orb: luminous core, smooth shell, layered hazy glow shells, billboard aura, progress halo.
   const orbs = Array.from({ length: ORB_POOL }, (_, i) => {
     const node = new TransformNode(`trainOrb${i}`, scene);
     node.parent = root;
-    const core = MeshBuilder.CreateSphere(`trainOrbCore${i}`, { diameter: 1.15, segments: 24 }, scene);
+    const core = MeshBuilder.CreateSphere(`trainOrbCore${i}`, { diameter: 1.15, segments: q.orbSegs }, scene);
     core.isPickable = false;
     core.parent = node;
-    const sphere = MeshBuilder.CreateSphere(`trainOrbSphere${i}`, { diameter: 1.85, segments: 24 }, scene);
+    const sphere = MeshBuilder.CreateSphere(`trainOrbSphere${i}`, { diameter: 1.85, segments: q.orbSegs }, scene);
     sphere.isPickable = false;
     sphere.parent = node;
-    const hazeIn = MeshBuilder.CreateSphere(`trainOrbHazeIn${i}`, { diameter: 2.75, segments: 20 }, scene);
+    const hazeIn = MeshBuilder.CreateSphere(
+      `trainOrbHazeIn${i}`, { diameter: 2.75, segments: Math.max(14, q.orbSegs - 4) }, scene,
+    );
     hazeIn.isPickable = false;
     hazeIn.parent = node;
-    const hazeOut = MeshBuilder.CreateSphere(`trainOrbHazeOut${i}`, { diameter: 4.1, segments: 18 }, scene);
-    hazeOut.isPickable = false;
-    hazeOut.parent = node;
+    let hazeOut: Mesh | null = null;
+    if (q.orbOuterHaze) {
+      hazeOut = MeshBuilder.CreateSphere(
+        `trainOrbHazeOut${i}`, { diameter: 4.1, segments: Math.max(12, q.orbSegs - 8) }, scene,
+      );
+      hazeOut.isPickable = false;
+      hazeOut.parent = node;
+    }
     const aura = MeshBuilder.CreatePlane(`trainOrbAura${i}`, { size: 5.8 }, scene);
     aura.billboardMode = Mesh.BILLBOARDMODE_ALL;
     aura.isPickable = false;
     aura.parent = node;
-    const halo = MeshBuilder.CreateTorus(`trainOrbHalo${i}`, { diameter: 3.0, thickness: 0.12, tessellation: 36 }, scene);
+    const halo = MeshBuilder.CreateTorus(
+      `trainOrbHalo${i}`, { diameter: 3.0, thickness: 0.11, tessellation: q.orbHaloTess }, scene,
+    );
     halo.rotation.x = Math.PI / 2;
     halo.isPickable = false;
     halo.parent = node;
     node.setEnabled(false);
     return { node, core, sphere, hazeIn, hazeOut, aura, halo };
   });
-
-  // Reused scratch vector for zero-allocation guide segment alignment.
-  const scratchDir = new Vector3();
 
   // 3D aircraft part callout pointers + surface glow: tracks plane pose without parenting under
   // plane (so shadows and setAircraft cleanup never touch them). Works on flat screens and WebXR.
@@ -303,14 +450,14 @@ export function createTrainingVisuals(
     const node = new TransformNode(`trainCalloutArrow${i}`, scene);
     node.parent = calloutRoot;
     const tip = MeshBuilder.CreateCylinder(`trainCalloutTip${i}`, {
-      diameterTop: 0.056, diameterBottom: 0, height: 0.06, tessellation: 12,
+      diameterTop: 0.056, diameterBottom: 0, height: 0.06, tessellation: 14,
     }, scene);
     tip.position.y = 0.03;
     tip.material = activeMat;
     tip.isPickable = false;
     tip.parent = node;
     const shaft = MeshBuilder.CreateCylinder(`trainCalloutShaft${i}`, {
-      diameter: 0.016, height: 0.055, tessellation: 12,
+      diameter: 0.016, height: 0.055, tessellation: 14,
     }, scene);
     shaft.position.y = 0.085;
     shaft.material = activeMat;
@@ -332,7 +479,6 @@ export function createTrainingVisuals(
   }
 
   function syncPartGlow(callout: PartCallout | null) {
-    // Re-bind if the callout changed or if the GLB finished loading and replaced the box meshes.
     let stale = callout !== highlightedKind;
     if (!stale && callout) {
       if (highlighted.size === 0) stale = true;
@@ -354,7 +500,6 @@ export function createTrainingVisuals(
           }
           for (const child of node.getChildMeshes(false)) targets.add(child);
         }
-        // Prefer GLB-named surfaces when present; fall back to box names (fin/tailplane).
         const exact = [...targets].filter((m) => m.name !== 'fin' && m.name !== 'tailplane');
         for (const mesh of exact.length ? exact : [...targets]) {
           highlighted.set(mesh, mesh.material);
@@ -383,8 +528,6 @@ export function createTrainingVisuals(
     const bob = 0.025 * scale * (0.5 + 0.5 * Math.sin(time * 5.2));
     const clearance = 0.045 * scale;
 
-    // When the exact aircraft part mesh(es) are highlighted, hover directly above their actual
-    // world bounding box top so dihedral, wing thickness and surface deflection never clip them.
     if (highlighted.size > 0) {
       calloutRoot.position.set(0, 0, 0);
       calloutRoot.rotationQuaternion!.set(0, 0, 0, 1);
@@ -404,7 +547,6 @@ export function createTrainingVisuals(
       return;
     }
 
-    // Fallback when a model has no named mesh for this callout: place relative to the airframe.
     calloutRoot.position.copyFrom(plane.position);
     if (plane.rotationQuaternion) calloutRoot.rotationQuaternion!.copyFrom(plane.rotationQuaternion);
     const { span, length: l, wingY } = aircraft;
@@ -434,7 +576,7 @@ export function createTrainingVisuals(
   function update(markers: readonly TrainingMarker[], callout: PartCallout | null, dt: number) {
     time += dt;
     updateCallout(callout);
-    let gi = 0, zi = 0, vi = 0, pi = 0, gsi = 0, oi = 0;
+    let gi = 0, zi = 0, vi = 0, pi = 0, gui = 0, oi = 0;
 
     for (let i = 0; i < markers.length; i++) {
       const m = markers[i];
@@ -442,12 +584,16 @@ export function createTrainingVisuals(
         const g = gates[gi++];
         const r = m.radius ?? 5;
         const pulse = m.state === 'active'
-          ? 1 + 0.03 * Math.sin(time * 4.5)
-          : m.state === 'passed' ? 1.1 : 1;
+          ? 1 + 0.025 * Math.sin(time * 4.2)
+          : m.state === 'passed' ? 1.08 : 1;
+        const mats = gateMats(m.state);
         g.node.position.set(m.position[0], m.position[1], m.position[2]);
         g.node.rotation.set(m.pitch ?? 0, m.heading ?? 0, 0);
         g.node.scaling.set(r * pulse, r * pulse, r * pulse);
-        g.ring.material = stateMat(m.state);
+        g.core.material = mats.core;
+        g.shell.material = mats.shell;
+        g.hazeIn.material = mats.hazeIn;
+        if (g.hazeOut) g.hazeOut.material = mats.hazeOut;
         g.node.setEnabled(true);
       } else if (m.kind === 'zone' && zi < ZONE_POOL) {
         const z = zones[zi++];
@@ -462,7 +608,7 @@ export function createTrainingVisuals(
         if (isRect) {
           const sx = m.size?.[0] ?? 10;
           const sz = m.size?.[2] ?? 20;
-          const t = 0.35;
+          const t = 0.3;
           const edgeMat = passed ? passedMat : activeMat;
           z.rect.scaling.set(sx, sz, 1);
           z.rect.material = passed ? zonePassedMat : zoneActiveMat;
@@ -501,39 +647,39 @@ export function createTrainingVisuals(
           const a = m.points[k], b = m.points[k + 1];
           const mesh = pathNodes[pi++];
           const boxState = m.pointsState?.[k] ?? 'pending';
-          mesh.position.set((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5 + 0.1, (a[2] + b[2]) * 0.5);
+          mesh.position.set((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5 + 0.08, (a[2] + b[2]) * 0.5);
           mesh.rotation.set(0, Math.atan2(b[0] - a[0], b[2] - a[2]), 0);
           mesh.material = boxState === 'passed' ? passedMat : boxState === 'missed' ? activeMat : pathMat;
           const wave = boxState === 'passed'
-            ? 1.15
-            : boxState === 'missed' ? 0.9 : 0.85 + 0.25 * Math.sin(time * 4 - k * 0.8);
+            ? 1.12
+            : boxState === 'missed' ? 0.9 : 0.88 + 0.2 * Math.sin(time * 4 - k * 0.8);
           mesh.scaling.set(wave, 1, wave);
           mesh.setEnabled(true);
         }
-      } else if (m.kind === 'guide' && m.points && m.points.length >= 2) {
-        const passed = m.state === 'passed';
-        const cMat = passed ? guideCorePassed : guideCoreActive;
-        const hInMat = passed ? guideHazeInPassed : guideHazeInActive;
-        const hOutMat = passed ? guideHazeOutPassed : guideHazeOutActive;
-        const thickness = m.radius ?? 1;
-        for (let k = 0; k < m.points.length - 1 && gsi < GUIDE_SEG_POOL; k++) {
-          const a = m.points[k], b = m.points[k + 1];
-          const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
-          const len = Math.hypot(dx, dy, dz);
-          if (len < 1e-3) continue;
-          const seg = guideSegs[gsi++];
-          seg.node.position.set((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5);
-          scratchDir.set(dx / len, dy / len, dz / len);
-          Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly, scratchDir, seg.node.rotationQuaternion!);
-          const shimmer = 0.88 + 0.2 * Math.sin(time * 4.5 - k * 0.55);
-          seg.node.scaling.set(thickness, len + 0.12, thickness);
-          seg.core.material = cMat;
-          seg.hazeIn.material = hInMat;
-          seg.hazeIn.scaling.set(shimmer, 1, shimmer);
-          seg.hazeOut.material = hOutMat;
-          seg.hazeOut.scaling.set(shimmer, 1, shimmer);
-          seg.node.setEnabled(true);
+      } else if (m.kind === 'guide' && m.points && m.points.length >= 2 && gui < GUIDE_POOL) {
+        const gd = guides[gui++];
+        const scale = m.radius ?? 1;
+        const sig = pointsSignature(m.points, scale);
+        if (sig !== gd.lastSig) {
+          if (!resamplePolyline(m.points, gd.scratchPath)) {
+            gd.node.setEnabled(false);
+            continue;
+          }
+          MeshBuilder.CreateTube('', { path: gd.scratchPath, radius: 0.028 * scale, instance: gd.core });
+          gd.core.refreshBoundingInfo();
+          MeshBuilder.CreateTube('', { path: gd.scratchPath, radius: 0.095 * scale, instance: gd.hazeIn });
+          gd.hazeIn.refreshBoundingInfo();
+          if (gd.hazeOut) {
+            MeshBuilder.CreateTube('', { path: gd.scratchPath, radius: 0.22 * scale, instance: gd.hazeOut });
+            gd.hazeOut.refreshBoundingInfo();
+          }
+          gd.lastSig = sig;
         }
+        const passed = m.state === 'passed';
+        gd.core.material = passed ? guideCorePassed : guideCoreActive;
+        gd.hazeIn.material = passed ? guideHazeInPassed : guideHazeInActive;
+        if (gd.hazeOut) gd.hazeOut.material = passed ? guideHazeOutPassed : guideHazeOutActive;
+        gd.node.setEnabled(true);
       } else if (m.kind === 'orb' && oi < ORB_POOL) {
         const o = orbs[oi++];
         const r = m.radius ?? 1.5;
@@ -546,8 +692,10 @@ export function createTrainingVisuals(
         o.sphere.material = passed ? orbShellPassed : orbShellActive;
         o.hazeIn.material = passed ? orbHazeInPassed : orbHazeInActive;
         o.hazeIn.scaling.set(hazePulse, hazePulse, hazePulse);
-        o.hazeOut.material = passed ? orbHazeOutPassed : orbHazeOutActive;
-        o.hazeOut.scaling.set(hazePulse, hazePulse, hazePulse);
+        if (o.hazeOut) {
+          o.hazeOut.material = passed ? orbHazeOutPassed : orbHazeOutActive;
+          o.hazeOut.scaling.set(hazePulse, hazePulse, hazePulse);
+        }
         o.aura.material = passed ? orbAuraPassed : orbAuraActive;
         o.aura.scaling.set(hazePulse, hazePulse, 1);
         const haloScale = 0.92 + 0.35 * (m.progress ?? 0);
@@ -562,7 +710,7 @@ export function createTrainingVisuals(
     for (; zi < ZONE_POOL; zi++) zones[zi].node.setEnabled(false);
     for (; vi < VOLUME_POOL; vi++) volumes[vi].node.setEnabled(false);
     for (; pi < PATH_POOL; pi++) pathNodes[pi].setEnabled(false);
-    for (; gsi < GUIDE_SEG_POOL; gsi++) guideSegs[gsi].node.setEnabled(false);
+    for (; gui < GUIDE_POOL; gui++) guides[gui].node.setEnabled(false);
     for (; oi < ORB_POOL; oi++) orbs[oi].node.setEnabled(false);
   }
 

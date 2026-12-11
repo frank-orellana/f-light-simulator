@@ -375,7 +375,8 @@ export function startRenderer(
   const radio = createRadioScreen(
     scene, plane, () => current, main, (mesh, eye) => !!field?.treeBeyond(mesh, eye.x, eye.z, RADIO_TREES),
   );
-  const training = createTrainingVisuals(scene, plane, () => current);
+  let trainingQuality: SceneryDetail = getGraphics().scenery;
+  let training = createTrainingVisuals(scene, plane, () => current, trainingQuality);
   let trainingMarkers: readonly TrainingMarker[] = [];
   let trainingCallout: PartCallout | null = null;
 
@@ -407,6 +408,11 @@ export function startRenderer(
     if (engine.getHardwareScalingLevel() !== level) engine.setHardwareScalingLevel(level);
 
     if (fieldMap && graphics.scenery !== scenery) setMap(fieldMap);
+    if (graphics.scenery !== trainingQuality) {
+      trainingQuality = graphics.scenery;
+      training.dispose();
+      training = createTrainingVisuals(scene, plane, () => current, trainingQuality);
+    }
     if (graphics.season !== season) {
       season = graphics.season;
       field?.setSeason(season);
