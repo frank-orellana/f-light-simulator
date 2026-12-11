@@ -84,6 +84,11 @@ export const en = {
   },
   pressKey: 'Press a key…',
   defaultKeys: 'Default keys',
+  keyRates: 'Key response',
+  keyRateNames: { roll: 'Roll', pitch: 'Pitch', yaw: 'Yaw', throttle: 'Power' },
+  keyThrottleTime: (seconds: string) => `${seconds} s`,
+  keyRatesNote: 'How far a key press moves each control at first; held, roll and yaw build up to full. Power: how long the power keys take from off to full.',
+  defaultKeyRates: 'Default response',
   keyNames: {
     Space: 'Space', Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab',
     Shift: 'Shift', Control: 'Ctrl', Alt: 'Alt', Meta: 'Meta',

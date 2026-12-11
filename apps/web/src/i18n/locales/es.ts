@@ -87,6 +87,11 @@ export const es: Messages = {
   },
   pressKey: 'Pulsa una tecla…',
   defaultKeys: 'Teclas por defecto',
+  keyRates: 'Respuesta de las teclas',
+  keyRateNames: { roll: 'Alabeo', pitch: 'Cabeceo', yaw: 'Guiñada', throttle: 'Potencia' },
+  keyThrottleTime: (seconds: string) => `${seconds} s`,
+  keyRatesNote: 'Cuánto mueve cada control una pulsación al principio; si la mantienes, el alabeo y la guiñada llegan al máximo. Potencia: cuánto tardan las teclas de potencia de cero al máximo.',
+  defaultKeyRates: 'Respuesta por defecto',
   keyNames: {
     Space: 'Espacio', Enter: 'Intro', Backspace: 'Retroceso', Tab: 'Tab',
     Shift: 'Mayús', Control: 'Ctrl', Alt: 'Alt', Meta: 'Meta',

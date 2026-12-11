@@ -115,7 +115,6 @@ Known issues, to deal with later:
 - [ ] Assist follow-ups: an airplane's easy level could also hold speed (auto throttle) and
       pull up near the ground; a rescue switch (level now) for every level; tune the levels
       with real pilots.
-- [ ] Keyboard: adjustable rates (roll 0.6 and pitch 0.4 are fixed today) and throttle speed.
 - [ ] Mouse: pitch and roll with the mouse.
 - [ ] Phone as a controller: a page or app on the same network that controls the PC session
       with touch sticks.

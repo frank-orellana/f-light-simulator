@@ -1,5 +1,5 @@
 import { DigitalSticks, type Controls } from '@f-light/core/input';
-import type { KeyBindings } from '@f-light/core/keys';
+import type { KeyBindings, KeyRates } from '@f-light/core/keys';
 import type { InputSource } from './sources';
 
 /** Typing in a text field is not flying. */
@@ -10,10 +10,10 @@ const typing = (e: KeyboardEvent) =>
 const FLAP_NOTCHES = 3;
 
 /**
- * An input source flying with the player's key bindings; always in use. onPress also gets
- * every key pressed, for the menus and shortcuts (reset, view).
+ * An input source flying with the player's key bindings and rates; always in use. onPress also
+ * gets every key pressed, for the menus and shortcuts (reset, view).
  */
-export function createKeyboard(bindings: () => KeyBindings, onPress: (code: string) => void) {
+export function createKeyboard(bindings: () => KeyBindings, rates: () => KeyRates, onPress: (code: string) => void) {
   const keys = new Set<string>();
   const ramp = new DigitalSticks();
   let throttle = 0;
@@ -40,11 +40,12 @@ export function createKeyboard(bindings: () => KeyBindings, onPress: (code: stri
   const source = {
     read(dt: number): Controls {
       const k = bindings();
-      throttle = Math.max(0, Math.min(1, throttle + axis(k.throttleUp, k.throttleDown) * dt));
+      const r = rates();
+      throttle = Math.max(0, Math.min(1, throttle + axis(k.throttleUp, k.throttleDown) * r.throttle * dt));
       return {
-        roll: ramp.read('roll', axis(k.rollRight, k.rollLeft), dt),
-        pitch: ramp.read('pitch', axis(k.noseUp, k.noseDown), dt),
-        yaw: ramp.read('yaw', axis(k.yawRight, k.yawLeft), dt),
+        roll: ramp.read('roll', axis(k.rollRight, k.rollLeft), dt, r.roll),
+        pitch: ramp.read('pitch', axis(k.noseUp, k.noseDown), dt, r.pitch),
+        yaw: ramp.read('yaw', axis(k.yawRight, k.yawLeft), dt, r.yaw),
         throttle,
         ...(flaps && { aux: { flaps: flaps / FLAP_NOTCHES } }),
       };

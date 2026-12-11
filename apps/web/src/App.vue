@@ -4,7 +4,7 @@ import {
 } from 'vue';
 import { NEUTRAL, type StickMode } from '@f-light/core/input';
 import type { Quat } from '@f-light/core/math';
-import type { KeyBindings } from '@f-light/core/keys';
+import type { KeyBindings, KeyRates } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import { AIRCRAFT, CADET, createFlightModel, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
 import { findMap } from '@f-light/core/maps';
@@ -108,7 +108,7 @@ const trainingStickHint = computed(() =>
   trainingSnapshot.value?.phase === 'running' ? trainingSnapshot.value.controlHint : null);
 
 // Every input source in use is combined; see input/sources.ts. The keyboard always works.
-const keyboard = createKeyboard(() => profile.value.keys, onKey);
+const keyboard = createKeyboard(() => profile.value.keys, () => profile.value.keyRates, onKey);
 const touch = createTouchSticks(() => touchable.value, () => profile.value.stickMode);
 watch(() => profile.value.stickMode, () => touch.source.reset?.()); // throttle stick back to idle
 const inputs = createInputs([keyboard, touch.source, padSource]);
@@ -403,6 +403,10 @@ function changeStickMode(mode: StickMode) {
 }
 function changeKeys(keys: KeyBindings) {
   profile.value.keys = keys;
+  save();
+}
+function changeKeyRates(rates: KeyRates) {
+  profile.value.keyRates = rates;
   save();
 }
 function changeOsd(osd: OsdSettings) {
@@ -742,7 +746,7 @@ onErrorCaptured((_err, instance) => {
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
     @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @show-welcome="changeShowWelcome"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
-    @keys="changeKeys" @stick-mode="changeStickMode"
+    @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />
 
   <aside v-if="suggestCalibration" class="calibrate-prompt" role="alert">

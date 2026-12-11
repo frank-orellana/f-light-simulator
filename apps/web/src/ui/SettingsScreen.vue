@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { bindKey, defaultKeys, KEY_ACTIONS, type KeyAction, type KeyBindings } from '@f-light/core/keys';
+import {
+  bindKey, defaultKeyRates, defaultKeys, KEY_ACTIONS, KEY_STICK_RATES, KEY_THROTTLE_RATES,
+  type KeyAction, type KeyBindings, type KeyRates,
+} from '@f-light/core/keys';
 import { STICK_MODES, type StickMode } from '@f-light/core/input';
 import {
   controllerFromText, readControllerFile,
@@ -46,6 +49,7 @@ const emit = defineEmits<{
   osd: [osd: OsdSettings];
   editLayout: [];
   keys: [keys: KeyBindings];
+  keyRates: [rates: KeyRates];
   stickMode: [mode: StickMode];
 }>();
 
@@ -66,6 +70,12 @@ const percentOf = (e: Event) => Number((e.target as HTMLInputElement).value) / 1
 const setOpacity = (e: Event) => setOsd({ opacity: percentOf(e), itemOpacity: {} });
 const setItemOpacity = (item: PlacedOsdItem, e: Event) =>
   setOsd({ itemOpacity: { ...props.profile.osd.itemOpacity, [item]: percentOf(e) } });
+/** A key rate from its slider (roll, pitch and yaw in percent). */
+const STICK_RATES = ['roll', 'pitch', 'yaw'] as const;
+const setKeyRate = (rate: keyof KeyRates, e: Event) => {
+  const v = Number((e.target as HTMLInputElement).value);
+  emit('keyRates', { ...props.profile.keyRates, [rate]: rate === 'throttle' ? v : v / 100 });
+};
 const showItem = (item: OsdItem, on: boolean) => setOsd({ show: { ...props.profile.osd.show, [item]: on } });
 const showField = (field: FlightDataField, on: boolean) =>
   setOsd({ flightData: { ...props.profile.osd.flightData, [field]: on } });
@@ -234,6 +244,26 @@ async function importFile(e: Event) {
             </div>
           </div>
           <button class="action" @click="binding = null; emit('keys', defaultKeys())">{{ t.defaultKeys }}</button>
+
+          <h2>{{ t.keyRates }}</h2>
+          <label v-for="rate in STICK_RATES" :key="rate" class="slider">
+            <span>{{ t.keyRateNames[rate] }}</span>
+            <input
+              type="range" :min="KEY_STICK_RATES.min * 100" :max="KEY_STICK_RATES.max * 100" step="5"
+              :value="Math.round(profile.keyRates[rate] * 100)" @input="setKeyRate(rate, $event)"
+            >
+            <output>{{ t.graphics.percent(Math.round(profile.keyRates[rate] * 100)) }}</output>
+          </label>
+          <label class="slider">
+            <span>{{ t.keyRateNames.throttle }}</span>
+            <input
+              type="range" :min="KEY_THROTTLE_RATES.min" :max="KEY_THROTTLE_RATES.max" step="0.25"
+              :value="profile.keyRates.throttle" @input="setKeyRate('throttle', $event)"
+            >
+            <output>{{ t.keyThrottleTime((1 / profile.keyRates.throttle).toFixed(1)) }}</output>
+          </label>
+          <p class="note">{{ t.keyRatesNote }}</p>
+          <button class="action" @click="emit('keyRates', defaultKeyRates())">{{ t.defaultKeyRates }}</button>
         </template>
       </section>
 
