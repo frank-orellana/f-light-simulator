@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Training</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.tr{container:tr/size;width:100%;height:100vh;overflow:hidden;position:relative;background:#0d141c;color:#eef3f7;font-family:Barlow,system-ui,sans-serif;font-size:15px}
+.tr button{font:inherit;color:inherit;cursor:pointer;border:1px solid #2c3d4e;background:#17222e;border-radius:10px;min-height:44px;min-width:0;padding:0 14px}
+.tr button:disabled{opacity:.45;cursor:default}
+.tr button:focus-visible,.tr .ring{outline:3px solid #6fd0ff;outline-offset:2px}
+.tr h1,.tr h2,.tr h3{margin:0;font-family:'Barlow Condensed',Barlow,sans-serif}
+.tr .app{display:flex;flex-direction:column;height:100%}
+.tr .hd,.tr .bar,.tr .split{width:100%;max-width:1600px;margin-inline:auto;box-sizing:border-box}
+.tr .hd{display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid #223140;min-height:60px}
+.tr .chip{font-size:13px;font-weight:600;padding:5px 10px;border-radius:99px;background:#ff8a3d;color:#1a0d02;white-space:nowrap}
+.tr .split{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.tr .pane{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:16px;box-sizing:border-box}
+.tr .tabs{display:flex;gap:8px;overflow-x:auto;flex:none;padding-bottom:2px}
+.tr .tabs button{flex:1 0 auto;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.tr .cnt{font-size:12px;padding:1px 7px;border-radius:99px;background:#243444;color:#c3d0db}
+.tr .cntd{background:#3ecf8e;color:#06130d}
+.tr .lessons{display:flex;flex-direction:column;gap:8px}
+.tr .les{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 14px;border-radius:12px;min-height:64px;width:100%}
+.tr .num{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 20px 'Barlow Condensed',sans-serif;border:2px solid transparent}
+.tr .stat{flex:none;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.tr .stage{position:relative;flex:1 0 200px;min-height:0;border-radius:14px;background:radial-gradient(ellipse at 50% 60%,#22364a,#101a24 70%);overflow:hidden}
+.tr .stage svg{position:absolute;inset:0;width:100%;height:100%}
+.tr .seg{display:flex;gap:8px}.tr .seg button{flex:1;font-weight:600}
+.tr .lab{font-size:17px;color:#a9bac9}
+.tr .map{display:flex;align-items:center;gap:12px;border-radius:12px;background:#17222e;overflow:hidden;flex:none}
+.tr .map svg{width:96px;height:54px;flex:none;display:block}
+.tr .bar{padding:10px 16px;border-top:1px solid #223140;display:flex;align-items:center;gap:16px}
+.tr .fly{background:#ff8a3d!important;border-color:#ff8a3d!important;color:#1a0d02!important;font:700 24px 'Barlow Condensed',sans-serif!important;padding:0 40px!important;min-height:52px!important}
+.tr .hints{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;padding:6px 16px;border-top:1px solid #223140;background:#0a1118;font-size:13px;color:#c3d0db}
+.tr .hints b{display:inline-block;min-width:22px;text-align:center;padding:0 6px;margin-right:5px;border-radius:99px;background:#243444;color:#eef3f7}
+.tr .nar{display:none}
+/* play views */
+.tr .scene{position:absolute;inset:0}.tr .scene svg{width:100%;height:100%;display:block}
+.tr .hudw{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(500px,calc(100cqw - 24px))}
+.tr .hud{box-sizing:border-box;padding:10px 14px;border-radius:12px;border:1px solid #2e4256;background:#0d141cd8;backdrop-filter:blur(6px);line-height:1.35}
+.tr .htop{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;color:#a9bac9}
+.tr .htop .ls{font-weight:600;color:#eef3f7;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr .step{padding:1px 7px;border-radius:99px;background:#ff8a3d33;color:#ffb178;font-weight:600;white-space:nowrap}
+.tr .acts{margin-left:auto;display:flex;gap:6px}
+.tr .acts button{min-height:30px;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600;background:#17222e;border-color:#304558;color:#d6e1eb}
+.tr .prompt{margin:0;font-size:15px;font-weight:600}
+.tr .cue{display:inline-block;margin-top:6px;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600}
+.tr .hintl{margin:4px 0 0;font-size:13px;color:#8fd4ff}
+.tr .warn{margin:6px 0 0;padding:3px 8px;border-radius:6px;background:#ff4d4d26;color:#ff9c9c;font-size:12px;font-weight:600}
+.tr .prog{display:flex;align-items:center;gap:10px;margin-top:8px}
+.tr .pb{flex:1;height:6px;border-radius:99px;background:#1e2d3d;overflow:hidden}.tr .pb span{display:block;height:100%;background:#ff8a3d}
+.tr .det{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:#c7d6e3;white-space:nowrap}
+.tr .osd{position:absolute;font:600 13px ui-monospace,monospace;color:#fff;text-shadow:0 1px 3px #000;opacity:.9}
+.tr .sticks{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:0 16px 16px;pointer-events:none}
+.tr .pad{position:relative;width:min(26cqh,150px);aspect-ratio:1;border-radius:50%;border:2px solid rgba(238,243,247,.45);background:rgba(13,20,28,.35);box-sizing:border-box}
+.tr .pad i{position:absolute;background:rgba(238,243,247,.25)}
+.tr .knob{position:absolute;width:24%;height:24%;margin:-12% 0 0 -12%;border-radius:50%;background:rgba(238,243,247,.85)}
+.tr .arrow{position:absolute;transform:translate(-50%,-50%);font-size:30px;line-height:1;color:#ffb178;text-shadow:0 1px 4px #000}
+.tr .veil{position:absolute;inset:0;background:rgba(5,9,13,.7);display:flex;padding:12px;box-sizing:border-box;overflow:auto}
+.tr .card{margin:auto;width:100%;max-width:440px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;padding:20px;border-radius:16px;border:1px solid #2c3d4e;background:#111b25}
+.tr .badge{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:30px;background:#3ecf8e;color:#06130d}
+.tr .ach{display:flex;flex-direction:column;gap:6px;width:100%;margin:0;padding:0;list-style:none}
+.tr .ach li{display:flex;flex-direction:column;gap:2px;padding:8px 12px;border-radius:10px;background:#17222e;text-align:left}
+.tr .ach .tag{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#ffb178}
+.tr .gbar{position:relative;width:100%;height:8px;border-radius:99px;background:#243444}.tr .gbar span{display:block;height:100%;border-radius:99px}.tr .gbar i{position:absolute;left:70%;top:-4px;bottom:-4px;width:2px;background:#eef3f7}
+.tr .btns{display:flex;flex-direction:column;gap:8px;width:100%}
+.tr .primary{background:#ff8a3d!important;border-color:#ff8a3d!important;color:#1a0d02!important;font-weight:700}
+.tr .xr{position:absolute;inset:0;perspective:900px;display:grid;place-items:center}
+.tr .xrb{width:min(60cqw,560px);transform:rotateY(-18deg) rotateX(4deg);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+/* portrait */
+@container tr (orientation:portrait){
+.tr .split{display:block;overflow:auto}
+.tr .pane{overflow:visible}
+.tr .stage{flex:none;height:230px}
+.tr .nar{display:inline}.tr .wid{display:none}
+.tr .sticks{padding:0 12px 12px}
+.tr .pad{width:min(30cqw,130px)}
+}
+@container tr ((orientation:portrait) and (max-width:500px)) or ((orientation:landscape) and (max-height:500px)){
+.tr .hd{min-height:40px;padding:2px 8px;gap:8px}
+.tr .hd h1{font-size:17px}
+.tr .hd button{min-height:32px;height:32px;min-width:32px;padding:0 8px;font-size:14px}
+.tr .chip,.tr .lbl{display:none}
+.tr .pane{padding:8px;gap:8px}
+.tr .bar{padding:4px 8px;gap:8px}.tr .bar span{font-size:12px}
+.tr .fly{min-height:36px!important;font-size:19px!important;padding:0 28px!important}
+.tr .tabs button{min-height:36px;padding:0 10px;font-size:14px}
+.tr .les{min-height:48px;padding:6px 10px;gap:8px}
+.tr .num{width:26px;height:26px;font-size:17px}
+.tr .hud{padding:7px 10px}.tr .prompt{font-size:14px}
+.tr .acts button{min-height:28px}
+.tr .osd{font-size:11px}
+}
+@container tr (orientation:portrait) and (max-width:500px){
+.tr .hudw{width:calc(100cqw - 16px)}
+.tr .osdl{left:12px;bottom:calc(30cqw + 40px)}.tr .osdr{right:12px;bottom:calc(30cqw + 40px)}
+}
+@container tr (orientation:portrait) and (min-width:501px){.tr .osdl{left:16px;top:16px}.tr .osdr{right:16px;top:16px}}
+@container tr (orientation:landscape){.tr .osdl{left:16px;top:16px}.tr .osdr{right:16px;top:16px}}
+@container tr ((orientation:portrait) and (max-width:380px)) or ((orientation:landscape) and (max-height:340px)){
+.tr .stage,.tr .desc,.tr .hintl,.tr .ldesc,.tr .nosmall{display:none}
+.tr .hints{display:none}
+.tr .map svg{width:64px;height:36px}
+.tr .badge{width:40px;height:40px;font-size:22px}
+.tr .card{padding:12px;gap:6px}
+}
+@container tr (orientation:landscape) and (max-height:500px){
+.tr .pad{width:min(30cqh,110px)}
+.tr .hudw{width:min(460px,calc(100cqw - 220px))}
+.tr .card{max-width:520px;flex-direction:column}
+}
+@container tr (orientation:landscape) and (max-height:340px){
+.tr .pane{padding:6px 8px;gap:5px}
+.tr .les{min-height:36px;padding:3px 8px}
+.tr .hud{padding:5px 8px}.tr .htop{margin-bottom:3px}
+.tr .cue{margin-top:3px;padding:0 8px}
+.tr .prog{margin-top:4px}
+.tr .pad{width:76px}
+.tr .osdr,.tr .osdl{font-size:10px}
+.tr .card{padding:8px 12px;gap:4px}.tr .card h2{font-size:22px!important}.tr .btns{flex-direction:row}
+.tr .btns button{min-height:32px}
+}
+@media (prefers-reduced-motion:reduce){.tr *{transition:none!important}}
+</style>
+</helmet>
+<div class="tr"><div class="app">
+
+<sc-if value="{{ isMenu }}" hint-placeholder-val="{{ true }}">
+<header class="hd">
+<button aria-label="Back" style="width:44px;font-size:22px;padding:0">&#8249;</button>
+<h1 style="font-size:24px;flex:1;min-width:0">Choose a lesson</h1>
+<span class="chip">Training</span>
+<button aria-label="Sign in to sync your progress" style="color:#6fd0ff"><span class="lbl">Sign in to sync</span><span class="nar" aria-hidden="true">&#9729;</span></button>
+<button aria-label="Settings"><span class="lbl">Settings</span><span class="nar" aria-hidden="true">&#9881;&#65038;</span></button>
+<button aria-label="Toggle fullscreen" style="width:44px;padding:0;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4"></path></svg></button>
+</header>
+
+<div class="split">
+<section class="pane" aria-label="Lessons">
+<div class="tabs" role="tablist" aria-label="Training category">
+<sc-for list="{{ tracks }}" as="k" hint-placeholder-count="5"><button role="tab" onClick="{{ k.pick }}" aria-selected="{{ k.on }}" style="background:{{ k.bg }};color:{{ k.fg }};border-color:{{ k.bd }}">{{ k.name }} <span class="cnt {{ k.cls }}" style="{{ k.cs }}">{{ k.count }}</span></button></sc-for>
+</div>
+<div class="lessons" role="list" aria-label="Lessons">
+<sc-for list="{{ lessons }}" as="l" hint-placeholder-count="4">
+<button class="les" role="listitem" onClick="{{ l.pick }}" aria-current="{{ l.on }}" style="background:{{ l.bg }};border-color:{{ l.bd }};opacity:{{ l.op }};outline:{{ l.ring }};outline-offset:2px">
+<span class="num" style="background:{{ l.nbg }};color:{{ l.nfg }};border-color:{{ l.nbd }}">{{ l.n }}</span>
+<span style="flex:1;min-width:0"><span style="display:block;font:700 19px 'Barlow Condensed',sans-serif">{{ l.name }}</span><span class="ldesc" style="display:block;font-size:13px;color:#a9bac9">{{ l.desc }}</span></span>
+<span class="stat" style="background:{{ l.sbg }};color:{{ l.sfg }}">{{ l.status }}</span>
+</button>
+</sc-for>
+</div>
+</section>
+
+<section class="pane" aria-label="Lesson setup" style="background:#111b25">
+<h3 class="lab">Aircraft</h3>
+<sc-if value="{{ manyAc }}" hint-placeholder-val="{{ true }}">
+<div class="seg"><sc-for list="{{ aircraft }}" as="a" hint-placeholder-count="2"><button onClick="{{ a.pick }}" aria-pressed="{{ a.on }}" style="background:{{ a.bg }};color:{{ a.fg }}">{{ a.name }}</button></sc-for></div>
+</sc-if>
+<sc-if value="{{ oneAc }}" hint-placeholder-val="{{ false }}"><h2 style="font-size:28px">{{ acName }}</h2></sc-if>
+<div class="desc" style="font-size:14px;color:#a9bac9">{{ acDesc }}</div>
+<button style="align-self:center;font-weight:600">Set up {{ acName }}</button>
+<div class="stage" role="img" aria-label="{{ acName }}, drag to rotate">
+<svg viewBox="0 0 200 120" preserveAspectRatio="xMidYMid meet" fill="none" stroke="#eef3f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<sc-if value="{{ isPlane }}" hint-placeholder-val="{{ true }}"><g transform="translate(100 62)"><path d="M-46 0Q0-9 46 0Q0 9-46 0Z" fill="#e9eef2" stroke="none"></path><path d="M-6-4L-18-36H-8L8-4Z M-6 4L-18 36H-8L8 4Z" fill="#cfd8de" stroke="none"></path><path d="M-46 0L-56-14L-50-14L-40-2Z" fill="#cfd8de" stroke="none"></path></g></sc-if>
+<sc-if value="{{ isHeli }}" hint-placeholder-val="{{ false }}"><g transform="translate(100 66)"><ellipse cx="0" cy="0" rx="22" ry="13" fill="#e5534b" stroke="none"></ellipse><path d="M20 -2H62" stroke="#e5534b" stroke-width="4"></path><path d="M-62-22H62" stroke-width="2"></path><path d="M0-22V-12"></path><path d="M-18 18H18"></path></g></sc-if>
+<sc-if value="{{ isDrone }}" hint-placeholder-val="{{ false }}"><g transform="translate(100 62)"><path d="M-30-24L30 24M30-24L-30 24" stroke-width="4"></path><circle cx="-30" cy="-24" r="12"></circle><circle cx="30" cy="-24" r="12"></circle><circle cx="-30" cy="24" r="12"></circle><circle cx="30" cy="24" r="12"></circle><rect x="-9" y="-6" width="18" height="12" rx="4" fill="#c58cff" stroke="none"></rect></g></sc-if>
+</svg>
+<span style="position:absolute;left:12px;top:10px;font-size:13px;color:#a9bac9;pointer-events:none">Drag to rotate</span>
+</div>
+<div class="map">
+<svg viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" fill="#8ec9f0"></rect><path d="M0 56H18V46H34V56H44V42H66V56H160V90H0Z" fill="#7d8894"></path><path d="M0 60H160V90H0Z" fill="#5f9a4a"></path><path d="M8 90L72 60H88L120 90Z" fill="#9ca6ad"></path></svg>
+<div style="flex:1;min-width:0;padding:6px 0"><h3 style="font-size:20px">Town airfield</h3></div>
+<sc-if value="{{ moreMaps }}" hint-placeholder-val="{{ false }}"><button style="margin-right:8px;font-weight:600">Change map</button></sc-if>
+</div>
+<sc-if value="{{ acro }}" hint-placeholder-val="{{ false }}"><div style="font-size:13px;line-height:1.4;color:#6fd0ff">This lesson flies without self-levelling. Set your controller's flight mode switch to Acro.</div></sc-if>
+</section>
+</div>
+
+<sc-if value="{{ nav }}" hint-placeholder-val="{{ false }}"><div class="hints" role="note"><sc-for list="{{ hints }}" as="h" hint-placeholder-count="5"><span><b>{{ h.k }}</b>{{ h.t }}</span></sc-for></div></sc-if>
+<div class="bar">
+<span role="status" style="flex:1;min-width:0;font-size:14px;color:#a9bac9">{{ summary }}</span>
+<button class="fly" disabled="{{ soon }}" style="padding:0 40px">{{ flyLabel }}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isPlay }}" hint-placeholder-val="{{ false }}">
+<div class="scene" aria-hidden="true"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"><rect width="160" height="90" fill="#8ec9f0"></rect><path d="M0 50H20V42H34V50H50V38H70V50H160V90H0Z" fill="#7d8894"></path><path d="M0 54H160V90H0Z" fill="#5f9a4a"></path><path d="M60 90L74 54H86L112 90Z" fill="#9ca6ad"></path><ellipse cx="80" cy="64" rx="9" ry="12" fill="none" stroke="#6fd0ff" stroke-width="1.4"></ellipse><path d="M70 74H90 M80 70V78" stroke="#eef3f7" stroke-width="1.6" stroke-linecap="round"></path></svg></div>
+<span class="osd osdl" aria-hidden="true">SPD 12 m/s<br>ALT 18 m</span><span class="osd osdr" aria-hidden="true">HDG 040</span>
+
+<sc-if value="{{ showHud }}" hint-placeholder-val="{{ true }}">
+<div class="hudw" style="{{ hudStyle }}"><aside class="hud" role="status" aria-live="polite" style="border-color:{{ hudBorder }}">
+<div class="htop"><span class="ls">{{ lessonName }}</span><span class="step">{{ stepText }}</span><span class="det" aria-label="Lesson time">{{ hudTime }}</span>
+<sc-if value="{{ showActs }}" hint-placeholder-val="{{ true }}"><div class="acts"><button aria-label="Restart step"><span class="wid">Restart step</span><span class="nar" aria-hidden="true">&#8635;</span></button><button aria-label="Skip step"><span class="wid">Skip</span><span class="nar" aria-hidden="true">&#8594;&#8677;</span></button></div></sc-if></div>
+<p class="prompt" style="color:{{ promptColor }}">{{ prompt }}<sc-if value="{{ countdown }}" hint-placeholder-val="{{ false }}"> <span style="margin-left:6px;color:#ffd6d6;font-variant-numeric:tabular-nums">{{ countdown }}</span></sc-if></p>
+<sc-if value="{{ cue }}" hint-placeholder-val="{{ true }}"><div class="cue" style="border:1px solid {{ cueBd }};background:{{ cueBg }};color:{{ cueFg }}">{{ cue }}</div></sc-if>
+<sc-if value="{{ hint }}" hint-placeholder-val="{{ false }}"><p class="hintl">{{ hint }}</p></sc-if>
+<sc-if value="{{ warn }}" hint-placeholder-val="{{ false }}"><p class="warn" role="alert">{{ warn }}</p></sc-if>
+<sc-if value="{{ showBar }}" hint-placeholder-val="{{ true }}"><div class="prog"><div class="pb"><span style="width:{{ pct }}"></span></div><span class="det">{{ detail }}</span></div></sc-if>
+</aside></div>
+<sc-if value="{{ showSticks }}" hint-placeholder-val="{{ true }}"><div class="sticks" aria-hidden="true"><sc-for list="{{ sticks }}" as="p" hint-placeholder-count="2"><div class="pad" style="border-color:{{ p.ring }}"><i style="left:50%;top:10%;bottom:10%;width:1px"></i><i style="top:50%;left:10%;right:10%;height:1px"></i><sc-if value="{{ p.hot }}" hint-placeholder-val="{{ false }}"><span class="arrow" style="left:{{ p.ax }};top:{{ p.ay }}">{{ p.arrow }}</span></sc-if><div class="knob" style="left:50%;top:{{ p.ky }}"></div></div></sc-for></div></sc-if>
+</sc-if>
+
+<sc-if value="{{ isSummary }}" hint-placeholder-val="{{ false }}">
+<div class="veil"><div class="card" role="dialog" aria-modal="true" aria-label="Lesson complete">
+<div class="badge" aria-hidden="true" style="background:{{ gradeColor }}">{{ badge }}</div>
+<h2 style="font-size:32px">{{ sumTitle }}</h2>
+<div style="font-weight:600">{{ sumLesson }}</div>
+<div style="display:flex;align-items:baseline;gap:10px"><span style="font:700 52px/1 'Barlow Condensed',sans-serif;color:{{ gradeColor }}">{{ grade }}%</span><span style="color:#a9bac9;font-size:14px">{{ gradeNote }}</span></div>
+<div class="gbar" role="img" aria-label="Score {{ grade }} of 100, pass mark 70"><span style="width:{{ grade }}%;background:{{ gradeColor }}"></span><i></i></div>
+<div class="nosmall" style="display:grid;gap:4px;width:100%;font-size:14px"><sc-for list="{{ parts }}" as="r" hint-placeholder-count="3"><div style="display:flex;justify-content:space-between;color:#c3d0db"><span>{{ r.name }}</span><span><b style="color:#eef3f7">{{ r.pts }}</b> of {{ r.max }}</span></div></sc-for></div>
+<div style="display:flex;gap:16px;color:#a9bac9;font-size:14px"><span>Time {{ timeText }}</span><span>2 attempts</span></div>
+<sc-if value="{{ hasAch }}" hint-placeholder-val="{{ true }}"><ul class="ach"><sc-for list="{{ achs }}" as="a" hint-placeholder-count="2"><li><span class="tag">Achievement unlocked</span><b>{{ a.name }}</b></li></sc-for></ul></sc-if>
+<div class="btns">
+<sc-if value="{{ hasNext }}" hint-placeholder-val="{{ true }}"><button class="primary" style="outline:3px solid #6fd0ff;outline-offset:2px">Next lesson<span class="nosmall" style="font-weight:400"> &middot; {{ nextName }}</span></button></sc-if>
+<button style="{{ replayStyle }}">Replay</button>
+<button style="{{ menuStyle }}">Lessons</button>
+</div>
+</div></div>
+</sc-if>
+</sc-if>
+
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["menu","hud","summary","xr"],"default":"menu"},"track":{"editor":"enum","options":["rcPlane","realPlane","rcHeli","realHeli","fpvDrone"],"default":"rcPlane"},"nav":{"editor":"boolean","default":false},"hs":{"editor":"enum","options":["running","good","warn","drift","failed","done"],"default":"running"},"input":{"editor":"enum","options":["radio","pad","touch","keyboard","stick","yoke","wheel"],"default":"radio"},"finish":{"editor":"enum","options":["lesson","track","fail"],"default":"lesson"},"$preview":{"width":1280,"height":720}}'>
+// lesson: id, name, description, steps, assist
+const TRACKS=[
+{id:'rcPlane',name:'RC planes',kind:'plane',maps:1,ac:[['Cadet 140','High-wing trainer. Stable and forgiving: the place to start.'],['Kestrel 160','[Kestrel 160 description]']],ls:[
+['rc-plane-controls','Controls & taxi','Learn the sticks and steer along the strip.',4,'trainer'],
+['rc-plane-takeoff','Takeoff & climb','Roll down the strip, lift off and hold a steady climb.',4,'trainer'],
+['rc-plane-turns','Level turns & orientation','Fly smooth turns and keep your bearings coming back.',3,'trainer'],
+['rc-plane-landing','Approach & landing','Line up with the strip, ease off throttle and touch down.',3,'trainer']]},
+{id:'realPlane',name:'Real planes',kind:'plane',maps:1,ac:[['Tourer','[Tourer description]']],ls:[
+['real-plane-cockpit','Cockpit & taxi','Read the instruments, manage throttle and steer with rudder.',3,'trainer'],
+['real-plane-takeoff','Takeoff & climb','Apply full power, rotate at speed and climb away cleanly.',3,'trainer'],
+['real-plane-circuit','Traffic pattern','Fly a rectangular circuit at steady height and airspeed.',3,'trainer'],
+['real-plane-landing','Approach, flaps & landing','Descend with flaps, flare gently and roll out on the runway.',3,'trainer']]},
+{id:'rcHeli',name:'RC helicopters',kind:'heli',maps:1,ac:[['450 Electric Sport','[Helicopter description]']],ls:[
+['rc-heli-hover','Tail-in hover','Lift off smoothly and hold a steady hover tail-in.',3,'trainer'],
+['rc-heli-orientation','Side-in & nose-in hover','Keep control from every angle around the pad.',4,'trainer'],
+['rc-heli-forward','Forward flight & circuits','Transition into forward flight and fly gentle ovals.',3,'trainer'],
+['rc-heli-landing','Precision landing','Set down softly on the target area.',3,'trainer']]},
+{id:'realHeli',name:'Real helicopters',kind:'heli',maps:1,soon:true,ac:[],ls:[
+['real-heli-hover','Hover & pedals','Balance collective, cyclic and anti-torque pedals in a hover.',3,'trainer'],
+['real-heli-transition','Takeoff & transition','Accelerate smoothly through translational lift into climb.',3,'trainer'],
+['real-heli-approach','Approach & touchdown','Slow from cruise to a hover and touch down cleanly.',3,'trainer']]},
+{id:'fpvDrone',name:'FPV drones',kind:'drone',maps:1,ac:[['Whoop 75','Tiny 1S brushless whoop in ducts, flown through its camera. Bounces off things.'],['Racer 5','Five-inch quadcopter for acro and racing.']],ls:[
+['fpv-drone-hover','Throttle & hover','Control hover height and get used to the FPV camera view.',3,'easy'],
+['fpv-drone-forward','Forward flight & turns','Coordinate roll and yaw through smooth turns.',3,'trainer'],
+['fpv-drone-acro','Acro basics','Fly without self-levelling and hold your attitude.',3,'acro'],
+['fpv-drone-landing','Controlled landing','Slow down, spot the ground and disarm cleanly.',3,'trainer']]}];
+// true = completed, number = best step reached, 0 = not started
+const GRADE={rcPlane:{0:[92,'1:24']},realPlane:{0:[88,'2:10'],1:[95,'3:02'],2:[100,'4:40'],3:[74,'3:31']}};
+const PROG={rcPlane:[true,2,'low',0],realPlane:[true,true,true,true],rcHeli:[0,0,0,0],realHeli:[0,0,0],fpvDrone:[0,0,0,0]};
+const first=id=>{const p=PROG[id];const i=p.findIndex(x=>x!==true);return i<0?0:i;};
+// stick mode 2: left = yaw (x), power (y); right = roll (x), pitch (y)
+const SIDE={yaw:[0,'x'],throttle:[0,'y'],roll:[1,'x'],pitch:[1,'y']};
+const HS={
+running:{ctl:'roll',dir:1,prompt:'Tilt the wings left or right — watch the wing flaps (ailerons).',hint:'Move the highlighted control left or right — one wing flap rises while the other drops.',pct:.35,detail:''},
+good:{ctl:'throttle',dir:1,prompt:'Add gentle power and steer through both gates on the strip.',good:true,pct:.55,detail:'Gates 1/2'},
+warn:{ctl:'throttle',dir:-1,prompt:'Add gentle power and steer through both gates on the strip.',warn:'Slow down — ease off the throttle',pct:.55,detail:'Gates 1/2'},
+drift:{ctl:'yaw',dir:1,prompt:'Add gentle power and steer through both gates on the strip.',warn:'Drifting left of the strip \u2014 steer right',pct:.4,detail:'Gates 1/2'},
+failed:{fail:'You rolled past the stop box.',count:3},
+done:{}};
+const ARROW={roll:['◄','►'],yaw:['◄','►'],throttle:['▼','▲'],pitch:['▲','▼']};
+function cue(input,ctl,dir){
+const a=ARROW[ctl][dir>0?1:0],stk=SIDE[ctl][0]?'Right stick':'Left stick';
+if(input==='touch')return 'Drag '+stk.toLowerCase()+' '+a;
+if(input==='keyboard')return 'Keys: '+({roll:['A','D'],throttle:['S','W'],yaw:['Q','E'],pitch:['↑','↓']}[ctl][dir>0?1:0])+' '+a;
+if(input==='stick')return {roll:'Tilt stick ',pitch:'Move stick ',yaw:'Twist stick ',throttle:'Throttle slider '}[ctl]+a;
+if(input==='yoke')return {roll:'Turn yoke ',pitch:'Yoke ',yaw:'Rudder pedals ',throttle:'Throttle lever '}[ctl]+a;
+if(input==='wheel')return {roll:'Turn wheel ',pitch:'Paddles ',yaw:'Clutch and brake ',throttle:'Gas pedal '}[ctl]+a;
+return stk+' '+a;
+}
+class Component extends DCLogic {
+state={track:null,les:null,ac:0,nav:false};
+componentDidMount(){
+this.kd=e=>{
+if((this.props.view||'menu')!=='menu')return;
+const k={ArrowDown:'d',ArrowUp:'u',ArrowLeft:'l',ArrowRight:'r',PageUp:'pu',PageDown:'pd'}[e.key];
+if(!k)return;e.preventDefault();
+const T=TRACKS.findIndex(x=>x.id===this.trackId()),tr=TRACKS[T],n=tr.ls.length;
+if(k==='d'||k==='u')this.setState({nav:true,les:Math.max(0,Math.min(n-1,this.les()+(k==='d'?1:-1)))});
+else if(k==='l'||k==='r')this.setState({nav:true,ac:Math.max(0,Math.min(Math.max(0,tr.ac.length-1),this.state.ac+(k==='r'?1:-1)))});
+else this.pickTrack(TRACKS[Math.max(0,Math.min(4,T+(k==='pd'?1:-1)))].id);
+};
+window.addEventListener('keydown',this.kd);
+}
+componentWillUnmount(){window.removeEventListener('keydown',this.kd);}
+trackId(){return this.state.track||this.props.track||'rcPlane';}
+les(){const s=this.state.les;return s===null?first(this.trackId()):s;}
+pickTrack(id){this.setState({track:id,les:first(id),ac:0});}
+renderVals(){
+const s=this.state,p=this.props,view=p.view||'menu',nav=s.nav||!!p.nav;
+const T=TRACKS.find(x=>x.id===this.trackId()),L=T.ls,li=this.les(),lesson=L[li],prog=PROG[T.id];
+const A=T.ac,ai=Math.min(s.ac,Math.max(0,A.length-1)),acName=A.length?A[ai][0]:'No aircraft yet',acDesc=A.length?A[ai][1]:'No aircraft available for this category yet.';
+const tracks=TRACKS.map(k=>{
+const pr=PROG[k.id],d=pr.filter(x=>x===true).length,on=k.id===T.id,full=d===k.ls.length&&!k.soon;
+return {name:k.name,on,pick:()=>this.pickTrack(k.id),bg:on?'#eef3f7':'#17222e',fg:on?'#0d141c':'#eef3f7',bd:on?'#eef3f7':'#2c3d4e',
+count:k.soon?'Soon':full?'✓':d+'/'+k.ls.length,cs:full?'background:#3ecf8e;color:#06130d':on?'background:#d5dde4;color:#0d141c':''};
+});
+const lessons=L.map((l,i)=>{
+const v=prog[i],done=v===true,low=v==='low',gr=(GRADE[T.id]||{})[i],part=typeof v==='number'&&v>0,on=i===li,soon=!!T.soon;
+return {name:l[1],desc:l[2],n:done?'✓':String(i+1),on,pick:()=>this.setState({les:i}),
+bg:on?'#1b2c3d':'#17222e',bd:on?'#ff8a3d':'#2c3d4e',op:soon?'.55':'1',ring:nav&&on?'3px solid #6fd0ff':'none',
+nbg:done?'#3ecf8e':'transparent',nfg:done?'#06130d':'#ff8a3d',nbd:part||low?'#ff8a3d':'transparent',
+status:soon?'Coming soon':done?'Completed'+(gr?' \u00B7 '+gr[0]+'% \u00B7 '+gr[1]:''):low?'Best 62% \u00B7 needs 70%':part?'Step '+v+' of '+l[3]:'',sbg:soon?'#243444':done?'#3ecf8e22':part||low?'#ff8a3d33':'transparent',sfg:soon?'#c3d0db':done?'#8be3a1':'#ffb178'};
+});
+const soon=!!T.soon||!A.length;
+const lname=lesson[1];
+const hintKeys=[['A','Fly'],['B','Back'],['X','Set up aircraft'],['LB RB','Category'],['▲▼','Lesson'],['◄►','Aircraft']];
+const out={
+isMenu:view==='menu',isPlay:view!=='menu',
+tracks,lessons,aircraft:A.map((a,i)=>({name:a[0],on:i===ai,pick:()=>this.setState({ac:i}),bg:i===ai?'#eef3f7':'#17222e',fg:i===ai?'#0d141c':'#eef3f7'})),
+manyAc:A.length>1,oneAc:A.length<=1,acName,acDesc,isPlane:T.kind==='plane',isHeli:T.kind==='heli',isDrone:T.kind==='drone',
+moreMaps:T.maps>1,acro:lesson[4]==='acro',nav,hints:hintKeys.map(h=>({k:h[0],t:h[1]})),
+summary:soon?T.name+' lessons are coming soon':lname+' · '+acName+' at Town airfield',soon,flyLabel:soon?'Coming soon':'Fly'};
+// play views
+const h=HS[p.hs||'running'],input=p.input||'radio',vw=view==='xr';
+const ctl=h.ctl,sdef=ctl?SIDE[ctl]:null;
+const phase=p.hs||'running';
+const run=phase!=='failed'&&phase!=='done';
+const cueTxt=run?(h.good?'Good speed — hold steady':cue(input,ctl,h.dir)):'';
+const onScreen=['touch','radio','pad'].includes(input)&&!vw;
+Object.assign(out,{
+showHud:view==='hud'||vw,hudStyle:vw?'position:static;transform:none;width:100%':'',
+hudBorder:phase==='failed'?'#ff5c5c':phase==='done'?'#5ee07e':'#2e4256',
+hudTime:phase==='done'?'1:12':'0:42',lessonName:'Controls & taxi',stepText:'Step '+(phase==='done'?3:2)+' of 4',showActs:!vw,
+prompt:phase==='failed'?h.fail:phase==='done'?'Step complete':h.prompt,promptColor:phase==='failed'?'#ff8080':phase==='done'?'#7ef09a':'#eef3f7',
+countdown:phase==='failed'?'Restarting step in '+h.count+'…':'',
+cue:cueTxt,cueBd:h.good?'#5ee07e88':'#ff9a2e88',cueBg:h.good?'#5ee07e22':'#ff9a2e22',cueFg:h.good?'#8beea4':'#ffc580',
+hint:run&&h.hint?h.hint:'',warn:run&&h.warn?h.warn:'',showBar:run,pct:Math.round((h.pct||0)*100)+'%',detail:h.detail||'',
+showSticks:view==='hud'&&onScreen,
+sticks:[0,1].map(side=>{
+const hot=run&&ctl&&sdef[0]===side,hor=hot&&sdef[1]==='x',d=h.dir||1,a=ARROW[ctl||'roll'];
+return {hot,ring:hot?'#ffb178':'rgba(238,243,247,.45)',arrow:hor?a[d>0?1:0]:a[d>0?1:0],
+ax:hor?(d>0?'88%':'12%'):'50%',ay:hot&&!hor?(a===ARROW.throttle?(d>0?'12%':'88%'):'50%'):'50%',ky:(side===0?'100%':'50%')};
+}),
+isSummary:view==='summary',sumLesson:'Controls & taxi',hasNext:p.finish!=='track'&&p.finish!=='fail',nextName:'Takeoff & climb',
+badge:p.finish==='fail'?'!':'\u2713',sumTitle:p.finish==='fail'?'Not quite yet':'Lesson complete',
+grade:p.finish==='fail'?62:p.finish==='track'?100:86,gradeColor:p.finish==='fail'?'#ff8a3d':'#3ecf8e',
+gradeNote:p.finish==='fail'?'You need 70% to complete this lesson.':'Pass mark 70%',timeText:p.finish==='fail'?'1:41':'1:12',
+parts:p.finish==='fail'?[{name:'Boxes and gates',pts:'18',max:'30'},{name:'Rings',pts:'24',max:'40'},{name:'Final box',pts:'20',max:'30'}]:[{name:'Boxes and gates',pts:'27',max:'30'},{name:'Rings',pts:'33',max:'40'},{name:'Final box',pts:'26',max:'30'}],
+replayCls:p.finish==='fail'||p.finish==='track'?'primary':'',replayStyle:p.finish==='fail'||p.finish==='track'?'background:#ff8a3d;border-color:#ff8a3d;color:#1a0d02;font-weight:700;outline:3px solid #6fd0ff;outline-offset:2px':'',menuStyle:'',
+hasAch:p.finish!=='fail',
+achs:p.finish==='track'?[{name:'Takeoff & climb'},{name:'Track completed: RC planes'}]:[{name:'Controls & taxi'}]
+});
+return out;
+}
+}
+</script>
+</body>
+</html>

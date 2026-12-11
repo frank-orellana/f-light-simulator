@@ -52,6 +52,42 @@ design viewer to run.
   already connected, skip "Press any button".
 - Exit asks to save or discard once the four stick steps are done; before that it just leaves.
 
+### Training (page "Training", `source/Training.dc.html` and `Training*.dc.html` views)
+- Menu follows Main: lessons left, setup right on landscape; stacked with Fly pinned on
+  portrait. Five category tabs with done/total, or a tick when complete, or Soon.
+- Lesson rows show completed, in progress (Step 2 of 4, from `bestStep`) or Coming soon.
+  The first unfinished lesson is selected when a category opens.
+- No assist selector: each lesson owns its assist level. Only Acro Basics shows a note,
+  to set the flight mode switch to Acro.
+- Aircraft picker only when the category has more than one aircraft. Change map only
+  appears when a lesson allows more than one map (all lessons use Town airfield today).
+- Sign in to sync is a quiet header button and never blocks play.
+- Controller only: arrow or D-pad moves lessons and aircraft, LB/RB switch category,
+  a button hint strip names every action. Keyboard arrows and PageUp/PageDown work in
+  the interactive board.
+- HUD card follows `TrainingHud.vue`: lesson, step pill, prompt, input cue, hint,
+  warning, progress. States: running, good speed, warning, failed with countdown, step
+  complete. Cue text follows the input device and stick mode. On-screen sticks show
+  only for touch, radio and gamepad, with the asked-for stick highlighted.
+- The HUD stays at the top centre; the OSD moves above the sticks on narrow portrait.
+- A lesson is graded as a whole. 70% or more completes it. Example weights: boxes and
+  gates 30, rings 40, final box 30 (placeholders; the developer sets them). The HUD
+  shows no live score, only the lesson time.
+- Completion card shows grade, pass mark, the three parts, time and attempts. Under 70%
+  it says "Not quite yet", gives no achievements, and focuses Replay. The track-complete
+  variant drops Next lesson and focuses Replay.
+- Lesson rows show the best grade and time once completed ("Completed, 92%, 1:24"), or
+  "Best 62%, needs 70%" when attempted but not passed. A leaderboard can reuse grade
+  and time later; no screen is designed for it yet.
+- Steering aid: like "Slow down" for power, a drift warning names the side and the fix
+  ("Drifting left of the strip, steer right"), with the cue on the stick to move.
+- VR board: the same HUD data drawn on an in-world board, no Restart or Skip buttons.
+- Placeholders: aircraft previews are simple drawings, the OSD and scene are stand-ins,
+  and aircraft descriptions in brackets are not written yet.
+- Gaps for code: wheel and pedals have no input cue strings; some step prompts are over
+  the 65-character limit in `TRAINING.md`; "Next lesson" shows the next lesson's name,
+  which the summary does not have today.
+
 ## Open items
 - Airplane and helicopter names and specs are placeholders.
 - Recommended-radios and controller-setup links are placeholders.
