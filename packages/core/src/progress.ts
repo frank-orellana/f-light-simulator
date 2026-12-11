@@ -14,6 +14,10 @@ export interface TutorialProgress {
   bestStep?: number;
   /** Aircraft id used when completing the lesson. */
   aircraft?: string;
+  /** Highest percentage score achieved (0..100). */
+  bestScore?: number;
+  /** Fastest passing completion time in seconds (for personal bests & future leaderboards). */
+  bestTime?: number;
 }
 
 export interface AchievementRecord {
@@ -32,6 +36,7 @@ export const emptyProgress = (): Progress => ({ tutorials: {}, achievements: {} 
 
 const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
 const isStep = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+const isScore = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
 
 /** Validates and cleans stored progress from a profile; corrupt entries are dropped safely. */
 export function normalizeProgress(saved: unknown): Progress {
@@ -46,6 +51,8 @@ export function normalizeProgress(saved: unknown): Progress {
       if (isTime(t.completedAt)) clean.completedAt = t.completedAt;
       if (isStep(t.bestStep)) clean.bestStep = t.bestStep;
       if (typeof t.aircraft === 'string' && t.aircraft) clean.aircraft = t.aircraft;
+      if (isScore(t.bestScore)) clean.bestScore = Math.round(t.bestScore);
+      if (isTime(t.bestTime)) clean.bestTime = t.bestTime;
       if (clean.completedAt !== undefined || clean.bestStep !== undefined) tutorials[id] = clean;
     }
   }
@@ -108,16 +115,20 @@ export interface TutorialCompletionResult {
 export function recordTutorialCompletion(
   progress: Progress,
   tutorialId: string,
-  options: { aircraft?: string; now?: number } = {},
+  options: { aircraft?: string; score?: number; elapsed?: number; now?: number } = {},
 ): TutorialCompletionResult {
   const tutorial = findTutorial(tutorialId);
   if (!tutorial) return { progress, unlocked: [] };
   const now = options.now ?? Date.now();
   const prev = progress.tutorials[tutorialId];
+  const bestScore = isScore(options.score) ? highest(prev?.bestScore, Math.round(options.score)) : prev?.bestScore;
+  const bestTime = isTime(options.elapsed) ? earliest(prev?.bestTime, options.elapsed) : prev?.bestTime;
   const nextTutorial: TutorialProgress = {
     ...prev,
     completedAt: prev?.completedAt ?? now,
     ...(options.aircraft ? { aircraft: options.aircraft } : {}),
+    ...(bestScore !== undefined ? { bestScore } : {}),
+    ...(bestTime !== undefined ? { bestTime } : {}),
   };
   const tutorials = { ...progress.tutorials, [tutorialId]: nextTutorial };
   const achievements = { ...progress.achievements };
@@ -188,10 +199,14 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     }
     const completedAt = earliest(cur.completedAt, entry.completedAt);
     const bestStep = highest(cur.bestStep, entry.bestStep);
+    const bestScore = highest(cur.bestScore, entry.bestScore);
+    const bestTime = earliest(cur.bestTime, entry.bestTime);
     const aircraft = cur.aircraft ?? entry.aircraft;
     tutorials[id] = {
       ...(completedAt !== undefined ? { completedAt } : {}),
       ...(bestStep !== undefined ? { bestStep } : {}),
+      ...(bestScore !== undefined ? { bestScore } : {}),
+      ...(bestTime !== undefined ? { bestTime } : {}),
       ...(aircraft ? { aircraft } : {}),
     };
   }

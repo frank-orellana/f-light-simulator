@@ -123,6 +123,30 @@ test('merging progress keeps the earliest completions/unlocks, highest steps, an
   assert.equal(merged.achievements.tutorial_fpv_drone_hover?.unlockedAt, 1500);
 });
 
+test('tutorial completions persist highest bestScore and fastest bestTime across replays and merges', () => {
+  let progress = emptyProgress();
+  progress = recordTutorialCompletion(progress, 'rc-plane-controls', {
+    aircraft: 'cadet', score: 82, elapsed: 45.2, now: 1000,
+  }).progress;
+  assert.equal(progress.tutorials['rc-plane-controls']?.bestScore, 82);
+  assert.equal(progress.tutorials['rc-plane-controls']?.bestTime, 45.2);
+
+  // Better score + slower time keeps highest score and fastest time.
+  progress = recordTutorialCompletion(progress, 'rc-plane-controls', {
+    aircraft: 'cadet', score: 96, elapsed: 51.0, now: 2000,
+  }).progress;
+  assert.equal(progress.tutorials['rc-plane-controls']?.bestScore, 96);
+  assert.equal(progress.tutorials['rc-plane-controls']?.bestTime, 45.2);
+
+  // Merge with a faster run from another device keeps both bests.
+  const remote = normalizeProgress({
+    tutorials: { 'rc-plane-controls': { completedAt: 1500, bestScore: 88, bestTime: 38.4 } },
+  });
+  const merged = mergeProgress(progress, remote);
+  assert.equal(merged.tutorials['rc-plane-controls']?.bestScore, 96);
+  assert.equal(merged.tutorials['rc-plane-controls']?.bestTime, 38.4);
+});
+
 test('syncAchievements pushes unsynced unlocks, pulls remote unlocks, reports track progress, and retries failures', async () => {
   let progress = recordTutorialCompletion(emptyProgress(), 'rc-plane-controls', { now: 1000 }).progress;
   progress = recordTutorialCompletion(progress, 'rc-plane-takeoff', { now: 1100 }).progress;
