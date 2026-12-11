@@ -330,7 +330,9 @@ export function createTrainingVisuals(
       if (m.kind === 'gate' && gi < GATE_POOL) {
         const g = gates[gi++];
         const r = m.radius ?? 5;
-        const pulse = m.state === 'active' ? 1 + 0.03 * Math.sin(time * 4.5) : 1;
+        const pulse = m.state === 'active'
+          ? 1 + 0.03 * Math.sin(time * 4.5)
+          : m.state === 'passed' ? 1.1 : 1;
         g.node.position.set(m.position[0], m.position[1], m.position[2]);
         g.node.rotation.set(m.pitch ?? 0, m.heading ?? 0, 0);
         g.node.scaling.set(r * pulse, r * pulse, r * pulse);
@@ -387,9 +389,11 @@ export function createTrainingVisuals(
         for (let k = 0; k < m.points.length - 1 && pi < PATH_POOL; k++) {
           const a = m.points[k], b = m.points[k + 1];
           const mesh = pathNodes[pi++];
+          const hit = m.pointsPassed?.[k] === true;
           mesh.position.set((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5 + 0.1, (a[2] + b[2]) * 0.5);
           mesh.rotation.set(0, Math.atan2(b[0] - a[0], b[2] - a[2]), 0);
-          const wave = 0.85 + 0.25 * Math.sin(time * 4 - k * 0.8);
+          mesh.material = hit ? passedMat : pathMat;
+          const wave = hit ? 1.15 : 0.85 + 0.25 * Math.sin(time * 4 - k * 0.8);
           mesh.scaling.set(wave, 1, wave);
           mesh.setEnabled(true);
         }
