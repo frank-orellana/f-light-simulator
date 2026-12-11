@@ -53,8 +53,8 @@ const SCENERY: Record<SceneryDetail, { trees: number; reach: number; treeReach: 
 };
 /** Trees fade out from this share of their reach. */
 const FADE = 0.85;
-/** Trunks show this far at most, m: farther, one is a pixel or two under its crown. */
-const TRUNKS = 400;
+/** Trunks show this far at most, m: farther, one is under a pixel wide even at 1080p. */
+const TRUNKS = 800;
 
 /** Copies of mesh at each transform, drawn in one call. */
 function instances(mesh: Mesh, transforms: Matrix[]) {
