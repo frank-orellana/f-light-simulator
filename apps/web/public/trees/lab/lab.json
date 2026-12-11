@@ -1,0 +1,29 @@
+{
+  "models": [
+    {
+      "id": "cards_ao",
+      "triangles": 1364,
+      "cutOut": true
+    },
+    {
+      "id": "space_colonization",
+      "triangles": 5470,
+      "cutOut": true
+    },
+    {
+      "id": "weber_penn",
+      "triangles": 3876,
+      "cutOut": true
+    },
+    {
+      "id": "l_system",
+      "triangles": 5064,
+      "cutOut": true
+    },
+    {
+      "id": "clumps",
+      "triangles": 2484,
+      "cutOut": false
+    }
+  ]
+}
