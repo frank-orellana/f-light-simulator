@@ -110,7 +110,10 @@ const failText = computed(() => {
     </div>
 
     <p v-if="snapshot.phase === 'step_complete'" class="prompt done">{{ t.training.stepComplete }}</p>
-    <p v-else-if="snapshot.phase === 'failed'" class="prompt fail">{{ failText }}</p>
+    <p v-else-if="snapshot.phase === 'failed'" class="prompt fail" role="alert">
+      {{ failText }}
+      <span v-if="snapshot.failResetIn > 0" class="countdown">{{ t.training.restartingIn(snapshot.failResetIn) }}</span>
+    </p>
     <p v-else class="prompt">{{ stepCopy?.prompt ?? snapshot.promptKey }}</p>
 
     <div v-if="inputCue" class="cue-pill">{{ inputCue }}</div>
@@ -183,6 +186,11 @@ const failText = computed(() => {
 }
 .prompt.done { color: #7ef09a; }
 .prompt.fail { color: #ff8080; }
+.prompt .countdown {
+  margin-left: 6px;
+  color: #ffd6d6;
+  font-variant-numeric: tabular-nums;
+}
 .cue-pill {
   display: inline-block;
   margin-top: 6px;

@@ -441,9 +441,10 @@ function frame(elapsed: number) {
   lastFastSwitch = fastSwitch;
   // A long frame (a hitch, a hidden tab) is cut short, then sped up (MAX_ADVANCE).
   const stepDt = Math.min(elapsed, 0.1) * speed.value;
-  session.update(stepDt, controls, running);
+  const flightControls = trainingRunner && running ? trainingRunner.filterControls(controls) : controls;
+  session.update(stepDt, flightControls, running);
   if (trainingRunner && running) {
-    const snap = trainingRunner.update(stepDt, session.aircraft.state, controls, session.aircraft.assist);
+    const snap = trainingRunner.update(stepDt, session.aircraft.state, flightControls, session.aircraft.assist);
     trainingSnapshot.value = snap;
     renderer?.setTraining(snap.markers, snap.partCallout);
   }
@@ -677,6 +678,7 @@ onErrorCaptured((_err, instance) => {
 
   <Osd
     v-if="flying || editingLayout" :osd="profile.osd" :editing="editingLayout" :view="view"
+    :hide-crash="!!trainingSnapshot"
     @move="moveOsdItem" @reset="resetOsdLayout" @done="finishLayout"
   >
     <!-- See the layout over every camera view. -->

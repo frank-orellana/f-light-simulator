@@ -18,7 +18,7 @@ import type { View } from '../../render/scene';
  * editing: elements can be dragged; each drop emits move for the current window shape.
  * view: the camera view, for elements shown only in some views.
  */
-const props = defineProps<{ osd: OsdSettings; editing: boolean; view: View }>();
+const props = defineProps<{ osd: OsdSettings; editing: boolean; view: View; hideCrash?: boolean }>();
 const emit = defineEmits<{
   move: [orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement];
   reset: [orientation: Orientation];
@@ -105,7 +105,7 @@ function drop() {
         <component :is="ELEMENTS[item]" :osd="osd" />
       </div>
     </template>
-    <div v-if="status.crashed && !editing" class="crash" role="alert">{{ t.crashed(status.resetIn) }}</div>
+    <div v-if="status.crashed && !editing && !hideCrash" class="crash" role="alert">{{ t.crashed(status.resetIn) }}</div>
     <div v-else-if="status.returnIn && !editing" class="crash outside" role="alert">{{ t.returnToField(status.returnIn) }}</div>
     <div v-if="status.stall && !editing" class="stall" role="alert">{{ t.stall }}</div>
     <div v-else-if="status.rotorWarning && !editing" class="stall" role="alert">{{ t.rotorWarnings[status.rotorWarning] }}</div>
