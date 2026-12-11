@@ -328,6 +328,85 @@ export const en = {
     'fpv-drone-acro': { name: 'Acro basics', description: 'Fly without self-levelling and hold your attitude.' },
     'fpv-drone-landing': { name: 'Controlled landing', description: 'Slow down, spot the ground and disarm cleanly.' },
   },
+  training: {
+    stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
+    stepComplete: 'Step complete',
+    lessonComplete: 'Lesson complete',
+    retryStep: 'Restart step',
+    skipStep: 'Skip',
+    replay: 'Replay',
+    nextLesson: 'Next lesson',
+    backToMenu: 'Lessons',
+    elapsed: (seconds: string) => `Time ${seconds} s`,
+    attempts: (n: number) => (n === 1 ? '1 attempt' : `${n} attempts`),
+    gatesProgress: (done: number, total: number) => `Gates ${done}/${total}`,
+    holdRemaining: (seconds: string) => `Hold ${seconds} s`,
+    achievementUnlocked: 'Achievement unlocked',
+    trackUnlocked: (track: string) => `Track completed: ${track}`,
+    warnings: {
+      assistMismatch: 'Switch back to the lesson’s assist level',
+      lowRpm: 'Low rotor RPM',
+      vortexRing: 'Vortex ring: move forward gently',
+      lowG: 'Low G: ease cyclic smoothly',
+      stall: 'Stall warning: lower the nose or add power',
+    },
+    fails: {
+      crashed: 'Crashed — resetting to the checkpoint…',
+      outOfArea: 'Too far from the lesson area — resetting…',
+      leftGround: 'Stay on the ground — resetting…',
+      touchedGround: 'Stay airborne — resetting…',
+    },
+    steps: {
+      'rcPlaneControls.checkSticks': {
+        prompt: 'Move aileron, elevator and rudder to check the controls.',
+        hint: 'Deflect roll, pitch and yaw one by one while watching the model.',
+      },
+      'rcPlaneControls.taxiGates': {
+        prompt: 'Add gentle throttle and steer through both strip gates.',
+        hint: 'Use rudder to keep on the blue line; stay slow enough to stay on the ground.',
+      },
+      'rcPlaneControls.stopInBox': {
+        prompt: 'Cut throttle and roll to a stop inside the marked zone.',
+        hint: 'Bring throttle all the way down early so the plane slows inside the box.',
+      },
+      'rcPlaneTakeoff.rollOut': {
+        prompt: 'Add steady throttle and roll straight through the runway gate.',
+        hint: 'Use small rudder inputs to hold the centerline as speed builds.',
+      },
+      'rcPlaneTakeoff.liftoff': {
+        prompt: 'Pull gently back on the elevator to lift off cleanly.',
+        hint: 'Keep power up and pull back smoothly — avoid yanking the nose too high.',
+      },
+      'rcPlaneTakeoff.climbGates': {
+        prompt: 'Hold a steady climb through both sky gates.',
+        hint: 'Keep ~75% throttle and gentle back pressure toward the orange ring.',
+      },
+      'rcPlaneTakeoff.levelOut': {
+        prompt: 'Level out between 20 m and 50 m and hold steady for 3 s.',
+        hint: 'Ease throttle back to ~55% and centre the pitch stick.',
+      },
+      'rcPlaneTurns.turnAway': {
+        prompt: 'Bank gently left through the first two outbound gates.',
+        hint: 'Use small roll inputs and a touch of back elevator to hold height in the turn.',
+      },
+      'rcPlaneTurns.flyBack': {
+        prompt: 'Turn back toward yourself through the return gates.',
+        hint: 'Flying toward yourself reverses left and right — nudge toward the lower wing to level.',
+      },
+      'rcPlaneTurns.completeOval': {
+        prompt: 'Finish the turn through the final gate over the strip.',
+        hint: 'Roll smoothly onto runway heading and aim for the orange ring.',
+      },
+      'rcPlaneLanding.approachGates': {
+        prompt: 'Ease off throttle and descend through both approach gates.',
+        hint: 'Use throttle for height and gentle pitch for speed along the blue glidepath.',
+      },
+      'rcPlaneLanding.touchdown': {
+        prompt: 'Cut throttle, flare gently and roll to a stop on the strip.',
+        hint: 'Pull a little back elevator just above the asphalt to touch down softly.',
+      },
+    },
+  },
   controls: { throttle: 'Throttle', yaw: 'Rudder', pitch: 'Elevator', roll: 'Aileron' },
   prompts: {
     throttle: 'Push THROTTLE to full and hold, then press Next.',

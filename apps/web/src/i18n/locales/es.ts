@@ -329,6 +329,85 @@ export const es: Messages = {
     'fpv-drone-acro': { name: 'Bases de Acro', description: 'Vuela sin autonivelado y mantén tu actitud.' },
     'fpv-drone-landing': { name: 'Aterrizaje controlado', description: 'Frena, localiza el suelo y aterriza sin golpes.' },
   },
+  training: {
+    stepOf: (n: number, total: number) => `Paso ${n} de ${total}`,
+    stepComplete: 'Paso completado',
+    lessonComplete: 'Lección completada',
+    retryStep: 'Reiniciar paso',
+    skipStep: 'Saltar',
+    replay: 'Repetir',
+    nextLesson: 'Siguiente lección',
+    backToMenu: 'Lecciones',
+    elapsed: (seconds: string) => `Tiempo ${seconds} s`,
+    attempts: (n: number) => (n === 1 ? '1 intento' : `${n} intentos`),
+    gatesProgress: (done: number, total: number) => `Puertas ${done}/${total}`,
+    holdRemaining: (seconds: string) => `Mantén ${seconds} s`,
+    achievementUnlocked: 'Logro desbloqueado',
+    trackUnlocked: (track: string) => `Categoría completada: ${track}`,
+    warnings: {
+      assistMismatch: 'Vuelve al nivel de asistencia de la lección',
+      lowRpm: 'RPM de rotor bajas',
+      vortexRing: 'Anillo de vórtice: avanza suavemente',
+      lowG: 'Bajo G: suaviza el cíclico',
+      stall: 'Aviso de pérdida: baja el morro o añade potencia',
+    },
+    fails: {
+      crashed: 'Choque — volviendo al punto de control…',
+      outOfArea: 'Demasiado lejos de la zona — reiniciando…',
+      leftGround: 'Mantente en el suelo — reiniciando…',
+      touchedGround: 'Mantente en el aire — reiniciando…',
+    },
+    steps: {
+      'rcPlaneControls.checkSticks': {
+        prompt: 'Mueve alerón, elevador y timón para comprobar los mandos.',
+        hint: 'Mueve alabeo, cabeceo y guiñada uno por uno observando el avión.',
+      },
+      'rcPlaneControls.taxiGates': {
+        prompt: 'Da un poco de gas y rueda por las dos puertas de la pista.',
+        hint: 'Usa el timón para seguir la línea azul; mantén poca velocidad en tierra.',
+      },
+      'rcPlaneControls.stopInBox': {
+        prompt: 'Corta gas y detente dentro de la zona marcada.',
+        hint: 'Reduce el acelerador al mínimo con antelación para frenar dentro del recuadro.',
+      },
+      'rcPlaneTakeoff.rollOut': {
+        prompt: 'Acelera de forma constante y rueda recto por la puerta de pista.',
+        hint: 'Haz pequeñas correcciones de timón para mantener el eje al ganar velocidad.',
+      },
+      'rcPlaneTakeoff.liftoff': {
+        prompt: 'Tira suavemente del elevador para despegar limpio.',
+        hint: 'Mantén potencia y tira suave — evita levantar demasiado el morro.',
+      },
+      'rcPlaneTakeoff.climbGates': {
+        prompt: 'Mantén un ascenso estable por las dos puertas aéreas.',
+        hint: 'Usa ~75 % de gas y un toque de elevador hacia el aro naranja.',
+      },
+      'rcPlaneTakeoff.levelOut': {
+        prompt: 'Nivela entre 20 m y 50 m y mantente estable 3 s.',
+        hint: 'Baja el acelerador a ~55 % y centra el mando de cabeceo.',
+      },
+      'rcPlaneTurns.turnAway': {
+        prompt: 'Alabea suave a la izquierda por las dos primeras puertas.',
+        hint: 'Usa giros suaves y un poco de elevador atrás para mantener la altura.',
+      },
+      'rcPlaneTurns.flyBack': {
+        prompt: 'Gira de vuelta hacia ti pasando por las puertas de regreso.',
+        hint: 'Al volar hacia ti se invierten izquierda y derecha — corrige hacia el ala más baja.',
+      },
+      'rcPlaneTurns.completeOval': {
+        prompt: 'Completa el giro por la puerta final sobre la pista.',
+        hint: 'Nivela en rumbo de pista apuntando al aro naranja.',
+      },
+      'rcPlaneLanding.approachGates': {
+        prompt: 'Reduce gas y desciende por las dos puertas de aproximación.',
+        hint: 'Controla la altura con el gas y la velocidad con el cabeceo por la senda azul.',
+      },
+      'rcPlaneLanding.touchdown': {
+        prompt: 'Corta gas, recoge suave y detente sobre la pista.',
+        hint: 'Tira ligeramente del elevador justo sobre el asfalto para posar suave.',
+      },
+    },
+  },
   controls: { throttle: 'Acelerador', yaw: 'Timón', pitch: 'Elevador', roll: 'Alerón' },
   prompts: {
     throttle: 'Lleva el ACELERADOR al máximo, mantenlo y pulsa Siguiente.',

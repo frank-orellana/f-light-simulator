@@ -13,7 +13,12 @@ import { FlightSession } from '@f-light/core/session';
 import { stallWarning } from '@f-light/core/flightModel';
 import { DEFAULT_ASSIST, isAssistLevel } from '@f-light/core/assist';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
+import type { AchievementSpec } from '@f-light/core/achievements';
 import { syncAchievements } from '@f-light/core/gameAccount';
+import { findLesson, nextLessonInTrack } from '@f-light/core/lessons';
+import { recordTutorialCompletion, recordTutorialStep } from '@f-light/core/progress';
+import { TrainingRunner, type ResolvedSpawn, type TrainingSnapshot } from '@f-light/core/training';
+import { findTutorial } from '@f-light/core/tutorials';
 import { applySetup, withSetup, type AircraftSetup } from '@f-light/core/setup';
 import {
   FOV_RANGE, lowerPreset, presetOf, withPreset, type GraphicsSettings, type Orientation, type OsdPlacement,
@@ -44,6 +49,8 @@ import { controls, radioScreen, raw, status } from './ui/live';
 import { keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
+import TrainingHud from './ui/TrainingHud.vue';
+import TrainingSummary from './ui/TrainingSummary.vue';
 import { savedControllerLabel } from './ui/controllerName';
 import { canFullscreen, fullscreen, toggleFullscreen } from './ui/fullscreen';
 
@@ -101,7 +108,100 @@ const inputs = createInputs([keyboard, touch.source, padSource]);
 
 const save = () => void store.save(profile.value);
 
-const reset = () => session.reset();
+let trainingRunner: TrainingRunner | null = null;
+const trainingSnapshot = ref<TrainingSnapshot | null>(null);
+const trainingUnlocked = ref<AchievementSpec[]>([]);
+const trainingComplete = computed(() => trainingSnapshot.value?.phase === 'lesson_complete');
+
+function applySpawn(spawn: ResolvedSpawn) {
+  session.resetTo(spawn.at, spawn.heading, spawn.options);
+  renderer?.setPilot(spawn.pilot ?? session.map.pilot);
+}
+
+function stopTraining() {
+  trainingRunner = null;
+  trainingSnapshot.value = null;
+  trainingUnlocked.value = [];
+  renderer?.setTraining([]);
+  renderer?.setPilot(session.map.pilot);
+}
+
+function startTraining(choice: FlightChoice): boolean {
+  const lesson = choice.mode === 'training' ? findLesson(choice.tutorial) : undefined;
+  if (!lesson) {
+    stopTraining();
+    return false;
+  }
+  const runner = new TrainingRunner(
+    lesson,
+    session.map,
+    (x, z) => session.sim.world.heightAt(x, z),
+    nextLessonInTrack(lesson.id),
+  );
+  trainingUnlocked.value = [];
+  runner.on((e) => {
+    if (e.type === 'spawn_requested') {
+      applySpawn(e.spawn);
+    } else if (e.type === 'step_completed') {
+      profile.value.progress = recordTutorialStep(profile.value.progress, lesson.id, e.stepIndex + 1);
+      save();
+    } else if (e.type === 'lesson_completed') {
+      const res = recordTutorialCompletion(profile.value.progress, lesson.id, { aircraft: choice.aircraft });
+      profile.value.progress = res.progress;
+      trainingUnlocked.value = res.unlocked;
+      save();
+      void syncAchievements(profile.value.progress, localGameAccount).then(({ progress, pushed, pulled }) => {
+        if (pushed.length || pulled.length) {
+          profile.value.progress = progress;
+          save();
+        }
+      });
+    }
+  });
+  trainingRunner = runner;
+  runner.start();
+  trainingSnapshot.value = runner.snapshot();
+  renderer?.setTraining(trainingSnapshot.value.markers);
+  view.value = lesson.recommendedView;
+  return true;
+}
+
+function replayLesson() {
+  if (!trainingRunner) return;
+  trainingUnlocked.value = [];
+  trainingRunner.start();
+  trainingSnapshot.value = trainingRunner.snapshot();
+  renderer?.setTraining(trainingSnapshot.value.markers);
+}
+
+function retryTrainingStep() {
+  if (!trainingRunner) return;
+  trainingRunner.restartStep();
+  trainingSnapshot.value = trainingRunner.snapshot();
+  renderer?.setTraining(trainingSnapshot.value.markers);
+}
+
+function skipTrainingStep() {
+  if (!trainingRunner) return;
+  trainingRunner.skipStep();
+  trainingSnapshot.value = trainingRunner.snapshot();
+  renderer?.setTraining(trainingSnapshot.value.markers);
+}
+
+function startNextLesson(tutorialId: string) {
+  const spec = findTutorial(tutorialId);
+  void fly({
+    ...profile.value.flight,
+    mode: 'training',
+    tutorial: tutorialId,
+    assist: spec?.assist ?? profile.value.flight.assist,
+  });
+}
+
+const reset = () => {
+  if (trainingRunner && !trainingComplete.value) trainingRunner.restartStep();
+  else session.reset();
+};
 /** Reload bypassing the cache: Firefox honours the non-standard flag, others ignore it. */
 const reloadPage = () => (location as Location & { reload(force?: boolean): void }).reload(true);
 
@@ -223,7 +323,7 @@ async function fly(choice: FlightChoice) {
   save();
   await useMap(choice.map);
   useAircraft(choice.aircraft);
-  view.value = look?.startView ?? 'ground';
+  if (!startTraining(choice)) view.value = look?.startView ?? 'ground';
   flying.value = true;
   hasFlown.value = true;
   track({
@@ -317,8 +417,8 @@ function frame(elapsed: number) {
   const input = inputs.read(Math.min(elapsed, 0.1));
   // aux: undefined first, so aux controls no longer given (controller unplugged) are cleared.
   Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
-  // Paused while a menu covers the screen.
-  const running = flying.value && !settingsOpen.value && !editingLayout.value && !setupFor.value;
+  // Paused while a menu or completion overlay covers the screen.
+  const running = flying.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value;
   // Reset and view buttons or switches: once per move to on, never while a menu is open
   // (assigning them).
   const resetSwitch = running ? input.aux?.reset : undefined;
@@ -331,7 +431,13 @@ function frame(elapsed: number) {
   if (fastSwitch === 1 && lastFastSwitch === 0) nextSpeed();
   lastFastSwitch = fastSwitch;
   // A long frame (a hitch, a hidden tab) is cut short, then sped up (MAX_ADVANCE).
-  session.update(Math.min(elapsed, 0.1) * speed.value, controls, running);
+  const stepDt = Math.min(elapsed, 0.1) * speed.value;
+  session.update(stepDt, controls, running);
+  if (trainingRunner && running) {
+    const snap = trainingRunner.update(stepDt, session.aircraft.state, controls, session.aircraft.assist);
+    trainingSnapshot.value = snap;
+    renderer?.setTraining(snap.markers);
+  }
   if (renderer && profile.value.osd.show.homeArrow) {
     renderer.screenPoint(session.start(), home);
     status.homeX = home.x;
@@ -409,6 +515,7 @@ function startRendering() {
     () => radioScreen.value);
   if (look) renderer.setAircraft(look);
   renderer.setMap(session.map);
+  if (trainingSnapshot.value) renderer.setTraining(trainingSnapshot.value.markers);
   renderer.setDrawing(!startMenuUp.value);
 }
 watch(startMenuUp, (up) => renderer?.setDrawing(!up));
@@ -568,6 +675,16 @@ onErrorCaptured((_err, instance) => {
   </Osd>
 
   <output v-if="hint" class="hint">{{ hint }}</output>
+
+  <TrainingHud
+    v-if="flying && trainingSnapshot" :snapshot="trainingSnapshot"
+    @retry-step="retryTrainingStep" @skip-step="skipTrainingStep"
+  />
+  <TrainingSummary
+    v-if="flying && trainingSnapshot?.phase === 'lesson_complete'"
+    :snapshot="trainingSnapshot" :unlocked="trainingUnlocked"
+    @replay="replayLesson" @next="startNextLesson" @menu="flying = false"
+  />
 
   <AircraftSetupScreen
     v-if="setupAircraft" :aircraft="setupAircraft" :setup="profile.setups[setupAircraft.id] ?? {}"
