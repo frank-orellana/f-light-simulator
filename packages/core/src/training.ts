@@ -1,0 +1,899 @@
+// Core training lesson engine (docs/TRAINING.md): pure state machine, composable spatial
+// and flight-envelope goals, checkpoint spawns, and a renderer-agnostic TrainingSnapshot
+// shared by flat-screen HTML overlays, Babylon 3D markers, and future WebXR in-world boards.
+// Zero DOM, Vue, or Babylon dependencies; covered by `pnpm test`.
+import type { AssistLevel } from './assist.ts';
+import type { AircraftState, SpawnOptions } from './flightModel.ts';
+import type { Controls } from './input.ts';
+import { anchorToWorld, mapAnchor, type FieldMap, type MapAnchor } from './map.ts';
+import { rotate, type Vec3 } from './math.ts';
+import type { TutorialTrackId } from './tutorials.ts';
+
+/** Pause after finishing a step so the pilot sees the green feedback before advancing, s. */
+export const STEP_COMPLETE_PAUSE = 1.1;
+/** Seconds after a crash or fail before automatically resetting to the step checkpoint. */
+export const FAIL_RESET_DELAY = 2.2;
+
+export type ControlHintName = 'roll' | 'pitch' | 'yaw' | 'throttle' | 'collective' | 'flaps' | 'arm';
+
+export interface ControlHint {
+  control: ControlHintName;
+  /** -1 negative/down/left, 1 positive/up/right, 0 centre/hold. */
+  direction: -1 | 0 | 1;
+}
+
+/** Where to place the aircraft relative to a named map anchor (or map.start). */
+export interface SpawnPose {
+  anchor?: string;
+  /** Offset in the anchor's local frame: [right, agl, forward] (m). */
+  offset?: Vec3;
+  /** Heading offset from the anchor's heading, rad (positive right). */
+  headingOffset?: number;
+  /** Initial forward speed along heading, m/s (used when offset[1] > 0). */
+  speed?: number;
+}
+
+/** World-resolved spawn ready for FlightSession.resetTo. */
+export interface ResolvedSpawn {
+  at: Vec3;
+  heading: number;
+  options?: SpawnOptions;
+  pilot?: Vec3;
+}
+
+export interface GateSpec {
+  /** Anchor-local [right, agl, forward] (m). */
+  at: Vec3;
+  /** Gate facing direction relative to anchor heading, rad (aircraft flies along this direction). */
+  headingOffset?: number;
+  /** Gate pitch tilt, rad. */
+  pitch?: number;
+  /** Pass radius, m. */
+  radius: number;
+}
+
+export interface ZoneSpec {
+  /** Anchor-local [right, agl, forward] (m). */
+  center: Vec3;
+  shape: 'circle' | 'rect';
+  /** Circle: [radius, 0, radius]; rect: [width (right), height, length (forward)] in metres. */
+  size: Vec3;
+  headingOffset?: number;
+}
+
+export type StepGoal =
+  | {
+      kind: 'control';
+      control: ControlHintName;
+      /** Passes when value >= min. */
+      min?: number;
+      /** Passes when value <= max. */
+      max?: number;
+      /** Passes when |value| >= absMin (useful for "move aileron either way"). */
+      absMin?: number;
+      holdSeconds?: number;
+    }
+  | {
+      kind: 'takeoff';
+      minAgl?: number;
+      holdSeconds?: number;
+    }
+  | {
+      kind: 'zone';
+      zone: ZoneSpec;
+      minAgl?: number;
+      maxAgl?: number;
+      onGround?: boolean;
+      maxSpeed?: number;
+      holdSeconds?: number;
+    }
+  | {
+      kind: 'gateSequence';
+      gates: readonly GateSpec[];
+      /** If true, passing through backwards does not count (default true). */
+      directional?: boolean;
+    }
+  | {
+      kind: 'altitude';
+      minAgl?: number;
+      maxAgl?: number;
+      holdSeconds?: number;
+    }
+  | {
+      kind: 'speed';
+      speedKind?: 'ground' | 'air';
+      min?: number;
+      max?: number;
+      holdSeconds?: number;
+    }
+  | {
+      kind: 'heading';
+      /** Target heading relative to anchor heading (rad), checked within tolerance. */
+      targetOffset?: number;
+      tolerance?: number;
+      /** Cumulative signed turn delta to complete (rad; positive right, negative left). */
+      turnDelta?: number;
+      holdSeconds?: number;
+    }
+  | {
+      kind: 'hover';
+      center: Vec3;
+      radius: number;
+      minAgl: number;
+      maxAgl: number;
+      maxSpeed: number;
+      maxVerticalSpeed?: number;
+      /** Desired angle between aircraft nose and vector from pilot to aircraft, rad (0 = tail-in, π = nose-in). */
+      yawRelativeToPilot?: number;
+      yawTolerance?: number;
+      holdSeconds: number;
+    }
+  | {
+      kind: 'landing';
+      zone: ZoneSpec;
+      /** Max downward speed at touchdown, m/s (default 3.5). */
+      maxSinkRate?: number;
+      /** Groundspeed below which rollout is complete, m/s (default 1.5). */
+      stopSpeed?: number;
+      /** Optional throttle ceiling once on the ground (default 0.15). */
+      maxThrottle?: number;
+      holdSeconds?: number;
+    }
+  | {
+      kind: 'all';
+      goals: readonly StepGoal[];
+      /** When true, sub-goals complete one after another instead of simultaneously. */
+      sequential?: boolean;
+      holdSeconds?: number;
+    }
+  | {
+      kind: 'any';
+      goals: readonly StepGoal[];
+      holdSeconds?: number;
+    };
+
+export type StepFail =
+  | { kind: 'maxDistance'; radius: number; reasonKey?: string }
+  | { kind: 'offGround'; reasonKey?: string }
+  | { kind: 'onGround'; reasonKey?: string };
+
+export interface StepPathMarker {
+  kind: 'path';
+  /** Anchor-local points [right, agl, forward] (m). */
+  points: readonly Vec3[];
+}
+
+export type StepMarkerSpec = StepPathMarker;
+
+export interface LessonStep {
+  id: string;
+  /** Locale key under `training.steps.<lessonId>.<stepId>` (or explicit key). */
+  promptKey: string;
+  controlHint?: ControlHint;
+  /** Seconds on this step without completing before showing its hint. */
+  hintAfter?: number;
+  checkpoint?: SpawnPose;
+  /** Automatically reset the aircraft to `checkpoint` upon entering this step. */
+  teleportOnEnter?: boolean;
+  markers?: readonly StepMarkerSpec[];
+  goal: StepGoal;
+  fail?: readonly StepFail[];
+}
+
+export interface LessonDefinition {
+  id: string;
+  track: TutorialTrackId;
+  recommendedView: 'ground' | 'cockpit';
+  /** Optional required assist level (shows a warning if the player switches away). */
+  requireAssist?: AssistLevel;
+  spawn: SpawnPose;
+  /** Optional perimeter around the lesson anchor, m. */
+  areaRadius?: number;
+  steps: readonly LessonStep[];
+}
+
+export interface TrainingMarker {
+  id: string;
+  kind: 'gate' | 'zone' | 'volume' | 'path' | 'orb' | 'pointer';
+  state: 'active' | 'next' | 'passed' | 'warning';
+  /** World-space metres (x right, y up, z forward). */
+  position: Vec3;
+  heading?: number;
+  pitch?: number;
+  radius?: number;
+  size?: Vec3;
+  shape?: 'circle' | 'rect';
+  points?: readonly Vec3[];
+  /** 0..1 continuous progress fill (e.g. hover ring, capture halo). */
+  progress?: number;
+}
+
+export type TrainingPhase = 'running' | 'step_complete' | 'lesson_complete' | 'failed';
+
+export interface TrainingSnapshot {
+  tutorialId: string;
+  trackId: TutorialTrackId;
+  phase: TrainingPhase;
+  stepIndex: number;
+  stepCount: number;
+  stepId: string;
+  promptKey: string;
+  hintKey: string | null;
+  promptParams: Record<string, number | string>;
+  stepProgress: number;
+  controlHint: ControlHint | null;
+  warningKey: string | null;
+  failKey: string | null;
+  markers: readonly TrainingMarker[];
+  elapsed: number;
+  attempts: number;
+  nextTutorialId: string | null;
+}
+
+export type TrainingEvent =
+  | { type: 'step_started'; stepIndex: number; stepId: string }
+  | { type: 'gate_passed'; gateIndex: number; totalGates: number }
+  | { type: 'step_completed'; stepIndex: number; stepId: string }
+  | { type: 'step_failed'; stepIndex: number; reasonKey: string }
+  | { type: 'lesson_completed'; tutorialId: string; elapsed: number; attempts: number }
+  | { type: 'spawn_requested'; spawn: ResolvedSpawn };
+
+/** Wraps an angle in radians into (-π, π]. */
+export function wrapAngle(rad: number): number {
+  let a = (rad + Math.PI) % (2 * Math.PI);
+  if (a < 0) a += 2 * Math.PI;
+  return a - Math.PI;
+}
+
+/** Extracts the aircraft's level heading (rad, 0 = +z, positive toward +x) from its orientation. */
+export function aircraftHeading(state: AircraftState): number {
+  const nose = rotate(state.orientation, [0, 0, 1]);
+  return Math.atan2(nose[0], nose[2]);
+}
+
+function readControlValue(controls: Controls, name: ControlHintName): number | undefined {
+  switch (name) {
+    case 'roll': return controls.roll;
+    case 'pitch': return controls.pitch;
+    case 'yaw': return controls.yaw;
+    case 'throttle': return controls.throttle;
+    case 'collective': return controls.aux?.collective ?? controls.throttle;
+    case 'flaps': return controls.aux?.flaps ?? 0;
+    case 'arm': return controls.aux?.arm;
+  }
+}
+
+function resolveAnchor(map: FieldMap, pose?: SpawnPose): MapAnchor {
+  return mapAnchor(map, pose?.anchor);
+}
+
+/** Resolves a SpawnPose against a map and ground-height query into a world spawn. */
+export function resolveSpawnPose(
+  map: FieldMap,
+  pose: SpawnPose,
+  groundAt: (x: number, z: number) => number,
+): ResolvedSpawn {
+  const anchor = resolveAnchor(map, pose);
+  const offset = pose.offset ?? [0, 0, 0];
+  const world = anchorToWorld(anchor, [offset[0], 0, offset[2]], groundAt);
+  const heading = wrapAngle(anchor.heading + (pose.headingOffset ?? 0));
+  const agl = offset[1];
+  const options: SpawnOptions | undefined = agl > 0
+    ? { agl, ...(pose.speed !== undefined ? { speed: pose.speed } : {}) }
+    : undefined;
+  return {
+    at: world,
+    heading,
+    ...(options ? { options } : {}),
+    ...(anchor.pilot ? { pilot: anchor.pilot } : {}),
+  };
+}
+
+function insideZone(
+  pos: Vec3,
+  zone: ZoneSpec,
+  anchor: MapAnchor,
+  groundAt: (x: number, z: number) => number,
+): { inside: boolean; worldCenter: Vec3; heading: number } {
+  const worldCenter = anchorToWorld(anchor, zone.center, groundAt);
+  const heading = wrapAngle(anchor.heading + (zone.headingOffset ?? 0));
+  const dx = pos[0] - worldCenter[0];
+  const dz = pos[2] - worldCenter[2];
+  if (zone.shape === 'circle') {
+    const r = zone.size[0];
+    return { inside: dx * dx + dz * dz <= r * r, worldCenter, heading };
+  }
+  const cos = Math.cos(heading);
+  const sin = Math.sin(heading);
+  // Transform world delta into zone's local [right, forward] frame.
+  const localRight = dx * cos - dz * sin;
+  const localForward = dx * sin + dz * cos;
+  const inside = Math.abs(localRight) <= zone.size[0] / 2 && Math.abs(localForward) <= zone.size[2] / 2;
+  return { inside, worldCenter, heading };
+}
+
+/**
+ * Checks whether the segment prev -> curr crosses the gate's plane within radius.
+ * Gate normal points along [sin(heading)*cos(pitch), sin(pitch), cos(heading)*cos(pitch)].
+ */
+function crossedGate(
+  prev: Vec3,
+  curr: Vec3,
+  center: Vec3,
+  heading: number,
+  pitch: number,
+  radius: number,
+  directional: boolean,
+): boolean {
+  const cp = Math.cos(pitch);
+  const nx = Math.sin(heading) * cp;
+  const ny = Math.sin(pitch);
+  const nz = Math.cos(heading) * cp;
+
+  const d0 = (prev[0] - center[0]) * nx + (prev[1] - center[1]) * ny + (prev[2] - center[2]) * nz;
+  const d1 = (curr[0] - center[0]) * nx + (curr[1] - center[1]) * ny + (curr[2] - center[2]) * nz;
+
+  const forwardCross = d0 < 0 && d1 >= 0;
+  const backwardCross = !directional && d0 > 0 && d1 <= 0;
+  if (!forwardCross && !backwardCross) return false;
+
+  const denom = d0 - d1;
+  const t = Math.abs(denom) > 1e-9 ? d0 / denom : 0.5;
+  const ix = prev[0] + (curr[0] - prev[0]) * t;
+  const iy = prev[1] + (curr[1] - prev[1]) * t;
+  const iz = prev[2] + (curr[2] - prev[2]) * t;
+
+  const rx = ix - center[0];
+  const ry = iy - center[1];
+  const rz = iz - center[2];
+  return rx * rx + ry * ry + rz * rz <= radius * radius;
+}
+
+/** Per-node mutable runtime state for a StepGoal tree (reset on each step start / retry). */
+interface GoalRuntime {
+  hold: number;
+  gateIndex: number;
+  seqIndex: number;
+  turnAccum: number;
+  lastHeading?: number;
+  touchedDown: boolean;
+  wasOnGround: boolean;
+  children?: GoalRuntime[];
+}
+
+function createGoalRuntime(goal: StepGoal): GoalRuntime {
+  const rt: GoalRuntime = {
+    hold: 0,
+    gateIndex: 0,
+    seqIndex: 0,
+    turnAccum: 0,
+    touchedDown: false,
+    wasOnGround: true,
+  };
+  if (goal.kind === 'all' || goal.kind === 'any') {
+    rt.children = goal.goals.map(createGoalRuntime);
+  }
+  return rt;
+}
+
+interface EvalContext {
+  dt: number;
+  state: AircraftState;
+  prevPos: Vec3;
+  controls: Controls;
+  anchor: MapAnchor;
+  map: FieldMap;
+  groundAt: (x: number, z: number) => number;
+  markers: TrainingMarker[];
+  params: Record<string, number | string>;
+  onGatePassed: (index: number, total: number) => void;
+}
+
+interface EvalResult {
+  done: boolean;
+  progress: number;
+}
+
+function clamp01(v: number): number {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v;
+}
+
+function evaluateGoal(goal: StepGoal, rt: GoalRuntime, ctx: EvalContext, idPrefix: string): EvalResult {
+  const { dt, state, prevPos, controls, anchor, map, groundAt, markers, params } = ctx;
+  const pos = state.position;
+  const agl = pos[1] - groundAt(pos[0], pos[2]);
+  const groundSpeed = Math.hypot(state.velocity[0], state.velocity[2]);
+  const airSpeed = Math.hypot(state.velocity[0], state.velocity[1], state.velocity[2]);
+
+  const holdCheck = (satisfied: boolean, holdSeconds?: number): EvalResult => {
+    const req = holdSeconds ?? 0;
+    if (req <= 0) return { done: satisfied, progress: satisfied ? 1 : 0 };
+    if (satisfied) rt.hold = Math.min(req, rt.hold + dt);
+    else rt.hold = Math.max(0, rt.hold - dt * 0.5);
+    const remaining = Math.max(0, Math.ceil((req - rt.hold) * 10) / 10);
+    params.holdLeft = remaining.toFixed(1);
+    return { done: rt.hold >= req - 1e-6, progress: clamp01(rt.hold / req) };
+  };
+
+  switch (goal.kind) {
+    case 'control': {
+      const value = readControlValue(controls, goal.control);
+      if (value === undefined) return { done: false, progress: 0 };
+      const okMin = goal.min === undefined || value >= goal.min;
+      const okMax = goal.max === undefined || value <= goal.max;
+      const okAbs = goal.absMin === undefined || Math.abs(value) >= goal.absMin;
+      return holdCheck(okMin && okMax && okAbs, goal.holdSeconds);
+    }
+
+    case 'takeoff': {
+      const minAgl = goal.minAgl ?? 0.5;
+      const ok = !state.onGround && !state.crashed && agl >= minAgl;
+      return holdCheck(ok, goal.holdSeconds);
+    }
+
+    case 'zone': {
+      const { inside, worldCenter, heading } = insideZone(pos, goal.zone, anchor, groundAt);
+      const okMinAgl = goal.minAgl === undefined || agl >= goal.minAgl;
+      const okMaxAgl = goal.maxAgl === undefined || agl <= goal.maxAgl;
+      const okGround = goal.onGround === undefined || state.onGround === goal.onGround;
+      const okSpeed = goal.maxSpeed === undefined || groundSpeed <= goal.maxSpeed;
+      const res = holdCheck(inside && okMinAgl && okMaxAgl && okGround && okSpeed, goal.holdSeconds);
+      markers.push({
+        id: `${idPrefix}-zone`,
+        kind: 'zone',
+        state: res.done ? 'passed' : 'active',
+        position: worldCenter,
+        heading,
+        shape: goal.zone.shape,
+        size: goal.zone.size,
+        radius: goal.zone.shape === 'circle' ? goal.zone.size[0] : undefined,
+        progress: res.progress,
+      });
+      return res;
+    }
+
+    case 'gateSequence': {
+      const total = goal.gates.length;
+      if (total === 0) return { done: true, progress: 1 };
+      const directional = goal.directional ?? true;
+      if (rt.gateIndex < total) {
+        const g = goal.gates[rt.gateIndex];
+        const center = anchorToWorld(anchor, g.at, groundAt);
+        const heading = wrapAngle(anchor.heading + (g.headingOffset ?? 0));
+        const pitch = g.pitch ?? 0;
+        if (crossedGate(prevPos, pos, center, heading, pitch, g.radius, directional)) {
+          const passedIndex = rt.gateIndex;
+          rt.gateIndex++;
+          ctx.onGatePassed(passedIndex, total);
+        }
+      }
+      params.gatesDone = rt.gateIndex;
+      params.gatesTotal = total;
+      for (let i = 0; i < total; i++) {
+        const g = goal.gates[i];
+        const center = anchorToWorld(anchor, g.at, groundAt);
+        const heading = wrapAngle(anchor.heading + (g.headingOffset ?? 0));
+        // Emit active gate, next gate (preview), and passed gates only briefly (skip older passed).
+        if (i < rt.gateIndex) continue;
+        if (i > rt.gateIndex + 1) continue;
+        markers.push({
+          id: `${idPrefix}-gate-${i}`,
+          kind: 'gate',
+          state: i === rt.gateIndex ? 'active' : 'next',
+          position: center,
+          heading,
+          pitch: g.pitch ?? 0,
+          radius: g.radius,
+        });
+      }
+      return { done: rt.gateIndex >= total, progress: clamp01(rt.gateIndex / total) };
+    }
+
+    case 'altitude': {
+      const okMin = goal.minAgl === undefined || agl >= goal.minAgl;
+      const okMax = goal.maxAgl === undefined || agl <= goal.maxAgl;
+      params.agl = Math.round(agl);
+      return holdCheck(okMin && okMax, goal.holdSeconds);
+    }
+
+    case 'speed': {
+      const v = (goal.speedKind ?? 'ground') === 'air' ? airSpeed : groundSpeed;
+      const okMin = goal.min === undefined || v >= goal.min;
+      const okMax = goal.max === undefined || v <= goal.max;
+      return holdCheck(okMin && okMax, goal.holdSeconds);
+    }
+
+    case 'heading': {
+      const h = aircraftHeading(state);
+      if (goal.turnDelta !== undefined) {
+        if (rt.lastHeading !== undefined) {
+          const delta = wrapAngle(h - rt.lastHeading);
+          // Accumulate progress along the requested turn direction.
+          if (Math.sign(delta) === Math.sign(goal.turnDelta)) rt.turnAccum += delta;
+        }
+        rt.lastHeading = h;
+        const progress = clamp01(Math.abs(rt.turnAccum) / Math.max(1e-6, Math.abs(goal.turnDelta)));
+        return { done: Math.abs(rt.turnAccum) >= Math.abs(goal.turnDelta) - 1e-3, progress };
+      }
+      const target = wrapAngle(anchor.heading + (goal.targetOffset ?? 0));
+      const tol = goal.tolerance ?? (15 * Math.PI / 180);
+      const ok = Math.abs(wrapAngle(h - target)) <= tol;
+      return holdCheck(ok, goal.holdSeconds);
+    }
+
+    case 'hover': {
+      const center = anchorToWorld(anchor, goal.center, groundAt);
+      const dx = pos[0] - center[0];
+      const dz = pos[2] - center[2];
+      const inRadius = dx * dx + dz * dz <= goal.radius * goal.radius;
+      const inAlt = agl >= goal.minAgl && agl <= goal.maxAgl;
+      const slowH = groundSpeed <= goal.maxSpeed;
+      const slowV = goal.maxVerticalSpeed === undefined || Math.abs(state.velocity[1]) <= goal.maxVerticalSpeed;
+      let okYaw = true;
+      if (goal.yawRelativeToPilot !== undefined) {
+        const pilot = anchor.pilot ?? map.pilot;
+        const fromPilot = Math.atan2(pos[0] - pilot[0], pos[2] - pilot[2]);
+        const desired = wrapAngle(fromPilot + goal.yawRelativeToPilot);
+        const tol = goal.yawTolerance ?? (30 * Math.PI / 180);
+        okYaw = Math.abs(wrapAngle(aircraftHeading(state) - desired)) <= tol;
+      }
+      const res = holdCheck(!state.onGround && inRadius && inAlt && slowH && slowV && okYaw, goal.holdSeconds);
+      const midY = groundAt(center[0], center[2]) + (goal.minAgl + goal.maxAgl) / 2;
+      markers.push({
+        id: `${idPrefix}-hover`,
+        kind: 'volume',
+        state: res.done ? 'passed' : 'active',
+        position: [center[0], midY, center[2]],
+        radius: goal.radius,
+        size: [goal.radius * 2, goal.maxAgl - goal.minAgl, goal.radius * 2],
+        progress: res.progress,
+      });
+      return res;
+    }
+
+    case 'landing': {
+      const { inside, worldCenter, heading } = insideZone(pos, goal.zone, anchor, groundAt);
+      const maxSink = goal.maxSinkRate ?? 3.5;
+      const stopSpeed = goal.stopSpeed ?? 1.5;
+      const maxThrottle = goal.maxThrottle ?? 0.15;
+      // Detect a clean touchdown inside the zone (or already gently rolling inside).
+      if (!rt.wasOnGround && state.onGround && !state.crashed && inside && -state.velocity[1] <= maxSink) {
+        rt.touchedDown = true;
+      } else if (state.onGround && !state.crashed && inside && groundSpeed <= stopSpeed) {
+        rt.touchedDown = true;
+      }
+      rt.wasOnGround = state.onGround;
+      const ok = rt.touchedDown && state.onGround && !state.crashed && inside
+        && groundSpeed <= stopSpeed && controls.throttle <= maxThrottle;
+      const res = holdCheck(ok, goal.holdSeconds ?? 0.8);
+      markers.push({
+        id: `${idPrefix}-landing`,
+        kind: 'zone',
+        state: res.done ? 'passed' : 'active',
+        position: worldCenter,
+        heading,
+        shape: goal.zone.shape,
+        size: goal.zone.size,
+        radius: goal.zone.shape === 'circle' ? goal.zone.size[0] : undefined,
+        progress: res.progress,
+      });
+      return res;
+    }
+
+    case 'all': {
+      const children = rt.children!;
+      if (goal.goals.length === 0) return { done: true, progress: 1 };
+      if (goal.sequential) {
+        if (rt.seqIndex < goal.goals.length) {
+          const cur = evaluateGoal(goal.goals[rt.seqIndex], children[rt.seqIndex], ctx, `${idPrefix}-${rt.seqIndex}`);
+          if (cur.done) rt.seqIndex++;
+          const prog = (rt.seqIndex + (rt.seqIndex < goal.goals.length ? cur.progress : 0)) / goal.goals.length;
+          return { done: rt.seqIndex >= goal.goals.length, progress: clamp01(prog) };
+        }
+        return { done: true, progress: 1 };
+      }
+      let allDone = true;
+      let sum = 0;
+      for (let i = 0; i < goal.goals.length; i++) {
+        const res = evaluateGoal(goal.goals[i], children[i], ctx, `${idPrefix}-${i}`);
+        if (!res.done) allDone = false;
+        sum += res.progress;
+      }
+      if (goal.holdSeconds) return holdCheck(allDone, goal.holdSeconds);
+      return { done: allDone, progress: clamp01(sum / goal.goals.length) };
+    }
+
+    case 'any': {
+      const children = rt.children!;
+      if (goal.goals.length === 0) return { done: true, progress: 1 };
+      let anyDone = false;
+      let best = 0;
+      for (let i = 0; i < goal.goals.length; i++) {
+        const res = evaluateGoal(goal.goals[i], children[i], ctx, `${idPrefix}-${i}`);
+        if (res.done) anyDone = true;
+        if (res.progress > best) best = res.progress;
+      }
+      if (goal.holdSeconds) return holdCheck(anyDone, goal.holdSeconds);
+      return { done: anyDone, progress: best };
+    }
+  }
+}
+
+export class TrainingRunner {
+  readonly lesson: LessonDefinition;
+  readonly map: FieldMap;
+  private readonly groundAt: (x: number, z: number) => number;
+  private readonly nextTutorialId: string | null;
+  private readonly listeners = new Set<(e: TrainingEvent) => void>();
+
+  private phase: TrainingPhase = 'running';
+  private stepIndex = 0;
+  private stepTime = 0;
+  private phaseTimer = 0;
+  private elapsed = 0;
+  private attempts = 1;
+  private goalRt!: GoalRuntime;
+  private prevPos: Vec3 | undefined;
+  private failKey: string | null = null;
+  private lastSnapshot!: TrainingSnapshot;
+
+  constructor(
+    lesson: LessonDefinition,
+    map: FieldMap,
+    groundAt: (x: number, z: number) => number,
+    nextTutorialId: string | null = null,
+  ) {
+    if (lesson.steps.length === 0) throw new Error(`Lesson ${lesson.id} has no steps`);
+    this.lesson = lesson;
+    this.map = map;
+    this.groundAt = groundAt;
+    this.nextTutorialId = nextTutorialId;
+    this.enterStep(0, false);
+  }
+
+  on(listener: (e: TrainingEvent) => void): () => void {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  }
+
+  private emit(event: TrainingEvent) {
+    for (const l of this.listeners) l(event);
+  }
+
+  get currentStep(): LessonStep {
+    return this.lesson.steps[this.stepIndex];
+  }
+
+  /** World spawn for the current step's checkpoint (or lesson spawn). */
+  currentCheckpoint(): ResolvedSpawn {
+    return resolveSpawnPose(this.map, this.currentStep.checkpoint ?? this.lesson.spawn, this.groundAt);
+  }
+
+  /** Starts (or restarts) the lesson from step 0 and requests the initial spawn. */
+  start(): ResolvedSpawn {
+    this.elapsed = 0;
+    this.attempts = 1;
+    this.enterStep(0, false);
+    const spawn = this.currentCheckpoint();
+    this.emit({ type: 'spawn_requested', spawn });
+    return spawn;
+  }
+
+  /** Resets only the current step back to its checkpoint. */
+  restartStep(): ResolvedSpawn {
+    this.attempts++;
+    this.enterStep(this.stepIndex, false);
+    const spawn = this.currentCheckpoint();
+    this.emit({ type: 'spawn_requested', spawn });
+    return spawn;
+  }
+
+  /** Advances to the next step (or finishes the lesson if on the last step). */
+  skipStep() {
+    if (this.phase === 'lesson_complete') return;
+    if (this.stepIndex + 1 < this.lesson.steps.length) {
+      this.enterStep(this.stepIndex + 1, true);
+    } else {
+      this.completeLesson();
+    }
+  }
+
+  snapshot(): TrainingSnapshot {
+    return this.lastSnapshot;
+  }
+
+  private enterStep(index: number, allowTeleport: boolean) {
+    this.stepIndex = index;
+    this.phase = 'running';
+    this.stepTime = 0;
+    this.phaseTimer = 0;
+    this.failKey = null;
+    this.prevPos = undefined;
+    const step = this.lesson.steps[index];
+    this.goalRt = createGoalRuntime(step.goal);
+    this.emit({ type: 'step_started', stepIndex: index, stepId: step.id });
+    if (allowTeleport && step.teleportOnEnter && step.checkpoint) {
+      this.emit({ type: 'spawn_requested', spawn: this.currentCheckpoint() });
+    }
+    this.lastSnapshot = this.buildSnapshot(0, [], {}, null);
+  }
+
+  private completeLesson() {
+    this.phase = 'lesson_complete';
+    this.phaseTimer = 0;
+    this.failKey = null;
+    this.emit({
+      type: 'lesson_completed',
+      tutorialId: this.lesson.id,
+      elapsed: this.elapsed,
+      attempts: this.attempts,
+    });
+    this.lastSnapshot = this.buildSnapshot(1, [], {}, null);
+  }
+
+  private triggerFail(reasonKey: string) {
+    if (this.phase !== 'running') return;
+    this.phase = 'failed';
+    this.failKey = reasonKey;
+    this.phaseTimer = FAIL_RESET_DELAY;
+    this.emit({ type: 'step_failed', stepIndex: this.stepIndex, reasonKey });
+  }
+
+  /** Advances the lesson by `dt` seconds against the latest aircraft state and controls. */
+  update(dt: number, state: AircraftState, controls: Controls, assist?: AssistLevel): TrainingSnapshot {
+    const step = this.currentStep;
+    const anchor = resolveAnchor(this.map, step.checkpoint ?? this.lesson.spawn);
+
+    if (this.phase === 'lesson_complete') {
+      return this.lastSnapshot;
+    }
+
+    if (this.phase === 'step_complete') {
+      this.phaseTimer -= dt;
+      if (this.phaseTimer <= 0) {
+        if (this.stepIndex + 1 < this.lesson.steps.length) {
+          this.enterStep(this.stepIndex + 1, true);
+        } else {
+          this.completeLesson();
+        }
+      }
+      return this.lastSnapshot;
+    }
+
+    if (this.phase === 'failed') {
+      this.phaseTimer -= dt;
+      if (this.phaseTimer <= 0) {
+        this.restartStep();
+      } else {
+        this.lastSnapshot = this.buildSnapshot(0, this.lastSnapshot.markers, {}, null);
+      }
+      return this.lastSnapshot;
+    }
+
+    // phase === 'running'
+    this.elapsed += dt;
+    this.stepTime += dt;
+
+    const prevPos: Vec3 = this.prevPos ?? [...state.position];
+    this.prevPos = [...state.position];
+
+    // Hard fail on crash.
+    if (state.crashed) {
+      this.triggerFail('crashed');
+      this.lastSnapshot = this.buildSnapshot(0, [], {}, null);
+      return this.lastSnapshot;
+    }
+
+    // Soft step fail checks (e.g. straying outside lesson area).
+    if (step.fail) {
+      for (const f of step.fail) {
+        if (f.kind === 'maxDistance') {
+          const d = Math.hypot(state.position[0] - anchor.position[0], state.position[2] - anchor.position[2]);
+          if (d > f.radius) {
+            this.triggerFail(f.reasonKey ?? 'outOfArea');
+            this.lastSnapshot = this.buildSnapshot(0, [], {}, null);
+            return this.lastSnapshot;
+          }
+        } else if (f.kind === 'offGround' && !state.onGround) {
+          this.triggerFail(f.reasonKey ?? 'leftGround');
+          this.lastSnapshot = this.buildSnapshot(0, [], {}, null);
+          return this.lastSnapshot;
+        } else if (f.kind === 'onGround' && state.onGround) {
+          this.triggerFail(f.reasonKey ?? 'touchedGround');
+          this.lastSnapshot = this.buildSnapshot(0, [], {}, null);
+          return this.lastSnapshot;
+        }
+      }
+    }
+
+    // Build explicit static step markers + evaluate active goal (which emits gate/zone/hover markers).
+    const markers: TrainingMarker[] = [];
+    if (step.markers) {
+      for (let i = 0; i < step.markers.length; i++) {
+        const m = step.markers[i];
+        if (m.kind === 'path') {
+          const pts = m.points.map((p) => anchorToWorld(anchor, p, this.groundAt));
+          markers.push({
+            id: `${step.id}-path-${i}`,
+            kind: 'path',
+            state: 'active',
+            position: pts[0] ?? anchor.position,
+            points: pts,
+          });
+        }
+      }
+    }
+
+    const params: Record<string, number | string> = {};
+    const evalRes = evaluateGoal(step.goal, this.goalRt, {
+      dt,
+      state,
+      prevPos,
+      controls,
+      anchor,
+      map: this.map,
+      groundAt: this.groundAt,
+      markers,
+      params,
+      onGatePassed: (gateIndex, totalGates) => this.emit({ type: 'gate_passed', gateIndex, totalGates }),
+    }, step.id);
+
+    // Optional soft warning (non-fatal coaching cue).
+    let warningKey: string | null = null;
+    if (this.lesson.requireAssist && assist && assist !== this.lesson.requireAssist) {
+      warningKey = 'assistMismatch';
+    } else if (state.rotor?.lowRpm) {
+      warningKey = 'lowRpm';
+    } else if (state.rotor?.vortexRing) {
+      warningKey = 'vortexRing';
+    } else if (state.rotor?.lowG) {
+      warningKey = 'lowG';
+    } else if (!state.onGround && state.stall !== undefined && state.stall >= 0.85) {
+      warningKey = 'stall';
+    }
+
+    if (evalRes.done) {
+      this.emit({ type: 'step_completed', stepIndex: this.stepIndex, stepId: step.id });
+      if (this.stepIndex + 1 >= this.lesson.steps.length) {
+        this.completeLesson();
+        return this.lastSnapshot;
+      }
+      this.phase = 'step_complete';
+      this.phaseTimer = STEP_COMPLETE_PAUSE;
+      this.lastSnapshot = this.buildSnapshot(1, markers, params, warningKey);
+      return this.lastSnapshot;
+    }
+
+    this.lastSnapshot = this.buildSnapshot(evalRes.progress, markers, params, warningKey);
+    return this.lastSnapshot;
+  }
+
+  private buildSnapshot(
+    stepProgress: number,
+    markers: readonly TrainingMarker[],
+    promptParams: Record<string, number | string>,
+    warningKey: string | null,
+  ): TrainingSnapshot {
+    const step = this.currentStep;
+    const showHint = this.phase === 'running' && step.hintAfter !== undefined && this.stepTime >= step.hintAfter;
+    return {
+      tutorialId: this.lesson.id,
+      trackId: this.lesson.track,
+      phase: this.phase,
+      stepIndex: this.stepIndex,
+      stepCount: this.lesson.steps.length,
+      stepId: step.id,
+      promptKey: step.promptKey,
+      hintKey: showHint ? `${step.promptKey}.hint` : null,
+      promptParams,
+      stepProgress,
+      controlHint: step.controlHint ?? null,
+      warningKey,
+      failKey: this.failKey,
+      markers,
+      elapsed: this.elapsed,
+      attempts: this.attempts,
+      nextTutorialId: this.nextTutorialId,
+    };
+  }
+}

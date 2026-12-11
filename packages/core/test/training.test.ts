@@ -1,0 +1,257 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { AircraftState } from '../src/flightModel.ts';
+import { NEUTRAL, type Controls } from '../src/input.ts';
+import { fromAxisAngle, type Vec3 } from '../src/math.ts';
+import { TOWN_AIRFIELD as map } from '../src/town.ts';
+import {
+  FAIL_RESET_DELAY, STEP_COMPLETE_PAUSE, TrainingRunner, resolveSpawnPose,
+  type LessonDefinition, type TrainingEvent,
+} from '../src/training.ts';
+
+function makeState(overrides: Partial<AircraftState> = {}): AircraftState {
+  return {
+    position: [0, 0, -40],
+    velocity: [0, 0, 0],
+    orientation: fromAxisAngle([0, 1, 0], 0),
+    rates: [0, 0, 0],
+    onGround: true,
+    crashed: false,
+    ...overrides,
+  };
+}
+
+const flatGround = () => 0;
+
+test('TrainingRunner advances through sequential control, gateSequence, altitude and landing steps', () => {
+  const lesson: LessonDefinition = {
+    id: 'test-lesson',
+    track: 'rcPlane',
+    recommendedView: 'ground',
+    spawn: { anchor: 'rcStrip' },
+    steps: [
+      {
+        id: 'sticks',
+        promptKey: 'sticks',
+        hintAfter: 2,
+        goal: {
+          kind: 'all',
+          sequential: true,
+          goals: [
+            { kind: 'control', control: 'roll', absMin: 0.5 },
+            { kind: 'control', control: 'pitch', absMin: 0.5 },
+          ],
+        },
+      },
+      {
+        id: 'gates',
+        promptKey: 'gates',
+        goal: {
+          kind: 'gateSequence',
+          gates: [
+            { at: [0, 2, 20], radius: 5 },
+            { at: [0, 10, 60], radius: 6 },
+          ],
+        },
+      },
+      {
+        id: 'climb',
+        promptKey: 'climb',
+        goal: { kind: 'altitude', minAgl: 20, maxAgl: 40, holdSeconds: 1 },
+      },
+      {
+        id: 'land',
+        promptKey: 'land',
+        goal: {
+          kind: 'landing',
+          zone: { center: [0, 0, 50], shape: 'rect', size: [12, 0, 60] },
+          stopSpeed: 1,
+          holdSeconds: 0.5,
+        },
+      },
+    ],
+  };
+
+  const events: TrainingEvent[] = [];
+  const runner = new TrainingRunner(lesson, map, flatGround, 'next-lesson');
+  runner.on((e) => events.push(e));
+  const initialSpawn = runner.start();
+  assert.deepEqual(initialSpawn.at, [0, 0, -40]);
+
+  // Step 0: stuck hint appears after hintAfter seconds.
+  let snap = runner.update(2.1, makeState(), NEUTRAL);
+  assert.equal(snap.stepIndex, 0);
+  assert.equal(snap.hintKey, 'sticks.hint');
+
+  // Move roll, then pitch.
+  snap = runner.update(0.1, makeState(), { ...NEUTRAL, roll: 0.7 });
+  assert.equal(snap.stepIndex, 0);
+  assert.ok(snap.stepProgress >= 0.5);
+  snap = runner.update(0.1, makeState(), { ...NEUTRAL, pitch: -0.8 });
+  assert.equal(snap.phase, 'step_complete');
+
+  // Wait through step transition pause -> enters step 1 (gates).
+  snap = runner.update(STEP_COMPLETE_PAUSE + 0.1, makeState(), NEUTRAL);
+  assert.equal(snap.stepIndex, 1);
+  assert.equal(snap.phase, 'running');
+
+  // Step 1: prime prevPos before gate 0 (rcStrip is [0, 0, -40], so gate 0 is at z = -20, gate 1 at z = 20).
+  snap = runner.update(0.1, makeState({ position: [0, 2, -25], onGround: false }), NEUTRAL);
+  assert.equal(snap.markers.length, 2);
+  assert.equal(snap.markers[0].state, 'active');
+  assert.equal(snap.markers[1].state, 'next');
+
+  // Cross gate 0 cleanly in one fast step (no tunneling).
+  snap = runner.update(0.1, makeState({ position: [0, 2, -15], onGround: false }), NEUTRAL);
+  assert.equal(snap.promptParams.gatesDone, 1);
+  assert.ok(events.some((e) => e.type === 'gate_passed' && e.gateIndex === 0));
+
+  // Flying backwards through gate 1 does NOT count (directional default true): fly wide around it first.
+  runner.update(0.1, makeState({ position: [20, 10, 25], onGround: false }), NEUTRAL);
+  runner.update(0.1, makeState({ position: [0, 10, 25], onGround: false }), NEUTRAL);
+  snap = runner.update(0.1, makeState({ position: [0, 10, 15], onGround: false }), NEUTRAL);
+  assert.equal(snap.promptParams.gatesDone, 1);
+
+  // Cross gate 1 forward -> step completes.
+  snap = runner.update(0.1, makeState({ position: [0, 10, 25], onGround: false }), NEUTRAL);
+  assert.equal(snap.phase, 'step_complete');
+
+  // Enter step 2 (altitude hold).
+  snap = runner.update(STEP_COMPLETE_PAUSE + 0.1, makeState({ position: [0, 25, 25], onGround: false }), NEUTRAL);
+  assert.equal(snap.stepIndex, 2);
+  snap = runner.update(0.6, makeState({ position: [0, 25, 25], onGround: false }), NEUTRAL);
+  assert.ok(snap.stepProgress > 0.5 && snap.stepProgress < 1);
+  snap = runner.update(0.5, makeState({ position: [0, 25, 25], onGround: false }), NEUTRAL);
+  assert.equal(snap.phase, 'step_complete');
+
+  // Enter step 3 (landing inside rect at z = -40 + 50 = 10).
+  runner.update(STEP_COMPLETE_PAUSE + 0.1, makeState({ position: [0, 10, 5], onGround: false }), NEUTRAL);
+  // Airborne above zone.
+  runner.update(0.1, makeState({ position: [0, 3, 8], velocity: [0, -1, 5], onGround: false }), NEUTRAL);
+  // Touch down softly and slow down.
+  runner.update(0.1, makeState({ position: [0, 0, 10], velocity: [0, -0.5, 0.5], onGround: true }), NEUTRAL);
+  snap = runner.update(0.6, makeState({ position: [0, 0, 10], velocity: [0, 0, 0.2], onGround: true }), NEUTRAL);
+
+  assert.equal(snap.phase, 'lesson_complete');
+  assert.equal(snap.nextTutorialId, 'next-lesson');
+  assert.ok(events.some((e) => e.type === 'lesson_completed' && e.tutorialId === 'test-lesson'));
+});
+
+test('crashing or failing resets to the current step checkpoint and increments attempts', () => {
+  const lesson: LessonDefinition = {
+    id: 'checkpoint-test',
+    track: 'rcPlane',
+    recommendedView: 'ground',
+    spawn: { anchor: 'rcStrip' },
+    steps: [
+      {
+        id: 'step-a',
+        promptKey: 'a',
+        goal: { kind: 'takeoff', minAgl: 1 },
+      },
+      {
+        id: 'step-b',
+        promptKey: 'b',
+        checkpoint: { anchor: 'rcStrip', offset: [0, 30, 0], speed: 14 },
+        teleportOnEnter: true,
+        goal: { kind: 'altitude', minAgl: 50 },
+      },
+    ],
+  };
+
+  const spawns: Vec3[] = [];
+  const runner = new TrainingRunner(lesson, map, flatGround);
+  runner.on((e) => { if (e.type === 'spawn_requested') spawns.push(e.spawn.at); });
+  runner.start();
+
+  // Complete step 0 -> advance to step 1 (teleports to checkpoint).
+  runner.update(0.1, makeState({ position: [0, 5, -40], onGround: false }), NEUTRAL);
+  runner.update(STEP_COMPLETE_PAUSE + 0.1, makeState({ position: [0, 5, -40], onGround: false }), NEUTRAL);
+  assert.equal(runner.snapshot().stepIndex, 1);
+  assert.equal(spawns.length, 2);
+
+  // Crash during step 1 -> enters failed state, then auto-resets to step 1 checkpoint.
+  let snap = runner.update(0.1, makeState({ crashed: true }), NEUTRAL);
+  assert.equal(snap.phase, 'failed');
+  assert.equal(snap.failKey, 'crashed');
+  snap = runner.update(FAIL_RESET_DELAY + 0.1, makeState({ crashed: true }), NEUTRAL);
+  assert.equal(snap.phase, 'running');
+  assert.equal(snap.stepIndex, 1);
+  assert.equal(snap.attempts, 2);
+  assert.equal(spawns.length, 3);
+  assert.deepEqual(runner.currentCheckpoint().options, { agl: 30, speed: 14 });
+});
+
+test('hover goal checks cylinder, altitude, speed and yawRelativeToPilot, and heading tracks signed turns', () => {
+  const lesson: LessonDefinition = {
+    id: 'hover-turn',
+    track: 'rcHeli',
+    recommendedView: 'ground',
+    requireAssist: 'acro',
+    spawn: { anchor: 'rcPad' },
+    steps: [
+      {
+        id: 'hover',
+        promptKey: 'hover',
+        goal: {
+          kind: 'hover',
+          center: [0, 0, 0],
+          radius: 4,
+          minAgl: 1,
+          maxAgl: 3,
+          maxSpeed: 1.5,
+          yawRelativeToPilot: 0, // tail-in: nose points away from pilot [-12, 1.7, -30] -> [0, 0, -10]
+          yawTolerance: 0.4,
+          holdSeconds: 1,
+        },
+      },
+      {
+        id: 'turn',
+        promptKey: 'turn',
+        goal: { kind: 'heading', turnDelta: Math.PI }, // 180 deg right turn
+      },
+    ],
+  };
+
+  const runner = new TrainingRunner(lesson, map, flatGround);
+  runner.start();
+
+  // Vector from pilot (-12, -30) to rcPad (0, -10) is (+12, +20) -> heading atan2(12, 20) ≈ 0.54 rad.
+  const tailInHeading = Math.atan2(12, 20);
+  // Wrong assist emits warningKey.
+  let snap = runner.update(0.5, makeState({
+    position: [0, 2, -10],
+    orientation: fromAxisAngle([0, 1, 0], tailInHeading),
+    onGround: false,
+  }), NEUTRAL, 'trainer');
+  assert.equal(snap.warningKey, 'assistMismatch');
+  assert.equal(snap.markers[0].kind, 'volume');
+  assert.ok((snap.markers[0].progress ?? 0) >= 0.49);
+
+  // Finish hover hold in required assist.
+  snap = runner.update(0.6, makeState({
+    position: [0, 2, -10],
+    orientation: fromAxisAngle([0, 1, 0], tailInHeading),
+    onGround: false,
+  }), NEUTRAL, 'acro');
+  assert.equal(snap.warningKey, null);
+  assert.equal(snap.phase, 'step_complete');
+
+  // Advance to turn step and rotate right in 60-degree increments across wrap.
+  runner.update(STEP_COMPLETE_PAUSE + 0.1, makeState({ onGround: false }), NEUTRAL, 'acro');
+  for (let deg = 0; deg <= 190; deg += 60) {
+    snap = runner.update(0.1, makeState({
+      position: [0, 10, 0],
+      orientation: fromAxisAngle([0, 1, 0], deg * Math.PI / 180),
+      onGround: false,
+    }), NEUTRAL, 'acro');
+  }
+  assert.equal(snap.phase, 'lesson_complete');
+});
+
+test('resolveSpawnPose applies anchor heading, local offsets and airborne speed', () => {
+  const spawn = resolveSpawnPose(map, { anchor: 'mainRunway', offset: [0, 90, -800], speed: 38 }, flatGround);
+  assert.deepEqual(spawn.at, [70, 0, -1100]);
+  assert.equal(spawn.heading, 0);
+  assert.deepEqual(spawn.options, { agl: 90, speed: 38 });
+});
