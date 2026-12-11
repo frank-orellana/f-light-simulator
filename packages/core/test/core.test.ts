@@ -129,6 +129,9 @@ test('a saved controller survives export and import; broken files are refused', 
   assert.equal(readControllerFile('<vdf>', 'x.vdf'), undefined);
   assert.deepEqual(controllerFromText('{"type":"gamepad"}'), { type: 'gamepad' }); // not calibrated yet
   assert.equal(controllerFromText('not json'), undefined);
+  // Controls the controller lacks: kept once each, in order; anything else dropped.
+  assert.deepEqual(controllerFromText('{"type":"flightstick","none":["yaw","wing","throttle","yaw"]}'), { type: 'flightstick', none: ['throttle', 'yaw'] });
+  assert.deepEqual(controllerFromText('{"type":"radio","none":["wing"]}'), { type: 'radio' });
   assert.equal(controllerFromText('{"type":"toaster"}'), undefined);
   const { roll: _, ...noRoll } = mapping;
   // A stick control may be missing (no aileron on this controller): kept as it is.

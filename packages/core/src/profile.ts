@@ -2,7 +2,7 @@ import type { FlightMode } from './aircraft.ts';
 import type { AssistLevel } from './assist.ts';
 import { controllerKey } from './controllerInfo.ts';
 import {
-  AUX_NAMES, CONTROL_NAMES, DEFAULT_STICK_MODE, isStickMode, remapMode, type Binding, type Mapping, type StickMode,
+  AUX_NAMES, CONTROL_NAMES, DEFAULT_STICK_MODE, isStickMode, remapMode, type Binding, type ControlName, type Mapping, type StickMode,
 } from './input.ts';
 import { defaultKeys, normalizeKeys, type KeyBindings } from './keys.ts';
 import { emptyProgress, normalizeProgress, type Progress } from './progress.ts';
@@ -25,6 +25,9 @@ export interface ControllerProfile {
   product?: string; // the name the controller gave itself, to list it while unplugged
   mapping?: Mapping; // missing until calibrated
   mode?: StickMode; // the pilot's mode when it was calibrated; missing means Mode 2
+  /** Stick controls this controller does not have ("My controller has no …"): keys or touch
+   *  cover them, and the setup stops counting them as not set. */
+  none?: ControlName[];
 }
 
 /** Everything that should follow a player between devices. */
@@ -171,6 +174,10 @@ export function controllerFromText(text: string): ControllerProfile | undefined 
   if (typeof v.name === 'string' && v.name.trim()) out.name = v.name.trim().slice(0, 40);
   if (typeof v.product === 'string' && v.product.trim()) out.product = v.product.trim().slice(0, 100);
   if (isStickMode(v.mode)) out.mode = v.mode;
+  if (Array.isArray(v.none)) {
+    const none = CONTROL_NAMES.filter((n) => (v!.none as unknown[]).includes(n));
+    if (none.length) out.none = none;
+  }
   if (v.mapping !== undefined) {
     const m = v.mapping;
     // Stick controls may be missing (keys or touch cover them); any given must be valid.
