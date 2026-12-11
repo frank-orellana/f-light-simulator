@@ -22,6 +22,7 @@ import { fadeWithDistance } from './distanceFade';
 import { GRASS, groundMaterial } from './groundMaterial';
 import { terrainMeshes } from './terrain';
 import { instances, levelDistance, tiled } from './tiles';
+import { loadSpecies, planter, type Species } from './vegetation';
 
 
 type Paint = (name: string, r: number, g: number, b: number) => StandardMaterial;
@@ -247,9 +248,14 @@ const CONIFER = 1;
  * pines. Every tree is turned, tilted and shaped a little differently, and coloured by its
  * kind and place in summer and autumn. share: the part of them drawn far away; the others
  * are in tiles of their own (near), shown only near the camera or the aircraft.
+ * oak: the oak's model with its levels of detail (vegetation.ts), for the oaks, when loaded.
  */
-function plantTrees(scene: Scene, paint: Paint, trees: readonly PlantedTree[], map: FieldMap, share: number, reach: number) {
-  if (!trees.length) return { meshes: [] as Mesh[], near: [] as Mesh[], show: (_season: Season) => {} };
+function plantTrees(
+  scene: Scene, paint: Paint, trees: readonly PlantedTree[], map: FieldMap, share: number, reach: number,
+  scenery: SceneryDetail, oak?: Species,
+) {
+  if (!trees.length) return { meshes: [] as Mesh[], casters: [] as Mesh[], shaded: [] as Mesh[], near: [] as Mesh[], show: (_season: Season) => {} };
+  const oaks = oak && planter(scene, oak, scenery, reach, share < 1);
   // Few faces (thousands are drawn), none never seen: the trunks have no caps.
   const trunkMesh = MeshBuilder.CreateCylinder('trunk', { height: 1, diameter: 1, tessellation: 4, cap: Mesh.NO_CAP }, scene);
   trunkMesh.material = paint('bark', 0.33, 0.25, 0.18);
@@ -277,7 +283,12 @@ function plantTrees(scene: Scene, paint: Paint, trees: readonly PlantedTree[], m
     const turned = leaves.autumn[Math.floor(r(7) * leaves.autumn.length)];
     const summer = leaves.summer.map((c) => c * shade);
     const autumn = turned.map((c, k) => (leaves.summer[k] + (c - leaves.summer[k]) * late) * shade);
-    if (conifer && (where === 1 || r(8) < 0.5)) { // spruce or cedar: a cone nearly to the ground
+    if (oaks && leaves === OAK) { // the model, a tree 1 m tall: as tall as this one, broad or narrow
+      const wide = 0.75 + r(9) * 0.35;
+      Quaternion.RotationYawPitchRollToRef(yaw, lean * Math.cos(leanTo), lean * Math.sin(leanTo), turn);
+      const matrix = Matrix.Compose(size.set(h * wide, h, h * wide * (0.85 + r(11) * 0.3)), turn, centre.set(t.x, ground, t.z));
+      oaks.add(t.x, t.z, matrix, !treeShown(i, share), summer, autumn);
+    } else if (conifer && (where === 1 || r(8) < 0.5)) { // spruce or cedar: a cone nearly to the ground
       const w = h * (where === 1 ? 0.22 : 0.3 + r(9) * 0.12);
       place(trunk, t, ground + h * 0.12, h * 0.025, h * 0.24, h * 0.025, yaw, lean, leanTo);
       place(cone, t, ground + h * 0.57, w, h * 0.86, w * (0.85 + r(10) * 0.3), yaw, lean, leanTo, summer, autumn);
@@ -296,11 +307,18 @@ function plantTrees(scene: Scene, paint: Paint, trees: readonly PlantedTree[], m
   const farParts = build(far), nearParts = near === far ? [] : build(near);
   for (const source of [trunkMesh, coneMesh, crownMesh]) source.dispose(false, false); // not the materials: the tiles use them
   const parts = [...farParts, ...nearParts];
+  const old = parts.flatMap((p) => p.meshes), models = oaks?.build();
   const looks: Record<Season, number> = { summer: 0, autumn: 1 };
   return {
-    meshes: parts.flatMap((p) => p.meshes),
-    near: nearParts.flatMap((p) => p.meshes),
-    show: (season: Season) => { for (const p of parts) p.show(looks[season]); },
+    meshes: [...old, ...models?.meshes ?? []],
+    casters: [...old, ...models?.casters ?? []],
+    /** Those that take the sun's shadows: not the models (see vegetation.ts). */
+    shaded: old,
+    near: [...nearParts.flatMap((p) => p.meshes), ...models?.near ?? []],
+    show: (season: Season) => {
+      for (const p of parts) p.show(looks[season]);
+      models?.show(looks[season]);
+    },
   };
 }
 
@@ -349,8 +367,8 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
   const casters = buildStructures(scene, map.structures, paint, reach, photo);
 
   // The perimeter is drawn by boundary.ts, at the active view's.
-  const listed = plantTrees(scene, paint, map.trees.map((t) => ({ ...t, kind: CONIFER })), map, share, treeReach);
-  casters.push(...listed.meshes);
+  const listed = plantTrees(scene, paint, map.trees.map((t) => ({ ...t, kind: CONIFER })), map, share, treeReach, scenery);
+  casters.push(...listed.casters);
   const trees = [...listed.meshes], near = [...listed.near];
   const isTree = new Set<AbstractMesh>(trees);
   meshes.push(...casters);
@@ -359,18 +377,21 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
     mesh.freezeWorldMatrix();
     mesh.receiveShadows = true;
   }
-  // Trees from a file (FieldMap.treeFile): planted when it has loaded.
+  // Trees from a file (FieldMap.treeFile): planted when it and the models have loaded (the
+  // old shapes for all, if the models fail).
   let removed = false;
   if (map.treeFile) {
-    void loadTreeFile(map.treeFile).then((fromFile) => {
+    const oak = loadSpecies(scene, 'oak').catch((e: unknown) => {
+      console.warn('trees/oak:', e);
+      return undefined;
+    });
+    void Promise.all([loadTreeFile(map.treeFile), oak]).then(([fromFile, oakModel]) => {
       if (removed) return;
-      const planted = plantTrees(scene, paint, fromFile, map, share, treeReach);
-      for (const mesh of planted.meshes) {
-        mesh.freezeWorldMatrix();
-        mesh.receiveShadows = true;
-      }
+      const planted = plantTrees(scene, paint, fromFile, map, share, treeReach, scenery, oakModel);
+      for (const mesh of planted.meshes) mesh.freezeWorldMatrix();
+      for (const mesh of planted.shaded) mesh.receiveShadows = true;
       meshes.push(...planted.meshes);
-      casters.push(...planted.meshes);
+      casters.push(...planted.casters);
       trees.push(...planted.meshes);
       for (const mesh of planted.meshes) isTree.add(mesh);
       near.push(...planted.near);
