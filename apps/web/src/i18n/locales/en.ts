@@ -30,7 +30,7 @@ export const en = {
     flaps: 'Flaps', // shown with the flight data while they are down
     rotor: 'Rotor', // a helicopter's rotor speed
     background: 'Background',
-    opacity: 'Opacity',
+    allElements: 'All elements',
     units: 'Units',
     unitNames: { metric: 'Metric (m, km/h)', imperial: 'Imperial (ft, mph)', knots: 'Aviation (ft, knots)' },
     heading: (degrees: string) => `HDG ${degrees}°`,

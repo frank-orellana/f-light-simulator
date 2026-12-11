@@ -33,7 +33,7 @@ export const es: Messages = {
     flaps: 'Flaps',
     rotor: 'Rotor',
     background: 'Fondo',
-    opacity: 'Opacidad',
+    allElements: 'Todos los elementos',
     units: 'Unidades',
     unitNames: { metric: 'Métrico (m, km/h)', imperial: 'Imperial (ft, mph)', knots: 'Aeronáutico (ft, nudos)' },
     heading: (degrees: string) => `RUMBO ${degrees}°`,

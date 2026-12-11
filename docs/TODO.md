@@ -244,7 +244,6 @@ The plan is TREES.md; steps in its order.
 - [ ] Fine-tune camera views per aircraft; check portrait and landscape.
 - [ ] Graphics presets: add shadows, view distance, vegetation rings (TREES.md) and texture
       quality as they arrive.
-- [ ] OSD: opacity per element (one slider for all today).
 - [ ] OSD for airplanes: throttle lever, pedals, yoke, stick or wheel.
 - [ ] OSD for drones: Betaflight-like, with horizon and crosshair.
 - [ ] Sound: engine, wind, crash.

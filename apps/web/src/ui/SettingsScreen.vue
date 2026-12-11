@@ -7,9 +7,9 @@ import {
   type ControllerProfile, type Profile, type TouchMode,
 } from '@f-light/core/profile';
 import {
-  FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, GRAPHICS_PRESETS, OSD_ITEMS, RENDER_SCALES, SCENERY_DETAILS,
-  SEASONS, SHADOW_DETAILS, UNITS, VIDEO_QUALITIES, presetOf, withPreset, type FlightDataField, type FovView, type GraphicsPreset,
-  type GraphicsSettings, type OsdItem, type OsdSettings, type RenderScale, type SceneryDetail, type Season, type ShadowDetail, type Units,
+  FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, GRAPHICS_PRESETS, OSD_ITEMS, PLACED_OSD_ITEMS, RENDER_SCALES, SCENERY_DETAILS,
+  SEASONS, SHADOW_DETAILS, UNITS, VIDEO_QUALITIES, osdOpacity, presetOf, withPreset, type FlightDataField, type FovView, type GraphicsPreset,
+  type GraphicsSettings, type OsdItem, type OsdSettings, type PlacedOsdItem, type RenderScale, type SceneryDetail, type Season, type ShadowDetail, type Units,
   type VideoQuality,
 } from '@f-light/core/settings';
 import { languages, signedDegrees, t } from '../i18n';
@@ -61,6 +61,11 @@ const scaleLabel = (s: RenderScale) => (s === 'auto' ? t.auto : t.graphics.perce
 
 const setOsd = (patch: Partial<OsdSettings>) => emit('osd', { ...props.profile.osd, ...patch });
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
+/** Background opacity: the one for all resets each element's own; an element's sets just it. */
+const percentOf = (e: Event) => Number((e.target as HTMLInputElement).value) / 100;
+const setOpacity = (e: Event) => setOsd({ opacity: percentOf(e), itemOpacity: {} });
+const setItemOpacity = (item: PlacedOsdItem, e: Event) =>
+  setOsd({ itemOpacity: { ...props.profile.osd.itemOpacity, [item]: percentOf(e) } });
 const showItem = (item: OsdItem, on: boolean) => setOsd({ show: { ...props.profile.osd.show, [item]: on } });
 const showField = (field: FlightDataField, on: boolean) =>
   setOsd({ flightData: { ...props.profile.osd.flightData, [field]: on } });
@@ -336,13 +341,20 @@ async function importFile(e: Event) {
 
         <h2>{{ t.osd.background }}</h2>
         <label class="slider">
-          <span>{{ t.osd.opacity }}</span>
-          <input
-            type="range" min="0" max="100" step="5" :value="Math.round(profile.osd.opacity * 100)"
-            @input="setOsd({ opacity: Number(($event.target as HTMLInputElement).value) / 100 })"
-          >
+          <span>{{ t.osd.allElements }}</span>
+          <input type="range" min="0" max="100" step="5" :value="Math.round(profile.osd.opacity * 100)" @input="setOpacity">
           <output>{{ t.graphics.percent(Math.round(profile.osd.opacity * 100)) }}</output>
         </label>
+        <template v-for="item in PLACED_OSD_ITEMS" :key="item">
+          <label v-if="profile.osd.show[item]" class="slider">
+            <span>{{ t.osd.items[item] }}</span>
+            <input
+              type="range" min="0" max="100" step="5" :value="Math.round(osdOpacity(profile.osd, item) * 100)"
+              @input="setItemOpacity(item, $event)"
+            >
+            <output>{{ t.graphics.percent(Math.round(osdOpacity(profile.osd, item) * 100)) }}</output>
+          </label>
+        </template>
 
         <h2>{{ t.osd.units }}</h2>
         <select
