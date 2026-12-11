@@ -24,6 +24,8 @@ export const PROP_DISC = 'propDisc';
 const PARTS: { name: string; axis: Vector3; angle: (p: MovingParts) => number }[] = [
   { name: 'aileron_L', axis: Vector3.Right(), angle: (p) => -p.aileronLeft }, // its hinge points the other way
   { name: 'aileron_R', axis: Vector3.Right(), angle: (p) => p.aileronRight },
+  { name: 'flap_L', axis: Vector3.Right(), angle: (p) => -p.flap }, // as the ailerons: both go down
+  { name: 'flap_R', axis: Vector3.Right(), angle: (p) => p.flap },
   { name: 'elevator', axis: Vector3.Right(), angle: (p) => p.elevator },
   { name: 'rudder', axis: Vector3.Right(), angle: (p) => -p.rudder },
   { name: 'prop', axis: Vector3.Up(), angle: (p) => p.prop },

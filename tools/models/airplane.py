@@ -7,7 +7,8 @@
 # (x right, y up, z forward, origin at the centre of gravity), converted to Blender's.
 #
 # Moving parts are separate objects whose origin sits on the hinge line, with the hinge
-# along the object's local X axis: aileron_L, aileron_R, elevator, rudder. The prop spins
+# along the object's local X axis: aileron_L, aileron_R, flap_L, flap_R (if it has flaps),
+# elevator, rudder. The prop spins
 # about its local Z axis (forward).
 import bpy, bmesh, json, math, os, sys
 from mathutils import Matrix, Vector
@@ -169,6 +170,12 @@ hinge = 1 - ail['chord']
 ail_from = w_half * (1 - ail.get('span', 0.5))
 fixed_foil = cut(foil, 0, hinge)
 moving_foil = [((p[0] - hinge) / ail['chord'], p[1] / ail['chord']) for p in cut(foil, hinge, 1)]
+# Flaps: on the inner span, from the root up to the ailerons.
+flap = wing.get('flap')
+if flap:
+    f_hinge = 1 - flap['chord']
+    flap_fixed = cut(foil, 0, f_hinge)
+    flap_foil = [((p[0] - f_hinge) / flap['chord'], p[1] / flap['chord']) for p in cut(foil, f_hinge, 1)]
 
 
 def along_wing(side, d):
@@ -178,15 +185,22 @@ def along_wing(side, d):
 for side, tag in ((1, 'R'), (-1, 'L')):
     normal = (-side * math.sin(w_dih), math.cos(w_dih), 0)
     root, mid, tip = along_wing(side, 0), along_wing(side, ail_from), along_wing(side, w_half)
-    panel(f'wing_{tag}_inner', M['wing'], foil, root, mid, w_chord, w_chord, normal)
+    panel(f'wing_{tag}_inner', M['wing'], flap_fixed if flap else foil, root, mid, w_chord, w_chord, normal)
     panel(f'wing_{tag}_outer', M['wing'], fixed_foil, mid, tip, w_chord, w_chord, normal)
-    # The aileron, in its own frame: origin on the hinge line, local X along it.
-    lead_mid = tuple(mid[k] + (0, 0, -hinge * w_chord)[k] for k in range(3))
-    lead_tip = tuple(tip[k] + (0, 0, -hinge * w_chord)[k] for k in range(3))
-    centre = tuple((lead_mid[k] + lead_tip[k]) / 2 for k in range(3))
     span_dir = (side * math.cos(w_dih), math.sin(w_dih), 0)
-    panel(f'aileron_{tag}', M['trim'], moving_foil, lead_mid, lead_tip, ail['chord'] * w_chord,
-          ail['chord'] * w_chord, normal, origin=centre, basis=(span_dir, normal))
+
+    def hinged(name, mat, outline, start, end, at):
+        """A moving surface behind the wing at chord fraction at, in its own frame: origin on
+        the hinge line, local X along it."""
+        lead_a = tuple(start[k] + (0, 0, -at * w_chord)[k] for k in range(3))
+        lead_b = tuple(end[k] + (0, 0, -at * w_chord)[k] for k in range(3))
+        centre = tuple((lead_a[k] + lead_b[k]) / 2 for k in range(3))
+        chord = (1 - at) * w_chord
+        panel(name, mat, outline, lead_a, lead_b, chord, chord, normal, origin=centre, basis=(span_dir, normal))
+
+    hinged(f'aileron_{tag}', M['trim'], moving_foil, mid, tip, hinge)
+    if flap:
+        hinged(f'flap_{tag}', M['wing'], flap_foil, root, mid, f_hinge)
 
 # ---- tail -----------------------------------------------------------------------------
 thin = airfoil('symmetric', 0.08)
