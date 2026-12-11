@@ -43,14 +43,17 @@ export function inFront(material: Material) {
 /** Side of the tiles of houses and trees, in metres. */
 const TILE = 500;
 /**
- * Per scenery detail: the share of trees drawn, how far tiles of houses show (at least: a
- * tile shows while its centre is within reach plus half its diagonal), and how far trees
- * do: they fade out over the last part of it (FADE), so no tile's edge shows.
+ * Per scenery detail: the share of trees drawn far away; how near the camera or the aircraft
+ * every tree is drawn (dense: a tile of the others shows while a part of it is this near);
+ * how far tiles of houses show (at least: a tile shows while its centre is within reach plus
+ * half its diagonal); and how far trees do: they fade out over the last part of it (FADE),
+ * so no tile's edge shows. Every tree is solid on every device (App.vue), so every one that
+ * can be flown into is drawn. See docs/TREES.md.
  */
-const SCENERY: Record<SceneryDetail, { trees: number; reach: number; treeReach: number }> = {
-  low: { trees: 0.3, reach: 900, treeReach: 900 },
-  medium: { trees: 0.55, reach: 1500, treeReach: 1500 },
-  high: { trees: 1, reach: Infinity, treeReach: 2500 },
+const SCENERY: Record<SceneryDetail, { trees: number; dense: number; reach: number; treeReach: number }> = {
+  low: { trees: 0.3, dense: 300, reach: 900, treeReach: 900 },
+  medium: { trees: 0.55, dense: 500, reach: 1500, treeReach: 1500 },
+  high: { trees: 1, dense: Infinity, reach: Infinity, treeReach: 2500 },
 };
 /** Trees fade out from this share of their reach. */
 const FADE = 0.85;
@@ -85,7 +88,7 @@ function tiled(source: Mesh, reach: number) {
       tile.matrices.push(matrix);
       looks.forEach((colour, i) => tile.looks[i].push(colour[0], colour[1], colour[2], 1));
     },
-    /** The tiles' meshes, and what shows look i on all of them. */
+    /** The tiles' meshes, and what shows look i on all of them. Then dispose of the source. */
     build() {
       const meshes: Mesh[] = [], shows: ((look: number) => void)[] = [];
       for (const [key, { matrices, looks }] of tiles) {
@@ -100,7 +103,6 @@ function tiled(source: Mesh, reach: number) {
         }
         meshes.push(mesh);
       }
-      source.dispose(false, false); // not its material: the tiles use it
       return { meshes, show: (look: number) => { for (const s of shows) s(look); } };
     },
   };
@@ -224,6 +226,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       const tiles = tiled(mesh, reach);
       matrices.forEach((m, i) => tiles.add(where[2 * i], where[2 * i + 1], m, colours[i]));
       meshes.push(...tiles.build().meshes);
+      mesh.dispose(false, false); // not its material: the tiles use it
     } else {
       instances(mesh, matrices);
       meshes.push(mesh);
@@ -254,9 +257,6 @@ const BROADLEAF: readonly (readonly Leaves[])[] = [
   [OAK],
 ];
 type PlantedTree = FileTree;
-
-/** The share of trees drawn at this scenery detail: the physics makes the same ones solid. */
-export const treeShare = (scenery: SceneryDetail) => SCENERY[scenery].trees;
 
 const treeFiles = new Map<string, Promise<FileTree[]>>();
 /** A map's tree file (FieldMap.treeFile), fetched once for the scenery and the physics. */
@@ -295,10 +295,11 @@ const CONIFER = 1;
  * Trees (core FieldMap.treeFile), one draw call per part and tile: trunks; cones for
  * spruces and cedars; round crowns for broadleaf trees and, high on a long trunk, for
  * pines. Every tree is turned, tilted and shaped a little differently, and coloured by its
- * kind and place in summer and autumn. share: the part of them drawn.
+ * kind and place in summer and autumn. share: the part of them drawn far away; the others
+ * are in tiles of their own (near), shown only near the camera or the aircraft.
  */
 function plantTrees(scene: Scene, paint: Paint, trees: readonly PlantedTree[], map: FieldMap, share: number, reach: number) {
-  if (!trees.length) return { meshes: [] as Mesh[], show: (_season: Season) => {} };
+  if (!trees.length) return { meshes: [] as Mesh[], near: [] as Mesh[], show: (_season: Season) => {} };
   // Few faces (thousands are drawn), none never seen: the trunks have no caps.
   const trunkMesh = MeshBuilder.CreateCylinder('trunk', { height: 1, diameter: 1, tessellation: 4, cap: Mesh.NO_CAP }, scene);
   trunkMesh.material = paint('bark', 0.33, 0.25, 0.18);
@@ -308,14 +309,15 @@ function plantTrees(scene: Scene, paint: Paint, trees: readonly PlantedTree[], m
   const trunkReach = Math.min(reach, TRUNKS);
   fadeWithDistance(trunkMesh.material, trunkReach * FADE, trunkReach);
   fadeWithDistance(coneMesh.material, reach * FADE, reach);
-  const trunk = tiled(trunkMesh, trunkReach), cone = tiled(coneMesh, reach), crown = tiled(crownMesh, reach);
+  const tiles = () => ({ trunk: tiled(trunkMesh, trunkReach), cone: tiled(coneMesh, reach), crown: tiled(crownMesh, reach) });
+  const far = tiles(), near = share < 1 ? tiles() : far;
   const turn = new Quaternion(), size = new Vector3(), centre = new Vector3();
-  const place = (tiles: typeof crown, t: PlantedTree, y: number, w: number, h: number, d: number, yaw: number, lean: number, leanTo: number, ...looks: number[][]) => {
+  const place = (parts: typeof far.crown, t: PlantedTree, y: number, w: number, h: number, d: number, yaw: number, lean: number, leanTo: number, ...looks: number[][]) => {
     Quaternion.RotationYawPitchRollToRef(yaw, lean * Math.cos(leanTo), lean * Math.sin(leanTo), turn);
-    tiles.add(t.x, t.z, Matrix.Compose(size.set(w, h, d), turn, centre.set(t.x, y, t.z)), ...looks);
+    parts.add(t.x, t.z, Matrix.Compose(size.set(w, h, d), turn, centre.set(t.x, y, t.z)), ...looks);
   };
   for (const [i, t] of trees.entries()) {
-    if (!treeShown(i, share)) continue;
+    const { trunk, cone, crown } = treeShown(i, share) ? far : near;
     const r = (k: number) => pick(i + k * 0.137); // this tree's own random numbers
     const ground = heightAt(map, t.x, t.z), h = t.height, conifer = t.kind % 2 === 1, where = Math.floor(t.kind / 2);
     const yaw = r(1) * Math.PI * 2, lean = r(2) * 0.08, leanTo = r(3) * Math.PI * 2;
@@ -340,10 +342,14 @@ function plantTrees(scene: Scene, paint: Paint, trees: readonly PlantedTree[], m
       place(crown, t, ground + h - tall / 2, w, tall, w * (0.75 + r(11) * 0.4), yaw, lean, leanTo, summer, autumn);
     }
   }
-  const parts = [trunk.build(), cone.build(), crown.build()];
+  const build = (set: typeof far) => [set.trunk.build(), set.cone.build(), set.crown.build()];
+  const farParts = build(far), nearParts = near === far ? [] : build(near);
+  for (const source of [trunkMesh, coneMesh, crownMesh]) source.dispose(false, false); // not the materials: the tiles use them
+  const parts = [...farParts, ...nearParts];
   const looks: Record<Season, number> = { summer: 0, autumn: 1 };
   return {
     meshes: parts.flatMap((p) => p.meshes),
+    near: nearParts.flatMap((p) => p.meshes),
     show: (season: Season) => { for (const p of parts) p.show(looks[season]); },
   };
 }
@@ -355,6 +361,11 @@ export interface Field {
   readonly trees: readonly Mesh[];
   /** Whether mesh is a tree tile with no part within reach (level metres) of (x, z). */
   treeBeyond(mesh: AbstractMesh, x: number, z: number, reach: number): boolean;
+  /**
+   * Each frame, with the main camera and the aircraft here: shows every tree near either,
+   * past them only the share of the scenery detail.
+   */
+  update(eye: Vector3, aircraft: Vector3): void;
   /** Recolours the trees. */
   setSeason(season: Season): void;
   /** Removes the scenery, materials included. */
@@ -364,7 +375,7 @@ export interface Field {
 /** Builds the map's scenery, with this much detail, its trees coloured for the season. */
 export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: SceneryDetail, season: Season): Field {
   const meshes: Mesh[] = [];
-  const { trees: share, reach, treeReach } = SCENERY[scenery];
+  const { trees: share, dense, reach, treeReach } = SCENERY[scenery];
 
   const photo = map.imagery?.length ? groundMaterial(scene, map.imagery, GRASS, map.origin ? -map.origin.elevation : -Infinity) : undefined;
   const groundPaint = photo ?? paint('grass', GRASS.r, GRASS.g, GRASS.b);
@@ -390,7 +401,7 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
   // The perimeter is drawn by boundary.ts, at the active view's.
   const listed = plantTrees(scene, paint, map.trees.map((t) => ({ ...t, kind: CONIFER })), map, share, treeReach);
   casters.push(...listed.meshes);
-  const trees = [...listed.meshes];
+  const trees = [...listed.meshes], near = [...listed.near];
   const isTree = new Set<AbstractMesh>(trees);
   meshes.push(...casters);
   const forests = [listed];
@@ -412,6 +423,7 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
       casters.push(...planted.meshes);
       trees.push(...planted.meshes);
       for (const mesh of planted.meshes) isTree.add(mesh);
+      near.push(...planted.near);
       planted.show(season);
       forests.push(planted);
     }).catch(() => { /* no trees: the photo still shows the woods */ });
@@ -421,6 +433,11 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
     casters,
     trees,
     treeBeyond: (mesh, x, z, reach) => isTree.has(mesh) && levelDistance(mesh, x, z) > reach,
+    update(eye, aircraft) {
+      for (const mesh of near) {
+        mesh.isVisible = levelDistance(mesh, eye.x, eye.z) <= dense || levelDistance(mesh, aircraft.x, aircraft.z) <= dense;
+      }
+    },
     setSeason(next) {
       season = next;
       for (const forest of forests) forest.show(season);

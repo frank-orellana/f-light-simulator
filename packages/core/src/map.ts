@@ -20,17 +20,15 @@ export function decodeTrees(buffer: ArrayBuffer): FileTree[] {
 }
 
 /**
- * Whether the tree at this place in its list is among the share drawn at a lower scenery
- * detail. The renderer and the physics both ask, so the trees flown into are those shown.
+ * Whether the tree at this place in its list is among the share drawn far away at a lower
+ * scenery detail (near the camera and the aircraft every tree is, and every tree is solid).
+ * The same trees each time, so the far forest does not change as the camera moves.
  */
 export function treeShown(index: number, share: number) {
   if (share >= 1) return true;
   const v = Math.sin((index + 0.75) * 12.9898) * 43758.5453;
   return v - Math.floor(v) < share;
 }
-/** The trees of a list drawn at this share (see treeShown). */
-export const shownTrees = <T extends Tree>(trees: readonly T[], share: number) =>
-  share >= 1 ? trees : trees.filter((_, i) => treeShown(i, share));
 
 /** What wheels roll on: see SURFACES in world.ts. */
 /** Water is the terrain's only, trees are trees': anything touching either has crashed. */

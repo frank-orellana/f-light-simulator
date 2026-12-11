@@ -8,7 +8,6 @@ import type { KeyBindings } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import { AIRCRAFT, CADET, createFlightModel, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
 import { findMap } from '@f-light/core/maps';
-import { shownTrees } from '@f-light/core/map';
 import { FlightSession } from '@f-light/core/session';
 import { stallWarning } from '@f-light/core/flightModel';
 import { DEFAULT_ASSIST, isAssistLevel } from '@f-light/core/assist';
@@ -35,7 +34,7 @@ import { createFrameStats } from './platform/frameStats';
 import { createViewCosts } from './platform/viewCosts';
 import { browserSummary, reportError, setTelemetryEnabled, track } from './platform/telemetry';
 import { nextView, startRenderer, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
-import { loadTerrain, loadTreeFile, treeShare } from './render/field';
+import { loadTerrain, loadTreeFile } from './render/field';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import ControllerStatus from './ui/ControllerStatus.vue';
@@ -306,16 +305,16 @@ async function useMap(id: string | undefined) {
   void solidTrees();
 }
 /**
- * Makes the trees drawn at the player's scenery detail solid, the tree file's too once it
- * has loaded: what can be seen can be hit, and nothing else.
+ * Makes every tree solid, the tree file's too once it has loaded, whatever the scenery
+ * detail: the same forest on every device. The scenery draws every tree near the camera
+ * and the aircraft (render/field.ts).
  */
 async function solidTrees() {
-  const map = session.map, share = treeShare(profile.value.graphics.scenery);
+  const map = session.map;
   const fromFile = map.treeFile ? await loadTreeFile(map.treeFile).catch(() => []) : [];
-  if (session.map !== map || share !== treeShare(profile.value.graphics.scenery)) return; // changed meanwhile
-  session.setTrees([...shownTrees(map.trees, share), ...shownTrees(fromFile, share)]);
+  if (session.map !== map) return; // changed meanwhile
+  session.setTrees([...map.trees, ...fromFile]);
 }
-watch(() => profile.value.graphics.scenery, () => void solidTrees());
 /**
  * The assist level takes effect as soon as it is picked, also mid-flight, and over the flight
  * mode switch; the rest waits for Fly.

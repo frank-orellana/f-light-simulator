@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ComponentAirplane } from '../src/airplane.ts';
 import { CADET } from '../src/aircraft.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
-import { shownTrees, type Structure } from '../src/map.ts';
+import { treeShown, type Structure } from '../src/map.ts';
 import { TOWN_AIRFIELD as TEST_FIELD } from '../src/town.ts';
 import type { Vec3 } from '../src/math.ts';
 import { FlightSession } from '../src/session.ts';
@@ -161,10 +161,10 @@ test('flying into a tree is a crash; over it is not', () => {
   }
 });
 
-test('the trees shown at a lower detail are a steady share, the same each time', () => {
-  const trees = Array.from({ length: 2000 }, (_, i) => ({ x: i, z: 0, height: 5 }));
-  const half = shownTrees(trees, 0.5);
-  assert.ok(half.length > 900 && half.length < 1100, `${half.length}`);
-  assert.deepEqual(shownTrees(trees, 0.5), half);
-  assert.equal(shownTrees(trees, 1), trees);
+test('the trees shown far away at a lower detail are a steady share, the same each time', () => {
+  const shown = (share: number) => Array.from({ length: 2000 }, (_, i) => treeShown(i, share));
+  const half = shown(0.5).filter(Boolean).length;
+  assert.ok(half > 900 && half < 1100, `${half}`);
+  assert.deepEqual(shown(0.5), shown(0.5));
+  assert.ok(shown(1).every(Boolean));
 });

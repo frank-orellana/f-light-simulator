@@ -406,6 +406,7 @@ export function startRenderer(
     main.update(getView(), dt, graphics.fov);
     const eye = main.camera.globalPosition;
     world.update(dt, eye.x, eye.z, eye.y);
+    field?.update(eye, plane.position);
     if (cabin && getView() === 'cockpit') cabin.update(state);
     moving?.update(state);
     heli?.update(state);
