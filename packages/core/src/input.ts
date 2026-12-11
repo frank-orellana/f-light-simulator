@@ -151,6 +151,9 @@ export interface Binding {
   /** The flight mode switch on a stepping button: its presses also stop at Easy, before
    *  Trainer (read as position -1). */
   easy?: boolean;
+  /** A centred control's dead zone: the share of travel each side of rest (0..0.5) that reads
+   *  as centre; the rest of the travel still reaches full. Worn or loose sticks need some. */
+  dead?: number;
 }
 
 /**
@@ -174,6 +177,19 @@ const readHat = (raw: number[], b: Binding) => {
 };
 /** The four sticks are always bound; aux controls only when the player (or a default) binds them. */
 export type Mapping = Record<ControlName, Binding> & Partial<Record<AuxName, Binding>>;
+
+/** One physical input as the player counts them: axes and buttons each from 1. */
+export interface InputRef { kind: 'axis' | 'button'; n: number }
+/** A raw channel (axes first, then buttons, as readRaw lists them) as the player counts it. */
+export const inputRef = (channel: number, axes: number): InputRef =>
+  channel < axes ? { kind: 'axis', n: channel + 1 } : { kind: 'button', n: channel - axes + 1 };
+/** What a binding reads, for showing to the player ("Axis 3", "Buttons 5 and 6", "Hat, left
+ *  and right"): its input, the other way's for a split pair, and the hat axis if a hat. */
+export function bindingInputs(b: Binding, axes: number): { inputs: InputRef[]; hat?: 'x' | 'y' } {
+  const inputs = [inputRef(b.channel, axes)];
+  if (b.opposite) inputs.push(inputRef(b.opposite.channel, axes));
+  return b.hat ? { inputs, hat: b.hat } : { inputs };
+}
 
 export function readRaw(pad: {
   axes: ReadonlyArray<number>;
@@ -267,6 +283,7 @@ function copyBinding(b: Binding): Binding {
   if (b.hat) out.hat = b.hat;
   if (b.step) out.step = true;
   if (b.easy) out.easy = true;
+  if (b.dead) out.dead = b.dead;
   return out;
 }
 
@@ -280,8 +297,8 @@ export function readOneWay(raw: number[], b: Binding): number {
 /** The same control the other way round: a split one swaps its two inputs. */
 export function invertBinding(b: Binding): Binding {
   if (!b.opposite) return { ...b, sign: b.sign === 1 ? -1 : 1 };
-  const { opposite, ...positive } = b;
-  return { ...opposite, opposite: positive };
+  const { opposite, dead, ...positive } = b;
+  return dead ? { ...opposite, opposite: positive, dead } : { ...opposite, opposite: positive };
 }
 
 /**
@@ -313,13 +330,20 @@ export class DigitalSticks {
   }
 }
 
-/** Self-centring controls: -1..1 around the captured rest position, or a split pair's difference. */
+/** Self-centring controls: -1..1 around the captured rest position, or a split pair's
+ *  difference, through the binding's dead zone. */
 export function readCentred(raw: number[], b: Binding): number {
   if (b.hat) return readHat(raw, b) + 0;
-  if (b.opposite) return clamp(readOneWay(raw, b) - readOneWay(raw, b.opposite), -1, 1) + 0;
-  const offset = (raw[b.channel] ?? b.rest) - b.rest;
-  const span = offset >= 0 ? b.max - b.rest : b.rest - b.min;
-  return span > 0 ? clamp((offset / span) * b.sign, -1, 1) + 0 : 0; // + 0 turns -0 into 0
+  let v: number;
+  if (b.opposite) v = clamp(readOneWay(raw, b) - readOneWay(raw, b.opposite), -1, 1);
+  else {
+    const offset = (raw[b.channel] ?? b.rest) - b.rest;
+    const span = offset >= 0 ? b.max - b.rest : b.rest - b.min;
+    v = span > 0 ? clamp((offset / span) * b.sign, -1, 1) : 0;
+  }
+  const dead = clamp(b.dead ?? 0, 0, 0.5);
+  if (dead) v = Math.abs(v) <= dead ? 0 : Math.sign(v) * (Math.abs(v) - dead) / (1 - dead);
+  return v + 0; // + 0 turns -0 into 0
 }
 
 /** Throttle has no centre: 0 at the low end of travel, 1 at the high end. */

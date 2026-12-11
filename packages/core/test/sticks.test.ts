@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auxOf, copyMapping, detectAux, detectBinding, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, invertBinding, isCentred, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
+  auxOf, bindingInputs, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, invertBinding, isCentred, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
   toStick, type Binding, type Controls, type SwitchSteps,
 } from '../src/input.ts';
 import { controllerFromText, mappingInMode, migrateProfile } from '../src/profile.ts';
@@ -194,4 +194,26 @@ test('a d-pad reads full throw before the ramp', () => {
   assert.equal(c.roll, 1);
   assert.equal(c.yaw, 1);
   assert.equal(c.pitch, 0);
+});
+
+test('a dead zone reads as centre and the rest of the travel still reaches full', () => {
+  const b: Binding = { channel: 0, rest: 0, min: -1, max: 1, sign: 1, dead: 0.1 };
+  assert.equal(readCentred([0.05], b), 0);
+  assert.equal(readCentred([-0.1], b), 0);
+  assert.ok(Math.abs(readCentred([0.55], b) - 0.5) < 1e-9);
+  assert.equal(readCentred([1], b), 1);
+  assert.equal(readCentred([-1], b), -1);
+  // A split pair keeps its dead zone when inverted.
+  const pair: Binding = { ...b, channel: 4, rest: 0, min: 0, max: 1, opposite: { channel: 5, rest: 0, min: 0, max: 1, sign: 1 } };
+  assert.equal(invertBinding(pair).dead, 0.1);
+  assert.equal(copyMapping({ roll: b, pitch: b, yaw: b, throttle: b }).roll.dead, 0.1);
+});
+
+test('inputs are named as the player counts them: axes, then buttons, from 1', () => {
+  assert.deepEqual(inputRef(2, 6), { kind: 'axis', n: 3 });
+  assert.deepEqual(inputRef(6, 6), { kind: 'button', n: 1 });
+  const pair: Binding = { channel: 10, rest: 0, min: 0, max: 1, sign: 1, opposite: { channel: 11, rest: 0, min: 0, max: 1, sign: 1 } };
+  assert.deepEqual(bindingInputs(pair, 6), { inputs: [{ kind: 'button', n: 5 }, { kind: 'button', n: 6 }] });
+  const hat: Binding = { channel: 9, rest: 9 / 7, min: -1, max: 1, sign: 1, hat: 'x' };
+  assert.deepEqual(bindingInputs(hat, 10), { inputs: [{ kind: 'axis', n: 10 }], hat: 'x' });
 });
