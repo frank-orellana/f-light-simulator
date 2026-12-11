@@ -288,8 +288,8 @@ export interface TrainingMarker {
   size?: Vec3;
   shape?: 'circle' | 'rect';
   points?: readonly Vec3[];
-  /** Per-segment passed flags for `kind: 'path'` so each box turns green when crossed. */
-  pointsPassed?: readonly boolean[];
+  /** Per-segment state for `kind: 'path'` (pending = blue, passed = green, missed = orange). */
+  pointsState?: readonly ('pending' | 'passed' | 'missed')[];
   /** 0..1 continuous progress fill (e.g. hover ring, capture halo). */
   progress?: number;
 }
@@ -765,7 +765,7 @@ export class TrainingRunner {
   private attempts = 1;
   private stepRetries = 0;
   private goalRt!: GoalRuntime;
-  private pathHits: boolean[][] = [];
+  private pathStates: ('pending' | 'passed' | 'missed')[][] = [];
   private stepScores: ScoreItem[][] = [];
   private prevPos: Vec3 | undefined;
   private failKey: string | null = null;
@@ -872,8 +872,8 @@ export class TrainingRunner {
     if (!keepRetries) this.stepRetries = 0;
     const step = this.lesson.steps[index];
     this.goalRt = createGoalRuntime(step.goal);
-    this.pathHits = (step.markers ?? []).map((m) =>
-      m.kind === 'path' ? Array.from({ length: Math.max(0, m.points.length - 1) }, () => false) : []);
+    this.pathStates = (step.markers ?? []).map((m) =>
+      m.kind === 'path' ? Array.from({ length: Math.max(0, m.points.length - 1) }, () => 'pending') : []);
     this.emit({ type: 'step_started', stepIndex: index, stepId: step.id });
     if (allowTeleport && step.teleportOnEnter && step.checkpoint) {
       this.emit({ type: 'spawn_requested', spawn: this.currentCheckpoint() });
@@ -892,9 +892,9 @@ export class TrainingRunner {
       for (let i = 0; i < step.markers.length; i++) {
         const m = step.markers[i];
         if (m.kind === 'path' && m.weight && m.weight > 0) {
-          const hits = this.pathHits[i] ?? [];
-          const total = Math.max(1, hits.length);
-          const count = skipped ? 0 : hits.filter(Boolean).length;
+          const states = this.pathStates[i] ?? [];
+          const total = Math.max(1, states.length);
+          const count = skipped ? 0 : states.filter((s) => s === 'passed').length;
           items.push({
             labelKey: m.labelKey ?? 'boxes',
             earned: m.weight * (count / total) * retryFactor,
@@ -1061,23 +1061,36 @@ export class TrainingRunner {
       }
     }
 
-    // Build explicit static step markers (updating per-box path hits) + evaluate active goal.
+    // Build explicit static step markers (updating per-box passed/missed states) + evaluate goal.
     const markers: TrainingMarker[] = [];
     if (step.markers) {
       for (let i = 0; i < step.markers.length; i++) {
         const m = step.markers[i];
         if (m.kind === 'path') {
           const pts = m.points.map((p) => anchorToWorld(anchor, p, this.groundAt));
-          const hits = this.pathHits[i] ?? [];
+          const states = this.pathStates[i] ?? [];
           const radius = m.hitRadius ?? 4.5;
           for (let k = 0; k < pts.length - 1; k++) {
-            if (hits[k]) continue;
-            const mx = (pts[k][0] + pts[k + 1][0]) * 0.5;
-            const my = (pts[k][1] + pts[k + 1][1]) * 0.5;
-            const mz = (pts[k][2] + pts[k + 1][2]) * 0.5;
-            const horiz = Math.hypot(state.position[0] - mx, state.position[2] - mz);
+            if (states[k] !== 'pending') continue;
+            const a = pts[k], b = pts[k + 1];
+            const mx = (a[0] + b[0]) * 0.5;
+            const my = (a[1] + b[1]) * 0.5;
+            const mz = (a[2] + b[2]) * 0.5;
+            const dx = state.position[0] - mx;
+            const dz = state.position[2] - mz;
+            const horiz = Math.hypot(dx, dz);
             const vert = Math.abs(state.position[1] - my);
-            if (horiz <= radius && vert <= radius + 3) hits[k] = true;
+            if (horiz <= radius && vert <= radius + 3) {
+              states[k] = 'passed';
+              continue;
+            }
+            // If the aircraft moves past this box along the path direction without hitting it, mark missed (orange).
+            const sx = b[0] - a[0], sz = b[2] - a[2];
+            const segLen = Math.hypot(sx, sz);
+            if (segLen > 1e-4) {
+              const along = (dx * sx + dz * sz) / segLen;
+              if (along > radius) states[k] = 'missed';
+            }
           }
           markers.push({
             id: `${step.id}-path-${i}`,
@@ -1085,7 +1098,7 @@ export class TrainingRunner {
             state: 'active',
             position: pts[0] ?? anchor.position,
             points: pts,
-            pointsPassed: [...hits],
+            pointsState: [...states],
           });
         }
       }

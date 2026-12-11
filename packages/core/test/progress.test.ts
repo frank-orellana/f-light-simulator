@@ -8,7 +8,7 @@ import { syncAchievements, type GameAccountBridge } from '../src/gameAccount.ts'
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
 import {
   emptyProgress, isTutorialCompleted, mergeProgress, normalizeProgress,
-  recordTutorialCompletion, recordTutorialStep, trackCompletion, unsyncedAchievements,
+  recordTutorialCompletion, recordTutorialScore, recordTutorialStep, trackCompletion, unsyncedAchievements,
 } from '../src/progress.ts';
 import { TUTORIALS, TUTORIAL_TRACKS, tutorialsIn } from '../src/tutorials.ts';
 
@@ -125,6 +125,12 @@ test('merging progress keeps the earliest completions/unlocks, highest steps, an
 
 test('tutorial completions persist highest bestScore and fastest bestTime across replays and merges', () => {
   let progress = emptyProgress();
+  // Failed attempt records bestScore without completing the lesson.
+  progress = recordTutorialScore(progress, 'rc-plane-controls', 62);
+  assert.equal(progress.tutorials['rc-plane-controls']?.bestScore, 62);
+  assert.equal(isTutorialCompleted(progress, 'rc-plane-controls'), false);
+  assert.equal(normalizeProgress(progress).tutorials['rc-plane-controls']?.bestScore, 62);
+
   progress = recordTutorialCompletion(progress, 'rc-plane-controls', {
     aircraft: 'cadet', score: 82, elapsed: 45.2, now: 1000,
   }).progress;

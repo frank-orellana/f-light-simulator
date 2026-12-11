@@ -389,11 +389,13 @@ export function createTrainingVisuals(
         for (let k = 0; k < m.points.length - 1 && pi < PATH_POOL; k++) {
           const a = m.points[k], b = m.points[k + 1];
           const mesh = pathNodes[pi++];
-          const hit = m.pointsPassed?.[k] === true;
+          const boxState = m.pointsState?.[k] ?? 'pending';
           mesh.position.set((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5 + 0.1, (a[2] + b[2]) * 0.5);
           mesh.rotation.set(0, Math.atan2(b[0] - a[0], b[2] - a[2]), 0);
-          mesh.material = hit ? passedMat : pathMat;
-          const wave = hit ? 1.15 : 0.85 + 0.25 * Math.sin(time * 4 - k * 0.8);
+          mesh.material = boxState === 'passed' ? passedMat : boxState === 'missed' ? activeMat : pathMat;
+          const wave = boxState === 'passed'
+            ? 1.15
+            : boxState === 'missed' ? 0.9 : 0.85 + 0.25 * Math.sin(time * 4 - k * 0.8);
           mesh.scaling.set(wave, 1, wave);
           mesh.setEnabled(true);
         }

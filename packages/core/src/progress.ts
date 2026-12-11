@@ -53,7 +53,9 @@ export function normalizeProgress(saved: unknown): Progress {
       if (typeof t.aircraft === 'string' && t.aircraft) clean.aircraft = t.aircraft;
       if (isScore(t.bestScore)) clean.bestScore = Math.round(t.bestScore);
       if (isTime(t.bestTime)) clean.bestTime = t.bestTime;
-      if (clean.completedAt !== undefined || clean.bestStep !== undefined) tutorials[id] = clean;
+      if (clean.completedAt !== undefined || clean.bestStep !== undefined || clean.bestScore !== undefined) {
+        tutorials[id] = clean;
+      }
     }
   }
   const achievements: Record<string, AchievementRecord> = {};
@@ -97,6 +99,18 @@ export function recordTutorialStep(progress: Progress, tutorialId: string, step:
   return {
     ...progress,
     tutorials: { ...progress.tutorials, [tutorialId]: { ...prev, bestStep: step } },
+  };
+}
+
+/** Records a non-passing attempt's score (keeps highest bestScore without marking completed). */
+export function recordTutorialScore(progress: Progress, tutorialId: string, score: number): Progress {
+  if (!findTutorial(tutorialId) || !isScore(score)) return progress;
+  const rounded = Math.round(score);
+  const prev = progress.tutorials[tutorialId];
+  if (prev?.bestScore !== undefined && prev.bestScore >= rounded) return progress;
+  return {
+    ...progress,
+    tutorials: { ...progress.tutorials, [tutorialId]: { ...prev, bestScore: rounded } },
   };
 }
 

@@ -429,13 +429,15 @@ test('path boxes, forgiving rings, lateral trackGuide and weighted 70% grading w
   runner.update(0.1, makeState({ position: [0, 1, -25] }), NEUTRAL);
   snap = runner.update(0.1, makeState({ position: [0, 1, -18] }), NEUTRAL);
   const pathMarker = snap.markers.find((m) => m.kind === 'path');
-  assert.equal(pathMarker?.pointsPassed?.[0], true);
+  assert.equal(pathMarker?.pointsState?.[0], 'passed');
+  assert.equal(pathMarker?.pointsState?.[1], 'pending');
   // Passed ring stays visible in green ('passed') briefly instead of vanishing immediately.
   assert.ok(snap.markers.some((m) => m.kind === 'gate' && m.state === 'passed'));
 
-  // Miss ring 1 (z = 0) by rolling wide at x = 10 -> forgiving gate advances without blocking.
+  // Miss box 1 (midpoint z = -10) and ring 1 (z = 0) by rolling wide at x = 10 -> box 1 turns 'missed' (orange).
   runner.update(0.1, makeState({ position: [10, 1, -5] }), NEUTRAL);
   snap = runner.update(0.1, makeState({ position: [10, 1, 2] }), NEUTRAL);
+  assert.equal(snap.markers.find((m) => m.kind === 'path')?.pointsState?.[1], 'missed');
   assert.equal(snap.phase, 'step_complete');
 
   // Complete step 1 (stop box at z = 10): 1/2 boxes (15) + 1/2 rings (20) + stopBox (30) = 65% -> NOT passed (< 70%).
