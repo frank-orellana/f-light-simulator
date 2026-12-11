@@ -332,14 +332,16 @@ export class DigitalSticks {
     roll: { dir: 0, t: 0 }, pitch: { dir: 0, t: 0 }, yaw: { dir: 0, t: 0 },
   };
 
-  /** dir: -1, 0 or 1 (which way it is pushed); dt: seconds since the last read. */
-  read(axis: DigitalAxis, dir: number, dt: number): number {
+  /** dir: -1, 0 or 1 (which way it is pushed); dt: seconds since the last read. start: the
+   *  share of throw a press gives at first (the player's key rates); held, it climbs to full,
+   *  or stays where it starts if that is already more. */
+  read(axis: DigitalAxis, dir: number, dt: number, start: number = DIGITAL_START[axis]): number {
     const h = this.held[axis];
     dir = Math.sign(dir);
     if (dir !== h.dir) { h.dir = dir; h.t = 0; } else h.t += dt;
     if (!dir) return 0;
-    const start = DIGITAL_START[axis];
-    return dir * (start + (DIGITAL_FULL[axis] - start) * Math.min(1, h.t / DIGITAL_RAMP));
+    const full = Math.max(start, DIGITAL_FULL[axis]);
+    return dir * (start + (full - start) * Math.min(1, h.t / DIGITAL_RAMP));
   }
 }
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { combineInputs, NEUTRAL } from '../src/input.ts';
-import { bindKey, defaultKeys, normalizeKeys } from '../src/keys.ts';
+import { combineInputs, DigitalSticks, DIGITAL_START, NEUTRAL } from '../src/input.ts';
+import { bindKey, defaultKeyRates, defaultKeys, normalizeKeyRates, normalizeKeys } from '../src/keys.ts';
 import { migrateProfile } from '../src/profile.ts';
 
 test('profiles saved before key bindings get the defaults', () => {
@@ -37,4 +37,21 @@ test('aux controls combine by kind: levers take the highest, switches the last i
   const radio = { ...NEUTRAL, aux: { flaps: 0.25, flightMode: 2 } };
   assert.deepEqual(combineInputs([stick, keys, radio]).aux, { flaps: 0.5, flightMode: 2 });
   assert.equal(combineInputs([stick]).aux, undefined);
+});
+
+test('key rates: defaults are the built-in feel; stored ones kept within range', () => {
+  assert.deepEqual(migrateProfile({ version: 2 }).keyRates, defaultKeyRates());
+  assert.deepEqual(defaultKeyRates(), { ...DIGITAL_START, throttle: 1 });
+  assert.deepEqual(normalizeKeyRates({ roll: 0.3, pitch: 5, yaw: 'x', throttle: 0 }), {
+    roll: 0.3, pitch: 1, yaw: DIGITAL_START.yaw, throttle: 0.25,
+  });
+});
+
+test('a key press starts at the player rate and climbs to full; above full it stays', () => {
+  const ramp = new DigitalSticks();
+  assert.equal(ramp.read('roll', 1, 0, 0.3), 0.3);
+  assert.equal(ramp.read('roll', 1, 1, 0.3), 1); // held past the ramp
+  assert.equal(ramp.read('pitch', -1, 0, 0.6), -0.6);
+  assert.equal(ramp.read('pitch', -1, 1, 0.6), -0.6); // pitch's full (0.4) is below: it stays
+  assert.equal(new DigitalSticks().read('roll', 1, 0), DIGITAL_START.roll); // no rate: the default
 });

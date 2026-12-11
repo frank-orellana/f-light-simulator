@@ -4,7 +4,7 @@ import { controllerKey } from './controllerInfo.ts';
 import {
   AUX_NAMES, CONTROL_NAMES, DEFAULT_STICK_MODE, isStickMode, remapMode, type Binding, type ControlName, type Mapping, type StickMode,
 } from './input.ts';
-import { defaultKeys, normalizeKeys, type KeyBindings } from './keys.ts';
+import { defaultKeyRates, defaultKeys, normalizeKeyRates, normalizeKeys, type KeyBindings, type KeyRates } from './keys.ts';
 import { emptyProgress, normalizeProgress, type Progress } from './progress.ts';
 import { normalizeSetups, type AircraftSetup } from './setup.ts';
 import {
@@ -45,6 +45,7 @@ export interface Profile {
   graphics: GraphicsSettings;
   osd: OsdSettings;
   keys: KeyBindings;
+  keyRates: KeyRates; // how far a key press moves each control, and how fast power keys move
   stickMode: StickMode; // the pilot's mode: every controller and the touch sticks follow it
   restartInPlace: boolean; // after a crash: see FlightSession.restartInPlace
   showWelcome: boolean; // the welcome message at start, till the player turns it off
@@ -65,6 +66,7 @@ export const defaultProfile = (): Profile => ({
   graphics: defaultGraphics(),
   osd: defaultOsd(),
   keys: defaultKeys(),
+  keyRates: defaultKeyRates(),
   stickMode: DEFAULT_STICK_MODE,
   restartInPlace: false,
   showWelcome: true,
@@ -195,7 +197,7 @@ export function migrateProfile(saved: unknown): Profile {
     const saved = p as Partial<Profile>;
     return {
       ...defaultProfile(), ...saved, graphics: normalizeGraphics(saved.graphics), osd: normalizeOsd(saved.osd),
-      keys: normalizeKeys(saved.keys), controllers: byModel(saved.controllers ?? {}),
+      keys: normalizeKeys(saved.keys), keyRates: normalizeKeyRates(saved.keyRates), controllers: byModel(saved.controllers ?? {}),
       setups: normalizeSetups(saved.setups),
       progress: normalizeProgress(saved.progress),
       stickMode: pilotMode(saved),
