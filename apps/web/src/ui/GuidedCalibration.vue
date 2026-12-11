@@ -14,7 +14,7 @@ import { raw } from './live';
 import { inputLabel } from './inputLabel';
 import SetupSticks from './SetupSticks.vue';
 import { useAuxAssign } from './useAuxAssign';
-import { useCalibration } from './useCalibration';
+import { AUTO_NEXT, useCalibration } from './useCalibration';
 
 const props = defineProps<{ type: ControllerType; mode: StickMode; name: string; axes: number }>();
 /** done: the sticks and the aux controls found (a skipped one is left out). */
@@ -25,7 +25,7 @@ type AuxStep = (typeof AUX_STEPS)[number];
 type Step = 'found' | 'range' | 'rest' | ControlName | AuxStep | 'done';
 const STEPS: Step[] = ['found', 'range', 'rest', ...CONTROL_NAMES, ...AUX_STEPS, 'done'];
 /** Seconds the rest position is read before moving on by itself. */
-const REST_SECONDS = 3;
+const REST_SECONDS = 2;
 
 const type = ref(props.type);
 const mode = ref(props.mode);
@@ -43,7 +43,7 @@ const calibration = useCalibration(raw, (m) => {
   auxStep.value = 'flightMode';
   aux.start('flightMode');
 });
-const { step: calStep, current, candidate, half, oneWay, found, countdown } = calibration;
+const { step: calStep, current, candidate, half, oneWay, found, swept, countdown } = calibration;
 watch(raw, calibration.update);
 
 /** Channels the aux control being assigned may not take: the sticks' and the other aux one's. */
@@ -77,8 +77,26 @@ const index = computed(() => STEPS.indexOf(step.value));
 let restTimer: ReturnType<typeof setTimeout> | undefined;
 watch(step, (now) => {
   clearTimeout(restTimer);
+  clearTimeout(foundTimer);
   if (now === 'rest') restTimer = setTimeout(() => calibration.next(), REST_SECONDS * 1000);
 });
+
+// The first step moves on by itself once the controller moves (the player is holding it),
+// unless they reach for the type or mode first.
+let foundTimer: ReturnType<typeof setTimeout> | undefined;
+const foundBase = [...raw.value];
+const foundMoving = ref(false);
+const foundManual = ref(false);
+watch(raw, (now) => {
+  if (phase.value !== 'found' || foundManual.value || foundMoving.value) return;
+  if (!now.some((v, i) => Math.abs(v - (foundBase[i] ?? v)) > 0.3)) return;
+  foundMoving.value = true;
+  foundTimer = setTimeout(() => { if (phase.value === 'found' && !foundManual.value) next(); }, AUTO_NEXT * 1000);
+});
+function holdFound() {
+  foundManual.value = true;
+  clearTimeout(foundTimer);
+}
 
 const title = computed(() => {
   const s = step.value;
@@ -106,6 +124,8 @@ const auxCandidate = aux.candidate;
 const status = computed(() => {
   const s = step.value;
   if (s === 'rest') return t.guided.readingRest;
+  if (s === 'found') return foundMoving.value && !foundManual.value ? t.guided.movingOn : '';
+  if (s === 'range') return swept.value ? t.guided.swept : '';
   if (phase.value === 'calib' && current.value) {
     const c = candidate.value;
     if (c) return oneWay.value ? t.guided.oneWay(inputLabel(c, props.axes)) : t.guided.got(inputLabel(preview.value!, props.axes));
@@ -115,7 +135,8 @@ const status = computed(() => {
   return '';
 });
 const got = computed(() => (phase.value === 'calib' && !!candidate.value) || (phase.value === 'aux' && !!auxCandidate.value));
-const counting = computed(() => step.value === 'rest' || got.value);
+const autoFound = computed(() => step.value === 'found' && foundMoving.value && !foundManual.value);
+const counting = computed(() => step.value === 'rest' || autoFound.value || (step.value === 'range' && swept.value) || got.value);
 /** The auto-advance countdown as a share: whole seconds left of four, the rest a CSS run. */
 const countShare = computed(() => (phase.value === 'aux' ? aux.countdown.value : countdown.value));
 
@@ -225,6 +246,7 @@ onMounted(() => addEventListener('keydown', onKey, true));
 onBeforeUnmount(() => {
   removeEventListener('keydown', onKey, true);
   clearTimeout(restTimer);
+  clearTimeout(foundTimer);
   calibration.cancel();
 });
 const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement).value); if (isStickMode(m)) mode.value = m; };
@@ -252,12 +274,12 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
           <div class="art">
             <div v-if="step === 'found'" class="card">
               <label class="line">{{ t.guided.type }}
-                <select v-model="type">
+                <select v-model="type" @focus="holdFound" @pointerdown="holdFound">
                   <option v-for="k in CONTROLLER_TYPES" :key="k" :value="k">{{ t.controllerTypes[k] }}</option>
                 </select>
               </label>
               <label v-if="asksMode" class="line">{{ t.guided.stickMode }}
-                <select :value="mode" @change="pickMode">
+                <select :value="mode" @focus="holdFound" @pointerdown="holdFound" @change="pickMode">
                   <option v-for="m in STICK_MODES" :key="m" :value="m">{{ t.stickModes[m] }}</option>
                 </select>
               </label>
@@ -280,8 +302,8 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
         <div class="status" role="status">
           <span :class="{ got }">{{ status }}</span>
           <div v-if="counting" class="count">
-            <span v-if="step === 'rest'" class="run" />
-            <span v-else :style="{ width: `${((4 - countShare) / 3) * 100}%` }" />
+            <span v-if="step === 'rest' || autoFound" class="run" :style="{ animationDuration: `${step === 'rest' ? REST_SECONDS : AUTO_NEXT}s` }" />
+            <span v-else :style="{ width: `${((AUTO_NEXT - countShare) / (AUTO_NEXT - 1)) * 100}%` }" />
           </div>
         </div>
       </main>
@@ -337,7 +359,7 @@ p { margin: 0; color: #c2d0dc; max-width: 560px; }
 .status .got { color: #3ecf8e; }
 .count { width: 180px; height: 4px; border-radius: 2px; background: #243444; overflow: hidden; }
 .count span { display: block; height: 100%; background: #3ecf8e; transition: width 1s linear; }
-.count .run { width: 100%; animation: run 3s linear; }
+.count .run { width: 100%; animation: run 2s linear; }
 @keyframes run { from { width: 0; } }
 @container (orientation: landscape) and (max-height: 430px) {
   .gc { font-size: 13px; }

@@ -5,7 +5,10 @@ import {
 } from '@f-light/core/input';
 
 /** Seconds an input stays detected, unchanged, before moving on by itself. */
-const AUTO_NEXT = 4;
+export const AUTO_NEXT = 3;
+/** The full-range step moves on by itself once this many inputs travelled half their range
+ *  or more (-1..1), and then nothing travelled further for AUTO_NEXT seconds. */
+const SWEPT_INPUTS = 3;
 
 /** Moves on by itself once a detected input has stayed the same for AUTO_NEXT seconds. */
 export function useAutoNext(onDue: () => void) {
@@ -38,15 +41,25 @@ export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping
   const canAdvance = computed(() => step.value < 3 || !!candidate.value);
   let ranges: Range[] = [];
   let rest: number[] = [];
+  let sweptTotal = 0; // all channels' travel so far, to notice the sweep going on
+  /** Enough inputs went all the way in the full-range step: it moves on once they rest. */
+  const swept = ref(false);
   /** The controls found so far, shown live while the rest are asked for. */
   const found = shallowRef<Partial<Mapping>>({});
 
-  function start() { ranges = []; found.value = {}; candidate.value = half.value = null; step.value = 1; }
+  function start() { ranges = []; sweptTotal = 0; swept.value = false; found.value = {}; candidate.value = half.value = null; step.value = 1; }
   function cancel() { step.value = 0; }
 
   function update() {
     if (!step.value) return;
     ranges = updateRanges(ranges, raw.value);
+    if (step.value === 1) {
+      const total = ranges.reduce((sum, r) => sum + Math.min(2, r.max - r.min), 0);
+      const changed = total > sweptTotal + 0.02;
+      if (changed) sweptTotal = total;
+      swept.value = ranges.filter((r) => r.max - r.min >= 1).length >= SWEPT_INPUTS;
+      if (swept.value) tick(changed);
+    }
     if (step.value >= 3) {
       const taken = Object.values(found.value);
       // A hat switch's channel stays free for its other axis.
@@ -83,7 +96,10 @@ export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping
     candidate.value = null;
     if (half.value) half.value = null;
     else if (step.value > 3) { const { [CONTROL_NAMES[--step.value - 3]]: _, ...kept } = found.value; found.value = kept; }
-    else if (step.value > 1) step.value--;
+    else if (step.value > 1) {
+      // Back to the full range: swept again from the start, or it would move on at once.
+      if (--step.value === 1) { ranges = []; sweptTotal = 0; swept.value = false; }
+    }
     else return false;
     return true;
   }
@@ -97,5 +113,5 @@ export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping
     step.value = 2 + CONTROL_NAMES.length;
   }
 
-  return { step, current, candidate, half, oneWay, found, canAdvance, countdown, start, cancel, next, back, reopen, update };
+  return { step, current, candidate, half, oneWay, found, swept, canAdvance, countdown, start, cancel, next, back, reopen, update };
 }

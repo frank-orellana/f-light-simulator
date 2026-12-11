@@ -489,6 +489,8 @@ export const en = {
     oneWay: (input: string) => `Found ${input}. It moves one way only: next, the other way.`,
     otherWay: (input: string) => `Found ${input}. Now the other way.`,
     readingRest: 'Reading the resting position…',
+    movingOn: 'Got it. Moving on…',
+    swept: 'That is it. Let go when you are done.',
     // On the virtual sticks: each axis by what it does.
     sticks: { throttle: 'Power', yaw: 'Yaw', pitch: 'Pitch', roll: 'Roll' },
     notSet: (name: string) => `${name} (not set)`,

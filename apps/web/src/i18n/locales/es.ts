@@ -488,6 +488,8 @@ export const es: Messages = {
     oneWay: (input: string) => `Encontrado: ${input}. Se mueve en un solo sentido: ahora el otro.`,
     otherWay: (input: string) => `Encontrado: ${input}. Ahora en el otro sentido.`,
     readingRest: 'Leyendo la posición de reposo…',
+    movingOn: 'Listo. Seguimos…',
+    swept: 'Eso es. Suelta cuando termines.',
     sticks: { throttle: 'Potencia', yaw: 'Guiñada', pitch: 'Cabeceo', roll: 'Alabeo' },
     notSet: (name: string) => `${name} (sin asignar)`,
     stickLabel: (side: 'left' | 'right', vertical: string, horizontal: string) =>
