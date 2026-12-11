@@ -145,8 +145,6 @@ The plan is TREES.md; steps in its order.
       LOD0 leaf cards, LOD1 and hemi-octahedral impostors; KTX2 atlases; alpha to
       coverage. ~~First an oak, end to end~~ (done, TREES.md Step 3): measure it on the
       devices, then maple, birch, red maple, pine, spruce or cedar, scrub.
-- [ ] Tree lab (`?debug=1&treelab=1`, TREES.md "Tree lab"): judge the techniques' looks
-      and cost, pick one for the species, then remove the lab.
 - [ ] Impostors: blend the three nearest views instead of showing the nearest.
 - [ ] `render/vegetation.ts` out of `field.ts`: ~~tiles × levels of detail, floating-origin
       safe shaders~~ (done for the models); the old shapes and the planting move there too;
