@@ -96,10 +96,9 @@ Known issues, to deal with later:
 - [ ] *(maybe)* JSBSim adapter as a `FlightModel`, only for full-size aircraft, as a separate
       WebAssembly module loaded on demand (LGPL-2.1: library source offered, replaceable
       module, no ban on reverse engineering in our terms; not on consoles).
-- [ ] Dead zone per control. Rates and expo are in the aircraft setup (below); the easy and
-      trainer levels' own rates are still fixed.
-- [ ] Switches: bind and use controller switches for `Controls.aux` functions (flight mode,
-      flaps, gear, arm, etc.).
+- [ ] Controllers (setup, guided calibration for every type, dead zone, switches, built-in
+      setups, rigs, suggestions, controller database): see docs/CONTROLLERS.md, Gaps.
+- [ ] The easy and trainer levels' own rates are still fixed.
 - [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
       profile, opened from the start menu or the flight bar): the FPV camera angle, and rates
       (a quad's Betaflight rates per axis, an airplane's dual rates and expo). Next: the FPV
@@ -112,10 +111,6 @@ Known issues, to deal with later:
 - [ ] Assist follow-ups: an airplane's easy level could also hold speed (auto throttle) and
       pull up near the ground; a rescue switch (level now) for every level; tune the levels
       with real pilots.
-- [ ] Built-in controller profiles (RadioMaster Pocket USB and Bluetooth, Logitech G920,
-      …) offered next to the saved ones: made from copies of tested calibrations
-      (Settings > Controls > Copy).
-- [ ] Guided calibration for gamepads, flight sticks and yokes (only radios have a wizard).
 - [ ] Keyboard: adjustable rates (roll 0.6 and pitch 0.4 are fixed today) and throttle speed.
 - [ ] Mouse: pitch and roll with the mouse.
 - [ ] Phone as a controller: a page or app on the same network that controls the PC session
@@ -228,7 +223,6 @@ Known issues, to deal with later:
 - [ ] Production deployment: Cloudflare Worker, D1 and the remote migrations.
 - [ ] Accounts and profile sync across platforms (web, Google Play, Steam…), with OAuth and
       linking further accounts to one profile.
-- [ ] Controller database: default layouts by controller model, from `controller_saved`.
 - [ ] Admin dashboards for the telemetry: frame rate and cost per view by device, GPU,
       preset and version; errors by code and version; controllers seen and saved; aircraft
       and assist levels flown. Behind a
