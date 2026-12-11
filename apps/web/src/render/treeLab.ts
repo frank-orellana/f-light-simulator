@@ -1,8 +1,9 @@
 // Tree lab (developers: ?debug=1&treelab=1): the same five kinds of tree (broad, tall,
 // spreading, spruce, bush) made by each technique, one bordered square per technique,
 // across the runway from the RC pilot and under a big sign with its name and cost, to judge
-// how each looks against what it costs (docs/TREES.md, "Tree lab"). &treelab=<technique>
-// plants instead a wood of 400 of one, to compare frame rates.
+// how each looks against what it costs (docs/TREES.md, "Tree lab"). Space colonization and
+// Weber-Penn, the costliest, are pinned: &treelab=all adds them. &treelab=<technique> plants
+// instead a wood of 400 of one, to compare frame rates.
 // Models: tools/models/treeLab.py (pnpm trees lab) and the oak (trees.py). Every tree is
 // drawn whole at every distance (no levels of detail) and is not solid. Signs in English:
 // a developer's tool, like the tree readout.
@@ -134,14 +135,13 @@ interface Technique {
   id: string;
   title: string;
   note: string;
+  pinned?: boolean;
   entries: Entry[];
 }
 
 interface LabList {
   variants: { id: string; label: string; tint: [number, number, number] }[];
   models: { id: string; technique: string; variant: string; cutOut: boolean }[];
-  /** Billboard views per kind, every 180 / views deg. */
-  views: number;
 }
 
 /** How tall each kind of tree stands, m. */
@@ -160,16 +160,15 @@ async function labGeometry(scene: Scene, id: string) {
 }
 
 /**
- * Crossed billboards, the classic: quads through the trunk, evenly apart, each showing a view
- * of the tree rendered from its side (tools/models/treeLab.py), branches and all. Normals out
- * from the crown's centre, so it is lit round.
+ * Crossed billboards, the classic: three quads through the trunk, 60 deg apart, each showing
+ * a view of the tree rendered from its side (tools/models/treeLab.py), branches and all.
+ * Normals out from the crown's centre, so it is lit round.
  */
-function crossedBillboards(scene: Scene, id: string, quads: number, views: number) {
+function crossedBillboards(scene: Scene, id: string) {
   const up = Vector3.Up(), c = new Vector3(0, 0.5, 0), half = 0.6;
   const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
-  for (let q = 0; q < quads; q++) {
-    const a = (q * Math.PI) / quads, view = new Vector3(Math.sin(a), 0, Math.cos(a));
-    const cell = (q * views) / quads; // the view from that side
+  for (let q = 0; q < 3; q++) {
+    const a = (q * Math.PI) / 3, view = new Vector3(Math.sin(a), 0, Math.cos(a));
     const right = Vector3.Cross(view, up);
     const base = positions.length / 3;
     for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
@@ -177,15 +176,18 @@ function crossedBillboards(scene: Scene, id: string, quads: number, views: numbe
       const n = p.subtract(c).normalize().add(view.scale(0.3)).normalize();
       positions.push(p.x, p.y, p.z);
       normals.push(n.x, n.y, n.z);
-      uvs.push((cell + (cx + 1) / 2) / views, (cy + 1) / 2);
+      uvs.push((q + (cx + 1) / 2) / 3, (cy + 1) / 2);
     }
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
   const data = new VertexData();
   Object.assign(data, { positions, normals, uvs, indices });
-  const mesh = new Mesh(`labBillboards${quads}_${id}`, scene);
+  const mesh = new Mesh(`labBillboards_${id}`, scene);
   data.applyToMesh(mesh);
-  return mesh;
+  const texture = new Texture(`trees/lab/bb_${id}.png`, scene);
+  texture.hasAlpha = true;
+  texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+  return { mesh, texture };
 }
 
 /** The game's old shapes (field.ts), five ways: a four-sided trunk, a flat-shaded crown or cone. */
@@ -247,37 +249,33 @@ async function techniques(scene: Scene, sun: DirectionalLight): Promise<Techniqu
   const [lod0, lod1, impostor] = levelMeshes(scene, oak);
   lod0.dispose();
   lod1.dispose(); // not their materials: the atlas is shared
-  // The views of each kind, for billboards of any number of quads.
-  const views = new Map(lab.variants.map((v) => {
-    const t = new Texture(`trees/lab/bb_${v.id}.png`, scene);
-    t.hasAlpha = true;
-    t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
-    return [v.id, t];
-  }));
-  const billboards = (quads: number, note: string): Technique => ({
-    id: `billboards${quads}`, title: `Crossed billboards, ${quads} quads`, note,
-    entries: lab.variants.map((v) => {
-      const mesh = crossedBillboards(scene, v.id, quads, lab.views);
-      mesh.material = material(`labBillboards${quads}_${v.id}`, true, 0, views.get(v.id)!, 0); // colours baked: no tint
-      return { id: v.id, meshes: [mesh], heights: pair(v.id), tint: [1, 1, 1] as [number, number, number] };
-    }),
+  const pinned = async (id: string, title: string, note: string): Promise<Technique> => ({
+    id, title, note, pinned: true,
+    entries: [{ id: 'round', meshes: await model(id, true), heights: pair('round'), tint: [1, 1, 1] }],
   });
   return [
     {
       id: 'old', title: 'Old shapes (the game today)', note: 'a trunk and a flat crown or cone',
       entries: lab.variants.map((v) => ({ id: v.id, meshes: oldShapes(scene, v.id, bark, leaves), heights: pair(v.id), tint: v.tint })),
     },
-    billboards(3, 'baked views, branches too, 60 deg apart'),
-    billboards(4, 'baked views, 45 deg apart'),
-    billboards(6, 'baked views, 30 deg apart'),
+    { id: 'cards', title: 'Leaf cards + AO + light through', note: 'folded cards round a skeleton', entries: await kinds('cards') },
+    { id: 'cards_low', title: 'Leaf cards, ~30 triangles', note: 'trunk and six big cards', entries: await kinds('cards_low') },
+    { id: 'l_system', title: 'L-system', note: 'rewriting rules (ABOP fig. 1.25)', entries: await kinds('l_system') },
+    { id: 'clumps', title: 'Solid clumps (stylized)', note: 'opaque blobs, no cut-out', entries: await kinds('clumps') },
+    {
+      id: 'billboards', title: 'Crossed billboards', note: '3 quads with baked views, branches too',
+      entries: lab.variants.map((v) => {
+        const { mesh, texture } = crossedBillboards(scene, v.id);
+        mesh.material = material(`labBillboards_${v.id}`, true, 0, texture, 0); // colours baked: no tint
+        return { id: v.id, meshes: [mesh], heights: pair(v.id), tint: [1, 1, 1] as [number, number, number] };
+      }),
+    },
     {
       id: 'impostor', title: 'Impostor (the oak only)', note: '1 quad, 8x8 views: the far level today',
       entries: [{ id: 'oak', meshes: [impostor], heights: [6, 7, 8, 9, 10, 10.5, 11, 12, 13, 14], tint: [1, 1, 1] }],
     },
-    { id: 'space_colonization', title: 'Space colonization', note: 'grown into the crown (Runions 2007)', entries: await kinds('space_colonization') },
-    { id: 'weber_penn', title: 'Weber-Penn parametric', note: 'branch levels by parameters (1995)', entries: await kinds('weber_penn') },
-    { id: 'l_system', title: 'L-system', note: 'rewriting rules (ABOP fig. 1.25)', entries: await kinds('l_system') },
-    { id: 'clumps', title: 'Solid clumps (stylized)', note: 'opaque blobs, no cut-out', entries: await kinds('clumps') },
+    await pinned('space_colonization', 'Space colonization (pinned)', 'grown into the crown (Runions 2007)'),
+    await pinned('weber_penn', 'Weber-Penn (pinned)', 'branch levels by parameters (1995)'),
   ];
 }
 
@@ -394,13 +392,13 @@ export interface TreeLab {
 }
 
 /**
- * The lab on this map: a square per technique, or (only) a wood of 400 of the technique
- * `only` names. Beyond the start as the RC pilot sees it.
+ * The lab on this map: a square per technique (`only` 'all' adds the pinned ones), or (only)
+ * a wood of 400 of the technique `only` names. Beyond the start as the RC pilot sees it.
  */
 export async function createTreeLab(scene: Scene, map: FieldMap, sun: DirectionalLight, season: Season, only?: string): Promise<TreeLab> {
   const all = await techniques(scene, sun);
-  const wood = only ? all.find((t) => t.id === only) : undefined;
-  const shown = wood ? [wood] : all;
+  const wood = only && only !== 'all' ? all.find((t) => t.id === only) : undefined;
+  const shown = wood ? [wood] : all.filter((t) => !t.pinned || only === 'all');
   for (const t of all) if (!shown.includes(t)) for (const e of t.entries) for (const m of e.meshes) m.dispose(); // the textures are shared
   // From the pilot over the start and beyond: depth along that line, a square's width across it.
   const start = new Vector3(map.start[0], 0, map.start[2]);
@@ -416,7 +414,7 @@ export async function createTreeLab(scene: Scene, map: FieldMap, sun: Directiona
   const planted = new Map<Entry, { p: Vector3; h: number }[]>();
   const put = (e: Entry, p: Vector3, h: number) => planted.set(e, [...planted.get(e) ?? [], { p: ground(p), h }]);
   const lines: Mesh[] = [], signs: Mesh[] = [];
-  const COLUMNS = 3, FIRST = 40;
+  const COLUMNS = 4, FIRST = 40;
   if (wood) { // 20 by 20, 12 m apart, evenly among its kinds
     for (let i = 0; i < 400; i++) {
       const e = wood.entries[i % wood.entries.length];
@@ -483,9 +481,7 @@ export async function createTreeLab(scene: Scene, map: FieldMap, sun: Directiona
       }
     }
   }
-  const meshes = shown.flatMap((t) => t.entries.flatMap((e) => e.meshes));
-  // The impostor's quad would cast a square shadow (its cut-out is not in the shadow pass).
-  const casters = meshes.filter((m) => m.name !== 'oakImpostor');
+  const casters = shown.flatMap((t) => t.entries.flatMap((e) => e.meshes));
 
   const middle = at(0, FIRST + PLOT.depth / 2 + (Math.ceil(shown.length / COLUMNS) - 1) * (PLOT.depth + 8) / 2);
   const stopView = wood ? () => {} : orbitView(scene, ground(middle).add(new Vector3(0, 4, 0)), look.negate(), 130);
@@ -501,7 +497,7 @@ export async function createTreeLab(scene: Scene, map: FieldMap, sun: Directiona
     dispose() {
       scene.onBeforeCameraRenderObservable.remove(sizeSigns);
       stopView();
-      for (const mesh of [...meshes, ...signs, ...lines]) mesh.dispose(false, true);
+      for (const mesh of [...casters, ...signs, ...lines]) mesh.dispose(false, true);
     },
   };
 }
