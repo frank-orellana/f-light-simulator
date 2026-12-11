@@ -221,7 +221,7 @@ body{margin:0}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"type":{"editor":"enum","options":["radio","pad","stick","yoke","wheel"],"default":"radio"},"scenario":{"editor":"enum","options":["guess","pedals","new"],"default":"guess"},"$preview":{"width":1280,"height":720}}'>
 // key, name, group, channel (null = not assigned), press steps allowed
-const CONTROLS=[['thr','Throttle','axis'],['rud','Yaw','axis'],['ele','Pitch','axis'],['ail','Roll','axis'],
+const CONTROLS=[['thr','Power','axis'],['rud','Yaw','axis'],['ele','Pitch','axis'],['ail','Roll','axis'],
 ['fmode','Flight mode','Switches and levers'],['arm','Arm motors','Switches and levers'],['flaps','Flaps','Switches and levers'],['gear','Landing gear','Switches and levers'],
 ['coll','Collective','Helicopter'],['hold','Throttle hold','Helicopter'],['gov','Rotor governor','Helicopter'],
 ['reset','Reset','Simulator'],['view','Change view','Simulator'],['ff','Fast forward','Simulator']];
@@ -237,7 +237,7 @@ const ORIGIN={radio:['Your saved setup','For RadioMaster Pocket (USB).'],pad:['G
 // usual choice per type, from docs/CONTROLLERS.md
 const SUGGEST={
 radio:{thr:'the stick that stays where you leave it',rud:'a stick, by your stick mode',ele:'a stick, by your stick mode',ail:'a stick, by your stick mode',fmode:'a 3-position switch',arm:'a 2-position switch out of easy reach',flaps:'a 3-position switch or knob',gear:'a 2-position switch',coll:'the throttle stick',hold:'a 2-position switch',reset:'a momentary switch or button',view:'a momentary button'},
-pad:{thr:'left stick up and down, or the right trigger',rud:'left stick left and right, or the shoulder buttons',ele:'right stick up and down',ail:'right stick left and right',fmode:'a shoulder button, with Press steps on',arm:'Start or Menu',flaps:'D-pad up and down',gear:'a face button',coll:'left stick up and down',hold:'a shoulder button',reset:'Back or View',view:'the top face button'},
+pad:{thr:'the right trigger, or the left stick up and down',rud:'left stick left and right, or the shoulder buttons',ele:'right stick up and down',ail:'right stick left and right',fmode:'a shoulder button, with Press steps on',arm:'Start or Menu',flaps:'D-pad up and down',gear:'a face button',coll:'left stick up and down',hold:'a shoulder button',reset:'Back or View',view:'the top face button'},
 stick:{thr:'the slider or throttle lever',rud:'the twist, or two base buttons',ele:'push and pull',ail:'left and right',fmode:'a base button, with Press steps on',arm:'a base button away from your thumb',flaps:'two base buttons',gear:'a base button',coll:'the slider',hold:'a base button',reset:'a base button',view:'the hat'},
 yoke:{thr:'a lever on the throttle quadrant',rud:'rudder pedals, or the hat left and right',ele:'push and pull',ail:'turning the yoke',fmode:'a panel switch',arm:'a toggle switch',flaps:'the flap lever',gear:'the gear lever or a switch',coll:'a spare lever',hold:'a panel switch',reset:'a yoke button',view:'the hat'},
 wheel:{thr:'the gas pedal',rud:'clutch and brake as a pair, or the paddles',ele:'the paddles or D-pad up and down',ail:'turning the wheel',fmode:'a wheel button, with Press steps on',arm:'a button you will not hit while turning',flaps:'two wheel buttons, or the brake pedal when yaw is elsewhere',gear:'a wheel button',coll:'the gas pedal',hold:'a wheel button',reset:'a wheel button',view:'the D-pad'}};
@@ -303,7 +303,7 @@ const row=c=>{
 const [k,name,group]=c,source=src(k),set=!!source,axis=group==='axis',v=val(k),open=set&&s.open===k,w=s.wait&&s.wait.k===k?s.wait:null;
 const isSwitch=['fmode','arm','gear','hold','gov'].includes(k),onButton=set&&source.startsWith('Button');
 const springThr=k==='thr'&&type==='pad'&&set&&source.includes('stick');
-return {name,alias:k==='rud'?'rudder':k==='ele'?'elevator':k==='ail'?'aileron':INFO[k][0],help:INFO[k][1],...(axis?demoShape(k,v):{d:'',t:''}),axis,set,unset:!set&&!w,open,
+return {name,alias:k==='thr'?'throttle':k==='rud'?'rudder':k==='ele'?'elevator':k==='ail'?'aileron':INFO[k][0],help:INFO[k][1],...(axis?demoShape(k,v):{d:'',t:''}),axis,set,unset:!set&&!w,open,
 value:set&&axis?v.toFixed(2):set&&SHOW[k]?SHOW[k]:'',
 source:set?source+(springThr?'. Springs to half power: the right trigger rests at off.':'')+(s.inv[k]?' (inverted)':''):s.none[k]?'This controller has none':'Not set',
 left:(v<0?50+v*50:50)+'%',width:Math.abs(v)*50+'%',

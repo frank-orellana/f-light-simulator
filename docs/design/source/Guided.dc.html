@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
 <style>
 body{margin:0}
-.gc{container-type:size;width:100%;height:100vh;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#1b2c3d,#0d141c 70%);color:#eef3f7;font-family:Barlow,system-ui,sans-serif;font-size:16px}
+.gc{container:gc/size;position:relative;width:100%;height:100vh;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#1b2c3d,#0d141c 70%);color:#eef3f7;font-family:Barlow,system-ui,sans-serif;font-size:16px}
 .gc .app{height:100%;display:flex;flex-direction:column;max-width:1100px;margin:0 auto;padding:12px 20px;box-sizing:border-box;gap:8px}
 .gc button,.gc select{font:inherit;color:#eef3f7;background:#17222e;border:1px solid #2c3d4e;border-radius:10px;min-height:44px;padding:0 18px;cursor:pointer;min-width:0}
 .gc button:focus-visible,.gc select:focus-visible{outline:3px solid #6fd0ff;outline-offset:2px}
@@ -38,7 +38,7 @@ body{margin:0}
 .gc .status{min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-weight:600}
 .gc .count{width:180px;height:4px;border-radius:2px;background:#243444;overflow:hidden}
 .gc .count span{display:block;height:100%;background:#3ecf8e}
-@container (orientation:landscape) and (max-height:430px){
+@container gc (orientation:landscape) and (max-height:430px){
 .gc{font-size:13px}
 .gc .app{padding:6px 10px;gap:4px}
 .gc button,.gc select{min-height:32px;padding:0 12px}
@@ -50,13 +50,22 @@ body{margin:0}
 .gc .stk{font-size:11px;gap:2px}
 .gc .pad{width:min(40cqw,48cqh,150px)}
 }
-@container (orientation:portrait) and (max-width:420px){
+@container gc (orientation:portrait) and (max-width:420px){
 .gc{font-size:14px}
 .gc .app{padding:8px 12px}
 .gc h1{font-size:28px}
 .gc button,.gc select{min-height:38px;padding:0 12px}
 .gc .pad{width:min(38cqw,40cqh,140px)}
 }
+.gc .art.done .pad{width:min(30cqw,26cqh,130px)}
+.gc .art.done .card{flex:1 1 0;min-height:0}
+.gc .seg{display:flex;gap:4px;flex-wrap:wrap}
+.gc .seg span{padding:2px 10px;border-radius:999px;border:1px solid #2c3d4e;color:#a9bac9}
+.gc .line{flex-wrap:wrap}
+.gc .card .line{flex:none}
+.gc .veil{position:absolute;inset:0;background:rgba(5,9,13,.75);display:flex;padding:12px}
+.gc .dlg{margin:auto;width:100%;max-width:360px;display:grid;gap:8px;padding:16px;background:#111b25;border:1px solid #2c3d4e;border-radius:14px}
+@container (min-width:620px){.gc .art.done{flex-direction:row;align-items:stretch}.gc .art.done .sticks{align-items:center}.gc .art.done .pad{width:min(24cqw,50cqh,200px)}.gc .art.done .card{flex:0 1 420px;height:100%}}
 @media (prefers-reduced-motion:reduce){.gc .big{animation:none}}
 </style>
 </helmet>
@@ -74,7 +83,7 @@ body{margin:0}
 <sc-if value="{{ hasUsual }}" hint-placeholder-val="{{ false }}"><p style="color:#8be3a1">{{ usual }}</p></sc-if>
 </div>
 
-<div class="stage"><div class="art">
+<div class="stage"><div class="art {{ artClass }}">
 <sc-if value="{{ isConnect }}" hint-placeholder-val="{{ false }}"><div class="big" aria-hidden="true">&#127918;</div></sc-if>
 <sc-if value="{{ isFound }}" hint-placeholder-val="{{ false }}"><div class="card">
 <label class="line">Type<select value="{{ type }}" onChange="{{ setType }}"><option value="radio">RC radio</option><option value="pad">Gamepad</option><option value="stick">Flight stick</option><option value="yoke">Yoke</option><option value="wheel">Wheel and pedals</option></select></label>
@@ -90,8 +99,14 @@ body{margin:0}
 </div>
 </sc-for>
 </div></sc-if>
+<sc-if value="{{ isMore }}" hint-placeholder-val="{{ false }}"><div class="card">
+<sc-for list="{{ more }}" as="m" hint-placeholder-count="4"><div class="line"><span><b>{{ m.name }}</b><br><span style="color:{{ m.color }}">{{ m.note }}</span></span><button onClick="{{ m.act }}">{{ m.button }}</button></div></sc-for>
+</div></sc-if>
 <sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}"><div class="card">
-<sc-for list="{{ done }}" as="d" hint-placeholder-count="4"><div class="line"><span><b>{{ d.name }}</b> <span style="color:#a9bac9">{{ d.src }}</span></span><sc-if value="{{ d.axis }}" hint-placeholder-val="{{ true }}"><button onClick="{{ d.invert }}" aria-pressed="{{ d.on }}">{{ d.label }}</button></sc-if></div></sc-for>
+<sc-for list="{{ done }}" as="d" hint-placeholder-count="6"><div class="line" style="border:1px solid {{ d.border }}"><span><b>{{ d.name }}</b><br><span style="color:#a9bac9">{{ d.src }}</span></span>
+<sc-if value="{{ d.axis }}" hint-placeholder-val="{{ true }}"><button onClick="{{ d.invert }}" aria-pressed="{{ d.on }}">{{ d.label }}</button></sc-if>
+<sc-if value="{{ d.live }}" hint-placeholder-val="{{ false }}"><div class="seg" role="status"><sc-for list="{{ d.states }}" as="x" hint-placeholder-count="2"><span style="background:{{ x.bg }};color:{{ x.fg }}">{{ x.name }}</span></sc-for></div></sc-if>
+</div></sc-for>
 </div></sc-if>
 </div></div>
 
@@ -107,10 +122,20 @@ body{margin:0}
 <span style="flex:1"></span>
 <button onClick="{{ next }}" disabled="{{ waiting }}" style="background:{{ nextBg }};border-color:{{ nextBg }};color:{{ nextFg }};font-weight:600">{{ nextLabel }}</button>
 </footer>
-</div></div>
+</div>
+<sc-if value="{{ leaving }}" hint-placeholder-val="{{ false }}"><div class="veil"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="lv">
+<h2 id="lv" style="margin:0">Save before leaving?</h2>
+<button onClick="{{ saveLeave }}" style="background:#ff8a3d;border-color:#ff8a3d;color:#1a0d02;font-weight:600">Save and leave</button>
+<button onClick="{{ discard }}">Leave without saving</button>
+<button onClick="{{ stay }}">Keep going</button>
+</div></div></sc-if>
+</div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"step":{"editor":"enum","options":["connect","found","range","rest","thr","rud","ele","ail","fmode","arm","done"],"default":"connect"},"type":{"editor":"enum","options":["radio","pad","stick","yoke","wheel"],"default":"radio"},"$preview":{"width":1280,"height":720}}'>
-const STEPS=['connect','found','range','rest','thr','rud','ele','ail','fmode','arm','done'];
+<script type="text/x-dc" data-dc-script data-props='{"step":{"editor":"enum","options":["connect","found","range","rest","thr","rud","ele","ail","fmode","arm","more","done"],"default":"connect"},"aircraft":{"editor":"enum","options":["drone","airplane","heli"],"default":"drone"},"type":{"editor":"enum","options":["radio","pad","stick","yoke","wheel"],"default":"radio"},"$preview":{"width":1280,"height":720}}'>
+const STEPS=['connect','found','range','rest','thr','rud','ele','ail','fmode','arm','more','done'];
+const EXTRAS={drone:['view','reset','ff'],airplane:['flaps','gear','view','reset','ff'],heli:['coll','hold','gov','view','reset','ff']};
+const MORE={flaps:'Flaps',gear:'Landing gear',coll:'Collective',hold:'Throttle hold',gov:'Rotor governor',view:'Change view',reset:'Reset',ff:'Fast forward'};
+const FULL={thr:'Power (throttle)',rud:'Yaw (rudder)',ele:'Pitch (elevator)',ail:'Roll (aileron)',fmode:'Flight mode',arm:'Arm motors'};
 const STICKS={1:[['rud','ele'],['ail','thr']],2:[['rud','thr'],['ail','ele']],3:[['ail','ele'],['rud','thr']],4:[['ail','thr'],['rud','ele']]};
 const WORD={thr:'Power',rud:'Yaw',ele:'Pitch',ail:'Roll',fmode:'Flight mode',arm:'Arm motors'};
 // direction asked for: [x, y] on the virtual stick
@@ -119,26 +144,30 @@ const PLANE='M24 4v26 M6 16h36 M16 30h16';
 const NAME={radio:'RadioMaster Pocket (USB)',pad:'Xbox Wireless Controller',stick:'Logitech Extreme 3D Pro',yoke:'Logitech Flight Yoke System',wheel:'Logitech G920 with pedals'};
 const KIND={radio:'radio',pad:'gamepad',stick:'flight stick',yoke:'yoke',wheel:'wheel'};
 const FOUND={radio:'thr Axis 3|rud Axis 4|ele Axis 2|ail Axis 1|fmode Switch on axis 8|arm Switch on axis 5',pad:'thr Axis 2|rud Axis 1|ele Axis 4|ail Axis 3|fmode Button 6|arm Button 10',stick:'thr Axis 4|rud Axis 3|ele Axis 2|ail Axis 1|fmode Button 3|arm Button 7',yoke:'thr Axis 3|rud Hat, left and right|ele Axis 2|ail Axis 1|fmode Button 4|arm Button 2',wheel:'thr Gas pedal|rud Clutch and brake|ele Buttons 5 and 6|ail Wheel|fmode Button 4|arm Button 8'};
-const USUAL={radio:{thr:'the stick that stays where you leave it',fmode:'a 3-position switch',arm:'a 2-position switch out of easy reach'},pad:{thr:'left stick, or the right trigger',rud:'left stick, or the shoulder buttons',ele:'right stick',ail:'right stick',fmode:'a shoulder button',arm:'Start or Menu'},stick:{thr:'the slider or throttle lever',rud:'twist the grip',ele:'push and pull',ail:'left and right',fmode:'a base button',arm:'a base button away from your thumb'},yoke:{thr:'a throttle lever',rud:'rudder pedals, or the hat',ele:'push and pull',ail:'turn the yoke',fmode:'a panel switch',arm:'a toggle switch'},wheel:{thr:'the gas pedal',rud:'clutch and brake',ele:'the paddles or D-pad',ail:'turn the wheel',fmode:'a wheel button',arm:'a button you will not hit while turning'}};
+const USUAL={radio:{thr:'the stick that stays where you leave it',fmode:'a 3-position switch',arm:'a 2-position switch out of easy reach'},pad:{thr:'the right trigger. The left stick springs back to half power',rud:'left stick, or the shoulder buttons',ele:'right stick',ail:'right stick',fmode:'a shoulder button',arm:'Start or Menu'},stick:{thr:'the slider or throttle lever',rud:'twist the grip',ele:'push and pull',ail:'left and right',fmode:'a base button',arm:'a base button away from your thumb'},yoke:{thr:'a throttle lever',rud:'rudder pedals, or the hat',ele:'push and pull',ail:'turn the yoke',fmode:'a panel switch',arm:'a toggle switch'},wheel:{thr:'the gas pedal',rud:'clutch and brake',ele:'the paddles or D-pad',ail:'turn the wheel',fmode:'a wheel button',arm:'a button you will not hit while turning'}};
 
 class Component extends DCLogic {
-state={i:null,type:null,mode:'2',t:0,since:0,got:{},inv:{},skipped:{}};
+state={added:{},adding:null,leaving:false,i:null,type:null,mode:'2',t:0,since:0,got:{},inv:{},skipped:{}};
 componentDidMount(){
 this.timer=setInterval(()=>{
 this.setState(s=>({t:s.t+.1,since:s.since+.1}));
+const a=this.state.adding;
+if(a&&this.state.t-a.at>1.5)this.setState(s=>({adding:null,added:{...s.added,[a.k]:true}}));
 const k=this.step(),s=this.state;
 if(WORD[k]){
 if(!s.got[k]&&s.since>2.5)this.setState({got:{...s.got,[k]:true},since:0});
-else if(s.got[k]&&s.since>2.5&&s.i!==null)this.go(1);
+else if(s.got[k]&&s.since>2.5&&s.i!==null&&!(k==='thr'&&(s.type||this.props.type)==='pad'))this.go(1);
 }else if((k==='rest'&&s.i!==null||k==='connect')&&s.since>3)this.go(1);
 },100);
 }
 componentWillUnmount(){clearInterval(this.timer);}
-index(){return this.state.i??Math.max(0,STEPS.indexOf(this.props.step||'connect'));}
-step(){return STEPS[this.index()];}
-go(d){this.setState({i:Math.min(STEPS.length-1,Math.max(0,this.index()+d)),since:0});}
+steps(){return STEPS.filter(k=>k!=='arm'||(this.props.aircraft||'drone')==='drone');}
+index(){return this.state.i??Math.max(0,this.steps().indexOf(this.props.step||'connect'));}
+step(){return this.steps()[this.index()];}
+go(d){this.setState({i:Math.min(this.steps().length-1,Math.max(0,this.index()+d)),since:0});}
+reset(){this.setState({i:0,got:{},skipped:{},inv:{},added:{},adding:null,leaving:false,since:0});}
 renderVals(){
-const s=this.state,k=this.step(),i=this.index(),type=s.type||this.props.type||'radio',t=s.t;
+const s=this.state,STEPS=this.steps(),aircraft=this.props.aircraft||'drone',k=this.step(),i=this.index(),type=s.type||this.props.type||'radio',t=s.t;
 const src={};FOUND[type].split('|').forEach(x=>{const n=x.indexOf(' ');src[x.slice(0,n)]=x.slice(n+1);});
 const isFn=!!WORD[k],aim=AIM[k],got=!!s.got[k];
 const wave=(1-Math.cos(t*2.6))/2;
@@ -159,37 +188,52 @@ connect:['Press any button','Move a stick or press a button on your controller s
 found:['Found your '+KIND[type],type==='wheel'?NAME[type]+'. Fly with the wheel for roll, the gas for power, clutch and brake for yaw.':NAME[type]+'. Change anything that is wrong.'],
 range:['Move everything all the way','Every stick, pedal, lever and knob, as far as it goes. This teaches the sim how far yours can travel.'],
 rest:['Now let go','Leave the sticks and pedals alone, with power at its lowest.'],
-thr:['Give it full power','Move what you want for the motor to maximum, and hold it there.'],
+thr:['Give it full power','Power (throttle): move what you want for it to maximum, and hold it there.'],
 rud:['Turn the nose right','Yaw (rudder) points the nose left or right.'],
+more:['Anything else?','Optional. Add the actions you want on your controller. You can do this later too.'],
 ele:['Pull back to climb','Pitch (elevator) tips the nose up or down.'],
 ail:['Roll to the right','Roll (aileron) leans the wings to turn.'],
 fmode:['Pick your flight mode control','Flip or press what you want to use to change how much the sim helps you.'],
 arm:['Pick your arm control','Flip or press what will switch the motors on and off, so they never start by accident.'],
-done:['Try it out','Move your controls and check the sticks follow. Invert anything that goes the wrong way.']};
+done:['Try it out','Move your sticks and press your buttons. Check that each one does what you expect.']};
 const usual=USUAL[type][k];
 const planeK=isFn&&aim?k:null;
 const v=wave*(planeK==='ele'?-1:1);
 const planeD=planeK==='thr'?'M32 6v22 M16 17h32 M26 28h12 M'+(18-v*14)+' 12H20 M'+(18-v*12)+' 20H20':PLANE;
 const planeT=planeK==='ail'?'rotate('+v*35+' 24 18)':planeK==='rud'?'rotate('+v*25+' 24 17)':planeK==='ele'?'translate(0 '+v*4+')':'';
-const done=['thr','rud','ele','ail','fmode','arm'].filter(f=>!s.skipped[f]).map(f=>({name:WORD[f],src:src[f],axis:!!AIM[f],on:!!s.inv[f],label:s.inv[f]?'Inverted':'Invert',invert:()=>this.setState({inv:{...s.inv,[f]:!s.inv[f]}})}));
+// live check: the demo presses each switch in turn
+const multi=src.fmode&&src.fmode.startsWith('Switch');
+const seg=(names,on)=>names.map((n,j)=>({name:n,bg:j===on?'#3ecf8e':'transparent',fg:j===on?'#06130d':'#a9bac9'}));
+const beat=Math.floor(t/1.6);
+const row=(f,extra)=>({name:FULL[f]||MORE[f],src:'',axis:false,live:false,states:[],on:false,label:'',invert:null,border:'transparent',...extra});
+const done=['thr','rud','ele','ail'].map(f=>s.skipped[f]?row(f,{src:'Not on this controller. Use keyboard or touch.'}):row(f,{src:src[f]+(f==='thr'&&type==='pad'?'. Springs back to half power.':''),axis:true,on:!!s.inv[f],label:s.inv[f]?'Inverted':'Invert',invert:()=>this.setState({inv:{...s.inv,[f]:!s.inv[f]}})}));
+done.push(s.skipped.fmode?row('fmode',{src:'Not set. Choose it in the game menu.'}):row('fmode',{src:src.fmode+(multi?'. Flip it to change.':'. Each press picks the next.'),live:true,states:seg(['Trainer','Sport','Acro'],beat%3),border:'#3ecf8e'}));
+if(aircraft==='drone')done.push(s.skipped.arm?row('arm',{src:'Not set.'}):row('arm',{src:src.arm+'. Motors stay still during setup.',live:true,states:seg(['Off','Armed'],beat%2),border:beat%2?'#3ecf8e':'transparent'}));
+EXTRAS[aircraft].filter(f=>s.added[f]).forEach((f,j)=>{const hit=beat%4===j%4;done.push(row(f,{src:'Button '+(11+j),live:true,states:seg(['Pressed'],hit?0:-1),border:hit?'#3ecf8e':'transparent'}));});
+const more=EXTRAS[aircraft].map(f=>{
+const has=!!s.added[f],busy=s.adding&&s.adding.k===f;
+return {name:MORE[f],note:busy?'Press or move it now...':has?'Added':'Not set',color:busy?'#ff8a3d':has?'#3ecf8e':'#a9bac9',button:busy?'Cancel':has?'Remove':'Add',
+act:()=>this.setState({adding:busy||has?null:{k:f,at:s.t},added:{...s.added,[f]:false}})};
+});
 const waiting=k==='connect'||(isFn&&!got);
 const optional=k==='fmode'||k==='arm';
 return {
 type,mode:s.mode,setType:e=>this.setState({type:e.target.value,since:0}),setMode:e=>this.setState({mode:e.target.value}),asksMode:type==='radio'||type==='pad',
 bars:STEPS.slice(1).map((_,n)=>({c:n<i-1?'#3ecf8e':n===i-1?'#ff8a3d':'#2c3d4e'})),progressText:'Step '+(i+1)+' of '+STEPS.length,
 title:TEXT[k][0],text:TEXT[k][1],hasUsual:!!usual,usual:usual?'Usually: '+usual+'.':'',
-isConnect:k==='connect',isFound:k==='found',isDone:k==='done',hasPlane:!!planeK,planeD,planeT,
+isConnect:k==='connect',isFound:k==='found',isDone:k==='done',isMore:k==='more',more,artClass:k==='done'?'done':'',
+leaving:s.leaving,stay:()=>this.setState({leaving:false}),saveLeave:()=>this.reset(),discard:()=>this.reset(),hasPlane:!!planeK,planeD,planeT,
 hasSticks:['range','rest','thr','rud','ele','ail','done'].includes(k),sticks,done,
-status:k==='connect'?'Waiting for a controller...':isFn?(got?'Got it: '+src[k]:'Waiting for you to move something...'):k==='rest'?'Reading the resting position...':'',
-statusColor:got?'#3ecf8e':'#a9bac9',
-counting:s.i!==null&&((isFn&&got)||k==='rest'),countW:Math.min(100,s.since/(k==='rest'?3:2.5)*100)+'%',
-canSkip:isFn,skipLabel:optional?'Skip':'I have no '+(WORD[k]||'').toLowerCase()+' control',
+status:k==='thr'&&got&&type==='pad'?'Got it: '+src[k]+'. This stick springs back to half power. Try again with the right trigger, or keep it.':k==='connect'?'Waiting for a controller...':isFn?(got?'Got it: '+src[k]:'Waiting for you to move something...'):k==='rest'?'Reading the resting position...':'',
+statusColor:k==='thr'&&got&&type==='pad'?'#ff8a3d':got?'#3ecf8e':'#a9bac9',
+counting:s.i!==null&&!(k==='thr'&&type==='pad')&&((isFn&&got)||k==='rest'),countW:Math.min(100,s.since/(k==='rest'?3:2.5)*100)+'%',
+canSkip:isFn,skipLabel:optional?'Skip':'My controller can\u2019t do this',
 skip:()=>{this.setState({skipped:{...s.skipped,[k]:true}});this.go(1);},
 canRetry:isFn&&got,retry:()=>this.setState({got:{...s.got,[k]:false},since:0}),
-waiting,next:()=>this.go(1),nextLabel:k==='done'?'Save and fly':k==='found'?'Looks right':'Next',
+waiting,next:()=>this.go(1),nextLabel:k==='done'?'Save and fly':k==='found'?'Looks right':k==='more'&&!Object.values(s.added).some(Boolean)?'Skip':'Next',
 nextBg:waiting?'#17222e':'#ff8a3d',nextFg:waiting?'#6d7f90':'#1a0d02',
 back:()=>{if(WORD[STEPS[i-1]])this.setState({got:{...s.got,[STEPS[i-1]]:false}});this.go(-1);},
-exit:()=>this.setState({i:0,got:{},skipped:{},inv:{},since:0})
+exit:()=>i>=STEPS.indexOf('fmode')?this.setState({leaving:true}):this.reset()
 };
 }
 }

@@ -40,13 +40,24 @@ design viewer to run.
   these controllers together and this controller always.
 - Every control has a ? help dialog with the usual choice for the controller type.
   Small screens hide the inline help and aircraft.
+- Names are Power (throttle), Yaw (rudder), Pitch (elevator), Roll (aileron) in lists;
+  the virtual sticks use the short flying word only.
+- A controller missing a stick control can still fly, with keyboard or touch covering
+  it. The code must make the four stick bindings optional.
+- Gamepad power: right trigger first. A self-centring stick shows a warning and does
+  not move on by itself.
+- Arm motors is asked only for drones. An optional step adds more actions, by aircraft.
+- The final check shows flight mode, arm and added actions reacting to presses.
+- Guided flow can start with no controller (welcome screen, Settings); when one is
+  already connected, skip "Press any button".
+- Exit asks to save or discard once the four stick steps are done; before that it just leaves.
 
 ## Open items
 - Airplane and helicopter names and specs are placeholders.
 - Recommended-radios and controller-setup links are placeholders.
-- Settings is not designed. Guided calibration is a first pass: airplane and
-  helicopter extras (flaps, gear, collective, hold), reset and view steps, combined
-  controllers and controller-only navigation are not designed.
+- Settings is not designed. Guided calibration is a first pass: combined
+  controllers and controller-only navigation are not designed. Where the full range
+  step belongs is still undecided.
 - Controller setup still needs: a controller-only navigation path, and Copy,
   Export and Import beyond placeholders.
 - Controller setup: example bindings, devices and the "240 players" figure are
