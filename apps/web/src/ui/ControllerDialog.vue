@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import type { AircraftCategory } from '@f-light/core/aircraft';
 import type { ControllerInfo } from '@f-light/core/controllerInfo';
 import {
   AUX_NAMES, auxOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, readControls, remapMode, STICK_MODES,
@@ -22,6 +23,8 @@ const props = defineProps<{
   /** The player's other calibrated controllers, by name: a setup to start from. */
   others: { key: string; label: string; profile: ControllerProfile }[];
   stickMode: StickMode; // the pilot's mode, shared with Settings > Controls; changed on Save
+  /** The flown aircraft's kind: the guided calibration asks for what it uses. */
+  category: AircraftCategory;
 }>();
 const emit = defineEmits<{ save: [profile: ControllerProfile]; close: []; stickMode: [mode: StickMode] }>();
 
@@ -230,6 +233,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
     </div>
     <GuidedCalibration
       v-if="guided" :type="type" :mode="mode" :name="name.trim() || placeholder" :axes="axes"
+      :category="category" :others="others"
       @done="guidedDone" @exit="guided = false"
     />
   </div>

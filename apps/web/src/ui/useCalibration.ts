@@ -1,7 +1,7 @@
 import { computed, ref, shallowRef, type Ref } from 'vue';
 import {
   CONTROL_NAMES, detectBinding, isCentred, updateRanges,
-  type Binding, type Mapping, type Range,
+  type Binding, type ControlName, type Mapping, type Range,
 } from '@f-light/core/input';
 
 /** Seconds an input stays detected, unchanged, before moving on by itself. */
@@ -27,7 +27,12 @@ export function useAutoNext(onDue: () => void) {
 }
 
 /** Steps: 0 off, 1 sweep, 2 rest, 3..6 one per control. */
-export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping) => void) {
+/** hold: an input found that should not move on by itself (a gamepad stick that springs back,
+ *  picked for power): the player keeps it with Next or tries again. */
+export function useCalibration(
+  raw: Readonly<Ref<number[]>>, onDone: (m: Mapping) => void,
+  hold: (name: ControlName, b: Binding) => boolean = () => false,
+) {
   const step = ref(0);
   const candidate = shallowRef<Binding | null>(null);
   /** A centred control's input that moves one way only (a button, a pedal): its first half,
@@ -71,7 +76,7 @@ export function useCalibration(raw: Readonly<Ref<number[]>>, onDone: (m: Mapping
       // Replace only on a real change, so the dialog does not re-render every frame.
       const changed = !!b && (!c || b.channel !== c.channel || b.sign !== c.sign || b.hat !== c.hat || b.min !== c.min || b.max !== c.max);
       if (changed) candidate.value = b;
-      if (candidate.value) tick(changed);
+      if (candidate.value && !hold(current.value, candidate.value)) tick(changed);
     }
   }
 

@@ -1,29 +1,47 @@
 <script setup lang="ts">
 // The guided calibration (docs/design/source/Guided.dc.html): one instruction per screen,
-// for every controller type. Is this your controller (type, stick mode), full range, rest,
-// then each stick control and the flight mode and arm controls, each found by moving it,
-// and a last check with Invert. The two virtual sticks show what is found as it is found.
+// for every controller type. Is this your controller (type, stick mode, or copy or load a
+// setup), full range, rest, then each stick control, the flight mode (and arm, on drones),
+// more actions by aircraft, and a last check where switches react and sticks can be inverted.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import type { AircraftCategory } from '@f-light/core/aircraft';
+import { assistFromSwitch } from '@f-light/core/assist';
 import {
-  CONTROL_NAMES, invertBinding, isStickMode, readCentred, readControls, readThrottle, STICK_MODES,
-  type AuxName, type Binding, type ControlName, type Controls, type Mapping, type StickMode,
+  AUX_CONTROLS, AUX_NAMES, auxOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, isCentred, isStickMode,
+  readCentred, readControls, readThrottle, remapMode, STICK_MODES,
+  type AuxName, type Binding, type ControlName, type Controls, type Mapping, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
-import { CONTROLLER_TYPES, type ControllerType } from '@f-light/core/profile';
+import { CONTROLLER_TYPES, readControllerFile, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
 import { raw } from './live';
+import { auxValue } from './auxValue';
 import { inputLabel } from './inputLabel';
+import ControlDemo from './ControlDemo.vue';
+import ControllerArt from './ControllerArt.vue';
 import SetupSticks from './SetupSticks.vue';
 import { useAuxAssign } from './useAuxAssign';
 import { AUTO_NEXT, useCalibration } from './useCalibration';
 
-const props = defineProps<{ type: ControllerType; mode: StickMode; name: string; axes: number }>();
-/** done: the sticks and the aux controls found (a skipped one is left out). */
+const props = defineProps<{
+  type: ControllerType; mode: StickMode; name: string; axes: number;
+  /** The flown aircraft's kind: arm is asked for drones only, more actions by kind. */
+  category: AircraftCategory;
+  /** The player's other calibrated controllers, to copy a setup from. */
+  others: { key: string; label: string; profile: ControllerProfile }[];
+}>();
+/** done: the sticks and the switches found (a skipped one is left out). */
 const emit = defineEmits<{ done: [mapping: Mapping, type: ControllerType, mode: StickMode]; exit: [] }>();
 
-const AUX_STEPS = ['flightMode', 'arm'] as const satisfies readonly AuxName[];
-type AuxStep = (typeof AUX_STEPS)[number];
-type Step = 'found' | 'range' | 'rest' | ControlName | AuxStep | 'done';
-const STEPS: Step[] = ['found', 'range', 'rest', ...CONTROL_NAMES, ...AUX_STEPS, 'done'];
+/** The actions the more step offers, by aircraft kind. */
+const EXTRAS: Record<AircraftCategory, AuxName[]> = {
+  drone: ['view', 'reset', 'fastForward'],
+  airplane: ['flaps', 'gear', 'view', 'reset', 'fastForward'],
+  helicopter: ['collective', 'throttleHold', 'governor', 'view', 'reset', 'fastForward'],
+};
+type AuxStep = 'flightMode' | 'arm';
+const auxSteps = computed<AuxStep[]>(() => (props.category === 'drone' ? ['flightMode', 'arm'] : ['flightMode']));
+type Step = 'found' | 'range' | 'rest' | ControlName | AuxStep | 'more' | 'done';
+const steps = computed<Step[]>(() => ['found', 'range', 'rest', ...CONTROL_NAMES, ...auxSteps.value, 'more', 'done']);
 /** Seconds the rest position is read before moving on by itself. */
 const REST_SECONDS = 2;
 
@@ -32,21 +50,25 @@ const mode = ref(props.mode);
 /** Only radios and gamepads have two sticks; other types fly in the pilot's mode as it is. */
 const asksMode = computed(() => type.value === 'radio' || type.value === 'gamepad');
 
-const phase = ref<'found' | 'calib' | 'aux' | 'done'>('found');
+const phase = ref<'found' | 'calib' | 'aux' | 'more' | 'done'>('found');
 const sticks = shallowRef<Mapping | null>(null);
-const auxFound = shallowRef<Partial<Record<AuxStep, Binding>>>({});
+const auxFound = shallowRef<Partial<Record<AuxName, Binding>>>({});
 const auxStep = ref<AuxStep>('flightMode');
 
+/** A gamepad stick that springs back, picked for power: it rests at half power. Warned about,
+ *  and kept only with Next. */
+const springy = (name: ControlName, b: Binding) =>
+  type.value === 'gamepad' && name === 'throttle' && !b.hat && b.channel < props.axes && isCentred(b);
 const calibration = useCalibration(raw, (m) => {
   sticks.value = m;
   phase.value = 'aux';
-  auxStep.value = 'flightMode';
-  aux.start('flightMode');
-});
+  auxStep.value = auxSteps.value[0];
+  aux.start(auxStep.value);
+}, springy);
 const { step: calStep, current, candidate, half, oneWay, found, swept, countdown } = calibration;
 watch(raw, calibration.update);
 
-/** Channels the aux control being assigned may not take: the sticks' and the other aux one's. */
+/** Channels a switch being assigned may not take: the sticks' and the other switches'. */
 function used(name: AuxName): number[] {
   const out: number[] = [];
   for (const b of Object.values(sticks.value ?? {})) {
@@ -58,20 +80,24 @@ function used(name: AuxName): number[] {
 }
 const aux = useAuxAssign(raw, used, (name, b) => {
   auxFound.value = { ...auxFound.value, [name]: b };
-  nextAux(name as AuxStep);
+  if (phase.value === 'aux') nextAux(name as AuxStep);
 });
+const auxCandidate = aux.candidate;
+const auxAssigning = aux.assigning;
 function nextAux(from: AuxStep) {
-  const i = AUX_STEPS.indexOf(from);
-  if (i + 1 < AUX_STEPS.length) { auxStep.value = AUX_STEPS[i + 1]; aux.start(auxStep.value); }
-  else phase.value = 'done';
+  const i = auxSteps.value.indexOf(from);
+  if (i + 1 < auxSteps.value.length) { auxStep.value = auxSteps.value[i + 1]; aux.start(auxStep.value); }
+  else phase.value = 'more';
 }
 
 const step = computed<Step>(() => {
-  if (phase.value === 'found' || phase.value === 'done') return phase.value;
+  if (phase.value === 'found' || phase.value === 'more' || phase.value === 'done') return phase.value;
   if (phase.value === 'aux') return auxStep.value;
   return calStep.value === 1 ? 'range' : calStep.value === 2 ? 'rest' : current.value;
 });
-const index = computed(() => STEPS.indexOf(step.value));
+const index = computed(() => steps.value.indexOf(step.value));
+/** The stick control asked for now, if any. */
+const stickStep = computed(() => (phase.value === 'calib' && calStep.value >= 3 ? current.value : null));
 
 // The rest is read after a few seconds by itself (or at once with Next).
 let restTimer: ReturnType<typeof setTimeout> | undefined;
@@ -82,7 +108,7 @@ watch(step, (now) => {
 });
 
 // The first step moves on by itself once the controller moves (the player is holding it),
-// unless they reach for the type or mode first.
+// unless they reach for the type, mode or loading first.
 let foundTimer: ReturnType<typeof setTimeout> | undefined;
 const foundBase = [...raw.value];
 const foundMoving = ref(false);
@@ -98,47 +124,100 @@ function holdFound() {
   clearTimeout(foundTimer);
 }
 
+// Copy another controller's setup, or load a file: then on to the last check.
+const load = ref<'none' | 'copy' | 'file'>('none');
+const loaded = shallowRef<Mapping | null>(null);
+const loadError = ref('');
+const copyKey = ref('');
+function openLoad(kind: 'copy' | 'file') {
+  holdFound();
+  load.value = kind;
+  loadError.value = '';
+}
+function useProfile(p: ControllerProfile) {
+  if (!p.mapping) { loadError.value = t.importInvalid; return; }
+  loaded.value = remapMode(copyMapping(p.mapping), p.mode ?? DEFAULT_STICK_MODE, mode.value);
+  type.value = p.type;
+  load.value = 'none';
+}
+function useCopy() {
+  const other = props.others.find((o) => o.key === copyKey.value);
+  if (other) useProfile(other.profile);
+}
+const fileInput = ref<HTMLInputElement>();
+async function useFile(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = ''; // the same file can be picked again
+  if (!file) return;
+  const imported = readControllerFile(await file.text(), file.name);
+  if (imported) useProfile(imported.controller);
+  else loadError.value = t.importInvalid;
+}
+
+// Other ways for a control the controller may lack: chips that change the instruction. The
+// detection takes any of them (an axis, a hat, or two buttons one after the other).
+type Alt = 'stickX' | 'shoulder' | 'twist' | 'buttons' | 'hat' | 'pedals' | 'paddles' | 'slider' | 'lever';
+const ALTS: Partial<Record<ControlName, Partial<Record<ControllerType, Alt[]>>>> = {
+  yaw: { gamepad: ['stickX', 'shoulder'], flightstick: ['twist', 'buttons', 'hat'], yoke: ['hat', 'buttons'], wheel: ['pedals', 'paddles'] },
+  throttle: { flightstick: ['slider', 'buttons'], yoke: ['lever', 'buttons'] },
+};
+const altPicked = ref<Partial<Record<ControlName, number>>>({});
+const alts = computed(() => (stickStep.value ? ALTS[stickStep.value]?.[type.value] ?? [] : []));
+const alt = computed(() => (stickStep.value ? alts.value[altPicked.value[stickStep.value] ?? 0] : undefined));
+function pickAlt(i: number) {
+  if (!stickStep.value) return;
+  altPicked.value = { ...altPicked.value, [stickStep.value]: i };
+  candidate.value = half.value = null;
+}
+
 const title = computed(() => {
   const s = step.value;
-  if (s === 'found') return t.guided.found.title;
-  if (s === 'range' || s === 'rest' || s === 'done') return t.guided[s].title;
+  if (s === 'found' || s === 'range' || s === 'rest' || s === 'more' || s === 'done') return t.guided[s].title;
   return t.guided.steps[s].title;
 });
 const text = computed(() => {
   const s = step.value;
   if (s === 'found') return t.guided.found.text(props.name);
-  if (s === 'range' || s === 'rest' || s === 'done') return t.guided[s].text;
+  if (s === 'range' || s === 'rest' || s === 'more' || s === 'done') return t.guided[s].text;
+  const a = alt.value;
+  if (a === 'buttons' || a === 'shoulder' || a === 'paddles') return t.guided.altText.buttons;
+  if (a === 'hat') return t.guided.altText.hat;
   return t.guided.steps[s].text;
 });
 const usual = computed(() => {
-  const s = step.value;
-  const choice = (t.guided.usualBy[type.value] as Partial<Record<string, string>>)[s];
+  const choice = (t.guided.usualBy[type.value] as Partial<Record<string, string>>)[step.value];
   return choice ? t.guided.usual(choice) : '';
 });
 
 /** The binding being found now: a split pair's two halves together once both are shown. */
 const preview = computed<Binding | null>(() =>
   (half.value && candidate.value ? { ...half.value, opposite: candidate.value } : candidate.value));
-const auxCandidate = aux.candidate;
+/** Power found on a gamepad stick that springs back: warned, not moved on by itself. */
+const warn = computed(() => !!stickStep.value && !!preview.value && !oneWay.value && springy(stickStep.value, preview.value));
 
 const status = computed(() => {
   const s = step.value;
   if (s === 'rest') return t.guided.readingRest;
-  if (s === 'found') return foundMoving.value && !foundManual.value ? t.guided.movingOn : '';
+  if (s === 'found') return foundMoving.value && !foundManual.value && !loaded.value ? t.guided.movingOn : '';
   if (s === 'range') return swept.value ? t.guided.swept : '';
-  if (phase.value === 'calib' && current.value) {
+  if (stickStep.value) {
     const c = candidate.value;
+    if (warn.value) return t.guided.springsBack(inputLabel(preview.value!, props.axes));
     if (c) return oneWay.value ? t.guided.oneWay(inputLabel(c, props.axes)) : t.guided.got(inputLabel(preview.value!, props.axes));
     return half.value ? t.guided.otherWay(inputLabel(half.value, props.axes)) : t.guided.waiting;
   }
   if (phase.value === 'aux') return auxCandidate.value ? t.guided.got(inputLabel(auxCandidate.value, props.axes)) : t.guided.waiting;
   return '';
 });
-const got = computed(() => (phase.value === 'calib' && !!candidate.value) || (phase.value === 'aux' && !!auxCandidate.value));
+const got = computed(() => (!!stickStep.value && !!candidate.value) || (phase.value === 'aux' && !!auxCandidate.value));
 const autoFound = computed(() => step.value === 'found' && foundMoving.value && !foundManual.value);
-const counting = computed(() => step.value === 'rest' || autoFound.value || (step.value === 'range' && swept.value) || got.value);
-/** The auto-advance countdown as a share: whole seconds left of four, the rest a CSS run. */
+const counting = computed(() => !warn.value
+  && (step.value === 'rest' || autoFound.value || (step.value === 'range' && swept.value) || got.value));
+/** The auto-advance countdown: whole seconds left; the rest is a CSS run. */
 const countShare = computed(() => (phase.value === 'aux' ? aux.countdown.value : countdown.value));
+/** A step that can be skipped: a stick control (keys or touch cover it) or a switch. */
+const skippable = computed(() => !!stickStep.value || phase.value === 'aux');
 
 // The virtual sticks: what is found so far, live; the asked control waves its way until found.
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -152,38 +231,40 @@ const shown = computed<Controls>(() => {
   }
   const bound = sticks.value ?? found.value;
   for (const name of CONTROL_NAMES) {
-    const b = bound[name] ?? (name === current.value && phase.value === 'calib' ? preview.value : null);
+    const b = bound[name] ?? (name === stickStep.value ? preview.value : null);
     if (b) c[name] = name === 'throttle' ? readThrottle(r, b) : readCentred(r, b);
-    else if (name === current.value && phase.value === 'calib') {
-      const wave = (1 - Math.cos(now * 2.6)) / 2; // show the way to move it
-      c[name] = wave;
-    }
+    else if (name === stickStep.value) c[name] = (1 - Math.cos(now * 2.6)) / 2; // the way to move it
   }
   return c;
 });
 const setControls = computed(() => {
-  if (step.value === 'found' || step.value === 'range' || step.value === 'rest') {
-    return Object.fromEntries(CONTROL_NAMES.map((n) => [n, true]));
-  }
+  if (step.value === 'range' || step.value === 'rest') return Object.fromEntries(CONTROL_NAMES.map((n) => [n, true]));
   const bound = sticks.value ?? found.value;
-  return Object.fromEntries(CONTROL_NAMES.map((n) => [n, !!bound[n] || n === current.value]));
+  return Object.fromEntries(CONTROL_NAMES.map((n) => [n, !!bound[n] || n === stickStep.value]));
 });
-const hot = computed(() => (phase.value === 'calib' && calStep.value >= 3 ? current.value : null));
-const showSticks = computed(() => step.value !== 'found' && phase.value !== 'aux');
 
-// The last check: each control, what it reads, and Invert for the sticks.
-const final = computed<Mapping | null>(() => (sticks.value ? { ...sticks.value, ...auxFound.value } as Mapping : null));
-const doneRows = computed(() => {
-  const m = final.value;
-  if (!m) return [];
-  return [
-    ...CONTROL_NAMES.map((n) => {
-      const b = m[n];
-      return { key: n, name: t.guided.sticks[n], input: b ? inputLabel(b, props.axes) : t.guided.skipped, stick: b ? n as ControlName : null, inverted: !!inverted.value[n] };
-    }),
-    ...AUX_STEPS.map((n) => ({ key: n, name: t.auxControls[n], input: m[n] ? inputLabel(m[n]!, props.axes) : t.guided.skipped, stick: null, inverted: false })),
-  ];
-});
+// More actions: each added by moving it, as the switches are.
+const extras = computed(() => EXTRAS[props.category].map((n) => ({
+  name: n, busy: auxAssigning.value === n, added: !!auxFound.value[n],
+})));
+function toggleExtra(name: AuxName) {
+  if (auxAssigning.value === name) { aux.cancel(); return; }
+  if (auxFound.value[name]) {
+    const { [name]: _, ...kept } = auxFound.value;
+    auxFound.value = kept;
+    return;
+  }
+  aux.start(name);
+}
+function extraNote(x: { busy: boolean; added: boolean }) {
+  if (x.busy) return auxCandidate.value ? t.guided.got(inputLabel(auxCandidate.value, props.axes)) : t.guided.more.pressNow;
+  return x.added ? t.guided.more.added : t.guided.more.notSet;
+}
+
+// The last check: each control and what it reads; Invert for the sticks, switches react live.
+const final = computed<Mapping | null>(() => (sticks.value ? { ...sticks.value, ...auxFound.value } : null));
+const checkSteps: SwitchSteps = {};
+const doneControls = computed(() => (final.value ? readControls(raw.value, final.value, checkSteps) : null));
 const inverted = ref<Partial<Record<ControlName, boolean>>>({});
 function invert(name: ControlName) {
   const b = sticks.value?.[name];
@@ -191,23 +272,67 @@ function invert(name: ControlName) {
   sticks.value = { ...sticks.value, [name]: invertBinding(b) };
   inverted.value = { ...inverted.value, [name]: !inverted.value[name] };
 }
-const doneControls = computed(() => (final.value ? readControls(raw.value, final.value) : null));
+interface State { name: string; on: boolean }
+/** A switch's positions as the player names them, the one it is in lit. */
+function states(name: AuxName, v: number | undefined): State[] {
+  const spec = AUX_CONTROLS[name];
+  if (name === 'flightMode') return [0, 1, 2].map((i) => ({ name: t.assists[assistFromSwitch(i, 'trainer')].name, on: v === i }));
+  if (name === 'arm') return [{ name: t.guided.armOff, on: v !== 1 }, { name: t.guided.armOn, on: v === 1 }];
+  if ('press' in spec) return [{ name: t.guided.pressed, on: v === 1 }];
+  return [{ name: auxValue(name, v), on: !!v }];
+}
+function switchInput(name: AuxName, b: Binding | undefined) {
+  if (!b) return t.guided.notSetLater;
+  const input = inputLabel(b, props.axes);
+  if (name === 'flightMode') return t.guided.withNote(input, b.step ? t.guided.eachPress : t.guided.flipIt);
+  if (name === 'arm') return t.guided.withNote(input, t.guided.motorsStill);
+  return input;
+}
+const doneRows = computed(() => {
+  const m = final.value;
+  const live = doneControls.value;
+  if (!m || !live) return [];
+  const rows = CONTROL_NAMES.map((n) => ({
+    key: n as string, name: t.controls[n], input: m[n] ? inputLabel(m[n]!, props.axes) : t.guided.usingKeys,
+    stick: m[n] ? n : null, inverted: !!inverted.value[n], states: [] as State[], lit: false,
+  }));
+  for (const n of new Set<AuxName>([...auxSteps.value, ...AUX_NAMES.filter((a) => m[a])])) {
+    const st = m[n] ? states(n, live.aux?.[n]) : [];
+    rows.push({
+      key: n, name: t.auxControls[n], input: switchInput(n, m[n]), stick: null, inverted: false,
+      states: st, lit: n !== 'flightMode' && st.some((s) => s.on && s.name !== t.guided.armOff),
+    });
+  }
+  return rows;
+});
 
 const waiting = computed(() => {
   if (phase.value === 'calib') return calStep.value >= 3 && !candidate.value;
   if (phase.value === 'aux') return !auxCandidate.value;
   return false;
 });
-const nextLabel = computed(() => (step.value === 'done' ? t.guided.saveAndFly : step.value === 'found' ? t.guided.looksRight : t.guided.next));
+const nextLabel = computed(() => {
+  if (step.value === 'done') return t.guided.saveAndFly;
+  if (step.value === 'found') return loaded.value ? t.guided.load.check : t.guided.looksRight;
+  if (step.value === 'more' && !EXTRAS[props.category].some((n) => auxFound.value[n])) return t.guided.skip;
+  return t.guided.next;
+});
 
 function next() {
-  if (phase.value === 'found') { phase.value = 'calib'; calibration.start(); }
-  else if (phase.value === 'calib') calibration.next();
+  if (phase.value === 'found') {
+    if (loaded.value) {
+      const m = loaded.value;
+      sticks.value = Object.fromEntries(CONTROL_NAMES.filter((n) => m[n]).map((n) => [n, m[n]]));
+      auxFound.value = auxOf(m);
+      phase.value = 'done';
+    } else { phase.value = 'calib'; calibration.start(); }
+  } else if (phase.value === 'calib') calibration.next();
   else if (phase.value === 'aux') aux.done();
+  else if (phase.value === 'more') { aux.cancel(); phase.value = 'done'; }
   else if (final.value) emit('done', final.value, type.value, mode.value);
 }
 function skip() {
-  if (phase.value === 'calib' && calStep.value >= 3) { calibration.skip(); return; } // no such stick control
+  if (stickStep.value) { calibration.skip(); return; } // no such stick control
   if (phase.value !== 'aux') return;
   const name = auxStep.value;
   aux.cancel();
@@ -219,34 +344,59 @@ function retry() {
   if (phase.value === 'calib') candidate.value = null;
   else if (phase.value === 'aux') aux.start(auxStep.value);
 }
+/** Asks a switch step again, forgetting what it found. */
+function askAux(name: AuxStep) {
+  phase.value = 'aux';
+  auxStep.value = name;
+  const { [name]: _, ...kept } = auxFound.value;
+  auxFound.value = kept;
+  aux.start(name);
+}
 function back() {
-  if (phase.value === 'found') emit('exit');
+  if (phase.value === 'found') exit();
   else if (phase.value === 'calib') {
     if (!calibration.back()) { calibration.cancel(); phase.value = 'found'; }
   } else if (phase.value === 'aux') {
     aux.cancel();
-    const i = AUX_STEPS.indexOf(auxStep.value);
-    if (i > 0) {
-      auxStep.value = AUX_STEPS[i - 1];
-      const { [auxStep.value]: _, ...kept } = auxFound.value;
-      auxFound.value = kept;
-      aux.start(auxStep.value);
-    } else { sticks.value = null; inverted.value = {}; phase.value = 'calib'; calibration.reopen(); }
-  } else {
-    phase.value = 'aux';
-    auxStep.value = AUX_STEPS[AUX_STEPS.length - 1];
-    const { [auxStep.value]: _, ...kept } = auxFound.value;
-    auxFound.value = kept;
-    aux.start(auxStep.value);
-  }
+    const i = auxSteps.value.indexOf(auxStep.value);
+    if (i > 0) askAux(auxSteps.value[i - 1]);
+    else { sticks.value = null; inverted.value = {}; phase.value = 'calib'; calibration.reopen(); }
+  } else if (phase.value === 'more') { aux.cancel(); askAux(auxSteps.value[auxSteps.value.length - 1]); }
+  else if (loaded.value) { sticks.value = null; auxFound.value = {}; inverted.value = {}; phase.value = 'found'; }
+  else phase.value = 'more';
 }
+/** Everything found so far forgotten, from the first step. */
+function startOver() {
+  calibration.cancel();
+  aux.cancel();
+  sticks.value = loaded.value = null;
+  auxFound.value = {};
+  inverted.value = {};
+  altPicked.value = {};
+  phase.value = 'found';
+}
+
+// Exit: once the sticks are done, save or discard; before that it just leaves.
+const leaving = ref(false);
 function exit() {
+  if (final.value) leaving.value = true;
+  else leave();
+}
+function leave() {
   calibration.cancel();
   aux.cancel();
   emit('exit');
 }
+function saveAndLeave() {
+  if (final.value) emit('done', final.value, type.value, mode.value);
+}
 
-const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); exit(); } };
+const onKey = (e: KeyboardEvent) => {
+  if (e.key !== 'Escape') return;
+  e.stopImmediatePropagation();
+  if (leaving.value) leaving.value = false;
+  else exit();
+};
 onMounted(() => addEventListener('keydown', onKey, true));
 onBeforeUnmount(() => {
   removeEventListener('keydown', onKey, true);
@@ -261,9 +411,8 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
   <div class="gc" role="dialog" aria-modal="true" :aria-label="t.guided.title">
     <div class="app">
       <header class="hd">
-        <button class="back" :aria-label="t.back" @click="back">‹</button>
-        <div class="prog" role="img" :aria-label="t.guided.progress(index + 1, STEPS.length)">
-          <i v-for="(s, i) in STEPS" :key="s" :class="{ past: i < index, now: i === index }" />
+        <div class="prog" role="img" :aria-label="t.guided.progress(index + 1, steps.length)">
+          <i v-for="(s, i) in steps" :key="s" :class="{ past: i < index, now: i === index }" />
         </div>
         <button @click="exit">{{ t.guided.exit }}</button>
       </header>
@@ -273,10 +422,16 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
           <h1>{{ title }}</h1>
           <p>{{ text }}</p>
           <p v-if="usual" class="usual">{{ usual }}</p>
+          <div v-if="alts.length" class="alts" role="group" :aria-label="t.guided.otherWays">
+            <button
+              v-for="(a, i) in alts" :key="a" :class="{ on: alt === a }" :aria-pressed="alt === a"
+              @click="pickAlt(i)"
+            >{{ t.guided.alts[a] }}</button>
+          </div>
         </div>
 
         <div class="stage">
-          <div class="art">
+          <div class="art" :class="{ done: step === 'done' }">
             <div v-if="step === 'found'" class="card">
               <label class="line">{{ t.guided.type }}
                 <select v-model="type" @focus="holdFound" @pointerdown="holdFound">
@@ -288,16 +443,60 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
                   <option v-for="m in STICK_MODES" :key="m" :value="m">{{ t.stickModes[m] }}</option>
                 </select>
               </label>
+              <div class="line load">
+                <span v-if="loaded" class="got">{{ t.guided.load.loaded }}</span>
+                <span v-else-if="load === 'none'" class="muted">{{ t.guided.load.ask }}
+                  <button v-if="others.length" class="lnk" @click="openLoad('copy')">{{ t.guided.load.copy }}</button>
+                  <button class="lnk" @click="openLoad('file')">{{ t.guided.load.file }}</button>
+                </span>
+                <div v-else-if="load === 'copy'" class="row">
+                  <select v-model="copyKey" :aria-label="t.guided.load.copy">
+                    <option value="" disabled>{{ t.chooseController }}</option>
+                    <option v-for="o in others" :key="o.key" :value="o.key">{{ o.label }}</option>
+                  </select>
+                  <button :disabled="!copyKey" @click="useCopy">{{ t.guided.load.use }}</button>
+                  <button @click="load = 'none'">{{ t.cancel }}</button>
+                </div>
+                <div v-else class="row">
+                  <span class="muted grow">{{ t.guided.load.pick }}</span>
+                  <button @click="fileInput?.click()">{{ t.guided.load.choose }}</button>
+                  <button @click="load = 'none'">{{ t.cancel }}</button>
+                  <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="useFile">
+                </div>
+                <span v-if="loadError" class="warn">{{ loadError }}</span>
+              </div>
             </div>
-            <SetupSticks v-if="showSticks && step !== 'done'" :mode="mode" :controls="shown" :set="setControls" :hot="hot" />
+
+            <template v-if="phase === 'calib'">
+              <div class="viz">
+                <ControllerArt :type="type" :mode="mode" :controls="shown" :hot="stickStep" :all="step === 'range'" />
+                <ControlDemo v-if="stickStep" class="plane" :name="stickStep" :value="shown[stickStep]" />
+              </div>
+              <SetupSticks :mode="mode" :controls="shown" :set="setControls" :hot="stickStep" />
+            </template>
+
+            <div v-if="step === 'more'" class="card">
+              <div v-for="x in extras" :key="x.name" class="line">
+                <span><b>{{ t.auxControls[x.name] }}</b><br>
+                  <span :class="x.busy ? 'warn' : x.added ? 'got' : 'muted'">{{ extraNote(x) }}</span>
+                </span>
+                <button @click="toggleExtra(x.name)">
+                  {{ x.busy ? t.cancel : x.added ? t.guided.more.remove : t.guided.more.add }}
+                </button>
+              </div>
+            </div>
+
             <template v-if="step === 'done' && doneControls">
               <SetupSticks class="small" :mode="mode" :controls="doneControls" :set="setControls" />
-              <div class="card">
-                <div v-for="r in doneRows" :key="r.key" class="line">
-                  <span><b>{{ r.name }}</b> <span class="muted">{{ r.input }}</span></span>
+              <div class="card check">
+                <div v-for="r in doneRows" :key="r.key" class="line" :class="{ lit: r.lit }">
+                  <span><b>{{ r.name }}</b><br><span class="muted">{{ r.input }}</span></span>
                   <button v-if="r.stick" :aria-pressed="r.inverted" @click="invert(r.stick)">
                     {{ r.inverted ? t.guided.inverted : t.guided.invert }}
                   </button>
+                  <div v-else-if="r.states.length" class="seg" role="status">
+                    <span v-for="s in r.states" :key="s.name" :class="{ on: s.on }">{{ s.name }}</span>
+                  </div>
                 </div>
               </div>
             </template>
@@ -305,21 +504,34 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
         </div>
 
         <div class="status" role="status">
-          <span :class="{ got }">{{ status }}</span>
+          <span :class="{ got: got && !warn, warn }">{{ status }}</span>
           <div v-if="counting" class="count">
             <span v-if="step === 'rest' || autoFound" class="run" :style="{ animationDuration: `${step === 'rest' ? REST_SECONDS : AUTO_NEXT}s` }" />
             <span v-else :style="{ width: `${((AUTO_NEXT - countShare) / (AUTO_NEXT - 1)) * 100}%` }" />
           </div>
+          <div v-if="got || skippable" class="links">
+            <button v-if="got" class="lnk" @click="retry">{{ t.guided.tryAgain }}</button>
+            <button v-if="skippable" class="lnk" @click="skip">{{ stickStep ? t.guided.useKeys : t.guided.skip }}</button>
+          </div>
+          <span v-if="skippable" class="note">{{ stickStep ? t.guided.skipNote : t.guided.skipNoteOptional }}</span>
         </div>
       </main>
 
       <footer class="ft">
-        <button v-if="phase === 'aux'" @click="skip">{{ t.guided.skip }}</button>
-        <button v-else-if="phase === 'calib' && current && calStep >= 3" @click="skip">{{ t.guided.noControl(t.guided.sticks[current]) }}</button>
-        <button v-if="got" @click="retry">{{ t.guided.tryAgain }}</button>
+        <button v-if="step !== 'found'" @click="back">‹ {{ t.back }}</button>
+        <button v-if="index >= 1" class="lnk" @click="startOver">{{ t.guided.startOver }}</button>
         <span class="gap" />
         <button class="primary" :disabled="waiting" @click="next">{{ nextLabel }}</button>
       </footer>
+    </div>
+
+    <div v-if="leaving" class="veil">
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="guided-leave">
+        <h2 id="guided-leave">{{ t.guided.leaving.title }}</h2>
+        <button class="primary" @click="saveAndLeave">{{ t.guided.leaving.save }}</button>
+        <button @click="leave">{{ t.guided.leaving.discard }}</button>
+        <button @click="leaving = false">{{ t.guided.leaving.stay }}</button>
+      </div>
     </div>
   </div>
 </template>
@@ -341,7 +553,8 @@ button, select {
 }
 button:disabled { color: #6d7f90; cursor: default; }
 button:focus-visible, select:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
-.back { font-size: 20px; padding: 0 14px; }
+.lnk { min-height: 32px; padding: 0 4px; background: transparent; border: none; color: #a9bac9; text-decoration: underline; font-size: 14px; font-weight: 400; }
+.load .lnk { color: #6fd0ff; font-size: 13px; padding: 0 6px; }
 .primary { background: #ff8a3d; border-color: #ff8a3d; color: #1a0d02; font-weight: 600; }
 .primary:disabled { background: #17222e; border-color: #17222e; }
 .hd, .ft { display: flex; align-items: center; gap: 12px; }
@@ -353,20 +566,47 @@ button:focus-visible, select:focus-visible { outline: 3px solid #6fd0ff; outline
 .main { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .say { display: flex; flex-direction: column; gap: 6px; align-items: center; }
 h1 { margin: 0; font-size: 36px; line-height: 1.05; }
+h2 { margin: 0; font-size: 22px; }
 p { margin: 0; color: #c2d0dc; max-width: 560px; }
-.usual { color: #8be3a1; }
+.usual, .got { color: #8be3a1; }
+.warn { color: #ff8a3d; }
 .muted { color: #a9bac9; }
+.alts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.alts button { min-height: 34px; font-size: 13px; padding: 0 12px; border-radius: 999px; }
+.alts .on { background: #eef3f7; border-color: #eef3f7; color: #0d141c; }
 .stage { container-type: size; flex: 1; min-height: 0; align-self: stretch; }
-.art { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3cqh; }
+.art { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3cqh; --pad: min(36cqw, 36cqh, 190px); }
+.viz { display: flex; align-items: center; justify-content: center; gap: 4cqw; }
+.plane { width: min(20cqw, 22cqh, 110px); height: auto; }
 .small { --pad: min(24cqw, 30cqh, 140px); }
 .card { display: flex; flex-direction: column; gap: 8px; width: min(100%, 420px); max-height: 100%; overflow: auto; text-align: left; }
-.line { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; background: #17222e; }
+.art.done .card { flex: 0 1 auto; min-height: 0; }
+.line { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; background: #17222e; border: 1px solid transparent; }
+.line.lit { border-color: #3ecf8e; }
+.load { flex-direction: column; align-items: stretch; background: transparent; border: 1px dashed #2c3d4e; gap: 6px; font-size: 13px; }
+.load .row { display: flex; gap: 8px; align-items: center; }
+.load .row select { flex: 1; }
+.load .row button, .load .row select { min-height: 36px; padding: 0 12px; }
+.grow { flex: 1; }
+.seg { display: flex; gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid #2c3d4e; font-size: 12px; flex: none; }
+.seg span { padding: 3px 8px; border-radius: 6px; color: #a9bac9; }
+.seg .on { background: #3ecf8e; color: #06130d; }
 .status { min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-weight: 600; color: #a9bac9; }
-.status .got { color: #3ecf8e; }
+.links { display: flex; gap: 14px; justify-content: center; }
+.note { font-weight: 400; font-size: 12px; color: #8aa0b3; max-width: 520px; line-height: 1.3; }
 .count { width: 180px; height: 4px; border-radius: 2px; background: #243444; overflow: hidden; }
 .count span { display: block; height: 100%; background: #3ecf8e; transition: width 1s linear; }
 .count .run { width: 100%; animation: run 2s linear; }
 @keyframes run { from { width: 0; } }
+.veil { position: absolute; inset: 0; background: #05090db3; display: flex; padding: 10px; box-sizing: border-box; overflow: auto; }
+.dlg {
+  margin: auto; width: 100%; max-width: 360px; box-sizing: border-box; display: grid; gap: 10px; padding: 16px;
+  background: #111b25; border: 1px solid #2c3d4e; border-radius: 14px;
+}
+/* Wide screens: the last check in two columns, so it fits without scrolling. */
+@container (min-width: 760px) {
+  .art.done .card.check { display: grid; grid-template-columns: 1fr 1fr; align-content: start; width: min(100%, 860px); }
+}
 @container (orientation: landscape) and (max-height: 430px) {
   .gc { font-size: 13px; }
   .app { padding-top: 6px; padding-bottom: 6px; gap: 4px; }
@@ -376,11 +616,15 @@ p { margin: 0; color: #c2d0dc; max-width: 560px; }
   .status { grid-column: 1; grid-row: 2; min-height: 30px; }
   .stage { grid-column: 2; grid-row: 1 / 3; }
   h1 { font-size: 24px; }
+  .art { --pad: min(30cqw, 30cqh, 120px); --art: 24cqh; }
+  .note { display: none; }
 }
 @container (orientation: portrait) and (max-width: 420px) {
   .gc { font-size: 14px; }
   h1 { font-size: 28px; }
   button, select { min-height: 38px; padding: 0 12px; }
+  .art { --pad: min(32cqw, 30cqh, 120px); --art: 26cqh; }
+  .note { font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { .count span, .count .run { transition: none; animation: none; } }
 </style>
