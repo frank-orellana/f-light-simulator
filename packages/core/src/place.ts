@@ -1,0 +1,148 @@
+// Places built by f-light-geodata (pnpm build-place): a place.json manifest (schema 1) and
+// its files, turned into a FieldMap. The types mirror f-light-geodata/src/place/manifest.ts,
+// which docs/POI_MANIFEST.md there describes: metres and degrees, in a map's local frame (x
+// east, z north, y up from the origin; headings from true north, clockwise).
+import { fromRows, type BuildingRow } from './buildings.ts';
+import {
+  geoToLocal, HILLS, PERIMETER, type FieldMap, type GroundImage, type Poi, type Structure,
+  type SurfaceKind, type WaterGrid,
+} from './map.ts';
+import type { Vec3 } from './math.ts';
+
+export const PLACE_SCHEMA = 1;
+
+export interface PlaceManifest {
+  schema: number;
+  id: string;
+  slug: string;
+  name: string;
+  kind: 'airport' | 'landmark' | 'area';
+  version: number;
+  built: string;
+  builder: string;
+  origin: { lat: number; lon: number; elevation_m: number; src?: { elevation_ft?: number } };
+  bounds: { half_m: number; south: number; west: number; north: number; east: number };
+  airport?: {
+    icao: string | null;
+    faaSiteNo: string;
+    faaCycle: string;
+    patternAltitude_m: number | null;
+    src?: { patternAltitude_ft?: number | null };
+    runways: PlaceRunway[];
+  };
+  spawn: { start: Vec3; startHeading_deg: number; pilot: Vec3 };
+  flatten: Poi[];
+  imagery?: {
+    rings: { name: string; file: string; half_m: number; pixels: number; centre?: [number, number]; sourceId: string }[];
+    tileJob: string | null;
+  };
+  terrain?: { file: string; format: 'FLTR'; sourceId: string };
+  features?: { trees?: PlaceFeatureFile; buildings?: PlaceFeatureFile; water?: PlaceFeatureFile };
+  landmarks: {
+    id: string; name: string; kind: string | null; lat: number; lon: number; x: number; z: number;
+    size_m: number | null; sourceId: string | null;
+  }[];
+  worldReach_m: number;
+  sources: {
+    id: string; licence: string; credit: string | null; commercialRedistribution: string | null;
+    attributionRequired: string | null; termsUrl: string | null; vintage: string | null;
+  }[];
+  release: { shippable: boolean; reasons: string[] };
+  files: { path: string; bytes: number; sha256: string }[];
+}
+
+export interface PlaceRunway {
+  id: string;
+  length_m: number | null;
+  width_m: number | null;
+  surface: string | null;
+  src: { length_ft: number | null; width_ft: number | null };
+  ends: {
+    id: string; trueHeading_deg: number | null; lat: number | null; lon: number | null;
+    elevation_m: number | null; displacedThreshold_m: number | null;
+    src: { elevation_ft: number | null; displacedThreshold_ft: number | null };
+  }[];
+}
+
+export interface PlaceFeatureFile { file: string; sourceId: string }
+
+/** places/index.json. */
+export interface PlaceIndex {
+  schema: number;
+  generated: string;
+  places: {
+    id: string; slug: string; name: string; kind: PlaceManifest['kind']; lat: number; lon: number;
+    version: number; path: string; bytes: number; shippable: boolean;
+  }[];
+}
+
+/** The files a place's FieldMap needs read before it is made: buildings and water are solid. */
+export interface PlaceData { buildings?: readonly BuildingRow[]; water?: WaterGrid }
+
+const DEG = Math.PI / 180;
+
+/** What wheels roll on, from the FAA's surface code. */
+function surfaceOf(code: string | null): SurfaceKind {
+  const c = (code ?? '').toUpperCase();
+  if (c.startsWith('CONC')) return 'concrete';
+  if (c.startsWith('TURF') || c.startsWith('GRASS') || c.startsWith('DIRT') || c.startsWith('GRVL')) return 'grass';
+  return 'asphalt';
+}
+
+/** Each runway with both ends located: a box from end to end, as wide as the FAA says. */
+function runwayStructures(place: PlaceManifest): Structure[] {
+  const origin = { lat: place.origin.lat, lon: place.origin.lon, elevation: place.origin.elevation_m };
+  return (place.airport?.runways ?? []).flatMap((r): Structure[] => {
+    const [a, b] = r.id.split('/').map((id) => r.ends.find((e) => e.id === id));
+    if (a?.lat == null || a.lon == null || b?.lat == null || b.lon == null) return [];
+    const [ax, az] = geoToLocal(origin, a.lat, a.lon), [bx, bz] = geoToLocal(origin, b.lat, b.lon);
+    return [{
+      kind: 'runway', x: (ax + bx) / 2, z: (az + bz) / 2,
+      width: r.width_m ?? 23, length: Math.hypot(bx - ax, bz - az),
+      heading: Math.atan2(bx - ax, bz - az), top: 0.05, surface: surfaceOf(r.surface),
+    }];
+  });
+}
+
+/** The credits of the sources with these ids, as they ask to be credited. */
+const credits = (place: PlaceManifest, ids: (string | undefined)[]) => {
+  const out = place.sources.filter((s) => ids.includes(s.id)).map((s) => s.credit ?? s.id);
+  return out.length ? out.join('; ') : undefined;
+};
+
+/**
+ * A FieldMap from a built place: files under basePath (the place's folder as the web app serves
+ * it, e.g. 'maps/plymouth'), buildings and water from data (read beforehand: placeDataFiles).
+ * Taxiways and aprons are not in the manifest yet: only runways and buildings stand on it.
+ */
+export function fieldMapFromManifest(place: PlaceManifest, basePath: string, data: PlaceData = {}): FieldMap {
+  if (place.schema !== PLACE_SCHEMA) throw new Error(`${place.id}: place schema ${place.schema}, expected ${PLACE_SCHEMA}`);
+  const base = basePath.replace(/\/+$/, '');
+  const at = (file: string) => (base ? `${base}/${file}` : file);
+  const imagery: GroundImage[] | undefined = place.imagery?.rings.map((r) => ({
+    file: at(r.file), half: r.half_m, pixels: r.pixels, ...(r.centre ? { centre: r.centre } : {}),
+  }));
+  return {
+    id: place.slug,
+    origin: { lat: place.origin.lat, lon: place.origin.lon, elevation: place.origin.elevation_m },
+    perimeter: PERIMETER,
+    worldReach: place.worldReach_m,
+    start: place.spawn.start,
+    startHeading: place.spawn.startHeading_deg * DEG,
+    pilot: place.spawn.pilot,
+    hills: HILLS,
+    trees: [],
+    ...(place.features?.trees ? { treeFile: at(place.features.trees.file) } : {}),
+    ...(data.water ? { water: data.water } : {}),
+    structures: [...runwayStructures(place), ...fromRows(data.buildings ?? [])],
+    ...(imagery ? { imagery, imageryCredit: credits(place, place.imagery!.rings.map((r) => r.sourceId)) } : {}),
+    pois: place.flatten,
+    ...(place.terrain ? { terrainFile: at(place.terrain.file), terrainCredit: credits(place, [place.terrain.sourceId]) } : {}),
+  };
+}
+
+/** The files to read for fieldMapFromManifest's data, relative to the place's folder. */
+export const placeDataFiles = (place: PlaceManifest) => ({
+  buildings: place.features?.buildings?.file,
+  water: place.features?.water?.file,
+});

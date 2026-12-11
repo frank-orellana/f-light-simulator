@@ -1,0 +1,236 @@
+{
+  "schema": 1,
+  "id": "airport:KGHG",
+  "slug": "marshfield",
+  "name": "Marshfield Municipal (George Harlow Field)",
+  "kind": "airport",
+  "version": 1,
+  "built": "2026-12-11T15:41:23.487Z",
+  "builder": "f-light-geodata build-place 1",
+  "origin": {
+    "lat": 42.097499,
+    "lon": -70.67302,
+    "elevation_m": 2.7
+  },
+  "bounds": {
+    "half_m": 7168,
+    "south": 42.032966112235776,
+    "west": -70.75966933099268,
+    "north": 42.16203188776422,
+    "east": -70.58637066900731
+  },
+  "airport": {
+    "icao": "KGHG",
+    "faaSiteNo": "09061.A",
+    "faaCycle": "2026-11-26",
+    "patternAltitude_m": null,
+    "src": {
+      "patternAltitude_ft": null
+    },
+    "runways": [
+      {
+        "id": "06/24",
+        "length_m": 1188.72,
+        "width_m": 30.48,
+        "surface": "ASPH",
+        "src": {
+          "length_ft": 3900,
+          "width_ft": 100
+        },
+        "ends": [
+          {
+            "id": "06",
+            "trueHeading_deg": 46,
+            "lat": 42.09378719,
+            "lon": -70.67819563,
+            "elevation_m": 1.585,
+            "displacedThreshold_m": 91.44,
+            "src": {
+              "elevation_ft": 5.2,
+              "displacedThreshold_ft": 300
+            }
+          },
+          {
+            "id": "24",
+            "trueHeading_deg": 226,
+            "lat": 42.10121047,
+            "lon": -70.66784408,
+            "elevation_m": 1.067,
+            "displacedThreshold_m": 91.44,
+            "src": {
+              "elevation_ft": 3.5,
+              "displacedThreshold_ft": 300
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "spawn": {
+    "start": [
+      -138.801,
+      0,
+      -122.574
+    ],
+    "startHeading_deg": 46.083,
+    "pilot": [
+      -168.334,
+      1.7,
+      -113.529
+    ]
+  },
+  "flatten": [
+    {
+      "name": "KGHG",
+      "x": 0.012,
+      "z": -0.019,
+      "radius": 694.382,
+      "flatten": 0,
+      "blend": 300
+    }
+  ],
+  "imagery": {
+    "rings": [
+      {
+        "name": "far",
+        "file": "far.jpg",
+        "half_m": 2500,
+        "pixels": 2048,
+        "sourceId": "us-ma-massgis-ortho-2025"
+      },
+      {
+        "name": "near",
+        "file": "near.jpg",
+        "half_m": 1000,
+        "pixels": 2048,
+        "sourceId": "us-ma-massgis-ortho-2025"
+      },
+      {
+        "name": "pilot",
+        "file": "pilot.jpg",
+        "half_m": 300,
+        "pixels": 2048,
+        "centre": [
+          -168,
+          -114
+        ],
+        "sourceId": "us-ma-massgis-ortho-2025"
+      }
+    ],
+    "tileJob": null
+  },
+  "terrain": {
+    "file": "terrain.bin",
+    "format": "FLTR",
+    "sourceId": "world-terrain-tiles-aws"
+  },
+  "features": {
+    "trees": {
+      "file": "trees.bin",
+      "sourceId": "us-ma-ccap-2016"
+    },
+    "buildings": {
+      "file": "buildings.json",
+      "sourceId": "us-ma-massgis-structures"
+    },
+    "water": {
+      "file": "water.json",
+      "sourceId": "us-ma-ccap-2016"
+    }
+  },
+  "landmarks": [],
+  "worldReach_m": 10000,
+  "sources": [
+    {
+      "id": "faa-nasr",
+      "licence": "Public Domain (US federal government work, 17 U.S.C. § 105)",
+      "credit": null,
+      "commercialRedistribution": "yes",
+      "attributionRequired": "no",
+      "termsUrl": "https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/2026-12-24",
+      "vintage": "2026-11-26"
+    },
+    {
+      "id": "us-ma-massgis-ortho-2025",
+      "licence": "Public domain (MA public records; available for public use and distribution)",
+      "credit": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "requested",
+      "termsUrl": "https://www.mass.gov/info-details/massgis-data-2025-aerial-imagery",
+      "vintage": "2025"
+    },
+    {
+      "id": "world-terrain-tiles-aws",
+      "licence": "Open data (per-source attribution required; see Tilezen Joerd attribution)",
+      "credit": "Terrain tiles by Mapzen / AWS Open Data (USGS 3DEP/SRTM/GMTED2010, EU-DEM Copernicus, Environment Agency, Kartverket, NOAA ETOPO1)",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "yes",
+      "termsUrl": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+      "vintage": null
+    },
+    {
+      "id": "us-ma-ccap-2016",
+      "licence": "Public domain",
+      "credit": null,
+      "commercialRedistribution": "yes",
+      "attributionRequired": "no",
+      "termsUrl": null,
+      "vintage": "2016"
+    },
+    {
+      "id": "us-ma-massgis-structures",
+      "licence": "Public domain",
+      "credit": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "requested",
+      "termsUrl": "https://www.mass.gov/orgs/massgis-bureau-of-geographic-information",
+      "vintage": "current"
+    }
+  ],
+  "release": {
+    "shippable": true,
+    "reasons": []
+  },
+  "files": [
+    {
+      "path": "ATTRIBUTION.txt",
+      "bytes": 1360,
+      "sha256": "815a97378a211319c93d128f5fb98b86d66985da34c4faead831ba5d1f05118b"
+    },
+    {
+      "path": "buildings.json",
+      "bytes": 282901,
+      "sha256": "ad843e7720b09b05448012599a0204a4baed6ef6344c6390f8beb452160a5ccc"
+    },
+    {
+      "path": "far.jpg",
+      "bytes": 712148,
+      "sha256": "81a21663c899fed67f09787065fe6714e88a6f4468d6d471d4a3cfa05b3041ba"
+    },
+    {
+      "path": "near.jpg",
+      "bytes": 671186,
+      "sha256": "565aab544399dd0dd030f5806667c31482d2eb1d6660aa81dfdb1b0bbbe1ac5f"
+    },
+    {
+      "path": "pilot.jpg",
+      "bytes": 547116,
+      "sha256": "1d498d99565490661f6b92d282726e04b5e01b50c69d5900d234ccb94e4cb09a"
+    },
+    {
+      "path": "terrain.bin",
+      "bytes": 1733700,
+      "sha256": "085aee5459a6c792ab30656650c2e601b0eb1efbc28677da8f82c6c592be5929"
+    },
+    {
+      "path": "trees.bin",
+      "bytes": 106216,
+      "sha256": "f5668ea8ac42691c22b10f3377ceca51e8d1d64ca72659ed2b6cea5e90b39401"
+    },
+    {
+      "path": "water.json",
+      "bytes": 35944,
+      "sha256": "43533b9e626380f0a8ce20ac1ecfc2e1153fae45f675f7721748df1da306da41"
+    }
+  ]
+}
