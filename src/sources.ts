@@ -1,55 +1,237 @@
-// The sources we know of and may use. Licence first: only public domain or CC0 go into the
-// game's own files; anything share-alike (OpenStreetMap's ODbL) is kept out on purpose.
-export interface Source {
-  id: string; name: string; kind: string; coverage: string; licence: string;
-  credit?: string; endpoint?: string; resolution_m?: number; notes?: string;
+// Canonical data-source catalog (loaded from catalog/imagery_sources.csv),
+// region bounding-box geofencing, and automated-download policies.
+import { readFileSync } from 'node:fs';
+import { parseCsv } from './csv.ts';
+import { CATALOG_CSV } from './paths.ts';
+
+/** WGS84 [west, south, east, north] bounding box. */
+export type BBox = [number, number, number, number];
+
+export interface CatalogSource {
+  source_id: string;
+  name: string;
+  provider: string;
+  category: string;
+  region: string;
+  coverage: string;
+  resolution_m: string;
+  licence: string;
+  commercial_redistribution: string;
+  attribution_required: string;
+  attribution_text: string;
+  download_method: string;
+  access_url: string;
+  alt_access: string;
+  auth: string;
+  cost: string;
+  automated_download: string;
+  automation_notes: string;
+  format: string;
+  pipeline_role: string;
+  verification: string;
+  verified_on: string;
+  terms_url: string;
+  notes: string;
+  sample_type: string;
+  sample_url: string;
+  sample_layers: string;
+  sample_format: string;
+  sample_lat: string;
+  sample_lon: string;
+  sample_zoom: string;
+  sample_max_native_zoom: string;
+  sample_note: string;
+  sample_status: string;
+  sample_bbox?: string;
+  bbox?: string;
 }
 
-export const SOURCES: Source[] = [
-  {
-    id: 'faa-nasr', name: 'FAA NASR 28-day subscription', kind: 'airports', coverage: 'US', licence: 'public domain',
-    endpoint: 'https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/',
-    notes: 'Airports, runways, runway ends (coordinates, headings, elevations, displaced thresholds).',
-  },
-  {
-    id: 'massgis-ortho-2025', name: 'MassGIS 2025 aerial imagery', kind: 'imagery', coverage: 'US-MA', licence: 'public domain',
-    credit: 'MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS',
-    endpoint: 'https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Aerial_Imagery_2025/MapServer/tile/{z}/{y}/{x}',
-    resolution_m: 0.15, notes: 'Web Mercator tile cache, 256 px, zoom 0-23. Spring (leaves off).',
-  },
-  {
-    id: 'massgis-structures', name: 'MassGIS Building Structures (2-D)', kind: 'buildings', coverage: 'US-MA', licence: 'public domain',
-    credit: 'MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS',
-    endpoint: 'https://services1.arcgis.com/hGdibHYSPO59RG1h/ArcGIS/rest/services/Building_Structures/FeatureServer/0',
-    notes: 'Footprint polygons, no heights. ArcGIS query, 2000 features a page.',
-  },
-  {
-    id: 'ccap-ma-2016', name: 'NOAA C-CAP high-resolution land cover 2016 (Massachusetts)', kind: 'landcover', coverage: 'US-MA',
-    licence: 'public domain', resolution_m: 1,
-    endpoint: 'https://gis.eea.mass.gov/imgsvr/rest/services/Hosted/Massachusetts_C_CAP_Land_Cover_High_Res_2016/ImageServer',
-    notes: 'Classes: 9 deciduous forest, 10 evergreen forest, 13 palustrine forested wetland, 2 impervious ...',
-  },
-  {
-    id: 'usgs-naip', name: 'USDA NAIP imagery (via USGS)', kind: 'imagery', coverage: 'US', licence: 'public domain',
-    endpoint: 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer',
-    resolution_m: 0.6, notes: 'Whole country, summer (leaves on), every 2-3 years. The default where no state imagery.',
-  },
-  {
-    id: 'usgs-3dep', name: 'USGS 3D Elevation Program', kind: 'elevation', coverage: 'US', licence: 'public domain',
-    endpoint: 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer',
-    resolution_m: 1, notes: 'Bare-earth elevation (DEM), 1 m where lidar exists, 10 m everywhere. Hills, valleys, canyons.',
-  },
-  {
-    id: 'usgs-nlcd', name: 'USGS National Land Cover Database', kind: 'landcover', coverage: 'US', licence: 'public domain',
-    resolution_m: 30, notes: 'Forest, water, developed ... everywhere; coarse, for trees beyond high-res coverage.',
-  },
-  {
-    id: 'wikidata', name: 'Wikidata', kind: 'landmarks', coverage: 'world', licence: 'CC0',
-    endpoint: 'https://query.wikidata.org/sparql',
-    notes: 'Landmarks with coordinates, kinds, heights, lengths: bridges, towers, peaks, canyons, parks.',
-  },
-  {
-    id: 'usgs-gnis', name: 'USGS Geographic Names Information System', kind: 'landmarks', coverage: 'US', licence: 'public domain',
-    notes: 'Every named feature: summits, rivers, lakes, parks ...',
-  },
-];
+export interface SourcePolicy {
+  level: 'ok' | 'caution' | 'blocked';
+  conc: number;
+  delay: number;
+  cap: number;
+  msg: string;
+}
+
+export interface TileSource {
+  id: string;
+  name: string;
+  provider: string;
+  region: string;
+  coverage: string;
+  resolution_m: string;
+  licence: string;
+  commercial_redistribution: string;
+  attribution_required: string;
+  attribution_text: string;
+  automated_download: string;
+  automation_notes: string;
+  terms_url: string;
+  type: 'wms' | 'xyz';
+  kind: 'xyz' | 'wms' | 'terrarium';
+  url: string;
+  layers: string;
+  format: string;
+  maxZoom: number;
+  bboxes: BBox[] | null;
+  policy: SourcePolicy;
+}
+
+// Generous WGS84 [west, south, east, north] bounds per ISO region code (null = global/unbounded).
+export const REGION_BBOXES: Record<string, BBox[] | null> = {
+  WORLD: null,
+  US: [
+    [-125.5, 24.0, -66.5, 49.8],
+    [-179.9, 51.0, -129.5, 71.8],
+    [172.0, 51.0, 180.0, 56.0],
+    [-161.0, 18.5, -154.5, 22.8],
+    [-68.2, 17.5, -64.4, 18.8],
+  ],
+  'US-MA': [[-73.7, 41.1, -69.8, 43.0]],
+  'US-CO': [[-109.3, 36.8, -101.8, 41.2]],
+  'US-IN': [[-88.3, 37.6, -84.6, 41.9]],
+  'US-KY': [[-89.8, 36.3, -81.8, 39.3]],
+  NL: [[3.1, 50.6, 7.4, 53.7]],
+  CH: [[5.8, 45.7, 10.7, 47.9]],
+  FR: [
+    [-5.5, 41.2, 9.8, 51.3],
+    [-54.8, 2.0, -51.4, 6.0],
+    [-63.3, 14.3, -60.7, 18.2],
+    [55.1, -21.5, 55.9, -20.8],
+    [44.9, -13.1, 45.4, -12.6],
+    [-56.5, 46.7, -56.0, 47.2],
+  ],
+  ES: [
+    [-9.5, 35.1, 4.6, 44.0],
+    [-18.4, 27.5, -13.2, 29.6],
+  ],
+  JP: [[122.5, 20.0, 154.5, 45.8]],
+  AT: [[9.4, 46.2, 17.3, 49.2]],
+  PL: [[14.0, 48.9, 24.3, 55.0]],
+  LU: [[5.6, 49.3, 6.7, 50.3]],
+  'BE-VLG': [[2.4, 50.6, 6.0, 51.6]],
+  'DE-BY': [[8.8, 47.1, 14.0, 50.7]],
+  'DE-BE': [[13.0, 52.3, 13.9, 52.8]],
+  'DE-NW': [[5.8, 50.2, 9.6, 52.7]],
+  DE: [[5.8, 47.1, 15.2, 55.2]],
+  FI: [[19.0, 59.4, 31.8, 70.2]],
+  DK: [[7.9, 54.4, 15.4, 57.9]],
+  NO: [[4.3, 57.8, 31.5, 71.4]],
+  SE: [[10.8, 55.2, 24.3, 69.2]],
+  EE: [[21.6, 57.4, 28.4, 59.9]],
+  LV: [[20.8, 55.6, 28.4, 58.2]],
+  'GB-ENG': [[-6.5, 49.8, 2.0, 56.0]],
+  NZ: [[166.0, -47.5, 179.0, -34.0]],
+  'CA-ON': [[-95.4, 41.5, -74.2, 57.0]],
+  'CA-QC': [[-79.9, 44.9, -56.9, 62.7]],
+  CA: [[-141.5, 41.5, -52.0, 83.5]],
+  'AU-NSW': [[140.8, -37.7, 153.8, -28.0]],
+};
+
+export function parseBBoxes(str?: string): BBox[] | null {
+  if (!str) return null;
+  const boxes = String(str)
+    .split(';')
+    .map((p) => p.trim().split(/[\s,]+/).map(Number))
+    .filter((b): b is BBox => b.length === 4 && b.every(Number.isFinite));
+  return boxes.length ? boxes : null;
+}
+
+export function regionBBoxes(region?: string): BBox[] | null {
+  if (!region) return null;
+  if (Object.prototype.hasOwnProperty.call(REGION_BBOXES, region)) return REGION_BBOXES[region];
+  const base = region.split('-')[0];
+  return Object.prototype.hasOwnProperty.call(REGION_BBOXES, base) ? REGION_BBOXES[base] : null;
+}
+
+export function pointInBBoxes(bboxes: BBox[] | null, lat: number, lon: number): boolean {
+  return !bboxes || bboxes.some(([w, s, e, n]) => lon >= w && lon <= e && lat >= s && lat <= n);
+}
+
+export function boxesIntersect(bboxes: BBox[] | null, [w2, s2, e2, n2]: BBox): boolean {
+  return !bboxes || bboxes.some(([w, s, e, n]) => w <= e2 && e >= w2 && s <= n2 && n >= s2);
+}
+
+export function policyFor(automatedDownload: string): SourcePolicy {
+  if (automatedDownload === 'no' || automatedDownload === 'tool_only') {
+    return {
+      level: 'blocked',
+      conc: 1,
+      delay: 1000,
+      cap: 0,
+      msg: "Automated download is not allowed or only possible with the provider's own tool. Get permission first.",
+    };
+  }
+  if (automatedDownload === 'yes') return { level: 'ok', conc: 6, delay: 0, cap: 250000, msg: '' };
+  if (automatedDownload === 'limited_fair_use') {
+    return {
+      level: 'caution',
+      conc: 1,
+      delay: 500,
+      cap: 5000,
+      msg: "Fair-use only: keep it small and slow. Prefer the provider's bulk copy for larger areas.",
+    };
+  }
+  if (automatedDownload === 'unknown') {
+    return {
+      level: 'caution',
+      conc: 2,
+      delay: 300,
+      cap: 10000,
+      msg: 'Automation policy not verified. Keep it small and check the terms.',
+    };
+  }
+  return {
+    level: 'caution',
+    conc: 2,
+    delay: 250,
+    cap: 20000,
+    msg: 'Fair use / key / non-commercial conditions apply. Check the licence before using the result in the app.',
+  };
+}
+
+export function loadCatalog(csvPath = CATALOG_CSV): CatalogSource[] {
+  const rows = parseCsv(readFileSync(csvPath, 'utf8'));
+  return rows.filter((r) => Boolean(r.source_id)) as unknown as CatalogSource[];
+}
+
+export function toTileSources(rows: CatalogSource[]): TileSource[] {
+  return rows
+    .filter((r) => (r.sample_type === 'xyz' || r.sample_type === 'wms' || r.sample_type === 'terrarium') && r.sample_url)
+    .map((r) => {
+      const kind = r.sample_type as 'xyz' | 'wms' | 'terrarium';
+      return {
+        id: r.source_id,
+        name: r.name,
+        provider: r.provider,
+        region: r.region,
+        coverage: r.coverage,
+        resolution_m: r.resolution_m,
+        licence: r.licence,
+        commercial_redistribution: r.commercial_redistribution,
+        attribution_required: r.attribution_required,
+        attribution_text: r.attribution_text,
+        automated_download: r.automated_download,
+        automation_notes: r.automation_notes,
+        terms_url: r.terms_url,
+        type: kind === 'wms' ? 'wms' : 'xyz',
+        kind,
+        url: r.sample_url,
+        layers: r.sample_layers,
+        format: r.sample_format,
+        maxZoom: Number(r.sample_max_native_zoom) || (kind === 'terrarium' ? 15 : kind === 'wms' ? 17 : 19),
+        bboxes: parseBBoxes(r.sample_bbox || r.bbox) || regionBBoxes(r.region),
+        policy: policyFor(r.automated_download),
+      };
+    });
+}
+
+export function loadTileSources(csvPath = CATALOG_CSV): TileSource[] {
+  return toTileSources(loadCatalog(csvPath));
+}
+
+export function publicSource(s: TileSource): Omit<TileSource, 'url'> {
+  const { url: _url, ...rest } = s;
+  return rest;
+}

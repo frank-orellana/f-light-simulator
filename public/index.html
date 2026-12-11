@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>f-light geodata — Tile Fetcher</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font:13px/1.4 system-ui,Segoe UI,sans-serif;color:#1d2330;display:flex;height:100vh}
+#side{width:430px;min-width:380px;overflow-y:auto;border-right:1px solid #d6dbe4;background:#f7f8fa;padding:10px 12px}
+#map{flex:1}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#59647a;margin:14px 0 6px}h2:first-child{margin-top:0}
+h2 span{background:#2b5fd9;color:#fff;border-radius:9px;padding:0 6px;margin-right:4px}
+input,select,button{font:inherit}input[type=text],input[type=number],select{padding:4px 6px;border:1px solid #c4cad6;border-radius:4px;background:#fff}
+button{padding:4px 9px;border:1px solid #b8c0cf;border-radius:4px;background:#fff;cursor:pointer}button:hover{background:#eef2fb}
+button.primary{background:#2b5fd9;color:#fff;border-color:#2b5fd9}button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}.row>input[type=text]{flex:1;min-width:120px}
+.small{font-size:11.5px;color:#59647a}.err{color:#b3261e}.ok{color:#1a7f37}
+#acRes{position:relative}#acRes div{padding:4px 6px;border-bottom:1px solid #e5e8ee;cursor:pointer;background:#fff}#acRes div:hover{background:#eaf0ff}
+.src{background:#fff;border:1px solid #d6dbe4;border-radius:5px;margin:4px 0;padding:5px 7px}.src.sel{border-color:#2b5fd9;box-shadow:0 0 0 1px #2b5fd9}.src.oot{opacity:.58}
+.src label{display:flex;gap:6px;align-items:flex-start;cursor:pointer}
+.b{display:inline-block;border-radius:9px;padding:0 6px;font-size:11px;margin-right:3px;border:1px solid transparent}
+.b.ok{background:#dff5e3;color:#14612c}.b.caution{background:#fff0cc;color:#7a5200}.b.blocked{background:#fde0de;color:#8c1d18}.b.cov{background:#d8e8ff;color:#12408f}.b.nocov{background:#eceff4;color:#667}
+details{margin-top:3px}summary{cursor:pointer;color:#59647a;font-size:11.5px}
+table{border-collapse:collapse;width:100%}td,th{padding:2px 5px;border-bottom:1px solid #e5e8ee;text-align:right;font-size:12px}th:first-child,td:first-child{text-align:left}
+.job{background:#fff;border:1px solid #d6dbe4;border-radius:5px;padding:6px 8px;margin:5px 0}
+.bar{height:6px;background:#e3e7ee;border-radius:3px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:#2b5fd9}
+code{background:#eef0f4;padding:0 3px;border-radius:3px;user-select:all;word-break:break-all}
+.mode{position:absolute;z-index:1000;top:10px;left:50px;background:#fff;border:1px solid #b8c0cf;border-radius:5px;padding:4px 8px;box-shadow:0 1px 4px #0003}
+.mode label{margin-right:10px;cursor:pointer}
+.tip{text-decoration:underline dotted #9aa4b8;text-underline-offset:2px;cursor:help}
+.b[data-tip]{cursor:help}
+.tipwrap{display:inline-flex}
+#tip{position:fixed;z-index:9999;max-width:300px;padding:6px 8px;border-radius:5px;background:#1d2330;color:#f7f8fa;font:12px/1.35 system-ui,Segoe UI,sans-serif;box-shadow:0 3px 12px #0004;pointer-events:none;opacity:0;transition:opacity .1s;white-space:pre-line}
+#tip.on{opacity:1}
+</style></head><body>
+<div id="side">
+<h2 data-tip="Set the reference point used to probe source coverage, pre-fill the download label, and center the Radius selector."><span>1</span>Location</h2>
+<div class="row"><input type="text" id="aq" placeholder="Airport: ICAO / IATA / name (e.g. KGHG, Marshfield)" autocomplete="off" data-tip="Search worldwide airports (OurAirports) enriched with FAA NASR runway data from data/index.sqlite (type 2+ characters)."></div>
+<div id="acRes"></div>
+<div class="row"><input type="text" id="pq" placeholder="Place (press Enter, uses OSM Nominatim)" data-tip="Geocode a city, address, or landmark via OpenStreetMap Nominatim. Press Enter to search (rate-limited to 1 req/sec)."><input type="text" id="ll" placeholder="lat, lon" style="max-width:150px" data-tip="Enter decimal WGS84 coordinates (e.g. 42.0983, -70.6722), comma or space separated."><button id="llGo" data-tip="Jump the map and Location pin to the lat, lon coordinates.">Go</button></div>
+<div id="locInfo" class="small">Pick an airport above, click an airport dot, or choose “Pick point” on the map and click anywhere.</div>
+<div id="faaInfo" class="small"></div>
+<div id="links" class="small"></div>
+
+<h2 data-tip="Choose an imagery or elevation source from catalog/imagery_sources.csv to preview on the map and download."><span>2</span>Source</h2>
+<div class="row"><span class="tipwrap" data-tip="Tests which sources have imagery at the pinned Location.&#10;Skips out-of-region sources locally, then fetches 1 sample tile (up to z15) per in-region source and rejects 404s or blank solid tiles."><button id="probeBtn" disabled>Check coverage here</button></span><span id="probeStat" class="small"></span></div>
+<div id="srcList"></div>
+
+<h2 data-tip="Define the geographic footprint to download by selecting Web Mercator grid cells on the map."><span>3</span>Area</h2>
+<div class="row"><span class="tip" data-tip="Grid size used ONLY to paint/select your geographic footprint (does NOT limit download zoom).&#10;Higher z = smaller squares for tighter selection; lower z = larger squares for fast wide selection.&#10;Changing this clears your current selection.">Selection tile level</span> <select id="zsel" data-tip="Grid zoom level used for selecting your footprint (z8 = ~150 km tiles, z12 = ~7 km tiles, z14 = ~1.8 km tiles). Changing clears current selection."></select>
+<span class="small">Click a tile to toggle. Shift+drag adds, Shift+Alt+drag removes.</span></div>
+<div class="row"><span class="tip" data-tip="Selects all cells at the current Selection tile level within ±radius km around the pinned Location, and switches the map to 'Select tiles' mode.">Radius</span> <input type="number" id="rad" value="3" min="0.5" step="0.5" style="width:60px" data-tip="Half-width in kilometers around the pinned Location to select."> km around location <button id="radBtn" data-tip="Add all selection-grid tiles within this radius around the pinned Location.">Select</button>
+<button id="clrBtn" data-tip="Clear all currently selected orange footprint tiles.">Clear</button></div>
+<div id="selInfo" class="small" data-tip="Total selected geographic footprint at the Selection tile level. Step 4 subdivides (or merges) these cells into the actual download zoom levels.">No tiles selected.</div>
+
+<h2 data-tip="Pick the zoom-level pyramid to download for your selected footprint, then sample tiles to estimate disk size."><span>4</span>Levels &amp; size</h2>
+<div class="row"><span class="tip" data-tip="Lowest (coarsest/overview) Web Mercator zoom level to download. Levels below Selection tile level automatically deduplicate into shared parent tiles.">From z</span> <select id="zmin" data-tip="Minimum (coarsest) zoom level to download."></select> <span class="tip" data-tip="Highest (most detailed) Web Mercator zoom level to download, capped at the source's native max zoom.&#10;Each +1 zoom level multiplies tile count by 4×.">to z</span> <select id="zmax" data-tip="Maximum (finest) zoom level to download, capped at the source's native max zoom."></select>
+<span class="tipwrap" data-tip="Counts exact tiles per zoom level for your footprint and fetches up to 10 random sample tiles at max z to estimate total size and imagery coverage.&#10;Required before Download is enabled."><button id="estBtn" disabled>Estimate size</button></span></div>
+<div id="estOut" class="small">Choose a source and select tiles.</div>
+
+<h2 data-tip="Download the selected tile pyramid to data/tiles/ along with manifest.json, tiles.jsonl, and ATTRIBUTION.txt, and index it in data/index.sqlite."><span>5</span>Download</h2>
+<div class="row"><input type="text" id="label" placeholder="Label (e.g. KGHG)" data-tip="Short label used in the output folder name (data/tiles/<timestamp>_<label>_<source_id>/) and manifest.json."></div>
+<div id="ovr" style="display:none" class="row err"><label data-tip="Bypasses the blocked-source or tile-cap safety rail (throttled to low concurrency). Only enable if you have provider permission."><input type="checkbox" id="ovrChk"> I have the provider's permission / accept responsibility (override)</label></div>
+<div class="row"><span class="tipwrap" data-tip="Starts a background download job saving tiles to data/tiles/<job>/tiles/{z}/{x}/{y}.{ext} plus manifest.json, tiles.jsonl, missing.jsonl, and ATTRIBUTION.txt.&#10;Run 'Estimate size' (Step 4) first to enable."><button class="primary" id="dlBtn" disabled>Download</button></span><span id="dlStat" class="small"></span></div>
+<h2 data-tip="Download jobs saved in data/tiles/ (and synced to data/index.sqlite). Jobs persist across restarts — interrupted or cancelled jobs can be resumed without re-downloading tiles already on disk.">Jobs</h2><div id="jobs" class="small">No jobs yet.</div>
+</div>
+<div style="position:relative;flex:1;display:flex"><div id="map"></div>
+<div class="mode"><label data-tip="Click anywhere on the map to move the pinned Location and re-check source coverage.&#10;Red airport dots (visible at zoom 8+) snap to that airport when clicked."><input type="radio" name="mode" value="pick" checked> Pick point</label><label data-tip="Shows the Selection tile level grid on the map.&#10;Click a cell to toggle it, Shift+drag to add a box, or Shift+Alt+drag to remove a box."><input type="radio" name="mode" value="tiles"> Select tiles</label>
+<label data-tip="Toggle the live preview overlay of the selected source on top of OpenStreetMap (fetched on demand through the local server, not saved to disk)."><input type="checkbox" id="showSrc" checked> source imagery</label> <span id="gridHint" class="small" data-tip="Grid lines hide when more than 1,500 cells are in view to keep the map responsive. Zoom in or pick a lower Selection tile level."></span></div></div>
+<div id="tip"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const api=(p,o)=>fetch(p,o).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.statusText);return j});
+const post=(p,b)=>api(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});
+const fmt=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':(b/1e3).toFixed(0)+' KB';
+const lon2x=(lon,z)=>Math.max(0,Math.min(2**z-1,Math.floor((lon+180)/360*2**z)));
+const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.max(0,Math.min(2**z-1,Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)))};
+const x2lon=(x,z)=>x/2**z*360-180, y2lat=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI;
+const S={loc:null,sources:[],probe:{},src:null,sel:new Set(),est:null,overlay:null,previews:{}};
+
+// ---- tooltips
+const tipEl=$('#tip'); let tipTarget=null;
+function posTip(e){
+  const pad=10,w=tipEl.offsetWidth,h=tipEl.offsetHeight;
+  let x=e.clientX+12,y=e.clientY+14;
+  if(x+w+pad>innerWidth)x=Math.max(pad,e.clientX-w-12);
+  if(y+h+pad>innerHeight)y=Math.max(pad,e.clientY-h-12);
+  tipEl.style.left=x+'px'; tipEl.style.top=y+'px';
+}
+document.addEventListener('mouseover',e=>{
+  const el=e.target.closest?.('[data-tip]');
+  if(!el||!el.dataset.tip){tipTarget=null;tipEl.classList.remove('on');return}
+  if(el===tipTarget)return;
+  tipTarget=el; tipEl.textContent=el.dataset.tip; tipEl.classList.add('on'); posTip(e);
+});
+document.addEventListener('mousemove',e=>{
+  if(!tipTarget)return;
+  if(!tipTarget.isConnected){tipTarget=null;tipEl.classList.remove('on');return}
+  posTip(e);
+});
+document.addEventListener('mouseout',e=>{
+  if(tipTarget&&!e.relatedTarget?.closest?.('[data-tip]')){tipTarget=null;tipEl.classList.remove('on')}
+});
+document.addEventListener('mousedown',()=>{tipTarget=null;tipEl.classList.remove('on')});
+
+// ---- map
+const map=L.map('map',{boxZoom:false}).setView([39,-98],4);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+const canvas=L.canvas({padding:.5}), gridG=L.layerGroup().addTo(map), selG=L.layerGroup().addTo(map), apG=L.layerGroup().addTo(map);
+let marker=null;
+const mode=()=>document.querySelector('input[name=mode]:checked').value;
+
+// ---- location & FAA NASR details
+function renderFaa(faa){
+  if(!faa){$('#faaInfo').innerHTML='';return}
+  const elev=faa.elevation_ft!=null?`${faa.elevation_ft} ft MSL`:'';
+  const tpa=faa.pattern_altitude_ft!=null?` · TPA ${faa.pattern_altitude_ft} ft`:'';
+  const rwys=(faa.runways||[]).map(r=>`${r.id} (${r.length_ft||'?'}×${r.width_ft||'?'} ft ${r.surface||''})`).join(', ');
+  $('#faaInfo').innerHTML=`<span class="tip" data-tip="Authoritative runway and elevation metadata from FAA NASR (${esc(faa.cycle)}) stored in data/index.sqlite.">FAA NASR</span>: ${esc(elev)}${esc(tpa)}${rwys?` · Rwy ${esc(rwys)}`:''}`;
+}
+function setLoc(lat,lon,label,code,name,zoom,faa){
+  S.loc={lat,lon,label,code,name};
+  if(marker)map.removeLayer(marker); marker=L.marker([lat,lon]).addTo(map);
+  map.setView([lat,lon],zoom||13);
+  $('#locInfo').innerHTML=`<b>${esc(label)}</b> ${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+  renderFaa(faa||null);
+  if(!faa&&code){api('/api/faa/'+encodeURIComponent(code)).then(d=>{if(S.loc?.code===code)renderFaa(d)}).catch(()=>{})}
+  $('#label').value=code||label.replace(/[^A-Za-z0-9]+/g,'_').slice(0,20);
+  const g=`https://www.google.com/maps/@${lat},${lon},17z/data=!3m1!1e3`, o=`https://www.openstreetmap.org/#map=17/${lat}/${lon}`, b=`https://www.bing.com/maps?cp=${lat}~${lon}&lvl=17&style=h`;
+  $('#links').innerHTML=`<span class="tip" data-tip="External map links for visual reference only — Google and Bing imagery are never fetched or downloaded by this tool.">Look around (view only)</span>: <a target=_blank href="${g}">Google satellite</a> · <a target=_blank href="${o}">OSM</a> · <a target=_blank href="${b}">Bing</a> · <a href="#" id="cp" data-tip="Copy 'lat, lon' to clipboard.">copy lat,lon</a>`;
+  $('#cp').onclick=e=>{e.preventDefault();navigator.clipboard.writeText(lat+', '+lon)};
+  $('#probeBtn').disabled=false; doProbe();
+}
+let aT; $('#aq').oninput=()=>{clearTimeout(aT);aT=setTimeout(async()=>{const q=$('#aq').value.trim();if(q.length<2){$('#acRes').innerHTML='';return}
+  try{const r=await api('/api/airports?q='+encodeURIComponent(q));$('#acRes').innerHTML=r.map((a,i)=>`<div data-i="${i}"><b>${esc(a.code)}</b> ${esc(a.name)} <span class=small>${esc(a.city||'')} ${esc(a.country)} · ${a.type.replace('_',' ')}${a.faa?.runways?.length?` · ${a.faa.runways.length} rwy`:''}</span></div>`).join('');
+  $('#acRes').querySelectorAll('div').forEach(d=>d.onclick=()=>{const a=r[+d.dataset.i];$('#acRes').innerHTML='';$('#aq').value=a.code+' '+a.name;setLoc(a.lat,a.lon,a.code+' '+a.name,a.code,a.name,14,a.faa)})}
+  catch(e){$('#acRes').innerHTML='<div class=err>'+esc(e.message)+'</div>'}},200)};
+$('#pq').onkeydown=async e=>{if(e.key!=='Enter')return;try{const r=await api('/api/geocode?q='+encodeURIComponent(e.target.value));if(!r.length)return $('#locInfo').textContent='No results.';
+  $('#acRes').innerHTML=r.map((a,i)=>`<div data-i="${i}">${esc(a.name)}</div>`).join('');$('#acRes').querySelectorAll('div').forEach(d=>d.onclick=()=>{const a=r[+d.dataset.i];$('#acRes').innerHTML='';setLoc(a.lat,a.lon,a.name.split(',')[0],null,null,14)})}catch(er){$('#locInfo').textContent=er.message}};
+$('#llGo').onclick=()=>{const m=$('#ll').value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);if(m)setLoc(+m[1],+m[2],'Custom point',null,null,14)};
+
+// airports in view
+let apT;function loadAp(){clearTimeout(apT);apT=setTimeout(async()=>{apG.clearLayers();if(map.getZoom()<8)return;const b=map.getBounds();
+  try{const r=await api(`/api/airports-in?s=${b.getSouth()}&w=${b.getWest()}&n=${b.getNorth()}&e=${b.getEast()}&all=${map.getZoom()>=12?1:0}`);
+  r.forEach(a=>L.circleMarker([a.lat,a.lon],{radius:5,color:'#c0392b',weight:1,fillOpacity:.8}).bindTooltip(`${a.code} ${a.name}`).on('click',ev=>{L.DomEvent.stopPropagation(ev);$('#aq').value=a.code+' '+a.name;setLoc(a.lat,a.lon,a.code+' '+a.name,a.code,a.name,14)}).addTo(apG))}catch{}},300)}
+
+// ---- sources
+async function init(){S.sources=await api('/api/sources');renderSources();
+  const zs=$('#zsel');for(let z=8;z<=14;z++)zs.add(new Option(z,z,z===12,z===12));fillLevels();}
+function covTip(s,p){
+  const z=Math.min(15,s.maxZoom);
+  if(p.covered)return `Sample tile at z${z} returned real imagery (${fmt(p.bytes)} in ${p.ms} ms).`;
+  if(p.status==='out_of_area')return `Pinned location is outside this source's region (${s.region}) — skipped locally with no network request.`;
+  if(p.status==='ok')return `Server returned HTTP 200 (${fmt(p.bytes)} in ${p.ms} ms), but the tile looks solid/blank (no imagery at this point).`;
+  if(p.status==='missing')return `Server returned 404/204 at z${z} (no tile at this point).`;
+  return `Sample request failed${p.error?': '+p.error:''}.`;
+}
+function polTip(s){
+  const pol=s.policy,cap=pol.cap?pol.cap.toLocaleString()+' tiles':'blocked unless overridden';
+  return `Automation policy: ${s.automated_download} (${pol.level})\nLimits: ${pol.conc} parallel, ${pol.delay} ms delay, cap ${cap}${pol.msg?'\n'+pol.msg:''}`;
+}
+function renderSources(){
+  const rank=s=>{const p=S.probe[s.id];return p?.covered?0:p?.status==='out_of_area'?2:1};
+  const list=[...S.sources].sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
+  $('#srcList').innerHTML=list.map(s=>{const p=S.probe[s.id],pol=s.policy,oot=p?.status==='out_of_area'&&S.src?.id!==s.id;
+    const cov=p?(p.covered?`<span class="b cov" data-tip="${esc(covTip(s,p))}">imagery here</span>`:`<span class="b nocov" data-tip="${esc(covTip(s,p))}">${p.status==='ok'?'blank':p.status==='out_of_area'?'outside region':p.status}</span>`):'';
+    const commTip=`Commercial redistribution: ${s.commercial_redistribution}.\n"yes" = allowed (respect attribution); anything else = verify licence before bundling in a shipped build.`;
+    return `<div class="src ${S.src?.id===s.id?'sel':''} ${oot?'oot':''}"><label><input type=radio name=src value="${s.id}" ${S.src?.id===s.id?'checked':''}><span><b data-tip="Click to overlay a live preview of this source on the map and use it for estimation/downloads.">${esc(s.name)}</b><br>
+    <span class="b ${pol.level}" data-tip="${esc(polTip(s))}">${esc(s.automated_download)}</span>${cov}<span class="small"><span class="tip" data-tip="Ground sample distance (approximate meters per pixel at native resolution).">${esc(s.resolution_m||'?')} m</span> · <span class="tip" data-tip="Highest native Web Mercator (EPSG:3857) zoom level available from this source. Downloads are capped here to avoid upscaling.">max z${s.maxZoom}</span> · <span class="tip" data-tip="${esc(commTip)}">commercial: ${esc(s.commercial_redistribution)}</span></span></span></label>
+    <details><summary data-tip="Expand for full licence text, automation notes, terms link, and region code.">licence &amp; notes</summary><div class=small>${esc(s.licence)}<br>${esc(s.automation_notes)}<br>${pol.msg?'<b>'+esc(pol.msg)+'</b><br>':''}${s.terms_url?`<a target=_blank href="${esc(s.terms_url)}">terms</a>`:''} · region: ${esc(s.region)}</div></details></div>`}).join('');
+  document.querySelectorAll('input[name=src]').forEach(r=>r.onchange=()=>pickSource(r.value));
+}
+async function doProbe(){if(!S.loc)return;$('#probeStat').textContent='checking…';S.probe={};renderSources();
+  try{const r=await api(`/api/probe?lat=${S.loc.lat}&lon=${S.loc.lon}`);r.forEach(x=>S.probe[x.id]=x);
+    const n=r.filter(x=>x.covered).length,sk=r.filter(x=>x.status==='out_of_area').length;
+    $('#probeStat').textContent=`${n} source(s) with imagery (${r.length-sk} checked, ${sk} outside region)`;
+    renderSources()}catch(e){$('#probeStat').textContent=e.message}}
+$('#probeBtn').onclick=doProbe;
+const EMPTY_TILE='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+function pickSource(id){S.src=S.sources.find(s=>s.id===id);S.est=null;renderSources();fillLevels();updateButtons();
+  if(S.overlay)map.removeLayer(S.overlay);
+  const opts={maxNativeZoom:S.src.maxZoom,maxZoom:22,opacity:.9,zIndex:5,errorTileUrl:EMPTY_TILE};
+  if(S.src.bboxes?.length===1){const [w,s,e,n]=S.src.bboxes[0];opts.bounds=L.latLngBounds([s,w],[n,e]);}
+  S.overlay=L.tileLayer(`/api/tile/${id}/{z}/{x}/{y}`,opts);if($('#showSrc').checked)S.overlay.addTo(map);
+  $('#ovr').style.display=S.src.policy.level==='blocked'?'flex':'none';$('#ovrChk').checked=false;}
+$('#showSrc').onchange=e=>{if(!S.overlay)return;e.target.checked?S.overlay.addTo(map):map.removeLayer(S.overlay)};
+
+// ---- levels
+function fillLevels(){const zsel=+$('#zsel').value,max=S.src?S.src.maxZoom:19;
+  const zmin=$('#zmin'),zmax=$('#zmax');zmin.innerHTML=zmax.innerHTML='';
+  for(let z=Math.max(0,zsel-6);z<=zsel;z++)zmin.add(new Option(z,z,z===zsel,z===zsel));
+  for(let z=zsel;z<=max;z++)zmax.add(new Option(z+(z===max?' (native max)':''),z,z===Math.min(18,max),z===Math.min(18,max)));
+  S.est=null;updateButtons()}
+$('#zsel').onchange=()=>{if(S.sel.size&&!confirm('Changing the selection level clears the selected tiles. Continue?')){$('#zsel').value=S.selZ;return}S.sel.clear();fillLevels();draw()};
+['zmin','zmax'].forEach(i=>$('#'+i).onchange=()=>{S.est=null;updateButtons()});
+function updateButtons(){$('#estBtn').disabled=!(S.src&&S.sel.size);$('#dlBtn').disabled=!(S.src&&S.sel.size&&S.est)}
+
+// ---- tile selection / grid
+function draw(){gridG.clearLayers();selG.clearLayers();const z=+$('#zsel').value;S.selZ=z;
+  const b=map.getBounds(),x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z),n=(x1-x0+1)*(y1-y0+1);
+  $('#gridHint').textContent=mode()==='tiles'&&n>1500?`zoom in to see the z${z} grid`:'';
+  if(mode()==='tiles'&&n<=1500)for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)if(!S.sel.has(x+'/'+y))
+    L.rectangle([[y2lat(y+1,z),x2lon(x,z)],[y2lat(y,z),x2lon(x+1,z)]],{renderer:canvas,color:'#fff',weight:1,opacity:.6,fill:false,interactive:false}).addTo(gridG);
+  let k=0;for(const t of S.sel){if(k++>6000)break;const [x,y]=t.split('/').map(Number);
+    L.rectangle([[y2lat(y+1,z),x2lon(x,z)],[y2lat(y,z),x2lon(x+1,z)]],{renderer:canvas,color:'#ff9800',weight:1,fillOpacity:.3,interactive:false}).addTo(selG)}
+  const w=40075*Math.cos((S.loc?.lat??40)*Math.PI/180)/2**z;
+  $('#selInfo').textContent=S.sel.size?`${S.sel.size} tile(s) at z${z} ≈ ${(S.sel.size*w*w).toFixed(0)} km² (tile ≈ ${w.toFixed(1)} km wide)`:'No tiles selected.';
+  S.est=null;$('#estOut').textContent=S.src?'Selection changed: re-estimate.':'Choose a source and select tiles.';updateButtons()}
+function addBounds(b,remove){const z=+$('#zsel').value,x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);
+  if((x1-x0+1)*(y1-y0+1)>5000)return alert('Too many tiles for one selection at this level. Pick a higher selection level (smaller tiles) or a smaller area.');
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)remove?S.sel.delete(x+'/'+y):S.sel.add(x+'/'+y);draw()}
+map.on('moveend zoomend',()=>{draw();loadAp()});
+document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{map.getContainer().style.cursor=mode()==='tiles'?'cell':'';draw()});
+let jb=false,box=null,bs=null,brm=false,bpx=null;
+map.on('mousedown',e=>{if(mode()!=='tiles'||!e.originalEvent.shiftKey)return;map.dragging.disable();bs=e.latlng;bpx=e.containerPoint;brm=e.originalEvent.altKey;box=L.rectangle([bs,bs],{color:brm?'#e33':'#2a2',weight:1,interactive:false}).addTo(map)});
+map.on('mousemove',e=>{if(box)box.setBounds([bs,e.latlng])});
+map.on('mouseup',e=>{if(!box)return;map.removeLayer(box);box=null;map.dragging.enable();
+  if(e.containerPoint.distanceTo(bpx)>4){jb=true;setTimeout(()=>jb=false,50);addBounds(L.latLngBounds(bs,e.latlng),brm)}});
+map.on('click',e=>{if(jb)return;
+  if(mode()==='pick'){setLoc(e.latlng.lat,e.latlng.lng,'Custom point',null,null,map.getZoom());return}
+  const z=+$('#zsel').value,k=lon2x(e.latlng.lng,z)+'/'+lat2y(e.latlng.lat,z);S.sel.has(k)?S.sel.delete(k):S.sel.add(k);draw()});
+$('#radBtn').onclick=()=>{if(!S.loc)return alert('Pick a location first.');const r=+$('#rad').value,dl=r/111.32,dn=r/(111.32*Math.cos(S.loc.lat*Math.PI/180));
+  document.querySelector('input[name=mode][value=tiles]').checked=true;addBounds(L.latLngBounds([S.loc.lat-dl,S.loc.lon-dn],[S.loc.lat+dl,S.loc.lon+dn]),false)};
+$('#clrBtn').onclick=()=>{S.sel.clear();draw()};
+
+// ---- estimate / download
+const body=()=>({sourceId:S.src.id,sel:{z:+$('#zsel').value,tiles:[...S.sel].map(t=>t.split('/').map(Number))},zmin:+$('#zmin').value,zmax:+$('#zmax').value});
+$('#estBtn').onclick=async()=>{$('#estOut').textContent='sampling tiles…';$('#estBtn').disabled=true;
+  try{const r=await post('/api/estimate',body());S.est=r;
+    let h=`<table><tr><th class="tip" data-tip="Web Mercator (EPSG:3857) slippy-map zoom level.">level</th><th class="tip" data-tip="Number of 256×256 px tiles covering your selected footprint at this zoom level.">tiles</th></tr>${Object.entries(r.levels).map(([z,n])=>`<tr><td>z${z}</td><td>${n.toLocaleString()}</td></tr>`).join('')}<tr><th>total</th><th>${r.total.toLocaleString()}</th></tr></table>`;
+    if(r.out_of_area)h+=`<p class=err>Selected area is outside this source's region (${esc(S.src.region)}).</p>`;
+    else{
+      h+=`<p><b>≈ ${fmt(r.est_bytes_full)}</b> if every tile has imagery (avg ${fmt(r.avg_bytes)}/tile from ${r.sampled} samples at z${r.zmax}; ${Math.round(r.coverage_fraction*100)}% of samples had imagery${r.coverage_fraction<1?`, so about ${fmt(r.est_bytes)} expected`:''}).</p>`;
+      if(r.coverage_fraction===0)h+=`<p class=err>No sampled tile had imagery. This source may not cover the area.</p>`;
+    }
+    if(r.errors.length)h+=`<p class=err>Sample errors: ${esc(r.errors.join(' | '))}</p>`;
+    if(r.policy.level!=='ok')h+=`<p class="${r.policy.level==='blocked'?'err':''}">⚠ ${esc(r.policy.msg)}</p>`;
+    if(r.policy.over_cap)h+=`<p class=err>Over the ${r.policy.cap.toLocaleString()}-tile cap for this source. Reduce levels/area.</p>`;
+    $('#estOut').innerHTML=h}catch(e){$('#estOut').innerHTML='<span class=err>'+esc(e.message)+'</span>'}
+  updateButtons()};
+$('#dlBtn').onclick=async()=>{const pol=S.src.policy;
+  if(pol.level==='caution'&&!confirm(`${S.src.name}\n\n${pol.msg}\n\nLicence: ${S.src.licence}\nCommercial redistribution: ${S.src.commercial_redistribution}\n\nStart the download?`))return;
+  try{$('#dlStat').textContent='starting…';const loc=S.loc||{};
+    await post('/api/jobs',{...body(),label:$('#label').value||'area',icao:loc.code||null,airportName:loc.name||null,lat:loc.lat,lon:loc.lon,override:$('#ovrChk').checked});
+    $('#dlStat').textContent='started';pollJobs()}catch(e){$('#dlStat').innerHTML='<span class=err>'+esc(e.message)+'</span>'}};
+
+// ---- jobs
+const JOB_STATUS_TIP={
+  queued:'Waiting to start.',
+  running:'Actively downloading tiles in the background.',
+  completed:'Finished with zero failed tiles.',
+  completed_with_errors:'Finished, but some tiles failed after retries. Click "Resume / retry" to retry them.',
+  cancelled:'Stopped by you. Click "Resume / retry" to continue where it left off.',
+  aborted:'Stopped automatically because too many consecutive tile requests failed.',
+  interrupted:'Server restarted while this job was running. Click "Resume / retry" to continue.'
+};
+let jt;async function pollJobs(){clearTimeout(jt);let jobs=[];try{jobs=await api('/api/jobs')}catch{}
+  $('#jobs').innerHTML=jobs.length?jobs.map(j=>{const st=j.stats,done=st.ok+st.missing+st.failed,pct=st.total?Math.round(done/st.total*100):0,run=j.running;
+    return `<div class=job><b>${esc(j.label)}</b> · ${esc(j.source_name)} · <span class="tip" data-tip="Downloaded Web Mercator zoom range (min–max).">z${j.zmin}–${j.zmax}</span><br><span class="tip ${/error|abort/.test(j.status)?'err':j.status==='completed'?'ok':''}" data-tip="${esc(JOB_STATUS_TIP[j.status]||j.status)}">${esc(j.status)}</span> <span class="tip" data-tip="Processed tiles (saved + missing + failed) out of total planned tiles.">${done.toLocaleString()}/${st.total.toLocaleString()} (${pct}%)</span> · <span class="tip" data-tip="Total disk size of saved tiles in this job.">${fmt(st.bytes)}</span> · <span class="tip" data-tip="Tiles where the server returned 404/204 (or outside source region). Logged in missing.jsonl and skipped on resume — not an error.">missing ${st.missing}</span> · <span class="tip" data-tip="Tiles that failed after retries (HTTP error, timeout, or non-image response). Use 'Resume / retry' to retry them.">failed ${st.failed}</span>${st.tiny?` · <span class="tip" data-tip="Saved tiles that appear solid/blank (under 1.2 KB or uniform solid-color JPEG). Still saved on disk and counted in manifest.json.">blank-ish ${st.tiny}</span>`:''}
+    <div class=bar><i style="width:${pct}%"></i></div>${j.abort_reason?`<div class=err>${esc(j.abort_reason)}</div>`:''}
+    <div>Folder: <code data-tip="Local directory containing manifest.json, tiles.jsonl, ATTRIBUTION.txt, and tiles/. Click to select path.">${esc(j.dir)}</code></div>
+    <div class=row>${run?`<button onclick="jobAct('${j.id}','cancel')" data-tip="Stop this job cleanly after in-flight tiles finish and update manifest.json + tiles.jsonl.">Cancel</button>`:`<button onclick="jobAct('${j.id}','resume')" data-tip="Continue this job, skipping tiles already saved on disk and known 404s in missing.jsonl, and retrying any remaining/failed tiles.">Resume / retry</button>`}<button onclick="preview('${j.id}','${j.folder}','${j.ext}',${j.zmin},${j.zmax})" data-tip="Overlay the locally downloaded tiles from disk on the map (above the live source preview) to inspect what was saved.">${S.previews[j.id]?'Hide':'Preview'} on map</button></div></div>`}).join(''):'No jobs yet.';
+  if(jobs.some(j=>j.running))jt=setTimeout(pollJobs,1500)}
+async function jobAct(id,a){await post(`/api/jobs/${id}/${a}`,{});pollJobs()}
+function preview(id,folder,ext,zmin,zmax){if(S.previews[id]){map.removeLayer(S.previews[id]);delete S.previews[id]}
+  else{S.previews[id]=L.tileLayer(`/dl/${encodeURIComponent(folder)}/tiles/{z}/{x}/{y}.${ext}`,{minNativeZoom:zmin,maxNativeZoom:zmax,maxZoom:22,zIndex:10,errorTileUrl:'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}).addTo(map)}pollJobs()}
+init();pollJobs();
+// ---- live reload (reloads browser when index.html, CSV, or server.ts updates)
+let bootId=null;
+const liveEv=new EventSource('/api/live');
+liveEv.onmessage=e=>{if(e.data==='reload'||(bootId&&e.data!==bootId))location.reload();bootId=e.data};
+</script></body></html>

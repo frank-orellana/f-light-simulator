@@ -1,0 +1,99 @@
+imagery_sources: data dictionary
+========================================
+File: imagery_sources.csv (UTF-8, comma separated, header row, \n line ends, RFC 4180 quoting).
+One row per data source. Primary key: source_id. Blank cell = unknown / not applicable.
+
+Columns
+-------
+source_id                  text
+                           Stable unique key, lower-kebab-case, e.g. us-naip. Scripts reference rows by this.
+name                       text
+                           Human-readable dataset name.
+provider                   text
+                           Organisation that publishes the data.
+category                   text
+                           What the source provides: imagery, dem, landcover, airports, buildings, landmarks.
+                           allowed: airports, buildings, dem, imagery, landcover, landmarks
+region                     text
+                           ISO 3166 country or subdivision code (US, DE-BY, CA-ON) or WORLD / US-STATE-style group.
+coverage                   text
+                           Free text: geographic/temporal extent and update cycle.
+resolution_m               text
+                           Ground sample distance in metres (text: can be a range such as 0.1-0.5).
+licence                    text
+                           Licence name or summary as published by the provider.
+commercial_redistribution  text
+                           Can the data (or derived tiles) ship inside a commercial product? yes / no / check / no_unless_licensed / 2016_only.
+                           allowed: 2016_only, check, no, no_unless_licensed, yes
+attribution_required       text
+                           yes / no / requested / blank (unknown).
+                           allowed: no, requested, yes
+attribution_text           text
+                           Exact or suggested credit line; goes in the in-game credits.
+download_method            text
+                           How a script gets the data: bulk_http, bulk_s3_free, bulk_s3_requester_pays, stac_api, wmts_tiles, api_download, api_key_download, api_query, atom_download, portal_manual, order_form, tool_only, none.
+                           allowed: api_download, api_key_download, api_query, atom_download, bulk_http, bulk_s3_free, bulk_s3_requester_pays, metalink, none, order_form, portal_manual, stac_api, tool_only, wmts_tiles
+access_url                 text
+                           Primary entry point (endpoint, bucket or landing page).
+alt_access                 text
+                           Other ways to reach the same data.
+auth                       text
+                           none / account / api_key / aws_account.
+                           allowed: account, api_key, aws_account, none
+cost                       text
+                           Free text: free, paid, requester pays, etc.
+automated_download         text
+                           Does the provider allow scripted fetching? yes, yes_fair_use, yes_with_key, yes_noncommercial, limited_fair_use, tool_only, unknown, no.
+                           allowed: limited_fair_use, no, tool_only, unknown, yes, yes_fair_use, yes_noncommercial, yes_with_key
+automation_notes           text
+                           Rate limits, keys, quirks, what to check before scripting.
+format                     text
+                           File/tile formats (COG, GeoTIFF, JP2, WMTS ...).
+pipeline_role              text
+                           Planner hint: primary, fallback, reference, check_legal (do not use until cleared), avoid.
+                           allowed: avoid, check_legal, fallback, primary, reference
+verification               text
+                           How well the licence/automation facts were confirmed: verified_official, verified_secondary, partial, unverified, from_project_docs.
+                           allowed: from_project_docs, partial, unverified, verified_official, verified_secondary
+verified_on                text
+                           ISO date the facts were last checked.
+terms_url                  text
+                           Page where the licence/terms were read.
+notes                      text
+                           Caveats, gotchas, pending legal checks.
+sample_type                text
+                           Viewer preview kind: xyz, wms, terrarium, ourairports, overpass, none.
+                           allowed: none, ourairports, overpass, terrarium, wms, xyz
+sample_url                 text
+                           Tile/service URL template ({z}/{x}/{y}) or endpoint used by the viewer.
+sample_layers              text
+                           WMS layer name(s).
+sample_format              text
+                           WMS image format, e.g. image/jpeg.
+sample_lat                 REAL
+                           Latitude of the default sample view.
+sample_lon                 REAL
+                           Longitude of the default sample view.
+sample_zoom                INTEGER
+                           Default zoom of the sample view.
+sample_max_native_zoom     INTEGER
+                           Highest zoom the service really has tiles for.
+sample_note                text
+                           Why this sample was chosen / caveats.
+sample_status              text
+                           Result of the last viewer test: untested / ok / failed.
+                           allowed: failed, ok, untested
+
+Optional column:
+sample_bbox                text
+                           Optional semicolon-separated WGS84 bounding boxes (west,south,east,north) overriding the built-in region geofence.
+
+Template URLs
+-------------
+sample_url uses {z} {x} {y} placeholders for xyz/terrarium; wms rows use sample_url as the endpoint plus sample_layers/sample_format.
+
+DBeaver tips
+------------
+1. Run imagery_sources.schema.sql, then right-click the table > Import Data > CSV, delimiter ',', header on, empty string as NULL.
+2. Or open the CSV directly through DBeaver's CSV driver (a folder connection) for read-only browsing.
+3. Views usable_imagery and needs_work give the two queries a pipeline needs most.

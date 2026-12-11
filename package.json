@@ -2,15 +2,20 @@
   "name": "f-light-geodata",
   "private": true,
   "type": "module",
-  "description": "Real-world data for f-light simulator: an index of airports, imagery, buildings and landmarks, and tools to fetch and process them.",
+  "description": "Real-world data for f-light simulator: SQLite index of airports, runways, sources and assets, plus local web UI for probing and downloading aerial tiles.",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "build": "tsc --noEmit",
+    "start": "node --watch --watch-preserve-output src/server.ts",
+    "serve": "node src/server.ts",
     "airports": "node src/airports.ts",
     "places": "node src/places.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
-    "fflate": "^0.8.2",
+    "fflate": "^0.8.4",
     "typescript": "^5.9.3"
   }
 }

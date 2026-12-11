@@ -12,7 +12,7 @@ importers:
         specifier: ^22.20.7
         version: 22.20.7
       fflate:
-        specifier: ^0.8.2
+        specifier: ^0.8.4
         version: 0.8.4
       typescript:
         specifier: ^5.9.3
