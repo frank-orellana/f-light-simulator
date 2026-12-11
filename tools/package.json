@@ -6,7 +6,8 @@
     "build": "tsc --noEmit",
     "test": "node --test brand/*.test.ts && node brand/check.ts",
     "brand": "node brand/check.ts",
-    "models": "node models/build.ts"
+    "models": "node models/build.ts",
+    "trees": "node models/trees.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
