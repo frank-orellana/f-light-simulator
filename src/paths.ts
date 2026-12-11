@@ -10,6 +10,10 @@ export const INDEX_DB = join(DATA, 'index.sqlite');
 export const CACHE = join(DATA, 'cache');
 /** Downloaded tile jobs, manifests, index.json, and ATTRIBUTION files. */
 export const TILES_DIR = resolve(process.env.DOWNLOAD_DIR ?? join(DATA, 'tiles'));
+/** The place builder's cache: source tiles, footprints and land cover, fetched once. */
+export const BUILD_CACHE = resolve(process.env.F_LIGHT_BUILD_CACHE ?? join(CACHE, 'build'));
+/** Built places (build-place): places/<slug>/place.json and its files, places/index.json. */
+export const PLACES_DIR = resolve(process.env.F_LIGHT_PLACES ?? join(DATA, 'places'));
 /** Static web UI directory. */
 export const PUBLIC_DIR = join(ROOT, 'public');
 /** Polite User-Agent sent on upstream HTTP requests. */

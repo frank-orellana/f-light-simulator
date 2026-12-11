@@ -27,6 +27,11 @@ pnpm places GHG                   # by FAA or ICAO id
 pnpm places marshfield            # by name or city
 pnpm places 42.0975 -70.673 15    # within 15 km of a point (R*Tree spatial index)
 
+# 4. Build a place for f-light-simulator (docs/POI_MANIFEST.md) into data/places/<slug>/
+pnpm build-place KPYM              # airport from the index + its recipe (src/place/recipes.ts)
+pnpm build-place KGHG --offline    # only what is cached in data/cache/build
+pnpm world-terrain KGHG            # shared world terrain tiles around it
+
 # Optional: upsert/refresh the default source rows into data/index.sqlite
 pnpm seed
 
@@ -64,6 +69,11 @@ src/
   server.ts                     Local HTTP server, API routes, SSE live reload, dynamic port fallback
   airports.ts                   CLI: fetch current 28-day FAA NASR cycle into data/index.sqlite
   places.ts                     CLI: query airports, runways, and downloaded assets
+  buildPlace.ts                 CLI: build a place (place.json, imagery, terrain, features) + places/index.json
+  worldTerrain.ts               CLI: shared world terrain tiles around a place or point
+  place/                        The place builder (moved from f-light-simulator/tools/maps): manifest types,
+                                recipes, ground, terrain, features, world tiles; simCore.ts imports the
+                                simulator's frame, FLTR encoder and mesh code from ../f-light-simulator
 public/
   index.html                    Leaflet Tile Fetcher UI
 start.bat                       Windows one-click launcher (`node --watch src/server.ts --open`)
@@ -71,6 +81,8 @@ start.bat                       Windows one-click launcher (`node --watch src/se
 data/                           (gitignored; or point F_LIGHT_DATA to another drive)
   index.sqlite                  Unified SQLite database (single runtime source of truth)
   cache/                        airports.csv (OurAirports), *_APT_CSV.zip (FAA NASR), .opened
+    build/                      place builder downloads: tiles/<source>/z/y/x, footprints/, landcover/
+  places/                       built places (or F_LIGHT_PLACES): index.json, <slug>/place.json …, tiles/terrain/
   tiles/                        Downloaded tile jobs (or override with DOWNLOAD_DIR)
     index.json                  All tile jobs (rewritten only when changed)
     README.md                   Consumer instructions
@@ -93,3 +105,5 @@ Open `data/index.sqlite` in DBeaver or `sqlite3` — two built-in views help man
 - `F_LIGHT_DATA`: base directory for `index.sqlite`, `cache/`, and `tiles/` (default: `./data`).
 - `PORT`: local web UI port (default: `8787`, automatically increments if in use).
 - `DOWNLOAD_DIR`: override directory for tile jobs (default: `<DATA>/tiles`).
+- `F_LIGHT_BUILD_CACHE`: place builder cache (default: `<DATA>/cache/build`).
+- `F_LIGHT_PLACES`: built places (default: `<DATA>/places`).
