@@ -53,6 +53,8 @@ const SCENERY: Record<SceneryDetail, { trees: number; reach: number; treeReach: 
 };
 /** Trees fade out from this share of their reach. */
 const FADE = 0.85;
+/** Trunks show this far at most, m: farther, one is a pixel or two under its crown. */
+const TRUNKS = 400;
 
 /** Copies of mesh at each transform, drawn in one call. */
 function instances(mesh: Mesh, transforms: Matrix[]) {
@@ -296,8 +298,10 @@ function plantTrees(scene: Scene, paint: Paint, trees: readonly PlantedTree[], m
   const coneMesh = MeshBuilder.CreateCylinder('conifer', { height: 1, diameterTop: 0, diameterBottom: 1, tessellation: 6, cap: Mesh.NO_CAP }, scene);
   const crownMesh = MeshBuilder.CreateIcoSphere('crown', { radius: 0.5, subdivisions: 1, flat: true }, scene);
   coneMesh.material = crownMesh.material = paint('leaves', 1, 1, 1); // coloured per tree
-  for (const material of [trunkMesh.material, coneMesh.material]) fadeWithDistance(material, reach * FADE, reach);
-  const trunk = tiled(trunkMesh, reach), cone = tiled(coneMesh, reach), crown = tiled(crownMesh, reach);
+  const trunkReach = Math.min(reach, TRUNKS);
+  fadeWithDistance(trunkMesh.material, trunkReach * FADE, trunkReach);
+  fadeWithDistance(coneMesh.material, reach * FADE, reach);
+  const trunk = tiled(trunkMesh, trunkReach), cone = tiled(coneMesh, reach), crown = tiled(crownMesh, reach);
   const turn = new Quaternion(), size = new Vector3(), centre = new Vector3();
   const place = (tiles: typeof crown, t: PlantedTree, y: number, w: number, h: number, d: number, yaw: number, lean: number, leanTo: number, ...looks: number[][]) => {
     Quaternion.RotationYawPitchRollToRef(yaw, lean * Math.cos(leanTo), lean * Math.sin(leanTo), turn);
