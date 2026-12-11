@@ -510,6 +510,29 @@ function sampleSpline(pts: readonly Vec3[], loop: boolean, u: number): Vec3 {
   return [axis(0), axis(1), axis(2)];
 }
 
+/** Signed lateral offset (m, positive = right of travel) from `pos` to the nearest segment of an XZ polyline. */
+function lateralOffsetFromPolyline(pos: Vec3, pts: readonly Vec3[]): number {
+  let bestDistSq = Infinity;
+  let bestRight = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const sx = b[0] - a[0], sz = b[2] - a[2];
+    const lenSq = sx * sx + sz * sz;
+    if (lenSq < 1e-6) continue;
+    const t = clamp01(((pos[0] - a[0]) * sx + (pos[2] - a[2]) * sz) / lenSq);
+    const qx = a[0] + t * sx;
+    const qz = a[2] + t * sz;
+    const dSq = (pos[0] - qx) * (pos[0] - qx) + (pos[2] - qz) * (pos[2] - qz);
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      const invLen = 1 / Math.sqrt(lenSq);
+      const tx = sx * invLen, tz = sz * invLen;
+      bestRight = (pos[0] - qx) * tz - (pos[2] - qz) * tx;
+    }
+  }
+  return bestRight;
+}
+
 /** Approximate chord length of a waypoint polyline/loop, m. */
 function pathLength(pts: readonly Vec3[], loop: boolean): number {
   const n = pts.length;
@@ -1498,15 +1521,21 @@ export class TrainingRunner {
       speedState = v > warnAt ? 'high' : v >= sg.min ? 'ok' : 'low';
     }
 
-    // Tutorial-only lateral steering guide (nudge rudder/roll back toward strip centerline).
+    // Tutorial-only lateral steering guide (nudge rudder/roll back toward strip/taxiway centerline).
     let steerCue: SteerCue | null = null;
     if (step.trackGuide) {
       const tg = step.trackGuide;
-      const dx = state.position[0] - anchor.position[0];
-      const dz = state.position[2] - anchor.position[2];
-      const cos = Math.cos(anchor.heading);
-      const sin = Math.sin(anchor.heading);
-      const localRight = dx * cos - dz * sin;
+      const guidePts = courseGuide?.points;
+      let localRight: number;
+      if (guidePts && guidePts.length >= 2) {
+        localRight = lateralOffsetFromPolyline(state.position, guidePts);
+      } else {
+        const dx = state.position[0] - anchor.position[0];
+        const dz = state.position[2] - anchor.position[2];
+        const cos = Math.cos(anchor.heading);
+        const sin = Math.sin(anchor.heading);
+        localRight = dx * cos - dz * sin;
+      }
       const drift = localRight - (tg.centerRight ?? 0);
       const soft = tg.softOffset ?? 2.8;
       const warn = tg.warnOffset ?? 5.0;

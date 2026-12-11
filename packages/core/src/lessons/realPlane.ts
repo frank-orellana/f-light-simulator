@@ -1,7 +1,14 @@
 // Full-size airplane training track (Tourer) in cockpit view on the 700 m main runway.
 import type { LessonDefinition, ZoneSpec } from '../training.ts';
 
-const HOLD_SHORT_BOX: ZoneSpec = { center: [0, 0, 220], shape: 'rect', size: [18, 0, 60] };
+// Hold-short box sits on connector A2 (world [89, 0, -180], facing west toward the main runway),
+// expressed relative to `apronTaxi` ([102, 0, -68], heading Math.PI south).
+const HOLD_SHORT_BOX: ZoneSpec = {
+  center: [13, 0, 112],
+  headingOffset: Math.PI / 2,
+  shape: 'rect',
+  size: [14, 0, 22],
+};
 const MAIN_RUNWAY_ZONE: ZoneSpec = { center: [0, 0, 300], shape: 'rect', size: [22, 0, 560] };
 
 export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
@@ -9,7 +16,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
     id: 'real-plane-cockpit',
     track: 'realPlane',
     recommendedView: 'cockpit',
-    spawn: { anchor: 'mainRunway' },
+    spawn: { anchor: 'apronTaxi' },
     steps: [
       {
         id: 'check-yoke',
@@ -36,11 +43,19 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         speedGuide: { min: 3.0, max: 7.5, warnAbove: 10.5 },
         trackGuide: { softOffset: 4.0, warnOffset: 7.5, control: 'yaw' },
         hintAfter: 16,
-        checkpoint: { anchor: 'mainRunway' },
+        checkpoint: { anchor: 'apronTaxi' },
+        // Follows Taxiway A south from the apron, then turns right onto connector A2 toward the main runway.
+        guidePath: [
+          [0, 0.16, 20],
+          [0, 0.16, 52],
+          [0, 0.16, 84],
+          [0, 0.16, 102],
+          [5, 0.16, 111],
+        ],
         markers: [
           {
             kind: 'path',
-            points: [[0, 0, 20], [0, 0, 55], [0, 0, 90], [0, 0, 125], [0, 0, 160]],
+            points: [[0, 0, 15], [0, 0, 42], [0, 0, 70], [0, 0, 96], [6, 0, 112]],
             hitRadius: 6,
             weight: 25,
             labelKey: 'boxes',
@@ -52,13 +67,13 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
           weight: 25,
           labelKey: 'rings',
           gates: [
-            { at: [0, 2.5, 65], radius: 9 },
-            { at: [0, 2.5, 145], radius: 9 },
+            { at: [0, 2.5, 52], radius: 9 },
+            { at: [0, 2.5, 92], radius: 9 },
           ],
         },
         fail: [
           { kind: 'offGround', reasonKey: 'leftGround' },
-          { kind: 'overshoot', zone: HOLD_SHORT_BOX, margin: 15, reasonKey: 'overshotBox' },
+          { kind: 'overshoot', zone: HOLD_SHORT_BOX, margin: 8, reasonKey: 'overshotBox' },
         ],
       },
       {
@@ -70,7 +85,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         scoreWeight: 30,
         scoreLabelKey: 'stopBox',
         hintAfter: 14,
-        checkpoint: { anchor: 'mainRunway', offset: [0, 0, 130] },
+        checkpoint: { anchor: 'apronTaxi', offset: [0, 0, 90] },
         goal: {
           kind: 'zone',
           zone: HOLD_SHORT_BOX,
@@ -79,7 +94,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
           holdSeconds: 0.8,
         },
         fail: [
-          { kind: 'overshoot', zone: HOLD_SHORT_BOX, margin: 10, reasonKey: 'overshotBox' },
+          { kind: 'overshoot', zone: HOLD_SHORT_BOX, margin: 6, reasonKey: 'overshotBox' },
           { kind: 'offGround', reasonKey: 'leftGround' },
         ],
       },

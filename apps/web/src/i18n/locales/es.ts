@@ -534,8 +534,8 @@ export const es: Messages = {
         hint: 'Mueve el control resaltado a los lados: un alerón sube y el otro baja.',
       },
       'rcPlaneControls.taxiGates': {
-        prompt: 'Da un poco de gas y pasa por las dos puertas de la pista.',
-        hint: 'Sigue las marcas azules sobre la pista y mantén poca velocidad en tierra.',
+        prompt: 'Da un poco de gas y rueda por la calle de rodaje hacia la pista.',
+        hint: 'Sigue la guía luminosa y las marcas por el rodaje manteniendo poca velocidad en tierra.',
       },
       'rcPlaneControls.stopInBox': {
         prompt: 'Baja el gas a cero para frenar y detenerte dentro del recuadro.',
@@ -626,8 +626,8 @@ export const es: Messages = {
         hint: 'Mueve alabeo, cabeceo y timón y observa los mandos de la cabina.',
       },
       'realPlaneCockpit.taxiRunway': {
-        prompt: 'Da un poco de gas y rueda por ambas puertas de pista.',
-        hint: 'Sigue las cajas centrales y corrige con toques suaves de timón.',
+        prompt: 'Da un poco de gas y sigue la calle de rodaje hacia la pista.',
+        hint: 'Sigue la guía luminosa desde la plataforma por la calle de rodaje con toques suaves de timón.',
       },
       'realPlaneCockpit.holdShort': {
         prompt: 'Reduce a ralentí y frena dentro del punto de espera.',

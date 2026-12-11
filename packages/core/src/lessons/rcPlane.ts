@@ -1,7 +1,8 @@
 // RC airplane training track (Cadet 140 / Kestrel 160) on the RC strip anchor.
 import type { LessonDefinition, ZoneSpec } from '../training.ts';
 
-const TAXI_STOP_BOX: ZoneSpec = { center: [0, 0, 96], shape: 'rect', size: [14, 0, 38] };
+// Stop box sits on the RC strip (world [0, 0, 36]), expressed relative to `rcTaxi` ([-17, 0, -30]).
+const TAXI_STOP_BOX: ZoneSpec = { center: [17, 0, 66], shape: 'rect', size: [12, 0, 30] };
 const LANDING_STRIP_ZONE: ZoneSpec = { center: [0, 0, 55], shape: 'rect', size: [14, 0, 145] };
 
 export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
@@ -9,7 +10,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
     id: 'rc-plane-controls',
     track: 'rcPlane',
     recommendedView: 'ground',
-    spawn: { anchor: 'rcStrip' },
+    spawn: { anchor: 'rcTaxi' },
     steps: [
       {
         id: 'meet-rudder',
@@ -55,11 +56,21 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         speedGuide: { min: 2.0, max: 5.0, warnAbove: 6.0 },
         trackGuide: { softOffset: 2.8, warnOffset: 4.8, control: 'yaw' },
         hintAfter: 15,
-        checkpoint: { anchor: 'rcStrip' },
+        checkpoint: { anchor: 'rcTaxi' },
+        // Follows the RC parallel taxiway north, curves right across the mid connector, and joins the RC strip.
+        guidePath: [
+          [0, 0.16, 12],
+          [0, 0.16, 24],
+          [0, 0.16, 35],
+          [3, 0.16, 41.5],
+          [8.5, 0.16, 42],
+          [15, 0.16, 43.5],
+          [17, 0.16, 50],
+        ],
         markers: [
           {
             kind: 'path',
-            points: [[0, 0, 5], [0, 0, 20], [0, 0, 35], [0, 0, 50], [0, 0, 62]],
+            points: [[0, 0, 8], [0, 0, 20], [0, 0, 32], [4, 0, 42], [13, 0, 42], [17, 0, 50]],
             hitRadius: 4.5,
             weight: 25,
             labelKey: 'boxes',
@@ -71,8 +82,8 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
           weight: 30,
           labelKey: 'rings',
           gates: [
-            { at: [0, 1.8, 25], radius: 6 },
-            { at: [0, 1.8, 60], radius: 6 },
+            { at: [0, 1.8, 24], radius: 5.5 },
+            { at: [8.5, 1.8, 42], radius: 5.5, headingOffset: Math.PI / 2 },
           ],
         },
         fail: [
@@ -90,7 +101,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         scoreWeight: 30,
         scoreLabelKey: 'stopBox',
         hintAfter: 12,
-        checkpoint: { anchor: 'rcStrip', offset: [0, 0, 50] },
+        checkpoint: { anchor: 'rcTaxi', offset: [17, 0, 42] },
         goal: {
           kind: 'zone',
           zone: TAXI_STOP_BOX,

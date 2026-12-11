@@ -611,3 +611,35 @@ test('crossing a step gate keeps markers visible through step_complete and groun
   assert.deepEqual(snap.markers.find((m) => m.kind === 'guide')?.points, startGuide.points);
   assert.ok(snap.markers.some((m) => m.kind === 'gate' && m.state === 'next'));
 });
+
+test('trackGuide measures lateral drift against curved guidePath polylines on turning taxiways', () => {
+  const lesson: LessonDefinition = {
+    id: 'curved-taxi-test',
+    track: 'rcPlane',
+    recommendedView: 'ground',
+    spawn: { anchor: 'rcTaxi' },
+    steps: [
+      {
+        id: 'taxi-turn',
+        promptKey: 'taxi',
+        trackGuide: { softOffset: 2.5, warnOffset: 4.5, control: 'yaw' },
+        guidePath: [[0, 0.16, 15], [0, 0.16, 35], [4, 0.16, 42], [14, 0.16, 42]],
+        goal: { kind: 'gateSequence', gates: [{ at: [10, 1.8, 42], radius: 5, headingOffset: Math.PI / 2 }] },
+      },
+    ],
+  };
+  const runner = new TrainingRunner(lesson, map, flatGround);
+  runner.start();
+
+  // Centered on the eastbound connector (world [-8.5, 0, 12], far east of spawn x=-17) -> no lateral drift!
+  let snap = runner.update(0.1, makeState({ position: [-8.5, 0, 12], onGround: true }), NEUTRAL);
+  assert.equal(snap.steerCue, null);
+
+  // Drifting south of the eastbound connector (to the right of eastbound travel, z=8.5 -> +3.5 m right) -> steerLeft (-1).
+  snap = runner.update(0.1, makeState({ position: [-8.5, 0, 8.5], onGround: true }), NEUTRAL);
+  assert.deepEqual(snap.steerCue, { control: 'yaw', direction: -1, severity: 'gentle' });
+
+  // Drifting north of the eastbound connector (to the left of eastbound travel, z=17.5 -> -5.5 m left) -> warn steerRight (+1).
+  snap = runner.update(0.1, makeState({ position: [-8.5, 0, 17.5], onGround: true }), NEUTRAL);
+  assert.deepEqual(snap.steerCue, { control: 'yaw', direction: 1, severity: 'warn' });
+});

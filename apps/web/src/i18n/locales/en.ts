@@ -538,8 +538,8 @@ export const en = {
         hint: 'Move the highlighted control left or right — one wing flap rises while the other drops.',
       },
       'rcPlaneControls.taxiGates': {
-        prompt: 'Add gentle power and steer through both gates on the strip.',
-        hint: 'Follow the blue markers on the strip and stay slow enough to stay on the ground.',
+        prompt: 'Add gentle power and taxi along the taxiway onto the strip.',
+        hint: 'Follow the glowing guide and markers along the taxiway — stay slow enough to stay on the ground.',
       },
       'rcPlaneControls.stopInBox': {
         prompt: 'Cut power to zero to brake and stop inside the glowing box.',
@@ -630,8 +630,8 @@ export const en = {
         hint: 'Move roll, then pitch, then yaw — watch the cockpit controls respond.',
       },
       'realPlaneCockpit.taxiRunway': {
-        prompt: 'Add gentle power and taxi through both runway gates.',
-        hint: 'Follow the centerline boxes and steer with small rudder inputs.',
+        prompt: 'Add gentle power and follow the taxiway toward the runway.',
+        hint: 'Follow the glowing guide and markers from the apron onto the taxiway using small rudder inputs.',
       },
       'realPlaneCockpit.holdShort': {
         prompt: 'Cut power to idle and brake inside the hold-short box.',

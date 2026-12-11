@@ -102,25 +102,51 @@ test('rc-plane-landing has a smooth monotonic approach guide and rc-plane-turns 
   assert.ok(forwardDot > 15 && dist < 50, `orb should start ahead of last gate (forwardDot=${forwardDot.toFixed(1)}, dist=${dist.toFixed(1)})`);
 });
 
-test('rc-plane-controls taxi step emits a continuous guide tube starting 1 m ahead of spawn into the stop box', () => {
+test('rc-plane-controls and real-plane-cockpit start off the runway and guide along the town taxiways', () => {
+  // Town airfield should include paved taxiways on both the RC and main runway sides.
+  const taxiways = TOWN_AIRFIELD.structures.filter((s) => s.kind === 'taxiway');
+  assert.ok(taxiways.length >= 10, `expected full town taxiway network, got ${taxiways.length}`);
+
+  // RC controls & taxi: starts on the RC taxiway (x=-17, off the x=0 strip) and curves onto the RC strip stop box.
   const controls = findLesson('rc-plane-controls')!;
-  const runner = new TrainingRunner(controls, TOWN_AIRFIELD, () => 0);
-  runner.start();
+  assert.equal(controls.spawn.anchor, 'rcTaxi');
+  const rcRunner = new TrainingRunner(controls, TOWN_AIRFIELD, () => 0);
+  const rcSpawn = rcRunner.start();
+  assert.ok(rcSpawn.at[0] < -10, `rc-plane-controls should start off the RC strip, got x=${rcSpawn.at[0]}`);
   // Skip the 3 control-check steps (rudder, elevator, ailerons) into step 3 (taxi-gates).
-  runner.skipStep();
-  runner.skipStep();
-  runner.skipStep();
-  const snap = runner.snapshot();
-  assert.equal(snap.stepId, 'taxi-gates');
-  const guide = snap.markers.find((m) => m.kind === 'guide');
-  assert.ok(guide?.points && guide.points.length >= 10, 'taxiing lesson should emit a guide tube');
-  const spawn = resolveSpawnPose(TOWN_AIRFIELD, controls.steps[3].checkpoint ?? controls.spawn, () => 0);
-  const expectedStartX = spawn.at[0] + Math.sin(spawn.heading);
-  const expectedStartZ = spawn.at[2] + Math.cos(spawn.heading);
+  rcRunner.skipStep();
+  rcRunner.skipStep();
+  rcRunner.skipStep();
+  const rcSnap = rcRunner.snapshot();
+  assert.equal(rcSnap.stepId, 'taxi-gates');
+  const rcGuide = rcSnap.markers.find((m) => m.kind === 'guide');
+  assert.ok(rcGuide?.points && rcGuide.points.length >= 10, 'RC taxiing lesson should emit a guide tube');
+  const expectedRcX = rcSpawn.at[0] + Math.sin(rcSpawn.heading);
+  const expectedRcZ = rcSpawn.at[2] + Math.cos(rcSpawn.heading);
   assert.ok(
-    Math.hypot(guide.points[0][0] - expectedStartX, guide.points[0][2] - expectedStartZ) < 0.05,
-    `taxi guide should start 1 m ahead of spawn (${expectedStartX}, ${expectedStartZ}), got (${guide.points[0][0]}, ${guide.points[0][2]})`,
+    Math.hypot(rcGuide.points[0][0] - expectedRcX, rcGuide.points[0][2] - expectedRcZ) < 0.05,
+    `RC taxi guide should start 1 m ahead of spawn (${expectedRcX}, ${expectedRcZ}), got (${rcGuide.points[0][0]}, ${rcGuide.points[0][2]})`,
   );
-  const last = guide.points[guide.points.length - 1];
-  assert.ok(last[2] > spawn.at[2] + 90, `taxi guide should reach into the stop box (got end z=${last[2]})`);
+  const rcLast = rcGuide.points[rcGuide.points.length - 1];
+  assert.ok(Math.abs(rcLast[0]) < 1 && rcLast[2] > 30, `RC taxi guide should finish inside the RC strip stop box (got ${rcLast})`);
+
+  // Real plane cockpit & taxi: starts on the main apron (x=102, off the x=70 runway) and leads onto connector A2 hold-short.
+  const cockpit = findLesson('real-plane-cockpit')!;
+  assert.equal(cockpit.spawn.anchor, 'apronTaxi');
+  const realRunner = new TrainingRunner(cockpit, TOWN_AIRFIELD, () => 0);
+  const realSpawn = realRunner.start();
+  assert.ok(realSpawn.at[0] > 95, `real-plane-cockpit should start on the apron off the main runway, got x=${realSpawn.at[0]}`);
+  realRunner.skipStep(); // skip check-yoke into taxi-runway
+  const realSnap = realRunner.snapshot();
+  assert.equal(realSnap.stepId, 'taxi-runway');
+  const realGuide = realSnap.markers.find((m) => m.kind === 'guide');
+  assert.ok(realGuide?.points && realGuide.points.length >= 10, 'real-plane taxiing lesson should emit a guide tube');
+  const expectedRealX = realSpawn.at[0] + Math.sin(realSpawn.heading);
+  const expectedRealZ = realSpawn.at[2] + Math.cos(realSpawn.heading);
+  assert.ok(
+    Math.hypot(realGuide.points[0][0] - expectedRealX, realGuide.points[0][2] - expectedRealZ) < 0.05,
+    `real taxi guide should start 1 m ahead of apron spawn (${expectedRealX}, ${expectedRealZ}), got (${realGuide.points[0][0]}, ${realGuide.points[0][2]})`,
+  );
+  const realLast = realGuide.points[realGuide.points.length - 1];
+  assert.ok(realLast[0] < 92 && realLast[0] > 80 && Math.abs(realLast[2] - -180) < 3, `real taxi guide should end at connector A2 hold-short box (got ${realLast})`);
 });
