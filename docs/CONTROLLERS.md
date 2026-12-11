@@ -379,17 +379,20 @@ controllers get built-in profiles first and feed the community defaults.
 ## Gaps
 In the code:
 1. A stick control can be left unbound (it reads as neutral; keys or touch cover it), and the
-   guided calibration offers "I have no … control". Not yet: adding one control to a setup
-   without running the guided calibration again (Assign for sticks in the list).
+   guided calibration offers "I have no … control". Assign in the list adds one control by
+   moving it (`mirrorHalf` gives a stick axis its other half). Not yet: marking a control as
+   "My controller has no …" in the list, so the footer stops counting it as not set.
 2. No nudge (lever or throttle from two buttons), no lever stops on a button, no up/down
    stepping on a hat, no radio switch sent as buttons with none for the middle.
 3. Split pairs of buttons do not ramp like keys and hats.
 4. Dead zone: a slider per stick in the setup; gamepads start at 8 % after a guided
    calibration (`DEAD_ZONE_GUESS`). Other types start at none.
 5. Guided calibration: see Setup flow for what it still lacks.
-6. The setup screen is still the old dialog with the virtual sticks added: the full-screen
-   layout of the design (sticks beside the Controls, Setup and Raw tabs, Edit rows, help
-   dialogs, where the setup came from) is next.
+6. Setup screen: the full-screen layout is built (sticks and switch chips beside the Controls,
+   Setup and Raw tabs, Edit rows, ? help with the usual choice, Assign showing what it found,
+   the no-setup banner, Start again). Not yet: the banner for a guessed setup (needs 7), the
+   small aircraft drawings that move with each stick control, Export and Import in the Setup
+   tab (they are in Settings), and the usual choice for switches beyond flight mode and arm.
 7. No built-in profiles, type templates or community defaults; `PRODUCTS` only names models.
 8. A guessed setup is not looked up by browser and OS.
 9. No rigs: a setup belongs to one controller model only.
