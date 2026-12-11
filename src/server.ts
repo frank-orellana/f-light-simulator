@@ -13,7 +13,8 @@ import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { createJob, JOBS, jobSummary, listJobSummaries, loadJobs, rebuildIndex, runJob, writeConsumerDoc } from './jobs.ts';
 import type { CreateJobInput } from './jobs.ts';
 import { airportsInBounds, searchAirports } from './ourairports.ts';
-import { CACHE, DATA, INDEX_DB, PUBLIC_DIR, TILES_DIR, UA } from './paths.ts';
+import { CACHE, DATA, INDEX_DB, PLACES_DIR, PUBLIC_DIR, TILES_DIR, UA } from './paths.ts';
+import { enrichAirportMapItems, getPoiDetail, listFeaturedPois } from './poi.ts';
 import { boxesIntersect, loadTileSourcesFromDb, publicSource } from './sources.ts';
 import type { TileSource } from './sources.ts';
 import { estimateSelection, getTile, HttpError, httpErr, probeAll, sleep, tileWgsBBox } from './tiles.ts';
@@ -148,7 +149,30 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (req.method === 'GET' && p === '/api/airports-in') {
     const [s, w, n, e] = ['s', 'w', 'n', 'e'].map((k) => Number(q.get(k)));
     const all = q.get('all') === '1';
-    return send(res, 200, await airportsInBounds(s, w, n, e, all, db));
+    const items = await airportsInBounds(s, w, n, e, all, db);
+    return send(res, 200, await enrichAirportMapItems(items, SOURCES));
+  }
+  if (req.method === 'GET' && p === '/api/pois') {
+    return send(res, 200, await listFeaturedPois(SOURCES, db));
+  }
+  if (req.method === 'GET' && p === '/api/poi') {
+    const lat = q.has('lat') ? Number(q.get('lat')) : undefined;
+    const lon = q.has('lon') ? Number(q.get('lon')) : undefined;
+    return send(
+      res,
+      200,
+      await getPoiDetail(
+        {
+          code: q.get('code') || undefined,
+          ident: q.get('ident') || undefined,
+          name: q.get('name') || undefined,
+          lat: Number.isFinite(lat) ? lat : undefined,
+          lon: Number.isFinite(lon) ? lon : undefined,
+        },
+        SOURCES,
+        db,
+      ),
+    );
   }
 
   let m: RegExpExecArray | null;
@@ -216,6 +240,17 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (req.method === 'GET' && p.startsWith('/dl/')) {
     const f = path.resolve(TILES_DIR, decodeURIComponent(p.slice(4)));
     if (!f.startsWith(TILES_DIR + path.sep)) return send(res, 403, { error: 'forbidden' });
+    try {
+      const buf = await fsp.readFile(f);
+      return send(res, 200, buf, MIME[path.extname(f)] || 'application/octet-stream');
+    } catch {
+      return send(res, 404, { error: 'not found' });
+    }
+  }
+
+  if (req.method === 'GET' && p.startsWith('/places/')) {
+    const f = path.resolve(PLACES_DIR, decodeURIComponent(p.slice(8)));
+    if (!f.startsWith(PLACES_DIR + path.sep)) return send(res, 403, { error: 'forbidden' });
     try {
       const buf = await fsp.readFile(f);
       return send(res, 200, buf, MIME[path.extname(f)] || 'application/octet-stream');

@@ -21,6 +21,7 @@ export interface AirportItem {
   country: string;
   region: string;
   city: string;
+  elevation_ft: number | null;
   faa?: FaaAirportDetail | null;
 }
 
@@ -65,7 +66,7 @@ export async function loadOurAirports(db?: DatabaseSync | null): Promise<Airport
       // Offline fallback: serve FAA NASR airports already indexed in data/index.sqlite
       if (db) {
         const rows = db
-          .prepare('SELECT id, icao, name, type, city, state, country, lat, lon FROM airports WHERE status = ?')
+          .prepare('SELECT id, icao, name, type, city, state, country, lat, lon, elevation_ft FROM airports WHERE status = ?')
           .all('O') as {
           id: string;
           icao: string | null;
@@ -76,6 +77,7 @@ export async function loadOurAirports(db?: DatabaseSync | null): Promise<Airport
           country: string | null;
           lat: number;
           lon: number;
+          elevation_ft: number | null;
         }[];
         if (rows.length) {
           return rows.map((r) => ({
@@ -90,6 +92,7 @@ export async function loadOurAirports(db?: DatabaseSync | null): Promise<Airport
             country: r.country || 'US',
             region: r.state ? `US-${r.state}` : 'US',
             city: r.city || '',
+            elevation_ft: r.elevation_ft ?? null,
           }));
         }
       }
@@ -110,6 +113,7 @@ export async function loadOurAirports(db?: DatabaseSync | null): Promise<Airport
       country: r.iso_country,
       region: r.iso_region,
       city: r.municipality,
+      elevation_ft: r.elevation_ft !== '' && r.elevation_ft != null && Number.isFinite(+r.elevation_ft) ? +r.elevation_ft : null,
     }));
   return AIRPORTS;
 }
@@ -147,6 +151,16 @@ export async function searchAirports(qIn: string, db: DatabaseSync | null): Prom
     .map((x) => enrich(x[2], db));
 }
 
+export async function findAirportByCode(codeIn: string, db: DatabaseSync | null): Promise<AirportItem | null> {
+  const c = codeIn.trim().toUpperCase();
+  if (!c) return null;
+  const A = await loadOurAirports(db);
+  const hit =
+    A.find((a) => a.code.toUpperCase() === c || a.ident.toUpperCase() === c) ??
+    A.find((a) => a.local.toUpperCase() === c || a.iata.toUpperCase() === c);
+  return hit ? enrich(hit, db) : null;
+}
+
 export async function airportsInBounds(
   s: number,
   w: number,
@@ -163,5 +177,7 @@ export async function airportsInBounds(
       a.lon >= w &&
       a.lon <= e &&
       (all || (a.type !== 'heliport' && a.type !== 'balloonport')),
-  ).slice(0, 250);
+  )
+    .slice(0, 250)
+    .map((a) => enrich(a, db));
 }

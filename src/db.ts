@@ -281,28 +281,67 @@ export function upsertAsset(db: DatabaseSync, asset: AssetRecord): void {
   );
 }
 
+export interface FaaRunwayEnd {
+  id: string;
+  true_heading: number | null;
+  lat: number | null;
+  lon: number | null;
+  elevation_ft: number | null;
+  displaced_threshold_ft: number | null;
+  right_traffic: number | null;
+}
+
+export interface FaaRunwayDetail {
+  id: string;
+  length_ft: number | null;
+  width_ft: number | null;
+  surface: string | null;
+  ends: FaaRunwayEnd[];
+}
+
 export interface FaaAirportDetail {
   site_no: string;
   id: string;
   icao: string | null;
   name: string;
+  type: string;
+  use: string | null;
+  status: string | null;
+  city: string | null;
+  state: string | null;
   elevation_ft: number | null;
   pattern_altitude_ft: number | null;
   cycle: string;
-  runways: { id: string; length_ft: number | null; width_ft: number | null; surface: string | null }[];
+  runways: FaaRunwayDetail[];
 }
 
 export function lookupFaaAirport(db: DatabaseSync, codes: string[]): FaaAirportDetail | null {
   const clean = [...new Set(codes.map((c) => c.trim().toUpperCase()).filter(Boolean))];
   if (!clean.length) return null;
-  const q = db.prepare(`SELECT site_no, id, icao, name, elevation_ft, pattern_altitude_ft, cycle
+  const q = db.prepare(`SELECT site_no, id, icao, name, type, use, status, city, state, elevation_ft, pattern_altitude_ft, cycle
     FROM airports WHERE icao = ? OR id = ? ORDER BY (icao = ?) DESC LIMIT 1`);
   for (const code of clean) {
     const row = q.get(code, code, code) as unknown as Omit<FaaAirportDetail, 'runways'> | undefined;
     if (row) {
-      const runways = db
+      const rwys = db
         .prepare('SELECT id, length_ft, width_ft, surface FROM runways WHERE site_no = ? ORDER BY length_ft DESC')
-        .all(row.site_no) as unknown as FaaAirportDetail['runways'];
+        .all(row.site_no) as unknown as Omit<FaaRunwayDetail, 'ends'>[];
+      const endsByRwy = new Map<string, FaaRunwayEnd[]>();
+      const allEnds = db
+        .prepare(
+          'SELECT runway, id, true_heading, lat, lon, elevation_ft, displaced_threshold_ft, right_traffic FROM runway_ends WHERE site_no = ? ORDER BY id',
+        )
+        .all(row.site_no) as unknown as (FaaRunwayEnd & { runway: string })[];
+      for (const e of allEnds) {
+        const { runway, ...end } = e;
+        let list = endsByRwy.get(runway);
+        if (!list) {
+          list = [];
+          endsByRwy.set(runway, list);
+        }
+        list.push(end);
+      }
+      const runways: FaaRunwayDetail[] = rwys.map((r) => ({ ...r, ends: endsByRwy.get(r.id) ?? [] }));
       return { ...row, runways };
     }
   }
