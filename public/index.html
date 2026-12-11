@@ -146,7 +146,7 @@ let apT;function loadAp(){clearTimeout(apT);apT=setTimeout(async()=>{apG.clearLa
 
 // ---- sources
 async function init(){S.sources=await api('/api/sources');renderSources();
-  const zs=$('#zsel');for(let z=8;z<=14;z++)zs.add(new Option(z,z,z===12,z===12));fillLevels();}
+  const zs=$('#zsel');for(let z=4;z<=14;z++)zs.add(new Option(z,z,z===12,z===12));fillLevels();}
 function covTip(s,p){
   const z=Math.min(15,s.maxZoom);
   if(p.covered)return `Sample tile at z${z} returned real imagery (${fmt(p.bytes)} in ${p.ms} ms).`;
@@ -186,10 +186,10 @@ function pickSource(id){S.src=S.sources.find(s=>s.id===id);S.est=null;renderSour
 $('#showSrc').onchange=e=>{if(!S.overlay)return;e.target.checked?S.overlay.addTo(map):map.removeLayer(S.overlay)};
 
 // ---- levels
-function fillLevels(){const zsel=+$('#zsel').value,max=S.src?S.src.maxZoom:19;
+function fillLevels(){const zsel=+$('#zsel').value,max=S.src?S.src.maxZoom:19,anchor=Math.min(zsel,max);
   const zmin=$('#zmin'),zmax=$('#zmax');zmin.innerHTML=zmax.innerHTML='';
-  for(let z=Math.max(0,zsel-6);z<=zsel;z++)zmin.add(new Option(z,z,z===zsel,z===zsel));
-  for(let z=zsel;z<=max;z++)zmax.add(new Option(z+(z===max?' (native max)':''),z,z===Math.min(18,max),z===Math.min(18,max)));
+  for(let z=Math.max(0,anchor-6);z<=anchor;z++)zmin.add(new Option(z,z,z===anchor,z===anchor));
+  for(let z=anchor;z<=max;z++)zmax.add(new Option(z+(z===max?' (native max)':''),z,z===Math.min(18,max),z===Math.min(18,max)));
   S.est=null;updateButtons()}
 $('#zsel').onchange=()=>{if(S.sel.size&&!confirm('Changing the selection level clears the selected tiles. Continue?')){$('#zsel').value=S.selZ;return}S.sel.clear();fillLevels();draw()};
 ['zmin','zmax'].forEach(i=>$('#'+i).onchange=()=>{S.est=null;updateButtons()});
