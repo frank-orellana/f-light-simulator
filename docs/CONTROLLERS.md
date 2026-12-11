@@ -390,30 +390,14 @@ In the code:
 10. No suggestions table; the usual choices exist only as placeholders in the design.
 11. Functions the suggestions need that do not exist yet: wheel brakes, look around (hat).
 
-In the design (`Controller.dc.html`), for the design work to settle:
-1. The live view draws each controller type (radio, gamepad, yoke, flight stick, wheel). Replace
-   it with the two virtual sticks for every type (see Live view), with function labels on each
-   axis and the aux switches beside them.
-2. A control's source is shown as "Ch N". It should say what the input is, in the player's
-   words: "Axis 3", "Button 5", "Hat, up and down", "Buttons 4 and 5", "Switch on axis 6
-   (3 positions)". Channel numbers alone mean nothing to a player.
-3. The wheel's hints use inputs the code cannot read yet for those functions: paddle
-   shifters for rudder (a split pair of buttons: fine, but should ramp), d-pad up and down
-   for elevator (a hat or a button pair), brake pedal for flaps (fine: a one-end axis), "two
-   base buttons" or "D-pad up and down" for flaps (needs nudge or stops, planned).
-4. Assign must show what was detected and allow the two-step case: a centred function on two
-   one-way inputs ("now the other way"), as the guided calibration does.
-5. Where a setup came from (own, built-in, community, template, none) and its confidence, with
-   the quick sweep as the main action when a guess exists.
-6. Functions a controller does not have ("No rudder on this controller") and setups spread over
-   several controllers (yoke, pedals, quadrant).
-7. Switch options beyond Press steps: which levels a 2-position flight mode switch picks,
-   Easy too, up/down stepping, one button per position.
-8. Dead zone per function (gamepads, sticks) in the Edit row.
-9. Guided calibration screens per type, including the first-connect flow above.
-10. The controller-only path through every screen.
-11. Rigs: the Save choice ("this controller, always" or "these controllers together"), the list
-    of rigs and setups that fit what is connected, and a function driven from two controllers.
-12. Suggestions: the on-connect line, the companion prompt ("Pedals connected. Use them for
-    yaw?"), and the usual choice in each guided step. The design's per-type hints and "Usual
-    choice" texts should follow the Suggestions tables here.
+In the design (`Controller.dc.html`; its decisions and open items are in
+`docs/design/README.md`). Already designed: two virtual sticks for every type, inputs named by
+what they are (Axis 3, Button 5), where a setup came from with Quick sweep, Assign asking for
+two one-way inputs one at a time, switch options, dead zone, the pedals prompt and the rig Save
+choice, and the Suggestions' usual choices. Still to design:
+1. Functions a controller does not have ("No rudder on this controller").
+2. The list of rigs and setups that fit what is connected, and a function driven from two
+   controllers.
+3. Guided calibration screens per type, including the first-connect flow and its suggestion
+   line ("Wheel and pedals found…").
+4. The controller-only path through every screen.

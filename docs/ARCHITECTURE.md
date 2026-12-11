@@ -62,21 +62,12 @@ a camera pass, and the radio screen is a second one, so scene cost counts twice.
   and the `GameAccountBridge` interface (`syncAchievements`). Web uses a no-op stub in
   `apps/web/src/platform/gameAccount.ts` until Steam, Google Play Games or Game Center bridges
   are wired in.
-- **Controller config database:** `controller_saved` events carry channel layouts per
-  controller key (with d-pad, split and stepping details and a rounded rest), plus what the
-  channels depend on: the browser's id string, coarse browser and OS, standard mapping or not,
-  axis and button counts. Cable and Bluetooth usually show as different ids. Once enough
-  installs agree for the same key, browser and OS, serve a default layout so a known
-  controller only needs a quick range sweep. It would replace `PRODUCTS` in `controllerInfo.ts`.
-- **Controller types:** `Profile.controllers` stores `{ type, name?, mapping? }` per controller id.
-  `describeController` guesses type, name and vendor from the Gamepad id; the guided
-  calibration is generic, with the radio animation shown only for `radio`.
+- **Controllers:** community default setups, built-in setups, rigs, suggestions and guided
+  calibration for every type: see [CONTROLLERS.md](CONTROLLERS.md).
 - **Aircraft catalogue:** `packages/core/src/aircraft.ts` lists aircraft by category with spec,
   flight params and box-model look; names live in the locales under `aircraft.<id>`. An entry
   without `flight` shows as coming soon. Flight modes other than those in `AVAILABLE_MODES`
   likewise.
 - **Aircraft:** implement `FlightModel` (JSBSim adapter next).
-- **Controls beyond the sticks:** `Controls.aux` holds named functions (`AUX_CONTROLS` in
-  `packages/core/src/input.ts`: collective, flaps, gear, flightMode, arm), each a lever (0..1)
-  or a switch (a position). Aircraft read them by name, never by channel; a `Mapping` binds
-  them to raw channels like the sticks. Add a function there rather than a channel number.
+- **Controls beyond the sticks:** aircraft read aux functions by name (`AUX_CONTROLS` in
+  core `input.ts`), never by channel; see CONTROLLERS.md, Functions.
