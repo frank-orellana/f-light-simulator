@@ -268,10 +268,34 @@ export function createTrainingVisuals(
       calloutArrows[1].setEnabled(false);
       return;
     }
-    calloutRoot.position.copyFrom(plane.position);
-    if (plane.rotationQuaternion) calloutRoot.rotationQuaternion!.copyFrom(plane.rotationQuaternion);
     const scale = Math.max(0.75, aircraft.span * 0.65);
     const bob = 0.025 * scale * (0.5 + 0.5 * Math.sin(time * 5.2));
+    const clearance = 0.045 * scale;
+
+    // When the exact aircraft part mesh(es) are highlighted, hover directly above their actual
+    // world bounding box top so dihedral, wing thickness and surface deflection never clip them.
+    if (highlighted.size > 0) {
+      calloutRoot.position.set(0, 0, 0);
+      calloutRoot.rotationQuaternion!.set(0, 0, 0, 1);
+      let idx = 0;
+      for (const mesh of highlighted.keys()) {
+        if (idx >= calloutArrows.length || mesh.isDisposed()) break;
+        const wm = mesh.computeWorldMatrix(true);
+        const bi = mesh.getBoundingInfo();
+        bi.update(wm);
+        const bb = bi.boundingBox;
+        const a = calloutArrows[idx++];
+        a.position.set(bb.centerWorld.x, bb.maximumWorld.y + clearance + bob, bb.centerWorld.z);
+        a.scaling.set(scale, scale, scale);
+        a.setEnabled(true);
+      }
+      for (; idx < calloutArrows.length; idx++) calloutArrows[idx].setEnabled(false);
+      return;
+    }
+
+    // Fallback when a model has no named mesh for this callout: place relative to the airframe.
+    calloutRoot.position.copyFrom(plane.position);
+    if (plane.rotationQuaternion) calloutRoot.rotationQuaternion!.copyFrom(plane.rotationQuaternion);
     const { span, length: l, wingY } = aircraft;
 
     const place = (idx: number, x: number, y: number, z: number) => {
@@ -282,16 +306,16 @@ export function createTrainingVisuals(
     };
 
     if (callout === 'rudder') {
-      place(0, 0, 0.25 * scale, -0.46 * l);
+      place(0, 0, 0.27 * scale, -0.46 * l);
       calloutArrows[1].setEnabled(false);
     } else if (callout === 'elevator') {
-      place(0, -0.13 * span, 0.06 * scale, -0.50 * l);
-      place(1, 0.13 * span, 0.06 * scale, -0.50 * l);
+      place(0, -0.13 * span, 0.09 * scale, -0.50 * l);
+      place(1, 0.13 * span, 0.09 * scale, -0.50 * l);
     } else if (callout === 'ailerons') {
-      place(0, -0.35 * span, wingY + 0.05 * scale, -0.02 * l);
-      place(1, 0.35 * span, wingY + 0.05 * scale, -0.02 * l);
+      place(0, -0.35 * span, wingY + 0.16 * scale, -0.02 * l);
+      place(1, 0.35 * span, wingY + 0.16 * scale, -0.02 * l);
     } else {
-      place(0, 0, 0.13 * scale, 0.50 * l);
+      place(0, 0, 0.15 * scale, 0.50 * l);
       calloutArrows[1].setEnabled(false);
     }
   }
