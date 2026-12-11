@@ -32,7 +32,7 @@ export interface FlightChoice {
 }
 
 /**
- * closable: opened during a flight, which close returns to unchanged. firstVisit: never
+ * closable: opened during a flight (initial is the one flown), which close returns to unchanged. firstVisit: never
  * played, so the menu opens on the modes. switchBound: the controller has a flight mode
  * switch, which can pick another level in flight; switchLevel: the level it picked, flown
  * now instead of the one chosen here.
@@ -40,9 +40,12 @@ export interface FlightChoice {
 const props = defineProps<{
   initial: FlightChoice; progress?: Progress; closable: boolean; firstVisit?: boolean; switchBound?: boolean; switchLevel?: AssistLevel;
 }>();
-/** change: each pick, kept even if the menu is closed without flying; configure: open an aircraft's setup. */
+/**
+ * change: each pick, kept even if the menu is closed without flying; configure: open an
+ * aircraft's setup; resume: back to the flight in another aircraft of the same type.
+ */
 const emit = defineEmits<{
-  fly: [choice: FlightChoice]; change: [choice: FlightChoice]; configure: [aircraft: string]; settings: []; close: [];
+  fly: [choice: FlightChoice]; resume: [choice: FlightChoice]; change: [choice: FlightChoice]; configure: [aircraft: string]; settings: []; close: [];
 }>();
 
 const mode = ref<FlightMode>(props.initial.mode);
@@ -213,6 +216,28 @@ function pickLevel(a: AssistLevel) {
   if (a === assist.value) changed();
   else assist.value = a;
 }
+/**
+ * Opened from a flight: whether anything but the assist level was changed, and whether the
+ * change is only another aircraft of the same type, which can take over where the flight is.
+ */
+const sameFlight = computed(() => {
+  const c = choice(), f = props.initial;
+  return c.aircraft === f.aircraft && c.mode === f.mode && findMap(c.map).id === findMap(f.map).id
+    && (c.mode !== 'training' || c.tutorial === f.tutorial);
+});
+const canResume = computed(() => props.closable && mode.value !== 'training' && mode.value === props.initial.mode
+  && map.value === findMap(props.initial.map).id && aircraft.value.id !== props.initial.aircraft
+  && aircraft.value.category === findAircraft(props.initial.aircraft)?.category && flyable.value);
+const flightNote = computed(() => {
+  if (!props.closable) return undefined;
+  if (sameFlight.value) return { text: t.flightNotes.same, lost: false };
+  if (canResume.value) return { text: t.flightNotes.swap, lost: false };
+  return { text: t.flightNotes.lost, lost: true };
+});
+const flyLabel = computed(() => (props.closable ? t.newFlight : t.fly));
+function resume() {
+  if (canResume.value) emit('resume', choice());
+}
 function fly() {
   if (mode.value === 'training' ? trainingFlyable.value : flyable.value) emit('fly', choice());
 }
@@ -243,7 +268,9 @@ function swipeEnd(e: PointerEvent) {
           <path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4" />
         </svg>
       </button>
-      <button v-if="closable" class="icon" :aria-label="t.close" :title="t.close" @click="emit('close')">×</button>
+      <button v-if="closable" class="text back" :aria-label="t.backToFlight" @click="emit('close')">
+        <span class="long">{{ t.backToFlight }}</span><span class="short" aria-hidden="true">↩</span>
+      </button>
     </header>
 
     <div v-if="screen === 'mode'" class="modes wide" role="group" :aria-label="t.flightMode">
@@ -322,8 +349,11 @@ function swipeEnd(e: PointerEvent) {
         </section>
       </div>
       <div class="bar wide">
-        <span role="status">{{ summary }}</span>
-        <button class="fly" :disabled="!flyable" @click="fly">{{ t.fly }}</button>
+        <span role="status">
+          {{ summary }}<span v-if="flightNote" class="flight-note" :class="{ lost: flightNote.lost }">{{ flightNote.text }}</span>
+        </span>
+        <button v-if="canResume" class="fly" @click="resume">{{ t.inGame.resume }}</button>
+        <button class="fly" :class="{ second: canResume }" :disabled="!flyable" @click="fly">{{ flyLabel }}</button>
       </div>
     </template>
 
@@ -412,8 +442,10 @@ function swipeEnd(e: PointerEvent) {
         </section>
       </div>
       <div class="bar wide">
-        <span role="status">{{ trainingSummary }}</span>
-        <button class="fly" :disabled="!trainingFlyable" @click="fly">{{ trainingFlyable ? t.fly : t.soon }}</button>
+        <span role="status">
+          {{ trainingSummary }}<span v-if="flightNote" class="flight-note" :class="{ lost: flightNote.lost }">{{ flightNote.text }}</span>
+        </span>
+        <button class="fly" :disabled="!trainingFlyable" @click="fly">{{ trainingFlyable ? flyLabel : t.soon }}</button>
       </div>
     </template>
 
@@ -561,6 +593,11 @@ h3.label { font-size: 17px; }
 }
 .bar [role='status'] { flex: 1; font-size: 14px; color: #a9bac9; }
 .fly { min-height: 52px; padding: 0 40px; border-color: #ff8a3d; background: #ff8a3d; color: #1a0d02; font-size: 24px; }
+/* Beside Resume, New flight is the second choice. */
+.fly.second { border-color: #2c3d4e; background: #17222e; color: #eef3f7; }
+.flight-note { display: block; font-size: 12px; color: #6fd0ff; }
+.flight-note.lost { color: #ffb36b; }
+.back { border-color: #6fd0ff; color: #6fd0ff; white-space: nowrap; }
 
 .maps {
   flex: 1; min-height: 0; overflow: auto; padding: 16px; align-content: start;

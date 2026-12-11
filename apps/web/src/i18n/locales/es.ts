@@ -250,6 +250,13 @@ export const es: Messages = {
   aircraftLabel: 'Aeronave',
   flightMode: 'Modo de vuelo',
   fly: 'Volar',
+  newFlight: 'Nuevo vuelo',
+  backToFlight: 'Volver al vuelo',
+  flightNotes: {
+    same: 'Volver al vuelo (arriba a la derecha) te lleva a donde pausaste.',
+    swap: 'Continuar mantiene tu posición y cambia la aeronave.',
+    lost: 'Esto empieza un nuevo vuelo. Se perderá tu progreso actual.',
+  },
   inGame: {
     menu: 'Menú',
     paused: 'En pausa',

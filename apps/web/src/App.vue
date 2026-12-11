@@ -319,8 +319,11 @@ function changeSetup(id: string, setup: AircraftSetup) {
     renderer?.setAircraft(look);
   }
 }
-/** Puts the chosen aircraft on the runway; falls back to the first flyable one. */
-function useAircraft(id: string) {
+/**
+ * Puts the chosen aircraft on the runway, or where the flown one is (keepPlace); falls back to
+ * the first flyable one.
+ */
+function useAircraft(id: string, keepPlace = false) {
   const spec = [findAircraft(id), ...AIRCRAFT].find((a) => a && isFlyable(a))!;
   look = withSetup(spec.flight!.look, profile.value.setups[spec.id]);
   flown.value = spec.id;
@@ -328,7 +331,8 @@ function useAircraft(id: string) {
   session.span = spec.span;
   const model = createFlightModel(spec.flight!);
   applySetup(model, profile.value.setups[spec.id]);
-  session.setAircraft(model);
+  if (keepPlace) session.swapAircraft(model);
+  else session.setAircraft(model);
 }
 /** Puts the session and the scenery on this map (the default one if unknown), on its terrain. */
 async function useMap(id: string | undefined) {
@@ -375,6 +379,14 @@ async function fly(choice: FlightChoice) {
     assist: session.assist,
     locale: i18n.realCurrentLang, touch: touchable.value && prefersTouch(),
   });
+}
+
+/** From the selection screens: another aircraft of the same type takes over the paused flight. */
+function resumeWith(choice: FlightChoice) {
+  profile.value.flight = { ...profile.value.flight, aircraft: choice.aircraft };
+  save();
+  useAircraft(choice.aircraft, true);
+  flying.value = true;
 }
 
 function changeLanguage(lang: string | null) {
@@ -700,7 +712,7 @@ onErrorCaptured((_err, instance) => {
   />
   <StartMenu v-if="startMenuUp && !welcomeUp" :initial="profile.flight" :progress="profile.progress"
     :closable="hasFlown" :first-visit="firstVisit" :switch-bound="!!mapping?.flightMode"
-    :switch-level="status.assistBySwitch ? status.assist : undefined" @fly="fly" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
+    :switch-level="status.assistBySwitch ? status.assist : undefined" @fly="fly" @resume="resumeWith" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
   />
 
   <InGameMenu

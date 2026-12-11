@@ -251,6 +251,14 @@ export const en = {
   aircraftLabel: 'Aircraft',
   flightMode: 'Flight mode',
   fly: 'Fly',
+  // The selection screens opened from a flight.
+  newFlight: 'New flight',
+  backToFlight: 'Back to flight',
+  flightNotes: {
+    same: 'Back to flight (top right) returns to where you paused.',
+    swap: 'Resume keeps your position and swaps the aircraft.',
+    lost: 'This starts a new flight. Your current progress will be lost.',
+  },
   // In flight: the quick buttons and the Paused panel (docs/design/source/InGame.dc.html).
   inGame: {
     menu: 'Menu',
