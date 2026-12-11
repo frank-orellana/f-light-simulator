@@ -1,205 +1,29 @@
 {
-  "variants": [
-    {
-      "id": "round",
-      "label": "broad",
-      "tint": [
-        1.0,
-        1.0,
-        1.0
-      ]
-    },
-    {
-      "id": "tall",
-      "label": "tall",
-      "tint": [
-        1.1,
-        1.1,
-        0.9
-      ]
-    },
-    {
-      "id": "spread",
-      "label": "spreading",
-      "tint": [
-        1.0,
-        0.95,
-        0.9
-      ]
-    },
-    {
-      "id": "spruce",
-      "label": "spruce",
-      "tint": [
-        0.55,
-        0.78,
-        0.85
-      ]
-    },
-    {
-      "id": "bush",
-      "label": "bush",
-      "tint": [
-        1.15,
-        1.1,
-        0.95
-      ]
-    }
-  ],
   "models": [
     {
-      "id": "cards_round",
-      "technique": "cards",
-      "variant": "round",
+      "id": "cards_ao",
       "triangles": 1364,
       "cutOut": true
     },
     {
-      "id": "cards_tall",
-      "technique": "cards",
-      "variant": "tall",
-      "triangles": 1176,
-      "cutOut": true
-    },
-    {
-      "id": "cards_spread",
-      "technique": "cards",
-      "variant": "spread",
-      "triangles": 1392,
-      "cutOut": true
-    },
-    {
-      "id": "cards_spruce",
-      "technique": "cards",
-      "variant": "spruce",
-      "triangles": 1552,
-      "cutOut": true
-    },
-    {
-      "id": "cards_bush",
-      "technique": "cards",
-      "variant": "bush",
-      "triangles": 1138,
-      "cutOut": true
-    },
-    {
-      "id": "cards_low_round",
-      "technique": "cards_low",
-      "variant": "round",
-      "triangles": 32,
-      "cutOut": true
-    },
-    {
-      "id": "cards_low_tall",
-      "technique": "cards_low",
-      "variant": "tall",
-      "triangles": 32,
-      "cutOut": true
-    },
-    {
-      "id": "cards_low_spread",
-      "technique": "cards_low",
-      "variant": "spread",
-      "triangles": 32,
-      "cutOut": true
-    },
-    {
-      "id": "cards_low_spruce",
-      "technique": "cards_low",
-      "variant": "spruce",
-      "triangles": 32,
-      "cutOut": true
-    },
-    {
-      "id": "cards_low_bush",
-      "technique": "cards_low",
-      "variant": "bush",
-      "triangles": 32,
-      "cutOut": true
-    },
-    {
-      "id": "l_system_round",
-      "technique": "l_system",
-      "variant": "round",
-      "triangles": 5064,
-      "cutOut": true
-    },
-    {
-      "id": "l_system_tall",
-      "technique": "l_system",
-      "variant": "tall",
-      "triangles": 5064,
-      "cutOut": true
-    },
-    {
-      "id": "l_system_spread",
-      "technique": "l_system",
-      "variant": "spread",
-      "triangles": 5064,
-      "cutOut": true
-    },
-    {
-      "id": "l_system_spruce",
-      "technique": "l_system",
-      "variant": "spruce",
-      "triangles": 4272,
-      "cutOut": true
-    },
-    {
-      "id": "l_system_bush",
-      "technique": "l_system",
-      "variant": "bush",
-      "triangles": 2064,
-      "cutOut": true
-    },
-    {
-      "id": "clumps_round",
-      "technique": "clumps",
-      "variant": "round",
-      "triangles": 2484,
-      "cutOut": false
-    },
-    {
-      "id": "clumps_tall",
-      "technique": "clumps",
-      "variant": "tall",
-      "triangles": 2216,
-      "cutOut": false
-    },
-    {
-      "id": "clumps_spread",
-      "technique": "clumps",
-      "variant": "spread",
-      "triangles": 2752,
-      "cutOut": false
-    },
-    {
-      "id": "clumps_spruce",
-      "technique": "clumps",
-      "variant": "spruce",
-      "triangles": 3072,
-      "cutOut": false
-    },
-    {
-      "id": "clumps_bush",
-      "technique": "clumps",
-      "variant": "bush",
-      "triangles": 2418,
-      "cutOut": false
-    },
-    {
       "id": "space_colonization",
-      "technique": "space_colonization",
-      "variant": "round",
-      "triangles": 5418,
+      "triangles": 5470,
       "cutOut": true
     },
     {
       "id": "weber_penn",
-      "technique": "weber_penn",
-      "variant": "round",
       "triangles": 3876,
       "cutOut": true
+    },
+    {
+      "id": "l_system",
+      "triangles": 5064,
+      "cutOut": true
+    },
+    {
+      "id": "clumps",
+      "triangles": 2484,
+      "cutOut": false
     }
   ]
 }
