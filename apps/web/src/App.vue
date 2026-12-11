@@ -248,6 +248,7 @@ function saveCalibration(controller: ControllerProfile) {
   const p = pad.value!; // the dialog is only open while the controller is connected
   const key = p.key;
   profile.value.controllers[key] = withProduct(controller);
+  selectPad(p.index);
   calibrating.value = false;
   track({
     type: 'controller_saved', key, controllerType: controller.type,
@@ -680,6 +681,7 @@ onErrorCaptured((_err, instance) => {
 
   <ControllerStatus
     v-if="loaded && !welcomeUp && !settingsOpen && !editingLayout" :connected="!!pad" :ready="!!mapping" :name="padName"
+    :count="pads.length"
     @open="settingsTab = 'controls'; settingsOpen = true"
   />
 

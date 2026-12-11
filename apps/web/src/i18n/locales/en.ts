@@ -299,6 +299,7 @@ export const en = {
     none: 'No controller connected',
     ready: (name: string) => `${name}: connected and set up`,
     unset: (name: string) => `${name}: connected, not set up yet`,
+    multiple: (status: string, count: number) => `${status} (${count} controllers connected)`,
     unnamed: 'Controller',
   },
   assistLabel: 'Assists',

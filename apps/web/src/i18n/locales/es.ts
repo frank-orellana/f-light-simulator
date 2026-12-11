@@ -298,6 +298,7 @@ export const es: Messages = {
     none: 'Ningún control conectado',
     ready: (name: string) => `${name}: conectado y configurado`,
     unset: (name: string) => `${name}: conectado, sin configurar`,
+    multiple: (status: string, count: number) => `${status} (${count} controles conectados)`,
     unnamed: 'Control',
   },
   assistLabel: 'Ayudas',

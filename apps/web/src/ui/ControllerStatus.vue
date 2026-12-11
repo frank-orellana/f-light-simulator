@@ -4,13 +4,14 @@
 import { computed } from 'vue';
 import { t } from '../i18n';
 
-const props = defineProps<{ connected: boolean; ready: boolean; name?: string }>();
+const props = defineProps<{ connected: boolean; ready: boolean; name?: string; count?: number }>();
 const emit = defineEmits<{ open: [] }>();
 
 const state = computed(() => (!props.connected ? 'none' : props.ready ? 'ready' : 'unset'));
 const label = computed(() => {
   const name = props.name || t.padStatus.unnamed;
-  return { none: t.padStatus.none, ready: t.padStatus.ready(name), unset: t.padStatus.unset(name) }[state.value];
+  const base = { none: t.padStatus.none, ready: t.padStatus.ready(name), unset: t.padStatus.unset(name) }[state.value];
+  return props.count && props.count > 1 ? t.padStatus.multiple(base, props.count) : base;
 });
 </script>
 
@@ -24,6 +25,7 @@ const label = computed(() => {
       <path d="M7 10v4M5 12h4" stroke="#0008" stroke-width="1.6" stroke-linecap="round" />
       <circle cx="16" cy="11" r="1.1" fill="#0008" /><circle cx="18" cy="13.2" r="1.1" fill="#0008" />
     </svg>
+    <span v-if="count && count > 0" class="count" :class="{ multi: count > 1 }" aria-hidden="true">{{ count }}</span>
   </button>
 </template>
 
@@ -35,6 +37,15 @@ const label = computed(() => {
   background: #0006; cursor: pointer;
 }
 svg { display: block; width: 100%; height: 100%; }
+.count {
+  position: absolute; bottom: 1px; right: 1px;
+  min-width: 13px; height: 13px; padding: 0 3px; box-sizing: border-box;
+  border-radius: 99px; border: 1px solid #ffffff30;
+  background: #0d141ce6; color: #eef3f7;
+  font: 700 9px/11px system-ui, sans-serif; text-align: center;
+  pointer-events: none;
+}
+.count.multi { background: #ff8a3d; color: #1a0d02; border-color: #0d141c; }
 .ready { color: #4cd964; }
 .unset { color: #ff5a4f; }
 .none { color: #8a929c; }
