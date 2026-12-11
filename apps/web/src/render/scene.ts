@@ -187,6 +187,7 @@ export function startRenderer(
   let heli: HeliModel | undefined;
   function setAircraft(look: AirplaneLook) {
     current = look;
+    training?.clearHighlight();
     for (const child of plane.getChildMeshes()) {
       if (!shared.has(child.material as StandardMaterial)) child.material?.dispose();
       child.dispose();
@@ -307,6 +308,7 @@ export function startRenderer(
       if (mesh.material?.name === 'glass' || mesh.name.startsWith('outside_')) mesh.layerMask = EXTERIOR_LAYER;
       if (FPV_CAMERA.includes(mesh.name)) mesh.rotationQuaternion = Quaternion.RotationAxis(Vector3.Right(), -tilt);
     }
+    training.clearHighlight();
     for (const mesh of boxes) {
       if (!shared.has(mesh.material as StandardMaterial)) mesh.material?.dispose();
       mesh.dispose();

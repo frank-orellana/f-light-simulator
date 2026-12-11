@@ -2,9 +2,11 @@
 // volumes, glideslope/taxi paths and pursuit orbs. Always rendered in 3D inside Babylon so
 // flat screens and stereo WebXR headsets share the exact same world-space markers.
 // Performance: fixed pre-allocated pools, shared frozen unlit materials, zero per-frame garbage.
+import type { Material } from '@babylonjs/core/Materials/material';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Quaternion } from '@babylonjs/core/Maths/math.vector';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -19,9 +21,19 @@ const VOLUME_POOL = 2;
 const PATH_POOL = 24;
 const ORB_POOL = 1;
 
+/** Model node/mesh names (GLB and box fallback) to glow for each PartCallout. */
+const CALLOUT_PARTS: Record<PartCallout, readonly string[]> = {
+  rudder: ['rudder', 'fin'],
+  elevator: ['elevator', 'tailplane'],
+  ailerons: ['aileron_L', 'aileron_R'],
+  throttle: ['prop'],
+};
+
 export interface TrainingVisuals {
-  /** Updates all pooled 3D markers and optional aircraft control-surface callout arrows. */
+  /** Updates all pooled 3D markers and optional aircraft control-surface glow/pointer. */
   update(markers: readonly TrainingMarker[], callout: PartCallout | null, dt: number): void;
+  /** Restores any glowing aircraft meshes to their original material before rebuilding the aircraft. */
+  clearHighlight(): void;
   dispose(): void;
 }
 
@@ -56,9 +68,14 @@ export function createTrainingVisuals(
   const volumeActiveMat = glow('trainVolActive', 0.3, 0.8, 1.0, 0.2);
   const volumePassedMat = glow('trainVolPassed', 0.36, 0.9, 0.52, 0.26);
   const pathMat = glow('trainPath', 0.45, 0.88, 1.0, 0.72, true);
+  // Warm pulsing highlight for focused aircraft control surfaces (kept lit so deflection shading stays clear).
+  const partGlowMat = new StandardMaterial('trainPartGlow', scene);
+  partGlowMat.diffuseColor = new Color3(1.0, 0.62, 0.16);
+  partGlowMat.specularColor = Color3.Black();
+  partGlowMat.emissiveColor = new Color3(0.75, 0.38, 0.06);
   const materials = [
     activeMat, nextMat, passedMat, warningMat, zoneActiveMat, zonePassedMat,
-    volumeActiveMat, volumePassedMat, pathMat,
+    volumeActiveMat, volumePassedMat, pathMat, partGlowMat,
   ];
 
   const stateMat = (state: TrainingMarker['state']) =>
@@ -166,8 +183,8 @@ export function createTrainingVisuals(
     return { node, sphere, halo };
   });
 
-  // 3D aircraft part callout arrows: tracks plane pose without parenting under plane (so shadows
-  // and setAircraft cleanup never touch them). Works identically on flat screens and in WebXR.
+  // 3D aircraft part callout pointers + surface glow: tracks plane pose without parenting under
+  // plane (so shadows and setAircraft cleanup never touch them). Works on flat screens and WebXR.
   const calloutRoot = new TransformNode('trainCalloutRoot', scene);
   calloutRoot.rotationQuaternion = new Quaternion();
   calloutRoot.parent = root;
@@ -175,16 +192,16 @@ export function createTrainingVisuals(
     const node = new TransformNode(`trainCalloutArrow${i}`, scene);
     node.parent = calloutRoot;
     const tip = MeshBuilder.CreateCylinder(`trainCalloutTip${i}`, {
-      diameterTop: 0.14, diameterBottom: 0, height: 0.14, tessellation: 12,
+      diameterTop: 0.056, diameterBottom: 0, height: 0.06, tessellation: 12,
     }, scene);
-    tip.position.y = 0.07;
+    tip.position.y = 0.03;
     tip.material = activeMat;
     tip.isPickable = false;
     tip.parent = node;
     const shaft = MeshBuilder.CreateCylinder(`trainCalloutShaft${i}`, {
-      diameter: 0.04, height: 0.18, tessellation: 12,
+      diameter: 0.016, height: 0.055, tessellation: 12,
     }, scene);
-    shaft.position.y = 0.22;
+    shaft.position.y = 0.085;
     shaft.material = activeMat;
     shaft.isPickable = false;
     shaft.parent = node;
@@ -192,9 +209,59 @@ export function createTrainingVisuals(
     return node;
   });
 
+  const highlighted = new Map<AbstractMesh, Material | null>();
+  let highlightedKind: PartCallout | null = null;
+
+  function clearHighlight() {
+    for (const [mesh, original] of highlighted) {
+      if (!mesh.isDisposed()) mesh.material = original;
+    }
+    highlighted.clear();
+    highlightedKind = null;
+  }
+
+  function syncPartGlow(callout: PartCallout | null) {
+    // Re-bind if the callout changed or if the GLB finished loading and replaced the box meshes.
+    let stale = callout !== highlightedKind;
+    if (!stale && callout) {
+      if (highlighted.size === 0) stale = true;
+      else {
+        for (const mesh of highlighted.keys()) {
+          if (mesh.isDisposed()) { stale = true; break; }
+        }
+      }
+    }
+    if (stale) {
+      clearHighlight();
+      if (callout) {
+        const names = CALLOUT_PARTS[callout];
+        const targets = new Set<AbstractMesh>();
+        for (const node of plane.getDescendants(false)) {
+          if (!names.includes(node.name)) continue;
+          if ('material' in node && typeof (node as AbstractMesh).isDisposed === 'function') {
+            targets.add(node as AbstractMesh);
+          }
+          for (const child of node.getChildMeshes(false)) targets.add(child);
+        }
+        // Prefer GLB-named surfaces when present; fall back to box names (fin/tailplane).
+        const exact = [...targets].filter((m) => m.name !== 'fin' && m.name !== 'tailplane');
+        for (const mesh of exact.length ? exact : [...targets]) {
+          highlighted.set(mesh, mesh.material);
+          mesh.material = partGlowMat;
+        }
+        highlightedKind = callout;
+      }
+    }
+    if (highlighted.size > 0) {
+      const pulse = 0.45 + 0.5 * (0.5 + 0.5 * Math.sin(time * 5.2));
+      partGlowMat.emissiveColor.set(pulse, 0.52 * pulse, 0.1 * pulse);
+    }
+  }
+
   let time = 0;
 
   function updateCallout(callout: PartCallout | null) {
+    syncPartGlow(callout);
     const aircraft = look();
     if (!callout || !aircraft) {
       calloutArrows[0].setEnabled(false);
@@ -203,8 +270,8 @@ export function createTrainingVisuals(
     }
     calloutRoot.position.copyFrom(plane.position);
     if (plane.rotationQuaternion) calloutRoot.rotationQuaternion!.copyFrom(plane.rotationQuaternion);
-    const scale = Math.max(0.75, aircraft.span * 0.68);
-    const bob = 0.06 * scale * (0.5 + 0.5 * Math.sin(time * 5.5));
+    const scale = Math.max(0.75, aircraft.span * 0.65);
+    const bob = 0.025 * scale * (0.5 + 0.5 * Math.sin(time * 5.2));
     const { span, length: l, wingY } = aircraft;
 
     const place = (idx: number, x: number, y: number, z: number) => {
@@ -218,13 +285,13 @@ export function createTrainingVisuals(
       place(0, 0, 0.25 * scale, -0.46 * l);
       calloutArrows[1].setEnabled(false);
     } else if (callout === 'elevator') {
-      place(0, -0.13 * span, 0.07 * scale, -0.50 * l);
-      place(1, 0.13 * span, 0.07 * scale, -0.50 * l);
+      place(0, -0.13 * span, 0.06 * scale, -0.50 * l);
+      place(1, 0.13 * span, 0.06 * scale, -0.50 * l);
     } else if (callout === 'ailerons') {
-      place(0, -0.35 * span, wingY + 0.07 * scale, -0.02 * l);
-      place(1, 0.35 * span, wingY + 0.07 * scale, -0.02 * l);
+      place(0, -0.35 * span, wingY + 0.05 * scale, -0.02 * l);
+      place(1, 0.35 * span, wingY + 0.05 * scale, -0.02 * l);
     } else {
-      place(0, 0, 0.14 * scale, 0.50 * l);
+      place(0, 0, 0.13 * scale, 0.50 * l);
       calloutArrows[1].setEnabled(false);
     }
   }
@@ -323,7 +390,9 @@ export function createTrainingVisuals(
 
   return {
     update,
+    clearHighlight,
     dispose() {
+      clearHighlight();
       root.dispose(false, false);
       for (const m of materials) m.dispose();
     },
