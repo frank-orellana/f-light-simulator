@@ -335,6 +335,8 @@ function plantTrees(scene: Scene, paint: Paint, trees: readonly PlantedTree[], m
 export interface Field {
   /** What casts shadows: structures and trees (not the ground); grows as trees load. */
   readonly casters: readonly Mesh[];
+  /** The trees' meshes (a part and tile each); grows as trees load. */
+  readonly trees: readonly Mesh[];
   /** Recolours the trees. */
   setSeason(season: Season): void;
   /** Removes the scenery, materials included. */
@@ -370,6 +372,7 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
   // The perimeter is drawn by boundary.ts, at the active view's.
   const listed = plantTrees(scene, paint, map.trees.map((t) => ({ ...t, kind: CONIFER })), map, share, reach);
   casters.push(...listed.meshes);
+  const trees = [...listed.meshes];
   meshes.push(...casters);
   const forests = [listed];
   for (const mesh of meshes) {
@@ -379,15 +382,16 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
   // Trees from a file (FieldMap.treeFile): planted when it has loaded.
   let removed = false;
   if (map.treeFile) {
-    void loadTreeFile(map.treeFile).then((trees) => {
+    void loadTreeFile(map.treeFile).then((fromFile) => {
       if (removed) return;
-      const planted = plantTrees(scene, paint, trees, map, share, reach);
+      const planted = plantTrees(scene, paint, fromFile, map, share, reach);
       for (const mesh of planted.meshes) {
         mesh.freezeWorldMatrix();
         mesh.receiveShadows = true;
       }
       meshes.push(...planted.meshes);
       casters.push(...planted.meshes);
+      trees.push(...planted.meshes);
       planted.show(season);
       forests.push(planted);
     }).catch(() => { /* no trees: the photo still shows the woods */ });
@@ -395,6 +399,7 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
   listed.show(season);
   return {
     casters,
+    trees,
     setSeason(next) {
       season = next;
       for (const forest of forests) forest.show(season);

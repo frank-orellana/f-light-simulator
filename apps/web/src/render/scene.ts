@@ -29,6 +29,7 @@ import { buildCabin, type Cabin } from './cabin';
 import { moveParts, PROP_DISC, type MovingModel } from './movingParts';
 import { buildHeli, type HeliModel } from './heli';
 import { createTrainingVisuals } from './training';
+import { debug } from '../platform/debug';
 
 export { VIEWS, nextView, type View } from './cameras';
 
@@ -131,6 +132,13 @@ export function startRenderer(
   const boundary = createBoundary(scene, new Vector3(0.75, 0.83, 0.93));
   const sun = createSun(scene);
   const world = createWorldTerrain(scene);
+  // What the trees cost, per pass (developers: ?debug=1).
+  let treeStats: { dispose(): void } | undefined, stopped = false;
+  if (debug) {
+    void import('./treeStats').then(({ createTreeStats }) => {
+      if (!stopped) treeStats = createTreeStats(scene, () => field?.trees ?? NO_MESHES, sun.sun);
+    });
+  }
 
   const paint = (name: string, r: number, g: number, b: number) => {
     const m = new StandardMaterial(name, scene);
@@ -450,6 +458,8 @@ export function startRenderer(
     },
     stop() {
       window.removeEventListener('resize', resize);
+      stopped = true;
+      treeStats?.dispose();
       training.dispose();
       engine.dispose();
     },
