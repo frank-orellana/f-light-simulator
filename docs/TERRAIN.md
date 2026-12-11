@@ -8,8 +8,8 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   (Mapzen's terrarium PNGs: height = R·256 + G + B/256 − 32768 m). Free, no key, credit
   required (shown on the start screen). In the US the data is USGS 3DEP (about 3–10 m);
   elsewhere SRTM and others (about 30–90 m).
-- **Importer.** `pnpm terrain [map]` (`tools/maps/terrain.ts`) runs on our machines only.
-  Tiles are cached in `tools/.cache`. Players get our file and never contact AWS.
+- **Importer.** `pnpm build-place <ICAO>` in f-light-geodata (`src/place/terrain.ts`) runs on our
+  machines only. Tiles are cached in its `data/cache/build`. Players get our file and never contact AWS.
 - **Places that matter (POIs).** `FieldMap.pois` has a position and a radius for each. The
   terrain is sharpest over POIs and coarser with distance. Only airports have `flatten` and
   are levelled (with a `blend` ramp). Every other POI, such as a canyon or a mountain, keeps
@@ -60,7 +60,7 @@ the aircraft approaches, and some POIs ship with the app.
    providers.
    *Started:* core `worldTiles.ts` (Web Mercator z/x/y, about square on the ground, axis-
    aligned in a map's frame; `tilesAround` picks them by a quadtree) and
-   `pnpm world-terrain [map | lat,lon] [km]`, which bakes every tile a camera within that
+   `pnpm world-terrain <ICAO | lat,lon> [km] [--out=dir]` in f-light-geodata, which bakes every tile a camera within that
    radius may draw into `apps/web/public/tiles/terrain` (not in git: 216 tiles, about
    5 MB, for the 10 km square around Marshfield). Zoom 9 to 13 (a sample every 28 m), drawn to 12 km.
 2. **Floating origin.** GPU positions are 32-bit, sharp to a few millimetres only within
@@ -86,8 +86,8 @@ the aircraft approaches, and some POIs ship with the app.
    map's terrain carries on. At Marshfield the two meet within 0.4 m on average (2.7 m at
    worst). A tile turning into its children can still shift the ground slightly.
    The views following the aircraft may fly as far as the world terrain is baked
-   (`FieldMap.worldReach`, 10 km at Marshfield, which `pnpm world-terrain marshfield`
-   bakes); the RC view keeps its line-of-sight limit. Not yet: a floating origin for the
+   (`FieldMap.worldReach`, 10 km at Marshfield, which f-light-geodata's
+   `pnpm world-terrain KGHG` bakes); the RC view keeps its line-of-sight limit. Not yet: a floating origin for the
    physics frame. Its 64-bit positions are precise anywhere; it matters once flights go far
    enough for the flat map frame to drift from the Earth (about 50 km).
 4. **POI packages.** A POI is fine terrain plus imagery, trees and structures. A shipped

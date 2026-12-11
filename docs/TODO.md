@@ -10,8 +10,8 @@ The user has started both; bring in their work, then build on it.
       screen (`ui/AircraftSetup.vue`, opened by "Set up …" under the aircraft cards) should
       find its place in it.
 - [ ] Airport imagery fetcher (the user's): more aerial imagery around airports. Fit it to
-      the existing ground pipeline (`pnpm --filter @f-light/tools ground`, cached in
-      `tools/.cache`), check each source's licence and attribution, and use it for the
+      the ground pipeline (now in f-light-geodata: `pnpm build-place`, cached in
+      its `data/cache/build`), check each source's licence and attribution, and use it for the
       Plymouth and Boston maps (Maps, below).
 
 ## Decide early
@@ -196,7 +196,7 @@ Known issues, to deal with later:
       can shift a little when a tile turns into its children (physics stands on the shown
       tile); a step of up to 2.7 m where Marshfield's own terrain meets the tiles.
 - [ ] Plymouth (PYM) and Boston Logan (BOS) as maps: world tiles are baked 10 km around each
-      (`pnpm world-terrain 41.909,-70.729 10` and `42.363,-71.006 10`, not in the bootstrap).
+      (f-light-geodata: `pnpm world-terrain 41.909,-70.729 10` and `42.363,-71.006 10`, not in the bootstrap).
       Flying between them from Marshfield needs a wider worldReach (22 and 41 km away) and,
       for Boston, the physics floating origin.
 - [ ] Fantasy map: floating mountains.

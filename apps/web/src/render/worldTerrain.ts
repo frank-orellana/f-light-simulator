@@ -1,5 +1,5 @@
 // The world's ground around the camera, beyond the map's own: terrain tiles on the world grid
-// (core worldTiles.ts, baked by tools/maps/worldTerrain.ts) fetched as the camera moves, fine
+// (core worldTiles.ts, baked by f-light-geodata: pnpm world-terrain) fetched as the camera moves, fine
 // nearby and coarse far away. Until a tile has loaded, its nearest loaded parent stands in
 // (never both, so they do not overlap). Where the map has terrain of its own, it is drawn
 // instead: tiles leave out their triangles inside it, and sit a little behind it in depth

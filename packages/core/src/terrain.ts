@@ -1,4 +1,5 @@
-// Real ground heights for a map, from a terrain file made by tools/maps/terrain.ts: square
+// Real ground heights for a map, from a terrain file made by f-light-geodata
+// (pnpm build-place, src/place/terrain.ts): square
 // chunks over a square on the map's origin, each a grid of heights as fine as its place
 // needs (sharp near the places that matter, coarse far away). The grids are already the
 // meshes drawn (rtin.ts flattenToMesh), so the physics and the eye agree.

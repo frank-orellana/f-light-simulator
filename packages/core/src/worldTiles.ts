@@ -1,6 +1,6 @@
 // Terrain anywhere on Earth: tiles on the Web Mercator grid every web map uses (zoom z, column
 // x from the antimeridian eastwards, row y from the north), so the same address names the
-// same ground everywhere, baked once (tools/maps/worldTerrain.ts) and shared by every map.
+// same ground everywhere, baked once (f-light-geodata: pnpm world-terrain) and shared by every map.
 // Mercator keeps shapes: each tile is about square on the ground. In a map's local frame
 // (geoToLocal: x east, z north, straight lines of longitude and latitude) a tile is an
 // axis-aligned rectangle.

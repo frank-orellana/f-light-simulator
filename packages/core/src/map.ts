@@ -71,14 +71,14 @@ export interface GeoPoint { lat: number; lon: number; elevation: number }
 /**
  * An aerial photo laid on the ground: a square of side 2 x half metres, north up, centred
  * on the origin or on centre [x, z], in a file under the web app's public folder (made by
- * tools/maps).
+ * f-light-geodata: pnpm build-place).
  */
 export interface GroundImage { file: string; half: number; pixels: number; centre?: [number, number] }
 
 /**
  * Where the ground is water: square cells of side cell metres over the square of side
  * 2 x reach on the origin, in rows from the south; each row lists runs of wet columns as
- * [from, to) pairs. Made by tools/maps.
+ * [from, to) pairs. Made by f-light-geodata (pnpm build-place).
  */
 export interface WaterGrid { cell: number; reach: number; rows: number[][] }
 
@@ -126,7 +126,7 @@ export interface FieldMap {
   imageryCredit?: string;
   water?: WaterGrid;
   /**
-   * Where the terrain is detailed (tools/maps/terrain.ts makes terrainFile from them):
+   * Where the terrain is detailed (f-light-geodata's build-place makes terrainFile from them):
    * airports, and whatever else is worth flying to.
    */
   pois?: Poi[];
@@ -143,7 +143,7 @@ export interface FieldMap {
   world?: WorldGround;
   /**
    * Half the side of the square around the origin whose world terrain tiles are baked
-   * (pnpm world-terrain), m: the views following the aircraft may fly that far.
+   * (f-light-geodata: pnpm world-terrain), m: the views following the aircraft may fly that far.
    */
   worldReach?: number;
 }
