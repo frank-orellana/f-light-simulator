@@ -14,7 +14,7 @@ const props = defineProps<{
   inputKind: TrainingInputKind;
   stickMode: StickMode;
 }>();
-const emit = defineEmits<{ retryStep: []; skipStep: [] }>();
+const emit = defineEmits<{ retryStep: []; restartLesson: []; skipStep: [] }>();
 
 const lessonName = computed(() =>
   t.tutorials[props.snapshot.tutorialId as keyof typeof t.tutorials]?.name ?? props.snapshot.tutorialId);
@@ -101,6 +101,12 @@ const failText = computed(() => {
   return k ? t.training.fails[k as keyof typeof t.training.fails] : '';
 });
 
+const liveCueText = computed(() => {
+  const c = props.snapshot.liveCue;
+  if (!c || props.snapshot.phase !== 'running') return '';
+  return t.training.liveCues[c.key as keyof typeof t.training.liveCues] ?? '';
+});
+
 const timerText = computed(() => {
   const s = Math.max(0, props.snapshot.elapsed);
   const mins = Math.floor(s / 60);
@@ -124,6 +130,12 @@ const timerText = computed(() => {
       <div class="actions">
         <button type="button" :aria-label="t.training.retryStep" :title="t.training.retryStep" @click="emit('retryStep')">
           <span class="wid">{{ t.training.retryStep }}</span><span class="nar" aria-hidden="true">↺</span>
+        </button>
+        <button
+          type="button" :aria-label="t.training.restartLesson" :title="t.training.restartLesson"
+          @click="emit('restartLesson')"
+        >
+          <span class="wid">{{ t.training.restartLesson }}</span><span class="nar" aria-hidden="true">⟲</span>
         </button>
         <button type="button" :aria-label="t.training.skipStep" :title="t.training.skipStep" @click="emit('skipStep')">
           <span class="wid">{{ t.training.skipStep }}</span><span class="nar" aria-hidden="true">→⇥</span>
@@ -153,6 +165,16 @@ const timerText = computed(() => {
       <span v-if="statusDetail" class="detail">{{ statusDetail }}</span>
     </div>
   </aside>
+
+  <div
+    v-if="snapshot.phase === 'running' && snapshot.liveCue && liveCueText"
+    class="center-cue"
+    :class="snapshot.liveCue.tone"
+    aria-live="polite"
+  >
+    <span class="cue-text">{{ liveCueText }}</span>
+    <span v-if="snapshot.liveCue.dir" class="cue-dir" aria-hidden="true">{{ snapshot.liveCue.dir }}</span>
+  </div>
 </template>
 
 <style scoped>
@@ -275,9 +297,52 @@ const timerText = computed(() => {
   color: #c7d6e3;
   white-space: nowrap;
 }
+.center-cue {
+  position: fixed;
+  top: 26%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 7px 16px;
+  border-radius: 99px;
+  border: 1px solid #ff9a2eaa;
+  background: #0d141cc4;
+  color: #ffd59e;
+  font: 700 16px/1.25 Barlow, system-ui, sans-serif;
+  letter-spacing: 0.01em;
+  box-shadow: 0 0 18px #ff9a2e38, 0 4px 16px #0006;
+  backdrop-filter: blur(4px);
+  text-shadow: 0 1px 4px #000a;
+}
+.center-cue.ok {
+  border-color: #5ee07eaa;
+  color: #9bf2b0;
+  box-shadow: 0 0 18px #5ee07e33, 0 4px 16px #0006;
+}
+.center-cue.warn {
+  border-color: #ff5c5ccc;
+  background: #2b0f12d4;
+  color: #ffb0b0;
+  box-shadow: 0 0 22px #ff4d4d4d, 0 4px 16px #0008;
+}
+.center-cue .cue-dir {
+  font-size: 18px;
+  line-height: 1;
+  animation: cue-pulse 0.9s ease-in-out infinite;
+}
+@keyframes cue-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.18); opacity: 1; }
+}
 @media (max-width: 640px) {
   .training-hud { top: max(8px, env(safe-area-inset-top)); padding: 8px 10px; }
   .prompt { font-size: 14px; }
+  .center-cue { top: 24%; padding: 5px 12px; font-size: 14px; }
 }
 @media (max-width: 500px) {
   .wid { display: none; }

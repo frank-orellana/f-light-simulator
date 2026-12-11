@@ -119,6 +119,20 @@ let trainingRunner: TrainingRunner | null = null;
 const trainingSnapshot = ref<TrainingSnapshot | null>(null);
 const trainingUnlocked = ref<AchievementSpec[]>([]);
 const trainingComplete = computed(() => trainingSnapshot.value?.phase === 'lesson_complete');
+let trainingUserChangedView = false;
+let lastLessonStepView: View | null = null;
+let applyingTrainingView = false;
+
+watch(view, () => {
+  if (trainingRunner && !applyingTrainingView) trainingUserChangedView = true;
+}, { flush: 'sync' });
+
+function setTrainingView(next: View) {
+  applyingTrainingView = true;
+  view.value = next;
+  applyingTrainingView = false;
+  lastLessonStepView = next;
+}
 
 function applySpawn(spawn: ResolvedSpawn) {
   session.resetTo(spawn.at, spawn.heading, spawn.options);
@@ -129,6 +143,8 @@ function stopTraining() {
   trainingRunner = null;
   trainingSnapshot.value = null;
   trainingUnlocked.value = [];
+  trainingUserChangedView = false;
+  lastLessonStepView = null;
   renderer?.setTraining([], null);
   renderer?.setPilot(session.map.pilot);
 }
@@ -146,12 +162,16 @@ function startTraining(choice: FlightChoice): boolean {
     nextLessonInTrack(lesson.id),
   );
   trainingUnlocked.value = [];
+  trainingUserChangedView = false;
+  lastLessonStepView = null;
   runner.on((e) => {
     if (e.type === 'spawn_requested') {
       applySpawn(e.spawn);
     } else if (e.type === 'step_started') {
       const stepView = lesson.steps[e.stepIndex]?.view ?? lesson.recommendedView;
-      view.value = stepView;
+      if (!trainingUserChangedView && stepView !== lastLessonStepView) {
+        setTrainingView(stepView);
+      }
     } else if (e.type === 'step_completed') {
       profile.value.progress = recordTutorialStep(profile.value.progress, lesson.id, e.stepIndex + 1);
       save();
@@ -181,7 +201,7 @@ function startTraining(choice: FlightChoice): boolean {
   runner.start();
   trainingSnapshot.value = runner.snapshot();
   renderer?.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
-  view.value = trainingSnapshot.value.view;
+  setTrainingView(trainingSnapshot.value.view);
   return true;
 }
 
@@ -702,7 +722,7 @@ onErrorCaptured((_err, instance) => {
   <TrainingHud
     v-if="flying && trainingSnapshot" :snapshot="trainingSnapshot"
     :input-kind="trainingInputKind" :stick-mode="profile.stickMode"
-    @retry-step="retryTrainingStep" @skip-step="skipTrainingStep"
+    @retry-step="retryTrainingStep" @restart-lesson="replayLesson" @skip-step="skipTrainingStep"
   />
   <TrainingSummary
     v-if="flying && trainingSnapshot?.phase === 'lesson_complete'"
