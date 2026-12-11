@@ -144,9 +144,12 @@ The plan is TREES.md; steps in its order.
       dots. If it shows too much, a longer fade, or a smoother 8 × 8 pattern.
 - [ ] Tree models (tools/models/trees.py, our own Blender script): a species family with
       LOD0 leaf cards, LOD1 and hemi-octahedral impostors; KTX2 atlases; alpha to
-      coverage. First an oak, end to end.
-- [ ] `render/vegetation.ts` out of `field.ts`: tiles × levels of detail, buffers built in a
-      Web Worker, floating-origin safe shaders.
+      coverage. ~~First an oak, end to end~~ (done, TREES.md Step 3): measure it on the
+      devices, then maple, birch, red maple, pine, spruce or cedar, scrub.
+- [ ] Impostors: blend the three nearest views instead of showing the nearest.
+- [ ] `render/vegetation.ts` out of `field.ts`: ~~tiles × levels of detail, floating-origin
+      safe shaders~~ (done for the models); the old shapes and the planting move there too;
+      buffers built in a Web Worker.
 - [ ] Wind sway on High; autumn atlas; winter (bare branches) *(maybe)*.
 - [ ] Tree file v2 (header, species, sorted by tile), made by f-light-geodata and named
       with a format in place.json.

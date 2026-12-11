@@ -122,6 +122,41 @@ every level as a named mesh, plus one texture atlas per season (KTX2 with a PNG 
 | LOD2 | 600 m–2.5 km | Impostor: one quad facing the camera, hemi-octahedral atlas (8×8 views from above the horizon), colour and normal | 2 tris |
 | Beyond | — | Nothing: the aerial photo (or land-cover colour) shows the woods | 0 |
 
+**The oak, end to end (2026-12-11).** `pnpm trees` runs `tools/models/trees.py` in Blender
+and writes `apps/web/public/trees/`: `oak.glb` (meshes `oak_lod0`, 1,364 tris, and
+`oak_lod1`, 240 tris, no materials), `oak-atlas.png` (four leaf clumps, neutral so the game
+tints them per tree and season, and a bark strip right of u 0.875), the impostor views
+`oak-impostor.png` (colour) and `oak-impostor-normal.png` (normal x, y in the view; blue =
+leaves, so bark stays untinted), and `oak.json` (the impostor's grid, centre and radius).
+In the game `render/vegetation.ts` draws every tree field.ts gives oak leaves (about half
+the upland broadleaf trees) with it; all other trees keep the old shapes.
+- **Impostor views are rendered in Blender** (Cycles, emission only, 8 × 8 views of 128 px,
+  about 20 s), not baked in the browser: the files stay engine-neutral. The views use the
+  game's axes as the glTF importer mirrors them (Blender (-x, z, -y)); up in each view is
+  the world's up seen along it, as the shader builds it.
+- **One material per level:** a standard material with a plugin (`TreeLook`) for the tint
+  (a per-instance `tint` attribute, on leaves only) and the impostor (billboard, view
+  choice and normal in the shader, on floating-origin positions), and the distance fade.
+  Levels hand over with complementary dithers (`distanceFade.ts` fades in too).
+- **Tiles by level:** LOD0 in 125 m tiles, LOD1 250 m, impostors 500 m.
+- **Shadows:** LOD1 casts (alpha tested). The models take no shadows from the sun: LOD1's
+  shadow fell on LOD0's cards inside the same crown and blackened it; normals that point
+  out of the crown shade it instead.
+- **Alpha test:** Babylon 9 tests the final alpha, so the leaf material needs
+  `useAlphaFromDiffuseTexture`; without it the cards' clear parts were drawn black.
+- **Tools:** the tree viewer (`pnpm dev`, `/trees.html?species=oak`, also `&season=autumn`,
+  camera `&alpha=&beta=&radius=`) shows a species' three levels side by side; a test spot
+  for the RC pilot, `?debug=1&pilot=-450,-120`, stands inside a wood west of the runway at
+  Marshfield.
+- **First cost**, from the RC pilot's spot on High: main 70 draw calls and 411k tree
+  triangles (56 and 356k before the oak), radio 57 and 428k (27 and 203k). Most oaks are at
+  LOD1 distance, 240 tris each against some 30 for an old tree. To measure on the devices
+  before the other species; a lighter LOD1 (about 120 tris) or shorter LOD1 rings are the
+  first levers.
+- **Still to do:** the other species; KTX2 atlases (each species is 2.4 MB of PNG); alpha
+  to coverage for the cards when antialiasing is on; blending the three nearest impostor
+  views instead of the nearest (a view change can show as a pop when circling slowly).
+
 - Species groups: oak, maple, birch, red maple (broadleaf); white pine, spruce or cedar
   (conifer); scrub. 3–4 variants each to start; more only if repetition shows.
 - A flight sim is seen from above, so plain vertical billboards would look flat or vanish
