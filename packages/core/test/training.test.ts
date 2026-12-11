@@ -378,3 +378,81 @@ test('speedGuide reports low, ok and high states and emits tooFast warning above
   assert.equal(snap.speedState, 'high');
   assert.equal(snap.warningKey, 'tooFast');
 });
+
+test('path boxes, forgiving rings, lateral trackGuide and weighted 70% grading work together', () => {
+  const lesson: LessonDefinition = {
+    id: 'graded-test',
+    track: 'rcPlane',
+    recommendedView: 'ground',
+    passScore: 70,
+    spawn: { anchor: 'rcStrip' },
+    steps: [
+      {
+        id: 'taxi',
+        promptKey: 'taxi',
+        trackGuide: { softOffset: 2.5, warnOffset: 5, control: 'yaw' },
+        markers: [
+          { kind: 'path', points: [[0, 0, 10], [0, 0, 20], [0, 0, 40]], hitRadius: 4, weight: 30, labelKey: 'boxes' },
+        ],
+        goal: {
+          kind: 'gateSequence',
+          forgiving: true,
+          weight: 40,
+          labelKey: 'rings',
+          gates: [
+            { at: [0, 1, 20], radius: 5 },
+            { at: [0, 1, 40], radius: 5 },
+          ],
+        },
+      },
+      {
+        id: 'stop',
+        promptKey: 'stop',
+        scoreWeight: 30,
+        scoreLabelKey: 'stopBox',
+        goal: { kind: 'zone', zone: { center: [0, 0, 50], shape: 'circle', size: [8, 0, 8] } },
+      },
+    ],
+  };
+
+  const runner = new TrainingRunner(lesson, map, flatGround);
+  runner.start();
+
+  // Drifting right (+3.5 m) triggers gentle steer-left cue; +6 m triggers warn + steerLeft warning.
+  let snap = runner.update(0.1, makeState({ position: [3.5, 0, -35] }), NEUTRAL);
+  assert.deepEqual(snap.steerCue, { control: 'yaw', direction: -1, severity: 'gentle' });
+  snap = runner.update(0.1, makeState({ position: [6.0, 0, -35] }), NEUTRAL);
+  assert.deepEqual(snap.steerCue, { control: 'yaw', direction: -1, severity: 'warn' });
+  assert.equal(snap.warningKey, 'steerLeft');
+
+  // Hit box 0 (midpoint z = -40 + 15 = -25) and pass ring 0 (z = -20) cleanly.
+  runner.update(0.1, makeState({ position: [0, 1, -25] }), NEUTRAL);
+  snap = runner.update(0.1, makeState({ position: [0, 1, -18] }), NEUTRAL);
+  const pathMarker = snap.markers.find((m) => m.kind === 'path');
+  assert.equal(pathMarker?.pointsPassed?.[0], true);
+  // Passed ring stays visible in green ('passed') briefly instead of vanishing immediately.
+  assert.ok(snap.markers.some((m) => m.kind === 'gate' && m.state === 'passed'));
+
+  // Miss ring 1 (z = 0) by rolling wide at x = 10 -> forgiving gate advances without blocking.
+  runner.update(0.1, makeState({ position: [10, 1, -5] }), NEUTRAL);
+  snap = runner.update(0.1, makeState({ position: [10, 1, 2] }), NEUTRAL);
+  assert.equal(snap.phase, 'step_complete');
+
+  // Complete step 1 (stop box at z = 10): 1/2 boxes (15) + 1/2 rings (20) + stopBox (30) = 65% -> NOT passed (< 70%).
+  runner.update(STEP_COMPLETE_PAUSE + 0.1, makeState({ position: [0, 0, 10] }), NEUTRAL);
+  snap = runner.update(0.1, makeState({ position: [0, 0, 10] }), NEUTRAL);
+  assert.equal(snap.phase, 'lesson_complete');
+  assert.equal(snap.grade.score, 65);
+  assert.equal(snap.grade.passed, false);
+
+  // Replay and hit both boxes + both rings + stop box -> 100% -> PASSED!
+  runner.start();
+  runner.update(0.1, makeState({ position: [0, 1, -25] }), NEUTRAL);
+  runner.update(0.1, makeState({ position: [0, 1, -15] }), NEUTRAL);
+  runner.update(0.1, makeState({ position: [0, 1, -10] }), NEUTRAL);
+  runner.update(0.1, makeState({ position: [0, 1, 5] }), NEUTRAL);
+  runner.update(STEP_COMPLETE_PAUSE + 0.1, makeState({ position: [0, 0, 10] }), NEUTRAL);
+  snap = runner.update(0.1, makeState({ position: [0, 0, 10] }), NEUTRAL);
+  assert.equal(snap.grade.score, 100);
+  assert.equal(snap.grade.passed, true);
+});

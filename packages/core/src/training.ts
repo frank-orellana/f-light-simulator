@@ -13,6 +13,10 @@ import type { TutorialTrackId } from './tutorials.ts';
 export const STEP_COMPLETE_PAUSE = 1.1;
 /** Seconds after a crash or fail before automatically resetting to the step checkpoint. */
 export const FAIL_RESET_DELAY = 4;
+/** Default percentage grade (0..100) required to complete a lesson. */
+export const DEFAULT_PASS_SCORE = 70;
+/** Seconds a passed or missed ring stays visible in green/red before hiding. */
+const GATE_FLASH_SECONDS = 1.6;
 
 export type ControlHintName = 'roll' | 'pitch' | 'yaw' | 'throttle' | 'collective' | 'flaps' | 'arm';
 /** Aircraft part to highlight with a 3D world-space arrow on the model itself. */
@@ -96,6 +100,12 @@ export type StepGoal =
       gates: readonly GateSpec[];
       /** If true, passing through backwards does not count (default true). */
       directional?: boolean;
+      /** If true, passing a gate's plane outside its radius marks it missed and moves on instead of blocking. */
+      forgiving?: boolean;
+      /** Score weight awarded proportionally for gates passed cleanly. */
+      weight?: number;
+      /** Score breakdown label key (default 'rings'). */
+      labelKey?: string;
     }
   | {
       kind: 'altitude';
@@ -166,6 +176,12 @@ export interface StepPathMarker {
   kind: 'path';
   /** Anchor-local points [right, agl, forward] (m). */
   points: readonly Vec3[];
+  /** Horizontal hit radius (m, default 4.5) for turning each box green when passed. */
+  hitRadius?: number;
+  /** Optional score weight awarded proportionally for passing through the path boxes. */
+  weight?: number;
+  /** Score breakdown label key (default 'boxes'). */
+  labelKey?: string;
 }
 
 export type StepMarkerSpec = StepPathMarker;
@@ -183,6 +199,40 @@ export interface SpeedGuide {
 
 export type SpeedState = 'low' | 'ok' | 'high';
 
+/** Lateral centerline guide that nudges rudder (ground) or roll (air) when drifting off-track. */
+export interface TrackGuide {
+  /** Anchor-local right offset of the centerline, m (default 0). */
+  centerRight?: number;
+  /** Drift past this (m) shows a gentle steering arrow on the stick (default 2.8). */
+  softOffset?: number;
+  /** Drift past this (m) shows a stronger warning cue (default 5.0). */
+  warnOffset?: number;
+  /** Control that corrects lateral drift (default 'yaw'). */
+  control?: 'yaw' | 'roll';
+}
+
+export interface SteerCue {
+  control: 'yaw' | 'roll';
+  /** -1 steer left, 1 steer right. */
+  direction: -1 | 1;
+  severity: 'gentle' | 'warn';
+}
+
+export interface ScoreItem {
+  labelKey: string;
+  earned: number;
+  possible: number;
+}
+
+export interface LessonGrade {
+  /** Overall percentage score 0..100. */
+  score: number;
+  /** Minimum score required to pass this lesson. */
+  passScore: number;
+  passed: boolean;
+  breakdown: readonly ScoreItem[];
+}
+
 export interface LessonStep {
   id: string;
   /** Locale key under `training.steps.<lessonId>.<stepId>` (or explicit key). */
@@ -196,6 +246,12 @@ export interface LessonStep {
   controlHint?: ControlHint;
   /** Optional tutorial speed guide: highlights when target speed is reached or exceeded. */
   speedGuide?: SpeedGuide;
+  /** Optional lateral centerline guide for rudder/roll steering cues. */
+  trackGuide?: TrackGuide;
+  /** Score weight for completing this step (default 10; gateSequence may override via goal.weight). */
+  scoreWeight?: number;
+  /** Score breakdown label key for this step (e.g. 'controls', 'stopBox', 'landing'). */
+  scoreLabelKey?: string;
   /** Seconds on this step without completing before showing its hint. */
   hintAfter?: number;
   checkpoint?: SpawnPose;
@@ -212,6 +268,8 @@ export interface LessonDefinition {
   recommendedView: 'ground' | 'cockpit';
   /** Optional required assist level (shows a warning if the player switches away). */
   requireAssist?: AssistLevel;
+  /** Minimum percentage score (0..100) to pass this lesson; defaults to DEFAULT_PASS_SCORE (70). */
+  passScore?: number;
   spawn: SpawnPose;
   /** Optional perimeter around the lesson anchor, m. */
   areaRadius?: number;
@@ -230,6 +288,8 @@ export interface TrainingMarker {
   size?: Vec3;
   shape?: 'circle' | 'rect';
   points?: readonly Vec3[];
+  /** Per-segment passed flags for `kind: 'path'` so each box turns green when crossed. */
+  pointsPassed?: readonly boolean[];
   /** 0..1 continuous progress fill (e.g. hover ring, capture halo). */
   progress?: number;
 }
@@ -252,6 +312,8 @@ export interface TrainingSnapshot {
   controlHint: ControlHint | null;
   /** Tutorial speed-band feedback for steps with speedGuide; null otherwise. */
   speedState: SpeedState | null;
+  /** Lateral steering nudge when drifting off the lesson centerline; null when centred. */
+  steerCue: SteerCue | null;
   warningKey: string | null;
   failKey: string | null;
   /** Whole seconds left until automatic checkpoint restart after a fail; 0 when not failed. */
@@ -259,6 +321,8 @@ export interface TrainingSnapshot {
   markers: readonly TrainingMarker[];
   elapsed: number;
   attempts: number;
+  /** Lesson grade and weighted score breakdown (finalised when phase === 'lesson_complete'). */
+  grade: LessonGrade;
   nextTutorialId: string | null;
 }
 
@@ -267,7 +331,7 @@ export type TrainingEvent =
   | { type: 'gate_passed'; gateIndex: number; totalGates: number }
   | { type: 'step_completed'; stepIndex: number; stepId: string }
   | { type: 'step_failed'; stepIndex: number; reasonKey: string }
-  | { type: 'lesson_completed'; tutorialId: string; elapsed: number; attempts: number }
+  | { type: 'lesson_completed'; tutorialId: string; elapsed: number; attempts: number; grade: LessonGrade }
   | { type: 'spawn_requested'; spawn: ResolvedSpawn };
 
 /** Wraps an angle in radians into (-π, π]. */
@@ -345,10 +409,10 @@ function insideZone(
 }
 
 /**
- * Checks whether the segment prev -> curr crosses the gate's plane within radius.
- * Gate normal points along [sin(heading)*cos(pitch), sin(pitch), cos(heading)*cos(pitch)].
+ * Checks whether the segment prev -> curr crosses the gate's plane.
+ * Returns 'passed' if within radius, 'missed' if crossed forward within forgiveRadius, else null.
  */
-function crossedGate(
+function gateCrossResult(
   prev: Vec3,
   curr: Vec3,
   center: Vec3,
@@ -356,7 +420,8 @@ function crossedGate(
   pitch: number,
   radius: number,
   directional: boolean,
-): boolean {
+  forgiving: boolean,
+): 'passed' | 'missed' | null {
   const cp = Math.cos(pitch);
   const nx = Math.sin(heading) * cp;
   const ny = Math.sin(pitch);
@@ -367,7 +432,7 @@ function crossedGate(
 
   const forwardCross = d0 < 0 && d1 >= 0;
   const backwardCross = !directional && d0 > 0 && d1 <= 0;
-  if (!forwardCross && !backwardCross) return false;
+  if (!forwardCross && !backwardCross) return null;
 
   const denom = d0 - d1;
   const t = Math.abs(denom) > 1e-9 ? d0 / denom : 0.5;
@@ -378,13 +443,18 @@ function crossedGate(
   const rx = ix - center[0];
   const ry = iy - center[1];
   const rz = iz - center[2];
-  return rx * rx + ry * ry + rz * rz <= radius * radius;
+  const dist2 = rx * rx + ry * ry + rz * rz;
+  if (dist2 <= radius * radius) return 'passed';
+  if (forgiving && forwardCross && dist2 <= (radius * 5) ** 2) return 'missed';
+  return null;
 }
 
 /** Per-node mutable runtime state for a StepGoal tree (reset on each step start / retry). */
 interface GoalRuntime {
   hold: number;
   gateIndex: number;
+  gateStatus?: ('pending' | 'passed' | 'missed')[];
+  gateFlash?: number[];
   seqIndex: number;
   turnAccum: number;
   lastHeading?: number;
@@ -402,6 +472,10 @@ function createGoalRuntime(goal: StepGoal): GoalRuntime {
     touchedDown: false,
     wasOnGround: true,
   };
+  if (goal.kind === 'gateSequence') {
+    rt.gateStatus = goal.gates.map(() => 'pending');
+    rt.gateFlash = goal.gates.map(() => 0);
+  }
   if (goal.kind === 'all' || goal.kind === 'any') {
     rt.children = goal.goals.map(createGoalRuntime);
   }
@@ -488,25 +562,50 @@ function evaluateGoal(goal: StepGoal, rt: GoalRuntime, ctx: EvalContext, idPrefi
       const total = goal.gates.length;
       if (total === 0) return { done: true, progress: 1 };
       const directional = goal.directional ?? true;
+      const forgiving = goal.forgiving ?? false;
+      const status = rt.gateStatus!;
+      const flash = rt.gateFlash!;
+      for (let i = 0; i < total; i++) {
+        if (flash[i] > 0) flash[i] = Math.max(0, flash[i] - dt);
+      }
       if (rt.gateIndex < total) {
         const g = goal.gates[rt.gateIndex];
         const center = anchorToWorld(anchor, g.at, groundAt);
         const heading = wrapAngle(anchor.heading + (g.headingOffset ?? 0));
         const pitch = g.pitch ?? 0;
-        if (crossedGate(prevPos, pos, center, heading, pitch, g.radius, directional)) {
+        const result = gateCrossResult(prevPos, pos, center, heading, pitch, g.radius, directional, forgiving);
+        if (result === 'passed') {
           const passedIndex = rt.gateIndex;
+          status[passedIndex] = 'passed';
+          flash[passedIndex] = GATE_FLASH_SECONDS;
           rt.gateIndex++;
           ctx.onGatePassed(passedIndex, total);
+        } else if (result === 'missed') {
+          status[rt.gateIndex] = 'missed';
+          flash[rt.gateIndex] = 1.2;
+          rt.gateIndex++;
         }
       }
-      params.gatesDone = rt.gateIndex;
+      const passedCount = status.filter((s) => s === 'passed').length;
+      params.gatesDone = passedCount;
       params.gatesTotal = total;
       for (let i = 0; i < total; i++) {
         const g = goal.gates[i];
         const center = anchorToWorld(anchor, g.at, groundAt);
         const heading = wrapAngle(anchor.heading + (g.headingOffset ?? 0));
-        // Emit active gate, next gate (preview), and passed gates only briefly (skip older passed).
-        if (i < rt.gateIndex) continue;
+        if (i < rt.gateIndex) {
+          if (flash[i] <= 0) continue;
+          markers.push({
+            id: `${idPrefix}-gate-${i}`,
+            kind: 'gate',
+            state: status[i] === 'passed' ? 'passed' : 'warning',
+            position: center,
+            heading,
+            pitch: g.pitch ?? 0,
+            radius: g.radius,
+          });
+          continue;
+        }
         if (i > rt.gateIndex + 1) continue;
         markers.push({
           id: `${idPrefix}-gate-${i}`,
@@ -664,7 +763,10 @@ export class TrainingRunner {
   private phaseTimer = 0;
   private elapsed = 0;
   private attempts = 1;
+  private stepRetries = 0;
   private goalRt!: GoalRuntime;
+  private pathHits: boolean[][] = [];
+  private stepScores: ScoreItem[][] = [];
   private prevPos: Vec3 | undefined;
   private failKey: string | null = null;
   private lastSnapshot!: TrainingSnapshot;
@@ -680,6 +782,7 @@ export class TrainingRunner {
     this.map = map;
     this.groundAt = groundAt;
     this.nextTutorialId = nextTutorialId;
+    this.stepScores = lesson.steps.map(() => []);
     this.enterStep(0, false);
   }
 
@@ -705,6 +808,8 @@ export class TrainingRunner {
   start(): ResolvedSpawn {
     this.elapsed = 0;
     this.attempts = 1;
+    this.stepRetries = 0;
+    this.stepScores = this.lesson.steps.map(() => []);
     this.enterStep(0, false);
     const spawn = this.currentCheckpoint();
     this.emit({ type: 'spawn_requested', spawn });
@@ -714,15 +819,17 @@ export class TrainingRunner {
   /** Resets only the current step back to its checkpoint. */
   restartStep(): ResolvedSpawn {
     this.attempts++;
-    this.enterStep(this.stepIndex, false);
+    this.stepRetries++;
+    this.enterStep(this.stepIndex, false, true);
     const spawn = this.currentCheckpoint();
     this.emit({ type: 'spawn_requested', spawn });
     return spawn;
   }
 
-  /** Advances to the next step (or finishes the lesson if on the last step). */
+  /** Advances to the next step (awards 0 points for the skipped step). */
   skipStep() {
     if (this.phase === 'lesson_complete') return;
+    this.recordStepScore(this.stepIndex, true);
     if (this.stepIndex + 1 < this.lesson.steps.length) {
       this.enterStep(this.stepIndex + 1, true);
     } else {
@@ -755,15 +862,18 @@ export class TrainingRunner {
     return out;
   }
 
-  private enterStep(index: number, allowTeleport: boolean) {
+  private enterStep(index: number, allowTeleport: boolean, keepRetries = false) {
     this.stepIndex = index;
     this.phase = 'running';
     this.stepTime = 0;
     this.phaseTimer = 0;
     this.failKey = null;
     this.prevPos = undefined;
+    if (!keepRetries) this.stepRetries = 0;
     const step = this.lesson.steps[index];
     this.goalRt = createGoalRuntime(step.goal);
+    this.pathHits = (step.markers ?? []).map((m) =>
+      m.kind === 'path' ? Array.from({ length: Math.max(0, m.points.length - 1) }, () => false) : []);
     this.emit({ type: 'step_started', stepIndex: index, stepId: step.id });
     if (allowTeleport && step.teleportOnEnter && step.checkpoint) {
       this.emit({ type: 'spawn_requested', spawn: this.currentCheckpoint() });
@@ -771,15 +881,99 @@ export class TrainingRunner {
     this.lastSnapshot = this.buildSnapshot(0, [], {}, null);
   }
 
+  private recordStepScore(index: number, skipped: boolean) {
+    const step = this.lesson.steps[index];
+    const items: ScoreItem[] = [];
+    // Gentle retry penalty: -15% per extra retry on this step, floored at 50% when completed.
+    const retryFactor = skipped ? 0 : Math.max(0.5, 1 - 0.15 * this.stepRetries);
+
+    // Path boxes (e.g. strip markers): scored proportionally to boxes hit.
+    if (step.markers) {
+      for (let i = 0; i < step.markers.length; i++) {
+        const m = step.markers[i];
+        if (m.kind === 'path' && m.weight && m.weight > 0) {
+          const hits = this.pathHits[i] ?? [];
+          const total = Math.max(1, hits.length);
+          const count = skipped ? 0 : hits.filter(Boolean).length;
+          items.push({
+            labelKey: m.labelKey ?? 'boxes',
+            earned: m.weight * (count / total) * retryFactor,
+            possible: m.weight,
+          });
+        }
+      }
+    }
+
+    // Main step goal: gateSequence scores proportionally to gates passed cleanly; other steps award full weight.
+    if (step.goal.kind === 'gateSequence') {
+      const possible = step.goal.weight ?? step.scoreWeight ?? 10;
+      const total = Math.max(1, step.goal.gates.length);
+      const passed = skipped ? 0 : (this.goalRt.gateStatus ?? []).filter((s) => s === 'passed').length;
+      items.push({
+        labelKey: step.goal.labelKey ?? step.scoreLabelKey ?? 'rings',
+        earned: possible * (passed / total) * retryFactor,
+        possible,
+      });
+    } else {
+      const possible = step.scoreWeight ?? 10;
+      items.push({
+        labelKey: step.scoreLabelKey ?? 'step',
+        earned: skipped ? 0 : possible * retryFactor,
+        possible,
+      });
+    }
+    this.stepScores[index] = items;
+  }
+
+  private computeGrade(): LessonGrade {
+    const passScore = this.lesson.passScore ?? DEFAULT_PASS_SCORE;
+    const grouped = new Map<string, { earned: number; possible: number }>();
+    const add = (labelKey: string, earned: number, possible: number) => {
+      const cur = grouped.get(labelKey);
+      if (cur) { cur.earned += earned; cur.possible += possible; }
+      else grouped.set(labelKey, { earned, possible });
+    };
+    for (let i = 0; i < this.lesson.steps.length; i++) {
+      const recorded = this.stepScores[i];
+      if (recorded.length > 0) {
+        for (const item of recorded) add(item.labelKey, item.earned, item.possible);
+      } else {
+        // Upcoming or in-progress step: include its possible weight so live percentage stays grounded.
+        const step = this.lesson.steps[i];
+        if (step.markers) {
+          for (const m of step.markers) {
+            if (m.kind === 'path' && m.weight && m.weight > 0) add(m.labelKey ?? 'boxes', 0, m.weight);
+          }
+        }
+        if (step.goal.kind === 'gateSequence') {
+          add(step.goal.labelKey ?? step.scoreLabelKey ?? 'rings', 0, step.goal.weight ?? step.scoreWeight ?? 10);
+        } else {
+          add(step.scoreLabelKey ?? 'step', 0, step.scoreWeight ?? 10);
+        }
+      }
+    }
+    let totalEarned = 0, totalPossible = 0;
+    const breakdown: ScoreItem[] = [];
+    for (const [labelKey, { earned, possible }] of grouped) {
+      totalEarned += earned;
+      totalPossible += possible;
+      breakdown.push({ labelKey, earned: Math.round(earned), possible: Math.round(possible) });
+    }
+    const score = totalPossible > 0 ? Math.round((100 * totalEarned) / totalPossible) : 100;
+    return { score, passScore, passed: score >= passScore, breakdown };
+  }
+
   private completeLesson() {
     this.phase = 'lesson_complete';
     this.phaseTimer = 0;
     this.failKey = null;
+    const grade = this.computeGrade();
     this.emit({
       type: 'lesson_completed',
       tutorialId: this.lesson.id,
       elapsed: this.elapsed,
       attempts: this.attempts,
+      grade,
     });
     this.lastSnapshot = this.buildSnapshot(1, [], {}, null);
   }
@@ -867,19 +1061,31 @@ export class TrainingRunner {
       }
     }
 
-    // Build explicit static step markers + evaluate active goal (which emits gate/zone/hover markers).
+    // Build explicit static step markers (updating per-box path hits) + evaluate active goal.
     const markers: TrainingMarker[] = [];
     if (step.markers) {
       for (let i = 0; i < step.markers.length; i++) {
         const m = step.markers[i];
         if (m.kind === 'path') {
           const pts = m.points.map((p) => anchorToWorld(anchor, p, this.groundAt));
+          const hits = this.pathHits[i] ?? [];
+          const radius = m.hitRadius ?? 4.5;
+          for (let k = 0; k < pts.length - 1; k++) {
+            if (hits[k]) continue;
+            const mx = (pts[k][0] + pts[k + 1][0]) * 0.5;
+            const my = (pts[k][1] + pts[k + 1][1]) * 0.5;
+            const mz = (pts[k][2] + pts[k + 1][2]) * 0.5;
+            const horiz = Math.hypot(state.position[0] - mx, state.position[2] - mz);
+            const vert = Math.abs(state.position[1] - my);
+            if (horiz <= radius && vert <= radius + 3) hits[k] = true;
+          }
           markers.push({
             id: `${step.id}-path-${i}`,
             kind: 'path',
             state: 'active',
             position: pts[0] ?? anchor.position,
             points: pts,
+            pointsPassed: [...hits],
           });
         }
       }
@@ -910,6 +1116,27 @@ export class TrainingRunner {
       speedState = v > warnAt ? 'high' : v >= sg.min ? 'ok' : 'low';
     }
 
+    // Tutorial-only lateral steering guide (nudge rudder/roll back toward strip centerline).
+    let steerCue: SteerCue | null = null;
+    if (step.trackGuide) {
+      const tg = step.trackGuide;
+      const dx = state.position[0] - anchor.position[0];
+      const dz = state.position[2] - anchor.position[2];
+      const cos = Math.cos(anchor.heading);
+      const sin = Math.sin(anchor.heading);
+      const localRight = dx * cos - dz * sin;
+      const drift = localRight - (tg.centerRight ?? 0);
+      const soft = tg.softOffset ?? 2.8;
+      const warn = tg.warnOffset ?? 5.0;
+      if (Math.abs(drift) > soft) {
+        steerCue = {
+          control: tg.control ?? 'yaw',
+          direction: drift > 0 ? -1 : 1,
+          severity: Math.abs(drift) > warn ? 'warn' : 'gentle',
+        };
+      }
+    }
+
     // Optional soft warning (non-fatal coaching cue).
     let warningKey: string | null = null;
     if (this.lesson.requireAssist && assist && assist !== this.lesson.requireAssist) {
@@ -924,9 +1151,12 @@ export class TrainingRunner {
       warningKey = 'stall';
     } else if (speedState === 'high') {
       warningKey = 'tooFast';
+    } else if (steerCue?.severity === 'warn') {
+      warningKey = steerCue.direction < 0 ? 'steerLeft' : 'steerRight';
     }
 
     if (evalRes.done) {
+      this.recordStepScore(this.stepIndex, false);
       this.emit({ type: 'step_completed', stepIndex: this.stepIndex, stepId: step.id });
       if (this.stepIndex + 1 >= this.lesson.steps.length) {
         this.completeLesson();
@@ -934,11 +1164,11 @@ export class TrainingRunner {
       }
       this.phase = 'step_complete';
       this.phaseTimer = STEP_COMPLETE_PAUSE;
-      this.lastSnapshot = this.buildSnapshot(1, markers, params, warningKey, speedState);
+      this.lastSnapshot = this.buildSnapshot(1, markers, params, warningKey, speedState, null);
       return this.lastSnapshot;
     }
 
-    this.lastSnapshot = this.buildSnapshot(evalRes.progress, markers, params, warningKey, speedState);
+    this.lastSnapshot = this.buildSnapshot(evalRes.progress, markers, params, warningKey, speedState, steerCue);
     return this.lastSnapshot;
   }
 
@@ -948,6 +1178,7 @@ export class TrainingRunner {
     promptParams: Record<string, number | string>,
     warningKey: string | null,
     speedState: SpeedState | null = null,
+    steerCue: SteerCue | null = null,
   ): TrainingSnapshot {
     const step = this.currentStep;
     const showHint = this.phase === 'running' && step.hintAfter !== undefined && this.stepTime >= step.hintAfter;
@@ -966,12 +1197,14 @@ export class TrainingRunner {
       partCallout: this.phase === 'running' ? (step.callout ?? null) : null,
       controlHint: step.controlHint ?? null,
       speedState: this.phase === 'running' ? speedState : null,
+      steerCue: this.phase === 'running' ? steerCue : null,
       warningKey,
       failKey: this.failKey,
       failResetIn: this.phase === 'failed' ? Math.max(1, Math.ceil(this.phaseTimer)) : 0,
       markers,
       elapsed: this.elapsed,
       attempts: this.attempts,
+      grade: this.computeGrade(),
       nextTutorialId: this.nextTutorialId,
     };
   }
