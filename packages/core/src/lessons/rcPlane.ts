@@ -209,16 +209,18 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         promptKey: 'rcPlaneTurns.completeOval',
         controlHint: { control: 'roll', direction: -1 },
         hintAfter: 20,
-        checkpoint: { anchor: 'rcStrip', offset: [0, 30, 0], speed: 14 },
+        checkpoint: { anchor: 'rcStrip', offset: [-65, 30, -35], headingOffset: Math.PI * 0.75, speed: 14 },
         goal: {
           kind: 'pursuit',
+          // Starts right ahead of fly-back's final gate [-65, 30, -35] (heading +135°) so the orb is immediately in view.
           waypoints: [
-            [0, 30, 30],
-            [-15, 32, 95],
-            [-65, 32, 105],
-            [-95, 30, 40],
-            [-70, 30, -35],
-            [-20, 30, -45],
+            [-40, 30, -52],
+            [-6, 30, -24],
+            [0, 30, 42],
+            [-20, 32, 102],
+            [-75, 32, 95],
+            [-92, 30, 32],
+            [-70, 30, -32],
           ],
           baseSpeed: 13,
           minSpeed: 10,
@@ -235,19 +237,19 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
     id: 'rc-plane-landing',
     track: 'rcPlane',
     recommendedView: 'ground',
-    spawn: { anchor: 'rcStrip', offset: [0, 22, -110], speed: 13 },
+    spawn: { anchor: 'rcStrip', offset: [0, 34, -185], speed: 13 },
     steps: [
       {
         id: 'approach-gates',
         promptKey: 'rcPlaneLanding.approachGates',
         controlHint: { control: 'throttle', direction: -1 },
         speedGuide: { min: 9, max: 14, warnAbove: 17, speedKind: 'air' },
-        hintAfter: 18,
-        checkpoint: { anchor: 'rcStrip', offset: [0, 22, -110], speed: 13 },
+        hintAfter: 22,
+        checkpoint: { anchor: 'rcStrip', offset: [0, 34, -185], speed: 13 },
         markers: [
           {
             kind: 'path',
-            points: [[0, 16, -85], [0, 12, -60], [0, 8, -35], [0, 4, -10]],
+            points: [[0, 28, -155], [0, 22, -120], [0, 15, -80], [0, 9.5, -45], [0, 5.5, -18]],
             hitRadius: 7,
             weight: 20,
             labelKey: 'boxes',
@@ -259,8 +261,8 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
           weight: 35,
           labelKey: 'rings',
           gates: [
-            { at: [0, 14, -65], radius: 11 },
-            { at: [0, 6, -20], radius: 10 },
+            { at: [0, 21, -115], radius: 12 },
+            { at: [0, 8, -35], radius: 10 },
           ],
         },
       },
@@ -273,7 +275,8 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         scoreLabelKey: 'stopBox',
         hintAfter: 18,
         checkpoint: { anchor: 'rcStrip', offset: [0, 10, -45], speed: 12 },
-        guidePath: [[0, 8, -40], [0, 2.2, 0], [0, 0.35, 35], [0, 0.2, 80]],
+        // Continues monotonically past gate 2 (-35) down onto the strip with no backward bend.
+        guidePath: [[0, 3.2, -5], [0, 0.5, 30], [0, 0.2, 80]],
         goal: {
           kind: 'landing',
           zone: LANDING_STRIP_ZONE,

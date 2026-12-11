@@ -72,3 +72,32 @@ test('playable tracks are linked sequentially and coming-soon lessons are skippe
     }
   }
 });
+
+test('rc-plane-landing has a smooth monotonic approach guide and rc-plane-turns orb starts ahead of the previous gate', () => {
+  const landing = findLesson('rc-plane-landing')!;
+  const runner = new TrainingRunner(landing, TOWN_AIRFIELD, () => 0);
+  runner.start();
+  const guide = runner.snapshot().markers.find((m) => m.kind === 'guide');
+  assert.ok(guide?.points && guide.points.length >= 15);
+  for (let i = 1; i < guide.points.length; i++) {
+    assert.ok(
+      guide.points[i][2] > guide.points[i - 1][2],
+      `rc-plane-landing guide must progress monotonically forward (index ${i}: ${guide.points[i - 1][2]} -> ${guide.points[i][2]})`,
+    );
+  }
+  assert.ok(guide.points[guide.points.length - 1][2] - guide.points[0][2] >= 240, 'landing approach should have ample length');
+
+  // Verify rc-plane-turns pursuit orb spawns directly in front of fly-back's final gate.
+  const turns = findLesson('rc-plane-turns')!;
+  const flyBack = turns.steps[1].goal;
+  const oval = turns.steps[2].goal;
+  assert.equal(flyBack.kind, 'gateSequence');
+  assert.equal(oval.kind, 'pursuit');
+  const lastGate = flyBack.gates[flyBack.gates.length - 1];
+  const h = lastGate.headingOffset ?? 0;
+  const dx = oval.waypoints[0][0] - lastGate.at[0];
+  const dz = oval.waypoints[0][2] - lastGate.at[2];
+  const forwardDot = dx * Math.sin(h) + dz * Math.cos(h);
+  const dist = Math.hypot(dx, dz);
+  assert.ok(forwardDot > 15 && dist < 50, `orb should start ahead of last gate (forwardDot=${forwardDot.toFixed(1)}, dist=${dist.toFixed(1)})`);
+});

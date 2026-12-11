@@ -99,15 +99,17 @@ export const FPV_DRONE_LESSONS: readonly LessonDefinition[] = [
         promptKey: 'fpvForward.orbChase',
         controlHint: { control: 'roll', direction: -1 },
         hintAfter: 20,
-        checkpoint: { anchor: 'rcPad', offset: [0, 5, 10], speed: 4 },
+        checkpoint: { anchor: 'rcPad', offset: [0, 4.5, 115], speed: 4 },
         goal: {
           kind: 'pursuit',
+          // Starts right ahead of slalom's final gate [0, 4, 115] so the orb is immediately in view.
           waypoints: [
-            [0, 5, 25],
-            [18, 6, 65],
-            [0, 6, 100],
+            [0, 5, 130],
+            [-18, 6, 110],
             [-22, 6, 65],
-            [-16, 5, 20],
+            [-12, 5, 25],
+            [14, 6, 45],
+            [18, 6, 95],
           ],
           baseSpeed: 6,
           minSpeed: 4,
