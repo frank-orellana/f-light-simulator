@@ -29,7 +29,7 @@ import { buildCabin, type Cabin } from './cabin';
 import { moveParts, PROP_DISC, type MovingModel } from './movingParts';
 import { buildHeli, type HeliModel } from './heli';
 import { createTrainingVisuals } from './training';
-import { debug, debugPilot, debugTreeLab, errorLog } from '../platform/debug';
+import { debug, debugPilot } from '../platform/debug';
 
 export { VIEWS, nextView, type View } from './cameras';
 
@@ -170,23 +170,10 @@ export function startRenderer(
 
   // The field is rebuilt when the scenery detail changes, and recoloured with the season.
   let field: Field | undefined, fieldMap: FieldMap | undefined, scenery: SceneryDetail, season: Season;
-  // The tree lab (developers: ?debug=1&treelab=1), rebuilt with the field.
-  let treeLab: { casters: AbstractMesh[]; dispose(): void } | undefined, labs = 0;
   function setMap(map: FieldMap) {
     field?.dispose();
     ({ scenery, season } = getGraphics());
     field = buildField(scene, map, paint, scenery, season);
-    if (debugTreeLab) {
-      treeLab?.dispose();
-      treeLab = undefined;
-      const lab = ++labs;
-      void import('./treeLab').then(({ createTreeLab }) =>
-        createTreeLab(scene, map, sun.sun, season, debugTreeLab === '1' ? undefined : debugTreeLab)).then((made) => {
-        if (lab !== labs || stopped) return made.dispose();
-        treeLab = made;
-        shadowCasters = undefined; // the lab's trees cast too
-      }).catch((e) => errorLog('tree lab', e));
-    }
     fieldMap = map;
     world.setMap(map);
     sun.place(map, season);
@@ -427,7 +414,7 @@ export function startRenderer(
     plane.rotationQuaternion!.set(...orientation);
     if (fieldMap) boundary.update(getPerimeter(), plane.position);
 
-    shadowCasters ??= [...plane.getChildMeshes().filter(castsShadow), ...treeLab?.casters ?? []];
+    shadowCasters ??= plane.getChildMeshes().filter(castsShadow);
     sun.update(graphics.shadows, shadowCasters, field?.casters ?? NO_MESHES, field?.trees ?? NO_MESHES, plane.position);
     main.update(getView(), dt, graphics.fov);
     const eye = main.camera.globalPosition;
@@ -495,7 +482,6 @@ export function startRenderer(
       window.removeEventListener('resize', resize);
       stopped = true;
       treeStats?.dispose();
-      treeLab?.dispose();
       training.dispose();
       engine.dispose();
     },
