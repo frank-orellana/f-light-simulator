@@ -42,6 +42,12 @@ const saved = props.saved?.mapping;
 /** Every control is optional: an empty mapping is a controller with no setup yet. */
 const mapping = ref<Mapping>(saved ? remapMode(copyMapping(saved), calibratedMode.value, mode.value) : {});
 const dirty = ref(false);
+/** Stick controls this controller does not have: not counted as not set. */
+const none = ref<ControlName[]>([...(props.saved?.none ?? [])]);
+function setNone(name: ControlName, has: boolean) {
+  none.value = has ? none.value.filter((n) => n !== name) : [...none.value, name];
+  dirty.value = true;
+}
 /** A controller with no setup yet starts in the guided calibration; Exit leads to the setup. */
 const guided = ref(!saved);
 const tab = ref<'controls' | 'setup' | 'raw'>('controls');
@@ -69,6 +75,7 @@ const usbIds = computed(() => {
  *  keep their old assignment. Saved at once (Save and fly). */
 function guidedDone(m: Mapping, newType: ControllerType, newMode: StickMode) {
   mapping.value = withDeadZones({ ...auxOf(mapping.value), ...m }, newType);
+  none.value = CONTROL_NAMES.filter((n) => !m[n]); // skipped: keys or touch cover them
   type.value = newType;
   if (newMode !== mode.value) { keepMapping = true; mode.value = newMode; }
   calibratedMode.value = newMode; // calibrated as the pilot flies now
@@ -86,7 +93,7 @@ const chips = computed(() => AUX_NAMES.filter((n) => mapping.value[n])
   .map((n) => ({ name: n, label: t.auxControls[n], value: auxValue(n, live.value.aux?.[n]) })));
 /** Nothing bound: a banner offers the guided calibration. */
 const empty = computed(() => !CONTROL_NAMES.some((n) => mapping.value[n]) && !chips.value.length);
-const unset = computed(() => CONTROL_NAMES.filter((n) => !mapping.value[n]).length);
+const unset = computed(() => CONTROL_NAMES.filter((n) => !mapping.value[n] && !none.value.includes(n)).length);
 const status = computed(() => {
   if (!empty.value && unset.value) return t.setupScreen.unset(unset.value);
   return dirty.value ? t.setupScreen.unsaved : '';
@@ -98,6 +105,7 @@ function copyFrom() {
   const other = props.others.find((o) => o.key === copyKey.value)?.profile;
   if (!other?.mapping) return;
   mapping.value = remapMode(copyMapping(other.mapping), other.mode ?? DEFAULT_STICK_MODE, mode.value);
+  none.value = [...(other.none ?? [])];
   calibratedMode.value = mode.value;
   type.value = other.type;
   copyKey.value = '';
@@ -107,6 +115,7 @@ function copyFrom() {
 /** Clears every control, to assign them again one by one or by the guided calibration. */
 function startAgain() {
   mapping.value = {};
+  none.value = [];
   dirty.value = true;
   tab.value = 'controls';
 }
@@ -125,8 +134,10 @@ function setDead(name: ControlName, dead: number) {
   dirty.value = true;
 }
 function bindStick(name: ControlName, b: Binding | undefined) {
-  if (b) mapping.value[name] = withDeadZones({ [name]: b }, type.value)[name];
-  else delete mapping.value[name];
+  if (b) {
+    mapping.value[name] = withDeadZones({ [name]: b }, type.value)[name];
+    none.value = none.value.filter((n) => n !== name);
+  } else delete mapping.value[name];
   dirty.value = true;
 }
 function bindAux(name: AuxName, b: Binding | undefined) {
@@ -142,6 +153,7 @@ function draft(): ControllerProfile {
     name: name.value.trim() || undefined,
     mapping: Object.keys(m).length ? copyMapping(m) : undefined,
     mode: calibratedMode.value,
+    none: none.value.length ? [...none.value] : undefined,
   };
 }
 function save() {
@@ -164,6 +176,7 @@ async function importFile(e: Event) {
   fileError.value = imported?.mapping ? '' : t.importInvalid;
   if (!imported?.mapping) return;
   mapping.value = remapMode(copyMapping(imported.mapping), imported.mode ?? DEFAULT_STICK_MODE, mode.value);
+  none.value = [...(imported.none ?? [])];
   calibratedMode.value = mode.value;
   type.value = imported.type;
   dirty.value = true;
@@ -213,7 +226,10 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
                 <button class="accent" @click="guided = true">{{ t.setupScreen.startGuided }}</button>
               </div>
               <div class="list">
-                <LiveControls :mapping="mapping" :axes="axes" :type="type" @invert="invert" @dead="setDead" @bind="bindStick" />
+                <LiveControls
+                  :mapping="mapping" :axes="axes" :type="type" :none="none"
+                  @invert="invert" @dead="setDead" @bind="bindStick" @none="setNone"
+                />
                 <AuxControls :mapping="mapping" :axes="axes" :type="type" @bind="bindAux" />
               </div>
             </template>

@@ -18,3 +18,4 @@
 .dead { flex: 1 1 200px; }
 .dead input { flex: 1; min-width: 0; margin: 0; }
 .light { background: #eef3f7 !important; color: #0d141c !important; }
+.lnk { min-height: 28px !important; padding: 0 4px !important; background: transparent !important; border: none !important; color: #a9bac9 !important; text-decoration: underline; font-size: 13px; }

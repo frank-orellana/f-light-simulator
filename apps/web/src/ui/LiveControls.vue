@@ -13,12 +13,16 @@ import { useStickAssign } from './useStickAssign';
 import ControlHelp from './ControlHelp.vue';
 import ControlDemo from './ControlDemo.vue';
 
-const props = defineProps<{ mapping: Mapping; axes: number; type: ControllerType }>();
+/** none: the stick controls this controller does not have. */
+const props = defineProps<{ mapping: Mapping; axes: number; type: ControllerType; none: ControlName[] }>();
 /** dead: the new dead zone, a share of travel each side of rest. bind: a new binding, or
- *  undefined to clear it. */
+ *  undefined to clear it. none: the controller has (has: true) or lacks the control. */
 const emit = defineEmits<{
   invert: [name: ControlName]; dead: [name: ControlName, dead: number]; bind: [name: ControlName, binding: Binding | undefined];
+  none: [name: ControlName, has: boolean];
 }>();
+/** What an unbound control's row says: not on this controller, or not set yet. */
+const unboundText = (name: ControlName) => (props.none.includes(name) ? t.notOnController : t.setupScreen.notSet);
 
 const values = computed(() => readControls(raw.value, props.mapping));
 /** A stick that rests a little off centre (worn or loose) reads as centre within its dead zone. */
@@ -74,7 +78,7 @@ function clear(name: ControlName) {
       <div>
         <b>{{ t.controls[name] }}</b>
         <span v-if="mapping[name]" class="value">{{ values[name].toFixed(2) }}</span>
-        <div class="muted">{{ mapping[name] ? inputLabel(mapping[name]!, axes) : t.notOnController }}</div>
+        <div class="muted">{{ mapping[name] ? inputLabel(mapping[name]!, axes) : unboundText(name) }}</div>
       </div>
     </div>
     <div class="acts">
@@ -85,6 +89,11 @@ function clear(name: ControlName) {
       </button>
     </div>
     <div v-if="mapping[name]" class="bar"><span :style="bar(name)" /></div>
+    <div v-else-if="assigning !== name" class="extra">
+      <button class="lnk" @click="emit('none', name, none.includes(name))">
+        {{ none.includes(name) ? t.setupScreen.doesHave : t.setupScreen.hasNo(t.guided.sticks[name]) }}
+      </button>
+    </div>
     <div v-if="assigning === name" class="found" role="status">
       <span>{{ prompt }}</span>
       <template v-if="found">
