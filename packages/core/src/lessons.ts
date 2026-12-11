@@ -1,12 +1,18 @@
 // Lesson step definitions indexed by TutorialSpec.id (data/tutorials.json).
-// Tracks are added incrementally per docs/TRAINING.md; lessons without step definitions
-// yet fall back cleanly until authored.
+import { FPV_DRONE_LESSONS } from './lessons/fpvDrone.ts';
+import { RC_HELI_LESSONS } from './lessons/rcHeli.ts';
 import { RC_PLANE_LESSONS } from './lessons/rcPlane.ts';
+import { REAL_HELI_LESSONS } from './lessons/realHeli.ts';
+import { REAL_PLANE_LESSONS } from './lessons/realPlane.ts';
 import type { LessonDefinition } from './training.ts';
 import { tutorialsIn } from './tutorials.ts';
 
 export const LESSONS: readonly LessonDefinition[] = [
   ...RC_PLANE_LESSONS,
+  ...REAL_PLANE_LESSONS,
+  ...RC_HELI_LESSONS,
+  ...REAL_HELI_LESSONS,
+  ...FPV_DRONE_LESSONS,
 ];
 
 export const findLesson = (id: string | undefined): LessonDefinition | undefined =>

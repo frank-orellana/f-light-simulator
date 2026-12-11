@@ -1,45 +1,73 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CADET } from '../src/aircraft.ts';
-import { ComponentAirplane } from '../src/airplane.ts';
+import { createFlightModel, findAircraft } from '../src/aircraft.ts';
 import { LESSONS, findLesson, nextLessonInTrack } from '../src/lessons.ts';
 import { FlightSession } from '../src/session.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
-import { TrainingRunner } from '../src/training.ts';
-import { findTutorial, tutorialsIn } from '../src/tutorials.ts';
+import { TrainingRunner, resolveSpawnPose } from '../src/training.ts';
+import {
+  TUTORIALS,
+  TUTORIAL_TRACK_IDS,
+  defaultTutorialAircraft,
+  findTutorial,
+  tutorialsIn,
+} from '../src/tutorials.ts';
 
-test('every authored lesson matches a valid TutorialSpec, has steps, and spawns cleanly on TOWN_AIRFIELD', () => {
-  assert.ok(LESSONS.length >= 4);
-  for (const lesson of LESSONS) {
-    const spec = findTutorial(lesson.id);
-    assert.ok(spec, `lesson ${lesson.id} must exist in data/tutorials.json`);
+test('every tutorial in data/tutorials.json has an authored lesson with valid spawns and 100-point grading', () => {
+  assert.equal(LESSONS.length, TUTORIALS.length);
+  for (const spec of TUTORIALS) {
+    const lesson = findLesson(spec.id);
+    assert.ok(lesson, `missing authored lesson for ${spec.id}`);
     assert.equal(lesson.track, spec.track);
     assert.ok(lesson.steps.length > 0, `lesson ${lesson.id} must have at least one step`);
 
-    const model = new ComponentAirplane(CADET);
+    const aircraftId = defaultTutorialAircraft(spec);
+    assert.ok(aircraftId, `lesson ${lesson.id} must have a default aircraft`);
+    const aircraft = findAircraft(aircraftId);
+    assert.ok(aircraft?.flight, `lesson ${lesson.id} default aircraft must have a flight model`);
+
+    const model = createFlightModel(aircraft.flight);
     const session = new FlightSession(TOWN_AIRFIELD, model);
+    const groundAt = (x: number, z: number) => session.sim.world.heightAt(x, z);
     const runner = new TrainingRunner(
       lesson,
       TOWN_AIRFIELD,
-      (x, z) => session.sim.world.heightAt(x, z),
+      groundAt,
       nextLessonInTrack(lesson.id),
     );
+
     const spawn = runner.start();
     session.resetTo(spawn.at, spawn.heading, spawn.options);
-    assert.equal(model.state.crashed, false);
+    assert.equal(model.state.crashed, false, `${lesson.id} crashed on initial spawn`);
     if (lesson.spawn.offset && lesson.spawn.offset[1] > 0) {
-      assert.equal(model.state.onGround, false);
+      assert.equal(model.state.onGround, false, `${lesson.id} airborne spawn should not be on ground`);
     } else {
-      assert.equal(model.state.onGround, true);
+      assert.equal(model.state.onGround, true, `${lesson.id} ground spawn should be on ground`);
     }
+
+    // Verify every step checkpoint spawns cleanly without crashing and sums to 100 possible points.
+    for (const step of lesson.steps) {
+      if (step.checkpoint) {
+        const cp = resolveSpawnPose(TOWN_AIRFIELD, step.checkpoint, groundAt);
+        session.resetTo(cp.at, cp.heading, cp.options);
+        assert.equal(model.state.crashed, false, `${lesson.id}/${step.id} checkpoint crashed`);
+      }
+      runner.skipStep();
+    }
+    const grade = runner.snapshot().grade;
+    assert.ok(grade, `${lesson.id} should produce a grade on completion`);
+    const totalPossible = grade.breakdown.reduce((sum, item) => sum + item.possible, 0);
+    assert.equal(totalPossible, 100, `${lesson.id} score weights should sum to 100 (got ${totalPossible})`);
   }
 });
 
-test('all 4 RC plane lessons are authored and linked sequentially', () => {
-  const rcIds = tutorialsIn('rcPlane').map((t) => t.id);
-  for (const id of rcIds) assert.ok(findLesson(id), `missing lesson for ${id}`);
-  assert.equal(nextLessonInTrack('rc-plane-controls'), 'rc-plane-takeoff');
-  assert.equal(nextLessonInTrack('rc-plane-takeoff'), 'rc-plane-turns');
-  assert.equal(nextLessonInTrack('rc-plane-turns'), 'rc-plane-landing');
-  assert.equal(nextLessonInTrack('rc-plane-landing'), null);
+test('all five tracks are linked sequentially with nextLessonInTrack', () => {
+  for (const track of TUTORIAL_TRACK_IDS) {
+    const ids = tutorialsIn(track).map((t) => t.id);
+    assert.ok(ids.length >= 3, `track ${track} should have lessons`);
+    for (let i = 0; i < ids.length; i++) {
+      assert.equal(findTutorial(ids[i])?.track, track);
+      assert.equal(nextLessonInTrack(ids[i]), ids[i + 1] ?? null);
+    }
+  }
 });
