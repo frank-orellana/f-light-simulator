@@ -1,7 +1,7 @@
 // Builds the tree models with Blender (trees.py): levels of detail, their atlas and the
 // impostor views. See docs/TREES.md, Step 3.
 //
-//   node tools/models/trees.ts [species | lab] [--previews <dir>]
+//   node tools/models/trees.ts [species] [--previews <dir>]
 //
 // Writes apps/web/public/trees/<species>.glb, .json and its PNGs. Set BLENDER to Blender's
 // executable if it is not on the PATH or in its default Windows folder.
@@ -30,21 +30,6 @@ function blender() {
 
 const out = join(root, 'apps/web/public/trees');
 mkdirSync(out, { recursive: true });
-if (asked.includes('lab')) {
-  // The tree lab (treeLab.py): one tree by several techniques, using the oak's atlas.
-  const run = spawnSync(blender(), [
-    '--background', '--factory-startup', '--python', join(root, 'tools/models/treeLab.py'), '--',
-    join(out, 'lab'), join(out, 'oak-atlas.png'), ...(previews ? [previews] : []),
-  ], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  const log = `${run.stdout}${run.stderr}`;
-  const line = log.split('\n').find((l) => l.startsWith('TREELAB'));
-  if (run.status !== 0 || !line) {
-    console.error(log);
-    process.exit(1);
-  }
-  console.log(line);
-  process.exit(0);
-}
 for (const species of SPECIES) {
   if (asked.length && !asked.includes(species)) continue;
   const run = spawnSync(blender(), [
