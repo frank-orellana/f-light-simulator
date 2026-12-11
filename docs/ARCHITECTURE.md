@@ -8,7 +8,7 @@
 | `apps/web/src/i18n` | locales, via simple-i18n-ts | |
 | `apps/web/src/ui` + `App.vue` | Vue components and wiring; shows state, sends input, no game rules | all of the above |
 | `apps/server` | API (Hono on Cloudflare Workers, D1) | core |
-| `tools` | build-time generators, run by hand: `pnpm models` (aircraft GLBs, Blender: `airplane.py`, `quad.py`), maps' photos, terrain, buildings, trees and water, and the world's terrain tiles, are built by the sibling repo f-light-geodata (`pnpm build-place <ICAO>`, `pnpm world-terrain`; see TERRAIN.md) | core |
+| `tools` | build-time generators, run by hand: `pnpm models` (aircraft GLBs, Blender: `airplane.py`, `quad.py`), `pnpm trees` (tree models and impostors, Blender: `trees.py`; TREES.md); `brand/` checks the build for forbidden brand terms; maps' photos, terrain, buildings, trees and water, and the world's terrain tiles, are built by the sibling repo f-light-geodata (`pnpm build-place <ICAO>`, `pnpm world-terrain`; see TERRAIN.md) | core |
 
 `@f-light/core` is source-only: `import { x } from '@f-light/core/input'` resolves to
 `packages/core/src/input.ts`; Vite and wrangler bundle it.

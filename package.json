@@ -1,6 +1,7 @@
 {
   "name": "f-light-simulator",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "bootstrap": "node scripts/bootstrap.mjs",
