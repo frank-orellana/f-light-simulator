@@ -193,6 +193,8 @@ test('guesses controller type and vendor', () => {
   assert.equal(pad('Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)', 'standard').vendor, 'Sony');
   assert.equal(pad('T.16000M (Vendor: 044f Product: b10a)').type, 'flightstick');
   assert.equal(pad('Saitek Pro Flight Rudder Pedals (Vendor: 06a3 Product: 0763)').type, 'yoke');
+  assert.equal(pad('G920 Driving Force Racing Wheel (Vendor: 046d Product: c262)').type, 'wheel');
+  assert.equal(pad('Logitech G29 Driving Force Racing Wheel').type, 'wheel');
   assert.equal(pad('Some Pad', 'standard').type, 'gamepad');
   assert.equal(pad('Mystery Device').type, null);
   assert.equal(pad('Generic   USB  Joystick').name, null);

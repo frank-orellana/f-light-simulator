@@ -53,6 +53,7 @@ const PRODUCTS: Record<string, { name: string; type?: ControllerType }> = {
 
 // Checked in order; the first match wins.
 const KEYWORDS: [RegExp, ControllerType][] = [
+  [/wheel|driving force|\bg2[39]\b|\bg92[03]\b|\bt(150|248|300|gt)\b|\btmx\b/i, 'wheel'],
   [/yoke|pedal|throttle quadrant|flight panel/i, 'yoke'],
   [/edgetx|opentx|radiomaster|frsky|taranis|jumper|tx16|tx12|zorro|boxer|flysky|spektrum|transmitter|\bradio\b/i, 'radio'],
   [/hotas|flight ?stick|t\.?16000|extreme 3d|x5[256]|warthog|gladiator|\bstick\b/i, 'flightstick'],

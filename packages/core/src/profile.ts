@@ -14,9 +14,9 @@ import {
 /** The on-screen sticks: shown while flying, and touchable unless a controller is in use. */
 export type TouchMode = 'on' | 'off';
 
-/** Kinds of controller a calibration can be made for. Only 'radio' has a wizard so far. */
-export type ControllerType = 'radio' | 'gamepad' | 'flightstick' | 'yoke';
-export const CONTROLLER_TYPES: ControllerType[] = ['radio', 'gamepad', 'flightstick', 'yoke'];
+/** Kinds of controller a calibration can be made for: the type picks the wording and suggestions (docs/CONTROLLERS.md). */
+export type ControllerType = 'radio' | 'gamepad' | 'flightstick' | 'yoke' | 'wheel';
+export const CONTROLLER_TYPES: ControllerType[] = ['radio', 'gamepad', 'flightstick', 'yoke', 'wheel'];
 
 /** A saved calibration for one controller model. */
 export interface ControllerProfile {
@@ -137,7 +137,8 @@ const isBinding = (b: unknown): b is Binding => {
     && isNumber(v.max) && v.min <= v.max && (v.sign === 1 || v.sign === -1)
     && (v.opposite === undefined || (isBinding(v.opposite) && v.opposite.opposite === undefined))
     && (v.hat === undefined || v.hat === 'x' || v.hat === 'y') && (v.step === undefined || typeof v.step === 'boolean')
-    && (v.easy === undefined || typeof v.easy === 'boolean');
+    && (v.easy === undefined || typeof v.easy === 'boolean')
+    && (v.dead === undefined || (isNumber(v.dead) && v.dead >= 0 && v.dead <= 0.5));
 };
 
 /** A controller from JSON, checked; undefined unless it is a whole, valid controller. */

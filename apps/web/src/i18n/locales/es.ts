@@ -161,10 +161,10 @@ export const es: Messages = {
   controllerType: 'Tipo de control',
   controllerTypes: {
     radio: 'Radio RC (transmisor)', gamepad: 'Mando de juego',
-    flightstick: 'Joystick de vuelo', yoke: 'Yugo y pedales',
+    flightstick: 'Joystick de vuelo', yoke: 'Yugo y pedales', wheel: 'Volante y pedales',
   },
   controllerName: 'Nombre',
-  controllerKinds: { radio: 'Radio', gamepad: 'Mando', flightstick: 'Joystick', yoke: 'Yugo' },
+  controllerKinds: { radio: 'Radio', gamepad: 'Mando', flightstick: 'Joystick', yoke: 'Yugo', wheel: 'Volante' },
   numberedController: (kind: string, n: number) => `${kind} ${n}`,
   copySetupFrom: 'Empezar desde otro de tus controles',
   chooseController: 'Elige un control…',
