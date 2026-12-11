@@ -18,6 +18,8 @@ button.primary{background:#2b5fd9;color:#fff;border-color:#2b5fd9}button:disable
 .src label{display:flex;gap:6px;align-items:flex-start;cursor:pointer}
 .b{display:inline-block;border-radius:9px;padding:0 6px;font-size:11px;margin-right:3px;border:1px solid transparent}
 .b.ok{background:#dff5e3;color:#14612c}.b.caution{background:#fff0cc;color:#7a5200}.b.blocked{background:#fde0de;color:#8c1d18}.b.cov{background:#d8e8ff;color:#12408f}.b.nocov{background:#eceff4;color:#667}
+.impact{margin-top:4px;padding:4px 6px;border-radius:4px;background:#fff8e6;border-left:3px solid #d99b00;font-size:11.5px;color:#4a3500;line-height:1.35}
+.impact.warn{background:#fdf0ef;border-left-color:#c62828;color:#5c1613}
 details{margin-top:3px}summary{cursor:pointer;color:#59647a;font-size:11.5px}
 table{border-collapse:collapse;width:100%}td,th{padding:2px 5px;border-bottom:1px solid #e5e8ee;text-align:right;font-size:12px}th:first-child,td:first-child{text-align:left}
 .job{background:#fff;border:1px solid #d6dbe4;border-radius:5px;padding:6px 8px;margin:5px 0}
@@ -41,7 +43,8 @@ code{background:#eef0f4;padding:0 3px;border-radius:3px;user-select:all;word-bre
 <div id="links" class="small"></div>
 
 <h2 data-tip="Choose an imagery or elevation source from data/index.sqlite (sources table) to preview on the map and download."><span>2</span>Source</h2>
-<div class="row"><span class="tipwrap" data-tip="Tests which sources have imagery at the pinned Location.&#10;Skips out-of-region sources locally, then fetches 1 sample tile (up to z15) per in-region source and rejects 404s or blank solid tiles."><button id="probeBtn" disabled>Check coverage here</button></span><span id="probeStat" class="small"></span></div>
+<div class="row"><span class="tipwrap" data-tip="Tests which sources have imagery at the pinned Location.&#10;Skips out-of-region sources locally, then fetches 1 sample tile (up to z15) per in-region source and rejects 404s or blank solid tiles."><button id="probeBtn" disabled>Check coverage here</button></span><span class="tipwrap" data-tip="Clear the currently selected source and remove its live preview overlay from the map. (You can also click the selected source again.)"><button id="unpickBtn" disabled>Unselect</button></span><span id="probeStat" class="small"></span></div>
+<div class="row small"><label data-tip="Sources that are blocked for automated download, non-commercial, or still require legal verification before shipping are hidden by default (and their map tiles stay off unless you opt in)."><input type="checkbox" id="showNotRec"> Show not-recommended sources (<span id="notRecCount">0</span>)</label></div>
 <div id="srcList"></div>
 
 <h2 data-tip="Define the geographic footprint to download by selecting Web Mercator grid cells on the map."><span>3</span>Area</h2>
@@ -76,7 +79,7 @@ const fmt=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':(b/
 const lon2x=(lon,z)=>Math.max(0,Math.min(2**z-1,Math.floor((lon+180)/360*2**z)));
 const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.max(0,Math.min(2**z-1,Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)))};
 const x2lon=(x,z)=>x/2**z*360-180, y2lat=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI;
-const S={loc:null,sources:[],probe:{},src:null,sel:new Set(),est:null,overlay:null,previews:{}};
+const S={loc:null,sources:[],probe:{},src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true};
 
 // ---- tooltips
 const tipEl=$('#tip'); let tipTarget=null;
@@ -157,33 +160,62 @@ function covTip(s,p){
 }
 function polTip(s){
   const pol=s.policy,cap=pol.cap?pol.cap.toLocaleString()+' tiles':'blocked unless overridden';
-  return `Automation policy: ${s.automated_download} (${pol.level})\nLimits: ${pol.conc} parallel, ${pol.delay} ms delay, cap ${cap}${pol.msg?'\n'+pol.msg:''}`;
+  return `Automation policy: ${s.automated_download} (${pol.level})\nLimits: ${pol.conc} parallel, ${pol.delay} ms delay, cap ${cap}${pol.msg?'\n'+pol.msg:''}${s.project_impact?'\n\nf-light impact: '+s.project_impact:''}`;
 }
 function renderSources(){
-  const rank=s=>{const p=S.probe[s.id];return p?.covered?0:p?.status==='out_of_area'?2:1};
-  const list=[...S.sources].sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
-  $('#srcList').innerHTML=list.map(s=>{const p=S.probe[s.id],pol=s.policy,oot=p?.status==='out_of_area'&&S.src?.id!==s.id;
+  const notRecCount=S.sources.filter(s=>!s.recommended).length;
+  $('#notRecCount').textContent=notRecCount;
+  const visible=S.showNotRec?S.sources:S.sources.filter(s=>s.recommended||S.src?.id===s.id);
+  const rank=s=>{const p=S.probe[s.id];return (s.recommended?0:10)+(p?.covered?0:p?.status==='out_of_area'?2:1)};
+  const list=[...visible].sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
+  $('#srcList').innerHTML=list.map(s=>{const p=S.probe[s.id],pol=s.policy,isSel=S.src?.id===s.id,oot=p?.status==='out_of_area'&&!isSel;
     const cov=p?(p.covered?`<span class="b cov" data-tip="${esc(covTip(s,p))}">imagery here</span>`:`<span class="b nocov" data-tip="${esc(covTip(s,p))}">${p.status==='ok'?'blank':p.status==='out_of_area'?'outside region':p.status}</span>`):'';
+    const notRecBadge=!s.recommended?`<span class="b blocked" data-tip="Not recommended for shipped f-light simulator builds (blocked automation or commercial/legal status unverified). Map tiles stay hidden by default when selected.">not recommended</span>`:'';
     const commTip=`Commercial redistribution: ${s.commercial_redistribution}.\n"yes" = allowed (respect attribution); anything else = verify licence before bundling in a shipped build.`;
-    return `<div class="src ${S.src?.id===s.id?'sel':''} ${oot?'oot':''}"><label><input type=radio name=src value="${s.id}" ${S.src?.id===s.id?'checked':''}><span><b data-tip="Click to overlay a live preview of this source on the map and use it for estimation/downloads.">${esc(s.name)}</b><br>
-    <span class="b ${pol.level}" data-tip="${esc(polTip(s))}">${esc(s.automated_download)}</span>${cov}<span class="small"><span class="tip" data-tip="Ground sample distance (approximate meters per pixel at native resolution).">${esc(s.resolution_m||'?')} m</span> · <span class="tip" data-tip="Highest native Web Mercator (EPSG:3857) zoom level available from this source. Downloads are capped here to avoid upscaling.">max z${s.maxZoom}</span> · <span class="tip" data-tip="${esc(commTip)}">commercial: ${esc(s.commercial_redistribution)}</span></span></span></label>
-    <details><summary data-tip="Expand for full licence text, automation notes, terms link, and region code.">licence &amp; notes</summary><div class=small>${esc(s.licence)}<br>${esc(s.automation_notes)}<br>${pol.msg?'<b>'+esc(pol.msg)+'</b><br>':''}${s.terms_url?`<a target=_blank href="${esc(s.terms_url)}">terms</a>`:''} · region: ${esc(s.region)}</div></details></div>`}).join('');
-  document.querySelectorAll('input[name=src]').forEach(r=>r.onchange=()=>pickSource(r.value));
+    const showImpactInline=Boolean(s.project_impact)&&(isSel||(!oot&&(pol.level!=='ok'||!s.recommended)));
+    const impactHtml=showImpactInline?`<div class="impact ${!s.recommended?'warn':''}" data-tip="How this source's conditions affect commercial/bundled use in f-light simulator (from data/index.sqlite → sources.project_impact)."><b>f-light impact:</b> ${esc(s.project_impact)}</div>`:'';
+    const hiddenTileHint=isSel&&!s.recommended&&!$('#showSrc').checked?`<div class="small err" style="margin-top:3px">Map tiles are hidden by default for this not-recommended source — check “source imagery” on the map to preview.</div>`:'';
+    return `<div class="src ${isSel?'sel':''} ${oot?'oot':''}"><label><input type=checkbox name=src value="${s.id}" ${isSel?'checked':''}><span><b data-tip="${isSel?'Click again to unselect this source and hide its map preview.':'Click to select this source for map preview, estimation, and downloads.'}">${esc(s.name)}</b><br>
+    <span class="b ${pol.level}" data-tip="${esc(polTip(s))}">${esc(s.automated_download)}</span>${notRecBadge}${cov}<span class="small"><span class="tip" data-tip="Ground sample distance (approximate meters per pixel at native resolution).">${esc(s.resolution_m||'?')} m</span> · <span class="tip" data-tip="Highest native Web Mercator (EPSG:3857) zoom level available from this source. Downloads are capped here to avoid upscaling.">max z${s.maxZoom}</span> · <span class="tip" data-tip="${esc(commTip)}">commercial: ${esc(s.commercial_redistribution)}</span></span></span></label>
+    ${impactHtml}${hiddenTileHint}
+    <details><summary data-tip="Expand for full licence text, project impact notes, automation notes, terms link, and region code.">licence &amp; project notes</summary><div class=small>${esc(s.licence)}<br>${s.project_impact?`<div class="impact ${!s.recommended?'warn':''}"><b>f-light impact:</b> ${esc(s.project_impact)}</div>`:''}${s.automation_notes?esc(s.automation_notes)+'<br>':''}${pol.msg?'<b>'+esc(pol.msg)+'</b><br>':''}${s.terms_url?`<a target=_blank href="${esc(s.terms_url)}">terms</a>`:''} · region: ${esc(s.region)} · role: ${esc(s.pipeline_role||'—')}</div></details></div>`}).join('');
+  document.querySelectorAll('input[name=src]').forEach(cb=>cb.onchange=()=>cb.checked?pickSource(cb.value):clearSource());
+}
+function updateProbeStat(){
+  const vals=Object.values(S.probe); if(!vals.length){$('#probeStat').textContent='';return}
+  const byId=new Map(S.sources.map(s=>[s.id,s]));
+  const vis=vals.filter(x=>S.showNotRec||byId.get(x.id)?.recommended);
+  const hidCov=S.showNotRec?0:vals.filter(x=>!byId.get(x.id)?.recommended&&x.covered).length;
+  const n=vis.filter(x=>x.covered).length,sk=vis.filter(x=>x.status==='out_of_area').length;
+  $('#probeStat').textContent=`${n} source(s) with imagery (${vis.length-sk} checked, ${sk} outside region${hidCov?`, ${hidCov} not-recommended hidden`:''})`;
 }
 async function doProbe(){if(!S.loc)return;$('#probeStat').textContent='checking…';S.probe={};renderSources();
   try{const r=await api(`/api/probe?lat=${S.loc.lat}&lon=${S.loc.lon}`);r.forEach(x=>S.probe[x.id]=x);
-    const n=r.filter(x=>x.covered).length,sk=r.filter(x=>x.status==='out_of_area').length;
-    $('#probeStat').textContent=`${n} source(s) with imagery (${r.length-sk} checked, ${sk} outside region)`;
+    updateProbeStat();
     renderSources()}catch(e){$('#probeStat').textContent=e.message}}
 $('#probeBtn').onclick=doProbe;
+$('#unpickBtn').onclick=clearSource;
+$('#showNotRec').onchange=e=>{S.showNotRec=e.target.checked;if(!S.showNotRec&&S.src&&!S.src.recommended)clearSource();else renderSources();updateProbeStat()};
 const EMPTY_TILE='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
-function pickSource(id){S.src=S.sources.find(s=>s.id===id);S.est=null;renderSources();fillLevels();updateButtons();
-  if(S.overlay)map.removeLayer(S.overlay);
+function clearSource(){
+  S.src=null; S.est=null;
+  if(S.overlay){map.removeLayer(S.overlay); S.overlay=null;}
+  $('#showSrc').checked=S.userShowSrc;
+  $('#ovr').style.display='none'; $('#ovrChk').checked=false;
+  $('#estOut').textContent='Choose a source and select tiles.';
+  renderSources(); fillLevels(); updateButtons();
+}
+function pickSource(id){S.src=S.sources.find(s=>s.id===id)||null;if(!S.src)return clearSource();S.est=null;
+  if(S.overlay){map.removeLayer(S.overlay);S.overlay=null;}
   const opts={maxNativeZoom:S.src.maxZoom,maxZoom:22,opacity:.9,zIndex:5,errorTileUrl:EMPTY_TILE};
   if(S.src.bboxes?.length===1){const [w,s,e,n]=S.src.bboxes[0];opts.bounds=L.latLngBounds([s,w],[n,e]);}
-  S.overlay=L.tileLayer(`/api/tile/${id}/{z}/{x}/{y}`,opts);if($('#showSrc').checked)S.overlay.addTo(map);
-  $('#ovr').style.display=S.src.policy.level==='blocked'?'flex':'none';$('#ovrChk').checked=false;}
-$('#showSrc').onchange=e=>{if(!S.overlay)return;e.target.checked?S.overlay.addTo(map):map.removeLayer(S.overlay)};
+  S.overlay=L.tileLayer(`/api/tile/${id}/{z}/{x}/{y}`,opts);
+  const showTiles=S.src.recommended?S.userShowSrc:false;
+  $('#showSrc').checked=showTiles;
+  if(showTiles)S.overlay.addTo(map);
+  $('#ovr').style.display=S.src.policy.level==='blocked'?'flex':'none';$('#ovrChk').checked=false;
+  renderSources();fillLevels();updateButtons();}
+$('#showSrc').onchange=e=>{if(S.src?.recommended!==false)S.userShowSrc=e.target.checked;if(S.overlay){e.target.checked?S.overlay.addTo(map):map.removeLayer(S.overlay)}if(S.src&&!S.src.recommended)renderSources()};
 
 // ---- levels
 function fillLevels(){const zsel=+$('#zsel').value,max=S.src?S.src.maxZoom:19,anchor=Math.min(zsel,max);
@@ -193,7 +225,7 @@ function fillLevels(){const zsel=+$('#zsel').value,max=S.src?S.src.maxZoom:19,an
   S.est=null;updateButtons()}
 $('#zsel').onchange=()=>{if(S.sel.size&&!confirm('Changing the selection level clears the selected tiles. Continue?')){$('#zsel').value=S.selZ;return}S.sel.clear();fillLevels();draw()};
 ['zmin','zmax'].forEach(i=>$('#'+i).onchange=()=>{S.est=null;updateButtons()});
-function updateButtons(){$('#estBtn').disabled=!(S.src&&S.sel.size);$('#dlBtn').disabled=!(S.src&&S.sel.size&&S.est)}
+function updateButtons(){$('#unpickBtn').disabled=!S.src;$('#estBtn').disabled=!(S.src&&S.sel.size);$('#dlBtn').disabled=!(S.src&&S.sel.size&&S.est)}
 
 // ---- tile selection / grid
 function draw(){gridG.clearLayers();selG.clearLayers();const z=+$('#zsel').value;S.selZ=z;
@@ -235,11 +267,12 @@ $('#estBtn').onclick=async()=>{$('#estOut').textContent='sampling tiles…';$('#
     }
     if(r.errors.length)h+=`<p class=err>Sample errors: ${esc(r.errors.join(' | '))}</p>`;
     if(r.policy.level!=='ok')h+=`<p class="${r.policy.level==='blocked'?'err':''}">⚠ ${esc(r.policy.msg)}</p>`;
+    if(S.src.project_impact)h+=`<div class="impact ${!S.src.recommended?'warn':''}"><b>f-light impact:</b> ${esc(S.src.project_impact)}</div>`;
     if(r.policy.over_cap)h+=`<p class=err>Over the ${r.policy.cap.toLocaleString()}-tile cap for this source. Reduce levels/area.</p>`;
     $('#estOut').innerHTML=h}catch(e){$('#estOut').innerHTML='<span class=err>'+esc(e.message)+'</span>'}
   updateButtons()};
 $('#dlBtn').onclick=async()=>{const pol=S.src.policy;
-  if(pol.level==='caution'&&!confirm(`${S.src.name}\n\n${pol.msg}\n\nLicence: ${S.src.licence}\nCommercial redistribution: ${S.src.commercial_redistribution}\n\nStart the download?`))return;
+  if(pol.level==='caution'&&!confirm(`${S.src.name}\n\n${pol.msg}${S.src.project_impact?'\n\nf-light impact: '+S.src.project_impact:''}\n\nLicence: ${S.src.licence}\nCommercial redistribution: ${S.src.commercial_redistribution}\n\nStart the download?`))return;
   try{$('#dlStat').textContent='starting…';const loc=S.loc||{};
     await post('/api/jobs',{...body(),label:$('#label').value||'area',icao:loc.code||null,airportName:loc.name||null,lat:loc.lat,lon:loc.lon,override:$('#ovrChk').checked});
     $('#dlStat').textContent='started';pollJobs()}catch(e){$('#dlStat').innerHTML='<span class=err>'+esc(e.message)+'</span>'}};
