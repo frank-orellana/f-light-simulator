@@ -67,6 +67,9 @@ const inputCue = computed(() => {
   if (props.inputKind === 'yoke') {
     return t.training.cues.yoke[c](dir);
   }
+  if (props.inputKind === 'wheel') {
+    return t.training.cues.wheel[c](dir);
+  }
 
   // Radio, gamepad, or touch: resolve left vs right stick from the pilot's stick mode.
   const [left] = sticksFor(props.stickMode);
@@ -119,8 +122,12 @@ const timerText = computed(() => {
       <span class="step">{{ t.training.stepOf(snapshot.stepIndex + 1, snapshot.stepCount) }}</span>
       <span class="timer">{{ timerText }}</span>
       <div class="actions">
-        <button type="button" @click="emit('retryStep')">{{ t.training.retryStep }}</button>
-        <button type="button" @click="emit('skipStep')">{{ t.training.skipStep }}</button>
+        <button type="button" :aria-label="t.training.retryStep" :title="t.training.retryStep" @click="emit('retryStep')">
+          <span class="wid">{{ t.training.retryStep }}</span><span class="nar" aria-hidden="true">↺</span>
+        </button>
+        <button type="button" :aria-label="t.training.skipStep" :title="t.training.skipStep" @click="emit('skipStep')">
+          <span class="wid">{{ t.training.skipStep }}</span><span class="nar" aria-hidden="true">→⇥</span>
+        </button>
       </div>
     </div>
 
@@ -199,6 +206,7 @@ const timerText = computed(() => {
   cursor: pointer;
 }
 .actions button:hover { border-color: #5d7b96; color: #fff; }
+.nar { display: none; }
 .prompt {
   margin: 0;
   font-size: 15px;
@@ -270,5 +278,9 @@ const timerText = computed(() => {
 @media (max-width: 640px) {
   .training-hud { top: max(8px, env(safe-area-inset-top)); padding: 8px 10px; }
   .prompt { font-size: 14px; }
+}
+@media (max-width: 500px) {
+  .wid { display: none; }
+  .nar { display: inline; }
 }
 </style>

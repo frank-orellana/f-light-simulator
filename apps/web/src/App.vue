@@ -15,7 +15,7 @@ import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } 
 import type { AchievementSpec } from '@f-light/core/achievements';
 import { syncAchievements } from '@f-light/core/gameAccount';
 import { findLesson, nextLessonInTrack } from '@f-light/core/lessons';
-import { recordTutorialCompletion, recordTutorialStep } from '@f-light/core/progress';
+import { recordTutorialCompletion, recordTutorialScore, recordTutorialStep } from '@f-light/core/progress';
 import { TrainingRunner, type ResolvedSpawn, type TrainingSnapshot } from '@f-light/core/training';
 import { findTutorial } from '@f-light/core/tutorials';
 import { applySetup, withSetup, type AircraftSetup } from '@f-light/core/setup';
@@ -169,6 +169,9 @@ function startTraining(choice: FlightChoice): boolean {
             save();
           }
         });
+      } else {
+        profile.value.progress = recordTutorialScore(profile.value.progress, lesson.id, e.grade.score);
+        save();
       }
     }
   });
@@ -332,8 +335,10 @@ function pickAssist({ assist }: FlightChoice) {
   save();
 }
 async function fly(choice: FlightChoice) {
-  profile.value.flight = choice;
-  session.assist = isAssistLevel(choice.assist) ? choice.assist : DEFAULT_ASSIST;
+  const lessonAssist = choice.mode === 'training' ? findTutorial(choice.tutorial)?.assist : undefined;
+  const effectiveAssist = lessonAssist ?? (isAssistLevel(choice.assist) ? choice.assist : DEFAULT_ASSIST);
+  profile.value.flight = { ...choice, assist: effectiveAssist };
+  session.assist = effectiveAssist;
   save();
   await useMap(choice.map);
   useAircraft(choice.aircraft);
