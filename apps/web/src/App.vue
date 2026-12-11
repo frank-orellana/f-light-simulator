@@ -37,6 +37,7 @@ import { nextView, startRenderer, type Renderer, type ScreenPoint, type ShaderFa
 import { loadTerrain, loadTreeFile } from './render/field';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
+import ControllerConnect from './ui/ControllerConnect.vue';
 import ControllerStatus from './ui/ControllerStatus.vue';
 import Osd from './ui/osd/Osd.vue';
 import SettingsScreen, { type SettingsTab } from './ui/SettingsScreen.vue';
@@ -84,7 +85,8 @@ const startMenuUp = computed(() => loaded.value && !flying.value && !editingLayo
 const {
   pad, pads, select: selectPad, active: padActive, config: padConfig, mapping, name: padName, source: padSource,
 } = useGamepad(profile);
-watch(() => pad.value?.id, () => { calibrating.value = false; }); // that controller went away
+// That controller went away: its setup closes. One connecting while the setup waits for it opens it.
+watch(() => pad.value?.id, (id, was) => { if (was && id !== was) calibrating.value = false; });
 const radioActive = computed(() => padActive.value);
 // On a computer the keys are shown on screen and can be changed in the settings; on phones
 // and headsets too, once a key is pressed (a keyboard is connected).
@@ -735,6 +737,8 @@ onErrorCaptured((_err, instance) => {
     :category="findAircraft(profile.flight.aircraft)?.category ?? 'airplane'"
     @save="saveCalibration" @close="calibrating = false"
   />
+
+  <ControllerConnect v-if="calibrating && !pad" @exit="calibrating = false" />
 
   <OnScreenSticks
     v-if="showSticks" :mode="profile.stickMode" :touchable="touchable"

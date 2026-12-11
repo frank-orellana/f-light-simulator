@@ -754,6 +754,11 @@ export const es: Messages = {
       add: 'Añadir',
       remove: 'Quitar',
     },
+    connect: {
+      title: 'Pulsa cualquier botón',
+      text: 'Mueve un stick o pulsa un botón de tu control para que lo encontremos. El teclado y la pantalla táctil siguen funcionando.',
+      waiting: 'Esperando un control…',
+    },
     startOver: 'Empezar de nuevo',
     useKeys: 'Usar teclado o pantalla táctil',
     skipNote: 'Sáltalo y usa el teclado o la pantalla táctil para esto. Puedes configurarlo cuando quieras en Ajustes.',

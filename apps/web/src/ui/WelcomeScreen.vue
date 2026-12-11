@@ -86,6 +86,7 @@ const KINDS = ['gamepad', 'radio', 'yoke', 'stick'] as const;
           <template v-else>
             <p>{{ t.welcome.pressToShow }}</p>
             <p>{{ touch ? t.welcome.noControllerTouch : t.welcome.noControllerKeys }}</p>
+            <button @click="emit('calibrate', never)">{{ t.welcome.calibrate }}</button>
           </template>
           <p><a href="#" @click.prevent="emit('setup', never)">{{ t.welcome.setup }}</a></p>
           <div class="actions">

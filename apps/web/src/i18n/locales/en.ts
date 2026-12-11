@@ -758,6 +758,11 @@ export const en = {
       add: 'Add',
       remove: 'Remove',
     },
+    connect: {
+      title: 'Press any button',
+      text: 'Move a stick or press a button on your controller so we can find it. Keyboard and touch keep working.',
+      waiting: 'Waiting for a controller…',
+    },
     startOver: 'Start over',
     useKeys: 'Use keyboard or touch instead',
     skipNote: 'Skip it and use the keyboard or touch for this. You can set it up any time in Settings.',
