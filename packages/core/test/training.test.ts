@@ -347,3 +347,34 @@ test('lockControls neutralises locked axes while letting other controls pass thr
   runner.update(STEP_COMPLETE_PAUSE + 0.1, makeState(), filtered);
   assert.equal(runner.filterControls(input).throttle, 0.9);
 });
+
+test('speedGuide reports low, ok and high states and emits tooFast warning above warnAbove', () => {
+  const lesson: LessonDefinition = {
+    id: 'speed-guide-test',
+    track: 'rcPlane',
+    recommendedView: 'ground',
+    spawn: { anchor: 'rcStrip' },
+    steps: [
+      {
+        id: 'taxi',
+        promptKey: 'taxi',
+        speedGuide: { min: 2, max: 5, warnAbove: 6 },
+        goal: { kind: 'zone', zone: { center: [0, 0, 100], shape: 'circle', size: [5, 0, 5] } },
+      },
+    ],
+  };
+  const runner = new TrainingRunner(lesson, map, flatGround);
+  runner.start();
+
+  let snap = runner.update(0.1, makeState({ velocity: [0, 0, 1] }), NEUTRAL);
+  assert.equal(snap.speedState, 'low');
+  assert.equal(snap.warningKey, null);
+
+  snap = runner.update(0.1, makeState({ velocity: [0, 0, 3.5] }), NEUTRAL);
+  assert.equal(snap.speedState, 'ok');
+  assert.equal(snap.warningKey, null);
+
+  snap = runner.update(0.1, makeState({ velocity: [0, 0, 7] }), NEUTRAL);
+  assert.equal(snap.speedState, 'high');
+  assert.equal(snap.warningKey, 'tooFast');
+});

@@ -170,6 +170,19 @@ export interface StepPathMarker {
 
 export type StepMarkerSpec = StepPathMarker;
 
+/** Tutorial-only speed band for live stick colour feedback and a slow-down warning. */
+export interface SpeedGuide {
+  /** Speed (m/s) at or above which the target speed is reached (turns throttle cue green). */
+  min: number;
+  /** Upper comfortable speed (m/s). */
+  max: number;
+  /** Speed (m/s) above which the tutorial warns the pilot to slow down (defaults to max). */
+  warnAbove?: number;
+  speedKind?: 'ground' | 'air';
+}
+
+export type SpeedState = 'low' | 'ok' | 'high';
+
 export interface LessonStep {
   id: string;
   /** Locale key under `training.steps.<lessonId>.<stepId>` (or explicit key). */
@@ -181,6 +194,8 @@ export interface LessonStep {
   /** Controls held neutral while on this step (e.g. ['throttle'] during ground control checks). */
   lockControls?: readonly ControlHintName[];
   controlHint?: ControlHint;
+  /** Optional tutorial speed guide: highlights when target speed is reached or exceeded. */
+  speedGuide?: SpeedGuide;
   /** Seconds on this step without completing before showing its hint. */
   hintAfter?: number;
   checkpoint?: SpawnPose;
@@ -235,6 +250,8 @@ export interface TrainingSnapshot {
   view: StepView;
   partCallout: PartCallout | null;
   controlHint: ControlHint | null;
+  /** Tutorial speed-band feedback for steps with speedGuide; null otherwise. */
+  speedState: SpeedState | null;
   warningKey: string | null;
   failKey: string | null;
   /** Whole seconds left until automatic checkpoint restart after a fail; 0 when not failed. */
@@ -882,6 +899,17 @@ export class TrainingRunner {
       onGatePassed: (gateIndex, totalGates) => this.emit({ type: 'gate_passed', gateIndex, totalGates }),
     }, step.id);
 
+    // Tutorial-only speed band evaluation (green when target speed reached, warning when too fast).
+    let speedState: SpeedState | null = null;
+    if (step.speedGuide) {
+      const sg = step.speedGuide;
+      const v = (sg.speedKind ?? 'ground') === 'air'
+        ? Math.hypot(state.velocity[0], state.velocity[1], state.velocity[2])
+        : Math.hypot(state.velocity[0], state.velocity[2]);
+      const warnAt = sg.warnAbove ?? sg.max;
+      speedState = v > warnAt ? 'high' : v >= sg.min ? 'ok' : 'low';
+    }
+
     // Optional soft warning (non-fatal coaching cue).
     let warningKey: string | null = null;
     if (this.lesson.requireAssist && assist && assist !== this.lesson.requireAssist) {
@@ -894,6 +922,8 @@ export class TrainingRunner {
       warningKey = 'lowG';
     } else if (!state.onGround && state.stall !== undefined && state.stall >= 0.85) {
       warningKey = 'stall';
+    } else if (speedState === 'high') {
+      warningKey = 'tooFast';
     }
 
     if (evalRes.done) {
@@ -904,11 +934,11 @@ export class TrainingRunner {
       }
       this.phase = 'step_complete';
       this.phaseTimer = STEP_COMPLETE_PAUSE;
-      this.lastSnapshot = this.buildSnapshot(1, markers, params, warningKey);
+      this.lastSnapshot = this.buildSnapshot(1, markers, params, warningKey, speedState);
       return this.lastSnapshot;
     }
 
-    this.lastSnapshot = this.buildSnapshot(evalRes.progress, markers, params, warningKey);
+    this.lastSnapshot = this.buildSnapshot(evalRes.progress, markers, params, warningKey, speedState);
     return this.lastSnapshot;
   }
 
@@ -917,6 +947,7 @@ export class TrainingRunner {
     markers: readonly TrainingMarker[],
     promptParams: Record<string, number | string>,
     warningKey: string | null,
+    speedState: SpeedState | null = null,
   ): TrainingSnapshot {
     const step = this.currentStep;
     const showHint = this.phase === 'running' && step.hintAfter !== undefined && this.stepTime >= step.hintAfter;
@@ -934,6 +965,7 @@ export class TrainingRunner {
       view: step.view ?? this.lesson.recommendedView,
       partCallout: this.phase === 'running' ? (step.callout ?? null) : null,
       controlHint: step.controlHint ?? null,
+      speedState: this.phase === 'running' ? speedState : null,
       warningKey,
       failKey: this.failKey,
       failResetIn: this.phase === 'failed' ? Math.max(1, Math.ceil(this.phaseTimer)) : 0,

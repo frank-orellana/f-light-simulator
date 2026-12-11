@@ -46,6 +46,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         promptKey: 'rcPlaneControls.taxiGates',
         view: 'ground',
         controlHint: { control: 'throttle', direction: 1 },
+        speedGuide: { min: 2.0, max: 5.0, warnAbove: 6.0 },
         hintAfter: 15,
         checkpoint: { anchor: 'rcStrip' },
         markers: [
@@ -71,6 +72,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         promptKey: 'rcPlaneControls.stopInBox',
         view: 'ground',
         controlHint: { control: 'throttle', direction: -1 },
+        speedGuide: { min: 0, max: 2.0, warnAbove: 5.5 },
         hintAfter: 12,
         checkpoint: { anchor: 'rcStrip', offset: [0, 0, 50] },
         goal: {
@@ -191,6 +193,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         id: 'approach-gates',
         promptKey: 'rcPlaneLanding.approachGates',
         controlHint: { control: 'throttle', direction: -1 },
+        speedGuide: { min: 9, max: 14, warnAbove: 17, speedKind: 'air' },
         hintAfter: 18,
         checkpoint: { anchor: 'rcStrip', offset: [0, 22, -110], speed: 13 },
         markers: [
