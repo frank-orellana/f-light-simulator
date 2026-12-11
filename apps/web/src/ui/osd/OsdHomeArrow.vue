@@ -30,14 +30,16 @@ const at = computed(() => {
     v-if="at" class="home" :class="{ ring: at.inSight }" role="img" :aria-label="t.osd.items.homeArrow"
     :style="{ left: `${50 + at.x * 50}%`, top: `${50 - at.y * 50}%`, transform: `translate(-50%, -50%) rotate(${at.angle}deg)` }"
   >
-    <svg v-if="!at.inSight" viewBox="0 0 24 24" width="34" height="34" aria-hidden="true">
-      <path d="M3 8h10V3l9 9-9 9v-5H3z" />
+    <svg v-if="!at.inSight" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path d="M5 4l15 8-15 8z" />
     </svg>
   </div>
 </template>
 
 <style scoped>
 .home { position: absolute; pointer-events: none; line-height: 0; }
-svg { fill: #ffd34d; stroke: #000; stroke-width: 1.2; filter: drop-shadow(0 1px 2px #000); }
-.ring { width: 22px; height: 22px; border: 3px solid #ffd34d; border-radius: 50%; box-shadow: 0 0 3px #000; }
+/* Small and see-through: a hint at the edge, not something to look at. */
+.home { opacity: 0.55; }
+svg { fill: #ffd34d; stroke: #000; stroke-width: 1; stroke-linejoin: round; }
+.ring { width: 16px; height: 16px; border: 2px solid #ffd34d; border-radius: 50%; box-shadow: 0 0 2px #000; }
 </style>
