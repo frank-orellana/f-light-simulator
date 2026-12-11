@@ -51,6 +51,13 @@ const PRODUCTS: Record<string, { name: string; type?: ControllerType }> = {
   'e502:bbab': { name: 'ESP32 Bluetooth', type: 'radio' },
 };
 
+// Model names for controllers whose id names nothing useful ("Wireless Gamepad"), by vendor:product.
+const MODELS: Record<string, string> = {
+  '057e:2009': 'Switch Pro Controller', // over Bluetooth; Windows shows none over USB without Steam
+  '057e:2006': 'Joy-Con (L)',
+  '057e:2007': 'Joy-Con (R)',
+};
+
 // Checked in order; the first match wins.
 const KEYWORDS: [RegExp, ControllerType][] = [
   [/wheel|driving force|\bg2[39]\b|\bg92[03]\b|\bt(150|248|300|gt)\b|\btmx\b/i, 'wheel'],
@@ -60,7 +67,7 @@ const KEYWORDS: [RegExp, ControllerType][] = [
   [/xbox|dualshock|dualsense|playstation|switch pro|joy-con|gamepad|game controller/i, 'gamepad'],
 ];
 
-const GENERIC = /^(generic\s+)?(usb\s+)?(unknown\s+)?(joystick|gamepad|game\s*controller|controller|hid device)?$/i;
+const GENERIC = /^(generic\s+)?(usb\s+|wireless\s+)?(unknown\s+)?(joystick|gamepad|game\s*controller|controller|hid device)?$/i;
 
 const hex4 = (s: string) => s.toLowerCase().padStart(4, '0');
 
@@ -89,6 +96,7 @@ const KEY_LENGTH = 200; // same as the telemetry limit for ids
 export function describeKey(key: string): string {
   const ids = /^([0-9a-f]{4}):([0-9a-f]{4})$/.exec(key);
   if (!ids) return key;
+  if (MODELS[key]) return `${MODELS[key]} (${key})`;
   const known = PRODUCTS[key] ?? VENDORS[ids[1]];
   return known ? `${known.name} (${key})` : key;
 }
@@ -96,7 +104,8 @@ export function describeKey(key: string): string {
 export function describeController(pad: PadInfo): ControllerInfo {
   const { name, vendorId, productId } = parseGamepadId(pad.id);
   const known = vendorId ? (PRODUCTS[`${vendorId}:${productId}`] ?? VENDORS[vendorId]) : undefined;
-  const cleanName = GENERIC.test(name.replace(/\s+/g, ' ')) ? null : name.replace(/\s+/g, ' ');
+  const model = vendorId ? MODELS[`${vendorId}:${productId}`] : undefined;
+  const cleanName = GENERIC.test(name.replace(/\s+/g, ' ')) ? (model ?? null) : name.replace(/\s+/g, ' ');
   const fc = FC_PATTERN.exec(name);
   if (fc) {
     const relay = { firmware: FC_FIRMWARE[fc[1].toLowerCase()], board: fc[2].trim() };

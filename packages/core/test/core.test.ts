@@ -195,6 +195,11 @@ test('guesses controller type and vendor', () => {
   assert.equal(pad('Saitek Pro Flight Rudder Pedals (Vendor: 06a3 Product: 0763)').type, 'yoke');
   assert.equal(pad('G920 Driving Force Racing Wheel (Vendor: 046d Product: c262)').type, 'wheel');
   assert.equal(pad('Logitech G29 Driving Force Racing Wheel').type, 'wheel');
+  // A Switch Pro controller over Bluetooth (Firefox's id): named by its ids, not "Wireless Gamepad".
+  const pro = pad('057e-2009-Wireless Gamepad');
+  assert.deepEqual([pro.name, pro.vendor, pro.type], ['Switch Pro Controller', 'Nintendo', 'gamepad']);
+  assert.equal(describeKey('057e:2009'), 'Switch Pro Controller (057e:2009)');
+  assert.equal(pad('Wireless Gamepad').name, null);
   assert.equal(pad('Some Pad', 'standard').type, 'gamepad');
   assert.equal(pad('Mystery Device').type, null);
   assert.equal(pad('Generic   USB  Joystick').name, null);
