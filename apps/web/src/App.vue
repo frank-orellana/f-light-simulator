@@ -48,11 +48,11 @@ import AircraftSetupScreen from './ui/AircraftSetup.vue';
 import { controls, radioScreen, raw, status } from './ui/live';
 import { keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
+import InGameMenu from './ui/InGameMenu.vue';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
 import TrainingHud, { type TrainingInputKind } from './ui/TrainingHud.vue';
 import TrainingSummary from './ui/TrainingSummary.vue';
 import { savedControllerLabel } from './ui/controllerName';
-import { canFullscreen, fullscreen, toggleFullscreen } from './ui/fullscreen';
 
 // The game rules live in core (session.ts); this file only shows them and feeds them input.
 const session = new FlightSession(findMap(undefined), createFlightModel({ model: 'airplane', spec: CADET }), () => inputs.reset());
@@ -68,6 +68,7 @@ const nextSpeed = () => { speed.value = SPEEDS[(SPEEDS.indexOf(speed.value) + 1)
 watch(view, (v) => { session.standing = v === 'ground'; }, { immediate: true });
 const profile = ref<Profile>(defaultProfile());
 const settingsOpen = ref(false); // pauses the simulation while open
+const menuOpen = ref(false); // the Paused panel, in flight; pauses the simulation too
 const settingsTab = ref<SettingsTab>('general');
 const editingLayout = ref(false); // dragging OSD elements around; also paused
 const calibrating = ref(false);
@@ -75,6 +76,7 @@ const laterFor = reactive(new Set<string>()); // controllers whose calibration p
 const loaded = ref(false);
 const flying = ref(false); // false while the start screen is up
 const hasFlown = ref(false); // the start screen can then be closed to resume that flight
+watch(flying, (on) => { if (!on) menuOpen.value = false; });
 const firstVisit = ref(false); // never played: the start menu opens on the modes
 const graphicsFailed = ref(false);
 /** The welcome message, before the start menu: at each start till the player turns it off. */
@@ -451,6 +453,12 @@ function onKey(code: string) {
     if (code === 'Escape' && hasFlown.value) flying.value = true;
     return;
   }
+  if (code === 'Escape') menuOpen.value = !menuOpen.value;
+  if (menuOpen.value) {
+    if (code === keys.view) view.value = nextView(view.value);
+    if (code === keys.fastForward) nextSpeed();
+    return;
+  }
   if (code === keys.reset) reset();
   if (code === keys.view) view.value = nextView(view.value);
   if (code === keys.fastForward) nextSpeed();
@@ -464,7 +472,7 @@ function frame(elapsed: number) {
   // aux: undefined first, so aux controls no longer given (controller unplugged) are cleared.
   Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
   // Paused while a menu or completion overlay covers the screen.
-  const running = flying.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value;
+  const running = flying.value && !menuOpen.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value;
   // Reset and view buttons or switches: once per move to on, never while a menu is open
   // (assigning them).
   const resetSwitch = running ? input.aux?.reset : undefined;
@@ -695,24 +703,12 @@ onErrorCaptured((_err, instance) => {
     :switch-level="status.assistBySwitch ? status.assist : undefined" @fly="fly" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
   />
 
-  <section v-if="flying" class="panel">
-    <div>
-      <button @click="settingsOpen = true">{{ t.settings }}</button>
-      <button @click="flying = false">{{ t.changeAircraft }}</button>
-      <button @click="reset">{{ t.reset }}<kbd v-if="keyHints">{{ keyLabel(keyHints.reset) }}</kbd></button>
-      <button v-if="flown" @click="setupFor = flown">{{ t.setupButton }}</button>
-      <ViewButton v-model="view" :fpv="flownFpv" />
-      <button :aria-pressed="speed > 1" :title="t.fastForward" :aria-label="t.fastForward" @click="nextSpeed">
-        {{ speed }}×<kbd v-if="keyHints">{{ keyLabel(keyHints.fastForward) }}</kbd>
-      </button>
-      <button
-        v-if="canFullscreen" :aria-pressed="fullscreen" :title="t.fullscreen" :aria-label="t.fullscreen"
-        @click="toggleFullscreen"
-      >
-        ⛶
-      </button>
-    </div>
-  </section>
+  <InGameMenu
+    v-if="flying" v-model:open="menuOpen" v-model:view="view" v-model:speed="speed" :speeds="SPEEDS" :fpv="flownFpv"
+    :training="!!trainingSnapshot" :can-setup="!!flown" :hidden-panel="settingsOpen || !!setupFor"
+    @reset="reset" @restart-lesson="replayLesson" @setup="setupFor = flown!" @settings="settingsOpen = true"
+    @change-flight="flying = false"
+  />
 
   <Osd
     v-if="flying || editingLayout" :osd="profile.osd" :editing="editingLayout" :view="view"
@@ -777,13 +773,6 @@ onErrorCaptured((_err, instance) => {
 <style>
 html, body, #app { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
 canvas { width: 100%; height: 100%; display: block; touch-action: none; }
-.panel {
-  position: fixed; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left));
-  max-width: 320px; max-height: 60vh; overflow: auto; padding: 10px; border-radius: 8px;
-  background: #000a; color: #fff; font: 13px/1.8 system-ui, sans-serif;
-}
-.panel button { margin-right: 6px; min-height: 28px; }
-.panel button[aria-pressed="true"] { background: #ffd34d; color: #000; }
 .calibrate-prompt {
   position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
   z-index: 9; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px;
