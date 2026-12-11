@@ -17,7 +17,7 @@ import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { Vec3 } from '@f-light/core/math';
 import type { FieldMap } from '@f-light/core/map';
 import type { AircraftState } from '@f-light/core/flightModel';
-import type { TrainingMarker } from '@f-light/core/training';
+import type { PartCallout, TrainingMarker } from '@f-light/core/training';
 import type { FovView, GraphicsSettings, RenderScale, SceneryDetail, Season } from '@f-light/core/settings';
 import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, type View } from './cameras';
 import { createBoundary } from './boundary';
@@ -54,8 +54,8 @@ export interface Renderer {
   setAircraft(look: AirplaneLook): void;
   /** Builds this map's scenery in place of the last one's. */
   setMap(map: FieldMap): void;
-  /** Sets the 3D spatial markers for an active training lesson (empty list hides all). */
-  setTraining(markers: readonly TrainingMarker[]): void;
+  /** Sets the 3D spatial markers and optional aircraft part callout arrow (empty hides all). */
+  setTraining(markers: readonly TrainingMarker[], callout?: PartCallout | null): void;
   /** Moves the RC pilot's eyes in Ground view (e.g. for a lesson anchor). */
   setPilot(at: Vec3): void;
   /** The field of view drawn for a view with this change applied, in degrees. */
@@ -131,8 +131,6 @@ export function startRenderer(
   const boundary = createBoundary(scene, new Vector3(0.75, 0.83, 0.93));
   const sun = createSun(scene);
   const world = createWorldTerrain(scene);
-  const training = createTrainingVisuals(scene);
-  let trainingMarkers: readonly TrainingMarker[] = [];
 
   const paint = (name: string, r: number, g: number, b: number) => {
     const m = new StandardMaterial(name, scene);
@@ -342,6 +340,9 @@ export function startRenderer(
 
   const main = createCameraRig(scene, plane, () => current);
   const radio = createRadioScreen(scene, plane, () => current, main);
+  const training = createTrainingVisuals(scene, plane, () => current);
+  let trainingMarkers: readonly TrainingMarker[] = [];
+  let trainingCallout: PartCallout | null = null;
 
   // Frame costs for the performance reports. GPU time where timer queries exist (not on
   // desktop Chrome, which hides them).
@@ -393,7 +394,7 @@ export function startRenderer(
     if (cabin && getView() === 'cockpit') cabin.update(state);
     moving?.update(state);
     heli?.update(state);
-    training.update(trainingMarkers, dt);
+    training.update(trainingMarkers, trainingCallout, dt);
     radio.update(getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
     scene.render();
     warm ||= scene.isReady();
@@ -433,8 +434,9 @@ export function startRenderer(
       warm = false; // its scenery's shaders
       setMap(map);
     },
-    setTraining(markers) {
+    setTraining(markers, callout = null) {
       trainingMarkers = markers;
+      trainingCallout = callout;
     },
     setPilot(at) {
       PILOT.set(at[0], at[1], at[2]);

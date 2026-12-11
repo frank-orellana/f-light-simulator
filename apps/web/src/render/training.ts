@@ -4,11 +4,13 @@
 // Performance: fixed pre-allocated pools, shared frozen unlit materials, zero per-frame garbage.
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Quaternion } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
-import type { TrainingMarker } from '@f-light/core/training';
+import type { AirplaneLook } from '@f-light/core/aircraft';
+import type { PartCallout, TrainingMarker } from '@f-light/core/training';
 import { inFront } from './field';
 
 const GATE_POOL = 8;
@@ -18,12 +20,16 @@ const PATH_POOL = 24;
 const ORB_POOL = 1;
 
 export interface TrainingVisuals {
-  /** Updates all pooled 3D markers from the latest TrainingSnapshot.markers list. */
-  update(markers: readonly TrainingMarker[], dt: number): void;
+  /** Updates all pooled 3D markers and optional aircraft control-surface callout arrows. */
+  update(markers: readonly TrainingMarker[], callout: PartCallout | null, dt: number): void;
   dispose(): void;
 }
 
-export function createTrainingVisuals(scene: Scene): TrainingVisuals {
+export function createTrainingVisuals(
+  scene: Scene,
+  plane: TransformNode,
+  look: () => AirplaneLook | undefined,
+): TrainingVisuals {
   const root = new TransformNode('trainingVisuals', scene);
 
   const glow = (name: string, r: number, g: number, b: number, alpha = 1, depthBias = false) => {
@@ -96,8 +102,16 @@ export function createTrainingVisuals(scene: Scene): TrainingVisuals {
     rect.isPickable = false;
     rect.parent = node;
 
+    // Crisp glowing outline around rectangular ground boxes so stop/landing boundaries stand out.
+    const border = Array.from({ length: 4 }, (_, b) => {
+      const edge = MeshBuilder.CreateBox(`trainZoneBorder${i}_${b}`, { width: 1, height: 0.08, depth: 1 }, scene);
+      edge.isPickable = false;
+      edge.parent = node;
+      return edge;
+    });
+
     node.setEnabled(false);
-    return { node, disc, ring, rect };
+    return { node, disc, ring, rect, border };
   });
 
   // Hover volumes: translucent cylinder + base ring + rising progress ring.
@@ -152,10 +166,72 @@ export function createTrainingVisuals(scene: Scene): TrainingVisuals {
     return { node, sphere, halo };
   });
 
+  // 3D aircraft part callout arrows: tracks plane pose without parenting under plane (so shadows
+  // and setAircraft cleanup never touch them). Works identically on flat screens and in WebXR.
+  const calloutRoot = new TransformNode('trainCalloutRoot', scene);
+  calloutRoot.rotationQuaternion = new Quaternion();
+  calloutRoot.parent = root;
+  const calloutArrows = Array.from({ length: 2 }, (_, i) => {
+    const node = new TransformNode(`trainCalloutArrow${i}`, scene);
+    node.parent = calloutRoot;
+    const tip = MeshBuilder.CreateCylinder(`trainCalloutTip${i}`, {
+      diameterTop: 0.14, diameterBottom: 0, height: 0.14, tessellation: 12,
+    }, scene);
+    tip.position.y = 0.07;
+    tip.material = activeMat;
+    tip.isPickable = false;
+    tip.parent = node;
+    const shaft = MeshBuilder.CreateCylinder(`trainCalloutShaft${i}`, {
+      diameter: 0.04, height: 0.18, tessellation: 12,
+    }, scene);
+    shaft.position.y = 0.22;
+    shaft.material = activeMat;
+    shaft.isPickable = false;
+    shaft.parent = node;
+    node.setEnabled(false);
+    return node;
+  });
+
   let time = 0;
 
-  function update(markers: readonly TrainingMarker[], dt: number) {
+  function updateCallout(callout: PartCallout | null) {
+    const aircraft = look();
+    if (!callout || !aircraft) {
+      calloutArrows[0].setEnabled(false);
+      calloutArrows[1].setEnabled(false);
+      return;
+    }
+    calloutRoot.position.copyFrom(plane.position);
+    if (plane.rotationQuaternion) calloutRoot.rotationQuaternion!.copyFrom(plane.rotationQuaternion);
+    const scale = Math.max(0.75, aircraft.span * 0.68);
+    const bob = 0.06 * scale * (0.5 + 0.5 * Math.sin(time * 5.5));
+    const { span, length: l, wingY } = aircraft;
+
+    const place = (idx: number, x: number, y: number, z: number) => {
+      const a = calloutArrows[idx];
+      a.position.set(x, y + bob, z);
+      a.scaling.set(scale, scale, scale);
+      a.setEnabled(true);
+    };
+
+    if (callout === 'rudder') {
+      place(0, 0, 0.25 * scale, -0.46 * l);
+      calloutArrows[1].setEnabled(false);
+    } else if (callout === 'elevator') {
+      place(0, -0.13 * span, 0.07 * scale, -0.50 * l);
+      place(1, 0.13 * span, 0.07 * scale, -0.50 * l);
+    } else if (callout === 'ailerons') {
+      place(0, -0.35 * span, wingY + 0.07 * scale, -0.02 * l);
+      place(1, 0.35 * span, wingY + 0.07 * scale, -0.02 * l);
+    } else {
+      place(0, 0, 0.14 * scale, 0.50 * l);
+      calloutArrows[1].setEnabled(false);
+    }
+  }
+
+  function update(markers: readonly TrainingMarker[], callout: PartCallout | null, dt: number) {
     time += dt;
+    updateCallout(callout);
     let gi = 0, zi = 0, vi = 0, pi = 0, oi = 0;
 
     for (let i = 0; i < markers.length; i++) {
@@ -178,11 +254,23 @@ export function createTrainingVisuals(scene: Scene): TrainingVisuals {
         z.disc.setEnabled(!isRect);
         z.ring.setEnabled(!isRect);
         z.rect.setEnabled(isRect);
+        for (const edge of z.border) edge.setEnabled(isRect);
         if (isRect) {
           const sx = m.size?.[0] ?? 10;
           const sz = m.size?.[2] ?? 20;
+          const t = 0.35;
+          const edgeMat = passed ? passedMat : activeMat;
           z.rect.scaling.set(sx, sz, 1);
           z.rect.material = passed ? zonePassedMat : zoneActiveMat;
+          z.border[0].position.set(0, 0.04, sz / 2);
+          z.border[0].scaling.set(sx + t, 1, t);
+          z.border[1].position.set(0, 0.04, -sz / 2);
+          z.border[1].scaling.set(sx + t, 1, t);
+          z.border[2].position.set(-sx / 2, 0.04, 0);
+          z.border[2].scaling.set(t, 1, sz);
+          z.border[3].position.set(sx / 2, 0.04, 0);
+          z.border[3].scaling.set(t, 1, sz);
+          for (const edge of z.border) edge.material = edgeMat;
         } else {
           const r = m.radius ?? m.size?.[0] ?? 5;
           z.disc.scaling.set(r, r, 1);
