@@ -63,6 +63,10 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
 
 ## Bugs and checks
 Known issues, to deal with later:
+- [ ] Switch Pro controller (Windows 11, Bluetooth, 2026-12-11): in Firefox its sticks are not
+      seen, only its buttons; Edge works. Find out what Firefox reports (axes count, mapping)
+      and whether it needs its own layout. Over a USB cable Windows does not show it at all
+      (not even in joy.cpl): it needs Steam's driver or Bluetooth; say so in the help.
 - [ ] Samsung S21 Ultra: no yaw in the raw channels on Firefox (Chrome shows it). Check what
       Firefox reports for that axis (index, range) and whether the mapping needs it.
 - [ ] Quest 3 (2D browser, tested on main 2026-12-09): its own controllers are not gamepads

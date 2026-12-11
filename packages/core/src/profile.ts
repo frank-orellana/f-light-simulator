@@ -90,6 +90,22 @@ export function mappingInMode(c: ControllerProfile | undefined, mode: StickMode)
   return c?.mapping && remapMode(c.mapping, c.mode ?? DEFAULT_STICK_MODE, mode);
 }
 
+/** Dead zone a new calibration starts with, by type: gamepad sticks rarely rest exactly at
+ *  centre (docs/CONTROLLERS.md, Conditioning). Radios and the rest start with none. */
+export const DEAD_ZONE_GUESS: Partial<Record<ControllerType, number>> = { gamepad: 0.08 };
+
+/** A new calibration with its type's dead zone on roll, pitch and yaw, unless already set
+ *  (and not on hats, which are on or off). */
+export function withDeadZones(m: Mapping, type: ControllerType): Mapping {
+  const dead = DEAD_ZONE_GUESS[type];
+  if (!dead) return m;
+  const out = { ...m };
+  for (const name of ['roll', 'pitch', 'yaw'] as const) {
+    if (!out[name].hat && out[name].dead === undefined) out[name] = { ...out[name], dead };
+  }
+  return out;
+}
+
 /**
  * Controller files: a saved controller exported to move it to another device, keep it, or
  * send it in as a built-in default. JSON, named "<name>.controller.json" so it is told apart

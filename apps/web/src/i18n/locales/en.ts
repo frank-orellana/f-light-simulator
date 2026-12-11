@@ -136,6 +136,7 @@ export const en = {
   off: 'Off',
   cancel: 'Cancel',
   invert: 'Invert',
+  deadZone: (percent: number) => `Dead zone ${percent} %`,
   rawChannels: 'Raw channels (axes, then buttons)',
   autoNext: (seconds: number) => `Moving on in ${seconds} s…`,
   controllerConfig: 'Controller config',

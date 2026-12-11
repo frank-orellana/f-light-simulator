@@ -4,7 +4,7 @@ import {
   auxOf, bindingInputs, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, invertBinding, isCentred, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
   toStick, type Binding, type Controls, type SwitchSteps,
 } from '../src/input.ts';
-import { controllerFromText, mappingInMode, migrateProfile } from '../src/profile.ts';
+import { controllerFromText, mappingInMode, migrateProfile, withDeadZones } from '../src/profile.ts';
 
 test('every mode puts each control on exactly one stick', () => {
   for (const mode of STICK_MODES) {
@@ -216,4 +216,12 @@ test('inputs are named as the player counts them: axes, then buttons, from 1', (
   assert.deepEqual(bindingInputs(pair, 6), { inputs: [{ kind: 'button', n: 5 }, { kind: 'button', n: 6 }] });
   const hat: Binding = { channel: 9, rest: 9 / 7, min: -1, max: 1, sign: 1, hat: 'x' };
   assert.deepEqual(bindingInputs(hat, 10), { inputs: [{ kind: 'axis', n: 10 }], hat: 'x' });
+});
+
+test('a new gamepad calibration starts with a dead zone on its centred sticks; a radio with none', () => {
+  const b: Binding = { channel: 0, rest: 0, min: -1, max: 1, sign: 1 };
+  const m = { roll: b, pitch: b, yaw: { ...b, dead: 0.02 }, throttle: b };
+  const pad = withDeadZones(m, 'gamepad');
+  assert.deepEqual([pad.roll.dead, pad.pitch.dead, pad.yaw.dead, pad.throttle.dead], [0.08, 0.08, 0.02, undefined]);
+  assert.equal(withDeadZones(m, 'radio'), m);
 });

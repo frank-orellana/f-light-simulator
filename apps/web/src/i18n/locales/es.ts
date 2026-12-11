@@ -137,6 +137,7 @@ export const es: Messages = {
   off: 'No',
   cancel: 'Cancelar',
   invert: 'Invertir',
+  deadZone: (percent: number) => `Zona muerta ${percent} %`,
   rawChannels: 'Canales sin procesar (ejes y luego botones)',
   autoNext: (seconds: number) => `Sigue en ${seconds} s…`,
   controllerConfig: 'Configurar control',

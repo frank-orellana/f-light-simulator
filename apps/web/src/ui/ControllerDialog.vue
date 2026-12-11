@@ -5,7 +5,7 @@ import {
   auxOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, readControls, remapMode, STICK_MODES,
   type AuxName, type Binding, type ControlName, type Mapping, type StickMode,
 } from '@f-light/core/input';
-import { CONTROLLER_TYPES, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
+import { CONTROLLER_TYPES, withDeadZones, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
 import { raw } from './live';
 import { defaultControllerName } from './controllerName';
@@ -58,7 +58,7 @@ const usbIds = computed(() => {
 /** A guided calibration's result: the sticks and the switches it found; switches it skipped
  *  keep their old assignment. Saved at once (Save and fly). */
 function guidedDone(m: Mapping, newType: ControllerType, newMode: StickMode) {
-  mapping.value = { ...auxOf(mapping.value), ...m };
+  mapping.value = withDeadZones({ ...auxOf(mapping.value), ...m }, newType);
   type.value = newType;
   if (newMode !== mode.value) { keepMapping = true; mode.value = newMode; }
   calibratedMode.value = newMode; // calibrated as the pilot flies now
@@ -86,6 +86,13 @@ function invert(name: ControlName) {
   const b = mapping.value?.[name];
   if (!b) return;
   mapping.value![name] = invertBinding(b);
+  dirty.value = true;
+}
+function setDead(name: ControlName, dead: number) {
+  const b = mapping.value?.[name];
+  if (!b) return;
+  const { dead: _, ...rest } = b;
+  mapping.value![name] = dead > 0 ? { ...rest, dead } : rest;
   dirty.value = true;
 }
 function bindAux(name: AuxName, b: Binding | undefined) {
@@ -150,7 +157,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
         <template v-if="mapping && live">
           <div class="live"><SetupSticks :mode="mode" :controls="live" :set="allSet" /></div>
           <p>{{ t.checkHelp }}</p>
-          <LiveControls :mapping="mapping" :axes="axes" @invert="invert" />
+          <LiveControls :mapping="mapping" :axes="axes" @invert="invert" @dead="setDead" />
           <AuxControls :mapping="mapping" :axes="axes" @bind="bindAux" />
         </template>
         <p v-else>{{ t.notCalibrated }}</p>
