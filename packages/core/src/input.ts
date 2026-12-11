@@ -137,20 +137,32 @@ export function combineInputs(inputs: readonly Controls[]): Controls {
   return Object.keys(aux).length ? { ...sticks, aux } : sticks;
 }
 
-/** Minimum change in throttle (0..1) that counts as deliberately moving a source (ignores jitter). */
-export const THROTTLE_MOVE_THRESHOLD = 0.02;
+/** Minimum change in an analog axis (0..1 or -1..1) that counts as deliberate movement (ignores jitter). */
+export const AXIS_MOVE_THRESHOLD = 0.02;
 
-/**
- * Picks throttle across multiple active sources (several controllers, keyboard, touch):
- * whichever source moved most recently owns throttle, so an untouched controller parked
- * above zero never acts as a floor while flying another.
- */
-export class ThrottleArbiter {
+export type AxisKind = 'centred' | 'lever' | 'switch';
+
+export interface SourceReading {
+  /** Stable identifier for this input source (e.g. 'pad-0', 's-1'). */
+  id: string;
+  controls: Controls;
+  /** Optional set of stick axes bound by this source (omitted means all four stick axes). */
+  bound?: ReadonlySet<ControlName>;
+}
+
+/** Per-channel last-moved-wins arbiter for one centred stick, lever, or switch. */
+class ChannelArbiter {
   private last = new Map<string, number>();
   private owner: string | null = null;
+  private readonly kind: AxisKind;
+  private readonly threshold: number;
 
-  /** Entries: [id, throttle] for each active source that binds/provides throttle. */
-  read(entries: readonly (readonly [id: string, value: number])[]): number {
+  constructor(kind: AxisKind) {
+    this.kind = kind;
+    this.threshold = kind === 'switch' ? 0.001 : AXIS_MOVE_THRESHOLD;
+  }
+
+  read(entries: readonly (readonly [id: string, value: number])[], claimed: string | null): number {
     if (entries.length === 0) {
       this.last.clear();
       this.owner = null;
@@ -158,7 +170,7 @@ export class ThrottleArbiter {
     }
     const present = new Set<string>();
     let movedId: string | null = null;
-    let movedDelta = THROTTLE_MOVE_THRESHOLD;
+    let movedDelta = this.threshold;
 
     for (const [id, value] of entries) {
       present.add(id);
@@ -172,7 +184,7 @@ export class ThrottleArbiter {
           movedId = id;
         }
         // Keep the untouched anchor on non-owners so slow smooth movements still cross the threshold.
-        if (delta >= THROTTLE_MOVE_THRESHOLD || id === this.owner) {
+        if (delta >= this.threshold || id === this.owner) {
           this.last.set(id, value);
         }
       }
@@ -184,25 +196,109 @@ export class ThrottleArbiter {
     if (this.owner && !present.has(this.owner)) this.owner = null;
     if (movedId) this.owner = movedId;
 
-    if (this.owner) {
-      const owned = entries.find(([id]) => id === this.owner);
-      if (owned) return owned[1];
+    const pick = this.owner ?? (claimed && present.has(claimed) ? claimed : null);
+    if (pick) {
+      const found = entries.find(([id]) => id === pick);
+      if (found) return found[1];
     }
     if (entries.length === 1) return entries[0][1];
-    let max = 0;
-    for (const [, v] of entries) if (v > max) max = v;
-    return max;
+
+    if (this.kind === 'lever') {
+      let max = 0;
+      for (const [, v] of entries) if (v > max) max = v;
+      return max;
+    }
+    if (this.kind === 'centred') {
+      // Before any stick moves, pick the source nearest to centre so a tilted idle stick never pulls off-centre.
+      let best = entries[0][1];
+      for (let i = 1; i < entries.length; i++) {
+        if (Math.abs(entries[i][1]) < Math.abs(best)) best = entries[i][1];
+      }
+      return best;
+    }
+    return entries[entries.length - 1][1];
   }
 
-  /** Lets a freshly calibrated or selected controller claim throttle immediately. */
   claim(id: string) {
-    this.owner = id;
+    if (this.last.has(id)) this.owner = id;
+    else this.owner = null;
+  }
+
+  reset() {
+    this.owner = null;
+    this.last.clear();
+  }
+}
+
+/**
+ * Combines multiple active input sources (several controllers, keyboard, touch) using
+ * per-axis last-moved-wins arbitration: whichever source moved a stick, lever, or switch
+ * most recently owns that axis, so an idle second controller parked above zero or with stick
+ * drift never interferes, while split rigs (stick + separate pedals + throttle) still work.
+ */
+export class InputArbiter {
+  private readonly sticks: Record<ControlName, ChannelArbiter> = {
+    roll: new ChannelArbiter('centred'),
+    pitch: new ChannelArbiter('centred'),
+    yaw: new ChannelArbiter('centred'),
+    throttle: new ChannelArbiter('lever'),
+  };
+  private readonly aux = new Map<AuxName, ChannelArbiter>();
+  private claimed: string | null = null;
+
+  read(readings: readonly SourceReading[]): Controls {
+    if (readings.length === 0) {
+      for (const name of CONTROL_NAMES) this.sticks[name].read([], null);
+      for (const arb of this.aux.values()) arb.read([], null);
+      return { ...NEUTRAL };
+    }
+
+    const out = { ...NEUTRAL };
+    for (const name of CONTROL_NAMES) {
+      const entries: [string, number][] = [];
+      for (const r of readings) {
+        if (!r.bound || r.bound.has(name)) entries.push([r.id, r.controls[name]]);
+      }
+      const v = this.sticks[name].read(entries, this.claimed);
+      out[name] = name === 'throttle' ? clamp(v, 0, 1) : clamp1(v);
+    }
+
+    const auxEntries = new Map<AuxName, [string, number][]>();
+    for (const r of readings) {
+      if (!r.controls.aux) continue;
+      for (const [name, v] of Object.entries(r.controls.aux) as [AuxName, number | undefined][]) {
+        if (v === undefined) continue;
+        let list = auxEntries.get(name);
+        if (!list) auxEntries.set(name, list = []);
+        list.push([r.id, v]);
+      }
+    }
+
+    const auxOut: Partial<Record<AuxName, number>> = {};
+    for (const [name, list] of auxEntries) {
+      let arb = this.aux.get(name);
+      if (!arb) this.aux.set(name, arb = new ChannelArbiter(AUX_CONTROLS[name].kind));
+      auxOut[name] = arb.read(list, this.claimed);
+    }
+    for (const [name, arb] of this.aux) {
+      if (!auxEntries.has(name)) arb.read([], null);
+    }
+
+    return Object.keys(auxOut).length ? { ...out, aux: auxOut } : out;
+  }
+
+  /** Lets a freshly calibrated or selected controller claim all axes it binds immediately. */
+  claim(id: string) {
+    this.claimed = id;
+    for (const name of CONTROL_NAMES) this.sticks[name].claim(id);
+    for (const arb of this.aux.values()) arb.claim(id);
   }
 
   /** Clears ownership and baselines (e.g. after a flight reset) so resets don't look like movement. */
   reset() {
-    this.owner = null;
-    this.last.clear();
+    this.claimed = null;
+    for (const name of CONTROL_NAMES) this.sticks[name].reset();
+    for (const arb of this.aux.values()) arb.reset();
   }
 }
 export interface Range { min: number; max: number }

@@ -1,7 +1,7 @@
 // Everything the player can fly with is an input source: keyboard, touch sticks, gamepads
 // and radios, and later the mouse or a phone on the same network. All sources in use are
 // read every frame and combined, so they work together.
-import { combineInputs, ThrottleArbiter, type Controls } from '@f-light/core/input';
+import { InputArbiter, type Controls, type SourceReading } from '@f-light/core/input';
 
 export interface InputSource {
   /**
@@ -16,27 +16,22 @@ export interface InputSource {
   dispose?(): void;
 }
 
-/** A set of sources read as one. Last-moved throttle wins so an idle source never floors power. */
+/** A set of sources read as one. Per-axis last-moved wins so an idle source never interferes. */
 export function createInputs(sources: InputSource[]) {
-  const throttle = new ThrottleArbiter();
+  const arbiter = new InputArbiter();
   return {
-    /** Every source in use, combined (see combineInputs + ThrottleArbiter). */
+    /** Every source in use, combined per axis (see InputArbiter). */
     read(dt: number): Controls {
-      const readings: Controls[] = [];
-      const throttles: [string, number][] = [];
+      const readings: SourceReading[] = [];
       for (let i = 0; i < sources.length; i++) {
         const c = sources[i].read(dt); // every source, every frame: some keep state as they read
-        if (c) {
-          readings.push(c);
-          throttles.push([`s-${i}`, c.throttle]);
-        }
+        if (c) readings.push({ id: `s-${i}`, controls: c });
       }
-      const combined = combineInputs(readings);
-      return { ...combined, throttle: throttle.read(throttles) };
+      return arbiter.read(readings);
     },
     reset() {
       for (const s of sources) s.reset?.();
-      throttle.reset();
+      arbiter.reset();
     },
     dispose() { for (const s of sources) s.dispose?.(); },
   };

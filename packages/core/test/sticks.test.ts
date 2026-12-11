@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auxOf, bindingInputs, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
-  ThrottleArbiter, toStick, type Binding, type Controls, type SwitchSteps,
+  auxOf, bindingInputs, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
+  toStick, type Binding, type ControlName, type Controls, type SwitchSteps,
 } from '../src/input.ts';
 import { controllerFromText, mappingInMode, migrateProfile, withDeadZones } from '../src/profile.ts';
 
@@ -294,22 +294,61 @@ test('mirrorHalf: a stick moved one way from the middle reads both ways; a trigg
   assert.deepEqual(mirrorHalf(hat), hat);
 });
 
-test('ThrottleArbiter: last-moved throttle wins, ignoring idle controllers and small jitter', () => {
-  const arbiter = new ThrottleArbiter();
-  // Two controllers plugged in: pocket parked at 0.35, HOTAS at 0.50 -> falls back to max before anyone moves.
-  assert.equal(arbiter.read([['pocket', 0.35], ['hotas', 0.5]]), 0.5);
-  // HOTAS pulls all the way back to 0 while pocket stays parked at 0.35 -> HOTAS owns throttle and reaches 0!
-  assert.equal(arbiter.read([['pocket', 0.35], ['hotas', 0.2]]), 0.2);
-  assert.equal(arbiter.read([['pocket', 0.35], ['hotas', 0]]), 0);
-  // Small potentiometer jitter (< 0.02) on untouched pocket does not steal ownership.
-  assert.equal(arbiter.read([['pocket', 0.358], ['hotas', 0]]), 0);
-  assert.equal(arbiter.read([['pocket', 0.345], ['hotas', 0]]), 0);
-  // Slow smooth move on pocket eventually crosses threshold from its untouched baseline and takes over.
-  assert.equal(arbiter.read([['pocket', 0.362], ['hotas', 0]]), 0);
-  assert.equal(arbiter.read([['pocket', 0.375], ['hotas', 0]]), 0.375);
-  // Claiming a controller immediately switches ownership without needing movement first.
-  arbiter.claim('hotas');
-  assert.equal(arbiter.read([['pocket', 0.375], ['hotas', 0]]), 0);
-  // Unplugging the owner falls back cleanly to the remaining source.
-  assert.equal(arbiter.read([['pocket', 0.375]]), 0.375);
+test('InputArbiter: last-moved wins per axis for levers, centred sticks, switches and split rigs', () => {
+  const arbiter = new InputArbiter();
+  const c = (over: Partial<Controls>): Controls => ({ ...NEUTRAL, ...over });
+
+  // Two controllers plugged in: pocket parked at 0.35 throttle with slight roll drift (-0.15), HOTAS centred at 0.50.
+  let out = arbiter.read([
+    { id: 'pocket', controls: c({ roll: -0.15, throttle: 0.35, aux: { flaps: 0.5, arm: 0 } }) },
+    { id: 'hotas', controls: c({ roll: 0, throttle: 0.5, aux: { flaps: 0, arm: 0 } }) },
+  ]);
+  // Before movement: centred axis picks closest to 0 (ignoring pocket drift), lever falls back to max.
+  assert.equal(out.roll, 0);
+  assert.equal(out.throttle, 0.5);
+  assert.equal(out.aux?.flaps, 0.5);
+
+  // HOTAS pulls throttle to 0, banks right, and moves flaps to 0 -> HOTAS wins those axes cleanly.
+  arbiter.read([
+    { id: 'pocket', controls: c({ roll: -0.15, throttle: 0.35, aux: { flaps: 0.5, arm: 0 } }) },
+    { id: 'hotas', controls: c({ roll: 0.4, throttle: 0.2, aux: { flaps: 0.2, arm: 0 } }) },
+  ]);
+  out = arbiter.read([
+    { id: 'pocket', controls: c({ roll: -0.145, throttle: 0.358, aux: { flaps: 0.5, arm: 0 } }) }, // small jitter ignored
+    { id: 'hotas', controls: c({ roll: 0.4, throttle: 0, aux: { flaps: 0, arm: 0 } }) },
+  ]);
+  assert.equal(out.roll, 0.4);
+  assert.equal(out.throttle, 0);
+  assert.equal(out.aux?.flaps, 0);
+
+  // Flipping a switch on pocket (first in list) works even though hotas stays untouched at 0!
+  out = arbiter.read([
+    { id: 'pocket', controls: c({ roll: -0.145, throttle: 0.358, aux: { flaps: 0.5, arm: 1 } }) },
+    { id: 'hotas', controls: c({ roll: 0.4, throttle: 0, aux: { flaps: 0, arm: 0 } }) },
+  ]);
+  assert.equal(out.aux?.arm, 1);
+
+  // Slow smooth move on pocket throttle crosses threshold from its untouched baseline and takes over.
+  arbiter.read([
+    { id: 'pocket', controls: c({ throttle: 0.362 }) },
+    { id: 'hotas', controls: c({ throttle: 0 }) },
+  ]);
+  out = arbiter.read([
+    { id: 'pocket', controls: c({ throttle: 0.375 }) },
+    { id: 'hotas', controls: c({ throttle: 0 }) },
+  ]);
+  assert.equal(out.throttle, 0.375);
+
+  // Split rig: HOTAS (roll/pitch/throttle) + standalone rudder pedals (yaw only) work simultaneously.
+  const rig = new InputArbiter();
+  const hotasBound = new Set<ControlName>(['roll', 'pitch', 'throttle']);
+  const pedalsBound = new Set<ControlName>(['yaw']);
+  rig.claim('hotas');
+  out = rig.read([
+    { id: 'hotas', controls: c({ roll: 0.5, pitch: -0.2, throttle: 0.7 }), bound: hotasBound },
+    { id: 'pedals', controls: c({ yaw: -0.6 }), bound: pedalsBound },
+  ]);
+  assert.deepEqual({ roll: out.roll, pitch: out.pitch, yaw: out.yaw, throttle: out.throttle }, {
+    roll: 0.5, pitch: -0.2, yaw: -0.6, throttle: 0.7,
+  });
 });
