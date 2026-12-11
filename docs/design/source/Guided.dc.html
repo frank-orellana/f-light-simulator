@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guided calibration</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.gc{container-type:size;width:100%;height:100vh;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#1b2c3d,#0d141c 70%);color:#eef3f7;font-family:Barlow,system-ui,sans-serif;font-size:16px}
+.gc .app{height:100%;display:flex;flex-direction:column;max-width:1100px;margin:0 auto;padding:12px 20px;box-sizing:border-box;gap:8px}
+.gc button,.gc select{font:inherit;color:#eef3f7;background:#17222e;border:1px solid #2c3d4e;border-radius:10px;min-height:44px;padding:0 18px;cursor:pointer;min-width:0}
+.gc button:focus-visible,.gc select:focus-visible{outline:3px solid #6fd0ff;outline-offset:2px}
+.gc .hd,.gc .ft{display:flex;align-items:center;gap:12px}
+.gc .prog{flex:1;display:flex;gap:4px}
+.gc .prog i{flex:1;height:6px;border-radius:3px;background:#2c3d4e}
+.gc .main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.gc .say{display:flex;flex-direction:column;gap:6px;align-items:center}
+.gc h1{margin:0;font:700 40px/1.05 'Barlow Condensed',Barlow,sans-serif}
+.gc p{margin:0;color:#c2d0dc;max-width:560px;line-height:1.35}
+.gc .stage{container-type:size;flex:1;min-height:0;align-self:stretch}
+.gc .art{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3cqh}
+.gc .plane{width:min(30cqw,26cqh,150px);flex:none}
+.gc .sticks{display:flex;gap:6cqw;justify-content:center}
+.gc .stk{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;font-weight:600}
+.gc .pad{position:relative;width:min(36cqw,52cqh,230px);aspect-ratio:1;border-radius:50%;border:2px solid #2c3d4e;background:#101a24;box-sizing:border-box}
+.gc .pad i{position:absolute;background:#2c3d4e}
+.gc .knob{position:absolute;width:22%;height:22%;margin:-11% 0 0 -11%;border-radius:50%;background:#eef3f7;box-shadow:0 3px 10px rgba(0,0,0,.5)}
+.gc .arrow{position:absolute;transform:translate(-50%,-50%);font-size:26px;line-height:1;color:#ff8a3d}
+.gc .card{display:flex;flex-direction:column;gap:8px;width:min(100%,420px);max-height:100%;overflow:auto;text-align:left}
+.gc .line{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:#17222e}
+.gc .big{height:min(60cqh,140px);aspect-ratio:1;border-radius:50%;border:3px solid #6fd0ff;display:grid;place-items:center;font-size:min(22cqh,48px);animation:gcp 1.6s ease-in-out infinite}
+@keyframes gcp{50%{transform:scale(1.08);border-color:#ff8a3d}}
+.gc .status{min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-weight:600}
+.gc .count{width:180px;height:4px;border-radius:2px;background:#243444;overflow:hidden}
+.gc .count span{display:block;height:100%;background:#3ecf8e}
+@container (orientation:landscape) and (max-height:430px){
+.gc{font-size:13px}
+.gc .app{padding:6px 10px;gap:4px}
+.gc button,.gc select{min-height:32px;padding:0 12px}
+.gc .main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-rows:minmax(0,1fr) auto;column-gap:14px}
+.gc .say{grid-column:1;grid-row:1;justify-content:center}
+.gc .status{grid-column:1;grid-row:2;min-height:30px}
+.gc .stage{grid-column:2;grid-row:1/3}
+.gc h1{font-size:24px}
+.gc .stk{font-size:11px;gap:2px}
+.gc .pad{width:min(40cqw,48cqh,150px)}
+}
+@container (orientation:portrait) and (max-width:420px){
+.gc{font-size:14px}
+.gc .app{padding:8px 12px}
+.gc h1{font-size:28px}
+.gc button,.gc select{min-height:38px;padding:0 12px}
+.gc .pad{width:min(38cqw,40cqh,140px)}
+}
+@media (prefers-reduced-motion:reduce){.gc .big{animation:none}}
+</style>
+</helmet>
+<div class="gc"><div class="app">
+<header class="hd">
+<button onClick="{{ back }}" aria-label="Back" style="font-size:20px;padding:0 14px">&#8249;</button>
+<div class="prog" role="img" aria-label="{{ progressText }}"><sc-for list="{{ bars }}" as="b" hint-placeholder-count="9"><i style="background:{{ b.c }}"></i></sc-for></div>
+<button onClick="{{ exit }}">Exit</button>
+</header>
+
+<main class="main">
+<div class="say">
+<h1>{{ title }}</h1>
+<p>{{ text }}</p>
+<sc-if value="{{ hasUsual }}" hint-placeholder-val="{{ false }}"><p style="color:#8be3a1">{{ usual }}</p></sc-if>
+</div>
+
+<div class="stage"><div class="art">
+<sc-if value="{{ isConnect }}" hint-placeholder-val="{{ false }}"><div class="big" aria-hidden="true">&#127918;</div></sc-if>
+<sc-if value="{{ isFound }}" hint-placeholder-val="{{ false }}"><div class="card">
+<label class="line">Type<select value="{{ type }}" onChange="{{ setType }}"><option value="radio">RC radio</option><option value="pad">Gamepad</option><option value="stick">Flight stick</option><option value="yoke">Yoke</option><option value="wheel">Wheel and pedals</option></select></label>
+<sc-if value="{{ asksMode }}" hint-placeholder-val="{{ true }}"><label class="line">Stick mode<select value="{{ mode }}" onChange="{{ setMode }}"><option value="1">Mode 1: power on the right</option><option value="2">Mode 2: power on the left</option><option value="3">Mode 3</option><option value="4">Mode 4</option></select></label></sc-if>
+</div></sc-if>
+<sc-if value="{{ hasPlane }}" hint-placeholder-val="{{ true }}"><svg class="plane" viewBox="0 0 48 36" fill="none" stroke="#6fd0ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ planeD }}" transform="{{ planeT }}"></path></svg></sc-if>
+<sc-if value="{{ hasSticks }}" hint-placeholder-val="{{ true }}"><div class="sticks">
+<sc-for list="{{ sticks }}" as="p" hint-placeholder-count="2">
+<div class="stk">
+<span style="color:{{ p.vc }}">&#8597; {{ p.vn }}</span>
+<div class="pad" role="img" aria-label="{{ p.label }}" style="border-color:{{ p.ring }}"><i style="left:50%;top:10%;bottom:10%;width:1px"></i><i style="top:50%;left:10%;right:10%;height:1px"></i><sc-if value="{{ p.hot }}" hint-placeholder-val="{{ false }}"><span class="arrow" style="left:{{ p.ax }};top:{{ p.ay }}">{{ p.arrow }}</span></sc-if><div class="knob" style="left:{{ p.x }};top:{{ p.y }}"></div></div>
+<span style="color:{{ p.hc }}">&#8596; {{ p.hn }}</span>
+</div>
+</sc-for>
+</div></sc-if>
+<sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}"><div class="card">
+<sc-for list="{{ done }}" as="d" hint-placeholder-count="4"><div class="line"><span><b>{{ d.name }}</b> <span style="color:#a9bac9">{{ d.src }}</span></span><sc-if value="{{ d.axis }}" hint-placeholder-val="{{ true }}"><button onClick="{{ d.invert }}" aria-pressed="{{ d.on }}">{{ d.label }}</button></sc-if></div></sc-for>
+</div></sc-if>
+</div></div>
+
+<div class="status" role="status">
+<span style="color:{{ statusColor }}">{{ status }}</span>
+<sc-if value="{{ counting }}" hint-placeholder-val="{{ false }}"><div class="count"><span style="width:{{ countW }}"></span></div></sc-if>
+</div>
+</main>
+
+<footer class="ft">
+<sc-if value="{{ canSkip }}" hint-placeholder-val="{{ true }}"><button onClick="{{ skip }}">{{ skipLabel }}</button></sc-if>
+<sc-if value="{{ canRetry }}" hint-placeholder-val="{{ false }}"><button onClick="{{ retry }}">Try again</button></sc-if>
+<span style="flex:1"></span>
+<button onClick="{{ next }}" disabled="{{ waiting }}" style="background:{{ nextBg }};border-color:{{ nextBg }};color:{{ nextFg }};font-weight:600">{{ nextLabel }}</button>
+</footer>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"step":{"editor":"enum","options":["connect","found","range","rest","thr","rud","ele","ail","fmode","arm","done"],"default":"connect"},"type":{"editor":"enum","options":["radio","pad","stick","yoke","wheel"],"default":"radio"},"$preview":{"width":1280,"height":720}}'>
+const STEPS=['connect','found','range','rest','thr','rud','ele','ail','fmode','arm','done'];
+const STICKS={1:[['rud','ele'],['ail','thr']],2:[['rud','thr'],['ail','ele']],3:[['ail','ele'],['rud','thr']],4:[['ail','thr'],['rud','ele']]};
+const WORD={thr:'Power',rud:'Yaw',ele:'Pitch',ail:'Roll',fmode:'Flight mode',arm:'Arm motors'};
+// direction asked for: [x, y] on the virtual stick
+const AIM={thr:[0,1],rud:[1,0],ele:[0,-1],ail:[1,0]};
+const PLANE='M24 4v26 M6 16h36 M16 30h16';
+const NAME={radio:'RadioMaster Pocket (USB)',pad:'Xbox Wireless Controller',stick:'Logitech Extreme 3D Pro',yoke:'Logitech Flight Yoke System',wheel:'Logitech G920 with pedals'};
+const KIND={radio:'radio',pad:'gamepad',stick:'flight stick',yoke:'yoke',wheel:'wheel'};
+const FOUND={radio:'thr Axis 3|rud Axis 4|ele Axis 2|ail Axis 1|fmode Switch on axis 8|arm Switch on axis 5',pad:'thr Axis 2|rud Axis 1|ele Axis 4|ail Axis 3|fmode Button 6|arm Button 10',stick:'thr Axis 4|rud Axis 3|ele Axis 2|ail Axis 1|fmode Button 3|arm Button 7',yoke:'thr Axis 3|rud Hat, left and right|ele Axis 2|ail Axis 1|fmode Button 4|arm Button 2',wheel:'thr Gas pedal|rud Clutch and brake|ele Buttons 5 and 6|ail Wheel|fmode Button 4|arm Button 8'};
+const USUAL={radio:{thr:'the stick that stays where you leave it',fmode:'a 3-position switch',arm:'a 2-position switch out of easy reach'},pad:{thr:'left stick, or the right trigger',rud:'left stick, or the shoulder buttons',ele:'right stick',ail:'right stick',fmode:'a shoulder button',arm:'Start or Menu'},stick:{thr:'the slider or throttle lever',rud:'twist the grip',ele:'push and pull',ail:'left and right',fmode:'a base button',arm:'a base button away from your thumb'},yoke:{thr:'a throttle lever',rud:'rudder pedals, or the hat',ele:'push and pull',ail:'turn the yoke',fmode:'a panel switch',arm:'a toggle switch'},wheel:{thr:'the gas pedal',rud:'clutch and brake',ele:'the paddles or D-pad',ail:'turn the wheel',fmode:'a wheel button',arm:'a button you will not hit while turning'}};
+
+class Component extends DCLogic {
+state={i:null,type:null,mode:'2',t:0,since:0,got:{},inv:{},skipped:{}};
+componentDidMount(){
+this.timer=setInterval(()=>{
+this.setState(s=>({t:s.t+.1,since:s.since+.1}));
+const k=this.step(),s=this.state;
+if(WORD[k]){
+if(!s.got[k]&&s.since>2.5)this.setState({got:{...s.got,[k]:true},since:0});
+else if(s.got[k]&&s.since>2.5&&s.i!==null)this.go(1);
+}else if((k==='rest'&&s.i!==null||k==='connect')&&s.since>3)this.go(1);
+},100);
+}
+componentWillUnmount(){clearInterval(this.timer);}
+index(){return this.state.i??Math.max(0,STEPS.indexOf(this.props.step||'connect'));}
+step(){return STEPS[this.index()];}
+go(d){this.setState({i:Math.min(STEPS.length-1,Math.max(0,this.index()+d)),since:0});}
+renderVals(){
+const s=this.state,k=this.step(),i=this.index(),type=s.type||this.props.type||'radio',t=s.t;
+const src={};FOUND[type].split('|').forEach(x=>{const n=x.indexOf(' ');src[x.slice(0,n)]=x.slice(n+1);});
+const isFn=!!WORD[k],aim=AIM[k],got=!!s.got[k];
+const wave=(1-Math.cos(t*2.6))/2;
+const sticks=STICKS[s.mode].map((p,n)=>{
+const [h,v]=p,hotH=h===k,hotV=v===k,hot=hotH||hotV;
+let x=0,y=v==='thr'?-1:0;
+if(k==='range'){const w=t*2+n*2;x=Math.cos(w);y=Math.sin(w);}
+if(hot&&aim){if(hotH)x=aim[0]*wave;else y=v==='thr'?-1+2*wave:aim[1]*wave;}
+if(k==='done'){x=Math.sin(t*.8+n)*.6;y=Math.cos(t*.6+n)*.5;}
+return {x:(50+x*34)+'%',y:(50-y*34)+'%',hot,
+arrow:hotH?'→':aim&&aim[1]<0?'↓':'↑',
+ax:hotH?'86%':'50%',ay:hotV?(aim&&aim[1]<0?'86%':'14%'):'50%',
+ring:hot?'#ff8a3d':'#2c3d4e',hn:WORD[h],vn:WORD[v],hc:hotH?'#ff8a3d':'#a9bac9',vc:hotV?'#ff8a3d':'#a9bac9',
+label:(n?'Right':'Left')+' virtual stick: '+WORD[v]+' and '+WORD[h]};
+});
+const TEXT={
+connect:['Press any button','Move a stick or press a button on your controller so we can find it. Keyboard and touch keep working.'],
+found:['Found your '+KIND[type],type==='wheel'?NAME[type]+'. Fly with the wheel for roll, the gas for power, clutch and brake for yaw.':NAME[type]+'. Change anything that is wrong.'],
+range:['Move everything all the way','Every stick, pedal, lever and knob, as far as it goes. This teaches the sim how far yours can travel.'],
+rest:['Now let go','Leave the sticks and pedals alone, with power at its lowest.'],
+thr:['Give it full power','Move what you want for the motor to maximum, and hold it there.'],
+rud:['Turn the nose right','Yaw (rudder) points the nose left or right.'],
+ele:['Pull back to climb','Pitch (elevator) tips the nose up or down.'],
+ail:['Roll to the right','Roll (aileron) leans the wings to turn.'],
+fmode:['Pick your flight mode control','Flip or press what you want to use to change how much the sim helps you.'],
+arm:['Pick your arm control','Flip or press what will switch the motors on and off, so they never start by accident.'],
+done:['Try it out','Move your controls and check the sticks follow. Invert anything that goes the wrong way.']};
+const usual=USUAL[type][k];
+const planeK=isFn&&aim?k:null;
+const v=wave*(planeK==='ele'?-1:1);
+const planeD=planeK==='thr'?'M32 6v22 M16 17h32 M26 28h12 M'+(18-v*14)+' 12H20 M'+(18-v*12)+' 20H20':PLANE;
+const planeT=planeK==='ail'?'rotate('+v*35+' 24 18)':planeK==='rud'?'rotate('+v*25+' 24 17)':planeK==='ele'?'translate(0 '+v*4+')':'';
+const done=['thr','rud','ele','ail','fmode','arm'].filter(f=>!s.skipped[f]).map(f=>({name:WORD[f],src:src[f],axis:!!AIM[f],on:!!s.inv[f],label:s.inv[f]?'Inverted':'Invert',invert:()=>this.setState({inv:{...s.inv,[f]:!s.inv[f]}})}));
+const waiting=k==='connect'||(isFn&&!got);
+const optional=k==='fmode'||k==='arm';
+return {
+type,mode:s.mode,setType:e=>this.setState({type:e.target.value,since:0}),setMode:e=>this.setState({mode:e.target.value}),asksMode:type==='radio'||type==='pad',
+bars:STEPS.slice(1).map((_,n)=>({c:n<i-1?'#3ecf8e':n===i-1?'#ff8a3d':'#2c3d4e'})),progressText:'Step '+(i+1)+' of '+STEPS.length,
+title:TEXT[k][0],text:TEXT[k][1],hasUsual:!!usual,usual:usual?'Usually: '+usual+'.':'',
+isConnect:k==='connect',isFound:k==='found',isDone:k==='done',hasPlane:!!planeK,planeD,planeT,
+hasSticks:['range','rest','thr','rud','ele','ail','done'].includes(k),sticks,done,
+status:k==='connect'?'Waiting for a controller...':isFn?(got?'Got it: '+src[k]:'Waiting for you to move something...'):k==='rest'?'Reading the resting position...':'',
+statusColor:got?'#3ecf8e':'#a9bac9',
+counting:s.i!==null&&((isFn&&got)||k==='rest'),countW:Math.min(100,s.since/(k==='rest'?3:2.5)*100)+'%',
+canSkip:isFn,skipLabel:optional?'Skip':'I have no '+(WORD[k]||'').toLowerCase()+' control',
+skip:()=>{this.setState({skipped:{...s.skipped,[k]:true}});this.go(1);},
+canRetry:isFn&&got,retry:()=>this.setState({got:{...s.got,[k]:false},since:0}),
+waiting,next:()=>this.go(1),nextLabel:k==='done'?'Save and fly':k==='found'?'Looks right':'Next',
+nextBg:waiting?'#17222e':'#ff8a3d',nextFg:waiting?'#6d7f90':'#1a0d02',
+back:()=>{if(WORD[STEPS[i-1]])this.setState({got:{...s.got,[STEPS[i-1]]:false}});this.go(-1);},
+exit:()=>this.setState({i:0,got:{},skipped:{},inv:{},since:0})
+};
+}
+}
+</script>
+</body>
+</html>

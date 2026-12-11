@@ -10,6 +10,7 @@ design viewer to run.
 - `source/Welcome.dc.html`: first-run welcome message
 - `source/Controller.dc.html`: controller setup (radio, gamepad, yoke, flight stick, wheel)
 - `source/ControllerPedals.dc.html`, `source/ControllerNew.dc.html`: rig and not-set-up states
+- `source/Guided.dc.html`: guided calibration (`Guided*.dc.html` are steps and sizes)
 - Other `.dc.html` files: these screens at other sizes
 - `source/canvas.json`: view sizes and titles
 
@@ -27,7 +28,13 @@ design viewer to run.
 - Live view beside (landscape) or above (portrait) the Controls, Setup and Raw
   tabs. Save and Cancel always visible. Row actions sit behind Edit.
 - Bindings are named by what they are (Axis 3, Button 5, switch positions).
-- A banner says where the setup came from, with Quick sweep and Start from scratch.
+- A banner appears only for a guessed or missing setup. It asks the player to move
+  everything as far as it goes (the range sweep, without that name). No banner for a
+  saved setup; Start again is in the Setup tab.
+- Small screens use smaller sticks, type and buttons.
+- Guided calibration: one instruction per screen: find the controller, type and stick
+  mode, full range, rest, Power, Yaw, Pitch, Roll, flight mode, arm, check and save.
+  Detected inputs move on by themselves; Back always works.
 - Assign shows what it found; two one-way inputs are asked for one at a time.
 - Pedals prompt offers pedals only or radio and pedals. Saving then asks between
   these controllers together and this controller always.
@@ -37,7 +44,9 @@ design viewer to run.
 ## Open items
 - Airplane and helicopter names and specs are placeholders.
 - Recommended-radios and controller-setup links are placeholders.
-- Settings and guided calibration screens (including first connect) are not designed.
+- Settings is not designed. Guided calibration is a first pass: airplane and
+  helicopter extras (flaps, gear, collective, hold), reset and view steps, combined
+  controllers and controller-only navigation are not designed.
 - Controller setup still needs: a controller-only navigation path, and Copy,
   Export and Import beyond placeholders.
 - Controller setup: example bindings, devices and the "240 players" figure are

@@ -79,6 +79,24 @@ body{margin:0}
 .cs .found{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;padding:8px;border-radius:8px;border:1px solid #6fd0ff}
 .cs .found span{flex:1 1 160px}
 @container (orientation:landscape) and (max-height:340px){.cs .aux div{padding:1px 6px;font-size:11px}.cs .stk{font-size:11px;gap:2px}.cs .note{padding:6px 8px} }
+.cs .narrow{display:none}
+@container (max-width:420px) or (max-height:420px){
+.cs .wide{display:none}.cs .narrow{display:inline}
+.cs{font-size:12px}
+.cs h1{font-size:16px}
+.cs button,.cs select,.cs input[type=text]{min-height:30px;border-radius:7px}
+.cs .sticks{gap:6cqw}
+.cs .stk{font-size:10px;gap:1px}
+.cs .pad{width:min(25cqw,42cqh,96px);border-width:1.5px}
+.cs .aux{gap:3px}
+.cs .aux div{padding:0 6px;font-size:10px;border-radius:6px}
+.cs .aux br{display:none}.cs .aux b{margin-left:4px}
+.cs .muted{font-size:11px}
+.cs .grp{font-size:13px;margin-top:8px}
+.cs .note{padding:5px 8px;margin-bottom:4px;gap:4px;line-height:1.25}
+.cs .tabs button{min-height:28px}
+}
+@container (orientation:portrait) and (max-width:420px){.cs .left{height:27%}}
 </style>
 </helmet>
 <div class="cs"><div class="app">
@@ -88,7 +106,7 @@ body{margin:0}
 <h1>Controller setup</h1>
 <div class="muted sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ device }}</div>
 </div>
-<button style="border-color:#6fd0ff;font-weight:600">Guided calibration</button>
+<button style="border-color:#6fd0ff;font-weight:600"><span class="wide">Guided calibration</span><span class="narrow">Calibrate</span></button>
 </header>
 
 <div class="body">
@@ -110,7 +128,7 @@ body{margin:0}
 <div class="scroll">
 <sc-if value="{{ isControls }}" hint-placeholder-val="{{ true }}">
 <sc-if value="{{ showSource }}" hint-placeholder-val="{{ true }}">
-<div class="note" role="status"><span><b>{{ sourceTitle }}</b><br><span class="muted">{{ sourceText }}</span></span><button onClick="{{ sweep }}" style="border-color:#6fd0ff">{{ sweepLabel }}</button><button onClick="{{ scratch }}">Start from scratch</button></div>
+<div class="note" role="status"><span><b>{{ sourceTitle }}</b><br><span class="muted">{{ sourceText }}</span></span><sc-if value="{{ isNew }}" hint-placeholder-val="{{ false }}"><button style="border-color:#6fd0ff">Start guided calibration</button></sc-if></div>
 </sc-if>
 <sc-if value="{{ showPrompt }}" hint-placeholder-val="{{ false }}">
 <div class="note" style="border-color:#ff8a3d"><span><b>Pedals connected. Use them for yaw?</b><br><span class="muted">G920 clutch and gas would turn the nose.</span></span><button onClick="{{ yesPedals }}" style="background:#ff8a3d;border-color:#ff8a3d;color:#1a0d02">Pedals only</button><button onClick="{{ bothPedals }}">Radio and pedals</button><button onClick="{{ noPedals }}">No</button></div>
@@ -318,10 +336,10 @@ return {
 type,setType:e=>this.change({type:e.target.value,bind:{},inv:{},steps:{},none:{}}),
 device:DEVICE[type]+(pedals?' + G920 pedals':''),
 sticks,aux,
-showSource:!s.saved&&!(pedals&&s.pedals===null),
+showSource:!s.saved&&!(pedals&&s.pedals===null)&&(fresh||type!=='radio'),
+isNew:fresh,
 sourceTitle:fresh?'No setup yet':ORIGIN[type][0],
-sourceText:s.sweeping===1?'Move all sticks and levers to their ends, then press Done.':fresh?'Use Guided calibration, or assign each control below.':s.sweeping===2?'Ranges checked.':ORIGIN[type][1],
-sweepLabel:s.sweeping===1?'Done':'Quick sweep',sweep:()=>this.change({sweeping:s.sweeping===1?2:1}),
+sourceText:fresh?'Guided calibration takes about a minute, or assign controls one by one below.':'Move everything as far as it goes. The sticks on screen should reach the edges and move the right way.',
 scratch:()=>this.change({scratched:true,bind:{},inv:{},steps:{},none:{},sweeping:0,tab:'controls'}),
 showPrompt:pedals&&s.pedals===null,yesPedals:()=>this.change({pedals:'only'}),bothPedals:()=>this.change({pedals:'both'}),noPedals:()=>this.setState({pedals:false}),
 tabs:[['controls','Controls'],['setup','Setup'],['raw','Raw']].map(([k,n])=>({name:n,...chip(s.tab===k),pick:()=>this.setState({tab:k})})),
