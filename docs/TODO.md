@@ -9,6 +9,10 @@ The user has started both; bring in their work, then build on it.
 - [ ] Aircraft menu redesign (the user's design): the start menu's aircraft choice. The setup
       screen (`ui/AircraftSetup.vue`, opened by "Set up …" under the aircraft cards) should
       find its place in it.
+- [ ] In-game menu (docs/design/README.md, In-game menu): quick buttons, the Paused panel and
+      the selection screens' Back to flight / Resume / New flight are in (`ui/InGameMenu.vue`).
+      Left: moving through the Paused panel with a controller (focus ring, A/B hints), and on
+      phones the attitude indicator top right, beside the Training card.
 - [ ] Airport imagery fetcher (the user's): more aerial imagery around airports. Fit it to
       the ground pipeline (now in f-light-geodata: `pnpm build-place`, cached in
       its `data/cache/build`), check each source's licence and attribution, and use it for the
@@ -104,7 +108,7 @@ Known issues, to deal with later:
       setups, rigs, suggestions, controller database): see docs/CONTROLLERS.md, Gaps.
 - [ ] The easy and trainer levels' own rates are still fixed.
 - [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
-      profile, opened from the start menu or the flight bar): the FPV camera angle, and rates
+      profile, opened from the start menu or the in-game menu): the FPV camera angle, and rates
       (a quad's Betaflight rates per axis, an airplane's dual rates and expo). Next: the FPV
       camera's field of view (now a per-view setting in Settings > Graphics; per camera would
       fit real lenses), and a rate switch (low/high rates on a controller switch).
