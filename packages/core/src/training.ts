@@ -239,6 +239,17 @@ export interface SteerCue {
   severity: 'gentle' | 'warn';
 }
 
+export type LiveCueTone = 'action' | 'ok' | 'warn';
+
+/** Dynamic center-of-view coaching cue telling the pilot what to adjust right now. */
+export interface LiveCue {
+  /** Locale key under `training.liveCues`. */
+  key: string;
+  /** Optional directional indicator (e.g. '▲', '▼', '◄', '►', '↑', '↓'). */
+  dir?: string;
+  tone: LiveCueTone;
+}
+
 export interface ScoreItem {
   labelKey: string;
   earned: number;
@@ -278,6 +289,8 @@ export interface LessonStep {
   checkpoint?: SpawnPose;
   /** Automatically reset the aircraft to `checkpoint` upon entering this step. */
   teleportOnEnter?: boolean;
+  /** Optional anchor-local waypoints [right, agl, forward] (m) for a smooth 3D glowing guide line. */
+  guidePath?: readonly Vec3[];
   markers?: readonly StepMarkerSpec[];
   goal: StepGoal;
   fail?: readonly StepFail[];
@@ -299,7 +312,7 @@ export interface LessonDefinition {
 
 export interface TrainingMarker {
   id: string;
-  kind: 'gate' | 'zone' | 'volume' | 'path' | 'orb' | 'pointer';
+  kind: 'gate' | 'zone' | 'volume' | 'path' | 'guide' | 'orb' | 'pointer';
   state: 'active' | 'next' | 'passed' | 'warning';
   /** World-space metres (x right, y up, z forward). */
   position: Vec3;
@@ -335,6 +348,8 @@ export interface TrainingSnapshot {
   speedState: SpeedState | null;
   /** Lateral steering nudge when drifting off the lesson centerline; null when centred. */
   steerCue: SteerCue | null;
+  /** Live center-of-view coaching cue (more/less throttle, pull up, turn, hold steady); null when idle. */
+  liveCue: LiveCue | null;
   warningKey: string | null;
   failKey: string | null;
   /** Whole seconds left until automatic checkpoint restart after a fail; 0 when not failed. */
@@ -551,6 +566,10 @@ interface EvalContext {
   groundAt: (x: number, z: number) => number;
   markers: TrainingMarker[];
   params: Record<string, number | string>;
+  /** World-space origin of the current step (for leading a 3D guide line into gate 0). */
+  stepStartWorld: Vec3;
+  /** Suppresses automatic gateSequence guide lines when explicit ground path boxes are shown. */
+  suppressAutoGuide?: boolean;
   onGatePassed: (index: number, total: number) => void;
 }
 
@@ -674,6 +693,54 @@ function evaluateGoal(goal: StepGoal, rt: GoalRuntime, ctx: EvalContext, idPrefi
           heading,
           pitch: g.pitch ?? 0,
           radius: g.radius,
+        });
+      }
+      // Emit a smooth 3D glowing guide path connecting the lead-in through remaining gates.
+      if (!ctx.suppressAutoGuide && rt.gateIndex < total) {
+        const ctrl: Vec3[] = [];
+        if (rt.gateIndex > 0) {
+          ctrl.push(anchorToWorld(anchor, goal.gates[rt.gateIndex - 1].at, groundAt));
+        } else {
+          const g0 = goal.gates[0];
+          const w0 = anchorToWorld(anchor, g0.at, groundAt);
+          const distToStart = Math.hypot(
+            w0[0] - ctx.stepStartWorld[0],
+            w0[1] - ctx.stepStartWorld[1],
+            w0[2] - ctx.stepStartWorld[2],
+          );
+          if (distToStart > 8 && distToStart < 450) {
+            const startY = Math.max(ctx.stepStartWorld[1], groundAt(ctx.stepStartWorld[0], ctx.stepStartWorld[2]) + 1.2);
+            ctrl.push([ctx.stepStartWorld[0], startY, ctx.stepStartWorld[2]]);
+          } else {
+            const h0 = wrapAngle(anchor.heading + (g0.headingOffset ?? 0));
+            const lead = Math.min(40, Math.max(15, g0.radius * 3));
+            const lx = w0[0] - Math.sin(h0) * lead;
+            const lz = w0[2] - Math.cos(h0) * lead;
+            ctrl.push([lx, Math.max(w0[1], groundAt(lx, lz) + 1.2), lz]);
+          }
+        }
+        for (let i = rt.gateIndex; i < total; i++) {
+          ctrl.push(anchorToWorld(anchor, goal.gates[i].at, groundAt));
+        }
+        const last = goal.gates[total - 1];
+        const wLast = ctrl[ctrl.length - 1];
+        const hLast = wrapAngle(anchor.heading + (last.headingOffset ?? 0));
+        const tail = Math.min(35, Math.max(12, last.radius * 1.8));
+        const tx = wLast[0] + Math.sin(hLast) * tail;
+        const tz = wLast[2] + Math.cos(hLast) * tail;
+        ctrl.push([tx, Math.max(wLast[1], groundAt(tx, tz) + 1.2), tz]);
+
+        const samples = Math.min(28, Math.max(10, (ctrl.length - 1) * 6));
+        const guidePts: Vec3[] = [];
+        for (let s = 0; s <= samples; s++) {
+          guidePts.push(sampleSpline(ctrl, false, (s / samples) * (ctrl.length - 1)));
+        }
+        markers.push({
+          id: `${idPrefix}-guide`,
+          kind: 'guide',
+          state: 'active',
+          position: guidePts[0],
+          points: guidePts,
         });
       }
       return { done: rt.gateIndex >= total, progress: clamp01(rt.gateIndex / total) };
@@ -812,20 +879,21 @@ function evaluateGoal(goal: StepGoal, rt: GoalRuntime, ctx: EvalContext, idPrefi
         radius: Math.max(1.1, Math.min(3.2, goal.captureRadius * 0.14)),
         progress,
       });
-      const trailStep = Math.max(3, goal.baseSpeed * 0.45);
-      const trailPts: Vec3[] = [];
-      const trailStates: ('pending' | 'passed' | 'missed')[] = [];
-      for (let k = -1; k <= 5; k++) {
-        trailPts.push(sampleSpline(worldPts, loop, distToU(rt.orbDist + k * trailStep)));
-        if (k < 5) trailStates.push(inRange && k <= 0 ? 'passed' : 'pending');
+      // Emit a smooth hazy glowing 3D guide line along the upcoming pursuit spline.
+      const guideAhead = Math.max(24, goal.baseSpeed * 4.5);
+      const guideBehind = Math.max(8, goal.baseSpeed * 1.2);
+      const guideSamples = 22;
+      const guidePts: Vec3[] = [];
+      for (let k = 0; k <= guideSamples; k++) {
+        const d = rt.orbDist - guideBehind + (k / guideSamples) * (guideBehind + guideAhead);
+        guidePts.push(sampleSpline(worldPts, loop, distToU(d)));
       }
       markers.push({
-        id: `${idPrefix}-orb-trail`,
-        kind: 'path',
-        state: 'active',
+        id: `${idPrefix}-orb-guide`,
+        kind: 'guide',
+        state: inRange ? 'passed' : 'active',
         position: orbPos,
-        points: trailPts,
-        pointsState: trailStates,
+        points: guidePts,
       });
 
       return { done: rt.orbCaptured >= goal.targetSeconds - 1e-6, progress };
@@ -1233,6 +1301,27 @@ export class TrainingRunner {
       }
     }
 
+    // Explicit smooth 3D glowing guide path on the step (e.g. takeoff climb or landing flare line).
+    if (step.guidePath && step.guidePath.length >= 2) {
+      const ctrl = step.guidePath.map((p) => anchorToWorld(anchor, p, this.groundAt));
+      const samples = Math.min(28, Math.max(10, (ctrl.length - 1) * 6));
+      const guidePts: Vec3[] = [];
+      for (let s = 0; s <= samples; s++) {
+        guidePts.push(sampleSpline(ctrl, false, (s / samples) * (ctrl.length - 1)));
+      }
+      markers.push({
+        id: `${step.id}-step-guide`,
+        kind: 'guide',
+        state: 'active',
+        position: guidePts[0],
+        points: guidePts,
+      });
+    }
+
+    const cp = this.currentCheckpoint();
+    const stepStartWorld: Vec3 = [cp.at[0], cp.at[1] + (cp.options?.agl ?? 0), cp.at[2]];
+    const hasPathBoxes = !!step.markers?.some((m) => m.kind === 'path');
+
     const params: Record<string, number | string> = {};
     const evalRes = evaluateGoal(step.goal, this.goalRt, {
       dt,
@@ -1244,6 +1333,8 @@ export class TrainingRunner {
       groundAt: this.groundAt,
       markers,
       params,
+      stepStartWorld,
+      suppressAutoGuide: hasPathBoxes || !!step.guidePath,
       onGatePassed: (gateIndex, totalGates) => this.emit({ type: 'gate_passed', gateIndex, totalGates }),
     }, step.id);
 
@@ -1297,6 +1388,8 @@ export class TrainingRunner {
       warningKey = steerCue.direction < 0 ? 'steerLeft' : 'steerRight';
     }
 
+    const liveCue = this.computeLiveCue(step, state, controls, anchor, markers, warningKey, speedState, steerCue);
+
     if (evalRes.done) {
       this.recordStepScore(this.stepIndex, false);
       this.emit({ type: 'step_completed', stepIndex: this.stepIndex, stepId: step.id });
@@ -1306,12 +1399,135 @@ export class TrainingRunner {
       }
       this.phase = 'step_complete';
       this.phaseTimer = STEP_COMPLETE_PAUSE;
-      this.lastSnapshot = this.buildSnapshot(1, markers, params, warningKey, speedState, null);
+      this.lastSnapshot = this.buildSnapshot(1, markers, params, warningKey, speedState, null, null);
       return this.lastSnapshot;
     }
 
-    this.lastSnapshot = this.buildSnapshot(evalRes.progress, markers, params, warningKey, speedState, steerCue);
+    this.lastSnapshot = this.buildSnapshot(evalRes.progress, markers, params, warningKey, speedState, steerCue, liveCue);
     return this.lastSnapshot;
+  }
+
+  /** Computes a concise, dynamic center-of-view coaching cue for any active lesson step. */
+  private computeLiveCue(
+    step: LessonStep,
+    state: AircraftState,
+    controls: Controls,
+    anchor: MapAnchor,
+    markers: readonly TrainingMarker[],
+    warningKey: string | null,
+    speedState: SpeedState | null,
+    steerCue: SteerCue | null,
+  ): LiveCue | null {
+    // 1. Flight safety warnings take highest priority.
+    if (warningKey === 'stall') return { key: 'stall', dir: '▲', tone: 'warn' };
+    if (warningKey === 'lowRpm') return { key: 'lowRpm', dir: '▼', tone: 'warn' };
+    if (warningKey === 'vortexRing') return { key: 'vortexRing', dir: '▲', tone: 'warn' };
+    if (warningKey === 'lowG') return { key: 'lowG', tone: 'warn' };
+    if (warningKey === 'assistMismatch') return { key: 'assistMismatch', tone: 'warn' };
+
+    // 2. Tutorial speed band feedback.
+    if (speedState === 'high') return { key: 'lessThrottle', dir: '▼', tone: 'warn' };
+    if (speedState === 'ok' && step.controlHint?.control === 'throttle' && step.controlHint.direction > 0) {
+      return { key: 'holdSpeed', tone: 'ok' };
+    }
+    if (speedState === 'low' && step.controlHint?.control === 'throttle' && step.controlHint.direction > 0) {
+      return { key: 'moreThrottle', dir: '▲', tone: 'action' };
+    }
+
+    // 3. Lateral centerline drift feedback.
+    if (steerCue) {
+      return {
+        key: steerCue.direction < 0 ? 'steerLeft' : 'steerRight',
+        dir: steerCue.direction < 0 ? '◄' : '►',
+        tone: steerCue.severity === 'warn' ? 'warn' : 'action',
+      };
+    }
+
+    const pos = state.position;
+    const agl = pos[1] - this.groundAt(pos[0], pos[2]);
+    const groundSpeed = Math.hypot(state.velocity[0], state.velocity[2]);
+    const goal = step.goal;
+
+    // 4. Goal-specific real-time coaching.
+    if (goal.kind === 'takeoff') {
+      if (controls.throttle < 0.72) return { key: 'moreThrottle', dir: '▲', tone: 'action' };
+      if (state.onGround) return { key: 'pullBack', dir: '▼', tone: 'action' };
+      return { key: 'holdClimb', tone: 'ok' };
+    }
+
+    if (goal.kind === 'gateSequence') {
+      if (state.onGround) {
+        if (step.controlHint?.control === 'throttle' && step.controlHint.direction > 0 && controls.throttle < 0.72) {
+          return { key: 'moreThrottle', dir: '▲', tone: 'action' };
+        }
+        return null;
+      }
+      const activeGate = markers.find((m) => m.kind === 'gate' && m.state === 'active');
+      if (activeGate) {
+        const dx = activeGate.position[0] - pos[0];
+        const dy = activeGate.position[1] - pos[1];
+        const dz = activeGate.position[2] - pos[2];
+        const hd = Math.hypot(dx, dz);
+        const bearingErr = wrapAngle(Math.atan2(dx, dz) - aircraftHeading(state));
+        if (dy > 5.5) {
+          if (controls.throttle < 0.6) return { key: 'moreThrottle', dir: '▲', tone: 'action' };
+          if (state.velocity[1] < 0.6) return { key: 'pullUp', dir: '▼', tone: 'action' };
+        } else if (dy < -5.5) {
+          if (controls.throttle > 0.55) return { key: 'lessThrottle', dir: '▼', tone: 'action' };
+          if (state.velocity[1] > -0.2) return { key: 'noseDown', dir: '▲', tone: 'action' };
+        }
+        if (hd > 14 && Math.abs(bearingErr) > 0.32) {
+          return bearingErr < 0
+            ? { key: 'turnLeft', dir: '◄', tone: 'action' }
+            : { key: 'turnRight', dir: '►', tone: 'action' };
+        }
+      }
+      return null;
+    }
+
+    if (goal.kind === 'altitude') {
+      if (goal.minAgl !== undefined && agl < goal.minAgl) return { key: 'climbHigher', dir: '↑', tone: 'action' };
+      if (goal.maxAgl !== undefined && agl > goal.maxAgl) return { key: 'descendLower', dir: '↓', tone: 'action' };
+      return { key: 'holdLevel', tone: 'ok' };
+    }
+
+    if (goal.kind === 'hover') {
+      if (agl < goal.minAgl) return { key: 'morePower', dir: '▲', tone: 'action' };
+      if (agl > goal.maxAgl) return { key: 'lessPower', dir: '▼', tone: 'action' };
+      if (groundSpeed > goal.maxSpeed) return { key: 'slowDown', tone: 'action' };
+      return { key: 'holdHover', tone: 'ok' };
+    }
+
+    if (goal.kind === 'landing' || (goal.kind === 'zone' && goal.onGround)) {
+      if (!state.onGround && controls.throttle > 0.35) return { key: 'lessThrottle', dir: '▼', tone: 'action' };
+      if (state.onGround && controls.throttle > 0.1) return { key: 'cutThrottle', dir: '▼', tone: 'action' };
+      if (state.onGround && controls.throttle <= 0.1) return { key: 'braking', tone: 'ok' };
+      return null;
+    }
+
+    if (goal.kind === 'pursuit') {
+      const orb = markers.find((m) => m.kind === 'orb');
+      if (orb) {
+        if (orb.state === 'passed') return { key: 'orbLocked', tone: 'ok' };
+        const dy = orb.position[1] - pos[1];
+        if (dy > 6) return { key: 'climbHigher', dir: '↑', tone: 'action' };
+        if (dy < -6) return { key: 'descendLower', dir: '↓', tone: 'action' };
+        return { key: 'followOrb', tone: 'action' };
+      }
+    }
+
+    if (goal.kind === 'control') {
+      if (goal.control === 'yaw') return { key: 'moveRudder', dir: '◄ ►', tone: 'action' };
+      if (goal.control === 'pitch') return { key: 'moveElevator', dir: '▲ ▼', tone: 'action' };
+      if (goal.control === 'roll') return { key: 'moveAilerons', dir: '◄ ►', tone: 'action' };
+      if (goal.control === 'throttle' || goal.control === 'collective') {
+        return { key: 'moreThrottle', dir: '▲', tone: 'action' };
+      }
+    }
+
+    // Fallback: unused anchor warning suppression.
+    void anchor;
+    return null;
   }
 
   private buildSnapshot(
@@ -1321,6 +1537,7 @@ export class TrainingRunner {
     warningKey: string | null,
     speedState: SpeedState | null = null,
     steerCue: SteerCue | null = null,
+    liveCue: LiveCue | null = null,
   ): TrainingSnapshot {
     const step = this.currentStep;
     const showHint = this.phase === 'running' && step.hintAfter !== undefined && this.stepTime >= step.hintAfter;
@@ -1340,6 +1557,7 @@ export class TrainingRunner {
       controlHint: step.controlHint ?? null,
       speedState: this.phase === 'running' ? speedState : null,
       steerCue: this.phase === 'running' ? steerCue : null,
+      liveCue: this.phase === 'running' ? liveCue : null,
       warningKey,
       failKey: this.failKey,
       failResetIn: this.phase === 'failed' ? Math.max(1, Math.ceil(this.phaseTimer)) : 0,

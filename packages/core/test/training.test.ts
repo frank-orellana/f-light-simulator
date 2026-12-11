@@ -97,9 +97,11 @@ test('TrainingRunner advances through sequential control, gateSequence, altitude
 
   // Step 1: prime prevPos before gate 0 (rcStrip is [0, 0, -40], so gate 0 is at z = -20, gate 1 at z = 20).
   snap = runner.update(0.1, makeState({ position: [0, 2, -25], onGround: false }), NEUTRAL);
-  assert.equal(snap.markers.length, 2);
-  assert.equal(snap.markers[0].state, 'active');
-  assert.equal(snap.markers[1].state, 'next');
+  const gates = snap.markers.filter((m) => m.kind === 'gate');
+  assert.equal(gates.length, 2);
+  assert.equal(gates[0].state, 'active');
+  assert.equal(gates[1].state, 'next');
+  assert.ok(snap.markers.some((m) => m.kind === 'guide'));
 
   // Cross gate 0 cleanly in one fast step (no tunneling).
   snap = runner.update(0.1, makeState({ position: [0, 2, -15], onGround: false }), NEUTRAL);
@@ -484,13 +486,14 @@ test('pursuit goal moves an orb along a spline with adaptive pacing and complete
   const runner = new TrainingRunner(lesson, map, flatGround);
   runner.start();
 
-  // Start far behind -> orb slows down, progress stays 0, orb + ribbon trail markers emitted.
+  // Start far behind -> orb slows down, progress stays 0, orb + glowing guide line emitted.
   let snap = runner.update(0.2, makeState({ position: [0, 30, -100], onGround: false }), NEUTRAL);
   const orb = snap.markers.find((m) => m.kind === 'orb');
-  const trail = snap.markers.find((m) => m.kind === 'path');
-  assert.ok(orb && trail);
+  const guide = snap.markers.find((m) => m.kind === 'guide');
+  assert.ok(orb && guide && (guide.points?.length ?? 0) >= 10);
   assert.equal(orb.state, 'active');
   assert.equal(snap.stepProgress, 0);
+  assert.equal(snap.liveCue?.key, 'followOrb');
 
   // Stay right on the orb's position for 1.0 s -> orb turns green ('passed') and step completes.
   for (let i = 0; i < 12 && snap.phase === 'running'; i++) {
@@ -500,4 +503,53 @@ test('pursuit goal moves an orb along a spline with adaptive pacing and complete
   assert.equal(snap.phase, 'lesson_complete');
   assert.equal(snap.grade.score, 100);
   assert.equal(snap.grade.passed, true);
+});
+
+test('gateSequence emits a smooth 3D guide path and liveCue responds to throttle, altitude and heading', () => {
+  const lesson: LessonDefinition = {
+    id: 'guide-cue-test',
+    track: 'rcPlane',
+    recommendedView: 'ground',
+    spawn: { anchor: 'rcStrip' },
+    steps: [
+      {
+        id: 'climb',
+        promptKey: 'climb',
+        controlHint: { control: 'pitch', direction: 1 },
+        goal: {
+          kind: 'gateSequence',
+          gates: [
+            { at: [0, 20, 100], radius: 10 },
+            { at: [0, 35, 180], radius: 12 },
+          ],
+        },
+      },
+      {
+        id: 'level',
+        promptKey: 'level',
+        goal: { kind: 'altitude', minAgl: 20, maxAgl: 45, holdSeconds: 2 },
+      },
+    ],
+  };
+
+  const runner = new TrainingRunner(lesson, map, flatGround);
+  runner.start();
+
+  // Airborne below the first climb gate with low throttle -> asks for more throttle + emits guide line.
+  let snap = runner.update(0.1, makeState({ position: [0, 5, -20], onGround: false }), { ...NEUTRAL, throttle: 0.3 });
+  const guide = snap.markers.find((m) => m.kind === 'guide');
+  assert.ok(guide && (guide.points?.length ?? 0) >= 10);
+  assert.equal(snap.liveCue?.key, 'moreThrottle');
+
+  // With plenty of throttle but flat climb rate -> asks to pull back to climb.
+  snap = runner.update(0.1, makeState({ position: [0, 5, -15], velocity: [0, 0, 14], onGround: false }), { ...NEUTRAL, throttle: 0.85 });
+  assert.equal(snap.liveCue?.key, 'pullUp');
+
+  // Skip to altitude step: too low asks to climb higher, inside band says hold level.
+  runner.skipStep();
+  snap = runner.update(0.1, makeState({ position: [0, 10, 100], onGround: false }), NEUTRAL);
+  assert.equal(snap.liveCue?.key, 'climbHigher');
+  snap = runner.update(0.1, makeState({ position: [0, 30, 100], onGround: false }), NEUTRAL);
+  assert.equal(snap.liveCue?.key, 'holdLevel');
+  assert.equal(snap.liveCue?.tone, 'ok');
 });
