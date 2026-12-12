@@ -218,6 +218,13 @@ the shadow pass would not spread the clusters' corners (a `ShadowDepthWrapper` c
 First count from the RC pilot's spot, High: main 56 draws, 45k triangles; inside the wood
 at `pilot=-450,-120`, 102 draws, 112k triangles; Low there, 26 draws, 13k triangles.
 
+**Tile count (CPU).** Each kind and level has its own tiles over the whole map: 3,635 tree
+tile meshes on Medium at Marshfield. Babylon does some work for every mesh, per camera, every
+frame, even disabled ones (5.4 ms a camera headless on a desktop; a phone went from about
+5 to 9 ms of CPU a frame, off 120 fps). So `field.ts` disables the tiles out of their
+level's reach from both the camera and the aircraft, again each time either has moved 10 m,
+and gives the scene a candidate list without them: 601 candidates, 1.4 ms.
+
 **Next:** measure on the devices; marked areas for the near trees; baked normal maps for
 the billboards and sprigs; leaves per species (needles for the spruce); KTX2.
 
