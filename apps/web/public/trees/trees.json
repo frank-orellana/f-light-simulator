@@ -1,0 +1,40 @@
+{
+  "kinds": [
+    "round",
+    "tall",
+    "spread",
+    "spruce",
+    "bush"
+  ],
+  "sides": 6,
+  "grid": 8,
+  "centre": [
+    -0.0,
+    0.5,
+    -0.0
+  ],
+  "radius": 0.7722395140800589,
+  "barkU": 0.875,
+  "triangles": {
+    "round": {
+      "trunk": 164,
+      "clusters": 162
+    },
+    "tall": {
+      "trunk": 136,
+      "clusters": 140
+    },
+    "spread": {
+      "trunk": 192,
+      "clusters": 162
+    },
+    "spruce": {
+      "trunk": 272,
+      "clusters": 172
+    },
+    "bush": {
+      "trunk": 178,
+      "clusters": 128
+    }
+  }
+}

@@ -1,20 +1,15 @@
-// Builds the tree models with Blender (trees.py): levels of detail, their atlas and the
-// impostor views. See docs/TREES.md, Step 3.
+// Builds the game's trees with Blender (trees.py): five kinds, their leaf clusters, crossed
+// billboards and impostor views. See docs/TREES.md.
 //
-//   node tools/models/trees.ts [species] [--previews <dir>]
+//   node tools/models/trees.ts
 //
-// Writes apps/web/public/trees/<species>.glb, .json and its PNGs. Set BLENDER to Blender's
-// executable if it is not on the PATH or in its default Windows folder.
+// Writes apps/web/public/trees/. Set BLENDER to Blender's executable if it is not on the PATH
+// or in its default Windows folder.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-const SPECIES = ['oak'];
-
 const root = new URL('../../', import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
-const args = process.argv.slice(2);
-const previews = args.includes('--previews') ? args[args.indexOf('--previews') + 1] : undefined;
-const asked = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--previews');
 
 function blender() {
   if (process.env.BLENDER) return process.env.BLENDER;
@@ -30,17 +25,13 @@ function blender() {
 
 const out = join(root, 'apps/web/public/trees');
 mkdirSync(out, { recursive: true });
-for (const species of SPECIES) {
-  if (asked.length && !asked.includes(species)) continue;
-  const run = spawnSync(blender(), [
-    '--background', '--factory-startup', '--python', join(root, 'tools/models/trees.py'), '--',
-    species, out, ...(previews ? [previews] : []),
-  ], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  const log = `${run.stdout}${run.stderr}`;
-  const line = log.split('\n').find((l) => l.startsWith('TREES'));
-  if (run.status !== 0 || !line) {
-    console.error(log);
-    process.exit(1);
-  }
-  console.log(line);
+const run = spawnSync(blender(), [
+  '--background', '--factory-startup', '--python', join(root, 'tools/models/trees.py'), '--', out,
+], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const log = `${run.stdout}${run.stderr}`;
+const line = log.split('\n').find((l) => l.startsWith('TREES'));
+if (run.status !== 0 || !line) {
+  console.error(log);
+  process.exit(1);
 }
+console.log(line);
