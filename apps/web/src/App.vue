@@ -67,6 +67,11 @@ const view = ref<View>('ground');
 const SPEEDS = [1, 2, 4];
 const speed = ref(1);
 const nextSpeed = () => { speed.value = SPEEDS[(SPEEDS.indexOf(speed.value) + 1) % SPEEDS.length]; };
+/**
+ * The view drawn: from the cockpit or on board, a crash is watched from behind (chase) until
+ * the reset; the chosen view comes back after it.
+ */
+const shownView = (): View => (session.aircraft.state.crashed && (view.value === 'cockpit' || view.value === 'onboard') ? 'chase' : view.value);
 // From the ground view the aircraft must stay in sight: a smaller flying area.
 watch(view, (v) => { session.standing = v === 'ground'; }, { immediate: true });
 const profile = ref<Profile>(defaultProfile());
@@ -620,7 +625,7 @@ let renderer: Renderer | undefined;
 let look: AirplaneLook | undefined; // what the renderer shows, kept across restarts
 
 function startRendering() {
-  renderer = startRenderer(canvas.value!, frame, () => view.value, () => session.status.perimeter, graphicsFailure, () => profile.value.graphics,
+  renderer = startRenderer(canvas.value!, frame, shownView, () => session.status.perimeter, graphicsFailure, () => profile.value.graphics,
     () => radioScreen.value);
   if (look) renderer.setAircraft(look);
   renderer.setMap(session.map);
