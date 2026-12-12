@@ -105,7 +105,7 @@ design viewer to run.
   with the view (FPV goggles, cockpit wheel, chase arrow, ground tripod) and the same icons
   are used in the menu's View choices. Changing view or speed shows a short toast ("View:
   Chase") instead of a permanent readout. Key hints (Esc, R, V, T, F) show for keyboard
-  players only.
+  players only. Built with U for fullscreen: F already lowers the flaps (keys are rebindable).
 - Menu pauses the sim and opens a "Paused" panel: Resume first, then Flight (reset, view,
   time speed, fullscreen) and Aircraft and settings (aircraft setup, settings, change
   flight). Portrait panels slide up from the bottom. Controller: focus ring, A/B hints.
