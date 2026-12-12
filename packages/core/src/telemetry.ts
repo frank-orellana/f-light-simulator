@@ -12,6 +12,10 @@ export const LIMITS = { events: 50, name: 40, id: 200, text: 64, message: 500, b
 
 /** warning: worked around; error: a feature broke; fatal: the game cannot be played. */
 export const ERROR_LEVELS = ['warning', 'error', 'fatal'] as const;
+export const MODEL_PLACES = ['preview', 'flight'] as const;
+export type ModelPlace = typeof MODEL_PLACES[number];
+export const MODEL_PLACEHOLDERS = ['low', 'shapes'] as const;
+export type ModelPlaceholder = typeof MODEL_PLACEHOLDERS[number];
 export type ErrorLevel = typeof ERROR_LEVELS[number];
 
 /**
@@ -68,6 +72,15 @@ export type TelemetryEvent =
     width: number; height: number; browser?: string; gpu?: string; cores?: number; memory?: number;
     aircraft?: string; shadows?: ShadowDetail; scenery?: SceneryDetail; views?: Record<string, ViewCost>;
     page?: number; // seconds since the page loaded: whether it runs the latest code
+  }
+  | {
+    // How long an aircraft model took to show, ms: download (or bytes fetched before),
+    // parse (glTF to meshes) and compile (until every mesh can be drawn: its shaders).
+    // where: the setup screen's preview or the flight. first: the model's first fetch on the
+    // page. placeholder: what showed meanwhile (its low-detail model, or simple shapes).
+    type: 'model_load'; at: number; model: string; where: ModelPlace; first: boolean;
+    download: number; parse: number; compile: number; total: number; bytes?: number;
+    placeholder?: ModelPlaceholder; browser?: string; gpu?: string;
   }
   | {
     // code is a stable id (e.g. shader_compile); source says where (e.g. the shader name).
@@ -173,6 +186,13 @@ function validEvent(e: unknown): e is TelemetryEvent {
         && (e.scenery === undefined || SCENERY_DETAILS.includes(e.scenery as SceneryDetail))
         && validViews(e.views) && optNum(e.page, 0, 1e7);
     }
+    case 'model_load':
+      return str(e.model, LIMITS.text) && MODEL_PLACES.includes(e.where as ModelPlace)
+        && typeof e.first === 'boolean'
+        && num(e.download, 0, 1e6) && num(e.parse, 0, 1e6) && num(e.compile, 0, 1e6) && num(e.total, 0, 1e6)
+        && optNum(e.bytes, 0, 1e9)
+        && (e.placeholder === undefined || MODEL_PLACEHOLDERS.includes(e.placeholder as ModelPlaceholder))
+        && optStr(e.browser, LIMITS.text) && optStr(e.gpu, LIMITS.id);
     case 'error':
       return ERROR_LEVELS.includes(e.level as ErrorLevel) && str(e.code, LIMITS.text)
         && str(e.message, LIMITS.message) && optStr(e.source, LIMITS.text)
@@ -212,6 +232,10 @@ const FIELDS: Record<TelemetryEvent['type'], string[]> = {
   performance: [
     'type', 'at', 'seconds', 'fps', 'slow', 'preset', 'autoPreset', 'radioScreen',
     'width', 'height', 'browser', 'gpu', 'cores', 'memory', 'aircraft', 'shadows', 'scenery', 'page',
+  ],
+  model_load: [
+    'type', 'at', 'model', 'where', 'first', 'download', 'parse', 'compile', 'total', 'bytes',
+    'placeholder', 'browser', 'gpu',
   ],
   error: ['type', 'at', 'level', 'code', 'message', 'source', 'browser', 'gpu'],
 };
