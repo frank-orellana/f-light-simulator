@@ -20,6 +20,27 @@ The user has started both; bring in their work, then build on it.
       its `data/cache/build`), check each source's licence and attribution, and use it for the
       Plymouth and Boston maps (Maps, below).
 
+## From the user's notes (2026-12-12)
+- [ ] Speed feels slower than the OSD's (e.g. 50 km/h between buildings). Dev builds now show
+      a "Real" row under Speed (`dev/speedCheck.ts`): ground covered per second of browser
+      time, and sim seconds per real second. Fly through town and compare. Suspect: App.vue cuts
+      each frame to 0.1 s, so under 10 fps the sim runs slower than real time (rate below 1×)
+      while the OSD still shows the true sim speed. If Real matches Speed at 1×, it is the camera
+      (field of view, scale of the buildings). Remove the check once settled.
+- [ ] Brakes for airplanes: today the wheels brake by themselves at idle in Easy and Trainer, and
+      in Sport and Acro with full down elevator at idle (`airplane.ts`). Add a brake control
+      (key, controller button, auxiliary channel) and/or auto-braking after landing in every level.
+- [ ] Dev builds: show the frame rate OSD element by default (`defaultOsd` has it off).
+- [ ] Turtle mode for drones (flip back over after a crash, as Betaflight does): automatic in the
+      easier levels? Today a crashed drone waits for the automatic reset.
+- [ ] Flaps on drones: the flaps keys and channel still show a Flaps row in the flight data
+      (`OsdFlightData.vue` shows it whenever `aux.flaps` is set). Show it, and read the flap
+      keys, only for aircraft that have flaps.
+- [ ] Drones sometimes get stuck in walls or the ground. Contacts are points pushed out of the
+      nearest face of a structure (`world.ts` touchAt); suspects: two contacts pushed opposite
+      ways at a corner or roof edge, a contact past a building's middle pushed out the far side,
+      or a crash while touching. Needs a way to reproduce (a recorded flight).
+
 ## Decide early
 Cheap to allow for now, expensive to retrofit. Check these before building nearby code.
 - ~~**Input sources as a list.**~~ Done: `input/sources.ts`.
