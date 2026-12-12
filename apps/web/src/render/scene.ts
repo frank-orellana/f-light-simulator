@@ -6,8 +6,6 @@ import { Scene } from '@babylonjs/core/scene';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
-import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
@@ -29,6 +27,7 @@ import { buildCabin, type Cabin } from './cabin';
 import { moveParts, PROP_DISC, type MovingModel } from './movingParts';
 import { buildHeli, type HeliModel } from './heli';
 import { createTrainingVisuals } from './training';
+import { loadModel as loadAircraftModel, type LoadedModel } from './modelLoad';
 import { debug, debugPilot } from '../platform/debug';
 
 export { VIEWS, nextView, type View } from './cameras';
@@ -292,15 +291,17 @@ export function startRenderer(
   /** Swaps the boxes for the aircraft's 3D model once it has loaded; keeps them if it fails. */
   let loads = 0;
   async function loadModel(name: string, load: number, boxes: Mesh[]) {
-    let model: AssetContainer;
+    let loaded: LoadedModel;
     try {
-      model = await LoadAssetContainerAsync(`models/${name}.glb` /* public/, next to index.html */, scene);
+      loaded = await loadAircraftModel(scene, name, 'flight');
     } catch (e) {
-      console.warn(`model ${name}:`, e);
+      if (!scene.isDisposed) console.warn(`model ${name}:`, e);
       return;
     }
+    const model = loaded.container;
     if (load !== loads) return model.dispose(); // another aircraft was picked meanwhile
     model.addAllToScene();
+    void loaded.ready('shapes');
     // The loader's root node turns glTF's right-handed axes into the scene's.
     for (const node of model.rootNodes) node.parent = plane;
     moving = moveParts(scene, plane, [...model.transformNodes, ...model.meshes]);
