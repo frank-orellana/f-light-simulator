@@ -84,7 +84,6 @@ export function track(event: NewEvent) {
   const e = { ...event, at: Date.now() } as TelemetryEvent;
   if (e.type === 'controller_saved') e.name = clip(e.name, LIMITS.name);
   if (e.type === 'controller_seen') e.id = clip(e.id, LIMITS.id)!;
-  if (e.type === 'model_load') e.gpu = clip(e.gpu, LIMITS.id);
   if (e.type === 'error') {
     e.code = clip(e.code, LIMITS.text)!;
     e.message = clip(e.message.trim(), LIMITS.message) || '(no message)';
