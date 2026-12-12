@@ -222,3 +222,28 @@ test('swapAircraft puts a crashed aircraft back on the ground where it was', () 
   assert.equal(next.state.position[0], map.start[0] + 10);
   assert.equal(next.state.position[1], session.sim.world.heightAt(map.start[0] + 10, map.start[2]));
 });
+
+test('an aircraft with its own start (drones) starts and resets there, distance from it', () => {
+  const session = new FlightSession(map, new Parked());
+  session.startAt = map.droneStart;
+  session.reset();
+  const [x, , z] = map.droneStart!.position;
+  assert.equal(session.aircraft.state.position[0], x);
+  assert.equal(session.aircraft.state.position[2], z);
+  assert.equal(session.status.distance, 0);
+  session.setMap(map);
+  assert.equal(session.startAt, undefined, 'another map clears it');
+  assert.equal(session.aircraft.state.position[0], map.start[0]);
+});
+
+test('drone starts are clear of buildings and trees', async () => {
+  const { MARSHFIELD } = await import('../src/marshfield.ts');
+  for (const m of [map, MARSHFIELD]) {
+    const [x, , z] = m.droneStart!.position;
+    for (const s of m.structures) {
+      if (s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron') continue;
+      assert.ok(Math.hypot(s.x - x, s.z - z) > Math.hypot(s.width, s.length) / 2 + 2, `${m.id}: clear of ${s.kind} at ${s.x}, ${s.z}`);
+    }
+    for (const t of m.trees) assert.ok(Math.hypot(t.x - x, t.z - z) > 4, `${m.id}: clear of a tree`);
+  }
+});

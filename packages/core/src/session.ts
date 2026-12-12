@@ -4,7 +4,7 @@
 import type { FlightModel, SpawnOptions } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import { length, rotate, type Vec3 } from './math.ts';
-import { distanceFromStart, flyingArea, insideField, waterAt, type FieldMap, type Tree } from './map.ts';
+import { flyingArea, insideField, waterAt, type FieldMap, type MapAnchor, type Tree } from './map.ts';
 import { Simulation } from './simulation.ts';
 import { fieldWorld } from './world.ts';
 import { assistFromSwitch, DEFAULT_ASSIST, type AssistLevel } from './assist.ts';
@@ -57,6 +57,11 @@ export class FlightSession {
    * map's start; not in water or outside the perimeter. A manual reset always goes to the start.
    */
   restartInPlace = false;
+  /**
+   * Where this aircraft starts instead of the map's start (drones: FieldMap.droneStart). Set
+   * after the map: another map clears it.
+   */
+  startAt: MapAnchor | undefined;
   /**
    * The assist level chosen in the menu. A bound flight mode switch picks another
    * (assistFromSwitch), but only once it is moved: the last one touched wins, so a switch
@@ -111,13 +116,14 @@ export class FlightSession {
   /** Another map: its ground under every aircraft, and back to its start. */
   setMap(map: FieldMap) {
     this.map = map;
+    this.startAt = undefined;
     this.sim.world = fieldWorld(map);
     this.reset();
   }
 
   /** Back on the runway, countdowns cleared. */
   reset() {
-    this.resetTo(this.start(), this.map.startHeading);
+    this.resetTo(this.start(), this.startAt?.heading ?? this.map.startHeading);
   }
 
   /** Places the aircraft at a specific ground point (plus optional airborne SpawnOptions), clearing countdowns. */
@@ -178,9 +184,9 @@ export class FlightSession {
     return Math.atan2(nose[0], nose[2]);
   }
 
-  /** The map's start, on whatever is there: the ground, a runway, a roof. */
+  /** The start (startAt's, else the map's), on whatever is there: the ground, a runway, a roof. */
   start(): Vec3 {
-    const [x, , z] = this.map.start;
+    const [x, , z] = this.startAt?.position ?? this.map.start;
     return [x, this.sim.world.heightAt(x, z), z];
   }
 
@@ -190,7 +196,8 @@ export class FlightSession {
 
   private refresh() {
     const { position } = this.aircraft.state;
-    this.status.distance = distanceFromStart(this.map, position);
+    const [x, , z] = this.startAt?.position ?? this.map.start;
+    this.status.distance = Math.hypot(position[0] - x, position[2] - z);
     this.status.outside = !this.inside(position[0], position[2]);
     this.status.perimeter = flyingArea(this.map, this.standing, this.span);
     this.status.resetIn = wholeSeconds(this.crashLeft);

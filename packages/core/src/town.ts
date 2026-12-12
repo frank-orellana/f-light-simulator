@@ -34,6 +34,10 @@ const AIRFIELD: Structure[] = [
   { kind: 'building', x: -42, z: -20, width: 16, length: 34, top: 6, surface: 'concrete' },
 ];
 
+/** A few houses among the trees east of the hangars, where drones start (TOWN_AIRFIELD.droneStart). */
+const HOUSES: Structure[] = ([[166, 96, 0.1], [194, 96, -0.15], [165, 118, 1.6], [195, 119, 1.45], [180, 134, 0]] as const)
+  .map(([x, z, heading]): Structure => ({ kind: 'house', x, z, width: 9, length: 12, heading, top: 3.2, ridge: 6, surface: 'concrete' }));
+
 export const TOWN_AIRFIELD: FieldMap = {
   id: 'town',
   perimeter: PERIMETER,
@@ -49,6 +53,7 @@ export const TOWN_AIRFIELD: FieldMap = {
     apronTaxi: { position: [102, 0, -68], heading: Math.PI },
     roof: { position: [-42, 6, -20], heading: 0, pilot: [-12, 1.7, -30] },
   },
+  droneStart: { position: [180, 0, 100], heading: 0, pilot: [180, 1.7, 88] },
   hills: HILLS,
   trees: scatterTrees(7, HILLS.from, [
     { x: 0, z: 0, halfX: 30, halfZ: 160 }, // the small strip
@@ -56,6 +61,8 @@ export const TOWN_AIRFIELD: FieldMap = {
     { x: 70, z: 0, halfX: 50, halfZ: 650 }, // the main runway, taxiway A and approaches
     { x: 115, z: -15, halfX: 50, halfZ: 90 }, // apron and hangars
     { x: -38, z: 10, halfX: 25, halfZ: 65 }, // lounge, RC aprons and small hangars
+    { x: 180, z: 94, halfX: 6, halfZ: 14 }, // where drones start, and their pilot
+    ...HOUSES.map(({ x, z, heading }) => ({ x, z, halfX: 7, halfZ: 8, heading })),
   ]),
-  structures: AIRFIELD,
+  structures: [...AIRFIELD, ...HOUSES],
 };

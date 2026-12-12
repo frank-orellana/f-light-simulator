@@ -153,7 +153,7 @@ function stopTraining() {
   trainingUserChangedView = false;
   lastLessonStepView = null;
   renderer?.setTraining([], null);
-  renderer?.setPilot(session.map.pilot);
+  renderer?.setPilot(session.startAt?.pilot ?? session.map.pilot);
 }
 
 function startTraining(choice: FlightChoice): boolean {
@@ -162,6 +162,7 @@ function startTraining(choice: FlightChoice): boolean {
     stopTraining();
     return false;
   }
+  session.startAt = undefined; // lessons place the aircraft themselves
   const runner = new TrainingRunner(
     lesson,
     session.map,
@@ -339,7 +340,11 @@ function useAircraft(id: string, keepPlace = false) {
   const model = createFlightModel(spec.flight!);
   applySetup(model, profile.value.setups[spec.id]);
   if (keepPlace) session.swapAircraft(model);
-  else session.setAircraft(model);
+  else {
+    // Drones start among the houses and trees, where the map has such a place.
+    session.startAt = spec.category === 'drone' ? session.map.droneStart : undefined;
+    session.setAircraft(model);
+  }
 }
 /** Puts the session and the scenery on this map (the default one if unknown), on its terrain. */
 async function useMap(id: string | undefined) {

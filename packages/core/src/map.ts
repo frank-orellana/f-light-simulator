@@ -107,6 +107,11 @@ export interface FieldMap {
   startHeading: number;
   /** The RC pilot's eyes, for the ground view. */
   pilot: Vec3;
+  /**
+   * Where drones start instead, with their pilot: among houses and trees, the place to fly
+   * one, rather than on the runway.
+   */
+  droneStart?: MapAnchor;
   /** Named spots on the airfield used by training lessons, races and missions. */
   anchors?: Record<string, MapAnchor>;
   /** Hills begin this far from the centre (in the square's own measure), rise over ramp. */

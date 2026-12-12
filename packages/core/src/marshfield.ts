@@ -73,6 +73,8 @@ export const MARSHFIELD: FieldMap = {
   startHeading: RUNWAY_HEADING,
   // On the grass between the runway and the parallel taxiway, near the apron.
   pilot: at(-200, -35, 1.7),
+  // Drones: a clearing among the houses and trees west of the airport, facing the houses.
+  droneStart: { position: [-400, 0, 20], heading: -1.82, pilot: [-390.3, 1.7, 22.5] },
   hills: HILLS,
   // Trees where the land cover says forest (f-light-geodata: pnpm build-place KGHG), drawn from a file.
   trees: [],
