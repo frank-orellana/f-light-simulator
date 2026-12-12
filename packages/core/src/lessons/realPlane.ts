@@ -9,7 +9,7 @@ const HOLD_SHORT_BOX: ZoneSpec = {
   shape: 'rect',
   size: [14, 0, 22],
 };
-const MAIN_RUNWAY_ZONE: ZoneSpec = { center: [0, 0, 300], shape: 'rect', size: [22, 0, 560] };
+const MAIN_RUNWAY_ZONE: ZoneSpec = { center: [0, 0, 300], shape: 'rect', size: [22, 0, 600] };
 
 export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
   {
@@ -19,22 +19,34 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
     spawn: { anchor: 'apronTaxi' },
     steps: [
       {
-        id: 'check-yoke',
-        promptKey: 'realPlaneCockpit.checkYoke',
+        id: 'check-roll',
+        promptKey: 'realPlaneCockpit.checkRoll',
         lockControls: ['throttle'],
         controlHint: { control: 'roll', direction: 0 },
-        scoreWeight: 20,
+        scoreWeight: 5,
         scoreLabelKey: 'controls',
-        hintAfter: 12,
-        goal: {
-          kind: 'all',
-          sequential: true,
-          goals: [
-            { kind: 'control', control: 'roll', absMin: 0.4 },
-            { kind: 'control', control: 'pitch', absMin: 0.4 },
-            { kind: 'control', control: 'yaw', absMin: 0.4 },
-          ],
-        },
+        hintAfter: 10,
+        goal: { kind: 'control', control: 'roll', absMin: 0.4, holdSeconds: 0.3 },
+      },
+      {
+        id: 'check-pitch',
+        promptKey: 'realPlaneCockpit.checkPitch',
+        lockControls: ['throttle'],
+        controlHint: { control: 'pitch', direction: 0 },
+        scoreWeight: 5,
+        scoreLabelKey: 'controls',
+        hintAfter: 10,
+        goal: { kind: 'control', control: 'pitch', absMin: 0.4, holdSeconds: 0.3 },
+      },
+      {
+        id: 'check-rudder',
+        promptKey: 'realPlaneCockpit.checkRudder',
+        lockControls: ['throttle'],
+        controlHint: { control: 'yaw', direction: 0 },
+        scoreWeight: 10,
+        scoreLabelKey: 'controls',
+        hintAfter: 10,
+        goal: { kind: 'control', control: 'yaw', absMin: 0.4, holdSeconds: 0.3 },
       },
       {
         id: 'taxi-runway',
@@ -44,7 +56,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         trackGuide: { softOffset: 4.0, warnOffset: 7.5, control: 'yaw' },
         hintAfter: 16,
         checkpoint: { anchor: 'apronTaxi' },
-        // Follows Taxiway A south from the apron, then turns right onto connector A2 toward the main runway.
+        // Follows Taxiway A south from the apron, then curves right onto connector A2 toward the main runway.
         guidePath: [
           [0, 0.16, 20],
           [0, 0.16, 52],
@@ -55,7 +67,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         markers: [
           {
             kind: 'path',
-            points: [[0, 0, 15], [0, 0, 42], [0, 0, 70], [0, 0, 96], [6, 0, 112]],
+            points: [[0, 0, 14], [0, 0, 34], [0, 0, 54], [0, 0, 74], [0, 0, 92]],
             hitRadius: 6,
             weight: 25,
             labelKey: 'boxes',
@@ -67,7 +79,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
           weight: 25,
           labelKey: 'rings',
           gates: [
-            { at: [0, 2.5, 52], radius: 9 },
+            { at: [0, 2.5, 50], radius: 9 },
             { at: [0, 2.5, 92], radius: 9 },
           ],
         },
@@ -127,22 +139,25 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         scoreWeight: 25,
         scoreLabelKey: 'takeoff',
         hintAfter: 14,
+        // Smooth transition off the 700 m runway into the Tourer's ~10:1 climb gradient.
+        guidePath: [[0, 0.2, 260], [0, 8, 410], [0, 22, 530]],
         goal: { kind: 'takeoff', minAgl: 5 },
       },
       {
         id: 'climb-out',
         promptKey: 'realPlaneTakeoff.climbOut',
         controlHint: { control: 'pitch', direction: 1 },
+        speedGuide: { min: 27, max: 38, warnAbove: 46, speedKind: 'air' },
         hintAfter: 20,
-        checkpoint: { anchor: 'mainRunway', offset: [0, 25, 320], speed: 36 },
+        checkpoint: { anchor: 'mainRunway', offset: [0, 20, 440], speed: 33 },
         goal: {
           kind: 'gateSequence',
           forgiving: true,
           weight: 50,
           labelKey: 'rings',
           gates: [
-            { at: [0, 50, 560], radius: 24 },
-            { at: [0, 110, 960], radius: 30 },
+            { at: [0, 36, 640], radius: 26 },
+            { at: [0, 72, 1020], radius: 30 },
           ],
         },
       },
@@ -152,20 +167,21 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
     id: 'real-plane-circuit',
     track: 'realPlane',
     recommendedView: 'cockpit',
-    spawn: { anchor: 'mainRunway', offset: [0, 140, 600], speed: 40 },
+    // Every corner is a 240 m radius 90° left turn matching the Tourer's trainer-mode bank at 40 m/s.
+    spawn: { anchor: 'mainRunway', offset: [0, 140, 560], speed: 40 },
     steps: [
       {
         id: 'crosswind',
         promptKey: 'realPlaneCircuit.crosswind',
         controlHint: { control: 'roll', direction: -1 },
         hintAfter: 25,
-        checkpoint: { anchor: 'mainRunway', offset: [0, 140, 600], speed: 40 },
+        checkpoint: { anchor: 'mainRunway', offset: [0, 140, 560], speed: 40 },
         goal: {
           kind: 'gateSequence',
           forgiving: true,
           weight: 30,
           labelKey: 'rings',
-          gates: [{ at: [-240, 145, 850], headingOffset: -Math.PI / 2, radius: 36 }],
+          gates: [{ at: [-240, 145, 800], headingOffset: -Math.PI / 2, radius: 38 }],
         },
       },
       {
@@ -173,15 +189,15 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         promptKey: 'realPlaneCircuit.downwind',
         controlHint: { control: 'pitch', direction: 0 },
         hintAfter: 25,
-        checkpoint: { anchor: 'mainRunway', offset: [-450, 145, 720], headingOffset: Math.PI, speed: 40 },
+        checkpoint: { anchor: 'mainRunway', offset: [-460, 145, 720], headingOffset: Math.PI, speed: 40 },
         goal: {
           kind: 'gateSequence',
           forgiving: true,
           weight: 40,
           labelKey: 'rings',
           gates: [
-            { at: [-480, 145, 420], headingOffset: Math.PI, radius: 38 },
-            { at: [-480, 140, -20], headingOffset: Math.PI, radius: 38 },
+            { at: [-480, 145, 560], headingOffset: Math.PI, radius: 40 },
+            { at: [-480, 140, -180], headingOffset: Math.PI, radius: 40 },
           ],
         },
       },
@@ -190,15 +206,15 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         promptKey: 'realPlaneCircuit.baseFinal',
         controlHint: { control: 'roll', direction: -1 },
         hintAfter: 25,
-        checkpoint: { anchor: 'mainRunway', offset: [-460, 135, -120], headingOffset: Math.PI, speed: 38 },
+        checkpoint: { anchor: 'mainRunway', offset: [-480, 138, -220], headingOffset: Math.PI, speed: 38 },
         goal: {
           kind: 'gateSequence',
           forgiving: true,
           weight: 30,
           labelKey: 'rings',
           gates: [
-            { at: [-240, 110, -380], headingOffset: Math.PI / 2, radius: 38 },
-            { at: [0, 80, -450], headingOffset: 0, radius: 36 },
+            { at: [-240, 110, -420], headingOffset: Math.PI / 2, radius: 40 },
+            { at: [0, 75, -180], headingOffset: 0, radius: 38 },
           ],
         },
       },
@@ -208,7 +224,8 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
     id: 'real-plane-landing',
     track: 'realPlane',
     recommendedView: 'cockpit',
-    spawn: { anchor: 'mainRunway', offset: [0, 75, -620], speed: 38 },
+    // Steady ~4.8° Tourer glideslope with flaps onto the 700 m main runway.
+    spawn: { anchor: 'mainRunway', offset: [0, 74, -840], speed: 36 },
     steps: [
       {
         id: 'set-flaps',
@@ -217,7 +234,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         scoreWeight: 20,
         scoreLabelKey: 'controls',
         hintAfter: 12,
-        checkpoint: { anchor: 'mainRunway', offset: [0, 75, -620], speed: 38 },
+        checkpoint: { anchor: 'mainRunway', offset: [0, 74, -840], speed: 36 },
         goal: {
           kind: 'any',
           goals: [
@@ -230,18 +247,18 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         id: 'glideslope',
         promptKey: 'realPlaneLanding.glideslope',
         controlHint: { control: 'throttle', direction: -1 },
-        speedGuide: { min: 25, max: 38, warnAbove: 46, speedKind: 'air' },
+        speedGuide: { min: 26, max: 35, warnAbove: 42, speedKind: 'air' },
         hintAfter: 20,
-        checkpoint: { anchor: 'mainRunway', offset: [0, 62, -520], speed: 34 },
+        checkpoint: { anchor: 'mainRunway', offset: [0, 62, -680], speed: 33 },
         goal: {
           kind: 'gateSequence',
           forgiving: true,
           weight: 40,
           labelKey: 'rings',
           gates: [
-            { at: [0, 50, -380], radius: 22 },
-            { at: [0, 30, -190], radius: 20 },
-            { at: [0, 12, -30], radius: 18 },
+            { at: [0, 48, -500], radius: 24 },
+            { at: [0, 29, -270], radius: 22 },
+            { at: [0, 11, -55], radius: 20 },
           ],
         },
       },
@@ -253,7 +270,9 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         scoreWeight: 40,
         scoreLabelKey: 'stopBox',
         hintAfter: 20,
-        checkpoint: { anchor: 'mainRunway', offset: [0, 18, -90], speed: 32 },
+        checkpoint: { anchor: 'mainRunway', offset: [0, 20, -140], speed: 31 },
+        // Continues monotonically from the final approach gate down onto the main runway centerline.
+        guidePath: [[0, 4.0, 25], [0, 0.8, 120], [0, 0.2, 290]],
         goal: {
           kind: 'landing',
           zone: MAIN_RUNWAY_ZONE,

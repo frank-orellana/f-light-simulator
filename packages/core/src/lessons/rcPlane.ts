@@ -70,7 +70,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         markers: [
           {
             kind: 'path',
-            points: [[0, 0, 8], [0, 0, 20], [0, 0, 32], [4, 0, 42], [13, 0, 42], [17, 0, 50]],
+            points: [[0, 0, 8], [0, 0, 20], [0, 0, 32], [4, 0, 42], [11, 0, 42]],
             hitRadius: 4.5,
             weight: 25,
             labelKey: 'boxes',

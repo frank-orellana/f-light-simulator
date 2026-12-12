@@ -627,9 +627,17 @@ export const en = {
         prompt: 'Set down softly on the pad and cut throttle to zero.',
         hint: 'Slow over the glowing circle, ease down, and pull throttle all the way down.',
       },
-      'realPlaneCockpit.checkYoke': {
-        prompt: 'Check yoke roll, pitch, and rudder pedals before taxi.',
-        hint: 'Move roll, then pitch, then yaw — watch the cockpit controls respond.',
+      'realPlaneCockpit.checkRoll': {
+        prompt: 'Turn the yoke left or right — watch it bank the ailerons.',
+        hint: 'Move the highlighted roll control left or right and watch the yoke wheel turn.',
+      },
+      'realPlaneCockpit.checkPitch': {
+        prompt: 'Pull and push the yoke — watch it move the elevator.',
+        hint: 'Move the highlighted pitch control back or forward and watch the yoke column slide.',
+      },
+      'realPlaneCockpit.checkRudder': {
+        prompt: 'Press the rudder pedals left or right — they steer on the ground.',
+        hint: 'Move the highlighted yaw control left or right and hold briefly.',
       },
       'realPlaneCockpit.taxiRunway': {
         prompt: 'Add gentle power and follow the taxiway toward the runway.',

@@ -623,9 +623,17 @@ export const es: Messages = {
         prompt: 'Pósate suave en la zona y corta el gas a cero.',
         hint: 'Frena sobre el círculo luminoso, baja despacio y lleva el gas al mínimo.',
       },
-      'realPlaneCockpit.checkYoke': {
-        prompt: 'Comprueba alabeo, cabeceo y pedales antes de rodar.',
-        hint: 'Mueve alabeo, cabeceo y timón y observa los mandos de la cabina.',
+      'realPlaneCockpit.checkRoll': {
+        prompt: 'Gira los cuernos a los lados — observa cómo mueven los alerones.',
+        hint: 'Mueve el mando de alabeo resaltado a izquierda o derecha y observa girar los cuernos.',
+      },
+      'realPlaneCockpit.checkPitch': {
+        prompt: 'Tira y empuja los cuernos — observa cómo mueven el elevador.',
+        hint: 'Mueve el mando de cabeceo resaltado atrás o adelante y observa la columna.',
+      },
+      'realPlaneCockpit.checkRudder': {
+        prompt: 'Pisa los pedales de timón a los lados — dirigen el avión en tierra.',
+        hint: 'Mueve el mando de guiñada resaltado a izquierda o derecha y mantenlo un instante.',
       },
       'realPlaneCockpit.taxiRunway': {
         prompt: 'Da un poco de gas y sigue la calle de rodaje hacia la pista.',
