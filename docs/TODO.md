@@ -318,35 +318,53 @@ The plan is TREES.md; steps in its order.
 ## Geodata
 
 ### Next
-- [ ] Integrate geodata with the simulator, not just co-locate it: a button in geodata that
-      writes a built place into the simulator's data (`apps/web/public`, packaged or downloadable,
-      per the POI plan in `docs/TERRAIN.md` "Plan: fly anywhere") and updates it there, so the
-      game loads it without a hand copy. The game then reads place.json instead of hard-coded
-      maps (Plymouth PYM and Boston BOS are in Maps, above). See also "One-click sync" under
-      POI imagery administrator.
+- [ ] Make `apps/web` load `place.json` (starting with KGHG) so the sim and geodata share one real
+      format (`packages/core/src/place.ts`), replacing hard-coded map definitions over time.
+- [ ] Add Vite dev proxy from `apps/web` (`/places-dev/*` / `/places/*`) to `apps/geodata` + an
+      intuitive **Build Place** workflow and button in geodata's UI (draft → live test in sim
+      without hand-copying files, plus Sync to app for bundled airports).
+- [ ] Add procedural runway overlays in `apps/web` driven by `place.json`'s `runways` array
+      (crisp asphalt/concrete texture, markings, numbers, thresholds) rendered over the flattened
+      terrain rather than baked into aerial imagery.
+- [ ] Add `places/index.json` catalog merge in `apps/web` (bundled + remote override when
+      `remote.version > bundled.version`, cached locally with LRU eviction) and enforce the
+      licence gate in `apps/geodata` (filter out non-recommended sources by default, keeping them
+      available via toggle for reference/future licensing; block non-commercial/unverified sources
+      from bundling or publishing).
+- [ ] Airport lookup for all airports: search supported POIs and any other airport (OurAirports +
+      FAA NASR), falling back to global coarse terrain + ESA WorldCover + procedural runways when
+      no built POI package exists.
 - [ ] Imagery coverage per airport: index which sources in `data/index.sqlite` cover each airport
       and at what resolution.
 - [ ] Landmarks: populate the `landmarks` table via Wikidata SPARQL (US/world peaks, canyons,
       bridges, towers, dams, parks, with heights and lengths) and USGS GNIS for US place names.
-- [ ] Build a place: generate ground imagery, elevation, footprints, and trees for an airport or
-      landmark in the game's format (now in `apps/geodata/src/place/`).
-- [ ] A CDN / R2 bucket for built places, so the game downloads POIs on demand.
+- [ ] Production hosting (when prod is set up): Cloudflare R2 bucket behind CDN for built places
+      and remote `places/index.json`, wired via `PLACES_BASE_URL` (which points to local geodata
+      in dev so we can work end-to-end before prod exists).
+- [ ] *(later)* Racemap generator: store race courses (gates, checkpoints, start/finish) as a
+      separate overlay layer referencing `placeId` rather than baking them into place imagery or
+      terrain, so one airport can host many race maps and imagery updates don't break them.
 
-### Decide early
-Cheap to allow for now, expensive to retrofit. Check these before building nearby code.
+### Decisions & constraints
 - **Repository boundary & storage.** Code + `src/defaultSources.ts` seed live in Git; `data/` (or
-  `F_LIGHT_DATA`) holds `index.sqlite`, caches, and downloaded tiles locally. Decide long-term
-  binary storage (local drive, Cloudflare R2 behind CDN, or baked PMTiles/MBTiles/GeoTIFFs) for
-  publishing to `f-light-simulator`.
-- **POI contract with `f-light-simulator`.** Agree on a stable manifest/index schema (POI id,
-  airport ICAO, bbox, zoom levels, source & vintage, licence, commercial-redistribution flag,
-  attribution text, tile scheme / file paths) before baking many airports.
-- **Licence and attribution gate.** Make commercial-redistribution status and required attribution
-  text first-class metadata on every POI so `f-light-simulator` can automatically bundle
-  `ATTRIBUTION` credits and block non-commercial / unverified / ODbL sources from release builds.
+  `F_LIGHT_DATA`) holds `index.sqlite`, caches, downloaded tiles, and local draft places.
+  Flagship bundled places live in `apps/web/public/places/`; online places and OTA updates will
+  live on Cloudflare R2 behind a CDN (`PLACES_BASE_URL`).
+- **POI contract & `schema` versioning.** `place.json` carries a `schema` integer checked on load
+  (`PLACE_SCHEMA` in `packages/core/src/place.ts` and `apps/geodata/src/place/manifest.ts`). Expect
+  frequent bumps during active development; once mobile/Steam builds ship, bump `schema` only on
+  breaking changes so older clients fail gracefully or ignore incompatible remote entries.
+- **Licence and attribution gate.** Non-recommended / non-commercial sources are filtered out by
+  default in the geodata UI, but kept in `sources` (viewable via toggle) in case we license them
+  later or need them for reference. Every built place records `sources[]` and `release.shippable`;
+  non-commercial or unverified sources may be used for local testing but are blocked from bundling
+  and publishing.
+- **Download size & cache eviction.** Target `<= 15 MB` per built airport (WebP/KTX2 textures +
+  gzipped terrain). Client-side cache budget: **300 MB** with LRU eviction for downloaded online
+  places (bundled and user-pinned airports are exempt).
 - **Multiple vintages and overlapping POIs.** An airport may have a coarser wide surround (e.g.
   NAIP) plus a sharper inner core (e.g. MassGIS 15 cm or custom drone orthophoto). Model POIs as
-  layered/composable footprints rather than unrelated download foladers.
+  layered/composable footprints rather than unrelated download folders.
 - **Beyond XYZ/WMS tile services.** Several high-value sources in `sources` are bulk COG/S3/STAC or
   GeoTIFF/JP2 archives (e.g. NAIP COGs, Colorado, LINZ, USGS 3DEP lidar, Sentinel-2). Keep the POI
   repo format agnostic to how tiles were acquired.

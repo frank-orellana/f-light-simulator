@@ -90,9 +90,14 @@ the aircraft approaches, and some POIs ship with the app.
    `pnpm world-terrain KGHG` bakes); the RC view keeps its line-of-sight limit. Not yet: a floating origin for the
    physics frame. Its 64-bit positions are precise anywhere; it matters once flights go far
    enough for the flat map frame to drift from the Earth (about 50 km).
-4. **POI packages.** A POI is fine terrain plus imagery, trees and structures. A shipped
-   POI is in the app (web bundle, or Capacitor assets). A downloadable one is fetched on
-   approach and cached (Cache API on the web, files on native).
+4. **POI packages.** A POI is fine terrain plus imagery, trees and structures (`place.json`). A
+   shipped POI is bundled in the app (`apps/web/public/places/`). Online POIs and updates to
+   bundled POIs are listed in a remote `places/index.json` (served from `PLACES_BASE_URL`: local
+   geodata via Vite proxy in dev, Cloudflare R2 behind a CDN in prod); remote entries override
+   bundled ones when `remote.version > bundled.version`. Downloaded POIs are cached locally (Cache
+   API on web, files on native) with a **300 MB** LRU eviction budget (bundled/pinned exempt) and a
+   target size of `<= 15 MB` per airport. Runways are rendered procedurally from `place.json` over
+   the flattened terrain.
 5. **The rest of the world.** Terrain everywhere. Ground colour from land cover (ESA
    WorldCover, CC BY 4.0), because aerial photos usually cannot be redistributed. It looks
    plain but is flyable.

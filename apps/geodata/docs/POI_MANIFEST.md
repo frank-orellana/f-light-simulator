@@ -31,8 +31,9 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
   in the key: `{ "length_m": 1417.32, "src": { "length_ft": 4650 } }`. Feet become metres exactly
   (0.3048), kept to the millimetre.
 - **Paths.** Relative to the place folder. The game prefixes its `basePath` (e.g. `maps/plymouth`).
-- **Versions.** `schema` changes only when a reader must change. `version` goes up by one each
-  build whose files (their sha256) differ from the last build.
+- **Versions.** `schema` changes whenever a reader must change (expect frequent bumps during active
+  development; once shipped, bump only on breaking changes). `version` goes up by one each build
+  whose files (their sha256) differ from the last build.
 
 ## place.json
 
@@ -72,3 +73,25 @@ gates and mission triggers, multiple imagery vintages per place.
 
 `lat`/`lon` are the origin, `bytes` covers all the place's files including place.json, and `path` is
 relative to `places/`.
+
+## Lifecycle, Delivery & Cache
+
+- **Authoring → Testing → Publishing:**
+  1. **Draft:** Built locally into `apps/geodata/data/places/<slug>/`. Served to `apps/web` in dev
+     via Vite proxy (`/places-dev/*`), so airports can be flown and inspected immediately without
+     copying files or touching production.
+  2. **Bundled:** Flagship airports synced into `apps/web/public/places/` so they work offline on
+     web, Capacitor, and desktop/Steam.
+  3. **Online (future prod):** Uploaded to Cloudflare R2 behind a CDN (`PLACES_BASE_URL`), with a
+     remote `places/index.json`. Until prod exists, `PLACES_BASE_URL` points to local geodata in dev.
+- **Catalog merge & OTA updates:** `apps/web` merges its bundled `places/index.json` with the remote
+  `places/index.json`. When `remote.version > bundled.version` (and `remote.schema` is supported),
+  the remote version overrides the bundled one and is cached locally.
+- **Licence gate:** Geodata filters out non-recommended / non-commercial sources by default (with a
+  toggle to reveal them for reference or future licensing). Places with `release.shippable === false`
+  may be flown locally in dev but are blocked from bundling or publishing.
+- **Size & cache budget:** Target `<= 15 MB` per built airport; client cache budget is **300 MB**
+  with LRU eviction (bundled and pinned airports exempt).
+- **Runways & race maps:** Runways are rendered procedurally in `apps/web` from `airport.runways[]`
+  over the flattened terrain (not baked into aerial imagery). Future race courses (gates,
+  checkpoints) are stored as separate overlays referencing `placeId`.
