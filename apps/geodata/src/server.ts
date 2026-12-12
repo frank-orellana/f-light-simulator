@@ -13,7 +13,8 @@ import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { createJob, JOBS, jobSummary, listJobSummaries, loadJobs, rebuildIndex, runJob, writeConsumerDoc } from './jobs.ts';
 import type { CreateJobInput } from './jobs.ts';
 import { airportsInBounds, searchAirports } from './ourairports.ts';
-import { CACHE, DATA, INDEX_DB, PLACES_DIR, PUBLIC_DIR, TILES_DIR, UA } from './paths.ts';
+import { CACHE, DATA, INDEX_DB, PLACES_DIR, PUBLIC_DIR, ROOT, TILES_DIR, UA } from './paths.ts';
+import type { PlaceIndex, PlaceManifest } from './place/manifest.ts';
 import { enrichAirportMapItems, getPoiDetail, listFeaturedPois } from './poi.ts';
 import { boxesIntersect, loadTileSourcesFromDb, publicSource } from './sources.ts';
 import type { TileSource } from './sources.ts';
@@ -91,9 +92,122 @@ const MIME: Record<string, string> = {
   '.jpg': 'image/jpeg',
   '.png': 'image/png',
   '.webp': 'image/webp',
+  '.bin': 'application/octet-stream',
   '.jsonl': 'text/plain',
   '.txt': 'text/plain',
 };
+
+interface BuildPlaceJob {
+  id: string;
+  icao: string;
+  sourceId?: string;
+  world: boolean;
+  offline: boolean;
+  status: 'running' | 'done' | 'failed';
+  startedAt: string;
+  finishedAt?: string;
+  log: string[];
+  error?: string;
+}
+const BUILD_JOBS = new Map<string, BuildPlaceJob>();
+const WEB_PLACES_DIR = path.resolve(ROOT, '../web/public/places');
+
+function startBuildPlace(input: { icao: string; sourceId?: string; world?: boolean; offline?: boolean }): BuildPlaceJob {
+  const icao = String(input.icao || '').trim().toUpperCase();
+  if (!/^[A-Z0-9-]{2,10}$/.test(icao)) throw httpErr(400, 'invalid airport code');
+  const id = `${Date.now().toString(36)}-${icao.toLowerCase()}`;
+  const args = [path.join(ROOT, 'src', 'buildPlace.ts'), icao];
+  if (input.sourceId) args.push(`--source=${input.sourceId}`);
+  if (input.world) args.push('--world');
+  if (input.offline) args.push('--offline');
+  const job: BuildPlaceJob = {
+    id,
+    icao,
+    sourceId: input.sourceId || undefined,
+    world: !!input.world,
+    offline: !!input.offline,
+    status: 'running',
+    startedAt: new Date().toISOString(),
+    log: [`$ node src/buildPlace.ts ${args.slice(1).join(' ')}`],
+  };
+  BUILD_JOBS.set(id, job);
+  const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+  const push = (chunk: Buffer) => {
+    for (const line of chunk.toString('utf8').split(/\r?\n/)) {
+      if (line.trim()) job.log.push(line);
+      if (job.log.length > 200) job.log.shift();
+    }
+  };
+  child.stdout.on('data', push);
+  child.stderr.on('data', push);
+  child.on('error', (err) => {
+    job.status = 'failed';
+    job.error = err.message;
+    job.finishedAt = new Date().toISOString();
+  });
+  child.on('close', (code) => {
+    job.finishedAt = new Date().toISOString();
+    if (code === 0) {
+      job.status = 'done';
+    } else {
+      job.status = 'failed';
+      job.error = job.log[job.log.length - 1] || `exited with code ${code}`;
+    }
+  });
+  return job;
+}
+
+async function syncPlaceToWeb(slug: string): Promise<{ slug: string; version: number; dest: string; bytes: number }> {
+  const clean = String(slug || '').trim().toLowerCase();
+  if (!/^[a-z0-9-]+$/.test(clean)) throw httpErr(400, 'invalid place slug');
+  const srcDir = path.resolve(PLACES_DIR, clean);
+  if (!srcDir.startsWith(PLACES_DIR + path.sep)) throw httpErr(403, 'forbidden');
+  const manifestPath = path.join(srcDir, 'place.json');
+  let manifest: PlaceManifest;
+  try {
+    manifest = JSON.parse(await fsp.readFile(manifestPath, 'utf8')) as PlaceManifest;
+  } catch {
+    throw httpErr(404, `built place not found: ${clean}`);
+  }
+  if (!manifest.release?.shippable) {
+    const reasons = manifest.release?.reasons?.join('; ') || 'not marked shippable';
+    throw httpErr(403, `Licence gate blocked bundling ${clean}: ${reasons}`);
+  }
+  const destDir = path.resolve(WEB_PLACES_DIR, clean);
+  if (!destDir.startsWith(WEB_PLACES_DIR + path.sep)) throw httpErr(403, 'forbidden');
+  await fsp.mkdir(destDir, { recursive: true });
+  await fsp.cp(srcDir, destDir, { recursive: true, force: true });
+
+  const indexPath = path.join(WEB_PLACES_DIR, 'index.json');
+  let index: PlaceIndex = { schema: 1, generated: new Date().toISOString(), places: [] };
+  try {
+    index = JSON.parse(await fsp.readFile(indexPath, 'utf8')) as PlaceIndex;
+  } catch {
+    /* first index */
+  }
+  const stat = await fsp.stat(manifestPath);
+  const totalBytes = manifest.files.reduce((n, f) => n + f.bytes, stat.size);
+  const entry = {
+    id: manifest.id,
+    slug: manifest.slug,
+    name: manifest.name,
+    kind: manifest.kind,
+    lat: manifest.origin.lat,
+    lon: manifest.origin.lon,
+    version: manifest.version,
+    path: `${manifest.slug}/place.json`,
+    bytes: totalBytes,
+    shippable: manifest.release.shippable,
+  };
+  const rest = (index.places || []).filter((p) => p.slug !== manifest.slug);
+  const nextIndex: PlaceIndex = {
+    schema: 1,
+    generated: new Date().toISOString(),
+    places: [...rest, entry].sort((a, b) => a.slug.localeCompare(b.slug)),
+  };
+  await fsp.writeFile(indexPath, JSON.stringify(nextIndex, null, 2) + '\n');
+  return { slug: manifest.slug, version: manifest.version, dest: destDir, bytes: totalBytes };
+}
 
 function send(res: ServerResponse, code: number, body: unknown, type = 'application/json'): void {
   res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
@@ -207,6 +321,23 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 200, await createJob(SOURCES, db, await readBody<CreateJobInput>(req)));
   }
   if (req.method === 'GET' && p === '/api/jobs') return send(res, 200, listJobSummaries());
+
+  if (req.method === 'POST' && p === '/api/build-place') {
+    const body = await readBody<{ icao: string; sourceId?: string; world?: boolean; offline?: boolean }>(req);
+    return send(res, 200, startBuildPlace(body));
+  }
+  if (req.method === 'GET' && p === '/api/build-place') {
+    return send(res, 200, [...BUILD_JOBS.values()].reverse());
+  }
+  if (req.method === 'GET' && (m = /^\/api\/build-place\/([^/]+)$/.exec(p))) {
+    const job = BUILD_JOBS.get(m[1]);
+    if (!job) throw httpErr(404, 'no such build job');
+    return send(res, 200, job);
+  }
+  if (req.method === 'POST' && p === '/api/sync-place') {
+    const body = await readBody<{ slug: string }>(req);
+    return send(res, 200, await syncPlaceToWeb(body.slug));
+  }
 
   if (req.method === 'POST' && (m = /^\/api\/jobs\/([^/]+)\/(cancel|resume)$/.exec(p))) {
     const job = JOBS.get(m[1]);

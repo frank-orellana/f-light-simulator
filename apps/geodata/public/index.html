@@ -110,7 +110,7 @@ const fmt=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':(b/
 const lon2x=(lon,z)=>Math.max(0,Math.min(2**z-1,Math.floor((lon+180)/360*2**z)));
 const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.max(0,Math.min(2**z-1,Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)))};
 const x2lon=(x,z)=>x/2**z*360-180, y2lat=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI;
-const S={loc:null,sources:[],probe:{},src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true,poi:null,poiFootprintSlug:null,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()}};
+const S={loc:null,sources:[],probe:{},src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true,poi:null,poiFootprintSlug:null,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()},buildJob:null,syncMsg:''};
 
 // ---- tooltips
 const tipEl=$('#tip'); let tipTarget=null;
@@ -460,6 +460,25 @@ function renderPoiPanel(){
   if(!d.place&&!d.recipe){
     placeHtml='<div class="small">No built place or recipe for this airport yet.</div>';
   }
+  const canBuild=Boolean(d.faa&&(d.code||d.local));
+  const buildCode=d.code||d.local||'';
+  const activeSrcId=S.src?.id||d.recipe?.imagerySourceId||'';
+  const activeSrcName=S.src?.name||(d.recipe?.imagerySourceId?d.recipe.imagerySourceId:'terrain only (select a source in Step 2 for imagery)');
+  const bj=S.buildJob&&S.buildJob.icao===buildCode.toUpperCase()?S.buildJob:null;
+  const building=bj?.status==='running';
+  if(canBuild){
+    const syncBtn=d.place
+      ?`<button id="poiSyncBtn" ${d.place.shippable?'':'disabled'} data-tip="${d.place.shippable?'Copy this built place into apps/web/public/places/ and update its bundled index.json.':'Blocked by licence gate: '+esc((d.place.reasons||['not shippable']).join('; '))}">Sync to App (Bundle)</button>`
+      :'';
+    placeHtml+=`<div style="margin-top:8px;padding-top:8px;border-top:1px solid #eef0f4">`+
+      `<div class="small" style="margin-bottom:4px"><b>Imagery source:</b> ${esc(activeSrcName)}</div>`+
+      `<div class="row"><button class="primary" id="poiBuildBtn" ${building?'disabled':''} data-tip="Generates terrain, imagery rings, features, and place.json into data/places/. Immediately testable in the simulator dev server via /places-dev without copying files.">${building?'Building…':(d.place?'Rebuild for Simulator':'Build for Simulator')}</button>${syncBtn}</div>`+
+      `<div class="row small"><label data-tip="Also bake surrounding Web Mercator world terrain tiles (--world)."><input type="checkbox" id="poiBuildWorld"> Include world terrain tiles</label></div>`+
+      (d.place?`<div class="small" style="margin-top:3px">Draft ready for local sim testing via <code>/places-dev/${esc(d.place.slug)}/place.json</code>.</div>`:'')+
+      (S.syncMsg?`<div class="small" style="margin-top:3px;color:#1a7f37">${esc(S.syncMsg)}</div>`:'')+
+      (bj?`<div style="margin-top:6px"><span class="b ${bj.status==='done'?'ok':bj.status==='failed'?'blocked':'warn'}">${esc(bj.status)}</span> <span class="small">${esc(bj.icao)}</span><pre style="margin:4px 0 0;padding:6px;background:#0f172a;color:#e2e8f0;border-radius:4px;font-size:10.5px;max-height:140px;overflow:auto;white-space:pre-wrap">${esc((bj.log||[]).slice(-30).join('\n'))}</pre></div>`:'')+
+      `</div>`;
+  }
 
   // Tile jobs & SQLite assets
   let dlHtml='';
@@ -539,6 +558,49 @@ function renderPoiPanel(){
   const rwyFit=$('#poiRwyFit'); if(rwyFit)rwyFit.onclick=()=>renderRunwayOverlay(true);
   const rwyClr=$('#poiRwyClr'); if(rwyClr)rwyClr.onclick=clearRunwayOverlay;
   panel.querySelectorAll('.poiRwyChk').forEach(cb=>cb.onchange=()=>toggleRunwayOnMap(cb.value,cb.checked));
+  const buildBtn=$('#poiBuildBtn');
+  if(buildBtn)buildBtn.onclick=()=>startPoiBuild(buildCode,activeSrcId,$('#poiBuildWorld')?.checked);
+  const syncBtn=$('#poiSyncBtn');
+  if(syncBtn&&d.place)syncBtn.onclick=()=>syncPoiToApp(d.place.slug);
+}
+
+let buildPollTimer=null;
+async function startPoiBuild(icao,sourceId,world){
+  S.syncMsg='';
+  try{
+    S.buildJob=await post('/api/build-place',{icao,sourceId:sourceId||undefined,world:!!world});
+    renderPoiPanel();
+    clearInterval(buildPollTimer);
+    buildPollTimer=setInterval(async()=>{
+      if(!S.buildJob)return clearInterval(buildPollTimer);
+      try{
+        const j=await api('/api/build-place/'+encodeURIComponent(S.buildJob.id));
+        S.buildJob=j;
+        renderPoiPanel();
+        if(j.status!=='running'){
+          clearInterval(buildPollTimer);
+          if(j.status==='done'&&S.poi){
+            loadFeaturedPois();
+            openPoi({code:S.poi.code,ident:S.poi.ident,lat:S.poi.lat,lon:S.poi.lon,name:S.poi.name});
+          }
+        }
+      }catch{clearInterval(buildPollTimer);}
+    },1200);
+  }catch(e){
+    S.buildJob={id:'err',icao:icao.toUpperCase(),status:'failed',log:[e.message||String(e)]};
+    renderPoiPanel();
+  }
+}
+
+async function syncPoiToApp(slug){
+  S.syncMsg='';
+  try{
+    const r=await post('/api/sync-place',{slug});
+    S.syncMsg=`Synced ${r.slug} v${r.version} (${fmt(r.bytes)}) to apps/web/public/places/`;
+    renderPoiPanel();
+  }catch(e){
+    alert(e.message||String(e));
+  }
 }
 
 function selectSourceFromPoi(id){

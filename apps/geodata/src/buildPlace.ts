@@ -19,7 +19,7 @@ import {
   ftToM, INDEX_SCHEMA, PLACE_SCHEMA, type PlaceFile, type PlaceIndex, type PlaceLandmark,
   type PlaceManifest, type PlacePoi, type PlaceRunway, type PlaceSource, type Vec3,
 } from './place/manifest.ts';
-import { findRecipe, type OnRunway, type RunwayAxes } from './place/recipes.ts';
+import { findRecipe, type OnRunway, type PlaceRecipe, type RunwayAxes } from './place/recipes.ts';
 import { geoToLocal, localToGeo, type GeoPoint } from './place/simCore.ts';
 import { buildTerrain, TERRAIN_HALF } from './place/terrain.ts';
 import { network } from './place/tiles.ts';
@@ -37,16 +37,17 @@ const flag = (name: string) => {
 };
 const code = args.find((a) => !a.startsWith('--'));
 if (!code) {
-  console.error('usage: build-place <ICAO> [--offline] [--only=ground,terrain,features] [--world[=km]] [--out=dir]');
+  console.error('usage: build-place <ICAO> [--source=id] [--offline] [--only=ground,terrain,features] [--world[=km]] [--out=dir]');
   process.exit(1);
 }
 network.offline = flag('offline') !== undefined;
 const only = flag('only')?.split(',').filter(Boolean);
 const doStep = (s: (typeof STEPS)[number]) => !only || only.includes(s);
 const placesDir = flag('out') || PLACES_DIR;
+const sourceOverride = flag('source')?.trim() || undefined;
 
-const recipe = findRecipe(code);
-if (!recipe) throw new Error(`No recipe for ${code}: add one to src/place/recipes.ts`);
+const knownRecipe = findRecipe(code);
+const lookupCode = (knownRecipe?.icao ?? code).toUpperCase();
 
 // --- The airport, from the index ---------------------------------------------------------
 
@@ -57,8 +58,8 @@ interface AirportRow {
 }
 const airport = db.prepare(`SELECT site_no, id, icao, name, lat, lon, elevation_ft, pattern_altitude_ft, cycle
   FROM airports WHERE icao = ? OR id = ? ORDER BY (icao = ?) DESC LIMIT 1`)
-  .get(recipe.icao, recipe.icao.replace(/^K/, ''), recipe.icao) as unknown as AirportRow | undefined;
-if (!airport) throw new Error(`${recipe.icao} is not in data/index.sqlite: run pnpm airports`);
+  .get(lookupCode, lookupCode.replace(/^K/, ''), lookupCode) as unknown as AirportRow | undefined;
+if (!airport) throw new Error(`${lookupCode} is not in data/index.sqlite: run pnpm airports`);
 
 const runwayRows = db.prepare('SELECT id, length_ft, width_ft, surface FROM runways WHERE site_no = ? ORDER BY id')
   .all(airport.site_no) as unknown as { id: string; length_ft: number | null; width_ft: number | null; surface: string | null }[];
@@ -85,8 +86,8 @@ const runways: PlaceRunway[] = runwayRows.map((r) => ({
   })),
 }));
 
-const origin: GeoPoint = recipe.origin
-  ? { lat: recipe.origin.lat, lon: recipe.origin.lon, elevation: recipe.origin.elevation_m }
+const origin: GeoPoint = knownRecipe?.origin
+  ? { lat: knownRecipe.origin.lat, lon: knownRecipe.origin.lon, elevation: knownRecipe.origin.elevation_m }
   : { lat: airport.lat, lon: airport.lon, elevation: ftToM(airport.elevation_ft) ?? 0 };
 
 // --- Geometry in the local frame ---------------------------------------------------------
@@ -110,7 +111,45 @@ const axes: RunwayAxes[] = runways.flatMap((r) => {
   }];
 });
 
-const spawnRunway = axes.find((r) => r.id === recipe.spawn.runway);
+const defaultImagery = (srcId: string) => ({
+  sourceId: srcId,
+  maxZoom: 19,
+  rings: [
+    { name: 'far', half: 2500, pixels: 2048 },
+    { name: 'near', half: 1000, pixels: 2048 },
+    { name: 'pilot', half: 300, pixels: 2048, centre: 'pilot' as const },
+  ],
+});
+
+const longestRunway = [...axes].sort((a, b) => b.length - a.length)[0];
+const baseRecipe: PlaceRecipe = knownRecipe ?? (() => {
+  if (!longestRunway) throw new Error(`${lookupCode}: no runway with both ends located in the index`);
+  const slug = (airport.icao ?? airport.id).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+  const startAlong = -Math.max(0, longestRunway.length / 2 - Math.min(120, longestRunway.length * 0.2));
+  return {
+    icao: airport.icao ?? airport.id,
+    slug,
+    spawn: {
+      runway: longestRunway.id,
+      start: { along: Math.round(startAlong), across: 0 },
+      pilot: { along: Math.round(startAlong - 15), across: -30, height: 1.7 },
+    },
+    ...(sourceOverride ? { imagery: defaultImagery(sourceOverride) } : {}),
+    worldReach_m: 10000,
+    vintage: {},
+  };
+})();
+
+const recipe: PlaceRecipe = sourceOverride
+  ? {
+    ...baseRecipe,
+    imagery: baseRecipe.imagery
+      ? { ...baseRecipe.imagery, sourceId: sourceOverride }
+      : defaultImagery(sourceOverride),
+  }
+  : baseRecipe;
+
+const spawnRunway = axes.find((r) => r.id === recipe.spawn.runway) ?? longestRunway;
 if (!spawnRunway) throw new Error(`${recipe.icao}: no runway ${recipe.spawn.runway} with both ends in the index`);
 const onRunway = ({ along, across }: OnRunway, y: number): Vec3 => {
   const { centre, heading } = spawnRunway;
