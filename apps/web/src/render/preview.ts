@@ -12,13 +12,13 @@ import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { AircraftSpec } from '@f-light/core/aircraft';
 import { buildHeli } from './heli';
-import { loadModel as loadAircraftModel, type LoadedModel } from './modelLoad';
 
 registerBuiltInLoaders();
 
@@ -180,31 +180,13 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
       setLoading(true);
       frame();
       if (!model) return;
-      // Its low-detail model meanwhile, if it is in first: the loading screen goes once it is
-      // drawn. The model itself shows once it can be drawn too (shaders compiled).
-      let low: LoadedModel | undefined, full = false;
-      loadAircraftModel(scene, `${model}-low`, 'preview').then(async (m) => {
-        if (load !== shown || full) return m.dispose();
-        for (const node of m.roots) node.parent = holder;
-        await m.ready();
-        if (load !== shown || full) return m.dispose();
-        for (const node of m.roots) node.setEnabled(true);
-        low = m;
-        pending = false;
-        frame();
-      }).catch((e: unknown) => { if (!scene.isDisposed) console.warn(`model ${model}-low:`, e); });
-      loadAircraftModel(scene, model, 'preview').then(async (m) => {
-        if (load !== shown) return m.dispose(); // another aircraft was picked meanwhile
-        for (const node of m.roots) node.parent = holder;
-        await m.ready(low ? 'low' : undefined);
-        if (load !== shown) return;
-        full = true;
-        for (const node of m.roots) node.setEnabled(true);
-        low?.dispose();
+      LoadAssetContainerAsync(`models/${model}.glb`, scene).then((container) => {
+        if (load !== shown) return container.dispose(); // another aircraft was picked meanwhile
+        container.addAllToScene();
+        for (const node of container.rootNodes) node.parent = holder;
       }, (e: unknown) => {
-        if (scene.isDisposed) return;
         console.warn(`model ${model}:`, e);
-        if (load === shown && !low) placeholder(aircraft); // the shapes, then
+        if (load === shown) placeholder(aircraft); // the shapes, then
       }).finally(() => {
         if (load !== shown) return;
         pending = false;
