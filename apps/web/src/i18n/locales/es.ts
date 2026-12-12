@@ -510,6 +510,7 @@ export const es: Messages = {
       raiseCollective: 'Sube colectivo para frenar la caída',
       landedHold: 'En los patines — baja el colectivo',
       onSkidsOk: 'Posado — mantén firme',
+      disarmedOk: 'Aterrizado — gas en cero',
       slowDown: 'Frena suavemente',
       holdHover: 'Estacionario estable — aguanta',
       braking: 'Frenando — mantén gas en cero',

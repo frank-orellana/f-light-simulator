@@ -715,3 +715,49 @@ test('helicopter liveCue guides hover yaw orientation, pedal turns, and collecti
   assert.equal(snap.liveCue?.key, 'onSkidsOk');
   assert.equal(snap.liveCue?.tone, 'ok');
 });
+
+test('FPV drone liveCue uses throttle power for gates and safe sink-rate/disarm cues for landing', () => {
+  const lesson: LessonDefinition = {
+    id: 'fpv-cue-test',
+    track: 'fpvDrone',
+    recommendedView: 'cockpit',
+    spawn: { anchor: 'rcPad' },
+    steps: [
+      {
+        id: 'gate',
+        promptKey: 'gate',
+        goal: { kind: 'gateSequence', gates: [{ at: [0, 12, 30], radius: 7 }] },
+      },
+      {
+        id: 'land',
+        promptKey: 'land',
+        goal: {
+          kind: 'landing',
+          zone: { center: [0, 0, 0], shape: 'circle', size: [7, 0, 7] },
+          maxThrottle: 0.1,
+          holdSeconds: 0.5,
+        },
+      },
+    ],
+  };
+
+  const runner = new TrainingRunner(lesson, map, flatGround);
+  runner.start();
+
+  // Below gate by >5.5 m on an FPV drone -> asks for morePower (NOT airplane pullUp / 60% throttle!).
+  let snap = runner.update(0.1, makeState({ position: [0, 3, -5], onGround: false }), { ...NEUTRAL, throttle: 0.22 });
+  assert.equal(snap.liveCue?.key, 'morePower');
+
+  // Skip to landing: fast drop warns morePower, landed with throttle > 0.1 asks cutThrottle, 0 throttle says disarmedOk.
+  runner.skipStep();
+  snap = runner.update(0.1, makeState({ position: [0, 3, -10], velocity: [0, -3.2, 0], onGround: false }), { ...NEUTRAL, throttle: 0.1 });
+  assert.equal(snap.liveCue?.key, 'morePower');
+  assert.equal(snap.liveCue?.tone, 'warn');
+
+  snap = runner.update(0.1, makeState({ position: [0, 0, -10], velocity: [0, 0, 0], onGround: true }), { ...NEUTRAL, throttle: 0.2 });
+  assert.equal(snap.liveCue?.key, 'cutThrottle');
+
+  snap = runner.update(0.1, makeState({ position: [0, 0, -10], velocity: [0, 0, 0], onGround: true }), { ...NEUTRAL, throttle: 0 });
+  assert.equal(snap.liveCue?.key, 'disarmedOk');
+  assert.equal(snap.liveCue?.tone, 'ok');
+});

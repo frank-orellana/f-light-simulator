@@ -1635,6 +1635,10 @@ export class TrainingRunner {
     const groundSpeed = Math.hypot(state.velocity[0], state.velocity[2]);
     const goal = step.goal;
 
+    const isRotor = !!state.rotor;
+    const isQuad = this.lesson.track === 'fpvDrone';
+    const isVtol = isRotor || isQuad;
+
     // 4. Goal-specific real-time coaching.
     if (goal.kind === 'takeoff') {
       if (controls.throttle < 0.72) return { key: 'moreThrottle', dir: '▲', tone: 'action' };
@@ -1644,7 +1648,7 @@ export class TrainingRunner {
 
     if (goal.kind === 'gateSequence') {
       if (state.onGround) {
-        if (!state.rotor && step.controlHint?.control === 'throttle' && step.controlHint.direction > 0 && controls.throttle < 0.72) {
+        if (!isVtol && step.controlHint?.control === 'throttle' && step.controlHint.direction > 0 && controls.throttle < 0.72) {
           return { key: 'moreThrottle', dir: '▲', tone: 'action' };
         }
         return null;
@@ -1656,7 +1660,7 @@ export class TrainingRunner {
         const dz = activeGate.position[2] - pos[2];
         const hd = Math.hypot(dx, dz);
         const bearingErr = wrapAngle(Math.atan2(dx, dz) - aircraftHeading(state));
-        if (state.rotor) {
+        if (isVtol) {
           if (dy > 5.5) return { key: 'morePower', dir: '▲', tone: 'action' };
           if (dy < -5.5) return { key: 'lessPower', dir: '▼', tone: 'action' };
         } else if (dy > 5.5) {
@@ -1722,7 +1726,7 @@ export class TrainingRunner {
     }
 
     if (goal.kind === 'landing' || (goal.kind === 'zone' && goal.onGround)) {
-      if (state.rotor) {
+      if (isRotor) {
         const maxThr = goal.kind === 'landing' ? (goal.maxThrottle ?? 0.3) : 0.3;
         if (!state.onGround) {
           if (state.velocity[1] < -1.8) return { key: 'raiseCollective', dir: '▲', tone: 'warn' };
@@ -1731,6 +1735,16 @@ export class TrainingRunner {
         }
         if (controls.throttle > maxThr) return { key: 'landedHold', dir: '▼', tone: 'action' };
         return { key: 'onSkidsOk', tone: 'ok' };
+      }
+      if (isQuad) {
+        const maxThr = goal.kind === 'landing' ? (goal.maxThrottle ?? 0.1) : 0.1;
+        if (!state.onGround) {
+          if (state.velocity[1] < -2.6) return { key: 'morePower', dir: '▲', tone: 'warn' };
+          if (state.velocity[1] > 0.25) return { key: 'lessPower', dir: '▼', tone: 'action' };
+          return { key: 'descendLower', dir: '↓', tone: 'ok' };
+        }
+        if (controls.throttle > maxThr) return { key: 'cutThrottle', dir: '▼', tone: 'action' };
+        return { key: 'disarmedOk', tone: 'ok' };
       }
       if (!state.onGround && controls.throttle > 0.35) return { key: 'lessThrottle', dir: '▼', tone: 'action' };
       if (state.onGround && controls.throttle > 0.1) return { key: 'cutThrottle', dir: '▼', tone: 'action' };

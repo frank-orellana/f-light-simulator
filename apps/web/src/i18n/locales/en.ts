@@ -515,6 +515,7 @@ export const en = {
       raiseCollective: 'Add collective to slow descent',
       landedHold: 'On the skids — lower collective',
       onSkidsOk: 'Touchdown — hold steady',
+      disarmedOk: 'Landed — throttle at zero',
       slowDown: 'Slow down gently',
       holdHover: 'Steady hover — hold it',
       braking: 'Braking — hold zero throttle',
