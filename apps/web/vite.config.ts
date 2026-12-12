@@ -28,13 +28,32 @@ const devVersion = (): Plugin => ({
   transformIndexHtml: () => [{ tag: 'script', children: `globalThis.__appVersion = ${JSON.stringify(currentVersion())};`, injectTo: 'head-prepend' }],
 });
 
+/**
+ * Dev only: a missing file (tiles/terrain/... not baked in this copy) is a 404, not index.html.
+ * Each index.html runs git (devVersion) and holds up the whole server meanwhile: dozens of
+ * missing tiles held up the shaders and models behind them for 10 to 30 s.
+ */
+const missingFiles = (): Plugin => ({
+  name: 'missing-files',
+  apply: 'serve',
+  configureServer: (server) => () => {
+    // After Vite's own middlewares: the HTML fallback has turned a missing file into index.html.
+    server.middlewares.use((req, res, next) => {
+      const path = (req.originalUrl ?? '').split('?')[0];
+      if (req.url !== '/index.html' || !/\.\w+$/.test(path) || path.endsWith('.html')) return next();
+      res.statusCode = 404;
+      res.end();
+    });
+  },
+});
+
 // pnpm dev uses the sibling simple-i18n-ts source when present; builds use the npm package.
 const i18nLib = fileURLToPath(new URL('../../../simple-i18n-ts', import.meta.url));
 const useLocalI18n = existsSync(`${i18nLib}/src/i18n.ts`);
 
 export default defineConfig(({ command }) => ({
   base: './',
-  plugins: [vue(), devVersion()],
+  plugins: [vue(), devVersion(), missingFiles()],
   define: { __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()) },
   // Babylon is plain ES modules and loads its shaders by dynamic import. Pre-bundled, the
   // shader chunks get new names whenever Vite bundles again (a new Babylon import), and a
