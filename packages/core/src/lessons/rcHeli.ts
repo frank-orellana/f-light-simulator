@@ -181,15 +181,16 @@ export const RC_HELI_LESSONS: readonly LessonDefinition[] = [
         promptKey: 'rcHeliForward.ovalOrb',
         controlHint: { control: 'roll', direction: 1 },
         hintAfter: 20,
-        checkpoint: { anchor: 'rcPad', offset: [0, 6, 22], speed: 5 },
+        checkpoint: { anchor: 'rcPad', offset: [0, 6, 26], speed: 5 },
         goal: {
           kind: 'pursuit',
+          // Starts 18 m ahead of the depart gate ([0, 4, 24]) so the orb is immediately visible in front.
           waypoints: [
-            [0, 6, 28],
-            [22, 7, 56],
-            [8, 7, 82],
-            [-14, 7, 56],
-            [-10, 6, 24],
+            [0, 6, 42],
+            [22, 7, 68],
+            [4, 7, 94],
+            [-16, 7, 68],
+            [-10, 6, 36],
           ],
           baseSpeed: 6,
           minSpeed: 4,
@@ -224,7 +225,8 @@ export const RC_HELI_LESSONS: readonly LessonDefinition[] = [
     id: 'rc-heli-landing',
     track: 'rcHeli',
     recommendedView: 'ground',
-    spawn: { anchor: 'rcPad', offset: [0, 4, 20], headingOffset: Math.PI },
+    // Starts tail-in 11.7 m in front of the pilot ([-6, 3.5, -10] relative to rcPad) facing directly toward the pad.
+    spawn: { anchor: 'rcPad', offset: [-6, 3.5, -10], headingOffset: TAIL_IN },
     steps: [
       {
         id: 'hover-taxi',
@@ -233,13 +235,14 @@ export const RC_HELI_LESSONS: readonly LessonDefinition[] = [
         scoreWeight: 35,
         scoreLabelKey: 'hover',
         hintAfter: 16,
-        checkpoint: { anchor: 'rcPad', offset: [0, 4, 20], headingOffset: Math.PI },
+        checkpoint: { anchor: 'rcPad', offset: [-6, 3.5, -10], headingOffset: TAIL_IN },
+        guidePath: [[-3.2, 3.1, -5.2], [0, 2.5, 0]],
         goal: {
           kind: 'hover',
           center: [0, 0, 0],
           radius: 6,
-          minAgl: 2,
-          maxAgl: 6,
+          minAgl: 1.5,
+          maxAgl: 5.5,
           maxSpeed: 2.5,
           holdSeconds: 1.5,
         },

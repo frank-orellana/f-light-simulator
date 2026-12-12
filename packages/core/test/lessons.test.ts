@@ -185,3 +185,44 @@ test('real-plane takeoff, circuit and landing guides match Tourer climb, turn an
   const landEnd = landGuide.points[landGuide.points.length - 1];
   assert.ok(landEnd[1] <= 1.0 && landEnd[2] >= -50, `landing guide should reach runway rollout (got ${landEnd})`);
 });
+
+test('RC and real helicopter lessons have aligned orb starts, tail-in guides, and apron approach glidepaths', () => {
+  // RC heli forward: pursuit orb spawns well ahead of the depart gate so it is immediately visible.
+  const rcForward = findLesson('rc-heli-forward')!;
+  const depart = rcForward.steps[0].goal;
+  const oval = rcForward.steps[1].goal;
+  assert.equal(depart.kind, 'gateSequence');
+  assert.equal(oval.kind, 'pursuit');
+  const dzOrb = oval.waypoints[0][2] - depart.gates[0].at[2];
+  assert.ok(dzOrb >= 15 && dzOrb <= 30, `RC heli orb should start 15–30 m ahead of depart gate (got ${dzOrb})`);
+
+  // RC heli landing: emits a guide tube leading directly into rcPad [0, 0, -10].
+  const rcLand = findLesson('rc-heli-landing')!;
+  const rcLandRunner = new TrainingRunner(rcLand, TOWN_AIRFIELD, () => 0);
+  rcLandRunner.start();
+  const rcLandGuide = rcLandRunner.snapshot().markers.find((m) => m.kind === 'guide');
+  assert.ok(rcLandGuide?.points && rcLandGuide.points.length >= 10, 'RC heli landing should emit a guide tube');
+  const rcLandEnd = rcLandGuide.points[rcLandGuide.points.length - 1];
+  assert.ok(Math.hypot(rcLandEnd[0] - 0, rcLandEnd[2] - -10) < 2, `RC heli landing guide should end at rcPad (got ${rcLandEnd})`);
+
+  // Real heli hover: pedal turn turns left (-pi/2) away from the hangars east of the apron.
+  const realHover = findLesson('real-heli-hover')!;
+  const pedalTurn = realHover.steps[2].goal;
+  assert.equal(pedalTurn.kind, 'heading');
+  assert.ok((pedalTurn.turnDelta ?? 0) < 0, 'real-heli pedal turn should rotate left away from the hangars');
+
+  // Real heli approach: monotonic forward glidepath guide all the way from spawn into the apron hover pad.
+  const realApproach = findLesson('real-heli-approach')!;
+  const appRunner = new TrainingRunner(realApproach, TOWN_AIRFIELD, () => 0);
+  appRunner.start();
+  const appGuide = appRunner.snapshot().markers.find((m) => m.kind === 'guide');
+  assert.ok(appGuide?.points && appGuide.points.length >= 15);
+  for (let i = 1; i < appGuide.points.length; i++) {
+    assert.ok(
+      appGuide.points[i][2] > appGuide.points[i - 1][2],
+      `real-heli-approach guide must progress monotonically forward (index ${i})`,
+    );
+  }
+  const appEnd = appGuide.points[appGuide.points.length - 1];
+  assert.ok(Math.hypot(appEnd[0] - 100, appEnd[2] - -15) < 3 && appEnd[1] <= 5, `approach guide should end in apron hover zone (got ${appEnd})`);
+});

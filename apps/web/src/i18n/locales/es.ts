@@ -479,6 +479,12 @@ export const es: Messages = {
       holdLevel: 'Buena altura — mantén nivelado',
       morePower: 'Añade potencia suave',
       lessPower: 'Reduce potencia suave',
+      yawLeft: 'Gira a la izquierda',
+      yawRight: 'Gira a la derecha',
+      lowerCollective: 'Baja el colectivo suave',
+      raiseCollective: 'Sube colectivo para frenar la caída',
+      landedHold: 'En los patines — baja el colectivo',
+      onSkidsOk: 'Posado — mantén firme',
       slowDown: 'Frena suavemente',
       holdHover: 'Estacionario estable — aguanta',
       braking: 'Frenando — mantén gas en cero',
@@ -740,8 +746,8 @@ export const es: Messages = {
         hint: 'Conserva las RPM del rotor en verde con ajustes suaves de cíclico y pedales.',
       },
       'realHeliHover.pedalTurn': {
-        prompt: 'Haz un giro de pedales de 90° a la derecha en estacionario.',
-        hint: 'Aplica pedal derecho suave sin salirte de la plataforma.',
+        prompt: 'Haz un giro de pedales de 90° a la izquierda en estacionario.',
+        hint: 'Aplica pedal izquierdo suave hacia la pista abierta sin salirte de la plataforma.',
       },
       'realHeliTransition.hoverCheck': {
         prompt: 'Despega a un estacionario estable sobre la plataforma.',

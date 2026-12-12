@@ -483,6 +483,12 @@ export const en = {
       holdLevel: 'Good height — hold level',
       morePower: 'Add gentle power',
       lessPower: 'Ease off power',
+      yawLeft: 'Yaw left',
+      yawRight: 'Yaw right',
+      lowerCollective: 'Lower collective gently',
+      raiseCollective: 'Add collective to slow descent',
+      landedHold: 'On the skids — lower collective',
+      onSkidsOk: 'Touchdown — hold steady',
       slowDown: 'Slow down gently',
       holdHover: 'Steady hover — hold it',
       braking: 'Braking — hold zero throttle',
@@ -744,8 +750,8 @@ export const en = {
         hint: 'Keep rotor RPM in the green and use small cyclic and pedal corrections.',
       },
       'realHeliHover.pedalTurn': {
-        prompt: 'Make a smooth 90° right pedal turn in hover.',
-        hint: 'Add gentle right pedal while keeping position over the apron.',
+        prompt: 'Make a smooth 90° left pedal turn in hover.',
+        hint: 'Add gentle left pedal toward the open runway while keeping position over the apron.',
       },
       'realHeliTransition.hoverCheck': {
         prompt: 'Lift into a steady hover above the apron.',

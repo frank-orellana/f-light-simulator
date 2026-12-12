@@ -1,4 +1,5 @@
 // Full-size helicopter training track (Piston Trainer) in cockpit view on the apron.
+// Note: PISTON_TRAINER skids sit 1.0 m below CG, so 2.0–6.0 m CG AGL corresponds to 1–5 m skid height.
 import type { LessonDefinition, ZoneSpec } from '../training.ts';
 
 const APRON_PAD: ZoneSpec = { center: [0, 0, 0], shape: 'circle', size: [12, 0, 12] };
@@ -20,9 +21,9 @@ export const REAL_HELI_LESSONS: readonly LessonDefinition[] = [
         goal: {
           kind: 'hover',
           center: [0, 0, 0],
-          radius: 9,
-          minAgl: 1,
-          maxAgl: 5,
+          radius: 10,
+          minAgl: 2,
+          maxAgl: 6,
           maxSpeed: 2.5,
           holdSeconds: 1.5,
         },
@@ -34,13 +35,13 @@ export const REAL_HELI_LESSONS: readonly LessonDefinition[] = [
         scoreWeight: 40,
         scoreLabelKey: 'hover',
         hintAfter: 16,
-        checkpoint: { anchor: 'apron', offset: [0, 2, 0] },
+        checkpoint: { anchor: 'apron', offset: [0, 3, 0] },
         goal: {
           kind: 'hover',
           center: [0, 0, 0],
-          radius: 9,
-          minAgl: 1,
-          maxAgl: 5,
+          radius: 10,
+          minAgl: 2,
+          maxAgl: 6,
           maxSpeed: 2.2,
           holdSeconds: 4,
         },
@@ -48,12 +49,13 @@ export const REAL_HELI_LESSONS: readonly LessonDefinition[] = [
       {
         id: 'pedal-turn',
         promptKey: 'realHeliHover.pedalTurn',
-        controlHint: { control: 'yaw', direction: 1 },
+        // Turn 90° left toward the open main runway (away from the hangars 21 m east of the apron).
+        controlHint: { control: 'yaw', direction: -1 },
         scoreWeight: 30,
         scoreLabelKey: 'turns',
         hintAfter: 16,
-        checkpoint: { anchor: 'apron', offset: [0, 2.5, 0] },
-        goal: { kind: 'heading', turnDelta: Math.PI / 2 },
+        checkpoint: { anchor: 'apron', offset: [0, 3, 0] },
+        goal: { kind: 'heading', turnDelta: -Math.PI / 2 },
       },
     ],
   },
@@ -74,8 +76,8 @@ export const REAL_HELI_LESSONS: readonly LessonDefinition[] = [
           kind: 'hover',
           center: [0, 0, 0],
           radius: 10,
-          minAgl: 1.2,
-          maxAgl: 6,
+          minAgl: 2,
+          maxAgl: 6.5,
           maxSpeed: 3.0,
           holdSeconds: 2,
         },
@@ -85,14 +87,15 @@ export const REAL_HELI_LESSONS: readonly LessonDefinition[] = [
         promptKey: 'realHeliTransition.climbGates',
         controlHint: { control: 'pitch', direction: -1 },
         hintAfter: 18,
-        checkpoint: { anchor: 'apron', offset: [0, 3, 0] },
+        checkpoint: { anchor: 'apron', offset: [0, 3.5, 0] },
         goal: {
           kind: 'gateSequence',
           forgiving: true,
           weight: 45,
           labelKey: 'rings',
+          // Matches Piston Trainer ~55% collective climb (no low-RPM droop) through translational lift.
           gates: [
-            { at: [0, 22, 130], radius: 22 },
+            { at: [0, 24, 130], radius: 22 },
             { at: [0, 48, 300], radius: 26 },
           ],
         },
@@ -120,23 +123,24 @@ export const REAL_HELI_LESSONS: readonly LessonDefinition[] = [
     id: 'real-heli-approach',
     track: 'realHeli',
     recommendedView: 'cockpit',
-    spawn: { anchor: 'apron', offset: [0, 55, -340], speed: 24 },
+    // Steady helicopter approach (~7–8°, 20–25% collective) down Taxiway A onto the main apron.
+    spawn: { anchor: 'apron', offset: [0, 52, -380], speed: 22 },
     steps: [
       {
         id: 'glidepath',
         promptKey: 'realHeliApproach.glidepath',
         controlHint: { control: 'collective', direction: -1 },
         hintAfter: 20,
-        checkpoint: { anchor: 'apron', offset: [0, 55, -340], speed: 24 },
+        checkpoint: { anchor: 'apron', offset: [0, 52, -380], speed: 22 },
         goal: {
           kind: 'gateSequence',
           forgiving: true,
           weight: 35,
           labelKey: 'rings',
           gates: [
-            { at: [0, 40, -240], radius: 20 },
-            { at: [0, 24, -140], radius: 18 },
-            { at: [0, 10, -55], radius: 16 },
+            { at: [0, 38, -260], radius: 22 },
+            { at: [0, 24, -150], radius: 20 },
+            { at: [0, 11, -60], radius: 18 },
           ],
         },
       },
@@ -147,13 +151,15 @@ export const REAL_HELI_LESSONS: readonly LessonDefinition[] = [
         scoreWeight: 30,
         scoreLabelKey: 'hover',
         hintAfter: 18,
-        checkpoint: { anchor: 'apron', offset: [0, 12, -55], speed: 12 },
+        checkpoint: { anchor: 'apron', offset: [0, 12, -60], speed: 12 },
+        // Continues the approach glidepath smoothly into the apron hover cylinder.
+        guidePath: [[0, 6.5, -25], [0, 3.5, 0]],
         goal: {
           kind: 'hover',
           center: [0, 0, 0],
           radius: 14,
-          minAgl: 1.5,
-          maxAgl: 7,
+          minAgl: 2,
+          maxAgl: 7.5,
           maxSpeed: 3.0,
           holdSeconds: 2,
         },
@@ -165,13 +171,13 @@ export const REAL_HELI_LESSONS: readonly LessonDefinition[] = [
         scoreWeight: 35,
         scoreLabelKey: 'stopBox',
         hintAfter: 16,
-        checkpoint: { anchor: 'apron', offset: [0, 3, 0] },
+        checkpoint: { anchor: 'apron', offset: [0, 3.5, 0] },
         goal: {
           kind: 'landing',
           zone: APRON_PAD,
           maxSinkRate: 2.5,
           stopSpeed: 1.5,
-          maxThrottle: 0.25,
+          maxThrottle: 0.3,
           holdSeconds: 0.7,
         },
       },
