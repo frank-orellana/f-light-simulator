@@ -318,10 +318,12 @@ The plan is TREES.md; steps in its order.
 ## Geodata
 
 ### Next
-- [ ] Coordinate with the simulator (this repo, `docs/`) on the best way to work together:
-      align with its ground pipeline (`pnpm build-place`, cached in `apps/geodata/data/cache/build`),
-      its world-tile / POI package plan (`docs/TERRAIN.md` "Plan: fly anywhere"), and the
-      Plymouth (PYM) and Boston (BOS) maps listed in `docs/TODO.md` (Maps).
+- [ ] Integrate geodata with the simulator, not just co-locate it: a button in geodata that
+      writes a built place into the simulator's data (`apps/web/public`, packaged or downloadable,
+      per the POI plan in `docs/TERRAIN.md` "Plan: fly anywhere") and updates it there, so the
+      game loads it without a hand copy. The game then reads place.json instead of hard-coded
+      maps (Plymouth PYM and Boston BOS are in Maps, above). See also "One-click sync" under
+      POI imagery administrator.
 - [ ] Imagery coverage per airport: index which sources in `data/index.sqlite` cover each airport
       and at what resolution.
 - [ ] Landmarks: populate the `landmarks` table via Wikidata SPARQL (US/world peaks, canyons,
