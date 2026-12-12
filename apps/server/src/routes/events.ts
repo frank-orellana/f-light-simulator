@@ -19,7 +19,9 @@ export function eventRoutes({ stores, now, allowRequest }: AppDeps) {
       if (json === undefined) return apiError(c, 400, 'bad_json');
       const result = validateBatch(json);
       if (!result.ok) return c.json({ error: 'invalid', detail: result.error }, 400);
-      const { batch } = result;
+      const { batch, skipped } = result;
+      await stores.events.countSkipped(skipped, batch.appVersion, now());
+      if (!batch.events.length) return c.body(null, 204);
 
       // Per-install limit on top of the per-IP one: installs behind one IP stay independent.
       const t = now();

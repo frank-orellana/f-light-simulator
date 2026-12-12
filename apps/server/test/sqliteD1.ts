@@ -15,6 +15,7 @@ export function sqliteD1(): D1Like & { raw: DatabaseSync } {
       const r = raw.prepare(sql).run(...(values as never[]));
       return { meta: { changes: Number(r.changes) } };
     },
+    async all<T>() { return { results: raw.prepare(sql).all(...(values as never[])) as T[] }; },
     async first<T>() { return (raw.prepare(sql).get(...(values as never[])) ?? null) as T | null; },
   });
   return {

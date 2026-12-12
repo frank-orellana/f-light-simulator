@@ -4,6 +4,10 @@ Cloudflare Worker + D1. For now it only receives anonymous usage telemetry and c
 error reports (`POST /v1/events`, `GET /v1/health`). Error reports (`type: 'error'`) go to
 the `errors` table, everything else to `events`.
 
+Events of a type the server does not know yet (from a newer client) are skipped, not the
+whole batch: the rest are stored, and the skipped ones counted per type in `skipped_events`.
+`GET /v1/health` lists them (`skippedEvents`): a type there means the server needs updating.
+
 ## Layout (kept portable)
 - `src/app.ts`: builds the Hono app: CORS, JSON 404 and 500, and mounts each router under
   `/v1`. Runs on Workers today and on Node unchanged.

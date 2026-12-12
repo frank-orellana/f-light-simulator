@@ -4,6 +4,7 @@ import { createApp } from '../src/app.ts';
 import { d1Stores } from '../src/d1/index.ts';
 import { RATE } from '../src/routes/events.ts';
 import { memoryStores } from '../src/stores/index.ts';
+import { MAX_SKIPPED_TYPES } from '../src/stores/events.ts';
 import { sqliteD1 } from './sqliteD1.ts';
 
 const ORIGIN = 'https://fly.example';
@@ -31,7 +32,7 @@ test('rejects bad json, invalid batches and oversize bodies', async () => {
   const store = stores.events;
   const app = createApp({ stores, allowedOrigins: [ORIGIN] });
   assert.equal((await post(app, '{nope')).status, 400);
-  assert.equal((await post(app, body([{ ...seen, type: 'x' }]))).status, 400);
+  assert.equal((await post(app, body([{ ...seen, vendorId: 'nope' }]))).status, 400);
   assert.equal((await post(app, body([{ ...saved, name: 'x'.repeat(40_000) }]))).status, 413);
   assert.equal(store.rows.length, 0);
 });
@@ -39,7 +40,7 @@ test('rejects bad json, invalid batches and oversize bodies', async () => {
 test('errors are JSON with a stable code', async () => {
   const app = createApp({ stores: memoryStores(), allowedOrigins: [ORIGIN] });
   assert.deepEqual(await (await post(app, '{nope')).json(), { error: 'bad_json' });
-  const invalid = await (await post(app, body([{ ...seen, type: 'x' }]))).json();
+  const invalid = await (await post(app, body([{ ...seen, vendorId: 'nope' }]))).json();
   assert.equal(invalid.error, 'invalid');
   const missing = await app.request('/v1/nothing-here');
   assert.equal(missing.status, 404);
@@ -114,3 +115,33 @@ test('platform rate limit blocks events before storing, not health', async () =>
   assert.equal((await app.request('/v1/health')).status, 200);
   assert.deepEqual(checked, ['/v1/events']);
 });
+
+for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Stores(sqliteD1())]] as const) {
+  test(`${name} store: events of unknown types are skipped and counted, shown by health`, async () => {
+    let now = 5000;
+    const stores = make();
+    const app = createApp({ stores, allowedOrigins: [ORIGIN], now: () => now });
+    const newer = { type: 'newer_thing', at: 1, x: 1 };
+    assert.equal((await post(app, body([newer, seen, newer]))).status, 204);
+    now = 6000;
+    assert.equal((await post(app, body([newer]))).status, 204); // nothing known in it
+    assert.equal(await stores.events.countSince(installId, 0), 1);
+    const health = await (await app.request('/v1/health')).json();
+    assert.deepEqual(health, {
+      ok: true,
+      skippedEvents: [{ type: 'newer_thing', count: 3, firstAt: 5000, lastAt: 6000, appVersion: '0.2.0' }],
+    });
+  });
+
+  test(`${name} store: at most ${MAX_SKIPPED_TYPES} skipped types are kept`, async () => {
+    const stores = make();
+    const app = createApp({ stores, allowedOrigins: [ORIGIN] });
+    const types = Array.from({ length: MAX_SKIPPED_TYPES + 20 }, (_, i) => ({ type: `t${i}`, at: 1 }));
+    for (let i = 0; i < types.length; i += 50) await post(app, body(types.slice(i, i + 50)));
+    await post(app, body([{ type: 't0', at: 1 }]));
+    const skipped = await stores.events.skipped();
+    assert.equal(skipped.length, MAX_SKIPPED_TYPES);
+    assert.equal(skipped[0].type, 't0');
+    assert.equal(skipped[0].count, 2);
+  });
+}

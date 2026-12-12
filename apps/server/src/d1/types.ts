@@ -4,6 +4,7 @@ export interface D1Statement {
   bind(...values: unknown[]): D1Statement;
   run(): Promise<{ meta: { changes: number } }>;
   first<T>(): Promise<T | null>;
+  all<T>(): Promise<{ results: T[] }>;
 }
 export interface D1Like {
   prepare(sql: string): D1Statement;

@@ -30,7 +30,8 @@ export function createApp({ now = Date.now, ...rest }: AppOptions) {
     maxAge: 86400,
   }));
 
-  app.get('/v1/health', (c) => c.json({ ok: true }));
+  // skippedEvents: types of events sent by clients newer than this server, not stored.
+  app.get('/v1/health', async (c) => c.json({ ok: true, skippedEvents: await deps.stores.events.skipped() }));
   app.route('/v1/events', eventRoutes(deps));
 
   app.notFound((c) => apiError(c, 404, 'not_found'));
