@@ -32,7 +32,7 @@ code{background:#eef0f4;padding:0 3px;border-radius:3px;user-select:all;word-bre
 .tipwrap{display:inline-flex}
 #tip{position:fixed;z-index:9999;max-width:300px;padding:6px 8px;border-radius:5px;background:#1d2330;color:#f7f8fa;font:12px/1.35 system-ui,Segoe UI,sans-serif;box-shadow:0 3px 12px #0004;pointer-events:none;opacity:0;transition:opacity .1s;white-space:pre-line}
 #tip.on{opacity:1}
-.leaflet-tooltip.poi-tt{background:#1d2330;color:#f7f8fa;border:1px solid #394357;border-radius:6px;padding:6px 9px;box-shadow:0 4px 14px #0005;font:12px/1.4 system-ui,Segoe UI,sans-serif;max-width:310px;white-space:normal}
+.leaflet-tooltip.poi-tt{background:#1d2330;color:#f7f8fa;border:1px solid #394357;border-radius:6px;padding:6px 9px;box-shadow:0 4px 14px #0005;font:12px/1.4 system-ui,Segoe UI,sans-serif;min-width:240px;max-width:340px;white-space:normal}
 .leaflet-tooltip.poi-tt::before{border-top-color:#1d2330}
 .poi-tt .tt-title{font-weight:600;font-size:12.5px;color:#fff}
 .poi-tt .tt-sub{color:#c6d0e3;font-size:11.5px}
@@ -96,7 +96,7 @@ code{background:#eef0f4;padding:0 3px;border-radius:3px;user-select:all;word-bre
 <div style="position:relative;flex:1;display:flex"><div id="map"></div>
 <div class="mode"><label data-tip="Click anywhere on the map to move the pinned Location and re-check source coverage.&#10;Airport dots open the POI side panel with runways, built place data, downloads, and cache."><input type="radio" name="mode" value="pick" checked> Pick point</label><label data-tip="Shows the Selection tile level grid on the map.&#10;Click a cell to toggle it, Shift+drag to add a box, or Shift+Alt+drag to remove a box."><input type="radio" name="mode" value="tiles"> Select tiles</label>
 <label data-tip="Toggle the live preview overlay of the selected source on top of OpenStreetMap (fetched on demand through the local server, not saved to disk)."><input type="checkbox" id="showSrc" checked> source imagery</label>
-<span class="small" style="margin-left:4px" data-tip="Map POI marker colours:&#10;• Green: built place in data/places/&#10;• Blue: recipe ready or downloaded tile job&#10;• Red: airport (visible at zoom 8+)"><span class="dot" style="background:#1a7f37"></span>built <span class="dot" style="background:#2b5fd9"></span>recipe/tiles <span class="dot" style="background:#c0392b"></span>airport</span>
+<span class="small" style="margin-left:4px" data-tip="Map POI marker colours:&#10;• Green: built place in data/places/&#10;• Blue: recipe ready (a preset in src/place/recipes.ts with custom spawn, imagery rings, or local buildings/land cover) or downloaded tile job&#10;• Red: airport (visible at zoom 8+)"><span class="dot" style="background:#1a7f37"></span>built <span class="dot" style="background:#2b5fd9"></span>recipe/tiles <span class="dot" style="background:#c0392b"></span>airport</span>
 <span id="rwyBar" class="small"><span id="rwyBarTxt"></span><button id="rwyBarFit" style="padding:1px 6px;font-size:11px" data-tip="Zoom the map to fit the currently displayed runway overlay.">Fit</button><button id="rwyBarClr" style="padding:1px 6px;font-size:11px" data-tip="Remove the runway overlay from the map.">Hide</button></span> <span id="gridHint" class="small" data-tip="Grid lines hide when more than 1,500 cells are in view to keep the map responsive. Zoom in or pick a lower Selection tile level."></span></div></div>
 <aside id="poiPanel" aria-label="POI details"></aside>
 <div id="tip"></div>
@@ -110,7 +110,7 @@ const fmt=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':(b/
 const lon2x=(lon,z)=>Math.max(0,Math.min(2**z-1,Math.floor((lon+180)/360*2**z)));
 const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.max(0,Math.min(2**z-1,Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)))};
 const x2lon=(x,z)=>x/2**z*360-180, y2lat=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI;
-const S={loc:null,sources:[],probe:{},src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true,poi:null,poiFootprintSlug:null,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()},buildJob:null,syncMsg:''};
+const S={loc:null,sources:[],probe:{},probing:false,probeSeq:0,src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true,poi:null,poiFootprintSlug:null,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()},buildJob:null,buildWorld:true,syncMsg:''};
 
 // ---- tooltips
 const tipEl=$('#tip'); let tipTarget=null;
@@ -455,10 +455,10 @@ function renderPoiPanel(){
   }
   if(d.recipe){
     const rc=d.recipe;
-    placeHtml+=`<div style="margin-top:${d.place?8:0}px"><span class="b cov">Recipe: ${esc(rc.slug)}</span> <span class="small">world reach ±${(rc.worldReach_m/1000).toFixed(0)} km${rc.imagerySourceId?` · ${esc(rc.imagerySourceId)}`:''}</span><div class="small" style="margin-top:3px">Build: <code>${esc(rc.buildCommand)}</code></div></div>`;
+    placeHtml+=`<div style="margin-top:${d.place?8:0}px"><span class="b cov" data-tip="A recipe is an optional preset in apps/geodata/src/place/recipes.ts that configures custom spawn/pilot spots, imagery rings, and local building/land-cover feature services. Airports without a recipe still build automatically using FAA runway defaults.">Recipe: ${esc(rc.slug)}</span> <span class="small">world reach ±${(rc.worldReach_m/1000).toFixed(0)} km${rc.imagerySourceId?` · ${esc(rc.imagerySourceId)}`:''}</span><div class="small" style="margin-top:3px">Build: <code>${esc(rc.buildCommand)}</code></div></div>`;
   }
   if(!d.place&&!d.recipe){
-    placeHtml='<div class="small">No built place or recipe for this airport yet.</div>';
+    placeHtml='<div class="small">No built place or <span class="tip" data-tip="A recipe is an optional preset in apps/geodata/src/place/recipes.ts for custom spawn spots, imagery rings, or local buildings/land cover. You can still build any FAA airport without a recipe.">recipe</span> for this airport yet.</div>';
   }
   const canBuild=Boolean(d.faa&&(d.code||d.local));
   const buildCode=d.code||d.local||'';
@@ -470,13 +470,18 @@ function renderPoiPanel(){
     const syncBtn=d.place
       ?`<button id="poiSyncBtn" ${d.place.shippable?'':'disabled'} data-tip="${d.place.shippable?'Copy this built place into apps/web/public/places/ and update its bundled index.json.':'Blocked by licence gate: '+esc((d.place.reasons||['not shippable']).join('; '))}">Sync to App (Bundle)</button>`
       :'';
+    const stopBtn=building?`<button id="poiStopBtn" style="border-color:#c62828;color:#b3261e" data-tip="Stop the currently running place build.">Stop</button>`:'';
+    const progPct=bj?Math.max(0,Math.min(100,bj.progress??(bj.status==='done'?100:0))):0;
+    const progHtml=bj
+      ?`<div style="margin-top:6px"><div class="row" style="justify-content:space-between;margin:0"><span><span class="b ${bj.status==='done'?'ok':bj.status==='failed'||bj.status==='cancelled'?'blocked':'caution'}">${esc(bj.status)}</span> <span class="small">${esc(bj.stage||bj.icao)}</span></span><span class="small">${progPct}%</span></div><div class="bar"><i style="width:${progPct}%"></i></div><pre style="margin:4px 0 0;padding:6px;background:#0f172a;color:#e2e8f0;border-radius:4px;font-size:10.5px;max-height:140px;overflow:auto;white-space:pre-wrap">${esc((bj.log||[]).slice(-30).join('\n'))}</pre></div>`
+      :'';
     placeHtml+=`<div style="margin-top:8px;padding-top:8px;border-top:1px solid #eef0f4">`+
       `<div class="small" style="margin-bottom:4px"><b>Imagery source:</b> ${esc(activeSrcName)}</div>`+
-      `<div class="row"><button class="primary" id="poiBuildBtn" ${building?'disabled':''} data-tip="Generates terrain, imagery rings, features, and place.json into data/places/. Immediately testable in the simulator dev server via /places-dev without copying files.">${building?'Building…':(d.place?'Rebuild for Simulator':'Build for Simulator')}</button>${syncBtn}</div>`+
-      `<div class="row small"><label data-tip="Also bake surrounding Web Mercator world terrain tiles (--world)."><input type="checkbox" id="poiBuildWorld"> Include world terrain tiles</label></div>`+
+      `<div class="row"><button class="primary" id="poiBuildBtn" ${building?'disabled':''} data-tip="Generates terrain, imagery rings, features, and place.json into data/places/. Immediately testable in the simulator dev server via /places-dev without copying files.">${building?'Building…':(d.place?'Rebuild for Simulator':'Build for Simulator')}</button>${stopBtn}${syncBtn}</div>`+
+      `<div class="row small"><label data-tip="Bakes surrounding Web Mercator terrain tiles (z9–z13, ~10 km around the airport) into data/places/tiles/terrain/ so you can fly beyond the airport's local terrain without hitting a flat edge."><input type="checkbox" id="poiBuildWorld" ${S.buildWorld?'checked':''} ${building?'disabled':''}> Include world terrain tiles</label></div>`+
       (d.place?`<div class="small" style="margin-top:3px">Draft ready for local sim testing via <code>/places-dev/${esc(d.place.slug)}/place.json</code>.</div>`:'')+
       (S.syncMsg?`<div class="small" style="margin-top:3px;color:#1a7f37">${esc(S.syncMsg)}</div>`:'')+
-      (bj?`<div style="margin-top:6px"><span class="b ${bj.status==='done'?'ok':bj.status==='failed'?'blocked':'warn'}">${esc(bj.status)}</span> <span class="small">${esc(bj.icao)}</span><pre style="margin:4px 0 0;padding:6px;background:#0f172a;color:#e2e8f0;border-radius:4px;font-size:10.5px;max-height:140px;overflow:auto;white-space:pre-wrap">${esc((bj.log||[]).slice(-30).join('\n'))}</pre></div>`:'')+
+      progHtml+
       `</div>`;
   }
 
@@ -533,7 +538,7 @@ function renderPoiPanel(){
       `<div class="small" style="margin-top:2px">${esc(sub||'Point of interest')}</div></div>`+
       `<button class="poi-close" onclick="closePoi()" title="Close panel (Esc)">×</button></div>`+
       `<div class="small" style="margin-top:4px">${d.lat.toFixed(5)}, ${d.lon.toFixed(5)} · <a href="#" id="poiCp">copy</a> · <a target="_blank" href="${g}">Google</a> · <a target="_blank" href="${o}">OSM</a> · <a target="_blank" href="${bi}">Bing</a></div>`+
-      `<div class="row" style="margin-top:6px"><button id="poiZoom">Zoom here</button><button id="poiProbe">Check coverage</button><button id="poiRefresh">Refresh</button></div>`+
+      `<div class="row" style="margin-top:6px"><button id="poiZoom">Zoom here</button><button id="poiProbe" ${S.probing?'disabled':''}>${S.probing?'Checking…':'Check coverage'}</button><button id="poiRefresh">Refresh</button></div>`+
     `</div>`+
     `<div class="poi-body">`+
       `<div class="psec"><h3>Airport &amp; Runways${d.faa?.cycle?`<span>FAA ${esc(d.faa.cycle)}</span>`:''}</h3>`+
@@ -541,7 +546,7 @@ function renderPoiPanel(){
         (d.faa?.pattern_altitude_ft!=null?`<dt>TPA</dt><dd>${d.faa.pattern_altitude_ft} ft MSL</dd>`:'')+
         (d.faa?.site_no?`<dt>FAA site no.</dt><dd>${esc(d.faa.site_no)}</dd>`:'')+
         `</dl><div style="margin-top:6px">${rwyHtml}</div></div>`+
-      `<div class="psec"><h3>Built Place &amp; Recipe</h3>${placeHtml}</div>`+
+      `<div class="psec"><h3 data-tip="A Built Place is a ready-to-fly airport package (place.json, terrain, imagery, runways) in data/places/. A Recipe is an optional preset in src/place/recipes.ts for custom spawn spots, imagery rings, or local buildings/land cover.">Built Place &amp; Recipe</h3>${placeHtml}</div>`+
       `<div class="psec"><h3>Tile Downloads &amp; Assets</h3>${dlHtml}</div>`+
       `<div class="psec"><h3>Build Cache${c?.totalBytes?`<span>${fmt(c.totalBytes)}</span>`:''}</h3>${cacheHtml}</div>`+
       `<div class="psec"><h3>Imagery Sources in Region (${recSrcs.length})</h3>${srcHtml}</div>`+
@@ -559,9 +564,23 @@ function renderPoiPanel(){
   const rwyClr=$('#poiRwyClr'); if(rwyClr)rwyClr.onclick=clearRunwayOverlay;
   panel.querySelectorAll('.poiRwyChk').forEach(cb=>cb.onchange=()=>toggleRunwayOnMap(cb.value,cb.checked));
   const buildBtn=$('#poiBuildBtn');
-  if(buildBtn)buildBtn.onclick=()=>startPoiBuild(buildCode,activeSrcId,$('#poiBuildWorld')?.checked);
+  if(buildBtn)buildBtn.onclick=()=>startPoiBuild(buildCode,activeSrcId,S.buildWorld);
+  const stopBtn=$('#poiStopBtn');
+  if(stopBtn&&bj)stopBtn.onclick=()=>cancelPoiBuild(bj.id);
+  const worldChk=$('#poiBuildWorld');
+  if(worldChk)worldChk.onchange=e=>{S.buildWorld=e.target.checked};
   const syncBtn=$('#poiSyncBtn');
   if(syncBtn&&d.place)syncBtn.onclick=()=>syncPoiToApp(d.place.slug);
+}
+
+async function cancelPoiBuild(id){
+  try{
+    S.buildJob=await post('/api/build-place/'+encodeURIComponent(id)+'/cancel',{});
+    clearInterval(buildPollTimer);
+    renderPoiPanel();
+  }catch(e){
+    alert(e.message||String(e));
+  }
 }
 
 let buildPollTimer=null;
@@ -651,10 +670,33 @@ function updateProbeStat(){
   const n=vis.filter(x=>x.covered).length,sk=vis.filter(x=>x.status==='out_of_area').length;
   $('#probeStat').textContent=`${n} source(s) with imagery (${vis.length-sk} checked, ${sk} outside region${hidCov?`, ${hidCov} not-recommended hidden`:''})`;
 }
-async function doProbe(){if(!S.loc)return;$('#probeStat').textContent='checking…';S.probe={};renderSources();
-  try{const r=await api(`/api/probe?lat=${S.loc.lat}&lon=${S.loc.lon}`);r.forEach(x=>S.probe[x.id]=x);
+function syncProbeButtons(){
+  const btn=$('#probeBtn');
+  if(btn){btn.disabled=!S.loc||S.probing;btn.textContent=S.probing?'Checking…':'Check coverage here';}
+  const pbtn=$('#poiProbe');
+  if(pbtn){pbtn.disabled=S.probing;pbtn.textContent=S.probing?'Checking…':'Check coverage';}
+}
+async function doProbe(){
+  if(!S.loc)return;
+  const seq=++S.probeSeq;
+  S.probing=true;
+  syncProbeButtons();
+  $('#probeStat').textContent='checking…';
+  S.probe={};
+  renderSources();
+  try{
+    const r=await api(`/api/probe?lat=${S.loc.lat}&lon=${S.loc.lon}`);
+    if(seq!==S.probeSeq)return;
+    r.forEach(x=>S.probe[x.id]=x);
     updateProbeStat();
-    renderSources()}catch(e){$('#probeStat').textContent=e.message}}
+    renderSources();
+  }catch(e){
+    if(seq!==S.probeSeq)return;
+    $('#probeStat').textContent=e.message;
+  }finally{
+    if(seq===S.probeSeq){S.probing=false;syncProbeButtons();}
+  }
+}
 $('#probeBtn').onclick=doProbe;
 $('#unpickBtn').onclick=clearSource;
 $('#showNotRec').onchange=e=>{S.showNotRec=e.target.checked;if(!S.showNotRec&&S.src&&!S.src.recommended)clearSource();else renderSources();updateProbeStat()};

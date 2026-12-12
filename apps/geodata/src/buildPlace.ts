@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { openIndex } from './db.ts';
+import { findAirportByCode } from './ourairports.ts';
 import { PLACES_DIR } from './paths.ts';
 import { TERRAIN_SOURCE } from './place/elevation.ts';
 import { buildFeatures, FEATURE_FILES } from './place/features.ts';
@@ -189,7 +190,22 @@ const sourceRow = (id: string) => db.prepare('SELECT * FROM sources WHERE id = ?
 const ringCentre = (centre?: 'pilot'): [number, number] | undefined =>
   centre === 'pilot' ? [Math.round(pilot[0]), Math.round(pilot[2])] : undefined;
 
+const worldKm = flag('world');
+const plannedSteps = [
+  ...(recipe.imagery && doStep('ground') ? ['Imagery'] : []),
+  ...(doStep('terrain') ? ['Terrain'] : []),
+  ...(recipe.features && doStep('features') ? ['Features'] : []),
+  ...(worldKm !== undefined ? ['World terrain'] : []),
+  'Manifest',
+];
+let stepIndex = 0;
+const markStep = (label: string) => {
+  stepIndex++;
+  console.log(`[step ${stepIndex}/${plannedSteps.length}] ${label}`);
+};
+
 if (recipe.imagery && doStep('ground')) {
+  markStep('Imagery');
   const src = sourceRow(recipe.imagery.sourceId);
   const tiles = src?.sample_url ?? src?.endpoint;
   if (!tiles?.includes('{z}')) throw new Error(`${recipe.imagery.sourceId}: no {z}/{x}/{y} tile URL in the sources table`);
@@ -198,15 +214,22 @@ if (recipe.imagery && doStep('ground')) {
       { cacheKey: recipe.imagery.sourceId, tiles, maxZoom: recipe.imagery.maxZoom }, outDir);
   }
 }
-if (doStep('terrain')) await buildTerrain(origin, flatten, outDir, 'terrain.bin');
+if (doStep('terrain')) {
+  markStep('Terrain');
+  await buildTerrain(origin, flatten, outDir, 'terrain.bin');
+}
 const features = recipe.features?.(axes);
-if (features && doStep('features')) await buildFeatures({ slug: recipe.slug, origin, outDir }, features);
+if (features && doStep('features')) {
+  markStep('Features');
+  await buildFeatures({ slug: recipe.slug, origin, outDir }, features);
+}
 
-const worldKm = flag('world');
 if (worldKm !== undefined) {
+  markStep('World terrain');
   const radius = worldKm ? Number(worldKm) * 1000 : recipe.worldReach_m;
   await bakeWorldTiles(recipe.slug, origin, radius, flag('world-out') || join(placesDir, 'tiles', 'terrain'));
 }
+markStep('Manifest');
 
 // --- The manifest ------------------------------------------------------------------------
 
@@ -296,11 +319,12 @@ const previous = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath
 const sameFiles = previous && JSON.stringify(previous.files) === JSON.stringify(files);
 
 const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+const ourAirport = await findAirportByCode(airport.icao ?? airport.id, db).catch(() => null);
 const manifest: PlaceManifest = {
   schema: PLACE_SCHEMA,
   id: `airport:${airport.icao ?? airport.id}`,
   slug: recipe.slug,
-  name: recipe.name ?? title(airport.name),
+  name: recipe.name ?? ourAirport?.name ?? title(airport.name),
   kind: 'airport',
   version: previous ? previous.version + (sameFiles ? 0 : 1) : 1,
   built: sameFiles ? previous.built : new Date().toISOString(),

@@ -1,7 +1,7 @@
 // f-light geodata local web server & tile fetcher UI.
 // Reads sources directly from data/index.sqlite, probes coverage, estimates tile sizes,
 // downloads z/x/y tiles to disk, and keeps `assets` in data/index.sqlite in sync.
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import fs, { promises as fsp } from 'node:fs';
 import http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -103,13 +103,16 @@ interface BuildPlaceJob {
   sourceId?: string;
   world: boolean;
   offline: boolean;
-  status: 'running' | 'done' | 'failed';
+  status: 'running' | 'done' | 'failed' | 'cancelled';
+  progress: number;
+  stage: string;
   startedAt: string;
   finishedAt?: string;
   log: string[];
   error?: string;
 }
 const BUILD_JOBS = new Map<string, BuildPlaceJob>();
+const BUILD_PROCS = new Map<string, ChildProcess>();
 const WEB_PLACES_DIR = path.resolve(ROOT, '../web/public/places');
 
 function startBuildPlace(input: { icao: string; sourceId?: string; world?: boolean; offline?: boolean }): BuildPlaceJob {
@@ -127,33 +130,72 @@ function startBuildPlace(input: { icao: string; sourceId?: string; world?: boole
     world: !!input.world,
     offline: !!input.offline,
     status: 'running',
+    progress: 5,
+    stage: 'Starting…',
     startedAt: new Date().toISOString(),
     log: [`$ node src/buildPlace.ts ${args.slice(1).join(' ')}`],
   };
   BUILD_JOBS.set(id, job);
   const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+  BUILD_PROCS.set(id, child);
   const push = (chunk: Buffer) => {
     for (const line of chunk.toString('utf8').split(/\r?\n/)) {
-      if (line.trim()) job.log.push(line);
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      job.log.push(trimmed);
       if (job.log.length > 200) job.log.shift();
+      const stepMatch = /^\[step (\d+)\/(\d+)\]\s*(.+)$/.exec(trimmed);
+      if (stepMatch) {
+        const cur = Number(stepMatch[1]), tot = Math.max(1, Number(stepMatch[2]));
+        job.stage = stepMatch[3];
+        job.progress = Math.min(95, Math.max(8, Math.round(((cur - 0.5) / tot) * 95)));
+      }
     }
   };
   child.stdout.on('data', push);
   child.stderr.on('data', push);
   child.on('error', (err) => {
+    BUILD_PROCS.delete(id);
+    if (job.status === 'cancelled') return;
     job.status = 'failed';
+    job.stage = 'Failed';
     job.error = err.message;
     job.finishedAt = new Date().toISOString();
   });
   child.on('close', (code) => {
+    BUILD_PROCS.delete(id);
     job.finishedAt = new Date().toISOString();
+    if (job.status === 'cancelled') return;
     if (code === 0) {
       job.status = 'done';
+      job.progress = 100;
+      job.stage = 'Done';
     } else {
       job.status = 'failed';
+      job.stage = 'Failed';
       job.error = job.log[job.log.length - 1] || `exited with code ${code}`;
     }
   });
+  return job;
+}
+
+function cancelBuildPlace(id: string): BuildPlaceJob {
+  const job = BUILD_JOBS.get(id);
+  if (!job) throw httpErr(404, 'no such build job');
+  if (job.status !== 'running') return job;
+  job.status = 'cancelled';
+  job.stage = 'Cancelled';
+  job.finishedAt = new Date().toISOString();
+  job.log.push('Build cancelled by user.');
+  const proc = BUILD_PROCS.get(id);
+  if (proc) {
+    BUILD_PROCS.delete(id);
+    try {
+      proc.kill('SIGTERM');
+    } catch {
+      /* ignore */
+    }
+  }
   return job;
 }
 
@@ -333,6 +375,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const job = BUILD_JOBS.get(m[1]);
     if (!job) throw httpErr(404, 'no such build job');
     return send(res, 200, job);
+  }
+  if (req.method === 'POST' && (m = /^\/api\/build-place\/([^/]+)\/cancel$/.exec(p))) {
+    return send(res, 200, cancelBuildPlace(m[1]));
   }
   if (req.method === 'POST' && p === '/api/sync-place') {
     const body = await readBody<{ slug: string }>(req);

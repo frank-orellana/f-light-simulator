@@ -503,7 +503,7 @@ export async function getPoiDetail(params: PoiQueryParams, sources: TileSource[]
     ident: airport?.ident || faa?.icao || codeIn || null,
     iata: airport?.iata || null,
     local: airport?.local || faa?.id || null,
-    name: place?.name || airport?.name || faa?.name || params.name || codeIn || 'Point of interest',
+    name: airport?.name || place?.name || faa?.name || params.name || codeIn || 'Point of interest',
     type: airport?.type || (faa?.type ? faa.type.toLowerCase().replace(/\s+/g, '_') : null),
     city: airport?.city || faa?.city || null,
     region: airport?.region || (faa?.state ? `US-${faa.state}` : null),
