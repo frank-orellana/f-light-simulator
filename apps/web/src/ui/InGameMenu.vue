@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// In flight: the quick buttons in the top left corner (menu, reset, view, time speed) and
+// In flight: the quick buttons in the top left corner (menu, reset, view, time speed,
+// fullscreen) and
 // the Paused panel the menu button opens. The game pauses while `open`.
 import { nextTick, ref, watch } from 'vue';
 import { t } from '../i18n';
@@ -26,7 +27,15 @@ const emit = defineEmits<{
 }>();
 
 const viewName = (v: View) => t.views[props.fpv && v === 'cockpit' ? 'fpv' : v];
-const viewShort = (v: View) => t.inGame.viewShort[props.fpv && v === 'cockpit' ? 'fpv' : v];
+/** Each view's icon (24 × 24 strokes): FPV goggles, cockpit wheel, onboard camera, chase arrow, ground tripod. */
+const ICONS = {
+  fpv: 'M3 9h18v7a2 2 0 0 1-2 2h-4l-1.5-2h-3L9 18H5a2 2 0 0 1-2-2zM7 12h2M15 12h2',
+  cockpit: 'M12 4a8 8 0 1 0 .01 0zM4.5 11h6M13.5 11h6M12 13v7',
+  onboard: 'M3 8h4l2-3h6l2 3h4v11H3zM12 10a3.5 3.5 0 1 0 .01 0z',
+  chase: 'M21 4L14 20l-3-7-7-3z',
+  ground: 'M12 3v8M12 11l-6 10M12 11l6 10M12 11v10',
+};
+const viewIcon = (v: View) => ICONS[props.fpv && v === 'cockpit' ? 'fpv' : v];
 const nextSpeed = () => { speed.value = props.speeds[(props.speeds.indexOf(speed.value) + 1) % props.speeds.length]; };
 
 const resume = ref<HTMLButtonElement>();
@@ -54,13 +63,16 @@ function then(action: () => void) {
       <kbd v-if="keyHints">{{ keyLabel(keyHints.reset) }}</kbd>
     </button>
     <button :aria-label="t.inGame.viewNow(viewName(view))" @click="view = nextView(view)">
-      <span class="ic" aria-hidden="true">◉</span><span class="lbl">{{ t.view }}: {{ viewName(view) }}</span>
-      <span class="nar">{{ viewShort(view) }}</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="viewIcon(view)" /></svg>
       <kbd v-if="keyHints">{{ keyLabel(keyHints.view) }}</kbd>
     </button>
     <button :aria-label="t.inGame.speedNow(`${speed}×`)" :aria-pressed="speed > 1" @click="nextSpeed">
-      <span class="ic" aria-hidden="true">⏩</span><span>{{ speed }}×</span>
+      <span class="speed">{{ speed }}×</span>
       <kbd v-if="keyHints">{{ keyLabel(keyHints.fastForward) }}</kbd>
+    </button>
+    <button v-if="canFullscreen" :aria-label="t.fullscreen" :aria-pressed="fullscreen" @click="toggleFullscreen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg>
+      <kbd v-if="keyHints">{{ keyLabel(keyHints.fullscreen) }}</kbd>
     </button>
   </nav>
 
@@ -87,7 +99,9 @@ function then(action: () => void) {
           <div class="segrow">
             <b><span>{{ t.view }}</span><kbd v-if="keyHints">{{ keyLabel(keyHints.view) }}</kbd></b>
             <div class="seg" role="group" :aria-label="t.view">
-              <button v-for="v in VIEWS" :key="v" :aria-pressed="v === view" @click="view = v">{{ viewName(v) }}</button>
+              <button v-for="v in VIEWS" :key="v" :aria-pressed="v === view" @click="view = v">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="viewIcon(v)" /></svg><span>{{ viewName(v) }}</span>
+              </button>
             </div>
           </div>
           <div class="segrow">
@@ -99,6 +113,7 @@ function then(action: () => void) {
           <button v-if="canFullscreen" class="row" :aria-pressed="fullscreen" @click="toggleFullscreen">
             <span class="ic" aria-hidden="true">⛶</span>
             <span class="rl"><b>{{ t.fullscreen }}</b></span>
+            <kbd v-if="keyHints">{{ keyLabel(keyHints.fullscreen) }}</kbd>
           </button>
         </section>
         <section class="grp">
@@ -140,7 +155,8 @@ kbd { margin-left: 0; }
   background: rgb(13 20 28 / 0.78); backdrop-filter: blur(6px);
 }
 .qb button[aria-pressed="true"] { border-color: #ffd34d; color: #ffd34d; }
-.nar { display: none; font-size: 12px; }
+.speed { min-width: 22px; font-weight: 700; text-align: center; }
+svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 .veil {
   position: fixed; inset: 0; z-index: 8; display: flex; padding: 12px; box-sizing: border-box; overflow: auto;
@@ -167,7 +183,7 @@ kbd { margin-left: 0; }
 .segrow { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 12px; background: #17222e; border: 1px solid #2c3d4e; }
 .segrow > b { display: flex; justify-content: space-between; font-weight: 600; font-size: 14px; }
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }
-.seg button { flex: 1 0 auto; min-height: 40px; font-weight: 600; }
+.seg button { flex: 1 0 auto; min-height: 40px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .seg button[aria-pressed="true"] { background: #eef3f7; border-color: #eef3f7; color: #0d141c; }
 
 @media (max-width: 640px) { .pb { grid-template-columns: 1fr; } }
@@ -183,7 +199,6 @@ kbd { margin-left: 0; }
   .qb { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); gap: 5px; font-size: 13px; }
   .qb button { min-height: 40px; min-width: 40px; padding: 0 10px; justify-content: center; }
   .qb .lbl, .qb kbd { display: none; }
-  .nar { display: inline; }
   .veil { padding: 8px; font-size: 13px; }
   .ph { padding: 8px 10px; }
   .pb { padding: 6px 10px 10px; gap: 0 12px; }

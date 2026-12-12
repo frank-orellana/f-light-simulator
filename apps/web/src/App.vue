@@ -49,6 +49,7 @@ import { controls, radioScreen, raw, status } from './ui/live';
 import { keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
 import InGameMenu from './ui/InGameMenu.vue';
+import { canFullscreen, toggleFullscreen } from './ui/fullscreen';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
 import TrainingHud, { type TrainingInputKind } from './ui/TrainingHud.vue';
 import TrainingSummary from './ui/TrainingSummary.vue';
@@ -466,14 +467,10 @@ function onKey(code: string) {
     return;
   }
   if (code === 'Escape') menuOpen.value = !menuOpen.value;
-  if (menuOpen.value) {
-    if (code === keys.view) view.value = nextView(view.value);
-    if (code === keys.fastForward) nextSpeed();
-    return;
-  }
-  if (code === keys.reset) reset();
+  if (code === keys.reset && !menuOpen.value) reset();
   if (code === keys.view) view.value = nextView(view.value);
   if (code === keys.fastForward) nextSpeed();
+  if (code === keys.fullscreen && canFullscreen) toggleFullscreen();
 }
 
 let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
@@ -614,6 +611,9 @@ function showHint(text: string, ms = 1200) {
   clearTimeout(hideHint);
   hideHint = setTimeout(() => { hint.value = ''; }, ms);
 }
+// In flight, a short toast names the view or time speed just picked (the quick buttons show icons only).
+watch(view, (v) => { if (flying.value) showHint(t.inGame.viewToast(t.views[flownFpv.value && v === 'cockpit' ? 'fpv' : v])); });
+watch(speed, (x) => { if (flying.value) showHint(t.inGame.speedToast(`${x}×`)); });
 function zoomBy(degrees: number) {
   const current = view.value;
   if (current === 'ground') {

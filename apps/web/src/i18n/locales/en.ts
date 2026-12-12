@@ -81,6 +81,7 @@ export const en = {
     throttleUp: 'Throttle up', throttleDown: 'Throttle down', yawLeft: 'Rudder left', yawRight: 'Rudder right',
     noseDown: 'Nose down', noseUp: 'Nose up', rollLeft: 'Roll left', rollRight: 'Roll right',
     flapsDown: 'Flaps down', flapsUp: 'Flaps up', reset: 'Reset', view: 'Change view', fastForward: 'Fast forward',
+    fullscreen: 'Full screen',
   },
   pressKey: 'Press a key…',
   defaultKeys: 'Default keys',
@@ -273,8 +274,9 @@ export const en = {
     speed: 'Time speed',
     speedNow: (speed: string) => `Time speed, now ${speed}`,
     viewNow: (view: string) => `Change view, now ${view}`,
-    // Phones: the view button's short label.
-    viewShort: { ground: 'Gnd', cockpit: 'Cock', onboard: 'Onb', chase: 'Chase', fpv: 'FPV' },
+    // Toasts: the quick buttons show icons only.
+    viewToast: (view: string) => `View: ${view}`,
+    speedToast: (speed: string) => `Time speed ${speed}`,
     setup: 'Aircraft setup',
     setupSub: 'Rates and camera',
     settingsSub: 'Controls, graphics, display',
