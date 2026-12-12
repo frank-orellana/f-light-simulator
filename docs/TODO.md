@@ -318,16 +318,16 @@ The plan is TREES.md; steps in its order.
 ## Geodata
 
 ### Next
-- [ ] Coordinate with `f-light-simulator` (`../f-light-simulator`) on the best way to work together:
-      align with its existing ground pipeline (`pnpm --filter @f-light/tools ground`, cached in
-      `tools/.cache`), its world-tile / POI package plan (`docs/TERRAIN.md` "Plan: fly anywhere"),
-      and the Plymouth (PYM) and Boston (BOS) maps listed in `f-light-simulator/docs/TODO.md`.
+- [ ] Coordinate with the simulator (this repo, `docs/`) on the best way to work together:
+      align with its ground pipeline (`pnpm build-place`, cached in `apps/geodata/data/cache/build`),
+      its world-tile / POI package plan (`docs/TERRAIN.md` "Plan: fly anywhere"), and the
+      Plymouth (PYM) and Boston (BOS) maps listed in `docs/TODO.md` (Maps).
 - [ ] Imagery coverage per airport: index which sources in `data/index.sqlite` cover each airport
       and at what resolution.
 - [ ] Landmarks: populate the `landmarks` table via Wikidata SPARQL (US/world peaks, canyons,
       bridges, towers, dams, parks, with heights and lengths) and USGS GNIS for US place names.
 - [ ] Build a place: generate ground imagery, elevation, footprints, and trees for an airport or
-      landmark in the game's format (currently in `f-light-simulator/tools/maps`, to converge here).
+      landmark in the game's format (now in `apps/geodata/src/place/`).
 - [ ] A CDN / R2 bucket for built places, so the game downloads POIs on demand.
 
 ### Decide early
