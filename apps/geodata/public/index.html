@@ -110,7 +110,7 @@ const fmt=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':(b/
 const lon2x=(lon,z)=>Math.max(0,Math.min(2**z-1,Math.floor((lon+180)/360*2**z)));
 const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.max(0,Math.min(2**z-1,Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)))};
 const x2lon=(x,z)=>x/2**z*360-180, y2lat=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI;
-const S={loc:null,sources:[],probe:{},probing:false,probeSeq:0,src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true,poi:null,poiFootprintSlug:null,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()},buildJob:null,buildWorld:true,syncMsg:''};
+const S={loc:null,sources:[],probe:{},probing:false,probeSeq:0,src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true,poi:null,poiFootprintSlug:null,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()},buildJob:null,buildWorld:true,buildFeatures:true,syncMsg:''};
 
 // ---- tooltips
 const tipEl=$('#tip'); let tipTarget=null;
@@ -463,8 +463,11 @@ function renderPoiPanel(){
   const canBuild=Boolean(d.faa&&(d.code||d.local));
   const buildCode=d.code||d.local||'';
   const prevSrcId=d.place?.imagery?.rings?.[0]?.sourceId||'';
-  const activeSrcId=S.src?.id||d.recipe?.imagerySourceId||prevSrcId||'';
-  const activeSrcName=S.src?.name||(d.recipe?.imagerySourceId?d.recipe.imagerySourceId:prevSrcId?`${prevSrcId} (from previous build)`:'terrain only (select a source in Step 2 for imagery)');
+  const regSrcId=d.regionalFeatures?.imagerySourceId||'';
+  const activeSrcId=S.src?.id||d.recipe?.imagerySourceId||prevSrcId||regSrcId||'';
+  const activeSrcName=S.src?.name||(d.recipe?.imagerySourceId?d.recipe.imagerySourceId:prevSrcId?`${prevSrcId} (from previous build)`:regSrcId?`${regSrcId} (regional default)`:'terrain only (select a source in Step 2 for imagery)');
+  const hasFeatures=Boolean(d.recipe||d.regionalFeatures);
+  const featLabel=d.regionalFeatures?.label||'Recipe buildings, trees & water';
   const bj=S.buildJob&&S.buildJob.icao===buildCode.toUpperCase()?S.buildJob:null;
   const building=bj?.status==='running';
   if(canBuild){
@@ -480,6 +483,9 @@ function renderPoiPanel(){
       `<div class="small" style="margin-bottom:4px"><b>Imagery source:</b> ${esc(activeSrcName)}</div>`+
       `<div class="row"><button class="primary" id="poiBuildBtn" ${building?'disabled':''} data-tip="Generates terrain, imagery rings, features, and place.json into data/places/. Immediately testable in the simulator dev server via /places-dev without copying files.">${building?'Building…':(d.place?'Rebuild for Simulator':'Build for Simulator')}</button>${stopBtn}${syncBtn}</div>`+
       `<div class="row small"><label data-tip="Bakes surrounding Web Mercator terrain tiles (z9–z13, ~10 km around the airport) into data/places/tiles/terrain/ so you can fly beyond the airport's local terrain without hitting a flat edge."><input type="checkbox" id="poiBuildWorld" ${S.buildWorld?'checked':''} ${building?'disabled':''}> Include world terrain tiles</label></div>`+
+      (hasFeatures
+        ?`<div class="row small"><label data-tip="Generates buildings.json, trees.bin, and water.json using ${esc(featLabel)}."><input type="checkbox" id="poiBuildFeat" ${S.buildFeatures?'checked':''} ${building?'disabled':''}> Include buildings, trees &amp; water <span class="small">(${esc(featLabel)})</span></label></div>`
+        :`<div class="small" style="margin-top:2px">Buildings, trees &amp; water: no regional provider configured for this state yet.</div>`)+
       (d.place?`<div class="small" style="margin-top:3px">Draft ready for local sim testing via <code>/places-dev/${esc(d.place.slug)}/place.json</code>.</div>`:'')+
       (S.syncMsg?`<div class="small" style="margin-top:3px;color:#1a7f37">${esc(S.syncMsg)}</div>`:'')+
       progHtml+
@@ -565,11 +571,13 @@ function renderPoiPanel(){
   const rwyClr=$('#poiRwyClr'); if(rwyClr)rwyClr.onclick=clearRunwayOverlay;
   panel.querySelectorAll('.poiRwyChk').forEach(cb=>cb.onchange=()=>toggleRunwayOnMap(cb.value,cb.checked));
   const buildBtn=$('#poiBuildBtn');
-  if(buildBtn)buildBtn.onclick=()=>startPoiBuild(buildCode,activeSrcId,S.buildWorld);
+  if(buildBtn)buildBtn.onclick=()=>startPoiBuild(buildCode,activeSrcId,S.buildWorld,hasFeatures?S.buildFeatures:false);
   const stopBtn=$('#poiStopBtn');
   if(stopBtn&&bj)stopBtn.onclick=()=>cancelPoiBuild(bj.id);
   const worldChk=$('#poiBuildWorld');
   if(worldChk)worldChk.onchange=e=>{S.buildWorld=e.target.checked};
+  const featChk=$('#poiBuildFeat');
+  if(featChk)featChk.onchange=e=>{S.buildFeatures=e.target.checked};
   const syncBtn=$('#poiSyncBtn');
   if(syncBtn&&d.place)syncBtn.onclick=()=>syncPoiToApp(d.place.slug);
 }
@@ -585,10 +593,10 @@ async function cancelPoiBuild(id){
 }
 
 let buildPollTimer=null;
-async function startPoiBuild(icao,sourceId,world){
+async function startPoiBuild(icao,sourceId,world,features){
   S.syncMsg='';
   try{
-    S.buildJob=await post('/api/build-place',{icao,sourceId:sourceId||undefined,world:!!world});
+    S.buildJob=await post('/api/build-place',{icao,sourceId:sourceId||undefined,world:!!world,features:features!==false});
     renderPoiPanel();
     clearInterval(buildPollTimer);
     buildPollTimer=setInterval(async()=>{

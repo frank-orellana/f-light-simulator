@@ -20,7 +20,7 @@ import {
   ftToM, INDEX_SCHEMA, PLACE_SCHEMA, type PlaceFile, type PlaceIndex, type PlaceLandmark,
   type PlaceManifest, type PlacePoi, type PlaceRunway, type PlaceSource, type Vec3,
 } from './place/manifest.ts';
-import { findRecipe, type OnRunway, type PlaceRecipe, type RunwayAxes } from './place/recipes.ts';
+import { findRecipe, regionalDefaultsFor, type OnRunway, type PlaceRecipe, type RunwayAxes } from './place/recipes.ts';
 import { geoToLocal, localToGeo, type GeoPoint } from './place/simCore.ts';
 import { buildTerrain, TERRAIN_HALF } from './place/terrain.ts';
 import { network } from './place/tiles.ts';
@@ -43,7 +43,8 @@ if (!code) {
 }
 network.offline = flag('offline') !== undefined;
 const only = flag('only')?.split(',').filter(Boolean);
-const doStep = (s: (typeof STEPS)[number]) => !only || only.includes(s);
+const noFeatures = flag('no-features') !== undefined;
+const doStep = (s: (typeof STEPS)[number]) => (!only || only.includes(s)) && !(s === 'features' && noFeatures);
 const placesDir = flag('out') || PLACES_DIR;
 const sourceOverride = flag('source')?.trim() || undefined;
 
@@ -54,10 +55,10 @@ const lookupCode = (knownRecipe?.icao ?? code).toUpperCase();
 
 const db = openIndex();
 interface AirportRow {
-  site_no: string; id: string; icao: string | null; name: string; lat: number; lon: number;
+  site_no: string; id: string; icao: string | null; name: string; state: string | null; lat: number; lon: number;
   elevation_ft: number | null; pattern_altitude_ft: number | null; cycle: string;
 }
-const airport = db.prepare(`SELECT site_no, id, icao, name, lat, lon, elevation_ft, pattern_altitude_ft, cycle
+const airport = db.prepare(`SELECT site_no, id, icao, name, state, lat, lon, elevation_ft, pattern_altitude_ft, cycle
   FROM airports WHERE icao = ? OR id = ? ORDER BY (icao = ?) DESC LIMIT 1`)
   .get(lookupCode, lookupCode.replace(/^K/, ''), lookupCode) as unknown as AirportRow | undefined;
 if (!airport) throw new Error(`${lookupCode} is not in data/index.sqlite: run pnpm airports`);
@@ -123,12 +124,13 @@ const defaultImagery = (srcId: string) => ({
 });
 
 const longestRunway = [...axes].sort((a, b) => b.length - a.length)[0];
+const regional = regionalDefaultsFor(airport.state);
 const baseRecipe: PlaceRecipe = knownRecipe ?? (() => {
   if (!longestRunway) throw new Error(`${lookupCode}: no runway with both ends located in the index`);
   const slug = (airport.icao ?? airport.id).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
   const prevPath = join(placesDir, slug, 'place.json');
   const prevManifest = existsSync(prevPath) ? (JSON.parse(readFileSync(prevPath, 'utf8')) as PlaceManifest) : undefined;
-  const effectiveSource = sourceOverride ?? prevManifest?.imagery?.rings?.[0]?.sourceId;
+  const effectiveSource = sourceOverride ?? prevManifest?.imagery?.rings?.[0]?.sourceId ?? regional?.imagery?.sourceId;
   const startAlong = -Math.max(0, longestRunway.length / 2 - Math.min(120, longestRunway.length * 0.2));
   return {
     icao: airport.icao ?? airport.id,
@@ -138,9 +140,16 @@ const baseRecipe: PlaceRecipe = knownRecipe ?? (() => {
       start: { along: Math.round(startAlong), across: 0 },
       pilot: { along: Math.round(startAlong - 15), across: -30, height: 1.7 },
     },
-    ...(effectiveSource ? { imagery: defaultImagery(effectiveSource) } : {}),
+    ...(effectiveSource
+      ? {
+        imagery: regional?.imagery && effectiveSource === regional.imagery.sourceId
+          ? regional.imagery
+          : defaultImagery(effectiveSource),
+      }
+      : {}),
+    ...(regional ? { features: regional.features } : {}),
     worldReach_m: 10000,
-    vintage: {},
+    vintage: regional?.vintage ?? {},
   };
 })();
 

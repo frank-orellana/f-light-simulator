@@ -9,7 +9,7 @@ import { JOBS, jobSummary } from './jobs.ts';
 import { findAirportByCode } from './ourairports.ts';
 import type { AirportItem } from './ourairports.ts';
 import { BUILD_CACHE, PLACES_DIR } from './paths.ts';
-import { findRecipe, RECIPES } from './place/recipes.ts';
+import { findRecipe, RECIPES, regionalDefaultsFor } from './place/recipes.ts';
 import type { PlaceRecipe } from './place/recipes.ts';
 import { pointInBBoxes } from './sources.ts';
 import type { TileSource } from './sources.ts';
@@ -544,6 +544,10 @@ export async function getPoiDetail(params: PoiQueryParams, sources: TileSource[]
           buildCommand: `pnpm build-place ${recipe.icao}`,
         }
       : null,
+    regionalFeatures: (() => {
+      const reg = regionalDefaultsFor(faa?.state);
+      return reg ? { label: reg.label, imagerySourceId: reg.imagery?.sourceId ?? null } : null;
+    })(),
     tileJobs,
     assets,
     cache,

@@ -143,3 +143,31 @@ export const findRecipe = (code: string) => {
   const c = code.trim().toUpperCase();
   return RECIPES.find((r) => r.icao === c || r.icao === `K${c}` || r.slug === code.trim().toLowerCase());
 };
+
+export interface RegionalDefaults {
+  label: string;
+  imagery?: PlaceRecipe['imagery'];
+  features: (runways: RunwayAxes[]) => FeatureRecipe;
+  vintage: Record<string, string>;
+}
+
+/**
+ * Automatic regional feature & imagery defaults for airports without a hand-written recipe.
+ * Currently covers all of Massachusetts (MassGIS 2025 imagery, building footprints, and NOAA
+ * C-CAP land cover for trees & water); extend here as more state/global providers are added.
+ */
+export function regionalDefaultsFor(state: string | null | undefined): RegionalDefaults | undefined {
+  if ((state ?? '').trim().toUpperCase() === 'MA') {
+    return {
+      label: 'MassGIS buildings + NOAA C-CAP trees & water',
+      imagery: MA_IMAGERY,
+      features: (runways) => ({
+        ...MA_FEATURES,
+        airport: nearRunways(runways, 300, 0),
+        treeless: nearRunways(runways, 110, 300),
+      }),
+      vintage: MA_VINTAGE,
+    };
+  }
+  return undefined;
+}

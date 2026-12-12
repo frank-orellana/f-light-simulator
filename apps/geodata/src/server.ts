@@ -115,13 +115,14 @@ const BUILD_JOBS = new Map<string, BuildPlaceJob>();
 const BUILD_PROCS = new Map<string, ChildProcess>();
 const WEB_PLACES_DIR = path.resolve(ROOT, '../web/public/places');
 
-function startBuildPlace(input: { icao: string; sourceId?: string; world?: boolean; offline?: boolean }): BuildPlaceJob {
+function startBuildPlace(input: { icao: string; sourceId?: string; world?: boolean; features?: boolean; offline?: boolean }): BuildPlaceJob {
   const icao = String(input.icao || '').trim().toUpperCase();
   if (!/^[A-Z0-9-]{2,10}$/.test(icao)) throw httpErr(400, 'invalid airport code');
   const id = `${Date.now().toString(36)}-${icao.toLowerCase()}`;
   const args = [path.join(ROOT, 'src', 'buildPlace.ts'), icao];
   if (input.sourceId) args.push(`--source=${input.sourceId}`);
   if (input.world) args.push('--world');
+  if (input.features === false) args.push('--no-features');
   if (input.offline) args.push('--offline');
   const job: BuildPlaceJob = {
     id,
@@ -373,7 +374,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (req.method === 'GET' && p === '/api/jobs') return send(res, 200, listJobSummaries());
 
   if (req.method === 'POST' && p === '/api/build-place') {
-    const body = await readBody<{ icao: string; sourceId?: string; world?: boolean; offline?: boolean }>(req);
+    const body = await readBody<{ icao: string; sourceId?: string; world?: boolean; features?: boolean; offline?: boolean }>(req);
     return send(res, 200, startBuildPlace(body));
   }
   if (req.method === 'GET' && p === '/api/build-place') {
