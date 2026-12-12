@@ -1,0 +1,228 @@
+{
+  "schema": 1,
+  "id": "airport:KOWD",
+  "slug": "kowd",
+  "name": "Norwood Memorial Airport",
+  "kind": "airport",
+  "version": 6,
+  "built": "2026-12-12T23:47:05.688Z",
+  "builder": "geodata build-place 1",
+  "origin": {
+    "lat": 42.19052027,
+    "lon": -71.17293083,
+    "elevation_m": 14.996,
+    "src": {
+      "elevation_ft": 49.2
+    }
+  },
+  "bounds": {
+    "half_m": 7168,
+    "south": 42.1259884321896,
+    "west": -71.25970709269471,
+    "north": 42.2550521078104,
+    "east": -71.08615456730529
+  },
+  "airport": {
+    "icao": "KOWD",
+    "faaSiteNo": "09180.A",
+    "faaCycle": "2026-11-26",
+    "patternAltitude_m": null,
+    "src": {
+      "patternAltitude_ft": null
+    },
+    "runways": [
+      {
+        "id": "10/28",
+        "length_m": 1217.676,
+        "width_m": 22.86,
+        "surface": "ASPH",
+        "src": {
+          "length_ft": 3995,
+          "width_ft": 75
+        },
+        "ends": [
+          {
+            "id": "10",
+            "trueHeading_deg": 89,
+            "lat": 42.19211094,
+            "lon": -71.17850636,
+            "elevation_m": 14.752,
+            "displacedThreshold_m": 300.838,
+            "src": {
+              "elevation_ft": 48.4,
+              "displacedThreshold_ft": 987
+            }
+          },
+          {
+            "id": "28",
+            "trueHeading_deg": 269,
+            "lat": 42.19234672,
+            "lon": -71.16376827,
+            "elevation_m": 14.051,
+            "displacedThreshold_m": 64.618,
+            "src": {
+              "elevation_ft": 46.1,
+              "displacedThreshold_ft": 212
+            }
+          }
+        ]
+      },
+      {
+        "id": "17/35",
+        "length_m": 1221.334,
+        "width_m": 30.48,
+        "surface": "ASPH",
+        "src": {
+          "length_ft": 4007,
+          "width_ft": 100
+        },
+        "ends": [
+          {
+            "id": "17",
+            "trueHeading_deg": 155,
+            "lat": 42.1937905,
+            "lon": -71.17787066,
+            "elevation_m": 14.996,
+            "displacedThreshold_m": null,
+            "src": {
+              "elevation_ft": 49.2,
+              "displacedThreshold_ft": null
+            }
+          },
+          {
+            "id": "35",
+            "trueHeading_deg": 335,
+            "lat": 42.18384311,
+            "lon": -71.17156708,
+            "elevation_m": 14.356,
+            "displacedThreshold_m": null,
+            "src": {
+              "elevation_ft": 47.1,
+              "displacedThreshold_ft": null
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "spawn": {
+    "start": [
+      -357.005,
+      0,
+      254.937
+    ],
+    "startHeading_deg": 154.768,
+    "pilot": [
+      -336.261,
+      1.7,
+      281.294
+    ]
+  },
+  "flatten": [
+    {
+      "name": "KOWD",
+      "x": 148.15,
+      "z": -189.216,
+      "radius": 883.945,
+      "flatten": 0,
+      "blend": 300
+    }
+  ],
+  "imagery": {
+    "rings": [
+      {
+        "name": "far",
+        "file": "far.jpg",
+        "half_m": 2500,
+        "pixels": 2048,
+        "sourceId": "us-ma-massgis-ortho"
+      },
+      {
+        "name": "near",
+        "file": "near.jpg",
+        "half_m": 1000,
+        "pixels": 2048,
+        "sourceId": "us-ma-massgis-ortho"
+      },
+      {
+        "name": "pilot",
+        "file": "pilot.jpg",
+        "half_m": 300,
+        "pixels": 2048,
+        "centre": [
+          -336,
+          281
+        ],
+        "sourceId": "us-ma-massgis-ortho"
+      }
+    ],
+    "tileJob": null
+  },
+  "terrain": {
+    "file": "terrain.bin",
+    "format": "FLTR",
+    "sourceId": "world-terrain-tiles-aws"
+  },
+  "landmarks": [],
+  "worldReach_m": 10000,
+  "sources": [
+    {
+      "id": "faa-nasr",
+      "licence": "Public Domain (US federal government work, 17 U.S.C. § 105)",
+      "credit": null,
+      "commercialRedistribution": "yes",
+      "attributionRequired": "no",
+      "termsUrl": "https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/2026-12-24",
+      "vintage": "2026-11-26"
+    },
+    {
+      "id": "us-ma-massgis-ortho",
+      "licence": "Public domain (MA public records; available for public use and distribution)",
+      "credit": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "requested",
+      "termsUrl": "https://www.mass.gov/info-details/massgis-data-2019-aerial-imagery",
+      "vintage": null
+    },
+    {
+      "id": "world-terrain-tiles-aws",
+      "licence": "Open data (per-source attribution required; see Tilezen Joerd attribution)",
+      "credit": "Terrain tiles by Mapzen / AWS Open Data (USGS 3DEP/SRTM/GMTED2010, EU-DEM Copernicus, Environment Agency, Kartverket, NOAA ETOPO1)",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "yes",
+      "termsUrl": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+      "vintage": null
+    }
+  ],
+  "release": {
+    "shippable": true,
+    "reasons": []
+  },
+  "files": [
+    {
+      "path": "ATTRIBUTION.txt",
+      "bytes": 937,
+      "sha256": "91104c5523d369fafafa00b466ffc4c76fc4332637c5058cc870505d181d0797"
+    },
+    {
+      "path": "far.jpg",
+      "bytes": 927063,
+      "sha256": "6c34ffa77de05cbc0b5c5d5c56b4903a102c8ee4220a0adfe6db4c829edce22f"
+    },
+    {
+      "path": "near.jpg",
+      "bytes": 679562,
+      "sha256": "282b08f32f743ae5870324ca1e19e2eb604a87b43781217cdf357db2edb4ff27"
+    },
+    {
+      "path": "pilot.jpg",
+      "bytes": 582852,
+      "sha256": "7522c979a88cf127c82f086bd1a35e726b95df527da5b4fe0d3cd817b916f885"
+    },
+    {
+      "path": "terrain.bin",
+      "bytes": 1972868,
+      "sha256": "536da154fa157c3130462745a97dd9f128a2eca5755962ce63f3f097c9a6a56b"
+    }
+  ]
+}

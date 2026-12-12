@@ -1,7 +1,19 @@
 {
   "schema": 1,
-  "generated": "2026-12-12T00:00:00.000Z",
+  "generated": "2026-12-12T23:47:12.595Z",
   "places": [
+    {
+      "id": "airport:KOWD",
+      "slug": "kowd",
+      "name": "Norwood Memorial Airport",
+      "kind": "airport",
+      "lat": 42.19052027,
+      "lon": -71.17293083,
+      "version": 6,
+      "path": "kowd/place.json",
+      "bytes": 4169029,
+      "shippable": true
+    },
     {
       "id": "airport:KGHG",
       "slug": "marshfield",
