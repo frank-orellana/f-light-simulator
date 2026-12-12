@@ -12,7 +12,7 @@ import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import { loadModel } from './modelLoad';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -180,11 +180,13 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
       setLoading(true);
       frame();
       if (!model) return;
-      LoadAssetContainerAsync(`models/${model}.glb`, scene).then((container) => {
+      loadModel(scene, model, 'preview').then(({ container, ready }) => {
         if (load !== shown) return container.dispose(); // another aircraft was picked meanwhile
         container.addAllToScene();
         for (const node of container.rootNodes) node.parent = holder;
+        void ready();
       }, (e: unknown) => {
+        if (scene.isDisposed) return;
         console.warn(`model ${model}:`, e);
         if (load === shown) placeholder(aircraft); // the shapes, then
       }).finally(() => {
