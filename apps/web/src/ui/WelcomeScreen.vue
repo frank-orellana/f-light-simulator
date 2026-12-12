@@ -80,13 +80,14 @@ const KINDS = ['gamepad', 'radio', 'yoke', 'stick'] as const;
         </div>
         <div class="body">
           <template v-if="controller">
-            <p role="status" class="ok">✓ {{ ready ? t.welcome.ready(controller) : t.welcome.connected(controller) }}</p>
-            <button v-if="!ready" @click="emit('calibrate', never)">{{ t.welcome.calibrate }}</button>
+            <!-- Green once set up; orange, with setting up as the main action, until then. -->
+            <p role="status" :class="ready ? 'ok' : 'todo'">{{ ready ? '✓' : '!' }} {{ ready ? t.welcome.ready(controller) : t.welcome.connected(controller) }}</p>
+            <button :class="{ primary: !ready }" @click="emit('calibrate', never)">{{ ready ? t.welcome.checkSetup : t.welcome.setUp }}</button>
           </template>
           <template v-else>
             <p>{{ t.welcome.pressToShow }}</p>
             <p>{{ touch ? t.welcome.noControllerTouch : t.welcome.noControllerKeys }}</p>
-            <button @click="emit('calibrate', never)">{{ t.welcome.calibrate }}</button>
+            <button @click="emit('calibrate', never)">{{ t.welcome.setUp }}</button>
           </template>
           <p><a href="#" @click.prevent="emit('setup', never)">{{ t.welcome.setup }}</a></p>
           <div class="actions">
@@ -168,6 +169,7 @@ label { display: flex; align-items: center; gap: 8px; min-height: 32px; font-siz
 .works { color: #6fd0ff; font-weight: 600; }
 .body { display: grid; gap: 10px; align-content: center; }
 .ok { color: #8be3a1; font-weight: 600; }
+.todo { color: #ffb36b; font-weight: 600; }
 .actions { display: flex; flex-direction: column; gap: 8px; }
 
 .sky { display: none; position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
