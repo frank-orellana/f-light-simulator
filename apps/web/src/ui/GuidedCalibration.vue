@@ -125,13 +125,13 @@ function holdFound() {
 }
 
 // Copy another controller's setup, or load a file: then on to the last check.
-const load = ref<'none' | 'copy' | 'file'>('none');
+const load = ref<'none' | 'copy'>('none');
 const loaded = shallowRef<Mapping | null>(null);
 const loadError = ref('');
 const copyKey = ref('');
-function openLoad(kind: 'copy' | 'file') {
+function openLoad() {
   holdFound();
-  load.value = kind;
+  load.value = 'copy';
   loadError.value = '';
 }
 function useProfile(p: ControllerProfile) {
@@ -145,6 +145,12 @@ function useCopy() {
   if (other) useProfile(other.profile);
 }
 const fileInput = ref<HTMLInputElement>();
+/** Load a file: straight to the browser's file dialog. */
+function openFile() {
+  holdFound();
+  loadError.value = '';
+  fileInput.value?.click();
+}
 async function useFile(e: Event) {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0];
@@ -446,10 +452,10 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
               <div class="line load">
                 <span v-if="loaded" class="got">{{ t.guided.load.loaded }}</span>
                 <span v-else-if="load === 'none'" class="muted">{{ t.guided.load.ask }}
-                  <button v-if="others.length" class="lnk" @click="openLoad('copy')">{{ t.guided.load.copy }}</button>
-                  <button class="lnk" @click="openLoad('file')">{{ t.guided.load.file }}</button>
+                  <button v-if="others.length" class="lnk" @click="openLoad">{{ t.guided.load.copy }}</button>
+                  <button class="lnk" @click="openFile">{{ t.guided.load.file }}</button>
                 </span>
-                <div v-else-if="load === 'copy'" class="row">
+                <div v-else class="row">
                   <select v-model="copyKey" :aria-label="t.guided.load.copy">
                     <option value="" disabled>{{ t.chooseController }}</option>
                     <option v-for="o in others" :key="o.key" :value="o.key">{{ o.label }}</option>
@@ -457,13 +463,8 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
                   <button :disabled="!copyKey" @click="useCopy">{{ t.guided.load.use }}</button>
                   <button @click="load = 'none'">{{ t.cancel }}</button>
                 </div>
-                <div v-else class="row">
-                  <span class="muted grow">{{ t.guided.load.pick }}</span>
-                  <button @click="fileInput?.click()">{{ t.guided.load.choose }}</button>
-                  <button @click="load = 'none'">{{ t.cancel }}</button>
-                  <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="useFile">
-                </div>
                 <span v-if="loadError" class="warn">{{ loadError }}</span>
+                <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="useFile">
               </div>
             </div>
 

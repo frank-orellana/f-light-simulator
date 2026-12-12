@@ -874,8 +874,6 @@ export const es: Messages = {
       copy: 'Copiar de otro control',
       file: 'Cargar un archivo',
       use: 'Usar estos',
-      pick: 'Elige un archivo de control que exportaste antes.',
-      choose: 'Elegir archivo',
       loaded: 'Ajustes cargados. Revísalos en la siguiente pantalla y cambia lo que no esté bien.',
       check: 'Revisar ajustes',
     },

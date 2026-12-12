@@ -881,8 +881,6 @@ export const en = {
       copy: 'Copy from another controller',
       file: 'Load a file',
       use: 'Use these',
-      pick: 'Pick a controller file you exported earlier.',
-      choose: 'Choose file',
       loaded: 'Settings loaded. Check them on the next screen, change anything that is wrong.',
       check: 'Check settings',
     },
