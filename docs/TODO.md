@@ -4,6 +4,8 @@ Features still to build, roughly in order within each section. Design notes for 
 them are in ARCHITECTURE.md ("Seams for later features"). Ideas marked *(maybe)* may never be
 built, but are listed so today's design doesn't rule them out.
 
+Finished items are in [docs/others/DONE.md](others/DONE.md), in the same sections.
+
 ## Next (from 2026-12-10)
 The user has started both; bring in their work, then build on it.
 - [ ] Aircraft menu redesign (the user's design): the start menu's aircraft choice. The setup
@@ -39,12 +41,6 @@ The user has started both; bring in their work, then build on it.
 
 ## Decide early
 Cheap to allow for now, expensive to retrofit. Check these before building nearby code.
-- ~~**Input sources as a list.**~~ Done: `input/sources.ts`.
-- ~~**More than four controls.**~~ Done: `Controls.aux` (collective, flaps, gear, flight
-  mode, arm).
-- ~~**Assist modes as a layer.**~~ Done: core `assist.ts` (easy, trainer, sport, acro), flown
-  by a quad's flight controller (`quadcopter.ts`) and an airplane's stabiliser
-  (`stabiliser.ts`). A realism setting (below) is the other half.
 - **Renderer with any number of views.** Multiple monitors, VR and split-screen goggles all
   need several cameras or viewports. Started: camera rigs are separate (`render/cameras.ts`)
   and the radio screen is a second view.
@@ -56,19 +52,14 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   field is data in core `map.ts` (size, start, hills as a height function, trees).
 - **Terrain in parts (streaming).** Large maps load tiles near the aircraft and every
   camera, at lower detail far away. Started: real terrain per map in 512 m chunks of their
-  own detail (TERRAIN.md). Done: floating origin for the renderer, world tiles on a global
-  grid streamed around the camera, physics on them. Next: POI packages (shipped or
-  downloaded), a floating origin for the physics once flights pass about 50 km. See
-  TERRAIN.md "Plan: fly anywhere".
+  own detail (TERRAIN.md). Next: POI packages (shipped or downloaded), a floating origin for
+  the physics once flights pass about 50 km. See TERRAIN.md "Plan: fly anywhere".
 - **Performance budget.** Old phones must stay playable. Follow ARCHITECTURE.md
   "Performance"; anything that trades looks for speed joins the graphics presets.
 - **Vegetation by distance, one forest for all.** Trees get their level of detail from
   distance (models, impostors, nothing); presets only move the rings and thin the far
   forest. Every tree is solid on every device, and every tree near the camera or the
   aircraft is drawn, so the game is fair across devices. See TREES.md.
-- ~~**Game rules outside the UI.**~~ Done: core `session.ts` (`FlightSession`) owns the
-  clock, the field and the crash and perimeter resets. New rules (missions, races) go there
-  or beside it, never in Vue. Each UI only shows state and sends commands.
 - **Engine-neutral content.** Models in glTF, maps and aircraft in JSON. No Babylon-only
   formats, so another renderer or engine can load the same content.
 - **Physics tests as data.** Inputs and expected outputs in JSON files, so a port to
@@ -103,7 +94,6 @@ Known issues, to deal with later:
       (hot reload swapping modules under a running scene): dev only.
 - [ ] Window bands and roofs show through the boundary wall from outside the flying area
       (depth bias); only free cameras get there.
-
 - [ ] Automatic graphics preset: phones in low-power mode cap at 30 fps, which may lower it
       to Low needlessly. Check the `performance` reports.
 - [ ] First-visit guess is High on every computer: weak laptops with sharp screens start slow
@@ -150,27 +140,21 @@ Known issues, to deal with later:
 
 ## Trees and vegetation
 The plan is TREES.md; steps in its order.
-- [ ] Measure trees: ~~a dev readout of tree draw calls, instances and triangles per pass~~
-      (done: `?debug=1`, render/treeStats.ts); fixed camera spots, a baseline per preset on
-      a desktop, the budget phone and Quest 3.
-- [x] Cheap wins: a tree view distance on High too, with a fade; trunks to 800 m; shadows
-      from near trees only; the radio screen draws near trees only. See TREES.md, Step 2.
+- [ ] Measure trees: fixed camera spots, a baseline per preset on a desktop, the budget
+      phone and Quest 3.
 - [ ] Smaller tree tiles *(maybe)*: only if the baseline shows culling is too coarse.
-- [x] Fair trees: every tree solid on every device; full density near the camera and the
-      aircraft, thinning only far away.
 - [ ] Check the fade on Low (no antialiasing): trees at the edge of their reach dither as
       dots. If it shows too much, a longer fade, or a smoother 8 × 8 pattern.
 - [ ] Tree models (tools/models/trees.py, our own Blender script): a species family with
       LOD0 leaf cards, LOD1 and hemi-octahedral impostors; KTX2 atlases; alpha to
-      coverage. ~~First an oak, end to end~~ (done, TREES.md Step 3): measure it on the
-      devices, then maple, birch, red maple, pine, spruce or cedar, scrub.
+      coverage. The oak is built end to end (TREES.md Step 3): measure it on the devices,
+      then maple, birch, red maple, pine, spruce or cedar, scrub.
 - [ ] Trees as near clusters, billboards and impostors for every tree (branch tree-lab,
       TREES.md "The trees now"): try it, measure it on the devices, then merge or drop;
       marked areas (airfields, places of interest) for the near trees.
 - [ ] Impostors: blend the three nearest views instead of showing the nearest.
-- [ ] `render/vegetation.ts` out of `field.ts`: ~~tiles × levels of detail, floating-origin
-      safe shaders~~ (done for the models); the old shapes and the planting move there too;
-      buffers built in a Web Worker.
+- [ ] `render/vegetation.ts` out of `field.ts`: the old shapes and the planting move there
+      too; buffers built in a Web Worker.
 - [ ] Wind sway on High; autumn atlas; winter (bare branches) *(maybe)*.
 - [ ] Tree file v2 (header, species, sorted by tile), made by f-light-geodata and named
       with a format in place.json.
@@ -208,7 +192,7 @@ The plan is TREES.md; steps in its order.
         flat blades in a blur disc when spinning, no motion blur.
 - [ ] Keyboard and quads: outside easy, hovering needs fine W/S taps (the throttle stays where
       it is put); maybe a spring-centred keyboard throttle for quads.
-- [x] Racer 5 (five-inch, 4S): a second QuadSpec on the same model; open props, built by tools/models/racer.py. Next: crash speeds per quad (it shares the whoop's 6–7 m/s), and tuning against a real 5" blackbox like the whoop's.
+- [ ] Racer 5 follow-ups: crash speeds per quad (it shares the whoop's 6–7 m/s), and tuning against a real 5" blackbox like the whoop's.
 - [ ] Glider: an airplane without a motor; later thermals and slope lift.
 - [ ] Show propellers, ailerons and other moving parts.
 - [ ] Training mode: guided lessons across all five disciplines, from taxiing to landing
@@ -217,9 +201,6 @@ The plan is TREES.md; steps in its order.
       menu (`Training.dc.html`), and all 5 tracks / 19 lessons (`en`/`es`). Next: Phase 6
       in-world WebXR board (`render/xrBoard.ts`), live playtest tuning on the 4 newer tracks,
       training telemetry events, and optional leaderboards / account sync.
-- [x] Training pursuit: moving 3D orb along a Catmull-Rom spline with adaptive pacing, halo
-      progress ring, and ribbon trail (`packages/core/src/training.ts`, `render/training.ts`),
-      integrated into `rc-plane-turns`, `fpv-drone-forward`, and `rc-heli-forward`.
 - [ ] Race mode: gates against the clock.
 - [ ] Mission mode: rescues, deliveries, pursuit, air shows (via `Simulation.on` events).
 - [ ] Radio screen follow-ups: analog video look (noise, breakup with distance), an
@@ -316,26 +297,74 @@ The plan is TREES.md; steps in its order.
 - [ ] Own hardware that works seamlessly with the app: controller, SDR dongle, drones, FPV
       systems (goggles, VRx), controlling or watching a drone from the PC.
 
-## Done
-- [x] Whoop 75 fitted to the user's own whoop's blackbox; Blender model like theirs (4 mm ducts);
-      FPV camera angle per aircraft, with the front ducts in view as on the real one.
-- [x] Translations
-- [x] Touch controls
-- [x] Screen on screen: the radio screen shows the onboard camera in the Ground view.
-- [x] On-screen sticks show the controls from any source; stick mode per pilot.
-- [x] Graphics presets (low, medium, high) with a first-visit guess and automatic step-down.
-- [x] Frame-rate telemetry (`performance` events).
-- [x] Test field: 1 km perimeter, trees, hills beyond, distance from the start in the OSD.
-- [x] Perimeter: 60 s countdown to fly back inside (30 s out of sight from the ground view),
-      then the aircraft is reset. Chase and cockpit views fly as far as the world terrain is
-      baked.
-- [x] Stall warning on the OSD.
-- [x] Saved controllers: copy as text, paste, use for another controller, delete.
-- [x] Tourer: cabin with live instruments, 160 hp piston engine, flaps (F/G keys).
-- [x] Assist levels (easy, trainer, sport, acro) for quads and airplanes, picked on the start
-      screen or by a flight mode switch once moved; shown on the OSD.
-- [x] Whoop 75: the first drone, flown through its FPV camera.
-- [x] Controller icon (top right): set up, not set up, none.
-- [x] Fast forward 1×, 2×, 4×; telemetry per view with the version each device ran.
-- [x] Trees are solid (the share drawn at the scenery detail); controllers named by model,
-      setup copied from another controller in the controller dialog.
+## Design
+
+- [ ] Airplane and helicopter names and specs are placeholders.
+- [ ] Recommended-radios and controller-setup links are placeholders.
+- [ ] Guided calibration is a first pass: combined
+  controllers and controller-only navigation are not designed. Where the full range
+  step belongs is still undecided.
+- [ ] Controller setup still needs: a controller-only navigation path, and Copy,
+  Export and Import beyond placeholders.
+- [ ] Controller setup: example bindings, devices and the "240 players" figure are
+  placeholders. Press steps, up/down, one button per position and Easy too are
+  planned features; do not treat their presence here as built.
+- [ ] "Don't show this again" is not saved.
+- [ ] iPhone and Quest need their own welcome wording.
+- [ ] Mode screen could be skipped while only Free flight is available.
+- [ ] Disclose paid placement next to the radios link if it applies.
+- [ ] Export screenshots or PDFs from the live design if needed.
+
+## Geodata
+
+### Next
+- [ ] Coordinate with `f-light-simulator` (`../f-light-simulator`) on the best way to work together:
+      align with its existing ground pipeline (`pnpm --filter @f-light/tools ground`, cached in
+      `tools/.cache`), its world-tile / POI package plan (`docs/TERRAIN.md` "Plan: fly anywhere"),
+      and the Plymouth (PYM) and Boston (BOS) maps listed in `f-light-simulator/docs/TODO.md`.
+- [ ] Imagery coverage per airport: index which sources in `data/index.sqlite` cover each airport
+      and at what resolution.
+- [ ] Landmarks: populate the `landmarks` table via Wikidata SPARQL (US/world peaks, canyons,
+      bridges, towers, dams, parks, with heights and lengths) and USGS GNIS for US place names.
+- [ ] Build a place: generate ground imagery, elevation, footprints, and trees for an airport or
+      landmark in the game's format (currently in `f-light-simulator/tools/maps`, to converge here).
+- [ ] A CDN / R2 bucket for built places, so the game downloads POIs on demand.
+
+### Decide early
+Cheap to allow for now, expensive to retrofit. Check these before building nearby code.
+- **Repository boundary & storage.** Code + `src/defaultSources.ts` seed live in Git; `data/` (or
+  `F_LIGHT_DATA`) holds `index.sqlite`, caches, and downloaded tiles locally. Decide long-term
+  binary storage (local drive, Cloudflare R2 behind CDN, or baked PMTiles/MBTiles/GeoTIFFs) for
+  publishing to `f-light-simulator`.
+- **POI contract with `f-light-simulator`.** Agree on a stable manifest/index schema (POI id,
+  airport ICAO, bbox, zoom levels, source & vintage, licence, commercial-redistribution flag,
+  attribution text, tile scheme / file paths) before baking many airports.
+- **Licence and attribution gate.** Make commercial-redistribution status and required attribution
+  text first-class metadata on every POI so `f-light-simulator` can automatically bundle
+  `ATTRIBUTION` credits and block non-commercial / unverified / ODbL sources from release builds.
+- **Multiple vintages and overlapping POIs.** An airport may have a coarser wide surround (e.g.
+  NAIP) plus a sharper inner core (e.g. MassGIS 15 cm or custom drone orthophoto). Model POIs as
+  layered/composable footprints rather than unrelated download foladers.
+- **Beyond XYZ/WMS tile services.** Several high-value sources in `sources` are bulk COG/S3/STAC or
+  GeoTIFF/JP2 archives (e.g. NAIP COGs, Colorado, LINZ, USGS 3DEP lidar, Sentinel-2). Keep the POI
+  repo format agnostic to how tiles were acquired.
+
+### POI imagery administrator
+- [ ] Manage POIs as first-class records (create, rename, inspect footprint on map, update,
+      archive/delete) instead of raw timestamped download jobs.
+- [ ] Edit and validate `sources` in `data/index.sqlite` from the admin UI (add sources, test
+      endpoints, configure custom bounding boxes, record verification date and licence notes).
+- [ ] Visual coverage map: show all existing POIs and their downloaded zoom levels/bboxes on the
+      map so it's easy to see what airports already have imagery and at what resolution.
+- [ ] One-click sync / publish to `f-light-simulator` (or trigger `@f-light/tools ground` / export
+      a POI package directly into the simulator's expected path or R2 bucket).
+- [ ] Support importing custom imagery (e.g. personal drone orthophotos such as El Salvador) into
+      the same POI repository format with proper attribution metadata.
+- [ ] Optional per-source `sample_bbox` overrides in `sources` for sub-regional or local sources
+      beyond the built-in ISO region table.
+
+### Bugs and checks
+- [ ] Test remaining European/international WMS/WMTS sources to confirm magic-byte sniffing,
+      blank-tile detection, and region bounds behave cleanly.
+- [ ] *(maybe)* Split `public/index.html` JS/CSS into separate static files if the admin UI grows
+      much further.
