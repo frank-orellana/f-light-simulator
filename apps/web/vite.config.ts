@@ -47,9 +47,10 @@ export default defineConfig(({ command }) => ({
   server: {
     // The repo root covers packages/core; listing fs.allow replaces Vite's default.
     ...(useLocalI18n && { fs: { allow: [repoRoot, i18nLib] } }),
-    // Same-origin API in dev (also from a phone on the LAN): /api/* -> local Worker.
+    // Same-origin API in dev (also from a phone on the LAN): /api/* -> local Worker, the one
+    // shared by every copy of the repo unless API_PORT names another (apps/server/scripts/dev.ts).
     proxy: {
-      '/api': { target: 'http://127.0.0.1:8787', rewrite: (path) => path.replace(/^\/api/, '') },
+      '/api': { target: `http://127.0.0.1:${process.env.API_PORT ?? 8787}`, rewrite: (path) => path.replace(/^\/api/, '') },
     },
   },
 }));

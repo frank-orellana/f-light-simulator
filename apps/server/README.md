@@ -32,6 +32,13 @@ the web app.
     pnpm dev            # from the repo root: web on :5173 and the Worker on :8787
     pnpm test           # node --test; D1 SQL runs against node:sqlite
 
+One Worker for every copy of the repo on a computer: if another copy's `pnpm dev` already
+runs one on :8787, `pnpm dev` uses it (`scripts/dev.ts`), so all local telemetry lands in that
+copy's database. Start that copy first: on Windows, servers that share a port, from before
+this, take its connections in the order they started. A Worker of this copy's own: set
+`API_PORT` to another port (`API_PORT=8788 pnpm dev`; PowerShell `$env:API_PORT=8788; pnpm
+dev`), which the web app's proxy follows.
+
 The web app calls `/api/*`, which Vite proxies to the Worker, so a phone on the LAN works
 too. Local data lives in `.wrangler/` (git-ignored).
 

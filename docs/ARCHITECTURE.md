@@ -23,7 +23,8 @@ boundary) is specified in [TRAINING.md](TRAINING.md).
 Routers in `apps/server/src/routes/` take `Stores` (interfaces in `src/stores/`); only
 `src/index.ts` and `src/d1/` know Cloudflare, so moving to Node/Postgres replaces those.
 See apps/server/README.md for adding an endpoint.
-In dev, the web app calls `/api/*`, which Vite proxies to `wrangler dev` on :8787.
+In dev, the web app calls `/api/*`, which Vite proxies to `wrangler dev` on :8787, one shared
+by every copy of the repo on the computer (`API_PORT` for a copy's own; apps/server/README.md).
 **Telemetry** (`POST /v1/events`): anonymous, opt-out in the menu, install id is a random
 UUID per browser. Events: `controller_seen`, `controller_saved` (type, name, channel
 layout), `session_start`, and `error` (level warning/error/fatal, code, message, coarse
