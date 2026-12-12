@@ -43,7 +43,10 @@ const paved = (kind: 'taxiway' | 'apron', a0: number, a1: number, c0: number, c1
   });
 
 const STRUCTURES: Structure[] = [
-  aligned(0, 0, { kind: 'runway', width: 30.48, length: RUNWAY_LENGTH, top: 0.05, surface: 'asphalt' }),
+  aligned(0, 0, {
+    kind: 'runway', width: 30.48, length: RUNWAY_LENGTH, top: 0.05, surface: 'asphalt',
+    runway: { id: '06/24', ends: [{ id: '06', displacedThreshold_m: 91.44 }, { id: '24', displacedThreshold_m: 91.44 }] },
+  }),
   // The parallel taxiway, 72 m north-west of the centre line, and its connectors.
   paved('taxiway', -538, 482, -78, -66),
   ...[-532, -242, 156, 476].map((a) => paved('taxiway', a - 6, a + 6, -72, -15)),

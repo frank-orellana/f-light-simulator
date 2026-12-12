@@ -34,6 +34,20 @@ export function treeShown(index: number, share: number) {
 /** Water is the terrain's only, trees are trees': anything touching either has crashed. */
 export type SurfaceKind = 'grass' | 'asphalt' | 'concrete' | 'water' | 'tree';
 
+export interface RunwayEndMeta {
+  /** Runway end designation, e.g. '06', '24', '15L'. */
+  id: string;
+  /** Displaced threshold distance inward from this physical end, m. */
+  displacedThreshold_m: number;
+}
+
+export interface RunwayOverlayMeta {
+  /** Runway identifier, e.g. '06/24'. */
+  id: string;
+  /** [startEnd (-z), farEnd (+z)] along the runway's heading. */
+  ends: readonly [RunwayEndMeta, RunwayEndMeta];
+}
+
 /**
  * A solid box standing on the field: a runway's pavement, an apron, a hangar, a building.
  * Aircraft land on its top and crash into its sides. Metres, in world axes.
@@ -61,6 +75,8 @@ export interface Structure {
   surface: SurfaceKind;
   /** Hangars: the side with the door, along local x (-1 or 1). */
   door?: number;
+  /** Runways: designations and displaced thresholds for procedural markings. */
+  runway?: RunwayOverlayMeta;
 }
 
 /** A place on Earth: degrees, and metres above sea level. */

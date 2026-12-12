@@ -38,6 +38,13 @@ test('its runway runs end to end, as wide as the FAA says', () => {
   near(runway.length, RUNWAY_LENGTH, 0.01, 'length');
   near(runway.heading!, RUNWAY_HEADING, 1e-5, 'heading'); // the index's ends are 1e-8° from marshfield.ts's
   near(runway.width, 30.48, 1e-9, 'width');
+  assert.deepEqual(runway.runway, {
+    id: '06/24',
+    ends: [
+      { id: '06', displacedThreshold_m: 91.44 },
+      { id: '24', displacedThreshold_m: 91.44 },
+    ],
+  });
 });
 
 test('buildings and water come from the files the manifest names', () => {

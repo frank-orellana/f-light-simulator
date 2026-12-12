@@ -23,6 +23,7 @@ import { GRASS, groundMaterial } from './groundMaterial';
 import { terrainMeshes } from './terrain';
 import { instances, levelDistance, tiled } from './tiles';
 import { KINDS, loadTrees, planter, type Kind, type Trees } from './vegetation';
+import { buildRunwayOverlay } from './runwayOverlay';
 
 
 type Paint = (name: string, r: number, g: number, b: number) => StandardMaterial;
@@ -118,6 +119,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   inFront(parts.taxiLine.material); // 5 mm above taxiways
   const placed: Record<string, { matrices: Matrix[]; colours: number[][]; where: number[] }> =
     Object.fromEntries(Object.keys(parts).map((p) => [p, { matrices: [], colours: [], where: [] }]));
+  const overlays: Mesh[] = [];
   const BELOW = 0.02; // boxes reach this far into the ground, so no gap shows
   for (const [n, s] of structures.entries()) {
     const turn = Quaternion.RotationAxis(Vector3.Up(), s.heading ?? 0);
@@ -137,7 +139,12 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       add(ends, 0, s.top, 0, s.width, rise, s.length, wall);
     };
     const paving = s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron';
-    if (photo && paving) body('paving'); // markings in the photo
+    if (s.kind === 'runway' && s.runway) {
+      // Keep the physical paving slab underneath (photo or asphalt) and lay a crisp procedural
+      // runway overlay on top so markings, thresholds and numbers stay sharp at any zoom.
+      body(photo ? 'paving' : (s.surface === 'concrete' ? 'concrete' : 'asphalt'));
+      overlays.push(buildRunwayOverlay(scene, s, n));
+    } else if (photo && paving) body('paving'); // markings in the photo
     else if (s.kind === 'runway') {
       body('asphalt');
       // Centre-line dashes: half of every runway width, or of every 4 m on narrow strips.
@@ -174,7 +181,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       }
     }
   }
-  const meshes: Mesh[] = [];
+  const meshes: Mesh[] = [...overlays];
   const used = new Set<Material>();
   for (const [name, part] of Object.entries(parts)) {
     const { matrices, colours, where } = placed[name];

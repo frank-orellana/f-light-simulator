@@ -112,6 +112,13 @@ function runwayStructures(place: PlaceManifest): Structure[] {
       kind: 'runway', x: (ax + bx) / 2, z: (az + bz) / 2,
       width: r.width_m ?? 23, length: Math.hypot(bx - ax, bz - az),
       heading: Math.atan2(bx - ax, bz - az), top: 0.05, surface: surfaceOf(r.surface),
+      runway: {
+        id: r.id,
+        ends: [
+          { id: a.id, displacedThreshold_m: a.displacedThreshold_m ?? 0 },
+          { id: b.id, displacedThreshold_m: b.displacedThreshold_m ?? 0 },
+        ],
+      },
     }];
   });
 }
