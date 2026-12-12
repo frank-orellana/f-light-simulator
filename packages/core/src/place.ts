@@ -10,6 +10,7 @@ import {
 import type { Vec3 } from './math.ts';
 
 export const PLACE_SCHEMA = 1;
+export const INDEX_SCHEMA = 1;
 
 export interface PlaceManifest {
   schema: number;
@@ -66,14 +67,25 @@ export interface PlaceRunway {
 
 export interface PlaceFeatureFile { file: string; sourceId: string }
 
+/** A single built place in places/index.json. */
+export interface PlaceIndexEntry {
+  id: string;
+  slug: string;
+  name: string;
+  kind: PlaceManifest['kind'];
+  lat: number;
+  lon: number;
+  version: number;
+  path: string;
+  bytes: number;
+  shippable: boolean;
+}
+
 /** places/index.json. */
 export interface PlaceIndex {
   schema: number;
   generated: string;
-  places: {
-    id: string; slug: string; name: string; kind: PlaceManifest['kind']; lat: number; lon: number;
-    version: number; path: string; bytes: number; shippable: boolean;
-  }[];
+  places: PlaceIndexEntry[];
 }
 
 /** The files a place's FieldMap needs read before it is made: buildings and water are solid. */

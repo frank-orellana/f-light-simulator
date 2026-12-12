@@ -22,6 +22,7 @@ import { t } from '../i18n';
 import AircraftPreview from './AircraftPreview.vue';
 import { canFullscreen, fullscreen, toggleFullscreen } from './fullscreen';
 import { MAP_ART, SKY } from './mapArt';
+import type { ResolvedPlaceEntry } from '../platform/places';
 
 export interface FlightChoice {
   aircraft: string;
@@ -38,7 +39,7 @@ export interface FlightChoice {
  * now instead of the one chosen here.
  */
 const props = defineProps<{
-  initial: FlightChoice; progress?: Progress; closable: boolean; firstVisit?: boolean; switchBound?: boolean; switchLevel?: AssistLevel;
+  initial: FlightChoice; progress?: Progress; places?: readonly ResolvedPlaceEntry[]; closable: boolean; firstVisit?: boolean; switchBound?: boolean; switchLevel?: AssistLevel;
 }>();
 /**
  * change: each pick, kept even if the menu is closed without flying; configure: open an
@@ -51,7 +52,7 @@ const emit = defineEmits<{
 const mode = ref<FlightMode>(props.initial.mode);
 const screen = ref<MenuScreen>(startScreen(!!props.firstVisit, props.closable, mode.value));
 const aircraft = ref(findAircraft(props.initial.aircraft) ?? firstAircraft('airplane')!);
-const map = ref(findMap(props.initial.map).id as MapId);
+const map = ref<string>(props.initial.map ?? findMap(undefined).id);
 const assist = ref<AssistLevel>(isAssistLevel(props.initial.assist) ? props.initial.assist : DEFAULT_ASSIST);
 const savedTutorial = findTutorial(props.initial.tutorial);
 const tutorial = ref<TutorialSpec>(
@@ -65,13 +66,19 @@ const trainingAircraft = ref<string | undefined>(
 const trainingMap = ref<MapId>(
   (props.initial.map && tutorial.value.maps.includes(props.initial.map as MapId)
     ? props.initial.map as MapId
-    : defaultTutorialMap(tutorial.value)) ?? map.value,
+    : defaultTutorialMap(tutorial.value)) ?? (findMap(map.value).id as MapId),
 );
 
 const text = (a: AircraftSpec) => t.aircraft[a.id as keyof typeof t.aircraft];
 const lessonText = (lesson: TutorialSpec) => t.tutorials[lesson.id as keyof typeof t.tutorials];
-const place = (id: string) => t.maps[id as MapId];
-const art = (id: string) => MAP_ART[id as MapId];
+const place = (id: string) => {
+  const known = t.maps[id as MapId];
+  if (known) return known;
+  const entry = props.places?.find((p) => p.slug === id);
+  const code = entry?.id.startsWith('airport:') ? entry.id.slice('airport:'.length) : '';
+  return { name: entry?.name ?? id, description: code };
+};
+const art = (id: string) => MAP_ART[id as MapId] ?? MAP_ART.marshfield;
 const inType = computed(() => aircraftIn(aircraft.value.category));
 const soon = computed(() => !isFlyable(aircraft.value));
 const flyable = computed(() => canFly(aircraft.value.id, mode.value));
@@ -81,7 +88,14 @@ const lessonAircraft = computed(() => tutorialAircraft(tutorial.value));
 const lessonMaps = computed(() => tutorialMaps(tutorial.value));
 const trainingAircraftSpec = computed(() => (trainingAircraft.value ? findAircraft(trainingAircraft.value) : undefined));
 const trainingFlyable = computed(() => canStartTutorial(tutorial.value.id, trainingAircraft.value, trainingMap.value));
-const shownMaps = computed(() => (mode.value === 'training' ? lessonMaps.value : MAPS));
+const allMaps = computed(() => {
+  const known = new Set<string>(MAPS.map((m) => m.id));
+  const extra = (props.places ?? [])
+    .filter((p) => !known.has(p.slug))
+    .map((p) => ({ id: p.slug, imageryCredit: undefined as string | undefined, terrainCredit: undefined as string | undefined }));
+  return [...MAPS, ...extra];
+});
+const shownMaps = computed(() => (mode.value === 'training' ? lessonMaps.value : allMaps.value));
 const activeMap = computed(() => (mode.value === 'training' ? trainingMap.value : map.value));
 const title = computed(() => ({
   mode: t.title, select: t.flightTitle, training: t.trainingTitle, maps: t.chooseMap,
@@ -193,7 +207,7 @@ function pickMap(id: string) {
     trainingMap.value = id as MapId;
     screen.value = 'training';
   } else {
-    map.value = id as MapId;
+    map.value = id;
     screen.value = 'select';
   }
 }
@@ -223,11 +237,12 @@ function pickLevel(a: AssistLevel) {
  */
 const sameFlight = computed(() => {
   const c = choice(), f = props.initial;
-  return c.aircraft === f.aircraft && c.mode === f.mode && findMap(c.map).id === findMap(f.map).id
+  const mapA = c.map ?? findMap(undefined).id, mapB = f.map ?? findMap(undefined).id;
+  return c.aircraft === f.aircraft && c.mode === f.mode && mapA === mapB
     && (c.mode !== 'training' || c.tutorial === f.tutorial);
 });
 const canResume = computed(() => props.closable && mode.value !== 'training' && mode.value === props.initial.mode
-  && map.value === findMap(props.initial.map).id && aircraft.value.id !== props.initial.aircraft
+  && map.value === (props.initial.map ?? findMap(undefined).id) && aircraft.value.id !== props.initial.aircraft
   && aircraft.value.category === findAircraft(props.initial.aircraft)?.category && flyable.value);
 const flightNote = computed(() => {
   if (!props.closable) return undefined;

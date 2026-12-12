@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "generated": "2026-12-12T00:00:00.000Z",
+  "places": [
+    {
+      "id": "airport:KGHG",
+      "slug": "marshfield",
+      "name": "Marshfield Municipal (George Harlow Field)",
+      "kind": "airport",
+      "lat": 42.097499,
+      "lon": -70.67302,
+      "version": 1,
+      "path": "../maps/marshfield/place.json",
+      "bytes": 4096742,
+      "shippable": true
+    }
+  ]
+}

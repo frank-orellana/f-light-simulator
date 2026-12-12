@@ -35,6 +35,7 @@ import { createViewCosts } from './platform/viewCosts';
 import { browserSummary, reportError, setTelemetryEnabled, track } from './platform/telemetry';
 import { nextView, startRenderer, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { loadTerrain, loadTreeFile } from './render/field';
+import { loadBundledPlaceIndex, resolveMap, type ResolvedPlaceEntry } from './platform/places';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import ControllerConnect from './ui/ControllerConnect.vue';
@@ -352,10 +353,16 @@ function useAircraft(id: string, keepPlace = false) {
     session.setAircraft(model);
   }
 }
+/** Built places discovered from bundled (and later remote) places/index.json. */
+const placeCatalog = ref<ResolvedPlaceEntry[]>([]);
+let catalogReady: Promise<ResolvedPlaceEntry[]> | undefined;
 /** Puts the session and the scenery on this map (the default one if unknown), on its terrain. */
 async function useMap(id: string | undefined) {
-  const map = await loadTerrain(findMap(id));
-  if (map.id !== findMap(profile.value.flight.map).id) return; // another was chosen meanwhile
+  const catalog = await (catalogReady ?? Promise.resolve(placeCatalog.value));
+  const resolved = await resolveMap(id, catalog);
+  const map = await loadTerrain(resolved);
+  const want = profile.value.flight.map ?? findMap(undefined).id;
+  if (map.id !== want && map.id !== findMap(want).id) return; // another was chosen meanwhile
   renderer?.setMap(map);
   if (session.map !== map) session.setMap(map);
   void solidTrees();
@@ -713,6 +720,10 @@ onMounted(async () => {
   loaded.value = true;
   zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value, zoomBy, zoomDone);
   startRendering();
+  catalogReady = loadBundledPlaceIndex().then((list) => {
+    placeCatalog.value = list;
+    return list;
+  });
   void useMap(profile.value.flight.map);
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
   void syncAchievements(profile.value.progress, localGameAccount).then(({ progress, pushed, pulled }) => {
@@ -762,6 +773,7 @@ onErrorCaptured((_err, instance) => {
     @setup="closeWelcome($event); settingsTab = 'controls'; settingsOpen = true"
   />
   <StartMenu v-if="startMenuUp && !welcomeUp" :initial="profile.flight" :progress="profile.progress"
+    :places="placeCatalog"
     :closable="hasFlown" :first-visit="firstVisit || leftFlight" :switch-bound="!!mapping?.flightMode"
     :switch-level="status.assistBySwitch ? status.assist : undefined" @fly="fly" @resume="resumeWith" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
   />
