@@ -11,7 +11,8 @@ import type { Scene } from '@babylonjs/core/scene';
 
 interface Pass { draws: number; instances: number; triangles: number }
 
-export function createTreeStats(scene: Scene, getTrees: () => readonly Mesh[], sun: DirectionalLight) {
+/** showTrees: shows or hides every tree (the field's: it also hides the tiles out of reach). */
+export function createTreeStats(scene: Scene, getTrees: () => readonly Mesh[], sun: DirectionalLight, showTrees: (shown: boolean) => void) {
   const passes = new Map<string, Pass>();
   let pass = 'main';
   const count = (name: string, mesh: Mesh) => {
@@ -31,8 +32,8 @@ export function createTreeStats(scene: Scene, getTrees: () => readonly Mesh[], s
     for (const mesh of getTrees()) {
       if (watched.has(mesh)) continue;
       watched.add(mesh);
+      if (!shown && trees.size === 0) showTrees(false); // a new field's trees
       trees.add(mesh);
-      mesh.setEnabled(shown);
       mesh.onBeforeDrawObservable.add(() => count(pass, mesh));
       mesh.onDisposeObservable.addOnce(() => trees.delete(mesh));
     }
@@ -58,7 +59,7 @@ export function createTreeStats(scene: Scene, getTrees: () => readonly Mesh[], s
     + 'font:11px/1.3 monospace;color:#cfe;background:#000a;pointer-events:auto;cursor:pointer;';
   box.addEventListener('click', () => {
     shown = !shown;
-    for (const mesh of trees) mesh.setEnabled(shown);
+    showTrees(shown);
   });
   document.body.appendChild(box);
 

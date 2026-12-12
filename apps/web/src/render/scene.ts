@@ -144,7 +144,7 @@ export function startRenderer(
   let treeStats: { dispose(): void } | undefined, stopped = false;
   if (debug) {
     void import('./treeStats').then(({ createTreeStats }) => {
-      if (!stopped) treeStats = createTreeStats(scene, () => field?.trees ?? NO_MESHES, sun.sun);
+      if (!stopped) treeStats = createTreeStats(scene, () => field?.trees ?? NO_MESHES, sun.sun, (shown) => field?.showTrees(shown));
     });
   }
 

@@ -54,6 +54,8 @@ const SCENERY: Record<SceneryDetail, { trees: number; dense: number; reach: numb
   medium: { trees: 0.55, dense: 500, reach: 1500, treeReach: 1500 },
   high: { trees: 1, dense: Infinity, reach: Infinity, treeReach: 2500 },
 };
+/** The tree tiles are shown or hidden again once the camera or the aircraft has moved this far, m. */
+const MOVED = 10;
 /** Trees fade out from this share of their reach. */
 const FADE = 0.85;
 /** Trunks show this far at most, m: farther, one is under a pixel wide even at 1080p. */
@@ -293,9 +295,13 @@ export interface Field {
   treeBeyond(mesh: AbstractMesh, x: number, z: number, reach: number): boolean;
   /**
    * Each frame, with the main camera and the aircraft here: shows every tree near either,
-   * past them only the share of the scenery detail.
+   * past them only the share of the scenery detail. Tree tiles past their reach from both
+   * are disabled, so the scene skips them (thousands, small ones near: their checks cost
+   * more than drawing what is in reach); worked out again once either has moved MOVED.
    */
   update(eye: Vector3, aircraft: Vector3): void;
+  /** Shows or hides every tree (developers' readout, treeStats.ts). */
+  showTrees(shown: boolean): void;
   /** Recolours the trees. */
   setSeason(season: Season): void;
   /** Removes the scenery, materials included. */
@@ -329,7 +335,25 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
   const casters = buildStructures(scene, map.structures, paint, reach, photo);
 
   // The perimeter is drawn by boundary.ts, at the active view's.
-  const trees: Mesh[] = [], near: Mesh[] = [];
+  const trees: Mesh[] = [], near: Mesh[] = [], reaches = new Map<Mesh, number>();
+  // Where the camera and the aircraft were when the tree tiles were last shown or hidden.
+  const lastEye = new Vector3(Infinity, 0, 0), lastAircraft = new Vector3(Infinity, 0, 0);
+  let treesShown = true;
+  // What the scene looks through for each camera every frame: every mesh but the tree tiles
+  // out of reach. Babylon does some work for every candidate, disabled or not, before it
+  // skips it: thousands of tiles cost milliseconds a frame on a phone.
+  const candidates = { data: [] as AbstractMesh[], length: 0 };
+  let stale = true;
+  const added = scene.onNewMeshAddedObservable.add(() => { stale = true; });
+  const removedMesh = scene.onMeshRemovedObservable.add(() => { stale = true; });
+  scene.getActiveMeshCandidates = () => {
+    if (stale) {
+      candidates.data = scene.meshes.filter((m) => !(m instanceof Mesh && reaches.has(m)) || m.isEnabled(false));
+      candidates.length = candidates.data.length;
+      stale = false;
+    }
+    return candidates;
+  };
   const isTree = new Set<AbstractMesh>();
   meshes.push(...casters);
   const forests: { show(season: Season): void }[] = [];
@@ -350,6 +374,8 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
     trees.push(...planted.meshes);
     for (const mesh of planted.meshes) isTree.add(mesh);
     near.push(...planted.near);
+    for (const [mesh, far] of planted.reach) reaches.set(mesh, far);
+    lastEye.x = Infinity; // show and hide the new tiles at the next update
     planted.show(season);
     forests.push(planted);
   }).catch((e: unknown) => console.warn('trees:', e));
@@ -358,9 +384,21 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
     trees,
     treeBeyond: (mesh, x, z, reach) => isTree.has(mesh) && levelDistance(mesh, x, z) > reach,
     update(eye, aircraft) {
+      if (Vector3.DistanceSquared(eye, lastEye) < MOVED ** 2 && Vector3.DistanceSquared(aircraft, lastAircraft) < MOVED ** 2) return;
+      lastEye.copyFrom(eye);
+      lastAircraft.copyFrom(aircraft);
+      for (const [mesh, far] of reaches) {
+        const seen = Math.min(levelDistance(mesh, eye.x, eye.z), levelDistance(mesh, aircraft.x, aircraft.z));
+        mesh.setEnabled(treesShown && seen <= far + 2 * MOVED); // either may move MOVED before the next pass
+      }
+      stale = true;
       for (const mesh of near) {
         mesh.isVisible = levelDistance(mesh, eye.x, eye.z) <= dense || levelDistance(mesh, aircraft.x, aircraft.z) <= dense;
       }
+    },
+    showTrees(shown) {
+      treesShown = shown;
+      lastEye.x = Infinity; // at the next update
     },
     setSeason(next) {
       season = next;
@@ -368,6 +406,9 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
     },
     dispose() {
       removed = true;
+      added.remove();
+      removedMesh.remove();
+      scene.setDefaultCandidateProviders();
       const materials = new Set(meshes.map((m) => m.material));
       for (const mesh of meshes) mesh.dispose();
       for (const m of materials) m?.dispose(true, true);

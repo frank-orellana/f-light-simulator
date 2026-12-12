@@ -483,6 +483,8 @@ export interface Planted {
   casters: Mesh[];
   /** Those of trees drawn near the camera or the aircraft only (see field.ts). */
   near: Mesh[];
+  /** How far each mesh's trees are drawn, m: past it from every camera, it can be disabled. */
+  reach: Map<Mesh, number>;
   /** Shows look i (season) of the tints. */
   show(look: number): void;
 }
@@ -506,10 +508,14 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
     { sources: meshes.billboards.map(() => [meshes.impostor]), end: reach, side: SIDES[2] },
   ];
   const casting = new Set(meshes.billboards);
+  const ends = new Map<Mesh, number>();
   const sets = () => {
     const tiles = new Map<Mesh, ReturnType<typeof tiled>>();
     for (const { sources, end, side } of levels) {
-      for (const source of sources.flat()) if (!tiles.has(source)) tiles.set(source, tiled(source, end, side, 'tint'));
+      for (const source of sources.flat()) {
+        if (!tiles.has(source)) tiles.set(source, tiled(source, end, side, 'tint'));
+        ends.set(source, end);
+      }
     }
     return tiles;
   };
@@ -537,6 +543,7 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
         meshes: parts.flatMap((p) => p.meshes),
         casters: parts.filter((p) => casting.has(p.source)).flatMap((p) => p.meshes),
         near: nearParts.flatMap((p) => p.meshes),
+        reach: new Map(parts.flatMap((p) => p.meshes.map((m) => [m, ends.get(p.source)!] as const))),
         show: (look) => { for (const p of parts) p.show(look); },
       };
     },
