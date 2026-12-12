@@ -150,10 +150,26 @@ design viewer to run.
 - Done returns to wherever Settings was opened from (selection screens or the in-game menu).
 
 
+### Built differently from the mocks (2026-12-12), to decide
+- Views: the app has four views, Ground, Cockpit (FPV on drones), Onboard and Chase. Ground
+  keeps its name (the mock says Remote) and uses the transmitter icon; Onboard, not in the
+  mock, uses the FPV icon.
+- Flight mode lists the app's four levels: Easy, Trainer, Sport, Acro (the mock shows three).
+  The note about the controller's mode switch shows only when such a switch is set up.
+- Stick mode: the mock's descriptions of Modes 1, 3 and 4 are swapped around. The app keeps
+  its own (Mode 1: elevator and rudder left, throttle and aileron right).
+- Controller chip: the app has no "active input" yet; in flight it shows while a controller
+  is connected.
+- Key response (how far and fast keys move the controls) is not in the mock; it stays as its
+  own card under Keyboard in Settings > Controls.
+- Paused menu subtitles: Aircraft setup says "Rates and camera" (no mixes or assists there),
+  Settings "Controls, graphics, display" (no sound settings yet).
+- Not built yet: moving through the Paused panel with a controller (focus ring, A/B hints).
+
 ## Open items
 - Airplane and helicopter names and specs are placeholders.
 - Recommended-radios and controller-setup links are placeholders.
-- Settings is not designed. Guided calibration is a first pass: combined
+- Guided calibration is a first pass: combined
   controllers and controller-only navigation are not designed. Where the full range
   step belongs is still undecided.
 - Controller setup still needs: a controller-only navigation path, and Copy,

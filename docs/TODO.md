@@ -9,11 +9,12 @@ The user has started both; bring in their work, then build on it.
 - [ ] Aircraft menu redesign (the user's design): the start menu's aircraft choice. The setup
       screen (`ui/AircraftSetup.vue`, opened by "Set up …" under the aircraft cards) should
       find its place in it.
-- [ ] In-game menu (docs/design/README.md, In-game menu): icon quick buttons with toasts, the Paused
-      panel and the selection screens' Back to flight / Resume / New flight are in
-      (`ui/InGameMenu.vue`). Fullscreen's key is U, not the design's F (F lowers the flaps).
-      Left: moving through the Paused panel with a controller (focus ring, A/B hints), and on
-      phones the attitude indicator top right, beside the Training card.
+- [ ] In-game menu and Settings (docs/design/README.md): quick buttons with toasts, the Paused
+      panel (flight mode, Leave flight / Exit lesson with a confirmation), lessons using it,
+      the selection screens' Back to flight / Resume / New flight (`ui/InGameMenu.vue`), and
+      the redesigned Settings are in. Left: moving through the Paused panel with a controller
+      (focus ring, A/B hints); an "active input" for the controller chip; the choices listed
+      in the design README under "Built differently from the mocks".
 - [ ] Airport imagery fetcher (the user's): more aerial imagery around airports. Fit it to
       the ground pipeline (now in f-light-geodata: `pnpm build-place`, cached in
       its `data/cache/build`), check each source's licence and attribution, and use it for the
