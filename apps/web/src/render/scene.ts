@@ -6,7 +6,6 @@ import { Scene } from '@babylonjs/core/scene';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
@@ -29,6 +28,7 @@ import { buildCabin, type Cabin } from './cabin';
 import { moveParts, PROP_DISC, type MovingModel } from './movingParts';
 import { buildHeli, type HeliModel } from './heli';
 import { createTrainingVisuals } from './training';
+import { loadModel as loadAircraftModel, type LoadedModel } from './modelLoad';
 import { debug, debugPilot } from '../platform/debug';
 
 export { VIEWS, nextView, type View } from './cameras';
@@ -289,26 +289,56 @@ export function startRenderer(
   const castsShadow = (mesh: AbstractMesh) =>
     mesh.layerMask !== COCKPIT_LAYER && mesh.name !== PROP_DISC;
 
-  /** Swaps the boxes for the aircraft's 3D model once it has loaded; keeps them if it fails. */
+  /**
+   * The aircraft's 3D model in place of the simple shapes: its low-detail model first if it
+   * can be drawn sooner (the first time a model is loaded), then the model itself once it can
+   * be drawn (shaders compiled), so neither pops in half-built. Models are parsed once and
+   * copied (modelLoad.ts): flown again, one shows at once. If one fails, what was there stays.
+   */
   let loads = 0;
-  async function loadModel(name: string, load: number, boxes: Mesh[]) {
-    let model: AssetContainer;
+  async function loadModel(name: string, load: number, shapes: Mesh[]) {
+    const stale = () => load !== loads;
+    let low: LoadedModel | undefined, shown = false;
+    void loadAircraftModel(scene, `${name}-low`, 'flight', prepareModel).then(async (m) => {
+      if (stale() || shown) return m.dispose();
+      placeModel(m);
+      await m.ready('shapes');
+      if (stale() || shown) return m.dispose();
+      for (const root of m.roots) root.setEnabled(true);
+      removeShapes(shapes);
+      low = m;
+    }).catch((e: unknown) => { if (!scene.isDisposed) console.warn(`model ${name}-low:`, e); });
+    let model: LoadedModel;
     try {
-      model = await LoadAssetContainerAsync(`models/${name}.glb` /* public/, next to index.html */, scene);
+      model = await loadAircraftModel(scene, name, 'flight', prepareModel);
     } catch (e) {
-      console.warn(`model ${name}:`, e);
+      if (!scene.isDisposed) console.warn(`model ${name}:`, e);
       return;
     }
-    if (load !== loads) return model.dispose(); // another aircraft was picked meanwhile
-    model.addAllToScene();
-    // The loader's root node turns glTF's right-handed axes into the scene's.
-    for (const node of model.rootNodes) node.parent = plane;
+    if (stale()) return model.dispose(); // another aircraft was picked meanwhile
+    placeModel(model);
+    await model.ready(low ? 'low' : 'shapes');
+    if (stale()) return model.dispose();
+    shown = true;
     moving = moveParts(scene, plane, [...model.transformNodes, ...model.meshes]);
+    for (const root of model.roots) root.setEnabled(true);
+    low?.dispose();
+    removeShapes(shapes);
+  }
+
+  /** What every copy of a model shares, done once: its materials. */
+  function prepareModel(model: AssetContainer) {
     for (const material of model.materials) {
       // The windows lie a hair off the fuselage: drawn in front of it however far away.
       if (material.name === 'glass') inFront(material);
       material.freeze();
     }
+  }
+
+  /** Puts a copy of a model on the aircraft (still hidden). */
+  function placeModel(model: LoadedModel) {
+    // The loader's root node turns glTF's right-handed axes into the scene's.
+    for (const node of model.roots) node.parent = plane;
     // The windows are dark from outside; from the cockpit the pilot looks out through them.
     // A quad's canopy and camera (outside_*) would block the view of the FPV camera among them.
     // Its camera is modelled level: tilted here to the angle it is set to.
@@ -317,8 +347,14 @@ export function startRenderer(
       if (mesh.material?.name === 'glass' || mesh.name.startsWith('outside_')) mesh.layerMask = EXTERIOR_LAYER;
       if (FPV_CAMERA.includes(mesh.name)) mesh.rotationQuaternion = Quaternion.RotationAxis(Vector3.Right(), -tilt);
     }
+    shadowCasters = undefined;
+  }
+
+  /** Removes the simple shapes (once a model shows instead). */
+  function removeShapes(shapes: Mesh[]) {
     training.clearHighlight();
-    for (const mesh of boxes) {
+    for (const mesh of shapes) {
+      if (mesh.isDisposed()) continue;
       if (!shared.has(mesh.material as StandardMaterial)) mesh.material?.dispose();
       mesh.dispose();
     }
