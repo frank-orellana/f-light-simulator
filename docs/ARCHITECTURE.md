@@ -5,6 +5,7 @@
 | `packages/core` | simulation, game rules (`session.ts`), physics, input maths, profile types, telemetry contract | nothing (no DOM, Vue, Babylon, Cloudflare) |
 | `apps/web/src/platform` | storage, keyboard, device detection, telemetry sender | core |
 | `apps/web/src/render` | Babylon scene, reads state only | core |
+| `apps/web/src/audio` | Web Audio synthesiser, plays core `sound.ts` levels | core |
 | `apps/web/src/i18n` | locales, via simple-i18n-ts | |
 | `apps/web/src/ui` + `App.vue` | Vue components and wiring; shows state, sends input, no game rules | all of the above |
 | `apps/server` | API (Hono on Cloudflare Workers, D1) | core |

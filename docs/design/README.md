@@ -163,7 +163,8 @@ design viewer to run.
 - Key response (how far and fast keys move the controls) is not in the mock; it stays as its
   own card under Keyboard in Settings > Controls.
 - Paused menu subtitles: Aircraft setup says "Rates and camera" (no mixes or assists there),
-  Settings "Controls, graphics, display" (no sound settings yet).
+  Settings "Controls, graphics, sound". Sound has a Volume card in Settings > General (not
+  in the mock).
 - Not built yet: moving through the Paused panel with a controller (focus ring, A/B hints).
 
 ## Open items

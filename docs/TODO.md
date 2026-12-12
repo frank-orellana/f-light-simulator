@@ -96,8 +96,8 @@ Known issues, to deal with later:
 - [ ] Boundary haze wall: check it up close on a phone and on a computer.
 - [ ] SB switch shows nothing in the raw channels over Bluetooth: Bluetooth HID may carry
       only 8 channels. Check over USB.
-- [ ] Stall warning: tune the 0.85 on / 0.80 off thresholds in flight; later a sound and
-      a buffet before the stall.
+- [ ] Stall warning: tune the 0.85 on / 0.80 off thresholds in flight (it now beeps too);
+      later a buffet before the stall.
 
 ## Flight and controls
 - [ ] Component flight model: docs/FLIGHT_MODEL.md, steps 5–6 (1–4 done).
@@ -254,7 +254,11 @@ The plan is TREES.md; steps in its order.
       quality as they arrive.
 - [ ] OSD for airplanes: throttle lever, pedals, yoke, stick or wheel.
 - [ ] OSD for drones: Betaflight-like, with horizon and crosshair.
-- [ ] Sound: engine, wind, crash.
+- [ ] Sound: a first version is in (core `sound.ts` levels, `web/src/audio/sound.ts` synthesises
+      them; volume in Settings > General): motor tone from its propeller or rotor, wind from
+      airspeed, a crash thud, the stall beep. Next: listen and tune on real devices; a piston
+      engine's own sound (now the same tone as a motor); recorded samples per aircraft type;
+      ground roll, gear and flaps; helicopter blade slap; sounds in menus.
 - [ ] Multiple monitors, for professional simulator setups (in the desktop app if the browser
       can't).
 - [ ] VR headsets (e.g. Quest 3), like Assetto Corsa's OpenVR support; WebXR in the browser.
