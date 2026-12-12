@@ -11,9 +11,8 @@ import {
 } from '@f-light/core/profile';
 import {
   FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, GRAPHICS_PRESETS, OSD_ITEMS, PLACED_OSD_ITEMS, RENDER_SCALES, SCENERY_DETAILS,
-  SEASONS, SHADOW_DETAILS, UNITS, VIDEO_QUALITIES, osdOpacity, presetOf, withPreset, type FlightDataField, type FovView, type GraphicsPreset,
-  type GraphicsSettings, type OsdItem, type OsdSettings, type PlacedOsdItem, type RenderScale, type SceneryDetail, type Season, type ShadowDetail, type Units,
-  type VideoQuality,
+  SEASONS, SHADOW_DETAILS, UNITS, VIDEO_QUALITIES, osdOpacity, presetOf, withPreset, type FlightDataField, type FovView,
+  type GraphicsSettings, type OsdItem, type OsdSettings, type PlacedOsdItem, type RenderScale,
 } from '@f-light/core/settings';
 import { languages, signedDegrees, t } from '../i18n';
 import { keyLabel } from './keyHints';
@@ -22,6 +21,13 @@ import { downloadController } from './controllerFile';
 
 export type SettingsTab = 'general' | 'controls' | 'graphics' | 'osd';
 const TABS: SettingsTab[] = ['general', 'controls', 'graphics', 'osd'];
+const TAB_ICONS: Record<SettingsTab, string> = {
+  general: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6',
+  controls: 'M7 8h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.2 2l-1.3-1.5h-5L8.2 15A3 3 0 0 1 3 13v-1a4 4 0 0 1 4-4zM8 10.5v3M6.5 12h3M16 11.5h.01M18 13.5h.01',
+  graphics: 'M3 5h18v11H3zM8 20h8M12 16v4',
+  osd: 'M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M9 12h6',
+};
+const TOUCH_MODES: TouchMode[] = ['on', 'off'];
 
 const props = defineProps<{
   profile: Profile;
@@ -64,7 +70,6 @@ const setFov = (view: FovView, degrees: number) =>
 const scaleLabel = (s: RenderScale) => (s === 'auto' ? t.auto : t.graphics.percent(s * 100));
 
 const setOsd = (patch: Partial<OsdSettings>) => emit('osd', { ...props.profile.osd, ...patch });
-const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 /** Background opacity: the one for all resets each element's own; an element's sets just it. */
 const percentOf = (e: Event) => Number((e.target as HTMLInputElement).value) / 100;
 const setOpacity = (e: Event) => setOsd({ opacity: percentOf(e), itemOpacity: {} });
@@ -130,329 +135,399 @@ async function importFile(e: Event) {
 </script>
 
 <template>
-  <div class="settings" role="dialog" aria-modal="true" :aria-label="t.settings">
-    <div class="sheet">
-      <header>
-        <h1>{{ t.settings }}</h1>
-        <button class="close" :aria-label="t.close" @click="emit('close')">✕</button>
-      </header>
+  <div class="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <header class="hd">
+      <h1 id="settings-title">{{ t.settings }}</h1>
+      <button class="done" @click="emit('close')">{{ t.done }}</button>
+    </header>
 
-      <div class="tabs" role="tablist">
-        <button
-          v-for="id in TABS" :key="id" role="tab" :aria-selected="id === tab" @click="tab = id"
-        >{{ t.settingsTabs[id] }}</button>
-      </div>
+    <div class="body">
+      <nav class="tabs" role="tablist" :aria-label="t.settings">
+        <button v-for="id in TABS" :key="id" role="tab" :aria-selected="id === tab" @click="tab = id">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="TAB_ICONS[id]" /></svg>
+          <span class="long">{{ t.settingsTabs[id] }}</span><span class="short">{{ t.settingsTabsShort[id] }}</span>
+        </button>
+      </nav>
 
-      <section v-if="tab === 'general'" role="tabpanel">
-        <label>{{ t.language }}
-          <select :value="profile.language ?? ''" @change="emit('language', value($event) || null)">
-            <option value="">{{ t.auto }}</option>
-            <option v-for="(name, code) in languages" :key="code" :value="code">{{ name }}</option>
-          </select>
-        </label>
-        <label class="check">
-          <input
-            type="checkbox" :checked="profile.telemetry"
-            @change="emit('telemetry', ($event.target as HTMLInputElement).checked)"
-          >
-          {{ t.shareUsage }}
-        </label>
-        <p class="note">{{ t.shareUsageNote }}</p>
-        <label class="check">
-          <input
-            type="checkbox" :checked="profile.restartInPlace"
-            @change="emit('restartInPlace', ($event.target as HTMLInputElement).checked)"
-          >
-          {{ t.restartInPlace }}
-        </label>
-        <p class="note">{{ t.restartInPlaceNote }}</p>
-        <label class="check">
-          <input
-            type="checkbox" :checked="profile.showWelcome"
-            @change="emit('showWelcome', ($event.target as HTMLInputElement).checked)"
-          >
-          {{ t.showWelcome }}
-        </label>
-        <p class="note">{{ t.aircraftDisclaimer }}</p>
-      </section>
-
-      <section v-else-if="tab === 'controls'" role="tabpanel">
-        <h2>{{ t.pilot }}</h2>
-        <label>{{ t.stickMode }}
-          <select :value="profile.stickMode" @change="emit('stickMode', Number(value($event)) as StickMode)">
-            <option v-for="m in STICK_MODES" :key="m" :value="m">{{ t.stickModes[m] }}</option>
-          </select>
-        </label>
-        <p class="note">{{ t.stickModeNote }}</p>
-
-        <h2>{{ t.controller }}</h2>
-        <template v-if="devices.length > 1">
-          <label>{{ t.controllerPick }}
-            <select :value="deviceIndex" @change="emit('selectController', Number(value($event)))">
-              <option v-for="d in devices" :key="d.index" :value="d.index">{{ d.ready ? d.name : t.controllerNotSetUp(d.name) }}</option>
-            </select>
-          </label>
-          <p class="note">{{ t.controllersTogether }}</p>
-        </template>
-        <div v-if="deviceId">{{ deviceName }}<div class="note">{{ deviceId }}</div></div>
-        <div v-else>{{ t.noController }}</div>
-        <p v-if="deviceId" class="note">{{ t.controllerNotListed }}</p>
-        <button class="action" @click="emit('calibrate')">{{ t.controllerConfig }}</button>
-
-        <h2>{{ t.savedControllers }}</h2>
-        <p class="note">{{ t.savedControllersNote }}</p>
-        <p v-if="!saved.length" class="note">{{ t.noSavedControllers }}</p>
-        <div v-for="{ key, c, title, detail } in saved" :key="key" class="saved">
-          <div class="saved-row">
-            <span>
-              {{ title }}
-              <span class="note">
-                {{ detail }}{{ key === deviceKey ? ` · ${t.connectedNow}` : '' }}{{
-                  c.mapping ? '' : ` · ${t.uncalibrated}` }}
-              </span>
-            </span>
-            <span class="saved-actions">
-              <button
-                v-if="key !== deviceKey" :disabled="!deviceKey || !c.mapping"
-                @click="emit('useController', cloned(c))"
-              >{{ t.useForThis }}</button>
-              <button @click="exportController(key, c, title)">{{ t.exportController }}</button>
-              <button @click="remove(key, title)">{{ t.deleteController }}</button>
-            </span>
-          </div>
-        </div>
-        <button class="action" @click="importInput?.click()">{{ t.importController }}</button>
-        <input ref="importInput" type="file" accept=".json,application/json" :aria-label="t.importController" hidden @change="importFile">
-        <p v-if="importMessage" class="note" role="status">{{ importMessage }}</p>
-
-        <h2>{{ t.onScreenSticks }}</h2>
-        <select :value="profile.touch" :aria-label="t.onScreenSticks" @change="emit('touch', value($event) as TouchMode)">
-          <option value="on">{{ t.on }}</option>
-          <option value="off">{{ t.off }}</option>
-        </select>
-        <p class="note">{{ t.onScreenSticksNote }}</p>
-
-        <template v-if="showKeyboard">
-          <h2>{{ t.keyboard }}</h2>
-          <p class="note">{{ t.keyboardNote }}</p>
-          <div class="keys">
-            <div v-for="action in KEY_ACTIONS" :key="action">
-              <span>{{ t.keyActions[action] }}</span>
-              <button :aria-pressed="binding === action" @click="binding = binding === action ? null : action">
-                {{ binding === action ? t.pressKey : keyLabel(profile.keys[action]) }}
-              </button>
+      <main class="main" role="tabpanel">
+        <div v-if="tab === 'general'" class="cols">
+          <section class="card">
+            <h2>{{ t.settingsSections.start }}</h2>
+            <div class="row">
+              <div class="rl"><b>{{ t.language }}</b></div>
+              <select class="ctl" :value="profile.language ?? ''" :aria-label="t.language" @change="emit('language', value($event) || null)">
+                <option value="">{{ t.auto }}</option>
+                <option v-for="(name, code) in languages" :key="code" :value="code">{{ name }}</option>
+              </select>
             </div>
-          </div>
-          <button class="action" @click="binding = null; emit('keys', defaultKeys())">{{ t.defaultKeys }}</button>
+            <div class="row">
+              <div class="rl"><b>{{ t.showWelcome }}</b></div>
+              <button class="sw" role="switch" :aria-checked="profile.showWelcome" :aria-label="t.showWelcome" @click="emit('showWelcome', !profile.showWelcome)"><i /></button>
+            </div>
+          </section>
+          <section class="card">
+            <h2>{{ t.settingsSections.privacy }}</h2>
+            <div class="row">
+              <div class="rl"><b>{{ t.shareUsage }}</b><span class="hp">{{ t.shareUsageNote }}</span></div>
+              <button class="sw" role="switch" :aria-checked="profile.telemetry" :aria-label="t.shareUsage" @click="emit('telemetry', !profile.telemetry)"><i /></button>
+            </div>
+          </section>
+          <section class="card">
+            <h2>{{ t.settingsSections.flying }}</h2>
+            <div class="row">
+              <div class="rl"><b>{{ t.restartInPlace }}</b><span class="hp">{{ t.restartInPlaceNote }}</span></div>
+              <button class="sw" role="switch" :aria-checked="profile.restartInPlace" :aria-label="t.restartInPlace" @click="emit('restartInPlace', !profile.restartInPlace)"><i /></button>
+            </div>
+            <p class="note">{{ t.aircraftDisclaimer }}</p>
+          </section>
+        </div>
 
-          <h2>{{ t.keyRates }}</h2>
-          <label v-for="rate in STICK_RATES" :key="rate" class="slider">
-            <span>{{ t.keyRateNames[rate] }}</span>
-            <input
-              type="range" :min="KEY_STICK_RATES.min * 100" :max="KEY_STICK_RATES.max * 100" step="5"
-              :value="Math.round(profile.keyRates[rate] * 100)" @input="setKeyRate(rate, $event)"
-            >
-            <output>{{ t.graphics.percent(Math.round(profile.keyRates[rate] * 100)) }}</output>
-          </label>
-          <label class="slider">
-            <span>{{ t.keyRateNames.throttle }}</span>
-            <input
-              type="range" :min="KEY_THROTTLE_RATES.min" :max="KEY_THROTTLE_RATES.max" step="0.25"
-              :value="profile.keyRates.throttle" @input="setKeyRate('throttle', $event)"
-            >
-            <output>{{ t.keyThrottleTime((1 / profile.keyRates.throttle).toFixed(1)) }}</output>
-          </label>
-          <p class="note">{{ t.keyRatesNote }}</p>
-          <button class="action" @click="emit('keyRates', defaultKeyRates())">{{ t.defaultKeyRates }}</button>
-        </template>
-      </section>
+        <div v-else-if="tab === 'controls'" class="cols">
+          <section class="card">
+            <h2>{{ t.pilot }}</h2>
+            <div class="row">
+              <div class="rl"><b>{{ t.stickMode }}</b><span class="hp">{{ t.stickModeNote }} {{ t.stickModes[profile.stickMode] }}</span></div>
+              <div class="seg ctl wide" role="group" :aria-label="t.stickMode">
+                <button v-for="m in STICK_MODES" :key="m" :aria-pressed="m === profile.stickMode" @click="emit('stickMode', m)">{{ t.stickModeShort(m) }}</button>
+              </div>
+            </div>
+          </section>
+          <section class="card">
+            <h2>{{ t.controller }}</h2>
+            <div v-if="devices.length > 1" class="row">
+              <div class="rl"><b>{{ t.controllerPick }}</b><span class="hp">{{ t.controllersTogether }}</span></div>
+              <select class="ctl" :value="deviceIndex" :aria-label="t.controllerPick" @change="emit('selectController', Number(value($event)))">
+                <option v-for="d in devices" :key="d.index" :value="d.index">{{ d.ready ? d.name : t.controllerNotSetUp(d.name) }}</option>
+              </select>
+            </div>
+            <div class="row text">
+              <b>{{ deviceId ? deviceName : t.noController }}</b>
+              <span v-if="deviceId" class="hp">{{ deviceId }}</span>
+            </div>
+            <div class="row">
+              <div class="rl"><span v-if="deviceId" class="hp">{{ t.controllerNotListed }}</span></div>
+              <button class="ctl" @click="emit('calibrate')">{{ t.controllerConfig }}</button>
+            </div>
+          </section>
+          <section class="card">
+            <h2>{{ t.savedControllers }}</h2>
+            <p class="sd">{{ t.savedControllersNote }}</p>
+            <p v-if="!saved.length" class="note">{{ t.noSavedControllers }}</p>
+            <div v-for="{ key, c, title, detail } in saved" :key="key" class="item">
+              <div class="rl">
+                <b>{{ title }}</b>
+                <span class="hp">{{ detail }}{{ key === deviceKey ? ` · ${t.connectedNow}` : '' }}{{ c.mapping ? '' : ` · ${t.uncalibrated}` }}</span>
+              </div>
+              <div class="btns">
+                <button v-if="key !== deviceKey" :disabled="!deviceKey || !c.mapping" @click="emit('useController', cloned(c))">{{ t.useForThis }}</button>
+                <button @click="exportController(key, c, title)">{{ t.exportController }}</button>
+                <button class="danger" @click="remove(key, title)">{{ t.deleteController }}</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="rl"><b>{{ t.settingsSections.controllerFiles }}</b><span class="hp">{{ t.controllerFilesNote }}</span></div>
+              <button class="ctl" @click="importInput?.click()">{{ t.importController }}</button>
+            </div>
+            <input ref="importInput" type="file" accept=".json,application/json" :aria-label="t.importController" hidden @change="importFile">
+            <p v-if="importMessage" class="note" role="status">{{ importMessage }}</p>
+          </section>
+          <section class="card">
+            <h2>{{ t.onScreenSticks }}</h2>
+            <div class="row">
+              <div class="rl"><b>{{ t.onScreenSticks }}</b><span class="hp">{{ t.onScreenSticksNote }}</span></div>
+              <div class="seg ctl" role="group" :aria-label="t.onScreenSticks">
+                <button v-for="m in TOUCH_MODES" :key="m" :aria-pressed="m === profile.touch" @click="emit('touch', m)">{{ t[m] }}</button>
+              </div>
+            </div>
+          </section>
+          <template v-if="showKeyboard">
+            <section class="card">
+              <h2>{{ t.keyboard }}</h2>
+              <p class="sd">{{ t.keyboardNote }}</p>
+              <div class="keys">
+                <div v-for="action in KEY_ACTIONS" :key="action" class="key">
+                  <span>{{ t.keyActions[action] }}</span>
+                  <button :aria-pressed="binding === action" @click="binding = binding === action ? null : action">
+                    {{ binding === action ? t.pressKey : keyLabel(profile.keys[action]) }}
+                  </button>
+                </div>
+                <!-- Escape always opens the menu: it cannot be changed. -->
+                <div class="key"><span>{{ t.inGame.menu }}</span><kbd>{{ keyLabel('Escape') }}</kbd></div>
+              </div>
+              <div class="row"><span /><button class="ctl" @click="binding = null; emit('keys', defaultKeys())">{{ t.defaultKeys }}</button></div>
+            </section>
+            <section class="card">
+              <h2>{{ t.keyRates }}</h2>
+              <p class="sd">{{ t.keyRatesNote }}</p>
+              <div v-for="rate in STICK_RATES" :key="rate" class="row">
+                <div class="rl sl"><b>{{ t.keyRateNames[rate] }}</b></div>
+                <div class="rng ctl wide">
+                  <input
+                    type="range" :min="KEY_STICK_RATES.min * 100" :max="KEY_STICK_RATES.max * 100" step="5"
+                    :value="Math.round(profile.keyRates[rate] * 100)" :aria-label="t.keyRateNames[rate]" @input="setKeyRate(rate, $event)"
+                  >
+                  <output>{{ t.graphics.percent(Math.round(profile.keyRates[rate] * 100)) }}</output>
+                </div>
+              </div>
+              <div class="row">
+                <div class="rl sl"><b>{{ t.keyRateNames.throttle }}</b></div>
+                <div class="rng ctl wide">
+                  <input
+                    type="range" :min="KEY_THROTTLE_RATES.min" :max="KEY_THROTTLE_RATES.max" step="0.25"
+                    :value="profile.keyRates.throttle" :aria-label="t.keyRateNames.throttle" @input="setKeyRate('throttle', $event)"
+                  >
+                  <output>{{ t.keyThrottleTime((1 / profile.keyRates.throttle).toFixed(1)) }}</output>
+                </div>
+              </div>
+              <div class="row"><span /><button class="ctl" @click="emit('keyRates', defaultKeyRates())">{{ t.defaultKeyRates }}</button></div>
+            </section>
+          </template>
+        </div>
 
-      <section v-else-if="tab === 'graphics'" role="tabpanel">
-        <h2>{{ t.graphics.quality }}</h2>
-        <select
-          :value="presetOf(profile.graphics)" :aria-label="t.graphics.quality"
-          @change="emit('graphics', withPreset(profile.graphics, value($event) as GraphicsPreset, false))"
-        >
-          <option v-for="p in GRAPHICS_PRESETS" :key="p" :value="p">{{ t.graphics.presets[p] }}</option>
-          <option v-if="presetOf(profile.graphics) === 'custom'" value="custom" disabled>{{ t.graphics.presets.custom }}</option>
-        </select>
-        <p class="note">{{ profile.graphics.autoPreset ? t.graphics.qualityAuto : t.graphics.qualityNote }}</p>
+        <div v-else-if="tab === 'graphics'" class="cols">
+          <section class="card">
+            <h2>{{ t.graphics.quality }}</h2>
+            <div class="row">
+              <div class="rl"><b>{{ t.graphics.quality }}</b><span class="hp">{{ profile.graphics.autoPreset ? t.graphics.qualityAuto : t.graphics.qualityNote }}</span></div>
+              <div class="seg ctl wide" role="group" :aria-label="t.graphics.quality">
+                <button v-for="p in GRAPHICS_PRESETS" :key="p" :aria-pressed="presetOf(profile.graphics) === p" @click="emit('graphics', withPreset(profile.graphics, p, false))">{{ t.graphics.presets[p] }}</button>
+                <button v-if="presetOf(profile.graphics) === 'custom'" aria-pressed="true" disabled>{{ t.graphics.presets.custom }}</button>
+              </div>
+            </div>
+          </section>
+          <section class="card">
+            <h2>{{ t.settingsSections.performance }}</h2>
+            <div class="row">
+              <div class="rl"><b>{{ t.graphics.resolution }}</b><span class="hp">{{ t.graphics.resolutionNote }}</span></div>
+              <div class="seg ctl wide" role="group" :aria-label="t.graphics.resolution">
+                <button v-for="s in RENDER_SCALES" :key="s" :aria-pressed="profile.graphics.renderScale === s" @click="setGraphics({ renderScale: s })">{{ scaleLabel(s) }}</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="rl"><b>{{ t.graphics.fpsLimit }}</b><span class="hp">{{ t.graphics.fpsNote }}</span></div>
+              <div class="seg ctl wide" role="group" :aria-label="t.graphics.fpsLimit">
+                <button v-for="f in FPS_LIMITS" :key="f" :aria-pressed="profile.graphics.fpsLimit === f" @click="setGraphics({ fpsLimit: f })">{{ f ? t.graphics.fps(f) : t.graphics.noLimit }}</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="rl"><b>{{ t.graphics.antialias }}</b><span class="hp">{{ t.graphics.antialiasNote }}</span></div>
+              <button class="sw" role="switch" :aria-checked="profile.graphics.antialias" :aria-label="t.graphics.antialias" @click="setGraphics({ antialias: !profile.graphics.antialias })"><i /></button>
+            </div>
+          </section>
+          <section class="card">
+            <h2>{{ t.settingsSections.scene }}</h2>
+            <div class="row">
+              <div class="rl"><b>{{ t.graphics.radioVideo }}</b><span class="hp">{{ t.graphics.radioVideoNote }}</span></div>
+              <div class="seg ctl wide" role="group" :aria-label="t.graphics.radioVideo">
+                <button v-for="v in VIDEO_QUALITIES" :key="v" :aria-pressed="profile.graphics.radioVideo === v" @click="setGraphics({ radioVideo: v })">{{ t.graphics.presets[v] }}</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="rl"><b>{{ t.graphics.scenery }}</b><span class="hp">{{ t.graphics.sceneryNote }}</span></div>
+              <div class="seg ctl wide" role="group" :aria-label="t.graphics.scenery">
+                <button v-for="v in SCENERY_DETAILS" :key="v" :aria-pressed="profile.graphics.scenery === v" @click="setGraphics({ scenery: v })">{{ t.graphics.presets[v] }}</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="rl"><b>{{ t.graphics.shadows }}</b><span class="hp">{{ t.graphics.shadowsNote }}</span></div>
+              <div class="seg ctl wide" role="group" :aria-label="t.graphics.shadows">
+                <button v-for="v in SHADOW_DETAILS" :key="v" :aria-pressed="profile.graphics.shadows === v" @click="setGraphics({ shadows: v })">{{ t.graphics.shadowLevels[v] }}</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="rl"><b>{{ t.graphics.season }}</b></div>
+              <div class="seg ctl wide" role="group" :aria-label="t.graphics.season">
+                <button v-for="v in SEASONS" :key="v" :aria-pressed="profile.graphics.season === v" @click="setGraphics({ season: v })">{{ t.graphics.seasons[v] }}</button>
+              </div>
+            </div>
+          </section>
+          <section class="card">
+            <h2>{{ t.graphics.fov }}</h2>
+            <div v-for="v in FOV_VIEWS" :key="v" class="row">
+              <div class="rl sl"><b>{{ t.views[v] }}</b></div>
+              <div class="rng ctl wide">
+                <input
+                  type="range" :min="-FOV_RANGE" :max="FOV_RANGE" step="1" :value="profile.graphics.fov[v]" :aria-label="t.views[v]"
+                  @input="setFov(v, Number(($event.target as HTMLInputElement).value))"
+                >
+                <output>{{ signedDegrees(profile.graphics.fov[v]) }}</output>
+              </div>
+            </div>
+            <p class="note">{{ t.graphics.fovNote }}</p>
+          </section>
+        </div>
 
-        <h2>{{ t.graphics.resolution }}</h2>
-        <select
-          :value="String(profile.graphics.renderScale)" :aria-label="t.graphics.resolution"
-          @change="setGraphics({ renderScale: RENDER_SCALES.find((s) => String(s) === value($event))! })"
-        >
-          <option v-for="s in RENDER_SCALES" :key="s" :value="String(s)">{{ scaleLabel(s) }}</option>
-        </select>
-        <p class="note">{{ t.graphics.resolutionNote }}</p>
-
-        <h2>{{ t.graphics.fpsLimit }}</h2>
-        <select
-          :value="profile.graphics.fpsLimit" :aria-label="t.graphics.fpsLimit"
-          @change="setGraphics({ fpsLimit: Number(value($event)) as GraphicsSettings['fpsLimit'] })"
-        >
-          <option v-for="f in FPS_LIMITS" :key="f" :value="f">{{ f ? t.graphics.fps(f) : t.graphics.noLimit }}</option>
-        </select>
-        <p class="note">{{ t.graphics.fpsNote }}</p>
-
-        <label class="check">
-          <input
-            type="checkbox" :checked="profile.graphics.antialias"
-            @change="setGraphics({ antialias: ($event.target as HTMLInputElement).checked })"
-          >
-          {{ t.graphics.antialias }}
-        </label>
-        <p class="note">{{ t.graphics.antialiasNote }}</p>
-
-        <h2>{{ t.graphics.radioVideo }}</h2>
-        <select
-          :value="profile.graphics.radioVideo" :aria-label="t.graphics.radioVideo"
-          @change="setGraphics({ radioVideo: value($event) as VideoQuality })"
-        >
-          <option v-for="v in VIDEO_QUALITIES" :key="v" :value="v">{{ t.graphics.presets[v] }}</option>
-        </select>
-        <p class="note">{{ t.graphics.radioVideoNote }}</p>
-
-        <h2>{{ t.graphics.scenery }}</h2>
-        <select
-          :value="profile.graphics.scenery" :aria-label="t.graphics.scenery"
-          @change="setGraphics({ scenery: value($event) as SceneryDetail })"
-        >
-          <option v-for="v in SCENERY_DETAILS" :key="v" :value="v">{{ t.graphics.presets[v] }}</option>
-        </select>
-        <p class="note">{{ t.graphics.sceneryNote }}</p>
-
-        <h2>{{ t.graphics.shadows }}</h2>
-        <select
-          :value="profile.graphics.shadows" :aria-label="t.graphics.shadows"
-          @change="setGraphics({ shadows: value($event) as ShadowDetail })"
-        >
-          <option v-for="v in SHADOW_DETAILS" :key="v" :value="v">{{ t.graphics.shadowLevels[v] }}</option>
-        </select>
-        <p class="note">{{ t.graphics.shadowsNote }}</p>
-
-        <h2>{{ t.graphics.season }}</h2>
-        <select
-          :value="profile.graphics.season" :aria-label="t.graphics.season"
-          @change="setGraphics({ season: value($event) as Season })"
-        >
-          <option v-for="v in SEASONS" :key="v" :value="v">{{ t.graphics.seasons[v] }}</option>
-        </select>
-
-        <h2>{{ t.graphics.fov }}</h2>
-        <label v-for="v in FOV_VIEWS" :key="v" class="slider">
-          <span>{{ t.views[v] }}</span>
-          <input
-            type="range" :min="-FOV_RANGE" :max="FOV_RANGE" step="1" :value="profile.graphics.fov[v]"
-            @input="setFov(v, Number(($event.target as HTMLInputElement).value))"
-          >
-          <output>{{ signedDegrees(profile.graphics.fov[v]) }}</output>
-        </label>
-        <p class="note">{{ t.graphics.fovNote }}</p>
-      </section>
-
-      <section v-else role="tabpanel">
-        <h2>{{ t.osd.elements }}</h2>
-        <template v-for="item in OSD_ITEMS" :key="item">
-          <label class="check">
-            <input type="checkbox" :checked="profile.osd.show[item]" @change="showItem(item, checked($event))">
-            {{ t.osd.items[item] }}
-          </label>
-          <p v-if="item === 'radioScreen'" class="note sub">{{ t.osd.radioScreenNote }}</p>
-          <p v-if="item === 'homeArrow'" class="note sub">{{ t.osd.homeArrowNote }}</p>
-          <div v-if="item === 'flightData' && profile.osd.show.flightData" class="sub">
-            <label v-for="f in FLIGHT_DATA_FIELDS" :key="f" class="check">
-              <input type="checkbox" :checked="profile.osd.flightData[f]" @change="showField(f, checked($event))">
-              {{ t.osd.fields[f] }}
-            </label>
-          </div>
-        </template>
-
-        <h2>{{ t.osd.background }}</h2>
-        <label class="slider">
-          <span>{{ t.osd.allElements }}</span>
-          <input type="range" min="0" max="100" step="5" :value="Math.round(profile.osd.opacity * 100)" @input="setOpacity">
-          <output>{{ t.graphics.percent(Math.round(profile.osd.opacity * 100)) }}</output>
-        </label>
-        <template v-for="item in PLACED_OSD_ITEMS" :key="item">
-          <label v-if="profile.osd.show[item]" class="slider">
-            <span>{{ t.osd.items[item] }}</span>
-            <input
-              type="range" min="0" max="100" step="5" :value="Math.round(osdOpacity(profile.osd, item) * 100)"
-              @input="setItemOpacity(item, $event)"
-            >
-            <output>{{ t.graphics.percent(Math.round(osdOpacity(profile.osd, item) * 100)) }}</output>
-          </label>
-        </template>
-
-        <h2>{{ t.osd.units }}</h2>
-        <select
-          :value="profile.osd.units" :aria-label="t.osd.units"
-          @change="setOsd({ units: value($event) as Units })"
-        >
-          <option v-for="u in UNITS" :key="u" :value="u">{{ t.osd.unitNames[u] }}</option>
-        </select>
-
-        <h2>{{ t.osd.layout }}</h2>
-        <p class="note">{{ t.osd.layoutNote }}</p>
-        <button class="action" @click="emit('editLayout')">{{ t.osd.editLayout }}</button>
-      </section>
+        <div v-else class="cols">
+          <section class="card">
+            <h2>{{ t.osd.elements }}</h2>
+            <template v-for="item in OSD_ITEMS" :key="item">
+              <div class="row">
+                <div class="rl">
+                  <b>{{ t.osd.items[item] }}</b>
+                  <span v-if="item === 'radioScreen'" class="hp">{{ t.osd.radioScreenNote }}</span>
+                  <span v-if="item === 'homeArrow'" class="hp">{{ t.osd.homeArrowNote }}</span>
+                </div>
+                <button class="sw" role="switch" :aria-checked="profile.osd.show[item]" :aria-label="t.osd.items[item]" @click="showItem(item, !profile.osd.show[item])"><i /></button>
+              </div>
+              <div v-if="item === 'flightData'" class="row chips" :class="{ off: !profile.osd.show.flightData }">
+                <button
+                  v-for="f in FLIGHT_DATA_FIELDS" :key="f" role="checkbox" :aria-checked="profile.osd.flightData[f]"
+                  :disabled="!profile.osd.show.flightData" @click="showField(f, !profile.osd.flightData[f])"
+                >{{ profile.osd.flightData[f] ? '✓ ' : '' }}{{ t.osd.fields[f] }}</button>
+              </div>
+            </template>
+          </section>
+          <section class="card">
+            <h2>{{ t.osd.background }}</h2>
+            <p class="sd">{{ t.osd.backgroundNote }}</p>
+            <div class="row">
+              <div class="rl sl"><b>{{ t.osd.allElements }}</b></div>
+              <div class="rng ctl wide">
+                <input type="range" min="0" max="100" step="5" :value="Math.round(profile.osd.opacity * 100)" :aria-label="t.osd.allElements" @input="setOpacity">
+                <output>{{ t.graphics.percent(Math.round(profile.osd.opacity * 100)) }}</output>
+              </div>
+            </div>
+            <template v-for="item in PLACED_OSD_ITEMS" :key="item">
+              <div v-if="profile.osd.show[item]" class="row">
+                <div class="rl sl"><b>{{ t.osd.items[item] }}</b></div>
+                <div class="rng ctl wide">
+                  <input
+                    type="range" min="0" max="100" step="5" :value="Math.round(osdOpacity(profile.osd, item) * 100)"
+                    :aria-label="t.osd.items[item]" @input="setItemOpacity(item, $event)"
+                  >
+                  <output>{{ t.graphics.percent(Math.round(osdOpacity(profile.osd, item) * 100)) }}</output>
+                </div>
+              </div>
+            </template>
+          </section>
+          <section class="card">
+            <h2>{{ t.osd.units }}</h2>
+            <div class="row">
+              <div class="seg wide" role="group" :aria-label="t.osd.units">
+                <button v-for="u in UNITS" :key="u" :aria-pressed="profile.osd.units === u" @click="setOsd({ units: u })">{{ t.osd.unitNames[u] }}</button>
+              </div>
+            </div>
+          </section>
+          <section class="card">
+            <h2>{{ t.osd.layout }}</h2>
+            <div class="row">
+              <div class="rl"><b>{{ t.osd.editLayout }}</b><span class="hp">{{ t.osd.layoutNote }}</span></div>
+              <button class="ctl" @click="emit('editLayout')">{{ t.osd.editLayout }}</button>
+            </div>
+          </section>
+        </div>
+      </main>
     </div>
   </div>
 </template>
 
 <style scoped>
+/* docs/design/source/Settings.dc.html */
 .settings {
-  position: fixed; inset: 0; z-index: 8; display: flex; overflow: auto;
-  /* Centred by auto margins: unlike place-items: center, a sheet taller than the screen
-     still scrolls to its top (landscape phones). */
-  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
-  background: #0b1a2ecc;
+  position: fixed; inset: 0; z-index: 8; container: st / size; display: flex; flex-direction: column; overflow: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: #0d141c; color: #eef3f7; font: 15px/1.4 Barlow, system-ui, sans-serif;
 }
-.sheet {
-  margin: auto; width: min(560px, 100%); min-height: min(420px, 100%); color: #fff;
-  font: 14px/1.5 system-ui, sans-serif; padding: 18px 20px; border-radius: 14px;
-  background: #141a22f2; box-shadow: 0 12px 40px #000a; box-sizing: border-box;
+button, select {
+  font: inherit; color: inherit; cursor: pointer; border: 1px solid #2c3d4e; background: #17222e;
+  border-radius: 10px; min-height: 44px; min-width: 0; padding: 0 14px;
 }
-header { display: flex; align-items: center; justify-content: space-between; }
-h1 { margin: 0; font-size: 22px; }
-h2 { margin: 16px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #9ab; }
-button, select { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: 0.45; }
-select { max-width: 100%; min-height: 32px; margin-left: 6px; border-radius: 6px; border: 1px solid #fff3; background: #1d2530; }
-h2 + select { margin-left: 0; }
-.close { width: 40px; height: 40px; border-radius: 8px; border: 0; background: #ffffff14; font-size: 18px; }
-.tabs { display: flex; gap: 6px; margin: 14px 0 6px; overflow-x: auto; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
+select { font-weight: 600; min-width: 150px; max-width: 100%; }
+.hd { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 16px; box-sizing: border-box; border-bottom: 1px solid #223140; }
+.hd h1 { flex: 1; margin: 0; font: 700 28px 'Barlow Condensed', Barlow, sans-serif; }
+.done { padding: 0 26px; background: #ff8a3d; border-color: #ff8a3d; color: #1a0d02; font-weight: 700; }
+.body { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px minmax(0, 1fr); }
+.tabs { display: flex; flex-direction: column; gap: 6px; padding: 14px 12px; border-right: 1px solid #223140; overflow: auto; }
 .tabs button {
-  flex: 1 0 auto; min-height: 38px; padding: 0 12px; border-radius: 8px;
-  border: 1px solid #fff3; background: #ffffff0d; white-space: nowrap;
+  display: flex; align-items: center; gap: 12px; min-height: 48px; text-align: left; font-weight: 600;
+  border-color: transparent; background: transparent;
 }
-.tabs [aria-selected='true'] { border-color: #6cf; background: #6cf2; box-shadow: inset 0 0 0 1px #6cf; }
-section { padding-top: 6px; }
-label { display: block; margin: 10px 0; }
-label.check { display: flex; gap: 8px; align-items: center; }
-.note { color: #aab; font-size: 12px; line-height: 1.4; margin: 4px 0; overflow-wrap: anywhere; }
-.sub { margin: -4px 0 6px 26px; display: flex; flex-wrap: wrap; gap: 0 16px; }
-.sub label { margin: 4px 0; }
-.slider { display: grid; grid-template-columns: 80px 1fr 48px; gap: 10px; align-items: center; margin: 6px 0; }
-.slider output { text-align: right; font-variant-numeric: tabular-nums; }
-.keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 20px; margin-top: 8px; }
-.keys div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.keys button {
-  min-width: 48px; min-height: 30px; padding: 0 10px; border-radius: 6px;
-  border: 1px solid #fff3; background: #ffffff14; font-weight: 600;
+.tabs [aria-selected='true'] { background: #1b2c3d; border-color: #ff8a3d; }
+.tabs svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tabs .short { display: none; }
+.main { min-height: 0; overflow: auto; padding: 16px; box-sizing: border-box; }
+.cols { columns: 2; column-gap: 16px; max-width: 1200px; margin-inline: auto; }
+.card { break-inside: avoid; margin: 0 0 16px; padding: 6px 16px 8px; border-radius: 14px; border: 1px solid #223140; background: #111b25; }
+.card h2 { margin: 10px 0 2px; font: 700 19px 'Barlow Condensed', Barlow, sans-serif; letter-spacing: 0.04em; text-transform: uppercase; color: #6fd0ff; }
+.sd { margin: 0 0 4px; font-size: 13px; line-height: 1.35; color: #a9bac9; }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 0; border-top: 1px solid #1d2b39; }
+.card h2 + .row, .sd + .row { border-top: none; }
+.row.text { display: block; }
+.row.text b { display: block; font-weight: 600; }
+.rl { flex: 1 1 220px; min-width: 0; }
+.rl b { display: block; font-weight: 600; }
+.rl.sl { flex: 0 1 130px; }
+.hp { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; color: #a9bac9; overflow-wrap: anywhere; }
+.ctl { flex: 0 0 auto; max-width: 100%; }
+.wide { flex: 1 1 260px; }
+.seg { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.seg button { min-height: 40px; padding: 0 14px; font-weight: 600; }
+.seg [aria-pressed='true'], .chips [aria-checked='true'] { background: #eef3f7; border-color: #eef3f7; color: #0d141c; }
+.seg [aria-pressed='true']:disabled { opacity: 0.7; }
+.sw { position: relative; width: 52px; height: 30px; min-height: 30px; padding: 0; border-radius: 99px; background: #243444; flex: none; }
+.sw i { position: absolute; top: 3px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: #eef3f7; transition: left 0.15s; }
+.sw[aria-checked='true'] { background: #ff8a3d; border-color: #ff8a3d; }
+.sw[aria-checked='true'] i { left: 26px; }
+.rng { display: flex; align-items: center; gap: 12px; }
+.rng input { flex: 1; min-width: 0; height: 30px; accent-color: #ff8a3d; }
+.rng output { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: #c3d0db; }
+.chips { justify-content: flex-start; gap: 6px; }
+.chips button { min-height: 36px; padding: 0 12px; font-weight: 600; }
+.chips.off { opacity: 0.45; }
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; width: 100%; padding: 6px 0; }
+.key { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.key button, .key kbd { min-width: 54px; font: 600 15px ui-monospace, monospace; text-align: center; }
+.key kbd { margin: 0; padding: 0 14px; line-height: 42px; border: 1px solid #2c3d4e; border-radius: 10px; opacity: 0.7; box-sizing: border-box; }
+.key [aria-pressed='true'] { border-color: #6fd0ff; background: #6fd0ff22; font: 400 13px Barlow, sans-serif; }
+.item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 0; border-top: 1px solid #1d2b39; }
+.sd + .item { border-top: none; }
+.item .rl { flex: 1 1 160px; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.btns button { min-height: 40px; font-weight: 600; }
+.danger { color: #ffb0b0; border-color: #6b3a3a; }
+.note { margin: 6px 0 4px; font-size: 12px; line-height: 1.4; color: #8ea2b4; }
+
+/* Narrower: tabs as an icon row on top (upright) or a rail at the left (sideways), one column. */
+@container st (max-width: 899px) {
+  .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .tabs { flex-direction: row; padding: 8px 10px; border-right: none; border-bottom: 1px solid #223140; }
+  .tabs button { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 4px; text-align: center; font-size: 13px; }
+  .tabs .long { display: none; }
+  .tabs .short { display: inline; }
+  .cols { columns: 1; }
+  .main { padding: 12px; }
 }
-.saved { padding: 6px 0; border-bottom: 1px solid #fff1; }
-.saved-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
-.saved-row .note { display: block; margin: 0; }
-.saved-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.saved-actions button {
-  min-height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #fff3; background: #ffffff14;
+@container st (max-width: 899px) and (orientation: landscape) {
+  .body { grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: none; }
+  .tabs { flex-direction: column; padding: 6px; border-bottom: none; border-right: 1px solid #223140; }
+  .tabs button { flex: none; min-height: 46px; }
 }
-.keys [aria-pressed='true'] { border-color: #6cf; background: #6cf2; font-weight: 400; }
-.action {
-  display: block; margin-top: 10px; min-height: 36px; padding: 0 14px; border-radius: 8px;
-  border: 1px solid #fff3; background: #ffffff14;
+@container st ((orientation: portrait) and (max-width: 420px)) or ((orientation: landscape) and (max-height: 500px)) {
+  .settings { font-size: 14px; }
+  .hd { min-height: 48px; padding: 4px 10px; }
+  .hd h1 { font-size: 24px; }
+  .hd button { min-height: 38px; }
+  .main { padding: 8px; }
+  .card { padding: 4px 12px 6px; margin-bottom: 10px; }
+  .card h2 { font-size: 17px; }
+  .row { padding: 8px 0; }
+  .hp { font-size: 12px; }
+  .seg button { min-height: 36px; padding: 0 11px; }
+  .keys { column-gap: 14px; }
+  .tabs button { min-height: 44px; }
+}
+@container st (orientation: landscape) and (max-height: 340px) {
+  .hd { min-height: 40px; }
+  .hd h1 { font-size: 22px; }
+  .hd button { min-height: 32px; }
+  .tabs button { min-height: 36px; font-size: 12px; }
+  .tabs svg { width: 18px; height: 18px; }
+  .body { grid-template-columns: 80px minmax(0, 1fr); }
+}
+@container st (max-width: 420px) {
+  .keys { grid-template-columns: 1fr; }
+  select { min-width: 0; }
 }
 </style>

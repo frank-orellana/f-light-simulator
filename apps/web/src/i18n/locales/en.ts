@@ -16,6 +16,14 @@ export const en = {
   settings: 'Settings',
   close: 'Close',
   settingsTabs: { general: 'General', controls: 'Controls', graphics: 'Graphics', osd: 'On-screen display' },
+  settingsTabsShort: { general: 'General', controls: 'Controls', graphics: 'Graphics', osd: 'On-screen' },
+  settingsSections: {
+    start: 'Language and start', privacy: 'Privacy', flying: 'Flying', controllerFiles: 'Controller files',
+    performance: 'Performance', scene: 'Scene',
+  },
+  done: 'Done',
+  controllerFilesNote: 'Export one to a file to keep it or use it on another device.',
+  stickModeShort: (mode: number) => `Mode ${mode}`,
   osd: {
     elements: 'Elements',
     items: {
@@ -31,6 +39,7 @@ export const en = {
     rotor: 'Rotor', // a helicopter's rotor speed
     background: 'Background',
     allElements: 'All elements',
+    backgroundNote: 'How dark the box behind each element is.',
     units: 'Units',
     unitNames: { metric: 'Metric (m, km/h)', imperial: 'Imperial (ft, mph)', knots: 'Aviation (ft, knots)' },
     heading: (degrees: string) => `HDG ${degrees}°`,
@@ -80,8 +89,8 @@ export const en = {
   keyActions: {
     throttleUp: 'Throttle up', throttleDown: 'Throttle down', yawLeft: 'Rudder left', yawRight: 'Rudder right',
     noseDown: 'Nose down', noseUp: 'Nose up', rollLeft: 'Roll left', rollRight: 'Roll right',
-    flapsDown: 'Flaps down', flapsUp: 'Flaps up', reset: 'Reset', view: 'Change view', fastForward: 'Fast forward',
-    flightMode: 'Next flight mode',
+    flapsDown: 'Flaps down', flapsUp: 'Flaps up', reset: 'Reset', view: 'Change view', fastForward: 'Time speed',
+    flightMode: 'Flight mode',
   },
   pressKey: 'Press a key…',
   defaultKeys: 'Default keys',
@@ -222,7 +231,7 @@ export const en = {
   copySetup: 'Copy its setup',
   copySetupNote: 'Copies its calibration, switches and type. Check the sticks below, then save.',
   savedControllers: 'Saved controllers',
-  savedControllersNote: 'Every controller you have set up. Export one to a file to keep it or use it on another device, or use it for the controller connected now.',
+  savedControllersNote: 'Every controller you have set up.',
   noSavedControllers: 'None yet: set up a controller to save one.',
   connectedNow: 'connected',
   uncalibrated: 'not calibrated',

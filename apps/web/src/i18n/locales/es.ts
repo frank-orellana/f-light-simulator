@@ -19,6 +19,14 @@ export const es: Messages = {
   settings: 'Ajustes',
   close: 'Cerrar',
   settingsTabs: { general: 'General', controls: 'Controles', graphics: 'Gráficos', osd: 'Información en pantalla' },
+  settingsTabsShort: { general: 'General', controls: 'Controles', graphics: 'Gráficos', osd: 'Pantalla' },
+  settingsSections: {
+    start: 'Idioma e inicio', privacy: 'Privacidad', flying: 'Vuelo', controllerFiles: 'Archivos de control',
+    performance: 'Rendimiento', scene: 'Escena',
+  },
+  done: 'Listo',
+  controllerFilesNote: 'Exporta uno a un archivo para guardarlo o usarlo en otro dispositivo.',
+  stickModeShort: (mode: number) => `Modo ${mode}`,
   osd: {
     elements: 'Elementos',
     items: {
@@ -34,6 +42,7 @@ export const es: Messages = {
     rotor: 'Rotor',
     background: 'Fondo',
     allElements: 'Todos los elementos',
+    backgroundNote: 'Lo oscuro que es el recuadro detrás de cada elemento.',
     units: 'Unidades',
     unitNames: { metric: 'Métrico (m, km/h)', imperial: 'Imperial (ft, mph)', knots: 'Aeronáutico (ft, nudos)' },
     heading: (degrees: string) => `RUMBO ${degrees}°`,
@@ -83,8 +92,8 @@ export const es: Messages = {
   keyActions: {
     throttleUp: 'Más acelerador', throttleDown: 'Menos acelerador', yawLeft: 'Timón a la izquierda', yawRight: 'Timón a la derecha',
     noseDown: 'Morro abajo', noseUp: 'Morro arriba', rollLeft: 'Alabeo a la izquierda', rollRight: 'Alabeo a la derecha',
-    flapsDown: 'Bajar flaps', flapsUp: 'Subir flaps', reset: 'Reiniciar', view: 'Cambiar vista', fastForward: 'Avance rápido',
-    flightMode: 'Siguiente modo de vuelo',
+    flapsDown: 'Bajar flaps', flapsUp: 'Subir flaps', reset: 'Reiniciar', view: 'Cambiar vista', fastForward: 'Velocidad del tiempo',
+    flightMode: 'Modo de vuelo',
   },
   pressKey: 'Pulsa una tecla…',
   defaultKeys: 'Teclas por defecto',
@@ -221,7 +230,7 @@ export const es: Messages = {
   copySetup: 'Copiar su configuración',
   copySetupNote: 'Copia su calibración, interruptores y tipo. Comprueba los sticks abajo y guarda.',
   savedControllers: 'Controles guardados',
-  savedControllersNote: 'Todos los controles que has configurado. Exporta uno a un archivo para guardarlo o usarlo en otro dispositivo, o úsalo para el control conectado ahora.',
+  savedControllersNote: 'Todos los controles que has configurado.',
   noSavedControllers: 'Ninguno aún: configura un control para guardarlo.',
   connectedNow: 'conectado',
   uncalibrated: 'sin calibrar',
