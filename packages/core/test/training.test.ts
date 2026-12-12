@@ -643,3 +643,75 @@ test('trackGuide measures lateral drift against curved guidePath polylines on tu
   snap = runner.update(0.1, makeState({ position: [-8.5, 0, 17.5], onGround: true }), NEUTRAL);
   assert.deepEqual(snap.steerCue, { control: 'yaw', direction: 1, severity: 'warn' });
 });
+
+test('helicopter liveCue guides hover yaw orientation, pedal turns, and collective touchdown safely', () => {
+  const rotor = { rpm: 1, engine: 1, governor: true, lowRpm: false, highRpm: false, vortexRing: false, lowG: false };
+  const lesson: LessonDefinition = {
+    id: 'heli-cue-test',
+    track: 'rcHeli',
+    recommendedView: 'ground',
+    spawn: { anchor: 'rcPad' },
+    steps: [
+      {
+        id: 'orient',
+        promptKey: 'orient',
+        goal: {
+          kind: 'hover',
+          center: [0, 0, 0],
+          radius: 10,
+          minAgl: 2,
+          maxAgl: 6,
+          maxSpeed: 2,
+          yawRelativeToPilot: -Math.PI / 2,
+          yawTolerance: 0.4,
+          holdSeconds: 1,
+        },
+      },
+      {
+        id: 'turn',
+        promptKey: 'turn',
+        goal: { kind: 'heading', turnDelta: -Math.PI / 2 },
+      },
+      {
+        id: 'land',
+        promptKey: 'land',
+        goal: {
+          kind: 'landing',
+          zone: { center: [0, 0, 0], shape: 'circle', size: [10, 0, 10] },
+          maxThrottle: 0.3,
+          holdSeconds: 0.5,
+        },
+      },
+    ],
+  };
+
+  const runner = new TrainingRunner(lesson, map, flatGround);
+  runner.start();
+
+  // At right height over rcPad [0, 3, -10] facing north (heading 0) instead of side-left -> yawLeft cue!
+  let snap = runner.update(0.1, makeState({ position: [0, 3, -10], onGround: false, rotor }), { ...NEUTRAL, throttle: 0.45 });
+  assert.equal(snap.liveCue?.key, 'yawLeft');
+
+  // Skip to pedal turn (turnDelta -pi/2) -> asks to yaw left.
+  runner.skipStep();
+  snap = runner.update(0.1, makeState({ position: [0, 3, -10], onGround: false, rotor }), { ...NEUTRAL, throttle: 0.45 });
+  assert.equal(snap.liveCue?.key, 'yawLeft');
+
+  // Skip to landing: sinking too fast (-2.5 m/s) warns to raise collective; gentle descent (-0.8 m/s) is ok;
+  // on skids with throttle > 0.3 asks to lower collective; throttle <= 0.3 says onSkidsOk.
+  runner.skipStep();
+  snap = runner.update(0.1, makeState({ position: [0, 3, -10], velocity: [0, -2.5, 0], onGround: false, rotor }), { ...NEUTRAL, throttle: 0.35 });
+  assert.equal(snap.liveCue?.key, 'raiseCollective');
+  assert.equal(snap.liveCue?.tone, 'warn');
+
+  snap = runner.update(0.1, makeState({ position: [0, 2, -10], velocity: [0, -0.8, 0], onGround: false, rotor }), { ...NEUTRAL, throttle: 0.42 });
+  assert.equal(snap.liveCue?.key, 'descendLower');
+  assert.equal(snap.liveCue?.tone, 'ok');
+
+  snap = runner.update(0.1, makeState({ position: [0, 1, -10], velocity: [0, 0, 0], onGround: true, rotor }), { ...NEUTRAL, throttle: 0.42 });
+  assert.equal(snap.liveCue?.key, 'landedHold');
+
+  snap = runner.update(0.1, makeState({ position: [0, 1, -10], velocity: [0, 0, 0], onGround: true, rotor }), { ...NEUTRAL, throttle: 0.2 });
+  assert.equal(snap.liveCue?.key, 'onSkidsOk');
+  assert.equal(snap.liveCue?.tone, 'ok');
+});

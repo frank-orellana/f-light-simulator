@@ -1644,7 +1644,7 @@ export class TrainingRunner {
 
     if (goal.kind === 'gateSequence') {
       if (state.onGround) {
-        if (step.controlHint?.control === 'throttle' && step.controlHint.direction > 0 && controls.throttle < 0.72) {
+        if (!state.rotor && step.controlHint?.control === 'throttle' && step.controlHint.direction > 0 && controls.throttle < 0.72) {
           return { key: 'moreThrottle', dir: '▲', tone: 'action' };
         }
         return null;
@@ -1656,7 +1656,10 @@ export class TrainingRunner {
         const dz = activeGate.position[2] - pos[2];
         const hd = Math.hypot(dx, dz);
         const bearingErr = wrapAngle(Math.atan2(dx, dz) - aircraftHeading(state));
-        if (dy > 5.5) {
+        if (state.rotor) {
+          if (dy > 5.5) return { key: 'morePower', dir: '▲', tone: 'action' };
+          if (dy < -5.5) return { key: 'lessPower', dir: '▼', tone: 'action' };
+        } else if (dy > 5.5) {
           if (controls.throttle < 0.6) return { key: 'moreThrottle', dir: '▲', tone: 'action' };
           if (state.velocity[1] < 0.6) return { key: 'pullUp', dir: '▼', tone: 'action' };
         } else if (dy < -5.5) {
@@ -1678,14 +1681,57 @@ export class TrainingRunner {
       return { key: 'holdLevel', tone: 'ok' };
     }
 
+    if (goal.kind === 'heading') {
+      if (goal.turnDelta !== undefined) {
+        const remaining = goal.turnDelta - this.goalRt.turnAccum;
+        if (Math.abs(remaining) > 0.12) {
+          return remaining < 0
+            ? { key: 'yawLeft', dir: '◄', tone: 'action' }
+            : { key: 'yawRight', dir: '►', tone: 'action' };
+        }
+        return { key: 'holdHover', tone: 'ok' };
+      }
+      const target = wrapAngle(anchor.heading + (goal.targetOffset ?? 0));
+      const err = wrapAngle(target - aircraftHeading(state));
+      const tol = goal.tolerance ?? (15 * Math.PI / 180);
+      if (Math.abs(err) > tol) {
+        return err < 0
+          ? { key: 'yawLeft', dir: '◄', tone: 'action' }
+          : { key: 'yawRight', dir: '►', tone: 'action' };
+      }
+      return { key: 'holdLevel', tone: 'ok' };
+    }
+
     if (goal.kind === 'hover') {
       if (agl < goal.minAgl) return { key: 'morePower', dir: '▲', tone: 'action' };
       if (agl > goal.maxAgl) return { key: 'lessPower', dir: '▼', tone: 'action' };
+      if (goal.yawRelativeToPilot !== undefined) {
+        const pilot = anchor.pilot ?? this.map.pilot;
+        const fromPilot = Math.atan2(pos[0] - pilot[0], pos[2] - pilot[2]);
+        const desired = wrapAngle(fromPilot + goal.yawRelativeToPilot);
+        const tol = goal.yawTolerance ?? (30 * Math.PI / 180);
+        const yawErr = wrapAngle(desired - aircraftHeading(state));
+        if (Math.abs(yawErr) > tol) {
+          return yawErr < 0
+            ? { key: 'yawLeft', dir: '◄', tone: 'action' }
+            : { key: 'yawRight', dir: '►', tone: 'action' };
+        }
+      }
       if (groundSpeed > goal.maxSpeed) return { key: 'slowDown', tone: 'action' };
       return { key: 'holdHover', tone: 'ok' };
     }
 
     if (goal.kind === 'landing' || (goal.kind === 'zone' && goal.onGround)) {
+      if (state.rotor) {
+        const maxThr = goal.kind === 'landing' ? (goal.maxThrottle ?? 0.3) : 0.3;
+        if (!state.onGround) {
+          if (state.velocity[1] < -1.8) return { key: 'raiseCollective', dir: '▲', tone: 'warn' };
+          if (state.velocity[1] > 0.25) return { key: 'lowerCollective', dir: '▼', tone: 'action' };
+          return { key: 'descendLower', dir: '↓', tone: 'ok' };
+        }
+        if (controls.throttle > maxThr) return { key: 'landedHold', dir: '▼', tone: 'action' };
+        return { key: 'onSkidsOk', tone: 'ok' };
+      }
       if (!state.onGround && controls.throttle > 0.35) return { key: 'lessThrottle', dir: '▼', tone: 'action' };
       if (state.onGround && controls.throttle > 0.1) return { key: 'cutThrottle', dir: '▼', tone: 'action' };
       if (state.onGround && controls.throttle <= 0.1) return { key: 'braking', tone: 'ok' };
