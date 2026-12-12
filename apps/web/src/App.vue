@@ -317,6 +317,7 @@ const setupAircraft = computed(() => (setupFor.value ? findAircraft(setupFor.val
 /** Whether the flown aircraft has an FPV camera: its cockpit view is called FPV. */
 const flownLook = computed(() => (flown.value ? findAircraft(flown.value)?.flight?.look : undefined));
 const flownFpv = computed(() => !!flownLook.value?.cockpit.fpv);
+const flownDrone = computed(() => !!flown.value && findAircraft(flown.value)?.category === 'drone');
 /** Whether the flown aircraft has flaps: without, the flaps keys and channel do nothing and show nothing. */
 const flownFlaps = computed(() => { const f = flown.value ? findAircraft(flown.value)?.flight : undefined; return !!f && hasFlaps(f); });
 function changeSetup(id: string, setup: AircraftSetup) {
@@ -578,7 +579,7 @@ function frame(elapsed: number) {
     status.devSpeed = real;
     status.devSimRate = simRate;
   }
-  sound.update(running ? soundLevels(s) : null, running && status.stall, s.crashed, profile.value.soundVolume, elapsed);
+  sound.update(running ? soundLevels(s) : null, running && status.stall, s.crashed, profile.value.soundVolume, elapsed, flownDrone.value);
   return s;
 }
 

@@ -10,6 +10,8 @@ const FOLLOW = 0.06;
 const MIX = { engine: 0.22, wind: 0.35, stall: 0.12, crash: 0.6 };
 /** The stall warning beeps: on for BEEP of every BEEP_EVERY seconds, at STALL_HZ. */
 const BEEP = 0.12, BEEP_EVERY = 0.3, STALL_HZ = 1100;
+/** Drones' small motors whine high: softer and duller than a propeller. */
+const DRONE = { gain: 0.55, filter: 2, maxFilter: 2200 };
 /** Quiet for this long, the audio is suspended to save battery, s. */
 const IDLE = 2;
 
@@ -102,9 +104,9 @@ export function createSound() {
   return {
     /**
      * Each frame: levels while flying (null when paused or not flying), the stall warning,
-     * crashed, the player's volume (0 is off) and the frame's seconds.
+     * crashed, the player's volume (0 is off), the frame's seconds, and whether it is a drone.
      */
-    update(levels: SoundLevels | null, stall: boolean, crashed: boolean, volume: number, dt: number) {
+    update(levels: SoundLevels | null, stall: boolean, crashed: boolean, volume: number, dt: number, drone = false) {
       const audible = !!levels && volume > 0;
       quietFor = audible ? 0 : quietFor + dt;
       if (!wanted || (!graph && !audible)) return;
@@ -120,8 +122,8 @@ export function createSound() {
       const hz = Math.max(l.engineHz, 20);
       set(graph.engine.saw.frequency, hz, ctx);
       set(graph.engine.sub.frequency, hz / 2, ctx);
-      set(graph.engine.filter.frequency, 400 + hz * 4, ctx);
-      set(graph.engine.gain.gain, MIX.engine * l.engine, ctx);
+      set(graph.engine.filter.frequency, drone ? Math.min(DRONE.maxFilter, 400 + hz * DRONE.filter) : 400 + hz * 4, ctx);
+      set(graph.engine.gain.gain, MIX.engine * l.engine * (drone ? DRONE.gain : 1), ctx);
       set(graph.wind.filter.frequency, l.windHz, ctx);
       set(graph.wind.gain.gain, MIX.wind * l.wind, ctx);
       beepClock = stall ? (beepClock + dt) % BEEP_EVERY : 0;
