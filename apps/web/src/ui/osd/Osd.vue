@@ -18,7 +18,8 @@ import type { View } from '../../render/scene';
  * editing: elements can be dragged; each drop emits move for the current window shape.
  * view: the camera view, for elements shown only in some views.
  */
-const props = defineProps<{ osd: OsdSettings; editing: boolean; view: View; hideCrash?: boolean }>();
+/** lesson: the lesson's own display replaces the flight data and the attitude indicator. */
+const props = defineProps<{ osd: OsdSettings; editing: boolean; view: View; hideCrash?: boolean; lesson?: boolean }>();
 const emit = defineEmits<{
   move: [orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement];
   reset: [orientation: Orientation];
@@ -31,8 +32,9 @@ const ELEMENTS: Record<PlacedOsdItem, Component> = {
 /** Elements that belong to some views only; shown in every view while editing, to place them. */
 // In the ground view the pilot stands at the start: no arrow needed.
 const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'onboard', 'chase'] };
-const shown = (item: OsdItem) =>
-  props.osd.show[item] && (props.editing || (ONLY_IN[item]?.includes(props.view) ?? true));
+const IN_LESSONS_HIDDEN: OsdItem[] = ['flightData', 'attitude'];
+const shown = (item: OsdItem) => props.osd.show[item] && (props.editing
+  || ((ONLY_IN[item]?.includes(props.view) ?? true) && !(props.lesson && IN_LESSONS_HIDDEN.includes(item))));
 
 const orientation = useOrientation();
 const canRotate = useCanRotate(orientation);

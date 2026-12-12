@@ -178,9 +178,10 @@ const timerText = computed(() => {
 </template>
 
 <style scoped>
+/* Below the in-game quick buttons, so nothing covers them. */
 .training-hud {
   position: fixed;
-  top: max(10px, env(safe-area-inset-top));
+  top: max(66px, calc(env(safe-area-inset-top) + 54px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 6;
@@ -340,9 +341,15 @@ const timerText = computed(() => {
   50% { transform: scale(1.18); opacity: 1; }
 }
 @media (max-width: 640px) {
-  .training-hud { top: max(8px, env(safe-area-inset-top)); padding: 8px 10px; }
+  .training-hud { padding: 8px 10px; }
   .prompt { font-size: 14px; }
   .center-cue { top: 24%; padding: 5px 12px; font-size: 14px; }
+}
+@media ((orientation: portrait) and (max-width: 500px)) or ((orientation: landscape) and (max-height: 500px)) {
+  .training-hud { top: max(56px, calc(env(safe-area-inset-top) + 48px)); }
+}
+@media (orientation: landscape) and (max-height: 340px) {
+  .training-hud { top: max(48px, calc(env(safe-area-inset-top) + 42px)); }
 }
 @media (max-width: 500px) {
   .wid { display: none; }

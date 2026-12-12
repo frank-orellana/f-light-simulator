@@ -10,7 +10,7 @@ import { AIRCRAFT, CADET, createFlightModel, findAircraft, isFlyable, type Airpl
 import { findMap } from '@f-light/core/maps';
 import { FlightSession } from '@f-light/core/session';
 import { stallWarning } from '@f-light/core/flightModel';
-import { DEFAULT_ASSIST, isAssistLevel } from '@f-light/core/assist';
+import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
 import type { AchievementSpec } from '@f-light/core/achievements';
 import { syncAchievements } from '@f-light/core/gameAccount';
@@ -49,7 +49,6 @@ import { controls, radioScreen, raw, status } from './ui/live';
 import { keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
 import InGameMenu from './ui/InGameMenu.vue';
-import { canFullscreen, toggleFullscreen } from './ui/fullscreen';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
 import TrainingHud, { type TrainingInputKind } from './ui/TrainingHud.vue';
 import TrainingSummary from './ui/TrainingSummary.vue';
@@ -77,8 +76,10 @@ const laterFor = reactive(new Set<string>()); // controllers whose calibration p
 const loaded = ref(false);
 const flying = ref(false); // false while the start screen is up
 const hasFlown = ref(false); // the start screen can then be closed to resume that flight
-watch(flying, (on) => { if (!on) menuOpen.value = false; });
+watch(flying, (on) => { if (!on) menuOpen.value = leaving.value = false; });
 const firstVisit = ref(false); // never played: the start menu opens on the modes
+const leftFlight = ref(false); // Leave flight: the start menu opens on the modes too
+const leaving = ref(false); // the in-game menu asks to confirm leaving the flight
 const graphicsFailed = ref(false);
 /** The welcome message, before the start menu: at each start till the player turns it off. */
 const welcomeUp = ref(false);
@@ -358,6 +359,20 @@ async function solidTrees() {
  * The assist level takes effect as soon as it is picked, also mid-flight, and over the flight
  * mode switch; the rest waits for Fly.
  */
+/** The flight mode flown: the one a switch picked, else the one chosen in a menu. */
+const flownLevel = computed(() => (status.assistBySwitch ? status.assist : profile.value.flight.assist) ?? DEFAULT_ASSIST);
+/** A flight mode picked in flight (in-game menu or key): shown in a toast. */
+function pickLevel(assist: AssistLevel) {
+  pickAssist({ ...profile.value.flight, assist });
+  showHint(t.inGame.modeToast(t.assists[assist].name));
+}
+/** Leave flight (Exit lesson): to the start menu's modes (the lesson list), the flight gone. */
+function leaveFlight() {
+  leftFlight.value = !trainingSnapshot.value;
+  stopTraining();
+  hasFlown.value = false;
+  flying.value = false;
+}
 function pickAssist({ assist }: FlightChoice) {
   if (!isAssistLevel(assist)) return;
   profile.value.flight = { ...profile.value.flight, assist };
@@ -375,6 +390,7 @@ async function fly(choice: FlightChoice) {
   if (!startTraining(choice)) view.value = look?.startView ?? 'ground';
   flying.value = true;
   hasFlown.value = true;
+  leftFlight.value = false;
   track({
     type: 'session_start', aircraft: choice.aircraft, mode: choice.mode,
     assist: session.assist,
@@ -466,11 +482,17 @@ function onKey(code: string) {
     if (code === 'Escape' && hasFlown.value) flying.value = true;
     return;
   }
-  if (code === 'Escape') menuOpen.value = !menuOpen.value;
+  if (code === 'Escape') {
+    if (leaving.value) leaving.value = false;
+    else menuOpen.value = !menuOpen.value;
+  }
+  if (leaving.value) return;
+  if (code === keys.flightMode && !trainingSnapshot.value) {
+    pickLevel(ASSIST_LEVELS[(ASSIST_LEVELS.indexOf(flownLevel.value) + 1) % ASSIST_LEVELS.length]);
+  }
   if (code === keys.reset && !menuOpen.value) reset();
   if (code === keys.view) view.value = nextView(view.value);
   if (code === keys.fastForward) nextSpeed();
-  if (code === keys.fullscreen && canFullscreen) toggleFullscreen();
 }
 
 let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
@@ -700,7 +722,7 @@ onErrorCaptured((_err, instance) => {
   </div>
 
   <ControllerStatus
-    v-if="loaded && !welcomeUp && !settingsOpen && !editingLayout" :connected="!!pad" :ready="!!mapping" :name="padName"
+    v-if="loaded && !welcomeUp && !settingsOpen && !editingLayout && (!flying || !!pad)" :connected="!!pad" :ready="!!mapping" :name="padName"
     :count="pads.length"
     @open="settingsTab = 'controls'; settingsOpen = true"
   />
@@ -711,20 +733,21 @@ onErrorCaptured((_err, instance) => {
     @setup="closeWelcome($event); settingsTab = 'controls'; settingsOpen = true"
   />
   <StartMenu v-if="startMenuUp && !welcomeUp" :initial="profile.flight" :progress="profile.progress"
-    :closable="hasFlown" :first-visit="firstVisit" :switch-bound="!!mapping?.flightMode"
+    :closable="hasFlown" :first-visit="firstVisit || leftFlight" :switch-bound="!!mapping?.flightMode"
     :switch-level="status.assistBySwitch ? status.assist : undefined" @fly="fly" @resume="resumeWith" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
   />
 
   <InGameMenu
-    v-if="flying" v-model:open="menuOpen" v-model:view="view" v-model:speed="speed" :speeds="SPEEDS" :fpv="flownFpv"
+    v-if="flying" v-model:open="menuOpen" v-model:view="view" v-model:speed="speed" v-model:leaving="leaving"
+    :speeds="SPEEDS" :fpv="flownFpv" :levels="ASSIST_LEVELS" :level="flownLevel" :switch-bound="!!mapping?.flightMode"
     :training="!!trainingSnapshot" :can-setup="!!flown" :hidden-panel="settingsOpen || !!setupFor"
     @reset="reset" @restart-lesson="replayLesson" @setup="setupFor = flown!" @settings="settingsOpen = true"
-    @change-flight="flying = false"
+    @change-flight="flying = false" @level="pickLevel" @leave="leaveFlight"
   />
 
   <Osd
     v-if="flying || editingLayout" :osd="profile.osd" :editing="editingLayout" :view="view"
-    :hide-crash="!!trainingSnapshot"
+    :hide-crash="!!trainingSnapshot" :lesson="!!trainingSnapshot"
     @move="moveOsdItem" @reset="resetOsdLayout" @done="finishLayout"
   >
     <!-- See the layout over every camera view. -->

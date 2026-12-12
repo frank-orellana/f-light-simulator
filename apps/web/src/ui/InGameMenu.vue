@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// In flight: the quick buttons in the top left corner (menu, reset, view, time speed,
-// fullscreen) and
-// the Paused panel the menu button opens. The game pauses while `open`.
+// In flight and in lessons: the quick buttons in the top left corner (menu, reset, view, time
+// speed, fullscreen) and the Paused panel the menu button opens, with its Leave flight (Exit
+// lesson) confirmation. The game pauses while `open`.
 import { nextTick, ref, watch } from 'vue';
+import type { AssistLevel } from '@f-light/core/assist';
 import { t } from '../i18n';
 import { VIEWS, nextView, type View } from '../render/scene';
 import { canFullscreen, fullscreen, toggleFullscreen } from './fullscreen';
@@ -11,39 +12,59 @@ import { keyHints, keyLabel } from './keyHints';
 const open = defineModel<boolean>('open', { required: true });
 const view = defineModel<View>('view', { required: true });
 const speed = defineModel<number>('speed', { required: true });
+/** The Leave flight (Exit lesson) confirmation is up. */
+const leaving = defineModel<boolean>('leaving', { default: false });
 const props = defineProps<{
   speeds: readonly number[];
   /** A drone's cockpit view is its FPV camera. */
   fpv?: boolean;
-  /** In a lesson: the menu restarts the lesson rather than the flight. */
+  /** In a lesson: the menu restarts and exits the lesson; the lesson sets the flight mode. */
   training?: boolean;
+  /** The flight modes (assist levels), the one flown, and whether a controller switch picks them too. */
+  levels: readonly AssistLevel[];
+  level: AssistLevel;
+  switchBound?: boolean;
   /** The aircraft has a setup screen. */
   canSetup?: boolean;
   /** Another screen (Settings, Aircraft setup) is open over the paused game. */
   hiddenPanel?: boolean;
 }>();
 const emit = defineEmits<{
-  reset: []; restartLesson: []; setup: []; settings: []; changeFlight: [];
+  reset: []; restartLesson: []; setup: []; settings: []; changeFlight: []; leave: []; level: [level: AssistLevel];
 }>();
 
 const viewName = (v: View) => t.views[props.fpv && v === 'cockpit' ? 'fpv' : v];
-/** Each view's icon (24 × 24 strokes): FPV goggles, cockpit wheel, onboard camera, chase arrow, ground tripod. */
+/**
+ * Each view's icon (24 × 24 strokes): FPV and onboard a plane with view lines, cockpit a
+ * gauge, chase a plane with a trail, ground the pilot's transmitter.
+ */
+const PLANE_VIEW = 'M12.6 10.8L5.8 20.6M2.8 15.1L9.8 14.9L12 21.5M3.4 19.8L6.6 19.4L7.4 22.6M12.6 10.8L12.7 3.8M12.6 10.8L19.1 8.3';
 const ICONS = {
-  fpv: 'M3 9h18v7a2 2 0 0 1-2 2h-4l-1.5-2h-3L9 18H5a2 2 0 0 1-2-2zM7 12h2M15 12h2',
-  cockpit: 'M12 4a8 8 0 1 0 .01 0zM4.5 11h6M13.5 11h6M12 13v7',
-  onboard: 'M3 8h4l2-3h6l2 3h4v11H3zM12 10a3.5 3.5 0 1 0 .01 0z',
-  chase: 'M21 4L14 20l-3-7-7-3z',
-  ground: 'M12 3v8M12 11l-6 10M12 11l6 10M12 11v10',
+  fpv: PLANE_VIEW,
+  onboard: PLANE_VIEW,
+  cockpit: 'M3 17h18M4.5 17a7.5 7.5 0 0 1 15 0M12 17l3.6-5M12 9.5v1.5M6.6 11.6l1 1M17.4 11.6l-1 1M7 20.5h10',
+  chase: 'M20 3.1L11.5 13.3M8.7 6.9L16.5 7.3L18.3 14.9M8.9 12.1L12.5 12.1L13.1 15.6M9.6 15.6L8 17.4M6.8 19L5.6 20.3',
+  ground: 'M6 11h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM15.5 11V3M8.5 16.2a1.5 1.5 0 1 0 .01 0M15.5 16.2a1.5 1.5 0 1 0 .01 0',
 };
 const viewIcon = (v: View) => ICONS[props.fpv && v === 'cockpit' ? 'fpv' : v];
 const nextSpeed = () => { speed.value = props.speeds[(props.speeds.indexOf(speed.value) + 1) % props.speeds.length]; };
 
 const resume = ref<HTMLButtonElement>();
+const stay = ref<HTMLButtonElement>();
 watch(open, async (on) => {
   if (!on) return;
   await nextTick();
   resume.value?.focus();
 });
+watch(leaving, async (on) => {
+  await nextTick();
+  (on ? stay : resume).value?.focus();
+});
+function leave() {
+  leaving.value = false;
+  open.value = false;
+  emit('leave');
+}
 
 /** Actions that go back to flying close the menu; Setup and Settings open over it. */
 function then(action: () => void) {
@@ -72,11 +93,10 @@ function then(action: () => void) {
     </button>
     <button v-if="canFullscreen" :aria-label="t.fullscreen" :aria-pressed="fullscreen" @click="toggleFullscreen">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg>
-      <kbd v-if="keyHints">{{ keyLabel(keyHints.fullscreen) }}</kbd>
     </button>
   </nav>
 
-  <div v-if="open && !hiddenPanel" class="veil" @click.self="open = false">
+  <div v-if="open && !leaving && !hiddenPanel" class="veil" @click.self="open = false">
     <div class="pp" role="dialog" aria-modal="true" aria-labelledby="paused-title">
       <div class="ph">
         <h2 id="paused-title">{{ t.inGame.paused }}</h2>
@@ -86,7 +106,14 @@ function then(action: () => void) {
       </div>
       <div class="pb">
         <section class="grp">
-          <h3>{{ t.inGame.flight }}</h3>
+          <h3>{{ training ? t.inGame.lesson : t.inGame.flight }}</h3>
+          <div v-if="!training" class="segrow">
+            <b><span>{{ t.inGame.flightMode }}</span><kbd v-if="keyHints">{{ keyLabel(keyHints.flightMode) }}</kbd></b>
+            <span v-if="switchBound" class="sn">{{ t.inGame.modeSwitchNote }}</span>
+            <div class="seg" role="group" :aria-label="t.inGame.flightMode">
+              <button v-for="l in levels" :key="l" :aria-pressed="l === level" @click="emit('level', l)">{{ t.assists[l].name }}</button>
+            </div>
+          </div>
           <button v-if="training" class="row" @click="then(() => emit('restartLesson'))">
             <span class="ic" aria-hidden="true">↺</span>
             <span class="rl"><b>{{ t.inGame.restartLesson }}</b><span>{{ t.inGame.restartLessonSub }}</span></span>
@@ -113,7 +140,6 @@ function then(action: () => void) {
           <button v-if="canFullscreen" class="row" :aria-pressed="fullscreen" @click="toggleFullscreen">
             <span class="ic" aria-hidden="true">⛶</span>
             <span class="rl"><b>{{ t.fullscreen }}</b></span>
-            <kbd v-if="keyHints">{{ keyLabel(keyHints.fullscreen) }}</kbd>
           </button>
         </section>
         <section class="grp">
@@ -126,11 +152,29 @@ function then(action: () => void) {
             <span class="ic" aria-hidden="true">☰</span>
             <span class="rl"><b>{{ t.settings }}</b><span>{{ t.inGame.settingsSub }}</span></span>
           </button>
-          <button class="row" @click="then(() => emit('changeFlight'))">
+          <button v-if="!training" class="row" @click="then(() => emit('changeFlight'))">
             <span class="ic" aria-hidden="true">✈︎</span>
             <span class="rl"><b>{{ t.inGame.changeFlight }}</b><span>{{ t.inGame.changeFlightSub }}</span></span>
           </button>
+          <button class="row danger" @click="leaving = true">
+            <span class="ic" aria-hidden="true">✕</span>
+            <span class="rl">
+              <b>{{ training ? t.inGame.exitLesson : t.inGame.leaveFlight }}</b>
+              <span>{{ training ? t.inGame.exitLessonSub : t.inGame.leaveFlightSub }}</span>
+            </span>
+          </button>
         </section>
+      </div>
+    </div>
+  </div>
+
+  <div v-if="open && leaving" class="veil confirm" @click.self="leaving = false">
+    <div class="pp" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-text">
+      <h2 id="leave-title">{{ training ? t.inGame.exitLessonTitle : t.inGame.leaveFlightTitle }}</h2>
+      <p id="leave-text">{{ training ? t.inGame.exitLessonText : t.inGame.leaveFlightText }}</p>
+      <div class="choices">
+        <button class="go" @click="leave">{{ training ? t.inGame.exitLesson : t.inGame.leaveFlight }}</button>
+        <button ref="stay" class="primary" @click="leaving = false">{{ t.inGame.stay }}</button>
       </div>
     </div>
   </div>
@@ -181,6 +225,15 @@ svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; s
 .rl b { display: block; font-weight: 600; }
 .rl span { display: block; font-size: 12px; color: #a9bac9; }
 .segrow { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 12px; background: #17222e; border: 1px solid #2c3d4e; }
+.sn { font-size: 12px; color: #a9bac9; }
+.danger { border-color: #7a3a3a; color: #ffb0b0; }
+.confirm { align-items: center !important; }
+.confirm .pp { width: min(440px, 100%); padding: 18px; gap: 10px; margin: auto !important; animation: none; }
+.confirm h2 { margin: 0; font-size: 28px; }
+.confirm p { margin: 0; color: #c3d0db; line-height: 1.4; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.choices button { flex: 1 1 140px; justify-content: center; }
+.go { background: #ff6b6b; border-color: #ff6b6b; color: #2a0707; font-weight: 700; }
 .segrow > b { display: flex; justify-content: space-between; font-weight: 600; font-size: 14px; }
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }
 .seg button { flex: 1 0 auto; min-height: 40px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; }
