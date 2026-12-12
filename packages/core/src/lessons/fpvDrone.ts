@@ -1,7 +1,7 @@
 // FPV drone training track (Whoop 75 / Racer 5) in FPV cockpit view at rcPad.
 import type { LessonDefinition, ZoneSpec } from '../training.ts';
 
-const DRONE_PAD: ZoneSpec = { center: [0, 0, 0], shape: 'circle', size: [6, 0, 6] };
+const DRONE_PAD: ZoneSpec = { center: [0, 0, 0], shape: 'circle', size: [7, 0, 7] };
 
 export const FPV_DRONE_LESSONS: readonly LessonDefinition[] = [
   {
@@ -102,14 +102,15 @@ export const FPV_DRONE_LESSONS: readonly LessonDefinition[] = [
         checkpoint: { anchor: 'rcPad', offset: [0, 4.5, 115], speed: 4 },
         goal: {
           kind: 'pursuit',
-          // Starts right ahead of slalom's final gate [0, 4, 115] so the orb is immediately in view.
+          // Starts 17 m ahead of slalom's final gate [0, 4, 115] and curves smoothly forward-left (no hairpin).
           waypoints: [
-            [0, 5, 130],
-            [-18, 6, 110],
-            [-22, 6, 65],
-            [-12, 5, 25],
-            [14, 6, 45],
-            [18, 6, 95],
+            [0, 5, 132],
+            [-18, 6, 146],
+            [-34, 6, 122],
+            [-26, 6, 78],
+            [-6, 5, 58],
+            [16, 6, 82],
+            [16, 6, 116],
           ],
           baseSpeed: 6,
           minSpeed: 4,
@@ -174,22 +175,23 @@ export const FPV_DRONE_LESSONS: readonly LessonDefinition[] = [
     id: 'fpv-drone-landing',
     track: 'fpvDrone',
     recommendedView: 'cockpit',
-    spawn: { anchor: 'rcPad', offset: [0, 10, -35], speed: 4 },
+    // Longer shallow final so the tilted FPV camera keeps the glowing pad ring in view all the way in.
+    spawn: { anchor: 'rcPad', offset: [0, 10, -44], speed: 4 },
     steps: [
       {
         id: 'approach',
         promptKey: 'fpvLanding.approach',
         controlHint: { control: 'throttle', direction: -1 },
         hintAfter: 15,
-        checkpoint: { anchor: 'rcPad', offset: [0, 10, -35], speed: 4 },
+        checkpoint: { anchor: 'rcPad', offset: [0, 10, -44], speed: 4 },
         goal: {
           kind: 'gateSequence',
           forgiving: true,
           weight: 40,
           labelKey: 'rings',
           gates: [
-            { at: [0, 6.5, -18], radius: 7 },
-            { at: [0, 3, -6], radius: 7 },
+            { at: [0, 7.5, -24], radius: 7.5 },
+            { at: [0, 4, -10], radius: 7.5 },
           ],
         },
       },
@@ -200,7 +202,9 @@ export const FPV_DRONE_LESSONS: readonly LessonDefinition[] = [
         scoreWeight: 60,
         scoreLabelKey: 'stopBox',
         hintAfter: 15,
-        checkpoint: { anchor: 'rcPad', offset: [0, 4, -8], speed: 2 },
+        checkpoint: { anchor: 'rcPad', offset: [0, 4.5, -10], speed: 2 },
+        // Continues the approach guide smoothly down into the center of DRONE_PAD.
+        guidePath: [[0, 2, -5], [0, 0.2, 0]],
         goal: {
           kind: 'landing',
           zone: DRONE_PAD,

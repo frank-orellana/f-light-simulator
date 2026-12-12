@@ -226,3 +226,30 @@ test('RC and real helicopter lessons have aligned orb starts, tail-in guides, an
   const appEnd = appGuide.points[appGuide.points.length - 1];
   assert.ok(Math.hypot(appEnd[0] - 100, appEnd[2] - -15) < 3 && appEnd[1] <= 5, `approach guide should end in apron hover zone (got ${appEnd})`);
 });
+
+test('FPV drone lessons have forward-curving orb exit and monotonic landing guide into DRONE_PAD', () => {
+  // fpv-drone-forward: orb starts ahead of slalom's final gate and continues forward (no immediate hairpin back).
+  const fwd = findLesson('fpv-drone-forward')!;
+  const slalom = fwd.steps[1].goal;
+  const orb = fwd.steps[2].goal;
+  assert.equal(slalom.kind, 'gateSequence');
+  assert.equal(orb.kind, 'pursuit');
+  const lastSlalom = slalom.gates[slalom.gates.length - 1].at;
+  assert.ok(orb.waypoints[0][2] - lastSlalom[2] >= 12, 'orb should start cleanly ahead of final slalom gate');
+  assert.ok(orb.waypoints[1][2] > orb.waypoints[0][2], 'orb initial segment should continue forward instead of reversing');
+
+  // fpv-drone-landing: monotonic forward guide starting 1 m ahead of spawn down into rcPad [0, 0, -10].
+  const land = findLesson('fpv-drone-landing')!;
+  const runner = new TrainingRunner(land, TOWN_AIRFIELD, () => 0);
+  runner.start();
+  const guide = runner.snapshot().markers.find((m) => m.kind === 'guide');
+  assert.ok(guide?.points && guide.points.length >= 15);
+  for (let i = 1; i < guide.points.length; i++) {
+    assert.ok(
+      guide.points[i][2] > guide.points[i - 1][2],
+      `fpv-drone-landing guide must progress monotonically forward (index ${i})`,
+    );
+  }
+  const end = guide.points[guide.points.length - 1];
+  assert.ok(Math.hypot(end[0] - 0, end[2] - -10) < 1 && end[1] <= 0.5, `FPV landing guide should end at rcPad (got ${end})`);
+});
