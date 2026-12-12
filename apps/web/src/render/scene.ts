@@ -193,9 +193,14 @@ export function startRenderer(
   let moving: MovingModel | undefined;
   let quadNode: TransformNode | undefined;
   let heli: HeliModel | undefined;
+  let shownLook = ''; // the aircraft shown (or loading), to keep it when asked for again
   function setAircraft(look: AirplaneLook) {
-    current = look;
     training?.clearHighlight();
+    // Flying the aircraft parked behind the menu: it stays, model and all, not loaded again.
+    const key = JSON.stringify(look);
+    if (key === shownLook) return;
+    shownLook = key;
+    current = look;
     for (const child of plane.getChildMeshes()) {
       if (!shared.has(child.material as StandardMaterial)) child.material?.dispose();
       child.dispose();
@@ -457,7 +462,7 @@ export function startRenderer(
   window.addEventListener('resize', resize);
   return {
     setAircraft(look) {
-      warm = false; // its shaders
+      if (JSON.stringify(look) !== shownLook) warm = false; // its shaders
       setAircraft(look);
     },
     setMap(map) {
