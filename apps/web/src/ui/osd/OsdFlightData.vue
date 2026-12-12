@@ -10,9 +10,6 @@ const convert = computed(() => inUnits(props.osd.units));
 const height = computed(() => convert.value.height(status.height));
 const speed = computed(() => convert.value.speed(status.speed));
 const distance = computed(() => convert.value.distance(status.distance));
-/** Dev only: the speed measured from ground covered in browser time (dev/speedCheck.ts). */
-const dev = import.meta.env.DEV;
-const devSpeed = computed(() => convert.value.speed(status.devSpeed));
 </script>
 
 <template>
@@ -22,10 +19,6 @@ const devSpeed = computed(() => convert.value.speed(status.devSpeed));
     </template>
     <template v-if="osd.flightData.speed">
       <dt>{{ t.osd.fields.speed }}</dt><dd>{{ speed.value.toFixed(0) }} <small>{{ speed.unit }}</small></dd>
-    </template>
-    <template v-if="dev && osd.flightData.speed && status.devSimRate">
-      <dt>{{ t.osd.devSpeed }}</dt>
-      <dd>{{ devSpeed.value.toFixed(0) }} <small>{{ devSpeed.unit }} · {{ t.osd.devSimRate(status.devSimRate.toFixed(2)) }}</small></dd>
     </template>
     <template v-if="osd.flightData.distance">
       <!-- Orange beyond the field's perimeter. -->

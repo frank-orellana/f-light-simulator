@@ -33,7 +33,9 @@ const ELEMENTS: Record<PlacedOsdItem, Component> = {
 // In the ground view the pilot stands at the start: no arrow needed.
 const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'onboard', 'chase'] };
 const IN_LESSONS_HIDDEN: OsdItem[] = ['flightData', 'attitude'];
-const shown = (item: OsdItem) => props.osd.show[item] && (props.editing
+// Dev builds always show the frame rate (and the measured speed under it).
+const on = (item: OsdItem) => props.osd.show[item] || (item === 'performance' && import.meta.env.DEV);
+const shown = (item: OsdItem) => on(item) && (props.editing
   || ((ONLY_IN[item]?.includes(props.view) ?? true) && !(props.lesson && IN_LESSONS_HIDDEN.includes(item))));
 
 const orientation = useOrientation();

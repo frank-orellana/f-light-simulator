@@ -1,15 +1,26 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { inUnits } from '@f-light/core/instruments';
+import type { OsdSettings } from '@f-light/core/settings';
 import { t } from '../../i18n';
 import { status } from '../live';
 
+const props = defineProps<{ osd: OsdSettings }>();
+/** Dev only: the speed measured from ground covered in browser time, and the sim's rate (dev/speedCheck.ts). */
+const dev = import.meta.env.DEV;
+const devSpeed = computed(() => inUnits(props.osd.units).speed(status.devSpeed));
 const text = computed(() => (status.fps > 0
   ? t.osd.fps(status.fps.toFixed(0), (1000 / status.fps).toFixed(1))
   : ''));
 </script>
 
 <template>
-  <div class="perf">{{ text }}</div>
+  <div class="perf">
+    {{ text }}
+    <div v-if="dev && status.devSimRate">
+      {{ t.osd.devSpeed }} {{ devSpeed.value.toFixed(0) }} {{ devSpeed.unit }} · {{ t.osd.devSimRate(status.devSimRate.toFixed(2)) }}
+    </div>
+  </div>
 </template>
 
 <style scoped>
