@@ -6,7 +6,7 @@ import { NEUTRAL, type StickMode } from '@f-light/core/input';
 import type { Quat } from '@f-light/core/math';
 import type { KeyBindings, KeyRates } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
-import { AIRCRAFT, CADET, createFlightModel, findAircraft, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
+import { AIRCRAFT, CADET, createFlightModel, findAircraft, hasFlaps, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
 import { findMap } from '@f-light/core/maps';
 import { FlightSession } from '@f-light/core/session';
 import { stallWarning } from '@f-light/core/flightModel';
@@ -311,6 +311,8 @@ const setupAircraft = computed(() => (setupFor.value ? findAircraft(setupFor.val
 /** Whether the flown aircraft has an FPV camera: its cockpit view is called FPV. */
 const flownLook = computed(() => (flown.value ? findAircraft(flown.value)?.flight?.look : undefined));
 const flownFpv = computed(() => !!flownLook.value?.cockpit.fpv);
+/** Whether the flown aircraft has flaps: without, the flaps keys and channel do nothing and show nothing. */
+const flownFlaps = computed(() => { const f = flown.value ? findAircraft(flown.value)?.flight : undefined; return !!f && hasFlaps(f); });
 function changeSetup(id: string, setup: AircraftSetup) {
   const before = profile.value.setups[id];
   profile.value.setups = { ...profile.value.setups, [id]: setup };
@@ -511,6 +513,7 @@ function frame(elapsed: number) {
   const input = inputs.read(Math.min(elapsed, 0.1));
   // aux: undefined first, so aux controls no longer given (controller unplugged) are cleared.
   Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
+  if (controls.aux?.flaps !== undefined && !flownFlaps.value) controls.aux = { ...controls.aux, flaps: undefined };
   // Paused while a menu or completion overlay covers the screen.
   const running = flying.value && !menuOpen.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value;
   // Reset and view buttons or switches: once per move to on, never while a menu is open

@@ -82,6 +82,9 @@ export type FlightSpec =
   | { model: 'quad'; spec: QuadSpec }
   | { model: 'heli'; spec: HeliSpec };
 
+/** Whether the aircraft has flaps for the flaps lever to move: only airplanes with them on the wing. */
+export const hasFlaps = (flight: FlightSpec) => flight.model === 'airplane' && !!flight.spec.wing.flap;
+
 export function createFlightModel(flight: FlightSpec): FlightModel {
   switch (flight.model) {
     case 'quad': return new Quadcopter(flight.spec);

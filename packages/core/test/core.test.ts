@@ -7,7 +7,7 @@ import { rotate } from '../src/math.ts';
 import { Simulation } from '../src/simulation.ts';
 import { FLAT_WORLD } from '../src/world.ts';
 import { controllerFromText, controllerToFile, defaultProfile, migrateProfile, readControllerFile } from '../src/profile.ts';
-import { AIRCRAFT, AVAILABLE_MODES, CADET, createFlightModel, FLIGHT_MODES, isFlyable, TOURER } from '../src/aircraft.ts';
+import { AIRCRAFT, AVAILABLE_MODES, CADET, createFlightModel, FLIGHT_MODES, hasFlaps, isFlyable, TOURER } from '../src/aircraft.ts';
 import { describeController, describeKey, parseGamepadId } from '../src/controllerInfo.ts';
 
 const idle = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
@@ -307,4 +307,11 @@ test('dual rates and expo, as a radio: less throw at full stick, gentler near th
   run(low, { roll: 1 }, 0.1);
   assert.ok(Math.abs(low.state.parts!.aileronLeft - full.state.parts!.aileronLeft / 2) < 1e-9, 'half the aileron');
   assert.equal(low.state.parts!.elevator, full.state.parts!.elevator);
+});
+
+test('only airplanes with flaps on the wing have flaps', () => {
+  const flight = (id: string) => AIRCRAFT.find((a) => a.id === id)!.flight!;
+  assert.equal(hasFlaps(flight('tourer')), !!TOURER.wing.flap);
+  assert.equal(hasFlaps(flight('whoop')), false);
+  assert.ok(AIRCRAFT.some((a) => a.flight && hasFlaps(a.flight)), 'some aircraft has flaps');
 });
