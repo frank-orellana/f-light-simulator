@@ -6,7 +6,7 @@ touch sticks, a gamepad or a real RC radio over USB. Web first, then Android and
 
 pnpm workspace: `apps/web` (the game: Vite, Vue 3, Babylon.js), `apps/server` (API on
 Cloudflare Workers and D1, see its README), `packages/core` (simulation, rules and shared
-types, no DOM). Map and terrain tools live in the sibling repo `f-light-geodata`.
+types, no DOM). Map and terrain tools live in the `geodata` app.
 
     pnpm bootstrap   # a new computer: packages, local database, world terrain, tests
     pnpm test
@@ -14,7 +14,7 @@ types, no DOM). Map and terrain tools live in the sibling repo `f-light-geodata`
     pnpm build       # type-check and production build
 
 Needs Node 22.18 or newer and pnpm. `pnpm bootstrap` bakes the world terrain when
-`f-light-geodata` is checked out beside this repo. `simple-i18n-ts` comes from npm; if
+`apps/geodata` is part of this repo. `simple-i18n-ts` comes from npm; if
 `../simple-i18n-ts` exists, `pnpm dev` uses its source instead.
 
 Touch sticks appear on touch devices (Settings > Controls > On-screen sticks to force them on

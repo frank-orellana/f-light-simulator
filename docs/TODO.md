@@ -18,7 +18,7 @@ The user has started both; bring in their work, then build on it.
       (focus ring, A/B hints); an "active input" for the controller chip; the choices listed
       in the design README under "Built differently from the mocks".
 - [ ] Airport imagery fetcher (the user's): more aerial imagery around airports. Fit it to
-      the ground pipeline (now in f-light-geodata: `pnpm build-place`, cached in
+      the ground pipeline (now in geodata: `pnpm build-place`, cached in
       its `data/cache/build`), check each source's licence and attribution, and use it for the
       Plymouth and Boston maps (Maps, below).
 
@@ -156,7 +156,7 @@ The plan is TREES.md; steps in its order.
 - [ ] `render/vegetation.ts` out of `field.ts`: the old shapes and the planting move there
       too; buffers built in a Web Worker.
 - [ ] Wind sway on High; autumn atlas; winter (bare branches) *(maybe)*.
-- [ ] Tree file v2 (header, species, sorted by tile), made by f-light-geodata and named
+- [ ] Tree file v2 (header, species, sorted by tile), made by geodata and named
       with a format in place.json.
 - [ ] Trees beyond a map's square on the world tiles, impostors only, sparser.
 - [ ] Bushes and hedgerows near POIs *(maybe)*; grass as ground texture detail only.
@@ -230,7 +230,7 @@ The plan is TREES.md; steps in its order.
       can shift a little when a tile turns into its children (physics stands on the shown
       tile); a step of up to 2.7 m where Marshfield's own terrain meets the tiles.
 - [ ] Plymouth (PYM) and Boston Logan (BOS) as maps: world tiles are baked 10 km around each
-      (f-light-geodata: `pnpm world-terrain 41.909,-70.729 10` and `42.363,-71.006 10`, not in the bootstrap).
+      (geodata: `pnpm world-terrain 41.909,-70.729 10` and `42.363,-71.006 10`, not in the bootstrap).
       Flying between them from Marshfield needs a wider worldReach (22 and 41 km away) and,
       for Boston, the physics floating origin.
 - [ ] Fantasy map: floating mountains.

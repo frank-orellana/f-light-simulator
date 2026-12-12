@@ -1,4 +1,4 @@
-// The POI manifest: what f-light-geodata builds for a place (places/<slug>/place.json) and the
+// The POI manifest: what geodata builds for a place (places/<slug>/place.json) and the
 // list of built places (places/index.json), as f-light-simulator reads them. docs/POI_MANIFEST.md
 // describes every field; core/src/place.ts in the simulator holds the same types.
 //
@@ -29,7 +29,7 @@ export interface PlaceManifest {
   version: number;
   /** When it was built, ISO 8601 UTC. */
   built: string;
-  /** What built it: 'f-light-geodata build-place <version>'. */
+  /** What built it: 'geodata build-place <version>'. */
   builder: string;
   /** The local frame's origin: x east, z north, y up from here. */
   origin: { lat: number; lon: number; elevation_m: number; src?: { elevation_ft?: number } };

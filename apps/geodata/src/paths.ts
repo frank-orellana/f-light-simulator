@@ -17,4 +17,4 @@ export const PLACES_DIR = resolve(process.env.F_LIGHT_PLACES ?? join(DATA, 'plac
 /** Static web UI directory. */
 export const PUBLIC_DIR = join(ROOT, 'public');
 /** Polite User-Agent sent on upstream HTTP requests. */
-export const UA = 'f-light-geodata/0.2 (personal, manual, rate-limited downloads)';
+export const UA = 'geodata/0.2 (personal, manual, rate-limited downloads)';

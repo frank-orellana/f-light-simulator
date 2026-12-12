@@ -25,7 +25,7 @@ import { buildTerrain, TERRAIN_HALF } from './place/terrain.ts';
 import { network } from './place/tiles.ts';
 import { bakeWorldTiles } from './place/worldTerrain.ts';
 
-const BUILDER = 'f-light-geodata build-place 1';
+const BUILDER = 'geodata build-place 1';
 const STEPS = ['ground', 'terrain', 'features'] as const;
 
 // --- Arguments ---------------------------------------------------------------------------

@@ -52,7 +52,7 @@ const STRUCTURES: Structure[] = [
   paved('apron', -350, -150, -200, -78),
   paved('apron', -180, -40, -107, -78),
   paved('apron', -30, 95, -120, -78),
-  // Buildings from MassGIS footprints (f-light-geodata: pnpm build-place KGHG).
+  // Buildings from MassGIS footprints (geodata: pnpm build-place KGHG).
   ...fromRows(buildings as BuildingRow[]),
 ];
 
@@ -76,12 +76,12 @@ export const MARSHFIELD: FieldMap = {
   // Drones: a clearing among the houses and trees west of the airport, facing the houses.
   droneStart: { position: [-400, 0, 20], heading: -1.82, pilot: [-390.3, 1.7, 22.5] },
   hills: HILLS,
-  // Trees where the land cover says forest (f-light-geodata: pnpm build-place KGHG), drawn from a file.
+  // Trees where the land cover says forest (geodata: pnpm build-place KGHG), drawn from a file.
   trees: [],
   treeFile: 'maps/marshfield/trees.bin',
   water,
   structures: STRUCTURES,
-  // MassGIS 2025 aerial imagery (f-light-geodata: pnpm build-place KGHG): the flying area at 2.4 m a pixel, the 2 km
+  // MassGIS 2025 aerial imagery (geodata: pnpm build-place KGHG): the flying area at 2.4 m a pixel, the 2 km
   // around the airport (the ground view's area) at 1 m, and 600 m around the RC pilot at 0.3 m.
   imagery: [
     { file: 'maps/marshfield/far.jpg', half: 2500, pixels: 2048 },
@@ -89,7 +89,7 @@ export const MARSHFIELD: FieldMap = {
     { file: 'maps/marshfield/pilot.jpg', half: 300, pixels: 2048, centre: xz(at(-200, -35, 0)) },
   ],
   imageryCredit: 'MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS',
-  // The airport, levelled out to just past the runway's ends (f-light-geodata: pnpm build-place KGHG).
+  // The airport, levelled out to just past the runway's ends (geodata: pnpm build-place KGHG).
   pois: [{ name: 'KGHG', x: CENTRE[0], z: CENTRE[1], radius: RUNWAY_LENGTH / 2 + 100, flatten: 0, blend: 300 }],
   terrainFile: 'maps/marshfield/terrain.bin',
   terrainCredit: 'USGS 3DEP, via Terrain Tiles on AWS (Mapzen)',

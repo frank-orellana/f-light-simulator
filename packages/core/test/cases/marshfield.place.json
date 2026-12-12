@@ -6,7 +6,7 @@
   "kind": "airport",
   "version": 1,
   "built": "2026-12-11T15:41:23.487Z",
-  "builder": "f-light-geodata build-place 1",
+  "builder": "geodata build-place 1",
   "origin": {
     "lat": 42.097499,
     "lon": -70.67302,

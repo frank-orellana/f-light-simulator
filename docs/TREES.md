@@ -11,7 +11,7 @@ by scale, turn and colour, and wind in the vertex shader.
 
 | Stage | Where | What it does |
 |---|---|---|
-| Generate | f-light-geodata (`pnpm build-place`), listed in the place's `place.json` (`features.trees`, read by core `place.ts`) | Land-cover raster over a 2 km square, a 9 m jittered grid, a tree per cell by stand density. Kind = shape (broadleaf, conifer) + 2 × place (upland, swamp, scrub). |
+| Generate | geodata (`pnpm build-place`), listed in the place's `place.json` (`features.trees`, read by core `place.ts`) | Land-cover raster over a 2 km square, a 9 m jittered grid, a tree per cell by stand density. Kind = shape (broadleaf, conifer) + 2 × place (upland, swamp, scrub). |
 | Store | `apps/web/public/maps/<map>/trees.bin` | Int16 quads: x, z (dm), height (dm), kind. No header, no version, not sorted. Marshfield: 13,277 trees, 104 KB, mean height 15.5 m (6.7k upland broadleaf, 2.2k upland conifer, 3.8k swamp broadleaf, 0.5k swamp conifer, 84 scrub). |
 | Load | `field.ts` `loadTreeFile`, core `decodeTrees` | Fetched once on the main thread, decoded into one JS object per tree. Fetched twice in effect: for the renderer and for the physics (`App.vue` `solidTrees`), sharing the promise. |
 | Thin out | core `treeShown(index, share)` | Low 30 %, medium 55 %, high 100 % of trees, by index: the same share everywhere, near or far. |
@@ -206,7 +206,7 @@ each model is scaled to the tree's height (the bush model is lower than 1 m).
 occlusion in vertex colours, UV2 the cluster corners), `billboards.png` (per kind a row of
 6 views at 256 px and above it a row of leaf cover, so bark stays untinted),
 `crowns.png` (the leaves alone, for the core), `impostor.png` and `impostor-normal.png`
-(8 � 8 views of 64 px per kind, side by side), `sprigs.png`, `bark.jpg`,
+(8 � 8 views of 64 px per kind, side by side), `sprigs.png`, `bark.jpg`,
 `bark-normal.jpg` (1K) and `trees.json`. Leaves and bark are photo-scanned CC0 textures
 (ambientCG LeafSet016, Bark012; `tools/models/textures/`), the leaves' colour neutralised
 so the game's tint colours them.
@@ -251,7 +251,7 @@ the billboards and sprigs; leaves per species (needles for the spruce); KTX2.
 - **Tree file v2.** A header (magic, version, origin, tile size, species table), trees
   sorted by tile with an index, species id and seed per tree in place of the kind trick.
   Still small Int16 records; the physics decodes the same file.
-- **Produced in f-light-geodata** (`pnpm build-place`), next to terrain and imagery, and
+- **Produced in geodata** (`pnpm build-place`), next to terrain and imagery, and
   named with a format in `place.json` (`features.trees.format`, as terrain has `FLTR`);
   core `place.ts` mirrors the manifest types, so both repos change together.
 - **Beyond the 2 km square.** Trees from land cover on the world tile grid, impostor only

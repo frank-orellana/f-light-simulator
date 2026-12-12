@@ -21,15 +21,15 @@ const step = (title, command) => {
 step('Packages', 'pnpm install');
 step('Local database (the API\'s, in apps/server/.wrangler)',
   'pnpm --filter @f-light/server exec wrangler d1 migrations apply f-light --local');
-// Baked by f-light-geodata, checked out beside this repo: it downloads elevation tiles (cached
+// Baked by apps/geodata: it downloads elevation tiles (cached
 // in its data/cache/build) on the first run, a few minutes.
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const geodata = join(root, '..', 'f-light-geodata');
+const geodata = join(root, 'apps', 'geodata');
 if (existsSync(join(geodata, 'package.json'))) {
   step('World terrain around the maps',
     `pnpm --dir "${geodata}" install && pnpm --dir "${geodata}" world-terrain KGHG --out="${join(root, 'apps', 'web', 'public', 'tiles', 'terrain')}"`);
 } else {
-  console.log(`\n== World terrain around the maps: skipped, no f-light-geodata at ${geodata}.`
+  console.log(`\n== World terrain around the maps: skipped, no geodata at ${geodata}.`
     + '\nCheck it out there and run this again; until then the ground ends at each map\'s own terrain.');
 }
 step('Tests', 'pnpm test');

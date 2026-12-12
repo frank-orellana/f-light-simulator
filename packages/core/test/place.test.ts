@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { MARSHFIELD, RUNWAY_HEADING, RUNWAY_LENGTH } from '../src/marshfield.ts';
 import { fieldMapFromManifest, placeDataFiles, type PlaceManifest } from '../src/place.ts';
 
-// Marshfield as f-light-geodata builds it (pnpm build-place KGHG): the same place as marshfield.ts.
+// Marshfield as geodata builds it (pnpm build-place KGHG): the same place as marshfield.ts.
 const place = JSON.parse(readFileSync(new URL('./cases/marshfield.place.json', import.meta.url), 'utf8')) as PlaceManifest;
 
 const near = (a: number, b: number, within: number, what: string) =>

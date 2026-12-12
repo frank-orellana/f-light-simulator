@@ -61,7 +61,7 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       verified licences for FAA NASR, MassGIS 2023/2025, Colorado, AWS Terrain Tiles, Poland GUGiK,
       NRW DOP, Ontario OGL, and NSW Spatial Services, verified MassGIS 2025 live up to z20, and
       renamed `data/tiles/README_FOR_CLAUDE_CODE.md` to `data/tiles/README.md`.
-- [x] Merged `data/tile-fetcher` and `f-light-geodata` into one TypeScript project: unified
+- [x] Merged `data/tile-fetcher` and `geodata` into one TypeScript project: unified
       `data/index.sqlite` syncing tile download jobs into `assets`, OurAirports global search
       enriched with FAA NASR runways in the Web UI, and no-op `index.json` diff avoidance.
 - [x] FAA NASR 28-day cycle indexer (`pnpm airports`) and R*Tree CLI search (`pnpm places`).

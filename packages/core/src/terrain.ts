@@ -1,4 +1,4 @@
-// Real ground heights for a map, from a terrain file made by f-light-geodata
+// Real ground heights for a map, from a terrain file made by geodata
 // (pnpm build-place, src/place/terrain.ts): square
 // chunks over a square on the map's origin, each a grid of heights as fine as its place
 // needs (sharp near the places that matter, coarse far away). The grids are already the

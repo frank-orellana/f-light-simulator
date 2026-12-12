@@ -1,6 +1,6 @@
 # POI manifest (place.json v1)
 
-The contract between f-light-geodata, which builds places, and f-light-simulator, which flies them.
+The contract between geodata, which builds places, and f-light-simulator, which flies them.
 Types: `src/place/manifest.ts` here, and the same types in the simulator's `packages/core/src/place.ts`
 (`fieldMapFromManifest(place, basePath, data)` turns a manifest into a `FieldMap`).
 
@@ -41,7 +41,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 | `schema` | `1` |
 | `id` | `airport:KPYM`, `landmark:wikidata:Q…` or `area:<slug>` |
 | `slug`, `name`, `kind` | folder name; display name; `airport` \| `landmark` \| `area` |
-| `version`, `built`, `builder` | build counter; ISO time; `f-light-geodata build-place 1` |
+| `version`, `built`, `builder` | build counter; ISO time; `geodata build-place 1` |
 | `origin` | `{lat, lon, elevation_m, src?: {elevation_ft}}`: the FAA reference point, unless the recipe pins the frame of a map that already ships (Marshfield) |
 | `bounds` | `{half_m, south, west, north, east}`: the square the place's own terrain covers |
 | `airport` | `{icao, faaSiteNo, faaCycle, patternAltitude_m, src, runways[]}` |

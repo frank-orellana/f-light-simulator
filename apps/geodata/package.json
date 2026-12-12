@@ -1,5 +1,5 @@
 {
-  "name": "f-light-geodata",
+  "name": "geodata",
   "private": true,
   "type": "module",
   "description": "Real-world data for f-light simulator: SQLite index of airports, runways, sources and assets, plus local web UI for probing and downloading aerial tiles.",

@@ -1,4 +1,4 @@
-// Buildings made from public footprint data (f-light-geodata's build-place writes them as rows,
+// Buildings made from public footprint data (geodata's build-place writes them as rows,
 // copied into src/data/<map>-buildings.json): turned into the map's solid structures.
 import type { Structure } from './map.ts';
 

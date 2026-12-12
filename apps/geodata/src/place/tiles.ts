@@ -9,7 +9,7 @@ import { BUILD_CACHE } from '../paths.ts';
 
 export const TILE = 256;
 const EARTH = 6378137; // Web Mercator's sphere, metres
-const UA = 'f-light-geodata place builder';
+const UA = 'geodata place builder';
 
 /** Whether fetches are refused: only what is cached may be used. */
 export const network = { offline: false };
