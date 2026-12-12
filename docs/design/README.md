@@ -100,28 +100,55 @@ design viewer to run.
   jumps to the final check.
 
 ### In-game menu (page "In-game menu", `source/InGame.dc.html`, `Ig*.dc.html` views)
-- Five quick buttons stay on screen during flight: Menu, Reset, View, Time speed (shown as
-  1x, 2x, 4x) and Fullscreen. All are icons or short labels, no words. The View icon changes
-  with the view (FPV goggles, cockpit wheel, chase arrow, ground tripod) and the same icons
-  are used in the menu's View choices. Changing view or speed shows a short toast ("View:
-  Chase") instead of a permanent readout. Key hints (Esc, R, V, T, F) show for keyboard
-  players only. Built with U for fullscreen: F already lowers the flaps (keys are rebindable).
-- Menu pauses the sim and opens a "Paused" panel: Resume first, then Flight (reset, view,
-  time speed, fullscreen) and Aircraft and settings (aircraft setup, settings, change
-  flight). Portrait panels slide up from the bottom. Controller: focus ring, A/B hints.
-- "Aircraft" is renamed "Change flight" (aircraft, map or lesson); "Set up" is
-  "Aircraft setup". Names are open to change.
-- Screen zones in flight: quick buttons top left, flight data below them, attitude
-  indicator top centre (top right on phones), controller and fps chips top right, touch
-  sticks at the bottom. The Training HUD card also sits top centre; on phones the
-  attitude indicator must stay right of it or hide during lessons.
-- Selection screens opened from a flight show Back to flight (top right, discards any
-  changes) in place of the close button. Fly becomes New flight. What the bottom bar shows
-  depends on what the player changed:
-  nothing changed: New flight only; another aircraft of the same category (airplane,
-  helicopter, drone): Resume (swaps the aircraft, keeps position) and New flight; different
-  map or category: New flight only, with a note that progress will be lost.
-  Reset becomes Restart lesson in Training (not drawn).
+- Five quick buttons stay on screen during flight: Menu, Reset, View, Time speed (1x, 2x, 4x) and
+  Fullscreen. Icons or short labels only. The View icon changes with the view (FPV: plane with
+  view lines, Cockpit: gauge, Chase: plane with trail, Remote: transmitter) and the same icons
+  appear in the menu's View choices. Changing view, speed or mode shows a short toast. Key
+  hints (Esc, R, V, T, M) show for keyboard players only. There is no fps readout in the
+  mock: the app has its own OSD for it.
+- Menu pauses the sim and opens a "Paused" panel: Resume first, then Flight (Flight mode
+  Trainer/Sport/Acro, reset, view, time speed, fullscreen) and Aircraft and settings (aircraft
+  setup, settings, change flight, leave flight). Portrait panels slide up from the bottom.
+  Controller: focus ring, A/B hints.
+- Leave flight asks for confirmation ("Your progress in this flight will be lost"), then goes
+  to the main menu. Change flight keeps the selection-screen rules below.
+- Flight mode is in the menu because it is important. A mode switch on the controller still
+  takes over until the player picks a mode here again.
+- Lessons (Training HUD) use the same quick buttons and menu, loaded as an overlay: Reset
+  becomes Restart lesson, no Flight mode (the lesson sets it), Change flight is replaced by
+  Exit lesson (confirm, back to the lesson list). The lesson card now sits below the quick
+  buttons so nothing blocks them, and the in-game readout and attitude indicator are hidden
+  during lessons (the lesson OSD replaces them).
+- Controller chip in flight shows only when a controller is the active input.
+- "Aircraft" is renamed "Change flight" (aircraft, map or lesson); "Set up" is "Aircraft setup".
+- Selection screens opened from a flight show Back to flight (top right, discards any changes)
+  in place of the close button. Fly becomes New flight. What the bottom bar shows depends on
+  what the player changed: nothing changed: New flight only; another aircraft of the same
+  category (airplane, helicopter, drone): Resume (swaps the aircraft, keeps position) and New
+  flight; different map or category: New flight only, with a note that progress will be lost.
+
+### Other changes in this pass
+- Welcome: connected but not set up is orange with a main "Set up controller" button; green
+  only when set up (`controller="ready"`). On phones the message is a suggestion (fly with
+  touch, controller or radio is better) and the fallback line says touch sticks work great.
+- Guided calibration: "Load a file" opens the file dialog directly.
+
+### Settings (page "Settings", `source/Settings.dc.html`, `Settings*.dc.html` views)
+- Built like the other screens: header with title and a main Done button, then tabs
+  (General, Controls, Graphics, On-screen display) and the content as grouped cards with blue
+  section titles. Wide screens: tabs as a left list with icons, cards in two columns. Phones
+  upright: tabs as an icon row on top, one column. Phones sideways: tabs as a narrow left rail.
+- Settings are controls, not form fields: toggles for on/off, chips for short choices (quality,
+  resolution, frame-rate limit, season, units, stick mode, on-screen sticks), sliders for
+  field of view and background strength. Only Language and Controller to set up stay as
+  drop-downs. Every setting keeps its help line (shorter ones hide on the smallest screens
+  only where noted in the mock: none are removed).
+- Controls: stick mode shows what each mode means. The keyboard list now includes the in-game
+  keys (reset, view, time speed, flight mode, menu). Fullscreen has no key (F is Flaps down).
+- Frame rate is an on-screen display element (Settings > On-screen display), not part of the
+  in-game menu.
+- Done returns to wherever Settings was opened from (selection screens or the in-game menu).
+
 
 ## Open items
 - Airplane and helicopter names and specs are placeholders.

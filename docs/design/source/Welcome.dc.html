@@ -85,12 +85,12 @@ body{margin:0}
 
 <div style="display:grid;gap:10px;align-content:center">
 <sc-if value="{{ connected }}" hint-placeholder-val="{{ false }}">
-<p role="status" style="color:#8be3a1;font-weight:600">&#10003; {{ padName }} connected</p>
-<button onClick="{{ calibrate }}">Calibrate controller</button>
+<p role="status" style="color:{{ statusColor }};font-weight:600">{{ statusMark }} {{ statusText }}</p>
+<button onClick="{{ calibrate }}" style="{{ calStyle }}">{{ calLabel }}</button>
 </sc-if>
 <sc-if value="{{ missing }}" hint-placeholder-val="{{ true }}">
 <p>Already plugged in? Press a button or move a stick so we can see it.</p>
-<p>No controller? You can still play with {{ fallback }}.</p>
+<p>{{ noPadText }}</p>
 <p><a href="#recommended-radios">See our recommended radio controllers</a><br><span style="font-size:11px">We may earn a commission.</span></p>
 </sc-if>
 <p><a href="#controller-setup">See how to connect and set up your controller</a></p>
@@ -112,7 +112,7 @@ body{margin:0}
 </sc-if>
 </div></div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["app","mobile"],"default":"app"},"controller":{"editor":"enum","options":["detect","connected"],"default":"detect"},"seconds":{"editor":"int","default":10,"min":3,"max":30},"$preview":{"width":1280,"height":720}}'>
+<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["app","mobile"],"default":"app"},"controller":{"editor":"enum","options":["detect","connected","ready"],"default":"detect"},"seconds":{"editor":"int","default":10,"min":3,"max":30},"$preview":{"width":1280,"height":720}}'>
 class Component extends DCLogic {
 state={left:null,held:false,next:null,never:false,pad:null};
 total(){return Number(this.props.seconds??10);}
@@ -122,7 +122,7 @@ let p=null;try{p=[...navigator.getGamepads()].find(Boolean);}catch(e){}
 const name=p?p.id.split('(')[0].trim()||'Controller':null;
 if(name!==this.state.pad)this.setState({pad:name});
 const {held,next}=this.state;
-if(held||next||name||this.props.controller==='connected')return;
+if(held||next||name||this.props.controller==='connected'||this.props.controller==='ready')return;
 const left=(this.state.left??this.total())-1;
 this.setState(left<=0?{next:'menu',left:0}:{left});
 },1000);
@@ -130,12 +130,13 @@ this.setState(left<=0?{next:'menu',left:0}:{left});
 componentWillUnmount(){clearInterval(this.timer);}
 renderVals(){
 const st=this.state,mobile=this.props.platform==='mobile';
-const connected=this.props.controller==='connected'||!!st.pad;
+const connected=this.props.controller==='connected'||this.props.controller==='ready'||!!st.pad,ready=this.props.controller==='ready';
 const left=st.left??this.total(),counting=!connected&&!st.held;
 return {
 showing:!st.next,finished:!!st.next,connected,missing:!connected,
-headline:mobile?'This game works better in Fullscreen and with a controller or radio connected':'This game works better with a controller connected',
-padName:st.pad||'Radio controller',fallback:mobile?'touch':'your keyboard',
+headline:mobile?'Fly with touch, or connect a controller or radio for the best feel':'This game works better with a controller connected',
+statusColor:ready?'#8be3a1':'#ffb36b',statusMark:ready?'\u2713':'!',statusText:(st.pad||'Radio controller')+(ready?' connected and set up':' connected, not set up yet'),calLabel:ready?'Check setup':'Set up controller',calStyle:ready?'':'background:#ff8a3d;border-color:#ff8a3d;color:#1a0d02;font-weight:700',
+padName:st.pad||'Radio controller',fallback:mobile?'touch':'your keyboard',noPadText:mobile?'No controller? Touch sticks work great too.':'No controller? You can still play with your keyboard.',
 canFs:mobile&&!!document.documentElement.requestFullscreen,
 goFs:()=>{const p=document.documentElement.requestFullscreen();if(p)p.catch(()=>{});this.setState({next:'menu'});},
 done:()=>this.setState({next:'menu'}),

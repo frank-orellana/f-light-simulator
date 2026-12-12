@@ -43,7 +43,7 @@ body{margin:0}
 .tr .nar{display:none}
 /* play views */
 .tr .scene{position:absolute;inset:0}.tr .scene svg{width:100%;height:100%;display:block}
-.tr .hudw{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(500px,calc(100cqw - 24px))}
+.tr .hudw{position:absolute;top:66px;left:50%;transform:translateX(-50%);width:min(500px,calc(100cqw - 24px))}
 .tr .hud{box-sizing:border-box;padding:10px 14px;border-radius:12px;border:1px solid #2e4256;background:#0d141cd8;backdrop-filter:blur(6px);line-height:1.35}
 .tr .htop{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;color:#a9bac9}
 .tr .htop .ls{font-weight:600;color:#eef3f7;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -99,11 +99,11 @@ body{margin:0}
 .tr .osd{font-size:11px}
 }
 @container tr (orientation:portrait) and (max-width:500px){
-.tr .hudw{width:calc(100cqw - 16px)}
+.tr .hudw{width:calc(100cqw - 16px);top:56px}
 .tr .osdl{left:12px;bottom:calc(30cqw + 40px)}.tr .osdr{right:12px;bottom:calc(30cqw + 40px)}
 }
-@container tr (orientation:portrait) and (min-width:501px){.tr .osdl{left:16px;top:16px}.tr .osdr{right:16px;top:16px}}
-@container tr (orientation:landscape){.tr .osdl{left:16px;top:16px}.tr .osdr{right:16px;top:16px}}
+@container tr (orientation:portrait) and (min-width:501px){.tr .osdl{left:16px;top:66px}.tr .osdr{right:16px;top:16px}}
+@container tr (orientation:landscape){.tr .osdl{left:16px;top:66px}.tr .osdr{right:16px;top:16px}}
 @container tr ((orientation:portrait) and (max-width:380px)) or ((orientation:landscape) and (max-height:340px)){
 .tr .stage,.tr .desc,.tr .hintl,.tr .ldesc,.tr .nosmall{display:none}
 .tr .hints{display:none}
@@ -113,10 +113,11 @@ body{margin:0}
 }
 @container tr (orientation:landscape) and (max-height:500px){
 .tr .pad{width:min(30cqh,110px)}
-.tr .hudw{width:min(460px,calc(100cqw - 220px))}
+.tr .hudw{width:min(460px,calc(100cqw - 24px))}
 .tr .card{max-width:520px;flex-direction:column}
 }
 @container tr (orientation:landscape) and (max-height:340px){
+.tr .hudw{top:48px}.tr .osdl{top:52px!important}
 .tr .pane{padding:6px 8px;gap:5px}
 .tr .les{min-height:36px;padding:3px 8px}
 .tr .hud{padding:5px 8px}.tr .htop{margin-bottom:3px}
@@ -207,6 +208,18 @@ body{margin:0}
 <sc-if value="{{ showSticks }}" hint-placeholder-val="{{ true }}"><div class="sticks" aria-hidden="true"><sc-for list="{{ sticks }}" as="p" hint-placeholder-count="2"><div class="pad" style="border-color:{{ p.ring }}"><i style="left:50%;top:10%;bottom:10%;width:1px"></i><i style="top:50%;left:10%;right:10%;height:1px"></i><sc-if value="{{ p.hot }}" hint-placeholder-val="{{ false }}"><span class="arrow" style="left:{{ p.ax }};top:{{ p.ay }}">{{ p.arrow }}</span></sc-if><div class="knob" style="left:50%;top:{{ p.ky }}"></div></div></sc-for></div></sc-if>
 </sc-if>
 
+<sc-if value="{{ showIg }}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;pointer-events:none">
+<sc-if value="{{ inKeyPlay }}" hint-placeholder-val="{{ false }}"><dc-import name="InGame" overlay="yes" lesson="yes" input="keyboard" view="play" style="display:block;width:100%;height:100%" hint-size="1280px,720px"></dc-import></sc-if>
+<sc-if value="{{ inKeyMenu }}" hint-placeholder-val="{{ false }}"><dc-import name="InGame" overlay="yes" lesson="yes" input="keyboard" view="menu" style="display:block;width:100%;height:100%" hint-size="1280px,720px"></dc-import></sc-if>
+<sc-if value="{{ inKeyConfirm }}" hint-placeholder-val="{{ false }}"><dc-import name="InGame" overlay="yes" lesson="yes" input="keyboard" view="confirm" style="display:block;width:100%;height:100%" hint-size="1280px,720px"></dc-import></sc-if>
+<sc-if value="{{ inTouchPlay }}" hint-placeholder-val="{{ false }}"><dc-import name="InGame" overlay="yes" lesson="yes" input="touch" view="play" style="display:block;width:100%;height:100%" hint-size="1280px,720px"></dc-import></sc-if>
+<sc-if value="{{ inTouchMenu }}" hint-placeholder-val="{{ false }}"><dc-import name="InGame" overlay="yes" lesson="yes" input="touch" view="menu" style="display:block;width:100%;height:100%" hint-size="1280px,720px"></dc-import></sc-if>
+<sc-if value="{{ inTouchConfirm }}" hint-placeholder-val="{{ false }}"><dc-import name="InGame" overlay="yes" lesson="yes" input="touch" view="confirm" style="display:block;width:100%;height:100%" hint-size="1280px,720px"></dc-import></sc-if>
+<sc-if value="{{ inPadPlay }}" hint-placeholder-val="{{ false }}"><dc-import name="InGame" overlay="yes" lesson="yes" input="pad" view="play" style="display:block;width:100%;height:100%" hint-size="1280px,720px"></dc-import></sc-if>
+<sc-if value="{{ inPadMenu }}" hint-placeholder-val="{{ false }}"><dc-import name="InGame" overlay="yes" lesson="yes" input="pad" view="menu" style="display:block;width:100%;height:100%" hint-size="1280px,720px"></dc-import></sc-if>
+<sc-if value="{{ inPadConfirm }}" hint-placeholder-val="{{ false }}"><dc-import name="InGame" overlay="yes" lesson="yes" input="pad" view="confirm" style="display:block;width:100%;height:100%" hint-size="1280px,720px"></dc-import></sc-if>
+</div></sc-if>
+
 <sc-if value="{{ isSummary }}" hint-placeholder-val="{{ false }}">
 <div class="veil"><div class="card" role="dialog" aria-modal="true" aria-label="Lesson complete">
 <div class="badge" aria-hidden="true" style="background:{{ gradeColor }}">{{ badge }}</div>
@@ -228,7 +241,7 @@ body{margin:0}
 
 </div></div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["menu","hud","summary","xr"],"default":"menu"},"track":{"editor":"enum","options":["rcPlane","realPlane","rcHeli","realHeli","fpvDrone"],"default":"rcPlane"},"nav":{"editor":"boolean","default":false},"hs":{"editor":"enum","options":["running","good","warn","drift","failed","done"],"default":"running"},"input":{"editor":"enum","options":["radio","pad","touch","keyboard","stick","yoke","wheel"],"default":"radio"},"finish":{"editor":"enum","options":["lesson","track","fail"],"default":"lesson"},"$preview":{"width":1280,"height":720}}'>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["menu","hud","summary","xr"],"default":"menu"},"track":{"editor":"enum","options":["rcPlane","realPlane","rcHeli","realHeli","fpvDrone"],"default":"rcPlane"},"nav":{"editor":"boolean","default":false},"hs":{"editor":"enum","options":["running","good","warn","drift","failed","done"],"default":"running"},"input":{"editor":"enum","options":["radio","pad","touch","keyboard","stick","yoke","wheel"],"default":"radio"},"finish":{"editor":"enum","options":["lesson","track","fail"],"default":"lesson"},"ig":{"editor":"enum","options":["play","menu","confirm"],"default":"play"},"$preview":{"width":1280,"height":720}}'>
 // lesson: id, name, description, steps, assist
 const TRACKS=[
 {id:'rcPlane',name:'RC planes',kind:'plane',maps:1,ac:[['Cadet 140','High-wing trainer. Stable and forgiving: the place to start.'],['Kestrel 160','[Kestrel 160 description]']],ls:[
@@ -327,6 +340,7 @@ const ctl=h.ctl,sdef=ctl?SIDE[ctl]:null;
 const phase=p.hs||'running';
 const run=phase!=='failed'&&phase!=='done';
 const cueTxt=run?(h.good?'Good speed — hold steady':cue(input,ctl,h.dir)):'';
+const igin=input==='touch'?'touch':input==='pad'?'pad':'key';
 const onScreen=['touch','radio','pad'].includes(input)&&!vw;
 Object.assign(out,{
 showHud:view==='hud'||vw,hudStyle:vw?'position:static;transform:none;width:100%':'',
@@ -337,6 +351,9 @@ countdown:phase==='failed'?'Restarting step in '+h.count+'…':'',
 cue:cueTxt,cueBd:h.good?'#5ee07e88':'#ff9a2e88',cueBg:h.good?'#5ee07e22':'#ff9a2e22',cueFg:h.good?'#8beea4':'#ffc580',
 hint:run&&h.hint?h.hint:'',warn:run&&h.warn?h.warn:'',showBar:run,pct:Math.round((h.pct||0)*100)+'%',detail:h.detail||'',
 showSticks:view==='hud'&&onScreen,
+showIg:view==='hud',
+inKeyPlay:view==='hud'&&igin==='key'&&(p.ig||'play')==='play',inKeyMenu:view==='hud'&&igin==='key'&&(p.ig||'play')==='menu',inKeyConfirm:view==='hud'&&igin==='key'&&(p.ig||'play')==='confirm',inTouchPlay:view==='hud'&&igin==='touch'&&(p.ig||'play')==='play',inTouchMenu:view==='hud'&&igin==='touch'&&(p.ig||'play')==='menu',inTouchConfirm:view==='hud'&&igin==='touch'&&(p.ig||'play')==='confirm',inPadPlay:view==='hud'&&igin==='pad'&&(p.ig||'play')==='play',inPadMenu:view==='hud'&&igin==='pad'&&(p.ig||'play')==='menu',inPadConfirm:view==='hud'&&igin==='pad'&&(p.ig||'play')==='confirm',
+
 sticks:[0,1].map(side=>{
 const hot=run&&ctl&&sdef[0]===side,hor=hot&&sdef[1]==='x',d=h.dir||1,a=ARROW[ctl||'roll'];
 return {hot,ring:hot?'#ffb178':'rgba(238,243,247,.45)',arrow:hor?a[d>0?1:0]:a[d>0?1:0],

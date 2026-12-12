@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.st{container:st/size;width:100%;height:100vh;overflow:hidden;display:flex;flex-direction:column;background:#0d141c;color:#eef3f7;font-family:Barlow,system-ui,sans-serif;font-size:15px}
+.st button{font:inherit;color:inherit;cursor:pointer;border:1px solid #2c3d4e;background:#17222e;border-radius:10px;min-height:44px;min-width:0;padding:0 14px}
+.st button:focus-visible,.st input:focus-visible{outline:3px solid #6fd0ff;outline-offset:2px}
+.st-hd{display:flex;align-items:center;gap:12px;padding:8px 16px;border-bottom:1px solid #223140;min-height:60px;box-sizing:border-box}
+.st-hd h1{margin:0;flex:1;font:700 28px 'Barlow Condensed',sans-serif}
+.st-body{flex:1;min-height:0;display:grid;grid-template-columns:230px minmax(0,1fr)}
+.st-tabs{display:flex;flex-direction:column;gap:6px;padding:14px 12px;border-right:1px solid #223140;overflow:auto}
+.st-tabs button{display:flex;align-items:center;gap:12px;text-align:left;font-weight:600;min-height:48px;border-color:transparent;background:transparent}
+.st-tabs svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.st-tabs .st-s{display:none}
+.st-main{min-height:0;overflow:auto;padding:16px;box-sizing:border-box}
+.st-cols{columns:2;column-gap:16px;max-width:1200px;margin-inline:auto}
+.st-card{break-inside:avoid;margin:0 0 16px;padding:6px 16px 8px;border-radius:14px;border:1px solid #223140;background:#111b25}
+.st-card h2{margin:10px 0 2px;font:700 19px 'Barlow Condensed',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#6fd0ff}
+.st-sd{margin:0 0 4px;font-size:13px;color:#a9bac9;line-height:1.35}
+.st-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;padding:10px 0;border-top:1px solid #1d2b39}
+.st-card h2+.st-row,.st-sd+.st-row{border-top:none}
+.st-rl{flex:1 1 220px;min-width:0}.st-rl b{display:block;font-weight:600}
+.st-hp{display:block;margin-top:2px;font-size:13px;line-height:1.35;color:#a9bac9}
+.st-ctl{flex:0 0 auto;max-width:100%}.st-wide{flex:1 1 260px}
+.st-seg{display:flex;flex-wrap:wrap;gap:6px}.st-seg button{min-height:40px;font-weight:600;padding:0 14px}
+.st-sw{width:52px;min-height:30px!important;height:30px;padding:0!important;border-radius:99px!important;position:relative}
+.st-sw i{position:absolute;top:3px;width:22px;height:22px;border-radius:50%;background:#eef3f7;transition:left .15s}
+.st-sel{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:150px;font-weight:600}
+.st-rng{display:flex;align-items:center;gap:12px}.st-rng input{flex:1;min-width:0;accent-color:#ff8a3d;height:30px}.st-rng output{min-width:44px;text-align:right;font-variant-numeric:tabular-nums;color:#c3d0db}
+.st-keys{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;width:100%}
+.st-key{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+.st-key kbd,.st-key button{min-width:54px;font:600 15px ui-monospace,monospace;text-align:center}
+.st-item{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;width:100%;padding:8px 0;border-top:1px solid #1d2b39}
+.st-item:first-of-type{border-top:none}
+.st-btns{display:flex;flex-wrap:wrap;gap:8px}.st-btns button{min-height:40px;font-weight:600}
+.st-danger{color:#ffb0b0!important;border-color:#6b3a3a!important}
+.st-note{margin:6px 0 4px;font-size:12px;line-height:1.4;color:#8ea2b4}
+.st-done{background:#ff8a3d!important;border-color:#ff8a3d!important;color:#1a0d02!important;font-weight:700;padding:0 26px!important}
+.st-chips{display:flex;flex-wrap:wrap;gap:6px}.st-chips button{min-height:36px;font-weight:600;padding:0 12px}
+@container st (max-width:899px){
+.st-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.st-tabs{flex-direction:row;gap:6px;border-right:none;border-bottom:1px solid #223140;padding:8px 10px}
+.st-tabs button{flex:1 1 0;flex-direction:column;justify-content:center;gap:2px;min-height:52px;padding:4px 4px;text-align:center;font-size:13px}
+.st-tabs .st-l{display:none}.st-tabs .st-s{display:inline}
+.st-cols{columns:1}
+.st-main{padding:12px}
+}
+@container st (max-width:899px) and (orientation:landscape){
+.st-body{grid-template-columns:96px minmax(0,1fr);grid-template-rows:none}
+.st-tabs{flex-direction:column;border-bottom:none;border-right:1px solid #223140;padding:6px}
+.st-tabs button{flex:none;min-height:46px}
+}
+@container st ((orientation:portrait) and (max-width:420px)) or ((orientation:landscape) and (max-height:500px)){
+.st{font-size:14px}
+.st-hd{min-height:48px;padding:4px 10px}.st-hd h1{font-size:24px}.st-hd button{min-height:38px}
+.st-main{padding:8px}.st-card{padding:4px 12px 6px;margin-bottom:10px}
+.st-row{padding:8px 0}.st-hp{font-size:12px}
+.st-card h2{font-size:17px}
+.st-seg button{min-height:36px;padding:0 11px}.st-keys{column-gap:14px}
+.st-tabs button{min-height:44px}
+}
+@container st (orientation:landscape) and (max-height:340px){
+.st-hd{min-height:40px}.st-hd h1{font-size:22px}.st-hd button{min-height:32px}
+.st-tabs button{min-height:36px;font-size:12px}.st-tabs svg{width:18px;height:18px}
+.st-body{grid-template-columns:80px minmax(0,1fr)}
+}
+@container st (max-width:420px){.st-keys{grid-template-columns:1fr}.st-sel{min-width:0}}
+</style>
+</helmet>
+<div class="st">
+<header class="st-hd"><h1>Settings</h1><button class="st-done" onClick="{{ done }}">Done</button></header>
+<div class="st-body">
+<nav class="st-tabs" role="tablist" aria-label="Settings sections"><sc-for list="{{ tabs }}" as="t" hint-placeholder-count="4"><button role="tab" aria-selected="{{ t.on }}" onClick="{{ t.pick }}" style="background:{{ t.bg }};border-color:{{ t.bd }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ t.d }}"></path></svg><span class="st-l">{{ t.name }}</span><span class="st-s">{{ t.short }}</span></button></sc-for></nav>
+<main class="st-main" role="tabpanel"><div class="st-cols">
+<sc-for list="{{ sections }}" as="s" hint-placeholder-count="3"><section class="st-card"><h2>{{ s.title }}</h2>
+<sc-if value="{{ s.desc }}" hint-placeholder-val="{{ true }}"><p class="st-sd">{{ s.desc }}</p></sc-if>
+<sc-for list="{{ s.rows }}" as="r" hint-placeholder-count="3">
+<sc-if value="{{ r.isToggle }}" hint-placeholder-val="{{ true }}"><div class="st-row"><div class="st-rl"><b>{{ r.label }}</b><sc-if value="{{ r.help }}" hint-placeholder-val="{{ true }}"><span class="st-hp">{{ r.help }}</span></sc-if></div><button class="st-sw st-ctl" role="switch" aria-checked="{{ r.on }}" aria-label="{{ r.label }}" onClick="{{ r.flip }}" style="background:{{ r.bg }};border-color:{{ r.bd }}"><i style="left:{{ r.knob }}"></i></button></div></sc-if>
+<sc-if value="{{ r.isChips }}" hint-placeholder-val="{{ false }}"><div class="st-row" style="opacity:{{ r.op }}"><div class="st-chips"><sc-for list="{{ r.opts }}" as="o" hint-placeholder-count="5"><button role="checkbox" aria-checked="{{ o.on }}" onClick="{{ o.pick }}" style="background:{{ o.bg }};color:{{ o.fg }};border-color:{{ o.bd }}">{{ o.mark }}{{ o.name }}</button></sc-for></div></div></sc-if>
+<sc-if value="{{ r.isSeg }}" hint-placeholder-val="{{ false }}"><div class="st-row"><div class="st-rl"><b>{{ r.label }}</b><sc-if value="{{ r.help }}" hint-placeholder-val="{{ true }}"><span class="st-hp">{{ r.help }}</span></sc-if></div><div class="st-seg st-ctl st-wide" role="group" aria-label="{{ r.label }}" style="justify-content:flex-end"><sc-for list="{{ r.opts }}" as="o" hint-placeholder-count="3"><button aria-pressed="{{ o.on }}" onClick="{{ o.pick }}" style="background:{{ o.bg }};color:{{ o.fg }};border-color:{{ o.bd }}">{{ o.name }}</button></sc-for></div></div></sc-if>
+<sc-if value="{{ r.isSelect }}" hint-placeholder-val="{{ false }}"><div class="st-row"><div class="st-rl"><b>{{ r.label }}</b><sc-if value="{{ r.help }}" hint-placeholder-val="{{ true }}"><span class="st-hp">{{ r.help }}</span></sc-if></div><button class="st-sel st-ctl">{{ r.value }}<span aria-hidden="true">&#9662;</span></button></div></sc-if>
+<sc-if value="{{ r.isSlider }}" hint-placeholder-val="{{ false }}"><div class="st-row"><div class="st-rl" style="flex:0 1 130px"><b>{{ r.label }}</b></div><div class="st-rng st-ctl st-wide"><input type="range" min="{{ r.min }}" max="{{ r.max }}" value="{{ r.val }}" onInput="{{ r.set }}" aria-label="{{ r.label }}"><output>{{ r.text }}</output></div></div></sc-if>
+<sc-if value="{{ r.isButtons }}" hint-placeholder-val="{{ false }}"><div class="st-row"><div class="st-rl"><b>{{ r.label }}</b><sc-if value="{{ r.help }}" hint-placeholder-val="{{ true }}"><span class="st-hp">{{ r.help }}</span></sc-if></div><div class="st-btns st-ctl"><sc-for list="{{ r.btns }}" as="b" hint-placeholder-count="1"><button onClick="{{ b.act }}">{{ b.label }}</button></sc-for></div></div></sc-if>
+<sc-if value="{{ r.isKeys }}" hint-placeholder-val="{{ false }}"><div class="st-keys"><sc-for list="{{ r.keys }}" as="k" hint-placeholder-count="6"><div class="st-key"><span>{{ k.name }}</span><button aria-label="Change key for {{ k.name }}">{{ k.key }}</button></div></sc-for></div></sc-if>
+<sc-if value="{{ r.isSaved }}" hint-placeholder-val="{{ false }}"><div class="st-item"><div class="st-rl" style="flex:1 1 160px"><b>{{ r.label }}</b><span class="st-hp">{{ r.sub }}</span></div><div class="st-btns"><sc-for list="{{ r.btns }}" as="b" hint-placeholder-count="2"><button class="{{ b.cls }}" onClick="{{ b.act }}">{{ b.label }}</button></sc-for></div></div></sc-if>
+<sc-if value="{{ r.isText }}" hint-placeholder-val="{{ false }}"><div class="st-row" style="display:block"><b style="display:block;font-weight:600">{{ r.label }}</b><span class="st-hp">{{ r.help }}</span></div></sc-if>
+<sc-if value="{{ r.isNote }}" hint-placeholder-val="{{ false }}"><p class="st-note">{{ r.label }}</p></sc-if>
+</sc-for></section></sc-for>
+</div></main>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tab":{"editor":"enum","options":["general","controls","graphics","osd"],"default":"general"},"$preview":{"width":1280,"height":720}}'>
+const TABS=[['general','General','General','M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6'],['controls','Controls','Controls','M7 8h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.2 2l-1.3-1.5h-5L8.2 15A3 3 0 0 1 3 13v-1a4 4 0 0 1 4-4zM8 10.5v3M6.5 12h3M16 11.5h.01M18 13.5h.01'],['graphics','Graphics','Graphics','M3 5h18v11H3zM8 20h8M12 16v4'],['osd','On-screen display','On-screen','M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M9 12h6']];
+const MODEDESC={'Mode 1':'Throttle and aileron left, elevator and rudder right.','Mode 2':'Throttle and rudder left, elevator and aileron right.','Mode 3':'Elevator and rudder left, throttle and aileron right.','Mode 4':'Elevator and aileron left, throttle and rudder right.'};
+class Component extends DCLogic {
+state={tab:null,v:{}};
+get(id,def){const v=this.state.v;return v[id]===undefined?def:v[id];}
+put(id,x){this.setState(s=>({v:{...s.v,[id]:x}}));}
+renderVals(){
+const tab=this.state.tab||this.props.tab||'general';
+const G=(id,def)=>this.get(id,def);
+const tg=(id,label,help,def)=>{const on=G(id,def);return {isToggle:true,label,help:help||'',on,flip:()=>this.put(id,!on),bg:on?'#ff8a3d':'#243444',bd:on?'#ff8a3d':'#2c3d4e',knob:on?'26px':'4px'};};
+const sg=(id,label,help,opts,def)=>{const cur=G(id,def);return {isSeg:true,label,help:help||'',opts:opts.map(o=>({name:o,on:o===cur,pick:()=>this.put(id,o),bg:o===cur?'#eef3f7':'#17222e',fg:o===cur?'#0d141c':'#eef3f7',bd:o===cur?'#eef3f7':'#2c3d4e'}))};};
+const sl=(id,label,min,max,def,unit)=>{const v=Number(G(id,def));return {isSlider:true,label,min,max,val:v,text:v+unit,set:e=>this.put(id,e&&e.target?e.target.value:v)};};
+const se=(label,help,value)=>({isSelect:true,label,help:help||'',value});
+const bt=(label,help,btns)=>({isButtons:true,label,help:help||'',btns:btns.map(b=>({label:b,act:()=>{}}))});
+const note=t=>({isNote:true,label:t});
+const D={isToggle:false,isChips:false,isSeg:false,isSelect:false,isSlider:false,isButtons:false,isKeys:false,isSaved:false,isText:false,isNote:false,label:'',help:'',on:false,flip:()=>{},bg:'',bd:'',knob:'',op:'1',opts:[],value:'',min:0,max:0,val:0,set:()=>{},text:'',btns:[],keys:[],sub:''};
+const sec=(title,rows,desc)=>({title,desc:desc||'',rows:rows.map(r=>({...D,...r}))});
+let sections=[];
+if(tab==='general'){
+sections=[
+sec('Language and start',[se('Language','','Auto'),tg('welcome','Show the welcome message at start','',true)]),
+sec('Privacy',[tg('usage','Share anonymous usage data','Controller models, the names you give them, aircraft flown, and error reports. No account, email or IP address.',true)]),
+sec('Flying',[tg('crash','After a crash, restart where it happened','Upright and facing the same way, on the ground there. Reset (R) still goes back to the start.',false),
+note('The aircraft are inspired by real classes of aircraft. They are not affiliated with, endorsed or sponsored by any manufacturer, and carry no manufacturer\'s names or marks.')])];
+}else if(tab==='controls'){
+const mode=G('mode','Mode 2');
+const saved=(name,sub,btns)=>({isSaved:true,label:name,sub,btns:btns.map(b=>({label:b,cls:b==='Delete'?'st-danger':'',act:()=>{}}))});
+sections=[
+sec('Pilot',[sg('mode','Stick mode','The mode you fly in. Every controller and the on-screen sticks follow it. '+MODEDESC[mode],['Mode 1','Mode 2','Mode 3','Mode 4'],'Mode 2')]),
+sec('Controller',[se('Controller to set up','Every controller that is set up flies at once: their sticks add up, and the throttle takes the highest.','Radiomaster Pocket Joystick'),
+{isText:true,label:'Radiomaster Pocket Joystick',help:'1209-4f54-Radiomaster Pocket Joystick'},
+bt('Controller setup','Another controller not listed? Press a button on it: after the page loads, the browser shows each controller only once it is used.',['Controller setup'])]),
+sec('Saved controllers',[saved('Radiomaster Pocket Joystick','Radio · connected',['Export','Delete']),saved('T.Flight Hotas One','Flight stick',['Use for this controller','Export','Delete']),
+bt('Controller files','Export one to a file to keep it or use it on another device.',['Import a controller file'])],'Every controller you have set up.'),
+sec('On-screen sticks',[sg('sticks','On-screen sticks','Shown while flying. Touch or drag them to fly; with a controller, they show its sticks.',['On','Off'],'On')]),
+sec('Keyboard',[{isKeys:true,keys:[['Throttle up','W'],['Throttle down','S'],['Rudder left','A'],['Rudder right','D'],['Nose down','↑'],['Nose up','↓'],['Roll left','←'],['Roll right','→'],['Flaps down','F'],['Flaps up','G'],['Reset','R'],['Change view','V'],['Time speed','T'],['Flight mode','M'],['Menu','Esc']].map(k=>({name:k[0],key:k[1]}))}],'The keyboard always works, also together with a controller or the on-screen sticks. To change a key, click it and press the new one.')];
+}else if(tab==='graphics'){
+sections=[
+sec('Quality',[sg('q','Graphics quality','Sets the options below. Lower is faster and saves battery.',['Low','Medium','High'],'High')]),
+sec('Performance',[sg('res','Render resolution','Percent of the screen\'s full resolution. Lower is faster and saves battery; Auto suits most devices.',['Auto','50%','75%','100%'],'100%'),
+sg('fps','Frame-rate limit','A lower limit saves battery. The flight physics are not affected.',['No limit','60','30'],'No limit'),
+tg('aa','Anti-aliasing','Smooths jagged edges. Changing it restarts the 3D view.',true)]),
+sec('Scene',[sg('video','Radio screen video','Sharpness and frame rate of the camera video on the radio\'s screen.',['Low','Medium','High'],'High'),
+sg('scn','Scenery','How many trees, and how far away houses and trees are drawn.',['Low','Medium','High'],'High'),
+sg('shd','Shadows','What casts a shadow in the sun. Scenery shadows are the slowest.',['Off','Aircraft','Aircraft and scenery'],'Aircraft and scenery'),
+sg('season','Season','',['Summer','Autumn','Winter','Spring'],'Summer')]),
+sec('Field of view',[sl('fovc','Cockpit',-30,30,0,'°'),sl('fovo','Onboard',-30,30,0,'°'),sl('fovh','Chase',-30,30,0,'°'),note('Wider or narrower than each aircraft\'s own setting.')])];
+}else{
+const fd=G('fd',true);
+const chip=(id,name,def)=>{const on=G(id,def);return {name,mark:on?'✓ ':'',on,pick:()=>this.put(id,!on),bg:on?'#eef3f7':'#17222e',fg:on?'#0d141c':'#eef3f7',bd:on?'#eef3f7':'#2c3d4e'};};
+sections=[
+sec('Elements',[tg('fd','Flight data','',true),{isChips:true,op:fd?'1':'.45',opts:[chip('h','Height',true),chip('s','Speed',true),chip('d','Distance',true),chip('t','Throttle',false),chip('m','Mode',true)]},
+tg('att','Attitude and heading','',false),tg('fr','Frame rate','',true),tg('rs','Radio screen','Ground view only: the screen of the radio in your hands.',true),tg('ar','Arrow to the start','Points to the start from the edge of the screen when it is out of sight. Not in the ground view.',true)]),
+sec('Background',[sl('bga','All elements',0,100,25,'%'),sl('bgf','Flight data',0,100,25,'%'),sl('bgr','Frame rate',0,100,25,'%'),sl('bgs','Radio screen',0,100,25,'%')],'How dark the box behind each element is.'),
+sec('Units',[sg('u','Units','',['Metric (m, km/h)','Imperial (ft, mph)'],'Metric (m, km/h)')]),
+sec('Layout',[bt('Edit layout','Place the elements where you want them. Portrait and landscape screens keep their own layout.',['Edit layout'])])];
+}
+return {done:()=>{},
+tabs:TABS.map(t=>({name:t[1],short:t[2],d:t[3],on:t[0]===tab,pick:()=>this.setState({tab:t[0]}),bg:t[0]===tab?'#1b2c3d':'transparent',bd:t[0]===tab?'#ff8a3d':'transparent'})),
+sections};
+}
+}
+</script>
+</body>
+</html>
