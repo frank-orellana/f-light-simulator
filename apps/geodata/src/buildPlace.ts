@@ -126,6 +126,9 @@ const longestRunway = [...axes].sort((a, b) => b.length - a.length)[0];
 const baseRecipe: PlaceRecipe = knownRecipe ?? (() => {
   if (!longestRunway) throw new Error(`${lookupCode}: no runway with both ends located in the index`);
   const slug = (airport.icao ?? airport.id).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+  const prevPath = join(placesDir, slug, 'place.json');
+  const prevManifest = existsSync(prevPath) ? (JSON.parse(readFileSync(prevPath, 'utf8')) as PlaceManifest) : undefined;
+  const effectiveSource = sourceOverride ?? prevManifest?.imagery?.rings?.[0]?.sourceId;
   const startAlong = -Math.max(0, longestRunway.length / 2 - Math.min(120, longestRunway.length * 0.2));
   return {
     icao: airport.icao ?? airport.id,
@@ -135,7 +138,7 @@ const baseRecipe: PlaceRecipe = knownRecipe ?? (() => {
       start: { along: Math.round(startAlong), across: 0 },
       pilot: { along: Math.round(startAlong - 15), across: -30, height: 1.7 },
     },
-    ...(sourceOverride ? { imagery: defaultImagery(sourceOverride) } : {}),
+    ...(effectiveSource ? { imagery: defaultImagery(effectiveSource) } : {}),
     worldReach_m: 10000,
     vintage: {},
   };

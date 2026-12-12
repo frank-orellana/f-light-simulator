@@ -217,8 +217,16 @@ async function syncPlaceToWeb(slug: string): Promise<{ slug: string; version: nu
   }
   const destDir = path.resolve(WEB_PLACES_DIR, clean);
   if (!destDir.startsWith(WEB_PLACES_DIR + path.sep)) throw httpErr(403, 'forbidden');
+  await fsp.rm(destDir, { recursive: true, force: true });
   await fsp.mkdir(destDir, { recursive: true });
-  await fsp.cp(srcDir, destDir, { recursive: true, force: true });
+  await fsp.copyFile(manifestPath, path.join(destDir, 'place.json'));
+  for (const file of manifest.files) {
+    const from = path.resolve(srcDir, file.path);
+    const to = path.resolve(destDir, file.path);
+    if (!from.startsWith(srcDir + path.sep) || !to.startsWith(destDir + path.sep)) continue;
+    await fsp.mkdir(path.dirname(to), { recursive: true });
+    await fsp.copyFile(from, to);
+  }
 
   const indexPath = path.join(WEB_PLACES_DIR, 'index.json');
   let index: PlaceIndex = { schema: 1, generated: new Date().toISOString(), places: [] };

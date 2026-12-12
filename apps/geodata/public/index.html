@@ -462,8 +462,9 @@ function renderPoiPanel(){
   }
   const canBuild=Boolean(d.faa&&(d.code||d.local));
   const buildCode=d.code||d.local||'';
-  const activeSrcId=S.src?.id||d.recipe?.imagerySourceId||'';
-  const activeSrcName=S.src?.name||(d.recipe?.imagerySourceId?d.recipe.imagerySourceId:'terrain only (select a source in Step 2 for imagery)');
+  const prevSrcId=d.place?.imagery?.rings?.[0]?.sourceId||'';
+  const activeSrcId=S.src?.id||d.recipe?.imagerySourceId||prevSrcId||'';
+  const activeSrcName=S.src?.name||(d.recipe?.imagerySourceId?d.recipe.imagerySourceId:prevSrcId?`${prevSrcId} (from previous build)`:'terrain only (select a source in Step 2 for imagery)');
   const bj=S.buildJob&&S.buildJob.icao===buildCode.toUpperCase()?S.buildJob:null;
   const building=bj?.status==='running';
   if(canBuild){
