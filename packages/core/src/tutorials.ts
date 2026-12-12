@@ -107,18 +107,27 @@ export const tutorialAircraft = (tutorial: TutorialSpec): AircraftSpec[] =>
 export const tutorialMaps = (tutorial: TutorialSpec): FieldMap[] =>
   tutorial.maps.map((id) => MAPS.find((m) => m.id === id)).filter((m): m is FieldMap => !!m);
 
-/** Whether a tutorial can be flown today: enabled, with at least one flyable allowed aircraft and one map. */
+/** Whether a tutorial can be flown today: has at least one flyable allowed aircraft and one map.
+ *  Lessons flagged `comingSoon` remain playable for preview/polishing while still showing their badge. */
 export const isTutorialPlayable = (tutorial: TutorialSpec): boolean =>
-  !tutorial.comingSoon && tutorialAircraft(tutorial).some(isFlyable) && tutorialMaps(tutorial).length > 0;
+  tutorialAircraft(tutorial).some(isFlyable) && tutorialMaps(tutorial).length > 0;
 
 /** Whether a track has at least one playable tutorial today. */
 export const isTrackPlayable = (track: TutorialTrackId): boolean =>
   tutorialsIn(track).some(isTutorialPlayable);
 
-/** The first playable tutorial in a track, or its first tutorial if all are coming soon. */
+/** Whether every tutorial in a track is still marked coming soon (unfinished / in polish). */
+export const isTrackComingSoon = (track: TutorialTrackId): boolean => {
+  const list = tutorialsIn(track);
+  return list.length > 0 && list.every((t) => !!t.comingSoon);
+};
+
+/** The first finished playable tutorial in a track, falling back to any playable or first listed. */
 export function firstTutorial(track?: TutorialTrackId): TutorialSpec | undefined {
   const list = track ? tutorialsIn(track) : TUTORIALS;
-  return list.find(isTutorialPlayable) ?? list[0];
+  return list.find((t) => isTutorialPlayable(t) && !t.comingSoon)
+    ?? list.find(isTutorialPlayable)
+    ?? list[0];
 }
 
 /** The default aircraft id for a tutorial: first flyable allowed one, or first listed. */
@@ -140,7 +149,7 @@ export function canStartTutorial(
 ): boolean {
   if (!AVAILABLE_MODES.includes('training')) return false;
   const tutorial = findTutorial(tutorialId);
-  if (!tutorial || tutorial.comingSoon || !aircraftId || !mapId) return false;
+  if (!tutorial || !aircraftId || !mapId) return false;
   if (!tutorial.aircraft.includes(aircraftId) || !tutorial.maps.includes(mapId as MapId)) return false;
   const aircraft = findAircraft(aircraftId);
   const map = MAPS.find((m) => m.id === mapId);

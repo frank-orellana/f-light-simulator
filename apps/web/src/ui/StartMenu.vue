@@ -15,7 +15,7 @@ import { isTutorialCompleted, trackCompletion, type Progress } from '@f-light/co
 import { DEFAULT_PASS_SCORE } from '@f-light/core/training';
 import {
   TUTORIAL_TRACK_IDS, canStartTutorial, defaultTutorialAircraft, defaultTutorialMap,
-  findTutorial, firstTutorial, isTrackPlayable, isTutorialPlayable, tutorialAircraft, tutorialMaps, tutorialsIn,
+  findTutorial, firstTutorial, isTrackComingSoon, isTrackPlayable, isTutorialPlayable, tutorialAircraft, tutorialMaps, tutorialsIn,
   type TutorialSpec, type TutorialTrackId,
 } from '@f-light/core/tutorials';
 import { t } from '../i18n';
@@ -113,7 +113,7 @@ function formatLessonTime(sec: number) {
 }
 
 function trackBadge(track: TutorialTrackId) {
-  if (!isTrackPlayable(track)) return { text: t.training.trackSoon, full: false };
+  if (!isTrackPlayable(track) || isTrackComingSoon(track)) return { text: t.training.trackSoon, full: false };
   const { completed, total } = trackCompletion(props.progress, track);
   if (total > 0 && completed >= total) return { text: '✓', full: true };
   return { text: `${completed}/${total}`, full: false };
@@ -134,6 +134,7 @@ function lessonStatus(lesson: TutorialSpec): { text: string; tone: 'soon' | 'don
     const total = findLesson(lesson.id)?.steps.length;
     if (total) return { text: t.training.stepOf(Math.min(entry.bestStep, total), total), tone: 'progress' };
   }
+  if (lesson.comingSoon) return { text: t.soon, tone: 'soon' };
   return { text: '', tone: 'none' };
 }
 

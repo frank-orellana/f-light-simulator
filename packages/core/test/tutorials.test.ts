@@ -6,7 +6,7 @@ import { MAPS } from '../src/maps.ts';
 import {
   TUTORIALS, TUTORIAL_TRACKS, TUTORIAL_TRACK_IDS,
   canStartTutorial, defaultTutorialAircraft, defaultTutorialMap, findTutorial, firstTutorial,
-  isTrackPlayable, isTutorialPlayable, tutorialAircraft, tutorialMaps, tutorialsIn,
+  isTrackComingSoon, isTrackPlayable, isTutorialPlayable, tutorialAircraft, tutorialMaps, tutorialsIn,
 } from '../src/tutorials.ts';
 
 test('training mode is enabled and every track is defined in the tutorial config', () => {
@@ -36,40 +36,48 @@ test('tutorial ids are unique and every configured aircraft, map and assist leve
   }
 });
 
-test('playability respects comingSoon flags as well as flyable aircraft and maps', () => {
-  assert.ok(isTrackPlayable('rcPlane'));
-  assert.ok(!isTrackPlayable('realPlane'));
-  assert.ok(!isTrackPlayable('fpvDrone'));
-  assert.ok(!isTrackPlayable('rcHeli'));
-  assert.ok(!isTrackPlayable('realHeli'));
+test('all tracks with flyable aircraft are playable while unfinished tracks keep comingSoon badges', () => {
+  for (const id of TUTORIAL_TRACK_IDS) {
+    assert.ok(isTrackPlayable(id), `track ${id} should be playable`);
+  }
+  assert.equal(isTrackComingSoon('rcPlane'), false);
+  assert.equal(isTrackComingSoon('realPlane'), true);
+  assert.equal(isTrackComingSoon('fpvDrone'), true);
+  assert.equal(isTrackComingSoon('rcHeli'), true);
+  assert.equal(isTrackComingSoon('realHeli'), true);
+
+  // Default tutorial still picks the first finished lesson (rcPlane).
+  assert.equal(firstTutorial()?.track, 'rcPlane');
 
   const rcPlane = firstTutorial('rcPlane')!;
   assert.ok(isTutorialPlayable(rcPlane));
   assert.equal(defaultTutorialAircraft(rcPlane), 'cadet');
 
   const rcHeli = firstTutorial('rcHeli')!;
-  assert.ok(!isTutorialPlayable(rcHeli));
+  assert.ok(isTutorialPlayable(rcHeli));
+  assert.equal(rcHeli.comingSoon, true);
   assert.equal(defaultTutorialAircraft(rcHeli), 'heliTrainer');
 
   const realHeli = firstTutorial('realHeli')!;
-  assert.ok(!isTutorialPlayable(realHeli));
+  assert.ok(isTutorialPlayable(realHeli));
+  assert.equal(realHeli.comingSoon, true);
   assert.equal(defaultTutorialAircraft(realHeli), 'heliPiston');
 });
 
-test('a tutorial starts only when enabled, with an allowed flyable aircraft on an allowed map', () => {
+test('a tutorial starts with an allowed flyable aircraft on an allowed map', () => {
   const rcPlane = findTutorial('rc-plane-takeoff')!;
   assert.ok(canStartTutorial(rcPlane.id, 'cadet', 'town'));
   assert.ok(canStartTutorial(rcPlane.id, 'kestrel', 'town'));
   assert.ok(!canStartTutorial(rcPlane.id, 'whoop', 'town')); // wrong aircraft for track
   assert.ok(!canStartTutorial(rcPlane.id, 'cadet', 'marshfield')); // map not allowed yet
 
-  // Tracks marked comingSoon cannot be started until enabled.
-  assert.ok(!canStartTutorial('real-plane-takeoff', 'tourer', 'town'));
-  assert.ok(!canStartTutorial('fpv-drone-hover', 'whoop', 'town'));
-  assert.ok(!canStartTutorial('fpv-drone-acro', 'racer', 'town'));
-  assert.ok(!canStartTutorial('rc-heli-hover', 'heliTrainer', 'town'));
-  assert.ok(!canStartTutorial('real-heli-hover', 'heliPiston', 'town'));
-  assert.ok(!canStartTutorial('real-heli-hover', 'heliTrainer', 'town'));
+  // Preview/coming-soon tracks are enabled and startable with their allowed aircraft and map.
+  assert.ok(canStartTutorial('real-plane-takeoff', 'tourer', 'town'));
+  assert.ok(canStartTutorial('fpv-drone-hover', 'whoop', 'town'));
+  assert.ok(canStartTutorial('fpv-drone-acro', 'racer', 'town'));
+  assert.ok(canStartTutorial('rc-heli-hover', 'heliTrainer', 'town'));
+  assert.ok(canStartTutorial('real-heli-hover', 'heliPiston', 'town'));
+  assert.ok(!canStartTutorial('real-heli-hover', 'heliTrainer', 'town')); // wrong aircraft
   assert.ok(!canStartTutorial('real-heli-hover', undefined, 'town'));
   assert.ok(!canStartTutorial('unknown-lesson', 'cadet', 'town'));
 });
