@@ -22,7 +22,7 @@ import { fadeWithDistance } from './distanceFade';
 import { GRASS, groundMaterial } from './groundMaterial';
 import { terrainMeshes } from './terrain';
 import { instances, levelDistance, tiled } from './tiles';
-import { loadSpecies, planter, type Species } from './vegetation';
+import { KINDS, loadTrees, planter, type Kind, type Trees } from './vegetation';
 
 
 type Paint = (name: string, r: number, g: number, b: number) => StandardMaterial;
@@ -250,37 +250,17 @@ export function loadTerrain(map: FieldMap): Promise<FieldMap> {
 const CONIFER = 1;
 
 /**
- * Trees (core FieldMap.treeFile), one draw call per part and tile: trunks; cones for
- * spruces and cedars; round crowns for broadleaf trees and, high on a long trunk, for
- * pines. Every tree is turned, tilted and shaped a little differently, and coloured by its
- * kind and place in summer and autumn. share: the part of them drawn far away; the others
- * are in tiles of their own (near), shown only near the camera or the aircraft.
- * oak: the oak's model with its levels of detail (vegetation.ts), for the oaks, when loaded.
+ * Trees (core FieldMap.treeFile) as models (vegetation.ts): each kind of tree as one of the
+ * models' kinds, turned, tilted and shaped a little differently, coloured by its kind and
+ * place in summer and autumn. share: the part of them drawn far away; the others are in
+ * tiles of their own (near), shown only near the camera or the aircraft.
  */
 function plantTrees(
-  scene: Scene, paint: Paint, trees: readonly PlantedTree[], map: FieldMap, share: number, reach: number,
-  scenery: SceneryDetail, oak?: Species,
+  scene: Scene, trees: readonly PlantedTree[], map: FieldMap, share: number, reach: number, scenery: SceneryDetail, models: Trees,
 ) {
-  if (!trees.length) return { meshes: [] as Mesh[], casters: [] as Mesh[], shaded: [] as Mesh[], near: [] as Mesh[], show: (_season: Season) => {} };
-  const oaks = oak && planter(scene, oak, scenery, reach, share < 1);
-  // Few faces (thousands are drawn), none never seen: the trunks have no caps.
-  const trunkMesh = MeshBuilder.CreateCylinder('trunk', { height: 1, diameter: 1, tessellation: 4, cap: Mesh.NO_CAP }, scene);
-  trunkMesh.material = paint('bark', 0.33, 0.25, 0.18);
-  const coneMesh = MeshBuilder.CreateCylinder('conifer', { height: 1, diameterTop: 0, diameterBottom: 1, tessellation: 6, cap: Mesh.NO_CAP }, scene);
-  const crownMesh = MeshBuilder.CreateIcoSphere('crown', { radius: 0.5, subdivisions: 1, flat: true }, scene);
-  coneMesh.material = crownMesh.material = paint('leaves', 1, 1, 1); // coloured per tree
-  const trunkReach = Math.min(reach, TRUNKS);
-  fadeWithDistance(trunkMesh.material, trunkReach * FADE, trunkReach);
-  fadeWithDistance(coneMesh.material, reach * FADE, reach);
-  const tiles = () => ({ trunk: tiled(trunkMesh, trunkReach), cone: tiled(coneMesh, reach), crown: tiled(crownMesh, reach) });
-  const far = tiles(), near = share < 1 ? tiles() : far;
+  const planted = planter(scene, models, scenery, reach, share < 1);
   const turn = new Quaternion(), size = new Vector3(), centre = new Vector3();
-  const place = (parts: typeof far.crown, t: PlantedTree, y: number, w: number, h: number, d: number, yaw: number, lean: number, leanTo: number, ...looks: number[][]) => {
-    Quaternion.RotationYawPitchRollToRef(yaw, lean * Math.cos(leanTo), lean * Math.sin(leanTo), turn);
-    parts.add(t.x, t.z, Matrix.Compose(size.set(w, h, d), turn, centre.set(t.x, y, t.z)), ...looks);
-  };
   for (const [i, t] of trees.entries()) {
-    const { trunk, cone, crown } = treeShown(i, share) ? far : near;
     const r = (k: number) => pick(i + k * 0.137); // this tree's own random numbers
     const ground = heightAt(map, t.x, t.z), h = t.height, conifer = t.kind % 2 === 1, where = Math.floor(t.kind / 2);
     const yaw = r(1) * Math.PI * 2, lean = r(2) * 0.08, leanTo = r(3) * Math.PI * 2;
@@ -290,43 +270,18 @@ function plantTrees(
     const turned = leaves.autumn[Math.floor(r(7) * leaves.autumn.length)];
     const summer = leaves.summer.map((c) => c * shade);
     const autumn = turned.map((c, k) => (leaves.summer[k] + (c - leaves.summer[k]) * late) * shade);
-    if (oaks && leaves === OAK) { // the model, a tree 1 m tall: as tall as this one, broad or narrow
-      const wide = 0.75 + r(9) * 0.35;
-      Quaternion.RotationYawPitchRollToRef(yaw, lean * Math.cos(leanTo), lean * Math.sin(leanTo), turn);
-      const matrix = Matrix.Compose(size.set(h * wide, h, h * wide * (0.85 + r(11) * 0.3)), turn, centre.set(t.x, ground, t.z));
-      oaks.add(t.x, t.z, matrix, !treeShown(i, share), summer, autumn);
-    } else if (conifer && (where === 1 || r(8) < 0.5)) { // spruce or cedar: a cone nearly to the ground
-      const w = h * (where === 1 ? 0.22 : 0.3 + r(9) * 0.12);
-      place(trunk, t, ground + h * 0.12, h * 0.025, h * 0.24, h * 0.025, yaw, lean, leanTo);
-      place(cone, t, ground + h * 0.57, w, h * 0.86, w * (0.85 + r(10) * 0.3), yaw, lean, leanTo, summer, autumn);
-    } else if (conifer) { // pine: a long bare trunk, an uneven crown at the top
-      const w = h * (0.35 + r(9) * 0.2);
-      place(trunk, t, ground + h * 0.36, h * 0.03, h * 0.72, h * 0.03, yaw, lean, leanTo);
-      place(crown, t, ground + h * 0.8, w, h * (0.3 + r(10) * 0.15), w * (0.75 + r(11) * 0.4), yaw, lean, leanTo, summer, autumn);
-    } else { // broadleaf: oaks broad, birches narrow; scrub low and bushy
-      const scrub = where === 2;
-      const w = h * (scrub ? 0.8 : leaves === BIRCH ? 0.4 : 0.5 + r(9) * 0.35), tall = h * (0.5 + r(10) * 0.22);
-      place(trunk, t, ground + (h - tall) / 2, h * 0.035, h - tall, h * 0.035, yaw, lean, leanTo);
-      place(crown, t, ground + h - tall / 2, w, tall, w * (0.75 + r(11) * 0.4), yaw, lean, leanTo, summer, autumn);
-    }
+    // Spruces and cedars cones; pines and birches tall and narrow; scrub bushes; the other
+    // broadleaf trees round, some spreading.
+    const kind: Kind = conifer ? (where === 1 || r(8) < 0.5 ? 'spruce' : 'tall')
+      : where === 2 ? 'bush' : leaves === BIRCH ? 'tall' : r(8) < 0.3 ? 'spread' : 'round';
+    const k = KINDS.indexOf(kind), tall = h / models.heights[k], wide = h * (0.85 + r(9) * 0.3);
+    Quaternion.RotationYawPitchRollToRef(yaw, lean * Math.cos(leanTo), lean * Math.sin(leanTo), turn);
+    const matrix = Matrix.Compose(size.set(wide, tall, wide * (0.85 + r(11) * 0.3)), turn, centre.set(t.x, ground, t.z));
+    planted.add(t.x, t.z, matrix, !treeShown(i, share), k, summer, autumn);
   }
-  const build = (set: typeof far) => [set.trunk.build(), set.cone.build(), set.crown.build()];
-  const farParts = build(far), nearParts = near === far ? [] : build(near);
-  for (const source of [trunkMesh, coneMesh, crownMesh]) source.dispose(false, false); // not the materials: the tiles use them
-  const parts = [...farParts, ...nearParts];
-  const old = parts.flatMap((p) => p.meshes), models = oaks?.build();
+  const built = planted.build();
   const looks: Record<Season, number> = { summer: 0, autumn: 1 };
-  return {
-    meshes: [...old, ...models?.meshes ?? []],
-    casters: [...old, ...models?.casters ?? []],
-    /** Those that take the sun's shadows: not the models (see vegetation.ts). */
-    shaded: old,
-    near: [...nearParts.flatMap((p) => p.meshes), ...models?.near ?? []],
-    show: (season: Season) => {
-      for (const p of parts) p.show(looks[season]);
-      models?.show(looks[season]);
-    },
-  };
+  return { ...built, show: (season: Season) => built.show(looks[season]) };
 }
 
 export interface Field {
@@ -374,39 +329,30 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
   const casters = buildStructures(scene, map.structures, paint, reach, photo);
 
   // The perimeter is drawn by boundary.ts, at the active view's.
-  const listed = plantTrees(scene, paint, map.trees.map((t) => ({ ...t, kind: CONIFER })), map, share, treeReach, scenery);
-  casters.push(...listed.casters);
-  const trees = [...listed.meshes], near = [...listed.near];
-  const isTree = new Set<AbstractMesh>(trees);
+  const trees: Mesh[] = [], near: Mesh[] = [];
+  const isTree = new Set<AbstractMesh>();
   meshes.push(...casters);
-  const forests = [listed];
+  const forests: { show(season: Season): void }[] = [];
   for (const mesh of meshes) {
     mesh.freezeWorldMatrix();
     mesh.receiveShadows = true;
   }
-  // Trees from a file (FieldMap.treeFile): planted when it and the models have loaded (the
-  // old shapes for all, if the models fail).
+  // Trees, the map's and those from a file (FieldMap.treeFile): planted when the file and
+  // the models have loaded (none if they fail: the photo still shows the woods).
   let removed = false;
-  if (map.treeFile) {
-    const oak = loadSpecies(scene, 'oak').catch((e: unknown) => {
-      console.warn('trees/oak:', e);
-      return undefined;
-    });
-    void Promise.all([loadTreeFile(map.treeFile), oak]).then(([fromFile, oakModel]) => {
-      if (removed) return;
-      const planted = plantTrees(scene, paint, fromFile, map, share, treeReach, scenery, oakModel);
-      for (const mesh of planted.meshes) mesh.freezeWorldMatrix();
-      for (const mesh of planted.shaded) mesh.receiveShadows = true;
-      meshes.push(...planted.meshes);
-      casters.push(...planted.casters);
-      trees.push(...planted.meshes);
-      for (const mesh of planted.meshes) isTree.add(mesh);
-      near.push(...planted.near);
-      planted.show(season);
-      forests.push(planted);
-    }).catch(() => { /* no trees: the photo still shows the woods */ });
-  }
-  listed.show(season);
+  const listed = map.trees.map((t) => ({ ...t, kind: CONIFER }));
+  void Promise.all([map.treeFile ? loadTreeFile(map.treeFile) : [], loadTrees(scene)]).then(([fromFile, models]) => {
+    if (removed) return;
+    const planted = plantTrees(scene, [...listed, ...fromFile], map, share, treeReach, scenery, models);
+    for (const mesh of planted.meshes) mesh.freezeWorldMatrix();
+    meshes.push(...planted.meshes);
+    casters.push(...planted.casters);
+    trees.push(...planted.meshes);
+    for (const mesh of planted.meshes) isTree.add(mesh);
+    near.push(...planted.near);
+    planted.show(season);
+    forests.push(planted);
+  }).catch((e: unknown) => console.warn('trees:', e));
   return {
     casters,
     trees,
