@@ -122,7 +122,7 @@ every level as a named mesh, plus one texture atlas per season (KTX2 with a PNG 
 | LOD2 | 600 m–2.5 km | Impostor: one quad facing the camera, hemi-octahedral atlas (8×8 views from above the horizon), colour and normal | 2 tris |
 | Beyond | — | Nothing: the aerial photo (or land-cover colour) shows the woods | 0 |
 
-**The oak, end to end (2026-12-11).** `pnpm trees` runs `tools/models/trees.py` in Blender
+**The oak, end to end (2026-12-11; replaced, see "The trees now" below).** `pnpm trees` runs `tools/models/trees.py` in Blender
 and writes `apps/web/public/trees/`: `oak.glb` (meshes `oak_lod0`, 1,364 tris, and
 `oak_lod1`, 240 tris, no materials), `oak-atlas.png` (four leaf clumps, neutral so the game
 tints them per tree and season, and a bark strip right of u 0.875), the impostor views
@@ -144,8 +144,8 @@ the upland broadleaf trees) with it; all other trees keep the old shapes.
   out of the crown shade it instead.
 - **Alpha test:** Babylon 9 tests the final alpha, so the leaf material needs
   `useAlphaFromDiffuseTexture`; without it the cards' clear parts were drawn black.
-- **Tools:** the tree viewer (`pnpm dev`, `/trees.html?species=oak`, also `&season=autumn`,
-  camera `&alpha=&beta=&radius=`) shows a species' three levels side by side; a test spot
+- **Tools:** the tree viewer (`pnpm dev`, `/trees.html`, now every kind's levels; `&season=autumn`,
+  camera `&alpha=&beta=&radius=`); a test spot
   for the RC pilot, `?debug=1&pilot=-450,-120`, stands inside a wood west of the runway at
   Marshfield.
 - **First cost**, from the RC pilot's spot on High: main 70 draw calls and 411k tree
@@ -169,6 +169,57 @@ the upland broadleaf trees) with it; all other trees keep the old shapes.
   preset only. A single scene uniform: no per-tree CPU work.
 - Shadows: the shadow map draws LOD1 or a solid crown hull, not leaf cards, so alpha
   testing never runs in the shadow pass.
+
+### The trees now: clusters near, billboards, impostors far
+
+The oak still looked unnatural, so a tree lab (developers' tool, now removed: git history,
+branch tree-lab) showed five kinds of tree made by each technique side by side. Chosen
+there, and now planted for every tree (an experiment on branch tree-lab):
+
+- **Near: modelled trunk and limbs with leaf clusters** (270-440 triangles): small
+  pictures of a sprig that always face the camera (the vertex shader spreads each quad's
+  corners, gathered at its centre, on the plane facing the camera), lit through from behind
+  by the sun; on High also a **core**, the leaves alone on crossed billboards a little
+  smaller than the tree (+12), so the crown is not see-through. Bark: a photo with its
+  normal map.
+- **Forest: crossed billboards, 6 quads** (12 triangles): six side views of a leaf-card
+  tree of each kind, branches included, rendered in Blender.
+- **Far: impostors** (2 triangles), hemi-octahedral as before, one picture for all kinds.
+
+| Preset | Near | Billboards | Impostors |
+|---|---|---|---|
+| Low | none: billboards from the camera | to 300 m | to the trees' reach (900 m) |
+| Medium | clusters, to 100 m | to 500 m | to 1,500 m |
+| High | clusters + core, to 150 m | to 600 m | to 2,500 m |
+
+Each level hands over to the next with the complementary dither fade. The plan was the
+near technique only where a map marks it (the first tree lines round an airfield, later
+other places of interest); for now the ring round the camera stands in for it.
+
+**Kinds.** `field.ts` gives each tree one of five models by its species: spruces and
+cedars `spruce`; pines and birches `tall`; scrub `bush`; other broadleaf trees `round`, a
+third of them `spread`. The tint (species, place, season) colours the leaves as before;
+each model is scaled to the tree's height (the bush model is lower than 1 m).
+
+**Files.** `pnpm trees` runs `tools/models/trees.py` in Blender (about 30 s) and writes
+`apps/web/public/trees/`: `trees.glb` (per kind `trunk_<kind>` and `clusters_<kind>`,
+occlusion in vertex colours, UV2 the cluster corners), `billboards.png` (per kind a row of
+6 views at 256 px and above it a row of leaf cover, so bark stays untinted),
+`crowns.png` (the leaves alone, for the core), `impostor.png` and `impostor-normal.png`
+(8 � 8 views of 64 px per kind, side by side), `sprigs.png`, `bark.jpg`,
+`bark-normal.jpg` (1K) and `trees.json`. Leaves and bark are photo-scanned CC0 textures
+(ambientCG LeafSet016, Bark012; `tools/models/textures/`), the leaves' colour neutralised
+so the game's tint colours them.
+
+**Draw calls.** The billboards are one mesh per kind (their shadows need each kind's
+picture in its UVs); the impostor is one mesh for all kinds (the kind in the tint's w);
+trunks, clusters and cores one per kind. Only the billboards cast shadows (alpha tested):
+the shadow pass would not spread the clusters' corners (a `ShadowDepthWrapper` could).
+First count from the RC pilot's spot, High: main 56 draws, 45k triangles; inside the wood
+at `pilot=-450,-120`, 102 draws, 112k triangles; Low there, 26 draws, 13k triangles.
+
+**Next:** measure on the devices; marked areas for the near trees; baked normal maps for
+the billboards and sprigs; leaves per species (needles for the spruce); KTX2.
 
 ### Step 4: a vegetation module
 
