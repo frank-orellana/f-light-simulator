@@ -41,6 +41,8 @@ export const es: Messages = {
     switchCall: (mode: string) => `Interruptor de modo de vuelo: ${mode}`,
     fields: { height: 'Altura', speed: 'Velocidad', distance: 'Distancia', throttle: 'Acelerador', mode: 'Modo' },
     flaps: 'Flaps',
+    devSpeed: 'Real',
+    devSimRate: (rate: string) => `sim ${rate}×`,
     rotor: 'Rotor',
     background: 'Fondo',
     allElements: 'Todos los elementos',

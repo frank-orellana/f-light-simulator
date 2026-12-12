@@ -38,6 +38,9 @@ export const en = {
     switchCall: (mode: string) => `Flight mode switch: ${mode}`,
     fields: { height: 'Height', speed: 'Speed', distance: 'Distance', throttle: 'Throttle', mode: 'Mode' },
     flaps: 'Flaps', // shown with the flight data while they are down
+    // Dev builds only: speed measured from ground covered per real second, and sim time per real time.
+    devSpeed: 'Real',
+    devSimRate: (rate: string) => `sim ${rate}×`,
     rotor: 'Rotor', // a helicopter's rotor speed
     background: 'Background',
     allElements: 'All elements',

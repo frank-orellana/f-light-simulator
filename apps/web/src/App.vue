@@ -50,6 +50,7 @@ import { keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
 import InGameMenu from './ui/InGameMenu.vue';
 import { createSound } from './audio/sound';
+import { createSpeedCheck } from './dev/speedCheck';
 import { soundLevels } from '@f-light/core/sound';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
 import TrainingHud, { type TrainingInputKind } from './ui/TrainingHud.vue';
@@ -502,6 +503,7 @@ function onKey(code: string) {
 }
 
 const sound = createSound();
+const speedCheck = import.meta.env.DEV ? createSpeedCheck() : undefined;
 let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
 const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
 function frame(elapsed: number) {
@@ -558,6 +560,11 @@ function frame(elapsed: number) {
     : r.lowRpm ? 'lowRpm' : r.lowG ? 'lowG' : r.vortexRing ? 'vortexRing' : r.highRpm ? 'highRpm' : undefined;
   status.orientation = [...s.orientation] as Quat; // a copy: the model turns its own in place, unseen by Vue
   if (elapsed > 0) status.fps = status.fps ? status.fps * 0.95 + 0.05 / elapsed : 1 / elapsed;
+  if (speedCheck) {
+    const { real, simRate } = speedCheck.update(s.position, session.sim.time, running);
+    status.devSpeed = real;
+    status.devSimRate = simRate;
+  }
   sound.update(running ? soundLevels(s) : null, running && status.stall, s.crashed, profile.value.soundVolume, elapsed);
   return s;
 }

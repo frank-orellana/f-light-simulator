@@ -23,6 +23,8 @@ export const status = reactive({
   outside: false, // beyond the field's perimeter
   orientation: [0, 0, 0, 1] as Quat,
   fps: 0, // frames drawn per second, smoothed
+  // Dev only (dev/speedCheck.ts): ground covered per real second, m/s, and simulated seconds per real one.
+  devSpeed: 0, devSimRate: 0,
   resetIn: 0, // whole seconds until the automatic reset after a crash
   returnIn: 0, // whole seconds left to fly back inside the perimeter; 0 when inside
   // The start as the camera sees it: -1..1 across the screen (x right, y up) when ahead;
