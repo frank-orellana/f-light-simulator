@@ -49,6 +49,8 @@ import { controls, radioScreen, raw, status } from './ui/live';
 import { keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
 import InGameMenu from './ui/InGameMenu.vue';
+import { createSound } from './audio/sound';
+import { soundLevels } from '@f-light/core/sound';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
 import TrainingHud, { type TrainingInputKind } from './ui/TrainingHud.vue';
 import TrainingSummary from './ui/TrainingSummary.vue';
@@ -415,6 +417,10 @@ function changeRestartInPlace(on: boolean) {
   profile.value.restartInPlace = session.restartInPlace = on;
   save();
 }
+function changeSoundVolume(volume: number) {
+  profile.value.soundVolume = volume;
+  save();
+}
 function changeShowWelcome(on: boolean) {
   profile.value.showWelcome = on;
   save();
@@ -495,6 +501,7 @@ function onKey(code: string) {
   if (code === keys.fastForward) nextSpeed();
 }
 
+const sound = createSound();
 let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
 const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
 function frame(elapsed: number) {
@@ -551,6 +558,7 @@ function frame(elapsed: number) {
     : r.lowRpm ? 'lowRpm' : r.lowG ? 'lowG' : r.vortexRing ? 'vortexRing' : r.highRpm ? 'highRpm' : undefined;
   status.orientation = [...s.orientation] as Quat; // a copy: the model turns its own in place, unseen by Vue
   if (elapsed > 0) status.fps = status.fps ? status.fps * 0.95 + 0.05 / elapsed : 1 / elapsed;
+  sound.update(running ? soundLevels(s) : null, running && status.stall, s.crashed, profile.value.soundVolume, elapsed);
   return s;
 }
 
@@ -777,7 +785,7 @@ onErrorCaptured((_err, instance) => {
     :device-key="pad?.key ?? ''" :show-keyboard="onComputer"
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @show-welcome="changeShowWelcome"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @show-welcome="changeShowWelcome" @sound-volume="changeSoundVolume"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />

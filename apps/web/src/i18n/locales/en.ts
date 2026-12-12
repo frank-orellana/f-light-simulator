@@ -19,9 +19,11 @@ export const en = {
   settingsTabsShort: { general: 'General', controls: 'Controls', graphics: 'Graphics', osd: 'On-screen' },
   settingsSections: {
     start: 'Language and start', privacy: 'Privacy', flying: 'Flying', controllerFiles: 'Controller files',
-    performance: 'Performance', scene: 'Scene',
+    performance: 'Performance', scene: 'Scene', sound: 'Sound',
   },
   done: 'Done',
+  soundVolume: 'Volume',
+  soundNote: 'Motor, wind, crashes and the stall warning. A first version: made by the game, not recorded.',
   controllerFilesNote: 'Export one to a file to keep it or use it on another device.',
   stickModeShort: (mode: number) => `Mode ${mode}`,
   osd: {
@@ -302,7 +304,7 @@ export const en = {
     speedToast: (speed: string) => `Time speed ${speed}`,
     setup: 'Aircraft setup',
     setupSub: 'Rates and camera',
-    settingsSub: 'Controls, graphics, display',
+    settingsSub: 'Controls, graphics, sound',
     changeFlight: 'Change flight',
     changeFlightSub: 'Aircraft, map or lesson',
   },

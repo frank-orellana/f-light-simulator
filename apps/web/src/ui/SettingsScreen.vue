@@ -45,6 +45,7 @@ const emit = defineEmits<{
   telemetry: [on: boolean];
   restartInPlace: [on: boolean];
   showWelcome: [on: boolean];
+  soundVolume: [volume: number];
   touch: [mode: TouchMode];
   calibrate: [];
   selectController: [index: number];
@@ -164,6 +165,20 @@ async function importFile(e: Event) {
               <div class="rl"><b>{{ t.showWelcome }}</b></div>
               <button class="sw" role="switch" :aria-checked="profile.showWelcome" :aria-label="t.showWelcome" @click="emit('showWelcome', !profile.showWelcome)"><i /></button>
             </div>
+          </section>
+          <section class="card">
+            <h2>{{ t.settingsSections.sound }}</h2>
+            <div class="row">
+              <div class="rl sl"><b>{{ t.soundVolume }}</b></div>
+              <div class="rng ctl wide">
+                <input
+                  type="range" min="0" max="100" step="5" :value="Math.round(profile.soundVolume * 100)" :aria-label="t.soundVolume"
+                  @input="emit('soundVolume', percentOf($event))"
+                >
+                <output>{{ profile.soundVolume ? t.graphics.percent(Math.round(profile.soundVolume * 100)) : t.off }}</output>
+              </div>
+            </div>
+            <p class="note">{{ t.soundNote }}</p>
           </section>
           <section class="card">
             <h2>{{ t.settingsSections.privacy }}</h2>

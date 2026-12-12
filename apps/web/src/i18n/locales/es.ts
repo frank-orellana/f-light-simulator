@@ -22,9 +22,11 @@ export const es: Messages = {
   settingsTabsShort: { general: 'General', controls: 'Controles', graphics: 'Gráficos', osd: 'Pantalla' },
   settingsSections: {
     start: 'Idioma e inicio', privacy: 'Privacidad', flying: 'Vuelo', controllerFiles: 'Archivos de control',
-    performance: 'Rendimiento', scene: 'Escena',
+    performance: 'Rendimiento', scene: 'Escena', sound: 'Sonido',
   },
   done: 'Listo',
+  soundVolume: 'Volumen',
+  soundNote: 'Motor, viento, choques y el aviso de pérdida. Una primera versión: generada por el juego, no grabada.',
   controllerFilesNote: 'Exporta uno a un archivo para guardarlo o usarlo en otro dispositivo.',
   stickModeShort: (mode: number) => `Modo ${mode}`,
   osd: {
@@ -297,7 +299,7 @@ export const es: Messages = {
     speedToast: (speed: string) => `Velocidad del tiempo ${speed}`,
     setup: 'Ajustes de la aeronave',
     setupSub: 'Tasas y cámara',
-    settingsSub: 'Controles, gráficos, pantalla',
+    settingsSub: 'Controles, gráficos, sonido',
     changeFlight: 'Cambiar vuelo',
     changeFlightSub: 'Aeronave, mapa o lección',
   },
