@@ -1,0 +1,317 @@
+// Builds a place for f-light-simulator: its airport from data/index.sqlite (FAA NASR) by ICAO,
+// plus what its recipe (place/recipes.ts) adds, into places/<slug>/ (place.json and its files,
+// docs/POI_MANIFEST.md), then rewrites places/index.json. Downloads are cached in
+// data/cache/build, so building again fetches nothing.
+//   pnpm build-place KPYM                     everything but the world tiles
+//   pnpm build-place KGHG --offline           only what is cached; a missing tile is an error
+//   pnpm build-place KGHG --only=terrain      some steps: ground, terrain, features
+//   pnpm build-place KGHG --world[=km]        also the shared world terrain tiles (default: worldReach)
+//   pnpm build-place KGHG --out=D:/places     another places folder (default data/places, or F_LIGHT_PLACES)
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { openIndex } from './db.ts';
+import { PLACES_DIR } from './paths.ts';
+import { TERRAIN_SOURCE } from './place/elevation.ts';
+import { buildFeatures, FEATURE_FILES } from './place/features.ts';
+import { buildImage } from './place/ground.ts';
+import {
+  ftToM, INDEX_SCHEMA, PLACE_SCHEMA, type PlaceFile, type PlaceIndex, type PlaceLandmark,
+  type PlaceManifest, type PlacePoi, type PlaceRunway, type PlaceSource, type Vec3,
+} from './place/manifest.ts';
+import { findRecipe, type OnRunway, type RunwayAxes } from './place/recipes.ts';
+import { geoToLocal, localToGeo, type GeoPoint } from './place/simCore.ts';
+import { buildTerrain, TERRAIN_HALF } from './place/terrain.ts';
+import { network } from './place/tiles.ts';
+import { bakeWorldTiles } from './place/worldTerrain.ts';
+
+const BUILDER = 'f-light-geodata build-place 1';
+const STEPS = ['ground', 'terrain', 'features'] as const;
+
+// --- Arguments ---------------------------------------------------------------------------
+
+const args = process.argv.slice(2);
+const flag = (name: string) => {
+  const a = args.find((x) => x === `--${name}` || x.startsWith(`--${name}=`));
+  return a === undefined ? undefined : a.includes('=') ? a.slice(a.indexOf('=') + 1) : '';
+};
+const code = args.find((a) => !a.startsWith('--'));
+if (!code) {
+  console.error('usage: build-place <ICAO> [--offline] [--only=ground,terrain,features] [--world[=km]] [--out=dir]');
+  process.exit(1);
+}
+network.offline = flag('offline') !== undefined;
+const only = flag('only')?.split(',').filter(Boolean);
+const doStep = (s: (typeof STEPS)[number]) => !only || only.includes(s);
+const placesDir = flag('out') || PLACES_DIR;
+
+const recipe = findRecipe(code);
+if (!recipe) throw new Error(`No recipe for ${code}: add one to src/place/recipes.ts`);
+
+// --- The airport, from the index ---------------------------------------------------------
+
+const db = openIndex();
+interface AirportRow {
+  site_no: string; id: string; icao: string | null; name: string; lat: number; lon: number;
+  elevation_ft: number | null; pattern_altitude_ft: number | null; cycle: string;
+}
+const airport = db.prepare(`SELECT site_no, id, icao, name, lat, lon, elevation_ft, pattern_altitude_ft, cycle
+  FROM airports WHERE icao = ? OR id = ? ORDER BY (icao = ?) DESC LIMIT 1`)
+  .get(recipe.icao, recipe.icao.replace(/^K/, ''), recipe.icao) as unknown as AirportRow | undefined;
+if (!airport) throw new Error(`${recipe.icao} is not in data/index.sqlite: run pnpm airports`);
+
+const runwayRows = db.prepare('SELECT id, length_ft, width_ft, surface FROM runways WHERE site_no = ? ORDER BY id')
+  .all(airport.site_no) as unknown as { id: string; length_ft: number | null; width_ft: number | null; surface: string | null }[];
+const endRows = db.prepare(`SELECT runway, id, true_heading, lat, lon, elevation_ft, displaced_threshold_ft
+  FROM runway_ends WHERE site_no = ? ORDER BY runway, id`).all(airport.site_no) as unknown as {
+  runway: string; id: string; true_heading: number | null; lat: number | null; lon: number | null;
+  elevation_ft: number | null; displaced_threshold_ft: number | null;
+}[];
+
+const runways: PlaceRunway[] = runwayRows.map((r) => ({
+  id: r.id,
+  length_m: ftToM(r.length_ft),
+  width_m: ftToM(r.width_ft),
+  surface: r.surface,
+  src: { length_ft: r.length_ft, width_ft: r.width_ft },
+  ends: endRows.filter((e) => e.runway === r.id).map((e) => ({
+    id: e.id,
+    trueHeading_deg: e.true_heading,
+    lat: e.lat,
+    lon: e.lon,
+    elevation_m: ftToM(e.elevation_ft),
+    displacedThreshold_m: ftToM(e.displaced_threshold_ft),
+    src: { elevation_ft: e.elevation_ft, displacedThreshold_ft: e.displaced_threshold_ft },
+  })),
+}));
+
+const origin: GeoPoint = recipe.origin
+  ? { lat: recipe.origin.lat, lon: recipe.origin.lon, elevation: recipe.origin.elevation_m }
+  : { lat: airport.lat, lon: airport.lon, elevation: ftToM(airport.elevation_ft) ?? 0 };
+
+// --- Geometry in the local frame ---------------------------------------------------------
+
+const mm = (v: number) => Math.round(v * 1000) / 1000;
+
+/** Each runway with both ends located, in the place's axes (ends in the order the id names them). */
+const axes: RunwayAxes[] = runways.flatMap((r) => {
+  const [a, b] = r.id.split('/').map((id) => r.ends.find((e) => e.id === id));
+  if (!a?.lat || !a.lon || !b?.lat || !b.lon) return [];
+  const [ax, az] = geoToLocal(origin, a.lat, a.lon), [bx, bz] = geoToLocal(origin, b.lat, b.lon);
+  const centre: [number, number] = [(ax + bx) / 2, (az + bz) / 2];
+  const heading = Math.atan2(bx - ax, bz - az);
+  const sin = Math.sin(heading), cos = Math.cos(heading);
+  return [{
+    id: r.id, centre, heading, length: Math.hypot(bx - ax, bz - az),
+    axes: (x: number, z: number) => {
+      const dx = x - centre[0], dz = z - centre[1];
+      return { along: dx * sin + dz * cos, across: dx * cos - dz * sin };
+    },
+  }];
+});
+
+const spawnRunway = axes.find((r) => r.id === recipe.spawn.runway);
+if (!spawnRunway) throw new Error(`${recipe.icao}: no runway ${recipe.spawn.runway} with both ends in the index`);
+const onRunway = ({ along, across }: OnRunway, y: number): Vec3 => {
+  const { centre, heading } = spawnRunway;
+  const sin = Math.sin(heading), cos = Math.cos(heading);
+  return [centre[0] + along * sin + across * cos, y, centre[1] + along * cos - across * sin];
+};
+const start = onRunway(recipe.spawn.start, 0);
+const pilot = onRunway(recipe.spawn.pilot, recipe.spawn.pilot.height);
+
+/** The airport, levelled out to just past its runways' ends. */
+const flatten: PlacePoi[] = (() => {
+  if (!axes.length) return [];
+  const ends = axes.flatMap((r) => [-1, 1].map((s) => [
+    r.centre[0] + s * r.length / 2 * Math.sin(r.heading), r.centre[1] + s * r.length / 2 * Math.cos(r.heading),
+  ]));
+  const xs = ends.map((e) => e[0]), zs = ends.map((e) => e[1]);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+  const radius = Math.max(...ends.map(([x, z]) => Math.hypot(x - cx, z - cz))) + 100;
+  return [{ name: airport.icao ?? airport.id, x: mm(cx), z: mm(cz), radius: mm(radius), flatten: 0, blend: 300 }];
+})();
+
+const outDir = join(placesDir, recipe.slug);
+mkdirSync(outDir, { recursive: true });
+console.log(`${recipe.icao} → ${outDir}${network.offline ? ' (offline)' : ''}`);
+
+// --- Sources -----------------------------------------------------------------------------
+
+interface SourceRow {
+  id: string; name: string; licence: string; credit: string | null; commercial_redistribution: string | null;
+  attribution_required: string | null; terms_url: string | null; verification: string | null;
+  endpoint: string | null; sample_url: string | null;
+}
+const sourceRow = (id: string) => db.prepare('SELECT * FROM sources WHERE id = ?').get(id) as unknown as SourceRow | undefined;
+
+// --- Build -------------------------------------------------------------------------------
+
+const ringCentre = (centre?: 'pilot'): [number, number] | undefined =>
+  centre === 'pilot' ? [Math.round(pilot[0]), Math.round(pilot[2])] : undefined;
+
+if (recipe.imagery && doStep('ground')) {
+  const src = sourceRow(recipe.imagery.sourceId);
+  const tiles = src?.sample_url ?? src?.endpoint;
+  if (!tiles?.includes('{z}')) throw new Error(`${recipe.imagery.sourceId}: no {z}/{x}/{y} tile URL in the sources table`);
+  for (const ring of recipe.imagery.rings) {
+    await buildImage(origin, { file: `${ring.name}.jpg`, half: ring.half, pixels: ring.pixels, centre: ringCentre(ring.centre) },
+      { cacheKey: recipe.imagery.sourceId, tiles, maxZoom: recipe.imagery.maxZoom }, outDir);
+  }
+}
+if (doStep('terrain')) await buildTerrain(origin, flatten, outDir, 'terrain.bin');
+const features = recipe.features?.(axes);
+if (features && doStep('features')) await buildFeatures({ slug: recipe.slug, origin, outDir }, features);
+
+const worldKm = flag('world');
+if (worldKm !== undefined) {
+  const radius = worldKm ? Number(worldKm) * 1000 : recipe.worldReach_m;
+  await bakeWorldTiles(recipe.slug, origin, radius, flag('world-out') || join(placesDir, 'tiles', 'terrain'));
+}
+
+// --- The manifest ------------------------------------------------------------------------
+
+const has = (file: string) => existsSync(join(outDir, file));
+
+const imagery = recipe.imagery && recipe.imagery.rings.every((r) => has(`${r.name}.jpg`))
+  ? {
+    rings: recipe.imagery.rings.map((r) => ({
+      name: r.name, file: `${r.name}.jpg`, half_m: r.half, pixels: r.pixels,
+      ...(r.centre ? { centre: ringCentre(r.centre) } : {}), sourceId: recipe.imagery!.sourceId,
+    })),
+    tileJob: null,
+  }
+  : undefined;
+const terrain = has('terrain.bin') ? { file: 'terrain.bin', format: 'FLTR' as const, sourceId: TERRAIN_SOURCE } : undefined;
+const featureFiles = features && {
+  ...(has(FEATURE_FILES.trees) ? { trees: { file: FEATURE_FILES.trees, sourceId: features.landCoverSourceId } } : {}),
+  ...(has(FEATURE_FILES.buildings) ? { buildings: { file: FEATURE_FILES.buildings, sourceId: features.footprintsSourceId } } : {}),
+  ...(has(FEATURE_FILES.water) ? { water: { file: FEATURE_FILES.water, sourceId: features.landCoverSourceId } } : {}),
+};
+
+const half = TERRAIN_HALF;
+const [south, west] = localToGeo(origin, -half, -half);
+const [north, east] = localToGeo(origin, half, half);
+
+const landmarks: PlaceLandmark[] = (db.prepare(`SELECT id, name, kind, lat, lon, size_m, source FROM landmarks
+  WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? ORDER BY id`).all(south, north, west, east) as unknown as {
+  id: string; name: string; kind: string | null; lat: number; lon: number; size_m: number | null; source: string | null;
+}[]).map((l) => {
+  const [x, z] = geoToLocal(origin, l.lat, l.lon);
+  return { id: l.id, name: l.name, kind: l.kind, lat: l.lat, lon: l.lon, x: mm(x), z: mm(z), size_m: l.size_m, sourceId: l.source };
+});
+
+const used = [...new Set([
+  'faa-nasr',
+  ...(imagery ? [recipe.imagery!.sourceId] : []),
+  ...(terrain ? [TERRAIN_SOURCE] : []),
+  ...Object.values(featureFiles ?? {}).map((f) => f.sourceId),
+  ...landmarks.flatMap((l) => (l.sourceId ? [l.sourceId] : [])),
+])];
+const reasons: string[] = [];
+const sources: PlaceSource[] = used.map((id) => {
+  const row = sourceRow(id);
+  if (!row) {
+    reasons.push(`${id}: not in the sources table`);
+    return { id, licence: 'unknown', credit: null, commercialRedistribution: null, attributionRequired: null, termsUrl: null, vintage: null };
+  }
+  if (row.commercial_redistribution !== 'yes') reasons.push(`${id}: commercial_redistribution is ${row.commercial_redistribution ?? 'unset'}`);
+  if (!row.verification?.startsWith('verified')) reasons.push(`${id}: verification is ${row.verification ?? 'unset'}`);
+  return {
+    id,
+    licence: row.licence,
+    credit: row.credit,
+    commercialRedistribution: row.commercial_redistribution,
+    attributionRequired: row.attribution_required,
+    termsUrl: row.terms_url,
+    vintage: id === 'faa-nasr' ? airport.cycle : recipe.vintage[id] ?? null,
+  };
+});
+
+// The credits that must ship with the files.
+writeFileSync(join(outDir, 'ATTRIBUTION.txt'), sources.map((s) => {
+  const row = sourceRow(s.id);
+  return `${s.credit ?? row?.name ?? s.id}\n  Source: ${s.id}${s.vintage ? ` (${s.vintage})` : ''}\n  Licence: ${s.licence}`
+    + `\n  Commercial redistribution: ${s.commercialRedistribution ?? 'unknown'}${s.termsUrl ? `\n  Terms: ${s.termsUrl}` : ''}`;
+}).join('\n\n') + '\n');
+
+function listFiles(dir: string): PlaceFile[] {
+  const out: PlaceFile[] = [];
+  const walk = (d: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name !== 'place.json') {
+        const data = readFileSync(p);
+        out.push({ path: relative(dir, p).replace(/\\/g, '/'), bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') });
+      }
+    }
+  };
+  walk(dir);
+  return out.sort((a, b) => (a.path < b.path ? -1 : 1));
+}
+const files = listFiles(outDir);
+
+const manifestPath = join(outDir, 'place.json');
+const previous = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) as PlaceManifest : undefined;
+const sameFiles = previous && JSON.stringify(previous.files) === JSON.stringify(files);
+
+const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+const manifest: PlaceManifest = {
+  schema: PLACE_SCHEMA,
+  id: `airport:${airport.icao ?? airport.id}`,
+  slug: recipe.slug,
+  name: recipe.name ?? title(airport.name),
+  kind: 'airport',
+  version: previous ? previous.version + (sameFiles ? 0 : 1) : 1,
+  built: sameFiles ? previous.built : new Date().toISOString(),
+  builder: BUILDER,
+  origin: {
+    lat: origin.lat, lon: origin.lon, elevation_m: origin.elevation,
+    ...(recipe.origin ? {} : { src: { elevation_ft: airport.elevation_ft ?? undefined } }),
+  },
+  bounds: { half_m: half, south, west, north, east },
+  airport: {
+    icao: airport.icao,
+    faaSiteNo: airport.site_no,
+    faaCycle: airport.cycle,
+    patternAltitude_m: ftToM(airport.pattern_altitude_ft),
+    src: { patternAltitude_ft: airport.pattern_altitude_ft },
+    runways,
+  },
+  spawn: {
+    start: start.map(mm) as Vec3,
+    startHeading_deg: mm(spawnRunway.heading * 180 / Math.PI),
+    pilot: pilot.map(mm) as Vec3,
+  },
+  flatten,
+  ...(imagery ? { imagery } : {}),
+  ...(terrain ? { terrain } : {}),
+  ...(featureFiles ? { features: featureFiles } : {}),
+  landmarks,
+  worldReach_m: recipe.worldReach_m,
+  sources,
+  release: { shippable: reasons.length === 0, reasons },
+  files,
+};
+writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+console.log(`place.json: version ${manifest.version}, ${files.length} files, `
+  + `${manifest.release.shippable ? 'shippable' : `not shippable: ${reasons.join('; ')}`}`);
+
+// --- places/index.json -------------------------------------------------------------------
+
+const index: PlaceIndex = { schema: INDEX_SCHEMA, generated: new Date().toISOString(), places: [] };
+for (const d of readdirSync(placesDir, { withFileTypes: true })) {
+  const path = join(placesDir, d.name, 'place.json');
+  if (!d.isDirectory() || !existsSync(path)) continue;
+  const m = JSON.parse(readFileSync(path, 'utf8')) as PlaceManifest;
+  index.places.push({
+    id: m.id, slug: m.slug, name: m.name, kind: m.kind, lat: m.origin.lat, lon: m.origin.lon, version: m.version,
+    path: `${d.name}/place.json`,
+    bytes: m.files.reduce((n, f) => n + f.bytes, statSync(path).size),
+    shippable: m.release.shippable,
+  });
+}
+index.places.sort((a, b) => (a.id < b.id ? -1 : 1));
+writeFileSync(join(placesDir, 'index.json'), JSON.stringify(index, null, 2) + '\n');
+console.log(`index.json: ${index.places.length} places`);

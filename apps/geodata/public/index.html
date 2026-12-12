@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>f-light geodata — Tile Fetcher</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font:13px/1.4 system-ui,Segoe UI,sans-serif;color:#1d2330;display:flex;height:100vh}
+#side{width:430px;min-width:380px;overflow-y:auto;border-right:1px solid #d6dbe4;background:#f7f8fa;padding:10px 12px}
+#map{flex:1}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#59647a;margin:14px 0 6px}h2:first-child{margin-top:0}
+h2 span{background:#2b5fd9;color:#fff;border-radius:9px;padding:0 6px;margin-right:4px}
+input,select,button{font:inherit}input[type=text],input[type=number],select{padding:4px 6px;border:1px solid #c4cad6;border-radius:4px;background:#fff}
+button{padding:4px 9px;border:1px solid #b8c0cf;border-radius:4px;background:#fff;cursor:pointer}button:hover{background:#eef2fb}
+button.primary{background:#2b5fd9;color:#fff;border-color:#2b5fd9}button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}.row>input[type=text]{flex:1;min-width:120px}
+.small{font-size:11.5px;color:#59647a}.err{color:#b3261e}.ok{color:#1a7f37}
+#acRes{position:relative}#acRes div{padding:4px 6px;border-bottom:1px solid #e5e8ee;cursor:pointer;background:#fff}#acRes div:hover{background:#eaf0ff}
+.src{background:#fff;border:1px solid #d6dbe4;border-radius:5px;margin:4px 0;padding:5px 7px}.src.sel{border-color:#2b5fd9;box-shadow:0 0 0 1px #2b5fd9}.src.oot{opacity:.58}
+.src label{display:flex;gap:6px;align-items:flex-start;cursor:pointer}
+.b{display:inline-block;border-radius:9px;padding:0 6px;font-size:11px;margin-right:3px;border:1px solid transparent}
+.b.ok{background:#dff5e3;color:#14612c}.b.caution{background:#fff0cc;color:#7a5200}.b.blocked{background:#fde0de;color:#8c1d18}.b.cov{background:#d8e8ff;color:#12408f}.b.nocov{background:#eceff4;color:#667}
+.impact{margin-top:4px;padding:4px 6px;border-radius:4px;background:#fff8e6;border-left:3px solid #d99b00;font-size:11.5px;color:#4a3500;line-height:1.35}
+.impact.warn{background:#fdf0ef;border-left-color:#c62828;color:#5c1613}
+details{margin-top:3px}summary{cursor:pointer;color:#59647a;font-size:11.5px}
+table{border-collapse:collapse;width:100%}td,th{padding:2px 5px;border-bottom:1px solid #e5e8ee;text-align:right;font-size:12px}th:first-child,td:first-child{text-align:left}
+.job{background:#fff;border:1px solid #d6dbe4;border-radius:5px;padding:6px 8px;margin:5px 0}
+.bar{height:6px;background:#e3e7ee;border-radius:3px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:#2b5fd9}
+code{background:#eef0f4;padding:0 3px;border-radius:3px;user-select:all;word-break:break-all}
+.mode{position:absolute;z-index:1000;top:10px;left:50px;background:#fff;border:1px solid #b8c0cf;border-radius:5px;padding:4px 8px;box-shadow:0 1px 4px #0003}
+.mode label{margin-right:10px;cursor:pointer}
+.tip{text-decoration:underline dotted #9aa4b8;text-underline-offset:2px;cursor:help}
+.b[data-tip]{cursor:help}
+.tipwrap{display:inline-flex}
+#tip{position:fixed;z-index:9999;max-width:300px;padding:6px 8px;border-radius:5px;background:#1d2330;color:#f7f8fa;font:12px/1.35 system-ui,Segoe UI,sans-serif;box-shadow:0 3px 12px #0004;pointer-events:none;opacity:0;transition:opacity .1s;white-space:pre-line}
+#tip.on{opacity:1}
+.leaflet-tooltip.poi-tt{background:#1d2330;color:#f7f8fa;border:1px solid #394357;border-radius:6px;padding:6px 9px;box-shadow:0 4px 14px #0005;font:12px/1.4 system-ui,Segoe UI,sans-serif;max-width:310px;white-space:normal}
+.leaflet-tooltip.poi-tt::before{border-top-color:#1d2330}
+.poi-tt .tt-title{font-weight:600;font-size:12.5px;color:#fff}
+.poi-tt .tt-sub{color:#c6d0e3;font-size:11.5px}
+.poi-tt .tt-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.poi-tt .tt-b{border-radius:8px;padding:0 6px;font-size:10.5px;background:#2f3a4f;color:#dce6f8}
+.poi-tt .tt-b.ok{background:#1a5e2f;color:#d6fae0}.poi-tt .tt-b.info{background:#1e4599;color:#d8e7ff}
+.poi-tt .tt-hint{margin-top:4px;font-size:10.5px;color:#93a2be}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:3px;vertical-align:middle}
+#poiPanel{display:none;width:410px;min-width:340px;max-width:44vw;overflow-y:auto;border-left:1px solid #d6dbe4;background:#f7f8fa;padding:0 0 16px}
+#poiPanel.open{display:block}
+.poi-hd{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #d6dbe4;padding:10px 12px}
+.poi-hd-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.poi-hd-title{font-size:14.5px;font-weight:600;line-height:1.25}
+.poi-close{padding:1px 7px;font-size:15px;line-height:1.2}
+.poi-body{padding:8px 12px}
+.psec{background:#fff;border:1px solid #d6dbe4;border-radius:6px;padding:8px 10px;margin:8px 0}
+.psec h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#59647a;margin:0 0 6px;display:flex;justify-content:space-between;align-items:center}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px}
+.kv dt{color:#59647a}.kv dd{margin:0;word-break:break-word}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.thumb{display:block;text-decoration:none;color:inherit;border:1px solid #d6dbe4;border-radius:4px;overflow:hidden;background:#111}
+.thumb img{display:block;width:100%;height:78px;object-fit:cover}
+.thumb div{background:#fff;padding:3px 5px;font-size:10.5px;color:#3a4457;line-height:1.25}
+.plist{margin:4px 0 0;padding:0;list-style:none}.plist li{padding:4px 0;border-bottom:1px solid #eef0f4;font-size:12px}.plist li:last-child{border-bottom:0}
+.rwy-lbl{background:rgba(15,23,42,.88);color:#fff;border:1px solid #00d4ff;border-radius:3px;padding:1px 4px;font:700 10.5px/1.15 system-ui,Segoe UI,sans-serif;white-space:nowrap;transform:translate(-50%,-50%);box-shadow:0 1px 4px #0006}
+#rwyBar{display:none;margin-left:6px;padding-left:6px;border-left:1px solid #d6dbe4}
+#rwyBar.on{display:inline-flex;gap:5px;align-items:center}
+</style></head><body>
+<div id="side">
+<h2 data-tip="Set the reference point used to probe source coverage, pre-fill the download label, and center the Radius selector."><span>1</span>Location</h2>
+<div class="row"><input type="text" id="aq" placeholder="Airport: ICAO / IATA / name (e.g. KGHG, Marshfield)" autocomplete="off" data-tip="Search worldwide airports (OurAirports) enriched with FAA NASR runway data from data/index.sqlite (type 2+ characters)."></div>
+<div id="acRes"></div>
+<div class="row"><input type="text" id="pq" placeholder="Place (press Enter, uses OSM Nominatim)" data-tip="Geocode a city, address, or landmark via OpenStreetMap Nominatim. Press Enter to search (rate-limited to 1 req/sec)."><input type="text" id="ll" placeholder="lat, lon" style="max-width:150px" data-tip="Enter decimal WGS84 coordinates (e.g. 42.0983, -70.6722), comma or space separated."><button id="llGo" data-tip="Jump the map and Location pin to the lat, lon coordinates.">Go</button></div>
+<div id="locInfo" class="small">Pick an airport above, click an airport dot, or choose “Pick point” on the map and click anywhere.</div>
+<div id="faaInfo" class="small"></div>
+<div id="links" class="small"></div>
+
+<h2 data-tip="Choose an imagery or elevation source from data/index.sqlite (sources table) to preview on the map and download."><span>2</span>Source</h2>
+<div class="row"><span class="tipwrap" data-tip="Tests which sources have imagery at the pinned Location.&#10;Skips out-of-region sources locally, then fetches 1 sample tile (up to z15) per in-region source and rejects 404s or blank solid tiles."><button id="probeBtn" disabled>Check coverage here</button></span><span class="tipwrap" data-tip="Clear the currently selected source and remove its live preview overlay from the map. (You can also click the selected source again.)"><button id="unpickBtn" disabled>Unselect</button></span><span id="probeStat" class="small"></span></div>
+<div class="row small"><label data-tip="Sources that are blocked for automated download, non-commercial, or still require legal verification before shipping are hidden by default (and their map tiles stay off unless you opt in)."><input type="checkbox" id="showNotRec"> Show not-recommended sources (<span id="notRecCount">0</span>)</label></div>
+<div id="srcList"></div>
+
+<h2 data-tip="Define the geographic footprint to download by selecting Web Mercator grid cells on the map."><span>3</span>Area</h2>
+<div class="row"><span class="tip" data-tip="Grid size used ONLY to paint/select your geographic footprint (does NOT limit download zoom).&#10;Higher z = smaller squares for tighter selection; lower z = larger squares for fast wide selection.&#10;Changing this clears your current selection.">Selection tile level</span> <select id="zsel" data-tip="Grid zoom level used for selecting your footprint (z8 = ~150 km tiles, z12 = ~7 km tiles, z14 = ~1.8 km tiles). Changing clears current selection."></select>
+<span class="small">Click a tile to toggle. Shift+drag adds, Shift+Alt+drag removes.</span></div>
+<div class="row"><span class="tip" data-tip="Selects all cells at the current Selection tile level within ±radius km around the pinned Location, and switches the map to 'Select tiles' mode.">Radius</span> <input type="number" id="rad" value="3" min="0.5" step="0.5" style="width:60px" data-tip="Half-width in kilometers around the pinned Location to select."> km around location <button id="radBtn" data-tip="Add all selection-grid tiles within this radius around the pinned Location.">Select</button>
+<button id="clrBtn" data-tip="Clear all currently selected orange footprint tiles.">Clear</button></div>
+<div id="selInfo" class="small" data-tip="Total selected geographic footprint at the Selection tile level. Step 4 subdivides (or merges) these cells into the actual download zoom levels.">No tiles selected.</div>
+
+<h2 data-tip="Pick the zoom-level pyramid to download for your selected footprint, then sample tiles to estimate disk size."><span>4</span>Levels &amp; size</h2>
+<div class="row"><span class="tip" data-tip="Lowest (coarsest/overview) Web Mercator zoom level to download. Levels below Selection tile level automatically deduplicate into shared parent tiles.">From z</span> <select id="zmin" data-tip="Minimum (coarsest) zoom level to download."></select> <span class="tip" data-tip="Highest (most detailed) Web Mercator zoom level to download, capped at the source's native max zoom.&#10;Each +1 zoom level multiplies tile count by 4×.">to z</span> <select id="zmax" data-tip="Maximum (finest) zoom level to download, capped at the source's native max zoom."></select>
+<span class="tipwrap" data-tip="Counts exact tiles per zoom level for your footprint and fetches up to 10 random sample tiles at max z to estimate total size and imagery coverage.&#10;Required before Download is enabled."><button id="estBtn" disabled>Estimate size</button></span></div>
+<div id="estOut" class="small">Choose a source and select tiles.</div>
+
+<h2 data-tip="Download the selected tile pyramid to data/tiles/ along with manifest.json, tiles.jsonl, and ATTRIBUTION.txt, and index it in data/index.sqlite."><span>5</span>Download</h2>
+<div class="row"><input type="text" id="label" placeholder="Label (e.g. KGHG)" data-tip="Short label used in the output folder name (data/tiles/<timestamp>_<label>_<source_id>/) and manifest.json."></div>
+<div id="ovr" style="display:none" class="row err"><label data-tip="Bypasses the blocked-source or tile-cap safety rail (throttled to low concurrency). Only enable if you have provider permission."><input type="checkbox" id="ovrChk"> I have the provider's permission / accept responsibility (override)</label></div>
+<div class="row"><span class="tipwrap" data-tip="Starts a background download job saving tiles to data/tiles/<job>/tiles/{z}/{x}/{y}.{ext} plus manifest.json, tiles.jsonl, missing.jsonl, and ATTRIBUTION.txt.&#10;Run 'Estimate size' (Step 4) first to enable."><button class="primary" id="dlBtn" disabled>Download</button></span><span id="dlStat" class="small"></span></div>
+<h2 data-tip="Download jobs saved in data/tiles/ (and synced to data/index.sqlite). Jobs persist across restarts — interrupted or cancelled jobs can be resumed without re-downloading tiles already on disk.">Jobs</h2><div id="jobs" class="small">No jobs yet.</div>
+</div>
+<div style="position:relative;flex:1;display:flex"><div id="map"></div>
+<div class="mode"><label data-tip="Click anywhere on the map to move the pinned Location and re-check source coverage.&#10;Airport dots open the POI side panel with runways, built place data, downloads, and cache."><input type="radio" name="mode" value="pick" checked> Pick point</label><label data-tip="Shows the Selection tile level grid on the map.&#10;Click a cell to toggle it, Shift+drag to add a box, or Shift+Alt+drag to remove a box."><input type="radio" name="mode" value="tiles"> Select tiles</label>
+<label data-tip="Toggle the live preview overlay of the selected source on top of OpenStreetMap (fetched on demand through the local server, not saved to disk)."><input type="checkbox" id="showSrc" checked> source imagery</label>
+<span class="small" style="margin-left:4px" data-tip="Map POI marker colours:&#10;• Green: built place in data/places/&#10;• Blue: recipe ready or downloaded tile job&#10;• Red: airport (visible at zoom 8+)"><span class="dot" style="background:#1a7f37"></span>built <span class="dot" style="background:#2b5fd9"></span>recipe/tiles <span class="dot" style="background:#c0392b"></span>airport</span>
+<span id="rwyBar" class="small"><span id="rwyBarTxt"></span><button id="rwyBarFit" style="padding:1px 6px;font-size:11px" data-tip="Zoom the map to fit the currently displayed runway overlay.">Fit</button><button id="rwyBarClr" style="padding:1px 6px;font-size:11px" data-tip="Remove the runway overlay from the map.">Hide</button></span> <span id="gridHint" class="small" data-tip="Grid lines hide when more than 1,500 cells are in view to keep the map responsive. Zoom in or pick a lower Selection tile level."></span></div></div>
+<aside id="poiPanel" aria-label="POI details"></aside>
+<div id="tip"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const api=(p,o)=>fetch(p,o).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.statusText);return j});
+const post=(p,b)=>api(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});
+const fmt=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':(b/1e3).toFixed(0)+' KB';
+const lon2x=(lon,z)=>Math.max(0,Math.min(2**z-1,Math.floor((lon+180)/360*2**z)));
+const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.max(0,Math.min(2**z-1,Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)))};
+const x2lon=(x,z)=>x/2**z*360-180, y2lat=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI;
+const S={loc:null,sources:[],probe:{},src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true,poi:null,poiFootprintSlug:null,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()}};
+
+// ---- tooltips
+const tipEl=$('#tip'); let tipTarget=null;
+function posTip(e){
+  const pad=10,w=tipEl.offsetWidth,h=tipEl.offsetHeight;
+  let x=e.clientX+12,y=e.clientY+14;
+  if(x+w+pad>innerWidth)x=Math.max(pad,e.clientX-w-12);
+  if(y+h+pad>innerHeight)y=Math.max(pad,e.clientY-h-12);
+  tipEl.style.left=x+'px'; tipEl.style.top=y+'px';
+}
+document.addEventListener('mouseover',e=>{
+  const el=e.target.closest?.('[data-tip]');
+  if(!el||!el.dataset.tip){tipTarget=null;tipEl.classList.remove('on');return}
+  if(el===tipTarget)return;
+  tipTarget=el; tipEl.textContent=el.dataset.tip; tipEl.classList.add('on'); posTip(e);
+});
+document.addEventListener('mousemove',e=>{
+  if(!tipTarget)return;
+  if(!tipTarget.isConnected){tipTarget=null;tipEl.classList.remove('on');return}
+  posTip(e);
+});
+document.addEventListener('mouseout',e=>{
+  if(tipTarget&&!e.relatedTarget?.closest?.('[data-tip]')){tipTarget=null;tipEl.classList.remove('on')}
+});
+document.addEventListener('mousedown',()=>{tipTarget=null;tipEl.classList.remove('on')});
+
+// ---- map
+const map=L.map('map',{boxZoom:false}).setView([39,-98],4);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+const canvas=L.canvas({padding:.5}), gridG=L.layerGroup().addTo(map), selG=L.layerGroup().addTo(map), placeG=L.layerGroup().addTo(map), rwyG=L.layerGroup().addTo(map), apG=L.layerGroup().addTo(map), featG=L.layerGroup().addTo(map);
+let marker=null;
+const mode=()=>document.querySelector('input[name=mode]:checked').value;
+
+// ---- location & FAA NASR details
+function renderFaa(faa){
+  if(!faa){$('#faaInfo').innerHTML='';return}
+  const elev=faa.elevation_ft!=null?`${faa.elevation_ft} ft MSL`:'';
+  const tpa=faa.pattern_altitude_ft!=null?` · TPA ${faa.pattern_altitude_ft} ft`:'';
+  const rwys=(faa.runways||[]).map(r=>`${r.id} (${r.length_ft||'?'}×${r.width_ft||'?'} ft ${r.surface||''})`).join(', ');
+  $('#faaInfo').innerHTML=`<span class="tip" data-tip="Authoritative runway and elevation metadata from FAA NASR (${esc(faa.cycle)}) stored in data/index.sqlite.">FAA NASR</span>: ${esc(elev)}${esc(tpa)}${rwys?` · Rwy ${esc(rwys)}`:''}`;
+}
+function setLoc(lat,lon,label,code,name,zoom,faa){
+  S.loc={lat,lon,label,code,name};
+  if(marker)map.removeLayer(marker); marker=L.marker([lat,lon]).addTo(map);
+  map.setView([lat,lon],zoom||13);
+  $('#locInfo').innerHTML=`<b>${esc(label)}</b> ${lat.toFixed(5)}, ${lon.toFixed(5)} <a href="#" id="openPoiLink" data-tip="Open the right-hand POI panel with detailed runways, built place info, downloads, and build cache.">POI details</a>`;
+  $('#openPoiLink').onclick=e=>{e.preventDefault();openPoi({code,ident:code,lat,lon,name:name||label})};
+  renderFaa(faa||null);
+  if(!faa&&code){api('/api/faa/'+encodeURIComponent(code)).then(d=>{if(S.loc?.code===code)renderFaa(d)}).catch(()=>{})}
+  $('#label').value=code||label.replace(/[^A-Za-z0-9]+/g,'_').slice(0,20);
+  const g=`https://www.google.com/maps/@${lat},${lon},17z/data=!3m1!1e3`, o=`https://www.openstreetmap.org/#map=17/${lat}/${lon}`, b=`https://www.bing.com/maps?cp=${lat}~${lon}&lvl=17&style=h`;
+  $('#links').innerHTML=`<span class="tip" data-tip="External map links for visual reference only — Google and Bing imagery are never fetched or downloaded by this tool.">Look around (view only)</span>: <a target=_blank href="${g}">Google satellite</a> · <a target=_blank href="${o}">OSM</a> · <a target=_blank href="${b}">Bing</a> · <a href="#" id="cp" data-tip="Copy 'lat, lon' to clipboard.">copy lat,lon</a>`;
+  $('#cp').onclick=e=>{e.preventDefault();navigator.clipboard.writeText(lat+', '+lon)};
+  $('#probeBtn').disabled=false; doProbe();
+}
+let aT; $('#aq').oninput=()=>{clearTimeout(aT);aT=setTimeout(async()=>{const q=$('#aq').value.trim();if(q.length<2){$('#acRes').innerHTML='';return}
+  try{const r=await api('/api/airports?q='+encodeURIComponent(q));$('#acRes').innerHTML=r.map((a,i)=>`<div data-i="${i}"><b>${esc(a.code)}</b> ${esc(a.name)} <span class=small>${esc(a.city||'')} ${esc(a.country)} · ${a.type.replace('_',' ')}${a.faa?.runways?.length?` · ${a.faa.runways.length} rwy`:''}</span></div>`).join('');
+  $('#acRes').querySelectorAll('div').forEach(d=>d.onclick=()=>{const a=r[+d.dataset.i];$('#acRes').innerHTML='';$('#aq').value=a.code+' '+a.name;setLoc(a.lat,a.lon,a.code+' '+a.name,a.code,a.name,14,a.faa);openPoi({code:a.code,ident:a.ident,lat:a.lat,lon:a.lon,name:a.name})})}
+  catch(e){$('#acRes').innerHTML='<div class=err>'+esc(e.message)+'</div>'}},200)};
+$('#pq').onkeydown=async e=>{if(e.key!=='Enter')return;try{const r=await api('/api/geocode?q='+encodeURIComponent(e.target.value));if(!r.length)return $('#locInfo').textContent='No results.';
+  $('#acRes').innerHTML=r.map((a,i)=>`<div data-i="${i}">${esc(a.name)}</div>`).join('');$('#acRes').querySelectorAll('div').forEach(d=>d.onclick=()=>{const a=r[+d.dataset.i];$('#acRes').innerHTML='';setLoc(a.lat,a.lon,a.name.split(',')[0],null,null,14)})}catch(er){$('#locInfo').textContent=er.message}};
+$('#llGo').onclick=()=>{const m=$('#ll').value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);if(m)setLoc(+m[1],+m[2],'Custom point',null,null,14)};
+
+// ---- POI map markers, rich hover tooltips, and right-hand detail panel
+const fmtType=t=>t?t.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()):'Airport';
+const fmtUse=u=>u==='PU'?'Public':u==='PR'?'Private':u||'';
+const ftToM=ft=>ft!=null?Math.round(ft*0.3048):null;
+
+function poiTooltipHtml(a){
+  const faa=a.faaSummary, p=a.poi||{};
+  const placeLine=[fmtType(a.type),a.city,a.region||a.country,fmtUse(faa?.use)].filter(Boolean).join(' · ');
+  const elevFt=a.elevation_ft;
+  const elevTxt=elevFt!=null?`Elev ${Math.round(elevFt).toLocaleString()} ft (${ftToM(elevFt)} m)`:'';
+  const lr=faa?.longestRunway;
+  const rwyTxt=lr?`Rwy ${lr.id} ${lr.length_ft?Math.round(lr.length_ft).toLocaleString():'?'}×${lr.width_ft||'?'} ft ${lr.surface||''}${faa.runwayCount>1?` (+${faa.runwayCount-1} more)`:''}`:'';
+  const techLine=[elevTxt,rwyTxt].filter(Boolean).join(' · ');
+  const badges=[];
+  if(p.hasPlace)badges.push(`<span class="tt-b ok">✓ Built place (${esc(p.placeSlug)} · ${fmt(p.placeBytes)}${p.placeShippable?' · shippable':''})</span>`);
+  else if(p.hasRecipe)badges.push(`<span class="tt-b info">Recipe: ${esc(p.recipeSlug)}</span>`);
+  if(p.tileJobs>0)badges.push(`<span class="tt-b info">${p.tileJobs} tile job${p.tileJobs>1?'s':''}</span>`);
+  if(p.inRegionRecommended>0)badges.push(`<span class="tt-b">${p.inRegionRecommended} recommended imagery source${p.inRegionRecommended>1?'s':''}</span>`);
+  return `<div class="tt-title">${esc(a.code)} — ${esc(a.name)}</div>`+
+    (placeLine?`<div class="tt-sub">${esc(placeLine)}</div>`:'')+
+    (techLine?`<div class="tt-sub">${esc(techLine)}</div>`:'')+
+    (badges.length?`<div class="tt-badges">${badges.join('')}</div>`:'')+
+    `<div class="tt-hint">Click for details, downloads &amp; cache</div>`;
+}
+
+function addAirportMarker(a,group){
+  const p=a.poi||{};
+  const style=p.hasPlace
+    ?{radius:7,color:'#0f5223',fillColor:'#1a7f37',weight:2,fillOpacity:.9}
+    :(p.hasRecipe||p.tileJobs>0)
+      ?{radius:6,color:'#1a42a0',fillColor:'#2b5fd9',weight:2,fillOpacity:.85}
+      :{radius:5,color:'#c0392b',fillColor:'#e04f43',weight:1,fillOpacity:.8};
+  L.circleMarker([a.lat,a.lon],style)
+    .bindTooltip(poiTooltipHtml(a),{direction:'top',offset:[0,-6],opacity:.97,className:'poi-tt'})
+    .on('click',ev=>{
+      L.DomEvent.stopPropagation(ev);
+      $('#aq').value=a.code+' '+a.name;
+      setLoc(a.lat,a.lon,a.code+' '+a.name,a.code,a.name,Math.max(map.getZoom(),13));
+      openPoi({code:a.code,ident:a.ident,lat:a.lat,lon:a.lon,name:a.name});
+    })
+    .addTo(group);
+}
+
+async function loadFeaturedPois(){
+  try{
+    const list=await api('/api/pois');
+    featG.clearLayers(); S.featuredCodes.clear();
+    list.forEach(a=>{S.featuredCodes.add(a.code.toUpperCase());addAirportMarker(a,featG)});
+  }catch{}
+}
+
+// airports in view
+let apT;function loadAp(){clearTimeout(apT);apT=setTimeout(async()=>{apG.clearLayers();if(map.getZoom()<8)return;const b=map.getBounds();
+  try{const r=await api(`/api/airports-in?s=${b.getSouth()}&w=${b.getWest()}&n=${b.getNorth()}&e=${b.getEast()}&all=${map.getZoom()>=12?1:0}`);
+  r.forEach(a=>{if(!S.featuredCodes.has(a.code.toUpperCase()))addAirportMarker(a,apG)})}catch{}},300)}
+
+function clearPlaceFootprint(){placeG.clearLayers();S.poiFootprintSlug=null}
+function togglePlaceFootprint(pl){
+  if(!pl?.bounds){return}
+  if(S.poiFootprintSlug===pl.slug){clearPlaceFootprint();renderPoiPanel();return}
+  clearPlaceFootprint(); S.poiFootprintSlug=pl.slug;
+  const b=pl.bounds;
+  L.rectangle([[b.south,b.west],[b.north,b.east]],{color:'#1a7f37',weight:2,fillOpacity:.06,interactive:false}).bindTooltip(`Built place bounds (±${pl.bounds.half_m||'?'} m)`).addTo(placeG);
+  const o=S.poi;
+  if(pl.imagery?.rings?.length&&o){
+    const mPerDegLat=111320, mPerDegLon=111320*Math.cos(o.lat*Math.PI/180);
+    pl.imagery.rings.forEach(r=>{
+      const cx=r.centre?.[0]||0, cz=r.centre?.[1]||0;
+      const clat=o.lat+cz/mPerDegLat, clon=o.lon+cx/mPerDegLon;
+      const dLat=r.half_m/mPerDegLat, dLon=r.half_m/mPerDegLon;
+      L.rectangle([[clat-dLat,clon-dLon],[clat+dLat,clon+dLon]],{color:'#2b5fd9',weight:1.5,dashArray:'5 4',fillOpacity:.04,interactive:false}).addTo(placeG);
+    });
+  }
+  map.fitBounds([[b.south,b.west],[b.north,b.east]],{padding:[24,24]});
+  renderPoiPanel();
+}
+
+// ---- runway geometry overlay
+function runwayGeom(r){
+  const pts=(r.ends||[]).filter(e=>e.lat!=null&&e.lon!=null&&Number.isFinite(e.lat)&&Number.isFinite(e.lon));
+  let e0,e1,ux,uy,lenM,mLat,mLon;
+  if(pts.length>=2){
+    e0=pts[0]; e1=pts[1];
+    const midLat=(e0.lat+e1.lat)/2;
+    mLat=111320; mLon=111320*Math.cos(midLat*Math.PI/180);
+    const dx=(e1.lon-e0.lon)*mLon, dy=(e1.lat-e0.lat)*mLat;
+    lenM=Math.hypot(dx,dy);
+    if(lenM<1)return null;
+    ux=dx/lenM; uy=dy/lenM;
+  } else if(pts.length===1&&pts[0].true_heading!=null&&r.length_ft){
+    e0=pts[0];
+    const rad=e0.true_heading*Math.PI/180;
+    ux=Math.sin(rad); uy=Math.cos(rad);
+    lenM=r.length_ft*0.3048;
+    mLat=111320; mLon=111320*Math.cos(e0.lat*Math.PI/180);
+    const opp=(r.ends||[]).find(x=>x!==e0);
+    e1={id:opp?.id||'',lat:e0.lat+(uy*lenM)/mLat,lon:e0.lon+(ux*lenM)/mLon,true_heading:(e0.true_heading+180)%360,elevation_ft:opp?.elevation_ft??null,displaced_threshold_ft:opp?.displaced_threshold_ft??null,right_traffic:opp?.right_traffic??null};
+  } else {
+    return null;
+  }
+  const px=uy, py=-ux;
+  const widthM=(r.width_ft||50)*0.3048, halfW=widthM/2;
+  const off=(lat,lon,ex,ny)=>[lat+ny/mLat,lon+ex/mLon];
+  const corners=[
+    off(e0.lat,e0.lon,-px*halfW,-py*halfW),
+    off(e0.lat,e0.lon,px*halfW,py*halfW),
+    off(e1.lat,e1.lon,px*halfW,py*halfW),
+    off(e1.lat,e1.lon,-px*halfW,-py*halfW),
+  ];
+  return {e0,e1,ux,uy,px,py,lenM,widthM,halfW,off,corners};
+}
+
+function renderRunwayOverlay(fit=false){
+  rwyG.clearLayers();
+  const ov=S.rwyOverlay;
+  const active=(ov.runways||[]).filter(r=>ov.ids.has(r.id));
+  const bar=$('#rwyBar');
+  if(!active.length){bar.classList.remove('on');return}
+  const allPts=[];
+  active.forEach(r=>{
+    const g=runwayGeom(r);
+    if(!g)return;
+    allPts.push(...g.corners);
+    const lenM=r.length_ft?Math.round(r.length_ft*0.3048):Math.round(g.lenM);
+    const widM=r.width_ft?Math.round(r.width_ft*0.3048):Math.round(g.widthM);
+    const endSum=(r.ends||[]).map(e=>`${e.id}${e.true_heading!=null?' ('+String(Math.round(e.true_heading)).padStart(3,'0')+'°)':''}`).join(' / ');
+    const rwyTip=`<div class="tt-title">${esc(ov.code||'')} · Rwy ${esc(r.id)}</div>`+
+      `<div class="tt-sub">${r.length_ft?`${Math.round(r.length_ft).toLocaleString()}×${r.width_ft||'?'} ft (${lenM}×${widM} m)`:`${lenM}×${widM} m`}${r.surface?` · ${esc(r.surface)}`:''}</div>`+
+      (endSum?`<div class="tt-sub">True hdg: ${esc(endSum)}</div>`:'');
+    L.polygon(g.corners,{color:'#00d4ff',weight:2,fillColor:'#00d4ff',fillOpacity:.22}).bindTooltip(rwyTip,{sticky:true,className:'poi-tt',opacity:.96}).addTo(rwyG);
+    L.polyline([[g.e0.lat,g.e0.lon],[g.e1.lat,g.e1.lon]],{color:'#fff',weight:1.5,dashArray:'6 6',opacity:.9,interactive:false}).addTo(rwyG);
+
+    [[g.e0,1],[g.e1,-1]].forEach(([end,dir])=>{
+      if(!end)return;
+      if(end.displaced_threshold_ft>0){
+        const dtM=Math.min(end.displaced_threshold_ft*0.3048,g.lenM*0.45);
+        const dtLat=end.lat+(dir*g.uy*dtM)/111320;
+        const dtLon=end.lon+(dir*g.ux*dtM)/(111320*Math.cos(end.lat*Math.PI/180));
+        const zone=[
+          g.off(end.lat,end.lon,-g.px*g.halfW,-g.py*g.halfW),
+          g.off(end.lat,end.lon,g.px*g.halfW,g.py*g.halfW),
+          g.off(dtLat,dtLon,g.px*g.halfW,g.py*g.halfW),
+          g.off(dtLat,dtLon,-g.px*g.halfW,-g.py*g.halfW),
+        ];
+        const dtTip=`<div class="tt-title">Rwy ${esc(end.id)} displaced threshold</div><div class="tt-sub">${Math.round(end.displaced_threshold_ft).toLocaleString()} ft (${Math.round(end.displaced_threshold_ft*0.3048)} m)</div>`;
+        L.polygon(zone,{color:'#ffb300',weight:0,fillColor:'#ffb300',fillOpacity:.32}).bindTooltip(dtTip,{sticky:true,className:'poi-tt',opacity:.96}).addTo(rwyG);
+        L.polyline([g.off(dtLat,dtLon,-g.px*g.halfW,-g.py*g.halfW),g.off(dtLat,dtLon,g.px*g.halfW,g.py*g.halfW)],{color:'#ffb300',weight:3}).bindTooltip(dtTip,{sticky:true,className:'poi-tt',opacity:.96}).addTo(rwyG);
+      }
+      const endTip=`<div class="tt-title">${esc(ov.code||'')} · Rwy ${esc(end.id||r.id)}</div>`+
+        `<div class="tt-sub">${end.true_heading!=null?`True heading: ${String(Math.round(end.true_heading)).padStart(3,'0')}°`:''}${end.elevation_ft!=null?`${end.true_heading!=null?' · ':''}Elev ${end.elevation_ft} ft (${(end.elevation_ft*0.3048).toFixed(1)} m)`:''}</div>`+
+        (end.displaced_threshold_ft?`<div class="tt-sub">Displaced threshold: ${Math.round(end.displaced_threshold_ft).toLocaleString()} ft (${Math.round(end.displaced_threshold_ft*0.3048)} m)</div>`:'')+
+        (end.right_traffic?`<div class="tt-sub">Traffic pattern: Right traffic</div>`:'');
+      L.circleMarker([end.lat,end.lon],{radius:3.5,color:'#0f172a',fillColor:'#00e5ff',weight:1.5,fillOpacity:1}).bindTooltip(endTip,{direction:'top',offset:[0,-4],className:'poi-tt',opacity:.96}).addTo(rwyG);
+      if(end.id){
+        const lblPos=g.off(end.lat,end.lon,-dir*g.ux*28,-dir*g.uy*28);
+        L.marker(lblPos,{icon:L.divIcon({className:'rwy-lbl',html:esc(end.id),iconSize:null})}).bindTooltip(endTip,{direction:'top',offset:[0,-8],className:'poi-tt',opacity:.96}).addTo(rwyG);
+      }
+    });
+  });
+  $('#rwyBarTxt').textContent=`Runways (${ov.code||''}: ${active.length}/${ov.runways.length})`;
+  bar.classList.add('on');
+  if(fit&&allPts.length)map.fitBounds(L.latLngBounds(allPts),{padding:[48,48],maxZoom:17});
+}
+
+function clearRunwayOverlay(){
+  S.rwyOverlay={code:null,runways:[],ids:new Set()};
+  renderRunwayOverlay(false);
+  renderPoiPanel();
+}
+
+function toggleRunwayOnMap(rwyId,checked){
+  const d=S.poi; if(!d?.faa?.runways?.length)return;
+  const code=d.code||d.name;
+  if(S.rwyOverlay.code!==code){S.rwyOverlay={code,runways:d.faa.runways,ids:new Set()};}
+  else {S.rwyOverlay.runways=d.faa.runways;}
+  if(checked)S.rwyOverlay.ids.add(rwyId); else S.rwyOverlay.ids.delete(rwyId);
+  if(!S.rwyOverlay.ids.size)S.rwyOverlay.code=null;
+  renderRunwayOverlay(checked&&S.rwyOverlay.ids.size===1);
+  renderPoiPanel();
+}
+
+function toggleAllRunwaysOnMap(showAll){
+  const d=S.poi; if(!d?.faa?.runways?.length)return;
+  const code=d.code||d.name;
+  const drawable=d.faa.runways.filter(r=>Boolean(runwayGeom(r)));
+  if(!showAll||!drawable.length){clearRunwayOverlay();return}
+  S.rwyOverlay={code,runways:d.faa.runways,ids:new Set(drawable.map(r=>r.id))};
+  renderRunwayOverlay(true);
+  renderPoiPanel();
+}
+
+$('#rwyBarFit').onclick=()=>renderRunwayOverlay(true);
+$('#rwyBarClr').onclick=clearRunwayOverlay;
+
+function closePoi(){
+  $('#poiPanel').classList.remove('open');
+  setTimeout(()=>map.invalidateSize(),50);
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#poiPanel').classList.contains('open'))closePoi()});
+
+async function openPoi(q){
+  const panel=$('#poiPanel');
+  const wasOpen=panel.classList.contains('open');
+  panel.classList.add('open');
+  panel.innerHTML='<div class="poi-hd"><div class="poi-hd-top"><div class="poi-hd-title">Loading POI…</div><button class="poi-close" onclick="closePoi()">×</button></div></div>';
+  if(!wasOpen)setTimeout(()=>map.invalidateSize(),50);
+  const usp=new URLSearchParams();
+  if(q.code)usp.set('code',q.code);
+  if(q.ident)usp.set('ident',q.ident);
+  if(q.name)usp.set('name',q.name);
+  if(q.lat!=null&&Number.isFinite(q.lat))usp.set('lat',String(q.lat));
+  if(q.lon!=null&&Number.isFinite(q.lon))usp.set('lon',String(q.lon));
+  try{
+    S.poi=await api('/api/poi?'+usp.toString());
+    renderPoiPanel();
+  }catch(e){
+    panel.innerHTML=`<div class="poi-hd"><div class="poi-hd-top"><div class="poi-hd-title err">Failed to load POI</div><button class="poi-close" onclick="closePoi()">×</button></div></div><div class="poi-body err">${esc(e.message)}</div>`;
+  }
+}
+
+function renderPoiPanel(){
+  const d=S.poi, panel=$('#poiPanel');
+  if(!d||!panel.classList.contains('open'))return;
+  const sub=[fmtType(d.type),d.city,d.region||d.country,fmtUse(d.faa?.use)].filter(Boolean).join(' · ');
+  const g=`https://www.google.com/maps/@${d.lat},${d.lon},17z/data=!3m1!1e3`, o=`https://www.openstreetmap.org/#map=17/${d.lat}/${d.lon}`, bi=`https://www.bing.com/maps?cp=${d.lat}~${d.lon}&lvl=17&style=h`;
+  const elevTxt=d.elevation_ft!=null?`${Math.round(d.elevation_ft).toLocaleString()} ft (${(d.elevation_ft*0.3048).toFixed(1)} m) MSL`:'—';
+  const idList=[d.code,d.iata&&`IATA ${d.iata}`,d.local&&d.local!==d.code&&`FAA ${d.local}`].filter(Boolean).join(' · ')||'—';
+
+  // Runways table
+  let rwyHtml='<div class="small">No FAA runway records indexed for this location.</div>';
+  if(d.faa?.runways?.length){
+    const poiKey=d.code||d.name;
+    const sameAp=S.rwyOverlay.code===poiKey;
+    const drawableIds=d.faa.runways.filter(r=>Boolean(runwayGeom(r))).map(r=>r.id);
+    const activeCnt=sameAp?drawableIds.filter(id=>S.rwyOverlay.ids.has(id)).length:0;
+    const allOn=drawableIds.length>0&&activeCnt===drawableIds.length;
+    const ctrl=drawableIds.length
+      ?`<div class="row" style="margin-bottom:5px"><button id="poiRwyAll">${allOn?'Hide all runways':`Show all runways (${drawableIds.length})`}</button>${activeCnt?`<button id="poiRwyFit">Fit on map</button><button id="poiRwyClr">Clear</button>`:''}</div>`
+      :'';
+    rwyHtml=ctrl+`<table><tr><th style="width:22px"><input type="checkbox" id="poiRwyChkAll" ${allOn?'checked':''} ${drawableIds.length?'':'disabled'} data-tip="Toggle all runways on the map."></th><th>Rwy</th><th>Size</th><th>Surface</th><th>Ends &amp; True Hdg</th></tr>`+
+      d.faa.runways.map(r=>{
+        const canDraw=Boolean(runwayGeom(r));
+        const isOn=sameAp&&S.rwyOverlay.ids.has(r.id);
+        const lenM=r.length_ft?Math.round(r.length_ft*0.3048):null, widM=r.width_ft?Math.round(r.width_ft*0.3048):null;
+        const size=r.length_ft?`${Math.round(r.length_ft).toLocaleString()}×${r.width_ft||'?'} ft<br><span class="small">${lenM}×${widM||'?'} m</span>`:'—';
+        const ends=(r.ends||[]).map(e=>{
+          const bits=[];
+          if(e.true_heading!=null)bits.push(String(Math.round(e.true_heading)).padStart(3,'0')+'°');
+          if(e.displaced_threshold_ft)bits.push(`DT ${e.displaced_threshold_ft} ft`);
+          if(e.right_traffic)bits.push('RT');
+          return `<b>${esc(e.id)}</b>${bits.length?' ('+esc(bits.join(', '))+')':''}`;
+        }).join('<br>')||'—';
+        return `<tr><td><input type="checkbox" class="poiRwyChk" value="${esc(r.id)}" ${isOn?'checked':''} ${canDraw?'':'disabled'} data-tip="${canDraw?`Show or hide runway ${esc(r.id)} geometry on the map (outline, centreline, displaced thresholds, and end labels).`:'No FAA end coordinates available for this runway.'}"></td><td><b>${esc(r.id)}</b></td><td>${size}</td><td>${esc(r.surface||'—')}</td><td style="text-align:left">${ends}</td></tr>`;
+      }).join('')+`</table>`;
+  }
+
+  // Built place & recipe section
+  let placeHtml='';
+  if(d.place){
+    const pl=d.place, fpOn=S.poiFootprintSlug===pl.slug;
+    const rings=(pl.imagery?.rings||[]).map(r=>{
+      const url=`/places/${encodeURIComponent(pl.slug)}/${encodeURIComponent(r.file)}`;
+      return `<a class="thumb" target="_blank" href="${url}" data-tip="Open ${esc(r.file)} (${r.pixels}px, ±${r.half_m} m, source: ${esc(r.sourceId)})"><img src="${url}" alt="${esc(r.name)}"><div><b>${esc(r.name)}</b><br>±${r.half_m} m · ${r.pixels}px</div></a>`;
+    }).join('');
+    const feats=pl.features?Object.entries(pl.features).filter(([,v])=>v).map(([k,v])=>`${k} (${v.sourceId||v.file})`).join(', '):'';
+    const filesHtml=(pl.files||[]).map(f=>`<li><a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/${encodeURIComponent(f.path)}">${esc(f.path)}</a> <span class="small">· ${fmt(f.bytes)}</span></li>`).join('');
+    const srcsHtml=(pl.sources||[]).map(s=>`<li><b>${esc(s.id)}</b>${s.vintage?` (${esc(s.vintage)})`:''} · <span class="small">commercial: ${esc(s.commercialRedistribution||'?')} · ${esc(s.licence||'')}</span></li>`).join('');
+    placeHtml=`<div class="row"><span class="b ok">Built v${pl.version}</span><span class="b ${pl.shippable?'ok':'blocked'}">${pl.shippable?'shippable':'not shippable'}</span><span class="small">${fmt(pl.totalBytes)} · built ${esc((pl.built||'').slice(0,16).replace('T',' '))}</span></div>`+
+      (pl.reasons?.length?`<div class="small err">${esc(pl.reasons.join('; '))}</div>`:'')+
+      `<div class="row">${pl.bounds?`<button id="poiFpBtn">${fpOn?'Hide':'Show'} footprint &amp; rings on map</button>`:''}<a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/place.json" class="small">place.json</a> · <a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/ATTRIBUTION.txt" class="small">ATTRIBUTION.txt</a></div>`+
+      (rings?`<div class="thumbs">${rings}</div>`:'')+
+      `<dl class="kv" style="margin-top:6px"><dt>Folder</dt><dd><code>${esc(pl.dir)}</code></dd>`+
+      (pl.terrain?`<dt>Terrain</dt><dd>${esc(pl.terrain.file)} (${esc(pl.terrain.format||'')}, ${esc(pl.terrain.sourceId||'')})</dd>`:'')+
+      (feats?`<dt>Features</dt><dd>${esc(feats)}</dd>`:'')+
+      (pl.worldReach_m?`<dt>World reach</dt><dd>±${(pl.worldReach_m/1000).toFixed(1)} km</dd>`:'')+
+      `</dl>`+
+      (filesHtml?`<details><summary>Files (${pl.files.length})</summary><ul class="plist">${filesHtml}</ul></details>`:'')+
+      (srcsHtml?`<details><summary>Sources &amp; licences (${pl.sources.length})</summary><ul class="plist">${srcsHtml}</ul></details>`:'');
+  }
+  if(d.recipe){
+    const rc=d.recipe;
+    placeHtml+=`<div style="margin-top:${d.place?8:0}px"><span class="b cov">Recipe: ${esc(rc.slug)}</span> <span class="small">world reach ±${(rc.worldReach_m/1000).toFixed(0)} km${rc.imagerySourceId?` · ${esc(rc.imagerySourceId)}`:''}</span><div class="small" style="margin-top:3px">Build: <code>${esc(rc.buildCommand)}</code></div></div>`;
+  }
+  if(!d.place&&!d.recipe){
+    placeHtml='<div class="small">No built place or recipe for this airport yet.</div>';
+  }
+
+  // Tile jobs & SQLite assets
+  let dlHtml='';
+  if(d.tileJobs?.length){
+    dlHtml+=`<ul class="plist">`+d.tileJobs.map(j=>{
+      const st=j.stats, done=st.ok+st.missing+st.failed, pct=st.total?Math.round(done/st.total*100):0;
+      const pv=S.previews[j.id]?'Hide':'Preview';
+      return `<li><b>${esc(j.label)}</b> <span class="b ${j.match==='airport'?'cov':'nocov'}">${j.match==='airport'?'airport':'covers area'}</span><br>`+
+        `<span class="small">${esc(j.source_name)} · z${j.zmin}–${j.zmax} · ${esc(j.status)} (${pct}%) · ${fmt(st.bytes)}</span>`+
+        `<div class="row"><button onclick="preview('${j.id}','${j.folder}','${j.ext}',${j.zmin},${j.zmax});renderPoiPanel()">${pv} on map</button><code class="small">${esc(j.dir)}</code></div></li>`;
+    }).join('')+`</ul>`;
+  } else {
+    dlHtml+='<div class="small">No tile download jobs for this location yet.</div>';
+  }
+  if(d.assets?.length){
+    dlHtml+=`<details open><summary>SQLite assets (${d.assets.length})</summary><ul class="plist">`+
+      d.assets.map(a=>`<li><b>${esc(a.what)}</b> <span class="small">(${esc(a.source)} · ${esc(a.status)} · ${fmt(a.bytes||0)})</span>${a.path?`<br><code class="small">${esc(a.path)}</code>`:''}</li>`).join('')+`</ul></details>`;
+  }
+
+  // Build cache
+  const c=d.cache;
+  let cacheHtml='';
+  if(c&&c.totalBytes>0){
+    const rows=[];
+    if(c.footprints)rows.push(`<li><b>Building footprints</b>: ${c.footprints.files} file(s) · ${fmt(c.footprints.bytes)}<br><code class="small">${esc(c.footprints.dir)}</code></li>`);
+    if(c.landcover)rows.push(`<li><b>Land cover</b>: ${c.landcover.files} file(s) · ${fmt(c.landcover.bytes)}<br><span class="small">${c.landcover.items.map(i=>`${esc(i.name)} (${fmt(i.bytes)})`).join(', ')}</span></li>`);
+    c.tiles.forEach(t=>{
+      const zTxt=t.zooms.length>1?`z${t.zooms[0]}–z${t.zooms[t.zooms.length-1]} (${t.zooms.map(z=>'z'+z).join(', ')})`:`z${t.zooms[0]}`;
+      rows.push(`<li><b>Cached tiles · ${esc(t.sourceKey)}</b>: ${t.tiles.toLocaleString()} tile(s) · ${fmt(t.bytes)}<br><span class="small">${esc(zTxt)}</span></li>`);
+    });
+    cacheHtml=`<ul class="plist">${rows.join('')}</ul>`;
+  } else {
+    cacheHtml='<div class="small">No cached build artifacts near this location.</div>';
+  }
+
+  // In-region imagery sources
+  const recSrcs=(d.inRegionSources||[]).filter(s=>s.recommended);
+  const notRecSrcs=(d.inRegionSources||[]).filter(s=>!s.recommended);
+  const srcHtml=recSrcs.length
+    ?`<ul class="plist">`+recSrcs.map(s=>`<li style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span><b>${esc(s.name)}</b><br><span class="b ${s.policyLevel}">${esc(s.automated_download)}</span><span class="small">${esc(s.resolution_m||'?')} m · max z${s.maxZoom}</span></span><button onclick="selectSourceFromPoi('${esc(s.id)}')">Use</button></li>`).join('')+`</ul>`+
+      (notRecSrcs.length?`<div class="small" style="margin-top:4px">+ ${notRecSrcs.length} not-recommended source(s) in region (enable toggle in Step 2 to view).</div>`:'')
+    :'<div class="small">No recommended tile sources match this region.</div>';
+
+  // Nearby landmarks
+  const lmHtml=d.nearbyLandmarks?.length
+    ?`<ul class="plist">`+d.nearbyLandmarks.map(l=>`<li><b>${esc(l.name)}</b> <span class="small">${esc(l.kind||'landmark')} · ${l.dist_km.toFixed(1)} km</span></li>`).join('')+`</ul>`
+    :`<div class="small">${d.totalLandmarksInDb?`No landmarks within 25 km (${d.totalLandmarksInDb.toLocaleString()} in index).`:'Only airports are indexed right now (0 landmarks in data/index.sqlite).'}</div>`;
+
+  panel.innerHTML=
+    `<div class="poi-hd">`+
+      `<div class="poi-hd-top"><div><div class="poi-hd-title">${d.code?`<span class="b cov">${esc(d.code)}</span> `:''}${esc(d.name)}</div>`+
+      `<div class="small" style="margin-top:2px">${esc(sub||'Point of interest')}</div></div>`+
+      `<button class="poi-close" onclick="closePoi()" title="Close panel (Esc)">×</button></div>`+
+      `<div class="small" style="margin-top:4px">${d.lat.toFixed(5)}, ${d.lon.toFixed(5)} · <a href="#" id="poiCp">copy</a> · <a target="_blank" href="${g}">Google</a> · <a target="_blank" href="${o}">OSM</a> · <a target="_blank" href="${bi}">Bing</a></div>`+
+      `<div class="row" style="margin-top:6px"><button id="poiZoom">Zoom here</button><button id="poiProbe">Check coverage</button><button id="poiRefresh">Refresh</button></div>`+
+    `</div>`+
+    `<div class="poi-body">`+
+      `<div class="psec"><h3>Airport &amp; Runways${d.faa?.cycle?`<span>FAA ${esc(d.faa.cycle)}</span>`:''}</h3>`+
+        `<dl class="kv"><dt>Identifiers</dt><dd>${esc(idList)}</dd><dt>Elevation</dt><dd>${esc(elevTxt)}</dd>`+
+        (d.faa?.pattern_altitude_ft!=null?`<dt>TPA</dt><dd>${d.faa.pattern_altitude_ft} ft MSL</dd>`:'')+
+        (d.faa?.site_no?`<dt>FAA site no.</dt><dd>${esc(d.faa.site_no)}</dd>`:'')+
+        `</dl><div style="margin-top:6px">${rwyHtml}</div></div>`+
+      `<div class="psec"><h3>Built Place &amp; Recipe</h3>${placeHtml}</div>`+
+      `<div class="psec"><h3>Tile Downloads &amp; Assets</h3>${dlHtml}</div>`+
+      `<div class="psec"><h3>Build Cache${c?.totalBytes?`<span>${fmt(c.totalBytes)}</span>`:''}</h3>${cacheHtml}</div>`+
+      `<div class="psec"><h3>Imagery Sources in Region (${recSrcs.length})</h3>${srcHtml}</div>`+
+      `<div class="psec"><h3>Nearby Landmarks</h3>${lmHtml}</div>`+
+    `</div>`;
+
+  $('#poiCp').onclick=e=>{e.preventDefault();navigator.clipboard.writeText(d.lat+', '+d.lon)};
+  $('#poiZoom').onclick=()=>map.setView([d.lat,d.lon],14);
+  $('#poiProbe').onclick=()=>{setLoc(d.lat,d.lon,(d.code?d.code+' ':'')+d.name,d.code,d.name,Math.max(map.getZoom(),13),d.faa)};
+  $('#poiRefresh').onclick=()=>openPoi({code:d.code,ident:d.ident,lat:d.lat,lon:d.lon,name:d.name});
+  const fpBtn=$('#poiFpBtn'); if(fpBtn)fpBtn.onclick=()=>togglePlaceFootprint(d.place);
+  const rwyAll=$('#poiRwyAll'); if(rwyAll)rwyAll.onclick=()=>{const allOn=$('#poiRwyChkAll')?.checked;toggleAllRunwaysOnMap(!allOn)};
+  const rwyChkAll=$('#poiRwyChkAll'); if(rwyChkAll)rwyChkAll.onchange=e=>toggleAllRunwaysOnMap(e.target.checked);
+  const rwyFit=$('#poiRwyFit'); if(rwyFit)rwyFit.onclick=()=>renderRunwayOverlay(true);
+  const rwyClr=$('#poiRwyClr'); if(rwyClr)rwyClr.onclick=clearRunwayOverlay;
+  panel.querySelectorAll('.poiRwyChk').forEach(cb=>cb.onchange=()=>toggleRunwayOnMap(cb.value,cb.checked));
+}
+
+function selectSourceFromPoi(id){
+  const s=S.sources.find(x=>x.id===id);
+  if(s&&!s.recommended&&!S.showNotRec){S.showNotRec=true;$('#showNotRec').checked=true;}
+  pickSource(id);
+}
+
+// ---- sources
+async function init(){S.sources=await api('/api/sources');renderSources();loadFeaturedPois();
+  const zs=$('#zsel');for(let z=4;z<=14;z++)zs.add(new Option(z,z,z===12,z===12));fillLevels();}
+function covTip(s,p){
+  const z=Math.min(15,s.maxZoom);
+  if(p.covered)return `Sample tile at z${z} returned real imagery (${fmt(p.bytes)} in ${p.ms} ms).`;
+  if(p.status==='out_of_area')return `Pinned location is outside this source's region (${s.region}) — skipped locally with no network request.`;
+  if(p.status==='ok')return `Server returned HTTP 200 (${fmt(p.bytes)} in ${p.ms} ms), but the tile looks solid/blank (no imagery at this point).`;
+  if(p.status==='missing')return `Server returned 404/204 at z${z} (no tile at this point).`;
+  return `Sample request failed${p.error?': '+p.error:''}.`;
+}
+function polTip(s){
+  const pol=s.policy,cap=pol.cap?pol.cap.toLocaleString()+' tiles':'blocked unless overridden';
+  return `Automation policy: ${s.automated_download} (${pol.level})\nLimits: ${pol.conc} parallel, ${pol.delay} ms delay, cap ${cap}${pol.msg?'\n'+pol.msg:''}${s.project_impact?'\n\nf-light impact: '+s.project_impact:''}`;
+}
+function renderSources(){
+  const notRecCount=S.sources.filter(s=>!s.recommended).length;
+  $('#notRecCount').textContent=notRecCount;
+  const visible=S.showNotRec?S.sources:S.sources.filter(s=>s.recommended||S.src?.id===s.id);
+  const rank=s=>{const p=S.probe[s.id];return (s.recommended?0:10)+(p?.covered?0:p?.status==='out_of_area'?2:1)};
+  const list=[...visible].sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
+  $('#srcList').innerHTML=list.map(s=>{const p=S.probe[s.id],pol=s.policy,isSel=S.src?.id===s.id,oot=p?.status==='out_of_area'&&!isSel;
+    const cov=p?(p.covered?`<span class="b cov" data-tip="${esc(covTip(s,p))}">imagery here</span>`:`<span class="b nocov" data-tip="${esc(covTip(s,p))}">${p.status==='ok'?'blank':p.status==='out_of_area'?'outside region':p.status}</span>`):'';
+    const notRecBadge=!s.recommended?`<span class="b blocked" data-tip="Not recommended for shipped f-light simulator builds (blocked automation or commercial/legal status unverified). Map tiles stay hidden by default when selected.">not recommended</span>`:'';
+    const commTip=`Commercial redistribution: ${s.commercial_redistribution}.\n"yes" = allowed (respect attribution); anything else = verify licence before bundling in a shipped build.`;
+    const showImpactInline=Boolean(s.project_impact)&&(isSel||(!oot&&(pol.level!=='ok'||!s.recommended)));
+    const impactHtml=showImpactInline?`<div class="impact ${!s.recommended?'warn':''}" data-tip="How this source's conditions affect commercial/bundled use in f-light simulator (from data/index.sqlite → sources.project_impact)."><b>f-light impact:</b> ${esc(s.project_impact)}</div>`:'';
+    const hiddenTileHint=isSel&&!s.recommended&&!$('#showSrc').checked?`<div class="small err" style="margin-top:3px">Map tiles are hidden by default for this not-recommended source — check “source imagery” on the map to preview.</div>`:'';
+    return `<div class="src ${isSel?'sel':''} ${oot?'oot':''}"><label><input type=checkbox name=src value="${s.id}" ${isSel?'checked':''}><span><b data-tip="${isSel?'Click again to unselect this source and hide its map preview.':'Click to select this source for map preview, estimation, and downloads.'}">${esc(s.name)}</b><br>
+    <span class="b ${pol.level}" data-tip="${esc(polTip(s))}">${esc(s.automated_download)}</span>${notRecBadge}${cov}<span class="small"><span class="tip" data-tip="Ground sample distance (approximate meters per pixel at native resolution).">${esc(s.resolution_m||'?')} m</span> · <span class="tip" data-tip="Highest native Web Mercator (EPSG:3857) zoom level available from this source. Downloads are capped here to avoid upscaling.">max z${s.maxZoom}</span> · <span class="tip" data-tip="${esc(commTip)}">commercial: ${esc(s.commercial_redistribution)}</span></span></span></label>
+    ${impactHtml}${hiddenTileHint}
+    <details><summary data-tip="Expand for full licence text, project impact notes, automation notes, terms link, and region code.">licence &amp; project notes</summary><div class=small>${esc(s.licence)}<br>${s.project_impact?`<div class="impact ${!s.recommended?'warn':''}"><b>f-light impact:</b> ${esc(s.project_impact)}</div>`:''}${s.automation_notes?esc(s.automation_notes)+'<br>':''}${pol.msg?'<b>'+esc(pol.msg)+'</b><br>':''}${s.terms_url?`<a target=_blank href="${esc(s.terms_url)}">terms</a>`:''} · region: ${esc(s.region)} · role: ${esc(s.pipeline_role||'—')}</div></details></div>`}).join('');
+  document.querySelectorAll('input[name=src]').forEach(cb=>cb.onchange=()=>cb.checked?pickSource(cb.value):clearSource());
+}
+function updateProbeStat(){
+  const vals=Object.values(S.probe); if(!vals.length){$('#probeStat').textContent='';return}
+  const byId=new Map(S.sources.map(s=>[s.id,s]));
+  const vis=vals.filter(x=>S.showNotRec||byId.get(x.id)?.recommended);
+  const hidCov=S.showNotRec?0:vals.filter(x=>!byId.get(x.id)?.recommended&&x.covered).length;
+  const n=vis.filter(x=>x.covered).length,sk=vis.filter(x=>x.status==='out_of_area').length;
+  $('#probeStat').textContent=`${n} source(s) with imagery (${vis.length-sk} checked, ${sk} outside region${hidCov?`, ${hidCov} not-recommended hidden`:''})`;
+}
+async function doProbe(){if(!S.loc)return;$('#probeStat').textContent='checking…';S.probe={};renderSources();
+  try{const r=await api(`/api/probe?lat=${S.loc.lat}&lon=${S.loc.lon}`);r.forEach(x=>S.probe[x.id]=x);
+    updateProbeStat();
+    renderSources()}catch(e){$('#probeStat').textContent=e.message}}
+$('#probeBtn').onclick=doProbe;
+$('#unpickBtn').onclick=clearSource;
+$('#showNotRec').onchange=e=>{S.showNotRec=e.target.checked;if(!S.showNotRec&&S.src&&!S.src.recommended)clearSource();else renderSources();updateProbeStat()};
+const EMPTY_TILE='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+function clearSource(){
+  S.src=null; S.est=null;
+  if(S.overlay){map.removeLayer(S.overlay); S.overlay=null;}
+  $('#showSrc').checked=S.userShowSrc;
+  $('#ovr').style.display='none'; $('#ovrChk').checked=false;
+  $('#estOut').textContent='Choose a source and select tiles.';
+  renderSources(); fillLevels(); updateButtons();
+}
+function pickSource(id){S.src=S.sources.find(s=>s.id===id)||null;if(!S.src)return clearSource();S.est=null;
+  if(S.overlay){map.removeLayer(S.overlay);S.overlay=null;}
+  const opts={maxNativeZoom:S.src.maxZoom,maxZoom:22,opacity:.9,zIndex:5,errorTileUrl:EMPTY_TILE};
+  if(S.src.bboxes?.length===1){const [w,s,e,n]=S.src.bboxes[0];opts.bounds=L.latLngBounds([s,w],[n,e]);}
+  S.overlay=L.tileLayer(`/api/tile/${id}/{z}/{x}/{y}`,opts);
+  const showTiles=S.src.recommended?S.userShowSrc:false;
+  $('#showSrc').checked=showTiles;
+  if(showTiles)S.overlay.addTo(map);
+  $('#ovr').style.display=S.src.policy.level==='blocked'?'flex':'none';$('#ovrChk').checked=false;
+  renderSources();fillLevels();updateButtons();}
+$('#showSrc').onchange=e=>{if(S.src?.recommended!==false)S.userShowSrc=e.target.checked;if(S.overlay){e.target.checked?S.overlay.addTo(map):map.removeLayer(S.overlay)}if(S.src&&!S.src.recommended)renderSources()};
+
+// ---- levels
+function fillLevels(){const zsel=+$('#zsel').value,max=S.src?S.src.maxZoom:19,anchor=Math.min(zsel,max);
+  const zmin=$('#zmin'),zmax=$('#zmax');zmin.innerHTML=zmax.innerHTML='';
+  for(let z=Math.max(0,anchor-6);z<=anchor;z++)zmin.add(new Option(z,z,z===anchor,z===anchor));
+  for(let z=anchor;z<=max;z++)zmax.add(new Option(z+(z===max?' (native max)':''),z,z===Math.min(18,max),z===Math.min(18,max)));
+  S.est=null;updateButtons()}
+$('#zsel').onchange=()=>{if(S.sel.size&&!confirm('Changing the selection level clears the selected tiles. Continue?')){$('#zsel').value=S.selZ;return}S.sel.clear();fillLevels();draw()};
+['zmin','zmax'].forEach(i=>$('#'+i).onchange=()=>{S.est=null;updateButtons()});
+function updateButtons(){$('#unpickBtn').disabled=!S.src;$('#estBtn').disabled=!(S.src&&S.sel.size);$('#dlBtn').disabled=!(S.src&&S.sel.size&&S.est)}
+
+// ---- tile selection / grid
+function draw(){gridG.clearLayers();selG.clearLayers();const z=+$('#zsel').value;S.selZ=z;
+  const b=map.getBounds(),x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z),n=(x1-x0+1)*(y1-y0+1);
+  $('#gridHint').textContent=mode()==='tiles'&&n>1500?`zoom in to see the z${z} grid`:'';
+  if(mode()==='tiles'&&n<=1500)for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)if(!S.sel.has(x+'/'+y))
+    L.rectangle([[y2lat(y+1,z),x2lon(x,z)],[y2lat(y,z),x2lon(x+1,z)]],{renderer:canvas,color:'#fff',weight:1,opacity:.6,fill:false,interactive:false}).addTo(gridG);
+  let k=0;for(const t of S.sel){if(k++>6000)break;const [x,y]=t.split('/').map(Number);
+    L.rectangle([[y2lat(y+1,z),x2lon(x,z)],[y2lat(y,z),x2lon(x+1,z)]],{renderer:canvas,color:'#ff9800',weight:1,fillOpacity:.3,interactive:false}).addTo(selG)}
+  const w=40075*Math.cos((S.loc?.lat??40)*Math.PI/180)/2**z;
+  $('#selInfo').textContent=S.sel.size?`${S.sel.size} tile(s) at z${z} ≈ ${(S.sel.size*w*w).toFixed(0)} km² (tile ≈ ${w.toFixed(1)} km wide)`:'No tiles selected.';
+  S.est=null;$('#estOut').textContent=S.src?'Selection changed: re-estimate.':'Choose a source and select tiles.';updateButtons()}
+function addBounds(b,remove){const z=+$('#zsel').value,x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);
+  if((x1-x0+1)*(y1-y0+1)>5000)return alert('Too many tiles for one selection at this level. Pick a higher selection level (smaller tiles) or a smaller area.');
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)remove?S.sel.delete(x+'/'+y):S.sel.add(x+'/'+y);draw()}
+map.on('moveend zoomend',()=>{draw();loadAp()});
+document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{map.getContainer().style.cursor=mode()==='tiles'?'cell':'';draw()});
+let jb=false,box=null,bs=null,brm=false,bpx=null;
+map.on('mousedown',e=>{if(mode()!=='tiles'||!e.originalEvent.shiftKey)return;map.dragging.disable();bs=e.latlng;bpx=e.containerPoint;brm=e.originalEvent.altKey;box=L.rectangle([bs,bs],{color:brm?'#e33':'#2a2',weight:1,interactive:false}).addTo(map)});
+map.on('mousemove',e=>{if(box)box.setBounds([bs,e.latlng])});
+map.on('mouseup',e=>{if(!box)return;map.removeLayer(box);box=null;map.dragging.enable();
+  if(e.containerPoint.distanceTo(bpx)>4){jb=true;setTimeout(()=>jb=false,50);addBounds(L.latLngBounds(bs,e.latlng),brm)}});
+map.on('click',e=>{if(jb)return;
+  if(mode()==='pick'){setLoc(e.latlng.lat,e.latlng.lng,'Custom point',null,null,map.getZoom());return}
+  const z=+$('#zsel').value,k=lon2x(e.latlng.lng,z)+'/'+lat2y(e.latlng.lat,z);S.sel.has(k)?S.sel.delete(k):S.sel.add(k);draw()});
+$('#radBtn').onclick=()=>{if(!S.loc)return alert('Pick a location first.');const r=+$('#rad').value,dl=r/111.32,dn=r/(111.32*Math.cos(S.loc.lat*Math.PI/180));
+  document.querySelector('input[name=mode][value=tiles]').checked=true;addBounds(L.latLngBounds([S.loc.lat-dl,S.loc.lon-dn],[S.loc.lat+dl,S.loc.lon+dn]),false)};
+$('#clrBtn').onclick=()=>{S.sel.clear();draw()};
+
+// ---- estimate / download
+const body=()=>({sourceId:S.src.id,sel:{z:+$('#zsel').value,tiles:[...S.sel].map(t=>t.split('/').map(Number))},zmin:+$('#zmin').value,zmax:+$('#zmax').value});
+$('#estBtn').onclick=async()=>{$('#estOut').textContent='sampling tiles…';$('#estBtn').disabled=true;
+  try{const r=await post('/api/estimate',body());S.est=r;
+    let h=`<table><tr><th class="tip" data-tip="Web Mercator (EPSG:3857) slippy-map zoom level.">level</th><th class="tip" data-tip="Number of 256×256 px tiles covering your selected footprint at this zoom level.">tiles</th></tr>${Object.entries(r.levels).map(([z,n])=>`<tr><td>z${z}</td><td>${n.toLocaleString()}</td></tr>`).join('')}<tr><th>total</th><th>${r.total.toLocaleString()}</th></tr></table>`;
+    if(r.out_of_area)h+=`<p class=err>Selected area is outside this source's region (${esc(S.src.region)}).</p>`;
+    else{
+      h+=`<p><b>≈ ${fmt(r.est_bytes_full)}</b> if every tile has imagery (avg ${fmt(r.avg_bytes)}/tile from ${r.sampled} samples at z${r.zmax}; ${Math.round(r.coverage_fraction*100)}% of samples had imagery${r.coverage_fraction<1?`, so about ${fmt(r.est_bytes)} expected`:''}).</p>`;
+      if(r.coverage_fraction===0)h+=`<p class=err>No sampled tile had imagery. This source may not cover the area.</p>`;
+    }
+    if(r.errors.length)h+=`<p class=err>Sample errors: ${esc(r.errors.join(' | '))}</p>`;
+    if(r.policy.level!=='ok')h+=`<p class="${r.policy.level==='blocked'?'err':''}">⚠ ${esc(r.policy.msg)}</p>`;
+    if(S.src.project_impact)h+=`<div class="impact ${!S.src.recommended?'warn':''}"><b>f-light impact:</b> ${esc(S.src.project_impact)}</div>`;
+    if(r.policy.over_cap)h+=`<p class=err>Over the ${r.policy.cap.toLocaleString()}-tile cap for this source. Reduce levels/area.</p>`;
+    $('#estOut').innerHTML=h}catch(e){$('#estOut').innerHTML='<span class=err>'+esc(e.message)+'</span>'}
+  updateButtons()};
+$('#dlBtn').onclick=async()=>{const pol=S.src.policy;
+  if(pol.level==='caution'&&!confirm(`${S.src.name}\n\n${pol.msg}${S.src.project_impact?'\n\nf-light impact: '+S.src.project_impact:''}\n\nLicence: ${S.src.licence}\nCommercial redistribution: ${S.src.commercial_redistribution}\n\nStart the download?`))return;
+  try{$('#dlStat').textContent='starting…';const loc=S.loc||{};
+    await post('/api/jobs',{...body(),label:$('#label').value||'area',icao:loc.code||null,airportName:loc.name||null,lat:loc.lat,lon:loc.lon,override:$('#ovrChk').checked});
+    $('#dlStat').textContent='started';pollJobs()}catch(e){$('#dlStat').innerHTML='<span class=err>'+esc(e.message)+'</span>'}};
+
+// ---- jobs
+const JOB_STATUS_TIP={
+  queued:'Waiting to start.',
+  running:'Actively downloading tiles in the background.',
+  completed:'Finished with zero failed tiles.',
+  completed_with_errors:'Finished, but some tiles failed after retries. Click "Resume / retry" to retry them.',
+  cancelled:'Stopped by you. Click "Resume / retry" to continue where it left off.',
+  aborted:'Stopped automatically because too many consecutive tile requests failed.',
+  interrupted:'Server restarted while this job was running. Click "Resume / retry" to continue.'
+};
+let jt;async function pollJobs(){clearTimeout(jt);let jobs=[];try{jobs=await api('/api/jobs')}catch{}
+  $('#jobs').innerHTML=jobs.length?jobs.map(j=>{const st=j.stats,done=st.ok+st.missing+st.failed,pct=st.total?Math.round(done/st.total*100):0,run=j.running;
+    return `<div class=job><b>${esc(j.label)}</b> · ${esc(j.source_name)} · <span class="tip" data-tip="Downloaded Web Mercator zoom range (min–max).">z${j.zmin}–${j.zmax}</span><br><span class="tip ${/error|abort/.test(j.status)?'err':j.status==='completed'?'ok':''}" data-tip="${esc(JOB_STATUS_TIP[j.status]||j.status)}">${esc(j.status)}</span> <span class="tip" data-tip="Processed tiles (saved + missing + failed) out of total planned tiles.">${done.toLocaleString()}/${st.total.toLocaleString()} (${pct}%)</span> · <span class="tip" data-tip="Total disk size of saved tiles in this job.">${fmt(st.bytes)}</span> · <span class="tip" data-tip="Tiles where the server returned 404/204 (or outside source region). Logged in missing.jsonl and skipped on resume — not an error.">missing ${st.missing}</span> · <span class="tip" data-tip="Tiles that failed after retries (HTTP error, timeout, or non-image response). Use 'Resume / retry' to retry them.">failed ${st.failed}</span>${st.tiny?` · <span class="tip" data-tip="Saved tiles that appear solid/blank (under 1.2 KB or uniform solid-color JPEG). Still saved on disk and counted in manifest.json.">blank-ish ${st.tiny}</span>`:''}
+    <div class=bar><i style="width:${pct}%"></i></div>${j.abort_reason?`<div class=err>${esc(j.abort_reason)}</div>`:''}
+    <div>Folder: <code data-tip="Local directory containing manifest.json, tiles.jsonl, ATTRIBUTION.txt, and tiles/. Click to select path.">${esc(j.dir)}</code></div>
+    <div class=row>${run?`<button onclick="jobAct('${j.id}','cancel')" data-tip="Stop this job cleanly after in-flight tiles finish and update manifest.json + tiles.jsonl.">Cancel</button>`:`<button onclick="jobAct('${j.id}','resume')" data-tip="Continue this job, skipping tiles already saved on disk and known 404s in missing.jsonl, and retrying any remaining/failed tiles.">Resume / retry</button>`}<button onclick="preview('${j.id}','${j.folder}','${j.ext}',${j.zmin},${j.zmax})" data-tip="Overlay the locally downloaded tiles from disk on the map (above the live source preview) to inspect what was saved.">${S.previews[j.id]?'Hide':'Preview'} on map</button></div></div>`}).join(''):'No jobs yet.';
+  if(jobs.some(j=>j.running))jt=setTimeout(pollJobs,1500)}
+async function jobAct(id,a){await post(`/api/jobs/${id}/${a}`,{});pollJobs()}
+function preview(id,folder,ext,zmin,zmax){if(S.previews[id]){map.removeLayer(S.previews[id]);delete S.previews[id]}
+  else{S.previews[id]=L.tileLayer(`/dl/${encodeURIComponent(folder)}/tiles/{z}/{x}/{y}.${ext}`,{minNativeZoom:zmin,maxNativeZoom:zmax,maxZoom:22,zIndex:10,errorTileUrl:'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}).addTo(map)}pollJobs();renderPoiPanel()}
+init();pollJobs();
+// ---- live reload (reloads browser when index.html, SQLite sources, or server.ts updates)
+let bootId=null;
+const liveEv=new EventSource('/api/live');
+liveEv.onmessage=e=>{if(e.data==='reload'||(bootId&&e.data!==bootId))location.reload();bootId=e.data};
+</script></body></html>

@@ -1,0 +1,354 @@
+// f-light geodata local web server & tile fetcher UI.
+// Reads sources directly from data/index.sqlite, probes coverage, estimates tile sizes,
+// downloads z/x/y tiles to disk, and keeps `assets` in data/index.sqlite in sync.
+import { spawn } from 'node:child_process';
+import fs, { promises as fsp } from 'node:fs';
+import http from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
+import { ensureSourcesSeeded, lookupFaaAirport, openIndex } from './db.ts';
+import { DEFAULT_SOURCES } from './defaultSources.ts';
+import { createJob, JOBS, jobSummary, listJobSummaries, loadJobs, rebuildIndex, runJob, writeConsumerDoc } from './jobs.ts';
+import type { CreateJobInput } from './jobs.ts';
+import { airportsInBounds, searchAirports } from './ourairports.ts';
+import { CACHE, DATA, INDEX_DB, PLACES_DIR, PUBLIC_DIR, TILES_DIR, UA } from './paths.ts';
+import { enrichAirportMapItems, getPoiDetail, listFeaturedPois } from './poi.ts';
+import { boxesIntersect, loadTileSourcesFromDb, publicSource } from './sources.ts';
+import type { TileSource } from './sources.ts';
+import { estimateSelection, getTile, HttpError, httpErr, probeAll, sleep, tileWgsBBox } from './tiles.ts';
+import type { EstimateRequest } from './tiles.ts';
+
+const HOST = '127.0.0.1';
+const PORT = Number(process.env.PORT) || 8790;
+
+let db: DatabaseSync;
+let SOURCES: TileSource[] = [];
+let sourcesFingerprint = '';
+
+function reloadSourcesFromDb(): boolean {
+  const next = loadTileSourcesFromDb(db);
+  const fp = JSON.stringify(next);
+  SOURCES = next;
+  if (fp === sourcesFingerprint) return false;
+  sourcesFingerprint = fp;
+  return true;
+}
+
+// ---------- live reload (SSE) ----------
+const BOOT_ID = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+const LIVE = new Set<ServerResponse>();
+
+function notifyLive(msg = 'reload'): void {
+  for (const res of LIVE) {
+    try {
+      res.write(`data: ${msg}\n\n`);
+    } catch {
+      LIVE.delete(res);
+    }
+  }
+}
+
+function watchFiles(): void {
+  let pubT: ReturnType<typeof setTimeout> | undefined;
+  let dbT: ReturnType<typeof setTimeout> | undefined;
+  try {
+    fs.watch(PUBLIC_DIR, () => {
+      clearTimeout(pubT);
+      pubT = setTimeout(() => notifyLive('reload'), 80);
+    }).unref();
+  } catch {
+    /* ignore */
+  }
+  try {
+    const dbBase = path.basename(INDEX_DB).toLowerCase();
+    fs.watch(DATA, (_, fn) => {
+      if (fn && !fn.toLowerCase().startsWith(dbBase)) return;
+      clearTimeout(dbT);
+      dbT = setTimeout(() => {
+        try {
+          if (reloadSourcesFromDb()) {
+            console.log(`Reloaded ${SOURCES.length} tile sources from SQLite`);
+            notifyLive('reload');
+          }
+        } catch (e) {
+          console.error('SQLite reload error:', e instanceof Error ? e.message : e);
+        }
+      }, 200);
+    }).unref();
+  } catch {
+    /* ignore */
+  }
+}
+
+// ---------- HTTP helpers ----------
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.jpg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.jsonl': 'text/plain',
+  '.txt': 'text/plain',
+};
+
+function send(res: ServerResponse, code: number, body: unknown, type = 'application/json'): void {
+  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+  res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+}
+
+function readBody<T = Record<string, unknown>>(req: IncomingMessage): Promise<T> {
+  return new Promise((ok, no) => {
+    let b = '';
+    req.on('data', (c: Buffer | string) => {
+      b += c;
+      if (b.length > 8e6) {
+        no(httpErr(413, 'too big'));
+        req.destroy();
+      }
+    });
+    req.on('end', () => {
+      try {
+        ok((b ? JSON.parse(b) : {}) as T);
+      } catch {
+        no(httpErr(400, 'bad json'));
+      }
+    });
+  });
+}
+
+let lastGeocode = 0;
+
+async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const u = new URL(req.url || '/', 'http://x');
+  const p = u.pathname;
+  const q = u.searchParams;
+
+  if (req.method === 'GET' && p === '/api/live') {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    });
+    res.write(`retry: 500\ndata: ${BOOT_ID}\n\n`);
+    LIVE.add(res);
+    req.on('close', () => LIVE.delete(res));
+    return;
+  }
+
+  if (req.method === 'GET' && p === '/api/sources') {
+    reloadSourcesFromDb();
+    return send(res, 200, SOURCES.map(publicSource));
+  }
+  if (req.method === 'GET' && p === '/api/airports') {
+    return send(res, 200, await searchAirports(q.get('q') || '', db));
+  }
+  if (req.method === 'GET' && p === '/api/airports-in') {
+    const [s, w, n, e] = ['s', 'w', 'n', 'e'].map((k) => Number(q.get(k)));
+    const all = q.get('all') === '1';
+    const items = await airportsInBounds(s, w, n, e, all, db);
+    return send(res, 200, await enrichAirportMapItems(items, SOURCES));
+  }
+  if (req.method === 'GET' && p === '/api/pois') {
+    return send(res, 200, await listFeaturedPois(SOURCES, db));
+  }
+  if (req.method === 'GET' && p === '/api/poi') {
+    const lat = q.has('lat') ? Number(q.get('lat')) : undefined;
+    const lon = q.has('lon') ? Number(q.get('lon')) : undefined;
+    return send(
+      res,
+      200,
+      await getPoiDetail(
+        {
+          code: q.get('code') || undefined,
+          ident: q.get('ident') || undefined,
+          name: q.get('name') || undefined,
+          lat: Number.isFinite(lat) ? lat : undefined,
+          lon: Number.isFinite(lon) ? lon : undefined,
+        },
+        SOURCES,
+        db,
+      ),
+    );
+  }
+
+  let m: RegExpExecArray | null;
+  if (req.method === 'GET' && (m = /^\/api\/faa\/([^/]+)$/.exec(p))) {
+    const code = decodeURIComponent(m[1]);
+    return send(res, 200, lookupFaaAirport(db, [code]));
+  }
+
+  if (req.method === 'GET' && p === '/api/geocode') {
+    const wait = lastGeocode + 1100 - Date.now();
+    if (wait > 0) await sleep(wait);
+    lastGeocode = Date.now();
+    const r = await fetch(
+      'https://nominatim.openstreetmap.org/search?format=json&limit=6&q=' + encodeURIComponent(q.get('q') || ''),
+      { headers: { 'User-Agent': UA } },
+    );
+    const items = (await r.json()) as { display_name: string; lat: string; lon: string }[];
+    return send(
+      res,
+      200,
+      items.map((o) => ({ name: o.display_name, lat: +o.lat, lon: +o.lon })),
+    );
+  }
+
+  if (req.method === 'GET' && p === '/api/probe') {
+    return send(res, 200, await probeAll(SOURCES, Number(q.get('lat')), Number(q.get('lon'))));
+  }
+  if (req.method === 'POST' && p === '/api/estimate') {
+    return send(res, 200, await estimateSelection(SOURCES, await readBody<EstimateRequest>(req)));
+  }
+  if (req.method === 'POST' && p === '/api/jobs') {
+    return send(res, 200, await createJob(SOURCES, db, await readBody<CreateJobInput>(req)));
+  }
+  if (req.method === 'GET' && p === '/api/jobs') return send(res, 200, listJobSummaries());
+
+  if (req.method === 'POST' && (m = /^\/api\/jobs\/([^/]+)\/(cancel|resume)$/.exec(p))) {
+    const job = JOBS.get(m[1]);
+    if (!job) throw httpErr(404, 'no such job');
+    if (m[2] === 'cancel') {
+      job.cancel = true;
+    } else if (!job.running) {
+      const body = await readBody<{ override?: boolean }>(req);
+      job.manifest.request.override = job.manifest.request.override || !!body.override;
+      runJob(job, db).catch((e) => console.error(e));
+    }
+    return send(res, 200, jobSummary(job));
+  }
+
+  if (req.method === 'GET' && (m = /^\/api\/tile\/([^/]+)\/(\d+)\/(\d+)\/(\d+)$/.exec(p))) {
+    const s = SOURCES.find((x) => x.id === m![1]);
+    if (!s) return send(res, 404, { error: 'unknown source' });
+    const [z, x, y] = [+m[2], +m[3], +m[4]];
+    if (!boxesIntersect(s.bboxes, tileWgsBBox(z, x, y))) return send(res, 404, { error: 'outside source region' });
+    const r = await getTile(s, z, x, y, 1);
+    if (r.status !== 'ok') {
+      return send(res, r.status === 'missing' ? 404 : 502, {
+        error: r.status === 'failed' ? r.error : 'missing',
+      });
+    }
+    res.writeHead(200, { 'Content-Type': r.ct, 'Cache-Control': 'max-age=3600' });
+    res.end(r.buf);
+    return;
+  }
+
+  if (req.method === 'GET' && p.startsWith('/dl/')) {
+    const f = path.resolve(TILES_DIR, decodeURIComponent(p.slice(4)));
+    if (!f.startsWith(TILES_DIR + path.sep)) return send(res, 403, { error: 'forbidden' });
+    try {
+      const buf = await fsp.readFile(f);
+      return send(res, 200, buf, MIME[path.extname(f)] || 'application/octet-stream');
+    } catch {
+      return send(res, 404, { error: 'not found' });
+    }
+  }
+
+  if (req.method === 'GET' && p.startsWith('/places/')) {
+    const f = path.resolve(PLACES_DIR, decodeURIComponent(p.slice(8)));
+    if (!f.startsWith(PLACES_DIR + path.sep)) return send(res, 403, { error: 'forbidden' });
+    try {
+      const buf = await fsp.readFile(f);
+      return send(res, 200, buf, MIME[path.extname(f)] || 'application/octet-stream');
+    } catch {
+      return send(res, 404, { error: 'not found' });
+    }
+  }
+
+  if (req.method === 'GET' && (p === '/' || p === '/index.html')) {
+    return send(res, 200, await fsp.readFile(path.join(PUBLIC_DIR, 'index.html')), MIME['.html']);
+  }
+
+  return send(res, 404, { error: 'not found' });
+}
+
+function listen(server: http.Server, startPort: number, host: string, maxTries = 20): Promise<number> {
+  return new Promise((resolve, reject) => {
+    let tries = 0;
+    const onErr = (err: NodeJS.ErrnoException) => {
+      if (err.code !== 'EADDRINUSE' || tries > maxTries) {
+        server.off('listening', onOk);
+        return reject(err);
+      }
+      tries++;
+      const next = tries <= maxTries && startPort + tries <= 65535 ? startPort + tries : 0;
+      server.listen(next, host);
+    };
+    const onOk = () => {
+      server.off('error', onErr);
+      resolve((server.address() as AddressInfo).port);
+    };
+    server.on('error', onErr);
+    server.once('listening', onOk);
+    server.listen(startPort, host);
+  });
+}
+
+function openBrowser(url: string): void {
+  const [cmd, args] =
+    process.platform === 'win32'
+      ? ['cmd', ['/c', 'start', '', url]]
+      : process.platform === 'darwin'
+        ? ['open', [url]]
+        : ['xdg-open', [url]];
+  spawn(cmd, args, { stdio: 'ignore', detached: true }).unref();
+}
+
+async function shouldOpenBrowser(): Promise<boolean> {
+  if (!process.argv.includes('--open')) return false;
+  await fsp.mkdir(CACHE, { recursive: true });
+  const f = path.join(CACHE, '.opened');
+  const tag = String(process.ppid);
+  const prev = await fsp.readFile(f, 'utf8').catch(() => '');
+  if (prev === tag) return false;
+  await fsp.writeFile(f, tag).catch(() => {});
+  return true;
+}
+
+async function main(): Promise<void> {
+  db = openIndex();
+  ensureSourcesSeeded(db, DEFAULT_SOURCES);
+  reloadSourcesFromDb();
+  await fsp.mkdir(TILES_DIR, { recursive: true });
+  await writeConsumerDoc();
+  await loadJobs(SOURCES, db);
+  await rebuildIndex();
+
+  const server = http.createServer((req, res) => {
+    handle(req, res).catch((e: unknown) => {
+      const code = e instanceof HttpError ? e.code : 500;
+      const msg = e instanceof Error ? e.message : String(e);
+      send(res, code, { error: msg });
+    });
+  });
+
+  const shutdown = () => {
+    for (const r of LIVE) {
+      try {
+        r.end();
+      } catch {
+        /* ignore */
+      }
+    }
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 300).unref();
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+
+  const port = await listen(server, PORT, HOST);
+  watchFiles();
+  const url = `http://${HOST}:${port}`;
+  console.log(
+    `f-light geodata UI: ${url}${port !== PORT ? ` (port ${PORT} was in use)` : ''}\n` +
+      `Sources: ${SOURCES.length} tile-capable (${INDEX_DB})\n` +
+      `Tiles: ${TILES_DIR}`,
+  );
+  if (await shouldOpenBrowser()) openBrowser(url);
+}
+
+main();

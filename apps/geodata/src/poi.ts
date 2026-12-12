@@ -1,0 +1,554 @@
+// POI (airport / landmark) inspection: aggregates OurAirports + FAA NASR metadata,
+// built places (data/places/), recipes, downloaded tile jobs, SQLite assets, and build cache.
+import { existsSync, promises as fsp } from 'node:fs';
+import { join } from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
+import { lookupFaaAirport } from './db.ts';
+import type { AssetRecord, FaaAirportDetail } from './db.ts';
+import { JOBS, jobSummary } from './jobs.ts';
+import { findAirportByCode } from './ourairports.ts';
+import type { AirportItem } from './ourairports.ts';
+import { BUILD_CACHE, PLACES_DIR } from './paths.ts';
+import { findRecipe, RECIPES } from './place/recipes.ts';
+import type { PlaceRecipe } from './place/recipes.ts';
+import { pointInBBoxes } from './sources.ts';
+import type { TileSource } from './sources.ts';
+import { lat2y, lon2x } from './tiles.ts';
+
+export interface PlaceManifestFile {
+  path: string;
+  bytes: number;
+  sha256?: string;
+}
+
+export interface PlaceManifestLike {
+  schema?: number;
+  id: string;
+  slug: string;
+  name: string;
+  kind: string;
+  version: number;
+  built: string;
+  builder?: string;
+  origin?: { lat: number; lon: number; elevation_m?: number };
+  bounds?: { half_m?: number; south: number; west: number; north: number; east: number };
+  airport?: { icao?: string; faaSiteNo?: string; faaCycle?: string; patternAltitude_m?: number | null };
+  spawn?: { start?: number[]; startHeading_deg?: number; pilot?: number[] };
+  imagery?: {
+    rings?: { name: string; file: string; half_m: number; pixels: number; sourceId: string; centre?: number[] }[];
+    tileJob?: string | null;
+  };
+  terrain?: { file: string; format?: string; sourceId?: string };
+  features?: Record<string, { file: string; sourceId?: string } | undefined>;
+  worldReach_m?: number;
+  sources?: {
+    id: string;
+    licence?: string;
+    credit?: string | null;
+    commercialRedistribution?: string;
+    attributionRequired?: string;
+    termsUrl?: string | null;
+    vintage?: string | null;
+  }[];
+  release?: { shippable: boolean; reasons: string[] };
+  files?: PlaceManifestFile[];
+}
+
+export interface BuiltPlaceInfo {
+  id: string;
+  slug: string;
+  name: string;
+  kind: string;
+  icao: string | null;
+  lat: number;
+  lon: number;
+  version: number;
+  built: string;
+  shippable: boolean;
+  reasons: string[];
+  totalBytes: number;
+  dir: string;
+  manifest: PlaceManifestLike;
+}
+
+export interface PoiMapSummary {
+  hasPlace: boolean;
+  placeSlug: string | null;
+  placeBytes: number;
+  placeShippable: boolean;
+  hasRecipe: boolean;
+  recipeSlug: string | null;
+  tileJobs: number;
+  inRegionRecommended: number;
+}
+
+export interface AirportMapItem {
+  ident: string;
+  code: string;
+  iata: string;
+  local: string;
+  name: string;
+  type: string;
+  lat: number;
+  lon: number;
+  country: string;
+  region: string;
+  city: string;
+  elevation_ft: number | null;
+  faaSummary: {
+    elevation_ft: number | null;
+    use: string | null;
+    pattern_altitude_ft: number | null;
+    runwayCount: number;
+    longestRunway: { id: string; length_ft: number | null; width_ft: number | null; surface: string | null } | null;
+  } | null;
+  poi: PoiMapSummary;
+}
+
+export async function loadBuiltPlaces(): Promise<BuiltPlaceInfo[]> {
+  if (!existsSync(PLACES_DIR)) return [];
+  const entries = await fsp.readdir(PLACES_DIR, { withFileTypes: true }).catch(() => []);
+  const out: BuiltPlaceInfo[] = [];
+  for (const d of entries) {
+    if (!d.isDirectory()) continue;
+    const dir = join(PLACES_DIR, d.name);
+    const mf = join(dir, 'place.json');
+    try {
+      const m = JSON.parse(await fsp.readFile(mf, 'utf8')) as PlaceManifestLike;
+      const totalBytes = (m.files ?? []).reduce((a, f) => a + (f.bytes || 0), 0);
+      const idIcao = m.id?.startsWith('airport:') ? m.id.slice('airport:'.length).toUpperCase() : null;
+      out.push({
+        id: m.id,
+        slug: m.slug || d.name,
+        name: m.name || d.name,
+        kind: m.kind || 'airport',
+        icao: (m.airport?.icao || idIcao || null)?.toUpperCase() ?? null,
+        lat: m.origin?.lat ?? 0,
+        lon: m.origin?.lon ?? 0,
+        version: m.version ?? 1,
+        built: m.built ?? '',
+        shippable: m.release?.shippable ?? false,
+        reasons: m.release?.reasons ?? [],
+        totalBytes,
+        dir,
+        manifest: m,
+      });
+    } catch {
+      /* skip non-place folders */
+    }
+  }
+  return out;
+}
+
+function matchCodes(codes: (string | null | undefined)[]): Set<string> {
+  const s = new Set<string>();
+  for (const c of codes) {
+    const clean = (c || '').trim().toUpperCase();
+    if (!clean) continue;
+    s.add(clean);
+    if (clean.length === 3 && /^[A-Z0-9]{3}$/.test(clean)) s.add('K' + clean);
+    if (clean.length === 4 && clean.startsWith('K')) s.add(clean.slice(1));
+  }
+  return s;
+}
+
+function findMatchingPlace(places: BuiltPlaceInfo[], codes: Set<string>, recipe: PlaceRecipe | undefined): BuiltPlaceInfo | null {
+  for (const p of places) {
+    if (p.icao && codes.has(p.icao)) return p;
+    if (recipe && p.slug === recipe.slug) return p;
+  }
+  return null;
+}
+
+function findMatchingRecipe(codes: Set<string>): PlaceRecipe | undefined {
+  for (const c of codes) {
+    const r = findRecipe(c);
+    if (r) return r;
+  }
+  return undefined;
+}
+
+function pointInBox(lat: number, lon: number, box: [number, number, number, number] | undefined): boolean {
+  if (!box || box.length !== 4) return false;
+  const [w, s, e, n] = box;
+  return lon >= w && lon <= e && lat >= s && lat <= n;
+}
+
+function matchingJobsFor(codes: Set<string>, lat: number, lon: number) {
+  const hits: (ReturnType<typeof jobSummary> & { match: 'airport' | 'area' })[] = [];
+  for (const job of JOBS.values()) {
+    const jCode = job.manifest.airport?.code?.trim().toUpperCase();
+    if (jCode && codes.has(jCode)) {
+      hits.push({ ...jobSummary(job), match: 'airport' });
+    } else if (pointInBox(lat, lon, job.manifest.bbox_wgs84)) {
+      hits.push({ ...jobSummary(job), match: 'area' });
+    }
+  }
+  return hits.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+}
+
+function summarizeFaa(faa: FaaAirportDetail | null | undefined): AirportMapItem['faaSummary'] {
+  if (!faa) return null;
+  const longest = faa.runways[0] ?? null;
+  return {
+    elevation_ft: faa.elevation_ft,
+    use: faa.use,
+    pattern_altitude_ft: faa.pattern_altitude_ft,
+    runwayCount: faa.runways.length,
+    longestRunway: longest
+      ? { id: longest.id, length_ft: longest.length_ft, width_ft: longest.width_ft, surface: longest.surface }
+      : null,
+  };
+}
+
+export async function enrichAirportMapItems(
+  airports: AirportItem[],
+  sources: TileSource[],
+): Promise<AirportMapItem[]> {
+  const places = await loadBuiltPlaces();
+  const recSources = sources.filter((s) => s.recommended);
+
+  return airports.map((a) => {
+    const codes = matchCodes([a.code, a.ident, a.local, a.iata, a.faa?.icao, a.faa?.id]);
+    const recipe = findMatchingRecipe(codes);
+    const place = findMatchingPlace(places, codes, recipe);
+    const tileJobs = matchingJobsFor(codes, a.lat, a.lon).length;
+    const inRegionRecommended = recSources.filter((s) => pointInBBoxes(s.bboxes, a.lat, a.lon)).length;
+
+    return {
+      ident: a.ident,
+      code: a.code,
+      iata: a.iata,
+      local: a.local,
+      name: a.name,
+      type: a.type,
+      lat: a.lat,
+      lon: a.lon,
+      country: a.country,
+      region: a.region,
+      city: a.city,
+      elevation_ft: a.faa?.elevation_ft ?? a.elevation_ft ?? null,
+      faaSummary: summarizeFaa(a.faa),
+      poi: {
+        hasPlace: Boolean(place),
+        placeSlug: place?.slug ?? null,
+        placeBytes: place?.totalBytes ?? 0,
+        placeShippable: place?.shippable ?? false,
+        hasRecipe: Boolean(recipe),
+        recipeSlug: recipe?.slug ?? null,
+        tileJobs,
+        inRegionRecommended,
+      },
+    };
+  });
+}
+
+/** Featured POIs (built places + recipe airports) always shown on the map at any zoom level. */
+export async function listFeaturedPois(sources: TileSource[], db: DatabaseSync | null): Promise<AirportMapItem[]> {
+  const places = await loadBuiltPlaces();
+  const seen = new Set<string>();
+  const items: AirportItem[] = [];
+
+  const addByCode = async (code: string | null, fallback?: { name: string; lat: number; lon: number }) => {
+    const key = (code || fallback?.name || '').toUpperCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    const hit = code ? await findAirportByCode(code, db) : null;
+    if (hit) {
+      items.push(hit);
+    } else if (fallback) {
+      const faa = code && db ? lookupFaaAirport(db, [code]) : null;
+      items.push({
+        ident: code || fallback.name,
+        code: code || fallback.name,
+        iata: '',
+        local: faa?.id || '',
+        name: fallback.name,
+        type: 'small_airport',
+        lat: fallback.lat,
+        lon: fallback.lon,
+        country: 'US',
+        region: faa?.state ? `US-${faa.state}` : '',
+        city: faa?.city || '',
+        elevation_ft: faa?.elevation_ft ?? null,
+        faa,
+      });
+    }
+  };
+
+  for (const p of places) {
+    await addByCode(p.icao, { name: p.name, lat: p.lat, lon: p.lon });
+  }
+  for (const r of RECIPES) {
+    await addByCode(r.icao);
+  }
+
+  return enrichAirportMapItems(items, sources);
+}
+
+async function scanDirStats(dir: string): Promise<{ files: number; bytes: number }> {
+  if (!existsSync(dir)) return { files: 0, bytes: 0 };
+  let files = 0;
+  let bytes = 0;
+  const entries = await fsp.readdir(dir, { withFileTypes: true }).catch(() => []);
+  for (const e of entries) {
+    if (!e.isFile()) continue;
+    const st = await fsp.stat(join(dir, e.name)).catch(() => null);
+    if (st) {
+      files++;
+      bytes += st.size;
+    }
+  }
+  return { files, bytes };
+}
+
+export interface BuildCacheTileGroup {
+  sourceKey: string;
+  tiles: number;
+  bytes: number;
+  zooms: number[];
+}
+
+export interface PoiBuildCache {
+  root: string;
+  footprints: { dir: string; files: number; bytes: number } | null;
+  landcover: { files: number; bytes: number; items: { name: string; bytes: number }[] } | null;
+  tiles: BuildCacheTileGroup[];
+  totalBytes: number;
+}
+
+async function scanBuildCacheForPoi(
+  slug: string | null,
+  lat: number,
+  lon: number,
+  bounds?: { south: number; west: number; north: number; east: number },
+): Promise<PoiBuildCache> {
+  let footprints: PoiBuildCache['footprints'] = null;
+  let landcover: PoiBuildCache['landcover'] = null;
+  const tiles: BuildCacheTileGroup[] = [];
+
+  if (slug) {
+    const fpDir = join(BUILD_CACHE, 'footprints', slug);
+    const fp = await scanDirStats(fpDir);
+    if (fp.files > 0) footprints = { dir: fpDir, ...fp };
+
+    const lcDir = join(BUILD_CACHE, 'landcover');
+    if (existsSync(lcDir)) {
+      const lcEntries = await fsp.readdir(lcDir, { withFileTypes: true }).catch(() => []);
+      const items: { name: string; bytes: number }[] = [];
+      let lcBytes = 0;
+      for (const e of lcEntries) {
+        if (!e.isFile() || !e.name.startsWith(slug + '_')) continue;
+        const st = await fsp.stat(join(lcDir, e.name)).catch(() => null);
+        if (st) {
+          items.push({ name: e.name, bytes: st.size });
+          lcBytes += st.size;
+        }
+      }
+      if (items.length) landcover = { files: items.length, bytes: lcBytes, items };
+    }
+  }
+
+  // Scan cached Web Mercator tiles intersecting this POI's footprint (or ±5 km fallback)
+  const km = 5;
+  const dLat = km / 111.32;
+  const dLon = km / (111.32 * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
+  const south = bounds?.south ?? lat - dLat;
+  const north = bounds?.north ?? lat + dLat;
+  const west = bounds?.west ?? lon - dLon;
+  const east = bounds?.east ?? lon + dLon;
+
+  const tilesRoot = join(BUILD_CACHE, 'tiles');
+  if (existsSync(tilesRoot)) {
+    const srcDirs = await fsp.readdir(tilesRoot, { withFileTypes: true }).catch(() => []);
+    for (const sd of srcDirs) {
+      if (!sd.isDirectory()) continue;
+      const srcPath = join(tilesRoot, sd.name);
+      const zDirs = await fsp.readdir(srcPath, { withFileTypes: true }).catch(() => []);
+      let tileCount = 0;
+      let tileBytes = 0;
+      const zooms: number[] = [];
+
+      for (const zd of zDirs) {
+        if (!zd.isDirectory() || !/^\d+$/.test(zd.name)) continue;
+        const z = Number(zd.name);
+        const maxIdx = 2 ** z - 1;
+        const x0 = Math.max(0, Math.min(maxIdx, lon2x(west, z)));
+        const x1 = Math.max(0, Math.min(maxIdx, lon2x(east, z)));
+        const y0 = Math.max(0, Math.min(maxIdx, lat2y(north, z)));
+        const y1 = Math.max(0, Math.min(maxIdx, lat2y(south, z)));
+        let zCount = 0;
+        const zPath = join(srcPath, zd.name);
+        const yDirs = await fsp.readdir(zPath, { withFileTypes: true }).catch(() => []);
+        for (const yd of yDirs) {
+          if (!yd.isDirectory() || !/^\d+$/.test(yd.name)) continue;
+          const y = Number(yd.name);
+          if (y < y0 || y > y1) continue;
+          const yPath = join(zPath, yd.name);
+          const xFiles = await fsp.readdir(yPath, { withFileTypes: true }).catch(() => []);
+          for (const xf of xFiles) {
+            if (!xf.isFile()) continue;
+            const x = Number(xf.name.split('.')[0]);
+            if (!Number.isInteger(x) || x < x0 || x > x1) continue;
+            const st = await fsp.stat(join(yPath, xf.name)).catch(() => null);
+            if (st) {
+              zCount++;
+              tileCount++;
+              tileBytes += st.size;
+            }
+          }
+        }
+        if (zCount > 0) zooms.push(z);
+      }
+
+      if (tileCount > 0) {
+        zooms.sort((a, b) => a - b);
+        tiles.push({ sourceKey: sd.name, tiles: tileCount, bytes: tileBytes, zooms });
+      }
+    }
+  }
+
+  const totalBytes =
+    (footprints?.bytes ?? 0) +
+    (landcover?.bytes ?? 0) +
+    tiles.reduce((a, t) => a + t.bytes, 0);
+
+  return { root: BUILD_CACHE, footprints, landcover, tiles, totalBytes };
+}
+
+export interface PoiQueryParams {
+  code?: string;
+  ident?: string;
+  lat?: number;
+  lon?: number;
+  name?: string;
+}
+
+export async function getPoiDetail(params: PoiQueryParams, sources: TileSource[], db: DatabaseSync | null) {
+  const codeIn = (params.code || params.ident || '').trim();
+  const airport = codeIn ? await findAirportByCode(codeIn, db) : null;
+  const faa = airport?.faa ?? (db && codeIn ? lookupFaaAirport(db, [codeIn]) : null);
+
+  const lat = airport?.lat ?? params.lat ?? 0;
+  const lon = airport?.lon ?? params.lon ?? 0;
+  const codes = matchCodes([params.code, params.ident, airport?.code, airport?.ident, airport?.local, airport?.iata, faa?.icao, faa?.id]);
+
+  const places = await loadBuiltPlaces();
+  const recipe = findMatchingRecipe(codes);
+  const place = findMatchingPlace(places, codes, recipe);
+  const tileJobs = matchingJobsFor(codes, lat, lon);
+
+  // SQLite assets matching this airport or place slug
+  const assets: AssetRecord[] = [];
+  if (db) {
+    const placeKeys = new Set<string>();
+    for (const c of codes) placeKeys.add(`airport:${c}`);
+    if (place?.slug) placeKeys.add(`area:${place.slug}`);
+    if (recipe?.slug) placeKeys.add(`area:${recipe.slug}`);
+    const q = db.prepare('SELECT place, source, what, path, bytes, status, updated FROM assets WHERE place = ? ORDER BY updated DESC');
+    for (const k of placeKeys) {
+      const rows = q.all(k) as unknown as AssetRecord[];
+      assets.push(...rows);
+    }
+  }
+
+  // Nearby landmarks (within 25 km) + total landmarks count in DB
+  let totalLandmarksInDb = 0;
+  let nearbyLandmarks: { id: string; name: string; kind: string | null; lat: number; lon: number; size_m: number | null; dist_km: number }[] = [];
+  if (db) {
+    totalLandmarksInDb = (db.prepare('SELECT count(*) AS n FROM landmarks').get() as { n: number }).n;
+    if (totalLandmarksInDb > 0 && Number.isFinite(lat) && Number.isFinite(lon)) {
+      const dLat = 25 / 111.32;
+      const dLon = 25 / (111.32 * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
+      const rows = db
+        .prepare('SELECT id, name, kind, lat, lon, size_m FROM landmarks WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? LIMIT 50')
+        .all(lat - dLat, lat + dLat, lon - dLon, lon + dLon) as {
+        id: string;
+        name: string;
+        kind: string | null;
+        lat: number;
+        lon: number;
+        size_m: number | null;
+      }[];
+      nearbyLandmarks = rows
+        .map((r) => ({
+          ...r,
+          dist_km: Math.hypot((r.lat - lat) * 111.32, (r.lon - lon) * 111.32 * Math.cos((lat * Math.PI) / 180)),
+        }))
+        .filter((r) => r.dist_km <= 25)
+        .sort((a, b) => a.dist_km - b.dist_km);
+    }
+  }
+
+  const cache = await scanBuildCacheForPoi(place?.slug ?? recipe?.slug ?? null, lat, lon, place?.manifest.bounds);
+
+  const inRegionSources = sources
+    .filter((s) => pointInBBoxes(s.bboxes, lat, lon))
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      region: s.region,
+      resolution_m: s.resolution_m,
+      maxZoom: s.maxZoom,
+      recommended: s.recommended,
+      policyLevel: s.policy.level,
+      automated_download: s.automated_download,
+      commercial_redistribution: s.commercial_redistribution,
+    }))
+    .sort((a, b) => Number(b.recommended) - Number(a.recommended) || a.name.localeCompare(b.name));
+
+  return {
+    kind: 'airport' as const,
+    code: airport?.code || faa?.icao || faa?.id || codeIn || null,
+    ident: airport?.ident || faa?.icao || codeIn || null,
+    iata: airport?.iata || null,
+    local: airport?.local || faa?.id || null,
+    name: place?.name || airport?.name || faa?.name || params.name || codeIn || 'Point of interest',
+    type: airport?.type || (faa?.type ? faa.type.toLowerCase().replace(/\s+/g, '_') : null),
+    city: airport?.city || faa?.city || null,
+    region: airport?.region || (faa?.state ? `US-${faa.state}` : null),
+    country: airport?.country || (faa ? 'US' : null),
+    lat,
+    lon,
+    elevation_ft: faa?.elevation_ft ?? airport?.elevation_ft ?? null,
+    faa,
+    place: place
+      ? {
+          id: place.id,
+          slug: place.slug,
+          name: place.name,
+          version: place.version,
+          built: place.built,
+          shippable: place.shippable,
+          reasons: place.reasons,
+          totalBytes: place.totalBytes,
+          dir: place.dir,
+          bounds: place.manifest.bounds ?? null,
+          worldReach_m: place.manifest.worldReach_m ?? null,
+          spawn: place.manifest.spawn ?? null,
+          imagery: place.manifest.imagery ?? null,
+          terrain: place.manifest.terrain ?? null,
+          features: place.manifest.features ?? null,
+          sources: place.manifest.sources ?? [],
+          files: place.manifest.files ?? [],
+        }
+      : null,
+    recipe: recipe
+      ? {
+          icao: recipe.icao,
+          slug: recipe.slug,
+          name: recipe.name ?? null,
+          worldReach_m: recipe.worldReach_m,
+          imagerySourceId: recipe.imagery?.sourceId ?? null,
+          rings: recipe.imagery?.rings ?? [],
+          buildCommand: `pnpm build-place ${recipe.icao}`,
+        }
+      : null,
+    tileJobs,
+    assets,
+    cache,
+    inRegionSources,
+    nearbyLandmarks,
+    totalLandmarksInDb,
+  };
+}

@@ -1,0 +1,169 @@
+// The POI manifest: what f-light-geodata builds for a place (places/<slug>/place.json) and the
+// list of built places (places/index.json), as f-light-simulator reads them. docs/POI_MANIFEST.md
+// describes every field; core/src/place.ts in the simulator holds the same types.
+//
+// Units: metres and degrees, in the simulator's local frame (x east, z north, y up from the
+// origin; headings from true north, clockwise). A value converted from its source keeps the raw
+// value in a sibling `src` object, the unit in the key: { length_m: 1417.3, src: { length_ft: 4650 } }.
+
+export const PLACE_SCHEMA = 1;
+export const INDEX_SCHEMA = 1;
+
+/** Metres in a foot, exactly. */
+export const FT = 0.3048;
+
+/** x, y, z in metres, in the place's local frame. */
+export type Vec3 = [number, number, number];
+
+export type PlaceKind = 'airport' | 'landmark' | 'area';
+
+export interface PlaceManifest {
+  schema: typeof PLACE_SCHEMA;
+  /** Stable id: 'airport:KPYM', 'landmark:wikidata:Q…', 'area:<slug>'. */
+  id: string;
+  /** Folder name and URL path segment: places/<slug>/. */
+  slug: string;
+  name: string;
+  kind: PlaceKind;
+  /** Goes up by one each build whose files differ from the last. */
+  version: number;
+  /** When it was built, ISO 8601 UTC. */
+  built: string;
+  /** What built it: 'f-light-geodata build-place <version>'. */
+  builder: string;
+  /** The local frame's origin: x east, z north, y up from here. */
+  origin: { lat: number; lon: number; elevation_m: number; src?: { elevation_ft?: number } };
+  /** The square the place's own files cover (its terrain), half_m either side of the origin. */
+  bounds: { half_m: number; south: number; west: number; north: number; east: number };
+  airport?: PlaceAirport;
+  /** Where aircraft start and where the RC pilot stands; heading from true north, clockwise. */
+  spawn: { start: Vec3; startHeading_deg: number; pilot: Vec3 };
+  /** The simulator's Poi[]: where terrain is sharpest, and airports levelled (flatten, blend). */
+  flatten: PlacePoi[];
+  imagery?: {
+    /** Aerial photos, widest first; each sharper one is drawn over the last. */
+    rings: ImageryRing[];
+    /** The geodata tile job the photos came from, or null when fetched by the builder itself. */
+    tileJob: string | null;
+  };
+  terrain?: { file: string; format: 'FLTR'; sourceId: string };
+  features?: {
+    /** Int16 quads x, z (dm), height (dm), kind: the simulator's FieldMap.treeFile. */
+    trees?: FeatureFile;
+    /** The simulator's BuildingRow[] as JSON. */
+    buildings?: FeatureFile;
+    /** The simulator's WaterGrid as JSON. */
+    water?: FeatureFile;
+  };
+  landmarks: PlaceLandmark[];
+  /** How far around the origin world terrain tiles should be baked for this place, m. */
+  worldReach_m: number;
+  /** Every source the files were made from, with what its licence asks. */
+  sources: PlaceSource[];
+  /** Whether it may go into a shipped build, and if not, why. */
+  release: { shippable: boolean; reasons: string[] };
+  /** Every file in the folder but place.json, paths relative to it. */
+  files: PlaceFile[];
+}
+
+export interface PlaceAirport {
+  icao: string | null;
+  faaSiteNo: string;
+  /** NASR cycle the airport data is from, 'YYYY-MM-DD'. */
+  faaCycle: string;
+  patternAltitude_m: number | null;
+  src?: { patternAltitude_ft?: number | null };
+  runways: PlaceRunway[];
+}
+
+export interface PlaceRunway {
+  /** '06/24'. */
+  id: string;
+  length_m: number | null;
+  width_m: number | null;
+  /** FAA surface code: ASPH, CONC, TURF, … */
+  surface: string | null;
+  src: { length_ft: number | null; width_ft: number | null };
+  ends: PlaceRunwayEnd[];
+}
+
+export interface PlaceRunwayEnd {
+  /** '06'. */
+  id: string;
+  trueHeading_deg: number | null;
+  lat: number | null;
+  lon: number | null;
+  elevation_m: number | null;
+  displacedThreshold_m: number | null;
+  src: { elevation_ft: number | null; displacedThreshold_ft: number | null };
+}
+
+export interface PlacePoi { name: string; x: number; z: number; radius: number; flatten?: number; blend?: number }
+
+export interface ImageryRing {
+  /** 'far', 'near', 'pilot'. */
+  name: string;
+  /** JPEG, relative to the place folder: north up, square of side 2 x half_m. */
+  file: string;
+  half_m: number;
+  pixels: number;
+  /** Centre [x, z] in metres; the origin when absent. */
+  centre?: [number, number];
+  sourceId: string;
+}
+
+export interface FeatureFile { file: string; sourceId: string }
+
+export interface PlaceLandmark {
+  /** 'wikidata:Q118841'. */
+  id: string;
+  name: string;
+  kind: string | null;
+  lat: number;
+  lon: number;
+  x: number;
+  z: number;
+  size_m: number | null;
+  sourceId: string | null;
+}
+
+export interface PlaceSource {
+  id: string;
+  licence: string;
+  credit: string | null;
+  /** The sources table's value: 'yes', 'no', 'check', … */
+  commercialRedistribution: string | null;
+  attributionRequired: string | null;
+  termsUrl: string | null;
+  /** Which edition of the data: a year, a survey, a NASR cycle. */
+  vintage: string | null;
+}
+
+export interface PlaceFile { path: string; bytes: number; sha256: string }
+
+/** places/index.json: every built place. */
+export interface PlaceIndex {
+  schema: typeof INDEX_SCHEMA;
+  generated: string;
+  places: PlaceIndexEntry[];
+}
+
+export interface PlaceIndexEntry {
+  id: string;
+  slug: string;
+  name: string;
+  kind: PlaceKind;
+  /** The origin. */
+  lat: number;
+  lon: number;
+  version: number;
+  /** The manifest, relative to places/: '<slug>/place.json'. */
+  path: string;
+  /** All of the place's files, place.json included. */
+  bytes: number;
+  shippable: boolean;
+}
+
+/** Feet to metres, kept to the millimetre; null stays null. */
+export const ftToM = (ft: number | null | undefined): number | null =>
+  ft === null || ft === undefined ? null : Math.round(ft * FT * 1000) / 1000;
