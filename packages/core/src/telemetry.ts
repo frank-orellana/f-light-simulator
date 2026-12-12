@@ -116,7 +116,8 @@ export function layoutOf(mapping: Mapping): Layout {
 
 // ---- validation (server side; hand-written so core keeps no dependencies) ----
 
-type Result = { ok: true; batch: TelemetryBatch } | { ok: false; error: string };
+/** skipped: events of types this code does not know (a newer client), counted by type. */
+type Result = { ok: true; batch: TelemetryBatch; skipped: Record<string, number> } | { ok: false; error: string };
 type Obj = Record<string, unknown>;
 
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -210,16 +211,29 @@ export function validateBatch(input: unknown): Result {
   if (!Array.isArray(events) || events.length === 0 || events.length > LIMITS.events) {
     return { ok: false, error: 'events' };
   }
-  const bad = events.findIndex((e) => !validEvent(e));
-  if (bad >= 0) return { ok: false, error: `event ${bad}` };
+  // A type this code does not know (a client newer than the server) is skipped, and counted;
+  // a known one that does not check out fails the batch.
+  const skipped = new Map<string, number>();
+  const known = events.filter((e) => {
+    if (isObj(e) && Object.hasOwn(FIELDS, e.type as string)) return true;
+    const type = isObj(e) && typeof e.type === 'string' && SKIPPED_TYPE.test(e.type) ? e.type : '(other)';
+    skipped.set(type, (skipped.get(type) ?? 0) + 1);
+    return false;
+  });
+  const bad = known.findIndex((e) => !validEvent(e));
+  if (bad >= 0) return { ok: false, error: `event ${events.indexOf(known[bad])}` };
   return {
     ok: true,
     batch: {
       v: TELEMETRY_VERSION, installId: input.installId.toLowerCase(), appVersion: input.appVersion,
-      events: (events as TelemetryEvent[]).map(pickKnown),
+      events: (known as TelemetryEvent[]).map(pickKnown),
     },
+    skipped: Object.fromEntries(skipped),
   };
 }
+
+/** How a skipped type is kept (else as '(other)'): event types are snake_case words. */
+const SKIPPED_TYPE = /^[a-z][a-z0-9_]{0,31}$/;
 
 // Only known fields are kept, so clients cannot store arbitrary data.
 const FIELDS: Record<TelemetryEvent['type'], string[]> = {

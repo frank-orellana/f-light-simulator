@@ -68,6 +68,19 @@ test('accepts a valid batch and strips unknown fields', () => {
   });
 });
 
+test('skips events of unknown types, counting them; a bad known one fails the batch', () => {
+  const r = validateBatch(batch([{ type: 'newer_thing', at: 1 }, seen, { type: 'newer_thing', at: 2 },
+    { type: 'Not A Type!', at: 3 }, { type: 'constructor', at: 4 }, 'junk']));
+  assert.ok(r.ok);
+  assert.deepEqual(r.batch.events.map((e) => e.type), ['controller_seen']);
+  assert.deepEqual(r.skipped, { newer_thing: 2, '(other)': 2, constructor: 1 });
+  const none = validateBatch(batch([{ type: 'newer_thing', at: 1 }]));
+  assert.ok(none.ok);
+  assert.equal(none.batch.events.length, 0);
+  const bad = validateBatch(batch([{ type: 'newer_thing', at: 1 }, { ...seen, vendorId: 'nope' }]));
+  assert.deepEqual(bad, { ok: false, error: 'event 1' });
+});
+
 test('accepts error reports with a level', () => {
   const error = {
     type: 'error', at: 4, level: 'fatal', code: 'shader_compile', message: 'syntax error',
@@ -86,7 +99,6 @@ test('rejects malformed batches', () => {
   bad({ ...batch([seen]), installId: 'not-a-uuid' });
   bad(batch([]));
   bad(batch(Array(LIMITS.events + 1).fill(seen)));
-  bad(batch([{ ...seen, type: 'other' }]));
   bad(batch([{ ...seen, detectedType: 'toaster' }]));
   bad(batch([{ type: 'controller_saved', at: 1, key: 'k', controllerType: 'radio', name: 'x'.repeat(41) }]));
   bad(batch([{ type: 'controller_saved', at: 1, key: 'k', controllerType: 'radio', layout: { roll: { channel: -1, sign: 1 } } }]));
