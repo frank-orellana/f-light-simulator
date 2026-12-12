@@ -14,6 +14,7 @@ import { FLAT, rtinFor } from '@f-light/core/rtin';
 import { decodeTerrain, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import { tileName, tileRect, tilesAround, WORLD_TILES, type TileKey } from '@f-light/core/worldTiles';
 import { GRASS, SEA, SEA_LEVEL } from './groundMaterial';
+import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
 
 /** Seconds between choosing tiles: the camera moves little in between. */
 const EVERY = 0.5;
@@ -89,12 +90,21 @@ export function createWorldTerrain(scene: Scene) {
 
   const parent = (t: TileKey): TileKey => ({ z: t.z - 1, x: t.x >> 1, y: t.y >> 1 });
 
+  async function fetchTile(name: string): Promise<ArrayBuffer> {
+    const local = await fetch(`tiles/terrain/${name}.bin`);
+    if (local.ok) return local.arrayBuffer();
+    if (PLACES_BASE_URL) {
+      const remote = await fetch(resolveUrlPath(PLACES_BASE_URL, `tiles/terrain/${name}.bin`));
+      if (remote.ok) return remote.arrayBuffer();
+    }
+    throw new Error(String(local.status));
+  }
+
   function load(tile: TileKey) {
     const name = tileName(tile), forMap = map!;
     const entry: Loaded = { tile, used: clock };
     loaded.set(name, entry);
-    fetch(`tiles/terrain/${name}.bin`)
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+    fetchTile(name)
       .then((buffer) => {
         if (map !== forMap || loaded.get(name) !== entry) return; // moved on meanwhile
         entry.chunk = decodeTerrain(buffer).chunks[0];
