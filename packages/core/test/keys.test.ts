@@ -16,10 +16,10 @@ test('stored keys are kept and bad ones replaced', () => {
   assert.deepEqual(normalizeKeys(null), defaultKeys());
 });
 
-test('every default key is different, and keys saved before fullscreen get its default', () => {
+test('every default key is different, and keys saved before flight mode get its default', () => {
   const codes = Object.values(defaultKeys());
   assert.equal(new Set(codes).size, codes.length);
-  assert.equal(normalizeKeys({ view: 'KeyC' }).fullscreen, 'KeyU');
+  assert.equal(normalizeKeys({ view: 'KeyC' }).flightMode, 'KeyM');
 });
 
 test('binding a key already in use swaps the two actions', () => {
