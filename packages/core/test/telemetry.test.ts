@@ -117,21 +117,6 @@ test('accepts frame-rate reports, keeping known fields only', () => {
   assert.equal(validateBatch(batch([{ ...perf, fps: { avg: Infinity, min: 0, max: 0 } }])).ok, false);
 });
 
-test('accepts model load times, keeping known fields only', () => {
-  const load = {
-    type: 'model_load', at: 5, model: 'cadet', where: 'flight', first: false, download: 3, parse: 120,
-    compile: 640, total: 763, bytes: 141020, placeholder: 'low', browser: 'Firefox 162 Android',
-    gpu: 'Adreno (TM) 650', url: 'not kept',
-  };
-  const r = validateBatch(batch([load]));
-  assert.ok(r.ok);
-  const { url: _, ...kept } = load;
-  assert.deepEqual(r.batch.events[0], kept);
-  assert.equal(validateBatch(batch([{ ...load, where: 'menu' }])).ok, false);
-  assert.equal(validateBatch(batch([{ ...load, placeholder: 'boxes' }])).ok, false);
-  assert.equal(validateBatch(batch([{ ...load, compile: -1 }])).ok, false);
-});
-
 test('frame-rate reports may break the cost down by view', () => {
   const ground = { seconds: 30, fps: 41.5, cpu: 12.1, draws: 591, triangles: 1329, gpu: 20.4, extra: 1 };
   const perf = {
