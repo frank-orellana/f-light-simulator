@@ -1,6 +1,6 @@
 // Heights above sea level from Terrain Tiles on AWS (Mapzen's terrarium PNGs, free, no key),
 // fetched once into the build cache (tiles.ts). The players' devices never get these tiles.
-// Moved from f-light-simulator/tools/maps/elevation.ts.
+// Moved here from the simulator's old tools/maps (see git history).
 import { tile, TILE } from './tiles.ts';
 
 /** The sources row these heights come from. */

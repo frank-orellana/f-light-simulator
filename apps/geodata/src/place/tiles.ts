@@ -1,7 +1,7 @@
 // Web-map tiles for the place builder: Web Mercator (EPSG:3857) maths, and tiles fetched once
 // (politely: one at a time) into the build cache, so building a place again downloads nothing.
 // Offline (--offline), a tile missing from the cache is an error, never a download.
-// Moved from f-light-simulator/tools/maps/tiles.ts.
+// Moved here from the simulator's old tools/maps (see git history).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';

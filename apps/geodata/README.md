@@ -71,9 +71,9 @@ src/
   places.ts                     CLI: query airports, runways, and downloaded assets
   buildPlace.ts                 CLI: build a place (place.json, imagery, terrain, features) + places/index.json
   worldTerrain.ts               CLI: shared world terrain tiles around a place or point
-  place/                        The place builder (moved from f-light-simulator/tools/maps): manifest types,
+  place/                        The place builder (moved from the simulator's old tools/maps): manifest types,
                                 recipes, ground, terrain, features, world tiles; simCore.ts imports the
-                                simulator's frame, FLTR encoder and mesh code from ../f-light-simulator
+                                simulator's frame, FLTR encoder and mesh code from ../../../../packages/core
 public/
   index.html                    Leaflet Tile Fetcher UI
 start.bat                       Windows one-click launcher (`node --watch src/server.ts --open`)

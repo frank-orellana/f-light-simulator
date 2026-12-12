@@ -1,5 +1,5 @@
 // The shared world terrain tiles around a place (place/worldTerrain.ts), on their own: what
-// f-light-simulator's bootstrap runs, written straight into its public folder with --out.
+// the repo's bootstrap (scripts/bootstrap.mjs) runs, written straight into the web app's public folder with --out.
 //   pnpm world-terrain KGHG                    the place's worldReach (its recipe), or 10 km
 //   pnpm world-terrain 41.909,-70.729 10       around a point, radius in km
 //   pnpm world-terrain KGHG --out=D:/tiles/terrain --offline

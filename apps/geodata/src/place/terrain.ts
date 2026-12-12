@@ -4,7 +4,7 @@
 // levelled; the sea is clamped to sea level. Each chunk is then simplified to as few triangles
 // as its tolerance allows, and the grid made to match (core rtin.ts), so the physics flies over
 // what is drawn. The players' devices get this file, never the tiles.
-// Moved from f-light-simulator/tools/maps/terrain.ts.
+// Moved here from the simulator's old tools/maps (see git history).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { elevation, MAX_ZOOM } from './elevation.ts';

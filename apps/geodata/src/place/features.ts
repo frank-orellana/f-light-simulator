@@ -6,7 +6,7 @@
 //   x, z, height (dm), kind (the simulator's FieldMap.treeFile);
 // - water in it becomes a grid of 5 m cells: water.json, the simulator's WaterGrid.
 // Answers are cached in the build cache, so building again downloads nothing.
-// Moved from f-light-simulator/tools/maps/features.ts.
+// Moved here from the simulator's old tools/maps (see git history).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';

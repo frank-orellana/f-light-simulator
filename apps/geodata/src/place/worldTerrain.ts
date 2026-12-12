@@ -6,7 +6,7 @@
 // its ground within a tolerance (the sea takes 3 x 3), simplified like the places' (core
 // rtin.ts). Tiles already written are skipped. Shared by every place: written to
 // <out>/z/x/y.bin (places/tiles/terrain by default), which the game reads as tiles/terrain/.
-// Moved from f-light-simulator/tools/maps/worldTerrain.ts.
+// Moved here from the simulator's old tools/maps (see git history).
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { elevation } from './elevation.ts';

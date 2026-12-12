@@ -2,7 +2,7 @@
 // from the place's imagery source, stitches them and resamples them onto the place's own grid
 // (metres east and north of its origin, north up), and writes JPEGs into the place folder.
 // Tiles are cached in the build cache, so building again downloads nothing.
-// Moved from f-light-simulator/tools/maps/ground.ts.
+// Moved here from the simulator's old tools/maps (see git history).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
