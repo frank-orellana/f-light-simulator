@@ -4,11 +4,23 @@ import type { BuildingRow } from '@f-light/core/buildings';
 import type { FieldMap, WaterGrid } from '@f-light/core/map';
 import { findMap, MAPS } from '@f-light/core/maps';
 import {
-  fieldMapFromManifest, placeDataFiles, PLACE_SCHEMA,
-  type PlaceIndex, type PlaceIndexEntry, type PlaceManifest,
+  fieldMapFromManifest, INDEX_SCHEMA, mergePlaceCatalog, PLACE_CACHE_BUDGET_BYTES,
+  PLACE_SCHEMA, placeDataFiles, selectCacheEvictions,
+  type CachedPlaceMeta, type PlaceIndex, type PlaceIndexEntry, type PlaceManifest,
 } from '@f-light/core/place';
 
-export const INDEX_SCHEMA = 1;
+/**
+ * Base URL for remote/online places and OTA updates to bundled places.
+ * In dev, defaults to the Vite proxy ('places-dev' -> local apps/geodata on :8790).
+ * In prod, set VITE_PLACES_BASE_URL to the Cloudflare R2 / CDN URL once hosted.
+ */
+const env = import.meta.env as unknown as Record<string, string | boolean | undefined>;
+export const PLACES_BASE_URL: string =
+  (typeof env.VITE_PLACES_BASE_URL === 'string' ? env.VITE_PLACES_BASE_URL.trim() : undefined)
+  ?? (import.meta.env.DEV ? 'places-dev' : '');
+
+const CACHE_NAME = 'f-light-places-v1';
+const CACHE_META_KEY = 'f-light:places-cache:v1';
 
 export interface ResolvedPlaceEntry extends PlaceIndexEntry {
   /** URL to fetch place.json from (relative to app base or absolute). */
@@ -69,6 +81,83 @@ export function loadBundledPlaceIndex(): Promise<ResolvedPlaceEntry[]> {
   return fetchPlaceIndex('places/index.json', 'bundled');
 }
 
+/**
+ * Loads and merges bundled places with remote/dev places (from PLACES_BASE_URL/index.json).
+ * Remote entries override bundled ones when remote.version > bundled.version.
+ * Unshippable remote drafts are only included in dev builds.
+ */
+export async function loadPlaceCatalog(): Promise<ResolvedPlaceEntry[]> {
+  const bundledP = loadBundledPlaceIndex();
+  const remoteP = PLACES_BASE_URL
+    ? fetchPlaceIndex(resolveUrlPath(PLACES_BASE_URL, 'index.json'), 'remote')
+    : Promise.resolve<ResolvedPlaceEntry[]>([]);
+  const [bundled, remote] = await Promise.all([bundledP, remoteP]);
+  return mergePlaceCatalog(bundled, remote, { allowUnshippable: import.meta.env.DEV });
+}
+
+interface StoredCacheEntry extends CachedPlaceMeta {
+  urls: string[];
+}
+
+function readCacheMeta(): StoredCacheEntry[] {
+  try {
+    const raw = localStorage.getItem(CACHE_META_KEY);
+    return raw ? (JSON.parse(raw) as StoredCacheEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeCacheMeta(entries: StoredCacheEntry[]): void {
+  try {
+    localStorage.setItem(CACHE_META_KEY, JSON.stringify(entries));
+  } catch {
+    /* ignore storage quota errors */
+  }
+}
+
+/** Records a remote place access and evicts oldest unpinned places beyond 300 MB. */
+async function touchRemoteCache(entry: ResolvedPlaceEntry, urls: string[]): Promise<void> {
+  if (entry.origin !== 'remote' || typeof caches === 'undefined') return;
+  const meta = readCacheMeta();
+  const now = Date.now();
+  const next = meta.filter((m) => m.slug !== entry.slug);
+  next.push({ slug: entry.slug, bytes: entry.bytes, lastUsed: now, urls });
+  const evict = new Set(selectCacheEvictions(next, PLACE_CACHE_BUDGET_BYTES));
+  if (evict.size) {
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      for (const item of next) {
+        if (!evict.has(item.slug)) continue;
+        await Promise.all(item.urls.map((u) => cache.delete(u).catch(() => false)));
+      }
+    } catch {
+      /* ignore cache API errors */
+    }
+  }
+  writeCacheMeta(next.filter((m) => !evict.has(m.slug)));
+}
+
+/** Fetches a JSON resource, using Cache API for remote places in production. */
+async function fetchPlaceJson<T>(url: string, useCache: boolean): Promise<T | undefined> {
+  if (useCache && typeof caches !== 'undefined') {
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      const hit = await cache.match(url);
+      if (hit?.ok) return (await hit.json()) as T;
+      const res = await fetch(url);
+      if (!res.ok) return undefined;
+      void cache.put(url, res.clone()).catch(() => {});
+      return (await res.json()) as T;
+    } catch {
+      /* fall through to plain fetch */
+    }
+  }
+  const res = await fetch(url);
+  if (!res.ok) return undefined;
+  return (await res.json()) as T;
+}
+
 const loadedCache = new Map<string, Promise<FieldMap>>();
 
 /** Clears cached loaded FieldMaps (e.g. when a place version updates). */
@@ -92,25 +181,23 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
   let pending = loadedCache.get(key);
   if (!pending) {
     pending = (async () => {
-      const res = await fetch(entry.manifestUrl);
-      if (!res.ok) throw new Error(`HTTP ${res.status} loading ${entry.manifestUrl}`);
-      const manifest = (await res.json()) as PlaceManifest;
+      const useCache = entry.origin === 'remote' && !import.meta.env.DEV;
+      const manifest = await fetchPlaceJson<PlaceManifest>(entry.manifestUrl, useCache);
+      if (!manifest) throw new Error(`Failed loading ${entry.manifestUrl}`);
       if (manifest.schema !== PLACE_SCHEMA) {
         throw new Error(`${manifest.id}: unsupported place schema ${manifest.schema}`);
       }
       const files = placeDataFiles(manifest);
+      const buildingsUrl = files.buildings ? resolveUrlPath(entry.basePath, files.buildings) : undefined;
+      const waterUrl = files.water ? resolveUrlPath(entry.basePath, files.water) : undefined;
       const [buildings, water] = await Promise.all([
-        files.buildings
-          ? fetch(resolveUrlPath(entry.basePath, files.buildings))
-              .then((r) => (r.ok ? (r.json() as Promise<BuildingRow[]>) : undefined))
-              .catch(() => undefined)
-          : undefined,
-        files.water
-          ? fetch(resolveUrlPath(entry.basePath, files.water))
-              .then((r) => (r.ok ? (r.json() as Promise<WaterGrid>) : undefined))
-              .catch(() => undefined)
-          : undefined,
+        buildingsUrl ? fetchPlaceJson<BuildingRow[]>(buildingsUrl, useCache).catch(() => undefined) : undefined,
+        waterUrl ? fetchPlaceJson<WaterGrid>(waterUrl, useCache).catch(() => undefined) : undefined,
       ]);
+      if (useCache) {
+        const urls = [entry.manifestUrl, buildingsUrl, waterUrl].filter((u): u is string => !!u);
+        void touchRemoteCache(entry, urls);
+      }
       const built = fieldMapFromManifest(manifest, entry.basePath, { buildings, water });
       if (!fallback || fallback.id !== built.id) return built;
       // Preserve hand-crafted fields not yet in place.json v1 (taxiways, aprons, droneStart, anchors).

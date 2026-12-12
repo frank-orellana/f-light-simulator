@@ -165,3 +165,61 @@ export const placeDataFiles = (place: PlaceManifest) => ({
   buildings: place.features?.buildings?.file,
   water: place.features?.water?.file,
 });
+
+/** Default client cache budget for downloaded online places (300 MB). */
+export const PLACE_CACHE_BUDGET_BYTES = 300 * 1024 * 1024;
+
+export interface MergeCatalogOptions {
+  /** Allow remote places with shippable === false (dev / local geodata testing only). */
+  allowUnshippable?: boolean;
+}
+
+/**
+ * Merges bundled places with remote/online places by slug.
+ * Remote entries override bundled entries when remote.version > bundled.version (enabling
+ * over-the-air updates to bundled airports). Non-shippable remote entries are filtered out
+ * unless allowUnshippable is true (local dev testing).
+ */
+export function mergePlaceCatalog<T extends PlaceIndexEntry>(
+  bundled: readonly T[],
+  remote: readonly T[],
+  options: MergeCatalogOptions = {},
+): T[] {
+  const bySlug = new Map<string, T>();
+  for (const entry of bundled) bySlug.set(entry.slug, entry);
+  for (const entry of remote) {
+    if (!entry.shippable && !options.allowUnshippable) continue;
+    const existing = bySlug.get(entry.slug);
+    if (!existing || entry.version > existing.version) {
+      bySlug.set(entry.slug, entry);
+    }
+  }
+  return [...bySlug.values()].sort((a, b) => a.slug.localeCompare(b.slug));
+}
+
+export interface CachedPlaceMeta {
+  slug: string;
+  bytes: number;
+  lastUsed: number;
+  pinned?: boolean;
+}
+
+/**
+ * Returns the slugs of cached online places to evict (oldest lastUsed first) so total cached
+ * bytes stay within maxBytes. Pinned entries are never evicted.
+ */
+export function selectCacheEvictions(
+  entries: readonly CachedPlaceMeta[],
+  maxBytes = PLACE_CACHE_BUDGET_BYTES,
+): string[] {
+  let total = entries.reduce((sum, e) => sum + Math.max(0, e.bytes), 0);
+  if (total <= maxBytes) return [];
+  const evictable = entries.filter((e) => !e.pinned).sort((a, b) => a.lastUsed - b.lastUsed);
+  const evict: string[] = [];
+  for (const entry of evictable) {
+    if (total <= maxBytes) break;
+    evict.push(entry.slug);
+    total -= Math.max(0, entry.bytes);
+  }
+  return evict;
+}

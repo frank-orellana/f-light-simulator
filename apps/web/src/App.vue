@@ -35,7 +35,7 @@ import { createViewCosts } from './platform/viewCosts';
 import { browserSummary, reportError, setTelemetryEnabled, track } from './platform/telemetry';
 import { nextView, startRenderer, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { loadTerrain, loadTreeFile } from './render/field';
-import { loadBundledPlaceIndex, resolveMap, type ResolvedPlaceEntry } from './platform/places';
+import { loadPlaceCatalog, resolveMap, type ResolvedPlaceEntry } from './platform/places';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import ControllerConnect from './ui/ControllerConnect.vue';
@@ -720,7 +720,7 @@ onMounted(async () => {
   loaded.value = true;
   zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value, zoomBy, zoomDone);
   startRendering();
-  catalogReady = loadBundledPlaceIndex().then((list) => {
+  catalogReady = loadPlaceCatalog().then((list) => {
     placeCatalog.value = list;
     return list;
   });

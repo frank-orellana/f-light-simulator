@@ -2,7 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MARSHFIELD, RUNWAY_HEADING, RUNWAY_LENGTH } from '../src/marshfield.ts';
-import { fieldMapFromManifest, placeDataFiles, type PlaceManifest } from '../src/place.ts';
+import {
+  fieldMapFromManifest, mergePlaceCatalog, placeDataFiles, selectCacheEvictions,
+  type PlaceIndexEntry, type PlaceManifest,
+} from '../src/place.ts';
 
 // Marshfield as geodata builds it (pnpm build-place KGHG): the same place as marshfield.ts.
 const place = JSON.parse(readFileSync(new URL('./cases/marshfield.place.json', import.meta.url), 'utf8')) as PlaceManifest;
@@ -59,4 +62,38 @@ test('buildings and water come from the files the manifest names', () => {
 
 test('another schema is refused', () => {
   assert.throws(() => fieldMapFromManifest({ ...place, schema: 2 }, ''));
+});
+
+const entry = (slug: string, version: number, shippable = true, path = `${slug}/place.json`): PlaceIndexEntry => ({
+  id: `airport:${slug.toUpperCase()}`, slug, name: slug, kind: 'airport',
+  lat: 42, lon: -70, version, path, bytes: 1_000_000, shippable,
+});
+
+test('mergePlaceCatalog lets newer remote versions override bundled places and gates unshippable remote entries', () => {
+  const bundled = [entry('marshfield', 1, true, '../maps/marshfield/place.json'), entry('plymouth', 2)];
+  const remote = [
+    entry('marshfield', 2, true, 'marshfield/place.json'), // newer -> overrides bundled
+    entry('plymouth', 2, true, 'plymouth/v2.json'),        // same version -> keep bundled
+    entry('boston', 1, true),                              // new shippable online airport
+    entry('draft-field', 1, false),                        // unshippable -> blocked in prod
+  ];
+  const prod = mergePlaceCatalog(bundled, remote);
+  assert.deepEqual(prod.map((p) => [p.slug, p.version, p.path]), [
+    ['boston', 1, 'boston/place.json'],
+    ['marshfield', 2, 'marshfield/place.json'],
+    ['plymouth', 2, 'plymouth/place.json'],
+  ]);
+
+  const dev = mergePlaceCatalog(bundled, remote, { allowUnshippable: true });
+  assert.equal(dev.some((p) => p.slug === 'draft-field'), true);
+});
+
+test('selectCacheEvictions evicts oldest unpinned places until within budget', () => {
+  const evict = selectCacheEvictions([
+    { slug: 'pinned-old', bytes: 150, lastUsed: 1, pinned: true },
+    { slug: 'oldest', bytes: 100, lastUsed: 2 },
+    { slug: 'middle', bytes: 100, lastUsed: 3 },
+    { slug: 'newest', bytes: 100, lastUsed: 4 },
+  ], 300);
+  assert.deepEqual(evict, ['oldest', 'middle']);
 });

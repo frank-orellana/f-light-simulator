@@ -318,15 +318,15 @@ The plan is TREES.md; steps in its order.
 ## Geodata
 
 ### Next
-- [ ] Make `apps/web` load `place.json` (starting with KGHG) so the sim and geodata share one real
+- [x] Make `apps/web` load `place.json` (starting with KGHG) so the sim and geodata share one real
       format (`packages/core/src/place.ts`), replacing hard-coded map definitions over time.
-- [ ] Add Vite dev proxy from `apps/web` (`/places-dev/*` / `/places/*`) to `apps/geodata` + an
+- [x] Add Vite dev proxy from `apps/web` (`/places-dev/*` / `/places/*`) to `apps/geodata` + an
       intuitive **Build Place** workflow and button in geodata's UI (draft → live test in sim
       without hand-copying files, plus Sync to app for bundled airports).
-- [ ] Add procedural runway overlays in `apps/web` driven by `place.json`'s `runways` array
+- [x] Add procedural runway overlays in `apps/web` driven by `place.json`'s `runways` array
       (crisp asphalt/concrete texture, markings, numbers, thresholds) rendered over the flattened
       terrain rather than baked into aerial imagery.
-- [ ] Add `places/index.json` catalog merge in `apps/web` (bundled + remote override when
+- [x] Add `places/index.json` catalog merge in `apps/web` (bundled + remote override when
       `remote.version > bundled.version`, cached locally with LRU eviction) and enforce the
       licence gate in `apps/geodata` (filter out non-recommended sources by default, keeping them
       available via toggle for reference/future licensing; block non-commercial/unverified sources
