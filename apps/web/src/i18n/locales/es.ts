@@ -601,6 +601,13 @@ export const es: Messages = {
     endless: { bestLap: 'Vueltas sin fin, se guarda la mejor', practice: 'Práctica, no se guarda nada' },
     gatesCount: (n: number) => `${n} puertas`,
     fits: (metres: string) => `Para aeronaves de hasta ${metres} m de envergadura`,
+    tipTitle: 'Consejo de carrera',
+    tips: [
+      'Inclina la cámara FPV hacia arriba (Ángulo de cámara, en la configuración de la aeronave) para volar más rápido; bájala para volar más lento.',
+      'Acro es más rápido que Entrenador o Sport: nada nivela la aeronave ni frena sus giros.',
+      'Mira la siguiente puerta, no tu aeronave.',
+      'Toma los postes con giros abiertos, para salir del giro alineado con la siguiente puerta.',
+    ],
   },
   trainingTitle: 'Elige una lección',
   trainingTrack: 'Categoría de entrenamiento',

@@ -607,6 +607,14 @@ export const en = {
     endless: { bestLap: 'Endless laps, best kept', practice: 'Practice, nothing kept' },
     gatesCount: (n: number) => `${n} gates`,
     fits: (metres: string) => `Fits aircraft up to ${metres} m span`,
+    // Shown one at a time on the results, a different one each race.
+    tipTitle: 'Racing tip',
+    tips: [
+      'Tilt the FPV camera up (Camera angle, in the aircraft\'s setup) to fly faster; tilt it down to fly slower.',
+      'Acro is faster than Trainer or Sport: nothing levels the aircraft or holds back its turns.',
+      'Look at the next gate, not at your aircraft.',
+      'Take wide turns around poles, so you come out of the turn lined up with the next gate.',
+    ],
   },
   trainingTitle: 'Choose a lesson',
   trainingTrack: 'Training category',
