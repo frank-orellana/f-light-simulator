@@ -385,30 +385,30 @@ onBeforeUnmount(() => {
       <b class="title">{{ tb.title }}</b>
       <label class="group">
         <span>{{ tb.track }}</span>
-        <select :value="track.id" @change="onPickTrack">
+        <select :value="track.id" :title="tb.tips.track" @change="onPickTrack">
           <option v-if="!tracks.some((x) => x.id === track.id)" :value="track.id">{{ track.id }}</option>
           <option v-for="x in tracks" :key="x.id" :value="x.id">{{ x.id }} ({{ x.map }})</option>
         </select>
       </label>
       <span class="group">
-        <button :disabled="!canUndo" :title="tb.undo" @click="undo">↶ {{ tb.undo }}</button>
-        <button :disabled="!canRedo" :title="tb.redo" @click="redo">↷ {{ tb.redo }}</button>
+        <button :disabled="!canUndo" :title="tb.tips.undo" @click="undo">↶ {{ tb.undo }}</button>
+        <button :disabled="!canRedo" :title="tb.tips.redo" @click="redo">↷ {{ tb.redo }}</button>
       </span>
       <span class="group" role="group">
-        <button :aria-pressed="mode === 'move'" @click="setMode('move')">{{ tb.move }} (W)</button>
-        <button :aria-pressed="mode === 'turn'" @click="setMode('turn')">{{ tb.turn }} (E)</button>
+        <button :aria-pressed="mode === 'move'" :title="tb.tips.move" @click="setMode('move')">{{ tb.move }} (W)</button>
+        <button :aria-pressed="mode === 'turn'" :title="tb.tips.turn" @click="setMode('turn')">{{ tb.turn }} (E)</button>
       </span>
       <span class="group">
         <span>{{ tb.add }}:</span>
-        <button v-for="k in KINDS" :key="k" @click="add(k)">{{ tb.kinds[k] }}</button>
-        <button @click="addStartSlot">{{ tb.addSlot }}</button>
+        <button v-for="k in KINDS" :key="k" :title="`${tb.tips.kinds[k]}. ${tb.tips.addHere}`" @click="add(k)">{{ tb.kinds[k] }}</button>
+        <button :title="tb.tips.addSlot" @click="addStartSlot">{{ tb.addSlot }}</button>
       </span>
       <span class="spacer" />
-      <span v-if="dirty" class="dirty">{{ tb.unsaved }}</span>
-      <button @click="exportJson">{{ tb.exportJson }}</button>
-      <button @click="importInput?.click()">{{ tb.importJson }}</button>
+      <span v-if="dirty" class="dirty" :title="tb.tips.unsaved">{{ tb.unsaved }}</span>
+      <button :title="tb.tips.exportJson" @click="exportJson">{{ tb.exportJson }}</button>
+      <button :title="tb.tips.importJson" @click="importInput?.click()">{{ tb.importJson }}</button>
       <input ref="importInput" type="file" accept=".json,application/json" hidden @change="importJson">
-      <button class="primary" :disabled="busy || !dirty" :title="saveable ? '' : tb.fixErrors" @click="save">{{ tb.save }}</button>
+      <button class="primary" :disabled="busy || !dirty" :title="saveable ? tb.tips.save : tb.fixErrors" @click="save">{{ tb.save }}</button>
     </header>
 
     <aside class="left">
@@ -419,7 +419,7 @@ onBeforeUnmount(() => {
             v-for="(s, i) in track.sequence" :key="i"
             :class="{ on: selection?.type === 'gate' && selection.id === s.gate }"
           >
-            <button class="link" @click="pick({ type: 'gate', id: s.gate }); focusSelection()">
+            <button class="link" :title="tb.tips.pickStep" @click="pick({ type: 'gate', id: s.gate }); focusSelection()">
               {{ i + 1 }}. {{ stepLabel(s.gate) }}<i v-if="s.reverse"> · {{ tb.reversed }}</i>
             </button>
             <span class="tools">
@@ -435,53 +435,53 @@ onBeforeUnmount(() => {
         <h2>{{ tb.slots }}</h2>
         <ul class="steps">
           <li v-for="s in track.slots" :key="s.id" :class="{ on: selection?.type === 'slot' && selection.id === s.id }">
-            <button class="link" @click="pick({ type: 'slot', id: s.id }); focusSelection()">{{ tb.slot(s.id) }}</button>
+            <button class="link" :title="tb.tips.pickSlot" @click="pick({ type: 'slot', id: s.id }); focusSelection()">{{ tb.slot(s.id) }}</button>
           </li>
         </ul>
       </section>
       <section>
         <h2>{{ tb.settings }}</h2>
-        <label>{{ tb.settingFields.layout }}
+        <label :title="tb.tips.settings.layout">{{ tb.settingFields.layout }}
           <select :value="track.layout" @change="setSetting('layout', selectValue($event) as RaceTrack['layout'])">
             <option v-for="(name, k) in tb.options.layout" :key="k" :value="k">{{ name }}</option>
           </select>
         </label>
-        <label>{{ tb.settingFields.format }}
+        <label :title="tb.tips.settings.format">{{ tb.settingFields.format }}
           <select :value="track.format" :disabled="track.layout === 'oneWay'" @change="setSetting('format', selectValue($event) as RaceTrack['format'])">
             <option v-for="(name, k) in tb.options.format" :key="k" :value="k">{{ name }}</option>
           </select>
         </label>
-        <label v-if="track.layout === 'circuit' && track.format === 'laps'">{{ tb.settingFields.laps }}
+        <label v-if="track.layout === 'circuit' && track.format === 'laps'" :title="tb.tips.settings.laps">{{ tb.settingFields.laps }}
           <input type="number" min="1" max="99" :value="track.laps" @change="setSetting('laps', numberOf($event) ?? 1)">
         </label>
-        <label>{{ tb.settingFields.start }}
+        <label :title="tb.tips.settings.start">{{ tb.settingFields.start }}
           <select :value="track.start" @change="setSetting('start', selectValue($event) as RaceTrack['start'])">
             <option v-for="(name, k) in tb.options.start" :key="k" :value="k">{{ name }}</option>
           </select>
         </label>
-        <label>{{ tb.settingFields.missedGate }}
+        <label :title="tb.tips.settings.missedGate">{{ tb.settingFields.missedGate }}
           <select :value="track.missedGate" @change="setSetting('missedGate', selectValue($event) as RaceTrack['missedGate'])">
             <option v-for="(name, k) in tb.options.missedGate" :key="k" :value="k">{{ name }}</option>
           </select>
         </label>
-        <label v-if="track.missedGate === 'penalty'">{{ tb.settingFields.penaltySeconds }}
+        <label v-if="track.missedGate === 'penalty'" :title="tb.tips.settings.penaltySeconds">{{ tb.settingFields.penaltySeconds }}
           <input type="number" min="0" step="0.5" :value="track.penaltySeconds" @change="setSetting('penaltySeconds', numberOf($event) ?? 2)">
         </label>
-        <label>{{ tb.settingFields.crash }}
+        <label :title="tb.tips.settings.crash">{{ tb.settingFields.crash }}
           <select :value="track.crash" @change="setSetting('crash', selectValue($event) as RaceTrack['crash'])">
             <option v-for="(name, k) in tb.options.crash" :key="k" :value="k">{{ name }}</option>
           </select>
         </label>
-        <label>{{ tb.settingFields.guide }}
+        <label :title="tb.tips.settings.guide">{{ tb.settingFields.guide }}
           <select :value="track.guide" @change="setSetting('guide', selectValue($event) as RaceTrack['guide'])">
             <option v-for="(name, k) in tb.options.guide" :key="k" :value="k">{{ name }}</option>
           </select>
         </label>
-        <label class="check">
+        <label class="check" :title="tb.tips.settings.solidGates">
           <input type="checkbox" :checked="track.solidGates" @change="setSetting('solidGates', ($event.target as HTMLInputElement).checked)">
           {{ tb.settingFields.solidGates }}
         </label>
-        <div class="chips">
+        <div class="chips" :title="tb.tips.settings.suggested">
           <span>{{ tb.settingFields.suggested }}</span>
           <button
             v-for="a in raceable" :key="a.id" class="chip" :aria-pressed="track.suggested?.includes(a.id) ?? false"
@@ -493,11 +493,11 @@ onBeforeUnmount(() => {
       </section>
       <section>
         <h2>{{ tb.newTrack }}</h2>
-        <label>{{ tb.newTrackId }}<input v-model="newId" placeholder="town-pole-slalom"></label>
-        <label>{{ tb.map }}
+        <label :title="tb.tips.newTrackId">{{ tb.newTrackId }}<input v-model="newId" placeholder="town-pole-slalom"></label>
+        <label :title="tb.tips.newTrackMap">{{ tb.map }}
           <select v-model="newMap"><option v-for="m in MAPS" :key="m.id" :value="m.id">{{ m.id }}</option></select>
         </label>
-        <button @click="createTrack">{{ tb.newTrack }}</button>
+        <button :title="tb.tips.newTrack" @click="createTrack">{{ tb.newTrack }}</button>
       </section>
     </aside>
 
@@ -510,60 +510,60 @@ onBeforeUnmount(() => {
     <aside class="right">
       <section v-if="gate">
         <h2>{{ tb.gate(gate.id) }}</h2>
-        <label>{{ tb.fields.kind }}
+        <label :title="tb.tips.fields.kind">{{ tb.fields.kind }}
           <select :value="gate.kind" @change="setKind">
             <option v-for="k in KINDS" :key="k" :value="k">{{ tb.kinds[k] }}</option>
           </select>
         </label>
         <div class="xyz">
-          <label>{{ tb.fields.x }}<input type="number" step="0.5" :value="round(gate.position[0])" @change="setGateAxis(0, $event)"></label>
-          <label>{{ tb.fields.y }}<input type="number" step="0.5" :value="round(gate.position[1])" @change="setGateAxis(1, $event)"></label>
-          <label>{{ tb.fields.z }}<input type="number" step="0.5" :value="round(gate.position[2])" @change="setGateAxis(2, $event)"></label>
+          <label :title="tb.tips.fields.x">{{ tb.fields.x }}<input type="number" step="0.5" :value="round(gate.position[0])" @change="setGateAxis(0, $event)"></label>
+          <label :title="tb.tips.fields.y">{{ tb.fields.y }}<input type="number" step="0.5" :value="round(gate.position[1])" @change="setGateAxis(1, $event)"></label>
+          <label :title="tb.tips.fields.z">{{ tb.fields.z }}<input type="number" step="0.5" :value="round(gate.position[2])" @change="setGateAxis(2, $event)"></label>
         </div>
         <div class="xyz">
-          <label>{{ tb.fields.heading }}<input type="number" step="15" :value="round(gate.heading * DEG, 1)" @change="setGateAngle('heading', $event)"></label>
-          <label>{{ tb.fields.pitch }}<input type="number" step="15" :value="round((gate.pitch ?? 0) * DEG, 1)" @change="setGateAngle('pitch', $event)"></label>
-          <label>{{ tb.fields.roll }}<input type="number" step="15" :value="round((gate.roll ?? 0) * DEG, 1)" @change="setGateAngle('roll', $event)"></label>
+          <label :title="tb.tips.fields.heading">{{ tb.fields.heading }}<input type="number" step="15" :value="round(gate.heading * DEG, 1)" @change="setGateAngle('heading', $event)"></label>
+          <label :title="tb.tips.fields.pitch">{{ tb.fields.pitch }}<input type="number" step="15" :value="round((gate.pitch ?? 0) * DEG, 1)" @change="setGateAngle('pitch', $event)"></label>
+          <label :title="tb.tips.fields.roll">{{ tb.fields.roll }}<input type="number" step="15" :value="round((gate.roll ?? 0) * DEG, 1)" @change="setGateAngle('roll', $event)"></label>
         </div>
         <div class="xyz">
-          <label v-if="gate.kind !== 'pole'">{{ tb.fields.width }}<input type="number" min="0.1" step="0.25" :value="gate.width" @change="setGateNumber('width', $event)"></label>
-          <label>{{ tb.fields.height }}<input type="number" min="0.1" step="0.25" :value="gate.height" @change="setGateNumber('height', $event)"></label>
+          <label v-if="gate.kind !== 'pole'" :title="tb.tips.fields.width">{{ tb.fields.width }}<input type="number" min="0.1" step="0.25" :value="gate.width" @change="setGateNumber('width', $event)"></label>
+          <label :title="tb.tips.fields.height">{{ tb.fields.height }}<input type="number" min="0.1" step="0.25" :value="gate.height" @change="setGateNumber('height', $event)"></label>
         </div>
         <template v-if="gate.kind === 'pole' || gate.kind === 'bar'">
-          <label>{{ tb.fields.side }}
+          <label :title="tb.tips.fields.side">{{ tb.fields.side }}
             <select :value="gate.side ?? sideOptions[gate.kind === 'pole' ? 1 : 0]" @change="setGate({ side: selectValue($event) as GateSide })">
               <option v-for="s in sideOptions" :key="s" :value="s">{{ tb.sides[s] }}</option>
             </select>
           </label>
           <div class="xyz">
-            <label>{{ tb.fields.reach }}<input type="number" min="1" step="1" :value="gate.reach" @change="setGateNumber('reach', $event)"></label>
-            <label>{{ tb.fields.extend }}<input type="number" min="0" step="0.5" :value="gate.extend" :placeholder="gate.kind === 'pole' ? '3' : '2'" @change="setGateNumber('extend', $event)"></label>
+            <label :title="tb.tips.fields.reach">{{ tb.fields.reach }}<input type="number" min="1" step="1" :value="gate.reach" @change="setGateNumber('reach', $event)"></label>
+            <label :title="tb.tips.fields.extend">{{ tb.fields.extend }}<input type="number" min="0" step="0.5" :value="gate.extend" :placeholder="gate.kind === 'pole' ? '3' : '2'" @change="setGateNumber('extend', $event)"></label>
           </div>
         </template>
         <div class="buttons">
-          <button @click="faceNext">{{ tb.faceNext }}</button>
-          <button @click="toGround">{{ tb.toGround }}</button>
-          <button @click="edit(addStep(track, gate.id))">{{ tb.addStep }}</button>
-          <button @click="focusSelection">{{ tb.focus }} (F)</button>
-          <button @click="duplicate">{{ tb.duplicate }}</button>
-          <button class="danger" @click="remove">{{ tb.remove }}</button>
+          <button :title="tb.tips.faceNext" @click="faceNext">{{ tb.faceNext }}</button>
+          <button :title="tb.tips.toGround" @click="toGround">{{ tb.toGround }}</button>
+          <button :title="tb.tips.addStep" @click="edit(addStep(track, gate.id))">{{ tb.addStep }}</button>
+          <button :title="tb.tips.focus" @click="focusSelection">{{ tb.focus }} (F)</button>
+          <button :title="tb.tips.duplicate" @click="duplicate">{{ tb.duplicate }}</button>
+          <button class="danger" :title="tb.tips.remove" @click="remove">{{ tb.remove }}</button>
         </div>
       </section>
       <section v-else-if="slot">
         <h2>{{ tb.slot(slot.id) }}</h2>
         <div class="xyz">
-          <label>{{ tb.fields.x }}<input type="number" step="0.5" :value="round(slot.position[0])" @change="setSlotAxis(0, $event)"></label>
-          <label>{{ tb.fields.z }}<input type="number" step="0.5" :value="round(slot.position[2])" @change="setSlotAxis(2, $event)"></label>
-          <label>{{ tb.fields.heading }}<input type="number" step="15" :value="round(slot.heading * DEG, 1)" @change="setSlot({ heading: (numberOf($event) ?? 0) / DEG })"></label>
+          <label :title="tb.tips.fields.x">{{ tb.fields.x }}<input type="number" step="0.5" :value="round(slot.position[0])" @change="setSlotAxis(0, $event)"></label>
+          <label :title="tb.tips.fields.z">{{ tb.fields.z }}<input type="number" step="0.5" :value="round(slot.position[2])" @change="setSlotAxis(2, $event)"></label>
+          <label :title="tb.tips.fields.slotHeading">{{ tb.fields.heading }}<input type="number" step="15" :value="round(slot.heading * DEG, 1)" @change="setSlot({ heading: (numberOf($event) ?? 0) / DEG })"></label>
         </div>
         <div class="xyz">
-          <label>{{ tb.fields.agl }}<input type="number" min="0" step="0.5" :value="slot.agl" @change="setSlot({ agl: numberOf($event) })"></label>
-          <label>{{ tb.fields.speed }}<input type="number" min="0" step="1" :value="slot.speed" @change="setSlot({ speed: numberOf($event) })"></label>
+          <label :title="tb.tips.fields.agl">{{ tb.fields.agl }}<input type="number" min="0" step="0.5" :value="slot.agl" @change="setSlot({ agl: numberOf($event) })"></label>
+          <label :title="tb.tips.fields.speed">{{ tb.fields.speed }}<input type="number" min="0" step="1" :value="slot.speed" @change="setSlot({ speed: numberOf($event) })"></label>
         </div>
         <div class="buttons">
-          <button @click="focusSelection">{{ tb.focus }} (F)</button>
-          <button @click="duplicate">{{ tb.duplicate }}</button>
-          <button class="danger" @click="remove">{{ tb.remove }}</button>
+          <button :title="tb.tips.focus" @click="focusSelection">{{ tb.focus }} (F)</button>
+          <button :title="tb.tips.duplicate" @click="duplicate">{{ tb.duplicate }}</button>
+          <button class="danger" :title="tb.tips.remove" @click="remove">{{ tb.remove }}</button>
         </div>
       </section>
       <p v-else class="hint">{{ tb.nothingPicked }}</p>
@@ -573,7 +573,7 @@ onBeforeUnmount(() => {
         <p v-if="!issues.length" class="hint">{{ tb.allGood }}</p>
         <ul class="issues">
           <li v-for="(i, n) in issues" :key="n" :class="i.level">
-            <button class="link" @click="pickIssue(i)">
+            <button class="link" :title="tb.tips.issue" @click="pickIssue(i)">
               <b v-if="issueWhere(i)">{{ issueWhere(i) }}: </b>{{ issueText(i) }}
             </button>
           </li>
