@@ -210,8 +210,9 @@ The plan is TREES.md; steps in its order.
       runner, who fits which track), the first town track, and racing on screen (gates, HUD,
       results, the race menu), and step 3: sounds, the next-gate arrow, forgiving poles and
       bars, solid gates (off on Easy), personal bests, the best-lap ghost, telemetry, guide and
-      ghost settings. Play it on a phone and a desktop and tune it. Next, in its Plan: the track
-      builder (`apps/builder`, a subproject like geodata); then the map editor, indoor maps
+      ghost settings. Play it on a phone and a desktop and tune it. Step 4, the track builder
+      (`apps/builder`, `pnpm --filter builder dev`): first slice in; next test fly, copy and
+      paste, multi-select, grid snapping, a Marshfield track. Then the map editor, indoor maps
       and multiplayer races below.
 - [ ] Tips for first-time racers (race menu, loading screen or the results): tilt the drone
       camera up in the settings to fly faster (lower it to fly slower), acro is faster than

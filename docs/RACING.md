@@ -318,8 +318,36 @@ later, next to geodata's built places). A developer tool first, later for player
 inside the game, or the same pages served to them).
 
 It imports core for the data and its edits, and the game's renderer to show the map, gates
-and props exactly as races do. How it shares the render code is decided at step 4: move the
-shared modules into a `packages/render`, or import them from `apps/web` by path.
+and props exactly as races do. Decided at step 4: it imports the game's code from
+`apps/web/src` by path (the `@web` alias), the whole renderer (`startRenderer`, with its
+dev free camera) rather than pieces, and serves the game's `public/` folder, so maps, tiles
+and models load as in the game. A `packages/render` can come when a third app needs it.
+
+**Run it:** `pnpm --filter builder dev`, then http://localhost:5180 (`?track=<id>` opens
+one). Built so far (2026-12-13), first slice:
+- The game's renderer with its free camera (drag to look around, right-drag or Shift-drag
+  to move, wheel to zoom) and two hooks added for tools: `Renderer.scene` and
+  `setPointerClaim` (presses on a gizmo or a gate are the builder's, not the camera's).
+- Click a gate or a start slot in the view or the lists to pick it: it glows as a race's
+  next gate does (the whole course's guide shows). Babylon gizmos move it (world axes) or
+  turn it (heading, 15° snaps); a gate standing on the ground stays on it while moved.
+  Number fields for every gate and slot field (angles in degrees).
+- Add any kind of gate where the camera looks, facing the same way, after the picked
+  gate's step; a start slot; duplicate (beside it); delete; face the next gate; onto the
+  ground; fly it again (a step through it); look at it.
+- The course list: earlier, later, the other way, out of the course. Start slots. Every
+  track setting, and the suggested aircraft. A new track on any map.
+- Undo and redo (core `History`), keys (W move, E turn, F look, Ctrl+D, Delete, Ctrl+Z,
+  Ctrl+Y, Ctrl+S, Escape).
+- Checks (core `editor/checks.ts`), listed by gate, step or slot, click to go there;
+  errors stop a save.
+- Save: the builder's dev server (a Vite plugin in `apps/builder/vite.config.ts`) writes
+  `packages/core/src/data/tracks/<id>.json` with core `trackToJson` (a stable layout that
+  diffs well) and lists a new track in `race/tracks.ts`, ready to commit. Export and import
+  a file.
+
+Next: test fly (open the game on the track from a slot or a gate), copy and paste, multi
+select, snapping to a grid, drag in the course list, and a Marshfield track made with it.
 
 ### What it does
 
@@ -349,10 +377,12 @@ shared modules into a `packages/render`, or import them from `apps/web` by path.
 
 ### How it is built
 
-- **Edits are pure data operations in core** (`editor/edits.ts`): `addGate`, `moveGate`,
-  `setSequence`… each returns the new track and its inverse. Undo is a stack of inverses;
-  the operations are unit-tested, and the same ones serve the map editor, and a shared
-  editing session later.
+- **Edits are pure data operations in core** (`editor/edits.ts`, built): `addGate`,
+  `updateGate`, `removeGate`, `duplicateGate`, `addStep`, `moveStep`, `reverseStep`,
+  `addSlot`, `setSettings`… each returns a new track and never changes the one given, so
+  undo keeps the old tracks (`History`, snapshots: tracks are small). Unit-tested in
+  `editor.test.ts`. A shared editing session later sends the edits themselves; they can
+  return their inverses then.
 - The builder's own code (`apps/builder`) is only selection, gizmos, panels and the camera.
   It renders the track with `render/race.ts`, so what the builder shows is what races show.
 - Selection and gizmos are shared with the map editor: build them generic over "things with
@@ -448,6 +478,8 @@ Small vertical slices, one commit per concern:
    (Settings, Flying: `raceGuide`, the track's or one for all; `raceGhost`).
 4. **Track builder** (`apps/builder`): editor camera, gizmos, palette, course list, slots, settings,
    undo, test fly, save into the repo, checks. Then a Marshfield track made with it.
+   First slice in (2026-12-13): everything but test fly, copy and paste, multi-select and
+   grid snapping ("Track builder" above).
 5. **Map editor:** map objects, the catalogue and first prop models, turned boxes in the
    physics, objects files; town's race park.
 6. **Indoor maps:** environment, floor, walls and ceiling, lights; a first indoor track.

@@ -9,6 +9,7 @@
 | `apps/web/src/i18n` | locales, via simple-i18n-ts | |
 | `apps/web/src/ui` + `App.vue` | Vue components and wiring; shows state, sends input, no game rules | all of the above |
 | `apps/server` | API (Hono on Cloudflare Workers, D1) | core |
+| `apps/builder` | track builder, a dev tool (RACING.md): panels, gizmos, picking; saves tracks into core through its Vite dev server | core, `apps/web/src` by path (renderer, i18n, places) |
 | `tools` | build-time generators, run by hand: `pnpm models` (aircraft GLBs, Blender: `airplane.py`, `quad.py`), `pnpm trees` (tree models and impostors, Blender: `trees.py`; TREES.md); `brand/` checks the build for forbidden brand terms; maps' photos, terrain, buildings, trees and water, and the world's terrain tiles, are built by the geodata app (`pnpm build-place <ICAO>`, `pnpm world-terrain`; see TERRAIN.md) | core |
 
 `@f-light/core` is source-only: `import { x } from '@f-light/core/input'` resolves to
