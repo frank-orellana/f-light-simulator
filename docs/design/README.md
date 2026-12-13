@@ -2,7 +2,7 @@
 
 Live design (source of truth): https://claude.ai/artifact/W4BriBrXiS4UVtzbdSXTFp
 
-`source/` is a snapshot taken 2026-12-11, including controller setup. It is a
+`source/` is a snapshot of it (last updated 2026-12-13), including controller setup. It is a
 reference for building the Vue screens, not code to import: the files need the
 design viewer to run.
 
@@ -99,33 +99,48 @@ design viewer to run.
 - Found step has a quiet "Copy from another controller / Load a file" row. Loading
   jumps to the final check.
 
-### In-game menu (page "In-game menu", `source/InGame.dc.html`, `Ig*.dc.html` views)
+### In flight and the selection screens (page "In flight", `source/InGame.dc.html`, `Ig*.dc.html` views)
+There is no Paused panel and no Leave flight / Exit lesson confirmation: anything important is
+on screen, the rest is on the selection screens.
 - Five quick buttons stay on screen during flight: Menu, Reset, View, Time speed (1x, 2x, 4x) and
   Fullscreen. Icons or short labels only. The View icon changes with the view (FPV: plane with
-  view lines, Cockpit: gauge, Chase: plane with trail, Remote: transmitter) and the same icons
-  appear in the menu's View choices. Changing view, speed or mode shows a short toast. Key
-  hints (Esc, R, V, T, M) show for keyboard players only. There is no fps readout in the
-  mock: the app has its own OSD for it.
-- Menu pauses the sim and opens a "Paused" panel: Resume first, then Flight (Flight mode
-  Trainer/Sport/Acro, reset, view, time speed, fullscreen) and Aircraft and settings (aircraft
-  setup, settings, change flight, leave flight). Portrait panels slide up from the bottom.
-  Controller: focus ring, A/B hints.
-- Leave flight asks for confirmation ("Your progress in this flight will be lost"), then goes
-  to the main menu. Change flight keeps the selection-screen rules below.
-- Flight mode is in the menu because it is important. A mode switch on the controller still
-  takes over until the player picks a mode here again.
-- Lessons (Training HUD) use the same quick buttons and menu, loaded as an overlay: Reset
-  becomes Restart lesson, no Flight mode (the lesson sets it), Change flight is replaced by
-  Exit lesson (confirm, back to the lesson list). The lesson card now sits below the quick
+  view lines, Cockpit: gauge, Chase: plane with trail, Remote/Ground: transmitter). Changing
+  view, speed or flight mode (M) shows a short toast. Key hints (Esc, R, V, T) show for keyboard
+  players only; fullscreen has no key (F is Flaps down). There is no fps readout in the mock:
+  the app has its own OSD for it. The controller chip shows only when a controller is the
+  active input.
+- Menu (and Esc, or B on a controller) opens the selection screens and pauses the sim. Esc / B
+  again goes back to the flight. Which screens: free flight the aircraft and map screens, a
+  lesson the lesson list, a race or mission its own screen.
+- This is also the way to the main menu: there is no separate Leave flight. The selection
+  screens know a run is paused behind them and change their buttons (below). Back (‹, top
+  left) goes on to the mode screen, which keeps Back to flight / lesson / race / mission in the
+  header; picking another mode starts a new run there, and the progress is lost.
+- Selection screens opened from a run show Back to flight / lesson / race / mission (top
+  right, cancels any changes) in place of the close button, and the bottom bar has Resume
+  (primary when allowed) and New flight / lesson / race / mission:
+
+  | What the player changed | Free flight | Training, Race, Mission |
+  |---|---|---|
+  | Nothing | Resume, New flight | Resume, New lesson / race / mission |
+  | Assists or flight mode | Resume (applies live), New flight | Resume, New race / mission (lessons set their own assists) |
+  | Another aircraft, same category (airplane, helicopter, drone) | Resume (swaps the aircraft, keeps position), New flight | New only |
+  | Map, category, mode, lesson or race | New only, progress lost note | New only, progress lost note |
+
+  New leaves the paused run; with the same settings it is a restart, so there is no Restart
+  or Exit item (race, lesson or flight). New becomes the primary button whenever Resume is not
+  offered. The aircraft is fixed during
+  lessons, races and missions, so swapping it only offers New. Flight mode is in the assists on
+  the selection screen. Mocks: page "In flight" (Selection opened from a flight, small phones
+  too) and page "Training" (Lessons opened from a lesson). Race and mission screens are not
+  mocked yet; `Main.dc.html`'s `run` option (free, race, mission) previews their button rules
+  on the aircraft and map screen.
+- Reset (R, or a controller's reset button) restarts the run: Restart lesson in a lesson,
+  Restart race in a race (`InGame.dc.html` options `lesson` and `race`).
+- Lessons use the same quick buttons (no flight mode, the lesson sets it), loaded as an
+  overlay on the lesson scene. The lesson card sits below the quick
   buttons so nothing blocks them, and the in-game readout and attitude indicator are hidden
   during lessons (the lesson OSD replaces them).
-- Controller chip in flight shows only when a controller is the active input.
-- "Aircraft" is renamed "Change flight" (aircraft, map or lesson); "Set up" is "Aircraft setup".
-- Selection screens opened from a flight show Back to flight (top right, discards any changes)
-  in place of the close button. Fly becomes New flight. What the bottom bar shows depends on
-  what the player changed: nothing changed: New flight only; another aircraft of the same
-  category (airplane, helicopter, drone): Resume (swaps the aircraft, keeps position) and New
-  flight; different map or category: New flight only, with a note that progress will be lost.
 
 ### Other changes in this pass
 - Welcome: connected but not set up is orange with a main "Set up controller" button; green
@@ -145,9 +160,8 @@ design viewer to run.
   only where noted in the mock: none are removed).
 - Controls: stick mode shows what each mode means. The keyboard list now includes the in-game
   keys (reset, view, time speed, flight mode, menu). Fullscreen has no key (F is Flaps down).
-- Frame rate is an on-screen display element (Settings > On-screen display), not part of the
-  in-game menu.
-- Done returns to wherever Settings was opened from (selection screens or the in-game menu).
+- Frame rate is an on-screen display element (Settings > On-screen display).
+- Done returns to wherever Settings was opened from (the selection screens).
 
 
 ### Built differently from the mocks (2026-12-12), to decide
@@ -162,10 +176,10 @@ design viewer to run.
   is connected.
 - Key response (how far and fast keys move the controls) is not in the mock; it stays as its
   own card under Keyboard in Settings > Controls.
-- Paused menu subtitles: Aircraft setup says "Rates and camera" (no mixes or assists there),
-  Settings "Controls, graphics, sound". Sound has a Volume card in Settings > General (not
-  in the mock).
-- Not built yet: moving through the Paused panel with a controller (focus ring, A/B hints).
+- Sound has a Volume card in Settings > General (not in the mock).
+- Superseded 2026-12-13: the Paused panel (its subtitles, the controller focus ring and A/B
+  hints) is removed; see "In flight and the selection screens". Controller focus and A/B hints
+  still apply to the selection screens.
 
 ## Open items
 - See ../TODO.md

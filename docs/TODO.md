@@ -16,12 +16,20 @@ The user has started both; bring in their work, then build on it.
 - [ ] Aircraft menu redesign (the user's design): the start menu's aircraft choice. The setup
       screen (`ui/AircraftSetup.vue`, opened by "Set up …" under the aircraft cards) should
       find its place in it.
-- [ ] In-game menu and Settings (docs/design/README.md): quick buttons with toasts, the Paused
-      panel (flight mode, Leave flight / Exit lesson with a confirmation), lessons using it,
-      the selection screens' Back to flight / Resume / New flight (`ui/InGameMenu.vue`), and
-      the redesigned Settings are in. Left: moving through the Paused panel with a controller
-      (focus ring, A/B hints); an "active input" for the controller chip; the choices listed
-      in the design README under "Built differently from the mocks".
+- [ ] In-game menu and Settings (docs/design/README.md): quick buttons with toasts, lessons
+      using them, the selection screens' Back to flight / Resume / New flight
+      (`ui/InGameMenu.vue`) and the redesigned Settings are in. The design no longer has a
+      Paused panel: the Menu button (and Esc / B) opens the selection screens, which pause the
+      sim and are also the way to the main menu: Free flight opens the aircraft/map screen, a
+      lesson the lesson list, races and missions their own screens. Left: remove the Paused
+      panel with its Leave flight / Exit lesson confirmation and Restart race / Exit race
+      (Reset restarts; New with the same settings restarts too); give every selection screen
+      Back to <flight|lesson|race|mission>
+      (top right, cancels changes) and a bottom bar with Resume (primary when allowed) and
+      New <flight|lesson|race|mission>, using the rules in the design README ("In flight and the
+      selection screens"); flight mode stays reachable in the assists; the controller chip
+      needs an "active input"; the choices listed in the design README under "Built
+      differently from the mocks".
 - [ ] Airport imagery fetcher (the user's): more aerial imagery around airports. Fit it to
       the ground pipeline (now in geodata: `pnpm build-place`, cached in
       its `data/cache/build`), check each source's licence and attribution, and use it for the
@@ -119,7 +127,8 @@ Known issues, to deal with later:
       setups, rigs, suggestions, controller database): see docs/CONTROLLERS.md, Gaps.
 - [ ] The easy and trainer levels' own rates are still fixed.
 - [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
-      profile, opened from the start menu or the in-game menu): the FPV camera angle, and rates
+      profile, opened from the selection screens, before or during a flight): the FPV camera
+      angle, and rates
       (a quad's Betaflight rates per axis, an airplane's dual rates and expo). Next: the FPV
       camera's field of view (now a per-view setting in Settings > Graphics; per camera would
       fit real lenses), and a rate switch (low/high rates on a controller switch).

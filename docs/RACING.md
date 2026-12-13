@@ -297,7 +297,8 @@ ghosts of other pilots with accounts.
 | HUD: countdown, time, lap, gate, last/best lap, delta, missed-gate warning, position | `ui/RaceHud.vue` |
 | Results: total, laps with the best marked, Race again (focused) / Track list | `ui/RaceSummary.vue` |
 | Track list, aircraft that fit, assist level | `StartMenu.vue`, its `race` screen; core `menu.ts` |
-| Restart race, Exit race | `InGameMenu.vue` (`race`); Reset restarts the race too |
+| Restart: the Reset quick button (R, or a controller's reset button), or New race with the same settings | `InGameMenu.vue` quick buttons; the race selection screen |
+| Pause, leave or change the race: the Menu button opens the race selection screen (Back to race, Resume, New race); no Restart race or Exit race items | see docs/design/README.md, "In flight and the selection screens" |
 | Wiring | `App.vue`: `startRace`, `toGrid`, `restartRace`; the session's `respawn` and `crashDelay` (2 s) |
 | Track builder and map editor | their own subproject, `apps/builder` (see below) |
 | Strings | every file in `i18n/locales` |
@@ -482,6 +483,13 @@ Small vertical slices, one commit per concern:
    start/finish, numbers, guide, start pads, state colours); `RaceHud.vue`, countdown,
    `RaceSummary.vue`; the race screen in the start menu; Restart and Exit race in the
    in-game menu; crash respawns past the last gate through the session.
+   Changed 2026-12-13: the Paused panel, Restart race and Exit race go away. The Menu button
+   opens the race selection screen, which pauses the race: Back to race (top right, cancels
+   any changes), then Resume (while the race, map and aircraft are unchanged) and New race.
+   New race leaves the old one; with the same settings it is a restart. Reset (R, or a
+   controller button) also restarts. The aircraft is fixed during a race, so picking another
+   aircraft, map or race only offers New race, with a note that progress is lost. See
+   docs/design/README.md, "In flight and the selection screens".
 3. **Rules and bests.** Done 2026-12-13: forgiving poles and bars (`extend`), sounds and
    the next-gate arrow, solid gates, personal bests in the profile, recording and the
    best-lap ghost, race telemetry, and player settings for the guide line and the ghost

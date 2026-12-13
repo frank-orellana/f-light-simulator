@@ -80,6 +80,15 @@ Code still to build:
 | WebXR in-world board (`xrBoard.ts`) | Missing (Phase 6) | Deferred until Quest 3 WebXR session work begins; `TrainingSnapshot` is already WebXR-ready. |
 | Telemetry, leaderboards & account sync | Partial | First visit opens the `mode` screen; `bestScore`/`bestTime` stored locally; `tutorial_start`/`tutorial_finish` telemetry events, leaderboards, and account login/sync wait on Accounts & online. |
 
+### In-lesson menu
+- No Paused panel and no Exit lesson. In a lesson the Menu button (Esc / B) opens the lesson
+  list, which pauses the lesson. It shows Back to lesson (top right, cancels any changes) and a
+  bottom bar with Resume (primary, only while the lesson, category and aircraft are unchanged)
+  and New lesson; New lesson with the same lesson starts it again. Picking another lesson,
+  category or aircraft only offers New lesson, with a note that the progress is lost. The quick
+  buttons stay on screen: Menu, Restart lesson (reset), View, Time speed, Fullscreen. Mocks:
+  page "Training" boards "Lessons opened from a lesson".
+
 ## HTML vs 3D environment (WebXR boundary)
 
 In `immersive-vr` WebXR (Quest 3 browser, PC VR via OpenXR), **the browser does not display
