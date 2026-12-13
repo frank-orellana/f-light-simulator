@@ -49,6 +49,8 @@ interface BuiltGate {
   neon: Mesh;
   state: GateState;
   flash: number;
+  /** Where the arrow over it points down from, in world metres. */
+  above: Vector3;
 }
 
 export function createRaceVisuals(
@@ -63,6 +65,9 @@ export function createRaceVisuals(
     missed: kit.neon('raceMissed', [0.95, 0.14, 0.14], [1.0, 0.42, 0.38]),
     idle: kit.neon('raceIdle', [0.5, 0.6, 0.72], [0.82, 0.88, 0.95], 0.55),
   };
+  // The next gate pulses: its material alone changes each frame.
+  mats.next.unfreeze();
+  const pulseBase = mats.next.emissiveColor.clone();
   const guideNext = kit.neon('raceGuideNext', [0.08, 0.62, 0.98], [0.34, 0.86, 1.0], 0.9);
   const guideRest = kit.neon('raceGuideRest', [0.2, 0.42, 0.62], [0.5, 0.66, 0.8], 0.4);
   const padMat = kit.flat('racePad', 0.2, 0.75, 1.0, 0.35, true);
@@ -89,6 +94,18 @@ export function createRaceVisuals(
   checker.freeze();
 
   const root = new TransformNode('raceVisuals', scene);
+  // A neon arrow over the next gate, pointing down at it and bobbing.
+  const arrow = kit.addGlow(Mesh.MergeMeshes([
+    MeshBuilder.CreateTube('raceArrowL', { path: [new Vector3(-0.45, 0.45, 0), new Vector3(0, 0, 0)], radius: 0.06, tessellation: 8, cap: Mesh.CAP_ALL }, scene),
+    MeshBuilder.CreateTube('raceArrowR', { path: [new Vector3(0.45, 0.45, 0), new Vector3(0, 0, 0)], radius: 0.06, tessellation: 8, cap: Mesh.CAP_ALL }, scene),
+    MeshBuilder.CreateTube('raceArrowS', { path: [new Vector3(0, 1.1, 0), new Vector3(0, 0, 0)], radius: 0.06, tessellation: 8, cap: Mesh.CAP_ALL }, scene),
+  ], true, true)!);
+  arrow.material = mats.next;
+  arrow.billboardMode = Mesh.BILLBOARDMODE_Y;
+  arrow.isPickable = false;
+  arrow.setEnabled(false);
+  let arrowAt: Vector3 | null = null;
+  let clock = 0;
   let built: BuiltGate[] = [];
   let gateOfStep: number[] = [];
   let guides: Mesh[] = [];
@@ -261,7 +278,8 @@ export function createRaceVisuals(
     extras.push(num, tex, numMat);
 
     node.freezeWorldMatrix();
-    return { node, neon, state: 'idle', flash: 0 };
+    const above = Vector3.TransformCoordinates(new Vector3(num.position.x, num.position.y + numSize * 0.9 + 0.4, 0), node.getWorldMatrix());
+    return { node, neon, state: 'idle', flash: 0, above };
   }
 
   /** A smooth curve leaving `a` along `da` and arriving at `b` along `db` (Hermite). */
@@ -294,6 +312,10 @@ export function createRaceVisuals(
     if (!track) return;
     const next = progress.next >= 0 ? gateOfStep[progress.next] : -1;
     const after = progress.after >= 0 ? gateOfStep[progress.after] : -1;
+    const target = next >= 0 ? built[next] : undefined;
+    arrowAt = target ? target.above : null;
+    arrow.setEnabled(!!target);
+    arrow.material = progress.missed ? mats.missed : mats.next;
     built.forEach((g, i) => {
       const state: GateState = i === next ? (progress.missed ? 'missed' : 'next')
         : g.flash > 0 ? 'passed' : i === after ? 'after' : 'idle';
@@ -318,6 +340,8 @@ export function createRaceVisuals(
       track = next;
       progress = { next: -1, after: -1, missed: false };
       kit.setGlowing(!!next);
+      arrowAt = null;
+      arrow.setEnabled(false);
       if (!next) return;
       const index = new Map(next.gates.map((g, i) => [g.id, i]));
       gateOfStep = next.sequence.map((s) => index.get(s.gate)!);
@@ -373,6 +397,12 @@ export function createRaceVisuals(
       if (changed) applyStates();
     },
     update(dt) {
+      clock += dt;
+      if (track) {
+        const k = 0.75 + 0.45 * (0.5 + 0.5 * Math.sin(clock * 6));
+        mats.next.emissiveColor.set(pulseBase.r * k, pulseBase.g * k, pulseBase.b * k);
+        if (arrowAt) arrow.position.set(arrowAt.x, arrowAt.y + 0.25 * Math.sin(clock * 3), arrowAt.z);
+      }
       let ended = false;
       for (const g of built) {
         if (g.flash > 0) {
@@ -384,6 +414,7 @@ export function createRaceVisuals(
     },
     dispose() {
       clear();
+      arrow.dispose();
       root.dispose();
       kit.dispose();
       body.dispose();
