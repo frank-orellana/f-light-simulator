@@ -1,0 +1,237 @@
+// The builder's 3D view: the game's own renderer (the map, its scenery and the race's gates,
+// drawn as races draw them) under a free camera, plus what editing needs: invisible boxes to
+// pick gates and slots with, and gizmos to move and turn the one picked.
+import '@babylonjs/core/Culling/ray'; // scene.pick
+import { GizmoManager } from '@babylonjs/core/Gizmos/gizmoManager';
+import { Quaternion } from '@babylonjs/core/Maths/math.vector';
+import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { AircraftState } from '@f-light/core/flightModel';
+import { heightAt, type FieldMap } from '@f-light/core/map';
+import type { Vec3 } from '@f-light/core/math';
+import type { RaceTrack } from '@f-light/core/race/track';
+import { defaultGraphics } from '@f-light/core/settings';
+import { startRenderer, type Renderer } from '@web/render/scene';
+
+export type Selection = { type: 'gate' | 'slot'; id: string };
+export type GizmoMode = 'move' | 'turn';
+
+export interface ViewportEvents {
+  /** A gate or slot was clicked (null: empty space). */
+  select(selection: Selection | null): void;
+  /** The selected gate or slot is being dragged (done: let go). */
+  drag(selection: Selection, position: Vec3, heading: number, done: boolean): void;
+  /** A shader failed to compile. */
+  error(message: string): void;
+}
+
+export interface Viewport {
+  setMap(map: FieldMap): void;
+  setTrack(track: RaceTrack): void;
+  select(selection: Selection | null): void;
+  setMode(mode: GizmoMode): void;
+  /** Moves the camera to look at a point from `radius` m. */
+  focus(at: Vec3, radius?: number): void;
+  /** Where the camera looks, on the ground: where new gates go. */
+  target(): Vec3;
+  /** The level direction the camera looks, rad (0 north, towards +x positive). */
+  facing(): number;
+  /** The ground height under a point (the terrain). */
+  groundAt(x: number, z: number): number;
+  dispose(): void;
+}
+
+/** A click moves the pointer less than this, px; more is a camera drag. */
+const CLICK = 5;
+
+export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents): Viewport {
+  let map: FieldMap | undefined;
+  let track: RaceTrack | undefined;
+  let selection: Selection | null = null;
+  const graphics = { ...defaultGraphics(), shadows: 'off' as const };
+  // No aircraft: an empty pose where the camera looks keeps the sun's shadows there.
+  const parked: AircraftState = {
+    position: [0, 0, 0], velocity: [0, 0, 0], orientation: [0, 0, 0, 1], rates: [0, 0, 0], onGround: true, crashed: false,
+  };
+  const renderer: Renderer = startRenderer(
+    canvas, () => parked, () => 'ground', () => 1e6,
+    (failure) => events.error(`${failure.shader}: ${failure.errors}`), () => graphics, () => null,
+  );
+  const scene = renderer.scene;
+  scene.attachControl(); // the gizmos' pointer events
+  renderer.setFreeCamera(true, [0, 0, 0]);
+  const camera = () => scene.activeCamera as ArcRotateCamera;
+
+  // Pick boxes: invisible (never drawn; picked by name), one per gate and slot.
+  let picks: AbstractMesh[] = [];
+  const root = new TransformNode('builderPicks', scene);
+
+  function buildPicks() {
+    for (const m of picks) m.dispose();
+    picks = [];
+    if (!track) return;
+    for (const g of track.gates) {
+      const pole = g.kind === 'pole';
+      const w = pole ? 1.2 : Math.max(1, g.width + 0.6), h = Math.max(1, g.height + 0.4);
+      // Turned as the gate is (render/race.ts), standing on its base.
+      const node = new TransformNode(`pickNode:${g.id}`, scene);
+      node.parent = root;
+      node.position.set(...g.position);
+      node.rotation.set(-(g.pitch ?? 0), g.heading, -(g.roll ?? 0));
+      const box = MeshBuilder.CreateBox(`pick:gate:${g.id}`, { width: w, height: h, depth: 0.8 }, scene);
+      box.parent = node;
+      box.position.set(0, h / 2 - 0.2, 0);
+      box.isVisible = false;
+      box.metadata = { type: 'gate', id: g.id };
+      picks.push(box);
+      box.onDisposeObservable.addOnce(() => node.dispose());
+    }
+    for (const s of track.slots) {
+      const y = map ? heightAt(map, s.position[0], s.position[2]) : s.position[1];
+      const box = MeshBuilder.CreateBox(`pick:slot:${s.id}`, { width: 1.4, height: 0.6, depth: 1.4 }, scene);
+      box.parent = root;
+      box.position.set(s.position[0], y + 0.3, s.position[2]);
+      box.rotation.y = s.heading;
+      box.isVisible = false;
+      box.metadata = { type: 'slot', id: s.id };
+      picks.push(box);
+    }
+  }
+
+  // The gizmos hold an anchor where the selection stands; dragging it moves the selection.
+  const anchor = new TransformNode('builderAnchor', scene);
+  anchor.rotationQuaternion = new Quaternion();
+  const gizmos = new GizmoManager(scene);
+  gizmos.usePointerToAttachGizmos = false;
+  gizmos.positionGizmoEnabled = true;
+  gizmos.rotationGizmoEnabled = true;
+  const { positionGizmo, rotationGizmo } = gizmos.gizmos;
+  positionGizmo!.updateGizmoRotationToMatchAttachedMesh = false; // world axes
+  rotationGizmo!.updateGizmoRotationToMatchAttachedMesh = false;
+  rotationGizmo!.xGizmo.isEnabled = false; // heading only: pitch and roll are typed in
+  rotationGizmo!.zGizmo.isEnabled = false;
+  rotationGizmo!.snapDistance = Math.PI / 12; // 15°
+  let mode: GizmoMode = 'move';
+  let dragging = false;
+
+  function applyMode() {
+    gizmos.positionGizmoEnabled = mode === 'move';
+    gizmos.rotationGizmoEnabled = mode === 'turn';
+  }
+
+  /** The selection's pose, where the anchor goes. */
+  function selected(): { position: Vec3; heading: number } | undefined {
+    if (!track || !selection) return undefined;
+    if (selection.type === 'gate') {
+      const g = track.gates.find((x) => x.id === selection!.id);
+      return g && { position: g.position, heading: g.heading };
+    }
+    const s = track.slots.find((x) => x.id === selection!.id);
+    if (!s) return undefined;
+    const y = map ? heightAt(map, s.position[0], s.position[2]) : s.position[1];
+    return { position: [s.position[0], y, s.position[2]], heading: s.heading };
+  }
+
+  function placeAnchor() {
+    const pose = selected();
+    if (!pose) {
+      gizmos.attachToNode(null);
+      return;
+    }
+    anchor.position.set(...pose.position);
+    Quaternion.RotationYawPitchRollToRef(pose.heading, 0, 0, anchor.rotationQuaternion!);
+    gizmos.attachToNode(anchor);
+  }
+
+  const anchorPose = (): [Vec3, number] => {
+    const p = anchor.position;
+    return [[p.x, p.y, p.z], anchor.rotationQuaternion!.toEulerAngles().y];
+  };
+  for (const g of [positionGizmo!, rotationGizmo!]) {
+    g.onDragStartObservable.add(() => { dragging = true; });
+    g.onDragObservable.add(() => {
+      if (selection) events.drag(selection, ...anchorPose(), false);
+    });
+    g.onDragEndObservable.add(() => {
+      dragging = false;
+      if (selection) events.drag(selection, ...anchorPose(), true);
+    });
+  }
+
+  // A press on a gizmo or a gate is the builder's; anything else turns the camera.
+  let down: { x: number; y: number; hit: Selection | null } | undefined;
+  function pickAt(x: number, y: number): Selection | null {
+    const hit = scene.pick(x, y, (m) => picks.includes(m));
+    const meta = hit?.pickedMesh?.metadata as Selection | undefined;
+    return meta ? { type: meta.type, id: meta.id } : null;
+  }
+  renderer.setPointerClaim((e) => {
+    if (e.button !== 0) return false;
+    if (gizmos.isHovered) return true;
+    const hit = pickAt(e.offsetX, e.offsetY);
+    down = { x: e.clientX, y: e.clientY, hit };
+    return !!hit;
+  });
+  const onUp = (e: PointerEvent) => {
+    if (!down || e.button !== 0) return;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+    if (moved < CLICK) events.select(down.hit);
+    down = undefined;
+  };
+  canvas.addEventListener('pointerup', onUp);
+
+  // The selected step glows as the next gate does in a race; the whole course shows.
+  function showProgress() {
+    const step = selection?.type === 'gate' && track ? track.sequence.findIndex((s) => s.gate === selection!.id) : -1;
+    renderer.setRaceProgress({ next: step, after: -1, missed: false, guide: 'full' });
+  }
+
+  return {
+    setMap(next) {
+      map = next;
+      renderer.setMap(next);
+      if (track) renderer.setRace(track);
+      buildPicks();
+    },
+    setTrack(next) {
+      track = next;
+      renderer.setRace(next);
+      showProgress();
+      buildPicks();
+      if (!dragging) placeAnchor();
+    },
+    select(next) {
+      selection = next;
+      applyMode();
+      placeAnchor();
+      showProgress();
+    },
+    setMode(next) {
+      mode = next;
+      applyMode();
+      placeAnchor();
+    },
+    focus(at, radius = 40) {
+      renderer.resetFreeCamera(at, radius);
+    },
+    target() {
+      const t = camera().target;
+      return [t.x, map ? heightAt(map, t.x, t.z) : 0, t.z];
+    },
+    facing() {
+      const cam = camera();
+      const dx = cam.target.x - cam.position.x, dz = cam.target.z - cam.position.z;
+      return Math.atan2(dx, dz);
+    },
+    groundAt(x, z) {
+      return map ? heightAt(map, x, z) : 0;
+    },
+    dispose() {
+      canvas.removeEventListener('pointerup', onUp);
+      gizmos.dispose();
+      renderer.stop();
+    },
+  };
+}
