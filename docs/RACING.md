@@ -27,6 +27,19 @@ From the user (2026-12-12):
 7. **Reuse training's gates and neon guide tubes.**
 8. **Multiplayer later**, in races, free flight and maybe other modes.
 
+Decided (2026-12-12):
+9. **Any aircraft that fits.** A track is not for one class: a racer-drone track is also
+   for whoops, RC planes and RC helicopters. An aircraft may fly a track only if it fits
+   through the track's smallest gate (see "Who may fly a track").
+10. **Times by assist level.** Every assist level may race. Leaderboards show a time against
+    others in the same level (a lap in horizon against horizon laps), with an option to show
+    all.
+11. **A crash does not void a lap** in best-lap mode; only a restart does.
+12. **Player tracks are shared and rated by players.** Moderation is undecided (with
+    accounts).
+13. **The builder is its own subproject**, like geodata: it builds tracks and map objects
+    and later publishes them (see "Track builder").
+
 Added here, because they are cheap now and costly later:
 - **Fair timing.** Times are sim time, interpolated inside the physics step, so they do not
   depend on frame rate (see "Timing").
@@ -35,8 +48,7 @@ Added here, because they are cheap now and costly later:
 - **Every gate and start slot has a stable id**, for splits, edits, undo and network messages.
 - **Tracks are versioned JSON**, engine-neutral ("Maps as data", "Engine-neutral content" in
   TODO.md), checked by a parser in core.
-- **Aircraft classes per track.** Times are only comparable within a class (whoop, 5-inch,
-  RC plane…), and gate sizes depend on it.
+- **Times kept per aircraft and assist level**, so boards can group them either way.
 - **Controller-first while racing.** HUD, countdown and results work with a gamepad or radio.
   The builder and map editor are developer tools: mouse and keyboard first.
 
@@ -85,18 +97,18 @@ resizing keeps it on the ground). The pass test is the one training already uses
 3. Test `u, v` against the kind's region: rectangle, circle, or half-plane (`pole`: `u ≤ 0`
    or `u ≥ 0`, within `reach`; `bar`: `v` above or under the bar, `|u|` within its length).
 
-Plan: move that test into a new core `gates.ts` (`GateShape`, `gatePass(prev, curr, gate)`
-returning `{ result: 'passed' | 'missed' | null, t }`). Training's `GateSpec` becomes a
-`ring` with a centre instead of a base, and keeps its behaviour; its tests must still pass.
-Race code imports `gates.ts`, never `training.ts`.
+Built: core `gates.ts` (`Gate`, `gateCrossing(prev, curr, gate, options)` returning
+`{ result: 'passed' | 'missed', t, u, v }` or null, `gateMiddle`, `gateOpening`).
+Training's ring gates call it (a ring centred where the lesson puts it), with the same
+behaviour. Race code imports `gates.ts`, never `training.ts`.
 
 Because the test is segment-against-plane, a fast aircraft never tunnels through a gate, and
 a low frame rate only lengthens the segment.
 
 ### Solid gates
 
-Real gates are things to hit. A track setting `solidGates` (default on, off in the easy
-assist level) adds each gate's frame, legs and bars as solid boxes to the `World`
+Real gates are things to hit. A track setting `solidGates` (default on; on the easy assist
+level maybe soft, see Open questions) adds each gate's frame, legs and bars as solid boxes to the `World`
 (`fieldWorld` in `world.ts`: structures are boxes already, in a grid). Hitting one is a
 crash. Frames are four thin boxes; poles and bars are one each. Note the open bug "drones
 stuck in walls" (TODO.md): thin boxes make it more likely, so test it there first.
@@ -134,8 +146,10 @@ default) or `off` (for times that count). Built when the track loads or the sett
 
 ### Starts
 
-- **Standing start** (default): on a start slot, motors armed, held by the countdown.
-  Leaving the slot before "go" is a false start (a time penalty, or back to the slot).
+- **Standing start** (default): on a start slot, controls held at idle through a 3 s
+  countdown (`RaceSnapshot.holdControls`), so there are no false starts. The clock runs from
+  "go"; the first crossing of the start/finish opens lap 1, which therefore includes the
+  run-up from the slot.
 - **Flying start:** airborne at a slot (`SpawnOptions` `agl`, `speed`, which every flight
   model has); the clock starts at the first crossing of the start gate.
 
@@ -143,8 +157,7 @@ default) or `off` (for times that count). Built when the track loads or the sett
 
 | Format | Ends when | Ranks by |
 |---|---|---|
-| `timeTrial` | the finish (one-way) or the last lap | total time |
-| `laps` | `laps` laps done | total time |
+| `laps` | the finish (one-way), or `laps` laps done (circuit) | total time |
 | `bestLap` | the pilot leaves (endless) | best single lap |
 | `practice` | the pilot leaves | nothing kept; splits shown |
 
@@ -157,10 +170,21 @@ countdown), consecutive laps (the best three in a row).
   flown; real drone races do this), `penalty` (+`penaltySeconds` and carry on), or
   `voidLap` (the lap counts for nothing, the run goes on).
 - `crash`: `lastGate` (put back at the last gate passed, facing the next, clock running:
-  default) or `restart` (the run starts again).
-- `classes`: the aircraft classes allowed, the first one suggested.
-- Assist levels are all allowed; the level flown is saved with each time. Whether ranked
-  boards take only acro is an open question.
+  default) or `restart` (the run starts again). A crash never voids a lap; only a restart
+  drops the lap in progress (the best lap stays).
+- `suggested`: aircraft the menu offers first. It does not limit who may fly.
+- Every assist level may race; the level flown is saved with each time, and boards compare a
+  time with others in the same level first (an option shows all levels).
+
+### Who may fly a track
+
+Any aircraft that fits through the course's smallest gate: its span (`AircraftSpec.span`)
+times `FIT_CLEARANCE` (1.25) must be no more than the smallest opening (`trackOpening`).
+Square, start/finish and checkpoint gates open `min(width, height)`, a ring its diameter, an
+arch its width, a bar flown under its height; poles and bars flown over do not limit it. So a
+track with 2.5 m gates takes whoops, racers, RC helicopters and RC planes up to 2 m of span,
+and not the full-size aircraft. A track meant for planes too uses bigger gates than drone
+racing's 1.5 m.
 
 ### Data
 
@@ -170,45 +194,12 @@ are in the map's world metres (x east, y up, z north), `y` absolute: the builder
 surface under a gate, and absolute heights work on roofs and indoors. Angles in radians, as
 `MapAnchor` uses.
 
-```ts
-// core race/track.ts (sketch)
-export type GateKind = 'square' | 'arch' | 'ring' | 'pole' | 'bar' | 'checkpoint' | 'startFinish';
-
-export interface RaceGate {
-  id: string;                 // stable, e.g. 'g7'
-  kind: GateKind;
-  position: Vec3;             // middle of its bottom edge
-  heading: number;            // race direction through it
-  pitch?: number;
-  roll?: number;
-  size: [number, number];     // width, height (ring: diameter, diameter; pole/bar: length, reach)
-  side?: 'left' | 'right' | 'above' | 'below'; // pole and bar
-  look?: string;              // variant: 'legs' | 'hanging' | 'flag' …
-}
-
-export interface CourseStep { gate: string; reverse?: boolean }
-
-export interface StartSlot { id: string; position: Vec3; heading: number; agl?: number; speed?: number; pilot?: Vec3 }
-
-export interface RaceTrack {
-  version: 1;
-  id: string;
-  map: string;                // FieldMap.id
-  layout: 'oneWay' | 'circuit';
-  format: 'timeTrial' | 'laps' | 'bestLap' | 'practice';
-  laps: number;               // 0: endless
-  start: 'standing' | 'flying';
-  gates: RaceGate[];
-  sequence: CourseStep[];     // circuit: begins and ends at the startFinish gate, listed once
-  slots: StartSlot[];
-  classes: string[];
-  missedGate: 'mustPass' | 'penalty' | 'voidLap';
-  penaltySeconds?: number;
-  crash: 'lastGate' | 'restart';
-  solidGates: boolean;
-  guide: 'full' | 'ahead' | 'off';
-}
-```
+The types are `RaceTrack`, `RaceGate`, `CourseStep` and `StartSlot` in core
+`race/track.ts`, gates' own fields in `gates.ts`. The first track is
+`data/tracks/town-strip-loop.json`. In short: gates (id, kind, position, heading, pitch,
+roll, width, height, side, reach), the course (gate ids, maybe `reverse`), start slots, and
+the rules above. `parseTrack` lists every problem it finds and fills the defaults
+(standing start, mustPass, lastGate, solid gates, guide `ahead`, 3 laps on a circuit).
 
 Names and descriptions live in the locales (`race.tracks.<id>.name`), as aircraft names do.
 Player-made tracks carry their own name as data (not translated).
@@ -220,17 +211,28 @@ Player-made tracks carry their own name as data (not translated).
 | File | Holds |
 |---|---|
 | `gates.ts` (core root, shared with training) | gate shapes, `gatePass`, the boxes of solid gates, the guide curve's points |
-| `race/track.ts` | `RaceTrack` types, `parseTrack` (checks, versions), `validateTrack` (see Builder) |
+| `race/track.ts` | `RaceTrack` types, `parseTrack` (checks, versions), `fitsTrack`; later `validateTrack` (see Builder) |
+| `race/tracks.ts` | the built-in tracks, `findTrack`, `tracksOn(map)` |
 | `race/runner.ts` | `RaceRunner`: per-pilot state machine and timing |
 | `race/results.ts` | ranking, best laps and splits, personal bests to merge into `Profile.progress` |
 
 `RaceRunner` holds pilots by id (like `Simulation`), and reads each one's state each step:
 
-- Phases per pilot: `grid` → `countdown` → `racing` → `finished` (or `left`).
+- Phases per pilot: `grid` → `countdown` → `racing` → `finished`.
 - Per pilot: next course index, lap, run start time, lap start, splits, best lap, missed
   gates, penalties, last gate passed (for crash resets).
-- `update(time, id, prev, curr)` with each aircraft's move. Events through `on()`, like
-  `Simulation.on`: `gate`, `missed`, `lap`, `finish`, `falseStart`, `penalty`.
+- `update(time, id, position)` every frame with each aircraft's position (the runner keeps
+  the previous one); `place(id, position, time)` after a reset or respawn, so no gate counts
+  across the jump. Events through `on()`, like `Simulation.on`: `go`, `gate`, `missed`,
+  `lap`, `finish`.
+- Missing a gate: crossing its plane near but outside it, or flying the gate after it while
+  it is still to do. The track's `missedGate` rule then applies; the first gate of a run
+  must always be flown.
+- `respawnPose(id, groundAt)`: 3 m past the last gate passed, facing on, at its middle's
+  height (or the slot), as `FlightSession.resetTo` takes it. Airplanes will need a speed
+  added by the caller. `restart(id, time)`: the run again from the grid.
+- `standings()`: finished pilots by time, then the others by progress (laps format), or by
+  best lap (endless formats).
 - `snapshot(id)`: a plain `RaceSnapshot` for the HUD, the 3D gates and a later WebXR board,
   as `TrainingSnapshot` is for lessons: phase, countdown, time, lap / laps, gate / gates,
   last lap, best lap, split delta against the best, gate states, position (multiplayer).
@@ -245,8 +247,8 @@ views it is flown in (`validateTrack` checks).
 - **Sim time**, the sum of the physics steps, not the browser clock. App.vue cuts a frame to
   0.1 s, so below 10 fps the sim runs slower than real time (TODO.md, "Speed feels slower");
   sim time stays fair.
-- A crossing's time is `t0 + t × step`, from the crossing point inside the move: times are
-  finer than a frame and the same at 30 or 144 fps.
+- A crossing's time is interpolated between the previous and this update, from where the
+  move crosses the gate's plane: times are finer than a frame and the same at 30 or 144 fps.
 - Shown to the hundredth, kept to the millisecond.
 
 ### Recording and ghosts
@@ -265,7 +267,7 @@ locally with the personal best.
 | HUD: time, lap, gate, last/best lap, split delta, countdown lights | `ui/RaceHud.vue` |
 | Results: times, laps, splits, personal best, Retry / Next track / Menu | `ui/RaceSummary.vue`, controller-first |
 | Track list on the start menu | `StartMenu.vue`, a `race` screen; core `menu.ts` gains it |
-| Track builder and map editor | `apps/web/src/editor/` (see below) |
+| Track builder and map editor | their own subproject, `apps/builder` (see below) |
 | Strings | every file in `i18n/locales` |
 
 The mode is in `FLIGHT_MODES` already (`aircraft.ts`); add it to `AVAILABLE_MODES` only in
@@ -273,7 +275,14 @@ dev builds until it is ready (see TODO "Hide unreleased features").
 
 ## Track builder
 
-A developer tool first, inside the game (dev builds only), later for players.
+Its own subproject, `apps/builder`, as geodata is `apps/geodata`: it builds tracks and map
+objects and later publishes them (to the repo now, to a CDN or R2 bucket and the server
+later, next to geodata's built places). A developer tool first, later for players (then
+inside the game, or the same pages served to them).
+
+It imports core for the data and its edits, and the game's renderer to show the map, gates
+and props exactly as races do. How it shares the render code is decided at step 4: move the
+shared modules into a `packages/render`, or import them from `apps/web` by path.
 
 ### What it does
 
@@ -289,13 +298,14 @@ A developer tool first, inside the game (dev builds only), later for players.
   guide tube shows it live.
 - **Start:** add, move and delete start slots; pick the start/finish gate.
 - **Track settings:** a panel for every `RaceTrack` field (layout, format, laps, start kind,
-  rules, classes, guide).
+  rules, suggested aircraft, guide).
 - **Undo and redo** for everything.
 - **Test fly:** one key flies the track from a chosen slot or gate; Escape comes back to the
-  editor where the camera was.
-- **Save and load:** in dev, a Vite dev-server endpoint writes the JSON into
-  `packages/core/src/data/tracks/` so a track can be committed; everywhere, export and import
-  a file; player tracks later in a `TrackStore` (local first, the server once accounts exist).
+  editor where the camera was (the builder opens the game on the track, or embeds its flight).
+- **Save and load:** the builder's local server writes the JSON into
+  `packages/core/src/data/tracks/` so a track can be committed; export and import a file;
+  player tracks later in a `TrackStore` (local first, the server once accounts exist),
+  shared and rated by players.
 - **Checks** (`validateTrack`), shown as a list: gates buried in terrain or a structure,
   gates outside the flying area, a course that turns back through a gate's back, slots off the
   ground or on top of each other, a start/finish missing on a circuit.
@@ -306,7 +316,7 @@ A developer tool first, inside the game (dev builds only), later for players.
   `setSequence`… each returns the new track and its inverse. Undo is a stack of inverses;
   the operations are unit-tested, and the same ones serve the map editor, and a shared
   editing session later.
-- The web side (`apps/web/src/editor/`) is only selection, gizmos, panels and the camera.
+- The builder's own code (`apps/builder`) is only selection, gizmos, panels and the camera.
   It renders the track with `render/race.ts`, so what the builder shows is what races show.
 - Selection and gizmos are shared with the map editor: build them generic over "things with
   a place, a turn and a size".
@@ -352,8 +362,9 @@ For whoops above all: a gym, a warehouse, a house.
   where drones start; then race props (the map editor) for a proper drone course.
 - **Marshfield** (a real place): a circuit for RC planes around the field with `arch` and
   `pole` gates (pylon racing), and a drone course among the hangars.
-- Each track names its classes: whoop and 5-inch tracks have small square gates close
-  together; plane tracks have arches and poles far apart.
+- Gate sizes decide who flies (see "Who may fly a track"): tight whoop courses have small
+  gates (about 0.6–1 m, to check against real whoop races); courses with 2.5 m gates or
+  bigger also take RC planes and helicopters; plane courses use arches and poles.
 
 ## Multiplayer
 
@@ -370,25 +381,28 @@ Not built now; what keeps it possible:
 
 ## Telemetry and progress
 
-- Events, anonymous like the others: `race_start` `{ track, aircraft, class, assist, format }`
+- Events, anonymous like the others: `race_start` `{ track, aircraft, assist, format }`
   and `race_finish` `{ track, aircraft, completed, laps, seconds, bestLap, missed, crashes }`.
-- Personal bests per track and class in `Profile.progress` (merged monotonically like lesson
+- Personal bests per track, aircraft and assist level in `Profile.progress` (merged monotonically like lesson
   scores), with the recording of the best lap.
-- Leaderboards and achievements wait on accounts.
+- Leaderboards and achievements wait on accounts. A board shows a time against the same
+  assist level first (horizon against horizon), with an option for all levels; also
+  filterable by aircraft.
 
 ## Plan
 
 Small vertical slices, one commit per concern:
 
-1. **Core gates and runner.** `gates.ts` from training's test (training tests still pass),
-   `race/track.ts`, `race/runner.ts` with one-way, laps and best lap, timing inside the step,
-   tests. A first town track written as data.
+1. **Core gates and runner** (done 2026-12-12). `gates.ts` (training's lessons use it),
+   `race/track.ts`, `race/tracks.ts`, `race/runner.ts` (one-way, laps, best lap, practice,
+   the missed-gate rules, restart, respawn, standings), tests in `gates.test.ts` and
+   `race.test.ts`, and the first town track (`town-strip-loop`).
 2. **Racing on screen.** `render/neon.ts` out of `render/training.ts`; `render/race.ts`
    (square, ring, pole, bar, start/finish, guide tube, numbers, states); `RaceHud.vue`,
    countdown, `RaceSummary.vue`; a race screen in the start menu (dev builds).
-3. **Rules and bests.** Solid gates, missed-gate and crash rules, false starts, personal bests
+3. **Rules and bests.** Solid gates, crash resets wired to the session, personal bests
    in the profile, recording and the best-lap ghost, telemetry.
-4. **Track builder** (dev): editor camera, gizmos, palette, course list, slots, settings,
+4. **Track builder** (`apps/builder`): editor camera, gizmos, palette, course list, slots, settings,
    undo, test fly, save into the repo, checks. Then a Marshfield track made with it.
 5. **Map editor:** map objects, the catalogue and first prop models, turned boxes in the
    physics, objects files; town's race park.
@@ -397,11 +411,9 @@ Small vertical slices, one commit per concern:
 
 ## Open questions
 
-- Gate sizes per class: 1.5 m squares for 5-inch; whoop gates smaller (about 0.6–1 m, to
-  check against real whoop races); arches for planes sized by wingspan.
-- Ranked times: every assist level, or acro only (and easy separately)?
-- Does a crash in `bestLap` void the current lap?
-- Solid gates on Easy: off, or soft (bounce, no crash)?
-- Player tracks: shared and rated by players, moderated? (Ties to accounts.)
+- Whoop gate sizes: about 0.6–1 m, to check against real whoop races.
+- Solid gates on Easy: off, or soft (bump, no crash)? Leaning to soft: nothing hard-crashes
+  in easy.
+- Player tracks are shared and rated; moderated or not? (With accounts.)
 - Track files grow with props: one file per track plus one per map, or a package per place
   like the POI packages (TERRAIN.md)?

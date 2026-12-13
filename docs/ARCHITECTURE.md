@@ -61,7 +61,7 @@ a camera pass, and the radio screen is a second one, so scene cost counts twice.
   zones) become new events.
 - **Races:** `RaceRunner` (core `race/`) holds pilots by id and times in sim time, so a
   multiplayer room can hold the results. Tracks are versioned JSON per map; the track builder
-  and map editor (`apps/web/src/editor/`) change them only through pure, undoable edit
+  and map editor (`apps/builder`, a subproject like geodata) change them only through pure, undoable edit
   operations in core (`editor/edits.ts`). See RACING.md.
 - **Account sync:** implement `ProfileStore` against the server (planned: better-auth on
   Workers + D1). `version` and `updatedAt` are there for migrations and conflicts. Signing in

@@ -206,9 +206,11 @@ The plan is TREES.md; steps in its order.
       in-world WebXR board (`render/xrBoard.ts`), live playtest tuning on the 4 newer tracks,
       training telemetry events, and optional leaderboards / account sync.
 - [ ] Race mode: gates against the clock, one-way or circuits with laps (see [RACING.md](RACING.md)).
-      Steps in its Plan: core gates shared with training (`gates.ts`) and the race runner;
-      race gates, HUD and results on screen; solid gates, rules, personal bests and ghosts;
-      the track builder (dev); then the map editor, indoor maps and multiplayer races below.
+      Step 1 is in: core `gates.ts` (shared with training), `race/` (track format, the runner,
+      who fits which track) and the first town track. Next, in its Plan: race gates, HUD and
+      results on screen; solid gates, crash resets, personal bests and ghosts; the track
+      builder (`apps/builder`, a subproject like geodata); then the map editor, indoor maps
+      and multiplayer races below.
 - [ ] Mission mode: rescues, deliveries, pursuit, air shows (via `Simulation.on` events).
 - [ ] Radio screen follow-ups: analog video look (noise, breakup with distance), an
       EdgeTX-style telemetry screen for planes, a tilted 3D radio held in front of the Ground
