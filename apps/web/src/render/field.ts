@@ -62,6 +62,44 @@ const FADE = 0.85;
 /** Trunks show this far at most, m: farther, one is under a pixel wide even at 1080p. */
 const TRUNKS = 800;
 
+/** Four vertical sides of a unit box (no top or bottom face, so roofs never z-fight walls). */
+function wallBox(name: string, scene: Scene) {
+  const positions = [
+    -0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, -0.5,
+    0.5, -0.5, 0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
+    -0.5, -0.5, 0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5,
+    0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, -0.5,
+  ];
+  const indices = [
+    0, 1, 2, 0, 2, 3,
+    4, 5, 6, 4, 6, 7,
+    8, 9, 10, 8, 10, 11,
+    12, 13, 14, 12, 14, 15,
+  ];
+  const data = new VertexData();
+  data.positions = positions;
+  data.indices = indices;
+  data.normals = [];
+  VertexData.ComputeNormals(positions, indices, data.normals);
+  const mesh = new Mesh(name, scene);
+  data.applyToMesh(mesh);
+  return mesh;
+}
+
+/** Unit horizontal quad (+Y normal) capping a flat-roofed house at y = 0. */
+function flatRoof(name: string, scene: Scene) {
+  const positions = [-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5];
+  const indices = [0, 1, 2, 0, 2, 3];
+  const data = new VertexData();
+  data.positions = positions;
+  data.indices = indices;
+  data.normals = [];
+  VertexData.ComputeNormals(positions, indices, data.normals);
+  const mesh = new Mesh(name, scene);
+  data.applyToMesh(mesh);
+  return mesh;
+}
+
 /** A unit prism for pitched roofs: x and z -0.5..0.5, y 0..1, ridge along z. slopes or gable ends. */
 function prism(name: string, scene: Scene, part: 'slopes' | 'ends') {
   const positions = part === 'slopes'
@@ -95,25 +133,29 @@ const ROOFS = [[0.25, 0.25, 0.27], [0.36, 0.3, 0.26], [0.18, 0.18, 0.2], [0.42, 
  */
 function buildStructures(scene: Scene, structures: readonly Structure[], paint: Paint, reach: number, photo?: Material) {
   const white = paint('tinted', 1, 1, 1); // coloured per instance
-  const parts: Record<string, { material: Material; shape: 'box' | 'slopes' | 'ends'; tinted?: boolean }> = {
+  const roofWhite = paint('tintedRoof', 1, 1, 1); // tinted roofs drawn cleanly ahead of wall edges
+  const parts: Record<string, { material: Material; shape: 'box' | 'wallBox' | 'flatRoof' | 'slopes' | 'ends'; tinted?: boolean }> = {
     paving: { material: photo ?? paint('paving', 0.3, 0.3, 0.32), shape: 'box' },
     asphalt: { material: paint('asphalt', 0.3, 0.3, 0.32), shape: 'box' },
     concrete: { material: paint('concrete', 0.62, 0.62, 0.6), shape: 'box' },
     marking: { material: paint('marking', 0.95, 0.95, 0.95), shape: 'box' },
     taxiLine: { material: paint('taxiLine', 0.92, 0.74, 0.14), shape: 'box' },
-    hangar: { material: paint('hangarWall', 0.68, 0.72, 0.76), shape: 'box' },
+    hangar: { material: paint('hangarWall', 0.68, 0.72, 0.76), shape: 'wallBox' },
     hangarEnds: { material: paint('hangarEnds', 0.68, 0.72, 0.76), shape: 'ends' },
     hangarRoof: { material: paint('hangarRoof', 0.5, 0.52, 0.55), shape: 'slopes' },
     door: { material: paint('hangarDoor', 0.32, 0.36, 0.42), shape: 'box' },
-    wall: { material: paint('buildingWall', 0.9, 0.86, 0.76), shape: 'box' },
+    wall: { material: paint('buildingWall', 0.9, 0.86, 0.76), shape: 'wallBox' },
     window: { material: paint('window', 0.15, 0.2, 0.28), shape: 'box' },
     roof: { material: paint('roof', 0.4, 0.38, 0.36), shape: 'box' },
-    walls: { material: white, shape: 'box', tinted: true },
+    walls: { material: white, shape: 'wallBox', tinted: true },
     gables: { material: white, shape: 'ends', tinted: true },
-    slopes: { material: white, shape: 'slopes', tinted: true },
+    slopes: { material: roofWhite, shape: 'slopes', tinted: true },
+    flatRoofs: { material: roofWhite, shape: 'flatRoof', tinted: true },
   };
-  // Flat roofs share their top with the walls'; window bands sit 2 cm out from them.
+  // Roofs win over wall/gable edges at long distances; window bands sit 2 cm out from walls.
   inFront(parts.roof.material);
+  inFront(parts.hangarRoof.material);
+  inFront(roofWhite);
   inFront(parts.window.material);
   inFront(parts.marking.material); // 5 mm above the runway
   inFront(parts.taxiLine.material); // 5 mm above taxiways
@@ -170,7 +212,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       const wall = WALLS[Math.floor(pick(n) * WALLS.length)], roof = ROOFS[Math.floor(pick(n + 0.5) * ROOFS.length)];
       body('walls', wall);
       if (s.ridge !== undefined) pitched('slopes', 'gables', 0.4, roof, wall);
-      else add('walls', 0, s.top, 0, s.width + 0.2, 0.3, s.length + 0.2, roof);
+      else add('flatRoofs', 0, s.top, 0, s.width, 1, s.length, roof);
     } else {
       body('wall');
       add('roof', 0, s.top - 0.2, 0, s.width + 0.06, 0.4, s.length + 0.06);
@@ -180,14 +222,17 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       }
     }
   }
-  const BUILDING_PARTS = new Set(['hangar', 'hangarEnds', 'hangarRoof', 'door', 'wall', 'window', 'roof', 'walls', 'gables', 'slopes']);
+  const BUILDING_PARTS = new Set(['hangar', 'hangarEnds', 'hangarRoof', 'door', 'wall', 'window', 'roof', 'walls', 'gables', 'slopes', 'flatRoofs']);
   const meshes: Mesh[] = [...overlays];
   const buildings: Mesh[] = [];
   const used = new Set<Material>();
   for (const [name, part] of Object.entries(parts)) {
     const { matrices, colours, where } = placed[name];
     if (!matrices.length) continue;
-    const mesh = part.shape === 'box' ? MeshBuilder.CreateBox(name, { size: 1 }, scene) : prism(name, scene, part.shape);
+    const mesh = part.shape === 'box' ? MeshBuilder.CreateBox(name, { size: 1 }, scene)
+      : part.shape === 'wallBox' ? wallBox(name, scene)
+      : part.shape === 'flatRoof' ? flatRoof(name, scene)
+      : prism(name, scene, part.shape);
     mesh.material = part.material;
     used.add(part.material);
     if (part.tinted) { // houses

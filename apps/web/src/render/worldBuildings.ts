@@ -1,16 +1,16 @@
 // Global buildings streamed on the shared Web Mercator z14 grid (core worldBuildings.ts, baked
 // on demand by geodata -> tiles/buildings/14/x/y.bin in FLWB v1 format).
 //
-// Each z14 tile (~1.8 km square) is drawn with at most 3 thin-instanced meshes (tinted walls/boxes,
-// pitched roof slopes, gable ends) positioned at the tile's centre (float32-safe under floating
-// origin). Buildings inside a built POI's own buildings.json reach or overlapping runways/aprons
-// are skipped so there is zero overlap.
+// Each z14 tile (~1.8 km square) is drawn with at most 4 thin-instanced meshes (open-topped walls,
+// flat roofs, pitched roof slopes, gable ends) positioned at the tile's centre (float32-safe under
+// floating origin). Walls omit their hidden top face so roofs never z-fight at long view distances.
+// Buildings inside a built POI's own buildings.json reach or overlapping runways/aprons are skipped
+// so there is zero overlap.
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { heightAt, type FieldMap, type Structure } from '@f-light/core/map';
@@ -47,6 +47,48 @@ const COMMERCIAL = [
 const ROOFS = [
   [0.25, 0.25, 0.27], [0.36, 0.3, 0.26], [0.18, 0.18, 0.2], [0.42, 0.42, 0.42],
 ];
+
+/** Four vertical sides of a unit box (no top or bottom face, so roofs never z-fight walls). */
+function createWallSides(name: string, scene: Scene): Mesh {
+  const positions = [
+    // -Z
+    -0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, -0.5,
+    // +Z
+    0.5, -0.5, 0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
+    // -X
+    -0.5, -0.5, 0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5,
+    // +X
+    0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, -0.5,
+  ];
+  const indices = [
+    0, 1, 2, 0, 2, 3,
+    4, 5, 6, 4, 6, 7,
+    8, 9, 10, 8, 10, 11,
+    12, 13, 14, 12, 14, 15,
+  ];
+  const data = new VertexData();
+  data.positions = positions;
+  data.indices = indices;
+  data.normals = [];
+  VertexData.ComputeNormals(positions, indices, data.normals);
+  const mesh = new Mesh(name, scene);
+  data.applyToMesh(mesh);
+  return mesh;
+}
+
+/** Unit horizontal quad (+Y normal) capping a flat-roofed building at y = 0. */
+function createFlatRoof(name: string, scene: Scene): Mesh {
+  const positions = [-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5];
+  const indices = [0, 1, 2, 0, 2, 3];
+  const data = new VertexData();
+  data.positions = positions;
+  data.indices = indices;
+  data.normals = [];
+  VertexData.ComputeNormals(positions, indices, data.normals);
+  const mesh = new Mesh(name, scene);
+  data.applyToMesh(mesh);
+  return mesh;
+}
 
 function createPrism(name: string, scene: Scene, part: 'slopes' | 'ends'): Mesh {
   const positions = part === 'slopes'
@@ -118,10 +160,18 @@ function applyThinInstances(mesh: Mesh, matrices: readonly Matrix[], colors: rea
 }
 
 export function createWorldBuildings(scene: Scene) {
-  const material = new StandardMaterial('worldBuildingTinted', scene);
-  material.diffuseColor = Color3.White();
-  material.specularColor = Color3.Black();
-  material.freeze();
+  const wallMaterial = new StandardMaterial('worldBuildingWall', scene);
+  wallMaterial.diffuseColor = Color3.White();
+  wallMaterial.specularColor = Color3.Black();
+  wallMaterial.freeze();
+
+  // Slight depth bias so roofs always win cleanly over wall/gable edges at long distances.
+  const roofMaterial = new StandardMaterial('worldBuildingRoof', scene);
+  roofMaterial.diffuseColor = Color3.White();
+  roofMaterial.specularColor = Color3.Black();
+  roofMaterial.zOffset = -1;
+  roofMaterial.zOffsetUnits = -4;
+  roofMaterial.freeze();
 
   const loaded = new Map<string, TileEntry>();
   let map: FieldMap | undefined;
@@ -172,7 +222,8 @@ export function createWorldBuildings(scene: Scene) {
     const width = r.x1 - r.x0, depth = r.z1 - r.z0;
     const seedBase = entry.tile.x * 53 + entry.tile.y * 131;
 
-    const boxMats: Matrix[] = [], boxCols: number[] = [];
+    const wallMats: Matrix[] = [], wallCols: number[] = [];
+    const flatRoofMats: Matrix[] = [], flatRoofCols: number[] = [];
     const slopeMats: Matrix[] = [], slopeCols: number[] = [];
     const gableMats: Matrix[] = [], gableCols: number[] = [];
 
@@ -194,8 +245,8 @@ export function createWorldBuildings(scene: Scene) {
         : COMMERCIAL[Math.floor(pick(seedBase + i) * COMMERCIAL.length)];
       const roofCol = ROOFS[Math.floor(pick(seedBase + i + 0.5) * ROOFS.length)];
 
-      boxMats.push(Matrix.Compose(new Vector3(b.width, h, b.length), turn, new Vector3(lx, ground + b.eave - h / 2, lz)));
-      boxCols.push(wallCol[0], wallCol[1], wallCol[2], 1);
+      wallMats.push(Matrix.Compose(new Vector3(b.width, h, b.length), turn, new Vector3(lx, ground + b.eave - h / 2, lz)));
+      wallCols.push(wallCol[0], wallCol[1], wallCol[2], 1);
 
       if (b.ridge > b.eave + 0.2) {
         const rise = b.ridge - b.eave;
@@ -214,13 +265,12 @@ export function createWorldBuildings(scene: Scene) {
         ));
         gableCols.push(wallCol[0], wallCol[1], wallCol[2], 1);
       } else {
-        // Subtle darker flat roof cap
-        boxMats.push(Matrix.Compose(
-          new Vector3(b.width + 0.16, 0.3, b.length + 0.16),
+        flatRoofMats.push(Matrix.Compose(
+          new Vector3(b.width, 1, b.length),
           turn,
-          new Vector3(lx, ground + b.eave + 0.05, lz),
+          new Vector3(lx, ground + b.eave, lz),
         ));
-        boxCols.push(roofCol[0], roofCol[1], roofCol[2], 1);
+        flatRoofCols.push(roofCol[0], roofCol[1], roofCol[2], 1);
       }
     }
 
@@ -229,17 +279,25 @@ export function createWorldBuildings(scene: Scene) {
 
     const name = tileName(entry.tile);
     const meshes: Mesh[] = [];
-    if (boxMats.length) {
-      const m = MeshBuilder.CreateBox(`worldBldgBox@${name}`, { size: 1 }, scene);
-      m.material = material;
+    if (wallMats.length) {
+      const m = createWallSides(`worldBldgWall@${name}`, scene);
+      m.material = wallMaterial;
       m.position.set(cx, 0, cz);
-      applyThinInstances(m, boxMats, boxCols);
+      applyThinInstances(m, wallMats, wallCols);
+      m.setEnabled(enabled);
+      meshes.push(m);
+    }
+    if (flatRoofMats.length) {
+      const m = createFlatRoof(`worldBldgFlatRoof@${name}`, scene);
+      m.material = roofMaterial;
+      m.position.set(cx, 0, cz);
+      applyThinInstances(m, flatRoofMats, flatRoofCols);
       m.setEnabled(enabled);
       meshes.push(m);
     }
     if (slopeMats.length) {
       const m = createPrism(`worldBldgSlope@${name}`, scene, 'slopes');
-      m.material = material;
+      m.material = roofMaterial;
       m.position.set(cx, 0, cz);
       applyThinInstances(m, slopeMats, slopeCols);
       m.setEnabled(enabled);
@@ -247,7 +305,7 @@ export function createWorldBuildings(scene: Scene) {
     }
     if (gableMats.length) {
       const m = createPrism(`worldBldgGable@${name}`, scene, 'ends');
-      m.material = material;
+      m.material = wallMaterial;
       m.position.set(cx, 0, cz);
       applyThinInstances(m, gableMats, gableCols);
       m.setEnabled(enabled);
@@ -358,7 +416,8 @@ export function createWorldBuildings(scene: Scene) {
     },
     dispose() {
       for (const name of [...loaded.keys()]) drop(name);
-      material.dispose();
+      wallMaterial.dispose();
+      roofMaterial.dispose();
     },
   };
 }
