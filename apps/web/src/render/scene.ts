@@ -30,6 +30,8 @@ import { buildCabin, type Cabin } from './cabin';
 import { moveParts, PROP_DISC, type MovingModel } from './movingParts';
 import { buildHeli, type HeliModel } from './heli';
 import { createTrainingVisuals } from './training';
+import { createRaceVisuals, type RaceProgress } from './race';
+import type { RaceTrack } from '@f-light/core/race/track';
 import { loadModel as loadAircraftModel, type LoadedModel } from './modelLoad';
 import { debug, debugPilot } from '../platform/debug';
 
@@ -71,6 +73,10 @@ export interface Renderer {
   setMap(map: FieldMap): void;
   /** Sets the 3D spatial markers and optional aircraft part callout arrow (empty hides all). */
   setTraining(markers: readonly TrainingMarker[], callout?: PartCallout | null): void;
+  /** Shows a race track's gates, guide and start pads (null hides them). */
+  setRace(track: RaceTrack | null): void;
+  /** Colours the race's gates and guide for where the pilot is on the course. */
+  setRaceProgress(progress: RaceProgress): void;
   /** Moves the RC pilot's eyes in Ground view (e.g. for a lesson anchor). */
   setPilot(at: Vec3): void;
   /** Dev preview: enables free orbit/pan/zoom ArcRotateCamera over the map. */
@@ -483,6 +489,10 @@ export function startRenderer(
   let training = createTrainingVisuals(scene, plane, () => current, main.camera, trainingQuality);
   let trainingMarkers: readonly TrainingMarker[] = [];
   let trainingCallout: PartCallout | null = null;
+  const raceGround = (x: number, z: number) => (fieldMap ? heightAt(fieldMap, x, z) : 0);
+  let race = createRaceVisuals(scene, main.camera, trainingQuality, raceGround);
+  let raceTrack: RaceTrack | null = null;
+  let raceProgress: RaceProgress = { next: -1, after: -1, missed: false };
 
   // Frame costs for the performance reports. GPU time where timer queries exist (not on
   // desktop Chrome, which hides them).
@@ -516,6 +526,10 @@ export function startRenderer(
       trainingQuality = graphics.scenery;
       training.dispose();
       training = createTrainingVisuals(scene, plane, () => current, main.camera, trainingQuality);
+      race.dispose();
+      race = createRaceVisuals(scene, main.camera, trainingQuality, raceGround);
+      race.setTrack(raceTrack);
+      race.setProgress(raceProgress);
     }
     if (graphics.season !== season) {
       season = graphics.season;
@@ -552,6 +566,7 @@ export function startRenderer(
     moving?.update(state);
     heli?.update(state);
     training.update(trainingMarkers, trainingCallout, dt);
+    race.update(dt);
     radio.update(getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
     scene.render();
     warm ||= scene.isReady();
@@ -595,6 +610,15 @@ export function startRenderer(
     setTraining(markers, callout = null) {
       trainingMarkers = markers;
       trainingCallout = callout;
+    },
+    setRace(track) {
+      raceTrack = track;
+      raceProgress = { next: -1, after: -1, missed: false };
+      race.setTrack(track);
+    },
+    setRaceProgress(progress) {
+      raceProgress = progress;
+      race.setProgress(progress);
     },
     setPilot(at) {
       if (debugPilot) return; // a test spot stays put
@@ -643,6 +667,7 @@ export function startRenderer(
       stopped = true;
       treeStats?.dispose();
       training.dispose();
+      race.dispose();
       previewMarkers.dispose();
       worldTrees.dispose();
       world.dispose();
