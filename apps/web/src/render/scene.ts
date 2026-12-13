@@ -85,8 +85,15 @@ export interface Renderer {
   setPilot(at: Vec3): void;
   /** Dev preview: enables free orbit/pan/zoom ArcRotateCamera over the map. */
   setFreeCamera(on: boolean, resetTarget?: Vec3): void;
-  /** Dev preview: resets the free camera back over the airport. */
-  resetFreeCamera(target?: Vec3): void;
+  /** Dev preview: resets the free camera back over the airport (or a target, from radius m away). */
+  resetFreeCamera(target?: Vec3, radius?: number): void;
+  /** Tools (the track builder): the scene, for picking and gizmos. */
+  readonly scene: Scene;
+  /**
+   * Tools: pointer presses the free camera leaves alone (on a gizmo, a pick): claim returns
+   * true for those. null: the camera takes every press.
+   */
+  setPointerClaim(claim: ((e: PointerEvent) => boolean) | null): void;
   /** Dev preview: toggles visibility of map layers and debug rendering modes. */
   setDebugLayers(layers: Partial<DebugLayers>): void;
   /** Dev preview: active camera world position [x, y, z]. */
@@ -444,8 +451,9 @@ export function startRenderer(
   // and Babylon's tree-shaken input side effects).
   let dragMode: 'orbit' | 'pan' | null = null;
   let dragX = 0, dragY = 0;
+  let pointerClaim: ((e: PointerEvent) => boolean) | null = null;
   const onPointerDown = (e: PointerEvent) => {
-    if (!freeCamActive || !freeCam) return;
+    if (!freeCamActive || !freeCam || pointerClaim?.(e)) return;
     if (e.button === 0 && !e.shiftKey && !e.ctrlKey) dragMode = 'orbit';
     else if (e.button === 2 || e.button === 1 || (e.button === 0 && (e.shiftKey || e.ctrlKey))) dragMode = 'pan';
     else return;
@@ -649,12 +657,16 @@ export function startRenderer(
         scene.activeCamera = main.camera;
       }
     },
-    resetFreeCamera(target) {
+    resetFreeCamera(target, radius = 520) {
       const cam = ensureFreeCam(target ?? [0, 0, 0]);
       cam.setTarget(new Vector3(...(target ?? [0, 0, 0])));
       cam.alpha = -Math.PI / 2;
       cam.beta = Math.PI / 3;
-      cam.radius = 520;
+      cam.radius = radius;
+    },
+    scene,
+    setPointerClaim(claim) {
+      pointerClaim = claim;
     },
     setDebugLayers(layers) {
       Object.assign(debugLayers, layers);
