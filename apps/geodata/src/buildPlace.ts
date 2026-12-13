@@ -24,6 +24,7 @@ import { findRecipe, regionalDefaultsFor, type OnRunway, type PlaceRecipe, type 
 import { geoToLocal, localToGeo, type GeoPoint } from './place/simCore.ts';
 import { buildTerrain, TERRAIN_HALF } from './place/terrain.ts';
 import { network } from './place/tiles.ts';
+import { bakeWorldImagery, resolveWorldImagerySources } from './place/worldImagery.ts';
 import { bakeWorldTiles } from './place/worldTerrain.ts';
 
 const BUILDER = 'geodata build-place 1';
@@ -203,11 +204,17 @@ const ringCentre = (centre?: 'pilot'): [number, number] | undefined =>
   centre === 'pilot' ? [Math.round(pilot[0]), Math.round(pilot[2])] : undefined;
 
 const worldKm = flag('world');
+const noWorldImagery = flag('no-world-imagery') !== undefined;
+const forceWorldImagery = flag('force-world-imagery') !== undefined;
+const worldImagerySources = worldKm !== undefined && !noWorldImagery
+  ? resolveWorldImagerySources(db, recipe.imagery?.sourceId, { isUs: !!airport.state })
+  : [];
 const plannedSteps = [
   ...(recipe.imagery && doStep('ground') ? ['Imagery'] : []),
   ...(doStep('terrain') ? ['Terrain'] : []),
   ...(recipe.features && doStep('features') ? ['Features'] : []),
   ...(worldKm !== undefined ? ['World terrain'] : []),
+  ...(worldImagerySources.length ? ['World imagery'] : []),
   'Manifest',
 ];
 let stepIndex = 0;
@@ -240,6 +247,17 @@ if (worldKm !== undefined) {
   markStep('World terrain');
   const radius = worldKm ? Number(worldKm) * 1000 : recipe.worldReach_m;
   await bakeWorldTiles(recipe.slug, origin, radius, flag('world-out') || join(placesDir, 'tiles', 'terrain'));
+  if (worldImagerySources.length) {
+    markStep('World imagery');
+    await bakeWorldImagery(
+      recipe.slug,
+      origin,
+      radius,
+      worldImagerySources,
+      flag('world-imagery-out') || join(placesDir, 'tiles', 'imagery'),
+      { force: forceWorldImagery },
+    );
+  }
 }
 markStep('Manifest');
 

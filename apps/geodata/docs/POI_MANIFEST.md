@@ -15,8 +15,8 @@ places/                      data/places, or F_LIGHT_PLACES; or --out=dir
     buildings.json           BuildingRow[]
     water.json               WaterGrid
     ATTRIBUTION.txt          credits that must ship with the files
-  tiles/terrain/z-x-y.bin    shared world terrain tiles (--world, or pnpm world-terrain)
-  tiles/imagery/z-x-y.jpg    shared world imagery tiles (planned: open orthos + WorldCover fallback)
+  tiles/terrain/z/x/y.bin    shared world terrain tiles (--world, or pnpm world-terrain)
+  tiles/imagery/z/x/y.jpg    shared world imagery tiles (--world, or pnpm world-imagery)
 ```
 
 Build: `pnpm build-place <ICAO> [--offline] [--only=ground,terrain,features] [--world[=km]] [--out=dir]`.

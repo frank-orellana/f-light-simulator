@@ -335,7 +335,7 @@ The plan is TREES.md; steps in its order.
       available via toggle for reference/future licensing; block non-commercial/unverified sources
       from bundling or publishing).
 - [ ] Stream imagery on world terrain tiles (two-tier ground, Web Mercator `z/x/y` tiles): add
-      UVs and `tiles/imagery/<z>-<x>-<y>.jpg` streaming (with parent-tile fallback and Cache API /
+      UVs and `tiles/imagery/<z>/<x>/<y>.jpg` streaming (with parent-tile fallback and Cache API /
       LRU reuse) to `apps/web/src/render/worldTerrain.ts`, and bake matching `z9–z14` (or `z15`)
       imagery tiles in `apps/geodata` from open regional orthophotos (MassGIS, US NAIP, etc.) with
       a globally redistributable fallback (ESA WorldCover / Sentinel-2 cloudless). Replaces the flat
