@@ -308,6 +308,25 @@ test('pilots are placed by finish, then by progress', () => {
   assert.equal(runner.snapshot('b', 20).pilots, 3);
 });
 
+test('each pilot gets a free start slot at random; once all are taken, any', () => {
+  const four = { ...ONE_WAY, slots: [0, 1, 2, 3].map((i) => ({ id: `s${i}`, position: [i * 3, 0, 0] as Vec3, heading: 0 })) };
+  const picks = [0.9, 0.9, 0, 0.5, 0.99];
+  const runner = new RaceRunner(four, () => picks.shift()!);
+  for (const id of ['a', 'b', 'c', 'd', 'e']) runner.addPilot(id);
+  // a: 0.9 of [0..3] is 3. b: 0.9 of [0,1,2] is 2. c: 0 of [0,1] is 0. d: the last, 1.
+  assert.deepEqual(['a', 'b', 'c', 'd'].map((id) => runner.slotOf(id).id), ['s3', 's2', 's0', 's1']);
+  assert.equal(runner.slotOf('e').id, 's3'); // all taken: 0.99 of all four
+  // A restart keeps the pilot's slot.
+  runner.start(0);
+  runner.restart('c', 1);
+  assert.equal(runner.slotOf('c').id, 's0');
+  assert.deepEqual(runner.respawnPose('c', () => 0).at, [0, 0, 0]);
+  // One slot: every pilot starts there.
+  const solo = new RaceRunner(ONE_WAY, () => 0.7);
+  solo.addPilot('me');
+  assert.equal(solo.slotOf('me').id, 's1');
+});
+
 test('raceAircraft lists who may race a track, suggested first; canRace checks a choice', () => {
   const loop = findTrack('town-strip-loop')!;
   const ids = raceAircraft(loop).map((a) => a.id);

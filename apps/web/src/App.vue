@@ -360,7 +360,7 @@ function stopRace() {
 
 /** Puts the aircraft on its slot, with the race's clock where it is. */
 function toGrid(runner: RaceRunner) {
-  const slot = runner.track.slots[0];
+  const slot = runner.slotOf(RACER);
   const pilot = slot.pilot ?? session.map.pilot;
   session.startAt = { position: slot.position, heading: slot.heading, pilot };
   const { at, heading, spawn } = runner.respawnPose(RACER, groundAt);
