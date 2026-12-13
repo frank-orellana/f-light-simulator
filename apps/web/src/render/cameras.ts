@@ -23,6 +23,8 @@ export const DEFAULT_LAYERS = 0x0fffffff;
 const DEG = Math.PI / 180;
 /** The chase view's width at the airplane, in wingspans: the wings and a fifth more. */
 const CHASE_WIDTH = 1.2;
+/** Radians per second the chase camera circles a crashed aircraft (a turn in about 12 s). */
+const CRASH_ORBIT = 0.5;
 /** The RC pilot's eyes, beside the runway: the map's (FieldMap.pilot), set by the renderer. */
 export const PILOT = new Vector3(0, 1.7, 0);
 
@@ -39,9 +41,10 @@ export interface CameraRig {
   readonly camera: UniversalCamera;
   /**
    * Points the camera at the aircraft for this view. dt: seconds since the last update;
-   * fov: degrees the player added to each view's field of view.
+   * fov: degrees the player added to each view's field of view; crashed: the chase camera
+   * circles the aircraft instead of following it.
    */
-  update(view: View, dt: number, fov: Record<FovView, number>): void;
+  update(view: View, dt: number, fov: Record<FovView, number>, crashed?: boolean): void;
 }
 
 /** A camera following plane; look() is the aircraft shown, if any. */
@@ -90,10 +93,16 @@ export function createCameraRig(
   const chaseAt = new Vector3();
   const heading = new Vector3(0, 0, 1);
   let chasing = false;
-  function chase(dt: number, look: AirplaneLook) {
-    const forward = Vector3.TransformNormal(new Vector3(0, 0, 1), plane.computeWorldMatrix(true));
-    const flat = new Vector3(forward.x, 0, forward.z);
-    if (flat.lengthSquared() > 0.01) heading.copyFrom(flat.normalize()); // keep it when going straight up or down
+  function chase(dt: number, look: AirplaneLook, crashed: boolean) {
+    if (crashed && chasing) {
+      // Round the wreck, slowly: the heading turns instead of following the aircraft.
+      const a = CRASH_ORBIT * dt, c = Math.cos(a), s = Math.sin(a);
+      heading.set(heading.x * c + heading.z * s, 0, heading.z * c - heading.x * s);
+    } else {
+      const forward = Vector3.TransformNormal(new Vector3(0, 0, 1), plane.computeWorldMatrix(true));
+      const flat = new Vector3(forward.x, 0, forward.z);
+      if (flat.lengthSquared() > 0.01) heading.copyFrom(flat.normalize()); // keep it when going straight up or down
+    }
     // Nearer or farther than the look's own distance, at the same angle and framing.
     const distance = chaseDistance(look);
     const scale = distance / look.chase.distance;
@@ -115,7 +124,7 @@ export function createCameraRig(
     lookAt(chaseAt, plane.position.add(heading.scale(look.length * scale)));
   }
 
-  function update(view: View, dt: number, fov: Record<FovView, number>) {
+  function update(view: View, dt: number, fov: Record<FovView, number>, crashed = false) {
     if (view !== 'chase') chasing = false;
     camera.layerMask = DEFAULT_LAYERS | (view === 'cockpit' ? COCKPIT_LAYER : EXTERIOR_LAYER);
     camera.fovMode = view === 'onboard' ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
@@ -135,7 +144,7 @@ export function createCameraRig(
     if (view === 'cockpit') mounted(new Vector3(...aircraft.cockpit.eye), -(aircraft.cockpit.fpv?.tilt ?? 0));
     // Above the fuselage, behind the wing: shows the nose and both wings, not the tail.
     else if (view === 'onboard') mounted(new Vector3(...aircraft.onboard.eye), aircraft.onboard.pitchDown);
-    else chase(dt, aircraft);
+    else chase(dt, aircraft, crashed);
     camera.fov = fieldOfView(aircraft, view, fov[view]);
   }
 

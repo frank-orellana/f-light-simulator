@@ -574,7 +574,7 @@ export function startRenderer(
       previewMarkers.update(eye);
       field?.update(eye, freeCam.target);
     } else {
-      main.update(getView(), dt, graphics.fov);
+      main.update(getView(), dt, graphics.fov, state.crashed);
       const eye = main.camera.globalPosition;
       world.update(dt, eye.x, eye.z, eye.y);
       worldTrees.update(dt, eye.x, eye.z);
