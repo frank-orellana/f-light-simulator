@@ -367,6 +367,9 @@ depth makes judging distance to a floating 3D target completely intuitive.
 
 ## 3D training visuals (`apps/web/src/render/training.ts`)
 
+Race mode will share these: the gate crossing test moves to core `gates.ts`, and the neon
+materials, GlowLayer and guide tube to `render/neon.ts` (see [RACING.md](RACING.md)).
+
 All spatial visuals are owned by one lightweight Babylon module updated each frame from
 `TrainingSnapshot.markers`:
 

@@ -20,6 +20,10 @@ guesses and setup are in [CONTROLLERS.md](CONTROLLERS.md).
 **Training mode** (lesson runner, pursuit orb, 5-track curriculum, and the HTML vs 3D/WebXR
 boundary) is specified in [TRAINING.md](TRAINING.md).
 
+**Race mode** (gate kinds, tracks as JSON, the race runner and its timing, the track builder,
+the map editor and indoor maps) is planned in [RACING.md](RACING.md). Gate geometry is shared
+with training (core `gates.ts`), as are the neon materials (`render/neon.ts`).
+
 ## Server
 Routers in `apps/server/src/routes/` take `Stores` (interfaces in `src/stores/`); only
 `src/index.ts` and `src/d1/` know Cloudflare, so moving to Node/Postgres replaces those.
@@ -55,6 +59,10 @@ a camera pass, and the radio screen is a second one, so scene cost counts twice.
   determinism across devices (no lockstep).
 - **Missions:** subscribe to `Simulation.on` and read state. New triggers (gates, rescue
   zones) become new events.
+- **Races:** `RaceRunner` (core `race/`) holds pilots by id and times in sim time, so a
+  multiplayer room can hold the results. Tracks are versioned JSON per map; the track builder
+  and map editor (`apps/web/src/editor/`) change them only through pure, undoable edit
+  operations in core (`editor/edits.ts`). See RACING.md.
 - **Account sync:** implement `ProfileStore` against the server (planned: better-auth on
   Workers + D1). `version` and `updatedAt` are there for migrations and conflicts. Signing in
   links the telemetry install id to the account.

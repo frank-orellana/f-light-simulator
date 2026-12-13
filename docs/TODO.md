@@ -49,7 +49,8 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   so linking is built in, not bolted on.
 - **Maps as data.** Terrain, spawn points, gates and mission triggers in a format that
   doesn't depend on the renderer, so maps can be made outside the code. Started: the test
-  field is data in core `map.ts` (size, start, hills as a height function, trees).
+  field is data in core `map.ts` (size, start, hills as a height function, trees). Race
+  tracks and map objects are versioned JSON beside the map (RACING.md).
 - **Terrain in parts (streaming).** Large maps load tiles near the aircraft and every
   camera, at lower detail far away. Started: real terrain per map in 512 m chunks of their
   own detail (TERRAIN.md). Next: POI packages (shipped or downloaded), a floating origin for
@@ -204,7 +205,10 @@ The plan is TREES.md; steps in its order.
       menu (`Training.dc.html`), and all 5 tracks / 19 lessons (`en`/`es`). Next: Phase 6
       in-world WebXR board (`render/xrBoard.ts`), live playtest tuning on the 4 newer tracks,
       training telemetry events, and optional leaderboards / account sync.
-- [ ] Race mode: gates against the clock.
+- [ ] Race mode: gates against the clock, one-way or circuits with laps (see [RACING.md](RACING.md)).
+      Steps in its Plan: core gates shared with training (`gates.ts`) and the race runner;
+      race gates, HUD and results on screen; solid gates, rules, personal bests and ghosts;
+      the track builder (dev); then the map editor, indoor maps and multiplayer races below.
 - [ ] Mission mode: rescues, deliveries, pursuit, air shows (via `Simulation.on` events).
 - [ ] Radio screen follow-ups: analog video look (noise, breakup with distance), an
       EdgeTX-style telemetry screen for planes, a tilted 3D radio held in front of the Ground
@@ -242,6 +246,11 @@ The plan is TREES.md; steps in its order.
       trees), Copernicus DEM (height), Overture Maps (buildings).
 - [ ] Map workflow: how to build custom maps (Blender, glTF, height maps?), loaded from files
       into the `FieldMap` shape.
+- [ ] Map editor (RACING.md, "Map editor"): map objects from a prop catalogue (tunnels,
+      playgrounds, furniture, buildings) with collision boxes, turned boxes in the physics,
+      an objects file per map; shares the track builder's selection, gizmos and undo.
+- [ ] Indoor maps (RACING.md, "Indoor maps"): floor, walls and ceiling, own lights, the room
+      as the flying area; whoop tracks first.
 - [ ] Test field: more reference objects (buildings, hangar, windsock) once textures and
       models are in; measure each with the `performance` reports.
 
@@ -275,7 +284,8 @@ The plan is TREES.md; steps in its order.
       login, reading D1 (or an export of it).
 - [ ] Multiplayer rooms, public and private: host one, join a private one, or join a random
       one.
-- [ ] Multiplayer modes: free flight, infinite racing, co-op missions *(maybe)*.
+- [ ] Multiplayer modes: free flight, infinite racing, co-op missions *(maybe)*. Races: see
+      RACING.md, "Multiplayer" (server-held start time and results, gate crossings checked).
 - [ ] In-game feedback.
 - [ ] Developer debug screen.
 - [ ] Admin app: statistics, default controller settings, player support, frame rate by
