@@ -286,7 +286,7 @@ seen from every view.
 
 Later: whole-run recordings with the gate events for replays, checking leaderboard times,
 and reproducing bugs (TODO.md wants a recorded flight for "drones stuck in walls"); a
-setting to hide the ghost; ghosts of other pilots with accounts.
+ghosts of other pilots with accounts.
 
 ## Web
 
@@ -418,8 +418,9 @@ Not built now; what keeps it possible:
 
 ## Telemetry and progress
 
-- Events, anonymous like the others: `race_start` `{ track, aircraft, assist, format }`
-  and `race_finish` `{ track, aircraft, completed, laps, seconds, bestLap, missed, crashes }`.
+- Events, anonymous like the others (built): `race_start` `{ track, aircraft, assist, format }`
+  and `race_finish` `{ …the same, finished, laps, seconds, bestLap, missed, crashes }`, sent
+  at the finish, or with `finished: false` when a race is left or restarted while racing.
 - Personal bests per track, aircraft and assist level (built): `Progress.races`, keyed by
   `raceKey(track, aircraft, assist)`, best lap and best race time, merged monotonically
   like lesson scores (`recordRaceResult` in `progress.ts`). Counted laps and finished
@@ -443,8 +444,8 @@ Small vertical slices, one commit per concern:
    in-game menu; crash respawns past the last gate through the session.
 3. **Rules and bests.** Done 2026-12-13: forgiving poles and bars (`extend`), sounds and
    the next-gate arrow, solid gates, personal bests in the profile, recording and the
-   best-lap ghost. Still to do: telemetry (`race_start`, `race_finish`), a player setting
-   for the guide and the ghost.
+   best-lap ghost, race telemetry, and player settings for the guide line and the ghost
+   (Settings, Flying: `raceGuide`, the track's or one for all; `raceGhost`).
 4. **Track builder** (`apps/builder`): editor camera, gizmos, palette, course list, slots, settings,
    undo, test fly, save into the repo, checks. Then a Marshfield track made with it.
 5. **Map editor:** map objects, the catalogue and first prop models, turned boxes in the
