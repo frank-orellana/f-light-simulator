@@ -10,7 +10,9 @@ import { AIRCRAFT, CADET, createFlightModel, findAircraft, hasFlaps, isFlyable, 
 import { findMap } from '@f-light/core/maps';
 import { CRASH_RESET, FlightSession } from '@f-light/core/session';
 import { AIRPLANE_RESPAWN_SPEED, RaceRunner, type RaceSnapshot } from '@f-light/core/race/runner';
-import { findTrack } from '@f-light/core/race/tracks';
+import { findTrack, isTestTrack, raceAircraft, setTestTrack } from '@f-light/core/race/tracks';
+import { parseTrack } from '@f-light/core/race/track';
+import { readTestTrackHash } from '@f-light/core/editor/testRun';
 import { ghostPose, LapRecorder, type Ghost } from '@f-light/core/race/recording';
 import { gateSolids } from '@f-light/core/gates';
 import { stallWarning } from '@f-light/core/flightModel';
@@ -40,6 +42,7 @@ import { deviceMemory, guessPreset, isHeadset, prefersTouch } from './platform/d
 import { createFrameStats } from './platform/frameStats';
 import { createViewCosts } from './platform/viewCosts';
 import { browserSummary, reportError, setTelemetryEnabled, track } from './platform/telemetry';
+import { errorLog } from './platform/debug';
 import { nextView, startRenderer, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { loadTerrain, loadTreeFile } from './render/field';
 import { clearPlaceCache, loadPlaceCatalog, resolveMap, type ResolvedPlaceEntry } from './platform/places';
@@ -286,6 +289,7 @@ const ghostAt = { position: [0, 0, 0] as Vec3, orientation: [0, 0, 0, 1] as Quat
 /** Keeps a counted lap or a finished race in the personal bests (not in practice): whether the lap is a new best. */
 function recordRace(result: { lap?: number; time?: number }): boolean {
   if (!raceRunner || raceRunner.track.format === 'practice' || !flown.value) return false;
+  if (isTestTrack(raceRunner.track.id)) return false; // tried from the track builder: not a result
   const res = recordRaceResult(profile.value.progress, raceRecordKey(), result);
   if (!res.newLap && !res.newTime) return false;
   raceNewBest.lap ||= res.newLap;
@@ -405,6 +409,38 @@ function startRace(choice: FlightChoice): boolean {
   reportRaceStart(runner);
   return true;
 }
+
+/**
+ * Dev only: a track sent by the track builder in the URL (#test-track=…, editor/testRun.ts),
+ * flown at once, and again each time the builder sends it. Nothing from it is kept or
+ * reported. false: there is none, or no aircraft may race it.
+ */
+async function flyTestTrack(): Promise<boolean> {
+  const json = import.meta.env.DEV ? readTestTrackHash(location.hash) : null;
+  if (!json) return false;
+  let test;
+  try {
+    test = parseTrack(json);
+  } catch (e) {
+    errorLog('test track', e);
+    return false;
+  }
+  const flight = profile.value.flight;
+  const allowed = raceAircraft(test);
+  const aircraft = allowed.some((a) => a.id === flight.aircraft) ? flight.aircraft : allowed[0]?.id;
+  if (!aircraft) return false;
+  // An airplane starting in the air needs flying speed.
+  if (findAircraft(aircraft)?.category === 'airplane') {
+    test = { ...test, slots: test.slots.map((s) => (s.agl && !s.speed ? { ...s, speed: AIRPLANE_RESPAWN_SPEED } : s)) };
+  }
+  setTestTrack(test);
+  setTelemetryEnabled(false);
+  welcomeUp.value = false;
+  menuOpen.value = false;
+  await fly({ ...flight, mode: 'race', track: test.id, map: test.map, aircraft });
+  return true;
+}
+const onHashChange = () => { void flyTestTrack(); };
 
 /** Restart race (Reset, the menu, Race again): back to the slot, the countdown again. */
 function restartRace() {
@@ -1061,8 +1097,13 @@ onMounted(async () => {
       save();
     }
   });
+  if (import.meta.env.DEV) {
+    addEventListener('hashchange', onHashChange);
+    void flyTestTrack();
+  }
 });
 onBeforeUnmount(() => {
+  removeEventListener('hashchange', onHashChange);
   renderer?.stop();
   inputs.dispose();
   zoom?.dispose();
