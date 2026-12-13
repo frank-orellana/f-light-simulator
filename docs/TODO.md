@@ -45,8 +45,9 @@ The user has started both; bring in their work, then build on it.
 - [ ] Brakes for airplanes: today the wheels brake by themselves at idle in Easy and Trainer, and
       in Sport and Acro with full down elevator at idle (`airplane.ts`). Add a brake control
       (key, controller button, auxiliary channel) and/or auto-braking after landing in every level.
-- [ ] Turtle mode for drones (flip back over after a crash, as Betaflight does): automatic in the
-      easier levels? Today a crashed drone waits for the automatic reset.
+- [x] Turtle mode for drones (flip back over after a crash, as Betaflight does): easy and trainer
+      flip a quad lying on its back or side on their own; a `turtle` switch does it with the
+      sticks in any level (`quadcopter.ts` turtle). A hard crash still waits for the reset.
 
 ## Decide early
 Cheap to allow for now, expensive to retrofit. Check these before building nearby code.

@@ -107,7 +107,7 @@ The four sticks plus `AUX_CONTROLS` in `input.ts`. Each aux function has a kind:
 |---|---|---|---|
 | centred | -1..1 | roll, pitch, yaw | returns to centre when let go |
 | lever | 0..1, stays where put | throttle, collective, flaps | a position along a range |
-| switch | position `0..n-1` | gear (2), flightMode (3), arm (2), throttleHold (2), governor (2) | a choice that holds |
+| switch | position `0..n-1` | gear (2), flightMode (3), arm (2), throttleHold (2), governor (2), turtle (2) | a choice that holds |
 | press | an action on each move to on | reset, view, fastForward | something that happens once |
 
 Add a function there, by name, with its kind. Never add a channel number.
