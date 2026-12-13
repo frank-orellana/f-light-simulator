@@ -124,7 +124,10 @@ test('turtle mode: easy and trainer flip a quad lying on its back, side or nose 
       [[0, 0, 1], Math.PI, 'trainer'], [[0, 0, 1], Math.PI / 2, 'easy'], [[1, 0, 0], 2, 'trainer'],
     ] as const) {
       const q = tipped(spec, [...axis], angle, assist);
-      run(q, {}, 3);
+      run(q, {}, 0.5);
+      assert.ok(q.state.turtle, 'lying tipped: the turtle mode message shows');
+      run(q, {}, 2.5);
+      assert.ok(!q.state.turtle);
       const what = `${spec === WHOOP ? 'whoop' : 'racer'} ${assist} turned ${angle.toFixed(1)}`;
       assert.ok(upright(q) > 0.95 && q.state.onGround && !q.state.crashed, `${what}: up ${upright(q)}`);
       assert.ok(q.motorOutputs.every((o) => o === 0), `${what}: motors back to normal (disarmed)`);
@@ -146,7 +149,7 @@ test('turtle mode: sport and acro leave it on its back, unless the turtle switch
   for (const stick of [{ roll: 1 }, { roll: -1 }, { pitch: 1 }, { pitch: -1 }]) {
     const q = tipped(RACER, [0, 0, 1], Math.PI, 'acro');
     run(q, { aux: { turtle: 1 } }, 1);
-    assert.ok(upright(q) < -0.8, 'switch on, sticks centred: it waits');
+    assert.ok(upright(q) < -0.8 && !q.state.turtle, 'switch on, sticks centred: it waits; no message, the pilot flips it');
     run(q, { ...stick, aux: { turtle: 1 } }, 2);
     run(q, { aux: { turtle: 0 } }, 1);
     assert.ok(upright(q) > 0.95 && q.state.onGround && !q.state.crashed, `${JSON.stringify(stick)}: up ${upright(q)}`);

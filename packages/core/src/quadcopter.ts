@@ -356,6 +356,7 @@ export class Quadcopter implements FlightModel {
     if (!this.flipping) this.flippingFor = 0;
     if (this.flipping || !tipped) this.lyingFor = 0;
     const lying = tipped && touching;
+    s.turtle = auto && (lying || this.flipping);
     if (this.flipping !== this.reversed) {
       // The ESCs stop the motors before turning them the other way.
       if (this.motors.some((m) => m.state.rpm > REVERSE_RPM)) {

@@ -19,6 +19,8 @@ export interface AircraftState {
    * stall angle, 1 or more stalled; 0 with no airflow. For models that know it.
    */
   stall?: number;
+  /** A quad's flight controller is flipping it back over on its own (turtle mode). */
+  turtle?: boolean;
   /** Moving parts, for drawing them. For models that have them. */
   parts?: MovingParts;
   /** A helicopter's rotor, engine and warnings. */
