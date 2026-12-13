@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "vue-tsc --noEmit && vite build && node ../../tools/brand/check.ts"
+    "build": "vue-tsc --noEmit && vite build && node ../../tools/brand/check.ts",
+    "smoke": "vite build && node e2e/smoke.ts"
   },
   "dependencies": {
     "@babylonjs/core": "^9.38.1",
