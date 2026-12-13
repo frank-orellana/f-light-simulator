@@ -2,11 +2,13 @@
 // copied into src/data/<map>-buildings.json): turned into the map's solid structures.
 import type { Structure } from './map.ts';
 
+export type BuildingKind = 'house' | 'hangar' | 'building';
+
 /**
  * One building: centre x, z (m east and north of the map's origin), width and length (m;
  * the ridge runs along the length), heading (rad), eave height, ridge height (0: flat), kind.
  */
-export type BuildingRow = [number, number, number, number, number, number, number, 'house' | 'hangar' | 'building'];
+export type BuildingRow = [number, number, number, number, number, number, number, BuildingKind];
 
 export const fromRows = (rows: readonly BuildingRow[]): Structure[] =>
   rows.map(([x, z, width, length, heading, top, ridge, kind]) => ({
