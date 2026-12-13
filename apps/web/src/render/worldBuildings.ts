@@ -1,0 +1,364 @@
+// Global buildings streamed on the shared Web Mercator z14 grid (core worldBuildings.ts, baked
+// on demand by geodata -> tiles/buildings/14/x/y.bin in FLWB v1 format).
+//
+// Each z14 tile (~1.8 km square) is drawn with at most 3 thin-instanced meshes (tinted walls/boxes,
+// pitched roof slopes, gable ends) positioned at the tile's centre (float32-safe under floating
+// origin). Buildings inside a built POI's own buildings.json reach or overlapping runways/aprons
+// are skipped so there is zero overlap.
+import '@babylonjs/core/Meshes/thinInstanceMesh';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { Scene } from '@babylonjs/core/scene';
+import { heightAt, type FieldMap, type Structure } from '@f-light/core/map';
+import type { SceneryDetail } from '@f-light/core/settings';
+import { terrainReach } from '@f-light/core/terrain';
+import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
+import {
+  decodeWorldBuildings, WORLD_BUILDING_ZOOM, worldBuildingTilesAround, type WorldBuilding,
+} from '@f-light/core/worldBuildings';
+import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
+
+/** Seconds between checking wanted building tiles around the camera. */
+const EVERY = 0.5;
+/** Maximum cached z14 building tiles before least-recently-used tiles are evicted. */
+const KEEP = 40;
+const TILE_CACHE = 'f-light-world-tiles-v1';
+/** Foundation depth below ground (m) so buildings on sloped terrain never float. */
+const FOUNDATION = 1.2;
+
+const PRESET: Record<SceneryDetail, { reach: number; minArea: number }> = {
+  low: { reach: 1000, minArea: 60 },
+  medium: { reach: 1600, minArea: 30 },
+  high: { reach: 2600, minArea: 0 },
+};
+
+const pick = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
+const WALLS = [
+  [0.92, 0.92, 0.9], [0.75, 0.76, 0.75], [0.85, 0.8, 0.68],
+  [0.68, 0.76, 0.82], [0.9, 0.84, 0.6], [0.78, 0.72, 0.66],
+];
+const COMMERCIAL = [
+  [0.86, 0.84, 0.78], [0.76, 0.78, 0.8], [0.82, 0.8, 0.76], [0.7, 0.74, 0.78],
+];
+const ROOFS = [
+  [0.25, 0.25, 0.27], [0.36, 0.3, 0.26], [0.18, 0.18, 0.2], [0.42, 0.42, 0.42],
+];
+
+function createPrism(name: string, scene: Scene, part: 'slopes' | 'ends'): Mesh {
+  const positions = part === 'slopes'
+    ? [-0.5, 0, -0.5, 0, 1, -0.5, 0, 1, 0.5, -0.5, 0, 0.5, 0.5, 0, 0.5, 0, 1, 0.5, 0, 1, -0.5, 0.5, 0, -0.5]
+    : [-0.5, 0, -0.5, 0.5, 0, -0.5, 0, 1, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5, 0, 1, 0.5];
+  const indices = part === 'slopes' ? [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7] : [0, 1, 2, 3, 4, 5];
+  const data = new VertexData();
+  data.positions = positions;
+  data.indices = indices;
+  data.normals = [];
+  VertexData.ComputeNormals(positions, indices, data.normals);
+  const mesh = new Mesh(name, scene);
+  data.applyToMesh(mesh);
+  return mesh;
+}
+
+interface TileEntry {
+  tile: TileKey;
+  status: 'loading' | 'ready' | 'missing';
+  buildings?: WorldBuilding[];
+  meshes: Mesh[];
+  builtScenery?: SceneryDetail;
+  builtGroundRev?: number;
+  used: number;
+}
+
+async function fetchRemoteCached(url: string): Promise<Response | undefined> {
+  const useCache = !import.meta.env.DEV && typeof caches !== 'undefined';
+  if (useCache) {
+    try {
+      const cache = await caches.open(TILE_CACHE);
+      const hit = await cache.match(url);
+      if (hit?.ok) return hit;
+      const res = await fetch(url);
+      if (res.ok) void cache.put(url, res.clone()).catch(() => {});
+      return res;
+    } catch {
+      /* fall through */
+    }
+  }
+  return fetch(url);
+}
+
+/** True when (x, z) lies inside a runway, taxiway, or apron (plus safety clearance). */
+function onPaving(structures: readonly Structure[], x: number, z: number): boolean {
+  for (const s of structures) {
+    if (s.kind !== 'runway' && s.kind !== 'taxiway' && s.kind !== 'apron') continue;
+    const h = s.heading ?? 0;
+    const sin = Math.sin(h), cos = Math.cos(h);
+    const dx = x - s.x, dz = z - s.z;
+    const along = dx * sin + dz * cos;
+    const across = dx * cos - dz * sin;
+    const marginL = s.kind === 'runway' ? 50 : 10;
+    const marginW = s.kind === 'runway' ? 20 : 10;
+    if (Math.abs(along) < s.length / 2 + marginL && Math.abs(across) < s.width / 2 + marginW) return true;
+  }
+  return false;
+}
+
+function applyThinInstances(mesh: Mesh, matrices: readonly Matrix[], colors: readonly number[]): void {
+  const matBuf = new Float32Array(matrices.length * 16);
+  for (let i = 0; i < matrices.length; i++) matrices[i].copyToArray(matBuf, i * 16);
+  mesh.thinInstanceSetBuffer('matrix', matBuf, 16, true);
+  mesh.thinInstanceSetBuffer('color', new Float32Array(colors), 4, true);
+  mesh.thinInstanceRefreshBoundingInfo();
+  mesh.isPickable = false;
+  mesh.receiveShadows = true;
+  mesh.freezeWorldMatrix();
+}
+
+export function createWorldBuildings(scene: Scene) {
+  const material = new StandardMaterial('worldBuildingTinted', scene);
+  material.diffuseColor = Color3.White();
+  material.specularColor = Color3.Black();
+  material.freeze();
+
+  const loaded = new Map<string, TileEntry>();
+  let map: FieldMap | undefined;
+  let paving: Structure[] = [];
+  let terrainSkip = 0;
+  let buildingSkip = 0;
+  let scenery: SceneryDetail = 'high';
+  let enabled = true;
+  let wait = 0;
+  let clock = 0;
+
+  async function fetchTile(name: string): Promise<ArrayBuffer | undefined> {
+    const local = await fetch(`tiles/buildings/${name}.bin`).catch(() => undefined);
+    if (local?.ok) return local.arrayBuffer();
+    if (PLACES_BASE_URL) {
+      const remote = await fetchRemoteCached(resolveUrlPath(PLACES_BASE_URL, `tiles/buildings/${name}.bin`)).catch(() => undefined);
+      if (remote?.ok) return remote.arrayBuffer();
+    }
+    return undefined;
+  }
+
+  function hasGroundFor(tile: TileKey): boolean {
+    if (!map?.origin) return false;
+    const r = tileRect(map.origin, tile);
+    const inLocal = (x: number, z: number) => Math.abs(x) < terrainSkip && Math.abs(z) < terrainSkip;
+    for (const [x, z] of [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]]) {
+      if (inLocal(x, z)) continue;
+      if (map.world?.heightAt(x, z) === undefined) return false;
+    }
+    return true;
+  }
+
+  function clearMeshes(entry: TileEntry) {
+    for (const m of entry.meshes) m.dispose(false, false); // keep shared material
+    entry.meshes = [];
+    entry.builtScenery = undefined;
+    entry.builtGroundRev = undefined;
+  }
+
+  function buildTileMeshes(entry: TileEntry) {
+    if (!map?.origin || !entry.buildings) return;
+    if (!hasGroundFor(entry.tile)) return;
+    clearMeshes(entry);
+
+    const { minArea } = PRESET[scenery];
+    const r = tileRect(map.origin, entry.tile);
+    const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    const width = r.x1 - r.x0, depth = r.z1 - r.z0;
+    const seedBase = entry.tile.x * 53 + entry.tile.y * 131;
+
+    const boxMats: Matrix[] = [], boxCols: number[] = [];
+    const slopeMats: Matrix[] = [], slopeCols: number[] = [];
+    const gableMats: Matrix[] = [], gableCols: number[] = [];
+
+    for (let i = 0; i < entry.buildings.length; i++) {
+      const b = entry.buildings[i];
+      if (minArea > 0 && b.width * b.length < minArea) continue;
+      const x = r.x0 + b.u * width;
+      const z = r.z0 + b.v * depth;
+      // Skip buildings already provided by the POI's own buildings.json or overlapping paving.
+      if (buildingSkip > 0 && Math.abs(x) < buildingSkip && Math.abs(z) < buildingSkip) continue;
+      if (paving.length && onPaving(paving, x, z)) continue;
+
+      const ground = heightAt(map, x, z);
+      const lx = x - cx, lz = z - cz;
+      const turn = Quaternion.RotationAxis(Vector3.Up(), b.heading);
+      const h = b.eave + FOUNDATION;
+      const wallCol = b.kind === 'house'
+        ? WALLS[Math.floor(pick(seedBase + i) * WALLS.length)]
+        : COMMERCIAL[Math.floor(pick(seedBase + i) * COMMERCIAL.length)];
+      const roofCol = ROOFS[Math.floor(pick(seedBase + i + 0.5) * ROOFS.length)];
+
+      boxMats.push(Matrix.Compose(new Vector3(b.width, h, b.length), turn, new Vector3(lx, ground + b.eave - h / 2, lz)));
+      boxCols.push(wallCol[0], wallCol[1], wallCol[2], 1);
+
+      if (b.ridge > b.eave + 0.2) {
+        const rise = b.ridge - b.eave;
+        const eave = 0.35;
+        const drop = eave * rise / Math.max(1, b.width / 2);
+        slopeMats.push(Matrix.Compose(
+          new Vector3(b.width + 2 * eave, rise + drop, b.length + 2 * eave),
+          turn,
+          new Vector3(lx, ground + b.eave - drop, lz),
+        ));
+        slopeCols.push(roofCol[0], roofCol[1], roofCol[2], 1);
+        gableMats.push(Matrix.Compose(
+          new Vector3(b.width, rise, b.length),
+          turn,
+          new Vector3(lx, ground + b.eave, lz),
+        ));
+        gableCols.push(wallCol[0], wallCol[1], wallCol[2], 1);
+      } else {
+        // Subtle darker flat roof cap
+        boxMats.push(Matrix.Compose(
+          new Vector3(b.width + 0.16, 0.3, b.length + 0.16),
+          turn,
+          new Vector3(lx, ground + b.eave + 0.05, lz),
+        ));
+        boxCols.push(roofCol[0], roofCol[1], roofCol[2], 1);
+      }
+    }
+
+    entry.builtScenery = scenery;
+    entry.builtGroundRev = map.world?.revision ?? 0;
+
+    const name = tileName(entry.tile);
+    const meshes: Mesh[] = [];
+    if (boxMats.length) {
+      const m = MeshBuilder.CreateBox(`worldBldgBox@${name}`, { size: 1 }, scene);
+      m.material = material;
+      m.position.set(cx, 0, cz);
+      applyThinInstances(m, boxMats, boxCols);
+      m.setEnabled(enabled);
+      meshes.push(m);
+    }
+    if (slopeMats.length) {
+      const m = createPrism(`worldBldgSlope@${name}`, scene, 'slopes');
+      m.material = material;
+      m.position.set(cx, 0, cz);
+      applyThinInstances(m, slopeMats, slopeCols);
+      m.setEnabled(enabled);
+      meshes.push(m);
+    }
+    if (gableMats.length) {
+      const m = createPrism(`worldBldgGable@${name}`, scene, 'ends');
+      m.material = material;
+      m.position.set(cx, 0, cz);
+      applyThinInstances(m, gableMats, gableCols);
+      m.setEnabled(enabled);
+      meshes.push(m);
+    }
+    entry.meshes = meshes;
+  }
+
+  function load(tile: TileKey) {
+    const name = tileName(tile), forMap = map!;
+    const entry: TileEntry = { tile, status: 'loading', meshes: [], used: clock };
+    loaded.set(name, entry);
+    void fetchTile(name)
+      .then((buf) => {
+        if (map !== forMap || loaded.get(name) !== entry) return;
+        if (!buf) {
+          entry.status = 'missing';
+          return;
+        }
+        try {
+          entry.buildings = decodeWorldBuildings(buf);
+          entry.status = 'ready';
+          buildTileMeshes(entry);
+        } catch {
+          entry.status = 'missing';
+        }
+      })
+      .catch(() => {
+        if (loaded.get(name) === entry) entry.status = 'missing';
+      });
+  }
+
+  function drop(name: string) {
+    const entry = loaded.get(name);
+    if (entry) clearMeshes(entry);
+    loaded.delete(name);
+  }
+
+  return {
+    setMap(next: FieldMap | undefined, nextScenery: SceneryDetail) {
+      const sameMap = next === map;
+      scenery = nextScenery;
+      if (sameMap) {
+        for (const entry of loaded.values()) {
+          if (entry.status === 'ready') buildTileMeshes(entry);
+        }
+        wait = 0;
+        return;
+      }
+      for (const name of [...loaded.keys()]) drop(name);
+      map = next?.origin ? next : undefined;
+      paving = map ? map.structures.filter((s) => s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron') : [];
+      terrainSkip = map?.terrain ? terrainReach(map.terrain) : 0;
+      let maxBldg = 0;
+      if (map) {
+        for (const s of map.structures) {
+          if (s.kind === 'house' || s.kind === 'building' || s.kind === 'hangar') {
+            maxBldg = Math.max(maxBldg, Math.abs(s.x), Math.abs(s.z));
+          }
+        }
+      }
+      buildingSkip = maxBldg > 0 ? maxBldg + 25 : 0;
+      wait = 0;
+    },
+    setEnabled(on: boolean) {
+      if (enabled === on) return;
+      enabled = on;
+      for (const entry of loaded.values()) {
+        for (const m of entry.meshes) m.setEnabled(on);
+      }
+    },
+    update(dt: number, x: number, z: number) {
+      if (!map || !enabled) return;
+      clock += dt;
+      if ((wait -= dt) > 0) return;
+      wait = EVERY;
+      const reach = PRESET[scenery].reach;
+      const wanted = worldBuildingTilesAround(map.origin!, x, z, reach, WORLD_BUILDING_ZOOM);
+      const active = new Set<string>();
+      const groundRev = map.world?.revision ?? 0;
+      for (const tile of wanted) {
+        const name = tileName(tile);
+        active.add(name);
+        const entry = loaded.get(name);
+        if (!entry) {
+          if (hasGroundFor(tile)) load(tile);
+        } else {
+          entry.used = clock;
+          if (entry.status === 'ready' && (
+            entry.builtScenery !== scenery
+            || entry.builtGroundRev !== groundRev
+            || (!entry.meshes.length && entry.buildings?.length)
+          )) {
+            buildTileMeshes(entry);
+          }
+          for (const m of entry.meshes) m.setEnabled(enabled);
+        }
+      }
+      for (const [name, entry] of loaded) {
+        if (!active.has(name)) {
+          for (const m of entry.meshes) m.setEnabled(false);
+        }
+      }
+      if (loaded.size > KEEP) {
+        const old = [...loaded.entries()].filter(([name]) => !active.has(name)).sort((a, b) => a[1].used - b[1].used);
+        for (const [name] of old.slice(0, loaded.size - KEEP)) drop(name);
+      }
+    },
+    dispose() {
+      for (const name of [...loaded.keys()]) drop(name);
+      material.dispose();
+    },
+  };
+}

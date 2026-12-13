@@ -390,10 +390,13 @@ The plan is TREES.md; steps in its order.
       (`sampleSubChunk`) and cropped imagery UVs from `COARSE_ZOOMS = [6, 3]`; `pnpm --filter geodata
       world-global` bakes global `z3` (~1.2 MB bundled in `apps/web/public/tiles/`) and `z6` (4,096
       tiles for server/R2). On cache miss in dev (`apps/geodata/src/place/onDemandTiles.ts`),
-      `/places/tiles/{terrain,imagery,trees}/` dynamically bakes and caches `z9–z13` terrain (AWS
-      Terrarium), `z9–z13` imagery (MassGIS / US NAIP / EOX Sentinel-2), and `z14` trees (ESA
-      WorldCover 10 m) on the fly for any airport on Earth. *(Next: replicate this write-through
-      tile cache in prod behind R2/CDN alongside the airport search index.)*
+      `/places/tiles/{terrain,imagery,trees,buildings}/` dynamically bakes and caches `z9–z13`
+      terrain (AWS Terrarium), `z9–z13` imagery (MassGIS / US NAIP / EOX Sentinel-2), `z14` trees
+      (ESA WorldCover 10 m), and `z14` 3D buildings (`FLWB` v1 from OpenFreeMap MVT with real
+      heights, streamed in `apps/web/src/render/worldBuildings.ts`) on the fly for any airport on
+      Earth. *(Next: replicate this write-through tile cache in prod behind R2/CDN, review ODbL
+      compliance or add a public-domain/CC-BY building source for prod bundling, and host the
+      airport search index.)*
 - [ ] Imagery coverage per airport: index which sources in `data/index.sqlite` cover each airport
       and at what resolution.
 - [ ] Landmarks: populate the `landmarks` table via Wikidata SPARQL (US/world peaks, canyons,
