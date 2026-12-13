@@ -4,9 +4,9 @@ import type { BuildingRow } from '@f-light/core/buildings';
 import type { FieldMap, WaterGrid } from '@f-light/core/map';
 import { findMap, MAPS } from '@f-light/core/maps';
 import {
-  fieldMapFromManifest, INDEX_SCHEMA, mergePlaceCatalog, PLACE_CACHE_BUDGET_BYTES,
+  fieldMapFromAirport, fieldMapFromManifest, INDEX_SCHEMA, mergePlaceCatalog, PLACE_CACHE_BUDGET_BYTES,
   PLACE_SCHEMA, placeDataFiles, selectCacheEvictions,
-  type CachedPlaceMeta, type PlaceIndex, type PlaceIndexEntry, type PlaceManifest,
+  type BasicAirportSpec, type CachedPlaceMeta, type PlaceIndex, type PlaceIndexEntry, type PlaceManifest,
 } from '@f-light/core/place';
 
 /**
@@ -21,6 +21,57 @@ export const PLACES_BASE_URL: string =
 
 const CACHE_NAME = 'f-light-places-v1';
 const CACHE_META_KEY = 'f-light:places-cache:v1';
+const BASIC_AIRPORTS_KEY = 'f-light:basic-airports:v1';
+const basicAirports = new Map<string, BasicAirportSpec>();
+
+function loadStoredBasicAirports(): void {
+  if (basicAirports.size) return;
+  try {
+    const raw = localStorage.getItem(BASIC_AIRPORTS_KEY);
+    if (!raw) return;
+    for (const item of JSON.parse(raw) as BasicAirportSpec[]) {
+      if (item?.slug) basicAirports.set(item.slug, item);
+    }
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+/** Saves a selected worldwide airport locally so reloads can rebuild its basic FieldMap. */
+export function rememberBasicAirport(spec: BasicAirportSpec): void {
+  loadStoredBasicAirports();
+  basicAirports.delete(spec.slug);
+  basicAirports.set(spec.slug, spec);
+  while (basicAirports.size > 20) {
+    const oldest = basicAirports.keys().next().value;
+    if (oldest) basicAirports.delete(oldest);
+  }
+  try {
+    localStorage.setItem(BASIC_AIRPORTS_KEY, JSON.stringify([...basicAirports.values()]));
+  } catch {
+    /* ignore quota errors */
+  }
+}
+
+export function getBasicAirport(slug: string): BasicAirportSpec | undefined {
+  loadStoredBasicAirports();
+  return basicAirports.get(slug);
+}
+
+/** Searches worldwide airports via PLACES_BASE_URL/airports?q=... (returns [] when offline/unavailable). */
+export async function searchRemoteAirports(query: string): Promise<BasicAirportSpec[]> {
+  const q = query.trim();
+  if (!PLACES_BASE_URL || q.length < 2) return [];
+  try {
+    const url = `${resolveUrlPath(PLACES_BASE_URL, 'airports')}?q=${encodeURIComponent(q)}`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    const list = (await res.json()) as unknown;
+    return Array.isArray(list) ? (list as BasicAirportSpec[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 export interface ResolvedPlaceEntry extends PlaceIndexEntry {
   /** URL to fetch place.json from (relative to app base or absolute). */
@@ -235,5 +286,8 @@ export async function resolveMap(
       console.warn(`Failed to load place ${entry.slug} from ${entry.manifestUrl}, falling back:`, err);
     }
   }
+  if (builtin) return builtin;
+  const basic = getBasicAirport(targetId);
+  if (basic) return fieldMapFromAirport(basic);
   return findMap(id);
 }

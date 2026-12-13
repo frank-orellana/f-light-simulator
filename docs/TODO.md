@@ -361,9 +361,12 @@ The plan is TREES.md; steps in its order.
       `Rebuild all`, `Sync needed / Sync all`, Stop button, auto-sync shippable toggle, live
       progress bar + log) and CLI `pnpm --filter geodata rebuild-places [--outdated] [--world]
       [--sync]` (`apps/geodata/src/rebuildPlaces.ts`).
-- [ ] Airport lookup for all airports: search supported POIs and any other airport (OurAirports +
-      FAA NASR), falling back to global coarse terrain + ESA WorldCover + procedural runways when
-      no built POI package exists.
+- [x] Airport lookup for all airports (Phase 1): `StartMenu.vue` searches supported/bundled/online
+      POIs (`filterPlaces`) and worldwide OurAirports + FAA NASR airports (`PLACES_BASE_URL/airports`),
+      spawning immediately on procedural runways via `fieldMapFromAirport()` + streamed world tiles
+      when no built POI package exists; geodata also supports building worldwide airports via
+      OurAirports `runways.csv` + US NAIP / EOX Sentinel-2 defaults. *(Next: bake global coarse
+      z0–z9 terrain/imagery tiles and host the airport search index in prod.)*
 - [ ] Imagery coverage per airport: index which sources in `data/index.sqlite` cover each airport
       and at what resolution.
 - [ ] Landmarks: populate the `landmarks` table via Wikidata SPARQL (US/world peaks, canyons,

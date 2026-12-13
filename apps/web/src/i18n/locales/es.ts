@@ -259,6 +259,10 @@ export const es: Messages = {
   mapOriginBundled: 'Incluido',
   mapOriginOnline: 'En línea',
   mapOriginDraft: 'Borrador',
+  mapOriginBasic: 'Básico',
+  mapOtherAirports: 'Otros aeropuertos (pistas procedurales)',
+  mapSearching: 'Buscando aeropuertos…',
+  mapRunwayCount: (n: number) => (n === 1 ? '1 pista' : `${n} pistas`),
   imageryCredit: (source: string) => `Imágenes aéreas: ${source}`,
   terrainCredit: (source: string) => `Elevación: ${source}`,
   maps: {

@@ -261,6 +261,10 @@ export const en = {
   mapOriginBundled: 'Bundled',
   mapOriginOnline: 'Online',
   mapOriginDraft: 'Draft',
+  mapOriginBasic: 'Basic',
+  mapOtherAirports: 'Other airports (procedural runways)',
+  mapSearching: 'Searching airports…',
+  mapRunwayCount: (n: number) => (n === 1 ? '1 runway' : `${n} runways`),
   imageryCredit: (source: string) => `Aerial imagery: ${source}`,
   terrainCredit: (source: string) => `Elevation: ${source}`,
   maps: {

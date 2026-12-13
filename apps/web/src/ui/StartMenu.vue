@@ -10,7 +10,7 @@ import {
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { findLesson } from '@f-light/core/lessons';
 import { findMap, MAPS, type MapId } from '@f-light/core/maps';
-import { filterPlaces } from '@f-light/core/place';
+import { filterPlaces, type BasicAirportSpec } from '@f-light/core/place';
 import { aircraftIn, backFrom, canFly, firstAircraft, startScreen, stepAircraft, type MenuScreen } from '@f-light/core/menu';
 import { isTutorialCompleted, trackCompletion, type Progress } from '@f-light/core/progress';
 import { DEFAULT_PASS_SCORE } from '@f-light/core/training';
@@ -23,7 +23,9 @@ import { t } from '../i18n';
 import AircraftPreview from './AircraftPreview.vue';
 import { canFullscreen, fullscreen, toggleFullscreen } from './fullscreen';
 import { MAP_ART, SKY } from './mapArt';
-import type { ResolvedPlaceEntry } from '../platform/places';
+import {
+  getBasicAirport, rememberBasicAirport, searchRemoteAirports, type ResolvedPlaceEntry,
+} from '../platform/places';
 
 export interface FlightChoice {
   aircraft: string;
@@ -55,6 +57,27 @@ const screen = ref<MenuScreen>(startScreen(!!props.firstVisit, props.closable, m
 const aircraft = ref(findAircraft(props.initial.aircraft) ?? firstAircraft('airplane')!);
 const map = ref<string>(props.initial.map ?? findMap(undefined).id);
 const mapQuery = ref('');
+const remoteAirports = ref<BasicAirportSpec[]>([]);
+const searchingAirports = ref(false);
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+let searchSeq = 0;
+watch(mapQuery, (q) => {
+  clearTimeout(searchTimer);
+  const clean = q.trim();
+  if (clean.length < 2 || mode.value === 'training') {
+    remoteAirports.value = [];
+    searchingAirports.value = false;
+    return;
+  }
+  searchingAirports.value = true;
+  const seq = ++searchSeq;
+  searchTimer = setTimeout(async () => {
+    const hits = await searchRemoteAirports(clean);
+    if (seq !== searchSeq) return;
+    remoteAirports.value = hits;
+    searchingAirports.value = false;
+  }, 250);
+});
 const assist = ref<AssistLevel>(isAssistLevel(props.initial.assist) ? props.initial.assist : DEFAULT_ASSIST);
 const savedTutorial = findTutorial(props.initial.tutorial);
 const tutorial = ref<TutorialSpec>(
@@ -77,8 +100,16 @@ const place = (id: string) => {
   const known = t.maps[id as MapId];
   if (known) return known;
   const entry = props.places?.find((p) => p.slug === id);
-  const code = entry?.id.startsWith('airport:') ? entry.id.slice('airport:'.length) : '';
-  return { name: entry?.name ?? id, description: code };
+  if (entry) {
+    const code = entry.id.startsWith('airport:') ? entry.id.slice('airport:'.length) : '';
+    return { name: entry.name ?? id, description: code };
+  }
+  const basic = getBasicAirport(id) ?? remoteAirports.value.find((a) => a.slug === id);
+  if (basic) {
+    const loc = [basic.code, basic.city, basic.country].filter(Boolean).join(' · ');
+    return { name: basic.name, description: loc };
+  }
+  return { name: id, description: '' };
 };
 const art = (id: string) => MAP_ART[id as MapId] ?? MAP_ART.marshfield;
 const inType = computed(() => aircraftIn(aircraft.value.category));
@@ -122,6 +153,22 @@ const shownMaps = computed(() => {
   }));
   return filterPlaces(searchable, mapQuery.value);
 });
+const otherAirports = computed(() => {
+  if (mode.value === 'training') return [];
+  const knownSlugs = new Set(allMaps.value.map((m) => m.id.toLowerCase()));
+  const knownCodes = new Set(
+    (props.places ?? [])
+      .map((p) => (p.id.startsWith('airport:') ? p.id.slice('airport:'.length).toLowerCase() : ''))
+      .filter(Boolean),
+  );
+  return remoteAirports.value.filter(
+    (a) => !knownSlugs.has(a.slug.toLowerCase()) && !knownCodes.has(a.code.toLowerCase()),
+  );
+});
+function pickBasicAirport(spec: BasicAirportSpec) {
+  rememberBasicAirport(spec);
+  pickMap(spec.slug);
+}
 const activeMap = computed(() => (mode.value === 'training' ? trainingMap.value : map.value));
 const title = computed(() => ({
   mode: t.title, select: t.flightTitle, training: t.trainingTitle, maps: t.chooseMap,
@@ -513,7 +560,28 @@ function swipeEnd(e: PointerEvent) {
             <span class="desc">{{ place(m.id).description }}</span>
           </span>
         </button>
-        <p v-if="!shownMaps.length" class="no-maps">{{ t.mapNoMatches }}</p>
+        <p v-if="!shownMaps.length && !otherAirports.length && !searchingAirports" class="no-maps">{{ t.mapNoMatches }}</p>
+        <p v-if="searchingAirports" class="no-maps">{{ t.mapSearching }}</p>
+        <template v-if="otherAirports.length">
+          <h3 class="other-hd">{{ t.mapOtherAirports }}</h3>
+          <button
+            v-for="a in otherAirports"
+            :key="a.slug"
+            :aria-pressed="a.slug === activeMap"
+            @click="pickBasicAirport(a)"
+          >
+            <svg viewBox="0 0 160 90" aria-hidden="true">
+              <rect width="160" height="90" :fill="SKY" />
+              <path :d="art('marshfield').far" :fill="art('marshfield').farColour" />
+              <path :d="art('marshfield').near" :fill="art('marshfield').nearColour" />
+              <path :d="art('marshfield').feature" :fill="art('marshfield').featureColour" />
+            </svg>
+            <span class="caption">
+              <b>{{ a.name }}<span class="place-tag basic">{{ t.mapOriginBasic }}</span></b>
+              <span class="desc">{{ [a.code, a.city, a.country, a.runways.length ? t.mapRunwayCount(a.runways.length) : ''].filter(Boolean).join(' · ') }}</span>
+            </span>
+          </button>
+        </template>
         <p class="credits"><template v-for="c in credits" :key="c">{{ c }}<br></template></p>
       </div>
     </div>
@@ -672,6 +740,13 @@ h3.label { font-size: 17px; }
 .place-tag {
   margin-left: 8px; padding: 1px 6px; border-radius: 6px; vertical-align: 1px;
   background: #6fd0ff26; color: #8ad8ff; font: 600 11px/1.4 Barlow, system-ui, sans-serif;
+}
+.place-tag.basic {
+  background: #ffffff1a; color: #c7d4e0;
+}
+.other-hd {
+  grid-column: 1 / -1; margin: 10px 0 0; font-size: 15px; opacity: 0.8; letter-spacing: 0.03em;
+  text-transform: uppercase;
 }
 .no-maps {
   grid-column: 1 / -1; margin: 12px 0; opacity: 0.7;
