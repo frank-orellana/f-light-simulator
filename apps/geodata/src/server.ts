@@ -12,9 +12,9 @@ import { ensureSourcesSeeded, lookupFaaAirport, openIndex } from './db.ts';
 import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { createJob, JOBS, jobSummary, listJobSummaries, loadJobs, rebuildIndex, runJob, writeConsumerDoc } from './jobs.ts';
 import type { CreateJobInput } from './jobs.ts';
-import { airportsInBounds, searchAirports } from './ourairports.ts';
+import { airportsInBounds, getOurAirportRunways, searchAirports } from './ourairports.ts';
 import { CACHE, DATA, INDEX_DB, PLACES_DIR, PUBLIC_DIR, ROOT, TILES_DIR, UA } from './paths.ts';
-import { BUILDER_VERSION } from './place/manifest.ts';
+import { BUILDER_VERSION, ftToM } from './place/manifest.ts';
 import { SyncError, syncPlaceToWeb, type SyncPlaceResult } from './place/sync.ts';
 import { enrichAirportMapItems, getPoiDetail, listFeaturedPois, loadBuiltPlaces } from './poi.ts';
 import { boxesIntersect, loadTileSourcesFromDb, publicSource } from './sources.ts';
@@ -628,6 +628,43 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     } catch {
       return send(res, 404, { error: 'not found' });
     }
+  }
+
+  if (req.method === 'GET' && p === '/places/airports') {
+    const query = (q.get('q') || '').trim();
+    if (query.length < 2) return send(res, 200, []);
+    const hits = (await searchAirports(query, db)).slice(0, 15);
+    const out = await Promise.all(
+      hits.map(async (a) => {
+        const rawRunways = a.faa?.runways?.length
+          ? a.faa.runways
+          : await getOurAirportRunways(a.ident, { lat: a.lat, lon: a.lon, elevation_ft: a.elevation_ft });
+        const code = (a.code || a.ident).toUpperCase();
+        return {
+          code,
+          slug: code.toLowerCase().replace(/[^a-z0-9-]+/g, '-'),
+          name: a.name,
+          city: a.city || a.faa?.city || undefined,
+          country: a.country || undefined,
+          lat: a.lat,
+          lon: a.lon,
+          elevation_m: ftToM(a.faa?.elevation_ft ?? a.elevation_ft) ?? 0,
+          runways: rawRunways.map((r) => ({
+            id: r.id,
+            length_m: ftToM(r.length_ft),
+            width_m: ftToM(r.width_ft),
+            surface: r.surface,
+            ends: r.ends.map((e) => ({
+              id: e.id,
+              lat: e.lat,
+              lon: e.lon,
+              displacedThreshold_m: ftToM(e.displaced_threshold_ft),
+            })),
+          })),
+        };
+      }),
+    );
+    return send(res, 200, out);
   }
 
   if (req.method === 'GET' && p.startsWith('/places/')) {
