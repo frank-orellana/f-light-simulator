@@ -70,6 +70,11 @@ export function useGamepad(profile: Ref<Profile>) {
     });
   }
 
+  /**
+   * An automated browser (Playwright, a headless test) sees the real controllers on the
+   * desk, which would fly the aircraft and open set-up prompts: it gets none.
+   */
+  const automated = navigator.webdriver === true;
   const readings: SourceReading[] = [];
   const arbiter = new InputArbiter();
   /** Each controller's stepping switches (buttons), by Gamepad.index. */
@@ -79,7 +84,7 @@ export function useGamepad(profile: Ref<Profile>) {
   const source: InputSource = {
     read(dt: number) {
       // Browsers only list a controller after a button or stick moves on the page.
-      const gamepads = Array.from(navigator.getGamepads?.() ?? []).filter((g): g is Gamepad => g !== null);
+      const gamepads = automated ? [] : Array.from(navigator.getGamepads?.() ?? []).filter((g): g is Gamepad => g !== null);
       detect(gamepads);
       for (const index of steps.keys()) if (!gamepads.some((g) => g.index === index)) { steps.delete(index); ramps.delete(index); }
       readings.length = 0;
