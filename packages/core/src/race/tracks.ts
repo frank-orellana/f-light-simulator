@@ -6,7 +6,18 @@ import { fitsTrack, parseTrack, type RaceTrack } from './track.ts';
 
 export const TRACKS: readonly RaceTrack[] = [parseTrack(townStripLoop)];
 
-export const findTrack = (id: string): RaceTrack | undefined => TRACKS.find((t) => t.id === id);
+/**
+ * A track being tried from the track builder (dev only): found before a built-in one with the
+ * same id, so a built-in track can be flown as it is being changed. null: none.
+ */
+let testTrack: RaceTrack | null = null;
+export function setTestTrack(track: RaceTrack | null) {
+  testTrack = track;
+}
+export const isTestTrack = (id: string) => testTrack?.id === id;
+
+export const findTrack = (id: string): RaceTrack | undefined =>
+  (testTrack?.id === id ? testTrack : undefined) ?? TRACKS.find((t) => t.id === id);
 
 /** The built-in tracks on a map, in list order. */
 export const tracksOn = (mapId: string): RaceTrack[] => TRACKS.filter((t) => t.map === mapId);

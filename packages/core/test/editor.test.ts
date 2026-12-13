@@ -6,9 +6,10 @@ import {
   GATE_DEFAULTS, History, addGate, addSlot, addStep, duplicateGate, headingToNext, moveStep, newTrack,
   nextIsBehind, removeGate, removeSlot, removeStep, reverseStep, setSettings, updateGate, updateSlot, wrapAngle,
 } from '../src/editor/edits.ts';
+import { RUN_UP, readTestTrackHash, testFromSlot, testFromStep, testTrackHash } from '../src/editor/testRun.ts';
 import { trackToJson } from '../src/editor/trackJson.ts';
 import { parseTrack } from '../src/race/track.ts';
-import { findTrack } from '../src/race/tracks.ts';
+import { findTrack, setTestTrack } from '../src/race/tracks.ts';
 
 const near = (a: number | undefined, b: number, eps = 1e-9) => assert.ok(a !== undefined && Math.abs(a - b) < eps, `${a} != ${b}`);
 
@@ -138,4 +139,36 @@ test('trackToJson writes the town track exactly as its file, and what it writes 
   assert.equal(back.gates[1].position[0], 0.123);
   assert.equal(back.sequence[2].reverse, true);
   assert.equal(back.gates[1].pitch, 0.2);
+});
+
+test('testFromStep: a flying run up to a gate, to the end and back through the start/finish', () => {
+  const town = findTrack('town-strip-loop')!;
+  const whole = testFromStep(town, 0, () => 0);
+  assert.equal(whole.layout, 'circuit');
+  assert.equal(whole.start, 'flying');
+  assert.equal(whole.sequence.length, town.sequence.length);
+  const sf = town.gates.find((g) => g.id === 'sf')!;
+  near(whole.slots[0].position[2], sf.position[2] - RUN_UP, 1e-6);
+  const run = testFromStep(town, 2, () => 0);
+  assert.deepEqual(run.sequence.map((s) => s.gate), [...town.sequence.slice(2).map((s) => s.gate), 'sf']);
+  assert.equal(run.layout, 'oneWay');
+  parseTrack(JSON.parse(JSON.stringify(run)));
+  const g2 = town.gates.find((g) => g.id === 'g2')!; // heading east: the run up is west of it
+  near(run.slots[0].position[0], g2.position[0] - RUN_UP, 1e-6);
+  near(run.slots[0].agl, g2.position[1] + g2.height / 2, 1e-6);
+  const bar = testFromStep(town, town.sequence.findIndex((s) => s.gate === 'g5'), () => 0);
+  assert.ok(bar.slots[0].agl! > town.gates.find((g) => g.id === 'g5')!.height, 'over a bar passed above');
+});
+
+test('testFromSlot puts the slot first; the test track goes through a URL hash and is found first', () => {
+  const t = addSlot(newTrack('test', 'town'), [3, 0, 0], 0).track;
+  assert.deepEqual(testFromSlot(t, 's2').slots.map((s) => s.id), ['s2', 's1']);
+  const town = findTrack('town-strip-loop')!;
+  const changed = { ...town, laps: 7 };
+  assert.deepEqual(parseTrack(readTestTrackHash(testTrackHash(changed))), changed);
+  assert.equal(readTestTrackHash('#other'), null);
+  setTestTrack(changed);
+  assert.equal(findTrack('town-strip-loop')!.laps, 7);
+  setTestTrack(null);
+  assert.equal(findTrack('town-strip-loop')!.laps, town.laps);
 });
