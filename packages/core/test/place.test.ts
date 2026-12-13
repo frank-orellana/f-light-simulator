@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MARSHFIELD, RUNWAY_HEADING, RUNWAY_LENGTH } from '../src/marshfield.ts';
 import {
-  fieldMapFromManifest, mergePlaceCatalog, placeDataFiles, selectCacheEvictions,
+  fieldMapFromManifest, filterPlaces, mergePlaceCatalog, placeDataFiles, selectCacheEvictions,
   type PlaceIndexEntry, type PlaceManifest,
 } from '../src/place.ts';
 
@@ -96,4 +96,18 @@ test('selectCacheEvictions evicts oldest unpinned places until within budget', (
     { slug: 'newest', bytes: 100, lastUsed: 4 },
   ], 300);
   assert.deepEqual(evict, ['oldest', 'middle']);
+});
+
+test('filterPlaces ranks exact ICAO/FAA code matches above name and description matches', () => {
+  const items = [
+    { id: 'marshfield', name: 'Marshfield, MA', code: 'KGHG', description: 'Municipal airport' },
+    { id: 'kowd', name: 'Norwood Memorial Airport', code: 'KOWD', description: 'Near Boston' },
+    { id: 'town', name: 'Town airfield', description: 'Two strips for practice' },
+  ];
+  assert.deepEqual(filterPlaces(items, '').map((x) => x.id), ['marshfield', 'kowd', 'town']);
+  assert.deepEqual(filterPlaces(items, 'owd').map((x) => x.id), ['kowd']);
+  assert.deepEqual(filterPlaces(items, 'KGHG').map((x) => x.id), ['marshfield']);
+  assert.deepEqual(filterPlaces(items, 'norwood').map((x) => x.id), ['kowd']);
+  assert.deepEqual(filterPlaces(items, 'practice').map((x) => x.id), ['town']);
+  assert.deepEqual(filterPlaces(items, 'zzzz'), []);
 });

@@ -223,3 +223,36 @@ export function selectCacheEvictions(
   }
   return evict;
 }
+
+export interface SearchablePlace {
+  id: string;
+  name: string;
+  code?: string;
+  description?: string;
+}
+
+/**
+ * Filters and ranks maps/airports by ICAO/FAA code, slug, name, or description.
+ * Empty query returns items unchanged.
+ */
+export function filterPlaces<T extends SearchablePlace>(items: readonly T[], rawQuery: string): T[] {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return [...items];
+  const scored: { item: T; score: number }[] = [];
+  for (const item of items) {
+    const code = (item.code ?? '').toLowerCase();
+    const id = item.id.toLowerCase();
+    const name = item.name.toLowerCase();
+    const desc = (item.description ?? '').toLowerCase();
+    const shortCode = code.length === 4 && code.startsWith('k') ? code.slice(1) : '';
+    let score = 0;
+    if (code === q || shortCode === q || id === q) score = 100;
+    else if (code.startsWith(q) || shortCode.startsWith(q) || id.startsWith(q)) score = 80;
+    else if (name.startsWith(q)) score = 70;
+    else if (name.includes(q)) score = 50;
+    else if (code.includes(q) || id.includes(q)) score = 40;
+    else if (desc.includes(q)) score = 20;
+    if (score > 0) scored.push({ item, score });
+  }
+  return scored.sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name)).map((s) => s.item);
+}

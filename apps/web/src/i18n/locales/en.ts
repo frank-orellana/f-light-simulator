@@ -256,6 +256,11 @@ export const en = {
   save: 'Save',
   waiting: 'Waiting for movement…',
   mapLabel: 'Airfield',
+  mapSearchPlaceholder: 'Search airfields by ICAO code or name…',
+  mapNoMatches: 'No airfields match your search.',
+  mapOriginBundled: 'Bundled',
+  mapOriginOnline: 'Online',
+  mapOriginDraft: 'Draft',
   imageryCredit: (source: string) => `Aerial imagery: ${source}`,
   terrainCredit: (source: string) => `Elevation: ${source}`,
   maps: {

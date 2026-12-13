@@ -254,6 +254,11 @@ export const es: Messages = {
   save: 'Guardar',
   waiting: 'Esperando movimiento…',
   mapLabel: 'Aeródromo',
+  mapSearchPlaceholder: 'Buscar aeródromos por código ICAO o nombre…',
+  mapNoMatches: 'Ningún aeródromo coincide con tu búsqueda.',
+  mapOriginBundled: 'Incluido',
+  mapOriginOnline: 'En línea',
+  mapOriginDraft: 'Borrador',
   imageryCredit: (source: string) => `Imágenes aéreas: ${source}`,
   terrainCredit: (source: string) => `Elevación: ${source}`,
   maps: {

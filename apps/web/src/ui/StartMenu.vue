@@ -10,6 +10,7 @@ import {
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { findLesson } from '@f-light/core/lessons';
 import { findMap, MAPS, type MapId } from '@f-light/core/maps';
+import { filterPlaces } from '@f-light/core/place';
 import { aircraftIn, backFrom, canFly, firstAircraft, startScreen, stepAircraft, type MenuScreen } from '@f-light/core/menu';
 import { isTutorialCompleted, trackCompletion, type Progress } from '@f-light/core/progress';
 import { DEFAULT_PASS_SCORE } from '@f-light/core/training';
@@ -53,6 +54,7 @@ const mode = ref<FlightMode>(props.initial.mode);
 const screen = ref<MenuScreen>(startScreen(!!props.firstVisit, props.closable, mode.value));
 const aircraft = ref(findAircraft(props.initial.aircraft) ?? firstAircraft('airplane')!);
 const map = ref<string>(props.initial.map ?? findMap(undefined).id);
+const mapQuery = ref('');
 const assist = ref<AssistLevel>(isAssistLevel(props.initial.assist) ? props.initial.assist : DEFAULT_ASSIST);
 const savedTutorial = findTutorial(props.initial.tutorial);
 const tutorial = ref<TutorialSpec>(
@@ -95,7 +97,31 @@ const allMaps = computed(() => {
     .map((p) => ({ id: p.slug, imageryCredit: undefined as string | undefined, terrainCredit: undefined as string | undefined }));
   return [...MAPS, ...extra];
 });
-const shownMaps = computed(() => (mode.value === 'training' ? lessonMaps.value : allMaps.value));
+const placeEntry = (id: string) => props.places?.find((p) => p.slug === id);
+const placeCode = (id: string) => {
+  const entry = placeEntry(id);
+  return entry?.id.startsWith('airport:') ? entry.id.slice('airport:'.length) : undefined;
+};
+const placeBadge = (id: string) => {
+  const entry = placeEntry(id);
+  if (!entry) return '';
+  if (!entry.shippable) return t.mapOriginDraft;
+  if (entry.origin === 'remote') {
+    const mb = (entry.bytes / 1e6).toFixed(1);
+    return `${t.mapOriginOnline} · ${mb} MB`;
+  }
+  return t.mapOriginBundled;
+};
+const shownMaps = computed(() => {
+  if (mode.value === 'training') return lessonMaps.value;
+  const searchable = allMaps.value.map((m) => ({
+    ...m,
+    name: place(m.id).name,
+    description: place(m.id).description,
+    code: placeCode(m.id),
+  }));
+  return filterPlaces(searchable, mapQuery.value);
+});
 const activeMap = computed(() => (mode.value === 'training' ? trainingMap.value : map.value));
 const title = computed(() => ({
   mode: t.title, select: t.flightTitle, training: t.trainingTitle, maps: t.chooseMap,
@@ -465,17 +491,31 @@ function swipeEnd(e: PointerEvent) {
       </div>
     </template>
 
-    <div v-else class="maps wide" role="group" :aria-label="t.mapLabel">
-      <button v-for="m in shownMaps" :key="m.id" :aria-pressed="m.id === activeMap" @click="pickMap(m.id)">
-        <svg viewBox="0 0 160 90" aria-hidden="true">
-          <rect width="160" height="90" :fill="SKY" />
-          <path :d="art(m.id).far" :fill="art(m.id).farColour" />
-          <path :d="art(m.id).near" :fill="art(m.id).nearColour" />
-          <path :d="art(m.id).feature" :fill="art(m.id).featureColour" />
-        </svg>
-        <span class="caption"><b>{{ place(m.id).name }}</b><span class="desc">{{ place(m.id).description }}</span></span>
-      </button>
-      <p class="credits"><template v-for="c in credits" :key="c">{{ c }}<br></template></p>
+    <div v-else class="maps-wrap wide">
+      <div v-if="mode !== 'training'" class="map-search">
+        <input
+          v-model="mapQuery"
+          type="search"
+          :placeholder="t.mapSearchPlaceholder"
+          :aria-label="t.mapSearchPlaceholder"
+        >
+      </div>
+      <div class="maps" role="group" :aria-label="t.mapLabel">
+        <button v-for="m in shownMaps" :key="m.id" :aria-pressed="m.id === activeMap" @click="pickMap(m.id)">
+          <svg viewBox="0 0 160 90" aria-hidden="true">
+            <rect width="160" height="90" :fill="SKY" />
+            <path :d="art(m.id).far" :fill="art(m.id).farColour" />
+            <path :d="art(m.id).near" :fill="art(m.id).nearColour" />
+            <path :d="art(m.id).feature" :fill="art(m.id).featureColour" />
+          </svg>
+          <span class="caption">
+            <b>{{ place(m.id).name }}<span v-if="placeBadge(m.id)" class="place-tag">{{ placeBadge(m.id) }}</span></b>
+            <span class="desc">{{ place(m.id).description }}</span>
+          </span>
+        </button>
+        <p v-if="!shownMaps.length" class="no-maps">{{ t.mapNoMatches }}</p>
+        <p class="credits"><template v-for="c in credits" :key="c">{{ c }}<br></template></p>
+      </div>
     </div>
   </div>
 </template>
@@ -615,6 +655,27 @@ h3.label { font-size: 17px; }
 .flight-note.lost { color: #ffb36b; }
 .back { border-color: #6fd0ff; color: #6fd0ff; white-space: nowrap; }
 
+.maps-wrap {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+}
+.map-search {
+  padding: 12px 16px 0;
+}
+.map-search input {
+  width: 100%; max-width: 420px; padding: 10px 14px; border-radius: 10px;
+  border: 1px solid #2c3d4e; background: #17222e; color: #eef3f7; font: inherit;
+  box-sizing: border-box;
+}
+.map-search input:focus {
+  outline: 2px solid #6fd0ff; border-color: #6fd0ff;
+}
+.place-tag {
+  margin-left: 8px; padding: 1px 6px; border-radius: 6px; vertical-align: 1px;
+  background: #6fd0ff26; color: #8ad8ff; font: 600 11px/1.4 Barlow, system-ui, sans-serif;
+}
+.no-maps {
+  grid-column: 1 / -1; margin: 12px 0; opacity: 0.7;
+}
 .maps {
   flex: 1; min-height: 0; overflow: auto; padding: 16px; align-content: start;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px;
