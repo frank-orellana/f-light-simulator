@@ -52,6 +52,8 @@ export const es: Messages = {
     background: 'Fondo',
     allElements: 'Todos los elementos',
     backgroundNote: 'Lo oscuro que es el recuadro detrás de cada elemento.',
+    size: 'Tamaño',
+    sizeNote: 'Haz un elemento más grande o más pequeño, por ejemplo la pantalla de la radio. Crece desde su esquina o borde.',
     units: 'Unidades',
     unitNames: { metric: 'Métrico (m, km/h)', imperial: 'Imperial (ft, mph)', knots: 'Aeronáutico (ft, nudos)' },
     heading: (degrees: string) => `RUMBO ${degrees}°`,

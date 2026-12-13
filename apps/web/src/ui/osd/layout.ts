@@ -24,9 +24,14 @@ export const DEFAULT_LAYOUTS: Record<Orientation, Record<PlacedOsdItem, OsdPlace
 export const placementOf = (osd: OsdSettings, orientation: Orientation, item: PlacedOsdItem) =>
   osd.layouts[orientation][item] ?? DEFAULT_LAYOUTS[orientation][item];
 
-/** CSS for a placement: the element's own anchor sits at the same fraction of the screen. */
-export const placementStyle = ({ x, y }: OsdPlacement) => ({
-  left: `${x * 100}%`, top: `${y * 100}%`, transform: `translate(${-x * 100}%, ${-y * 100}%)`,
+/**
+ * CSS for a placement: the element's own anchor sits at the same fraction of the screen.
+ * scale: drawn larger or smaller round that anchor, so it stays in its corner or edge.
+ */
+export const placementStyle = ({ x, y }: OsdPlacement, scale = 1) => ({
+  left: `${x * 100}%`, top: `${y * 100}%`,
+  transform: `translate(${-x * 100}%, ${-y * 100}%)${scale === 1 ? '' : ` scale(${scale})`}`,
+  transformOrigin: `${x * 100}% ${y * 100}%`,
 });
 
 /** The window's shape, not the device's: a narrow desktop window counts as portrait. */

@@ -50,6 +50,8 @@ export const en = {
     background: 'Background',
     allElements: 'All elements',
     backgroundNote: 'How dark the box behind each element is.',
+    size: 'Size',
+    sizeNote: 'Make an element larger or smaller, for example the radio screen. It grows from its corner or edge.',
     units: 'Units',
     unitNames: { metric: 'Metric (m, km/h)', imperial: 'Imperial (ft, mph)', knots: 'Aviation (ft, knots)' },
     heading: (degrees: string) => `HDG ${degrees}°`,

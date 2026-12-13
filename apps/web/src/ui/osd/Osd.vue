@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch, type Component } from 'vue';
 import {
-  PLACED_OSD_ITEMS, osdOpacity, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings, type PlacedOsdItem,
+  PLACED_OSD_ITEMS, osdOpacity, osdScale, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings, type PlacedOsdItem,
 } from '@f-light/core/settings';
 import { t } from '../../i18n';
 import { status } from '../live';
@@ -105,7 +105,7 @@ function drop() {
     <template v-for="item in PLACED_OSD_ITEMS" :key="item">
       <div
         v-if="shown(item)" class="item" :class="item"
-        :style="{ ...placementStyle(placement(item)), '--osd-bg': `rgba(0, 0, 0, ${osdOpacity(osd, item)})` }"
+        :style="{ ...placementStyle(placement(item), osdScale(osd, item)), '--osd-bg': `rgba(0, 0, 0, ${osdOpacity(osd, item)})` }"
         @pointerdown="pick(item, $event)" @pointermove="drag" @pointerup="drop" @pointercancel="drop"
       >
         <component :is="ELEMENTS[item]" :osd="osd" />
