@@ -44,7 +44,7 @@ const { assigning, candidate, countdown, start, done, cancel: stop } = useAuxAss
 function cancel() { extra.value = null; stop(); }
 
 const GROUPS = [
-  { key: 'switches', names: ['flightMode', 'arm', 'flaps', 'gear'] },
+  { key: 'switches', names: ['flightMode', 'arm', 'turtle', 'flaps', 'gear'] },
   { key: 'helicopter', names: ['collective', 'throttleHold', 'governor'] },
   { key: 'simulator', names: ['reset', 'view', 'fastForward'] },
 ] as const satisfies { key: string; names: AuxName[] }[];
