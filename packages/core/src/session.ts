@@ -4,7 +4,7 @@
 import type { FlightModel, SpawnOptions } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import { length, rotate, type Vec3 } from './math.ts';
-import { flyingArea, insideField, waterAt, type FieldMap, type MapAnchor, type Tree } from './map.ts';
+import { flyingArea, insideField, waterAt, type FieldMap, type MapAnchor, type Structure, type Tree } from './map.ts';
 import { Simulation } from './simulation.ts';
 import { fieldWorld } from './world.ts';
 import { assistFromSwitch, DEFAULT_ASSIST, type AssistLevel } from './assist.ts';
@@ -115,15 +115,28 @@ export class FlightSession {
     this.resetTo([x, 0, z], heading, airborne ? { agl, speed: length(velocity) } : undefined);
   }
 
+  private trees: readonly Tree[] | undefined;
+  private solids: readonly Structure[] = [];
+
   /** The trees that are solid on this map (see fieldWorld); the aircraft stays where it is. */
   setTrees(trees: readonly Tree[]) {
-    this.sim.world = fieldWorld(this.map, trees);
+    this.trees = trees;
+    this.sim.world = fieldWorld(this.map, trees, this.solids);
+  }
+
+  /** More boxes to hit on this map, such as a race's gates (see fieldWorld); none: []. */
+  setSolids(solids: readonly Structure[]) {
+    if (!solids.length && !this.solids.length) return;
+    this.solids = solids;
+    this.sim.world = fieldWorld(this.map, this.trees, solids);
   }
 
   /** Another map: its ground under every aircraft, and back to its start. */
   setMap(map: FieldMap) {
     this.map = map;
     this.startAt = undefined;
+    this.trees = undefined;
+    this.solids = [];
     this.sim.world = fieldWorld(map);
     this.reset();
   }

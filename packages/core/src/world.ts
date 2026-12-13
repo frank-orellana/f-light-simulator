@@ -186,12 +186,15 @@ export function treeGrid(trees: readonly Tree[], ground: (x: number, z: number) 
 /**
  * A field map's terrain, structures and trees, in still air. trees: the ones that are solid,
  * by default the map's list (the renderer's file trees are given by the app once loaded).
+ * solids: more boxes to hit, not drawn by the map and never stood on by heightAt (a race's
+ * gates: under a gate's top beam is not a roof).
  */
-export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees): World {
+export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, solids: readonly Structure[] = []): World {
   const height = (x: number, z: number) => heightAt(map, x, z);
   const e = 0.5; // metres either side, for the slope
   const inside = touch();
   const near = structureGrid(map.structures);
+  const nearSolid = structureGrid(solids, 16);
   const inTree = treeGrid(trees, height);
   return {
     heightAt: (x, z) => {
@@ -211,6 +214,15 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees): W
           out.depth = inside.depth;
           setVec(out.normal, inside.normal[0], inside.normal[1], inside.normal[2]);
           out.surface = inside.surface;
+        }
+      }
+      if (solids.length) {
+        for (const s of nearSolid(p[0], p[2])) {
+          if (insideStructure(s, p, inside) && inside.depth < out.depth) {
+            out.depth = inside.depth;
+            setVec(out.normal, inside.normal[0], inside.normal[1], inside.normal[2]);
+            out.surface = inside.surface;
+          }
         }
       }
       if (out.depth !== Infinity) return out;

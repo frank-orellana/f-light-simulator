@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gateAxes, gateCrossing, gateMiddle, gateOpening, type Gate } from '../src/gates.ts';
+import { gateAxes, gateBeam, gateCrossing, gateMiddle, gateOpening, gateSolids, type Gate } from '../src/gates.ts';
+import { TOWN_AIRFIELD } from '../src/town.ts';
+import { fieldWorld, touch } from '../src/world.ts';
 import type { Vec3 } from '../src/math.ts';
 
 const near = (a: number, b: number, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
@@ -102,4 +104,38 @@ test('gateMiddle and gateOpening', () => {
   assert.equal(gateOpening({ ...square, kind: 'pole' }), undefined);
   assert.equal(gateOpening({ ...square, kind: 'bar', height: 0.8 }), undefined);
   assert.equal(gateOpening({ ...square, kind: 'bar', height: 0.8, side: 'below' }), 0.8);
+});
+
+test('gateSolids: a square frame is a top beam and two posts, as drawn; floating ones add a bottom and legs', () => {
+  const square: Gate = { kind: 'square', position: [10, 0, 50], heading: Math.PI / 2, width: 3, height: 2 };
+  const beam = gateBeam(square);
+  const [top, left, right] = gateSolids(square);
+  assert.equal(gateSolids(square).length, 3);
+  assert.equal(top.bottom, 2);
+  assert.ok(Math.abs(top.top - (2 + beam)) < 1e-9);
+  assert.equal(top.width, 3 + 2 * beam);
+  assert.equal(top.heading, Math.PI / 2);
+  // Facing east, its right (u) points south (-z): the posts stand either side along z.
+  assert.ok(Math.abs(left.x - 10) < 1e-9 && Math.abs(Math.abs(left.z - 50) - (1.5 + beam / 2)) < 1e-9);
+  assert.ok(Math.abs(left.z - 50 + (right.z - 50)) < 1e-9);
+  assert.equal(gateSolids({ ...square, position: [10, 4, 50] }, 0).length, 6);
+  assert.deepEqual(gateSolids({ ...square, pitch: 0.5 }), [], 'tilted gates are never solid');
+  assert.deepEqual(gateSolids({ ...square, kind: 'checkpoint' }), []);
+  assert.equal(gateSolids({ kind: 'pole', position: [0, 0, 0], heading: 0, width: 0, height: 8 }).length, 1);
+  assert.equal(gateSolids({ kind: 'bar', position: [0, 0, 0], heading: 0, width: 6, height: 1.5 }).length, 3);
+});
+
+test('solid gates are hit in fieldWorld but never stood on: under the top beam is not a roof', () => {
+  const gate: Gate = { kind: 'square', position: [0, 0, 300], heading: 0, width: 3, height: 2.5 };
+  const world = fieldWorld({ ...TOWN_AIRFIELD, structures: [] }, [], gateSolids(gate));
+  const ground = world.heightAt(0, 300);
+  assert.ok(ground < 1, 'no roof at the beam');
+  const out = touch();
+  world.touchAt([0, 2.6, 300], out); // inside the top beam
+  assert.ok(out.depth > 0);
+  world.touchAt([0, 1.2, 300], out); // through the opening
+  assert.ok(out.depth < 0);
+  world.touchAt([1.6, 1.2, 300], out); // in the right post
+  assert.ok(out.depth > 0);
+  assert.ok(Math.abs(out.normal[1]) < 1e-9, 'pushed out sideways or along the facing');
 });

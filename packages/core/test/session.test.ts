@@ -10,6 +10,7 @@ import { NEUTRAL } from '../src/input.ts';
 import { anchorToWorld, mapAnchor } from '../src/map.ts';
 import { fromAxisAngle, type Vec3 } from '../src/math.ts';
 import { Quadcopter } from '../src/quadcopter.ts';
+import { touch } from '../src/world.ts';
 import { TOWN_AIRFIELD as map } from '../src/town.ts';
 import { CRASH_RESET, FlightSession, OUT_OF_SIGHT_RESET, OUTSIDE_RESET } from '../src/session.ts';
 
@@ -58,6 +59,23 @@ test('a race sets where a crash respawns and how soon', () => {
   run(session, 0.2);
   assert.equal(model.state.crashed, false);
   assert.deepEqual([model.state.position[0], model.state.position[2]], [20, 30]);
+});
+
+test('setSolids adds boxes to hit (a race\'s gates) and keeps them over setTrees until a new map', () => {
+  const session = new FlightSession(map, new Parked());
+  const box = { kind: 'building', surface: 'concrete', x: 0, z: 200, width: 1, length: 1, bottom: 5, top: 6 } as const;
+  const out = touch();
+  const hit = () => session.sim.world.touchAt([0, 5.5, 200], out).depth > 0;
+  assert.equal(hit(), false);
+  session.setSolids([box]);
+  assert.equal(hit(), true);
+  session.setTrees([]);
+  assert.equal(hit(), true);
+  session.setSolids([]);
+  assert.equal(hit(), false);
+  session.setSolids([box]);
+  session.setMap(map);
+  assert.equal(hit(), false);
 });
 
 test('outside the perimeter: flying back cancels, staying out resets', () => {

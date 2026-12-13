@@ -1,6 +1,7 @@
 // Gates to fly through, past or over, shared by training lessons and races (docs/RACING.md,
 // "Gates"). A gate is a frame (where it stands, which way it faces) and a pass region in its
 // own plane; one crossing test serves every kind.
+import type { Structure } from './map.ts';
 import type { Vec3 } from './math.ts';
 
 export type GateKind = 'square' | 'arch' | 'ring' | 'pole' | 'bar' | 'checkpoint' | 'startFinish';
@@ -169,4 +170,66 @@ export function gateOpening(gate: Gate): number | undefined {
     case 'bar': return gate.side === 'below' ? gate.height : undefined;
     default: return Math.min(gate.width, gate.height);
   }
+}
+
+/** The thickness of a gate's frame, posts and bars, m: shared by the look and the solids. */
+export function gateBeam(gate: Pick<Gate, 'width' | 'height'>): number {
+  return Math.min(0.3, Math.max(0.06, 0.06 * Math.max(gate.width, gate.height)));
+}
+/** A pole's thickness, m. */
+export const POLE_THICKNESS = 0.16;
+/**
+ * Solid boxes are at least this deep along the gate's facing, m: at the physics step a fast
+ * aircraft moves about 0.2 m, and a thinner box could be stepped over.
+ */
+export const SOLID_DEPTH = 0.3;
+/** A gate this far above the ground stands on legs. */
+export const FLOATING = 0.2;
+
+/**
+ * What of the gate is solid, as boxes in world axes, the same size as it is drawn: a frame's
+ * beams and posts (and legs under a floating one), a pole, a bar and its posts. Only level
+ * gates (boxes turn about the vertical only); rings and checkpoints are never solid.
+ * ground: the height of the ground under it, for the legs.
+ */
+export function gateSolids(gate: Gate, ground = gate.position[1]): Structure[] {
+  if (Math.abs(gate.pitch ?? 0) > 1e-3 || Math.abs(gate.roll ?? 0) > 1e-3) return [];
+  const { width: w, height: h, heading } = gate;
+  const [x, y, z] = gate.position;
+  const beam = gateBeam(gate);
+  const lift = y - ground;
+  const floating = lift > FLOATING;
+  const ch = Math.cos(heading), sh = Math.sin(heading);
+  const out: Structure[] = [];
+  // A box across u (its middle), from v0 to v1 up, thick across and `depth` along the facing.
+  const add = (u: number, across: number, v0: number, v1: number, depth = Math.max(beam, SOLID_DEPTH)) => {
+    out.push({
+      kind: 'building', surface: 'concrete', heading,
+      x: x + ch * u, z: z - sh * u, width: across, length: depth, bottom: y + v0, top: y + v1,
+    });
+  };
+  const posts = (u: number) => [-u, u];
+  switch (gate.kind) {
+    case 'pole':
+      add(0, POLE_THICKNESS, -1, h, Math.max(POLE_THICKNESS, SOLID_DEPTH));
+      break;
+    case 'bar':
+      for (const u of posts(w / 2)) add(u, beam, -1, h);
+      add(0, w + beam, h - beam / 2, h + beam / 2);
+      break;
+    case 'arch':
+      for (const u of posts(w / 2 + beam / 2)) add(u, beam, -1, h);
+      break;
+    case 'square': case 'startFinish':
+      add(0, w + 2 * beam, h, h + beam);
+      for (const u of posts(w / 2 + beam / 2)) add(u, beam, floating ? -beam : -1, h);
+      if (floating) {
+        add(0, w + 2 * beam, -beam, 0);
+        for (const u of posts(w / 2 + beam / 2)) add(u, beam * 0.6, -lift - 1, -beam);
+      }
+      break;
+    default: // ring, checkpoint
+      break;
+  }
+  return out;
 }
