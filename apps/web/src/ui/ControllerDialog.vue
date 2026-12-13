@@ -7,7 +7,7 @@ import {
   type AuxName, type Binding, type ControlName, type Mapping, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
 import { CONTROLLER_TYPES, readControllerFile, withDeadZones, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
-import { downloadController } from './controllerFile';
+import { downloadController, madeOnHere } from './controllerFile';
 import { t } from '../i18n';
 import { raw } from './live';
 import { defaultControllerName } from './controllerName';
@@ -154,6 +154,7 @@ function draft(): ControllerProfile {
     mapping: Object.keys(m).length ? copyMapping(m) : undefined,
     mode: calibratedMode.value,
     none: none.value.length ? [...none.value] : undefined,
+    madeOn: madeOnHere(props.index),
   };
 }
 function save() {

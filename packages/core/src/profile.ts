@@ -29,6 +29,21 @@ export interface ControllerProfile {
   /** Stick controls this controller does not have ("My controller has no …"): keys or touch
    *  cover them, and the setup stops counting them as not set. */
   none?: ControlName[];
+  /** Where the setup was last saved; exported with it (see MadeOn). */
+  madeOn?: MadeOn;
+}
+
+/**
+ * Where a setup was made, so a later guess can match a setup to its controller
+ * (docs/CONTROLLERS.md, Gaps 8). The browser does not say how a controller is connected,
+ * but what it reports (id, mapping, axis and button counts) differs between USB and
+ * Bluetooth, so that is kept as reported.
+ */
+export interface MadeOn {
+  /** Coarse browser and OS, e.g. "Edge 143 Windows"; never the full user agent. */
+  system: string;
+  /** The controller as the browser reported it. */
+  pad?: { id: string; mapping: string; axes: number; buttons: number };
 }
 
 /** Everything that should follow a player between devices. */
@@ -179,6 +194,21 @@ const isBinding = (b: unknown): b is Binding => {
     && (v.each === undefined || isIndexList(v.each, 256)) && (v.positions === undefined || isIndexList(v.positions, 8));
 };
 
+const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim() !== '' && v.length <= max;
+const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 256;
+/** A saved or imported madeOn, checked and cut to what we write; undefined if unusable. */
+function readMadeOn(v: unknown): MadeOn | undefined {
+  const m = v as { system?: unknown; pad?: { id?: unknown; mapping?: unknown; axes?: unknown; buttons?: unknown } } | null;
+  if (!m || typeof m !== 'object' || !isText(m.system, 60)) return undefined;
+  const out: MadeOn = { system: m.system.trim() };
+  const p = m.pad;
+  if (p && typeof p === 'object' && isText(p.id, 200) && typeof p.mapping === 'string' && p.mapping.length <= 20
+    && isCount(p.axes) && isCount(p.buttons)) {
+    out.pad = { id: p.id, mapping: p.mapping, axes: p.axes, buttons: p.buttons };
+  }
+  return out;
+}
+
 /** A controller from JSON, checked; undefined unless it is a whole, valid controller. */
 export function controllerFromText(text: string): ControllerProfile | undefined {
   let v: (Partial<ControllerProfile> & { mapping?: Record<string, unknown> }) | null;
@@ -188,6 +218,8 @@ export function controllerFromText(text: string): ControllerProfile | undefined 
   if (typeof v.name === 'string' && v.name.trim()) out.name = v.name.trim().slice(0, 40);
   if (typeof v.product === 'string' && v.product.trim()) out.product = v.product.trim().slice(0, 100);
   if (isStickMode(v.mode)) out.mode = v.mode;
+  const madeOn = readMadeOn(v.madeOn);
+  if (madeOn) out.madeOn = madeOn;
   if (Array.isArray(v.none)) {
     const none = CONTROL_NAMES.filter((n) => (v!.none as unknown[]).includes(n));
     if (none.length) out.none = none;

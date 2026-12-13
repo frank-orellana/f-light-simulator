@@ -66,9 +66,6 @@ Controller and crash notes from testing a RadioMaster Pocket on Windows 11, Edge
       for buttons and axes), from a list of known layouts (CONTROLLERS.md, Gaps 7).
 - [ ] Highlight briefly the action being used: when an input moves, flash the control it drives
       in the controller setup.
-- [ ] Controller setup exports: record where the setup was made (OS, browser and connection,
-      e.g. Windows 11, Edge, USB) so later guesses can match a setup to its controller
-      (CONTROLLERS.md, Gaps 8).
 
 ## Decide early
 Cheap to allow for now, expensive to retrofit. Check these before building nearby code.

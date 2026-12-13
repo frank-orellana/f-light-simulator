@@ -127,6 +127,13 @@ test('a saved controller survives export and import; broken files are refused', 
   assert.deepEqual(readControllerFile(JSON.stringify(c), 'old.json'), { controller: c }); // before files had a format
   assert.equal(readControllerFile(JSON.stringify({ ...c, format: 'something-else' }), 'x.json'), undefined);
   assert.equal(readControllerFile('<vdf>', 'x.vdf'), undefined);
+  // Where the setup was made goes with it, checked; a broken record is dropped, not the setup.
+  const pad = { id: 'Radiomaster Pocket Joystick (Vendor: 1209 Product: 4f54)', mapping: '', axes: 8, buttons: 24 };
+  const made = { ...c, madeOn: { system: 'Edge 143 Windows', pad } };
+  assert.deepEqual(readControllerFile(controllerToFile('1209:4f54', made), 'p.controller.json')?.controller, made);
+  const noPad = { ...c, madeOn: { system: 'Edge 143 Windows', pad: { ...pad, axes: -1 } } };
+  assert.deepEqual(readControllerFile(controllerToFile('1209:4f54', noPad), 'p.controller.json')?.controller.madeOn, { system: 'Edge 143 Windows' });
+  assert.deepEqual(controllerFromText(JSON.stringify({ ...c, madeOn: { system: 42 } })), c);
   assert.deepEqual(controllerFromText('{"type":"gamepad"}'), { type: 'gamepad' }); // not calibrated yet
   assert.equal(controllerFromText('not json'), undefined);
   // Controls the controller lacks: kept once each, in order; anything else dropped.
