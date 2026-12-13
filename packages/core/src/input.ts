@@ -81,6 +81,7 @@ export const AUX_CONTROLS = {
   fastForward: { kind: 'switch', positions: 2, press: true }, // the game: the next speed (1×, 2×, 4×) on each move to 1
   throttleHold: { kind: 'switch', positions: 2 }, // helicopter: 1 = engine to idle, motor off (autorotation)
   governor: { kind: 'switch', positions: 2 }, // helicopter: 0 = governor off; unbound, the assist level decides
+  turtle: { kind: 'switch', positions: 2 }, // drones: 1 = turtle mode, flipped over by the sticks; unbound, easy and trainer flip on their own
 } as const satisfies Record<string, { kind: 'lever' } | { kind: 'switch'; positions: number; press?: true }>;
 export type AuxName = keyof typeof AUX_CONTROLS;
 export const AUX_NAMES = Object.keys(AUX_CONTROLS) as AuxName[];
