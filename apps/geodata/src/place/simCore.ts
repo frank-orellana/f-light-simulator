@@ -10,4 +10,7 @@ export { decodeTerrain, encodeTerrain, type TerrainChunk } from '../../../../pac
 export {
   TILE_K, tileBounds, tileName, tileRect, tilesAround, WORLD_TILES, type TileKey,
 } from '../../../../packages/core/src/worldTiles.ts';
+export {
+  encodeWorldTrees, WORLD_TREE_ZOOM, worldTreeTilesAround, type WorldTree,
+} from '../../../../packages/core/src/worldTrees.ts';
 export type { BuildingRow } from '../../../../packages/core/src/buildings.ts';

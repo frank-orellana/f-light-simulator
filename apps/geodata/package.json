@@ -15,7 +15,8 @@
     "places": "node src/places.ts",
     "build-place": "node src/buildPlace.ts",
     "world-terrain": "node src/worldTerrain.ts",
-    "world-imagery": "node src/worldImagery.ts"
+    "world-imagery": "node src/worldImagery.ts",
+    "world-trees": "node src/worldTrees.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
