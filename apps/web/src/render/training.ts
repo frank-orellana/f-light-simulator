@@ -5,8 +5,6 @@
 // GlowLayer (fixed texture size, disabled outside training) scaled by graphics quality.
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Constants } from '@babylonjs/core/Engines/constants';
-import { GlowLayer } from '@babylonjs/core/Layers/glowLayer';
-import { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
@@ -21,7 +19,7 @@ import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { Vec3 } from '@f-light/core/math';
 import type { SceneryDetail } from '@f-light/core/settings';
 import type { PartCallout, TrainingMarker } from '@f-light/core/training';
-import { inFront } from './field';
+import { createNeon } from './neon';
 
 const GATE_POOL = 12;
 const ZONE_POOL = 4;
@@ -37,10 +35,6 @@ interface QualitySpec {
   guideTess: number;
   orbSegs: number;
   orbHaloTess: number;
-  /** GlowLayer fixed RTT size (0 disables GlowLayer on low for budget phones). */
-  glowSize: number;
-  glowBlur: number;
-  glowIntensity: number;
 }
 
 const QUALITY: Record<SceneryDetail, QualitySpec> = {
@@ -48,19 +42,16 @@ const QUALITY: Record<SceneryDetail, QualitySpec> = {
     gateTess: 32, zoneTess: 28,
     guidePoints: 18, guideTess: 8,
     orbSegs: 18, orbHaloTess: 32,
-    glowSize: 0, glowBlur: 0, glowIntensity: 0,
   },
   medium: {
     gateTess: 52, zoneTess: 44,
     guidePoints: 32, guideTess: 12,
     orbSegs: 28, orbHaloTess: 48,
-    glowSize: 256, glowBlur: 20, glowIntensity: 0.65,
   },
   high: {
     gateTess: 72, zoneTess: 64,
     guidePoints: 48, guideTess: 16,
     orbSegs: 36, orbHaloTess: 64,
-    glowSize: 512, glowBlur: 36, glowIntensity: 0.78,
   },
 };
 
@@ -130,73 +121,13 @@ export function createTrainingVisuals(
 
   // Real optical light bloom restricted strictly to whitelisted neon training meshes on the main camera.
   // Never runs on the radio PiP camera and disables itself completely when no training markers are shown.
-  const glowLayer = q.glowSize > 0
-    ? new GlowLayer('trainingNeon', scene, {
-        camera,
-        mainTextureFixedSize: q.glowSize,
-        blurKernelSize: q.glowBlur,
-        excludeByDefault: true,
-      })
-    : null;
-  if (glowLayer) {
-    glowLayer.intensity = q.glowIntensity;
-    glowLayer.isEnabled = false;
-  }
-  const addGlow = (mesh: Mesh) => {
-    glowLayer?.addIncludedOnlyMesh(mesh);
-    return mesh;
-  };
-
+  const kit = createNeon(scene, 'trainingNeon', camera, quality);
+  const glowLayer = kit.glow;
+  const addGlow = kit.addGlow;
   /** Unlit translucent/solid helper material for ground fills and callouts. */
-  const flat = (name: string, r: number, g: number, b: number, alpha = 1, depthBias = false) => {
-    const m = new StandardMaterial(name, scene);
-    m.disableLighting = true;
-    m.diffuseColor = Color3.Black();
-    m.specularColor = Color3.Black();
-    m.emissiveColor = new Color3(r, g, b);
-    if (alpha < 1) {
-      m.alpha = alpha;
-      m.backFaceCulling = false;
-    }
-    if (depthBias) inFront(m);
-    m.freeze();
-    return m;
-  };
-
-  // Unified neon luminance: toned down when GlowLayer is active so EVERY element (gates, arches,
-  // guide tubes, strip boxes, zone borders, hover rings, and orbs) shares the exact same crisp
-  // coloured neon glow without blowing out to white; full brightness on `low` without GlowLayer.
-  const neonLevel = glowLayer ? 0.62 : 1.0;
-
-  /**
-   * Real neon glass tube material: tinted luminous core facing the camera blending into a
-   * saturated neon colour at grazing edges via native FresnelParameters, paired with GlowLayer.
-   */
-  const neon = (
-    name: string,
-    rim: [number, number, number],
-    core: [number, number, number],
-    alpha = 1,
-  ) => {
-    const m = new StandardMaterial(name, scene);
-    m.disableLighting = true;
-    m.diffuseColor = Color3.Black();
-    m.specularColor = Color3.Black();
-    m.emissiveColor = new Color3(neonLevel, neonLevel, neonLevel);
-    const fp = new FresnelParameters();
-    fp.isEnabled = true;
-    fp.bias = 0.08;
-    fp.power = 1.65;
-    fp.leftColor = new Color3(...rim);
-    fp.rightColor = new Color3(...core);
-    m.emissiveFresnelParameters = fp;
-    if (alpha < 1) {
-      m.alpha = alpha;
-      m.backFaceCulling = false;
-    }
-    m.freeze();
-    return m;
-  };
+  const flat = kit.flat;
+  /** Real neon glass tube material (render/neon.ts), shared by every glowing training element. */
+  const neon = kit.neon;
 
   // Fallback soft billboard aura for orbs only on `low` quality (when GlowLayer is disabled).
   let hazeTex: DynamicTexture | null = null;
@@ -257,10 +188,9 @@ export function createTrainingVisuals(
   partGlowMat.specularColor = Color3.Black();
   partGlowMat.emissiveColor = new Color3(0.75, 0.38, 0.06);
 
+  // The kit disposes its own neon and flat materials; these are the rest.
   const materials: Material[] = [
-    neonActive, neonNext, neonPassed, neonWarn, neonGuideActive, neonGuidePassed,
-    activeMat, zoneActiveMat, zoneNextMat, zonePassedMat,
-    volumeActiveMat, volumeNextMat, volumePassedMat, pathMat, partGlowMat,
+    partGlowMat,
     ...(orbAuraActive ? [orbAuraActive] : []),
     ...(orbAuraPassed ? [orbAuraPassed] : []),
   ];
@@ -659,7 +589,7 @@ export function createTrainingVisuals(
     for (; oi < ORB_POOL; oi++) orbs[oi].node.setEnabled(false);
 
     if (glowLayer) {
-      glowLayer.isEnabled = gi + zi + vi + pi + gui + oi > 0;
+      kit.setGlowing(gi + zi + vi + pi + gui + oi > 0);
     }
   }
 
@@ -668,7 +598,7 @@ export function createTrainingVisuals(
     clearHighlight,
     dispose() {
       clearHighlight();
-      glowLayer?.dispose();
+      kit.dispose();
       root.dispose(false, false);
       for (const m of materials) m.dispose();
       hazeTex?.dispose();
