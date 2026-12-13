@@ -212,6 +212,10 @@ The plan is TREES.md; steps in its order.
       Plan: solid gates, personal bests and ghosts; the track
       builder (`apps/builder`, a subproject like geodata); then the map editor, indoor maps
       and multiplayer races below.
+- [ ] Tips for first-time racers (race menu, loading screen or the results): tilt the drone
+      camera up in the settings to fly faster (lower it to fly slower), acro is faster than
+      angle or horizon, look at the next gate and not the aircraft, take wide turns into
+      poles. Show one at a time; no string in code (all locales).
 - [ ] Mission mode: rescues, deliveries, pursuit, air shows (via `Simulation.on` events).
 - [ ] Radio screen follow-ups: analog video look (noise, breakup with distance), an
       EdgeTX-style telemetry screen for planes, a tilted 3D radio held in front of the Ground
