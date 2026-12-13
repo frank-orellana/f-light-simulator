@@ -29,7 +29,8 @@ export interface RaceProgress {
 }
 
 export interface RaceVisuals {
-  setTrack(track: RaceTrack | null): void;
+  /** start: the slot the pilot starts from, where the guide to the first gate begins. */
+  setTrack(track: RaceTrack | null, start?: number): void;
   setProgress(progress: RaceProgress): void;
   update(dt: number): void;
   dispose(): void;
@@ -335,7 +336,7 @@ export function createRaceVisuals(
   }
 
   return {
-    setTrack(next) {
+    setTrack(next, start = 0) {
       clear();
       track = next;
       progress = { next: -1, after: -1, missed: false };
@@ -364,7 +365,7 @@ export function createRaceVisuals(
           from = middleOf(prev);
           fromDir = dirOf(prev);
         } else {
-          const slot = next.slots[0];
+          const slot = next.slots[start] ?? next.slots[0];
           from = [slot.position[0], groundAt(slot.position[0], slot.position[2]) + 1, slot.position[2]];
           fromDir = [Math.sin(slot.heading), 0, Math.cos(slot.heading)];
         }

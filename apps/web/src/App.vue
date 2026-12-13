@@ -391,6 +391,9 @@ function stopRace() {
   renderer?.setRace(null);
 }
 
+/** The pilot's start slot, by its place in the track's list: the guide starts there. */
+const raceStartSlot = (runner: RaceRunner) => runner.track.slots.indexOf(runner.slotOf(RACER));
+
 /** Puts the aircraft on its slot, with the race's clock where it is. */
 function toGrid(runner: RaceRunner) {
   const slot = runner.slotOf(RACER);
@@ -438,7 +441,7 @@ function startRace(choice: FlightChoice): boolean {
     const airplane = findAircraft(flown.value ?? '')?.category === 'airplane';
     return runner.respawnPose(RACER, groundAt, airplane ? AIRPLANE_RESPAWN_SPEED : undefined);
   };
-  renderer?.setRace(track);
+  renderer?.setRace(track, raceStartSlot(runner));
   raceSolids();
   runner.start(session.sim.time);
   toGrid(runner);
@@ -1031,7 +1034,7 @@ function startRendering() {
     if (previewFreeCamera.value) renderer.setFreeCamera(true, [0, 0, 0]);
   }
   if (trainingSnapshot.value) renderer.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
-  if (raceRunner) renderer.setRace(raceRunner.track);
+  if (raceRunner) renderer.setRace(raceRunner.track, raceStartSlot(raceRunner));
   renderer.setDrawing(!startMenuUp.value);
 }
 watch(startMenuUp, (up) => renderer?.setDrawing(!up));
