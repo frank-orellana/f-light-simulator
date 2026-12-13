@@ -54,10 +54,6 @@ Controller and crash notes from testing a RadioMaster Pocket on Windows 11, Edge
 - [ ] Whoop crashes are too strict: real whoops are very resilient, so the Whoop 75 should
       survive harder bumps and landings than it does (it shares the Racer 5's 6–7 m/s crash
       speeds; see Racer 5 follow-ups).
-- [ ] Raw channels: green only means the input reads something other than 0
-      (`ui/RawChannels.vue`), not that it is assigned, so a button at rest that is assigned (SE,
-      Button 1) stays grey. Mark the assigned inputs and show what each drives, without much
-      clutter.
 - [ ] RadioMaster Pocket over USB-C in Edge: the SA and SB switches are read as axes, and the SI
       dial as Button 2. Maybe a browser quirk (a guess); if so, the known-controller names below
       can fix it. Over Bluetooth, SB showed nothing in the raw channels (Bluetooth HID may carry

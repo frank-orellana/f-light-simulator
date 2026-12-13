@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auxOf, bindingInputs, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
+  auxOf, bindingInputs, controlsByChannel, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
   toStick, type Binding, type ControlName, type Controls, type SwitchSteps,
 } from '../src/input.ts';
 import { controllerFromText, mappingInMode, migrateProfile, withDeadZones } from '../src/profile.ts';
@@ -351,4 +351,20 @@ test('InputArbiter: last-moved wins per axis for levers, centred sticks, switche
   assert.deepEqual({ roll: out.roll, pitch: out.pitch, yaw: out.yaw, throttle: out.throttle }, {
     roll: 0.5, pitch: -0.2, yaw: -0.6, throttle: 0.7,
   });
+});
+
+test('controlsByChannel lists what each raw channel drives', () => {
+  const b = (channel: number, extra: Partial<Binding> = {}): Binding => ({ channel, rest: 0, min: -1, max: 1, sign: 1, ...extra });
+  const byChannel = controlsByChannel({
+    throttle: b(2), roll: b(0),
+    yaw: b(8, { opposite: b(9) }), // two buttons, one each way
+    flightMode: b(10, { each: [10, 11, 12] }), // one button per position
+    flaps: b(4), turtle: b(4), // one switch for two aircraft
+  });
+  assert.deepEqual([...byChannel.keys()].sort((x, y) => x - y), [0, 2, 4, 8, 9, 10, 11, 12]);
+  assert.deepEqual(byChannel.get(4), ['flaps', 'turtle']);
+  assert.deepEqual(byChannel.get(9), ['yaw']);
+  assert.deepEqual(byChannel.get(12), ['flightMode']);
+  assert.equal(byChannel.get(1), undefined);
+  assert.equal(controlsByChannel({}).size, 0);
 });

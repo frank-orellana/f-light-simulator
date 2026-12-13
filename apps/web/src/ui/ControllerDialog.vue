@@ -271,7 +271,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
               </div>
             </template>
 
-            <RawChannels v-else :axes="axes" />
+            <RawChannels v-else :axes="axes" :mapping="mapping" />
           </div>
         </section>
       </div>
