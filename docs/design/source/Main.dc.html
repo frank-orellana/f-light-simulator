@@ -17,6 +17,14 @@ body{margin:0}
 .app{display:flex;flex-direction:column;height:100%}
 .hd,.bar,.split,.modes,.maps{width:100%;max-width:1600px;margin-inline:auto;box-sizing:border-box}
 .fl button:disabled{opacity:.45;cursor:default}
+.fl button.on{background:#eef3f7;color:#0d141c}
+.fl button.pri{background:#ff8a3d;border-color:#ff8a3d;color:#1a0d02}
+.fl .maps button{border:3px solid #2c3d4e}
+.fl .maps button.sel{border-color:#ff8a3d}
+.dots span{width:6px;height:6px;border-radius:3px;background:#3a4d60}
+.dots span.cur{width:20px;background:#ff8a3d}
+.fnote{color:#6fd0ff}
+.fnote.warn{color:#ffb36b}
 .assist{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .split{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .pane{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:16px;box-sizing:border-box}
@@ -122,7 +130,7 @@ body{margin:0}
 <div class="split">
 <section class="pane" aria-label="Aircraft">
 <div style="display:flex;gap:8px">
-<sc-for list="{{ types }}" as="t" hint-placeholder-count="3"><button onClick="{{ t.pick }}" aria-pressed="{{ t.on }}" style="flex:1;font-weight:600;background:{{ t.bg }};color:{{ t.fg }}">{{ t.name }}</button></sc-for>
+<sc-for list="{{ types }}" as="t" hint-placeholder-count="3"><button onClick="{{ t.pick }}" aria-pressed="{{ t.on }}" class="{{ t.cls }}" style="flex:1;font-weight:600">{{ t.name }}</button></sc-for>
 </div>
 <div class="stage" style="background:radial-gradient(ellipse at 50% 60%,#22364a,#101a24 70%);border-radius:14px">
 <canvas ref="{{ cv }}" onPointerDown="{{ down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onPointerCancel="{{ up }}" role="img" aria-label="{{ acName }}, drag to rotate" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab"></canvas>
@@ -134,7 +142,7 @@ body{margin:0}
 <div style="flex:1;text-align:center;min-width:0">
 <h2 class="acn" style="font-size:28px">{{ acName }}</h2>
 <div class="acd" style="font-size:13px;color:#a9bac9">{{ acDesc }}</div>
-<div class="dots" style="display:flex;justify-content:center;gap:6px;margin-top:4px"><sc-for list="{{ dots }}" as="d" hint-placeholder-count="3"><span style="width:{{ d.w }};height:6px;border-radius:3px;background:{{ d.c }}"></span></sc-for></div>
+<div class="dots" style="display:flex;justify-content:center;gap:6px;margin-top:4px"><sc-for list="{{ dots }}" as="d" hint-placeholder-count="3"><span class="{{ d.cls }}"></span></sc-for></div>
 </div>
 </div>
 <div class="specs" style="display:flex;justify-content:center;gap:24px;font-size:14px">
@@ -151,22 +159,22 @@ body{margin:0}
 </div>
 </div>
 <h3 class="ah" style="font-size:17px;color:#a9bac9">Assists</h3>
-<div class="assist"><sc-for list="{{ assists }}" as="o" hint-placeholder-count="4"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="font-weight:600;background:{{ o.bg }};color:{{ o.fg }}">{{ o.name }}</button></sc-for></div>
+<div class="assist"><sc-for list="{{ assists }}" as="o" hint-placeholder-count="4"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" class="{{ o.cls }}" style="font-weight:600">{{ o.name }}</button></sc-for></div>
 <div class="atext" style="font-size:14px;line-height:1.4">{{ assistText }}</div>
 <div class="note" style="font-size:13px;line-height:1.4;color:#6fd0ff">Your controller's flight mode switch picks Trainer, Sport or Acro in flight, until you pick a level here again.</div>
 </section>
 </div>
 <div class="bar" style="padding:10px 16px;border-top:1px solid #223140;display:flex;justify-content:flex-end;align-items:center;gap:16px">
-<span role="status" style="flex:1;min-width:0;font-size:14px;color:#a9bac9">{{ summary }}<sc-if value="{{ inFlight }}" hint-placeholder-val="{{ false }}"><span class="hint" style="display:block;font-size:12px;color:{{ noteColor }}">{{ flightNote }}</span></sc-if></span>
+<span role="status" style="flex:1;min-width:0;font-size:14px;color:#a9bac9">{{ summary }}<sc-if value="{{ inFlight }}" hint-placeholder-val="{{ false }}"><span class="hint fnote {{ noteCls }}" style="display:block;font-size:12px">{{ flightNote }}</span></sc-if></span>
 <sc-if value="{{ canResume }}" hint-placeholder-val="{{ false }}"><button class="two" onClick="{{ resume }}" style="background:#ff8a3d;border-color:#ff8a3d;color:#1a0d02;font:700 24px 'Barlow Condensed',sans-serif;padding:0 32px;min-height:52px">Resume</button></sc-if>
-<button class="two" onClick="{{ fly }}" disabled="{{ soon }}" style="background:{{ flyBg }};border-color:{{ flyBd }};color:{{ flyFg }};font:700 24px 'Barlow Condensed',sans-serif;padding:0 32px;min-height:52px">{{ flyLabel }}</button>
+<button class="two {{ flyCls }}" onClick="{{ fly }}" disabled="{{ soon }}" style="font:700 24px 'Barlow Condensed',sans-serif;padding:0 32px;min-height:52px">{{ flyLabel }}</button>
 </div>
 </sc-if>
 
 <sc-if value="{{ isMaps }}" hint-placeholder-val="{{ false }}">
 <div class="maps">
 <sc-for list="{{ mapCards }}" as="c" hint-placeholder-count="3">
-<button onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="padding:0;overflow:hidden;text-align:left;border:3px solid {{ c.ring }}">
+<button onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" class="{{ c.cls }}" style="padding:0;overflow:hidden;text-align:left">
 <svg viewBox="0 0 160 90" aria-hidden="true" style="display:block;width:100%"><rect width="160" height="90" fill="{{ c.sky }}"></rect><path d="{{ c.far }}" fill="{{ c.farC }}"></path><path d="{{ c.near }}" fill="{{ c.nearC }}"></path><path d="{{ c.feat }}" fill="{{ c.featC }}"></path></svg>
 <span style="display:block;padding:10px 12px"><b style="display:block;font:700 22px 'Barlow Condensed',sans-serif">{{ c.name }}</b><span style="font-size:13px;color:#a9bac9">{{ c.text }}</span></span>
 </button>
@@ -258,7 +266,7 @@ swipeStart=e=>{this.sx=e.clientX;};
 swipeEnd=e=>{const d=e.clientX-this.sx;if(Math.abs(d)>40)this.step(d<0?1:-1);};
 renderVals(){
 const st=this.state,screen=st.screen||this.props.start||'mode',a=this.current(),list=this.list();
-const chip=on=>({on,bg:on?'#eef3f7':'#17222e',fg:on?'#0d141c':'#eef3f7'});
+const chip=on=>({on,cls:on?'on':''});
 const mp=MAPS.find(m=>m[0]===st.map)||MAPS[0];
 const view=m=>({name:m[1],text:m[2],sky:SKY,far:m[3],farC:m[4],near:m[5],nearC:m[6],feat:m[7],featC:m[8]});
 const soon=a[7];
@@ -282,18 +290,18 @@ types:TYPES.map(t=>({name:t[1],...chip(t[0]===st.type),pick:()=>{this.yaw=.7;thi
 cv:this.cv,down:this.down,move:this.move,up:this.up,swipeStart:this.swipeStart,swipeEnd:this.swipeEnd,
 prev:()=>this.step(-1),next:()=>this.step(1),
 acName:a[1],acDesc:a[2],soon,
-dots:list.map(x=>({w:x===a?'20px':'6px',c:x===a?'#ff8a3d':'#3a4d60'})),
+dots:list.map(x=>({cls:x===a?'cur':''})),
 stats:[{label:'Span',value:a[3]},{label:'Weight',value:a[4]}],
 map:view(mp),openMaps:()=>this.setState({screen:'maps'}),
-mapCards:MAPS.map(m=>({...view(m),on:m===mp,ring:m===mp?'#ff8a3d':'#2c3d4e',pick:()=>this.setState({map:m[0],screen:'select',flown:false})})),
+mapCards:MAPS.map(m=>({...view(m),on:m===mp,cls:m===mp?'sel':'',pick:()=>this.setState({map:m[0],screen:'select',flown:false})})),
 assists:ASSISTS.map(o=>({name:o[0],...chip(st.assist===o[0]),pick:()=>this.setState({assist:o[0],flown:false})})),
 assistText:ASSISTS.find(o=>o[0]===st.assist)[1],
 summary:soon?a[1]+' is coming soon':st.flown==='back'?'Back to your paused flight: this is where the sim would resume.':st.flown==='resume'?'Resuming with '+a[1]+': this is where the sim would continue.':st.flown?'Ready: this is where the sim would load.':a[1]+' at '+mp[1],
 flyLabel:inF?'New '+word:'Fly',inFlight:inF,notFlight:!inF,backToFlight:()=>this.setState({type:'drone',idx:0,map:'marsh',flown:'back'}),
 canResume:canRes,backLabel:'Back to '+word,resume:()=>this.setState({flown:'resume'}),
 flightNote:fl==='same'?'Resume keeps your position and swaps the aircraft.':fl==='new'?((free||st.type!=='drone'||st.map!=='marsh'?'':'The aircraft is fixed during a '+word+'. ')+'This starts a new '+word+'. Your current progress will be lost.'):'Resume continues where you paused; New '+word+' starts it again. '+(free?'':'The aircraft is fixed for a '+word+'. ')+'Back to '+word+' (top right) cancels any changes.',
-noteColor:fl==='new'?'#ffb36b':'#6fd0ff',
-flyBg:canRes?'#17222e':'#ff8a3d',flyBd:canRes?'#2c3d4e':'#ff8a3d',flyFg:canRes?'#eef3f7':'#1a0d02',fly:()=>this.setState({flown:true})
+noteCls:fl==='new'?'warn':'',
+flyCls:canRes?'':'pri',fly:()=>this.setState({flown:true})
 };
 }
 }
