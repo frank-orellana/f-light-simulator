@@ -6,6 +6,7 @@ import {
   AIRCRAFT, AVAILABLE_MODES, findAircraft, isFlyable, offeredIn, type AircraftCategory, type AircraftSpec,
   type FlightMode,
 } from './aircraft.ts';
+import { isShown } from './release.ts';
 
 export type MenuScreen = 'mode' | 'select' | 'maps' | 'training' | 'race';
 
@@ -23,8 +24,9 @@ export const backFrom = (screen: MenuScreen, mode: FlightMode = 'freeflight'): M
     : screen === 'select' || screen === 'training' || screen === 'race' ? 'mode'
     : undefined;
 
+/** The aircraft of a type this build shows (release builds leave out unreleased ones). */
 export const aircraftIn = (category: AircraftCategory): AircraftSpec[] =>
-  AIRCRAFT.filter((a) => a.category === category);
+  AIRCRAFT.filter((a) => a.category === category && isShown('aircraft', a.id));
 
 /** The aircraft a type opens on: its first flyable one, or its first coming soon. */
 export function firstAircraft(category: AircraftCategory): AircraftSpec | undefined {
@@ -40,11 +42,13 @@ export function stepAircraft(id: string, step: number): AircraftSpec | undefined
   const a = findAircraft(id);
   if (!a) return undefined;
   const list = aircraftIn(a.category);
-  return list[list.indexOf(a) + step];
+  const at = list.indexOf(a);
+  return at < 0 ? undefined : list[at + step];
 }
 
 /** Whether a flight can start: an aircraft that flies, in a mode that is playable and offers it. */
 export function canFly(aircraft: string | undefined, mode: FlightMode) {
   const a = aircraft ? findAircraft(aircraft) : undefined;
-  return !!a && isFlyable(a) && AVAILABLE_MODES.includes(mode) && offeredIn(a, mode);
+  return !!a && isFlyable(a) && AVAILABLE_MODES.includes(mode) && offeredIn(a, mode)
+    && isShown('aircraft', a.id) && isShown('modes', mode);
 }
