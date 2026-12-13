@@ -6,6 +6,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { AircraftCategory } from '@f-light/core/aircraft';
 import { assistFromSwitch } from '@f-light/core/assist';
+import { auxChannelsTaken } from '@f-light/core/auxGroups';
 import {
   AUX_CONTROLS, AUX_NAMES, auxOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, isCentred, isStickMode,
   readCentred, readControls, readThrottle, remapMode, STICK_MODES,
@@ -68,15 +69,17 @@ const calibration = useCalibration(raw, (m) => {
 const { step: calStep, current, candidate, half, oneWay, found, swept, countdown } = calibration;
 watch(raw, calibration.update);
 
-/** Channels a switch being assigned may not take: the sticks' and the other switches'. */
+/**
+ * Channels a switch being assigned may not take: the sticks', and the other switches' of the
+ * same aircraft or of every aircraft (core auxGroups.ts).
+ */
 function used(name: AuxName): number[] {
   const out: number[] = [];
   for (const b of Object.values(sticks.value ?? {})) {
     out.push(b.channel);
     if (b.opposite) out.push(b.opposite.channel);
   }
-  for (const [n, b] of Object.entries(auxFound.value)) if (n !== name && b) out.push(b.channel);
-  return out;
+  return [...out, ...auxChannelsTaken(name, auxFound.value)];
 }
 const aux = useAuxAssign(raw, used, (name, b) => {
   auxFound.value = { ...auxFound.value, [name]: b };

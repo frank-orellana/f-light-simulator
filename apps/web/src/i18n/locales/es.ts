@@ -130,7 +130,7 @@ export const es: Messages = {
   stickModeShared: 'El mismo ajuste que en Ajustes > Controles: al guardar se aplica a todos tus mandos.',
   radioModeMismatch: (mode: number) =>
     `Esta radio se calibró en Modo ${mode}. Si también cambiaste el modo en los ajustes de la propia radio y los controles se mueven al revés, repite la calibración guiada.`,
-  auxNote: 'Opcionales. Los usan las aeronaves que los necesitan, como los modos de vuelo de los drones.',
+  auxNote: 'Opcionales. Los usan las aeronaves que los necesitan, como los modos de vuelo de los drones. Un interruptor puede manejar controles de aeronaves distintas, como los flaps y el modo tortuga.',
   auxControls: {
     collective: 'Colectivo', flaps: 'Flaps', gear: 'Tren de aterrizaje', flightMode: 'Modo de vuelo', arm: 'Armar motores',
     reset: 'Reiniciar',
@@ -205,7 +205,9 @@ export const es: Messages = {
     unsaved: 'Cambios sin guardar',
     unset: (n: number) => (n === 1 ? '1 control de vuelo sin asignar' : `${n} controles de vuelo sin asignar`),
     flying: 'Controles de vuelo',
-    groups: { switches: 'Interruptores y palancas', helicopter: 'Helicóptero', simulator: 'Simulador' },
+    groups: {
+      all: 'Todas las aeronaves', drones: 'Drones', airplanes: 'Aviones', helicopter: 'Helicóptero', simulator: 'Simulador',
+    },
     edit: 'Editar',
     done: 'Listo',
     reassign: 'Reasignar',
