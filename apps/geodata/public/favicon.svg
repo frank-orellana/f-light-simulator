@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <radialGradient id="ocean" cx="35%" cy="30%" r="80%">
+      <stop offset="0" stop-color="#3FA7F5"/>
+      <stop offset="1" stop-color="#0B4F9E"/>
+    </radialGradient>
+    <clipPath id="globe"><circle cx="30" cy="34" r="23"/></clipPath>
+  </defs>
+  <!-- background tile -->
+  <rect width="64" height="64" rx="14" fill="#0B1B33"/>
+  <!-- globe -->
+  <circle cx="30" cy="34" r="23" fill="url(#ocean)"/>
+  <g clip-path="url(#globe)" fill="none" stroke="#BFE3FF" stroke-width="1.6" stroke-opacity="0.75">
+    <ellipse cx="30" cy="34" rx="10" ry="23"/>
+    <line x1="30" y1="11" x2="30" y2="57"/>
+    <line x1="7" y1="34" x2="53" y2="34"/>
+    <path d="M10 22 Q30 28 50 22"/>
+    <path d="M10 46 Q30 40 50 46"/>
+  </g>
+  <!-- land hint -->
+  <g clip-path="url(#globe)" fill="#4CC38A" fill-opacity="0.9">
+    <path d="M14 26 q6 -6 12 -2 q2 5 -3 8 q-6 1 -9 -6z"/>
+    <path d="M36 40 q6 -3 10 2 q-1 6 -7 7 q-5 -3 -3 -9z"/>
+  </g>
+  <circle cx="30" cy="34" r="23" fill="none" stroke="#7CC4FF" stroke-width="1.5"/>
+  <!-- control tower -->
+  <g stroke="#0B1B33" stroke-width="2" stroke-linejoin="round">
+    <!-- stem -->
+    <path d="M42 56 L43 36 H49 L50 56 Z" fill="#F2F5F9"/>
+    <!-- roof -->
+    <path d="M38 22 L46 15 L54 22 Z" fill="#FF7A1A"/>
+    <!-- cab -->
+    <path d="M37 22 H55 L53 35 H39 Z" fill="#F2F5F9"/>
+  </g>
+  <!-- cab windows -->
+  <path d="M40 25 H52 L51 31 H41 Z" fill="#0B4F9E"/>
+  <line x1="46" y1="25" x2="46" y2="31" stroke="#F2F5F9" stroke-width="1"/>
+  <!-- antenna -->
+  <line x1="46" y1="15" x2="46" y2="9" stroke="#F2F5F9" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="46" cy="8" r="1.8" fill="#FF7A1A"/>
+</svg>
