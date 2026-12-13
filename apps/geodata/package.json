@@ -17,7 +17,8 @@
     "rebuild-places": "node src/rebuildPlaces.ts",
     "world-terrain": "node src/worldTerrain.ts",
     "world-imagery": "node src/worldImagery.ts",
-    "world-trees": "node src/worldTrees.ts"
+    "world-trees": "node src/worldTrees.ts",
+    "world-global": "node src/worldGlobal.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

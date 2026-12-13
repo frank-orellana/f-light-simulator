@@ -32,6 +32,29 @@ interface SourceDbRow {
   sample_max_native_zoom: number | null;
 }
 
+/** Resolves an explicit ordered list of source IDs from data/index.sqlite. */
+export function resolveSourcesById(db: DatabaseSync, ids: readonly string[]): WorldImagerySource[] {
+  const out: WorldImagerySource[] = [];
+  const seen = new Set<string>();
+  const stmt = db.prepare('SELECT id, endpoint, sample_url, sample_max_native_zoom FROM sources WHERE id = ?');
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const row = stmt.get(id) as unknown as SourceDbRow | undefined;
+    if (!row) continue;
+    const url = row.sample_url?.includes('{z}')
+      ? row.sample_url
+      : row.endpoint?.includes('{z}')
+        ? row.endpoint
+        : undefined;
+    if (!url) continue;
+    const maxZoom = row.sample_max_native_zoom
+      ?? (id === 'world-nasa-bluemarble' ? 8 : id === 'world-eox-s2cloudless' ? 14 : id === 'us-naip' ? 16 : 19);
+    out.push({ id: row.id, url, maxZoom });
+  }
+  return out;
+}
+
 /**
  * Builds an ordered source cascade from data/index.sqlite:
  *   preferredId (if XYZ/WMTS) -> us-naip (for US places) -> world-eox-s2cloudless (global CC BY 4.0).
@@ -47,25 +70,7 @@ export function resolveWorldImagerySources(
     wanted.push('us-naip');
   }
   if (preferredId !== 'world-eox-s2cloudless') wanted.push('world-eox-s2cloudless');
-
-  const out: WorldImagerySource[] = [];
-  const seen = new Set<string>();
-  const stmt = db.prepare('SELECT id, endpoint, sample_url, sample_max_native_zoom FROM sources WHERE id = ?');
-  for (const id of wanted) {
-    if (seen.has(id)) continue;
-    seen.add(id);
-    const row = stmt.get(id) as unknown as SourceDbRow | undefined;
-    if (!row) continue;
-    const url = row.sample_url?.includes('{z}')
-      ? row.sample_url
-      : row.endpoint?.includes('{z}')
-        ? row.endpoint
-        : undefined;
-    if (!url) continue;
-    const maxZoom = row.sample_max_native_zoom ?? (id === 'world-eox-s2cloudless' ? 14 : id === 'us-naip' ? 16 : 19);
-    out.push({ id: row.id, url, maxZoom });
-  }
-  return out;
+  return resolveSourcesById(db, wanted);
 }
 
 /** Fetches a single raw source tile file into BUILD_CACHE, returning undefined on 404/non-image. */
@@ -250,11 +255,22 @@ async function bakeFromChildren(tile: TileKey, outDir: string): Promise<Buffer |
     .toBuffer();
 }
 
-/** Bakes one 512 x 512 world imagery tile by compositing its 2 x 2 children at z + 1. */
-async function bakeTile(tile: TileKey, sources: readonly WorldImagerySource[], outDir: string): Promise<Buffer | undefined> {
-  const fromKids = await bakeFromChildren(tile, outDir);
-  if (fromKids) return fromKids;
-
+/** Bakes one 512 x 512 (or 256 x 256) world imagery tile by compositing its 2 x 2 children at z + 1. */
+export async function bakeSingleImageryTile(
+  tile: TileKey,
+  sources: readonly WorldImagerySource[],
+  options?: { pixels?: number; quality?: number },
+): Promise<Buffer | undefined> {
+  const quality = options?.quality ?? 80;
+  const pixels = options?.pixels ?? OUT_PX;
+  if (pixels <= TILE) {
+    const sub = await compositeSubTile(sources, tile.z, tile.x, tile.y);
+    if (!sub) return undefined;
+    return sharp(sub, { raw: { width: TILE, height: TILE, channels: 3 } })
+      .resize(pixels, pixels)
+      .jpeg({ quality, mozjpeg: true })
+      .toBuffer();
+  }
   const out = Buffer.alloc(OUT_PX * OUT_PX * 3);
   let filled = 0;
   for (let dy = 0; dy < 2; dy++) {
@@ -270,8 +286,15 @@ async function bakeTile(tile: TileKey, sources: readonly WorldImagerySource[], o
   }
   if (!filled) return undefined;
   return sharp(out, { raw: { width: OUT_PX, height: OUT_PX, channels: 3 } })
-    .jpeg({ quality: 80, mozjpeg: true })
+    .jpeg({ quality, mozjpeg: true })
     .toBuffer();
+}
+
+/** Bakes one 512 x 512 world imagery tile, downsampling local children when all 4 exist. */
+async function bakeTile(tile: TileKey, sources: readonly WorldImagerySource[], outDir: string): Promise<Buffer | undefined> {
+  const fromKids = await bakeFromChildren(tile, outDir);
+  if (fromKids) return fromKids;
+  return bakeSingleImageryTile(tile, sources);
 }
 
 export interface BakeWorldImageryOptions {
