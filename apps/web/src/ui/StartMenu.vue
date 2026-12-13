@@ -10,6 +10,7 @@ import {
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { findLesson } from '@f-light/core/lessons';
 import { findMap, MAPS, type MapId } from '@f-light/core/maps';
+import { isShown } from '@f-light/core/release';
 import { filterPlaces, type BasicAirportSpec } from '@f-light/core/place';
 import { aircraftIn, backFrom, canFly, firstAircraft, startScreen, stepAircraft, type MenuScreen } from '@f-light/core/menu';
 import { isTutorialCompleted, trackCompletion, type Progress } from '@f-light/core/progress';
@@ -57,8 +58,15 @@ const emit = defineEmits<{
 
 const mode = ref<FlightMode>(props.initial.mode);
 const screen = ref<MenuScreen>(startScreen(!!props.firstVisit, props.closable, mode.value));
-const aircraft = ref(findAircraft(props.initial.aircraft) ?? firstAircraft('airplane')!);
-const map = ref<string>(props.initial.map ?? findMap(undefined).id);
+// Release builds leave out unreleased modes, aircraft and maps (core release.ts).
+const modes = FLIGHT_MODES.filter((m) => isShown('modes', m));
+const categories = AIRCRAFT_CATEGORIES.filter((c) => firstAircraft(c));
+const releasedMaps = MAPS.filter((m) => isShown('maps', m.id));
+const initialAircraft = findAircraft(props.initial.aircraft);
+const aircraft = ref(initialAircraft && isShown('aircraft', initialAircraft.id)
+  ? initialAircraft : firstAircraft(categories[0] ?? 'airplane')!);
+const initialMap = props.initial.map ?? findMap(undefined).id;
+const map = ref<string>(isShown('maps', initialMap) ? initialMap : (releasedMaps[0] ?? findMap(undefined)).id);
 const mapQuery = ref('');
 const remoteAirports = ref<BasicAirportSpec[]>([]);
 const searchingAirports = ref(false);
@@ -151,9 +159,9 @@ const trainingFlyable = computed(() => canStartTutorial(tutorial.value.id, train
 const allMaps = computed(() => {
   const known = new Set<string>(MAPS.map((m) => m.id));
   const extra = (props.places ?? [])
-    .filter((p) => !known.has(p.slug))
+    .filter((p) => !known.has(p.slug) && isShown('maps', p.slug))
     .map((p) => ({ id: p.slug, imageryCredit: undefined as string | undefined, terrainCredit: undefined as string | undefined }));
-  return [...MAPS, ...extra];
+  return [...releasedMaps, ...extra];
 });
 const placeEntry = (id: string) => props.places?.find((p) => p.slug === id);
 const placeCode = (id: string) => {
@@ -404,7 +412,7 @@ function swipeEnd(e: PointerEvent) {
 
     <div v-if="screen === 'mode'" class="modes wide" role="group" :aria-label="t.flightMode">
       <button
-        v-for="(m, i) in FLIGHT_MODES" :key="m" :disabled="!AVAILABLE_MODES.includes(m)"
+        v-for="(m, i) in modes" :key="m" :disabled="!AVAILABLE_MODES.includes(m)"
         :aria-pressed="m === mode" @click="pickMode(m)"
       >
         <span class="number">{{ i + 1 }}</span>
@@ -419,7 +427,7 @@ function swipeEnd(e: PointerEvent) {
         <section class="pane" :aria-label="t.aircraftLabel">
           <div class="chips" role="group" :aria-label="t.aircraftType">
             <button
-              v-for="c in AIRCRAFT_CATEGORIES" :key="c" :aria-pressed="c === aircraft.category" @click="pickType(c)"
+              v-for="c in categories" :key="c" :aria-pressed="c === aircraft.category" @click="pickType(c)"
             >{{ t.categories[c] }}</button>
           </div>
           <AircraftPreview :aircraft="aircraft" :name="text(aircraft).name">
