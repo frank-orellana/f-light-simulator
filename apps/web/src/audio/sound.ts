@@ -1,5 +1,5 @@
 // The game's sound, synthesised with Web Audio (no sound files yet): the motor or engine's
-// tone, the wind, a crash and the stall warning. What to play comes from core sound.ts.
+// tone, the wind, a crash, the stall warning, and short cues for races (gates, laps, countdown). What to play comes from core sound.ts.
 // Browsers only start audio after the player touches or types, so it starts on the first one.
 
 import type { SoundLevels } from '@f-light/core/sound';
@@ -88,6 +88,36 @@ function crash(g: Graph, volume: number) {
   source.stop(now + 1);
 }
 
+/** Short sounds for game events: notes (Hz) played one after another, each this long. */
+export type Cue = 'gate' | 'missed' | 'lap' | 'best' | 'finish' | 'count' | 'go';
+const CUES: Record<Cue, { notes: number[]; note: number; wave: OscillatorType; level: number }> = {
+  gate: { notes: [1320, 1760], note: 0.06, wave: 'triangle', level: 0.32 },
+  missed: { notes: [330, 247], note: 0.14, wave: 'square', level: 0.16 },
+  lap: { notes: [988, 1319, 1760], note: 0.08, wave: 'triangle', level: 0.34 },
+  best: { notes: [1047, 1319, 1568, 2093], note: 0.09, wave: 'triangle', level: 0.36 },
+  finish: { notes: [784, 1047, 1319, 1568, 2093], note: 0.11, wave: 'triangle', level: 0.38 },
+  count: { notes: [660], note: 0.16, wave: 'sine', level: 0.3 },
+  go: { notes: [1320], note: 0.4, wave: 'sine', level: 0.34 },
+};
+
+function playCue(g: Graph, cue: Cue, volume: number) {
+  const { notes, note, wave, level } = CUES[cue];
+  const start = g.ctx.currentTime + 0.005;
+  notes.forEach((hz, i) => {
+    const osc = g.ctx.createOscillator();
+    osc.type = wave;
+    osc.frequency.value = hz;
+    const gain = g.ctx.createGain();
+    const t = start + i * note;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(level * volume, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + note * 1.6);
+    osc.connect(gain).connect(g.ctx.destination);
+    osc.start(t);
+    osc.stop(t + note * 1.7);
+  });
+}
+
 export function createSound() {
   let graph: Graph | undefined;
   let wanted = false; // the player has touched or typed: audio may start
@@ -102,6 +132,14 @@ export function createSound() {
   const set = (param: AudioParam, value: number, ctx: AudioContext) => param.setTargetAtTime(value, ctx.currentTime, FOLLOW);
 
   return {
+    /** A short cue for a game event (a gate passed, a lap, the countdown), at the player's volume. */
+    play(cue: Cue, volume: number) {
+      if (!wanted || volume <= 0) return;
+      graph ??= build();
+      quietFor = 0;
+      if (graph.ctx.state === 'suspended') void graph.ctx.resume();
+      playCue(graph, cue, volume);
+    },
     /**
      * Each frame: levels while flying (null when paused or not flying), the stall warning,
      * crashed, the player's volume (0 is off), the frame's seconds, and whether it is a drone.

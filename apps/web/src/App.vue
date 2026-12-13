@@ -283,6 +283,7 @@ function toGrid(runner: RaceRunner) {
   runner.place(RACER, session.aircraft.state.position, session.sim.time);
   movedByReset = false;
   raceSnapshot.value = runner.snapshot(RACER, session.sim.time);
+  if (raceSnapshot.value.countdown) sound.play('count', profile.value.soundVolume);
 }
 
 /** Starts the chosen race on the loaded map; false (and no race) when the choice is not one. */
@@ -294,6 +295,12 @@ function startRace(choice: FlightChoice): boolean {
   }
   const runner = new RaceRunner(track);
   runner.addPilot(RACER);
+  runner.on((e) => {
+    if (e.id !== RACER) return;
+    const cue = e.type === 'gate' ? 'gate' : e.type === 'missed' ? 'missed' : e.type === 'go' ? 'go'
+      : e.type === 'finish' ? 'finish' : e.type === 'lap' ? (e.best && e.lap! > 1 ? 'best' : 'lap') : undefined;
+    if (cue) sound.play(cue, profile.value.soundVolume);
+  });
   raceRunner = runner;
   session.crashDelay = RACE_CRASH_DELAY;
   session.respawn = () => {
@@ -740,6 +747,7 @@ function frame(elapsed: number) {
     else if (running) raceRunner.update(time, RACER, at);
     movedByReset = false;
     const snap = raceRunner.snapshot(RACER, time);
+    if (snap.countdown && snap.countdown !== raceSnapshot.value?.countdown) sound.play('count', profile.value.soundVolume);
     raceSnapshot.value = snap;
     renderer?.setRaceProgress({ next: snap.nextStep, after: snap.afterStep, missed: snap.missed });
   }
