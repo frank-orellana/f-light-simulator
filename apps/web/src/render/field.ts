@@ -181,7 +181,9 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       }
     }
   }
+  const BUILDING_PARTS = new Set(['hangar', 'hangarEnds', 'hangarRoof', 'door', 'wall', 'window', 'roof', 'walls', 'gables', 'slopes']);
   const meshes: Mesh[] = [...overlays];
+  const buildings: Mesh[] = [];
   const used = new Set<Material>();
   for (const [name, part] of Object.entries(parts)) {
     const { matrices, colours, where } = placed[name];
@@ -192,18 +194,21 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     if (part.tinted) { // houses
       const tiles = tiled(mesh, reach);
       matrices.forEach((m, i) => tiles.add(where[2 * i], where[2 * i + 1], m, colours[i]));
-      meshes.push(...tiles.build().meshes);
+      const built = tiles.build().meshes;
+      meshes.push(...built);
+      if (BUILDING_PARTS.has(name)) buildings.push(...built);
       mesh.dispose(false, false); // not its material: the tiles use it
     } else {
       instances(mesh, matrices);
       meshes.push(mesh);
+      if (BUILDING_PARTS.has(name)) buildings.push(mesh);
     }
   }
   // Materials not on this map.
   for (const material of new Set(Object.values(parts).map((p) => p.material))) {
     if (!used.has(material) && material !== photo) material.dispose();
   }
-  return meshes;
+  return { all: meshes, buildings, runways: overlays };
 }
 
 type Rgb = readonly [number, number, number];
@@ -309,6 +314,10 @@ export interface Field {
   update(eye: Vector3, aircraft: Vector3): void;
   /** Shows or hides every tree (developers' readout, treeStats.ts). */
   showTrees(shown: boolean): void;
+  /** Shows or hides buildings, houses, and hangars (dev preview). */
+  showBuildings(shown: boolean): void;
+  /** Shows or hides procedural runway overlays (dev preview). */
+  showRunways(shown: boolean): void;
   /** Recolours the trees. */
   setSeason(season: Season): void;
   /** Removes the scenery, materials included. */
@@ -339,7 +348,8 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
     meshes.push(ground);
   }
 
-  const casters = buildStructures(scene, map.structures, paint, reach, photo);
+  const builtStructures = buildStructures(scene, map.structures, paint, reach, photo);
+  const casters = builtStructures.all;
 
   // The perimeter is drawn by boundary.ts, at the active view's.
   const trees: Mesh[] = [], near: Mesh[] = [], reaches = new Map<Mesh, number>();
@@ -406,6 +416,14 @@ export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: S
     showTrees(shown) {
       treesShown = shown;
       lastEye.x = Infinity; // at the next update
+    },
+    showBuildings(shown) {
+      for (const mesh of builtStructures.buildings) mesh.setEnabled(shown);
+      stale = true;
+    },
+    showRunways(shown) {
+      for (const mesh of builtStructures.runways) mesh.setEnabled(shown);
+      stale = true;
     },
     setSeason(next) {
       season = next;

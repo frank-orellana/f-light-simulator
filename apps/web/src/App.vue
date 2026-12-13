@@ -20,8 +20,8 @@ import { TrainingRunner, type ResolvedSpawn, type TrainingSnapshot } from '@f-li
 import { findTutorial } from '@f-light/core/tutorials';
 import { applySetup, withSetup, type AircraftSetup } from '@f-light/core/setup';
 import {
-  FOV_RANGE, lowerPreset, presetOf, withPreset, type GraphicsSettings, type Orientation, type OsdPlacement,
-  type OsdSettings, type PlacedOsdItem,
+  FOV_RANGE, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings,
+  type Orientation, type OsdPlacement, type OsdSettings, type PlacedOsdItem, type Season,
 } from '@f-light/core/settings';
 import { localProfileStore as store } from './platform/localProfileStore';
 import { localGameAccount } from './platform/gameAccount';
@@ -33,7 +33,7 @@ import { deviceMemory, guessPreset, isHeadset, prefersTouch } from './platform/d
 import { createFrameStats } from './platform/frameStats';
 import { createViewCosts } from './platform/viewCosts';
 import { browserSummary, reportError, setTelemetryEnabled, track } from './platform/telemetry';
-import { nextView, startRenderer, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
+import { nextView, startRenderer, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { loadTerrain, loadTreeFile } from './render/field';
 import { clearPlaceCache, loadPlaceCatalog, resolveMap, type ResolvedPlaceEntry } from './platform/places';
 import PoiPreviewHud, { type PreviewStats } from './dev/PoiPreviewHud.vue';
@@ -354,8 +354,14 @@ function useAircraft(id: string, keepPlace = false) {
     session.setAircraft(model);
   }
 }
-/** Dev 3D POI Preview mode (?preview=<slug>): opens straight into the 3D scene with dev HUD. */
-const previewSlug = ref(new URLSearchParams(location.search).get('preview')?.trim() || '');
+/** Dev-only 3D POI Preview mode (?preview=<slug>): opens straight into the 3D scene with dev HUD. */
+const previewSlug = ref(import.meta.env.DEV ? (new URLSearchParams(location.search).get('preview')?.trim() || '') : '');
+const previewFreeCamera = ref(true);
+const previewLayers = reactive<DebugLayers>({
+  trees: true, buildings: true, runways: true, worldTerrain: true, wireframe: false, fog: true,
+});
+const previewGraphics = ref<GraphicsSettings>(defaultProfile().graphics);
+const previewPreset = computed(() => presetOf(previewGraphics.value));
 const previewStats = reactive<PreviewStats>({
   slug: previewSlug.value,
   name: previewSlug.value,
@@ -404,8 +410,31 @@ async function useMap(id: string | undefined) {
     previewStats.imageryRings = map.imagery?.length ?? 0;
     previewStats.worldReachKm = Math.round(((map.worldReach ?? 0) / 1000) * 10) / 10;
     previewStats.loading = false;
+    renderer?.setDebugLayers(previewLayers);
+    if (previewFreeCamera.value) renderer?.setFreeCamera(true, [0, 0, 0]);
   }
   void solidTrees();
+}
+function setPreviewFreeCamera(on: boolean) {
+  previewFreeCamera.value = on;
+  renderer?.setFreeCamera(on, on ? [0, 0, 0] : undefined);
+}
+function setPreviewLayer(key: keyof DebugLayers, value: boolean) {
+  previewLayers[key] = value;
+  renderer?.setDebugLayers({ [key]: value });
+}
+function setPreviewPreset(p: GraphicsPreset) {
+  previewGraphics.value = withPreset(previewGraphics.value, p, false);
+}
+function setPreviewShadows(on: boolean) {
+  previewGraphics.value = { ...previewGraphics.value, shadows: on ? 'aircraft' : 'off' };
+}
+function setPreviewSeason(season: Season) {
+  previewGraphics.value = { ...previewGraphics.value, season };
+}
+function readPreviewMetrics() {
+  if (!renderer) return undefined;
+  return { cost: renderer.cost(), cam: renderer.cameraPosition() };
 }
 async function reloadPreview() {
   if (!previewSlug.value) return;
@@ -418,6 +447,10 @@ async function reloadPreview() {
 }
 function exitPreview() {
   previewSlug.value = '';
+  previewFreeCamera.value = false;
+  renderer?.setFreeCamera(false);
+  renderer?.setDebugLayers({ trees: true, buildings: true, runways: true, worldTerrain: true, wireframe: false, fog: true });
+  setTelemetryEnabled(profile.value.telemetry);
   const url = new URL(location.href);
   url.searchParams.delete('preview');
   history.replaceState(null, '', url.toString());
@@ -660,6 +693,7 @@ const frameStats = createFrameStats(checkFrameRate);
 const viewCosts = createViewCosts();
 
 function reportFrames() {
+  if (previewSlug.value) return;
   const totals = frameStats.take(), views = viewCosts.take();
   if (!totals || totals.seconds < MIN_REPORT || !renderer) return;
   const g = profile.value.graphics;
@@ -675,6 +709,7 @@ function reportFrames() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) reportFrames(); });
 
 function checkFrameRate(fps: number) {
+  if (previewSlug.value) return;
   recentFps.push(fps);
   if (recentFps.length > SLOW_SECONDS) recentFps.shift();
   const g = profile.value.graphics;
@@ -691,10 +726,17 @@ let renderer: Renderer | undefined;
 let look: AirplaneLook | undefined; // what the renderer shows, kept across restarts
 
 function startRendering() {
-  renderer = startRenderer(canvas.value!, frame, shownView, () => session.status.perimeter, graphicsFailure, () => profile.value.graphics,
-    () => radioScreen.value);
+  renderer = startRenderer(
+    canvas.value!, frame, shownView, () => session.status.perimeter, graphicsFailure,
+    () => (previewSlug.value ? previewGraphics.value : profile.value.graphics),
+    () => radioScreen.value,
+  );
   if (look) renderer.setAircraft(look);
   renderer.setMap(session.map);
+  if (previewSlug.value) {
+    renderer.setDebugLayers(previewLayers);
+    if (previewFreeCamera.value) renderer.setFreeCamera(true, [0, 0, 0]);
+  }
   if (trainingSnapshot.value) renderer.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
   renderer.setDrawing(!startMenuUp.value);
 }
@@ -766,7 +808,7 @@ function graphicsFailure({ shader, errors, gpu }: ShaderFailure) {
 onMounted(async () => {
   profile.value = await store.load();
   setLanguage(profile.value.language);
-  setTelemetryEnabled(profile.value.telemetry);
+  setTelemetryEnabled(previewSlug.value ? false : profile.value.telemetry);
   session.restartInPlace = profile.value.restartInPlace;
   const assist = profile.value.flight.assist;
   session.assist = isAssistLevel(assist) ? assist : DEFAULT_ASSIST;
@@ -776,11 +818,12 @@ onMounted(async () => {
   welcomeUp.value = previewSlug.value ? false : profile.value.showWelcome;
   if (previewSlug.value) {
     flying.value = true;
+    previewGraphics.value = { ...profile.value.graphics, autoPreset: false };
     profile.value.flight = { ...profile.value.flight, map: previewSlug.value };
   }
   if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true);
   loaded.value = true;
-  zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value, zoomBy, zoomDone);
+  zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value && !(previewSlug.value && previewFreeCamera.value), zoomBy, zoomDone);
   startRendering();
   catalogReady = loadPlaceCatalog().then((list) => {
     placeCatalog.value = list;
@@ -844,6 +887,17 @@ onErrorCaptured((_err, instance) => {
     v-if="previewSlug"
     :stats="previewStats"
     v-model:view="view"
+    :free-camera="previewFreeCamera"
+    :layers="previewLayers"
+    :graphics="previewGraphics"
+    :preset="previewPreset"
+    :read-metrics="readPreviewMetrics"
+    @update:free-camera="setPreviewFreeCamera"
+    @update:layer="setPreviewLayer"
+    @set-preset="setPreviewPreset"
+    @set-shadows="setPreviewShadows"
+    @set-season="setPreviewSeason"
+    @reset-camera="renderer?.resetFreeCamera([0, 0, 0])"
     @reload="reloadPreview"
     @exit="exitPreview"
   />

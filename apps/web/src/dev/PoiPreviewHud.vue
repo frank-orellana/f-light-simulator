@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import type { View } from '../render/scene';
+import type { GraphicsPreset, GraphicsSettings, Season } from '@f-light/core/settings';
+import type { Vec3 } from '@f-light/core/math';
+import type { DebugLayers, FrameCost, View } from '../render/scene';
 
 export interface PreviewStats {
   slug: string;
@@ -23,23 +25,48 @@ export interface PreviewStats {
 const props = defineProps<{
   stats: PreviewStats;
   view: View;
+  freeCamera: boolean;
+  layers: DebugLayers;
+  graphics: GraphicsSettings;
+  preset: GraphicsPreset | 'custom';
+  readMetrics: () => { cost: FrameCost; cam: Vec3 } | undefined;
 }>();
 
 const emit = defineEmits<{
   'update:view': [v: View];
+  'update:freeCamera': [on: boolean];
+  'update:layer': [key: keyof DebugLayers, value: boolean];
+  'set-preset': [preset: GraphicsPreset];
+  'set-season': [season: Season];
+  'set-shadows': [on: boolean];
+  'reset-camera': [];
   reload: [];
   exit: [];
 }>();
 
 const fps = ref(0);
 const frameMs = ref(0);
+const draws = ref(0);
+const trianglesK = ref(0);
+const cpuMs = ref(0);
+const camPos = ref<Vec3>([0, 0, 0]);
 const collapsed = ref(false);
 
 const VIEWS: readonly { id: View; label: string }[] = [
   { id: 'ground', label: 'Ground' },
   { id: 'chase', label: 'Chase' },
   { id: 'cockpit', label: 'Cockpit' },
-  { id: 'onboard', label: 'Onboard' },
+];
+
+const PRESETS: readonly GraphicsPreset[] = ['low', 'medium', 'high'];
+
+const LAYER_ITEMS: readonly { key: keyof DebugLayers; label: string }[] = [
+  { key: 'trees', label: 'Trees' },
+  { key: 'buildings', label: 'Buildings' },
+  { key: 'runways', label: 'Runway overlay' },
+  { key: 'worldTerrain', label: 'World terrain' },
+  { key: 'wireframe', label: 'Wireframe' },
+  { key: 'fog', label: 'Fog / haze' },
 ];
 
 let raf = 0;
@@ -52,6 +79,13 @@ function tick(now: number) {
   if (dt >= 500) {
     fps.value = Math.round((frames * 1000) / dt);
     frameMs.value = Math.round((dt / frames) * 10) / 10;
+    const m = props.readMetrics();
+    if (m) {
+      draws.value = m.cost.draws;
+      trianglesK.value = Math.round(m.cost.triangles / 100) / 10;
+      cpuMs.value = Math.round(m.cost.cpu * 10) / 10;
+      camPos.value = m.cam;
+    }
     frames = 0;
     lastSample = now;
   }
@@ -66,13 +100,18 @@ onMounted(() => {
 onBeforeUnmount(() => {
   cancelAnimationFrame(raf);
 });
+
+function pickView(v: View) {
+  emit('update:freeCamera', false);
+  emit('update:view', v);
+}
 </script>
 
 <template>
   <aside class="poi-hud" aria-label="POI 3D Preview developer info">
     <div class="hd">
-      <div>
-        <span class="badge">3D PREVIEW</span>
+      <div class="title-wrap">
+        <span class="badge">DEV PREVIEW</span>
         <b>{{ props.stats.name || props.stats.slug }}</b>
         <span v-if="props.stats.version" class="muted">v{{ props.stats.version }}</span>
       </div>
@@ -83,64 +122,102 @@ onBeforeUnmount(() => {
     </div>
 
     <template v-if="!collapsed">
+      <div class="subbar">
+        <span>Telemetry: <b class="ok">OFF</b></span>
+        <span>Source: <b>{{ props.stats.origin ?? 'local' }}</b><span v-if="props.stats.shippable === false" class="tag warn">draft</span></span>
+      </div>
+
       <div v-if="props.stats.error" class="err">{{ props.stats.error }}</div>
 
       <div class="grid">
         <div>
-          <span class="k">FPS</span>
+          <span class="k">FPS / Frame</span>
           <span class="v" :class="{ warn: fps > 0 && fps < 40 }">{{ fps || '—' }} <small>({{ frameMs }} ms)</small></span>
         </div>
         <div>
-          <span class="k">Source</span>
-          <span class="v">
-            {{ props.stats.origin ?? 'local' }}
-            <span v-if="props.stats.shippable === false" class="tag warn">draft</span>
-          </span>
+          <span class="k">Draws / Tris</span>
+          <span class="v">{{ draws }} <small>/ {{ trianglesK }}k</small></span>
         </div>
         <div>
-          <span class="k">Manifest</span>
-          <span class="v">{{ props.stats.loading ? '…' : `${props.stats.manifestMs} ms` }}</span>
+          <span class="k">CPU / Load</span>
+          <span class="v">{{ cpuMs }} ms <small>/ {{ props.stats.loading ? '…' : `${props.stats.totalMs} ms` }}</small></span>
         </div>
         <div>
-          <span class="k">Terrain</span>
-          <span class="v">{{ props.stats.loading ? '…' : `${props.stats.terrainMs} ms` }}</span>
+          <span class="k">Manifest / Terr</span>
+          <span class="v">{{ props.stats.loading ? '…' : `${props.stats.manifestMs} / ${props.stats.terrainMs} ms` }}</span>
         </div>
         <div>
-          <span class="k">Total load</span>
-          <span class="v">{{ props.stats.loading ? 'Loading…' : `${props.stats.totalMs} ms` }}</span>
+          <span class="k">Cam (x, y, z)</span>
+          <span class="v mono">{{ Math.round(camPos[0]) }}, {{ Math.round(camPos[1]) }}, {{ Math.round(camPos[2]) }} m</span>
         </div>
         <div>
-          <span class="k">Imagery</span>
-          <span class="v">{{ props.stats.imageryRings }} ring(s)</span>
+          <span class="k">Imagery / Reach</span>
+          <span class="v">{{ props.stats.imageryRings }} rings <small>±{{ props.stats.worldReachKm }} km</small></span>
         </div>
         <div>
-          <span class="k">Runways</span>
-          <span class="v">{{ props.stats.runways }}</span>
-        </div>
-        <div>
-          <span class="k">Buildings</span>
-          <span class="v">{{ props.stats.buildings.toLocaleString() }}</span>
+          <span class="k">Runways / Bldgs</span>
+          <span class="v">{{ props.stats.runways }} <small>/ {{ props.stats.buildings.toLocaleString() }}</small></span>
         </div>
         <div>
           <span class="k">Trees</span>
           <span class="v">{{ props.stats.trees.toLocaleString() }}</span>
         </div>
-        <div>
-          <span class="k">World reach</span>
-          <span class="v">±{{ props.stats.worldReachKm }} km</span>
+      </div>
+
+      <div class="sec">
+        <div class="sec-hd">Camera <span class="hint">Left: orbit · Right/Ctrl: pan · Wheel: zoom</span></div>
+        <div class="row">
+          <button :class="{ active: props.freeCamera }" @click="emit('update:freeCamera', true)">Free Orbit</button>
+          <button v-if="props.freeCamera" @click="emit('reset-camera')">Reset</button>
+          <button
+            v-for="v in VIEWS"
+            :key="v.id"
+            :class="{ active: !props.freeCamera && props.view === v.id }"
+            @click="pickView(v.id)"
+          >
+            {{ v.label }}
+          </button>
+          <button class="reload" :disabled="props.stats.loading" @click="emit('reload')">Reload</button>
         </div>
       </div>
 
-      <div class="views">
-        <button
-          v-for="v in VIEWS"
-          :key="v.id"
-          :class="{ active: props.view === v.id }"
-          @click="emit('update:view', v.id)"
-        >
-          {{ v.label }}
-        </button>
-        <button class="reload" :disabled="props.stats.loading" @click="emit('reload')">Reload</button>
+      <div class="sec">
+        <div class="sec-hd">Layers &amp; Debug</div>
+        <div class="checks">
+          <label v-for="item in LAYER_ITEMS" :key="item.key">
+            <input
+              type="checkbox"
+              :checked="props.layers[item.key]"
+              @change="emit('update:layer', item.key, ($event.target as HTMLInputElement).checked)"
+            >
+            {{ item.label }}
+          </label>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-hd">Graphics (session only)</div>
+        <div class="row">
+          <button
+            v-for="p in PRESETS"
+            :key="p"
+            :class="{ active: props.preset === p }"
+            @click="emit('set-preset', p)"
+          >
+            {{ p }}
+          </button>
+          <button
+            :class="{ active: props.graphics.shadows !== 'off' }"
+            @click="emit('set-shadows', props.graphics.shadows === 'off')"
+          >
+            Shadows
+          </button>
+          <button
+            @click="emit('set-season', props.graphics.season === 'summer' ? 'autumn' : 'summer')"
+          >
+            {{ props.graphics.season === 'summer' ? 'Summer' : 'Autumn' }}
+          </button>
+        </div>
       </div>
     </template>
   </aside>
@@ -152,16 +229,18 @@ onBeforeUnmount(() => {
   top: 10px;
   left: 10px;
   z-index: 30;
-  width: 310px;
+  width: 340px;
   max-width: calc(100vw - 20px);
+  max-height: calc(100vh - 20px);
+  overflow-y: auto;
   padding: 10px 12px;
   border-radius: 8px;
-  background: rgba(13, 20, 28, 0.88);
+  background: rgba(13, 20, 28, 0.9);
   color: #eef3f7;
   border: 1px solid rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(6px);
   font: 12px/1.35 system-ui, -apple-system, Segoe UI, sans-serif;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
 }
 .hd {
   display: flex;
@@ -169,9 +248,26 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 8px;
 }
+.title-wrap {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .hd-btns {
   display: flex;
   gap: 4px;
+  flex-shrink: 0;
+}
+.subbar {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 11px;
+  color: #9fb0c4;
+}
+.ok {
+  color: #81c784;
 }
 .badge {
   display: inline-block;
@@ -212,8 +308,12 @@ onBeforeUnmount(() => {
   color: #8fa1b5;
 }
 .v {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
+}
+.v.mono {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
 }
 .v small {
   font-weight: 400;
@@ -230,13 +330,43 @@ onBeforeUnmount(() => {
   color: #ffe08a;
   font-size: 10px;
 }
-.views {
+.sec {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.sec-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #8fa1b5;
+  margin-bottom: 5px;
+}
+.hint {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 10px;
+  color: #7c8fa3;
+}
+.row {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-top: 9px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 8px;
+  font-size: 11.5px;
+}
+.checks label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
 }
 button {
   padding: 3px 7px;
@@ -246,6 +376,7 @@ button {
   color: #eef3f7;
   font: inherit;
   font-size: 11px;
+  text-transform: capitalize;
   cursor: pointer;
 }
 button:hover {

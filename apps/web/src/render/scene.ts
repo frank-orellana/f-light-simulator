@@ -1,6 +1,7 @@
 import { Engine } from '@babylonjs/core/Engines/engine';
 import '@babylonjs/core/Engines/AbstractEngine/abstractEngine.timeQuery';
 import '@babylonjs/core/Engines/Extensions/engine.query';
+import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation';
 import { Scene } from '@babylonjs/core/scene';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -52,6 +53,15 @@ export interface FrameCost { cpu: number; draws: number; triangles: number; gpu?
 /** A shader that failed to compile, with what is needed to debug it. */
 export interface ShaderFailure { shader: string; errors: string; gpu: string }
 
+export interface DebugLayers {
+  trees: boolean;
+  buildings: boolean;
+  runways: boolean;
+  worldTerrain: boolean;
+  wireframe: boolean;
+  fog: boolean;
+}
+
 export interface Renderer {
   setAircraft(look: AirplaneLook): void;
   /** Builds this map's scenery in place of the last one's. */
@@ -60,6 +70,14 @@ export interface Renderer {
   setTraining(markers: readonly TrainingMarker[], callout?: PartCallout | null): void;
   /** Moves the RC pilot's eyes in Ground view (e.g. for a lesson anchor). */
   setPilot(at: Vec3): void;
+  /** Dev preview: enables free orbit/pan/zoom ArcRotateCamera over the map. */
+  setFreeCamera(on: boolean, resetTarget?: Vec3): void;
+  /** Dev preview: resets the free camera back over the airport. */
+  resetFreeCamera(target?: Vec3): void;
+  /** Dev preview: toggles visibility of map layers and debug rendering modes. */
+  setDebugLayers(layers: Partial<DebugLayers>): void;
+  /** Dev preview: active camera world position [x, y, z]. */
+  cameraPosition(): Vec3;
   /** The field of view drawn for a view with this change applied, in degrees. */
   fieldOfView(view: FovView, changeDegrees: number): number;
   /**
@@ -364,6 +382,41 @@ export function startRenderer(
   }
 
   const main = createCameraRig(scene, plane, () => current);
+  let freeCam: ArcRotateCamera | undefined;
+  let freeCamActive = false;
+  const debugLayers: DebugLayers = {
+    trees: true, buildings: true, runways: true, worldTerrain: true, wireframe: false, fog: true,
+  };
+  function applyDebugLayers() {
+    field?.showTrees(debugLayers.trees);
+    field?.showBuildings(debugLayers.buildings);
+    field?.showRunways(debugLayers.runways);
+    world.setEnabled(debugLayers.worldTerrain);
+    scene.forceWireframe = debugLayers.wireframe;
+    scene.fogEnabled = debugLayers.fog;
+  }
+  function ensureFreeCam(target?: Vec3): ArcRotateCamera {
+    if (!freeCam) {
+      const [tx, ty, tz] = target ?? [0, 0, 0];
+      freeCam = new ArcRotateCamera('previewCam', -Math.PI / 2, Math.PI / 3, 520, new Vector3(tx, ty, tz), scene);
+      freeCam.minZ = 0.5;
+      freeCam.maxZ = 20000;
+      freeCam.lowerRadiusLimit = 8;
+      freeCam.upperRadiusLimit = 12000;
+      freeCam.lowerBetaLimit = 0.02;
+      freeCam.upperBetaLimit = Math.PI / 2 - 0.01;
+      freeCam.wheelDeltaPercentage = 0.05;
+      freeCam.panningSensibility = 35;
+      freeCam.panningAxis = new Vector3(1, 0, 1);
+      freeCam.inertia = 0.7;
+    } else if (target) {
+      freeCam.setTarget(new Vector3(target[0], target[1], target[2]));
+      freeCam.alpha = -Math.PI / 2;
+      freeCam.beta = Math.PI / 3;
+      freeCam.radius = 520;
+    }
+    return freeCam;
+  }
   // The radio's small video shows near trees only.
   const radio = createRadioScreen(
     scene, plane, () => current, main, (mesh, eye) => !!field?.treeBeyond(mesh, eye.x, eye.z, RADIO_TREES),
@@ -422,11 +475,17 @@ export function startRenderer(
 
     shadowCasters ??= plane.getChildMeshes().filter(castsShadow);
     sun.update(graphics.shadows, shadowCasters, field?.casters ?? NO_MESHES, field?.trees ?? NO_MESHES, plane.position);
-    main.update(getView(), dt, graphics.fov);
-    const eye = main.camera.globalPosition;
-    world.update(dt, eye.x, eye.z, eye.y);
-    field?.update(eye, plane.position);
-    if (cabin && getView() === 'cockpit') cabin.update(state);
+    if (freeCamActive && freeCam) {
+      const eye = freeCam.globalPosition;
+      world.update(dt, eye.x, eye.z, eye.y);
+      field?.update(eye, freeCam.target);
+    } else {
+      main.update(getView(), dt, graphics.fov);
+      const eye = main.camera.globalPosition;
+      world.update(dt, eye.x, eye.z, eye.y);
+      field?.update(eye, plane.position);
+    }
+    if (cabin && !freeCamActive && getView() === 'cockpit') cabin.update(state);
     moving?.update(state);
     heli?.update(state);
     training.update(trainingMarkers, trainingCallout, dt);
@@ -468,6 +527,7 @@ export function startRenderer(
     setMap(map) {
       warm = false; // its scenery's shaders
       setMap(map);
+      applyDebugLayers();
     },
     setTraining(markers, callout = null) {
       trainingMarkers = markers;
@@ -476,6 +536,32 @@ export function startRenderer(
     setPilot(at) {
       if (debugPilot) return; // a test spot stays put
       PILOT.set(at[0], at[1], at[2]);
+    },
+    setFreeCamera(on, resetTarget) {
+      freeCamActive = on;
+      if (on) {
+        const cam = ensureFreeCam(resetTarget);
+        cam.attachControl(canvas, true);
+        scene.activeCamera = cam;
+      } else {
+        freeCam?.detachControl();
+        scene.activeCamera = main.camera;
+      }
+    },
+    resetFreeCamera(target) {
+      const cam = ensureFreeCam(target ?? [0, 0, 0]);
+      cam.setTarget(new Vector3(...(target ?? [0, 0, 0])));
+      cam.alpha = -Math.PI / 2;
+      cam.beta = Math.PI / 3;
+      cam.radius = 520;
+    },
+    setDebugLayers(layers) {
+      Object.assign(debugLayers, layers);
+      applyDebugLayers();
+    },
+    cameraPosition() {
+      const p = (freeCamActive && freeCam ? freeCam : main.camera).globalPosition;
+      return [p.x, p.y, p.z];
     },
     screenPoint,
     cost: () => cost,

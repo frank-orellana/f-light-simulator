@@ -86,7 +86,7 @@ export function createWorldTerrain(scene: Scene) {
   material.specularColor = Color3.Black();
   material.zOffset = 2; // behind the map's own ground where they overlap
   const loaded = new Map<string, Loaded>();
-  let map: FieldMap | undefined, skip = 0, wait = 0, clock = 0;
+  let map: FieldMap | undefined, skip = 0, wait = 0, clock = 0, enabled = true;
 
   const parent = (t: TileKey): TileKey => ({ z: t.z - 1, x: t.x >> 1, y: t.y >> 1 });
 
@@ -116,9 +116,10 @@ export function createWorldTerrain(scene: Scene) {
 
   /** Shows a tile or not, to the eye and to the physics (FieldMap.world). */
   function show(entry: Loaded, on: boolean) {
-    if (!entry.mesh || entry.mesh.isEnabled(false) === on) return;
-    entry.mesh.setEnabled(on);
-    if (on) map?.world?.show(entry.tile, entry.chunk!);
+    const visible = on && enabled;
+    if (!entry.mesh || entry.mesh.isEnabled(false) === visible) return;
+    entry.mesh.setEnabled(visible);
+    if (visible) map?.world?.show(entry.tile, entry.chunk!);
     else map?.world?.hide(entry.tile);
   }
 
@@ -138,9 +139,15 @@ export function createWorldTerrain(scene: Scene) {
       skip = map?.terrain ? terrainReach(map.terrain) : 0;
       wait = 0;
     },
+    setEnabled(on: boolean) {
+      if (enabled === on) return;
+      enabled = on;
+      wait = 0;
+      if (!on) for (const entry of loaded.values()) show(entry, false);
+    },
     /** Each frame: the camera at x, z (map frame), height m above the map's origin. */
     update(dt: number, x: number, z: number, height: number) {
-      if (!map) return;
+      if (!map || !enabled) return;
       clock += dt;
       if ((wait -= dt) > 0) return;
       wait = EVERY;
