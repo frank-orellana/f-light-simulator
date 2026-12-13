@@ -386,11 +386,15 @@ The plan is TREES.md; steps in its order.
       spawning immediately on procedural runways via `fieldMapFromAirport()` + streamed world tiles
       when no built POI package exists; geodata also supports building worldwide airports via
       OurAirports `runways.csv` + US NAIP / EOX Sentinel-2 defaults.
-- [x] Global coarse world fallback (`z3` bundled + `z6` server): `worldTerrain.ts` keeps
-      `WORLD_TILES.minZoom = 9` and synthesizes missing `z9` terrain chunks (`sampleSubChunk`) and
-      cropped imagery UVs from `COARSE_ZOOMS = [6, 3]`; `pnpm --filter geodata world-global` bakes
-      global `z3` (~1.2 MB bundled in `apps/web/public/tiles/`) and `z6` (4,096 tiles for server/R2).
-      *(Next: bake & upload `z6` + host the airport search index when prod R2/CDN is set up.)*
+- [x] Global coarse world fallback (`z3` bundled + `z6` server) & dynamic on-demand tile baking:
+      `worldTerrain.ts` keeps `WORLD_TILES.minZoom = 9` and synthesizes missing `z9` terrain chunks
+      (`sampleSubChunk`) and cropped imagery UVs from `COARSE_ZOOMS = [6, 3]`; `pnpm --filter geodata
+      world-global` bakes global `z3` (~1.2 MB bundled in `apps/web/public/tiles/`) and `z6` (4,096
+      tiles for server/R2). On cache miss in dev (`apps/geodata/src/place/onDemandTiles.ts`),
+      `/places/tiles/{terrain,imagery,trees}/` dynamically bakes and caches `z9–z13` terrain (AWS
+      Terrarium), `z9–z13` imagery (MassGIS / US NAIP / EOX Sentinel-2), and `z14` trees (ESA
+      WorldCover 10 m) on the fly for any airport on Earth. *(Next: replicate this write-through
+      tile cache in prod behind R2/CDN alongside the airport search index.)*
 - [ ] Imagery coverage per airport: index which sources in `data/index.sqlite` cover each airport
       and at what resolution.
 - [ ] Landmarks: populate the `landmarks` table via Wikidata SPARQL (US/world peaks, canyons,

@@ -75,15 +75,15 @@ function sampleClass(cover: CoverRaster, lat: number, lon: number): number {
 
 function generateTileTrees(
   tile: TileKey,
-  origin: GeoPoint,
+  widthM: number,
+  heightM: number,
   sampleAt: (lat: number, lon: number) => number,
   source: WorldTreeSource,
   spacing: number,
 ): WorldTree[] {
   const { west, east, south, north } = tileBounds(tile);
-  const rect = tileRect(origin, tile);
-  const cols = Math.max(1, Math.round((rect.x1 - rect.x0) / spacing));
-  const rows = Math.max(1, Math.round((rect.z1 - rect.z0) / spacing));
+  const cols = Math.max(1, Math.round(widthM / spacing));
+  const rows = Math.max(1, Math.round(heightM / spacing));
   const seed = ((tile.x * 73856093) ^ (tile.y * 19349663) ^ (tile.z * 83492791)) >>> 0;
   const rand = random(seed || 17);
   const out: WorldTree[] = [];
@@ -104,6 +104,36 @@ function generateTileTrees(
     }
   }
   return out;
+}
+
+/** Approximate tile dimensions in metres (origin-independent). */
+function tileSizeMeters(tile: TileKey): [number, number] {
+  const { west, east, south, north } = tileBounds(tile);
+  const midLat = ((south + north) / 2) * Math.PI / 180;
+  const widthM = (east - west) * 111320 * Math.cos(midLat);
+  const heightM = (north - south) * 111320;
+  return [Math.max(1, widthM), Math.max(1, heightM)];
+}
+
+/** Bakes a single origin-independent z14 FLWT tree tile using a shared ESA WorldCover sampler. */
+export async function bakeSingleEsaTreeTile(
+  tile: TileKey,
+  sampler: EsaWorldCoverSampler,
+  forest: Record<number, Stand>,
+  spacing = DEFAULT_SPACING_M,
+): Promise<Uint8Array> {
+  const { south, west, north, east } = tileBounds(tile);
+  await sampler.preloadBBox(south, west, north, east);
+  const [widthM, heightM] = tileSizeMeters(tile);
+  const trees = generateTileTrees(
+    tile,
+    widthM,
+    heightM,
+    (lat, lon) => sampler.sample(lat, lon),
+    { id: 'world-esa-worldcover', kind: 'esa-worldcover', forest },
+    spacing,
+  );
+  return encodeWorldTrees(trees);
 }
 
 export interface BakeWorldTreesOptions {
@@ -152,7 +182,8 @@ export async function bakeWorldTrees(
     const sampleAt = (lat: number, lon: number) => sampler.sample(lat, lon);
     for (const tile of pending) {
       done++;
-      const trees = generateTileTrees(tile, origin, sampleAt, source, spacing);
+      const rect = tileRect(origin, tile);
+      const trees = generateTileTrees(tile, rect.x1 - rect.x0, rect.z1 - rect.z0, sampleAt, source, spacing);
       const data = encodeWorldTrees(trees);
       const file = join(outDir, `${tileName(tile)}.bin`);
       mkdirSync(dirname(file), { recursive: true });
@@ -178,7 +209,8 @@ export async function bakeWorldTrees(
       const sampleAt = cover ? (lat: number, lon: number) => sampleClass(cover, lat, lon) : undefined;
       for (const tile of children) {
         done++;
-        const trees = sampleAt ? generateTileTrees(tile, origin, sampleAt, source, spacing) : [];
+        const rect = tileRect(origin, tile);
+        const trees = sampleAt ? generateTileTrees(tile, rect.x1 - rect.x0, rect.z1 - rect.z0, sampleAt, source, spacing) : [];
         const data = encodeWorldTrees(trees);
         const file = join(outDir, `${tileName(tile)}.bin`);
         mkdirSync(dirname(file), { recursive: true });

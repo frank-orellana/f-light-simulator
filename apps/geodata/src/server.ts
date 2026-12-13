@@ -15,6 +15,7 @@ import type { CreateJobInput } from './jobs.ts';
 import { airportsInBounds, getOurAirportRunways, searchAirports } from './ourairports.ts';
 import { CACHE, DATA, INDEX_DB, PLACES_DIR, PUBLIC_DIR, ROOT, TILES_DIR, UA } from './paths.ts';
 import { BUILDER_VERSION, ftToM } from './place/manifest.ts';
+import { getOrBakeWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
 import { SyncError, syncPlaceToWeb, type SyncPlaceResult } from './place/sync.ts';
 import { enrichAirportMapItems, getPoiDetail, listFeaturedPois, loadBuiltPlaces } from './poi.ts';
 import { boxesIntersect, loadTileSourcesFromDb, publicSource } from './sources.ts';
@@ -665,6 +666,29 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       }),
     );
     return send(res, 200, out);
+  }
+
+  if (req.method === 'GET' && (m = /^\/places\/tiles\/(terrain|imagery|trees)\/(\d+)\/(\d+)\/(\d+)\.(bin|jpg)$/.exec(p))) {
+    const kind = m[1] as DynamicTileKind;
+    const z = +m[2], x = +m[3], y = +m[4], ext = m[5];
+    const expectedExt = kind === 'imagery' ? 'jpg' : 'bin';
+    if (ext !== expectedExt) return send(res, 404, { error: 'not found' });
+    const f = path.resolve(PLACES_DIR, 'tiles', kind, String(z), String(x), `${y}.${ext}`);
+    if (!f.startsWith(PLACES_DIR + path.sep)) return send(res, 403, { error: 'forbidden' });
+    const mime = MIME[`.${ext}`] || 'application/octet-stream';
+    try {
+      const buf = await fsp.readFile(f);
+      res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'public, max-age=86400' });
+      res.end(buf);
+      return;
+    } catch {
+      if (process.env.GEODATA_ON_DEMAND_TILES === '0') return send(res, 404, { error: 'not found' });
+      const baked = await getOrBakeWorldTile(db, kind, { z, x, y }, PLACES_DIR);
+      if (!baked) return send(res, 404, { error: 'not found' });
+      res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'public, max-age=86400' });
+      res.end(baked);
+      return;
+    }
   }
 
   if (req.method === 'GET' && p.startsWith('/places/')) {

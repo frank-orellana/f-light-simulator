@@ -170,7 +170,7 @@ const WORLD_S2_IMAGERY: PlaceRecipe['imagery'] = {
   ],
 };
 
-const ESA_WORLDCOVER_FOREST: Record<number, Stand> = {
+export const ESA_WORLDCOVER_FOREST: Record<number, Stand> = {
   10: { place: 0, conifers: 0.35, density: 0.9, height: [9, 20] },  // Tree cover
   20: { place: 2, conifers: 0.2, density: 0.25, height: [2.5, 6] }, // Shrubland
   95: { place: 1, conifers: 0.05, density: 0.75, height: [5, 12] }, // Mangroves

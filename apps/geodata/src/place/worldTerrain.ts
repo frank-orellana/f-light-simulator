@@ -77,6 +77,15 @@ async function bake(tile: TileKey, tolerance: number) {
   return { chunk, triangles };
 }
 
+/** Bakes a single origin-independent world terrain tile (z/x/y -> FLTR .bin bytes). */
+export async function bakeSingleTerrainTile(tile: TileKey): Promise<Uint8Array> {
+  const { south, north } = tileBounds(tile);
+  const midLat = ((south + north) / 2) * Math.PI / 180;
+  const width = Math.max(1000, (40075017 * Math.cos(midLat)) / 2 ** tile.z);
+  const made = await bake(tile, (width / 2 ** TILE_K) * TOLERANCE);
+  return encodeTerrain(1, width, [made.chunk]);
+}
+
 /** Bakes the world tiles within radius m of origin into outDir/z/x/y.bin, skipping those there unless force is set. */
 export async function bakeWorldTiles(
   name: string,

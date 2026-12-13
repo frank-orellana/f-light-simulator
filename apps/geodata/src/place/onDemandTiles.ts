@@ -1,0 +1,172 @@
+// Dynamic on-demand world tile baker with write-through disk cache under data/places/tiles/.
+// Lets the simulator stream real z9-z13 terrain (AWS Terrarium), z9-z13 imagery (MassGIS in MA,
+// US NAIP across the US, EOX Sentinel-2 cloudless 2016 CC BY 4.0 worldwide), and z14 trees
+// (ESA WorldCover 10 m CC BY 4.0) for ANY airport on Earth without pre-baking it first.
+//
+// Requests for the same tile are deduplicated, upstream work is bounded by a semaphore, and
+// baked files are written atomically so subsequent visits serve straight from disk.
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
+import { EsaWorldCoverSampler } from './esaWorldCover.ts';
+import { ESA_WORLDCOVER_FOREST } from './recipes.ts';
+import { tileBounds, tileName, WORLD_TILES, WORLD_TREE_ZOOM, type TileKey } from './simCore.ts';
+import { bakeCoarseTerrainTile } from './worldGlobal.ts';
+import { bakeSingleImageryTile, resolveSourcesById, type WorldImagerySource } from './worldImagery.ts';
+import { bakeSingleTerrainTile } from './worldTerrain.ts';
+import { bakeSingleEsaTreeTile } from './worldTrees.ts';
+
+export type DynamicTileKind = 'terrain' | 'imagery' | 'trees';
+
+const MA_BBOX = { south: 41.2, north: 42.9, west: -73.55, east: -69.9 };
+const US_BBOXES = [
+  { south: 24.3, north: 49.5, west: -125.0, east: -66.8 },   // CONUS
+  { south: 51.0, north: 71.5, west: -179.2, east: -129.9 },  // Alaska
+  { south: 18.8, north: 22.3, west: -160.5, east: -154.7 },  // Hawaii
+  { south: 17.8, north: 18.6, west: -67.3, east: -65.2 },    // Puerto Rico
+];
+
+function intersects(
+  a: { south: number; north: number; west: number; east: number },
+  b: { south: number; north: number; west: number; east: number },
+): boolean {
+  return a.west <= b.east && a.east >= b.west && a.south <= b.north && a.north >= b.south;
+}
+
+class Semaphore {
+  private active = 0;
+  private queue: (() => void)[] = [];
+  private readonly max: number;
+  constructor(max: number) {
+    this.max = max;
+  }
+  async run<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.active >= this.max) {
+      await new Promise<void>((resolve) => this.queue.push(resolve));
+    }
+    this.active++;
+    try {
+      return await fn();
+    } finally {
+      this.active--;
+      this.queue.shift()?.();
+    }
+  }
+}
+
+const inFlight = new Map<string, Promise<Buffer | null>>();
+const limiters: Record<DynamicTileKind, Semaphore> = {
+  terrain: new Semaphore(4),
+  imagery: new Semaphore(4),
+  trees: new Semaphore(2),
+};
+const sourceCache = new Map<string, WorldImagerySource[]>();
+const esaSampler = new EsaWorldCoverSampler();
+
+/** Picks a commercial-safe, attribution-verified imagery cascade for the tile's location and zoom. */
+function imagerySourcesForTile(db: DatabaseSync, tile: TileKey): WorldImagerySource[] {
+  let ids: string[];
+  if (tile.z <= 5) {
+    ids = ['world-nasa-bluemarble', 'world-eox-s2cloudless'];
+  } else if (tile.z <= 7) {
+    ids = ['world-eox-s2cloudless', 'world-nasa-bluemarble'];
+  } else {
+    const b = tileBounds(tile);
+    if (intersects(b, MA_BBOX)) {
+      ids = ['us-ma-massgis-ortho-2025', 'us-naip', 'world-eox-s2cloudless'];
+    } else if (US_BBOXES.some((u) => intersects(b, u))) {
+      ids = ['us-naip', 'world-eox-s2cloudless'];
+    } else {
+      ids = ['world-eox-s2cloudless'];
+    }
+  }
+  const key = ids.join(',');
+  let resolved = sourceCache.get(key);
+  if (!resolved) {
+    resolved = resolveSourcesById(db, ids);
+    sourceCache.set(key, resolved);
+  }
+  return resolved;
+}
+
+/** Validates whether a requested world tile coordinate is eligible for on-demand baking. */
+export function isValidDynamicTile(kind: DynamicTileKind, tile: TileKey): boolean {
+  const { z, x, y } = tile;
+  if (!Number.isInteger(z) || !Number.isInteger(x) || !Number.isInteger(y)) return false;
+  if (z < 0 || z > 15) return false;
+  const max = 2 ** z;
+  if (x < 0 || x >= max || y < 0 || y >= max) return false;
+  if (kind === 'trees') return z === WORLD_TREE_ZOOM;
+  return (z >= WORLD_TILES.minZoom && z <= WORLD_TILES.maxZoom) || z === 6 || z === 3;
+}
+
+function writeAtomic(file: string, data: Uint8Array | Buffer): void {
+  mkdirSync(dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  writeFileSync(tmp, data);
+  try {
+    renameSync(tmp, file);
+  } catch {
+    try { unlinkSync(tmp); } catch { /* ignore */ }
+    if (!existsSync(file)) writeFileSync(file, data);
+  }
+}
+
+/**
+ * Returns the requested world tile from disk cache if present, or bakes it on demand,
+ * writes it atomically to `placesDir/tiles/<kind>/<z>/<x>/<y>.<ext>`, and returns its bytes.
+ */
+export async function getOrBakeWorldTile(
+  db: DatabaseSync,
+  kind: DynamicTileKind,
+  tile: TileKey,
+  placesDir: string,
+): Promise<Buffer | null> {
+  if (!isValidDynamicTile(kind, tile)) return null;
+  const ext = kind === 'imagery' ? 'jpg' : 'bin';
+  const name = tileName(tile);
+  const file = join(placesDir, 'tiles', kind, `${name}.${ext}`);
+  if (existsSync(file)) return readFileSync(file);
+
+  const key = `${kind}/${name}`;
+  const pending = inFlight.get(key);
+  if (pending) return pending;
+
+  const task = limiters[kind].run(async () => {
+    if (existsSync(file)) return readFileSync(file);
+    try {
+      let out: Buffer | Uint8Array | undefined;
+      let detail = '';
+      if (kind === 'terrain') {
+        out = tile.z < WORLD_TILES.minZoom
+          ? await bakeCoarseTerrainTile(tile)
+          : await bakeSingleTerrainTile(tile);
+        detail = 'terrarium';
+      } else if (kind === 'imagery') {
+        const sources = imagerySourcesForTile(db, tile);
+        if (!sources.length) return null;
+        out = await bakeSingleImageryTile(tile, sources, {
+          pixels: 512,
+          quality: tile.z <= 6 ? 78 : 80,
+        });
+        detail = sources[0].id;
+      } else {
+        out = await bakeSingleEsaTreeTile(tile, esaSampler, ESA_WORLDCOVER_FOREST);
+        detail = 'world-esa-worldcover';
+      }
+      if (!out) return null;
+      const buf = Buffer.isBuffer(out) ? out : Buffer.from(out.buffer, out.byteOffset, out.byteLength);
+      writeAtomic(file, buf);
+      console.log(`[on-demand] baked ${kind}/${name}.${ext} (${(buf.length / 1024).toFixed(1)} KB, ${detail})`);
+      return buf;
+    } catch (err) {
+      console.warn(`[on-demand] failed ${kind}/${name}.${ext}:`, err instanceof Error ? err.message : err);
+      return null;
+    }
+  }).finally(() => {
+    inFlight.delete(key);
+  });
+
+  inFlight.set(key, task);
+  return task;
+}

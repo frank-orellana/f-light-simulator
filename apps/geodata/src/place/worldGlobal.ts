@@ -36,7 +36,7 @@ function every(heights: Float32Array, size: number, step: number) {
   return { size: n, heights: out };
 }
 
-async function bakeCoarseTerrainTile(tile: TileKey) {
+export async function bakeCoarseTerrainTile(tile: TileKey) {
   const { west, east, south, north } = tileBounds(tile);
   const k = tile.z <= 4 ? 5 : 6; // 33x33 at z<=4, 65x65 at z5-6
   const size = 2 ** k + 1;
