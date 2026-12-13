@@ -4,9 +4,9 @@
   "slug": "kowd",
   "name": "Norwood Memorial Airport",
   "kind": "airport",
-  "version": 6,
-  "built": "2026-12-12T23:47:05.688Z",
-  "builder": "geodata build-place 1",
+  "version": 9,
+  "built": "2026-12-13T02:42:44.015Z",
+  "builder": "geodata build-place 3",
   "origin": {
     "lat": 42.19052027,
     "lon": -71.17293083,
@@ -163,6 +163,20 @@
     "format": "FLTR",
     "sourceId": "world-terrain-tiles-aws"
   },
+  "features": {
+    "trees": {
+      "file": "trees.bin",
+      "sourceId": "us-ma-ccap-2016"
+    },
+    "buildings": {
+      "file": "buildings.json",
+      "sourceId": "us-ma-massgis-structures"
+    },
+    "water": {
+      "file": "water.json",
+      "sourceId": "us-ma-ccap-2016"
+    }
+  },
   "landmarks": [],
   "worldReach_m": 10000,
   "sources": [
@@ -192,6 +206,24 @@
       "attributionRequired": "yes",
       "termsUrl": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
       "vintage": null
+    },
+    {
+      "id": "us-ma-ccap-2016",
+      "licence": "Public domain",
+      "credit": null,
+      "commercialRedistribution": "yes",
+      "attributionRequired": "no",
+      "termsUrl": null,
+      "vintage": "2016"
+    },
+    {
+      "id": "us-ma-massgis-structures",
+      "licence": "Public domain",
+      "credit": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "requested",
+      "termsUrl": "https://www.mass.gov/orgs/massgis-bureau-of-geographic-information",
+      "vintage": "current"
     }
   ],
   "release": {
@@ -201,8 +233,13 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 937,
-      "sha256": "91104c5523d369fafafa00b466ffc4c76fc4332637c5058cc870505d181d0797"
+      "bytes": 1348,
+      "sha256": "0c62c4f3e8567bc9b863d18a204cc8b6f73af11ecffd4d20f23edf7c55a94c42"
+    },
+    {
+      "path": "buildings.json",
+      "bytes": 289234,
+      "sha256": "24b9ae907843bf08fd4a296ade73f91c773255a36246af1550d1787db85d889c"
     },
     {
       "path": "far.jpg",
@@ -223,6 +260,16 @@
       "path": "terrain.bin",
       "bytes": 1972868,
       "sha256": "536da154fa157c3130462745a97dd9f128a2eca5755962ce63f3f097c9a6a56b"
+    },
+    {
+      "path": "trees.bin",
+      "bytes": 85336,
+      "sha256": "519c326dc4ff7ece2f37c115da1d7cd0f75a0fd71523905eacf5d33795ad9af8"
+    },
+    {
+      "path": "water.json",
+      "bytes": 11732,
+      "sha256": "f8e4f2e95510c0b1d28bcbbd43535f4b85e11755afedd02e7b3dc797a659417d"
     }
   ]
 }

@@ -15,3 +15,14 @@ Terrain tiles by Mapzen / AWS Open Data (USGS 3DEP/SRTM/GMTED2010, EU-DEM Copern
   Licence: Open data (per-source attribution required; see Tilezen Joerd attribution)
   Commercial redistribution: yes
   Terms: https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+NOAA C-CAP high-resolution land cover 2016 (Massachusetts)
+  Source: us-ma-ccap-2016 (2016)
+  Licence: Public domain
+  Commercial redistribution: yes
+
+MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS
+  Source: us-ma-massgis-structures (current)
+  Licence: Public domain
+  Commercial redistribution: yes
+  Terms: https://www.mass.gov/orgs/massgis-bureau-of-geographic-information
