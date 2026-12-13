@@ -62,7 +62,13 @@ the aircraft approaches, and some POIs ship with the app.
    `pnpm world-terrain <ICAO | lat,lon> [km] [--out=dir]` in geodata, which bakes every tile a
    camera within that radius may draw into `apps/web/public/tiles/terrain` (not in git: 216 tiles,
    about 5 MB, for the 10 km square around Marshfield). Zoom 9 to 13 (a sample every 28 m), drawn
-   to 12 km.
+   to 12 km. For unbaked areas anywhere on Earth, `WORLD_TILES.minZoom` stays at `9` while
+   `worldTerrain.ts` falls back to `COARSE_ZOOMS = [6, 3]`: it fetches the enclosing `z6` (server)
+   or `z3` (bundled) terrain chunk and imagery tile, synthesizes a `z9` terrain chunk via
+   `sampleSubChunk()`, and crops the coarse imagery tile's UVs—avoiding huge distorted meshes.
+   `pnpm --filter geodata world-global <zooms> [--out=dir]` bakes global coarse levels (`z3`
+   bundled is 64 tiles, ~1.2 MB total with NASA Blue Marble; `z6` for server/CDN is 4,096 tiles
+   with EOX Sentinel-2 cloudless).
    *Imagery & vegetation on the same grid (two-tier ground):* rather than enlarging per-POI
    stitched JPEG rings (which loses resolution, duplicates coverage across nearby airports, and
    cannot scale to fly-anywhere) or stitching tile-aligned JPEGs that would still need a renderer

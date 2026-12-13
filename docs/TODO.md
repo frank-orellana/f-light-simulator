@@ -378,8 +378,12 @@ The plan is TREES.md; steps in its order.
       POIs (`filterPlaces`) and worldwide OurAirports + FAA NASR airports (`PLACES_BASE_URL/airports`),
       spawning immediately on procedural runways via `fieldMapFromAirport()` + streamed world tiles
       when no built POI package exists; geodata also supports building worldwide airports via
-      OurAirports `runways.csv` + US NAIP / EOX Sentinel-2 defaults. *(Next: bake global coarse
-      z0–z9 terrain/imagery tiles and host the airport search index in prod.)*
+      OurAirports `runways.csv` + US NAIP / EOX Sentinel-2 defaults.
+- [x] Global coarse world fallback (`z3` bundled + `z6` server): `worldTerrain.ts` keeps
+      `WORLD_TILES.minZoom = 9` and synthesizes missing `z9` terrain chunks (`sampleSubChunk`) and
+      cropped imagery UVs from `COARSE_ZOOMS = [6, 3]`; `pnpm --filter geodata world-global` bakes
+      global `z3` (~1.2 MB bundled in `apps/web/public/tiles/`) and `z6` (4,096 tiles for server/R2).
+      *(Next: bake & upload `z6` + host the airport search index when prod R2/CDN is set up.)*
 - [ ] Imagery coverage per airport: index which sources in `data/index.sqlite` cover each airport
       and at what resolution.
 - [ ] Landmarks: populate the `landmarks` table via Wikidata SPARQL (US/world peaks, canyons,
