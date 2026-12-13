@@ -152,18 +152,25 @@ interface GroundTile { x0: number; z0: number; x1: number; z1: number; chunk: Te
 export class WorldGround {
   private tiles = new Map<string, GroundTile>();
   private last?: GroundTile;
+  private _revision = 0;
   readonly origin: GeoPoint;
   constructor(origin: GeoPoint) {
     this.origin = origin;
   }
 
+  /** Monotonic counter incremented whenever visible world terrain tiles change. */
+  get revision(): number {
+    return this._revision;
+  }
+
   show(tile: TileKey, chunk: TerrainChunk) {
     this.tiles.set(tileName(tile), { ...tileRect(this.origin, tile), chunk });
+    this._revision++;
   }
 
   hide(tile: TileKey) {
     if (this.tiles.get(tileName(tile)) === this.last) this.last = undefined;
-    this.tiles.delete(tileName(tile));
+    if (this.tiles.delete(tileName(tile))) this._revision++;
   }
 
   /** Ground height at x, z, or undefined where no tile is shown. */

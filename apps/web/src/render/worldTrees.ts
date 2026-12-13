@@ -53,6 +53,7 @@ interface TileEntry {
   autumn?: Float32Array;
   builtScenery?: SceneryDetail;
   builtSkip?: number;
+  builtGroundRev?: number;
   used: number;
 }
 
@@ -161,6 +162,7 @@ export function createWorldTrees(scene: Scene) {
     entry.autumn = undefined;
     entry.builtScenery = undefined;
     entry.builtSkip = undefined;
+    entry.builtGroundRev = undefined;
   }
 
   function buildTileMesh(entry: TileEntry) {
@@ -214,6 +216,7 @@ export function createWorldTrees(scene: Scene) {
 
     entry.builtScenery = scenery;
     entry.builtSkip = treeSkip;
+    entry.builtGroundRev = map.world?.revision ?? 0;
     if (!matrices.length) return;
 
     const mesh = template.quad.clone(`worldTrees@${tileName(entry.tile)}`);
@@ -330,7 +333,13 @@ export function createWorldTrees(scene: Scene) {
           if (hasGroundFor(tile)) load(tile);
         } else {
           entry.used = clock;
-          if (entry.status === 'ready' && (entry.builtScenery !== scenery || entry.builtSkip !== treeSkip || (!entry.mesh && entry.trees?.length))) {
+          const groundRev = map.world?.revision ?? 0;
+          if (entry.status === 'ready' && (
+            entry.builtScenery !== scenery
+            || entry.builtSkip !== treeSkip
+            || entry.builtGroundRev !== groundRev
+            || (!entry.mesh && entry.trees?.length)
+          )) {
             buildTileMesh(entry);
           }
           entry.mesh?.setEnabled(enabled);
