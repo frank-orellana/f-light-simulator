@@ -357,10 +357,10 @@ The plan is TREES.md; steps in its order.
       hashes, and `index.json`), surfacing `Bundled ✓`, `Needs sync`, or `Draft only` on map
       tooltips and the POI detail panel. *(Later: also compare against remote prod R2 `index.json`
       once prod hosting exists.)*
-- [ ] Batch rebuild & sync-all in geodata: `Rebuild outdated (N)` queue with overall progress,
-      Stop button, optional auto-sync, `Sync all shippable`, plus CLI `pnpm --filter geodata
-      rebuild-places [--outdated] [--world] [--sync]` so builder bumps don't require clicking
-      airports one by one.
+- [x] Batch rebuild & sync-all in geodata: **Built Places** panel (`Rebuild outdated (N)`,
+      `Rebuild all`, `Sync needed / Sync all`, Stop button, auto-sync shippable toggle, live
+      progress bar + log) and CLI `pnpm --filter geodata rebuild-places [--outdated] [--world]
+      [--sync]` (`apps/geodata/src/rebuildPlaces.ts`).
 - [ ] Airport lookup for all airports: search supported POIs and any other airport (OurAirports +
       FAA NASR), falling back to global coarse terrain + ESA WorldCover + procedural runways when
       no built POI package exists.

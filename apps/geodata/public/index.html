@@ -62,6 +62,7 @@ code{background:#eef0f4;padding:0 3px;border-radius:3px;user-select:all;word-bre
 #rwyBar.on{display:inline-flex;gap:5px;align-items:center}
 </style></head><body>
 <div id="side">
+<div id="placesBox" class="psec" style="margin:0 0 8px"><div class="small">Loading built places…</div></div>
 <h2 data-tip="Set the reference point used to probe source coverage, pre-fill the download label, and center the Radius selector."><span>1</span>Location</h2>
 <div class="row"><input type="text" id="aq" placeholder="Airport: ICAO / IATA / name (e.g. KGHG, Marshfield)" autocomplete="off" data-tip="Search worldwide airports (OurAirports) enriched with FAA NASR runway data from data/index.sqlite (type 2+ characters)."></div>
 <div id="acRes"></div>
@@ -96,7 +97,7 @@ code{background:#eef0f4;padding:0 3px;border-radius:3px;user-select:all;word-bre
 <div style="position:relative;flex:1;display:flex"><div id="map"></div>
 <div class="mode"><label data-tip="Click anywhere on the map to move the pinned Location and re-check source coverage.&#10;Airport dots open the POI side panel with runways, built place data, downloads, and cache."><input type="radio" name="mode" value="pick" checked> Pick point</label><label data-tip="Shows the Selection tile level grid on the map.&#10;Click a cell to toggle it, Shift+drag to add a box, or Shift+Alt+drag to remove a box."><input type="radio" name="mode" value="tiles"> Select tiles</label>
 <label data-tip="Toggle the live preview overlay of the selected source on top of OpenStreetMap (fetched on demand through the local server, not saved to disk)."><input type="checkbox" id="showSrc" checked> source imagery</label>
-<span class="small" style="margin-left:4px" data-tip="Map POI marker colours:&#10;• Green: built place in data/places/&#10;• Blue: recipe ready (a preset in src/place/recipes.ts with custom spawn, imagery rings, or local buildings/land cover) or downloaded tile job&#10;• Red: airport (visible at zoom 8+)"><span class="dot" style="background:#1a7f37"></span>built <span class="dot" style="background:#2b5fd9"></span>recipe/tiles <span class="dot" style="background:#c0392b"></span>airport</span>
+<span class="small" style="margin-left:4px" data-tip="Map POI marker colours:&#10;• Green: built place (latest builder)&#10;• Amber: built place needing rebuild (older builder version)&#10;• Blue: recipe ready or downloaded tile job&#10;• Red: airport (visible at zoom 8+)"><span class="dot" style="background:#1a7f37"></span>built <span class="dot" style="background:#f59e0b"></span>rebuild <span class="dot" style="background:#2b5fd9"></span>recipe/tiles <span class="dot" style="background:#c0392b"></span>airport</span>
 <span id="rwyBar" class="small"><span id="rwyBarTxt"></span><button id="rwyBarFit" style="padding:1px 6px;font-size:11px" data-tip="Zoom the map to fit the currently displayed runway overlay.">Fit</button><button id="rwyBarClr" style="padding:1px 6px;font-size:11px" data-tip="Remove the runway overlay from the map.">Hide</button></span> <span id="gridHint" class="small" data-tip="Grid lines hide when more than 1,500 cells are in view to keep the map responsive. Zoom in or pick a lower Selection tile level."></span></div></div>
 <aside id="poiPanel" aria-label="POI details"></aside>
 <div id="tip"></div>
@@ -110,7 +111,7 @@ const fmt=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':(b/
 const lon2x=(lon,z)=>Math.max(0,Math.min(2**z-1,Math.floor((lon+180)/360*2**z)));
 const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.max(0,Math.min(2**z-1,Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)))};
 const x2lon=(x,z)=>x/2**z*360-180, y2lat=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI;
-const S={loc:null,sources:[],probe:{},probing:false,probeSeq:0,src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true,poi:null,poiFootprintSlug:null,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()},buildJob:null,buildWorld:true,buildFeatures:true,buildNoCache:false,buildClean:false,syncing:false,syncMsg:''};
+const S={loc:null,sources:[],probe:{},probing:false,probeSeq:0,src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true,poi:null,poiFootprintSlug:null,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()},buildJob:null,buildWorld:true,buildFeatures:true,buildNoCache:false,buildClean:false,syncing:false,syncMsg:'',places:[],builderVersion:0,batchJob:null,batchWorld:true,batchAutoSync:true,batchSyncing:false,batchMsg:''};
 
 // ---- tooltips
 const tipEl=$('#tip'); let tipTarget=null;
@@ -665,6 +666,7 @@ async function startPoiBuild(icao,sourceId,world,features,noCache,clean){
           clearInterval(buildPollTimer);
           if(j.status==='done'&&S.poi){
             loadFeaturedPois();
+            loadBuiltPlacesBox();
             openPoi({code:S.poi.code,ident:S.poi.ident,lat:S.poi.lat,lon:S.poi.lon,name:S.poi.name});
           }
         }
@@ -691,9 +693,12 @@ async function syncPoiToApp(slug){
     }
     if(S.poi){
       loadFeaturedPois();
+      loadBuiltPlacesBox();
       const savedMsg=S.syncMsg;
       await openPoi({code:S.poi.code,ident:S.poi.ident,lat:S.poi.lat,lon:S.poi.lon,name:S.poi.name});
       S.syncMsg=savedMsg;
+    } else {
+      loadBuiltPlacesBox();
     }
   }catch(e){
     S.syncMsg=`Sync failed: ${e.message||String(e)}`;
@@ -709,8 +714,153 @@ function selectSourceFromPoi(id){
   pickSource(id);
 }
 
+// ---- built places batch manager
+let batchPollTimer=null;
+async function loadBuiltPlacesBox(){
+  try{
+    const [res,bj]=await Promise.all([api('/api/places'),api('/api/batch-build').catch(()=>null)]);
+    S.places=res.places||[];
+    S.builderVersion=res.currentBuilderVersion||0;
+    if(bj)S.batchJob=bj;
+    renderBuiltPlacesBox();
+    if(S.batchJob?.status==='running')ensureBatchPoll();
+  }catch{}
+}
+
+function renderBuiltPlacesBox(){
+  const box=$('#placesBox'); if(!box)return;
+  const list=S.places||[];
+  const outdated=list.filter(p=>p.needsRebuild);
+  const needSync=list.filter(p=>p.shippable&&p.syncState!=='synced');
+  const shippable=list.filter(p=>p.shippable);
+  const bj=S.batchJob;
+  const running=bj?.status==='running';
+  const summaryParts=[`${list.length} built`];
+  if(outdated.length)summaryParts.push(`${outdated.length} rebuild`);
+  if(needSync.length)summaryParts.push(`${needSync.length} sync`);
+
+  let html=`<h3 style="margin-bottom:5px" data-tip="All built places in data/places/. Shows builder version (current v${S.builderVersion}) and whether each place matches apps/web/public/places/.">Built Places <span>${esc(summaryParts.join(' · '))}</span></h3>`;
+  if(!list.length){
+    html+='<div class="small">No built places yet. Click an airport on the map and choose Build for Simulator.</div>';
+    box.innerHTML=html;
+    return;
+  }
+  const syncLabel=S.batchSyncing?'Syncing…':(needSync.length?`Sync needed (${needSync.length})`:`Sync all (${shippable.length})`);
+  html+=`<div class="row" style="margin:0 0 4px">`+
+    `<button id="batchOutdatedBtn" class="${outdated.length?'primary':''}" ${(!outdated.length||running)?'disabled':''} data-tip="Sequentially rebuild every built place whose builder version is older than v${S.builderVersion}.">${running?'Building…':`Rebuild outdated (${outdated.length})`}</button>`+
+    `<button id="batchAllBtn" ${running?'disabled':''} data-tip="Sequentially rebuild all ${list.length} built places.">Rebuild all</button>`+
+    `<button id="batchSyncBtn" ${(!shippable.length||S.batchSyncing||running)?'disabled':''} data-tip="${needSync.length?'Sync all shippable places whose local build differs from apps/web/public/places/.':'Re-sync all shippable built places into apps/web/public/places/.'}">${syncLabel}</button>`+
+    (running?`<button id="batchStopBtn" style="border-color:#c62828;color:#b3261e" data-tip="Stop the running batch rebuild.">Stop</button>`:'')+
+    `</div>`+
+    `<div class="row small" style="margin:0 0 4px;gap:10px">`+
+      `<label data-tip="Also bake surrounding Web Mercator terrain, imagery, and tree tiles (reuses already-baked shared tiles)."><input type="checkbox" id="batchWorldChk" ${S.batchWorld?'checked':''} ${running?'disabled':''}> World tiles</label>`+
+      `<label data-tip="Automatically sync each shippable place to apps/web/public/places/ as soon as its rebuild finishes."><input type="checkbox" id="batchAutoSyncChk" ${S.batchAutoSync?'checked':''} ${running?'disabled':''}> Auto-sync shippable</label>`+
+    `</div>`;
+
+  if(S.batchMsg){
+    const err=S.batchMsg.startsWith('Sync failed')||S.batchMsg.startsWith('Batch failed');
+    html+=`<div class="small" style="margin:4px 0;padding:4px 6px;border-radius:4px;background:${err?'#fef2f2;border:1px solid #fecaca;color:#b3261e':'#ecfdf5;border:1px solid #a7f3d0;color:#065f46'}"><b>${err?'✗':'✓'}</b> ${esc(S.batchMsg)}</div>`;
+  }
+  if(bj){
+    const pct=Math.max(0,Math.min(100,bj.progress??(bj.status==='done'?100:0)));
+    html+=`<div style="margin:4px 0 6px"><div class="row" style="justify-content:space-between;margin:0"><span><span class="b ${bj.status==='done'?'ok':bj.status==='failed'||bj.status==='cancelled'?'blocked':'caution'}">${esc(bj.status)}</span> <span class="small">${esc(bj.stage||'')}</span></span><span class="small">${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div><pre id="batchLog" style="margin:4px 0 0;padding:5px;background:#0f172a;color:#e2e8f0;border-radius:4px;font-size:10px;max-height:110px;overflow:auto;white-space:pre-wrap">${esc((bj.log||[]).slice(-20).join('\n'))}</pre></div>`;
+  }
+  html+=`<details ${list.length<=8?'open':''}><summary class="small" style="cursor:pointer;color:#59647a">Places (${list.length})</summary><ul class="plist">`+
+    list.map(p=>{
+      const bdg=p.needsRebuild
+        ?`<span class="b caution" data-tip="Built with builder v${p.builderVersion||'?'}, current is v${p.currentBuilderVersion}">v${p.builderVersion||'?'}→v${p.currentBuilderVersion}</span>`
+        :'';
+      const sbdg=p.syncState==='synced'
+        ?`<span class="b ok" data-tip="Matches apps/web/public/places/${esc(p.slug)}/">bundled</span>`
+        :p.syncState==='stale'
+          ?`<span class="b" style="background:#dbeafe;color:#1e40af" data-tip="Local v${p.version} differs from bundled v${p.bundledVersion||'?'}">needs sync</span>`
+          :`<span class="b" style="background:#f1f5f9;color:#475569" data-tip="Draft in data/places/ only">draft</span>`;
+      return `<li style="display:flex;justify-content:space-between;align-items:center;gap:4px;cursor:pointer" class="bpRow" data-slug="${esc(p.slug)}"><span><b>${esc(p.icao||p.slug)}</b> <span class="small">${esc(p.name)}</span></span><span>${bdg}${sbdg}</span></li>`;
+    }).join('')+`</ul></details>`;
+
+  box.innerHTML=html;
+  const outBtn=$('#batchOutdatedBtn'); if(outBtn)outBtn.onclick=()=>startBatch('outdated');
+  const allBtn=$('#batchAllBtn'); if(allBtn)allBtn.onclick=()=>startBatch('all');
+  const syncBtn=$('#batchSyncBtn'); if(syncBtn)syncBtn.onclick=()=>runSyncAll(needSync.length>0);
+  const stopBtn=$('#batchStopBtn'); if(stopBtn)stopBtn.onclick=cancelBatch;
+  const wChk=$('#batchWorldChk'); if(wChk)wChk.onchange=e=>{S.batchWorld=e.target.checked};
+  const aChk=$('#batchAutoSyncChk'); if(aChk)aChk.onchange=e=>{S.batchAutoSync=e.target.checked};
+  const logEl=$('#batchLog'); if(logEl)logEl.scrollTop=logEl.scrollHeight;
+  box.querySelectorAll('.bpRow').forEach(el=>el.onclick=()=>{
+    const p=S.places.find(x=>x.slug===el.dataset.slug);
+    if(!p)return;
+    const code=p.icao||p.slug;
+    $('#aq').value=code+' '+p.name;
+    setLoc(p.lat,p.lon,code+' '+p.name,code,p.name,13);
+    openPoi({code,ident:code,lat:p.lat,lon:p.lon,name:p.name});
+  });
+}
+
+function ensureBatchPoll(){
+  clearInterval(batchPollTimer);
+  batchPollTimer=setInterval(async()=>{
+    try{
+      const j=await api('/api/batch-build');
+      S.batchJob=j;
+      renderBuiltPlacesBox();
+      if(!j||j.status!=='running'){
+        clearInterval(batchPollTimer);
+        await loadBuiltPlacesBox();
+        loadFeaturedPois();
+        if(S.poi)openPoi({code:S.poi.code,ident:S.poi.ident,lat:S.poi.lat,lon:S.poi.lon,name:S.poi.name});
+      }
+    }catch{clearInterval(batchPollTimer);}
+  },1200);
+}
+
+async function startBatch(mode){
+  S.batchMsg='';
+  try{
+    S.batchJob=await post('/api/batch-build',{mode,world:S.batchWorld,autoSync:S.batchAutoSync});
+    renderBuiltPlacesBox();
+    ensureBatchPoll();
+  }catch(e){
+    S.batchMsg='Batch failed: '+(e.message||String(e));
+    renderBuiltPlacesBox();
+  }
+}
+
+async function cancelBatch(){
+  try{
+    S.batchJob=await post('/api/batch-build/cancel',{});
+    renderBuiltPlacesBox();
+  }catch(e){alert(e.message||String(e));}
+}
+
+async function runSyncAll(onlyNeeded){
+  S.batchSyncing=true; S.batchMsg='';
+  renderBuiltPlacesBox();
+  try{
+    const r=await post('/api/sync-all',{onlyNeeded});
+    const ts=new Date().toLocaleTimeString();
+    if(r.synced?.length){
+      const names=r.synced.map(x=>`${x.slug} v${x.version}`).join(', ');
+      S.batchMsg=`Sync done (${ts}) — synced ${r.synced.length} place(s): ${names} (${fmt(r.totalBytes)}) to apps/web/public/places/.`;
+    } else {
+      S.batchMsg=`Sync done (${ts}) — everything is already up to date.`;
+    }
+    await loadBuiltPlacesBox();
+    loadFeaturedPois();
+    if(S.poi){
+      const saved=S.syncMsg;
+      await openPoi({code:S.poi.code,ident:S.poi.ident,lat:S.poi.lat,lon:S.poi.lon,name:S.poi.name});
+      S.syncMsg=saved;
+    }
+  }catch(e){
+    S.batchMsg='Sync failed: '+(e.message||String(e));
+  }finally{
+    S.batchSyncing=false;
+    renderBuiltPlacesBox();
+  }
+}
+
 // ---- sources
-async function init(){S.sources=await api('/api/sources');renderSources();loadFeaturedPois();
+async function init(){S.sources=await api('/api/sources');renderSources();loadFeaturedPois();loadBuiltPlacesBox();
   const zs=$('#zsel');for(let z=4;z<=14;z++)zs.add(new Option(z,z,z===12,z===12));fillLevels();}
 function covTip(s,p){
   const z=Math.min(15,s.maxZoom);

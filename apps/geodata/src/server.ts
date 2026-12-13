@@ -13,9 +13,10 @@ import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { createJob, JOBS, jobSummary, listJobSummaries, loadJobs, rebuildIndex, runJob, writeConsumerDoc } from './jobs.ts';
 import type { CreateJobInput } from './jobs.ts';
 import { airportsInBounds, searchAirports } from './ourairports.ts';
-import { CACHE, DATA, INDEX_DB, PLACES_DIR, PUBLIC_DIR, ROOT, TILES_DIR, UA, WEB_PLACES_DIR } from './paths.ts';
-import type { PlaceIndex, PlaceManifest } from './place/manifest.ts';
-import { enrichAirportMapItems, getPoiDetail, listFeaturedPois } from './poi.ts';
+import { CACHE, DATA, INDEX_DB, PLACES_DIR, PUBLIC_DIR, ROOT, TILES_DIR, UA } from './paths.ts';
+import { BUILDER_VERSION } from './place/manifest.ts';
+import { SyncError, syncPlaceToWeb, type SyncPlaceResult } from './place/sync.ts';
+import { enrichAirportMapItems, getPoiDetail, listFeaturedPois, loadBuiltPlaces } from './poi.ts';
 import { boxesIntersect, loadTileSourcesFromDb, publicSource } from './sources.ts';
 import type { TileSource } from './sources.ts';
 import { estimateSelection, getTile, HttpError, httpErr, probeAll, sleep, tileWgsBBox } from './tiles.ts';
@@ -213,64 +214,210 @@ function cancelBuildPlace(id: string): BuildPlaceJob {
   return job;
 }
 
-async function syncPlaceToWeb(slug: string): Promise<{ slug: string; version: number; dest: string; bytes: number; files: number }> {
-  const clean = String(slug || '').trim().toLowerCase();
-  if (!/^[a-z0-9-]+$/.test(clean)) throw httpErr(400, 'invalid place slug');
-  const srcDir = path.resolve(PLACES_DIR, clean);
-  if (!srcDir.startsWith(PLACES_DIR + path.sep)) throw httpErr(403, 'forbidden');
-  const manifestPath = path.join(srcDir, 'place.json');
-  let manifest: PlaceManifest;
-  try {
-    manifest = JSON.parse(await fsp.readFile(manifestPath, 'utf8')) as PlaceManifest;
-  } catch {
-    throw httpErr(404, `built place not found: ${clean}`);
-  }
-  if (!manifest.release?.shippable) {
-    const reasons = manifest.release?.reasons?.join('; ') || 'not marked shippable';
-    throw httpErr(403, `Licence gate blocked bundling ${clean}: ${reasons}`);
-  }
-  const destDir = path.resolve(WEB_PLACES_DIR, clean);
-  if (!destDir.startsWith(WEB_PLACES_DIR + path.sep)) throw httpErr(403, 'forbidden');
-  await fsp.rm(destDir, { recursive: true, force: true });
-  await fsp.mkdir(destDir, { recursive: true });
-  await fsp.copyFile(manifestPath, path.join(destDir, 'place.json'));
-  for (const file of manifest.files) {
-    const from = path.resolve(srcDir, file.path);
-    const to = path.resolve(destDir, file.path);
-    if (!from.startsWith(srcDir + path.sep) || !to.startsWith(destDir + path.sep)) continue;
-    await fsp.mkdir(path.dirname(to), { recursive: true });
-    await fsp.copyFile(from, to);
-  }
+interface BatchPlaceResult {
+  slug: string;
+  icao: string;
+  name: string;
+  status: 'pending' | 'running' | 'done' | 'failed' | 'cancelled';
+  synced?: boolean;
+  error?: string;
+}
 
-  const indexPath = path.join(WEB_PLACES_DIR, 'index.json');
-  let index: PlaceIndex = { schema: 1, generated: new Date().toISOString(), places: [] };
-  try {
-    index = JSON.parse(await fsp.readFile(indexPath, 'utf8')) as PlaceIndex;
-  } catch {
-    /* first index */
+interface BatchBuildJob {
+  id: string;
+  mode: 'outdated' | 'all' | 'slugs';
+  world: boolean;
+  autoSync: boolean;
+  status: 'running' | 'done' | 'failed' | 'cancelled';
+  progress: number;
+  currentIndex: number;
+  total: number;
+  currentSlug?: string;
+  currentIcao?: string;
+  stage: string;
+  startedAt: string;
+  finishedAt?: string;
+  results: BatchPlaceResult[];
+  log: string[];
+}
+
+let ACTIVE_BATCH: BatchBuildJob | null = null;
+let ACTIVE_BATCH_PROC: ChildProcess | null = null;
+let BATCH_CANCEL = false;
+
+async function startBatchBuild(input: {
+  mode?: 'outdated' | 'all' | 'slugs';
+  slugs?: string[];
+  world?: boolean;
+  features?: boolean;
+  noCache?: boolean;
+  clean?: boolean;
+  autoSync?: boolean;
+}): Promise<BatchBuildJob> {
+  if (ACTIVE_BATCH?.status === 'running') {
+    throw httpErr(409, 'A batch build is already running.');
   }
-  const stat = await fsp.stat(manifestPath);
-  const totalBytes = manifest.files.reduce((n, f) => n + f.bytes, stat.size);
-  const entry = {
-    id: manifest.id,
-    slug: manifest.slug,
-    name: manifest.name,
-    kind: manifest.kind,
-    lat: manifest.origin.lat,
-    lon: manifest.origin.lon,
-    version: manifest.version,
-    path: `${manifest.slug}/place.json`,
-    bytes: totalBytes,
-    shippable: manifest.release.shippable,
+  const mode = input.mode ?? 'outdated';
+  const places = await loadBuiltPlaces();
+  const slugSet = new Set((input.slugs ?? []).map((s) => s.toLowerCase()));
+  const targets = places.filter((p) => {
+    if (!p.icao) return false;
+    if (mode === 'outdated') return p.needsRebuild;
+    if (mode === 'slugs') return slugSet.has(p.slug);
+    return true;
+  });
+  if (!targets.length) {
+    throw httpErr(400, mode === 'outdated' ? 'All built places are already up to date.' : 'No built places selected.');
+  }
+  const world = input.world !== false;
+  const autoSync = input.autoSync !== false;
+  const batch: BatchBuildJob = {
+    id: `batch-${Date.now().toString(36)}`,
+    mode,
+    world,
+    autoSync,
+    status: 'running',
+    progress: 2,
+    currentIndex: 0,
+    total: targets.length,
+    stage: `Queued ${targets.length} place(s)…`,
+    startedAt: new Date().toISOString(),
+    results: targets.map((p) => ({ slug: p.slug, icao: p.icao!, name: p.name, status: 'pending' })),
+    log: [`Batch build (${mode}): ${targets.map((p) => p.icao).join(', ')}`],
   };
-  const rest = (index.places || []).filter((p) => p.slug !== manifest.slug);
-  const nextIndex: PlaceIndex = {
-    schema: 1,
-    generated: new Date().toISOString(),
-    places: [...rest, entry].sort((a, b) => a.slug.localeCompare(b.slug)),
+  ACTIVE_BATCH = batch;
+  BATCH_CANCEL = false;
+
+  const pushLog = (line: string) => {
+    batch.log.push(line);
+    if (batch.log.length > 250) batch.log.shift();
   };
-  await fsp.writeFile(indexPath, JSON.stringify(nextIndex, null, 2) + '\n');
-  return { slug: manifest.slug, version: manifest.version, dest: destDir, bytes: totalBytes, files: manifest.files.length + 1 };
+
+  void (async () => {
+    let anyFailed = false;
+    for (let i = 0; i < targets.length; i++) {
+      if (BATCH_CANCEL) {
+        batch.results[i].status = 'cancelled';
+        continue;
+      }
+      const p = targets[i];
+      const item = batch.results[i];
+      item.status = 'running';
+      batch.currentIndex = i;
+      batch.currentSlug = p.slug;
+      batch.currentIcao = p.icao!;
+      batch.stage = `[${i + 1}/${targets.length}] ${p.icao} — Starting…`;
+      batch.progress = Math.max(2, Math.round((i / targets.length) * 100));
+      pushLog(`\n=== [${i + 1}/${targets.length}] ${p.icao} (${p.slug}) ===`);
+
+      const args = [path.join(ROOT, 'src', 'buildPlace.ts'), p.icao!];
+      if (world) args.push('--world');
+      if (input.features === false) args.push('--no-features');
+      if (input.noCache) args.push('--no-cache');
+      if (input.clean) args.push('--clean');
+
+      const exitCode = await new Promise<number>((resolve) => {
+        const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+        ACTIVE_BATCH_PROC = child;
+        const onData = (chunk: Buffer) => {
+          for (const raw of chunk.toString('utf8').split(/\r?\n/)) {
+            const line = raw.trim();
+            if (!line) continue;
+            pushLog(line);
+            const sm = /^\[step (\d+)\/(\d+)\]\s*(.+)$/.exec(line);
+            if (sm) {
+              const cur = Number(sm[1]), tot = Math.max(1, Number(sm[2]));
+              batch.stage = `[${i + 1}/${targets.length}] ${p.icao} — ${sm[3]}`;
+              batch.progress = Math.min(99, Math.round(((i + (cur - 0.5) / tot) / targets.length) * 100));
+            }
+          }
+        };
+        child.stdout.on('data', onData);
+        child.stderr.on('data', onData);
+        child.on('error', (err) => {
+          pushLog(`error: ${err.message}`);
+          resolve(1);
+        });
+        child.on('close', (code) => {
+          ACTIVE_BATCH_PROC = null;
+          resolve(code ?? 1);
+        });
+      });
+
+      if (BATCH_CANCEL) {
+        item.status = 'cancelled';
+        continue;
+      }
+      if (exitCode !== 0) {
+        item.status = 'failed';
+        item.error = `exit code ${exitCode}`;
+        anyFailed = true;
+        pushLog(`✗ Failed ${p.icao} (exit ${exitCode})`);
+        continue;
+      }
+      item.status = 'done';
+      if (autoSync) {
+        try {
+          const r = await syncPlaceToWeb(p.slug);
+          item.synced = true;
+          pushLog(`✓ Synced ${r.slug} v${r.version} (${(r.bytes / 1e6).toFixed(2)} MB, ${r.files} files)`);
+        } catch (e) {
+          item.synced = false;
+          pushLog(`↷ Sync skipped for ${p.slug}: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+    }
+    batch.finishedAt = new Date().toISOString();
+    if (BATCH_CANCEL) {
+      batch.status = 'cancelled';
+      batch.stage = 'Cancelled';
+    } else if (anyFailed) {
+      batch.status = 'failed';
+      batch.progress = 100;
+      batch.stage = 'Finished with errors';
+    } else {
+      batch.status = 'done';
+      batch.progress = 100;
+      batch.stage = `Done (${targets.length}/${targets.length})`;
+    }
+  })();
+
+  return batch;
+}
+
+function cancelBatchBuild(): BatchBuildJob | null {
+  if (!ACTIVE_BATCH) return null;
+  if (ACTIVE_BATCH.status !== 'running') return ACTIVE_BATCH;
+  BATCH_CANCEL = true;
+  ACTIVE_BATCH.log.push('Batch build cancelled by user.');
+  if (ACTIVE_BATCH_PROC) {
+    try {
+      ACTIVE_BATCH_PROC.kill('SIGTERM');
+    } catch {
+      /* ignore */
+    }
+  }
+  return ACTIVE_BATCH;
+}
+
+async function syncAllPlaces(onlyNeeded = true): Promise<{
+  synced: SyncPlaceResult[];
+  skipped: number;
+  totalBytes: number;
+}> {
+  const places = await loadBuiltPlaces();
+  const synced: SyncPlaceResult[] = [];
+  let skipped = 0, totalBytes = 0;
+  for (const p of places) {
+    if (!p.shippable || (onlyNeeded && p.syncState === 'synced')) {
+      skipped++;
+      continue;
+    }
+    const r = await syncPlaceToWeb(p.slug);
+    synced.push(r);
+    totalBytes += r.bytes;
+  }
+  return { synced, skipped, totalBytes };
 }
 
 function send(res: ServerResponse, code: number, body: unknown, type = 'application/json'): void {
@@ -409,6 +556,35 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (req.method === 'POST' && (m = /^\/api\/build-place\/([^/]+)\/cancel$/.exec(p))) {
     return send(res, 200, cancelBuildPlace(m[1]));
   }
+  if (req.method === 'GET' && p === '/api/places') {
+    const list = await loadBuiltPlaces();
+    return send(res, 200, {
+      currentBuilderVersion: BUILDER_VERSION,
+      places: list.map(({ manifest: _m, ...rest }) => rest),
+    });
+  }
+  if (req.method === 'POST' && p === '/api/batch-build') {
+    const body = await readBody<{
+      mode?: 'outdated' | 'all' | 'slugs';
+      slugs?: string[];
+      world?: boolean;
+      features?: boolean;
+      noCache?: boolean;
+      clean?: boolean;
+      autoSync?: boolean;
+    }>(req);
+    return send(res, 200, await startBatchBuild(body));
+  }
+  if (req.method === 'GET' && p === '/api/batch-build') {
+    return send(res, 200, ACTIVE_BATCH);
+  }
+  if (req.method === 'POST' && p === '/api/batch-build/cancel') {
+    return send(res, 200, cancelBatchBuild());
+  }
+  if (req.method === 'POST' && p === '/api/sync-all') {
+    const body = await readBody<{ onlyNeeded?: boolean }>(req);
+    return send(res, 200, await syncAllPlaces(body.onlyNeeded !== false));
+  }
   if (req.method === 'POST' && p === '/api/sync-place') {
     const body = await readBody<{ slug: string }>(req);
     return send(res, 200, await syncPlaceToWeb(body.slug));
@@ -526,7 +702,7 @@ async function main(): Promise<void> {
 
   const server = http.createServer((req, res) => {
     handle(req, res).catch((e: unknown) => {
-      const code = e instanceof HttpError ? e.code : 500;
+      const code = e instanceof HttpError || e instanceof SyncError ? e.code : 500;
       const msg = e instanceof Error ? e.message : String(e);
       send(res, code, { error: msg });
     });
