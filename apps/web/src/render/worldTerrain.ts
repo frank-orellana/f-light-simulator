@@ -16,7 +16,9 @@ import type { Scene } from '@babylonjs/core/scene';
 import { applyPoiFlatten, type FieldMap } from '@f-light/core/map';
 import { FLAT, rtinFor } from '@f-light/core/rtin';
 import { decodeTerrain, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
-import { tileName, tileRect, tilesAround, WORLD_TILES, type TileKey } from '@f-light/core/worldTiles';
+import {
+  ancestorTile, COARSE_ZOOMS, sampleSubChunk, tileName, tileRect, tilesAround, WORLD_TILES, type TileKey,
+} from '@f-light/core/worldTiles';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
 import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
 
@@ -32,6 +34,8 @@ const TILE_CACHE = 'f-light-world-tiles-v1';
 interface Loaded {
   tile: TileKey;
   status: 'loading' | 'ok' | 'missing';
+  /** Zoom level of the coarse ancestor (6 or 3) if this z9 mesh was synthesized as a fallback. */
+  coarseZoom?: number;
   mesh?: Mesh;
   chunk?: TerrainChunk;
   hasGeometry?: boolean;
@@ -39,6 +43,12 @@ interface Loaded {
   ownMaterial?: StandardMaterial;
   clonedTex?: Texture;
   used: number;
+}
+
+interface CoarseTerrainEntry {
+  tile: TileKey;
+  status: 'loading' | 'ok' | 'missing';
+  chunk?: TerrainChunk;
 }
 
 interface ImageryEntry {
@@ -57,14 +67,23 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
   const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
   const { size, heights } = chunk, max = size - 1;
   const dx = (r.x1 - r.x0) / max, dz = (r.z1 - r.z0) / max;
-  const rtin = rtinFor(size);
-  const { vertices, triangles } = rtin.mesh(rtin.errors(heights), FLAT + 0.01);
-  const h = (col: number, row: number) => heights[Math.min(max, Math.max(0, row)) * size + Math.min(max, Math.max(0, col))];
   const flattenPois = !map.terrain && map.pois?.length ? map.pois : undefined;
+  let meshHeights = heights;
+  if (flattenPois) {
+    meshHeights = new Float32Array(size * size);
+    for (let rw = 0; rw < size; rw++) {
+      const z = r.z0 + rw * dz;
+      for (let c = 0; c < size; c++) {
+        const idx = rw * size + c;
+        meshHeights[idx] = applyPoiFlatten(flattenPois, r.x0 + c * dx, z, heights[idx] - base) + base;
+      }
+    }
+  }
+  const rtin = rtinFor(size);
+  const { vertices, triangles } = rtin.mesh(rtin.errors(meshHeights), FLAT + 0.01);
   const yAt = (col: number, row: number) => {
     const c = Math.min(max, Math.max(0, col)), rw = Math.min(max, Math.max(0, row));
-    const raw = h(c, rw) - base;
-    return flattenPois ? applyPoiFlatten(flattenPois, r.x0 + c * dx, r.z0 + rw * dz, raw) : raw;
+    return meshHeights[rw * size + c] - base;
   };
   const positions: number[] = [], normals: number[] = [], uvs: number[] = [], colors: number[] = [], indices: number[] = [];
   const add = (x: number, y: number, z: number, col: number, row: number, height: number) => {
@@ -149,6 +168,7 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
   material.specularColor = Color3.Black();
   material.zOffset = 2; // behind the map's own ground where they overlap
   const loaded = new Map<string, Loaded>();
+  const coarseTerrain = new Map<string, CoarseTerrainEntry>();
   const imagery = new Map<string, ImageryEntry>();
   let map: FieldMap | undefined, skip = 0, wait = 0, clock = 0, enabled = true, coversOrigin = false;
   const setCoversOrigin = (next: boolean) => {
@@ -207,6 +227,15 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
       if (candidate?.status === 'ok' && candidate.texture) {
         found = candidate;
         break;
+      }
+    }
+    if (!found) {
+      for (const cz of COARSE_ZOOMS) {
+        const candidate = imagery.get(tileName(ancestorTile(entry.tile, cz)));
+        if (candidate?.status === 'ok' && candidate.texture) {
+          found = candidate;
+          break;
+        }
       }
     }
     const key = found ? tileName(found.tile) : '';
@@ -272,13 +301,16 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
   function loadImagery(tile: TileKey) {
     const name = tileName(tile), forMap = map!;
     const r = tileRect(forMap.origin!, tile);
-    const overlapsBase = skip > 0 && r.x1 >= -skip && r.x0 <= skip && r.z1 >= -skip && r.z0 <= skip;
+    const overlapsBase = tile.z >= WORLD_TILES.minZoom && skip > 0 && r.x1 >= -skip && r.x0 <= skip && r.z1 >= -skip && r.z0 <= skip;
     const entry: ImageryEntry = { tile, status: 'loading', overlapsBase, used: clock };
     imagery.set(name, entry);
     void fetchImageryBlob(name)
       .then(async (blob) => {
         if (!blob || map !== forMap || imagery.get(name) !== entry) {
-          if (imagery.get(name) === entry) entry.status = 'missing';
+          if (imagery.get(name) === entry) {
+            entry.status = 'missing';
+            if (tile.z === WORLD_TILES.minZoom) requestCoarseImagery(tile);
+          }
           return;
         }
         const objectUrl = URL.createObjectURL(blob);
@@ -306,8 +338,63 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
         }
       })
       .catch(() => {
-        if (imagery.get(name) === entry) entry.status = 'missing';
+        if (imagery.get(name) === entry) {
+          entry.status = 'missing';
+          if (tile.z === WORLD_TILES.minZoom) requestCoarseImagery(tile);
+        }
       });
+  }
+
+  function requestCoarseImagery(z9Tile: TileKey) {
+    for (const cz of COARSE_ZOOMS) {
+      const anc = ancestorTile(z9Tile, cz);
+      if (!imagery.has(tileName(anc))) loadImagery(anc);
+    }
+  }
+
+  /** Synthesizes or upgrades a missing z9 terrain tile from its finest loaded coarse ancestor (z6 or z3). */
+  function applyCoarseTerrain(entry: Loaded) {
+    if (!map || entry.status !== 'missing' || entry.tile.z !== WORLD_TILES.minZoom) return;
+    let best: CoarseTerrainEntry | undefined;
+    for (const cz of COARSE_ZOOMS) {
+      const c = coarseTerrain.get(tileName(ancestorTile(entry.tile, cz)));
+      if (c?.status === 'ok' && c.chunk) { best = c; break; }
+    }
+    if (!best?.chunk || (entry.coarseZoom && entry.coarseZoom >= best.tile.z)) return;
+    const wasVisible = entry.mesh?.isEnabled(false) ?? false;
+    if (entry.mesh) {
+      show(entry, false);
+      clearOwnMaterial(entry);
+      entry.mesh.dispose();
+    }
+    entry.chunk = sampleSubChunk(best.tile, best.chunk, entry.tile, 6);
+    const built = tileMesh(scene, material, map, entry.tile, entry.chunk, skip);
+    entry.mesh = built.mesh;
+    entry.hasGeometry = built.hasGeometry;
+    entry.coarseZoom = best.tile.z;
+    entry.mesh.setEnabled(false);
+    applyImagery(entry);
+    if (wasVisible) show(entry, true);
+    wait = 0;
+  }
+
+  function loadCoarseTerrain(anc: TileKey) {
+    const name = tileName(anc);
+    if (coarseTerrain.has(name)) return;
+    const c: CoarseTerrainEntry = { tile: anc, status: 'loading' };
+    coarseTerrain.set(name, c);
+    fetchTerrainTile(name)
+      .then((buffer) => {
+        c.chunk = decodeTerrain(buffer).chunks[0];
+        c.status = 'ok';
+        for (const entry of loaded.values()) applyCoarseTerrain(entry);
+      })
+      .catch(() => { c.status = 'missing'; });
+  }
+
+  function requestCoarseTerrain(entry: Loaded) {
+    for (const cz of COARSE_ZOOMS) loadCoarseTerrain(ancestorTile(entry.tile, cz));
+    applyCoarseTerrain(entry);
   }
 
   function load(tile: TileKey) {
@@ -327,7 +414,10 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
         wait = 0; // immediately descend to finer child terrain tiles
       })
       .catch(() => {
-        if (loaded.get(name) === entry) entry.status = 'missing';
+        if (loaded.get(name) === entry) {
+          entry.status = 'missing';
+          if (tile.z === WORLD_TILES.minZoom) requestCoarseTerrain(entry);
+        }
       });
   }
 
@@ -488,7 +578,7 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
           if (k) inUse.add(k);
         }
         const old = [...imagery.entries()]
-          .filter(([name, e]) => !inUse.has(name) && !e.overlapsBase)
+          .filter(([name, e]) => !inUse.has(name) && !e.overlapsBase && e.tile.z >= WORLD_TILES.minZoom)
           .sort((a, b) => a[1].used - b[1].used);
         for (const [name] of old.slice(0, imagery.size - KEEP_IMAGERY)) dropImagery(name);
       }
