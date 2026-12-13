@@ -69,6 +69,8 @@ export interface RaceSnapshot {
   /** The next gate was missed and must be flown (mustPass). */
   missed: boolean;
   lapTime: number;
+  /** Seconds into the lap being flown, penalties not counted (a ghost's clock); -1 when none. */
+  lapClock: number;
   lastLap: number | null;
   bestLap: number | null;
   /** Seconds against the best lap at the last gate or lap passed; null without a best to compare. */
@@ -259,6 +261,7 @@ export class RaceRunner {
       afterStep: done || afterIndex >= n ? -1 : afterIndex,
       missed: p.missedPending,
       lapTime: lapRunning ? time - p.lapStart + p.current.penalty : 0,
+      lapClock: lapRunning ? time - p.lapStart : -1,
       lastLap: p.laps.length ? p.laps[p.laps.length - 1].time : null,
       bestLap: p.best?.time ?? null,
       delta: p.delta,

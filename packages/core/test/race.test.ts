@@ -144,6 +144,22 @@ test('a flying start times laps from the first start/finish crossing, and ends a
   assert.equal(runner.laps('me').length, 2);
 });
 
+test('lapClock runs from each lap\'s start without penalties (a ghost\'s clock), -1 when no lap runs', () => {
+  const runner = new RaceRunner(circuit({ missedGate: 'penalty' }));
+  runner.addPilot('me');
+  runner.start(0);
+  assert.equal(runner.snapshot('me', 0).lapClock, -1, 'flying start: before the line');
+  // Through the line at z 0 (0.5 s), miss g1 to its side (+2 s), back through the line at 8.5 s.
+  let t = fly(runner, 'me', [[0, 1, -5], [0, 1, 30], [5, 1, 30], [5, 1, -10], [0, 1, -10], [0, 1, 1]], 0);
+  const s = runner.snapshot('me', t);
+  assert.equal(runner.laps('me').length, 1);
+  assert.ok(runner.laps('me')[0].penalty > 0);
+  near(s.lapClock, t - (runner.laps('me')[0].time - runner.laps('me')[0].penalty) - 0.5, 1e-6);
+  near(s.lapTime, s.lapClock);
+  t = fly(runner, 'me', [[0, 1, 1], north, south, [0, 1, 1]], t);
+  assert.equal(runner.snapshot('me', t).lapClock, -1, 'finished');
+});
+
 test('laps record splits, the best lap, and the delta against it', () => {
   const runner = new RaceRunner(circuit({ format: 'bestLap' }));
   const events = record(runner);
