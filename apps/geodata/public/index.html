@@ -236,18 +236,36 @@ function togglePlaceFootprint(pl){
   if(S.poiFootprintSlug===pl.slug){clearPlaceFootprint();renderPoiPanel();return}
   clearPlaceFootprint(); S.poiFootprintSlug=pl.slug;
   const b=pl.bounds;
-  L.rectangle([[b.south,b.west],[b.north,b.east]],{color:'#1a7f37',weight:2,fillOpacity:.06,interactive:false}).bindTooltip(`Built place bounds (±${pl.bounds.half_m||'?'} m)`).addTo(placeG);
+  L.rectangle([[b.south,b.west],[b.north,b.east]],{color:'#1a7f37',weight:2,dashArray:'6 4',fillOpacity:.04,interactive:false}).bindTooltip(`Terrain bounds (±${pl.bounds.half_m||'?'} m)`).addTo(placeG);
   const o=S.poi;
-  if(pl.imagery?.rings?.length&&o){
+  let fitBounds=[[b.south,b.west],[b.north,b.east]];
+  if(o){
     const mPerDegLat=111320, mPerDegLon=111320*Math.cos(o.lat*Math.PI/180);
-    pl.imagery.rings.forEach(r=>{
-      const cx=r.centre?.[0]||0, cz=r.centre?.[1]||0;
-      const clat=o.lat+cz/mPerDegLat, clon=o.lon+cx/mPerDegLon;
-      const dLat=r.half_m/mPerDegLat, dLon=r.half_m/mPerDegLon;
-      L.rectangle([[clat-dLat,clon-dLon],[clat+dLat,clon+dLon]],{color:'#2b5fd9',weight:1.5,dashArray:'5 4',fillOpacity:.04,interactive:false}).addTo(placeG);
-    });
+    if(pl.imagery?.rings?.length){
+      const rings=[...pl.imagery.rings].sort((a,b)=>b.half_m-a.half_m);
+      rings.forEach((r,idx)=>{
+        const cx=r.centre?.[0]||0, cz=r.centre?.[1]||0;
+        const clat=o.lat+cz/mPerDegLat, clon=o.lon+cx/mPerDegLon;
+        const dLat=r.half_m/mPerDegLat, dLon=r.half_m/mPerDegLon;
+        const rb=[[clat-dLat,clon-dLon],[clat+dLat,clon+dLon]];
+        const url=`/places/${encodeURIComponent(pl.slug)}/${encodeURIComponent(r.file)}?v=${pl.version||1}`;
+        L.imageOverlay(url,rb,{opacity:.92,interactive:false}).addTo(placeG);
+        L.rectangle(rb,{color:'#2b5fd9',weight:1.2,dashArray:'4 4',fillOpacity:0,interactive:false}).addTo(placeG);
+        if(idx===0)fitBounds=rb;
+      });
+    }
+    if(pl.spawn?.start){
+      const [sx,,sz]=pl.spawn.start;
+      L.circleMarker([o.lat+sz/mPerDegLat,o.lon+sx/mPerDegLon],{radius:5,color:'#fff',weight:2,fillColor:'#ff8a3d',fillOpacity:1})
+        .bindTooltip(`Aircraft start (hdg ${Math.round(pl.spawn.startHeading_deg||0)}°)`).addTo(placeG);
+    }
+    if(pl.spawn?.pilot){
+      const [px,,pz]=pl.spawn.pilot;
+      L.circleMarker([o.lat+pz/mPerDegLat,o.lon+px/mPerDegLon],{radius:5,color:'#fff',weight:2,fillColor:'#1a7f37',fillOpacity:1})
+        .bindTooltip('RC pilot position').addTo(placeG);
+    }
   }
-  map.fitBounds([[b.south,b.west],[b.north,b.east]],{padding:[24,24]});
+  map.fitBounds(fitBounds,{padding:[24,24]});
   renderPoiPanel();
 }
 
@@ -443,7 +461,7 @@ function renderPoiPanel(){
     const srcsHtml=(pl.sources||[]).map(s=>`<li><b>${esc(s.id)}</b>${s.vintage?` (${esc(s.vintage)})`:''} · <span class="small">commercial: ${esc(s.commercialRedistribution||'?')} · ${esc(s.licence||'')}</span></li>`).join('');
     placeHtml=`<div class="row"><span class="b ok">Built v${pl.version}</span><span class="b ${pl.shippable?'ok':'blocked'}">${pl.shippable?'shippable':'not shippable'}</span><span class="small">${fmt(pl.totalBytes)} · built ${esc((pl.built||'').slice(0,16).replace('T',' '))}</span></div>`+
       (pl.reasons?.length?`<div class="small err">${esc(pl.reasons.join('; '))}</div>`:'')+
-      `<div class="row">${pl.bounds?`<button id="poiFpBtn">${fpOn?'Hide':'Show'} footprint &amp; rings on map</button>`:''}<a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/place.json" class="small">place.json</a> · <a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/ATTRIBUTION.txt" class="small">ATTRIBUTION.txt</a></div>`+
+      `<div class="row">${pl.bounds?`<button id="poiFpBtn" data-tip="Overlay the built imagery rings (far/near/pilot), terrain bounds, aircraft start, and pilot marker directly on the map.">${fpOn?'Hide build on map':'View build on map'}</button>`:''}<button id="poi3dBtn" class="primary" data-tip="Open this built place in the simulator's 3D POI Preview mode (http://localhost:5173/?preview=${esc(pl.slug)}) with live FPS, load times, and scene stats. Requires 'pnpm --filter @f-light/web dev' running.">3D Preview</button><a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/place.json" class="small">place.json</a> · <a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/ATTRIBUTION.txt" class="small">ATTRIBUTION.txt</a></div>`+
       (rings?`<div class="thumbs">${rings}</div>`:'')+
       `<dl class="kv" style="margin-top:6px"><dt>Folder</dt><dd><code>${esc(pl.dir)}</code></dd>`+
       (pl.terrain?`<dt>Terrain</dt><dd>${esc(pl.terrain.file)} (${esc(pl.terrain.format||'')}, ${esc(pl.terrain.sourceId||'')})</dd>`:'')+
@@ -565,6 +583,7 @@ function renderPoiPanel(){
   $('#poiProbe').onclick=()=>{setLoc(d.lat,d.lon,(d.code?d.code+' ':'')+d.name,d.code,d.name,Math.max(map.getZoom(),13),d.faa)};
   $('#poiRefresh').onclick=()=>openPoi({code:d.code,ident:d.ident,lat:d.lat,lon:d.lon,name:d.name});
   const fpBtn=$('#poiFpBtn'); if(fpBtn)fpBtn.onclick=()=>togglePlaceFootprint(d.place);
+  const p3dBtn=$('#poi3dBtn'); if(p3dBtn&&d.place)p3dBtn.onclick=()=>window.open(`http://localhost:5173/?preview=${encodeURIComponent(d.place.slug)}`,'_blank');
   const rwyAll=$('#poiRwyAll'); if(rwyAll)rwyAll.onclick=()=>{const allOn=$('#poiRwyChkAll')?.checked;toggleAllRunwaysOnMap(!allOn)};
   const rwyChkAll=$('#poiRwyChkAll'); if(rwyChkAll)rwyChkAll.onchange=e=>toggleAllRunwaysOnMap(e.target.checked);
   const rwyFit=$('#poiRwyFit'); if(rwyFit)rwyFit.onclick=()=>renderRunwayOverlay(true);
