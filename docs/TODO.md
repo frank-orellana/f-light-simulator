@@ -224,7 +224,8 @@ The plan is TREES.md; steps in its order.
         flat blades in a blur disc when spinning, no motion blur.
 - [ ] Keyboard and quads: outside easy, hovering needs fine W/S taps (the throttle stays where
       it is put); maybe a spring-centred keyboard throttle for quads.
-- [ ] Racer 5 follow-ups: crash speeds per quad (it shares the whoop's 6–7 m/s), and tuning against a real 5" blackbox like the whoop's.
+- [ ] Racer 5 follow-ups: tuning against a real 5" blackbox like the whoop's. Crash speeds are
+      per quad now (`QuadSpec.crash`); the racer keeps the defaults (6 m/s landing, 7 m/s frame).
 - [ ] Glider: an airplane without a motor; later thermals and slope lift.
 - [ ] Show propellers, ailerons and other moving parts.
 - [ ] Training mode: guided lessons across all five disciplines, from taxiing to landing

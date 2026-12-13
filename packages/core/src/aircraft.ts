@@ -119,6 +119,9 @@ export const WHOOP: QuadSpec = {
     pitch: { rcRate: 70, rate: 750, expo: 0.1 },
     yaw: { rcRate: 70, rate: 700, expo: 0.05 },
   },
+  // ESTIMATE: a 35 g whoop in ducts shrugs off bumps and drops that would break a 5": it
+  // survives a wall at a fast cruise, and only a hit near its top speed ends the flight.
+  crash: { landing: 10, frame: 12 },
 };
 
 /**

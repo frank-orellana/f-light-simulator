@@ -135,7 +135,8 @@ structures, boxes such as a runway's pavement, a hangar or a building.
   grid, so a town of thousands costs a few checks a contact.
 - **Other points:** sliding friction.
 - **Crash:** a contact's impact speed or force over its limit (wheels tolerate more than a
-  wingtip), or the prop touching the ground under power. It replaces today's rules for sink
+  wingtip; each quad sets its own, so a whoop survives what breaks a 5"), or the prop
+  touching the ground under power. It replaces today's rules for sink
   rate and attitude. It also makes the hills and the TODO "terrain collision" work.
 
 ## The mixer

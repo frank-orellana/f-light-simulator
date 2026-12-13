@@ -5,7 +5,7 @@ import { assistFromSwitch } from '../src/assist.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { attitude } from '../src/instruments.ts';
 import { fromAxisAngle, rotate, type Vec3 } from '../src/math.ts';
-import { Quadcopter } from '../src/quadcopter.ts';
+import { Quadcopter, type QuadSpec } from '../src/quadcopter.ts';
 import { rateAt } from '../src/rates.ts';
 import { gateSolids, type Gate } from '../src/gates.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
@@ -98,15 +98,36 @@ test('easy: throttle centred holds the height; sticks let go, it stops', () => {
   assert.ok(Math.abs(q.state.position[1] - y) < 1.5);
 });
 
+/** Dropped onto flat ground at this speed, m/s, or flown level into a wall at it: crashed? */
+function hit(spec: QuadSpec, speed: number, into: 'ground' | 'wall') {
+  const q = new Quadcopter(spec);
+  if (into === 'ground') {
+    Object.assign(q.state, { position: [0, 0.3, 0], velocity: [0, -speed, 0], onGround: false });
+    run(q, {}, 0.5);
+  } else {
+    q.assist = 'acro';
+    q.reset([0, 0, 298], 0, { agl: 2, speed });
+    run(q, { throttle: q.hoverOutput }, 0.5, WALLED);
+  }
+  return q.state.crashed;
+}
+const WALLED = fieldWorld({
+  ...TOWN_AIRFIELD, trees: [],
+  structures: [{ kind: 'building', x: 0, z: 301, width: 20, length: 1, top: 6, surface: 'concrete' }],
+});
+
 test('it lands softly at a slow descent, and breaks when dropped hard', () => {
   const q = new Quadcopter(WHOOP);
   Object.assign(q.state, { position: [0, 0.3, 0], velocity: [0, -1.5, 0], onGround: false });
   run(q, {}, 1);
   assert.ok(q.state.onGround && !q.state.crashed);
-  const hard = new Quadcopter(WHOOP);
-  Object.assign(hard.state, { position: [0, 0.3, 0], velocity: [0, -9, 0], onGround: false });
-  run(hard, {}, 0.5);
-  assert.ok(hard.state.crashed);
+  assert.ok(hit(WHOOP, 14, 'ground'));
+});
+
+test('a whoop shrugs off bumps that break a 5" racer', () => {
+  assert.ok(!hit(WHOOP, 8, 'ground') && hit(RACER, 8, 'ground'), 'a hard drop');
+  assert.ok(!hit(WHOOP, 9, 'wall') && hit(RACER, 9, 'wall'), 'into a wall');
+  assert.ok(hit(WHOOP, 16, 'wall'), 'into a wall near its top speed');
 });
 
 /** Dropped from a few cm, turned this far about this body axis: on its back, side or nose. */
