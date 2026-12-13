@@ -332,6 +332,7 @@ export function buildField(
   scenery: SceneryDetail,
   season: Season,
   worldBase?: WorldBaseTexture,
+  onTreeReach?: (reach: number) => void,
 ): Field {
   const meshes: Mesh[] = [];
   const { trees: share, dense, reach, treeReach } = SCENERY[scenery];
@@ -393,6 +394,11 @@ export function buildField(
   const listed = map.trees.map((t) => ({ ...t, kind: CONIFER }));
   void Promise.all([map.treeFile ? loadTreeFile(map.treeFile) : [], loadTrees(scene)]).then(([fromFile, models]) => {
     if (removed) return;
+    if (onTreeReach) {
+      let maxExtent = 0;
+      for (const t of fromFile) maxExtent = Math.max(maxExtent, Math.abs(t.x), Math.abs(t.z));
+      onTreeReach(maxExtent);
+    }
     const planted = plantTrees(scene, [...listed, ...fromFile], map, share, treeReach, scenery, models);
     for (const mesh of planted.meshes) mesh.freezeWorldMatrix();
     meshes.push(...planted.meshes);

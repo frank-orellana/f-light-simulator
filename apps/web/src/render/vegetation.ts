@@ -91,6 +91,25 @@ function toCentres(data: VertexData) {
   }
 }
 
+/** Impostor-only assets for streamed distant world trees (no glTF needed). */
+export interface TreeImpostors {
+  info: TreesInfo;
+  impostor: Texture;
+  impostorNormal: Texture;
+}
+
+/** Loads only the impostor atlas and metadata for distant world trees (owned by the caller). */
+export async function loadTreeImpostors(scene: Scene): Promise<TreeImpostors> {
+  const info = await fetch('trees/trees.json').then((r) => r.json() as Promise<TreesInfo>);
+  const picture = (file: string) => {
+    const t = new Texture(`trees/${file}`, scene);
+    t.hasAlpha = true;
+    t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
+    return t;
+  };
+  return { info, impostor: picture('impostor.png'), impostorNormal: picture('impostor-normal.png') };
+}
+
 /** Loads the trees from public/trees (tools/models/trees.ts), for this scene. */
 export async function loadTrees(scene: Scene): Promise<Trees> {
   const [info, container] = await Promise.all([
@@ -266,7 +285,7 @@ const fragmentThrough = /* glsl */ `
 
 /** A tree's look on a standard material (see Look). */
 class TreeLook extends MaterialPluginBase {
-  constructor(material: Material, private readonly trees: Trees, private readonly look: Look) {
+  constructor(material: Material, private readonly trees: Pick<Trees, 'info' | 'impostor' | 'impostorNormal'>, private readonly look: Look) {
     super(material, 'TreeLook', 220, {
       TREE_LOOK: false, TREE_TINT: false, TREE_COVER: false, TREE_IMPOSTOR: false, TREE_FACING: false, TREE_THROUGH: false,
     });
@@ -434,6 +453,19 @@ export interface TreeMeshes {
   billboards: Mesh[];
   /** All kinds (tint w). */
   impostor: Mesh;
+}
+
+/** Creates a single impostor quad mesh + distance-faded material for world tree tiles. */
+export function createWorldImpostorTemplate(scene: Scene, impostors: TreeImpostors, reach: number) {
+  const quad = impostorQuad(scene, 'worldTreeImpostor', impostors.info.radius);
+  const material = new StandardMaterial('worldTreeImpostor', scene);
+  material.specularColor = Color3.Black();
+  material.backFaceCulling = false;
+  new TreeLook(material, impostors, { leaves: 'impostor' });
+  fadeWithDistance(material, reach * (1 - BAND), reach);
+  quad.material = material;
+  quad.setEnabled(false);
+  return { quad, material };
 }
 
 export function treeMeshes(scene: Scene, trees: Trees): TreeMeshes {

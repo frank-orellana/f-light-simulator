@@ -346,11 +346,12 @@ The plan is TREES.md; steps in its order.
       beyond.
 - [ ] Cross-airport tile streaming test: fly 10+ km between nearby POIs (e.g. KGHG ↔ KOWD / KPYM)
       to verify seamless terrain + imagery tile handoff, shared cache hits, and tile eviction.
-- [ ] Distant trees on the shared `worldTiles` `z/x/y` grid (with per-tile local origins so
-      thin-instances stay float32-precise under floating origin), driven by lightweight land-cover
-      masks/tile payloads rather than packing 10 km of trees into `place.json`. (Short-term:
-      consider raising `treeReach` in `recipes.ts` from `1000` m to `2000–2500` m within the 15 MB
-      budget so forests reach the current `far` ring edge.)
+- [x] Distant trees on the shared `worldTiles` `z/x/y` grid (`packages/core/src/worldTrees.ts`
+      `FLWT` v1 `z14` tiles with normalized tile coordinates and per-tile local origins for
+      float32 precision under floating origin; baked in `apps/geodata` via `world-trees` /
+      `build-place --world`, streamed in `apps/web/src/render/worldTrees.ts` as single-draw-call
+      impostors per tile). Next: add US-wide (NLCD) and global (ESA WorldCover) land-cover
+      providers beyond Massachusetts C-CAP.
 - [ ] Airport lookup for all airports: search supported POIs and any other airport (OurAirports +
       FAA NASR), falling back to global coarse terrain + ESA WorldCover + procedural runways when
       no built POI package exists.

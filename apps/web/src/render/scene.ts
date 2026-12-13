@@ -23,6 +23,7 @@ import { createBoundary } from './boundary';
 import { buildField, inFront, type Field } from './field';
 import { createSun } from './sun';
 import { createWorldTerrain } from './worldTerrain';
+import { createWorldTrees } from './worldTrees';
 import { createPreviewMarkers } from './previewMarkers';
 import { createRadioScreen } from './radioScreen';
 import { buildCabin, type Cabin } from './cabin';
@@ -159,6 +160,7 @@ export function startRenderer(
   const boundary = createBoundary(scene, new Vector3(0.75, 0.83, 0.93));
   const sun = createSun(scene);
   const world = createWorldTerrain(scene);
+  const worldTrees = createWorldTrees(scene);
   const previewMarkers = createPreviewMarkers(scene);
   // What the trees cost, per pass (developers: ?debug=1).
   let treeStats: { dispose(): void } | undefined, stopped = false;
@@ -194,8 +196,9 @@ export function startRenderer(
     field?.dispose();
     ({ scenery, season } = getGraphics());
     world.setMap(map);
+    worldTrees.setMap(map, scenery, season);
     previewMarkers.setMap(map);
-    field = buildField(scene, map, paint, scenery, season, world.baseTexture);
+    field = buildField(scene, map, paint, scenery, season, world.baseTexture, (reach) => worldTrees.setSkipReach(reach));
     fieldMap = map;
     sun.place(map, season);
     if (debugPilot) PILOT.set(debugPilot[0], heightAt(map, debugPilot[0], debugPilot[1]) + 1.7, debugPilot[1]);
@@ -393,6 +396,7 @@ export function startRenderer(
   };
   function applyDebugLayers() {
     field?.showTrees(debugLayers.trees);
+    worldTrees.setEnabled(debugLayers.trees && debugLayers.worldTerrain);
     field?.showBuildings(debugLayers.buildings);
     field?.showRunways(debugLayers.runways);
     world.setEnabled(debugLayers.worldTerrain);
@@ -515,6 +519,7 @@ export function startRenderer(
     if (graphics.season !== season) {
       season = graphics.season;
       field?.setSeason(season);
+      worldTrees.setSeason(season);
       if (fieldMap) sun.place(fieldMap, season);
     }
 
@@ -531,12 +536,14 @@ export function startRenderer(
     if (freeCamActive && freeCam) {
       const eye = freeCam.globalPosition;
       world.update(dt, eye.x, eye.z, eye.y);
+      worldTrees.update(dt, eye.x, eye.z);
       previewMarkers.update(eye);
       field?.update(eye, freeCam.target);
     } else {
       main.update(getView(), dt, graphics.fov);
       const eye = main.camera.globalPosition;
       world.update(dt, eye.x, eye.z, eye.y);
+      worldTrees.update(dt, eye.x, eye.z);
       previewMarkers.update(eye);
       field?.update(eye, plane.position);
     }
@@ -636,6 +643,7 @@ export function startRenderer(
       treeStats?.dispose();
       training.dispose();
       previewMarkers.dispose();
+      worldTrees.dispose();
       world.dispose();
       engine.dispose();
     },

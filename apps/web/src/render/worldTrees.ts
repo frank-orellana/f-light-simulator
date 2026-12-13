@@ -1,0 +1,355 @@
+// Distant forests streamed on the shared Web Mercator z14 grid (core worldTrees.ts, baked by
+// geodata: pnpm world-trees / build-place --world -> tiles/trees/14/x/y.bin).
+//
+// Each z14 tile (~1.8 km square) is drawn as ONE thin-instanced impostor mesh positioned at the
+// tile's centre (per-tile local origin, float32-safe under floating origin). Trees inside the
+// POI's own dense trees.bin reach or on runways/aprons are skipped so there is zero overlap.
+import '@babylonjs/core/Meshes/thinInstanceMesh';
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { Scene } from '@babylonjs/core/scene';
+import { heightAt, treeShown, type FieldMap, type Structure } from '@f-light/core/map';
+import type { SceneryDetail, Season } from '@f-light/core/settings';
+import { terrainReach } from '@f-light/core/terrain';
+import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
+import { decodeWorldTrees, WORLD_TREE_ZOOM, worldTreeTilesAround, type WorldTree } from '@f-light/core/worldTrees';
+import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
+import { createWorldImpostorTemplate, KINDS, loadTreeImpostors, type Kind, type TreeImpostors } from './vegetation';
+
+/** Seconds between checking wanted tree tiles around the camera. */
+const EVERY = 0.5;
+/** Maximum cached z14 tree tiles before least-recently-used tiles are evicted. */
+const KEEP = 64;
+const TILE_CACHE = 'f-light-world-tiles-v1';
+
+const PRESET: Record<SceneryDetail, { reach: number; share: number }> = {
+  low: { reach: 1200, share: 0.45 },
+  medium: { reach: 1800, share: 0.75 },
+  high: { reach: 2800, share: 1.0 },
+};
+
+type Rgb = readonly [number, number, number];
+interface Leaves { summer: Rgb; autumn: readonly Rgb[] }
+const OAK: Leaves = { summer: [0.24, 0.36, 0.13], autumn: [[0.46, 0.27, 0.1], [0.52, 0.2, 0.08], [0.38, 0.3, 0.13]] };
+const MAPLE: Leaves = { summer: [0.27, 0.41, 0.15], autumn: [[0.9, 0.42, 0.08], [0.78, 0.14, 0.07], [0.9, 0.62, 0.12]] };
+const BIRCH: Leaves = { summer: [0.34, 0.47, 0.17], autumn: [[0.88, 0.72, 0.16], [0.8, 0.62, 0.12]] };
+const RED_MAPLE: Leaves = { summer: [0.22, 0.33, 0.13], autumn: [[0.76, 0.1, 0.07], [0.86, 0.26, 0.06], [0.62, 0.09, 0.1]] };
+const PINE: Leaves = { summer: [0.12, 0.25, 0.12], autumn: [[0.12, 0.24, 0.11]] };
+const CEDAR: Leaves = { summer: [0.1, 0.21, 0.13], autumn: [[0.11, 0.2, 0.12]] };
+const BROADLEAF: readonly (readonly Leaves[])[] = [
+  [OAK, OAK, OAK, OAK, OAK, MAPLE, MAPLE, MAPLE, BIRCH, BIRCH],
+  [RED_MAPLE, RED_MAPLE, RED_MAPLE, RED_MAPLE, RED_MAPLE, RED_MAPLE, BIRCH],
+  [OAK],
+];
+const pick = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
+
+interface TileEntry {
+  tile: TileKey;
+  status: 'loading' | 'ready' | 'missing';
+  trees?: WorldTree[];
+  mesh?: Mesh;
+  summer?: Float32Array;
+  autumn?: Float32Array;
+  builtScenery?: SceneryDetail;
+  builtSkip?: number;
+  used: number;
+}
+
+async function fetchRemoteCached(url: string): Promise<Response | undefined> {
+  const useCache = !import.meta.env.DEV && typeof caches !== 'undefined';
+  if (useCache) {
+    try {
+      const cache = await caches.open(TILE_CACHE);
+      const hit = await cache.match(url);
+      if (hit?.ok) return hit;
+      const res = await fetch(url);
+      if (res.ok) void cache.put(url, res.clone()).catch(() => {});
+      return res;
+    } catch {
+      /* fall through */
+    }
+  }
+  return fetch(url);
+}
+
+/** True when (x, z) lies inside a runway, taxiway, or apron (plus safety clearance). */
+function onPaving(structures: readonly Structure[], x: number, z: number): boolean {
+  for (const s of structures) {
+    if (s.kind !== 'runway' && s.kind !== 'taxiway' && s.kind !== 'apron') continue;
+    const h = s.heading ?? 0;
+    const sin = Math.sin(h), cos = Math.cos(h);
+    const dx = x - s.x, dz = z - s.z;
+    const along = dx * sin + dz * cos;
+    const across = dx * cos - dz * sin;
+    const marginL = s.kind === 'runway' ? 60 : 12;
+    const marginW = s.kind === 'runway' ? 25 : 12;
+    if (Math.abs(along) < s.length / 2 + marginL && Math.abs(across) < s.width / 2 + marginW) return true;
+  }
+  return false;
+}
+
+export function createWorldTrees(scene: Scene) {
+  const loaded = new Map<string, TileEntry>();
+  let map: FieldMap | undefined;
+  let paving: Structure[] = [];
+  let terrainSkip = 0;
+  let treeSkip = 0;
+  let scenery: SceneryDetail = 'high';
+  let season: Season = 'summer';
+  let enabled = true;
+  let wait = 0;
+  let clock = 0;
+  let disposed = false;
+
+  let impostors: TreeImpostors | undefined;
+  let template: { quad: Mesh; material: StandardMaterial } | undefined;
+  let templateScenery: SceneryDetail | undefined;
+
+  void loadTreeImpostors(scene).then((assets) => {
+    if (disposed) {
+      assets.impostor.dispose();
+      assets.impostorNormal.dispose();
+      return;
+    }
+    impostors = assets;
+    ensureTemplate();
+    wait = 0;
+  }).catch((e: unknown) => console.warn('worldTrees impostors:', e));
+
+  function disposeTemplate() {
+    template?.quad.dispose(false, false);
+    template?.material.dispose(false, false); // keep impostors textures alive across scenery changes
+    template = undefined;
+    templateScenery = undefined;
+  }
+
+  function ensureTemplate() {
+    if (!impostors) return;
+    if (template && templateScenery === scenery) return;
+    disposeTemplate();
+    template = createWorldImpostorTemplate(scene, impostors, PRESET[scenery].reach);
+    templateScenery = scenery;
+  }
+
+  async function fetchTile(name: string): Promise<ArrayBuffer | undefined> {
+    const local = await fetch(`tiles/trees/${name}.bin`).catch(() => undefined);
+    if (local?.ok) return local.arrayBuffer();
+    if (PLACES_BASE_URL) {
+      const remote = await fetchRemoteCached(resolveUrlPath(PLACES_BASE_URL, `tiles/trees/${name}.bin`)).catch(() => undefined);
+      if (remote?.ok) return remote.arrayBuffer();
+    }
+    return undefined;
+  }
+
+  /** True when ground heights are available for all four corners of this z14 tile. */
+  function hasGroundFor(tile: TileKey): boolean {
+    if (!map?.origin) return false;
+    const r = tileRect(map.origin, tile);
+    const inLocal = (x: number, z: number) => Math.abs(x) < terrainSkip && Math.abs(z) < terrainSkip;
+    for (const [x, z] of [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]]) {
+      if (inLocal(x, z)) continue;
+      if (map.world?.heightAt(x, z) === undefined) return false;
+    }
+    return true;
+  }
+
+  function clearMesh(entry: TileEntry) {
+    entry.mesh?.dispose();
+    entry.mesh = undefined;
+    entry.summer = undefined;
+    entry.autumn = undefined;
+    entry.builtScenery = undefined;
+    entry.builtSkip = undefined;
+  }
+
+  function buildTileMesh(entry: TileEntry) {
+    if (!map?.origin || !template || !entry.trees) return;
+    if (!hasGroundFor(entry.tile)) return;
+    clearMesh(entry);
+
+    const { share } = PRESET[scenery];
+    const r = tileRect(map.origin, entry.tile);
+    const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    const width = r.x1 - r.x0, depth = r.z1 - r.z0;
+    const turn = new Quaternion(), size = new Vector3(), pos = new Vector3();
+    const matrices: Matrix[] = [];
+    const summer: number[] = [];
+    const autumn: number[] = [];
+    const seedBase = entry.tile.x * 31 + entry.tile.y * 97;
+
+    for (let i = 0; i < entry.trees.length; i++) {
+      if (share < 1 && !treeShown(i, share)) continue;
+      const t = entry.trees[i];
+      const x = r.x0 + t.u * width;
+      const z = r.z0 + t.v * depth;
+      // Skip trees inside the POI's own dense trees.bin square or on runways/aprons.
+      if (treeSkip > 0 && Math.abs(x) < treeSkip && Math.abs(z) < treeSkip) continue;
+      if (paving.length && onPaving(paving, x, z)) continue;
+
+      const ground = heightAt(map, x, z);
+      const rn = (k: number) => pick(seedBase + i + k * 0.137);
+      const conifer = t.kind % 2 === 1;
+      const where = Math.min(2, Math.floor(t.kind / 2));
+      const yaw = rn(1) * Math.PI * 2;
+      const lean = rn(2) * 0.08, leanTo = rn(3) * Math.PI * 2;
+      const leaves = conifer
+        ? (where === 1 ? CEDAR : PINE)
+        : BROADLEAF[where][Math.floor(rn(4) * BROADLEAF[where].length)];
+      const shade = 0.82 + rn(5) * 0.36, late = rn(6) < 0.25 ? 0.5 : 1;
+      const turned = leaves.autumn[Math.floor(rn(7) * leaves.autumn.length)];
+      const sum = leaves.summer.map((c) => c * shade);
+      const aut = turned.map((c, k) => (leaves.summer[k] + (c - leaves.summer[k]) * late) * shade);
+      const kind: Kind = conifer
+        ? (where === 1 || rn(8) < 0.5 ? 'spruce' : 'tall')
+        : where === 2 ? 'bush' : leaves === BIRCH ? 'tall' : rn(8) < 0.3 ? 'spread' : 'round';
+      const k = KINDS.indexOf(kind);
+      const h = t.height, wide = h * (0.85 + rn(9) * 0.3);
+      Quaternion.RotationYawPitchRollToRef(yaw, lean * Math.cos(leanTo), lean * Math.sin(leanTo), turn);
+      // Local offset relative to the tile's centre (cx, 0, cz) for float32 floating-origin precision.
+      matrices.push(Matrix.Compose(size.set(wide, h, wide * (0.85 + rn(11) * 0.3)), turn, pos.set(x - cx, ground, z - cz)));
+      summer.push(sum[0], sum[1], sum[2], k);
+      autumn.push(aut[0], aut[1], aut[2], k);
+    }
+
+    entry.builtScenery = scenery;
+    entry.builtSkip = treeSkip;
+    if (!matrices.length) return;
+
+    const mesh = template.quad.clone(`worldTrees@${tileName(entry.tile)}`);
+    mesh.makeGeometryUnique();
+    mesh.material = template.material;
+    mesh.position.set(cx, 0, cz);
+    mesh.isPickable = false;
+    mesh.receiveShadows = false;
+    const matBuf = new Float32Array(matrices.length * 16);
+    for (let i = 0; i < matrices.length; i++) matrices[i].copyToArray(matBuf, i * 16);
+    mesh.thinInstanceSetBuffer('matrix', matBuf, 16, true);
+    mesh.thinInstanceRefreshBoundingInfo();
+    const sumArr = new Float32Array(summer);
+    const autArr = new Float32Array(autumn);
+    const active = new Float32Array(season === 'autumn' ? autArr : sumArr);
+    mesh.thinInstanceSetBuffer('tint', active, 4, false);
+    mesh.freezeWorldMatrix();
+    mesh.setEnabled(enabled);
+
+    entry.mesh = mesh;
+    entry.summer = sumArr;
+    entry.autumn = autArr;
+  }
+
+  function load(tile: TileKey) {
+    const name = tileName(tile), forMap = map!;
+    const entry: TileEntry = { tile, status: 'loading', used: clock };
+    loaded.set(name, entry);
+    void fetchTile(name)
+      .then((buf) => {
+        if (map !== forMap || loaded.get(name) !== entry) return;
+        if (!buf) {
+          entry.status = 'missing';
+          return;
+        }
+        try {
+          entry.trees = decodeWorldTrees(buf);
+          entry.status = 'ready';
+          if (template) buildTileMesh(entry);
+        } catch {
+          entry.status = 'missing';
+        }
+      })
+      .catch(() => {
+        if (loaded.get(name) === entry) entry.status = 'missing';
+      });
+  }
+
+  function drop(name: string) {
+    const entry = loaded.get(name);
+    if (entry) clearMesh(entry);
+    loaded.delete(name);
+  }
+
+  function rebuildAll() {
+    ensureTemplate();
+    for (const entry of loaded.values()) {
+      if (entry.status === 'ready') buildTileMesh(entry);
+    }
+  }
+
+  return {
+    setMap(next: FieldMap | undefined, nextScenery: SceneryDetail, nextSeason: Season) {
+      const sameMap = next === map;
+      scenery = nextScenery;
+      season = nextSeason;
+      ensureTemplate();
+      if (sameMap) {
+        rebuildAll();
+        wait = 0;
+        return;
+      }
+      for (const name of [...loaded.keys()]) drop(name);
+      map = next?.origin ? next : undefined;
+      paving = map ? map.structures.filter((s) => s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron') : [];
+      terrainSkip = map?.terrain ? terrainReach(map.terrain) : 0;
+      treeSkip = map?.treeFile ? 1000 : 0;
+      wait = 0;
+    },
+    setSkipReach(reach: number) {
+      if (Math.abs(reach - treeSkip) < 1) return;
+      treeSkip = reach;
+      for (const entry of loaded.values()) {
+        if (entry.status === 'ready' && entry.builtSkip !== treeSkip) buildTileMesh(entry);
+      }
+    },
+    setSeason(next: Season) {
+      if (season === next) return;
+      season = next;
+      for (const entry of loaded.values()) {
+        if (!entry.mesh || !entry.summer || !entry.autumn) continue;
+        entry.mesh.thinInstanceSetBuffer('tint', new Float32Array(season === 'autumn' ? entry.autumn : entry.summer), 4, false);
+      }
+    },
+    setEnabled(on: boolean) {
+      if (enabled === on) return;
+      enabled = on;
+      for (const entry of loaded.values()) entry.mesh?.setEnabled(on);
+    },
+    update(dt: number, x: number, z: number) {
+      if (!map || !enabled || !template) return;
+      clock += dt;
+      if ((wait -= dt) > 0) return;
+      wait = EVERY;
+      const reach = PRESET[scenery].reach;
+      const wanted = worldTreeTilesAround(map.origin!, x, z, reach, WORLD_TREE_ZOOM);
+      const active = new Set<string>();
+      for (const tile of wanted) {
+        const name = tileName(tile);
+        active.add(name);
+        const entry = loaded.get(name);
+        if (!entry) {
+          load(tile);
+        } else {
+          entry.used = clock;
+          if (entry.status === 'ready' && (entry.builtScenery !== scenery || entry.builtSkip !== treeSkip || (!entry.mesh && entry.trees?.length))) {
+            buildTileMesh(entry);
+          }
+          entry.mesh?.setEnabled(enabled);
+        }
+      }
+      for (const [name, entry] of loaded) {
+        if (!active.has(name)) entry.mesh?.setEnabled(false);
+      }
+      if (loaded.size > KEEP) {
+        const old = [...loaded.entries()].filter(([name]) => !active.has(name)).sort((a, b) => a[1].used - b[1].used);
+        for (const [name] of old.slice(0, loaded.size - KEEP)) drop(name);
+      }
+    },
+    dispose() {
+      disposed = true;
+      for (const name of [...loaded.keys()]) drop(name);
+      disposeTemplate();
+      impostors?.impostor.dispose();
+      impostors?.impostorNormal.dispose();
+      impostors = undefined;
+    },
+  };
+}
