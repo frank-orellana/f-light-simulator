@@ -5,6 +5,7 @@ import {
   type KeyAction, type KeyBindings, type KeyRates,
 } from '@f-light/core/keys';
 import { STICK_MODES, type StickMode } from '@f-light/core/input';
+import { RACE_GUIDES, type RaceGuide } from '@f-light/core/profile';
 import {
   controllerFromText, readControllerFile,
   type ControllerProfile, type Profile, type TouchMode,
@@ -44,6 +45,8 @@ const emit = defineEmits<{
   language: [lang: string | null];
   telemetry: [on: boolean];
   restartInPlace: [on: boolean];
+  raceGuide: [guide: RaceGuide];
+  raceGhost: [on: boolean];
   showWelcome: [on: boolean];
   soundVolume: [volume: number];
   touch: [mode: TouchMode];
@@ -192,6 +195,16 @@ async function importFile(e: Event) {
             <div class="row">
               <div class="rl"><b>{{ t.restartInPlace }}</b><span class="hp">{{ t.restartInPlaceNote }}</span></div>
               <button class="sw" role="switch" :aria-checked="profile.restartInPlace" :aria-label="t.restartInPlace" @click="emit('restartInPlace', !profile.restartInPlace)"><i /></button>
+            </div>
+            <div class="row">
+              <div class="rl"><b>{{ t.raceGuide }}</b><span class="hp">{{ t.raceGuideNote }}</span></div>
+              <div class="seg ctl wide" role="group" :aria-label="t.raceGuide">
+                <button v-for="g in RACE_GUIDES" :key="g" :aria-pressed="g === profile.raceGuide" @click="emit('raceGuide', g)">{{ t.raceGuides[g] }}</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="rl"><b>{{ t.raceGhost }}</b><span class="hp">{{ t.raceGhostNote }}</span></div>
+              <button class="sw" role="switch" :aria-checked="profile.raceGhost" :aria-label="t.raceGhost" @click="emit('raceGhost', !profile.raceGhost)"><i /></button>
             </div>
             <p class="note">{{ t.aircraftDisclaimer }}</p>
           </section>

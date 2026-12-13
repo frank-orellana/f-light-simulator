@@ -15,7 +15,7 @@ import { ghostPose, LapRecorder, type Ghost } from '@f-light/core/race/recording
 import { gateSolids } from '@f-light/core/gates';
 import { stallWarning } from '@f-light/core/flightModel';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
-import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
+import { defaultProfile, type ControllerProfile, type Profile, type RaceGuide, type TouchMode } from '@f-light/core/profile';
 import type { AchievementSpec } from '@f-light/core/achievements';
 import { syncAchievements } from '@f-light/core/gameAccount';
 import { findLesson, nextLessonInTrack } from '@f-light/core/lessons';
@@ -721,6 +721,14 @@ function changeLanguage(lang: string | null) {
   setLanguage(lang);
   save();
 }
+function changeRaceGuide(guide: RaceGuide) {
+  profile.value.raceGuide = guide;
+  save();
+}
+function changeRaceGhost(on: boolean) {
+  profile.value.raceGhost = on;
+  save();
+}
 function changeRestartInPlace(on: boolean) {
   profile.value.restartInPlace = session.restartInPlace = on;
   save();
@@ -850,9 +858,10 @@ function frame(elapsed: number) {
     raceSnapshot.value = snap;
     const lapRunning = snap.phase === 'racing' && snap.lapClock >= 0;
     if (lapRunning) lapRecorder.sample(snap.lapClock, session.aircraft.state.position, session.aircraft.state.orientation);
-    const ghostShown = lapRunning && !!raceGhost && ghostPose(raceGhost, snap.lapClock, ghostAt.position, ghostAt.orientation);
+    const ghostShown = lapRunning && profile.value.raceGhost && !!raceGhost && ghostPose(raceGhost, snap.lapClock, ghostAt.position, ghostAt.orientation);
     renderer?.setGhost(ghostShown ? ghostAt : null);
-    renderer?.setRaceProgress({ next: snap.nextStep, after: snap.afterStep, missed: snap.missed });
+    const guide = profile.value.raceGuide;
+    renderer?.setRaceProgress({ next: snap.nextStep, after: snap.afterStep, missed: snap.missed, guide: guide === 'track' ? undefined : guide });
   }
   if (trainingRunner && running) {
     const snap = trainingRunner.update(stepDt, session.aircraft.state, flightControls, session.aircraft.assist);
@@ -1168,7 +1177,7 @@ onErrorCaptured((_err, instance) => {
     :device-key="pad?.key ?? ''" :show-keyboard="onComputer"
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @show-welcome="changeShowWelcome" @sound-volume="changeSoundVolume"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @sound-volume="changeSoundVolume"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />
