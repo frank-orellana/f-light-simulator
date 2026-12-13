@@ -63,6 +63,12 @@ export function suspension(mass: number, wheels: number, restDepth = 0.01): Susp
 }
 
 const SCRAPE = 0.5; // hard points sliding
+/**
+ * Hard points are the frame, not a sprung wheel: this many times stiffer (damped alike), so
+ * they barely sink in. Softer, one hit at a few m/s took a drone through a gate's 12 cm bar,
+ * and a drone on its side sank most of its width into the ground.
+ */
+const FRAME = 10;
 /** Wheels roll on surfaces at least this level (normal's up part); steeper is a wall. */
 const LEVEL = 0.7;
 /** Below these speeds (m/s) friction fades to zero, so the aircraft can rest without jitter. */
@@ -124,7 +130,8 @@ export function contactForces(
     addScaled(v, s.velocity, 1);
     const vn = dot(v, n);
     if (-vn > c.crashSpeed || hit.surface === 'water' || hit.surface === 'tree') out.crashed = true;
-    const press = Math.max(0, spring.stiffness * depth - spring.damping * vn);
+    const hard = c.wheel ? 1 : FRAME;
+    const press = Math.max(0, hard * spring.stiffness * depth - Math.sqrt(hard) * spring.damping * vn);
     setVec(along, v[0], v[1], v[2]);
     addScaled(along, n, -vn);
     setVec(f, n[0] * press, n[1] * press, n[2] * press);
