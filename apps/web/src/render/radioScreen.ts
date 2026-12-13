@@ -1,5 +1,5 @@
-// The radio's screen (picture in picture): the onboard camera drawn into the box of an
-// element on the page, at a lower resolution and frame rate than the main view.
+// The radio's screen (picture in picture): the onboard camera (a drone's FPV camera) drawn
+// into the box of an element on the page, at a lower resolution and frame rate than the main view.
 import { Camera } from '@babylonjs/core/Cameras/camera';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -112,7 +112,8 @@ export function createRadioScreen(
     if (size.width !== video.getSize().width) video.resize(size);
     // Only on a change: setting it restarts the count, and the video would draw every frame.
     if (video.refreshRate !== QUALITY[quality].every) video.refreshRate = QUALITY[quality].every;
-    rig.update('onboard', dt, fov);
+    // A drone's radio shows what its FPV camera sends; an airplane's, the onboard camera.
+    rig.update(look()?.cockpit.fpv ? 'cockpit' : 'onboard', dt, fov);
     // Viewports are fractions of the canvas, measured from its bottom-left corner.
     const v = display.viewport;
     v.x = (box.left - area.left) / area.width;
