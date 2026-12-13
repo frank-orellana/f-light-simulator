@@ -14,6 +14,8 @@ import { filterPlaces, type BasicAirportSpec } from '@f-light/core/place';
 import { aircraftIn, backFrom, canFly, firstAircraft, startScreen, stepAircraft, type MenuScreen } from '@f-light/core/menu';
 import { isTutorialCompleted, trackCompletion, type Progress } from '@f-light/core/progress';
 import { DEFAULT_PASS_SCORE } from '@f-light/core/training';
+import { FIT_CLEARANCE, lapsToFly, trackOpening, type RaceTrack } from '@f-light/core/race/track';
+import { TRACKS, canRace, findTrack, raceAircraft } from '@f-light/core/race/tracks';
 import {
   TUTORIAL_TRACK_IDS, canStartTutorial, defaultTutorialAircraft, defaultTutorialMap,
   findTutorial, firstTutorial, isTrackComingSoon, isTrackPlayable, isTutorialPlayable, tutorialAircraft, tutorialMaps, tutorialsIn,
@@ -33,6 +35,7 @@ export interface FlightChoice {
   map?: string;
   assist?: AssistLevel;
   tutorial?: string;
+  track?: string;
 }
 
 /**
@@ -93,6 +96,30 @@ const trainingMap = ref<MapId>(
     ? props.initial.map as MapId
     : defaultTutorialMap(tutorial.value)) ?? (findMap(map.value).id as MapId),
 );
+
+const raceTrack = ref<RaceTrack>(findTrack(props.initial.track ?? '') ?? TRACKS[0]);
+const racers = computed(() => raceAircraft(raceTrack.value));
+const raceAircraftId = ref<string | undefined>(
+  racers.value.some((a) => a.id === props.initial.aircraft) ? props.initial.aircraft : racers.value[0]?.id,
+);
+watch(raceTrack, () => {
+  if (!racers.value.some((a) => a.id === raceAircraftId.value)) raceAircraftId.value = racers.value[0]?.id;
+});
+const raceAircraftSpec = computed(() => (raceAircraftId.value ? findAircraft(raceAircraftId.value) : undefined));
+const raceFlyable = computed(() => canRace(raceTrack.value.id, raceAircraftId.value));
+const trackText = (track: RaceTrack) =>
+  t.raceTracks[track.id as keyof typeof t.raceTracks] ?? { name: track.id, description: '' };
+/** A track's shape in a line: layout, laps (or endless), gates, and the biggest span that fits. */
+function trackMeta(track: RaceTrack) {
+  const laps = lapsToFly(track);
+  const opening = trackOpening(track);
+  return [
+    t.race.layouts[track.layout],
+    laps ? t.race.lapsCount(laps) : t.race.endless[track.format as 'bestLap' | 'practice'],
+    t.race.gatesCount(track.sequence.length),
+    Number.isFinite(opening) ? t.race.fits((opening / FIT_CLEARANCE).toFixed(1)) : '',
+  ].filter(Boolean).join(' · ');
+}
 
 const text = (a: AircraftSpec) => t.aircraft[a.id as keyof typeof t.aircraft];
 const lessonText = (lesson: TutorialSpec) => t.tutorials[lesson.id as keyof typeof t.tutorials];
@@ -171,7 +198,7 @@ function pickBasicAirport(spec: BasicAirportSpec) {
 }
 const activeMap = computed(() => (mode.value === 'training' ? trainingMap.value : map.value));
 const title = computed(() => ({
-  mode: t.title, select: t.flightTitle, training: t.trainingTitle, maps: t.chooseMap,
+  mode: t.title, select: t.flightTitle, training: t.trainingTitle, race: t.raceTitle, maps: t.chooseMap,
 })[screen.value]);
 const back = computed(() => backFrom(screen.value, mode.value));
 const credits = computed(() => [...new Set(shownMaps.value.flatMap((m) => [
@@ -183,6 +210,9 @@ const summary = computed(() => (soon.value
 const trainingSummary = computed(() => (trainingFlyable.value && trainingAircraftSpec.value
   ? t.trainingReady(lessonText(tutorial.value).name, text(trainingAircraftSpec.value).name, place(trainingMap.value).name)
   : t.trainingComingSoon(t.tutorialTracks[tutorial.value.track])));
+const raceSummary = computed(() => (raceAircraftSpec.value
+  ? t.raceReady(trackText(raceTrack.value).name, text(raceAircraftSpec.value).name, place(raceTrack.value.map).name)
+  : t.raceNoAircraft));
 
 function pickType(c: AircraftCategory) {
   if (aircraft.value.category !== c) aircraft.value = firstAircraft(c)!;
@@ -271,6 +301,8 @@ function pickMode(m: FlightMode) {
   if (m === 'training') {
     pickTutorial(tutorial.value);
     screen.value = 'training';
+  } else if (m === 'race') {
+    screen.value = 'race';
   } else {
     screen.value = 'select';
   }
@@ -285,7 +317,15 @@ function pickMap(id: string) {
   }
 }
 
-const choice = (): FlightChoice => (mode.value === 'training'
+const choice = (): FlightChoice => (mode.value === 'race'
+  ? {
+      aircraft: raceAircraftId.value ?? aircraft.value.id,
+      mode: 'race',
+      map: raceTrack.value.map,
+      assist: assist.value,
+      track: raceTrack.value.id,
+    }
+  : mode.value === 'training'
   ? {
       aircraft: trainingAircraft.value ?? aircraft.value.id,
       mode: 'training',
@@ -296,9 +336,9 @@ const choice = (): FlightChoice => (mode.value === 'training'
   : { aircraft: aircraft.value.id, mode: mode.value, map: map.value, assist: assist.value });
 /** Only flyable selections are remembered: a coming-soon one couldn't be flown next time either. */
 const changed = () => {
-  if (mode.value === 'training' ? trainingFlyable.value : !soon.value) emit('change', choice());
+  if (mode.value === 'race' ? raceFlyable.value : mode.value === 'training' ? trainingFlyable.value : !soon.value) emit('change', choice());
 };
-watch([aircraft, mode, map, assist, tutorial, trainingAircraft, trainingMap], changed);
+watch([aircraft, mode, map, assist, tutorial, trainingAircraft, trainingMap, raceTrack, raceAircraftId], changed);
 /** A level tapped: also the one already chosen, to take it back from the switch. */
 function pickLevel(a: AssistLevel) {
   if (a === assist.value) changed();
@@ -312,9 +352,9 @@ const sameFlight = computed(() => {
   const c = choice(), f = props.initial;
   const mapA = c.map ?? findMap(undefined).id, mapB = f.map ?? findMap(undefined).id;
   return c.aircraft === f.aircraft && c.mode === f.mode && mapA === mapB
-    && (c.mode !== 'training' || c.tutorial === f.tutorial);
+    && (c.mode !== 'training' || c.tutorial === f.tutorial) && (c.mode !== 'race' || c.track === f.track);
 });
-const canResume = computed(() => props.closable && mode.value !== 'training' && mode.value === props.initial.mode
+const canResume = computed(() => props.closable && mode.value !== 'training' && mode.value !== 'race' && mode.value === props.initial.mode
   && map.value === (props.initial.map ?? findMap(undefined).id) && aircraft.value.id !== props.initial.aircraft
   && aircraft.value.category === findAircraft(props.initial.aircraft)?.category && flyable.value);
 const flightNote = computed(() => {
@@ -328,7 +368,7 @@ function resume() {
   if (canResume.value) emit('resume', choice());
 }
 function fly() {
-  if (mode.value === 'training' ? trainingFlyable.value : flyable.value) emit('fly', choice());
+  if (mode.value === 'race' ? raceFlyable.value : mode.value === 'training' ? trainingFlyable.value : flyable.value) emit('fly', choice());
 }
 
 // A swipe across the aircraft's name steps to the next or previous one.
@@ -535,6 +575,68 @@ function swipeEnd(e: PointerEvent) {
           {{ trainingSummary }}<span v-if="flightNote" class="flight-note" :class="{ lost: flightNote.lost }">{{ flightNote.text }}</span>
         </span>
         <button class="fly" :disabled="!trainingFlyable" @click="fly">{{ trainingFlyable ? flyLabel : t.soon }}</button>
+      </div>
+    </template>
+
+    <template v-else-if="screen === 'race'">
+      <div class="split wide">
+        <section class="pane" :aria-label="t.raceTracksLabel">
+          <div class="lessons" role="list" :aria-label="t.raceTracksLabel">
+            <button
+              v-for="(track, i) in TRACKS" :key="track.id" role="listitem"
+              :aria-current="track.id === raceTrack.id ? 'true' : undefined" :aria-pressed="track.id === raceTrack.id"
+              @click="raceTrack = track"
+            >
+              <span class="lesson-num">{{ i + 1 }}</span>
+              <span class="about">
+                <h3>{{ trackText(track).name }}</h3>
+                <span class="desc ldesc">{{ trackText(track).description }}</span>
+                <span class="desc ldesc">{{ place(track.map).name }} · {{ trackMeta(track) }}</span>
+              </span>
+            </button>
+          </div>
+        </section>
+
+        <section class="pane settings" :aria-label="t.raceSetup">
+          <h3 class="label">{{ t.aircraftLabel }}</h3>
+          <template v-if="racers.length">
+            <div class="chips" role="group" :aria-label="t.aircraftLabel">
+              <button v-for="a in racers" :key="a.id" :aria-pressed="a.id === raceAircraftId" @click="raceAircraftId = a.id">
+                {{ text(a).name }}
+              </button>
+            </div>
+            <p v-if="raceAircraftSpec" class="desc">{{ text(raceAircraftSpec).description }}</p>
+            <button v-if="raceAircraftSpec?.flight" class="text configure" @click="emit('configure', raceAircraftSpec.id)">
+              {{ t.setupOpen(text(raceAircraftSpec).name) }}
+            </button>
+            <AircraftPreview v-if="raceAircraftSpec" :aircraft="raceAircraftSpec" :name="text(raceAircraftSpec).name" />
+          </template>
+          <p v-else class="desc">{{ t.raceNoAircraft }}</p>
+
+          <h3 class="label assists-title">{{ t.assistLabel }}</h3>
+          <div class="chips assists" role="group" :aria-label="t.assistLabel">
+            <button v-for="a in ASSIST_LEVELS" :key="a" :aria-pressed="a === assist" @click="pickLevel(a)">
+              {{ t.assists[a].name }}<span v-if="a === switchLevel" class="badge">{{ t.assistSwitchBadge }}</span>
+            </button>
+          </div>
+          <p class="assist-text">{{ t.assists[assist].description }}</p>
+
+          <div class="map-row">
+            <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <rect width="160" height="90" :fill="SKY" />
+              <path :d="art(raceTrack.map).far" :fill="art(raceTrack.map).farColour" />
+              <path :d="art(raceTrack.map).near" :fill="art(raceTrack.map).nearColour" />
+              <path :d="art(raceTrack.map).feature" :fill="art(raceTrack.map).featureColour" />
+            </svg>
+            <div class="about"><h3>{{ place(raceTrack.map).name }}</h3></div>
+          </div>
+        </section>
+      </div>
+      <div class="bar wide">
+        <span role="status">
+          {{ raceSummary }}<span v-if="flightNote" class="flight-note" :class="{ lost: flightNote.lost }">{{ flightNote.text }}</span>
+        </span>
+        <button class="fly" :disabled="!raceFlyable" @click="fly">{{ flyLabel }}</button>
       </div>
     </template>
 

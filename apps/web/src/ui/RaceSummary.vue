@@ -1,0 +1,82 @@
+<script setup lang="ts">
+// A finished race (docs/RACING.md, "Web"): total time, each lap with the best marked, and
+// Race again (focused, so a controller's confirm button or Enter starts it) or the track list.
+import { computed, onMounted, ref } from 'vue';
+import type { LapRecord } from '@f-light/core/race/runner';
+import { t } from '../i18n';
+import { raceTime } from './raceTime';
+
+const props = defineProps<{
+  track: string;
+  laps: readonly LapRecord[];
+  /** Total time; undefined when the run did not count (a one-way run with a missed gate). */
+  result: number | undefined;
+  best: LapRecord | undefined;
+}>();
+const emit = defineEmits<{ again: []; menu: [] }>();
+
+const again = ref<HTMLButtonElement>();
+onMounted(() => again.value?.focus());
+const showLaps = computed(() => props.laps.length > 1);
+</script>
+
+<template>
+  <div class="backdrop" role="dialog" aria-modal="true" aria-labelledby="race-done">
+    <div class="card">
+      <h2 id="race-done">{{ t.race.finished }}</h2>
+      <p class="track">{{ track }}</p>
+      <template v-if="result !== undefined">
+        <p class="label">{{ t.race.total }}</p>
+        <p class="total">{{ raceTime(result) }}</p>
+      </template>
+      <p v-else class="void">{{ t.race.notCounted }}</p>
+      <template v-if="showLaps">
+        <h3>{{ t.race.lapsTitle }}</h3>
+        <ol class="laps">
+          <li v-for="(lap, i) in laps" :key="i" :class="{ best: lap === best, void: lap.void }">
+            <span>{{ t.race.lapRow(i + 1) }}</span>
+            <span v-if="lap.void" class="tag">{{ t.race.voidLap }}</span>
+            <span v-else-if="lap === best" class="tag">{{ t.race.bestLap }}</span>
+            <b>{{ raceTime(lap.time) }}</b>
+          </li>
+        </ol>
+      </template>
+      <div class="buttons">
+        <button ref="again" class="primary" @click="emit('again')">{{ t.race.again }}</button>
+        <button @click="emit('menu')">{{ t.race.menu }}</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.backdrop {
+  position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: #0008; font: 15px/1.4 system-ui, sans-serif; color: #eef3f7;
+}
+.card {
+  display: flex; flex-direction: column; gap: 6px; width: min(380px, 100%); max-height: 100%; overflow: auto;
+  box-sizing: border-box; padding: 20px; border-radius: 14px; background: #121c26; border: 1px solid #2c3d4e;
+  font-variant-numeric: tabular-nums;
+}
+h2 { margin: 0; font-size: 26px; }
+h3 { margin: 8px 0 0; font-size: 14px; color: #a9bac9; }
+p { margin: 0; }
+.track, .label { color: #a9bac9; }
+.total { font-size: 40px; font-weight: 700; }
+.void { color: #ffb36b; }
+.laps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.laps li { display: flex; gap: 8px; align-items: center; padding: 4px 8px; border-radius: 6px; background: #17222e; }
+.laps li b { margin-left: auto; }
+.laps li.best { background: #173a28; }
+.laps li.void { opacity: 0.6; }
+.tag { font-size: 12px; color: #8be3a1; }
+.void .tag { color: #ffb36b; }
+.buttons { display: flex; gap: 8px; margin-top: 10px; }
+button {
+  flex: 1; min-height: 44px; font: inherit; font-weight: 600; color: inherit; cursor: pointer;
+  border: 1px solid #2c3d4e; background: #17222e; border-radius: 10px;
+}
+button.primary { background: #ff8a3d; color: #1a0d02; border-color: #ff8a3d; }
+button:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
+</style>

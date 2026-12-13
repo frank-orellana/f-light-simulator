@@ -8,7 +8,9 @@ import type { KeyBindings, KeyRates } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import { AIRCRAFT, CADET, createFlightModel, findAircraft, hasFlaps, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
 import { findMap } from '@f-light/core/maps';
-import { FlightSession } from '@f-light/core/session';
+import { CRASH_RESET, FlightSession } from '@f-light/core/session';
+import { AIRPLANE_RESPAWN_SPEED, RaceRunner, type RaceSnapshot } from '@f-light/core/race/runner';
+import { findTrack } from '@f-light/core/race/tracks';
 import { stallWarning } from '@f-light/core/flightModel';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
@@ -57,10 +59,17 @@ import { soundLevels } from '@f-light/core/sound';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
 import TrainingHud, { type TrainingInputKind } from './ui/TrainingHud.vue';
 import TrainingSummary from './ui/TrainingSummary.vue';
+import RaceHud from './ui/RaceHud.vue';
+import RaceSummary from './ui/RaceSummary.vue';
 import { savedControllerLabel } from './ui/controllerName';
 
+/** The aircraft was put somewhere (any reset): a race must not count gates across the jump. */
+let movedByReset = false;
 // The game rules live in core (session.ts); this file only shows them and feeds them input.
-const session = new FlightSession(findMap(undefined), createFlightModel({ model: 'airplane', spec: CADET }), () => inputs.reset());
+const session = new FlightSession(findMap(undefined), createFlightModel({ model: 'airplane', spec: CADET }), () => {
+  inputs.reset();
+  movedByReset = true;
+});
 
 const canvas = ref<HTMLCanvasElement>();
 const canvasKey = ref(0); // a new canvas for a new renderer: WebGL fixes antialias per canvas
@@ -242,6 +251,69 @@ function skipTrainingStep() {
   renderer?.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
 }
 
+// Race mode (docs/RACING.md): core's RaceRunner keeps the rules; this shows it and feeds it.
+const RACER = 'local';
+/** Seconds after a crash in a race before the aircraft is put back past the last gate. */
+const RACE_CRASH_DELAY = 2;
+let raceRunner: RaceRunner | null = null;
+const raceSnapshot = ref<RaceSnapshot | null>(null);
+const raceDone = computed(() => raceSnapshot.value?.phase === 'finished');
+const raceName = computed(() => {
+  const id = raceRunner?.track.id ?? '';
+  return t.raceTracks[id as keyof typeof t.raceTracks]?.name ?? id;
+});
+const groundAt = (x: number, z: number) => session.sim.world.heightAt(x, z);
+
+function stopRace() {
+  raceRunner = null;
+  raceSnapshot.value = null;
+  session.respawn = undefined;
+  session.crashDelay = CRASH_RESET;
+  renderer?.setRace(null);
+}
+
+/** Puts the aircraft on its slot, with the race's clock where it is. */
+function toGrid(runner: RaceRunner) {
+  const slot = runner.track.slots[0];
+  const pilot = slot.pilot ?? session.map.pilot;
+  session.startAt = { position: slot.position, heading: slot.heading, pilot };
+  const { at, heading, spawn } = runner.respawnPose(RACER, groundAt);
+  session.resetTo(at, heading, spawn);
+  renderer?.setPilot(pilot);
+  runner.place(RACER, session.aircraft.state.position, session.sim.time);
+  movedByReset = false;
+  raceSnapshot.value = runner.snapshot(RACER, session.sim.time);
+}
+
+/** Starts the chosen race on the loaded map; false (and no race) when the choice is not one. */
+function startRace(choice: FlightChoice): boolean {
+  const track = choice.mode === 'race' ? findTrack(choice.track ?? '') : undefined;
+  if (!track || track.map !== session.map.id) {
+    stopRace();
+    return false;
+  }
+  const runner = new RaceRunner(track);
+  runner.addPilot(RACER);
+  raceRunner = runner;
+  session.crashDelay = RACE_CRASH_DELAY;
+  session.respawn = () => {
+    if (track.crash === 'restart') runner.restart(RACER, session.sim.time);
+    const airplane = findAircraft(flown.value ?? '')?.category === 'airplane';
+    return runner.respawnPose(RACER, groundAt, airplane ? AIRPLANE_RESPAWN_SPEED : undefined);
+  };
+  renderer?.setRace(track);
+  runner.start(session.sim.time);
+  toGrid(runner);
+  return true;
+}
+
+/** Restart race (Reset, the menu, Race again): back to the slot, the countdown again. */
+function restartRace() {
+  if (!raceRunner) return;
+  raceRunner.restart(RACER, session.sim.time);
+  toGrid(raceRunner);
+}
+
 function startNextLesson(tutorialId: string) {
   const spec = findTutorial(tutorialId);
   void fly({
@@ -253,7 +325,8 @@ function startNextLesson(tutorialId: string) {
 }
 
 const reset = () => {
-  if (trainingRunner && !trainingComplete.value) trainingRunner.restartStep();
+  if (raceRunner) restartRace();
+  else if (trainingRunner && !trainingComplete.value) trainingRunner.restartStep();
   else session.reset();
 };
 /** Reload bypassing the cache: Firefox honours the non-standard flag, others ignore it. */
@@ -494,8 +567,9 @@ function pickLevel(assist: AssistLevel) {
 }
 /** Leave flight (Exit lesson): to the start menu's modes (the lesson list), the flight gone. */
 function leaveFlight() {
-  leftFlight.value = !trainingSnapshot.value;
+  leftFlight.value = !trainingSnapshot.value && !raceSnapshot.value;
   stopTraining();
+  stopRace();
   hasFlown.value = false;
   flying.value = false;
 }
@@ -513,7 +587,11 @@ async function fly(choice: FlightChoice) {
   save();
   await useMap(choice.map);
   useAircraft(choice.aircraft);
-  if (!startTraining(choice)) view.value = look?.startView ?? 'ground';
+  if (startTraining(choice)) stopRace();
+  else {
+    view.value = look?.startView ?? 'ground';
+    startRace(choice);
+  }
   flying.value = true;
   hasFlown.value = true;
   leftFlight.value = false;
@@ -636,7 +714,8 @@ function frame(elapsed: number) {
   Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
   if (controls.aux?.flaps !== undefined && !flownFlaps.value) controls.aux = { ...controls.aux, flaps: undefined };
   // Paused while a menu or completion overlay covers the screen.
-  const running = flying.value && !menuOpen.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value;
+  const running = flying.value && !menuOpen.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
+    && !raceDone.value;
   // Reset and view buttons or switches: once per move to on, never while a menu is open
   // (assigning them).
   const resetSwitch = running ? input.aux?.reset : undefined;
@@ -650,8 +729,20 @@ function frame(elapsed: number) {
   lastFastSwitch = fastSwitch;
   // A long frame (a hitch, a hidden tab) is cut short, then sped up (MAX_ADVANCE).
   const stepDt = Math.min(elapsed, 0.1) * speed.value;
-  const flightControls = trainingRunner && running ? trainingRunner.filterControls(controls) : controls;
+  // A standing start holds the controls at idle through the countdown.
+  const flightControls = trainingRunner && running ? trainingRunner.filterControls(controls)
+    : raceSnapshot.value?.holdControls ? NEUTRAL : controls;
   session.update(stepDt, flightControls, running);
+  if (raceRunner) {
+    const time = session.sim.time;
+    const at = session.aircraft.state.position;
+    if (movedByReset) raceRunner.place(RACER, at, time);
+    else if (running) raceRunner.update(time, RACER, at);
+    movedByReset = false;
+    const snap = raceRunner.snapshot(RACER, time);
+    raceSnapshot.value = snap;
+    renderer?.setRaceProgress({ next: snap.nextStep, after: snap.afterStep, missed: snap.missed });
+  }
   if (trainingRunner && running) {
     const snap = trainingRunner.update(stepDt, session.aircraft.state, flightControls, session.aircraft.assist);
     trainingSnapshot.value = snap;
@@ -750,6 +841,7 @@ function startRendering() {
     if (previewFreeCamera.value) renderer.setFreeCamera(true, [0, 0, 0]);
   }
   if (trainingSnapshot.value) renderer.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
+  if (raceRunner) renderer.setRace(raceRunner.track);
   renderer.setDrawing(!startMenuUp.value);
 }
 watch(startMenuUp, (up) => renderer?.setDrawing(!up));
@@ -920,14 +1012,14 @@ onErrorCaptured((_err, instance) => {
   <InGameMenu
     v-if="flying && !previewSlug" v-model:open="menuOpen" v-model:view="view" v-model:speed="speed" v-model:leaving="leaving"
     :speeds="SPEEDS" :fpv="flownFpv" :levels="ASSIST_LEVELS" :level="flownLevel" :switch-bound="!!mapping?.flightMode"
-    :training="!!trainingSnapshot" :can-setup="!!flown" :hidden-panel="settingsOpen || !!setupFor"
+    :training="!!trainingSnapshot" :race="!!raceSnapshot" :can-setup="!!flown" :hidden-panel="settingsOpen || !!setupFor"
     @reset="reset" @restart-lesson="replayLesson" @setup="setupFor = flown!" @settings="settingsOpen = true"
     @change-flight="flying = false" @level="pickLevel" @leave="leaveFlight"
   />
 
   <Osd
     v-if="(flying && !previewSlug) || editingLayout" :osd="profile.osd" :editing="editingLayout" :view="view"
-    :hide-crash="!!trainingSnapshot" :lesson="!!trainingSnapshot"
+    :hide-crash="!!trainingSnapshot || !!raceSnapshot" :lesson="!!trainingSnapshot"
     @move="moveOsdItem" @reset="resetOsdLayout" @done="finishLayout"
   >
     <!-- See the layout over every camera view. -->
@@ -946,6 +1038,13 @@ onErrorCaptured((_err, instance) => {
     :snapshot="trainingSnapshot" :unlocked="trainingUnlocked"
     :best="profile.progress.tutorials[trainingSnapshot.tutorialId]"
     @replay="replayLesson" @next="startNextLesson" @menu="flying = false"
+  />
+
+  <RaceHud v-if="flying && raceSnapshot && !raceDone" :snapshot="raceSnapshot" />
+  <RaceSummary
+    v-if="flying && raceRunner && raceDone" :track="raceName"
+    :laps="raceRunner.laps(RACER)" :result="raceRunner.result(RACER)" :best="raceRunner.bestLap(RACER)"
+    @again="restartRace" @menu="flying = false"
   />
 
   <AircraftSetupScreen

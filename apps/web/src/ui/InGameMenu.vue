@@ -2,7 +2,7 @@
 // In flight and in lessons: the quick buttons in the top left corner (menu, reset, view, time
 // speed, fullscreen) and the Paused panel the menu button opens, with its Leave flight (Exit
 // lesson) confirmation. The game pauses while `open`.
-import { nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import type { AssistLevel } from '@f-light/core/assist';
 import { t } from '../i18n';
 import { VIEWS, nextView, type View } from '../render/scene';
@@ -20,6 +20,8 @@ const props = defineProps<{
   fpv?: boolean;
   /** In a lesson: the menu restarts and exits the lesson; the lesson sets the flight mode. */
   training?: boolean;
+  /** In a race: the menu restarts and exits the race (Reset restarts it too). */
+  race?: boolean;
   /** The flight modes (assist levels), the one flown, and whether a controller switch picks them too. */
   levels: readonly AssistLevel[];
   level: AssistLevel;
@@ -33,6 +35,12 @@ const emit = defineEmits<{
   reset: []; restartLesson: []; setup: []; settings: []; changeFlight: []; leave: []; level: [level: AssistLevel];
 }>();
 
+/** What this flight is called in the menu, and its restart and leave rows. */
+const words = computed(() => (props.training
+  ? { group: t.inGame.lesson, leave: t.inGame.exitLesson, leaveSub: t.inGame.exitLessonSub, title: t.inGame.exitLessonTitle, text: t.inGame.exitLessonText }
+  : props.race
+    ? { group: t.inGame.race, leave: t.inGame.exitRace, leaveSub: t.inGame.exitRaceSub, title: t.inGame.exitRaceTitle, text: t.inGame.exitRaceText }
+    : { group: t.inGame.flight, leave: t.inGame.leaveFlight, leaveSub: t.inGame.leaveFlightSub, title: t.inGame.leaveFlightTitle, text: t.inGame.leaveFlightText }));
 const viewName = (v: View) => t.views[props.fpv && v === 'cockpit' ? 'fpv' : v];
 /**
  * Each view's icon (24 × 24 strokes): FPV and onboard a plane with view lines, cockpit a
@@ -79,7 +87,7 @@ function then(action: () => void) {
       <span class="ic" aria-hidden="true">☰</span><span class="lbl">{{ t.inGame.menu }}</span>
       <kbd v-if="keyHints">{{ keyLabel('Escape') }}</kbd>
     </button>
-    <button :aria-label="t.inGame.resetFlight" @click="emit('reset')">
+    <button :aria-label="race ? t.inGame.restartRace : t.inGame.resetFlight" @click="emit('reset')">
       <span class="ic" aria-hidden="true">↺</span><span class="lbl">{{ t.reset }}</span>
       <kbd v-if="keyHints">{{ keyLabel(keyHints.reset) }}</kbd>
     </button>
@@ -106,7 +114,7 @@ function then(action: () => void) {
       </div>
       <div class="pb">
         <section class="grp">
-          <h3>{{ training ? t.inGame.lesson : t.inGame.flight }}</h3>
+          <h3>{{ words.group }}</h3>
           <div v-if="!training" class="segrow">
             <b><span>{{ t.inGame.flightMode }}</span><kbd v-if="keyHints">{{ keyLabel(keyHints.flightMode) }}</kbd></b>
             <span v-if="switchBound" class="sn">{{ t.inGame.modeSwitchNote }}</span>
@@ -120,7 +128,10 @@ function then(action: () => void) {
           </button>
           <button v-else class="row" @click="then(() => emit('reset'))">
             <span class="ic" aria-hidden="true">↺</span>
-            <span class="rl"><b>{{ t.inGame.resetFlight }}</b><span>{{ t.inGame.resetFlightSub }}</span></span>
+            <span class="rl">
+              <b>{{ race ? t.inGame.restartRace : t.inGame.resetFlight }}</b>
+              <span>{{ race ? t.inGame.restartRaceSub : t.inGame.resetFlightSub }}</span>
+            </span>
             <kbd v-if="keyHints">{{ keyLabel(keyHints.reset) }}</kbd>
           </button>
           <div class="segrow">
@@ -159,8 +170,8 @@ function then(action: () => void) {
           <button class="row danger" @click="leaving = true">
             <span class="ic" aria-hidden="true">✕</span>
             <span class="rl">
-              <b>{{ training ? t.inGame.exitLesson : t.inGame.leaveFlight }}</b>
-              <span>{{ training ? t.inGame.exitLessonSub : t.inGame.leaveFlightSub }}</span>
+              <b>{{ words.leave }}</b>
+              <span>{{ words.leaveSub }}</span>
             </span>
           </button>
         </section>
@@ -170,10 +181,10 @@ function then(action: () => void) {
 
   <div v-if="open && leaving" class="veil confirm" @click.self="leaving = false">
     <div class="pp" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-text">
-      <h2 id="leave-title">{{ training ? t.inGame.exitLessonTitle : t.inGame.leaveFlightTitle }}</h2>
-      <p id="leave-text">{{ training ? t.inGame.exitLessonText : t.inGame.leaveFlightText }}</p>
+      <h2 id="leave-title">{{ words.title }}</h2>
+      <p id="leave-text">{{ words.text }}</p>
       <div class="choices">
-        <button class="go" @click="leave">{{ training ? t.inGame.exitLesson : t.inGame.leaveFlight }}</button>
+        <button class="go" @click="leave">{{ words.leave }}</button>
         <button ref="stay" class="primary" @click="leaving = false">{{ t.inGame.stay }}</button>
       </div>
     </div>
