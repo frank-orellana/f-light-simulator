@@ -12,7 +12,9 @@ import { findLesson } from '@f-light/core/lessons';
 import { findMap, MAPS, type MapId } from '@f-light/core/maps';
 import { isShown } from '@f-light/core/release';
 import { filterPlaces, type BasicAirportSpec } from '@f-light/core/place';
-import { aircraftIn, backFrom, canFly, firstAircraft, startScreen, stepAircraft, type MenuScreen } from '@f-light/core/menu';
+import {
+  aircraftIn, backFrom, canFly, firstAircraft, resumeKind, startScreen, stepAircraft, type MenuScreen,
+} from '@f-light/core/menu';
 import { isTutorialCompleted, trackCompletion, type Progress } from '@f-light/core/progress';
 import { DEFAULT_PASS_SCORE } from '@f-light/core/training';
 import { FIT_CLEARANCE, lapsToFly, trackOpening, type RaceTrack } from '@f-light/core/race/track';
@@ -40,7 +42,9 @@ export interface FlightChoice {
 }
 
 /**
- * closable: opened during a flight (initial is the one flown), which close returns to unchanged. firstVisit: never
+ * closable: opened over a paused run (initial is the one flown), which close (Back to flight,
+ * lesson, race or mission) returns to unchanged: picks made here then only count with Resume or
+ * New. firstVisit: never
  * played, so the menu opens on the modes. switchBound: the controller has a flight mode
  * switch, which can pick another level in flight; switchLevel: the level it picked, flown
  * now instead of the one chosen here.
@@ -49,8 +53,9 @@ const props = defineProps<{
   initial: FlightChoice; progress?: Progress; places?: readonly ResolvedPlaceEntry[]; closable: boolean; firstVisit?: boolean; switchBound?: boolean; switchLevel?: AssistLevel;
 }>();
 /**
- * change: each pick, kept even if the menu is closed without flying; configure: open an
- * aircraft's setup; resume: back to the flight in another aircraft of the same type.
+ * change: each pick, kept even if the menu is closed without flying (not over a paused run);
+ * configure: open an aircraft's setup; resume: back to the paused run, with the assist level
+ * picked here and, in free flight, maybe another aircraft of the same type.
  */
 const emit = defineEmits<{
   fly: [choice: FlightChoice]; resume: [choice: FlightChoice]; change: [choice: FlightChoice]; configure: [aircraft: string]; settings: []; close: [];
@@ -342,8 +347,12 @@ const choice = (): FlightChoice => (mode.value === 'race'
       tutorial: tutorial.value.id,
     }
   : { aircraft: aircraft.value.id, mode: mode.value, map: map.value, assist: assist.value });
-/** Only flyable selections are remembered: a coming-soon one couldn't be flown next time either. */
+/**
+ * Only flyable selections are remembered: a coming-soon one couldn't be flown next time either.
+ * Over a paused run nothing is kept until Resume or New: Back to <run> cancels the changes.
+ */
 const changed = () => {
+  if (props.closable) return;
   if (mode.value === 'race' ? raceFlyable.value : mode.value === 'training' ? trainingFlyable.value : !soon.value) emit('change', choice());
 };
 watch([aircraft, mode, map, assist, tutorial, trainingAircraft, trainingMap, raceTrack, raceAircraftId], changed);
@@ -353,27 +362,30 @@ function pickLevel(a: AssistLevel) {
   else assist.value = a;
 }
 /**
- * Opened from a flight: whether anything but the assist level was changed, and whether the
- * change is only another aircraft of the same type, which can take over where the flight is.
+ * Opened over a paused run (docs/design/README.md, "In flight and the selection screens"): what
+ * Resume does with the choice now ('same', 'swap'), or undefined when only New is offered.
  */
-const sameFlight = computed(() => {
-  const c = choice(), f = props.initial;
-  const mapA = c.map ?? findMap(undefined).id, mapB = f.map ?? findMap(undefined).id;
-  return c.aircraft === f.aircraft && c.mode === f.mode && mapA === mapB
-    && (c.mode !== 'training' || c.tutorial === f.tutorial) && (c.mode !== 'race' || c.track === f.track);
+const defaultMap = findMap(undefined).id;
+const resumeAs = computed(() => {
+  if (!props.closable) return undefined;
+  const kind = resumeKind(props.initial, choice(), defaultMap);
+  return kind === 'same' || (kind === 'swap' && flyable.value) ? kind : undefined;
 });
-const canResume = computed(() => props.closable && mode.value !== 'training' && mode.value !== 'race' && mode.value === props.initial.mode
-  && map.value === (props.initial.map ?? findMap(undefined).id) && aircraft.value.id !== props.initial.aircraft
-  && aircraft.value.category === findAircraft(props.initial.aircraft)?.category && flyable.value);
+const canResume = computed(() => !!resumeAs.value);
+/** Back to flight, lesson, race or mission: by the kind of run paused. */
+const backLabel = computed(() => t.backTo[props.initial.mode]);
 const flightNote = computed(() => {
   if (!props.closable) return undefined;
-  if (sameFlight.value) return { text: t.flightNotes.same, lost: false };
-  if (canResume.value) return { text: t.flightNotes.swap, lost: false };
-  return { text: t.flightNotes.lost, lost: true };
+  if (resumeAs.value === 'same') return { text: t.runNotes.same[mode.value], lost: false };
+  if (resumeAs.value === 'swap') return { text: t.runNotes.swap, lost: false };
+  // A lesson, race or mission keeps its aircraft: say so when that is all that changed.
+  const onlyAircraft = props.initial.mode !== 'freeflight'
+    && resumeKind(props.initial, { ...choice(), aircraft: props.initial.aircraft }, defaultMap) === 'same';
+  return { text: [onlyAircraft && t.runNotes.fixed[mode.value], t.runNotes.lost[mode.value]].filter(Boolean).join(' '), lost: true };
 });
-const flyLabel = computed(() => (props.closable ? t.newFlight : t.fly));
+const flyLabel = computed(() => (props.closable ? t.newRun[mode.value] : t.fly));
 function resume() {
-  if (canResume.value) emit('resume', choice());
+  if (resumeAs.value) emit('resume', choice());
 }
 function fly() {
   if (mode.value === 'race' ? raceFlyable.value : mode.value === 'training' ? trainingFlyable.value : flyable.value) emit('fly', choice());
@@ -405,8 +417,8 @@ function swipeEnd(e: PointerEvent) {
           <path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4" />
         </svg>
       </button>
-      <button v-if="closable" class="text back" :aria-label="t.backToFlight" @click="emit('close')">
-        <span class="long">{{ t.backToFlight }}</span><span class="short" aria-hidden="true">↩</span>
+      <button v-if="closable" class="text back" :aria-label="backLabel" @click="emit('close')">
+        <span class="long">{{ backLabel }}</span><span class="short" aria-hidden="true">↩</span>
       </button>
     </header>
 
@@ -582,7 +594,10 @@ function swipeEnd(e: PointerEvent) {
         <span role="status">
           {{ trainingSummary }}<span v-if="flightNote" class="flight-note" :class="{ lost: flightNote.lost }">{{ flightNote.text }}</span>
         </span>
-        <button class="fly" :disabled="!trainingFlyable" @click="fly">{{ trainingFlyable ? flyLabel : t.soon }}</button>
+        <button v-if="canResume" class="fly" @click="resume">{{ t.inGame.resume }}</button>
+        <button class="fly" :class="{ second: canResume }" :disabled="!trainingFlyable" @click="fly">
+          {{ trainingFlyable ? flyLabel : t.soon }}
+        </button>
       </div>
     </template>
 
@@ -644,7 +659,8 @@ function swipeEnd(e: PointerEvent) {
         <span role="status">
           {{ raceSummary }}<span v-if="flightNote" class="flight-note" :class="{ lost: flightNote.lost }">{{ flightNote.text }}</span>
         </span>
-        <button class="fly" :disabled="!raceFlyable" @click="fly">{{ flyLabel }}</button>
+        <button v-if="canResume" class="fly" @click="resume">{{ t.inGame.resume }}</button>
+        <button class="fly" :class="{ second: canResume }" :disabled="!raceFlyable" @click="fly">{{ flyLabel }}</button>
       </div>
     </template>
 

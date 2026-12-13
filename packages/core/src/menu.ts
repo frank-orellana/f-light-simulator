@@ -52,3 +52,29 @@ export function canFly(aircraft: string | undefined, mode: FlightMode) {
   return !!a && isFlyable(a) && AVAILABLE_MODES.includes(mode) && offeredIn(a, mode)
     && isShown('aircraft', a.id) && isShown('modes', mode);
 }
+
+/** A run (flight, lesson, race or mission) as the selection screens see it. */
+export interface RunChoice {
+  aircraft: string;
+  mode: FlightMode;
+  map?: string;
+  tutorial?: string;
+  track?: string;
+}
+
+/**
+ * What Resume does on a selection screen opened from a paused run (docs/design/README.md,
+ * "In flight and the selection screens"): 'same' goes back to it as it was (a changed assist
+ * level applies live), 'swap' puts another aircraft of the same type in its place, keeping its
+ * position (free flight only: lessons, races and missions fix the aircraft), and undefined
+ * means only New is offered: another map, category, mode, lesson or race starts over.
+ */
+export function resumeKind(run: RunChoice, choice: RunChoice, defaultMap?: string): 'same' | 'swap' | undefined {
+  if (choice.mode !== run.mode || (choice.map ?? defaultMap) !== (run.map ?? defaultMap)) return undefined;
+  if (choice.mode === 'training' && choice.tutorial !== run.tutorial) return undefined;
+  if ((choice.mode === 'race' || choice.mode === 'mission') && choice.track !== run.track) return undefined;
+  if (choice.aircraft === run.aircraft) return 'same';
+  if (choice.mode !== 'freeflight') return undefined;
+  const now = findAircraft(choice.aircraft), was = findAircraft(run.aircraft);
+  return now && was && now.category === was.category && canFly(now.id, choice.mode) ? 'swap' : undefined;
+}
