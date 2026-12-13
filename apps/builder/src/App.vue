@@ -1,12 +1,13 @@
 <script setup lang="ts">
 // The track builder (docs/RACING.md, "Track builder"): a map with its track, and panels to
 // change it. Every change is a core edit (editor/edits.ts) kept in a History for undo.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { canSave, checkTrack, type TrackIssue } from '@f-light/core/editor/checks';
 import {
   History, addGate, addSlot, addStep, duplicateGate, headingToNext, moveStep, newTrack, removeGate, removeSlot,
   removeStep, reverseStep, setSettings, updateGate, updateSlot, type GatePatch, type TrackSettings,
 } from '@f-light/core/editor/edits';
+import { testFromSlot, testFromStep, testTrackHash } from '@f-light/core/editor/testRun';
 import { trackToJson } from '@f-light/core/editor/trackJson';
 import type { GateKind, GateSide } from '@f-light/core/gates';
 import { insideField, type FieldMap } from '@f-light/core/map';
@@ -188,6 +189,38 @@ async function importJson(e: Event) {
     (e.target as HTMLInputElement).value = '';
   }
 }
+
+// ---- Test flying ----
+
+/** Where the game's dev server runs; test flights open it there, in one window kept for them. */
+const GAME_KEY = 'f-light.builder.game';
+const gameAddress = ref(localStorage.getItem(GAME_KEY) ?? 'http://localhost:5173/');
+watch(gameAddress, (v) => localStorage.setItem(GAME_KEY, v.trim()));
+
+/**
+ * Flies the track as it is now in the game (editor/testRun.ts): from its first slot, from
+ * the picked slot, or from just before the picked gate. The game reads it from the URL.
+ */
+function testFly(from?: 'gate' | 'slot') {
+  if (!saveable.value) return void (message.value = tb.value.testNeedsFix);
+  let run = track.value;
+  if (from === 'slot' && slot.value) run = testFromSlot(run, slot.value.id);
+  if (from === 'gate' && gate.value && viewport) {
+    const step = run.sequence.findIndex((x) => x.gate === gate.value!.id);
+    if (step < 0) return;
+    run = testFromStep(run, step, viewport.groundAt);
+  }
+  let url: URL;
+  try {
+    url = new URL(gameAddress.value.trim(), location.href);
+  } catch {
+    return void (message.value = tb.value.tips.gameAddress);
+  }
+  url.hash = testTrackHash(run, Date.now());
+  window.open(url.href, 'f-light-test')?.focus();
+  message.value = tb.value.testOpened;
+}
+const inCourse = computed(() => !!gate.value && track.value.sequence.some((x) => x.gate === gate.value!.id));
 
 // ---- Gates and slots ----
 
@@ -405,6 +438,7 @@ onBeforeUnmount(() => {
       </span>
       <span class="spacer" />
       <span v-if="dirty" class="dirty" :title="tb.tips.unsaved">{{ tb.unsaved }}</span>
+      <button :title="tb.tips.testFly" @click="testFly()">▶ {{ tb.testFly }}</button>
       <button :title="tb.tips.exportJson" @click="exportJson">{{ tb.exportJson }}</button>
       <button :title="tb.tips.importJson" @click="importInput?.click()">{{ tb.importJson }}</button>
       <input ref="importInput" type="file" accept=".json,application/json" hidden @change="importJson">
@@ -492,6 +526,10 @@ onBeforeUnmount(() => {
         </div>
       </section>
       <section>
+        <h2>{{ tb.testing }}</h2>
+        <label :title="tb.tips.gameAddress">{{ tb.gameAddress }}<input v-model.lazy="gameAddress" spellcheck="false"></label>
+      </section>
+      <section>
         <h2>{{ tb.newTrack }}</h2>
         <label :title="tb.tips.newTrackId">{{ tb.newTrackId }}<input v-model="newId" placeholder="town-pole-slalom"></label>
         <label :title="tb.tips.newTrackMap">{{ tb.map }}
@@ -541,6 +579,7 @@ onBeforeUnmount(() => {
           </div>
         </template>
         <div class="buttons">
+          <button :disabled="!inCourse" :title="tb.tips.flyFromGate" @click="testFly('gate')">▶ {{ tb.flyFromHere }}</button>
           <button :title="tb.tips.faceNext" @click="faceNext">{{ tb.faceNext }}</button>
           <button :title="tb.tips.toGround" @click="toGround">{{ tb.toGround }}</button>
           <button :title="tb.tips.addStep" @click="edit(addStep(track, gate.id))">{{ tb.addStep }}</button>
@@ -561,6 +600,7 @@ onBeforeUnmount(() => {
           <label :title="tb.tips.fields.speed">{{ tb.fields.speed }}<input type="number" min="0" step="1" :value="slot.speed" @change="setSlot({ speed: numberOf($event) })"></label>
         </div>
         <div class="buttons">
+          <button :title="tb.tips.flyFromSlot" @click="testFly('slot')">▶ {{ tb.flyFromHere }}</button>
           <button :title="tb.tips.focus" @click="focusSelection">{{ tb.focus }} (F)</button>
           <button :title="tb.tips.duplicate" @click="duplicate">{{ tb.duplicate }}</button>
           <button class="danger" :title="tb.tips.remove" @click="remove">{{ tb.remove }}</button>
