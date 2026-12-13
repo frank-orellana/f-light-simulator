@@ -158,7 +158,10 @@ The plan is TREES.md; steps in its order.
 - [ ] Wind sway on High; autumn atlas; winter (bare branches) *(maybe)*.
 - [ ] Tree file v2 (header, species, sorted by tile), made by geodata and named
       with a format in place.json.
-- [ ] Trees beyond a map's square on the world tiles, impostors only, sparser.
+- [ ] Trees beyond a map's square on the world tiles (`worldTiles` `z/x/y` grid, per-tile local
+      origins for float32 precision), impostors only, sparser, driven by land cover. Short-term
+      stopgap: raise `treeReach` in `apps/geodata/src/place/recipes.ts` from `1000` m toward
+      `2000–2500` m (within the 15 MB per-airport budget) to match `field.ts` High reach.
 - [ ] Bushes and hedgerows near POIs *(maybe)*; grass as ground texture detail only.
 
 ## Aircraft and modes
@@ -331,6 +334,23 @@ The plan is TREES.md; steps in its order.
       licence gate in `apps/geodata` (filter out non-recommended sources by default, keeping them
       available via toggle for reference/future licensing; block non-commercial/unverified sources
       from bundling or publishing).
+- [ ] Stream imagery on world terrain tiles (two-tier ground, Web Mercator `z/x/y` tiles): add
+      UVs and `tiles/imagery/<z>-<x>-<y>.jpg` streaming (with parent-tile fallback and Cache API /
+      LRU reuse) to `apps/web/src/render/worldTerrain.ts`, and bake matching `z9–z14` (or `z15`)
+      imagery tiles in `apps/geodata` from open regional orthophotos (MassGIS, US NAIP, etc.) with
+      a globally redistributable fallback (ESA WorldCover / Sentinel-2 cloudless). Replaces the flat
+      green void beyond 2.5 km and lets nearby POIs share tiles automatically.
+- [ ] Retire or shrink POI `far.jpg` once world tile imagery covers 1–2.5 km cleanly: keep compact
+      `pilot` (300 m) and `near` (1,000 m) stitched rings in `place.json` for 15–30 cm/px offline
+      RC/runway detail in one draw call, and let `worldTerrain.ts` seamlessly texture everything
+      beyond.
+- [ ] Cross-airport tile streaming test: fly 10+ km between nearby POIs (e.g. KGHG ↔ KOWD / KPYM)
+      to verify seamless terrain + imagery tile handoff, shared cache hits, and tile eviction.
+- [ ] Distant trees on the shared `worldTiles` `z/x/y` grid (with per-tile local origins so
+      thin-instances stay float32-precise under floating origin), driven by lightweight land-cover
+      masks/tile payloads rather than packing 10 km of trees into `place.json`. (Short-term:
+      consider raising `treeReach` in `recipes.ts` from `1000` m to `2000–2500` m within the 15 MB
+      budget so forests reach the current `far` ring edge.)
 - [ ] Airport lookup for all airports: search supported POIs and any other airport (OurAirports +
       FAA NASR), falling back to global coarse terrain + ESA WorldCover + procedural runways when
       no built POI package exists.
@@ -362,6 +382,13 @@ The plan is TREES.md; steps in its order.
 - **Download size & cache eviction.** Target `<= 15 MB` per built airport (WebP/KTX2 textures +
   gzipped terrain). Client-side cache budget: **300 MB** with LRU eviction for downloaded online
   places (bundled and user-pinned airports are exempt).
+- **Two-tier ground imagery & vegetation (POI core + Web Mercator world tiles).** Keep compact
+  stitched rings (`pilot` 300 m, `near` 1,000 m; `far` 2,500 m until world imagery replaces it) in
+  `place.json` for crisp 15–30 cm/px offline airport detail in one draw call, and stream everything
+  beyond on the existing Web Mercator `z/x/y` `worldTiles` grid (`tiles/terrain/`, `tiles/imagery/`,
+  and future per-tile vegetation). We explicitly rejected expanding per-POI rings to 5–10 km
+  (lowers resolution, bloats bundles, duplicates nearby airports) and rejected tile-aligned
+  stitched JPEGs (still fixed-box and throwaway once tile streaming lands).
 - **Multiple vintages and overlapping POIs.** An airport may have a coarser wide surround (e.g.
   NAIP) plus a sharper inner core (e.g. MassGIS 15 cm or custom drone orthophoto). Model POIs as
   layered/composable footprints rather than unrelated download folders.

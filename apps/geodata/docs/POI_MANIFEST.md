@@ -15,7 +15,8 @@ places/                      data/places, or F_LIGHT_PLACES; or --out=dir
     buildings.json           BuildingRow[]
     water.json               WaterGrid
     ATTRIBUTION.txt          credits that must ship with the files
-  tiles/terrain/z/x/y.bin    shared world terrain tiles (--world, or pnpm world-terrain)
+  tiles/terrain/z-x-y.bin    shared world terrain tiles (--world, or pnpm world-terrain)
+  tiles/imagery/z-x-y.jpg    shared world imagery tiles (planned: open orthos + WorldCover fallback)
 ```
 
 Build: `pnpm build-place <ICAO> [--offline] [--only=ground,terrain,features] [--world[=km]] [--out=dir]`.
@@ -92,6 +93,12 @@ relative to `places/`.
   may be flown locally in dev but are blocked from bundling or publishing.
 - **Size & cache budget:** Target `<= 15 MB` per built airport; client cache budget is **300 MB**
   with LRU eviction (bundled and pinned airports exempt).
+- **Two-tier ground & vegetation (POI core + world tiles):** `place.json` keeps compact close-in
+  imagery rings (`pilot` 300 m, `near` 1,000 m; `far` 2,500 m until world imagery tiles replace it)
+  for 15–30 cm/px offline runway/RC detail in one draw call, plus close-in `trees.bin` /
+  `buildings.json`. Everything beyond streams on the shared Web Mercator `z/x/y` tile grid
+  (`tiles/terrain/`, `tiles/imagery/`, and future per-tile vegetation) so nearby POIs share tiles
+  and flights are never bounded by a green void.
 - **Runways & race maps:** Runways are rendered procedurally in `apps/web` from `airport.runways[]`
   over the flattened terrain (not baked into aerial imagery). Future race courses (gates,
   checkpoints) are stored as separate overlays referencing `placeId`.

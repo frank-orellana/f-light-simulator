@@ -254,9 +254,14 @@ the billboards and sprigs; leaves per species (needles for the spruce); KTX2.
 - **Produced in geodata** (`pnpm build-place`), next to terrain and imagery, and
   named with a format in `place.json` (`features.trees.format`, as terrain has `FLTR`);
   core `place.ts` mirrors the manifest types, so both repos change together.
-- **Beyond the 2 km square.** Trees from land cover on the world tile grid, impostor only
-  and sparser, streamed with the world terrain tiles; POI packages carry their near trees
-  (TERRAIN.md step 4). Not solid until the physics loads tiles too.
+- **Beyond the 2 km square.** Today `recipes.ts` sets `treeReach = 1000` m (a 2 km square), even
+  though `field.ts` already draws impostors out to 1.5 km (Medium) / 2.5 km (High). Raising
+  `treeReach` to 2,000–2,500 m is a quick stopgap for single POIs (staying within the 15 MB
+  per-airport budget), but scaling to fly-anywhere requires moving distant trees onto the shared
+  Web Mercator `worldTiles` `z/x/y` grid—generated from land cover, impostor-only and sparser,
+  streamed with the world terrain/imagery tiles, with each tile using its own local origin so
+  float32 thin-instances stay sharp under floating origin. POI packages keep their dense near
+  trees (TERRAIN.md step 4). Not solid until the physics loads tiles too.
 - **Other vegetation later:** bushes and hedgerows as LOD0/LOD1-only instances near POIs;
   grass as a ground texture detail, never geometry, except possibly a tiny ring around the
   RC pilot on high.

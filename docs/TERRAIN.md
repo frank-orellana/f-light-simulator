@@ -53,16 +53,25 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
 The goal: the whole world is flyable at coarse detail, finer terrain loads near a POI as
 the aircraft approaches, and some POIs ship with the app.
 
-1. **Tiles on a global grid.** The same chunks, but addressed on a world grid (for
-   example Web Mercator tile x, y and zoom) rather than per map. The coarsest level covers
-   the world. A POI adds finer levels around itself. They are baked by the same importer
-   and served from our host (e.g. Cloudflare R2 behind a CDN), never from the data
-   providers.
-   *Started:* core `worldTiles.ts` (Web Mercator z/x/y, about square on the ground, axis-
-   aligned in a map's frame; `tilesAround` picks them by a quadtree) and
-   `pnpm world-terrain <ICAO | lat,lon> [km] [--out=dir]` in geodata, which bakes every tile a camera within that
-   radius may draw into `apps/web/public/tiles/terrain` (not in git: 216 tiles, about
-   5 MB, for the 10 km square around Marshfield). Zoom 9 to 13 (a sample every 28 m), drawn to 12 km.
+1. **Tiles on a global grid.** The same chunks, but addressed on a world grid (Web Mercator tile
+   `z/x/y`) rather than per map. The coarsest level covers the world; a POI adds finer levels
+   around itself. They are baked by the same importer and served from our host (e.g. Cloudflare R2
+   behind a CDN), never from the data providers.
+   *Started:* core `worldTiles.ts` (Web Mercator `z/x/y`, about square on the ground, axis-aligned
+   in a map's frame; `tilesAround` picks them by a quadtree) and
+   `pnpm world-terrain <ICAO | lat,lon> [km] [--out=dir]` in geodata, which bakes every tile a
+   camera within that radius may draw into `apps/web/public/tiles/terrain` (not in git: 216 tiles,
+   about 5 MB, for the 10 km square around Marshfield). Zoom 9 to 13 (a sample every 28 m), drawn
+   to 12 km.
+   *Imagery & vegetation on the same grid (two-tier ground):* rather than enlarging per-POI
+   stitched JPEG rings (which loses resolution, duplicates coverage across nearby airports, and
+   cannot scale to fly-anywhere) or stitching tile-aligned JPEGs that would still need a renderer
+   rewrite, stream ground textures directly onto `worldTerrain.ts` tiles as
+   `tiles/imagery/<z>-<x>-<y>.jpg` (UVs straight from the tile grid, with parent-tile fallback).
+   Open regional orthophotos (MassGIS, US NAIP, etc.) fill tiles where available, falling back to
+   globally redistributable layers (ESA WorldCover / Sentinel-2 cloudless) everywhere else. Distant
+   trees beyond the POI core follow the same `z/x/y` tile grid with per-tile local origins (safe
+   for float32 thin-instances under floating origin).
 2. **Floating origin.** GPU positions are 32-bit, sharp to a few millimetres only within
    about 10 km of the origin. The physics keeps 64-bit positions in a local frame. When the
    aircraft goes far from the origin, that frame moves to a new origin (lat, lon) and
@@ -90,14 +99,17 @@ the aircraft approaches, and some POIs ship with the app.
    `pnpm world-terrain KGHG` bakes); the RC view keeps its line-of-sight limit. Not yet: a floating origin for the
    physics frame. Its 64-bit positions are precise anywhere; it matters once flights go far
    enough for the flat map frame to drift from the Earth (about 50 km).
-4. **POI packages.** A POI is fine terrain plus imagery, trees and structures (`place.json`). A
-   shipped POI is bundled in the app (`apps/web/public/places/`). Online POIs and updates to
-   bundled POIs are listed in a remote `places/index.json` (served from `PLACES_BASE_URL`: local
-   geodata via Vite proxy in dev, Cloudflare R2 behind a CDN in prod); remote entries override
-   bundled ones when `remote.version > bundled.version`. Downloaded POIs are cached locally (Cache
-   API on web, files on native) with a **300 MB** LRU eviction budget (bundled/pinned exempt) and a
-   target size of `<= 15 MB` per airport. Runways are rendered procedurally from `place.json` over
-   the flattened terrain.
+4. **POI packages.** A POI is fine terrain plus close-in imagery, trees and structures (`place.json`).
+   Close-in stitched rings (`pilot` at 300 m and `near` at 1,000 m; `far` at 2,500 m until world
+   tile imagery covers 1–2.5 km+) deliver 15–30 cm/px runway/RC detail in one draw call and work
+   100% offline for bundled airports, while `worldTerrain.ts` imagery tiles seamlessly cover the
+   surroundings without a green void. A shipped POI is bundled in the app (`apps/web/public/places/`).
+   Online POIs and updates to bundled POIs are listed in a remote `places/index.json` (served from
+   `PLACES_BASE_URL`: local geodata via Vite proxy in dev, Cloudflare R2 behind a CDN in prod);
+   remote entries override bundled ones when `remote.version > bundled.version`. Downloaded POIs
+   are cached locally (Cache API on web, files on native) with a **300 MB** LRU eviction budget
+   (bundled/pinned exempt) and a target size of `<= 15 MB` per airport. Runways are rendered
+   procedurally from `place.json` over the flattened terrain.
 5. **The rest of the world.** Terrain everywhere. Ground colour from land cover (ESA
    WorldCover, CC BY 4.0), because aerial photos usually cannot be redistributed. It looks
    plain but is flyable.
