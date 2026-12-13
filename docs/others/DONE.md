@@ -25,6 +25,8 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] Fast forward 1×, 2×, 4×; telemetry per view with the version each device ran.
 - [x] Trees are solid (the share drawn at the scenery detail); controllers named by model,
       setup copied from another controller in the controller dialog.
+- [x] Tree collision on airplane wings (2026-12-13): a hard point halfway out each wing
+      (`tricycleContacts`), so a trunk between the tip and the fuselage is a crash.
 - [x] Drones stuck in walls or the ground (2026-12-13). Reproduced headless, flying drones
       into gates and the town's structures: thin gate parts trapped 5" racers (a post between
       their contact points, points pushed out of opposite sides, a post's top under its beam),

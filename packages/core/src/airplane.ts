@@ -215,6 +215,7 @@ export class ComponentAirplane implements FlightModel {
     this.contacts = tricycleContacts({
       span: wing.span,
       tipY: wing.at[1] + wing.span / 2 * Math.sin(wing.dihedral ?? 0),
+      rootY: wing.at[1],
       nose: body.length / 2,
       tail: Math.min(-body.length / 2, stabiliser.at[2] - 0.75 * stabiliser.chord),
       gearHeight: spec.gearHeight,

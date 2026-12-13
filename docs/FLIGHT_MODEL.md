@@ -109,7 +109,8 @@ fuselage side can come later.
 Glow and gas engines come later: same propeller, different power curve.
 
 ### Contacts
-Hard points: wheels, tail skid or tail wheel, wingtips, nose, prop tip. Each is a spring and
+Hard points: wheels, tail skid or tail wheel, wingtips and mid-wing (so a tree trunk between
+the tip and the fuselage is not passed through), nose, prop tip. Each is a spring and
 damper against whatever solid it is in (`World.touchAt`): the terrain or one of the map's
 structures, boxes such as a runway's pavement, a hangar or a building.
 - **Wheels:** rolling friction forward, strong grip sideways, steering from the rudder for a

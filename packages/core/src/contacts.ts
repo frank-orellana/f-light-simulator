@@ -30,6 +30,8 @@ export interface AirplaneShape {
   span: number;
   /** Wingtip height above the centre of gravity (wing position plus dihedral). */
   tipY: number;
+  /** Wing root height above the centre of gravity; default tipY (no dihedral). */
+  rootY?: number;
   /** Nose (propeller) and tail ends, along z. */
   nose: number;
   tail: number;
@@ -40,7 +42,8 @@ export interface AirplaneShape {
 }
 
 /** Tricycle gear, plus the hard points that end a flight when they hit too hard. */
-export function tricycleContacts({ span, tipY, nose, tail, gearHeight: h, gearTrack = 0.3 }: AirplaneShape): Contact[] {
+export function tricycleContacts({ span, tipY, rootY = tipY, nose, tail, gearHeight: h, gearTrack = 0.3 }: AirplaneShape): Contact[] {
+  const midY = (rootY + tipY) / 2;
   return [
     { at: [0, -h, 0.6 * nose], wheel: 'steered', crashSpeed: 3 },
     { at: [-gearTrack / 2, -h, 0.16 * tail], wheel: 'fixed', crashSpeed: 3 },
@@ -50,6 +53,10 @@ export function tricycleContacts({ span, tipY, nose, tail, gearHeight: h, gearTr
     { at: [0, 0, nose], crashSpeed: 1.5, crashSlide: 2 }, // nose and propeller
     { at: [0, -0.05, tail], crashSpeed: 2 }, // tail: scraping it is harmless
     { at: [0, 0.2, 0], crashSpeed: 0.5, crashSlide: 1 }, // top: upside down
+    // Mid-wing, so a tree trunk between the tip and the fuselage is not passed through. On a
+    // straight wing they are never lower than the tips, so landings are as before.
+    { at: [-span / 4, midY, 0], crashSpeed: 1.5, crashSlide: 8 },
+    { at: [span / 4, midY, 0], crashSpeed: 1.5, crashSlide: 8 },
   ];
 }
 
