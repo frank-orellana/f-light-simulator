@@ -16,20 +16,16 @@ The user has started both; bring in their work, then build on it.
 - [ ] Aircraft menu redesign (the user's design): the start menu's aircraft choice. The setup
       screen (`ui/AircraftSetup.vue`, opened by "Set up …" under the aircraft cards) should
       find its place in it.
-- [ ] In-game menu and Settings (docs/design/README.md): quick buttons with toasts, lessons
-      using them, the selection screens' Back to flight / Resume / New flight
-      (`ui/InGameMenu.vue`) and the redesigned Settings are in. The design no longer has a
-      Paused panel: the Menu button (and Esc / B) opens the selection screens, which pause the
-      sim and are also the way to the main menu: Free flight opens the aircraft/map screen, a
-      lesson the lesson list, races and missions their own screens. Left: remove the Paused
-      panel with its Leave flight / Exit lesson confirmation and Restart race / Exit race
-      (Reset restarts; New with the same settings restarts too); give every selection screen
-      Back to <flight|lesson|race|mission>
-      (top right, cancels changes) and a bottom bar with Resume (primary when allowed) and
-      New <flight|lesson|race|mission>, using the rules in the design README ("In flight and the
-      selection screens"); flight mode stays reachable in the assists; the controller chip
-      needs an "active input"; the choices listed in the design README under "Built
-      differently from the mocks".
+- [P] In-game menu and Settings (docs/design/README.md): quick buttons with toasts, lessons
+      using them and the redesigned Settings are in. Done 2026-12-13: no Paused panel. The Menu
+      button (and Esc) opens the selection screens over the paused run: free flight the
+      aircraft/map screen, a lesson the lesson list, a race the race screen. Each shows Back to
+      <flight|lesson|race|mission> (top right, cancels changes) and Resume (primary when
+      allowed) / New <flight|lesson|race|mission> by the design README's table (core
+      `resumeKind`); Reset restarts a lesson or race. Left: B on a controller to open the menu
+      and go back, with controller focus and A/B hints on the selection screens; a mission
+      screen (missions aren't playable yet); the controller chip needs an "active input"; the
+      choices listed in the design README under "Built differently from the mocks".
 - [ ] Airport imagery fetcher (the user's): more aerial imagery around airports. Fit it to
       the ground pipeline (now in geodata: `pnpm build-place`, cached in
       its `data/cache/build`), check each source's licence and attribution, and use it for the
