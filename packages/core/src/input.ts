@@ -72,6 +72,7 @@ export function remapMode(m: Mapping, from: StickMode, to: StickMode): Mapping {
 export const AUX_CONTROLS = {
   collective: { kind: 'lever' }, // helicopter blade pitch
   flaps: { kind: 'lever' },
+  brake: { kind: 'lever' }, // airplane wheel brakes: 0 = off, 1 = full; a button gives full while held
   gear: { kind: 'switch', positions: 2 }, // 0 = up, 1 = down
   flightMode: { kind: 'switch', positions: 3 }, // what each position means is the aircraft's
   arm: { kind: 'switch', positions: 2 }, // drone motors: 0 = disarmed

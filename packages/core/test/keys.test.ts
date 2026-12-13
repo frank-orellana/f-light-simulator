@@ -20,6 +20,7 @@ test('every default key is different, and keys saved before flight mode get its 
   const codes = Object.values(defaultKeys());
   assert.equal(new Set(codes).size, codes.length);
   assert.equal(normalizeKeys({ view: 'KeyC' }).flightMode, 'KeyM');
+  assert.equal(normalizeKeys({ view: 'KeyC' }).brake, 'KeyB');
 });
 
 test('binding a key already in use swaps the two actions', () => {
