@@ -78,9 +78,18 @@ export interface ContactResult {
   /** A wheel is touching. */
   onGround: boolean;
   crashed: boolean;
+  /**
+   * Per contact, where it last was outside everything (world axes), and whether that is
+   * known: what it hits is left the way it came in (World.touchAt's from).
+   */
+  outside: Vec3[];
+  known: boolean[];
 }
 export const contactResult = (): ContactResult =>
-  ({ force: vec3(), moment: vec3(), onGround: false, crashed: false });
+  ({ force: vec3(), moment: vec3(), onGround: false, crashed: false, outside: [], known: [] });
+
+/** A contact this far (m) from where it was last outside has lost track of the way it came in. */
+const LOST = 1;
 
 // Scratch vectors, reused every call (the simulation is single-threaded).
 const p = vec3(), v = vec3(), along = vec3(), heading = vec3(), forward = vec3(), side = vec3();
@@ -97,11 +106,18 @@ export function contactForces(
   out.onGround = false;
   out.crashed = false;
   const q = s.orientation;
-  for (const c of contacts) {
+  while (out.outside.length < contacts.length) { out.outside.push(vec3()); out.known.push(false); }
+  for (let i = 0; i < contacts.length; i++) {
+    const c = contacts[i], last = out.outside[i];
     rotateInto(p, q, c.at);
     addScaled(p, s.position, 1);
-    const { depth, normal: n } = world.touchAt(p, hit);
-    if (depth <= 0) continue;
+    const near = out.known[i] && Math.hypot(p[0] - last[0], p[1] - last[1], p[2] - last[2]) < LOST;
+    const { depth, normal: n } = world.touchAt(p, hit, near ? last : undefined);
+    if (depth <= 0) {
+      setVec(last, p[0], p[1], p[2]);
+      out.known[i] = true;
+      continue;
+    }
     // Velocity of the point: the body's plus its rotation's.
     crossInto(v, s.rates, c.at);
     rotateInto(v, q, v);
