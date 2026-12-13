@@ -1,0 +1,249 @@
+// Track edits for the track builder (docs/RACING.md, "Track builder"): pure operations that
+// return a new track and never change the one given, so undo is keeping the old ones
+// (History). The map editor and a shared editing session later use the same kind of edits.
+import { gateAxes, type GateKind } from '../gates.ts';
+import type { Vec3 } from '../math.ts';
+import type { CourseStep, RaceGate, RaceTrack, StartSlot } from '../race/track.ts';
+
+/** A new gate of each kind: sizes from RACING.md's table ("Kinds"). */
+export const GATE_DEFAULTS: Record<GateKind, Pick<RaceGate, 'width' | 'height' | 'side' | 'reach'>> = {
+  square: { width: 1.5, height: 1.5 },
+  arch: { width: 10, height: 20 },
+  ring: { width: 1.5, height: 1.5 },
+  pole: { width: 0, height: 3, side: 'right', reach: 30 },
+  bar: { width: 3, height: 1, side: 'above', reach: 20 },
+  checkpoint: { width: 20, height: 10 },
+  startFinish: { width: 3, height: 2 },
+};
+
+/** The track's settings, as the builder's panel edits them. */
+export type TrackSettings = Pick<RaceTrack,
+  'id' | 'map' | 'layout' | 'format' | 'laps' | 'start' | 'missedGate' | 'penaltySeconds' | 'crash' | 'solidGates' | 'guide' | 'suggested'>;
+
+/** A gate's fields an edit may change (not its id). */
+export type GatePatch = Partial<Omit<RaceGate, 'id'>>;
+
+/** The first unused id `prefix` + n (g1, g2…; s1, s2…). */
+export function nextId(used: Iterable<string>, prefix: string): string {
+  const taken = new Set(used);
+  for (let n = 1; ; n++) if (!taken.has(`${prefix}${n}`)) return `${prefix}${n}`;
+}
+
+/** An empty track on a map: one start/finish ahead of one slot, ready to build on. */
+export function newTrack(id: string, map: string, at: Vec3 = [0, 0, 0], heading = 0): RaceTrack {
+  const ahead = (d: number): Vec3 => [at[0] + Math.sin(heading) * d, at[1], at[2] + Math.cos(heading) * d];
+  return {
+    version: 1, id, map, layout: 'circuit', format: 'laps', laps: 3, start: 'standing',
+    gates: [{ id: 'sf', kind: 'startFinish', position: ahead(10), heading, ...GATE_DEFAULTS.startFinish }],
+    sequence: [{ gate: 'sf' }],
+    slots: [{ id: 's1', position: at, heading }],
+    missedGate: 'mustPass', penaltySeconds: 2, crash: 'lastGate', solidGates: true, guide: 'ahead',
+  };
+}
+
+/**
+ * Adds a gate of this kind and puts it in the course after step `afterStep` (default: the
+ * end). A start/finish goes first on a circuit and is called 'sf' when free.
+ */
+export function addGate(
+  track: RaceTrack, kind: GateKind, position: Vec3, heading: number, afterStep = track.sequence.length - 1,
+): { track: RaceTrack; id: string } {
+  const ids = track.gates.map((g) => g.id);
+  const id = kind === 'startFinish' && !ids.includes('sf') ? 'sf' : nextId(ids, 'g');
+  const gate: RaceGate = { id, kind, position: [...position], heading: wrapAngle(heading), ...GATE_DEFAULTS[kind] };
+  const at = kind === 'startFinish' && track.layout === 'circuit' ? 0 : clampIndex(afterStep + 1, track.sequence.length + 1);
+  return { track: { ...track, gates: [...track.gates, gate], sequence: insert(track.sequence, at, { gate: id }) }, id };
+}
+
+/** Changes a gate's fields; an undefined value removes an optional one (side, reach…). */
+export function updateGate(track: RaceTrack, id: string, patch: GatePatch): RaceTrack {
+  if (!track.gates.some((g) => g.id === id)) return track;
+  return {
+    ...track,
+    gates: track.gates.map((g) => {
+      if (g.id !== id) return g;
+      const next: RaceGate = { ...g, ...patch, id };
+      if (patch.heading !== undefined) next.heading = wrapAngle(patch.heading);
+      if (patch.position) next.position = [...patch.position];
+      for (const k of Object.keys(next) as (keyof RaceGate)[]) if (next[k] === undefined) delete next[k];
+      return next;
+    }),
+  };
+}
+
+/** Removes a gate and every course step through it. */
+export function removeGate(track: RaceTrack, id: string): RaceTrack {
+  return { ...track, gates: track.gates.filter((g) => g.id !== id), sequence: track.sequence.filter((s) => s.gate !== id) };
+}
+
+/** A copy of a gate, `offset` away, flown right after the original (its last step). */
+export function duplicateGate(track: RaceTrack, id: string, offset: Vec3): { track: RaceTrack; id: string } {
+  const gate = track.gates.find((g) => g.id === id);
+  if (!gate) return { track, id };
+  const copyId = nextId(track.gates.map((g) => g.id), 'g');
+  const copy: RaceGate = {
+    ...gate, id: copyId, kind: gate.kind === 'startFinish' ? 'square' : gate.kind,
+    position: [gate.position[0] + offset[0], gate.position[1] + offset[1], gate.position[2] + offset[2]],
+  };
+  const last = track.sequence.map((s) => s.gate).lastIndexOf(id);
+  const at = last < 0 ? track.sequence.length : last + 1;
+  return { track: { ...track, gates: [...track.gates, copy], sequence: insert(track.sequence, at, { gate: copyId }) }, id: copyId };
+}
+
+/** Adds a step through a gate already on the track (a gate flown twice), at index `at`. */
+export function addStep(track: RaceTrack, gate: string, at = track.sequence.length): RaceTrack {
+  if (!track.gates.some((g) => g.id === gate)) return track;
+  return { ...track, sequence: insert(track.sequence, clampIndex(at, track.sequence.length + 1), { gate }) };
+}
+
+export function removeStep(track: RaceTrack, index: number): RaceTrack {
+  if (index < 0 || index >= track.sequence.length) return track;
+  return { ...track, sequence: track.sequence.filter((_, i) => i !== index) };
+}
+
+/** Moves a step from one place in the course to another. */
+export function moveStep(track: RaceTrack, from: number, to: number): RaceTrack {
+  const n = track.sequence.length;
+  if (from < 0 || from >= n || from === to) return track;
+  const sequence = [...track.sequence];
+  const [step] = sequence.splice(from, 1);
+  sequence.splice(clampIndex(to, n), 0, step);
+  return { ...track, sequence };
+}
+
+/** Flies a step's gate the other way (against its heading), or back. */
+export function reverseStep(track: RaceTrack, index: number): RaceTrack {
+  if (index < 0 || index >= track.sequence.length) return track;
+  return {
+    ...track,
+    sequence: track.sequence.map((s, i) => (i !== index ? s : s.reverse ? { gate: s.gate } : { gate: s.gate, reverse: true })),
+  };
+}
+
+export function addSlot(track: RaceTrack, position: Vec3, heading: number): { track: RaceTrack; id: string } {
+  const id = nextId(track.slots.map((s) => s.id), 's');
+  return { track: { ...track, slots: [...track.slots, { id, position: [...position], heading: wrapAngle(heading) }] }, id };
+}
+
+export function updateSlot(track: RaceTrack, id: string, patch: Partial<Omit<StartSlot, 'id'>>): RaceTrack {
+  if (!track.slots.some((s) => s.id === id)) return track;
+  return {
+    ...track,
+    slots: track.slots.map((s) => {
+      if (s.id !== id) return s;
+      const next: StartSlot = { ...s, ...patch, id };
+      if (patch.heading !== undefined) next.heading = wrapAngle(patch.heading);
+      if (patch.position) next.position = [...patch.position];
+      for (const k of Object.keys(next) as (keyof StartSlot)[]) if (next[k] === undefined) delete next[k];
+      return next;
+    }),
+  };
+}
+
+export function removeSlot(track: RaceTrack, id: string): RaceTrack {
+  return { ...track, slots: track.slots.filter((s) => s.id !== id) };
+}
+
+/**
+ * Changes the track's settings, keeping them consistent: a one-way run is one lap of the
+ * laps format; the endless formats fly no set laps; a laps circuit flies one or more.
+ */
+export function setSettings(track: RaceTrack, patch: Partial<TrackSettings>): RaceTrack {
+  const next: RaceTrack = { ...track, ...patch };
+  if (patch.suggested !== undefined && !patch.suggested.length) delete next.suggested;
+  if (next.layout === 'oneWay') {
+    next.format = 'laps';
+    next.laps = 1;
+  } else if (next.format !== 'laps') next.laps = 0;
+  else if (next.laps < 1) next.laps = patch.laps !== undefined ? 1 : 3;
+  next.laps = Math.round(next.laps);
+  return next;
+}
+
+/** The heading that turns a gate to face the gate after it in the course (or back to the first). */
+export function headingToNext(track: RaceTrack, id: string): number | undefined {
+  const steps = track.sequence;
+  const i = steps.findIndex((s) => s.gate === id);
+  if (i < 0 || steps.length < 2) return undefined;
+  const nextIndex = i + 1 < steps.length ? i + 1 : track.layout === 'circuit' ? 0 : -1;
+  if (nextIndex < 0) return undefined;
+  const from = track.gates.find((g) => g.id === id)!, to = track.gates.find((g) => g.id === steps[nextIndex].gate);
+  if (!to || to === from) return undefined;
+  const dx = to.position[0] - from.position[0], dz = to.position[2] - from.position[2];
+  return dx === 0 && dz === 0 ? undefined : Math.atan2(dx, dz);
+}
+
+/** Whether the next gate lies behind the way this one is flown (a course that doubles back through a gate's back). */
+export function nextIsBehind(track: RaceTrack, index: number): boolean {
+  const steps = track.sequence;
+  if (index < 0 || index >= steps.length) return false;
+  const nextIndex = index + 1 < steps.length ? index + 1 : track.layout === 'circuit' ? 0 : -1;
+  if (nextIndex < 0 || nextIndex === index) return false;
+  const from = track.gates.find((g) => g.id === steps[index].gate), to = track.gates.find((g) => g.id === steps[nextIndex].gate);
+  if (!from || !to || from === to) return false;
+  const { normal } = gateAxes(from);
+  const sign = steps[index].reverse ? -1 : 1;
+  const d: Vec3 = [to.position[0] - from.position[0], to.position[1] - from.position[1], to.position[2] - from.position[2]];
+  return sign * (normal[0] * d[0] + normal[1] * d[1] + normal[2] * d[2]) < 0;
+}
+
+/** Keeps the tracks an editing session went through, for undo and redo. */
+export class History {
+  private past: RaceTrack[] = [];
+  private future: RaceTrack[] = [];
+  private current: RaceTrack;
+  private readonly limit: number;
+  constructor(track: RaceTrack, limit = 200) {
+    this.current = track;
+    this.limit = limit;
+  }
+
+  get track(): RaceTrack { return this.current; }
+  get canUndo(): boolean { return this.past.length > 0; }
+  get canRedo(): boolean { return this.future.length > 0; }
+
+  /** The track after an edit; an edit that changed nothing is not kept. */
+  apply(next: RaceTrack): RaceTrack {
+    if (next === this.current) return next;
+    this.past.push(this.current);
+    if (this.past.length > this.limit) this.past.shift();
+    this.future = [];
+    this.current = next;
+    return next;
+  }
+
+  undo(): RaceTrack {
+    const prev = this.past.pop();
+    if (prev) {
+      this.future.push(this.current);
+      this.current = prev;
+    }
+    return this.current;
+  }
+
+  redo(): RaceTrack {
+    const next = this.future.pop();
+    if (next) {
+      this.past.push(this.current);
+      this.current = next;
+    }
+    return this.current;
+  }
+
+  /** Starts over from this track (another one loaded): no undo past it. */
+  reset(track: RaceTrack) {
+    this.past = [];
+    this.future = [];
+    this.current = track;
+  }
+}
+
+/** An angle in -PI..PI. */
+export function wrapAngle(a: number): number {
+  const w = ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+  return w === -Math.PI ? Math.PI : w;
+}
+
+const clampIndex = (i: number, n: number) => Math.max(0, Math.min(n - 1 < 0 ? 0 : n - 1, i));
+const insert = (steps: readonly CourseStep[], at: number, step: CourseStep): CourseStep[] =>
+  [...steps.slice(0, at), step, ...steps.slice(at)];

@@ -1,0 +1,141 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { checkTrack, canSave } from '../src/editor/checks.ts';
+import {
+  GATE_DEFAULTS, History, addGate, addSlot, addStep, duplicateGate, headingToNext, moveStep, newTrack,
+  nextIsBehind, removeGate, removeSlot, removeStep, reverseStep, setSettings, updateGate, updateSlot, wrapAngle,
+} from '../src/editor/edits.ts';
+import { trackToJson } from '../src/editor/trackJson.ts';
+import { parseTrack } from '../src/race/track.ts';
+import { findTrack } from '../src/race/tracks.ts';
+
+const near = (a: number | undefined, b: number, eps = 1e-9) => assert.ok(a !== undefined && Math.abs(a - b) < eps, `${a} != ${b}`);
+
+test('a new track parses: a start/finish ahead of one slot', () => {
+  const t = newTrack('test', 'town', [0, 0, 0], Math.PI / 2);
+  parseTrack(JSON.parse(JSON.stringify({ ...t, sequence: [...t.sequence, { gate: 'sf' }] })));
+  near(t.gates[0].position[0], 10);
+});
+
+test('addGate: default sizes, next free id, after a chosen step; a start/finish goes first on a circuit', () => {
+  const t0 = newTrack('test', 'town');
+  const a = addGate(t0, 'square', [0, 0, 30], 0);
+  assert.equal(a.id, 'g1');
+  assert.deepEqual(a.track.sequence.map((s) => s.gate), ['sf', 'g1']);
+  assert.equal(a.track.gates[1].width, GATE_DEFAULTS.square.width);
+  const b = addGate(a.track, 'pole', [5, 0, 50], 7, 0);
+  assert.equal(b.id, 'g2');
+  assert.equal(b.track.gates[2].side, 'right');
+  near(b.track.gates[2].heading, wrapAngle(7));
+  assert.deepEqual(b.track.sequence.map((s) => s.gate), ['sf', 'g2', 'g1']);
+  const c = addGate(removeGate(b.track, 'sf'), 'startFinish', [0, 0, 0], 0, 5);
+  assert.equal(c.id, 'sf');
+  assert.equal(c.track.sequence[0].gate, 'sf');
+  assert.equal(t0.gates.length, 1, 'the track given is never changed');
+});
+
+test('updateGate changes fields, drops cleared ones, and keeps the id; unknown ids change nothing', () => {
+  const t = addGate(newTrack('test', 'town'), 'bar', [0, 0, 30], 0).track;
+  const u = updateGate(t, 'g1', { width: 6, reach: undefined, position: [1, 2, 3], heading: 4 });
+  const g = u.gates[1];
+  assert.equal(g.width, 6);
+  assert.equal('reach' in g, false);
+  assert.deepEqual(g.position, [1, 2, 3]);
+  near(g.heading, 4 - 2 * Math.PI);
+  assert.equal(updateGate(t, 'nope', { width: 1 }), t);
+});
+
+test('removing a gate removes its steps; duplicating flies the copy right after the original', () => {
+  let t = addGate(newTrack('test', 'town'), 'square', [0, 0, 30], 0).track;
+  t = addStep(t, 'g1');
+  assert.deepEqual(removeGate(t, 'g1').sequence.map((s) => s.gate), ['sf']);
+  const d = duplicateGate(t, 'sf', [3, 0, 0]);
+  assert.equal(d.id, 'g2');
+  assert.equal(d.track.gates[2].kind, 'square', 'a copy of the start/finish is a square');
+  assert.deepEqual(d.track.gates[2].position, [3, 0, 10]);
+  assert.deepEqual(d.track.sequence.map((s) => s.gate), ['sf', 'g2', 'g1', 'g1']);
+});
+
+test('course steps move, reverse and go', () => {
+  let t = addGate(newTrack('test', 'town'), 'square', [0, 0, 30], 0).track;
+  t = addGate(t, 'square', [0, 0, 60], 0).track;
+  assert.deepEqual(moveStep(t, 0, 2).sequence.map((s) => s.gate), ['g1', 'g2', 'sf']);
+  assert.deepEqual(moveStep(t, 2, 0).sequence.map((s) => s.gate), ['g2', 'sf', 'g1']);
+  assert.equal(moveStep(t, 1, 1), t);
+  assert.equal(reverseStep(t, 1).sequence[1].reverse, true);
+  assert.equal(reverseStep(reverseStep(t, 1), 1).sequence[1].reverse, undefined);
+  assert.deepEqual(removeStep(t, 1).sequence.map((s) => s.gate), ['sf', 'g2']);
+});
+
+test('slots: added with the next id, moved, removed', () => {
+  const a = addSlot(newTrack('test', 'town'), [3, 0, 0], 0);
+  assert.equal(a.id, 's2');
+  assert.deepEqual(updateSlot(a.track, 's2', { position: [4, 0, 0] }).slots[1].position, [4, 0, 0]);
+  assert.equal(removeSlot(a.track, 's1').slots.length, 1);
+});
+
+test('settings stay consistent: one-way is one lap; endless formats fly no set laps', () => {
+  const t = newTrack('test', 'town');
+  const oneWay = setSettings(t, { layout: 'oneWay', format: 'bestLap' });
+  assert.deepEqual([oneWay.format, oneWay.laps], ['laps', 1]);
+  assert.equal(setSettings(t, { format: 'practice' }).laps, 0);
+  assert.equal(setSettings(setSettings(t, { format: 'practice' }), { format: 'laps' }).laps, 3);
+  assert.equal(setSettings(t, { laps: 0 }).laps, 1);
+  assert.equal('suggested' in setSettings({ ...t, suggested: ['racer'] }, { suggested: [] }), false);
+});
+
+test('headingToNext faces a gate at the next one; nextIsBehind finds a course doubling back', () => {
+  let t = addGate(newTrack('test', 'town'), 'square', [10, 0, 20], 0).track; // sf at z 10, g1 north-east of it
+  near(headingToNext(t, 'sf'), Math.atan2(10, 10));
+  assert.equal(nextIsBehind(t, 0), false);
+  t = updateGate(t, 'g1', { position: [0, 0, -20] });
+  assert.equal(nextIsBehind(t, 0), true);
+  assert.equal(nextIsBehind(reverseStep(t, 0), 0), false, 'flown the other way it is ahead');
+});
+
+test('History: undo and redo; an edit after undo drops the redo; no-op edits are not kept', () => {
+  const t0 = newTrack('test', 'town');
+  const h = new History(t0);
+  const t1 = h.apply(addGate(t0, 'square', [0, 0, 30], 0).track);
+  h.apply(t1);
+  assert.equal(h.canUndo, true);
+  assert.equal(h.undo(), t0);
+  assert.equal(h.canUndo, false);
+  assert.equal(h.redo(), t1);
+  h.undo();
+  h.apply(addSlot(t0, [5, 0, 0], 0).track);
+  assert.equal(h.canRedo, false);
+  h.reset(t1);
+  assert.equal(h.canUndo, false);
+  assert.equal(h.track, t1);
+});
+
+test('checkTrack lists what is wrong, by gate, step or slot', () => {
+  let t = newTrack('test', 'town');
+  const codes = () => checkTrack(t, { groundAt: () => 0, inArea: (x) => Math.abs(x) < 100 }).map((i) => `${i.level}:${i.code}:${i.gate ?? i.slot ?? i.detail}`);
+  assert.ok(codes().some((c) => c.startsWith('error:invalid:sequence')), 'a circuit of one gate does not parse');
+  t = addGate(t, 'square', [0, -2, 40], 0).track; // buried
+  t = addGate(t, 'square', [500, 0, 40], 0).track; // outside
+  t = removeStep(t, 2); // g2 unused
+  t = addSlot(t, [0.5, 0, 0.5], 0).track;
+  t = addGate(t, 'square', [0, 0, -40], 0).track; // after g1 at z 40, behind it
+  const found = codes();
+  for (const c of ['error:buried:g1', 'warning:outside:g2', 'warning:unusedGate:g2', 'warning:slotsTogether:s2', 'warning:facesAway:g1']) {
+    assert.ok(found.includes(c), `${c} in ${found.join(' ')}`);
+  }
+  assert.equal(canSave(checkTrack(t, { groundAt: () => 0 })), false);
+  assert.equal(canSave(checkTrack(findTrack('town-strip-loop')!)), true);
+  assert.ok(checkTrack(moveStep(findTrack('town-strip-loop')!, 0, 3)).some((i) => i.code === 'noStartFinish'));
+});
+
+test('trackToJson writes the town track exactly as its file, and what it writes parses back', () => {
+  const file = readFileSync(new URL('../src/data/tracks/town-strip-loop.json', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const track = findTrack('town-strip-loop')!;
+  assert.equal(trackToJson(track), file);
+  const edited = updateGate(reverseStep(track, 2), 'g1', { position: [0.12345, 0, 40], pitch: 0.2 });
+  const back = parseTrack(JSON.parse(trackToJson(edited)));
+  assert.equal(back.gates[1].position[0], 0.123);
+  assert.equal(back.sequence[2].reverse, true);
+  assert.equal(back.gates[1].pitch, 0.2);
+});
