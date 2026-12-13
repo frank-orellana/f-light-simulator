@@ -214,6 +214,10 @@ The plan is TREES.md; steps in its order.
       (`apps/builder`, `pnpm --filter builder dev`): first slice and test fly in; next copy
       and paste, multi-select, grid snapping, a Marshfield track. Then the map editor, indoor maps
       and multiplayer races below.
+- [ ] Race starts: one start slot by default, so a track needs only one grid place. A track
+      may list several, set by its map designer; each pilot then gets one at random (the
+      runner assigns by index now, `race/runner.ts`). No collisions between pilots: manage
+      the visibility of other pilots instead (RACING.md, "Multiplayer").
 - [ ] Tips for first-time racers (race menu, loading screen or the results): tilt the drone
       camera up in the settings to fly faster (lower it to fly slower), acro is faster than
       angle or horizon, look at the next gate and not the aircraft, take wide turns into
