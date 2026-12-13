@@ -403,12 +403,9 @@ export function startRenderer(
       freeCam.maxZ = 20000;
       freeCam.lowerRadiusLimit = 8;
       freeCam.upperRadiusLimit = 12000;
-      freeCam.lowerBetaLimit = 0.02;
-      freeCam.upperBetaLimit = Math.PI / 2 - 0.01;
-      freeCam.wheelDeltaPercentage = 0.05;
-      freeCam.panningSensibility = 35;
-      freeCam.panningAxis = new Vector3(1, 0, 1);
-      freeCam.inertia = 0.7;
+      freeCam.lowerBetaLimit = 0.05;
+      freeCam.upperBetaLimit = Math.PI / 2 - 0.02;
+      freeCam.inputs.clear();
     } else if (target) {
       freeCam.setTarget(new Vector3(target[0], target[1], target[2]));
       freeCam.alpha = -Math.PI / 2;
@@ -417,6 +414,57 @@ export function startRenderer(
     }
     return freeCam;
   }
+  // Custom orbit/pan/zoom controller for the dev free camera (avoids browser Ctrl+wheel zoom
+  // and Babylon's tree-shaken input side effects).
+  let dragMode: 'orbit' | 'pan' | null = null;
+  let dragX = 0, dragY = 0;
+  const onPointerDown = (e: PointerEvent) => {
+    if (!freeCamActive || !freeCam) return;
+    if (e.button === 0 && !e.shiftKey && !e.ctrlKey) dragMode = 'orbit';
+    else if (e.button === 2 || e.button === 1 || (e.button === 0 && (e.shiftKey || e.ctrlKey))) dragMode = 'pan';
+    else return;
+    dragX = e.clientX;
+    dragY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  };
+  const onPointerMove = (e: PointerEvent) => {
+    if (!freeCamActive || !freeCam || !dragMode) return;
+    const dx = e.clientX - dragX, dy = e.clientY - dragY;
+    dragX = e.clientX;
+    dragY = e.clientY;
+    if (dragMode === 'orbit') {
+      freeCam.alpha -= dx * 0.005;
+      freeCam.beta = Math.max(0.05, Math.min(Math.PI / 2 - 0.02, freeCam.beta - dy * 0.005));
+    } else {
+      // Pan along the horizontal ground plane (x, z) proportional to camera distance.
+      const scale = Math.max(0.05, freeCam.radius * 0.0016);
+      const fwdX = -Math.cos(freeCam.alpha), fwdZ = -Math.sin(freeCam.alpha);
+      const rightX = -fwdZ, rightZ = fwdX;
+      freeCam.target.x += (-dx * rightX + dy * fwdX) * scale;
+      freeCam.target.z += (-dx * rightZ + dy * fwdZ) * scale;
+    }
+  };
+  const onPointerUp = (e: PointerEvent) => {
+    if (!dragMode) return;
+    dragMode = null;
+    if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+  };
+  const onWheel = (e: WheelEvent) => {
+    if (!freeCamActive || !freeCam) return;
+    e.preventDefault();
+    const factor = Math.exp(e.deltaY * 0.0012);
+    freeCam.radius = Math.max(8, Math.min(12000, freeCam.radius * factor));
+  };
+  const onContextMenu = (e: MouseEvent) => {
+    if (freeCamActive) e.preventDefault();
+  };
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('pointercancel', onPointerUp);
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+  canvas.addEventListener('contextmenu', onContextMenu);
   // The radio's small video shows near trees only.
   const radio = createRadioScreen(
     scene, plane, () => current, main, (mesh, eye) => !!field?.treeBeyond(mesh, eye.x, eye.z, RADIO_TREES),
@@ -539,12 +587,11 @@ export function startRenderer(
     },
     setFreeCamera(on, resetTarget) {
       freeCamActive = on;
+      dragMode = null;
       if (on) {
         const cam = ensureFreeCam(resetTarget);
-        cam.attachControl(canvas, true);
         scene.activeCamera = cam;
       } else {
-        freeCam?.detachControl();
         scene.activeCamera = main.camera;
       }
     },
@@ -572,6 +619,12 @@ export function startRenderer(
     },
     stop() {
       window.removeEventListener('resize', resize);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointercancel', onPointerUp);
+      canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('contextmenu', onContextMenu);
       stopped = true;
       treeStats?.dispose();
       training.dispose();

@@ -26,6 +26,7 @@ const props = defineProps<{
   stats: PreviewStats;
   view: View;
   freeCamera: boolean;
+  telemetry: boolean;
   layers: DebugLayers;
   graphics: GraphicsSettings;
   preset: GraphicsPreset | 'custom';
@@ -35,6 +36,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:view': [v: View];
   'update:freeCamera': [on: boolean];
+  'update:telemetry': [on: boolean];
   'update:layer': [key: keyof DebugLayers, value: boolean];
   'set-preset': [preset: GraphicsPreset];
   'set-season': [season: Season];
@@ -123,7 +125,14 @@ function pickView(v: View) {
 
     <template v-if="!collapsed">
       <div class="subbar">
-        <span>Telemetry: <b class="ok">OFF</b></span>
+        <label class="tel-toggle">
+          <input
+            type="checkbox"
+            :checked="props.telemetry"
+            @change="emit('update:telemetry', ($event.target as HTMLInputElement).checked)"
+          >
+          Telemetry: <b :class="props.telemetry ? 'warn-txt' : 'ok'">{{ props.telemetry ? 'ON' : 'OFF' }}</b>
+        </label>
         <span>Source: <b>{{ props.stats.origin ?? 'local' }}</b><span v-if="props.stats.shippable === false" class="tag warn">draft</span></span>
       </div>
 
@@ -165,7 +174,8 @@ function pickView(v: View) {
       </div>
 
       <div class="sec">
-        <div class="sec-hd">Camera <span class="hint">Left: orbit · Right/Ctrl: pan · Wheel: zoom</span></div>
+        <div class="sec-hd">Camera</div>
+        <div class="cam-help">Left-drag: orbit · Right / Shift-drag: pan · Wheel: zoom</div>
         <div class="row">
           <button :class="{ active: props.freeCamera }" @click="emit('update:freeCamera', true)">Free Orbit</button>
           <button v-if="props.freeCamera" @click="emit('reset-camera')">Reset</button>
@@ -262,12 +272,22 @@ function pickView(v: View) {
 .subbar {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   margin-top: 6px;
   font-size: 11px;
   color: #9fb0c4;
 }
+.tel-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
 .ok {
   color: #81c784;
+}
+.warn-txt {
+  color: #ffb74d;
 }
 .badge {
   display: inline-block;
@@ -345,11 +365,10 @@ function pickView(v: View) {
   color: #8fa1b5;
   margin-bottom: 5px;
 }
-.hint {
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: 10px;
-  color: #7c8fa3;
+.cam-help {
+  font-size: 10.5px;
+  color: #8fa1b5;
+  margin: -2px 0 6px;
 }
 .row {
   display: flex;

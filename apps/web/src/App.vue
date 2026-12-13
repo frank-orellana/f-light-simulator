@@ -357,6 +357,7 @@ function useAircraft(id: string, keepPlace = false) {
 /** Dev-only 3D POI Preview mode (?preview=<slug>): opens straight into the 3D scene with dev HUD. */
 const previewSlug = ref(import.meta.env.DEV ? (new URLSearchParams(location.search).get('preview')?.trim() || '') : '');
 const previewFreeCamera = ref(true);
+const previewTelemetry = ref(false);
 const previewLayers = reactive<DebugLayers>({
   trees: true, buildings: true, runways: true, worldTerrain: true, wireframe: false, fog: true,
 });
@@ -418,6 +419,10 @@ async function useMap(id: string | undefined) {
 function setPreviewFreeCamera(on: boolean) {
   previewFreeCamera.value = on;
   renderer?.setFreeCamera(on, on ? [0, 0, 0] : undefined);
+}
+function setPreviewTelemetry(on: boolean) {
+  previewTelemetry.value = on;
+  setTelemetryEnabled(on);
 }
 function setPreviewLayer(key: keyof DebugLayers, value: boolean) {
   previewLayers[key] = value;
@@ -693,7 +698,7 @@ const frameStats = createFrameStats(checkFrameRate);
 const viewCosts = createViewCosts();
 
 function reportFrames() {
-  if (previewSlug.value) return;
+  if (previewSlug.value && !previewTelemetry.value) return;
   const totals = frameStats.take(), views = viewCosts.take();
   if (!totals || totals.seconds < MIN_REPORT || !renderer) return;
   const g = profile.value.graphics;
@@ -888,11 +893,13 @@ onErrorCaptured((_err, instance) => {
     :stats="previewStats"
     v-model:view="view"
     :free-camera="previewFreeCamera"
+    :telemetry="previewTelemetry"
     :layers="previewLayers"
     :graphics="previewGraphics"
     :preset="previewPreset"
     :read-metrics="readPreviewMetrics"
     @update:free-camera="setPreviewFreeCamera"
+    @update:telemetry="setPreviewTelemetry"
     @update:layer="setPreviewLayer"
     @set-preset="setPreviewPreset"
     @set-shadows="setPreviewShadows"
@@ -903,7 +910,7 @@ onErrorCaptured((_err, instance) => {
   />
 
   <InGameMenu
-    v-if="flying" v-model:open="menuOpen" v-model:view="view" v-model:speed="speed" v-model:leaving="leaving"
+    v-if="flying && !previewSlug" v-model:open="menuOpen" v-model:view="view" v-model:speed="speed" v-model:leaving="leaving"
     :speeds="SPEEDS" :fpv="flownFpv" :levels="ASSIST_LEVELS" :level="flownLevel" :switch-bound="!!mapping?.flightMode"
     :training="!!trainingSnapshot" :can-setup="!!flown" :hidden-panel="settingsOpen || !!setupFor"
     @reset="reset" @restart-lesson="replayLesson" @setup="setupFor = flown!" @settings="settingsOpen = true"
@@ -911,7 +918,7 @@ onErrorCaptured((_err, instance) => {
   />
 
   <Osd
-    v-if="flying || editingLayout" :osd="profile.osd" :editing="editingLayout" :view="view"
+    v-if="(flying && !previewSlug) || editingLayout" :osd="profile.osd" :editing="editingLayout" :view="view"
     :hide-crash="!!trainingSnapshot" :lesson="!!trainingSnapshot"
     @move="moveOsdItem" @reset="resetOsdLayout" @done="finishLayout"
   >
