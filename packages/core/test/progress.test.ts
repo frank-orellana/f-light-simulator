@@ -7,7 +7,7 @@ import {
 import { syncAchievements, type GameAccountBridge } from '../src/gameAccount.ts';
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
 import {
-  emptyProgress, isTutorialCompleted, mergeProgress, normalizeProgress,
+  emptyProgress, isTutorialCompleted, mergeProgress, normalizeProgress, raceKey, recordRaceResult,
   recordTutorialCompletion, recordTutorialScore, recordTutorialStep, trackCompletion, unsyncedAchievements,
 } from '../src/progress.ts';
 import { TUTORIALS, TUTORIAL_TRACKS, tutorialsIn } from '../src/tutorials.ts';
@@ -201,4 +201,28 @@ test('syncAchievements pushes unsynced unlocks, pulls remote unlocks, reports tr
   assert.deepEqual(second.pulled, []);
   assert.deepEqual(second.pushed, ['tutorial_rc_plane_takeoff']);
   assert.equal(unsyncedAchievements(second.progress, 'steam').length, 0);
+});
+
+test('race bests: per track, aircraft and assist; only better times replace them; cleaned and merged', () => {
+  const key = raceKey('town-strip-loop', 'racer', 'acro');
+  let r = recordRaceResult(emptyProgress(), key, { lap: 21.5, now: 1000 });
+  assert.equal(r.newLap, true);
+  assert.equal(r.newTime, false);
+  assert.deepEqual(r.progress.races?.[key], { bestLap: 21.5, at: 1000 });
+  r = recordRaceResult(r.progress, key, { lap: 23, time: 70, now: 2000 });
+  assert.deepEqual([r.newLap, r.newTime], [false, true]);
+  assert.deepEqual(r.progress.races?.[key], { bestLap: 21.5, bestTime: 70, at: 2000 });
+  const same = recordRaceResult(r.progress, key, { lap: 30, time: 90 });
+  assert.equal(same.progress, r.progress, 'nothing better: unchanged');
+  assert.equal(recordRaceResult(r.progress, raceKey('town-strip-loop', 'racer', 'angle'), { lap: 25 }).newLap, true);
+
+  const cleaned = normalizeProgress({ ...r.progress, races: { [key]: r.progress.races![key], bad: { bestLap: -1 }, worse: 3 } });
+  assert.deepEqual(cleaned.races, r.progress.races);
+  assert.equal(normalizeProgress({ tutorials: {}, achievements: {} }).races, undefined);
+
+  const remote = normalizeProgress({ races: { [key]: { bestLap: 20.9, bestTime: 75, at: 1500 } } });
+  assert.deepEqual(mergeProgress(r.progress, remote).races?.[key], { bestLap: 20.9, bestTime: 70, at: 2000 });
+  // Lesson completions keep the race bests.
+  const done = recordTutorialCompletion(r.progress, 'rc-plane-controls', { now: 3000 }).progress;
+  assert.deepEqual(done.races, r.progress.races);
 });

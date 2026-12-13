@@ -27,9 +27,21 @@ export interface AchievementRecord {
   synced?: Partial<Record<GamePlatform, number>>;
 }
 
+/** A pilot's bests on one track, with one aircraft, at one assist level (raceKey). */
+export interface RaceRecord {
+  /** Fastest counted lap, seconds, penalties included. */
+  bestLap?: number;
+  /** Fastest finished race (all its laps), seconds. */
+  bestTime?: number;
+  /** Epoch ms of the latest best. */
+  at?: number;
+}
+
 export interface Progress {
   tutorials: Record<string, TutorialProgress>;
   achievements: Record<string, AchievementRecord>;
+  /** Race bests by raceKey; absent until a first counted lap. */
+  races?: Record<string, RaceRecord>;
 }
 
 export const emptyProgress = (): Progress => ({ tutorials: {}, achievements: {} });
@@ -41,7 +53,7 @@ const isScore = (v: unknown): v is number => typeof v === 'number' && Number.isF
 /** Validates and cleans stored progress from a profile; corrupt entries are dropped safely. */
 export function normalizeProgress(saved: unknown): Progress {
   if (!saved || typeof saved !== 'object') return emptyProgress();
-  const raw = saved as { tutorials?: unknown; achievements?: unknown };
+  const raw = saved as { tutorials?: unknown; achievements?: unknown; races?: unknown };
   const tutorials: Record<string, TutorialProgress> = {};
   if (raw.tutorials && typeof raw.tutorials === 'object') {
     for (const [id, entry] of Object.entries(raw.tutorials as Record<string, unknown>)) {
@@ -76,7 +88,55 @@ export function normalizeProgress(saved: unknown): Progress {
       achievements[id] = clean;
     }
   }
-  return { tutorials, achievements };
+  const races = cleanRaces(raw.races);
+  return { tutorials, achievements, ...(races ? { races } : {}) };
+}
+
+function cleanRaces(saved: unknown): Record<string, RaceRecord> | undefined {
+  if (!saved || typeof saved !== 'object') return undefined;
+  const races: Record<string, RaceRecord> = {};
+  for (const [key, entry] of Object.entries(saved as Record<string, unknown>)) {
+    if (!entry || typeof entry !== 'object') continue;
+    const r = entry as Partial<RaceRecord>;
+    const clean: RaceRecord = {};
+    if (isTime(r.bestLap)) clean.bestLap = r.bestLap;
+    if (isTime(r.bestTime)) clean.bestTime = r.bestTime;
+    if (isTime(r.at)) clean.at = r.at;
+    if (clean.bestLap !== undefined || clean.bestTime !== undefined) races[key] = clean;
+  }
+  return Object.keys(races).length ? races : undefined;
+}
+
+/**
+ * Where a race's bests are kept: per track, aircraft and assist level, as leaderboards will
+ * split them (RACING.md, decision on assists).
+ */
+export const raceKey = (track: string, aircraft: string, assist: string) => `${track}|${aircraft}|${assist}`;
+
+export interface RaceResultRecord {
+  progress: Progress;
+  /** This lap or race beat the stored best (or is the first). */
+  newLap: boolean;
+  newTime: boolean;
+}
+
+/** Keeps a counted lap's time and/or a finished race's time when they beat the bests. Pure. */
+export function recordRaceResult(
+  progress: Progress,
+  key: string,
+  result: { lap?: number; time?: number; now?: number },
+): RaceResultRecord {
+  const prev = progress.races?.[key];
+  const newLap = isTime(result.lap) && !(prev?.bestLap !== undefined && prev.bestLap <= result.lap);
+  const newTime = isTime(result.time) && !(prev?.bestTime !== undefined && prev.bestTime <= result.time);
+  if (!newLap && !newTime) return { progress, newLap, newTime };
+  const next: RaceRecord = {
+    ...prev,
+    ...(newLap ? { bestLap: result.lap } : {}),
+    ...(newTime ? { bestTime: result.time } : {}),
+    at: result.now ?? Date.now(),
+  };
+  return { progress: { ...progress, races: { ...progress.races, [key]: next } }, newLap, newTime };
 }
 
 export const isTutorialCompleted = (progress: Progress | undefined, tutorialId: string): boolean =>
@@ -154,7 +214,7 @@ export function recordTutorialCompletion(
     unlocked.push(lessonAch);
   }
 
-  const next: Progress = { tutorials, achievements };
+  const next: Progress = { ...progress, tutorials, achievements };
   const { completed, total } = trackCompletion(next, tutorial.track);
   const trackAch = achievementForTrack(tutorial.track);
   let trackProgress: TutorialCompletionResult['trackProgress'];
@@ -248,5 +308,17 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
       ...(Object.keys(synced).length ? { synced } : {}),
     };
   }
-  return { tutorials, achievements };
+  const races: Record<string, RaceRecord> = { ...a.races };
+  for (const [key, entry] of Object.entries(b.races ?? {})) {
+    const cur = races[key];
+    const bestLap = earliest(cur?.bestLap, entry.bestLap);
+    const bestTime = earliest(cur?.bestTime, entry.bestTime);
+    const at = highest(cur?.at, entry.at);
+    races[key] = {
+      ...(bestLap !== undefined ? { bestLap } : {}),
+      ...(bestTime !== undefined ? { bestTime } : {}),
+      ...(at !== undefined ? { at } : {}),
+    };
+  }
+  return { tutorials, achievements, ...(Object.keys(races).length ? { races } : {}) };
 }
