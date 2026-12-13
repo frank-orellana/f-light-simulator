@@ -668,7 +668,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 200, out);
   }
 
-  if (req.method === 'GET' && (m = /^\/places\/tiles\/(terrain|imagery|trees)\/(\d+)\/(\d+)\/(\d+)\.(bin|jpg)$/.exec(p))) {
+  if (req.method === 'GET' && (m = /^\/places\/tiles\/(terrain|imagery|trees|buildings)\/(\d+)\/(\d+)\/(\d+)\.(bin|jpg)$/.exec(p))) {
     const kind = m[1] as DynamicTileKind;
     const z = +m[2], x = +m[3], y = +m[4], ext = m[5];
     const expectedExt = kind === 'imagery' ? 'jpg' : 'bin';

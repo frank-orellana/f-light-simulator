@@ -13,4 +13,7 @@ export {
 export {
   encodeWorldTrees, WORLD_TREE_ZOOM, worldTreeTilesAround, type WorldTree,
 } from '../../../../packages/core/src/worldTrees.ts';
-export type { BuildingRow } from '../../../../packages/core/src/buildings.ts';
+export {
+  encodeWorldBuildings, WORLD_BUILDING_ZOOM, worldBuildingTilesAround, type WorldBuilding,
+} from '../../../../packages/core/src/worldBuildings.ts';
+export type { BuildingKind, BuildingRow } from '../../../../packages/core/src/buildings.ts';
