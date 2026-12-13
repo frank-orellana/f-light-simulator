@@ -214,7 +214,7 @@ function cancelBuildPlace(id: string): BuildPlaceJob {
   return job;
 }
 
-async function syncPlaceToWeb(slug: string): Promise<{ slug: string; version: number; dest: string; bytes: number }> {
+async function syncPlaceToWeb(slug: string): Promise<{ slug: string; version: number; dest: string; bytes: number; files: number }> {
   const clean = String(slug || '').trim().toLowerCase();
   if (!/^[a-z0-9-]+$/.test(clean)) throw httpErr(400, 'invalid place slug');
   const srcDir = path.resolve(PLACES_DIR, clean);
@@ -271,7 +271,7 @@ async function syncPlaceToWeb(slug: string): Promise<{ slug: string; version: nu
     places: [...rest, entry].sort((a, b) => a.slug.localeCompare(b.slug)),
   };
   await fsp.writeFile(indexPath, JSON.stringify(nextIndex, null, 2) + '\n');
-  return { slug: manifest.slug, version: manifest.version, dest: destDir, bytes: totalBytes };
+  return { slug: manifest.slug, version: manifest.version, dest: destDir, bytes: totalBytes, files: manifest.files.length + 1 };
 }
 
 function send(res: ServerResponse, code: number, body: unknown, type = 'application/json'): void {

@@ -501,12 +501,12 @@ function renderPoiPanel(){
   const building=bj?.status==='running';
   if(canBuild){
     const syncBtn=d.place
-      ?`<button id="poiSyncBtn" ${d.place.shippable?'':'disabled'} data-tip="${d.place.shippable?'Copy this built place into apps/web/public/places/ and update its bundled index.json.':'Blocked by licence gate: '+esc((d.place.reasons||['not shippable']).join('; '))}">Sync to App (Bundle)</button>`
+      ?`<button id="poiSyncBtn" ${(!d.place.shippable||S.syncing)?'disabled':''} data-tip="${d.place.shippable?'Copy this built place into apps/web/public/places/ and update its bundled index.json.':'Blocked by licence gate: '+esc((d.place.reasons||['not shippable']).join('; '))}">${S.syncing?'Syncing…':'Sync to App (Bundle)'}</button>`
       :'';
     const stopBtn=building?`<button id="poiStopBtn" style="border-color:#c62828;color:#b3261e" data-tip="Stop the currently running place build.">Stop</button>`:'';
     const progPct=bj?Math.max(0,Math.min(100,bj.progress??(bj.status==='done'?100:0))):0;
     const progHtml=bj
-      ?`<div style="margin-top:6px"><div class="row" style="justify-content:space-between;margin:0"><span><span class="b ${bj.status==='done'?'ok':bj.status==='failed'||bj.status==='cancelled'?'blocked':'caution'}">${esc(bj.status)}</span> <span class="small">${esc(bj.stage||bj.icao)}</span></span><span class="small">${progPct}%</span></div><div class="bar"><i style="width:${progPct}%"></i></div><pre style="margin:4px 0 0;padding:6px;background:#0f172a;color:#e2e8f0;border-radius:4px;font-size:10.5px;max-height:140px;overflow:auto;white-space:pre-wrap">${esc((bj.log||[]).slice(-30).join('\n'))}</pre></div>`
+      ?`<div style="margin-top:6px"><div class="row" style="justify-content:space-between;margin:0"><span><span class="b ${bj.status==='done'?'ok':bj.status==='failed'||bj.status==='cancelled'?'blocked':'caution'}">${esc(bj.status)}</span> <span class="small">${esc(bj.stage||bj.icao)}</span></span><span class="small">${progPct}%</span></div><div class="bar"><i style="width:${progPct}%"></i></div><pre id="poiBuildLog" style="margin:4px 0 0;padding:6px;background:#0f172a;color:#e2e8f0;border-radius:4px;font-size:10.5px;max-height:140px;overflow:auto;white-space:pre-wrap">${esc((bj.log||[]).slice(-30).join('\n'))}</pre></div>`
       :'';
     placeHtml+=`<div style="margin-top:8px;padding-top:8px;border-top:1px solid #eef0f4">`+
       `<div class="small" style="margin-bottom:4px"><b>Imagery source:</b> ${esc(activeSrcName)}</div>`+
@@ -520,7 +520,7 @@ function renderPoiPanel(){
         ?`<div class="row small"><label style="color:#92400e" data-tip="Deletes data/places/${esc(d.place.slug)}/ completely before rebuilding so no stale files remain from earlier builds. Asks for confirmation first. Does not affect the bundled copy in apps/web/public/places/ until you Sync."><input type="checkbox" id="poiBuildClean" ${S.buildClean?'checked':''} ${building?'disabled':''}> ⚠ Delete old build before rebuilding</label></div>`
         :'')+
       (d.place?`<div class="small" style="margin-top:3px">Draft ready for local sim testing via <code>/places-dev/${esc(d.place.slug)}/place.json</code>.</div>`:'')+
-      (S.syncMsg?`<div class="small" style="margin-top:3px;color:#1a7f37">${esc(S.syncMsg)}</div>`:'')+
+      (S.syncMsg?`<div class="small" style="margin-top:5px;padding:5px 7px;border-radius:4px;background:${S.syncMsg.startsWith('Sync failed')?'#fef2f2;border:1px solid #fecaca;color:#b3261e':'#ecfdf5;border:1px solid #a7f3d0;color:#065f46'}"><b>${S.syncMsg.startsWith('Sync failed')?'✗':'✓'}</b> ${esc(S.syncMsg)}</div>`:'')+
       progHtml+
       `</div>`;
   }
@@ -626,6 +626,8 @@ function renderPoiPanel(){
   if(cleanChk)cleanChk.onchange=e=>{S.buildClean=e.target.checked};
   const syncBtn=$('#poiSyncBtn');
   if(syncBtn&&d.place)syncBtn.onclick=()=>syncPoiToApp(d.place.slug);
+  const logEl=$('#poiBuildLog');
+  if(logEl)logEl.scrollTop=logEl.scrollHeight;
 }
 
 async function cancelPoiBuild(id){
@@ -667,13 +669,23 @@ async function startPoiBuild(icao,sourceId,world,features,noCache,clean){
 }
 
 async function syncPoiToApp(slug){
+  S.syncing=true;
   S.syncMsg='';
+  renderPoiPanel();
   try{
     const r=await post('/api/sync-place',{slug});
-    S.syncMsg=`Synced ${r.slug} v${r.version} (${fmt(r.bytes)}) to apps/web/public/places/`;
-    renderPoiPanel();
+    const ts=new Date().toLocaleTimeString();
+    const filesTxt=r.files?`, ${r.files} files`:'';
+    S.syncMsg=`Sync done (${ts}) — copied ${r.slug} v${r.version} (${fmt(r.bytes)}${filesTxt}) to apps/web/public/places/ and updated index.json.`;
+    const code=(S.poi?.code||S.poi?.local||'').toUpperCase();
+    if(S.buildJob&&S.buildJob.icao===code){
+      S.buildJob.log=[...(S.buildJob.log||[]),`[sync ${ts}] Sync done: ${r.slug} v${r.version} (${fmt(r.bytes)}${filesTxt}) → apps/web/public/places/`];
+    }
   }catch(e){
-    alert(e.message||String(e));
+    S.syncMsg=`Sync failed: ${e.message||String(e)}`;
+  }finally{
+    S.syncing=false;
+    renderPoiPanel();
   }
 }
 
