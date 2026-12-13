@@ -45,6 +45,12 @@ The user has started both; bring in their work, then build on it.
 
 ## From the user's notes (2026-12-13)
 Controller and crash notes from testing a RadioMaster Pocket on Windows 11, Edge, USB-C.
+- [ ] Controls by aircraft: group the switches and levers in the controller setup into All,
+      Drones and Airplanes, as Helicopter already is (`ui/AuxControls.vue` puts flight mode,
+      arm, turtle, flaps, gear and brake together under Switches today). Let one input drive
+      controls of different aircraft, e.g. the same switch for flaps on airplanes and turtle
+      mode on drones: assigning now skips any channel another control uses (`used`); it should
+      skip only those used by controls of the same aircraft or of All.
 - [ ] Whoop crashes are too strict: real whoops are very resilient, so the Whoop 75 should
       survive harder bumps and landings than it does (it shares the Racer 5's 6–7 m/s crash
       speeds; see Racer 5 follow-ups).
