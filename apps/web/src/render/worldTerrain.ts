@@ -31,6 +31,7 @@ const TILE_CACHE = 'f-light-world-tiles-v1';
 
 interface Loaded {
   tile: TileKey;
+  status: 'loading' | 'ok' | 'missing';
   mesh?: Mesh;
   chunk?: TerrainChunk;
   hasGeometry?: boolean;
@@ -294,6 +295,7 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
           entry.img = img;
           entry.texture = tex;
           entry.status = 'ok';
+          wait = 0; // immediately descend to finer child imagery tiles
           for (const terrainEntry of loaded.values()) {
             if (terrainEntry.mesh && terrainEntry.hasGeometry) applyImagery(terrainEntry);
           }
@@ -310,7 +312,7 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
 
   function load(tile: TileKey) {
     const name = tileName(tile), forMap = map!;
-    const entry: Loaded = { tile, used: clock };
+    const entry: Loaded = { tile, status: 'loading', used: clock };
     loaded.set(name, entry);
     fetchTerrainTile(name)
       .then((buffer) => {
@@ -320,9 +322,13 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
         entry.mesh = built.mesh;
         entry.hasGeometry = built.hasGeometry;
         entry.mesh.setEnabled(false);
+        entry.status = 'ok';
         applyImagery(entry);
+        wait = 0; // immediately descend to finer child terrain tiles
       })
-      .catch(() => { /* not baked here: its parents stand in */ });
+      .catch(() => {
+        if (loaded.get(name) === entry) entry.status = 'missing';
+      });
   }
 
   /** Shows a tile or not, to the eye and to the physics (FieldMap.world). */
@@ -422,13 +428,24 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
       // Each wanted tile, or the nearest loaded parent standing in for it.
       const shown = new Map<string, Mesh>();
       for (const tile of wanted) {
-        // The tile and its parents: the coarsest are there first, to stand in for the rest.
-        for (let t = tile; t.z >= WORLD_TILES.minZoom; t = parent(t)) {
+        // Walk top-down from minZoom (z9) -> tile.z so unbaked regions stop at the coarse parent
+        // instead of firing dozens of 404s for z10..z13 children.
+        const chain: TileKey[] = [];
+        for (let t = tile; t.z >= WORLD_TILES.minZoom; t = parent(t)) chain.push(t);
+        chain.reverse();
+        for (const t of chain) {
           const name = tileName(t);
-          if (!loaded.has(name)) load(t);
+          const entry = loaded.get(name);
+          if (!entry) { load(t); break; }
+          entry.used = clock;
+          if (entry.status !== 'ok') break;
+        }
+        for (const t of chain) {
+          const name = tileName(t);
           const img = imagery.get(name);
-          if (!img) loadImagery(t);
-          else img.used = clock;
+          if (!img) { loadImagery(t); break; }
+          img.used = clock;
+          if (img.status !== 'ok') break;
         }
         for (let t = tile; t.z >= WORLD_TILES.minZoom; t = parent(t)) {
           const entry = loaded.get(tileName(t));

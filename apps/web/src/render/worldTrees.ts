@@ -326,7 +326,8 @@ export function createWorldTrees(scene: Scene) {
         active.add(name);
         const entry = loaded.get(name);
         if (!entry) {
-          load(tile);
+          // Only fetch z14 world trees once ground exists under the tile (avoids 404s on unbaked regions).
+          if (hasGroundFor(tile)) load(tile);
         } else {
           entry.used = clock;
           if (entry.status === 'ready' && (entry.builtScenery !== scenery || entry.builtSkip !== treeSkip || (!entry.mesh && entry.trees?.length))) {
