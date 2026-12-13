@@ -315,3 +315,12 @@ test('only airplanes with flaps on the wing have flaps', () => {
   assert.equal(hasFlaps(flight('whoop')), false);
   assert.ok(AIRCRAFT.some((a) => a.flight && hasFlaps(a.flight)), 'some aircraft has flaps');
 });
+
+test('race settings: the track\'s guide and the ghost by default; saved values kept, bad ones dropped', () => {
+  assert.equal(defaultProfile().raceGuide, 'track');
+  assert.equal(defaultProfile().raceGhost, true);
+  const saved = migrateProfile({ ...defaultProfile(), raceGuide: 'off', raceGhost: false });
+  assert.deepEqual([saved.raceGuide, saved.raceGhost], ['off', false]);
+  const bad = migrateProfile({ ...defaultProfile(), raceGuide: 'sideways', raceGhost: 'no' });
+  assert.deepEqual([bad.raceGuide, bad.raceGhost], ['track', true]);
+});

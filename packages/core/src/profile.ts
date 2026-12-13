@@ -52,7 +52,13 @@ export interface Profile {
   restartInPlace: boolean; // after a crash: see FlightSession.restartInPlace
   showWelcome: boolean; // the welcome message at start, till the player turns it off
   soundVolume: number; // 0 (off) to 1: see sound.ts
+  raceGuide: RaceGuide; // the neon line through a race's gates: as the track sets it, or the player's
+  raceGhost: boolean; // fly against the ghost of the personal best lap
 }
+
+/** The race guide setting: the track's own, or one for every track. */
+export const RACE_GUIDES = ['track', 'full', 'ahead', 'off'] as const;
+export type RaceGuide = typeof RACE_GUIDES[number];
 
 /** Async on purpose: an account-sync store can replace the local one later. */
 export interface ProfileStore {
@@ -74,6 +80,8 @@ export const defaultProfile = (): Profile => ({
   restartInPlace: false,
   showWelcome: true,
   soundVolume: DEFAULT_SOUND_VOLUME,
+  raceGuide: 'track',
+  raceGhost: true,
 });
 
 /** Re-keys saved controllers by model. Profiles saved before 0.3 used the raw Gamepad.id. */
@@ -208,6 +216,8 @@ export function migrateProfile(saved: unknown): Profile {
       restartInPlace: saved.restartInPlace === true,
       showWelcome: saved.showWelcome !== false,
       soundVolume: normalizeVolume(saved.soundVolume),
+      raceGuide: RACE_GUIDES.includes(saved.raceGuide as RaceGuide) ? saved.raceGuide as RaceGuide : 'track',
+      raceGhost: saved.raceGhost !== false,
       touch: saved.touch === 'off' ? 'off' : 'on', // 'auto' before 0.3: now always shown
     };
   }
