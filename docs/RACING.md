@@ -76,10 +76,14 @@ Each kind is a shape for the pass test and a look. Sizes are inner openings, in 
 | `square` (default) | inside a rectangle `width × height`: any rectangle, wide or tall, not only squares | padded frame with neon edges, standing, or floating on legs | 1.5 × 1.5 (drone racing's 5 ft gate) |
 | `arch` | inside a rectangle, open at the top (pylon pair, air-race gate) | two tall poles, neon bands | 10 × 20 (planes) |
 | `ring` | inside a circle of `radius` | training's neon ring | r 0.75 |
-| `pole` | on one `side` of a vertical bar (`left` or `right` of the race direction), within `reach` | a pole or flag | h 3, reach 30 |
-| `bar` | above (`side: 'above'`) or under (`'below'`, a limbo) a horizontal bar, within its length and `reach` | a horizontal pole on two posts | 3 long at 1 m, reach 20 |
+| `pole` | on one `side` of a vertical bar (`left` or `right` of the race direction), within `reach`, up to `extend` (3) times its height | a pole or flag | h 3, reach 30 |
+| `bar` | above (`side: 'above'`) or under (`'below'`, a limbo) a horizontal bar, within `reach`, and up to `extend` (2) times its length past each end | a horizontal pole on two posts | 3 long at 1 m, reach 20 |
 | `checkpoint` | inside a large rectangle, unseen or faint | none, or a faint plane | for long real-world tracks |
 | `startFinish` | as `square`, but it is the timing line | chequered arch with the lap counter | 3 × 2 |
+
+Poles and bars are forgiving on purpose: a 3 m pole counts a pass on its side up to 9 m up,
+and a 3 m bar counts 6 m past each end (15 m in all). `extend` sets it per gate (0: only
+the drawn pole or bar); the defaults are `POLE_EXTEND` and `BAR_EXTEND` in `gates.ts`.
 
 A dive gate is a `square` or `ring` pitched 90°. A ladder or a double gate is several gates;
 a "stacked" kind can come later if the builder needs it.
@@ -107,11 +111,20 @@ a low frame rate only lengthens the segment.
 
 ### Solid gates
 
-Real gates are things to hit. A track setting `solidGates` (default on; on the easy assist
-level maybe soft, see Open questions) adds each gate's frame, legs and bars as solid boxes to the `World`
-(`fieldWorld` in `world.ts`: structures are boxes already, in a grid). Hitting one is a
-crash. Frames are four thin boxes; poles and bars are one each. Note the open bug "drones
-stuck in walls" (TODO.md): thin boxes make it more likely, so test it there first.
+Real gates are things to hit (built). A track setting `solidGates` (default on) makes each
+gate's frame, posts, legs, poles and bars solid boxes (`gateSolids` in `gates.ts`), the
+size they are drawn (`gateBeam`, `POLE_THICKNESS`; the renderer uses the same). They go
+to `fieldWorld` as `solids`, through `FlightSession.setSolids`: hit by `touchAt` like
+buildings, but never stood on by `heightAt`, so under a gate's top beam is not a roof (ground
+effect, respawn height). Hitting one hard is a crash, a slow bump is not.
+- Only level gates are solid (boxes turn about the vertical only); tilted gates, rings and
+  checkpoints are not, for now.
+- Boxes are at least `SOLID_DEPTH` (0.3 m) deep along the gate's facing: at the 240 Hz
+  physics step a 45 m/s quad moves 0.19 m, so it cannot step over one. Checked with a
+  whoop and a 5" quad: posts stop them at every speed, the opening never touches them.
+- Off on Easy for now (the open question below: soft or off); the app sets them again when
+  the flight mode changes mid-race.
+- The open bug "drones stuck in walls" (TODO.md) may show here: thin boxes are walls too.
 
 ### Look
 
@@ -125,7 +138,10 @@ stuck in walls" (TODO.md): thin boxes make it more likely, so test it there firs
   calls a gate. Frozen world matrices and materials; gates cast no shadows. Thin instances
   are for later, if long tracks show the draw calls on phones.
 - **State colours:** next gate bright, the one after dimmer, the rest faint, passed gates
-  green then faint, a missed gate orange until passed.
+  green then faint, a missed gate orange until passed. The next gate pulses and has a
+  bobbing arrow over it.
+- **Sounds** (`audio/sound.ts` cues): a chime per gate, a low buzz for a miss, countdown
+  beeps and GO, a lap chime (brighter for a new best), a finish fanfare.
 - **Numbers.** The course position floats over each gate, facing the camera (a small
   texture drawn once per gate); a gate flown twice shows both ("3·7").
 - **Start/finish** has a chequered banner; start slots show as pads on the ground. Poles
@@ -256,11 +272,21 @@ views it is flown in (`validateTrack` checks).
 
 ### Recording and ghosts
 
-Record each run as pose samples (position, orientation) at 20 Hz with the gate events. Uses:
-a ghost of the best lap to race against (drawn as a faint copy of the aircraft, no collision),
-replays, checking leaderboard times later, and reproducing bugs (TODO.md needs a recorded
-flight for "drones stuck in walls"). Start in core (`race/recording.ts`, plain arrays), saved
-locally with the personal best.
+Built: core `race/recording.ts`. `LapRecorder` keeps the lap being flown as pose samples
+(lap clock, position, orientation) at `GHOST_RATE` (20 Hz), on the snapshot's `lapClock`
+(seconds into the lap, penalties not counted); `finishLap` turns it into a `Ghost`, and
+`ghostPose` plays one back (lerp, and normalised lerp the short way round).
+`encodeGhost`/`decodeGhost` store it rounded (cm, ms) and checked: about 30 kB for 30 s.
+
+The app records every lap; a lap that is a new personal best becomes the ghost, saved in
+`localStorage` per best's key (`platform/ghostStore.ts`, beside the profile, not in it).
+The ghost flies while a lap runs and stops at its end: a see-through magenta copy of the
+flown aircraft (`render/ghost.ts`, its meshes cloned once, sharing geometry), no collision,
+seen from every view.
+
+Later: whole-run recordings with the gate events for replays, checking leaderboard times,
+and reproducing bugs (TODO.md wants a recorded flight for "drones stuck in walls"); a
+setting to hide the ghost; ghosts of other pilots with accounts.
 
 ## Web
 
@@ -394,8 +420,10 @@ Not built now; what keeps it possible:
 
 - Events, anonymous like the others: `race_start` `{ track, aircraft, assist, format }`
   and `race_finish` `{ track, aircraft, completed, laps, seconds, bestLap, missed, crashes }`.
-- Personal bests per track, aircraft and assist level in `Profile.progress` (merged monotonically like lesson
-  scores), with the recording of the best lap.
+- Personal bests per track, aircraft and assist level (built): `Progress.races`, keyed by
+  `raceKey(track, aircraft, assist)`, best lap and best race time, merged monotonically
+  like lesson scores (`recordRaceResult` in `progress.ts`). Counted laps and finished
+  races are kept, practice is not. The HUD shows the PB; the results say when one is beaten.
 - Leaderboards and achievements wait on accounts. A board shows a time against the same
   assist level first (horizon against horizon), with an option for all levels; also
   filterable by aircraft.
@@ -413,8 +441,10 @@ Small vertical slices, one commit per concern:
    start/finish, numbers, guide, start pads, state colours); `RaceHud.vue`, countdown,
    `RaceSummary.vue`; the race screen in the start menu; Restart and Exit race in the
    in-game menu; crash respawns past the last gate through the session.
-3. **Rules and bests.** Solid gates, personal bests in the profile, recording and the
-   best-lap ghost, telemetry, a player setting for the guide.
+3. **Rules and bests.** Done 2026-12-13: forgiving poles and bars (`extend`), sounds and
+   the next-gate arrow, solid gates, personal bests in the profile, recording and the
+   best-lap ghost. Still to do: telemetry (`race_start`, `race_finish`), a player setting
+   for the guide and the ghost.
 4. **Track builder** (`apps/builder`): editor camera, gizmos, palette, course list, slots, settings,
    undo, test fly, save into the repo, checks. Then a Marshfield track made with it.
 5. **Map editor:** map objects, the catalogue and first prop models, turned boxes in the
@@ -426,7 +456,7 @@ Small vertical slices, one commit per concern:
 
 - Whoop gate sizes: about 0.6–1 m, to check against real whoop races.
 - Solid gates on Easy: off, or soft (bump, no crash)? Leaning to soft: nothing hard-crashes
-  in easy.
+  in easy. Off for now.
 - Player tracks are shared and rated; moderated or not? (With accounts.)
 - Track files grow with props: one file per track plus one per map, or a package per place
   like the POI packages (TERRAIN.md)?

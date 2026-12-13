@@ -208,8 +208,10 @@ The plan is TREES.md; steps in its order.
 - [ ] Race mode: gates against the clock, one-way or circuits with laps (see [RACING.md](RACING.md)).
       Steps 1 and 2 are in: core `gates.ts` (shared with training), `race/` (track format, the
       runner, who fits which track), the first town track, and racing on screen (gates, HUD,
-      results, the race menu). Play it on a phone and a desktop and tune it. Next, in its
-      Plan: solid gates, personal bests and ghosts; the track
+      results, the race menu). Step 3 mostly: sounds, the next-gate arrow, forgiving poles
+      and bars, solid gates (off on Easy), personal bests, the best-lap ghost. Play it on a
+      phone and a desktop and tune it. Next, in its Plan: race telemetry and a setting for the
+      guide and ghost; the track
       builder (`apps/builder`, a subproject like geodata); then the map editor, indoor maps
       and multiplayer races below.
 - [ ] Tips for first-time racers (race menu, loading screen or the results): tilt the drone
