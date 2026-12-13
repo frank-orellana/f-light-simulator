@@ -441,8 +441,8 @@ export function startRenderer(
       const scale = Math.max(0.05, freeCam.radius * 0.0016);
       const fwdX = -Math.cos(freeCam.alpha), fwdZ = -Math.sin(freeCam.alpha);
       const rightX = -fwdZ, rightZ = fwdX;
-      freeCam.target.x += (-dx * rightX + dy * fwdX) * scale;
-      freeCam.target.z += (-dx * rightZ + dy * fwdZ) * scale;
+      freeCam.target.x += (dx * rightX + dy * fwdX) * scale;
+      freeCam.target.z += (dx * rightZ + dy * fwdZ) * scale;
     }
   };
   const onPointerUp = (e: PointerEvent) => {
