@@ -17,6 +17,7 @@ places/                      data/places, or F_LIGHT_PLACES; or --out=dir
     ATTRIBUTION.txt          credits that must ship with the files
   tiles/terrain/z/x/y.bin    shared world terrain tiles (--world, or pnpm world-terrain)
   tiles/imagery/z/x/y.jpg    shared world imagery tiles (--world, or pnpm world-imagery)
+  tiles/trees/14/x/y.bin     shared z14 world tree tiles (FLWT v1; --world, or pnpm world-trees)
 ```
 
 Build: `pnpm build-place <ICAO> [--offline] [--only=ground,terrain,features] [--world[=km]] [--out=dir]`.

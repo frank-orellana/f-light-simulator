@@ -26,6 +26,7 @@ import { buildTerrain, TERRAIN_HALF } from './place/terrain.ts';
 import { network } from './place/tiles.ts';
 import { bakeWorldImagery, resolveWorldImagerySources } from './place/worldImagery.ts';
 import { bakeWorldTiles } from './place/worldTerrain.ts';
+import { bakeWorldTrees } from './place/worldTrees.ts';
 
 const BUILDER = BUILDER_ID;
 const STEPS = ['ground', 'terrain', 'features'] as const;
@@ -217,15 +218,20 @@ const ringCentre = (centre?: 'pilot'): [number, number] | undefined =>
 const worldKm = flag('world');
 const noWorldImagery = flag('no-world-imagery') !== undefined;
 const forceWorldImagery = flag('force-world-imagery') !== undefined;
+const noWorldTrees = flag('no-world-trees') !== undefined;
+const forceWorldTrees = flag('force-world-trees') !== undefined;
+const features = recipe.features?.(axes);
 const worldImagerySources = worldKm !== undefined && !noWorldImagery
   ? resolveWorldImagerySources(db, recipe.imagery?.sourceId, { isUs: !!airport.state })
   : [];
+const doWorldTrees = worldKm !== undefined && !noWorldTrees && !noFeatures && !!features?.landCover;
 const plannedSteps = [
   ...(recipe.imagery && doStep('ground') ? ['Imagery'] : []),
   ...(doStep('terrain') ? ['Terrain'] : []),
-  ...(recipe.features && doStep('features') ? ['Features'] : []),
+  ...(features && doStep('features') ? ['Features'] : []),
   ...(worldKm !== undefined ? ['World terrain'] : []),
   ...(worldImagerySources.length ? ['World imagery'] : []),
+  ...(doWorldTrees ? ['World trees'] : []),
   'Manifest',
 ];
 let stepIndex = 0;
@@ -248,7 +254,6 @@ if (doStep('terrain')) {
   markStep('Terrain');
   await buildTerrain(origin, flatten, outDir, 'terrain.bin');
 }
-const features = recipe.features?.(axes);
 if (features && doStep('features')) {
   markStep('Features');
   await buildFeatures({ slug: recipe.slug, origin, outDir }, features);
@@ -267,6 +272,17 @@ if (worldKm !== undefined) {
       worldImagerySources,
       flag('world-imagery-out') || join(placesDir, 'tiles', 'imagery'),
       { force: forceWorldImagery || network.noCache },
+    );
+  }
+  if (doWorldTrees && features) {
+    markStep('World trees');
+    await bakeWorldTrees(
+      recipe.slug,
+      origin,
+      radius,
+      { id: features.landCoverSourceId, landCoverUrl: features.landCover, forest: features.forest },
+      flag('world-trees-out') || join(placesDir, 'tiles', 'trees'),
+      { force: forceWorldTrees || network.noCache },
     );
   }
 }

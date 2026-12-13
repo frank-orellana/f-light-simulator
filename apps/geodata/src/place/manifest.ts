@@ -14,8 +14,9 @@ export const INDEX_SCHEMA = 1;
  * improves so geodata flags older POIs as needing a rebuild:
  *   1: initial place builder (FAA NASR + terrain + imagery rings + recipe features)
  *   2: natural OurAirports names, auto regional features, world terrain + imagery tile cascade
+ *   3: shared z14 world tree tiles (FLWT v1) for continuous distant forests
  */
-export const BUILDER_VERSION = 2;
+export const BUILDER_VERSION = 3;
 export const BUILDER_ID = `geodata build-place ${BUILDER_VERSION}`;
 
 /** Extracts the trailing integer version from a manifest's `builder` string (0 if unknown). */
