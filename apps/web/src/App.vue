@@ -35,7 +35,8 @@ import { createViewCosts } from './platform/viewCosts';
 import { browserSummary, reportError, setTelemetryEnabled, track } from './platform/telemetry';
 import { nextView, startRenderer, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { loadTerrain, loadTreeFile } from './render/field';
-import { loadBundledPlaceIndex, resolveMap, type ResolvedPlaceEntry } from './platform/places';
+import { clearPlaceCache, loadPlaceCatalog, resolveMap, type ResolvedPlaceEntry } from './platform/places';
+import PoiPreviewHud, { type PreviewStats } from './dev/PoiPreviewHud.vue';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import ControllerConnect from './ui/ControllerConnect.vue';
@@ -353,19 +354,74 @@ function useAircraft(id: string, keepPlace = false) {
     session.setAircraft(model);
   }
 }
+/** Dev 3D POI Preview mode (?preview=<slug>): opens straight into the 3D scene with dev HUD. */
+const previewSlug = ref(new URLSearchParams(location.search).get('preview')?.trim() || '');
+const previewStats = reactive<PreviewStats>({
+  slug: previewSlug.value,
+  name: previewSlug.value,
+  manifestMs: 0,
+  terrainMs: 0,
+  totalMs: 0,
+  runways: 0,
+  buildings: 0,
+  trees: 0,
+  imageryRings: 0,
+  worldReachKm: 0,
+  loading: !!previewSlug.value,
+});
 /** Built places discovered from bundled (and later remote) places/index.json. */
 const placeCatalog = ref<ResolvedPlaceEntry[]>([]);
 let catalogReady: Promise<ResolvedPlaceEntry[]> | undefined;
 /** Puts the session and the scenery on this map (the default one if unknown), on its terrain. */
 async function useMap(id: string | undefined) {
+  const t0 = performance.now();
+  if (previewSlug.value) {
+    previewStats.loading = true;
+    previewStats.error = undefined;
+  }
   const catalog = await (catalogReady ?? Promise.resolve(placeCatalog.value));
   const resolved = await resolveMap(id, catalog);
+  const tManifest = performance.now();
   const map = await loadTerrain(resolved);
-  const want = profile.value.flight.map ?? findMap(undefined).id;
+  const tDone = performance.now();
+  const want = previewSlug.value || (profile.value.flight.map ?? findMap(undefined).id);
   if (map.id !== want && map.id !== findMap(want).id) return; // another was chosen meanwhile
   renderer?.setMap(map);
   if (session.map !== map) session.setMap(map);
+  if (previewSlug.value) {
+    const entry = catalog.find((p) => p.slug === map.id);
+    previewStats.slug = map.id;
+    previewStats.name = entry?.name ?? map.id;
+    previewStats.version = entry?.version;
+    previewStats.origin = entry?.origin;
+    previewStats.shippable = entry?.shippable;
+    previewStats.manifestMs = Math.round(tManifest - t0);
+    previewStats.terrainMs = Math.round(tDone - tManifest);
+    previewStats.totalMs = Math.round(tDone - t0);
+    previewStats.runways = map.structures.filter((s) => s.kind === 'runway').length;
+    previewStats.buildings = map.structures.filter((s) => s.kind !== 'runway' && s.kind !== 'taxiway' && s.kind !== 'apron').length;
+    previewStats.trees = map.trees.length;
+    previewStats.imageryRings = map.imagery?.length ?? 0;
+    previewStats.worldReachKm = Math.round(((map.worldReach ?? 0) / 1000) * 10) / 10;
+    previewStats.loading = false;
+  }
   void solidTrees();
+}
+async function reloadPreview() {
+  if (!previewSlug.value) return;
+  clearPlaceCache(previewSlug.value);
+  catalogReady = loadPlaceCatalog().then((list) => {
+    placeCatalog.value = list;
+    return list;
+  });
+  await useMap(previewSlug.value);
+}
+function exitPreview() {
+  previewSlug.value = '';
+  const url = new URL(location.href);
+  url.searchParams.delete('preview');
+  history.replaceState(null, '', url.toString());
+  flying.value = false;
 }
 /**
  * Makes every tree solid, the tree file's too once it has loaded, whatever the scenery
@@ -376,7 +432,9 @@ async function solidTrees() {
   const map = session.map;
   const fromFile = map.treeFile ? await loadTreeFile(map.treeFile).catch(() => []) : [];
   if (session.map !== map) return; // changed meanwhile
-  session.setTrees([...map.trees, ...fromFile]);
+  const allTrees = [...map.trees, ...fromFile];
+  session.setTrees(allTrees);
+  if (previewSlug.value) previewStats.trees = allTrees.length;
 }
 /**
  * The assist level takes effect as soon as it is picked, also mid-flight, and over the flight
@@ -715,16 +773,20 @@ onMounted(async () => {
   // First visit: graphics to suit the device, until measured (see checkFrameRate).
   const g = profile.value.graphics;
   firstVisit.value = !profile.value.updatedAt;
-  welcomeUp.value = profile.value.showWelcome;
+  welcomeUp.value = previewSlug.value ? false : profile.value.showWelcome;
+  if (previewSlug.value) {
+    flying.value = true;
+    profile.value.flight = { ...profile.value.flight, map: previewSlug.value };
+  }
   if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true);
   loaded.value = true;
   zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value, zoomBy, zoomDone);
   startRendering();
-  catalogReady = loadBundledPlaceIndex().then((list) => {
+  catalogReady = loadPlaceCatalog().then((list) => {
     placeCatalog.value = list;
     return list;
   });
-  void useMap(profile.value.flight.map);
+  void useMap(previewSlug.value || profile.value.flight.map);
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
   void syncAchievements(profile.value.progress, localGameAccount).then(({ progress, pushed, pulled }) => {
     if (pushed.length || pulled.length) {
@@ -776,6 +838,14 @@ onErrorCaptured((_err, instance) => {
     :places="placeCatalog"
     :closable="hasFlown" :first-visit="firstVisit || leftFlight" :switch-bound="!!mapping?.flightMode"
     :switch-level="status.assistBySwitch ? status.assist : undefined" @fly="fly" @resume="resumeWith" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
+  />
+
+  <PoiPreviewHud
+    v-if="previewSlug"
+    :stats="previewStats"
+    v-model:view="view"
+    @reload="reloadPreview"
+    @exit="exitPreview"
   />
 
   <InGameMenu
