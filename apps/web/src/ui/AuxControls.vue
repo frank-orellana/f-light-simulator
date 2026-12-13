@@ -15,6 +15,7 @@ import { auxValue } from './auxValue';
 import { inputLabel } from './inputLabel';
 import { raw } from './live';
 import { steppable, useAuxAssign } from './useAuxAssign';
+import { useMovedInputs } from './movedInputs';
 import ControlHelp from './ControlHelp.vue';
 import type { ControllerType } from '@f-light/core/profile';
 
@@ -25,6 +26,9 @@ const emit = defineEmits<{ bind: [name: AuxName, binding: Binding | undefined] }
 // Its own stepping state, so a button that steps a switch shows it stepping here too.
 const steps: SwitchSteps = {};
 const values = computed(() => readControls(raw.value, props.mapping, steps).aux ?? {});
+
+/** Controls whose input is being pressed or moved: their row lights up for a moment. */
+const moved = useMovedInputs(() => props.mapping).controls;
 
 const shown = (name: AuxName) => auxValue(name, values.value[name]);
 
@@ -145,7 +149,7 @@ function invert(name: AuxName) {
   <template v-for="g in GROUPS" :key="g.key">
     <h2 class="grp">{{ t.setupScreen.groups[g.key] }}</h2>
     <p v-if="g.key === 'all'" class="muted full">{{ t.auxNote }}</p>
-    <div v-for="name in g.names" :key="name" class="row">
+    <div v-for="name in g.names" :key="name" class="row" :class="{ hot: moved.has(name) }">
       <div class="what"><div>
         <b>{{ t.auxControls[name] }}</b>
         <span v-if="mapping[name]" class="value">{{ shown(name) }}</span>
