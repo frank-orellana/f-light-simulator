@@ -12,7 +12,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
-import { gateAxes, gateMiddle, type Gate } from '@f-light/core/gates';
+import { FLOATING, gateAxes, gateBeam, gateMiddle, POLE_THICKNESS, type Gate } from '@f-light/core/gates';
 import type { Vec3 } from '@f-light/core/math';
 import type { GuideMode, RaceTrack } from '@f-light/core/race/track';
 import type { SceneryDetail } from '@f-light/core/settings';
@@ -139,11 +139,11 @@ export function createRaceVisuals(
     node.computeWorldMatrix(true); // its parts freeze relative to it
     const w = g.width, h = g.height;
     const size = Math.max(w, h);
-    const beam = Math.min(0.3, Math.max(0.06, 0.06 * size));
+    const beam = gateBeam(g); // the solids' size too (core gateSolids)
     const r = Math.min(0.06, Math.max(0.018, 0.012 * size));
     const level = Math.abs(g.pitch ?? 0) < 0.1 && Math.abs(g.roll ?? 0) < 0.1;
     const lift = g.position[1] - groundAt(g.position[0], g.position[2]);
-    const floating = lift > 0.2;
+    const floating = lift > FLOATING;
     const bodyParts: Mesh[] = [];
     const neonParts: Mesh[] = [];
     const face = beam / 2 + 0.012; // just in front of the body, both sides
@@ -167,7 +167,7 @@ export function createRaceVisuals(
       }
       case 'pole': {
         const side = g.side === 'left' ? -1 : 1;
-        const pole = MeshBuilder.CreateCylinder('racePole', { height: h, diameter: 0.16, tessellation: 12 }, scene);
+        const pole = MeshBuilder.CreateCylinder('racePole', { height: h, diameter: POLE_THICKNESS, tessellation: 12 }, scene);
         pole.position.y = h / 2;
         bodyParts.push(pole);
         neonParts.push(tube([new Vector3(side * 0.1, 0.05, 0), new Vector3(side * 0.1, h, 0)], r));

@@ -11,6 +11,7 @@ import { findMap } from '@f-light/core/maps';
 import { CRASH_RESET, FlightSession } from '@f-light/core/session';
 import { AIRPLANE_RESPAWN_SPEED, RaceRunner, type RaceSnapshot } from '@f-light/core/race/runner';
 import { findTrack } from '@f-light/core/race/tracks';
+import { gateSolids } from '@f-light/core/gates';
 import { stallWarning } from '@f-light/core/flightModel';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } from '@f-light/core/profile';
@@ -264,8 +265,19 @@ const raceName = computed(() => {
 });
 const groundAt = (x: number, z: number) => session.sim.world.heightAt(x, z);
 
+/**
+ * The race's gates are solid when its track says so, except on Easy (soft gates: an open
+ * question in RACING.md). Again whenever the flight mode changes.
+ */
+function raceSolids() {
+  const track = raceRunner?.track;
+  const solid = !!track?.solidGates && flownLevel.value !== 'easy';
+  session.setSolids(solid ? track!.gates.flatMap((g) => gateSolids(g, groundAt(g.position[0], g.position[2]))) : []);
+}
+
 function stopRace() {
   raceRunner = null;
+  session.setSolids([]);
   raceSnapshot.value = null;
   session.respawn = undefined;
   session.crashDelay = CRASH_RESET;
@@ -309,6 +321,7 @@ function startRace(choice: FlightChoice): boolean {
     return runner.respawnPose(RACER, groundAt, airplane ? AIRPLANE_RESPAWN_SPEED : undefined);
   };
   renderer?.setRace(track);
+  raceSolids();
   runner.start(session.sim.time);
   toGrid(runner);
   return true;
@@ -567,6 +580,7 @@ async function solidTrees() {
  */
 /** The flight mode flown: the one a switch picked, else the one chosen in a menu. */
 const flownLevel = computed(() => (status.assistBySwitch ? status.assist : profile.value.flight.assist) ?? DEFAULT_ASSIST);
+watch(flownLevel, () => { if (raceRunner) raceSolids(); });
 /** A flight mode picked in flight (in-game menu or key): shown in a toast. */
 function pickLevel(assist: AssistLevel) {
   pickAssist({ ...profile.value.flight, assist });
