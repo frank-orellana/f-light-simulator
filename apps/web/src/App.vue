@@ -96,18 +96,18 @@ const shownView = (): View => (session.aircraft.state.crashed && (view.value ===
 watch(view, (v) => { session.standing = v === 'ground'; }, { immediate: true });
 const profile = ref<Profile>(defaultProfile());
 const settingsOpen = ref(false); // pauses the simulation while open
-const menuOpen = ref(false); // the Paused panel, in flight; pauses the simulation too
 const settingsTab = ref<SettingsTab>('general');
 const editingLayout = ref(false); // dragging OSD elements around; also paused
 const calibrating = ref(false);
 const laterFor = reactive(new Set<string>()); // controllers whose calibration prompt was put off
 const loaded = ref(false);
-const flying = ref(false); // false while the start screen is up
+/**
+ * false while the start menu (the selection screens) is up. Menu (Esc) opens it over a run,
+ * which pauses there; Back to <run> or Resume closes it again.
+ */
+const flying = ref(false);
 const hasFlown = ref(false); // the start screen can then be closed to resume that flight
-watch(flying, (on) => { if (!on) menuOpen.value = leaving.value = false; });
 const firstVisit = ref(false); // never played: the start menu opens on the modes
-const leftFlight = ref(false); // Leave flight: the start menu opens on the modes too
-const leaving = ref(false); // the in-game menu asks to confirm leaving the flight
 const graphicsFailed = ref(false);
 /** The welcome message, before the start menu: at each start till the player turns it off. */
 const welcomeUp = ref(false);
@@ -439,7 +439,6 @@ async function flyTestTrack(): Promise<boolean> {
   setTestTrack(test);
   setTelemetryEnabled(false);
   welcomeUp.value = false;
-  menuOpen.value = false;
   await fly({ ...flight, mode: 'race', track: test.id, map: test.map, aircraft });
   return true;
 }
@@ -464,9 +463,10 @@ function startNextLesson(tutorialId: string) {
   });
 }
 
+/** Reset (R, the quick button or a controller's reset): restarts the run, a lesson or race too. */
 const reset = () => {
   if (raceRunner) restartRace();
-  else if (trainingRunner && !trainingComplete.value) trainingRunner.restartStep();
+  else if (trainingRunner) replayLesson();
   else session.reset();
 };
 /** Reload bypassing the cache: Firefox honours the non-standard flag, others ignore it. */
@@ -710,14 +710,6 @@ function pickLevel(assist: AssistLevel) {
   pickAssist({ ...profile.value.flight, assist });
   showHint(t.inGame.modeToast(t.assists[assist].name));
 }
-/** Leave flight (Exit lesson): to the start menu's modes (the lesson list), the flight gone. */
-function leaveFlight() {
-  leftFlight.value = !trainingSnapshot.value && !raceSnapshot.value;
-  stopTraining();
-  stopRace();
-  hasFlown.value = false;
-  flying.value = false;
-}
 function pickAssist({ assist }: FlightChoice) {
   if (!isAssistLevel(assist)) return;
   profile.value.flight = { ...profile.value.flight, assist };
@@ -739,7 +731,6 @@ async function fly(choice: FlightChoice) {
   }
   flying.value = true;
   hasFlown.value = true;
-  leftFlight.value = false;
   track({
     type: 'session_start', aircraft: choice.aircraft, mode: choice.mode,
     assist: session.assist,
@@ -747,11 +738,17 @@ async function fly(choice: FlightChoice) {
   });
 }
 
-/** From the selection screens: another aircraft of the same type takes over the paused flight. */
+/**
+ * Resume, from the selection screens over a paused run: a changed assist level applies at once
+ * (lessons set their own), and another aircraft of the same type takes over where the flight is.
+ */
 function resumeWith(choice: FlightChoice) {
-  profile.value.flight = { ...profile.value.flight, aircraft: choice.aircraft };
-  save();
-  useAircraft(choice.aircraft, true);
+  if (choice.mode !== 'training') pickAssist(choice);
+  if (choice.aircraft !== profile.value.flight.aircraft) {
+    profile.value.flight = { ...profile.value.flight, aircraft: choice.aircraft };
+    save();
+    useAircraft(choice.aircraft, true);
+  }
   flying.value = true;
 }
 
@@ -843,15 +840,15 @@ function onKey(code: string) {
     if (code === 'Escape' && hasFlown.value) flying.value = true;
     return;
   }
+  // Menu: the selection screens, over the paused run.
   if (code === 'Escape') {
-    if (leaving.value) leaving.value = false;
-    else menuOpen.value = !menuOpen.value;
+    flying.value = false;
+    return;
   }
-  if (leaving.value) return;
   if (code === keys.flightMode && !trainingSnapshot.value) {
     pickLevel(ASSIST_LEVELS[(ASSIST_LEVELS.indexOf(flownLevel.value) + 1) % ASSIST_LEVELS.length]);
   }
-  if (code === keys.reset && !menuOpen.value) reset();
+  if (code === keys.reset) reset();
   if (code === keys.view) view.value = nextView(view.value);
   if (code === keys.fastForward) nextSpeed();
 }
@@ -867,7 +864,7 @@ function frame(elapsed: number) {
   Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
   if (controls.aux?.flaps !== undefined && !flownFlaps.value) controls.aux = { ...controls.aux, flaps: undefined };
   // Paused while a menu or completion overlay covers the screen.
-  const running = flying.value && !menuOpen.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
+  const running = flying.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
     && !raceDone.value;
   // Reset and view buttons or switches: once per move to on, never while a menu is open
   // (assigning them).
@@ -1148,7 +1145,7 @@ onErrorCaptured((_err, instance) => {
   />
   <StartMenu v-if="startMenuUp && !welcomeUp" :initial="profile.flight" :progress="profile.progress"
     :places="placeCatalog"
-    :closable="hasFlown" :first-visit="firstVisit || leftFlight" :switch-bound="!!mapping?.flightMode"
+    :closable="hasFlown" :first-visit="firstVisit" :switch-bound="!!mapping?.flightMode"
     :switch-level="status.assistBySwitch ? status.assist : undefined" @fly="fly" @resume="resumeWith" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
   />
 
@@ -1175,11 +1172,9 @@ onErrorCaptured((_err, instance) => {
   />
 
   <InGameMenu
-    v-if="flying && !previewSlug" v-model:open="menuOpen" v-model:view="view" v-model:speed="speed" v-model:leaving="leaving"
-    :speeds="SPEEDS" :fpv="flownFpv" :levels="ASSIST_LEVELS" :level="flownLevel" :switch-bound="!!mapping?.flightMode"
-    :training="!!trainingSnapshot" :race="!!raceSnapshot" :can-setup="!!flown" :hidden-panel="settingsOpen || !!setupFor"
-    @reset="reset" @restart-lesson="replayLesson" @setup="setupFor = flown!" @settings="settingsOpen = true"
-    @change-flight="flying = false" @level="pickLevel" @leave="leaveFlight"
+    v-if="flying && !previewSlug" v-model:view="view" v-model:speed="speed"
+    :speeds="SPEEDS" :fpv="flownFpv" :training="!!trainingSnapshot" :race="!!raceSnapshot"
+    @menu="flying = false" @reset="reset"
   />
 
   <Osd
