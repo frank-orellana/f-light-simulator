@@ -405,7 +405,8 @@ In the code:
    screens, Export, Import and Start again). Not yet: the banner for a guessed setup (needs 7)
    and the pedals prompt (needs 9).
 7. No built-in profiles, type templates or community defaults; `PRODUCTS` only names models.
-8. A guessed setup is not looked up by browser and OS.
+8. A guessed setup is not looked up by browser and OS. Setups record them (`ControllerProfile.madeOn`,
+   also in exported files), ready for that lookup.
 9. No rigs: a setup belongs to one controller model only.
 10. Suggestions: the usual choice per type for every function with one, in the locales; not yet
     from what the controller has.

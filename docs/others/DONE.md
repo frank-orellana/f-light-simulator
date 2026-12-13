@@ -31,6 +31,10 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       and a drone on its side sank into the ground. Fixed in core: a point leaves by the face
       it came in by, never into another solid; hard points ten times stiffer; a centre point
       on quads (FLIGHT_MODEL.md, Contacts).
+- [x] Controller setups record where they were made (2026-12-13): each save keeps `madeOn`, the
+      coarse browser and OS ("Edge 143 Windows") and the controller as the browser reported it
+      (id, mapping, axis and button counts), and exports carry it. The browser does not say USB
+      or Bluetooth, but what it reports differs between them (CONTROLLERS.md, Gaps 8).
 
 ## Trees and vegetation
 - [x] Tree draw-call readout: `?debug=1` shows draw calls, instances and triangles per pass

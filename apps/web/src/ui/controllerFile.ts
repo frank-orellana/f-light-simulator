@@ -1,4 +1,15 @@
-import { CONTROLLER_FILE_END, controllerToFile, type ControllerProfile } from '@f-light/core/profile';
+import { CONTROLLER_FILE_END, controllerToFile, type ControllerProfile, type MadeOn } from '@f-light/core/profile';
+import { browserSummary } from '../platform/telemetry';
+
+/** Where a setup is being made: coarse browser and OS, and the controller at index as the
+ *  browser reports it (left out if it is not connected). */
+export function madeOnHere(index: number): MadeOn {
+  const pad = navigator.getGamepads?.()[index];
+  return {
+    system: browserSummary(),
+    ...(pad ? { pad: { id: pad.id, mapping: pad.mapping, axes: pad.axes.length, buttons: pad.buttons.length } } : {}),
+  };
+}
 
 /** Saves a controller as a file named after it, through the browser's download.
  *  key: the controller model it was made with. */
