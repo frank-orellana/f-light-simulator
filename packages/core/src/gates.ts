@@ -31,11 +31,21 @@ export interface Gate {
   side?: GateSide;
   /** Pole and bar only: how far from the pole or bar a pass still counts, m. */
   reach?: number;
+  /**
+   * Pole and bar only: how much farther than the drawn gate a pass counts. A pole counts up
+   * to this many times its height (default POLE_EXTEND); a bar counts this many times its
+   * length past each end (default BAR_EXTEND). 0: only beside the drawn pole or bar.
+   */
+  extend?: number;
 }
 
 /** How far beside a pole or over a bar a pass counts, when the gate does not say. */
 export const POLE_REACH = 30;
 export const BAR_REACH = 20;
+/** A 3 m pole counts a pass on its side up to 9 m up, as if it were 9 m tall. */
+export const POLE_EXTEND = 3;
+/** A 3 m bar counts a pass over it 6 m past each end, as if it were 15 m long. */
+export const BAR_EXTEND = 2;
 /**
  * A crossing of the gate's plane outside its region counts as a miss within this many times
  * half the region's larger side from its middle (training's forgiving gates: 5 radii).
@@ -84,11 +94,15 @@ export function gateRegion(gate: Gate): [number, number, number, number] {
     case 'ring': return [-half, half, 0, gate.width];
     case 'pole': {
       const reach = gate.reach ?? POLE_REACH;
-      return gate.side === 'left' ? [-reach, 0, 0, gate.height] : [0, reach, 0, gate.height];
+      const top = gate.height * Math.max(1, gate.extend ?? POLE_EXTEND);
+      return gate.side === 'left' ? [-reach, 0, 0, top] : [0, reach, 0, top];
     }
-    case 'bar': return gate.side === 'below'
-      ? [-half, half, 0, gate.height]
-      : [-half, half, gate.height, gate.height + (gate.reach ?? BAR_REACH)];
+    case 'bar': {
+      const long = half + gate.width * Math.max(0, gate.extend ?? BAR_EXTEND);
+      return gate.side === 'below'
+        ? [-long, long, 0, gate.height]
+        : [-long, long, gate.height, gate.height + (gate.reach ?? BAR_REACH)];
+    }
     default: return [-half, half, 0, gate.height];
   }
 }

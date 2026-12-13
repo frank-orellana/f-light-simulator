@@ -53,21 +53,25 @@ test('a ring passes inside its circle, not in the corners of its square', () => 
   assert.equal(gateCrossing(...along(0.9, 1.9), ring), null);
 });
 
-test('a pole passes on its side only, within reach and below its top', () => {
+test('a pole passes on its side only, within reach and up to three times its height', () => {
   const left: Gate = { kind: 'pole', position: [0, 0, 0], heading: 0, width: 0, height: 5, side: 'left', reach: 10 };
   assert.equal(gateCrossing(...along(-3, 1), left)?.result, 'passed');
   assert.equal(gateCrossing(...along(3, 1), left), null);
   assert.equal(gateCrossing(...along(-12, 1), left), null);
-  assert.equal(gateCrossing(...along(-3, 6), left), null);
+  assert.equal(gateCrossing(...along(-3, 14), left)?.result, 'passed');
+  assert.equal(gateCrossing(...along(-3, 16), left), null);
+  assert.equal(gateCrossing(...along(-3, 6), { ...left, extend: 0 }), null); // only beside the drawn pole
   const right: Gate = { ...left, side: 'right' };
   assert.equal(gateCrossing(...along(3, 1), right)?.result, 'passed');
 });
 
-test('a bar passes over it (or under it, a limbo), within its length', () => {
+test('a bar passes over it (or under it, a limbo), up to twice its length past each end', () => {
   const over: Gate = { kind: 'bar', position: [0, 0, 0], heading: 0, width: 4, height: 1, reach: 5 };
   assert.equal(gateCrossing(...along(0, 2), over)?.result, 'passed');
   assert.equal(gateCrossing(...along(0, 0.5), over), null);
-  assert.equal(gateCrossing(...along(3, 2), over), null);
+  assert.equal(gateCrossing(...along(9.5, 2), over)?.result, 'passed'); // 4 m bar counts as 20 m
+  assert.equal(gateCrossing(...along(10.5, 2), over), null);
+  assert.equal(gateCrossing(...along(3, 2), { ...over, extend: 0 }), null);
   assert.equal(gateCrossing(...along(0, 7), over), null);
   const under: Gate = { ...over, side: 'below' };
   assert.equal(gateCrossing(...along(0, 0.5), under)?.result, 'passed');

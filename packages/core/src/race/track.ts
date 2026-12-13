@@ -141,7 +141,7 @@ export function parseTrack(json: unknown): RaceTrack {
     if (!oneOf(g.kind, KINDS)) fail(`${g.id}.kind`);
     if (!isVec3(g.position)) fail(`${g.id}.position`);
     if (!isNumber(g.heading)) fail(`${g.id}.heading`);
-    for (const k of ['pitch', 'roll', 'reach'] as const) if (g[k] !== undefined && !isNumber(g[k])) fail(`${g.id}.${k}`);
+    for (const k of ['pitch', 'roll', 'reach', 'extend'] as const) if (g[k] !== undefined && !isNumber(g[k])) fail(`${g.id}.${k}`);
     if (!isNumber(g.width) || g.width < 0) fail(`${g.id}.width`);
     if (!isNumber(g.height) || g.height <= 0) fail(`${g.id}.height`);
     if (g.side !== undefined && !oneOf(g.side, SIDES)) fail(`${g.id}.side`);
