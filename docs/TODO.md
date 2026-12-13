@@ -229,10 +229,11 @@ The plan is TREES.md; steps in its order.
       may list several, set by its map designer; each pilot then gets one at random (the
       runner assigns by index now, `race/runner.ts`). No collisions between pilots: manage
       the visibility of other pilots instead (RACING.md, "Multiplayer").
-- [ ] Tips for first-time racers (race menu, loading screen or the results): tilt the drone
+- [x] Tips for first-time racers (race menu, loading screen or the results): tilt the drone
       camera up in the settings to fly faster (lower it to fly slower), acro is faster than
       angle or horizon, look at the next gate and not the aircraft, take wide turns into
       poles. Show one at a time; no string in code (all locales).
+      Done: on the race results, one per race (`race.tips` in the locales, `ui/raceTips.ts`).
 - [ ] Mission mode: rescues, deliveries, pursuit, air shows (via `Simulation.on` events).
 - [ ] Radio screen follow-ups: analog video look (noise, breakup with distance), an
       EdgeTX-style telemetry screen for planes, a tilted 3D radio held in front of the Ground

@@ -22,6 +22,8 @@ import type { AssistLevel } from './assist.ts';
 import { Stabiliser } from './stabiliser.ts';
 
 const G = 9.81;
+/** How hard the automatic brakes hold at idle, a share of full brake. */
+const AUTO_BRAKE = 0.7;
 
 /** A moving part of a surface: the fraction of the chord that moves, and its throw. */
 export interface ControlSurface {
@@ -197,6 +199,11 @@ export class ComponentAirplane implements FlightModel {
   assist: AssistLevel = 'acro';
   /** The radio's dual rates and expo on the sticks (the player's, from the aircraft's setup). */
   stickRates: StickRates = FULL_THROWS;
+  /**
+   * Brakes by themselves on the wheels at idle throttle, so landings and taxiing stop inside
+   * short strips (the player's, from the aircraft's setup). Unset: in easy and trainer only.
+   */
+  autoBrake?: boolean;
   private readonly shaped: Controls = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
   private readonly stabiliser: Stabiliser;
 
@@ -349,10 +356,12 @@ export class ComponentAirplane implements FlightModel {
 
     const groundSpeed = Math.hypot(s.velocity[0], s.velocity[2]);
     const steer = c.yaw * Math.atan(this.wheelbase / Math.max(4, groundSpeed));
-    // Wheel braking: automatic gentle braking at idle throttle in easy/trainer so landings and
-    // taxiing stop inside short strips; in sport/acro, push forward elevator at idle to brake.
+    // Wheel braking: the brake control (aux) at any throttle, as much as it is pulled; at idle,
+    // the automatic brakes (autoBrake), or full forward elevator as an old trick for sport/acro.
     const idle = out.throttle < 0.03;
-    const brake = idle ? Math.max(this.assist === 'easy' || this.assist === 'trainer' ? 0.7 : 0, c.pitch < -0.5 ? 0.8 : 0) : 0;
+    const auto = this.autoBrake ?? (this.assist === 'easy' || this.assist === 'trainer');
+    const held = Math.min(1, Math.max(0, c.aux?.brake ?? 0));
+    const brake = Math.max(held, idle ? Math.max(auto ? AUTO_BRAKE : 0, c.pitch < -0.5 ? 0.8 : 0) : 0);
     const touch = contactForces(s, this.contacts, this.spring, steer, world, this.touch, brake);
     addScaled(worldForce, touch.force, 1);
     addScaled(moment, touch.moment, 1);

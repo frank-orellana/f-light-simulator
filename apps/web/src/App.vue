@@ -8,6 +8,7 @@ import type { KeyBindings, KeyRates } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import { AIRCRAFT, CADET, createFlightModel, findAircraft, hasFlaps, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
 import { findMap } from '@f-light/core/maps';
+import { isShown } from '@f-light/core/release';
 import { CRASH_RESET, FlightSession } from '@f-light/core/session';
 import { AIRPLANE_RESPAWN_SPEED, RaceRunner, type RaceSnapshot } from '@f-light/core/race/runner';
 import { findTrack, isTestTrack, raceAircraft, setTestTrack } from '@f-light/core/race/tracks';
@@ -550,7 +551,7 @@ function changeSetup(id: string, setup: AircraftSetup) {
  * the first flyable one.
  */
 function useAircraft(id: string, keepPlace = false) {
-  const spec = [findAircraft(id), ...AIRCRAFT].find((a) => a && isFlyable(a))!;
+  const spec = [findAircraft(id), ...AIRCRAFT].find((a) => a && isFlyable(a) && isShown('aircraft', a.id))!;
   look = withSetup(spec.flight!.look, profile.value.setups[spec.id]);
   flown.value = spec.id;
   renderer?.setAircraft(look);

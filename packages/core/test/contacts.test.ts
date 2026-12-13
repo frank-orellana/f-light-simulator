@@ -103,3 +103,45 @@ test('wheel braking slows the airplane down quickly at idle in trainer mode and 
   assert.ok(trainer.state.position[2] < coast.state.position[2] - 4, `trainer ${trainer.state.position[2]} vs coast ${coast.state.position[2]}`);
   assert.ok(manual.state.velocity[2] < 2.5, `manual brake speed ${manual.state.velocity[2]}`);
 });
+
+test('the brake control stops the airplane in any level, at any throttle, as hard as it is pulled', () => {
+  const rolling = (assist: 'acro' | 'sport', c: Partial<Controls>) => {
+    const m = new ComponentAirplane(CADET);
+    m.assist = assist;
+    m.state.velocity[2] = 8;
+    run(m, c, 3);
+    return m.state.velocity[2];
+  };
+  const coast = rolling('acro', {});
+  const full = rolling('acro', { aux: { brake: 1 } });
+  const half = rolling('sport', { aux: { brake: 0.5 } });
+  assert.ok(full < 1, `full brake speed ${full}`);
+  assert.ok(half > full + 0.5 && half < coast - 1, `half brake ${half} between full ${full} and coast ${coast}`);
+  // With power on, a held brake still slows it more than letting it roll.
+  assert.ok(rolling('acro', { throttle: 0.2, aux: { brake: 1 } }) < rolling('acro', { throttle: 0.2 }) - 1);
+});
+
+test('automatic brakes at idle: on in easy and trainer unless turned off, and in any level when turned on', () => {
+  const rolled = (assist: 'trainer' | 'acro', autoBrake?: boolean) => {
+    const m = new ComponentAirplane(CADET);
+    m.assist = assist;
+    m.autoBrake = autoBrake;
+    m.state.velocity[2] = 8;
+    run(m, {}, 3);
+    return m.state.velocity[2];
+  };
+  assert.ok(rolled('acro', true) < 2.5, 'turned on in acro');
+  assert.ok(rolled('trainer', false) > rolled('trainer') + 2, 'turned off in trainer');
+  assert.ok(rolled('acro') > rolled('acro', true) + 2, 'acro coasts by default');
+});
+
+test('after a landing the automatic brakes stop it on the runway', () => {
+  const braked = landing(0, 0.5);
+  braked.autoBrake = true;
+  const rolledOut = landing(0, 0.5);
+  run(braked, {}, 6);
+  run(rolledOut, {}, 6);
+  assert.ok(!braked.state.crashed && braked.state.onGround);
+  assert.ok(braked.state.position[2] < rolledOut.state.position[2] - 5,
+    `braked ${braked.state.position[2]} vs rolled out ${rolledOut.state.position[2]}`);
+});

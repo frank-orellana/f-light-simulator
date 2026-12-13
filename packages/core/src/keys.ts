@@ -6,20 +6,20 @@ import { DIGITAL_START } from './input.ts';
 export const KEY_ACTIONS = [
   'throttleUp', 'throttleDown', 'yawLeft', 'yawRight',
   'noseDown', 'noseUp', 'rollLeft', 'rollRight',
-  'flapsDown', 'flapsUp', 'reset', 'view', 'fastForward', 'flightMode',
+  'flapsDown', 'flapsUp', 'reset', 'view', 'fastForward', 'flightMode', 'brake',
 ] as const;
 export type KeyAction = typeof KEY_ACTIONS[number];
 export type KeyBindings = Record<KeyAction, string>;
 
 /**
  * Arrows = elevator and aileron, W/S = throttle, A/D = rudder (Mode 2 sides), F/G = flaps,
- * T = fast forward (time), M = next flight mode (assist level).
+ * T = fast forward (time), M = next flight mode (assist level), B = wheel brakes (held).
  */
 export const defaultKeys = (): KeyBindings => ({
   throttleUp: 'KeyW', throttleDown: 'KeyS', yawLeft: 'KeyA', yawRight: 'KeyD',
   noseDown: 'ArrowUp', noseUp: 'ArrowDown', rollLeft: 'ArrowLeft', rollRight: 'ArrowRight',
   flapsDown: 'KeyF', flapsUp: 'KeyG', reset: 'KeyR', view: 'KeyV', fastForward: 'KeyT',
-  flightMode: 'KeyM',
+  flightMode: 'KeyM', brake: 'KeyB',
 });
 
 /** Keeps each stored key that is a non-empty string; anything else gets its default. */

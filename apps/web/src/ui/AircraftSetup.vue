@@ -24,6 +24,17 @@ watch(() => [look.value, props.setup], () => {
 }, { immediate: true });
 const saveTilt = () => tilt.value !== undefined && emit('change', { ...props.setup, cameraTilt: tilt.value });
 
+// An airplane's automatic wheel brakes at idle: unset, the assist level decides (easy, trainer).
+const isAirplane = computed(() => props.aircraft.flight?.model === 'airplane');
+type AutoBrake = 'assist' | 'on' | 'off';
+const AUTO_BRAKES: AutoBrake[] = ['assist', 'on', 'off'];
+const autoBrake = computed<AutoBrake>(() => (props.setup.autoBrake === undefined ? 'assist' : props.setup.autoBrake ? 'on' : 'off'));
+function setAutoBrake(e: Event) {
+  const { autoBrake: _, ...rest } = props.setup;
+  const v = (e.target as HTMLSelectElement).value as AutoBrake;
+  emit('change', v === 'assist' ? rest : { ...rest, autoBrake: v === 'on' });
+}
+
 // Rates: a quad's flight controller's (°/s), or an airplane's radio (shares of the throw).
 const rates = computed(() => props.aircraft.flight && ratesOf(props.aircraft.flight, props.setup));
 type Axis = typeof AXES[number];
@@ -176,6 +187,17 @@ const curves = computed(() => {
         </svg>
         <p v-if="converted" class="explain converted" role="status">{{ t.ratesConverted(t.ratesTypes[converted.from], converted.full, converted.within) }}</p>
         <p class="explain">{{ rates.model === 'quad' ? t.quadRatesNote : t.planeRatesNote }}</p>
+      </template>
+
+      <template v-if="isAirplane">
+        <h2>{{ t.setupBrakes }}</h2>
+        <label class="type">
+          <span>{{ t.autoBrake }}</span>
+          <select :value="autoBrake" @change="setAutoBrake">
+            <option v-for="v in AUTO_BRAKES" :key="v" :value="v">{{ t.autoBrakes[v] }}</option>
+          </select>
+        </label>
+        <p class="explain">{{ t.autoBrakeNote }}</p>
       </template>
 
       <button class="defaults" :disabled="!Object.keys(setup).length" @click="unchanged = {}; converted = null; emit('change', {})">
