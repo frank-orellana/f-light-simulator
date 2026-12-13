@@ -8,6 +8,7 @@ import {
   type SurfaceKind, type WaterGrid,
 } from './map.ts';
 import type { Vec3 } from './math.ts';
+import { WorldGround } from './worldTiles.ts';
 
 export const PLACE_SCHEMA = 1;
 export const INDEX_SCHEMA = 1;
@@ -93,18 +94,27 @@ export interface PlaceData { buildings?: readonly BuildingRow[]; water?: WaterGr
 
 const DEG = Math.PI / 180;
 
-/** What wheels roll on, from the FAA's surface code. */
+/** What wheels roll on, from FAA or OurAirports surface codes. */
 function surfaceOf(code: string | null): SurfaceKind {
   const c = (code ?? '').toUpperCase();
-  if (c.startsWith('CONC')) return 'concrete';
-  if (c.startsWith('TURF') || c.startsWith('GRASS') || c.startsWith('DIRT') || c.startsWith('GRVL')) return 'grass';
+  if (c.startsWith('CON')) return 'concrete';
+  if (c.startsWith('TURF') || c.startsWith('GRAS') || c.startsWith('GRS') || c.startsWith('DIRT') || c.startsWith('GRVL')) return 'grass';
   return 'asphalt';
 }
 
-/** Each runway with both ends located: a box from end to end, as wide as the FAA says. */
-function runwayStructures(place: PlaceManifest): Structure[] {
-  const origin = { lat: place.origin.lat, lon: place.origin.lon, elevation: place.origin.elevation_m };
-  return (place.airport?.runways ?? []).flatMap((r): Structure[] => {
+interface RunwayLike {
+  id: string;
+  width_m: number | null;
+  surface: string | null;
+  ends: { id: string; lat: number | null; lon: number | null; displacedThreshold_m: number | null }[];
+}
+
+/** Each runway with both ends located: a box from end to end, with procedural overlay metadata. */
+function runwayStructuresFrom(
+  origin: { lat: number; lon: number; elevation: number },
+  runways: readonly RunwayLike[],
+): Structure[] {
+  return runways.flatMap((r): Structure[] => {
     const [a, b] = r.id.split('/').map((id) => r.ends.find((e) => e.id === id));
     if (a?.lat == null || a.lon == null || b?.lat == null || b.lon == null) return [];
     const [ax, az] = geoToLocal(origin, a.lat, a.lon), [bx, bz] = geoToLocal(origin, b.lat, b.lon);
@@ -121,6 +131,11 @@ function runwayStructures(place: PlaceManifest): Structure[] {
       },
     }];
   });
+}
+
+function runwayStructures(place: PlaceManifest): Structure[] {
+  const origin = { lat: place.origin.lat, lon: place.origin.lon, elevation: place.origin.elevation_m };
+  return runwayStructuresFrom(origin, place.airport?.runways ?? []);
 }
 
 /** The credits of the sources with these ids, as they ask to be credited. */
@@ -165,6 +180,72 @@ export const placeDataFiles = (place: PlaceManifest) => ({
   buildings: place.features?.buildings?.file,
   water: place.features?.water?.file,
 });
+
+export interface BasicAirportRunwayEnd {
+  id: string;
+  lat: number | null;
+  lon: number | null;
+  displacedThreshold_m: number | null;
+}
+
+export interface BasicAirportRunway {
+  id: string;
+  length_m: number | null;
+  width_m: number | null;
+  surface: string | null;
+  ends: BasicAirportRunwayEnd[];
+}
+
+/** Minimal metadata for flying any worldwide airport without a pre-baked place.json package. */
+export interface BasicAirportSpec {
+  code: string;
+  slug: string;
+  name: string;
+  city?: string;
+  country?: string;
+  lat: number;
+  lon: number;
+  elevation_m: number;
+  runways: BasicAirportRunway[];
+}
+
+/**
+ * Builds an immediately flyable fallback FieldMap for any airport (OurAirports / FAA NASR)
+ * with procedural runways and world-tile streaming hooks, when no built place.json exists.
+ */
+export function fieldMapFromAirport(airport: BasicAirportSpec): FieldMap {
+  const origin = { lat: airport.lat, lon: airport.lon, elevation: airport.elevation_m };
+  const built = runwayStructuresFrom(origin, airport.runways);
+  const structures: Structure[] = built.length
+    ? built
+    : [{
+      kind: 'runway', x: 0, z: 0, width: 23, length: 900, heading: 0, top: 0.05, surface: 'asphalt',
+      runway: { id: '36/18', ends: [{ id: '36', displacedThreshold_m: 0 }, { id: '18', displacedThreshold_m: 0 }] },
+    }];
+  const longest = [...structures].sort((a, b) => b.length - a.length)[0];
+  const heading = longest.heading ?? 0;
+  const sin = Math.sin(heading), cos = Math.cos(heading);
+  const startAlong = -Math.max(0, longest.length / 2 - Math.min(120, longest.length * 0.2));
+  const start: Vec3 = [longest.x + startAlong * sin, 0, longest.z + startAlong * cos];
+  const pilot: Vec3 = [
+    longest.x + (startAlong - 15) * sin - 30 * cos,
+    1.7,
+    longest.z + (startAlong - 15) * cos + 30 * sin,
+  ];
+  return {
+    id: airport.slug,
+    origin,
+    perimeter: PERIMETER,
+    worldReach: 10000,
+    start,
+    startHeading: heading,
+    pilot,
+    hills: { from: 4000, ramp: 2000, height: 0 },
+    trees: [],
+    structures,
+    world: new WorldGround(origin),
+  };
+}
 
 /** Default client cache budget for downloaded online places (300 MB). */
 export const PLACE_CACHE_BUDGET_BYTES = 300 * 1024 * 1024;

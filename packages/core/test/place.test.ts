@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MARSHFIELD, RUNWAY_HEADING, RUNWAY_LENGTH } from '../src/marshfield.ts';
 import {
-  fieldMapFromManifest, filterPlaces, mergePlaceCatalog, placeDataFiles, selectCacheEvictions,
-  type PlaceIndexEntry, type PlaceManifest,
+  fieldMapFromAirport, fieldMapFromManifest, filterPlaces, mergePlaceCatalog, placeDataFiles,
+  selectCacheEvictions, type PlaceIndexEntry, type PlaceManifest,
 } from '../src/place.ts';
 
 // Marshfield as geodata builds it (pnpm build-place KGHG): the same place as marshfield.ts.
@@ -110,4 +110,40 @@ test('filterPlaces ranks exact ICAO/FAA code matches above name and description 
   assert.deepEqual(filterPlaces(items, 'norwood').map((x) => x.id), ['kowd']);
   assert.deepEqual(filterPlaces(items, 'practice').map((x) => x.id), ['town']);
   assert.deepEqual(filterPlaces(items, 'zzzz'), []);
+});
+
+test('fieldMapFromAirport builds a flyable fallback map with procedural runways and spawn', () => {
+  const map = fieldMapFromAirport({
+    code: 'MSLP',
+    slug: 'mslp',
+    name: 'El Salvador International Airport',
+    country: 'SV',
+    lat: 13.4409,
+    lon: -89.0557,
+    elevation_m: 31,
+    runways: [{
+      id: '07/25',
+      length_m: 3200,
+      width_m: 45,
+      surface: 'ASP',
+      ends: [
+        { id: '07', lat: 13.436, lon: -89.070, displacedThreshold_m: 0 },
+        { id: '25', lat: 13.446, lon: -89.041, displacedThreshold_m: 0 },
+      ],
+    }],
+  });
+  assert.equal(map.id, 'mslp');
+  assert.equal(map.structures.length, 1);
+  assert.equal(map.structures[0].kind, 'runway');
+  assert.equal(map.structures[0].surface, 'asphalt');
+  assert.equal(map.structures[0].runway?.id, '07/25');
+  assert.ok(map.structures[0].length > 3000);
+  assert.ok(map.world);
+
+  // Fallback strip when an airport has no located runway endpoints
+  const fallback = fieldMapFromAirport({
+    code: 'TEST', slug: 'test', name: 'Test Strip', lat: 0, lon: 0, elevation_m: 0, runways: [],
+  });
+  assert.equal(fallback.structures.length, 1);
+  assert.equal(fallback.structures[0].runway?.id, '36/18');
 });
