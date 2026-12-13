@@ -46,6 +46,20 @@ test('a crash resets after CRASH_RESET seconds, counting down whole seconds', ()
   assert.equal(resets, 1);
 });
 
+test('a race sets where a crash respawns and how soon', () => {
+  const model = new Parked();
+  const session = new FlightSession(map, model);
+  session.crashDelay = 2;
+  session.respawn = () => ({ at: [20, 0, 30], heading: 0 });
+  model.state.position = [5, 0, 5];
+  model.state.crashed = true;
+  run(session, 1.9);
+  assert.equal(model.state.crashed, true);
+  run(session, 0.2);
+  assert.equal(model.state.crashed, false);
+  assert.deepEqual([model.state.position[0], model.state.position[2]], [20, 30]);
+});
+
 test('outside the perimeter: flying back cancels, staying out resets', () => {
   const model = new Parked();
   const session = new FlightSession(map, model);

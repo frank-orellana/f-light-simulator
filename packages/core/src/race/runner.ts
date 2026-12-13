@@ -12,6 +12,8 @@ import { lapsToFly, type RaceGate, type RaceTrack } from './track.ts';
 export const COUNTDOWN = 3;
 /** How far past a gate (m) a crashed aircraft is put back, facing on along the course. */
 export const RESPAWN_PAST = 3;
+/** Speed (m/s) an airplane is put back in the air at after a crash: RC models' cruise. */
+export const AIRPLANE_RESPAWN_SPEED = 14;
 
 /**
  * grid: on a slot, not started. countdown: held until go (standing start). racing: flying
@@ -61,6 +63,9 @@ export interface RaceSnapshot {
   /** The gate to fly next and the one after (for the 3D gates and the guide); null when done. */
   nextGate: string | null;
   afterGate: string | null;
+  /** The same as course steps (sequence indexes); -1 when none. */
+  nextStep: number;
+  afterStep: number;
   /** The next gate was missed and must be flown (mustPass). */
   missed: boolean;
   lapTime: number;
@@ -188,8 +193,11 @@ export class RaceRunner {
     }
   }
 
-  /** Where to put a pilot's aircraft back after a crash (CrashRule lastGate) or a restart. */
-  respawnPose(id: string, groundAt: (x: number, z: number) => number): { at: Vec3; heading: number; spawn?: SpawnOptions } {
+  /**
+   * Where to put a pilot's aircraft back after a crash (CrashRule lastGate) or a restart.
+   * speed: given to an aircraft put back in the air (airplanes: AIRPLANE_RESPAWN_SPEED).
+   */
+  respawnPose(id: string, groundAt: (x: number, z: number) => number, speed?: number): { at: Vec3; heading: number; spawn?: SpawnOptions } {
     const p = this.pilot(id);
     if (p.lastPassed === undefined || p.phase !== 'racing') {
       const s = this.track.slots[p.slot];
@@ -200,7 +208,7 @@ export class RaceRunner {
     const m = gateMiddle(g);
     const x = m[0] + Math.sin(heading) * RESPAWN_PAST, z = m[2] + Math.cos(heading) * RESPAWN_PAST;
     const agl = Math.max(0, m[1] - groundAt(x, z));
-    return { at: [x, 0, z], heading, spawn: agl > 0.5 ? { agl } : undefined };
+    return { at: [x, 0, z], heading, spawn: agl > 0.5 ? (speed ? { agl, speed } : { agl }) : undefined };
   }
 
   /** A pilot's completed laps (void ones included), oldest first. */
@@ -247,6 +255,8 @@ export class RaceRunner {
       gates: n,
       nextGate: done ? null : this.track.sequence[p.next].gate,
       afterGate: done || afterIndex >= n ? null : this.track.sequence[afterIndex].gate,
+      nextStep: done ? -1 : p.next,
+      afterStep: done || afterIndex >= n ? -1 : afterIndex,
       missed: p.missedPending,
       lapTime: lapRunning ? time - p.lapStart + p.current.penalty : 0,
       lastLap: p.laps.length ? p.laps[p.laps.length - 1].time : null,

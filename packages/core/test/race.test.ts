@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { findAircraft } from '../src/aircraft.ts';
 import type { Vec3 } from '../src/math.ts';
 import { COUNTDOWN, RaceRunner, type RaceEvent } from '../src/race/runner.ts';
-import { TRACKS, findTrack, tracksOn } from '../src/race/tracks.ts';
+import { TRACKS, canRace, findTrack, raceAircraft, tracksOn } from '../src/race/tracks.ts';
 import { TrackError, fitsTrack, lapsToFly, parseTrack, trackOpening, type RaceTrack } from '../src/race/track.ts';
 import { findMap } from '../src/maps.ts';
 
@@ -183,6 +183,8 @@ test('mustPass: a missed gate must be flown before the course goes on', () => {
   let s = runner.snapshot('me', t);
   assert.equal(s.missed, true);
   assert.equal(s.nextGate, 'g1');
+  assert.equal(s.nextStep, 1);
+  assert.equal(s.afterStep, 0); // a circuit wraps round to the start/finish
   // Back for it, then home.
   t = fly(runner, 'me', [[0, 1, 1], north, south, [0, 1, 1]], t);
   s = runner.snapshot('me', t);
@@ -288,4 +290,23 @@ test('pilots are placed by finish, then by progress', () => {
   assert.deepEqual(runner.standings(), ['a', 'b', 'c']);
   assert.equal(runner.snapshot('b', 20).position, 2);
   assert.equal(runner.snapshot('b', 20).pilots, 3);
+});
+
+test('raceAircraft lists who may race a track, suggested first; canRace checks a choice', () => {
+  const loop = findTrack('town-strip-loop')!;
+  const ids = raceAircraft(loop).map((a) => a.id);
+  assert.deepEqual(ids.slice(0, 4), loop.suggested);
+  assert.ok(ids.includes('kestrel') && !ids.includes('tourer') && !ids.includes('heliPiston'));
+  assert.ok(canRace('town-strip-loop', 'whoop'));
+  assert.ok(!canRace('town-strip-loop', 'tourer'));
+  assert.ok(!canRace('nowhere', 'whoop'));
+  assert.ok(!canRace(undefined, 'whoop'));
+});
+
+test('an airplane is put back in the air with a speed', () => {
+  const runner = new RaceRunner(circuit());
+  runner.addPilot('me');
+  runner.start(0);
+  fly(runner, 'me', [[0, 1, -5], north, [0, 1, 15]], 0);
+  assert.deepEqual(runner.respawnPose('me', () => 0, 14).spawn, { agl: 1, speed: 14 });
 });

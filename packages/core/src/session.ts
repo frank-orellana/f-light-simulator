@@ -63,6 +63,13 @@ export class FlightSession {
    */
   startAt: MapAnchor | undefined;
   /**
+   * Where a crash puts the aircraft back instead of the start (or where it happened): a race
+   * puts it past the last gate passed. Called when the crash countdown ends.
+   */
+  respawn: (() => { at: Vec3; heading: number; spawn?: SpawnOptions }) | undefined;
+  /** Seconds after a crash before the aircraft is put back (races are quicker). */
+  crashDelay = CRASH_RESET;
+  /**
    * The assist level chosen in the menu. A bound flight mode switch picks another
    * (assistFromSwitch), but only once it is moved: the last one touched wins, so a switch
    * left in some position never overrides a choice unnoticed.
@@ -153,7 +160,7 @@ export class FlightSession {
     const s = this.aircraft.state;
     if (!s.crashed) this.crashLeft = undefined;
     else if (running) {
-      this.crashLeft = (this.crashLeft ?? CRASH_RESET) - elapsed;
+      this.crashLeft = (this.crashLeft ?? this.crashDelay) - elapsed;
       if (this.crashLeft <= 0) return this.restart();
     }
     const outside = !this.inside(s.position[0], s.position[2]);
@@ -166,8 +173,12 @@ export class FlightSession {
     this.refresh();
   }
 
-  /** After a crash: where it happened if asked for and possible, else the start. */
+  /** After a crash: where respawn says, else where it happened if asked for and possible, else the start. */
   private restart() {
+    if (this.respawn) {
+      const { at, heading, spawn } = this.respawn();
+      return this.resetTo(at, heading, spawn);
+    }
     const { position: [x, , z] } = this.aircraft.state;
     const wet = this.map.water !== undefined && waterAt(this.map.water, x, z);
     if (!this.restartInPlace || wet || !this.inside(x, z)) return this.reset();

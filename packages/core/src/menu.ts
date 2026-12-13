@@ -1,26 +1,26 @@
 // The start menu's rules, apart from how it is drawn: its screens, which aircraft can be
 // picked and when a flight can start. The flat Vue menu uses it now, an in-headset (VR)
 // panel can later. Screens: pick a mode, set up the flight (aircraft, map, assists), choose
-// a map.
+// a map, pick a race track.
 import {
   AIRCRAFT, AVAILABLE_MODES, findAircraft, isFlyable, offeredIn, type AircraftCategory, type AircraftSpec,
   type FlightMode,
 } from './aircraft.ts';
 
-export type MenuScreen = 'mode' | 'select' | 'maps' | 'training';
+export type MenuScreen = 'mode' | 'select' | 'maps' | 'training' | 'race';
 
 /**
  * The screen the menu opens on: the mode screen on a first visit, otherwise straight to the
- * flight set up (or lessons in training mode) with the last choices, one tap from flying.
+ * flight set up (lessons in training mode, tracks in race mode) with the last choices, one tap from flying.
  * Opened during a flight, always the current mode's set-up screen.
  */
 export const startScreen = (firstVisit: boolean, inFlight: boolean, mode: FlightMode = 'freeflight'): MenuScreen =>
-  firstVisit && !inFlight ? 'mode' : mode === 'training' ? 'training' : 'select';
+  firstVisit && !inFlight ? 'mode' : mode === 'training' ? 'training' : mode === 'race' ? 'race' : 'select';
 
-/** Where Back goes: maps back to the active set-up screen, set-up or training back to modes. */
+/** Where Back goes: maps back to the active set-up screen, set-up, training or race back to modes. */
 export const backFrom = (screen: MenuScreen, mode: FlightMode = 'freeflight'): MenuScreen | undefined =>
   screen === 'maps' ? (mode === 'training' ? 'training' : 'select')
-    : screen === 'select' || screen === 'training' ? 'mode'
+    : screen === 'select' || screen === 'training' || screen === 'race' ? 'mode'
     : undefined;
 
 export const aircraftIn = (category: AircraftCategory): AircraftSpec[] =>

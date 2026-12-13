@@ -11,7 +11,7 @@
     { "id": "g1", "kind": "square", "position": [0, 0, 40], "heading": 0, "width": 3, "height": 2.5 },
     { "id": "g2", "kind": "square", "position": [15, 0, 95], "heading": 1.5707963, "width": 3, "height": 2.5 },
     { "id": "g3", "kind": "pole", "position": [35, 0, 60], "heading": 3.1415927, "width": 0, "height": 8, "side": "left", "reach": 30 },
-    { "id": "g4", "kind": "square", "position": [35, 0, 0], "heading": 3.1415927, "width": 3, "height": 2.5 },
+    { "id": "g4", "kind": "square", "position": [35, 0, 0], "heading": 3.1415927, "width": 5, "height": 2.5 },
     { "id": "g5", "kind": "bar", "position": [30, 0, -60], "heading": -1.5707963, "width": 6, "height": 1.5, "side": "above", "reach": 20 }
   ],
   "sequence": [
