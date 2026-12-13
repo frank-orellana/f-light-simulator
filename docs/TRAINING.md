@@ -38,8 +38,7 @@ Code already built:
 Code still to build:
 - `apps/web/src/render/xrBoard.ts` (in-world 3D instructor/completion board for WebXR,
   paired with the Quest 3 WebXR work)
-- Training telemetry events (`tutorial_start`, `tutorial_finish`) and optional leaderboards /
-  account sync (paired with Accounts and online)
+- Optional leaderboards / account sync (paired with Accounts and online)
 
 ## Goals
 
@@ -78,7 +77,7 @@ Code still to build:
 | Training pursuit | Built | Catmull-Rom spline neon orb with adaptive rubber-banding and continuous guide line, integrated into `rc-plane-turns`, `fpv-drone-forward`, and `rc-heli-forward`. |
 | Flat-screen HUD & graded summary | Built | `TrainingHud.vue` (controller-aware cues, center `liveCue` pill, Restart step & Restart lesson, live timer, warnings, 4 s fail countdown), `VirtualStick.vue` (green speed-reached & steer cues), `TrainingSummary.vue` (70% pass-mark bar, score breakdown, Replay / Next lesson / Menu). |
 | WebXR in-world board (`xrBoard.ts`) | Missing (Phase 6) | Deferred until Quest 3 WebXR session work begins; `TrainingSnapshot` is already WebXR-ready. |
-| Telemetry, leaderboards & account sync | Partial | First visit opens the `mode` screen; `bestScore`/`bestTime` stored locally; `tutorial_start`/`tutorial_finish` telemetry events, leaderboards, and account login/sync wait on Accounts & online. |
+| Telemetry, leaderboards & account sync | Partial | First visit opens the `mode` screen; `bestScore`/`bestTime` stored locally; `tutorial_start`/`tutorial_finish` telemetry events are sent (built); leaderboards and account login/sync wait on Accounts & online. |
 
 ### In-lesson menu
 - No Paused panel and no Exit lesson. In a lesson the Menu button (Esc / B) opens the lesson
@@ -490,7 +489,9 @@ keep rotor RPM in green, watch low-G and vortex ring warnings.)*
   - `tutorial_start`: `{ tutorial, track, aircraft, map, assist, xr }`
   - `tutorial_finish`: `{ tutorial, aircraft, completed, stepReached, attempts, seconds, xr }`
   This immediately reveals where players get stuck or abandon a lesson so tolerances and
-  prompts can be tuned with data.
+  prompts can be tuned with data. Built: `xr` is false until WebXR is in; `completed` means
+  every step was done (the grade is not sent); a lesson left, replayed or replaced before the
+  end sends `completed: false` with the step it reached.
 
 ## Implementation plan
 

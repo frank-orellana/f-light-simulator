@@ -49,6 +49,9 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] Training pursuit: moving 3D orb along a Catmull-Rom spline with adaptive pacing, halo
       progress ring, and ribbon trail (`packages/core/src/training.ts`, `render/training.ts`),
       integrated into `rc-plane-turns`, `fpv-drone-forward`, and `rc-heli-forward`.
+- [x] Training telemetry (2026-12-13): `tutorial_start` and `tutorial_finish` (TRAINING.md,
+      "Onboarding, progression, achievements & telemetry"), sent when a lesson starts or is
+      replayed, and when it ends or is left, replayed or replaced before the end.
 - [x] Brakes for airplanes: a wheel brake control (B key, a button, trigger, lever or pedal
       in the controller setup) and an automatic-brakes-at-idle choice in the aircraft setup.
 - [x] Turtle mode for drones (flip back over after a crash, as Betaflight does): easy and trainer
