@@ -32,7 +32,8 @@ export type TrackLayout = 'oneWay' | 'circuit';
  * laps: a one-way run, or a set number of laps on a circuit. bestLap: endless laps, the best
  * kept. practice: endless laps, nothing kept.
  */
-export type RaceFormat = 'laps' | 'bestLap' | 'practice';
+export const RACE_FORMATS = ['laps', 'bestLap', 'practice'] as const;
+export type RaceFormat = typeof RACE_FORMATS[number];
 /**
  * mustPass: the next gate does not count until a missed one is flown. penalty: add
  * penaltySeconds and carry on. voidLap: carry on, but the lap does not count.
@@ -123,7 +124,7 @@ export function parseTrack(json: unknown): RaceTrack {
   if (typeof t.id !== 'string' || !t.id) fail('id');
   if (typeof t.map !== 'string' || !t.map) fail('map');
   if (!oneOf(t.layout, ['oneWay', 'circuit'] as const)) fail('layout');
-  if (!oneOf(t.format, ['laps', 'bestLap', 'practice'] as const)) fail('format');
+  if (!oneOf(t.format, RACE_FORMATS)) fail('format');
   if (!oneOf(t.start ?? 'standing', ['standing', 'flying'] as const)) fail('start');
   if (!oneOf(t.missedGate ?? 'mustPass', ['mustPass', 'penalty', 'voidLap'] as const)) fail('missedGate');
   if (!oneOf(t.crash ?? 'lastGate', ['lastGate', 'restart'] as const)) fail('crash');

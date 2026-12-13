@@ -3,6 +3,7 @@ import { FLIGHT_MODES, type FlightMode } from './aircraft.ts';
 import { isAssistLevel, type AssistLevel } from './assist.ts';
 import { isInputName, isStickMode, type InputName, type Mapping, type StickMode } from './input.ts';
 import { CONTROLLER_TYPES, type ControllerType } from './profile.ts';
+import { RACE_FORMATS, type RaceFormat } from './race/track.ts';
 import {
   GRAPHICS_PRESETS, SCENERY_DETAILS, SHADOW_DETAILS, type GraphicsPreset, type SceneryDetail, type ShadowDetail,
 } from './settings.ts';
@@ -60,6 +61,17 @@ export type TelemetryEvent =
     aircraft: string; mode: FlightMode; locale: string; touch: boolean;
     /** The assist level, for aircraft that fly them. */
     assist?: AssistLevel;
+  }
+  | {
+    // A race begins (Fly, or Race again): the track, what flies it, and its format.
+    type: 'race_start'; at: number; track: string; aircraft: string; assist?: AssistLevel; format: RaceFormat;
+  }
+  | {
+    // A race ends: finished, or left or restarted before the end (finished false). laps:
+    // laps completed; seconds: the race's time when finished (penalties in); bestLap: its
+    // best lap; missed: gates missed; crashes: crashes (each put back on the course).
+    type: 'race_finish'; at: number; track: string; aircraft: string; assist?: AssistLevel; format: RaceFormat;
+    finished: boolean; laps: number; seconds?: number; bestLap?: number; missed: number; crashes: number;
   }
   | {
     // Frame rate over a stretch of flying (pauses excluded), measured in 1-second windows:
@@ -172,6 +184,15 @@ function validEvent(e: unknown): e is TelemetryEvent {
       return str(e.aircraft, LIMITS.text) && FLIGHT_MODES.includes(e.mode as FlightMode)
         && str(e.locale, LIMITS.text) && typeof e.touch === 'boolean'
         && (e.assist === undefined || isAssistLevel(e.assist));
+    case 'race_start':
+    case 'race_finish': {
+      const common = str(e.track, LIMITS.text) && str(e.aircraft, LIMITS.text)
+        && (e.assist === undefined || isAssistLevel(e.assist)) && RACE_FORMATS.includes(e.format as RaceFormat);
+      if (e.type === 'race_start') return common;
+      return common && typeof e.finished === 'boolean' && num(e.laps, 0, 10000)
+        && optNum(e.seconds, 0, 1e6) && optNum(e.bestLap, 0, 1e6)
+        && num(e.missed, 0, 1e6) && num(e.crashes, 0, 1e6);
+    }
     case 'performance': {
       const fps = e.fps as Obj;
       return num(e.seconds, 1, 3600) && isObj(fps)
@@ -243,6 +264,10 @@ const FIELDS: Record<TelemetryEvent['type'], string[]> = {
     'id', 'browser', 'standard', 'axes', 'buttons',
   ],
   session_start: ['type', 'at', 'aircraft', 'mode', 'locale', 'touch', 'assist'],
+  race_start: ['type', 'at', 'track', 'aircraft', 'assist', 'format'],
+  race_finish: [
+    'type', 'at', 'track', 'aircraft', 'assist', 'format', 'finished', 'laps', 'seconds', 'bestLap', 'missed', 'crashes',
+  ],
   performance: [
     'type', 'at', 'seconds', 'fps', 'slow', 'preset', 'autoPreset', 'radioScreen',
     'width', 'height', 'browser', 'gpu', 'cores', 'memory', 'aircraft', 'shadows', 'scenery', 'page',

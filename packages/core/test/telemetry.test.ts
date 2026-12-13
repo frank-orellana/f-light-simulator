@@ -159,3 +159,19 @@ test('frame-rate reports may break the cost down by view', () => {
   assert.equal(validateBatch(batch([{ ...perf, views: { 'Not a view': ground } }])).ok, false);
   assert.equal(validateBatch(batch([{ ...perf, views: { ground: { ...ground, cpu: -1 } } }])).ok, false);
 });
+
+test('accepts race starts and finishes, keeping known fields only', () => {
+  const start = { type: 'race_start', at: 1, track: 'town-strip-loop', aircraft: 'racer', assist: 'acro', format: 'laps', extra: 1 };
+  const finish = {
+    type: 'race_finish', at: 2, track: 'town-strip-loop', aircraft: 'racer', assist: 'acro', format: 'laps',
+    finished: true, laps: 3, seconds: 71.2, bestLap: 22.9, missed: 1, crashes: 2,
+  };
+  const left = { ...finish, finished: false, laps: 1, seconds: undefined, bestLap: undefined };
+  const r = validateBatch(batch([start, finish, left]));
+  assert.ok(r.ok);
+  assert.equal('extra' in r.batch.events[0], false);
+  assert.deepEqual(r.batch.events[1], finish);
+  assert.equal(validateBatch(batch([{ ...start, format: 'drag' }])).ok, false);
+  assert.equal(validateBatch(batch([{ ...finish, crashes: -1 }])).ok, false);
+  assert.equal(validateBatch(batch([{ ...finish, finished: 'yes' }])).ok, false);
+});
