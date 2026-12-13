@@ -232,6 +232,15 @@ export function fieldMapFromAirport(airport: BasicAirportSpec): FieldMap {
     1.7,
     longest.z + (startAlong - 15) * cos + 30 * sin,
   ];
+  const ends = structures.flatMap((s) => {
+    const h = s.heading ?? 0;
+    const sh = Math.sin(h) * (s.length / 2), ch = Math.cos(h) * (s.length / 2);
+    return [[s.x - sh, s.z - ch], [s.x + sh, s.z + ch]];
+  });
+  const xs = ends.map((e) => e[0]), zs = ends.map((e) => e[1]);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+  const radius = Math.max(...ends.map(([x, z]) => Math.hypot(x - cx, z - cz))) + 100;
+  const pois: Poi[] = [{ name: airport.code, x: cx, z: cz, radius, flatten: 0, blend: 300 }];
   return {
     id: airport.slug,
     origin,
@@ -243,6 +252,7 @@ export function fieldMapFromAirport(airport: BasicAirportSpec): FieldMap {
     hills: { from: 4000, ramp: 2000, height: 0 },
     trees: [],
     structures,
+    pois,
     world: new WorldGround(origin),
   };
 }

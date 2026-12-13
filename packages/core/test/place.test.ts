@@ -139,6 +139,9 @@ test('fieldMapFromAirport builds a flyable fallback map with procedural runways 
   assert.equal(map.structures[0].runway?.id, '07/25');
   assert.ok(map.structures[0].length > 3000);
   assert.ok(map.world);
+  assert.equal(map.pois?.length, 1);
+  assert.equal(map.pois?.[0].flatten, 0);
+  assert.ok((map.pois?.[0].radius ?? 0) > 1500);
 
   // Fallback strip when an airport has no located runway endpoints
   const fallback = fieldMapFromAirport({

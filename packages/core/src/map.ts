@@ -189,11 +189,29 @@ export function random(seed: number) {
 /** Distance from the centre as the square measures it: equal along each side. */
 const squareDistance = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z));
 
-/** Ground height in metres: the terrain's, or flat (0) inside the field and hills beyond. */
+/** Smoothly levels heights inside any POI with a flatten target (m above origin). */
+export function applyPoiFlatten(pois: readonly Poi[] | undefined, x: number, z: number, height: number): number {
+  if (!pois?.length) return height;
+  let h = height;
+  for (const p of pois) {
+    if (p.flatten === undefined) continue;
+    const blend = p.blend ?? 300;
+    const t = Math.min(1, Math.max(0, (Math.hypot(x - p.x, z - p.z) - p.radius) / blend));
+    const keep = t * t * (3 - 2 * t);
+    h = p.flatten + (h - p.flatten) * keep;
+  }
+  return h;
+}
+
+/** Ground height in metres: the terrain's, the world tiles' (for real places without a terrain file), or hills. */
 export function heightAt(map: FieldMap, x: number, z: number) {
   if (map.terrain) {
     const world = onWorld(map, x, z) ? map.world!.heightAt(x, z) : undefined;
     return world ?? terrainHeight(map.terrain, x, z);
+  }
+  if (map.world) {
+    const world = map.world.heightAt(x, z);
+    if (world !== undefined) return applyPoiFlatten(map.pois, x, z, world);
   }
   const { from, ramp, height } = map.hills;
   const t = Math.min(1, Math.max(0, (squareDistance(x, z) - from) / ramp));
@@ -204,9 +222,9 @@ export function heightAt(map: FieldMap, x: number, z: number) {
   return height * rise * waves;
 }
 
-/** Whether x, z is beyond the map's terrain, where the world's tiles are the ground. */
+/** Whether x, z is beyond the map's terrain (or has no local terrain file), where the world's tiles are the ground. */
 const onWorld = (map: FieldMap, x: number, z: number) =>
-  map.world !== undefined && map.terrain !== undefined && squareDistance(x, z) >= terrainReach(map.terrain);
+  map.world !== undefined && (map.terrain === undefined || squareDistance(x, z) >= terrainReach(map.terrain));
 
 /** Whether the ground at x, z, this high, is the sea beyond the map (its own water: waterAt). */
 export const worldSea = (map: FieldMap, x: number, z: number, height: number) =>
