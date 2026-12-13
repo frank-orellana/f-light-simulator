@@ -47,7 +47,9 @@ export function createKeyboard(bindings: () => KeyBindings, rates: () => KeyRate
         pitch: ramp.read('pitch', axis(k.noseUp, k.noseDown), dt, r.pitch),
         yaw: ramp.read('yaw', axis(k.yawRight, k.yawLeft), dt, r.yaw),
         throttle,
-        ...(flaps && { aux: { flaps: flaps / FLAP_NOTCHES } }),
+        ...((flaps || keys.has(k.brake)) && {
+          aux: { ...(flaps && { flaps: flaps / FLAP_NOTCHES }), ...(keys.has(k.brake) && { brake: 1 }) },
+        }),
       };
     },
     reset() { throttle = 0; flaps = 0; },
