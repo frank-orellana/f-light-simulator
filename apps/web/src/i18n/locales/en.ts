@@ -202,7 +202,7 @@ export const en = {
     hasNo: (name: string) => `My controller has no ${name.toLowerCase()}`,
     doesHave: 'My controller does have one',
     import: 'Import',
-    rawNote: 'Axes and buttons as the browser reports them.',
+    rawNote: 'Axes and buttons as the browser reports them. Green: reading something other than 0. Outlined: assigned, with the controls it drives under it.',
     unsaved: 'Unsaved changes',
     unset: (n: number) => (n === 1 ? '1 flying control not set' : `${n} flying controls not set`),
     flying: 'Flying controls',

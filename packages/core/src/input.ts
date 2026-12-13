@@ -369,6 +369,22 @@ export function bindingInputs(b: Binding, axes: number): { inputs: InputRef[]; h
   return b.hat ? { inputs, hat: b.hat } : { inputs };
 }
 
+/**
+ * The controls each raw channel drives, by channel: a binding's own channel, the other way's
+ * for a split pair, and every button of a switch with one per position. Controls in
+ * CONTROL_NAMES then AUX_NAMES order.
+ */
+export function controlsByChannel(mapping: Mapping): Map<number, InputName[]> {
+  const out = new Map<number, InputName[]>();
+  for (const name of [...CONTROL_NAMES, ...AUX_NAMES]) {
+    const b = mapping[name];
+    if (!b) continue;
+    const channels = new Set([b.channel, ...(b.opposite ? [b.opposite.channel] : []), ...(b.each ?? [])]);
+    for (const c of channels) out.set(c, [...(out.get(c) ?? []), name]);
+  }
+  return out;
+}
+
 export function readRaw(pad: {
   axes: ReadonlyArray<number>;
   buttons: ReadonlyArray<{ value: number }>;

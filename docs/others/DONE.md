@@ -3,6 +3,8 @@
 Finished items, moved here from [TODO.md](../TODO.md) and kept in its section order.
 
 ## Flight simulator
+- [x] Raw channels mark the assigned inputs (2026-12-13): an outline and, under the value, the
+      controls each drives (core `controlsByChannel`); green still means reading other than 0.
 - [x] Whoop 75 fitted to the user's own whoop's blackbox; Blender model like theirs (4 mm ducts);
       FPV camera angle per aircraft, with the front ducts in view as on the real one.
 - [x] Translations
