@@ -171,7 +171,35 @@ function applySpawn(spawn: ResolvedSpawn) {
   renderer?.setPilot(spawn.pilot ?? session.map.pilot);
 }
 
+/** This lesson's telemetry: the choice that started it; reported: its end was sent. */
+const lessonRun: { choice: FlightChoice | null; lesson: { id: string; track: string }; reported: boolean } = {
+  choice: null, lesson: { id: '', track: '' }, reported: true,
+};
+function reportLessonStart(choice: FlightChoice, lesson: { id: string; track: string }) {
+  Object.assign(lessonRun, { choice, lesson, reported: false });
+  track({
+    type: 'tutorial_start', tutorial: lesson.id, track: lesson.track, aircraft: choice.aircraft,
+    map: session.map.id, assist: session.assist, xr: false,
+  });
+}
+/**
+ * The lesson ends: all its steps done (with the runner's last facts), or left, replayed or
+ * replaced before the end.
+ */
+function reportLessonEnd(done?: { steps: number; attempts: number; elapsed: number }) {
+  if (!trainingRunner || lessonRun.reported || !lessonRun.choice) return;
+  lessonRun.reported = true;
+  const snap = done ? undefined : trainingRunner.snapshot();
+  const elapsed = done?.elapsed ?? snap!.elapsed;
+  track({
+    type: 'tutorial_finish', tutorial: lessonRun.lesson.id, aircraft: lessonRun.choice.aircraft, completed: !!done,
+    stepReached: done?.steps ?? snap!.stepIndex + 1, attempts: done?.attempts ?? snap!.attempts,
+    seconds: Math.round(elapsed * 10) / 10, xr: false,
+  });
+}
+
 function stopTraining() {
+  reportLessonEnd();
   trainingRunner = null;
   trainingSnapshot.value = null;
   trainingUnlocked.value = [];
@@ -187,6 +215,7 @@ function startTraining(choice: FlightChoice): boolean {
     stopTraining();
     return false;
   }
+  reportLessonEnd(); // another lesson picked during this one
   session.startAt = undefined; // lessons place the aircraft themselves
   const runner = new TrainingRunner(
     lesson,
@@ -209,6 +238,7 @@ function startTraining(choice: FlightChoice): boolean {
       profile.value.progress = recordTutorialStep(profile.value.progress, lesson.id, e.stepIndex + 1);
       save();
     } else if (e.type === 'lesson_completed') {
+      reportLessonEnd({ steps: lesson.steps.length, attempts: e.attempts, elapsed: e.elapsed });
       if (e.grade.passed) {
         const res = recordTutorialCompletion(profile.value.progress, lesson.id, {
           aircraft: choice.aircraft,
@@ -232,6 +262,7 @@ function startTraining(choice: FlightChoice): boolean {
   });
   trainingRunner = runner;
   runner.start();
+  reportLessonStart(choice, lesson);
   trainingSnapshot.value = runner.snapshot();
   renderer?.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
   setTrainingView(trainingSnapshot.value.view);
@@ -240,8 +271,10 @@ function startTraining(choice: FlightChoice): boolean {
 
 function replayLesson() {
   if (!trainingRunner) return;
+  reportLessonEnd();
   trainingUnlocked.value = [];
   trainingRunner.start();
+  if (lessonRun.choice) reportLessonStart(lessonRun.choice, lessonRun.lesson);
   trainingSnapshot.value = trainingRunner.snapshot();
   renderer?.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
 }

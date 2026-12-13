@@ -74,6 +74,19 @@ export type TelemetryEvent =
     finished: boolean; laps: number; seconds?: number; bestLap?: number; missed: number; crashes: number;
   }
   | {
+    // A lesson begins (or is replayed): which one, its track, what flies it, where, and the
+    // assist level. xr: flown in immersive VR (always false until WebXR is in).
+    type: 'tutorial_start'; at: number; tutorial: string; track: string; aircraft: string; map: string;
+    assist?: AssistLevel; xr: boolean;
+  }
+  | {
+    // A lesson ends: all its steps done (completed), or left, replayed or replaced before the
+    // end (completed false). stepReached: the step it got to, from 1; attempts: tries, step
+    // restarts included; seconds: time flown in the lesson.
+    type: 'tutorial_finish'; at: number; tutorial: string; aircraft: string; completed: boolean;
+    stepReached: number; attempts: number; seconds: number; xr: boolean;
+  }
+  | {
     // Frame rate over a stretch of flying (pauses excluded), measured in 1-second windows:
     // fps.min and fps.max are the slowest and fastest windows. slow: share of frames over
     // 50 ms (stutter). radioScreen: share of the time the radio screen was drawn.
@@ -193,6 +206,13 @@ function validEvent(e: unknown): e is TelemetryEvent {
         && optNum(e.seconds, 0, 1e6) && optNum(e.bestLap, 0, 1e6)
         && num(e.missed, 0, 1e6) && num(e.crashes, 0, 1e6);
     }
+    case 'tutorial_start':
+      return str(e.tutorial, LIMITS.text) && str(e.track, LIMITS.text) && str(e.aircraft, LIMITS.text)
+        && str(e.map, LIMITS.text) && (e.assist === undefined || isAssistLevel(e.assist)) && typeof e.xr === 'boolean';
+    case 'tutorial_finish':
+      return str(e.tutorial, LIMITS.text) && str(e.aircraft, LIMITS.text) && typeof e.completed === 'boolean'
+        && num(e.stepReached, 1, 1000) && num(e.attempts, 1, 1e6) && num(e.seconds, 0, 1e6)
+        && typeof e.xr === 'boolean';
     case 'performance': {
       const fps = e.fps as Obj;
       return num(e.seconds, 1, 3600) && isObj(fps)
@@ -268,6 +288,8 @@ const FIELDS: Record<TelemetryEvent['type'], string[]> = {
   race_finish: [
     'type', 'at', 'track', 'aircraft', 'assist', 'format', 'finished', 'laps', 'seconds', 'bestLap', 'missed', 'crashes',
   ],
+  tutorial_start: ['type', 'at', 'tutorial', 'track', 'aircraft', 'map', 'assist', 'xr'],
+  tutorial_finish: ['type', 'at', 'tutorial', 'aircraft', 'completed', 'stepReached', 'attempts', 'seconds', 'xr'],
   performance: [
     'type', 'at', 'seconds', 'fps', 'slow', 'preset', 'autoPreset', 'radioScreen',
     'width', 'height', 'browser', 'gpu', 'cores', 'memory', 'aircraft', 'shadows', 'scenery', 'page',
