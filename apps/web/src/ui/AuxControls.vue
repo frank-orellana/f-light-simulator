@@ -1,10 +1,12 @@
 <script setup lang="ts">
-// Switches and levers (AUX_CONTROLS) in controller setup, in groups: each one's live value
+// Switches and levers (AUX_CONTROLS) in controller setup, in groups by aircraft (core
+// auxGroups.ts): each one's live value
 // and input, Assign by moving it when not set, and behind Edit: how a button is used, the
 // flight mode's levels, Reassign, Invert and Clear. ? explains the control.
 import { computed, ref } from 'vue';
+import { AUX_GROUP_NAMES, AUX_GROUPS, auxChannelsTaken } from '@f-light/core/auxGroups';
 import {
-  AUX_CONTROLS, AUX_NAMES, CONTROL_NAMES, readControls,
+  AUX_CONTROLS, CONTROL_NAMES, readControls,
   type AuxName, type Binding, type Mapping, type SwitchSteps,
 } from '@f-light/core/input';
 import { assistFromSwitch } from '@f-light/core/assist';
@@ -32,22 +34,19 @@ const shown = (name: AuxName) => auxValue(name, values.value[name]);
  */
 const extra = ref<{ kind: 'down' } | { kind: 'each'; got: number[]; total: number } | null>(null);
 
-// Assigning by moving it, skipping channels other controls already use (and, for extra
-// buttons, the switch's own).
+// Assigning by moving it, skipping channels the sticks use and those of other switches of the
+// same aircraft or of every aircraft (and, for extra buttons, the switch's own): a switch may
+// drive controls of different aircraft, such as flaps on airplanes and turtle on drones.
 const used = (name: AuxName) => [
   ...CONTROL_NAMES.flatMap((n) => props.mapping[n]?.channel ?? []),
-  ...AUX_NAMES.filter((n) => n !== name).flatMap((n) => props.mapping[n]?.channel ?? []),
+  ...auxChannelsTaken(name, props.mapping),
   ...(extra.value?.kind === 'down' ? [props.mapping[name]?.channel ?? -1] : []),
   ...(extra.value?.kind === 'each' ? extra.value.got : []),
 ];
 const { assigning, candidate, countdown, start, done, cancel: stop } = useAuxAssign(raw, used, found);
 function cancel() { extra.value = null; stop(); }
 
-const GROUPS = [
-  { key: 'switches', names: ['flightMode', 'arm', 'turtle', 'flaps', 'gear', 'brake'] },
-  { key: 'helicopter', names: ['collective', 'throttleHold', 'governor'] },
-  { key: 'simulator', names: ['reset', 'view', 'fastForward'] },
-] as const satisfies { key: string; names: AuxName[] }[];
+const GROUPS = AUX_GROUP_NAMES.map((key) => ({ key, names: AUX_GROUPS[key] as readonly AuxName[] }));
 const open = ref<AuxName | null>(null);
 const help = ref<AuxName | null>(null);
 function assign(name: AuxName) {
@@ -145,7 +144,7 @@ function invert(name: AuxName) {
 <template>
   <template v-for="g in GROUPS" :key="g.key">
     <h2 class="grp">{{ t.setupScreen.groups[g.key] }}</h2>
-    <p v-if="g.key === 'switches'" class="muted full">{{ t.auxNote }}</p>
+    <p v-if="g.key === 'all'" class="muted full">{{ t.auxNote }}</p>
     <div v-for="name in g.names" :key="name" class="row">
       <div class="what"><div>
         <b>{{ t.auxControls[name] }}</b>

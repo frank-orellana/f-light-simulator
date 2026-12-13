@@ -19,6 +19,9 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       baked.
 - [x] Stall warning on the OSD.
 - [x] Saved controllers: copy as text, paste, use for another controller, delete.
+- [x] Controls by aircraft (2026-12-13): the controller setup groups switches and levers into
+      All aircraft, Drones, Airplanes, Helicopter and Simulator (core `auxGroups.ts`), and one
+      input may drive controls of different aircraft, e.g. flaps and turtle mode.
 - [x] Tourer: cabin with live instruments, 160 hp piston engine, flaps (F/G keys).
 - [x] Assist levels (easy, trainer, sport, acro) for quads and airplanes, picked on the start
       screen or by a flight mode switch once moved; shown on the OSD.
