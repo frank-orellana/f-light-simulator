@@ -1103,6 +1103,12 @@ function closeWelcome(never: boolean) {
   profile.value.showWelcome = false;
   save();
 }
+/** Set up from the welcome: the controller picked there, else the setup waits for one. */
+function welcomeSetUp(never: boolean, index?: number) {
+  closeWelcome(never);
+  if (index === undefined || index === pad.value?.index) calibrating.value = true;
+  else void setUpController(index);
+}
 
 /** Nothing can be drawn: often a stale cached copy that served HTML as shader code. */
 function graphicsFailure({ shader, errors, gpu }: ShaderFailure) {
@@ -1183,8 +1189,8 @@ onErrorCaptured((_err, instance) => {
   />
 
   <WelcomeScreen
-    v-if="welcomeUp" :controller="pad ? padName : undefined" :ready="!!mapping" :touch="prefersTouch()"
-    @done="closeWelcome" @calibrate="closeWelcome($event); calibrating = true"
+    v-if="welcomeUp" :controllers="pads" :touch="prefersTouch()"
+    @done="closeWelcome" @calibrate="welcomeSetUp"
     @setup="closeWelcome($event); settingsTab = 'controls'; settingsOpen = true"
   />
   <StartMenu v-if="startMenuUp && !welcomeUp" :initial="profile.flight" :progress="profile.progress"

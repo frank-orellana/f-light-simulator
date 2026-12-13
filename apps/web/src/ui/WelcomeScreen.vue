@@ -7,18 +7,19 @@ import { canFullscreen, fullscreen, toggleFullscreen } from './fullscreen';
  * The welcome message at start, till the player turns it off: what the game is best played
  * with, and a way to calibrate or set up a controller. With no controller it moves on to the
  * menu by itself after a few seconds, unless the player starts reading (taps or types in it).
- * controller: the connected controller's name, if any; ready: it is calibrated. touch: a
- * phone or tablet, where full screen and the on-screen sticks are offered.
+ * controllers: every connected controller (by Gamepad.index), its name and whether it is set
+ * up. touch: a phone or tablet, where full screen and the on-screen sticks are offered.
  */
-const props = defineProps<{ controller?: string; ready: boolean; touch: boolean }>();
-/** never: "Don't show this again" was ticked. */
-const emit = defineEmits<{ done: [never: boolean]; calibrate: [never: boolean]; setup: [never: boolean] }>();
+const props = defineProps<{ controllers: { index: number; name: string; ready: boolean }[]; touch: boolean }>();
+/** never: "Don't show this again" was ticked. calibrate: index, the controller to set up
+ *  (none connected: the setup waits for one). */
+const emit = defineEmits<{ done: [never: boolean]; calibrate: [never: boolean, index?: number]; setup: [never: boolean] }>();
 
 const SECONDS = 10;
 const left = ref(SECONDS);
 const held = ref(false);
 const never = ref(false);
-const counting = computed(() => !props.controller && !held.value);
+const counting = computed(() => !props.controllers.length && !held.value);
 let timer: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
   timer = setInterval(() => {
@@ -79,10 +80,13 @@ const KINDS = ['gamepad', 'radio', 'yoke', 'stick'] as const;
           <p class="works">{{ t.welcome.works }}</p>
         </div>
         <div class="body">
-          <template v-if="controller">
-            <!-- Green once set up; orange, with setting up as the main action, until then. -->
-            <p role="status" :class="ready ? 'ok' : 'todo'">{{ ready ? '✓' : '!' }} {{ ready ? t.welcome.ready(controller) : t.welcome.connected(controller) }}</p>
-            <button :class="{ primary: !ready }" @click="emit('calibrate', never)">{{ ready ? t.welcome.checkSetup : t.welcome.setUp }}</button>
+          <template v-if="controllers.length">
+            <!-- One per connected controller. Green once set up; orange, with setting up as the
+                 main action, until then. -->
+            <div v-for="c in controllers" :key="c.index" class="pad">
+              <p role="status" :class="c.ready ? 'ok' : 'todo'">{{ c.ready ? '✓' : '!' }} {{ c.ready ? t.welcome.ready(c.name) : t.welcome.connected(c.name) }}</p>
+              <button :class="{ primary: !c.ready }" @click="emit('calibrate', never, c.index)">{{ c.ready ? t.welcome.checkSetup : t.welcome.setUp }}</button>
+            </div>
           </template>
           <template v-else>
             <p>{{ t.welcome.pressToShow }}</p>
@@ -168,6 +172,7 @@ label { display: flex; align-items: center; gap: 8px; min-height: 32px; font-siz
 .head { display: grid; gap: 6px; }
 .works { color: #6fd0ff; font-weight: 600; }
 .body { display: grid; gap: 10px; align-content: center; }
+.pad { display: grid; gap: 6px; }
 .ok { color: #8be3a1; font-weight: 600; }
 .todo { color: #ffb36b; font-weight: 600; }
 .actions { display: flex; flex-direction: column; gap: 8px; }
