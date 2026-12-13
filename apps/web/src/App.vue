@@ -316,7 +316,31 @@ function raceSolids() {
   session.setSolids(solid ? track!.gates.flatMap((g) => gateSolids(g, groundAt(g.position[0], g.position[2]))) : []);
 }
 
+/** This run's misses and crashes, for telemetry; reported: its end was sent. */
+const raceRun = { missed: 0, crashes: 0, reported: true };
+const raceFacts = (runner: RaceRunner) => ({
+  track: runner.track.id, aircraft: flown.value ?? '', assist: flownLevel.value, format: runner.track.format,
+});
+function reportRaceStart(runner: RaceRunner) {
+  raceRun.missed = raceRun.crashes = 0;
+  raceRun.reported = false;
+  track({ type: 'race_start', ...raceFacts(runner) });
+}
+/** The run ends: finished, or left or restarted while racing (not on the grid or in the countdown). */
+function reportRaceEnd(finished: boolean) {
+  const runner = raceRunner;
+  if (!runner || raceRun.reported) return;
+  raceRun.reported = true;
+  if (!finished && runner.snapshot(RACER, session.sim.time).phase !== 'racing') return;
+  track({
+    type: 'race_finish', ...raceFacts(runner), finished, laps: runner.laps(RACER).length,
+    seconds: finished ? runner.result(RACER) : undefined, bestLap: runner.bestLap(RACER)?.time,
+    missed: raceRun.missed, crashes: raceRun.crashes,
+  });
+}
+
 function stopRace() {
+  reportRaceEnd(false);
   raceRunner = null;
   session.setSolids([]);
   raceGhost = undefined;
@@ -351,6 +375,7 @@ function startRace(choice: FlightChoice): boolean {
     stopRace();
     return false;
   }
+  reportRaceEnd(false); // a race flown before this one
   const runner = new RaceRunner(track);
   runner.addPilot(RACER);
   runner.on((e) => {
@@ -359,11 +384,16 @@ function startRace(choice: FlightChoice): boolean {
       : e.type === 'finish' ? 'finish' : e.type === 'lap' ? (e.best && e.lap! > 1 ? 'best' : 'lap') : undefined;
     if (cue) sound.play(cue, profile.value.soundVolume);
     if (e.type === 'lap') endLap(e.lapTime!);
-    if (e.type === 'finish') recordRace({ time: runner.result(RACER) });
+    if (e.type === 'finish') {
+      recordRace({ time: runner.result(RACER) });
+      reportRaceEnd(true);
+    }
+    if (e.type === 'missed') raceRun.missed++;
   });
   raceRunner = runner;
   session.crashDelay = RACE_CRASH_DELAY;
   session.respawn = () => {
+    raceRun.crashes++;
     if (track.crash === 'restart') runner.restart(RACER, session.sim.time);
     const airplane = findAircraft(flown.value ?? '')?.category === 'airplane';
     return runner.respawnPose(RACER, groundAt, airplane ? AIRPLANE_RESPAWN_SPEED : undefined);
@@ -372,14 +402,17 @@ function startRace(choice: FlightChoice): boolean {
   raceSolids();
   runner.start(session.sim.time);
   toGrid(runner);
+  reportRaceStart(runner);
   return true;
 }
 
 /** Restart race (Reset, the menu, Race again): back to the slot, the countdown again. */
 function restartRace() {
   if (!raceRunner) return;
+  reportRaceEnd(false);
   raceRunner.restart(RACER, session.sim.time);
   toGrid(raceRunner);
+  reportRaceStart(raceRunner);
 }
 
 function startNextLesson(tutorialId: string) {
