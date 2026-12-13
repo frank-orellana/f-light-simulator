@@ -33,7 +33,15 @@ export interface QuadSpec {
   battery: BatterySpec;
   /** The flight controller's rates in acro and sport (rates.ts), as it ships. Default Betaflight's. */
   rates?: QuadRates;
+  /**
+   * How hard a hit it survives, m/s into the surface: landing on its motors, and hitting
+   * anything with its frame. Default DEFAULT_CRASH.
+   */
+  crash?: { landing: number; frame: number };
 }
+
+/** Crash speeds for a quad without its own (QuadSpec.crash), m/s. */
+export const DEFAULT_CRASH = { landing: 6, frame: 7 };
 
 /** What a level asks of the flight controller. */
 interface ModeTuning {
@@ -128,15 +136,16 @@ export class Quadcopter implements FlightModel {
       inertia: [4 * outer * (a * a + ring) + box(body.height, middle), 4 * outer * (2 * a * a + 2 * ring) + box(middle, middle), 4 * outer * (a * a + ring) + box(body.height, middle)],
     };
     const h = body.height / 2, reach = body.width / 2;
+    const { landing, frame } = spec.crash ?? DEFAULT_CRASH;
     this.contacts = [
-      ...this.at.map((p): Contact => ({ at: [p[0], -h, p[2]], wheel: 'skid', crashSpeed: 6 })),
-      // Whoops bounce off things: only a hard hit ends the flight.
-      { at: [reach, 0, 0], crashSpeed: 7 }, { at: [-reach, 0, 0], crashSpeed: 7 },
-      { at: [0, 0, reach], crashSpeed: 7 }, { at: [0, 0, -reach], crashSpeed: 7 },
-      { at: [0, h + 0.01, 0], crashSpeed: 7 },
+      ...this.at.map((p): Contact => ({ at: [p[0], -h, p[2]], wheel: 'skid', crashSpeed: landing })),
+      // Quads bounce off things: only a hard hit ends the flight.
+      { at: [reach, 0, 0], crashSpeed: frame }, { at: [-reach, 0, 0], crashSpeed: frame },
+      { at: [0, 0, reach], crashSpeed: frame }, { at: [0, 0, -reach], crashSpeed: frame },
+      { at: [0, h + 0.01, 0], crashSpeed: frame },
       // The middle: a gate's post or bar thinner than the gaps between the points round it
       // would otherwise reach it, with those points pushed out of opposite sides.
-      { at: [0, 0, 0], crashSpeed: 7 },
+      { at: [0, 0, 0], crashSpeed: frame },
     ];
     this.spring = suspension(mass, 4, 0.003);
     this.maxThrust = steadyThrust(spec, 1);
