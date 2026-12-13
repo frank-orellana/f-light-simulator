@@ -508,6 +508,14 @@ const reset = () => {
 /** Reload bypassing the cache: Firefox honours the non-standard flag, others ignore it. */
 const reloadPage = () => (location as Location & { reload(force?: boolean): void }).reload(true);
 
+/** Opens the setup of that connected controller (from the welcome or another's setup). */
+async function setUpController(index: number) {
+  calibrating.value = false; // closed first, so the setup opens anew with that one's draft
+  selectPad(index);
+  await nextTick();
+  calibrating.value = true;
+}
+
 function saveCalibration(controller: ControllerProfile) {
   const p = pad.value!; // the dialog is only open while the controller is connected
   const key = p.key;
@@ -1268,7 +1276,7 @@ onErrorCaptured((_err, instance) => {
     v-if="calibrating && pad" :device-id="pad.id" :device-key="pad.key" :index="pad.index" :info="pad.info" :axes="pad.axes"
     :saved="padConfig" :others="otherControllers" :stick-mode="profile.stickMode" @stick-mode="changeStickMode"
     :category="findAircraft(profile.flight.aircraft)?.category ?? 'airplane'"
-    @save="saveCalibration" @close="calibrating = false"
+    :devices="pads" @save="saveCalibration" @close="calibrating = false" @pick="setUpController"
   />
 
   <ControllerConnect v-if="calibrating && !pad" @exit="calibrating = false" />
