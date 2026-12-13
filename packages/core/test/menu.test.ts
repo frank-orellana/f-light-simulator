@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findAircraft, offeredIn } from '../src/aircraft.ts';
-import { backFrom, canFly, firstAircraft, startScreen, stepAircraft } from '../src/menu.ts';
+import { backFrom, canFly, firstAircraft, resumeKind, startScreen, stepAircraft } from '../src/menu.ts';
 
 test('the menu opens on the modes the first time, then on the last flight set up', () => {
   assert.equal(startScreen(true, false), 'mode');
@@ -44,4 +44,22 @@ test('an aircraft is offered only in its own modes', () => {
   assert.ok(offeredIn(rc, 'freeflight') && offeredIn(rc, 'training') && offeredIn(rc, 'race') && !offeredIn(rc, 'mission'));
   assert.ok(offeredIn(piston, 'mission') && !offeredIn(piston, 'race'));
   assert.ok(offeredIn(findAircraft('cadet')!, 'race')); // no list: every mode
+});
+
+test('a paused run resumes as it was, with another aircraft of its type, or only starts anew', () => {
+  const flight = { aircraft: 'whoop', mode: 'freeflight' as const, map: 'marshfield' };
+  assert.equal(resumeKind(flight, flight), 'same');
+  assert.equal(resumeKind(flight, { ...flight, aircraft: 'racer' }), 'swap');
+  assert.equal(resumeKind(flight, { ...flight, aircraft: 'cadet' }), undefined); // another category
+  assert.equal(resumeKind(flight, { ...flight, map: 'town' }), undefined);
+  assert.equal(resumeKind(flight, { ...flight, mode: 'race' }), undefined);
+  assert.equal(resumeKind({ ...flight, map: undefined }, flight, 'marshfield'), 'same'); // the default map
+  const lesson = { aircraft: 'cadet', mode: 'training' as const, map: 'town', tutorial: 'a' };
+  assert.equal(resumeKind(lesson, lesson), 'same');
+  assert.equal(resumeKind(lesson, { ...lesson, tutorial: 'b' }), undefined);
+  assert.equal(resumeKind(lesson, { ...lesson, aircraft: 'kestrel' }), undefined); // fixed in a lesson
+  const race = { aircraft: 'whoop', mode: 'race' as const, map: 'town', track: 'loop' };
+  assert.equal(resumeKind(race, race), 'same');
+  assert.equal(resumeKind(race, { ...race, aircraft: 'racer' }), undefined); // fixed in a race
+  assert.equal(resumeKind(race, { ...race, track: 'other' }), undefined);
 });
