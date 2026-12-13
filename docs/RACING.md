@@ -73,7 +73,7 @@ Each kind is a shape for the pass test and a look. Sizes are inner openings, in 
 
 | Kind | Passes when the aircraft crosses the gate's plane… | Look | Default size |
 |---|---|---|---|
-| `square` (default) | inside a rectangle `width × height` | padded square frame with neon edges, on legs or floating | 1.5 × 1.5 (drone racing's 5 ft gate) |
+| `square` (default) | inside a rectangle `width × height`: any rectangle, wide or tall, not only squares | padded frame with neon edges, standing, or floating on legs | 1.5 × 1.5 (drone racing's 5 ft gate) |
 | `arch` | inside a rectangle, open at the top (pylon pair, air-race gate) | two tall poles, neon bands | 10 × 20 (planes) |
 | `ring` | inside a circle of `radius` | training's neon ring | r 0.75 |
 | `pole` | on one `side` of a vertical bar (`left` or `right` of the race direction), within `reach` | a pole or flag | h 3, reach 30 |
@@ -116,17 +116,20 @@ stuck in walls" (TODO.md): thin boxes make it more likely, so test it there firs
 ### Look
 
 "Better than training's", and the same family:
-- **Shared neon.** Move the Fresnel neon materials, GlowLayer set-up and guide-tube builder
-  out of `render/training.ts` into `render/neon.ts`; `render/training.ts` and the new
-  `render/race.ts` both use it.
-- **Gates are built once per track**, not pooled per frame like training's: a track can have
-  60 gates. One mesh per kind and part, drawn as thin instances, with a per-instance colour
-  for state. Frozen materials, no shadows from gates on Low.
+- **Shared neon** (built): `render/neon.ts` holds the Fresnel neon and flat materials and the
+  GlowLayer; `render/training.ts` and `render/race.ts` each make a kit from it and turn
+  their glow on only while they show something.
+- **Gates are built once per track** (built), not pooled per frame like training's. Each gate
+  is two meshes (the dark frame body merged into one, the neon edges into another, whose
+  material shows its state), its number, and a banner on start/finish: about three draw
+  calls a gate. Frozen world matrices and materials; gates cast no shadows. Thin instances
+  are for later, if long tracks show the draw calls on phones.
 - **State colours:** next gate bright, the one after dimmer, the rest faint, passed gates
   green then faint, a missed gate orange until passed.
-- **Numbers.** The course position floats over each gate (a small atlas texture, not text
-  meshes); a gate flown twice shows both.
-- **Start/finish** is chequered and shows the lap; start slots show as pads on the ground.
+- **Numbers.** The course position floats over each gate, facing the camera (a small
+  texture drawn once per gate); a gate flown twice shows both ("3·7").
+- **Start/finish** has a chequered banner; start slots show as pads on the ground. Poles
+  and bars carry neon chevrons pointing the side (or over, or under) to pass.
 - **Original designs**, no league or sponsor branding (the build's brand check applies).
 
 ### Guide tube
@@ -263,15 +266,23 @@ locally with the personal best.
 
 | Piece | Where |
 |---|---|
-| Race gates, start pads, guide tube, ghost | `render/race.ts`, using `render/neon.ts` |
-| HUD: time, lap, gate, last/best lap, split delta, countdown lights | `ui/RaceHud.vue` |
-| Results: times, laps, splits, personal best, Retry / Next track / Menu | `ui/RaceSummary.vue`, controller-first |
-| Track list on the start menu | `StartMenu.vue`, a `race` screen; core `menu.ts` gains it |
+| Race gates, start pads, guide tube (built); ghost (later) | `render/race.ts`, using `render/neon.ts`; `Renderer.setRace`, `setRaceProgress` |
+| HUD: countdown, time, lap, gate, last/best lap, delta, missed-gate warning, position | `ui/RaceHud.vue` |
+| Results: total, laps with the best marked, Race again (focused) / Track list | `ui/RaceSummary.vue` |
+| Track list, aircraft that fit, assist level | `StartMenu.vue`, its `race` screen; core `menu.ts` |
+| Restart race, Exit race | `InGameMenu.vue` (`race`); Reset restarts the race too |
+| Wiring | `App.vue`: `startRace`, `toGrid`, `restartRace`; the session's `respawn` and `crashDelay` (2 s) |
 | Track builder and map editor | their own subproject, `apps/builder` (see below) |
 | Strings | every file in `i18n/locales` |
 
-The mode is in `FLIGHT_MODES` already (`aircraft.ts`); add it to `AVAILABLE_MODES` only in
-dev builds until it is ready (see TODO "Hide unreleased features").
+Race is in `AVAILABLE_MODES`, so its menus are on in every build (asked for, 2026-12-12).
+Hide it again in release builds if needed (TODO "Hide unreleased features"). The 450 RC
+helicopter is offered in races, since it fits the gates.
+
+During a standing start's countdown the controls are held at idle (`NEUTRAL`). After a
+crash the aircraft is back past the last gate after 2 s; airplanes come back flying at
+`AIRPLANE_RESPAWN_SPEED`. Each reset tells the runner (`place`), so no gate counts
+across the jump.
 
 ## Track builder
 
@@ -397,11 +408,13 @@ Small vertical slices, one commit per concern:
    `race/track.ts`, `race/tracks.ts`, `race/runner.ts` (one-way, laps, best lap, practice,
    the missed-gate rules, restart, respawn, standings), tests in `gates.test.ts` and
    `race.test.ts`, and the first town track (`town-strip-loop`).
-2. **Racing on screen.** `render/neon.ts` out of `render/training.ts`; `render/race.ts`
-   (square, ring, pole, bar, start/finish, guide tube, numbers, states); `RaceHud.vue`,
-   countdown, `RaceSummary.vue`; a race screen in the start menu (dev builds).
-3. **Rules and bests.** Solid gates, crash resets wired to the session, personal bests
-   in the profile, recording and the best-lap ghost, telemetry.
+2. **Racing on screen** (done 2026-12-12, not yet played on devices). `render/neon.ts`;
+   `render/race.ts` (rectangles of any size, rings, arches, poles, bars, checkpoints,
+   start/finish, numbers, guide, start pads, state colours); `RaceHud.vue`, countdown,
+   `RaceSummary.vue`; the race screen in the start menu; Restart and Exit race in the
+   in-game menu; crash respawns past the last gate through the session.
+3. **Rules and bests.** Solid gates, personal bests in the profile, recording and the
+   best-lap ghost, telemetry, a player setting for the guide.
 4. **Track builder** (`apps/builder`): editor camera, gizmos, palette, course list, slots, settings,
    undo, test fly, save into the repo, checks. Then a Marshfield track made with it.
 5. **Map editor:** map objects, the catalogue and first prop models, turned boxes in the
