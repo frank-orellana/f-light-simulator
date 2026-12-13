@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // A finished race (docs/RACING.md, "Web"): total time, each lap with the best marked, and
-// Race again (focused, so a controller's confirm button or Enter starts it) or the track list.
+// Race again (focused, so a controller's confirm button or Enter starts it) or the track list,
+// and one racing tip.
 import { computed, onMounted, ref } from 'vue';
 import type { RaceRecord } from '@f-light/core/progress';
 import type { LapRecord } from '@f-light/core/race/runner';
 import { t } from '../i18n';
 import { raceTime } from './raceTime';
+import { nextTip } from './raceTips';
 
 const props = defineProps<{
   track: string;
@@ -22,6 +24,8 @@ const emit = defineEmits<{ again: []; menu: [] }>();
 const again = ref<HTMLButtonElement>();
 onMounted(() => again.value?.focus());
 const showLaps = computed(() => props.laps.length > 1);
+/** One tip for first-time racers per results card, a different one each race. */
+const tip = nextTip(t.race.tips.length);
 </script>
 
 <template>
@@ -51,6 +55,7 @@ const showLaps = computed(() => props.laps.length > 1);
           </li>
         </ol>
       </template>
+      <p v-if="tip >= 0" class="tip"><b>{{ t.race.tipTitle }}:</b> {{ t.race.tips[tip] }}</p>
       <div class="buttons">
         <button ref="again" class="primary" @click="emit('again')">{{ t.race.again }}</button>
         <button @click="emit('menu')">{{ t.race.menu }}</button>
@@ -82,6 +87,8 @@ p { margin: 0; }
 .laps li b { margin-left: auto; }
 .laps li.best { background: #173a28; }
 .laps li.void { opacity: 0.6; }
+.tip { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #17222e; color: #cfdbe6; font-size: 14px; }
+.tip b { color: #ffb36b; }
 .tag { font-size: 12px; color: #8be3a1; }
 .void .tag { color: #ffb36b; }
 .buttons { display: flex; gap: 8px; margin-top: 10px; }
