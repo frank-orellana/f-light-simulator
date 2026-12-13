@@ -345,9 +345,18 @@ one). Built so far (2026-12-13), first slice:
   `packages/core/src/data/tracks/<id>.json` with core `trackToJson` (a stable layout that
   diffs well) and lists a new track in `race/tracks.ts`, ready to commit. Export and import
   a file.
+- Test fly: Test fly (the first slot), or Fly from here on a slot or a gate, opens the game
+  (its dev server, at the address under Test flying; default http://localhost:5173/) in one
+  window kept for test flights, with the track as it is now in the URL (`#test-track=…`,
+  core `editor/testRun.ts`). From a gate it is a flying start 30 m before it, through the
+  rest of the course and, on a circuit, back through the start/finish. The game flies it at
+  once and again each time the builder sends it, as a test track (`setTestTrack`: found
+  before a built-in one with the same id). Dev only; no personal best, ghost or telemetry
+  is kept from it. Tested before saving: errors in Checks stop it as they stop a save.
+- Tooltips on every button and field.
 
-Next: test fly (open the game on the track from a slot or a gate), copy and paste, multi
-select, snapping to a grid, drag in the course list, and a Marshfield track made with it.
+Next: copy and paste, multi select, snapping to a grid, drag in the course list, and a
+Marshfield track made with it.
 
 ### What it does
 
@@ -478,8 +487,8 @@ Small vertical slices, one commit per concern:
    (Settings, Flying: `raceGuide`, the track's or one for all; `raceGhost`).
 4. **Track builder** (`apps/builder`): editor camera, gizmos, palette, course list, slots, settings,
    undo, test fly, save into the repo, checks. Then a Marshfield track made with it.
-   First slice in (2026-12-13): everything but test fly, copy and paste, multi-select and
-   grid snapping ("Track builder" above).
+   First slice in (2026-12-13), test fly and tooltips (2026-12-13): all but copy and
+   paste, multi-select and grid snapping ("Track builder" above).
 5. **Map editor:** map objects, the catalogue and first prop models, turned boxes in the
    physics, objects files; town's race park.
 6. **Indoor maps:** environment, floor, walls and ceiling, lights; a first indoor track.
