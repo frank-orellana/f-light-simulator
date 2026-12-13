@@ -140,10 +140,9 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     };
     const paving = s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron';
     if (s.kind === 'runway' && s.runway) {
-      // Keep the physical paving slab underneath (photo or asphalt) and lay a crisp procedural
-      // runway overlay on top so markings, thresholds and numbers stay sharp at any zoom.
-      body(photo ? 'paving' : (s.surface === 'concrete' ? 'concrete' : 'asphalt'));
-      overlays.push(buildRunwayOverlay(scene, s, n));
+      // Procedural runway overlays render the full pavement and markings (or grass corner
+      // markers) directly; skip the duplicate coplanar slab underneath to prevent z-fighting.
+      overlays.push(buildRunwayOverlay(scene, s, overlays.length));
     } else if (photo && paving) body('paving'); // markings in the photo
     else if (s.kind === 'runway') {
       body('asphalt');

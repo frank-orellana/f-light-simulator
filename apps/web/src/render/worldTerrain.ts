@@ -70,12 +70,19 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
   const flattenPois = !map.terrain && map.pois?.length ? map.pois : undefined;
   let meshHeights = heights;
   if (flattenPois) {
+    // Pad flatten radius by the tile's grid cell diagonal so coarse z9 triangles (~1 km cells)
+    // overlapping an airport have all three vertices levelled and never slope up through runways.
+    const pad = Math.hypot(dx, dz);
+    const cell = Math.max(dx, dz);
+    const paddedPois = flattenPois.map((p) => (
+      p.flatten === undefined ? p : { ...p, radius: p.radius + pad, blend: Math.max(p.blend ?? 300, cell) }
+    ));
     meshHeights = new Float32Array(size * size);
     for (let rw = 0; rw < size; rw++) {
       const z = r.z0 + rw * dz;
       for (let c = 0; c < size; c++) {
         const idx = rw * size + c;
-        meshHeights[idx] = applyPoiFlatten(flattenPois, r.x0 + c * dx, z, heights[idx] - base) + base;
+        meshHeights[idx] = applyPoiFlatten(paddedPois, r.x0 + c * dx, z, heights[idx] - base) + base;
       }
     }
   }
@@ -133,7 +140,7 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
   mesh.material = material;
   mesh.isPickable = false;
   mesh.freezeWorldMatrix();
-  return { mesh, hasGeometry: indices.length > 0 };
+  return { mesh, hasGeometry: indices.length > 0, chunk: meshHeights === heights ? chunk : { size, heights: meshHeights } };
 }
 
 async function fetchRemoteCached(url: string): Promise<Response | undefined> {
@@ -166,7 +173,8 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
   const material = new StandardMaterial('worldGround', scene);
   material.diffuseColor = Color3.White(); // the vertices' colours
   material.specularColor = Color3.Black();
-  material.zOffset = 2; // behind the map's own ground where they overlap
+  material.zOffset = 2; // behind the map's own ground and runways where they overlap
+  material.zOffsetUnits = 4;
   const loaded = new Map<string, Loaded>();
   const coarseTerrain = new Map<string, CoarseTerrainEntry>();
   const imagery = new Map<string, ImageryEntry>();
@@ -251,6 +259,7 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
     mat.diffuseColor = Color3.White();
     mat.specularColor = Color3.Black();
     mat.zOffset = 2;
+    mat.zOffsetUnits = 4;
     const dz = entry.tile.z - found.tile.z;
     if (dz === 0) {
       mat.diffuseTexture = found.texture;
@@ -367,8 +376,9 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
       clearOwnMaterial(entry);
       entry.mesh.dispose();
     }
-    entry.chunk = sampleSubChunk(best.tile, best.chunk, entry.tile, 6);
-    const built = tileMesh(scene, material, map, entry.tile, entry.chunk, skip);
+    const rawChunk = sampleSubChunk(best.tile, best.chunk, entry.tile, 6);
+    const built = tileMesh(scene, material, map, entry.tile, rawChunk, skip);
+    entry.chunk = built.chunk;
     entry.mesh = built.mesh;
     entry.hasGeometry = built.hasGeometry;
     entry.coarseZoom = best.tile.z;
@@ -404,8 +414,9 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
     fetchTerrainTile(name)
       .then((buffer) => {
         if (map !== forMap || loaded.get(name) !== entry) return; // moved on meanwhile
-        entry.chunk = decodeTerrain(buffer).chunks[0];
-        const built = tileMesh(scene, material, forMap, tile, entry.chunk, skip);
+        const rawChunk = decodeTerrain(buffer).chunks[0];
+        const built = tileMesh(scene, material, forMap, tile, rawChunk, skip);
+        entry.chunk = built.chunk;
         entry.mesh = built.mesh;
         entry.hasGeometry = built.hasGeometry;
         entry.mesh.setEnabled(false);
@@ -482,6 +493,9 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
       if (next === map) return;
       for (const name of [...loaded.keys()]) drop(name);
       for (const name of [...imagery.keys()]) dropImagery(name);
+      for (const [name, c] of [...coarseTerrain.entries()]) {
+        if (c.status === 'missing') coarseTerrain.delete(name);
+      }
       disposeBase();
       setCoversOrigin(false);
       map = next?.origin ? next : undefined;
@@ -586,6 +600,9 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
     dispose() {
       for (const name of [...loaded.keys()]) drop(name);
       for (const name of [...imagery.keys()]) dropImagery(name);
+      for (const [name, c] of [...coarseTerrain.entries()]) {
+        if (c.status === 'missing') coarseTerrain.delete(name);
+      }
       disposeBase();
       material.dispose();
     },
