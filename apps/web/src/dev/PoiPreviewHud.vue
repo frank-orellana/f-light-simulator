@@ -18,6 +18,9 @@ export interface PreviewStats {
   trees: number;
   imageryRings: number;
   worldReachKm: number;
+  startPos?: Vec3;
+  startHeadingDeg?: number;
+  pilotPos?: Vec3;
   loading: boolean;
   error?: string;
 }
@@ -42,6 +45,7 @@ const emit = defineEmits<{
   'set-season': [season: Season];
   'set-shadows': [on: boolean];
   'reset-camera': [];
+  'focus-point': [target: Vec3];
   reload: [];
   exit: [];
 }>();
@@ -67,6 +71,7 @@ const LAYER_ITEMS: readonly { key: keyof DebugLayers; label: string }[] = [
   { key: 'buildings', label: 'Buildings' },
   { key: 'runways', label: 'Runway overlay' },
   { key: 'worldTerrain', label: 'World terrain' },
+  { key: 'markers', label: 'Pilot & start' },
   { key: 'wireframe', label: 'Wireframe' },
   { key: 'fog', label: 'Fog / haze' },
 ];
@@ -188,6 +193,22 @@ function pickView(v: View) {
             {{ v.label }}
           </button>
           <button class="reload" :disabled="props.stats.loading" @click="emit('reload')">Reload</button>
+        </div>
+        <div v-if="props.stats.startPos || props.stats.pilotPos" class="row markers-row">
+          <button
+            v-if="props.stats.startPos"
+            title="Focus free camera on aircraft start"
+            @click="emit('focus-point', props.stats.startPos)"
+          >
+            <i class="dot start" /> Start ({{ String(props.stats.startHeadingDeg ?? 0).padStart(3, '0') }}°)
+          </button>
+          <button
+            v-if="props.stats.pilotPos"
+            title="Focus free camera on RC pilot position"
+            @click="emit('focus-point', props.stats.pilotPos)"
+          >
+            <i class="dot pilot" /> Pilot
+          </button>
         </div>
       </div>
 
@@ -409,6 +430,24 @@ button.reload {
   margin-left: auto;
   border-color: #4caf50;
   color: #b9f6ca;
+}
+.markers-row {
+  margin-top: 5px;
+}
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+.dot.start {
+  background: #ff8a3d;
+}
+.dot.pilot {
+  background: #1a7f37;
 }
 button:disabled {
   opacity: 0.5;

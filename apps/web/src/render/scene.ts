@@ -23,6 +23,7 @@ import { createBoundary } from './boundary';
 import { buildField, inFront, type Field } from './field';
 import { createSun } from './sun';
 import { createWorldTerrain } from './worldTerrain';
+import { createPreviewMarkers } from './previewMarkers';
 import { createRadioScreen } from './radioScreen';
 import { buildCabin, type Cabin } from './cabin';
 import { moveParts, PROP_DISC, type MovingModel } from './movingParts';
@@ -58,6 +59,7 @@ export interface DebugLayers {
   buildings: boolean;
   runways: boolean;
   worldTerrain: boolean;
+  markers: boolean;
   wireframe: boolean;
   fog: boolean;
 }
@@ -157,6 +159,7 @@ export function startRenderer(
   const boundary = createBoundary(scene, new Vector3(0.75, 0.83, 0.93));
   const sun = createSun(scene);
   const world = createWorldTerrain(scene);
+  const previewMarkers = createPreviewMarkers(scene);
   // What the trees cost, per pass (developers: ?debug=1).
   let treeStats: { dispose(): void } | undefined, stopped = false;
   if (debug) {
@@ -191,6 +194,7 @@ export function startRenderer(
     field?.dispose();
     ({ scenery, season } = getGraphics());
     world.setMap(map);
+    previewMarkers.setMap(map);
     field = buildField(scene, map, paint, scenery, season, world.baseTexture);
     fieldMap = map;
     sun.place(map, season);
@@ -385,13 +389,14 @@ export function startRenderer(
   let freeCam: ArcRotateCamera | undefined;
   let freeCamActive = false;
   const debugLayers: DebugLayers = {
-    trees: true, buildings: true, runways: true, worldTerrain: true, wireframe: false, fog: true,
+    trees: true, buildings: true, runways: true, worldTerrain: true, markers: false, wireframe: false, fog: true,
   };
   function applyDebugLayers() {
     field?.showTrees(debugLayers.trees);
     field?.showBuildings(debugLayers.buildings);
     field?.showRunways(debugLayers.runways);
     world.setEnabled(debugLayers.worldTerrain);
+    previewMarkers.setVisible(debugLayers.markers);
     scene.forceWireframe = debugLayers.wireframe;
     scene.fogEnabled = debugLayers.fog;
   }
@@ -526,11 +531,13 @@ export function startRenderer(
     if (freeCamActive && freeCam) {
       const eye = freeCam.globalPosition;
       world.update(dt, eye.x, eye.z, eye.y);
+      previewMarkers.update(eye);
       field?.update(eye, freeCam.target);
     } else {
       main.update(getView(), dt, graphics.fov);
       const eye = main.camera.globalPosition;
       world.update(dt, eye.x, eye.z, eye.y);
+      previewMarkers.update(eye);
       field?.update(eye, plane.position);
     }
     if (cabin && !freeCamActive && getView() === 'cockpit') cabin.update(state);
@@ -628,6 +635,7 @@ export function startRenderer(
       stopped = true;
       treeStats?.dispose();
       training.dispose();
+      previewMarkers.dispose();
       world.dispose();
       engine.dispose();
     },

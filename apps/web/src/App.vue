@@ -359,7 +359,7 @@ const previewSlug = ref(import.meta.env.DEV ? (new URLSearchParams(location.sear
 const previewFreeCamera = ref(true);
 const previewTelemetry = ref(false);
 const previewLayers = reactive<DebugLayers>({
-  trees: true, buildings: true, runways: true, worldTerrain: true, wireframe: false, fog: true,
+  trees: true, buildings: true, runways: true, worldTerrain: true, markers: true, wireframe: false, fog: true,
 });
 const previewGraphics = ref<GraphicsSettings>(defaultProfile().graphics);
 const previewPreset = computed(() => presetOf(previewGraphics.value));
@@ -410,6 +410,9 @@ async function useMap(id: string | undefined) {
     previewStats.trees = map.trees.length;
     previewStats.imageryRings = map.imagery?.length ?? 0;
     previewStats.worldReachKm = Math.round(((map.worldReach ?? 0) / 1000) * 10) / 10;
+    previewStats.startPos = [...map.start];
+    previewStats.startHeadingDeg = ((Math.round((map.startHeading * 180) / Math.PI) % 360) + 360) % 360;
+    previewStats.pilotPos = [...map.pilot];
     previewStats.loading = false;
     renderer?.setDebugLayers(previewLayers);
     if (previewFreeCamera.value) renderer?.setFreeCamera(true, [0, 0, 0]);
@@ -450,11 +453,15 @@ async function reloadPreview() {
   });
   await useMap(previewSlug.value);
 }
+function focusPreviewPoint(target: [number, number, number]) {
+  previewFreeCamera.value = true;
+  renderer?.setFreeCamera(true, target);
+}
 function exitPreview() {
   previewSlug.value = '';
   previewFreeCamera.value = false;
   renderer?.setFreeCamera(false);
-  renderer?.setDebugLayers({ trees: true, buildings: true, runways: true, worldTerrain: true, wireframe: false, fog: true });
+  renderer?.setDebugLayers({ trees: true, buildings: true, runways: true, worldTerrain: true, markers: false, wireframe: false, fog: true });
   setTelemetryEnabled(profile.value.telemetry);
   const url = new URL(location.href);
   url.searchParams.delete('preview');
@@ -905,6 +912,7 @@ onErrorCaptured((_err, instance) => {
     @set-shadows="setPreviewShadows"
     @set-season="setPreviewSeason"
     @reset-camera="renderer?.resetFreeCamera([0, 0, 0])"
+    @focus-point="focusPreviewPoint"
     @reload="reloadPreview"
     @exit="exitPreview"
   />
