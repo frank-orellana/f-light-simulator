@@ -1,0 +1,101 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { gateAxes, gateCrossing, gateMiddle, gateOpening, type Gate } from '../src/gates.ts';
+import type { Vec3 } from '../src/math.ts';
+
+const near = (a: number, b: number, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
+/** A move along +z through z = 0, at height y and x across. */
+const along = (x: number, y: number): [Vec3, Vec3] => [[x, y, -1], [x, y, 3]];
+
+const square: Gate = { kind: 'square', position: [0, 0, 0], heading: 0, width: 2, height: 2 };
+
+test('a square gate passes inside its opening and finds where in the move it was crossed', () => {
+  const c = gateCrossing(...along(0.5, 1), square);
+  assert.equal(c?.result, 'passed');
+  near(c!.t, 0.25);
+  near(c!.u, 0.5);
+  near(c!.v, 1);
+  assert.equal(gateCrossing(...along(1.5, 1), square), null);
+  assert.equal(gateCrossing(...along(0, 2.5), square), null);
+  assert.equal(gateCrossing(...along(0, -0.1), square), null);
+});
+
+test('a gate counts one way only unless it is not directional; reverse flies it the other way', () => {
+  const [a, b] = along(0, 1);
+  assert.equal(gateCrossing(b, a, square), null);
+  assert.equal(gateCrossing(b, a, square, { directional: false })?.result, 'passed');
+  assert.equal(gateCrossing(b, a, square, { reverse: true })?.result, 'passed');
+  assert.equal(gateCrossing(a, b, square, { reverse: true }), null);
+});
+
+test('forgiving gates report a near miss, and only going forward', () => {
+  assert.equal(gateCrossing(...along(3, 1), square, { forgiving: true })?.result, 'missed');
+  assert.equal(gateCrossing(...along(20, 1), square, { forgiving: true }), null);
+  const [a, b] = along(3, 1);
+  assert.equal(gateCrossing(b, a, square, { forgiving: true, directional: false }), null);
+});
+
+test('a fast move far past the gate still counts (no tunnelling)', () => {
+  assert.equal(gateCrossing([0, 1, -40], [0, 1, 60], square)?.result, 'passed');
+});
+
+test('a turned gate faces its heading: east-facing square crossed going east', () => {
+  const east: Gate = { ...square, position: [10, 0, 5], heading: Math.PI / 2 };
+  assert.equal(gateCrossing([9, 1, 5], [11, 1, 5], east)?.result, 'passed');
+  assert.equal(gateCrossing([9, 1, 4], [9, 1, 6], east), null);
+  // Right of an east-facing gate is south (-z).
+  near(gateCrossing([9, 1, 4.5], [11, 1, 4.5], east)!.u, 0.5);
+});
+
+test('a ring passes inside its circle, not in the corners of its square', () => {
+  const ring: Gate = { kind: 'ring', position: [0, 0, 0], heading: 0, width: 2, height: 2 };
+  assert.equal(gateCrossing(...along(0, 1.9), ring)?.result, 'passed');
+  assert.equal(gateCrossing(...along(0.9, 1.9), ring), null);
+});
+
+test('a pole passes on its side only, within reach and below its top', () => {
+  const left: Gate = { kind: 'pole', position: [0, 0, 0], heading: 0, width: 0, height: 5, side: 'left', reach: 10 };
+  assert.equal(gateCrossing(...along(-3, 1), left)?.result, 'passed');
+  assert.equal(gateCrossing(...along(3, 1), left), null);
+  assert.equal(gateCrossing(...along(-12, 1), left), null);
+  assert.equal(gateCrossing(...along(-3, 6), left), null);
+  const right: Gate = { ...left, side: 'right' };
+  assert.equal(gateCrossing(...along(3, 1), right)?.result, 'passed');
+});
+
+test('a bar passes over it (or under it, a limbo), within its length', () => {
+  const over: Gate = { kind: 'bar', position: [0, 0, 0], heading: 0, width: 4, height: 1, reach: 5 };
+  assert.equal(gateCrossing(...along(0, 2), over)?.result, 'passed');
+  assert.equal(gateCrossing(...along(0, 0.5), over), null);
+  assert.equal(gateCrossing(...along(3, 2), over), null);
+  assert.equal(gateCrossing(...along(0, 7), over), null);
+  const under: Gate = { ...over, side: 'below' };
+  assert.equal(gateCrossing(...along(0, 0.5), under)?.result, 'passed');
+  assert.equal(gateCrossing(...along(0, 2), under), null);
+});
+
+test('a dive gate (pitched down) is crossed going down through it', () => {
+  const dive: Gate = { ...square, position: [0, 5, 0], pitch: -Math.PI / 2 };
+  const { normal } = gateAxes(dive);
+  near(normal[1], -1);
+  // Its "up" now points along +z, so its opening spans z 0..2 at y 5.
+  assert.equal(gateCrossing([0, 6, 1], [0, 4, 1], dive)?.result, 'passed');
+  assert.equal(gateCrossing([0, 4, 1], [0, 6, 1], dive), null);
+});
+
+test('roll turns the opening: a tall narrow gate rolled 90° is wide and low', () => {
+  const tall: Gate = { kind: 'square', position: [0, 0, 0], heading: 0, width: 1, height: 4 };
+  assert.equal(gateCrossing(...along(0, 3), tall)?.result, 'passed');
+  const rolled: Gate = { ...tall, roll: Math.PI / 2 };
+  assert.equal(gateCrossing(...along(0, 3), rolled), null);
+  assert.equal(gateCrossing(...along(3, 0.2), rolled)?.result, 'passed');
+});
+
+test('gateMiddle and gateOpening', () => {
+  assert.deepEqual(gateMiddle(square).map((n) => Math.round(n * 1e9) / 1e9), [0, 1, 0]);
+  assert.equal(gateOpening(square), 2);
+  assert.equal(gateOpening({ ...square, kind: 'arch', height: 20 }), 2);
+  assert.equal(gateOpening({ ...square, kind: 'pole' }), undefined);
+  assert.equal(gateOpening({ ...square, kind: 'bar', height: 0.8 }), undefined);
+  assert.equal(gateOpening({ ...square, kind: 'bar', height: 0.8, side: 'below' }), 0.8);
+});

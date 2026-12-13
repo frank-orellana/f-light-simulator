@@ -1,0 +1,158 @@
+// Gates to fly through, past or over, shared by training lessons and races (docs/RACING.md,
+// "Gates"). A gate is a frame (where it stands, which way it faces) and a pass region in its
+// own plane; one crossing test serves every kind.
+import type { Vec3 } from './math.ts';
+
+export type GateKind = 'square' | 'arch' | 'ring' | 'pole' | 'bar' | 'checkpoint' | 'startFinish';
+/** Pole: pass on its left or right, seen flying along the gate's heading. Bar: over or under it. */
+export type GateSide = 'left' | 'right' | 'above' | 'below';
+
+export interface Gate {
+  kind: GateKind;
+  /** World metres: the middle of its bottom edge (where it stands), so resizing keeps it there. */
+  position: Vec3;
+  /** The direction to fly through it, rad: 0 is +z (north), positive turns towards +x. */
+  heading: number;
+  /** Tilt, rad: positive faces it upwards (fly up through it); -PI/2 is a dive gate. */
+  pitch?: number;
+  /** Turn about its facing, rad: positive moves its top to the right, seen flying through. */
+  roll?: number;
+  /**
+   * Square, arch, checkpoint, start/finish: inner width. Ring: inner diameter. Bar: its
+   * length. Pole: unused.
+   */
+  width: number;
+  /**
+   * Square, arch, checkpoint, start/finish: inner height. Ring: unused (the diameter). Bar:
+   * the bar's height above position. Pole: its height.
+   */
+  height: number;
+  /** Pole and bar only: which side to pass on. Default: pole right, bar above. */
+  side?: GateSide;
+  /** Pole and bar only: how far from the pole or bar a pass still counts, m. */
+  reach?: number;
+}
+
+/** How far beside a pole or over a bar a pass counts, when the gate does not say. */
+export const POLE_REACH = 30;
+export const BAR_REACH = 20;
+/**
+ * A crossing of the gate's plane outside its region counts as a miss within this many times
+ * half the region's larger side from its middle (training's forgiving gates: 5 radii).
+ */
+export const MISS_FACTOR = 5;
+
+export interface GateCrossing {
+  result: 'passed' | 'missed';
+  /** Where in the move the plane was crossed, 0 (prev) to 1 (curr): for timing inside a step. */
+  t: number;
+  /** The crossing point in the gate's plane: u to its right, v up from position. */
+  u: number;
+  v: number;
+}
+
+export interface CrossOptions {
+  /** Only crossings along the heading count (default true). */
+  directional?: boolean;
+  /** Report crossings near the region but outside it as 'missed' (default false). */
+  forgiving?: boolean;
+  /** Fly it against its heading (a course that takes a gate the other way). */
+  reverse?: boolean;
+}
+
+/** The gate's axes in world space: right (u), up (v) and normal (its facing). */
+export function gateAxes(gate: Pick<Gate, 'heading' | 'pitch' | 'roll'>): { right: Vec3; up: Vec3; normal: Vec3 } {
+  const sh = Math.sin(gate.heading), ch = Math.cos(gate.heading);
+  const sp = Math.sin(gate.pitch ?? 0), cp = Math.cos(gate.pitch ?? 0);
+  const normal: Vec3 = [sh * cp, sp, ch * cp];
+  const right0: Vec3 = [ch, 0, -sh];
+  const up0: Vec3 = [-sh * sp, cp, -ch * sp];
+  const roll = gate.roll ?? 0;
+  if (roll === 0) return { right: right0, up: up0, normal };
+  const sr = Math.sin(roll), cr = Math.cos(roll);
+  return {
+    right: [right0[0] * cr - up0[0] * sr, right0[1] * cr - up0[1] * sr, right0[2] * cr - up0[2] * sr],
+    up: [up0[0] * cr + right0[0] * sr, up0[1] * cr + right0[1] * sr, up0[2] * cr + right0[2] * sr],
+    normal,
+  };
+}
+
+/** The pass region's bounds in the gate's plane: [uMin, uMax, vMin, vMax]. */
+export function gateRegion(gate: Gate): [number, number, number, number] {
+  const half = gate.width / 2;
+  switch (gate.kind) {
+    case 'ring': return [-half, half, 0, gate.width];
+    case 'pole': {
+      const reach = gate.reach ?? POLE_REACH;
+      return gate.side === 'left' ? [-reach, 0, 0, gate.height] : [0, reach, 0, gate.height];
+    }
+    case 'bar': return gate.side === 'below'
+      ? [-half, half, 0, gate.height]
+      : [-half, half, gate.height, gate.height + (gate.reach ?? BAR_REACH)];
+    default: return [-half, half, 0, gate.height];
+  }
+}
+
+function inRegion(gate: Gate, u: number, v: number) {
+  if (gate.kind === 'ring') {
+    const r = gate.width / 2;
+    return u * u + (v - r) * (v - r) <= r * r;
+  }
+  const [u0, u1, v0, v1] = gateRegion(gate);
+  return u >= u0 && u <= u1 && v >= v0 && v <= v1;
+}
+
+/**
+ * Whether the move prev -> curr crosses the gate: through its region ('passed'), or near it
+ * when forgiving ('missed'); null if neither. A segment test, so fast aircraft never tunnel
+ * through a gate between two steps.
+ */
+export function gateCrossing(prev: Vec3, curr: Vec3, gate: Gate, options: CrossOptions = {}): GateCrossing | null {
+  const { directional = true, forgiving = false, reverse = false } = options;
+  const { right, up, normal } = gateAxes(gate);
+  const p = gate.position;
+  const sign = reverse ? -1 : 1;
+  const d0 = sign * ((prev[0] - p[0]) * normal[0] + (prev[1] - p[1]) * normal[1] + (prev[2] - p[2]) * normal[2]);
+  const d1 = sign * ((curr[0] - p[0]) * normal[0] + (curr[1] - p[1]) * normal[1] + (curr[2] - p[2]) * normal[2]);
+  const forward = d0 < 0 && d1 >= 0;
+  const backward = !directional && d0 > 0 && d1 <= 0;
+  if (!forward && !backward) return null;
+
+  const denom = d0 - d1;
+  const t = Math.abs(denom) > 1e-9 ? d0 / denom : 0.5;
+  const x = prev[0] + (curr[0] - prev[0]) * t - p[0];
+  const y = prev[1] + (curr[1] - prev[1]) * t - p[1];
+  const z = prev[2] + (curr[2] - prev[2]) * t - p[2];
+  const u = x * right[0] + y * right[1] + z * right[2];
+  const v = x * up[0] + y * up[1] + z * up[2];
+  if (inRegion(gate, u, v)) return { result: 'passed', t, u, v };
+  if (!forgiving || !forward) return null;
+  const [u0, u1, v0, v1] = gateRegion(gate);
+  const du = u - (u0 + u1) / 2, dv = v - (v0 + v1) / 2;
+  const missReach = MISS_FACTOR * Math.max(u1 - u0, v1 - v0) / 2;
+  return du * du + dv * dv <= missReach * missReach ? { result: 'missed', t, u, v } : null;
+}
+
+/** The middle of the gate's pass region, in world metres (where a guide line goes through). */
+export function gateMiddle(gate: Gate): Vec3 {
+  const { right, up } = gateAxes(gate);
+  const [u0, u1, v0, v1] = gateRegion(gate);
+  // Beside a pole or over a bar, aim a little way out rather than the middle of the reach.
+  const u = gate.kind === 'pole' ? Math.sign(u0 + u1) * Math.min(3, (u1 - u0) / 2) : (u0 + u1) / 2;
+  const v = gate.kind === 'bar' && gate.side !== 'below' ? v0 + Math.min(3, (v1 - v0) / 2) : (v0 + v1) / 2;
+  const p = gate.position;
+  return [p[0] + right[0] * u + up[0] * v, p[1] + right[1] * u + up[1] * v, p[2] + right[2] * u + up[2] * v];
+}
+
+/**
+ * The smallest opening an aircraft must fit through, m; undefined when the gate does not
+ * enclose it (beside a pole, over a bar).
+ */
+export function gateOpening(gate: Gate): number | undefined {
+  switch (gate.kind) {
+    case 'ring': case 'arch': return gate.width; // an arch is open at the top
+    case 'pole': return undefined;
+    case 'bar': return gate.side === 'below' ? gate.height : undefined;
+    default: return Math.min(gate.width, gate.height);
+  }
+}

@@ -4,6 +4,7 @@
 // Zero DOM, Vue, or Babylon dependencies; covered by `pnpm test`.
 import type { AssistLevel } from './assist.ts';
 import type { AircraftState, SpawnOptions } from './flightModel.ts';
+import { gateAxes, gateCrossing, type Gate } from './gates.ts';
 import type { Controls } from './input.ts';
 import { anchorToWorld, mapAnchor, type FieldMap, type MapAnchor } from './map.ts';
 import { rotate, type Vec3 } from './math.ts';
@@ -449,8 +450,8 @@ function insideZone(
 }
 
 /**
- * Checks whether the segment prev -> curr crosses the gate's plane.
- * Returns 'passed' if within radius, 'missed' if crossed forward within forgiveRadius, else null.
+ * Checks whether the segment prev -> curr crosses a ring gate centred on center (core gates.ts).
+ * Returns 'passed' if within radius, 'missed' if crossed forward within 5 radii when forgiving, else null.
  */
 function gateCrossResult(
   prev: Vec3,
@@ -462,31 +463,10 @@ function gateCrossResult(
   directional: boolean,
   forgiving: boolean,
 ): 'passed' | 'missed' | null {
-  const cp = Math.cos(pitch);
-  const nx = Math.sin(heading) * cp;
-  const ny = Math.sin(pitch);
-  const nz = Math.cos(heading) * cp;
-
-  const d0 = (prev[0] - center[0]) * nx + (prev[1] - center[1]) * ny + (prev[2] - center[2]) * nz;
-  const d1 = (curr[0] - center[0]) * nx + (curr[1] - center[1]) * ny + (curr[2] - center[2]) * nz;
-
-  const forwardCross = d0 < 0 && d1 >= 0;
-  const backwardCross = !directional && d0 > 0 && d1 <= 0;
-  if (!forwardCross && !backwardCross) return null;
-
-  const denom = d0 - d1;
-  const t = Math.abs(denom) > 1e-9 ? d0 / denom : 0.5;
-  const ix = prev[0] + (curr[0] - prev[0]) * t;
-  const iy = prev[1] + (curr[1] - prev[1]) * t;
-  const iz = prev[2] + (curr[2] - prev[2]) * t;
-
-  const rx = ix - center[0];
-  const ry = iy - center[1];
-  const rz = iz - center[2];
-  const dist2 = rx * rx + ry * ry + rz * rz;
-  if (dist2 <= radius * radius) return 'passed';
-  if (forgiving && forwardCross && dist2 <= (radius * 5) ** 2) return 'missed';
-  return null;
+  const { up } = gateAxes({ heading, pitch });
+  const position: Vec3 = [center[0] - up[0] * radius, center[1] - up[1] * radius, center[2] - up[2] * radius];
+  const gate: Gate = { kind: 'ring', position, heading, pitch, width: 2 * radius, height: 2 * radius };
+  return gateCrossing(prev, curr, gate, { directional, forgiving })?.result ?? null;
 }
 
 /** Evaluates a uniform Catmull-Rom spline at normalized parameter t in [0, count) (looping or clamped). */
