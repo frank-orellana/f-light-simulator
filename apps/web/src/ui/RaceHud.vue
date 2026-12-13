@@ -7,7 +7,8 @@ import type { RaceSnapshot } from '@f-light/core/race/runner';
 import { t } from '../i18n';
 import { raceDelta, raceTime } from './raceTime';
 
-const props = defineProps<{ snapshot: RaceSnapshot }>();
+/** pb: the stored personal best lap for this track, aircraft and flight mode. */
+const props = defineProps<{ snapshot: RaceSnapshot; pb?: number }>();
 
 /** GO stays up a moment after the countdown. */
 const showGo = ref(false);
@@ -30,12 +31,13 @@ const big = computed(() => (props.snapshot.phase === 'countdown' ? String(props.
       <span>{{ t.race.gate(snapshot.gate, snapshot.gates) }}</span>
       <span v-if="snapshot.pilots > 1">{{ t.race.position(snapshot.position, snapshot.pilots) }}</span>
     </div>
-    <div v-if="snapshot.lastLap !== null || snapshot.bestLap !== null" class="line laps">
+    <div v-if="snapshot.lastLap !== null || snapshot.bestLap !== null || pb !== undefined" class="line laps">
       <span v-if="snapshot.lastLap !== null">{{ t.race.last }} <b>{{ raceTime(snapshot.lastLap) }}</b></span>
       <span v-if="snapshot.bestLap !== null">{{ t.race.best }} <b>{{ raceTime(snapshot.bestLap) }}</b></span>
       <span v-if="snapshot.delta !== null" class="delta" :class="snapshot.delta <= 0 ? 'ahead' : 'behind'">
         {{ raceDelta(snapshot.delta) }}
       </span>
+      <span v-if="pb !== undefined">{{ t.race.pb }} <b>{{ raceTime(pb) }}</b></span>
     </div>
     <div v-if="snapshot.penalties > 0" class="line pen">{{ t.race.penalties(String(snapshot.penalties)) }}</div>
   </div>

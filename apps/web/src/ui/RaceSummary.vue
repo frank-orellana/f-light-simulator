@@ -2,6 +2,7 @@
 // A finished race (docs/RACING.md, "Web"): total time, each lap with the best marked, and
 // Race again (focused, so a controller's confirm button or Enter starts it) or the track list.
 import { computed, onMounted, ref } from 'vue';
+import type { RaceRecord } from '@f-light/core/progress';
 import type { LapRecord } from '@f-light/core/race/runner';
 import { t } from '../i18n';
 import { raceTime } from './raceTime';
@@ -12,6 +13,9 @@ const props = defineProps<{
   /** Total time; undefined when the run did not count (a one-way run with a missed gate). */
   result: number | undefined;
   best: LapRecord | undefined;
+  /** Stored personal bests (after this run), and what this run beat. */
+  pb?: RaceRecord;
+  newBest: { lap: boolean; time: boolean };
 }>();
 const emit = defineEmits<{ again: []; menu: [] }>();
 
@@ -30,6 +34,12 @@ const showLaps = computed(() => props.laps.length > 1);
         <p class="total">{{ raceTime(result) }}</p>
       </template>
       <p v-else class="void">{{ t.race.notCounted }}</p>
+      <p v-if="newBest.time || newBest.lap" class="new-best">{{ newBest.time ? t.race.newBest : t.race.newBestLap }}</p>
+      <p v-if="pb && (pb.bestTime !== undefined || pb.bestLap !== undefined)" class="label pb">
+        {{ t.race.personalBest }}:
+        <template v-if="pb.bestTime !== undefined"><b>{{ raceTime(pb.bestTime) }}</b></template>
+        <template v-if="pb.bestLap !== undefined"> · {{ t.race.bestLap }} <b>{{ raceTime(pb.bestLap) }}</b></template>
+      </p>
       <template v-if="showLaps">
         <h3>{{ t.race.lapsTitle }}</h3>
         <ol class="laps">
@@ -65,6 +75,8 @@ p { margin: 0; }
 .track, .label { color: #a9bac9; }
 .total { font-size: 40px; font-weight: 700; }
 .void { color: #ffb36b; }
+.new-best { color: #6be39a; font-weight: 700; font-size: 17px; }
+.pb b { color: #eef3f7; }
 .laps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
 .laps li { display: flex; gap: 8px; align-items: center; padding: 4px 8px; border-radius: 6px; background: #17222e; }
 .laps li b { margin-left: auto; }

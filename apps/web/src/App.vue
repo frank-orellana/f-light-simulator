@@ -18,7 +18,9 @@ import { defaultProfile, type ControllerProfile, type Profile, type TouchMode } 
 import type { AchievementSpec } from '@f-light/core/achievements';
 import { syncAchievements } from '@f-light/core/gameAccount';
 import { findLesson, nextLessonInTrack } from '@f-light/core/lessons';
-import { recordTutorialCompletion, recordTutorialScore, recordTutorialStep } from '@f-light/core/progress';
+import {
+  raceKey, recordRaceResult, recordTutorialCompletion, recordTutorialScore, recordTutorialStep,
+} from '@f-light/core/progress';
 import { TrainingRunner, type ResolvedSpawn, type TrainingSnapshot } from '@f-light/core/training';
 import { findTutorial } from '@f-light/core/tutorials';
 import { applySetup, withSetup, type AircraftSetup } from '@f-light/core/setup';
@@ -264,6 +266,26 @@ const raceName = computed(() => {
   return t.raceTracks[id as keyof typeof t.raceTracks]?.name ?? id;
 });
 const groundAt = (x: number, z: number) => session.sim.world.heightAt(x, z);
+/** This race's bests are kept per track, aircraft and flight mode (progress raceKey). */
+const raceRecordKey = () => raceKey(raceRunner?.track.id ?? '', flown.value ?? '', flownLevel.value);
+/** The stored personal bests for what is flown now (the HUD's PB). */
+const racePb = computed(() => {
+  void raceSnapshot.value; // again as the race goes on (a new best, another flight mode)
+  return raceRunner ? profile.value.progress.races?.[raceRecordKey()] : undefined;
+});
+/** What this run beat, for the results. */
+const raceNewBest = reactive({ lap: false, time: false });
+
+/** Keeps a counted lap or a finished race in the personal bests (not in practice). */
+function recordRace(result: { lap?: number; time?: number }) {
+  if (!raceRunner || raceRunner.track.format === 'practice' || !flown.value) return;
+  const res = recordRaceResult(profile.value.progress, raceRecordKey(), result);
+  if (!res.newLap && !res.newTime) return;
+  raceNewBest.lap ||= res.newLap;
+  raceNewBest.time ||= res.newTime;
+  profile.value.progress = res.progress;
+  save();
+}
 
 /**
  * The race's gates are solid when its track says so, except on Easy (soft gates: an open
@@ -294,6 +316,7 @@ function toGrid(runner: RaceRunner) {
   renderer?.setPilot(pilot);
   runner.place(RACER, session.aircraft.state.position, session.sim.time);
   movedByReset = false;
+  raceNewBest.lap = raceNewBest.time = false;
   raceSnapshot.value = runner.snapshot(RACER, session.sim.time);
   if (raceSnapshot.value.countdown) sound.play('count', profile.value.soundVolume);
 }
@@ -312,6 +335,8 @@ function startRace(choice: FlightChoice): boolean {
     const cue = e.type === 'gate' ? 'gate' : e.type === 'missed' ? 'missed' : e.type === 'go' ? 'go'
       : e.type === 'finish' ? 'finish' : e.type === 'lap' ? (e.best && e.lap! > 1 ? 'best' : 'lap') : undefined;
     if (cue) sound.play(cue, profile.value.soundVolume);
+    if (e.type === 'lap' && !runner.laps(RACER).at(-1)?.void) recordRace({ lap: e.lapTime });
+    if (e.type === 'finish') recordRace({ time: runner.result(RACER) });
   });
   raceRunner = runner;
   session.crashDelay = RACE_CRASH_DELAY;
@@ -1062,10 +1087,11 @@ onErrorCaptured((_err, instance) => {
     @replay="replayLesson" @next="startNextLesson" @menu="flying = false"
   />
 
-  <RaceHud v-if="flying && raceSnapshot && !raceDone" :snapshot="raceSnapshot" />
+  <RaceHud v-if="flying && raceSnapshot && !raceDone" :snapshot="raceSnapshot" :pb="racePb?.bestLap" />
   <RaceSummary
     v-if="flying && raceRunner && raceDone" :track="raceName"
     :laps="raceRunner.laps(RACER)" :result="raceRunner.result(RACER)" :best="raceRunner.bestLap(RACER)"
+    :pb="racePb" :new-best="raceNewBest"
     @again="restartRace" @menu="flying = false"
   />
 
