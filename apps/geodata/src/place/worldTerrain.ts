@@ -20,7 +20,7 @@ import { mercatorPixel } from './tiles.ts';
 const TOLERANCE = 1 / 16;
 
 /** The tiles cameras within the square radius m around the origin may draw, and their parents. */
-function tilesNear(origin: GeoPoint, radius: number) {
+export function tilesNear(origin: GeoPoint, radius: number) {
   const found = new Map<string, TileKey>();
   const add = (t: TileKey) => {
     for (; t.z >= WORLD_TILES.minZoom && !found.has(tileName(t)); t = { z: t.z - 1, x: t.x >> 1, y: t.y >> 1 }) {

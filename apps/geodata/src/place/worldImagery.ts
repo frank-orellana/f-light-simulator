@@ -1,0 +1,323 @@
+// Shared Web Mercator world imagery tiles (z/x/y.jpg) for f-light-simulator's worldTerrain.ts
+// and groundMaterial.ts. Covers the exact same tile set as worldTerrain.ts (tilesNear), baked
+// once into places/tiles/imagery/z/x/y.jpg (512 x 512 JPEG) and shared across nearby places.
+//
+// Uses an ordered source cascade (e.g. regional ortho -> US NAIP -> global EOX Sentinel-2
+// cloudless 2016 CC BY 4.0) so state borders and coastlines fill seamlessly with zero black
+// no-data boxes. Source tiles are cached in data/cache/build/tiles/<sourceId>/z/y/x.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
+import sharp from 'sharp';
+import { BUILD_CACHE } from '../paths.ts';
+import { sniffImageType } from '../tiles.ts';
+import { tileName, type GeoPoint, type TileKey } from './simCore.ts';
+import { network, sleep, TILE } from './tiles.ts';
+import { tilesNear } from './worldTerrain.ts';
+
+/** Output tile size in pixels (2 x 2 sub-tiles at z+1 -> 512 px). */
+const OUT_PX = TILE * 2;
+const UA = 'geodata world imagery baker';
+
+export interface WorldImagerySource {
+  id: string;
+  url: string;
+  maxZoom: number;
+}
+
+interface SourceDbRow {
+  id: string;
+  endpoint: string | null;
+  sample_url: string | null;
+  sample_max_native_zoom: number | null;
+}
+
+/**
+ * Builds an ordered source cascade from data/index.sqlite:
+ *   preferredId (if XYZ/WMTS) -> us-naip (for US places) -> world-eox-s2cloudless (global CC BY 4.0).
+ */
+export function resolveWorldImagerySources(
+  db: DatabaseSync,
+  preferredId?: string,
+  options?: { isUs?: boolean },
+): WorldImagerySource[] {
+  const wanted: string[] = [];
+  if (preferredId) wanted.push(preferredId);
+  if ((options?.isUs || preferredId?.startsWith('us-')) && preferredId !== 'us-naip') {
+    wanted.push('us-naip');
+  }
+  if (preferredId !== 'world-eox-s2cloudless') wanted.push('world-eox-s2cloudless');
+
+  const out: WorldImagerySource[] = [];
+  const seen = new Set<string>();
+  const stmt = db.prepare('SELECT id, endpoint, sample_url, sample_max_native_zoom FROM sources WHERE id = ?');
+  for (const id of wanted) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const row = stmt.get(id) as unknown as SourceDbRow | undefined;
+    if (!row) continue;
+    const url = row.sample_url?.includes('{z}')
+      ? row.sample_url
+      : row.endpoint?.includes('{z}')
+        ? row.endpoint
+        : undefined;
+    if (!url) continue;
+    const maxZoom = row.sample_max_native_zoom ?? (id === 'world-eox-s2cloudless' ? 14 : id === 'us-naip' ? 16 : 19);
+    out.push({ id: row.id, url, maxZoom });
+  }
+  return out;
+}
+
+/** Fetches a single raw source tile file into BUILD_CACHE, returning undefined on 404/non-image. */
+async function fetchCachedTileBytes(src: WorldImagerySource, z: number, x: number, y: number): Promise<Buffer | undefined> {
+  const file = join(BUILD_CACHE, 'tiles', src.id, String(z), String(y), `${x}`);
+  if (existsSync(file)) {
+    const cached = readFileSync(file);
+    return cached.length > 0 ? cached : undefined;
+  }
+  if (network.offline) return undefined;
+  const address = src.url.replace('{z}', String(z)).replace('{y}', String(y)).replace('{x}', String(x));
+  let response: Response | undefined;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      response = await fetch(address, { headers: { 'User-Agent': UA, Accept: 'image/*' } });
+      if (response.ok || response.status === 404 || response.status === 204) break;
+    } catch {
+      response = undefined;
+    }
+    await sleep(1000 * (attempt + 1));
+  }
+  mkdirSync(dirname(file), { recursive: true });
+  if (!response?.ok) {
+    if (response && (response.status === 404 || response.status === 204)) {
+      writeFileSync(file, Buffer.alloc(0)); // cache negative result to avoid repeated 404s
+    }
+    return undefined;
+  }
+  const buf = Buffer.from(await response.arrayBuffer());
+  if (!sniffImageType(buf)) {
+    writeFileSync(file, Buffer.alloc(0));
+    return undefined;
+  }
+  writeFileSync(file, buf);
+  await sleep(40);
+  return buf;
+}
+
+/** Fetches a 256 x 256 RGB buffer from one source at (z, x, y), cropping/upscaling if z > src.maxZoom. */
+async function fetchSourceRgb(src: WorldImagerySource, z: number, x: number, y: number): Promise<Buffer | undefined> {
+  if (z <= src.maxZoom) {
+    const bytes = await fetchCachedTileBytes(src, z, x, y);
+    if (!bytes) return undefined;
+    try {
+      const { data } = await sharp(bytes).resize(TILE, TILE).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      return data;
+    } catch {
+      return undefined;
+    }
+  }
+  const dz = z - src.maxZoom;
+  if (dz > 6) return undefined;
+  const ax = x >> dz, ay = y >> dz;
+  const bytes = await fetchCachedTileBytes(src, src.maxZoom, ax, ay);
+  if (!bytes) return undefined;
+  const sub = Math.max(1, TILE >> dz);
+  const left = Math.min(TILE - sub, (x - (ax << dz)) * sub);
+  const top = Math.min(TILE - sub, (y - (ay << dz)) * sub);
+  try {
+    const { data } = await sharp(bytes)
+      .resize(TILE, TILE)
+      .extract({ left, top, width: sub, height: sub })
+      .resize(TILE, TILE)
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    return data;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Finds connected large near-black no-data regions (e.g. MassGIS outside state / open sea)
+ * in a TILE x TILE RGB buffer. Returns a mask (1 = no-data) and the count of no-data pixels.
+ */
+function findNoDataMask(rgb: Buffer): { mask: Uint8Array; count: number } {
+  const n = TILE, total = n * n;
+  const MIN_AREA = 400;
+  const dark = (i: number) => rgb[i * 3] + rgb[i * 3 + 1] + rgb[i * 3 + 2] < 24;
+  const seen = new Uint8Array(total);
+  const mask = new Uint8Array(total);
+  let count = 0;
+
+  for (let start = 0; start < total; start++) {
+    if (seen[start] || !dark(start)) continue;
+    const area: number[] = [start];
+    seen[start] = 1;
+    for (let k = 0; k < area.length; k++) {
+      const i = area[k];
+      const x = i % n;
+      if (x > 0 && !seen[i - 1] && dark(i - 1)) { seen[i - 1] = 1; area.push(i - 1); }
+      if (x < n - 1 && !seen[i + 1] && dark(i + 1)) { seen[i + 1] = 1; area.push(i + 1); }
+      if (i >= n && !seen[i - n] && dark(i - n)) { seen[i - n] = 1; area.push(i - n); }
+      if (i < total - n && !seen[i + n] && dark(i + n)) { seen[i + n] = 1; area.push(i + n); }
+    }
+    if (area.length >= MIN_AREA) {
+      for (const i of area) { mask[i] = 1; count++; }
+    }
+  }
+  if (!count || count === total) return { mask, count };
+
+  // Dilate by 2 px to swallow dark JPEG compression fringe at coverage boundaries.
+  let edge: number[] = [];
+  for (let i = 0; i < total; i++) if (mask[i]) edge.push(i);
+  for (let step = 0; step < 2; step++) {
+    const next: number[] = [];
+    for (const i of edge) {
+      const x = i % n;
+      for (const j of [
+        x > 0 ? i - 1 : -1,
+        x < n - 1 ? i + 1 : -1,
+        i >= n ? i - n : -1,
+        i < total - n ? i + n : -1,
+      ]) {
+        if (j >= 0 && !mask[j]) { mask[j] = 1; count++; next.push(j); }
+      }
+    }
+    edge = next;
+  }
+  return { mask, count };
+}
+
+/** Fetches a 256 x 256 RGB tile through the source cascade, filling missing/no-data areas from fallbacks. */
+async function compositeSubTile(
+  sources: readonly WorldImagerySource[],
+  z: number,
+  x: number,
+  y: number,
+): Promise<Buffer | undefined> {
+  let base: Buffer | undefined;
+  let missing: Uint8Array | undefined;
+  let missingCount = TILE * TILE;
+
+  for (const src of sources) {
+    const rgb = await fetchSourceRgb(src, z, x, y);
+    if (!rgb) continue;
+    const { mask, count } = findNoDataMask(rgb);
+    if (count === TILE * TILE) continue; // entirely black/no-data
+
+    if (!base) {
+      base = Buffer.from(rgb);
+      missing = mask;
+      missingCount = count;
+    } else if (missing) {
+      for (let i = 0; i < TILE * TILE; i++) {
+        if (missing[i] && !mask[i]) {
+          base[i * 3] = rgb[i * 3];
+          base[i * 3 + 1] = rgb[i * 3 + 1];
+          base[i * 3 + 2] = rgb[i * 3 + 2];
+          missing[i] = 0;
+          missingCount--;
+        }
+      }
+    }
+    if (missingCount === 0) break;
+  }
+  return base;
+}
+
+/** Downsamples 4 already-baked child JPEGs (2 x 2) into one parent 512 x 512 JPEG with zero network I/O. */
+async function bakeFromChildren(tile: TileKey, outDir: string): Promise<Buffer | undefined> {
+  const childFiles = [
+    join(outDir, `${tileName({ z: tile.z + 1, x: tile.x * 2, y: tile.y * 2 })}.jpg`),
+    join(outDir, `${tileName({ z: tile.z + 1, x: tile.x * 2 + 1, y: tile.y * 2 })}.jpg`),
+    join(outDir, `${tileName({ z: tile.z + 1, x: tile.x * 2, y: tile.y * 2 + 1 })}.jpg`),
+    join(outDir, `${tileName({ z: tile.z + 1, x: tile.x * 2 + 1, y: tile.y * 2 + 1 })}.jpg`),
+  ];
+  if (!childFiles.every((f) => existsSync(f))) return undefined;
+
+  const out = Buffer.alloc(OUT_PX * OUT_PX * 3);
+  const positions: [number, number][] = [[0, 0], [TILE, 0], [0, TILE], [TILE, TILE]];
+  for (let k = 0; k < 4; k++) {
+    const { data } = await sharp(childFiles[k]).resize(TILE, TILE).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const [ox, oy] = positions[k];
+    for (let row = 0; row < TILE; row++) {
+      data.copy(out, ((oy + row) * OUT_PX + ox) * 3, row * TILE * 3, (row + 1) * TILE * 3);
+    }
+  }
+  return sharp(out, { raw: { width: OUT_PX, height: OUT_PX, channels: 3 } })
+    .jpeg({ quality: 80, mozjpeg: true })
+    .toBuffer();
+}
+
+/** Bakes one 512 x 512 world imagery tile by compositing its 2 x 2 children at z + 1. */
+async function bakeTile(tile: TileKey, sources: readonly WorldImagerySource[], outDir: string): Promise<Buffer | undefined> {
+  const fromKids = await bakeFromChildren(tile, outDir);
+  if (fromKids) return fromKids;
+
+  const out = Buffer.alloc(OUT_PX * OUT_PX * 3);
+  let filled = 0;
+  for (let dy = 0; dy < 2; dy++) {
+    for (let dx = 0; dx < 2; dx++) {
+      const sub = await compositeSubTile(sources, tile.z + 1, tile.x * 2 + dx, tile.y * 2 + dy);
+      if (!sub) continue;
+      filled++;
+      const ox = dx * TILE, oy = dy * TILE;
+      for (let row = 0; row < TILE; row++) {
+        sub.copy(out, ((oy + row) * OUT_PX + ox) * 3, row * TILE * 3, (row + 1) * TILE * 3);
+      }
+    }
+  }
+  if (!filled) return undefined;
+  return sharp(out, { raw: { width: OUT_PX, height: OUT_PX, channels: 3 } })
+    .jpeg({ quality: 80, mozjpeg: true })
+    .toBuffer();
+}
+
+export interface BakeWorldImageryOptions {
+  /** Overwrite already-baked tiles instead of skipping them. */
+  force?: boolean;
+}
+
+/**
+ * Bakes Web Mercator world imagery tiles within radius m of origin into outDir/z/x/y.jpg
+ * (matching worldTerrain.ts's exact tile grid). Skips tiles already on disk unless force is set.
+ */
+export async function bakeWorldImagery(
+  name: string,
+  origin: GeoPoint,
+  radius: number,
+  sources: readonly WorldImagerySource[],
+  outDir: string,
+  options?: BakeWorldImageryOptions,
+) {
+  if (!sources.length) {
+    console.log(`${name}: no world imagery sources available; skipped`);
+    return;
+  }
+  // Sort finest-first (z = 13 -> 9) so parent tiles reuse freshly baked child tiles with zero extra fetches.
+  const tiles = tilesNear(origin, radius).sort((a, b) => b.z - a.z || a.y - b.y || a.x - b.x);
+  console.log(`${name}: world imagery cascade: ${sources.map((s) => s.id).join(' → ')}`);
+  let written = 0, skipped = 0, missing = 0, bytes = 0;
+  for (const [n, tile] of tiles.entries()) {
+    const file = join(outDir, `${tileName(tile)}.jpg`);
+    if (!options?.force && existsSync(file)) {
+      skipped++;
+      continue;
+    }
+    const jpeg = await bakeTile(tile, sources, outDir);
+    if (!jpeg) {
+      missing++;
+      continue;
+    }
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, jpeg);
+    written++;
+    bytes += jpeg.length;
+    process.stdout.write(`\r${name}: ${n + 1}/${tiles.length} imagery tiles (${written} written)`);
+  }
+  console.log(
+    `\n${name}: ${tiles.length} world imagery tiles within ${radius / 1000} km, `
+    + `${written} written (${(bytes / 1e6).toFixed(2)} MB), ${skipped} cached${missing ? `, ${missing} unavailable` : ''}`,
+  );
+}
