@@ -1111,6 +1111,7 @@ export const en = {
       title: 'Press any button',
       text: 'Move a stick or press a button on your controller so we can find it. Keyboard and touch keep working.',
       waiting: 'Waiting for a controller…',
+      notFound: "Not found? Some controllers need a driver or another connection. On Windows, connect a Nintendo Switch Pro controller by Bluetooth: over a USB cable it needs Steam's driver.",
     },
     startOver: 'Start over',
     useKeys: 'Use keyboard or touch instead',

@@ -1100,6 +1100,7 @@ export const es: Messages = {
       title: 'Pulsa cualquier botón',
       text: 'Mueve un stick o pulsa un botón de tu control para que lo encontremos. El teclado y la pantalla táctil siguen funcionando.',
       waiting: 'Esperando un control…',
+      notFound: '¿No aparece? Algunos controles necesitan un controlador o otra conexión. En Windows, conecta un mando Nintendo Switch Pro por Bluetooth: con cable USB necesita el controlador de Steam.',
     },
     startOver: 'Empezar de nuevo',
     useKeys: 'Usar teclado o pantalla táctil',
