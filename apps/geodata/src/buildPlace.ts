@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { openIndex } from './db.ts';
-import { findAirportByCode } from './ourairports.ts';
+import { findAirportByCode, getOurAirportRunways } from './ourairports.ts';
 import { PLACES_DIR } from './paths.ts';
 import { TERRAIN_SOURCE } from './place/elevation.ts';
 import { buildFeatures, FEATURE_FILES } from './place/features.ts';
@@ -62,38 +62,77 @@ const lookupCode = (knownRecipe?.icao ?? code).toUpperCase();
 
 const db = openIndex();
 interface AirportRow {
-  site_no: string; id: string; icao: string | null; name: string; state: string | null; lat: number; lon: number;
+  site_no: string; id: string; icao: string | null; name: string; state: string | null; country: string | null; lat: number; lon: number;
   elevation_ft: number | null; pattern_altitude_ft: number | null; cycle: string;
 }
-const airport = db.prepare(`SELECT site_no, id, icao, name, state, lat, lon, elevation_ft, pattern_altitude_ft, cycle
+const faaAirport = db.prepare(`SELECT site_no, id, icao, name, state, country, lat, lon, elevation_ft, pattern_altitude_ft, cycle
   FROM airports WHERE icao = ? OR id = ? ORDER BY (icao = ?) DESC LIMIT 1`)
   .get(lookupCode, lookupCode.replace(/^K/, ''), lookupCode) as unknown as AirportRow | undefined;
-if (!airport) throw new Error(`${lookupCode} is not in data/index.sqlite: run pnpm airports`);
 
-const runwayRows = db.prepare('SELECT id, length_ft, width_ft, surface FROM runways WHERE site_no = ? ORDER BY id')
-  .all(airport.site_no) as unknown as { id: string; length_ft: number | null; width_ft: number | null; surface: string | null }[];
-const endRows = db.prepare(`SELECT runway, id, true_heading, lat, lon, elevation_ft, displaced_threshold_ft
-  FROM runway_ends WHERE site_no = ? ORDER BY runway, id`).all(airport.site_no) as unknown as {
-  runway: string; id: string; true_heading: number | null; lat: number | null; lon: number | null;
-  elevation_ft: number | null; displaced_threshold_ft: number | null;
-}[];
+const ourAirport = await findAirportByCode(faaAirport?.icao ?? faaAirport?.id ?? lookupCode, db).catch(() => null);
+if (!faaAirport && !ourAirport) {
+  throw new Error(`${lookupCode} was not found in FAA NASR (data/index.sqlite) or OurAirports`);
+}
 
-const runways: PlaceRunway[] = runwayRows.map((r) => ({
-  id: r.id,
-  length_m: ftToM(r.length_ft),
-  width_m: ftToM(r.width_ft),
-  surface: r.surface,
-  src: { length_ft: r.length_ft, width_ft: r.width_ft },
-  ends: endRows.filter((e) => e.runway === r.id).map((e) => ({
-    id: e.id,
-    trueHeading_deg: e.true_heading,
-    lat: e.lat,
-    lon: e.lon,
-    elevation_m: ftToM(e.elevation_ft),
-    displacedThreshold_m: ftToM(e.displaced_threshold_ft),
-    src: { elevation_ft: e.elevation_ft, displacedThreshold_ft: e.displaced_threshold_ft },
-  })),
-}));
+const airportSourceId = faaAirport ? 'faa-nasr' : 'ourairports';
+const airport: AirportRow = faaAirport ?? {
+  site_no: '',
+  id: ourAirport!.local || ourAirport!.code || ourAirport!.ident,
+  icao: ourAirport!.code || ourAirport!.ident,
+  name: ourAirport!.name,
+  state: ourAirport!.region?.startsWith('US-') ? ourAirport!.region.slice(3) : null,
+  country: ourAirport!.country || null,
+  lat: ourAirport!.lat,
+  lon: ourAirport!.lon,
+  elevation_ft: ourAirport!.elevation_ft,
+  pattern_altitude_ft: null,
+  cycle: 'ourairports',
+};
+
+const runways: PlaceRunway[] = faaAirport
+  ? (() => {
+    const runwayRows = db.prepare('SELECT id, length_ft, width_ft, surface FROM runways WHERE site_no = ? ORDER BY id')
+      .all(faaAirport.site_no) as unknown as { id: string; length_ft: number | null; width_ft: number | null; surface: string | null }[];
+    const endRows = db.prepare(`SELECT runway, id, true_heading, lat, lon, elevation_ft, displaced_threshold_ft
+      FROM runway_ends WHERE site_no = ? ORDER BY runway, id`).all(faaAirport.site_no) as unknown as {
+      runway: string; id: string; true_heading: number | null; lat: number | null; lon: number | null;
+      elevation_ft: number | null; displaced_threshold_ft: number | null;
+    }[];
+    return runwayRows.map((r) => ({
+      id: r.id,
+      length_m: ftToM(r.length_ft),
+      width_m: ftToM(r.width_ft),
+      surface: r.surface,
+      src: { length_ft: r.length_ft, width_ft: r.width_ft },
+      ends: endRows.filter((e) => e.runway === r.id).map((e) => ({
+        id: e.id,
+        trueHeading_deg: e.true_heading,
+        lat: e.lat,
+        lon: e.lon,
+        elevation_m: ftToM(e.elevation_ft),
+        displacedThreshold_m: ftToM(e.displaced_threshold_ft),
+        src: { elevation_ft: e.elevation_ft, displacedThreshold_ft: e.displaced_threshold_ft },
+      })),
+    }));
+  })()
+  : (await getOurAirportRunways(ourAirport!.ident, {
+    lat: ourAirport!.lat, lon: ourAirport!.lon, elevation_ft: ourAirport!.elevation_ft,
+  })).map((r) => ({
+    id: r.id,
+    length_m: ftToM(r.length_ft),
+    width_m: ftToM(r.width_ft),
+    surface: r.surface,
+    src: { length_ft: r.length_ft, width_ft: r.width_ft },
+    ends: r.ends.map((e) => ({
+      id: e.id,
+      trueHeading_deg: e.true_heading,
+      lat: e.lat,
+      lon: e.lon,
+      elevation_m: ftToM(e.elevation_ft),
+      displacedThreshold_m: ftToM(e.displaced_threshold_ft),
+      src: { elevation_ft: e.elevation_ft, displacedThreshold_ft: e.displaced_threshold_ft },
+    })),
+  }));
 
 const origin: GeoPoint = knownRecipe?.origin
   ? { lat: knownRecipe.origin.lat, lon: knownRecipe.origin.lon, elevation: knownRecipe.origin.elevation_m }
@@ -131,9 +170,9 @@ const defaultImagery = (srcId: string) => ({
 });
 
 const longestRunway = [...axes].sort((a, b) => b.length - a.length)[0];
-const regional = regionalDefaultsFor(airport.state);
+const regional = regionalDefaultsFor(airport.state, airport.country);
 const baseRecipe: PlaceRecipe = knownRecipe ?? (() => {
-  if (!longestRunway) throw new Error(`${lookupCode}: no runway with both ends located in the index`);
+  if (!longestRunway) throw new Error(`${lookupCode}: no runway with both ends located in FAA NASR or OurAirports`);
   const slug = (airport.icao ?? airport.id).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
   const prevPath = join(placesDir, slug, 'place.json');
   const prevManifest = existsSync(prevPath) ? (JSON.parse(readFileSync(prevPath, 'utf8')) as PlaceManifest) : undefined;
@@ -154,7 +193,7 @@ const baseRecipe: PlaceRecipe = knownRecipe ?? (() => {
           : defaultImagery(effectiveSource),
       }
       : {}),
-    ...(regional ? { features: regional.features } : {}),
+    ...(regional?.features ? { features: regional.features } : {}),
     worldReach_m: 10000,
     vintage: regional?.vintage ?? {},
   };
@@ -222,7 +261,7 @@ const noWorldTrees = flag('no-world-trees') !== undefined;
 const forceWorldTrees = flag('force-world-trees') !== undefined;
 const features = recipe.features?.(axes);
 const worldImagerySources = worldKm !== undefined && !noWorldImagery
-  ? resolveWorldImagerySources(db, recipe.imagery?.sourceId, { isUs: !!airport.state })
+  ? resolveWorldImagerySources(db, recipe.imagery?.sourceId, { isUs: airport.country === 'US' || !!airport.state })
   : [];
 const doWorldTrees = worldKm !== undefined && !noWorldTrees && !noFeatures && !!features?.landCover;
 const plannedSteps = [
@@ -321,7 +360,7 @@ const landmarks: PlaceLandmark[] = (db.prepare(`SELECT id, name, kind, lat, lon,
 });
 
 const used = [...new Set([
-  'faa-nasr',
+  airportSourceId,
   ...(imagery ? [recipe.imagery!.sourceId] : []),
   ...(terrain ? [TERRAIN_SOURCE] : []),
   ...Object.values(featureFiles ?? {}).map((f) => f.sourceId),
@@ -374,7 +413,6 @@ const files = listFiles(outDir);
 const sameFiles = !clean && previous && JSON.stringify(previous.files) === JSON.stringify(files) && previous.builder === BUILDER;
 
 const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
-const ourAirport = await findAirportByCode(airport.icao ?? airport.id, db).catch(() => null);
 const manifest: PlaceManifest = {
   schema: PLACE_SCHEMA,
   id: `airport:${airport.icao ?? airport.id}`,

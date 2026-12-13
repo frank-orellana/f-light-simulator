@@ -147,17 +147,42 @@ export const findRecipe = (code: string) => {
 export interface RegionalDefaults {
   label: string;
   imagery?: PlaceRecipe['imagery'];
-  features: (runways: RunwayAxes[]) => FeatureRecipe;
+  features?: (runways: RunwayAxes[]) => FeatureRecipe;
   vintage: Record<string, string>;
 }
 
+const US_NAIP_IMAGERY: PlaceRecipe['imagery'] = {
+  sourceId: 'us-naip',
+  maxZoom: 16,
+  rings: [
+    { name: 'far', half: 2500, pixels: 2048 },
+    { name: 'near', half: 1000, pixels: 2048 },
+    { name: 'pilot', half: 300, pixels: 1024, centre: 'pilot' },
+  ],
+};
+
+const WORLD_S2_IMAGERY: PlaceRecipe['imagery'] = {
+  sourceId: 'world-eox-s2cloudless',
+  maxZoom: 14,
+  rings: [
+    { name: 'far', half: 2500, pixels: 1024 },
+    { name: 'near', half: 1000, pixels: 1024 },
+  ],
+};
+
 /**
  * Automatic regional feature & imagery defaults for airports without a hand-written recipe.
- * Currently covers all of Massachusetts (MassGIS 2025 imagery, building footprints, and NOAA
- * C-CAP land cover for trees & water); extend here as more state/global providers are added.
+ * - Massachusetts (MA): MassGIS 2025 imagery + MassGIS buildings + NOAA C-CAP trees & water.
+ * - Rest of US: USGS/NAIP imagery (Public Domain).
+ * - Rest of World: EOX Sentinel-2 cloudless 2016 (CC BY 4.0) fallback imagery.
  */
-export function regionalDefaultsFor(state: string | null | undefined): RegionalDefaults | undefined {
-  if ((state ?? '').trim().toUpperCase() === 'MA') {
+export function regionalDefaultsFor(
+  state: string | null | undefined,
+  country?: string | null,
+): RegionalDefaults | undefined {
+  const st = (state ?? '').trim().toUpperCase();
+  const cc = (country ?? '').trim().toUpperCase();
+  if (st === 'MA' || st === 'US-MA') {
     return {
       label: 'MassGIS buildings + NOAA C-CAP trees & water',
       imagery: MA_IMAGERY,
@@ -167,6 +192,20 @@ export function regionalDefaultsFor(state: string | null | undefined): RegionalD
         treeless: nearRunways(runways, 110, 300),
       }),
       vintage: MA_VINTAGE,
+    };
+  }
+  if (cc === 'US' || (st && !cc)) {
+    return {
+      label: 'US NAIP imagery (no regional buildings/trees provider yet)',
+      imagery: US_NAIP_IMAGERY,
+      vintage: {},
+    };
+  }
+  if (cc) {
+    return {
+      label: 'EOX Sentinel-2 2016 imagery (no regional buildings/trees provider yet)',
+      imagery: WORLD_S2_IMAGERY,
+      vintage: { 'world-eox-s2cloudless': '2016' },
     };
   }
   return undefined;

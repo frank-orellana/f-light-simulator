@@ -504,7 +504,7 @@ function renderPoiPanel(){
   const regSrcId=d.regionalFeatures?.imagerySourceId||'';
   const activeSrcId=S.src?.id||d.recipe?.imagerySourceId||prevSrcId||regSrcId||'';
   const activeSrcName=S.src?.name||(d.recipe?.imagerySourceId?d.recipe.imagerySourceId:prevSrcId?`${prevSrcId} (from previous build)`:regSrcId?`${regSrcId} (regional default)`:'terrain only (select a source in Step 2 for imagery)');
-  const hasFeatures=Boolean(d.recipe||d.regionalFeatures);
+  const hasFeatures=Boolean(d.recipe||d.regionalFeatures?.hasFeatures);
   const featLabel=d.regionalFeatures?.label||'Recipe buildings, trees & water';
   const bj=S.buildJob&&S.buildJob.icao===buildCode.toUpperCase()?S.buildJob:null;
   const building=bj?.status==='running';

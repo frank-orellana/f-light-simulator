@@ -6,7 +6,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { lookupFaaAirport } from './db.ts';
 import type { AssetRecord, FaaAirportDetail } from './db.ts';
 import { JOBS, jobSummary } from './jobs.ts';
-import { findAirportByCode } from './ourairports.ts';
+import { findAirportByCode, getOurAirportRunways } from './ourairports.ts';
 import type { AirportItem } from './ourairports.ts';
 import { BUILD_CACHE, PLACES_DIR, WEB_PLACES_DIR } from './paths.ts';
 import { BUILDER_VERSION, parseBuilderVersion } from './place/manifest.ts';
@@ -507,7 +507,27 @@ export interface PoiQueryParams {
 export async function getPoiDetail(params: PoiQueryParams, sources: TileSource[], db: DatabaseSync | null) {
   const codeIn = (params.code || params.ident || '').trim();
   const airport = codeIn ? await findAirportByCode(codeIn, db) : null;
-  const faa = airport?.faa ?? (db && codeIn ? lookupFaaAirport(db, [codeIn]) : null);
+  const faaRaw = airport?.faa ?? (db && codeIn ? lookupFaaAirport(db, [codeIn]) : null);
+  const ourRunways = !faaRaw && airport
+    ? await getOurAirportRunways(airport.ident, { lat: airport.lat, lon: airport.lon, elevation_ft: airport.elevation_ft })
+    : [];
+  const faa: FaaAirportDetail | null = faaRaw ?? (ourRunways.length && airport
+    ? {
+      site_no: '',
+      id: airport.local || airport.code || airport.ident,
+      icao: airport.code || airport.ident,
+      name: airport.name,
+      type: airport.type,
+      use: null,
+      status: 'O',
+      city: airport.city || null,
+      state: airport.region?.startsWith('US-') ? airport.region.slice(3) : null,
+      elevation_ft: airport.elevation_ft,
+      pattern_altitude_ft: null,
+      cycle: 'OurAirports',
+      runways: ourRunways,
+    }
+    : null);
 
   const lat = airport?.lat ?? params.lat ?? 0;
   const lon = airport?.lon ?? params.lon ?? 0;
@@ -632,8 +652,8 @@ export async function getPoiDetail(params: PoiQueryParams, sources: TileSource[]
         }
       : null,
     regionalFeatures: (() => {
-      const reg = regionalDefaultsFor(faa?.state);
-      return reg ? { label: reg.label, imagerySourceId: reg.imagery?.sourceId ?? null } : null;
+      const reg = regionalDefaultsFor(faa?.state, airport?.country ?? (faa?.state ? 'US' : null));
+      return reg ? { label: reg.label, hasFeatures: !!reg.features, imagerySourceId: reg.imagery?.sourceId ?? null } : null;
     })(),
     tileJobs,
     assets,

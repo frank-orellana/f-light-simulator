@@ -181,3 +181,136 @@ export async function airportsInBounds(
     .slice(0, 250)
     .map((a) => enrich(a, db));
 }
+
+export interface OurAirportRunwayEnd {
+  id: string;
+  true_heading: number | null;
+  lat: number | null;
+  lon: number | null;
+  elevation_ft: number | null;
+  displaced_threshold_ft: number | null;
+  right_traffic: number | null;
+}
+
+export interface OurAirportRunway {
+  id: string;
+  length_ft: number | null;
+  width_ft: number | null;
+  surface: string | null;
+  ends: OurAirportRunwayEnd[];
+}
+
+let RUNWAYS_BY_IDENT: Map<string, OurAirportRunway[]> | null = null;
+
+const numOrNull = (v: string | undefined): number | null => {
+  if (v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+/** Parses runway heading (deg) from a runway designator like '06', '24L', '33R' when true heading is missing. */
+function headingFromIdent(ident: string): number | null {
+  const m = /^(\d{1,2})/.exec(ident.trim());
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n >= 1 && n <= 36 ? (n % 36) * 10 : null;
+}
+
+/** Downloads (once) and caches OurAirports runways.csv in data/cache/runways.csv. */
+export async function loadOurAirportRunways(): Promise<Map<string, OurAirportRunway[]>> {
+  if (RUNWAYS_BY_IDENT) return RUNWAYS_BY_IDENT;
+  await fsp.mkdir(CACHE, { recursive: true });
+  const file = join(CACHE, 'runways.csv');
+  if (!existsSync(file)) {
+    const r = await fetch('https://davidmegginson.github.io/ourairports-data/runways.csv', {
+      headers: { 'User-Agent': UA },
+    });
+    if (!r.ok) throw new Error('runways.csv download failed: HTTP ' + r.status);
+    await fsp.writeFile(file, Buffer.from(await r.arrayBuffer()));
+  }
+  const map = new Map<string, OurAirportRunway[]>();
+  for (const r of parseCsv(await fsp.readFile(file, 'utf8'))) {
+    if (r.closed === '1') continue;
+    const ident = (r.airport_ident || '').trim().toUpperCase();
+    const leId = (r.le_ident || '').trim();
+    const heId = (r.he_ident || '').trim();
+    if (!ident || !leId) continue;
+    const id = heId ? `${leId}/${heId}` : leId;
+    const leHdg = numOrNull(r.le_heading_degT) ?? headingFromIdent(leId);
+    const heHdg = numOrNull(r.he_heading_degT) ?? (leHdg != null ? (leHdg + 180) % 360 : headingFromIdent(heId));
+    const ends: OurAirportRunwayEnd[] = [
+      {
+        id: leId,
+        true_heading: leHdg,
+        lat: numOrNull(r.le_latitude_deg),
+        lon: numOrNull(r.le_longitude_deg),
+        elevation_ft: numOrNull(r.le_elevation_ft),
+        displaced_threshold_ft: numOrNull(r.le_displaced_threshold_ft),
+        right_traffic: null,
+      },
+    ];
+    if (heId) {
+      ends.push({
+        id: heId,
+        true_heading: heHdg,
+        lat: numOrNull(r.he_latitude_deg),
+        lon: numOrNull(r.he_longitude_deg),
+        elevation_ft: numOrNull(r.he_elevation_ft),
+        displaced_threshold_ft: numOrNull(r.he_displaced_threshold_ft),
+        right_traffic: null,
+      });
+    }
+    const list = map.get(ident) ?? [];
+    list.push({
+      id,
+      length_ft: numOrNull(r.length_ft),
+      width_ft: numOrNull(r.width_ft),
+      surface: (r.surface || '').trim() || null,
+      ends,
+    });
+    map.set(ident, list);
+  }
+  for (const list of map.values()) {
+    list.sort((a, b) => (b.length_ft ?? 0) - (a.length_ft ?? 0));
+  }
+  RUNWAYS_BY_IDENT = map;
+  return map;
+}
+
+/**
+ * Returns OurAirports runways for an airport ident, synthesizing endpoint coordinates from the
+ * airport's centre + heading + length when runways.csv omits lat/lon.
+ */
+export async function getOurAirportRunways(
+  ident: string,
+  centre?: { lat: number; lon: number; elevation_ft?: number | null },
+): Promise<OurAirportRunway[]> {
+  try {
+    const map = await loadOurAirportRunways();
+    const raw = map.get(ident.trim().toUpperCase()) ?? [];
+    if (!centre) return raw;
+    const mPerDegLat = 111320;
+    const mPerDegLon = Math.max(1000, 111320 * Math.cos((centre.lat * Math.PI) / 180));
+    return raw.map((rwy) => {
+      const ends = rwy.ends.map((e) => ({ ...e }));
+      if (ends.length >= 2 && (ends[0].lat == null || ends[0].lon == null || ends[1].lat == null || ends[1].lon == null)) {
+        const lenM = (rwy.length_ft ?? 3000) * 0.3048;
+        const hdg = ends[0].true_heading ?? headingFromIdent(ends[0].id);
+        if (hdg != null) {
+          const rad = (hdg * Math.PI) / 180;
+          const dx = Math.sin(rad) * (lenM / 2);
+          const dz = Math.cos(rad) * (lenM / 2);
+          ends[0].lat = centre.lat - dz / mPerDegLat;
+          ends[0].lon = centre.lon - dx / mPerDegLon;
+          ends[1].lat = centre.lat + dz / mPerDegLat;
+          ends[1].lon = centre.lon + dx / mPerDegLon;
+          ends[0].elevation_ft ??= centre.elevation_ft ?? null;
+          ends[1].elevation_ft ??= centre.elevation_ft ?? null;
+        }
+      }
+      return { ...rwy, ends };
+    });
+  } catch {
+    return [];
+  }
+}
