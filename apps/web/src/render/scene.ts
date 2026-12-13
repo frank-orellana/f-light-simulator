@@ -13,7 +13,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { AirplaneLook } from '@f-light/core/aircraft';
-import type { Vec3 } from '@f-light/core/math';
+import type { Quat, Vec3 } from '@f-light/core/math';
 import { heightAt, type FieldMap } from '@f-light/core/map';
 import type { AircraftState } from '@f-light/core/flightModel';
 import type { PartCallout, TrainingMarker } from '@f-light/core/training';
@@ -28,6 +28,7 @@ import { createPreviewMarkers } from './previewMarkers';
 import { createRadioScreen } from './radioScreen';
 import { buildCabin, type Cabin } from './cabin';
 import { moveParts, PROP_DISC, type MovingModel } from './movingParts';
+import { createGhost } from './ghost';
 import { buildHeli, type HeliModel } from './heli';
 import { createTrainingVisuals } from './training';
 import { createRaceVisuals, type RaceProgress } from './race';
@@ -77,6 +78,8 @@ export interface Renderer {
   setRace(track: RaceTrack | null): void;
   /** Colours the race's gates and guide for where the pilot is on the course. */
   setRaceProgress(progress: RaceProgress): void;
+  /** The race ghost, a see-through copy of the flown aircraft, here; null hides it. */
+  setGhost(pose: { position: Vec3; orientation: Quat } | null): void;
   /** Moves the RC pilot's eyes in Ground view (e.g. for a lesson anchor). */
   setPilot(at: Vec3): void;
   /** Dev preview: enables free orbit/pan/zoom ArcRotateCamera over the map. */
@@ -228,6 +231,7 @@ export function startRenderer(
   let shownLook = ''; // the aircraft shown (or loading), to keep it when asked for again
   function setAircraft(look: AirplaneLook) {
     training?.clearHighlight();
+    ghost.invalidate();
     // Flying the aircraft parked behind the menu: it stays, model and all, not loaded again.
     const key = JSON.stringify(look);
     if (key === shownLook) return;
@@ -314,6 +318,7 @@ export function startRenderer(
     }
     return node;
   }
+  const ghost = createGhost(scene, plane, (mesh) => mesh.name === PROP_DISC);
   const propBlur = paint('propBlur', 0.6, 0.62, 0.6);
   propBlur.unfreeze();
   propBlur.alpha = 0.25;
@@ -342,6 +347,7 @@ export function startRenderer(
     // The loader's root node turns glTF's right-handed axes into the scene's.
     for (const node of model.rootNodes) node.parent = plane;
     moving = moveParts(scene, plane, [...model.transformNodes, ...model.meshes]);
+    ghost.invalidate();
     for (const material of model.materials) {
       // The windows lie a hair off the fuselage: drawn in front of it however far away.
       if (material.name === 'glass') inFront(material);
@@ -616,6 +622,9 @@ export function startRenderer(
       raceProgress = { next: -1, after: -1, missed: false };
       race.setTrack(track);
     },
+    setGhost(pose) {
+      ghost.show(pose);
+    },
     setRaceProgress(progress) {
       raceProgress = progress;
       race.setProgress(progress);
@@ -668,6 +677,7 @@ export function startRenderer(
       treeStats?.dispose();
       training.dispose();
       race.dispose();
+      ghost.dispose();
       previewMarkers.dispose();
       worldTrees.dispose();
       world.dispose();

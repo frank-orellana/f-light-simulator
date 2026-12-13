@@ -18,7 +18,7 @@ export const nextView = (view: View) => VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.
 export const COCKPIT_LAYER = 0x10000000;
 /** Layer of meshes every view sees but the cockpit's, such as the windows' outside. */
 export const EXTERIOR_LAYER = 0x40000000;
-const DEFAULT_LAYERS = 0x0fffffff;
+export const DEFAULT_LAYERS = 0x0fffffff;
 
 const DEG = Math.PI / 180;
 /** The chase view's width at the airplane, in wingspans: the wings and a fifth more. */

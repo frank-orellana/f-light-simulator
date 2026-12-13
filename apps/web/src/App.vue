@@ -3,7 +3,7 @@ import {
   computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
 import { NEUTRAL, type StickMode } from '@f-light/core/input';
-import type { Quat } from '@f-light/core/math';
+import type { Quat, Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import { AIRCRAFT, CADET, createFlightModel, findAircraft, hasFlaps, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
@@ -11,6 +11,7 @@ import { findMap } from '@f-light/core/maps';
 import { CRASH_RESET, FlightSession } from '@f-light/core/session';
 import { AIRPLANE_RESPAWN_SPEED, RaceRunner, type RaceSnapshot } from '@f-light/core/race/runner';
 import { findTrack } from '@f-light/core/race/tracks';
+import { ghostPose, LapRecorder, type Ghost } from '@f-light/core/race/recording';
 import { gateSolids } from '@f-light/core/gates';
 import { stallWarning } from '@f-light/core/flightModel';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
@@ -29,6 +30,7 @@ import {
   type Orientation, type OsdPlacement, type OsdSettings, type PlacedOsdItem, type Season,
 } from '@f-light/core/settings';
 import { localProfileStore as store } from './platform/localProfileStore';
+import { loadGhost, saveGhost } from './platform/ghostStore';
 import { localGameAccount } from './platform/gameAccount';
 import { useGamepad } from './input/gamepad';
 import { createKeyboard } from './input/keyboard';
@@ -276,15 +278,32 @@ const racePb = computed(() => {
 /** What this run beat, for the results. */
 const raceNewBest = reactive({ lap: false, time: false });
 
-/** Keeps a counted lap or a finished race in the personal bests (not in practice). */
-function recordRace(result: { lap?: number; time?: number }) {
-  if (!raceRunner || raceRunner.track.format === 'practice' || !flown.value) return;
+/** The lap being flown, recorded; the personal best lap's ghost, flown against. */
+const lapRecorder = new LapRecorder();
+let raceGhost: Ghost | undefined;
+const ghostAt = { position: [0, 0, 0] as Vec3, orientation: [0, 0, 0, 1] as Quat };
+
+/** Keeps a counted lap or a finished race in the personal bests (not in practice): whether the lap is a new best. */
+function recordRace(result: { lap?: number; time?: number }): boolean {
+  if (!raceRunner || raceRunner.track.format === 'practice' || !flown.value) return false;
   const res = recordRaceResult(profile.value.progress, raceRecordKey(), result);
-  if (!res.newLap && !res.newTime) return;
+  if (!res.newLap && !res.newTime) return false;
   raceNewBest.lap ||= res.newLap;
   raceNewBest.time ||= res.newTime;
   profile.value.progress = res.progress;
   save();
+  return res.newLap;
+}
+
+/** A lap ended: its recording becomes the ghost when it is a new personal best. */
+function endLap(lapTime: number) {
+  const lap = raceRunner!.laps(RACER).at(-1)!;
+  const { position, orientation } = session.aircraft.state;
+  const ghost = lapRecorder.finishLap(lap.time - lap.penalty, lap.time, position, orientation);
+  if (!lap.void && recordRace({ lap: lapTime }) && ghost) {
+    raceGhost = ghost;
+    saveGhost(raceRecordKey(), ghost);
+  }
 }
 
 /**
@@ -300,6 +319,8 @@ function raceSolids() {
 function stopRace() {
   raceRunner = null;
   session.setSolids([]);
+  raceGhost = undefined;
+  renderer?.setGhost(null);
   raceSnapshot.value = null;
   session.respawn = undefined;
   session.crashDelay = CRASH_RESET;
@@ -317,6 +338,8 @@ function toGrid(runner: RaceRunner) {
   runner.place(RACER, session.aircraft.state.position, session.sim.time);
   movedByReset = false;
   raceNewBest.lap = raceNewBest.time = false;
+  lapRecorder.clear();
+  raceGhost = loadGhost(raceRecordKey());
   raceSnapshot.value = runner.snapshot(RACER, session.sim.time);
   if (raceSnapshot.value.countdown) sound.play('count', profile.value.soundVolume);
 }
@@ -335,7 +358,7 @@ function startRace(choice: FlightChoice): boolean {
     const cue = e.type === 'gate' ? 'gate' : e.type === 'missed' ? 'missed' : e.type === 'go' ? 'go'
       : e.type === 'finish' ? 'finish' : e.type === 'lap' ? (e.best && e.lap! > 1 ? 'best' : 'lap') : undefined;
     if (cue) sound.play(cue, profile.value.soundVolume);
-    if (e.type === 'lap' && !runner.laps(RACER).at(-1)?.void) recordRace({ lap: e.lapTime });
+    if (e.type === 'lap') endLap(e.lapTime!);
     if (e.type === 'finish') recordRace({ time: runner.result(RACER) });
   });
   raceRunner = runner;
@@ -605,7 +628,11 @@ async function solidTrees() {
  */
 /** The flight mode flown: the one a switch picked, else the one chosen in a menu. */
 const flownLevel = computed(() => (status.assistBySwitch ? status.assist : profile.value.flight.assist) ?? DEFAULT_ASSIST);
-watch(flownLevel, () => { if (raceRunner) raceSolids(); });
+watch(flownLevel, () => {
+  if (!raceRunner) return;
+  raceSolids();
+  raceGhost = loadGhost(raceRecordKey()); // bests are kept per flight mode
+});
 /** A flight mode picked in flight (in-game menu or key): shown in a toast. */
 function pickLevel(assist: AssistLevel) {
   pickAssist({ ...profile.value.flight, assist });
@@ -788,6 +815,10 @@ function frame(elapsed: number) {
     const snap = raceRunner.snapshot(RACER, time);
     if (snap.countdown && snap.countdown !== raceSnapshot.value?.countdown) sound.play('count', profile.value.soundVolume);
     raceSnapshot.value = snap;
+    const lapRunning = snap.phase === 'racing' && snap.lapClock >= 0;
+    if (lapRunning) lapRecorder.sample(snap.lapClock, session.aircraft.state.position, session.aircraft.state.orientation);
+    const ghostShown = lapRunning && !!raceGhost && ghostPose(raceGhost, snap.lapClock, ghostAt.position, ghostAt.orientation);
+    renderer?.setGhost(ghostShown ? ghostAt : null);
     renderer?.setRaceProgress({ next: snap.nextStep, after: snap.afterStep, missed: snap.missed });
   }
   if (trainingRunner && running) {
