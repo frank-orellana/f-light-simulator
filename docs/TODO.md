@@ -6,6 +6,11 @@ built, but are listed so today's design doesn't rule them out.
 
 Finished items are in [docs/others/DONE.md](others/DONE.md), in the same sections.
 
+### Legend
+[ ]: Not started.
+[P]: In progress
+[X]: Done. Should move to DONE.md
+
 ## Next (from 2026-12-10)
 The user has started both; bring in their work, then build on it.
 - [ ] Aircraft menu redesign (the user's design): the start menu's aircraft choice. The setup
@@ -23,7 +28,7 @@ The user has started both; bring in their work, then build on it.
       Plymouth and Boston maps (Maps, below).
 
 ## From the user's notes (2026-12-12)
-- [ ] Speed feels slower than the OSD's (e.g. 50 km/h between buildings). Dev builds show a
+- [P] In progress. Speed feels slower than the OSD's (e.g. 50 km/h between buildings). Dev builds show a
       "Real" line under the frame rate (`dev/speedCheck.ts`; dev always shows the frame
       rate): ground covered per second of browser time, and sim seconds per real second. Fly through town and compare. Suspect: App.vue cuts
       each frame to 0.1 s, so under 10 fps the sim runs slower than real time (rate below 1×)
@@ -201,7 +206,7 @@ The plan is TREES.md; steps in its order.
       menu (`Training.dc.html`), and all 5 tracks / 19 lessons (`en`/`es`). Next: Phase 6
       in-world WebXR board (`render/xrBoard.ts`), live playtest tuning on the 4 newer tracks,
       training telemetry events, and optional leaderboards / account sync.
-- [ ] Race mode: gates against the clock, one-way or circuits with laps (see [RACING.md](RACING.md)).
+- [P] Race mode: gates against the clock, one-way or circuits with laps (see [RACING.md](RACING.md)).
       Steps 1 and 2 are in: core `gates.ts` (shared with training), `race/` (track format, the
       runner, who fits which track), the first town track, and racing on screen (gates, HUD,
       results, the race menu), and step 3: sounds, the next-gate arrow, forgiving poles and
