@@ -366,7 +366,10 @@ the game says "press any button on your controller"):
 
 Later changes: Settings > Controls (Controls, Setup and Raw tabs in the design): per function
 Assign/Reassign, Invert, Press steps, Clear; Copy from another controller; export and import
-(`ImportedController`); start again.
+(`ImportedController`); start again. Switches and levers are grouped by aircraft (All aircraft,
+Drones, Airplanes, Helicopter, Simulator; core `auxGroups.ts`). One input may drive controls of
+different aircraft (flaps on airplanes and turtle on drones); assigning skips only the inputs
+the sticks use and those of the same aircraft, All aircraft or Simulator.
 
 Guided calibration (`ui/GuidedCalibration.vue`) is the same for every type: controller type and
 stick mode (or copy another controller's setup, or load a file, straight to the last check),
