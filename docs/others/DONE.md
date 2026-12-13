@@ -49,6 +49,19 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] Training pursuit: moving 3D orb along a Catmull-Rom spline with adaptive pacing, halo
       progress ring, and ribbon trail (`packages/core/src/training.ts`, `render/training.ts`),
       integrated into `rc-plane-turns`, `fpv-drone-forward`, and `rc-heli-forward`.
+- [x] Brakes for airplanes: a wheel brake control (B key, a button, trigger, lever or pedal
+      in the controller setup) and an automatic-brakes-at-idle choice in the aircraft setup.
+- [x] Turtle mode for drones (flip back over after a crash, as Betaflight does): easy and trainer
+      flip a quad lying on its back or side on their own; a `turtle` switch does it with the
+      sticks in any level (`quadcopter.ts` turtle). A hard crash still waits for the reset.
+- [x] Tips for first-time racers (race menu, loading screen or the results): tilt the drone
+      camera up in the settings to fly faster (lower it to fly slower), acro is faster than
+      angle or horizon, look at the next gate and not the aircraft, take wide turns into
+      poles. Show one at a time; no string in code (all locales).
+      Done: on the race results, one per race (`race.tips` in the locales, `ui/raceTips.ts`).
+
+## Screen and settings
+- [x] Hide unreleased features (modes, aircraft, maps) in release builds; show them in dev.
 
 ## Decide early
 - [x] **Input sources as a list.** `input/sources.ts`.
@@ -85,3 +98,55 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] Hover tooltips across controls, labels, policy/coverage badges, and job stats.
 - [x] Automatic live reload (`node --watch` + `/api/live` SSE) for `src/server.ts`,
       `public/index.html`, and `data/index.sqlite` without opening duplicate browser tabs.
+- [x] Make `apps/web` load `place.json` (starting with KGHG) so the sim and geodata share one real
+      format (`packages/core/src/place.ts`), replacing hard-coded map definitions over time.
+- [x] Add Vite dev proxy from `apps/web` (`/places-dev/*` / `/places/*`) to `apps/geodata` + an
+      intuitive **Build Place** workflow and button in geodata's UI (draft → live test in sim
+      without hand-copying files, plus Sync to app for bundled airports).
+- [x] Add procedural runway overlays in `apps/web` driven by `place.json`'s `runways` array
+      (crisp asphalt/concrete texture, markings, numbers, thresholds) rendered over the flattened
+      terrain rather than baked into aerial imagery.
+- [x] Add `places/index.json` catalog merge in `apps/web` (bundled + remote override when
+      `remote.version > bundled.version`, cached locally with LRU eviction) and enforce the
+      licence gate in `apps/geodata` (filter out non-recommended sources by default, keeping them
+      available via toggle for reference/future licensing; block non-commercial/unverified sources
+      from bundling or publishing).
+- [x] Stream imagery on world terrain tiles (two-tier ground, Web Mercator `z/x/y` tiles): add
+      UVs and `tiles/imagery/<z>/<x>/<y>.jpg` streaming (with parent-tile fallback and Cache API /
+      LRU reuse) to `apps/web/src/render/worldTerrain.ts` (plus `worldBase` blending beneath
+      `groundMaterial.ts` so the 2.5–7.2 km band is textured seamlessly), and bake matching
+      `z9–z13` (512 px from `z+1`) imagery tiles in `apps/geodata` from open regional orthophotos
+      (MassGIS, US NAIP, etc.) with global EOX Sentinel-2 cloudless 2016 (CC BY 4.0) fallback.
+- [x] Distant trees on the shared `worldTiles` `z/x/y` grid (`packages/core/src/worldTrees.ts`
+      `FLWT` v1 `z14` tiles with normalized tile coordinates and per-tile local origins for
+      float32 precision under floating origin; baked in `apps/geodata` via `world-trees` /
+      `build-place --world`, streamed in `apps/web/src/render/worldTrees.ts` as single-draw-call
+      impostors per tile). Global 10 m trees & water now work everywhere via ESA WorldCover 2021
+      AWS S3 COG Range reader (`apps/geodata/src/place/esaWorldCover.ts`, CC BY 4.0) alongside
+      Massachusetts 1 m C-CAP.
+- [x] Shipped / sync status tracking in geodata: compares each built place in `data/places/`
+      against the bundled copy in `apps/web/public/places/` (version, builder version, file
+      hashes, and `index.json`), surfacing `Bundled ✓`, `Needs sync`, or `Draft only` on map
+      tooltips and the POI detail panel. *(Later: also compare against remote prod R2 `index.json`
+      once prod hosting exists.)*
+- [x] Batch rebuild & sync-all in geodata: **Built Places** panel (`Rebuild outdated (N)`,
+      `Rebuild all`, `Sync needed / Sync all`, Stop button, auto-sync shippable toggle, live
+      progress bar + log) and CLI `pnpm --filter geodata rebuild-places [--outdated] [--world]
+      [--sync]` (`apps/geodata/src/rebuildPlaces.ts`).
+- [x] Airport lookup for all airports (Phase 1): `StartMenu.vue` searches supported/bundled/online
+      POIs (`filterPlaces`) and worldwide OurAirports + FAA NASR airports (`PLACES_BASE_URL/airports`),
+      spawning immediately on procedural runways via `fieldMapFromAirport()` + streamed world tiles
+      when no built POI package exists; geodata also supports building worldwide airports via
+      OurAirports `runways.csv` + US NAIP / EOX Sentinel-2 defaults.
+- [x] Global coarse world fallback (`z3` bundled + `z6` server) & dynamic on-demand tile baking:
+      `worldTerrain.ts` keeps `WORLD_TILES.minZoom = 9` and synthesizes missing `z9` terrain chunks
+      (`sampleSubChunk`) and cropped imagery UVs from `COARSE_ZOOMS = [6, 3]`; `pnpm --filter geodata
+      world-global` bakes global `z3` (~1.2 MB bundled in `apps/web/public/tiles/`) and `z6` (4,096
+      tiles for server/R2). On cache miss in dev (`apps/geodata/src/place/onDemandTiles.ts`),
+      `/places/tiles/{terrain,imagery,trees,buildings}/` dynamically bakes and caches `z9–z13`
+      terrain (AWS Terrarium), `z9–z13` imagery (MassGIS / US NAIP / EOX Sentinel-2), `z14` trees
+      (ESA WorldCover 10 m), and `z14` 3D buildings (`FLWB` v1 from OpenFreeMap MVT with real
+      heights, streamed in `apps/web/src/render/worldBuildings.ts`) on the fly for any airport on
+      Earth. *(Next: replicate this write-through tile cache in prod behind R2/CDN, review ODbL
+      compliance or add a public-domain/CC-BY building source for prod bundling, and host the
+      airport search index.)*

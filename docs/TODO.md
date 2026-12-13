@@ -42,12 +42,27 @@ The user has started both; bring in their work, then build on it.
       each frame to 0.1 s, so under 10 fps the sim runs slower than real time (rate below 1×)
       while the OSD still shows the true sim speed. If Real matches Speed at 1×, it is the camera
       (field of view, scale of the buildings). Remove the check once settled.
-- [ ] Brakes for airplanes: today the wheels brake by themselves at idle in Easy and Trainer, and
-      in Sport and Acro with full down elevator at idle (`airplane.ts`). Add a brake control
-      (key, controller button, auxiliary channel) and/or auto-braking after landing in every level.
-- [x] Turtle mode for drones (flip back over after a crash, as Betaflight does): easy and trainer
-      flip a quad lying on its back or side on their own; a `turtle` switch does it with the
-      sticks in any level (`quadcopter.ts` turtle). A hard crash still waits for the reset.
+
+## From the user's notes (2026-12-13)
+Controller and crash notes from testing a RadioMaster Pocket on Windows 11, Edge, USB-C.
+- [ ] Whoop crashes are too strict: real whoops are very resilient, so the Whoop 75 should
+      survive harder bumps and landings than it does (it shares the Racer 5's 6–7 m/s crash
+      speeds; see Racer 5 follow-ups).
+- [ ] Raw channels: green only means the input reads something other than 0
+      (`ui/RawChannels.vue`), not that it is assigned, so a button at rest that is assigned (SE,
+      Button 1) stays grey. Mark the assigned inputs and show what each drives, without much
+      clutter.
+- [ ] RadioMaster Pocket over USB-C in Edge: the SA and SB switches are read as axes, and the SI
+      dial as Button 2. Maybe a browser quirk (a guess); if so, the known-controller names below
+      can fix it. Over Bluetooth, SB showed nothing in the raw channels (Bluetooth HID may carry
+      only 8 channels); over USB it does show, as an axis.
+- [ ] Known controllers: name their inputs as the radio labels them (SE rather than Button 1,
+      for buttons and axes), from a list of known layouts (CONTROLLERS.md, Gaps 7).
+- [ ] Highlight briefly the action being used: when an input moves, flash the control it drives
+      in the controller setup.
+- [ ] Controller setup exports: record where the setup was made (OS, browser and connection,
+      e.g. Windows 11, Edge, USB) so later guesses can match a setup to its controller
+      (CONTROLLERS.md, Gaps 8).
 
 ## Decide early
 Cheap to allow for now, expensive to retrofit. Check these before building nearby code.
@@ -112,8 +127,6 @@ Known issues, to deal with later:
 - [ ] Runway and taxiway paving: the 5 cm photo texture shimmers in the distance (mipmaps,
       or a coarser texture far away).
 - [ ] Boundary haze wall: check it up close on a phone and on a computer.
-- [ ] SB switch shows nothing in the raw channels over Bluetooth: Bluetooth HID may carry
-      only 8 channels. Check over USB.
 - [ ] Stall warning: tune the 0.85 on / 0.80 off thresholds in flight (it now beeps too);
       later a buffet before the stall.
 
@@ -178,10 +191,8 @@ The plan is TREES.md; steps in its order.
 
 ## Aircraft and modes
 - [ ] More airplanes, including aerobatic ones.
-- [ ] Tourer follow-ups: dedicated wheel brake control (automatic idle braking in easy/trainer
-      and down-elevator braking in sport/acro are now in `contacts.ts`/`airplane.ts`); a yoke and
-      rudder pedals in the cabin, moving with the controls; turn coordinator, compass and
-      a fuel gauge (fuel burn); flaps and surfaces moving on the 3D model; flaps for touch
+- [ ] Tourer follow-ups: a yoke and rudder pedals in the cabin, moving with the controls; turn
+      coordinator, compass and a fuel gauge (fuel burn); flaps and surfaces moving on the 3D model; flaps for touch
       players; tune the spiral and phugoid (big pitch swings hands off).
 - [ ] Helicopter follow-ups (`heliTrainer`, the 450; `heliPiston`, the piston trainer):
       - a start-up and spool-up procedure: both start spun up at their governed rpm;
@@ -201,7 +212,7 @@ The plan is TREES.md; steps in its order.
       - the flip is about 90 ms to 750°/s, against 65 ms in the log (rate PID, feedforward);
       - check the drag at speed: a timed straight run, or a log with a GPS module (the user
         may fit one later);
-      - prop wash wobble, ground effect, battery drain (with the realism setting), turtle mode;
+      - prop wash wobble, ground effect, battery drain (with the realism setting);
       - the ground view loses it past about 30 m;
       - the model (tools/models/quad.py): its canopy cheeks are still blocks; the props are
         flat blades in a blur disc when spinning, no motion blur.
@@ -229,11 +240,6 @@ The plan is TREES.md; steps in its order.
       may list several, set by its map designer; each pilot then gets one at random (the
       runner assigns by index now, `race/runner.ts`). No collisions between pilots: manage
       the visibility of other pilots instead (RACING.md, "Multiplayer").
-- [x] Tips for first-time racers (race menu, loading screen or the results): tilt the drone
-      camera up in the settings to fly faster (lower it to fly slower), acro is faster than
-      angle or horizon, look at the next gate and not the aircraft, take wide turns into
-      poles. Show one at a time; no string in code (all locales).
-      Done: on the race results, one per race (`race.tips` in the locales, `ui/raceTips.ts`).
 - [ ] Mission mode: rescues, deliveries, pursuit, air shows (via `Simulation.on` events).
 - [ ] Radio screen follow-ups: analog video look (noise, breakup with distance), an
       EdgeTX-style telemetry screen for planes, a tilted 3D radio held in front of the Ground
@@ -280,7 +286,6 @@ The plan is TREES.md; steps in its order.
       models are in; measure each with the `performance` reports.
 
 ## Screen and settings
-- [ ] Hide unreleased features (modes, aircraft, maps) in release builds; show them in dev.
 - [ ] Welcome screen: a "recommended radio controllers" link (affiliate, with its "we may earn a
       commission" note) once there is a page to link to; "how to set up your controller" opens
       Settings > Controls until there is a guide page.
@@ -356,64 +361,16 @@ The plan is TREES.md; steps in its order.
 ## Geodata
 
 ### Next
-- [x] Make `apps/web` load `place.json` (starting with KGHG) so the sim and geodata share one real
-      format (`packages/core/src/place.ts`), replacing hard-coded map definitions over time.
-- [x] Add Vite dev proxy from `apps/web` (`/places-dev/*` / `/places/*`) to `apps/geodata` + an
-      intuitive **Build Place** workflow and button in geodata's UI (draft → live test in sim
-      without hand-copying files, plus Sync to app for bundled airports).
-- [x] Add procedural runway overlays in `apps/web` driven by `place.json`'s `runways` array
-      (crisp asphalt/concrete texture, markings, numbers, thresholds) rendered over the flattened
-      terrain rather than baked into aerial imagery.
-- [x] Add `places/index.json` catalog merge in `apps/web` (bundled + remote override when
-      `remote.version > bundled.version`, cached locally with LRU eviction) and enforce the
-      licence gate in `apps/geodata` (filter out non-recommended sources by default, keeping them
-      available via toggle for reference/future licensing; block non-commercial/unverified sources
-      from bundling or publishing).
-- [x] Stream imagery on world terrain tiles (two-tier ground, Web Mercator `z/x/y` tiles): add
-      UVs and `tiles/imagery/<z>/<x>/<y>.jpg` streaming (with parent-tile fallback and Cache API /
-      LRU reuse) to `apps/web/src/render/worldTerrain.ts` (plus `worldBase` blending beneath
-      `groundMaterial.ts` so the 2.5–7.2 km band is textured seamlessly), and bake matching
-      `z9–z13` (512 px from `z+1`) imagery tiles in `apps/geodata` from open regional orthophotos
-      (MassGIS, US NAIP, etc.) with global EOX Sentinel-2 cloudless 2016 (CC BY 4.0) fallback.
 - [ ] Retire or shrink POI `far.jpg` once world tile imagery covers 1–2.5 km cleanly: keep compact
       `pilot` (300 m) and `near` (1,000 m) stitched rings in `place.json` for 15–30 cm/px offline
       RC/runway detail in one draw call, and let `worldTerrain.ts` seamlessly texture everything
       beyond.
 - [ ] Cross-airport tile streaming test: fly 10+ km between nearby POIs (e.g. KGHG ↔ KOWD / KPYM)
       to verify seamless terrain + imagery tile handoff, shared cache hits, and tile eviction.
-- [x] Distant trees on the shared `worldTiles` `z/x/y` grid (`packages/core/src/worldTrees.ts`
-      `FLWT` v1 `z14` tiles with normalized tile coordinates and per-tile local origins for
-      float32 precision under floating origin; baked in `apps/geodata` via `world-trees` /
-      `build-place --world`, streamed in `apps/web/src/render/worldTrees.ts` as single-draw-call
-      impostors per tile). Global 10 m trees & water now work everywhere via ESA WorldCover 2021
-      AWS S3 COG Range reader (`apps/geodata/src/place/esaWorldCover.ts`, CC BY 4.0) alongside
-      Massachusetts 1 m C-CAP.
-- [x] Shipped / sync status tracking in geodata: compares each built place in `data/places/`
-      against the bundled copy in `apps/web/public/places/` (version, builder version, file
-      hashes, and `index.json`), surfacing `Bundled ✓`, `Needs sync`, or `Draft only` on map
-      tooltips and the POI detail panel. *(Later: also compare against remote prod R2 `index.json`
-      once prod hosting exists.)*
-- [x] Batch rebuild & sync-all in geodata: **Built Places** panel (`Rebuild outdated (N)`,
-      `Rebuild all`, `Sync needed / Sync all`, Stop button, auto-sync shippable toggle, live
-      progress bar + log) and CLI `pnpm --filter geodata rebuild-places [--outdated] [--world]
-      [--sync]` (`apps/geodata/src/rebuildPlaces.ts`).
-- [x] Airport lookup for all airports (Phase 1): `StartMenu.vue` searches supported/bundled/online
-      POIs (`filterPlaces`) and worldwide OurAirports + FAA NASR airports (`PLACES_BASE_URL/airports`),
-      spawning immediately on procedural runways via `fieldMapFromAirport()` + streamed world tiles
-      when no built POI package exists; geodata also supports building worldwide airports via
-      OurAirports `runways.csv` + US NAIP / EOX Sentinel-2 defaults.
-- [x] Global coarse world fallback (`z3` bundled + `z6` server) & dynamic on-demand tile baking:
-      `worldTerrain.ts` keeps `WORLD_TILES.minZoom = 9` and synthesizes missing `z9` terrain chunks
-      (`sampleSubChunk`) and cropped imagery UVs from `COARSE_ZOOMS = [6, 3]`; `pnpm --filter geodata
-      world-global` bakes global `z3` (~1.2 MB bundled in `apps/web/public/tiles/`) and `z6` (4,096
-      tiles for server/R2). On cache miss in dev (`apps/geodata/src/place/onDemandTiles.ts`),
-      `/places/tiles/{terrain,imagery,trees,buildings}/` dynamically bakes and caches `z9–z13`
-      terrain (AWS Terrarium), `z9–z13` imagery (MassGIS / US NAIP / EOX Sentinel-2), `z14` trees
-      (ESA WorldCover 10 m), and `z14` 3D buildings (`FLWB` v1 from OpenFreeMap MVT with real
-      heights, streamed in `apps/web/src/render/worldBuildings.ts`) on the fly for any airport on
-      Earth. *(Next: replicate this write-through tile cache in prod behind R2/CDN, review ODbL
-      compliance or add a public-domain/CC-BY building source for prod bundling, and host the
-      airport search index.)*
+- [ ] On-demand world tiles in prod (follow-up of the coarse world fallback, in DONE.md):
+      replicate the write-through tile cache behind R2/CDN, review ODbL compliance or add a
+      public-domain/CC-BY building source for prod bundling, and host the airport search index.
+      Sync status could then also compare against the remote prod R2 `index.json`.
 - [ ] Imagery coverage per airport: index which sources in `data/index.sqlite` cover each airport
       and at what resolution.
 - [ ] Landmarks: populate the `landmarks` table via Wikidata SPARQL (US/world peaks, canyons,
