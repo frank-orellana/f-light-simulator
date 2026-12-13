@@ -6,10 +6,12 @@ import { NEUTRAL, type Controls } from '../src/input.ts';
 import { attitude } from '../src/instruments.ts';
 import { Quadcopter } from '../src/quadcopter.ts';
 import { rateAt } from '../src/rates.ts';
-import { FLAT_WORLD } from '../src/world.ts';
+import { gateSolids, type Gate } from '../src/gates.ts';
+import { TOWN_AIRFIELD } from '../src/town.ts';
+import { FLAT_WORLD, fieldWorld, touch, type World } from '../src/world.ts';
 
-const run = (q: Quadcopter, c: Partial<Controls>, seconds: number) => {
-  for (let i = 0; i < seconds * 240; i++) q.step({ ...NEUTRAL, ...c }, 1 / 240, FLAT_WORLD);
+const run = (q: Quadcopter, c: Partial<Controls>, seconds: number, world: World = FLAT_WORLD) => {
+  for (let i = 0; i < seconds * 240; i++) q.step({ ...NEUTRAL, ...c }, 1 / 240, world);
 };
 /** A whoop in this mode, hovering 10 m up, level and still. */
 function hovering(assist: Quadcopter['assist']) {
@@ -104,6 +106,29 @@ test('it lands softly at a slow descent, and breaks when dropped hard', () => {
   Object.assign(hard.state, { position: [0, 0.3, 0], velocity: [0, -9, 0], onGround: false });
   run(hard, {}, 0.5);
   assert.ok(hard.state.crashed);
+});
+
+test('flown into a solid gate\'s post or beam, a racer never ends up stuck inside it', () => {
+  // A 2 m gate's posts are 0.12 m across: less than the gaps between the racer's outer
+  // contact points. Pressed in, then pulled back and up, as a pilot would.
+  const gate: Gate = { kind: 'square', position: [0, 0, 300], heading: 0, width: 2, height: 2 };
+  const world = fieldWorld({ ...TOWN_AIRFIELD, structures: [], trees: [] }, [], gateSolids(gate));
+  const t = touch();
+  for (const assist of ['easy', 'acro'] as const) {
+    for (const x of [1, 1.06, 1.12, 1.18]) {
+      for (const speed of [1, 2, 4, 5, 6]) {
+        const q = new Quadcopter(RACER);
+        q.assist = assist;
+        q.reset([x, 0, 299.2], 0, { agl: 1, speed });
+        const throttle = assist === 'easy' ? 0.5 : q.hoverOutput + 0.02;
+        run(q, { throttle }, 1.5, world);
+        run(q, { pitch: 0.5, throttle: Math.min(1, throttle + 0.25) }, 2.5, world);
+        const { crashed, position } = q.state;
+        assert.ok(crashed || world.touchAt(position, t).depth <= 0.02,
+          `${assist} from x ${x} at ${speed} m/s: stuck at ${position.map((v) => v.toFixed(2))}`);
+      }
+    }
+  }
 });
 
 test('a flight mode switch picks trainer, sport or acro; unbound, the chosen level', () => {

@@ -121,6 +121,9 @@ export class Quadcopter implements FlightModel {
       { at: [reach, 0, 0], crashSpeed: 7 }, { at: [-reach, 0, 0], crashSpeed: 7 },
       { at: [0, 0, reach], crashSpeed: 7 }, { at: [0, 0, -reach], crashSpeed: 7 },
       { at: [0, h + 0.01, 0], crashSpeed: 7 },
+      // The middle: a gate's post or bar thinner than the gaps between the points round it
+      // would otherwise reach it, with those points pushed out of opposite sides.
+      { at: [0, 0, 0], crashSpeed: 7 },
     ];
     this.spring = suspension(mass, 4, 0.003);
     this.maxThrust = steadyThrust(spec, 1);
