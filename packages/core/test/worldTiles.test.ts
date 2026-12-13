@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { geoToLocal } from '../src/map.ts';
-import { tileBounds, tileName, tileOf, tileRect, tilesAround, type TileKey } from '../src/worldTiles.ts';
+import {
+  ancestorTile, sampleSubChunk, tileBounds, tileName, tileOf, tileRect, tilesAround, type TileKey,
+} from '../src/worldTiles.ts';
 
 const ORIGIN = { lat: 42.0984, lon: -70.6722, elevation: 3 }; // Marshfield
 
@@ -49,4 +51,33 @@ test('tiles around a camera: no gaps or overlaps, fine under it, coarse far away
   })!.z;
   assert.ok(under(high) < 14);
   assert.deepEqual(geoToLocal(ORIGIN, ORIGIN.lat, ORIGIN.lon), [0, 0]);
+});
+
+test('ancestorTile and sampleSubChunk map quadrants and heights accurately from z3/z6 to z9', () => {
+  const z9 = tileOf(33.9425, -118.408, 9); // KLAX
+  const z6 = ancestorTile(z9, 6);
+  const z3 = ancestorTile(z9, 3);
+  assert.deepEqual(z6, { z: 6, x: z9.x >> 3, y: z9.y >> 3 });
+  assert.deepEqual(z3, { z: 3, x: z9.x >> 6, y: z9.y >> 6 });
+
+  // Linear ramp on a z3 tile: height = 100 * u + 1000 * v (0 at SW, 1100 at NE).
+  const size = 5, heights = new Float32Array(size * size);
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      heights[row * size + col] = 100 * (col / (size - 1)) + 1000 * (row / (size - 1));
+    }
+  }
+  const parent: TileKey = { z: 3, x: 1, y: 3 };
+  // North-west quarter at z4 (dx = 0, dy = 0): u in [0, 0.5], v in [0.5, 1.0].
+  const nw = sampleSubChunk(parent, { size, heights }, { z: 4, x: 2, y: 6 }, 2);
+  assert.equal(nw.size, 5);
+  assert.ok(Math.abs(nw.heights[0] - 500) < 1e-4);                         // SW corner: u=0, v=0.5 -> 500
+  assert.ok(Math.abs(nw.heights[4] - 550) < 1e-4);                         // SE corner: u=0.5, v=0.5 -> 550
+  assert.ok(Math.abs(nw.heights[4 * 5 + 0] - 1000) < 1e-4);                // NW corner: u=0, v=1.0 -> 1000
+  assert.ok(Math.abs(nw.heights[4 * 5 + 4] - 1050) < 1e-4);                // NE corner: u=0.5, v=1.0 -> 1050
+
+  // South-east quarter at z4 (dx = 1, dy = 1): u in [0.5, 1.0], v in [0, 0.5].
+  const se = sampleSubChunk(parent, { size, heights }, { z: 4, x: 3, y: 7 }, 2);
+  assert.ok(Math.abs(se.heights[0] - 50) < 1e-4);                          // SW corner: u=0.5, v=0 -> 50
+  assert.ok(Math.abs(se.heights[4 * 5 + 4] - 600) < 1e-4);                 // NE corner: u=1.0, v=0.5 -> 600
 });

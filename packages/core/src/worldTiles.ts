@@ -58,8 +58,55 @@ export interface TileChoice {
  * finer ground of their own (FieldMap.terrainFile).
  */
 export const WORLD_TILES: TileChoice = { minZoom: 9, maxZoom: 13, reach: 12000, split: 1.5 };
+/**
+ * Coarse global fallback zoom levels (finest first) consulted when native z9 tiles are not
+ * baked for a region: z6 (~460 km, server/CDN) and z3 (~3,700 km, bundled offline ~2 MB).
+ * The renderer synthesizes z9 chunks from the finest available coarse ancestor so WORLD_TILES
+ * stays at z9+ (avoiding flat-Earth projection distortion across huge tiles).
+ */
+export const COARSE_ZOOMS = [6, 3] as const;
 /** Samples a side of a world tile at most: 2^k + 1. */
 export const TILE_K = 7;
+
+/** Ancestor of tile at targetZoom (<= tile.z). */
+export function ancestorTile(tile: TileKey, targetZoom: number): TileKey {
+  const dz = tile.z - targetZoom;
+  if (dz <= 0) return tile;
+  return { z: targetZoom, x: tile.x >> dz, y: tile.y >> dz };
+}
+
+/**
+ * Synthesizes a child tile's TerrainChunk (2^k + 1 samples a side) by bilinearly sampling
+ * its sub-rectangle inside a coarser ancestor tile's TerrainChunk (e.g. z6 or z3 -> z9).
+ */
+export function sampleSubChunk(ancestor: TileKey, chunk: TerrainChunk, child: TileKey, k = 6): TerrainChunk {
+  const dz = child.z - ancestor.z;
+  if (dz <= 0) return chunk;
+  const scale = 1 / 2 ** dz;
+  const dx = child.x - (ancestor.x << dz);
+  const dy = child.y - (ancestor.y << dz);
+  const v0 = 1 - (dy + 1) * scale;
+  const outSize = 2 ** k + 1, outMax = outSize - 1;
+  const heights = new Float32Array(outSize * outSize);
+  const { size, heights: src } = chunk, n = size - 1;
+  for (let row = 0; row < outSize; row++) {
+    const v = v0 + (row / outMax) * scale;
+    const fz = Math.min(n, Math.max(0, v * n));
+    const iz = Math.min(n - 1, Math.floor(fz));
+    const tz = fz - iz;
+    for (let col = 0; col < outSize; col++) {
+      const u = (dx + col / outMax) * scale;
+      const fx = Math.min(n, Math.max(0, u * n));
+      const ix = Math.min(n - 1, Math.floor(fx));
+      const tx = fx - ix;
+      const at = iz * size + ix;
+      const south = src[at] + (src[at + 1] - src[at]) * tx;
+      const north = src[at + size] + (src[at + size + 1] - src[at + size]) * tx;
+      heights[row * outSize + col] = south + (north - south) * tz;
+    }
+  }
+  return { size: outSize, heights };
+}
 
 /**
  * The tiles to draw around a camera at x, z in the map's local frame, height metres above
