@@ -34,10 +34,6 @@ The user has started both; bring in their work, then build on it.
       (key, controller button, auxiliary channel) and/or auto-braking after landing in every level.
 - [ ] Turtle mode for drones (flip back over after a crash, as Betaflight does): automatic in the
       easier levels? Today a crashed drone waits for the automatic reset.
-- [ ] Drones sometimes get stuck in walls or the ground. Contacts are points pushed out of the
-      nearest face of a structure (`world.ts` touchAt); suspects: two contacts pushed opposite
-      ways at a corner or roof edge, a contact past a building's middle pushed out the far side,
-      or a crash while touching. Needs a way to reproduce (a recorded flight).
 
 ## Decide early
 Cheap to allow for now, expensive to retrofit. Check these before building nearby code.

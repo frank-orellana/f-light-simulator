@@ -124,7 +124,8 @@ effect, respawn height). Hitting one hard is a crash, a slow bump is not.
   whoop and a 5" quad: posts stop them at every speed, the opening never touches them.
 - Off on Easy for now (the open question below: soft or off); the app sets them again when
   the flight mode changes mid-race.
-- The open bug "drones stuck in walls" (TODO.md) may show here: thin boxes are walls too.
+- Thin boxes trapped drones ("drones stuck in walls", fixed): see FLIGHT_MODEL.md, Contacts.
+  A core test flies a racer into a post and the top beam at several speeds.
 
 ### Look
 
@@ -285,7 +286,7 @@ flown aircraft (`render/ghost.ts`, its meshes cloned once, sharing geometry), no
 seen from every view.
 
 Later: whole-run recordings with the gate events for replays, checking leaderboard times,
-and reproducing bugs (TODO.md wants a recorded flight for "drones stuck in walls"); a
+and reproducing bugs; a
 ghosts of other pilots with accounts.
 
 ## Web

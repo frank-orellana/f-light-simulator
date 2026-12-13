@@ -117,9 +117,18 @@ structures, boxes such as a runway's pavement, a hangar or a building.
 - **Surfaces:** each top is grass, asphalt or concrete, with its own rolling and sideways
   friction (`SURFACES` in `world.ts`). The terrain can be water (a map's `WaterGrid`, from
   land cover): touching it is a crash, however gentle.
-- **Structures:** a point inside one leaves by its top (landing on a runway or a roof) or by
-  the nearest side (hitting a wall). Wheels ride up an edge up to `KERB` (8 cm) high; above
-  that it is a wall. Wheels only roll on level tops; against a wall they are hard points.
+- **Structures:** a point inside one leaves by the face it came in by (landing on a runway
+  or a roof, hitting a wall): each contact remembers where it last was outside (within 1 m;
+  else the nearest face). So a point past a thin box's middle (a gate's post) is not pushed
+  out of the far side, and points in the same box are not pushed opposite ways. A face
+  another solid hides (a post's top under its beam, houses wall to wall) is never the way
+  out: the next one is. Wheels ride up an edge up to `KERB` (8 cm) high, unless they came in
+  from below; above that it is a wall. Wheels only roll on level tops; against a wall they
+  are hard points.
+- **Stiffness:** wheels and skids are springs that hold the aircraft a little deep
+  (`suspension`); other hard points are the frame, ten times stiffer (`FRAME`), so a hit at a
+  few m/s does not sink one through a gate's 12 cm bar. Quads also have a point in the
+  middle: a post thinner than the gaps between their outer points would otherwise reach it.
   A structure can have an underside above the ground, so aircraft can pass under it, and a
   pitched roof (`ridge`): its slopes tilt the way out, so a steep roof tips an aircraft off
   or into a crash, and a shallow one can be landed on. Structures are looked up in a 32 m
