@@ -9,6 +9,21 @@
 export const PLACE_SCHEMA = 1;
 export const INDEX_SCHEMA = 1;
 
+/**
+ * Current build-place algorithm version. Bump whenever the build pipeline output meaningfully
+ * improves so geodata flags older POIs as needing a rebuild:
+ *   1: initial place builder (FAA NASR + terrain + imagery rings + recipe features)
+ *   2: natural OurAirports names, auto regional features, world terrain + imagery tile cascade
+ */
+export const BUILDER_VERSION = 2;
+export const BUILDER_ID = `geodata build-place ${BUILDER_VERSION}`;
+
+/** Extracts the trailing integer version from a manifest's `builder` string (0 if unknown). */
+export function parseBuilderVersion(builder?: string | null): number {
+  const m = /\b(\d+)\s*$/.exec((builder ?? '').trim());
+  return m ? Number(m[1]) : 0;
+}
+
 /** Metres in a foot, exactly. */
 export const FT = 0.3048;
 

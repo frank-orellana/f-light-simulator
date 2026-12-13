@@ -17,7 +17,7 @@ import { TERRAIN_SOURCE } from './place/elevation.ts';
 import { buildFeatures, FEATURE_FILES } from './place/features.ts';
 import { buildImage } from './place/ground.ts';
 import {
-  ftToM, INDEX_SCHEMA, PLACE_SCHEMA, type PlaceFile, type PlaceIndex, type PlaceLandmark,
+  BUILDER_ID, ftToM, INDEX_SCHEMA, PLACE_SCHEMA, type PlaceFile, type PlaceIndex, type PlaceLandmark,
   type PlaceManifest, type PlacePoi, type PlaceRunway, type PlaceSource, type Vec3,
 } from './place/manifest.ts';
 import { findRecipe, regionalDefaultsFor, type OnRunway, type PlaceRecipe, type RunwayAxes } from './place/recipes.ts';
@@ -27,7 +27,7 @@ import { network } from './place/tiles.ts';
 import { bakeWorldImagery, resolveWorldImagerySources } from './place/worldImagery.ts';
 import { bakeWorldTiles } from './place/worldTerrain.ts';
 
-const BUILDER = 'geodata build-place 1';
+const BUILDER = BUILDER_ID;
 const STEPS = ['ground', 'terrain', 'features'] as const;
 
 // --- Arguments ---------------------------------------------------------------------------
@@ -346,7 +346,7 @@ const files = listFiles(outDir);
 
 const manifestPath = join(outDir, 'place.json');
 const previous = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) as PlaceManifest : undefined;
-const sameFiles = previous && JSON.stringify(previous.files) === JSON.stringify(files);
+const sameFiles = previous && JSON.stringify(previous.files) === JSON.stringify(files) && previous.builder === BUILDER;
 
 const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 const ourAirport = await findAirportByCode(airport.icao ?? airport.id, db).catch(() => null);

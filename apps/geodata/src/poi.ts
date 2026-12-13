@@ -9,6 +9,7 @@ import { JOBS, jobSummary } from './jobs.ts';
 import { findAirportByCode } from './ourairports.ts';
 import type { AirportItem } from './ourairports.ts';
 import { BUILD_CACHE, PLACES_DIR } from './paths.ts';
+import { BUILDER_VERSION, parseBuilderVersion } from './place/manifest.ts';
 import { findRecipe, RECIPES, regionalDefaultsFor } from './place/recipes.ts';
 import type { PlaceRecipe } from './place/recipes.ts';
 import { pointInBBoxes } from './sources.ts';
@@ -64,6 +65,10 @@ export interface BuiltPlaceInfo {
   lon: number;
   version: number;
   built: string;
+  builder: string | null;
+  builderVersion: number;
+  currentBuilderVersion: number;
+  needsRebuild: boolean;
   shippable: boolean;
   reasons: string[];
   totalBytes: number;
@@ -76,6 +81,9 @@ export interface PoiMapSummary {
   placeSlug: string | null;
   placeBytes: number;
   placeShippable: boolean;
+  placeBuilderVersion: number;
+  currentBuilderVersion: number;
+  placeNeedsRebuild: boolean;
   hasRecipe: boolean;
   recipeSlug: string | null;
   tileJobs: number;
@@ -117,6 +125,7 @@ export async function loadBuiltPlaces(): Promise<BuiltPlaceInfo[]> {
       const m = JSON.parse(await fsp.readFile(mf, 'utf8')) as PlaceManifestLike;
       const totalBytes = (m.files ?? []).reduce((a, f) => a + (f.bytes || 0), 0);
       const idIcao = m.id?.startsWith('airport:') ? m.id.slice('airport:'.length).toUpperCase() : null;
+      const builderVersion = parseBuilderVersion(m.builder);
       out.push({
         id: m.id,
         slug: m.slug || d.name,
@@ -127,6 +136,10 @@ export async function loadBuiltPlaces(): Promise<BuiltPlaceInfo[]> {
         lon: m.origin?.lon ?? 0,
         version: m.version ?? 1,
         built: m.built ?? '',
+        builder: m.builder ?? null,
+        builderVersion,
+        currentBuilderVersion: BUILDER_VERSION,
+        needsRebuild: builderVersion < BUILDER_VERSION,
         shippable: m.release?.shippable ?? false,
         reasons: m.release?.reasons ?? [],
         totalBytes,
@@ -234,6 +247,9 @@ export async function enrichAirportMapItems(
         placeSlug: place?.slug ?? null,
         placeBytes: place?.totalBytes ?? 0,
         placeShippable: place?.shippable ?? false,
+        placeBuilderVersion: place?.builderVersion ?? 0,
+        currentBuilderVersion: BUILDER_VERSION,
+        placeNeedsRebuild: place?.needsRebuild ?? false,
         hasRecipe: Boolean(recipe),
         recipeSlug: recipe?.slug ?? null,
         tileJobs,
@@ -519,6 +535,10 @@ export async function getPoiDetail(params: PoiQueryParams, sources: TileSource[]
           name: place.name,
           version: place.version,
           built: place.built,
+          builder: place.builder,
+          builderVersion: place.builderVersion,
+          currentBuilderVersion: place.currentBuilderVersion,
+          needsRebuild: place.needsRebuild,
           shippable: place.shippable,
           reasons: place.reasons,
           totalBytes: place.totalBytes,
