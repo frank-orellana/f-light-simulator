@@ -13,13 +13,14 @@ import OsdHomeArrow from './OsdHomeArrow.vue';
 import OsdPerformance from './OsdPerformance.vue';
 import OsdRadioScreen from './OsdRadioScreen.vue';
 import type { View } from '../../render/scene';
+import type { CrashRule } from '@f-light/core/race/track';
 
 /**
  * editing: elements can be dragged; each drop emits move for the current window shape.
  * view: the camera view, for elements shown only in some views.
  */
 /** lesson: the lesson's own display replaces the flight data and the attitude indicator. */
-const props = defineProps<{ osd: OsdSettings; editing: boolean; view: View; hideCrash?: boolean; lesson?: boolean }>();
+const props = defineProps<{ osd: OsdSettings; editing: boolean; view: View; hideCrash?: boolean; raceCrash?: CrashRule; lesson?: boolean }>();
 const emit = defineEmits<{
   move: [orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement];
   reset: [orientation: Orientation];
@@ -110,7 +111,10 @@ function drop() {
         <component :is="ELEMENTS[item]" :osd="osd" />
       </div>
     </template>
-    <div v-if="status.crashed && !editing && !hideCrash" class="crash" role="alert">{{ t.crashed(status.resetIn) }}</div>
+    <div v-if="status.crashed && !editing && !hideCrash" class="crash" role="alert">
+      {{ raceCrash ? t.crashedRace[raceCrash](status.resetIn) : t.crashed(status.resetIn) }}
+    </div>
+    <div v-else-if="status.turtle && !editing" class="crash turtle" role="status">{{ t.turtleMode }}</div>
     <div v-else-if="status.returnIn && !editing" class="crash outside" role="alert">{{ t.returnToField(status.returnIn) }}</div>
     <div v-if="status.stall && !editing" class="stall" role="alert">{{ t.stall }}</div>
     <div v-else-if="status.rotorWarning && !editing" class="stall" role="alert">{{ t.rotorWarnings[status.rotorWarning] }}</div>
@@ -159,6 +163,7 @@ function drop() {
   font-weight: 700; font-size: 16px;
 }
 .crash.outside { color: #ffb347; }
+.crash.turtle { color: #7fe08a; }
 .called {
   position: absolute; left: 50%; top: 18%; transform: translate(-50%, -50%);
   padding: 6px 14px; border-radius: 8px; background: #000a; color: #6cf;

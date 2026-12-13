@@ -13,6 +13,7 @@ export const controls = reactive<Controls>({ roll: 0, pitch: 0, yaw: 0, throttle
 export const radioScreen = shallowRef<HTMLElement | null>(null);
 export const status = reactive({
   height: 0, speed: 0, crashed: false,
+  turtle: false, // a quad's turtle mode is flipping it back over on its own
   stall: false, // the stall warning (core stallWarning)
   rotorRpm: 0, // a helicopter's rotor speed, a share of 100 %; 0: no rotor
   /** A helicopter's most urgent warning, if any. */

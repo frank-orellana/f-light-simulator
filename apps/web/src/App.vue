@@ -267,6 +267,8 @@ const RACE_CRASH_DELAY = 2;
 let raceRunner: RaceRunner | null = null;
 const raceSnapshot = ref<RaceSnapshot | null>(null);
 const raceDone = computed(() => raceSnapshot.value?.phase === 'finished');
+/** In a race, where a crash puts the aircraft back (for the crash message). */
+const raceCrash = computed(() => (raceSnapshot.value ? raceRunner?.track.crash : undefined));
 const raceName = computed(() => {
   const id = raceRunner?.track.id ?? '';
   return t.raceTracks[id as keyof typeof t.raceTracks]?.name ?? id;
@@ -925,6 +927,7 @@ function frame(elapsed: number) {
   status.assistBySwitch = session.status.assistBySwitch;
   status.speed = Math.hypot(...s.velocity);
   status.crashed = s.crashed;
+  status.turtle = !!s.turtle;
   status.stall = stallWarning(s, status.stall);
   const r = s.rotor;
   status.rotorRpm = r?.rpm ?? 0;
@@ -1181,7 +1184,7 @@ onErrorCaptured((_err, instance) => {
 
   <Osd
     v-if="(flying && !previewSlug) || editingLayout" :osd="profile.osd" :editing="editingLayout" :view="view"
-    :hide-crash="!!trainingSnapshot || !!raceSnapshot" :lesson="!!trainingSnapshot"
+    :hide-crash="!!trainingSnapshot" :race-crash="raceCrash" :lesson="!!trainingSnapshot"
     @move="moveOsdItem" @reset="resetOsdLayout" @done="finishLayout"
   >
     <!-- See the layout over every camera view. -->

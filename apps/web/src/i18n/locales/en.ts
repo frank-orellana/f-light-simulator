@@ -5,6 +5,11 @@ export const en = {
   stall: 'STALL',
   rotorWarnings: { lowRpm: 'LOW ROTOR RPM', lowG: 'LOW G', vortexRing: 'VORTEX RING', highRpm: 'HIGH ROTOR RPM' },
   crashed: (seconds: number) => `CRASHED. Back on the runway in ${seconds}…`,
+  crashedRace: {
+    lastGate: (seconds: number) => `CRASHED. Back at the last gate in ${seconds}…`,
+    restart: (seconds: number) => `CRASHED. The run starts again in ${seconds}…`,
+  },
+  turtleMode: 'TURTLE MODE. Flipping back over…',
   reset: 'Reset',
   view: 'View',
   fastForward: 'Fast forward: 1×, 2× or 4× speed',

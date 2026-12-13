@@ -7,6 +7,11 @@ export const es: Messages = {
   stall: 'PÉRDIDA',
   rotorWarnings: { lowRpm: 'RPM DE ROTOR BAJAS', lowG: 'G BAJA', vortexRing: 'ANILLO DE VÓRTICES', highRpm: 'RPM DE ROTOR ALTAS' },
   crashed: (seconds: number) => `¡ACCIDENTE! De vuelta en la pista en ${seconds}…`,
+  crashedRace: {
+    lastGate: (seconds: number) => `¡ACCIDENTE! De vuelta en la última puerta en ${seconds}…`,
+    restart: (seconds: number) => `¡ACCIDENTE! La carrera empieza de nuevo en ${seconds}…`,
+  },
+  turtleMode: 'MODO TORTUGA. Dándose la vuelta…',
   reset: 'Reiniciar',
   fastForward: 'Avance rápido: velocidad 1×, 2× o 4×',
   fullscreen: 'Pantalla completa',
