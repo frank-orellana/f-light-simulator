@@ -20,6 +20,13 @@ export const SEA = new Color3(0.17, 0.3, 0.42);
 /** Ground at most this high above sea level is sea, m (the terrain tools clamp the sea to 0). */
 export const SEA_LEVEL = 0.05;
 
+/** Streamed world-tile imagery covering [-reach, +reach] under the map's own photos. */
+export interface WorldBaseTexture {
+  texture: Texture;
+  reach: number;
+  active: () => boolean;
+}
+
 /** Photos drawn at most; a map with fewer repeats its last. */
 const LAYERS = 3;
 
@@ -28,8 +35,12 @@ const definitions = /* glsl */ `
 uniform sampler2D photo0;
 uniform sampler2D photo1;
 uniform sampler2D photo2;
+#ifdef WORLD_BASE
+uniform sampler2D worldBase;
+#endif
 
 vec3 photoLayer(vec3 under, sampler2D image, vec4 s, vec2 at) {
+  if (s.z <= 0.0) return under;
   vec2 local = at - s.xy;
   vec2 d = s.z - abs(local);
   float shown = clamp(min(d.x, d.y) / s.w, 0.0, 1.0);
@@ -48,7 +59,17 @@ float groundNoise(vec2 p) {
 
 vec3 groundColour(vec3 world, vec3 eye) {
   // Sea: at sea level, not below it (skirts hanging below the ground stay grass).
-  vec3 colour = photoLayer(abs(world.y - sea.w) <= 0.05 ? sea.rgb : grass, photo0, square0, world.xz);
+  vec3 base = abs(world.y - sea.w) <= 0.05 ? sea.rgb : grass;
+#ifdef WORLD_BASE
+  if (worldReach > 0.0) {
+    vec2 wuv = (world.xz + worldReach) / (2.0 * worldReach);
+    if (wuv.x >= 0.0 && wuv.x <= 1.0 && wuv.y >= 0.0 && wuv.y <= 1.0) {
+      vec4 wb = texture2D(worldBase, wuv);
+      base = mix(base, wb.rgb, wb.a);
+    }
+  }
+#endif
+  vec3 colour = photoLayer(base, photo0, square0, world.xz);
   colour = photoLayer(colour, photo1, square1, world.xz);
   colour = photoLayer(colour, photo2, square2, world.xz);
   // Grain at 0.3 m and 1.5 m, gone by 120 m away (where it would only shimmer).
@@ -73,14 +94,21 @@ class PhotoGround extends MaterialPluginBase {
     private readonly grass: Color3,
     // The sea's colour, and the sea's height in the map's frame (ground there is sea).
     private readonly sea: Vector4,
+    private readonly worldBase?: WorldBaseTexture,
   ) {
-    super(material, 'PhotoGround', 200, { PHOTO_GROUND: false });
+    super(material, 'PhotoGround', 200, { PHOTO_GROUND: false, WORLD_BASE: false });
     this._enable(true);
   }
 
   override getClassName() { return 'PhotoGround'; }
-  override prepareDefines(defines: Record<string, unknown>) { defines.PHOTO_GROUND = true; }
-  override getSamplers(samplers: string[]) { samplers.push('photo0', 'photo1', 'photo2'); }
+  override prepareDefines(defines: Record<string, unknown>) {
+    defines.PHOTO_GROUND = true;
+    defines.WORLD_BASE = !!this.worldBase;
+  }
+  override getSamplers(samplers: string[]) {
+    samplers.push('photo0', 'photo1', 'photo2');
+    if (this.worldBase) samplers.push('worldBase');
+  }
   override getUniforms() {
     return {
       ubo: [
@@ -90,6 +118,7 @@ class PhotoGround extends MaterialPluginBase {
         { name: 'grass', size: 3, type: 'vec3' },
         { name: 'sea', size: 4, type: 'vec4' },
         { name: 'origin', size: 3, type: 'vec3' },
+        { name: 'worldReach', size: 1, type: 'float' },
       ],
       fragment: `#ifdef PHOTO_GROUND
 uniform vec4 square0;
@@ -98,6 +127,7 @@ uniform vec4 square2;
 uniform vec3 grass;
 uniform vec4 sea;
 uniform vec3 origin;
+uniform float worldReach;
 #endif`,
     };
   }
@@ -109,6 +139,12 @@ uniform vec3 origin;
     ubo.updateColor3('grass', this.grass);
     ubo.updateVector4('sea', this.sea);
     ubo.updateVector3('origin', scene.floatingOriginOffset);
+    if (this.worldBase) {
+      ubo.setTexture('worldBase', this.worldBase.texture);
+      ubo.updateFloat('worldReach', this.worldBase.active() ? this.worldBase.reach : 0);
+    } else {
+      ubo.updateFloat('worldReach', 0);
+    }
   }
   override getCustomCode(shaderType: string) {
     if (shaderType !== 'fragment') return null;
@@ -128,7 +164,13 @@ uniform vec3 origin;
  * The material for a map's images, widest first. grass: the colour beyond the photos;
  * seaLevel: the sea's height in the map's frame (ground within 5 cm of it is sea).
  */
-export function groundMaterial(scene: Scene, images: readonly GroundImage[], grass: Color3, seaLevel = -Infinity) {
+export function groundMaterial(
+  scene: Scene,
+  images: readonly GroundImage[],
+  grass: Color3,
+  seaLevel = -Infinity,
+  worldBase?: WorldBaseTexture,
+) {
   const material = new StandardMaterial('ground', scene);
   material.diffuseColor = Color3.White(); // the plugin gives the colour
   material.specularColor = Color3.Black();
@@ -140,14 +182,26 @@ export function groundMaterial(scene: Scene, images: readonly GroundImage[], gra
   });
   const textures: Texture[] = [], squares: Vector4[] = [];
   for (let i = 0; i < LAYERS; i++) {
-    const n = Math.min(i, images.length - 1);
-    const { half, centre: [x, z] = [0, 0] } = images[n];
-    // The widest photo fades into the grass over 400 m; the sharper ones into it over 10%.
-    const fade = n === 0 ? Math.min(400, half / 4) : half / 10;
-    textures.push(loaded[n]);
-    squares.push(new Vector4(x, z, half, fade));
+    if (images.length) {
+      const n = Math.min(i, images.length - 1);
+      const { half, centre: [x, z] = [0, 0] } = images[n];
+      // The widest photo fades into the base over 400 m; the sharper ones over 10%.
+      const fade = n === 0 ? Math.min(400, half / 4) : half / 10;
+      textures.push(loaded[n]);
+      squares.push(new Vector4(x, z, half, fade));
+    } else if (worldBase) {
+      textures.push(worldBase.texture);
+      squares.push(new Vector4(0, 0, 0, 1));
+    }
   }
-  new PhotoGround(material, textures, squares, grass, new Vector4(SEA.r, SEA.g, SEA.b, Math.max(-1e9, seaLevel)));
+  new PhotoGround(
+    material,
+    textures,
+    squares,
+    grass,
+    new Vector4(SEA.r, SEA.g, SEA.b, Math.max(-1e9, seaLevel)),
+    worldBase,
+  );
   material.onDisposeObservable.add(() => { for (const t of loaded) t.dispose(); });
   return material;
 }

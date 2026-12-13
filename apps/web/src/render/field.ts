@@ -19,7 +19,7 @@ import {
 import { decodeTerrain } from '@f-light/core/terrain';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
-import { GRASS, groundMaterial } from './groundMaterial';
+import { GRASS, groundMaterial, type WorldBaseTexture } from './groundMaterial';
 import { terrainMeshes } from './terrain';
 import { instances, levelDistance, tiled } from './tiles';
 import { KINDS, loadTrees, planter, type Kind, type Trees } from './vegetation';
@@ -325,11 +325,20 @@ export interface Field {
 }
 
 /** Builds the map's scenery, with this much detail, its trees coloured for the season. */
-export function buildField(scene: Scene, map: FieldMap, paint: Paint, scenery: SceneryDetail, season: Season): Field {
+export function buildField(
+  scene: Scene,
+  map: FieldMap,
+  paint: Paint,
+  scenery: SceneryDetail,
+  season: Season,
+  worldBase?: WorldBaseTexture,
+): Field {
   const meshes: Mesh[] = [];
   const { trees: share, dense, reach, treeReach } = SCENERY[scenery];
 
-  const photo = map.imagery?.length ? groundMaterial(scene, map.imagery, GRASS, map.origin ? -map.origin.elevation : -Infinity) : undefined;
+  const photo = map.imagery?.length || worldBase
+    ? groundMaterial(scene, map.imagery ?? [], GRASS, map.origin ? -map.origin.elevation : -Infinity, worldBase)
+    : undefined;
   const groundPaint = photo ?? paint('grass', GRASS.r, GRASS.g, GRASS.b);
   if (map.terrain) meshes.push(...terrainMeshes(scene, map.terrain, groundPaint));
   else {

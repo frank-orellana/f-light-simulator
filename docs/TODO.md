@@ -334,12 +334,12 @@ The plan is TREES.md; steps in its order.
       licence gate in `apps/geodata` (filter out non-recommended sources by default, keeping them
       available via toggle for reference/future licensing; block non-commercial/unverified sources
       from bundling or publishing).
-- [ ] Stream imagery on world terrain tiles (two-tier ground, Web Mercator `z/x/y` tiles): add
+- [x] Stream imagery on world terrain tiles (two-tier ground, Web Mercator `z/x/y` tiles): add
       UVs and `tiles/imagery/<z>/<x>/<y>.jpg` streaming (with parent-tile fallback and Cache API /
-      LRU reuse) to `apps/web/src/render/worldTerrain.ts`, and bake matching `z9–z14` (or `z15`)
-      imagery tiles in `apps/geodata` from open regional orthophotos (MassGIS, US NAIP, etc.) with
-      a globally redistributable fallback (ESA WorldCover / Sentinel-2 cloudless). Replaces the flat
-      green void beyond 2.5 km and lets nearby POIs share tiles automatically.
+      LRU reuse) to `apps/web/src/render/worldTerrain.ts` (plus `worldBase` blending beneath
+      `groundMaterial.ts` so the 2.5–7.2 km band is textured seamlessly), and bake matching
+      `z9–z13` (512 px from `z+1`) imagery tiles in `apps/geodata` from open regional orthophotos
+      (MassGIS, US NAIP, etc.) with global EOX Sentinel-2 cloudless 2016 (CC BY 4.0) fallback.
 - [ ] Retire or shrink POI `far.jpg` once world tile imagery covers 1–2.5 km cleanly: keep compact
       `pilot` (300 m) and `near` (1,000 m) stitched rings in `place.json` for 15–30 cm/px offline
       RC/runway detail in one draw call, and let `worldTerrain.ts` seamlessly texture everything

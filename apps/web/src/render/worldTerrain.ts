@@ -1,10 +1,14 @@
 // The world's ground around the camera, beyond the map's own: terrain tiles on the world grid
-// (core worldTiles.ts, baked by geodata: pnpm world-terrain) fetched as the camera moves, fine
-// nearby and coarse far away. Until a tile has loaded, its nearest loaded parent stands in
-// (never both, so they do not overlap). Where the map has terrain of its own, it is drawn
-// instead: tiles leave out their triangles inside it, and sit a little behind it in depth
-// where the two overlap at its edge. Plain colours (land and sea) for now: no photos.
+// (core worldTiles.ts, baked by geodata: pnpm world-terrain) and matching imagery tiles
+// (pnpm world-imagery -> tiles/imagery/z/x/y.jpg) fetched as the camera moves, fine nearby and
+// coarse far away. Until a tile has loaded, its nearest loaded parent stands in (never both, so
+// they do not overlap). Where the map has terrain of its own, it is drawn instead: world terrain
+// tiles leave out their triangles inside it, while streamed imagery tiles also paint onto a shared
+// worldBase texture blended beneath the map's close-in photos (groundMaterial.ts) so the ground
+// transitions seamlessly without a green void.
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
@@ -13,15 +17,38 @@ import type { FieldMap } from '@f-light/core/map';
 import { FLAT, rtinFor } from '@f-light/core/rtin';
 import { decodeTerrain, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import { tileName, tileRect, tilesAround, WORLD_TILES, type TileKey } from '@f-light/core/worldTiles';
-import { GRASS, SEA, SEA_LEVEL } from './groundMaterial';
+import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
 import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
 
 /** Seconds between choosing tiles: the camera moves little in between. */
 const EVERY = 0.5;
 /** Tiles kept loaded (shown or not) before the least recently wanted are dropped. */
 const KEEP = 160;
+const KEEP_IMAGERY = 200;
+/** Resolution of the composite worldBase texture draped under the map's own terrain. */
+const BASE_PX = 2048;
+const TILE_CACHE = 'f-light-world-tiles-v1';
 
-interface Loaded { tile: TileKey; mesh?: Mesh; chunk?: TerrainChunk; used: number }
+interface Loaded {
+  tile: TileKey;
+  mesh?: Mesh;
+  chunk?: TerrainChunk;
+  hasGeometry?: boolean;
+  imageryKey?: string;
+  ownMaterial?: StandardMaterial;
+  clonedTex?: Texture;
+  used: number;
+}
+
+interface ImageryEntry {
+  tile: TileKey;
+  status: 'loading' | 'ok' | 'missing';
+  img?: HTMLImageElement;
+  texture?: Texture;
+  objectUrl?: string;
+  overlapsBase: boolean;
+  used: number;
+}
 
 /** A tile's ground as a mesh placed at its centre; triangles inside skip (the map's own terrain) left out. */
 function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile: TileKey, chunk: TerrainChunk, skip: number) {
@@ -32,12 +59,14 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
   const rtin = rtinFor(size);
   const { vertices, triangles } = rtin.mesh(rtin.errors(heights), FLAT + 0.01);
   const h = (col: number, row: number) => heights[Math.min(max, Math.max(0, row)) * size + Math.min(max, Math.max(0, col))];
-  const positions: number[] = [], normals: number[] = [], colors: number[] = [], indices: number[] = [];
+  const positions: number[] = [], normals: number[] = [], uvs: number[] = [], colors: number[] = [], indices: number[] = [];
   const add = (x: number, y: number, z: number, col: number, row: number, height: number) => {
     positions.push(x - cx, y, z - cz);
     const sx = (h(col + 1, row) - h(col - 1, row)) / (2 * dx), sz = (h(col, row + 1) - h(col, row - 1)) / (2 * dz);
     const l = Math.hypot(sx, 1, sz);
     normals.push(-sx / l, 1 / l, -sz / l);
+    // col 0..max = west..east (u 0..1); row 0..max = south..north (v 0..1 with invertY = true).
+    uvs.push(col / max, row / max);
     const c = height <= SEA_LEVEL ? SEA : GRASS;
     colors.push(c.r, c.g, c.b, 1);
     return positions.length / 3 - 1;
@@ -70,6 +99,7 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
   const data = new VertexData();
   data.positions = positions;
   data.normals = normals;
+  data.uvs = uvs;
   data.colors = colors;
   data.indices = indices;
   data.applyToMesh(mesh);
@@ -77,7 +107,33 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
   mesh.material = material;
   mesh.isPickable = false;
   mesh.freezeWorldMatrix();
-  return mesh;
+  return { mesh, hasGeometry: indices.length > 0 };
+}
+
+async function fetchRemoteCached(url: string): Promise<Response | undefined> {
+  const useCache = !import.meta.env.DEV && typeof caches !== 'undefined';
+  if (useCache) {
+    try {
+      const cache = await caches.open(TILE_CACHE);
+      const hit = await cache.match(url);
+      if (hit?.ok) return hit;
+      const res = await fetch(url);
+      if (res.ok) void cache.put(url, res.clone()).catch(() => {});
+      return res;
+    } catch {
+      /* fall through to plain fetch */
+    }
+  }
+  return fetch(url);
+}
+
+function loadImageElement(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('image decode failed'));
+    img.src = url;
+  });
 }
 
 export function createWorldTerrain(scene: Scene) {
@@ -86,30 +142,174 @@ export function createWorldTerrain(scene: Scene) {
   material.specularColor = Color3.Black();
   material.zOffset = 2; // behind the map's own ground where they overlap
   const loaded = new Map<string, Loaded>();
+  const imagery = new Map<string, ImageryEntry>();
   let map: FieldMap | undefined, skip = 0, wait = 0, clock = 0, enabled = true;
+  let baseTex: DynamicTexture | undefined;
+  let baseHandle: WorldBaseTexture | undefined;
+  let basePainted = false;
+  let baseDirty = false;
+  let baseFlushTimer: ReturnType<typeof setTimeout> | undefined;
 
   const parent = (t: TileKey): TileKey => ({ z: t.z - 1, x: t.x >> 1, y: t.y >> 1 });
 
-  async function fetchTile(name: string): Promise<ArrayBuffer> {
+  async function fetchTerrainTile(name: string): Promise<ArrayBuffer> {
     const local = await fetch(`tiles/terrain/${name}.bin`);
     if (local.ok) return local.arrayBuffer();
     if (PLACES_BASE_URL) {
-      const remote = await fetch(resolveUrlPath(PLACES_BASE_URL, `tiles/terrain/${name}.bin`));
-      if (remote.ok) return remote.arrayBuffer();
+      const remote = await fetchRemoteCached(resolveUrlPath(PLACES_BASE_URL, `tiles/terrain/${name}.bin`));
+      if (remote?.ok) return remote.arrayBuffer();
     }
     throw new Error(String(local.status));
+  }
+
+  async function fetchImageryBlob(name: string): Promise<Blob | undefined> {
+    const isImg = (r: Response | undefined) => r?.ok && (r.headers.get('content-type') || '').startsWith('image/');
+    const local = await fetch(`tiles/imagery/${name}.jpg`).catch(() => undefined);
+    if (isImg(local)) return local!.blob();
+    if (PLACES_BASE_URL) {
+      const remote = await fetchRemoteCached(resolveUrlPath(PLACES_BASE_URL, `tiles/imagery/${name}.jpg`)).catch(() => undefined);
+      if (isImg(remote)) return remote!.blob();
+    }
+    return undefined;
+  }
+
+  function clearOwnMaterial(entry: Loaded) {
+    if (entry.ownMaterial) {
+      entry.ownMaterial.diffuseTexture = null; // never dispose shared imagery texture
+      entry.ownMaterial.dispose();
+      entry.ownMaterial = undefined;
+    }
+    if (entry.clonedTex) {
+      entry.clonedTex.dispose();
+      entry.clonedTex = undefined;
+    }
+    entry.imageryKey = undefined;
+  }
+
+  /** Binds the finest loaded imagery tile (exact or nearest ancestor with cropped UVs) onto a terrain tile mesh. */
+  function applyImagery(entry: Loaded) {
+    if (!entry.mesh || !entry.hasGeometry) return;
+    let found: ImageryEntry | undefined;
+    for (let t = entry.tile; t.z >= WORLD_TILES.minZoom; t = parent(t)) {
+      const candidate = imagery.get(tileName(t));
+      if (candidate?.status === 'ok' && candidate.texture) {
+        found = candidate;
+        break;
+      }
+    }
+    const key = found ? tileName(found.tile) : '';
+    if (entry.imageryKey === key) return;
+    clearOwnMaterial(entry);
+    entry.imageryKey = key;
+    if (!found?.texture) {
+      entry.mesh.material = material;
+      entry.mesh.useVertexColors = true;
+      return;
+    }
+    const mat = new StandardMaterial(`worldImg ${tileName(entry.tile)}`, scene);
+    mat.diffuseColor = Color3.White();
+    mat.specularColor = Color3.Black();
+    mat.zOffset = 2;
+    const dz = entry.tile.z - found.tile.z;
+    if (dz === 0) {
+      mat.diffuseTexture = found.texture;
+    } else {
+      const cloned = found.texture.clone();
+      const scale = 1 / (1 << dz);
+      const dx = entry.tile.x - (found.tile.x << dz);
+      const dy = entry.tile.y - (found.tile.y << dz);
+      cloned.uScale = scale;
+      cloned.uOffset = dx * scale;
+      cloned.vScale = scale;
+      cloned.vOffset = 1 - (dy + 1) * scale;
+      mat.diffuseTexture = cloned;
+      entry.clonedTex = cloned;
+    }
+    entry.ownMaterial = mat;
+    entry.mesh.material = mat;
+    entry.mesh.useVertexColors = false;
+  }
+
+  function flushBaseTexture() {
+    baseFlushTimer = undefined;
+    if (!baseDirty || !baseTex || !map?.origin || skip <= 0) return;
+    baseDirty = false;
+    const ctx = baseTex.getContext();
+    ctx.clearRect(0, 0, BASE_PX, BASE_PX);
+    const items = [...imagery.values()]
+      .filter((e) => e.status === 'ok' && e.overlapsBase && e.img)
+      .sort((a, b) => a.tile.z - b.tile.z);
+    for (const item of items) {
+      const r = tileRect(map.origin, item.tile);
+      const dx = ((r.x0 + skip) / (2 * skip)) * BASE_PX;
+      const dw = ((r.x1 - r.x0) / (2 * skip)) * BASE_PX;
+      const dy = ((skip - r.z1) / (2 * skip)) * BASE_PX;
+      const dh = ((r.z1 - r.z0) / (2 * skip)) * BASE_PX;
+      ctx.drawImage(item.img!, dx - 0.5, dy - 0.5, dw + 1, dh + 1);
+    }
+    basePainted = items.length > 0;
+    baseTex.update(); // default invertY = true matches groundMaterial UVs (v = 1 is north)
+  }
+
+  function scheduleBaseFlush() {
+    if (!baseTex || skip <= 0) return;
+    baseDirty = true;
+    if (baseFlushTimer === undefined) baseFlushTimer = setTimeout(flushBaseTexture, 60);
+  }
+
+  function loadImagery(tile: TileKey) {
+    const name = tileName(tile), forMap = map!;
+    const r = tileRect(forMap.origin!, tile);
+    const overlapsBase = skip > 0 && r.x1 >= -skip && r.x0 <= skip && r.z1 >= -skip && r.z0 <= skip;
+    const entry: ImageryEntry = { tile, status: 'loading', overlapsBase, used: clock };
+    imagery.set(name, entry);
+    void fetchImageryBlob(name)
+      .then(async (blob) => {
+        if (!blob || map !== forMap || imagery.get(name) !== entry) {
+          if (imagery.get(name) === entry) entry.status = 'missing';
+          return;
+        }
+        const objectUrl = URL.createObjectURL(blob);
+        try {
+          const img = await loadImageElement(objectUrl);
+          if (map !== forMap || imagery.get(name) !== entry) {
+            URL.revokeObjectURL(objectUrl);
+            return;
+          }
+          const tex = new Texture(objectUrl, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
+          tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+          tex.anisotropicFilteringLevel = 8;
+          entry.objectUrl = objectUrl;
+          entry.img = img;
+          entry.texture = tex;
+          entry.status = 'ok';
+          for (const terrainEntry of loaded.values()) {
+            if (terrainEntry.mesh && terrainEntry.hasGeometry) applyImagery(terrainEntry);
+          }
+          if (entry.overlapsBase) scheduleBaseFlush();
+        } catch {
+          URL.revokeObjectURL(objectUrl);
+          if (imagery.get(name) === entry) entry.status = 'missing';
+        }
+      })
+      .catch(() => {
+        if (imagery.get(name) === entry) entry.status = 'missing';
+      });
   }
 
   function load(tile: TileKey) {
     const name = tileName(tile), forMap = map!;
     const entry: Loaded = { tile, used: clock };
     loaded.set(name, entry);
-    fetchTile(name)
+    fetchTerrainTile(name)
       .then((buffer) => {
         if (map !== forMap || loaded.get(name) !== entry) return; // moved on meanwhile
         entry.chunk = decodeTerrain(buffer).chunks[0];
-        entry.mesh = tileMesh(scene, material, forMap, tile, entry.chunk, skip);
+        const built = tileMesh(scene, material, forMap, tile, entry.chunk, skip);
+        entry.mesh = built.mesh;
+        entry.hasGeometry = built.hasGeometry;
         entry.mesh.setEnabled(false);
+        applyImagery(entry);
       })
       .catch(() => { /* not baked here: its parents stand in */ });
   }
@@ -125,18 +325,67 @@ export function createWorldTerrain(scene: Scene) {
 
   function drop(name: string) {
     const entry = loaded.get(name);
-    if (entry) show(entry, false);
-    entry?.mesh?.dispose();
+    if (entry) {
+      show(entry, false);
+      clearOwnMaterial(entry);
+      entry.mesh?.dispose();
+    }
     loaded.delete(name);
   }
 
+  function dropImagery(name: string) {
+    const entry = imagery.get(name);
+    if (!entry) return;
+    // Detach any terrain mesh still referencing this texture before disposing it.
+    for (const terrainEntry of loaded.values()) {
+      if (terrainEntry.imageryKey === name) {
+        clearOwnMaterial(terrainEntry);
+        if (terrainEntry.mesh) {
+          terrainEntry.mesh.material = material;
+          terrainEntry.mesh.useVertexColors = true;
+        }
+      }
+    }
+    entry.texture?.dispose();
+    if (entry.objectUrl) URL.revokeObjectURL(entry.objectUrl);
+    imagery.delete(name);
+  }
+
+  function disposeBase() {
+    if (baseFlushTimer !== undefined) {
+      clearTimeout(baseFlushTimer);
+      baseFlushTimer = undefined;
+    }
+    baseDirty = false;
+    basePainted = false;
+    baseTex?.dispose();
+    baseTex = undefined;
+    baseHandle = undefined;
+  }
+
   return {
+    get baseTexture(): WorldBaseTexture | undefined {
+      return baseHandle;
+    },
     /** The map whose surroundings to draw; none without a place on Earth (an invented map). */
     setMap(next: FieldMap | undefined) {
       if (next === map) return;
       for (const name of [...loaded.keys()]) drop(name);
+      for (const name of [...imagery.keys()]) dropImagery(name);
+      disposeBase();
       map = next?.origin ? next : undefined;
       skip = map?.terrain ? terrainReach(map.terrain) : 0;
+      if (map?.origin && skip > 0) {
+        baseTex = new DynamicTexture('worldBase', { width: BASE_PX, height: BASE_PX }, scene, true);
+        baseTex.wrapU = baseTex.wrapV = Texture.CLAMP_ADDRESSMODE;
+        baseTex.anisotropicFilteringLevel = 8;
+        baseTex.hasAlpha = true;
+        const ctx = baseTex.getContext();
+        ctx.clearRect(0, 0, BASE_PX, BASE_PX);
+        baseTex.update();
+        const reach = skip;
+        baseHandle = { texture: baseTex, reach, active: () => enabled && basePainted };
+      }
       wait = 0;
     },
     setEnabled(on: boolean) {
@@ -156,7 +405,13 @@ export function createWorldTerrain(scene: Scene) {
       const shown = new Map<string, Mesh>();
       for (const tile of wanted) {
         // The tile and its parents: the coarsest are there first, to stand in for the rest.
-        for (let t = tile; t.z >= WORLD_TILES.minZoom; t = parent(t)) if (!loaded.has(tileName(t))) load(t);
+        for (let t = tile; t.z >= WORLD_TILES.minZoom; t = parent(t)) {
+          const name = tileName(t);
+          if (!loaded.has(name)) load(t);
+          const img = imagery.get(name);
+          if (!img) loadImagery(t);
+          else img.used = clock;
+        }
         for (let t = tile; t.z >= WORLD_TILES.minZoom; t = parent(t)) {
           const entry = loaded.get(tileName(t));
           if (!entry) continue;
@@ -183,9 +438,22 @@ export function createWorldTerrain(scene: Scene) {
         const old = [...loaded.entries()].filter(([name]) => !shown.has(name)).sort((a, b) => a[1].used - b[1].used);
         for (const [name] of old.slice(0, loaded.size - KEEP)) drop(name);
       }
+      if (imagery.size > KEEP_IMAGERY) {
+        const inUse = new Set<string>();
+        for (const name of shown.keys()) {
+          const k = loaded.get(name)?.imageryKey;
+          if (k) inUse.add(k);
+        }
+        const old = [...imagery.entries()]
+          .filter(([name, e]) => !inUse.has(name) && !e.overlapsBase)
+          .sort((a, b) => a[1].used - b[1].used);
+        for (const [name] of old.slice(0, imagery.size - KEEP_IMAGERY)) dropImagery(name);
+      }
     },
     dispose() {
       for (const name of [...loaded.keys()]) drop(name);
+      for (const name of [...imagery.keys()]) dropImagery(name);
+      disposeBase();
       material.dispose();
     },
   };

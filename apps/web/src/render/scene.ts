@@ -190,9 +190,9 @@ export function startRenderer(
   function setMap(map: FieldMap) {
     field?.dispose();
     ({ scenery, season } = getGraphics());
-    field = buildField(scene, map, paint, scenery, season);
-    fieldMap = map;
     world.setMap(map);
+    field = buildField(scene, map, paint, scenery, season, world.baseTexture);
+    fieldMap = map;
     sun.place(map, season);
     if (debugPilot) PILOT.set(debugPilot[0], heightAt(map, debugPilot[0], debugPilot[1]) + 1.7, debugPilot[1]);
     else PILOT.set(...map.pilot);
@@ -628,6 +628,7 @@ export function startRenderer(
       stopped = true;
       treeStats?.dispose();
       training.dispose();
+      world.dispose();
       engine.dispose();
     },
   };
