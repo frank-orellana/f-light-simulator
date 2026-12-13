@@ -203,7 +203,7 @@ export const es: Messages = {
     hasNo: (name: string) => `Mi control no tiene ${name.toLowerCase()}`,
     doesHave: 'Mi control sí lo tiene',
     import: 'Importar',
-    rawNote: 'Ejes y botones tal como los informa el navegador. En verde: leen algo distinto de 0. Con borde: asignados, con los controles que manejan debajo.',
+    rawNote: 'Ejes y botones tal como los informa el navegador. En verde: leen algo distinto de 0. Resaltados: recién pulsados o movidos. Con borde: asignados, con los controles que manejan debajo.',
     unsaved: 'Cambios sin guardar',
     unset: (n: number) => (n === 1 ? '1 control de vuelo sin asignar' : `${n} controles de vuelo sin asignar`),
     flying: 'Controles de vuelo',
