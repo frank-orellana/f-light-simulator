@@ -162,8 +162,6 @@ Known issues, to deal with later:
 - [ ] Mouse: pitch and roll with the mouse.
 - [ ] Phone as a controller: a page or app on the same network that controls the PC session
       with touch sticks.
-- [ ] Tree collision follow-up: wing panels between the tip and the fuselage have no
-      contact point, so a trunk there passes through.
 - [ ] Marshfield: building heights from lidar (3DEP surface minus ground) instead of
       guesses; hangar doors facing the taxiway; move the 280 KB building list out of the
       core bundle into a fetched file once the physics can load map data asynchronously.

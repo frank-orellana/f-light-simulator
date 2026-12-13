@@ -145,3 +145,19 @@ test('after a landing the automatic brakes stop it on the runway', () => {
   assert.ok(braked.state.position[2] < rolledOut.state.position[2] - 5,
     `braked ${braked.state.position[2]} vs rolled out ${rolledOut.state.position[2]}`);
 });
+
+test('a tree trunk between the wingtip and the fuselage is a crash', () => {
+  // A 5 m tree: its trunk (0.2 m round) halfway out one of the Cadet's wings, clear of the
+  // nose and the tip.
+  const at = CADET.wing.span / 4;
+  const flyBy = (trees: { x: number; z: number; height: number }[]) => {
+    const world = fieldWorld({ ...TEST_FIELD, structures: [], trees: [] }, trees);
+    const m = new ComponentAirplane(CADET);
+    Object.assign(m.state, { position: [0, 1.2, 0], velocity: [0, 0, 12], onGround: false });
+    run(m, { throttle: 0.6 }, 0.8, world);
+    return m.state;
+  };
+  assert.ok(!flyBy([]).crashed, 'nothing in the way');
+  assert.ok(flyBy([{ x: -at, z: 6, height: 5 }]).crashed, 'one wing');
+  assert.ok(flyBy([{ x: at, z: 6, height: 5 }]).crashed, 'the other wing');
+});
