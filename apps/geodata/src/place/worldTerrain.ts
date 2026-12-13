@@ -77,13 +77,19 @@ async function bake(tile: TileKey, tolerance: number) {
   return { chunk, triangles };
 }
 
-/** Bakes the world tiles within radius m of origin into outDir/z/x/y.bin, skipping those there. */
-export async function bakeWorldTiles(name: string, origin: GeoPoint, radius: number, outDir: string) {
+/** Bakes the world tiles within radius m of origin into outDir/z/x/y.bin, skipping those there unless force is set. */
+export async function bakeWorldTiles(
+  name: string,
+  origin: GeoPoint,
+  radius: number,
+  outDir: string,
+  options?: { force?: boolean },
+) {
   const tiles = tilesNear(origin, radius);
   let written = 0, bytes = 0, triangles = 0;
   for (const [n, tile] of tiles.entries()) {
     const file = join(outDir, `${tileName(tile)}.bin`);
-    if (existsSync(file)) continue;
+    if (!options?.force && existsSync(file)) continue;
     const r = tileRect(origin, tile);
     const made = await bake(tile, (r.x1 - r.x0) / 2 ** TILE_K * TOLERANCE);
     const data = encodeTerrain(1, r.x1 - r.x0, [made.chunk]);

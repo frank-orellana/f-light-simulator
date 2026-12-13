@@ -110,7 +110,7 @@ const fmt=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':(b/
 const lon2x=(lon,z)=>Math.max(0,Math.min(2**z-1,Math.floor((lon+180)/360*2**z)));
 const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.max(0,Math.min(2**z-1,Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)))};
 const x2lon=(x,z)=>x/2**z*360-180, y2lat=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI;
-const S={loc:null,sources:[],probe:{},probing:false,probeSeq:0,src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true,poi:null,poiFootprintSlug:null,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()},buildJob:null,buildWorld:true,buildFeatures:true,syncMsg:''};
+const S={loc:null,sources:[],probe:{},probing:false,probeSeq:0,src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true,poi:null,poiFootprintSlug:null,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()},buildJob:null,buildWorld:true,buildFeatures:true,buildNoCache:false,buildClean:false,syncing:false,syncMsg:''};
 
 // ---- tooltips
 const tipEl=$('#tip'); let tipTarget=null;
@@ -398,6 +398,9 @@ function closePoi(){
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#poiPanel').classList.contains('open'))closePoi()});
 
 async function openPoi(q){
+  const prevCode=(S.poi?.code||S.poi?.ident||'').toUpperCase();
+  const nextCode=(q.code||q.ident||'').toUpperCase();
+  if(nextCode&&nextCode!==prevCode){S.buildClean=false;S.syncMsg='';}
   const panel=$('#poiPanel');
   const wasOpen=panel.classList.contains('open');
   panel.classList.add('open');
@@ -512,6 +515,10 @@ function renderPoiPanel(){
       (hasFeatures
         ?`<div class="row small"><label data-tip="Generates buildings.json, trees.bin, and water.json using ${esc(featLabel)}."><input type="checkbox" id="poiBuildFeat" ${S.buildFeatures?'checked':''} ${building?'disabled':''}> Include buildings, trees &amp; water <span class="small">(${esc(featLabel)})</span></label></div>`
         :`<div class="small" style="margin-top:2px">Buildings, trees &amp; water: no regional provider configured for this state yet.</div>`)+
+      `<div class="row small"><label data-tip="By default, rebuilding reuses cached source tiles in data/cache/build/ and already-baked world tiles so rebuilds are fast and avoid duplicate downloads. Check this to ignore cached tiles and re-download fresh upstream data."><input type="checkbox" id="poiBuildNoCache" ${S.buildNoCache?'checked':''} ${building?'disabled':''}> Ignore cached tiles (re-download fresh)</label></div>`+
+      (d.place
+        ?`<div class="row small"><label style="color:#92400e" data-tip="Deletes data/places/${esc(d.place.slug)}/ completely before rebuilding so no stale files remain from earlier builds. Asks for confirmation first. Does not affect the bundled copy in apps/web/public/places/ until you Sync."><input type="checkbox" id="poiBuildClean" ${S.buildClean?'checked':''} ${building?'disabled':''}> ⚠ Delete old build before rebuilding</label></div>`
+        :'')+
       (d.place?`<div class="small" style="margin-top:3px">Draft ready for local sim testing via <code>/places-dev/${esc(d.place.slug)}/place.json</code>.</div>`:'')+
       (S.syncMsg?`<div class="small" style="margin-top:3px;color:#1a7f37">${esc(S.syncMsg)}</div>`:'')+
       progHtml+
@@ -598,13 +605,25 @@ function renderPoiPanel(){
   const rwyClr=$('#poiRwyClr'); if(rwyClr)rwyClr.onclick=clearRunwayOverlay;
   panel.querySelectorAll('.poiRwyChk').forEach(cb=>cb.onchange=()=>toggleRunwayOnMap(cb.value,cb.checked));
   const buildBtn=$('#poiBuildBtn');
-  if(buildBtn)buildBtn.onclick=()=>startPoiBuild(buildCode,activeSrcId,S.buildWorld,hasFeatures?S.buildFeatures:false);
+  if(buildBtn)buildBtn.onclick=()=>{
+    if(d.place&&S.buildClean){
+      const ok=confirm(`Delete old build for ${d.place.slug}?\n\nThis will permanently remove all files in:\n${d.place.dir}\n\nbefore rebuilding (any imagery, terrain, or feature files not included in this build will be gone).\n\nYour bundled copy in apps/web/public/places/ is NOT affected until you click Sync. Continue?`);
+      if(!ok)return;
+    }
+    const cleanNow=Boolean(d.place&&S.buildClean);
+    S.buildClean=false;
+    startPoiBuild(buildCode,activeSrcId,S.buildWorld,hasFeatures?S.buildFeatures:false,S.buildNoCache,cleanNow);
+  };
   const stopBtn=$('#poiStopBtn');
   if(stopBtn&&bj)stopBtn.onclick=()=>cancelPoiBuild(bj.id);
   const worldChk=$('#poiBuildWorld');
   if(worldChk)worldChk.onchange=e=>{S.buildWorld=e.target.checked};
   const featChk=$('#poiBuildFeat');
   if(featChk)featChk.onchange=e=>{S.buildFeatures=e.target.checked};
+  const noCacheChk=$('#poiBuildNoCache');
+  if(noCacheChk)noCacheChk.onchange=e=>{S.buildNoCache=e.target.checked};
+  const cleanChk=$('#poiBuildClean');
+  if(cleanChk)cleanChk.onchange=e=>{S.buildClean=e.target.checked};
   const syncBtn=$('#poiSyncBtn');
   if(syncBtn&&d.place)syncBtn.onclick=()=>syncPoiToApp(d.place.slug);
 }
@@ -620,10 +639,10 @@ async function cancelPoiBuild(id){
 }
 
 let buildPollTimer=null;
-async function startPoiBuild(icao,sourceId,world,features){
+async function startPoiBuild(icao,sourceId,world,features,noCache,clean){
   S.syncMsg='';
   try{
-    S.buildJob=await post('/api/build-place',{icao,sourceId:sourceId||undefined,world:!!world,features:features!==false});
+    S.buildJob=await post('/api/build-place',{icao,sourceId:sourceId||undefined,world:!!world,features:features!==false,noCache:!!noCache,clean:!!clean});
     renderPoiPanel();
     clearInterval(buildPollTimer);
     buildPollTimer=setInterval(async()=>{

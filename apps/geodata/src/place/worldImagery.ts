@@ -71,7 +71,7 @@ export function resolveWorldImagerySources(
 /** Fetches a single raw source tile file into BUILD_CACHE, returning undefined on 404/non-image. */
 async function fetchCachedTileBytes(src: WorldImagerySource, z: number, x: number, y: number): Promise<Buffer | undefined> {
   const file = join(BUILD_CACHE, 'tiles', src.id, String(z), String(y), `${x}`);
-  if (existsSync(file)) {
+  if (!network.noCache && existsSync(file)) {
     const cached = readFileSync(file);
     return cached.length > 0 ? cached : undefined;
   }

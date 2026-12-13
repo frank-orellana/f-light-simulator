@@ -11,8 +11,8 @@ export const TILE = 256;
 const EARTH = 6378137; // Web Mercator's sphere, metres
 const UA = 'geodata place builder';
 
-/** Whether fetches are refused: only what is cached may be used. */
-export const network = { offline: false };
+/** Network policy: offline refuses fetches; noCache bypasses cached files and re-fetches fresh. */
+export const network = { offline: false, noCache: false };
 
 /** Web Mercator pixel coordinates at zoom z (whole world 256·2^z pixels wide). */
 export function mercatorPixel(lat: number, lon: number, z: number): [number, number] {
@@ -37,7 +37,7 @@ export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** One tile as raw RGB, from the cache or the source (politely: one at a time). */
 export async function tile(cacheKey: string, url: string, z: number, x: number, y: number) {
   const file = join(BUILD_CACHE, 'tiles', cacheKey, String(z), String(y), `${x}`);
-  if (!existsSync(file)) {
+  if (network.noCache || !existsSync(file)) {
     const address = url.replace('{z}', String(z)).replace('{y}', String(y)).replace('{x}', String(x));
     if (network.offline) throw new Error(`offline, and not cached: ${cacheKey} ${z}/${x}/${y}`);
     let response: Response | undefined;
@@ -58,7 +58,7 @@ export async function tile(cacheKey: string, url: string, z: number, x: number, 
 /** A GET with retries, cached on disk under key (relative to the build cache). */
 export async function cached(key: string, url: string): Promise<Buffer> {
   const file = join(BUILD_CACHE, key);
-  if (existsSync(file)) return readFileSync(file);
+  if (!network.noCache && existsSync(file)) return readFileSync(file);
   if (network.offline) throw new Error(`offline, and not cached: ${key}`);
   for (let attempt = 0; ; attempt++) {
     const response = await fetch(url, { headers: { 'User-Agent': UA } });

@@ -8,7 +8,7 @@
 //   pnpm build-place KGHG --world[=km]        also the shared world terrain tiles (default: worldReach)
 //   pnpm build-place KGHG --out=D:/places     another places folder (default data/places, or F_LIGHT_PLACES)
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { openIndex } from './db.ts';
 import { findAirportByCode } from './ourairports.ts';
@@ -39,10 +39,15 @@ const flag = (name: string) => {
 };
 const code = args.find((a) => !a.startsWith('--'));
 if (!code) {
-  console.error('usage: build-place <ICAO> [--source=id] [--offline] [--only=ground,terrain,features] [--world[=km]] [--out=dir]');
+  console.error('usage: build-place <ICAO> [--source=id] [--offline] [--no-cache] [--clean] [--only=ground,terrain,features] [--world[=km]] [--out=dir]');
   process.exit(1);
 }
 network.offline = flag('offline') !== undefined;
+network.noCache = flag('no-cache') !== undefined;
+const clean = flag('clean') !== undefined;
+if (network.offline && network.noCache) {
+  throw new Error('Cannot combine --offline and --no-cache');
+}
 const only = flag('only')?.split(',').filter(Boolean);
 const noFeatures = flag('no-features') !== undefined;
 const doStep = (s: (typeof STEPS)[number]) => (!only || only.includes(s)) && !(s === 'features' && noFeatures);
@@ -186,8 +191,14 @@ const flatten: PlacePoi[] = (() => {
 })();
 
 const outDir = join(placesDir, recipe.slug);
+const manifestPath = join(outDir, 'place.json');
+const previous = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) as PlaceManifest : undefined;
+if (clean && existsSync(outDir)) {
+  console.log(`Cleaning previous build: ${outDir}`);
+  rmSync(outDir, { recursive: true, force: true });
+}
 mkdirSync(outDir, { recursive: true });
-console.log(`${recipe.icao} → ${outDir}${network.offline ? ' (offline)' : ''}`);
+console.log(`${recipe.icao} → ${outDir}${network.offline ? ' (offline)' : ''}${network.noCache ? ' (no-cache)' : ''}${clean ? ' (clean)' : ''}`);
 
 // --- Sources -----------------------------------------------------------------------------
 
@@ -246,7 +257,7 @@ if (features && doStep('features')) {
 if (worldKm !== undefined) {
   markStep('World terrain');
   const radius = worldKm ? Number(worldKm) * 1000 : recipe.worldReach_m;
-  await bakeWorldTiles(recipe.slug, origin, radius, flag('world-out') || join(placesDir, 'tiles', 'terrain'));
+  await bakeWorldTiles(recipe.slug, origin, radius, flag('world-out') || join(placesDir, 'tiles', 'terrain'), { force: network.noCache });
   if (worldImagerySources.length) {
     markStep('World imagery');
     await bakeWorldImagery(
@@ -255,7 +266,7 @@ if (worldKm !== undefined) {
       radius,
       worldImagerySources,
       flag('world-imagery-out') || join(placesDir, 'tiles', 'imagery'),
-      { force: forceWorldImagery },
+      { force: forceWorldImagery || network.noCache },
     );
   }
 }
@@ -344,9 +355,7 @@ function listFiles(dir: string): PlaceFile[] {
 }
 const files = listFiles(outDir);
 
-const manifestPath = join(outDir, 'place.json');
-const previous = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) as PlaceManifest : undefined;
-const sameFiles = previous && JSON.stringify(previous.files) === JSON.stringify(files) && previous.builder === BUILDER;
+const sameFiles = !clean && previous && JSON.stringify(previous.files) === JSON.stringify(files) && previous.builder === BUILDER;
 
 const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 const ourAirport = await findAirportByCode(airport.icao ?? airport.id, db).catch(() => null);
