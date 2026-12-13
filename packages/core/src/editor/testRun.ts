@@ -6,11 +6,11 @@ import type { RaceTrack } from '../race/track.ts';
 /** Metres before the gate where a run from a gate starts, flying at the gate's height. */
 export const RUN_UP = 30;
 
-/** The track from one of its slots: that slot first (the game starts on the first slot). */
+/** The track from one of its slots: that slot alone (the game picks a slot at random). */
 export function testFromSlot(track: RaceTrack, slotId: string): RaceTrack {
   const slot = track.slots.find((s) => s.id === slotId);
   if (!slot) return track;
-  return { ...track, slots: [slot, ...track.slots.filter((s) => s !== slot)] };
+  return { ...track, slots: [slot] };
 }
 
 /**

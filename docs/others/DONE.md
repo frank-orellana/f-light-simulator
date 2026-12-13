@@ -59,6 +59,9 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       angle or horizon, look at the next gate and not the aircraft, take wide turns into
       poles. Show one at a time; no string in code (all locales).
       Done: on the race results, one per race (`race.tips` in the locales, `ui/raceTips.ts`).
+- [x] Race starts (2026-12-13): a new track has one start slot; a track may list several, and
+      each pilot gets a free one at random (`race/runner.ts`, `slotOf`). Test flying from a slot
+      in the track builder keeps that slot alone.
 
 ## Screen and settings
 - [x] Hide unreleased features (modes, aircraft, maps) in release builds; show them in dev.

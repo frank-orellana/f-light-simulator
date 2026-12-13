@@ -243,10 +243,8 @@ The plan is TREES.md; steps in its order.
       (`apps/builder`, `pnpm --filter builder dev`): first slice and test fly in; next copy
       and paste, multi-select, grid snapping, a Marshfield track. Then the map editor, indoor maps
       and multiplayer races below.
-- [ ] Race starts: one start slot by default, so a track needs only one grid place. A track
-      may list several, set by its map designer; each pilot then gets one at random (the
-      runner assigns by index now, `race/runner.ts`). No collisions between pilots: manage
-      the visibility of other pilots instead (RACING.md, "Multiplayer").
+- [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead
+      (RACING.md, "Multiplayer").
 - [ ] Mission mode: rescues, deliveries, pursuit, air shows (via `Simulation.on` events).
 - [ ] Radio screen follow-ups: analog video look (noise, breakup with distance), an
       EdgeTX-style telemetry screen for planes, a tilted 3D radio held in front of the Ground

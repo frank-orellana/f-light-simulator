@@ -160,9 +160,9 @@ test('testFromStep: a flying run up to a gate, to the end and back through the s
   assert.ok(bar.slots[0].agl! > town.gates.find((g) => g.id === 'g5')!.height, 'over a bar passed above');
 });
 
-test('testFromSlot puts the slot first; the test track goes through a URL hash and is found first', () => {
+test('testFromSlot keeps that slot alone; the test track goes through a URL hash and is found first', () => {
   const t = addSlot(newTrack('test', 'town'), [3, 0, 0], 0).track;
-  assert.deepEqual(testFromSlot(t, 's2').slots.map((s) => s.id), ['s2', 's1']);
+  assert.deepEqual(testFromSlot(t, 's2').slots.map((s) => s.id), ['s2']);
   const town = findTrack('town-strip-loop')!;
   const changed = { ...town, laps: 7 };
   assert.deepEqual(parseTrack(readTestTrackHash(testTrackHash(changed))), changed);

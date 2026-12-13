@@ -6,7 +6,7 @@
 import type { SpawnOptions } from '../flightModel.ts';
 import { gateCrossing, gateMiddle, type GateCrossing } from '../gates.ts';
 import type { Vec3 } from '../math.ts';
-import { lapsToFly, type RaceGate, type RaceTrack } from './track.ts';
+import { lapsToFly, type RaceGate, type RaceTrack, type StartSlot } from './track.ts';
 
 /** Seconds of countdown before a standing start. */
 export const COUNTDOWN = 3;
@@ -116,8 +116,12 @@ export class RaceRunner {
   private readonly pilots = new Map<string, Pilot>();
   private readonly listeners = new Set<(e: RaceEvent) => void>();
 
-  constructor(track: RaceTrack) {
+  /** 0..1: picks each pilot's slot (Math.random; tests pass their own). */
+  private readonly random: () => number;
+
+  constructor(track: RaceTrack, random: () => number = Math.random) {
     this.track = track;
+    this.random = random;
     const byId = new Map(track.gates.map((g) => [g.id, g]));
     this.gates = track.sequence.map((s) => byId.get(s.gate)!);
   }
@@ -127,8 +131,11 @@ export class RaceRunner {
     return () => this.listeners.delete(listener);
   }
 
-  /** A pilot on the grid, on a slot (default: the first free one, wrapping round). */
-  addPilot(id: string, slot = this.pilots.size % this.track.slots.length) {
+  /**
+   * A pilot on the grid, on a slot (by index). Default: one at random among those no other
+   * pilot has, or among all once every slot is taken (RACING.md, "Start slot").
+   */
+  addPilot(id: string, slot = this.freeSlot(id)) {
     const p: Pilot = {
       id, slot, phase: 'grid', goAt: 0, runStart: undefined, started: false, next: 0, lapStart: 0,
       current: newLap(this.gates.length), laps: [], completed: 0, best: undefined, penalties: 0,
@@ -139,6 +146,17 @@ export class RaceRunner {
   }
 
   removePilot(id: string) { this.pilots.delete(id); }
+
+  /** A pilot's start slot: where they line up, and where a restart puts them back. */
+  slotOf(id: string): StartSlot { return this.track.slots[this.pilot(id).slot]; }
+
+  private freeSlot(id: string): number {
+    const taken = new Set([...this.pilots.values()].filter((p) => p.id !== id).map((p) => p.slot));
+    const all = this.track.slots.map((_, i) => i);
+    const free = all.filter((i) => !taken.has(i));
+    const pool = free.length ? free : all;
+    return pool[Math.min(pool.length - 1, Math.floor(this.random() * pool.length))];
+  }
 
   get pilotIds(): string[] { return [...this.pilots.keys()]; }
 

@@ -62,7 +62,7 @@ Added here, because they are cheap now and costly later:
 | Split | The time at each gate in the course. |
 | Lap | One pass of the course on a circuit, start/finish gate to start/finish gate. |
 | Run | One attempt: from the start (or the first gate) to the finish, all laps. |
-| Start slot | A place and heading an aircraft starts from. Several, for multiplayer grids. |
+| Start slot | A place and heading an aircraft starts from. One is enough; several, set by the map designer, for multiplayer grids. Each pilot gets a free one at random. |
 | Format | How a run is scored: time trial, laps, best lap… |
 
 ## Gates
