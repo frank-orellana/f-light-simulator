@@ -7,6 +7,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
+import { EsaWorldCoverSampler } from './esaWorldCover.ts';
 import type { Stand } from './features.ts';
 import {
   encodeWorldTrees, random, tileBounds, tileName, tileRect, WORLD_TREE_ZOOM, worldTreeTilesAround,
@@ -21,7 +22,8 @@ const SUPER_PX = 400;
 
 export interface WorldTreeSource {
   id: string;
-  landCoverUrl: string;
+  kind?: 'arcgis' | 'esa-worldcover';
+  landCoverUrl?: string;
   forest: Record<number, Stand>;
 }
 
@@ -71,7 +73,13 @@ function sampleClass(cover: CoverRaster, lat: number, lon: number): number {
   return cover.data[(j * cover.width + i) * cover.channels];
 }
 
-function generateTileTrees(tile: TileKey, origin: GeoPoint, cover: CoverRaster, source: WorldTreeSource, spacing: number): WorldTree[] {
+function generateTileTrees(
+  tile: TileKey,
+  origin: GeoPoint,
+  sampleAt: (lat: number, lon: number) => number,
+  source: WorldTreeSource,
+  spacing: number,
+): WorldTree[] {
   const { west, east, south, north } = tileBounds(tile);
   const rect = tileRect(origin, tile);
   const cols = Math.max(1, Math.round((rect.x1 - rect.x0) / spacing));
@@ -87,7 +95,7 @@ function generateTileTrees(tile: TileKey, origin: GeoPoint, cover: CoverRaster, 
       const here = rand(), conifer = rand(), size = rand();
       const lon = west + u * (east - west);
       const lat = south + v * (north - south);
-      const stand = source.forest[sampleClass(cover, lat, lon)];
+      const stand = source.forest[sampleAt(lat, lon)];
       if (!stand || here >= stand.density) continue;
       const [low, high] = stand.height;
       const height = low + (high - low) * Math.sqrt(size);
@@ -129,22 +137,22 @@ export async function bakeWorldTrees(
     return;
   }
 
-  // Group z14 tiles by z13 super-tile so each ~3.6 km land-cover raster is fetched once.
-  const groups = new Map<string, { parent: TileKey; children: TileKey[] }>();
-  for (const tile of pending) {
-    const parent: TileKey = { z: tile.z - 1, x: tile.x >> 1, y: tile.y >> 1 };
-    const key = tileName(parent);
-    let g = groups.get(key);
-    if (!g) groups.set(key, g = { parent, children: [] });
-    g.children.push(tile);
-  }
-
   let written = 0, totalTrees = 0, bytes = 0, done = 0;
-  for (const { parent, children } of groups.values()) {
-    const cover = await fetchSuperCover(source, parent);
-    for (const tile of children) {
+  if (source.kind === 'esa-worldcover') {
+    let south = Infinity, west = Infinity, north = -Infinity, east = -Infinity;
+    for (const tile of pending) {
+      const b = tileBounds(tile);
+      south = Math.min(south, b.south);
+      west = Math.min(west, b.west);
+      north = Math.max(north, b.north);
+      east = Math.max(east, b.east);
+    }
+    const sampler = new EsaWorldCoverSampler();
+    await sampler.preloadBBox(south, west, north, east);
+    const sampleAt = (lat: number, lon: number) => sampler.sample(lat, lon);
+    for (const tile of pending) {
       done++;
-      const trees = cover ? generateTileTrees(tile, origin, cover, source, spacing) : [];
+      const trees = generateTileTrees(tile, origin, sampleAt, source, spacing);
       const data = encodeWorldTrees(trees);
       const file = join(outDir, `${tileName(tile)}.bin`);
       mkdirSync(dirname(file), { recursive: true });
@@ -153,6 +161,33 @@ export async function bakeWorldTrees(
       totalTrees += trees.length;
       bytes += data.length;
       process.stdout.write(`\r${name}: ${done}/${pending.length} world tree tiles (${totalTrees.toLocaleString()} trees)`);
+    }
+  } else {
+    // Group z14 tiles by z13 super-tile so each ~3.6 km land-cover raster is fetched once.
+    const groups = new Map<string, { parent: TileKey; children: TileKey[] }>();
+    for (const tile of pending) {
+      const parent: TileKey = { z: tile.z - 1, x: tile.x >> 1, y: tile.y >> 1 };
+      const key = tileName(parent);
+      let g = groups.get(key);
+      if (!g) groups.set(key, g = { parent, children: [] });
+      g.children.push(tile);
+    }
+
+    for (const { parent, children } of groups.values()) {
+      const cover = await fetchSuperCover(source, parent);
+      const sampleAt = cover ? (lat: number, lon: number) => sampleClass(cover, lat, lon) : undefined;
+      for (const tile of children) {
+        done++;
+        const trees = sampleAt ? generateTileTrees(tile, origin, sampleAt, source, spacing) : [];
+        const data = encodeWorldTrees(trees);
+        const file = join(outDir, `${tileName(tile)}.bin`);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, data);
+        written++;
+        totalTrees += trees.length;
+        bytes += data.length;
+        process.stdout.write(`\r${name}: ${done}/${pending.length} world tree tiles (${totalTrees.toLocaleString()} trees)`);
+      }
     }
   }
   console.log(

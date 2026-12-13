@@ -170,11 +170,27 @@ const WORLD_S2_IMAGERY: PlaceRecipe['imagery'] = {
   ],
 };
 
+const ESA_WORLDCOVER_FOREST: Record<number, Stand> = {
+  10: { place: 0, conifers: 0.35, density: 0.9, height: [9, 20] },  // Tree cover
+  20: { place: 2, conifers: 0.2, density: 0.25, height: [2.5, 6] }, // Shrubland
+  95: { place: 1, conifers: 0.05, density: 0.75, height: [5, 12] }, // Mangroves
+};
+
+const ESA_WORLDCOVER_FEATURES = {
+  landCoverKind: 'esa-worldcover' as const,
+  landCoverSourceId: 'world-esa-worldcover',
+  forest: ESA_WORLDCOVER_FOREST,
+  water: [0, 80], // 80 = permanent water bodies; 0 = ocean outside land COG tiles
+  buildingReach: 0,
+  treeReach: 1000,
+  waterReach: 2500,
+};
+
 /**
  * Automatic regional feature & imagery defaults for airports without a hand-written recipe.
  * - Massachusetts (MA): MassGIS 2025 imagery + MassGIS buildings + NOAA C-CAP trees & water.
- * - Rest of US: USGS/NAIP imagery (Public Domain).
- * - Rest of World: EOX Sentinel-2 cloudless 2016 (CC BY 4.0) fallback imagery.
+ * - Rest of US: USGS/NAIP imagery (Public Domain) + ESA WorldCover 10 m trees & water (CC BY 4.0).
+ * - Rest of World: EOX Sentinel-2 cloudless 2016 + ESA WorldCover 10 m trees & water (CC BY 4.0).
  */
 export function regionalDefaultsFor(
   state: string | null | undefined,
@@ -196,16 +212,26 @@ export function regionalDefaultsFor(
   }
   if (cc === 'US' || (st && !cc)) {
     return {
-      label: 'US NAIP imagery (no regional buildings/trees provider yet)',
+      label: 'US NAIP imagery + ESA WorldCover 10 m trees & water',
       imagery: US_NAIP_IMAGERY,
-      vintage: {},
+      features: (runways) => ({
+        ...ESA_WORLDCOVER_FEATURES,
+        airport: nearRunways(runways, 300, 0),
+        treeless: nearRunways(runways, 110, 300),
+      }),
+      vintage: { 'world-esa-worldcover': '2021' },
     };
   }
   if (cc) {
     return {
-      label: 'EOX Sentinel-2 2016 imagery (no regional buildings/trees provider yet)',
+      label: 'EOX Sentinel-2 2016 imagery + ESA WorldCover 10 m trees & water',
       imagery: WORLD_S2_IMAGERY,
-      vintage: { 'world-eox-s2cloudless': '2016' },
+      features: (runways) => ({
+        ...ESA_WORLDCOVER_FEATURES,
+        airport: nearRunways(runways, 300, 0),
+        treeless: nearRunways(runways, 110, 300),
+      }),
+      vintage: { 'world-eox-s2cloudless': '2016', 'world-esa-worldcover': '2021' },
     };
   }
   return undefined;

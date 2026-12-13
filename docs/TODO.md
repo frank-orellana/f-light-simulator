@@ -367,8 +367,9 @@ The plan is TREES.md; steps in its order.
       `FLWT` v1 `z14` tiles with normalized tile coordinates and per-tile local origins for
       float32 precision under floating origin; baked in `apps/geodata` via `world-trees` /
       `build-place --world`, streamed in `apps/web/src/render/worldTrees.ts` as single-draw-call
-      impostors per tile). Next: add US-wide (NLCD) and global (ESA WorldCover) land-cover
-      providers beyond Massachusetts C-CAP.
+      impostors per tile). Global 10 m trees & water now work everywhere via ESA WorldCover 2021
+      AWS S3 COG Range reader (`apps/geodata/src/place/esaWorldCover.ts`, CC BY 4.0) alongside
+      Massachusetts 1 m C-CAP.
 - [x] Shipped / sync status tracking in geodata: compares each built place in `data/places/`
       against the bundled copy in `apps/web/public/places/` (version, builder version, file
       hashes, and `index.json`), surfacing `Bundled ✓`, `Needs sync`, or `Draft only` on map

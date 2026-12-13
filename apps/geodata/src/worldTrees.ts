@@ -4,6 +4,7 @@
 // Default output: places/tiles/trees (data/places, or F_LIGHT_PLACES).
 import { join } from 'node:path';
 import { openIndex } from './db.ts';
+import { findAirportByCode } from './ourairports.ts';
 import { PLACES_DIR } from './paths.ts';
 import { findRecipe, regionalDefaultsFor } from './place/recipes.ts';
 import { network } from './place/tiles.ts';
@@ -22,22 +23,32 @@ if (!where) throw new Error('usage: world-trees <ICAO> [radius km] [--out=dir] [
 
 const recipe = findRecipe(where);
 const code = (recipe?.icao ?? where).toUpperCase();
-const row = db.prepare('SELECT lat, lon, state FROM airports WHERE icao = ? OR id = ? ORDER BY (icao = ?) DESC LIMIT 1')
-  .get(code, code.replace(/^K/, ''), code) as { lat: number; lon: number; state: string | null } | undefined;
+const row = db.prepare('SELECT lat, lon, state, country FROM airports WHERE icao = ? OR id = ? ORDER BY (icao = ?) DESC LIMIT 1')
+  .get(code, code.replace(/^K/, ''), code) as { lat: number; lon: number; state: string | null; country: string | null } | undefined;
+const oa = row ? null : await findAirportByCode(code, db).catch(() => null);
 const origin = recipe?.origin
   ? { lat: recipe.origin.lat, lon: recipe.origin.lon, elevation: 0 }
-  : row && { lat: row.lat, lon: row.lon, elevation: 0 };
-if (!origin) throw new Error(`${where}: no recipe and not in data/index.sqlite`);
+  : row ? { lat: row.lat, lon: row.lon, elevation: 0 }
+  : oa ? { lat: oa.lat, lon: oa.lon, elevation: 0 }
+  : undefined;
+if (!origin) throw new Error(`${where}: no recipe and not in FAA NASR or OurAirports`);
 
-const featFn = recipe?.features ?? regionalDefaultsFor(row?.state)?.features;
-if (!featFn) throw new Error(`${where}: no land-cover provider configured for state ${row?.state ?? 'unknown'} yet`);
+const state = row?.state ?? (oa?.region?.startsWith('US-') ? oa.region.slice(3) : null);
+const country = row?.country ?? oa?.country ?? (state ? 'US' : 'WORLD');
+const featFn = recipe?.features ?? regionalDefaultsFor(state, country)?.features;
+if (!featFn) throw new Error(`${where}: no land-cover provider configured for ${state ?? country}`);
 const feat = featFn([]);
 const radius = km ? Number(km) * 1000 : recipe?.worldReach_m ?? 10000;
 await bakeWorldTrees(
   recipe?.slug ?? code,
   origin,
   radius,
-  { id: feat.landCoverSourceId, landCoverUrl: feat.landCover, forest: feat.forest },
+  {
+    id: feat.landCoverSourceId,
+    kind: feat.landCoverKind,
+    landCoverUrl: feat.landCover,
+    forest: feat.forest,
+  },
   out,
   { force },
 );

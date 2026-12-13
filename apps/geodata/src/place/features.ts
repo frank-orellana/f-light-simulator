@@ -10,6 +10,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
+import { EsaWorldCoverSampler } from './esaWorldCover.ts';
 import { geoToLocal, localToGeo, random, type BuildingRow, type GeoPoint } from './simCore.ts';
 import { cached } from './tiles.ts';
 
@@ -22,11 +23,13 @@ import { cached } from './tiles.ts';
 export interface Stand { place: 0 | 1 | 2; conifers: number; density: number; height: [number, number] }
 
 export interface FeatureRecipe {
-  /** ArcGIS feature layer of footprint polygons, and its sources row. */
-  footprints: string;
-  footprintsSourceId: string;
-  /** ArcGIS image service of land-cover classes, its sources row, and which classes grow trees, and how. */
-  landCover: string;
+  /** Optional ArcGIS feature layer of footprint polygons, and its sources row. */
+  footprints?: string;
+  footprintsSourceId?: string;
+  /** Land-cover provider: ArcGIS ImageServer (default) or global ESA WorldCover 10 m COG on S3. */
+  landCoverKind?: 'arcgis' | 'esa-worldcover';
+  /** ArcGIS image service URL (when landCoverKind is 'arcgis'), its sources row, and class rules. */
+  landCover?: string;
   landCoverSourceId: string;
   forest: Record<number, Stand>;
   water: number[];
@@ -181,8 +184,30 @@ function classes(origin: GeoPoint, cover: Awaited<ReturnType<typeof landCover>>)
   };
 }
 
-async function trees(ctx: FeatureContext, s: FeatureRecipe) {
-  const classAt = classes(ctx.origin, await landCover(ctx, s, s.treeReach));
+/** Returns a synchronous land-cover class sampler in local metres (x east, z north). */
+async function classSampler(
+  ctx: FeatureContext,
+  s: FeatureRecipe,
+  reach: number,
+  size: number,
+  esa?: EsaWorldCoverSampler,
+): Promise<(x: number, z: number) => number> {
+  const { origin } = ctx;
+  if (s.landCoverKind === 'esa-worldcover') {
+    const sampler = esa ?? new EsaWorldCoverSampler();
+    const [south, west] = localToGeo(origin, -reach, -reach);
+    const [north, east] = localToGeo(origin, reach, reach);
+    await sampler.preloadBBox(south, west, north, east);
+    return (x: number, z: number) => {
+      const [lat, lon] = localToGeo(origin, x, z);
+      return sampler.sample(lat, lon);
+    };
+  }
+  return classes(origin, await landCover(ctx, s, reach, size));
+}
+
+async function trees(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverSampler) {
+  const classAt = await classSampler(ctx, s, s.treeReach, 2 * s.treeReach, esa);
   // A jittered grid: a tree in a cell where the cell's point is in a stand, as dense as it is.
   const SPACING = 9;
   const rand = random(17);
@@ -206,9 +231,9 @@ async function trees(ctx: FeatureContext, s: FeatureRecipe) {
 // --- Water -----------------------------------------------------------------------------
 
 /** Water over the whole flying area: rows of 5 m cells from the south, as runs of columns. */
-async function water(ctx: FeatureContext, s: FeatureRecipe) {
+async function water(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverSampler) {
   const CELL = 5, reach = s.waterReach, n = 2 * reach / CELL;
-  const classAt = classes(ctx.origin, await landCover(ctx, s, reach, 2000));
+  const classAt = await classSampler(ctx, s, reach, 2000, esa);
   const wet = new Set(s.water);
   const rows: number[][] = [];
   let cells = 0;
@@ -222,13 +247,15 @@ async function water(ctx: FeatureContext, s: FeatureRecipe) {
     }
     rows.push(runs);
   }
+  mkdirSync(ctx.outDir, { recursive: true });
   writeFileSync(join(ctx.outDir, FEATURE_FILES.water), JSON.stringify({ cell: CELL, reach, rows }) + '\n');
   console.log(`${ctx.slug}: water ${(cells * CELL * CELL / 1e6).toFixed(2)} km², ${(JSON.stringify(rows).length / 1024).toFixed(0)} KB`);
 }
 
-/** Writes buildings.json, trees.bin and water.json into ctx.outDir. */
+/** Writes buildings.json (when footprints configured), trees.bin and water.json into ctx.outDir. */
 export async function buildFeatures(ctx: FeatureContext, s: FeatureRecipe) {
-  await buildings(ctx, s);
-  await trees(ctx, s);
-  await water(ctx, s);
+  if (s.footprints) await buildings(ctx, s);
+  const esa = s.landCoverKind === 'esa-worldcover' ? new EsaWorldCoverSampler() : undefined;
+  await trees(ctx, s, esa);
+  await water(ctx, s, esa);
 }

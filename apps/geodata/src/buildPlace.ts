@@ -263,7 +263,8 @@ const features = recipe.features?.(axes);
 const worldImagerySources = worldKm !== undefined && !noWorldImagery
   ? resolveWorldImagerySources(db, recipe.imagery?.sourceId, { isUs: airport.country === 'US' || !!airport.state })
   : [];
-const doWorldTrees = worldKm !== undefined && !noWorldTrees && !noFeatures && !!features?.landCover;
+const doWorldTrees = worldKm !== undefined && !noWorldTrees && !noFeatures
+  && !!(features?.landCover || features?.landCoverKind === 'esa-worldcover');
 const plannedSteps = [
   ...(recipe.imagery && doStep('ground') ? ['Imagery'] : []),
   ...(doStep('terrain') ? ['Terrain'] : []),
@@ -319,7 +320,12 @@ if (worldKm !== undefined) {
       recipe.slug,
       origin,
       radius,
-      { id: features.landCoverSourceId, landCoverUrl: features.landCover, forest: features.forest },
+      {
+        id: features.landCoverSourceId,
+        kind: features.landCoverKind,
+        landCoverUrl: features.landCover,
+        forest: features.forest,
+      },
       flag('world-trees-out') || join(placesDir, 'tiles', 'trees'),
       { force: forceWorldTrees || network.noCache },
     );
@@ -343,7 +349,9 @@ const imagery = recipe.imagery && recipe.imagery.rings.every((r) => has(`${r.nam
 const terrain = has('terrain.bin') ? { file: 'terrain.bin', format: 'FLTR' as const, sourceId: TERRAIN_SOURCE } : undefined;
 const featureFiles = features && {
   ...(has(FEATURE_FILES.trees) ? { trees: { file: FEATURE_FILES.trees, sourceId: features.landCoverSourceId } } : {}),
-  ...(has(FEATURE_FILES.buildings) ? { buildings: { file: FEATURE_FILES.buildings, sourceId: features.footprintsSourceId } } : {}),
+  ...(has(FEATURE_FILES.buildings) && features.footprintsSourceId
+    ? { buildings: { file: FEATURE_FILES.buildings, sourceId: features.footprintsSourceId } }
+    : {}),
   ...(has(FEATURE_FILES.water) ? { water: { file: FEATURE_FILES.water, sourceId: features.landCoverSourceId } } : {}),
 };
 
