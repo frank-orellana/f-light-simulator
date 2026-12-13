@@ -3,7 +3,7 @@
 // Solid things are the terrain and the map's structures: boxes such as a runway's pavement, a
 // hangar or a building, which can be landed on and flown into.
 import { heightAt, waterAt, worldSea, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
-import { normalize, setVec, type Vec3 } from './math.ts';
+import { normalize, setVec, vec3, type Vec3 } from './math.ts';
 
 export interface Air { density: number; wind: Vec3 }
 
@@ -20,8 +20,12 @@ export const touch = (): Touch => ({ depth: 0, normal: [0, 1, 0], surface: 'gras
 export interface World {
   /** Height in metres of the highest solid top at x, z: terrain or a structure's roof. */
   heightAt(x: number, z: number): number;
-  /** Fills `out` for the point p (world axes) and returns it. */
-  touchAt(p: Vec3, out: Touch): Touch;
+  /**
+   * Fills `out` for the point p (world axes) and returns it. from: where the point last was
+   * outside everything, if known: a box it came into is left the way it came in, not by the
+   * nearest face (which, past a thin box's middle, is the far one).
+   */
+  touchAt(p: Vec3, out: Touch, from?: Vec3): Touch;
   /** Air at a point. Still air at sea level for now; gusts and thermals later. */
   air(position: Vec3, time: number): Air;
 }
@@ -40,6 +44,8 @@ export const SURFACES: Record<SurfaceKind, { rolling: number; grip: number }> = 
  * point has hit the side. Also how far a point may sink into a top before it counts as a side.
  */
 export const KERB = 0.08;
+/** How far past a way out (m) to look for another solid hiding it. */
+const COVER = 0.01;
 
 const STILL: Air = { density: 1.225, wind: [0, 0, 0] };
 
@@ -62,6 +68,8 @@ export const FLAT_WORLD: World = {
 
 // Where the last point looked at lies in a structure's own axes: lx across, lz along.
 let lx = 0, lz = 0;
+// The face insideStructure last chose as the way out (TOP, BOTTOM...).
+let lastFace = 0;
 
 /** The height of the structure's top above x, z (its roof, sloping if pitched); NaN outside. */
 export function topAt(s: Structure, x: number, z: number): number {
@@ -76,38 +84,79 @@ export function topAt(s: Structure, x: number, z: number): number {
   return s.ridge === undefined ? s.top : s.ridge - (s.ridge - s.top) * Math.abs(lx) / (s.width / 2);
 }
 
-/** Whether p is inside the structure: if so fills `out` with the nearest way out. */
-export function insideStructure(s: Structure, p: Vec3, out: Touch): boolean {
+/** A structure's faces, as ways out: its top, underside, and sides towards -x, +x, -z, +z
+ *  in its own axes. A set of them is a bit mask, 1 << face. */
+const TOP = 0, BOTTOM = 1, LEFT = 2, RIGHT = 3, BACK = 4, FRONT = 5;
+
+/**
+ * The face a move from `from` to the point at local lx, lz, height y came into the structure
+ * by: the last of its faces the move crossed; -1 when from is inside too.
+ */
+function entryFace(s: Structure, from: Vec3, y: number, roof: number, bottom: number): number {
+  const heading = s.heading ?? 0, cos = Math.cos(heading), sin = Math.sin(heading);
+  const dx = from[0] - s.x, dz = from[2] - s.z;
+  const fx = dx * cos - dz * sin, fz = dx * sin + dz * cos, fy = from[1];
+  const hx = s.width / 2, hz = s.length / 2;
+  let face = -1, last = -Infinity;
+  // How far along the move each face was crossed, 0..1; the latest is the way in.
+  const cross = (f: number, t: number) => { if (t > last) { last = t; face = f; } };
+  if (fx <= -hx) cross(LEFT, (-hx - fx) / (lx - fx));
+  if (fx >= hx) cross(RIGHT, (fx - hx) / (fx - lx));
+  if (fz <= -hz) cross(BACK, (-hz - fz) / (lz - fz));
+  if (fz >= hz) cross(FRONT, (fz - hz) / (fz - lz));
+  if (fy >= roof) cross(TOP, (fy - roof) / (fy - y));
+  if (fy <= bottom) cross(BOTTOM, (bottom - fy) / (y - fy));
+  return face;
+}
+
+/** How deep a point at local lx, lz is from a face, given its depth under the top and above the bottom. */
+function faceDepth(face: number, top: number, under: number, hx: number, hz: number): number {
+  return face === TOP ? top : face === BOTTOM ? under
+    : face === LEFT ? hx + lx : face === RIGHT ? hx - lx : face === BACK ? hz + lz : hz - lz;
+}
+
+/**
+ * Whether p is inside the structure: if so fills `out` with the way out. That is the face it
+ * came in by when `from` (where it last was outside) is given, else the nearest; never one in
+ * `covered` (a bit mask of faces), which another solid hides.
+ */
+export function insideStructure(s: Structure, p: Vec3, out: Touch, from?: Vec3, covered = 0): boolean {
   const { bottom = -1, heading = 0 } = s;
   const y = p[1];
   if (y >= (s.ridge ?? s.top) || y <= bottom) return false;
   const roof = topAt(s, p[0], p[2]);
   if (!(y < roof)) return false; // outside the footprint (NaN) or above the roof
-  const sideX = s.width / 2 - Math.abs(lx), sideZ = s.length / 2 - Math.abs(lz);
+  const hx = s.width / 2, hz = s.length / 2;
   const cos = Math.cos(heading), sin = Math.sin(heading);
   out.surface = s.surface;
   // How deep under the roof, along its normal: the slope k tilts it away from the ridge.
   const k = s.ridge === undefined ? 0 : (s.ridge - s.top) / (s.width / 2);
   const tilt = Math.sqrt(1 + k * k);
   const top = (roof - y) / tilt;
-  // A kerb or a top just touched counts as the top, even when a side is nearer.
-  if (top <= KERB || (top <= sideX && top <= sideZ && top <= y - bottom)) {
-    const across = (Math.sign(lx) || 1) * k / tilt; // local x axis in world: (cos, 0, -sin)
-    out.depth = top;
+  const under = y - bottom;
+  // The way it came in, else the nearest; a kerb or a top just touched is the top, unless it
+  // came in from below.
+  let face = from ? entryFace(s, from, y, roof, bottom) : -1;
+  if (top <= KERB && face !== BOTTOM && !(covered & (1 << TOP))) face = TOP;
+  if (face >= 0 && covered & (1 << face)) face = -1;
+  if (face < 0) {
+    for (let f = TOP, least = Infinity; f <= FRONT; f++) {
+      const d = faceDepth(f, top, under, hx, hz);
+      if (!(covered & (1 << f)) && d < least) { least = d; face = f; }
+    }
+  }
+  lastFace = face;
+  out.depth = faceDepth(face, top, under, hx, hz);
+  // Local x in world axes is (cos, 0, -sin), local z (sin, 0, cos).
+  if (face === TOP) {
+    const across = (Math.sign(lx) || 1) * k / tilt;
     if (k === 0) setVec(out.normal, 0, 1, 0);
     else setVec(out.normal, across * cos, 1 / tilt, -across * sin);
-  } else if (y - bottom <= sideX && y - bottom <= sideZ) {
-    out.depth = y - bottom;
-    setVec(out.normal, 0, -1, 0);
-  } else if (sideX <= sideZ) {
-    const sign = Math.sign(lx) || 1;
-    out.depth = sideX;
-    setVec(out.normal, sign * cos, 0, -sign * sin);
-  } else {
-    const sign = Math.sign(lz) || 1; // local z axis in world: (sin, 0, cos)
-    out.depth = sideZ;
-    setVec(out.normal, sign * sin, 0, sign * cos);
-  }
+  } else if (face === BOTTOM) setVec(out.normal, 0, -1, 0);
+  else if (face === LEFT) setVec(out.normal, -cos, 0, sin);
+  else if (face === RIGHT) setVec(out.normal, cos, 0, -sin);
+  else if (face === BACK) setVec(out.normal, -sin, 0, -cos);
+  else setVec(out.normal, sin, 0, cos);
   return true;
 }
 
@@ -196,6 +245,13 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
   const near = structureGrid(map.structures);
   const nearSolid = structureGrid(solids, 16);
   const inTree = treeGrid(trees, height);
+  const exit = vec3();
+  /** Whether p is inside a structure or solid other than `not`. */
+  const solidAt = (p: Vec3, not: Structure) => {
+    for (const s of near(p[0], p[2])) if (s !== not && insideStructure(s, p, inside)) return true;
+    if (solids.length) for (const s of nearSolid(p[0], p[2])) if (s !== not && insideStructure(s, p, inside)) return true;
+    return false;
+  };
   return {
     heightAt: (x, z) => {
       let h = height(x, z);
@@ -205,27 +261,31 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
       }
       return h;
     },
-    touchAt: (p, out) => {
-      // Inside a structure: the nearest way out of the shallowest one. Structures stand on
-      // the terrain, so they come first.
-      out.depth = Infinity;
+    touchAt: (p, out, from) => {
+      // Inside a structure: the way out of the shallowest one. Structures stand on the
+      // terrain, so they come first.
+      let best: Structure | undefined, least = Infinity;
       for (const s of near(p[0], p[2])) {
-        if (insideStructure(s, p, inside) && inside.depth < out.depth) {
-          out.depth = inside.depth;
-          setVec(out.normal, inside.normal[0], inside.normal[1], inside.normal[2]);
-          out.surface = inside.surface;
-        }
+        if (insideStructure(s, p, inside, from) && inside.depth < least) { least = inside.depth; best = s; }
       }
       if (solids.length) {
         for (const s of nearSolid(p[0], p[2])) {
-          if (insideStructure(s, p, inside) && inside.depth < out.depth) {
-            out.depth = inside.depth;
-            setVec(out.normal, inside.normal[0], inside.normal[1], inside.normal[2]);
-            out.surface = inside.surface;
-          }
+          if (insideStructure(s, p, inside, from) && inside.depth < least) { least = inside.depth; best = s; }
         }
       }
-      if (out.depth !== Infinity) return out;
+      if (best) {
+        // A way out into another solid (boxes side by side, a gate's post under its beam) is
+        // no way out: the next face then, or two of them would push a point to and fro.
+        let covered = 0;
+        for (let tries = 0; tries < 5; tries++) {
+          insideStructure(best, p, out, from, covered);
+          const face = lastFace, d = out.depth + COVER;
+          setVec(exit, p[0] + out.normal[0] * d, p[1] + out.normal[1] * d, p[2] + out.normal[2] * d);
+          if (!solidAt(exit, best)) break;
+          covered |= 1 << face;
+        }
+        return out;
+      }
       if (inTree(p, out)) return out;
       const x = p[0], z = p[2];
       const h = height(x, z);

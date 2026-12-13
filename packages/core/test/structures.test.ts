@@ -43,6 +43,35 @@ test('a point in a structure leaves by its top, a kerb, or the nearest side', ()
   assert.ok(!insideStructure(turned, [0, 1, 3], t));
 });
 
+test('given where it was outside, a point leaves a box the way it came in, even past its middle', () => {
+  const wall = box({ width: 0.3, length: 4, heading: 0.4 }); // thin: a gate's post
+  const t = touch();
+  const across: Vec3 = [Math.cos(0.4), 0, -Math.sin(0.4)]; // the box's x in world axes
+  const at = (u: number, y = 1): Vec3 => [across[0] * u, y, across[2] * u];
+  insideStructure(wall, at(0.05), t); // past the middle from -x: the nearest way out is +x
+  assert.ok(t.normal[0] * across[0] + t.normal[2] * across[2] > 0.99);
+  insideStructure(wall, at(0.05), t, at(-0.4)); // came in from -x: back out there
+  assert.ok(t.normal[0] * across[0] + t.normal[2] * across[2] < -0.99);
+  assert.ok(Math.abs(t.depth - 0.2) < 1e-9, `${t.depth}`);
+  insideStructure(wall, at(0.05, 1), t, at(-0.1, 4)); // came down through the top
+  assert.deepEqual(t.normal, [0, 1, 0]);
+  insideStructure(wall, at(0.05), t, at(0.05)); // from inside it: the nearest way out again
+  assert.ok(t.normal[0] * across[0] + t.normal[2] * across[2] > 0.99);
+});
+
+test('a way out into another solid is not taken: a post under its beam, houses wall to wall', () => {
+  const t = touch();
+  // A kerb's depth below the post's top, but the beam sits on it: out by its side instead.
+  const post = box({ width: 0.12, length: 0.3, top: 2 });
+  const beam = box({ width: 2, length: 0.3, bottom: 2, top: 2.12 });
+  field(post, beam).touchAt([0.03, 1.97, 0], t, [-0.2, 1.97, 0]);
+  assert.deepEqual(t.normal.map((v) => v + 0), [-1, 0, 0]);
+  // Near the shared wall the nearest way out is into the neighbour: out by the roof instead.
+  field(box({ x: -5 }), box({ x: 5 })).touchAt([-0.05, 2.5, 0], t);
+  assert.deepEqual(t.normal, [0, 1, 0]);
+  assert.ok(Math.abs(t.depth - 0.5) < 1e-9);
+});
+
 test('the highest top counts as the height, but a bridge is not the ground under it', () => {
   const world = field(box({ bottom: 2, top: 2.5 }));
   assert.equal(world.heightAt(0, 0), 2.5);
