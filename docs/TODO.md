@@ -228,7 +228,7 @@ The plan is TREES.md; steps in its order.
       markers & pulsing surface callouts, weighted 70% grading & timer, redesigned training
       menu (`Training.dc.html`), and all 5 tracks / 19 lessons (`en`/`es`). Next: Phase 6
       in-world WebXR board (`render/xrBoard.ts`), live playtest tuning on the 4 newer tracks,
-      training telemetry events, and optional leaderboards / account sync.
+      and optional leaderboards / account sync.
 - [P] Race mode: gates against the clock, one-way or circuits with laps (see [RACING.md](RACING.md)).
       Steps 1 and 2 are in: core `gates.ts` (shared with training), `race/` (track format, the
       runner, who fits which track), the first town track, and racing on screen (gates, HUD,

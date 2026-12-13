@@ -175,3 +175,24 @@ test('accepts race starts and finishes, keeping known fields only', () => {
   assert.equal(validateBatch(batch([{ ...finish, crashes: -1 }])).ok, false);
   assert.equal(validateBatch(batch([{ ...finish, finished: 'yes' }])).ok, false);
 });
+
+test('accepts lesson starts and finishes, keeping known fields only', () => {
+  const start = {
+    type: 'tutorial_start', at: 1, tutorial: 'rc-plane-takeoff', track: 'rcPlane', aircraft: 'trainer',
+    map: 'town', assist: 'trainer', xr: false, extra: 1,
+  };
+  const finish = {
+    type: 'tutorial_finish', at: 2, tutorial: 'rc-plane-takeoff', aircraft: 'trainer', completed: true,
+    stepReached: 3, attempts: 2, seconds: 84.5, xr: false,
+  };
+  const left = { ...finish, completed: false, stepReached: 1, attempts: 1, seconds: 12 };
+  const r = validateBatch(batch([start, finish, left]));
+  assert.ok(r.ok);
+  assert.equal('extra' in r.batch.events[0], false);
+  assert.deepEqual(r.batch.events[1], finish);
+  assert.equal(validateBatch(batch([{ ...start, assist: 'expert' }])).ok, false);
+  assert.equal(validateBatch(batch([{ ...start, xr: undefined }])).ok, false);
+  assert.equal(validateBatch(batch([{ ...finish, stepReached: 0 }])).ok, false);
+  assert.equal(validateBatch(batch([{ ...finish, attempts: 0 }])).ok, false);
+  assert.equal(validateBatch(batch([{ ...finish, completed: 'yes' }])).ok, false);
+});
