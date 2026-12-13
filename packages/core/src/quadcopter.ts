@@ -10,7 +10,7 @@ import type { AssistLevel } from './assist.ts';
 import { contactForces, contactResult, suspension, type Contact, type Suspension } from './contacts.ts';
 import { airborneState, parkedState, type AircraftState, type FlightModel, type SpawnOptions } from './flightModel.ts';
 import type { Controls } from './input.ts';
-import { addScaled, crossInto, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
+import { addScaled, crossInto, length, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
 import { ElectricPower, type BatterySpec, type MotorSpec, type PowerState, type PropSpec } from './propulsion.ts';
 import { DEFAULT_RATES, rateAt, type AxisRates, type QuadRates } from './rates.ts';
 import { integrate, type Body } from './rigidBody.ts';
@@ -60,6 +60,14 @@ const IDLE = 0.055;
 const LEVEL_GAIN = 7;
 /** Easy: the tilt it leans to brake, rad per m/s, and the climb at full throttle, m/s. */
 const BRAKE = 0.06, CLIMB = 3;
+/**
+ * Turtle mode (Quadcopter.turtle): tipped with its top no higher than this (the body's up,
+ * world y); the reversed motors' output, times the hover's; how long it lies still (below
+ * STILL m/s) before easy and trainer flip it, and how long they try before waiting again (s);
+ * the rpm below which an ESC changes the motors' direction.
+ */
+const TIPPED = 0.2, TURTLE = 1.7, TURTLE_WAIT = 0.5, STILL = 0.3, TURTLE_TRY = 2, REVERSE_RPM = 2000;
+const TURTLE_LEVELS: readonly AssistLevel[] = ['easy', 'trainer'];
 
 // Scratch, reused every step.
 const up = vec3(), right = vec3(), forward = vec3(), vb = vec3(), force = vec3(), moment = vec3();
@@ -92,6 +100,11 @@ export class Quadcopter implements FlightModel {
   private readonly lastRate = vec3();
   private climbIntegral = 0;
   private armed = false;
+  /** Turtle mode: wanted, the motors spinning the other way; how long it has lain still, and tried. */
+  private flipping = false;
+  private reversed = false;
+  private lyingFor = 0;
+  private flippingFor = 0;
   /** Angular acceleration per unit of command, rad/s² (roll, pitch, yaw). */
   private readonly authority: Vec3;
 
@@ -181,16 +194,17 @@ export class Quadcopter implements FlightModel {
     setVec(force, 0, 0, 0);
     setVec(moment, 0, 0, 0);
     let rpm = 0, amps = 0, thrust = 0, volts = Infinity, momentum = 0;
+    const dir = this.reversed ? -1 : 1; // turtle mode: props turning backwards push down the body's y
     for (let i = 0; i < 4; i++) {
       const m = this.motors[i], p = this.at[i];
       crossInto(u, s.rates, p);
-      const t = m.step(this.outputs[i], vb[1] + u[1], air.density, dt);
+      const pushed = m.step(this.outputs[i], dir * (vb[1] + u[1]), air.density, dt), t = dir * pushed;
       setVec(f, -m.massFlow * (vb[0] + u[0]), t, -m.massFlow * (vb[2] + u[2]));
       addScaled(force, f, 1);
       addScaled(moment, crossInto(arm, p, f), 1);
-      moment[1] -= this.spin[i] * m.torque;
-      momentum += this.spin[i] * m.inertia * m.omega;
-      rpm += m.state.rpm / 4; amps += m.state.amps; thrust += t; volts = Math.min(volts, m.state.volts);
+      moment[1] -= dir * this.spin[i] * m.torque;
+      momentum += dir * this.spin[i] * m.inertia * m.omega;
+      rpm += m.state.rpm / 4; amps += m.state.amps; thrust += pushed; volts = Math.min(volts, m.state.volts);
     }
     moment[0] += s.rates[2] * momentum;
     moment[2] -= s.rates[0] * momentum;
@@ -218,6 +232,11 @@ export class Quadcopter implements FlightModel {
   /** The flight controller: sticks and the aircraft's attitude to four motor outputs. */
   private control(c: Controls, dt: number) {
     const s = this.state, out = this.outputs;
+    if (this.turtle(c, dt)) {
+      setVec(this.integral, 0, 0, 0);
+      this.climbIntegral = 0;
+      return;
+    }
     const mode = TUNING[this.assist];
     // Armed by its switch; with none, by raising the throttle, until it is down on the ground.
     const sw = c.aux?.arm;
@@ -311,6 +330,61 @@ export class Quadcopter implements FlightModel {
     low *= squeeze; high *= squeeze;
     const base = Math.min(1 - high, Math.max(-low, throttle));
     for (let i = 0; i < 4; i++) out[i] = IDLE + (1 - IDLE) * (base + out[i] * squeeze);
+  }
+
+  /**
+   * Turtle mode, Betaflight's flip over after crash: lying on its back or side, the motors
+   * spin the other way and the props on one side lift it over the other. With a turtle switch
+   * on, the sticks pick the way over (roll or pitch); with none, easy and trainer flip it the
+   * shortest way up on their own once it lies still. True while it sets the outputs itself.
+   */
+  private turtle(c: Controls, dt: number): boolean {
+    const s = this.state, out = this.outputs;
+    rotateInto(up, s.orientation, setVec(up, 0, 1, 0));
+    const sw = c.aux?.turtle;
+    const manual = sw !== undefined && sw >= 0.5;
+    const auto = sw === undefined && TURTLE_LEVELS.includes(this.assist);
+    const tipped = (manual || auto) && up[1] < TIPPED, touching = length(this.touch.force) > 0;
+    // It starts lying on something, and goes on until it is the right way up (it may hop).
+    if (!tipped) this.flipping = false;
+    else if (manual) this.flipping ||= touching;
+    else if (this.flipping) this.flipping = (this.flippingFor += dt) < TURTLE_TRY;
+    else {
+      this.lyingFor = touching && length(s.velocity) < STILL ? this.lyingFor + dt : 0;
+      this.flipping = this.lyingFor >= TURTLE_WAIT;
+    }
+    if (!this.flipping) this.flippingFor = 0;
+    if (this.flipping || !tipped) this.lyingFor = 0;
+    const lying = tipped && touching;
+    if (this.flipping !== this.reversed) {
+      // The ESCs stop the motors before turning them the other way.
+      if (this.motors.some((m) => m.state.rpm > REVERSE_RPM)) {
+        out.fill(0);
+        return true;
+      }
+      this.reversed = this.flipping;
+    }
+    if (!this.reversed) {
+      if (lying) out.fill(0); // waiting to flip: motors off
+      return lying;
+    }
+    // The turn wanted, body axes (x, z): the sticks', or the one that brings the top up
+    // (up × world up); flat on its back, any way over will do: a roll.
+    let wx: number, wz: number;
+    if (manual) {
+      wx = -c.pitch; wz = -c.roll;
+    } else {
+      unrotateInto(u, s.orientation, setVec(u, -up[2], 0, up[0]));
+      const n = Math.hypot(u[0], u[2]);
+      if (n < 0.05) { wx = 0; wz = 1; } else { wx = u[0] / n; wz = u[2] / n; }
+    }
+    // A backwards prop pushes down the body's y: about x, the motors in front (z > 0) turn it
+    // positive; about z, those on the left (x < 0).
+    for (let i = 0; i < 4; i++) {
+      const [x, , z] = this.at[i];
+      out[i] = Math.min(1, TURTLE * this.hoverOutput) * Math.max(0, Math.min(1, Math.sign(z) * wx - Math.sign(x) * wz));
+    }
+    return true;
   }
 }
 

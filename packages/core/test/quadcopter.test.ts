@@ -4,6 +4,7 @@ import { RACER, WHOOP } from '../src/aircraft.ts';
 import { assistFromSwitch } from '../src/assist.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { attitude } from '../src/instruments.ts';
+import { fromAxisAngle, rotate, type Vec3 } from '../src/math.ts';
 import { Quadcopter } from '../src/quadcopter.ts';
 import { rateAt } from '../src/rates.ts';
 import { gateSolids, type Gate } from '../src/gates.ts';
@@ -106,6 +107,54 @@ test('it lands softly at a slow descent, and breaks when dropped hard', () => {
   Object.assign(hard.state, { position: [0, 0.3, 0], velocity: [0, -9, 0], onGround: false });
   run(hard, {}, 0.5);
   assert.ok(hard.state.crashed);
+});
+
+/** Dropped from a few cm, turned this far about this body axis: on its back, side or nose. */
+function tipped(spec: typeof WHOOP, axis: Vec3, angle: number, assist: Quadcopter['assist']) {
+  const q = new Quadcopter(spec);
+  q.assist = assist;
+  Object.assign(q.state, { position: [0, 0.1, 0], onGround: false, orientation: fromAxisAngle(axis, angle) });
+  return q;
+}
+const upright = (q: Quadcopter) => rotate(q.state.orientation, [0, 1, 0])[1];
+
+test('turtle mode: easy and trainer flip a quad lying on its back, side or nose back onto its feet', () => {
+  for (const spec of [WHOOP, RACER]) {
+    for (const [axis, angle, assist] of [
+      [[0, 0, 1], Math.PI, 'trainer'], [[0, 0, 1], Math.PI / 2, 'easy'], [[1, 0, 0], 2, 'trainer'],
+    ] as const) {
+      const q = tipped(spec, [...axis], angle, assist);
+      run(q, {}, 3);
+      const what = `${spec === WHOOP ? 'whoop' : 'racer'} ${assist} turned ${angle.toFixed(1)}`;
+      assert.ok(upright(q) > 0.95 && q.state.onGround && !q.state.crashed, `${what}: up ${upright(q)}`);
+      assert.ok(q.motorOutputs.every((o) => o === 0), `${what}: motors back to normal (disarmed)`);
+    }
+  }
+  // Then it flies as usual.
+  const q = tipped(WHOOP, [0, 0, 1], Math.PI, 'trainer');
+  run(q, {}, 3);
+  run(q, { throttle: 0.6 }, 1);
+  assert.ok(q.state.position[1] > 1 && upright(q) > 0.9);
+});
+
+test('turtle mode: sport and acro leave it on its back, unless the turtle switch is on; then the sticks flip it', () => {
+  for (const assist of ['sport', 'acro'] as const) {
+    const q = tipped(WHOOP, [0, 0, 1], Math.PI, assist);
+    run(q, { throttle: 0.5 }, 3);
+    assert.ok(upright(q) < -0.8, `${assist}: still on its back`);
+  }
+  for (const stick of [{ roll: 1 }, { roll: -1 }, { pitch: 1 }, { pitch: -1 }]) {
+    const q = tipped(RACER, [0, 0, 1], Math.PI, 'acro');
+    run(q, { aux: { turtle: 1 } }, 1);
+    assert.ok(upright(q) < -0.8, 'switch on, sticks centred: it waits');
+    run(q, { ...stick, aux: { turtle: 1 } }, 2);
+    run(q, { aux: { turtle: 0 } }, 1);
+    assert.ok(upright(q) > 0.95 && q.state.onGround && !q.state.crashed, `${JSON.stringify(stick)}: up ${upright(q)}`);
+  }
+  // A switch bound but off: no flipping, even in trainer.
+  const off = tipped(WHOOP, [0, 0, 1], Math.PI, 'trainer');
+  run(off, { aux: { turtle: 0 } }, 3);
+  assert.ok(upright(off) < -0.8);
 });
 
 test('flown into a solid gate\'s post or beam, a racer never ends up stuck inside it', () => {
