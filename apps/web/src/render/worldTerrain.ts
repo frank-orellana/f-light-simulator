@@ -13,7 +13,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import type { FieldMap } from '@f-light/core/map';
+import { applyPoiFlatten, type FieldMap } from '@f-light/core/map';
 import { FLAT, rtinFor } from '@f-light/core/rtin';
 import { decodeTerrain, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import { tileName, tileRect, tilesAround, WORLD_TILES, type TileKey } from '@f-light/core/worldTiles';
@@ -59,10 +59,16 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
   const rtin = rtinFor(size);
   const { vertices, triangles } = rtin.mesh(rtin.errors(heights), FLAT + 0.01);
   const h = (col: number, row: number) => heights[Math.min(max, Math.max(0, row)) * size + Math.min(max, Math.max(0, col))];
+  const flattenPois = !map.terrain && map.pois?.length ? map.pois : undefined;
+  const yAt = (col: number, row: number) => {
+    const c = Math.min(max, Math.max(0, col)), rw = Math.min(max, Math.max(0, row));
+    const raw = h(c, rw) - base;
+    return flattenPois ? applyPoiFlatten(flattenPois, r.x0 + c * dx, r.z0 + rw * dz, raw) : raw;
+  };
   const positions: number[] = [], normals: number[] = [], uvs: number[] = [], colors: number[] = [], indices: number[] = [];
   const add = (x: number, y: number, z: number, col: number, row: number, height: number) => {
     positions.push(x - cx, y, z - cz);
-    const sx = (h(col + 1, row) - h(col - 1, row)) / (2 * dx), sz = (h(col, row + 1) - h(col, row - 1)) / (2 * dz);
+    const sx = (yAt(col + 1, row) - yAt(col - 1, row)) / (2 * dx), sz = (yAt(col, row + 1) - yAt(col, row - 1)) / (2 * dz);
     const l = Math.hypot(sx, 1, sz);
     normals.push(-sx / l, 1 / l, -sz / l);
     // col 0..max = west..east (u 0..1); row 0..max = south..north (v 0..1 with invertY = true).
@@ -73,7 +79,7 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
   };
   for (let v = 0; v < vertices.length; v += 2) {
     const col = vertices[v], row = vertices[v + 1], height = heights[row * size + col];
-    add(r.x0 + col * dx, height - base, r.z0 + row * dz, col, row, height);
+    add(r.x0 + col * dx, yAt(col, row), r.z0 + row * dz, col, row, height);
   }
   const col = (i: number) => vertices[2 * i], row = (i: number) => vertices[2 * i + 1];
   const inside = (i: number) => Math.abs(r.x0 + col(i) * dx) < skip && Math.abs(r.z0 + row(i) * dz) < skip;
@@ -136,14 +142,19 @@ function loadImageElement(url: string): Promise<HTMLImageElement> {
   });
 }
 
-export function createWorldTerrain(scene: Scene) {
+export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: boolean) => void) {
   const material = new StandardMaterial('worldGround', scene);
   material.diffuseColor = Color3.White(); // the vertices' colours
   material.specularColor = Color3.Black();
   material.zOffset = 2; // behind the map's own ground where they overlap
   const loaded = new Map<string, Loaded>();
   const imagery = new Map<string, ImageryEntry>();
-  let map: FieldMap | undefined, skip = 0, wait = 0, clock = 0, enabled = true;
+  let map: FieldMap | undefined, skip = 0, wait = 0, clock = 0, enabled = true, coversOrigin = false;
+  const setCoversOrigin = (next: boolean) => {
+    if (coversOrigin === next) return;
+    coversOrigin = next;
+    onCoversOrigin?.(next);
+  };
   let baseTex: DynamicTexture | undefined;
   let baseHandle: WorldBaseTexture | undefined;
   let basePainted = false;
@@ -367,12 +378,16 @@ export function createWorldTerrain(scene: Scene) {
     get baseTexture(): WorldBaseTexture | undefined {
       return baseHandle;
     },
+    get coversOrigin(): boolean {
+      return coversOrigin;
+    },
     /** The map whose surroundings to draw; none without a place on Earth (an invented map). */
     setMap(next: FieldMap | undefined) {
       if (next === map) return;
       for (const name of [...loaded.keys()]) drop(name);
       for (const name of [...imagery.keys()]) dropImagery(name);
       disposeBase();
+      setCoversOrigin(false);
       map = next?.origin ? next : undefined;
       skip = map?.terrain ? terrainReach(map.terrain) : 0;
       if (map?.origin && skip > 0) {
@@ -392,7 +407,10 @@ export function createWorldTerrain(scene: Scene) {
       if (enabled === on) return;
       enabled = on;
       wait = 0;
-      if (!on) for (const entry of loaded.values()) show(entry, false);
+      if (!on) {
+        for (const entry of loaded.values()) show(entry, false);
+        setCoversOrigin(false);
+      }
     },
     /** Each frame: the camera at x, z (map frame), height m above the map's origin. */
     update(dt: number, x: number, z: number, height: number) {
@@ -434,6 +452,14 @@ export function createWorldTerrain(scene: Scene) {
         }
       }
       for (const [name, entry] of loaded) show(entry, shown.has(name));
+      if (skip === 0 && map?.origin) {
+        let covered = false;
+        for (const name of shown.keys()) {
+          const r = tileRect(map.origin, loaded.get(name)!.tile);
+          if (r.x0 <= 0 && r.x1 >= 0 && r.z0 <= 0 && r.z1 >= 0) { covered = true; break; }
+        }
+        setCoversOrigin(covered);
+      }
       if (loaded.size > KEEP) {
         const old = [...loaded.entries()].filter(([name]) => !shown.has(name)).sort((a, b) => a[1].used - b[1].used);
         for (const [name] of old.slice(0, loaded.size - KEEP)) drop(name);

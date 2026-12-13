@@ -159,7 +159,7 @@ export function startRenderer(
   // The flying area's edge fades to a paler sky colour.
   const boundary = createBoundary(scene, new Vector3(0.75, 0.83, 0.93));
   const sun = createSun(scene);
-  const world = createWorldTerrain(scene);
+  const world = createWorldTerrain(scene, (covered) => field?.showFallbackGround(!covered));
   const worldTrees = createWorldTrees(scene);
   const previewMarkers = createPreviewMarkers(scene);
   // What the trees cost, per pass (developers: ?debug=1).
@@ -199,6 +199,7 @@ export function startRenderer(
     worldTrees.setMap(map, scenery, season);
     previewMarkers.setMap(map);
     field = buildField(scene, map, paint, scenery, season, world.baseTexture, (reach) => worldTrees.setSkipReach(reach));
+    if (world.coversOrigin) field.showFallbackGround(false);
     fieldMap = map;
     sun.place(map, season);
     if (debugPilot) PILOT.set(debugPilot[0], heightAt(map, debugPilot[0], debugPilot[1]) + 1.7, debugPilot[1]);

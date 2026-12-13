@@ -318,6 +318,8 @@ export interface Field {
   showBuildings(shown: boolean): void;
   /** Shows or hides procedural runway overlays (dev preview). */
   showRunways(shown: boolean): void;
+  /** Shows or hides the flat procedural ground plane (hidden when world terrain tiles cover a basic airport). */
+  showFallbackGround(shown: boolean): void;
   /** Recolours the trees. */
   setSeason(season: Season): void;
   /** Removes the scenery, materials included. */
@@ -341,6 +343,7 @@ export function buildField(
     ? groundMaterial(scene, map.imagery ?? [], GRASS, map.origin ? -map.origin.elevation : -Infinity, worldBase)
     : undefined;
   const groundPaint = photo ?? paint('grass', GRASS.r, GRASS.g, GRASS.b);
+  let fallbackGround: Mesh | undefined;
   if (map.terrain) meshes.push(...terrainMeshes(scene, map.terrain, groundPaint));
   else {
     // Ground: flat inside the field, hills beyond (heightAt), lit by recomputed normals.
@@ -355,6 +358,7 @@ export function buildField(
     ground.updateVerticesData(VertexBuffer.NormalKind, normals);
     ground.refreshBoundingInfo();
     ground.material = groundPaint;
+    fallbackGround = ground;
     meshes.push(ground);
   }
 
@@ -438,6 +442,11 @@ export function buildField(
     },
     showRunways(shown) {
       for (const mesh of builtStructures.runways) mesh.setEnabled(shown);
+      stale = true;
+    },
+    showFallbackGround(shown) {
+      if (!fallbackGround) return;
+      fallbackGround.setEnabled(shown);
       stale = true;
     },
     setSeason(next) {
