@@ -38,6 +38,20 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       and a drone on its side sank into the ground. Fixed in core: a point leaves by the face
       it came in by, never into another solid; hard points ten times stiffer; a centre point
       on quads (FLIGHT_MODEL.md, Contacts).
+- [x] Whoop crashes less strict (2026-12-13): crash speeds per quad (`QuadSpec.crash`); the
+      Whoop 75 survives 10 m/s landings and 12 m/s frame hits, the Racer 5 keeps 6 and 7.
+- [x] Restart where the crash happened (asked for 2026-12-13): already a setting, Settings >
+      General, "After a crash, restart where it happened". Races keep their track's own rule.
+- [x] Controller setup lights up what is used (2026-12-13): in the Controls tab, the row of the
+      control whose input is being pressed or moved; in the Raw tab, that input (strongly, for
+      a moment after it changes; `ui/movedInputs.ts`).
+- [x] Controller setup asks before leaving unsaved changes (2026-12-13): Back, Cancel or Esc
+      offer Save and leave, Leave without saving or Keep going, as the guided calibration does.
+- [x] Several controllers connected (2026-12-13): the welcome screen lists each with its own
+      state and Set up button; the controller setup and the guided calibration's first screen
+      can switch to another connected controller.
+- [x] Connect screen hint (2026-12-13): a controller that is not found may need a driver or
+      another connection, e.g. a Switch Pro over USB on Windows needs Steam's driver.
 - [x] Controller setups record where they were made (2026-12-13): each save keeps `madeOn`, the
       coarse browser and OS ("Edge 143 Windows") and the controller as the browser reported it
       (id, mapping, axis and button counts), and exports carry it. The browser does not say USB
@@ -79,6 +93,13 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 
 ## Screen and settings
 - [x] Hide unreleased features (modes, aircraft, maps) in release builds; show them in dev.
+- [x] Crash view circles the aircraft (2026-12-13): the chase camera shown after a crash goes
+      slowly round it until the reset.
+- [x] Radio screen shows a drone's FPV camera (2026-12-13), not the small view from above it.
+- [x] OSD sizes (2026-12-13): each element can be drawn from 50 % to 300 % (Settings > OSD,
+      Size), growing from its corner or edge; the radio screen's video follows its size.
+- [x] Race guide from the pilot's own start slot (2026-12-13), on tracks with several slots.
+- [x] "Don't show this again" on the welcome screen is saved (`showWelcome` in the profile).
 
 ## Decide early
 - [x] **Input sources as a list.** `input/sources.ts`.

@@ -41,17 +41,21 @@ The user has started both; bring in their work, then build on it.
 
 ## From the user's notes (2026-12-13)
 Controller and crash notes from testing a RadioMaster Pocket on Windows 11, Edge, USB-C.
-- [ ] Whoop crashes are too strict: real whoops are very resilient, so the Whoop 75 should
-      survive harder bumps and landings than it does (it shares the Racer 5's 6–7 m/s crash
-      speeds; see Racer 5 follow-ups).
 - [ ] RadioMaster Pocket over USB-C in Edge: the SA and SB switches are read as axes, and the SI
       dial as Button 2. Maybe a browser quirk (a guess); if so, the known-controller names below
       can fix it. Over Bluetooth, SB showed nothing in the raw channels (Bluetooth HID may carry
       only 8 channels); over USB it does show, as an axis.
 - [ ] Known controllers: name their inputs as the radio labels them (SE rather than Button 1,
       for buttons and axes), from a list of known layouts (CONTROLLERS.md, Gaps 7).
-- [ ] Highlight briefly the action being used: when an input moves, flash the control it drives
-      in the controller setup.
+
+Second round of testing, later the same day (a RadioMaster Pocket and a T.Flight HOTAS).
+- [ ] Loading screen when a race starts, at least while the first load stutters (trees,
+      buildings and world tiles being built): keep it up until the scene is ready and the
+      frame rate has settled near the start.
+- [ ] Drone OSD like Betaflight's default one (with the turtle mode message); see "OSD for
+      drones" under Screen and settings. It should follow the screen's orientation. Decide
+      first: drawn in 3D, so WebXR can reuse it, or in HTML like the other OSD elements, with
+      a separate one for WebXR.
 
 ## Decide early
 Cheap to allow for now, expensive to retrofit. Check these before building nearby code.
@@ -94,8 +98,8 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
 Known issues, to deal with later:
 - [ ] Switch Pro controller (Windows 11, Bluetooth, 2026-12-11): in Firefox its sticks are not
       seen, only its buttons; Edge works. Find out what Firefox reports (axes count, mapping)
-      and whether it needs its own layout. Over a USB cable Windows does not show it at all
-      (not even in joy.cpl): it needs Steam's driver or Bluetooth; say so in the help.
+      and whether it needs its own layout. (Over a USB cable Windows does not show it at all,
+      not even in joy.cpl; the connect screen now says so.)
 - [ ] Samsung S21 Ultra: no yaw in the raw channels on Firefox (Chrome shows it). Check what
       Firefox reports for that axis (index, range) and whether the mapping needs it.
 - [ ] Quest 3 (2D browser, tested on main 2026-12-09): its own controllers are not gamepads
@@ -279,7 +283,10 @@ The plan is TREES.md; steps in its order.
 - [ ] Graphics presets: add shadows, view distance, vegetation rings (TREES.md) and texture
       quality as they arrive.
 - [ ] OSD for airplanes: throttle lever, pedals, yoke, stick or wheel.
-- [ ] OSD for drones: Betaflight-like, with horizon and crosshair.
+- [ ] OSD for drones: Betaflight-like, with horizon and crosshair (the user's notes of
+      2026-12-13: like Betaflight's default OSD, following the screen's orientation).
+- [ ] OSD element sizes: a size slider per element is in (Settings > OSD). Maybe resize
+      handles in the layout editor too.
 - [ ] Sound: a first version is in (core `sound.ts` levels, `web/src/audio/sound.ts` synthesises
       them; volume in Settings > General): motor tone from its propeller or rotor, wind from
       airspeed, a crash thud, the stall beep. Next: listen and tune on real devices; a piston
@@ -338,7 +345,6 @@ The plan is TREES.md; steps in its order.
 - [ ] Controller setup: example bindings, devices and the "240 players" figure are
   placeholders. Press steps, up/down, one button per position and Easy too are
   planned features; do not treat their presence here as built.
-- [ ] "Don't show this again" is not saved.
 - [ ] iPhone and Quest need their own welcome wording.
 - [ ] Mode screen could be skipped while only Free flight is available.
 - [ ] Disclose paid placement next to the radios link if it applies.
