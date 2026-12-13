@@ -35,7 +35,7 @@ const emit = defineEmits<{ done: [mapping: Mapping, type: ControllerType, mode: 
 /** The actions the more step offers, by aircraft kind. */
 const EXTRAS: Record<AircraftCategory, AuxName[]> = {
   drone: ['view', 'reset', 'fastForward'],
-  airplane: ['flaps', 'gear', 'view', 'reset', 'fastForward'],
+  airplane: ['flaps', 'gear', 'brake', 'view', 'reset', 'fastForward'],
   helicopter: ['collective', 'throttleHold', 'governor', 'view', 'reset', 'fastForward'],
 };
 type AuxStep = 'flightMode' | 'arm';

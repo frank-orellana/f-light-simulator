@@ -36,6 +36,11 @@ test("rates: a quad's own until set, an airplane's full throw; applied to a mode
   const low = { ...FULL_THROWS, pitch: { rate: 0.7, expo: 0.3 } };
   applySetup(plane, { stickRates: low });
   assert.equal(plane.stickRates, low);
+  assert.equal(plane.autoBrake, undefined);
+  applySetup(plane, { autoBrake: true });
+  assert.equal(plane.autoBrake, true);
+  applySetup(plane, {});
+  assert.equal(plane.autoBrake, undefined);
 });
 
 test('stored setups: kept when valid, clamped to the range, dropped otherwise', () => {
@@ -57,4 +62,5 @@ test('stored setups: kept when valid, clamped to the range, dropped otherwise', 
   const stick = { rate: 0, expo: 0.4 };
   assert.deepEqual(normalizeSetups({ p: { stickRates: { roll: stick, pitch: stick, yaw: stick } } }).p.stickRates!.yaw,
     { rate: 0.1, expo: 0.4 });
+  assert.deepEqual(normalizeSetups({ p: { autoBrake: false }, q: { autoBrake: 'yes' } }), { p: { autoBrake: false } });
 });

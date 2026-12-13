@@ -16,6 +16,8 @@ export interface AircraftSetup {
   quadRates?: QuadRates;
   /** An airplane's dual rates and expo. Missing: full throw, no expo. */
   stickRates?: StickRates;
+  /** An airplane's automatic wheel brakes at idle, in every assist level. Missing: easy and trainer only. */
+  autoBrake?: boolean;
 }
 
 /** Steepest FPV camera angle, degrees: racers fly up to about 50. */
@@ -50,6 +52,7 @@ export function withSetup(look: AirplaneLook, setup?: AircraftSetup): AirplaneLo
 export function applySetup(model: FlightModel, setup?: AircraftSetup) {
   if (model instanceof Quadcopter) model.rates = setup?.quadRates ?? model.spec.rates ?? DEFAULT_RATES;
   else if (model instanceof ComponentAirplane || model instanceof Helicopter) model.stickRates = setup?.stickRates ?? FULL_THROWS;
+  if (model instanceof ComponentAirplane) model.autoBrake = setup?.autoBrake;
 }
 
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
@@ -76,13 +79,14 @@ export function normalizeSetups(saved: unknown): Record<string, AircraftSetup> {
   const out: Record<string, AircraftSetup> = {};
   for (const [id, s] of Object.entries(saved)) {
     if (typeof s !== 'object' || s === null) continue;
-    const { cameraTilt: tilt, quadRates, stickRates } = s as Record<string, unknown>;
+    const { cameraTilt: tilt, quadRates, stickRates, autoBrake } = s as Record<string, unknown>;
     const setup: AircraftSetup = {};
     if (isNumber(tilt)) setup.cameraTilt = clamp(tilt, 0, CAMERA_TILT_MAX);
     const quad = normalizeRates(quadRates);
     if (quad) setup.quadRates = quad;
     const stick = axes(stickRates, stickRate);
     if (stick) setup.stickRates = stick;
+    if (typeof autoBrake === 'boolean') setup.autoBrake = autoBrake;
     if (Object.keys(setup).length) out[id] = setup;
   }
   return out;
