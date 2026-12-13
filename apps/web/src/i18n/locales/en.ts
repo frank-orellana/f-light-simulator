@@ -422,7 +422,7 @@ export const en = {
   raceNoAircraft: 'No aircraft fits through this track’s gates yet.',
   raceReady: (track: string, aircraft: string, map: string) => `${track} · ${aircraft} at ${map}`,
   raceTracks: {
-    'town-strip-loop': { name: 'Strip loop', description: 'Three laps round the RC strip: square and wide gates, a pole and a bar.' },
+    'town-strip-loop': { name: 'Strip loop', description: 'Three laps round the RC strip: square and wide gates, a pole, a bar and a turn back home.' },
   },
   race: {
     lap: (n: number, total: number) => (total ? `Lap ${n}/${total}` : `Lap ${n}`),

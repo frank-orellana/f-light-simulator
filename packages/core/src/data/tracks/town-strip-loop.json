@@ -12,10 +12,11 @@
     { "id": "g2", "kind": "square", "position": [15, 0, 95], "heading": 1.5707963, "width": 3, "height": 2.5 },
     { "id": "g3", "kind": "pole", "position": [35, 0, 60], "heading": 3.1415927, "width": 0, "height": 8, "side": "left", "reach": 30 },
     { "id": "g4", "kind": "square", "position": [35, 0, 0], "heading": 3.1415927, "width": 5, "height": 2.5 },
-    { "id": "g5", "kind": "bar", "position": [30, 0, -60], "heading": -1.5707963, "width": 6, "height": 1.5, "side": "above", "reach": 20 }
+    { "id": "g5", "kind": "bar", "position": [35, 0, -40], "heading": 3.1415927, "width": 6, "height": 1.5, "side": "above", "reach": 20 },
+    { "id": "g6", "kind": "square", "position": [17.5, 0, -60], "heading": -1.5707963, "width": 3, "height": 2.5 }
   ],
   "sequence": [
-    { "gate": "sf" }, { "gate": "g1" }, { "gate": "g2" }, { "gate": "g3" }, { "gate": "g4" }, { "gate": "g5" }
+    { "gate": "sf" }, { "gate": "g1" }, { "gate": "g2" }, { "gate": "g3" }, { "gate": "g4" }, { "gate": "g5" }, { "gate": "g6" }
   ],
   "slots": [
     { "id": "s1", "position": [0, 0, -30], "heading": 0 },

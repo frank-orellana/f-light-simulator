@@ -416,7 +416,7 @@ export const es: Messages = {
   raceNoAircraft: 'Todavía no hay ninguna aeronave que quepa por las puertas de este circuito.',
   raceReady: (track: string, aircraft: string, map: string) => `${track} · ${aircraft} en ${map}`,
   raceTracks: {
-    'town-strip-loop': { name: 'Vuelta a la pista', description: 'Tres vueltas a la pista de RC: puertas cuadradas y anchas, un poste y una barra.' },
+    'town-strip-loop': { name: 'Vuelta a la pista', description: 'Tres vueltas a la pista de RC: puertas cuadradas y anchas, un poste, una barra y un giro de vuelta.' },
   },
   race: {
     lap: (n: number, total: number) => (total ? `Vuelta ${n}/${total}` : `Vuelta ${n}`),
