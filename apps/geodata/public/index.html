@@ -190,6 +190,9 @@ function poiTooltipHtml(a){
   const badges=[];
   if(p.hasPlace){
     badges.push(`<span class="tt-b ok">✓ Built place (${esc(p.placeSlug)} · ${fmt(p.placeBytes)}${p.placeShippable?' · shippable':''})</span>`);
+    if(p.placeSyncState==='synced')badges.push(`<span class="tt-b ok">✓ Bundled v${p.placeBundledVersion||'?'}</span>`);
+    else if(p.placeSyncState==='stale')badges.push(`<span class="tt-b warn" style="background:#dbeafe;color:#1e40af;border:1px solid #60a5fa">↑ Needs sync (bundled v${p.placeBundledVersion||'?'})</span>`);
+    else if(p.placeSyncState==='unshipped')badges.push(`<span class="tt-b">Draft only (not bundled)</span>`);
     if(p.placeNeedsRebuild)badges.push(`<span class="tt-b warn" style="background:#fff3cd;color:#854d0e;border:1px solid #f59e0b">⚠ Rebuild needed (builder v${p.placeBuilderVersion||'?'} → v${p.currentBuilderVersion})</span>`);
   }
   else if(p.hasRecipe)badges.push(`<span class="tt-b info">Recipe: ${esc(p.recipeSlug)}</span>`);
@@ -470,7 +473,12 @@ function renderPoiPanel(){
     const builderBadge=pl.needsRebuild
       ?`<span class="b caution" data-tip="This place was built with an older builder algorithm (v${pl.builderVersion||'?'}). Current builder is v${pl.currentBuilderVersion}. Rebuild to pick up the latest pipeline improvements.">Rebuild: builder v${pl.builderVersion||'?'} → v${pl.currentBuilderVersion}</span>`
       :`<span class="small" data-tip="Built with the latest builder algorithm (${esc(pl.builder||('v'+pl.builderVersion))}).">builder v${pl.builderVersion||pl.currentBuilderVersion}</span>`;
-    placeHtml=`<div class="row"><span class="b ok">Built v${pl.version}</span><span class="b ${pl.shippable?'ok':'blocked'}">${pl.shippable?'shippable':'not shippable'}</span>${builderBadge}<span class="small">${fmt(pl.totalBytes)} · built ${esc((pl.built||'').slice(0,16).replace('T',' '))}</span></div>`+
+    const syncBadge=pl.syncState==='synced'
+      ?`<span class="b ok" data-tip="Matches the bundled copy in apps/web/public/places/${esc(pl.slug)}/ (version v${pl.bundledVersion}, builder, and file hashes).">Bundled ✓</span>`
+      :pl.syncState==='stale'
+        ?`<span class="b caution" style="background:#dbeafe;color:#1e40af" data-tip="Local build (v${pl.version}) differs from the bundled copy in apps/web/public/places/${esc(pl.slug)}/ (v${pl.bundledVersion||'?'}). Click Sync to App (Bundle) to ship this update.">Needs sync (bundled v${pl.bundledVersion||'?'})</span>`
+        :`<span class="b" style="background:#f1f5f9;color:#475569" data-tip="Built in data/places/${esc(pl.slug)}/ for local dev testing, not yet bundled into apps/web/public/places/. Click Sync to App (Bundle) when ready.">Draft only</span>`;
+    placeHtml=`<div class="row"><span class="b ok">Built v${pl.version}</span><span class="b ${pl.shippable?'ok':'blocked'}">${pl.shippable?'shippable':'not shippable'}</span>${syncBadge}${builderBadge}<span class="small">${fmt(pl.totalBytes)} · built ${esc((pl.built||'').slice(0,16).replace('T',' '))}</span></div>`+
       (pl.reasons?.length?`<div class="small err">${esc(pl.reasons.join('; '))}</div>`:'')+
       `<div class="row">${pl.bounds?`<button id="poiFpBtn" data-tip="Overlay the built imagery rings (far/near/pilot), terrain bounds, aircraft start, and pilot marker directly on the map.">${fpOn?'Hide build on map':'View build on map'}</button>`:''}<button id="poi3dBtn" class="primary" data-tip="Open this built place in the simulator's 3D POI Preview mode (http://localhost:5173/?preview=${esc(pl.slug)}) with live FPS, load times, and scene stats. Requires 'pnpm --filter @f-light/web dev' running.">3D Preview</button><a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/place.json" class="small">place.json</a> · <a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/ATTRIBUTION.txt" class="small">ATTRIBUTION.txt</a></div>`+
       (rings?`<div class="thumbs">${rings}</div>`:'')+
@@ -680,6 +688,12 @@ async function syncPoiToApp(slug){
     const code=(S.poi?.code||S.poi?.local||'').toUpperCase();
     if(S.buildJob&&S.buildJob.icao===code){
       S.buildJob.log=[...(S.buildJob.log||[]),`[sync ${ts}] Sync done: ${r.slug} v${r.version} (${fmt(r.bytes)}${filesTxt}) → apps/web/public/places/`];
+    }
+    if(S.poi){
+      loadFeaturedPois();
+      const savedMsg=S.syncMsg;
+      await openPoi({code:S.poi.code,ident:S.poi.ident,lat:S.poi.lat,lon:S.poi.lon,name:S.poi.name});
+      S.syncMsg=savedMsg;
     }
   }catch(e){
     S.syncMsg=`Sync failed: ${e.message||String(e)}`;

@@ -13,7 +13,7 @@ import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { createJob, JOBS, jobSummary, listJobSummaries, loadJobs, rebuildIndex, runJob, writeConsumerDoc } from './jobs.ts';
 import type { CreateJobInput } from './jobs.ts';
 import { airportsInBounds, searchAirports } from './ourairports.ts';
-import { CACHE, DATA, INDEX_DB, PLACES_DIR, PUBLIC_DIR, ROOT, TILES_DIR, UA } from './paths.ts';
+import { CACHE, DATA, INDEX_DB, PLACES_DIR, PUBLIC_DIR, ROOT, TILES_DIR, UA, WEB_PLACES_DIR } from './paths.ts';
 import type { PlaceIndex, PlaceManifest } from './place/manifest.ts';
 import { enrichAirportMapItems, getPoiDetail, listFeaturedPois } from './poi.ts';
 import { boxesIntersect, loadTileSourcesFromDb, publicSource } from './sources.ts';
@@ -115,7 +115,6 @@ interface BuildPlaceJob {
 }
 const BUILD_JOBS = new Map<string, BuildPlaceJob>();
 const BUILD_PROCS = new Map<string, ChildProcess>();
-const WEB_PLACES_DIR = path.resolve(ROOT, '../web/public/places');
 
 function startBuildPlace(input: {
   icao: string;

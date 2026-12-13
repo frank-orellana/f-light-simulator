@@ -8,7 +8,7 @@ import type { AssetRecord, FaaAirportDetail } from './db.ts';
 import { JOBS, jobSummary } from './jobs.ts';
 import { findAirportByCode } from './ourairports.ts';
 import type { AirportItem } from './ourairports.ts';
-import { BUILD_CACHE, PLACES_DIR } from './paths.ts';
+import { BUILD_CACHE, PLACES_DIR, WEB_PLACES_DIR } from './paths.ts';
 import { BUILDER_VERSION, parseBuilderVersion } from './place/manifest.ts';
 import { findRecipe, RECIPES, regionalDefaultsFor } from './place/recipes.ts';
 import type { PlaceRecipe } from './place/recipes.ts';
@@ -55,6 +55,8 @@ export interface PlaceManifestLike {
   files?: PlaceManifestFile[];
 }
 
+export type PlaceSyncState = 'synced' | 'stale' | 'unshipped';
+
 export interface BuiltPlaceInfo {
   id: string;
   slug: string;
@@ -71,6 +73,9 @@ export interface BuiltPlaceInfo {
   needsRebuild: boolean;
   shippable: boolean;
   reasons: string[];
+  syncState: PlaceSyncState;
+  bundledVersion: number | null;
+  bundledBuilt: string | null;
   totalBytes: number;
   dir: string;
   manifest: PlaceManifestLike;
@@ -84,6 +89,8 @@ export interface PoiMapSummary {
   placeBuilderVersion: number;
   currentBuilderVersion: number;
   placeNeedsRebuild: boolean;
+  placeSyncState: PlaceSyncState | null;
+  placeBundledVersion: number | null;
   hasRecipe: boolean;
   recipeSlug: string | null;
   tileJobs: number;
@@ -113,9 +120,59 @@ export interface AirportMapItem {
   poi: PoiMapSummary;
 }
 
+function sameManifestFiles(a?: PlaceManifestFile[], b?: PlaceManifestFile[]): boolean {
+  const la = a ?? [], lb = b ?? [];
+  if (la.length !== lb.length) return false;
+  for (let i = 0; i < la.length; i++) {
+    if (la[i].path !== lb[i].path || la[i].bytes !== lb[i].bytes || la[i].sha256 !== lb[i].sha256) return false;
+  }
+  return true;
+}
+
+async function readBundledIndexVersions(): Promise<Map<string, number>> {
+  const map = new Map<string, number>();
+  try {
+    const raw = JSON.parse(await fsp.readFile(join(WEB_PLACES_DIR, 'index.json'), 'utf8')) as {
+      places?: { slug?: string; version?: number }[];
+    };
+    for (const p of raw.places ?? []) {
+      if (p.slug && typeof p.version === 'number') map.set(p.slug, p.version);
+    }
+  } catch {
+    /* no bundled index yet */
+  }
+  return map;
+}
+
+async function compareBundled(
+  slug: string,
+  draft: PlaceManifestLike,
+  indexVersions: Map<string, number>,
+): Promise<{ syncState: PlaceSyncState; bundledVersion: number | null; bundledBuilt: string | null }> {
+  const mf = join(WEB_PLACES_DIR, slug, 'place.json');
+  if (!existsSync(mf)) return { syncState: 'unshipped', bundledVersion: null, bundledBuilt: null };
+  try {
+    const bm = JSON.parse(await fsp.readFile(mf, 'utf8')) as PlaceManifestLike;
+    const bundledVersion = bm.version ?? null;
+    const bundledBuilt = bm.built ?? null;
+    const inIndex = indexVersions.get(slug) === (draft.version ?? 1);
+    const matches =
+      inIndex
+      && bundledVersion === (draft.version ?? 1)
+      && (bm.builder ?? null) === (draft.builder ?? null)
+      && sameManifestFiles(bm.files, draft.files);
+    return { syncState: matches ? 'synced' : 'stale', bundledVersion, bundledBuilt };
+  } catch {
+    return { syncState: 'stale', bundledVersion: null, bundledBuilt: null };
+  }
+}
+
 export async function loadBuiltPlaces(): Promise<BuiltPlaceInfo[]> {
   if (!existsSync(PLACES_DIR)) return [];
-  const entries = await fsp.readdir(PLACES_DIR, { withFileTypes: true }).catch(() => []);
+  const [entries, indexVersions] = await Promise.all([
+    fsp.readdir(PLACES_DIR, { withFileTypes: true }).catch(() => []),
+    readBundledIndexVersions(),
+  ]);
   const out: BuiltPlaceInfo[] = [];
   for (const d of entries) {
     if (!d.isDirectory()) continue;
@@ -123,12 +180,14 @@ export async function loadBuiltPlaces(): Promise<BuiltPlaceInfo[]> {
     const mf = join(dir, 'place.json');
     try {
       const m = JSON.parse(await fsp.readFile(mf, 'utf8')) as PlaceManifestLike;
+      const slug = m.slug || d.name;
       const totalBytes = (m.files ?? []).reduce((a, f) => a + (f.bytes || 0), 0);
       const idIcao = m.id?.startsWith('airport:') ? m.id.slice('airport:'.length).toUpperCase() : null;
       const builderVersion = parseBuilderVersion(m.builder);
+      const bundled = await compareBundled(slug, m, indexVersions);
       out.push({
         id: m.id,
-        slug: m.slug || d.name,
+        slug,
         name: m.name || d.name,
         kind: m.kind || 'airport',
         icao: (m.airport?.icao || idIcao || null)?.toUpperCase() ?? null,
@@ -142,6 +201,9 @@ export async function loadBuiltPlaces(): Promise<BuiltPlaceInfo[]> {
         needsRebuild: builderVersion < BUILDER_VERSION,
         shippable: m.release?.shippable ?? false,
         reasons: m.release?.reasons ?? [],
+        syncState: bundled.syncState,
+        bundledVersion: bundled.bundledVersion,
+        bundledBuilt: bundled.bundledBuilt,
         totalBytes,
         dir,
         manifest: m,
@@ -150,7 +212,7 @@ export async function loadBuiltPlaces(): Promise<BuiltPlaceInfo[]> {
       /* skip non-place folders */
     }
   }
-  return out;
+  return out.sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
 function matchCodes(codes: (string | null | undefined)[]): Set<string> {
@@ -250,6 +312,8 @@ export async function enrichAirportMapItems(
         placeBuilderVersion: place?.builderVersion ?? 0,
         currentBuilderVersion: BUILDER_VERSION,
         placeNeedsRebuild: place?.needsRebuild ?? false,
+        placeSyncState: place?.syncState ?? null,
+        placeBundledVersion: place?.bundledVersion ?? null,
         hasRecipe: Boolean(recipe),
         recipeSlug: recipe?.slug ?? null,
         tileJobs,
@@ -541,6 +605,9 @@ export async function getPoiDetail(params: PoiQueryParams, sources: TileSource[]
           needsRebuild: place.needsRebuild,
           shippable: place.shippable,
           reasons: place.reasons,
+          syncState: place.syncState,
+          bundledVersion: place.bundledVersion,
+          bundledBuilt: place.bundledBuilt,
           totalBytes: place.totalBytes,
           dir: place.dir,
           bounds: place.manifest.bounds ?? null,

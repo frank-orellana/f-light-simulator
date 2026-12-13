@@ -352,10 +352,11 @@ The plan is TREES.md; steps in its order.
       `build-place --world`, streamed in `apps/web/src/render/worldTrees.ts` as single-draw-call
       impostors per tile). Next: add US-wide (NLCD) and global (ESA WorldCover) land-cover
       providers beyond Massachusetts C-CAP.
-- [ ] Shipped / sync status tracking in geodata: compare each built place in `data/places/`
-      against the bundled copy in `apps/web/public/places/` (version, builder version, and file
-      hashes) so geodata clearly shows whether a place is `bundled (up to date)`, `needs sync`,
-      or `draft only` — and later against remote prod R2 `index.json` once prod hosting exists.
+- [x] Shipped / sync status tracking in geodata: compares each built place in `data/places/`
+      against the bundled copy in `apps/web/public/places/` (version, builder version, file
+      hashes, and `index.json`), surfacing `Bundled ✓`, `Needs sync`, or `Draft only` on map
+      tooltips and the POI detail panel. *(Later: also compare against remote prod R2 `index.json`
+      once prod hosting exists.)*
 - [ ] Batch rebuild & sync-all in geodata: `Rebuild outdated (N)` queue with overall progress,
       Stop button, optional auto-sync, `Sync all shippable`, plus CLI `pnpm --filter geodata
       rebuild-places [--outdated] [--world] [--sync]` so builder bumps don't require clicking
