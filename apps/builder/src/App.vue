@@ -4,7 +4,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { canSave, checkTrack, type TrackIssue } from '@f-light/core/editor/checks';
 import {
-  History, addGate, addSlot, addStep, duplicateGate, headingToNext, moveStep, newTrack, removeGate, removeSlot,
+  History, addGate, addSlot, addStep, duplicateGate, headingToNext, pasteGate, snapToGrid, moveStep, newTrack, removeGate, removeSlot,
   removeStep, reverseStep, setSettings, updateGate, updateSlot, type GatePatch, type TrackSettings,
 } from '@f-light/core/editor/edits';
 import { testFromSlot, testFromStep, testTrackHash } from '@f-light/core/editor/testRun';
@@ -233,6 +233,23 @@ function add(kind: GateKind) {
   edit(res.track);
   pick({ type: 'gate', id: res.id });
 }
+/** A gate copied (Ctrl+C), kept while the builder is open, to paste into any track. */
+const copied = ref<RaceGate | null>(null);
+function copyGate() {
+  if (gate.value) copied.value = { ...gate.value, position: [...gate.value.position] };
+}
+/** Pastes the copied gate where the view looks (Ctrl+V), after the selected gate's step. */
+function paste() {
+  if (!viewport || !copied.value) return;
+  const sel = selection.value;
+  const step = sel?.type === 'gate' ? track.value.sequence.map((s) => s.gate).lastIndexOf(sel.id) : -1;
+  const res = pasteGate(track.value, copied.value, viewport.target(), viewport.facing(), step >= 0 ? step : undefined);
+  edit(res.track);
+  pick({ type: 'gate', id: res.id });
+}
+/** Moving snaps to a grid across the ground (G); heights stay as dragged. */
+const GRID = 0.5;
+const snap = ref(false);
 function addStartSlot() {
   if (!viewport) return;
   const res = addSlot(track.value, viewport.target(), viewport.facing());
@@ -359,9 +376,12 @@ function onDrag(sel: Selection, position: Vec3, heading: number, done: boolean) 
     const grounded = Math.abs(g.position[1] - viewport.groundAt(g.position[0], g.position[2])) < 0.05
       && Math.abs(position[1] - g.position[1]) < 1e-6;
     const y = grounded ? viewport.groundAt(position[0], position[2]) : position[1];
-    next = updateGate(base, sel.id, { position: [round(position[0], 3), round(y, 3), round(position[2], 3)], heading });
+    const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
+    const ground = grounded ? viewport.groundAt(x, z) : y;
+    next = updateGate(base, sel.id, { position: [round(x, 3), round(ground, 3), round(z, 3)], heading });
   } else {
-    next = updateSlot(base, sel.id, { position: [round(position[0], 3), 0, round(position[2], 3)], heading });
+    const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
+    next = updateSlot(base, sel.id, { position: [round(x, 3), 0, round(z, 3)], heading });
   }
   if (done) edit(next);
   else if (performance.now() - previewAt > 120) {
@@ -380,6 +400,9 @@ function onKey(e: KeyboardEvent) {
   if (ctrl && e.key.toLowerCase() === 'z' && !e.shiftKey) undo();
   else if (ctrl && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) redo();
   else if (ctrl && e.key.toLowerCase() === 'd') duplicate();
+  else if (ctrl && e.key.toLowerCase() === 'c') copyGate();
+  else if (ctrl && e.key.toLowerCase() === 'v') paste();
+  else if (!ctrl && e.key.toLowerCase() === 'g') snap.value = !snap.value;
   else if (ctrl && e.key.toLowerCase() === 's') void save();
   else if (e.key === 'Delete' || e.key === 'Backspace') remove();
   else if (!ctrl && e.key.toLowerCase() === 'w') setMode('move');
@@ -430,6 +453,7 @@ onBeforeUnmount(() => {
       <span class="group" role="group">
         <button :aria-pressed="mode === 'move'" :title="tb.tips.move" @click="setMode('move')">{{ tb.move }} (W)</button>
         <button :aria-pressed="mode === 'turn'" :title="tb.tips.turn" @click="setMode('turn')">{{ tb.turn }} (E)</button>
+        <button :aria-pressed="snap" :title="tb.tips.snap" @click="snap = !snap">{{ tb.snap }} (G)</button>
       </span>
       <span class="group">
         <span>{{ tb.add }}:</span>
@@ -585,6 +609,8 @@ onBeforeUnmount(() => {
           <button :title="tb.tips.addStep" @click="edit(addStep(track, gate.id))">{{ tb.addStep }}</button>
           <button :title="tb.tips.focus" @click="focusSelection">{{ tb.focus }} (F)</button>
           <button :title="tb.tips.duplicate" @click="duplicate">{{ tb.duplicate }}</button>
+          <button :title="tb.tips.copy" @click="copyGate">{{ tb.copy }}</button>
+          <button :disabled="!copied" :title="tb.tips.paste" @click="paste">{{ tb.paste }}</button>
           <button class="danger" :title="tb.tips.remove" @click="remove">{{ tb.remove }}</button>
         </div>
       </section>

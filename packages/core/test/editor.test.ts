@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkTrack, canSave } from '../src/editor/checks.ts';
 import {
-  GATE_DEFAULTS, History, addGate, addSlot, addStep, duplicateGate, headingToNext, moveStep, newTrack,
+  GATE_DEFAULTS, History, addGate, addSlot, addStep, duplicateGate, headingToNext, moveStep, newTrack, pasteGate, snapToGrid,
   nextIsBehind, removeGate, removeSlot, removeStep, reverseStep, setSettings, updateGate, updateSlot, wrapAngle,
 } from '../src/editor/edits.ts';
 import { RUN_UP, readTestTrackHash, testFromSlot, testFromStep, testTrackHash } from '../src/editor/testRun.ts';
@@ -171,4 +171,22 @@ test('testFromSlot keeps that slot alone; the test track goes through a URL hash
   assert.equal(findTrack('town-strip-loop')!.laps, 7);
   setTestTrack(null);
   assert.equal(findTrack('town-strip-loop')!.laps, town.laps);
+});
+
+test('pasteGate: a copy with its size and rules at a new place; a second start/finish is a square', () => {
+  const t0 = addGate(newTrack('test', 'town'), 'pole', [0, 0, 30], 0).track;
+  const pole = { ...t0.gates.find((g) => g.id === 'g1')!, height: 5, side: 'left' as const, reach: 12 };
+  const p = pasteGate(t0, pole, [10, 0, 50], Math.PI / 2);
+  const copy = p.track.gates.find((g) => g.id === p.id)!;
+  assert.equal(p.id, 'g2');
+  assert.deepEqual([copy.kind, copy.height, copy.side, copy.reach], ['pole', 5, 'left', 12]);
+  assert.deepEqual(copy.position, [10, 0, 50]);
+  near(copy.heading, Math.PI / 2);
+  assert.ok(p.track.sequence.some((s) => s.gate === p.id));
+  const sf = t0.gates.find((g) => g.kind === 'startFinish')!;
+  assert.equal(pasteGate(t0, sf, [0, 0, 0], 0).track.gates.at(-1)!.kind, 'square');
+});
+
+test('snapToGrid rounds across the ground and keeps the height', () => {
+  assert.deepEqual(snapToGrid([1.26, 3.33, -0.74], 0.5), [1.5, 3.33, -0.5]);
 });
