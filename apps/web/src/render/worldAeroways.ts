@@ -3,12 +3,12 @@
 // from OpenFreeMap / OpenStreetMap, ODbL 1.0).
 //
 // Each z14 tile (~1.8 km square) is drawn in at most 3 merged meshes positioned at the tile's
-// centre (float32-safe under floating origin):
-//   1. Apron concrete polygons  (zOffset -1.0, zOffsetUnits -4,  +0.010 m)
-//   2. Taxiway asphalt ribbons  (zOffset -2.5, zOffsetUnits -12, +0.028 m)
-//   3. Yellow centrelines & H   (zOffset -3.5, zOffsetUnits -20, +0.038 m)
-// Keeping pavement uniform, centrelines in a separate solid-yellow pass, and generous depth-bias
-// separation guarantees zero z-fighting over concrete aprons and keeps runways (-4.5 / -28) on top.
+// centre (float32-safe under floating origin). Positive depth bias keeps ALL ground layers behind
+// vertical buildings and aircraft (zOffset 0) so aprons never bleed through terminal walls:
+//   1. Apron concrete polygons  (zOffset +2.0, zOffsetUnits +30, +0.010 m)
+//   2. Taxiway asphalt ribbons  (zOffset +1.5, zOffsetUnits +24, +0.028 m)
+//   3. Yellow centrelines & H   (zOffset +1.0, zOffsetUnits +18, +0.038 m)
+// Runways (+0.5 / +2..+12) sit above centrelines; local (+2.5/+36) and world (+3/+42) terrain sit below.
 // Loaded tiles also register surface hit-testers into FieldMap.world so wheels roll smoothly
 // on asphalt/concrete and streamed trees stay clear of taxiways and aprons.
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -362,22 +362,22 @@ export function createWorldAeroways(scene: Scene) {
   const apronMat = new StandardMaterial('worldAerowayApron', scene);
   apronMat.diffuseTexture = apronTex;
   apronMat.specularColor = Color3.Black();
-  apronMat.zOffset = -1;
-  apronMat.zOffsetUnits = -4;
+  apronMat.zOffset = 2;
+  apronMat.zOffsetUnits = 30;
   apronMat.freeze();
 
   const taxiMat = new StandardMaterial('worldAerowayTaxiway', scene);
   taxiMat.diffuseColor = Color3.FromHexString('#3d4045');
   taxiMat.specularColor = Color3.Black();
-  taxiMat.zOffset = -2.5;
-  taxiMat.zOffsetUnits = -12;
+  taxiMat.zOffset = 1.5;
+  taxiMat.zOffsetUnits = 24;
   taxiMat.freeze();
 
   const lineMat = new StandardMaterial('worldAerowayLine', scene);
   lineMat.diffuseColor = Color3.FromHexString('#e5b526');
   lineMat.specularColor = Color3.Black();
-  lineMat.zOffset = -3.5;
-  lineMat.zOffsetUnits = -20;
+  lineMat.zOffset = 1;
+  lineMat.zOffsetUnits = 18;
   lineMat.freeze();
 
   const loaded = new Map<string, TileEntry>();

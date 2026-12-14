@@ -173,8 +173,8 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
   const material = new StandardMaterial('worldGround', scene);
   material.diffuseColor = Color3.White(); // the vertices' colours
   material.specularColor = Color3.Black();
-  material.zOffset = 2; // behind the map's own ground and runways where they overlap
-  material.zOffsetUnits = 4;
+  material.zOffset = 3; // farthest ground tier: behind local terrain (+36), aprons (+30), taxiways, runways, and buildings (0)
+  material.zOffsetUnits = 42;
   const loaded = new Map<string, Loaded>();
   const coarseTerrain = new Map<string, CoarseTerrainEntry>();
   const imagery = new Map<string, ImageryEntry>();
@@ -258,8 +258,8 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
     const mat = new StandardMaterial(`worldImg ${tileName(entry.tile)}`, scene);
     mat.diffuseColor = Color3.White();
     mat.specularColor = Color3.Black();
-    mat.zOffset = 2;
-    mat.zOffsetUnits = 4;
+    mat.zOffset = 3;
+    mat.zOffsetUnits = 42;
     const dz = entry.tile.z - found.tile.z;
     if (dz === 0) {
       mat.diffuseTexture = found.texture;

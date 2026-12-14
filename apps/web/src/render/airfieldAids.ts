@@ -184,8 +184,8 @@ export function createAirfieldAids(scene: Scene, map: FieldMap): AirfieldAids {
       const segMat = new StandardMaterial('segmentedCircleMat', scene);
       segMat.diffuseColor = Color3.FromHexString('#eceee9');
       segMat.specularColor = Color3.Black();
-      segMat.zOffset = -1.5;
-      segMat.zOffsetUnits = -6;
+      segMat.zOffset = 1;
+      segMat.zOffsetUnits = 16;
       segMat.freeze();
       materials.push(segMat);
 

@@ -163,7 +163,8 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   const placed: Record<string, { matrices: Matrix[]; colours: number[][]; where: number[] }> =
     Object.fromEntries(Object.keys(parts).map((p) => [p, { matrices: [], colours: [], where: [] }]));
   const overlays: Mesh[] = [];
-  const BELOW = 0.02; // boxes reach this far into the ground, so no gap shows
+  const BELOW = 0.02; // flat paving sits flush on the ground
+  const FOUNDATION = 1.5; // buildings extend below ground so sloped hills never expose gaps
   for (const [n, s] of structures.entries()) {
     const turn = Quaternion.RotationAxis(Vector3.Up(), s.heading ?? 0);
     // A part in the structure's own axes: centre (x, y, z) from its footprint's centre.
@@ -173,7 +174,8 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       placed[part].where.push(s.x, s.z);
       if (colour) placed[part].colours.push(colour);
     };
-    const ground = s.ground ?? 0, h = s.top - ground + BELOW;
+    const paving = s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron';
+    const ground = s.ground ?? 0, h = s.top - ground + (paving ? BELOW : FOUNDATION);
     const body = (part: string, colour?: number[]) => add(part, 0, s.top - h / 2, 0, s.width, h, s.length, colour);
     /** A pitched roof from the top to the ridge, overhanging by eave metres; its gable ends. */
     const pitched = (slopes: string, ends: string, eave: number, roof?: number[], wall?: number[]) => {
@@ -181,7 +183,6 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       add(slopes, 0, s.top - drop, 0, s.width + 2 * eave, rise + drop, s.length + 2 * eave, roof);
       add(ends, 0, s.top, 0, s.width, rise, s.length, wall);
     };
-    const paving = s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron';
     if (s.kind === 'runway' && s.runway) {
       // Procedural runway overlays render the full pavement and markings (or grass corner
       // markers) directly; skip the duplicate coplanar slab underneath to prevent z-fighting.
@@ -387,7 +388,14 @@ export function buildField(
   const photo = map.imagery?.length || worldBase
     ? groundMaterial(scene, map.imagery ?? [], GRASS, map.origin ? -map.origin.elevation : -Infinity, worldBase)
     : undefined;
-  const groundPaint = photo ?? paint('grass', GRASS.r, GRASS.g, GRASS.b);
+  const groundPaint = photo ?? (() => {
+    const g = paint('grass', GRASS.r, GRASS.g, GRASS.b);
+    g.unfreeze();
+    g.zOffset = 2.5;
+    g.zOffsetUnits = 36;
+    g.freeze();
+    return g;
+  })();
   let fallbackGround: Mesh | undefined;
   if (map.terrain) meshes.push(...terrainMeshes(scene, map.terrain, groundPaint));
   else {
