@@ -587,6 +587,7 @@ export const es: Messages = {
     lap: (n: number, total: number) => (total ? `Vuelta ${n}/${total}` : `Vuelta ${n}`),
     gate: (n: number, total: number) => `Puerta ${n}/${total}`,
     go: 'YA',
+    loading: 'Cargando el circuito…',
     time: 'Tiempo',
     last: 'Última',
     best: 'Mejor',

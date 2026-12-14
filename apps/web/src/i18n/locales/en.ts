@@ -594,6 +594,7 @@ export const en = {
     lap: (n: number, total: number) => (total ? `Lap ${n}/${total}` : `Lap ${n}`),
     gate: (n: number, total: number) => `Gate ${n}/${total}`,
     go: 'GO',
+    loading: 'Loading the track…',
     time: 'Time',
     last: 'Last',
     best: 'Best',

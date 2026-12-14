@@ -307,6 +307,20 @@ const RACE_CRASH_DELAY = 2;
 let raceRunner: RaceRunner | null = null;
 const raceSnapshot = ref<RaceSnapshot | null>(null);
 const raceDone = computed(() => raceSnapshot.value?.phase === 'finished');
+/**
+ * A race just started: held (the countdown too) behind a loading screen until the scene is
+ * built around the start and the frame rate has settled there: RACE_SETTLED smooth frames in a
+ * row, or RACE_LOAD_MAX seconds at most.
+ */
+const raceLoading = ref(false);
+// Smooth: no stutter (a 30 fps phone settles too); 30 frames is about a second there.
+const RACE_SMOOTH_FRAME = 1 / 20, RACE_SETTLED = 30, RACE_LOAD_MAX = 8;
+let raceSmooth = 0, raceLoadTime = 0;
+function settleRace(elapsed: number) {
+  raceLoadTime += elapsed;
+  raceSmooth = elapsed < RACE_SMOOTH_FRAME ? raceSmooth + 1 : 0;
+  if (raceSmooth >= RACE_SETTLED || raceLoadTime >= RACE_LOAD_MAX) raceLoading.value = false;
+}
 /** In a race, where a crash puts the aircraft back (for the crash message). */
 const raceCrash = computed(() => (raceSnapshot.value ? raceRunner?.track.crash : undefined));
 const raceName = computed(() => {
@@ -393,6 +407,7 @@ function stopRace() {
   raceGhost = undefined;
   renderer?.setGhost(null);
   raceSnapshot.value = null;
+  raceLoading.value = false;
   session.respawn = undefined;
   session.crashDelay = CRASH_RESET;
   renderer?.setRace(null);
@@ -449,6 +464,8 @@ function startRace(choice: FlightChoice): boolean {
     return runner.respawnPose(RACER, groundAt, airplane ? AIRPLANE_RESPAWN_SPEED : undefined);
   };
   renderer?.setRace(track, raceStartSlot(runner));
+  raceLoading.value = true;
+  raceSmooth = raceLoadTime = 0;
   raceSolids();
   runner.start(session.sim.time);
   toGrid(runner);
@@ -941,8 +958,9 @@ function frame(elapsed: number) {
   Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
   if (controls.aux?.flaps !== undefined && !flownFlaps.value) controls.aux = { ...controls.aux, flaps: undefined };
   // Paused while a menu or completion overlay covers the screen.
+  if (raceLoading.value && flying.value) settleRace(elapsed);
   const running = flying.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
-    && !raceDone.value;
+    && !raceDone.value && !raceLoading.value;
   // Reset and view buttons or switches: once per move to on, never while a menu is open
   // (assigning them).
   const resetSwitch = running ? input.aux?.reset : undefined;
@@ -1288,7 +1306,8 @@ onErrorCaptured((_err, instance) => {
     @replay="replayLesson" @next="startNextLesson" @menu="flying = false"
   />
 
-  <RaceHud v-if="flying && raceSnapshot && !raceDone" :snapshot="raceSnapshot" />
+  <RaceHud v-if="flying && raceSnapshot && !raceDone && !raceLoading" :snapshot="raceSnapshot" />
+  <div v-if="flying && raceLoading" class="race-loading" role="status">{{ t.race.loading }}</div>
   <RaceSummary
     v-if="flying && raceRunner && raceDone" :track="raceName"
     :laps="raceRunner.laps(RACER)" :result="raceRunner.result(RACER)" :best="raceRunner.bestLap(RACER)"
@@ -1347,6 +1366,10 @@ kbd {
   display: inline-block; min-width: 1.4em; margin-left: 0.5em; padding: 0 0.3em; box-sizing: border-box;
   border: 1px solid currentColor; border-radius: 4px; opacity: 0.7;
   font: 600 0.8em/1.4 system-ui, sans-serif; text-align: center;
+}
+.race-loading {
+  position: fixed; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center;
+  background: #0b1016; color: #fff; font: 600 20px/1.4 system-ui, sans-serif;
 }
 .hint {
   position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 7; pointer-events: none;
