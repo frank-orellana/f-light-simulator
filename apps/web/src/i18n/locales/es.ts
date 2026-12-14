@@ -39,8 +39,12 @@ export const es: Messages = {
     items: {
       flightData: 'Datos de vuelo', attitude: 'Actitud y rumbo', performance: 'Fotogramas por segundo',
       radioScreen: 'Pantalla de la radio', race: 'Datos de la carrera', homeArrow: 'Flecha hacia el inicio',
-      controls: 'Mandos del avión',
+      controls: 'Mandos del avión', droneOsd: 'OSD del dron (Betaflight)',
     },
+    attitudeNote: 'Aviones y helicópteros. Los drones tienen su propio horizonte en el OSD del dron.',
+    droneOsdNote: 'Solo drones: horizonte, mira, batería, modo de vuelo, cronómetro de vuelo y avisos, como los muestra Betaflight.',
+    // Como los muestra Betaflight: en inglés y mayúsculas.
+    drone: { crashFlip: 'CRASH FLIP', lowBattery: 'LOW BATTERY' },
     controlsNote: 'Solo aviones: la palanca de gases, los pedales y el volante o la palanca de mando según los mueves.',
     radioScreenNote: 'Solo en la vista desde tierra: la pantalla de la radio en tus manos.',
     raceNote: 'Solo en carreras: el tiempo, la vuelta, la puerta y los tiempos por vuelta.',

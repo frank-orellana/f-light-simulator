@@ -19,6 +19,7 @@ export const status = reactive({
   // Motor or engine and battery (AircraftState.power); power false for models without them,
   // volts 0 for an engine (no battery). charge: 0..1.
   power: false, rpm: 0, volts: 0, amps: 0, charge: 0,
+  flyTime: 0, // seconds flown with the throttle up, as Betaflight's fly timer; from 0 each flight
   /** A helicopter's most urgent warning, if any. */
   rotorWarning: undefined as RotorWarning | undefined,
   assist: undefined as AssistLevel | undefined, // the level flown, switch included; none: no levels

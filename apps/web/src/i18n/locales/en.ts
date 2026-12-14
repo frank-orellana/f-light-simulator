@@ -36,8 +36,12 @@ export const en = {
     items: {
       flightData: 'Flight data', attitude: 'Attitude and heading', performance: 'Frame rate',
       radioScreen: 'Radio screen', race: 'Race info', homeArrow: 'Arrow to the start',
-      controls: 'Airplane controls',
+      controls: 'Airplane controls', droneOsd: 'Drone OSD (Betaflight)',
     },
+    attitudeNote: 'Airplanes and helicopters. Drones have their own horizon in the drone OSD.',
+    droneOsdNote: 'Drones only: horizon, crosshair, battery, flight mode, fly timer and warnings, as Betaflight shows them.',
+    // As Betaflight shows them, in English capitals in every language.
+    drone: { crashFlip: 'CRASH FLIP', lowBattery: 'LOW BATTERY' },
     controlsNote: 'Airplanes only: the throttle lever, the rudder pedals, and the yoke or stick as you move them.',
     radioScreenNote: 'Ground view only: the screen of the radio in your hands.',
     raceNote: 'In races only: the clock, lap, gate and lap times.',

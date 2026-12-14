@@ -21,7 +21,7 @@ test('valid settings are kept', () => {
     units: 'knots',
     opacity: 0.2,
     itemOpacity: { attitude: 0.6 },
-    show: { flightData: false, attitude: true, performance: true, radioScreen: false, race: false, homeArrow: false, controls: true },
+    show: { flightData: false, attitude: true, performance: true, radioScreen: false, race: false, homeArrow: false, controls: true, droneOsd: false },
     flightData: { height: false, speed: true, distance: false, throttle: true, mode: false, battery: false, current: true, rpm: true },
     layouts: {
       whoop: { places: { landscape: { attitude: { x: 0.5, y: 0 } }, portrait: { performance: { x: 1, y: 0.2 } } }, itemScale: { radioScreen: 2 } },
@@ -135,4 +135,8 @@ test('OSD elements for some aircraft only', () => {
   assert.equal(osdItemFor('controls', 'airplane'), true);
   assert.equal(osdItemFor('controls', 'drone'), false);
   assert.equal(osdItemFor('flightData', 'drone'), true);
+  // A drone has its Betaflight-style OSD in place of the attitude indicator.
+  assert.equal(osdItemFor('droneOsd', 'drone'), true);
+  assert.equal(osdItemFor('attitude', 'drone'), false);
+  assert.equal(osdItemFor('droneOsd', 'helicopter'), false);
 });

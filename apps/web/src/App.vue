@@ -987,6 +987,10 @@ function padBack() {
   lastPadBack = down;
 }
 const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
+/** Throttle above which the fly timer runs, as Betaflight's (which counts above its idle). */
+const FLY_TIMER_THROTTLE = 0.05;
+let lastSimTime = 0;
+
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
   const input = inputs.read(Math.min(elapsed, 0.1));
@@ -1058,6 +1062,11 @@ function frame(elapsed: number) {
   status.crashed = s.crashed;
   status.turtle = !!s.turtle;
   status.stall = stallWarning(s, status.stall);
+  // The fly timer: sim seconds with the throttle up; a clock that went back is a new flight.
+  const simTime = session.sim.time;
+  if (simTime < lastSimTime) status.flyTime = 0;
+  else if (controls.throttle > FLY_TIMER_THROTTLE && !s.crashed) status.flyTime += simTime - lastSimTime;
+  lastSimTime = simTime;
   const pw = s.power;
   status.power = !!pw;
   status.rpm = pw?.rpm ?? 0;

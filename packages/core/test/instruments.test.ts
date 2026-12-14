@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attitude, inUnits } from '../src/instruments.ts';
+import { BETAFLIGHT_MODES, HORIZON_MAX, attitude, droneHorizon, inUnits, osdClock } from '../src/instruments.ts';
 import { fromAxisAngle, multiply } from '../src/math.ts';
 
 const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} ≈ ${expected}`);
@@ -40,4 +40,21 @@ test('converts height and speed to the chosen units', () => {
   assert.equal(inUnits('imperial').speed(1).unit, 'mph');
   near(inUnits('knots').speed(1).value, 1.94384);
   assert.equal(inUnits('knots').height(1).unit, 'ft');
+});
+
+test('the drone horizon follows the attitude up to Betaflight\'s limits', () => {
+  const small = droneHorizon(multiply(fromAxisAngle([1, 0, 0], -10 * RAD), fromAxisAngle([0, 0, 1], -15 * RAD)));
+  near(small.pitch, 10); near(small.roll, 15);
+  const steep = droneHorizon(multiply(fromAxisAngle([1, 0, 0], 60 * RAD), fromAxisAngle([0, 0, 1], 80 * RAD)));
+  near(steep.pitch, -HORIZON_MAX.pitch); near(steep.roll, -HORIZON_MAX.roll);
+});
+
+test('Betaflight mode names and timers', () => {
+  assert.equal(BETAFLIGHT_MODES.acro, 'ACRO');
+  assert.equal(BETAFLIGHT_MODES.sport, 'HOR');
+  assert.equal(BETAFLIGHT_MODES.trainer, 'ANGL');
+  assert.equal(osdClock(0), '00:00');
+  assert.equal(osdClock(83.9), '01:23');
+  assert.equal(osdClock(6000), '100:00');
+  assert.equal(osdClock(-3), '00:00');
 });

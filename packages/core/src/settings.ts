@@ -86,13 +86,17 @@ export const UNITS: Units[] = ['metric', 'imperial', 'knots'];
 // placed by where the start is, not by the layout.
 // race: the race's clock, lap, gate and lap times, in races only.
 // controls: an airplane's throttle lever, rudder pedals, and yoke or stick, as the pilot moves them.
-export const OSD_ITEMS = ['flightData', 'attitude', 'performance', 'radioScreen', 'race', 'homeArrow', 'controls'] as const;
+// droneOsd: a drone's Betaflight-style OSD (horizon, crosshair, battery, mode, timer, warnings),
+// in place of the attitude indicator.
+export const OSD_ITEMS = ['flightData', 'attitude', 'performance', 'radioScreen', 'race', 'homeArrow', 'controls', 'droneOsd'] as const;
 /** The elements the player places (see OsdSettings.layouts). */
 export type PlacedOsdItem = Exclude<OsdItem, 'homeArrow'>;
 export const PLACED_OSD_ITEMS = OSD_ITEMS.filter((i): i is PlacedOsdItem => i !== 'homeArrow');
 export type OsdItem = typeof OSD_ITEMS[number];
 /** Elements that belong to some kinds of aircraft only; the others are for every aircraft. */
-export const OSD_ITEM_CATEGORIES: Partial<Record<OsdItem, AircraftCategory[]>> = { controls: ['airplane'] };
+export const OSD_ITEM_CATEGORIES: Partial<Record<OsdItem, AircraftCategory[]>> = {
+  attitude: ['airplane', 'helicopter'], controls: ['airplane'], droneOsd: ['drone'],
+};
 /** Whether an element is drawn for an aircraft of this category. */
 export const osdItemFor = (item: OsdItem, category: AircraftCategory) => OSD_ITEM_CATEGORIES[item]?.includes(category) ?? true;
 
@@ -146,7 +150,7 @@ export const defaultOsd = (): OsdSettings => ({
   units: 'metric',
   opacity: 0.25,
   itemOpacity: {},
-  show: { flightData: true, attitude: false, performance: false, radioScreen: true, race: true, homeArrow: true, controls: false },
+  show: { flightData: true, attitude: false, performance: false, radioScreen: true, race: true, homeArrow: true, controls: false, droneOsd: true },
   flightData: { height: true, speed: true, distance: true, throttle: false, mode: true, battery: true, current: false, rpm: false },
   layouts: {},
 });

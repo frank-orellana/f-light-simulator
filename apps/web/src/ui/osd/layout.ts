@@ -17,6 +17,7 @@ const BASE: Layout = {
     radioScreen: { x: 0.5, y: 1 }, // between the sticks
     race: { x: 0, y: 1 }, // above the left stick (RACE_LIFT)
     controls: { x: 1, y: 0.3 }, // across from the flight data
+    droneOsd: { x: 0.5, y: 0.5 }, // over the middle of the view, as in goggles
   },
   portrait: {
     flightData: { x: 0, y: 0.14 },
@@ -25,12 +26,13 @@ const BASE: Layout = {
     radioScreen: { x: 0.5, y: 1 }, // above the sticks: there is no room between them
     race: { x: 0, y: 1 }, // above the left stick: the area already ends above them
     controls: { x: 1, y: 0.3 },
+    droneOsd: { x: 0.5, y: 0.45 },
   },
 };
 
 /**
  * The default layout of each kind of aircraft: where an aircraft's elements start before the
- * player moves them. The same for now; a drone's Betaflight-style OSD will differ.
+ * player moves them. The same for now: each kind shows only its own elements (OSD_ITEM_CATEGORIES).
  */
 export const DEFAULT_LAYOUTS: Record<AircraftCategory, Layout> = { airplane: BASE, helicopter: BASE, drone: BASE };
 

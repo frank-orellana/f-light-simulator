@@ -13,6 +13,7 @@ import OsdRace from './OsdRace.vue';
 import type { RaceSnapshot } from '@f-light/core/race/runner';
 import OsdAttitude from './OsdAttitude.vue';
 import OsdControls from './OsdControls.vue';
+import OsdDrone from './OsdDrone.vue';
 import OsdFlightData from './OsdFlightData.vue';
 import OsdHomeArrow from './OsdHomeArrow.vue';
 import OsdPerformance from './OsdPerformance.vue';
@@ -52,7 +53,7 @@ const emit = defineEmits<{
 
 const ELEMENTS: Record<PlacedOsdItem, Component> = {
   flightData: OsdFlightData, attitude: OsdAttitude, performance: OsdPerformance, radioScreen: OsdRadioScreen, race: OsdRace,
-  controls: OsdControls,
+  controls: OsdControls, droneOsd: OsdDrone,
 };
 const spec = computed(() => findAircraft(props.aircraft));
 const category = computed(() => spec.value?.category ?? 'airplane');
@@ -65,7 +66,8 @@ const SAMPLE_RACE: RaceSnapshot = {
   lastLap: 30.2, bestLap: 30.2, delta: null, penalties: 0, position: 1, pilots: 1,
 };
 const extra = (item: PlacedOsdItem) => (item === 'race' ? { snapshot: props.race ?? SAMPLE_RACE, pb: props.racePb }
-  : item === 'controls' ? { yoke: !!spec.value?.flight?.look.cockpit.cabin } : {});
+  : item === 'controls' ? { yoke: !!spec.value?.flight?.look.cockpit.cabin }
+  : item === 'droneOsd' ? { scale: scaleOf(item) } : {});
 /** Elements that belong to some views only; shown in every view while editing, to place them. */
 // In the ground view the pilot stands at the start: no arrow needed.
 const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'onboard', 'chase'] };
@@ -168,7 +170,8 @@ function drop() {
     <div v-if="status.crashed && !editing && !hideCrash" class="crash" role="alert">
       {{ raceCrash ? t.crashedRace[raceCrash](status.resetIn) : t.crashed(status.resetIn) }}
     </div>
-    <div v-else-if="status.turtle && !editing" class="crash turtle" role="status">{{ t.turtleMode }}</div>
+    <!-- The drone OSD shows turtle mode as Betaflight does (CRASH FLIP). -->
+    <div v-else-if="status.turtle && !editing && !shown('droneOsd')" class="crash turtle" role="status">{{ t.turtleMode }}</div>
     <div v-else-if="status.returnIn && !editing" class="crash outside" role="alert">{{ t.returnToField(status.returnIn) }}</div>
     <div v-if="status.stall && !editing" class="stall" role="alert">{{ t.stall }}</div>
     <div v-else-if="status.rotorWarning && !editing" class="stall" role="alert">{{ t.rotorWarnings[status.rotorWarning] }}</div>
@@ -227,8 +230,8 @@ function drop() {
   .osd { bottom: max(8px, env(safe-area-inset-bottom), calc(var(--sticks-space, 0px) + 8px)); }
 }
 .osd.editing { z-index: 6; }
-/* The radio screen draws its own frame. */
-.item.radioScreen { padding: 0; background: none; }
+/* The radio screen draws its own frame; the drone OSD is drawn over the view, as in goggles. */
+.item.radioScreen, .item.droneOsd { padding: 0; background: none; }
 /* max-content: near the right edge an absolutely placed box would otherwise wrap its text. */
 .item { position: absolute; width: max-content; padding: 6px 8px; border-radius: 8px; background: var(--osd-bg); }
 .editing .item {
