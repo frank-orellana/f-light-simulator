@@ -59,9 +59,9 @@ Second round of testing, later the same day (a RadioMaster Pocket and a T.Flight
 Third round of testing, on main after the 2026-12-13 fixes. The rest of these notes are done
 (DONE.md).
 - [ ] Drones need their own horizon, unlike the airplane's attitude indicator: the Betaflight
-      OSD below. The layout editor should allow for it already, with a layout per aircraft
-      category ("OSD per aircraft category" under Decide early; "OSD for drones" under Screen
-      and settings).
+      OSD below. The layout editor already allows for it: each aircraft has its own layout, and
+      elements can belong to some kinds of aircraft only ("OSD per aircraft" under Decide early;
+      "OSD for drones" under Screen and settings).
 - [ ] Poles above the ground (floating) should count a pass above and below them, like a bar
       past its ends. Inclined poles may come later, so one component that turns sideways to be
       a pole, a bar or an inclined pole, with the same rules for each (Race mode, below).
@@ -71,8 +71,12 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
 - **Renderer with any number of views.** Multiple monitors, VR and split-screen goggles all
   need several cameras or viewports. Started: camera rigs are separate (`render/cameras.ts`)
   and the radio screen is a second view.
-- **OSD per aircraft category.** Elements and layouts may differ for airplanes and drones
-  (a drone's Betaflight-style horizon, the user's notes of 2026-12-14); the layout editor too.
+- **OSD per aircraft** (the user's decision of 2026-12-14). Started: each aircraft keeps its
+  own layout and sizes (core `OsdSettings.layouts`, by aircraft id), starts from its category's
+  default (`osd/layout.ts` `DEFAULT_LAYOUTS`), and elements can belong to some categories only
+  (`OSD_ITEM_CATEGORIES`). Next: the drone's Betaflight-style OSD as a drone-only element with
+  its own default layout; whether shown elements and flight data fields are per aircraft too
+  (now for every aircraft).
 - **Accounts with linked logins.** One account, many logins (Google, Steam, Google Play…),
   so linking is built in, not bolted on.
 - **Maps as data.** Terrain, spawn points, gates and mission triggers in a format that
@@ -133,8 +137,8 @@ Known issues, to deal with later:
 
 ## Flight and controls
 - [ ] Component flight model: docs/FLIGHT_MODEL.md, steps 5–6 (1–4 done).
-- [ ] OSD: rpm, battery volts, current and charge (`AircraftState.power`). Then battery
-      capacity per aircraft and a flight-time setting (unlimited by default).
+- [ ] Battery capacity per aircraft and a flight-time setting (unlimited by default). The OSD
+      already shows volts, charge, current and rpm (flight data).
 - [ ] *(maybe)* JSBSim adapter as a `FlightModel`, only for full-size aircraft, as a separate
       WebAssembly module loaded on demand (LGPL-2.1: library source offered, replaceable
       module, no ban on reverse engineering in our terms; not on consoles).
@@ -291,7 +295,6 @@ The plan is TREES.md; steps in its order.
 - [ ] Fine-tune camera views per aircraft; check portrait and landscape.
 - [ ] Graphics presets: add shadows, view distance, vegetation rings (TREES.md) and texture
       quality as they arrive.
-- [ ] OSD for airplanes: throttle lever, pedals, yoke, stick or wheel.
 - [ ] OSD for drones: Betaflight-like, with horizon and crosshair (the user's notes of
       2026-12-13: like Betaflight's default OSD, following the screen's orientation).
 - [ ] Sound: a first version is in (core `sound.ts` levels, `web/src/audio/sound.ts` synthesises

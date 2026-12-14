@@ -105,6 +105,14 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       in the track builder keeps that slot alone.
 
 ## Screen and settings
+- [x] OSD layouts per aircraft (2026-12-14): each aircraft keeps its own layout and sizes; the
+      layout editor names the aircraft, can switch to another, and can copy the layout to every
+      aircraft of the same kind. A layout saved before this became every aircraft's own.
+- [x] OSD for airplanes (2026-12-14): an "Airplane controls" element with the throttle lever,
+      the rudder pedals, and the yoke (aircraft flown from a cabin) or the stick. Off by default;
+      airplanes only.
+- [x] Battery and motor in the flight data (2026-12-14): battery volts and charge (orange under
+      20 %), current and rpm, for aircraft whose model has them. Battery on by default.
 - [x] Layout editor (2026-12-14): Exit leaves without saving and asks first when something
       changed (Esc too); tap an element to set its size in the editor's box. The Size card left
       Settings > OSD.
