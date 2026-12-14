@@ -39,7 +39,12 @@ function body(type: ControllerType): string {
 function mark(input: KnownInput, x: number, y: number, title: string, attrs: string): string {
   switch (input.kind) {
     case 'stick': return `<g ${attrs}>${title}<circle cx="${n(x)}" cy="${n(y)}" r="12"/><circle cx="${n(x)}" cy="${n(y)}" r="3" class="dot"/></g>`;
-    case 'switch': return `<rect ${attrs} x="${n(x - 3)}" y="${n(y - 6)}" width="6" height="12" rx="1.5">${title}</rect>`;
+    case 'switch': {
+      // A notch beside it for each position, so a 3-position switch reads apart from a 2-position one.
+      const k = input.positions ?? 2;
+      const notches = Array.from({ length: k }, (_, i) => `<line x1="${n(x + 4)}" y1="${n(y - 5 + (10 * i) / (k - 1))}" x2="${n(x + 6)}" y2="${n(y - 5 + (10 * i) / (k - 1))}"/>`).join('');
+      return `<g ${attrs}>${title}<rect x="${n(x - 3)}" y="${n(y - 6)}" width="6" height="12" rx="1.5"/>${notches}</g>`;
+    }
     case 'button': return `<circle ${attrs} cx="${n(x)}" cy="${n(y)}" r="4.5">${title}</circle>`;
     case 'hat': return `<path ${attrs} d="M${n(x - 2)} ${n(y - 7)}h4v5h5v4h-5v5h-4v-5h-5v-4h5z">${title}</path>`;
     case 'trigger': return `<rect ${attrs} x="${n(x - 8)}" y="${n(y - 3)}" width="16" height="6" rx="3">${title}</rect>`;
@@ -67,12 +72,15 @@ export function shortLabel(label: string): string {
   return button ? `B${button[1]}` : bare;
 }
 
+/** An input's label on the drawing: its own short name, else one made from its label. */
+export const drawnLabel = (i: KnownInput) => i.short?.trim() || shortLabel(i.label);
+
 const PRESS = /\bpress(ed)?\b|\bclick\b/i;
 const DPAD = /^d-?pad\s+(up|down|left|right)$/i;
 const ARROW = { up: 'M0 -4L3.5 2H-3.5Z', down: 'M0 4L3.5 -2H-3.5Z', left: 'M-4 0L2 -3.5V3.5Z', right: 'M4 0L-2 -3.5V3.5Z' } as const;
 /** How far a mark reaches from its centre, to keep labels off it. */
 const REACH: Record<KnownInput['kind'], [number, number]> = {
-  stick: [12, 12], switch: [3, 6], button: [4.5, 4.5], hat: [7, 7], trigger: [8, 3], slider: [2.5, 11], knob: [5.5, 5.5],
+  stick: [12, 12], switch: [6, 6], button: [4.5, 4.5], hat: [7, 7], trigger: [8, 3], slider: [2.5, 11], knob: [5.5, 5.5],
 };
 const CHAR = 3.1; // width of one character of a 5.5px label
 type Box = { x0: number; y0: number; x1: number; y1: number };
@@ -91,7 +99,7 @@ export function controllerSvg(type: ControllerType, inputs: KnownInput[], opts: 
     if (p.input.kind !== 'stick' || !p.placed) continue;
     const s = sticks.find((q) => q.x === p.x && q.y === p.y);
     if (s) s.ids.push(p.input.id);
-    else sticks.push({ x: p.x, y: p.y, ids: [p.input.id], label: shortLabel(p.input.label), side: p.input.stick });
+    else sticks.push({ x: p.x, y: p.y, ids: [p.input.id], label: drawnLabel(p.input), side: p.input.stick });
   }
   const pressOf = (p: (typeof all)[number]) => {
     if (p.input.kind !== 'button' || !PRESS.test(p.input.label)) return undefined;
@@ -138,7 +146,7 @@ export function controllerSvg(type: ControllerType, inputs: KnownInput[], opts: 
     if (way) marks.push(`<path ${attrs} transform="translate(${n(p.x)} ${n(p.y)})" d="${ARROW[way]}">${title}</path>`);
     else marks.push(mark(input, p.x, p.y, title, attrs));
     taken.push(box(p.x, p.y, REACH[input.kind]));
-    if (!way) labels.push({ text: shortLabel(input.label), x: p.x, y: p.y, reach: REACH[input.kind] });
+    if (!way) labels.push({ text: drawnLabel(input), x: p.x, y: p.y, reach: REACH[input.kind] });
   }
   if (pads.length) {
     const x = pads.reduce((a, p) => a + p.x, 0) / pads.length;
