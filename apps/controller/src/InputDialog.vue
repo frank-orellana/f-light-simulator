@@ -8,6 +8,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { FACT_STATUSES, INPUT_KINDS, type ChannelFact, type FactStatus, type KnownInput, type KnownLayout } from '@f-light/core/controllers/db';
 import { mapChannel, type AnyRecord, type RecordKind } from '@f-light/core/controllers/edit';
 import { ChannelWatch } from '@f-light/core/controllers/capture';
+import { drawnLabel } from '@f-light/core/controllers/drawing';
 import type { SystemInfo } from '@f-light/core/controllers/system';
 import { t } from '@web/i18n';
 import type { LivePad } from './livePads';
@@ -140,9 +141,9 @@ const letGoOf = (i: KnownInput): '' | 'back' | 'stays' => {
   const v = i.kind === 'stick' ? i.selfCentring : i.momentary;
   return v === undefined ? '' : v ? 'back' : 'stays';
 };
-const form = reactive({ label: '', kind: 'button' as KnownInput['kind'], positions: 2, where: '', x: '', y: '', status: 'guessed' as FactStatus, stick: '', axis: '', letGo: '' as '' | 'back' | 'stays' });
+const form = reactive({ label: '', short: '', kind: 'button' as KnownInput['kind'], positions: 2, where: '', x: '', y: '', status: 'guessed' as FactStatus, stick: '', axis: '', letGo: '' as '' | 'back' | 'stays' });
 watch(() => props.input, (i) => Object.assign(form, {
-  label: i.label, kind: i.kind, positions: i.positions ?? 2, where: i.where ?? '', x: i.at ? String(i.at.x) : '', y: i.at ? String(i.at.y) : '',
+  label: i.label, short: i.short ?? '', kind: i.kind, positions: i.positions ?? 2, where: i.where ?? '', x: i.at ? String(i.at.x) : '', y: i.at ? String(i.at.y) : '',
   status: i.status, stick: i.stick ?? '', axis: i.axis ?? '', letGo: letGoOf(i),
 }), { immediate: true });
 function saveInput() {
@@ -152,7 +153,7 @@ function saveInput() {
     ? { x: Math.min(200, Math.max(0, x)), y: Math.min(120, Math.max(0, y)) } : undefined;
   const v = form.letGo === '' ? undefined : form.letGo === 'back';
   emit('save', 'input', {
-    ...i, label: form.label.trim().slice(0, 200) || i.label, kind: form.kind,
+    ...i, label: form.label.trim().slice(0, 200) || i.label, short: form.short.trim().slice(0, 8) || undefined, kind: form.kind,
     positions: form.kind === 'switch' && form.positions >= 2 ? form.positions : undefined,
     where: form.where.trim() || undefined, at, status: HAND.includes(form.status) ? form.status : i.status,
     stick: form.kind === 'stick' ? (form.stick || undefined) as KnownInput['stick'] : undefined,
@@ -239,7 +240,8 @@ function saveInput() {
         <span class="small muted help" :title="tr.controlScope">{{ ux.everyLayout }}</span>
       </div>
       <div class="fields">
-        <label class="field">{{ tr.input }} <input v-model="form.label" maxlength="200"></label>
+        <label class="field" :title="ux.colInputNameTip">{{ ux.colInputName }} <input v-model="form.label" maxlength="200"></label>
+        <label class="field" :title="tr.tips.shortName">{{ ux.shortName }} <input v-model="form.short" maxlength="8" :placeholder="drawnLabel({ ...input, label: form.label || input.label, short: undefined })" style="width: 90px"></label>
         <label class="field" :title="tr.kindTips[form.kind]">{{ tr.kind }}
           <select v-model="form.kind"><option v-for="k in INPUT_KINDS" :key="k" :value="k" :title="tr.kindTips[k]">{{ tr.kinds[k] }}</option></select></label>
         <label class="field" :title="tr.tips.letGo">{{ tr.whenLetGo }}

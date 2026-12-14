@@ -1389,6 +1389,7 @@ export const es: Messages = {
     saveControl: 'Guardar el control',
     // The manager's screens, buttons and help (docs/CONTROLLER_DB.md, "The manager").
     ux: {
+      shortName: 'Nombre corto en el dibujo',
       colInputName: 'Nombre de la entrada',
       colInputNameTip: 'El nombre impreso en el mando, como SA o Throttle. Haz clic en una fila para editarla o asignarla.',
       colInputStatus: 'Estado de la entrada',
@@ -1551,6 +1552,7 @@ export const es: Messages = {
       confirmMapping: 'Escucha el mando: mover esta entrada en su canal marca la asignación como probada para esta distribución.',
       importFile: 'Lee un archivo de mando guardado en los ajustes del juego y asigna sus acciones en la distribución mostrada, como supuestas.',
       exportFile: 'Guarda la distribución mostrada como un archivo de mando que el juego puede importar en sus ajustes.',
+      shortName: 'Hasta 8 caracteres junto a la entrada en el dibujo, como X para el botón 5. Si se deja vacío, se hace uno a partir de su nombre.',
     },
     noIssues: 'No hay problemas aquí.',
   },

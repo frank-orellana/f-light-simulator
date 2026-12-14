@@ -1403,6 +1403,7 @@ export const en = {
     saveControl: 'Save the control',
     // The manager's screens, buttons and help (docs/CONTROLLER_DB.md, "The manager").
     ux: {
+      shortName: 'Short name on the drawing',
       colInputName: 'Input name',
       colInputNameTip: 'The name printed on the controller, like SA or Throttle. Click a row to edit it or map it.',
       colInputStatus: 'Input status',
@@ -1565,6 +1566,7 @@ export const en = {
       confirmMapping: 'Listens to the controller: moving this input on its channel marks the mapping tested for this layout.',
       importFile: 'Reads a controller file saved in the game\'s settings and maps its actions into the layout shown, as guessed.',
       exportFile: 'Saves the layout shown as a controller file the game can import in its settings.',
+      shortName: 'Up to 8 characters drawn beside the input, like X for Button 5. Left empty, one is made from its name.',
     },
     noIssues: 'No issues here.',
   },
