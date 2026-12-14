@@ -7,7 +7,7 @@ import type { ConnectionKind, ControllerDb } from '@f-light/core/controllers/db'
 import type { AnyRecord, RecordKind } from '@f-light/core/controllers/edit';
 import { bestLayout } from '@f-light/core/controllers/match';
 import { describeSystem, systemFromUserAgent } from '@f-light/core/controllers/system';
-import { CONTROLLER_TYPES, type ControllerType } from '@f-light/core/profile';
+import type { ControllerType } from '@f-light/core/profile';
 import { t } from '@web/i18n';
 import { api, ApiError, type Seen } from './api';
 import { useLivePads, type LivePad } from './livePads';
@@ -15,19 +15,29 @@ import { appSource, layoutIdHere, matchHere, newConnection, newLayout, newModel,
 import ModelPage from './ModelPage.vue';
 import CapturePanel from './CapturePanel.vue';
 import IssuesPage from './IssuesPage.vue';
-import ConnectionPicker from './ConnectionPicker.vue';
+import NewControllerDialog from './NewControllerDialog.vue';
 import XrSeenCard from './XrSeenCard.vue';
+import { TYPE_ICON } from './ui';
 
 type Page = { page: 'list' } | { page: 'model'; id: string } | { page: 'capture'; layoutId: string; pad: number }
-  | { page: 'seen' } | { page: 'issues' };
+  | { page: 'seen' } | { page: 'issues' } | { page: 'vr' };
+type Tab = 'list' | 'seen' | 'issues' | 'vr';
 
 const tr = t.controllerDb;
+const ux = tr.ux;
 const sys = systemFromUserAgent(navigator.userAgent);
 const db = ref<ControllerDb | null>(null);
 const seen = ref<Seen[] | null>(null);
 const problem = ref('');
 const busy = ref(false);
-const notice = ref('');
+/** A short message in the corner that goes away by itself; a failure stays until closed. */
+const notice = ref<{ text: string; bad: boolean } | null>(null);
+let noticeTimer = 0;
+function tell(text: string, bad = false) {
+  notice.value = { text, bad };
+  clearTimeout(noticeTimer);
+  if (!bad) noticeTimer = window.setTimeout(() => { notice.value = null; }, 3500);
+}
 const page = ref<Page>({ page: 'list' });
 
 const nav = reactive({ paused: new Set<number>(), back });
@@ -67,19 +77,18 @@ async function load() {
 }
 async function run(task: () => Promise<unknown>, done?: string) {
   busy.value = true;
-  notice.value = '';
   try {
     await task();
     await load();
-    if (done) notice.value = done;
-  } catch (e) { notice.value = why(e); } finally { busy.value = false; }
+    if (done) tell(done);
+  } catch (e) { tell(why(e), true); } finally { busy.value = false; }
 }
 
 const save = (kind: RecordKind, record: AnyRecord) => run(() => api.put(kind, record), tr.saved);
 const saveMany = (list: [RecordKind, AnyRecord][]) => run(async () => { for (const [k, r] of list) await api.put(k, r); }, tr.saved);
 const remove = (kind: RecordKind, id: string) => run(() => api.remove(kind, id), tr.removed);
-const loadSeed = () => run(async () => { const r = await api.seed(); notice.value = tr.seedLoaded(r.written, r.kept); });
-const loadSeen = async () => { try { seen.value = await api.seen(); } catch (e) { notice.value = why(e); } };
+const loadSeed = () => run(async () => { const r = await api.seed(); tell(tr.seedLoaded(r.written, r.kept)); });
+const loadSeen = async () => { try { seen.value = await api.seen(); } catch (e) { tell(why(e), true); } };
 
 onMounted(load);
 
@@ -94,50 +103,73 @@ const countOf = (id: string) => {
 /** The best known layout for a connected controller, in this browser. */
 const matchOf = (p: LivePad) => (db.value ? bestLayout(db.value, p, sys) : null);
 
-// A new controller from a connected one: its name, type and how it is connected.
-const adding = ref<number | null>(null);
-const draft = reactive({ name: '', type: 'gamepad' as ControllerType });
-function startAdd(p: LivePad) {
-  adding.value = p.index;
-  draft.name = p.info.name ?? p.id.slice(0, 60);
-  draft.type = p.info.type ?? 'gamepad';
-}
-async function addFromPad(p: LivePad, kind: ConnectionKind, via: string | undefined) {
-  const src = appSource(`connected: ${p.id.slice(0, 120)}`);
-  const model = newModel(draft.name.trim() || p.key, draft.type, p.info.vendor ?? undefined, src);
-  const conn = newConnection(model.id, kind, via, ownerSource());
-  const layout = newLayout(conn.id, matchHere(p, sys), layoutIdHere(conn.id, sys), src);
-  await saveMany([['model', model], ['connection', conn], ['layout', layout]]);
-  adding.value = null;
-  go({ page: 'capture', layoutId: layout.id, pad: p.index });
+// Adding a controller: from a connected one, by hand, or from the telemetry, in a dialog.
+type Adding = { from: 'pad'; pad: LivePad } | { from: 'hand' } | { from: 'seen'; row: Seen };
+const adding = ref<Adding | null>(null);
+async function addDone(v: { name: string; type: ControllerType; kind: ConnectionKind; via?: string }) {
+  const a = adding.value;
+  if (!a) return;
+  if (a.from === 'pad') {
+    const p = a.pad;
+    const src = appSource(`connected: ${p.id.slice(0, 120)}`);
+    const model = newModel(v.name || p.key, v.type, p.info.vendor ?? undefined, src);
+    const conn = newConnection(model.id, v.kind, v.via, ownerSource());
+    const layout = newLayout(conn.id, matchHere(p, sys), layoutIdHere(conn.id, sys), src);
+    await saveMany([['model', model], ['connection', conn], ['layout', layout]]);
+    go({ page: 'model', id: model.id });
+  } else if (a.from === 'hand') {
+    const model = newModel(v.name, v.type, undefined, ownerSource());
+    await save('model', model);
+    go({ page: 'model', id: model.id });
+  } else {
+    const { model, connection, inputs, layout } = fromTelemetry(a.row, v.kind, v.via);
+    await saveMany([['model', model], ['connection', connection], ...inputs.map((i) => ['input', i] as [RecordKind, AnyRecord]), ['layout', layout]]);
+    await loadSeen();
+    go({ page: 'model', id: model.id });
+  }
 }
 /** A known model connected another way, or in another browser: a new layout for it here,
- *  then the capture screen (or, from an input's dialog, stay to map into it). */
+ *  then its page (or, from an input's dialog, stay to map into it). */
 async function newLayoutHere(p: LivePad, connectionId: string, stay = false) {
   const layout = newLayout(connectionId, matchHere(p, sys), layoutIdHere(connectionId, sys), appSource(`connected: ${p.id.slice(0, 120)}`));
   if (!db.value?.layouts.some((l) => l.id === layout.id)) await save('layout', layout);
-  if (!stay) go({ page: 'capture', layoutId: layout.id, pad: p.index });
+  if (!stay) go({ page: 'model', id: db.value?.connections.find((c) => c.id === connectionId)?.modelId ?? '' });
 }
 
-// A new controller by hand.
-const manual = reactive({ name: '', type: 'gamepad' as ControllerType });
-async function addManual() {
-  if (!manual.name.trim()) return;
-  const model = newModel(manual.name.trim(), manual.type, undefined, ownerSource());
-  await save('model', model);
-  manual.name = '';
-  go({ page: 'model', id: model.id });
-}
+// The library: search, and which models a connected controller belongs to.
+const query = ref('');
+const shownModels = computed(() => {
+  const q = query.value.trim().toLowerCase();
+  return modelsSorted.value.filter((m) => !q || `${m.name} ${m.maker ?? ''} ${t.controllerTypes[m.type]}`.toLowerCase().includes(q));
+});
+const liveModels = computed(() => new Set(pads.value.map((p) => matchOf(p)?.model.id).filter(Boolean)));
 
-// From telemetry: a controller players connected that has no entry yet.
-const fromSeen = ref<string | null>(null);
-async function addFromSeen(row: Seen, kind: ConnectionKind, via: string | undefined) {
-  const { model, connection, inputs, layout } = fromTelemetry(row, kind, via);
-  await saveMany([['model', model], ['connection', connection], ...inputs.map((i) => ['input', i] as [RecordKind, AnyRecord]), ['layout', layout]]);
-  fromSeen.value = null;
-  await loadSeen();
-  go({ page: 'model', id: model.id });
+// Which channels of a connected controller are away from where they started, for its card.
+const startOf = new Map<number, number[]>();
+const activity = (p: LivePad) => {
+  const v = values.value.get(p.index) ?? [];
+  if (!startOf.has(p.index) && v.length) startOf.set(p.index, [...v]);
+  const s = startOf.get(p.index) ?? v;
+  return v.slice(0, 24).map((x, i) => Math.abs(x - (s[i] ?? x)) > 0.25);
+};
+
+const tab = computed<Tab>(() => (page.value.page === 'model' || page.value.page === 'capture' ? 'list' : page.value.page));
+function openTab(to: Tab) {
+  if (to === 'seen') void loadSeen();
+  if (tab.value === to && page.value.page === to) return;
+  go({ page: to } as Page);
 }
+const crumbModel = computed(() => {
+  const p = page.value;
+  if (!db.value) return null;
+  if (p.page === 'model') return db.value.models.find((m) => m.id === p.id) ?? null;
+  if (p.page === 'capture') {
+    const l = db.value.layouts.find((x) => x.id === p.layoutId);
+    const c = l && db.value.connections.find((x) => x.id === l.connectionId);
+    return (c && db.value.models.find((m) => m.id === c.modelId)) ?? null;
+  }
+  return null;
+});
 
 const capturePad = computed(() => (page.value.page === 'capture' ? pads.value.find((p) => p.index === (page.value as { pad: number }).pad) : undefined));
 const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.layouts.find((l) => l.id === (page.value as { layoutId: string }).layoutId) : undefined));
@@ -145,115 +177,195 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
 
 <template>
   <main class="cdb">
-    <header>
-      <button v-if="page.page !== 'list'" type="button" :title="tr.tips.back" @click="back">← {{ tr.back }}</button>
-      <h1>{{ tr.title }}</h1>
-      <span class="muted">{{ tr.here(describeSystem(sys)) }}</span>
+    <header class="bar">
+      <div class="bar-in">
+        <button type="button" class="brand" :title="tr.tips.home" @click="openTab('list')"><span class="logo">🎛️</span>{{ tr.title }}</button>
+        <nav class="tabs" :aria-label="ux.sections">
+          <button type="button" :class="{ on: tab === 'list' }" :title="tr.tips.home" @click="openTab('list')">{{ ux.tabControllers }}<span v-if="db" class="count">{{ db.models.length }}</span></button>
+          <button type="button" :class="{ on: tab === 'seen' }" :title="tr.tips.seen" @click="openTab('seen')">{{ tr.seenTitle }}</button>
+          <button type="button" :class="{ on: tab === 'issues' }" :title="tr.tips.issues" @click="openTab('issues')">{{ ux.tabIssues }}<span v-if="db" class="count">{{ db.issues.length }}</span></button>
+          <button type="button" :class="{ on: tab === 'vr' }" :title="tr.tips.vrTab" @click="openTab('vr')">{{ ux.tabVr }}</button>
+        </nav>
+        <div class="sys">
+          <span :title="tr.tips.system">{{ tr.here(describeSystem(sys)) }}</span>
+          <button type="button" class="icon" :disabled="busy" :title="tr.tips.reload" :aria-label="tr.reload" @click="load">↻</button>
+        </div>
+      </div>
     </header>
-    <p v-if="problem" class="problem">{{ problem }}</p>
-    <p v-if="notice" class="notice" role="status">{{ notice }}</p>
 
-    <template v-if="db && page.page === 'list'">
-      <nav class="row">
-        <button type="button" :disabled="busy" :title="tr.tips.loadSeed" @click="loadSeed">{{ tr.loadSeed }}</button>
-        <button type="button" :title="tr.tips.seen" @click="go({ page: 'seen' }); loadSeen()">{{ tr.seenTitle }}</button>
-        <button type="button" :title="tr.tips.issues" @click="go({ page: 'issues' })">{{ tr.issuesTitle(db.issues.length) }}</button>
-        <button type="button" :disabled="busy" :title="tr.tips.reload" @click="load">{{ tr.reload }}</button>
+    <div class="page">
+      <nav v-if="page.page === 'model' || page.page === 'capture'" class="crumbs" :aria-label="ux.where">
+        <button type="button" :title="tr.tips.back" @click="back">← {{ tr.back }}</button>
+        <span class="sep">·</span>
+        <button type="button" @click="openTab('list')">{{ ux.tabControllers }}</button>
+        <template v-if="crumbModel">
+          <span class="sep">/</span>
+          <button v-if="page.page === 'capture'" type="button" @click="back">{{ crumbModel.name }}</button>
+          <span v-else>{{ crumbModel.name }}</span>
+        </template>
+        <template v-if="page.page === 'capture'"><span class="sep">/</span><span>{{ tr.capture }}</span></template>
       </nav>
-      <p class="muted">{{ tr.seedHelp }}</p>
 
-      <section>
-        <h2>{{ tr.connected }}</h2>
-        <p v-if="!pads.length" class="muted">{{ tr.noneConnected }}</p>
-        <div v-for="p in pads" :key="p.index" class="card">
-          <div><strong>{{ p.info.name ?? p.id }}</strong> <code>{{ p.key }}</code></div>
-          <div class="muted">{{ tr.counts(p.standard, p.axes, p.buttons) }}</div>
-          <template v-if="matchOf(p)">
-            <div>{{ tr.matches(matchOf(p)!.model.name, tr.quality[matchOf(p)!.quality], tr.status[matchOf(p)!.layout.status]) }}</div>
-            <div class="row">
-              <button type="button" :title="tr.tips.open" @click="go({ page: 'model', id: matchOf(p)!.model.id })">{{ tr.open }}</button>
-              <button type="button" :title="tr.tips.capture" @click="go({ page: 'capture', layoutId: matchOf(p)!.layout.id, pad: p.index })">{{ tr.capture }}</button>
-              <button v-if="matchOf(p)!.quality !== 'exact'" type="button" :title="tr.tips.layoutHere" @click="newLayoutHere(p, matchOf(p)!.layout.connectionId)">{{ tr.layoutHere }}</button>
-            </div>
-          </template>
-          <template v-else>
-            <div>{{ tr.unknown }}</div>
-            <button v-if="adding !== p.index" type="button" :title="tr.tips.addThis" @click="startAdd(p)">{{ tr.addThis }}</button>
-            <div v-else class="form">
-              <label>{{ tr.name }} <input v-model="draft.name" maxlength="200"></label>
-              <label>{{ tr.type }}
-                <select v-model="draft.type"><option v-for="ty in CONTROLLER_TYPES" :key="ty" :value="ty">{{ t.controllerTypes[ty] }}</option></select>
-              </label>
-              <ConnectionPicker :label="tr.addAndCapture" @pick="(k, v) => addFromPad(p, k, v)" @cancel="adding = null" />
-            </div>
-          </template>
+      <p v-if="problem" class="callout bad" role="alert">{{ problem }}</p>
+
+      <template v-if="db && page.page === 'list'">
+        <div class="page-head">
+          <div>
+            <h1>{{ ux.tabControllers }}</h1>
+            <p class="lede">{{ ux.homeLede }}</p>
+          </div>
+          <button type="button" :disabled="busy" :title="tr.tips.loadSeed" @click="loadSeed">⤓ {{ tr.loadSeed }}</button>
         </div>
-      </section>
 
-      <XrSeenCard :db="db" :busy="busy" @save-many="saveMany" />
+        <section class="section">
+          <div class="spread">
+            <h2>{{ tr.connected }} <span v-if="pads.length" class="pill live">{{ pads.length }}</span></h2>
+          </div>
+          <div v-if="!pads.length" class="empty">
+            <span class="big">🔌</span>
+            <strong>{{ ux.noPadsTitle }}</strong>
+            <span class="small">{{ ux.noPadsHelp }}</span>
+          </div>
+          <div v-else class="grid">
+            <div v-for="p in pads" :key="p.index" class="card pad-card">
+              <div class="row">
+                <span class="type-icon">{{ TYPE_ICON[matchOf(p)?.model.type ?? p.info.type ?? 'gamepad'] }}</span>
+                <div class="grow" style="min-width: 0">
+                  <div class="title">{{ matchOf(p)?.model.name ?? p.info.name ?? p.id }}</div>
+                  <div class="key" :title="p.id">{{ p.key }} · {{ tr.countsShort(p.axes, p.buttons) }}</div>
+                </div>
+              </div>
+              <div class="activity" :title="tr.tips.activity" aria-hidden="true"><i v-for="(on, i) in activity(p)" :key="i" :class="{ on }" /></div>
+              <template v-if="matchOf(p)">
+                <div class="row">
+                  <span :class="['pill', matchOf(p)!.quality]" :title="tr.tips.quality">{{ tr.quality[matchOf(p)!.quality] }}</span>
+                  <span :class="['pill', matchOf(p)!.layout.status]" :title="tr.tips.status">{{ tr.status[matchOf(p)!.layout.status] }}</span>
+                </div>
+                <p v-if="matchOf(p)!.quality !== 'exact'" class="small muted">{{ ux.closeHelp }}</p>
+                <div class="row foot">
+                  <template v-if="matchOf(p)!.quality === 'exact'">
+                    <button type="button" class="primary" :title="tr.tips.open" @click="go({ page: 'model', id: matchOf(p)!.model.id })">{{ ux.openMap }}</button>
+                    <button type="button" :title="tr.tips.capture" @click="go({ page: 'capture', layoutId: matchOf(p)!.layout.id, pad: p.index })">{{ tr.capture }}</button>
+                  </template>
+                  <template v-else>
+                    <button type="button" class="primary" :disabled="busy" :title="tr.tips.layoutHere" @click="newLayoutHere(p, matchOf(p)!.layout.connectionId)">{{ tr.layoutHere }}</button>
+                    <button type="button" :title="tr.tips.open" @click="go({ page: 'model', id: matchOf(p)!.model.id })">{{ tr.open }}</button>
+                  </template>
+                </div>
+              </template>
+              <template v-else>
+                <div class="row"><span class="pill unknown">{{ ux.notInDb }}</span></div>
+                <div class="row foot">
+                  <button type="button" class="primary" :title="tr.tips.addThis" @click="adding = { from: 'pad', pad: p }">{{ ux.addController }}</button>
+                </div>
+              </template>
+            </div>
+          </div>
+        </section>
 
-      <section>
-        <h2>{{ tr.known(db.models.length) }}</h2>
-        <p v-if="!db.models.length" class="muted">{{ tr.empty }}</p>
-        <table v-else>
-          <thead><tr><th>{{ tr.name }}</th><th>{{ tr.type }}</th><th>{{ tr.statusLabel }}</th><th>{{ tr.layoutsCol }}</th><th /></tr></thead>
-          <tbody>
-            <tr v-for="m in modelsSorted" :key="m.id">
-              <td>{{ m.name }} <span class="muted">{{ m.maker }}</span></td>
-              <td>{{ t.controllerTypes[m.type] }}</td>
-              <td><span :class="['status', m.status]" :title="tr.tips.status">{{ tr.status[m.status] }}</span></td>
-              <td>{{ tr.layoutCount(countOf(m.id).connections, countOf(m.id).layouts, countOf(m.id).shipped) }}</td>
-              <td><button type="button" :title="tr.tips.open" @click="go({ page: 'model', id: m.id })">{{ tr.open }}</button></td>
-            </tr>
-          </tbody>
-        </table>
-        <div class="form row">
-          <label>{{ tr.newByHand }} <input v-model="manual.name" maxlength="200" :placeholder="tr.name"></label>
-          <select v-model="manual.type" :aria-label="tr.type"><option v-for="ty in CONTROLLER_TYPES" :key="ty" :value="ty">{{ t.controllerTypes[ty] }}</option></select>
-          <button type="button" :disabled="!manual.name.trim() || busy" :title="tr.tips.addByHand" @click="addManual">{{ tr.add }}</button>
+        <section class="section">
+          <div class="spread">
+            <h2>{{ tr.known(db.models.length) }}</h2>
+            <input v-if="db.models.length" v-model="query" type="search" class="search" :placeholder="ux.search" :aria-label="ux.search">
+          </div>
+          <div v-if="!db.models.length" class="empty">
+            <span class="big">📚</span>
+            <span>{{ tr.empty }}</span>
+            <div class="row"><button type="button" class="primary" :disabled="busy" :title="tr.tips.loadSeed" @click="loadSeed">{{ tr.loadSeed }}</button></div>
+          </div>
+          <div v-else class="grid">
+            <button v-for="m in shownModels" :key="m.id" type="button" class="card" :title="tr.tips.open" @click="go({ page: 'model', id: m.id })">
+              <div class="row">
+                <span class="type-icon">{{ TYPE_ICON[m.type] }}</span>
+                <div class="grow" style="min-width: 0">
+                  <div class="title">{{ m.name }}</div>
+                  <div class="small muted">{{ [m.maker, t.controllerTypes[m.type]].filter(Boolean).join(' · ') }}</div>
+                </div>
+              </div>
+              <div class="row">
+                <span :class="['pill', m.status]">{{ tr.status[m.status] }}</span>
+                <span v-if="liveModels.has(m.id)" class="pill live">{{ ux.connectedPill }}</span>
+              </div>
+              <div class="small muted foot">{{ tr.layoutCount(countOf(m.id).connections, countOf(m.id).layouts, countOf(m.id).shipped) }}</div>
+            </button>
+            <button type="button" class="card new" :title="tr.tips.addByHand" @click="adding = { from: 'hand' }">
+              <span class="big">＋</span><span>{{ tr.newByHand }}</span>
+            </button>
+          </div>
+          <p class="small faint" style="margin-top: 10px">{{ tr.seedHelp }}</p>
+        </section>
+      </template>
+
+      <ModelPage
+        v-else-if="db && page.page === 'model'"
+        :db="db" :model-id="page.id" :pads="pads" :values="values" :sys="sys" :busy="busy"
+        @save="save" @save-many="saveMany" @remove="(k: RecordKind, id: string) => { remove(k, id); if (k === 'model') back(); }"
+        @capture="(layoutId: string, pad: number) => go({ page: 'capture', layoutId, pad })"
+        @pause="(on: boolean, pad: number) => (on ? nav.paused.add(pad) : nav.paused.delete(pad))"
+        @layout-here="(p: LivePad, connectionId: string) => newLayoutHere(p, connectionId, true)"
+        @image="(blob: Blob | null, id: string) => run(() => (blob ? api.putImage(id, blob) : api.removeImage(id)), tr.saved)"
+      />
+
+      <template v-else-if="db && page.page === 'capture'">
+        <CapturePanel
+          v-if="capturePad && captureLayout"
+          :db="db" :layout="captureLayout" :pad="capturePad" :values="values" :sys="sys" :busy="busy"
+          @pause="(on: boolean) => (on ? nav.paused.add(capturePad!.index) : nav.paused.delete(capturePad!.index))"
+          @save-many="saveMany" @done="back"
+        />
+        <div v-else class="empty"><span class="big">🔌</span><span>{{ tr.padGone }}</span><button type="button" @click="back">← {{ tr.back }}</button></div>
+      </template>
+
+      <template v-else-if="db && page.page === 'seen'">
+        <div class="page-head">
+          <div><h1>{{ tr.seenTitle }}</h1><p class="lede">{{ tr.seenHelp }}</p></div>
+          <button type="button" :title="tr.tips.reload" @click="loadSeen">↻ {{ tr.reload }}</button>
         </div>
-      </section>
-    </template>
+        <div v-if="seen && !seen.length" class="empty"><span class="big">📭</span><span>{{ tr.seenNone }}</span></div>
+        <div v-else class="grid">
+          <div v-for="row in seen ?? []" :key="row.key" class="card">
+            <div class="title"><code>{{ row.key }}</code></div>
+            <div class="small muted" style="overflow-wrap: anywhere">{{ row.ids.join(' · ') }}</div>
+            <div class="row"><span class="pill plain">{{ tr.installs(row.installs) }}</span><span class="pill plain">{{ tr.setups(row.saved.length) }}</span>
+              <span v-if="row.modelId" class="pill tested">{{ ux.inDb }}</span></div>
+            <details v-if="row.saved.length">
+              <summary>{{ ux.savedSetups }}</summary>
+              <ul class="channel-list">
+                <li v-for="(s, i) in row.saved.slice(0, 5)" :key="i" class="small">
+                  {{ s.browser ?? '?' }} · {{ tr.counts(!!s.standard, s.axes ?? 0, s.buttons ?? 0) }} · {{ tr.installs(s.installs) }}
+                </li>
+              </ul>
+            </details>
+            <div class="row foot">
+              <button v-if="row.modelId" type="button" :title="tr.tips.open" @click="go({ page: 'model', id: row.modelId })">{{ tr.open }}</button>
+              <button v-else type="button" class="primary" :title="tr.tips.addThis" @click="adding = { from: 'seen', row }">{{ ux.addController }}</button>
+            </div>
+          </div>
+        </div>
+      </template>
 
-    <ModelPage
-      v-else-if="db && page.page === 'model'"
-      :db="db" :model-id="page.id" :pads="pads" :values="values" :sys="sys" :busy="busy"
-      @save="save" @save-many="saveMany" @remove="(k: RecordKind, id: string) => { remove(k, id); if (k === 'model') back(); }"
-      @capture="(layoutId: string, pad: number) => go({ page: 'capture', layoutId, pad })"
-      @pause="(on: boolean, pad: number) => (on ? nav.paused.add(pad) : nav.paused.delete(pad))"
-      @layout-here="(p: LivePad, connectionId: string) => newLayoutHere(p, connectionId, true)"
-      @image="(blob: Blob | null, id: string) => run(() => (blob ? api.putImage(id, blob) : api.removeImage(id)), tr.saved)"
+      <IssuesPage v-else-if="db && page.page === 'issues'" :db="db" :sys="sys" :busy="busy" @save="save" @remove="remove" />
+
+      <XrSeenCard v-else-if="db && page.page === 'vr'" :db="db" :busy="busy" @save-many="saveMany" />
+
+      <p v-if="!db && !problem" class="muted">{{ ux.loading }}</p>
+    </div>
+
+    <NewControllerDialog
+      v-if="adding"
+      :title="adding.from === 'hand' ? tr.newByHand : adding.from === 'seen' ? ux.addFromSeenTitle : ux.addPadTitle"
+      :subtitle="adding.from === 'pad' ? adding.pad.id : adding.from === 'seen' ? adding.row.key : ux.byHandHelp"
+      :submit="adding.from === 'hand' ? tr.add : ux.addAndOpen" :busy="busy"
+      :name="adding.from === 'pad' ? adding.pad.info.name ?? adding.pad.id.slice(0, 60) : ''"
+      :type="adding.from === 'pad' ? adding.pad.info.type ?? 'gamepad' : 'gamepad'"
+      :ask-name="adding.from !== 'seen'" :ask-connection="adding.from !== 'hand'"
+      @done="addDone" @close="adding = null"
     />
 
-    <template v-else-if="db && page.page === 'capture'">
-      <CapturePanel
-        v-if="capturePad && captureLayout"
-        :db="db" :layout="captureLayout" :pad="capturePad" :values="values" :sys="sys" :busy="busy"
-        @pause="(on: boolean) => (on ? nav.paused.add(capturePad!.index) : nav.paused.delete(capturePad!.index))"
-        @save-many="saveMany" @done="back"
-      />
-      <p v-else class="problem">{{ tr.padGone }}</p>
-    </template>
-
-    <section v-else-if="db && page.page === 'seen'">
-      <h2>{{ tr.seenTitle }}</h2>
-      <p class="muted">{{ tr.seenHelp }}</p>
-      <p v-if="seen && !seen.length" class="muted">{{ tr.seenNone }}</p>
-      <div v-for="row in seen ?? []" :key="row.key" class="card">
-        <div><code>{{ row.key }}</code> {{ row.ids.join(' · ') }}</div>
-        <div class="muted">{{ tr.installs(row.installs) }} · {{ tr.setups(row.saved.length) }}</div>
-        <div v-for="(s, i) in row.saved.slice(0, 5)" :key="i" class="muted small">
-          {{ s.browser ?? '?' }} · {{ tr.counts(!!s.standard, s.axes ?? 0, s.buttons ?? 0) }} · {{ Object.keys(s.layout ?? {}).length }} · {{ tr.installs(s.installs) }}
-        </div>
-        <button v-if="row.modelId" type="button" :title="tr.tips.open" @click="go({ page: 'model', id: row.modelId })">{{ tr.open }}</button>
-        <template v-else>
-          <button v-if="fromSeen !== row.key" type="button" :title="tr.tips.addThis" @click="fromSeen = row.key">{{ tr.addThis }}</button>
-          <ConnectionPicker v-else :label="tr.add" @pick="(k, v) => addFromSeen(row, k, v)" @cancel="fromSeen = null" />
-        </template>
-      </div>
-    </section>
-
-    <IssuesPage v-else-if="db && page.page === 'issues'" :db="db" :sys="sys" :busy="busy" @save="save" @remove="remove" />
+    <div v-if="notice" :class="['toast', notice.bad ? 'bad' : 'ok']" role="status">
+      <span>{{ notice.text }}</span>
+      <button type="button" class="icon" :aria-label="tr.closeDialog" @click="notice = null">✕</button>
+    </div>
   </main>
 </template>
 
