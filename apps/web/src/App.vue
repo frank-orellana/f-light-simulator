@@ -40,7 +40,7 @@ import { localGameAccount } from './platform/gameAccount';
 import { useGamepad } from './input/gamepad';
 import { createKeyboard } from './input/keyboard';
 import { createInputs } from './input/sources';
-import { createXrRemotes } from './input/xrRemotes';
+import { createXrRemotes, xrRemotes } from './input/xrRemotes';
 import { canEnterVr, enterVr } from './render/xr';
 import { createTouchSticks } from './input/touch';
 import { deviceMemory, guessPreset, isHeadset, prefersTouch } from './platform/device';
@@ -183,7 +183,7 @@ async function startVr() {
   view.value = 'ground';
   await nextTick();
   try {
-    const vr = await enterVr(renderer.scene, () => { xrSource.detach(); inVr.value = false; });
+    const vr = await enterVr(renderer.scene, () => xrRemotes.value, () => { xrSource.detach(); inVr.value = false; });
     xrSource.attach(vr.session);
     inVr.value = true;
   } catch (e) {

@@ -6,22 +6,13 @@
 import { shallowRef } from 'vue';
 import { mappingFromLayout } from '@f-light/core/controllers/match';
 import { SEED_DB } from '@f-light/core/controllers/seed';
-import { CONTROL_NAMES, InputArbiter, readControls, readRaw, type ControlName, type Controls, type Mapping, type SourceReading, type StickMode, type SwitchSteps } from '@f-light/core/input';
+import { CONTROL_NAMES, InputArbiter, readControls, type ControlName, type Controls, type Mapping, type SourceReading, type StickMode, type SwitchSteps } from '@f-light/core/input';
 import { mappingInMode, type Profile } from '@f-light/core/profile';
 import { knownFor } from './knownControllers';
 import type { InputSource } from './sources';
+import { readXrRemotes, type XrRemote } from './xrRead';
 
-/** One hand remote as the session reports it. */
-export interface XrRemote {
-  key: string; // "xr:meta-quest-touch-plus:left"
-  hand: 'left' | 'right' | 'none';
-  profiles: string[];
-  values: number[];
-  axes: number;
-  buttons: number;
-}
-
-export const xrKey = (s: { profiles: readonly string[]; handedness: string }) => `xr:${s.profiles[0] ?? 'generic'}:${s.handedness}`;
+export { xrKey, type XrRemote } from './xrRead';
 
 /** The remotes seen in the last frame, for the VR channel board. */
 export const xrRemotes = shallowRef<XrRemote[]>([]);
@@ -61,15 +52,7 @@ export function createXrRemotes(profile: () => Profile, testDefaults: () => bool
     detach() { session = null; xrRemotes.value = []; arbiter.reset(); steps.clear(); },
     read(): Controls | null {
       if (!session) return null;
-      const remotes: XrRemote[] = [];
-      for (const s of session.inputSources) {
-        if (!s.gamepad) continue; // hands tracked without a remote have no gamepad
-        const values = readRaw(s.gamepad);
-        remotes.push({
-          key: xrKey(s), hand: s.handedness, profiles: [...s.profiles], values,
-          axes: s.gamepad.axes.length, buttons: s.gamepad.buttons.length,
-        });
-      }
+      const remotes = readXrRemotes(session);
       xrRemotes.value = remotes;
       const readings: SourceReading[] = [];
       for (const r of remotes) {

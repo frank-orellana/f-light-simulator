@@ -10,7 +10,7 @@ import type { AnyRecord, RecordKind } from '@f-light/core/controllers/edit';
 import { inputsOf } from '@f-light/core/controllers/match';
 import type { SystemInfo } from '@f-light/core/controllers/system';
 import { AUX_NAMES, CONTROL_NAMES, type InputName } from '@f-light/core/input';
-import { t } from '../../i18n';
+import { t } from '@web/i18n';
 import type { LivePad } from './livePads';
 import { ownerSource, testedHere } from './records';
 

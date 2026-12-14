@@ -2,7 +2,7 @@
 // How a controller is connected: only the owner knows (the browser cannot tell).
 import { ref } from 'vue';
 import { CONNECTION_KINDS, type ConnectionKind } from '@f-light/core/controllers/db';
-import { t } from '../../i18n';
+import { t } from '@web/i18n';
 
 defineProps<{ label: string }>();
 const emit = defineEmits<{ pick: [kind: ConnectionKind, via: string | undefined]; cancel: [] }>();

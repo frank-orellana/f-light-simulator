@@ -110,9 +110,9 @@ confirms names and actions, uploads images and is the only one who marks a fact 
 - [P] Load the seed into the local database from the dev screen; seeding never overwrites
       owner facts.
 
-### Part 4: controller manager (dev screen in apps/web)
-- [P] Dev-only screen behind a dev flag, lazy-loaded, works on desktop, Android and the flat
-      Quest browser.
+### Part 4: controller manager (its own app, apps/controller)
+- [P] A dev app of its own (apps/controller, like apps/builder), never shipped to players;
+      works on desktop, Android and the flat Quest browser.
 - [P] Controller list: every model with status, connections and layouts.
 - [P] Controller page: inputs (name, kind, default actions, status, source), connections,
       layouts with their match and channels, known issues; edit any of them.
@@ -146,9 +146,9 @@ confirms names and actions, uploads images and is the only one who marks a fact 
       into the same input path as gamepads.
 - [P] The small test: enter VR in Ground view, fly with the remotes, no UI.
 - [P] Record what the real remotes send and check it against the xr-standard mapping.
-- [P] Capture screen in the 3D scene for immersive VR, same data and flow. So far a board of
-      the remotes' raw channels with the expected names in VR; saving is on the manager page
-      afterwards (Seen in the last VR test). Naming and picking actions inside VR: still to do.
+- [P] Capture screen in the 3D scene for immersive VR, same data and flow. So far the
+      manager's VR check: a board of the remotes' raw channels with the expected names in VR;
+      saving is on the manager page afterwards. Naming and picking actions inside VR: still to do.
 
 ### Needs the owner's hardware
 - [ ] Capture and test each controller on each connection: Pocket over USB and Bluetooth,

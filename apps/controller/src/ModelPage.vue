@@ -11,7 +11,7 @@ import { inputsOf, issuesFor, scoreLayout } from '@f-light/core/controllers/matc
 import type { SystemInfo } from '@f-light/core/controllers/system';
 import { AUX_NAMES, CONTROL_NAMES, type InputName } from '@f-light/core/input';
 import { CONTROLLER_TYPES } from '@f-light/core/profile';
-import { t } from '../../i18n';
+import { t } from '@web/i18n';
 import { api, shrinkImage } from './api';
 import type { LivePad } from './livePads';
 import { newConnection, ownerSource } from './records';

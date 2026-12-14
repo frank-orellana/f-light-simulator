@@ -1,7 +1,7 @@
 // A board under the view in VR, showing each hand remote's raw channels with the name the
 // controller database expects there, lit while moved: the way to check what the real remotes
-// send against the xr-standard mapping. What moved is kept (xrRecord) for the controller
-// manager, which saves it as tested on the owner's word.
+// send against the xr-standard mapping. The game's VR test and the controller manager's VR
+// check (apps/controller) both show it; the manager also keeps what moved (onFrame).
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -11,12 +11,12 @@ import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { Scene } from '@babylonjs/core/scene';
 import { channelNames } from '@f-light/core/controllers/match';
 import { SEED_DB } from '@f-light/core/controllers/seed';
-import { xrRemotes, type XrRemote } from '../input/xrRemotes';
-import { recordXr } from '../input/xrRecord';
+import type { XrRemote } from '../input/xrRead';
 
 const W = 1024, H = 512;
 
-export function createXrBoard(scene: Scene, camera: Camera) {
+/** remotes: the remotes now, each frame; onFrame sees them too (the manager records them). */
+export function createXrBoard(scene: Scene, camera: Camera, remotes: () => XrRemote[], onFrame?: (remotes: XrRemote[]) => void) {
   const plane = CreatePlane('xr-board', { width: 0.6, height: 0.3 }, scene);
   plane.parent = camera;
   plane.position = new Vector3(0, -0.35, 0.9);
@@ -63,12 +63,12 @@ export function createXrBoard(scene: Scene, camera: Camera) {
   }
 
   const observer = scene.onBeforeRenderObservable.add(() => {
-    const remotes = xrRemotes.value;
-    recordXr(remotes);
-    const now = performance.now();
-    if (now - last < 100) return; // ten updates a second is enough to read
-    last = now;
-    draw(remotes);
+    const now = remotes();
+    onFrame?.(now);
+    const at = performance.now();
+    if (at - last < 100) return; // ten updates a second is enough to read
+    last = at;
+    draw(now);
   });
   return {
     dispose() {

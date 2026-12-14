@@ -1,0 +1,26 @@
+import { fileURLToPath, URL } from 'node:url';
+import { defineConfig } from 'vite';
+import vue from '@vitejs/plugin-vue';
+
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+const web = fileURLToPath(new URL('../web', import.meta.url));
+
+// The controller manager (docs/CONTROLLER_DB.md): its own dev app, sharing the game's
+// strings and its WebXR board by path (@web), as the track builder does.
+export default defineConfig({
+  plugins: [vue()],
+  // The game's icons, as the game serves them.
+  publicDir: `${web}/public`,
+  resolve: { alias: { '@web': `${web}/src` } },
+  // As the game: Babylon served as it is (its shaders load by dynamic import).
+  optimizeDeps: { exclude: ['@babylonjs/core'] },
+  server: {
+    port: 5181,
+    fs: { allow: [repoRoot] },
+    // The controller database: /api/* -> the local Worker, as the game uses it in dev
+    // (apps/server/scripts/dev.ts; API_PORT names another).
+    proxy: {
+      '/api': { target: `http://127.0.0.1:${process.env.API_PORT ?? 8787}`, rewrite: (path) => path.replace(/^\/api/, '') },
+    },
+  },
+});

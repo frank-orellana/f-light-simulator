@@ -1,7 +1,7 @@
 // What the hand remotes sent in the last VR session, per remote and channel: where it rested,
 // how far it went and the levels it held. Kept in this browser for the controller manager,
 // which shows it next to the expected xr-standard names and saves what the owner confirms.
-import type { XrRemote } from './xrRemotes';
+import type { XrRemote } from '@web/input/xrRead';
 
 export interface XrChannelSeen { rest: number; min: number; max: number }
 export interface XrSeen {

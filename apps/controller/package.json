@@ -1,0 +1,22 @@
+{
+  "name": "controller",
+  "private": true,
+  "type": "module",
+  "description": "Controller manager for f-light simulator: browses, edits, captures and ships the controller database on the server (docs/CONTROLLER_DB.md). A dev tool, like the track builder.",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vue-tsc --noEmit && tsc --noEmit -p tsconfig.node.json"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^9.38.1",
+    "@f-light/core": "workspace:*",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "vue-tsc": "^3.4.1"
+  }
+}

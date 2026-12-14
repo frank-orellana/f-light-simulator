@@ -1,14 +1,14 @@
 <script setup lang="ts">
-// The controller manager (docs/CONTROLLER_DB.md): a dev-only page, opened with
-// ?dev=controllers. Lists the known controllers and the connected ones, and opens a model's
-// page, the capture flow, the controllers players connected and the known issues.
+// The controller manager (docs/CONTROLLER_DB.md), its own dev app (pnpm --filter controller
+// dev). Lists the known controllers and the connected ones, and opens a model's page, the
+// capture flow, the controllers players connected, the known issues and the VR check.
 import { computed, onMounted, reactive, ref } from 'vue';
 import type { ConnectionKind, ControllerDb } from '@f-light/core/controllers/db';
 import type { AnyRecord, RecordKind } from '@f-light/core/controllers/edit';
 import { bestLayout } from '@f-light/core/controllers/match';
 import { describeSystem, systemFromUserAgent } from '@f-light/core/controllers/system';
 import { CONTROLLER_TYPES, type ControllerType } from '@f-light/core/profile';
-import { t } from '../../i18n';
+import { t } from '@web/i18n';
 import { api, ApiError, type Seen } from './api';
 import { useLivePads, type LivePad } from './livePads';
 import { appSource, layoutIdHere, matchHere, newConnection, newLayout, newModel, ownerSource, fromTelemetry } from './records';

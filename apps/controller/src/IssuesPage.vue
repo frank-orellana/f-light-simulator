@@ -6,7 +6,7 @@ import { CONNECTION_KINDS, FACT_STATUSES, PLATFORMS, type ControllerDb, type Fac
 import { newId, type AnyRecord, type RecordKind } from '@f-light/core/controllers/edit';
 import { issuesFor } from '@f-light/core/controllers/match';
 import type { SystemInfo } from '@f-light/core/controllers/system';
-import { t } from '../../i18n';
+import { t } from '@web/i18n';
 import { ownerSource } from './records';
 
 const props = defineProps<{ db: ControllerDb; sys: SystemInfo; busy: boolean }>();
