@@ -460,6 +460,11 @@ The plan is TREES.md; steps in its order.
 ## Geodata
 
 ### Next
+- [ ] **Tree exclusion from buildings & streets (auto + manual):** coarse 10 m ESA WorldCover pixels
+      can place trees inside buildings or on roads. Automatically exclude streamed/built trees
+      overlapping building footprints (`FLWB` / `buildings.json`) and OSM road corridors (from the
+      `transportation` layer already present in cached OpenFreeMap `z14` `.pbf` tiles), and add
+      manual tree-exclusion polygon overrides per POI in `apps/geodata` for flagship airports.
 - [ ] **Airport details Phase 3:** 3D taxiway designation signs (`A`, `N1`) & hold-short bars from
       `FLWA` `ref` labels, ramp/gate spawn selection from `FLWA` `gates[]`, and cockpit radio/VOR
       integration using the published `airportMeta.frequencies` and `airportMeta.navaids`.
