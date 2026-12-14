@@ -1,5 +1,5 @@
 FAA NASR airport and runway data
-  Source: faa-nasr (2026-11-26)
+  Source: faa-nasr (26_Nov_2026)
   Licence: Public Domain (US federal government work, 17 U.S.C. § 105)
   Commercial redistribution: yes
   Terms: https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/2026-12-24
