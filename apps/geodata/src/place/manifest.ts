@@ -15,8 +15,9 @@ export const INDEX_SCHEMA = 1;
  *   1: initial place builder (FAA NASR + terrain + imagery rings + recipe features)
  *   2: natural OurAirports names, auto regional features, world terrain + imagery tile cascade
  *   3: shared z14 world tree tiles (FLWT v1) for continuous distant forests
+ *   4: FAA NASR runway markings, PAPI/VASI, lighting, windsock, and OurAirports frequencies/navaids
  */
-export const BUILDER_VERSION = 3;
+export const BUILDER_VERSION = 4;
 export const BUILDER_ID = `geodata build-place ${BUILDER_VERSION}`;
 
 /** Extracts the trailing integer version from a manifest's `builder` string (0 if unknown). */
@@ -89,6 +90,14 @@ export interface PlaceAirport {
   faaCycle: string;
   patternAltitude_m: number | null;
   src?: { patternAltitude_ft?: number | null };
+  magVar_deg?: number | null;
+  towerType?: string | null;
+  ctaf?: string | null;
+  windsock?: boolean | null;
+  segmentedCircle?: boolean | null;
+  beacon?: string | null;
+  frequencies?: { type: string; description?: string; mhz: number }[];
+  navaids?: { ident: string; name: string; type: string; mhz?: number; khz?: number; lat: number; lon: number }[];
   runways: PlaceRunway[];
 }
 
@@ -99,6 +108,8 @@ export interface PlaceRunway {
   width_m: number | null;
   /** FAA surface code: ASPH, CONC, TURF, … */
   surface: string | null;
+  /** Runway edge lighting code (HIGH, MED, LOW). */
+  edgeLights?: string | null;
   src: { length_ft: number | null; width_ft: number | null };
   ends: PlaceRunwayEnd[];
 }
@@ -111,6 +122,13 @@ export interface PlaceRunwayEnd {
   lon: number | null;
   elevation_m: number | null;
   displacedThreshold_m: number | null;
+  marking?: string | null;
+  vgsi?: string | null;
+  glideAngle_deg?: number | null;
+  approachLights?: string | null;
+  reil?: boolean | null;
+  ils?: string | null;
+  rightTraffic?: boolean | null;
   src: { elevation_ft: number | null; displacedThreshold_ft: number | null };
 }
 

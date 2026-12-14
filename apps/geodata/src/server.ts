@@ -12,7 +12,9 @@ import { ensureSourcesSeeded, lookupFaaAirport, openIndex } from './db.ts';
 import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { createJob, JOBS, jobSummary, listJobSummaries, loadJobs, rebuildIndex, runJob, writeConsumerDoc } from './jobs.ts';
 import type { CreateJobInput } from './jobs.ts';
-import { airportsInBounds, getOurAirportRunways, searchAirports } from './ourairports.ts';
+import {
+  airportsInBounds, getNearbyNavaids, getOurAirportFrequencies, getOurAirportRunways, searchAirports,
+} from './ourairports.ts';
 import { CACHE, DATA, INDEX_DB, PLACES_DIR, PUBLIC_DIR, ROOT, TILES_DIR, UA } from './paths.ts';
 import { BUILDER_VERSION, ftToM } from './place/manifest.ts';
 import { getOrBakeWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
@@ -640,6 +642,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         const rawRunways = a.faa?.runways?.length
           ? a.faa.runways
           : await getOurAirportRunways(a.ident, { lat: a.lat, lon: a.lon, elevation_ft: a.elevation_ft });
+        const [frequencies, navaids] = await Promise.all([
+          getOurAirportFrequencies(a.ident),
+          getNearbyNavaids(a.lat, a.lon, 55, 10),
+        ]);
         const code = (a.code || a.ident).toUpperCase();
         return {
           code,
@@ -650,16 +656,32 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
           lat: a.lat,
           lon: a.lon,
           elevation_m: ftToM(a.faa?.elevation_ft ?? a.elevation_ft) ?? 0,
+          ...(a.faa?.mag_var != null ? { magVar_deg: a.faa.mag_var } : {}),
+          ...(a.faa?.tower_type ? { towerType: a.faa.tower_type } : {}),
+          ...(a.faa?.ctaf ? { ctaf: a.faa.ctaf } : {}),
+          ...(a.faa?.windsock != null ? { windsock: a.faa.windsock === 1 } : {}),
+          ...(a.faa?.segmented_circle != null ? { segmentedCircle: a.faa.segmented_circle === 1 } : {}),
+          ...(a.faa?.beacon ? { beacon: a.faa.beacon } : {}),
+          ...(frequencies.length ? { frequencies } : {}),
+          ...(navaids.length ? { navaids } : {}),
           runways: rawRunways.map((r) => ({
             id: r.id,
             length_m: ftToM(r.length_ft),
             width_m: ftToM(r.width_ft),
             surface: r.surface,
+            ...(r.edge_lights ? { edgeLights: r.edge_lights } : {}),
             ends: r.ends.map((e) => ({
               id: e.id,
               lat: e.lat,
               lon: e.lon,
               displacedThreshold_m: ftToM(e.displaced_threshold_ft),
+              ...('marking' in e && e.marking ? { marking: e.marking } : {}),
+              ...('vgsi' in e && e.vgsi ? { vgsi: e.vgsi } : {}),
+              ...('glide_angle' in e && e.glide_angle != null ? { glideAngle_deg: e.glide_angle } : {}),
+              ...('approach_lights' in e && e.approach_lights ? { approachLights: e.approach_lights } : {}),
+              ...('reil' in e && e.reil === 1 ? { reil: true } : {}),
+              ...('ils_type' in e && e.ils_type ? { ils: e.ils_type } : {}),
+              ...(e.right_traffic === 1 ? { rightTraffic: true } : {}),
             })),
           })),
         };

@@ -1,7 +1,7 @@
 // Fills the index with every FAA landing facility from the current NASR cycle (every 28
 // days): airports, runways and runway ends. Downloads are cached in data/cache.
 //   pnpm airports
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
 import { parseCsv } from './csv.ts';
@@ -22,23 +22,62 @@ async function currentCycle(): Promise<string> {
   return current;
 }
 
-const num = (s: string) => (s === '' ? null : Number(s));
+const num = (s: string) => (s === '' || s == null ? null : Number.isFinite(Number(s)) ? Number(s) : null);
+const text = (s: string | undefined) => {
+  const v = (s ?? '').trim();
+  return v ? v : null;
+};
+const flagYN = (s: string | undefined): number | null => {
+  const v = (s ?? '').trim().toUpperCase();
+  if (!v) return null;
+  if (v.startsWith('Y')) return 1;
+  if (v === 'N' || v === 'NONE') return 0;
+  return null;
+};
+const magVarSigned = (deg: string | undefined, hemis: string | undefined): number | null => {
+  const n = num(deg ?? '');
+  if (n === null) return null;
+  const h = (hemis ?? '').trim().toUpperCase();
+  if (h === 'W') return -Math.abs(n);
+  if (h === 'E') return Math.abs(n);
+  return n;
+};
 /** A facility's key: its site number is shared, rarely, by an airport and a heliport. */
 const site = (r: Record<string, string>) => `${r.SITE_NO}${r.SITE_TYPE_CODE}`;
 
-const cycle = await currentCycle();
-const [y, m, d] = cycle.split('-');
-const name = `${d}_${MONTHS[Number(m) - 1]}_${y}_APT_CSV.zip`;
 mkdirSync(CACHE, { recursive: true });
-const zip = join(CACHE, name);
+let cycle = '';
+let zip = '';
+const cachedZips = readdirSync(CACHE)
+  .filter((f) => f.endsWith('_APT_CSV.zip'))
+  .sort((a, b) => statSync(join(CACHE, b)).mtimeMs - statSync(join(CACHE, a)).mtimeMs);
 
-if (!existsSync(zip)) {
-  console.log(`Downloading ${name}`);
-  const response = await fetch(`https://nfdc.faa.gov/webContent/28DaySub/extra/${name}`, {
-    headers: { 'User-Agent': UA },
-  });
-  if (!response.ok) throw new Error(`${response.status} for ${name}`);
-  writeFileSync(zip, Buffer.from(await response.arrayBuffer()));
+if (process.argv.includes('--cached') && cachedZips.length) {
+  zip = join(CACHE, cachedZips[0]);
+  cycle = cachedZips[0].replace('_APT_CSV.zip', '');
+} else {
+  try {
+    cycle = await currentCycle();
+    const [y, m, d] = cycle.split('-');
+    const name = `${d}_${MONTHS[Number(m) - 1]}_${y}_APT_CSV.zip`;
+    zip = join(CACHE, name);
+    if (!existsSync(zip)) {
+      console.log(`Downloading ${name}`);
+      const response = await fetch(`https://nfdc.faa.gov/webContent/28DaySub/extra/${name}`, {
+        headers: { 'User-Agent': UA },
+      });
+      if (!response.ok) throw new Error(`${response.status} for ${name}`);
+      writeFileSync(zip, Buffer.from(await response.arrayBuffer()));
+    }
+  } catch (err) {
+    if (cachedZips.length) {
+      zip = join(CACHE, cachedZips[0]);
+      cycle = cachedZips[0].replace('_APT_CSV.zip', '');
+      console.log(`Using cached NASR archive ${cachedZips[0]}`);
+    } else {
+      throw err;
+    }
+  }
 }
 
 const files = unzipSync(readFileSync(zip), { filter: (f) => f.name.endsWith('.csv') });
@@ -58,7 +97,8 @@ const TYPES: Record<string, string> = {
   U: 'ULTRALIGHT',
 };
 const addAirport = db.prepare(`INSERT INTO airports (site_no, id, icao, name, type, use, city, state, country,
-  lat, lon, elevation_ft, pattern_altitude_ft, status, cycle) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  lat, lon, elevation_ft, pattern_altitude_ft, status, cycle, mag_var, tower_type, ctaf, windsock,
+  segmented_circle, beacon) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
 const addArea = db.prepare('INSERT INTO airports_area (rowid, min_lon, max_lon, min_lat, max_lat) VALUES (?, ?, ?, ?, ?)');
 let count = 0;
 for (const r of csv('APT_BASE.csv')) {
@@ -80,16 +120,24 @@ for (const r of csv('APT_BASE.csv')) {
     num(r.TPA),
     r.ARPT_STATUS,
     cycle,
+    magVarSigned(r.MAG_VARN, r.MAG_HEMIS),
+    text(r.TWR_TYPE_CODE),
+    text(r.CTA),
+    flagYN(r.WIND_INDCR_FLAG),
+    flagYN(r.SEG_CIRCLE_MKR_FLAG),
+    text(r.BCN_LENS_COLOR),
   );
   addArea.run(lastInsertRowid, lon, lon, lat, lat);
   count++;
 }
-const addRunway = db.prepare('INSERT OR REPLACE INTO runways (site_no, id, length_ft, width_ft, surface) VALUES (?, ?, ?, ?, ?)');
+const addRunway = db.prepare(`INSERT OR REPLACE INTO runways (site_no, id, length_ft, width_ft, surface, edge_lights)
+  VALUES (?, ?, ?, ?, ?, ?)`);
 for (const r of csv('APT_RWY.csv')) {
-  addRunway.run(site(r), r.RWY_ID, num(r.RWY_LEN), num(r.RWY_WIDTH), r.SURFACE_TYPE_CODE);
+  addRunway.run(site(r), r.RWY_ID, num(r.RWY_LEN), num(r.RWY_WIDTH), text(r.SURFACE_TYPE_CODE), text(r.RWY_LGT_CODE));
 }
 const addEnd = db.prepare(`INSERT OR REPLACE INTO runway_ends (site_no, runway, id, true_heading, lat, lon, elevation_ft,
-  displaced_threshold_ft, right_traffic) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  displaced_threshold_ft, right_traffic, marking, vgsi, glide_angle, approach_lights, reil,
+  centerline_lights, tdz_lights, ils_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
 for (const r of csv('APT_RWY_END.csv')) {
   addEnd.run(
     site(r),
@@ -101,6 +149,14 @@ for (const r of csv('APT_RWY_END.csv')) {
     num(r.RWY_END_ELEV),
     num(r.DISPLACED_THR_LEN),
     r.RIGHT_HAND_TRAFFIC_PAT_FLAG === 'Y' ? 1 : 0,
+    text(r.RWY_MARKING_TYPE_CODE),
+    text(r.VGSI_CODE),
+    num(r.VISUAL_GLIDE_PATH_ANGLE),
+    text(r.APCH_LGT_SYSTEM_CODE),
+    flagYN(r.RWY_END_LGTS_FLAG),
+    flagYN(r.CNTRLN_LGTS_AVBL_FLAG),
+    flagYN(r.TDZ_LGT_AVBL_FLAG),
+    text(r.ILS_TYPE),
   );
 }
 db.exec('COMMIT');

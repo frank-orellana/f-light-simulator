@@ -77,7 +77,13 @@ CREATE TABLE IF NOT EXISTS airports (
   elevation_ft REAL,
   pattern_altitude_ft REAL,
   status TEXT,                  -- O operational, CI closed indefinitely, CP closed permanently
-  cycle TEXT NOT NULL           -- NASR effective date
+  cycle TEXT NOT NULL,          -- NASR effective date
+  mag_var REAL,                 -- signed degrees (east positive, west negative)
+  tower_type TEXT,              -- ATCT, NON-ATCT, ...
+  ctaf TEXT,
+  windsock INTEGER,             -- 1 yes, 0 no
+  segmented_circle INTEGER,     -- 1 yes, 0 no
+  beacon TEXT                   -- WG, WGG, ...
 );
 CREATE INDEX IF NOT EXISTS airports_id ON airports(id);
 CREATE INDEX IF NOT EXISTS airports_icao ON airports(icao);
@@ -88,6 +94,7 @@ CREATE TABLE IF NOT EXISTS runways (
   id TEXT NOT NULL,             -- '06/24'
   length_ft REAL, width_ft REAL,
   surface TEXT,                 -- ASPH, CONC, TURF ...
+  edge_lights TEXT,             -- HIGH, MED, LOW ...
   PRIMARY KEY (site_no, id)
 );
 CREATE TABLE IF NOT EXISTS runway_ends (
@@ -98,6 +105,14 @@ CREATE TABLE IF NOT EXISTS runway_ends (
   lat REAL, lon REAL, elevation_ft REAL,
   displaced_threshold_ft REAL,
   right_traffic INTEGER,
+  marking TEXT,                 -- PIR, NPI, BSC ...
+  vgsi TEXT,                    -- P4L, P2L, V4L ...
+  glide_angle REAL,             -- degrees, e.g. 3.0
+  approach_lights TEXT,         -- MALSR, ALSF2, ODALS ...
+  reil INTEGER,                 -- 1 yes, 0 no
+  centerline_lights INTEGER,    -- 1 yes, 0 no
+  tdz_lights INTEGER,           -- 1 yes, 0 no
+  ils_type TEXT,                -- ILS, LOC, ...
   PRIMARY KEY (site_no, runway, id)
 );
 
@@ -155,15 +170,41 @@ const EXTRA_SOURCE_COLUMNS: [string, string][] = [
   ['project_impact', 'TEXT'],
 ];
 
-function migrateSourcesTable(db: DatabaseSync) {
+function migrateColumns(db: DatabaseSync, table: string, cols: [string, string][]) {
   const existing = new Set(
-    (db.prepare('PRAGMA table_info(sources)').all() as { name: string }[]).map((c) => c.name),
+    (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name),
   );
-  for (const [col, def] of EXTRA_SOURCE_COLUMNS) {
+  for (const [col, def] of cols) {
     if (!existing.has(col)) {
-      db.exec(`ALTER TABLE sources ADD COLUMN ${col} ${def};`);
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def};`);
     }
   }
+}
+
+function migrateSourcesTable(db: DatabaseSync) {
+  migrateColumns(db, 'sources', EXTRA_SOURCE_COLUMNS);
+}
+
+function migrateAirportsTables(db: DatabaseSync) {
+  migrateColumns(db, 'airports', [
+    ['mag_var', 'REAL'],
+    ['tower_type', 'TEXT'],
+    ['ctaf', 'TEXT'],
+    ['windsock', 'INTEGER'],
+    ['segmented_circle', 'INTEGER'],
+    ['beacon', 'TEXT'],
+  ]);
+  migrateColumns(db, 'runways', [['edge_lights', 'TEXT']]);
+  migrateColumns(db, 'runway_ends', [
+    ['marking', 'TEXT'],
+    ['vgsi', 'TEXT'],
+    ['glide_angle', 'REAL'],
+    ['approach_lights', 'TEXT'],
+    ['reil', 'INTEGER'],
+    ['centerline_lights', 'INTEGER'],
+    ['tdz_lights', 'INTEGER'],
+    ['ils_type', 'TEXT'],
+  ]);
 }
 
 export function openIndex(): DatabaseSync {
@@ -172,6 +213,7 @@ export function openIndex(): DatabaseSync {
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA);
   migrateSourcesTable(db);
+  migrateAirportsTables(db);
   return db;
 }
 
@@ -289,6 +331,14 @@ export interface FaaRunwayEnd {
   elevation_ft: number | null;
   displaced_threshold_ft: number | null;
   right_traffic: number | null;
+  marking?: string | null;
+  vgsi?: string | null;
+  glide_angle?: number | null;
+  approach_lights?: string | null;
+  reil?: number | null;
+  centerline_lights?: number | null;
+  tdz_lights?: number | null;
+  ils_type?: string | null;
 }
 
 export interface FaaRunwayDetail {
@@ -296,6 +346,7 @@ export interface FaaRunwayDetail {
   length_ft: number | null;
   width_ft: number | null;
   surface: string | null;
+  edge_lights?: string | null;
   ends: FaaRunwayEnd[];
 }
 
@@ -312,24 +363,33 @@ export interface FaaAirportDetail {
   elevation_ft: number | null;
   pattern_altitude_ft: number | null;
   cycle: string;
+  mag_var?: number | null;
+  tower_type?: string | null;
+  ctaf?: string | null;
+  windsock?: number | null;
+  segmented_circle?: number | null;
+  beacon?: string | null;
   runways: FaaRunwayDetail[];
 }
 
 export function lookupFaaAirport(db: DatabaseSync, codes: string[]): FaaAirportDetail | null {
   const clean = [...new Set(codes.map((c) => c.trim().toUpperCase()).filter(Boolean))];
   if (!clean.length) return null;
-  const q = db.prepare(`SELECT site_no, id, icao, name, type, use, status, city, state, elevation_ft, pattern_altitude_ft, cycle
+  const q = db.prepare(`SELECT site_no, id, icao, name, type, use, status, city, state, elevation_ft,
+    pattern_altitude_ft, cycle, mag_var, tower_type, ctaf, windsock, segmented_circle, beacon
     FROM airports WHERE icao = ? OR id = ? ORDER BY (icao = ?) DESC LIMIT 1`);
   for (const code of clean) {
     const row = q.get(code, code, code) as unknown as Omit<FaaAirportDetail, 'runways'> | undefined;
     if (row) {
       const rwys = db
-        .prepare('SELECT id, length_ft, width_ft, surface FROM runways WHERE site_no = ? ORDER BY length_ft DESC')
+        .prepare('SELECT id, length_ft, width_ft, surface, edge_lights FROM runways WHERE site_no = ? ORDER BY length_ft DESC')
         .all(row.site_no) as unknown as Omit<FaaRunwayDetail, 'ends'>[];
       const endsByRwy = new Map<string, FaaRunwayEnd[]>();
       const allEnds = db
         .prepare(
-          'SELECT runway, id, true_heading, lat, lon, elevation_ft, displaced_threshold_ft, right_traffic FROM runway_ends WHERE site_no = ? ORDER BY id',
+          `SELECT runway, id, true_heading, lat, lon, elevation_ft, displaced_threshold_ft, right_traffic,
+            marking, vgsi, glide_angle, approach_lights, reil, centerline_lights, tdz_lights, ils_type
+          FROM runway_ends WHERE site_no = ? ORDER BY id`,
         )
         .all(row.site_no) as unknown as (FaaRunwayEnd & { runway: string })[];
       for (const e of allEnds) {

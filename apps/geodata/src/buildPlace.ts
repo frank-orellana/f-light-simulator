@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { openIndex } from './db.ts';
-import { findAirportByCode, getOurAirportRunways } from './ourairports.ts';
+import { findAirportByCode, getNearbyNavaids, getOurAirportFrequencies, getOurAirportRunways } from './ourairports.ts';
 import { PLACES_DIR } from './paths.ts';
 import { TERRAIN_SOURCE } from './place/elevation.ts';
 import { buildFeatures, FEATURE_FILES } from './place/features.ts';
@@ -64,8 +64,11 @@ const db = openIndex();
 interface AirportRow {
   site_no: string; id: string; icao: string | null; name: string; state: string | null; country: string | null; lat: number; lon: number;
   elevation_ft: number | null; pattern_altitude_ft: number | null; cycle: string;
+  mag_var: number | null; tower_type: string | null; ctaf: string | null;
+  windsock: number | null; segmented_circle: number | null; beacon: string | null;
 }
-const faaAirport = db.prepare(`SELECT site_no, id, icao, name, state, country, lat, lon, elevation_ft, pattern_altitude_ft, cycle
+const faaAirport = db.prepare(`SELECT site_no, id, icao, name, state, country, lat, lon, elevation_ft, pattern_altitude_ft, cycle,
+  mag_var, tower_type, ctaf, windsock, segmented_circle, beacon
   FROM airports WHERE icao = ? OR id = ? ORDER BY (icao = ?) DESC LIMIT 1`)
   .get(lookupCode, lookupCode.replace(/^K/, ''), lookupCode) as unknown as AirportRow | undefined;
 
@@ -87,22 +90,34 @@ const airport: AirportRow = faaAirport ?? {
   elevation_ft: ourAirport!.elevation_ft,
   pattern_altitude_ft: null,
   cycle: 'ourairports',
+  mag_var: null,
+  tower_type: null,
+  ctaf: null,
+  windsock: null,
+  segmented_circle: null,
+  beacon: null,
 };
 
 const runways: PlaceRunway[] = faaAirport
   ? (() => {
-    const runwayRows = db.prepare('SELECT id, length_ft, width_ft, surface FROM runways WHERE site_no = ? ORDER BY id')
-      .all(faaAirport.site_no) as unknown as { id: string; length_ft: number | null; width_ft: number | null; surface: string | null }[];
-    const endRows = db.prepare(`SELECT runway, id, true_heading, lat, lon, elevation_ft, displaced_threshold_ft
+    const runwayRows = db.prepare('SELECT id, length_ft, width_ft, surface, edge_lights FROM runways WHERE site_no = ? ORDER BY id')
+      .all(faaAirport.site_no) as unknown as {
+      id: string; length_ft: number | null; width_ft: number | null; surface: string | null; edge_lights: string | null;
+    }[];
+    const endRows = db.prepare(`SELECT runway, id, true_heading, lat, lon, elevation_ft, displaced_threshold_ft, right_traffic,
+      marking, vgsi, glide_angle, approach_lights, reil, ils_type
       FROM runway_ends WHERE site_no = ? ORDER BY runway, id`).all(faaAirport.site_no) as unknown as {
       runway: string; id: string; true_heading: number | null; lat: number | null; lon: number | null;
-      elevation_ft: number | null; displaced_threshold_ft: number | null;
+      elevation_ft: number | null; displaced_threshold_ft: number | null; right_traffic: number | null;
+      marking: string | null; vgsi: string | null; glide_angle: number | null;
+      approach_lights: string | null; reil: number | null; ils_type: string | null;
     }[];
     return runwayRows.map((r) => ({
       id: r.id,
       length_m: ftToM(r.length_ft),
       width_m: ftToM(r.width_ft),
       surface: r.surface,
+      ...(r.edge_lights ? { edgeLights: r.edge_lights } : {}),
       src: { length_ft: r.length_ft, width_ft: r.width_ft },
       ends: endRows.filter((e) => e.runway === r.id).map((e) => ({
         id: e.id,
@@ -111,6 +126,13 @@ const runways: PlaceRunway[] = faaAirport
         lon: e.lon,
         elevation_m: ftToM(e.elevation_ft),
         displacedThreshold_m: ftToM(e.displaced_threshold_ft),
+        ...(e.marking ? { marking: e.marking } : {}),
+        ...(e.vgsi ? { vgsi: e.vgsi } : {}),
+        ...(e.glide_angle != null ? { glideAngle_deg: e.glide_angle } : {}),
+        ...(e.approach_lights ? { approachLights: e.approach_lights } : {}),
+        ...(e.reil === 1 ? { reil: true } : {}),
+        ...(e.ils_type ? { ils: e.ils_type } : {}),
+        ...(e.right_traffic === 1 ? { rightTraffic: true } : {}),
         src: { elevation_ft: e.elevation_ft, displacedThreshold_ft: e.displaced_threshold_ft },
       })),
     }));
@@ -122,6 +144,7 @@ const runways: PlaceRunway[] = faaAirport
     length_m: ftToM(r.length_ft),
     width_m: ftToM(r.width_ft),
     surface: r.surface,
+    ...(r.edge_lights ? { edgeLights: r.edge_lights } : {}),
     src: { length_ft: r.length_ft, width_ft: r.width_ft },
     ends: r.ends.map((e) => ({
       id: e.id,
@@ -133,6 +156,9 @@ const runways: PlaceRunway[] = faaAirport
       src: { elevation_ft: e.elevation_ft, displacedThreshold_ft: e.displaced_threshold_ft },
     })),
   }));
+
+const frequencies = !network.offline && ourAirport ? await getOurAirportFrequencies(ourAirport.ident) : [];
+const navaids = !network.offline ? await getNearbyNavaids(airport.lat, airport.lon) : [];
 
 const origin: GeoPoint = knownRecipe?.origin
   ? { lat: knownRecipe.origin.lat, lon: knownRecipe.origin.lon, elevation: knownRecipe.origin.elevation_m }
@@ -441,6 +467,14 @@ const manifest: PlaceManifest = {
     faaCycle: airport.cycle,
     patternAltitude_m: ftToM(airport.pattern_altitude_ft),
     src: { patternAltitude_ft: airport.pattern_altitude_ft },
+    ...(airport.mag_var != null ? { magVar_deg: airport.mag_var } : {}),
+    ...(airport.tower_type ? { towerType: airport.tower_type } : {}),
+    ...(airport.ctaf ? { ctaf: airport.ctaf } : {}),
+    ...(airport.windsock != null ? { windsock: airport.windsock === 1 } : {}),
+    ...(airport.segmented_circle != null ? { segmentedCircle: airport.segmented_circle === 1 } : {}),
+    ...(airport.beacon ? { beacon: airport.beacon } : {}),
+    ...(frequencies.length ? { frequencies } : {}),
+    ...(navaids.length ? { navaids } : {}),
     runways,
   },
   spawn: {

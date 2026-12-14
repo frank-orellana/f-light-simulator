@@ -197,7 +197,24 @@ export interface OurAirportRunway {
   length_ft: number | null;
   width_ft: number | null;
   surface: string | null;
+  edge_lights?: string | null;
   ends: OurAirportRunwayEnd[];
+}
+
+export interface OurAirportFrequency {
+  type: string;
+  description?: string;
+  mhz: number;
+}
+
+export interface OurAirportNavaid {
+  ident: string;
+  name: string;
+  type: string;
+  mhz?: number;
+  khz?: number;
+  lat: number;
+  lon: number;
 }
 
 let RUNWAYS_BY_IDENT: Map<string, OurAirportRunway[]> | null = null;
@@ -266,6 +283,7 @@ export async function loadOurAirportRunways(): Promise<Map<string, OurAirportRun
       length_ft: numOrNull(r.length_ft),
       width_ft: numOrNull(r.width_ft),
       surface: (r.surface || '').trim() || null,
+      edge_lights: r.lighted === '1' ? 'MED' : null,
       ends,
     });
     map.set(ident, list);
@@ -310,6 +328,99 @@ export async function getOurAirportRunways(
       }
       return { ...rwy, ends };
     });
+  } catch {
+    return [];
+  }
+}
+
+let FREQS_BY_IDENT: Map<string, OurAirportFrequency[]> | null = null;
+let NAVAIDS: OurAirportNavaid[] | null = null;
+
+/** Downloads (once) and caches OurAirports airport-frequencies.csv (Public Domain). */
+export async function loadOurAirportFrequencies(): Promise<Map<string, OurAirportFrequency[]>> {
+  if (FREQS_BY_IDENT) return FREQS_BY_IDENT;
+  await fsp.mkdir(CACHE, { recursive: true });
+  const file = join(CACHE, 'airport-frequencies.csv');
+  if (!existsSync(file)) {
+    const r = await fetch('https://davidmegginson.github.io/ourairports-data/airport-frequencies.csv', {
+      headers: { 'User-Agent': UA },
+    });
+    if (!r.ok) throw new Error('airport-frequencies.csv download failed: HTTP ' + r.status);
+    await fsp.writeFile(file, Buffer.from(await r.arrayBuffer()));
+  }
+  const map = new Map<string, OurAirportFrequency[]>();
+  for (const r of parseCsv(await fsp.readFile(file, 'utf8'))) {
+    const ident = (r.airport_ident || '').trim().toUpperCase();
+    const mhz = numOrNull(r.frequency_mhz);
+    const type = (r.type || '').trim().toUpperCase();
+    if (!ident || mhz == null || !type) continue;
+    const list = map.get(ident) ?? [];
+    const desc = (r.description || '').trim();
+    list.push({ type, ...(desc ? { description: desc } : {}), mhz });
+    map.set(ident, list);
+  }
+  FREQS_BY_IDENT = map;
+  return map;
+}
+
+export async function getOurAirportFrequencies(ident: string): Promise<OurAirportFrequency[]> {
+  try {
+    const map = await loadOurAirportFrequencies();
+    return map.get(ident.trim().toUpperCase()) ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** Downloads (once) and caches OurAirports navaids.csv (Public Domain). */
+export async function loadOurAirportNavaids(): Promise<OurAirportNavaid[]> {
+  if (NAVAIDS) return NAVAIDS;
+  await fsp.mkdir(CACHE, { recursive: true });
+  const file = join(CACHE, 'navaids.csv');
+  if (!existsSync(file)) {
+    const r = await fetch('https://davidmegginson.github.io/ourairports-data/navaids.csv', {
+      headers: { 'User-Agent': UA },
+    });
+    if (!r.ok) throw new Error('navaids.csv download failed: HTTP ' + r.status);
+    await fsp.writeFile(file, Buffer.from(await r.arrayBuffer()));
+  }
+  const list: OurAirportNavaid[] = [];
+  for (const r of parseCsv(await fsp.readFile(file, 'utf8'))) {
+    const ident = (r.ident || '').trim().toUpperCase();
+    const name = (r.name || '').trim();
+    const type = (r.type || '').trim().toUpperCase();
+    const lat = numOrNull(r.latitude_deg);
+    const lon = numOrNull(r.longitude_deg);
+    const khz = numOrNull(r.frequency_khz);
+    if (!ident || !type || lat == null || lon == null) continue;
+    const isVhf = khz != null && khz >= 100000;
+    list.push({
+      ident,
+      name: name || ident,
+      type,
+      ...(isVhf ? { mhz: Math.round((khz / 1000) * 1000) / 1000 } : khz != null ? { khz } : {}),
+      lat,
+      lon,
+    });
+  }
+  NAVAIDS = list;
+  return list;
+}
+
+/** Returns nearby radio navaids (VOR, VORTAC, NDB, DME) within radiusKm of (lat, lon). */
+export async function getNearbyNavaids(lat: number, lon: number, radiusKm = 55, limit = 12): Promise<OurAirportNavaid[]> {
+  try {
+    const all = await loadOurAirportNavaids();
+    const dLat = radiusKm / 111.32;
+    const cosLat = Math.max(0.1, Math.cos((lat * Math.PI) / 180));
+    const dLon = radiusKm / (111.32 * cosLat);
+    const hits: { dist: number; n: OurAirportNavaid }[] = [];
+    for (const n of all) {
+      if (Math.abs(n.lat - lat) > dLat || Math.abs(n.lon - lon) > dLon) continue;
+      const dist = Math.hypot((n.lat - lat) * 111.32, (n.lon - lon) * 111.32 * cosLat);
+      if (dist <= radiusKm) hits.push({ dist, n });
+    }
+    return hits.sort((a, b) => a.dist - b.dist).slice(0, limit).map((h) => h.n);
   } catch {
     return [];
   }
