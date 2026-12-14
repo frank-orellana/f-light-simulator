@@ -237,15 +237,14 @@ export function normalizeOsd(saved: unknown): OsdSettings {
   const fields = obj(s.flightData);
   const itemOpacity = obj(s.itemOpacity);
   const layouts: Partial<Record<AircraftCategory, OsdLayout>> = {};
-  const saved_ = obj(s.layouts);
-  if ('landscape' in saved_ || 'portrait' in saved_ || 'itemScale' in s) {
+  const savedLayouts = obj(s.layouts);
+  if ('landscape' in savedLayouts || 'portrait' in savedLayouts || 'itemScale' in s) {
     // Saved before layouts were per kind of aircraft: { landscape, portrait } and one itemScale.
-    if (!isEmptyLayout(normalizeLayout(saved_, s.itemScale))) {
-      for (const c of AIRCRAFT_CATEGORIES) layouts[c] = normalizeLayout(saved_, s.itemScale);
-    }
+    const legacy = normalizeLayout(savedLayouts, s.itemScale);
+    if (!isEmptyLayout(legacy)) for (const c of AIRCRAFT_CATEGORIES) layouts[c] = structuredClone(legacy);
   } else {
     for (const c of AIRCRAFT_CATEGORIES) {
-      const l = obj(saved_[c]);
+      const l = obj(savedLayouts[c]);
       const layout = normalizeLayout(l.places, l.itemScale);
       if (!isEmptyLayout(layout)) layouts[c] = layout;
     }
