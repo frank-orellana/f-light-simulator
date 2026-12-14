@@ -285,14 +285,15 @@ export function buildRunwayOverlay(scene: Scene, s: Structure, index: number): M
   mat.diffuseTexture = tex;
   mat.useAlphaFromDiffuseTexture = s.surface === 'grass';
   mat.specularColor = Color3.Black();
-  // Both slope-scaled and constant depth bias keep the runway cleanly in front of the ground
-  // at grazing angles and long distances; stagger by index so intersecting runways never fight.
-  mat.zOffset = -2;
-  mat.zOffsetUnits = -8 - index * 2;
+  // Both slope-scaled and constant depth bias keep the runway cleanly above terrain, concrete
+  // aprons (-1/-4), taxiways (-2.5/-12), and taxiway centrelines (-3.5/-20); stagger by index
+  // so intersecting runways never fight.
+  mat.zOffset = -4.5;
+  mat.zOffsetUnits = -28 - index * 4;
   mat.freeze();
 
   const mesh = MeshBuilder.CreateGround(name, { width: s.width, height: s.length, subdivisions: 1 }, scene);
-  mesh.position.set(s.x, s.top + 0.015 + index * 0.004, s.z);
+  mesh.position.set(s.x, s.top + 0.045 + index * 0.008, s.z);
   mesh.rotation.y = s.heading ?? 0;
   mesh.material = mat;
   mesh.isPickable = false;

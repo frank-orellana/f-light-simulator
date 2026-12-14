@@ -122,6 +122,7 @@ const pick = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; retu
 // House walls and roofs, as New England has them: white, grey, beige, pale blue, yellow, red.
 const WALLS = [[0.92, 0.92, 0.9], [0.75, 0.76, 0.75], [0.85, 0.8, 0.68], [0.68, 0.76, 0.82], [0.9, 0.84, 0.6], [0.6, 0.3, 0.25]];
 const ROOFS = [[0.25, 0.25, 0.27], [0.36, 0.3, 0.26], [0.18, 0.18, 0.2], [0.42, 0.42, 0.42]];
+const FLAT_ROOF = [0.38, 0.37, 0.36];
 
 /**
  * The map's structures, one draw call per part: runways with centre-line dashes (or the
@@ -145,8 +146,8 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     hangarRoof: { material: paint('hangarRoof', 0.5, 0.52, 0.55), shape: 'slopes' },
     door: { material: paint('hangarDoor', 0.32, 0.36, 0.42), shape: 'box' },
     wall: { material: paint('buildingWall', 0.9, 0.86, 0.76), shape: 'wallBox' },
-    window: { material: paint('window', 0.15, 0.2, 0.28), shape: 'box' },
-    roof: { material: paint('roof', 0.4, 0.38, 0.36), shape: 'box' },
+    window: { material: paint('window', 0.15, 0.2, 0.28), shape: 'wallBox' },
+    roof: { material: paint('roof', 0.4, 0.38, 0.36), shape: 'flatRoof' },
     walls: { material: white, shape: 'wallBox', tinted: true },
     gables: { material: white, shape: 'ends', tinted: true },
     slopes: { material: roofWhite, shape: 'slopes', tinted: true },
@@ -203,7 +204,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     else if (s.kind === 'hangar') {
       body('hangar');
       if (s.ridge !== undefined) pitched('hangarRoof', 'hangarEnds', 0.3);
-      else add('roof', 0, s.top - 0.15, 0, s.width + 0.04, 0.3, s.length + 0.04);
+      else add('roof', 0, s.top, 0, s.width, 1, s.length);
       if (s.door !== undefined) {
         const doorHeight = (s.top - ground) * 0.75;
         add('door', s.door * (s.width / 2 + 0.03), ground + doorHeight / 2, 0, 0.06, doorHeight, s.length * 0.8);
@@ -212,10 +213,10 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       const wall = WALLS[Math.floor(pick(n) * WALLS.length)], roof = ROOFS[Math.floor(pick(n + 0.5) * ROOFS.length)];
       body('walls', wall);
       if (s.ridge !== undefined) pitched('slopes', 'gables', 0.4, roof, wall);
-      else add('flatRoofs', 0, s.top, 0, s.width, 1, s.length, roof);
+      else add('flatRoofs', 0, s.top, 0, s.width, 1, s.length, FLAT_ROOF);
     } else {
       body('wall');
-      add('roof', 0, s.top - 0.2, 0, s.width + 0.06, 0.4, s.length + 0.06);
+      add('roof', 0, s.top, 0, s.width, 1, s.length);
       // A band of windows on every side of each floor (3 m floors).
       for (let floor = 0; floor + 3 <= s.top - ground; floor += 3) {
         add('window', 0, ground + floor + 1.6, 0, s.width + 0.04, 1.2, s.length + 0.04);

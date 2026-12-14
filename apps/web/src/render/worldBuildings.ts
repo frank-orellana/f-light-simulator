@@ -47,6 +47,9 @@ const COMMERCIAL = [
 const ROOFS = [
   [0.25, 0.25, 0.27], [0.36, 0.3, 0.26], [0.18, 0.18, 0.2], [0.42, 0.42, 0.42],
 ];
+// Uniform membrane/gravel shade for flat roofs so overlapping same-height wings (e.g. airport
+// terminals and commercial blocks in OSM) share identical shading and never z-fight at distance.
+const FLAT_ROOF_COL = [0.35, 0.36, 0.38];
 
 /** Four vertical sides of a unit box (no top or bottom face, so roofs never z-fight walls). */
 function createWallSides(name: string, scene: Scene): Mesh {
@@ -270,7 +273,7 @@ export function createWorldBuildings(scene: Scene) {
           turn,
           new Vector3(lx, ground + b.eave, lz),
         ));
-        flatRoofCols.push(roofCol[0], roofCol[1], roofCol[2], 1);
+        flatRoofCols.push(FLAT_ROOF_COL[0], FLAT_ROOF_COL[1], FLAT_ROOF_COL[2], 1);
       }
     }
 
