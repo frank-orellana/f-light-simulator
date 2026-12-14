@@ -6,7 +6,9 @@ import { NEUTRAL, type StickMode } from '@f-light/core/input';
 import type { Quat, Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
-import { AIRCRAFT, CADET, createFlightModel, findAircraft, hasFlaps, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
+import {
+  AIRCRAFT, CADET, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftCategory, type AirplaneLook,
+} from '@f-light/core/aircraft';
 import { findMap } from '@f-light/core/maps';
 import { isShown } from '@f-light/core/release';
 import { CRASH_RESET, FlightSession } from '@f-light/core/session';
@@ -29,7 +31,7 @@ import { TrainingRunner, type ResolvedSpawn, type TrainingSnapshot } from '@f-li
 import { findTutorial } from '@f-light/core/tutorials';
 import { applySetup, withSetup, type AircraftSetup } from '@f-light/core/setup';
 import {
-  FOV_RANGE, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings,
+  FOV_RANGE, emptyOsdLayout, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings,
   type Orientation, type OsdPlacement, type OsdSettings, type PlacedOsdItem, type Season,
 } from '@f-light/core/settings';
 import { localProfileStore as store } from './platform/localProfileStore';
@@ -871,27 +873,48 @@ function changeOsd(osd: OsdSettings) {
   profile.value.osd = osd;
   save();
 }
+/**
+ * The aircraft the OSD is drawn for; its kind's layout is shown (each kind has its own). In
+ * flight, the one flown, else the last one chosen on the start screen; in the editor, a kind
+ * picked there stands in with its first flyable aircraft.
+ */
+const layoutPick = ref<AircraftCategory>();
+const osdAircraft = computed(() => {
+  const base = (flying.value && flown.value) || profile.value.flight.aircraft;
+  const pick = editingLayout.value && layoutPick.value;
+  if (!pick || findAircraft(base)?.category === pick) return base;
+  return AIRCRAFT.find((a) => a.category === pick && isFlyable(a))?.id ?? base;
+});
+const osdCategory = computed(() => findAircraft(osdAircraft.value)?.category ?? 'airplane');
+/** The shown kind's own layout, made when it has none yet. */
+function ownLayout() {
+  const layouts = profile.value.osd.layouts;
+  return (layouts[osdCategory.value] ??= emptyOsdLayout());
+}
 function moveOsdItem(orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement) {
-  profile.value.osd.layouts[orientation] = { ...profile.value.osd.layouts[orientation], [item]: placement };
+  const l = ownLayout();
+  l.places[orientation] = { ...l.places[orientation], [item]: placement };
   save();
 }
 /** An element's size; back at 100 % it leaves the list, so it follows any later default. */
 function scaleOsdItem(item: PlacedOsdItem, scale: number) {
-  const { [item]: _, ...rest } = profile.value.osd.itemScale;
-  profile.value.osd.itemScale = scale === 1 ? rest : { ...rest, [item]: scale };
+  const l = ownLayout();
+  const { [item]: _, ...rest } = l.itemScale;
+  l.itemScale = scale === 1 ? rest : { ...rest, [item]: scale };
   save();
 }
 function resetOsdLayout(orientation: Orientation) {
-  profile.value.osd.layouts[orientation] = {};
+  ownLayout().places[orientation] = {};
   save();
 }
-/** The layout and sizes as the editor opened, to leave without saving; and whether it asks. */
+/** The layouts as the editor opened, to leave without saving; and whether it asks. */
 let layoutBefore = '';
 const leavingLayout = ref(false);
-const layoutNow = () => JSON.stringify({ layouts: profile.value.osd.layouts, itemScale: profile.value.osd.itemScale });
+const layoutNow = () => JSON.stringify(profile.value.osd.layouts);
 function editLayout() {
   settingsOpen.value = false;
   layoutBefore = layoutNow();
+  layoutPick.value = undefined;
   leavingLayout.value = false;
   editingLayout.value = true;
 }
@@ -907,9 +930,7 @@ function exitLayout() {
   else finishLayout();
 }
 function discardLayout() {
-  const before = JSON.parse(layoutBefore) as Pick<OsdSettings, 'layouts' | 'itemScale'>;
-  profile.value.osd.layouts = before.layouts;
-  profile.value.osd.itemScale = before.itemScale;
+  profile.value.osd.layouts = JSON.parse(layoutBefore) as OsdSettings['layouts'];
   save();
   finishLayout();
 }
@@ -964,6 +985,10 @@ function padBack() {
   lastPadBack = down;
 }
 const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
+/** Throttle above which the fly timer runs, as Betaflight's (which counts above its idle). */
+const FLY_TIMER_THROTTLE = 0.05;
+let lastSimTime = 0;
+
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
   const input = inputs.read(Math.min(elapsed, 0.1));
@@ -1035,6 +1060,17 @@ function frame(elapsed: number) {
   status.crashed = s.crashed;
   status.turtle = !!s.turtle;
   status.stall = stallWarning(s, status.stall);
+  // The fly timer: sim seconds with the throttle up; a clock that went back is a new flight.
+  const simTime = session.sim.time;
+  if (simTime < lastSimTime) status.flyTime = 0;
+  else if (controls.throttle > FLY_TIMER_THROTTLE && !s.crashed) status.flyTime += simTime - lastSimTime;
+  lastSimTime = simTime;
+  const pw = s.power;
+  status.power = !!pw;
+  status.rpm = pw?.rpm ?? 0;
+  status.volts = pw?.volts ?? 0;
+  status.amps = pw?.amps ?? 0;
+  status.charge = pw?.charge ?? 0;
   const r = s.rotor;
   status.rotorRpm = r?.rpm ?? 0;
   status.rotorWarning = !r || s.crashed ? undefined
@@ -1296,10 +1332,11 @@ onErrorCaptured((_err, instance) => {
   />
 
   <Osd
-    v-if="(flying && !previewSlug) || editingLayout" :osd="profile.osd" :editing="editingLayout" :view="view"
+    v-if="(flying && !previewSlug) || editingLayout" :osd="profile.osd" :aircraft="osdAircraft" :editing="editingLayout" :view="view"
     :hide-crash="!!trainingSnapshot" :race-crash="raceCrash" :lesson="!!trainingSnapshot"
     :leaving="leavingLayout" :race="raceSnapshot && !raceDone ? raceSnapshot : undefined" :race-pb="racePb?.bestLap"
     @move="moveOsdItem" @scale="scaleOsdItem" @reset="resetOsdLayout" @done="finishLayout"
+    @category="layoutPick = $event"
     @exit="exitLayout" @discard="discardLayout" @keep="leavingLayout = false"
   >
     <!-- See the layout over every camera view. -->

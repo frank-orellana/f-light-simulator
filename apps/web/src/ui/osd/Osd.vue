@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch, type Component } from 'vue';
+import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue';
 import {
-  OSD_SCALE, PLACED_OSD_ITEMS, osdOpacity, osdScale, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings, type PlacedOsdItem,
+  OSD_SCALE, PLACED_OSD_ITEMS, osdItemFor, osdLayoutOf, osdOpacity, osdScale,
+  type Orientation, type OsdItem, type OsdPlacement, type OsdSettings, type PlacedOsdItem,
 } from '@f-light/core/settings';
+import { AIRCRAFT_CATEGORIES, findAircraft, type AircraftCategory } from '@f-light/core/aircraft';
 import { t } from '../../i18n';
 import { status } from '../live';
 import type { AssistLevel } from '@f-light/core/assist';
@@ -10,6 +12,8 @@ import { RACE_LIFT, placementAt, placementOf, placementStyle, useCanRotate, useO
 import OsdRace from './OsdRace.vue';
 import type { RaceSnapshot } from '@f-light/core/race/runner';
 import OsdAttitude from './OsdAttitude.vue';
+import OsdControls from './OsdControls.vue';
+import OsdDrone from './OsdDrone.vue';
 import OsdFlightData from './OsdFlightData.vue';
 import OsdHomeArrow from './OsdHomeArrow.vue';
 import OsdPerformance from './OsdPerformance.vue';
@@ -27,8 +31,9 @@ import type { CrashRule } from '@f-light/core/race/track';
  * scale: an element's size, set in the editor; exit: leave without saving (asked first when
  * something changed); keep: keep editing after all.
  */
+/** aircraft: the aircraft (its id) drawn for; its kind's layout is drawn and edited (each kind has its own). */
 const props = defineProps<{
-  osd: OsdSettings; editing: boolean; view: View; hideCrash?: boolean; raceCrash?: CrashRule; lesson?: boolean;
+  osd: OsdSettings; aircraft: string; editing: boolean; view: View; hideCrash?: boolean; raceCrash?: CrashRule; lesson?: boolean;
   leaving?: boolean;
   /** The race being flown (its info is shown only then), and the stored personal best lap. */
   race?: RaceSnapshot; racePb?: number;
@@ -36,6 +41,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   move: [orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement];
   scale: [item: PlacedOsdItem, scale: number];
+  /** In the editor: lay out another kind of aircraft. */
+  category: [category: AircraftCategory];
   reset: [orientation: Orientation];
   done: [];
   exit: [];
@@ -45,21 +52,26 @@ const emit = defineEmits<{
 
 const ELEMENTS: Record<PlacedOsdItem, Component> = {
   flightData: OsdFlightData, attitude: OsdAttitude, performance: OsdPerformance, radioScreen: OsdRadioScreen, race: OsdRace,
+  controls: OsdControls, droneOsd: OsdDrone,
 };
+const spec = computed(() => findAircraft(props.aircraft));
+const category = computed(() => spec.value?.category ?? 'airplane');
 /** The race info in the layout editor when no race is flown, to place it. */
 const SAMPLE_RACE: RaceSnapshot = {
   phase: 'racing', countdown: 0, holdControls: false, time: 42.3, lap: 2, laps: 3, gate: 4, gates: 9,
   nextGate: null, afterGate: null, nextStep: -1, afterStep: -1, missed: false, lapTime: 12.1, lapClock: 12.1,
   lastLap: 30.2, bestLap: 30.2, delta: null, penalties: 0, position: 1, pilots: 1,
 };
-const extra = (item: PlacedOsdItem) => (item === 'race' ? { snapshot: props.race ?? SAMPLE_RACE, pb: props.racePb } : {});
+const extra = (item: PlacedOsdItem) => (item === 'race' ? { snapshot: props.race ?? SAMPLE_RACE, pb: props.racePb }
+  : item === 'controls' ? { yoke: !!spec.value?.flight?.look.cockpit.cabin }
+  : item === 'droneOsd' ? { scale: scaleOf(item) } : {});
 /** Elements that belong to some views only; shown in every view while editing, to place them. */
 // In the ground view the pilot stands at the start: no arrow needed.
 const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'onboard', 'chase'] };
 const IN_LESSONS_HIDDEN: OsdItem[] = ['flightData', 'attitude'];
 // Dev builds always show the frame rate (and the measured speed under it).
 const on = (item: OsdItem) => props.osd.show[item] || (item === 'performance' && import.meta.env.DEV);
-const shown = (item: OsdItem) => on(item) && (props.editing
+const shown = (item: OsdItem) => on(item) && osdItemFor(item, category.value) && (props.editing
   || ((ONLY_IN[item]?.includes(props.view) ?? true) && !(props.lesson && IN_LESSONS_HIDDEN.includes(item))
     && (item !== 'race' || !!props.race)));
 
@@ -89,6 +101,7 @@ watch(() => props.editing, (on) => { if (!on) selected.value = undefined; });
 function setScale(e: Event) {
   if (selected.value) emit('scale', selected.value, Number((e.target as HTMLInputElement).value) / 100);
 }
+const scaleOf = (item: PlacedOsdItem) => osdScale(props.osd, category.value, item);
 
 const area = ref<HTMLElement>();
 const dragged = ref<{ target: Target; placement: OsdPlacement }>();
@@ -98,15 +111,15 @@ let grab: { el: HTMLElement; dx: number; dy: number; moved: boolean } | undefine
 
 /** CSS for an element: its placement, and the race info lifted above the sticks by default. */
 function itemStyle(item: PlacedOsdItem) {
-  const style = placementStyle(placement(item), osdScale(props.osd, item));
-  const lifted = item === 'race' && orientation.value === 'landscape' && !props.osd.layouts.landscape.race
+  const style = placementStyle(placement(item), scaleOf(item));
+  const lifted = item === 'race' && orientation.value === 'landscape' && !osdLayoutOf(props.osd, category.value).places.landscape.race
     && dragged.value?.target !== 'race';
   return { ...style, ...(lifted && RACE_LIFT), '--osd-bg': `rgba(0, 0, 0, ${osdOpacity(props.osd, item)})` };
 }
 
 function placement(target: Target) {
   if (dragged.value?.target === target) return dragged.value.placement;
-  return target === 'toolbar' ? toolbarAt.value : placementOf(props.osd, orientation.value, target);
+  return target === 'toolbar' ? toolbarAt.value : placementOf(props.osd, category.value, orientation.value, target);
 }
 
 function pick(target: Target, e: PointerEvent) {
@@ -154,7 +167,8 @@ function drop() {
     <div v-if="status.crashed && !editing && !hideCrash" class="crash" role="alert">
       {{ raceCrash ? t.crashedRace[raceCrash](status.resetIn) : t.crashed(status.resetIn) }}
     </div>
-    <div v-else-if="status.turtle && !editing" class="crash turtle" role="status">{{ t.turtleMode }}</div>
+    <!-- The drone OSD shows turtle mode as Betaflight does (CRASH FLIP). -->
+    <div v-else-if="status.turtle && !editing && !shown('droneOsd')" class="crash turtle" role="status">{{ t.turtleMode }}</div>
     <div v-else-if="status.returnIn && !editing" class="crash outside" role="alert">{{ t.returnToField(status.returnIn) }}</div>
     <div v-if="status.stall && !editing" class="stall" role="alert">{{ t.stall }}</div>
     <div v-else-if="status.rotorWarning && !editing" class="stall" role="alert">{{ t.rotorWarnings[status.rotorWarning] }}</div>
@@ -173,14 +187,20 @@ function drop() {
       </template>
       <template v-else>
         <p>{{ t.osd.layoutHint }}</p>
+        <label class="for">
+          <span>{{ t.osd.layoutFor }}</span>
+          <select :value="category" @change="emit('category', ($event.target as HTMLSelectElement).value as AircraftCategory)">
+            <option v-for="c in AIRCRAFT_CATEGORIES" :key="c" :value="c">{{ t.osd.layoutCategories[c] }}</option>
+          </select>
+        </label>
         <p v-if="canRotate" class="orientation">{{ t.osd.editingLayout[orientation] }}</p>
         <label v-if="selected" class="size">
           <span>{{ t.osd.sizeOf(t.osd.items[selected]) }}</span>
           <input
             type="range" :min="OSD_SCALE.min * 100" :max="OSD_SCALE.max * 100" step="10"
-            :value="Math.round(osdScale(osd, selected) * 100)" @input="setScale"
+            :value="Math.round(scaleOf(selected) * 100)" @input="setScale"
           >
-          <output>{{ t.graphics.percent(Math.round(osdScale(osd, selected) * 100)) }}</output>
+          <output>{{ t.graphics.percent(Math.round(scaleOf(selected) * 100)) }}</output>
         </label>
         <div>
           <slot name="actions" />
@@ -206,8 +226,8 @@ function drop() {
   .osd { bottom: max(8px, env(safe-area-inset-bottom), calc(var(--sticks-space, 0px) + 8px)); }
 }
 .osd.editing { z-index: 6; }
-/* The radio screen draws its own frame. */
-.item.radioScreen { padding: 0; background: none; }
+/* The radio screen draws its own frame; the drone OSD is drawn over the view, as in goggles. */
+.item.radioScreen, .item.droneOsd { padding: 0; background: none; }
 /* max-content: near the right edge an absolutely placed box would otherwise wrap its text. */
 .item { position: absolute; width: max-content; padding: 6px 8px; border-radius: 8px; background: var(--osd-bg); }
 .editing .item {
@@ -244,6 +264,8 @@ function drop() {
 }
 .toolbar p { margin: 0 0 8px; }
 .orientation { color: #9ab; font-size: 12px; }
+.for { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 8px; font-size: 12px; }
+.for select { font: inherit; color: inherit; min-height: 32px; border-radius: 8px; border: 1px solid #fff3; background: #141a22; padding: 0 8px; }
 .size { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 12px; }
 .size span { flex: none; }
 .size input { flex: 1; min-width: 0; }

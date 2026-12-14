@@ -1,5 +1,6 @@
 // What the on-screen instruments show, computed from the aircraft state. No rendering here.
 import { rotate, type Quat } from './math.ts';
+import type { AssistLevel } from './assist.ts';
 import type { Units } from './settings.ts';
 
 const DEG = 180 / Math.PI;
@@ -31,4 +32,24 @@ export function inUnits(units: Units) {
     distance: length,
     speed: (mps: number) => ({ value: mps * speed.factor, unit: speed.unit }),
   };
+}
+
+/**
+ * The drone OSD's artificial horizon, as Betaflight's: degrees, limited to its defaults
+ * (osd_ah_max_pit 20, osd_ah_max_rol 40), beyond which the line stops moving.
+ */
+export const HORIZON_MAX = { pitch: 20, roll: 40 } as const;
+export function droneHorizon(orientation: Quat) {
+  const { pitch, roll } = attitude(orientation);
+  const limit = (v: number, max: number) => Math.max(-max, Math.min(max, v));
+  return { pitch: limit(pitch, HORIZON_MAX.pitch), roll: limit(roll, HORIZON_MAX.roll) };
+}
+
+/** The flight mode as Betaflight's OSD names it, for each assist level (assist.ts). */
+export const BETAFLIGHT_MODES: Record<AssistLevel, string> = { easy: 'ANGL', trainer: 'ANGL', sport: 'HOR', acro: 'ACRO' };
+
+/** A timer as Betaflight shows it: minutes and seconds, "MM:SS" (minutes go past 99). */
+export function osdClock(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }

@@ -1,18 +1,23 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue';
-import type { Orientation, OsdPlacement, OsdSettings, PlacedOsdItem } from '@f-light/core/settings';
+import type { AircraftCategory } from '@f-light/core/aircraft';
+import { osdLayoutOf, type Orientation, type OsdPlacement, type OsdSettings, type PlacedOsdItem } from '@f-light/core/settings';
+
+type Layout = Record<Orientation, Record<PlacedOsdItem, OsdPlacement>>;
 
 /**
  * Built-in positions, used for every element the player has not moved. Landscape keeps the
  * corners and the top centre; portrait stacks along the top, and its area ends above the
  * on-screen sticks (see Osd.vue). The top-left corner belongs to the in-flight buttons.
  */
-export const DEFAULT_LAYOUTS: Record<Orientation, Record<PlacedOsdItem, OsdPlacement>> = {
+const BASE: Layout = {
   landscape: {
     flightData: { x: 0, y: 0.3 },
     attitude: { x: 0.5, y: 0 },
     performance: { x: 1, y: 0 },
     radioScreen: { x: 0.5, y: 1 }, // between the sticks
     race: { x: 0, y: 1 }, // above the left stick (RACE_LIFT)
+    controls: { x: 1, y: 0.3 }, // across from the flight data
+    droneOsd: { x: 0.5, y: 0.5 }, // over the middle of the view, as in goggles
   },
   portrait: {
     flightData: { x: 0, y: 0.14 },
@@ -20,11 +25,20 @@ export const DEFAULT_LAYOUTS: Record<Orientation, Record<PlacedOsdItem, OsdPlace
     attitude: { x: 0.5, y: 0.26 },
     radioScreen: { x: 0.5, y: 1 }, // above the sticks: there is no room between them
     race: { x: 0, y: 1 }, // above the left stick: the area already ends above them
+    controls: { x: 1, y: 0.3 },
+    droneOsd: { x: 0.5, y: 0.45 },
   },
 };
 
-export const placementOf = (osd: OsdSettings, orientation: Orientation, item: PlacedOsdItem) =>
-  osd.layouts[orientation][item] ?? DEFAULT_LAYOUTS[orientation][item];
+/**
+ * The default layout of each kind of aircraft: where its elements start before the player
+ * moves them. The same for now: each kind shows only its own elements (OSD_ITEM_CATEGORIES).
+ */
+export const DEFAULT_LAYOUTS: Record<AircraftCategory, Layout> = { airplane: BASE, helicopter: BASE, drone: BASE };
+
+/** Where an element sits for a kind of aircraft: where the player put it, else the default. */
+export const placementOf = (osd: OsdSettings, category: AircraftCategory, orientation: Orientation, item: PlacedOsdItem) =>
+  osdLayoutOf(osd, category).places[orientation][item] ?? DEFAULT_LAYOUTS[category][orientation][item];
 
 /**
  * The race info's default place in landscape is above the left on-screen stick: the area

@@ -49,18 +49,9 @@ Controller and crash notes from testing a RadioMaster Pocket on Windows 11, Edge
 - [ ] Known controllers: name their inputs as the radio labels them (SE rather than Button 1,
       for buttons and axes), from a list of known layouts (CONTROLLERS.md, Gaps 7).
 
-Second round of testing, later the same day (a RadioMaster Pocket and a T.Flight HOTAS).
-- [ ] Drone OSD like Betaflight's default one (with the turtle mode message); see "OSD for
-      drones" under Screen and settings. It should follow the screen's orientation. Decide
-      first: drawn in 3D, so WebXR can reuse it, or in HTML like the other OSD elements, with
-      a separate one for WebXR.
-
 ## From the user's notes (2026-12-14)
 Third round of testing, on main after the 2026-12-13 fixes. The rest of these notes are done
 (DONE.md).
-- [ ] Drones need their own horizon, unlike the airplane's attitude indicator: the Betaflight
-      OSD below. The layout editor should allow for it already, with a layout per aircraft
-      category ("OSD per aircraft category" under Decide early; "OSD for drones" under Screen and settings).
 - [ ] Poles above the ground (floating) should count a pass above and below them, like a bar
       past its ends. Inclined poles may come later, so one component that turns sideways to be
       a pole, a bar or an inclined pole, with the same rules for each (Race mode, below).
@@ -98,8 +89,9 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
 
 ### Decided (keep to these)
 - **OSD per aircraft category** (2026-12-13): airplanes, helicopters and drones each have their
-  own elements and layout, in the layout editor too (a drone's Betaflight-style horizon).
-  In progress.
+  own elements and layout (core `OsdSettings.layouts`, `OSD_ITEM_CATEGORIES`). The drone OSD is
+  drawn on a canvas so WebXR can reuse it. Open: are shown elements and flight data fields per
+  kind too (now the same for every aircraft)?
 - **Performance budget.** A 2019 budget phone stays playable. Follow ARCHITECTURE.md
   "Performance"; anything that trades looks for speed joins the graphics presets.
 - **Vegetation by distance, one forest for all.** Presets only move the detail rings and thin
@@ -141,8 +133,8 @@ Known issues, to deal with later:
 
 ## Flight and controls
 - [ ] Component flight model: docs/FLIGHT_MODEL.md, steps 5–6 (1–4 done).
-- [ ] OSD: rpm, battery volts, current and charge (`AircraftState.power`). Then battery
-      capacity per aircraft and a flight-time setting (unlimited by default).
+- [ ] Battery capacity per aircraft and a flight-time setting (unlimited by default). The OSD
+      already shows volts, charge, current and rpm (flight data).
 - [ ] *(maybe)* JSBSim adapter as a `FlightModel`, only for full-size aircraft, as a separate
       WebAssembly module loaded on demand (LGPL-2.1: library source offered, replaceable
       module, no ban on reverse engineering in our terms; not on consoles).
@@ -299,9 +291,10 @@ The plan is TREES.md; steps in its order.
 - [ ] Fine-tune camera views per aircraft; check portrait and landscape.
 - [ ] Graphics presets: add shadows, view distance, vegetation rings (TREES.md) and texture
       quality as they arrive.
-- [ ] OSD for airplanes: throttle lever, pedals, yoke, stick or wheel.
-- [ ] OSD for drones: Betaflight-like, with horizon and crosshair (the user's notes of
-      2026-12-13: like Betaflight's default OSD, following the screen's orientation).
+- [ ] Drone OSD: check it in flight, on a phone in both orientations and with the sizes in the
+      layout editor; compare with a real Betaflight OSD (sidebar marks, warning row, timer).
+      Later: RSSI and the craft name, as Betaflight's default shows them, once there is a link
+      quality to show; the same canvas in WebXR.
 - [ ] Sound: a first version is in (core `sound.ts` levels, `web/src/audio/sound.ts` synthesises
       them; volume in Settings > General): motor tone from its propeller or rotor, wind from
       airspeed, a crash thud, the stall beep. Next: listen and tune on real devices; a piston

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
 import {
-  defaultGraphics, defaultOsd, lowerPreset, normalizeGraphics, normalizeOsd, osdOpacity, osdScale, presetOf, withPreset, FOV_RANGE, OSD_SCALE, PRESETS,
+  defaultGraphics, defaultOsd, emptyOsdLayout, lowerPreset, normalizeGraphics, normalizeOsd, osdItemFor, osdLayoutOf, osdOpacity, osdScale, presetOf, withPreset, FOV_RANGE, OSD_SCALE, PRESETS,
 } from '../src/settings.ts';
 
 test('profiles saved before graphics and OSD settings get the defaults', () => {
@@ -21,10 +21,11 @@ test('valid settings are kept', () => {
     units: 'knots',
     opacity: 0.2,
     itemOpacity: { attitude: 0.6 },
-    itemScale: { radioScreen: 2 },
-    show: { flightData: false, attitude: true, performance: true, radioScreen: false, race: false, homeArrow: false },
-    flightData: { height: false, speed: true, distance: false, throttle: true, mode: false },
-    layouts: { landscape: { attitude: { x: 0.5, y: 0 } }, portrait: { performance: { x: 1, y: 0.2 } } },
+    show: { flightData: false, attitude: true, performance: true, radioScreen: false, race: false, homeArrow: false, controls: true, droneOsd: false },
+    flightData: { height: false, speed: true, distance: false, throttle: true, mode: false, battery: false, current: true, rpm: true },
+    layouts: {
+      drone: { places: { landscape: { attitude: { x: 0.5, y: 0 } }, portrait: { performance: { x: 1, y: 0.2 } } }, itemScale: { radioScreen: 2 } },
+    },
   };
   const p = migrateProfile({ ...defaultProfile(), graphics, osd });
   assert.deepEqual(p.graphics, graphics);
@@ -37,12 +38,16 @@ test('invalid or partial settings fall back field by field', () => {
 
   const o = normalizeOsd({
     units: 'furlongs', show: { attitude: true, radar: true },
-    layouts: { landscape: { performance: { x: 2, y: -1 }, sticks: { x: 0, y: 0 }, radar: { x: 0, y: 0 }, attitude: { x: 0.5 } }, portrait: null },
+    layouts: {
+      airplane: { places: { landscape: { performance: { x: 2, y: -1 }, sticks: { x: 0, y: 0 }, radar: { x: 0, y: 0 }, attitude: { x: 0.5 } }, portrait: null } },
+      drone: { places: { landscape: { radar: { x: 0, y: 0 } } } }, // nothing left: dropped
+      boat: { places: { landscape: { attitude: { x: 0, y: 0 } } } }, // not a kind of aircraft
+    },
   });
   assert.equal(o.units, 'metric');
   assert.equal(normalizeOsd({ opacity: 3 }).opacity, 1);
   assert.deepEqual(o.show, { ...defaultOsd().show, attitude: true });
-  assert.deepEqual(o.layouts, { landscape: { performance: { x: 1, y: 0 } }, portrait: {} });
+  assert.deepEqual(o.layouts, { airplane: { places: { landscape: { performance: { x: 1, y: 0 } }, portrait: {} }, itemScale: {} } });
   assert.deepEqual(normalizeOsd(null), defaultOsd());
 });
 
@@ -58,7 +63,7 @@ test('the on-screen sticks are shown unless turned off; they left the OSD', () =
   assert.equal(migrateProfile({ version: 2 }).touch, 'on');
   const osd = normalizeOsd({ show: { sticks: true }, layouts: { landscape: { sticks: { x: 0, y: 0 } } } });
   assert.equal('sticks' in osd.show, false);
-  assert.deepEqual(osd.layouts.landscape, {});
+  assert.deepEqual(osd.layouts, {});
 });
 
 test('graphics presets are read from the values, and only an automatic one is lowered', () => {
@@ -104,9 +109,32 @@ test('OSD opacity per element: its own, else the one for all; unknown and invali
 });
 
 test('OSD size per element: within its range, else its usual size; unknown and invalid dropped', () => {
-  const osd = normalizeOsd({ itemScale: { radioScreen: 2.5, attitude: 9, performance: 0.1, sticks: 2, flightData: 'x' } });
-  assert.deepEqual(osd.itemScale, { radioScreen: 2.5, attitude: OSD_SCALE.max, performance: OSD_SCALE.min });
-  assert.equal(osdScale(osd, 'radioScreen'), 2.5);
-  assert.equal(osdScale(osd, 'flightData'), 1);
-  assert.deepEqual(normalizeOsd({}).itemScale, {});
+  const osd = normalizeOsd({ layouts: { drone: { itemScale: { radioScreen: 2.5, attitude: 9, performance: 0.1, sticks: 2, flightData: 'x' } } } });
+  assert.deepEqual(osd.layouts.drone!.itemScale, { radioScreen: 2.5, attitude: OSD_SCALE.max, performance: OSD_SCALE.min });
+  assert.equal(osdScale(osd, 'drone', 'radioScreen'), 2.5);
+  assert.equal(osdScale(osd, 'drone', 'flightData'), 1);
+  assert.equal(osdScale(osd, 'airplane', 'radioScreen'), 1); // another kind: its own sizes
+  assert.deepEqual(normalizeOsd({}).layouts, {});
+});
+
+test('OSD layouts are per kind of aircraft; one saved before that becomes each kind\'s own', () => {
+  const old = { layouts: { landscape: { attitude: { x: 0.2, y: 0.1 } }, portrait: {} }, itemScale: { race: 1.5 } };
+  const osd = normalizeOsd(old);
+  const layout = { places: { landscape: { attitude: { x: 0.2, y: 0.1 } }, portrait: {} }, itemScale: { race: 1.5 } };
+  assert.deepEqual(osd.layouts, { airplane: layout, helicopter: layout, drone: layout });
+  assert.notEqual(osd.layouts.airplane, osd.layouts.drone); // changing one leaves the others
+  assert.deepEqual(osdLayoutOf(normalizeOsd({}), 'drone'), emptyOsdLayout());
+  // An empty old layout gives no kind a layout of its own.
+  assert.deepEqual(normalizeOsd({ layouts: { landscape: {}, portrait: {} }, itemScale: {} }).layouts, {});
+  assert.deepEqual(migrateProfile({ ...defaultProfile(), osd: old }).osd.layouts.helicopter, layout);
+});
+
+test('OSD elements for some aircraft only', () => {
+  assert.equal(osdItemFor('controls', 'airplane'), true);
+  assert.equal(osdItemFor('controls', 'drone'), false);
+  assert.equal(osdItemFor('flightData', 'drone'), true);
+  // A drone has its Betaflight-style OSD in place of the attitude indicator.
+  assert.equal(osdItemFor('droneOsd', 'drone'), true);
+  assert.equal(osdItemFor('attitude', 'drone'), false);
+  assert.equal(osdItemFor('droneOsd', 'helicopter'), false);
 });
