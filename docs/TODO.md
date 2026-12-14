@@ -13,20 +13,10 @@ Finished items are in [docs/others/DONE.md](others/DONE.md), in the same section
 
 ## Next (from 2026-12-10)
 The user has started both; bring in their work, then build on it.
-- [X] Aircraft menu redesign (the user's design): the start menu's aircraft choice. The setup
-      screen (`ui/AircraftSetup.vue`, opened by "Set up …" under the aircraft cards) should
-      find its place in it.
-- [X] In-game menu and Settings (docs/design/README.md): quick buttons with toasts, lessons
-      using them and the redesigned Settings are in. Done 2026-12-13: no Paused panel. The Menu
-      button (and Esc) opens the selection screens over the paused run: free flight the
-      aircraft/map screen, a lesson the lesson list, a race the race screen. Each shows Back to
-      <flight|lesson|race|mission> (top right, cancels changes) and Resume (primary when
-      allowed) / New <flight|lesson|race|mission> by the design README's table (core
-      `resumeKind`); Reset restarts a lesson or race. B on a gamepad goes back from the
-      selection screens (2026-12-14). Left: B to open the menu in flight, with controller focus
-      and A/B hints on the selection screens; a mission
-      screen (missions aren't playable yet); the controller chip needs an "active input"; the
-      choices listed in the design README under "Built differently from the mocks".
+- [ ] In-game menu follow-ups: B to open the menu in flight, controller focus and A/B hints on
+      the selection screens, a mission screen (missions aren't playable yet), an "active input"
+      on the controller chip, and the remaining choices in the design README under "Built
+      differently from the mocks". The implemented menu and Settings are in DONE.md.
 - [P] Airport imagery fetcher (the user's): more aerial imagery around airports. Fit it to
       the ground pipeline (now in geodata: `pnpm build-place`, cached in
       its `data/cache/build`), check each source's licence and attribution, and use it for the
@@ -50,101 +40,19 @@ Controller and crash notes from testing a RadioMaster Pocket on Windows 11, Edge
       for buttons and axes), from a list of known layouts (CONTROLLERS.md, Gaps 7). Being built:
       "Controller database" below.
 
-## From the user's notes (2026-12-14)
-Third round of testing, on main after the 2026-12-13 fixes. The rest of these notes are done
-(DONE.md).
-- [X] Poles above the ground (floating) should count a pass above and below them, like a bar
-      past its ends. Inclined poles may come later, so one component that turns sideways to be
-      a pole, a bar or an inclined pole, with the same rules for each (Race mode, below).
-
 ## Controller database (from 2026-12-14)
 The owner's request (2026-12-14): a controller manager and a database of known controllers on
 the server, so a new player's controller gets good defaults (check your settings) instead of a
 full guided calibration. Design and decisions: docs/CONTROLLER_DB.md. Built on branch
-`controller-db`, over several PRs. `[P]` here means built but not yet tested by the owner.
+`controller-db`, over several PRs. The implemented data model, server, seed, manager, runtime
+defaults, and basic WebXR test are in DONE.md. `[P]` here means built but not yet verified by
+the owner on real hardware.
 
 Who fills what: the app captures what the browser reports; the owner picks connection types,
 confirms names and actions, uploads images and is the only one who marks a fact "tested" or
 "shipped". Looked-up facts carry their source (URL and date) and status "looked up".
 
-### Part 1: data model (packages/core)
-- [x] Types: controller model, physical input (maker's label, kind, positions, place on the
-      drawing), connection (USB, Bluetooth, other with "via"), layout per connection and
-      browser/OS/platform, channel per input, default actions per input, known issue.
-- [x] Every fact carries a source (URL and date, "owner test", or "app") and a status: guessed,
-      looked up, tested, shipped. "Tested" records who, browser, OS, platform and date.
-- [x] Validation of the whole database (shared by server and web), stable ids (slugs for
-      seeded entries, the name's slug plus a random part for new ones).
-- [x] Platform and browser detection as plain data: platform (web, Quest browser, WebXR,
-      Electron later), browser family and version, OS.
-- [x] Matching: best layout for a connected controller, by model key first, then browser, OS,
-      platform, connection and counts; says how good the match is.
-- [x] Mapping from a layout and its default actions (a `Mapping` the game flies with), guessed
-      ranges per input kind, actions given in Mode 2 and moved to the pilot's mode.
-- [x] SVG drawing of a controller generated from its inputs (no DOM), highlighting inputs.
-- [x] Tests for all of the above under `pnpm test`.
-
-### Part 2: server database (apps/server, D1)
-- [x] Migration: one table of records (models, inputs, connections, layouts with their channels,
-      known issues; JSON checked by core) and one of images. Plain SQL. Ids stable across
-      databases for a later sync to production.
-- [x] Store interface, memory store and D1 store.
-- [x] Routes: read all (dev), read shipped defaults (public), create and edit models, inputs,
-      connections, layouts, channels and issues; upload and read an image.
-- [x] Writes only in local dev (or with an admin token later); nothing the agent seeds can
-      overwrite an owner's edit, "tested" or "shipped".
-- [x] Telemetry view: controller keys seen (`controller_seen`) with no entry yet, with install
-      counts and the layouts gathered from `controller_saved`.
-- [x] Tests (memory stores and D1 SQL on SQLite).
-
-### Part 3: looked-up data (seed)
-- [P] RadioMaster Pocket: inputs, USB (EdgeTX joystick) and Bluetooth (ELRS backpack BLE
-      joystick) layouts.
-- [P] Thrustmaster T.Flight HOTAS One: inputs, USB layout, default actions (Thrustmaster, MSFS).
-- [P] Nintendo Switch Pro Controller: inputs, Bluetooth layout (standard mapping).
-- [P] Nintendo Switch Joy-Cons (L, R and the combined pair): inputs, Bluetooth layouts.
-- [P] Emax E8: inputs, USB layout; through Betaflight on a Tinyhawk 3 (Betaflight's joystick).
-- [P] Meta Quest 3 Touch Plus, left and right: inputs, WebXR xr-standard layouts.
-- [P] Known issues: seeded from this file's "Bugs and checks" and browser bug reports, with
-      links, status "looked up".
-- [P] Load the seed into the local database from the dev screen; seeding never overwrites
-      owner facts.
-
-### Part 4: controller manager (its own app, apps/controller)
-- [P] A dev app of its own (apps/controller, like apps/builder), never shipped to players;
-      works on desktop, Android and the flat Quest browser.
-- [P] Controller list: every model with status, connections and layouts.
-- [P] Controller page: inputs (name, kind, default actions, status, source), connections,
-      layouts with their match and channels, known issues; edit any of them.
-- [P] Drawing: the generated SVG, lighting up the input that moves.
-- [P] Default image: owner uploads one (resized in the browser), shown for reference.
-- [P] New controller from a connected one: press a button, it is recognised, give it a name,
-      type and connection.
-- [P] New controller from telemetry: keys seen with no entry, with install counts and layouts.
-- [P] Look up inputs: pick from the looked-up list or build the list by hand.
-- [P] Capture flow: move each input, see which raw channel moved and what kind it looks like,
-      pick its name and default action; saved as tested with browser, OS, platform and date.
-- [P] Ship a layout (owner only): becomes a default for new players.
-- [P] Known issues: list, add, edit, mark fixed.
-- [P] Controller alone: the screen works with a gamepad (controller-first menus).
-- [P] Every string of the screen in every locale file.
-
-### Part 5: defaults at runtime
-- [P] Build step: export shipped layouts from the server into packages/core as data
-      (`pnpm controllers:export`), so the app works offline.
-- [P] When a controller without a setup connects, find the best match; a good match fills in
-      the mapping and asks the player to check it (quick sweep); full guided calibration stays.
-- [P] A guess is shown as a guess, with where it came from.
-- [P] Raw tab and setup show the maker's input names (SA rather than Axis 5) when a layout
-      matches (the "Known controllers" item above).
-- [P] Known issues for the connected controller, browser and OS shown in the setup.
-
-### Part 6: Quest 3 hand remotes (WebXR)
-- [P] A secure page for WebXR on the Quest: steps in docs/CONTROLLER_DB.md (`adb reverse`, or
-      the browser flag). An https dev server on the LAN needs a plugin: [ ] the owner's choice.
-- [P] WebXR input source in apps/web/src/input/: each hand remote is its own controller, fed
-      into the same input path as gamepads.
-- [P] The small test: enter VR in Ground view, fly with the remotes, no UI.
+### Quest 3 hand remotes (WebXR): remaining
 - [P] Record what the real remotes send and check it against the xr-standard mapping.
 - [P] Capture screen in the 3D scene for immersive VR, same data and flow. So far the
       manager's VR check: a board of the remotes' raw channels with the expected names in VR;
@@ -156,6 +64,8 @@ confirms names and actions, uploads images and is the only one who marks a fact 
       PC), Emax E8 over USB and through Betaflight on the Tinyhawk, Quest 3 remotes in WebXR.
 - [ ] Upload an image for each controller.
 - [ ] Ship the layouts that test well.
+- [ ] Optional HTTPS dev server on the LAN: choose a plugin if the documented `adb reverse` and
+      browser-flag options are not sufficient.
 
 ## Decide early
 Cheap to allow for now, expensive to retrofit. Check these before building nearby code.
