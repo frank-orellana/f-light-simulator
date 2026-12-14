@@ -8,10 +8,12 @@ import { issuesFor } from '@f-light/core/controllers/match';
 import type { SystemInfo } from '@f-light/core/controllers/system';
 import { t } from '@web/i18n';
 import { ownerSource } from './records';
+import Modal from './Modal.vue';
 
 const props = defineProps<{ db: ControllerDb; sys: SystemInfo; busy: boolean }>();
 const emit = defineEmits<{ save: [kind: RecordKind, record: AnyRecord]; remove: [kind: RecordKind, id: string] }>();
 const tr = t.controllerDb;
+const ux = tr.ux;
 const HAND: FactStatus[] = ['guessed', 'looked_up'];
 
 const filter = ref<'all' | 'open' | 'here'>('all');
@@ -68,58 +70,70 @@ const ship = (i: KnownIssue, on: boolean) => emit('save', 'issue', {
 </script>
 
 <template>
-  <section class="issues">
-    <h2>{{ tr.issuesTitle(db.issues.length) }}</h2>
-    <div class="row">
-      <select v-model="filter" :aria-label="tr.show" :title="tr.tips.filter">
-        <option value="all">{{ tr.showAll }}</option><option value="open">{{ tr.showOpen }}</option><option value="here">{{ tr.showHere }}</option>
-      </select>
-      <button type="button" :title="tr.tips.addIssue" @click="edit(null)">{{ tr.addIssue }}</button>
-    </div>
-
-    <div v-if="editing" class="card form">
-      <label class="wide">{{ tr.issueTitle }} <input v-model="form.title" maxlength="200"></label>
-      <label class="wide">{{ tr.details }} <textarea v-model="form.details" rows="3" maxlength="4000" /></label>
-      <label class="wide">{{ tr.models }}
-        <select v-model="form.modelIds" multiple size="5"><option v-for="m in db.models" :key="m.id" :value="m.id">{{ m.name }}</option></select>
-      </label>
-      <p class="muted small">{{ tr.modelsHelp }}</p>
-      <label>{{ tr.browser }} <input v-model="form.browser" maxlength="200" placeholder="chromium, firefox, safari"></label>
-      <label>{{ tr.fromVersion }} <input v-model="form.minVersion" size="5" inputmode="numeric"></label>
-      <label>{{ tr.toVersion }} <input v-model="form.maxVersion" size="5" inputmode="numeric"></label>
-      <label>{{ tr.os }} <input v-model="form.os" maxlength="200" placeholder="windows, android, macos"></label>
-      <label>{{ tr.platform }} <select v-model="form.platform"><option value="" /><option v-for="p in PLATFORMS" :key="p" :value="p">{{ p }}</option></select></label>
-      <label>{{ tr.connection }} <select v-model="form.connection"><option value="" /><option v-for="c in CONNECTION_KINDS" :key="c" :value="c">{{ tr.connectionKinds[c] }}</option></select></label>
-      <label>{{ tr.state }} <select v-model="form.state"><option value="open">{{ tr.issueStates.open }}</option><option value="fixed">{{ tr.issueStates.fixed }}</option></select></label>
-      <label>{{ tr.statusLabel }} <select v-model="form.status"><option v-for="s in FACT_STATUSES" :key="s" :value="s" :disabled="!HAND.includes(s)">{{ tr.status[s] }}</option></select></label>
-      <label class="wide">{{ tr.link }} <input v-model="form.url" maxlength="500" placeholder="https://"></label>
-      <div class="row">
-        <button type="button" :disabled="busy || !form.title.trim()" @click="save">{{ tr.save }}</button>
-        <button type="button" @click="editing = null">{{ tr.cancel }}</button>
-      </div>
-    </div>
-
-    <p v-if="!list.length" class="muted">{{ tr.noIssues }}</p>
-    <div v-for="i in list" :key="i.id" class="card">
+  <div class="issues">
+    <header class="page-head">
       <div>
-        <strong :class="{ fixed: i.state === 'fixed' }">{{ i.title }}</strong>
-        <span class="muted"> · {{ tr.issueStates[i.state] }}</span>
-        <span :class="['status', i.status]">{{ tr.status[i.status] }}</span>
-        <span v-if="hereAny.has(i.id)" class="badge">{{ tr.appliesHere }}</span>
+        <h1>{{ tr.issuesTitle(db.issues.length) }}</h1>
+        <p class="lede">{{ ux.issuesLede }}</p>
       </div>
-      <div class="muted small">{{ scope(i) }}</div>
-      <p v-if="i.details">{{ i.details }}</p>
-      <div class="muted small">
-        <span v-for="(s, k) in i.sources" :key="k">
-          <a v-if="s.url" :href="s.url" target="_blank" rel="noopener noreferrer">{{ s.title ?? s.url }}</a><span v-else>{{ s.title ?? s.note ?? s.kind }}</span> ({{ s.at }})<span v-if="k < i.sources.length - 1"> · </span>
-        </span>
-      </div>
-      <div class="row">
-        <button type="button" @click="edit(i)">{{ tr.edit }}</button>
-        <button type="button" :title="tr.tips.markFixed" @click="toggle(i)">{{ i.state === 'open' ? tr.markFixed : tr.markOpen }}</button>
-        <button type="button" :title="tr.tips.shipIssue" @click="ship(i, i.status !== 'shipped')">{{ i.status === 'shipped' ? tr.unship : tr.ship }}</button>
-        <button type="button" class="danger" @click="emit('remove', 'issue', i.id)">{{ tr.remove }}</button>
-      </div>
+      <button type="button" class="primary" :title="tr.tips.addIssue" @click="edit(null)">＋ {{ tr.addIssue }}</button>
+    </header>
+
+    <div class="seg" role="group" :aria-label="tr.show" :title="tr.tips.filter" style="margin-bottom: 14px">
+      <button v-for="f in (['all', 'open', 'here'] as const)" :key="f" type="button" :class="{ on: filter === f }" :aria-pressed="filter === f" @click="filter = f">
+        {{ f === 'all' ? tr.showAll : f === 'open' ? tr.showOpen : tr.showHere }}</button>
     </div>
-  </section>
+
+    <div v-if="!list.length" class="empty"><p>{{ tr.noIssues }}</p></div>
+    <div class="grid">
+      <article v-for="i in list" :key="i.id" class="card">
+        <div class="spread">
+          <span class="title" :class="{ fixed: i.state === 'fixed' }">{{ i.title }}</span>
+          <span class="row">
+            <span :class="['pill', i.state === 'open' ? 'close' : 'exact']">{{ tr.issueStates[i.state] }}</span>
+            <span :class="['pill', i.status]">{{ tr.status[i.status] }}</span>
+            <span v-if="hereAny.has(i.id)" class="pill here">{{ tr.appliesHere }}</span>
+          </span>
+        </div>
+        <div class="muted small">{{ scope(i) }}</div>
+        <p v-if="i.details" class="small">{{ i.details }}</p>
+        <div v-if="i.sources.length" class="muted small">
+          <span v-for="(s, k) in i.sources" :key="k">
+            <a v-if="s.url" :href="s.url" target="_blank" rel="noopener noreferrer">{{ s.title ?? s.url }}</a><span v-else>{{ s.title ?? s.note ?? s.kind }}</span> ({{ s.at }})<span v-if="k < i.sources.length - 1"> · </span>
+          </span>
+        </div>
+        <div class="foot row">
+          <button type="button" class="sm" @click="edit(i)">{{ tr.edit }}</button>
+          <button type="button" class="sm ghost" :title="tr.tips.markFixed" @click="toggle(i)">{{ i.state === 'open' ? tr.markFixed : tr.markOpen }}</button>
+          <button type="button" class="sm ghost" :title="tr.tips.shipIssue" @click="ship(i, i.status !== 'shipped')">{{ i.status === 'shipped' ? tr.unship : tr.ship }}</button>
+          <span class="grow" />
+          <button type="button" class="sm ghost danger" @click="emit('remove', 'issue', i.id)">{{ tr.remove }}</button>
+        </div>
+      </article>
+    </div>
+
+    <Modal v-if="editing" :title="editing === 'new' ? tr.addIssue : form.title || tr.edit" wide @close="editing = null">
+      <div class="fields">
+        <label class="field full">{{ tr.issueTitle }} <input v-model="form.title" maxlength="200"></label>
+        <label class="field full">{{ tr.details }} <textarea v-model="form.details" rows="3" maxlength="4000" /></label>
+        <label class="field full">{{ tr.models }}
+          <select v-model="form.modelIds" multiple size="5"><option v-for="m in db.models" :key="m.id" :value="m.id">{{ m.name }}</option></select>
+          <span class="small muted">{{ tr.modelsHelp }}</span>
+        </label>
+        <label class="field">{{ tr.browser }} <input v-model="form.browser" maxlength="200" placeholder="chromium, firefox, safari"></label>
+        <label class="field">{{ tr.os }} <input v-model="form.os" maxlength="200" placeholder="windows, android, macos"></label>
+        <label class="field">{{ tr.fromVersion }} <input v-model="form.minVersion" size="5" inputmode="numeric"></label>
+        <label class="field">{{ tr.toVersion }} <input v-model="form.maxVersion" size="5" inputmode="numeric"></label>
+        <label class="field">{{ tr.platform }} <select v-model="form.platform"><option value="" /><option v-for="p in PLATFORMS" :key="p" :value="p">{{ p }}</option></select></label>
+        <label class="field">{{ tr.connection }} <select v-model="form.connection"><option value="" /><option v-for="c in CONNECTION_KINDS" :key="c" :value="c">{{ tr.connectionKinds[c] }}</option></select></label>
+        <label class="field">{{ tr.state }} <select v-model="form.state"><option value="open">{{ tr.issueStates.open }}</option><option value="fixed">{{ tr.issueStates.fixed }}</option></select></label>
+        <label class="field" :title="tr.tips.status">{{ tr.statusLabel }} <select v-model="form.status"><option v-for="s in FACT_STATUSES" :key="s" :value="s" :disabled="!HAND.includes(s)">{{ tr.status[s] }}</option></select></label>
+        <label class="field full">{{ tr.link }} <input v-model="form.url" maxlength="500" placeholder="https://"></label>
+      </div>
+      <template #footer>
+        <button type="button" class="ghost" @click="editing = null">{{ tr.cancel }}</button>
+        <button type="button" class="primary" :disabled="busy || !form.title.trim()" @click="save">{{ tr.save }}</button>
+      </template>
+    </Modal>
+  </div>
 </template>

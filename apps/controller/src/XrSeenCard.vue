@@ -73,26 +73,40 @@ async function checkInVr() {
 </script>
 
 <template>
-  <section>
-    <h2>{{ tr.vrSeenTitle }}</h2>
-    <p class="muted">{{ vrReady ? tr.vrCheckHelp : tr.vrUnavailable }}</p>
-    <button v-if="vrReady" type="button" :disabled="inVr" :title="tr.tips.vrCheck" @click="checkInVr">{{ tr.vrCheck }}</button>
-    <p v-if="vrProblem" class="problem">{{ vrProblem }}</p>
+  <div>
+    <header class="page-head">
+      <div>
+        <h1>{{ tr.vrSeenTitle }}</h1>
+        <p class="lede">{{ vrReady ? tr.vrCheckHelp : tr.vrUnavailable }}</p>
+      </div>
+      <button v-if="vrReady" type="button" class="primary" :disabled="inVr" :title="tr.tips.vrCheck" @click="checkInVr">🥽 {{ tr.vrCheck }}</button>
+    </header>
+    <p v-if="vrProblem" class="callout bad">{{ vrProblem }}</p>
     <canvas ref="canvas" class="vr-canvas" />
-    <p v-if="seen.length" class="muted">{{ tr.vrSeenHelp }}</p>
-    <div v-for="r in rows" :key="r.s.key" class="card">
-      <div><code>{{ r.s.key }}</code> · {{ r.s.at }}
-        <span v-if="r.match">· {{ r.match.model.name }}</span><span v-else class="problem"> · {{ tr.unknown }}</span></div>
-      <ul class="channels">
-        <li v-for="c in r.channels" :key="c.i">
-          <code>{{ c.label }}</code> {{ c.expected ?? '—' }} ·
-          <span :class="c.moved ? 'notice' : 'muted'">{{ c.moved ? tr.vrMoved(c.min.toFixed(2), c.max.toFixed(2)) : tr.vrStill(c.rest.toFixed(2)) }}</span>
-        </li>
-      </ul>
-      <button v-if="r.match" type="button" :disabled="busy || !r.channels.some((c) => c.moved)" :title="tr.tips.vrSave" @click="save(r)">{{ tr.vrSave }}</button>
+    <div v-if="!seen.length" class="empty"><p>{{ tr.ux.vrNothingYet }}</p></div>
+    <p v-else class="muted small" style="margin-bottom: 12px">{{ tr.vrSeenHelp }}</p>
+    <div class="grid">
+      <article v-for="r in rows" :key="r.s.key" class="card">
+        <div class="spread">
+          <span class="title">{{ r.match ? r.match.model.name : tr.unknown }}</span>
+          <span :class="['pill', r.match ? 'exact' : 'unknown']">{{ r.match ? tr.ux.inDb : tr.ux.notInDb }}</span>
+        </div>
+        <div class="muted small"><code>{{ r.s.key }}</code> · {{ r.s.at }}</div>
+        <ul class="channel-list">
+          <li v-for="c in r.channels" :key="c.i">
+            <code>{{ c.label }}</code><span class="grow">{{ c.expected ?? '—' }}</span>
+            <span :class="['small', c.moved ? 'notice' : 'muted']">{{ c.moved ? tr.vrMoved(c.min.toFixed(2), c.max.toFixed(2)) : tr.vrStill(c.rest.toFixed(2)) }}</span>
+          </li>
+        </ul>
+        <div v-if="r.match" class="foot row">
+          <button type="button" class="sm primary" :disabled="busy || !r.channels.some((c) => c.moved)" :title="tr.tips.vrSave" @click="save(r)">{{ tr.vrSave }}</button>
+        </div>
+      </article>
     </div>
-    <button v-if="seen.length" type="button" :title="tr.tips.vrClear" @click="clear">{{ tr.vrClear }}</button>
-  </section>
+    <div v-if="seen.length" class="row" style="margin-top: 14px">
+      <button type="button" class="ghost danger sm" :title="tr.tips.vrClear" @click="clear">{{ tr.vrClear }}</button>
+    </div>
+  </div>
 </template>
 
 <style scoped>

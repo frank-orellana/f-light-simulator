@@ -13,10 +13,12 @@ import { AUX_NAMES, CONTROL_NAMES, type InputName } from '@f-light/core/input';
 import { t } from '@web/i18n';
 import type { LivePad } from './livePads';
 import { ownerSource, testedHere } from './records';
+import { meter } from './ui';
 
 const props = defineProps<{ db: ControllerDb; layout: KnownLayout; pad: LivePad; values: Map<number, number[]>; sys: SystemInfo; busy: boolean }>();
 const emit = defineEmits<{ pause: [on: boolean]; saveMany: [list: [RecordKind, AnyRecord][]]; done: [] }>();
 const tr = t.controllerDb;
+const ux = tr.ux;
 const ACTIONS: InputName[] = [...CONTROL_NAMES, ...AUX_NAMES];
 const actionName = (n: InputName) => ((CONTROL_NAMES as string[]).includes(n) ? t.controls[n as 'roll'] : t.auxControls[n as 'arm']);
 /** How long a moved input must stay still before it counts as done moving. */
@@ -154,64 +156,95 @@ const kindHint = computed(() => found.value && tr.looksLike(tr.kinds[found.value
 </script>
 
 <template>
-  <section class="capture">
-    <h2>{{ tr.captureTitle(model?.name ?? '?', connection ? tr.connectionKinds[connection.kind] : '?') }}</h2>
-    <p class="muted">{{ tr.captureHelp }}</p>
-    <label class="small" :title="tr.tips.testedBy">{{ tr.testedBy }} <input v-model="by" maxlength="200" :placeholder="tr.testedByExample"></label>
-
-    <div class="raw" aria-hidden="true">
-      <span v-for="(v, c) in live" :key="c" :class="['ch', { moved: found?.channel === c, skipped: skipped.has(c), known: mapped(c).length }]"
-        :title="mapped(c).map((x) => inputLabel(x.input)).join(', ')">
-        {{ channelName(c) }} <b>{{ v.toFixed(2) }}</b>
-      </span>
-    </div>
-
-    <p v-if="phase === 'listen'" class="notice" role="status">{{ tr.moveOne }}</p>
-    <p v-else-if="phase === 'rest'" class="notice row" role="status">{{ tr.letGo }} <button type="button" :title="tr.tips.next" @click="listen">{{ tr.next }}</button></p>
-
-    <div v-if="phase === 'found' && found" class="card form">
-      <p><strong>{{ channelName(found.channel) }}</strong> · {{ kindHint }}
-        <span v-if="mapped(found.channel).length" class="muted"> · {{ tr.wasMapped(mapped(found.channel).map((x) => inputLabel(x.input)).join(', ')) }}</span></p>
-      <label :title="tr.tips.whichInput">{{ tr.whichInput }}
-        <select v-model="form.input">
-          <option value="">{{ tr.newInputOption }}</option>
-          <option v-for="i in inputs" :key="i.id" :value="i.id">{{ i.label }}</option>
-        </select>
-      </label>
-      <label v-if="!form.input">{{ tr.input }} <input v-model="form.label" maxlength="200" :placeholder="tr.newInputExample"></label>
-      <label :title="tr.kindTips[form.kind]">{{ tr.kind }} <select v-model="form.kind"><option v-for="k in INPUT_KINDS" :key="k" :value="k" :title="tr.kindTips[k]">{{ tr.kinds[k] }}</option></select></label>
-      <p class="muted small wide">{{ tr.kindTips[form.kind] }}</p>
-      <label :title="tr.tips.letGo">{{ tr.whenLetGo }} <select v-model="form.letGo"><option value="">{{ tr.notSet }}</option><option value="back">{{ tr.springsBack }}</option><option value="stays">{{ tr.staysPut }}</option></select></label>
-      <label v-if="form.kind === 'switch'" :title="tr.tips.positions">{{ tr.positions }} <input v-model.number="form.positions" type="number" min="2" max="6"></label>
-      <template v-if="form.kind === 'stick'">
-        <label :title="tr.tips.stick">{{ tr.stickSide }} <select v-model="form.stick"><option value="" /><option value="left">{{ tr.left }}</option><option value="right">{{ tr.right }}</option></select></label>
-        <label :title="tr.tips.stick">{{ tr.stickAxis }} <select v-model="form.axis"><option value="" /><option value="x">x</option><option value="y">y</option></select></label>
-      </template>
-      <label v-if="form.kind === 'hat'" :title="tr.tips.hatWay">{{ tr.hatWay }} <select v-model="form.hat"><option value="" /><option value="x">x</option><option value="y">y</option></select></label>
-      <label :title="tr.tips.defaultAction">{{ tr.defaultAction }}
-        <select v-model="form.action"><option value="">{{ tr.noAction }}</option><option v-for="n in ACTIONS" :key="n" :value="n">{{ actionName(n) }}</option></select>
-      </label>
-      <label class="check" :title="tr.tips.invert"><input v-model="form.invert" type="checkbox"> {{ tr.invert }}</label>
+  <div class="capture">
+    <header class="page-head">
+      <div>
+        <h1>{{ tr.captureTitle(model?.name ?? '?', connection ? tr.connectionKinds[connection.kind] : '?') }}</h1>
+        <p class="lede">{{ tr.captureHelp }}</p>
+      </div>
       <div class="row">
-        <button type="button" :disabled="busy || (!form.input && !form.label.trim())" :title="tr.tips.saveTested" @click="save">{{ tr.saveTested }}</button>
-        <button type="button" :title="tr.tips.skip" @click="skip">{{ tr.skipChannel }}</button>
-        <button type="button" :title="tr.tips.again" @click="listen">{{ tr.again }}</button>
+        <label class="field" :title="tr.tips.testedBy">{{ tr.testedBy }} <input v-model="by" maxlength="200" :placeholder="tr.testedByExample"></label>
+        <button type="button" class="primary" :title="tr.tips.done" @click="emit('done')">✓ {{ tr.done }}</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <div class="side">
+        <section class="panel">
+          <div class="panel-head"><h3>{{ ux.liveTitle }}</h3><span class="small muted">{{ ux.captureLegend }}</span></div>
+          <div class="panel-body">
+            <div class="channels-grid" aria-hidden="true">
+              <div v-for="(v, c) in live" :key="c" :class="['chan', { moved: found?.channel === c, skipped: skipped.has(c), known: mapped(c).length }]">
+                <span class="top"><span>{{ channelName(c) }}</span><span class="v">{{ v.toFixed(2) }}</span></span>
+                <span :class="['who', { none: !mapped(c).length }]">{{ mapped(c).length ? mapped(c).map((x) => inputLabel(x.input)).join(', ') : ux.unmappedShort }}</span>
+                <span class="meter"><i :style="meter(v, c >= pad.axes)" /></span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="main">
+        <div v-if="phase === 'listen'" class="capture-state" role="status"><span class="dot" /><span class="grow">{{ tr.moveOne }}</span></div>
+        <div v-else-if="phase === 'rest'" class="capture-state rest" role="status">
+          <span class="dot" /><span class="grow">{{ tr.letGo }}</span>
+          <button type="button" class="primary" :title="tr.tips.next" @click="listen">{{ tr.next }} →</button>
+        </div>
+
+        <section v-if="phase === 'found' && found" class="panel">
+          <div class="panel-head">
+            <h3>{{ ux.heardChannel(channelName(found.channel)) }}</h3>
+            <span class="pill plain">{{ kindHint }}</span>
+          </div>
+          <div class="panel-body">
+            <p v-if="mapped(found.channel).length" class="callout warn small">{{ tr.wasMapped(mapped(found.channel).map((x) => inputLabel(x.input)).join(', ')) }}</p>
+            <div class="fields">
+              <label class="field" :title="tr.tips.whichInput">{{ tr.whichInput }}
+                <select v-model="form.input">
+                  <option value="">{{ tr.newInputOption }}</option>
+                  <option v-for="i in inputs" :key="i.id" :value="i.id">{{ i.label }}</option>
+                </select>
+              </label>
+              <label v-if="!form.input" class="field">{{ tr.input }} <input v-model="form.label" maxlength="200" :placeholder="tr.newInputExample"></label>
+              <label class="field" :title="tr.kindTips[form.kind]">{{ tr.kind }} <select v-model="form.kind"><option v-for="k in INPUT_KINDS" :key="k" :value="k" :title="tr.kindTips[k]">{{ tr.kinds[k] }}</option></select></label>
+              <label class="field" :title="tr.tips.letGo">{{ tr.whenLetGo }} <select v-model="form.letGo"><option value="">{{ tr.notSet }}</option><option value="back">{{ tr.springsBack }}</option><option value="stays">{{ tr.staysPut }}</option></select></label>
+              <p class="callout small full">{{ tr.kindTips[form.kind] }}</p>
+              <label v-if="form.kind === 'switch'" class="field" :title="tr.tips.positions">{{ tr.positions }} <input v-model.number="form.positions" type="number" min="2" max="6"></label>
+              <template v-if="form.kind === 'stick'">
+                <label class="field" :title="tr.tips.stick">{{ tr.stickSide }} <select v-model="form.stick"><option value="" /><option value="left">{{ tr.left }}</option><option value="right">{{ tr.right }}</option></select></label>
+                <label class="field" :title="tr.tips.stick">{{ tr.stickAxis }} <select v-model="form.axis"><option value="" /><option value="x">x</option><option value="y">y</option></select></label>
+              </template>
+              <label v-if="form.kind === 'hat'" class="field" :title="tr.tips.hatWay">{{ tr.hatWay }} <select v-model="form.hat"><option value="" /><option value="x">x</option><option value="y">y</option></select></label>
+              <label class="field" :title="tr.tips.defaultAction">{{ tr.defaultAction }}
+                <select v-model="form.action"><option value="">{{ tr.noAction }}</option><option v-for="n in ACTIONS" :key="n" :value="n">{{ actionName(n) }}</option></select>
+              </label>
+              <label class="check" :title="tr.tips.invert"><input v-model="form.invert" type="checkbox"> {{ tr.invert }}</label>
+            </div>
+            <div class="spread" style="margin-top: 14px">
+              <div class="row">
+                <button type="button" class="ghost" :title="tr.tips.skip" @click="skip">{{ tr.skipChannel }}</button>
+                <button type="button" class="ghost" :title="tr.tips.again" @click="listen">↺ {{ tr.again }}</button>
+              </div>
+              <button type="button" class="primary" :disabled="busy || (!form.input && !form.label.trim())" :title="tr.tips.saveTested" @click="save">{{ tr.saveTested }}</button>
+            </div>
+          </div>
+        </section>
+
+        <section v-if="captured.length" class="panel">
+          <div class="panel-head"><h3>{{ tr.capturedNow(captured.length) }}</h3></div>
+          <div class="panel-body"><ul class="channel-list"><li v-for="(c, i) in captured" :key="i">✓ {{ c }}</li></ul></div>
+        </section>
+        <details class="panel">
+          <summary class="panel-head"><h3>{{ tr.layoutChannels(layout.channels.length) }}</h3></summary>
+          <div class="panel-body">
+            <ul class="channel-list">
+              <li v-for="c in [...layout.channels].sort((a, b) => a.channel - b.channel)" :key="`${c.channel}-${c.input}-${c.hat}`">
+                <code>{{ channelName(c.channel) }}</code> → {{ inputLabel(c.input) }} <span :class="['pill', c.status]">{{ tr.status[c.status] }}</span>
+              </li>
+            </ul>
+          </div>
+        </details>
       </div>
     </div>
-
-    <button type="button" :title="tr.tips.done" @click="emit('done')">{{ tr.done }}</button>
-
-    <section v-if="captured.length">
-      <h3>{{ tr.capturedNow(captured.length) }}</h3>
-      <ul><li v-for="(c, i) in captured" :key="i">{{ c }}</li></ul>
-    </section>
-    <section>
-      <h3>{{ tr.layoutChannels(layout.channels.length) }}</h3>
-      <ul class="channels">
-        <li v-for="c in [...layout.channels].sort((a, b) => a.channel - b.channel)" :key="`${c.channel}-${c.input}-${c.hat}`">
-          <code>{{ channelName(c.channel) }}</code> → {{ inputLabel(c.input) }} <span :class="['status', c.status]">{{ tr.status[c.status] }}</span>
-        </li>
-      </ul>
-    </section>
-  </section>
+  </div>
 </template>
