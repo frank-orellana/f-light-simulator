@@ -79,10 +79,6 @@ function stopListening() {
   if (listening.value && props.pad) emit('pause', false, props.pad.index);
   listening.value = false;
 }
-watch([() => props.input.id, () => props.pad?.index], ([id], [was]) => {
-  if (id !== was) heard.value = null;
-  if (!listening.value && !confirming.value && !mine.value.length) listen();
-}, { immediate: true });
 
 // Confirming a mapping already there: moving the input on its channel marks it tested.
 const confirming = ref<ChannelFact | null>(null);
@@ -98,6 +94,12 @@ function stopConfirming() {
   if (confirming.value && props.pad) emit('pause', false, props.pad.index);
   confirming.value = null;
 }
+
+// Declared after confirming, which listen() reads.
+watch([() => props.input.id, () => props.pad?.index], ([id], [was]) => {
+  if (id !== was) heard.value = null;
+  if (!listening.value && !confirming.value && !mine.value.length) listen();
+}, { immediate: true });
 
 watch(() => (props.pad ? props.values.get(props.pad.index) : undefined), (v) => {
   if (!v) return;
