@@ -107,6 +107,16 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   (stay where left). **When let go** says whether it springs back (momentary) or stays where
   left (latching); for a stick it is whether it centres. On an EdgeTX radio the browser sees
   the radio's channels, not its switches, so SA arrives on whichever channel the mixer puts it.
+- **Map an input:** Map (or Edit) on an input opens a dialog in two parts, stored apart:
+  - *Channel in this layout:* Listen, then move the input, and the channel that moves furthest
+    is picked (saved as tested here); or pick the axis or button by hand (saved as guessed),
+    with inverted and, for a hat, which way. It is a channel fact in the layout shown only
+    (`mapChannel` in `edit.ts`): another input on that channel is unmapped, and the input
+    keeps one channel per way. With no layout for this browser, the dialog offers New layout
+    for this browser first.
+  - *The control itself:* name, kind, positions, when let go, stick side and axis, place.
+    These are the input record, on the model, so every layout of that controller shares them.
+  The dialog sits over the page (Esc, B or × closes it), so the page does not move.
 - **Back:** each screen is a browser history entry, so the Back button, the browser's back
   button, Esc and B on a gamepad all go back. Every button has a tooltip.
 - **Capture:** move one input through all its positions and let go. The page shows every raw

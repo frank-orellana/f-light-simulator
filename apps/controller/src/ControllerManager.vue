@@ -38,7 +38,12 @@ const { pads, values } = useLivePads(nav);
 // History keeps plain copies: a Vue proxy cannot be stored there (DataCloneError).
 const plain = (p: Page): Page => ({ ...p });
 function go(p: Page) { page.value = p; window.history.pushState({ cdb: plain(p) }, ''); }
-function back() { if (page.value.page !== 'list') window.history.back(); }
+function back() {
+  // An open dialog closes first (Esc, B on a gamepad, the Back button).
+  const open = document.querySelector<HTMLDialogElement>('.cdb dialog[open]');
+  if (open) { open.close(); return; }
+  if (page.value.page !== 'list') window.history.back();
+}
 const onPop = (e: PopStateEvent) => { page.value = (e.state?.cdb as Page | undefined) ?? { page: 'list' }; };
 const onKey = (e: KeyboardEvent) => {
   const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
@@ -106,11 +111,12 @@ async function addFromPad(p: LivePad, kind: ConnectionKind, via: string | undefi
   adding.value = null;
   go({ page: 'capture', layoutId: layout.id, pad: p.index });
 }
-/** A known model connected another way, or in another browser: a new layout for it here. */
-async function newLayoutHere(p: LivePad, connectionId: string) {
+/** A known model connected another way, or in another browser: a new layout for it here,
+ *  then the capture screen (or, from an input's dialog, stay to map into it). */
+async function newLayoutHere(p: LivePad, connectionId: string, stay = false) {
   const layout = newLayout(connectionId, matchHere(p, sys), layoutIdHere(connectionId, sys), appSource(`connected: ${p.id.slice(0, 120)}`));
   if (!db.value?.layouts.some((l) => l.id === layout.id)) await save('layout', layout);
-  go({ page: 'capture', layoutId: layout.id, pad: p.index });
+  if (!stay) go({ page: 'capture', layoutId: layout.id, pad: p.index });
 }
 
 // A new controller by hand.
@@ -214,6 +220,8 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
       :db="db" :model-id="page.id" :pads="pads" :values="values" :sys="sys" :busy="busy"
       @save="save" @save-many="saveMany" @remove="(k: RecordKind, id: string) => { remove(k, id); if (k === 'model') back(); }"
       @capture="(layoutId: string, pad: number) => go({ page: 'capture', layoutId, pad })"
+      @pause="(on: boolean, pad: number) => (on ? nav.paused.add(pad) : nav.paused.delete(pad))"
+      @layout-here="(p: LivePad, connectionId: string) => newLayoutHere(p, connectionId, true)"
       @image="(blob: Blob | null, id: string) => run(() => (blob ? api.putImage(id, blob) : api.removeImage(id)), tr.saved)"
     />
 

@@ -55,3 +55,15 @@
 .cdb .ch.lit { background: #2d5f99; }
 .cdb .ch.unmapped { outline: 1px dashed #6a7480; }
 .cdb .form p.wide { flex-basis: 100%; margin: 0; }
+/* An input's dialog: over the page, so the page never moves. */
+.cdb dialog.dlg { width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 32px); padding: 0; border: 1px solid #3a4452; border-radius: 10px; color: #e8ecf1; background: #181e26; box-shadow: 0 12px 40px #0009; }
+.cdb dialog.dlg::backdrop { background: #05080ccc; }
+.cdb .dlg-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; background: #1d242e; border-bottom: 1px solid #2a323d; z-index: 1; }
+.cdb .dlg-head h2 { margin: 0; }
+.cdb .dlg .part { padding: 12px 16px; margin: 0; border-bottom: 1px solid #232a33; }
+.cdb .dlg .part h3 { margin-top: 0; flex-basis: 100%; }
+.cdb .dlg .part.form > p, .cdb .dlg .part.form > .wide { flex-basis: 100%; margin: 0; }
+.cdb .dlg h4 { font-size: 14px; margin: 0 0 6px; flex-basis: 100%; }
+.cdb .dlg .way { margin: 10px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cdb button.primary { background: #2d5f99; border-color: #4c86c9; }
+.cdb button.small-btn { min-height: 0; padding: 2px 8px; margin-left: 6px; font-size: 13px; }
