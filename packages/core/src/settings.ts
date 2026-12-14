@@ -1,6 +1,8 @@
 // Graphics and on-screen display (OSD) settings, saved in the profile. Every stored value is
 // checked on load, so a corrupt or older profile falls back to defaults field by field.
 
+import type { AircraftCategory } from './aircraft.ts';
+
 /** Render resolution as a fraction of the screen's; 'auto' lets the renderer choose. */
 export type RenderScale = 'auto' | 0.5 | 0.75 | 1;
 export const RENDER_SCALES: RenderScale[] = ['auto', 0.5, 0.75, 1];
@@ -83,15 +85,22 @@ export const UNITS: Units[] = ['metric', 'imperial', 'knots'];
 // homeArrow: points to the start from the screen's edge while it is out of sight; it is
 // placed by where the start is, not by the layout.
 // race: the race's clock, lap, gate and lap times, in races only.
-export const OSD_ITEMS = ['flightData', 'attitude', 'performance', 'radioScreen', 'race', 'homeArrow'] as const;
+// controls: an airplane's throttle lever, rudder pedals, and yoke or stick, as the pilot moves them.
+export const OSD_ITEMS = ['flightData', 'attitude', 'performance', 'radioScreen', 'race', 'homeArrow', 'controls'] as const;
 /** The elements the player places (see OsdSettings.layouts). */
 export type PlacedOsdItem = Exclude<OsdItem, 'homeArrow'>;
 export const PLACED_OSD_ITEMS = OSD_ITEMS.filter((i): i is PlacedOsdItem => i !== 'homeArrow');
 export type OsdItem = typeof OSD_ITEMS[number];
+/** Elements that belong to some kinds of aircraft only; the others are for every aircraft. */
+export const OSD_ITEM_CATEGORIES: Partial<Record<OsdItem, AircraftCategory[]>> = { controls: ['airplane'] };
+/** Whether an element is drawn for an aircraft of this category. */
+export const osdItemFor = (item: OsdItem, category: AircraftCategory) => OSD_ITEM_CATEGORIES[item]?.includes(category) ?? true;
 
 // distance: from the start, horizontally.
 /** mode: the assist level flown, for aircraft that have them (assist.ts). */
-export const FLIGHT_DATA_FIELDS = ['height', 'speed', 'distance', 'throttle', 'mode'] as const;
+// battery: volts under load and the charge left; current: amps drawn; rpm: the motor's or
+// engine's. Shown for aircraft whose model has them (AircraftState.power); battery: electric only.
+export const FLIGHT_DATA_FIELDS = ['height', 'speed', 'distance', 'throttle', 'mode', 'battery', 'current', 'rpm'] as const;
 export type FlightDataField = typeof FLIGHT_DATA_FIELDS[number];
 
 /** Layouts follow the window's shape, so a narrow desktop window uses the portrait one. */
@@ -104,18 +113,28 @@ export const ORIENTATIONS: Orientation[] = ['landscape', 'portrait'];
  */
 export interface OsdPlacement { x: number; y: number }
 
+/** One aircraft's layout: where its elements sit, and how large they are drawn. */
+export interface OsdLayout {
+  /** Only elements the player has moved; the others use the built-in default layout. */
+  places: Record<Orientation, Partial<Record<PlacedOsdItem, OsdPlacement>>>;
+  /** Elements drawn larger or smaller than usual (OSD_SCALE, 1: as built); the others at 1. */
+  itemScale: Partial<Record<PlacedOsdItem, number>>;
+}
+export const emptyOsdLayout = (): OsdLayout => ({ places: { landscape: {}, portrait: {} }, itemScale: {} });
+
 export interface OsdSettings {
   units: Units;
   /** How solid the elements' backgrounds are, 0 (clear) to 1; the text stays opaque. */
   opacity: number;
   /** Elements whose background differs from opacity's (0..1); the others follow it. */
   itemOpacity: Partial<Record<PlacedOsdItem, number>>;
-  /** Elements drawn larger or smaller than usual (OSD_SCALE, 1: as built); the others at 1. */
-  itemScale: Partial<Record<PlacedOsdItem, number>>;
   show: Record<OsdItem, boolean>;
   flightData: Record<FlightDataField, boolean>;
-  /** Only elements the player has moved; the others use the built-in default layout. */
-  layouts: Record<Orientation, Partial<Record<PlacedOsdItem, OsdPlacement>>>;
+  /**
+   * Layouts per aircraft id (the user's decision of 2026-12-14): each aircraft keeps its own.
+   * Only aircraft the player has laid out are here; the others use their category's default.
+   */
+  layouts: Record<string, OsdLayout>;
 }
 
 /** Medium until the web app guesses better for the device; see platform/device.ts. */
@@ -127,10 +146,9 @@ export const defaultOsd = (): OsdSettings => ({
   units: 'metric',
   opacity: 0.25,
   itemOpacity: {},
-  itemScale: {},
-  show: { flightData: true, attitude: false, performance: false, radioScreen: true, race: true, homeArrow: true },
-  flightData: { height: true, speed: true, distance: true, throttle: false, mode: true },
-  layouts: { landscape: {}, portrait: {} },
+  show: { flightData: true, attitude: false, performance: false, radioScreen: true, race: true, homeArrow: true, controls: false },
+  flightData: { height: true, speed: true, distance: true, throttle: false, mode: true, battery: true, current: false, rpm: false },
+  layouts: {},
 });
 
 type Obj = Record<string, unknown>;
@@ -142,8 +160,10 @@ const num = (v: unknown, min: number, max: number, fallback: number) =>
 
 /** The sizes an OSD element can be drawn at, as a share of its usual size. */
 export const OSD_SCALE = { min: 0.5, max: 3 } as const;
-/** How large an element is drawn: its own setting, else its usual size. */
-export const osdScale = (osd: OsdSettings, item: PlacedOsdItem) => osd.itemScale[item] ?? 1;
+/** An aircraft's layout: its own, else the empty one (every element in its default place). */
+export const osdLayoutOf = (osd: OsdSettings, aircraft: string): OsdLayout => osd.layouts[aircraft] ?? emptyOsdLayout();
+/** How large an element is drawn for an aircraft: its own setting, else its usual size. */
+export const osdScale = (osd: OsdSettings, aircraft: string, item: PlacedOsdItem) => osdLayoutOf(osd, aircraft).itemScale[item] ?? 1;
 
 /** Fills in every missing or invalid field with its default. */
 export function normalizeGraphics(saved: unknown): GraphicsSettings {
@@ -177,17 +197,14 @@ export function normalizeGraphics(saved: unknown): GraphicsSettings {
 /** How solid an element's background is: its own setting, else the one for all. */
 export const osdOpacity = (osd: OsdSettings, item: PlacedOsdItem) => osd.itemOpacity[item] ?? osd.opacity;
 
-/** Fills in every missing or invalid field with its default; drops unknown elements. */
-export function normalizeOsd(saved: unknown): OsdSettings {
-  const s = obj(saved);
-  const d = defaultOsd();
-  const show = obj(s.show);
-  const fields = obj(s.flightData);
-  const layouts = obj(s.layouts);
-  const itemOpacity = obj(s.itemOpacity);
-  const itemScale = obj(s.itemScale);
+const AIRCRAFT_ID = /^[A-Za-z0-9_-]{1,40}$/;
+
+/** One layout, checked: unknown elements and invalid places or sizes dropped. */
+function normalizeLayout(places: unknown, itemScale: unknown): OsdLayout {
+  const all = obj(places);
+  const scales = obj(itemScale);
   const layout = (o: Orientation) => {
-    const l = obj(layouts[o]);
+    const l = obj(all[o]);
     const out: Partial<Record<PlacedOsdItem, OsdPlacement>> = {};
     for (const item of PLACED_OSD_ITEMS) {
       const p = obj(l[item]);
@@ -196,14 +213,45 @@ export function normalizeOsd(saved: unknown): OsdSettings {
     return out;
   };
   return {
+    places: { landscape: layout('landscape'), portrait: layout('portrait') },
+    itemScale: Object.fromEntries(PLACED_OSD_ITEMS.filter((i) => typeof scales[i] === 'number')
+      .map((i) => [i, num(scales[i], OSD_SCALE.min, OSD_SCALE.max, 1)])),
+  };
+}
+const isEmptyLayout = (l: OsdLayout) => !Object.keys(l.itemScale).length
+  && ORIENTATIONS.every((o) => !Object.keys(l.places[o]).length);
+
+/**
+ * Fills in every missing or invalid field with its default; drops unknown elements.
+ * aircraftIds: every aircraft, for settings saved before layouts were per aircraft: their one
+ * layout becomes each aircraft's own, so nothing the player placed moves.
+ */
+export function normalizeOsd(saved: unknown, aircraftIds: readonly string[] = []): OsdSettings {
+  const s = obj(saved);
+  const d = defaultOsd();
+  const show = obj(s.show);
+  const fields = obj(s.flightData);
+  const itemOpacity = obj(s.itemOpacity);
+  const layouts: Record<string, OsdLayout> = {};
+  const saved_ = obj(s.layouts);
+  if ('landscape' in saved_ || 'portrait' in saved_ || 'itemScale' in s) {
+    // Saved before layouts were per aircraft: { landscape, portrait } and one itemScale.
+    const shared = normalizeLayout(saved_, s.itemScale);
+    if (!isEmptyLayout(shared)) for (const id of aircraftIds) layouts[id] = normalizeLayout(saved_, s.itemScale);
+  } else {
+    for (const [id, l] of Object.entries(saved_)) {
+      if (!AIRCRAFT_ID.test(id)) continue;
+      const layout = normalizeLayout(obj(l).places, obj(l).itemScale);
+      if (!isEmptyLayout(layout)) layouts[id] = layout;
+    }
+  }
+  return {
     units: oneOf(s.units, UNITS, d.units),
     opacity: num(s.opacity, 0, 1, d.opacity),
     itemOpacity: Object.fromEntries(PLACED_OSD_ITEMS.filter((i) => typeof itemOpacity[i] === 'number')
       .map((i) => [i, num(itemOpacity[i], 0, 1, d.opacity)])),
-    itemScale: Object.fromEntries(PLACED_OSD_ITEMS.filter((i) => typeof itemScale[i] === 'number')
-      .map((i) => [i, num(itemScale[i], OSD_SCALE.min, OSD_SCALE.max, 1)])),
     show: Object.fromEntries(OSD_ITEMS.map((i) => [i, bool(show[i], d.show[i])])) as Record<OsdItem, boolean>,
     flightData: Object.fromEntries(FLIGHT_DATA_FIELDS.map((f) => [f, bool(fields[f], d.flightData[f])])) as Record<FlightDataField, boolean>,
-    layouts: { landscape: layout('landscape'), portrait: layout('portrait') },
+    layouts,
   };
 }

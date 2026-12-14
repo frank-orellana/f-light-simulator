@@ -16,6 +16,9 @@ export const status = reactive({
   turtle: false, // a quad's turtle mode is flipping it back over on its own
   stall: false, // the stall warning (core stallWarning)
   rotorRpm: 0, // a helicopter's rotor speed, a share of 100 %; 0: no rotor
+  // Motor or engine and battery (AircraftState.power); power false for models without them,
+  // volts 0 for an engine (no battery). charge: 0..1.
+  power: false, rpm: 0, volts: 0, amps: 0, charge: 0,
   /** A helicopter's most urgent warning, if any. */
   rotorWarning: undefined as RotorWarning | undefined,
   assist: undefined as AssistLevel | undefined, // the level flown, switch included; none: no levels

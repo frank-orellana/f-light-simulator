@@ -36,13 +36,19 @@ export const en = {
     items: {
       flightData: 'Flight data', attitude: 'Attitude and heading', performance: 'Frame rate',
       radioScreen: 'Radio screen', race: 'Race info', homeArrow: 'Arrow to the start',
+      controls: 'Airplane controls',
     },
+    controlsNote: 'Airplanes only: the throttle lever, the rudder pedals, and the yoke or stick as you move them.',
     radioScreenNote: 'Ground view only: the screen of the radio in your hands.',
     raceNote: 'In races only: the clock, lap, gate and lap times.',
     homeArrowNote: 'Points to the start from the edge of the screen when it is out of sight. Not in the ground view.',
     bySwitch: (mode: string) => `${mode} (switch)`,
     switchCall: (mode: string) => `Flight mode switch: ${mode}`,
-    fields: { height: 'Height', speed: 'Speed', distance: 'Distance', throttle: 'Throttle', mode: 'Mode' },
+    fields: {
+      height: 'Height', speed: 'Speed', distance: 'Distance', throttle: 'Throttle', mode: 'Mode',
+      battery: 'Battery', current: 'Current', rpm: 'Motor',
+    },
+    rpmUnit: 'rpm',
     flaps: 'Flaps', // shown with the flight data while they are down
     // Dev builds only: speed measured from ground covered per real second, and sim time per real time.
     devSpeed: 'Real',
@@ -57,10 +63,13 @@ export const en = {
     heading: (degrees: string) => `HDG ${degrees}°`,
     fps: (fps: string, ms: string) => `${fps} fps · ${ms} ms`,
     layout: 'Layout',
-    layoutNote: 'Place the elements where you want them and set their size. Portrait and landscape screens keep their own layout.',
+    layoutNote: 'Place the elements where you want them and set their size. Each aircraft keeps its own layout, and portrait and landscape screens each their own.',
     editLayout: 'Edit layout',
     layoutHint: 'Drag the elements to move them, or tap one to change its size. This box can be moved too.',
     sizeOf: (item: string) => `Size of ${item}`,
+    layoutFor: 'Layout for',
+    copyLayout: { airplane: 'Use on all airplanes', helicopter: 'Use on all helicopters', drone: 'Use on all drones' },
+    layoutCopied: { airplane: 'Layout copied to every airplane', helicopter: 'Layout copied to every helicopter', drone: 'Layout copied to every drone' },
     editingLayout: {
       portrait: 'Editing the portrait layout. Rotate the device to edit the landscape one.',
       landscape: 'Editing the landscape layout. Rotate the device to edit the portrait one.',

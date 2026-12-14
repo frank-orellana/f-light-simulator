@@ -29,7 +29,7 @@ import { TrainingRunner, type ResolvedSpawn, type TrainingSnapshot } from '@f-li
 import { findTutorial } from '@f-light/core/tutorials';
 import { applySetup, withSetup, type AircraftSetup } from '@f-light/core/setup';
 import {
-  FOV_RANGE, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings,
+  FOV_RANGE, emptyOsdLayout, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings,
   type Orientation, type OsdPlacement, type OsdSettings, type PlacedOsdItem, type Season,
 } from '@f-light/core/settings';
 import { localProfileStore as store } from './platform/localProfileStore';
@@ -871,27 +871,52 @@ function changeOsd(osd: OsdSettings) {
   profile.value.osd = osd;
   save();
 }
+/**
+ * The aircraft whose OSD layout is shown (each has its own): in the editor, the one picked
+ * there; in flight, the one flown; else the last one chosen on the start screen.
+ */
+const layoutPick = ref<string>();
+const osdAircraft = computed(() => (editingLayout.value && layoutPick.value)
+  || (flying.value && flown.value) || profile.value.flight.aircraft);
+/** The shown aircraft's own layout, made when it has none yet. */
+function ownLayout() {
+  const layouts = profile.value.osd.layouts;
+  return (layouts[osdAircraft.value] ??= emptyOsdLayout());
+}
 function moveOsdItem(orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement) {
-  profile.value.osd.layouts[orientation] = { ...profile.value.osd.layouts[orientation], [item]: placement };
+  const l = ownLayout();
+  l.places[orientation] = { ...l.places[orientation], [item]: placement };
   save();
 }
 /** An element's size; back at 100 % it leaves the list, so it follows any later default. */
 function scaleOsdItem(item: PlacedOsdItem, scale: number) {
-  const { [item]: _, ...rest } = profile.value.osd.itemScale;
-  profile.value.osd.itemScale = scale === 1 ? rest : { ...rest, [item]: scale };
+  const l = ownLayout();
+  const { [item]: _, ...rest } = l.itemScale;
+  l.itemScale = scale === 1 ? rest : { ...rest, [item]: scale };
   save();
 }
 function resetOsdLayout(orientation: Orientation) {
-  profile.value.osd.layouts[orientation] = {};
+  ownLayout().places[orientation] = {};
   save();
 }
-/** The layout and sizes as the editor opened, to leave without saving; and whether it asks. */
+/** The shown aircraft's layout, given to every other aircraft of its kind. */
+function copyOsdLayout() {
+  const from = ownLayout();
+  const category = findAircraft(osdAircraft.value)?.category;
+  for (const a of AIRCRAFT) {
+    if (a.category === category && a.id !== osdAircraft.value) profile.value.osd.layouts[a.id] = JSON.parse(JSON.stringify(from)) as typeof from;
+  }
+  save();
+  showHint(t.osd.layoutCopied[category ?? 'airplane']);
+}
+/** The layouts as the editor opened, to leave without saving; and whether it asks. */
 let layoutBefore = '';
 const leavingLayout = ref(false);
-const layoutNow = () => JSON.stringify({ layouts: profile.value.osd.layouts, itemScale: profile.value.osd.itemScale });
+const layoutNow = () => JSON.stringify(profile.value.osd.layouts);
 function editLayout() {
   settingsOpen.value = false;
   layoutBefore = layoutNow();
+  layoutPick.value = undefined;
   leavingLayout.value = false;
   editingLayout.value = true;
 }
@@ -907,9 +932,7 @@ function exitLayout() {
   else finishLayout();
 }
 function discardLayout() {
-  const before = JSON.parse(layoutBefore) as Pick<OsdSettings, 'layouts' | 'itemScale'>;
-  profile.value.osd.layouts = before.layouts;
-  profile.value.osd.itemScale = before.itemScale;
+  profile.value.osd.layouts = JSON.parse(layoutBefore) as OsdSettings['layouts'];
   save();
   finishLayout();
 }
@@ -1035,6 +1058,12 @@ function frame(elapsed: number) {
   status.crashed = s.crashed;
   status.turtle = !!s.turtle;
   status.stall = stallWarning(s, status.stall);
+  const pw = s.power;
+  status.power = !!pw;
+  status.rpm = pw?.rpm ?? 0;
+  status.volts = pw?.volts ?? 0;
+  status.amps = pw?.amps ?? 0;
+  status.charge = pw?.charge ?? 0;
   const r = s.rotor;
   status.rotorRpm = r?.rpm ?? 0;
   status.rotorWarning = !r || s.crashed ? undefined
@@ -1296,10 +1325,11 @@ onErrorCaptured((_err, instance) => {
   />
 
   <Osd
-    v-if="(flying && !previewSlug) || editingLayout" :osd="profile.osd" :editing="editingLayout" :view="view"
+    v-if="(flying && !previewSlug) || editingLayout" :osd="profile.osd" :aircraft="osdAircraft" :editing="editingLayout" :view="view"
     :hide-crash="!!trainingSnapshot" :race-crash="raceCrash" :lesson="!!trainingSnapshot"
     :leaving="leavingLayout" :race="raceSnapshot && !raceDone ? raceSnapshot : undefined" :race-pb="racePb?.bestLap"
     @move="moveOsdItem" @scale="scaleOsdItem" @reset="resetOsdLayout" @done="finishLayout"
+    @aircraft="layoutPick = $event" @copy="copyOsdLayout"
     @exit="exitLayout" @discard="discardLayout" @keep="leavingLayout = false"
   >
     <!-- See the layout over every camera view. -->

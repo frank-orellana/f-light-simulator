@@ -395,6 +395,7 @@ async function importFile(e: Event) {
                   <span v-if="item === 'radioScreen'" class="hp">{{ t.osd.radioScreenNote }}</span>
                   <span v-if="item === 'homeArrow'" class="hp">{{ t.osd.homeArrowNote }}</span>
                   <span v-if="item === 'race'" class="hp">{{ t.osd.raceNote }}</span>
+                  <span v-if="item === 'controls'" class="hp">{{ t.osd.controlsNote }}</span>
                 </div>
                 <button class="sw" role="switch" :aria-checked="profile.osd.show[item]" :aria-label="t.osd.items[item]" @click="showItem(item, !profile.osd.show[item])"><i /></button>
               </div>

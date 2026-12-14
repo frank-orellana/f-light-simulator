@@ -31,6 +31,17 @@ const distance = computed(() => convert.value.distance(status.distance));
     <template v-if="osd.flightData.mode && status.assist">
       <dt>{{ t.osd.fields.mode }}</dt><dd>{{ status.assistBySwitch ? t.osd.bySwitch(t.assists[status.assist].name) : t.assists[status.assist].name }}</dd>
     </template>
+    <template v-if="osd.flightData.battery && status.volts">
+      <!-- Orange under a fifth of the charge left. -->
+      <dt>{{ t.osd.fields.battery }}</dt>
+      <dd :class="{ outside: status.charge < 0.2 }">{{ status.volts.toFixed(1) }} <small>V</small> · {{ (status.charge * 100).toFixed(0) }} <small>%</small></dd>
+    </template>
+    <template v-if="osd.flightData.current && status.volts">
+      <dt>{{ t.osd.fields.current }}</dt><dd>{{ status.amps.toFixed(1) }} <small>A</small></dd>
+    </template>
+    <template v-if="osd.flightData.rpm && status.power">
+      <dt>{{ t.osd.fields.rpm }}</dt><dd>{{ status.rpm.toFixed(0) }} <small>{{ t.osd.rpmUnit }}</small></dd>
+    </template>
     <template v-if="status.rotorRpm">
       <!-- Orange outside the rotor's limits. -->
       <dt>{{ t.osd.rotor }}</dt>

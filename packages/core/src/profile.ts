@@ -1,4 +1,4 @@
-import type { FlightMode } from './aircraft.ts';
+import { AIRCRAFT, type FlightMode } from './aircraft.ts';
 import type { AssistLevel } from './assist.ts';
 import { controllerKey } from './controllerInfo.ts';
 import {
@@ -240,7 +240,7 @@ export function migrateProfile(saved: unknown): Profile {
   if (p?.version === 2) {
     const saved = p as Partial<Profile>;
     return {
-      ...defaultProfile(), ...saved, graphics: normalizeGraphics(saved.graphics), osd: normalizeOsd(saved.osd),
+      ...defaultProfile(), ...saved, graphics: normalizeGraphics(saved.graphics), osd: normalizeOsd(saved.osd, AIRCRAFT.map((a) => a.id)),
       keys: normalizeKeys(saved.keys), keyRates: normalizeKeyRates(saved.keyRates), controllers: byModel(saved.controllers ?? {}),
       setups: normalizeSetups(saved.setups),
       progress: normalizeProgress(saved.progress),
