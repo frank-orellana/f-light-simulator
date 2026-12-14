@@ -11,44 +11,6 @@ Finished items are in [docs/others/DONE.md](others/DONE.md), in the same section
 [P]: In progress
 [X]: Done. Should move to DONE.md
 
-## Next (from 2026-12-10)
-The user has started both; bring in their work, then build on it.
-- [ ] In-game menu follow-ups: B to open the menu in flight, controller focus and A/B hints on
-      the selection screens, a mission screen (missions aren't playable yet), an "active input"
-      on the controller chip, and the remaining choices in the design README under "Built
-      differently from the mocks". The implemented menu and Settings are in DONE.md.
-- [P] Airport imagery fetcher (the user's): more aerial imagery around airports. Fit it to
-      the ground pipeline (now in geodata: `pnpm build-place`, cached in
-      its `data/cache/build`), check each source's licence and attribution, and use it for the
-      Plymouth and Boston maps (Maps, below).
-
-## Controller database (from 2026-12-14)
-The owner's request (2026-12-14): a controller manager and a database of known controllers on
-the server, so a new player's controller gets good defaults (check your settings) instead of a
-full guided calibration. Design and decisions: docs/CONTROLLER_DB.md. Built on branch
-`controller-db`, over several PRs. The implemented data model, server, seed, manager, runtime
-defaults, and basic WebXR test are in DONE.md. `[P]` here means built but not yet verified by
-the owner on real hardware.
-
-Who fills what: the app captures what the browser reports; the owner picks connection types,
-confirms names and actions, uploads images and is the only one who marks a fact "tested" or
-"shipped". Looked-up facts carry their source (URL and date) and status "looked up".
-
-### Quest 3 hand remotes (WebXR): remaining
-- [P] Record what the real remotes send and check it against the xr-standard mapping.
-- [P] Capture screen in the 3D scene for immersive VR, same data and flow. So far the
-      manager's VR check: a board of the remotes' raw channels with the expected names in VR;
-      saving is on the manager page afterwards. Naming and picking actions inside VR: still to do.
-
-### Needs the owner's hardware
-- [ ] Capture and test each controller on each connection: Pocket over USB and Bluetooth,
-      HOTAS One over USB, Switch Pro over Bluetooth, Joy-Cons over Bluetooth (first time on a
-      PC), Emax E8 over USB and through Betaflight on the Tinyhawk, Quest 3 remotes in WebXR.
-- [ ] Upload an image for each controller.
-- [ ] Ship the layouts that test well.
-- [ ] Optional HTTPS dev server on the LAN: choose a plugin if the documented `adb reverse` and
-      browser-flag options are not sufficient.
-
 ## Decide early
 Cheap to allow for now, expensive to retrofit. Check these before building nearby code.
 
@@ -106,7 +68,7 @@ Known issues, to deal with later:
 - [P] RadioMaster Pocket (Windows 11, Edge, tested 2026-12-13): over USB-C, SA and SB read as
       axes and the SI dial as Button 2. This may be a browser quirk. Over Bluetooth, SB was
       absent from the raw channels; over USB it appears as an axis. Verify the behavior and
-      layout on each connection (see the controller database hardware checks above).
+      layout on each connection (see the hardware checks under Flight and controls).
 - [ ] Switch Pro controller (Windows 11, Bluetooth, 2026-12-11): in Firefox its sticks are not
       seen, only its buttons; Edge works. Find out what Firefox reports (axes count, mapping)
       and whether it needs its own layout. (Over a USB cable Windows does not show it at all,
@@ -142,6 +104,12 @@ Known issues, to deal with later:
 - [ ] Controllers (setup, guided calibration for every type, dead zone, switches, built-in
       setups, rigs and suggestions): the known-controller database and maker-name labels are
       built (DONE.md); see docs/CONTROLLERS.md, Gaps for remaining work.
+      - [ ] Verify Pocket over USB and Bluetooth, HOTAS One over USB, Switch Pro and Joy-Cons
+        over Bluetooth, Emax E8 over USB and through Betaflight on a Tinyhawk, and Quest 3
+        remotes in WebXR.
+      - [ ] Upload an image for each controller.
+      - [ ] Ship the layouts that test well.
+      - [P] Quest 3 remotes: record what they send and check it against the xr-standard mapping.
 - [ ] The easy and trainer levels' own rates are still fixed.
 - [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
       profile, opened from the selection screens, before or during a flight): the FPV camera
@@ -237,7 +205,7 @@ The plan is TREES.md; steps in its order.
       ghost settings. Play it on a phone and a desktop and tune it. Step 4, the track builder
       (`apps/builder`, `pnpm --filter builder dev`): first slice and test fly in, copy and
       paste and grid snapping; next multi-select, a Marshfield track. Then one gate component for
-      poles, bars and inclined poles, turned sideways (the user's notes of 2026-12-14). Then the map editor, indoor maps
+      poles, bars and inclined poles, turned sideways. Then the map editor, indoor maps
       and multiplayer races below.
 - [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead
       (RACING.md, "Multiplayer").
@@ -287,6 +255,10 @@ The plan is TREES.md; steps in its order.
       models are in; measure each with the `performance` reports.
 
 ## Screen and settings
+- [ ] In-game menu follow-ups: B to open the menu in flight, controller focus and A/B hints on
+      the selection screens, a mission screen (missions aren't playable yet), an "active input"
+      on the controller chip, and the remaining choices in the design README under "Built
+      differently from the mocks". The implemented menu and Settings are in DONE.md.
 - [ ] Welcome screen: a "recommended radio controllers" link (affiliate, with its "we may earn a
       commission" note) once there is a page to link to. "How to set up your controller" opens
       Settings > Controls until there is a guide page.
@@ -329,11 +301,16 @@ The plan is TREES.md; steps in its order.
       web game's back guard, `platform/backButton.ts`; Capacitor's `backButton` event).
 - [ ] Desktop build (Electron or similar) and Steam. Check that WebXR (PC VR through
       SteamVR's OpenXR) works inside the chosen shell before committing to it.
-- [ ] Quest 3 immersive VR (WebXR). First a small test: enter VR in Ground view, fly with a
-      gamepad or a real radio (USB or Bluetooth in the Quest browser?), no UI, and measure
-      frame rate (72–90 fps, drawn per eye). Then in-world UI (the DOM is not visible in
-      immersive VR), headset cameras for Ground and Cockpit, no Chase view (motion sickness).
+- [ ] Quest 3 immersive VR (WebXR). The basic dev test enters VR in Ground view and flies with
+      a gamepad or real radio without UI (DONE.md). Remaining: supported immersive flight,
+      measure frame rate (72–90 fps, drawn per eye), in-world UI (the DOM is not visible in
+      immersive VR), headset cameras for Ground and Cockpit, and no Chase view (motion sickness).
       Could ship as a web app in the Meta store.
+      - [P] Capture controls in the 3D scene: the manager's VR check shows the remotes' raw
+        channels and expected names, but saving happens on the manager page; naming and choosing
+        actions inside VR remain.
+      - [ ] Optional HTTPS dev server on the LAN: choose a plugin only if the documented
+        `adb reverse` and browser-flag options are insufficient.
 - [ ] PC VR in the browser (Chrome and Edge run WebXR on OpenXR, e.g. SteamVR).
 - [ ] *(maybe)* PS5, Xbox, Switch: no web runtime there, so a native client (Godot, Unity
       or Unreal) reusing core, content and the server API. Needs developer approval and kits.
@@ -364,6 +341,9 @@ The plan is TREES.md; steps in its order.
 ## Geodata
 
 ### Next
+- [P] Airport imagery fetcher: fit additional aerial imagery around airports into the ground
+      pipeline (`pnpm build-place`, cached in `data/cache/build`), verify each source's licence
+      and attribution, then use it for Plymouth and Boston (Maps).
 - [ ] **POI detail tiers (Hero / High / Medium / Low) & streaming caps:** classify POIs by target
       fidelity so build time, bundle size, and runtime CDN streaming stay predictable:
       - *Hero*: auto-targets the sharpest native zoom available at the centre, custom/polygon
