@@ -528,7 +528,7 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
       clock += dt;
       if ((wait -= dt) > 0) return;
       wait = EVERY;
-      const wanted = tilesAround(map.origin!, x, z, Math.max(0, height), WORLD_TILES);
+      const wanted = tilesAround(map.origin!, x, z, Math.max(0, height), WORLD_TILES, map.detailZones);
       // Each wanted tile, or the nearest loaded parent standing in for it.
       const shown = new Map<string, Mesh>();
       for (const tile of wanted) {

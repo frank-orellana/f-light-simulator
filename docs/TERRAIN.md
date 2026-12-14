@@ -76,7 +76,12 @@ the aircraft approaches, and some POIs ship with the app.
    (OpenFreeMap MVT taxiway centrelines + `ref`, apron polygons, helipads, and gates, `FLWA` v1)
    dynamically on demand and writes them atomically to disk, so any searched airport upgrades from
    `z3`/`z6` to sharp imagery, elevation, trees, 3D buildings, and paved taxiways/aprons
-   automatically without manual pre-baking. Streamed `FLWA` tiles also register surface checkers
+   automatically without manual pre-baking. Inside a map's `detailZones` (`place.json` /
+   `FieldMap.detailZones`, configurable per POI in geodata), `tilesAround` splits terrain and
+   imagery deeper up to **`z14`** (~3.5 m/px, 14 m DEM) or **`z15`** (~1.7 m/px, 7 m DEM) near
+   the camera, streaming sharper imagery and elevation without bloating `place.json`. Built places
+   also auto-scale imagery rings (`pilot`/`near`/`far`, up to 4096 px) for large multi-runway hubs
+   while allowing manual half-size overrides in geodata. Streamed `FLWA` tiles also register surface checkers
    into `FieldMap.world` (`WorldGround.surfaceAt`) so wheels roll smoothly on asphalt/concrete and
    streamed trees stay clear of taxiways and aprons. OpenFreeMap layers (`FLWB`/`FLWA`, ODbL 1.0)
    remain cleanly separated from public-domain/CC-BY `place.json` manifests (Collective Database)
