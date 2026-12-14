@@ -1389,6 +1389,12 @@ export const es: Messages = {
     saveControl: 'Guardar el control',
     // The manager's screens, buttons and help (docs/CONTROLLER_DB.md, "The manager").
     ux: {
+      colInputName: 'Nombre de la entrada',
+      colInputNameTip: 'El nombre impreso en el mando, como SA o Throttle. Haz clic en una fila para editarla o asignarla.',
+      colInputStatus: 'Estado de la entrada',
+      colInputStatusTip: 'Qué tan segura es la entrada en sí (nombre, tipo y acciones), igual en todas las distribuciones. El estado de su canal en esta distribución está en la columna Canal.',
+      otherLayouts: 'Otras distribuciones de este mando:',
+      noOtherLayouts: 'Este mando aún no tiene otras distribuciones.',
       importFile: 'Importar archivo del juego',
       exportFile: 'Exportar para el juego',
       importUnreadable: (name: string) => `${name} no es un archivo de mando que guarde el juego, así que no se importó nada.`,

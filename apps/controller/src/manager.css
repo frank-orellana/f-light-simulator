@@ -135,7 +135,10 @@
 .cdb .fixed { text-decoration: line-through; opacity: 0.6; }
 
 /* Tables. */
-.cdb .table-wrap { overflow-x: auto; }
+.cdb .table-wrap { overflow: auto; max-height: 72vh; }
+.cdb .table-wrap thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: 0 1px 0 var(--line); }
+.cdb tr.hover td { background: var(--surface-2); }
+.cdb .chan.hover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .cdb table { border-collapse: collapse; width: 100%; }
 .cdb th { text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .cdb td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }

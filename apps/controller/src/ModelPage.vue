@@ -183,7 +183,21 @@ watch(shown, () => { everUnmapped.clear(); everMoved.clear(); });
 /** How many inputs have a channel in the layout shown. */
 const mappedCount = computed(() => inputs.value.filter((i) => shown.value?.channels.some((c) => c.input === i.id)).length);
 const selected = ref<string>();
-const svg = computed(() => (model.value ? controllerSvg(model.value.type, inputs.value, { highlight: lit.value, selected: selected.value }) : ''));
+/** The input under the pointer in the table: lit on the drawing and on its raw channels. */
+const hovered = ref<string>();
+const hoveredChannels = computed(() => new Set((shown.value?.channels ?? []).filter((c) => c.input === hovered.value).map((c) => c.channel)));
+const svg = computed(() => (model.value ? controllerSvg(model.value.type, inputs.value,
+  { highlight: hovered.value ? new Set([...lit.value, hovered.value]) : lit.value, selected: selected.value }) : ''));
+/** What the other layouts of this controller map an input to, for its tooltip. */
+const elsewhere = (id: string) => {
+  const lines = allLayouts.value.filter(({ l }) => l.id !== shown.value?.id).map(({ l, c }) => {
+    const axes = l.match.axes ?? Infinity;
+    const on = l.channels.filter((f) => f.input === id).map((f) => (f.channel >= axes ? t.inputNames.button(f.channel - axes + 1) : t.inputNames.axis(f.channel + 1))
+      + (f.hat ? ` (${f.hat})` : '') + (f.sign === -1 ? ` (${tr.inverted})` : '') + ` · ${tr.status[f.status]}`);
+    return `${layoutLabel(l, c)}: ${on.length ? on.join(', ') : tr.notMapped}`;
+  });
+  return lines.length ? [ux.otherLayouts, ...lines].join('\n') : ux.noOtherLayouts;
+};
 function pickOnDrawing(e: MouseEvent) {
   const id = (e.target as Element).closest('[data-input]')?.getAttribute('data-input');
   if (id) { selected.value = id; open.value = id; }
@@ -456,7 +470,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
             <template v-if="liveChannels.length">
               <div class="channels-grid">
                 <component :is="live ? 'button' : 'div'" v-for="c in liveChannels" :key="c.i" :type="live ? 'button' : undefined"
-                  :class="['chan', { lit: c.moved, unmapped: !c.mapped }]" :title="live ? tr.tips.pickInput(c.name) : (c.mapped ?? tr.notMapped)"
+                  :class="['chan', { lit: c.moved, unmapped: !c.mapped, hover: hoveredChannels.has(c.i) }]" :title="live ? tr.tips.pickInput(c.name) : (c.mapped ?? tr.notMapped)"
                   @click="live && openChannel(c.i)">
                   <span class="top"><span>{{ c.name }}</span><span class="v">{{ c.value.toFixed(2) }}</span></span>
                   <span :class="['who', { none: !c.mapped }]">{{ c.mapped ?? tr.notMapped }}</span>
@@ -500,19 +514,19 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
         <div v-else class="table-wrap">
           <table>
             <thead><tr>
-              <th>{{ tr.input }}</th>
-              <th :title="tr.tips.channelCol">{{ tr.colChannelHere }}</th>
+              <th :title="ux.colInputNameTip">{{ ux.colInputName }}</th>
+              <th :title="tr.tips.channelCol + '\n' + ux.mapStatusTip">{{ tr.colChannelHere }}</th>
               <th :title="Object.values(tr.kindTips).join('\n')">{{ tr.colKindAll }}</th>
               <th :title="tr.tips.addAction">{{ tr.actions }}</th>
-              <th :title="tr.tips.status">{{ tr.statusLabel }}</th>
+              <th :title="ux.colInputStatusTip + '\n' + tr.tips.status">{{ ux.colInputStatus }}</th>
               <th />
             </tr></thead>
             <tbody>
-              <tr v-for="i in inputs" :id="`in-${i.id}`" :key="i.id" :class="['click', { lit: lit.has(i.id), sel: selected === i.id }]"
-                :title="tr.tips.editInput" @click="open = i.id">
+              <tr v-for="i in inputs" :id="`in-${i.id}`" :key="i.id" :class="['click', { lit: lit.has(i.id), sel: selected === i.id, hover: hovered === i.id }]"
+                :title="tr.tips.editInput" @click="open = i.id" @mouseenter="hovered = i.id" @mouseleave="hovered = undefined">
                 <td><strong>{{ i.label }}</strong><div v-if="i.where" class="sub">{{ i.where }}</div></td>
                 <td>
-                  <div class="map-cell">
+                  <div class="map-cell" :title="elsewhere(i.id)">
                     <code v-if="channelsOf(i.id)">{{ channelsOf(i.id) }}</code>
                     <span v-if="mapStatus(i.id)" :class="['pill', mapStatus(i.id)]" :title="ux.mapStatusTip">{{ tr.status[mapStatus(i.id)!] }}</span>
                     <span v-else class="none">{{ tr.notMapped }}</span>

@@ -1403,6 +1403,12 @@ export const en = {
     saveControl: 'Save the control',
     // The manager's screens, buttons and help (docs/CONTROLLER_DB.md, "The manager").
     ux: {
+      colInputName: 'Input name',
+      colInputNameTip: 'The name printed on the controller, like SA or Throttle. Click a row to edit it or map it.',
+      colInputStatus: 'Input status',
+      colInputStatusTip: 'How sure the input itself is (its name, kind and actions), the same in every layout. The status of its channel in this layout is in the Channel column.',
+      otherLayouts: 'Other layouts of this controller:',
+      noOtherLayouts: 'No other layouts of this controller yet.',
       importFile: 'Import a game file',
       exportFile: 'Export for the game',
       importUnreadable: (name: string) => `${name} isn't a controller file the game saves, so nothing was imported.`,
