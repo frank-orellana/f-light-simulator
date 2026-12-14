@@ -108,7 +108,7 @@ function saveMapping() {
     sources: [ownerSource(live ? `moved it: ${channelName(map.channel)}` : `picked by hand: ${channelName(map.channel)}`)],
   };
   const { channels } = mapChannel(l.channels, fact);
-  emit('save', 'layout', { ...l, channels: [...channels, fact], ...(live && l.status !== 'shipped' && { status: 'tested', tested }) });
+  emit('save', 'layout', { ...l, channels, ...(live && l.status !== 'shipped' && { status: 'tested', tested }) });
   heard.value = null;
 }
 const unmap = (c: ChannelFact) => props.layout && emit('save', 'layout', { ...props.layout, channels: props.layout.channels.filter((x) => x !== c) });
