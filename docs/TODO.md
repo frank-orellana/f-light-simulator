@@ -13,10 +13,10 @@ Finished items are in [docs/others/DONE.md](others/DONE.md), in the same section
 
 ## Next (from 2026-12-10)
 The user has started both; bring in their work, then build on it.
-- [ ] Aircraft menu redesign (the user's design): the start menu's aircraft choice. The setup
+- [X] Aircraft menu redesign (the user's design): the start menu's aircraft choice. The setup
       screen (`ui/AircraftSetup.vue`, opened by "Set up …" under the aircraft cards) should
       find its place in it.
-- [P] In-game menu and Settings (docs/design/README.md): quick buttons with toasts, lessons
+- [X] In-game menu and Settings (docs/design/README.md): quick buttons with toasts, lessons
       using them and the redesigned Settings are in. Done 2026-12-13: no Paused panel. The Menu
       button (and Esc) opens the selection screens over the paused run: free flight the
       aircraft/map screen, a lesson the lesson list, a race the race screen. Each shows Back to
@@ -27,7 +27,7 @@ The user has started both; bring in their work, then build on it.
       and A/B hints on the selection screens; a mission
       screen (missions aren't playable yet); the controller chip needs an "active input"; the
       choices listed in the design README under "Built differently from the mocks".
-- [ ] Airport imagery fetcher (the user's): more aerial imagery around airports. Fit it to
+- [P] Airport imagery fetcher (the user's): more aerial imagery around airports. Fit it to
       the ground pipeline (now in geodata: `pnpm build-place`, cached in
       its `data/cache/build`), check each source's licence and attribution, and use it for the
       Plymouth and Boston maps (Maps, below).
@@ -42,7 +42,7 @@ The user has started both; bring in their work, then build on it.
 
 ## From the user's notes (2026-12-13)
 Controller and crash notes from testing a RadioMaster Pocket on Windows 11, Edge, USB-C.
-- [ ] RadioMaster Pocket over USB-C in Edge: the SA and SB switches are read as axes, and the SI
+- [P] RadioMaster Pocket over USB-C in Edge: the SA and SB switches are read as axes, and the SI
       dial as Button 2. Maybe a browser quirk (a guess); if so, the known-controller names below
       can fix it. Over Bluetooth, SB showed nothing in the raw channels (Bluetooth HID may carry
       only 8 channels); over USB it does show, as an axis.
@@ -53,7 +53,7 @@ Controller and crash notes from testing a RadioMaster Pocket on Windows 11, Edge
 ## From the user's notes (2026-12-14)
 Third round of testing, on main after the 2026-12-13 fixes. The rest of these notes are done
 (DONE.md).
-- [ ] Poles above the ground (floating) should count a pass above and below them, like a bar
+- [X] Poles above the ground (floating) should count a pass above and below them, like a bar
       past its ends. Inclined poles may come later, so one component that turns sideways to be
       a pole, a bar or an inclined pole, with the same rules for each (Race mode, below).
 
