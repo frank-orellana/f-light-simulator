@@ -24,7 +24,7 @@ test('valid settings are kept', () => {
     show: { flightData: false, attitude: true, performance: true, radioScreen: false, race: false, homeArrow: false, controls: true, droneOsd: false },
     flightData: { height: false, speed: true, distance: false, throttle: true, mode: false, battery: false, current: true, rpm: true },
     layouts: {
-      whoop: { places: { landscape: { attitude: { x: 0.5, y: 0 } }, portrait: { performance: { x: 1, y: 0.2 } } }, itemScale: { radioScreen: 2 } },
+      drone: { places: { landscape: { attitude: { x: 0.5, y: 0 } }, portrait: { performance: { x: 1, y: 0.2 } } }, itemScale: { radioScreen: 2 } },
     },
   };
   const p = migrateProfile({ ...defaultProfile(), graphics, osd });
@@ -39,15 +39,15 @@ test('invalid or partial settings fall back field by field', () => {
   const o = normalizeOsd({
     units: 'furlongs', show: { attitude: true, radar: true },
     layouts: {
-      cadet: { places: { landscape: { performance: { x: 2, y: -1 }, sticks: { x: 0, y: 0 }, radar: { x: 0, y: 0 }, attitude: { x: 0.5 } }, portrait: null } },
-      racer: { places: { landscape: { radar: { x: 0, y: 0 } } } }, // nothing left: dropped
-      'bad id!': { places: { landscape: { attitude: { x: 0, y: 0 } } } },
+      airplane: { places: { landscape: { performance: { x: 2, y: -1 }, sticks: { x: 0, y: 0 }, radar: { x: 0, y: 0 }, attitude: { x: 0.5 } }, portrait: null } },
+      drone: { places: { landscape: { radar: { x: 0, y: 0 } } } }, // nothing left: dropped
+      boat: { places: { landscape: { attitude: { x: 0, y: 0 } } } }, // not a kind of aircraft
     },
   });
   assert.equal(o.units, 'metric');
   assert.equal(normalizeOsd({ opacity: 3 }).opacity, 1);
   assert.deepEqual(o.show, { ...defaultOsd().show, attitude: true });
-  assert.deepEqual(o.layouts, { cadet: { places: { landscape: { performance: { x: 1, y: 0 } }, portrait: {} }, itemScale: {} } });
+  assert.deepEqual(o.layouts, { airplane: { places: { landscape: { performance: { x: 1, y: 0 } }, portrait: {} }, itemScale: {} } });
   assert.deepEqual(normalizeOsd(null), defaultOsd());
 });
 
@@ -61,7 +61,7 @@ test('the on-screen sticks are shown unless turned off; they left the OSD', () =
   assert.equal(migrateProfile({ version: 2, touch: 'auto' }).touch, 'on'); // before 0.3
   assert.equal(migrateProfile({ version: 2, touch: 'off' }).touch, 'off');
   assert.equal(migrateProfile({ version: 2 }).touch, 'on');
-  const osd = normalizeOsd({ show: { sticks: true }, layouts: { landscape: { sticks: { x: 0, y: 0 } } } }, ['cadet']);
+  const osd = normalizeOsd({ show: { sticks: true }, layouts: { landscape: { sticks: { x: 0, y: 0 } } } });
   assert.equal('sticks' in osd.show, false);
   assert.deepEqual(osd.layouts, {});
 });
@@ -109,26 +109,24 @@ test('OSD opacity per element: its own, else the one for all; unknown and invali
 });
 
 test('OSD size per element: within its range, else its usual size; unknown and invalid dropped', () => {
-  const osd = normalizeOsd({ layouts: { whoop: { itemScale: { radioScreen: 2.5, attitude: 9, performance: 0.1, sticks: 2, flightData: 'x' } } } });
-  assert.deepEqual(osd.layouts.whoop!.itemScale, { radioScreen: 2.5, attitude: OSD_SCALE.max, performance: OSD_SCALE.min });
-  assert.equal(osdScale(osd, 'whoop', 'radioScreen'), 2.5);
-  assert.equal(osdScale(osd, 'whoop', 'flightData'), 1);
-  assert.equal(osdScale(osd, 'cadet', 'radioScreen'), 1); // another aircraft: its own sizes
+  const osd = normalizeOsd({ layouts: { drone: { itemScale: { radioScreen: 2.5, attitude: 9, performance: 0.1, sticks: 2, flightData: 'x' } } } });
+  assert.deepEqual(osd.layouts.drone!.itemScale, { radioScreen: 2.5, attitude: OSD_SCALE.max, performance: OSD_SCALE.min });
+  assert.equal(osdScale(osd, 'drone', 'radioScreen'), 2.5);
+  assert.equal(osdScale(osd, 'drone', 'flightData'), 1);
+  assert.equal(osdScale(osd, 'airplane', 'radioScreen'), 1); // another kind: its own sizes
   assert.deepEqual(normalizeOsd({}).layouts, {});
 });
 
-test('OSD layouts are per aircraft; one saved before that becomes every aircraft\'s own', () => {
+test('OSD layouts are per kind of aircraft; one saved before that becomes each kind\'s own', () => {
   const old = { layouts: { landscape: { attitude: { x: 0.2, y: 0.1 } }, portrait: {} }, itemScale: { race: 1.5 } };
-  const osd = normalizeOsd(old, ['cadet', 'whoop']);
+  const osd = normalizeOsd(old);
   const layout = { places: { landscape: { attitude: { x: 0.2, y: 0.1 } }, portrait: {} }, itemScale: { race: 1.5 } };
-  assert.deepEqual(osd.layouts, { cadet: layout, whoop: layout });
-  assert.notEqual(osd.layouts.cadet, osd.layouts.whoop); // changing one leaves the other
-  assert.deepEqual(osdLayoutOf(osd, 'racer'), emptyOsdLayout());
-  // An empty old layout gives no aircraft a layout of its own.
-  assert.deepEqual(normalizeOsd({ layouts: { landscape: {}, portrait: {} }, itemScale: {} }, ['cadet']).layouts, {});
-  // Through the profile, every aircraft in the catalogue gets it.
-  const p = migrateProfile({ ...defaultProfile(), osd: old });
-  assert.deepEqual(p.osd.layouts.racer, layout);
+  assert.deepEqual(osd.layouts, { airplane: layout, helicopter: layout, drone: layout });
+  assert.notEqual(osd.layouts.airplane, osd.layouts.drone); // changing one leaves the others
+  assert.deepEqual(osdLayoutOf(normalizeOsd({}), 'drone'), emptyOsdLayout());
+  // An empty old layout gives no kind a layout of its own.
+  assert.deepEqual(normalizeOsd({ layouts: { landscape: {}, portrait: {} }, itemScale: {} }).layouts, {});
+  assert.deepEqual(migrateProfile({ ...defaultProfile(), osd: old }).osd.layouts.helicopter, layout);
 });
 
 test('OSD elements for some aircraft only', () => {

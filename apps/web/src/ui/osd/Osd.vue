@@ -4,7 +4,7 @@ import {
   OSD_SCALE, PLACED_OSD_ITEMS, osdItemFor, osdLayoutOf, osdOpacity, osdScale,
   type Orientation, type OsdItem, type OsdPlacement, type OsdSettings, type PlacedOsdItem,
 } from '@f-light/core/settings';
-import { AIRCRAFT, findAircraft, isFlyable } from '@f-light/core/aircraft';
+import { AIRCRAFT_CATEGORIES, findAircraft, type AircraftCategory } from '@f-light/core/aircraft';
 import { t } from '../../i18n';
 import { status } from '../live';
 import type { AssistLevel } from '@f-light/core/assist';
@@ -31,7 +31,7 @@ import type { CrashRule } from '@f-light/core/race/track';
  * scale: an element's size, set in the editor; exit: leave without saving (asked first when
  * something changed); keep: keep editing after all.
  */
-/** aircraft: the aircraft (its id) whose layout is drawn and edited; each has its own. */
+/** aircraft: the aircraft (its id) drawn for; its kind's layout is drawn and edited (each kind has its own). */
 const props = defineProps<{
   osd: OsdSettings; aircraft: string; editing: boolean; view: View; hideCrash?: boolean; raceCrash?: CrashRule; lesson?: boolean;
   leaving?: boolean;
@@ -41,9 +41,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   move: [orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement];
   scale: [item: PlacedOsdItem, scale: number];
-  /** In the editor: lay out another aircraft; copy this layout to every aircraft of its kind. */
-  aircraft: [id: string];
-  copy: [];
+  /** In the editor: lay out another kind of aircraft. */
+  category: [category: AircraftCategory];
   reset: [orientation: Orientation];
   done: [];
   exit: [];
@@ -57,8 +56,6 @@ const ELEMENTS: Record<PlacedOsdItem, Component> = {
 };
 const spec = computed(() => findAircraft(props.aircraft));
 const category = computed(() => spec.value?.category ?? 'airplane');
-/** The aircraft the editor can lay out. */
-const flyable = AIRCRAFT.filter(isFlyable);
 /** The race info in the layout editor when no race is flown, to place it. */
 const SAMPLE_RACE: RaceSnapshot = {
   phase: 'racing', countdown: 0, holdControls: false, time: 42.3, lap: 2, laps: 3, gate: 4, gates: 9,
@@ -104,7 +101,7 @@ watch(() => props.editing, (on) => { if (!on) selected.value = undefined; });
 function setScale(e: Event) {
   if (selected.value) emit('scale', selected.value, Number((e.target as HTMLInputElement).value) / 100);
 }
-const scaleOf = (item: PlacedOsdItem) => osdScale(props.osd, props.aircraft, item);
+const scaleOf = (item: PlacedOsdItem) => osdScale(props.osd, category.value, item);
 
 const area = ref<HTMLElement>();
 const dragged = ref<{ target: Target; placement: OsdPlacement }>();
@@ -115,14 +112,14 @@ let grab: { el: HTMLElement; dx: number; dy: number; moved: boolean } | undefine
 /** CSS for an element: its placement, and the race info lifted above the sticks by default. */
 function itemStyle(item: PlacedOsdItem) {
   const style = placementStyle(placement(item), scaleOf(item));
-  const lifted = item === 'race' && orientation.value === 'landscape' && !osdLayoutOf(props.osd, props.aircraft).places.landscape.race
+  const lifted = item === 'race' && orientation.value === 'landscape' && !osdLayoutOf(props.osd, category.value).places.landscape.race
     && dragged.value?.target !== 'race';
   return { ...style, ...(lifted && RACE_LIFT), '--osd-bg': `rgba(0, 0, 0, ${osdOpacity(props.osd, item)})` };
 }
 
 function placement(target: Target) {
   if (dragged.value?.target === target) return dragged.value.placement;
-  return target === 'toolbar' ? toolbarAt.value : placementOf(props.osd, props.aircraft, category.value, orientation.value, target);
+  return target === 'toolbar' ? toolbarAt.value : placementOf(props.osd, category.value, orientation.value, target);
 }
 
 function pick(target: Target, e: PointerEvent) {
@@ -192,8 +189,8 @@ function drop() {
         <p>{{ t.osd.layoutHint }}</p>
         <label class="for">
           <span>{{ t.osd.layoutFor }}</span>
-          <select :value="aircraft" @change="emit('aircraft', ($event.target as HTMLSelectElement).value)">
-            <option v-for="a in flyable" :key="a.id" :value="a.id">{{ t.aircraft[a.id as keyof typeof t.aircraft].name }}</option>
+          <select :value="category" @change="emit('category', ($event.target as HTMLSelectElement).value as AircraftCategory)">
+            <option v-for="c in AIRCRAFT_CATEGORIES" :key="c" :value="c">{{ t.osd.layoutCategories[c] }}</option>
           </select>
         </label>
         <p v-if="canRotate" class="orientation">{{ t.osd.editingLayout[orientation] }}</p>
@@ -207,7 +204,6 @@ function drop() {
         </label>
         <div>
           <slot name="actions" />
-          <button @click="emit('copy')">{{ t.osd.copyLayout[category] }}</button>
           <button @click="emit('reset', orientation)">{{ t.osd.resetLayout }}</button>
           <button @click="emit('exit')">{{ t.osd.exit }}</button>
           <button class="done" @click="emit('done')">{{ t.osd.done }}</button>

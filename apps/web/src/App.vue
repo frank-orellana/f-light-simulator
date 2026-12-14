@@ -6,7 +6,9 @@ import { NEUTRAL, type StickMode } from '@f-light/core/input';
 import type { Quat, Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
-import { AIRCRAFT, CADET, createFlightModel, findAircraft, hasFlaps, isFlyable, type AirplaneLook } from '@f-light/core/aircraft';
+import {
+  AIRCRAFT, CADET, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftCategory, type AirplaneLook,
+} from '@f-light/core/aircraft';
 import { findMap } from '@f-light/core/maps';
 import { isShown } from '@f-light/core/release';
 import { CRASH_RESET, FlightSession } from '@f-light/core/session';
@@ -872,16 +874,22 @@ function changeOsd(osd: OsdSettings) {
   save();
 }
 /**
- * The aircraft whose OSD layout is shown (each has its own): in the editor, the one picked
- * there; in flight, the one flown; else the last one chosen on the start screen.
+ * The aircraft the OSD is drawn for; its kind's layout is shown (each kind has its own). In
+ * flight, the one flown, else the last one chosen on the start screen; in the editor, a kind
+ * picked there stands in with its first flyable aircraft.
  */
-const layoutPick = ref<string>();
-const osdAircraft = computed(() => (editingLayout.value && layoutPick.value)
-  || (flying.value && flown.value) || profile.value.flight.aircraft);
-/** The shown aircraft's own layout, made when it has none yet. */
+const layoutPick = ref<AircraftCategory>();
+const osdAircraft = computed(() => {
+  const base = (flying.value && flown.value) || profile.value.flight.aircraft;
+  const pick = editingLayout.value && layoutPick.value;
+  if (!pick || findAircraft(base)?.category === pick) return base;
+  return AIRCRAFT.find((a) => a.category === pick && isFlyable(a))?.id ?? base;
+});
+const osdCategory = computed(() => findAircraft(osdAircraft.value)?.category ?? 'airplane');
+/** The shown kind's own layout, made when it has none yet. */
 function ownLayout() {
   const layouts = profile.value.osd.layouts;
-  return (layouts[osdAircraft.value] ??= emptyOsdLayout());
+  return (layouts[osdCategory.value] ??= emptyOsdLayout());
 }
 function moveOsdItem(orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement) {
   const l = ownLayout();
@@ -898,16 +906,6 @@ function scaleOsdItem(item: PlacedOsdItem, scale: number) {
 function resetOsdLayout(orientation: Orientation) {
   ownLayout().places[orientation] = {};
   save();
-}
-/** The shown aircraft's layout, given to every other aircraft of its kind. */
-function copyOsdLayout() {
-  const from = ownLayout();
-  const category = findAircraft(osdAircraft.value)?.category;
-  for (const a of AIRCRAFT) {
-    if (a.category === category && a.id !== osdAircraft.value) profile.value.osd.layouts[a.id] = JSON.parse(JSON.stringify(from)) as typeof from;
-  }
-  save();
-  showHint(t.osd.layoutCopied[category ?? 'airplane']);
 }
 /** The layouts as the editor opened, to leave without saving; and whether it asks. */
 let layoutBefore = '';
@@ -1338,7 +1336,7 @@ onErrorCaptured((_err, instance) => {
     :hide-crash="!!trainingSnapshot" :race-crash="raceCrash" :lesson="!!trainingSnapshot"
     :leaving="leavingLayout" :race="raceSnapshot && !raceDone ? raceSnapshot : undefined" :race-pb="racePb?.bestLap"
     @move="moveOsdItem" @scale="scaleOsdItem" @reset="resetOsdLayout" @done="finishLayout"
-    @aircraft="layoutPick = $event" @copy="copyOsdLayout"
+    @category="layoutPick = $event"
     @exit="exitLayout" @discard="discardLayout" @keep="leavingLayout = false"
   >
     <!-- See the layout over every camera view. -->

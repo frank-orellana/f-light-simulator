@@ -31,15 +31,14 @@ const BASE: Layout = {
 };
 
 /**
- * The default layout of each kind of aircraft: where an aircraft's elements start before the
- * player moves them. The same for now: each kind shows only its own elements (OSD_ITEM_CATEGORIES).
+ * The default layout of each kind of aircraft: where its elements start before the player
+ * moves them. The same for now: each kind shows only its own elements (OSD_ITEM_CATEGORIES).
  */
 export const DEFAULT_LAYOUTS: Record<AircraftCategory, Layout> = { airplane: BASE, helicopter: BASE, drone: BASE };
 
-/** Where an element sits for an aircraft: where the player put it, else its category's default. */
-export const placementOf = (
-  osd: OsdSettings, aircraft: string, category: AircraftCategory, orientation: Orientation, item: PlacedOsdItem,
-) => osdLayoutOf(osd, aircraft).places[orientation][item] ?? DEFAULT_LAYOUTS[category][orientation][item];
+/** Where an element sits for a kind of aircraft: where the player put it, else the default. */
+export const placementOf = (osd: OsdSettings, category: AircraftCategory, orientation: Orientation, item: PlacedOsdItem) =>
+  osdLayoutOf(osd, category).places[orientation][item] ?? DEFAULT_LAYOUTS[category][orientation][item];
 
 /**
  * The race info's default place in landscape is above the left on-screen stick: the area
