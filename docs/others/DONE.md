@@ -96,6 +96,13 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       Done: on the race results, one per race (`race.tips` in the locales, `ui/raceTips.ts`).
 - [x] Race guide past a pole (2026-12-14): at half the pole's drawn height, beside it, not at the
       middle of the height a pass counts up to (three times the pole's).
+- [x] Arming without a switch (2026-12-14): with no arm switch set, a drone arms on its own 3 s
+      after a reset (props at idle), or when the throttle goes up; once flown, landing with the
+      throttle down disarms it until the throttle goes up again (core `AUTO_ARM_SECONDS`). The
+      keyboard's arm key (E) works too, even over a controller whose arm switch reads off (a
+      radio that is charging): any input that arms the motors arms them (`combineInputs`).
+- [x] Race gates without numbers (2026-12-14): in a race the course numbers above the gates are
+      gone; the builder still shows them (`setRace(track, start, numbers)`).
 - [x] Race loading screen (2026-12-14): the race and its countdown wait behind it until the
       frame rate settles near the start (30 frames in a row under 50 ms, or 8 s at most).
 - [x] Track builder (2026-12-14): copy a gate (Ctrl+C) and paste it where the view looks
@@ -105,6 +112,13 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       in the track builder keeps that slot alone.
 
 ## Screen and settings
+- [x] Keys in the Controls settings (2026-12-14): grouped as in the controller setup (Sticks, All
+      aircraft, Drones, Airplanes, Helicopter, Simulator; core `KEY_GROUPS`), with new keys that
+      flip a switch: arm motors (E), turtle mode (Q), landing gear (L), throttle hold (H). Until
+      pressed, a key leaves its switch unset. A saved key that already holds a new default
+      leaves the new action with no key ("None").
+- [x] Builder: Ctrl and drag on the arrows (or ring) or on the picked gate or slot turns it, left
+      and right, in 15° steps; with Shift, freely (2026-12-14).
 - [x] OSD layouts per kind of aircraft (2026-12-14): airplanes, helicopters and drones each keep
       their own layout and sizes; the layout editor shows which kind it lays out and can switch
       to another. A layout saved before this became each kind's own.
