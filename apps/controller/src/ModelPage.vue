@@ -37,6 +37,8 @@ const emit = defineEmits<{
   image: [blob: Blob | null, modelId: string];
   pause: [on: boolean, pad: number];
   layoutHere: [pad: LivePad, connectionId: string];
+  'exportPortable': [modelId: string];
+  'importPortable': [text: string, modelId: string];
 }>();
 const tr = t.controllerDb;
 const ux = tr.ux;
@@ -65,6 +67,12 @@ function saveModel() {
   emit('save', 'model', { ...m, name: form.name.trim() || m.name, maker: form.maker.trim() || undefined, type: form.type,
     notes: form.notes.trim() || undefined, status: form.status });
 }
+function setModelStatus(e: Event) {
+  const value = (e.target as HTMLSelectElement).value;
+  const m = model.value;
+  if (!m || !HAND.some((status) => status === value)) return;
+  emit('save', 'model', { ...m, status: value as FactStatus });
+}
 function removeModel() {
   const m = model.value;
   if (!m || !ask(tr.removeModel(m.name))) return;
@@ -80,7 +88,7 @@ async function pickImage(e: Event) {
 // matches best here, else the first), lit up by a connected controller it applies to.
 const allLayouts = computed(() => connections.value.flatMap((c) => layoutsOf(c.id).map((l) => ({ l, c }))));
 const padFor = (l: KnownLayout) => props.pads
-  .map((p) => ({ p, score: scoreLayout(l, p, props.sys)?.score ?? (p.key === l.match.key ? 1 : 0) }))
+  .map((p) => ({ p, score: scoreLayout(l, p, props.sys)?.score ?? 0 }))
   .filter((x) => x.score > 0).sort((a, b) => b.score - a.score)[0]?.p;
 const picked = ref<string | null>(null);
 const shown = computed(() => {
@@ -94,6 +102,7 @@ const shown = computed(() => {
   }
   return best?.l ?? list[0]?.l ?? null;
 });
+const otherLayouts = computed(() => allLayouts.value.filter(({ l }) => l.id !== shown.value?.id));
 const live = computed(() => {
   const l = shown.value;
   const pad = l && padFor(l);
@@ -107,7 +116,7 @@ const layoutLabel = (l: KnownLayout, c: { kind: keyof typeof tr.connectionKinds;
   const system = [m.browser, m.os, m.platform && m.platform !== 'web' ? m.platform : ''].filter(Boolean).join(' / ') || tr.anySystem;
   const counts = m.axes === undefined && m.buttons === undefined ? tr.anyCounts : tr.countsShort(m.axes ?? 0, m.buttons ?? 0);
   const conn = tr.connectionKinds[c.kind] + (c.via ? ` (${c.via})` : '');
-  return tr.layoutOption(conn, system, counts, tr.status[l.status]) + (padFor(l) ? tr.connectedNow : '');
+  return tr.layoutOption(conn, system, counts, tr.status[l.status]);
 };
 
 // Each channel's resting value: its recorded rest, else what it read when first seen; and when
@@ -283,6 +292,14 @@ function exportFile() {
   downloadController(l.match.key, profileFromLayout(props.db, l, m, 2), `${m.name} ${l.match.key}`);
 }
 const fileInput = ref<HTMLInputElement>();
+const portableInput = ref<HTMLInputElement>();
+async function importPortableFile(e: Event) {
+  const el = e.target as HTMLInputElement;
+  const file = el.files?.[0];
+  el.value = '';
+  if (!file) return;
+  try { emit('importPortable', await file.text(), props.modelId); } catch (error) { fileNote.value = `${tr.portableImportFailed} ${String(error)}`; }
+}
 async function importFile(e: Event) {
   const el = e.target as HTMLInputElement;
   const file = el.files?.[0];
@@ -379,6 +396,25 @@ function copyInputs() {
   if (list.length) emit('saveMany', list);
   copyFrom.value = '';
 }
+const copyFromLayout = ref('');
+function copyMappings() {
+  const target = shown.value;
+  const source = allLayouts.value.find(({ l }) => l.id === copyFromLayout.value)?.l;
+  if (!target || !source || source.id === target.id) return;
+  if ((target.channels.length || target.status === 'shipped') && !ask(tr.copyMappingsConfirm(layoutLabel(target, connections.value.find((c) => c.id === target.connectionId)!),
+    layoutLabel(source, connections.value.find((c) => c.id === source.connectionId)!)))) return;
+  const note = ownerSource(`copied mappings from ${source.id}`);
+  emit('save', 'layout', {
+    ...target,
+    channels: source.channels.map((channel) => ({
+      ...channel, status: 'guessed' as const, tested: undefined, sources: [...channel.sources, note].slice(-20),
+    })),
+    status: 'guessed',
+    tested: undefined,
+    sources: [...target.sources, note].slice(-20),
+  });
+  copyFromLayout.value = '';
+}
 
 // --- Connections and layouts.
 const addingConnection = ref(false);
@@ -420,7 +456,11 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
         <h1>{{ model.name }}</h1>
         <div class="row small muted">
           <span>{{ [model.maker, t.controllerTypes[model.type]].filter(Boolean).join(' · ') }}</span>
-          <span :class="['pill', model.status]" :title="tr.tips.status">{{ tr.status[model.status] }}</span>
+          <label class="status-control" :title="tr.tips.modelStatus">{{ tr.statusLabel }}
+            <select :value="model.status" :disabled="busy" :aria-label="tr.statusLabel" @change="setModelStatus">
+              <option v-for="status in FACT_STATUSES" :key="status" :value="status" :disabled="!HAND.includes(status) && status !== model.status">{{ tr.status[status] }}</option>
+            </select>
+          </label>
           <span class="help" :title="sourceText(model)">{{ tr.sources(model.sources.length) }}</span>
         </div>
       </div>
@@ -444,7 +484,18 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
         <button type="button" :disabled="busy" :title="tr.tips.importFile" @click="fileInput?.click()">⤓ {{ ux.importFile }}</button>
         <button type="button" :title="tr.tips.exportFile" @click="exportFile">⤒ {{ ux.exportFile }}</button>
         <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
+        <button type="button" :disabled="busy" :title="tr.tips.portableExport" @click="emit('exportPortable', model.id)">⤒ {{ ux.exportController }}</button>
+        <button type="button" :disabled="busy" :title="tr.tips.portableImportController" @click="portableInput?.click()">⤓ {{ ux.importController }}</button>
+        <input ref="portableInput" type="file" accept=".json,application/json" hidden @change="importPortableFile">
       </template>
+    </div>
+    <div v-if="shown && otherLayouts.length" class="row copy-mappings">
+      <span class="small muted">{{ ux.copyMappings }}</span>
+      <select v-model="copyFromLayout" :aria-label="ux.copyMappings">
+        <option value="">{{ ux.chooseLayout }}</option>
+        <option v-for="{ l, c } in otherLayouts" :key="l.id" :value="l.id">{{ layoutLabel(l, c) }}</option>
+      </select>
+      <button type="button" :disabled="!copyFromLayout || busy" :title="tr.tips.copyMappings" @click="copyMappings">{{ ux.copyMappingsButton }}</button>
     </div>
     <p v-if="fileNote" class="callout info small" role="status" style="margin-bottom: 14px">{{ fileNote }}
       <button type="button" class="sm ghost" :aria-label="tr.cancel" @click="fileNote = ''">✕</button></p>

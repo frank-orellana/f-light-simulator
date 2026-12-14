@@ -97,12 +97,16 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
 - **New controller:** one dialog with name, type and connection as segmented choices: from a
   connected one (then straight to its page), from telemetry (one guessed input per channel
   players set up), or by hand.
-- **Controller page:** a header with the photo or type icon and Edit details (details, photo
-  and removing the controller in a dialog). Under it a bar that stays on top while scrolling:
+- **Controller page:** a header with the photo or type icon, a directly editable status selector
+  (Guessed or Looked up), and Edit details (details, photo and removing the controller in a
+  dialog). Under it a bar that stays on top while scrolling:
   **Mapping for** picks the layout shown (the one the connected controller matches best by
   default), with how many inputs it maps, Live when the controller is connected, New layout for
   this browser when the match is not exact, and Capture all inputs. Three views below:
   - *Inputs:* the drawing and the live channels on the left, the inputs table on the right.
+    When the model has multiple layouts, **Copy all mappings** copies the channel assignments
+    from another layout of the same controller into the one shown. It confirms before replacing
+    existing assignments and marks the copied facts guessed.
     Each channel chip shows its value, a meter and the input the layout maps it to; it lights
     while it moves (amber when it is not mapped). Clicking a chip asks which input is on that
     channel (pick one, or name a new one) and saves it in the layout shown. Only mapped
@@ -245,6 +249,14 @@ game imports in its settings (`profileFromLayout` in `files.ts`). Import a game 
 back and maps its actions into the layout shown as guessed (`channelsFromProfile`); a control
 split over two inputs in the file keeps its positive way only. The owner can also upload a photo as the model's image; nothing from vendor
 sites is fetched or committed.
+
+**Portable database files:** Export controller data writes one controller's model, inputs,
+connections, layouts, mappings, sources, issues and photo to a versioned JSON file. Export
+database writes all of those records for every controller. Import accepts either portable file;
+records whose IDs already exist are skipped, and new records are checked by the same database
+validator before they are saved. Photos are embedded in the JSON file. These portable files
+preserve database details that game setup files do not, and are separate from the game's import
+and export format.
 
 ## Decisions
 

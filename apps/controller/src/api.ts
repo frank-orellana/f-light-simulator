@@ -43,6 +43,12 @@ export const api = {
   imageUrl: (modelId: string, updatedAt = 0) => `${BASE}/images/${encodeURIComponent(modelId)}?v=${updatedAt}`,
   putImage: (modelId: string, blob: Blob) =>
     call<AnyRecord>(`/images/${encodeURIComponent(modelId)}`, { method: 'PUT', body: blob, headers: { 'content-type': blob.type } }),
+  getImage: async (modelId: string): Promise<Blob> => {
+    if (!BASE) throw new ApiError(0, 'no_server');
+    const res = await fetch(`${BASE}/images/${encodeURIComponent(modelId)}`);
+    if (!res.ok) throw new ApiError(res.status, String(res.status));
+    return res.blob();
+  },
   removeImage: (modelId: string) => call<AnyRecord>(`/images/${encodeURIComponent(modelId)}`, { method: 'DELETE' }),
 };
 

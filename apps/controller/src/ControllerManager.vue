@@ -18,6 +18,10 @@ import IssuesPage from './IssuesPage.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
 import XrSeenCard from './XrSeenCard.vue';
 import { TYPE_ICON } from './ui';
+import {
+  blobFromDataUrl, dataUrlFromBlob, downloadPortableFile, entriesToImport, makePortableFile,
+  parsePortableFile, withoutImportedImage, type PortableControllerFile,
+} from './portable';
 
 type Page = { page: 'list' } | { page: 'model'; id: string } | { page: 'capture'; layoutId: string; pad: number }
   | { page: 'seen' } | { page: 'issues' } | { page: 'vr' };
@@ -93,6 +97,65 @@ const loadSeed = () => run(async () => { const r = await api.seed(); tell(tr.see
 const loadSeen = async () => { try { seen.value = await api.seen(); } catch (e) { tell(why(e), true); } };
 
 onMounted(load);
+
+const portableInput = ref<HTMLInputElement>();
+async function exportController(modelId: string) {
+  if (!db.value) return;
+  const model = db.value.models.find((m) => m.id === modelId);
+  if (!model) return;
+  try {
+    const images: PortableControllerFile['images'] = {};
+    if (model.image) images[model.id] = { mime: model.image.mime, dataUrl: await dataUrlFromBlob(await api.getImage(model.id)) };
+    downloadPortableFile(makePortableFile(db.value, 'controller', model.id, images), model.name);
+  } catch (e) { tell(why(e), true); }
+}
+async function exportDatabase() {
+  if (!db.value) return;
+  try {
+    const images: PortableControllerFile['images'] = {};
+    for (const model of db.value.models) {
+      if (model.image) images[model.id] = { mime: model.image.mime, dataUrl: await dataUrlFromBlob(await api.getImage(model.id)) };
+    }
+    downloadPortableFile(makePortableFile(db.value, 'database', undefined, images), 'f-light-controller-database');
+  } catch (e) { tell(why(e), true); }
+}
+async function importPortable(text: string, expectedScope?: PortableControllerFile['scope'], expectedModelId?: string) {
+  let file: PortableControllerFile;
+  try {
+    file = parsePortableFile(text);
+    if (expectedScope && file.scope !== expectedScope) throw new Error(tr.portableWrongScope);
+    if (expectedModelId && file.db.models[0]?.id !== expectedModelId) throw new Error(tr.portableWrongController);
+  } catch (e) {
+    tell(`${tr.portableImportFailed} ${String(e)}`, true);
+    return;
+  }
+  if (!db.value) return;
+  const { entries, skipped } = entriesToImport(file, db.value);
+  const newModelIds = new Set(entries.filter((entry) => entry.kind === 'model').map((entry) => entry.value.id));
+  busy.value = true;
+  try {
+    for (const entry of entries) {
+      const importedModel = entry.kind === 'model' ? file.db.models.find((m) => m.id === entry.value.id) : undefined;
+      const value = importedModel && file.images[importedModel.id] ? withoutImportedImage(importedModel) : entry.value;
+      await api.put(entry.kind, value);
+    }
+    for (const [id, image] of Object.entries(file.images)) {
+      if (newModelIds.has(id)) await api.putImage(id, await blobFromDataUrl(image.dataUrl));
+    }
+    await load();
+    tell(tr.portableImported(entries.length, skipped));
+  } catch (e) {
+    await load();
+    tell(`${tr.portablePartial} ${why(e)}`, true);
+  } finally { busy.value = false; }
+}
+async function importDatabaseFile(e: Event) {
+  const el = e.target as HTMLInputElement;
+  const file = el.files?.[0];
+  el.value = '';
+  if (!file) return;
+  try { await importPortable(await file.text()); } catch (error) { tell(`${tr.portableImportFailed} ${String(error)}`, true); }
+}
 
 const modelsSorted = computed(() => [...(db.value?.models ?? [])].sort((a, b) => a.name.localeCompare(b.name)));
 const countOf = (id: string) => {
@@ -216,7 +279,12 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
             <h1>{{ ux.tabControllers }}</h1>
             <p class="lede">{{ ux.homeLede }}</p>
           </div>
-          <button type="button" :disabled="busy" :title="tr.tips.loadSeed" @click="loadSeed">⤓ {{ tr.loadSeed }}</button>
+          <div class="row">
+            <button type="button" :disabled="busy" :title="tr.tips.portableExportDatabase" @click="exportDatabase">⤒ {{ ux.exportDatabase }}</button>
+            <button type="button" :disabled="busy" :title="tr.tips.portableImport" @click="portableInput?.click()">⤓ {{ ux.importDatabase }}</button>
+            <input ref="portableInput" type="file" accept=".json,application/json" hidden @change="importDatabaseFile">
+            <button type="button" :disabled="busy" :title="tr.tips.loadSeed" @click="loadSeed">⤓ {{ tr.loadSeed }}</button>
+          </div>
         </div>
 
         <section class="section">
@@ -306,6 +374,8 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
         @pause="(on: boolean, pad: number) => (on ? nav.paused.add(pad) : nav.paused.delete(pad))"
         @layout-here="(p: LivePad, connectionId: string) => newLayoutHere(p, connectionId, true)"
         @image="(blob: Blob | null, id: string) => run(() => (blob ? api.putImage(id, blob) : api.removeImage(id)), tr.saved)"
+        @export-portable="(id: string) => exportController(id)"
+        @import-portable="(text: string, id: string) => importPortable(text, 'controller', id)"
       />
 
       <template v-else-if="db && page.page === 'capture'">
