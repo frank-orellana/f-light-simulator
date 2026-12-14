@@ -1,7 +1,7 @@
 // Changing the controller database one record at a time, the same way on the server and in
 // the dev screen: put, remove (with what depends on it), import the seed, pick what shipped.
 import {
-  slug, validateDb, type ControllerDb, type ControllerModel, type Connection, type KnownInput, type KnownIssue,
+  slug, validateDb, type ChannelFact, type ControllerDb, type ControllerModel, type Connection, type KnownInput, type KnownIssue,
   type KnownLayout, type ValidateOptions,
 } from './db.ts';
 
@@ -118,4 +118,16 @@ export function shippedDb(db: ControllerDb): ControllerDb {
 export function newId(base: string, random: () => number = Math.random): string {
   const tail = Array.from({ length: 6 }, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(random() * 36)]).join('');
   return `${slug(base)}-${tail}`;
+}
+
+/**
+ * Maps an input to a channel in one layout: the input's own model properties are untouched.
+ * One input per channel (a hat's two ways may share it); the input keeps one channel per way,
+ * so mapping it again moves it. Returns the layout's new channels and who lost the channel.
+ */
+export function mapChannel(channels: readonly ChannelFact[], fact: ChannelFact): { channels: ChannelFact[]; replaced: string[] } {
+  const way = fact.hat ?? '';
+  const replaced = [...new Set(channels.filter((c) => c.channel === fact.channel && c.input !== fact.input).map((c) => c.input))];
+  const kept = channels.filter((c) => !(c.channel === fact.channel && c.input !== fact.input) && !(c.input === fact.input && (c.hat ?? '') === way));
+  return { channels: [...kept, fact], replaced };
 }

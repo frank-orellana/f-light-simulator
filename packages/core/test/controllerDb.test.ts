@@ -303,3 +303,18 @@ test('a known setup at runtime: only shipped layouts, flying at once unless a gu
   assert.ok(!guess || !guess.flies, 'other counts: only a start for the calibration');
   assert.ok(openIssues(db, null, systemFromUserAgent(FIREFOX_WIN)).every((i) => i.state === 'open'));
 });
+
+test('mapping an input to a channel in a layout: one input per channel, one channel per input', async () => {
+  const { mapChannel } = await import('../src/controllers/edit.ts');
+  const f = (input: string, channel: number, hat?: 'x' | 'y') => ({ input, channel, ...(hat && { hat }), status: 'guessed' as const, sources: [] });
+  const start = [f('m/sb', 5), f('m/sc', 6)];
+  const a = mapChannel(start, f('m/sa', 5));
+  assert.deepEqual(a.replaced, ['m/sb']);
+  assert.deepEqual(a.channels.map((c) => `${c.input}@${c.channel}`).sort(), ['m/sa@5', 'm/sc@6']);
+  const b = mapChannel(a.channels, f('m/sa', 7));
+  assert.deepEqual(b.replaced, []);
+  assert.deepEqual(b.channels.map((c) => `${c.input}@${c.channel}`).sort(), ['m/sa@7', 'm/sc@6'], 'mapping again moves it');
+  const hat = mapChannel(mapChannel([], f('m/hat', 9, 'x')).channels, f('m/hat', 9, 'y'));
+  assert.equal(hat.channels.length, 2, 'a hat keeps both ways');
+  assert.equal(start.length, 2, 'the input list is not changed');
+});
