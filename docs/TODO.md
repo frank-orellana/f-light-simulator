@@ -369,6 +369,14 @@ The plan is TREES.md; steps in its order.
 ## Geodata
 
 ### Next
+- [ ] **Airport metadata Phase 2 (Public Domain FAA NASR + OurAirports):** extract already-downloaded
+      FAA NASR columns (`RWY_MARKING_TYPE_CODE` PIR/NPI/BSC, `RWY_LGT_CODE`, `VGSI_CODE` PAPI/VASI,
+      `VISUAL_GLIDE_PATH_ANGLE`, `APCH_LGT_SYSTEM_CODE`, `RWY_END_LGTS_FLAG`, `WIND_INDCR_FLAG`,
+      `BCN_LENS_COLOR`, `MAG_VARN`, `ILS_TYPE`, `CTA`) and OurAirports `airport-frequencies.csv` /
+      `navaids.csv`; wire accurate markings into `runwayOverlay.ts`, add 4-light PAPI/VASI units,
+      and add an animated 3D windsock driven by `world.air()`.
+- [ ] **Airport details Phase 3:** 3D taxiway designation signs (`A`, `N1`) & hold-short bars from
+      `FLWA` `ref` labels, plus ramp/gate spawn selection from `FLWA` `gates[]`.
 - [ ] Retire or shrink POI `far.jpg` once world tile imagery covers 1–2.5 km cleanly: keep compact
       `pilot` (300 m) and `near` (1,000 m) stitched rings in `place.json` for 15–30 cm/px offline
       RC/runway detail in one draw call, and let `worldTerrain.ts` seamlessly texture everything
@@ -399,6 +407,13 @@ The plan is TREES.md; steps in its order.
   (`PLACE_SCHEMA` in `packages/core/src/place.ts` and `apps/geodata/src/place/manifest.ts`). Expect
   frequent bumps during active development; once mobile/Steam builds ship, bump `schema` only on
   breaking changes so older clients fail gracefully or ignore incompatible remote entries.
+- **ODbL Collective Database separation (OpenFreeMap / OSM).** Global streamed `z14` buildings
+  (`FLWB`) and airport aeroways (`FLWA`: taxiways, aprons, helipads, gates) are decoded from
+  OpenFreeMap MVT tiles (ODbL 1.0) in their own `tiles/{buildings,aeroways}/14/` world layer with
+  in-app `© OpenStreetMap contributors (ODbL 1.0)` attribution, kept strictly separate from
+  public-domain / CC BY 4.0 `place.json` manifests (FAA NASR, OurAirports, MassGIS, NAIP, EOX,
+  ESA WorldCover, Terrarium). We explicitly skipped X-Plane Scenery Gateway `apt.dat` (GPLv2 +
+  restrictive Gateway API terms for competing simulators).
 - **Licence and attribution gate.** Non-recommended / non-commercial sources are filtered out by
   default in the geodata UI, but kept in `sources` (viewable via toggle) in case we license them
   later or need them for reference. Every built place records `sources[]` and `release.shippable`;

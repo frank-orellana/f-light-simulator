@@ -69,12 +69,18 @@ the aircraft approaches, and some POIs ship with the app.
    `pnpm --filter geodata world-global <zooms> [--out=dir]` bakes global coarse levels (`z3`
    bundled is 64 tiles, ~1.2 MB total with NASA Blue Marble; `z6` for server/CDN is 4,096 tiles
    with EOX Sentinel-2 cloudless). On cache miss, geodata's
-   `/places/tiles/{terrain,imagery,trees,buildings}/` endpoint (`place/onDemandTiles.ts`) also bakes
-   `z9–z13` terrain (AWS Terrarium), `z9–z13` imagery (MassGIS in MA, US NAIP across the US, EOX
-   Sentinel-2 cloudless globally), `z14` trees (ESA WorldCover 10 m), and `z14` buildings
-   (OpenFreeMap MVT with real `render_height`, `FLWB` v1) dynamically on demand and writes them
-   atomically to disk, so any searched airport upgrades from `z3`/`z6` to sharp imagery, elevation,
-   trees, and 3D buildings automatically without manual pre-baking.
+   `/places/tiles/{terrain,imagery,trees,buildings,aeroways}/` endpoint (`place/onDemandTiles.ts`)
+   also bakes `z9–z13` terrain (AWS Terrarium), `z9–z13` imagery (MassGIS in MA, US NAIP across the
+   US, EOX Sentinel-2 cloudless globally), `z14` trees (ESA WorldCover 10 m, `FLWT` v1), `z14`
+   buildings (OpenFreeMap MVT with real `render_height`, `FLWB` v1), and `z14` airport aeroways
+   (OpenFreeMap MVT taxiway centrelines + `ref`, apron polygons, helipads, and gates, `FLWA` v1)
+   dynamically on demand and writes them atomically to disk, so any searched airport upgrades from
+   `z3`/`z6` to sharp imagery, elevation, trees, 3D buildings, and paved taxiways/aprons
+   automatically without manual pre-baking. Streamed `FLWA` tiles also register surface checkers
+   into `FieldMap.world` (`WorldGround.surfaceAt`) so wheels roll smoothly on asphalt/concrete and
+   streamed trees stay clear of taxiways and aprons. OpenFreeMap layers (`FLWB`/`FLWA`, ODbL 1.0)
+   remain cleanly separated from public-domain/CC-BY `place.json` manifests (Collective Database)
+   with in-app OpenStreetMap attribution.
    *Imagery & vegetation on the same grid (two-tier ground):* rather than enlarging per-POI
    stitched JPEG rings (which loses resolution, duplicates coverage across nearby airports, and
    cannot scale to fly-anywhere) or stitching tile-aligned JPEGs that would still need a renderer
