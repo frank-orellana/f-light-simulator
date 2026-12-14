@@ -950,6 +950,19 @@ function onKey(code: string) {
 const sound = createSound();
 const speedCheck = import.meta.env.DEV ? createSpeedCheck() : undefined;
 let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
+let lastPadBack = false;
+/**
+ * B on a standard gamepad goes back from the selection screens over a paused run (Esc there:
+ * back to the flight). Only there: in flight and in the setups its buttons are the player's.
+ */
+function padBack() {
+  const p = pad.value;
+  const gp = p?.standard ? navigator.getGamepads()[p.index] : null;
+  const down = !!gp?.buttons[1]?.pressed;
+  if (down && !lastPadBack && startMenuUp.value && !welcomeUp.value && hasFlown.value && !settingsOpen.value
+    && !calibrating.value && !setupFor.value) flying.value = true;
+  lastPadBack = down;
+}
 const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
@@ -959,6 +972,7 @@ function frame(elapsed: number) {
   if (controls.aux?.flaps !== undefined && !flownFlaps.value) controls.aux = { ...controls.aux, flaps: undefined };
   // Paused while a menu or completion overlay covers the screen.
   if (raceLoading.value && flying.value) settleRace(elapsed);
+  padBack();
   const running = flying.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
     && !raceDone.value && !raceLoading.value;
   // Reset and view buttons or switches: once per move to on, never while a menu is open
