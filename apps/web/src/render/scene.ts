@@ -26,6 +26,7 @@ import { createWorldTerrain } from './worldTerrain';
 import { createWorldTrees } from './worldTrees';
 import { createWorldBuildings } from './worldBuildings';
 import { createWorldAeroways } from './worldAeroways';
+import { createAirfieldAids, type AirfieldAids } from './airfieldAids';
 import { createPreviewMarkers } from './previewMarkers';
 import { createRadioScreen } from './radioScreen';
 import { buildCabin, type Cabin } from './cabin';
@@ -211,9 +212,10 @@ export function startRenderer(
   };
 
   // The field is rebuilt when the scenery detail changes, and recoloured with the season.
-  let field: Field | undefined, fieldMap: FieldMap | undefined, scenery: SceneryDetail, season: Season;
+  let field: Field | undefined, airfieldAids: AirfieldAids | undefined, fieldMap: FieldMap | undefined, scenery: SceneryDetail, season: Season;
   function setMap(map: FieldMap) {
     field?.dispose();
+    airfieldAids?.dispose();
     ({ scenery, season } = getGraphics());
     world.setMap(map);
     worldTrees.setMap(map, scenery, season);
@@ -221,6 +223,7 @@ export function startRenderer(
     worldAeroways.setMap(map);
     previewMarkers.setMap(map);
     field = buildField(scene, map, paint, scenery, season, world.baseTexture, (reach) => worldTrees.setSkipReach(reach));
+    airfieldAids = createAirfieldAids(scene, map);
     if (world.coversOrigin) field.showFallbackGround(false);
     fieldMap = map;
     sun.place(map, season);
@@ -426,6 +429,7 @@ export function startRenderer(
     field?.showBuildings(debugLayers.buildings);
     worldBuildings.setEnabled(debugLayers.buildings && debugLayers.worldTerrain);
     field?.showRunways(debugLayers.runways);
+    airfieldAids?.setVisible(debugLayers.runways);
     worldAeroways.setEnabled(debugLayers.runways && debugLayers.worldTerrain);
     world.setEnabled(debugLayers.worldTerrain);
     previewMarkers.setVisible(debugLayers.markers);
@@ -577,6 +581,7 @@ export function startRenderer(
       worldTrees.update(dt, eye.x, eye.z);
       worldBuildings.update(dt, eye.x, eye.z);
       worldAeroways.update(dt, eye.x, eye.z);
+      airfieldAids?.update(eye, dt);
       previewMarkers.update(eye);
       field?.update(eye, freeCam.target);
     } else {
@@ -586,6 +591,7 @@ export function startRenderer(
       worldTrees.update(dt, eye.x, eye.z);
       worldBuildings.update(dt, eye.x, eye.z);
       worldAeroways.update(dt, eye.x, eye.z);
+      airfieldAids?.update(eye, dt);
       previewMarkers.update(eye);
       field?.update(eye, plane.position);
     }
@@ -705,6 +711,7 @@ export function startRenderer(
       race.dispose();
       ghost.dispose();
       previewMarkers.dispose();
+      airfieldAids?.dispose();
       worldTrees.dispose();
       worldBuildings.dispose();
       worldAeroways.dispose();

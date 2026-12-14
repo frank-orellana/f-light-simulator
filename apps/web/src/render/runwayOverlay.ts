@@ -9,7 +9,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
-import type { Structure } from '@f-light/core/map';
+import type { RunwayEndMeta, RunwayMarkingKind, Structure } from '@f-light/core/map';
 
 const TEX_W = 512;
 const TEX_H = 2048;
@@ -73,12 +73,18 @@ function paintRunwayTexture(s: Structure, ctx: CanvasRenderingContext2D): void {
   const paintWhite = isGrass ? 'rgba(245,245,240,0.85)' : 'rgba(240,242,245,0.92)';
   const paintMuted = 'rgba(240,242,245,0.72)';
 
-  const ends = s.runway?.ends ?? [
+  const ends: readonly [RunwayEndMeta, RunwayEndMeta] = s.runway?.ends ?? [
     { id: '', displacedThreshold_m: 0 },
     { id: '', displacedThreshold_m: 0 },
   ];
   const dt0 = Math.max(0, Math.min(len * 0.35, ends[0].displacedThreshold_m || 0));
   const dt1 = Math.max(0, Math.min(len * 0.35, ends[1].displacedThreshold_m || 0));
+  const usableLen = Math.max(20, len - dt0 - dt1);
+  const markingOf = (end: RunwayEndMeta): RunwayMarkingKind =>
+    end.marking ?? (wid >= 30 && len >= 1400 ? 'nonprecision' : wid >= 22 && len >= 900 ? 'nonprecision' : 'basic');
+  const mark0 = markingOf(ends[0]);
+  const mark1 = markingOf(ends[1]);
+  const hasInstrumentEnd = mark0 !== 'basic' || mark1 !== 'basic';
 
   if (isGrass) {
     // Grass/turf strip: crisp white corner L-markers and edge ticks
@@ -121,12 +127,14 @@ function paintRunwayTexture(s: Structure, ctx: CanvasRenderingContext2D): void {
     paintSkids(yThresh1, 1);
   }
 
-  // Side edge lines
-  ctx.fillStyle = paintMuted;
+  // Side edge lines (precision & non-precision runways, or wide paved strips)
   const edgeMargin = Math.max(6, 0.9 * pxPerM_X);
   const edgeW = Math.max(3, 0.45 * pxPerM_X);
-  ctx.fillRect(edgeMargin, 0, edgeW, H);
-  ctx.fillRect(W - edgeMargin - edgeW, 0, edgeW, H);
+  if (hasInstrumentEnd || wid >= 22) {
+    ctx.fillStyle = paintMuted;
+    ctx.fillRect(edgeMargin, 0, edgeW, H);
+    ctx.fillRect(W - edgeMargin - edgeW, 0, edgeW, H);
+  }
 
   // Displaced threshold bars & lead-in arrows
   const paintDisplaced = (dtM: number, isBottom: boolean) => {
@@ -159,32 +167,36 @@ function paintRunwayTexture(s: Structure, ctx: CanvasRenderingContext2D): void {
   paintDisplaced(dt0, true);
   paintDisplaced(dt1, false);
 
-  // Threshold piano keys, aiming points, and runway designation numbers
-  const paintEndMarkings = (endId: string, dtM: number, isBottom: boolean) => {
+  // Threshold piano keys, aiming points, precision TDZ bars, and runway designation numbers
+  const paintEndMarkings = (end: RunwayEndMeta, marking: RunwayMarkingKind, dtM: number, isBottom: boolean) => {
     const dir = isBottom ? -1 : 1; // inward along the runway
     const threshY = isBottom ? H - dtM * pxPerM_Y : dtM * pxPerM_Y;
+    const drawKeys = marking !== 'basic' || dtM > 2;
 
-    // Piano keys
-    const nKeys = pianoKeyCount(wid);
-    const halfKeys = nKeys / 2;
-    const keyLen = Math.max(12, Math.min(45, len * 0.055) * pxPerM_Y);
-    const keyStart = threshY + dir * (6 * pxPerM_Y);
-    const keyY = isBottom ? keyStart - keyLen : keyStart;
-    const usableHalf = W / 2 - edgeMargin - edgeW - Math.max(8, 1.2 * pxPerM_X);
-    const centerGap = Math.max(10, 1.8 * pxPerM_X);
-    const pitch = (usableHalf - centerGap) / halfKeys;
-    const keyW = Math.max(3, pitch * 0.56);
+    // Piano keys (instrument runways or displaced thresholds)
+    const keyLenM = drawKeys ? Math.min(45, len * 0.055) : 0;
+    if (drawKeys) {
+      const nKeys = pianoKeyCount(wid);
+      const halfKeys = nKeys / 2;
+      const keyLen = Math.max(12, keyLenM * pxPerM_Y);
+      const keyStart = threshY + dir * (6 * pxPerM_Y);
+      const keyY = isBottom ? keyStart - keyLen : keyStart;
+      const usableHalf = W / 2 - edgeMargin - edgeW - Math.max(8, 1.2 * pxPerM_X);
+      const centerGap = Math.max(10, 1.8 * pxPerM_X);
+      const pitch = (usableHalf - centerGap) / halfKeys;
+      const keyW = Math.max(3, pitch * 0.56);
 
-    ctx.fillStyle = paintWhite;
-    for (let i = 0; i < halfKeys; i++) {
-      const offset = centerGap + i * pitch + (pitch - keyW) / 2;
-      ctx.fillRect(W / 2 - offset - keyW, keyY, keyW, keyLen);
-      ctx.fillRect(W / 2 + offset, keyY, keyW, keyLen);
+      ctx.fillStyle = paintWhite;
+      for (let i = 0; i < halfKeys; i++) {
+        const offset = centerGap + i * pitch + (pitch - keyW) / 2;
+        ctx.fillRect(W / 2 - offset - keyW, keyY, keyW, keyLen);
+        ctx.fillRect(W / 2 + offset, keyY, keyW, keyLen);
+      }
     }
 
     // Runway designation number (oriented for an aircraft approaching this end)
-    if (endId) {
-      const numDist = (Math.min(45, len * 0.055) + 22) * pxPerM_Y;
+    if (end.id) {
+      const numDist = (drawKeys ? keyLenM + 22 : 24) * pxPerM_Y;
       const numY = threshY + dir * numDist;
       const fontPx = Math.max(28, Math.min(110, Math.round(wid * 0.34 * pxPerM_X)));
       ctx.save();
@@ -197,13 +209,13 @@ function paintRunwayTexture(s: Structure, ctx: CanvasRenderingContext2D): void {
       ctx.font = `700 ${fontPx}px "Barlow Condensed", "Arial Narrow", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(endId, 0, 0);
+      ctx.fillText(end.id, 0, 0);
       ctx.restore();
     }
 
-    // Aiming point bars (two bold white rectangles at ~300 m / 1000 ft past threshold, or 22% for shorter strips)
-    if (len >= 550) {
-      const aimDist = Math.min(300, (len - dt0 - dt1) * 0.24) * pxPerM_Y;
+    // Aiming point bars (two bold white rectangles at ~300 m / 1000 ft past threshold)
+    if (marking !== 'basic' && usableLen >= 550) {
+      const aimDist = Math.min(300, usableLen * 0.24) * pxPerM_Y;
       const aimLen = Math.max(14, 45 * pxPerM_Y);
       const aimW = Math.max(12, Math.min(6, wid * 0.16) * pxPerM_X);
       const aimOffset = Math.max(24, wid * 0.22 * pxPerM_X);
@@ -212,10 +224,36 @@ function paintRunwayTexture(s: Structure, ctx: CanvasRenderingContext2D): void {
       ctx.fillRect(W / 2 - aimOffset - aimW / 2, aimCenterY - aimLen / 2, aimW, aimLen);
       ctx.fillRect(W / 2 + aimOffset - aimW / 2, aimCenterY - aimLen / 2, aimW, aimLen);
     }
+
+    // Precision Instrument Runway (PIR) Touchdown Zone (TDZ) bars at 150, 450, 600, 750, 900 m
+    if (marking === 'precision' && usableLen >= 1200) {
+      const tdzGroups: readonly [number, number][] = [
+        [150, 3],
+        [450, 2],
+        [600, 2],
+        [750, 1],
+        [900, 1],
+      ];
+      const maxDistM = usableLen * 0.42;
+      const barLen = Math.max(8, 22.5 * pxPerM_Y);
+      const barW = Math.max(3, Math.min(1.8, wid * 0.045) * pxPerM_X);
+      const barGap = Math.max(2, Math.min(1.5, wid * 0.035) * pxPerM_X);
+      const innerEdge = Math.max(18, wid * 0.2 * pxPerM_X);
+      ctx.fillStyle = paintWhite;
+      for (const [distM, count] of tdzGroups) {
+        if (distM > maxDistM) break;
+        const cy = threshY + dir * (distM * pxPerM_Y);
+        for (let b = 0; b < count; b++) {
+          const offset = innerEdge + b * (barW + barGap);
+          ctx.fillRect(W / 2 - offset - barW, cy - barLen / 2, barW, barLen);
+          ctx.fillRect(W / 2 + offset, cy - barLen / 2, barW, barLen);
+        }
+      }
+    }
   };
 
-  paintEndMarkings(ends[0].id, dt0, true);
-  paintEndMarkings(ends[1].id, dt1, false);
+  paintEndMarkings(ends[0], mark0, dt0, true);
+  paintEndMarkings(ends[1], mark1, dt1, false);
 
   // Centreline dashes between the two runway number blocks
   const clearM = Math.min(45, len * 0.055) + 46;

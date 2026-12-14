@@ -362,14 +362,9 @@ The plan is TREES.md; steps in its order.
 ## Geodata
 
 ### Next
-- [ ] **Airport metadata Phase 2 (Public Domain FAA NASR + OurAirports):** extract already-downloaded
-      FAA NASR columns (`RWY_MARKING_TYPE_CODE` PIR/NPI/BSC, `RWY_LGT_CODE`, `VGSI_CODE` PAPI/VASI,
-      `VISUAL_GLIDE_PATH_ANGLE`, `APCH_LGT_SYSTEM_CODE`, `RWY_END_LGTS_FLAG`, `WIND_INDCR_FLAG`,
-      `BCN_LENS_COLOR`, `MAG_VARN`, `ILS_TYPE`, `CTA`) and OurAirports `airport-frequencies.csv` /
-      `navaids.csv`; wire accurate markings into `runwayOverlay.ts`, add 4-light PAPI/VASI units,
-      and add an animated 3D windsock driven by `world.air()`.
 - [ ] **Airport details Phase 3:** 3D taxiway designation signs (`A`, `N1`) & hold-short bars from
-      `FLWA` `ref` labels, plus ramp/gate spawn selection from `FLWA` `gates[]`.
+      `FLWA` `ref` labels, ramp/gate spawn selection from `FLWA` `gates[]`, and cockpit radio/VOR
+      integration using the published `airportMeta.frequencies` and `airportMeta.navaids`.
 - [ ] Retire or shrink POI `far.jpg` once world tile imagery covers 1–2.5 km cleanly: keep compact
       `pilot` (300 m) and `near` (1,000 m) stitched rings in `place.json` for 15–30 cm/px offline
       RC/runway detail in one draw call, and let `worldTerrain.ts` seamlessly texture everything
