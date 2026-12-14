@@ -3,7 +3,7 @@
 // actions, how it connects, how each browser reads it (layouts), and its known issues.
 import { computed, reactive, ref, watch } from 'vue';
 import {
-  FACT_STATUSES, INPUT_KINDS, slug, type ChannelFact, type ControllerDb, type FactStatus, type KnownInput, type KnownLayout,
+  FACT_STATUSES, INPUT_KINDS, slug, type ChannelFact, type ControllerDb, type FactStatus, type KnownInput, type KnownLayout, type Source,
 } from '@f-light/core/controllers/db';
 import { mapChannel, type AnyRecord, type RecordKind } from '@f-light/core/controllers/edit';
 import { controllerSvg } from '@f-light/core/controllers/drawing';
@@ -13,6 +13,9 @@ import { AUX_CONTROLS, isInputName, type AuxName, type InputName } from '@f-ligh
 import { CONTROLLER_TYPES } from '@f-light/core/profile';
 import { t } from '@web/i18n';
 import { api, shrinkImage, type Seen } from './api';
+import { channelsFromProfile, profileFromLayout, type SetupChannel } from '@f-light/core/controllers/files';
+import { readControllerFile } from '@f-light/core/profile';
+import { downloadController } from '@web/ui/controllerFile';
 import type { LivePad } from './livePads';
 import { appSource, layoutIdHere, newConnection, ownerSource, testedHere } from './records';
 import InputDialog from './InputDialog.vue';
@@ -219,15 +222,19 @@ const hints = computed<Hint[]>(() => {
     .filter((h, i, list) => list.findIndex((x) => x.action === h.action) === i);
 });
 /** Maps each hint into the layout shown, as guessed: to the input with that action, or a new one. */
-function useHints(list: Hint[]) {
+const useHints = (list: Hint[]) => mapActions(list.map((h) => ({ ...h, input: h.input ?? undefined })),
+  (h) => appSource(`telemetry: ${(h as Hint).installs} saved setups, ${h.action} on ${channelName(h.channel)}`));
+/** Maps actions to channels in the layout shown, as guessed: each to the input that has the action,
+ *  or to a new input named after it. */
+function mapActions(list: (SetupChannel | Hint)[], sourceOf: (h: SetupChannel | Hint) => Source) {
   const l = shown.value;
   if (!l || !list.length) return;
   const out: [RecordKind, AnyRecord][] = [];
   let channels = l.channels;
   const made: KnownInput[] = [];
   for (const h of list) {
-    const src = appSource(`telemetry: ${h.installs} saved setups, ${h.action} on ${channelName(h.channel)}`);
-    let input = h.input ?? made.find((i) => i.actions.some((a) => a.name === h.action));
+    const src = sourceOf(h);
+    let input = ('input' in h ? h.input : undefined) ?? inputs.value.find((i) => i.actions.some((a) => a.name === h.action)) ?? made.find((i) => i.actions.some((a) => a.name === h.action));
     if (!input) {
       const label = actionName(h.action);
       let id = `${props.modelId}/${slug(label)}`;
@@ -241,11 +248,36 @@ function useHints(list: Hint[]) {
       out.push(['input', input]);
     }
     const fact: ChannelFact = { input: input.id, channel: h.channel, ...(h.hat && { hat: h.hat }), ...(h.sign === -1 && { sign: -1 as const }),
-      status: 'guessed', sources: [src] };
+      ...('rest' in h && { rest: h.rest }), status: 'guessed', sources: [src] };
     channels = mapChannel(channels, fact).channels;
   }
   out.push(['layout', { ...l, channels }]);
   emit('saveMany', out);
+}
+
+// --- Game controller files: the layout shown as a setup the game loads, and a setup read back.
+const fileNote = ref('');
+function exportFile() {
+  const l = shown.value, m = model.value;
+  if (!l || !m) return;
+  downloadController(l.match.key, profileFromLayout(props.db, l, m, 2), `${m.name} ${l.match.key}`);
+}
+const fileInput = ref<HTMLInputElement>();
+async function importFile(e: Event) {
+  const el = e.target as HTMLInputElement;
+  const file = el.files?.[0];
+  el.value = '';
+  const l = shown.value;
+  if (!file || !l) return;
+  const read = readControllerFile(await file.text(), file.name);
+  if (!read?.controller.mapping) { fileNote.value = ux.importUnreadable(file.name); return; }
+  const { list, split } = channelsFromProfile(read.controller);
+  const name = file.name.slice(0, 80);
+  const pad = read.controller.madeOn?.pad;
+  const other = pad && ((l.match.axes !== undefined && pad.axes !== l.match.axes) || (l.match.buttons !== undefined && pad.buttons !== l.match.buttons));
+  if (other && !ask(ux.importOtherCounts(pad.axes, pad.buttons))) return;
+  mapActions(list, (h) => ownerSource(`imported ${name}: ${h.action} on ${channelName(h.channel)}`));
+  fileNote.value = ux.imported(list.length, name) + (split.length ? ' ' + ux.importSplit(split.map(actionName).join(', ')) : '');
 }
 
 // --- A live channel clicked: which input is on it, in the layout shown.
@@ -388,7 +420,14 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
       </template>
       <button v-if="strayPad && !live" type="button" class="primary" :disabled="busy" :title="tr.tips.layoutHere" @click="layoutHere(strayPad)">{{ tr.layoutHere }}</button>
       <button v-if="live" type="button" :title="tr.tips.captureAll" @click="emit('capture', live.layout.id, live.pad.index)">{{ ux.captureAll }}</button>
+      <template v-if="shown">
+        <button type="button" :disabled="busy" :title="tr.tips.importFile" @click="fileInput?.click()">⤓ {{ ux.importFile }}</button>
+        <button type="button" :title="tr.tips.exportFile" @click="exportFile">⤒ {{ ux.exportFile }}</button>
+        <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
+      </template>
     </div>
+    <p v-if="fileNote" class="callout info small" role="status" style="margin-bottom: 14px">{{ fileNote }}
+      <button type="button" class="sm ghost" :aria-label="tr.cancel" @click="fileNote = ''">✕</button></p>
 
     <div class="spread" style="margin-bottom: 14px">
       <div class="seg" role="tablist">

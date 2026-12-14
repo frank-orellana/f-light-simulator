@@ -1403,6 +1403,12 @@ export const en = {
     saveControl: 'Save the control',
     // The manager's screens, buttons and help (docs/CONTROLLER_DB.md, "The manager").
     ux: {
+      importFile: 'Import a game file',
+      exportFile: 'Export for the game',
+      importUnreadable: (name: string) => `${name} isn't a controller file the game saves, so nothing was imported.`,
+      importOtherCounts: (axes: number, buttons: number) => `This file was made on a controller that reported ${axes} axes and ${buttons} buttons, which this layout doesn't. Import it anyway?`,
+      imported: (n: number, name: string) => `Mapped ${n === 1 ? '1 action' : `${n} actions`} from ${name}, saved as guessed.`,
+      importSplit: (names: string) => `Split over two inputs in the file, so only the positive way was mapped: ${names}.`,
       mapStatusTip: 'How sure the channel in this layout is. Tested means it moved on that channel when the control was moved.',
       confirmMapping: 'Confirm on the controller',
       confirmMove: (label: string, channel: string) => `Move ${label} now to confirm it is on ${channel}.`,
@@ -1551,6 +1557,8 @@ export const en = {
       useHints: 'Maps every suggestion below into the layout shown, as guessed.',
       useHint: 'Maps this channel into the layout shown, as guessed: to the input with this action, or to a new input.',
       confirmMapping: 'Listens to the controller: moving this input on its channel marks the mapping tested for this layout.',
+      importFile: 'Reads a controller file saved in the game\'s settings and maps its actions into the layout shown, as guessed.',
+      exportFile: 'Saves the layout shown as a controller file the game can import in its settings.',
     },
     noIssues: 'No issues here.',
   },

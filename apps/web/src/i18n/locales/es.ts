@@ -1389,6 +1389,12 @@ export const es: Messages = {
     saveControl: 'Guardar el control',
     // The manager's screens, buttons and help (docs/CONTROLLER_DB.md, "The manager").
     ux: {
+      importFile: 'Importar archivo del juego',
+      exportFile: 'Exportar para el juego',
+      importUnreadable: (name: string) => `${name} no es un archivo de mando que guarde el juego, así que no se importó nada.`,
+      importOtherCounts: (axes: number, buttons: number) => `Este archivo se hizo con un mando que mostraba ${axes} ejes y ${buttons} botones, distinto de esta distribución. ¿Importarlo igual?`,
+      imported: (n: number, name: string) => `Se asignaron ${n === 1 ? '1 acción' : `${n} acciones`} de ${name}, guardadas como supuestas.`,
+      importSplit: (names: string) => `Repartidas en dos entradas en el archivo, así que solo se asignó el sentido positivo: ${names}.`,
       mapStatusTip: 'Qué tan seguro es el canal en esta distribución. Probado significa que se movió en ese canal al mover el control.',
       confirmMapping: 'Confirmar en el mando',
       confirmMove: (label: string, channel: string) => `Mueve ${label} ahora para confirmar que está en ${channel}.`,
@@ -1537,6 +1543,8 @@ export const es: Messages = {
       useHints: 'Asigna todas las sugerencias de abajo en la distribución mostrada, como supuestas.',
       useHint: 'Asigna este canal en la distribución mostrada, como supuesto: a la entrada con esta acción, o a una entrada nueva.',
       confirmMapping: 'Escucha el mando: mover esta entrada en su canal marca la asignación como probada para esta distribución.',
+      importFile: 'Lee un archivo de mando guardado en los ajustes del juego y asigna sus acciones en la distribución mostrada, como supuestas.',
+      exportFile: 'Guarda la distribución mostrada como un archivo de mando que el juego puede importar en sus ajustes.',
     },
     noIssues: 'No hay problemas aquí.',
   },
