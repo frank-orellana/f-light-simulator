@@ -858,17 +858,43 @@ function moveOsdItem(orientation: Orientation, item: PlacedOsdItem, placement: O
   profile.value.osd.layouts[orientation] = { ...profile.value.osd.layouts[orientation], [item]: placement };
   save();
 }
+/** An element's size; back at 100 % it leaves the list, so it follows any later default. */
+function scaleOsdItem(item: PlacedOsdItem, scale: number) {
+  const { [item]: _, ...rest } = profile.value.osd.itemScale;
+  profile.value.osd.itemScale = scale === 1 ? rest : { ...rest, [item]: scale };
+  save();
+}
 function resetOsdLayout(orientation: Orientation) {
   profile.value.osd.layouts[orientation] = {};
   save();
 }
+/** The layout and sizes as the editor opened, to leave without saving; and whether it asks. */
+let layoutBefore = '';
+const leavingLayout = ref(false);
+const layoutNow = () => JSON.stringify({ layouts: profile.value.osd.layouts, itemScale: profile.value.osd.itemScale });
 function editLayout() {
   settingsOpen.value = false;
+  layoutBefore = layoutNow();
+  leavingLayout.value = false;
   editingLayout.value = true;
 }
 function finishLayout() {
   editingLayout.value = false;
+  leavingLayout.value = false;
   settingsOpen.value = true; // back where the player started
+}
+/** Exit (or Esc): leave without saving, asking first when something changed. */
+function exitLayout() {
+  if (leavingLayout.value) leavingLayout.value = false; // Esc while asked: keep editing
+  else if (layoutNow() !== layoutBefore) leavingLayout.value = true;
+  else finishLayout();
+}
+function discardLayout() {
+  const before = JSON.parse(layoutBefore) as Pick<OsdSettings, 'layouts' | 'itemScale'>;
+  profile.value.osd.layouts = before.layouts;
+  profile.value.osd.itemScale = before.itemScale;
+  save();
+  finishLayout();
 }
 
 /** Keys pressed, for menus and shortcuts; flying keys are read by the keyboard source. */
@@ -883,7 +909,7 @@ function onKey(code: string) {
     return;
   }
   if (editingLayout.value) {
-    if (code === 'Escape') finishLayout();
+    if (code === 'Escape') exitLayout();
     if (code === keys.view) view.value = nextView(view.value);
     return;
   }
@@ -1240,7 +1266,9 @@ onErrorCaptured((_err, instance) => {
   <Osd
     v-if="(flying && !previewSlug) || editingLayout" :osd="profile.osd" :editing="editingLayout" :view="view"
     :hide-crash="!!trainingSnapshot" :race-crash="raceCrash" :lesson="!!trainingSnapshot"
-    @move="moveOsdItem" @reset="resetOsdLayout" @done="finishLayout"
+    :leaving="leavingLayout"
+    @move="moveOsdItem" @scale="scaleOsdItem" @reset="resetOsdLayout" @done="finishLayout"
+    @exit="exitLayout" @discard="discardLayout" @keep="leavingLayout = false"
   >
     <!-- See the layout over every camera view. -->
     <template #actions><ViewButton v-model="view" :fpv="flownFpv" /></template>
