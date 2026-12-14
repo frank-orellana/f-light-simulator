@@ -289,7 +289,8 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
       if (inTree(p, out)) return out;
       const x = p[0], z = p[2];
       const h = height(x, z);
-      out.surface = (map.water && waterAt(map.water, x, z)) || worldSea(map, x, z, h) ? 'water' : 'grass';
+      const paved = map.world?.surfaceAt(x, z);
+      out.surface = paved ?? ((map.water && waterAt(map.water, x, z)) || worldSea(map, x, z, h) ? 'water' : 'grass');
       if (h <= p[1]) {
         out.depth = h - p[1];
         setVec(out.normal, 0, 1, 0);

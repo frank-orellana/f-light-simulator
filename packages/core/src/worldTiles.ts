@@ -10,6 +10,7 @@
 // coarse far away (tilesAround).
 import { geoToLocal, localToGeo, type GeoPoint } from './map.ts';
 import type { TerrainChunk } from './terrain.ts';
+import type { AerowaySurface } from './worldAeroways.ts';
 
 export interface TileKey { z: number; x: number; y: number }
 
@@ -145,14 +146,19 @@ export const SEA_LEVEL = 0.05;
 
 interface GroundTile { x0: number; z0: number; x1: number; z1: number; chunk: TerrainChunk }
 
+/** Fast spatial hit-tester returning a streamed paved/aeroway surface at (x, z), if any. */
+export type WorldSurfaceChecker = (x: number, z: number, margin?: number) => AerowaySurface | undefined;
+
 /**
  * The world tiles' ground for the physics: the tiles the renderer shows (never overlapping),
  * so the ground flown into is the ground seen. Heights in the map's frame (above its origin).
  */
 export class WorldGround {
   private tiles = new Map<string, GroundTile>();
+  private surfaces = new Map<string, WorldSurfaceChecker>();
   private last?: GroundTile;
   private _revision = 0;
+  private _surfaceRevision = 0;
   readonly origin: GeoPoint;
   constructor(origin: GeoPoint) {
     this.origin = origin;
@@ -163,6 +169,11 @@ export class WorldGround {
     return this._revision;
   }
 
+  /** Monotonic counter incremented whenever streamed aeroway surface tiles change. */
+  get surfaceRevision(): number {
+    return this._surfaceRevision;
+  }
+
   show(tile: TileKey, chunk: TerrainChunk) {
     this.tiles.set(tileName(tile), { ...tileRect(this.origin, tile), chunk });
     this._revision++;
@@ -171,6 +182,26 @@ export class WorldGround {
   hide(tile: TileKey) {
     if (this.tiles.get(tileName(tile)) === this.last) this.last = undefined;
     if (this.tiles.delete(tileName(tile))) this._revision++;
+  }
+
+  /** Registers a streamed aeroway surface hit-tester for a tile (taxiways, aprons, helipads). */
+  setSurface(name: string, checker: WorldSurfaceChecker) {
+    this.surfaces.set(name, checker);
+    this._surfaceRevision++;
+  }
+
+  /** Removes a previously registered aeroway surface hit-tester. */
+  clearSurface(name: string) {
+    if (this.surfaces.delete(name)) this._surfaceRevision++;
+  }
+
+  /** Streamed paved surface (taxiway/apron/helipad) at x, z, or undefined if none covers it. */
+  surfaceAt(x: number, z: number, margin = 0): AerowaySurface | undefined {
+    for (const check of this.surfaces.values()) {
+      const hit = check(x, z, margin);
+      if (hit) return hit;
+    }
+    return undefined;
   }
 
   /** Ground height at x, z, or undefined where no tile is shown. */
