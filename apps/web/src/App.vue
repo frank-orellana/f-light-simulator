@@ -71,6 +71,7 @@ import TrainingSummary from './ui/TrainingSummary.vue';
 import RaceHud from './ui/RaceHud.vue';
 import RaceSummary from './ui/RaceSummary.vue';
 import { savedControllerLabel } from './ui/controllerName';
+import { guardBackButton, pressEscape } from './platform/backButton';
 
 /** The aircraft was put somewhere (any reset): a race must not count gates across the jump. */
 let movedByReset = false;
@@ -123,7 +124,13 @@ const radioActive = computed(() => padActive.value);
 // On a computer the keys are shown on screen and can be changed in the settings; on phones
 // and headsets too, once a key is pressed (a keyboard is connected).
 const onComputer = ref(!prefersTouch() && !isHeadset());
-if (!onComputer.value) addEventListener('keydown', () => { onComputer.value = true; }, { once: true });
+// Only a real key: the back button presses Esc for the game (platform/backButton.ts).
+const keyPressed = (e: KeyboardEvent) => {
+  if (!e.isTrusted) return;
+  onComputer.value = true;
+  removeEventListener('keydown', keyPressed);
+};
+if (!onComputer.value) addEventListener('keydown', keyPressed);
 watchEffect(() => { keyHints.value = onComputer.value ? profile.value.keys : null; });
 // A controller with no calibration yet: new, or the first time the game is opened with it.
 const suggestCalibration = computed(() =>
@@ -1116,6 +1123,8 @@ function graphicsFailure({ shader, errors, gpu }: ShaderFailure) {
   reportError({ level: 'fatal', code: 'shader_compile', message: errors, source: shader, gpu });
 }
 
+// The back button goes back a screen, as Esc does, and never leaves the game.
+const stopBackGuard = guardBackButton(pressEscape);
 onMounted(async () => {
   profile.value = await store.load();
   setLanguage(profile.value.language);
@@ -1154,6 +1163,7 @@ onMounted(async () => {
   }
 });
 onBeforeUnmount(() => {
+  stopBackGuard();
   removeEventListener('hashchange', onHashChange);
   renderer?.stop();
   inputs.dispose();
