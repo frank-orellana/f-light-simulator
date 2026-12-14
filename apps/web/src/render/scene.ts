@@ -78,7 +78,8 @@ export interface Renderer {
   /** Sets the 3D spatial markers and optional aircraft part callout arrow (empty hides all). */
   setTraining(markers: readonly TrainingMarker[], callout?: PartCallout | null): void;
   /** Shows a race track's gates, guide and start pads (null hides them). */
-  setRace(track: RaceTrack | null, start?: number): void;
+  /** numbers: each gate's course number above it (the builder; races go without). */
+  setRace(track: RaceTrack | null, start?: number, numbers?: boolean): void;
   /** Colours the race's gates and guide for where the pilot is on the course. */
   setRaceProgress(progress: RaceProgress): void;
   /** The race ghost, a see-through copy of the flown aircraft, here; null hides it. */
@@ -519,6 +520,7 @@ export function startRenderer(
   let race = createRaceVisuals(scene, main.camera, trainingQuality, raceGround);
   let raceTrack: RaceTrack | null = null;
   let raceStart = 0; // the pilot's start slot: the guide to the first gate starts there
+  let raceNumbers = false;
   let raceProgress: RaceProgress = { next: -1, after: -1, missed: false };
 
   // Frame costs for the performance reports. GPU time where timer queries exist (not on
@@ -555,7 +557,7 @@ export function startRenderer(
       training = createTrainingVisuals(scene, plane, () => current, main.camera, trainingQuality);
       race.dispose();
       race = createRaceVisuals(scene, main.camera, trainingQuality, raceGround);
-      race.setTrack(raceTrack, raceStart);
+      race.setTrack(raceTrack, raceStart, raceNumbers);
       race.setProgress(raceProgress);
     }
     if (graphics.season !== season) {
@@ -644,11 +646,12 @@ export function startRenderer(
       trainingMarkers = markers;
       trainingCallout = callout;
     },
-    setRace(track, start = 0) {
+    setRace(track, start = 0, numbers = false) {
       raceTrack = track;
       raceStart = start;
+      raceNumbers = numbers;
       raceProgress = { next: -1, after: -1, missed: false };
-      race.setTrack(track, start);
+      race.setTrack(track, start, numbers);
     },
     setGhost(pose) {
       ghost.show(pose);

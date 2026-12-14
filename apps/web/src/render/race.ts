@@ -29,8 +29,11 @@ export interface RaceProgress {
 }
 
 export interface RaceVisuals {
-  /** start: the slot the pilot starts from, where the guide to the first gate begins. */
-  setTrack(track: RaceTrack | null, start?: number): void;
+  /**
+   * start: the slot the pilot starts from, where the guide to the first gate begins. numbers:
+   * each gate's course number floating above it (the builder; races go without).
+   */
+  setTrack(track: RaceTrack | null, start?: number, numbers?: boolean): void;
   setProgress(progress: RaceProgress): void;
   update(dt: number): void;
   dispose(): void;
@@ -132,7 +135,7 @@ export function createRaceVisuals(
   const merge = (parts: Mesh[]) => Mesh.MergeMeshes(parts, true, true)!;
 
   /** The gate's frame body and neon edges, in its own frame: u = x, v = y, facing = z. */
-  function buildGate(g: Gate, index: number, label: string): BuiltGate {
+  function buildGate(g: Gate, index: number, label: string | null): BuiltGate {
     const node = new TransformNode(`raceGate${index}`, scene);
     node.parent = root;
     node.position.set(...g.position);
@@ -247,7 +250,17 @@ export function createRaceVisuals(
     const neon = done(kit.addGlow(merge(neonParts)), node);
     neon.material = mats.idle;
 
-    // Its course number(s), floating above it and turned to face the camera.
+    // Its course number(s), floating above it and turned to face the camera (null: none).
+    const numSize = Math.max(0.6, 0.3 * size);
+    const numX = g.kind === 'pole' ? (g.side === 'left' ? -1 : 1) * 0.5 : 0, numY = top + numSize * 0.7;
+    if (label !== null) buildNumber(index, label, numSize, numX, numY, node);
+
+    node.freezeWorldMatrix();
+    const above = Vector3.TransformCoordinates(new Vector3(numX, numY + numSize * 0.9 + 0.4, 0), node.getWorldMatrix());
+    return { node, neon, state: 'idle', flash: 0, above };
+  }
+
+  function buildNumber(index: number, label: string, numSize: number, x: number, y: number, node: TransformNode) {
     const tex = new DynamicTexture(`raceNum${index}`, { width: 128, height: 64 }, scene, false);
     tex.hasAlpha = true;
     const ctx = tex.getContext() as CanvasRenderingContext2D;
@@ -268,19 +281,13 @@ export function createRaceVisuals(
     numMat.disableLighting = true;
     numMat.backFaceCulling = false;
     numMat.freeze();
-    const numSize = Math.max(0.6, 0.3 * size);
     const num = MeshBuilder.CreatePlane(`raceNumPlane${index}`, { width: numSize * 2, height: numSize }, scene);
     num.material = numMat;
     num.isPickable = false;
     num.billboardMode = Mesh.BILLBOARDMODE_ALL;
     num.parent = node;
-    num.position.y = top + numSize * 0.7;
-    if (g.kind === 'pole') num.position.x = (g.side === 'left' ? -1 : 1) * 0.5;
+    num.position.set(x, y, 0);
     extras.push(num, tex, numMat);
-
-    node.freezeWorldMatrix();
-    const above = Vector3.TransformCoordinates(new Vector3(num.position.x, num.position.y + numSize * 0.9 + 0.4, 0), node.getWorldMatrix());
-    return { node, neon, state: 'idle', flash: 0, above };
   }
 
   /** A smooth curve leaving `a` along `da` and arriving at `b` along `db` (Hermite). */
@@ -336,7 +343,7 @@ export function createRaceVisuals(
   }
 
   return {
-    setTrack(next, start = 0) {
+    setTrack(next, start = 0, numbers = false) {
       clear();
       track = next;
       progress = { next: -1, after: -1, missed: false };
@@ -347,7 +354,7 @@ export function createRaceVisuals(
       const index = new Map(next.gates.map((g, i) => [g.id, i]));
       gateOfStep = next.sequence.map((s) => index.get(s.gate)!);
       const labels = next.gates.map((_, i) => gateOfStep.flatMap((gi, step) => (gi === i ? [String(step + 1)] : [])).join('·'));
-      built = next.gates.map((g, i) => buildGate(g, i, labels[i] || ''));
+      built = next.gates.map((g, i) => buildGate(g, i, numbers ? labels[i] || '' : null));
 
       // The guide: one piece per course step, arriving at that step's gate.
       const steps = next.sequence.length;
