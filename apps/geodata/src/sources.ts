@@ -72,6 +72,8 @@ export interface TileSource {
   terms_url: string;
   type: 'wms' | 'xyz';
   kind: 'xyz' | 'wms' | 'terrarium';
+  /** Semantic dataset category from sources.kind ('imagery' | 'dem' | 'landcover' | ...). */
+  sourceKind: string;
   url: string;
   layers: string;
   format: string;
@@ -167,6 +169,15 @@ export function policyFor(automatedDownload: string | null | undefined): SourceP
     };
   }
   if (a === 'yes') return { level: 'ok', conc: 6, delay: 0, cap: 250000, msg: '' };
+  if (a === 'yes_fair_use') {
+    return {
+      level: 'ok',
+      conc: 2,
+      delay: 200,
+      cap: 25000,
+      msg: 'Commercial use permitted; keep automated tile requests modest (provider fair-use rate limit).',
+    };
+  }
   if (a === 'limited_fair_use') {
     return {
       level: 'caution',
@@ -208,6 +219,40 @@ export function isRecommended(r: {
   );
 }
 
+/** Parses the finest ground resolution (m/px) from strings like '0.15', '0.3-1.0', or '10'. */
+export function parseResolutionM(res?: string | number | null): number {
+  if (typeof res === 'number' && Number.isFinite(res) && res > 0) return res;
+  const m = /(\d+(?:\.\d+)?)/.exec(String(res ?? ''));
+  return m ? Number(m[1]) : 9999;
+}
+
+/** Specificity rank: 0 = state/province (US-MA), 1 = country (US, FR), 2 = global (WORLD). */
+export function regionSpecificity(region?: string | null): number {
+  const r = (region ?? '').trim().toUpperCase();
+  if (!r || r === 'WORLD' || r === 'GLOBAL') return 2;
+  return r.includes('-') ? 0 : 1;
+}
+
+/**
+ * Sorts tile sources so the sharpest, most local, recommended imagery appears first:
+ * recommended → imagery before DEM → regional before global → finest m/px → highest maxZoom.
+ */
+export function compareTileSources(
+  a: Pick<TileSource, 'recommended' | 'sourceKind' | 'region' | 'resolution_m' | 'maxZoom' | 'name'>,
+  b: Pick<TileSource, 'recommended' | 'sourceKind' | 'region' | 'resolution_m' | 'maxZoom' | 'name'>,
+): number {
+  if (a.recommended !== b.recommended) return a.recommended ? -1 : 1;
+  const aImg = a.sourceKind === 'imagery' ? 0 : 1;
+  const bImg = b.sourceKind === 'imagery' ? 0 : 1;
+  if (aImg !== bImg) return aImg - bImg;
+  const specDiff = regionSpecificity(a.region) - regionSpecificity(b.region);
+  if (specDiff !== 0) return specDiff;
+  const resDiff = parseResolutionM(a.resolution_m) - parseResolutionM(b.resolution_m);
+  if (Math.abs(resDiff) > 1e-6) return resDiff;
+  if (a.maxZoom !== b.maxZoom) return b.maxZoom - a.maxZoom;
+  return a.name.localeCompare(b.name);
+}
+
 export function toTileSources(rows: SourceRecord[]): TileSource[] {
   return rows
     .filter(
@@ -235,8 +280,9 @@ export function toTileSources(rows: SourceRecord[]): TileSource[] {
         project_impact: r.project_impact ?? '',
         recommended: isRecommended(r),
         terms_url: r.terms_url ?? '',
-        type: kind === 'wms' ? 'wms' : 'xyz',
+        type: (kind === 'wms' ? 'wms' : 'xyz') as 'wms' | 'xyz',
         kind,
+        sourceKind: r.kind || (kind === 'terrarium' ? 'dem' : 'imagery'),
         url: r.sample_url as string,
         layers: r.sample_layers ?? '',
         format: r.sample_format ?? '',
@@ -244,7 +290,8 @@ export function toTileSources(rows: SourceRecord[]): TileSource[] {
         bboxes: parseBBoxes(r.sample_bbox) || regionBBoxes(r.region),
         policy,
       };
-    });
+    })
+    .sort(compareTileSources);
 }
 
 export function loadTileSourcesFromDb(db: DatabaseSync): TileSource[] {

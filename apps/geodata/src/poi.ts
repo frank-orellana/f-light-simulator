@@ -12,7 +12,7 @@ import { BUILD_CACHE, PLACES_DIR, WEB_PLACES_DIR } from './paths.ts';
 import { BUILDER_VERSION, parseBuilderVersion, type PlaceDetailZone } from './place/manifest.ts';
 import { defaultDetailZone, findRecipe, RECIPES, regionalDefaultsFor, resolveImageryRings } from './place/recipes.ts';
 import type { PlaceRecipe } from './place/recipes.ts';
-import { pointInBBoxes } from './sources.ts';
+import { compareTileSources, pointInBBoxes } from './sources.ts';
 import type { TileSource } from './sources.ts';
 import { lat2y, lon2x } from './tiles.ts';
 
@@ -585,18 +585,19 @@ export async function getPoiDetail(params: PoiQueryParams, sources: TileSource[]
 
   const inRegionSources = sources
     .filter((s) => pointInBBoxes(s.bboxes, lat, lon))
+    .sort(compareTileSources)
     .map((s) => ({
       id: s.id,
       name: s.name,
       region: s.region,
+      sourceKind: s.sourceKind,
       resolution_m: s.resolution_m,
       maxZoom: s.maxZoom,
       recommended: s.recommended,
       policyLevel: s.policy.level,
       automated_download: s.automated_download,
       commercial_redistribution: s.commercial_redistribution,
-    }))
-    .sort((a, b) => Number(b.recommended) - Number(a.recommended) || a.name.localeCompare(b.name));
+    }));
 
   return {
     kind: 'airport' as const,

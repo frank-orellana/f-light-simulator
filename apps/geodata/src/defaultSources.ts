@@ -963,11 +963,11 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "name": "EOX Sentinel-2 cloudless 2016 (10 m)",
     "kind": "imagery",
     "coverage": "Global land, 2016 cloudless mosaic",
-    "licence": "CC BY 4.0 (2016 layer only; 2017-2025 layers are CC BY-NC-SA 4.0 / paid commercial)",
+    "licence": "CC BY 4.0",
     "credit": "Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)",
     "endpoint": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
     "resolution_m": 10,
-    "notes": "Specifically targets EOX's 2016 WMTS layer (s2cloudless_3857), which is CC BY 4.0 (commercial reuse permitted with attribution). Do NOT switch to 2017-2025 layers (CC BY-NC-SA 4.0) without a commercial EOX licence. For newer commercial mosaics, build from world-sentinel2-l2a.",
+    "notes": "Pinned to EOX's 2016 WMTS layer (s2cloudless_3857), which is CC BY 4.0 for commercial reuse with attribution. (Newer 2017-2025 EOX mosaics are CC BY-NC-SA 4.0 and are not used here.)",
     "provider": "EOX IT Services GmbH",
     "region": "WORLD",
     "commercial_redistribution": "yes",
@@ -976,7 +976,7 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "access_url": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
     "alt_access": "s3://eox-s2maps/ (eu-central-1; GeoTIFF tiles)",
     "auth": "none",
-    "cost": "free (2016 CC BY 4.0)",
+    "cost": "free",
     "automated_download": "yes_fair_use",
     "automation_notes": "Keep WMTS downloads modest and rate-limited; use s3://eox-s2maps/ or build from Sentinel-2 L2A COGs for large areas.",
     "format": "JPEG tiles",
@@ -992,7 +992,7 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "sample_max_native_zoom": 14,
     "sample_note": "2016 CC BY 4.0 layer (s2cloudless_3857). Verified live up to z14 (~10 m/px native).",
     "sample_status": "ok",
-    "project_impact": "Safe for commercial use and bundling in f-light simulator ONLY because this source pins the 2016 CC BY 4.0 layer (s2cloudless_3857)—never switch to 2017–2025 layers (CC BY-NC-SA 4.0, non-commercial). Include EOX + Copernicus credit and integrate tiles into game assets (no reselling as a raw GIS tile service). Caution is WMTS fair use (no SLA): modest POI pulls are fine; use s3://eox-s2maps/ or world-sentinel2-l2a for wide areas."
+    "project_impact": "Commercial-safe global fallback (CC BY 4.0, 10 m/px) with EOX + Copernicus attribution. Keep WMTS pulls modest (fair use)."
   },
   {
     "id": "world-nasa-landsat-weld",

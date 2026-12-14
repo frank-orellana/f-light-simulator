@@ -458,6 +458,7 @@ export async function loadJobs(sources: TileSource[], db: DatabaseSync | null): 
         terms_url: m.source.terms_url,
         type: m.source.type,
         kind: m.source.kind,
+        sourceKind: m.source.kind === 'terrarium' ? 'dem' : 'imagery',
         url: m.source.url_template,
         layers: m.source.layers || '',
         format: '',

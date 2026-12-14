@@ -1,105 +1,204 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>f-light geodata — Tile Fetcher</title>
+<html lang="en"><head><meta charset="utf-8"><title>f-light geodata — Studio</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-*{box-sizing:border-box}body{margin:0;font:13px/1.4 system-ui,Segoe UI,sans-serif;color:#1d2330;display:flex;height:100vh}
-#side{width:430px;min-width:380px;overflow-y:auto;border-right:1px solid #d6dbe4;background:#f7f8fa;padding:10px 12px}
+:root{
+  --bg:#f1f5f9;--surface:#ffffff;--surface-alt:#f8fafc;--border:#e2e8f0;--border-strong:#cbd5e1;
+  --ink:#0f172a;--muted:#64748b;--accent:#2563eb;--accent-hover:#1d4ed8;--accent-soft:#eff6ff;
+  --ok-bg:#dcfce7;--ok-fg:#166534;--warn-bg:#fef3c7;--warn-fg:#92400e;--err-bg:#fee2e2;--err-fg:#991b1b;
+  --info-bg:#dbeafe;--info-fg:#1e40af;--radius:8px;--shadow:0 1px 2px rgba(15,23,42,.06);
+}
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;height:100vh;overflow:hidden}
+#topbar{height:46px;min-height:46px;background:#0f172a;color:#f8fafc;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid #1e293b;gap:14px;z-index:20}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;letter-spacing:-.01em}
+.brand-dot{width:9px;height:9px;border-radius:50%;background:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.22)}
+.brand-tag{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;padding:1px 6px;border-radius:999px;background:#1e293b;color:#94a3b8;border:1px solid #334155}
+.tabs{display:inline-flex;background:#1e293b;padding:3px;border-radius:8px;gap:2px}
+.tab-btn{border:0;background:transparent;color:#cbd5e1;padding:5px 12px;border-radius:6px;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .12s,color .12s}
+.tab-btn:hover{color:#fff;background:rgba(255,255,255,.06)}
+.tab-btn.active{background:#2563eb;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.tab-cnt{font-size:10.5px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff}
+.tab-cnt.warn{background:#f59e0b;color:#0f172a}
+.top-meta{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#94a3b8}
+.hud-pill{padding:3px 9px;border-radius:999px;background:#1e293b;border:1px solid #334155;color:#e2e8f0;font-size:11.5px;font-variant-numeric:tabular-nums}
+.view{display:none;flex:1;min-height:0}
+.view.active{display:flex}
+#side{width:430px;min-width:380px;overflow-y:auto;border-right:1px solid var(--border);background:var(--bg);padding:10px 12px 24px}
 #map{flex:1}
-h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#59647a;margin:14px 0 6px}h2:first-child{margin-top:0}
-h2 span{background:#2b5fd9;color:#fff;border-radius:9px;padding:0 6px;margin-right:4px}
-input,select,button{font:inherit}input[type=text],input[type=number],select{padding:4px 6px;border:1px solid #c4cad6;border-radius:4px;background:#fff}
-button{padding:4px 9px;border:1px solid #b8c0cf;border-radius:4px;background:#fff;cursor:pointer}button:hover{background:#eef2fb}
-button.primary{background:#2b5fd9;color:#fff;border-color:#2b5fd9}button:disabled{opacity:.45;cursor:default}
-.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}.row>input[type=text]{flex:1;min-width:120px}
-.small{font-size:11.5px;color:#59647a}.err{color:#b3261e}.ok{color:#1a7f37}
-#acRes{position:relative}#acRes div{padding:4px 6px;border-bottom:1px solid #e5e8ee;cursor:pointer;background:#fff}#acRes div:hover{background:#eaf0ff}
-.src{background:#fff;border:1px solid #d6dbe4;border-radius:5px;margin:4px 0;padding:5px 7px}.src.sel{border-color:#2b5fd9;box-shadow:0 0 0 1px #2b5fd9}.src.oot{opacity:.58}
-.src label{display:flex;gap:6px;align-items:flex-start;cursor:pointer}
-.b{display:inline-block;border-radius:9px;padding:0 6px;font-size:11px;margin-right:3px;border:1px solid transparent}
-.b.ok{background:#dff5e3;color:#14612c}.b.caution{background:#fff0cc;color:#7a5200}.b.blocked{background:#fde0de;color:#8c1d18}.b.cov{background:#d8e8ff;color:#12408f}.b.nocov{background:#eceff4;color:#667}
-.impact{margin-top:4px;padding:4px 6px;border-radius:4px;background:#fff8e6;border-left:3px solid #d99b00;font-size:11.5px;color:#4a3500;line-height:1.35}
-.impact.warn{background:#fdf0ef;border-left-color:#c62828;color:#5c1613}
-details{margin-top:3px}summary{cursor:pointer;color:#59647a;font-size:11.5px}
-table{border-collapse:collapse;width:100%}td,th{padding:2px 5px;border-bottom:1px solid #e5e8ee;text-align:right;font-size:12px}th:first-child,td:first-child{text-align:left}
-.job{background:#fff;border:1px solid #d6dbe4;border-radius:5px;padding:6px 8px;margin:5px 0}
-.bar{height:6px;background:#e3e7ee;border-radius:3px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:#2b5fd9}
-code{background:#eef0f4;padding:0 3px;border-radius:3px;user-select:all;word-break:break-all}
-.mode{position:absolute;z-index:1000;top:10px;left:50px;background:#fff;border:1px solid #b8c0cf;border-radius:5px;padding:4px 8px;box-shadow:0 1px 4px #0003}
-.mode label{margin-right:10px;cursor:pointer}
-.tip{text-decoration:underline dotted #9aa4b8;text-underline-offset:2px;cursor:help}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;margin:0 0 10px;box-shadow:var(--shadow)}
+.card-hd{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;gap:6px}
+h2{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#475569;margin:0;display:flex;align-items:center;gap:6px}
+h2 .step{background:var(--accent);color:#fff;border-radius:999px;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700}
+input,select,button{font:inherit}
+input[type=text],input[type=number],select{padding:5px 8px;border:1px solid var(--border-strong);border-radius:6px;background:#fff;color:var(--ink);transition:border-color .12s,box-shadow .12s}
+input[type=text]:focus,input[type=number]:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.14)}
+button{padding:5px 10px;border:1px solid var(--border-strong);border-radius:6px;background:#fff;color:var(--ink);font-weight:500;cursor:pointer;transition:background .12s,border-color .12s}
+button:hover:not(:disabled){background:#f1f5f9;border-color:#94a3b8}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.primary:hover:not(:disabled){background:var(--accent-hover);border-color:var(--accent-hover)}
+button.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+button.ghost:hover:not(:disabled){background:#e2e8f0;color:var(--ink)}
+button.sm{padding:3px 8px;font-size:11.5px}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:5px 0}.row>input[type=text]{flex:1;min-width:120px}
+.small{font-size:11.5px;color:var(--muted)}.err{color:var(--err-fg)}.ok{color:var(--ok-fg)}
+.pills{display:inline-flex;background:#f1f5f9;padding:2px;border-radius:7px;border:1px solid var(--border);gap:2px}
+.pill{border:0;background:transparent;color:#475569;padding:3px 9px;border-radius:5px;font-size:11.5px;font-weight:600;cursor:pointer}
+.pill.active{background:#fff;color:var(--accent);box-shadow:0 1px 2px rgba(15,23,42,.08)}
+#acRes{position:relative;border-radius:6px;overflow:hidden;box-shadow:0 4px 12px rgba(15,23,42,.1)}
+#acRes div{padding:6px 8px;border-bottom:1px solid #eef2f6;cursor:pointer;background:#fff}#acRes div:hover{background:var(--accent-soft)}
+.src{background:var(--surface-alt);border:1px solid var(--border);border-radius:7px;margin:5px 0;padding:7px 9px;transition:border-color .12s,background .12s}
+.src:hover{border-color:#cbd5e1;background:#fff}
+.src.sel{background:#fff;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.src.oot{opacity:.58}
+.src label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.b{display:inline-block;border-radius:999px;padding:1px 7px;font-size:10.5px;font-weight:600;margin-right:4px;border:1px solid transparent;line-height:1.45}
+.b.ok{background:var(--ok-bg);color:var(--ok-fg)}.b.caution{background:var(--warn-bg);color:var(--warn-fg)}.b.blocked{background:var(--err-bg);color:var(--err-fg)}.b.cov{background:var(--info-bg);color:var(--info-fg)}.b.nocov{background:#e2e8f0;color:#475569}.b.dem{background:#ede9fe;color:#5b21b6}
+.impact{margin-top:5px;padding:5px 8px;border-radius:5px;background:#fffbeb;border-left:3px solid #d97706;font-size:11.5px;color:#78350f;line-height:1.38}
+.impact.warn{background:#fef2f2;border-left-color:#dc2626;color:#7f1d1d}
+details{margin-top:4px}summary{cursor:pointer;color:#475569;font-size:11.5px;font-weight:500}
+table{border-collapse:collapse;width:100%}td,th{padding:4px 6px;border-bottom:1px solid #eef2f6;text-align:right;font-size:12px}th{color:#475569;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em}th:first-child,td:first-child{text-align:left}
+.job{background:var(--surface-alt);border:1px solid var(--border);border-radius:6px;padding:7px 9px;margin:5px 0}
+.bar{height:6px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin:5px 0}.bar i{display:block;height:100%;background:linear-gradient(90deg,#2563eb,#38bdf8);transition:width .25s}
+code{background:#eef2f6;padding:1px 4px;border-radius:4px;font-size:11.5px;user-select:all;word-break:break-all;color:#334155}
+.mode{position:absolute;z-index:1000;top:10px;left:54px;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border:1px solid rgba(203,213,225,.9);border-radius:9px;padding:5px 10px;box-shadow:0 4px 14px rgba(15,23,42,.12);display:flex;align-items:center;flex-wrap:wrap;gap:8px;max-width:calc(100% - 70px)}
+.mode label{cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:500;color:var(--ink)}
+.mode-sep{width:1px;height:16px;background:var(--border)}
+.tip{text-decoration:underline dotted #94a3b8;text-underline-offset:2px;cursor:help}
 .b[data-tip]{cursor:help}
 .tipwrap{display:inline-flex}
-#tip{position:fixed;z-index:9999;max-width:300px;padding:6px 8px;border-radius:5px;background:#1d2330;color:#f7f8fa;font:12px/1.35 system-ui,Segoe UI,sans-serif;box-shadow:0 3px 12px #0004;pointer-events:none;opacity:0;transition:opacity .1s;white-space:pre-line}
+#tip{position:fixed;z-index:9999;max-width:320px;padding:7px 10px;border-radius:7px;background:#0f172a;color:#f8fafc;font:12px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;box-shadow:0 8px 24px rgba(15,23,42,.35);border:1px solid #334155;pointer-events:none;opacity:0;transition:opacity .1s;white-space:pre-line}
 #tip.on{opacity:1}
-.leaflet-tooltip.poi-tt{background:#1d2330;color:#f7f8fa;border:1px solid #394357;border-radius:6px;padding:6px 9px;box-shadow:0 4px 14px #0005;font:12px/1.4 system-ui,Segoe UI,sans-serif;min-width:240px;max-width:340px;white-space:normal}
-.leaflet-tooltip.poi-tt::before{border-top-color:#1d2330}
-.poi-tt .tt-title{font-weight:600;font-size:12.5px;color:#fff}
-.poi-tt .tt-sub{color:#c6d0e3;font-size:11.5px}
-.poi-tt .tt-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-.poi-tt .tt-b{border-radius:8px;padding:0 6px;font-size:10.5px;background:#2f3a4f;color:#dce6f8}
-.poi-tt .tt-b.ok{background:#1a5e2f;color:#d6fae0}.poi-tt .tt-b.info{background:#1e4599;color:#d8e7ff}
-.poi-tt .tt-hint{margin-top:4px;font-size:10.5px;color:#93a2be}
+.leaflet-tooltip.poi-tt{background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:7px 10px;box-shadow:0 8px 24px rgba(15,23,42,.35);font:12px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-width:240px;max-width:340px;white-space:normal}
+.leaflet-tooltip.poi-tt::before{border-top-color:#0f172a}
+.poi-tt .tt-title{font-weight:700;font-size:12.5px;color:#fff}
+.poi-tt .tt-sub{color:#cbd5e1;font-size:11.5px}
+.poi-tt .tt-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.poi-tt .tt-b{border-radius:999px;padding:1px 7px;font-size:10.5px;font-weight:600;background:#1e293b;color:#e2e8f0}
+.poi-tt .tt-b.ok{background:#166534;color:#dcfce7}.poi-tt .tt-b.info{background:#1e40af;color:#dbeafe}
+.poi-tt .tt-hint{margin-top:5px;font-size:10.5px;color:#94a3b8}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:3px;vertical-align:middle}
-#poiPanel{display:none;width:410px;min-width:340px;max-width:44vw;overflow-y:auto;border-left:1px solid #d6dbe4;background:#f7f8fa;padding:0 0 16px}
+#poiPanel{display:none;width:420px;min-width:350px;max-width:44vw;overflow-y:auto;border-left:1px solid var(--border);background:var(--bg);padding:0 0 20px}
 #poiPanel.open{display:block}
-.poi-hd{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #d6dbe4;padding:10px 12px}
+.poi-hd{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--border);padding:12px 14px;box-shadow:0 2px 6px rgba(15,23,42,.04)}
 .poi-hd-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-.poi-hd-title{font-size:14.5px;font-weight:600;line-height:1.25}
-.poi-close{padding:1px 7px;font-size:15px;line-height:1.2}
-.poi-body{padding:8px 12px}
-.psec{background:#fff;border:1px solid #d6dbe4;border-radius:6px;padding:8px 10px;margin:8px 0}
-.psec h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#59647a;margin:0 0 6px;display:flex;justify-content:space-between;align-items:center}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px}
-.kv dt{color:#59647a}.kv dd{margin:0;word-break:break-word}
-.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
-.thumb{display:block;text-decoration:none;color:inherit;border:1px solid #d6dbe4;border-radius:4px;overflow:hidden;background:#111}
+.poi-hd-title{font-size:15px;font-weight:700;line-height:1.25;color:var(--ink)}
+.poi-close{padding:2px 8px;font-size:15px;line-height:1.2}
+.poi-body{padding:10px 12px}
+.psec{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;margin:0 0 10px;box-shadow:var(--shadow)}
+.psec h3{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#475569;margin:0 0 7px;display:flex;justify-content:space-between;align-items:center}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;word-break:break-word;font-weight:500}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.thumb{display:block;text-decoration:none;color:inherit;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:#0f172a;transition:transform .12s,border-color .12s}
+.thumb:hover{transform:translateY(-1px);border-color:var(--accent)}
 .thumb img{display:block;width:100%;height:78px;object-fit:cover}
-.thumb div{background:#fff;padding:3px 5px;font-size:10.5px;color:#3a4457;line-height:1.25}
-.plist{margin:4px 0 0;padding:0;list-style:none}.plist li{padding:4px 0;border-bottom:1px solid #eef0f4;font-size:12px}.plist li:last-child{border-bottom:0}
-.rwy-lbl{background:rgba(15,23,42,.88);color:#fff;border:1px solid #00d4ff;border-radius:3px;padding:1px 4px;font:700 10.5px/1.15 system-ui,Segoe UI,sans-serif;white-space:nowrap;transform:translate(-50%,-50%);box-shadow:0 1px 4px #0006}
-#rwyBar{display:none;margin-left:6px;padding-left:6px;border-left:1px solid #d6dbe4}
+.thumb div{background:#fff;padding:4px 6px;font-size:10.5px;color:#334155;line-height:1.25}
+.plist{margin:4px 0 0;padding:0;list-style:none}.plist li{padding:5px 0;border-bottom:1px solid #f1f5f9;font-size:12px}.plist li:last-child{border-bottom:0}
+.rwy-lbl{background:rgba(15,23,42,.9);color:#fff;border:1px solid #38bdf8;border-radius:4px;padding:1px 5px;font:700 10.5px/1.15 system-ui,sans-serif;white-space:nowrap;transform:translate(-50%,-50%);box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#rwyBar{display:none;padding-left:8px;border-left:1px solid var(--border)}
 #rwyBar.on{display:inline-flex;gap:5px;align-items:center}
+/* Places & Releases Manager Tab */
+#tabPlaces{flex-direction:column;overflow-y:auto;padding:20px 24px 36px;background:var(--bg)}
+.pm-wrap{max-width:1280px;width:100%;margin:0 auto}
+.pm-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.pm-head h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.02em}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;box-shadow:var(--shadow)}
+.kpi-lbl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.kpi-val{font-size:22px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.pm-bar{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;box-shadow:var(--shadow)}
+.pm-table-wrap{background:#fff;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+.pm-table{width:100%;border-collapse:collapse}
+.pm-table th{background:#f8fafc;padding:9px 12px;text-align:left;font-size:11px;font-weight:700;color:#475569;border-bottom:1px solid var(--border)}
+.pm-table td{padding:10px 12px;text-align:left;vertical-align:middle;border-bottom:1px solid #f1f5f9;font-size:12.5px}
+.pm-table tr:last-child td{border-bottom:0}
+.pm-table tr:hover td{background:#f8fafc}
+.pm-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 </style></head><body>
+<header id="topbar">
+  <div class="brand"><span class="brand-dot"></span>f-light geodata <span class="brand-tag">Studio</span></div>
+  <nav class="tabs" aria-label="Workspace views">
+    <button class="tab-btn active" id="navExplore">Explore &amp; Build</button>
+    <button class="tab-btn" id="navPlaces">Places &amp; Releases <span class="tab-cnt" id="navPlacesCnt">0</span></button>
+  </nav>
+  <div class="top-meta">
+    <span class="hud-pill" id="mapZoomHud" data-tip="Current interactive map zoom level and approximate ground resolution at the map centre.">Map z4</span>
+    <span class="hud-pill" id="builderHud" data-tip="Current place-builder pipeline version.">Builder v–</span>
+  </div>
+</header>
+
+<section id="tabExplore" class="view active">
 <div id="side">
-<div id="placesBox" class="psec" style="margin:0 0 8px"><div class="small">Loading built places…</div></div>
-<h2 data-tip="Set the reference point used to probe source coverage, pre-fill the download label, and center the Radius selector."><span>1</span>Location</h2>
-<div class="row"><input type="text" id="aq" placeholder="Airport: ICAO / IATA / name (e.g. KGHG, Marshfield)" autocomplete="off" data-tip="Search worldwide airports (OurAirports) enriched with FAA NASR runway data from data/index.sqlite (type 2+ characters)."></div>
-<div id="acRes"></div>
-<div class="row"><input type="text" id="pq" placeholder="Place (press Enter, uses OSM Nominatim)" data-tip="Geocode a city, address, or landmark via OpenStreetMap Nominatim. Press Enter to search (rate-limited to 1 req/sec)."><input type="text" id="ll" placeholder="lat, lon" style="max-width:150px" data-tip="Enter decimal WGS84 coordinates (e.g. 42.0983, -70.6722), comma or space separated."><button id="llGo" data-tip="Jump the map and Location pin to the lat, lon coordinates.">Go</button></div>
-<div id="locInfo" class="small">Pick an airport above, click an airport dot, or choose “Pick point” on the map and click anywhere.</div>
-<div id="faaInfo" class="small"></div>
-<div id="links" class="small"></div>
+<div id="placesBox" class="card"><div class="small">Loading built places…</div></div>
 
-<h2 data-tip="Choose an imagery or elevation source from data/index.sqlite (sources table) to preview on the map and download."><span>2</span>Source</h2>
-<div class="row"><span class="tipwrap" data-tip="Tests which sources have imagery at the pinned Location.&#10;Skips out-of-region sources locally, then fetches 1 sample tile (up to z15) per in-region source and rejects 404s or blank solid tiles."><button id="probeBtn" disabled>Check coverage here</button></span><span class="tipwrap" data-tip="Clear the currently selected source and remove its live preview overlay from the map. (You can also click the selected source again.)"><button id="unpickBtn" disabled>Unselect</button></span><span id="probeStat" class="small"></span></div>
-<div class="row small"><label data-tip="Sources that are blocked for automated download, non-commercial, or still require legal verification before shipping are hidden by default (and their map tiles stay off unless you opt in)."><input type="checkbox" id="showNotRec"> Show not-recommended sources (<span id="notRecCount">0</span>)</label></div>
-<div id="srcList"></div>
-
-<h2 data-tip="Define the geographic footprint to download by selecting Web Mercator grid cells on the map."><span>3</span>Area</h2>
-<div class="row"><span class="tip" data-tip="Grid size used ONLY to paint/select your geographic footprint (does NOT limit download zoom).&#10;Higher z = smaller squares for tighter selection; lower z = larger squares for fast wide selection.&#10;Changing this clears your current selection.">Selection tile level</span> <select id="zsel" data-tip="Grid zoom level used for selecting your footprint (z8 = ~150 km tiles, z12 = ~7 km tiles, z14 = ~1.8 km tiles). Changing clears current selection."></select>
-<span class="small">Click a tile to toggle. Shift+drag adds, Shift+Alt+drag removes.</span></div>
-<div class="row"><span class="tip" data-tip="Selects all cells at the current Selection tile level within ±radius km around the pinned Location, and switches the map to 'Select tiles' mode.">Radius</span> <input type="number" id="rad" value="3" min="0.5" step="0.5" style="width:60px" data-tip="Half-width in kilometers around the pinned Location to select."> km around location <button id="radBtn" data-tip="Add all selection-grid tiles within this radius around the pinned Location.">Select</button>
-<button id="clrBtn" data-tip="Clear all currently selected orange footprint tiles.">Clear</button></div>
-<div id="selInfo" class="small" data-tip="Total selected geographic footprint at the Selection tile level. Step 4 subdivides (or merges) these cells into the actual download zoom levels.">No tiles selected.</div>
-
-<h2 data-tip="Pick the zoom-level pyramid to download for your selected footprint, then sample tiles to estimate disk size."><span>4</span>Levels &amp; size</h2>
-<div class="row"><span class="tip" data-tip="Lowest (coarsest/overview) Web Mercator zoom level to download. Levels below Selection tile level automatically deduplicate into shared parent tiles.">From z</span> <select id="zmin" data-tip="Minimum (coarsest) zoom level to download."></select> <span class="tip" data-tip="Highest (most detailed) Web Mercator zoom level to download, capped at the source's native max zoom.&#10;Each +1 zoom level multiplies tile count by 4×.">to z</span> <select id="zmax" data-tip="Maximum (finest) zoom level to download, capped at the source's native max zoom."></select>
-<span class="tipwrap" data-tip="Counts exact tiles per zoom level for your footprint and fetches up to 10 random sample tiles at max z to estimate total size and imagery coverage.&#10;Required before Download is enabled."><button id="estBtn" disabled>Estimate size</button></span></div>
-<div id="estOut" class="small">Choose a source and select tiles.</div>
-
-<h2 data-tip="Download the selected tile pyramid to data/tiles/ along with manifest.json, tiles.jsonl, and ATTRIBUTION.txt, and index it in data/index.sqlite."><span>5</span>Download</h2>
-<div class="row"><input type="text" id="label" placeholder="Label (e.g. KGHG)" data-tip="Short label used in the output folder name (data/tiles/<timestamp>_<label>_<source_id>/) and manifest.json."></div>
-<div id="ovr" style="display:none" class="row err"><label data-tip="Bypasses the blocked-source or tile-cap safety rail (throttled to low concurrency). Only enable if you have provider permission."><input type="checkbox" id="ovrChk"> I have the provider's permission / accept responsibility (override)</label></div>
-<div class="row"><span class="tipwrap" data-tip="Starts a background download job saving tiles to data/tiles/<job>/tiles/{z}/{x}/{y}.{ext} plus manifest.json, tiles.jsonl, missing.jsonl, and ATTRIBUTION.txt.&#10;Run 'Estimate size' (Step 4) first to enable."><button class="primary" id="dlBtn" disabled>Download</button></span><span id="dlStat" class="small"></span></div>
-<h2 data-tip="Download jobs saved in data/tiles/ (and synced to data/index.sqlite). Jobs persist across restarts — interrupted or cancelled jobs can be resumed without re-downloading tiles already on disk.">Jobs</h2><div id="jobs" class="small">No jobs yet.</div>
+<div class="card">
+  <div class="card-hd"><h2 data-tip="Find an airport or place to inspect coverage, preview runways, and build a simulator package."><span class="step">1</span>Location</h2></div>
+  <div class="row"><input type="text" id="aq" placeholder="Search airport: ICAO / IATA / name (e.g. KBOS, KGHG)" autocomplete="off" data-tip="Search worldwide airports (OurAirports) enriched with FAA NASR runway data from data/index.sqlite (type 2+ characters)."></div>
+  <div id="acRes"></div>
+  <div class="row"><input type="text" id="pq" placeholder="Place or city (Enter · OSM Nominatim)" data-tip="Geocode a city, address, or landmark via OpenStreetMap Nominatim. Press Enter to search."><input type="text" id="ll" placeholder="lat, lon" style="max-width:136px" data-tip="Enter decimal WGS84 coordinates (e.g. 42.3629, -71.0064)."><button id="llGo" data-tip="Jump the map and Location pin to these coordinates.">Go</button></div>
+  <div id="locInfo" class="small">Search an airport above, click an airport dot, or click anywhere on the map.</div>
+  <div id="faaInfo" class="small" style="margin-top:3px"></div>
+  <div id="links" class="small" style="margin-top:3px"></div>
 </div>
-<div style="position:relative;flex:1;display:flex"><div id="map"></div>
-<div class="mode"><label data-tip="Click anywhere on the map to move the pinned Location and re-check source coverage.&#10;Airport dots open the POI side panel with runways, built place data, downloads, and cache."><input type="radio" name="mode" value="pick" checked> Pick point</label><label data-tip="Shows the Selection tile level grid on the map.&#10;Click a cell to toggle it, Shift+drag to add a box, or Shift+Alt+drag to remove a box."><input type="radio" name="mode" value="tiles"> Select tiles</label>
-<label data-tip="Toggle the live preview overlay of the selected source on top of OpenStreetMap (fetched on demand through the local server, not saved to disk)."><input type="checkbox" id="showSrc" checked> source imagery</label>
-<span class="small" style="margin-left:4px" data-tip="Map POI marker colours:&#10;• Green: built place (latest builder)&#10;• Amber: built place needing rebuild (older builder version)&#10;• Blue: recipe ready or downloaded tile job&#10;• Red: airport (visible at zoom 8+)"><span class="dot" style="background:#1a7f37"></span>built <span class="dot" style="background:#f59e0b"></span>rebuild <span class="dot" style="background:#2b5fd9"></span>recipe/tiles <span class="dot" style="background:#c0392b"></span>airport</span>
-<span id="rwyBar" class="small"><span id="rwyBarTxt"></span><button id="rwyBarFit" style="padding:1px 6px;font-size:11px" data-tip="Zoom the map to fit the currently displayed runway overlay.">Fit</button><button id="rwyBarClr" style="padding:1px 6px;font-size:11px" data-tip="Remove the runway overlay from the map.">Hide</button></span> <span id="gridHint" class="small" data-tip="Grid lines hide when more than 1,500 cells are in view to keep the map responsive. Zoom in or pick a lower Selection tile level."></span></div></div>
+
+<div class="card">
+  <div class="card-hd">
+    <h2 data-tip="Pick an aerial imagery source (sorted sharpest &amp; most local first) to preview on the map and use when building a POI."><span class="step">2</span>Imagery Sources</h2>
+    <div class="pills" role="group" aria-label="Source category filter">
+      <button class="pill active" data-skind="imagery" data-tip="Show aerial &amp; satellite imagery sources only (recommended for picking airport imagery).">Imagery</button>
+      <button class="pill" data-skind="dem" data-tip="Show elevation / terrain DEM sources only (used automatically for terrain baking; not needed for imagery selection).">Terrain</button>
+      <button class="pill" data-skind="all" data-tip="Show both imagery and elevation sources.">All</button>
+    </div>
+  </div>
+  <div class="row"><span class="tipwrap" data-tip="Tests which sources have real tiles at the pinned Location (skips out-of-region sources locally and rejects 404s or blank solid tiles)."><button id="probeBtn" disabled>Check coverage here</button></span><span class="tipwrap" data-tip="Clear the currently selected source and hide its live preview overlay."><button id="unpickBtn" disabled>Unselect</button></span><span id="probeStat" class="small"></span></div>
+  <div class="row small"><label data-tip="Sources that are blocked for automated download, non-commercial, or still require legal verification before shipping are hidden by default."><input type="checkbox" id="showNotRec"> Show not-recommended sources (<span id="notRecCount">0</span>)</label></div>
+  <div id="srcList"></div>
+</div>
+
+<details class="card" id="rawTileCard">
+  <summary style="list-style:none;display:flex;align-items:center;justify-content:space-between;cursor:pointer" data-tip="Optional archival tool to bulk-download raw XYZ tiles into data/tiles/. You do NOT need this for Build for Simulator — airport builds fetch and cache tiles automatically.">
+    <h2><span class="step" style="background:#64748b">⚙</span>Raw Tile Archive <span class="small" style="text-transform:none;letter-spacing:0;font-weight:400">(optional)</span></h2>
+    <span class="small">Expand ▾</span>
+  </summary>
+  <div class="small" style="margin:6px 0 8px;padding:6px 8px;background:var(--surface-alt);border:1px solid var(--border);border-radius:6px">
+    <b>Optional archival downloader:</b> saves raw XYZ tile pyramids to <code>data/tiles/</code> for offline inspection or custom jobs. <b>Not required for “Build for Simulator”</b> (building an airport fetches and caches tiles automatically).
+  </div>
+  <div class="small" id="tileZoomReadout" style="margin-bottom:4px">Map view: z4 · Selection grid: z12</div>
+  <div class="row"><span class="tip small" data-tip="Grid cell size used ONLY to paint your download footprint on the map (does NOT cap download zoom). Higher z = smaller squares; lower z = wider squares.">Selection grid</span> <select id="zsel" data-tip="Grid zoom level used to paint your footprint. Changing clears current selection."></select></div>
+  <div class="small" style="margin-bottom:4px">Switch map mode to <b>Select tiles</b>, then click cells to toggle (Shift+drag adds, Shift+Alt+drag removes).</div>
+  <div class="row"><span class="tip small" data-tip="Adds all selection-grid cells within ±radius km around the pinned Location.">Radius</span> <input type="number" id="rad" value="3" min="0.5" step="0.5" style="width:62px"> <span class="small">km</span> <button id="radBtn" class="sm">Select area</button> <button id="clrBtn" class="sm">Clear</button></div>
+  <div id="selInfo" class="small">No tiles selected.</div>
+  <div class="row" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)"><span class="tip small" data-tip="Lowest (coarsest) zoom level to download.">From z</span> <select id="zmin"></select> <span class="tip small" data-tip="Highest (sharpest) zoom level to download (each +1 zoom = 4× tiles).">to z</span> <select id="zmax"></select> <button id="estBtn" class="sm" disabled>Estimate size</button></div>
+  <div id="estOut" class="small">Choose a source and select tiles.</div>
+  <div class="row" style="margin-top:8px"><input type="text" id="label" placeholder="Job label (e.g. KGHG)"></div>
+  <div id="ovr" style="display:none" class="row err"><label><input type="checkbox" id="ovrChk"> I have provider permission / accept responsibility (override)</label></div>
+  <div class="row"><button class="primary sm" id="dlBtn" disabled>Download raw tiles</button><span id="dlStat" class="small"></span></div>
+  <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)"><div class="small" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Saved Tile Jobs</div><div id="jobs" class="small">No jobs yet.</div></div>
+</details>
+</div>
+
+<div style="position:relative;flex:1;display:flex;min-width:0"><div id="map"></div>
+<div class="mode">
+  <label data-tip="Default mode: click anywhere to move the Location pin, or click an airport dot to open the POI Builder panel."><input type="radio" name="mode" value="pick" checked> Pick point</label>
+  <label data-tip="Raw Tile Archive mode: overlays the Selection Grid so you can paint cells to bulk-download raw XYZ tiles (see Raw Tile Archive in sidebar). Not needed for Build for Simulator."><input type="radio" name="mode" value="tiles"> Select tiles</label>
+  <span class="mode-sep"></span>
+  <label data-tip="Show or hide the live preview overlay of the selected imagery source on the map."><input type="checkbox" id="showSrc" checked> Source overlay</label>
+  <span class="mode-sep"></span>
+  <span class="small" data-tip="Airport marker status:&#10;• Green: built place (latest builder)&#10;• Amber: built place needing rebuild&#10;• Blue: recipe or tile job&#10;• Red: unbuilt airport (z8+)"><span class="dot" style="background:#16a34a"></span>built <span class="dot" style="background:#f59e0b"></span>rebuild <span class="dot" style="background:#2563eb"></span>recipe <span class="dot" style="background:#dc2626"></span>airport</span>
+  <span id="rwyBar" class="small"><span id="rwyBarTxt"></span><button id="rwyBarFit" class="sm">Fit</button><button id="rwyBarClr" class="sm">Hide</button></span>
+  <span id="gridHint" class="small"></span>
+</div></div>
 <aside id="poiPanel" aria-label="POI details"></aside>
+</section>
+
+<section id="tabPlaces" class="view" aria-label="Places and releases manager">
+  <div class="pm-wrap" id="placesManager"></div>
+</section>
+
 <div id="tip"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -111,7 +210,25 @@ const fmt=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':(b/
 const lon2x=(lon,z)=>Math.max(0,Math.min(2**z-1,Math.floor((lon+180)/360*2**z)));
 const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.max(0,Math.min(2**z-1,Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)))};
 const x2lon=(x,z)=>x/2**z*360-180, y2lat=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI;
-const S={loc:null,sources:[],probe:{},probing:false,probeSeq:0,src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true,poi:null,poiFootprintSlug:null,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()},buildJob:null,buildWorld:true,buildFeatures:true,buildNoCache:false,buildClean:false,syncing:false,syncMsg:'',places:[],builderVersion:0,batchJob:null,batchWorld:true,batchAutoSync:true,batchSyncing:false,batchMsg:''};
+const S={tab:'explore',srcKind:'imagery',pmFilter:'all',pmQuery:'',loc:null,sources:[],probe:{},probing:false,probeSeq:0,src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true,poi:null,poiFootprintSlug:null,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()},buildJob:null,buildWorld:true,buildFeatures:true,buildNoCache:false,buildClean:false,syncing:false,syncMsg:'',places:[],builderVersion:0,batchJob:null,batchWorld:true,batchAutoSync:true,batchSyncing:false,batchMsg:''};
+
+// ---- top-level tab navigation
+function switchTab(next){
+  S.tab=next;
+  $('#tabExplore').classList.toggle('active',next==='explore');
+  $('#tabPlaces').classList.toggle('active',next==='places');
+  $('#navExplore').classList.toggle('active',next==='explore');
+  $('#navPlaces').classList.toggle('active',next==='places');
+  if(next==='explore'){setTimeout(()=>map.invalidateSize(),50);}
+  if(next==='places'){renderPlacesManager();}
+}
+$('#navExplore').onclick=()=>switchTab('explore');
+$('#navPlaces').onclick=()=>switchTab('places');
+document.querySelectorAll('.pill[data-skind]').forEach(btn=>btn.onclick=()=>{
+  S.srcKind=btn.dataset.skind;
+  document.querySelectorAll('.pill[data-skind]').forEach(b=>b.classList.toggle('active',b===btn));
+  renderSources();
+});
 
 // ---- tooltips
 const tipEl=$('#tip'); let tipTarget=null;
@@ -613,13 +730,16 @@ function renderPoiPanel(){
     cacheHtml='<div class="small">No cached build artifacts near this location.</div>';
   }
 
-  // In-region imagery sources
-  const recSrcs=(d.inRegionSources||[]).filter(s=>s.recommended);
-  const notRecSrcs=(d.inRegionSources||[]).filter(s=>!s.recommended);
-  const srcHtml=recSrcs.length
-    ?`<ul class="plist">`+recSrcs.map(s=>`<li style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span><b>${esc(s.name)}</b><br><span class="b ${s.policyLevel}">${esc(s.automated_download)}</span><span class="small">${esc(s.resolution_m||'?')} m · max z${s.maxZoom}</span></span><button onclick="selectSourceFromPoi('${esc(s.id)}')">Use</button></li>`).join('')+`</ul>`+
-      (notRecSrcs.length?`<div class="small" style="margin-top:4px">+ ${notRecSrcs.length} not-recommended source(s) in region (enable toggle in Step 2 to view).</div>`:'')
-    :'<div class="small">No recommended tile sources match this region.</div>';
+  // In-region imagery sources (separated cleanly from elevation/DEM sources, sorted sharpest-first)
+  const imgSrcs=(d.inRegionSources||[]).filter(s=>(s.sourceKind||'imagery')==='imagery');
+  const demSrcs=(d.inRegionSources||[]).filter(s=>(s.sourceKind||'imagery')!=='imagery');
+  const recSrcs=imgSrcs.filter(s=>s.recommended);
+  const notRecSrcs=imgSrcs.filter(s=>!s.recommended);
+  const srcHtml=(recSrcs.length
+    ?`<ul class="plist">`+recSrcs.map(s=>`<li style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span><b>${esc(s.name)}</b><br><span class="b ${s.policyLevel}">${esc(s.automated_download)}</span><span class="small">${esc(s.resolution_m||'?')} m · max z${s.maxZoom} · ${esc(s.region||'WORLD')}</span></span><button class="sm" onclick="selectSourceFromPoi('${esc(s.id)}')">Use</button></li>`).join('')+`</ul>`+
+      (notRecSrcs.length?`<div class="small" style="margin-top:4px">+ ${notRecSrcs.length} not-recommended imagery source(s) in region (enable toggle in Step 2 to view).</div>`:'')
+    :'<div class="small">No recommended imagery sources match this region.</div>')+
+    (demSrcs.length?`<details style="margin-top:6px"><summary>Elevation / terrain sources (${demSrcs.length} — used automatically)</summary><ul class="plist">`+demSrcs.map(s=>`<li><span class="b dem">DEM</span><b>${esc(s.name)}</b> <span class="small">${esc(s.resolution_m||'?')} m · max z${s.maxZoom}</span></li>`).join('')+`</ul></details>`:'');
 
   // Nearby landmarks
   const lmHtml=d.nearbyLandmarks?.length
@@ -785,7 +905,9 @@ async function loadBuiltPlacesBox(){
     S.places=res.places||[];
     S.builderVersion=res.currentBuilderVersion||0;
     if(bj)S.batchJob=bj;
+    $('#builderHud').textContent=`Builder v${S.builderVersion}`;
     renderBuiltPlacesBox();
+    renderPlacesManager();
     if(S.batchJob?.status==='running')ensureBatchPoll();
   }catch{}
 }
@@ -795,68 +917,182 @@ function renderBuiltPlacesBox(){
   const list=S.places||[];
   const outdated=list.filter(p=>p.needsRebuild);
   const needSync=list.filter(p=>p.shippable&&p.syncState!=='synced');
-  const shippable=list.filter(p=>p.shippable);
+  const bundled=list.filter(p=>p.syncState==='synced');
+  const attention=outdated.length+needSync.length;
+  const cntEl=$('#navPlacesCnt');
+  if(cntEl){cntEl.textContent=String(list.length);cntEl.classList.toggle('warn',attention>0);}
   const bj=S.batchJob;
   const running=bj?.status==='running';
-  const summaryParts=[`${list.length} built`];
+  const summaryParts=[`${bundled.length}/${list.length} bundled`];
   if(outdated.length)summaryParts.push(`${outdated.length} rebuild`);
   if(needSync.length)summaryParts.push(`${needSync.length} sync`);
 
-  let html=`<h3 style="margin-bottom:5px" data-tip="All built places in data/places/. Shows builder version (current v${S.builderVersion}) and whether each place matches apps/web/public/places/.">Built Places <span>${esc(summaryParts.join(' · '))}</span></h3>`;
+  let html=`<div class="card-hd" style="margin-bottom:4px"><h2>Built Places</h2><button class="sm" id="openPlacesTabBtn" data-tip="Open the full Places &amp; Releases manager to inspect shipped status, rebuild, and sync POIs.">Manage all (${list.length}) →</button></div>`;
+  html+=`<div class="small" style="margin-bottom:5px">${esc(summaryParts.join(' · '))}</div>`;
   if(!list.length){
-    html+='<div class="small">No built places yet. Click an airport on the map and choose Build for Simulator.</div>';
+    html+='<div class="small">Click an airport on the map to build your first POI.</div>';
     box.innerHTML=html;
+    const ob=$('#openPlacesTabBtn'); if(ob)ob.onclick=()=>switchTab('places');
     return;
   }
-  const syncLabel=S.batchSyncing?'Syncing…':(needSync.length?`Sync needed (${needSync.length})`:`Sync all (${shippable.length})`);
-  html+=`<div class="row" style="margin:0 0 4px">`+
-    `<button id="batchOutdatedBtn" class="${outdated.length?'primary':''}" ${(!outdated.length||running)?'disabled':''} data-tip="Sequentially rebuild every built place whose builder version is older than v${S.builderVersion}.">${running?'Building…':`Rebuild outdated (${outdated.length})`}</button>`+
-    `<button id="batchAllBtn" ${running?'disabled':''} data-tip="Sequentially rebuild all ${list.length} built places.">Rebuild all</button>`+
-    `<button id="batchSyncBtn" ${(!shippable.length||S.batchSyncing||running)?'disabled':''} data-tip="${needSync.length?'Sync all shippable places whose local build differs from apps/web/public/places/.':'Re-sync all shippable built places into apps/web/public/places/.'}">${syncLabel}</button>`+
-    (running?`<button id="batchStopBtn" style="border-color:#c62828;color:#b3261e" data-tip="Stop the running batch rebuild.">Stop</button>`:'')+
+  if(bj&&running){
+    const pct=Math.max(0,Math.min(100,bj.progress??0));
+    html+=`<div style="margin:4px 0"><div class="row" style="justify-content:space-between;margin:0"><span class="small"><b>Batch:</b> ${esc(bj.stage||'')}</span><span class="small">${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>`;
+  }
+  html+=`<ul class="plist">`+
+    list.slice(0,6).map(p=>{
+      const bdg=p.needsRebuild?`<span class="b caution" data-tip="Builder v${p.builderVersion||'?'} → v${p.currentBuilderVersion}">rebuild</span>`:'';
+      const sbdg=p.syncState==='synced'
+        ?`<span class="b ok">bundled</span>`
+        :p.syncState==='stale'
+          ?`<span class="b cov">needs sync</span>`
+          :`<span class="b nocov">draft</span>`;
+      return `<li style="display:flex;justify-content:space-between;align-items:center;gap:4px;cursor:pointer" class="bpRow" data-slug="${esc(p.slug)}"><span><b>${esc(p.icao||p.slug)}</b> <span class="small">${esc(p.name)}</span></span><span>${bdg}${sbdg}</span></li>`;
+    }).join('')+`</ul>`+
+    (list.length>6?`<div class="small" style="margin-top:4px">+ ${list.length-6} more in Places &amp; Releases tab.</div>`:'');
+
+  box.innerHTML=html;
+  const ob=$('#openPlacesTabBtn'); if(ob)ob.onclick=()=>switchTab('places');
+  box.querySelectorAll('.bpRow').forEach(el=>el.onclick=()=>jumpToPlaceOnMap(el.dataset.slug));
+}
+
+function jumpToPlaceOnMap(slug,showFootprint=false){
+  const p=S.places.find(x=>x.slug===slug);
+  if(!p)return;
+  switchTab('explore');
+  const code=p.icao||p.slug;
+  $('#aq').value=code+' '+p.name;
+  setLoc(p.lat,p.lon,code+' '+p.name,code,p.name,13);
+  openPoi({code,ident:code,lat:p.lat,lon:p.lon,name:p.name}).then(()=>{
+    if(showFootprint&&S.poi?.place&&S.poiFootprintSlug!==S.poi.place.slug)togglePlaceFootprint(S.poi.place);
+  });
+}
+
+function renderPlacesManager(){
+  const root=$('#placesManager'); if(!root)return;
+  const list=S.places||[];
+  const bundled=list.filter(p=>p.syncState==='synced');
+  const needSync=list.filter(p=>p.shippable&&p.syncState!=='synced');
+  const outdated=list.filter(p=>p.needsRebuild);
+  const drafts=list.filter(p=>p.syncState==='unshipped');
+  const shippable=list.filter(p=>p.shippable);
+  const bundledBytes=bundled.reduce((a,p)=>a+(p.totalBytes||0),0);
+  const totalBytes=list.reduce((a,p)=>a+(p.totalBytes||0),0);
+  const bj=S.batchJob;
+  const running=bj?.status==='running';
+
+  const q=(S.pmQuery||'').trim().toLowerCase();
+  const filtered=list.filter(p=>{
+    if(S.pmFilter==='bundled'&&p.syncState!=='synced')return false;
+    if(S.pmFilter==='sync'&&!(p.shippable&&p.syncState!=='synced'))return false;
+    if(S.pmFilter==='rebuild'&&!p.needsRebuild)return false;
+    if(S.pmFilter==='draft'&&p.syncState!=='unshipped')return false;
+    if(q&&!`${p.icao||''} ${p.slug} ${p.name} ${p.imagerySource||''}`.toLowerCase().includes(q))return false;
+    return true;
+  });
+
+  const syncLabel=S.batchSyncing?'Syncing…':(needSync.length?`Sync needed (${needSync.length})`:`Re-sync all (${shippable.length})`);
+  let html=`<div class="pm-head"><div><h1>Places &amp; Releases</h1><div class="small">Manage built POIs in <code>data/places/</code> and shipped bundles in <code>apps/web/public/places/</code> (current pipeline: <b>builder v${S.builderVersion}</b>).</div></div>`+
+    `<div class="row" style="margin:0">`+
+      `<button id="pmOutdatedBtn" class="${outdated.length?'primary':''}" ${(!outdated.length||running)?'disabled':''}>${running?'Building…':`Rebuild outdated (${outdated.length})`}</button>`+
+      `<button id="pmAllBtn" ${(!list.length||running)?'disabled':''}>Rebuild all (${list.length})</button>`+
+      `<button id="pmSyncBtn" class="${needSync.length?'primary':''}" ${(!shippable.length||S.batchSyncing||running)?'disabled':''}>${syncLabel}</button>`+
+      (running?`<button id="pmStopBtn" style="border-color:#dc2626;color:#b91c1c">Stop batch</button>`:'')+
+      `<button id="pmRefreshBtn">Refresh</button>`+
+    `</div></div>`;
+
+  html+=`<div class="kpi-grid">`+
+    `<div class="kpi"><div class="kpi-lbl">Built Places</div><div class="kpi-val">${list.length}</div><div class="kpi-sub">${fmt(totalBytes)} local drafts</div></div>`+
+    `<div class="kpi"><div class="kpi-lbl">Shipped in App</div><div class="kpi-val" style="color:#166534">${bundled.length}</div><div class="kpi-sub">${fmt(bundledBytes)} bundled</div></div>`+
+    `<div class="kpi"><div class="kpi-lbl">Needs Sync</div><div class="kpi-val" style="color:${needSync.length?'#1d4ed8':'#64748b'}">${needSync.length}</div><div class="kpi-sub">shippable updates waiting</div></div>`+
+    `<div class="kpi"><div class="kpi-lbl">Needs Rebuild</div><div class="kpi-val" style="color:${outdated.length?'#b45309':'#64748b'}">${outdated.length}</div><div class="kpi-sub">older than builder v${S.builderVersion}</div></div>`+
+    `<div class="kpi"><div class="kpi-lbl">Draft Only</div><div class="kpi-val">${drafts.length}</div><div class="kpi-sub">local dev testing only</div></div>`+
+  `</div>`;
+
+  html+=`<div class="pm-bar"><div class="row" style="margin:0;gap:10px">`+
+    `<div class="pills">`+
+      `<button class="pill ${S.pmFilter==='all'?'active':''}" data-pmf="all">All (${list.length})</button>`+
+      `<button class="pill ${S.pmFilter==='bundled'?'active':''}" data-pmf="bundled">Bundled (${bundled.length})</button>`+
+      `<button class="pill ${S.pmFilter==='sync'?'active':''}" data-pmf="sync">Needs sync (${needSync.length})</button>`+
+      `<button class="pill ${S.pmFilter==='rebuild'?'active':''}" data-pmf="rebuild">Needs rebuild (${outdated.length})</button>`+
+      `<button class="pill ${S.pmFilter==='draft'?'active':''}" data-pmf="draft">Drafts (${drafts.length})</button>`+
     `</div>`+
-    `<div class="row small" style="margin:0 0 4px;gap:10px">`+
-      `<label data-tip="Also bake surrounding Web Mercator terrain, imagery, and tree tiles (reuses already-baked shared tiles)."><input type="checkbox" id="batchWorldChk" ${S.batchWorld?'checked':''} ${running?'disabled':''}> World tiles</label>`+
-      `<label data-tip="Automatically sync each shippable place to apps/web/public/places/ as soon as its rebuild finishes."><input type="checkbox" id="batchAutoSyncChk" ${S.batchAutoSync?'checked':''} ${running?'disabled':''}> Auto-sync shippable</label>`+
-    `</div>`;
+    `<input type="text" id="pmSearch" placeholder="Filter by ICAO, name, or source…" value="${esc(S.pmQuery||'')}" style="min-width:220px">`+
+  `</div>`+
+  `<div class="row small" style="margin:0;gap:12px">`+
+    `<label data-tip="Include surrounding Web Mercator terrain, imagery, and tree tiles when running batch rebuilds."><input type="checkbox" id="pmWorldChk" ${S.batchWorld?'checked':''} ${running?'disabled':''}> Batch: World tiles</label>`+
+    `<label data-tip="Automatically sync each shippable place to apps/web/public/places/ after a batch rebuild finishes."><input type="checkbox" id="pmAutoSyncChk" ${S.batchAutoSync?'checked':''} ${running?'disabled':''}> Batch: Auto-sync shippable</label>`+
+  `</div></div>`;
 
   if(S.batchMsg){
     const err=S.batchMsg.startsWith('Sync failed')||S.batchMsg.startsWith('Batch failed');
-    html+=`<div class="small" style="margin:4px 0;padding:4px 6px;border-radius:4px;background:${err?'#fef2f2;border:1px solid #fecaca;color:#b3261e':'#ecfdf5;border:1px solid #a7f3d0;color:#065f46'}"><b>${err?'✗':'✓'}</b> ${esc(S.batchMsg)}</div>`;
+    html+=`<div class="small" style="margin:0 0 10px;padding:8px 11px;border-radius:7px;background:${err?'#fef2f2;border:1px solid #fecaca;color:#991b1b':'#ecfdf5;border:1px solid #a7f3d0;color:#065f46'}"><b>${err?'✗':'✓'}</b> ${esc(S.batchMsg)}</div>`;
   }
   if(bj){
     const pct=Math.max(0,Math.min(100,bj.progress??(bj.status==='done'?100:0)));
-    html+=`<div style="margin:4px 0 6px"><div class="row" style="justify-content:space-between;margin:0"><span><span class="b ${bj.status==='done'?'ok':bj.status==='failed'||bj.status==='cancelled'?'blocked':'caution'}">${esc(bj.status)}</span> <span class="small">${esc(bj.stage||'')}</span></span><span class="small">${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div><pre id="batchLog" style="margin:4px 0 0;padding:5px;background:#0f172a;color:#e2e8f0;border-radius:4px;font-size:10px;max-height:110px;overflow:auto;white-space:pre-wrap">${esc((bj.log||[]).slice(-20).join('\n'))}</pre></div>`;
+    html+=`<div class="card" style="margin-bottom:12px"><div class="row" style="justify-content:space-between;margin:0"><span><span class="b ${bj.status==='done'?'ok':bj.status==='failed'||bj.status==='cancelled'?'blocked':'caution'}">${esc(bj.status)}</span> <b>${esc(bj.stage||'')}</b></span><span class="small">${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div><pre id="pmBatchLog" style="margin:6px 0 0;padding:8px;background:#0f172a;color:#e2e8f0;border-radius:6px;font-size:11px;max-height:150px;overflow:auto;white-space:pre-wrap">${esc((bj.log||[]).slice(-30).join('\n'))}</pre></div>`;
   }
-  html+=`<details ${list.length<=8?'open':''}><summary class="small" style="cursor:pointer;color:#59647a">Places (${list.length})</summary><ul class="plist">`+
-    list.map(p=>{
-      const bdg=p.needsRebuild
-        ?`<span class="b caution" data-tip="Built with builder v${p.builderVersion||'?'}, current is v${p.currentBuilderVersion}">v${p.builderVersion||'?'}→v${p.currentBuilderVersion}</span>`
-        :'';
-      const sbdg=p.syncState==='synced'
-        ?`<span class="b ok" data-tip="Matches apps/web/public/places/${esc(p.slug)}/">bundled</span>`
-        :p.syncState==='stale'
-          ?`<span class="b" style="background:#dbeafe;color:#1e40af" data-tip="Local v${p.version} differs from bundled v${p.bundledVersion||'?'}">needs sync</span>`
-          :`<span class="b" style="background:#f1f5f9;color:#475569" data-tip="Draft in data/places/ only">draft</span>`;
-      return `<li style="display:flex;justify-content:space-between;align-items:center;gap:4px;cursor:pointer" class="bpRow" data-slug="${esc(p.slug)}"><span><b>${esc(p.icao||p.slug)}</b> <span class="small">${esc(p.name)}</span></span><span>${bdg}${sbdg}</span></li>`;
-    }).join('')+`</ul></details>`;
 
-  box.innerHTML=html;
-  const outBtn=$('#batchOutdatedBtn'); if(outBtn)outBtn.onclick=()=>startBatch('outdated');
-  const allBtn=$('#batchAllBtn'); if(allBtn)allBtn.onclick=()=>startBatch('all');
-  const syncBtn=$('#batchSyncBtn'); if(syncBtn)syncBtn.onclick=()=>runSyncAll(needSync.length>0);
-  const stopBtn=$('#batchStopBtn'); if(stopBtn)stopBtn.onclick=cancelBatch;
-  const wChk=$('#batchWorldChk'); if(wChk)wChk.onchange=e=>{S.batchWorld=e.target.checked};
-  const aChk=$('#batchAutoSyncChk'); if(aChk)aChk.onchange=e=>{S.batchAutoSync=e.target.checked};
-  const logEl=$('#batchLog'); if(logEl)logEl.scrollTop=logEl.scrollHeight;
-  box.querySelectorAll('.bpRow').forEach(el=>el.onclick=()=>{
-    const p=S.places.find(x=>x.slug===el.dataset.slug);
-    if(!p)return;
-    const code=p.icao||p.slug;
-    $('#aq').value=code+' '+p.name;
-    setLoc(p.lat,p.lon,code+' '+p.name,code,p.name,13);
-    openPoi({code,ident:code,lat:p.lat,lon:p.lon,name:p.name});
+  if(!filtered.length){
+    html+=`<div class="card" style="text-align:center;padding:32px"><div style="font-weight:600;margin-bottom:4px">No matching places</div><div class="small">Switch to <b>Explore &amp; Build</b> and click an airport on the map to build one.</div></div>`;
+  } else {
+    html+=`<div class="pm-table-wrap"><table class="pm-table"><thead><tr><th>Airport / POI</th><th>Ship Status</th><th>Builder</th><th>Imagery &amp; Streaming</th><th>Size</th><th style="text-align:right">Actions</th></tr></thead><tbody>`+
+      filtered.map(p=>{
+        const shipBdg=p.syncState==='synced'
+          ?`<span class="b ok">Bundled ✓ v${p.bundledVersion||p.version}</span>`
+          :p.syncState==='stale'
+            ?`<span class="b cov">Needs sync (v${p.version} → v${p.bundledVersion||'?'})</span>`
+            :`<span class="b nocov">Draft only</span>`;
+        const licBdg=p.shippable
+          ?`<span class="b ok">shippable</span>`
+          :`<span class="b blocked" data-tip="${esc((p.reasons||[]).join('\n'))}">blocked</span>`;
+        const bldBdg=p.needsRebuild
+          ?`<span class="b caution">v${p.builderVersion||'?'} → v${p.currentBuilderVersion}</span>`
+          :`<span class="b ok">v${p.builderVersion||p.currentBuilderVersion} ✓</span>`;
+        const ringTxt=(p.rings||[]).map(r=>`${r.name} ±${r.half_m}m`).join(' · ')||'terrain only';
+        const dz=p.detailZones?.[0];
+        const dzTxt=dz?`Stream z${dz.maxZoom} · ${(dz.radius_m/1000).toFixed(1)} km`:'Stream z13';
+        const feats=(p.featureKinds||[]).join(', ');
+        const syncDis=!p.shippable||running||S.batchSyncing||p.syncState==='synced';
+        return `<tr>`+
+          `<td><div><span class="b cov">${esc(p.icao||p.slug)}</span><b>${esc(p.name)}</b></div><div class="small"><code>${esc(p.slug)}</code> · built ${esc((p.built||'').slice(0,10))}</div></td>`+
+          `<td><div>${shipBdg}</div><div style="margin-top:3px">${licBdg}</div></td>`+
+          `<td>${bldBdg}<div class="small" style="margin-top:2px">place v${p.version}</div></td>`+
+          `<td><div class="small"><b>${esc(p.imagerySource||'none')}</b> · ${esc(ringTxt)}</div><div class="small">${esc(dzTxt)}${feats?` · ${esc(feats)}`:''}</div></td>`+
+          `<td><b>${fmt(p.totalBytes||0)}</b></td>`+
+          `<td><div class="pm-actions">`+
+            `<button class="sm pmMapBtn" data-slug="${esc(p.slug)}" data-tip="Jump to this airport on the Explore map and show its footprint.">Map</button>`+
+            `<button class="sm pm3dBtn" data-slug="${esc(p.slug)}" data-tip="Open this built place in the 3D simulator dev preview.">3D</button>`+
+            `<button class="sm pmRebBtn" data-slug="${esc(p.slug)}" ${running?'disabled':''} data-tip="Rebuild this place with current builder v${S.builderVersion}.">Rebuild</button>`+
+            `<button class="sm ${p.syncState!=='synced'&&p.shippable?'primary':''} pmSyncOneBtn" data-slug="${esc(p.slug)}" ${syncDis?'disabled':''} data-tip="${p.syncState==='synced'?'Already synced to apps/web/public/places/':p.shippable?'Copy this build into apps/web/public/places/ and update index.json.':'Blocked from shipping (check licence reasons).'}">${p.syncState==='synced'?'Synced':'Sync'}</button>`+
+          `</div></td>`+
+        `</tr>`;
+      }).join('')+`</tbody></table></div>`;
+  }
+
+  root.innerHTML=html;
+  const ob=$('#pmOutdatedBtn'); if(ob)ob.onclick=()=>startBatch('outdated');
+  const ab=$('#pmAllBtn'); if(ab)ab.onclick=()=>startBatch('all');
+  const sb=$('#pmSyncBtn'); if(sb)sb.onclick=()=>runSyncAll(needSync.length>0);
+  const stb=$('#pmStopBtn'); if(stb)stb.onclick=cancelBatch;
+  const rb=$('#pmRefreshBtn'); if(rb)rb.onclick=()=>loadBuiltPlacesBox();
+  const wc=$('#pmWorldChk'); if(wc)wc.onchange=e=>{S.batchWorld=e.target.checked};
+  const ac=$('#pmAutoSyncChk'); if(ac)ac.onchange=e=>{S.batchAutoSync=e.target.checked};
+  const sr=$('#pmSearch'); if(sr)sr.oninput=e=>{S.pmQuery=e.target.value;renderPlacesManager();const el=$('#pmSearch');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}};
+  root.querySelectorAll('.pill[data-pmf]').forEach(btn=>btn.onclick=()=>{S.pmFilter=btn.dataset.pmf;renderPlacesManager()});
+  root.querySelectorAll('.pmMapBtn').forEach(btn=>btn.onclick=()=>jumpToPlaceOnMap(btn.dataset.slug,true));
+  root.querySelectorAll('.pm3dBtn').forEach(btn=>btn.onclick=()=>window.open(`http://localhost:5173/?preview=${encodeURIComponent(btn.dataset.slug)}`,'_blank'));
+  root.querySelectorAll('.pmRebBtn').forEach(btn=>btn.onclick=()=>startBatch('slugs',[btn.dataset.slug]));
+  root.querySelectorAll('.pmSyncOneBtn').forEach(btn=>btn.onclick=async()=>{
+    S.batchSyncing=true; S.batchMsg=''; renderPlacesManager();
+    try{
+      const r=await post('/api/sync-place',{slug:btn.dataset.slug});
+      S.batchMsg=`Synced ${r.slug} v${r.version} (${fmt(r.bytes)}) to apps/web/public/places/.`;
+      await loadBuiltPlacesBox(); loadFeaturedPois();
+    }catch(e){S.batchMsg='Sync failed: '+(e.message||String(e));}
+    finally{S.batchSyncing=false;renderPlacesManager();}
   });
+  const logEl=$('#pmBatchLog'); if(logEl)logEl.scrollTop=logEl.scrollHeight;
 }
 
 function ensureBatchPoll(){
@@ -866,6 +1102,7 @@ function ensureBatchPoll(){
       const j=await api('/api/batch-build');
       S.batchJob=j;
       renderBuiltPlacesBox();
+      renderPlacesManager();
       if(!j||j.status!=='running'){
         clearInterval(batchPollTimer);
         await loadBuiltPlacesBox();
@@ -876,15 +1113,17 @@ function ensureBatchPoll(){
   },1200);
 }
 
-async function startBatch(mode){
+async function startBatch(mode,slugs){
   S.batchMsg='';
   try{
-    S.batchJob=await post('/api/batch-build',{mode,world:S.batchWorld,autoSync:S.batchAutoSync});
+    S.batchJob=await post('/api/batch-build',{mode,slugs,world:S.batchWorld,autoSync:S.batchAutoSync});
     renderBuiltPlacesBox();
+    renderPlacesManager();
     ensureBatchPoll();
   }catch(e){
     S.batchMsg='Batch failed: '+(e.message||String(e));
     renderBuiltPlacesBox();
+    renderPlacesManager();
   }
 }
 
@@ -892,12 +1131,14 @@ async function cancelBatch(){
   try{
     S.batchJob=await post('/api/batch-build/cancel',{});
     renderBuiltPlacesBox();
+    renderPlacesManager();
   }catch(e){alert(e.message||String(e));}
 }
 
 async function runSyncAll(onlyNeeded){
   S.batchSyncing=true; S.batchMsg='';
   renderBuiltPlacesBox();
+  renderPlacesManager();
   try{
     const r=await post('/api/sync-all',{onlyNeeded});
     const ts=new Date().toLocaleTimeString();
@@ -919,17 +1160,34 @@ async function runSyncAll(onlyNeeded){
   }finally{
     S.batchSyncing=false;
     renderBuiltPlacesBox();
+    renderPlacesManager();
   }
 }
 
 // ---- sources
 async function init(){S.sources=await api('/api/sources');renderSources();loadFeaturedPois();loadBuiltPlacesBox();
-  const zs=$('#zsel');for(let z=4;z<=14;z++)zs.add(new Option(z,z,z===12,z===12));fillLevels();}
+  const zs=$('#zsel');
+  for(let z=4;z<=14;z++){
+    const km=(40075*Math.cos(40*Math.PI/180)/2**z);
+    const lbl=`z${z} (~${km>=10?Math.round(km):km.toFixed(1)} km cells)`;
+    zs.add(new Option(lbl,z,z===12,z===12));
+  }
+  fillLevels(); updateZoomHud();}
+function updateZoomHud(){
+  const z=map.getZoom(), lat=map.getCenter().lat;
+  const gsd=156543.03*Math.cos(lat*Math.PI/180)/2**z;
+  const gsdTxt=gsd>=1000?`${(gsd/1000).toFixed(1)} km/px`:gsd>=10?`${Math.round(gsd)} m/px`:`${gsd.toFixed(1)} m/px`;
+  const hud=$('#mapZoomHud'); if(hud)hud.textContent=`Map z${z} · ~${gsdTxt}`;
+  const selZ=+$('#zsel')?.value||12;
+  const cellKm=(40075*Math.cos(lat*Math.PI/180)/2**selZ);
+  const tr=$('#tileZoomReadout');
+  if(tr)tr.textContent=`Map view: z${z} (~${gsdTxt}) · Selection grid: z${selZ} (~${cellKm>=10?Math.round(cellKm):cellKm.toFixed(1)} km/cell)`;
+}
 function covTip(s,p){
   const z=Math.min(15,s.maxZoom);
-  if(p.covered)return `Sample tile at z${z} returned real imagery (${fmt(p.bytes)} in ${p.ms} ms).`;
+  if(p.covered)return `Sample tile at z${z} returned real data (${fmt(p.bytes)} in ${p.ms} ms).`;
   if(p.status==='out_of_area')return `Pinned location is outside this source's region (${s.region}) — skipped locally with no network request.`;
-  if(p.status==='ok')return `Server returned HTTP 200 (${fmt(p.bytes)} in ${p.ms} ms), but the tile looks solid/blank (no imagery at this point).`;
+  if(p.status==='ok')return `Server returned HTTP 200 (${fmt(p.bytes)} in ${p.ms} ms), but the tile looks solid/blank (no data at this point).`;
   if(p.status==='missing')return `Server returned 404/204 at z${z} (no tile at this point).`;
   return `Sample request failed${p.error?': '+p.error:''}.`;
 }
@@ -937,21 +1195,37 @@ function polTip(s){
   const pol=s.policy,cap=pol.cap?pol.cap.toLocaleString()+' tiles':'blocked unless overridden';
   return `Automation policy: ${s.automated_download} (${pol.level})\nLimits: ${pol.conc} parallel, ${pol.delay} ms delay, cap ${cap}${pol.msg?'\n'+pol.msg:''}${s.project_impact?'\n\nf-light impact: '+s.project_impact:''}`;
 }
+function parseResM(s){const m=/(\d+(?:\.\d+)?)/.exec(String(s.resolution_m||''));return m?Number(m[1]):9999;}
+function regionSpec(s){const r=(s.region||'').toUpperCase();if(!r||r==='WORLD'||r==='GLOBAL')return 2;return r.includes('-')?0:1;}
 function renderSources(){
-  const notRecCount=S.sources.filter(s=>!s.recommended).length;
+  const byKind=S.sources.filter(s=>{
+    const sk=s.sourceKind||(s.kind==='terrarium'?'dem':'imagery');
+    if(S.srcKind==='imagery')return sk==='imagery'||S.src?.id===s.id;
+    if(S.srcKind==='dem')return sk!=='imagery'||S.src?.id===s.id;
+    return true;
+  });
+  const notRecCount=byKind.filter(s=>!s.recommended).length;
   $('#notRecCount').textContent=notRecCount;
-  const visible=S.showNotRec?S.sources:S.sources.filter(s=>s.recommended||S.src?.id===s.id);
+  const visible=S.showNotRec?byKind:byKind.filter(s=>s.recommended||S.src?.id===s.id);
   const rank=s=>{const p=S.probe[s.id];return (s.recommended?0:10)+(p?.covered?0:p?.status==='out_of_area'?2:1)};
-  const list=[...visible].sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
+  const list=[...visible].sort((a,b)=>
+    rank(a)-rank(b)
+    || regionSpec(a)-regionSpec(b)
+    || parseResM(a)-parseResM(b)
+    || b.maxZoom-a.maxZoom
+    || a.name.localeCompare(b.name)
+  );
   $('#srcList').innerHTML=list.map(s=>{const p=S.probe[s.id],pol=s.policy,isSel=S.src?.id===s.id,oot=p?.status==='out_of_area'&&!isSel;
+    const isDem=(s.sourceKind||(s.kind==='terrarium'?'dem':'imagery'))!=='imagery';
+    const kindBdg=isDem?`<span class="b dem" data-tip="Elevation / DEM terrain data (used automatically for terrain baking, not aerial imagery).">DEM</span>`:'';
     const cov=p?(p.covered?`<span class="b cov" data-tip="${esc(covTip(s,p))}">imagery here</span>`:`<span class="b nocov" data-tip="${esc(covTip(s,p))}">${p.status==='ok'?'blank':p.status==='out_of_area'?'outside region':p.status}</span>`):'';
     const notRecBadge=!s.recommended?`<span class="b blocked" data-tip="Not recommended for shipped f-light simulator builds (blocked automation or commercial/legal status unverified). Map tiles stay hidden by default when selected.">not recommended</span>`:'';
     const commTip=`Commercial redistribution: ${s.commercial_redistribution}.\n"yes" = allowed (respect attribution); anything else = verify licence before bundling in a shipped build.`;
     const showImpactInline=Boolean(s.project_impact)&&(isSel||(!oot&&(pol.level!=='ok'||!s.recommended)));
     const impactHtml=showImpactInline?`<div class="impact ${!s.recommended?'warn':''}" data-tip="How this source's conditions affect commercial/bundled use in f-light simulator (from data/index.sqlite → sources.project_impact)."><b>f-light impact:</b> ${esc(s.project_impact)}</div>`:'';
-    const hiddenTileHint=isSel&&!s.recommended&&!$('#showSrc').checked?`<div class="small err" style="margin-top:3px">Map tiles are hidden by default for this not-recommended source — check “source imagery” on the map to preview.</div>`:'';
-    return `<div class="src ${isSel?'sel':''} ${oot?'oot':''}"><label><input type=checkbox name=src value="${s.id}" ${isSel?'checked':''}><span><b data-tip="${isSel?'Click again to unselect this source and hide its map preview.':'Click to select this source for map preview, estimation, and downloads.'}">${esc(s.name)}</b><br>
-    <span class="b ${pol.level}" data-tip="${esc(polTip(s))}">${esc(s.automated_download)}</span>${notRecBadge}${cov}<span class="small"><span class="tip" data-tip="Ground sample distance (approximate meters per pixel at native resolution).">${esc(s.resolution_m||'?')} m</span> · <span class="tip" data-tip="Highest native Web Mercator (EPSG:3857) zoom level available from this source. Downloads are capped here to avoid upscaling.">max z${s.maxZoom}</span> · <span class="tip" data-tip="${esc(commTip)}">commercial: ${esc(s.commercial_redistribution)}</span></span></span></label>
+    const hiddenTileHint=isSel&&!s.recommended&&!$('#showSrc').checked?`<div class="small err" style="margin-top:3px">Map tiles are hidden by default for this not-recommended source — check “Source overlay” on the map to preview.</div>`:'';
+    return `<div class="src ${isSel?'sel':''} ${oot?'oot':''}"><label><input type=checkbox name=src value="${s.id}" ${isSel?'checked':''}><span><b data-tip="${isSel?'Click again to unselect this source and hide its map preview.':'Click to select this source for map preview, POI builds, and downloads.'}">${esc(s.name)}</b><br>
+    ${kindBdg}<span class="b ${pol.level}" data-tip="${esc(polTip(s))}">${esc(s.automated_download)}</span>${notRecBadge}${cov}<span class="small"><span class="tip" data-tip="Native ground resolution (m/px).">${esc(s.resolution_m||'?')} m</span> · <span class="tip" data-tip="Highest native Web Mercator zoom level available from this source.">max z${s.maxZoom}</span> · ${esc(s.region||'WORLD')} · <span class="tip" data-tip="${esc(commTip)}">commercial: ${esc(s.commercial_redistribution)}</span></span></span></label>
     ${impactHtml}${hiddenTileHint}
     <details><summary data-tip="Expand for full licence text, project impact notes, automation notes, terms link, and region code.">licence &amp; project notes</summary><div class=small>${esc(s.licence)}<br>${s.project_impact?`<div class="impact ${!s.recommended?'warn':''}"><b>f-light impact:</b> ${esc(s.project_impact)}</div>`:''}${s.automation_notes?esc(s.automation_notes)+'<br>':''}${pol.msg?'<b>'+esc(pol.msg)+'</b><br>':''}${s.terms_url?`<a target=_blank href="${esc(s.terms_url)}">terms</a>`:''} · region: ${esc(s.region)} · role: ${esc(s.pipeline_role||'—')}</div></details></div>`}).join('');
   document.querySelectorAll('input[name=src]').forEach(cb=>cb.onchange=()=>cb.checked?pickSource(cb.value):clearSource());
@@ -1021,7 +1295,7 @@ function fillLevels(){const zsel=+$('#zsel').value,max=S.src?S.src.maxZoom:19,an
   for(let z=Math.max(0,anchor-6);z<=anchor;z++)zmin.add(new Option(z,z,z===anchor,z===anchor));
   for(let z=anchor;z<=max;z++)zmax.add(new Option(z+(z===max?' (native max)':''),z,z===Math.min(18,max),z===Math.min(18,max)));
   S.est=null;updateButtons()}
-$('#zsel').onchange=()=>{if(S.sel.size&&!confirm('Changing the selection level clears the selected tiles. Continue?')){$('#zsel').value=S.selZ;return}S.sel.clear();fillLevels();draw()};
+$('#zsel').onchange=()=>{if(S.sel.size&&!confirm('Changing the selection level clears the selected tiles. Continue?')){$('#zsel').value=S.selZ;return}S.sel.clear();fillLevels();draw();updateZoomHud()};
 ['zmin','zmax'].forEach(i=>$('#'+i).onchange=()=>{S.est=null;updateButtons()});
 function updateButtons(){$('#unpickBtn').disabled=!S.src;$('#estBtn').disabled=!(S.src&&S.sel.size);$('#dlBtn').disabled=!(S.src&&S.sel.size&&S.est)}
 
@@ -1039,8 +1313,8 @@ function draw(){gridG.clearLayers();selG.clearLayers();const z=+$('#zsel').value
 function addBounds(b,remove){const z=+$('#zsel').value,x0=lon2x(b.getWest(),z),x1=lon2x(b.getEast(),z),y0=lat2y(b.getNorth(),z),y1=lat2y(b.getSouth(),z);
   if((x1-x0+1)*(y1-y0+1)>5000)return alert('Too many tiles for one selection at this level. Pick a higher selection level (smaller tiles) or a smaller area.');
   for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)remove?S.sel.delete(x+'/'+y):S.sel.add(x+'/'+y);draw()}
-map.on('moveend zoomend',()=>{draw();loadAp()});
-document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{map.getContainer().style.cursor=mode()==='tiles'?'cell':'';draw()});
+map.on('moveend zoomend',()=>{draw();loadAp();updateZoomHud()});
+document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{map.getContainer().style.cursor=mode()==='tiles'?'cell':'';if(mode()==='tiles')$('#rawTileCard').open=true;draw();updateZoomHud()});
 let jb=false,box=null,bs=null,brm=false,bpx=null;
 map.on('mousedown',e=>{if(mode()!=='tiles'||!e.originalEvent.shiftKey)return;map.dragging.disable();bs=e.latlng;bpx=e.containerPoint;brm=e.originalEvent.altKey;box=L.rectangle([bs,bs],{color:brm?'#e33':'#2a2',weight:1,interactive:false}).addTo(map)});
 map.on('mousemove',e=>{if(box)box.setBounds([bs,e.latlng])});

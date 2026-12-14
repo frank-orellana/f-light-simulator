@@ -578,7 +578,16 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const list = await loadBuiltPlaces();
     return send(res, 200, {
       currentBuilderVersion: BUILDER_VERSION,
-      places: list.map(({ manifest: _m, ...rest }) => rest),
+      places: list.map(({ manifest, ...rest }) => ({
+        ...rest,
+        imagerySource: manifest.imagery?.rings?.[0]?.sourceId ?? null,
+        rings: (manifest.imagery?.rings ?? []).map((r) => ({ name: r.name, half_m: r.half_m, pixels: r.pixels })),
+        detailZones: manifest.detailZones ?? [],
+        hasTerrain: Boolean(manifest.terrain),
+        featureKinds: manifest.features
+          ? Object.entries(manifest.features).filter(([, v]) => Boolean(v)).map(([k]) => k)
+          : [],
+      })),
     });
   }
   if (req.method === 'POST' && p === '/api/batch-build') {
