@@ -144,6 +144,94 @@ export const findRecipe = (code: string) => {
   return RECIPES.find((r) => r.icao === c || r.icao === `K${c}` || r.slug === code.trim().toLowerCase());
 };
 
+export interface RingSpec {
+  name: string;
+  half: number;
+  pixels: number;
+  centre?: 'pilot';
+}
+
+export interface RingOverrides {
+  pilotHalf?: number;
+  nearHalf?: number;
+  farHalf?: number;
+}
+
+/**
+ * Auto-scales imagery rings for larger airports (based on runway footprint radius) and applies
+ * any explicit manual half-size overrides. Small GA fields (radius <= 950 m) keep compact defaults;
+ * large hubs (e.g. KBOS, KLAX) expand `near` to cover the full airfield and bump pixels up to 4096
+ * when high-resolution imagery (maxZoom >= 16) is available.
+ */
+export function resolveImageryRings(
+  baseRings: readonly RingSpec[],
+  airportRadiusM: number,
+  maxZoom: number,
+  options?: { autoScale?: boolean; overrides?: RingOverrides },
+): RingSpec[] {
+  const autoScale = options?.autoScale !== false;
+  const ov = options?.overrides;
+  const highRes = maxZoom >= 16;
+
+  let rings = baseRings.map((r) => ({ ...r }));
+
+  if (autoScale && airportRadiusM > 950) {
+    const near = rings.find((r) => r.name === 'near');
+    const pilot = rings.find((r) => r.name === 'pilot');
+    const far = rings.find((r) => r.name === 'far');
+    if (near) {
+      near.half = Math.max(near.half, Math.min(3000, Math.ceil((airportRadiusM + 200) / 100) * 100));
+    }
+    if (pilot) {
+      pilot.half = Math.max(pilot.half, Math.min(700, Math.ceil(Math.max(300, airportRadiusM * 0.28) / 50) * 50));
+    }
+    if (far && near) {
+      far.half = Math.max(far.half, Math.min(5000, Math.ceil((near.half + 1300) / 250) * 250));
+    }
+  }
+
+  const applyHalf = (name: string, val?: number) => {
+    if (val == null || !Number.isFinite(val) || val < 100) return;
+    const clamped = Math.round(Math.min(8000, Math.max(100, val)));
+    const existing = rings.find((r) => r.name === name);
+    if (existing) {
+      existing.half = clamped;
+    } else {
+      rings.push({
+        name,
+        half: clamped,
+        pixels: highRes ? 2048 : 1024,
+        ...(name === 'pilot' ? { centre: 'pilot' as const } : {}),
+      });
+    }
+  };
+  applyHalf('pilot', ov?.pilotHalf);
+  applyHalf('near', ov?.nearHalf);
+  applyHalf('far', ov?.farHalf);
+
+  // Keep pixels crisp (up to 4096) when a ring grows large on high-res imagery, and order widest-first.
+  for (const r of rings) {
+    if (highRes && r.name === 'near' && r.half >= 1400) r.pixels = Math.max(r.pixels, 4096);
+    if (highRes && r.name === 'far' && r.half >= 3250) r.pixels = Math.max(r.pixels, 4096);
+    if (highRes && r.name === 'pilot' && r.half >= 500) r.pixels = Math.max(r.pixels, 2048);
+  }
+  rings = rings.sort((a, b) => b.half - a.half);
+  return rings;
+}
+
+/** Computes a default high-detail world-tile streaming zone (z14/z15) around an airport. */
+export function defaultDetailZone(
+  name: string,
+  x: number,
+  z: number,
+  airportRadiusM: number,
+  highRes: boolean,
+): { name: string; x: number; z: number; radius_m: number; maxZoom: number } {
+  const radius_m = Math.min(6000, Math.ceil(Math.max(2500, airportRadiusM + 1800) / 250) * 250);
+  const maxZoom = highRes && airportRadiusM > 1400 ? 15 : 14;
+  return { name, x, z, radius_m, maxZoom };
+}
+
 export interface RegionalDefaults {
   label: string;
   imagery?: PlaceRecipe['imagery'];

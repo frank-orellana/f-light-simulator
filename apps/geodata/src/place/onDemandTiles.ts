@@ -13,7 +13,8 @@ import { bakeSingleOpenFreeMapAerowayTile } from './openFreeMapAeroways.ts';
 import { bakeSingleOpenFreeMapBuildingTile } from './openFreeMapBuildings.ts';
 import { ESA_WORLDCOVER_FOREST } from './recipes.ts';
 import {
-  tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_TILES, WORLD_TREE_ZOOM, type TileKey,
+  MAX_DETAIL_ZOOM, tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_TILES,
+  WORLD_TREE_ZOOM, type TileKey,
 } from './simCore.ts';
 import { bakeCoarseTerrainTile } from './worldGlobal.ts';
 import { bakeSingleImageryTile, resolveSourcesById, type WorldImagerySource } from './worldImagery.ts';
@@ -105,7 +106,7 @@ export function isValidDynamicTile(kind: DynamicTileKind, tile: TileKey): boolea
   if (kind === 'trees') return z === WORLD_TREE_ZOOM;
   if (kind === 'buildings') return z === WORLD_BUILDING_ZOOM;
   if (kind === 'aeroways') return z === WORLD_AEROWAY_ZOOM;
-  return (z >= WORLD_TILES.minZoom && z <= WORLD_TILES.maxZoom) || z === 6 || z === 3;
+  return (z >= WORLD_TILES.minZoom && z <= MAX_DETAIL_ZOOM) || z === 6 || z === 3;
 }
 
 function writeAtomic(file: string, data: Uint8Array | Buffer): void {

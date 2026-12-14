@@ -8,7 +8,8 @@ export {
 export { flattenToMesh } from '../../../../packages/core/src/rtin.ts';
 export { decodeTerrain, encodeTerrain, type TerrainChunk } from '../../../../packages/core/src/terrain.ts';
 export {
-  TILE_K, tileBounds, tileName, tileRect, tilesAround, WORLD_TILES, type TileKey,
+  MAX_DETAIL_ZOOM, TILE_K, tileBounds, tileName, tileRect, tilesAround, WORLD_TILES,
+  type DetailZone, type TileKey,
 } from '../../../../packages/core/src/worldTiles.ts';
 export {
   encodeWorldTrees, WORLD_TREE_ZOOM, worldTreeTilesAround, type WorldTree,

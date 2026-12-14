@@ -81,7 +81,7 @@ async function bake(tile: TileKey, tolerance: number) {
 export async function bakeSingleTerrainTile(tile: TileKey): Promise<Uint8Array> {
   const { south, north } = tileBounds(tile);
   const midLat = ((south + north) / 2) * Math.PI / 180;
-  const width = Math.max(1000, (40075017 * Math.cos(midLat)) / 2 ** tile.z);
+  const width = Math.max(200, (40075017 * Math.cos(midLat)) / 2 ** tile.z);
   const made = await bake(tile, (width / 2 ** TILE_K) * TOLERANCE);
   return encodeTerrain(1, width, [made.chunk]);
 }

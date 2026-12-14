@@ -9,8 +9,8 @@ import { JOBS, jobSummary } from './jobs.ts';
 import { findAirportByCode, getOurAirportRunways } from './ourairports.ts';
 import type { AirportItem } from './ourairports.ts';
 import { BUILD_CACHE, PLACES_DIR, WEB_PLACES_DIR } from './paths.ts';
-import { BUILDER_VERSION, parseBuilderVersion } from './place/manifest.ts';
-import { findRecipe, RECIPES, regionalDefaultsFor } from './place/recipes.ts';
+import { BUILDER_VERSION, parseBuilderVersion, type PlaceDetailZone } from './place/manifest.ts';
+import { defaultDetailZone, findRecipe, RECIPES, regionalDefaultsFor, resolveImageryRings } from './place/recipes.ts';
 import type { PlaceRecipe } from './place/recipes.ts';
 import { pointInBBoxes } from './sources.ts';
 import type { TileSource } from './sources.ts';
@@ -42,6 +42,7 @@ export interface PlaceManifestLike {
   terrain?: { file: string; format?: string; sourceId?: string };
   features?: Record<string, { file: string; sourceId?: string } | undefined>;
   worldReach_m?: number;
+  detailZones?: PlaceDetailZone[];
   sources?: {
     id: string;
     licence?: string;
@@ -632,6 +633,7 @@ export async function getPoiDetail(params: PoiQueryParams, sources: TileSource[]
           dir: place.dir,
           bounds: place.manifest.bounds ?? null,
           worldReach_m: place.manifest.worldReach_m ?? null,
+          detailZones: place.manifest.detailZones ?? [],
           spawn: place.manifest.spawn ?? null,
           imagery: place.manifest.imagery ?? null,
           terrain: place.manifest.terrain ?? null,
@@ -654,6 +656,36 @@ export async function getPoiDetail(params: PoiQueryParams, sources: TileSource[]
     regionalFeatures: (() => {
       const reg = regionalDefaultsFor(faa?.state, airport?.country ?? (faa?.state ? 'US' : null));
       return reg ? { label: reg.label, hasFeatures: !!reg.features, imagerySourceId: reg.imagery?.sourceId ?? null } : null;
+    })(),
+    recommendedBuild: (() => {
+      const reg = regionalDefaultsFor(faa?.state, airport?.country ?? (faa?.state ? 'US' : null));
+      const baseRings = recipe?.imagery?.rings ?? reg?.imagery?.rings ?? [
+        { name: 'far', half: 2500, pixels: 2048 },
+        { name: 'near', half: 1000, pixels: 2048 },
+        { name: 'pilot', half: 300, pixels: 2048, centre: 'pilot' as const },
+      ];
+      const maxZ = recipe?.imagery?.maxZoom ?? reg?.imagery?.maxZoom ?? 19;
+      // Estimate airport runway footprint radius (m) from FAA/OurAirports runway ends.
+      let airportRadiusM = 700;
+      if (faa?.runways?.length && Number.isFinite(lat) && Number.isFinite(lon)) {
+        const mPerDegLat = 111320;
+        const mPerDegLon = Math.max(1000, 111320 * Math.cos((lat * Math.PI) / 180));
+        const pts: [number, number][] = [];
+        for (const r of faa.runways) {
+          for (const e of r.ends) {
+            if (e.lat != null && e.lon != null) pts.push([(e.lon - lon) * mPerDegLon, (e.lat - lat) * mPerDegLat]);
+          }
+        }
+        if (pts.length >= 2) {
+          const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
+          const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+          const cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+          airportRadiusM = Math.round(Math.max(...pts.map(([x, z]) => Math.hypot(x - cx, z - cz))) + 100);
+        }
+      }
+      const rings = resolveImageryRings(baseRings, airportRadiusM, maxZ, { autoScale: !recipe });
+      const detailZone = defaultDetailZone(airport?.code || faa?.icao || 'POI', 0, 0, airportRadiusM, maxZ >= 16);
+      return { airportRadius_m: airportRadiusM, rings, detailZone };
     })(),
     tileJobs,
     assets,

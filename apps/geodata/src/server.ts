@@ -128,6 +128,11 @@ function startBuildPlace(input: {
   offline?: boolean;
   noCache?: boolean;
   clean?: boolean;
+  pilotHalf?: number;
+  nearHalf?: number;
+  farHalf?: number;
+  detailRadius?: number;
+  detailZoom?: number;
 }): BuildPlaceJob {
   const icao = String(input.icao || '').trim().toUpperCase();
   if (!/^[A-Z0-9-]{2,10}$/.test(icao)) throw httpErr(400, 'invalid airport code');
@@ -139,6 +144,11 @@ function startBuildPlace(input: {
   if (input.offline) args.push('--offline');
   if (input.noCache) args.push('--no-cache');
   if (input.clean) args.push('--clean');
+  if (input.pilotHalf != null && Number.isFinite(input.pilotHalf) && input.pilotHalf > 0) args.push(`--pilot-half=${Math.round(input.pilotHalf)}`);
+  if (input.nearHalf != null && Number.isFinite(input.nearHalf) && input.nearHalf > 0) args.push(`--near-half=${Math.round(input.nearHalf)}`);
+  if (input.farHalf != null && Number.isFinite(input.farHalf) && input.farHalf > 0) args.push(`--far-half=${Math.round(input.farHalf)}`);
+  if (input.detailRadius != null && Number.isFinite(input.detailRadius) && input.detailRadius >= 0) args.push(`--detail-radius=${Math.round(input.detailRadius)}`);
+  if (input.detailZoom != null && Number.isFinite(input.detailZoom) && input.detailZoom >= 13) args.push(`--detail-zoom=${Math.round(input.detailZoom)}`);
   const job: BuildPlaceJob = {
     id,
     icao,
@@ -545,6 +555,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       offline?: boolean;
       noCache?: boolean;
       clean?: boolean;
+      pilotHalf?: number;
+      nearHalf?: number;
+      farHalf?: number;
+      detailRadius?: number;
+      detailZoom?: number;
     }>(req);
     return send(res, 200, startBuildPlace(body));
   }

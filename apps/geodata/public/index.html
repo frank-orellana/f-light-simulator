@@ -263,6 +263,13 @@ function togglePlaceFootprint(pl){
         if(idx===0)fitBounds=rb;
       });
     }
+    if(pl.detailZones?.length){
+      pl.detailZones.forEach(dz=>{
+        const clat=o.lat+(dz.z||0)/mPerDegLat, clon=o.lon+(dz.x||0)/mPerDegLon;
+        L.circle([clat,clon],{radius:dz.radius_m,color:'#0891b2',weight:2,dashArray:'8 5',fillColor:'#06b6d4',fillOpacity:.06,interactive:false})
+          .bindTooltip(`Streaming detail zone: z${dz.maxZoom} · ${(dz.radius_m/1000).toFixed(1)} km radius`).addTo(placeG);
+      });
+    }
     if(pl.spawn?.start){
       const [sx,,sz]=pl.spawn.start;
       L.circleMarker([o.lat+sz/mPerDegLat,o.lon+sx/mPerDegLon],{radius:5,color:'#fff',weight:2,fillColor:'#ff8a3d',fillOpacity:1})
@@ -418,6 +425,10 @@ async function openPoi(q){
   if(q.lon!=null&&Number.isFinite(q.lon))usp.set('lon',String(q.lon));
   try{
     S.poi=await api('/api/poi?'+usp.toString());
+    S.buildPilotHalf=''; S.buildNearHalf=''; S.buildFarHalf='';
+    const dz0=S.poi?.place?.detailZones?.[0];
+    S.buildDetailRadius=dz0?String(dz0.radius_m):'';
+    S.buildDetailZoom=dz0?String(dz0.maxZoom):'auto';
     renderPoiPanel();
   }catch(e){
     panel.innerHTML=`<div class="poi-hd"><div class="poi-hd-top"><div class="poi-hd-title err">Failed to load POI</div><button class="poi-close" onclick="closePoi()">×</button></div></div><div class="poi-body err">${esc(e.message)}</div>`;
@@ -527,6 +538,34 @@ function renderPoiPanel(){
       noSrcWarn+
       `<div class="row"><button class="primary" id="poiBuildBtn" ${building?'disabled':''} data-tip="Generates terrain, imagery rings, features, and place.json into data/places/. Immediately testable in the simulator dev server via /places-dev without copying files.">${building?'Building…':(d.place?'Rebuild for Simulator':'Build for Simulator')}</button>${stopBtn}${syncBtn}</div>`+
       `<div class="row small"><label data-tip="Bakes surrounding Web Mercator terrain (z9–z13), imagery (512 px, regional ortho → US NAIP → global Sentinel-2 fallback), and z14 distant tree tiles (~10 km around the airport) into data/places/tiles/ so you can fly beyond the airport without hitting a green void or losing forests."><input type="checkbox" id="poiBuildWorld" ${S.buildWorld?'checked':''} ${building?'disabled':''}> Include world terrain, imagery &amp; tree tiles</label></div>`+
+      (()=>{
+        const rec=d.recommendedBuild;
+        const autoPilot=rec?.rings?.find(r=>r.name==='pilot')?.half??300;
+        const autoNear=rec?.rings?.find(r=>r.name==='near')?.half??1000;
+        const autoFar=rec?.rings?.find(r=>r.name==='far')?.half??2500;
+        const autoDz=rec?.detailZone;
+        const curDz=d.place?.detailZones?.[0];
+        const spanKm=rec?((rec.airportRadius_m*2)/1000).toFixed(1):'?';
+        const dzSummary=curDz?`z${curDz.maxZoom} · ${(curDz.radius_m/1000).toFixed(1)} km`:(autoDz?`auto z${autoDz.maxZoom} · ${(autoDz.radius_m/1000).toFixed(1)} km`:'auto');
+        return `<details style="margin:5px 0;padding:5px 7px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:5px">`+
+          `<summary class="small" style="cursor:pointer;font-weight:600" data-tip="Auto-scales imagery rings for large airports (runway span ${spanKm} km), or enter custom half-sizes (m). Also configures the high-detail streaming zone where the simulator dynamically streams z14/z15 terrain and imagery tiles around this POI.">Imagery rings &amp; streaming detail <span style="font-weight:400;color:#64748b">(${esc(dzSummary)})</span></summary>`+
+          `<div class="small" style="margin:5px 0 4px;color:#475569">Auto for ${esc(buildCode)} (${spanKm} km span): pilot ±${autoPilot} m · near ±${autoNear} m · far ±${autoFar} m. Leave blank for Auto.</div>`+
+          `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:6px">`+
+            `<label class="small" data-tip="Pilot ring half-size in metres (square of 2× this size around pilot spawn).">Pilot ±m<input type="number" id="poiPilotHalf" min="100" max="4000" step="50" placeholder="${autoPilot}" value="${esc(S.buildPilotHalf||'')}" ${building?'disabled':''} style="width:100%;margin-top:2px"></label>`+
+            `<label class="small" data-tip="Near ring half-size in metres (covers runways & terminals; automatically uses 4096 px when >= 1400 m on high-res sources).">Near ±m<input type="number" id="poiNearHalf" min="300" max="5000" step="100" placeholder="${autoNear}" value="${esc(S.buildNearHalf||'')}" ${building?'disabled':''} style="width:100%;margin-top:2px"></label>`+
+            `<label class="small" data-tip="Far ring half-size in metres (wide approach surround).">Far ±m<input type="number" id="poiFarHalf" min="1000" max="8000" step="250" placeholder="${autoFar}" value="${esc(S.buildFarHalf||'')}" ${building?'disabled':''} style="width:100%;margin-top:2px"></label>`+
+          `</div>`+
+          `<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">`+
+            `<label class="small" data-tip="Radius (m) around the airport where the simulator streams sharper world terrain and imagery tiles (z14/z15) on demand without inflating place.json. Set 0 to disable.">Stream detail radius (m)<input type="number" id="poiDetailRadius" min="0" max="10000" step="250" placeholder="${autoDz?.radius_m??3000}" value="${esc(S.buildDetailRadius||'')}" ${building?'disabled':''} style="width:100%;margin-top:2px"></label>`+
+            `<label class="small" data-tip="Maximum streamed tile zoom inside the detail zone: z13 standard (~7 m/px), z14 high (~3.5 m/px, 14 m DEM), z15 ultra (~1.7 m/px, 7 m DEM).">Stream max zoom<select id="poiDetailZoom" ${building?'disabled':''} style="width:100%;margin-top:2px">`+
+              `<option value="auto" ${(S.buildDetailZoom||'auto')==='auto'?'selected':''}>Auto (z${autoDz?.maxZoom??14})</option>`+
+              `<option value="13" ${S.buildDetailZoom==='13'?'selected':''}>z13 (standard)</option>`+
+              `<option value="14" ${S.buildDetailZoom==='14'?'selected':''}>z14 (high · ~3.5 m/px)</option>`+
+              `<option value="15" ${S.buildDetailZoom==='15'?'selected':''}>z15 (ultra · ~1.7 m/px)</option>`+
+            `</select></label>`+
+          `</div>`+
+        `</details>`;
+      })()+
       (hasFeatures
         ?`<div class="row small"><label data-tip="Generates buildings.json, trees.bin, and water.json using ${esc(featLabel)}."><input type="checkbox" id="poiBuildFeat" ${S.buildFeatures?'checked':''} ${building?'disabled':''}> Include buildings, trees &amp; water <span class="small">(${esc(featLabel)})</span></label></div>`
         :`<div class="small" style="margin-top:2px">Buildings, trees &amp; water: no regional provider configured for this state yet.</div>`)+
@@ -633,7 +672,14 @@ function renderPoiPanel(){
     }
     const cleanNow=Boolean(d.place&&S.buildClean);
     S.buildClean=false;
-    startPoiBuild(buildCode,activeSrcId,S.buildWorld,hasFeatures?S.buildFeatures:false,S.buildNoCache,cleanNow);
+    const opts={
+      pilotHalf:S.buildPilotHalf!==''?Number(S.buildPilotHalf):undefined,
+      nearHalf:S.buildNearHalf!==''?Number(S.buildNearHalf):undefined,
+      farHalf:S.buildFarHalf!==''?Number(S.buildFarHalf):undefined,
+      detailRadius:S.buildDetailRadius!==''?Number(S.buildDetailRadius):undefined,
+      detailZoom:S.buildDetailZoom&&S.buildDetailZoom!=='auto'?Number(S.buildDetailZoom):undefined,
+    };
+    startPoiBuild(buildCode,activeSrcId,S.buildWorld,hasFeatures?S.buildFeatures:false,S.buildNoCache,cleanNow,opts);
   };
   const stopBtn=$('#poiStopBtn');
   if(stopBtn&&bj)stopBtn.onclick=()=>cancelPoiBuild(bj.id);
@@ -645,6 +691,11 @@ function renderPoiPanel(){
   if(noCacheChk)noCacheChk.onchange=e=>{S.buildNoCache=e.target.checked};
   const cleanChk=$('#poiBuildClean');
   if(cleanChk)cleanChk.onchange=e=>{S.buildClean=e.target.checked};
+  const phEl=$('#poiPilotHalf'); if(phEl)phEl.oninput=e=>{S.buildPilotHalf=e.target.value};
+  const nhEl=$('#poiNearHalf'); if(nhEl)nhEl.oninput=e=>{S.buildNearHalf=e.target.value};
+  const fhEl=$('#poiFarHalf'); if(fhEl)fhEl.oninput=e=>{S.buildFarHalf=e.target.value};
+  const drEl=$('#poiDetailRadius'); if(drEl)drEl.oninput=e=>{S.buildDetailRadius=e.target.value};
+  const dzEl=$('#poiDetailZoom'); if(dzEl)dzEl.onchange=e=>{S.buildDetailZoom=e.target.value};
   const syncBtn=$('#poiSyncBtn');
   if(syncBtn&&d.place)syncBtn.onclick=()=>syncPoiToApp(d.place.slug);
   const logEl=$('#poiBuildLog');
@@ -662,10 +713,10 @@ async function cancelPoiBuild(id){
 }
 
 let buildPollTimer=null;
-async function startPoiBuild(icao,sourceId,world,features,noCache,clean){
+async function startPoiBuild(icao,sourceId,world,features,noCache,clean,opts={}){
   S.syncMsg='';
   try{
-    S.buildJob=await post('/api/build-place',{icao,sourceId:sourceId||undefined,world:!!world,features:features!==false,noCache:!!noCache,clean:!!clean});
+    S.buildJob=await post('/api/build-place',{icao,sourceId:sourceId||undefined,world:!!world,features:features!==false,noCache:!!noCache,clean:!!clean,...opts});
     renderPoiPanel();
     clearInterval(buildPollTimer);
     buildPollTimer=setInterval(async()=>{

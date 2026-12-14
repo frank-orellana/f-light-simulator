@@ -16,8 +16,9 @@ export const INDEX_SCHEMA = 1;
  *   2: natural OurAirports names, auto regional features, world terrain + imagery tile cascade
  *   3: shared z14 world tree tiles (FLWT v1) for continuous distant forests
  *   4: FAA NASR runway markings, PAPI/VASI, lighting, windsock, and OurAirports frequencies/navaids
+ *   5: auto-scaled imagery rings for large airports and high-detail streaming zones (z14–z15)
  */
-export const BUILDER_VERSION = 4;
+export const BUILDER_VERSION = 5;
 export const BUILDER_ID = `geodata build-place ${BUILDER_VERSION}`;
 
 /** Extracts the trailing integer version from a manifest's `builder` string (0 if unknown). */
@@ -75,6 +76,8 @@ export interface PlaceManifest {
   landmarks: PlaceLandmark[];
   /** How far around the origin world terrain tiles should be baked for this place, m. */
   worldReach_m: number;
+  /** High-detail streaming zones where world terrain & imagery tiles split past z13 (up to z14/z15). */
+  detailZones?: PlaceDetailZone[];
   /** Every source the files were made from, with what its licence asks. */
   sources: PlaceSource[];
   /** Whether it may go into a shipped build, and if not, why. */
@@ -133,6 +136,15 @@ export interface PlaceRunwayEnd {
 }
 
 export interface PlacePoi { name: string; x: number; z: number; radius: number; flatten?: number; blend?: number }
+
+export interface PlaceDetailZone {
+  name?: string;
+  x: number;
+  z: number;
+  radius_m: number;
+  /** Maximum streamed tile zoom inside this zone (14 or 15). */
+  maxZoom: number;
+}
 
 export interface ImageryRing {
   /** 'far', 'near', 'pilot'. */
