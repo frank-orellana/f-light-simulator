@@ -4,9 +4,9 @@
   "slug": "marshfield",
   "name": "Marshfield Municipal (George Harlow Field)",
   "kind": "airport",
-  "version": 2,
-  "built": "2026-12-13T02:40:20.115Z",
-  "builder": "geodata build-place 3",
+  "version": 3,
+  "built": "2026-12-14T09:44:35.392Z",
+  "builder": "geodata build-place 5",
   "origin": {
     "lat": 42.097499,
     "lon": -70.67302,
@@ -22,17 +22,138 @@
   "airport": {
     "icao": "KGHG",
     "faaSiteNo": "09061.A",
-    "faaCycle": "2026-11-26",
+    "faaCycle": "26_Nov_2026",
     "patternAltitude_m": null,
     "src": {
       "patternAltitude_ft": null
     },
+    "magVar_deg": -16,
+    "towerType": "NON-ATCT",
+    "windsock": true,
+    "segmentedCircle": true,
+    "beacon": "WG",
+    "frequencies": [
+      {
+        "type": "A/D",
+        "description": "BOSTON APP/DEP",
+        "mhz": 124.1
+      },
+      {
+        "type": "AWOS",
+        "description": "AWOS 3",
+        "mhz": 120
+      },
+      {
+        "type": "UNIC",
+        "description": "CTAF/UNICOM",
+        "mhz": 122.8
+      }
+    ],
+    "navaids": [
+      {
+        "ident": "IMR",
+        "name": "Marshfield",
+        "type": "NDB",
+        "khz": 368,
+        "lat": 42.097900390625,
+        "lon": -70.67530059814453
+      },
+      {
+        "ident": "FFF",
+        "name": "Plymouth",
+        "type": "NDB",
+        "khz": 257,
+        "lat": 41.84749984741211,
+        "lon": -70.80269622802734
+      },
+      {
+        "ident": "LI",
+        "name": "Hullz",
+        "type": "NDB",
+        "khz": 346,
+        "lat": 42.3031005859375,
+        "lon": -70.9218978881836
+      },
+      {
+        "ident": "BO",
+        "name": "Miltt",
+        "type": "NDB",
+        "khz": 375,
+        "lat": 42.273799896240234,
+        "lon": -71.04920196533203
+      },
+      {
+        "ident": "PVC",
+        "name": "Provincetown",
+        "type": "NDB",
+        "khz": 389,
+        "lat": 42.06890106201172,
+        "lon": -70.22360229492188
+      },
+      {
+        "ident": "TAN",
+        "name": "Taunton",
+        "type": "NDB",
+        "khz": 227,
+        "lat": 41.87649917602539,
+        "lon": -71.01699829101562
+      },
+      {
+        "ident": "OW",
+        "name": "Stoge",
+        "type": "NDB",
+        "khz": 397,
+        "lat": 42.119598388671875,
+        "lon": -71.12830352783203
+      },
+      {
+        "ident": "BOS",
+        "name": "Boston",
+        "type": "VORTAC",
+        "mhz": 112.7,
+        "lat": 42.357398986816406,
+        "lon": -70.989501953125
+      },
+      {
+        "ident": "IHM",
+        "name": "Mansfield",
+        "type": "NDB",
+        "khz": 220,
+        "lat": 42.00279998779297,
+        "lon": -71.19709777832031
+      },
+      {
+        "ident": "FMH",
+        "name": "Otis",
+        "type": "NDB",
+        "khz": 362,
+        "lat": 41.732601165771484,
+        "lon": -70.44090270996094
+      },
+      {
+        "ident": "LQ",
+        "name": "Lyndy",
+        "type": "NDB",
+        "khz": 382,
+        "lat": 42.45199966430664,
+        "lon": -70.96330261230469
+      },
+      {
+        "ident": "FMH",
+        "name": "Otis",
+        "type": "TACAN",
+        "mhz": 115.8,
+        "lat": 41.65959930419922,
+        "lon": -70.51390075683594
+      }
+    ],
     "runways": [
       {
         "id": "06/24",
         "length_m": 1188.72,
         "width_m": 30.48,
         "surface": "ASPH",
+        "edgeLights": "MED",
         "src": {
           "length_ft": 3900,
           "width_ft": 100
@@ -45,6 +166,10 @@
             "lon": -70.67819563,
             "elevation_m": 1.585,
             "displacedThreshold_m": 91.44,
+            "marking": "NPI",
+            "vgsi": "P4R",
+            "glideAngle_deg": 3,
+            "reil": true,
             "src": {
               "elevation_ft": 5.2,
               "displacedThreshold_ft": 300
@@ -57,6 +182,10 @@
             "lon": -70.66784408,
             "elevation_m": 1.067,
             "displacedThreshold_m": 91.44,
+            "marking": "NPI",
+            "vgsi": "P4R",
+            "glideAngle_deg": 3,
+            "reil": true,
             "src": {
               "elevation_ft": 3.5,
               "displacedThreshold_ft": 300
@@ -140,6 +269,15 @@
   },
   "landmarks": [],
   "worldReach_m": 10000,
+  "detailZones": [
+    {
+      "name": "KGHG",
+      "x": 0.012,
+      "z": -0.019,
+      "radius_m": 2500,
+      "maxZoom": 14
+    }
+  ],
   "sources": [
     {
       "id": "faa-nasr",
@@ -148,7 +286,7 @@
       "commercialRedistribution": "yes",
       "attributionRequired": "no",
       "termsUrl": "https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/2026-12-24",
-      "vintage": "2026-11-26"
+      "vintage": "26_Nov_2026"
     },
     {
       "id": "us-ma-massgis-ortho-2025",
@@ -194,8 +332,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 1360,
-      "sha256": "815a97378a211319c93d128f5fb98b86d66985da34c4faead831ba5d1f05118b"
+      "bytes": 1361,
+      "sha256": "bdd3cfdb6016ff8197d44d8345b89bb2dd1af5b4798799cb7ebd085539e18e4d"
     },
     {
       "path": "buildings.json",

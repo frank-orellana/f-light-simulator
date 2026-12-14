@@ -4,9 +4,9 @@
   "slug": "mslp",
   "name": "El Salvador International Airport Saint Óscar Arnulfo Romero y Galdámez",
   "kind": "airport",
-  "version": 2,
-  "built": "2026-12-14T07:33:17.560Z",
-  "builder": "geodata build-place 3",
+  "version": 3,
+  "built": "2026-12-14T09:44:44.979Z",
+  "builder": "geodata build-place 5",
   "origin": {
     "lat": 13.44447,
     "lon": -89.055784,
@@ -30,12 +30,79 @@
     "src": {
       "patternAltitude_ft": null
     },
+    "frequencies": [
+      {
+        "type": "APP",
+        "description": "APP",
+        "mhz": 119.9
+      },
+      {
+        "type": "ATIS",
+        "description": "ATIS",
+        "mhz": 127.6
+      },
+      {
+        "type": "CLD",
+        "description": "CLNC DEL",
+        "mhz": 121.25
+      },
+      {
+        "type": "GND",
+        "description": "GND",
+        "mhz": 121.7
+      },
+      {
+        "type": "RDO",
+        "description": "RDO",
+        "mhz": 126.9
+      },
+      {
+        "type": "TWR",
+        "description": "TWR",
+        "mhz": 118
+      }
+    ],
+    "navaids": [
+      {
+        "ident": "CAT",
+        "name": "El Salvador",
+        "type": "VOR-DME",
+        "mhz": 117.5,
+        "lat": 13.441399574279785,
+        "lon": -89.04779815673828
+      },
+      {
+        "ident": "LAN",
+        "name": "Amatecampo",
+        "type": "NDB",
+        "khz": 331,
+        "lat": 13.412099838256836,
+        "lon": -89.13749694824219
+      },
+      {
+        "ident": "YSV",
+        "name": "Ilopango",
+        "type": "VOR-DME",
+        "mhz": 116.5,
+        "lat": 13.690099716186523,
+        "lon": -89.11630249023438
+      },
+      {
+        "ident": "YSX",
+        "name": "Ilopango",
+        "type": "NDB",
+        "khz": 215,
+        "lat": 13.69849967956543,
+        "lon": -89.11759948730469
+      }
+    ],
     "runways": [
       {
         "id": "07/25",
         "length_m": 3200.4,
         "width_m": 45.11,
         "surface": "ASP",
+        "edgeLights": "MED",
         "src": {
           "length_ft": 10500,
           "width_ft": 148
@@ -97,14 +164,14 @@
       {
         "name": "far",
         "file": "far.jpg",
-        "half_m": 2500,
+        "half_m": 3500,
         "pixels": 1024,
         "sourceId": "world-eox-s2cloudless"
       },
       {
         "name": "near",
         "file": "near.jpg",
-        "half_m": 1000,
+        "half_m": 2000,
         "pixels": 1024,
         "sourceId": "world-eox-s2cloudless"
       }
@@ -128,6 +195,15 @@
   },
   "landmarks": [],
   "worldReach_m": 10000,
+  "detailZones": [
+    {
+      "name": "MSLP",
+      "x": 8.857,
+      "z": -389.442,
+      "radius_m": 3750,
+      "maxZoom": 14
+    }
+  ],
   "sources": [
     {
       "id": "ourairports",
@@ -140,7 +216,7 @@
     },
     {
       "id": "world-eox-s2cloudless",
-      "licence": "CC BY 4.0 (2016 layer only; 2017-2025 layers are CC BY-NC-SA 4.0 / paid commercial)",
+      "licence": "CC BY 4.0",
       "credit": "Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)",
       "commercialRedistribution": "yes",
       "attributionRequired": "yes",
@@ -173,18 +249,18 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 1113,
-      "sha256": "78eb40ae0f6f88dc6f1b55b3c4d14b0d50f80ac3bd3a0e3902a84471b56bd137"
+      "bytes": 1039,
+      "sha256": "36629618cebe691527d2d56cba622a2ce7f59a511e4ba6b4ec1abab3ff3458c7"
     },
     {
       "path": "far.jpg",
-      "bytes": 52629,
-      "sha256": "1151318aa3f2f658ad5e8635b3ea94890bc2aa17712c3496c9d4e7e011aa1654"
+      "bytes": 66807,
+      "sha256": "fd385b626bf8ab1246ed54e87d1191a26f1c7f055bfa07d35b5a16ee58a2ac7f"
     },
     {
       "path": "near.jpg",
-      "bytes": 32570,
-      "sha256": "3cdf6bb5a4b285d6c8f4eb6e12d9d9cb6219a73b20b98d8fdd70cb07423b251a"
+      "bytes": 47105,
+      "sha256": "e981df7a2c581b9cd90a07fff582eb053fb36fe247c11e592d849279ae93211e"
     },
     {
       "path": "terrain.bin",

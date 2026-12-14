@@ -6,7 +6,7 @@ Credit OurAirports (courtesy, not required)
 
 Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)
   Source: world-eox-s2cloudless (2016)
-  Licence: CC BY 4.0 (2016 layer only; 2017-2025 layers are CC BY-NC-SA 4.0 / paid commercial)
+  Licence: CC BY 4.0
   Commercial redistribution: yes
   Terms: https://s2maps.eu/
 

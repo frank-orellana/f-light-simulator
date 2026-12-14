@@ -4,9 +4,9 @@
   "slug": "kowd",
   "name": "Norwood Memorial Airport",
   "kind": "airport",
-  "version": 9,
-  "built": "2026-12-13T02:42:44.015Z",
-  "builder": "geodata build-place 3",
+  "version": 10,
+  "built": "2026-12-14T09:44:23.174Z",
+  "builder": "geodata build-place 5",
   "origin": {
     "lat": 42.19052027,
     "lon": -71.17293083,
@@ -25,11 +25,151 @@
   "airport": {
     "icao": "KOWD",
     "faaSiteNo": "09180.A",
-    "faaCycle": "2026-11-26",
+    "faaCycle": "26_Nov_2026",
     "patternAltitude_m": null,
     "src": {
       "patternAltitude_ft": null
     },
+    "magVar_deg": -15,
+    "towerType": "ATCT",
+    "windsock": true,
+    "segmentedCircle": false,
+    "beacon": "WG",
+    "frequencies": [
+      {
+        "type": "APP",
+        "description": "BOSTON APP",
+        "mhz": 124.1
+      },
+      {
+        "type": "ATIS",
+        "description": "ATIS",
+        "mhz": 119.95
+      },
+      {
+        "type": "CLD",
+        "description": "CLNC DEL",
+        "mhz": 121.8
+      },
+      {
+        "type": "CTAF",
+        "description": "CTAF",
+        "mhz": 126
+      },
+      {
+        "type": "DEP",
+        "description": "BOSTON DEP",
+        "mhz": 124.1
+      },
+      {
+        "type": "GND",
+        "description": "GND",
+        "mhz": 121.8
+      },
+      {
+        "type": "TWR",
+        "description": "TWR",
+        "mhz": 126
+      }
+    ],
+    "navaids": [
+      {
+        "ident": "OW",
+        "name": "Stoge",
+        "type": "NDB",
+        "khz": 397,
+        "lat": 42.119598388671875,
+        "lon": -71.12830352783203
+      },
+      {
+        "ident": "BO",
+        "name": "Miltt",
+        "type": "NDB",
+        "khz": 375,
+        "lat": 42.273799896240234,
+        "lon": -71.04920196533203
+      },
+      {
+        "ident": "IHM",
+        "name": "Mansfield",
+        "type": "NDB",
+        "khz": 220,
+        "lat": 42.00279998779297,
+        "lon": -71.19709777832031
+      },
+      {
+        "ident": "BOS",
+        "name": "Boston",
+        "type": "VORTAC",
+        "mhz": 112.7,
+        "lat": 42.357398986816406,
+        "lon": -70.989501953125
+      },
+      {
+        "ident": "LI",
+        "name": "Hullz",
+        "type": "NDB",
+        "khz": 346,
+        "lat": 42.3031005859375,
+        "lon": -70.9218978881836
+      },
+      {
+        "ident": "SKR",
+        "name": "Shaker Hill",
+        "type": "NDB",
+        "khz": 251,
+        "lat": 42.4556999206543,
+        "lon": -71.17849731445312
+      },
+      {
+        "ident": "LQ",
+        "name": "Lyndy",
+        "type": "NDB",
+        "khz": 382,
+        "lat": 42.45199966430664,
+        "lon": -70.96330261230469
+      },
+      {
+        "ident": "BE",
+        "name": "Bedds",
+        "type": "NDB",
+        "khz": 332,
+        "lat": 42.479801177978516,
+        "lon": -71.38860321044922
+      },
+      {
+        "ident": "TAN",
+        "name": "Taunton",
+        "type": "NDB",
+        "khz": 227,
+        "lat": 41.87649917602539,
+        "lon": -71.01699829101562
+      },
+      {
+        "ident": "SFZ",
+        "name": "Central",
+        "type": "NDB",
+        "khz": 241,
+        "lat": 41.91910171508789,
+        "lon": -71.48860168457031
+      },
+      {
+        "ident": "IMR",
+        "name": "Marshfield",
+        "type": "NDB",
+        "khz": 368,
+        "lat": 42.097900390625,
+        "lon": -70.67530059814453
+      },
+      {
+        "ident": "AR",
+        "name": "Armin",
+        "type": "NDB",
+        "khz": 356,
+        "lat": 41.81039810180664,
+        "lon": -71.35320281982422
+      }
+    ],
     "runways": [
       {
         "id": "10/28",
@@ -48,6 +188,9 @@
             "lon": -71.17850636,
             "elevation_m": 14.752,
             "displacedThreshold_m": 300.838,
+            "marking": "BSC",
+            "vgsi": "P4R",
+            "glideAngle_deg": 4,
             "src": {
               "elevation_ft": 48.4,
               "displacedThreshold_ft": 987
@@ -60,6 +203,7 @@
             "lon": -71.16376827,
             "elevation_m": 14.051,
             "displacedThreshold_m": 64.618,
+            "marking": "BSC",
             "src": {
               "elevation_ft": 46.1,
               "displacedThreshold_ft": 212
@@ -72,6 +216,7 @@
         "length_m": 1221.334,
         "width_m": 30.48,
         "surface": "ASPH",
+        "edgeLights": "MED",
         "src": {
           "length_ft": 4007,
           "width_ft": 100
@@ -84,6 +229,9 @@
             "lon": -71.17787066,
             "elevation_m": 14.996,
             "displacedThreshold_m": null,
+            "marking": "NPI",
+            "vgsi": "P4R",
+            "glideAngle_deg": 3,
             "src": {
               "elevation_ft": 49.2,
               "displacedThreshold_ft": null
@@ -96,6 +244,11 @@
             "lon": -71.17156708,
             "elevation_m": 14.356,
             "displacedThreshold_m": null,
+            "marking": "NPI",
+            "vgsi": "P4L",
+            "glideAngle_deg": 3,
+            "approachLights": "MALSF",
+            "ils": "LOC/DME",
             "src": {
               "elevation_ft": 47.1,
               "displacedThreshold_ft": null
@@ -179,6 +332,15 @@
   },
   "landmarks": [],
   "worldReach_m": 10000,
+  "detailZones": [
+    {
+      "name": "KOWD",
+      "x": 148.15,
+      "z": -189.216,
+      "radius_m": 2750,
+      "maxZoom": 14
+    }
+  ],
   "sources": [
     {
       "id": "faa-nasr",
@@ -187,7 +349,7 @@
       "commercialRedistribution": "yes",
       "attributionRequired": "no",
       "termsUrl": "https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/2026-12-24",
-      "vintage": "2026-11-26"
+      "vintage": "26_Nov_2026"
     },
     {
       "id": "us-ma-massgis-ortho",
@@ -233,8 +395,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 1348,
-      "sha256": "0c62c4f3e8567bc9b863d18a204cc8b6f73af11ecffd4d20f23edf7c55a94c42"
+      "bytes": 1349,
+      "sha256": "ff1640d91824584f18e503640d78dfdbbdbcfb9c604478d137c0b57bff4bdfed"
     },
     {
       "path": "buildings.json",
