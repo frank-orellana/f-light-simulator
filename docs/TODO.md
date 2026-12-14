@@ -49,8 +49,6 @@ Controller and crash notes from testing a RadioMaster Pocket on Windows 11, Edge
 - [ ] Known controllers: name their inputs as the radio labels them (SE rather than Button 1,
       for buttons and axes), from a list of known layouts (CONTROLLERS.md, Gaps 7).
 
-Second round of testing, later the same day (a RadioMaster Pocket and a T.Flight HOTAS).
-
 ## From the user's notes (2026-12-14)
 Third round of testing, on main after the 2026-12-13 fixes. The rest of these notes are done
 (DONE.md).
@@ -91,12 +89,9 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
 
 ### Decided (keep to these)
 - **OSD per aircraft category** (2026-12-13): airplanes, helicopters and drones each have their
-  own elements and layout, in the layout editor too. Built: one layout per kind (core
-  `OsdSettings.layouts`), defaults per kind (`osd/layout.ts` `DEFAULT_LAYOUTS`), elements per
-  kind (`OSD_ITEM_CATEGORIES`: the drone OSD for drones, the attitude indicator for the others).
-  The drone OSD is drawn on a canvas (`osd/droneOsd.ts`, the user's choice of 2026-12-13), so
-  WebXR can show the same drawing as a texture in front of the camera. Open: whether shown
-  elements and flight data fields are per kind too (now for every aircraft).
+  own elements and layout (core `OsdSettings.layouts`, `OSD_ITEM_CATEGORIES`). The drone OSD is
+  drawn on a canvas so WebXR can reuse it. Open: are shown elements and flight data fields per
+  kind too (now the same for every aircraft)?
 - **Performance budget.** A 2019 budget phone stays playable. Follow ARCHITECTURE.md
   "Performance"; anything that trades looks for speed joins the graphics presets.
 - **Vegetation by distance, one forest for all.** Presets only move the detail rings and thin
