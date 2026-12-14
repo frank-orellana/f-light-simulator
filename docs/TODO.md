@@ -60,7 +60,7 @@ Third round of testing, on main after the 2026-12-13 fixes. The rest of these no
 (DONE.md).
 - [ ] Drones need their own horizon, unlike the airplane's attitude indicator: the Betaflight
       OSD below. The layout editor should allow for it already, with a layout per aircraft
-      ("OSD per aircraft" under Decide early; "OSD for drones" under Screen and settings).
+      category ("OSD per aircraft category" under Decide early; "OSD for drones" under Screen and settings).
 - [ ] Poles above the ground (floating) should count a pass above and below them, like a bar
       past its ends. Inclined poles may come later, so one component that turns sideways to be
       a pole, a bar or an inclined pole, with the same rules for each (Race mode, below).
@@ -97,8 +97,9 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   (SteamVR's OpenXR) and read controllers.
 
 ### Decided (keep to these)
-- **OSD per aircraft** (2026-12-13): each aircraft has its own elements and layout, in the
-  layout editor too (a drone's Betaflight-style horizon). In progress.
+- **OSD per aircraft category** (2026-12-13): airplanes, helicopters and drones each have their
+  own elements and layout, in the layout editor too (a drone's Betaflight-style horizon).
+  In progress.
 - **Performance budget.** A 2019 budget phone stays playable. Follow ARCHITECTURE.md
   "Performance"; anything that trades looks for speed joins the graphics presets.
 - **Vegetation by distance, one forest for all.** Presets only move the detail rings and thin
