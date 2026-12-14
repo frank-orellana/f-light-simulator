@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import {
-  bindKey, defaultKeyRates, defaultKeys, KEY_ACTIONS, KEY_STICK_RATES, KEY_THROTTLE_RATES,
+  bindKey, defaultKeyRates, defaultKeys, KEY_GROUP_NAMES, KEY_GROUPS, KEY_STICK_RATES, KEY_THROTTLE_RATES,
   type KeyAction, type KeyBindings, type KeyRates,
 } from '@f-light/core/keys';
 import { STICK_MODES, type StickMode } from '@f-light/core/input';
@@ -272,16 +272,20 @@ async function importFile(e: Event) {
             <section class="card">
               <h2>{{ t.keyboard }}</h2>
               <p class="sd">{{ t.keyboardNote }}</p>
-              <div class="keys">
-                <div v-for="action in KEY_ACTIONS" :key="action" class="key">
-                  <span>{{ t.keyActions[action] }}</span>
-                  <button :aria-pressed="binding === action" @click="binding = binding === action ? null : action">
-                    {{ binding === action ? t.pressKey : keyLabel(profile.keys[action]) }}
-                  </button>
+              <!-- Grouped as in the controller setup (core KEY_GROUPS). -->
+              <template v-for="group in KEY_GROUP_NAMES" :key="group">
+                <h3 class="kg">{{ group === 'sticks' ? t.keySticks : t.setupScreen.groups[group] }}</h3>
+                <div class="keys">
+                  <div v-for="action in KEY_GROUPS[group]" :key="action" class="key">
+                    <span>{{ t.keyActions[action] }}</span>
+                    <button :aria-pressed="binding === action" @click="binding = binding === action ? null : action">
+                      {{ binding === action ? t.pressKey : profile.keys[action] ? keyLabel(profile.keys[action]) : t.noKey }}
+                    </button>
+                  </div>
+                  <!-- Escape always opens the menu: it cannot be changed. -->
+                  <div v-if="group === 'simulator'" class="key"><span>{{ t.inGame.menu }}</span><kbd>{{ keyLabel('Escape') }}</kbd></div>
                 </div>
-                <!-- Escape always opens the menu: it cannot be changed. -->
-                <div class="key"><span>{{ t.inGame.menu }}</span><kbd>{{ keyLabel('Escape') }}</kbd></div>
-              </div>
+              </template>
               <div class="row"><span /><button class="ctl" @click="binding = null; emit('keys', defaultKeys())">{{ t.defaultKeys }}</button></div>
             </section>
             <section class="card">
@@ -508,6 +512,7 @@ select { font-weight: 600; min-width: 150px; max-width: 100%; }
 .chips { justify-content: flex-start; gap: 6px; }
 .chips button { min-height: 36px; padding: 0 12px; font-weight: 600; }
 .chips.off { opacity: 0.45; }
+.kg { margin: 10px 0 0; font-size: 14px; color: #a9bac9; }
 .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; width: 100%; padding: 6px 0; }
 .key { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
 .key button, .key kbd { min-width: 54px; font: 600 15px ui-monospace, monospace; text-align: center; }

@@ -5,7 +5,7 @@ import { assistFromSwitch } from '../src/assist.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { attitude } from '../src/instruments.ts';
 import { fromAxisAngle, rotate, type Vec3 } from '../src/math.ts';
-import { Quadcopter, type QuadSpec } from '../src/quadcopter.ts';
+import { AUTO_ARM_SECONDS, Quadcopter, type QuadSpec } from '../src/quadcopter.ts';
 import { rateAt } from '../src/rates.ts';
 import { gateSolids, type Gate } from '../src/gates.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
@@ -48,6 +48,25 @@ test('throttle down on the ground: disarmed, props still; raised, it lifts off',
   const off = new Quadcopter(WHOOP);
   run(off, { throttle: 0.6, aux: { arm: 0 } }, 1);
   assert.ok(off.state.onGround);
+});
+
+test('no arm switch: it arms on its own 3 s after a reset, and a landing disarms it once flown', () => {
+  const q = new Quadcopter(WHOOP);
+  run(q, {}, AUTO_ARM_SECONDS - 0.5);
+  assert.ok(q.motorOutputs.every((o) => o === 0), 'still disarmed');
+  run(q, {}, 1);
+  assert.ok(q.motorOutputs.every((o) => o > 0) && q.state.onGround, 'armed: props at idle, still on the ground');
+  run(q, { throttle: 0.6 }, 1);
+  assert.ok(!q.state.onGround);
+  run(q, { throttle: 0.2 }, 6);
+  run(q, {}, 2);
+  assert.ok(q.state.onGround && q.motorOutputs.every((o) => o === 0), 'landed, throttle down: disarmed');
+  run(q, {}, AUTO_ARM_SECONDS + 1);
+  assert.ok(q.motorOutputs.every((o) => o === 0), 'once per reset: it stays disarmed');
+  // A bound switch: never on its own.
+  const sw = new Quadcopter(WHOOP);
+  run(sw, { aux: { arm: 0 } }, AUTO_ARM_SECONDS + 1);
+  assert.ok(sw.motorOutputs.every((o) => o === 0));
 });
 
 test('trainer: full stick tilts it to 55°, then let go it levels', () => {
