@@ -22,8 +22,9 @@ The user has started both; bring in their work, then build on it.
       aircraft/map screen, a lesson the lesson list, a race the race screen. Each shows Back to
       <flight|lesson|race|mission> (top right, cancels changes) and Resume (primary when
       allowed) / New <flight|lesson|race|mission> by the design README's table (core
-      `resumeKind`); Reset restarts a lesson or race. Left: B on a controller to open the menu
-      and go back, with controller focus and A/B hints on the selection screens; a mission
+      `resumeKind`); Reset restarts a lesson or race. B on a gamepad goes back from the
+      selection screens (2026-12-14). Left: B to open the menu in flight, with controller focus
+      and A/B hints on the selection screens; a mission
       screen (missions aren't playable yet); the controller chip needs an "active input"; the
       choices listed in the design README under "Built differently from the mocks".
 - [ ] Airport imagery fetcher (the user's): more aerial imagery around airports. Fit it to
@@ -49,30 +50,18 @@ Controller and crash notes from testing a RadioMaster Pocket on Windows 11, Edge
       for buttons and axes), from a list of known layouts (CONTROLLERS.md, Gaps 7).
 
 Second round of testing, later the same day (a RadioMaster Pocket and a T.Flight HOTAS).
-- [ ] Loading screen when a race starts, at least while the first load stutters (trees,
-      buildings and world tiles being built): keep it up until the scene is ready and the
-      frame rate has settled near the start.
 - [ ] Drone OSD like Betaflight's default one (with the turtle mode message); see "OSD for
       drones" under Screen and settings. It should follow the screen's orientation. Decide
       first: drawn in 3D, so WebXR can reuse it, or in HTML like the other OSD elements, with
       a separate one for WebXR.
 
 ## From the user's notes (2026-12-14)
-Third round of testing, on main after the 2026-12-13 fixes.
-- [ ] Back button: going back takes the player to the previous screen, or does nothing, and
-      never closes the game from a menu. On the web it now acts as Esc; the Android and iOS
-      apps need the same (Platforms).
-- [ ] Layout editor: leave it without saving (an exit button that asks first when something
-      changed).
-- [ ] Layout editor: set an element's size there, not with the sliders in Settings > OSD.
+Third round of testing, on main after the 2026-12-13 fixes. The rest of these notes are done
+(DONE.md).
 - [ ] Drones need their own horizon, unlike the airplane's attitude indicator: the Betaflight
       OSD below. The layout editor should allow for it already, with a layout per aircraft
       category ("OSD per aircraft category" under Decide early; "OSD for drones" under Screen
       and settings).
-- [ ] Race info (time, lap, gate, last and best lap) is too intrusive at the top centre: by
-      default above the left on-screen stick, and movable in the layout editor.
-- [ ] Race guide past a pole: centred on the pole, not high above it (a pass counts up to three
-      times the pole's height, so the middle of that was used).
 - [ ] Poles above the ground (floating) should count a pass above and below them, like a bar
       past its ends. Inclined poles may come later, so one component that turns sideways to be
       a pole, a bar or an inclined pole, with the same rules for each (Race mode, below).
@@ -136,8 +125,6 @@ Known issues, to deal with later:
       (depth bias); only free cameras get there.
 - [ ] Automatic graphics preset: phones in low-power mode cap at 30 fps, which may lower it
       to Low needlessly. Check the `performance` reports.
-- [ ] First-visit guess is High on every computer: weak laptops with sharp screens start slow
-      until the step-down (20 s).
 - [ ] Runway and taxiway paving: the 5 cm photo texture shimmers in the distance (mipmaps,
       or a coarser texture far away).
 - [ ] Boundary haze wall: check it up close on a phone and on a computer.
@@ -246,8 +233,8 @@ The plan is TREES.md; steps in its order.
       results, the race menu), and step 3: sounds, the next-gate arrow, forgiving poles and
       bars, solid gates (off on Easy), personal bests, the best-lap ghost, telemetry, guide and
       ghost settings. Play it on a phone and a desktop and tune it. Step 4, the track builder
-      (`apps/builder`, `pnpm --filter builder dev`): first slice and test fly in; next copy
-      and paste, multi-select, grid snapping, a Marshfield track. Then one gate component for
+      (`apps/builder`, `pnpm --filter builder dev`): first slice and test fly in, copy and
+      paste and grid snapping; next multi-select, a Marshfield track. Then one gate component for
       poles, bars and inclined poles, turned sideways (the user's notes of 2026-12-14). Then the map editor, indoor maps
       and multiplayer races below.
 - [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead
