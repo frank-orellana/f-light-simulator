@@ -153,8 +153,10 @@ export function gateMiddle(gate: Gate): Vec3 {
   const { right, up } = gateAxes(gate);
   const [u0, u1, v0, v1] = gateRegion(gate);
   // Beside a pole or over a bar, aim a little way out rather than the middle of the reach.
+  // Beside a pole, at half its drawn height: a pass counts far higher, but the guide stays by it.
   const u = gate.kind === 'pole' ? Math.sign(u0 + u1) * Math.min(3, (u1 - u0) / 2) : (u0 + u1) / 2;
-  const v = gate.kind === 'bar' && gate.side !== 'below' ? v0 + Math.min(3, (v1 - v0) / 2) : (v0 + v1) / 2;
+  const v = gate.kind === 'pole' ? gate.height / 2
+    : gate.kind === 'bar' && gate.side !== 'below' ? v0 + Math.min(3, (v1 - v0) / 2) : (v0 + v1) / 2;
   const p = gate.position;
   return [p[0] + right[0] * u + up[0] * v, p[1] + right[1] * u + up[1] * v, p[2] + right[2] * u + up[2] * v];
 }
