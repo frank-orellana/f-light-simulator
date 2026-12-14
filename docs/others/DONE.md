@@ -105,9 +105,9 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       in the track builder keeps that slot alone.
 
 ## Screen and settings
-- [x] OSD layouts per aircraft (2026-12-14): each aircraft keeps its own layout and sizes; the
-      layout editor names the aircraft, can switch to another, and can copy the layout to every
-      aircraft of the same kind. A layout saved before this became every aircraft's own.
+- [x] OSD layouts per kind of aircraft (2026-12-14): airplanes, helicopters and drones each keep
+      their own layout and sizes; the layout editor shows which kind it lays out and can switch
+      to another. A layout saved before this became each kind's own.
 - [x] OSD for airplanes (2026-12-14): an "Airplane controls" element with the throttle lever,
       the rudder pedals, and the yoke (aircraft flown from a cabin) or the stick. Off by default;
       airplanes only.
