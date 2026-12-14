@@ -83,8 +83,12 @@ onBeforeUnmount(() => emit('pause', false));
 // The form for what moved.
 const form = reactive({
   input: '' as string, label: '', kind: 'button' as KnownInput['kind'], positions: 2, stick: '' as '' | 'left' | 'right', axis: '' as '' | 'x' | 'y',
-  hat: '' as '' | 'x' | 'y', action: '' as InputName | '', invert: false,
+  hat: '' as '' | 'x' | 'y', action: '' as InputName | '', invert: false, letGo: '' as '' | 'back' | 'stays',
 });
+const letGoOf = (i: KnownInput | undefined): '' | 'back' | 'stays' => {
+  const v = i && (i.kind === 'stick' ? i.selfCentring : i.momentary);
+  return v === undefined ? '' : v ? 'back' : 'stays';
+};
 function prefill() {
   const f = found.value!;
   const already = mapped(f.channel)[0];
@@ -92,13 +96,14 @@ function prefill() {
   Object.assign(form, {
     input: known?.id ?? '', label: known?.label ?? '', kind: known?.kind ?? f.guess.kind, positions: known?.positions ?? f.guess.positions ?? 2,
     stick: known?.stick ?? '', axis: known?.axis ?? '', hat: already?.hat ?? '', action: known?.actions[0]?.name ?? '', invert: already?.sign === -1,
+    letGo: letGoOf(known) || (f.guess.selfCentring === undefined ? '' : f.guess.selfCentring ? 'back' : 'stays'),
   });
 }
 watch(() => form.input, (id) => {
   const i = inputs.value.find((x) => x.id === id);
   if (!i) return;
   Object.assign(form, { label: i.label, kind: i.kind, positions: i.positions ?? form.positions, stick: i.stick ?? '', axis: i.axis ?? '',
-    action: i.actions[0]?.name ?? form.action });
+    action: i.actions[0]?.name ?? form.action, letGo: letGoOf(i) || form.letGo });
 });
 
 function save() {
@@ -119,7 +124,8 @@ function save() {
     positions: form.kind === 'switch' ? form.positions : undefined,
     stick: form.kind === 'stick' && form.stick ? form.stick : undefined,
     axis: form.kind === 'stick' && form.axis ? form.axis : undefined,
-    selfCentring: f.guess.selfCentring ?? existing?.selfCentring,
+    selfCentring: form.kind === 'stick' ? (form.letGo ? form.letGo === 'back' : f.guess.selfCentring ?? existing?.selfCentring) : undefined,
+    momentary: form.kind !== 'stick' && form.letGo ? form.letGo === 'back' : form.kind !== 'stick' ? existing?.momentary : undefined,
     actions: [...action, ...(existing?.actions ?? []).filter((a) => a.name !== form.action)],
   };
   const hat = form.kind === 'hat' && form.hat ? form.hat : undefined;
@@ -173,7 +179,9 @@ const kindHint = computed(() => found.value && tr.looksLike(tr.kinds[found.value
         </select>
       </label>
       <label v-if="!form.input">{{ tr.input }} <input v-model="form.label" maxlength="200" :placeholder="tr.newInputExample"></label>
-      <label :title="tr.tips.kind">{{ tr.kind }} <select v-model="form.kind"><option v-for="k in INPUT_KINDS" :key="k" :value="k">{{ tr.kinds[k] }}</option></select></label>
+      <label :title="tr.kindTips[form.kind]">{{ tr.kind }} <select v-model="form.kind"><option v-for="k in INPUT_KINDS" :key="k" :value="k" :title="tr.kindTips[k]">{{ tr.kinds[k] }}</option></select></label>
+      <p class="muted small wide">{{ tr.kindTips[form.kind] }}</p>
+      <label :title="tr.tips.letGo">{{ tr.whenLetGo }} <select v-model="form.letGo"><option value="">{{ tr.notSet }}</option><option value="back">{{ tr.springsBack }}</option><option value="stays">{{ tr.staysPut }}</option></select></label>
       <label v-if="form.kind === 'switch'" :title="tr.tips.positions">{{ tr.positions }} <input v-model.number="form.positions" type="number" min="2" max="6"></label>
       <template v-if="form.kind === 'stick'">
         <label :title="tr.tips.stick">{{ tr.stickSide }} <select v-model="form.stick"><option value="" /><option value="left">{{ tr.left }}</option><option value="right">{{ tr.right }}</option></select></label>

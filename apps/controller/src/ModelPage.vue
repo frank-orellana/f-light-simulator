@@ -138,6 +138,21 @@ const liveChannels = computed(() => {
     mapped: byChannel.get(i)?.join(', '), moved: movedChannels.value.has(i),
   }));
 });
+/** Where an input arrives in the layout shown: "Axis 6", "Button 3", or nothing yet. */
+const channelsOf = (id: string) => {
+  const l = shown.value;
+  if (!l) return '';
+  const axes = l.match.axes ?? live.value?.pad.axes ?? Infinity;
+  return l.channels.filter((c) => c.input === id).sort((a, b) => a.channel - b.channel)
+    .map((c) => (c.channel >= axes ? t.inputNames.button(c.channel - axes + 1) : t.inputNames.axis(c.channel + 1))
+      + (c.hat ? ` (${c.hat})` : '') + (c.sign === -1 ? ` (${tr.inverted})` : '')).join(', ');
+};
+/** Springs back, stays where left, or not set: selfCentring for a stick, momentary otherwise. */
+const letGoOf = (i: KnownInput): '' | 'back' | 'stays' => {
+  const v = i.kind === 'stick' ? i.selfCentring : i.momentary;
+  return v === undefined ? '' : v ? 'back' : 'stays';
+};
+const letGoText = (v: '' | 'back' | 'stays') => (v === 'back' ? tr.springsBack : v === 'stays' ? tr.staysPut : '');
 const everUnmapped = reactive(new Set<number>());
 watch(liveChannels, (list) => { for (const c of list) if (c.moved && !c.mapped) everUnmapped.add(c.i); });
 watch(shown, () => everUnmapped.clear());
@@ -150,11 +165,11 @@ function pickOnDrawing(e: MouseEvent) {
 
 // --- Inputs.
 const editing = ref<string | null>(null);
-const inputForm = reactive({ label: '', kind: 'button' as KnownInput['kind'], positions: 0, where: '', x: '', y: '', status: 'guessed' as FactStatus, stick: '', axis: '' });
+const inputForm = reactive({ label: '', kind: 'button' as KnownInput['kind'], positions: 0, where: '', x: '', y: '', status: 'guessed' as FactStatus, stick: '', axis: '', letGo: '' as '' | 'back' | 'stays' });
 function editInput(i: KnownInput) {
   editing.value = i.id;
   Object.assign(inputForm, { label: i.label, kind: i.kind, positions: i.positions ?? 0, where: i.where ?? '', x: i.at ? String(i.at.x) : '',
-    y: i.at ? String(i.at.y) : '', status: i.status, stick: i.stick ?? '', axis: i.axis ?? '' });
+    y: i.at ? String(i.at.y) : '', status: i.status, stick: i.stick ?? '', axis: i.axis ?? '', letGo: letGoOf(i) });
 }
 function saveInput(i: KnownInput) {
   const x = Number(inputForm.x), y = Number(inputForm.y);
@@ -164,8 +179,13 @@ function saveInput(i: KnownInput) {
     ...i, label: inputForm.label.trim() || i.label, kind: inputForm.kind, positions: inputForm.kind === 'switch' && inputForm.positions >= 2 ? inputForm.positions : undefined,
     where: inputForm.where.trim() || undefined, at, status: inputForm.status === 'tested' || inputForm.status === 'shipped' ? i.status : inputForm.status,
     stick: (inputForm.stick || undefined) as KnownInput['stick'], axis: (inputForm.axis || undefined) as KnownInput['axis'],
+    ...letGoFields(inputForm.kind, inputForm.letGo),
   });
   editing.value = null;
+}
+function letGoFields(kind: KnownInput['kind'], v: '' | 'back' | 'stays') {
+  const value = v === '' ? undefined : v === 'back';
+  return kind === 'stick' ? { selfCentring: value, momentary: undefined } : { momentary: value, selfCentring: undefined };
 }
 function addAction(i: KnownInput, name: string) {
   if (!name || i.actions.some((a) => a.name === name)) return;
@@ -275,13 +295,17 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
 
     <section>
       <h2>{{ tr.inputs(inputs.length) }}</h2>
+      <p class="muted small">{{ tr.mapHelp }}</p>
+      <p v-if="model.type === 'radio'" class="muted small">{{ tr.radioChannels }}</p>
       <table>
-        <thead><tr><th>{{ tr.input }}</th><th>{{ tr.kind }}</th><th>{{ tr.actions }}</th><th>{{ tr.statusLabel }}</th><th /></tr></thead>
+        <thead><tr><th>{{ tr.input }}</th><th :title="tr.tips.channelCol">{{ tr.channelCol }}</th><th :title="Object.values(tr.kindTips).join('\n')">{{ tr.kind }}</th><th>{{ tr.actions }}</th><th>{{ tr.statusLabel }}</th><th /></tr></thead>
         <tbody>
           <template v-for="i in inputs" :key="i.id">
             <tr :id="`in-${i.id}`" :class="{ lit: lit.has(i.id), sel: selected === i.id }">
               <td><strong>{{ i.label }}</strong> <span class="muted small">{{ i.where }}</span></td>
-              <td>{{ tr.kinds[i.kind] }}<span v-if="i.positions"> ({{ i.positions }})</span></td>
+              <td :title="tr.tips.channelCol"><code v-if="channelsOf(i.id)">{{ channelsOf(i.id) }}</code><span v-else class="muted">{{ tr.notMapped }}</span></td>
+              <td :title="tr.kindTips[i.kind]">{{ tr.kinds[i.kind] }}<span v-if="i.positions"> ({{ i.positions }})</span>
+                <div v-if="letGoOf(i)" class="muted small" :title="tr.tips.letGo">{{ letGoText(letGoOf(i)) }}</div></td>
               <td>
                 <span v-for="a in i.actions" :key="a.name" :class="['chip', a.status]" :title="sourceText(a)">
                   {{ actionName(a.name) }} <button type="button" :aria-label="tr.removeAction(actionName(a.name))" @click="dropAction(i, a.name)">×</button>
@@ -299,10 +323,11 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
               </td>
             </tr>
             <tr v-if="editing === i.id" class="editrow">
-              <td colspan="5" class="form row">
+              <td colspan="6" class="form row">
                 <label>{{ tr.input }} <input v-model="inputForm.label" maxlength="200"></label>
-                <label>{{ tr.kind }} <select v-model="inputForm.kind"><option v-for="k in INPUT_KINDS" :key="k" :value="k">{{ tr.kinds[k] }}</option></select></label>
-                <label v-if="inputForm.kind === 'switch'">{{ tr.positions }} <input v-model.number="inputForm.positions" type="number" min="2" max="6"></label>
+                <label :title="tr.kindTips[inputForm.kind]">{{ tr.kind }} <select v-model="inputForm.kind"><option v-for="k in INPUT_KINDS" :key="k" :value="k" :title="tr.kindTips[k]">{{ tr.kinds[k] }}</option></select></label>
+                <label :title="tr.tips.letGo">{{ tr.whenLetGo }} <select v-model="inputForm.letGo"><option value="">{{ tr.notSet }}</option><option value="back">{{ tr.springsBack }}</option><option value="stays">{{ tr.staysPut }}</option></select></label>
+                <label v-if="inputForm.kind === 'switch'" :title="tr.tips.positions">{{ tr.positions }} <input v-model.number="inputForm.positions" type="number" min="2" max="6"></label>
                 <label v-if="inputForm.kind === 'stick'">{{ tr.stickSide }} <select v-model="inputForm.stick"><option value="" /><option value="left">{{ tr.left }}</option><option value="right">{{ tr.right }}</option></select></label>
                 <label v-if="inputForm.kind === 'stick'">{{ tr.stickAxis }} <select v-model="inputForm.axis"><option value="" /><option value="x">x</option><option value="y">y</option></select></label>
                 <label>{{ tr.where }} <input v-model="inputForm.where" maxlength="200"></label>
@@ -316,7 +341,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
       </table>
       <div class="form row">
         <label>{{ tr.newInput }} <input v-model="newInput.label" maxlength="200" :placeholder="tr.newInputExample"></label>
-        <select v-model="newInput.kind" :aria-label="tr.kind"><option v-for="k in INPUT_KINDS" :key="k" :value="k">{{ tr.kinds[k] }}</option></select>
+        <select v-model="newInput.kind" :aria-label="tr.kind" :title="tr.kindTips[newInput.kind]"><option v-for="k in INPUT_KINDS" :key="k" :value="k">{{ tr.kinds[k] }}</option></select>
         <button type="button" :disabled="!newInput.label.trim()" :title="tr.tips.newInput" @click="addInput">{{ tr.add }}</button>
         <select v-model="copyFrom" :aria-label="tr.copyFrom"><option value="">{{ tr.copyFrom }}</option>
           <option v-for="m in db.models.filter((x) => x.id !== modelId)" :key="m.id" :value="m.id">{{ m.name }}</option></select>

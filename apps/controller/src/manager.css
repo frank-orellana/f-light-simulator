@@ -54,3 +54,4 @@
 .cdb .layout.shown { border-left: 3px solid #4cc3ff; padding-left: 8px; }
 .cdb .ch.lit { background: #2d5f99; }
 .cdb .ch.unmapped { outline: 1px dashed #6a7480; }
+.cdb .form p.wide { flex-basis: 100%; margin: 0; }

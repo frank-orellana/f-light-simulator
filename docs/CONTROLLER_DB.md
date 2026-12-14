@@ -100,6 +100,13 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   that matched the connected controller, even one made for another browser. New layout for
   this browser makes an empty layout for this browser, system and connection first, so the
   other one stays as it is: use it when the match is close or a guess.
+- **Inputs and kinds:** the inputs table has a Channel column: where each input arrives in the
+  layout shown (SA on axis 6), which is what the database is for. The kind describes the
+  physical control: stick (both ways from centre), switch (stays where flipped, 2 or 3
+  positions), button (on while pressed), hat, trigger (one way from rest), slider and knob
+  (stay where left). **When let go** says whether it springs back (momentary) or stays where
+  left (latching); for a stick it is whether it centres. On an EdgeTX radio the browser sees
+  the radio's channels, not its switches, so SA arrives on whichever channel the mixer puts it.
 - **Back:** each screen is a browser history entry, so the Back button, the browser's back
   button, Esc and B on a gamepad all go back. Every button has a tooltip.
 - **Capture:** move one input through all its positions and let go. The page shows every raw
