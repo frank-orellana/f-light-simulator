@@ -116,19 +116,25 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   other one stays as it is: use it when the match is close or a guess.
 - **Inputs and kinds:** the inputs table has a Channel column: where each input arrives in the
   layout shown (SA on axis 6), which is what the database is for. The kind describes the
-  physical control: stick (both ways from centre), switch (stays where flipped, 2 or 3
+  physical control (the Channel column shows the mapping's own status in the layout shown, the
+  Input status column the control's; the channel's tooltip lists what the controller's other
+  layouts map it to; hovering a row lights it on the drawing and its raw channels): stick
+  (both ways from centre), switch (stays where flipped, 2 or 3
   positions), button (on while pressed), hat, trigger (one way from rest), slider and knob
   (stay where left). **When let go** says whether it springs back (momentary) or stays where
   left (latching); for a stick it is whether it centres. On an EdgeTX radio the browser sees
   the radio's channels, not its switches, so SA arrives on whichever channel the mixer puts it.
 - **Map an input:** Map (or Edit) on an input opens a dialog in two parts, stored apart:
-  - *Channel in this layout:* Listen, then move the input, and the channel that moves furthest
-    is picked (saved as tested here); or pick the axis or button by hand (saved as guessed),
-    with inverted and, for a hat, which way. It is a channel fact in the layout shown only
+  - *Channel in this layout:* with the controller connected and no channel yet, the dialog
+    listens by itself: move the input, and the channel that moves furthest is saved at once
+    as tested here. Or pick the axis or button by hand (saved as guessed), with inverted and,
+    for a hat, which way; Confirm on the controller then marks it tested when the input moves
+    on that channel. Saving the same mapping again does nothing, so it never loses its status. It is a channel fact in the layout shown only
     (`mapChannel` in `edit.ts`): another input on that channel is unmapped, and the input
     keeps one channel per way. With no layout for this browser, the dialog offers New layout
     for this browser first.
-  - *The control itself:* name, kind, positions, when let go, stick side and axis, place.
+  - *The control itself:* name, short name on the drawing, kind, positions, when let go,
+    stick side and axis, place.
     These are the input record, on the model, so every layout of that controller shares them.
   The dialog sits over the page (Esc, B or × closes it), so the page does not move.
 - **Back:** each screen is a browser history entry, so the Back button, the browser's back
@@ -222,8 +228,15 @@ version, OS, platform). Only those coarse values are stored with a layout; the u
 
 `controllerSvg` in `packages/core/src/controllers/drawing.ts` draws a controller from its
 inputs: a simple body per type, one mark per input at its `at` place (a 200 by 120 box), and
-inputs with no place in a row underneath. The dev screen highlights the input that moved and
-the selected one. The owner can also upload a photo as the model's image; nothing from vendor
+inputs with no place in a row underneath. Each label is the input's `short` name, else one
+made from its label; a switch has one notch per position. The dev screen highlights the input
+that moved and the selected one, and Edit drawing opens an editor: drag inputs to their
+places, nudge with the arrow keys, drop under the line to take one off, set short names.
+
+**Game controller files:** Export for the game writes the layout shown as a controller file the
+game imports in its settings (`profileFromLayout` in `files.ts`). Import a game file reads one
+back and maps its actions into the layout shown as guessed (`channelsFromProfile`); a control
+split over two inputs in the file keeps its positive way only. The owner can also upload a photo as the model's image; nothing from vendor
 sites is fetched or committed.
 
 ## Decisions
