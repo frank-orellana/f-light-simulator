@@ -8,22 +8,28 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { FACT_STATUSES, INPUT_KINDS, type ChannelFact, type FactStatus, type KnownInput, type KnownLayout } from '@f-light/core/controllers/db';
 import { mapChannel, type AnyRecord, type RecordKind } from '@f-light/core/controllers/edit';
 import { ChannelWatch } from '@f-light/core/controllers/capture';
+import { drawnLabel } from '@f-light/core/controllers/drawing';
 import type { SystemInfo } from '@f-light/core/controllers/system';
 import { t } from '@web/i18n';
 import type { LivePad } from './livePads';
 import { ownerSource, testedHere } from './records';
 import Modal from './Modal.vue';
+import { ACTION_GROUPS, actionGroup, actionGroupName, actionName } from './ui';
+import type { InputName } from '@f-light/core/input';
 
 const props = defineProps<{
   input: KnownInput; inputs: KnownInput[]; modelName: string;
   layout: KnownLayout | null; layoutText: string; pad?: LivePad; strayPad?: LivePad;
   values: Map<number, number[]>; sys: SystemInfo; busy: boolean;
+  /** Where setups saved in the game put this input, when it has no channel here yet. */
+  suggest?: { channel: string; installs: number };
 }>();
 const emit = defineEmits<{
   save: [kind: RecordKind, record: AnyRecord];
   close: [];
   pause: [on: boolean, pad: number];
   layoutHere: [pad: LivePad];
+  useSuggestion: [];
 }>();
 const tr = t.controllerDb;
 const ux = tr.ux;
@@ -49,12 +55,26 @@ watch(() => props.input.id, () => {
   Object.assign(map, { channel: first?.channel ?? -1, invert: first?.sign === -1, hat: first?.hat ?? '' });
 }, { immediate: true });
 
-// Listening: the channel that moves furthest after pressing Listen is this input's.
+const by = () => localStorage.getItem('controllerDb.testedBy')?.trim();
+/** Saves a fact in the layout shown; a tested one marks the layout tested here too. */
+function saveFact(fact: ChannelFact) {
+  const l = props.layout;
+  if (!l) return;
+  const { channels } = mapChannel(l.channels, fact);
+  const tested = fact.status === 'tested' ? fact.tested : undefined;
+  emit('save', 'layout', { ...l, channels, ...(tested && l.status !== 'shipped' && { status: 'tested', tested }) });
+}
+const testedNow = () => ({ ...testedHere(props.sys), ...(by() && { by: by()!.slice(0, 200) }) });
+
+// Listening: the channel that moves furthest after pressing Listen is this input's, and moving
+// it is the test, so it is mapped straight away as tested. It starts by itself when the input
+// has no channel yet in the layout shown and its controller is connected.
 const listening = ref(false);
-const heard = ref<{ channel: number; rest: number } | null>(null);
+const heard = ref<string | null>(null);
 let watcher: ChannelWatch | null = null;
 function listen() {
-  if (!props.pad) return;
+  if (!props.pad || !props.layout) return;
+  stopConfirming();
   watcher = new ChannelWatch(props.pad.axes);
   heard.value = null;
   listening.value = true;
@@ -64,63 +84,81 @@ function stopListening() {
   if (listening.value && props.pad) emit('pause', false, props.pad.index);
   listening.value = false;
 }
-watch(() => (props.pad ? props.values.get(props.pad.index) : undefined), (v) => {
-  if (!listening.value || !watcher || !v) return;
-  watcher.update(v);
-  const c = watcher.moved()[0];
-  if (c === undefined) return;
-  const g = watcher.guess(c, v[c] ?? 0);
-  heard.value = { channel: c, rest: Math.round((g?.rest ?? 0) * 1000) / 1000 };
-  map.channel = c;
+
+// Confirming a mapping already there: moving the input on its channel marks it tested.
+const confirming = ref<ChannelFact | null>(null);
+let confirmWatch: ChannelWatch | null = null;
+function confirmOnController(c: ChannelFact) {
+  if (!props.pad) return;
   stopListening();
-});
-watch(() => map.channel, (c) => { if (heard.value && heard.value.channel !== c) heard.value = null; });
+  confirmWatch = new ChannelWatch(props.pad.axes);
+  confirming.value = c;
+  emit('pause', true, props.pad.index);
+}
+function stopConfirming() {
+  if (confirming.value && props.pad) emit('pause', false, props.pad.index);
+  confirming.value = null;
+}
 
-// Confirming a channel picked by hand: moving the input while it is picked counts as hearing it,
-// so the mapping saves as tested without pressing Listen first.
-let confirm: ChannelWatch | null = null;
-const confirming = computed(() => !!props.pad && !listening.value && map.channel >= 0 && heard.value?.channel !== map.channel);
-watch([confirming, () => map.channel], ([on]) => {
-  confirm = on && props.pad ? new ChannelWatch(props.pad.axes) : null;
-  if (props.pad) emit('pause', on || listening.value, props.pad.index); // the pad being mapped must not move the page
+// Declared after confirming, which listen() reads.
+watch([() => props.input.id, () => props.pad?.index], ([id], [was]) => {
+  if (id !== was) heard.value = null;
+  if (!listening.value && !confirming.value && !mine.value.length) listen();
 }, { immediate: true });
-watch(() => (props.pad ? props.values.get(props.pad.index) : undefined), (v) => {
-  if (!confirm || !v || map.channel < 0) return;
-  confirm.update(v);
-  if (!confirm.moved().includes(map.channel)) return;
-  const g = confirm.guess(map.channel, v[map.channel] ?? 0);
-  heard.value = { channel: map.channel, rest: Math.round((g?.rest ?? 0) * 1000) / 1000 };
-});
-onBeforeUnmount(() => { stopListening(); if (props.pad) emit('pause', false, props.pad.index); });
 
+watch(() => (props.pad ? props.values.get(props.pad.index) : undefined), (v) => {
+  if (!v) return;
+  const w = listening.value ? watcher : confirming.value ? confirmWatch : null;
+  if (!w) return;
+  w.update(v);
+  const moved = w.moved();
+  const c = listening.value ? moved[0] : moved.includes(confirming.value!.channel) ? confirming.value!.channel : undefined;
+  if (c === undefined) return;
+  const rest = Math.round((w.guess(c, v[c] ?? 0)?.rest ?? 0) * 1000) / 1000;
+  const was = confirming.value;
+  const fact: ChannelFact = was
+    ? { ...was, rest, status: 'tested', tested: testedNow(), sources: [...was.sources, ownerSource(`moved it: ${channelName(c)}`)] }
+    : { input: props.input.id, channel: c, rest, status: 'tested', tested: testedNow(), sources: [ownerSource(`moved it: ${channelName(c)}`)] };
+  stopListening();
+  stopConfirming();
+  saveFact(fact);
+  heard.value = channelName(c);
+  Object.assign(map, { channel: c, invert: fact.sign === -1, hat: fact.hat ?? '' });
+});
+onBeforeUnmount(() => { stopListening(); stopConfirming(); });
+
+// Picking the channel by hand: saved as guessed, until it is confirmed on the controller.
 const replaces = computed(() => (map.channel >= 0 ? holder(map.channel) : []));
-const by = () => localStorage.getItem('controllerDb.testedBy')?.trim();
+/** The same mapping is already saved: saving it again would only lose its status. */
+const same = computed(() => mine.value.some((c) => c.channel === map.channel && (c.hat ?? '') === map.hat
+  && (c.sign === -1) === map.invert));
 function saveMapping() {
-  const l = props.layout;
-  if (!l || map.channel < 0) return;
+  if (!props.layout || map.channel < 0 || same.value) return;
   const hat = props.input.kind === 'hat' && map.hat ? map.hat : undefined;
-  const live = heard.value?.channel === map.channel;
-  const tested = live ? { ...testedHere(props.sys), ...(by() && { by: by()!.slice(0, 200) }) } : undefined;
-  const fact: ChannelFact = {
-    input: props.input.id, channel: map.channel, ...(hat && { hat }), ...(map.invert && { sign: -1 as const }),
-    ...(live ? { rest: heard.value!.rest } : {}),
-    status: live ? 'tested' : 'guessed', ...(tested && { tested }),
-    sources: [ownerSource(live ? `moved it: ${channelName(map.channel)}` : `picked by hand: ${channelName(map.channel)}`)],
-  };
-  const { channels } = mapChannel(l.channels, fact);
-  emit('save', 'layout', { ...l, channels, ...(live && l.status !== 'shipped' && { status: 'tested', tested }) });
   heard.value = null;
+  saveFact({
+    input: props.input.id, channel: map.channel, ...(hat && { hat }), ...(map.invert && { sign: -1 as const }),
+    status: 'guessed', sources: [ownerSource(`picked by hand: ${channelName(map.channel)}`)],
+  });
 }
 const unmap = (c: ChannelFact) => props.layout && emit('save', 'layout', { ...props.layout, channels: props.layout.channels.filter((x) => x !== c) });
+
+// --- Its default actions, shared by every layout: saved at once, as in the inputs table.
+function addAction(name: string) {
+  const i = props.input;
+  if (!name || i.actions.some((a) => a.name === name)) return;
+  emit('save', 'input', { ...i, actions: [...i.actions, { name: name as InputName, status: 'guessed', sources: [ownerSource()] }] });
+}
+const dropAction = (name: string) => emit('save', 'input', { ...props.input, actions: props.input.actions.filter((a) => a.name !== name) });
 
 // --- The control itself, shared by every layout.
 const letGoOf = (i: KnownInput): '' | 'back' | 'stays' => {
   const v = i.kind === 'stick' ? i.selfCentring : i.momentary;
   return v === undefined ? '' : v ? 'back' : 'stays';
 };
-const form = reactive({ label: '', kind: 'button' as KnownInput['kind'], positions: 2, where: '', x: '', y: '', status: 'guessed' as FactStatus, stick: '', axis: '', letGo: '' as '' | 'back' | 'stays' });
+const form = reactive({ label: '', short: '', kind: 'button' as KnownInput['kind'], positions: 2, where: '', x: '', y: '', status: 'guessed' as FactStatus, stick: '', axis: '', letGo: '' as '' | 'back' | 'stays' });
 watch(() => props.input, (i) => Object.assign(form, {
-  label: i.label, kind: i.kind, positions: i.positions ?? 2, where: i.where ?? '', x: i.at ? String(i.at.x) : '', y: i.at ? String(i.at.y) : '',
+  label: i.label, short: i.short ?? '', kind: i.kind, positions: i.positions ?? 2, where: i.where ?? '', x: i.at ? String(i.at.x) : '', y: i.at ? String(i.at.y) : '',
   status: i.status, stick: i.stick ?? '', axis: i.axis ?? '', letGo: letGoOf(i),
 }), { immediate: true });
 function saveInput() {
@@ -130,7 +168,7 @@ function saveInput() {
     ? { x: Math.min(200, Math.max(0, x)), y: Math.min(120, Math.max(0, y)) } : undefined;
   const v = form.letGo === '' ? undefined : form.letGo === 'back';
   emit('save', 'input', {
-    ...i, label: form.label.trim().slice(0, 200) || i.label, kind: form.kind,
+    ...i, label: form.label.trim().slice(0, 200) || i.label, short: form.short.trim().slice(0, 8) || undefined, kind: form.kind,
     positions: form.kind === 'switch' && form.positions >= 2 ? form.positions : undefined,
     where: form.where.trim() || undefined, at, status: HAND.includes(form.status) ? form.status : i.status,
     stick: form.kind === 'stick' ? (form.stick || undefined) as KnownInput['stick'] : undefined,
@@ -152,12 +190,22 @@ function saveInput() {
         <ul class="channel-list">
           <li v-for="c in mine" :key="`${c.channel}-${c.hat ?? ''}`">
             <code>{{ channelName(c.channel) }}</code><span v-if="c.hat" class="small muted">({{ tr.hat }} {{ c.hat }})</span><span v-if="c.sign === -1" class="small muted">({{ tr.inverted }})</span>
-            <span :class="['pill', c.status]">{{ tr.status[c.status] }}</span>
+            <span :class="['pill', c.status]" :title="tr.tips.status">{{ tr.status[c.status] }}</span>
+            <span class="grow" />
+            <template v-if="confirming === c">
+              <span class="listen small" role="status"><span class="dot" />{{ ux.confirmMove(input.label, channelName(c.channel)) }}</span>
+              <button type="button" class="sm" @click="stopConfirming">{{ tr.cancel }}</button>
+            </template>
+            <button v-else-if="pad && HAND.includes(c.status)" type="button" class="sm primary" :title="tr.tips.confirmMapping" @click="confirmOnController(c)">{{ ux.confirmMapping }}</button>
             <button type="button" class="sm ghost danger" :title="tr.tips.unmap" @click="unmap(c)">{{ tr.unmap }}</button>
           </li>
           <li v-if="!mine.length" class="muted">{{ tr.notMappedHere(input.label) }}</li>
         </ul>
 
+        <p v-if="suggest && !mine.length" class="callout info small row">
+          <span class="grow">{{ ux.hintHere(suggest.channel, suggest.installs) }}</span>
+          <button type="button" class="sm" :disabled="busy" :title="tr.tips.useHint" @click="stopListening(); emit('useSuggestion')">{{ ux.useHint }}</button>
+        </p>
         <div class="way">
           <h4>① {{ tr.byMoving }}</h4>
           <template v-if="pad">
@@ -167,7 +215,7 @@ function saveInput() {
             </div>
             <div v-else class="row">
               <button type="button" class="primary" :title="tr.tips.listen" @click="listen">◉ {{ tr.listen }}</button>
-              <span v-if="heard" class="notice small" role="status">{{ tr.heard(channelName(heard.channel)) }}</span>
+              <span v-if="heard" class="notice small" role="status">{{ ux.mappedTested(heard) }}</span>
               <span v-else class="small muted">{{ ux.listenHelp }}</span>
             </div>
           </template>
@@ -192,12 +240,10 @@ function saveInput() {
         </div>
         <p v-if="replaces.length" class="callout warn small">{{ tr.replaces(channelName(map.channel), replaces.join(', ')) }}</p>
         <div class="spread">
-          <span v-if="map.channel >= 0" class="row small" role="status">
-            <span :class="['pill', heard?.channel === map.channel ? 'tested' : 'guessed']">{{ heard?.channel === map.channel ? tr.confirmedPill : tr.notConfirmedPill }}</span>
-            <span class="muted">{{ heard?.channel === map.channel ? tr.savesTested(channelName(map.channel)) : pad ? tr.savesGuessed(channelName(map.channel)) : tr.savesGuessedNoPad }}</span>
-          </span>
+          <span v-if="same" class="small muted" role="status">{{ ux.alreadyMapped(channelName(map.channel)) }}</span>
+          <span v-else-if="map.channel >= 0" class="small muted" role="status">{{ ux.savesGuessedHand }}</span>
           <span v-else />
-          <button type="button" class="primary" :disabled="map.channel < 0 || busy" :title="tr.tips.saveMapping" @click="saveMapping">
+          <button type="button" class="primary" :disabled="map.channel < 0 || same || busy" :title="tr.tips.saveMapping" @click="saveMapping">
             {{ map.channel < 0 ? tr.pickChannel : tr.saveMapping(channelName(map.channel)) }}</button>
         </div>
       </template>
@@ -209,11 +255,31 @@ function saveInput() {
 
     <section class="part">
       <div class="spread">
+        <h3 :title="tr.tips.addAction">{{ tr.actions }}</h3>
+        <span class="small muted help" :title="tr.controlScope">{{ ux.everyLayout }}</span>
+      </div>
+      <div class="row" style="gap: 4px">
+        <span v-for="a in input.actions" :key="a.name" :class="['chip', a.status]">
+          {{ actionName(a.name) }}<span v-if="actionGroup(a.name) !== 'sticks'" class="tag">{{ actionGroupName(actionGroup(a.name)) }}</span>
+          <button type="button" :aria-label="tr.removeAction(actionName(a.name))" @click="dropAction(a.name)">✕</button>
+        </span>
+        <select class="add-chip" :aria-label="tr.addAction" :title="tr.tips.addAction" :disabled="busy" @change="addAction(($event.target as HTMLSelectElement).value); ($event.target as HTMLSelectElement).value = ''">
+          <option value="">＋ {{ tr.addAction }}</option>
+          <optgroup v-for="g in ACTION_GROUPS" :key="g.key" :label="actionGroupName(g.key)">
+            <option v-for="n in g.names" :key="n" :value="n" :disabled="input.actions.some((a) => a.name === n)">{{ actionName(n) }}</option>
+          </optgroup>
+        </select>
+      </div>
+    </section>
+
+    <section class="part">
+      <div class="spread">
         <h3>{{ tr.controlTitle(modelName) }}</h3>
         <span class="small muted help" :title="tr.controlScope">{{ ux.everyLayout }}</span>
       </div>
       <div class="fields">
-        <label class="field">{{ tr.input }} <input v-model="form.label" maxlength="200"></label>
+        <label class="field" :title="ux.colInputNameTip">{{ ux.colInputName }} <input v-model="form.label" maxlength="200"></label>
+        <label class="field" :title="tr.tips.shortName">{{ ux.shortName }} <input v-model="form.short" maxlength="8" :placeholder="drawnLabel({ ...input, label: form.label || input.label, short: undefined })" style="width: 90px"></label>
         <label class="field" :title="tr.kindTips[form.kind]">{{ tr.kind }}
           <select v-model="form.kind"><option v-for="k in INPUT_KINDS" :key="k" :value="k" :title="tr.kindTips[k]">{{ tr.kinds[k] }}</option></select></label>
         <label class="field" :title="tr.tips.letGo">{{ tr.whenLetGo }}

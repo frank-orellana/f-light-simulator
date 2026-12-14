@@ -135,7 +135,10 @@
 .cdb .fixed { text-decoration: line-through; opacity: 0.6; }
 
 /* Tables. */
-.cdb .table-wrap { overflow-x: auto; }
+.cdb .table-wrap { overflow: auto; max-height: 72vh; }
+.cdb .table-wrap thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: 0 1px 0 var(--line); }
+.cdb tr.hover td { background: var(--surface-2); }
+.cdb .chan.hover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .cdb table { border-collapse: collapse; width: 100%; }
 .cdb th { text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .cdb td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
@@ -219,6 +222,7 @@
 .cdb .drawing svg { width: 100%; height: auto; display: block; color: var(--text); }
 .cdb .drawing .in { cursor: pointer; }
 .cdb .map-cell { display: flex; align-items: center; gap: 8px; }
+.cdb .map-on { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .cdb .map-cell code { background: var(--surface-3); padding: 2px 7px; border-radius: 5px; color: var(--text); }
 .cdb .map-cell .none { color: var(--faint); font-style: italic; font-size: 13px; }
 .cdb .layout-card { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
@@ -242,3 +246,11 @@
 .cdb .chip .tag { margin-left: 5px; font-size: 10.5px; color: var(--muted); padding: 0 5px; border-radius: 8px; background: var(--surface-2); }
 .cdb .hints { border-color: #4cc3ff55; }
 .cdb .hints .channel-list li { gap: 10px; }
+.cdb .drawing.editor { touch-action: none; user-select: none; border: 1px dashed var(--line); border-radius: var(--r-sm); padding: 6px; outline: none; }
+.cdb .drawing.editor:focus-visible { border-color: var(--accent); }
+.cdb .drawing.editor svg { max-height: 52vh; }
+.cdb .drawing.editor .in { cursor: grab; }
+.cdb .editor-list { max-height: 28vh; overflow: auto; margin-top: 10px; }
+.cdb .editor-list li { gap: 8px; cursor: pointer; }
+.cdb .editor-list li.sel { background: var(--surface-2); }
+.cdb .map-cell .suggest { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }

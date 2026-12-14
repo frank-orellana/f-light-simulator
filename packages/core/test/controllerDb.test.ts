@@ -326,3 +326,36 @@ test('mapping an input to a channel in a layout: one input per channel, one chan
   assert.equal(hat.channels.length, 2, 'a hat keeps both ways');
   assert.equal(start.length, 2, 'the input list is not changed');
 });
+
+test('a layout as a game controller file, and a file back as channels for a layout', async () => {
+  const { profileFromLayout, channelsFromProfile } = await import('../src/controllers/files.ts');
+  const { controllerToFile, readControllerFile } = await import('../src/profile.ts');
+  const layout = SEED_DB.layouts.find((l) => l.id === 'nintendo-switch-pro/bluetooth/chromium')!;
+  const model = SEED_DB.models.find((m) => m.id === 'nintendo-switch-pro')!;
+  for (const mode of [1, 2] as const) {
+    const p = profileFromLayout(SEED_DB, layout, model, mode);
+    assert.equal(p.type, 'gamepad');
+    assert.equal(p.mode, mode);
+    const read = readControllerFile(controllerToFile(layout.match.key, p), 'x.controller.json')!;
+    assert.equal(read.model, layout.match.key);
+    const { list, split } = channelsFromProfile(read.controller);
+    assert.deepEqual(split, []);
+    assert.equal(list.find((c) => c.action === 'throttle')?.channel, 1, `throttle back on its channel in mode ${mode}`);
+    assert.ok(list.every((c) => layout.channels.some((f) => f.channel === c.channel)), 'only the layout\'s channels');
+  }
+});
+
+test('the drawing: an input\'s own short name, and notches for a switch\'s positions', async () => {
+  const { controllerSvg, drawnLabel } = await import('../src/controllers/drawing.ts');
+  const { validateInput } = await import('../src/controllers/db.ts');
+  const base = SEED_DB.inputs.find((i) => i.kind === 'button' && i.at)!;
+  const named = { ...base, label: 'Button 5', short: 'X' };
+  assert.equal(drawnLabel(named), 'X');
+  assert.equal(drawnLabel({ ...named, short: undefined }), 'B5');
+  assert.ok(controllerSvg('gamepad', [named]).includes('class="label">X<'));
+  assert.ok(validateInput(named).ok);
+  assert.ok(!validateInput({ ...named, short: 'much too long' }).ok, 'a short name is short');
+  const sw = { ...base, id: `${base.modelId}/sw`, kind: 'switch' as const, label: 'SA', positions: 3 };
+  const svg = controllerSvg('radio', [sw]);
+  assert.equal(svg.match(/<line x1/g)?.length, 3, 'three notches');
+});

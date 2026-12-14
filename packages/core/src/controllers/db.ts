@@ -80,6 +80,8 @@ export interface KnownInput extends Fact {
   id: string; // `${modelId}/${slug}`
   modelId: string;
   label: string; // "SA", "Button A", "Hat", "Left stick (left/right)"
+  /** The name drawn beside it on the drawing, like "X" for Button 5; else one made from label. */
+  short?: string;
   kind: InputKind;
   stick?: 'left' | 'right';
   axis?: 'x' | 'y';
@@ -248,13 +250,14 @@ export function validateInput(v: unknown, opts: ValidateOptions = {}): Result<Kn
   if (!optOneOf(['left', 'right'])(v.stick) || !optOneOf(['x', 'y'])(v.axis)) return fail('input.stick');
   if (v.selfCentring !== undefined && typeof v.selfCentring !== 'boolean') return fail('input.selfCentring');
   if (v.momentary !== undefined && typeof v.momentary !== 'boolean') return fail('input.momentary');
+  if (!optStr(8)(v.short)) return fail('input.short');
   if (!optInt(2, 6)(v.positions) || !optStr()(v.where) || !optInt(0, 1000)(v.order ?? 0)) return fail('input.positions');
   if (v.at !== undefined && !(isObj(v.at) && typeof v.at.x === 'number' && typeof v.at.y === 'number'
     && v.at.x >= 0 && v.at.x <= 200 && v.at.y >= 0 && v.at.y <= 120)) return fail('input.at');
   if (!Array.isArray(v.actions) || v.actions.length > 10 || !v.actions.every((a) => validAction(a, opts))) return fail('input.actions');
   const meta = validMeta(v, opts);
   if (meta) return fail(`input.${meta}`);
-  const out = pick<KnownInput>(v, ['id', 'modelId', 'label', 'kind', 'stick', 'axis', 'selfCentring', 'positions', 'momentary', 'where', 'at', 'order', ...META]);
+  const out = pick<KnownInput>(v, ['id', 'modelId', 'label', 'short', 'kind', 'stick', 'axis', 'selfCentring', 'positions', 'momentary', 'where', 'at', 'order', ...META]);
   out.order ??= 0;
   out.actions = (v.actions as Record<string, unknown>[]).map((a) => pick(a, ['name', 'status', 'sources', 'tested']));
   return { ok: true, value: out };
