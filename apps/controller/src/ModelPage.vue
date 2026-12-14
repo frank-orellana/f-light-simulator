@@ -533,11 +533,15 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
                 <td><strong>{{ i.label }}</strong><div v-if="i.where" class="sub">{{ i.where }}</div></td>
                 <td>
                   <div class="map-cell" :title="elsewhere(i.id)">
-                    <code v-if="channelsOf(i.id)">{{ channelsOf(i.id) }}</code>
-                    <span v-if="mapStatus(i.id)" :class="['pill', mapStatus(i.id)]" :title="ux.mapStatusTip">{{ tr.status[mapStatus(i.id)!] }}</span>
+                    <div v-if="channelsOf(i.id)" class="map-on">
+                      <code>{{ channelsOf(i.id) }}</code>
+                      <span :class="['pill', mapStatus(i.id)]" :title="ux.mapStatusTip">{{ tr.status[mapStatus(i.id)!] }}</span>
+                    </div>
                     <span v-else class="none">{{ tr.notMapped }}</span>
-                    <button v-if="shown || strayPad" type="button" :class="['sm', { primary: !channelsOf(i.id) }]" :title="tr.tips.map" @click.stop="open = i.id">
-                      {{ channelsOf(i.id) ? ux.change : tr.mapButton }}</button>
+                    <template v-if="shown || strayPad">
+                      <button v-if="channelsOf(i.id)" type="button" class="icon" :title="tr.tips.map" :aria-label="ux.change" @click.stop="open = i.id">✎</button>
+                      <button v-else type="button" class="sm primary" :title="tr.tips.map" @click.stop="open = i.id">{{ tr.mapButton }}</button>
+                    </template>
                   </div>
                 </td>
                 <td><span :title="tr.kindTips[i.kind]">{{ tr.kinds[i.kind] }}<span v-if="i.positions"> · {{ i.positions }}</span></span>
