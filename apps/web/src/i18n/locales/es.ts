@@ -1385,6 +1385,7 @@ export const es: Messages = {
     saveControl: 'Guardar el control',
     // The manager's screens, buttons and help (docs/CONTROLLER_DB.md, "The manager").
     ux: {
+      statusHand: 'Probado y Publicado nunca se eligen a mano, así se mantienen ciertos: comprobarlo en el mando real lo marca como probado, y Publicar lo marca como publicado.',
       namePlaceholder: 'Como RadioMaster Pocket',
       sections: 'Secciones',
       tabControllers: 'Mandos',

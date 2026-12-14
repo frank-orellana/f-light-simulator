@@ -1399,6 +1399,7 @@ export const en = {
     saveControl: 'Save the control',
     // The manager's screens, buttons and help (docs/CONTROLLER_DB.md, "The manager").
     ux: {
+      statusHand: 'Tested and Shipped are never picked by hand, so they stay true: checking it on the real controller marks it tested, and Ship marks it shipped.',
       namePlaceholder: 'Like RadioMaster Pocket',
       sections: 'Sections',
       tabControllers: 'Controllers',

@@ -225,7 +225,7 @@ function saveInput() {
         <label class="field">{{ tr.where }} <input v-model="form.where" maxlength="200"></label>
         <label class="field" :title="tr.tips.place">{{ tr.place }} <span class="row"><input v-model="form.x" size="3" inputmode="numeric" aria-label="x" style="width: 64px"> <input v-model="form.y" size="3" inputmode="numeric" aria-label="y" style="width: 64px"></span></label>
         <label class="field" :title="tr.tips.status">{{ tr.statusLabel }}
-          <select v-model="form.status"><option v-for="s in FACT_STATUSES" :key="s" :value="s" :disabled="!HAND.includes(s) && s !== input.status">{{ tr.status[s] }}</option></select></label>
+          <select v-model="form.status"><option v-for="s in FACT_STATUSES" :key="s" :value="s" :disabled="!HAND.includes(s) && s !== input.status">{{ tr.status[s] }}</option></select><span class="small muted">{{ ux.statusHand }}</span></label>
       </div>
       <div class="spread">
         <span />

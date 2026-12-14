@@ -548,7 +548,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
         <label class="field">{{ tr.name }} <input v-model="form.name" maxlength="200"></label>
         <label class="field">{{ tr.maker }} <input v-model="form.maker" maxlength="200"></label>
         <label class="field">{{ tr.type }} <select v-model="form.type"><option v-for="ty in CONTROLLER_TYPES" :key="ty" :value="ty">{{ TYPE_ICON[ty] }} {{ t.controllerTypes[ty] }}</option></select></label>
-        <label class="field" :title="tr.tips.status">{{ tr.statusLabel }} <select v-model="form.status"><option v-for="st in FACT_STATUSES" :key="st" :value="st" :disabled="!HAND.includes(st) && st !== model.status">{{ tr.status[st] }}</option></select></label>
+        <label class="field" :title="tr.tips.status">{{ tr.statusLabel }} <select v-model="form.status"><option v-for="st in FACT_STATUSES" :key="st" :value="st" :disabled="!HAND.includes(st) && st !== model.status">{{ tr.status[st] }}</option></select><span class="small muted">{{ ux.statusHand }}</span></label>
         <label class="field full">{{ tr.notes }} <textarea v-model="form.notes" rows="3" maxlength="4000" /></label>
       </div>
       <div class="part">
