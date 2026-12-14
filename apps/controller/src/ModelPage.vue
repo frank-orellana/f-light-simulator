@@ -229,14 +229,18 @@ const hints = computed<Hint[]>(() => {
       }
     }
   }
-  const has = (h: Hint) => l.channels.some((c) => c.channel === h.channel
-    && inputs.value.find((i) => i.id === c.input)?.actions.some((a) => a.name === h.action));
-  return [...tally.values()].filter((h) => !has(h))
+  // What is mapped here wins: a suggestion only fills an input with no channel yet, on a free channel.
+  const held = new Set(l.channels.map((c) => c.channel));
+  return [...tally.values()]
     .map((h) => ({ ...h, input: inputs.value.find((i) => i.actions.some((a) => a.name === h.action)) }))
     .sort((a, b) => b.installs - a.installs || a.channel - b.channel)
     // Setups that disagree: keep the channel most setups chose for each action.
-    .filter((h, i, list) => list.findIndex((x) => x.action === h.action) === i);
+    .filter((h, i, list) => list.findIndex((x) => x.action === h.action) === i)
+    .filter((h) => !held.has(h.channel) && !(h.input && l.channels.some((c) => c.input === h.input!.id)));
 });
+/** The suggestion for an input with no channel here; the ones for actions no input has. */
+const hintFor = (id: string) => hints.value.find((h) => h.input?.id === id);
+const newInputHints = computed(() => hints.value.filter((h) => !h.input));
 /** Maps each hint into the layout shown, as guessed: to the input with that action, or a new one. */
 const useHints = (list: Hint[]) => mapActions(list.map((h) => ({ ...h, input: h.input ?? undefined })),
   (h) => appSource(`telemetry: ${(h as Hint).installs} saved setups, ${h.action} on ${channelName(h.channel)}`));
@@ -491,24 +495,6 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
         </div>
       </aside>
 
-      <section v-if="hints.length" class="panel hints">
-        <div class="panel-head">
-          <h3>{{ ux.hintsTitle(hints.length) }}</h3>
-          <button type="button" class="sm primary" :disabled="busy" :title="tr.tips.useHints" @click="useHints(hints)">{{ ux.useAllHints }}</button>
-        </div>
-        <div class="panel-body">
-          <p class="small muted">{{ ux.hintsHelp }}</p>
-          <ul class="channel-list">
-            <li v-for="h in hints" :key="`${h.action}:${h.channel}:${h.hat ?? ''}`">
-              <code>{{ channelName(h.channel) }}</code>
-              <span>→ <strong>{{ actionName(h.action) }}</strong><span v-if="actionGroup(h.action) !== 'sticks'" class="tag">{{ actionGroupName(actionGroup(h.action)) }}</span>
-                <span v-if="h.sign === -1" class="small muted"> ({{ tr.inverted }})</span></span>
-              <span class="grow small muted">{{ h.input ? ux.hintOnInput(h.input.label) : ux.hintNewInput }} · {{ ux.hintSetups(h.installs) }}</span>
-              <button type="button" class="sm" :disabled="busy" :title="tr.tips.useHint" @click="useHints([h])">{{ ux.useHint }}</button>
-            </li>
-          </ul>
-        </div>
-      </section>
 
       <div class="panel">
         <div class="panel-head">
@@ -537,7 +523,13 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
                       <code>{{ channelsOf(i.id) }}</code>
                       <span :class="['pill', mapStatus(i.id)]" :title="ux.mapStatusTip">{{ tr.status[mapStatus(i.id)!] }}</span>
                     </div>
-                    <span v-else class="none">{{ tr.notMapped }}</span>
+                    <div v-else class="map-on">
+                      <span class="none">{{ tr.notMapped }}</span>
+                      <span v-if="hintFor(i.id)" class="suggest small" :title="ux.hintsHelp" @click.stop>
+                        {{ ux.hintHere(channelName(hintFor(i.id)!.channel), hintFor(i.id)!.installs) }}
+                        <button type="button" class="sm" :disabled="busy" :title="tr.tips.useHint" @click="useHints([hintFor(i.id)!])">{{ ux.useHint }}</button>
+                      </span>
+                    </div>
                     <template v-if="shown || strayPad">
                       <button v-if="channelsOf(i.id)" type="button" class="icon" :title="tr.tips.map" :aria-label="ux.change" @click.stop="open = i.id">✎</button>
                       <button v-else type="button" class="sm primary" :title="tr.tips.map" @click.stop="open = i.id">{{ tr.mapButton }}</button>
@@ -567,6 +559,12 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
               </tr>
             </tbody>
           </table>
+        </div>
+        <div v-if="newInputHints.length" class="panel-body hints" style="border-top: 1px solid var(--line)">
+          <div class="spread">
+            <span class="small">{{ ux.hintsNew(newInputHints.map((h) => `${actionName(h.action)} (${channelName(h.channel)})`).join(', ')) }}</span>
+            <button type="button" class="sm" :disabled="busy" :title="tr.tips.useHints" @click="useHints(newInputHints)">{{ ux.addHintInputs(newInputHints.length) }}</button>
+          </div>
         </div>
         <div class="panel-body" style="border-top: 1px solid var(--line)">
           <form class="row" @submit.prevent="addInput">
@@ -661,6 +659,8 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
       :input="openInput" :inputs="inputs" :model-name="model.name"
       :layout="shown" :layout-text="shownText" :pad="live?.pad" :stray-pad="strayPad ?? undefined"
       :values="values" :sys="sys" :busy="busy"
+      :suggest="hintFor(openInput.id) ? { channel: channelName(hintFor(openInput.id)!.channel), installs: hintFor(openInput.id)!.installs } : undefined"
+      @use-suggestion="hintFor(openInput.id) && useHints([hintFor(openInput.id)!])"
       @save="(k: RecordKind, r: AnyRecord) => emit('save', k, r)"
       @pause="(on: boolean, pad: number) => emit('pause', on, pad)"
       @layout-here="layoutHere"

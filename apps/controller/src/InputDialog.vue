@@ -14,17 +14,22 @@ import { t } from '@web/i18n';
 import type { LivePad } from './livePads';
 import { ownerSource, testedHere } from './records';
 import Modal from './Modal.vue';
+import { ACTION_GROUPS, actionGroup, actionGroupName, actionName } from './ui';
+import type { InputName } from '@f-light/core/input';
 
 const props = defineProps<{
   input: KnownInput; inputs: KnownInput[]; modelName: string;
   layout: KnownLayout | null; layoutText: string; pad?: LivePad; strayPad?: LivePad;
   values: Map<number, number[]>; sys: SystemInfo; busy: boolean;
+  /** Where setups saved in the game put this input, when it has no channel here yet. */
+  suggest?: { channel: string; installs: number };
 }>();
 const emit = defineEmits<{
   save: [kind: RecordKind, record: AnyRecord];
   close: [];
   pause: [on: boolean, pad: number];
   layoutHere: [pad: LivePad];
+  useSuggestion: [];
 }>();
 const tr = t.controllerDb;
 const ux = tr.ux;
@@ -138,6 +143,14 @@ function saveMapping() {
 }
 const unmap = (c: ChannelFact) => props.layout && emit('save', 'layout', { ...props.layout, channels: props.layout.channels.filter((x) => x !== c) });
 
+// --- Its default actions, shared by every layout: saved at once, as in the inputs table.
+function addAction(name: string) {
+  const i = props.input;
+  if (!name || i.actions.some((a) => a.name === name)) return;
+  emit('save', 'input', { ...i, actions: [...i.actions, { name: name as InputName, status: 'guessed', sources: [ownerSource()] }] });
+}
+const dropAction = (name: string) => emit('save', 'input', { ...props.input, actions: props.input.actions.filter((a) => a.name !== name) });
+
 // --- The control itself, shared by every layout.
 const letGoOf = (i: KnownInput): '' | 'back' | 'stays' => {
   const v = i.kind === 'stick' ? i.selfCentring : i.momentary;
@@ -189,6 +202,10 @@ function saveInput() {
           <li v-if="!mine.length" class="muted">{{ tr.notMappedHere(input.label) }}</li>
         </ul>
 
+        <p v-if="suggest && !mine.length" class="callout info small row">
+          <span class="grow">{{ ux.hintHere(suggest.channel, suggest.installs) }}</span>
+          <button type="button" class="sm" :disabled="busy" :title="tr.tips.useHint" @click="stopListening(); emit('useSuggestion')">{{ ux.useHint }}</button>
+        </p>
         <div class="way">
           <h4>① {{ tr.byMoving }}</h4>
           <template v-if="pad">
@@ -234,6 +251,25 @@ function saveInput() {
         <p class="callout warn small">{{ tr.noLayoutYet }}</p>
         <div v-if="strayPad"><button type="button" class="primary" :title="tr.tips.layoutHere" @click="emit('layoutHere', strayPad)">{{ tr.layoutHere }}</button></div>
       </template>
+    </section>
+
+    <section class="part">
+      <div class="spread">
+        <h3 :title="tr.tips.addAction">{{ tr.actions }}</h3>
+        <span class="small muted help" :title="tr.controlScope">{{ ux.everyLayout }}</span>
+      </div>
+      <div class="row" style="gap: 4px">
+        <span v-for="a in input.actions" :key="a.name" :class="['chip', a.status]">
+          {{ actionName(a.name) }}<span v-if="actionGroup(a.name) !== 'sticks'" class="tag">{{ actionGroupName(actionGroup(a.name)) }}</span>
+          <button type="button" :aria-label="tr.removeAction(actionName(a.name))" @click="dropAction(a.name)">✕</button>
+        </span>
+        <select class="add-chip" :aria-label="tr.addAction" :title="tr.tips.addAction" :disabled="busy" @change="addAction(($event.target as HTMLSelectElement).value); ($event.target as HTMLSelectElement).value = ''">
+          <option value="">＋ {{ tr.addAction }}</option>
+          <optgroup v-for="g in ACTION_GROUPS" :key="g.key" :label="actionGroupName(g.key)">
+            <option v-for="n in g.names" :key="n" :value="n" :disabled="input.actions.some((a) => a.name === n)">{{ actionName(n) }}</option>
+          </optgroup>
+        </select>
+      </div>
     </section>
 
     <section class="part">
