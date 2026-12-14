@@ -3,10 +3,14 @@ import { computed } from 'vue';
 import { CONTROL_NAMES, controlsByChannel, type ControlName, type InputName, type Mapping } from '@f-light/core/input';
 import { t } from '../i18n';
 import { raw } from './live';
+import { useMovedInputs } from './movedInputs';
 
 /** axes: the controller's axis count; the raw channels after these are buttons. mapping: the
  *  draft setup, to mark the assigned inputs and what each drives. */
 const props = defineProps<{ axes: number; mapping: Mapping }>();
+
+/** Channels just pressed or moved: lit up, so the one being used stands out. */
+const moved = useMovedInputs(() => props.mapping).channels;
 
 const isStick = (n: InputName): n is ControlName => (CONTROL_NAMES as string[]).includes(n);
 const drives = computed(() => {
@@ -21,7 +25,7 @@ const drives = computed(() => {
 <template>
   <p class="muted">{{ t.setupScreen.rawNote }}</p>
   <div class="raw">
-    <div v-for="(value, i) in raw" :key="i" :class="{ on: value, set: drives.has(i) }" :title="drives.get(i)">
+    <div v-for="(value, i) in raw" :key="i" :class="{ on: value, set: drives.has(i), hot: moved.has(i) }" :title="drives.get(i)">
       {{ i < axes ? t.inputNames.axis(i + 1) : t.inputNames.button(i - axes + 1) }}: {{ value.toFixed(2) }}
       <small v-if="drives.has(i)">{{ drives.get(i) }}</small>
     </div>
@@ -34,5 +38,7 @@ const drives = computed(() => {
 .raw div { padding: 5px 8px; border-radius: 6px; background: #17222e; color: #a9bac9; box-shadow: inset 0 0 0 1px transparent; }
 .raw .on { color: #3ecf8e; }
 .raw .set { box-shadow: inset 0 0 0 1px #4a90d9; }
+.raw .hot { background: #1d4a38; color: #fff; box-shadow: inset 0 0 0 2px #3ecf8e; }
+.raw .hot small { color: #cfeee0; }
 .raw small { display: block; margin-top: 2px; font: 11px system-ui, sans-serif; color: #7f93a6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

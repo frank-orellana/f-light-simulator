@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
 import {
-  defaultGraphics, defaultOsd, lowerPreset, normalizeGraphics, normalizeOsd, osdOpacity, presetOf, withPreset, FOV_RANGE, PRESETS,
+  defaultGraphics, defaultOsd, lowerPreset, normalizeGraphics, normalizeOsd, osdOpacity, osdScale, presetOf, withPreset, FOV_RANGE, OSD_SCALE, PRESETS,
 } from '../src/settings.ts';
 
 test('profiles saved before graphics and OSD settings get the defaults', () => {
@@ -21,6 +21,7 @@ test('valid settings are kept', () => {
     units: 'knots',
     opacity: 0.2,
     itemOpacity: { attitude: 0.6 },
+    itemScale: { radioScreen: 2 },
     show: { flightData: false, attitude: true, performance: true, radioScreen: false, homeArrow: false },
     flightData: { height: false, speed: true, distance: false, throttle: true, mode: false },
     layouts: { landscape: { attitude: { x: 0.5, y: 0 } }, portrait: { performance: { x: 1, y: 0.2 } } },
@@ -94,4 +95,12 @@ test('OSD opacity per element: its own, else the one for all; unknown and invali
   assert.equal(osdOpacity(osd, 'attitude'), 0.8);
   assert.equal(osdOpacity(osd, 'flightData'), 0.3);
   assert.deepEqual(normalizeOsd({}).itemOpacity, {});
+});
+
+test('OSD size per element: within its range, else its usual size; unknown and invalid dropped', () => {
+  const osd = normalizeOsd({ itemScale: { radioScreen: 2.5, attitude: 9, performance: 0.1, sticks: 2, flightData: 'x' } });
+  assert.deepEqual(osd.itemScale, { radioScreen: 2.5, attitude: OSD_SCALE.max, performance: OSD_SCALE.min });
+  assert.equal(osdScale(osd, 'radioScreen'), 2.5);
+  assert.equal(osdScale(osd, 'flightData'), 1);
+  assert.deepEqual(normalizeOsd({}).itemScale, {});
 });

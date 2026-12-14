@@ -10,6 +10,7 @@ import { t } from '../i18n';
 import { inputLabel } from './inputLabel';
 import { raw } from './live';
 import { useStickAssign } from './useStickAssign';
+import { useMovedInputs } from './movedInputs';
 import ControlHelp from './ControlHelp.vue';
 import ControlDemo from './ControlDemo.vue';
 
@@ -25,6 +26,8 @@ const emit = defineEmits<{
 const unboundText = (name: ControlName) => (props.none.includes(name) ? t.notOnController : t.setupScreen.notSet);
 
 const values = computed(() => readControls(raw.value, props.mapping));
+/** Controls whose input is being moved: their row lights up for a moment. */
+const moved = useMovedInputs(() => props.mapping).controls;
 /** A stick that rests a little off centre (worn or loose) reads as centre within its dead zone. */
 const deadPercent = (name: ControlName) => Math.round((props.mapping[name]?.dead ?? 0) * 100);
 const setDead = (name: ControlName, e: Event) => emit('dead', name, Number((e.target as HTMLInputElement).value) / 100);
@@ -72,7 +75,7 @@ function clear(name: ControlName) {
 
 <template>
   <h2 class="grp">{{ t.setupScreen.flying }}</h2>
-  <div v-for="name in CONTROL_NAMES" :key="name" class="row">
+  <div v-for="name in CONTROL_NAMES" :key="name" class="row" :class="{ hot: moved.has(name) }">
     <div class="what">
       <ControlDemo v-if="mapping[name]" class="inline-demo" :name="name" :value="values[name]" />
       <div>

@@ -3,7 +3,9 @@
 .grp, .full { grid-column: 1 / -1; }
 .full { margin: 0; }
 .grp { margin: 12px 0 0; font-size: 16px; color: #6fd0ff; }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #223140; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #223140; transition: background-color 0.3s; }
+/* The control whose input is being used right now (see movedInputs.ts). */
+.row.hot { background: #1d4a38; box-shadow: inset 3px 0 0 #3ecf8e; transition: none; }
 .what { min-width: 0; display: flex; gap: 10px; align-items: center; }
 .value { margin-left: 6px; color: #3ecf8e; font-variant-numeric: tabular-nums; }
 .muted { color: #a9bac9; font-size: 12px; }

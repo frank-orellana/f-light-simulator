@@ -29,9 +29,14 @@ const props = defineProps<{
   category: AircraftCategory;
   /** The player's other calibrated controllers, to copy a setup from. */
   others: { key: string; label: string; profile: ControllerProfile }[];
+  /** Every connected controller and this one's index: with more than one, another can be picked. */
+  devices: { index: number; name: string; ready: boolean }[]; deviceIndex: number;
 }>();
-/** done: the sticks and the switches found (a skipped one is left out). */
-const emit = defineEmits<{ done: [mapping: Mapping, type: ControllerType, mode: StickMode]; exit: [] }>();
+/** done: the sticks and the switches found (a skipped one is left out). pick: set up that
+ *  connected controller instead. */
+const emit = defineEmits<{
+  done: [mapping: Mapping, type: ControllerType, mode: StickMode]; exit: []; pick: [index: number];
+}>();
 
 /** The actions the more step offers, by aircraft kind. */
 const EXTRAS: Record<AircraftCategory, AuxName[]> = {
@@ -442,6 +447,14 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
         <div class="stage">
           <div class="art" :class="{ done: step === 'done' }">
             <div v-if="step === 'found'" class="card">
+              <label v-if="devices.length > 1" class="line">{{ t.controller }}
+                <select
+                  :value="deviceIndex" :aria-label="t.controllerPick" @focus="holdFound" @pointerdown="holdFound"
+                  @change="emit('pick', Number(($event.target as HTMLSelectElement).value))"
+                >
+                  <option v-for="d in devices" :key="d.index" :value="d.index">{{ d.ready ? d.name : t.controllerNotSetUp(d.name) }}</option>
+                </select>
+              </label>
               <label class="line">{{ t.guided.type }}
                 <select v-model="type" @focus="holdFound" @pointerdown="holdFound">
                   <option v-for="k in CONTROLLER_TYPES" :key="k" :value="k">{{ t.controllerTypes[k] }}</option>

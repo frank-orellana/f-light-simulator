@@ -391,6 +391,9 @@ function stopRace() {
   renderer?.setRace(null);
 }
 
+/** The pilot's start slot, by its place in the track's list: the guide starts there. */
+const raceStartSlot = (runner: RaceRunner) => runner.track.slots.indexOf(runner.slotOf(RACER));
+
 /** Puts the aircraft on its slot, with the race's clock where it is. */
 function toGrid(runner: RaceRunner) {
   const slot = runner.slotOf(RACER);
@@ -438,7 +441,7 @@ function startRace(choice: FlightChoice): boolean {
     const airplane = findAircraft(flown.value ?? '')?.category === 'airplane';
     return runner.respawnPose(RACER, groundAt, airplane ? AIRPLANE_RESPAWN_SPEED : undefined);
   };
-  renderer?.setRace(track);
+  renderer?.setRace(track, raceStartSlot(runner));
   raceSolids();
   runner.start(session.sim.time);
   toGrid(runner);
@@ -504,6 +507,14 @@ const reset = () => {
 };
 /** Reload bypassing the cache: Firefox honours the non-standard flag, others ignore it. */
 const reloadPage = () => (location as Location & { reload(force?: boolean): void }).reload(true);
+
+/** Opens the setup of that connected controller (from the welcome or another's setup). */
+async function setUpController(index: number) {
+  calibrating.value = false; // closed first, so the setup opens anew with that one's draft
+  selectPad(index);
+  await nextTick();
+  calibrating.value = true;
+}
 
 function saveCalibration(controller: ControllerProfile) {
   const p = pad.value!; // the dialog is only open while the controller is connected
@@ -1031,7 +1042,7 @@ function startRendering() {
     if (previewFreeCamera.value) renderer.setFreeCamera(true, [0, 0, 0]);
   }
   if (trainingSnapshot.value) renderer.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
-  if (raceRunner) renderer.setRace(raceRunner.track);
+  if (raceRunner) renderer.setRace(raceRunner.track, raceStartSlot(raceRunner));
   renderer.setDrawing(!startMenuUp.value);
 }
 watch(startMenuUp, (up) => renderer?.setDrawing(!up));
@@ -1091,6 +1102,12 @@ function closeWelcome(never: boolean) {
   if (!never) return;
   profile.value.showWelcome = false;
   save();
+}
+/** Set up from the welcome: the controller picked there, else the setup waits for one. */
+function welcomeSetUp(never: boolean, index?: number) {
+  closeWelcome(never);
+  if (index === undefined || index === pad.value?.index) calibrating.value = true;
+  else void setUpController(index);
 }
 
 /** Nothing can be drawn: often a stale cached copy that served HTML as shader code. */
@@ -1172,8 +1189,8 @@ onErrorCaptured((_err, instance) => {
   />
 
   <WelcomeScreen
-    v-if="welcomeUp" :controller="pad ? padName : undefined" :ready="!!mapping" :touch="prefersTouch()"
-    @done="closeWelcome" @calibrate="closeWelcome($event); calibrating = true"
+    v-if="welcomeUp" :controllers="pads" :touch="prefersTouch()"
+    @done="closeWelcome" @calibrate="welcomeSetUp"
     @setup="closeWelcome($event); settingsTab = 'controls'; settingsOpen = true"
   />
   <StartMenu v-if="startMenuUp && !welcomeUp" :initial="profile.flight" :progress="profile.progress"
@@ -1265,7 +1282,7 @@ onErrorCaptured((_err, instance) => {
     v-if="calibrating && pad" :device-id="pad.id" :device-key="pad.key" :index="pad.index" :info="pad.info" :axes="pad.axes"
     :saved="padConfig" :others="otherControllers" :stick-mode="profile.stickMode" @stick-mode="changeStickMode"
     :category="findAircraft(profile.flight.aircraft)?.category ?? 'airplane'"
-    @save="saveCalibration" @close="calibrating = false"
+    :devices="pads" @save="saveCalibration" @close="calibrating = false" @pick="setUpController"
   />
 
   <ControllerConnect v-if="calibrating && !pad" @exit="calibrating = false" />

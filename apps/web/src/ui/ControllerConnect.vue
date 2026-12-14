@@ -18,6 +18,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
       <p>{{ t.guided.connect.text }}</p>
       <div class="big" aria-hidden="true">🎮</div>
       <p class="status" role="status">{{ t.guided.connect.waiting }}</p>
+      <p class="hint">{{ t.guided.connect.notFound }}</p>
     </main>
   </div>
 </template>
@@ -43,5 +44,6 @@ p { margin: 0; color: #c2d0dc; max-width: 560px; }
 }
 @keyframes pulse { 50% { transform: scale(1.08); border-color: #ff8a3d; } }
 .status { color: #a9bac9; font-weight: 600; }
+.hint { color: #7f93a6; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .big { animation: none; } }
 </style>

@@ -28,8 +28,13 @@ const props = defineProps<{
   stickMode: StickMode; // the pilot's mode, shared with Settings > Controls; changed on Save
   /** The flown aircraft's kind: the guided calibration asks for what it uses. */
   category: AircraftCategory;
+  /** Every connected controller (by Gamepad.index): with more than one, another can be picked. */
+  devices: { index: number; name: string; ready: boolean }[];
 }>();
-const emit = defineEmits<{ save: [profile: ControllerProfile]; close: []; stickMode: [mode: StickMode] }>();
+/** pick: set up that connected controller instead (unsaved changes here are dropped). */
+const emit = defineEmits<{
+  save: [profile: ControllerProfile]; close: []; stickMode: [mode: StickMode]; pick: [index: number];
+}>();
 
 // Edits go to a draft; nothing is stored until Save.
 const type = ref<ControllerType>(props.saved?.type ?? props.info.type ?? 'radio');
@@ -183,10 +188,38 @@ async function importFile(e: Event) {
   dirty.value = true;
   tab.value = 'controls';
 }
-function close() {
-  emit('close');
+/** Leaving with unsaved changes asks first, as the guided calibration does: save and leave,
+ *  leave without saving, or keep going. then: where the player was going. */
+const leaving = ref<(() => void) | null>(null);
+function leave(then: () => void) {
+  if (dirty.value) leaving.value = then;
+  else then();
 }
-const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !guided.value) close(); };
+function saveAndLeave() {
+  const then = leaving.value;
+  leaving.value = null;
+  save(); // closes the setup
+  if (then && then !== closeNow) then(); // another controller: its setup opens next
+}
+function discardAndLeave() {
+  const then = leaving.value;
+  leaving.value = null;
+  then?.();
+}
+const closeNow = () => emit('close');
+function close() {
+  leave(closeNow);
+}
+/** Another connected controller, picked here or in the guided calibration. */
+function pick(index: number, e?: Event) {
+  if (e) (e.target as HTMLSelectElement).value = String(props.index); // shows this one till it changes
+  if (index !== props.index) leave(() => emit('pick', index));
+}
+const onKey = (e: KeyboardEvent) => {
+  if (e.key !== 'Escape' || guided.value) return;
+  if (leaving.value) leaving.value = null;
+  else close();
+};
 onMounted(() => addEventListener('keydown', onKey));
 onBeforeUnmount(() => removeEventListener('keydown', onKey));
 </script>
@@ -198,6 +231,12 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
         <button class="back" :aria-label="t.back" @click="close">‹</button>
         <div class="title">
           <h1>{{ t.setupScreen.title }}</h1>
+          <select
+            v-if="devices.length > 1" class="pick" :value="index" :aria-label="t.controllerPick"
+            @change="pick(Number(($event.target as HTMLSelectElement).value), $event)"
+          >
+            <option v-for="d in devices" :key="d.index" :value="d.index">{{ d.ready ? d.name : t.controllerNotSetUp(d.name) }}</option>
+          </select>
           <div class="muted sub">{{ name.trim() || placeholder }} · {{ deviceId }}<template v-if="usbIds"> · {{ usbIds }}</template></div>
         </div>
         <button class="accent" @click="guided = true">
@@ -284,9 +323,17 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
     </div>
     <GuidedCalibration
       v-if="guided" :type="type" :mode="mode" :name="name.trim() || placeholder" :axes="axes"
-      :category="category" :others="others"
-      @done="guidedDone" @exit="guided = false"
+      :category="category" :others="others" :devices="devices" :device-index="index"
+      @done="guidedDone" @exit="guided = false" @pick="pick"
     />
+    <div v-if="leaving" class="veil">
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="setup-leave">
+        <h2 id="setup-leave">{{ t.guided.leaving.title }}</h2>
+        <button class="primary" @click="saveAndLeave">{{ t.guided.leaving.save }}</button>
+        <button @click="discardAndLeave">{{ t.guided.leaving.discard }}</button>
+        <button @click="leaving = null">{{ t.guided.leaving.stay }}</button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -317,6 +364,14 @@ h1 { margin: 0; font-size: 22px; line-height: 1.1; }
 .back { font-size: 20px; }
 .title { flex: 1; min-width: 0; }
 .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick { margin: 4px 0 2px; max-width: 100%; }
+/* Save before leaving? Over the whole setup, as in the guided calibration. */
+.veil { position: fixed; inset: 0; z-index: 30; background: #05090db3; display: flex; padding: 10px; box-sizing: border-box; overflow: auto; }
+.dlg {
+  margin: auto; width: 100%; max-width: 360px; box-sizing: border-box; display: grid; gap: 10px; padding: 16px;
+  background: #111b25; border: 1px solid #2c3d4e; border-radius: 14px;
+}
+.dlg h2 { margin: 0 0 4px; font-size: 18px; }
 .accent { border-color: #6fd0ff !important; font-weight: 600; }
 .primary { background: #ff8a3d !important; border-color: #ff8a3d !important; color: #1a0d02 !important; font-weight: 600; padding: 0 24px !important; }
 .status { flex: 1; }
