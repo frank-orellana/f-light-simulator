@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { apiError, type AllowRequest } from './http.ts';
+import { controllerRoutes, type ControllerAccess } from './routes/controllers.ts';
 import { eventRoutes } from './routes/events.ts';
 import type { Stores } from './stores/index.ts';
 
@@ -11,6 +12,8 @@ export interface AppDeps {
   now: () => number;
   /** Platform rate limit (e.g. per IP); see rateLimit() in http.ts. */
   allowRequest?: AllowRequest;
+  /** Who may change the controller database (local dev, or the admin token). */
+  controllerAccess?: ControllerAccess;
 }
 
 /** What createApp takes: the deps, with the clock optional. */
@@ -33,6 +36,7 @@ export function createApp({ now = Date.now, ...rest }: AppOptions) {
   // skippedEvents: types of events sent by clients newer than this server, not stored.
   app.get('/v1/health', async (c) => c.json({ ok: true, skippedEvents: await deps.stores.events.skipped() }));
   app.route('/v1/events', eventRoutes(deps));
+  app.route('/v1/controllers', controllerRoutes(deps));
 
   app.notFound((c) => apiError(c, 404, 'not_found'));
   app.onError((err, c) => {

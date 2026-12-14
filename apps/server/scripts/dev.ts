@@ -21,6 +21,6 @@ if (await answering()) {
   console.log(`API: using the f-light server already on :${port} (another copy's pnpm dev); its database gets this copy's data.`);
   console.log(`     For a server of this copy's own, set API_PORT to another port, e.g. API_PORT=8788.`);
 } else {
-  const run = spawn(`wrangler d1 migrations apply f-light --local && wrangler dev --port ${port}`, { shell: true, stdio: 'inherit' });
+  const run = spawn(`wrangler d1 migrations apply f-light --local && wrangler dev --port ${port} --var DEV_WRITES:1`, { shell: true, stdio: 'inherit' });
   run.on('exit', (code) => process.exit(code ?? 1));
 }

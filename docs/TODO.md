@@ -85,16 +85,17 @@ confirms names and actions, uploads images and is the only one who marks a fact 
 - [x] Tests for all of the above under `pnpm test`.
 
 ### Part 2: server database (apps/server, D1)
-- [ ] Migration: tables for models, inputs, connections, layouts, channels, known issues and
-      images. Plain SQL. Ids stable across databases for a later sync to production.
-- [ ] Store interface, memory store and D1 store.
-- [ ] Routes: read all (dev), read shipped defaults (public), create and edit models, inputs,
+- [x] Migration: one table of records (models, inputs, connections, layouts with their channels,
+      known issues; JSON checked by core) and one of images. Plain SQL. Ids stable across
+      databases for a later sync to production.
+- [x] Store interface, memory store and D1 store.
+- [x] Routes: read all (dev), read shipped defaults (public), create and edit models, inputs,
       connections, layouts, channels and issues; upload and read an image.
-- [ ] Writes only in local dev (or with an admin token later); nothing the agent seeds can
+- [x] Writes only in local dev (or with an admin token later); nothing the agent seeds can
       overwrite an owner's edit, "tested" or "shipped".
-- [ ] Telemetry view: controller keys seen (`controller_seen`) with no entry yet, with install
+- [x] Telemetry view: controller keys seen (`controller_seen`) with no entry yet, with install
       counts and the layouts gathered from `controller_saved`.
-- [ ] Tests (memory stores and D1 SQL on SQLite).
+- [x] Tests (memory stores and D1 SQL on SQLite).
 
 ### Part 3: looked-up data (seed)
 - [P] RadioMaster Pocket: inputs, USB (EdgeTX joystick) and Bluetooth (ELRS backpack BLE

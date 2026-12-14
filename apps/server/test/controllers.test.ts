@@ -1,0 +1,132 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createApp } from '../src/app.ts';
+import { d1Stores } from '../src/d1/index.ts';
+import { memoryStores } from '../src/stores/index.ts';
+import { IMAGE_BYTES } from '../src/routes/controllers.ts';
+import { SEED_DB } from '@f-light/core/controllers/seed';
+import { sqliteD1 } from './sqliteD1.ts';
+
+const ORIGIN = 'https://fly.example';
+const installId = '3f2c1a9e-8b7d-4c6e-9f10-112233445566';
+const other = '9f2c1a9e-8b7d-4c6e-9f10-112233445566';
+const json = (body: unknown) => ({ body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
+
+for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Stores(sqliteD1())]] as const) {
+  const setup = (access = { devWrites: true }) => {
+    const stores = make();
+    let now = 1_000;
+    const app = createApp({ stores, allowedOrigins: [ORIGIN], now: () => now, controllerAccess: access });
+    return { app, stores, tick: () => (now += 1000) };
+  };
+
+  test(`${name}: only dev or the admin token can read everything and write`, async () => {
+    const closed = setup({ devWrites: false, adminToken: 's3cret' } as never).app;
+    assert.equal((await closed.request('/v1/controllers')).status, 403);
+    assert.equal((await closed.request('/v1/controllers/seed', { method: 'POST' })).status, 403);
+    assert.equal((await closed.request('/v1/controllers/seed', { method: 'POST', headers: { authorization: 'Bearer nope' } })).status, 403);
+    assert.equal((await closed.request('/v1/controllers/seed', { method: 'POST', headers: { authorization: 'Bearer s3cret' } })).status, 200);
+    assert.equal((await closed.request('/v1/controllers/shipped')).status, 200, 'what shipped is public');
+    const none = setup({ devWrites: false } as never).app;
+    assert.equal((await none.request('/v1/controllers', { headers: { authorization: 'Bearer ' } })).status, 403);
+  });
+
+  test(`${name}: the seed loads, and loading it again keeps the owner's edits`, async () => {
+    const { app, tick } = setup();
+    const first = await (await app.request('/v1/controllers/seed', { method: 'POST' })).json();
+    assert.equal(first.kept, 0);
+    const db = await (await app.request('/v1/controllers')).json();
+    assert.equal(db.models.length, SEED_DB.models.length);
+    assert.equal(db.inputs.length, SEED_DB.inputs.length);
+
+    tick();
+    const pocket = db.models.find((m: { id: string }) => m.id === 'radiomaster-pocket');
+    const put = await app.request('/v1/controllers/records/model', { method: 'PUT', ...json({ ...pocket, name: 'My Pocket', editedBy: 'seed', updatedAt: 1 }) });
+    assert.equal(put.status, 200);
+    const saved = await put.json();
+    assert.equal(saved.editedBy, 'owner', 'the server, not the client, says who edited');
+    assert.equal(saved.updatedAt, 2000);
+
+    const again = await (await app.request('/v1/controllers/seed', { method: 'POST' })).json();
+    assert.equal(again.kept, 1);
+    const after = await (await app.request('/v1/controllers')).json();
+    assert.equal(after.models.find((m: { id: string }) => m.id === 'radiomaster-pocket').name, 'My Pocket');
+  });
+
+  test(`${name}: records are checked whole, and removing a model removes what hangs on it`, async () => {
+    const { app } = setup();
+    await app.request('/v1/controllers/seed', { method: 'POST' });
+    const orphan = { id: 'ghost/x', modelId: 'ghost', label: 'X', kind: 'button', actions: [], status: 'guessed', sources: [] };
+    const bad = await app.request('/v1/controllers/records/input', { method: 'PUT', ...json(orphan) });
+    assert.equal(bad.status, 400);
+    assert.match((await bad.json()).detail, /input\.modelId/);
+    assert.equal((await app.request('/v1/controllers/records/nope', { method: 'PUT', ...json({}) })).status, 404);
+    assert.equal((await app.request('/v1/controllers/records/input', { method: 'PUT', body: '{nope' })).status, 400);
+
+    // The owner tests an input and ships a layout: owner statuses are fine from the owner.
+    const input = SEED_DB.inputs.find((i) => i.id === 'nintendo-switch-pro/a')!;
+    const tested = { ...input, status: 'tested', tested: { by: 'owner', browser: 'edge 143', os: 'windows', platform: 'web', at: '2026-12-14' } };
+    assert.equal((await app.request('/v1/controllers/records/input', { method: 'PUT', ...json(tested) })).status, 200);
+    const layout = SEED_DB.layouts.find((l) => l.id === 'nintendo-switch-pro/bluetooth/chromium')!;
+    assert.equal((await app.request('/v1/controllers/records/layout', { method: 'PUT', ...json({ ...layout, status: 'shipped' }) })).status, 200);
+    const shipped = await (await app.request('/v1/controllers/shipped')).json();
+    assert.deepEqual(shipped.models.map((m: { id: string }) => m.id), ['nintendo-switch-pro']);
+    assert.equal(shipped.layouts.length, 1);
+
+    const del = await app.request(`/v1/controllers/records/model?id=${encodeURIComponent('radiomaster-pocket')}`, { method: 'DELETE' });
+    assert.equal(del.status, 200);
+    const db = await (await app.request('/v1/controllers')).json();
+    assert.equal(db.inputs.some((i: { modelId: string }) => i.modelId === 'radiomaster-pocket'), false);
+    assert.equal(db.layouts.some((l: { connectionId: string }) => l.connectionId.startsWith('radiomaster-pocket/')), false);
+    assert.equal((await app.request('/v1/controllers/records/model?id=radiomaster-pocket', { method: 'DELETE' })).status, 404);
+  });
+
+  test(`${name}: a model's image, uploaded by the owner, read by anyone`, async () => {
+    const { app } = setup();
+    await app.request('/v1/controllers/seed', { method: 'POST' });
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 250]);
+    const up = await app.request('/v1/controllers/images/radiomaster-pocket', { method: 'PUT', body: png, headers: { 'content-type': 'image/png' } });
+    assert.equal(up.status, 200);
+    assert.equal((await up.json()).image.mime, 'image/png');
+    const got = await app.request('/v1/controllers/images/radiomaster-pocket');
+    assert.equal(got.headers.get('content-type'), 'image/png');
+    assert.deepEqual(new Uint8Array(await got.arrayBuffer()), png);
+    assert.equal((await app.request('/v1/controllers/images/radiomaster-pocket', { method: 'PUT', body: png, headers: { 'content-type': 'text/html' } })).status, 415);
+    assert.equal((await app.request('/v1/controllers/images/ghost', { method: 'PUT', body: png, headers: { 'content-type': 'image/png' } })).status, 404);
+    const big = new Uint8Array(IMAGE_BYTES + 1);
+    assert.equal((await app.request('/v1/controllers/images/radiomaster-pocket', { method: 'PUT', body: big, headers: { 'content-type': 'image/png' } })).status, 413);
+
+    // Editing the model keeps its image; the image routes alone change it.
+    const db = await (await app.request('/v1/controllers')).json();
+    const m = db.models.find((x: { id: string }) => x.id === 'radiomaster-pocket');
+    const edited = await (await app.request('/v1/controllers/records/model', { method: 'PUT', ...json({ ...m, image: undefined, notes: 'x' }) })).json();
+    assert.equal(edited.image.mime, 'image/png');
+    assert.equal((await app.request('/v1/controllers/images/radiomaster-pocket', { method: 'DELETE' })).status, 200);
+    assert.equal((await app.request('/v1/controllers/images/radiomaster-pocket')).status, 404);
+  });
+
+  test(`${name}: controllers players connected, by key, with the setups saved and the model they match`, async () => {
+    const { app } = setup();
+    await app.request('/v1/controllers/seed', { method: 'POST' });
+    const post = (id: string, events: unknown[]) => app.request('/v1/events', {
+      method: 'POST', body: JSON.stringify({ v: 1, installId: id, appVersion: '0.2.0', events }), headers: { origin: ORIGIN },
+    });
+    const pocket = { type: 'controller_seen', at: 1, key: '1209:4f54', id: 'Radiomaster Pocket Joystick (Vendor: 1209 Product: 4f54)', vendorId: '1209', productId: '4f54', detectedType: 'radio' };
+    const odd = { type: 'controller_seen', at: 1, key: 'abcd:0001', id: 'Odd Pad', vendorId: 'abcd', productId: '0001', detectedType: null };
+    const saved = { type: 'controller_saved', at: 2, key: 'abcd:0001', controllerType: 'gamepad', browser: 'Chrome 143 Windows', standard: false, axes: 6, buttons: 12,
+      layout: { roll: { channel: 0, sign: 1 } } };
+    assert.equal((await post(installId, [pocket, odd, saved])).status, 204);
+    assert.equal((await post(other, [odd, saved])).status, 204);
+    const seen = await (await app.request('/v1/controllers/seen')).json();
+    assert.deepEqual(seen.map((s: { key: string; installs: number; modelId: string | null }) => [s.key, s.installs, s.modelId]),
+      [['abcd:0001', 2, null], ['1209:4f54', 1, 'radiomaster-pocket']]);
+    const oddRow = seen[0];
+    assert.deepEqual(oddRow.ids, ['Odd Pad']);
+    assert.equal(oddRow.saved.length, 1);
+    assert.equal(oddRow.saved[0].installs, 2);
+    assert.equal(oddRow.saved[0].standard, false);
+    assert.equal(oddRow.saved[0].axes, 6);
+    assert.deepEqual(oddRow.saved[0].layout, { roll: { channel: 0, sign: 1 } });
+    assert.equal('installId' in oddRow, false, 'only counts, never which installs');
+  });
+}

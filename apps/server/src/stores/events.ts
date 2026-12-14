@@ -12,6 +12,36 @@ export interface SkippedType {
 /** At most this many skipped types are kept, so clients cannot fill the table. */
 export const MAX_SKIPPED_TYPES = 100;
 
+/** A setup players saved for a controller (controller_saved), with how many installs did. */
+export interface SavedSetup {
+  id?: string; browser?: string; standard?: boolean; axes?: number; buttons?: number;
+  controllerType: string; layout?: unknown; installs: number;
+}
+
+/** A controller players connected (controller_seen and controller_saved), by model key. */
+export interface SeenController {
+  key: string;
+  installs: number;
+  lastAt: number;
+  ids: string[];
+  detectedType: string | null;
+  saved: SavedSetup[];
+}
+
+/** At most this many controller keys, and setups per key, are listed. */
+export const MAX_SEEN = { keys: 200, setups: 20 };
+
+/** Groups saved setups under the keys they belong to, most installs first. */
+export function joinSeen(seen: Omit<SeenController, 'saved'>[], saved: (SavedSetup & { key: string })[]): SeenController[] {
+  const out = new Map(seen.map((s) => [s.key, { ...s, saved: [] as SavedSetup[] }]));
+  for (const { key, ...setup } of saved) {
+    let row = out.get(key);
+    if (!row) out.set(key, row = { key, installs: setup.installs, lastAt: 0, ids: setup.id ? [setup.id] : [], detectedType: null, saved: [] });
+    if (row.saved.length < MAX_SEEN.setups) row.saved.push(setup);
+  }
+  return [...out.values()].sort((a, b) => b.installs - a.installs).slice(0, MAX_SEEN.keys);
+}
+
 /** Telemetry events and error reports. */
 export interface EventStore {
   /** Stores a validated batch; error reports and other events may go to separate tables. */
@@ -24,6 +54,9 @@ export interface EventStore {
   countSkipped(skipped: Record<string, number>, appVersion: string, receivedAt: number): Promise<void>;
   /** The skipped types, most often first. */
   skipped(): Promise<SkippedType[]>;
+  /** Controllers players connected, by model key, with the setups they saved (anonymous:
+   *  only counts of installs, never which ones). */
+  controllers(): Promise<SeenController[]>;
 }
 
 /** In-memory store for tests and quick experiments. */
@@ -40,6 +73,29 @@ export function memoryEventStore() {
       }
     },
     async skipped() { return [...skipped.values()].sort((a, b) => b.count - a.count); },
+    async controllers() {
+      const seen = new Map<string, { installs: Set<string>; lastAt: number; ids: Set<string>; detectedType: string | null }>();
+      const saved = new Map<string, SavedSetup & { key: string; set: Set<string> }>();
+      for (const r of rows) for (const e of r.batch.events) {
+        if (e.type === 'controller_seen') {
+          const s = seen.get(e.key) ?? { installs: new Set(), lastAt: 0, ids: new Set(), detectedType: null };
+          s.installs.add(r.installId); s.ids.add(e.id); s.lastAt = Math.max(s.lastAt, r.receivedAt);
+          s.detectedType = e.detectedType ?? s.detectedType;
+          seen.set(e.key, s);
+        } else if (e.type === 'controller_saved') {
+          const setup = { id: e.id, browser: e.browser, standard: e.standard, axes: e.axes, buttons: e.buttons, controllerType: e.controllerType, layout: e.layout };
+          const k = JSON.stringify([e.key, setup]);
+          const s = saved.get(k) ?? { key: e.key, ...setup, installs: 0, set: new Set<string>() };
+          s.set.add(r.installId); s.installs = s.set.size;
+          saved.set(k, s);
+        }
+      }
+      return joinSeen(
+        [...seen].map(([key, s]) => ({ key, installs: s.installs.size, lastAt: s.lastAt, ids: [...s.ids], detectedType: s.detectedType })),
+        [...saved.values()].sort((a, b) => b.installs - a.installs).map(({ set, ...s }) =>
+          Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined)) as unknown as SavedSetup & { key: string }),
+      );
+    },
     async insert(batch, receivedAt) { rows.push({ receivedAt, installId: batch.installId, batch }); },
     async countSince(installId, since) {
       return rows.filter((r) => r.installId === installId && r.receivedAt >= since)

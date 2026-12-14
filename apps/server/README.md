@@ -1,8 +1,9 @@
 # f-light server
 
-Cloudflare Worker + D1. For now it only receives anonymous usage telemetry and client
-error reports (`POST /v1/events`, `GET /v1/health`). Error reports (`type: 'error'`) go to
-the `errors` table, everything else to `events`.
+Cloudflare Worker + D1. It receives anonymous usage telemetry and client error reports
+(`POST /v1/events`, `GET /v1/health`), and keeps the controller database
+(`/v1/controllers`, below). Error reports (`type: 'error'`) go to the `errors` table,
+everything else to `events`.
 
 Events of a type the server does not know yet (from a newer client) are skipped, not the
 whole batch: the rest are stored, and the skipped ones counted per type in `skipped_events`.
@@ -31,6 +32,26 @@ whole batch: the rest are stored, and the skipped ones counted per type in `skip
 
 The wire format and its validation live in `packages/core/src/telemetry.ts`, shared with
 the web app.
+
+## Controller database
+Known controllers, their inputs, layouts per browser and known issues
+([docs/CONTROLLER_DB.md](../../docs/CONTROLLER_DB.md)). One row per record in
+`controller_records`, checked by `packages/core/src/controllers/` before it is written.
+
+| Route | Who | What |
+| --- | --- | --- |
+| `GET /v1/controllers/shipped` | anyone | what the owner shipped (what `pnpm controllers:export` writes into core) |
+| `GET /v1/controllers/images/:model` | anyone | a model's reference image |
+| `GET /v1/controllers` | dev or admin | the whole database |
+| `GET /v1/controllers/seen` | dev or admin | controllers players connected (from telemetry), by key, with install counts, saved setups and the model each matches |
+| `POST /v1/controllers/seed` | dev or admin | adds the looked-up seed; never replaces what the owner edited, tested or shipped |
+| `PUT /v1/controllers/records/:kind` | dev or admin | adds or replaces a model, input, connection, layout or issue (the id is in the body) |
+| `DELETE /v1/controllers/records/:kind?id=` | dev or admin | removes it and what hangs on it |
+| `PUT`, `DELETE /v1/controllers/images/:model` | dev or admin | the image: webp, jpeg or png, at most 512 KB |
+
+"Dev" is `pnpm dev`, which starts wrangler with `DEV_WRITES=1`. On a deployed server only
+a request with `Authorization: Bearer <ADMIN_TOKEN>` may write; set the token with
+`wrangler secret put ADMIN_TOKEN` (none is set, so nobody can).
 
 ## Develop
     pnpm dev            # from the repo root: web on :5173 and the Worker on :8787

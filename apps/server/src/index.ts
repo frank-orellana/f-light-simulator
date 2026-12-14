@@ -6,6 +6,10 @@ interface Env {
   DB: D1Like;
   ALLOWED_ORIGINS: string; // comma-separated
   RATE_LIMITER: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  /** "1" on a local dev server (scripts/dev.ts): anyone may edit the controller database. */
+  DEV_WRITES?: string;
+  /** A secret (wrangler secret put ADMIN_TOKEN): who may edit it on a deployed server. */
+  ADMIN_TOKEN?: string;
 }
 
 /** Raw events are kept this long; aggregate before then if needed. */
@@ -20,6 +24,7 @@ function appFor(env: Env) {
       app: createApp({
         stores: d1Stores(env.DB),
         allowedOrigins,
+        controllerAccess: { devWrites: env.DEV_WRITES === '1', adminToken: env.ADMIN_TOKEN || undefined },
         // Per-IP limit (see "ratelimits" in wrangler.jsonc). The IP is only the limiter's
         // in-memory key: it is never stored or logged.
         allowRequest: async (req) => (await env.RATE_LIMITER.limit({

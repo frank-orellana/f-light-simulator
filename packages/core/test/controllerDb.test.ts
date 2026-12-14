@@ -202,3 +202,58 @@ test('a database with no layouts matches nothing', () => {
   assert.equal(bestLayout(db, pocketUsb, systemFromUserAgent(EDGE_WIN)), null);
   assert.ok(validateLayout({ id: 'x/y/z', connectionId: 'x/y', match: { key: 'k' }, channels: [], status: 'guessed', sources: [], editedBy: 'owner', updatedAt: 1 }).ok);
 });
+
+test('editing: put checks references, remove takes what hangs on it', async () => {
+  const { putRecord, removeRecord } = await import('../src/controllers/edit.ts');
+  const input = { ...clone(SEED_DB.inputs[0]), id: 'nowhere/x', modelId: 'nowhere' };
+  assert.equal(putRecord(SEED_DB, { kind: 'input', value: input }).ok, false, 'no such model');
+  const renamed = { ...clone(SEED_DB.models[0]), name: 'Pocket (mine)', editedBy: 'owner' as const };
+  const r = putRecord(SEED_DB, { kind: 'model', value: renamed });
+  assert.ok(r.ok && r.value.models.find((m) => m.id === renamed.id)!.name === 'Pocket (mine)');
+  assert.equal(r.ok && r.value.models.length, SEED_DB.models.length);
+
+  const gone = removeRecord(SEED_DB, 'model', 'radiomaster-pocket');
+  assert.equal(gone.db.inputs.some((i) => i.modelId === 'radiomaster-pocket'), false);
+  assert.equal(gone.db.layouts.some((l) => l.connectionId.startsWith('radiomaster-pocket/')), false);
+  assert.ok(gone.updated.some((e) => e.kind === 'issue'), 'issues lose the model');
+  assert.ok(validateDb(gone.db).ok);
+  const noInput = removeRecord(SEED_DB, 'input', 'nintendo-switch-pro/b');
+  assert.ok(validateDb(noInput.db).ok, 'channels on the removed input go with it');
+  assert.equal(noInput.updated.length, 2, 'its Bluetooth and USB layouts');
+});
+
+test('seed import never overwrites the owner', async () => {
+  const { seedImport } = await import('../src/controllers/edit.ts');
+  const first = seedImport(emptyDb(), SEED_DB);
+  assert.equal(first.kept, 0);
+  assert.equal(first.db.models.length, SEED_DB.models.length);
+  const mine = clone(first.db);
+  mine.models[0] = { ...mine.models[0], name: 'Mine', editedBy: 'owner' };
+  mine.inputs[0] = { ...mine.inputs[0], status: 'tested', editedBy: 'owner', tested: { by: 'owner', browser: 'edge 143', os: 'windows', platform: 'web', at: '2026-12-14' } };
+  const again = seedImport(mine, SEED_DB);
+  assert.equal(again.kept, 2);
+  assert.equal(again.db.models[0].name, 'Mine');
+  assert.equal(again.db.inputs[0].status, 'tested');
+});
+
+test('only shipped layouts, their models and shipped issues go into the game', async () => {
+  const { shippedDb } = await import('../src/controllers/edit.ts');
+  assert.deepEqual(shippedDb(SEED_DB), emptyDb());
+  const db = clone(SEED_DB);
+  const l = db.layouts.find((x) => x.id === 'nintendo-switch-pro/bluetooth/chromium')!;
+  l.status = 'shipped';
+  db.issues.find((i) => i.id === 'firefox-switch-pro-bluetooth')!.status = 'shipped';
+  db.issues.find((i) => i.id === 'pocket-ble-eight-channels')!.status = 'shipped';
+  db.models[0].image = { mime: 'image/webp', updatedAt: 1 };
+  const out = shippedDb(db);
+  assert.deepEqual(out.models.map((m) => m.id), ['nintendo-switch-pro']);
+  assert.deepEqual(out.issues.map((i) => i.id), ['firefox-switch-pro-bluetooth'], 'the Pocket did not ship');
+  assert.ok(out.inputs.every((i) => i.modelId === 'nintendo-switch-pro'));
+  assert.ok(validateDb(out).ok);
+});
+
+test('new ids are the name and a random part', async () => {
+  const { newId } = await import('../src/controllers/edit.ts');
+  assert.match(newId('My Radio!'), /^my-radio-[a-z0-9]{6}$/);
+  assert.notEqual(newId('x'), newId('x'));
+});

@@ -59,6 +59,13 @@ ids are the same everywhere and a later sync to production needs no migration of
 - Reading what shipped: public, for a later live update of the game's defaults.
 - The seed import adds what is missing and updates only records the seed wrote that are
   still guessed or looked up. It never touches what the owner edited, tested or shipped.
+- The server, not the client, stamps `editedBy: owner` and `updatedAt` on every edit.
+- One SQL table holds every record as JSON (`controller_records`), checked whole by core
+  (`putRecord`, `removeRecord` in `controllers/edit.ts`) before it is written; images have
+  their own table. The routes are listed in apps/server/README.md.
+- The telemetry view (`GET /v1/controllers/seen`) lists the controller keys players
+  connected, with how many installs, the names browsers gave them, the setups saved and the
+  model each key already matches. Only counts: never which install.
 
 ## Seed
 
@@ -109,3 +116,7 @@ sites is fetched or committed.
 - Defaults follow CONTROLLERS.md; looked-up vendor and MSFS defaults are sources.
 - `editedBy` decides what a seed import may overwrite.
 - A `doc` source kind for facts from this project's own docs.
+- One records table with JSON bodies rather than a table per record kind: the shape is
+  checked by shared code in core, and new fields need no migration.
+- Images as base64 in D1 (at most 512 KB, resized in the browser) rather than R2: no new
+  binding, and a handful of controllers.

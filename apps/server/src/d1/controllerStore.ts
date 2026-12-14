@@ -1,0 +1,34 @@
+import { dbFromRows, type ControllerImage, type ControllerStore } from '../stores/controllers.ts';
+import type { D1Like } from './types.ts';
+
+const PUT = `INSERT INTO controller_records (kind, id, body, updated_at) VALUES (?, ?, ?, ?)
+  ON CONFLICT (kind, id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`;
+
+export function d1ControllerStore(db: D1Like): ControllerStore {
+  return {
+    async all() {
+      const { results } = await db.prepare('SELECT kind, body FROM controller_records').all<{ kind: string; body: string }>();
+      return dbFromRows(results);
+    },
+    async put(entries) {
+      if (!entries.length) return;
+      await db.batch(entries.map((e) => db.prepare(PUT).bind(e.kind, e.value.id, JSON.stringify(e.value), e.value.updatedAt)));
+    },
+    async remove(entries) {
+      if (!entries.length) return;
+      await db.batch(entries.map((e) => db.prepare('DELETE FROM controller_records WHERE kind = ? AND id = ?').bind(e.kind, e.id)));
+    },
+    async image(modelId) {
+      return db.prepare('SELECT mime, data, updated_at AS updatedAt FROM controller_images WHERE model_id = ?')
+        .bind(modelId).first<ControllerImage>();
+    },
+    async putImage(modelId, { mime, data, updatedAt }) {
+      await db.prepare(`INSERT INTO controller_images (model_id, mime, data, updated_at) VALUES (?, ?, ?, ?)
+        ON CONFLICT (model_id) DO UPDATE SET mime = excluded.mime, data = excluded.data, updated_at = excluded.updated_at`)
+        .bind(modelId, mime, data, updatedAt).run();
+    },
+    async removeImage(modelId) {
+      await db.prepare('DELETE FROM controller_images WHERE model_id = ?').bind(modelId).run();
+    },
+  };
+}

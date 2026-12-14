@@ -1,0 +1,121 @@
+// Changing the controller database one record at a time, the same way on the server and in
+// the dev screen: put, remove (with what depends on it), import the seed, pick what shipped.
+import {
+  slug, validateDb, type ControllerDb, type ControllerModel, type Connection, type KnownInput, type KnownIssue,
+  type KnownLayout, type ValidateOptions,
+} from './db.ts';
+
+export const RECORD_KINDS = ['model', 'input', 'connection', 'layout', 'issue'] as const;
+export type RecordKind = typeof RECORD_KINDS[number];
+
+/** The list in ControllerDb each kind lives in. */
+export const LIST_OF = { model: 'models', input: 'inputs', connection: 'connections', layout: 'layouts', issue: 'issues' } as const;
+
+export type RecordOf<K extends RecordKind> = K extends 'model' ? ControllerModel : K extends 'input' ? KnownInput
+  : K extends 'connection' ? Connection : K extends 'layout' ? KnownLayout : KnownIssue;
+export type AnyRecord = ControllerModel | KnownInput | Connection | KnownLayout | KnownIssue;
+
+/** One record and its kind, as the server stores it. */
+export interface Entry { kind: RecordKind; value: AnyRecord }
+
+const listOf = (db: ControllerDb, kind: RecordKind) => db[LIST_OF[kind]] as AnyRecord[];
+
+/** The model a record belongs to (null for an issue), for the server's index. */
+export function modelIdOf(db: ControllerDb, e: Entry): string | null {
+  if (e.kind === 'model') return e.value.id;
+  if (e.kind === 'input' || e.kind === 'connection') return (e.value as KnownInput).modelId;
+  if (e.kind === 'layout') return db.connections.find((c) => c.id === (e.value as KnownLayout).connectionId)?.modelId ?? null;
+  return null;
+}
+
+/** The database with one record added or replaced, checked whole (references included). */
+export function putRecord(db: ControllerDb, e: Entry, opts: ValidateOptions = {}) {
+  const next: ControllerDb = { ...db, [LIST_OF[e.kind]]: [...listOf(db, e.kind).filter((r) => r.id !== e.value.id), e.value] };
+  return validateDb(next, opts);
+}
+
+/** Removes a record and what hangs on it: a model's inputs, connections and layouts; a
+ *  connection's layouts; an input's channels. Issues lose the model from their list. */
+export function removeRecord(db: ControllerDb, kind: RecordKind, id: string): { db: ControllerDb; removed: Entry[]; updated: Entry[] } {
+  const removed: Entry[] = [];
+  const updated: Entry[] = [];
+  let next = { ...db };
+  const drop = <K extends RecordKind>(k: K, keep: (r: RecordOf<K>) => boolean) => {
+    const list = listOf(next, k) as RecordOf<K>[];
+    for (const r of list) if (!keep(r)) removed.push({ kind: k, value: r });
+    next = { ...next, [LIST_OF[k]]: list.filter(keep) };
+  };
+  if (kind === 'model') {
+    const conns = new Set(next.connections.filter((c) => c.modelId === id).map((c) => c.id));
+    drop('layout', (l) => !conns.has(l.connectionId));
+    drop('connection', (c) => c.modelId !== id);
+    drop('input', (i) => i.modelId !== id);
+    next.issues = next.issues.map((i) => {
+      if (!i.modelIds.includes(id)) return i;
+      const changed = { ...i, modelIds: i.modelIds.filter((m) => m !== id) };
+      updated.push({ kind: 'issue', value: changed });
+      return changed;
+    });
+  } else if (kind === 'connection') {
+    drop('layout', (l) => l.connectionId !== id);
+  } else if (kind === 'input') {
+    next.layouts = next.layouts.map((l) => {
+      if (!l.channels.some((c) => c.input === id)) return l;
+      const changed = { ...l, channels: l.channels.filter((c) => c.input !== id) };
+      updated.push({ kind: 'layout', value: changed });
+      return changed;
+    });
+  }
+  drop(kind, (r) => r.id !== id);
+  return { db: next, removed, updated };
+}
+
+/** Whether the seed may replace a stored record: only one the seed wrote, still guessed or
+ *  looked up. Anything the owner edited, tested or shipped stays as it is. */
+export const seedMayReplace = (r: AnyRecord) => r.editedBy === 'seed' && (r.status === 'guessed' || r.status === 'looked_up');
+
+/** What a seed import writes: records that are new, or that the seed wrote and nobody since. */
+export function seedImport(current: ControllerDb, seed: ControllerDb): { db: ControllerDb; written: Entry[]; kept: number } {
+  const written: Entry[] = [];
+  let kept = 0;
+  const next = { ...current } as ControllerDb;
+  for (const kind of RECORD_KINDS) {
+    const list = [...listOf(next, kind)];
+    for (const r of listOf(seed, kind)) {
+      const i = list.findIndex((x) => x.id === r.id);
+      if (i >= 0 && !seedMayReplace(list[i])) { kept++; continue; }
+      const value = { ...r, editedBy: 'seed' as const };
+      if (i >= 0) list[i] = value; else list.push(value);
+      written.push({ kind, value });
+    }
+    (next as unknown as Record<string, AnyRecord[]>)[LIST_OF[kind]] = list;
+  }
+  return { db: next, written, kept };
+}
+
+/**
+ * What the game gets: shipped layouts with their connections, models and inputs, and shipped
+ * issues. Facts inside that were never confirmed keep their own status, so the game can still
+ * tell a guessed channel from a tested one.
+ */
+export function shippedDb(db: ControllerDb): ControllerDb {
+  const layouts = db.layouts.filter((l) => l.status === 'shipped');
+  const connIds = new Set(layouts.map((l) => l.connectionId));
+  const connections = db.connections.filter((c) => connIds.has(c.id));
+  const modelIds = new Set(connections.map((c) => c.modelId));
+  const models = db.models.filter((m) => modelIds.has(m.id)).map(({ image, ...m }) => m);
+  // An issue for every controller stays; one for models that did not ship goes.
+  const issues = db.issues.filter((i) => i.status === 'shipped').flatMap((i) => {
+    if (!i.modelIds.length) return [i];
+    const ids = i.modelIds.filter((m) => modelIds.has(m));
+    return ids.length ? [{ ...i, modelIds: ids }] : [];
+  });
+  return { models, inputs: db.inputs.filter((i) => modelIds.has(i.modelId)), connections, layouts, issues };
+}
+
+/** A new record's id: the name as a slug and a short random part, so two people adding the
+ *  same controller never collide when their databases are merged. */
+export function newId(base: string, random: () => number = Math.random): string {
+  const tail = Array.from({ length: 6 }, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(random() * 36)]).join('');
+  return `${slug(base)}-${tail}`;
+}
