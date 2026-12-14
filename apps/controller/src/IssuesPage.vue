@@ -127,7 +127,7 @@ const ship = (i: KnownIssue, on: boolean) => emit('save', 'issue', {
         <label class="field">{{ tr.platform }} <select v-model="form.platform"><option value="" /><option v-for="p in PLATFORMS" :key="p" :value="p">{{ p }}</option></select></label>
         <label class="field">{{ tr.connection }} <select v-model="form.connection"><option value="" /><option v-for="c in CONNECTION_KINDS" :key="c" :value="c">{{ tr.connectionKinds[c] }}</option></select></label>
         <label class="field">{{ tr.state }} <select v-model="form.state"><option value="open">{{ tr.issueStates.open }}</option><option value="fixed">{{ tr.issueStates.fixed }}</option></select></label>
-        <label class="field" :title="tr.tips.status">{{ tr.statusLabel }} <select v-model="form.status"><option v-for="s in FACT_STATUSES" :key="s" :value="s" :disabled="!HAND.includes(s)">{{ tr.status[s] }}</option></select></label>
+        <label class="field" :title="tr.tips.status">{{ tr.statusLabel }} <select v-model="form.status"><option v-for="s in FACT_STATUSES" :key="s" :value="s" :disabled="!HAND.includes(s)">{{ tr.status[s] }}</option></select><span class="small muted">{{ ux.statusHand }}</span></label>
         <label class="field full">{{ tr.link }} <input v-model="form.url" maxlength="500" placeholder="https://"></label>
       </div>
       <template #footer>

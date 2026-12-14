@@ -3,6 +3,12 @@
 Finished items, moved here from [TODO.md](../TODO.md) and kept in its section order.
 
 ## Flight simulator
+- [x] Aircraft menu redesign: the start menu's aircraft choice includes the aircraft setup
+      screen (`ui/AircraftSetup.vue`).
+- [x] In-game menu and Settings (2026-12-14): quick buttons and toasts, redesigned Settings,
+      and the Menu button / Esc opening the selection screens over a paused run. Back to the
+      current flight, lesson or race and Resume / New choices follow `resumeKind`; Reset
+      restarts a lesson or race. B goes back from the selection screens.
 - [x] Back button (2026-12-14): it goes back a screen, as Esc does (closes a dialog or a setup,
       opens the menu in flight, back to the flight from the menu), or does nothing; it never
       leaves the game. The page keeps one extra history entry (`platform/backButton.ts`).
@@ -76,6 +82,8 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] First tree model, an oak, end to end (TREES.md Step 3).
 
 ## Aircraft and modes
+- [x] Floating race poles count a pass above and below them, like a bar past its ends. The
+      shared pole/bar/inclined-pole component remains a Race mode follow-up in TODO.md.
 - [x] Racer 5 (five-inch, 4S): a second QuadSpec on the same model; open props, built by
       tools/models/racer.py.
 - [x] Training pursuit: moving 3D orb along a Catmull-Rom spline with adaptive pacing, halo
@@ -148,6 +156,26 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       Size), growing from its corner or edge; the radio screen's video follows its size.
 - [x] Race guide from the pilot's own start slot (2026-12-13), on tracks with several slots.
 - [x] "Don't show this again" on the welcome screen is saved (`showWelcome` in the profile).
+
+## Controller database
+- [x] Shared controller data model in `packages/core`: source and status on facts, validation,
+      stable ids, browser/platform detection, layout matching, action mapping, SVG drawings and
+      tests.
+- [x] Server database in `apps/server`: D1 and memory stores, checked record and image routes,
+      protected owner facts, shipped defaults, telemetry view and tests.
+- [x] Looked-up controller seed and dev-screen import, covering the listed radios, gamepads and
+      Quest remotes without overwriting owner edits.
+- [x] Dedicated dev manager in `apps/controller`: controller list and detail editing, images,
+      telemetry, capture and mapping, known issues, shipping layouts, gamepad navigation and
+      localized UI. Implementation landed in the recent controller-manager commits; testing
+      each physical controller remains in TODO.md.
+- [x] Runtime defaults: export shipped layouts with `pnpm controllers:export`, match known
+      controllers and ask players to check uncertain mappings, show maker input names and
+      applicable known issues.
+- [x] Quest 3 WebXR input path and basic VR test: each hand remote is an input source, the
+      Ground-view test flies with them and shows a raw-channel board. Secure development access
+      options are documented in CONTROLLER_DB.md. Capturing real hardware and completing
+      in-VR mapping remain in TODO.md.
 
 ## Decide early
 - [x] **Input sources as a list.** `input/sources.ts`.

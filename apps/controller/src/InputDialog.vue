@@ -75,7 +75,23 @@ watch(() => (props.pad ? props.values.get(props.pad.index) : undefined), (v) => 
   stopListening();
 });
 watch(() => map.channel, (c) => { if (heard.value && heard.value.channel !== c) heard.value = null; });
-onBeforeUnmount(stopListening);
+
+// Confirming a channel picked by hand: moving the input while it is picked counts as hearing it,
+// so the mapping saves as tested without pressing Listen first.
+let confirm: ChannelWatch | null = null;
+const confirming = computed(() => !!props.pad && !listening.value && map.channel >= 0 && heard.value?.channel !== map.channel);
+watch([confirming, () => map.channel], ([on]) => {
+  confirm = on && props.pad ? new ChannelWatch(props.pad.axes) : null;
+  if (props.pad) emit('pause', on || listening.value, props.pad.index); // the pad being mapped must not move the page
+}, { immediate: true });
+watch(() => (props.pad ? props.values.get(props.pad.index) : undefined), (v) => {
+  if (!confirm || !v || map.channel < 0) return;
+  confirm.update(v);
+  if (!confirm.moved().includes(map.channel)) return;
+  const g = confirm.guess(map.channel, v[map.channel] ?? 0);
+  heard.value = { channel: map.channel, rest: Math.round((g?.rest ?? 0) * 1000) / 1000 };
+});
+onBeforeUnmount(() => { stopListening(); if (props.pad) emit('pause', false, props.pad.index); });
 
 const replaces = computed(() => (map.channel >= 0 ? holder(map.channel) : []));
 const by = () => localStorage.getItem('controllerDb.testedBy')?.trim();
@@ -92,7 +108,7 @@ function saveMapping() {
     sources: [ownerSource(live ? `moved it: ${channelName(map.channel)}` : `picked by hand: ${channelName(map.channel)}`)],
   };
   const { channels } = mapChannel(l.channels, fact);
-  emit('save', 'layout', { ...l, channels: [...channels, fact], ...(live && l.status !== 'shipped' && { status: 'tested', tested }) });
+  emit('save', 'layout', { ...l, channels, ...(live && l.status !== 'shipped' && { status: 'tested', tested }) });
   heard.value = null;
 }
 const unmap = (c: ChannelFact) => props.layout && emit('save', 'layout', { ...props.layout, channels: props.layout.channels.filter((x) => x !== c) });
@@ -176,7 +192,11 @@ function saveInput() {
         </div>
         <p v-if="replaces.length" class="callout warn small">{{ tr.replaces(channelName(map.channel), replaces.join(', ')) }}</p>
         <div class="spread">
-          <span class="small muted">{{ map.channel < 0 ? '' : heard?.channel === map.channel ? tr.savesTested : tr.savesGuessed }}</span>
+          <span v-if="map.channel >= 0" class="row small" role="status">
+            <span :class="['pill', heard?.channel === map.channel ? 'tested' : 'guessed']">{{ heard?.channel === map.channel ? tr.confirmedPill : tr.notConfirmedPill }}</span>
+            <span class="muted">{{ heard?.channel === map.channel ? tr.savesTested(channelName(map.channel)) : pad ? tr.savesGuessed(channelName(map.channel)) : tr.savesGuessedNoPad }}</span>
+          </span>
+          <span v-else />
           <button type="button" class="primary" :disabled="map.channel < 0 || busy" :title="tr.tips.saveMapping" @click="saveMapping">
             {{ map.channel < 0 ? tr.pickChannel : tr.saveMapping(channelName(map.channel)) }}</button>
         </div>
@@ -205,7 +225,7 @@ function saveInput() {
         <label class="field">{{ tr.where }} <input v-model="form.where" maxlength="200"></label>
         <label class="field" :title="tr.tips.place">{{ tr.place }} <span class="row"><input v-model="form.x" size="3" inputmode="numeric" aria-label="x" style="width: 64px"> <input v-model="form.y" size="3" inputmode="numeric" aria-label="y" style="width: 64px"></span></label>
         <label class="field" :title="tr.tips.status">{{ tr.statusLabel }}
-          <select v-model="form.status"><option v-for="s in FACT_STATUSES" :key="s" :value="s" :disabled="!HAND.includes(s) && s !== input.status">{{ tr.status[s] }}</option></select></label>
+          <select v-model="form.status"><option v-for="s in FACT_STATUSES" :key="s" :value="s" :disabled="!HAND.includes(s) && s !== input.status">{{ tr.status[s] }}</option></select><span class="small muted">{{ ux.statusHand }}</span></label>
       </div>
       <div class="spread">
         <span />

@@ -11,182 +11,61 @@ Finished items are in [docs/others/DONE.md](others/DONE.md), in the same section
 [P]: In progress
 [X]: Done. Should move to DONE.md
 
-## Next (from 2026-12-10)
-The user has started both; bring in their work, then build on it.
-- [ ] Aircraft menu redesign (the user's design): the start menu's aircraft choice. The setup
-      screen (`ui/AircraftSetup.vue`, opened by "Set up …" under the aircraft cards) should
-      find its place in it.
-- [P] In-game menu and Settings (docs/design/README.md): quick buttons with toasts, lessons
-      using them and the redesigned Settings are in. Done 2026-12-13: no Paused panel. The Menu
-      button (and Esc) opens the selection screens over the paused run: free flight the
-      aircraft/map screen, a lesson the lesson list, a race the race screen. Each shows Back to
-      <flight|lesson|race|mission> (top right, cancels changes) and Resume (primary when
-      allowed) / New <flight|lesson|race|mission> by the design README's table (core
-      `resumeKind`); Reset restarts a lesson or race. B on a gamepad goes back from the
-      selection screens (2026-12-14). Left: B to open the menu in flight, with controller focus
-      and A/B hints on the selection screens; a mission
-      screen (missions aren't playable yet); the controller chip needs an "active input"; the
-      choices listed in the design README under "Built differently from the mocks".
-- [ ] Airport imagery fetcher (the user's): more aerial imagery around airports. Fit it to
-      the ground pipeline (now in geodata: `pnpm build-place`, cached in
-      its `data/cache/build`), check each source's licence and attribution, and use it for the
-      Plymouth and Boston maps (Maps, below).
-
-## From the user's notes (2026-12-12)
-- [P] In progress. Speed feels slower than the OSD's (e.g. 50 km/h between buildings). Dev builds show a
-      "Real" line under the frame rate (`dev/speedCheck.ts`; dev always shows the frame
-      rate): ground covered per second of browser time, and sim seconds per real second. Fly through town and compare. Suspect: App.vue cuts
-      each frame to 0.1 s, so under 10 fps the sim runs slower than real time (rate below 1×)
-      while the OSD still shows the true sim speed. If Real matches Speed at 1×, it is the camera
-      (field of view, scale of the buildings). Remove the check once settled.
-
-## From the user's notes (2026-12-13)
-Controller and crash notes from testing a RadioMaster Pocket on Windows 11, Edge, USB-C.
-- [ ] RadioMaster Pocket over USB-C in Edge: the SA and SB switches are read as axes, and the SI
-      dial as Button 2. Maybe a browser quirk (a guess); if so, the known-controller names below
-      can fix it. Over Bluetooth, SB showed nothing in the raw channels (Bluetooth HID may carry
-      only 8 channels); over USB it does show, as an axis.
-- [P] Known controllers: name their inputs as the radio labels them (SE rather than Button 1,
-      for buttons and axes), from a list of known layouts (CONTROLLERS.md, Gaps 7). Being built:
-      "Controller database" below.
-
-## From the user's notes (2026-12-14)
-Third round of testing, on main after the 2026-12-13 fixes. The rest of these notes are done
-(DONE.md).
-- [ ] Poles above the ground (floating) should count a pass above and below them, like a bar
-      past its ends. Inclined poles may come later, so one component that turns sideways to be
-      a pole, a bar or an inclined pole, with the same rules for each (Race mode, below).
-
-## Controller database (from 2026-12-14)
-The owner's request (2026-12-14): a controller manager and a database of known controllers on
-the server, so a new player's controller gets good defaults (check your settings) instead of a
-full guided calibration. Design and decisions: docs/CONTROLLER_DB.md. Built on branch
-`controller-db`, over several PRs. `[P]` here means built but not yet tested by the owner.
-
-Who fills what: the app captures what the browser reports; the owner picks connection types,
-confirms names and actions, uploads images and is the only one who marks a fact "tested" or
-"shipped". Looked-up facts carry their source (URL and date) and status "looked up".
-
-### Part 1: data model (packages/core)
-- [x] Types: controller model, physical input (maker's label, kind, positions, place on the
-      drawing), connection (USB, Bluetooth, other with "via"), layout per connection and
-      browser/OS/platform, channel per input, default actions per input, known issue.
-- [x] Every fact carries a source (URL and date, "owner test", or "app") and a status: guessed,
-      looked up, tested, shipped. "Tested" records who, browser, OS, platform and date.
-- [x] Validation of the whole database (shared by server and web), stable ids (slugs for
-      seeded entries, the name's slug plus a random part for new ones).
-- [x] Platform and browser detection as plain data: platform (web, Quest browser, WebXR,
-      Electron later), browser family and version, OS.
-- [x] Matching: best layout for a connected controller, by model key first, then browser, OS,
-      platform, connection and counts; says how good the match is.
-- [x] Mapping from a layout and its default actions (a `Mapping` the game flies with), guessed
-      ranges per input kind, actions given in Mode 2 and moved to the pilot's mode.
-- [x] SVG drawing of a controller generated from its inputs (no DOM), highlighting inputs.
-- [x] Tests for all of the above under `pnpm test`.
-
-### Part 2: server database (apps/server, D1)
-- [x] Migration: one table of records (models, inputs, connections, layouts with their channels,
-      known issues; JSON checked by core) and one of images. Plain SQL. Ids stable across
-      databases for a later sync to production.
-- [x] Store interface, memory store and D1 store.
-- [x] Routes: read all (dev), read shipped defaults (public), create and edit models, inputs,
-      connections, layouts, channels and issues; upload and read an image.
-- [x] Writes only in local dev (or with an admin token later); nothing the agent seeds can
-      overwrite an owner's edit, "tested" or "shipped".
-- [x] Telemetry view: controller keys seen (`controller_seen`) with no entry yet, with install
-      counts and the layouts gathered from `controller_saved`.
-- [x] Tests (memory stores and D1 SQL on SQLite).
-
-### Part 3: looked-up data (seed)
-- [P] RadioMaster Pocket: inputs, USB (EdgeTX joystick) and Bluetooth (ELRS backpack BLE
-      joystick) layouts.
-- [P] Thrustmaster T.Flight HOTAS One: inputs, USB layout, default actions (Thrustmaster, MSFS).
-- [P] Nintendo Switch Pro Controller: inputs, Bluetooth layout (standard mapping).
-- [P] Nintendo Switch Joy-Cons (L, R and the combined pair): inputs, Bluetooth layouts.
-- [P] Emax E8: inputs, USB layout; through Betaflight on a Tinyhawk 3 (Betaflight's joystick).
-- [P] Meta Quest 3 Touch Plus, left and right: inputs, WebXR xr-standard layouts.
-- [P] Known issues: seeded from this file's "Bugs and checks" and browser bug reports, with
-      links, status "looked up".
-- [P] Load the seed into the local database from the dev screen; seeding never overwrites
-      owner facts.
-
-### Part 4: controller manager (its own app, apps/controller)
-- [P] A dev app of its own (apps/controller, like apps/builder), never shipped to players;
-      works on desktop, Android and the flat Quest browser.
-- [P] Controller list: every model with status, connections and layouts.
-- [P] Controller page: inputs (name, kind, default actions, status, source), connections,
-      layouts with their match and channels, known issues; edit any of them.
-- [P] Drawing: the generated SVG, lighting up the input that moves.
-- [P] Default image: owner uploads one (resized in the browser), shown for reference.
-- [P] New controller from a connected one: press a button, it is recognised, give it a name,
-      type and connection.
-- [P] New controller from telemetry: keys seen with no entry, with install counts and layouts.
-- [P] Look up inputs: pick from the looked-up list or build the list by hand.
-- [P] Capture flow: move each input, see which raw channel moved and what kind it looks like,
-      pick its name and default action; saved as tested with browser, OS, platform and date.
-- [P] Ship a layout (owner only): becomes a default for new players.
-- [P] Known issues: list, add, edit, mark fixed.
-- [P] Controller alone: the screen works with a gamepad (controller-first menus).
-- [P] Every string of the screen in every locale file.
-
-### Part 5: defaults at runtime
-- [P] Build step: export shipped layouts from the server into packages/core as data
-      (`pnpm controllers:export`), so the app works offline.
-- [P] When a controller without a setup connects, find the best match; a good match fills in
-      the mapping and asks the player to check it (quick sweep); full guided calibration stays.
-- [P] A guess is shown as a guess, with where it came from.
-- [P] Raw tab and setup show the maker's input names (SA rather than Axis 5) when a layout
-      matches (the "Known controllers" item above).
-- [P] Known issues for the connected controller, browser and OS shown in the setup.
-
-### Part 6: Quest 3 hand remotes (WebXR)
-- [P] A secure page for WebXR on the Quest: steps in docs/CONTROLLER_DB.md (`adb reverse`, or
-      the browser flag). An https dev server on the LAN needs a plugin: [ ] the owner's choice.
-- [P] WebXR input source in apps/web/src/input/: each hand remote is its own controller, fed
-      into the same input path as gamepads.
-- [P] The small test: enter VR in Ground view, fly with the remotes, no UI.
-- [P] Record what the real remotes send and check it against the xr-standard mapping.
-- [P] Capture screen in the 3D scene for immersive VR, same data and flow. So far the
-      manager's VR check: a board of the remotes' raw channels with the expected names in VR;
-      saving is on the manager page afterwards. Naming and picking actions inside VR: still to do.
-
-### Needs the owner's hardware
-- [ ] Capture and test each controller on each connection: Pocket over USB and Bluetooth,
-      HOTAS One over USB, Switch Pro over Bluetooth, Joy-Cons over Bluetooth (first time on a
-      PC), Emax E8 over USB and through Betaflight on the Tinyhawk, Quest 3 remotes in WebXR.
-- [ ] Upload an image for each controller.
-- [ ] Ship the layouts that test well.
-
 ## Decide early
 Cheap to allow for now, expensive to retrofit. Check these before building nearby code.
 
 ### Open
-- **Sim time on slow devices.** Each frame is cut to 0.1 s, so under 10 fps the sim runs in
-  slow motion. Races and lessons are timed in sim time. Is that fair enough for leaderboards,
-  or should slow runs be flagged? (See "Speed feels slower" above.)
-- **Several views at once.** Radio screen, VR eyes, split-screen goggles and extra monitors:
-  one scene with a list of cameras and viewports, or one renderer per window? Started:
-  camera rigs (`render/cameras.ts`); the radio screen is a second view.
-- **Accounts.** Which sign-in (planned: better-auth on Workers + D1), and how do Google,
-  Steam, Google Play… logins link to one account? Nothing is built yet; progress is offline-first.
-- **Map content beyond the ground.** Spawn points, gates and mission triggers: inside
-  `place.json`, or as versioned overlays that name a `placeId`, as race tracks do
-  (RACING.md)? One format for geodata, the track builder and the map editor.
-- **Positions across the world.** Once flights pass about 50 km, the physics frame must move
-  (floating origin, TERRAIN.md "Plan: fly anywhere"). Do tracks, missions and multiplayer
-  store positions as latitude and longitude, or as a map's local metres?
-- **Aircraft as data.** Aircraft are TypeScript (core `aircraft.ts`). Move them to JSON
-  beside their glTF models, so tools and another engine can load them?
-- **Networking.** Multiplayer rooms and phone-as-controller need one shared pairing and
-  connection. Which room server (Durable Objects are Cloudflare-only; a Node WebSocket
-  server can move), and which link for the phone (WebRTC or a relay)? The load is rooms and
-  sync, not physics: measure before choosing.
-- **Player content.** Who may publish tracks (later maps), and how are they moderated and
-  stored? (RACING.md: undecided.)
-- **Business model.** Free, paid, in-app purchases or affiliate links? It shapes accounts,
-  store builds and which content is downloadable.
-- **Desktop shell.** Electron or another, for Steam and multiple monitors? It must run WebXR
-  (SteamVR's OpenXR) and read controllers.
+- **Slow-device timing and ranked scores.** Simulation-time scoring is already the decision:
+  race times are interpolated within the physics step (`RACING.md`). Decide the remaining
+  policy for runs where the simulation falls behind wall time (the 0.1 s frame cap causes this
+  below 10 fps): accept them, warn, flag them only for online leaderboards, or exclude them
+  from leaderboards and personal bests. If flagging/excluding, choose the real-time-factor
+  threshold and whether the same policy applies to lesson results. Use the dev `Real` speed
+  check (`dev/speedCheck.ts`) to measure before setting a threshold.
+- **Multiple simultaneous views.** Choose how the radio screen, VR eyes, split-screen goggles
+  and extra monitors are rendered: one Babylon engine/scene with multiple cameras and
+  viewports, or separate engines/canvases for independent windows. The radio screen already
+  adds a camera pass; every additional view costs rendering time (ARCHITECTURE.md, Performance).
+  Decide which views must run simultaneously and on which platforms.
+- **Accounts and profile sync.** The planned backend is better-auth on Workers + D1, and the
+  game remains offline-first (ARCHITECTURE.md, Account sync). Decide: which sign-in methods to
+  launch with (for example Google OAuth, email/passkey, or platform sign-in such as Steam or
+  Google Play); whether another provider is linked only by an explicit user action or
+  automatically by verified email; and how to resolve two devices' offline edits (field-wise
+  merge, latest update wins, or ask the player). Achievement progress already has a monotonic
+  merge rule.
+- **Map content boundary.** Decide whether map-specific spawns, props and mission triggers live
+  in the POI's `place.json`, or in separate, versioned overlays that reference a `placeId`.
+  Keeping everything in `place.json` gives one package to build and load; overlays let tracks,
+  missions and map objects evolve independently of terrain and imagery. Tracks already use
+  versioned JSON per map (`RACING.md`); decide which other map content should use that overlay.
+- **Coordinates for world-spanning content.** Choose the canonical stored coordinates for
+  tracks, missions and multiplayer positions: local metres relative to a map; latitude,
+  longitude and altitude; or geographic coordinates as canonical data with local metres
+  derived for simulation. `TERRAIN.md` plans a floating origin for flights beyond roughly
+  50 km; that solves precision, but not the saved-data format.
+- **Aircraft catalogue format.** Decide whether aircraft specs stay in TypeScript
+  (`packages/core/src/aircraft.ts`) or move to versioned, validated JSON beside the glTF
+  models. TypeScript keeps the current typed source; JSON makes static specs easier for
+  generators and other engines to consume. Flight-model behavior can remain code either way.
+- **Realtime networking.** The intended multiplayer model is already server-authoritative,
+  without deterministic lockstep (`ARCHITECTURE.md`, Multiplayer). Decide where rooms run:
+  Cloudflare Durable Objects or a portable Node WebSocket service. Then decide how the phone
+  controller joins: through the same room's WebSocket/relay, or a direct WebRTC connection.
+  Reuse one pairing and room mechanism for multiplayer and phone control if practical
+  (`RACING.md`, Multiplayer).
+- **Player-created content policy.** Tracks are intended to be shared and rated
+  (`RACING.md`); decide what players may publish (tracks first, maps later) and how publishing
+  is governed: owner-curated only, review before publication, or open publication with reports
+  and takedowns. Also decide who can remove content and what licence contributors grant.
+- **Business model and content access.** Choose the launch model: free (possibly with
+  affiliate links), paid up front, free with in-app purchases, or a subscription/supporter
+  tier. Decide what stays free (aircraft, tracks, maps) and whether paid access can unlock
+  higher-detail streamed map data; this affects accounts, stores and geodata delivery.
+- **Desktop and Steam shell.** Decide whether to ship in Electron, another desktop web wrapper,
+  or defer a desktop build. Before committing, prototype the requirements that could rule a
+  shell out: Steam integration, gamepad access, WebXR through SteamVR/OpenXR, and multiple
+  windows/monitors.
 
 ### Decided (keep to these)
 - **OSD per aircraft category** (2026-12-13): airplanes, helicopters and drones each have their
@@ -207,6 +86,10 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
 
 ## Bugs and checks
 Known issues, to deal with later:
+- [P] RadioMaster Pocket (Windows 11, Edge, tested 2026-12-13): over USB-C, SA and SB read as
+      axes and the SI dial as Button 2. This may be a browser quirk. Over Bluetooth, SB was
+      absent from the raw channels; over USB it appears as an axis. Verify the behavior and
+      layout on each connection (see the hardware checks under Flight and controls).
 - [ ] Switch Pro controller (Windows 11, Bluetooth, 2026-12-11): in Firefox its sticks are not
       seen, only its buttons; Edge works. Find out what Firefox reports (axes count, mapping)
       and whether it needs its own layout. (Over a USB cable Windows does not show it at all,
@@ -240,7 +123,14 @@ Known issues, to deal with later:
       WebAssembly module loaded on demand (LGPL-2.1: library source offered, replaceable
       module, no ban on reverse engineering in our terms; not on consoles).
 - [ ] Controllers (setup, guided calibration for every type, dead zone, switches, built-in
-      setups, rigs, suggestions, controller database): see docs/CONTROLLERS.md, Gaps.
+      setups, rigs and suggestions): the known-controller database and maker-name labels are
+      built (DONE.md); see docs/CONTROLLERS.md, Gaps for remaining work.
+      - [ ] Verify Pocket over USB and Bluetooth, HOTAS One over USB, Switch Pro and Joy-Cons
+        over Bluetooth, Emax E8 over USB and through Betaflight on a Tinyhawk, and Quest 3
+        remotes in WebXR.
+      - [ ] Upload an image for each controller.
+      - [ ] Ship the layouts that test well.
+      - [P] Quest 3 remotes: record what they send and check it against the xr-standard mapping.
 - [ ] The easy and trainer levels' own rates are still fixed.
 - [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
       profile, opened from the selection screens, before or during a flight): the FPV camera
@@ -336,7 +226,7 @@ The plan is TREES.md; steps in its order.
       ghost settings. Play it on a phone and a desktop and tune it. Step 4, the track builder
       (`apps/builder`, `pnpm --filter builder dev`): first slice and test fly in, copy and
       paste and grid snapping; next multi-select, a Marshfield track. Then one gate component for
-      poles, bars and inclined poles, turned sideways (the user's notes of 2026-12-14). Then the map editor, indoor maps
+      poles, bars and inclined poles, turned sideways. Then the map editor, indoor maps
       and multiplayer races below.
 - [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead
       (RACING.md, "Multiplayer").
@@ -386,6 +276,10 @@ The plan is TREES.md; steps in its order.
       models are in; measure each with the `performance` reports.
 
 ## Screen and settings
+- [ ] In-game menu follow-ups: B to open the menu in flight, controller focus and A/B hints on
+      the selection screens, a mission screen (missions aren't playable yet), an "active input"
+      on the controller chip, and the remaining choices in the design README under "Built
+      differently from the mocks". The implemented menu and Settings are in DONE.md.
 - [ ] Welcome screen: a "recommended radio controllers" link (affiliate, with its "we may earn a
       commission" note) once there is a page to link to. "How to set up your controller" opens
       Settings > Controls until there is a guide page.
@@ -428,11 +322,16 @@ The plan is TREES.md; steps in its order.
       web game's back guard, `platform/backButton.ts`; Capacitor's `backButton` event).
 - [ ] Desktop build (Electron or similar) and Steam. Check that WebXR (PC VR through
       SteamVR's OpenXR) works inside the chosen shell before committing to it.
-- [ ] Quest 3 immersive VR (WebXR). First a small test: enter VR in Ground view, fly with a
-      gamepad or a real radio (USB or Bluetooth in the Quest browser?), no UI, and measure
-      frame rate (72–90 fps, drawn per eye). Then in-world UI (the DOM is not visible in
-      immersive VR), headset cameras for Ground and Cockpit, no Chase view (motion sickness).
+- [ ] Quest 3 immersive VR (WebXR). The basic dev test enters VR in Ground view and flies with
+      a gamepad or real radio without UI (DONE.md). Remaining: supported immersive flight,
+      measure frame rate (72–90 fps, drawn per eye), in-world UI (the DOM is not visible in
+      immersive VR), headset cameras for Ground and Cockpit, and no Chase view (motion sickness).
       Could ship as a web app in the Meta store.
+      - [P] Capture controls in the 3D scene: the manager's VR check shows the remotes' raw
+        channels and expected names, but saving happens on the manager page; naming and choosing
+        actions inside VR remain.
+      - [ ] Optional HTTPS dev server on the LAN: choose a plugin only if the documented
+        `adb reverse` and browser-flag options are insufficient.
 - [ ] PC VR in the browser (Chrome and Edge run WebXR on OpenXR, e.g. SteamVR).
 - [ ] *(maybe)* PS5, Xbox, Switch: no web runtime there, so a native client (Godot, Unity
       or Unreal) reusing core, content and the server API. Needs developer approval and kits.
@@ -463,6 +362,9 @@ The plan is TREES.md; steps in its order.
 ## Geodata
 
 ### Next
+- [P] Airport imagery fetcher: fit additional aerial imagery around airports into the ground
+      pipeline (`pnpm build-place`, cached in `data/cache/build`), verify each source's licence
+      and attribution, then use it for Plymouth and Boston (Maps).
 - [ ] **POI detail tiers (Hero / High / Medium / Low) & streaming caps:** classify POIs by target
       fidelity so build time, bundle size, and runtime CDN streaming stay predictable:
       - *Hero*: auto-targets the sharpest native zoom available at the centre, custom/polygon

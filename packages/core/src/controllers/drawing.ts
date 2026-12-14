@@ -36,17 +36,15 @@ function body(type: ControllerType): string {
   }
 }
 
-function mark(input: KnownInput, x: number, y: number, on: boolean, selected: boolean): string {
-  const cls = `in ${input.kind}${on ? ' on' : ''}${selected ? ' sel' : ''}`;
-  const attrs = `class="${cls}" data-input="${esc(input.id)}"`;
+function mark(input: KnownInput, x: number, y: number, title: string, attrs: string): string {
   switch (input.kind) {
-    case 'stick': return `<g ${attrs}><circle cx="${n(x)}" cy="${n(y)}" r="12"/><circle cx="${n(x)}" cy="${n(y)}" r="3" class="dot"/></g>`;
-    case 'switch': return `<rect ${attrs} x="${n(x - 3)}" y="${n(y - 6)}" width="6" height="12" rx="1.5"/>`;
-    case 'button': return `<circle ${attrs} cx="${n(x)}" cy="${n(y)}" r="4.5"/>`;
-    case 'hat': return `<path ${attrs} d="M${n(x - 2)} ${n(y - 7)}h4v5h5v4h-5v5h-4v-5h-5v-4h5z"/>`;
-    case 'trigger': return `<rect ${attrs} x="${n(x - 8)}" y="${n(y - 3)}" width="16" height="6" rx="3"/>`;
-    case 'slider': return `<rect ${attrs} x="${n(x - 2.5)}" y="${n(y - 11)}" width="5" height="22" rx="2"/>`;
-    case 'knob': return `<g ${attrs}><circle cx="${n(x)}" cy="${n(y)}" r="5.5"/><line x1="${n(x)}" y1="${n(y)}" x2="${n(x)}" y2="${n(y - 5)}"/></g>`;
+    case 'stick': return `<g ${attrs}>${title}<circle cx="${n(x)}" cy="${n(y)}" r="12"/><circle cx="${n(x)}" cy="${n(y)}" r="3" class="dot"/></g>`;
+    case 'switch': return `<rect ${attrs} x="${n(x - 3)}" y="${n(y - 6)}" width="6" height="12" rx="1.5">${title}</rect>`;
+    case 'button': return `<circle ${attrs} cx="${n(x)}" cy="${n(y)}" r="4.5">${title}</circle>`;
+    case 'hat': return `<path ${attrs} d="M${n(x - 2)} ${n(y - 7)}h4v5h5v4h-5v5h-4v-5h-5v-4h5z">${title}</path>`;
+    case 'trigger': return `<rect ${attrs} x="${n(x - 8)}" y="${n(y - 3)}" width="16" height="6" rx="3">${title}</rect>`;
+    case 'slider': return `<rect ${attrs} x="${n(x - 2.5)}" y="${n(y - 11)}" width="5" height="22" rx="2">${title}</rect>`;
+    case 'knob': return `<g ${attrs}>${title}<circle cx="${n(x)}" cy="${n(y)}" r="5.5"/><line x1="${n(x)}" y1="${n(y)}" x2="${n(x)}" y2="${n(y - 5)}"/></g>`;
   }
 }
 
@@ -62,35 +60,116 @@ function placeOf(inputs: KnownInput[]) {
   });
 }
 
-/** The SVG for a model's inputs. Both axes of a stick share one mark. */
+/** The label drawn beside a mark: short, as the full name is in its tooltip. */
+export function shortLabel(label: string): string {
+  const bare = label.replace(/\s*\([^)]*\)\s*$/, '').trim() || label; // "− (minus)" → "−"
+  const button = /^button\s+(\d+)$/i.exec(bare);
+  return button ? `B${button[1]}` : bare;
+}
+
+const PRESS = /\bpress(ed)?\b|\bclick\b/i;
+const DPAD = /^d-?pad\s+(up|down|left|right)$/i;
+const ARROW = { up: 'M0 -4L3.5 2H-3.5Z', down: 'M0 4L3.5 -2H-3.5Z', left: 'M-4 0L2 -3.5V3.5Z', right: 'M4 0L-2 -3.5V3.5Z' } as const;
+/** How far a mark reaches from its centre, to keep labels off it. */
+const REACH: Record<KnownInput['kind'], [number, number]> = {
+  stick: [12, 12], switch: [3, 6], button: [4.5, 4.5], hat: [7, 7], trigger: [8, 3], slider: [2.5, 11], knob: [5.5, 5.5],
+};
+const CHAR = 3.1; // width of one character of a 5.5px label
+type Box = { x0: number; y0: number; x1: number; y1: number };
+const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+/**
+ * The SVG for a model's inputs. Both axes of a stick share one mark, and a stick's press is
+ * its dot. A d-pad's four buttons are arrows with one label. Each mark has a tooltip with the
+ * input's full name; its label is short and goes where it overlaps nothing, or is left out.
+ */
 export function controllerSvg(type: ControllerType, inputs: KnownInput[], opts: DrawingOptions = {}): string {
-  const placed = placeOf(inputs);
-  const unplaced = placed.filter((p) => !p.placed).length;
-  const height = DRAWING.height + (unplaced ? 14 + Math.ceil(unplaced / 9) * 20 : 0);
-  const parts: string[] = [];
-  const sticks = new Map<string, { x: number; y: number; ids: string[]; label: string }>();
-  for (const p of placed) {
+  const all = placeOf(inputs);
+  // Sticks first, so a press can find its stick.
+  const sticks: { x: number; y: number; ids: string[]; label: string; side?: string; press?: KnownInput }[] = [];
+  for (const p of all) {
+    if (p.input.kind !== 'stick' || !p.placed) continue;
+    const s = sticks.find((q) => q.x === p.x && q.y === p.y);
+    if (s) s.ids.push(p.input.id);
+    else sticks.push({ x: p.x, y: p.y, ids: [p.input.id], label: shortLabel(p.input.label), side: p.input.stick });
+  }
+  const pressOf = (p: (typeof all)[number]) => {
+    if (p.input.kind !== 'button' || !PRESS.test(p.input.label)) return undefined;
+    if (p.placed) return sticks.find((s) => Math.hypot(s.x - p.x, s.y - p.y) <= 14);
+    const side = /\bleft\b/i.test(p.input.label) ? 'left' : /\bright\b/i.test(p.input.label) ? 'right' : undefined;
+    const fits = sticks.filter((s) => !side || s.side === side);
+    return fits.length === 1 ? fits[0] : undefined;
+  };
+  const rest = all.filter((p) => {
+    const s = pressOf(p);
+    if (s && !s.press) { s.press = p.input; return false; }
+    return !(p.input.kind === 'stick' && p.placed);
+  });
+  const unplaced = placeOf(rest.filter((p) => !p.placed).map((p) => p.input)).map((p) => ({ ...p, placed: false }));
+  const shown = [...rest.filter((p) => p.placed), ...unplaced];
+  const height = DRAWING.height + (unplaced.length ? 14 + Math.ceil(unplaced.length / 9) * 20 : 0);
+
+  const lit = (id: string) => !!opts.highlight?.has(id);
+  const marks: string[] = [];
+  const labels: { text: string; x: number; y: number; reach: [number, number] }[] = [];
+  const taken: Box[] = [];
+  const box = (x: number, y: number, [rx, ry]: [number, number]): Box => ({ x0: x - rx, y0: y - ry, x1: x + rx, y1: y + ry });
+
+  for (const s of sticks) {
+    const on = s.ids.some(lit);
+    const sel = s.ids.includes(opts.selected ?? '');
+    const id = s.ids[0];
+    const dot = s.press
+      ? `<circle cx="${n(s.x)}" cy="${n(s.y)}" r="3.5" class="dot press${lit(s.press.id) ? ' on' : ''}${opts.selected === s.press.id ? ' sel' : ''}" data-input="${esc(s.press.id)}"><title>${esc(s.press.label)}</title></circle>`
+      : `<circle cx="${n(s.x)}" cy="${n(s.y)}" r="3" class="dot"/>`;
+    marks.push(`<g class="in stick${on ? ' on' : ''}${sel ? ' sel' : ''}" data-input="${esc(id)}"><title>${esc(s.label)}</title>`
+      + `<circle cx="${n(s.x)}" cy="${n(s.y)}" r="12"/>${dot}</g>`);
+    taken.push(box(s.x, s.y, REACH.stick));
+    labels.push({ text: s.label, x: s.x, y: s.y, reach: REACH.stick });
+  }
+
+  const pads = shown.filter((p) => p.placed && p.input.kind === 'button' && DPAD.test(p.input.label));
+  for (const p of shown) {
     const { input } = p;
-    const on = !!opts.highlight?.has(input.id);
-    const sel = opts.selected === input.id;
-    if (input.kind === 'stick' && p.placed) {
-      const k = `${n(p.x)},${n(p.y)}`;
-      const s = sticks.get(k);
-      if (s) { s.ids.push(input.id); continue; }
-      sticks.set(k, { x: p.x, y: p.y, ids: [input.id], label: input.stick ? `${input.stick} stick` : input.label });
-    }
-    parts.push(mark(input, p.x, p.y, on || (input.kind === 'stick' && placed.some((q) => q.placed && q.input.kind === 'stick'
-      && q.x === p.x && q.y === p.y && opts.highlight?.has(q.input.id))), sel));
-    if (opts.labels !== false) {
-      const below = input.kind === 'stick' ? 18 : input.kind === 'slider' ? 17 : 11;
-      const label = input.kind === 'stick' && p.placed ? (input.stick ? input.stick : input.label) : input.label;
-      parts.push(`<text x="${n(p.x)}" y="${n(p.y + below)}" class="label">${esc(label)}</text>`);
+    const way = pads.includes(p) ? DPAD.exec(input.label)![1].toLowerCase() as keyof typeof ARROW : undefined;
+    const cls = `in ${input.kind}${lit(input.id) ? ' on' : ''}${opts.selected === input.id ? ' sel' : ''}`;
+    const attrs = `class="${cls}${way ? ' arrow' : ''}" data-input="${esc(input.id)}"`;
+    const title = `<title>${esc(input.label)}</title>`;
+    if (way) marks.push(`<path ${attrs} transform="translate(${n(p.x)} ${n(p.y)})" d="${ARROW[way]}">${title}</path>`);
+    else marks.push(mark(input, p.x, p.y, title, attrs));
+    taken.push(box(p.x, p.y, REACH[input.kind]));
+    if (!way) labels.push({ text: shortLabel(input.label), x: p.x, y: p.y, reach: REACH[input.kind] });
+  }
+  if (pads.length) {
+    const x = pads.reduce((a, p) => a + p.x, 0) / pads.length;
+    const y = pads.reduce((a, p) => a + p.y, 0) / pads.length;
+    const half = Math.max(...pads.map((p) => Math.max(Math.abs(p.x - x), Math.abs(p.y - y)))) + 4.5;
+    labels.push({ text: 'D-pad', x, y, reach: [half, half] });
+  }
+
+  const texts: string[] = [];
+  if (opts.labels !== false) {
+    for (const l of labels) {
+      const w = l.text.length * CHAR + 2;
+      const [rx, ry] = l.reach;
+      const spots = [
+        { x: l.x, y: l.y + ry + 6.5, b: { x0: l.x - w / 2, y0: l.y + ry + 1, x1: l.x + w / 2, y1: l.y + ry + 7.5 } },
+        { x: l.x, y: l.y - ry - 2.5, b: { x0: l.x - w / 2, y0: l.y - ry - 8, x1: l.x + w / 2, y1: l.y - ry - 1 } },
+        { x: l.x + rx + 2 + w / 2, y: l.y + 2, b: { x0: l.x + rx + 1, y0: l.y - 3.5, x1: l.x + rx + 2 + w, y1: l.y + 3.5 } },
+        { x: l.x - rx - 2 - w / 2, y: l.y + 2, b: { x0: l.x - rx - 2 - w, y0: l.y - 3.5, x1: l.x - rx - 1, y1: l.y + 3.5 } },
+      ];
+      const spot = spots.find((s) => s.b.x0 >= 0 && s.b.x1 <= DRAWING.width && s.b.y0 >= 0 && s.b.y1 <= height && !taken.some((t) => overlaps(t, s.b)));
+      if (!spot) continue; // its tooltip still names it
+      taken.push(spot.b);
+      texts.push(`<text x="${n(spot.x)}" y="${n(spot.y)}" class="label">${esc(l.text)}</text>`);
     }
   }
-  if (unplaced) parts.push(`<line x1="4" y1="${DRAWING.height + 3}" x2="${DRAWING.width - 4}" y2="${DRAWING.height + 3}" class="rule"/>`);
+  if (unplaced.length) marks.push(`<line x1="4" y1="${DRAWING.height + 3}" x2="${DRAWING.width - 4}" y2="${DRAWING.height + 3}" class="rule"/>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${DRAWING.width} ${height}" class="controller-drawing">`
     + '<style>.body{fill:none;stroke:currentColor;stroke-opacity:.35;stroke-width:1.2}.screen{fill:currentColor;fill-opacity:.06;stroke:none}'
-    + '.in{fill:none;stroke:currentColor;stroke-width:1.2}.in .dot{fill:currentColor}.in.on{fill:#4cc3ff;stroke:#4cc3ff}.in.on .dot{fill:#fff}'
-    + '.in.sel{stroke:#ffb020;stroke-width:2}.label{font:5.5px sans-serif;fill:currentColor;text-anchor:middle}.rule{stroke:currentColor;stroke-opacity:.2;stroke-dasharray:2 2}</style>'
-    + body(type) + parts.join('') + '</svg>';
+    + '.in{fill:none;stroke:currentColor;stroke-width:1.2;cursor:pointer}.in .dot{fill:currentColor;stroke:none}.in.arrow{fill:currentColor;fill-opacity:.25}'
+    + '.in.on,.in .dot.on{fill:#4cc3ff;stroke:#4cc3ff}.in.on .dot{fill:#fff}'
+    + '.in.sel,.in .dot.sel{stroke:#ffb020;stroke-width:2}.label{font:5.5px sans-serif;fill:currentColor;fill-opacity:.8;text-anchor:middle;pointer-events:none}'
+    + '.rule{stroke:currentColor;stroke-opacity:.2;stroke-dasharray:2 2}</style>'
+    + body(type) + marks.join('') + texts.join('') + '</svg>';
 }

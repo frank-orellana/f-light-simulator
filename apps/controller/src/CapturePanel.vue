@@ -13,14 +13,12 @@ import { AUX_NAMES, CONTROL_NAMES, type InputName } from '@f-light/core/input';
 import { t } from '@web/i18n';
 import type { LivePad } from './livePads';
 import { ownerSource, testedHere } from './records';
-import { meter } from './ui';
+import { ACTION_GROUPS, actionGroupName, actionName, meter } from './ui';
 
 const props = defineProps<{ db: ControllerDb; layout: KnownLayout; pad: LivePad; values: Map<number, number[]>; sys: SystemInfo; busy: boolean }>();
 const emit = defineEmits<{ pause: [on: boolean]; saveMany: [list: [RecordKind, AnyRecord][]]; done: [] }>();
 const tr = t.controllerDb;
 const ux = tr.ux;
-const ACTIONS: InputName[] = [...CONTROL_NAMES, ...AUX_NAMES];
-const actionName = (n: InputName) => ((CONTROL_NAMES as string[]).includes(n) ? t.controls[n as 'roll'] : t.auxControls[n as 'arm']);
 /** How long a moved input must stay still before it counts as done moving. */
 const SETTLE_MS = 1200;
 /** After saving, listen again once everything is back at rest, or after this long. */
@@ -216,7 +214,7 @@ const kindHint = computed(() => found.value && tr.looksLike(tr.kinds[found.value
               </template>
               <label v-if="form.kind === 'hat'" class="field" :title="tr.tips.hatWay">{{ tr.hatWay }} <select v-model="form.hat"><option value="" /><option value="x">x</option><option value="y">y</option></select></label>
               <label class="field" :title="tr.tips.defaultAction">{{ tr.defaultAction }}
-                <select v-model="form.action"><option value="">{{ tr.noAction }}</option><option v-for="n in ACTIONS" :key="n" :value="n">{{ actionName(n) }}</option></select>
+                <select v-model="form.action"><option value="">{{ tr.noAction }}</option><optgroup v-for="g in ACTION_GROUPS" :key="g.key" :label="actionGroupName(g.key)"><option v-for="n in g.names" :key="n" :value="n">{{ actionName(n) }}</option></optgroup></select>
               </label>
               <label class="check" :title="tr.tips.invert"><input v-model="form.invert" type="checkbox"> {{ tr.invert }}</label>
             </div>
