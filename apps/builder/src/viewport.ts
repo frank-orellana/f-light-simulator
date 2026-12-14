@@ -149,16 +149,50 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     const p = anchor.position;
     return [[p.x, p.y, p.z], anchor.rotationQuaternion!.toEulerAngles().y];
   };
+  // Ctrl held: the press turns the selection (below), so the arrows and the ring let go of it.
+  const letGo = () => {
+    for (const g of [positionGizmo!.xGizmo, positionGizmo!.yGizmo, positionGizmo!.zGizmo, rotationGizmo!.yGizmo]) {
+      if (g.dragBehavior.dragging) g.dragBehavior.releaseDrag();
+    }
+  };
   for (const g of [positionGizmo!, rotationGizmo!]) {
-    g.onDragStartObservable.add(() => { dragging = true; });
+    g.onDragStartObservable.add(() => {
+      if (turning) letGo();
+      else dragging = true;
+    });
     g.onDragObservable.add(() => {
-      if (selection) events.drag(selection, ...anchorPose(), false);
+      if (turning) letGo();
+      else if (selection) events.drag(selection, ...anchorPose(), false);
     });
     g.onDragEndObservable.add(() => {
+      if (turning) return;
       dragging = false;
       if (selection) events.drag(selection, ...anchorPose(), true);
     });
   }
+
+  // Ctrl and drag on the arrows (or ring) or on the picked gate or slot: left and right turn it,
+  // in the ring's 15° steps; with Shift, freely.
+  const TURN_PER_PX = Math.PI / 360; // half a degree per pixel
+  let turning: { x: number; heading: number; position: Vec3; pointer: number } | undefined;
+  const turnTo = (e: PointerEvent, done: boolean) => {
+    if (!turning || !selection) return;
+    let heading = turning.heading + (e.clientX - turning.x) * TURN_PER_PX;
+    if (!e.shiftKey) heading = Math.round(heading / rotationGizmo!.snapDistance) * rotationGizmo!.snapDistance;
+    anchor.position.set(...turning.position);
+    Quaternion.RotationYawPitchRollToRef(heading, 0, 0, anchor.rotationQuaternion!);
+    events.drag(selection, turning.position, heading, done);
+  };
+  const onTurnMove = (e: PointerEvent) => { if (turning && e.pointerId === turning.pointer) turnTo(e, false); };
+  const onTurnEnd = (e: PointerEvent) => {
+    if (!turning || e.pointerId !== turning.pointer) return;
+    turnTo(e, true);
+    turning = undefined;
+    dragging = false;
+  };
+  window.addEventListener('pointermove', onTurnMove);
+  window.addEventListener('pointerup', onTurnEnd);
+  window.addEventListener('pointercancel', onTurnEnd);
 
   // A press on a gizmo or a gate is the builder's; anything else turns the camera.
   let down: { x: number; y: number; hit: Selection | null } | undefined;
@@ -169,8 +203,16 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   }
   renderer.setPointerClaim((e) => {
     if (e.button !== 0) return false;
+    const hit = gizmos.isHovered ? null : pickAt(e.offsetX, e.offsetY);
+    const onSelection = gizmos.isHovered || (!!hit && hit.type === selection?.type && hit.id === selection.id);
+    const pose = selected();
+    if ((e.ctrlKey || e.metaKey) && onSelection && pose) {
+      turning = { x: e.clientX, heading: pose.heading, position: pose.position, pointer: e.pointerId };
+      dragging = true;
+      down = undefined;
+      return true;
+    }
     if (gizmos.isHovered) return true;
-    const hit = pickAt(e.offsetX, e.offsetY);
     down = { x: e.clientX, y: e.clientY, hit };
     return !!hit;
   });
@@ -192,12 +234,12 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     setMap(next) {
       map = next;
       renderer.setMap(next);
-      if (track) renderer.setRace(track);
+      if (track) renderer.setRace(track, 0, true);
       buildPicks();
     },
     setTrack(next) {
       track = next;
-      renderer.setRace(next);
+      renderer.setRace(next, 0, true); // with the gates' course numbers
       showProgress();
       buildPicks();
       if (!dragging) placeAnchor();
@@ -230,6 +272,9 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     },
     dispose() {
       canvas.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointermove', onTurnMove);
+      window.removeEventListener('pointerup', onTurnEnd);
+      window.removeEventListener('pointercancel', onTurnEnd);
       gizmos.dispose();
       renderer.stop();
     },
