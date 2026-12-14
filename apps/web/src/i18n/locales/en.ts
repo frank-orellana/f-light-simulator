@@ -1403,6 +1403,12 @@ export const en = {
     saveControl: 'Save the control',
     // The manager's screens, buttons and help (docs/CONTROLLER_DB.md, "The manager").
     ux: {
+      mapStatusTip: 'How sure the channel in this layout is. Tested means it moved on that channel when the control was moved.',
+      confirmMapping: 'Confirm on the controller',
+      confirmMove: (label: string, channel: string) => `Move ${label} now to confirm it is on ${channel}.`,
+      mappedTested: (channel: string) => `Mapped to ${channel} and marked tested, because it moved when you moved the control.`,
+      alreadyMapped: (channel: string) => `Already mapped to ${channel}.`,
+      savesGuessedHand: 'Saved as guessed. Use Confirm on the controller to mark it tested.',
       sticksGroup: 'Sticks (every aircraft)',
       statusHand: 'Tested and Shipped are never picked by hand, so they stay true: checking it on the real controller marks it tested, and Ship marks it shipped.',
       hintsTitle: (n: number) => (n === 1 ? '1 mapping from setups saved in the game' : `${n} mappings from setups saved in the game`),
@@ -1544,6 +1550,7 @@ export const en = {
       place: 'Where the input sits on the drawing, from 0 to 100 across and down.',
       useHints: 'Maps every suggestion below into the layout shown, as guessed.',
       useHint: 'Maps this channel into the layout shown, as guessed: to the input with this action, or to a new input.',
+      confirmMapping: 'Listens to the controller: moving this input on its channel marks the mapping tested for this layout.',
     },
     noIssues: 'No issues here.',
   },

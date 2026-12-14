@@ -49,12 +49,26 @@ watch(() => props.input.id, () => {
   Object.assign(map, { channel: first?.channel ?? -1, invert: first?.sign === -1, hat: first?.hat ?? '' });
 }, { immediate: true });
 
-// Listening: the channel that moves furthest after pressing Listen is this input's.
+const by = () => localStorage.getItem('controllerDb.testedBy')?.trim();
+/** Saves a fact in the layout shown; a tested one marks the layout tested here too. */
+function saveFact(fact: ChannelFact) {
+  const l = props.layout;
+  if (!l) return;
+  const { channels } = mapChannel(l.channels, fact);
+  const tested = fact.status === 'tested' ? fact.tested : undefined;
+  emit('save', 'layout', { ...l, channels, ...(tested && l.status !== 'shipped' && { status: 'tested', tested }) });
+}
+const testedNow = () => ({ ...testedHere(props.sys), ...(by() && { by: by()!.slice(0, 200) }) });
+
+// Listening: the channel that moves furthest after pressing Listen is this input's, and moving
+// it is the test, so it is mapped straight away as tested. It starts by itself when the input
+// has no channel yet in the layout shown and its controller is connected.
 const listening = ref(false);
-const heard = ref<{ channel: number; rest: number } | null>(null);
+const heard = ref<string | null>(null);
 let watcher: ChannelWatch | null = null;
 function listen() {
-  if (!props.pad) return;
+  if (!props.pad || !props.layout) return;
+  stopConfirming();
   watcher = new ChannelWatch(props.pad.axes);
   heard.value = null;
   listening.value = true;
@@ -64,52 +78,60 @@ function stopListening() {
   if (listening.value && props.pad) emit('pause', false, props.pad.index);
   listening.value = false;
 }
-watch(() => (props.pad ? props.values.get(props.pad.index) : undefined), (v) => {
-  if (!listening.value || !watcher || !v) return;
-  watcher.update(v);
-  const c = watcher.moved()[0];
-  if (c === undefined) return;
-  const g = watcher.guess(c, v[c] ?? 0);
-  heard.value = { channel: c, rest: Math.round((g?.rest ?? 0) * 1000) / 1000 };
-  map.channel = c;
-  stopListening();
-});
-watch(() => map.channel, (c) => { if (heard.value && heard.value.channel !== c) heard.value = null; });
-
-// Confirming a channel picked by hand: moving the input while it is picked counts as hearing it,
-// so the mapping saves as tested without pressing Listen first.
-let confirm: ChannelWatch | null = null;
-const confirming = computed(() => !!props.pad && !listening.value && map.channel >= 0 && heard.value?.channel !== map.channel);
-watch([confirming, () => map.channel], ([on]) => {
-  confirm = on && props.pad ? new ChannelWatch(props.pad.axes) : null;
-  if (props.pad) emit('pause', on || listening.value, props.pad.index); // the pad being mapped must not move the page
+watch([() => props.input.id, () => props.pad?.index], ([id], [was]) => {
+  if (id !== was) heard.value = null;
+  if (!listening.value && !confirming.value && !mine.value.length) listen();
 }, { immediate: true });
-watch(() => (props.pad ? props.values.get(props.pad.index) : undefined), (v) => {
-  if (!confirm || !v || map.channel < 0) return;
-  confirm.update(v);
-  if (!confirm.moved().includes(map.channel)) return;
-  const g = confirm.guess(map.channel, v[map.channel] ?? 0);
-  heard.value = { channel: map.channel, rest: Math.round((g?.rest ?? 0) * 1000) / 1000 };
-});
-onBeforeUnmount(() => { stopListening(); if (props.pad) emit('pause', false, props.pad.index); });
 
+// Confirming a mapping already there: moving the input on its channel marks it tested.
+const confirming = ref<ChannelFact | null>(null);
+let confirmWatch: ChannelWatch | null = null;
+function confirmOnController(c: ChannelFact) {
+  if (!props.pad) return;
+  stopListening();
+  confirmWatch = new ChannelWatch(props.pad.axes);
+  confirming.value = c;
+  emit('pause', true, props.pad.index);
+}
+function stopConfirming() {
+  if (confirming.value && props.pad) emit('pause', false, props.pad.index);
+  confirming.value = null;
+}
+
+watch(() => (props.pad ? props.values.get(props.pad.index) : undefined), (v) => {
+  if (!v) return;
+  const w = listening.value ? watcher : confirming.value ? confirmWatch : null;
+  if (!w) return;
+  w.update(v);
+  const moved = w.moved();
+  const c = listening.value ? moved[0] : moved.includes(confirming.value!.channel) ? confirming.value!.channel : undefined;
+  if (c === undefined) return;
+  const rest = Math.round((w.guess(c, v[c] ?? 0)?.rest ?? 0) * 1000) / 1000;
+  const was = confirming.value;
+  const fact: ChannelFact = was
+    ? { ...was, rest, status: 'tested', tested: testedNow(), sources: [...was.sources, ownerSource(`moved it: ${channelName(c)}`)] }
+    : { input: props.input.id, channel: c, rest, status: 'tested', tested: testedNow(), sources: [ownerSource(`moved it: ${channelName(c)}`)] };
+  stopListening();
+  stopConfirming();
+  saveFact(fact);
+  heard.value = channelName(c);
+  Object.assign(map, { channel: c, invert: fact.sign === -1, hat: fact.hat ?? '' });
+});
+onBeforeUnmount(() => { stopListening(); stopConfirming(); });
+
+// Picking the channel by hand: saved as guessed, until it is confirmed on the controller.
 const replaces = computed(() => (map.channel >= 0 ? holder(map.channel) : []));
-const by = () => localStorage.getItem('controllerDb.testedBy')?.trim();
+/** The same mapping is already saved: saving it again would only lose its status. */
+const same = computed(() => mine.value.some((c) => c.channel === map.channel && (c.hat ?? '') === map.hat
+  && (c.sign === -1) === map.invert));
 function saveMapping() {
-  const l = props.layout;
-  if (!l || map.channel < 0) return;
+  if (!props.layout || map.channel < 0 || same.value) return;
   const hat = props.input.kind === 'hat' && map.hat ? map.hat : undefined;
-  const live = heard.value?.channel === map.channel;
-  const tested = live ? { ...testedHere(props.sys), ...(by() && { by: by()!.slice(0, 200) }) } : undefined;
-  const fact: ChannelFact = {
-    input: props.input.id, channel: map.channel, ...(hat && { hat }), ...(map.invert && { sign: -1 as const }),
-    ...(live ? { rest: heard.value!.rest } : {}),
-    status: live ? 'tested' : 'guessed', ...(tested && { tested }),
-    sources: [ownerSource(live ? `moved it: ${channelName(map.channel)}` : `picked by hand: ${channelName(map.channel)}`)],
-  };
-  const { channels } = mapChannel(l.channels, fact);
-  emit('save', 'layout', { ...l, channels, ...(live && l.status !== 'shipped' && { status: 'tested', tested }) });
   heard.value = null;
+  saveFact({
+    input: props.input.id, channel: map.channel, ...(hat && { hat }), ...(map.invert && { sign: -1 as const }),
+    status: 'guessed', sources: [ownerSource(`picked by hand: ${channelName(map.channel)}`)],
+  });
 }
 const unmap = (c: ChannelFact) => props.layout && emit('save', 'layout', { ...props.layout, channels: props.layout.channels.filter((x) => x !== c) });
 
@@ -152,7 +174,13 @@ function saveInput() {
         <ul class="channel-list">
           <li v-for="c in mine" :key="`${c.channel}-${c.hat ?? ''}`">
             <code>{{ channelName(c.channel) }}</code><span v-if="c.hat" class="small muted">({{ tr.hat }} {{ c.hat }})</span><span v-if="c.sign === -1" class="small muted">({{ tr.inverted }})</span>
-            <span :class="['pill', c.status]">{{ tr.status[c.status] }}</span>
+            <span :class="['pill', c.status]" :title="tr.tips.status">{{ tr.status[c.status] }}</span>
+            <span class="grow" />
+            <template v-if="confirming === c">
+              <span class="listen small" role="status"><span class="dot" />{{ ux.confirmMove(input.label, channelName(c.channel)) }}</span>
+              <button type="button" class="sm" @click="stopConfirming">{{ tr.cancel }}</button>
+            </template>
+            <button v-else-if="pad && HAND.includes(c.status)" type="button" class="sm primary" :title="tr.tips.confirmMapping" @click="confirmOnController(c)">{{ ux.confirmMapping }}</button>
             <button type="button" class="sm ghost danger" :title="tr.tips.unmap" @click="unmap(c)">{{ tr.unmap }}</button>
           </li>
           <li v-if="!mine.length" class="muted">{{ tr.notMappedHere(input.label) }}</li>
@@ -167,7 +195,7 @@ function saveInput() {
             </div>
             <div v-else class="row">
               <button type="button" class="primary" :title="tr.tips.listen" @click="listen">◉ {{ tr.listen }}</button>
-              <span v-if="heard" class="notice small" role="status">{{ tr.heard(channelName(heard.channel)) }}</span>
+              <span v-if="heard" class="notice small" role="status">{{ ux.mappedTested(heard) }}</span>
               <span v-else class="small muted">{{ ux.listenHelp }}</span>
             </div>
           </template>
@@ -192,12 +220,10 @@ function saveInput() {
         </div>
         <p v-if="replaces.length" class="callout warn small">{{ tr.replaces(channelName(map.channel), replaces.join(', ')) }}</p>
         <div class="spread">
-          <span v-if="map.channel >= 0" class="row small" role="status">
-            <span :class="['pill', heard?.channel === map.channel ? 'tested' : 'guessed']">{{ heard?.channel === map.channel ? tr.confirmedPill : tr.notConfirmedPill }}</span>
-            <span class="muted">{{ heard?.channel === map.channel ? tr.savesTested(channelName(map.channel)) : pad ? tr.savesGuessed(channelName(map.channel)) : tr.savesGuessedNoPad }}</span>
-          </span>
+          <span v-if="same" class="small muted" role="status">{{ ux.alreadyMapped(channelName(map.channel)) }}</span>
+          <span v-else-if="map.channel >= 0" class="small muted" role="status">{{ ux.savesGuessedHand }}</span>
           <span v-else />
-          <button type="button" class="primary" :disabled="map.channel < 0 || busy" :title="tr.tips.saveMapping" @click="saveMapping">
+          <button type="button" class="primary" :disabled="map.channel < 0 || same || busy" :title="tr.tips.saveMapping" @click="saveMapping">
             {{ map.channel < 0 ? tr.pickChannel : tr.saveMapping(channelName(map.channel)) }}</button>
         </div>
       </template>

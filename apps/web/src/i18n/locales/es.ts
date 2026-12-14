@@ -1389,6 +1389,12 @@ export const es: Messages = {
     saveControl: 'Guardar el control',
     // The manager's screens, buttons and help (docs/CONTROLLER_DB.md, "The manager").
     ux: {
+      mapStatusTip: 'Qué tan seguro es el canal en esta distribución. Probado significa que se movió en ese canal al mover el control.',
+      confirmMapping: 'Confirmar en el mando',
+      confirmMove: (label: string, channel: string) => `Mueve ${label} ahora para confirmar que está en ${channel}.`,
+      mappedTested: (channel: string) => `Asignado a ${channel} y marcado como probado, porque se movió al mover el control.`,
+      alreadyMapped: (channel: string) => `Ya está asignado a ${channel}.`,
+      savesGuessedHand: 'Se guarda como supuesto. Usa Confirmar en el mando para marcarlo como probado.',
       sticksGroup: 'Sticks (todas las aeronaves)',
       statusHand: 'Probado y Publicado nunca se eligen a mano, así se mantienen ciertos: comprobarlo en el mando real lo marca como probado, y Publicar lo marca como publicado.',
       hintsTitle: (n: number) => (n === 1 ? '1 asignación de configuraciones guardadas en el juego' : `${n} asignaciones de configuraciones guardadas en el juego`),
@@ -1530,6 +1536,7 @@ export const es: Messages = {
       place: 'Dónde está la entrada en el dibujo, de 0 a 100 en horizontal y vertical.',
       useHints: 'Asigna todas las sugerencias de abajo en la distribución mostrada, como supuestas.',
       useHint: 'Asigna este canal en la distribución mostrada, como supuesto: a la entrada con esta acción, o a una entrada nueva.',
+      confirmMapping: 'Escucha el mando: mover esta entrada en su canal marca la asignación como probada para esta distribución.',
     },
     noIssues: 'No hay problemas aquí.',
   },

@@ -163,6 +163,9 @@ const channelsOf = (id: string) => {
     .map((c) => (c.channel >= axes ? t.inputNames.button(c.channel - axes + 1) : t.inputNames.axis(c.channel + 1))
       + (c.hat ? ` (${c.hat})` : '') + (c.sign === -1 ? ` (${tr.inverted})` : '')).join(', ');
 };
+/** The weakest status of an input's mappings in the layout shown: one guessed channel makes it guessed. */
+const mapStatus = (id: string) => shown.value?.channels.filter((c) => c.input === id)
+  .map((c) => c.status).sort((a, b) => FACT_STATUSES.indexOf(a) - FACT_STATUSES.indexOf(b))[0];
 /** Springs back, stays where left, or not set: selfCentring for a stick, momentary otherwise. */
 const letGoOf = (i: KnownInput): '' | 'back' | 'stays' => {
   const v = i.kind === 'stick' ? i.selfCentring : i.momentary;
@@ -472,6 +475,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
                 <td>
                   <div class="map-cell">
                     <code v-if="channelsOf(i.id)">{{ channelsOf(i.id) }}</code>
+                    <span v-if="mapStatus(i.id)" :class="['pill', mapStatus(i.id)]" :title="ux.mapStatusTip">{{ tr.status[mapStatus(i.id)!] }}</span>
                     <span v-else class="none">{{ tr.notMapped }}</span>
                     <button v-if="shown || strayPad" type="button" :class="['sm', { primary: !channelsOf(i.id) }]" :title="tr.tips.map" @click.stop="open = i.id">
                       {{ channelsOf(i.id) ? ux.change : tr.mapButton }}</button>
