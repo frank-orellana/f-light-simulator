@@ -212,6 +212,11 @@ const worldVertex = /* glsl */ `
     vec3 centre = (finalWorld * vec4(treeCentre, 1.0)).xyz;
     float size = length(finalWorld[1].xyz) * treeLook.y;
     vec3 view = normalize(vEyePosition.xyz - centre);
+    // Seen from below its centre, a tree shows its side view (local.y below): the quad faces
+    // that way too, upright. Tilted to the eye, it would draw the foot nearer and higher than
+    // the ground it stands on, and the tree would rise off it as the camera comes close.
+    vec3 level = vec3(view.x, max(view.y, 0.0), view.z);
+    view = dot(level, level) > 1e-6 ? normalize(level) : vec3(0.0, 0.0, 1.0);
     vec3 up = vec3(0.0, 1.0, 0.0) - view * view.y;
     up = dot(up, up) > 1e-6 ? normalize(up) : vec3(0.0, 0.0, 1.0);
     vec3 right = cross(view, up);
