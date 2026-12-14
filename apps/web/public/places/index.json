@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-14T07:41:24.640Z",
+  "generated": "2026-12-14T08:34:10.346Z",
   "places": [
     {
       "id": "airport:KBOS",
@@ -9,9 +9,9 @@
       "kind": "airport",
       "lat": 42.36294444,
       "lon": -71.00638888,
-      "version": 1,
+      "version": 2,
       "path": "kbos/place.json",
-      "bytes": 5282297,
+      "bytes": 8738796,
       "shippable": true
     },
     {

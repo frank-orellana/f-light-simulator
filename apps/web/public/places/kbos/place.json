@@ -4,9 +4,9 @@
   "slug": "kbos",
   "name": "Boston Logan International Airport",
   "kind": "airport",
-  "version": 1,
-  "built": "2026-12-14T07:40:58.948Z",
-  "builder": "geodata build-place 3",
+  "version": 2,
+  "built": "2026-12-14T08:33:54.338Z",
+  "builder": "geodata build-place 5",
   "origin": {
     "lat": 42.36294444,
     "lon": -71.00638888,
@@ -25,17 +25,188 @@
   "airport": {
     "icao": "KBOS",
     "faaSiteNo": "08778.A",
-    "faaCycle": "2026-11-26",
+    "faaCycle": "26_Nov_2026",
     "patternAltitude_m": null,
     "src": {
       "patternAltitude_ft": null
     },
+    "magVar_deg": -15,
+    "towerType": "ATCT",
+    "windsock": true,
+    "segmentedCircle": false,
+    "beacon": "WG",
+    "frequencies": [
+      {
+        "type": "APP",
+        "description": "BOSTON APP NORTH",
+        "mhz": 118.25
+      },
+      {
+        "type": "APP",
+        "description": "BOSTON APP WEST",
+        "mhz": 120.6
+      },
+      {
+        "type": "APP",
+        "description": "BOSTON APP SOUTH",
+        "mhz": 127.2
+      },
+      {
+        "type": "ATIS",
+        "description": "ATIS",
+        "mhz": 135
+      },
+      {
+        "type": "CLD",
+        "description": "CLNC DEL",
+        "mhz": 121.65
+      },
+      {
+        "type": "DEP",
+        "description": "BOSTON DEP",
+        "mhz": 133
+      },
+      {
+        "type": "GND",
+        "description": "BOSTON GROUND",
+        "mhz": 121.75
+      },
+      {
+        "type": "GND",
+        "description": "GND",
+        "mhz": 121.9
+      },
+      {
+        "type": "GTE",
+        "description": "GATE",
+        "mhz": 134.05
+      },
+      {
+        "type": "RDO",
+        "description": "BRIDGEPORT RDO",
+        "mhz": 122.4
+      },
+      {
+        "type": "TWR",
+        "description": "BOSTON TWR WEST",
+        "mhz": 128.8
+      },
+      {
+        "type": "TWR",
+        "description": "BOSTON TWR EAST",
+        "mhz": 132.225
+      },
+      {
+        "type": "UNIC",
+        "description": "UNICOM",
+        "mhz": 122.95
+      }
+    ],
+    "navaids": [
+      {
+        "ident": "BOS",
+        "name": "Boston",
+        "type": "VORTAC",
+        "mhz": 112.7,
+        "lat": 42.357398986816406,
+        "lon": -70.989501953125
+      },
+      {
+        "ident": "LI",
+        "name": "Hullz",
+        "type": "NDB",
+        "khz": 346,
+        "lat": 42.3031005859375,
+        "lon": -70.9218978881836
+      },
+      {
+        "ident": "LQ",
+        "name": "Lyndy",
+        "type": "NDB",
+        "khz": 382,
+        "lat": 42.45199966430664,
+        "lon": -70.96330261230469
+      },
+      {
+        "ident": "BO",
+        "name": "Miltt",
+        "type": "NDB",
+        "khz": 375,
+        "lat": 42.273799896240234,
+        "lon": -71.04920196533203
+      },
+      {
+        "ident": "SKR",
+        "name": "Shaker Hill",
+        "type": "NDB",
+        "khz": 251,
+        "lat": 42.4556999206543,
+        "lon": -71.17849731445312
+      },
+      {
+        "ident": "TOF",
+        "name": "Topsfield",
+        "type": "NDB",
+        "khz": 269,
+        "lat": 42.619300842285156,
+        "lon": -70.95680236816406
+      },
+      {
+        "ident": "OW",
+        "name": "Stoge",
+        "type": "NDB",
+        "khz": 397,
+        "lat": 42.119598388671875,
+        "lon": -71.12830352783203
+      },
+      {
+        "ident": "BE",
+        "name": "Bedds",
+        "type": "NDB",
+        "khz": 332,
+        "lat": 42.479801177978516,
+        "lon": -71.38860321044922
+      },
+      {
+        "ident": "LW",
+        "name": "Haget",
+        "type": "NDB",
+        "khz": 402,
+        "lat": 42.644100189208984,
+        "lon": -71.19709777832031
+      },
+      {
+        "ident": "IMR",
+        "name": "Marshfield",
+        "type": "NDB",
+        "khz": 368,
+        "lat": 42.097900390625,
+        "lon": -70.67530059814453
+      },
+      {
+        "ident": "LWM",
+        "name": "Lawrence",
+        "type": "VOR-DME",
+        "mhz": 112.5,
+        "lat": 42.74039840698242,
+        "lon": -71.09480285644531
+      },
+      {
+        "ident": "IHM",
+        "name": "Mansfield",
+        "type": "NDB",
+        "khz": 220,
+        "lat": 42.00279998779297,
+        "lon": -71.19709777832031
+      }
+    ],
     "runways": [
       {
         "id": "04L/22R",
         "length_m": 2396.947,
         "width_m": 45.72,
         "surface": "ASPH",
+        "edgeLights": "HIGH",
         "src": {
           "length_ft": 7864,
           "width_ft": 150
@@ -48,6 +219,10 @@
             "lon": -71.01433852,
             "elevation_m": 4.237,
             "displacedThreshold_m": null,
+            "marking": "PIR",
+            "vgsi": "P4L",
+            "glideAngle_deg": 3.1,
+            "reil": true,
             "src": {
               "elevation_ft": 13.9,
               "displacedThreshold_ft": null
@@ -60,6 +235,9 @@
             "lon": -71.00451386,
             "elevation_m": 4.542,
             "displacedThreshold_m": 249.631,
+            "marking": "PIR",
+            "vgsi": "P4L",
+            "glideAngle_deg": 3,
             "src": {
               "elevation_ft": 14.9,
               "displacedThreshold_ft": 819
@@ -72,6 +250,7 @@
         "length_m": 3049.829,
         "width_m": 45.72,
         "surface": "ASPH",
+        "edgeLights": "HIGH",
         "src": {
           "length_ft": 10006,
           "width_ft": 150
@@ -84,6 +263,11 @@
             "lon": -71.01179388,
             "elevation_m": 5.73,
             "displacedThreshold_m": 352.044,
+            "marking": "PIR",
+            "vgsi": "P4L",
+            "glideAngle_deg": 3,
+            "approachLights": "ALSF2",
+            "ils": "ILS/DME",
             "src": {
               "elevation_ft": 18.8,
               "displacedThreshold_ft": 1155
@@ -96,6 +280,11 @@
             "lon": -70.99929091,
             "elevation_m": 4.42,
             "displacedThreshold_m": 365.455,
+            "marking": "PIR",
+            "vgsi": "P4R",
+            "glideAngle_deg": 3,
+            "approachLights": "MALSF",
+            "ils": "ILS/DME",
             "src": {
               "elevation_ft": 14.5,
               "displacedThreshold_ft": 1199
@@ -108,6 +297,7 @@
         "length_m": 2133.905,
         "width_m": 45.72,
         "surface": "ASPH",
+        "edgeLights": "HIGH",
         "src": {
           "length_ft": 7001,
           "width_ft": 150
@@ -120,6 +310,7 @@
             "lon": -71.01289408,
             "elevation_m": 5.09,
             "displacedThreshold_m": null,
+            "marking": "BSC",
             "src": {
               "elevation_ft": 16.7,
               "displacedThreshold_ft": null
@@ -132,6 +323,11 @@
             "lon": -70.98770211,
             "elevation_m": 4.511,
             "displacedThreshold_m": null,
+            "marking": "PIR",
+            "vgsi": "P4L",
+            "glideAngle_deg": 3,
+            "reil": true,
+            "ils": "ILS/DME",
             "src": {
               "elevation_ft": 14.8,
               "displacedThreshold_ft": null
@@ -144,6 +340,7 @@
         "length_m": 1524,
         "width_m": 30.48,
         "surface": "ASPH",
+        "edgeLights": "HIGH",
         "src": {
           "length_ft": 5000,
           "width_ft": 100
@@ -156,6 +353,7 @@
             "lon": -71.02327461,
             "elevation_m": 4.877,
             "displacedThreshold_m": null,
+            "marking": "BSC",
             "src": {
               "elevation_ft": 16,
               "displacedThreshold_ft": null
@@ -168,6 +366,10 @@
             "lon": -71.00824558,
             "elevation_m": 5.822,
             "displacedThreshold_m": null,
+            "marking": "PIR",
+            "vgsi": "P4L",
+            "glideAngle_deg": 3,
+            "reil": true,
             "src": {
               "elevation_ft": 19.1,
               "displacedThreshold_ft": null
@@ -180,6 +382,7 @@
         "length_m": 779.374,
         "width_m": 30.48,
         "surface": "ASPH",
+        "edgeLights": "MED",
         "src": {
           "length_ft": 2557,
           "width_ft": 100
@@ -192,6 +395,7 @@
             "lon": -71.00861241,
             "elevation_m": 4.511,
             "displacedThreshold_m": null,
+            "marking": "BSC",
             "src": {
               "elevation_ft": 14.8,
               "displacedThreshold_ft": null
@@ -204,6 +408,9 @@
             "lon": -71.00194466,
             "elevation_m": 4.267,
             "displacedThreshold_m": null,
+            "marking": "BSC",
+            "vgsi": "P4R",
+            "glideAngle_deg": 3,
             "src": {
               "elevation_ft": 14,
               "displacedThreshold_ft": null
@@ -216,6 +423,7 @@
         "length_m": 3073.298,
         "width_m": 45.72,
         "surface": "ASPH",
+        "edgeLights": "HIGH",
         "src": {
           "length_ft": 10083,
           "width_ft": 150
@@ -228,6 +436,11 @@
             "lon": -71.01789213,
             "elevation_m": 5.761,
             "displacedThreshold_m": 268.834,
+            "marking": "PIR",
+            "vgsi": "P4L",
+            "glideAngle_deg": 3,
+            "approachLights": "MALSR",
+            "ils": "ILS/DME",
             "src": {
               "elevation_ft": 18.9,
               "displacedThreshold_ft": 882
@@ -240,6 +453,11 @@
             "lon": -70.99158605,
             "elevation_m": 4.785,
             "displacedThreshold_m": null,
+            "marking": "PIR",
+            "vgsi": "P4R",
+            "glideAngle_deg": 3,
+            "approachLights": "ALSF2",
+            "ils": "ILS/DME",
             "src": {
               "elevation_ft": 15.7,
               "displacedThreshold_ft": null
@@ -277,21 +495,21 @@
       {
         "name": "far",
         "file": "far.jpg",
-        "half_m": 2500,
-        "pixels": 2048,
+        "half_m": 3500,
+        "pixels": 4096,
         "sourceId": "us-ma-massgis-ortho-2025"
       },
       {
         "name": "near",
         "file": "near.jpg",
-        "half_m": 1000,
-        "pixels": 2048,
+        "half_m": 2000,
+        "pixels": 4096,
         "sourceId": "us-ma-massgis-ortho-2025"
       },
       {
         "name": "pilot",
         "file": "pilot.jpg",
-        "half_m": 300,
+        "half_m": 500,
         "pixels": 2048,
         "centre": [
           -853,
@@ -323,6 +541,15 @@
   },
   "landmarks": [],
   "worldReach_m": 10000,
+  "detailZones": [
+    {
+      "name": "KBOS",
+      "x": 74.183,
+      "z": 56.04,
+      "radius_m": 3750,
+      "maxZoom": 15
+    }
+  ],
   "sources": [
     {
       "id": "faa-nasr",
@@ -331,7 +558,7 @@
       "commercialRedistribution": "yes",
       "attributionRequired": "no",
       "termsUrl": "https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/2026-12-24",
-      "vintage": "2026-11-26"
+      "vintage": "26_Nov_2026"
     },
     {
       "id": "us-ma-massgis-ortho-2025",
@@ -377,8 +604,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 1360,
-      "sha256": "815a97378a211319c93d128f5fb98b86d66985da34c4faead831ba5d1f05118b"
+      "bytes": 1361,
+      "sha256": "bdd3cfdb6016ff8197d44d8345b89bb2dd1af5b4798799cb7ebd085539e18e4d"
     },
     {
       "path": "buildings.json",
@@ -387,18 +614,18 @@
     },
     {
       "path": "far.jpg",
-      "bytes": 581690,
-      "sha256": "23852c3cd7f3bcd71f1962cfc8c23109b780ebfcefac27ee49a0d6b6f6ca4a28"
+      "bytes": 2564903,
+      "sha256": "f282f877020ffea6e6a2f951f065cb37d6e5b9a633b03eee3c1021d850727cbc"
     },
     {
       "path": "near.jpg",
-      "bytes": 453142,
-      "sha256": "8751ae0007d82337d66dc054d6123ccec6c6e41c6f7691571644d2cf4fb2374f"
+      "bytes": 1875528,
+      "sha256": "77cd09017e90a4acc62e8b61a6083607549aaba47b8abeed85eca9965d7f1476"
     },
     {
       "path": "pilot.jpg",
-      "bytes": 336714,
-      "sha256": "62a02fc602e1123299660dd00db99df6fc4926c82f52f837902384f1d553dff4"
+      "bytes": 382396,
+      "sha256": "65421797a4df177f92a1ea871bbc5789cc33c4d83f56c0eb369c7c6cbd692e01"
     },
     {
       "path": "terrain.bin",
