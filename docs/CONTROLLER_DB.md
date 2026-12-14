@@ -233,6 +233,13 @@ made from its label; a switch has one notch per position. The dev screen highlig
 that moved and the selected one, and Edit drawing opens an editor: drag inputs to their
 places, nudge with the arrow keys, drop under the line to take one off, set short names.
 
+**Suggestions from saved setups:** setups players saved in the game's controller setup with
+this controller (telemetry) suggest a channel for an input with no channel yet in the layout
+shown, under Not mapped in the table and in the input's dialog, with Use (saved as guessed).
+What is mapped here wins: a suggestion never moves a mapped input or takes a mapped channel.
+Actions no input has are offered under the table as new inputs. The input dialog also edits
+the input's default actions, like the table.
+
 **Game controller files:** Export for the game writes the layout shown as a controller file the
 game imports in its settings (`profileFromLayout` in `files.ts`). Import a game file reads one
 back and maps its actions into the layout shown as guessed (`channelsFromProfile`); a control
