@@ -1,0 +1,111 @@
+# Controller database
+
+What the game knows about real controllers: their inputs by the maker's names, how each
+browser reads them, the default action for each input, and the known issues. It is built on
+the server in dev, checked by the owner on real hardware, and shipped into the game as data.
+
+The requirements, one checkbox each, are in [TODO.md, "Controller database"](TODO.md).
+How the game reads controllers at all is in [CONTROLLERS.md](CONTROLLERS.md).
+
+## Records
+
+All types and checks are in `packages/core/src/controllers/db.ts`. The database is five flat
+lists, each record with a stable id:
+
+| Record | Id | What it holds |
+| --- | --- | --- |
+| Model | `radiomaster-pocket` | name, maker, type (radio, gamepad, flightstick...), notes, image |
+| Input | `radiomaster-pocket/sa` | the maker's label, kind (stick, switch, button, hat, trigger, slider, knob), stick and axis, positions, self-centring, momentary, where it is, its place on the drawing, default actions |
+| Connection | `radiomaster-pocket/usb` | USB, Bluetooth or other (`via`: "Betaflight on a Tinyhawk 3", "WebXR") |
+| Layout | `radiomaster-pocket/usb/classic-chromium-windows` | how one browser reads the model on one connection: what it must match, and which raw channel each input is on |
+| Known issue | `firefox-switch-pro-bluetooth` | title, details, the models it affects (none: every controller), browser, version range, OS, platform, connection, open or fixed, link |
+
+Ids made by the seed are readable slugs. Ids made in the app are the slug of the name plus a
+short random part, so two people adding the same controller in dev never collide when synced.
+
+A stick is two inputs, one per axis (`left-x`, `left-y`), so each axis can have its own
+channel, sign and action. The drawing gives both one mark.
+
+### Every fact says where it came from
+
+Models, inputs, connections, layouts, issues, each default action and each channel carry:
+
+- `status`: `guessed`, `looked_up`, `tested` or `shipped`.
+- `sources`: a web page (address and date), a project doc, the owner, or the app's own capture.
+- `tested`: who, browser, OS, platform and date. Required when the status is `tested`.
+- `editedBy`: `seed` or `owner`, and `updatedAt`.
+
+`tested` and `shipped` come only from the owner through the dev screen. The seed, and
+anything an agent writes, can only be `guessed` or `looked_up`: `validateDb(db, { seed: true })`
+refuses the other two, and the server's seed import uses it.
+
+### Actions
+
+An input's actions are the game's own functions (`throttle`, `roll`, `arm`, `flightMode`,
+`gear`...), never another program's action names. Stick actions are written for Mode 2; the
+game remaps them to the pilot's mode (`remapMode`). An input may list several actions, in
+order: the first one that is still free wins, and switches share an input only when
+`canShareInput` allows it (SA arms a drone and lowers an airplane's gear).
+
+The seed's defaults follow CONTROLLERS.md, "By type". What vendors and MSFS use is recorded as
+a source next to it, not copied as the action.
+
+## Where it lives
+
+The database is on the server (`apps/server`, D1; local SQLite under `wrangler dev`), so the
+ids are the same everywhere and a later sync to production needs no migration of ids.
+
+- Reading everything and writing: only in dev, or with the admin token (`ADMIN_TOKEN`).
+- Reading what shipped: public, for a later live update of the game's defaults.
+- The seed import adds what is missing and updates only records the seed wrote that are
+  still guessed or looked up. It never touches what the owner edited, tested or shipped.
+
+## Seed
+
+`packages/core/src/data/controllers/seed.json`, loaded with **Load the seed** on the dev
+screen. It covers the owner's controllers: RadioMaster Pocket, Thrustmaster T.Flight HOTAS
+One, Switch Pro Controller, Joy-Con L, R and the pair, Emax E8 (direct and through Betaflight
+on a Tinyhawk 3), and the Quest 3 Touch Plus remotes, plus the known browser issues. Every
+fact links where it was looked up (on 2026-12-14). What could not be confirmed is marked
+`guessed` and says so in its notes.
+
+## Shipping
+
+When every channel and action of a layout is right, the owner ships it on the dev screen.
+`pnpm controllers:export` then writes the shipped models, inputs, connections, layouts and
+issues into `packages/core/src/data/controllers/shipped.json`, which the game imports
+(`packages/core/src/controllers/shipped.ts`). The game works offline with only that file.
+
+## At runtime
+
+`packages/core/src/controllers/match.ts`:
+
+1. The model key (`vendor:product`, or the cleaned name) or one of the layout's ids must match.
+2. Then the browser (or its engine), version range, OS, platform and the counts score it.
+   Another browser with the same counts is a close match; same browser with other counts is a
+   guess; another browser *and* other counts is not a match.
+3. `mappingFromLayout` builds the mapping from the layout's channels and the inputs' actions.
+
+A good match fills the mapping and asks the player to check it. The guided calibration stays
+available, and a guess is shown as a guess.
+
+The system is read from the user agent by `systemFromUserAgent` (browser, engine, major
+version, OS, platform). Only those coarse values are stored with a layout; the user agent never is.
+
+## The drawing
+
+`controllerSvg` in `packages/core/src/controllers/drawing.ts` draws a controller from its
+inputs: a simple body per type, one mark per input at its `at` place (a 200 by 120 box), and
+inputs with no place in a row underneath. The dev screen highlights the input that moved and
+the selected one. The owner can also upload a photo as the model's image; nothing from vendor
+sites is fetched or committed.
+
+## Decisions
+
+- Flat lists with stable ids, not one nested document per controller: the server stores and
+  edits one record at a time, and a sync can merge record by record.
+- A stick is two inputs, one per axis.
+- Actions are game functions in Mode 2.
+- Defaults follow CONTROLLERS.md; looked-up vendor and MSFS defaults are sources.
+- `editedBy` decides what a seed import may overwrite.
+- A `doc` source kind for facts from this project's own docs.

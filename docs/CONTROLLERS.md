@@ -165,7 +165,8 @@ What we know about a connected controller: id, model key, standard mapping or no
 button counts, browser and OS. The same model can report differently over cable and
 Bluetooth, and in different browsers and OSes (axis order, hat as axis or buttons). So a
 guessed setup is looked up by model key **and** browser and OS family, falling back to model
-key alone only if the axis and button counts match.
+key alone only if the axis and button counts match. The known layouts behind this, with the
+maker's input names, are in the controller database: [CONTROLLER_DB.md](CONTROLLER_DB.md).
 
 ## Best guesses
 Being able to say "we know this controller" is what makes setup frictionless. Guesses come

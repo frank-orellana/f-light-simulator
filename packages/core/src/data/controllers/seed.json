@@ -1,0 +1,6795 @@
+{
+ "models": [
+  {
+   "id": "radiomaster-pocket",
+   "name": "RadioMaster Pocket",
+   "maker": "RadioMaster",
+   "type": "radio",
+   "notes": "Compact EdgeTX radio (ELRS or CC2500 module). SA and SD 2-position, SB and SC 3-position, SE momentary, S1 knob. Which channel each control is on depends on the model's mixer in EdgeTX.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://xcopter.com/download/Pocket_User_Manual.pdf",
+     "at": "2026-12-14",
+     "title": "RadioMaster Pocket user manual"
+    },
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/radiomaster-pocket",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: RadioMaster Pocket review"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one",
+   "name": "Thrustmaster T.Flight HOTAS One",
+   "maker": "Thrustmaster",
+   "type": "flightstick",
+   "notes": "Xbox and PC HOTAS: stick with twist, detachable throttle with a rudder rocker, POV hat, 14 buttons and 5 axes. Set the selector to PC before plugging in; the GUIDE button toggles between 4/6-axis mode (rocker coupled to the twist) and 5/8-axis mode.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
+     "at": "2026-12-14",
+     "title": "T.Flight HOTAS One manual (copy)"
+    },
+    {
+     "kind": "web",
+     "url": "https://support.thrustmaster.com/en/product/t-flight-hotas-one-en/",
+     "at": "2026-12-14",
+     "title": "Thrustmaster support: T.Flight HOTAS One"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "nintendo-switch-pro",
+   "name": "Nintendo Switch Pro Controller",
+   "maker": "Nintendo",
+   "type": "gamepad",
+   "notes": "Chromium has its own driver for it (USB and Bluetooth) and lays it out as a standard gamepad. Over a USB cable Windows often shows nothing.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    },
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: Nintendo controller driver"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "nintendo-joy-con-l",
+   "name": "Nintendo Joy-Con (L)",
+   "maker": "Nintendo",
+   "type": "gamepad",
+   "notes": "One Joy-Con held sideways. Chromium lays it out as a small standard gamepad, turned for sideways use. Bluetooth only on a PC. Not yet connected to a PC by the owner.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    },
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: Nintendo controller driver"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "nintendo-joy-con-r",
+   "name": "Nintendo Joy-Con (R)",
+   "maker": "Nintendo",
+   "type": "gamepad",
+   "notes": "One Joy-Con held sideways. Chromium lays it out as a small standard gamepad, turned for sideways use. Bluetooth only on a PC. Not yet connected to a PC by the owner.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    },
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: Nintendo controller driver"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "nintendo-joy-con-pair",
+   "name": "Nintendo Joy-Con (L and R together)",
+   "maker": "Nintendo",
+   "type": "gamepad",
+   "notes": "Chromium joins a left and a right Joy-Con connected on the same bus into one \"Joy-Con L+R\" gamepad, laid out like the Pro Controller.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+    },
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: Nintendo controller driver"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "emax-e8",
+   "name": "Emax E8",
+   "maker": "Emax",
+   "type": "radio",
+   "notes": "The 8-channel FrSky-compatible radio of the Tinyhawk III RTF kit: two 3-position and two 2-position switches (AUX1-AUX4). Its firmware is not named by any source. Over micro-USB it gives its channels to simulators; the Tinyhawk's Betaflight can relay it too.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/emax/e8-transmitter-manual",
+     "at": "2026-12-14",
+     "title": "Emax E8 manual (copy)"
+    },
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/emax-tinyhawk-3-rtf/",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: Tinyhawk 3 RTF"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "meta-quest-3-touch-plus-left",
+   "name": "Meta Quest 3 Touch Plus (left)",
+   "maker": "Meta",
+   "type": "gamepad",
+   "notes": "A Quest 3 hand remote. Only seen as a WebXR input source inside an immersive session (not a gamepad in the flat Quest browser). Profiles: meta-quest-touch-plus, oculus-touch-v3, oculus-touch.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+     "at": "2026-12-14",
+     "title": "WebXR input profiles: meta-quest-touch-plus"
+    },
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
+     "at": "2026-12-14",
+     "title": "W3C WebXR Gamepads Module"
+    },
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "meta-quest-3-touch-plus-right",
+   "name": "Meta Quest 3 Touch Plus (right)",
+   "maker": "Meta",
+   "type": "gamepad",
+   "notes": "A Quest 3 hand remote. Only seen as a WebXR input source inside an immersive session (not a gamepad in the flat Quest browser). Profiles: meta-quest-touch-plus, oculus-touch-v3, oculus-touch.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+     "at": "2026-12-14",
+     "title": "WebXR input profiles: meta-quest-touch-plus"
+    },
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
+     "at": "2026-12-14",
+     "title": "W3C WebXR Gamepads Module"
+    },
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  }
+ ],
+ "inputs": [
+  {
+   "id": "radiomaster-pocket/left-x",
+   "modelId": "radiomaster-pocket",
+   "label": "Left stick (left/right)",
+   "kind": "stick",
+   "order": 1,
+   "actions": [
+    {
+     "name": "yaw",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://xcopter.com/download/Pocket_User_Manual.pdf",
+     "at": "2026-12-14",
+     "title": "RadioMaster Pocket user manual"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 62,
+    "y": 82
+   },
+   "stick": "left",
+   "axis": "x",
+   "selfCentring": true
+  },
+  {
+   "id": "radiomaster-pocket/left-y",
+   "modelId": "radiomaster-pocket",
+   "label": "Left stick (up/down)",
+   "kind": "stick",
+   "order": 2,
+   "actions": [
+    {
+     "name": "throttle",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    },
+    {
+     "name": "collective",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://xcopter.com/download/Pocket_User_Manual.pdf",
+     "at": "2026-12-14",
+     "title": "RadioMaster Pocket user manual"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 62,
+    "y": 82
+   },
+   "stick": "left",
+   "axis": "y",
+   "selfCentring": false
+  },
+  {
+   "id": "radiomaster-pocket/right-x",
+   "modelId": "radiomaster-pocket",
+   "label": "Right stick (left/right)",
+   "kind": "stick",
+   "order": 3,
+   "actions": [
+    {
+     "name": "roll",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://xcopter.com/download/Pocket_User_Manual.pdf",
+     "at": "2026-12-14",
+     "title": "RadioMaster Pocket user manual"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 138,
+    "y": 82
+   },
+   "stick": "right",
+   "axis": "x",
+   "selfCentring": true
+  },
+  {
+   "id": "radiomaster-pocket/right-y",
+   "modelId": "radiomaster-pocket",
+   "label": "Right stick (up/down)",
+   "kind": "stick",
+   "order": 4,
+   "actions": [
+    {
+     "name": "pitch",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://xcopter.com/download/Pocket_User_Manual.pdf",
+     "at": "2026-12-14",
+     "title": "RadioMaster Pocket user manual"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 138,
+    "y": 82
+   },
+   "stick": "right",
+   "axis": "y",
+   "selfCentring": true
+  },
+  {
+   "id": "radiomaster-pocket/sa",
+   "modelId": "radiomaster-pocket",
+   "label": "SA",
+   "kind": "switch",
+   "order": 5,
+   "actions": [
+    {
+     "name": "arm",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://oscarliang.com/radiomaster-pocket",
+       "at": "2026-12-14",
+       "title": "Oscar Liang: RadioMaster Pocket review"
+      },
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    },
+    {
+     "name": "gear",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/radiomaster-pocket",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: RadioMaster Pocket review"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 34,
+    "y": 30
+   },
+   "positions": 2,
+   "momentary": false,
+   "where": "top left, outer"
+  },
+  {
+   "id": "radiomaster-pocket/sb",
+   "modelId": "radiomaster-pocket",
+   "label": "SB",
+   "kind": "switch",
+   "order": 6,
+   "actions": [
+    {
+     "name": "flightMode",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://oscarliang.com/radiomaster-pocket",
+       "at": "2026-12-14",
+       "title": "Oscar Liang: RadioMaster Pocket review"
+      },
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/radiomaster-pocket",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: RadioMaster Pocket review"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 54,
+    "y": 26
+   },
+   "positions": 3,
+   "momentary": false,
+   "where": "top, left of centre"
+  },
+  {
+   "id": "radiomaster-pocket/sc",
+   "modelId": "radiomaster-pocket",
+   "label": "SC",
+   "kind": "switch",
+   "order": 7,
+   "actions": [
+    {
+     "name": "flaps",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/radiomaster-pocket",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: RadioMaster Pocket review"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 146,
+    "y": 26
+   },
+   "positions": 3,
+   "momentary": false,
+   "where": "top, right of centre"
+  },
+  {
+   "id": "radiomaster-pocket/sd",
+   "modelId": "radiomaster-pocket",
+   "label": "SD",
+   "kind": "switch",
+   "order": 8,
+   "actions": [
+    {
+     "name": "turtle",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://oscarliang.com/radiomaster-pocket",
+       "at": "2026-12-14",
+       "title": "Oscar Liang: RadioMaster Pocket review"
+      },
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    },
+    {
+     "name": "throttleHold",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/radiomaster-pocket",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: RadioMaster Pocket review"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 166,
+    "y": 30
+   },
+   "positions": 2,
+   "momentary": false,
+   "where": "top right, outer"
+  },
+  {
+   "id": "radiomaster-pocket/se",
+   "modelId": "radiomaster-pocket",
+   "label": "SE",
+   "kind": "button",
+   "order": 9,
+   "actions": [
+    {
+     "name": "reset",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/radiomaster-pocket",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: RadioMaster Pocket review"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 34,
+    "y": 46
+   },
+   "momentary": true,
+   "where": "top left, a push button"
+  },
+  {
+   "id": "radiomaster-pocket/s1",
+   "modelId": "radiomaster-pocket",
+   "label": "S1",
+   "kind": "knob",
+   "order": 10,
+   "actions": [],
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://xcopter.com/download/Pocket_User_Manual.pdf",
+     "at": "2026-12-14",
+     "title": "RadioMaster Pocket user manual"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 166,
+    "y": 46
+   },
+   "where": "top right, behind SD (reported)"
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/stick-x",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Stick (left/right)",
+   "kind": "stick",
+   "order": 1,
+   "actions": [
+    {
+     "name": "roll",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
+       "at": "2026-12-14",
+       "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+      },
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
+     "at": "2026-12-14",
+     "title": "T.Flight HOTAS One manual (copy)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 142,
+    "y": 40
+   },
+   "stick": "right",
+   "axis": "x",
+   "selfCentring": true
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/stick-y",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Stick (forward/back)",
+   "kind": "stick",
+   "order": 2,
+   "actions": [
+    {
+     "name": "pitch",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
+       "at": "2026-12-14",
+       "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+      },
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
+     "at": "2026-12-14",
+     "title": "T.Flight HOTAS One manual (copy)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 142,
+    "y": 40
+   },
+   "stick": "right",
+   "axis": "y",
+   "selfCentring": true
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/twist",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Twist",
+   "kind": "stick",
+   "order": 3,
+   "actions": [
+    {
+     "name": "yaw",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://thrustmaster.com/wp-content/uploads/2024/11/TFHO_Mapping_PC_MSFS24.pdf",
+       "at": "2026-12-14",
+       "title": "Thrustmaster: HOTAS One mapping for MSFS 2024"
+      },
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
+     "at": "2026-12-14",
+     "title": "T.Flight HOTAS One manual (copy)"
+    },
+    {
+     "kind": "web",
+     "url": "https://thrustmaster.com/wp-content/uploads/2024/11/TFHO_Mapping_PC_MSFS24.pdf",
+     "at": "2026-12-14",
+     "title": "Thrustmaster: HOTAS One mapping for MSFS 2024"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 142,
+    "y": 64
+   },
+   "selfCentring": true,
+   "where": "turning the stick handle"
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/throttle",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Throttle",
+   "kind": "slider",
+   "order": 4,
+   "actions": [
+    {
+     "name": "throttle",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
+       "at": "2026-12-14",
+       "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+      },
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    },
+    {
+     "name": "collective",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
+     "at": "2026-12-14",
+     "title": "T.Flight HOTAS One manual (copy)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 48,
+    "y": 80
+   },
+   "where": "detachable throttle unit"
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/rocker",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Rocker",
+   "kind": "slider",
+   "order": 5,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
+     "at": "2026-12-14",
+     "title": "T.Flight HOTAS One manual (copy)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 72,
+    "y": 96
+   },
+   "selfCentring": true,
+   "where": "on the throttle; rudder when the GUIDE mode separates it"
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/hat",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "POV hat",
+   "kind": "hat",
+   "order": 6,
+   "actions": [
+    {
+     "name": "view",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
+     "at": "2026-12-14",
+     "title": "T.Flight HOTAS One manual (copy)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 142,
+    "y": 14
+   },
+   "where": "top of the stick"
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/b1",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Button 1 (trigger)",
+   "kind": "trigger",
+   "order": 7,
+   "actions": [
+    {
+     "name": "brake",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
+       "at": "2026-12-14",
+       "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
+     "at": "2026-12-14",
+     "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 128,
+    "y": 26
+   },
+   "momentary": true,
+   "where": "stick, index finger"
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/b2",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Button 2",
+   "kind": "button",
+   "order": 8,
+   "actions": [
+    {
+     "name": "flightMode",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
+     "at": "2026-12-14",
+     "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 156,
+    "y": 24
+   },
+   "momentary": true
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/b3",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Button 3",
+   "kind": "button",
+   "order": 9,
+   "actions": [
+    {
+     "name": "arm",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
+     "at": "2026-12-14",
+     "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 156,
+    "y": 34
+   },
+   "momentary": true
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/b4",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Button 4",
+   "kind": "button",
+   "order": 10,
+   "actions": [
+    {
+     "name": "gear",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
+       "at": "2026-12-14",
+       "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+      }
+     ]
+    }
+   ],
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
+     "at": "2026-12-14",
+     "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 30,
+    "y": 96
+   },
+   "momentary": true
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/b5",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Button 5",
+   "kind": "button",
+   "order": 11,
+   "actions": [
+    {
+     "name": "flaps",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
+       "at": "2026-12-14",
+       "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+      }
+     ]
+    }
+   ],
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
+     "at": "2026-12-14",
+     "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 30,
+    "y": 70
+   },
+   "momentary": true
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/b6",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Button 6",
+   "kind": "button",
+   "order": 12,
+   "actions": [],
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
+     "at": "2026-12-14",
+     "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 66,
+    "y": 70
+   },
+   "momentary": true
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/b7",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Button 7",
+   "kind": "button",
+   "order": 13,
+   "actions": [],
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
+     "at": "2026-12-14",
+     "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 90,
+    "y": 70
+   },
+   "momentary": true
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/b8",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Button 8",
+   "kind": "button",
+   "order": 14,
+   "actions": [],
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
+     "at": "2026-12-14",
+     "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 90,
+    "y": 84
+   },
+   "momentary": true
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/view-button",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "VIEW",
+   "kind": "button",
+   "order": 15,
+   "actions": [
+    {
+     "name": "reset",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
+     "at": "2026-12-14",
+     "title": "T.Flight HOTAS One manual (copy)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 100,
+    "y": 100
+   },
+   "momentary": true,
+   "where": "base"
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/menu-button",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "MENU",
+   "kind": "button",
+   "order": 16,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
+     "at": "2026-12-14",
+     "title": "T.Flight HOTAS One manual (copy)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 116,
+    "y": 100
+   },
+   "momentary": true,
+   "where": "base"
+  },
+  {
+   "id": "nintendo-switch-pro/left-x",
+   "modelId": "nintendo-switch-pro",
+   "label": "Left stick (left/right)",
+   "kind": "stick",
+   "order": 1,
+   "actions": [
+    {
+     "name": "yaw",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 44,
+    "y": 56
+   },
+   "stick": "left",
+   "axis": "x",
+   "selfCentring": true
+  },
+  {
+   "id": "nintendo-switch-pro/left-y",
+   "modelId": "nintendo-switch-pro",
+   "label": "Left stick (up/down)",
+   "kind": "stick",
+   "order": 2,
+   "actions": [
+    {
+     "name": "throttle",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    },
+    {
+     "name": "collective",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 44,
+    "y": 56
+   },
+   "stick": "left",
+   "axis": "y",
+   "selfCentring": true
+  },
+  {
+   "id": "nintendo-switch-pro/right-x",
+   "modelId": "nintendo-switch-pro",
+   "label": "Right stick (left/right)",
+   "kind": "stick",
+   "order": 3,
+   "actions": [
+    {
+     "name": "roll",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 126,
+    "y": 84
+   },
+   "stick": "right",
+   "axis": "x",
+   "selfCentring": true
+  },
+  {
+   "id": "nintendo-switch-pro/right-y",
+   "modelId": "nintendo-switch-pro",
+   "label": "Right stick (up/down)",
+   "kind": "stick",
+   "order": 4,
+   "actions": [
+    {
+     "name": "pitch",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 126,
+    "y": 84
+   },
+   "stick": "right",
+   "axis": "y",
+   "selfCentring": true
+  },
+  {
+   "id": "nintendo-switch-pro/b",
+   "modelId": "nintendo-switch-pro",
+   "label": "B",
+   "kind": "button",
+   "order": 5,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 158,
+    "y": 64
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-switch-pro/a",
+   "modelId": "nintendo-switch-pro",
+   "label": "A",
+   "kind": "button",
+   "order": 6,
+   "actions": [
+    {
+     "name": "view",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 168,
+    "y": 54
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-switch-pro/y",
+   "modelId": "nintendo-switch-pro",
+   "label": "Y",
+   "kind": "button",
+   "order": 7,
+   "actions": [
+    {
+     "name": "gear",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 148,
+    "y": 54
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-switch-pro/x",
+   "modelId": "nintendo-switch-pro",
+   "label": "X",
+   "kind": "button",
+   "order": 8,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 158,
+    "y": 44
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-switch-pro/l",
+   "modelId": "nintendo-switch-pro",
+   "label": "L",
+   "kind": "button",
+   "order": 9,
+   "actions": [
+    {
+     "name": "throttleHold",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    },
+    {
+     "name": "turtle",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 40,
+    "y": 24
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-switch-pro/r",
+   "modelId": "nintendo-switch-pro",
+   "label": "R",
+   "kind": "button",
+   "order": 10,
+   "actions": [
+    {
+     "name": "flightMode",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 160,
+    "y": 24
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-switch-pro/zl",
+   "modelId": "nintendo-switch-pro",
+   "label": "ZL",
+   "kind": "trigger",
+   "order": 11,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 40,
+    "y": 14
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-switch-pro/zr",
+   "modelId": "nintendo-switch-pro",
+   "label": "ZR",
+   "kind": "trigger",
+   "order": 12,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 160,
+    "y": 14
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-switch-pro/minus",
+   "modelId": "nintendo-switch-pro",
+   "label": "− (minus)",
+   "kind": "button",
+   "order": 13,
+   "actions": [
+    {
+     "name": "reset",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 82,
+    "y": 40
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-switch-pro/plus",
+   "modelId": "nintendo-switch-pro",
+   "label": "+ (plus)",
+   "kind": "button",
+   "order": 14,
+   "actions": [
+    {
+     "name": "arm",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 118,
+    "y": 40
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-switch-pro/ls",
+   "modelId": "nintendo-switch-pro",
+   "label": "Left stick (press)",
+   "kind": "button",
+   "order": 15,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 44,
+    "y": 70
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-switch-pro/rs",
+   "modelId": "nintendo-switch-pro",
+   "label": "Right stick (press)",
+   "kind": "button",
+   "order": 16,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 126,
+    "y": 84
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-switch-pro/up",
+   "modelId": "nintendo-switch-pro",
+   "label": "D-pad up",
+   "kind": "button",
+   "order": 17,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 74,
+    "y": 76
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-switch-pro/down",
+   "modelId": "nintendo-switch-pro",
+   "label": "D-pad down",
+   "kind": "button",
+   "order": 18,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 74,
+    "y": 92
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-switch-pro/left",
+   "modelId": "nintendo-switch-pro",
+   "label": "D-pad left",
+   "kind": "button",
+   "order": 19,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 66,
+    "y": 84
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-switch-pro/right",
+   "modelId": "nintendo-switch-pro",
+   "label": "D-pad right",
+   "kind": "button",
+   "order": 20,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 82,
+    "y": 84
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-switch-pro/home",
+   "modelId": "nintendo-switch-pro",
+   "label": "HOME",
+   "kind": "button",
+   "order": 21,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 110,
+    "y": 52
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-switch-pro/capture",
+   "modelId": "nintendo-switch-pro",
+   "label": "Capture",
+   "kind": "button",
+   "order": 22,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/27538/~/nintendo-switch-pro-controller-diagram",
+     "at": "2026-12-14",
+     "title": "Nintendo: Pro Controller diagram"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 90,
+    "y": 52
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-l/stick-x",
+   "modelId": "nintendo-joy-con-l",
+   "label": "Stick (left/right)",
+   "kind": "stick",
+   "order": 1,
+   "actions": [
+    {
+     "name": "roll",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 70,
+    "y": 60
+   },
+   "stick": "left",
+   "axis": "x",
+   "selfCentring": true
+  },
+  {
+   "id": "nintendo-joy-con-l/stick-y",
+   "modelId": "nintendo-joy-con-l",
+   "label": "Stick (up/down)",
+   "kind": "stick",
+   "order": 2,
+   "actions": [
+    {
+     "name": "pitch",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 70,
+    "y": 60
+   },
+   "stick": "left",
+   "axis": "y",
+   "selfCentring": true
+  },
+  {
+   "id": "nintendo-joy-con-l/stick-press",
+   "modelId": "nintendo-joy-con-l",
+   "label": "Stick (press)",
+   "kind": "button",
+   "order": 3,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-l/l",
+   "modelId": "nintendo-joy-con-l",
+   "label": "L",
+   "kind": "button",
+   "order": 4,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-l/zl",
+   "modelId": "nintendo-joy-con-l",
+   "label": "ZL",
+   "kind": "trigger",
+   "order": 5,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-l/minus",
+   "modelId": "nintendo-joy-con-l",
+   "label": "− (minus)",
+   "kind": "button",
+   "order": 6,
+   "actions": [
+    {
+     "name": "reset",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-l/capture",
+   "modelId": "nintendo-joy-con-l",
+   "label": "Capture",
+   "kind": "button",
+   "order": 7,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-l/sl",
+   "modelId": "nintendo-joy-con-l",
+   "label": "SL",
+   "kind": "button",
+   "order": 8,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 40,
+    "y": 30
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-l/sr",
+   "modelId": "nintendo-joy-con-l",
+   "label": "SR",
+   "kind": "button",
+   "order": 9,
+   "actions": [
+    {
+     "name": "flightMode",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 160,
+    "y": 30
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-r/stick-x",
+   "modelId": "nintendo-joy-con-r",
+   "label": "Stick (left/right)",
+   "kind": "stick",
+   "order": 1,
+   "actions": [
+    {
+     "name": "roll",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 130,
+    "y": 60
+   },
+   "stick": "right",
+   "axis": "x",
+   "selfCentring": true
+  },
+  {
+   "id": "nintendo-joy-con-r/stick-y",
+   "modelId": "nintendo-joy-con-r",
+   "label": "Stick (up/down)",
+   "kind": "stick",
+   "order": 2,
+   "actions": [
+    {
+     "name": "pitch",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 130,
+    "y": 60
+   },
+   "stick": "right",
+   "axis": "y",
+   "selfCentring": true
+  },
+  {
+   "id": "nintendo-joy-con-r/stick-press",
+   "modelId": "nintendo-joy-con-r",
+   "label": "Stick (press)",
+   "kind": "button",
+   "order": 3,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-r/a",
+   "modelId": "nintendo-joy-con-r",
+   "label": "A",
+   "kind": "button",
+   "order": 4,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-r/b",
+   "modelId": "nintendo-joy-con-r",
+   "label": "B",
+   "kind": "button",
+   "order": 5,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-r/x",
+   "modelId": "nintendo-joy-con-r",
+   "label": "X",
+   "kind": "button",
+   "order": 6,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-r/y",
+   "modelId": "nintendo-joy-con-r",
+   "label": "Y",
+   "kind": "button",
+   "order": 7,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-r/r",
+   "modelId": "nintendo-joy-con-r",
+   "label": "R",
+   "kind": "button",
+   "order": 8,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-r/zr",
+   "modelId": "nintendo-joy-con-r",
+   "label": "ZR",
+   "kind": "trigger",
+   "order": 9,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-r/plus",
+   "modelId": "nintendo-joy-con-r",
+   "label": "+ (plus)",
+   "kind": "button",
+   "order": 10,
+   "actions": [
+    {
+     "name": "reset",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-r/home",
+   "modelId": "nintendo-joy-con-r",
+   "label": "HOME",
+   "kind": "button",
+   "order": 11,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-r/sl",
+   "modelId": "nintendo-joy-con-r",
+   "label": "SL",
+   "kind": "button",
+   "order": 12,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 40,
+    "y": 30
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-r/sr",
+   "modelId": "nintendo-joy-con-r",
+   "label": "SR",
+   "kind": "button",
+   "order": 13,
+   "actions": [
+    {
+     "name": "flightMode",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 160,
+    "y": 30
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/left-x",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "Left stick (left/right)",
+   "kind": "stick",
+   "order": 1,
+   "actions": [
+    {
+     "name": "yaw",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 44,
+    "y": 56
+   },
+   "stick": "left",
+   "axis": "x",
+   "selfCentring": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/left-y",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "Left stick (up/down)",
+   "kind": "stick",
+   "order": 2,
+   "actions": [
+    {
+     "name": "throttle",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 44,
+    "y": 56
+   },
+   "stick": "left",
+   "axis": "y",
+   "selfCentring": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/right-x",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "Right stick (left/right)",
+   "kind": "stick",
+   "order": 3,
+   "actions": [
+    {
+     "name": "roll",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 126,
+    "y": 84
+   },
+   "stick": "right",
+   "axis": "x",
+   "selfCentring": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/right-y",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "Right stick (up/down)",
+   "kind": "stick",
+   "order": 4,
+   "actions": [
+    {
+     "name": "pitch",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 126,
+    "y": 84
+   },
+   "stick": "right",
+   "axis": "y",
+   "selfCentring": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/b",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "B",
+   "kind": "button",
+   "order": 5,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 158,
+    "y": 64
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/a",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "A",
+   "kind": "button",
+   "order": 6,
+   "actions": [
+    {
+     "name": "view",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 168,
+    "y": 54
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/y",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "Y",
+   "kind": "button",
+   "order": 7,
+   "actions": [
+    {
+     "name": "gear",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 148,
+    "y": 54
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/x",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "X",
+   "kind": "button",
+   "order": 8,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 158,
+    "y": 44
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/l",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "L",
+   "kind": "button",
+   "order": 9,
+   "actions": [
+    {
+     "name": "throttleHold",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    },
+    {
+     "name": "turtle",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 40,
+    "y": 24
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/r",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "R",
+   "kind": "button",
+   "order": 10,
+   "actions": [
+    {
+     "name": "flightMode",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 160,
+    "y": 24
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/zl",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "ZL",
+   "kind": "trigger",
+   "order": 11,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 40,
+    "y": 14
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/zr",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "ZR",
+   "kind": "trigger",
+   "order": 12,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 160,
+    "y": 14
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/minus",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "− (minus)",
+   "kind": "button",
+   "order": 13,
+   "actions": [
+    {
+     "name": "reset",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 82,
+    "y": 40
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/plus",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "+ (plus)",
+   "kind": "button",
+   "order": 14,
+   "actions": [
+    {
+     "name": "arm",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 118,
+    "y": 40
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/ls",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "Left stick (press)",
+   "kind": "button",
+   "order": 15,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 44,
+    "y": 70
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/rs",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "Right stick (press)",
+   "kind": "button",
+   "order": 16,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 126,
+    "y": 84
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/up",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "D-pad up",
+   "kind": "button",
+   "order": 17,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 74,
+    "y": 76
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/down",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "D-pad down",
+   "kind": "button",
+   "order": 18,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 74,
+    "y": 92
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/left",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "D-pad left",
+   "kind": "button",
+   "order": 19,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 66,
+    "y": 84
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/right",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "D-pad right",
+   "kind": "button",
+   "order": 20,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 82,
+    "y": 84
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/home",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "HOME",
+   "kind": "button",
+   "order": 21,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 110,
+    "y": 52
+   },
+   "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-pair/capture",
+   "modelId": "nintendo-joy-con-pair",
+   "label": "Capture",
+   "kind": "button",
+   "order": 22,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-14",
+     "title": "Wikipedia: Joy-Con"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 90,
+    "y": 52
+   },
+   "momentary": true
+  },
+  {
+   "id": "emax-e8/left-x",
+   "modelId": "emax-e8",
+   "label": "Left stick (left/right)",
+   "kind": "stick",
+   "order": 1,
+   "actions": [
+    {
+     "name": "yaw",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/emax/e8-transmitter-manual",
+     "at": "2026-12-14",
+     "title": "Emax E8 manual (copy)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 62,
+    "y": 82
+   },
+   "stick": "left",
+   "axis": "x",
+   "selfCentring": true
+  },
+  {
+   "id": "emax-e8/left-y",
+   "modelId": "emax-e8",
+   "label": "Left stick (up/down)",
+   "kind": "stick",
+   "order": 2,
+   "actions": [
+    {
+     "name": "throttle",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/emax/e8-transmitter-manual",
+     "at": "2026-12-14",
+     "title": "Emax E8 manual (copy)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 62,
+    "y": 82
+   },
+   "stick": "left",
+   "axis": "y",
+   "selfCentring": false
+  },
+  {
+   "id": "emax-e8/right-x",
+   "modelId": "emax-e8",
+   "label": "Right stick (left/right)",
+   "kind": "stick",
+   "order": 3,
+   "actions": [
+    {
+     "name": "roll",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/emax/e8-transmitter-manual",
+     "at": "2026-12-14",
+     "title": "Emax E8 manual (copy)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 138,
+    "y": 82
+   },
+   "stick": "right",
+   "axis": "x",
+   "selfCentring": true
+  },
+  {
+   "id": "emax-e8/right-y",
+   "modelId": "emax-e8",
+   "label": "Right stick (up/down)",
+   "kind": "stick",
+   "order": 4,
+   "actions": [
+    {
+     "name": "pitch",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/emax/e8-transmitter-manual",
+     "at": "2026-12-14",
+     "title": "Emax E8 manual (copy)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 138,
+    "y": 82
+   },
+   "stick": "right",
+   "axis": "y",
+   "selfCentring": true
+  },
+  {
+   "id": "emax-e8/aux1",
+   "modelId": "emax-e8",
+   "label": "AUX1",
+   "kind": "switch",
+   "order": 5,
+   "actions": [
+    {
+     "name": "arm",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://manuals.plus/emax/e8-transmitter-manual",
+       "at": "2026-12-14",
+       "title": "Emax E8 manual (copy)"
+      }
+     ]
+    }
+   ],
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/emax/e8-transmitter-manual",
+     "at": "2026-12-14",
+     "title": "Emax E8 manual (copy)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 36,
+    "y": 30
+   },
+   "positions": 3,
+   "where": "top left (inferred)"
+  },
+  {
+   "id": "emax-e8/aux2",
+   "modelId": "emax-e8",
+   "label": "AUX2",
+   "kind": "switch",
+   "order": 6,
+   "actions": [
+    {
+     "name": "flightMode",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://manuals.plus/emax/e8-transmitter-manual",
+       "at": "2026-12-14",
+       "title": "Emax E8 manual (copy)"
+      }
+     ]
+    }
+   ],
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/emax/e8-transmitter-manual",
+     "at": "2026-12-14",
+     "title": "Emax E8 manual (copy)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 56,
+    "y": 26
+   },
+   "positions": 3
+  },
+  {
+   "id": "emax-e8/aux3",
+   "modelId": "emax-e8",
+   "label": "AUX3",
+   "kind": "switch",
+   "order": 7,
+   "actions": [],
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/emax/e8-transmitter-manual",
+     "at": "2026-12-14",
+     "title": "Emax E8 manual (copy)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 144,
+    "y": 26
+   },
+   "positions": 2
+  },
+  {
+   "id": "emax-e8/aux4",
+   "modelId": "emax-e8",
+   "label": "AUX4",
+   "kind": "switch",
+   "order": 8,
+   "actions": [
+    {
+     "name": "turtle",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://manuals.plus/emax/e8-transmitter-manual",
+       "at": "2026-12-14",
+       "title": "Emax E8 manual (copy)"
+      }
+     ]
+    }
+   ],
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/emax/e8-transmitter-manual",
+     "at": "2026-12-14",
+     "title": "Emax E8 manual (copy)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 164,
+    "y": 30
+   },
+   "positions": 2
+  },
+  {
+   "id": "meta-quest-3-touch-plus-left/thumbstick-x",
+   "modelId": "meta-quest-3-touch-plus-left",
+   "label": "Thumbstick (left/right)",
+   "kind": "stick",
+   "order": 1,
+   "actions": [
+    {
+     "name": "yaw",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 70,
+    "y": 50
+   },
+   "stick": "left",
+   "axis": "x",
+   "selfCentring": true
+  },
+  {
+   "id": "meta-quest-3-touch-plus-left/thumbstick-y",
+   "modelId": "meta-quest-3-touch-plus-left",
+   "label": "Thumbstick (up/down)",
+   "kind": "stick",
+   "order": 2,
+   "actions": [
+    {
+     "name": "throttle",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 70,
+    "y": 50
+   },
+   "stick": "left",
+   "axis": "y",
+   "selfCentring": true
+  },
+  {
+   "id": "meta-quest-3-touch-plus-left/trigger",
+   "modelId": "meta-quest-3-touch-plus-left",
+   "label": "Trigger",
+   "kind": "trigger",
+   "order": 3,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 70,
+    "y": 96
+   }
+  },
+  {
+   "id": "meta-quest-3-touch-plus-left/grip",
+   "modelId": "meta-quest-3-touch-plus-left",
+   "label": "Grip",
+   "kind": "trigger",
+   "order": 4,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 40,
+    "y": 80
+   }
+  },
+  {
+   "id": "meta-quest-3-touch-plus-left/thumbstick-press",
+   "modelId": "meta-quest-3-touch-plus-left",
+   "label": "Thumbstick (press)",
+   "kind": "button",
+   "order": 5,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "momentary": true
+  },
+  {
+   "id": "meta-quest-3-touch-plus-left/x",
+   "modelId": "meta-quest-3-touch-plus-left",
+   "label": "X",
+   "kind": "button",
+   "order": 6,
+   "actions": [
+    {
+     "name": "flightMode",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 92,
+    "y": 60
+   },
+   "momentary": true
+  },
+  {
+   "id": "meta-quest-3-touch-plus-left/y",
+   "modelId": "meta-quest-3-touch-plus-left",
+   "label": "Y",
+   "kind": "button",
+   "order": 7,
+   "actions": [
+    {
+     "name": "arm",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 92,
+    "y": 44
+   },
+   "momentary": true
+  },
+  {
+   "id": "meta-quest-3-touch-plus-left/thumbrest",
+   "modelId": "meta-quest-3-touch-plus-left",
+   "label": "Thumbrest",
+   "kind": "button",
+   "order": 8,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "meta-quest-3-touch-plus-left/menu",
+   "modelId": "meta-quest-3-touch-plus-left",
+   "label": "Menu",
+   "kind": "button",
+   "order": 9,
+   "actions": [
+    {
+     "name": "reset",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 50,
+    "y": 36
+   },
+   "momentary": true
+  },
+  {
+   "id": "meta-quest-3-touch-plus-right/thumbstick-x",
+   "modelId": "meta-quest-3-touch-plus-right",
+   "label": "Thumbstick (left/right)",
+   "kind": "stick",
+   "order": 1,
+   "actions": [
+    {
+     "name": "roll",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 130,
+    "y": 50
+   },
+   "stick": "right",
+   "axis": "x",
+   "selfCentring": true
+  },
+  {
+   "id": "meta-quest-3-touch-plus-right/thumbstick-y",
+   "modelId": "meta-quest-3-touch-plus-right",
+   "label": "Thumbstick (up/down)",
+   "kind": "stick",
+   "order": 2,
+   "actions": [
+    {
+     "name": "pitch",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 130,
+    "y": 50
+   },
+   "stick": "right",
+   "axis": "y",
+   "selfCentring": true
+  },
+  {
+   "id": "meta-quest-3-touch-plus-right/trigger",
+   "modelId": "meta-quest-3-touch-plus-right",
+   "label": "Trigger",
+   "kind": "trigger",
+   "order": 3,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 130,
+    "y": 96
+   }
+  },
+  {
+   "id": "meta-quest-3-touch-plus-right/grip",
+   "modelId": "meta-quest-3-touch-plus-right",
+   "label": "Grip",
+   "kind": "trigger",
+   "order": 4,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 160,
+    "y": 80
+   }
+  },
+  {
+   "id": "meta-quest-3-touch-plus-right/thumbstick-press",
+   "modelId": "meta-quest-3-touch-plus-right",
+   "label": "Thumbstick (press)",
+   "kind": "button",
+   "order": 5,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "momentary": true
+  },
+  {
+   "id": "meta-quest-3-touch-plus-right/a",
+   "modelId": "meta-quest-3-touch-plus-right",
+   "label": "A",
+   "kind": "button",
+   "order": 6,
+   "actions": [
+    {
+     "name": "view",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 152,
+    "y": 60
+   },
+   "momentary": true
+  },
+  {
+   "id": "meta-quest-3-touch-plus-right/b",
+   "modelId": "meta-quest-3-touch-plus-right",
+   "label": "B",
+   "kind": "button",
+   "order": 7,
+   "actions": [
+    {
+     "name": "turtle",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 152,
+    "y": 44
+   },
+   "momentary": true
+  },
+  {
+   "id": "meta-quest-3-touch-plus-right/thumbrest",
+   "modelId": "meta-quest-3-touch-plus-right",
+   "label": "Thumbrest",
+   "kind": "button",
+   "order": 8,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://developers.meta.com/horizon/documentation/native/pc/native-touch-plus-controllers",
+     "at": "2026-12-14",
+     "title": "Meta: Touch Plus controllers"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  }
+ ],
+ "connections": [
+  {
+   "id": "radiomaster-pocket/usb",
+   "modelId": "radiomaster-pocket",
+   "kind": "usb",
+   "notes": "EdgeTX USB joystick: set USB mode to Joystick (or Ask). Classic mode sends CH1-CH8 as 8 axes and CH9-CH32 as 24 buttons; Advanced mode lets each channel be an axis, a button or none. Over USB-C in Edge on Windows the owner saw SA and SB as axes and S1 as Button 2 (docs/TODO.md).",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manual.edgetx.org/color-radios/model-settings/model-setup/usb-joystick",
+     "at": "2026-12-14",
+     "title": "EdgeTX manual: USB joystick"
+    },
+    {
+     "kind": "web",
+     "url": "https://manual.edgetx.org/edgetx-how-to/joystick-mapping-information-for-game-developers",
+     "at": "2026-12-14",
+     "title": "EdgeTX: joystick mapping for game developers"
+    },
+    {
+     "kind": "doc",
+     "at": "2026-12-14",
+     "note": "docs/TODO.md, the owner's test notes"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "radiomaster-pocket/bluetooth",
+   "modelId": "radiomaster-pocket",
+   "kind": "bluetooth",
+   "notes": "EdgeTX cannot be a Bluetooth joystick itself; the ELRS module can (8 axes, no buttons, about 3 m range, off when the Lua script is left). Over Bluetooth the owner saw nothing for SB: 8 channels only (docs/TODO.md).",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manual.edgetx.org/edgetx-how-to/use-bluetooth-with-edgetx",
+     "at": "2026-12-14",
+     "title": "EdgeTX: Bluetooth"
+    },
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/expresslrs-bluetooth-joystick/",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: ExpressLRS Bluetooth joystick"
+    },
+    {
+     "kind": "doc",
+     "at": "2026-12-14",
+     "note": "docs/TODO.md, the owner's test notes"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "via": "ExpressLRS module, BLE Joystick (from the ELRS Lua script)"
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/usb",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "kind": "usb",
+   "notes": "Selector on PC. Thrustmaster publishes a Windows driver. The Gamepad API order of its axes and buttons is not documented: capture it. 044f:b68c is the id SDL knows it by (Xbox protocol); the id in PC mode is not confirmed.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
+     "at": "2026-12-14",
+     "title": "T.Flight HOTAS One manual (copy)"
+    },
+    {
+     "kind": "web",
+     "url": "https://support.thrustmaster.com/en/product/t-flight-hotas-one-en/",
+     "at": "2026-12-14",
+     "title": "Thrustmaster support: T.Flight HOTAS One"
+    },
+    {
+     "kind": "web",
+     "url": "https://discourse.libsdl.org/t/sdl-joystick-add-initial-support-for-gip-flight-sticks/59617",
+     "at": "2026-12-14",
+     "title": "SDL: support for GIP flight sticks"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "nintendo-switch-pro/bluetooth",
+   "modelId": "nintendo-switch-pro",
+   "kind": "bluetooth",
+   "notes": "Chromium: standard mapping; it negates the Y axes and applies a radial dead zone. Firefox on Windows sees the buttons but not the sticks or d-pad (Mozilla bug 2082306).",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: Nintendo controller driver"
+    },
+    {
+     "kind": "web",
+     "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=2082306",
+     "at": "2026-12-14",
+     "title": "Mozilla bug 2082306"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "nintendo-switch-pro/usb",
+   "modelId": "nintendo-switch-pro",
+   "kind": "usb",
+   "notes": "Windows usually shows nothing over the cable (the owner saw it missing even in joy.cpl). Chromium's driver supports USB; Firefox gained it on Windows in version 155 (bug 1704419).",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: Nintendo controller driver"
+    },
+    {
+     "kind": "web",
+     "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=1704419",
+     "at": "2026-12-14",
+     "title": "Mozilla bug 1704419"
+    },
+    {
+     "kind": "doc",
+     "at": "2026-12-14",
+     "note": "docs/TODO.md, the owner's test notes"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "nintendo-joy-con-l/bluetooth",
+   "modelId": "nintendo-joy-con-l",
+   "kind": "bluetooth",
+   "notes": "Chromium turns a lone Joy-Con for sideways use: stick axes swapped, face buttons rotated, SL and SR as shoulders. Which d-pad or face button lands on which index is not documented. Firefox and Safari not confirmed.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: Nintendo controller driver"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "nintendo-joy-con-r/bluetooth",
+   "modelId": "nintendo-joy-con-r",
+   "kind": "bluetooth",
+   "notes": "Chromium turns a lone Joy-Con for sideways use: stick axes swapped, face buttons rotated, SL and SR as shoulders. Which d-pad or face button lands on which index is not documented. Firefox and Safari not confirmed.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: Nintendo controller driver"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "nintendo-joy-con-pair/bluetooth",
+   "modelId": "nintendo-joy-con-pair",
+   "kind": "bluetooth",
+   "notes": "Chromium joins them by itself, no button combination needed (charging grip id 200e). Other browsers not confirmed.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "via": "both Joy-Cons, joined by the browser"
+  },
+  {
+   "id": "emax-e8/usb",
+   "modelId": "emax-e8",
+   "kind": "usb",
+   "notes": "Plugged into the computer by micro-USB. Whether it is a standard HID joystick, its USB ids and its axis order are not documented: capture them.",
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manuals.plus/emax/e8-transmitter-manual",
+     "at": "2026-12-14",
+     "title": "Emax E8 manual (copy)"
+    },
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/emax-tinyhawk-3-rtf/",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: Tinyhawk 3 RTF"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "emax-e8/betaflight",
+   "modelId": "emax-e8",
+   "kind": "other",
+   "notes": "In the Betaflight CLI: set usb_hid_cdc = on, save (and off again before flying). 8 axes and 8 buttons (-127..127). Axes by function after the channel map: roll X, pitch Y (sent inverted), AUX3 Z, yaw Rx, throttle Ry, AUX1 Rz, AUX4 slider, AUX2 dial; buttons are AUX5-AUX12, which an 8-channel radio never reaches. Before Betaflight PR 10150 two axes did not work on Windows.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://github.com/betaflight/betaflight/pull/10150",
+     "at": "2026-12-14",
+     "title": "Betaflight PR 10150: HID joystick report"
+    },
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/betaflight-fc-fpv-simulator",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: Betaflight FC as a simulator joystick"
+    },
+    {
+     "kind": "web",
+     "url": "https://www.rotorama.cz/cms/assets/docs/9b31d01e3b8d90b73b8f63cd896dc827/10619-1/tinyhawk-iii-rtf-instruction-manual-v2.0.pdf",
+     "at": "2026-12-14",
+     "title": "Tinyhawk III RTF manual"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "via": "Betaflight on a Tinyhawk 3 (USB HID joystick)"
+  },
+  {
+   "id": "meta-quest-3-touch-plus-left/webxr",
+   "modelId": "meta-quest-3-touch-plus-left",
+   "kind": "other",
+   "notes": "xr-standard mapping: buttons 0 trigger, 1 grip, 2 empty (no touchpad), 3 thumbstick press, then the profile's own; axes 2 and 3 are the thumbstick, 0 and 1 read 0.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
+     "at": "2026-12-14",
+     "title": "W3C WebXR Gamepads Module"
+    },
+    {
+     "kind": "web",
+     "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+     "at": "2026-12-14",
+     "title": "WebXR input profiles: meta-quest-touch-plus"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "via": "WebXR (immersive session)"
+  },
+  {
+   "id": "meta-quest-3-touch-plus-right/webxr",
+   "modelId": "meta-quest-3-touch-plus-right",
+   "kind": "other",
+   "notes": "xr-standard mapping: buttons 0 trigger, 1 grip, 2 empty (no touchpad), 3 thumbstick press, then the profile's own; axes 2 and 3 are the thumbstick, 0 and 1 read 0.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
+     "at": "2026-12-14",
+     "title": "W3C WebXR Gamepads Module"
+    },
+    {
+     "kind": "web",
+     "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+     "at": "2026-12-14",
+     "title": "WebXR input profiles: meta-quest-touch-plus"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "via": "WebXR (immersive session)"
+  }
+ ],
+ "layouts": [
+  {
+   "id": "radiomaster-pocket/usb/classic-chromium-windows",
+   "connectionId": "radiomaster-pocket/usb",
+   "match": {
+    "key": "1209:4f54",
+    "standard": false,
+    "axes": 8,
+    "buttons": 24,
+    "browser": "chromium",
+    "os": "windows",
+    "platform": "web"
+   },
+   "channels": [
+    {
+     "input": "radiomaster-pocket/right-x",
+     "channel": 0,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://manual.edgetx.org/edgetx-how-to/joystick-mapping-information-for-game-developers",
+       "at": "2026-12-14",
+       "title": "EdgeTX: joystick mapping for game developers"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: raw input gamepads on Windows"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/right-y",
+     "channel": 1,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://manual.edgetx.org/edgetx-how-to/joystick-mapping-information-for-game-developers",
+       "at": "2026-12-14",
+       "title": "EdgeTX: joystick mapping for game developers"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: raw input gamepads on Windows"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/left-y",
+     "channel": 2,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://manual.edgetx.org/edgetx-how-to/joystick-mapping-information-for-game-developers",
+       "at": "2026-12-14",
+       "title": "EdgeTX: joystick mapping for game developers"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: raw input gamepads on Windows"
+      }
+     ],
+     "rest": -1
+    },
+    {
+     "input": "radiomaster-pocket/left-x",
+     "channel": 3,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://manual.edgetx.org/edgetx-how-to/joystick-mapping-information-for-game-developers",
+       "at": "2026-12-14",
+       "title": "EdgeTX: joystick mapping for game developers"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: raw input gamepads on Windows"
+      }
+     ]
+    }
+   ],
+   "notes": "EdgeTX Classic joystick mode, a new model with AETR channel order (CH1 aileron, CH2 elevator, CH3 throttle, CH4 rudder). Chromium on Windows puts an axis at its HID usage minus 0x30, so CH1-CH8 land on axes 0-7. Switches (CH5+) depend on the model's mixer: capture them.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manual.edgetx.org/color-radios/model-settings/model-setup/usb-joystick",
+     "at": "2026-12-14",
+     "title": "EdgeTX manual: USB joystick"
+    },
+    {
+     "kind": "web",
+     "url": "https://manual.edgetx.org/edgetx-how-to/joystick-mapping-information-for-game-developers",
+     "at": "2026-12-14",
+     "title": "EdgeTX: joystick mapping for game developers"
+    },
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: raw input gamepads on Windows"
+    },
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/setup-radiomaster-pocket",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: setting up the RadioMaster Pocket"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "radiomaster-pocket/bluetooth/elrs-ble",
+   "connectionId": "radiomaster-pocket/bluetooth",
+   "match": {
+    "key": "e502:bbab",
+    "axes": 8,
+    "buttons": 0
+   },
+   "channels": [],
+   "notes": "The ELRS BLE joystick shows as an 8-axis, 0-button gamepad. Its USB-style id is not documented; e502:bbab is the ESP32 BLE gamepad library default, a guess. Channel order not documented: capture it.",
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/expresslrs-bluetooth-joystick/",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: ExpressLRS Bluetooth joystick"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/usb/pc",
+   "connectionId": "thrustmaster-tflight-hotas-one/usb",
+   "match": {
+    "key": "044f:b68c"
+   },
+   "channels": [],
+   "notes": "Id inferred (Thrustmaster vendor 044f, product from SDL). No channel order documented: capture every input.",
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://discourse.libsdl.org/t/sdl-joystick-add-initial-support-for-gip-flight-sticks/59617",
+     "at": "2026-12-14",
+     "title": "SDL: support for GIP flight sticks"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "nintendo-switch-pro/bluetooth/chromium",
+   "connectionId": "nintendo-switch-pro/bluetooth",
+   "match": {
+    "key": "057e:2009",
+    "standard": true,
+    "axes": 4,
+    "browser": "chromium"
+   },
+   "channels": [
+    {
+     "input": "nintendo-switch-pro/left-x",
+     "channel": 0,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/left-y",
+     "channel": 1,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ],
+     "sign": -1
+    },
+    {
+     "input": "nintendo-switch-pro/right-x",
+     "channel": 2,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/right-y",
+     "channel": 3,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/b",
+     "channel": 4,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/a",
+     "channel": 5,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/y",
+     "channel": 6,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/x",
+     "channel": 7,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/l",
+     "channel": 8,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/r",
+     "channel": 9,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/zl",
+     "channel": 10,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/zr",
+     "channel": 11,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/minus",
+     "channel": 12,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/plus",
+     "channel": 13,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/ls",
+     "channel": 14,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/rs",
+     "channel": 15,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/up",
+     "channel": 16,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/down",
+     "channel": 17,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/left",
+     "channel": 18,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/right",
+     "channel": 19,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/home",
+     "channel": 20,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/capture",
+     "channel": 21,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    }
+   ],
+   "notes": "Standard mapping (W3C): axes 0-3 are the sticks (up reads -1), buttons as in the standard layout, Capture after HOME. The button count Chromium reports is not confirmed.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: Nintendo controller driver"
+    },
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-14",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "nintendo-switch-pro/usb/chromium",
+   "connectionId": "nintendo-switch-pro/usb",
+   "match": {
+    "key": "057e:2009",
+    "standard": true,
+    "axes": 4,
+    "browser": "chromium"
+   },
+   "channels": [
+    {
+     "input": "nintendo-switch-pro/left-x",
+     "channel": 0,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/left-y",
+     "channel": 1,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ],
+     "sign": -1
+    },
+    {
+     "input": "nintendo-switch-pro/right-x",
+     "channel": 2,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/right-y",
+     "channel": 3,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/b",
+     "channel": 4,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/a",
+     "channel": 5,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/y",
+     "channel": 6,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/x",
+     "channel": 7,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/l",
+     "channel": 8,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/r",
+     "channel": 9,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/zl",
+     "channel": 10,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/zr",
+     "channel": 11,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/minus",
+     "channel": 12,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/plus",
+     "channel": 13,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/ls",
+     "channel": 14,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/rs",
+     "channel": 15,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/up",
+     "channel": 16,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/down",
+     "channel": 17,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/left",
+     "channel": 18,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/right",
+     "channel": 19,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/home",
+     "channel": 20,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-switch-pro/capture",
+     "channel": 21,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    }
+   ],
+   "notes": "As over Bluetooth, if the browser sees it at all.",
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: Nintendo controller driver"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "nintendo-joy-con-l/bluetooth/chromium",
+   "connectionId": "nintendo-joy-con-l/bluetooth",
+   "match": {
+    "key": "057e:2006",
+    "standard": true,
+    "axes": 4,
+    "browser": "chromium"
+   },
+   "channels": [
+    {
+     "input": "nintendo-joy-con-l/l",
+     "channel": 12,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-l/minus",
+     "channel": 13,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-l/capture",
+     "channel": 20,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-l/sl",
+     "channel": 8,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-l/sr",
+     "channel": 9,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-l/stick-y",
+     "channel": 0,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-l/stick-x",
+     "channel": 1,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-l/stick-press",
+     "channel": 14,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    }
+   ],
+   "notes": "Sideways layout from Chromium's driver; partly inferred. Capture to confirm, and the face buttons.",
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: Nintendo controller driver"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "nintendo-joy-con-r/bluetooth/chromium",
+   "connectionId": "nintendo-joy-con-r/bluetooth",
+   "match": {
+    "key": "057e:2007",
+    "standard": true,
+    "axes": 4,
+    "browser": "chromium"
+   },
+   "channels": [
+    {
+     "input": "nintendo-joy-con-r/r",
+     "channel": 12,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-r/stick-press",
+     "channel": 14,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-r/sl",
+     "channel": 8,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-r/sr",
+     "channel": 9,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-r/stick-y",
+     "channel": 0,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-r/stick-x",
+     "channel": 1,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      }
+     ]
+    }
+   ],
+   "notes": "Sideways layout from Chromium's driver; partly inferred. Capture to confirm, and the face buttons.",
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: Nintendo controller driver"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "nintendo-joy-con-pair/bluetooth/chromium",
+   "connectionId": "nintendo-joy-con-pair/bluetooth",
+   "match": {
+    "key": "057e:200e",
+    "standard": true,
+    "axes": 4,
+    "browser": "chromium"
+   },
+   "channels": [
+    {
+     "input": "nintendo-joy-con-pair/left-x",
+     "channel": 0,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/left-y",
+     "channel": 1,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ],
+     "sign": -1
+    },
+    {
+     "input": "nintendo-joy-con-pair/right-x",
+     "channel": 2,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/right-y",
+     "channel": 3,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/b",
+     "channel": 4,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/a",
+     "channel": 5,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/y",
+     "channel": 6,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/x",
+     "channel": 7,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/l",
+     "channel": 8,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/r",
+     "channel": 9,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/zl",
+     "channel": 10,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/zr",
+     "channel": 11,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/minus",
+     "channel": 12,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/plus",
+     "channel": 13,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/ls",
+     "channel": 14,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/rs",
+     "channel": 15,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/up",
+     "channel": 16,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/down",
+     "channel": 17,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/left",
+     "channel": 18,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/right",
+     "channel": 19,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/home",
+     "channel": 20,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-pair/capture",
+     "channel": 21,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-14",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    }
+   ],
+   "notes": "Inferred: the joined pair follows the standard mapping like the Pro Controller.",
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/refs/tags/98.0.4758.82/device/gamepad/nintendo_data_fetcher.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: Nintendo data fetcher (Joy-Con pairs)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "emax-e8/betaflight/chromium-windows",
+   "connectionId": "emax-e8/betaflight",
+   "match": {
+    "key": "betaflight",
+    "axes": 8,
+    "buttons": 8,
+    "browser": "chromium",
+    "os": "windows"
+   },
+   "channels": [
+    {
+     "input": "emax-e8/right-x",
+     "channel": 0,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/betaflight/betaflight/pull/10150",
+       "at": "2026-12-14",
+       "title": "Betaflight PR 10150: HID joystick report"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: raw input gamepads on Windows"
+      }
+     ]
+    },
+    {
+     "input": "emax-e8/right-y",
+     "channel": 1,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/betaflight/betaflight/pull/10150",
+       "at": "2026-12-14",
+       "title": "Betaflight PR 10150: HID joystick report"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: raw input gamepads on Windows"
+      }
+     ]
+    },
+    {
+     "input": "emax-e8/aux3",
+     "channel": 2,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/betaflight/betaflight/pull/10150",
+       "at": "2026-12-14",
+       "title": "Betaflight PR 10150: HID joystick report"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: raw input gamepads on Windows"
+      }
+     ]
+    },
+    {
+     "input": "emax-e8/left-x",
+     "channel": 3,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/betaflight/betaflight/pull/10150",
+       "at": "2026-12-14",
+       "title": "Betaflight PR 10150: HID joystick report"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: raw input gamepads on Windows"
+      }
+     ]
+    },
+    {
+     "input": "emax-e8/left-y",
+     "channel": 4,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/betaflight/betaflight/pull/10150",
+       "at": "2026-12-14",
+       "title": "Betaflight PR 10150: HID joystick report"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: raw input gamepads on Windows"
+      }
+     ],
+     "rest": -1
+    },
+    {
+     "input": "emax-e8/aux1",
+     "channel": 5,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/betaflight/betaflight/pull/10150",
+       "at": "2026-12-14",
+       "title": "Betaflight PR 10150: HID joystick report"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: raw input gamepads on Windows"
+      }
+     ]
+    },
+    {
+     "input": "emax-e8/aux4",
+     "channel": 6,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/betaflight/betaflight/pull/10150",
+       "at": "2026-12-14",
+       "title": "Betaflight PR 10150: HID joystick report"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: raw input gamepads on Windows"
+      }
+     ]
+    },
+    {
+     "input": "emax-e8/aux2",
+     "channel": 7,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/betaflight/betaflight/pull/10150",
+       "at": "2026-12-14",
+       "title": "Betaflight PR 10150: HID joystick report"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
+       "at": "2026-12-14",
+       "title": "Chromium: raw input gamepads on Windows"
+      }
+     ]
+    }
+   ],
+   "notes": "Axis order from Betaflight's HID report and Chromium's Windows rule (index = HID usage - 0x30). The USB id is not documented: the key is a placeholder until the capture flow records the real one.",
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://github.com/betaflight/betaflight/pull/10150",
+     "at": "2026-12-14",
+     "title": "Betaflight PR 10150: HID joystick report"
+    },
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: raw input gamepads on Windows"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "meta-quest-3-touch-plus-left/webxr/quest",
+   "connectionId": "meta-quest-3-touch-plus-left/webxr",
+   "match": {
+    "key": "xr:meta-quest-touch-plus:left",
+    "standard": false,
+    "axes": 4,
+    "buttons": 8,
+    "platform": "webxr"
+   },
+   "channels": [
+    {
+     "input": "meta-quest-3-touch-plus-left/thumbstick-x",
+     "channel": 2,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
+       "at": "2026-12-14",
+       "title": "W3C WebXR Gamepads Module"
+      },
+      {
+       "kind": "web",
+       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+       "at": "2026-12-14",
+       "title": "WebXR input profiles: meta-quest-touch-plus"
+      }
+     ]
+    },
+    {
+     "input": "meta-quest-3-touch-plus-left/thumbstick-y",
+     "channel": 3,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
+       "at": "2026-12-14",
+       "title": "W3C WebXR Gamepads Module"
+      },
+      {
+       "kind": "web",
+       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+       "at": "2026-12-14",
+       "title": "WebXR input profiles: meta-quest-touch-plus"
+      }
+     ],
+     "sign": -1
+    },
+    {
+     "input": "meta-quest-3-touch-plus-left/trigger",
+     "channel": 4,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
+       "at": "2026-12-14",
+       "title": "W3C WebXR Gamepads Module"
+      },
+      {
+       "kind": "web",
+       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+       "at": "2026-12-14",
+       "title": "WebXR input profiles: meta-quest-touch-plus"
+      }
+     ]
+    },
+    {
+     "input": "meta-quest-3-touch-plus-left/grip",
+     "channel": 5,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
+       "at": "2026-12-14",
+       "title": "W3C WebXR Gamepads Module"
+      },
+      {
+       "kind": "web",
+       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+       "at": "2026-12-14",
+       "title": "WebXR input profiles: meta-quest-touch-plus"
+      }
+     ]
+    },
+    {
+     "input": "meta-quest-3-touch-plus-left/thumbstick-press",
+     "channel": 7,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
+       "at": "2026-12-14",
+       "title": "W3C WebXR Gamepads Module"
+      },
+      {
+       "kind": "web",
+       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+       "at": "2026-12-14",
+       "title": "WebXR input profiles: meta-quest-touch-plus"
+      }
+     ]
+    },
+    {
+     "input": "meta-quest-3-touch-plus-left/x",
+     "channel": 8,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+       "at": "2026-12-14",
+       "title": "WebXR input profiles: meta-quest-touch-plus"
+      }
+     ]
+    },
+    {
+     "input": "meta-quest-3-touch-plus-left/y",
+     "channel": 9,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+       "at": "2026-12-14",
+       "title": "WebXR input profiles: meta-quest-touch-plus"
+      }
+     ]
+    },
+    {
+     "input": "meta-quest-3-touch-plus-left/thumbrest",
+     "channel": 10,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+       "at": "2026-12-14",
+       "title": "WebXR input profiles: meta-quest-touch-plus"
+      }
+     ]
+    },
+    {
+     "input": "meta-quest-3-touch-plus-left/menu",
+     "channel": 11,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+       "at": "2026-12-14",
+       "title": "WebXR input profiles: meta-quest-touch-plus"
+      }
+     ]
+    }
+   ],
+   "notes": "From the WebXR input profile registry. Not yet checked on the real remotes (docs/TODO.md, Quest 3).",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+     "at": "2026-12-14",
+     "title": "WebXR input profiles: meta-quest-touch-plus"
+    },
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
+     "at": "2026-12-14",
+     "title": "W3C WebXR Gamepads Module"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  },
+  {
+   "id": "meta-quest-3-touch-plus-right/webxr/quest",
+   "connectionId": "meta-quest-3-touch-plus-right/webxr",
+   "match": {
+    "key": "xr:meta-quest-touch-plus:right",
+    "standard": false,
+    "axes": 4,
+    "buttons": 7,
+    "platform": "webxr"
+   },
+   "channels": [
+    {
+     "input": "meta-quest-3-touch-plus-right/thumbstick-x",
+     "channel": 2,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
+       "at": "2026-12-14",
+       "title": "W3C WebXR Gamepads Module"
+      },
+      {
+       "kind": "web",
+       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+       "at": "2026-12-14",
+       "title": "WebXR input profiles: meta-quest-touch-plus"
+      }
+     ]
+    },
+    {
+     "input": "meta-quest-3-touch-plus-right/thumbstick-y",
+     "channel": 3,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
+       "at": "2026-12-14",
+       "title": "W3C WebXR Gamepads Module"
+      },
+      {
+       "kind": "web",
+       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+       "at": "2026-12-14",
+       "title": "WebXR input profiles: meta-quest-touch-plus"
+      }
+     ]
+    },
+    {
+     "input": "meta-quest-3-touch-plus-right/trigger",
+     "channel": 4,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
+       "at": "2026-12-14",
+       "title": "W3C WebXR Gamepads Module"
+      },
+      {
+       "kind": "web",
+       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+       "at": "2026-12-14",
+       "title": "WebXR input profiles: meta-quest-touch-plus"
+      }
+     ]
+    },
+    {
+     "input": "meta-quest-3-touch-plus-right/grip",
+     "channel": 5,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
+       "at": "2026-12-14",
+       "title": "W3C WebXR Gamepads Module"
+      },
+      {
+       "kind": "web",
+       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+       "at": "2026-12-14",
+       "title": "WebXR input profiles: meta-quest-touch-plus"
+      }
+     ]
+    },
+    {
+     "input": "meta-quest-3-touch-plus-right/thumbstick-press",
+     "channel": 7,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
+       "at": "2026-12-14",
+       "title": "W3C WebXR Gamepads Module"
+      },
+      {
+       "kind": "web",
+       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+       "at": "2026-12-14",
+       "title": "WebXR input profiles: meta-quest-touch-plus"
+      }
+     ]
+    },
+    {
+     "input": "meta-quest-3-touch-plus-right/a",
+     "channel": 8,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+       "at": "2026-12-14",
+       "title": "WebXR input profiles: meta-quest-touch-plus"
+      }
+     ]
+    },
+    {
+     "input": "meta-quest-3-touch-plus-right/b",
+     "channel": 9,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+       "at": "2026-12-14",
+       "title": "WebXR input profiles: meta-quest-touch-plus"
+      }
+     ]
+    },
+    {
+     "input": "meta-quest-3-touch-plus-right/thumbrest",
+     "channel": 10,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+       "at": "2026-12-14",
+       "title": "WebXR input profiles: meta-quest-touch-plus"
+      }
+     ]
+    }
+   ],
+   "notes": "From the WebXR input profile registry. Not yet checked on the real remotes (docs/TODO.md, Quest 3).",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
+     "at": "2026-12-14",
+     "title": "WebXR input profiles: meta-quest-touch-plus"
+    },
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
+     "at": "2026-12-14",
+     "title": "W3C WebXR Gamepads Module"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
+  }
+ ],
+ "issues": [
+  {
+   "id": "firefox-switch-pro-bluetooth",
+   "title": "Switch Pro over Bluetooth: Firefox sees the buttons but not the sticks or d-pad",
+   "details": "Windows 11 shows buttons only; macOS shows nothing. The owner saw the same on Windows 11 on 2026-12-11 (Edge works).",
+   "modelIds": [
+    "nintendo-switch-pro"
+   ],
+   "state": "open",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=2082306",
+     "at": "2026-12-14",
+     "title": "Mozilla bug 2082306"
+    },
+    {
+     "kind": "doc",
+     "at": "2026-12-14",
+     "note": "docs/TODO.md, the owner's test notes"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=2082306",
+   "browser": "firefox",
+   "connection": "bluetooth"
+  },
+  {
+   "id": "firefox-switch-pro-usb",
+   "title": "Switch Pro over USB: Firefox on Windows had no d-pad or sticks before version 155",
+   "details": "Fixed in Firefox 155 by reading report 0x30.",
+   "modelIds": [
+    "nintendo-switch-pro"
+   ],
+   "state": "fixed",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=1704419",
+     "at": "2026-12-14",
+     "title": "Mozilla bug 1704419"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=1704419",
+   "browser": "firefox",
+   "os": "windows",
+   "maxVersion": 154,
+   "connection": "usb"
+  },
+  {
+   "id": "firefox-switch-pro-crash",
+   "title": "Switch Pro read wrongly, page can crash (Firefox)",
+   "details": "Reported on macOS and Windows.",
+   "modelIds": [
+    "nintendo-switch-pro"
+   ],
+   "state": "open",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=1804814",
+     "at": "2026-12-14",
+     "title": "Mozilla bug 1804814"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=1804814",
+   "browser": "firefox"
+  },
+  {
+   "id": "chromium-switch-support",
+   "title": "Chromium: improving support for Nintendo Switch controllers",
+   "details": "Tracking issue for Switch controllers in Chromium; its current status could not be read.",
+   "modelIds": [
+    "nintendo-switch-pro",
+    "nintendo-joy-con-l",
+    "nintendo-joy-con-r",
+    "nintendo-joy-con-pair"
+   ],
+   "state": "open",
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://crbug.com/801717",
+     "at": "2026-12-14",
+     "title": "Chromium issue 801717"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "url": "https://crbug.com/801717",
+   "browser": "chromium"
+  },
+  {
+   "id": "firefox-hat-axes",
+   "title": "Firefox on Windows: a hat (POV) can land on the wrong axes",
+   "details": "Old report, still open.",
+   "modelIds": [],
+   "state": "open",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.bugzilla.mozilla.org/show_bug.cgi?id=952773",
+     "at": "2026-12-14",
+     "title": "Mozilla bug 952773"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "url": "https://www.bugzilla.mozilla.org/show_bug.cgi?id=952773",
+   "browser": "firefox",
+   "os": "windows"
+  },
+  {
+   "id": "firefox-buttons-over-31",
+   "title": "Firefox on Windows: crash with button index above 31 in raw mapping",
+   "details": "Fixed.",
+   "modelIds": [],
+   "state": "fixed",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=1291988",
+     "at": "2026-12-14",
+     "title": "Mozilla bug 1291988"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=1291988",
+   "browser": "firefox",
+   "os": "windows"
+  },
+  {
+   "id": "firefox-xbox-triggers",
+   "title": "Firefox: analog triggers of an Xbox One controller not handled properly",
+   "details": "Windows and macOS.",
+   "modelIds": [],
+   "state": "open",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=1434408",
+     "at": "2026-12-14",
+     "title": "Mozilla bug 1434408"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=1434408",
+   "browser": "firefox"
+  },
+  {
+   "id": "firefox-android-axes",
+   "title": "Firefox for Android dropped axis values",
+   "details": "Fixed long ago; the owner still sees no yaw axis on a Samsung S21 Ultra in Firefox (Chrome shows it).",
+   "modelIds": [],
+   "state": "open",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=1364267",
+     "at": "2026-12-14",
+     "title": "Mozilla bug 1364267"
+    },
+    {
+     "kind": "doc",
+     "at": "2026-12-14",
+     "note": "docs/TODO.md, the owner's test notes"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "url": "https://bugzilla.mozilla.org/show_bug.cgi?id=1364267",
+   "browser": "firefox",
+   "os": "android"
+  },
+  {
+   "id": "chromium-limits",
+   "title": "Chromium: at most 16 axes and 32 buttons; on Windows an axis sits at its HID usage minus 0x30",
+   "details": "A radio with more channels loses the rest; a hat is one axis.",
+   "modelIds": [],
+   "state": "open",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: raw input gamepads on Windows"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
+   "browser": "chromium"
+  },
+  {
+   "id": "betaflight-hid-two-axes",
+   "title": "Betaflight joystick: two of eight channels did not work on Windows",
+   "details": "Misaligned report usages, fixed by Betaflight PR 10150. Older Betaflight on a Tinyhawk may still show only 6 working channels.",
+   "modelIds": [
+    "emax-e8"
+   ],
+   "state": "fixed",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://github.com/betaflight/betaflight/pull/10150",
+     "at": "2026-12-14",
+     "title": "Betaflight PR 10150: HID joystick report"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "url": "https://github.com/betaflight/betaflight/pull/10150",
+   "os": "windows",
+   "connection": "other"
+  },
+  {
+   "id": "quest-remotes-not-gamepads",
+   "title": "Quest 3: the hand remotes are not gamepads in the flat browser",
+   "details": "They only appear as WebXR input sources inside an immersive session.",
+   "modelIds": [
+    "meta-quest-3-touch-plus-left",
+    "meta-quest-3-touch-plus-right"
+   ],
+   "state": "open",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "doc",
+     "at": "2026-12-14",
+     "note": "docs/TODO.md, the owner's test notes"
+    },
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
+     "at": "2026-12-14",
+     "title": "W3C WebXR Gamepads Module"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "platform": "quest-browser"
+  },
+  {
+   "id": "pocket-edge-usb-switches",
+   "title": "RadioMaster Pocket over USB-C in Edge: SA and SB read as axes, S1 as Button 2",
+   "details": "Seen by the owner on Windows 11 (2026-12-13). Probably the model's USB joystick setup (Classic or Advanced mode), not the browser.",
+   "modelIds": [
+    "radiomaster-pocket"
+   ],
+   "state": "open",
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "doc",
+     "at": "2026-12-14",
+     "note": "docs/TODO.md, the owner's test notes"
+    },
+    {
+     "kind": "web",
+     "url": "https://manual.edgetx.org/color-radios/model-settings/model-setup/usb-joystick",
+     "at": "2026-12-14",
+     "title": "EdgeTX manual: USB joystick"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "browser": "edge",
+   "os": "windows",
+   "connection": "usb"
+  },
+  {
+   "id": "pocket-ble-eight-channels",
+   "title": "RadioMaster Pocket over Bluetooth: only 8 channels, SB not seen",
+   "details": "The ELRS BLE joystick sends 8 axes and no buttons, so channels past 8 are lost.",
+   "modelIds": [
+    "radiomaster-pocket"
+   ],
+   "state": "open",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "doc",
+     "at": "2026-12-14",
+     "note": "docs/TODO.md, the owner's test notes"
+    },
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/expresslrs-bluetooth-joystick/",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: ExpressLRS Bluetooth joystick"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "connection": "bluetooth"
+  }
+ ]
+}

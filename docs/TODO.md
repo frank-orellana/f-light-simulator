@@ -68,21 +68,21 @@ confirms names and actions, uploads images and is the only one who marks a fact 
 "shipped". Looked-up facts carry their source (URL and date) and status "looked up".
 
 ### Part 1: data model (packages/core)
-- [ ] Types: controller model, physical input (maker's label, kind, positions, place on the
+- [x] Types: controller model, physical input (maker's label, kind, positions, place on the
       drawing), connection (USB, Bluetooth, other with "via"), layout per connection and
       browser/OS/platform, channel per input, default actions per input, known issue.
-- [ ] Every fact carries a source (URL and date, "owner test", or "app") and a status: guessed,
+- [x] Every fact carries a source (URL and date, "owner test", or "app") and a status: guessed,
       looked up, tested, shipped. "Tested" records who, browser, OS, platform and date.
-- [ ] Validation of the whole database (shared by server and web), stable ids (slugs for
-      seeded entries, UUIDs for new ones).
-- [ ] Platform and browser detection as plain data: platform (web, Quest browser, WebXR,
+- [x] Validation of the whole database (shared by server and web), stable ids (slugs for
+      seeded entries, the name's slug plus a random part for new ones).
+- [x] Platform and browser detection as plain data: platform (web, Quest browser, WebXR,
       Electron later), browser family and version, OS.
-- [ ] Matching: best layout for a connected controller, by model key first, then browser, OS,
+- [x] Matching: best layout for a connected controller, by model key first, then browser, OS,
       platform, connection and counts; says how good the match is.
-- [ ] Mapping from a layout and its default actions (a `Mapping` the game flies with), guessed
+- [x] Mapping from a layout and its default actions (a `Mapping` the game flies with), guessed
       ranges per input kind, actions given in Mode 2 and moved to the pilot's mode.
-- [ ] SVG drawing of a controller generated from its inputs (no DOM), highlighting inputs.
-- [ ] Tests for all of the above under `pnpm test`.
+- [x] SVG drawing of a controller generated from its inputs (no DOM), highlighting inputs.
+- [x] Tests for all of the above under `pnpm test`.
 
 ### Part 2: server database (apps/server, D1)
 - [ ] Migration: tables for models, inputs, connections, layouts, channels, known issues and
@@ -97,14 +97,14 @@ confirms names and actions, uploads images and is the only one who marks a fact 
 - [ ] Tests (memory stores and D1 SQL on SQLite).
 
 ### Part 3: looked-up data (seed)
-- [ ] RadioMaster Pocket: inputs, USB (EdgeTX joystick) and Bluetooth (ELRS backpack BLE
+- [P] RadioMaster Pocket: inputs, USB (EdgeTX joystick) and Bluetooth (ELRS backpack BLE
       joystick) layouts.
-- [ ] Thrustmaster T.Flight HOTAS One: inputs, USB layout, default actions (Thrustmaster, MSFS).
-- [ ] Nintendo Switch Pro Controller: inputs, Bluetooth layout (standard mapping).
-- [ ] Nintendo Switch Joy-Cons (L, R and the combined pair): inputs, Bluetooth layouts.
-- [ ] Emax E8: inputs, USB layout; through Betaflight on a Tinyhawk 3 (Betaflight's joystick).
-- [ ] Meta Quest 3 Touch Plus, left and right: inputs, WebXR xr-standard layouts.
-- [ ] Known issues: seeded from this file's "Bugs and checks" and browser bug reports, with
+- [P] Thrustmaster T.Flight HOTAS One: inputs, USB layout, default actions (Thrustmaster, MSFS).
+- [P] Nintendo Switch Pro Controller: inputs, Bluetooth layout (standard mapping).
+- [P] Nintendo Switch Joy-Cons (L, R and the combined pair): inputs, Bluetooth layouts.
+- [P] Emax E8: inputs, USB layout; through Betaflight on a Tinyhawk 3 (Betaflight's joystick).
+- [P] Meta Quest 3 Touch Plus, left and right: inputs, WebXR xr-standard layouts.
+- [P] Known issues: seeded from this file's "Bugs and checks" and browser bug reports, with
       links, status "looked up".
 - [ ] Load the seed into the local database from the dev screen; seeding never overwrites
       owner facts.

@@ -1,0 +1,204 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { validateDb, validateInput, validateLayout, emptyDb, slug, type ControllerDb, type KnownLayout } from '../src/controllers/db.ts';
+import { SEED_DB } from '../src/controllers/seed.ts';
+import { SHIPPED_DB } from '../src/controllers/shipped.ts';
+import { systemFromUserAgent, describeSystem } from '../src/controllers/system.ts';
+import { bestLayout, matchLayouts, mappingFromLayout, channelNames, issuesFor, inputsOf, guessBinding, type PadSeen } from '../src/controllers/match.ts';
+import { controllerSvg } from '../src/controllers/drawing.ts';
+import { readSwitch } from '../src/input.ts';
+
+const EDGE_WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0';
+const FIREFOX_WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0';
+const QUEST = 'Mozilla/5.0 (X11; Linux x86_64; Quest 3) AppleWebKit/537.36 (KHTML, like Gecko) OculusBrowser/40.1.0.0 SamsungBrowser/4.0 Chrome/138.0.0.0 VR Safari/537.36';
+const CHROME_ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-G998B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
+const IOS_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143.0 Mobile/15E148 Safari/604.1';
+
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+
+test('the seed is a valid database, and only guessed or looked up', () => {
+  const r = validateDb(SEED_DB, { seed: true });
+  assert.ok(r.ok, r.ok ? '' : r.error);
+  const statuses = new Set([...SEED_DB.models, ...SEED_DB.inputs, ...SEED_DB.connections, ...SEED_DB.layouts, ...SEED_DB.issues].map((f) => f.status));
+  assert.deepEqual([...statuses].filter((s) => s !== 'guessed' && s !== 'looked_up'), []);
+  for (const i of SEED_DB.inputs) for (const a of i.actions) assert.ok(a.status === 'guessed' || a.status === 'looked_up', i.id);
+});
+
+test('the seed covers the owner\'s controllers, each with a source on every fact', () => {
+  const ids = SEED_DB.models.map((m) => m.id);
+  for (const id of ['radiomaster-pocket', 'thrustmaster-tflight-hotas-one', 'nintendo-switch-pro', 'nintendo-joy-con-l',
+    'nintendo-joy-con-r', 'nintendo-joy-con-pair', 'emax-e8', 'meta-quest-3-touch-plus-left', 'meta-quest-3-touch-plus-right']) {
+    assert.ok(ids.includes(id), id);
+    assert.ok(SEED_DB.connections.some((c) => c.modelId === id), `${id} has a connection`);
+    assert.ok(inputsOf(SEED_DB, id).length >= 4, `${id} has inputs`);
+  }
+  for (const f of [...SEED_DB.models, ...SEED_DB.inputs, ...SEED_DB.connections, ...SEED_DB.layouts, ...SEED_DB.issues]) {
+    assert.ok(f.sources.length > 0, `${f.id} has a source`);
+    assert.equal(f.editedBy, 'seed');
+  }
+  const sa = SEED_DB.inputs.find((i) => i.id === 'radiomaster-pocket/sa')!;
+  assert.equal(sa.positions, 2);
+  assert.equal(SEED_DB.inputs.find((i) => i.id === 'radiomaster-pocket/sb')!.positions, 3);
+});
+
+test('the shipped export starts valid', () => {
+  assert.ok(validateDb(SHIPPED_DB).ok);
+});
+
+test('validation refuses owner statuses from the seed, tested without who, and broken references', () => {
+  const db = clone(SEED_DB);
+  db.inputs[0].status = 'tested';
+  assert.equal(validateDb(db).ok, false, 'tested needs a Tested record');
+  db.inputs[0].tested = { by: 'owner', browser: 'edge 143', os: 'windows', platform: 'web', at: '2026-12-14' };
+  assert.ok(validateDb(db).ok);
+  assert.equal(validateDb(db, { seed: true }).ok, false, 'the seed never writes tested');
+
+  const broken = clone(SEED_DB);
+  broken.layouts[0].channels[0].input = 'radiomaster-pocket/nope';
+  const r = validateDb(broken);
+  assert.equal(r.ok, false);
+  assert.match(r.ok ? '' : r.error, /layout\.channels\.input/);
+
+  const dup = clone(SEED_DB);
+  dup.models.push(clone(dup.models[0]));
+  assert.equal(validateDb(dup).ok, false);
+
+  const noUrl = clone(SEED_DB);
+  noUrl.models[0].sources = [{ kind: 'web', at: '2026-12-14' }];
+  assert.equal(validateDb(noUrl).ok, false, 'a web source needs its address');
+});
+
+test('validation keeps only known fields', () => {
+  const input = { ...clone(SEED_DB.inputs[0]), extra: 'x', actions: [{ name: 'yaw', status: 'guessed', sources: [], junk: 1 }] };
+  const r = validateInput(input);
+  assert.ok(r.ok);
+  assert.equal('extra' in r.value, false);
+  assert.equal('junk' in r.value.actions[0], false);
+  assert.equal(validateInput({ ...input, actions: [{ name: 'notAnAction', status: 'guessed', sources: [] }] }).ok, false);
+  assert.equal(validateInput({ ...input, id: 'other-model/x' }).ok, false, 'an input id starts with its model id');
+  assert.equal(validateInput({ ...input, at: { x: 500, y: 0 } }).ok, false);
+});
+
+test('slug makes stable ids', () => {
+  assert.equal(slug('RadioMaster Pocket (ELRS)'), 'radiomaster-pocket-elrs');
+  assert.deepEqual(emptyDb(), { models: [], inputs: [], connections: [], layouts: [], issues: [] });
+});
+
+test('system from user agent: browser, engine, OS and platform', () => {
+  assert.deepEqual(systemFromUserAgent(EDGE_WIN), { browser: 'edge', engine: 'chromium', version: 143, os: 'windows', platform: 'web' });
+  assert.deepEqual(systemFromUserAgent(FIREFOX_WIN), { browser: 'firefox', engine: 'gecko', version: 146, os: 'windows', platform: 'web' });
+  assert.deepEqual(systemFromUserAgent(QUEST), { browser: 'quest', engine: 'chromium', version: 40, os: 'horizon', platform: 'quest-browser' });
+  assert.equal(systemFromUserAgent(QUEST, true).platform, 'webxr');
+  assert.equal(systemFromUserAgent(CHROME_ANDROID).os, 'android');
+  assert.equal(systemFromUserAgent(IOS_CHROME).engine, 'webkit');
+  assert.equal(describeSystem(systemFromUserAgent(EDGE_WIN)), 'edge 143 on windows (web)');
+});
+
+const pocketUsb: PadSeen = { key: '1209:4f54', id: 'EdgeTX Radio Master Pocket Joystick (Vendor: 1209 Product: 4f54)', standard: false, axes: 8, buttons: 24 };
+const switchPro: PadSeen = { key: '057e:2009', id: 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', standard: true, axes: 4, buttons: 18 };
+
+test('matching: the model key first, then browser, OS and counts', () => {
+  const edge = systemFromUserAgent(EDGE_WIN);
+  const best = bestLayout(SEED_DB, pocketUsb, edge)!;
+  assert.equal(best.model.id, 'radiomaster-pocket');
+  assert.equal(best.layout.id, 'radiomaster-pocket/usb/classic-chromium-windows');
+  assert.equal(best.quality, 'exact');
+
+  const ff = bestLayout(SEED_DB, pocketUsb, systemFromUserAgent(FIREFOX_WIN))!;
+  assert.equal(ff.quality, 'close', 'another browser, same counts');
+  assert.ok(ff.score < best.score);
+
+  // Another browser and other counts: not this layout at all.
+  assert.equal(bestLayout(SEED_DB, { ...pocketUsb, axes: 6 }, systemFromUserAgent(FIREFOX_WIN)), null);
+  // Same browser, other counts (Advanced mode): still the model, as a guess.
+  assert.equal(bestLayout(SEED_DB, { ...pocketUsb, axes: 6 }, edge)!.quality, 'guess');
+
+  assert.equal(bestLayout(SEED_DB, { ...pocketUsb, key: 'dead:beef' }, edge), null);
+  assert.equal(bestLayout(SEED_DB, switchPro, edge)!.model.id, 'nintendo-switch-pro');
+  assert.deepEqual(matchLayouts(SEED_DB, pocketUsb, edge, true), [], 'the game only uses shipped layouts');
+});
+
+test('a layout becomes a mapping in the pilot\'s stick mode', () => {
+  const layout = SEED_DB.layouts.find((l) => l.id === 'nintendo-switch-pro/bluetooth/chromium')!;
+  const m2 = mappingFromLayout(SEED_DB, layout, 2);
+  assert.equal(m2.throttle?.channel, 1);
+  assert.equal(m2.throttle?.sign, -1);
+  assert.equal(m2.roll?.channel, 2);
+  assert.equal(m2.pitch?.channel, 3);
+  assert.equal(m2.yaw?.channel, 0);
+  assert.equal(m2.arm?.channel, 4 + 9, 'plus arms');
+  assert.equal(m2.reset?.channel, 4 + 8);
+  assert.equal(m2.flightMode?.step, true, 'a button steps through the modes');
+  const m1 = mappingFromLayout(SEED_DB, layout, 1);
+  assert.equal(m1.throttle?.channel, 3, 'Mode 1: throttle on the right stick');
+  assert.equal(m1.pitch?.channel, 1);
+});
+
+test('throttleHold and turtle may share a switch; arm and gear do not take one input twice', () => {
+  const layout: KnownLayout = {
+    ...clone(SEED_DB.layouts.find((l) => l.id === 'radiomaster-pocket/usb/classic-chromium-windows')!),
+    channels: [
+      { input: 'radiomaster-pocket/sa', channel: 4, status: 'guessed', sources: [] },
+      { input: 'radiomaster-pocket/sd', channel: 5, status: 'guessed', sources: [] },
+      { input: 'radiomaster-pocket/sb', channel: 6, status: 'guessed', sources: [] },
+      { input: 'radiomaster-pocket/left-y', channel: 2, status: 'guessed', sources: [], rest: -1 },
+    ],
+  };
+  const m = mappingFromLayout(SEED_DB, layout, 2);
+  assert.equal(m.arm?.channel, 4);
+  assert.equal(m.gear?.channel, 4, 'gear (airplanes) shares SA with arm (drones)');
+  assert.equal(m.turtle?.channel, 5);
+  assert.equal(m.throttleHold?.channel, 5);
+  assert.equal(m.flightMode?.channel, 6);
+  assert.equal(m.flightMode?.positions, undefined, 'a 3-position switch for 3 modes');
+  assert.equal(m.throttle?.rest, -1, 'a throttle stick rests low');
+  assert.equal(m.yaw, undefined, 'no channel for it here');
+});
+
+test('guessed bindings: a 2-position switch for a 3-position function uses its ends', () => {
+  const sa = SEED_DB.inputs.find((i) => i.id === 'radiomaster-pocket/sa')!;
+  const b = guessBinding(sa, { input: sa.id, channel: 5, status: 'guessed', sources: [] }, 'flightMode', false);
+  assert.deepEqual(b.positions, [0, 2]);
+  assert.equal(readSwitch([0, 0, 0, 0, 0, 1], b, 3), 2);
+  assert.equal(readSwitch([0, 0, 0, 0, 0, -1], b, 3), 0);
+});
+
+test('channel names: the maker\'s names on the raw channels', () => {
+  const layout = SEED_DB.layouts.find((l) => l.id === 'nintendo-switch-pro/bluetooth/chromium')!;
+  const names = channelNames(SEED_DB, layout);
+  assert.equal(names.get(4), 'B');
+  assert.equal(names.get(4 + 9), '+ (plus)');
+  assert.equal(names.get(0), 'Left stick (left/right)');
+});
+
+test('known issues for a controller here, open ones first', () => {
+  const ff = systemFromUserAgent(FIREFOX_WIN);
+  const pro = issuesFor(SEED_DB, 'nintendo-switch-pro', ff).map((i) => i.id);
+  assert.ok(pro.includes('firefox-switch-pro-bluetooth'));
+  assert.ok(pro.includes('firefox-hat-axes'), 'issues for every controller apply too');
+  assert.ok(pro.includes('firefox-switch-pro-usb'), 'Firefox 146 is before the fix');
+  const later = issuesFor(SEED_DB, 'nintendo-switch-pro', { ...ff, version: 156 }).map((i) => i.id);
+  assert.equal(later.includes('firefox-switch-pro-usb'), false, 'fixed in 155');
+  const states = issuesFor(SEED_DB, null, ff).map((i) => i.state);
+  assert.deepEqual(states, [...states].sort((a, b) => (a === b ? 0 : a === 'open' ? -1 : 1)));
+  assert.equal(issuesFor(SEED_DB, 'nintendo-switch-pro', systemFromUserAgent(EDGE_WIN)).some((i) => i.browser === 'firefox'), false);
+});
+
+test('the drawing: one mark per input, sticks share one, highlights and unplaced inputs', () => {
+  const inputs = inputsOf(SEED_DB, 'radiomaster-pocket');
+  const svg = controllerSvg('radio', inputs, { highlight: new Set(['radiomaster-pocket/sa']), selected: 'radiomaster-pocket/sb' });
+  assert.match(svg, /^<svg /);
+  assert.ok(svg.includes('class="in switch on" data-input="radiomaster-pocket/sa"'));
+  assert.ok(svg.includes('class="in switch sel" data-input="radiomaster-pocket/sb"'));
+  assert.equal((svg.match(/data-input="radiomaster-pocket\/left-y"/g) ?? []).length, 0, 'the second axis shares the first one\'s mark');
+  assert.ok(svg.includes('>SA<'));
+  const joy = controllerSvg('gamepad', inputsOf(SEED_DB, 'nintendo-joy-con-l'));
+  assert.match(joy, /class="rule"/, 'inputs with no place go in a row underneath');
+  assert.equal(controllerSvg('radio', [{ ...inputs[0], label: '<b>' }]).includes('<b>'), false, 'labels are escaped');
+});
+
+test('a database with no layouts matches nothing', () => {
+  const db: ControllerDb = emptyDb();
+  assert.equal(bestLayout(db, pocketUsb, systemFromUserAgent(EDGE_WIN)), null);
+  assert.ok(validateLayout({ id: 'x/y/z', connectionId: 'x/y', match: { key: 'k' }, channels: [], status: 'guessed', sources: [], editedBy: 'owner', updatedAt: 1 }).ok);
+});
