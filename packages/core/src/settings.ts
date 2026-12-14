@@ -82,7 +82,8 @@ export const UNITS: Units[] = ['metric', 'imperial', 'knots'];
 // radioScreen: the screen of the radio in the pilot's hands, shown in the Ground view.
 // homeArrow: points to the start from the screen's edge while it is out of sight; it is
 // placed by where the start is, not by the layout.
-export const OSD_ITEMS = ['flightData', 'attitude', 'performance', 'radioScreen', 'homeArrow'] as const;
+// race: the race's clock, lap, gate and lap times, in races only.
+export const OSD_ITEMS = ['flightData', 'attitude', 'performance', 'radioScreen', 'race', 'homeArrow'] as const;
 /** The elements the player places (see OsdSettings.layouts). */
 export type PlacedOsdItem = Exclude<OsdItem, 'homeArrow'>;
 export const PLACED_OSD_ITEMS = OSD_ITEMS.filter((i): i is PlacedOsdItem => i !== 'homeArrow');
@@ -127,7 +128,7 @@ export const defaultOsd = (): OsdSettings => ({
   opacity: 0.25,
   itemOpacity: {},
   itemScale: {},
-  show: { flightData: true, attitude: false, performance: false, radioScreen: true, homeArrow: true },
+  show: { flightData: true, attitude: false, performance: false, radioScreen: true, race: true, homeArrow: true },
   flightData: { height: true, speed: true, distance: true, throttle: false, mode: true },
   layouts: { landscape: {}, portrait: {} },
 });

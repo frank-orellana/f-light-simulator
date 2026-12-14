@@ -22,7 +22,7 @@ test('valid settings are kept', () => {
     opacity: 0.2,
     itemOpacity: { attitude: 0.6 },
     itemScale: { radioScreen: 2 },
-    show: { flightData: false, attitude: true, performance: true, radioScreen: false, homeArrow: false },
+    show: { flightData: false, attitude: true, performance: true, radioScreen: false, race: false, homeArrow: false },
     flightData: { height: false, speed: true, distance: false, throttle: true, mode: false },
     layouts: { landscape: { attitude: { x: 0.5, y: 0 } }, portrait: { performance: { x: 1, y: 0.2 } } },
   };
@@ -44,6 +44,12 @@ test('invalid or partial settings fall back field by field', () => {
   assert.deepEqual(o.show, { ...defaultOsd().show, attitude: true });
   assert.deepEqual(o.layouts, { landscape: { performance: { x: 1, y: 0 } }, portrait: {} });
   assert.deepEqual(normalizeOsd(null), defaultOsd());
+});
+
+test('the race info is shown in settings saved before it was an OSD element', () => {
+  const osd = normalizeOsd({ show: { flightData: true, attitude: false, performance: false, radioScreen: true, homeArrow: true } });
+  assert.equal(osd.show.race, true);
+  assert.equal(normalizeOsd({ show: { race: false } }).show.race, false);
 });
 
 test('the on-screen sticks are shown unless turned off; they left the OSD', () => {

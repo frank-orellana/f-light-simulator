@@ -38,9 +38,10 @@ export const es: Messages = {
     elements: 'Elementos',
     items: {
       flightData: 'Datos de vuelo', attitude: 'Actitud y rumbo', performance: 'Fotogramas por segundo',
-      radioScreen: 'Pantalla de la radio', homeArrow: 'Flecha hacia el inicio',
+      radioScreen: 'Pantalla de la radio', race: 'Datos de la carrera', homeArrow: 'Flecha hacia el inicio',
     },
     radioScreenNote: 'Solo en la vista desde tierra: la pantalla de la radio en tus manos.',
+    raceNote: 'Solo en carreras: el tiempo, la vuelta, la puerta y los tiempos por vuelta.',
     homeArrowNote: 'Señala el inicio desde el borde de la pantalla cuando no se ve. No en la vista desde tierra.',
     bySwitch: (mode: string) => `${mode} (interruptor)`,
     switchCall: (mode: string) => `Interruptor de modo de vuelo: ${mode}`,

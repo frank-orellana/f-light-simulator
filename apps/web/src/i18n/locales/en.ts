@@ -35,9 +35,10 @@ export const en = {
     elements: 'Elements',
     items: {
       flightData: 'Flight data', attitude: 'Attitude and heading', performance: 'Frame rate',
-      radioScreen: 'Radio screen', homeArrow: 'Arrow to the start',
+      radioScreen: 'Radio screen', race: 'Race info', homeArrow: 'Arrow to the start',
     },
     radioScreenNote: 'Ground view only: the screen of the radio in your hands.',
+    raceNote: 'In races only: the clock, lap, gate and lap times.',
     homeArrowNote: 'Points to the start from the edge of the screen when it is out of sight. Not in the ground view.',
     bySwitch: (mode: string) => `${mode} (switch)`,
     switchCall: (mode: string) => `Flight mode switch: ${mode}`,

@@ -6,7 +6,9 @@ import {
 import { t } from '../../i18n';
 import { status } from '../live';
 import type { AssistLevel } from '@f-light/core/assist';
-import { placementAt, placementOf, placementStyle, useCanRotate, useOrientation } from './layout';
+import { RACE_LIFT, placementAt, placementOf, placementStyle, useCanRotate, useOrientation } from './layout';
+import OsdRace from './OsdRace.vue';
+import type { RaceSnapshot } from '@f-light/core/race/runner';
 import OsdAttitude from './OsdAttitude.vue';
 import OsdFlightData from './OsdFlightData.vue';
 import OsdHomeArrow from './OsdHomeArrow.vue';
@@ -28,6 +30,8 @@ import type { CrashRule } from '@f-light/core/race/track';
 const props = defineProps<{
   osd: OsdSettings; editing: boolean; view: View; hideCrash?: boolean; raceCrash?: CrashRule; lesson?: boolean;
   leaving?: boolean;
+  /** The race being flown (its info is shown only then), and the stored personal best lap. */
+  race?: RaceSnapshot; racePb?: number;
 }>();
 const emit = defineEmits<{
   move: [orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement];
@@ -40,8 +44,15 @@ const emit = defineEmits<{
 }>();
 
 const ELEMENTS: Record<PlacedOsdItem, Component> = {
-  flightData: OsdFlightData, attitude: OsdAttitude, performance: OsdPerformance, radioScreen: OsdRadioScreen,
+  flightData: OsdFlightData, attitude: OsdAttitude, performance: OsdPerformance, radioScreen: OsdRadioScreen, race: OsdRace,
 };
+/** The race info in the layout editor when no race is flown, to place it. */
+const SAMPLE_RACE: RaceSnapshot = {
+  phase: 'racing', countdown: 0, holdControls: false, time: 42.3, lap: 2, laps: 3, gate: 4, gates: 9,
+  nextGate: null, afterGate: null, nextStep: -1, afterStep: -1, missed: false, lapTime: 12.1, lapClock: 12.1,
+  lastLap: 30.2, bestLap: 30.2, delta: null, penalties: 0, position: 1, pilots: 1,
+};
+const extra = (item: PlacedOsdItem) => (item === 'race' ? { snapshot: props.race ?? SAMPLE_RACE, pb: props.racePb } : {});
 /** Elements that belong to some views only; shown in every view while editing, to place them. */
 // In the ground view the pilot stands at the start: no arrow needed.
 const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'onboard', 'chase'] };
@@ -49,7 +60,8 @@ const IN_LESSONS_HIDDEN: OsdItem[] = ['flightData', 'attitude'];
 // Dev builds always show the frame rate (and the measured speed under it).
 const on = (item: OsdItem) => props.osd.show[item] || (item === 'performance' && import.meta.env.DEV);
 const shown = (item: OsdItem) => on(item) && (props.editing
-  || ((ONLY_IN[item]?.includes(props.view) ?? true) && !(props.lesson && IN_LESSONS_HIDDEN.includes(item))));
+  || ((ONLY_IN[item]?.includes(props.view) ?? true) && !(props.lesson && IN_LESSONS_HIDDEN.includes(item))
+    && (item !== 'race' || !!props.race)));
 
 const orientation = useOrientation();
 const canRotate = useCanRotate(orientation);
@@ -83,6 +95,14 @@ const dragged = ref<{ target: Target; placement: OsdPlacement }>();
 // Where the player moved the toolbar out of the way; not saved with the layout.
 const toolbarAt = ref<OsdPlacement>({ x: 0.5, y: 0.5 });
 let grab: { el: HTMLElement; dx: number; dy: number; moved: boolean } | undefined;
+
+/** CSS for an element: its placement, and the race info lifted above the sticks by default. */
+function itemStyle(item: PlacedOsdItem) {
+  const style = placementStyle(placement(item), osdScale(props.osd, item));
+  const lifted = item === 'race' && orientation.value === 'landscape' && !props.osd.layouts.landscape.race
+    && dragged.value?.target !== 'race';
+  return { ...style, ...(lifted && RACE_LIFT), '--osd-bg': `rgba(0, 0, 0, ${osdOpacity(props.osd, item)})` };
+}
 
 function placement(target: Target) {
   if (dragged.value?.target === target) return dragged.value.placement;
@@ -125,10 +145,10 @@ function drop() {
     <template v-for="item in PLACED_OSD_ITEMS" :key="item">
       <div
         v-if="shown(item)" class="item" :class="[item, { selected: editing && selected === item }]"
-        :style="{ ...placementStyle(placement(item), osdScale(osd, item)), '--osd-bg': `rgba(0, 0, 0, ${osdOpacity(osd, item)})` }"
+        :style="itemStyle(item)"
         @pointerdown="pick(item, $event)" @pointermove="drag" @pointerup="drop" @pointercancel="drop"
       >
-        <component :is="ELEMENTS[item]" :osd="osd" />
+        <component :is="ELEMENTS[item]" :osd="osd" v-bind="extra(item)" />
       </div>
     </template>
     <div v-if="status.crashed && !editing && !hideCrash" class="crash" role="alert">

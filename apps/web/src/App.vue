@@ -1266,7 +1266,7 @@ onErrorCaptured((_err, instance) => {
   <Osd
     v-if="(flying && !previewSlug) || editingLayout" :osd="profile.osd" :editing="editingLayout" :view="view"
     :hide-crash="!!trainingSnapshot" :race-crash="raceCrash" :lesson="!!trainingSnapshot"
-    :leaving="leavingLayout"
+    :leaving="leavingLayout" :race="raceSnapshot && !raceDone ? raceSnapshot : undefined" :race-pb="racePb?.bestLap"
     @move="moveOsdItem" @scale="scaleOsdItem" @reset="resetOsdLayout" @done="finishLayout"
     @exit="exitLayout" @discard="discardLayout" @keep="leavingLayout = false"
   >
@@ -1288,7 +1288,7 @@ onErrorCaptured((_err, instance) => {
     @replay="replayLesson" @next="startNextLesson" @menu="flying = false"
   />
 
-  <RaceHud v-if="flying && raceSnapshot && !raceDone" :snapshot="raceSnapshot" :pb="racePb?.bestLap" />
+  <RaceHud v-if="flying && raceSnapshot && !raceDone" :snapshot="raceSnapshot" />
   <RaceSummary
     v-if="flying && raceRunner && raceDone" :track="raceName"
     :laps="raceRunner.laps(RACER)" :result="raceRunner.result(RACER)" :best="raceRunner.bestLap(RACER)"
