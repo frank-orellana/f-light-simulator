@@ -99,6 +99,40 @@ build). It is a page of its own, loaded only then, under `apps/web/src/dev/contr
 - **Controller alone:** on a standard-mapping controller the d-pad or left stick moves the
   focus, left and right also change a focused list, A presses and B goes back.
 
+## Quest 3 remotes (WebXR)
+
+In immersive VR the hand remotes are not in `navigator.getGamepads()`: each WebXR input source
+carries its own gamepad (the `xr-standard` mapping). `apps/web/src/input/xrRemotes.ts` reads
+them as one input source with the others; each hand is its own controller, keyed
+`xr:<profile>:<hand>` (`xr:meta-quest-touch-plus:left`) like its layouts. A remote flies with
+the player's saved setup for that key, else a shipped layout, else (the VR test only) the
+looked-up one from the seed. The Quest's flat browser does not list the remotes as gamepads,
+so they can only be read inside VR.
+
+**The VR test** (dev only): open the game with `?xr=1` in the Quest browser, start a flight and
+press **VR test**. It enters immersive VR at the Ground view's eyes (`render/xr.ts`) and flies
+with the remotes in Mode 2 by default (left stick throttle and yaw, right stick pitch and
+roll). A board under the view (`render/xrBoard.ts`) lists each remote's raw channels with the
+name the database expects there, lit while moved. What moved is kept in that browser; open
+`?dev=controllers` in the same Quest browser afterwards and **Seen in the last VR test** shows
+it, with **Save what moved as tested** (WebXR, Quest browser, Horizon OS). Leave VR with the
+Quest's menu button.
+
+**A secure page for WebXR.** The Quest browser only offers VR on https or localhost, and the
+Vite dev server on the LAN is plain http. Three ways, simplest first:
+
+1. **USB and `adb reverse`** (no certificate): turn on developer mode for the Quest (Meta Horizon
+   app), connect it to the PC by USB, allow USB debugging in the headset, then on the PC run
+   `adb reverse tcp:5173 tcp:5173` (adb is in Android's platform tools). Open
+   `http://localhost:5173/?xr=1` in the Quest browser: localhost counts as secure, and `/api`
+   goes through Vite's proxy to the local server as usual.
+2. **Treat the LAN address as secure:** in the Quest browser open `chrome://flags`, find
+   "Insecure origins treated as secure", add `http://<PC's LAN address>:5173` and restart the
+   browser. Not every Quest browser version shows the flag.
+3. **https on the LAN:** a self-signed certificate for Vite (for example the
+   `@vitejs/plugin-basic-ssl` plugin), accepted once in the headset. Not set up: it adds a
+   dependency, so it waits for the owner's choice.
+
 ## Shipping
 
 When every channel and action of a layout is right, the owner ships it on the dev screen.

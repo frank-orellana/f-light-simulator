@@ -16,6 +16,7 @@ import ModelPage from './ModelPage.vue';
 import CapturePanel from './CapturePanel.vue';
 import IssuesPage from './IssuesPage.vue';
 import ConnectionPicker from './ConnectionPicker.vue';
+import XrSeenCard from './XrSeenCard.vue';
 
 type Page = { page: 'list' } | { page: 'model'; id: string } | { page: 'capture'; layoutId: string; pad: number }
   | { page: 'seen' } | { page: 'issues' };
@@ -166,6 +167,8 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
           </template>
         </div>
       </section>
+
+      <XrSeenCard :db="db" :busy="busy" @save-many="saveMany" />
 
       <section>
         <h2>{{ tr.known(db.models.length) }}</h2>

@@ -140,12 +140,15 @@ confirms names and actions, uploads images and is the only one who marks a fact 
 - [P] Known issues for the connected controller, browser and OS shown in the setup.
 
 ### Part 6: Quest 3 hand remotes (WebXR)
-- [ ] HTTPS dev server on the LAN for WebXR on the Quest (or `adb reverse`), steps in the docs.
-- [ ] WebXR input source in apps/web/src/input/: each hand remote is its own controller, fed
+- [P] A secure page for WebXR on the Quest: steps in docs/CONTROLLER_DB.md (`adb reverse`, or
+      the browser flag). An https dev server on the LAN needs a plugin: [ ] the owner's choice.
+- [P] WebXR input source in apps/web/src/input/: each hand remote is its own controller, fed
       into the same input path as gamepads.
-- [ ] The small test: enter VR in Ground view, fly with the remotes, no UI.
-- [ ] Record what the real remotes send and check it against the xr-standard mapping.
-- [ ] Capture screen in the 3D scene for immersive VR, same data and flow.
+- [P] The small test: enter VR in Ground view, fly with the remotes, no UI.
+- [P] Record what the real remotes send and check it against the xr-standard mapping.
+- [P] Capture screen in the 3D scene for immersive VR, same data and flow. So far a board of
+      the remotes' raw channels with the expected names in VR; saving is on the manager page
+      afterwards (Seen in the last VR test). Naming and picking actions inside VR: still to do.
 
 ### Needs the owner's hardware
 - [ ] Capture and test each controller on each connection: Pocket over USB and Bluetooth,

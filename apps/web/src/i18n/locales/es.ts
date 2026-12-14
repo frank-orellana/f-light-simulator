@@ -1315,6 +1315,13 @@ export const es: Messages = {
     markFixed: 'Marcar resuelto',
     markOpen: 'Marcar abierto',
     badUrl: 'El enlace debe empezar por https://.',
+    vrTest: 'Prueba de RV',
+    vrSeenTitle: 'Visto en la última prueba de RV',
+    vrSeenHelp: 'Lo que enviaron los mandos en la última prueba de RV en este navegador, junto a los nombres esperados en cada canal. Guardar marca como probados en WebXR los canales que se movieron y sus entradas.',
+    vrMoved: (min: string, max: string) => `se movió, de ${min} a ${max}`,
+    vrStill: (rest: string) => `no se movió (${rest})`,
+    vrSave: 'Guardar lo que se movió como probado',
+    vrClear: 'Olvidar la prueba de RV',
     noIssues: 'No hay problemas aquí.',
   },
   knownController: {

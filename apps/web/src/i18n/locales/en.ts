@@ -1329,6 +1329,13 @@ export const en = {
     markFixed: 'Mark fixed',
     markOpen: 'Mark open',
     badUrl: 'The link must start with https://.',
+    vrTest: 'VR test',
+    vrSeenTitle: 'Seen in the last VR test',
+    vrSeenHelp: 'What the hand remotes sent in the last VR test in this browser, next to the names expected on each channel. Save marks the channels that moved, and their inputs, as tested in WebXR.',
+    vrMoved: (min: string, max: string) => `moved, ${min} to ${max}`,
+    vrStill: (rest: string) => `did not move (${rest})`,
+    vrSave: 'Save what moved as tested',
+    vrClear: 'Forget the VR test',
     noIssues: 'No issues here.',
   },
   // A controller the controller database knows (docs/CONTROLLER_DB.md, "At runtime").

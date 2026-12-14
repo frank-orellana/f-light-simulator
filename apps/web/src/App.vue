@@ -40,12 +40,14 @@ import { localGameAccount } from './platform/gameAccount';
 import { useGamepad } from './input/gamepad';
 import { createKeyboard } from './input/keyboard';
 import { createInputs } from './input/sources';
+import { createXrRemotes } from './input/xrRemotes';
+import { canEnterVr, enterVr } from './render/xr';
 import { createTouchSticks } from './input/touch';
 import { deviceMemory, guessPreset, isHeadset, prefersTouch } from './platform/device';
 import { createFrameStats } from './platform/frameStats';
 import { createViewCosts } from './platform/viewCosts';
 import { browserSummary, reportError, setTelemetryEnabled, track } from './platform/telemetry';
-import { errorLog } from './platform/debug';
+import { debug, errorLog } from './platform/debug';
 import { nextView, startRenderer, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { loadTerrain, loadTreeFile } from './render/field';
 import { clearPlaceCache, loadPlaceCatalog, resolveMap, type ResolvedPlaceEntry } from './platform/places';
@@ -169,7 +171,26 @@ const trainingStickHint = computed(() =>
 const keyboard = createKeyboard(() => profile.value.keys, () => profile.value.keyRates, onKey);
 const touch = createTouchSticks(() => touchable.value, () => profile.value.stickMode);
 watch(() => profile.value.stickMode, () => touch.source.reset?.()); // throttle stick back to idle
-const inputs = createInputs([keyboard, touch.source, padSource]);
+// The VR test (dev only, ?xr=1): immersive VR from the Ground view, flying with the Quest's
+// hand remotes (input/xrRemotes.ts, render/xr.ts).
+const xrTest = new URLSearchParams(location.search).get('xr') === '1' && (import.meta.env.DEV || debug);
+const xrSource = createXrRemotes(() => profile.value, () => xrTest);
+const vrReady = ref(false);
+const inVr = ref(false);
+if (xrTest) void canEnterVr().then((ok) => { vrReady.value = ok; });
+async function startVr() {
+  if (!renderer || inVr.value) return;
+  view.value = 'ground';
+  await nextTick();
+  try {
+    const vr = await enterVr(renderer.scene, () => { xrSource.detach(); inVr.value = false; });
+    xrSource.attach(vr.session);
+    inVr.value = true;
+  } catch (e) {
+    console.error('VR test: could not enter VR', e);
+  }
+}
+const inputs = createInputs([keyboard, touch.source, padSource, xrSource]);
 
 const save = () => void store.save(profile.value);
 
@@ -1397,6 +1418,8 @@ onErrorCaptured((_err, instance) => {
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />
 
+  <button v-if="vrReady && flying && !inVr" class="vr-test" @click="startVr">{{ t.controllerDb.vrTest }}</button>
+
   <aside v-if="suggestCalibration" class="calibrate-prompt" role="alert">
     <span>{{ knownPrompt }}</span>
     <button @click="calibrating = true">{{ padKnown ? t.knownController.check : t.calibrate }}</button>
@@ -1431,6 +1454,7 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   border-radius: 8px; background: #000d; color: #fff; font: 14px/1.4 system-ui, sans-serif;
 }
 .calibrate-prompt button { min-height: 32px; padding: 0 14px; }
+.vr-test { position: fixed; right: 16px; top: 50%; z-index: 9; min-height: 44px; padding: 0 18px; }
 kbd {
   display: inline-block; min-width: 1.4em; margin-left: 0.5em; padding: 0 0.3em; box-sizing: border-box;
   border: 1px solid currentColor; border-radius: 4px; opacity: 0.7;

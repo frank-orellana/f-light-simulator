@@ -1,0 +1,81 @@
+// A board under the view in VR, showing each hand remote's raw channels with the name the
+// controller database expects there, lit while moved: the way to check what the real remotes
+// send against the xr-standard mapping. What moved is kept (xrRecord) for the controller
+// manager, which saves it as tested on the owner's word.
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import type { Camera } from '@babylonjs/core/Cameras/camera';
+import type { Scene } from '@babylonjs/core/scene';
+import { channelNames } from '@f-light/core/controllers/match';
+import { SEED_DB } from '@f-light/core/controllers/seed';
+import { xrRemotes, type XrRemote } from '../input/xrRemotes';
+import { recordXr } from '../input/xrRecord';
+
+const W = 1024, H = 512;
+
+export function createXrBoard(scene: Scene, camera: Camera) {
+  const plane = CreatePlane('xr-board', { width: 0.6, height: 0.3 }, scene);
+  plane.parent = camera;
+  plane.position = new Vector3(0, -0.35, 0.9);
+  plane.rotation.x = 0.5; // tilted up towards the eyes
+  plane.isPickable = false;
+  const texture = new DynamicTexture('xr-board', { width: W, height: H }, scene, false);
+  const material = new StandardMaterial('xr-board', scene);
+  material.diffuseTexture = texture;
+  material.emissiveColor = Color3.White();
+  material.disableLighting = true;
+  material.backFaceCulling = false;
+  plane.material = material;
+
+  const rests = new Map<string, number[]>();
+  let last = 0;
+  const names = (key: string) => {
+    const layout = SEED_DB.layouts.find((l) => l.match.key === key);
+    return layout ? channelNames(SEED_DB, layout) : new Map<number, string>();
+  };
+
+  function draw(remotes: XrRemote[]) {
+    const ctx = texture.getContext() as CanvasRenderingContext2D;
+    ctx.fillStyle = '#101821';
+    ctx.fillRect(0, 0, W, H);
+    ctx.font = '22px sans-serif';
+    remotes.slice(0, 2).forEach((r, col) => {
+      const x = 16 + col * (W / 2);
+      ctx.fillStyle = '#9fd3ff';
+      ctx.fillText(`${r.hand} · ${r.profiles[0] ?? '?'}`, x, 34);
+      const rest = rests.get(r.key) ?? (rests.set(r.key, [...r.values]), r.values);
+      const expected = names(r.key);
+      r.values.forEach((v, i) => {
+        const y = 66 + i * 30;
+        if (y > H - 8) return;
+        const moved = Math.abs(v - (rest[i] ?? 0)) > 0.4;
+        ctx.fillStyle = moved ? '#2d5f99' : '#1a232e';
+        ctx.fillRect(x - 6, y - 22, W / 2 - 24, 27);
+        ctx.fillStyle = '#e8ecf1';
+        const channel = i < r.axes ? `axis ${i}` : `button ${i - r.axes}`;
+        ctx.fillText(`${channel}  ${v.toFixed(2)}  ${expected.get(i) ?? '—'}`, x, y);
+      });
+    });
+    texture.update();
+  }
+
+  const observer = scene.onBeforeRenderObservable.add(() => {
+    const remotes = xrRemotes.value;
+    recordXr(remotes);
+    const now = performance.now();
+    if (now - last < 100) return; // ten updates a second is enough to read
+    last = now;
+    draw(remotes);
+  });
+  return {
+    dispose() {
+      scene.onBeforeRenderObservable.remove(observer);
+      plane.dispose();
+      material.dispose();
+      texture.dispose();
+    },
+  };
+}
