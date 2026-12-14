@@ -195,6 +195,14 @@ test('the drawing: one mark per input, sticks share one, highlights and unplaced
   const joy = controllerSvg('gamepad', inputsOf(SEED_DB, 'nintendo-joy-con-l'));
   assert.match(joy, /class="rule"/, 'inputs with no place go in a row underneath');
   assert.equal(controllerSvg('radio', [{ ...inputs[0], label: '<b>' }]).includes('<b>'), false, 'labels are escaped');
+  const pro = controllerSvg('gamepad', inputsOf(SEED_DB, 'nintendo-switch-pro'));
+  assert.ok(pro.includes('class="dot press" data-input="nintendo-switch-pro/ls"'), 'a stick\'s press is its dot');
+  assert.equal((pro.match(/class="in button arrow"/g) ?? []).length, 4, 'the d-pad is four arrows');
+  assert.ok(pro.includes('"label">D-pad<') && !pro.includes('"label">D-pad up<'), 'with one label');
+  assert.ok(pro.includes('<title>− (minus)</title>') && pro.includes('>−<'), 'short labels, full names in tooltips');
+  const boxes = [...pro.matchAll(/<text x="([\d.]+)" y="([\d.]+)" class="label">([^<]*)</g)]
+    .map((m) => ({ x0: +m[1] - m[3].length * 1.55, x1: +m[1] + m[3].length * 1.55, y0: +m[2] - 4.5, y1: +m[2] }));
+  for (const a of boxes) for (const b of boxes) if (a !== b) assert.ok(!(a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1), 'labels never overlap');
 });
 
 test('a database with no layouts matches nothing', () => {
