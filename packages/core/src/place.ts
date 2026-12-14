@@ -4,8 +4,9 @@
 // east, z north, y up from the origin; headings from true north, clockwise).
 import { fromRows, type BuildingRow } from './buildings.ts';
 import {
-  geoToLocal, HILLS, PERIMETER, type FieldMap, type GroundImage, type Poi, type Structure,
-  type SurfaceKind, type WaterGrid,
+  geoToLocal, HILLS, PERIMETER, type AirportFrequency, type AirportMeta, type AirportNavaid,
+  type FieldMap, type GroundImage, type Poi, type RunwayMarkingKind, type Structure,
+  type SurfaceKind, type VgsiSpec, type WaterGrid,
 } from './map.ts';
 import type { Vec3 } from './math.ts';
 import { WorldGround } from './worldTiles.ts';
@@ -30,6 +31,14 @@ export interface PlaceManifest {
     faaCycle: string;
     patternAltitude_m: number | null;
     src?: { patternAltitude_ft?: number | null };
+    magVar_deg?: number | null;
+    towerType?: string | null;
+    ctaf?: string | null;
+    windsock?: boolean | null;
+    segmentedCircle?: boolean | null;
+    beacon?: string | null;
+    frequencies?: AirportFrequency[];
+    navaids?: Omit<AirportNavaid, 'x' | 'z'>[];
     runways: PlaceRunway[];
   };
   spawn: { start: Vec3; startHeading_deg: number; pilot: Vec3 };
@@ -58,10 +67,18 @@ export interface PlaceRunway {
   length_m: number | null;
   width_m: number | null;
   surface: string | null;
+  edgeLights?: string | null;
   src: { length_ft: number | null; width_ft: number | null };
   ends: {
     id: string; trueHeading_deg: number | null; lat: number | null; lon: number | null;
     elevation_m: number | null; displacedThreshold_m: number | null;
+    marking?: string | null;
+    vgsi?: string | null;
+    glideAngle_deg?: number | null;
+    approachLights?: string | null;
+    reil?: boolean | null;
+    ils?: string | null;
+    rightTraffic?: boolean | null;
     src: { elevation_ft: number | null; displacedThreshold_ft: number | null };
   }[];
 }
@@ -102,11 +119,60 @@ function surfaceOf(code: string | null): SurfaceKind {
   return 'asphalt';
 }
 
+/** Maps FAA RWY_MARKING_TYPE_CODE to our rendering class. */
+export function parseRunwayMarking(code?: string | null): RunwayMarkingKind | undefined {
+  const c = (code ?? '').trim().toUpperCase();
+  if (!c || c === 'NONE') return undefined;
+  if (c === 'PIR') return 'precision';
+  if (c === 'NPI') return 'nonprecision';
+  if (c === 'BSC' || c === 'BUOY' || c === 'STOL' || c === 'TRF' || c === 'NSTD') return 'basic';
+  return undefined;
+}
+
+/** Parses FAA VGSI_CODE (e.g. 'P4L', 'P2R', 'V4L', 'PSIL') into a structured PAPI/VASI spec. */
+export function parseVgsi(code?: string | null, angleDeg?: number | null): VgsiSpec | undefined {
+  const c = (code ?? '').trim().toUpperCase();
+  if (!c || c === 'N' || c === 'NONE') return undefined;
+  const angle = angleDeg && angleDeg >= 1.5 && angleDeg <= 8 ? angleDeg : 3.0;
+  const side: 'left' | 'right' = c.endsWith('R') ? 'right' : 'left';
+  if (c.startsWith('P')) {
+    const boxes: 2 | 4 = c.includes('2') ? 2 : 4;
+    return { kind: 'papi', boxes, side, angle_deg: angle };
+  }
+  if (c.startsWith('V') || c.startsWith('S') || c.startsWith('T')) {
+    const boxes: 2 | 4 = c.includes('4') || c.includes('6') || c.includes('12') || c.includes('16') ? 4 : 2;
+    return { kind: 'vasi', boxes, side, angle_deg: angle };
+  }
+  return undefined;
+}
+
+/** Maps FAA RWY_LGT_CODE (HIGH/MED/LOW) to our edge lighting intensity. */
+export function parseEdgeLights(code?: string | null): 'high' | 'medium' | 'low' | undefined {
+  const c = (code ?? '').trim().toUpperCase();
+  if (c === 'HIGH' || c === 'HIRL') return 'high';
+  if (c === 'MED' || c === 'MIRL') return 'medium';
+  if (c === 'LOW' || c === 'LIRL') return 'low';
+  return undefined;
+}
+
 interface RunwayLike {
   id: string;
   width_m: number | null;
   surface: string | null;
-  ends: { id: string; lat: number | null; lon: number | null; displacedThreshold_m: number | null }[];
+  edgeLights?: string | null;
+  ends: {
+    id: string;
+    lat: number | null;
+    lon: number | null;
+    displacedThreshold_m: number | null;
+    marking?: string | null;
+    vgsi?: string | null;
+    glideAngle_deg?: number | null;
+    approachLights?: string | null;
+    reil?: boolean | null;
+    ils?: string | null;
+    rightTraffic?: boolean | null;
+  }[];
 }
 
 /** Each runway with both ends located: a box from end to end, with procedural overlay metadata. */
@@ -114,23 +180,102 @@ function runwayStructuresFrom(
   origin: { lat: number; lon: number; elevation: number },
   runways: readonly RunwayLike[],
 ): Structure[] {
+  const buildEnd = (e: RunwayLike['ends'][number]) => {
+    const marking = parseRunwayMarking(e.marking);
+    const vgsi = parseVgsi(e.vgsi, e.glideAngle_deg);
+    return {
+      id: e.id,
+      displacedThreshold_m: e.displacedThreshold_m ?? 0,
+      ...(marking ? { marking } : {}),
+      ...(vgsi ? { vgsi } : {}),
+      ...(e.approachLights ? { approachLights: e.approachLights } : {}),
+      ...(e.reil ? { reil: true } : {}),
+      ...(e.ils ? { ils: e.ils } : {}),
+      ...(e.rightTraffic ? { rightTraffic: true } : {}),
+    };
+  };
   return runways.flatMap((r): Structure[] => {
     const [a, b] = r.id.split('/').map((id) => r.ends.find((e) => e.id === id));
     if (a?.lat == null || a.lon == null || b?.lat == null || b.lon == null) return [];
     const [ax, az] = geoToLocal(origin, a.lat, a.lon), [bx, bz] = geoToLocal(origin, b.lat, b.lon);
+    const edgeLights = parseEdgeLights(r.edgeLights);
     return [{
       kind: 'runway', x: (ax + bx) / 2, z: (az + bz) / 2,
       width: r.width_m ?? 23, length: Math.hypot(bx - ax, bz - az),
       heading: Math.atan2(bx - ax, bz - az), top: 0.05, surface: surfaceOf(r.surface),
       runway: {
         id: r.id,
-        ends: [
-          { id: a.id, displacedThreshold_m: a.displacedThreshold_m ?? 0 },
-          { id: b.id, displacedThreshold_m: b.displacedThreshold_m ?? 0 },
-        ],
+        ends: [buildEnd(a), buildEnd(b)],
+        ...(edgeLights ? { edgeLights } : {}),
       },
     }];
   });
+}
+
+/** Picks a realistic windsock spot offset cleanly beside the longest runway, clear of all runways. */
+function defaultWindsockPosition(runways: readonly Structure[]): { x: number; z: number } | undefined {
+  const rwy = [...runways].filter((s) => s.kind === 'runway').sort((a, b) => b.length - a.length)[0];
+  if (!rwy) return undefined;
+  const h = rwy.heading ?? 0;
+  const sin = Math.sin(h), cos = Math.cos(h);
+  const acrossOffset = Math.max(45, rwy.width / 2 + 32);
+  const alongOffset = -Math.min(180, rwy.length * 0.22);
+  const clearOfAll = (x: number, z: number) => runways.every((s) => {
+    if (s.kind !== 'runway') return true;
+    const sh = s.heading ?? 0;
+    const dx = x - s.x, dz = z - s.z;
+    const al = dx * Math.sin(sh) + dz * Math.cos(sh);
+    const ac = dx * Math.cos(sh) - dz * Math.sin(sh);
+    return Math.abs(al) > s.length / 2 + 25 || Math.abs(ac) > s.width / 2 + 20;
+  });
+  for (const side of [-1, 1]) {
+    const x = rwy.x + alongOffset * sin + side * acrossOffset * cos;
+    const z = rwy.z + alongOffset * cos - side * acrossOffset * sin;
+    if (clearOfAll(x, z)) return { x, z };
+  }
+  return {
+    x: rwy.x + alongOffset * sin - acrossOffset * cos,
+    z: rwy.z + alongOffset * cos + acrossOffset * sin,
+  };
+}
+
+function buildAirportMeta(
+  origin: { lat: number; lon: number; elevation: number },
+  runways: readonly Structure[],
+  info?: {
+    magVar_deg?: number | null;
+    towerType?: string | null;
+    ctaf?: string | null;
+    windsock?: boolean | null;
+    segmentedCircle?: boolean | null;
+    beacon?: string | null;
+    frequencies?: AirportFrequency[];
+    navaids?: Omit<AirportNavaid, 'x' | 'z'>[];
+  },
+): AirportMeta | undefined {
+  const freqs: AirportFrequency[] = [...(info?.frequencies ?? [])];
+  if (info?.ctaf) {
+    const mhz = Number(info.ctaf);
+    if (Number.isFinite(mhz) && mhz > 100 && !freqs.some((f) => Math.abs(f.mhz - mhz) < 0.005)) {
+      freqs.unshift({ type: 'CTAF', mhz });
+    }
+  }
+  const navaids: AirportNavaid[] | undefined = info?.navaids?.length
+    ? info.navaids.map((n) => {
+      const [x, z] = geoToLocal(origin, n.lat, n.lon);
+      return { ...n, x, z };
+    })
+    : undefined;
+  const sockPos = info?.windsock === false ? undefined : defaultWindsockPosition(runways);
+  const meta: AirportMeta = {
+    ...(info?.magVar_deg != null ? { magVar_deg: info.magVar_deg } : {}),
+    ...(info?.towerType ? { towerType: info.towerType } : {}),
+    ...(info?.beacon ? { beacon: info.beacon } : {}),
+    ...(sockPos ? { windsock: { ...sockPos, ...(info?.segmentedCircle ? { segmentedCircle: true } : {}) } } : {}),
+    ...(freqs.length ? { frequencies: freqs } : {}),
+    ...(navaids ? { navaids } : {}),
+  };
+  return Object.keys(meta).length ? meta : undefined;
 }
 
 function runwayStructures(place: PlaceManifest): Structure[] {
@@ -156,9 +301,12 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
   const imagery: GroundImage[] | undefined = place.imagery?.rings.map((r) => ({
     file: at(r.file), half: r.half_m, pixels: r.pixels, ...(r.centre ? { centre: r.centre } : {}),
   }));
+  const origin = { lat: place.origin.lat, lon: place.origin.lon, elevation: place.origin.elevation_m };
+  const rwyStructs = runwayStructures(place);
+  const airportMeta = buildAirportMeta(origin, rwyStructs, place.airport);
   return {
     id: place.slug,
-    origin: { lat: place.origin.lat, lon: place.origin.lon, elevation: place.origin.elevation_m },
+    origin,
     perimeter: PERIMETER,
     worldReach: place.worldReach_m,
     start: place.spawn.start,
@@ -168,10 +316,11 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
     trees: [],
     ...(place.features?.trees ? { treeFile: at(place.features.trees.file) } : {}),
     ...(data.water ? { water: data.water } : {}),
-    structures: [...runwayStructures(place), ...fromRows(data.buildings ?? [])],
+    structures: [...rwyStructs, ...fromRows(data.buildings ?? [])],
     ...(imagery ? { imagery, imageryCredit: credits(place, place.imagery!.rings.map((r) => r.sourceId)) } : {}),
     pois: place.flatten,
     ...(place.terrain ? { terrainFile: at(place.terrain.file), terrainCredit: credits(place, [place.terrain.sourceId]) } : {}),
+    ...(airportMeta ? { airportMeta } : {}),
   };
 }
 
@@ -186,6 +335,13 @@ export interface BasicAirportRunwayEnd {
   lat: number | null;
   lon: number | null;
   displacedThreshold_m: number | null;
+  marking?: string | null;
+  vgsi?: string | null;
+  glideAngle_deg?: number | null;
+  approachLights?: string | null;
+  reil?: boolean | null;
+  ils?: string | null;
+  rightTraffic?: boolean | null;
 }
 
 export interface BasicAirportRunway {
@@ -193,6 +349,7 @@ export interface BasicAirportRunway {
   length_m: number | null;
   width_m: number | null;
   surface: string | null;
+  edgeLights?: string | null;
   ends: BasicAirportRunwayEnd[];
 }
 
@@ -206,6 +363,14 @@ export interface BasicAirportSpec {
   lat: number;
   lon: number;
   elevation_m: number;
+  magVar_deg?: number | null;
+  towerType?: string | null;
+  ctaf?: string | null;
+  windsock?: boolean | null;
+  segmentedCircle?: boolean | null;
+  beacon?: string | null;
+  frequencies?: AirportFrequency[];
+  navaids?: Omit<AirportNavaid, 'x' | 'z'>[];
   runways: BasicAirportRunway[];
 }
 
@@ -241,6 +406,7 @@ export function fieldMapFromAirport(airport: BasicAirportSpec): FieldMap {
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
   const radius = Math.max(...ends.map(([x, z]) => Math.hypot(x - cx, z - cz))) + 100;
   const pois: Poi[] = [{ name: airport.code, x: cx, z: cz, radius, flatten: 0, blend: 300 }];
+  const airportMeta = buildAirportMeta(origin, structures, airport);
   return {
     id: airport.slug,
     origin,
@@ -254,6 +420,7 @@ export function fieldMapFromAirport(airport: BasicAirportSpec): FieldMap {
     structures,
     pois,
     world: new WorldGround(origin),
+    ...(airportMeta ? { airportMeta } : {}),
   };
 }
 

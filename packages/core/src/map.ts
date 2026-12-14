@@ -34,11 +34,33 @@ export function treeShown(index: number, share: number) {
 /** Water is the terrain's only, trees are trees': anything touching either has crashed. */
 export type SurfaceKind = 'grass' | 'asphalt' | 'concrete' | 'water' | 'tree';
 
+export type RunwayMarkingKind = 'precision' | 'nonprecision' | 'basic';
+
+export interface VgsiSpec {
+  kind: 'papi' | 'vasi';
+  boxes: 2 | 4;
+  side: 'left' | 'right';
+  /** Nominal visual glide path angle in degrees (typically 3.0). */
+  angle_deg: number;
+}
+
 export interface RunwayEndMeta {
   /** Runway end designation, e.g. '06', '24', '15L'. */
   id: string;
   /** Displaced threshold distance inward from this physical end, m. */
   displacedThreshold_m: number;
+  /** Runway marking class (precision TDZ bars, non-precision aiming points, or basic visual). */
+  marking?: RunwayMarkingKind;
+  /** Visual glide slope indicator (PAPI / VASI) beside this end's touchdown zone. */
+  vgsi?: VgsiSpec;
+  /** Approach lighting system code (e.g. 'MALSR', 'ALSF2', 'ODALS'). */
+  approachLights?: string;
+  /** Runway End Identifier Lights present. */
+  reil?: boolean;
+  /** ILS / Localizer type if equipped (e.g. 'ILS', 'LOC'). */
+  ils?: string;
+  /** Right-hand traffic pattern on this runway end. */
+  rightTraffic?: boolean;
 }
 
 export interface RunwayOverlayMeta {
@@ -46,6 +68,41 @@ export interface RunwayOverlayMeta {
   id: string;
   /** [startEnd (-z), farEnd (+z)] along the runway's heading. */
   ends: readonly [RunwayEndMeta, RunwayEndMeta];
+  /** Runway edge lighting intensity, if lighted. */
+  edgeLights?: 'high' | 'medium' | 'low';
+}
+
+export interface AirportFrequency {
+  type: string;
+  description?: string;
+  mhz: number;
+}
+
+export interface AirportNavaid {
+  ident: string;
+  name: string;
+  type: string;
+  mhz?: number;
+  khz?: number;
+  lat: number;
+  lon: number;
+  x: number;
+  z: number;
+}
+
+export interface AirportMeta {
+  /** Magnetic variation in degrees (east positive, west negative). */
+  magVar_deg?: number;
+  /** Tower type code (e.g. 'ATCT', 'NON-ATCT'). */
+  towerType?: string;
+  /** Rotating beacon lens color code (e.g. 'WG'). */
+  beacon?: string;
+  /** Windsock location in map-local metres (plus segmented circle flag). */
+  windsock?: { x: number; z: number; segmentedCircle?: boolean };
+  /** Published airport radio frequencies (CTAF, Tower, Ground, ATIS...). */
+  frequencies?: AirportFrequency[];
+  /** Nearby radio navigation aids (VOR, VORTAC, NDB, DME). */
+  navaids?: AirportNavaid[];
 }
 
 /**
@@ -165,6 +222,8 @@ export interface FieldMap {
    * (geodata: pnpm world-terrain), m: the views following the aircraft may fly that far.
    */
   worldReach?: number;
+  /** Official airport metadata (windsocks, magnetic variation, frequencies, navaids). */
+  airportMeta?: AirportMeta;
 }
 
 /**

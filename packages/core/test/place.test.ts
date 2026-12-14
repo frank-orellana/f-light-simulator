@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MARSHFIELD, RUNWAY_HEADING, RUNWAY_LENGTH } from '../src/marshfield.ts';
 import {
-  fieldMapFromAirport, fieldMapFromManifest, filterPlaces, mergePlaceCatalog, placeDataFiles,
-  selectCacheEvictions, type PlaceIndexEntry, type PlaceManifest,
+  fieldMapFromAirport, fieldMapFromManifest, filterPlaces, mergePlaceCatalog, parseEdgeLights,
+  parseRunwayMarking, parseVgsi, placeDataFiles, selectCacheEvictions, type PlaceIndexEntry,
+  type PlaceManifest,
 } from '../src/place.ts';
 
 // Marshfield as geodata builds it (pnpm build-place KGHG): the same place as marshfield.ts.
@@ -149,4 +150,57 @@ test('fieldMapFromAirport builds a flyable fallback map with procedural runways 
   });
   assert.equal(fallback.structures.length, 1);
   assert.equal(fallback.structures[0].runway?.id, '36/18');
+});
+
+test('FAA runway marking, VGSI, edge lighting, windsock, and radio metadata parse cleanly', () => {
+  assert.equal(parseRunwayMarking('PIR'), 'precision');
+  assert.equal(parseRunwayMarking('NPI'), 'nonprecision');
+  assert.equal(parseRunwayMarking('BSC'), 'basic');
+  assert.equal(parseRunwayMarking('NONE'), undefined);
+
+  assert.deepEqual(parseVgsi('P4L', 3.0), { kind: 'papi', boxes: 4, side: 'left', angle_deg: 3.0 });
+  assert.deepEqual(parseVgsi('P2R', 3.5), { kind: 'papi', boxes: 2, side: 'right', angle_deg: 3.5 });
+  assert.deepEqual(parseVgsi('V4L', null), { kind: 'vasi', boxes: 4, side: 'left', angle_deg: 3.0 });
+  assert.equal(parseVgsi('NONE', 3.0), undefined);
+
+  assert.equal(parseEdgeLights('HIGH'), 'high');
+  assert.equal(parseEdgeLights('MED'), 'medium');
+  assert.equal(parseEdgeLights('LOW'), 'low');
+
+  const map = fieldMapFromAirport({
+    code: 'KBOS',
+    slug: 'kbos',
+    name: 'Boston Logan',
+    lat: 42.3656,
+    lon: -71.0096,
+    elevation_m: 6,
+    magVar_deg: -14,
+    towerType: 'ATCT',
+    ctaf: '122.95',
+    windsock: true,
+    segmentedCircle: true,
+    frequencies: [{ type: 'TWR', mhz: 128.8 }],
+    navaids: [{ ident: 'BOS', name: 'Boston VOR-DME', type: 'VOR-DME', mhz: 112.7, lat: 42.357, lon: -70.989 }],
+    runways: [{
+      id: '04R/22L',
+      length_m: 3050,
+      width_m: 46,
+      surface: 'ASPH',
+      edgeLights: 'HIGH',
+      ends: [
+        { id: '04R', lat: 42.350, lon: -71.015, displacedThreshold_m: 0, marking: 'PIR', vgsi: 'P4L', glideAngle_deg: 3.0, approachLights: 'ALSF2', ils: 'ILS' },
+        { id: '22L', lat: 42.375, lon: -70.995, displacedThreshold_m: 0, marking: 'PIR', vgsi: 'P4R', glideAngle_deg: 3.0 },
+      ],
+    }],
+  });
+  const rwy = map.structures[0].runway!;
+  assert.equal(rwy.edgeLights, 'high');
+  assert.equal(rwy.ends[0].marking, 'precision');
+  assert.deepEqual(rwy.ends[0].vgsi, { kind: 'papi', boxes: 4, side: 'left', angle_deg: 3.0 });
+  assert.equal(rwy.ends[0].ils, 'ILS');
+  assert.equal(map.airportMeta?.magVar_deg, -14);
+  assert.equal(map.airportMeta?.windsock?.segmentedCircle, true);
+  assert.equal(map.airportMeta?.frequencies?.length, 2);
+  assert.equal(map.airportMeta?.navaids?.length, 1);
+  assert.ok(Math.hypot(map.airportMeta!.navaids![0].x, map.airportMeta!.navaids![0].z) > 100);
 });
