@@ -8,7 +8,7 @@ const BASE = API ? `${API}/v1/controllers` : '';
 /** A saved setup and the controller players connected, as the server lists them. */
 export interface Seen {
   key: string; installs: number; lastAt: number; ids: string[]; detectedType: string | null; modelId: string | null;
-  saved: { id?: string; browser?: string; standard?: boolean; axes?: number; buttons?: number; controllerType: string; layout?: Record<string, { channel: number }>; installs: number }[];
+  saved: { id?: string; browser?: string; standard?: boolean; axes?: number; buttons?: number; controllerType: string; layout?: Record<string, { channel: number; sign?: 1 | -1; hat?: 'x' | 'y' }>; installs: number }[];
 }
 
 export class ApiError extends Error {

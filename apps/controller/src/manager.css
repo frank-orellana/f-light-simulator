@@ -239,3 +239,6 @@
 .cdb details.panel > summary.panel-head::-webkit-details-marker { display: none; }
 .cdb details.panel > summary.panel-head::after { content: '▸'; color: var(--muted); }
 .cdb details.panel[open] > summary.panel-head::after { content: '▾'; }
+.cdb .chip .tag { margin-left: 5px; font-size: 10.5px; color: var(--muted); padding: 0 5px; border-radius: 8px; background: var(--surface-2); }
+.cdb .hints { border-color: #4cc3ff55; }
+.cdb .hints .channel-list li { gap: 10px; }

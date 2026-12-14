@@ -74,6 +74,8 @@ const why = (e: unknown) => (e instanceof ApiError
 
 async function load() {
   try { db.value = await api.all(); problem.value = ''; } catch (e) { problem.value = why(e); }
+  // Setups saved in the game, for the controller page's suggestions; quietly, as they are extra.
+  api.seen().then((v) => { seen.value = v; }, () => {});
 }
 async function run(task: () => Promise<unknown>, done?: string) {
   busy.value = true;
@@ -298,7 +300,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
 
       <ModelPage
         v-else-if="db && page.page === 'model'"
-        :db="db" :model-id="page.id" :pads="pads" :values="values" :sys="sys" :busy="busy"
+        :db="db" :model-id="page.id" :pads="pads" :values="values" :sys="sys" :busy="busy" :seen="seen"
         @save="save" @save-many="saveMany" @remove="(k: RecordKind, id: string) => { remove(k, id); if (k === 'model') back(); }"
         @capture="(layoutId: string, pad: number) => go({ page: 'capture', layoutId, pad })"
         @pause="(on: boolean, pad: number) => (on ? nav.paused.add(pad) : nav.paused.delete(pad))"

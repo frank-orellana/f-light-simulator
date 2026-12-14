@@ -9,19 +9,21 @@ import { mapChannel, type AnyRecord, type RecordKind } from '@f-light/core/contr
 import { controllerSvg } from '@f-light/core/controllers/drawing';
 import { inputsOf, issuesFor, scoreLayout } from '@f-light/core/controllers/match';
 import type { SystemInfo } from '@f-light/core/controllers/system';
-import { AUX_NAMES, CONTROL_NAMES, type InputName } from '@f-light/core/input';
+import { AUX_CONTROLS, isInputName, type AuxName, type InputName } from '@f-light/core/input';
 import { CONTROLLER_TYPES } from '@f-light/core/profile';
 import { t } from '@web/i18n';
-import { api, shrinkImage } from './api';
+import { api, shrinkImage, type Seen } from './api';
 import type { LivePad } from './livePads';
-import { layoutIdHere, newConnection, ownerSource, testedHere } from './records';
+import { appSource, layoutIdHere, newConnection, ownerSource, testedHere } from './records';
 import InputDialog from './InputDialog.vue';
 import Modal from './Modal.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
-import { TYPE_ICON, meter } from './ui';
+import { ACTION_GROUPS, TYPE_ICON, actionGroup, actionGroupName, actionName, meter } from './ui';
 
 const props = defineProps<{
   db: ControllerDb; modelId: string; pads: LivePad[]; values: Map<number, number[]>; sys: SystemInfo; busy: boolean;
+  /** Setups saved in the game (telemetry), to suggest mappings from. */
+  seen: Seen[] | null;
 }>();
 const emit = defineEmits<{
   save: [kind: RecordKind, record: AnyRecord];
@@ -35,8 +37,6 @@ const emit = defineEmits<{
 const tr = t.controllerDb;
 const ux = tr.ux;
 const view = ref<'inputs' | 'layouts' | 'issues'>('inputs');
-const ACTIONS: InputName[] = [...CONTROL_NAMES, ...AUX_NAMES];
-const actionName = (n: InputName) => ((CONTROL_NAMES as string[]).includes(n) ? t.controls[n as 'roll'] : t.auxControls[n as 'arm']);
 /** The statuses the owner can pick by hand; tested comes from the capture, shipped from Ship. */
 const HAND: FactStatus[] = ['guessed', 'looked_up'];
 const ask = (q: string) => window.confirm(q);
@@ -181,6 +181,68 @@ const svg = computed(() => (model.value ? controllerSvg(model.value.type, inputs
 function pickOnDrawing(e: MouseEvent) {
   const id = (e.target as Element).closest('[data-input]')?.getAttribute('data-input');
   if (id) { selected.value = id; open.value = id; }
+}
+
+// --- Mappings players saved in the game (telemetry) that the layout shown doesn't have yet.
+interface Hint { action: InputName; channel: number; sign?: 1 | -1; hat?: 'x' | 'y'; installs: number; input?: KnownInput }
+const channelName = (c: number) => {
+  const axes = live.value?.pad.axes ?? shown.value?.match.axes ?? 8;
+  return c >= axes ? t.inputNames.button(c - axes + 1) : t.inputNames.axis(c + 1);
+};
+const hints = computed<Hint[]>(() => {
+  const l = shown.value;
+  if (!l || !props.seen) return [];
+  const ids = new Set(l.match.ids ?? []);
+  const tally = new Map<string, Hint>();
+  for (const row of props.seen) {
+    if (row.key !== l.match.key && !row.ids.some((id) => ids.has(id))) continue;
+    for (const setup of row.saved) {
+      if (l.match.axes !== undefined && setup.axes !== undefined && setup.axes !== l.match.axes) continue;
+      for (const [action, b] of Object.entries(setup.layout ?? {})) {
+        if (!isInputName(action) || typeof b?.channel !== 'number') continue;
+        const k = `${action}:${b.channel}:${b.hat ?? ''}`;
+        const h = tally.get(k) ?? { action, channel: b.channel, ...(b.sign === -1 && { sign: -1 as const }), ...(b.hat && { hat: b.hat }), installs: 0 };
+        h.installs += setup.installs;
+        tally.set(k, h);
+      }
+    }
+  }
+  const has = (h: Hint) => l.channels.some((c) => c.channel === h.channel
+    && inputs.value.find((i) => i.id === c.input)?.actions.some((a) => a.name === h.action));
+  return [...tally.values()].filter((h) => !has(h))
+    .map((h) => ({ ...h, input: inputs.value.find((i) => i.actions.some((a) => a.name === h.action)) }))
+    .sort((a, b) => b.installs - a.installs || a.channel - b.channel)
+    // Setups that disagree: keep the channel most setups chose for each action.
+    .filter((h, i, list) => list.findIndex((x) => x.action === h.action) === i);
+});
+/** Maps each hint into the layout shown, as guessed: to the input with that action, or a new one. */
+function useHints(list: Hint[]) {
+  const l = shown.value;
+  if (!l || !list.length) return;
+  const out: [RecordKind, AnyRecord][] = [];
+  let channels = l.channels;
+  const made: KnownInput[] = [];
+  for (const h of list) {
+    const src = appSource(`telemetry: ${h.installs} saved setups, ${h.action} on ${channelName(h.channel)}`);
+    let input = h.input ?? made.find((i) => i.actions.some((a) => a.name === h.action));
+    if (!input) {
+      const label = actionName(h.action);
+      let id = `${props.modelId}/${slug(label)}`;
+      while (inputs.value.some((i) => i.id === id) || made.some((i) => i.id === id)) id += '-2';
+      const axes = live.value?.pad.axes ?? l.match.axes;
+      const kind: KnownInput['kind'] = axes !== undefined && h.channel >= axes ? 'button'
+        : actionGroup(h.action) === 'sticks' ? 'stick' : AUX_CONTROLS[h.action as AuxName].kind === 'lever' ? 'slider' : 'switch';
+      input = { id, modelId: props.modelId, label, kind, order: inputs.value.length + made.length + 1,
+        actions: [{ name: h.action, status: 'guessed', sources: [src] }], status: 'guessed', sources: [src], editedBy: 'owner', updatedAt: 0 };
+      made.push(input);
+      out.push(['input', input]);
+    }
+    const fact: ChannelFact = { input: input.id, channel: h.channel, ...(h.hat && { hat: h.hat }), ...(h.sign === -1 && { sign: -1 as const }),
+      status: 'guessed', sources: [src] };
+    channels = mapChannel(channels, fact).channels;
+  }
+  out.push(['layout', { ...l, channels }]);
+  emit('saveMany', out);
 }
 
 // --- A live channel clicked: which input is on it, in the layout shown.
@@ -367,6 +429,25 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
         </div>
       </aside>
 
+      <section v-if="hints.length" class="panel hints">
+        <div class="panel-head">
+          <h3>{{ ux.hintsTitle(hints.length) }}</h3>
+          <button type="button" class="sm primary" :disabled="busy" :title="tr.tips.useHints" @click="useHints(hints)">{{ ux.useAllHints }}</button>
+        </div>
+        <div class="panel-body">
+          <p class="small muted">{{ ux.hintsHelp }}</p>
+          <ul class="channel-list">
+            <li v-for="h in hints" :key="`${h.action}:${h.channel}:${h.hat ?? ''}`">
+              <code>{{ channelName(h.channel) }}</code>
+              <span>→ <strong>{{ actionName(h.action) }}</strong><span v-if="actionGroup(h.action) !== 'sticks'" class="tag">{{ actionGroupName(actionGroup(h.action)) }}</span>
+                <span v-if="h.sign === -1" class="small muted"> ({{ tr.inverted }})</span></span>
+              <span class="grow small muted">{{ h.input ? ux.hintOnInput(h.input.label) : ux.hintNewInput }} · {{ ux.hintSetups(h.installs) }}</span>
+              <button type="button" class="sm" :disabled="busy" :title="tr.tips.useHint" @click="useHints([h])">{{ ux.useHint }}</button>
+            </li>
+          </ul>
+        </div>
+      </section>
+
       <div class="panel">
         <div class="panel-head">
           <h3>{{ tr.inputs(inputs.length) }}</h3>
@@ -401,11 +482,13 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
                 <td @click.stop>
                   <div class="row" style="gap: 4px">
                     <span v-for="a in i.actions" :key="a.name" :class="['chip', a.status]" :title="sourceText(a)">
-                      {{ actionName(a.name) }} <button type="button" :aria-label="tr.removeAction(actionName(a.name))" @click="dropAction(i, a.name)">✕</button>
+                      {{ actionName(a.name) }}<span v-if="actionGroup(a.name) !== 'sticks'" class="tag">{{ actionGroupName(actionGroup(a.name)) }}</span> <button type="button" :aria-label="tr.removeAction(actionName(a.name))" @click="dropAction(i, a.name)">✕</button>
                     </span>
                     <select class="add-chip" :aria-label="tr.addAction" :title="tr.tips.addAction" @change="addAction(i, ($event.target as HTMLSelectElement).value); ($event.target as HTMLSelectElement).value = ''">
                       <option value="">＋</option>
-                      <option v-for="n in ACTIONS" :key="n" :value="n">{{ actionName(n) }}</option>
+                      <optgroup v-for="g in ACTION_GROUPS" :key="g.key" :label="actionGroupName(g.key)">
+                        <option v-for="n in g.names" :key="n" :value="n" :disabled="i.actions.some((a) => a.name === n)">{{ actionName(n) }}</option>
+                      </optgroup>
                     </select>
                   </div>
                 </td>
