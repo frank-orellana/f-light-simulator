@@ -326,3 +326,21 @@ test('mapping an input to a channel in a layout: one input per channel, one chan
   assert.equal(hat.channels.length, 2, 'a hat keeps both ways');
   assert.equal(start.length, 2, 'the input list is not changed');
 });
+
+test('a layout as a game controller file, and a file back as channels for a layout', async () => {
+  const { profileFromLayout, channelsFromProfile } = await import('../src/controllers/files.ts');
+  const { controllerToFile, readControllerFile } = await import('../src/profile.ts');
+  const layout = SEED_DB.layouts.find((l) => l.id === 'nintendo-switch-pro/bluetooth/chromium')!;
+  const model = SEED_DB.models.find((m) => m.id === 'nintendo-switch-pro')!;
+  for (const mode of [1, 2] as const) {
+    const p = profileFromLayout(SEED_DB, layout, model, mode);
+    assert.equal(p.type, 'gamepad');
+    assert.equal(p.mode, mode);
+    const read = readControllerFile(controllerToFile(layout.match.key, p), 'x.controller.json')!;
+    assert.equal(read.model, layout.match.key);
+    const { list, split } = channelsFromProfile(read.controller);
+    assert.deepEqual(split, []);
+    assert.equal(list.find((c) => c.action === 'throttle')?.channel, 1, `throttle back on its channel in mode ${mode}`);
+    assert.ok(list.every((c) => layout.channels.some((f) => f.channel === c.channel)), 'only the layout\'s channels');
+  }
+});
