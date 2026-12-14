@@ -9,9 +9,10 @@
 | `apps/web/src/i18n` | locales, via simple-i18n-ts | |
 | `apps/web/src/ui` + `App.vue` | Vue components and wiring; shows state, sends input, no game rules | all of the above |
 | `apps/server` | API (Hono on Cloudflare Workers, D1) | core |
-| `apps/builder` | track builder, a dev tool (RACING.md): panels, gizmos, picking; saves tracks into core through its Vite dev server | core, `apps/web/src` by path (renderer, i18n, places) |
-| `apps/controller` | controller manager, a dev tool (CONTROLLER_DB.md): edits, captures and ships the controller database through the server's API | core, `apps/web/src` by path (i18n, the VR board) |
-| `tools` | build-time generators, run by hand: `pnpm models` (aircraft GLBs, Blender: `airplane.py`, `quad.py`), `pnpm trees` (tree models and impostors, Blender: `trees.py`; TREES.md); `brand/` checks the build for forbidden brand terms; maps' photos, terrain, buildings, trees and water, and the world's terrain tiles, are built by the geodata app (`pnpm build-place <ICAO>`, `pnpm world-terrain`; see TERRAIN.md) | core |
+| `apps/tools/builder` | track builder, a dev tool (RACING.md): panels, gizmos, picking; saves tracks into core through its Vite dev server | core, `apps/web/src` by path (renderer, places); local translations |
+| `apps/tools/controller` | controller manager, a dev tool (CONTROLLER_DB.md): edits, captures and ships the controller database through the server's API | core, `apps/web/src` by path (VR board); local translations |
+| `apps/tools/geodata` | place and terrain data tools (`pnpm build-place <ICAO>`, `pnpm world-terrain`; see TERRAIN.md) | core |
+| `tools` | build-time generators, run by hand: `pnpm models` (aircraft GLBs, Blender: `airplane.py`, `quad.py`), `pnpm trees` (tree models and impostors, Blender: `trees.py`; TREES.md); `brand/` checks the build for forbidden brand terms | core |
 
 `@f-light/core` is source-only: `import { x } from '@f-light/core/input'` resolves to
 `packages/core/src/input.ts`; Vite and wrangler bundle it.
@@ -63,7 +64,7 @@ a camera pass, and the radio screen is a second one, so scene cost counts twice.
   zones) become new events.
 - **Races:** `RaceRunner` (core `race/`) holds pilots by id and times in sim time, so a
   multiplayer room can hold the results. Tracks are versioned JSON per map; the track builder
-  and map editor (`apps/builder`, a subproject like geodata) change them only through pure, undoable edit
+  and map editor (`apps/tools/builder`, a subproject like geodata) change them only through pure, undoable edit
   operations in core (`editor/edits.ts`). See RACING.md.
 - **Account sync:** implement `ProfileStore` against the server (planned: better-auth on
   Workers + D1). `version` and `updatedAt` are there for migrations and conflicts. Signing in

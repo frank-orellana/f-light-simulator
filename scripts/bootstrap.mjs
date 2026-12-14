@@ -21,7 +21,7 @@ const step = (title, command) => {
 step('Packages', 'pnpm install');
 step('Local database (the API\'s, in apps/server/.wrangler)',
   'pnpm --filter @f-light/server exec wrangler d1 migrations apply f-light --local');
-// Baked by apps/geodata: it downloads elevation tiles (cached
+// Baked by apps/tools/geodata: it downloads elevation tiles (cached
 // in its data/cache/build) on the first run, a few minutes.
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const geodata = join(root, 'apps', 'geodata');

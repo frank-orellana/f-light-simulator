@@ -8,77 +8,6 @@ importers:
 
   .: {}
 
-  apps/builder:
-    dependencies:
-      '@babylonjs/core':
-        specifier: ^9.38.1
-        version: 9.38.1
-      '@f-light/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      vue:
-        specifier: ^3.5.47
-        version: 3.5.47(typescript@5.9.3)
-    devDependencies:
-      '@types/node':
-        specifier: ^22.20.7
-        version: 22.20.7
-      '@vitejs/plugin-vue':
-        specifier: ^6.1.1
-        version: 6.1.1(vite@7.3.8(@types/node@22.20.7))(vue@3.5.47(typescript@5.9.3))
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
-      vite:
-        specifier: ^7.3.8
-        version: 7.3.8(@types/node@22.20.7)
-      vue-tsc:
-        specifier: ^3.4.1
-        version: 3.4.1(typescript@5.9.3)
-
-  apps/controller:
-    dependencies:
-      '@babylonjs/core':
-        specifier: ^9.38.1
-        version: 9.38.1
-      '@f-light/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      vue:
-        specifier: ^3.5.47
-        version: 3.5.47(typescript@5.9.3)
-    devDependencies:
-      '@types/node':
-        specifier: ^22.20.7
-        version: 22.20.7
-      '@vitejs/plugin-vue':
-        specifier: ^6.1.1
-        version: 6.1.1(vite@7.3.8(@types/node@22.20.7))(vue@3.5.47(typescript@5.9.3))
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
-      vite:
-        specifier: ^7.3.8
-        version: 7.3.8(@types/node@22.20.7)
-      vue-tsc:
-        specifier: ^3.4.1
-        version: 3.4.1(typescript@5.9.3)
-
-  apps/geodata:
-    devDependencies:
-      '@types/node':
-        specifier: ^22.20.7
-        version: 22.20.7
-      fflate:
-        specifier: ^0.8.2
-        version: 0.8.4
-      sharp:
-        specifier: ^0.35.6
-        version: 0.35.6(@types/node@22.20.7)
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
-
   apps/server:
     dependencies:
       '@f-light/core':
@@ -97,6 +26,83 @@ importers:
       wrangler:
         specifier: ^4.171.1
         version: 4.171.1(@types/node@22.20.7)
+
+  apps/tools/builder:
+    dependencies:
+      '@babylonjs/core':
+        specifier: ^9.38.1
+        version: 9.38.1
+      '@f-light/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      simple-i18n-ts:
+        specifier: ^0.1.1
+        version: 0.1.1
+      vue:
+        specifier: ^3.5.47
+        version: 3.5.47(typescript@5.9.3)
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
+      '@vitejs/plugin-vue':
+        specifier: ^6.1.1
+        version: 6.1.1(vite@7.3.8(@types/node@22.20.7))(vue@3.5.47(typescript@5.9.3))
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vite:
+        specifier: ^7.3.8
+        version: 7.3.8(@types/node@22.20.7)
+      vue-tsc:
+        specifier: ^3.4.1
+        version: 3.4.1(typescript@5.9.3)
+
+  apps/tools/controller:
+    dependencies:
+      '@babylonjs/core':
+        specifier: ^9.38.1
+        version: 9.38.1
+      '@f-light/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      simple-i18n-ts:
+        specifier: ^0.1.1
+        version: 0.1.1
+      vue:
+        specifier: ^3.5.47
+        version: 3.5.47(typescript@5.9.3)
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
+      '@vitejs/plugin-vue':
+        specifier: ^6.1.1
+        version: 6.1.1(vite@7.3.8(@types/node@22.20.7))(vue@3.5.47(typescript@5.9.3))
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vite:
+        specifier: ^7.3.8
+        version: 7.3.8(@types/node@22.20.7)
+      vue-tsc:
+        specifier: ^3.4.1
+        version: 3.4.1(typescript@5.9.3)
+
+  apps/tools/geodata:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
+      fflate:
+        specifier: ^0.8.2
+        version: 0.8.4
+      sharp:
+        specifier: ^0.35.6
+        version: 0.35.6(@types/node@22.20.7)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
 
   apps/web:
     dependencies:

@@ -70,7 +70,7 @@ export default defineConfig(({ command }) => ({
     // shared by every copy of the repo unless API_PORT names another (apps/server/scripts/dev.ts).
     proxy: {
       '/api': { target: `http://127.0.0.1:${process.env.API_PORT ?? 8787}`, rewrite: (path) => path.replace(/^\/api/, '') },
-      // Local geodata draft places for zero-copy testing in dev (apps/geodata on :8790).
+      // Local geodata draft places for zero-copy testing in dev (apps/tools/geodata on :8790).
       '/places-dev': {
         target: `http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}`,
         rewrite: (path) => path.replace(/^\/places-dev/, '/places'),

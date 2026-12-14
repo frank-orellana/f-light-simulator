@@ -11,7 +11,7 @@ import {
 
 /**
  * Base URL for remote/online places and OTA updates to bundled places.
- * In dev, defaults to the Vite proxy ('places-dev' -> local apps/geodata on :8790).
+ * In dev, defaults to the Vite proxy ('places-dev' -> local apps/tools/geodata on :8790).
  * In prod, set VITE_PLACES_BASE_URL to the Cloudflare R2 / CDN URL once hosted.
  */
 const env = import.meta.env as unknown as Record<string, string | boolean | undefined>;

@@ -1,0 +1,788 @@
+<script setup lang="ts">
+// One controller: its details and picture, its inputs by the maker's names with their default
+// actions, how it connects, how each browser reads it (layouts), and its known issues.
+import { computed, reactive, ref, watch } from 'vue';
+import {
+  FACT_STATUSES, INPUT_KINDS, slug, type ChannelFact, type ControllerDb, type FactStatus, type KnownInput, type KnownLayout, type Source,
+} from '@f-light/core/controllers/db';
+import { mapChannel, type AnyRecord, type RecordKind } from '@f-light/core/controllers/edit';
+import { controllerSvg } from '@f-light/core/controllers/drawing';
+import { inputsOf, issuesFor, scoreLayout } from '@f-light/core/controllers/match';
+import type { SystemInfo } from '@f-light/core/controllers/system';
+import { AUX_CONTROLS, isInputName, type AuxName, type InputName } from '@f-light/core/input';
+import { CONTROLLER_TYPES } from '@f-light/core/profile';
+import { t } from './i18n';
+import { api, shrinkImage, type Seen } from './api';
+import { channelsFromProfile, profileFromLayout, type SetupChannel } from '@f-light/core/controllers/files';
+import { readControllerFile } from '@f-light/core/profile';
+import { downloadController } from '@web/ui/controllerFile';
+import type { LivePad } from './livePads';
+import { appSource, layoutIdHere, newConnection, ownerSource, testedHere } from './records';
+import InputDialog from './InputDialog.vue';
+import DrawingEditor from './DrawingEditor.vue';
+import Modal from './Modal.vue';
+import NewControllerDialog from './NewControllerDialog.vue';
+import { ACTION_GROUPS, TYPE_ICON, actionGroup, actionGroupName, actionName, meter } from './ui';
+
+const props = defineProps<{
+  db: ControllerDb; modelId: string; pads: LivePad[]; values: Map<number, number[]>; sys: SystemInfo; busy: boolean;
+  /** Setups saved in the game (telemetry), to suggest mappings from. */
+  seen: Seen[] | null;
+}>();
+const emit = defineEmits<{
+  save: [kind: RecordKind, record: AnyRecord];
+  saveMany: [list: [RecordKind, AnyRecord][]];
+  remove: [kind: RecordKind, id: string];
+  capture: [layoutId: string, pad: number];
+  image: [blob: Blob | null, modelId: string];
+  pause: [on: boolean, pad: number];
+  layoutHere: [pad: LivePad, connectionId: string];
+  'exportPortable': [modelId: string];
+  'importPortable': [text: string, modelId: string];
+}>();
+const tr = t.controllerDb;
+const ux = tr.ux;
+const view = ref<'inputs' | 'layouts' | 'issues'>('inputs');
+/** The statuses the owner can pick by hand; tested comes from the capture, shipped from Ship. */
+const HAND: FactStatus[] = ['guessed', 'looked_up'];
+const ask = (q: string) => window.confirm(q);
+
+const model = computed(() => props.db.models.find((m) => m.id === props.modelId));
+const inputs = computed(() => inputsOf(props.db, props.modelId));
+const connections = computed(() => props.db.connections.filter((c) => c.modelId === props.modelId));
+const layoutsOf = (connectionId: string) => props.db.layouts.filter((l) => l.connectionId === connectionId);
+const issues = computed(() => props.db.issues.filter((i) => i.modelIds.includes(props.modelId)));
+const inputLabel = (id: string) => inputs.value.find((i) => i.id === id)?.label ?? id;
+const issuesHere = computed(() => new Set(issuesFor(props.db, props.modelId, props.sys).map((i) => i.id)));
+
+// --- The model's details.
+const form = reactive({ name: '', maker: '', type: 'gamepad' as typeof CONTROLLER_TYPES[number], notes: '', status: 'guessed' as FactStatus });
+watch(model, (m) => { if (m) Object.assign(form, { name: m.name, maker: m.maker ?? '', type: m.type, notes: m.notes ?? '', status: m.status }); }, { immediate: true });
+const editingDetails = ref(false);
+const editingDrawing = ref(false);
+const detailsModal = ref<InstanceType<typeof Modal>>();
+function saveModel() {
+  detailsModal.value?.close();
+  const m = model.value!;
+  emit('save', 'model', { ...m, name: form.name.trim() || m.name, maker: form.maker.trim() || undefined, type: form.type,
+    notes: form.notes.trim() || undefined, status: form.status });
+}
+function setModelStatus(e: Event) {
+  const value = (e.target as HTMLSelectElement).value;
+  const m = model.value;
+  if (!m || !HAND.some((status) => status === value)) return;
+  emit('save', 'model', { ...m, status: value as FactStatus });
+}
+function removeModel() {
+  const m = model.value;
+  if (!m || !ask(tr.removeModel(m.name))) return;
+  detailsModal.value?.close(); // closed first, so going back leaves the page and not the dialog
+  emit('remove', 'model', m.id);
+}
+async function pickImage(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0];
+  if (file) emit('image', await shrinkImage(file), props.modelId);
+}
+
+// --- The layouts: one is shown on the drawing (picked, else the one a connected controller
+// matches best here, else the first), lit up by a connected controller it applies to.
+const allLayouts = computed(() => connections.value.flatMap((c) => layoutsOf(c.id).map((l) => ({ l, c }))));
+const padFor = (l: KnownLayout) => props.pads
+  .map((p) => ({ p, score: scoreLayout(l, p, props.sys)?.score ?? 0 }))
+  .filter((x) => x.score > 0).sort((a, b) => b.score - a.score)[0]?.p;
+const picked = ref<string | null>(null);
+const shown = computed(() => {
+  const list = allLayouts.value;
+  const byPick = list.find((x) => x.l.id === picked.value);
+  if (byPick) return byPick.l;
+  let best: { l: KnownLayout; score: number } | null = null;
+  for (const { l } of list) for (const p of props.pads) {
+    const score = scoreLayout(l, p, props.sys)?.score ?? 0;
+    if (score && (!best || score > best.score)) best = { l, score };
+  }
+  return best?.l ?? list[0]?.l ?? null;
+});
+const otherLayouts = computed(() => allLayouts.value.filter(({ l }) => l.id !== shown.value?.id));
+const live = computed(() => {
+  const l = shown.value;
+  const pad = l && padFor(l);
+  return pad ? { pad, layout: l! } : null;
+});
+/** A connected controller of this model that no layout of it matches here (another key). */
+const strayPad = computed(() => (live.value ? null
+  : props.pads.find((p) => allLayouts.value.some(({ l }) => l.match.key === p.key || l.match.ids?.includes(p.id)))));
+const layoutLabel = (l: KnownLayout, c: { kind: keyof typeof tr.connectionKinds; via?: string }) => {
+  const m = l.match;
+  const system = [m.browser, m.os, m.platform && m.platform !== 'web' ? m.platform : ''].filter(Boolean).join(' / ') || tr.anySystem;
+  const counts = m.axes === undefined && m.buttons === undefined ? tr.anyCounts : tr.countsShort(m.axes ?? 0, m.buttons ?? 0);
+  const conn = tr.connectionKinds[c.kind] + (c.via ? ` (${c.via})` : '');
+  return tr.layoutOption(conn, system, counts, tr.status[l.status]);
+};
+
+// Each channel's resting value: its recorded rest, else what it read when first seen; and when
+// it last changed. An input lights while it is away from rest or still moving.
+const firstSeen = new Map<number, number[]>();
+const changedAt = new Map<number, number[]>();
+const lastValues = new Map<number, number[]>();
+const now = ref(0);
+watch(() => props.values, (all) => {
+  const t0 = performance.now();
+  for (const [index, v] of all) {
+    if (!firstSeen.has(index)) firstSeen.set(index, [...v]);
+    const prev = lastValues.get(index) ?? v;
+    const at = changedAt.get(index) ?? v.map(() => 0);
+    v.forEach((x, i) => { if (Math.abs(x - (prev[i] ?? x)) > 0.08) at[i] = t0; });
+    changedAt.set(index, at);
+    lastValues.set(index, [...v]);
+  }
+  now.value = t0;
+});
+const movedChannels = computed(() => {
+  const out = new Set<number>();
+  const pad = live.value?.pad ?? strayPad.value;
+  const v = pad && props.values.get(pad.index);
+  if (!pad || !v) return out;
+  const rest = firstSeen.get(pad.index) ?? v;
+  const at = changedAt.get(pad.index) ?? [];
+  const channelRest = new Map(live.value?.layout.channels.map((c) => [c.channel, c.rest]) ?? []);
+  v.forEach((x, i) => {
+    const r = channelRest.get(i) ?? (i >= pad.axes ? 0 : rest[i] ?? 0);
+    if (Math.abs(x - r) > 0.3 || now.value - (at[i] ?? 0) < 600) out.add(i);
+  });
+  return out;
+});
+const lit = computed(() => {
+  const out = new Set<string>();
+  for (const c of live.value?.layout.channels ?? []) if (movedChannels.value.has(c.channel)) out.add(c.input);
+  return out;
+});
+/** Raw channels of the connected controller, with what the shown layout maps them to. */
+const liveChannels = computed(() => {
+  const pad = live.value?.pad ?? strayPad.value;
+  const v = pad && props.values.get(pad.index);
+  if (!pad || !v) return [];
+  const byChannel = new Map<number, string[]>();
+  for (const c of live.value?.layout.channels ?? []) byChannel.set(c.channel, [...(byChannel.get(c.channel) ?? []), inputLabel(c.input)]);
+  return v.map((x, i) => ({
+    i, value: x, button: i >= pad.axes, name: i >= pad.axes ? t.inputNames.button(i - pad.axes + 1) : t.inputNames.axis(i + 1),
+    mapped: byChannel.get(i)?.join(', '), moved: movedChannels.value.has(i),
+  }));
+});
+/** Where an input arrives in the layout shown: "Axis 6", "Button 3", or nothing yet. */
+const channelsOf = (id: string) => {
+  const l = shown.value;
+  if (!l) return '';
+  const axes = l.match.axes ?? live.value?.pad.axes ?? Infinity;
+  return l.channels.filter((c) => c.input === id).sort((a, b) => a.channel - b.channel)
+    .map((c) => (c.channel >= axes ? t.inputNames.button(c.channel - axes + 1) : t.inputNames.axis(c.channel + 1))
+      + (c.hat ? ` (${c.hat})` : '') + (c.sign === -1 ? ` (${tr.inverted})` : '')).join(', ');
+};
+/** The weakest status of an input's mappings in the layout shown: one guessed channel makes it guessed. */
+const mapStatus = (id: string) => shown.value?.channels.filter((c) => c.input === id)
+  .map((c) => c.status).sort((a, b) => FACT_STATUSES.indexOf(a) - FACT_STATUSES.indexOf(b))[0];
+/** Springs back, stays where left, or not set: selfCentring for a stick, momentary otherwise. */
+const letGoOf = (i: KnownInput): '' | 'back' | 'stays' => {
+  const v = i.kind === 'stick' ? i.selfCentring : i.momentary;
+  return v === undefined ? '' : v ? 'back' : 'stays';
+};
+const letGoText = (v: '' | 'back' | 'stays') => (v === 'back' ? tr.springsBack : v === 'stays' ? tr.staysPut : '');
+const everUnmapped = reactive(new Set<number>());
+/** Channels seen moving on this page: mapping one of them counts as tested here. */
+const everMoved = reactive(new Set<number>());
+watch(liveChannels, (list) => { for (const c of list) if (c.moved) { everMoved.add(c.i); if (!c.mapped) everUnmapped.add(c.i); } });
+watch(shown, () => { everUnmapped.clear(); everMoved.clear(); });
+/** How many inputs have a channel in the layout shown. */
+const mappedCount = computed(() => inputs.value.filter((i) => shown.value?.channels.some((c) => c.input === i.id)).length);
+const selected = ref<string>();
+/** The input under the pointer in the table: lit on the drawing and on its raw channels. */
+const hovered = ref<string>();
+const hoveredChannels = computed(() => new Set((shown.value?.channels ?? []).filter((c) => c.input === hovered.value).map((c) => c.channel)));
+const svg = computed(() => (model.value ? controllerSvg(model.value.type, inputs.value,
+  { highlight: hovered.value ? new Set([...lit.value, hovered.value]) : lit.value, selected: selected.value }) : ''));
+/** What the other layouts of this controller map an input to, for its tooltip. */
+const elsewhere = (id: string) => {
+  const lines = allLayouts.value.filter(({ l }) => l.id !== shown.value?.id).map(({ l, c }) => {
+    const axes = l.match.axes ?? Infinity;
+    const on = l.channels.filter((f) => f.input === id).map((f) => (f.channel >= axes ? t.inputNames.button(f.channel - axes + 1) : t.inputNames.axis(f.channel + 1))
+      + (f.hat ? ` (${f.hat})` : '') + (f.sign === -1 ? ` (${tr.inverted})` : '') + ` · ${tr.status[f.status]}`);
+    return `${layoutLabel(l, c)}: ${on.length ? on.join(', ') : tr.notMapped}`;
+  });
+  return lines.length ? [ux.otherLayouts, ...lines].join('\n') : ux.noOtherLayouts;
+};
+function pickOnDrawing(e: MouseEvent) {
+  const id = (e.target as Element).closest('[data-input]')?.getAttribute('data-input');
+  if (id) { selected.value = id; open.value = id; }
+}
+
+// --- Mappings players saved in the game (telemetry) that the layout shown doesn't have yet.
+interface Hint { action: InputName; channel: number; sign?: 1 | -1; hat?: 'x' | 'y'; installs: number; input?: KnownInput }
+const channelName = (c: number) => {
+  const axes = live.value?.pad.axes ?? shown.value?.match.axes ?? 8;
+  return c >= axes ? t.inputNames.button(c - axes + 1) : t.inputNames.axis(c + 1);
+};
+const hints = computed<Hint[]>(() => {
+  const l = shown.value;
+  if (!l || !props.seen) return [];
+  const ids = new Set(l.match.ids ?? []);
+  const tally = new Map<string, Hint>();
+  for (const row of props.seen) {
+    if (row.key !== l.match.key && !row.ids.some((id) => ids.has(id))) continue;
+    for (const setup of row.saved) {
+      if (l.match.axes !== undefined && setup.axes !== undefined && setup.axes !== l.match.axes) continue;
+      for (const [action, b] of Object.entries(setup.layout ?? {})) {
+        if (!isInputName(action) || typeof b?.channel !== 'number') continue;
+        const k = `${action}:${b.channel}:${b.hat ?? ''}`;
+        const h = tally.get(k) ?? { action, channel: b.channel, ...(b.sign === -1 && { sign: -1 as const }), ...(b.hat && { hat: b.hat }), installs: 0 };
+        h.installs += setup.installs;
+        tally.set(k, h);
+      }
+    }
+  }
+  // What is mapped here wins: a suggestion only fills an input with no channel yet, on a free channel.
+  const held = new Set(l.channels.map((c) => c.channel));
+  return [...tally.values()]
+    .map((h) => ({ ...h, input: inputs.value.find((i) => i.actions.some((a) => a.name === h.action)) }))
+    .sort((a, b) => b.installs - a.installs || a.channel - b.channel)
+    // Setups that disagree: keep the channel most setups chose for each action.
+    .filter((h, i, list) => list.findIndex((x) => x.action === h.action) === i)
+    .filter((h) => !held.has(h.channel) && !(h.input && l.channels.some((c) => c.input === h.input!.id)));
+});
+/** The suggestion for an input with no channel here; the ones for actions no input has. */
+const hintFor = (id: string) => hints.value.find((h) => h.input?.id === id);
+const newInputHints = computed(() => hints.value.filter((h) => !h.input));
+/** Maps each hint into the layout shown, as guessed: to the input with that action, or a new one. */
+const useHints = (list: Hint[]) => mapActions(list.map((h) => ({ ...h, input: h.input ?? undefined })),
+  (h) => appSource(`telemetry: ${(h as Hint).installs} saved setups, ${h.action} on ${channelName(h.channel)}`));
+/** Maps actions to channels in the layout shown, as guessed: each to the input that has the action,
+ *  or to a new input named after it. */
+function mapActions(list: (SetupChannel | Hint)[], sourceOf: (h: SetupChannel | Hint) => Source) {
+  const l = shown.value;
+  if (!l || !list.length) return;
+  const out: [RecordKind, AnyRecord][] = [];
+  let channels = l.channels;
+  const made: KnownInput[] = [];
+  for (const h of list) {
+    const src = sourceOf(h);
+    let input = ('input' in h ? h.input : undefined) ?? inputs.value.find((i) => i.actions.some((a) => a.name === h.action)) ?? made.find((i) => i.actions.some((a) => a.name === h.action));
+    if (!input) {
+      const label = actionName(h.action);
+      let id = `${props.modelId}/${slug(label)}`;
+      while (inputs.value.some((i) => i.id === id) || made.some((i) => i.id === id)) id += '-2';
+      const axes = live.value?.pad.axes ?? l.match.axes;
+      const kind: KnownInput['kind'] = axes !== undefined && h.channel >= axes ? 'button'
+        : actionGroup(h.action) === 'sticks' ? 'stick' : AUX_CONTROLS[h.action as AuxName].kind === 'lever' ? 'slider' : 'switch';
+      input = { id, modelId: props.modelId, label, kind, order: inputs.value.length + made.length + 1,
+        actions: [{ name: h.action, status: 'guessed', sources: [src] }], status: 'guessed', sources: [src], editedBy: 'owner', updatedAt: 0 };
+      made.push(input);
+      out.push(['input', input]);
+    }
+    const fact: ChannelFact = { input: input.id, channel: h.channel, ...(h.hat && { hat: h.hat }), ...(h.sign === -1 && { sign: -1 as const }),
+      ...('rest' in h && { rest: h.rest }), status: 'guessed', sources: [src] };
+    channels = mapChannel(channels, fact).channels;
+  }
+  out.push(['layout', { ...l, channels }]);
+  emit('saveMany', out);
+}
+
+// --- Game controller files: the layout shown as a setup the game loads, and a setup read back.
+const fileNote = ref('');
+function exportFile() {
+  const l = shown.value, m = model.value;
+  if (!l || !m) return;
+  downloadController(l.match.key, profileFromLayout(props.db, l, m, 2), `${m.name} ${l.match.key}`);
+}
+const fileInput = ref<HTMLInputElement>();
+const portableInput = ref<HTMLInputElement>();
+async function importPortableFile(e: Event) {
+  const el = e.target as HTMLInputElement;
+  const file = el.files?.[0];
+  el.value = '';
+  if (!file) return;
+  try { emit('importPortable', await file.text(), props.modelId); } catch (error) { fileNote.value = `${tr.portableImportFailed} ${String(error)}`; }
+}
+async function importFile(e: Event) {
+  const el = e.target as HTMLInputElement;
+  const file = el.files?.[0];
+  el.value = '';
+  const l = shown.value;
+  if (!file || !l) return;
+  const read = readControllerFile(await file.text(), file.name);
+  if (!read?.controller.mapping) { fileNote.value = ux.importUnreadable(file.name); return; }
+  const { list, split } = channelsFromProfile(read.controller);
+  const name = file.name.slice(0, 80);
+  const pad = read.controller.madeOn?.pad;
+  const other = pad && ((l.match.axes !== undefined && pad.axes !== l.match.axes) || (l.match.buttons !== undefined && pad.buttons !== l.match.buttons));
+  if (other && !ask(ux.importOtherCounts(pad.axes, pad.buttons))) return;
+  mapActions(list, (h) => ownerSource(`imported ${name}: ${h.action} on ${channelName(h.channel)}`));
+  fileNote.value = ux.imported(list.length, name) + (split.length ? ' ' + ux.importSplit(split.map(actionName).join(', ')) : '');
+}
+
+// --- A live channel clicked: which input is on it, in the layout shown.
+const chan = ref<number | null>(null);
+const chanModal = ref<InstanceType<typeof Modal>>();
+const chanForm = reactive({ input: '', label: '', kind: 'switch' as KnownInput['kind'], invert: false });
+const chanInfo = computed(() => liveChannels.value.find((c) => c.i === chan.value));
+function openChannel(i: number) {
+  if (!shown.value || !live.value) return;
+  chan.value = i;
+  const on = shown.value.channels.find((c) => c.channel === i);
+  Object.assign(chanForm, { input: on?.input ?? '', label: '', kind: i >= live.value.pad.axes ? 'button' : 'switch', invert: on?.sign === -1 });
+}
+function saveChannelPick() {
+  const l = shown.value, pad = live.value?.pad, i = chan.value;
+  if (!l || !pad || i === null) return;
+  const list: [RecordKind, AnyRecord][] = [];
+  let id = chanForm.input;
+  if (!id) {
+    const label = chanForm.label.trim().slice(0, 200);
+    if (!label) return;
+    id = `${props.modelId}/${slug(label)}`;
+    while (inputs.value.some((x) => x.id === id)) id += '-2';
+    list.push(['input', { id, modelId: props.modelId, label, kind: chanForm.kind, order: inputs.value.length + 1, actions: [],
+      status: 'guessed', sources: [ownerSource()], editedBy: 'owner', updatedAt: 0 } satisfies KnownInput]);
+  }
+  const seen = everMoved.has(i);
+  const tested = seen ? { ...testedHere(props.sys), ...(localStorage.getItem('controllerDb.testedBy')?.trim() && { by: localStorage.getItem('controllerDb.testedBy')!.trim().slice(0, 200) }) } : undefined;
+  const rest = firstSeen.get(pad.index)?.[i];
+  const fact: ChannelFact = {
+    input: id, channel: i, ...(chanForm.invert && i < pad.axes && { sign: -1 as const }), ...(seen && rest !== undefined && { rest: Math.round(rest * 1000) / 1000 }),
+    status: seen ? 'tested' : 'guessed', ...(tested && { tested }), sources: [ownerSource(`picked from the live channel: ${chanInfo.value?.name ?? i}`)],
+  };
+  list.push(['layout', { ...l, channels: mapChannel(l.channels, fact).channels, ...(seen && l.status !== 'shipped' && { status: 'tested', tested }) }]);
+  emit('saveMany', list);
+  chanModal.value?.close();
+}
+const chanOthers = computed(() => (chan.value === null ? [] : (shown.value?.channels ?? []).filter((c) => c.channel === chan.value).map((c) => inputLabel(c.input))));
+
+// --- Inputs. One opens in a dialog: its channel in the layout shown, and the control itself.
+const open = ref<string | null>(null);
+const openInput = computed(() => inputs.value.find((i) => i.id === open.value) ?? null);
+const shownText = computed(() => {
+  const x = allLayouts.value.find(({ l }) => l.id === shown.value?.id);
+  return x ? layoutLabel(x.l, x.c) : '';
+});
+/** A new layout here for a connected controller none of the layouts matches, then shown. */
+function layoutHere(p: LivePad) {
+  const l = allLayouts.value.find(({ l }) => l.match.key === p.key || l.match.ids?.includes(p.id))?.l ?? shown.value;
+  if (!l) return;
+  emit('layoutHere', p, l.connectionId);
+  picked.value = layoutIdHere(l.connectionId, props.sys);
+}
+function addAction(i: KnownInput, name: string) {
+  if (!name || i.actions.some((a) => a.name === name)) return;
+  emit('save', 'input', { ...i, actions: [...i.actions, { name: name as InputName, status: 'guessed', sources: [ownerSource()] }] });
+}
+const dropAction = (i: KnownInput, name: string) => emit('save', 'input', { ...i, actions: i.actions.filter((a) => a.name !== name) });
+const newInput = reactive({ label: '', kind: 'button' as KnownInput['kind'] });
+function addInput() {
+  const label = newInput.label.trim();
+  if (!label) return;
+  let id = `${props.modelId}/${slug(label)}`;
+  while (inputs.value.some((i) => i.id === id)) id += '-2';
+  emit('save', 'input', { id, modelId: props.modelId, label, kind: newInput.kind, order: inputs.value.length + 1, actions: [],
+    status: 'guessed', sources: [ownerSource()], editedBy: 'owner', updatedAt: 0 });
+  newInput.label = '';
+}
+/** Inputs looked up for another model, copied as a start (renamed and checked after). */
+const copyFrom = ref('');
+function copyInputs() {
+  const from = inputsOf(props.db, copyFrom.value);
+  const name = props.db.models.find((m) => m.id === copyFrom.value)?.name ?? copyFrom.value;
+  const list: [RecordKind, AnyRecord][] = from.filter((i) => !inputs.value.some((x) => x.label === i.label)).map((i) => ['input', {
+    ...i, id: `${props.modelId}/${i.id.slice(i.modelId.length + 1)}`, modelId: props.modelId, status: 'guessed' as const,
+    sources: [...i.sources, ownerSource(`copied from ${name}`)], tested: undefined,
+    actions: i.actions.map((a) => ({ name: a.name, status: 'guessed' as const, sources: a.sources })),
+  }]);
+  if (list.length) emit('saveMany', list);
+  copyFrom.value = '';
+}
+const copyFromLayout = ref('');
+function copyMappings() {
+  const target = shown.value;
+  const source = allLayouts.value.find(({ l }) => l.id === copyFromLayout.value)?.l;
+  if (!target || !source || source.id === target.id) return;
+  if ((target.channels.length || target.status === 'shipped') && !ask(tr.copyMappingsConfirm(layoutLabel(target, connections.value.find((c) => c.id === target.connectionId)!),
+    layoutLabel(source, connections.value.find((c) => c.id === source.connectionId)!)))) return;
+  const note = ownerSource(`copied mappings from ${source.id}`);
+  emit('save', 'layout', {
+    ...target,
+    channels: source.channels.map((channel) => ({
+      ...channel, status: 'guessed' as const, tested: undefined, sources: [...channel.sources, note].slice(-20),
+    })),
+    status: 'guessed',
+    tested: undefined,
+    sources: [...target.sources, note].slice(-20),
+  });
+  copyFromLayout.value = '';
+}
+
+// --- Connections and layouts.
+const addingConnection = ref(false);
+function addConnection(v: { kind: 'usb' | 'bluetooth' | 'other'; via?: string }) {
+  const c = newConnection(props.modelId, v.kind, v.via, ownerSource());
+  if (!connections.value.some((x) => x.id === c.id)) emit('save', 'connection', c);
+}
+const unconfirmed = (l: KnownLayout) => l.channels.filter((c) => c.status !== 'tested' && c.status !== 'shipped').length
+  + inputs.value.filter((i) => l.channels.some((c) => c.input === i.id)).flatMap((i) => i.actions).filter((a) => a.status !== 'tested' && a.status !== 'shipped').length;
+function ship(l: KnownLayout, on: boolean) {
+  if (on && unconfirmed(l) && !ask(tr.shipUnconfirmed(unconfirmed(l)))) return;
+  emit('save', 'layout', { ...l, status: on ? 'shipped' : 'tested', ...(on || l.tested ? {} : { status: 'guessed' }) });
+}
+const matchText = (l: KnownLayout) => {
+  const m = l.match;
+  return [m.key, m.standard === undefined ? '' : m.standard ? tr.standard : tr.notStandard, m.axes === undefined ? '' : tr.axesButtons(m.axes, m.buttons ?? 0),
+    m.browser, m.os, m.platform, m.minVersion || m.maxVersion ? `${m.minVersion ?? ''}–${m.maxVersion ?? ''}` : ''].filter(Boolean).join(' · ');
+};
+const editMatch = ref<string | null>(null);
+const matchJson = ref('');
+function startMatch(l: KnownLayout) { editMatch.value = l.id; matchJson.value = JSON.stringify(l.match, null, 1); }
+const matchModal = ref<InstanceType<typeof Modal>>();
+const matchLayout = computed(() => props.db.layouts.find((l) => l.id === editMatch.value));
+function saveMatch(l: KnownLayout) {
+  try { emit('save', 'layout', { ...l, match: JSON.parse(matchJson.value) }); matchModal.value?.close(); } catch { alert(tr.badJson); }
+}
+const dropChannel = (l: KnownLayout, c: ChannelFact) => emit('save', 'layout', { ...l, channels: l.channels.filter((x) => x !== c) });
+const padsFor = (l: KnownLayout) => props.pads.filter((p) => scoreLayout(l, p, props.sys));
+const sourceText = (f: { sources: { kind: string; title?: string; url?: string; note?: string; at: string }[] }) =>
+  f.sources.map((s) => `${s.title ?? s.note ?? s.url ?? s.kind} (${s.at})`).join('\n');
+</script>
+
+<template>
+  <div v-if="model">
+    <div class="model-head">
+      <img v-if="model.image" class="thumb" :src="api.imageUrl(model.id, model.image.updatedAt)" :alt="tr.photoOf(model.name)">
+      <span v-else class="thumb">{{ TYPE_ICON[model.type] }}</span>
+      <div class="grow">
+        <h1>{{ model.name }}</h1>
+        <div class="row small muted">
+          <span>{{ [model.maker, t.controllerTypes[model.type]].filter(Boolean).join(' · ') }}</span>
+          <label class="status-control" :title="tr.tips.modelStatus">{{ tr.statusLabel }}
+            <select :value="model.status" :disabled="busy" :aria-label="tr.statusLabel" @change="setModelStatus">
+              <option v-for="status in FACT_STATUSES" :key="status" :value="status" :disabled="!HAND.includes(status) && status !== model.status">{{ tr.status[status] }}</option>
+            </select>
+          </label>
+          <span class="help" :title="sourceText(model)">{{ tr.sources(model.sources.length) }}</span>
+        </div>
+      </div>
+      <button type="button" :title="tr.tips.editDetails" @click="editingDetails = true">✎ {{ ux.editDetails }}</button>
+    </div>
+
+    <div class="layout-bar">
+      <span class="label" :title="tr.tips.showLayout">{{ ux.mappingFor }}</span>
+      <select v-if="allLayouts.length" :value="shown?.id" :aria-label="tr.shownLayout" :title="tr.tips.showLayout" @change="picked = ($event.target as HTMLSelectElement).value">
+        <option v-for="{ l, c } in allLayouts" :key="l.id" :value="l.id">{{ layoutLabel(l, c) }}</option>
+      </select>
+      <span v-else class="muted grow">{{ ux.noLayouts }}</span>
+      <span v-if="live" class="pill live" :title="tr.liveFrom(live.pad.info.name ?? live.pad.id)">{{ ux.liveNow }}</span>
+      <template v-if="shown && inputs.length">
+        <span class="small muted" :title="tr.tips.progress">{{ ux.mappedOf(mappedCount, inputs.length) }}</span>
+        <span class="progress" aria-hidden="true"><i :style="{ width: `${Math.round(100 * mappedCount / inputs.length)}%` }" /></span>
+      </template>
+      <button v-if="strayPad && !live" type="button" class="primary" :disabled="busy" :title="tr.tips.layoutHere" @click="layoutHere(strayPad)">{{ tr.layoutHere }}</button>
+      <button v-if="live" type="button" :title="tr.tips.captureAll" @click="emit('capture', live.layout.id, live.pad.index)">{{ ux.captureAll }}</button>
+      <template v-if="shown">
+        <button type="button" :disabled="busy" :title="tr.tips.importFile" @click="fileInput?.click()">⤓ {{ ux.importFile }}</button>
+        <button type="button" :title="tr.tips.exportFile" @click="exportFile">⤒ {{ ux.exportFile }}</button>
+        <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
+        <button type="button" :disabled="busy" :title="tr.tips.portableExport" @click="emit('exportPortable', model.id)">⤒ {{ ux.exportController }}</button>
+        <button type="button" :disabled="busy" :title="tr.tips.portableImportController" @click="portableInput?.click()">⤓ {{ ux.importController }}</button>
+        <input ref="portableInput" type="file" accept=".json,application/json" hidden @change="importPortableFile">
+      </template>
+    </div>
+    <div v-if="shown && otherLayouts.length" class="row copy-mappings">
+      <span class="small muted">{{ ux.copyMappings }}</span>
+      <select v-model="copyFromLayout" :aria-label="ux.copyMappings">
+        <option value="">{{ ux.chooseLayout }}</option>
+        <option v-for="{ l, c } in otherLayouts" :key="l.id" :value="l.id">{{ layoutLabel(l, c) }}</option>
+      </select>
+      <button type="button" :disabled="!copyFromLayout || busy" :title="tr.tips.copyMappings" @click="copyMappings">{{ ux.copyMappingsButton }}</button>
+    </div>
+    <p v-if="fileNote" class="callout info small" role="status" style="margin-bottom: 14px">{{ fileNote }}
+      <button type="button" class="sm ghost" :aria-label="tr.cancel" @click="fileNote = ''">✕</button></p>
+
+    <div class="spread" style="margin-bottom: 14px">
+      <div class="seg" role="tablist">
+        <button type="button" role="tab" :aria-selected="view === 'inputs'" :class="{ on: view === 'inputs' }" @click="view = 'inputs'">{{ ux.viewInputs(inputs.length) }}</button>
+        <button type="button" role="tab" :aria-selected="view === 'layouts'" :class="{ on: view === 'layouts' }" @click="view = 'layouts'">{{ ux.viewLayouts(allLayouts.length) }}</button>
+        <button type="button" role="tab" :aria-selected="view === 'issues'" :class="{ on: view === 'issues' }" @click="view = 'issues'">{{ ux.viewIssues(issues.length) }}</button>
+      </div>
+    </div>
+
+    <p v-if="strayPad && !live" class="callout warn" style="margin-bottom: 14px">{{ tr.noLayoutForPad(strayPad.info.name ?? strayPad.id) }}</p>
+
+    <!-- Inputs and their channels in the layout shown. -->
+    <div v-if="view === 'inputs'" class="workspace">
+      <aside class="side">
+        <div class="panel">
+          <div class="panel-head">
+            <h3>{{ ux.drawingTitle }}</h3>
+            <button type="button" class="sm" :disabled="!inputs.length" :title="tr.tips.editDrawing" @click="editingDrawing = true">✎ {{ ux.editDrawing }}</button>
+          </div>
+          <div class="panel-body">
+            <div class="drawing" :title="tr.tips.drawing" @click="pickOnDrawing" v-html="svg" />
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <h3>{{ live ? tr.liveChannels(live.pad.info.name ?? '') : ux.liveTitle }}</h3>
+            <span v-if="live" class="pill live">{{ ux.liveNow }}</span>
+          </div>
+          <div class="panel-body">
+            <template v-if="liveChannels.length">
+              <div class="channels-grid">
+                <component :is="live ? 'button' : 'div'" v-for="c in liveChannels" :key="c.i" :type="live ? 'button' : undefined"
+                  :class="['chan', { lit: c.moved, unmapped: !c.mapped, hover: hoveredChannels.has(c.i) }]" :title="live ? tr.tips.pickInput(c.name) : (c.mapped ?? tr.notMapped)"
+                  @click="live && openChannel(c.i)">
+                  <span class="top"><span>{{ c.name }}</span><span class="v">{{ c.value.toFixed(2) }}</span></span>
+                  <span :class="['who', { none: !c.mapped }]">{{ c.mapped ?? tr.notMapped }}</span>
+                  <span class="meter"><i :style="meter(c.value, c.button)" /></span>
+                </component>
+              </div>
+              <p v-if="live" class="small muted">{{ ux.channelsHelp }}</p>
+              <p v-if="everUnmapped.size" class="callout warn small">{{ tr.unmappedNote(everUnmapped.size) }}</p>
+            </template>
+            <p v-else class="small muted">{{ ux.connectToSee }}</p>
+          </div>
+        </div>
+      </aside>
+
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>{{ tr.inputs(inputs.length) }}</h3>
+          <span class="small muted help" :title="tr.mapHelp">{{ ux.whatIsThis }}</span>
+        </div>
+        <div v-if="model.type === 'radio'" class="panel-body" style="padding-bottom: 0"><p class="callout info small">{{ tr.radioChannels }}</p></div>
+        <div v-if="!inputs.length" class="panel-body"><div class="empty"><span>{{ ux.noInputs }}</span></div></div>
+        <div v-else class="table-wrap">
+          <table>
+            <thead><tr>
+              <th :title="ux.colInputNameTip">{{ ux.colInputName }}</th>
+              <th :title="tr.tips.channelCol + '\n' + ux.mapStatusTip">{{ tr.colChannelHere }}</th>
+              <th :title="Object.values(tr.kindTips).join('\n')">{{ tr.colKindAll }}</th>
+              <th :title="tr.tips.addAction">{{ tr.actions }}</th>
+              <th :title="ux.colInputStatusTip + '\n' + tr.tips.status">{{ ux.colInputStatus }}</th>
+              <th />
+            </tr></thead>
+            <tbody>
+              <tr v-for="i in inputs" :id="`in-${i.id}`" :key="i.id" :class="['click', { lit: lit.has(i.id), sel: selected === i.id, hover: hovered === i.id }]"
+                :title="tr.tips.editInput" @click="open = i.id" @mouseenter="hovered = i.id" @mouseleave="hovered = undefined">
+                <td><strong>{{ i.label }}</strong><div v-if="i.where" class="sub">{{ i.where }}</div></td>
+                <td>
+                  <div class="map-cell" :title="elsewhere(i.id)">
+                    <div v-if="channelsOf(i.id)" class="map-on">
+                      <code>{{ channelsOf(i.id) }}</code>
+                      <span :class="['pill', mapStatus(i.id)]" :title="ux.mapStatusTip">{{ tr.status[mapStatus(i.id)!] }}</span>
+                    </div>
+                    <div v-else class="map-on">
+                      <span class="none">{{ tr.notMapped }}</span>
+                      <span v-if="hintFor(i.id)" class="suggest small" :title="ux.hintsHelp" @click.stop>
+                        {{ ux.hintHere(channelName(hintFor(i.id)!.channel), hintFor(i.id)!.installs) }}
+                        <button type="button" class="sm" :disabled="busy" :title="tr.tips.useHint" @click="useHints([hintFor(i.id)!])">{{ ux.useHint }}</button>
+                      </span>
+                    </div>
+                    <template v-if="shown || strayPad">
+                      <button v-if="channelsOf(i.id)" type="button" class="icon" :title="tr.tips.map" :aria-label="ux.change" @click.stop="open = i.id">✎</button>
+                      <button v-else type="button" class="sm primary" :title="tr.tips.map" @click.stop="open = i.id">{{ tr.mapButton }}</button>
+                    </template>
+                  </div>
+                </td>
+                <td><span :title="tr.kindTips[i.kind]">{{ tr.kinds[i.kind] }}<span v-if="i.positions"> · {{ i.positions }}</span></span>
+                  <div v-if="letGoOf(i)" class="sub" :title="tr.tips.letGo">{{ letGoText(letGoOf(i)) }}</div></td>
+                <td @click.stop>
+                  <div class="row" style="gap: 4px">
+                    <span v-for="a in i.actions" :key="a.name" :class="['chip', a.status]" :title="sourceText(a)">
+                      {{ actionName(a.name) }}<span v-if="actionGroup(a.name) !== 'sticks'" class="tag">{{ actionGroupName(actionGroup(a.name)) }}</span> <button type="button" :aria-label="tr.removeAction(actionName(a.name))" @click="dropAction(i, a.name)">✕</button>
+                    </span>
+                    <select class="add-chip" :aria-label="tr.addAction" :title="tr.tips.addAction" @change="addAction(i, ($event.target as HTMLSelectElement).value); ($event.target as HTMLSelectElement).value = ''">
+                      <option value="">＋</option>
+                      <optgroup v-for="g in ACTION_GROUPS" :key="g.key" :label="actionGroupName(g.key)">
+                        <option v-for="n in g.names" :key="n" :value="n" :disabled="i.actions.some((a) => a.name === n)">{{ actionName(n) }}</option>
+                      </optgroup>
+                    </select>
+                  </div>
+                </td>
+                <td><span :class="['pill', i.status]" :title="sourceText(i)">{{ tr.status[i.status] }}</span></td>
+                <td class="actions" @click.stop>
+                  <button type="button" class="icon" :title="tr.tips.editInput" :aria-label="tr.edit" @click="open = i.id">✎</button>
+                  <button type="button" class="icon danger" :title="tr.tips.removeInput" :aria-label="tr.remove" @click="ask(ux.removeInput(i.label)) && emit('remove', 'input', i.id)">🗑</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-if="newInputHints.length" class="panel-body hints" style="border-top: 1px solid var(--line)">
+          <div class="spread">
+            <span class="small">{{ ux.hintsNew(newInputHints.map((h) => `${actionName(h.action)} (${channelName(h.channel)})`).join(', ')) }}</span>
+            <button type="button" class="sm" :disabled="busy" :title="tr.tips.useHints" @click="useHints(newInputHints)">{{ ux.addHintInputs(newInputHints.length) }}</button>
+          </div>
+        </div>
+        <div class="panel-body" style="border-top: 1px solid var(--line)">
+          <form class="row" @submit.prevent="addInput">
+            <input v-model="newInput.label" maxlength="200" :placeholder="tr.newInputExample" :aria-label="tr.newInput" class="grow" style="min-width: 160px">
+            <select v-model="newInput.kind" :aria-label="tr.kind" :title="tr.kindTips[newInput.kind]"><option v-for="k in INPUT_KINDS" :key="k" :value="k">{{ tr.kinds[k] }}</option></select>
+            <button type="submit" :disabled="!newInput.label.trim()" :title="tr.tips.newInput">＋ {{ ux.addInput }}</button>
+          </form>
+          <div class="row">
+            <span class="small muted">{{ ux.orCopy }}</span>
+            <select v-model="copyFrom" :aria-label="tr.copyFrom"><option value="">{{ tr.copyFrom }}</option>
+              <option v-for="m in db.models.filter((x) => x.id !== modelId)" :key="m.id" :value="m.id">{{ m.name }}</option></select>
+            <button type="button" :disabled="!copyFrom" :title="tr.tips.copyInputs" @click="copyInputs">{{ tr.copy }}</button>
+          </div>
+          <p class="small faint">{{ tr.inputsHelp }}</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Connections, and how each browser reads the controller on each. -->
+    <div v-else-if="view === 'layouts'" class="stack">
+      <p class="lede">{{ ux.layoutsLede }}</p>
+      <div v-if="!connections.length" class="empty"><span>{{ ux.noConnections }}</span></div>
+      <div v-for="c in connections" :key="c.id" class="panel">
+        <div class="panel-head">
+          <div class="row">
+            <h3>{{ tr.connectionKinds[c.kind] }}<span v-if="c.via" class="muted"> · {{ c.via }}</span></h3>
+            <span :class="['pill', c.status]">{{ tr.status[c.status] }}</span>
+          </div>
+          <button type="button" class="icon danger" :title="tr.tips.removeConnection" :aria-label="tr.remove" @click="ask(tr.removeConnection) && emit('remove', 'connection', c.id)">🗑</button>
+        </div>
+        <div class="panel-body">
+          <p v-if="c.notes" class="small muted">{{ c.notes }}</p>
+          <p v-if="!layoutsOf(c.id).length" class="small muted">{{ ux.noLayoutsHere }}</p>
+          <div v-for="l in layoutsOf(c.id)" :key="l.id" :class="['layout-card', { shown: shown?.id === l.id }]">
+            <div class="spread">
+              <div class="row">
+                <strong>{{ [l.match.browser ?? tr.anySystem, l.match.os, l.match.platform !== 'web' ? l.match.platform : ''].filter(Boolean).join(' / ') }}</strong>
+                <span :class="['pill', l.status]" :title="sourceText(l)">{{ tr.status[l.status] }}</span>
+                <span v-if="padFor(l)" class="pill live">{{ ux.connectedPill }}</span>
+                <span v-if="shown?.id === l.id" class="pill plain">{{ tr.onDrawing }}</span>
+              </div>
+              <div class="row">
+                <button v-if="shown?.id !== l.id" type="button" class="sm" :title="tr.tips.showLayout" @click="picked = l.id; view = 'inputs'">{{ ux.useLayout }}</button>
+                <button v-for="p in padsFor(l)" :key="p.index" type="button" class="sm" :title="tr.tips.captureWith" @click="emit('capture', l.id, p.index)">{{ tr.captureWith(p.info.name ?? p.key) }}</button>
+                <button v-if="l.status !== 'shipped'" type="button" class="sm" :title="tr.tips.ship" @click="ship(l, true)">🚀 {{ tr.ship }}</button>
+                <button v-else type="button" class="sm" :title="tr.tips.unship" @click="ship(l, false)">{{ tr.unship }}</button>
+                <button type="button" class="icon" :title="tr.tips.editMatch" :aria-label="tr.editMatch" @click="startMatch(l)">✎</button>
+                <button type="button" class="icon danger" :title="tr.tips.removeLayout" :aria-label="tr.remove" @click="ask(tr.removeLayout) && emit('remove', 'layout', l.id)">🗑</button>
+              </div>
+            </div>
+            <code class="small faint" :title="tr.tips.editMatch">{{ matchText(l) }}</code>
+            <p v-if="l.notes" class="small muted">{{ l.notes }}</p>
+            <details :open="l.channels.length <= 8">
+              <summary>{{ tr.layoutChannels(l.channels.length) }}</summary>
+              <ul class="channel-list">
+                <li v-for="ch in [...l.channels].sort((a, b) => a.channel - b.channel)" :key="`${ch.channel}-${ch.input}-${ch.hat ?? ''}`">
+                  <code>{{ l.match.axes !== undefined && ch.channel >= l.match.axes ? t.inputNames.button(ch.channel - l.match.axes + 1) : t.inputNames.axis(ch.channel + 1) }}</code>
+                  <span>{{ inputLabel(ch.input) }}</span><span v-if="ch.sign === -1" class="small muted">({{ tr.inverted }})</span><span v-if="ch.hat" class="small muted">({{ tr.hat }} {{ ch.hat }})</span>
+                  <span :class="['pill', ch.status]">{{ tr.status[ch.status] }}</span>
+                  <button type="button" class="icon" :aria-label="tr.remove" :title="tr.tips.dropChannel" @click="dropChannel(l, ch)">✕</button>
+                </li>
+                <li v-if="!l.channels.length" class="muted">{{ tr.noChannels }}</li>
+              </ul>
+            </details>
+            <p v-if="!padsFor(l).length" class="small faint">{{ tr.connectToCapture }}</p>
+          </div>
+        </div>
+      </div>
+      <div><button type="button" :title="tr.tips.addConnection" @click="addingConnection = true">＋ {{ tr.addConnection }}</button></div>
+    </div>
+
+    <!-- Known issues for this controller. -->
+    <div v-else class="stack">
+      <div v-if="!issues.length" class="empty"><span>{{ tr.noIssues }}</span></div>
+      <div v-for="i in issues" :key="i.id" class="card">
+        <div class="row">
+          <strong :class="{ fixed: i.state === 'fixed' }">{{ i.title }}</strong>
+          <span class="pill plain">{{ tr.issueStates[i.state] }}</span>
+          <span v-if="issuesHere.has(i.id)" class="pill here">{{ tr.appliesHere }}</span>
+        </div>
+        <p v-if="i.details" class="small muted">{{ i.details }}</p>
+        <a v-if="i.url" :href="i.url" target="_blank" rel="noopener noreferrer" class="small">{{ tr.link }} ↗</a>
+      </div>
+      <p class="small faint">{{ ux.issuesElsewhere }}</p>
+    </div>
+
+    <DrawingEditor v-if="editingDrawing && model" :type="model.type" :model-name="model.name" :inputs="inputs" :busy="busy"
+      @save-many="(list) => emit('saveMany', list)" @close="editingDrawing = false" />
+    <InputDialog
+      v-if="openInput"
+      :key="openInput.id"
+      :input="openInput" :inputs="inputs" :model-name="model.name"
+      :layout="shown" :layout-text="shownText" :pad="live?.pad" :stray-pad="strayPad ?? undefined"
+      :values="values" :sys="sys" :busy="busy"
+      :suggest="hintFor(openInput.id) ? { channel: channelName(hintFor(openInput.id)!.channel), installs: hintFor(openInput.id)!.installs } : undefined"
+      @use-suggestion="hintFor(openInput.id) && useHints([hintFor(openInput.id)!])"
+      @save="(k: RecordKind, r: AnyRecord) => emit('save', k, r)"
+      @pause="(on: boolean, pad: number) => emit('pause', on, pad)"
+      @layout-here="layoutHere"
+      @close="open = null"
+    />
+
+    <Modal v-if="chan !== null && chanInfo" ref="chanModal" :title="ux.whichOn(chanInfo.name)" :subtitle="shownText" @close="chan = null">
+      <p class="small muted">{{ ux.whichOnHelp }}</p>
+      <div class="fields">
+        <label class="field full">{{ tr.input }}
+          <select v-model="chanForm.input">
+            <option value="">{{ tr.newInputOption }}</option>
+            <option v-for="i in inputs" :key="i.id" :value="i.id">{{ i.label }}{{ channelsOf(i.id) ? ` (${channelsOf(i.id)})` : '' }}</option>
+          </select>
+        </label>
+        <template v-if="!chanForm.input">
+          <label class="field">{{ tr.name }} <input v-model="chanForm.label" maxlength="200" :placeholder="tr.newInputExample"></label>
+          <label class="field" :title="tr.kindTips[chanForm.kind]">{{ tr.kind }}
+            <select v-model="chanForm.kind"><option v-for="k in INPUT_KINDS" :key="k" :value="k" :title="tr.kindTips[k]">{{ tr.kinds[k] }}</option></select></label>
+        </template>
+        <label v-if="!chanInfo.button" class="check full" :title="tr.tips.invert"><input v-model="chanForm.invert" type="checkbox"> {{ tr.invert }}</label>
+      </div>
+      <p v-if="chanOthers.length && !chanOthers.includes(inputs.find((x) => x.id === chanForm.input)?.label ?? '')" class="callout warn small">
+        {{ tr.replaces(chanInfo.name, chanOthers.join(', ')) }}</p>
+      <p class="row small" role="status">
+        <span :class="['pill', everMoved.has(chan) ? 'tested' : 'guessed']">{{ everMoved.has(chan) ? tr.confirmedPill : tr.notConfirmedPill }}</span>
+        <span class="muted">{{ everMoved.has(chan) ? tr.savesTested(chanInfo.name) : tr.savesGuessed(chanInfo.name) }}</span>
+      </p>
+      <template #footer>
+        <button type="button" class="ghost" @click="chanModal?.close()">{{ tr.cancel }}</button>
+        <button type="button" class="primary" :disabled="busy || (!chanForm.input && !chanForm.label.trim())" @click="saveChannelPick">{{ tr.saveMapping(chanInfo.name) }}</button>
+      </template>
+    </Modal>
+
+    <Modal v-if="editingDetails" ref="detailsModal" :title="ux.detailsTitle" :subtitle="ux.detailsHelp" @close="editingDetails = false">
+      <div class="fields">
+        <label class="field">{{ tr.name }} <input v-model="form.name" maxlength="200"></label>
+        <label class="field">{{ tr.maker }} <input v-model="form.maker" maxlength="200"></label>
+        <label class="field">{{ tr.type }} <select v-model="form.type"><option v-for="ty in CONTROLLER_TYPES" :key="ty" :value="ty">{{ TYPE_ICON[ty] }} {{ t.controllerTypes[ty] }}</option></select></label>
+        <label class="field" :title="tr.tips.status">{{ tr.statusLabel }} <select v-model="form.status"><option v-for="st in FACT_STATUSES" :key="st" :value="st" :disabled="!HAND.includes(st) && st !== model.status">{{ tr.status[st] }}</option></select><span class="small muted">{{ ux.statusHand }}</span></label>
+        <label class="field full">{{ tr.notes }} <textarea v-model="form.notes" rows="3" maxlength="4000" /></label>
+      </div>
+      <div class="part">
+        <h4>{{ ux.photo }}</h4>
+        <img v-if="model.image" class="photo" :src="api.imageUrl(model.id, model.image.updatedAt)" :alt="tr.photoOf(model.name)">
+        <div class="row">
+          <label class="file" :title="tr.tips.photo">{{ model.image ? tr.replacePhoto : tr.addPhoto }} <input type="file" accept="image/*" @change="pickImage"></label>
+          <button v-if="model.image" type="button" class="danger" @click="emit('image', null, model.id)">{{ tr.removePhoto }}</button>
+        </div>
+        <p class="small faint">{{ tr.photoHelp }}</p>
+      </div>
+      <div class="part">
+        <h4>{{ ux.dangerZone }}</h4>
+        <div><button type="button" class="danger" @click="removeModel">{{ ux.removeController }}</button></div>
+      </div>
+      <template #footer>
+        <button type="button" class="ghost" @click="detailsModal?.close()">{{ tr.cancel }}</button>
+        <button type="button" class="primary" :disabled="busy" :title="tr.tips.saveModel" @click="saveModel">{{ tr.save }}</button>
+      </template>
+    </Modal>
+
+    <Modal v-if="matchLayout" ref="matchModal" :title="tr.editMatch" :subtitle="tr.tips.editMatch" wide @close="editMatch = null">
+      <textarea v-model="matchJson" rows="12" class="mono" :aria-label="tr.editMatch" />
+      <template #footer>
+        <button type="button" class="ghost" @click="matchModal?.close()">{{ tr.cancel }}</button>
+        <button type="button" class="primary" :disabled="busy" @click="saveMatch(matchLayout)">{{ tr.save }}</button>
+      </template>
+    </Modal>
+
+    <NewControllerDialog v-if="addingConnection" :title="tr.addConnection" :subtitle="model.name" :submit="tr.add" :busy="busy" ask-connection
+      @done="addConnection" @close="addingConnection = false" />
+  </div>
+  <div v-else class="empty"><span>{{ tr.notFound }}</span></div>
+</template>

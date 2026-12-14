@@ -76,7 +76,7 @@ on a Tinyhawk 3), and the Quest 3 Touch Plus remotes, plus the known browser iss
 fact links where it was looked up (on 2026-12-14). What could not be confirmed is marked
 `guessed` and says so in its notes.
 
-## The manager (apps/controller)
+## The manager (`apps/tools/controller`)
 
 A dev app of its own, like the track builder: `pnpm --filter controller dev` while the local
 server runs (`pnpm dev`, or `pnpm --filter @f-light/server dev`), then open
@@ -165,7 +165,7 @@ so they can only be read inside VR. `input/xrRead.ts` reads them the same way fo
 the manager.
 
 **The VR check** (the manager): open the manager in the Quest browser and press **Check in VR**
-under **Quest remotes in VR**. It enters immersive VR over a plain floor (`apps/controller/src/
+under **Quest remotes in VR**. It enters immersive VR over a plain floor (`apps/tools/controller/src/
 vrCheck.ts`). A board under the view (`apps/web/src/render/xrBoard.ts`) lists each remote's
 raw channels with the name the database expects there, lit while moved. Move every stick,
 trigger and button, then leave VR with the Quest's menu button: the card shows what moved,

@@ -1418,7 +1418,7 @@ onErrorCaptured((_err, instance) => {
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />
 
-  <button v-if="vrReady && flying && !inVr" class="vr-test" @click="startVr">{{ t.controllerDb.vrTest }}</button>
+  <button v-if="vrReady && flying && !inVr" class="vr-test" @click="startVr">{{ t.vrTest }}</button>
 
   <aside v-if="suggestCalibration" class="calibrate-prompt" role="alert">
     <span>{{ knownPrompt }}</span>

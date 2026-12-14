@@ -1,7 +1,7 @@
 // The hand remotes of an immersive session, read as the controller database sees them
 // (docs/CONTROLLER_DB.md, "Quest 3 remotes"): each XRInputSource with a Gamepad is its own
 // controller, keyed "xr:<profile>:<hand>", its values axes then buttons. No state and no
-// side effects, so the controller manager (apps/controller) reads remotes the same way.
+// side effects, so the controller manager (apps/tools/controller) reads remotes the same way.
 import { readRaw } from '@f-light/core/input';
 
 /** One hand remote as the session reports it. */

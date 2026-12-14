@@ -175,7 +175,7 @@ The plan is TREES.md; steps in its order.
       with a format in place.json.
 - [ ] Trees beyond a map's square on the world tiles (`worldTiles` `z/x/y` grid, per-tile local
       origins for float32 precision), impostors only, sparser, driven by land cover. Short-term
-      stopgap: raise `treeReach` in `apps/geodata/src/place/recipes.ts` from `1000` m toward
+      stopgap: raise `treeReach` in `apps/tools/geodata/src/place/recipes.ts` from `1000` m toward
       `2000–2500` m (within the 15 MB per-airport budget) to match `field.ts` High reach.
 - [ ] Bushes and hedgerows near POIs *(maybe)*; grass as ground texture detail only.
 
@@ -224,7 +224,7 @@ The plan is TREES.md; steps in its order.
       results, the race menu), and step 3: sounds, the next-gate arrow, forgiving poles and
       bars, solid gates (off on Easy), personal bests, the best-lap ghost, telemetry, guide and
       ghost settings. Play it on a phone and a desktop and tune it. Step 4, the track builder
-      (`apps/builder`, `pnpm --filter builder dev`): first slice and test fly in, copy and
+      (`apps/tools/builder`, `pnpm --filter builder dev`): first slice and test fly in, copy and
       paste and grid snapping; next multi-select, a Marshfield track. Then one gate component for
       poles, bars and inclined poles, turned sideways. Then the map editor, indoor maps
       and multiplayer races below.
@@ -385,7 +385,7 @@ The plan is TREES.md; steps in its order.
       can place trees inside buildings or on roads. Automatically exclude streamed/built trees
       overlapping building footprints (`FLWB` / `buildings.json`) and OSM road corridors (from the
       `transportation` layer already present in cached OpenFreeMap `z14` `.pbf` tiles), and add
-      manual tree-exclusion polygon overrides per POI in `apps/geodata` for flagship airports.
+      manual tree-exclusion polygon overrides per POI in `apps/tools/geodata` for flagship airports.
 - [ ] **Airport details Phase 3:** 3D taxiway designation signs (`A`, `N1`) & hold-short bars from
       `FLWA` `ref` labels, ramp/gate spawn selection from `FLWA` `gates[]`, and cockpit radio/VOR
       integration using the published `airportMeta.frequencies` and `airportMeta.navaids`.
@@ -416,7 +416,7 @@ The plan is TREES.md; steps in its order.
   Flagship bundled places live in `apps/web/public/places/`; online places and OTA updates will
   live on Cloudflare R2 behind a CDN (`PLACES_BASE_URL`).
 - **POI contract & `schema` versioning.** `place.json` carries a `schema` integer checked on load
-  (`PLACE_SCHEMA` in `packages/core/src/place.ts` and `apps/geodata/src/place/manifest.ts`). Expect
+  (`PLACE_SCHEMA` in `packages/core/src/place.ts` and `apps/tools/geodata/src/place/manifest.ts`). Expect
   frequent bumps during active development; once mobile/Steam builds ship, bump `schema` only on
   breaking changes so older clients fail gracefully or ignore incompatible remote entries.
 - **ODbL Collective Database separation (OpenFreeMap / OSM).** Global streamed `z14` buildings

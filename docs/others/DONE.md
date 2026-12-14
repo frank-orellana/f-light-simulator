@@ -165,7 +165,7 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       protected owner facts, shipped defaults, telemetry view and tests.
 - [x] Looked-up controller seed and dev-screen import, covering the listed radios, gamepads and
       Quest remotes without overwriting owner edits.
-- [x] Dedicated dev manager in `apps/controller`: controller list and detail editing, images,
+- [x] Dedicated dev manager in `apps/tools/controller`: controller list and detail editing, images,
       telemetry, capture and mapping, known issues, shipping layouts, gamepad navigation and
       localized UI. Implementation landed in the recent controller-manager commits; testing
       each physical controller remains in TODO.md.
@@ -214,7 +214,7 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       `public/index.html`, and `data/index.sqlite` without opening duplicate browser tabs.
 - [x] Make `apps/web` load `place.json` (starting with KGHG) so the sim and geodata share one real
       format (`packages/core/src/place.ts`), replacing hard-coded map definitions over time.
-- [x] Add Vite dev proxy from `apps/web` (`/places-dev/*` / `/places/*`) to `apps/geodata` + an
+- [x] Add Vite dev proxy from `apps/web` (`/places-dev/*` / `/places/*`) to `apps/tools/geodata` + an
       intuitive **Build Place** workflow and button in geodata's UI (draft → live test in sim
       without hand-copying files, plus Sync to app for bundled airports).
 - [x] Add procedural runway overlays in `apps/web` driven by `place.json`'s `runways` array
@@ -222,21 +222,21 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       terrain rather than baked into aerial imagery.
 - [x] Add `places/index.json` catalog merge in `apps/web` (bundled + remote override when
       `remote.version > bundled.version`, cached locally with LRU eviction) and enforce the
-      licence gate in `apps/geodata` (filter out non-recommended sources by default, keeping them
+      licence gate in `apps/tools/geodata` (filter out non-recommended sources by default, keeping them
       available via toggle for reference/future licensing; block non-commercial/unverified sources
       from bundling or publishing).
 - [x] Stream imagery on world terrain tiles (two-tier ground, Web Mercator `z/x/y` tiles): add
       UVs and `tiles/imagery/<z>/<x>/<y>.jpg` streaming (with parent-tile fallback and Cache API /
       LRU reuse) to `apps/web/src/render/worldTerrain.ts` (plus `worldBase` blending beneath
       `groundMaterial.ts` so the 2.5–7.2 km band is textured seamlessly), and bake matching
-      `z9–z13` (512 px from `z+1`) imagery tiles in `apps/geodata` from open regional orthophotos
+      `z9–z13` (512 px from `z+1`) imagery tiles in `apps/tools/geodata` from open regional orthophotos
       (MassGIS, US NAIP, etc.) with global EOX Sentinel-2 cloudless 2016 (CC BY 4.0) fallback.
 - [x] Distant trees on the shared `worldTiles` `z/x/y` grid (`packages/core/src/worldTrees.ts`
       `FLWT` v1 `z14` tiles with normalized tile coordinates and per-tile local origins for
-      float32 precision under floating origin; baked in `apps/geodata` via `world-trees` /
+      float32 precision under floating origin; baked in `apps/tools/geodata` via `world-trees` /
       `build-place --world`, streamed in `apps/web/src/render/worldTrees.ts` as single-draw-call
       impostors per tile). Global 10 m trees & water now work everywhere via ESA WorldCover 2021
-      AWS S3 COG Range reader (`apps/geodata/src/place/esaWorldCover.ts`, CC BY 4.0) alongside
+      AWS S3 COG Range reader (`apps/tools/geodata/src/place/esaWorldCover.ts`, CC BY 4.0) alongside
       Massachusetts 1 m C-CAP.
 - [x] Shipped / sync status tracking in geodata: compares each built place in `data/places/`
       against the bundled copy in `apps/web/public/places/` (version, builder version, file
@@ -246,7 +246,7 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] Batch rebuild & sync-all in geodata: **Built Places** panel (`Rebuild outdated (N)`,
       `Rebuild all`, `Sync needed / Sync all`, Stop button, auto-sync shippable toggle, live
       progress bar + log) and CLI `pnpm --filter geodata rebuild-places [--outdated] [--world]
-      [--sync]` (`apps/geodata/src/rebuildPlaces.ts`).
+      [--sync]` (`apps/tools/geodata/src/rebuildPlaces.ts`).
 - [x] Airport lookup for all airports (Phase 1): `StartMenu.vue` searches supported/bundled/online
       POIs (`filterPlaces`) and worldwide OurAirports + FAA NASR airports (`PLACES_BASE_URL/airports`),
       spawning immediately on procedural runways via `fieldMapFromAirport()` + streamed world tiles
@@ -256,7 +256,7 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       `worldTerrain.ts` keeps `WORLD_TILES.minZoom = 9` and synthesizes missing `z9` terrain chunks
       (`sampleSubChunk`) and cropped imagery UVs from `COARSE_ZOOMS = [6, 3]`; `pnpm --filter geodata
       world-global` bakes global `z3` (~1.2 MB bundled in `apps/web/public/tiles/`) and `z6` (4,096
-      tiles for server/R2). On cache miss in dev (`apps/geodata/src/place/onDemandTiles.ts`),
+      tiles for server/R2). On cache miss in dev (`apps/tools/geodata/src/place/onDemandTiles.ts`),
       `/places/tiles/{terrain,imagery,trees,buildings}/` dynamically bakes and caches `z9–z13`
       terrain (AWS Terrarium), `z9–z13` imagery (MassGIS / US NAIP / EOX Sentinel-2), `z14` trees
       (ESA WorldCover 10 m), and `z14` 3D buildings (`FLWB` v1 from OpenFreeMap MVT with real
