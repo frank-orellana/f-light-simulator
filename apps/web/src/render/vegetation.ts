@@ -116,13 +116,19 @@ export async function loadTrees(scene: Scene): Promise<Trees> {
     fetch('trees/trees.json').then((r) => r.json() as Promise<TreesInfo>),
     LoadAssetContainerAsync('trees/trees.glb', scene),
   ]);
-  // The geometry in the game's axes: the importer's mirror for glTF baked in (and the
-  // winding turned back with it).
+  // The geometry in the game's axes: the importer's mirror for glTF baked in (transform turns
+  // the winding back with it). The importer also draws its meshes clockwise, where our new
+  // meshes draw counter-clockwise: turn the faces once more, or the bark's culling keeps only
+  // the trunks' inside faces and they look like hollow halves.
   const geometry = (name: string) => {
     const mesh = container.meshes.find((m) => m.name === name);
     if (!(mesh instanceof Mesh)) throw new Error(`trees.glb: no ${name}`);
     const data = VertexData.ExtractFromMesh(mesh, true, true);
     data.transform(mesh.computeWorldMatrix(true));
+    if (mesh.sideOrientation === Material.ClockWiseSideOrientation) {
+      const ix = data.indices!;
+      for (let i = 0; i < ix.length; i += 3) [ix[i + 1], ix[i + 2]] = [ix[i + 2], ix[i + 1]];
+    }
     return data;
   };
   const top = (data: VertexData) => Math.max(...data.positions!.filter((_, i) => i % 3 === 1));
