@@ -84,18 +84,32 @@ server runs (`pnpm dev`, or `pnpm --filter @f-light/server dev`), then open
 writes the database through `/api`, which Vite passes to the local server, and shares the
 game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players never download it.
 
-- **List:** the connected controllers with their best match, the known models, and buttons for
-  the looked-up data, the controllers players connected (telemetry) and the known issues.
-- **New controller:** from a connected one (name, type and how it is connected, then straight
-  to the capture), from telemetry (one guessed input per channel players set up), or by hand.
-- **Controller page:** details, your photo (made smaller in the browser, at most 512 KB), the
-  drawing, inputs with their default actions, connections, layouts with their match and
-  channels, Ship, and the issues that name it. Inputs can be copied from another model as a
-  start. **Layout shown** picks which layout the drawing uses (by connection, browser, OS and
-  counts; the one the connected controller matches best by default). Under it, every raw
-  channel of the connected controller, lit while it moves, with the input the layout maps it
-  to or "not mapped": only mapped channels light their input on the drawing, so a channel
-  that moves but is not mapped needs a capture.
+- **Layout of the app:** a top bar with tabs (Controllers, Known issues, VR remotes; the
+  telemetry list is reached from Controllers), the system this page runs in, and Reload. Pages
+  deeper than a tab show a breadcrumb. Forms open in dialogs over the page; saves and errors
+  show as a short message in the corner. Statuses are coloured pills everywhere (guessed,
+  looked up, tested, shipped; exact, close, guess).
+- **Controllers tab:** first the controllers connected now, as cards with one activity bar per
+  channel and the best match. The card's main button is the next step: Open and map for an
+  exact match, New layout for this browser for a close match or guess, Add this controller for
+  one not in the database. Below, the library as searchable cards, a card to add one by hand,
+  and the looked-up data and players' controllers buttons.
+- **New controller:** one dialog with name, type and connection as segmented choices: from a
+  connected one (then straight to its page), from telemetry (one guessed input per channel
+  players set up), or by hand.
+- **Controller page:** a header with the photo or type icon and Edit details (details, photo
+  and removing the controller in a dialog). Under it a bar that stays on top while scrolling:
+  **Mapping for** picks the layout shown (the one the connected controller matches best by
+  default), with how many inputs it maps, Live when the controller is connected, New layout for
+  this browser when the match is not exact, and Capture all inputs. Three views below:
+  - *Inputs:* the drawing and the live channels on the left, the inputs table on the right.
+    Each channel chip shows its value, a meter and the input the layout maps it to; it lights
+    while it moves (amber when it is not mapped). Clicking a chip asks which input is on that
+    channel (pick one, or name a new one) and saves it in the layout shown. Only mapped
+    channels light their input on the drawing.
+  - *Connections and layouts:* each connection with its layouts as cards (match, status, Map
+    this one, Capture with, Ship, edit match, remove, channels).
+  - *Issues* that name this controller.
 - **Capture inputs or New layout for this browser:** Capture inputs captures into the layout
   that matched the connected controller, even one made for another browser. New layout for
   this browser makes an empty layout for this browser, system and connection first, so the
