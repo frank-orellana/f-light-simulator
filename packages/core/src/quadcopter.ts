@@ -62,6 +62,9 @@ const TUNING: Record<AssistLevel, ModeTuning> = {
   acro: { angle: 0, horizon: false, hold: false },
 };
 
+/** With no arm switch, a quad arms on its own this long after a reset, s. */
+export const AUTO_ARM_SECONDS = 3;
+
 /** Motor output with the throttle down, armed: Betaflight's idle, so the props keep turning. */
 const IDLE = 0.055;
 /** How fast the levelled modes return to the asked tilt: rad/s per rad off. */
@@ -108,6 +111,13 @@ export class Quadcopter implements FlightModel {
   private readonly lastRate = vec3();
   private climbIntegral = 0;
   private armed = false;
+  /**
+   * With no arm switch: seconds the quad has waited since its reset, until AUTO_ARM_SECONDS
+   * arms it; and whether the throttle has been raised since (only then does landing with the
+   * throttle down disarm it).
+   */
+  private waited = 0;
+  private flown = false;
   /** Turtle mode: wanted, the motors spinning the other way; how long it has lain still, and tried. */
   private flipping = false;
   private reversed = false;
@@ -166,6 +176,8 @@ export class Quadcopter implements FlightModel {
     setVec(this.lastRate, 0, 0, 0);
     this.climbIntegral = 0;
     this.armed = false;
+    this.waited = 0;
+    this.flown = false;
     Object.assign(this.power, { rpm: 0, amps: 0, thrust: 0, charge: 1, volts: this.motors[0].state.volts });
     return { ...parkedState(at, heading, this.restHeight()), power: this.power };
   }
@@ -174,6 +186,8 @@ export class Quadcopter implements FlightModel {
     this.state = this.parked(at, heading);
     if (spawn?.agl && spawn.agl > 0) {
       this.armed = true;
+      this.waited = AUTO_ARM_SECONDS;
+      this.flown = true;
       for (const m of this.motors) {
         for (let i = 0; i < 30; i++) m.step(this.hoverOutput, 0, 1.225, 1 / 240);
       }
@@ -247,11 +261,18 @@ export class Quadcopter implements FlightModel {
       return;
     }
     const mode = TUNING[this.assist];
-    // Armed by its switch; with none, by raising the throttle, until it is down on the ground.
+    // Armed by its switch. With none: on its own AUTO_ARM_SECONDS after a reset (props at
+    // idle), or by raising the throttle; landed with the throttle down after flying, it disarms.
     const sw = c.aux?.arm;
     if (sw !== undefined) this.armed = sw >= 0.5;
-    else if (c.throttle > 0.05) this.armed = true;
-    else if (s.onGround && c.throttle < 0.02) this.armed = false;
+    else if (c.throttle > 0.05) {
+      this.armed = this.flown = true;
+      this.waited = AUTO_ARM_SECONDS; // once per reset: after a landing, the throttle arms it
+    } else if (s.onGround && c.throttle < 0.02 && this.flown) this.armed = this.flown = false;
+    else if (!this.armed && this.waited < AUTO_ARM_SECONDS) {
+      this.waited += dt;
+      if (this.waited >= AUTO_ARM_SECONDS) this.armed = true;
+    }
     if (!this.armed) {
       out.fill(0);
       setVec(this.integral, 0, 0, 0);

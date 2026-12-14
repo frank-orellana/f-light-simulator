@@ -121,7 +121,9 @@ const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
  * Combines every input in use (controllers, keyboard, touch sticks…) so they all work at
  * once. Stick controls add up, clamped to -1..1; throttle and levers take the highest, so
  * one input can add power but cannot cut another's; a switch takes the last input's
- * position (list controllers last so they win). No inputs gives NEUTRAL.
+ * position (list controllers last so they win), except arm: any input that arms the motors
+ * arms them, so the keyboard's arm key works while a controller's switch reads off (a radio
+ * that is charging, say). No inputs gives NEUTRAL.
  */
 export function combineInputs(inputs: readonly Controls[]): Controls {
   const out = { ...NEUTRAL };
@@ -132,7 +134,7 @@ export function combineInputs(inputs: readonly Controls[]): Controls {
     out.yaw += c.yaw;
     out.throttle = Math.max(out.throttle, c.throttle);
     for (const [name, v] of Object.entries(c.aux ?? {}) as [AuxName, number][]) {
-      aux[name] = AUX_CONTROLS[name].kind === 'lever' ? Math.max(aux[name] ?? 0, v) : v;
+      aux[name] = AUX_CONTROLS[name].kind === 'lever' || name === 'arm' ? Math.max(aux[name] ?? 0, v) : v;
     }
   }
   const sticks = { roll: clamp1(out.roll), pitch: clamp1(out.pitch), yaw: clamp1(out.yaw), throttle: out.throttle };

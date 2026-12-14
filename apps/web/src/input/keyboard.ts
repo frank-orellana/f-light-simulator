@@ -1,5 +1,5 @@
-import { DigitalSticks, type Controls } from '@f-light/core/input';
-import type { KeyBindings, KeyRates } from '@f-light/core/keys';
+import { DigitalSticks, type AuxName, type Controls } from '@f-light/core/input';
+import { KEY_SWITCHES, type KeyBindings, type KeyRates, type KeySwitch } from '@f-light/core/keys';
 import type { InputSource } from './sources';
 
 /** Typing in a text field is not flying. */
@@ -18,6 +18,8 @@ export function createKeyboard(bindings: () => KeyBindings, rates: () => KeyRate
   const ramp = new DigitalSticks();
   let throttle = 0;
   let flaps = 0; // in notches: a key press moves the lever one
+  // Switches flipped by a key (arm, turtle…): unset until their key is first pressed.
+  let switches: Partial<Record<KeySwitch, number>> = {};
   const handle = (e: KeyboardEvent) => {
     if (e.type === 'keyup') { keys.delete(e.code); return; }
     if (typing(e)) return;
@@ -26,12 +28,20 @@ export function createKeyboard(bindings: () => KeyBindings, rates: () => KeyRate
       const k = bindings();
       if (e.code === k.flapsDown) flaps = Math.min(FLAP_NOTCHES, flaps + 1);
       if (e.code === k.flapsUp) flaps = Math.max(0, flaps - 1);
+      for (const name of KEY_SWITCHES) if (e.code === k[name]) switches = { ...switches, [name]: 1 - (switches[name] ?? 0) };
       onPress(e.code);
     }
     keys.add(e.code);
   };
   const clear = () => keys.clear();
   const axis = (plus: string, minus: string) => Number(keys.has(plus)) - Number(keys.has(minus));
+  /** The switches and levers the keys hold, if any. */
+  function aux(k: KeyBindings): { aux?: Partial<Record<AuxName, number>> } {
+    const out: Partial<Record<AuxName, number>> = { ...switches };
+    if (flaps) out.flaps = flaps / FLAP_NOTCHES;
+    if (keys.has(k.brake)) out.brake = 1;
+    return Object.keys(out).length ? { aux: out } : {};
+  }
 
   window.addEventListener('keydown', handle);
   window.addEventListener('keyup', handle);
@@ -47,12 +57,10 @@ export function createKeyboard(bindings: () => KeyBindings, rates: () => KeyRate
         pitch: ramp.read('pitch', axis(k.noseUp, k.noseDown), dt, r.pitch),
         yaw: ramp.read('yaw', axis(k.yawRight, k.yawLeft), dt, r.yaw),
         throttle,
-        ...((flaps || keys.has(k.brake)) && {
-          aux: { ...(flaps && { flaps: flaps / FLAP_NOTCHES }), ...(keys.has(k.brake) && { brake: 1 }) },
-        }),
+        ...aux(k),
       };
     },
-    reset() { throttle = 0; flaps = 0; },
+    reset() { throttle = 0; flaps = 0; switches = {}; },
     dispose() {
       window.removeEventListener('keydown', handle);
       window.removeEventListener('keyup', handle);

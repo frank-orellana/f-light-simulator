@@ -1,34 +1,68 @@
 // Keyboard bindings. Keys are KeyboardEvent.code values ("KeyW", "ArrowUp"): the physical
 // key, whatever the layout prints on it. Plain strings, so no DOM here.
 
-import { DIGITAL_START } from './input.ts';
+import type { AuxGroup } from './auxGroups.ts';
+import { DIGITAL_START, type AuxName } from './input.ts';
 
 export const KEY_ACTIONS = [
   'throttleUp', 'throttleDown', 'yawLeft', 'yawRight',
   'noseDown', 'noseUp', 'rollLeft', 'rollRight',
   'flapsDown', 'flapsUp', 'reset', 'view', 'fastForward', 'flightMode', 'brake',
+  'arm', 'turtle', 'gear', 'throttleHold',
 ] as const;
 export type KeyAction = typeof KEY_ACTIONS[number];
+/** An empty string: no key (a saved key already had the default of an action added later). */
 export type KeyBindings = Record<KeyAction, string>;
 
 /**
+ * Keys that flip a switch (AUX_CONTROLS) on each press. Until its key is first pressed, the
+ * keyboard leaves the switch unset, so the aircraft does what it does with no switch (a drone
+ * arms on its own; easy and trainer flip a drone back over).
+ */
+export const KEY_SWITCHES = ['arm', 'turtle', 'gear', 'throttleHold'] as const satisfies readonly (KeyAction & AuxName)[];
+export type KeySwitch = typeof KEY_SWITCHES[number];
+
+/**
+ * The keys in the groups of the controller setup (auxGroups.ts), after the sticks; the menu
+ * (Escape, fixed) goes with Simulator.
+ */
+export const KEY_GROUPS = {
+  sticks: ['throttleUp', 'throttleDown', 'yawLeft', 'yawRight', 'noseDown', 'noseUp', 'rollLeft', 'rollRight'],
+  all: ['flightMode'],
+  drones: ['arm', 'turtle'],
+  airplanes: ['flapsDown', 'flapsUp', 'gear', 'brake'],
+  helicopter: ['throttleHold'],
+  simulator: ['reset', 'view', 'fastForward'],
+} as const satisfies Record<'sticks' | AuxGroup, readonly KeyAction[]>;
+export type KeyGroup = keyof typeof KEY_GROUPS;
+export const KEY_GROUP_NAMES = Object.keys(KEY_GROUPS) as KeyGroup[];
+
+/**
  * Arrows = elevator and aileron, W/S = throttle, A/D = rudder (Mode 2 sides), F/G = flaps,
- * T = fast forward (time), M = next flight mode (assist level), B = wheel brakes (held).
+ * T = fast forward (time), M = next flight mode (assist level), B = wheel brakes (held),
+ * E = arm the motors, Q = turtle mode, L = landing gear, H = throttle hold.
  */
 export const defaultKeys = (): KeyBindings => ({
   throttleUp: 'KeyW', throttleDown: 'KeyS', yawLeft: 'KeyA', yawRight: 'KeyD',
   noseDown: 'ArrowUp', noseUp: 'ArrowDown', rollLeft: 'ArrowLeft', rollRight: 'ArrowRight',
   flapsDown: 'KeyF', flapsUp: 'KeyG', reset: 'KeyR', view: 'KeyV', fastForward: 'KeyT',
-  flightMode: 'KeyM', brake: 'KeyB',
+  flightMode: 'KeyM', brake: 'KeyB', arm: 'KeyE', turtle: 'KeyQ', gear: 'KeyL', throttleHold: 'KeyH',
 });
 
-/** Keeps each stored key that is a non-empty string; anything else gets its default. */
+/**
+ * Keeps each stored key that is a non-empty string; anything else gets its default, or no
+ * key ('') when a stored key already holds that default (a key added after it was saved).
+ */
 export function normalizeKeys(saved: unknown): KeyBindings {
   const s = (saved && typeof saved === 'object' ? saved : {}) as Record<string, unknown>;
   const d = defaultKeys();
+  const kept = new Set<string>();
   for (const action of KEY_ACTIONS) {
     const code = s[action];
-    if (typeof code === 'string' && code) d[action] = code;
+    if (typeof code === 'string' && code) { d[action] = code; kept.add(action); }
+  }
+  for (const action of KEY_ACTIONS) {
+    if (!kept.has(action) && KEY_ACTIONS.some((a) => a !== action && kept.has(a) && d[a] === d[action])) d[action] = '';
   }
   return d;
 }

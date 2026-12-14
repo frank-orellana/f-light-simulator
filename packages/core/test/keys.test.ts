@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { combineInputs, DigitalSticks, DIGITAL_START, NEUTRAL } from '../src/input.ts';
-import { bindKey, defaultKeyRates, defaultKeys, normalizeKeyRates, normalizeKeys } from '../src/keys.ts';
+import { AUX_GROUPS } from '../src/auxGroups.ts';
+import { bindKey, defaultKeyRates, defaultKeys, KEY_ACTIONS, KEY_GROUPS, KEY_SWITCHES, normalizeKeyRates, normalizeKeys } from '../src/keys.ts';
 import { migrateProfile } from '../src/profile.ts';
 
 test('profiles saved before key bindings get the defaults', () => {
@@ -61,4 +62,26 @@ test('a key press starts at the player rate and climbs to full; above full it st
   assert.equal(ramp.read('pitch', -1, 0, 0.6), -0.6);
   assert.equal(ramp.read('pitch', -1, 1, 0.6), -0.6); // pitch's full (0.4) is below: it stays
   assert.equal(new DigitalSticks().read('roll', 1, 0), DIGITAL_START.roll); // no rate: the default
+});
+
+test('keys added later: their default, or none when a saved key already holds it', () => {
+  assert.equal(normalizeKeys({ view: 'KeyC' }).arm, 'KeyE');
+  const keys = normalizeKeys({ reset: 'KeyE' });
+  assert.equal(keys.reset, 'KeyE');
+  assert.equal(keys.arm, '');
+});
+
+test('the Controls menu groups every key once, in the controller setup groups', () => {
+  const grouped = Object.values(KEY_GROUPS).flat();
+  assert.deepEqual([...grouped].sort(), [...KEY_ACTIONS].sort());
+  for (const name of KEY_SWITCHES) {
+    const group = (Object.keys(AUX_GROUPS) as (keyof typeof AUX_GROUPS)[]).find((g) => (AUX_GROUPS[g] as readonly string[]).includes(name))!;
+    assert.ok((KEY_GROUPS[group] as readonly string[]).includes(name), `${name} in ${group}`);
+  }
+});
+
+test('arm: any input that arms the motors arms them (the keyboard over a switch that reads off)', () => {
+  const radio = { ...NEUTRAL, aux: { arm: 0, turtle: 0 } };
+  const keys = { ...NEUTRAL, aux: { arm: 1, turtle: 1 } };
+  assert.deepEqual(combineInputs([keys, radio]).aux, { arm: 1, turtle: 0 });
 });
