@@ -107,27 +107,27 @@ confirms names and actions, uploads images and is the only one who marks a fact 
 - [P] Meta Quest 3 Touch Plus, left and right: inputs, WebXR xr-standard layouts.
 - [P] Known issues: seeded from this file's "Bugs and checks" and browser bug reports, with
       links, status "looked up".
-- [ ] Load the seed into the local database from the dev screen; seeding never overwrites
+- [P] Load the seed into the local database from the dev screen; seeding never overwrites
       owner facts.
 
 ### Part 4: controller manager (dev screen in apps/web)
-- [ ] Dev-only screen behind a dev flag, lazy-loaded, works on desktop, Android and the flat
+- [P] Dev-only screen behind a dev flag, lazy-loaded, works on desktop, Android and the flat
       Quest browser.
-- [ ] Controller list: every model with status, connections and layouts.
-- [ ] Controller page: inputs (name, kind, default actions, status, source), connections,
+- [P] Controller list: every model with status, connections and layouts.
+- [P] Controller page: inputs (name, kind, default actions, status, source), connections,
       layouts with their match and channels, known issues; edit any of them.
-- [ ] Drawing: the generated SVG, lighting up the input that moves.
-- [ ] Default image: owner uploads one (resized in the browser), shown for reference.
-- [ ] New controller from a connected one: press a button, it is recognised, give it a name,
+- [P] Drawing: the generated SVG, lighting up the input that moves.
+- [P] Default image: owner uploads one (resized in the browser), shown for reference.
+- [P] New controller from a connected one: press a button, it is recognised, give it a name,
       type and connection.
-- [ ] New controller from telemetry: keys seen with no entry, with install counts and layouts.
-- [ ] Look up inputs: pick from the looked-up list or build the list by hand.
-- [ ] Capture flow: move each input, see which raw channel moved and what kind it looks like,
+- [P] New controller from telemetry: keys seen with no entry, with install counts and layouts.
+- [P] Look up inputs: pick from the looked-up list or build the list by hand.
+- [P] Capture flow: move each input, see which raw channel moved and what kind it looks like,
       pick its name and default action; saved as tested with browser, OS, platform and date.
-- [ ] Ship a layout (owner only): becomes a default for new players.
-- [ ] Known issues: list, add, edit, mark fixed.
-- [ ] Controller alone: the screen works with a gamepad (controller-first menus).
-- [ ] Every string of the screen in every locale file.
+- [P] Ship a layout (owner only): becomes a default for new players.
+- [P] Known issues: list, add, edit, mark fixed.
+- [P] Controller alone: the screen works with a gamepad (controller-first menus).
+- [P] Every string of the screen in every locale file.
 
 ### Part 5: defaults at runtime
 - [ ] Build step: export shipped layouts from the server into packages/core as data

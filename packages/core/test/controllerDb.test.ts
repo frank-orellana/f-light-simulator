@@ -257,3 +257,30 @@ test('new ids are the name and a random part', async () => {
   assert.match(newId('My Radio!'), /^my-radio-[a-z0-9]{6}$/);
   assert.notEqual(newId('x'), newId('x'));
 });
+
+test('capture: which channel moved and what it looks like', async () => {
+  const { ChannelWatch } = await import('../src/controllers/capture.ts');
+  const w = new ChannelWatch(4);
+  const frame = (a: number[], b: number[] = [0, 0]) => w.update([...a, ...b]);
+  frame([0, -1, -1, 9 / 7]);
+  assert.deepEqual(w.moved(), []);
+  // A stick both ways and back: a self-centring stick.
+  for (const v of [0.3, 0.9, 0, -0.95, 0]) frame([v, -1, -1, 9 / 7]);
+  assert.deepEqual(w.moved(), [0]);
+  assert.deepEqual(w.guess(0, 0), { kind: 'stick', selfCentring: true, rest: 0 });
+  // A throttle from its low end, left high: a trigger that does not centre.
+  for (const v of [-0.5, 0.2, 1]) frame([0, v, -1, 9 / 7]);
+  assert.deepEqual(w.guess(1, 1), { kind: 'trigger', selfCentring: false, rest: -1 });
+  // A 3-position switch: jumps between -1, 0 and 1.
+  for (const v of [-1, 0, 0, 1, 1]) frame([0, -1, v, 9 / 7]);
+  assert.deepEqual(w.guess(2, 1), { kind: 'switch', positions: 3, rest: -1 });
+  assert.deepEqual(w.guess(3, 9 / 7), { kind: 'hat', rest: 9 / 7 });
+  frame([0, -1, -1, 9 / 7], [1, 0]);
+  assert.equal(w.guess(4, 1)!.kind, 'button');
+  assert.ok(w.moved().includes(4));
+  assert.equal(w.atRest([0, -1, -1, 9 / 7, 1, 0]), false);
+  assert.equal(w.atRest([0, -1, -1, 9 / 7, 0, 0]), true);
+  w.reset();
+  w.update([0.5, 0, 0, 0, 0, 0]);
+  assert.deepEqual(w.moved(), [], 'after a reset, where things are is the new rest');
+});

@@ -1,0 +1,52 @@
+/* The controller manager: a plain dev page, readable on a phone and in the Quest browser. */
+.cdb { max-width: 1100px; margin: 0 auto; padding: 16px; font: 15px/1.4 system-ui, sans-serif; color: #e8ecf1; background: #12161c; min-height: 100vh; box-sizing: border-box; }
+.cdb header { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; }
+.cdb h1 { font-size: 22px; margin: 0; }
+.cdb h2 { font-size: 18px; margin: 20px 0 8px; }
+.cdb h3 { font-size: 15px; margin: 14px 0 6px; }
+.cdb section { margin-bottom: 16px; }
+.cdb .muted { color: #9aa6b2; }
+.cdb .small { font-size: 13px; }
+.cdb .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cdb .form { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; }
+.cdb .form label { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: #9aa6b2; }
+.cdb .form label.wide { flex-basis: 100%; }
+.cdb .form label.check { flex-direction: row; align-items: center; gap: 6px; }
+.cdb .card { border: 1px solid #2a323d; border-radius: 8px; padding: 10px 12px; margin: 8px 0; background: #181e26; }
+.cdb .layout { border-top: 1px dashed #2a323d; margin-top: 8px; padding-top: 8px; }
+.cdb table { border-collapse: collapse; width: 100%; }
+.cdb th, .cdb td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #232a33; vertical-align: top; }
+.cdb tr.lit td { background: #20384f; }
+.cdb tr.sel td { outline: 1px solid #5aa9ff; }
+.cdb button, .cdb select, .cdb input, .cdb textarea { font: inherit; color: inherit; background: #222a35; border: 1px solid #3a4452; border-radius: 6px; padding: 6px 10px; min-height: 36px; }
+.cdb textarea { width: 100%; box-sizing: border-box; }
+.cdb .mono { font-family: ui-monospace, monospace; font-size: 13px; }
+.cdb button { cursor: pointer; }
+.cdb button:disabled { opacity: 0.5; cursor: default; }
+.cdb button.danger { border-color: #7a3540; }
+.cdb :focus-visible { outline: 3px solid #5aa9ff; outline-offset: 1px; }
+.cdb .problem { color: #ff9a9a; }
+.cdb .notice { color: #9fe0b0; }
+.cdb .status, .cdb .badge, .cdb .chip { display: inline-block; font-size: 12px; padding: 1px 7px; border-radius: 10px; margin-left: 4px; background: #2a323d; }
+.cdb .guessed { background: #4a3b16; }
+.cdb .looked_up { background: #1f3b5a; }
+.cdb .tested { background: #1d4a2c; }
+.cdb .shipped { background: #3d2a5a; }
+.cdb .badge { background: #5a2a2a; }
+.cdb .chip button { min-height: 0; padding: 0 4px; border: 0; background: none; }
+.cdb .fixed { text-decoration: line-through; opacity: 0.7; }
+.cdb .channels { list-style: none; padding: 0; margin: 6px 0; }
+.cdb .channels li { padding: 2px 0; }
+.cdb .channels button { min-height: 0; padding: 0 6px; }
+.cdb .top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 700px) { .cdb .top { grid-template-columns: 1fr; } }
+.cdb .drawing svg { width: 100%; height: auto; background: #0d1116; border-radius: 8px; }
+.cdb .drawing .in { cursor: pointer; }
+.cdb .photo { max-width: 100%; max-height: 240px; border-radius: 8px; display: block; margin-bottom: 8px; }
+.cdb label.file input { display: none; }
+.cdb label.file { cursor: pointer; border: 1px solid #3a4452; border-radius: 6px; padding: 6px 10px; }
+.cdb .raw { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0; }
+.cdb .ch { font-size: 12px; padding: 3px 6px; border-radius: 4px; background: #1e252f; font-variant-numeric: tabular-nums; }
+.cdb .ch.known { background: #1d3328; }
+.cdb .ch.moved { background: #2d5f99; }
+.cdb .ch.skipped { opacity: 0.4; }

@@ -76,6 +76,29 @@ on a Tinyhawk 3), and the Quest 3 Touch Plus remotes, plus the known browser iss
 fact links where it was looked up (on 2026-12-14). What could not be confirmed is marked
 `guessed` and says so in its notes.
 
+## The manager (dev screen)
+
+Open the game with `?dev=controllers` while `pnpm dev` runs (or with `?debug=1` too on a
+build). It is a page of its own, loaded only then, under `apps/web/src/dev/controllers/`.
+
+- **List:** the connected controllers with their best match, the known models, and buttons for
+  the looked-up data, the controllers players connected (telemetry) and the known issues.
+- **New controller:** from a connected one (name, type and how it is connected, then straight
+  to the capture), from telemetry (one guessed input per channel players set up), or by hand.
+- **Controller page:** details, your photo (made smaller in the browser, at most 512 KB), the
+  drawing lit by a connected controller (click an input to find it in the table), inputs with
+  their default actions, connections, layouts with their match and channels, Ship, and the
+  issues that name it. Inputs can be copied from another model as a start.
+- **Capture:** move one input through all its positions and let go. The page shows every raw
+  channel, finds the one that moved and guesses its kind (`packages/core/src/controllers/
+  capture.ts`). You pick the input (one already there, or a new one with the maker's name), its
+  default action and whether it is inverted. Saving marks the input, the action, the channel
+  and the layout tested, with your name, this browser, OS, platform and the date. The
+  controller being captured does not move the page's focus meanwhile; use another controller,
+  the mouse or touch for the buttons.
+- **Controller alone:** on a standard-mapping controller the d-pad or left stick moves the
+  focus, left and right also change a focused list, A presses and B goes back.
+
 ## Shipping
 
 When every channel and action of a layout is right, the owner ships it on the dev screen.

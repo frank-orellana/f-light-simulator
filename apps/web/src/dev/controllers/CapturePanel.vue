@@ -1,0 +1,207 @@
+<script setup lang="ts">
+// The capture flow (docs/CONTROLLER_DB.md, "Capture"): move one input on the controller, see
+// which raw channel moved and what it looks like, name it with the maker's name and pick its
+// default action. Saving marks that input, its action and its channel as tested by the owner
+// in this browser. The controller being captured does not move the page's focus meanwhile.
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { INPUT_KINDS, slug, type ChannelFact, type ControllerDb, type KnownInput, type KnownLayout } from '@f-light/core/controllers/db';
+import { ChannelWatch, type KindGuess } from '@f-light/core/controllers/capture';
+import type { AnyRecord, RecordKind } from '@f-light/core/controllers/edit';
+import { inputsOf } from '@f-light/core/controllers/match';
+import type { SystemInfo } from '@f-light/core/controllers/system';
+import { AUX_NAMES, CONTROL_NAMES, type InputName } from '@f-light/core/input';
+import { t } from '../../i18n';
+import type { LivePad } from './livePads';
+import { ownerSource, testedHere } from './records';
+
+const props = defineProps<{ db: ControllerDb; layout: KnownLayout; pad: LivePad; values: Map<number, number[]>; sys: SystemInfo; busy: boolean }>();
+const emit = defineEmits<{ pause: [on: boolean]; saveMany: [list: [RecordKind, AnyRecord][]] }>();
+const tr = t.controllerDb;
+const ACTIONS: InputName[] = [...CONTROL_NAMES, ...AUX_NAMES];
+const actionName = (n: InputName) => ((CONTROL_NAMES as string[]).includes(n) ? t.controls[n as 'roll'] : t.auxControls[n as 'arm']);
+/** How long a moved input must stay still before it counts as done moving. */
+const SETTLE_MS = 1200;
+/** After saving, listen again once everything is back at rest, or after this long. */
+const REST_MS = 3000;
+let restSince = 0;
+
+const connection = computed(() => props.db.connections.find((c) => c.id === props.layout.connectionId));
+const model = computed(() => props.db.models.find((m) => m.id === connection.value?.modelId));
+const inputs = computed(() => (model.value ? inputsOf(props.db, model.value.id) : []));
+const channelName = (c: number) => (c >= props.pad.axes ? t.inputNames.button(c - props.pad.axes + 1) : t.inputNames.axis(c + 1));
+const mapped = (c: number) => props.layout.channels.filter((x) => x.channel === c);
+const inputLabel = (id: string) => inputs.value.find((i) => i.id === id)?.label ?? id;
+
+// Who tested, as the owner names himself; kept in this browser.
+const by = ref(localStorage.getItem('controllerDb.testedBy') ?? '');
+watch(by, (v) => localStorage.setItem('controllerDb.testedBy', v.trim()));
+
+type Phase = 'listen' | 'found' | 'rest';
+const phase = ref<Phase>('listen');
+const watcher = new ChannelWatch(props.pad.axes);
+const skipped = reactive(new Set<number>());
+const found = ref<{ channel: number; guess: KindGuess } | null>(null);
+let firstMove = 0;
+let lastChange = 0;
+let lastMoved = '';
+const captured = ref<string[]>([]);
+
+const live = computed(() => props.values.get(props.pad.index) ?? []);
+function listen() {
+  watcher.reset();
+  found.value = null;
+  firstMove = lastChange = 0;
+  lastMoved = '';
+  phase.value = 'listen';
+}
+watch(live, (v) => {
+  if (!v.length) return;
+  if (phase.value === 'rest') {
+    // Back where it started, or left in a new place (a switch) for a while: listen again.
+    if (watcher.atRest(v) || performance.now() - restSince > REST_MS) listen();
+    return;
+  }
+  if (phase.value !== 'listen') return;
+  watcher.update(v);
+  const moved = watcher.moved().filter((c) => !skipped.has(c));
+  const now = performance.now();
+  const key = moved.join(',') + moved.map((c) => watcher.guess(c, v[c])?.kind).join();
+  if (!moved.length) return;
+  if (!firstMove) firstMove = now;
+  if (key !== lastMoved) { lastMoved = key; lastChange = now; }
+  // Done moving: nothing new for a while. A button counts at once.
+  const channel = moved[0];
+  if (channel >= props.pad.axes || now - lastChange > SETTLE_MS) {
+    const guess = watcher.guess(channel, v[channel]);
+    if (guess) { found.value = { channel, guess }; phase.value = 'found'; prefill(); }
+  }
+});
+
+onMounted(() => emit('pause', true));
+onBeforeUnmount(() => emit('pause', false));
+
+// The form for what moved.
+const form = reactive({
+  input: '' as string, label: '', kind: 'button' as KnownInput['kind'], positions: 2, stick: '' as '' | 'left' | 'right', axis: '' as '' | 'x' | 'y',
+  hat: '' as '' | 'x' | 'y', action: '' as InputName | '', invert: false,
+});
+function prefill() {
+  const f = found.value!;
+  const already = mapped(f.channel)[0];
+  const known = already ? inputs.value.find((i) => i.id === already.input) : undefined;
+  Object.assign(form, {
+    input: known?.id ?? '', label: known?.label ?? '', kind: known?.kind ?? f.guess.kind, positions: known?.positions ?? f.guess.positions ?? 2,
+    stick: known?.stick ?? '', axis: known?.axis ?? '', hat: already?.hat ?? '', action: known?.actions[0]?.name ?? '', invert: already?.sign === -1,
+  });
+}
+watch(() => form.input, (id) => {
+  const i = inputs.value.find((x) => x.id === id);
+  if (!i) return;
+  Object.assign(form, { label: i.label, kind: i.kind, positions: i.positions ?? form.positions, stick: i.stick ?? '', axis: i.axis ?? '',
+    action: i.actions[0]?.name ?? form.action });
+});
+
+function save() {
+  const f = found.value;
+  const m = model.value;
+  if (!f || !m) return;
+  const tested = { ...testedHere(props.sys), ...(by.value.trim() && { by: by.value.trim().slice(0, 200) }) };
+  const source = ownerSource(`captured: ${channelName(f.channel)}`);
+  const existing = inputs.value.find((i) => i.id === form.input);
+  const label = (form.label.trim() || existing?.label || channelName(f.channel)).slice(0, 200);
+  let id = existing?.id ?? `${m.id}/${slug(label)}`;
+  while (!existing && inputs.value.some((i) => i.id === id)) id += '-2';
+  const action = form.action
+    ? [{ name: form.action, status: 'tested' as const, tested, sources: [source] }] : [];
+  const input: KnownInput = {
+    ...(existing ?? { id, modelId: m.id, order: inputs.value.length + 1, actions: [], editedBy: 'owner' as const, updatedAt: 0, sources: [] }),
+    label, kind: form.kind, status: 'tested', tested, sources: [...(existing?.sources ?? []), source].slice(-20),
+    positions: form.kind === 'switch' ? form.positions : undefined,
+    stick: form.kind === 'stick' && form.stick ? form.stick : undefined,
+    axis: form.kind === 'stick' && form.axis ? form.axis : undefined,
+    selfCentring: f.guess.selfCentring ?? existing?.selfCentring,
+    actions: [...action, ...(existing?.actions ?? []).filter((a) => a.name !== form.action)],
+  };
+  const hat = form.kind === 'hat' && form.hat ? form.hat : undefined;
+  const channel: ChannelFact = {
+    input: id, channel: f.channel, ...(hat && { hat }), ...(form.invert && { sign: -1 as const }), rest: Math.round(f.guess.rest * 1000) / 1000,
+    status: 'tested', tested, sources: [source],
+  };
+  const channels = props.layout.channels.filter((c) => c.channel !== f.channel && !(c.input === id && c.hat === hat));
+  const layout: KnownLayout = {
+    ...props.layout, channels: [...channels, channel],
+    ...(props.layout.status !== 'shipped' && { status: 'tested', tested }),
+  };
+  emit('saveMany', [['input', input], ['layout', layout]]);
+  captured.value = [`${channelName(f.channel)} → ${label}${form.action ? ` (${actionName(form.action)})` : ''}`, ...captured.value];
+  found.value = null;
+  phase.value = 'rest';
+  restSince = performance.now();
+}
+function skip() {
+  if (found.value) skipped.add(found.value.channel);
+  found.value = null;
+  phase.value = 'rest';
+  restSince = performance.now();
+}
+const kindHint = computed(() => found.value && tr.looksLike(tr.kinds[found.value.guess.kind], found.value.guess.positions ?? 0));
+</script>
+
+<template>
+  <section class="capture">
+    <h2>{{ tr.captureTitle(model?.name ?? '?', connection ? tr.connectionKinds[connection.kind] : '?') }}</h2>
+    <p class="muted">{{ tr.captureHelp }}</p>
+    <label class="small">{{ tr.testedBy }} <input v-model="by" maxlength="200" :placeholder="tr.testedByExample"></label>
+
+    <div class="raw" aria-hidden="true">
+      <span v-for="(v, c) in live" :key="c" :class="['ch', { moved: found?.channel === c, skipped: skipped.has(c), known: mapped(c).length }]"
+        :title="mapped(c).map((x) => inputLabel(x.input)).join(', ')">
+        {{ channelName(c) }} <b>{{ v.toFixed(2) }}</b>
+      </span>
+    </div>
+
+    <p v-if="phase === 'listen'" class="notice" role="status">{{ tr.moveOne }}</p>
+    <p v-else-if="phase === 'rest'" class="notice row" role="status">{{ tr.letGo }} <button type="button" @click="listen">{{ tr.next }}</button></p>
+
+    <div v-if="phase === 'found' && found" class="card form">
+      <p><strong>{{ channelName(found.channel) }}</strong> · {{ kindHint }}
+        <span v-if="mapped(found.channel).length" class="muted"> · {{ tr.wasMapped(mapped(found.channel).map((x) => inputLabel(x.input)).join(', ')) }}</span></p>
+      <label>{{ tr.whichInput }}
+        <select v-model="form.input">
+          <option value="">{{ tr.newInputOption }}</option>
+          <option v-for="i in inputs" :key="i.id" :value="i.id">{{ i.label }}</option>
+        </select>
+      </label>
+      <label v-if="!form.input">{{ tr.input }} <input v-model="form.label" maxlength="200" :placeholder="tr.newInputExample"></label>
+      <label>{{ tr.kind }} <select v-model="form.kind"><option v-for="k in INPUT_KINDS" :key="k" :value="k">{{ tr.kinds[k] }}</option></select></label>
+      <label v-if="form.kind === 'switch'">{{ tr.positions }} <input v-model.number="form.positions" type="number" min="2" max="6"></label>
+      <template v-if="form.kind === 'stick'">
+        <label>{{ tr.stickSide }} <select v-model="form.stick"><option value="" /><option value="left">{{ tr.left }}</option><option value="right">{{ tr.right }}</option></select></label>
+        <label>{{ tr.stickAxis }} <select v-model="form.axis"><option value="" /><option value="x">x</option><option value="y">y</option></select></label>
+      </template>
+      <label v-if="form.kind === 'hat'">{{ tr.hatWay }} <select v-model="form.hat"><option value="" /><option value="x">x</option><option value="y">y</option></select></label>
+      <label>{{ tr.defaultAction }}
+        <select v-model="form.action"><option value="">{{ tr.noAction }}</option><option v-for="n in ACTIONS" :key="n" :value="n">{{ actionName(n) }}</option></select>
+      </label>
+      <label class="check"><input v-model="form.invert" type="checkbox"> {{ tr.invert }}</label>
+      <div class="row">
+        <button type="button" :disabled="busy || (!form.input && !form.label.trim())" @click="save">{{ tr.saveTested }}</button>
+        <button type="button" @click="skip">{{ tr.skipChannel }}</button>
+        <button type="button" @click="listen">{{ tr.again }}</button>
+      </div>
+    </div>
+
+    <section v-if="captured.length">
+      <h3>{{ tr.capturedNow(captured.length) }}</h3>
+      <ul><li v-for="(c, i) in captured" :key="i">{{ c }}</li></ul>
+    </section>
+    <section>
+      <h3>{{ tr.layoutChannels(layout.channels.length) }}</h3>
+      <ul class="channels">
+        <li v-for="c in [...layout.channels].sort((a, b) => a.channel - b.channel)" :key="`${c.channel}-${c.input}-${c.hat}`">
+          <code>{{ channelName(c.channel) }}</code> → {{ inputLabel(c.input) }} <span :class="['status', c.status]">{{ tr.status[c.status] }}</span>
+        </li>
+      </ul>
+    </section>
+  </section>
+</template>
