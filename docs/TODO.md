@@ -50,18 +50,10 @@ Controller and crash notes from testing a RadioMaster Pocket on Windows 11, Edge
       for buttons and axes), from a list of known layouts (CONTROLLERS.md, Gaps 7).
 
 Second round of testing, later the same day (a RadioMaster Pocket and a T.Flight HOTAS).
-- [ ] Drone OSD like Betaflight's default one (with the turtle mode message); see "OSD for
-      drones" under Screen and settings. It should follow the screen's orientation. Decide
-      first: drawn in 3D, so WebXR can reuse it, or in HTML like the other OSD elements, with
-      a separate one for WebXR.
 
 ## From the user's notes (2026-12-14)
 Third round of testing, on main after the 2026-12-13 fixes. The rest of these notes are done
 (DONE.md).
-- [ ] Drones need their own horizon, unlike the airplane's attitude indicator: the Betaflight
-      OSD below. The layout editor already allows for it: each aircraft has its own layout, and
-      elements can belong to some kinds of aircraft only ("OSD per aircraft" under Decide early;
-      "OSD for drones" under Screen and settings).
 - [ ] Poles above the ground (floating) should count a pass above and below them, like a bar
       past its ends. Inclined poles may come later, so one component that turns sideways to be
       a pole, a bar or an inclined pole, with the same rules for each (Race mode, below).
@@ -74,9 +66,10 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
 - **OSD per aircraft** (the user's decision of 2026-12-14). Started: each aircraft keeps its
   own layout and sizes (core `OsdSettings.layouts`, by aircraft id), starts from its category's
   default (`osd/layout.ts` `DEFAULT_LAYOUTS`), and elements can belong to some categories only
-  (`OSD_ITEM_CATEGORIES`). Next: the drone's Betaflight-style OSD as a drone-only element with
-  its own default layout; whether shown elements and flight data fields are per aircraft too
-  (now for every aircraft).
+  (`OSD_ITEM_CATEGORIES`): the drone OSD for drones, the attitude indicator for the others.
+  The drone OSD is drawn on a canvas (`osd/droneOsd.ts`, the user's choice of 2026-12-14), so
+  WebXR can show the same drawing as a texture in front of the camera. Next: whether shown
+  elements and flight data fields are per aircraft too (now for every aircraft).
 - **Accounts with linked logins.** One account, many logins (Google, Steam, Google Play…),
   so linking is built in, not bolted on.
 - **Maps as data.** Terrain, spawn points, gates and mission triggers in a format that
@@ -295,8 +288,10 @@ The plan is TREES.md; steps in its order.
 - [ ] Fine-tune camera views per aircraft; check portrait and landscape.
 - [ ] Graphics presets: add shadows, view distance, vegetation rings (TREES.md) and texture
       quality as they arrive.
-- [ ] OSD for drones: Betaflight-like, with horizon and crosshair (the user's notes of
-      2026-12-13: like Betaflight's default OSD, following the screen's orientation).
+- [ ] Drone OSD: check it in flight, on a phone in both orientations and with the sizes in the
+      layout editor; compare with a real Betaflight OSD (sidebar marks, warning row, timer).
+      Later: RSSI and the craft name, as Betaflight's default shows them, once there is a link
+      quality to show; the same canvas in WebXR.
 - [ ] Sound: a first version is in (core `sound.ts` levels, `web/src/audio/sound.ts` synthesises
       them; volume in Settings > General): motor tone from its propeller or rotor, wind from
       airspeed, a crash thud, the stall beep. Next: listen and tune on real devices; a piston

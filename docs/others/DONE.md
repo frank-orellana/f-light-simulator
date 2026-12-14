@@ -111,6 +111,12 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] OSD for airplanes (2026-12-14): an "Airplane controls" element with the throttle lever,
       the rudder pedals, and the yoke (aircraft flown from a cabin) or the stick. Off by default;
       airplanes only.
+- [x] Drone OSD like Betaflight's default (2026-12-14, the user's notes of 2026-12-13 and
+      2026-12-14): drones get their own horizon in place of the attitude indicator. Artificial
+      horizon (to ±20° pitch, ±40° roll), sidebars, crosshair, battery volts, flight mode (ANGL,
+      HOR, ACRO), fly timer, and blinking CRASH FLIP (turtle mode) and LOW BATTERY warnings, in
+      white with a black outline. Drawn on a canvas (`osd/droneOsd.ts`) so WebXR can reuse it;
+      wider in landscape and narrower in portrait; placed and sized in the layout editor.
 - [x] Battery and motor in the flight data (2026-12-14): battery volts and charge (orange under
       20 %), current and rpm, for aircraft whose model has them. Battery on by default.
 - [x] Layout editor (2026-12-14): Exit leaves without saving and asks first when something
