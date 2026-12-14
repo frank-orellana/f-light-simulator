@@ -284,3 +284,22 @@ test('capture: which channel moved and what it looks like', async () => {
   w.update([0.5, 0, 0, 0, 0, 0]);
   assert.deepEqual(w.moved(), [], 'after a reset, where things are is the new rest');
 });
+
+test('a known setup at runtime: only shipped layouts, flying at once unless a guess', async () => {
+  const { knownSetup, openIssues } = await import('../src/controllers/defaults.ts');
+  const edge = systemFromUserAgent(EDGE_WIN);
+  assert.equal(knownSetup(SEED_DB, switchPro, edge, 2), null, 'nothing shipped yet');
+  const db = clone(SEED_DB);
+  for (const l of db.layouts) if (l.id === 'nintendo-switch-pro/bluetooth/chromium') l.status = 'shipped';
+  const k = knownSetup(db, switchPro, edge, 2)!;
+  assert.equal(k.match.model.id, 'nintendo-switch-pro');
+  assert.equal(k.profile.type, 'gamepad');
+  assert.equal(k.profile.mode, 2);
+  assert.equal(k.profile.mapping?.throttle?.channel, 1);
+  assert.ok((k.profile.mapping?.roll?.dead ?? 0) > 0, 'a gamepad gets its dead zone');
+  assert.equal(k.flies, k.match.quality !== 'guess');
+  assert.ok(k.names.size > 0);
+  const guess = knownSetup(db, { ...switchPro, axes: 6 }, edge, 2);
+  assert.ok(!guess || !guess.flies, 'other counts: only a start for the calibration');
+  assert.ok(openIssues(db, null, systemFromUserAgent(FIREFOX_WIN)).every((i) => i.state === 'open'));
+});

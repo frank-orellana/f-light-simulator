@@ -61,6 +61,10 @@ function save() {
   editing.value = null;
 }
 const toggle = (i: KnownIssue) => emit('save', 'issue', { ...i, state: i.state === 'open' ? 'fixed' : 'open' });
+/** Shipped issues go into the game with the shipped layouts (docs/CONTROLLER_DB.md, "Shipping"). */
+const ship = (i: KnownIssue, on: boolean) => emit('save', 'issue', {
+  ...i, status: on ? 'shipped' : i.tested ? 'tested' : i.sources.some((s) => s.url) ? 'looked_up' : 'guessed',
+});
 </script>
 
 <template>
@@ -113,6 +117,7 @@ const toggle = (i: KnownIssue) => emit('save', 'issue', { ...i, state: i.state =
       <div class="row">
         <button type="button" @click="edit(i)">{{ tr.edit }}</button>
         <button type="button" @click="toggle(i)">{{ i.state === 'open' ? tr.markFixed : tr.markOpen }}</button>
+        <button type="button" @click="ship(i, i.status !== 'shipped')">{{ i.status === 'shipped' ? tr.unship : tr.ship }}</button>
         <button type="button" class="danger" @click="emit('remove', 'issue', i.id)">{{ tr.remove }}</button>
       </div>
     </div>

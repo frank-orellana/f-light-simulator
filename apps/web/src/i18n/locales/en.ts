@@ -1331,6 +1331,19 @@ export const en = {
     badUrl: 'The link must start with https://.',
     noIssues: 'No issues here.',
   },
+  // A controller the controller database knows (docs/CONTROLLER_DB.md, "At runtime").
+  knownController: {
+    exact: (name: string) => `${name} is set up with its usual controls. Check them before you fly?`,
+    close: (name: string) => `${name} is set up with controls made for another browser or system. Check them before you fly?`,
+    guess: (name: string) => `This looks like a ${name}, but it reads differently here. Set it up, starting from its usual controls?`,
+    check: 'Check the controls',
+    keep: 'Looks right',
+    makerName: (maker: string, input: string) => `${maker} (${input})`,
+    fromDb: (name: string) => `Set up as a ${name}`,
+    checkText: 'Move each control to check it does what it says, then Save. A full guided calibration is still there if you prefer.',
+    guessText: 'These are its usual controls, guessed for how it reads here. Check each one, or run the guided calibration.',
+    issues: 'Known problems with this controller here',
+  },
 };
 
 export type Messages = typeof en;

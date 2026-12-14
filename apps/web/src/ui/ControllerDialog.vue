@@ -17,6 +17,8 @@ import RawChannels from './RawChannels.vue';
 import AuxControls from './AuxControls.vue';
 import GuidedCalibration from './GuidedCalibration.vue';
 import SetupSticks from './SetupSticks.vue';
+import { openIssues } from '@f-light/core/controllers/defaults';
+import { knownDb, selectedKnown, system } from '../input/knownControllers';
 
 const props = defineProps<{
   deviceId: string; index: number;
@@ -30,6 +32,8 @@ const props = defineProps<{
   category: AircraftCategory;
   /** Every connected controller (by Gamepad.index): with more than one, another can be picked. */
   devices: { index: number; name: string; ready: boolean }[];
+  /** The setup came from the controller database, not saved yet: Save keeps it as it is. */
+  fromDatabase?: boolean;
 }>();
 /** pick: set up that connected controller instead (unsaved changes here are dropped). */
 const emit = defineEmits<{
@@ -96,6 +100,9 @@ const live = computed(() => readControls(raw.value, mapping.value, steps));
 const bound = computed(() => Object.fromEntries(CONTROL_NAMES.map((n) => [n, !!mapping.value[n]])));
 const chips = computed(() => AUX_NAMES.filter((n) => mapping.value[n])
   .map((n) => ({ name: n, label: t.auxControls[n], value: auxValue(n, live.value.aux?.[n]) })));
+/** The controller database's model for this controller, and its open known issues here. */
+const knownModel = computed(() => selectedKnown.value?.match.model ?? null);
+const issues = computed(() => openIssues(knownDb.value, knownModel.value?.id ?? null, system));
 /** Nothing bound: a banner offers the guided calibration. */
 const empty = computed(() => !CONTROL_NAMES.some((n) => mapping.value[n]) && !chips.value.length);
 const unset = computed(() => CONTROL_NAMES.filter((n) => !mapping.value[n] && !none.value.includes(n)).length);
@@ -261,6 +268,15 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
           </div>
           <div class="scroll" role="tabpanel">
             <template v-if="tab === 'controls'">
+              <div v-if="fromDatabase && knownModel && !empty" class="note" role="status">
+                <span><b>{{ t.knownController.fromDb(knownModel.name) }}</b><br>
+                  <span class="muted">{{ selectedKnown?.flies ? t.knownController.checkText : t.knownController.guessText }}</span></span>
+                <button @click="guided = true">{{ t.setupScreen.startGuided }}</button>
+              </div>
+              <div v-if="issues.length" class="note warn-note" role="note">
+                <span><b>{{ t.knownController.issues }}</b>
+                  <span v-for="i in issues" :key="i.id" class="muted issue">{{ i.title }}</span></span>
+              </div>
               <div v-if="empty" class="note" role="status">
                 <span><b>{{ t.setupScreen.noSetup }}</b><br><span class="muted">{{ t.setupScreen.noSetupText }}</span></span>
                 <button class="accent" @click="guided = true">{{ t.setupScreen.startGuided }}</button>
@@ -318,7 +334,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
       <footer class="ft">
         <span class="muted status" role="status">{{ status }}</span>
         <button @click="close">{{ t.cancel }}</button>
-        <button class="primary" :disabled="!dirty" @click="save">{{ t.save }}</button>
+        <button class="primary" :disabled="!dirty && !fromDatabase" @click="save">{{ t.save }}</button>
       </footer>
     </div>
     <GuidedCalibration
@@ -394,6 +410,7 @@ h1 { margin: 0; font-size: 22px; line-height: 1.1; }
 .field { display: grid; gap: 4px; margin-top: 10px; }
 .scroll p { margin: 4px 0 0; }
 .warn { color: #ff8a3d; }
+.warn-note .issue { display: block; margin-top: 2px; }
 .row-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 @container (orientation: portrait) {
   .body { display: flex; flex-direction: column; }

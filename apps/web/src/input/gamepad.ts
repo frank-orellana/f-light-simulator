@@ -2,7 +2,7 @@
 // Every connected controller that has been set up flies, combined like the other sources
 // (sticks add up, throttle takes the highest). One of them is selected: the one the settings,
 // the calibration and the raw channels are about.
-import { computed, ref, shallowRef, type Ref } from 'vue';
+import { computed, ref, shallowRef, watchEffect, type Ref } from 'vue';
 import { controllerKey, describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
 import {
   CONTROL_NAMES, DigitalSticks, InputArbiter, readControls, readRaw,
@@ -12,6 +12,7 @@ import { mappingInMode, type Profile } from '@f-light/core/profile';
 import { track } from '../platform/telemetry';
 import { defaultControllerName } from '../ui/controllerName';
 import { raw } from '../ui/live';
+import { knownFor, selectedKnown } from './knownControllers';
 import type { InputSource } from './sources';
 
 export interface ConnectedPad {
@@ -32,14 +33,29 @@ export function useGamepad(profile: Ref<Profile>) {
   const selected = ref<number>();
   const pad = computed(() => pads.value.find((p) => p.index === selected.value) ?? pads.value[0] ?? null);
 
-  const configOf = (p: ConnectedPad) => profile.value.controllers[p.key];
+  /** What the player saved for its model. */
+  const savedOf = (p: ConnectedPad) => profile.value.controllers[p.key];
+  /** Its known setup from the controller database, while the player has not set it up. */
+  const knownOf = (p: ConnectedPad) => (savedOf(p)?.mapping ? null : knownFor(p, profile.value.stickMode));
+  /** Its config: the saved one; else a known setup that flies at once (until the player saves). */
+  const configOf = (p: ConnectedPad) => {
+    const saved = savedOf(p);
+    const known = knownOf(p);
+    return known?.flies ? { ...known.profile, ...(saved?.name && { name: saved.name }) } : saved;
+  };
   const mappingOf = (p: ConnectedPad) => mappingInMode(configOf(p), profile.value.stickMode);
-  const nameOf = (p: ConnectedPad) => configOf(p)?.name ?? defaultControllerName(p.info, p.index, configOf(p)?.type);
+  const nameOf = (p: ConnectedPad) => configOf(p)?.name ?? knownOf(p)?.match.model.name
+    ?? defaultControllerName(p.info, p.index, configOf(p)?.type);
 
   /** The selected controller's saved config for its model, if any. */
   const config = computed(() => (pad.value ? configOf(pad.value) : undefined));
   /** As flown in the pilot's mode. Set once calibrated; without it the controller gives no input. */
   const mapping = computed(() => (pad.value ? mappingOf(pad.value) : undefined));
+  /** The selected controller's known setup, while it is not set up: one that flies (check it)
+   *  or a guess (calibrate, starting from it). */
+  const known = computed(() => (pad.value ? knownOf(pad.value) : null));
+  // The setup screens show the maker's names and known issues of the selected controller.
+  watchEffect(() => { selectedKnown.value = pad.value ? knownFor(pad.value, profile.value.stickMode) : null; });
   /** The name the player gave it, else one made from what the browser reports. */
   const name = computed(() => (pad.value ? nameOf(pad.value) : ''));
   /** Every connected controller, for picking one in the settings. */
@@ -65,7 +81,7 @@ export function useGamepad(profile: Ref<Profile>) {
         relay: info.relay?.firmware,
       });
       // A new controller with no setup yet becomes the selected one: the game offers to set it up.
-      if (!configOf(added)?.mapping) selected.value = g.index;
+      if (!savedOf(added)?.mapping) selected.value = g.index;
       return added;
     });
   }
@@ -119,5 +135,5 @@ export function useGamepad(profile: Ref<Profile>) {
     arbiter.claim(`pad-${index}`);
   };
 
-  return { pad, pads: list, select, active, config, mapping, name, source };
+  return { pad, pads: list, select, active, config, mapping, name, source, known };
 }

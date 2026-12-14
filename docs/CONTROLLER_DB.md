@@ -116,8 +116,21 @@ issues into `packages/core/src/data/controllers/shipped.json`, which the game im
    guess; another browser *and* other counts is not a match.
 3. `mappingFromLayout` builds the mapping from the layout's channels and the inputs' actions.
 
-A good match fills the mapping and asks the player to check it. The guided calibration stays
-available, and a guess is shown as a guess.
+In the game (`packages/core/src/controllers/defaults.ts`, `apps/web/src/input/knownControllers.ts`
+and `useGamepad`), only **shipped** layouts count:
+
+- A controller with no saved setup and an exact or close match flies at once with the known
+  setup (its type's dead zones added). It is not saved: the prompt names the model and asks
+  the player to check the controls (the setup opens on them, Save keeps them) or to keep them
+  as they are (Looks right). The guided calibration stays one button away. Exact and close
+  are worded apart ("made for another browser or system").
+- A guess (same model, other counts) does not fly: the prompt says it looks like that model
+  but reads differently here, and the setup opens starting from its usual controls.
+- A saved setup always wins. Saving or keeping writes it to the player's profile as usual.
+- The setup, the Raw tab and every input label show the maker's names when the controller is
+  known ("SA (Axis 5)"), and the setup lists the open known issues for it here.
+- Under `pnpm dev`, the local server's shipped layouts replace the built-in file, so a layout
+  shipped on the manager is tried in the game at once, before the export.
 
 The system is read from the user agent by `systemFromUserAgent` (browser, engine, major
 version, OS, platform). Only those coarse values are stored with a layout; the user agent never is.

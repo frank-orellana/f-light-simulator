@@ -1317,4 +1317,16 @@ export const es: Messages = {
     badUrl: 'El enlace debe empezar por https://.',
     noIssues: 'No hay problemas aquí.',
   },
+  knownController: {
+    exact: (name: string) => `${name} está configurado con sus controles habituales. ¿Revisarlos antes de volar?`,
+    close: (name: string) => `${name} está configurado con controles hechos para otro navegador o sistema. ¿Revisarlos antes de volar?`,
+    guess: (name: string) => `Parece un ${name}, pero aquí se lee distinto. ¿Configurarlo a partir de sus controles habituales?`,
+    check: 'Revisar los controles',
+    keep: 'Está bien',
+    makerName: (maker: string, input: string) => `${maker} (${input})`,
+    fromDb: (name: string) => `Configurado como ${name}`,
+    checkText: 'Mueve cada control para comprobar que hace lo que dice y luego Guarda. La calibración guiada completa sigue disponible si la prefieres.',
+    guessText: 'Son sus controles habituales, supuestos para cómo se lee aquí. Revisa cada uno o haz la calibración guiada.',
+    issues: 'Problemas conocidos de este control aquí',
+  },
 };

@@ -119,6 +119,7 @@ const startMenuUp = computed(() => loaded.value && !flying.value && !editingLayo
 
 const {
   pad, pads, select: selectPad, active: padActive, config: padConfig, mapping, name: padName, source: padSource,
+  known: padKnown,
 } = useGamepad(profile);
 // That controller went away: its setup closes. One connecting while the setup waits for it opens it.
 watch(() => pad.value?.id, (id, was) => { if (was && id !== was) calibrating.value = false; });
@@ -136,8 +137,24 @@ if (!onComputer.value) addEventListener('keydown', keyPressed);
 watchEffect(() => { keyHints.value = onComputer.value ? profile.value.keys : null; });
 // A controller with no calibration yet: new, or the first time the game is opened with it.
 const suggestCalibration = computed(() =>
-  loaded.value && !welcomeUp.value && !!pad.value && !mapping.value && !calibrating.value && !editingLayout.value
-  && !laterFor.has(pad.value.key));
+  loaded.value && !welcomeUp.value && !!pad.value && (!mapping.value || !!padKnown.value) && !calibrating.value
+  && !editingLayout.value && !laterFor.has(pad.value.key));
+// A controller the database knows (docs/CONTROLLER_DB.md, "At runtime"): it flies with the
+// known setup at once and the prompt asks to check it; a guess opens the setup from it.
+const knownPrompt = computed(() => {
+  const k = padKnown.value;
+  if (!k) return t.newController(padName.value);
+  return k.flies ? (k.match.quality === 'exact' ? t.knownController.exact : t.knownController.close)(k.match.model.name)
+    : t.knownController.guess(k.match.model.name);
+});
+/** Keeps the known setup as the player's own, without opening the setup. */
+function keepKnown() {
+  const p = pad.value;
+  const c = padConfig.value;
+  if (!p || !c?.mapping) return;
+  profile.value.controllers[p.key] = withProduct(c);
+  save();
+}
 /** The on-screen sticks show the controls while flying; shown during training hints too so sticks can highlight. */
 const showSticks = computed(() => flying.value && (profile.value.touch === 'on' || !!trainingSnapshot.value?.controlHint));
 const touchable = computed(() => showSticks.value && !radioActive.value);
@@ -1381,14 +1398,15 @@ onErrorCaptured((_err, instance) => {
   />
 
   <aside v-if="suggestCalibration" class="calibrate-prompt" role="alert">
-    <span>{{ t.newController(padName) }}</span>
-    <button @click="calibrating = true">{{ t.calibrate }}</button>
+    <span>{{ knownPrompt }}</span>
+    <button @click="calibrating = true">{{ padKnown ? t.knownController.check : t.calibrate }}</button>
+    <button v-if="padKnown?.flies" @click="keepKnown">{{ t.knownController.keep }}</button>
     <button @click="laterFor.add(pad!.key)">{{ t.later }}</button>
   </aside>
 
   <ControllerDialog
     v-if="calibrating && pad" :device-id="pad.id" :device-key="pad.key" :index="pad.index" :info="pad.info" :axes="pad.axes"
-    :saved="padConfig" :others="otherControllers" :stick-mode="profile.stickMode" @stick-mode="changeStickMode"
+    :saved="padConfig ?? padKnown?.profile" :from-database="!!padKnown" :others="otherControllers" :stick-mode="profile.stickMode" @stick-mode="changeStickMode"
     :category="findAircraft(profile.flight.aircraft)?.category ?? 'airplane'"
     :devices="pads" @save="saveCalibration" @close="calibrating = false" @pick="setUpController"
   />

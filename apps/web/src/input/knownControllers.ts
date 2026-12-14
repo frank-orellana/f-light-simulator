@@ -1,0 +1,44 @@
+// The controller database at runtime (docs/CONTROLLER_DB.md, "At runtime"): the shipped
+// layouts built into the game, and the known setup of the selected controller for the setup
+// screens (the maker's names on its inputs, its known issues).
+import { shallowRef } from 'vue';
+import { validateDb, type ControllerDb } from '@f-light/core/controllers/db';
+import { knownSetup, type KnownSetup } from '@f-light/core/controllers/defaults';
+import { SHIPPED_DB } from '@f-light/core/controllers/shipped';
+import { systemFromUserAgent } from '@f-light/core/controllers/system';
+import type { StickMode } from '@f-light/core/input';
+import type { PadSeen } from '@f-light/core/controllers/match';
+
+/** Where the game runs, coarse: browser family and major version, OS, platform. */
+export const system = systemFromUserAgent(navigator.userAgent);
+
+/** The shipped part of the database (packages/core/src/data/controllers/shipped.json). */
+export const knownDb = shallowRef<ControllerDb>(SHIPPED_DB);
+
+// Under pnpm dev, the local server's shipped layouts replace the built-in ones, so a layout
+// shipped on the controller manager is tried at once, before `pnpm controllers:export`.
+const API = import.meta.env.VITE_API_URL;
+if (import.meta.env.DEV && API && !navigator.webdriver) {
+  fetch(`${API}/v1/controllers/shipped`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((v) => {
+      const r = v && validateDb(v);
+      if (r && r.ok && r.value.layouts.length) knownDb.value = r.value;
+    })
+    .catch(() => { /* no server: the built-in layouts stay */ });
+}
+
+const cache = new Map<string, KnownSetup | null>();
+let cachedFor: ControllerDb | null = null;
+/** The known setup for a connected controller in the pilot's mode, or null. */
+export function knownFor(pad: PadSeen, mode: StickMode): KnownSetup | null {
+  const db = knownDb.value;
+  if (cachedFor !== db) { cache.clear(); cachedFor = db; }
+  const key = `${pad.key}|${pad.id}|${pad.standard}|${pad.axes}|${pad.buttons}|${mode}`;
+  if (!cache.has(key)) cache.set(key, knownSetup(db, pad, system, mode));
+  return cache.get(key)!;
+}
+
+/** The selected controller's known setup (set by useGamepad), for the setup screens: the
+ *  maker's names on its raw channels ("SA" for Axis 5) and its model, for known issues. */
+export const selectedKnown = shallowRef<KnownSetup | null>(null);

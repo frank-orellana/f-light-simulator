@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { CONTROL_NAMES, controlsByChannel, type ControlName, type InputName, type Mapping } from '@f-light/core/input';
 import { t } from '../i18n';
 import { raw } from './live';
+import { selectedKnown } from '../input/knownControllers';
 import { useMovedInputs } from './movedInputs';
 
 /** axes: the controller's axis count; the raw channels after these are buttons. mapping: the
@@ -26,6 +27,7 @@ const drives = computed(() => {
   <p class="muted">{{ t.setupScreen.rawNote }}</p>
   <div class="raw">
     <div v-for="(value, i) in raw" :key="i" :class="{ on: value, set: drives.has(i), hot: moved.has(i) }" :title="drives.get(i)">
+      <b v-if="selectedKnown?.names.get(i)" class="maker">{{ selectedKnown.names.get(i) }}</b>
       {{ i < axes ? t.inputNames.axis(i + 1) : t.inputNames.button(i - axes + 1) }}: {{ value.toFixed(2) }}
       <small v-if="drives.has(i)">{{ drives.get(i) }}</small>
     </div>
@@ -40,5 +42,6 @@ const drives = computed(() => {
 .raw .set { box-shadow: inset 0 0 0 1px #4a90d9; }
 .raw .hot { background: #1d4a38; color: #fff; box-shadow: inset 0 0 0 2px #3ecf8e; }
 .raw .hot small { color: #cfeee0; }
+.raw .maker { display: block; font: 600 12px system-ui, sans-serif; color: #eef3f7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .raw small { display: block; margin-top: 2px; font: 11px system-ui, sans-serif; color: #7f93a6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

@@ -130,14 +130,14 @@ confirms names and actions, uploads images and is the only one who marks a fact 
 - [P] Every string of the screen in every locale file.
 
 ### Part 5: defaults at runtime
-- [ ] Build step: export shipped layouts from the server into packages/core as data
+- [P] Build step: export shipped layouts from the server into packages/core as data
       (`pnpm controllers:export`), so the app works offline.
-- [ ] When a controller without a setup connects, find the best match; a good match fills in
+- [P] When a controller without a setup connects, find the best match; a good match fills in
       the mapping and asks the player to check it (quick sweep); full guided calibration stays.
-- [ ] A guess is shown as a guess, with where it came from.
-- [ ] Raw tab and setup show the maker's input names (SA rather than Axis 5) when a layout
+- [P] A guess is shown as a guess, with where it came from.
+- [P] Raw tab and setup show the maker's input names (SA rather than Axis 5) when a layout
       matches (the "Known controllers" item above).
-- [ ] Known issues for the connected controller, browser and OS shown in the setup.
+- [P] Known issues for the connected controller, browser and OS shown in the setup.
 
 ### Part 6: Quest 3 hand remotes (WebXR)
 - [ ] HTTPS dev server on the LAN for WebXR on the Quest (or `adb reverse`), steps in the docs.

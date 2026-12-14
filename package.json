@@ -9,6 +9,7 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "db:pull": "pnpm --filter @f-light/server db:pull",
+    "controllers:export": "pnpm --filter @f-light/server controllers:export",
     "models": "pnpm --filter @f-light/tools models",
     "trees": "pnpm --filter @f-light/tools trees"
   },

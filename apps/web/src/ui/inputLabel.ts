@@ -1,12 +1,20 @@
 import { bindingInputs, type Binding, type InputRef } from '@f-light/core/input';
 import { t } from '../i18n';
+import { selectedKnown } from '../input/knownControllers';
 
-const one = (r: InputRef) => (r.kind === 'axis' ? t.inputNames.axis(r.n) : t.inputNames.button(r.n));
+const channelOf = (r: InputRef, axes: number) => (r.kind === 'axis' ? r.n - 1 : axes + r.n - 1);
+const plain = (r: InputRef) => (r.kind === 'axis' ? t.inputNames.axis(r.n) : t.inputNames.button(r.n));
+/** With the maker's name when the controller is known: "SA (Axis 5)". */
+const one = (r: InputRef, axes: number) => {
+  const maker = selectedKnown.value?.names.get(channelOf(r, axes));
+  return maker ? t.knownController.makerName(maker, plain(r)) : plain(r);
+};
 
 /** What a binding reads, in the player's words: "Axis 3", "Buttons 5 and 6", "Hat (Axis 10),
- *  left and right". axes: how many axes the controller has (raw channels after them are buttons). */
+ *  left and right", or the maker's names on a known controller ("SA (Axis 5)").
+ *  axes: how many axes the controller has (raw channels after them are buttons). */
 export function inputLabel(b: Binding, axes: number): string {
   const { inputs, hat } = bindingInputs(b, axes);
-  if (hat) return t.inputNames.hat(one(inputs[0]), hat);
-  return inputs.length > 1 ? t.inputNames.pair(one(inputs[0]), one(inputs[1])) : one(inputs[0]);
+  if (hat) return t.inputNames.hat(plain(inputs[0]), hat);
+  return inputs.length > 1 ? t.inputNames.pair(one(inputs[0], axes), one(inputs[1], axes)) : one(inputs[0], axes);
 }
