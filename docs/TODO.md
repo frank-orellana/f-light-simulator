@@ -22,8 +22,9 @@ The user has started both; bring in their work, then build on it.
       aircraft/map screen, a lesson the lesson list, a race the race screen. Each shows Back to
       <flight|lesson|race|mission> (top right, cancels changes) and Resume (primary when
       allowed) / New <flight|lesson|race|mission> by the design README's table (core
-      `resumeKind`); Reset restarts a lesson or race. Left: B on a controller to open the menu
-      and go back, with controller focus and A/B hints on the selection screens; a mission
+      `resumeKind`); Reset restarts a lesson or race. B on a gamepad goes back from the
+      selection screens (2026-12-14). Left: B to open the menu in flight, with controller focus
+      and A/B hints on the selection screens; a mission
       screen (missions aren't playable yet); the controller chip needs an "active input"; the
       choices listed in the design README under "Built differently from the mocks".
 - [ ] Airport imagery fetcher (the user's): more aerial imagery around airports. Fit it to
@@ -49,20 +50,29 @@ Controller and crash notes from testing a RadioMaster Pocket on Windows 11, Edge
       for buttons and axes), from a list of known layouts (CONTROLLERS.md, Gaps 7).
 
 Second round of testing, later the same day (a RadioMaster Pocket and a T.Flight HOTAS).
-- [ ] Loading screen when a race starts, at least while the first load stutters (trees,
-      buildings and world tiles being built): keep it up until the scene is ready and the
-      frame rate has settled near the start.
 - [ ] Drone OSD like Betaflight's default one (with the turtle mode message); see "OSD for
       drones" under Screen and settings. It should follow the screen's orientation. Decide
       first: drawn in 3D, so WebXR can reuse it, or in HTML like the other OSD elements, with
       a separate one for WebXR.
+
+## From the user's notes (2026-12-14)
+Third round of testing, on main after the 2026-12-13 fixes. The rest of these notes are done
+(DONE.md).
+- [ ] Drones need their own horizon, unlike the airplane's attitude indicator: the Betaflight
+      OSD below. The layout editor should allow for it already, with a layout per aircraft
+      category ("OSD per aircraft category" under Decide early; "OSD for drones" under Screen
+      and settings).
+- [ ] Poles above the ground (floating) should count a pass above and below them, like a bar
+      past its ends. Inclined poles may come later, so one component that turns sideways to be
+      a pole, a bar or an inclined pole, with the same rules for each (Race mode, below).
 
 ## Decide early
 Cheap to allow for now, expensive to retrofit. Check these before building nearby code.
 - **Renderer with any number of views.** Multiple monitors, VR and split-screen goggles all
   need several cameras or viewports. Started: camera rigs are separate (`render/cameras.ts`)
   and the radio screen is a second view.
-- **OSD per aircraft category.** Elements and layouts may differ for airplanes and drones.
+- **OSD per aircraft category.** Elements and layouts may differ for airplanes and drones
+  (a drone's Betaflight-style horizon, the user's notes of 2026-12-14); the layout editor too.
 - **Accounts with linked logins.** One account, many logins (Google, Steam, Google Play…),
   so linking is built in, not bolted on.
 - **Maps as data.** Terrain, spawn points, gates and mission triggers in a format that
@@ -115,8 +125,6 @@ Known issues, to deal with later:
       (depth bias); only free cameras get there.
 - [ ] Automatic graphics preset: phones in low-power mode cap at 30 fps, which may lower it
       to Low needlessly. Check the `performance` reports.
-- [ ] First-visit guess is High on every computer: weak laptops with sharp screens start slow
-      until the step-down (20 s).
 - [ ] Runway and taxiway paving: the 5 cm photo texture shimmers in the distance (mipmaps,
       or a coarser texture far away).
 - [ ] Boundary haze wall: check it up close on a phone and on a computer.
@@ -225,8 +233,9 @@ The plan is TREES.md; steps in its order.
       results, the race menu), and step 3: sounds, the next-gate arrow, forgiving poles and
       bars, solid gates (off on Easy), personal bests, the best-lap ghost, telemetry, guide and
       ghost settings. Play it on a phone and a desktop and tune it. Step 4, the track builder
-      (`apps/builder`, `pnpm --filter builder dev`): first slice and test fly in; next copy
-      and paste, multi-select, grid snapping, a Marshfield track. Then the map editor, indoor maps
+      (`apps/builder`, `pnpm --filter builder dev`): first slice and test fly in, copy and
+      paste and grid snapping; next multi-select, a Marshfield track. Then one gate component for
+      poles, bars and inclined poles, turned sideways (the user's notes of 2026-12-14). Then the map editor, indoor maps
       and multiplayer races below.
 - [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead
       (RACING.md, "Multiplayer").
@@ -277,7 +286,7 @@ The plan is TREES.md; steps in its order.
 
 ## Screen and settings
 - [ ] Welcome screen: a "recommended radio controllers" link (affiliate, with its "we may earn a
-      commission" note) once there is a page to link to; "how to set up your controller" opens
+      commission" note) once there is a page to link to. "How to set up your controller" opens
       Settings > Controls until there is a guide page.
 - [ ] Fine-tune camera views per aircraft; check portrait and landscape.
 - [ ] Graphics presets: add shadows, view distance, vegetation rings (TREES.md) and texture
@@ -285,8 +294,6 @@ The plan is TREES.md; steps in its order.
 - [ ] OSD for airplanes: throttle lever, pedals, yoke, stick or wheel.
 - [ ] OSD for drones: Betaflight-like, with horizon and crosshair (the user's notes of
       2026-12-13: like Betaflight's default OSD, following the screen's orientation).
-- [ ] OSD element sizes: a size slider per element is in (Settings > OSD). Maybe resize
-      handles in the layout editor too.
 - [ ] Sound: a first version is in (core `sound.ts` levels, `web/src/audio/sound.ts` synthesises
       them; volume in Settings > General): motor tone from its propeller or rotor, wind from
       airspeed, a crash thud, the stall beep. Next: listen and tune on real devices; a piston
@@ -315,7 +322,8 @@ The plan is TREES.md; steps in its order.
       device and preset (from `performance` events).
 
 ## Platforms
-- [ ] Android and iOS with Capacitor.
+- [ ] Android and iOS with Capacitor. The hardware back button acts as Esc there too (the
+      web game's back guard, `platform/backButton.ts`; Capacitor's `backButton` event).
 - [ ] Desktop build (Electron or similar) and Steam. Check that WebXR (PC VR through
       SteamVR's OpenXR) works inside the chosen shell before committing to it.
 - [ ] Quest 3 immersive VR (WebXR). First a small test: enter VR in Ground view, fly with a

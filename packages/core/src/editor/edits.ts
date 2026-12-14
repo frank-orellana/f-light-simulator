@@ -90,6 +90,25 @@ export function duplicateGate(track: RaceTrack, id: string, offset: Vec3): { tra
   return { track: { ...track, gates: [...track.gates, copy], sequence: insert(track.sequence, at, { gate: copyId }) }, id: copyId };
 }
 
+/**
+ * Adds a copy of a gate (this track's or another's) at position, facing heading: its kind, size,
+ * tilt and pass rules, with a new id, after a chosen step. A start/finish becomes a square when
+ * the track already has one.
+ */
+export function pasteGate(
+  track: RaceTrack, gate: RaceGate, position: Vec3, heading: number, afterStep?: number,
+): { track: RaceTrack; id: string } {
+  const hasFinish = track.gates.some((g) => g.kind === 'startFinish');
+  const kind = gate.kind === 'startFinish' && hasFinish ? 'square' : gate.kind;
+  const res = addGate(track, kind, position, heading, afterStep);
+  const { id: _, kind: _k, position: _p, heading: _h, ...rest } = gate;
+  return { track: updateGate(res.track, res.id, rest), id: res.id };
+}
+
+/** Rounds a position to the builder's grid (step m) across the ground; height as given. */
+export const snapToGrid = (p: Vec3, step: number): Vec3 =>
+  [Math.round(p[0] / step) * step, p[1], Math.round(p[2] / step) * step];
+
 /** Adds a step through a gate already on the track (a gate flown twice), at index `at`. */
 export function addStep(track: RaceTrack, gate: string, at = track.sequence.length): RaceTrack {
   if (!track.gates.some((g) => g.id === gate)) return track;

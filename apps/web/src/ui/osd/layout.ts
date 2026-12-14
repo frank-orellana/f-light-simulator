@@ -12,17 +12,25 @@ export const DEFAULT_LAYOUTS: Record<Orientation, Record<PlacedOsdItem, OsdPlace
     attitude: { x: 0.5, y: 0 },
     performance: { x: 1, y: 0 },
     radioScreen: { x: 0.5, y: 1 }, // between the sticks
+    race: { x: 0, y: 1 }, // above the left stick (RACE_LIFT)
   },
   portrait: {
     flightData: { x: 0, y: 0.14 },
     performance: { x: 1, y: 0.14 },
     attitude: { x: 0.5, y: 0.26 },
     radioScreen: { x: 0.5, y: 1 }, // above the sticks: there is no room between them
+    race: { x: 0, y: 1 }, // above the left stick: the area already ends above them
   },
 };
 
 export const placementOf = (osd: OsdSettings, orientation: Orientation, item: PlacedOsdItem) =>
   osd.layouts[orientation][item] ?? DEFAULT_LAYOUTS[orientation][item];
+
+/**
+ * The race info's default place in landscape is above the left on-screen stick: the area
+ * reaches the bottom there, so it is lifted by the height the sticks take (none without them).
+ */
+export const RACE_LIFT = { top: 'calc(100% - var(--sticks-space, 0px))' };
 
 /**
  * CSS for a placement: the element's own anchor sits at the same fraction of the screen.

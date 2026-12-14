@@ -71,6 +71,7 @@ import TrainingSummary from './ui/TrainingSummary.vue';
 import RaceHud from './ui/RaceHud.vue';
 import RaceSummary from './ui/RaceSummary.vue';
 import { savedControllerLabel } from './ui/controllerName';
+import { guardBackButton, pressEscape } from './platform/backButton';
 
 /** The aircraft was put somewhere (any reset): a race must not count gates across the jump. */
 let movedByReset = false;
@@ -123,7 +124,13 @@ const radioActive = computed(() => padActive.value);
 // On a computer the keys are shown on screen and can be changed in the settings; on phones
 // and headsets too, once a key is pressed (a keyboard is connected).
 const onComputer = ref(!prefersTouch() && !isHeadset());
-if (!onComputer.value) addEventListener('keydown', () => { onComputer.value = true; }, { once: true });
+// Only a real key: the back button presses Esc for the game (platform/backButton.ts).
+const keyPressed = (e: KeyboardEvent) => {
+  if (!e.isTrusted) return;
+  onComputer.value = true;
+  removeEventListener('keydown', keyPressed);
+};
+if (!onComputer.value) addEventListener('keydown', keyPressed);
 watchEffect(() => { keyHints.value = onComputer.value ? profile.value.keys : null; });
 // A controller with no calibration yet: new, or the first time the game is opened with it.
 const suggestCalibration = computed(() =>
@@ -300,6 +307,20 @@ const RACE_CRASH_DELAY = 2;
 let raceRunner: RaceRunner | null = null;
 const raceSnapshot = ref<RaceSnapshot | null>(null);
 const raceDone = computed(() => raceSnapshot.value?.phase === 'finished');
+/**
+ * A race just started: held (the countdown too) behind a loading screen until the scene is
+ * built around the start and the frame rate has settled there: RACE_SETTLED smooth frames in a
+ * row, or RACE_LOAD_MAX seconds at most.
+ */
+const raceLoading = ref(false);
+// Smooth: no stutter (a 30 fps phone settles too); 30 frames is about a second there.
+const RACE_SMOOTH_FRAME = 1 / 20, RACE_SETTLED = 30, RACE_LOAD_MAX = 8;
+let raceSmooth = 0, raceLoadTime = 0;
+function settleRace(elapsed: number) {
+  raceLoadTime += elapsed;
+  raceSmooth = elapsed < RACE_SMOOTH_FRAME ? raceSmooth + 1 : 0;
+  if (raceSmooth >= RACE_SETTLED || raceLoadTime >= RACE_LOAD_MAX) raceLoading.value = false;
+}
 /** In a race, where a crash puts the aircraft back (for the crash message). */
 const raceCrash = computed(() => (raceSnapshot.value ? raceRunner?.track.crash : undefined));
 const raceName = computed(() => {
@@ -386,6 +407,7 @@ function stopRace() {
   raceGhost = undefined;
   renderer?.setGhost(null);
   raceSnapshot.value = null;
+  raceLoading.value = false;
   session.respawn = undefined;
   session.crashDelay = CRASH_RESET;
   renderer?.setRace(null);
@@ -442,6 +464,8 @@ function startRace(choice: FlightChoice): boolean {
     return runner.respawnPose(RACER, groundAt, airplane ? AIRPLANE_RESPAWN_SPEED : undefined);
   };
   renderer?.setRace(track, raceStartSlot(runner));
+  raceLoading.value = true;
+  raceSmooth = raceLoadTime = 0;
   raceSolids();
   runner.start(session.sim.time);
   toGrid(runner);
@@ -851,17 +875,43 @@ function moveOsdItem(orientation: Orientation, item: PlacedOsdItem, placement: O
   profile.value.osd.layouts[orientation] = { ...profile.value.osd.layouts[orientation], [item]: placement };
   save();
 }
+/** An element's size; back at 100 % it leaves the list, so it follows any later default. */
+function scaleOsdItem(item: PlacedOsdItem, scale: number) {
+  const { [item]: _, ...rest } = profile.value.osd.itemScale;
+  profile.value.osd.itemScale = scale === 1 ? rest : { ...rest, [item]: scale };
+  save();
+}
 function resetOsdLayout(orientation: Orientation) {
   profile.value.osd.layouts[orientation] = {};
   save();
 }
+/** The layout and sizes as the editor opened, to leave without saving; and whether it asks. */
+let layoutBefore = '';
+const leavingLayout = ref(false);
+const layoutNow = () => JSON.stringify({ layouts: profile.value.osd.layouts, itemScale: profile.value.osd.itemScale });
 function editLayout() {
   settingsOpen.value = false;
+  layoutBefore = layoutNow();
+  leavingLayout.value = false;
   editingLayout.value = true;
 }
 function finishLayout() {
   editingLayout.value = false;
+  leavingLayout.value = false;
   settingsOpen.value = true; // back where the player started
+}
+/** Exit (or Esc): leave without saving, asking first when something changed. */
+function exitLayout() {
+  if (leavingLayout.value) leavingLayout.value = false; // Esc while asked: keep editing
+  else if (layoutNow() !== layoutBefore) leavingLayout.value = true;
+  else finishLayout();
+}
+function discardLayout() {
+  const before = JSON.parse(layoutBefore) as Pick<OsdSettings, 'layouts' | 'itemScale'>;
+  profile.value.osd.layouts = before.layouts;
+  profile.value.osd.itemScale = before.itemScale;
+  save();
+  finishLayout();
 }
 
 /** Keys pressed, for menus and shortcuts; flying keys are read by the keyboard source. */
@@ -876,7 +926,7 @@ function onKey(code: string) {
     return;
   }
   if (editingLayout.value) {
-    if (code === 'Escape') finishLayout();
+    if (code === 'Escape') exitLayout();
     if (code === keys.view) view.value = nextView(view.value);
     return;
   }
@@ -900,6 +950,19 @@ function onKey(code: string) {
 const sound = createSound();
 const speedCheck = import.meta.env.DEV ? createSpeedCheck() : undefined;
 let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
+let lastPadBack = false;
+/**
+ * B on a standard gamepad goes back from the selection screens over a paused run (Esc there:
+ * back to the flight). Only there: in flight and in the setups its buttons are the player's.
+ */
+function padBack() {
+  const p = pad.value;
+  const gp = p?.standard ? navigator.getGamepads()[p.index] : null;
+  const down = !!gp?.buttons[1]?.pressed;
+  if (down && !lastPadBack && startMenuUp.value && !welcomeUp.value && hasFlown.value && !settingsOpen.value
+    && !calibrating.value && !setupFor.value) flying.value = true;
+  lastPadBack = down;
+}
 const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
@@ -908,8 +971,10 @@ function frame(elapsed: number) {
   Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
   if (controls.aux?.flaps !== undefined && !flownFlaps.value) controls.aux = { ...controls.aux, flaps: undefined };
   // Paused while a menu or completion overlay covers the screen.
+  if (raceLoading.value && flying.value) settleRace(elapsed);
+  padBack();
   const running = flying.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
-    && !raceDone.value;
+    && !raceDone.value && !raceLoading.value;
   // Reset and view buttons or switches: once per move to on, never while a menu is open
   // (assigning them).
   const resetSwitch = running ? input.aux?.reset : undefined;
@@ -1116,6 +1181,8 @@ function graphicsFailure({ shader, errors, gpu }: ShaderFailure) {
   reportError({ level: 'fatal', code: 'shader_compile', message: errors, source: shader, gpu });
 }
 
+// The back button goes back a screen, as Esc does, and never leaves the game.
+const stopBackGuard = guardBackButton(pressEscape);
 onMounted(async () => {
   profile.value = await store.load();
   setLanguage(profile.value.language);
@@ -1154,6 +1221,7 @@ onMounted(async () => {
   }
 });
 onBeforeUnmount(() => {
+  stopBackGuard();
   removeEventListener('hashchange', onHashChange);
   renderer?.stop();
   inputs.dispose();
@@ -1230,7 +1298,9 @@ onErrorCaptured((_err, instance) => {
   <Osd
     v-if="(flying && !previewSlug) || editingLayout" :osd="profile.osd" :editing="editingLayout" :view="view"
     :hide-crash="!!trainingSnapshot" :race-crash="raceCrash" :lesson="!!trainingSnapshot"
-    @move="moveOsdItem" @reset="resetOsdLayout" @done="finishLayout"
+    :leaving="leavingLayout" :race="raceSnapshot && !raceDone ? raceSnapshot : undefined" :race-pb="racePb?.bestLap"
+    @move="moveOsdItem" @scale="scaleOsdItem" @reset="resetOsdLayout" @done="finishLayout"
+    @exit="exitLayout" @discard="discardLayout" @keep="leavingLayout = false"
   >
     <!-- See the layout over every camera view. -->
     <template #actions><ViewButton v-model="view" :fpv="flownFpv" /></template>
@@ -1250,7 +1320,8 @@ onErrorCaptured((_err, instance) => {
     @replay="replayLesson" @next="startNextLesson" @menu="flying = false"
   />
 
-  <RaceHud v-if="flying && raceSnapshot && !raceDone" :snapshot="raceSnapshot" :pb="racePb?.bestLap" />
+  <RaceHud v-if="flying && raceSnapshot && !raceDone && !raceLoading" :snapshot="raceSnapshot" />
+  <div v-if="flying && raceLoading" class="race-loading" role="status">{{ t.race.loading }}</div>
   <RaceSummary
     v-if="flying && raceRunner && raceDone" :track="raceName"
     :laps="raceRunner.laps(RACER)" :result="raceRunner.result(RACER)" :best="raceRunner.bestLap(RACER)"
@@ -1309,6 +1380,10 @@ kbd {
   display: inline-block; min-width: 1.4em; margin-left: 0.5em; padding: 0 0.3em; box-sizing: border-box;
   border: 1px solid currentColor; border-radius: 4px; opacity: 0.7;
   font: 600 0.8em/1.4 system-ui, sans-serif; text-align: center;
+}
+.race-loading {
+  position: fixed; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center;
+  background: #0b1016; color: #fff; font: 600 20px/1.4 system-ui, sans-serif;
 }
 .hint {
   position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 7; pointer-events: none;

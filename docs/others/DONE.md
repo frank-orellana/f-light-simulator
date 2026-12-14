@@ -3,6 +3,13 @@
 Finished items, moved here from [TODO.md](../TODO.md) and kept in its section order.
 
 ## Flight simulator
+- [x] Back button (2026-12-14): it goes back a screen, as Esc does (closes a dialog or a setup,
+      opens the menu in flight, back to the flight from the menu), or does nothing; it never
+      leaves the game. The page keeps one extra history entry (`platform/backButton.ts`).
+- [x] B on a standard gamepad (2026-12-14) goes back from the selection screens to the paused
+      flight. Not in flight or in the setups, where its buttons are the player's.
+- [x] First-visit graphics guess (2026-12-14): computers with 4 cores or less, or 4 GB of memory
+      or less, start at Medium instead of High.
 - [x] Raw channels mark the assigned inputs (2026-12-13): an outline and, under the value, the
       controls each drives (core `controlsByChannel`); green still means reading other than 0.
 - [x] Whoop 75 fitted to the user's own whoop's blackbox; Blender model like theirs (4 mm ducts);
@@ -87,11 +94,24 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       angle or horizon, look at the next gate and not the aircraft, take wide turns into
       poles. Show one at a time; no string in code (all locales).
       Done: on the race results, one per race (`race.tips` in the locales, `ui/raceTips.ts`).
+- [x] Race guide past a pole (2026-12-14): at half the pole's drawn height, beside it, not at the
+      middle of the height a pass counts up to (three times the pole's).
+- [x] Race loading screen (2026-12-14): the race and its countdown wait behind it until the
+      frame rate settles near the start (30 frames in a row under 50 ms, or 8 s at most).
+- [x] Track builder (2026-12-14): copy a gate (Ctrl+C) and paste it where the view looks
+      (Ctrl+V), in this track or another; moves snap to a 0.5 m grid on the ground (G).
 - [x] Race starts (2026-12-13): a new track has one start slot; a track may list several, and
       each pilot gets a free one at random (`race/runner.ts`, `slotOf`). Test flying from a slot
       in the track builder keeps that slot alone.
 
 ## Screen and settings
+- [x] Layout editor (2026-12-14): Exit leaves without saving and asks first when something
+      changed (Esc too); tap an element to set its size in the editor's box. The Size card left
+      Settings > OSD.
+- [x] Race info as an OSD element (2026-12-14): the clock, lap, gate and lap times, above the left
+      on-screen stick by default (bottom left without them), movable and sizable in the layout
+      editor, and can be turned off in Settings > OSD. The countdown and the missed-gate warning
+      stay in the middle.
 - [x] Hide unreleased features (modes, aircraft, maps) in release builds; show them in dev.
 - [x] Crash view circles the aircraft (2026-12-13): the chase camera shown after a crash goes
       slowly round it until the reset.

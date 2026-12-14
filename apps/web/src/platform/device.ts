@@ -17,12 +17,13 @@ export const deviceMemory = () => (navigator as Navigator & { deviceMemory?: num
  * A first guess at the graphics preset, before anything is measured. Device details only
  * hint at speed, so the game also lowers an automatic preset when it runs slowly (App.vue).
  * Phones with few cores or little memory get low, other phones and headsets medium (a
- * Quest 3 runs medium at its full 72 fps), computers high.
+ * Quest 3 runs medium at its full 72 fps), computers high, but medium for computers with
+ * few cores or little memory (weak laptops, often with sharp screens).
  */
 export function guessPreset(): GraphicsPreset {
   if (isHeadset()) return 'medium';
-  if (!prefersTouch()) return 'high';
   const cores = navigator.hardwareConcurrency || 4;
   const memory = deviceMemory();
+  if (!prefersTouch()) return cores <= 4 || (memory !== undefined && memory <= 4) ? 'medium' : 'high';
   return cores <= 4 || (memory !== undefined && memory <= 3) ? 'low' : 'medium';
 }

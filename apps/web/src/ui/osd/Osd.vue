@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch, type Component } from 'vue';
 import {
-  PLACED_OSD_ITEMS, osdOpacity, osdScale, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings, type PlacedOsdItem,
+  OSD_SCALE, PLACED_OSD_ITEMS, osdOpacity, osdScale, type Orientation, type OsdItem, type OsdPlacement, type OsdSettings, type PlacedOsdItem,
 } from '@f-light/core/settings';
 import { t } from '../../i18n';
 import { status } from '../live';
 import type { AssistLevel } from '@f-light/core/assist';
-import { placementAt, placementOf, placementStyle, useCanRotate, useOrientation } from './layout';
+import { RACE_LIFT, placementAt, placementOf, placementStyle, useCanRotate, useOrientation } from './layout';
+import OsdRace from './OsdRace.vue';
+import type { RaceSnapshot } from '@f-light/core/race/runner';
 import OsdAttitude from './OsdAttitude.vue';
 import OsdFlightData from './OsdFlightData.vue';
 import OsdHomeArrow from './OsdHomeArrow.vue';
@@ -20,16 +22,37 @@ import type { CrashRule } from '@f-light/core/race/track';
  * view: the camera view, for elements shown only in some views.
  */
 /** lesson: the lesson's own display replaces the flight data and the attitude indicator. */
-const props = defineProps<{ osd: OsdSettings; editing: boolean; view: View; hideCrash?: boolean; raceCrash?: CrashRule; lesson?: boolean }>();
+/**
+ * leaving: the editor asks whether to leave without saving (App: Exit or Esc with changes).
+ * scale: an element's size, set in the editor; exit: leave without saving (asked first when
+ * something changed); keep: keep editing after all.
+ */
+const props = defineProps<{
+  osd: OsdSettings; editing: boolean; view: View; hideCrash?: boolean; raceCrash?: CrashRule; lesson?: boolean;
+  leaving?: boolean;
+  /** The race being flown (its info is shown only then), and the stored personal best lap. */
+  race?: RaceSnapshot; racePb?: number;
+}>();
 const emit = defineEmits<{
   move: [orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement];
+  scale: [item: PlacedOsdItem, scale: number];
   reset: [orientation: Orientation];
   done: [];
+  exit: [];
+  discard: [];
+  keep: [];
 }>();
 
 const ELEMENTS: Record<PlacedOsdItem, Component> = {
-  flightData: OsdFlightData, attitude: OsdAttitude, performance: OsdPerformance, radioScreen: OsdRadioScreen,
+  flightData: OsdFlightData, attitude: OsdAttitude, performance: OsdPerformance, radioScreen: OsdRadioScreen, race: OsdRace,
 };
+/** The race info in the layout editor when no race is flown, to place it. */
+const SAMPLE_RACE: RaceSnapshot = {
+  phase: 'racing', countdown: 0, holdControls: false, time: 42.3, lap: 2, laps: 3, gate: 4, gates: 9,
+  nextGate: null, afterGate: null, nextStep: -1, afterStep: -1, missed: false, lapTime: 12.1, lapClock: 12.1,
+  lastLap: 30.2, bestLap: 30.2, delta: null, penalties: 0, position: 1, pilots: 1,
+};
+const extra = (item: PlacedOsdItem) => (item === 'race' ? { snapshot: props.race ?? SAMPLE_RACE, pb: props.racePb } : {});
 /** Elements that belong to some views only; shown in every view while editing, to place them. */
 // In the ground view the pilot stands at the start: no arrow needed.
 const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'onboard', 'chase'] };
@@ -37,7 +60,8 @@ const IN_LESSONS_HIDDEN: OsdItem[] = ['flightData', 'attitude'];
 // Dev builds always show the frame rate (and the measured speed under it).
 const on = (item: OsdItem) => props.osd.show[item] || (item === 'performance' && import.meta.env.DEV);
 const shown = (item: OsdItem) => on(item) && (props.editing
-  || ((ONLY_IN[item]?.includes(props.view) ?? true) && !(props.lesson && IN_LESSONS_HIDDEN.includes(item))));
+  || ((ONLY_IN[item]?.includes(props.view) ?? true) && !(props.lesson && IN_LESSONS_HIDDEN.includes(item))
+    && (item !== 'race' || !!props.race)));
 
 const orientation = useOrientation();
 const canRotate = useCanRotate(orientation);
@@ -59,11 +83,26 @@ onBeforeUnmount(() => clearTimeout(calledTimer));
 
 type Target = PlacedOsdItem | 'toolbar';
 
+/** The element last pressed in the editor: the toolbar sets its size. */
+const selected = ref<PlacedOsdItem>();
+watch(() => props.editing, (on) => { if (!on) selected.value = undefined; });
+function setScale(e: Event) {
+  if (selected.value) emit('scale', selected.value, Number((e.target as HTMLInputElement).value) / 100);
+}
+
 const area = ref<HTMLElement>();
 const dragged = ref<{ target: Target; placement: OsdPlacement }>();
 // Where the player moved the toolbar out of the way; not saved with the layout.
 const toolbarAt = ref<OsdPlacement>({ x: 0.5, y: 0.5 });
 let grab: { el: HTMLElement; dx: number; dy: number; moved: boolean } | undefined;
+
+/** CSS for an element: its placement, and the race info lifted above the sticks by default. */
+function itemStyle(item: PlacedOsdItem) {
+  const style = placementStyle(placement(item), osdScale(props.osd, item));
+  const lifted = item === 'race' && orientation.value === 'landscape' && !props.osd.layouts.landscape.race
+    && dragged.value?.target !== 'race';
+  return { ...style, ...(lifted && RACE_LIFT), '--osd-bg': `rgba(0, 0, 0, ${osdOpacity(props.osd, item)})` };
+}
 
 function placement(target: Target) {
   if (dragged.value?.target === target) return dragged.value.placement;
@@ -71,10 +110,11 @@ function placement(target: Target) {
 }
 
 function pick(target: Target, e: PointerEvent) {
-  if (!props.editing || (e.target as HTMLElement).closest('button')) return;
+  if (!props.editing || (e.target as HTMLElement).closest('button, input, label')) return;
   const el = e.currentTarget as HTMLElement;
   const r = el.getBoundingClientRect();
   grab = { el, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false };
+  if (target !== 'toolbar') selected.value = target;
   el.setPointerCapture(e.pointerId);
   dragged.value = { target, placement: placement(target) };
 }
@@ -104,11 +144,11 @@ function drop() {
     <OsdHomeArrow v-if="shown('homeArrow') && !editing" />
     <template v-for="item in PLACED_OSD_ITEMS" :key="item">
       <div
-        v-if="shown(item)" class="item" :class="item"
-        :style="{ ...placementStyle(placement(item), osdScale(osd, item)), '--osd-bg': `rgba(0, 0, 0, ${osdOpacity(osd, item)})` }"
+        v-if="shown(item)" class="item" :class="[item, { selected: editing && selected === item }]"
+        :style="itemStyle(item)"
         @pointerdown="pick(item, $event)" @pointermove="drag" @pointerup="drop" @pointercancel="drop"
       >
-        <component :is="ELEMENTS[item]" :osd="osd" />
+        <component :is="ELEMENTS[item]" :osd="osd" v-bind="extra(item)" />
       </div>
     </template>
     <div v-if="status.crashed && !editing && !hideCrash" class="crash" role="alert">
@@ -124,13 +164,31 @@ function drop() {
       v-if="editing" class="toolbar" :style="placementStyle(placement('toolbar'))"
       @pointerdown="pick('toolbar', $event)" @pointermove="drag" @pointerup="drop" @pointercancel="drop"
     >
-      <p>{{ t.osd.layoutHint }}</p>
-      <p v-if="canRotate" class="orientation">{{ t.osd.editingLayout[orientation] }}</p>
-      <div>
-        <slot name="actions" />
-        <button @click="emit('reset', orientation)">{{ t.osd.resetLayout }}</button>
-        <button class="done" @click="emit('done')">{{ t.osd.done }}</button>
-      </div>
+      <template v-if="leaving">
+        <p>{{ t.osd.leaveLayout }}</p>
+        <div>
+          <button @click="emit('discard')">{{ t.osd.leaveWithoutSaving }}</button>
+          <button class="done" @click="emit('keep')">{{ t.osd.keepEditing }}</button>
+        </div>
+      </template>
+      <template v-else>
+        <p>{{ t.osd.layoutHint }}</p>
+        <p v-if="canRotate" class="orientation">{{ t.osd.editingLayout[orientation] }}</p>
+        <label v-if="selected" class="size">
+          <span>{{ t.osd.sizeOf(t.osd.items[selected]) }}</span>
+          <input
+            type="range" :min="OSD_SCALE.min * 100" :max="OSD_SCALE.max * 100" step="10"
+            :value="Math.round(osdScale(osd, selected) * 100)" @input="setScale"
+          >
+          <output>{{ t.graphics.percent(Math.round(osdScale(osd, selected) * 100)) }}</output>
+        </label>
+        <div>
+          <slot name="actions" />
+          <button @click="emit('reset', orientation)">{{ t.osd.resetLayout }}</button>
+          <button @click="emit('exit')">{{ t.osd.exit }}</button>
+          <button class="done" @click="emit('done')">{{ t.osd.done }}</button>
+        </div>
+      </template>
     </div>
   </div>
 </template>
@@ -157,6 +215,7 @@ function drop() {
   outline: 2px dashed #6cf; outline-offset: 2px;
 }
 .editing .item:active { cursor: grabbing; }
+.editing .item.selected { outline-style: solid; }
 .crash {
   position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%);
   padding: 8px 14px; border-radius: 8px; background: #000a; color: #ff8080;
@@ -185,6 +244,10 @@ function drop() {
 }
 .toolbar p { margin: 0 0 8px; }
 .orientation { color: #9ab; font-size: 12px; }
+.size { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 12px; }
+.size span { flex: none; }
+.size input { flex: 1; min-width: 0; }
+.size output { flex: none; min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
 .toolbar div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 /* :slotted styles the buttons the caller puts in the actions slot the same way. */
 .toolbar button, .toolbar :slotted(button) {

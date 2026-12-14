@@ -12,7 +12,7 @@ import {
 } from '@f-light/core/profile';
 import {
   FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, GRAPHICS_PRESETS, OSD_ITEMS, PLACED_OSD_ITEMS, RENDER_SCALES, SCENERY_DETAILS,
-  SEASONS, SHADOW_DETAILS, UNITS, VIDEO_QUALITIES, OSD_SCALE, osdOpacity, osdScale, presetOf, withPreset, type FlightDataField, type FovView,
+  SEASONS, SHADOW_DETAILS, UNITS, VIDEO_QUALITIES, osdOpacity, presetOf, withPreset, type FlightDataField, type FovView,
   type GraphicsSettings, type OsdItem, type OsdSettings, type PlacedOsdItem, type RenderScale,
 } from '@f-light/core/settings';
 import { languages, signedDegrees, t } from '../i18n';
@@ -79,12 +79,6 @@ const percentOf = (e: Event) => Number((e.target as HTMLInputElement).value) / 1
 const setOpacity = (e: Event) => setOsd({ opacity: percentOf(e), itemOpacity: {} });
 const setItemOpacity = (item: PlacedOsdItem, e: Event) =>
   setOsd({ itemOpacity: { ...props.profile.osd.itemOpacity, [item]: percentOf(e) } });
-/** An element's size; back at 100 % it leaves the list, so it follows any later default. */
-function setItemScale(item: PlacedOsdItem, e: Event) {
-  const { [item]: _, ...rest } = props.profile.osd.itemScale;
-  const scale = percentOf(e);
-  setOsd({ itemScale: scale === 1 ? rest : { ...rest, [item]: scale } });
-}
 /** A key rate from its slider (roll, pitch and yaw in percent). */
 const STICK_RATES = ['roll', 'pitch', 'yaw'] as const;
 const setKeyRate = (rate: keyof KeyRates, e: Event) => {
@@ -400,6 +394,7 @@ async function importFile(e: Event) {
                   <b>{{ t.osd.items[item] }}</b>
                   <span v-if="item === 'radioScreen'" class="hp">{{ t.osd.radioScreenNote }}</span>
                   <span v-if="item === 'homeArrow'" class="hp">{{ t.osd.homeArrowNote }}</span>
+                  <span v-if="item === 'race'" class="hp">{{ t.osd.raceNote }}</span>
                 </div>
                 <button class="sw" role="switch" :aria-checked="profile.osd.show[item]" :aria-label="t.osd.items[item]" @click="showItem(item, !profile.osd.show[item])"><i /></button>
               </div>
@@ -430,23 +425,6 @@ async function importFile(e: Event) {
                     :aria-label="t.osd.items[item]" @input="setItemOpacity(item, $event)"
                   >
                   <output>{{ t.graphics.percent(Math.round(osdOpacity(profile.osd, item) * 100)) }}</output>
-                </div>
-              </div>
-            </template>
-          </section>
-          <section class="card">
-            <h2>{{ t.osd.size }}</h2>
-            <p class="sd">{{ t.osd.sizeNote }}</p>
-            <template v-for="item in PLACED_OSD_ITEMS" :key="item">
-              <div v-if="profile.osd.show[item]" class="row">
-                <div class="rl sl"><b>{{ t.osd.items[item] }}</b></div>
-                <div class="rng ctl wide">
-                  <input
-                    type="range" :min="OSD_SCALE.min * 100" :max="OSD_SCALE.max * 100" step="10"
-                    :value="Math.round(osdScale(profile.osd, item) * 100)"
-                    :aria-label="t.osd.items[item]" @input="setItemScale(item, $event)"
-                  >
-                  <output>{{ t.graphics.percent(Math.round(osdScale(profile.osd, item) * 100)) }}</output>
                 </div>
               </div>
             </template>

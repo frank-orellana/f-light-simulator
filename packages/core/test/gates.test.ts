@@ -100,6 +100,10 @@ test('roll turns the opening: a tall narrow gate rolled 90° is wide and low', (
 test('gateMiddle and gateOpening', () => {
   assert.deepEqual(gateMiddle(square).map((n) => Math.round(n * 1e9) / 1e9), [0, 1, 0]);
   assert.equal(gateOpening(square), 2);
+  // Beside a 3 m pole, the guide passes at half its height, though a pass counts up to 9 m.
+  const pole: Gate = { kind: 'pole', position: [0, 0, 0], heading: 0, width: 0, height: 3 };
+  assert.deepEqual(gateMiddle(pole).map((n) => Math.round(n * 1e9) / 1e9), [3, 1.5, 0]);
+  assert.deepEqual(gateMiddle({ ...pole, side: 'left' }).map((n) => Math.round(n * 1e9) / 1e9), [-3, 1.5, 0]);
   assert.equal(gateOpening({ ...square, kind: 'arch', height: 20 }), 2);
   assert.equal(gateOpening({ ...square, kind: 'pole' }), undefined);
   assert.equal(gateOpening({ ...square, kind: 'bar', height: 0.8 }), undefined);
