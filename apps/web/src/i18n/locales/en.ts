@@ -1403,6 +1403,14 @@ export const en = {
     saveControl: 'Save the control',
     // The manager's screens, buttons and help (docs/CONTROLLER_DB.md, "The manager").
     ux: {
+      drawingTitle: 'Drawing',
+      editDrawing: 'Edit drawing',
+      drawingEditor: 'Edit the drawing',
+      drawingEditorHelp: 'Drag each input to where it is on the controller. Arrow keys nudge the one picked, Shift moves it by 10. Drop one under the line to take it off the drawing.',
+      notOnDrawing: 'Not placed',
+      offDrawing: 'Take off',
+      changedCount: (n: number) => (n === 0 ? 'No changes yet' : n === 1 ? '1 input changed' : `${n} inputs changed`),
+      saveDrawing: 'Save drawing',
       shortName: 'Short name on the drawing',
       colInputName: 'Input name',
       colInputNameTip: 'The name printed on the controller, like SA or Throttle. Click a row to edit it or map it.',
@@ -1567,6 +1575,8 @@ export const en = {
       importFile: 'Reads a controller file saved in the game\'s settings and maps its actions into the layout shown, as guessed.',
       exportFile: 'Saves the layout shown as a controller file the game can import in its settings.',
       shortName: 'Up to 8 characters drawn beside the input, like X for Button 5. Left empty, one is made from its name.',
+      editDrawing: 'Place the inputs on the drawing and set their short names.',
+      offDrawing: 'Takes this input off the drawing. It stays on the controller.',
     },
     noIssues: 'No issues here.',
   },

@@ -19,6 +19,7 @@ import { downloadController } from '@web/ui/controllerFile';
 import type { LivePad } from './livePads';
 import { appSource, layoutIdHere, newConnection, ownerSource, testedHere } from './records';
 import InputDialog from './InputDialog.vue';
+import DrawingEditor from './DrawingEditor.vue';
 import Modal from './Modal.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
 import { ACTION_GROUPS, TYPE_ICON, actionGroup, actionGroupName, actionName, meter } from './ui';
@@ -56,6 +57,7 @@ const issuesHere = computed(() => new Set(issuesFor(props.db, props.modelId, pro
 const form = reactive({ name: '', maker: '', type: 'gamepad' as typeof CONTROLLER_TYPES[number], notes: '', status: 'guessed' as FactStatus });
 watch(model, (m) => { if (m) Object.assign(form, { name: m.name, maker: m.maker ?? '', type: m.type, notes: m.notes ?? '', status: m.status }); }, { immediate: true });
 const editingDetails = ref(false);
+const editingDrawing = ref(false);
 const detailsModal = ref<InstanceType<typeof Modal>>();
 function saveModel() {
   detailsModal.value?.close();
@@ -457,6 +459,10 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
     <div v-if="view === 'inputs'" class="workspace">
       <aside class="side">
         <div class="panel">
+          <div class="panel-head">
+            <h3>{{ ux.drawingTitle }}</h3>
+            <button type="button" class="sm" :disabled="!inputs.length" :title="tr.tips.editDrawing" @click="editingDrawing = true">✎ {{ ux.editDrawing }}</button>
+          </div>
           <div class="panel-body">
             <div class="drawing" :title="tr.tips.drawing" @click="pickOnDrawing" v-html="svg" />
           </div>
@@ -643,6 +649,8 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
       <p class="small faint">{{ ux.issuesElsewhere }}</p>
     </div>
 
+    <DrawingEditor v-if="editingDrawing && model" :type="model.type" :model-name="model.name" :inputs="inputs" :busy="busy"
+      @save-many="(list) => emit('saveMany', list)" @close="editingDrawing = false" />
     <InputDialog
       v-if="openInput"
       :key="openInput.id"

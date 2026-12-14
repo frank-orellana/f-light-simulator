@@ -1389,6 +1389,14 @@ export const es: Messages = {
     saveControl: 'Guardar el control',
     // The manager's screens, buttons and help (docs/CONTROLLER_DB.md, "The manager").
     ux: {
+      drawingTitle: 'Dibujo',
+      editDrawing: 'Editar dibujo',
+      drawingEditor: 'Editar el dibujo',
+      drawingEditorHelp: 'Arrastra cada entrada a donde está en el mando. Las flechas mueven la elegida, con Mayús de 10 en 10. Suéltala bajo la línea para quitarla del dibujo.',
+      notOnDrawing: 'Sin colocar',
+      offDrawing: 'Quitar',
+      changedCount: (n: number) => (n === 0 ? 'Aún sin cambios' : n === 1 ? '1 entrada cambiada' : `${n} entradas cambiadas`),
+      saveDrawing: 'Guardar dibujo',
       shortName: 'Nombre corto en el dibujo',
       colInputName: 'Nombre de la entrada',
       colInputNameTip: 'El nombre impreso en el mando, como SA o Throttle. Haz clic en una fila para editarla o asignarla.',
@@ -1553,6 +1561,8 @@ export const es: Messages = {
       importFile: 'Lee un archivo de mando guardado en los ajustes del juego y asigna sus acciones en la distribución mostrada, como supuestas.',
       exportFile: 'Guarda la distribución mostrada como un archivo de mando que el juego puede importar en sus ajustes.',
       shortName: 'Hasta 8 caracteres junto a la entrada en el dibujo, como X para el botón 5. Si se deja vacío, se hace uno a partir de su nombre.',
+      editDrawing: 'Coloca las entradas en el dibujo y pon sus nombres cortos.',
+      offDrawing: 'Quita esta entrada del dibujo. Sigue en el mando.',
     },
     noIssues: 'No hay problemas aquí.',
   },

@@ -245,3 +245,10 @@
 .cdb .chip .tag { margin-left: 5px; font-size: 10.5px; color: var(--muted); padding: 0 5px; border-radius: 8px; background: var(--surface-2); }
 .cdb .hints { border-color: #4cc3ff55; }
 .cdb .hints .channel-list li { gap: 10px; }
+.cdb .drawing.editor { touch-action: none; user-select: none; border: 1px dashed var(--line); border-radius: var(--r-sm); padding: 6px; outline: none; }
+.cdb .drawing.editor:focus-visible { border-color: var(--accent); }
+.cdb .drawing.editor svg { max-height: 52vh; }
+.cdb .drawing.editor .in { cursor: grab; }
+.cdb .editor-list { max-height: 28vh; overflow: auto; margin-top: 10px; }
+.cdb .editor-list li { gap: 8px; cursor: pointer; }
+.cdb .editor-list li.sel { background: var(--surface-2); }
