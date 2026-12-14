@@ -89,9 +89,19 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
 - **New controller:** from a connected one (name, type and how it is connected, then straight
   to the capture), from telemetry (one guessed input per channel players set up), or by hand.
 - **Controller page:** details, your photo (made smaller in the browser, at most 512 KB), the
-  drawing lit by a connected controller (click an input to find it in the table), inputs with
-  their default actions, connections, layouts with their match and channels, Ship, and the
-  issues that name it. Inputs can be copied from another model as a start.
+  drawing, inputs with their default actions, connections, layouts with their match and
+  channels, Ship, and the issues that name it. Inputs can be copied from another model as a
+  start. **Layout shown** picks which layout the drawing uses (by connection, browser, OS and
+  counts; the one the connected controller matches best by default). Under it, every raw
+  channel of the connected controller, lit while it moves, with the input the layout maps it
+  to or "not mapped": only mapped channels light their input on the drawing, so a channel
+  that moves but is not mapped needs a capture.
+- **Capture inputs or New layout for this browser:** Capture inputs captures into the layout
+  that matched the connected controller, even one made for another browser. New layout for
+  this browser makes an empty layout for this browser, system and connection first, so the
+  other one stays as it is: use it when the match is close or a guess.
+- **Back:** each screen is a browser history entry, so the Back button, the browser's back
+  button, Esc and B on a gamepad all go back. Every button has a tooltip.
 - **Capture:** move one input through all its positions and let go. The page shows every raw
   channel, finds the one that moved and guesses its kind (`packages/core/src/controllers/
   capture.ts`). You pick the input (one already there, or a new one with the maker's name), its

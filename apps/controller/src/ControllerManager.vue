@@ -2,7 +2,7 @@
 // The controller manager (docs/CONTROLLER_DB.md), its own dev app (pnpm --filter controller
 // dev). Lists the known controllers and the connected ones, and opens a model's page, the
 // capture flow, the controllers players connected, the known issues and the VR check.
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import type { ConnectionKind, ControllerDb } from '@f-light/core/controllers/db';
 import type { AnyRecord, RecordKind } from '@f-light/core/controllers/edit';
 import { bestLayout } from '@f-light/core/controllers/match';
@@ -29,13 +29,27 @@ const problem = ref('');
 const busy = ref(false);
 const notice = ref('');
 const page = ref<Page>({ page: 'list' });
-const history: Page[] = [];
 
 const nav = reactive({ paused: new Set<number>(), back });
 const { pads, values } = useLivePads(nav);
 
-function go(p: Page) { history.push(page.value); page.value = p; }
-function back() { page.value = history.pop() ?? { page: 'list' }; }
+// Pages are browser history entries, so the browser's back button, Esc, B on a gamepad and
+// the Back button all go to the same place.
+function go(p: Page) { page.value = p; window.history.pushState({ cdb: p }, ''); }
+function back() { if (page.value.page !== 'list') window.history.back(); }
+const onPop = (e: PopStateEvent) => { page.value = (e.state?.cdb as Page | undefined) ?? { page: 'list' }; };
+const onKey = (e: KeyboardEvent) => {
+  const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
+  if (e.key === 'Escape' && !typing) back();
+};
+onMounted(() => {
+  window.history.replaceState({ cdb: page.value }, '');
+  window.addEventListener('popstate', onPop);
+  window.addEventListener('keydown', onKey);
+});
+onBeforeUnmount(() => { window.removeEventListener('popstate', onPop); window.removeEventListener('keydown', onKey); });
+// A controller paused for a capture moves the focus again once the capture is left.
+watch(() => page.value.page, (p) => { if (p !== 'capture') nav.paused.clear(); });
 
 const why = (e: unknown) => (e instanceof ApiError
   ? e.code === 'forbidden' ? tr.forbidden : e.code === 'no_server' ? tr.noServer : `${tr.failed} ${e.message}`
@@ -124,7 +138,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
 <template>
   <main class="cdb">
     <header>
-      <button v-if="page.page !== 'list'" type="button" @click="back">{{ tr.back }}</button>
+      <button v-if="page.page !== 'list'" type="button" :title="tr.tips.back" @click="back">← {{ tr.back }}</button>
       <h1>{{ tr.title }}</h1>
       <span class="muted">{{ tr.here(describeSystem(sys)) }}</span>
     </header>
@@ -133,10 +147,10 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
 
     <template v-if="db && page.page === 'list'">
       <nav class="row">
-        <button type="button" :disabled="busy" @click="loadSeed">{{ tr.loadSeed }}</button>
-        <button type="button" @click="go({ page: 'seen' }); loadSeen()">{{ tr.seenTitle }}</button>
-        <button type="button" @click="go({ page: 'issues' })">{{ tr.issuesTitle(db.issues.length) }}</button>
-        <button type="button" :disabled="busy" @click="load">{{ tr.reload }}</button>
+        <button type="button" :disabled="busy" :title="tr.tips.loadSeed" @click="loadSeed">{{ tr.loadSeed }}</button>
+        <button type="button" :title="tr.tips.seen" @click="go({ page: 'seen' }); loadSeen()">{{ tr.seenTitle }}</button>
+        <button type="button" :title="tr.tips.issues" @click="go({ page: 'issues' })">{{ tr.issuesTitle(db.issues.length) }}</button>
+        <button type="button" :disabled="busy" :title="tr.tips.reload" @click="load">{{ tr.reload }}</button>
       </nav>
       <p class="muted">{{ tr.seedHelp }}</p>
 
@@ -149,14 +163,14 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
           <template v-if="matchOf(p)">
             <div>{{ tr.matches(matchOf(p)!.model.name, tr.quality[matchOf(p)!.quality], tr.status[matchOf(p)!.layout.status]) }}</div>
             <div class="row">
-              <button type="button" @click="go({ page: 'model', id: matchOf(p)!.model.id })">{{ tr.open }}</button>
-              <button type="button" @click="go({ page: 'capture', layoutId: matchOf(p)!.layout.id, pad: p.index })">{{ tr.capture }}</button>
-              <button v-if="matchOf(p)!.quality !== 'exact'" type="button" @click="newLayoutHere(p, matchOf(p)!.layout.connectionId)">{{ tr.layoutHere }}</button>
+              <button type="button" :title="tr.tips.open" @click="go({ page: 'model', id: matchOf(p)!.model.id })">{{ tr.open }}</button>
+              <button type="button" :title="tr.tips.capture" @click="go({ page: 'capture', layoutId: matchOf(p)!.layout.id, pad: p.index })">{{ tr.capture }}</button>
+              <button v-if="matchOf(p)!.quality !== 'exact'" type="button" :title="tr.tips.layoutHere" @click="newLayoutHere(p, matchOf(p)!.layout.connectionId)">{{ tr.layoutHere }}</button>
             </div>
           </template>
           <template v-else>
             <div>{{ tr.unknown }}</div>
-            <button v-if="adding !== p.index" type="button" @click="startAdd(p)">{{ tr.addThis }}</button>
+            <button v-if="adding !== p.index" type="button" :title="tr.tips.addThis" @click="startAdd(p)">{{ tr.addThis }}</button>
             <div v-else class="form">
               <label>{{ tr.name }} <input v-model="draft.name" maxlength="200"></label>
               <label>{{ tr.type }}
@@ -179,16 +193,16 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
             <tr v-for="m in modelsSorted" :key="m.id">
               <td>{{ m.name }} <span class="muted">{{ m.maker }}</span></td>
               <td>{{ t.controllerTypes[m.type] }}</td>
-              <td><span :class="['status', m.status]">{{ tr.status[m.status] }}</span></td>
+              <td><span :class="['status', m.status]" :title="tr.tips.status">{{ tr.status[m.status] }}</span></td>
               <td>{{ tr.layoutCount(countOf(m.id).connections, countOf(m.id).layouts, countOf(m.id).shipped) }}</td>
-              <td><button type="button" @click="go({ page: 'model', id: m.id })">{{ tr.open }}</button></td>
+              <td><button type="button" :title="tr.tips.open" @click="go({ page: 'model', id: m.id })">{{ tr.open }}</button></td>
             </tr>
           </tbody>
         </table>
         <div class="form row">
           <label>{{ tr.newByHand }} <input v-model="manual.name" maxlength="200" :placeholder="tr.name"></label>
           <select v-model="manual.type" :aria-label="tr.type"><option v-for="ty in CONTROLLER_TYPES" :key="ty" :value="ty">{{ t.controllerTypes[ty] }}</option></select>
-          <button type="button" :disabled="!manual.name.trim() || busy" @click="addManual">{{ tr.add }}</button>
+          <button type="button" :disabled="!manual.name.trim() || busy" :title="tr.tips.addByHand" @click="addManual">{{ tr.add }}</button>
         </div>
       </section>
     </template>
@@ -206,7 +220,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
         v-if="capturePad && captureLayout"
         :db="db" :layout="captureLayout" :pad="capturePad" :values="values" :sys="sys" :busy="busy"
         @pause="(on: boolean) => (on ? nav.paused.add(capturePad!.index) : nav.paused.delete(capturePad!.index))"
-        @save-many="saveMany"
+        @save-many="saveMany" @done="back"
       />
       <p v-else class="problem">{{ tr.padGone }}</p>
     </template>
@@ -221,9 +235,9 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
         <div v-for="(s, i) in row.saved.slice(0, 5)" :key="i" class="muted small">
           {{ s.browser ?? '?' }} · {{ tr.counts(!!s.standard, s.axes ?? 0, s.buttons ?? 0) }} · {{ Object.keys(s.layout ?? {}).length }} · {{ tr.installs(s.installs) }}
         </div>
-        <button v-if="row.modelId" type="button" @click="go({ page: 'model', id: row.modelId })">{{ tr.open }}</button>
+        <button v-if="row.modelId" type="button" :title="tr.tips.open" @click="go({ page: 'model', id: row.modelId })">{{ tr.open }}</button>
         <template v-else>
-          <button v-if="fromSeen !== row.key" type="button" @click="fromSeen = row.key">{{ tr.addThis }}</button>
+          <button v-if="fromSeen !== row.key" type="button" :title="tr.tips.addThis" @click="fromSeen = row.key">{{ tr.addThis }}</button>
           <ConnectionPicker v-else :label="tr.add" @pick="(k, v) => addFromSeen(row, k, v)" @cancel="fromSeen = null" />
         </template>
       </div>

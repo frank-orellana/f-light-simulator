@@ -76,7 +76,7 @@ async function checkInVr() {
   <section>
     <h2>{{ tr.vrSeenTitle }}</h2>
     <p class="muted">{{ vrReady ? tr.vrCheckHelp : tr.vrUnavailable }}</p>
-    <button v-if="vrReady" type="button" :disabled="inVr" @click="checkInVr">{{ tr.vrCheck }}</button>
+    <button v-if="vrReady" type="button" :disabled="inVr" :title="tr.tips.vrCheck" @click="checkInVr">{{ tr.vrCheck }}</button>
     <p v-if="vrProblem" class="problem">{{ vrProblem }}</p>
     <canvas ref="canvas" class="vr-canvas" />
     <p v-if="seen.length" class="muted">{{ tr.vrSeenHelp }}</p>
@@ -89,9 +89,9 @@ async function checkInVr() {
           <span :class="c.moved ? 'notice' : 'muted'">{{ c.moved ? tr.vrMoved(c.min.toFixed(2), c.max.toFixed(2)) : tr.vrStill(c.rest.toFixed(2)) }}</span>
         </li>
       </ul>
-      <button v-if="r.match" type="button" :disabled="busy || !r.channels.some((c) => c.moved)" @click="save(r)">{{ tr.vrSave }}</button>
+      <button v-if="r.match" type="button" :disabled="busy || !r.channels.some((c) => c.moved)" :title="tr.tips.vrSave" @click="save(r)">{{ tr.vrSave }}</button>
     </div>
-    <button v-if="seen.length" type="button" @click="clear">{{ tr.vrClear }}</button>
+    <button v-if="seen.length" type="button" :title="tr.tips.vrClear" @click="clear">{{ tr.vrClear }}</button>
   </section>
 </template>
 

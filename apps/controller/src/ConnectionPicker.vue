@@ -13,7 +13,7 @@ const via = ref('');
 
 <template>
   <div class="form row">
-    <label>{{ tr.connection }}
+    <label :title="tr.tips.connection">{{ tr.connection }}
       <select v-model="kind"><option v-for="k in CONNECTION_KINDS" :key="k" :value="k">{{ tr.connectionKinds[k] }}</option></select>
     </label>
     <label v-if="kind === 'other'">{{ tr.via }} <input v-model="via" maxlength="200" :placeholder="tr.viaExample"></label>

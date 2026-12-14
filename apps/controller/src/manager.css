@@ -1,6 +1,6 @@
 /* The controller manager: a plain dev page, readable on a phone and in the Quest browser. */
 .cdb { max-width: 1100px; margin: 0 auto; padding: 16px; font: 15px/1.4 system-ui, sans-serif; color: #e8ecf1; background: #12161c; min-height: 100vh; box-sizing: border-box; }
-.cdb header { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; }
+.cdb header { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; position: sticky; top: 0; z-index: 5; background: #12161c; padding: 8px 0; border-bottom: 1px solid #232a33; }
 .cdb h1 { font-size: 22px; margin: 0; }
 .cdb h2 { font-size: 18px; margin: 20px 0 8px; }
 .cdb h3 { font-size: 15px; margin: 14px 0 6px; }
@@ -50,3 +50,7 @@
 .cdb .ch.known { background: #1d3328; }
 .cdb .ch.moved { background: #2d5f99; }
 .cdb .ch.skipped { opacity: 0.4; }
+.cdb span[title], .cdb label[title] { cursor: help; }
+.cdb .layout.shown { border-left: 3px solid #4cc3ff; padding-left: 8px; }
+.cdb .ch.lit { background: #2d5f99; }
+.cdb .ch.unmapped { outline: 1px dashed #6a7480; }

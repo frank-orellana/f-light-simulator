@@ -71,10 +71,10 @@ const ship = (i: KnownIssue, on: boolean) => emit('save', 'issue', {
   <section class="issues">
     <h2>{{ tr.issuesTitle(db.issues.length) }}</h2>
     <div class="row">
-      <select v-model="filter" :aria-label="tr.show">
+      <select v-model="filter" :aria-label="tr.show" :title="tr.tips.filter">
         <option value="all">{{ tr.showAll }}</option><option value="open">{{ tr.showOpen }}</option><option value="here">{{ tr.showHere }}</option>
       </select>
-      <button type="button" @click="edit(null)">{{ tr.addIssue }}</button>
+      <button type="button" :title="tr.tips.addIssue" @click="edit(null)">{{ tr.addIssue }}</button>
     </div>
 
     <div v-if="editing" class="card form">
@@ -116,8 +116,8 @@ const ship = (i: KnownIssue, on: boolean) => emit('save', 'issue', {
       </div>
       <div class="row">
         <button type="button" @click="edit(i)">{{ tr.edit }}</button>
-        <button type="button" @click="toggle(i)">{{ i.state === 'open' ? tr.markFixed : tr.markOpen }}</button>
-        <button type="button" @click="ship(i, i.status !== 'shipped')">{{ i.status === 'shipped' ? tr.unship : tr.ship }}</button>
+        <button type="button" :title="tr.tips.markFixed" @click="toggle(i)">{{ i.state === 'open' ? tr.markFixed : tr.markOpen }}</button>
+        <button type="button" :title="tr.tips.shipIssue" @click="ship(i, i.status !== 'shipped')">{{ i.status === 'shipped' ? tr.unship : tr.ship }}</button>
         <button type="button" class="danger" @click="emit('remove', 'issue', i.id)">{{ tr.remove }}</button>
       </div>
     </div>
