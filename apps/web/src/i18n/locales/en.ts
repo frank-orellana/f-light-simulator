@@ -290,6 +290,7 @@ export const en = {
   mapRunwayCount: (n: number) => (n === 1 ? '1 runway' : `${n} runways`),
   imageryCredit: (source: string) => `Aerial imagery: ${source}`,
   terrainCredit: (source: string) => `Elevation: ${source}`,
+  mapDataCredit: (source: string) => `Map & buildings data: ${source}`,
   maps: {
     marshfield: { name: 'Marshfield, MA', description: 'A real municipal airport by the marshes: one long runway. The place to start.' },
     town: { name: 'Town airfield', description: 'Two strips, hangars and a flat roof to land on. For practice.' },

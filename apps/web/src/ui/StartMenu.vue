@@ -214,9 +214,15 @@ const title = computed(() => ({
   mode: t.title, select: t.flightTitle, training: t.trainingTitle, race: t.raceTitle, maps: t.chooseMap,
 })[screen.value]);
 const back = computed(() => backFrom(screen.value, mode.value));
-const credits = computed(() => [...new Set(shownMaps.value.flatMap((m) => [
-  m.imageryCredit && t.imageryCredit(m.imageryCredit), m.terrainCredit && t.terrainCredit(m.terrainCredit),
-]).filter((c): c is string => !!c))]);
+const credits = computed(() => {
+  const list = shownMaps.value.flatMap((m) => [
+    m.imageryCredit && t.imageryCredit(m.imageryCredit), m.terrainCredit && t.terrainCredit(m.terrainCredit),
+  ]).filter((c): c is string => !!c);
+  if (list.length || (props.places?.length ?? 0) > 0 || otherAirports.value.length > 0) {
+    list.push(t.mapDataCredit('© OpenStreetMap contributors (ODbL 1.0)'));
+  }
+  return [...new Set(list)];
+});
 const summary = computed(() => (soon.value
   ? t.comingSoon(text(aircraft.value).name)
   : t.readyAt(text(aircraft.value).name, place(map.value).name)));

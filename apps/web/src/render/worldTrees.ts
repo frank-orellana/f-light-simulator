@@ -54,6 +54,7 @@ interface TileEntry {
   builtScenery?: SceneryDetail;
   builtSkip?: number;
   builtGroundRev?: number;
+  builtSurfaceRev?: number;
   used: number;
 }
 
@@ -163,6 +164,7 @@ export function createWorldTrees(scene: Scene) {
     entry.builtScenery = undefined;
     entry.builtSkip = undefined;
     entry.builtGroundRev = undefined;
+    entry.builtSurfaceRev = undefined;
   }
 
   function buildTileMesh(entry: TileEntry) {
@@ -185,9 +187,10 @@ export function createWorldTrees(scene: Scene) {
       const t = entry.trees[i];
       const x = r.x0 + t.u * width;
       const z = r.z0 + t.v * depth;
-      // Skip trees inside the POI's own dense trees.bin square or on runways/aprons.
+      // Skip trees inside the POI's own dense trees.bin square or on runways/taxiways/aprons.
       if (treeSkip > 0 && Math.abs(x) < treeSkip && Math.abs(z) < treeSkip) continue;
       if (paving.length && onPaving(paving, x, z)) continue;
+      if (map.world?.surfaceAt(x, z, 6)) continue;
 
       const ground = heightAt(map, x, z);
       const rn = (k: number) => pick(seedBase + i + k * 0.137);
@@ -217,6 +220,7 @@ export function createWorldTrees(scene: Scene) {
     entry.builtScenery = scenery;
     entry.builtSkip = treeSkip;
     entry.builtGroundRev = map.world?.revision ?? 0;
+    entry.builtSurfaceRev = map.world?.surfaceRevision ?? 0;
     if (!matrices.length) return;
 
     const mesh = template.quad.clone(`worldTrees@${tileName(entry.tile)}`);
@@ -334,10 +338,12 @@ export function createWorldTrees(scene: Scene) {
         } else {
           entry.used = clock;
           const groundRev = map.world?.revision ?? 0;
+          const surfaceRev = map.world?.surfaceRevision ?? 0;
           if (entry.status === 'ready' && (
             entry.builtScenery !== scenery
             || entry.builtSkip !== treeSkip
             || entry.builtGroundRev !== groundRev
+            || entry.builtSurfaceRev !== surfaceRev
             || (!entry.mesh && entry.trees?.length)
           )) {
             buildTileMesh(entry);
