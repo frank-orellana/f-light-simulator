@@ -9,15 +9,18 @@ import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileS
 import { dirname, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
+import { bakeSingleOpenFreeMapAerowayTile } from './openFreeMapAeroways.ts';
 import { bakeSingleOpenFreeMapBuildingTile } from './openFreeMapBuildings.ts';
 import { ESA_WORLDCOVER_FOREST } from './recipes.ts';
-import { tileBounds, tileName, WORLD_BUILDING_ZOOM, WORLD_TILES, WORLD_TREE_ZOOM, type TileKey } from './simCore.ts';
+import {
+  tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_TILES, WORLD_TREE_ZOOM, type TileKey,
+} from './simCore.ts';
 import { bakeCoarseTerrainTile } from './worldGlobal.ts';
 import { bakeSingleImageryTile, resolveSourcesById, type WorldImagerySource } from './worldImagery.ts';
 import { bakeSingleTerrainTile } from './worldTerrain.ts';
 import { bakeSingleEsaTreeTile } from './worldTrees.ts';
 
-export type DynamicTileKind = 'terrain' | 'imagery' | 'trees' | 'buildings';
+export type DynamicTileKind = 'terrain' | 'imagery' | 'trees' | 'buildings' | 'aeroways';
 
 const MA_BBOX = { south: 41.2, north: 42.9, west: -73.55, east: -69.9 };
 const US_BBOXES = [
@@ -61,6 +64,7 @@ const limiters: Record<DynamicTileKind, Semaphore> = {
   imagery: new Semaphore(4),
   trees: new Semaphore(2),
   buildings: new Semaphore(3),
+  aeroways: new Semaphore(3),
 };
 const sourceCache = new Map<string, WorldImagerySource[]>();
 const esaSampler = new EsaWorldCoverSampler();
@@ -100,6 +104,7 @@ export function isValidDynamicTile(kind: DynamicTileKind, tile: TileKey): boolea
   if (x < 0 || x >= max || y < 0 || y >= max) return false;
   if (kind === 'trees') return z === WORLD_TREE_ZOOM;
   if (kind === 'buildings') return z === WORLD_BUILDING_ZOOM;
+  if (kind === 'aeroways') return z === WORLD_AEROWAY_ZOOM;
   return (z >= WORLD_TILES.minZoom && z <= WORLD_TILES.maxZoom) || z === 6 || z === 3;
 }
 
@@ -156,9 +161,12 @@ export async function getOrBakeWorldTile(
       } else if (kind === 'trees') {
         out = await bakeSingleEsaTreeTile(tile, esaSampler, ESA_WORLDCOVER_FOREST);
         detail = 'world-esa-worldcover';
-      } else {
+      } else if (kind === 'buildings') {
         out = await bakeSingleOpenFreeMapBuildingTile(tile);
         detail = 'world-openfreemap-buildings';
+      } else {
+        out = await bakeSingleOpenFreeMapAerowayTile(tile);
+        detail = 'world-openfreemap-aeroways';
       }
       if (!out) return null;
       const buf = Buffer.isBuffer(out) ? out : Buffer.from(out.buffer, out.byteOffset, out.byteLength);

@@ -16,4 +16,8 @@ export {
 export {
   encodeWorldBuildings, WORLD_BUILDING_ZOOM, worldBuildingTilesAround, type WorldBuilding,
 } from '../../../../packages/core/src/worldBuildings.ts';
+export {
+  encodeWorldAeroways, WORLD_AEROWAY_ZOOM, worldAerowayTilesAround,
+  type AerowaySurface, type WorldAeroways, type WorldApron, type WorldGate, type WorldHelipad, type WorldTaxiway,
+} from '../../../../packages/core/src/worldAeroways.ts';
 export type { BuildingKind, BuildingRow } from '../../../../packages/core/src/buildings.ts';

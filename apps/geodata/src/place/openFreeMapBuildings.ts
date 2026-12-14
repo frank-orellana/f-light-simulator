@@ -40,7 +40,7 @@ async function getTileUrlTemplate(): Promise<string> {
   return (cachedTemplate = j.tiles[0]);
 }
 
-async function fetchCachedPbf(tile: TileKey): Promise<Buffer | null> {
+export async function fetchCachedOpenFreeMapPbf(tile: TileKey): Promise<Buffer | null> {
   const file = join(BUILD_CACHE, 'openfreemap', String(tile.z), String(tile.y), `${tile.x}.pbf`);
   if (!network.noCache && existsSync(file)) {
     const buf = readFileSync(file);
@@ -71,7 +71,7 @@ async function fetchCachedPbf(tile: TileKey): Promise<Buffer | null> {
 
 // --- Minimal Protobuf & MVT v2 decoder (building layer only) -----------------------------
 
-class PbReader {
+export class PbReader {
   readonly buf: Buffer;
   pos: number;
   readonly end: number;
@@ -110,7 +110,7 @@ class PbReader {
   }
 }
 
-function decodeValue(buf: Buffer): string | number | boolean | undefined {
+export function decodeMvtValue(buf: Buffer): string | number | boolean | undefined {
   const r = new PbReader(buf);
   while (r.pos < r.end) {
     const tag = r.varint();
@@ -135,7 +135,7 @@ interface RawMvtBuilding {
   extent: number;
 }
 
-function decodeGeometryRings(geom: number[]): [number, number][][] {
+export function decodeMvtGeometryRings(geom: number[]): [number, number][][] {
   const rings: [number, number][][] = [];
   let cur: [number, number][] | null = null;
   let x = 0, y = 0;
@@ -182,7 +182,7 @@ function decodeBuildingLayer(buf: Buffer): RawMvtBuilding[] {
     if (field === 1 && wire === 2) name = r.bytes().toString('utf8');
     else if (field === 2 && wire === 2) rawFeatures.push(r.bytes());
     else if (field === 3 && wire === 2) keys.push(r.bytes().toString('utf8'));
-    else if (field === 4 && wire === 2) values.push(decodeValue(r.bytes()));
+    else if (field === 4 && wire === 2) values.push(decodeMvtValue(r.bytes()));
     else if (field === 5 && wire === 0) extent = r.varint();
     else r.skip(wire);
   }
@@ -218,7 +218,7 @@ function decodeBuildingLayer(buf: Buffer): RawMvtBuilding[] {
       if (tags[t] === hKey && typeof values[tags[t + 1]] === 'number') height = values[tags[t + 1]] as number;
       if (tags[t] === minHKey && typeof values[tags[t + 1]] === 'number') minHeight = values[tags[t + 1]] as number;
     }
-    const rings = decodeGeometryRings(geom);
+    const rings = decodeMvtGeometryRings(geom);
     if (rings.length) out.push({ id, rings, height, minHeight, extent });
   }
   return out;
@@ -319,7 +319,7 @@ function classifyBuilding(
 
 /** Bakes a single z14 OpenFreeMap MVT tile into an FLWB v1 binary buffer. */
 export async function bakeSingleOpenFreeMapBuildingTile(tile: TileKey): Promise<Uint8Array> {
-  const pbf = await fetchCachedPbf(tile);
+  const pbf = await fetchCachedOpenFreeMapPbf(tile);
   if (!pbf) return encodeWorldBuildings([]);
   const raw = decodeMvtBuildings(pbf);
   if (!raw.length) return encodeWorldBuildings([]);
