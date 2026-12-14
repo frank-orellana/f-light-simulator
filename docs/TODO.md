@@ -22,24 +22,6 @@ The user has started both; bring in their work, then build on it.
       its `data/cache/build`), check each source's licence and attribution, and use it for the
       Plymouth and Boston maps (Maps, below).
 
-## From the user's notes (2026-12-12)
-- [P] In progress. Speed feels slower than the OSD's (e.g. 50 km/h between buildings). Dev builds show a
-      "Real" line under the frame rate (`dev/speedCheck.ts`; dev always shows the frame
-      rate): ground covered per second of browser time, and sim seconds per real second. Fly through town and compare. Suspect: App.vue cuts
-      each frame to 0.1 s, so under 10 fps the sim runs slower than real time (rate below 1×)
-      while the OSD still shows the true sim speed. If Real matches Speed at 1×, it is the camera
-      (field of view, scale of the buildings). Remove the check once settled.
-
-## From the user's notes (2026-12-13)
-Controller and crash notes from testing a RadioMaster Pocket on Windows 11, Edge, USB-C.
-- [P] RadioMaster Pocket over USB-C in Edge: the SA and SB switches are read as axes, and the SI
-      dial as Button 2. Maybe a browser quirk (a guess); if so, the known-controller names below
-      can fix it. Over Bluetooth, SB showed nothing in the raw channels (Bluetooth HID may carry
-      only 8 channels); over USB it does show, as an axis.
-- [P] Known controllers: name their inputs as the radio labels them (SE rather than Button 1,
-      for buttons and axes), from a list of known layouts (CONTROLLERS.md, Gaps 7). Being built:
-      "Controller database" below.
-
 ## Controller database (from 2026-12-14)
 The owner's request (2026-12-14): a controller manager and a database of known controllers on
 the server, so a new player's controller gets good defaults (check your settings) instead of a
@@ -73,7 +55,11 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
 ### Open
 - **Sim time on slow devices.** Each frame is cut to 0.1 s, so under 10 fps the sim runs in
   slow motion. Races and lessons are timed in sim time. Is that fair enough for leaderboards,
-  or should slow runs be flagged? (See "Speed feels slower" above.)
+  or should slow runs be flagged? Speed can feel slower than the OSD (for example, 50 km/h
+  between buildings). Dev builds show a "Real" line under the frame rate
+  (`dev/speedCheck.ts`): ground covered per second of browser time and sim seconds per real
+  second. Fly through town and compare. If Real matches Speed at 1x, the camera's field of view
+  or building scale may be the cause; remove the diagnostic once settled.
 - **Several views at once.** Radio screen, VR eyes, split-screen goggles and extra monitors:
   one scene with a list of cameras and viewports, or one renderer per window? Started:
   camera rigs (`render/cameras.ts`); the radio screen is a second view.
@@ -117,6 +103,10 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
 
 ## Bugs and checks
 Known issues, to deal with later:
+- [P] RadioMaster Pocket (Windows 11, Edge, tested 2026-12-13): over USB-C, SA and SB read as
+      axes and the SI dial as Button 2. This may be a browser quirk. Over Bluetooth, SB was
+      absent from the raw channels; over USB it appears as an axis. Verify the behavior and
+      layout on each connection (see the controller database hardware checks above).
 - [ ] Switch Pro controller (Windows 11, Bluetooth, 2026-12-11): in Firefox its sticks are not
       seen, only its buttons; Edge works. Find out what Firefox reports (axes count, mapping)
       and whether it needs its own layout. (Over a USB cable Windows does not show it at all,
@@ -150,7 +140,8 @@ Known issues, to deal with later:
       WebAssembly module loaded on demand (LGPL-2.1: library source offered, replaceable
       module, no ban on reverse engineering in our terms; not on consoles).
 - [ ] Controllers (setup, guided calibration for every type, dead zone, switches, built-in
-      setups, rigs, suggestions, controller database): see docs/CONTROLLERS.md, Gaps.
+      setups, rigs and suggestions): the known-controller database and maker-name labels are
+      built (DONE.md); see docs/CONTROLLERS.md, Gaps for remaining work.
 - [ ] The easy and trainer levels' own rates are still fixed.
 - [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
       profile, opened from the selection screens, before or during a flight): the FPV camera
