@@ -60,49 +60,56 @@ Third round of testing, on main after the 2026-12-13 fixes. The rest of these no
 (DONE.md).
 - [ ] Drones need their own horizon, unlike the airplane's attitude indicator: the Betaflight
       OSD below. The layout editor should allow for it already, with a layout per aircraft
-      category ("OSD per aircraft category" under Decide early; "OSD for drones" under Screen
-      and settings).
+      ("OSD per aircraft" under Decide early; "OSD for drones" under Screen and settings).
 - [ ] Poles above the ground (floating) should count a pass above and below them, like a bar
       past its ends. Inclined poles may come later, so one component that turns sideways to be
       a pole, a bar or an inclined pole, with the same rules for each (Race mode, below).
 
 ## Decide early
 Cheap to allow for now, expensive to retrofit. Check these before building nearby code.
-- **Renderer with any number of views.** Multiple monitors, VR and split-screen goggles all
-  need several cameras or viewports. Started: camera rigs are separate (`render/cameras.ts`)
-  and the radio screen is a second view.
-- **OSD per aircraft category.** Elements and layouts may differ for airplanes and drones
-  (a drone's Betaflight-style horizon, the user's notes of 2026-12-14); the layout editor too.
-- **Accounts with linked logins.** One account, many logins (Google, Steam, Google Play…),
-  so linking is built in, not bolted on.
-- **Maps as data.** Terrain, spawn points, gates and mission triggers in a format that
-  doesn't depend on the renderer, so maps can be made outside the code. Started: the test
-  field is data in core `map.ts` (size, start, hills as a height function, trees). Race
-  tracks and map objects are versioned JSON beside the map (RACING.md).
-- **Terrain in parts (streaming).** Large maps load tiles near the aircraft and every
-  camera, at lower detail far away. Started: real terrain per map in 512 m chunks of their
-  own detail (TERRAIN.md). Next: POI packages (shipped or downloaded), a floating origin for
-  the physics once flights pass about 50 km. See TERRAIN.md "Plan: fly anywhere".
-- **Performance budget.** Old phones must stay playable. Follow ARCHITECTURE.md
+
+### Open
+- **Sim time on slow devices.** Each frame is cut to 0.1 s, so under 10 fps the sim runs in
+  slow motion. Races and lessons are timed in sim time. Is that fair enough for leaderboards,
+  or should slow runs be flagged? (See "Speed feels slower" above.)
+- **Several views at once.** Radio screen, VR eyes, split-screen goggles and extra monitors:
+  one scene with a list of cameras and viewports, or one renderer per window? Started:
+  camera rigs (`render/cameras.ts`); the radio screen is a second view.
+- **Accounts.** Which sign-in (planned: better-auth on Workers + D1), and how do Google,
+  Steam, Google Play… logins link to one account? Nothing is built yet; progress is offline-first.
+- **Map content beyond the ground.** Spawn points, gates and mission triggers: inside
+  `place.json`, or as versioned overlays that name a `placeId`, as race tracks do
+  (RACING.md)? One format for geodata, the track builder and the map editor.
+- **Positions across the world.** Once flights pass about 50 km, the physics frame must move
+  (floating origin, TERRAIN.md "Plan: fly anywhere"). Do tracks, missions and multiplayer
+  store positions as latitude and longitude, or as a map's local metres?
+- **Aircraft as data.** Aircraft are TypeScript (core `aircraft.ts`). Move them to JSON
+  beside their glTF models, so tools and another engine can load them?
+- **Networking.** Multiplayer rooms and phone-as-controller need one shared pairing and
+  connection. Which room server (Durable Objects are Cloudflare-only; a Node WebSocket
+  server can move), and which link for the phone (WebRTC or a relay)? The load is rooms and
+  sync, not physics: measure before choosing.
+- **Player content.** Who may publish tracks (later maps), and how are they moderated and
+  stored? (RACING.md: undecided.)
+- **Business model.** Free, paid, in-app purchases or affiliate links? It shapes accounts,
+  store builds and which content is downloadable.
+- **Desktop shell.** Electron or another, for Steam and multiple monitors? It must run WebXR
+  (SteamVR's OpenXR) and read controllers.
+
+### Decided (keep to these)
+- **OSD per aircraft** (2026-12-13): each aircraft has its own elements and layout, in the
+  layout editor too (a drone's Betaflight-style horizon). In progress.
+- **Performance budget.** A 2019 budget phone stays playable. Follow ARCHITECTURE.md
   "Performance"; anything that trades looks for speed joins the graphics presets.
-- **Vegetation by distance, one forest for all.** Trees get their level of detail from
-  distance (models, impostors, nothing); presets only move the rings and thin the far
-  forest. Every tree is solid on every device, and every tree near the camera or the
-  aircraft is drawn, so the game is fair across devices. See TREES.md.
-- **Engine-neutral content.** Models in glTF, maps and aircraft in JSON. No Babylon-only
-  formats, so another renderer or engine can load the same content.
-- **Physics tests as data.** Inputs and expected outputs in JSON files, so a port to
-  another language (or to WebAssembly) can be checked against the same cases.
-- **Core language.** Stay in TypeScript for now. Revisit (Rust or C++ to WebAssembly)
-  when one is true: a console port is real, JSBSim becomes the main flight model, or the
-  physics is too slow in JS. Until then, keep core small, pure and covered by the test data.
-- **Controller-first menus.** Every screen usable with a gamepad alone (focus moves through
-  buttons), as consoles, TVs and Steam Deck need; touch and mouse stay as extras.
-- **Networking once.** Multiplayer rooms and the phone-as-controller both need pairing and
-  a live connection; build one mechanism for both. Choose the room server with portability
-  in mind (Durable Objects are Cloudflare-only).
-- **Scaling.** Will the architecture scale? The sim runs on each device, so the load is
-  rooms and sync, not physics. Measure before choosing.
+- **Vegetation by distance, one forest for all.** Presets only move the detail rings and thin
+  the far forest; every tree is solid, and near trees are drawn on every device (TREES.md).
+- **Engine-neutral content.** glTF models, JSON maps, places and tracks; no Babylon-only formats.
+- **Physics tests as data.** JSON cases (`packages/core/test/cases/`) that a port can rerun.
+- **Core language: TypeScript.** Revisit (Rust or C++ to WebAssembly) only for a real
+  console port or physics too slow in JS. Keep core small, pure and covered by the cases.
+  Flight models are our own; JSBSim is a maybe for full-size aircraft (FLIGHT_MODEL.md).
+- **Controller-first menus.** Every screen works with a gamepad alone (consoles, TVs, Steam
+  Deck); touch and mouse are extras.
 
 ## Bugs and checks
 Known issues, to deal with later:
