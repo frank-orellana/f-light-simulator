@@ -460,6 +460,22 @@ The plan is TREES.md; steps in its order.
 ## Geodata
 
 ### Next
+- [ ] **POI detail tiers (Hero / High / Medium / Low) & streaming caps:** classify POIs by target
+      fidelity so build time, bundle size, and runtime CDN streaming stay predictable:
+      - *Hero*: auto-targets the sharpest native zoom available at the centre, custom/polygon
+        high-detail footprint, full high-zoom streaming (`z15`–`z16`), rich features.
+      - *High* (current default): auto-scaled imagery rings + `z14`/`z15` streaming detail zone.
+      - *Medium / Low*: compact baked base with lower streaming zoom cap (`z13`–`z14`) to control
+        bandwidth/storage costs (with optional higher-zoom streaming unlocked for supporter/paid
+        tiers later).
+- [ ] **Non-rectangular & tile-painted high-detail zones (`z15`–`z16+`):** extend `detailZones`
+      beyond circles/squares so authors can draw polygons or paint specific `z15`/`z16` tiles in
+      geodata (e.g., Logan Airport + downtown Boston skyline + harbor islands, without wasting tiles
+      over open ocean or empty desert), stored as `detailPolygons` / `detailTiles` in `place.json`.
+- [ ] **High-detail local terrain (1–3 m LiDAR / regional DEMs) for terrain-critical POIs:** allow
+      select mountain strips, canyons, islands, and sloped bush airfields to build `terrain.bin`
+      (and high-zoom terrain tiles) from USGS 3DEP 1 m LiDAR or regional high-res DEMs instead of
+      only AWS Terrarium (~10–30 m), preserving crisp ridge lines and real runway slope.
 - [ ] **Tree exclusion from buildings & streets (auto + manual):** coarse 10 m ESA WorldCover pixels
       can place trees inside buildings or on roads. Automatically exclude streamed/built trees
       overlapping building footprints (`FLWB` / `buildings.json`) and OSM road corridors (from the
