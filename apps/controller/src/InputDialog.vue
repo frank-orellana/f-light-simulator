@@ -75,7 +75,23 @@ watch(() => (props.pad ? props.values.get(props.pad.index) : undefined), (v) => 
   stopListening();
 });
 watch(() => map.channel, (c) => { if (heard.value && heard.value.channel !== c) heard.value = null; });
-onBeforeUnmount(stopListening);
+
+// Confirming a channel picked by hand: moving the input while it is picked counts as hearing it,
+// so the mapping saves as tested without pressing Listen first.
+let confirm: ChannelWatch | null = null;
+const confirming = computed(() => !!props.pad && !listening.value && map.channel >= 0 && heard.value?.channel !== map.channel);
+watch([confirming, () => map.channel], ([on]) => {
+  confirm = on && props.pad ? new ChannelWatch(props.pad.axes) : null;
+  if (props.pad) emit('pause', on || listening.value, props.pad.index); // the pad being mapped must not move the page
+}, { immediate: true });
+watch(() => (props.pad ? props.values.get(props.pad.index) : undefined), (v) => {
+  if (!confirm || !v || map.channel < 0) return;
+  confirm.update(v);
+  if (!confirm.moved().includes(map.channel)) return;
+  const g = confirm.guess(map.channel, v[map.channel] ?? 0);
+  heard.value = { channel: map.channel, rest: Math.round((g?.rest ?? 0) * 1000) / 1000 };
+});
+onBeforeUnmount(() => { stopListening(); if (props.pad) emit('pause', false, props.pad.index); });
 
 const replaces = computed(() => (map.channel >= 0 ? holder(map.channel) : []));
 const by = () => localStorage.getItem('controllerDb.testedBy')?.trim();
@@ -176,7 +192,11 @@ function saveInput() {
         </div>
         <p v-if="replaces.length" class="callout warn small">{{ tr.replaces(channelName(map.channel), replaces.join(', ')) }}</p>
         <div class="spread">
-          <span class="small muted">{{ map.channel < 0 ? '' : heard?.channel === map.channel ? tr.savesTested : tr.savesGuessed }}</span>
+          <span v-if="map.channel >= 0" class="row small" role="status">
+            <span :class="['pill', heard?.channel === map.channel ? 'tested' : 'guessed']">{{ heard?.channel === map.channel ? tr.confirmedPill : tr.notConfirmedPill }}</span>
+            <span class="muted">{{ heard?.channel === map.channel ? tr.savesTested(channelName(map.channel)) : pad ? tr.savesGuessed(channelName(map.channel)) : tr.savesGuessedNoPad }}</span>
+          </span>
+          <span v-else />
           <button type="button" class="primary" :disabled="map.channel < 0 || busy" :title="tr.tips.saveMapping" @click="saveMapping">
             {{ map.channel < 0 ? tr.pickChannel : tr.saveMapping(channelName(map.channel)) }}</button>
         </div>

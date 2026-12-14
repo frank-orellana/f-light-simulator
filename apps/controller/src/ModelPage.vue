@@ -533,7 +533,10 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
       </div>
       <p v-if="chanOthers.length && !chanOthers.includes(inputs.find((x) => x.id === chanForm.input)?.label ?? '')" class="callout warn small">
         {{ tr.replaces(chanInfo.name, chanOthers.join(', ')) }}</p>
-      <p class="small muted">{{ everMoved.has(chan) ? tr.savesTested : tr.savesGuessed }}</p>
+      <p class="row small" role="status">
+        <span :class="['pill', everMoved.has(chan) ? 'tested' : 'guessed']">{{ everMoved.has(chan) ? tr.confirmedPill : tr.notConfirmedPill }}</span>
+        <span class="muted">{{ everMoved.has(chan) ? tr.savesTested(chanInfo.name) : tr.savesGuessed(chanInfo.name) }}</span>
+      </p>
       <template #footer>
         <button type="button" class="ghost" @click="chanModal?.close()">{{ tr.cancel }}</button>
         <button type="button" class="primary" :disabled="busy || (!chanForm.input && !chanForm.label.trim())" @click="saveChannelPick">{{ tr.saveMapping(chanInfo.name) }}</button>
