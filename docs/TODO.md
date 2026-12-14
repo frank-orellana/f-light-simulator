@@ -15,36 +15,57 @@ Finished items are in [docs/others/DONE.md](others/DONE.md), in the same section
 Cheap to allow for now, expensive to retrofit. Check these before building nearby code.
 
 ### Open
-- **Sim time on slow devices.** Each frame is cut to 0.1 s, so under 10 fps the sim runs in
-  slow motion. Races and lessons are timed in sim time. Is that fair enough for leaderboards,
-  or should slow runs be flagged? Speed can feel slower than the OSD (for example, 50 km/h
-  between buildings). Dev builds show a "Real" line under the frame rate
-  (`dev/speedCheck.ts`): ground covered per second of browser time and sim seconds per real
-  second. Fly through town and compare. If Real matches Speed at 1x, the camera's field of view
-  or building scale may be the cause; remove the diagnostic once settled.
-- **Several views at once.** Radio screen, VR eyes, split-screen goggles and extra monitors:
-  one scene with a list of cameras and viewports, or one renderer per window? Started:
-  camera rigs (`render/cameras.ts`); the radio screen is a second view.
-- **Accounts.** Which sign-in (planned: better-auth on Workers + D1), and how do Google,
-  Steam, Google Play… logins link to one account? Nothing is built yet; progress is offline-first.
-- **Map content beyond the ground.** Spawn points, gates and mission triggers: inside
-  `place.json`, or as versioned overlays that name a `placeId`, as race tracks do
-  (RACING.md)? One format for geodata, the track builder and the map editor.
-- **Positions across the world.** Once flights pass about 50 km, the physics frame must move
-  (floating origin, TERRAIN.md "Plan: fly anywhere"). Do tracks, missions and multiplayer
-  store positions as latitude and longitude, or as a map's local metres?
-- **Aircraft as data.** Aircraft are TypeScript (core `aircraft.ts`). Move them to JSON
-  beside their glTF models, so tools and another engine can load them?
-- **Networking.** Multiplayer rooms and phone-as-controller need one shared pairing and
-  connection. Which room server (Durable Objects are Cloudflare-only; a Node WebSocket
-  server can move), and which link for the phone (WebRTC or a relay)? The load is rooms and
-  sync, not physics: measure before choosing.
-- **Player content.** Who may publish tracks (later maps), and how are they moderated and
-  stored? (RACING.md: undecided.)
-- **Business model.** Free, paid, in-app purchases or affiliate links? It shapes accounts,
-  store builds and which content is downloadable.
-- **Desktop shell.** Electron or another, for Steam and multiple monitors? It must run WebXR
-  (SteamVR's OpenXR) and read controllers.
+- **Slow-device timing and ranked scores.** Simulation-time scoring is already the decision:
+  race times are interpolated within the physics step (`RACING.md`). Decide the remaining
+  policy for runs where the simulation falls behind wall time (the 0.1 s frame cap causes this
+  below 10 fps): accept them, warn, flag them only for online leaderboards, or exclude them
+  from leaderboards and personal bests. If flagging/excluding, choose the real-time-factor
+  threshold and whether the same policy applies to lesson results. Use the dev `Real` speed
+  check (`dev/speedCheck.ts`) to measure before setting a threshold.
+- **Multiple simultaneous views.** Choose how the radio screen, VR eyes, split-screen goggles
+  and extra monitors are rendered: one Babylon engine/scene with multiple cameras and
+  viewports, or separate engines/canvases for independent windows. The radio screen already
+  adds a camera pass; every additional view costs rendering time (ARCHITECTURE.md, Performance).
+  Decide which views must run simultaneously and on which platforms.
+- **Accounts and profile sync.** The planned backend is better-auth on Workers + D1, and the
+  game remains offline-first (ARCHITECTURE.md, Account sync). Decide: which sign-in methods to
+  launch with (for example Google OAuth, email/passkey, or platform sign-in such as Steam or
+  Google Play); whether another provider is linked only by an explicit user action or
+  automatically by verified email; and how to resolve two devices' offline edits (field-wise
+  merge, latest update wins, or ask the player). Achievement progress already has a monotonic
+  merge rule.
+- **Map content boundary.** Decide whether map-specific spawns, props and mission triggers live
+  in the POI's `place.json`, or in separate, versioned overlays that reference a `placeId`.
+  Keeping everything in `place.json` gives one package to build and load; overlays let tracks,
+  missions and map objects evolve independently of terrain and imagery. Tracks already use
+  versioned JSON per map (`RACING.md`); decide which other map content should use that overlay.
+- **Coordinates for world-spanning content.** Choose the canonical stored coordinates for
+  tracks, missions and multiplayer positions: local metres relative to a map; latitude,
+  longitude and altitude; or geographic coordinates as canonical data with local metres
+  derived for simulation. `TERRAIN.md` plans a floating origin for flights beyond roughly
+  50 km; that solves precision, but not the saved-data format.
+- **Aircraft catalogue format.** Decide whether aircraft specs stay in TypeScript
+  (`packages/core/src/aircraft.ts`) or move to versioned, validated JSON beside the glTF
+  models. TypeScript keeps the current typed source; JSON makes static specs easier for
+  generators and other engines to consume. Flight-model behavior can remain code either way.
+- **Realtime networking.** The intended multiplayer model is already server-authoritative,
+  without deterministic lockstep (`ARCHITECTURE.md`, Multiplayer). Decide where rooms run:
+  Cloudflare Durable Objects or a portable Node WebSocket service. Then decide how the phone
+  controller joins: through the same room's WebSocket/relay, or a direct WebRTC connection.
+  Reuse one pairing and room mechanism for multiplayer and phone control if practical
+  (`RACING.md`, Multiplayer).
+- **Player-created content policy.** Tracks are intended to be shared and rated
+  (`RACING.md`); decide what players may publish (tracks first, maps later) and how publishing
+  is governed: owner-curated only, review before publication, or open publication with reports
+  and takedowns. Also decide who can remove content and what licence contributors grant.
+- **Business model and content access.** Choose the launch model: free (possibly with
+  affiliate links), paid up front, free with in-app purchases, or a subscription/supporter
+  tier. Decide what stays free (aircraft, tracks, maps) and whether paid access can unlock
+  higher-detail streamed map data; this affects accounts, stores and geodata delivery.
+- **Desktop and Steam shell.** Decide whether to ship in Electron, another desktop web wrapper,
+  or defer a desktop build. Before committing, prototype the requirements that could rule a
+  shell out: Steam integration, gamepad access, WebXR through SteamVR/OpenXR, and multiple
+  windows/monitors.
 
 ### Decided (keep to these)
 - **OSD per aircraft category** (2026-12-13): airplanes, helicopters and drones each have their
