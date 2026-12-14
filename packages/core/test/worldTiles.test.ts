@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { geoToLocal } from '../src/map.ts';
 import {
-  ancestorTile, sampleSubChunk, tileBounds, tileName, tileOf, tileRect, tilesAround, type TileKey,
+  ancestorTile, sampleSubChunk, tileBounds, tileName, tileOf, tileRect, tilesAround, WORLD_TILES, type TileKey,
 } from '../src/worldTiles.ts';
 
 const ORIGIN = { lat: 42.0984, lon: -70.6722, elevation: 3 }; // Marshfield
@@ -80,4 +80,29 @@ test('ancestorTile and sampleSubChunk map quadrants and heights accurately from 
   const se = sampleSubChunk(parent, { size, heights }, { z: 4, x: 3, y: 7 }, 2);
   assert.ok(Math.abs(se.heights[0] - 50) < 1e-4);                          // SW corner: u=0.5, v=0 -> 50
   assert.ok(Math.abs(se.heights[4 * 5 + 4] - 600) < 1e-4);                 // NE corner: u=1.0, v=0.5 -> 600
+});
+
+test('tilesAround splits deeper inside a DetailZone without gaps or overlaps', () => {
+  const base = tilesAround(ORIGIN, 0, 0, 100, WORLD_TILES);
+  assert.equal(Math.max(...base.map((t) => t.z)), WORLD_TILES.maxZoom);
+
+  const fine = tilesAround(ORIGIN, 0, 0, 100, WORLD_TILES, [
+    { name: 'hub', x: 0, z: 0, radius: 2500, maxZoom: 15 },
+  ]);
+  assert.equal(Math.max(...fine.map((t) => t.z)), 15);
+  // Tiles far outside the detail zone still cap at z13 (or coarser by distance).
+  const farZooms = fine
+    .filter((t) => {
+      const r = tileRect(ORIGIN, t);
+      return Math.hypot((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2) > 6000;
+    })
+    .map((t) => t.z);
+  assert.ok(farZooms.every((z) => z <= WORLD_TILES.maxZoom));
+  // No tile is an ancestor of another (no overlap).
+  const keys = new Set(fine.map(tileName));
+  for (const t of fine) {
+    for (let z = t.z - 1; z >= WORLD_TILES.minZoom; z--) {
+      assert.equal(keys.has(tileName(ancestorTile(t, z))), false);
+    }
+  }
 });

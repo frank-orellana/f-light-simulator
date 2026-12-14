@@ -9,7 +9,7 @@ import {
   type SurfaceKind, type VgsiSpec, type WaterGrid,
 } from './map.ts';
 import type { Vec3 } from './math.ts';
-import { WorldGround } from './worldTiles.ts';
+import { WorldGround, type DetailZone } from './worldTiles.ts';
 
 export const PLACE_SCHEMA = 1;
 export const INDEX_SCHEMA = 1;
@@ -54,6 +54,7 @@ export interface PlaceManifest {
     size_m: number | null; sourceId: string | null;
   }[];
   worldReach_m: number;
+  detailZones?: { name?: string; x: number; z: number; radius_m: number; maxZoom: number }[];
   sources: {
     id: string; licence: string; credit: string | null; commercialRedistribution: string | null;
     attributionRequired: string | null; termsUrl: string | null; vintage: string | null;
@@ -304,11 +305,15 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
   const origin = { lat: place.origin.lat, lon: place.origin.lon, elevation: place.origin.elevation_m };
   const rwyStructs = runwayStructures(place);
   const airportMeta = buildAirportMeta(origin, rwyStructs, place.airport);
+  const detailZones: DetailZone[] | undefined = place.detailZones?.length
+    ? place.detailZones.map((z) => ({ ...(z.name ? { name: z.name } : {}), x: z.x, z: z.z, radius: z.radius_m, maxZoom: z.maxZoom }))
+    : undefined;
   return {
     id: place.slug,
     origin,
     perimeter: PERIMETER,
     worldReach: place.worldReach_m,
+    ...(detailZones ? { detailZones } : {}),
     start: place.spawn.start,
     startHeading: place.spawn.startHeading_deg * DEG,
     pilot: place.spawn.pilot,
@@ -407,11 +412,15 @@ export function fieldMapFromAirport(airport: BasicAirportSpec): FieldMap {
   const radius = Math.max(...ends.map(([x, z]) => Math.hypot(x - cx, z - cz))) + 100;
   const pois: Poi[] = [{ name: airport.code, x: cx, z: cz, radius, flatten: 0, blend: 300 }];
   const airportMeta = buildAirportMeta(origin, structures, airport);
+  const detailZones: DetailZone[] = [
+    { name: airport.code, x: cx, z: cz, radius: Math.max(2500, radius + 1200), maxZoom: 14 },
+  ];
   return {
     id: airport.slug,
     origin,
     perimeter: PERIMETER,
     worldReach: 10000,
+    detailZones,
     start,
     startHeading: heading,
     pilot,

@@ -54,6 +54,23 @@ export interface TileChoice {
 }
 
 /**
+ * A high-detail streaming zone in a map's local frame (m): tiles overlapping this circle
+ * may split deeper than WORLD_TILES.maxZoom (up to MAX_DETAIL_ZOOM = 15) when the camera is
+ * close, streaming sharper terrain and regional imagery on demand without inflating place.json.
+ */
+export interface DetailZone {
+  name?: string;
+  x: number;
+  z: number;
+  radius: number;
+  /** Maximum tile zoom inside this zone (14 = ~1.8 km / ~3.5 m/px; 15 = ~900 m / ~1.7 m/px). */
+  maxZoom: number;
+}
+
+/** Finest tile zoom allowed inside a DetailZone (matches AWS Terrarium MAX_ZOOM = 15). */
+export const MAX_DETAIL_ZOOM = 15;
+
+/**
  * The world's terrain: zoom 9 tiles (about 60 km at 40°, for high above) to zoom 13 (3.6 km,
  * a sample every 28 m), drawn as far as the cameras see (12 km). Places that matter bring
  * finer ground of their own (FieldMap.terrainFile).
@@ -112,17 +129,36 @@ export function sampleSubChunk(ancestor: TileKey, chunk: TerrainChunk, child: Ti
 /**
  * The tiles to draw around a camera at x, z in the map's local frame, height metres above
  * the ground: they cover reach around it without gaps or overlaps, each as fine as its
- * distance asks (TileChoice.split), at most maxZoom.
+ * distance asks (TileChoice.split), at most maxZoom (or a higher zoom inside any overlapping
+ * DetailZone, capped at MAX_DETAIL_ZOOM).
  */
-export function tilesAround(origin: GeoPoint, x: number, z: number, height: number, choice: TileChoice): TileKey[] {
+export function tilesAround(
+  origin: GeoPoint,
+  x: number,
+  z: number,
+  height: number,
+  choice: TileChoice,
+  detailZones?: readonly DetailZone[],
+): TileKey[] {
   const { minZoom, maxZoom, reach, split } = choice;
   const out: TileKey[] = [];
   const visit = (tile: TileKey) => {
     const r = tileRect(origin, tile);
     const dx = Math.max(r.x0 - x, 0, x - r.x1), dz = Math.max(r.z0 - z, 0, z - r.z1);
     if (Math.hypot(dx, dz) > reach) return; // out of reach
+    let cap = maxZoom;
+    if (detailZones?.length) {
+      for (let i = 0; i < detailZones.length; i++) {
+        const zInfo = detailZones[i];
+        const zdx = Math.max(r.x0 - zInfo.x, 0, zInfo.x - r.x1);
+        const zdz = Math.max(r.z0 - zInfo.z, 0, zInfo.z - r.z1);
+        if (Math.hypot(zdx, zdz) <= zInfo.radius) {
+          cap = Math.max(cap, Math.min(MAX_DETAIL_ZOOM, Math.floor(zInfo.maxZoom)));
+        }
+      }
+    }
     const side = r.x1 - r.x0;
-    if (tile.z < maxZoom && Math.hypot(dx, dz, height) < split * side) {
+    if (tile.z < cap && Math.hypot(dx, dz, height) < split * side) {
       for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) visit({ z: tile.z + 1, x: tile.x * 2 + i, y: tile.y * 2 + j });
     } else out.push(tile);
   };

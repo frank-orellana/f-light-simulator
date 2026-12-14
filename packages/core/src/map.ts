@@ -4,7 +4,7 @@
 // themselves: town.ts, marshfield.ts; the list of them: maps.ts.
 import type { Vec3 } from './math.ts';
 import { terrainHeight, terrainReach, type Terrain } from './terrain.ts';
-import { WorldGround } from './worldTiles.ts';
+import { WorldGround, type DetailZone } from './worldTiles.ts';
 
 export interface Tree { x: number; z: number; height: number }
 /** A tree from a map's tree file: kind as FieldMap.treeFile describes it. */
@@ -222,6 +222,8 @@ export interface FieldMap {
    * (geodata: pnpm world-terrain), m: the views following the aircraft may fly that far.
    */
   worldReach?: number;
+  /** Zones where streamed world terrain and imagery split past z13 (up to z14/z15). */
+  detailZones?: DetailZone[];
   /** Official airport metadata (windsocks, magnetic variation, frequencies, navaids). */
   airportMeta?: AirportMeta;
 }
