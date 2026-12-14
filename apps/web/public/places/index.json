@@ -1,7 +1,19 @@
 {
   "schema": 1,
-  "generated": "2026-12-13T02:43:56.688Z",
+  "generated": "2026-12-14T07:41:24.640Z",
   "places": [
+    {
+      "id": "airport:KBOS",
+      "slug": "kbos",
+      "name": "Boston Logan International Airport",
+      "kind": "airport",
+      "lat": 42.36294444,
+      "lon": -71.00638888,
+      "version": 1,
+      "path": "kbos/place.json",
+      "bytes": 5282297,
+      "shippable": true
+    },
     {
       "id": "airport:KOWD",
       "slug": "kowd",
@@ -24,6 +36,18 @@
       "version": 2,
       "path": "marshfield/place.json",
       "bytes": 4096734,
+      "shippable": true
+    },
+    {
+      "id": "airport:MSLP",
+      "slug": "mslp",
+      "name": "El Salvador International Airport Saint Óscar Arnulfo Romero y Galdámez",
+      "kind": "airport",
+      "lat": 13.44447,
+      "lon": -89.055784,
+      "version": 2,
+      "path": "mslp/place.json",
+      "bytes": 3590321,
       "shippable": true
     }
   ]

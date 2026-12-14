@@ -1,0 +1,205 @@
+{
+  "schema": 1,
+  "id": "airport:MSLP",
+  "slug": "mslp",
+  "name": "El Salvador International Airport Saint Óscar Arnulfo Romero y Galdámez",
+  "kind": "airport",
+  "version": 2,
+  "built": "2026-12-14T07:33:17.560Z",
+  "builder": "geodata build-place 3",
+  "origin": {
+    "lat": 13.44447,
+    "lon": -89.055784,
+    "elevation_m": 30.785,
+    "src": {
+      "elevation_ft": 101
+    }
+  },
+  "bounds": {
+    "half_m": 7168,
+    "south": 13.379679977862383,
+    "west": -89.12197762327148,
+    "north": 13.50926002213762,
+    "east": -88.98959037672853
+  },
+  "airport": {
+    "icao": "MSLP",
+    "faaSiteNo": "",
+    "faaCycle": "ourairports",
+    "patternAltitude_m": null,
+    "src": {
+      "patternAltitude_ft": null
+    },
+    "runways": [
+      {
+        "id": "07/25",
+        "length_m": 3200.4,
+        "width_m": 45.11,
+        "surface": "ASP",
+        "src": {
+          "length_ft": 10500,
+          "width_ft": 148
+        },
+        "ends": [
+          {
+            "id": "07",
+            "trueHeading_deg": 70,
+            "lat": 13.435999870300293,
+            "lon": -89.0696029663086,
+            "elevation_m": 23.47,
+            "displacedThreshold_m": null,
+            "src": {
+              "elevation_ft": 77,
+              "displacedThreshold_ft": null
+            }
+          },
+          {
+            "id": "25",
+            "trueHeading_deg": 250,
+            "lat": 13.445899963378906,
+            "lon": -89.04180145263672,
+            "elevation_m": 30.175,
+            "displacedThreshold_m": null,
+            "src": {
+              "elevation_ft": 99,
+              "displacedThreshold_ft": null
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "spawn": {
+    "start": [
+      -1383.838,
+      0,
+      -896.123
+    ],
+    "startHeading_deg": 70.008,
+    "pilot": [
+      -1408.19,
+      1.7,
+      -873.059
+    ]
+  },
+  "flatten": [
+    {
+      "name": "MSLP",
+      "x": 8.857,
+      "z": -389.442,
+      "radius": 1701.816,
+      "flatten": 0,
+      "blend": 300
+    }
+  ],
+  "imagery": {
+    "rings": [
+      {
+        "name": "far",
+        "file": "far.jpg",
+        "half_m": 2500,
+        "pixels": 1024,
+        "sourceId": "world-eox-s2cloudless"
+      },
+      {
+        "name": "near",
+        "file": "near.jpg",
+        "half_m": 1000,
+        "pixels": 1024,
+        "sourceId": "world-eox-s2cloudless"
+      }
+    ],
+    "tileJob": null
+  },
+  "terrain": {
+    "file": "terrain.bin",
+    "format": "FLTR",
+    "sourceId": "world-terrain-tiles-aws"
+  },
+  "features": {
+    "trees": {
+      "file": "trees.bin",
+      "sourceId": "world-esa-worldcover"
+    },
+    "water": {
+      "file": "water.json",
+      "sourceId": "world-esa-worldcover"
+    }
+  },
+  "landmarks": [],
+  "worldReach_m": 10000,
+  "sources": [
+    {
+      "id": "ourairports",
+      "licence": "Public Domain",
+      "credit": "Credit OurAirports (courtesy, not required)",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "requested",
+      "termsUrl": "https://ourairports.com/data/",
+      "vintage": null
+    },
+    {
+      "id": "world-eox-s2cloudless",
+      "licence": "CC BY 4.0 (2016 layer only; 2017-2025 layers are CC BY-NC-SA 4.0 / paid commercial)",
+      "credit": "Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "yes",
+      "termsUrl": "https://s2maps.eu/",
+      "vintage": "2016"
+    },
+    {
+      "id": "world-terrain-tiles-aws",
+      "licence": "Open data (per-source attribution required; see Tilezen Joerd attribution)",
+      "credit": "Terrain tiles by Mapzen / AWS Open Data (USGS 3DEP/SRTM/GMTED2010, EU-DEM Copernicus, Environment Agency, Kartverket, NOAA ETOPO1)",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "yes",
+      "termsUrl": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+      "vintage": null
+    },
+    {
+      "id": "world-esa-worldcover",
+      "licence": "CC BY 4.0",
+      "credit": "(c) ESA WorldCover project [year] / Contains modified Copernicus Sentinel data ([year]) processed by ESA WorldCover consortium",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "yes",
+      "termsUrl": "https://registry.opendata.aws/esa-worldcover-vito/",
+      "vintage": "2021"
+    }
+  ],
+  "release": {
+    "shippable": true,
+    "reasons": []
+  },
+  "files": [
+    {
+      "path": "ATTRIBUTION.txt",
+      "bytes": 1113,
+      "sha256": "78eb40ae0f6f88dc6f1b55b3c4d14b0d50f80ac3bd3a0e3902a84471b56bd137"
+    },
+    {
+      "path": "far.jpg",
+      "bytes": 52629,
+      "sha256": "1151318aa3f2f658ad5e8635b3ea94890bc2aa17712c3496c9d4e7e011aa1654"
+    },
+    {
+      "path": "near.jpg",
+      "bytes": 32570,
+      "sha256": "3cdf6bb5a4b285d6c8f4eb6e12d9d9cb6219a73b20b98d8fdd70cb07423b251a"
+    },
+    {
+      "path": "terrain.bin",
+      "bytes": 3346500,
+      "sha256": "730802e67fdde76e733c6e7bb956b090094c4bf8c5d24ef9e57ab45737ee4c01"
+    },
+    {
+      "path": "trees.bin",
+      "bytes": 148952,
+      "sha256": "166004ed68a37f29bffd87d1d0f7ff1e8b06c6a9639cd93ea713134a6ca8b130"
+    },
+    {
+      "path": "water.json",
+      "bytes": 3215,
+      "sha256": "0da844929de0b8bea06e67586b89fbe0d4bfd2cae155ec977a082ada728a64b8"
+    }
+  ]
+}
