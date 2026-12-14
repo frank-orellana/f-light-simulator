@@ -7,16 +7,18 @@
   "laps": 3,
   "start": "standing",
   "gates": [
-    { "id": "sf", "kind": "startFinish", "position": [0, 0.312, -31.606], "heading": 0, "width": 4, "height": 3 },
-    { "id": "g1", "kind": "square", "position": [0, 0.272, 40], "heading": 0, "width": 3, "height": 2.5 },
+    { "id": "sf", "kind": "startFinish", "position": [0, 0.2, -31.606], "heading": 0, "width": 4.5, "height": 3 },
+    { "id": "g1", "kind": "square", "position": [-0.205, 0.272, 26.076], "heading": -0.7853982, "width": 3, "height": 2.5 },
     { "id": "g2", "kind": "square", "position": [15, 0.265, 95], "heading": 1.5707963, "width": 3, "height": 2.5 },
     { "id": "g3", "kind": "pole", "position": [35, 0, 60], "heading": 3.1415927, "width": 0, "height": 8, "side": "left", "reach": 30 },
     { "id": "g4", "kind": "square", "position": [35, 0, 0], "heading": 3.1415927, "width": 5, "height": 2.5 },
-    { "id": "g5", "kind": "bar", "position": [37.97, 0, -37.619], "heading": -3.1415926, "width": 6, "height": 1.5, "side": "above", "reach": 20 },
-    { "id": "g6", "kind": "square", "position": [16.894, 0.232, -60], "heading": -1.5707963, "width": 3, "height": 3 }
+    { "id": "g5", "kind": "bar", "position": [38.74, 0, -33.078], "heading": -3.1415926, "width": 6, "height": 1.5, "side": "above", "reach": 20 },
+    { "id": "g6", "kind": "square", "position": [16.894, 0.232, -60], "heading": -1.5707963, "width": 3, "height": 3 },
+    { "id": "g7", "kind": "square", "position": [-24.774, 0, 45.204], "heading": -1.5707963, "width": 6, "height": 4 },
+    { "id": "g8", "kind": "square", "position": [-59.452, 0, 70.259], "heading": 0.0100002, "width": 3, "height": 2.5 }
   ],
   "sequence": [
-    { "gate": "sf" }, { "gate": "g1" }, { "gate": "g2" }, { "gate": "g3" }, { "gate": "g4" }, { "gate": "g5" }, { "gate": "g6" }
+    { "gate": "sf" }, { "gate": "g1" }, { "gate": "g7" }, { "gate": "g8" }, { "gate": "g2" }, { "gate": "g3" }, { "gate": "g4" }, { "gate": "g5" }, { "gate": "g6" }
   ],
   "slots": [
     { "id": "s1", "position": [0, 0, -43.409], "heading": 0 }
