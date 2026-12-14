@@ -346,12 +346,16 @@ test('a layout as a game controller file, and a file back as channels for a layo
 });
 
 test('the drawing: an input\'s own short name, and notches for a switch\'s positions', async () => {
-  const { controllerSvg, drawnLabel } = await import('../src/controllers/drawing.ts');
+  const { controllerSvg, drawnLabel, shortLabel } = await import('../src/controllers/drawing.ts');
   const { validateInput } = await import('../src/controllers/db.ts');
   const base = SEED_DB.inputs.find((i) => i.kind === 'button' && i.at)!;
   const named = { ...base, label: 'Button 5', short: 'X' };
   assert.equal(drawnLabel(named), 'X');
   assert.equal(drawnLabel({ ...named, short: undefined }), 'B5');
+  assert.equal(shortLabel('Button B4 (10)'), 'B4 (10)');
+  assert.equal(shortLabel('Axis 4'), 'A4');
+  assert.equal(shortLabel('Switch SA'), 'SA');
+  assert.equal(shortLabel('− (minus)'), '−');
   assert.ok(controllerSvg('gamepad', [named]).includes('class="label">X<'));
   assert.ok(validateInput(named).ok);
   assert.ok(!validateInput({ ...named, short: 'much too long' }).ok, 'a short name is short');

@@ -54,7 +54,7 @@ export type Platform = typeof PLATFORMS[number];
 export const CONNECTION_KINDS = ['usb', 'bluetooth', 'other'] as const;
 export type ConnectionKind = typeof CONNECTION_KINDS[number];
 
-/** Kinds of physical input. A stick is two inputs, one per axis (stick and axis say which). */
+/** Kinds of physical input. A stick entry is one continuous, two-way axis; paired axes can share a stick and axis. */
 export const INPUT_KINDS = ['stick', 'switch', 'button', 'hat', 'trigger', 'slider', 'knob'] as const;
 export type InputKind = typeof INPUT_KINDS[number];
 
@@ -85,7 +85,7 @@ export interface KnownInput extends Fact {
   kind: InputKind;
   stick?: 'left' | 'right';
   axis?: 'x' | 'y';
-  /** A stick axis that springs back to centre (a radio's throttle stick does not). */
+  /** Whether a continuous, two-way axis springs back to centre (a radio's throttle stick does not). */
   selfCentring?: boolean;
   positions?: number; // a switch: 2 or 3
   momentary?: boolean; // a switch or button that springs back

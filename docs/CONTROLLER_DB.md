@@ -122,12 +122,14 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   layout shown (SA on axis 6), which is what the database is for. The kind describes the
   physical control (the Channel column shows the mapping's own status in the layout shown, the
   Input status column the control's; the channel's tooltip lists what the controller's other
-  layouts map it to; hovering a row lights it on the drawing and its raw channels): stick
-  (both ways from centre), switch (stays where flipped, 2 or 3
-  positions), button (on while pressed), hat, trigger (one way from rest), slider and knob
+  layouts map it to; hovering a row lights it on the drawing and its raw channels): two-way
+  axis (both ways from centre, such as a joystick axis, rocker or rudder pedals), switch
+  (stays where flipped, 2 or 3 positions), button (on while pressed), hat, trigger (one way
+  from rest), slider and knob
   (stay where left). **When let go** says whether it springs back (momentary) or stays where
-  left (latching); for a stick it is whether it centres. On an EdgeTX radio the browser sees
-  the radio's channels, not its switches, so SA arrives on whichever channel the mixer puts it.
+  left (latching); for a two-way axis it is whether it centres. Stick side/axis are optional
+  and only group paired joystick axes. On an EdgeTX radio the browser sees the radio's
+  channels, not its switches, so SA arrives on whichever channel the mixer puts it.
 - **Map an input:** Map (or Edit) on an input opens a dialog in two parts, stored apart:
   - *Channel in this layout:* with the controller connected and no channel yet, the dialog
     listens by itself: move the input, and the channel that moves furthest is saved at once
@@ -140,7 +142,9 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   - *The control itself:* name, short name on the drawing, kind, positions, when let go,
     stick side and axis, place.
     These are the input record, on the model, so every layout of that controller shares them.
-  The dialog sits over the page (Esc, B or × closes it), so the page does not move.
+    Save keeps editing; Save and exit saves the details and closes. Closing with unsaved details
+    asks before discarding them. Channel and action changes save immediately.
+  The dialog sits over the page (Esc, B or × requests closing), so the page does not move.
 - **Back:** each screen is a browser history entry, so the Back button, the browser's back
   button, Esc and B on a gamepad all go back. Every button has a tooltip.
 - **Capture:** move one input through all its positions and let go. The page shows every raw

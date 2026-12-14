@@ -55,7 +55,12 @@ function go(p: Page) { page.value = p; window.history.pushState({ cdb: plain(p) 
 function back() {
   // An open dialog closes first (Esc, B on a gamepad, the Back button).
   const open = document.querySelector<HTMLDialogElement>('.cdb dialog[open]');
-  if (open) { open.close(); return; }
+  if (open) {
+    const cancel = new Event('cancel', { cancelable: true });
+    open.dispatchEvent(cancel);
+    if (!cancel.defaultPrevented) open.close();
+    return;
+  }
   if (page.value.page !== 'list') window.history.back();
 }
 const onPop = (e: PopStateEvent) => { page.value = (e.state?.cdb as Page | undefined) ?? { page: 'list' }; };

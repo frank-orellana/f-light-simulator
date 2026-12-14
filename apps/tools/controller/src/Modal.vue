@@ -1,20 +1,26 @@
 <script setup lang="ts">
-// A dialog over the page (native <dialog>, so focus stays inside and Esc closes it). The page
+// A dialog over the page (native <dialog>, so focus stays inside and Esc requests closing). The page
 // under it never moves. Shown while mounted: put a v-if on it.
 import { onMounted, ref } from 'vue';
 import { t } from './i18n';
 
-withDefaults(defineProps<{ title: string; subtitle?: string; wide?: boolean }>(), { subtitle: undefined, wide: false });
+const props = withDefaults(
+  defineProps<{ title: string; subtitle?: string; wide?: boolean; beforeClose?: () => boolean }>(),
+  { subtitle: undefined, wide: false, beforeClose: undefined },
+);
 const emit = defineEmits<{ close: [] }>();
 const tr = t.controllerDb;
 const dlg = ref<HTMLDialogElement>();
 onMounted(() => dlg.value?.showModal());
-const close = () => dlg.value?.close();
+const close = () => {
+  if (props.beforeClose?.() === false) return;
+  dlg.value?.close();
+};
 defineExpose({ close });
 </script>
 
 <template>
-  <dialog ref="dlg" :class="['dlg', { wide }]" :aria-label="title" @close="emit('close')" @click.self="close">
+  <dialog ref="dlg" :class="['dlg', { wide }]" :aria-label="title" @close="emit('close')" @cancel.prevent="close" @click.self="close">
     <div class="dlg-in">
       <header class="dlg-head">
         <div>

@@ -157,11 +157,22 @@ const letGoOf = (i: KnownInput): '' | 'back' | 'stays' => {
   return v === undefined ? '' : v ? 'back' : 'stays';
 };
 const form = reactive({ label: '', short: '', kind: 'button' as KnownInput['kind'], positions: 2, where: '', x: '', y: '', status: 'guessed' as FactStatus, stick: '', axis: '', letGo: '' as '' | 'back' | 'stays' });
-watch(() => props.input, (i) => Object.assign(form, {
-  label: i.label, short: i.short ?? '', kind: i.kind, positions: i.positions ?? 2, where: i.where ?? '', x: i.at ? String(i.at.x) : '', y: i.at ? String(i.at.y) : '',
+const formSnapshot = (i: KnownInput) => ({
+  label: i.label, short: i.short?.trim() || drawnLabel({ ...i, short: undefined }).slice(0, 8), kind: i.kind,
+  positions: i.positions ?? 2, where: i.where ?? '', x: i.at ? String(i.at.x) : '', y: i.at ? String(i.at.y) : '',
   status: i.status, stick: i.stick ?? '', axis: i.axis ?? '', letGo: letGoOf(i),
-}), { immediate: true });
-function saveInput() {
+});
+const savedForm = ref('');
+watch(() => props.input, (i) => {
+  const next = formSnapshot(i);
+  const snapshot = JSON.stringify(next);
+  if (snapshot === savedForm.value) return;
+  Object.assign(form, next);
+  savedForm.value = snapshot;
+}, { immediate: true });
+const hasUnsavedChanges = computed(() => JSON.stringify({ ...form }) !== savedForm.value);
+const confirmClose = () => !hasUnsavedChanges.value || window.confirm(tr.discardUnsavedInput);
+function saveInput(closeAfter = false) {
   const i = props.input;
   const x = Number(form.x), y = Number(form.y);
   const at = form.x !== '' && form.y !== '' && Number.isFinite(x) && Number.isFinite(y)
@@ -175,11 +186,12 @@ function saveInput() {
     axis: form.kind === 'stick' ? (form.axis || undefined) as KnownInput['axis'] : undefined,
     ...(form.kind === 'stick' ? { selfCentring: v, momentary: undefined } : { momentary: v, selfCentring: undefined }),
   });
+  if (closeAfter) emit('close');
 }
 </script>
 
 <template>
-  <Modal :title="input.label" :subtitle="`${modelName} · ${tr.kinds[input.kind]}`" wide @close="emit('close')">
+  <Modal :title="input.label" :subtitle="`${modelName} · ${tr.kinds[input.kind]}`" :before-close="confirmClose" wide @close="emit('close')">
     <section class="part">
       <div class="spread">
         <h3>{{ tr.mapTitle }}</h3>
@@ -286,7 +298,7 @@ function saveInput() {
           <select v-model="form.letGo"><option value="">{{ tr.notSet }}</option><option value="back">{{ tr.springsBack }}</option><option value="stays">{{ tr.staysPut }}</option></select></label>
         <label v-if="form.kind === 'switch'" class="field" :title="tr.tips.positions">{{ tr.positions }} <input v-model.number="form.positions" type="number" min="2" max="6"></label>
         <label v-if="form.kind === 'stick'" class="field" :title="tr.tips.stick">{{ tr.stickSide }} <select v-model="form.stick"><option value="" /><option value="left">{{ tr.left }}</option><option value="right">{{ tr.right }}</option></select></label>
-        <label v-if="form.kind === 'stick'" class="field" :title="tr.tips.stick">{{ tr.stickAxis }} <select v-model="form.axis"><option value="" /><option value="x">x</option><option value="y">y</option></select></label>
+        <label v-if="form.kind === 'stick' && form.stick" class="field" :title="tr.tips.stick">{{ tr.stickAxis }} <select v-model="form.axis"><option value="" /><option value="x">x</option><option value="y">y</option></select></label>
         <p class="callout small full">{{ tr.kindTips[form.kind] }}</p>
         <label class="field">{{ tr.where }} <input v-model="form.where" maxlength="200"></label>
         <label class="field" :title="tr.tips.place">{{ tr.place }} <span class="row"><input v-model="form.x" size="3" inputmode="numeric" aria-label="x" style="width: 64px"> <input v-model="form.y" size="3" inputmode="numeric" aria-label="y" style="width: 64px"></span></label>
@@ -295,7 +307,10 @@ function saveInput() {
       </div>
       <div class="spread">
         <span />
-        <button type="button" :disabled="busy" :title="tr.tips.saveControl" @click="saveInput">{{ tr.saveControl }}</button>
+        <div class="row">
+          <button type="button" :disabled="busy" :title="tr.tips.saveControl" @click="saveInput()">{{ tr.saveControl }}</button>
+          <button type="button" class="primary" :disabled="busy" @click="saveInput(true)">{{ tr.saveAndExit }}</button>
+        </div>
       </div>
     </section>
   </Modal>

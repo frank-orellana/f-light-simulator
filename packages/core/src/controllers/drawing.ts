@@ -67,9 +67,14 @@ function placeOf(inputs: KnownInput[]) {
 
 /** The label drawn beside a mark: short, as the full name is in its tooltip. */
 export function shortLabel(label: string): string {
-  const bare = label.replace(/\s*\([^)]*\)\s*$/, '').trim() || label; // "− (minus)" → "−"
+  const suffix = /\s*(\(\d+\))\s*$/.exec(label)?.[1];
+  const withoutNumber = suffix ? label.slice(0, label.lastIndexOf(suffix)).trim() : label;
+  const bare = withoutNumber.replace(/\s*\([^)]*\)\s*$/, '').trim() || withoutNumber || label;
   const button = /^button\s+(\d+)$/i.exec(bare);
-  return button ? `B${button[1]}` : bare;
+  const axis = /^axis\s+(\d+)$/i.exec(bare);
+  const short = button ? `B${button[1]}` : axis ? `A${axis[1]}`
+    : bare.replace(/^(?:button|axis|switch|hat|trigger|slider|knob)\s+/i, '').trim() || bare;
+  return suffix ? `${short} ${suffix}` : short;
 }
 
 /** An input's label on the drawing: its own short name, else one made from its label. */
