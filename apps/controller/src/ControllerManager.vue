@@ -35,7 +35,9 @@ const { pads, values } = useLivePads(nav);
 
 // Pages are browser history entries, so the browser's back button, Esc, B on a gamepad and
 // the Back button all go to the same place.
-function go(p: Page) { page.value = p; window.history.pushState({ cdb: p }, ''); }
+// History keeps plain copies: a Vue proxy cannot be stored there (DataCloneError).
+const plain = (p: Page): Page => ({ ...p });
+function go(p: Page) { page.value = p; window.history.pushState({ cdb: plain(p) }, ''); }
 function back() { if (page.value.page !== 'list') window.history.back(); }
 const onPop = (e: PopStateEvent) => { page.value = (e.state?.cdb as Page | undefined) ?? { page: 'list' }; };
 const onKey = (e: KeyboardEvent) => {
@@ -43,7 +45,7 @@ const onKey = (e: KeyboardEvent) => {
   if (e.key === 'Escape' && !typing) back();
 };
 onMounted(() => {
-  window.history.replaceState({ cdb: page.value }, '');
+  window.history.replaceState({ cdb: plain(page.value) }, '');
   window.addEventListener('popstate', onPop);
   window.addEventListener('keydown', onKey);
 });
