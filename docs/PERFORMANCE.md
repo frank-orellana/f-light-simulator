@@ -20,7 +20,8 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 
 Options: `--preset high`, `--only flight,ground`, `--aircraft tourer`, `--season winter` (a lower
 sun, so longer shadows), `--throttle 4` (the CPU slowed this many times), `--runs 3` (of each
-build, with `--against`).
+build, with `--against`), `--size 360x594`. `--software` draws with the processor: `work` then
+shows what pixels cost, as on a phone with a slow GPU (with `--throttle 1`).
 
 **What fails it** is only what comes out the same on every computer: draw calls (median, and the
 most in one frame), triangles, shadow maps redrawn and texture memory. **Times** depend on the
@@ -46,19 +47,51 @@ most of all in VR.
 
 - **The benchmark**, every couple of weeks or after a large visual change:
   1. On the computer: `pnpm bench --serve`. It builds, then prints a short address.
-  2. On the device, on the same Wi-Fi: open it (`http://<the computer>:4318/b`) and keep it on
-     screen, about 2 minutes for each of Low, Medium and High. It says when it is done.
-  3. On the computer: `pnpm bench --results`.
+  2. On the device, on the same Wi-Fi: open it, type the device's name (browsers don't tell the
+     model, and Firefox gives several GPUs the same name) and tap Start. Charge it and leave it
+     alone: about 10 minutes, 20 on a slow phone. It says when it is done.
+  3. On the computer: `pnpm bench --results`; `--device s21` for one device, `--details` for what
+     was loaded and the long frames.
 
-  The player's own settings are not touched. `?bench=1&preset=high` instead of `/b` runs one
-  preset, and it works with `pnpm dev` too. Frame times are only as fine as the browser's clock,
-  and `gpu` is a dash where the browser can't tell.
+  It runs every preset in full screen, turned to landscape, then in the browser's window, whose
+  bars change the size drawn. It keeps the screen on, and a scene is done again if the screen
+  went off anyway. Each preset is saved as soon as it is done; if the browser closed the page,
+  open it again and tap Continue. The player's own settings are not touched.
+  `/b?preset=low&runs=window&scenes=woods,ground` does less, and `?bench=1` works with `pnpm dev`.
+
+  | Column | What it says |
+  |---|---|
+  | `fps`, `ms p95`, `ms max` | What the player sees; never faster than the screen |
+  | `work` | ms a frame, script and GPU one after the other, without waiting for the screen: what is to spare when `fps` is at the screen's cap |
+  | `script` | Of `work`, handing the frame over: the processor |
+  | `pixels` | Of `work`, what is saved drawing an eighth of the width and height: the GPU filling pixels |
+  | `trees`, `buildings`, `ground` | ms less without them (full screen only) |
+
+  The files in `apps/web/.perf` have more: every frame's times, the browser and GPU's details,
+  texture formats, memory. Small differences (1 ms or so) are noise.
 - **Stutters while playing** (`pnpm dev` only): frames of over 20 ms that also took twice the
   usual time go to `apps/web/.perf/hitches.jsonl` (`pnpm bench --results` sums them up), with the view, the place, what the script did
   and whether shaders, meshes or textures were made just then. A long frame with a low `cpu` and
   nothing made was the GPU, the garbage collector or the device itself.
 - **On screen** (`pnpm dev` only): under the frame rate, the script's and GPU's time, draw calls
   and triangles.
+
+### Measured so far
+
+2026-12-15, the benchmark's first version (window, portrait, frames a second; scenes where the
+screen slept left out), before trees stopped being drawn in the levels they are out of:
+
+| Device | Low | Medium | High |
+|---|---|---|---|
+| S25 Ultra, Edge (Adreno 830) | not saved | 60, the cap | 60 |
+| S21 Ultra, Chrome (Adreno 660) | 60 | 60 | not saved |
+| Firefox, 1080 px wide | 60 | 60 | 60 |
+| Firefox, 1440 px wide | 52-60 | 52-60 | woods 11, flight 17, the rest 22-59 |
+| Quest 3, browser (cap 90) | woods 73, the rest 88-90 | woods 46, the rest 77-90 | woods 43, the rest 64-90 |
+| Budget phone, Chrome (PowerVR GE8320) | woods 7, the rest 15-30 | woods 3, the rest 8-25 | woods 0.7, the rest 2-17 |
+
+RC view (`ground`): Quest 3 90 on Medium and 64 on High; budget phone 24, 16 and 5. The budget
+phone took 43 s to show the first scene on Low, 93 s on High.
 
 ## From players
 

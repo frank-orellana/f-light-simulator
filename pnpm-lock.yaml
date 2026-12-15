@@ -134,6 +134,9 @@ importers:
       '@vitejs/plugin-vue':
         specifier: ^6.1.1
         version: 6.1.1(vite@7.3.8(@types/node@22.20.7))(vue@3.5.47(typescript@5.9.3))
+      nosleep.js:
+        specifier: ^0.12.0
+        version: 0.12.0
       playwright:
         specifier: ^1.66.0
         version: 1.66.0
@@ -1358,6 +1361,9 @@ packages:
       encoding:
         optional: true
 
+  nosleep.js@0.12.0:
+    resolution: {integrity: sha512-9d1HbpKLh3sdWlhXMhU6MMH+wQzKkrgfRkYV0EBdvt99YJfj0ilCJrWRDYG2130Tm4GXbEoTCx5b34JSaP+HhA==}
+
   path-browserify@1.0.1:
     resolution: {integrity: sha512-b7uo2UCUOYZcnF/3ID0lulOJi/bafxa1xPe7ZPsammBSpjSWQkjNxlt635YGS2MiR9GjvuXCtz2emr3jbsz98g==}
 
@@ -2454,6 +2460,8 @@ snapshots:
   node-fetch@2.7.0:
     dependencies:
       whatwg-url: 5.0.0
+
+  nosleep.js@0.12.0: {}
 
   path-browserify@1.0.1: {}
 

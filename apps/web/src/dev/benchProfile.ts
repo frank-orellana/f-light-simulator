@@ -4,8 +4,9 @@ import { defaultProfile, type ProfileStore } from '@f-light/core/profile';
 import { GRAPHICS_PRESETS, SEASONS, withPreset, type GraphicsPreset, type Season } from '@f-light/core/settings';
 
 const params = new URLSearchParams(location.search);
+if (params.has('bench')) performance.setResourceTimingBufferSize(3000); // the browser keeps 250 (bench.ts, loadingDetails)
 const asked = params.get('preset') as GraphicsPreset;
-export const benchPreset: GraphicsPreset = GRAPHICS_PRESETS.includes(asked) ? asked : params.get('bench') === 'all' ? GRAPHICS_PRESETS[0] : 'high';
+export const benchPreset: GraphicsPreset = GRAPHICS_PRESETS.includes(asked) ? asked : 'high';
 export const benchAircraft = params.get('aircraft') ?? 'tourer';
 
 export const benchStore: ProfileStore = {

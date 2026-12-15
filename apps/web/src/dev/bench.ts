@@ -1,21 +1,19 @@
 // The benchmark: the same scenes each time, so two runs can be compared (docs/PERFORMANCE.md).
-// In dev and bench builds only, opened with ?bench=1 (&preset=, &aircraft=):
-// - on a device it runs every scene by itself, shows a table and sends it to the dev server,
-//   which keeps it in apps/web/.perf (?bench=all: on Low, Medium and High, one after another);
-// - with ?bench=manual nothing starts: e2e/bench.ts calls globalThis.__bench.
+// In dev and bench builds only, opened with ?bench= (&preset=, &aircraft=):
+// - run: every scene by itself, telling the page round it (benchRunner.ts), which shows the
+//   progress and sends the report to the computer;
+// - manual: nothing starts; e2e/bench.ts calls globalThis.__bench.
 // Cameras are placed by the sun: shadows fall towards a camera that looks into it, and hide
 // behind what casts them when it is at the camera's back, so both are here.
 import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import type { Engine } from '@babylonjs/core/Engines/engine';
 import { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation';
 import type { InternalTexture } from '@babylonjs/core/Materials/Textures/internalTexture';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { GRAPHICS_PRESETS } from '@f-light/core/settings';
-import { t } from '../i18n';
 import { browserSummary } from '../platform/telemetry';
 import type { Renderer, View } from '../render/scene';
 import { benchAircraft, benchPreset } from './benchProfile';
-import { sendPerf } from './sendPerf';
 
 /** Looking at a spot on the map from away metres off and up above it; sun: where the sun is. */
 interface Still { at: [number, number]; away: number; up: number; sun: 'ahead' | 'behind' | 'left' | 'right' }
@@ -42,7 +40,43 @@ const SCENES: Record<string, Scene> = {
 };
 const params = new URLSearchParams(location.search);
 const FRAMES = 240;
-const MAX_SECONDS = 30; // a scene on a slow device ends here
+const MAX_SECONDS = 15; // a scene on a slow device ends here
+/** A frame this long is the device asleep or away, not the game: the scene is done again. */
+const ASLEEP_MS = 5000;
+const TRIES = 3;
+
+/** What a scene is made of, by the materials' names: each is hidden in turn to see what it costs. */
+const LAYERS: Record<string, RegExp> = {
+  trees: /^(tree|worldTree)/,
+  buildings: /^(tinted|roof|window|building|hangar|worldBuilding)/,
+  ground: /^(ground|grass|worldGround|worldImg)/,
+};
+
+/** What to measure besides the frame rate. */
+export interface RunOptions {
+  /** What a frame costs without waiting for the screen (work). */
+  work?: boolean;
+  /** And what each layer of it costs. */
+  layers?: boolean;
+  /** Keeps every frame's times, and what was made during the long ones. */
+  details?: boolean;
+}
+
+/**
+ * ms a frame, the script and the GPU one after the other, drawn again and again without waiting
+ * for the screen: says what is to spare where the frame rate is at the screen's cap, and which
+ * of the two is slow. It is more than a frame takes, as in play both work at once.
+ */
+export interface Work {
+  all: number;
+  /** Of it, the script handing the frame over. */
+  script: number;
+  /** All, drawn at an eighth of the width and height: script and geometry, nearly no pixels. */
+  fewPixels: number;
+}
+
+/** A frame that took much longer than the usual one of its scene, and what was made in it. */
+interface LongFrame { frame: number; ms: number; cpu: number; shaders: number; meshes: number; textures: number; heapMB?: number }
 
 export interface BenchResult {
   frames: number;
@@ -60,12 +94,38 @@ export interface BenchResult {
   textures: number;
   /** New objects for the garbage collector, KB a frame (Chromium only). */
   garbage?: number;
+  /** Pixels drawn: a browser's bars come and go. */
+  width: number; height: number;
+  /** Seconds since the page was opened, and whether loading had ended before it was measured. */
+  at: number; settled: boolean;
+  /** Times it was started over, as the device slept or showed something else. */
+  interrupted: number;
+  work?: Work;
+  /** ms less of work.all without each layer. */
+  layers?: Record<string, number>;
+  /** Every frame, ms. */
+  times?: { interval: number[]; cpu: number[] };
+  long?: LongFrame[];
 }
 
 export interface BenchReport {
   kind: 'bench'; version: string; preset: string; aircraft: string; browser: string; gpu: string;
-  width: number; height: number; loaded: number; scenes: Record<string, BenchResult>;
+  width: number; height: number; scenes: Record<string, BenchResult>;
+  /** Until the game was up, and until the first scene was whole, ms since the page was opened. */
+  started: number; loaded: number;
+  device: ReturnType<typeof deviceDetails>;
+  loading: ReturnType<typeof loadingDetails>;
+  /** The first scene's work again at the end: more than at first, and the device slowed as it got hot. */
+  again?: Work;
+  errors: string[];
 }
+
+/** What the page round the benchmark is told (benchRunner.ts). */
+export type BenchMessage =
+  | { bench: 'scene'; name: string; index: number; of: number }
+  | { bench: 'measuring' }
+  | { bench: 'done'; report: BenchReport }
+  | { bench: 'failed'; error: string };
 
 const round = (v: number, digits = 1) => Number(v.toFixed(digits));
 const at = (sorted: number[], share: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))] ?? 0;
@@ -85,12 +145,47 @@ function textureBytes(tex: InternalTexture) {
   return tex.width * tex.height * pixel * layers * (tex.generateMipMaps ? 4 / 3 : 1);
 }
 
+/** For the developers' own computer only (sendPerf): never part of telemetry. */
+function deviceDetails(engine: Engine) {
+  const caps = engine.getCaps(), gl = engine._gl;
+  return {
+    userAgent: navigator.userAgent, cores: navigator.hardwareConcurrency,
+    memory: (navigator as { deviceMemory?: number }).deviceMemory,
+    screen: [screen.width, screen.height], pixelRatio: devicePixelRatio, window: [innerWidth, innerHeight],
+    orientation: innerWidth > innerHeight ? 'landscape' : 'portrait', fullscreen: !!(parent.document.fullscreenElement ?? document.fullscreenElement),
+    antialias: gl.getContextAttributes()?.antialias, samples: gl.getParameter(gl.SAMPLES) as number,
+    maxTexture: caps.maxTextureSize, timerQuery: !!caps.timerQuery,
+    compressed: { astc: !!caps.astc, etc2: !!caps.etc2, s3tc: !!caps.s3tc, bptc: !!caps.bptc },
+    extensions: gl.getSupportedExtensions(),
+  };
+}
+
+/** What was fetched until now: how much, and the slowest. */
+function loadingDetails() {
+  const files = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+  return {
+    files: files.length, mb: round(files.reduce((sum, f) => sum + f.encodedBodySize, 0) / 2 ** 20),
+    until: Math.round(Math.max(0, ...files.map((f) => f.responseEnd))),
+    slowest: [...files].sort((a, b) => b.duration - a.duration).slice(0, 15).map((f) => ({
+      name: f.name.replace(location.origin, ''), from: Math.round(f.startTime), ms: Math.round(f.duration), kb: Math.round(f.encodedBodySize / 1024),
+    })),
+  };
+}
+
 export function createBench(getRenderer: () => Renderer, setView: (view: View) => void) {
   const { scene } = getRenderer();
-  const engine = scene.getEngine();
+  const engine = scene.getEngine() as Engine;
   const counters = new SceneInstrumentation(scene);
   counters.captureActiveMeshesEvaluationTime = true;
-  let loaded = 0;
+  const started = Math.round(performance.now());
+  let loaded = 0, loading: ReturnType<typeof loadingDetails> | undefined, shaders = 0;
+  engine.onAfterShaderCompilationObservable.add(() => { shaders++; });
+  const errors: string[] = [];
+  addEventListener('error', (e) => errors.push(String(e.message)));
+  addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
+  engine.onContextLostObservable.add(() => errors.push('WebGL context lost'));
+  let hidden = document.hidden; // since it was last set to false
+  document.addEventListener('visibilitychange', () => { hidden ||= document.hidden; });
 
   const frames = (n: number) => new Promise<void>((done) => {
     const seen = engine.onEndFrameObservable.add(() => {
@@ -100,7 +195,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     });
   });
 
-  /** Waits until nothing more is loading or being built for what the camera sees. */
+  /** Waits until nothing more is loading or being built for what the camera sees; false: it gave up. */
   async function settle(quiet = 1500, limit = 40_000) {
     const end = performance.now() + limit;
     const state = () => `${scene.meshes.length}/${engine.getLoadedTexturesCache().length}/${scene.isReady()}`;
@@ -109,10 +204,14 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
       await sleep(100);
       const now = state();
       if (now !== last || !scene.isReady()) since = performance.now();
-      else if (performance.now() - since > quiet) return;
+      else if (performance.now() - since > quiet) return true;
       last = now;
     }
+    return false;
   }
+
+  /** Waits until the page is on screen. */
+  const onScreen = async () => { while (document.hidden) await sleep(250); };
 
   function look(eye: Vector3, target: Vector3) {
     const camera = scene.getCameraByName('previewCam') as ArcRotateCamera; // setFreeCamera's
@@ -155,10 +254,71 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     return undefined;
   }
 
-  async function run(name: string): Promise<BenchResult> {
+  const pixel = new Uint8Array(4);
+  /** Draws the scene for about this long, ms, waiting for the GPU after each frame; ms a frame. */
+  function draw(ms = 600) {
+    const gl = engine._gl;
+    let script = 0, n = 0;
+    const once = () => {
+      const from = performance.now();
+      engine.beginFrame();
+      scene.render();
+      engine.endFrame();
+      script += performance.now() - from;
+      engine.restoreDefaultFramebuffer();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); // waits until it is drawn
+    };
+    once(); // what the change before it costs once
+    script = 0;
+    const from = performance.now();
+    do { once(); n++; } while (performance.now() - from < ms);
+    // A mean, not a median: some browsers' clocks have whole milliseconds only.
+    return { all: round((performance.now() - from) / n, 2), script: round(script / n, 2) };
+  }
+
+  /** Between the game's own frames, so nothing it does each frame undoes the changes. */
+  function measureWork(): Work {
+    const { all, script } = draw(), level = engine.getHardwareScalingLevel();
+    engine.setHardwareScalingLevel(level * 8);
+    const fewPixels = draw(300).all;
+    engine.setHardwareScalingLevel(level);
+    return { all, script, fewPixels };
+  }
+
+  function measureLayers(all: number) {
+    const out: Record<string, number> = {};
+    for (const [layer, names] of Object.entries(LAYERS)) {
+      const meshes = scene.meshes.filter((mesh) => mesh.isVisible && mesh.material && names.test(mesh.material.name));
+      for (const mesh of meshes) mesh.isVisible = false;
+      out[layer] = round(all - draw(400).all, 2);
+      for (const mesh of meshes) mesh.isVisible = true;
+    }
+    return out;
+  }
+
+  /** With its work and layers (e2e/bench.ts). */
+  const runWhole = (name: string) => run(name, { work: true, layers: true });
+
+  /** Measures a scene; starts over if the device slept or the page was away meanwhile. */
+  async function run(name: string, options: RunOptions = {}): Promise<BenchResult> {
+    for (let tries = 0; ; tries++) {
+      await onScreen();
+      hidden = false;
+      const result = await measure(name, options);
+      result.interrupted = tries;
+      if (tries === TRIES || !(hidden || result.interval.max > ASLEEP_MS)) return result;
+    }
+  }
+
+  async function measure(name: string, options: RunOptions): Promise<BenchResult> {
     const path = await place(SCENES[name]);
-    await settle();
+    const settled = await settle();
     loaded ||= Math.round(performance.now());
+    loading ??= loadingDetails();
+    const since = Math.round(performance.now() / 1000), work = options.work ? measureWork() : undefined;
+    const layers = work && options.layers ? measureLayers(work.all) : undefined;
+    onMeasure();
+    await frames(5); // past the frame that waited for the work
     const intervals: number[] = [], cpu: number[] = [], sim: number[] = [], scenery: number[] = [];
     const culling: number[] = [], draws: number[] = [], triangles: number[] = [], gpu: number[] = [];
     let shadowDraws = 0, garbage = 0, used = heap(), frame = 0;
@@ -169,8 +329,11 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     const maps = scene.lights.filter((light) => light.name.startsWith('sceneryShade'))
       .flatMap((light) => light.getShadowGenerator()?.getShadowMap() ?? [])
       .map((map) => ({ map, seen: map.onAfterRenderObservable.add(() => { if (drawing) shadowDraws++; }) }));
-    const started = performance.now();
-    let last = started;
+    const long: LongFrame[] = [];
+    const made = () => ({ shaders, meshes: scene.meshes.length, textures: engine.getLoadedTexturesCache().length });
+    let before = made();
+    const from = performance.now();
+    let last = from;
     await new Promise<void>((done) => {
       const seen = engine.onEndFrameObservable.add(() => {
         const now = performance.now(), cost = getRenderer().cost();
@@ -186,9 +349,18 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
         if (cost.gpu && gpuTime > 0) gpu.push(gpuTime);
         const uses = heap();
         if (uses !== undefined && used !== undefined) garbage += Math.max(0, uses - used);
+        const now2 = made(), ms = intervals.at(-1)!;
+        if (options.details && ms > 25) {
+          long.push({
+            frame: cpu.length, ms: round(ms), cpu: round(cost.cpu), shaders: now2.shaders - before.shaders,
+            meshes: now2.meshes - before.meshes, textures: now2.textures - before.textures,
+            ...(uses === undefined || used === undefined ? {} : { heapMB: round((uses - used) / 2 ** 20, 2) }),
+          });
+        }
+        before = now2;
         used = uses;
         path?.move(++frame);
-        if (cpu.length < (path?.frames ?? FRAMES) && now - started < MAX_SECONDS * 1000) return;
+        if (cpu.length < (path?.frames ?? FRAMES) && now - from < MAX_SECONDS * 1000) return;
         engine.onEndFrameObservable.remove(seen);
         done();
       });
@@ -196,8 +368,10 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     scene.onBeforeRenderTargetsRenderObservable.remove(begin);
     scene.onAfterRenderTargetsRenderObservable.remove(end);
     for (const { map, seen } of maps) map.onAfterRenderObservable.remove(seen);
-    const seconds = (last - started) / 1000, count = cpu.length;
-    const calls = spread(draws);
+    const seconds = (last - from) / 1000, count = cpu.length;
+    const calls = spread(draws), { width, height } = getRenderer().info();
+    const usual = at([...intervals].sort((a, b) => a - b), 0.5);
+    const times = { interval: intervals.map((v) => round(v)), cpu: cpu.map((v) => round(v)) }; // before spread sorts them
     return {
       frames: count, fps: round(count / seconds), interval: spread(intervals), cpu: spread(cpu),
       sim: spread(sim).median, scenery: spread(scenery).median, culling: spread(culling).median,
@@ -205,6 +379,9 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
       draws: calls.median, maxDraws: calls.max, triangles: round(spread(triangles).median), shadowDraws,
       textures: round(engine.getLoadedTexturesCache().reduce((sum, tex) => sum + textureBytes(tex), 0) / 2 ** 20),
       ...(used === undefined ? {} : { garbage: round(garbage / count / 1024) }),
+      width, height, at: since, settled, interrupted: 0,
+      ...(work && { work }), ...(layers && { layers }),
+      ...(options.details && { times, long: long.filter((f) => f.ms > usual * 1.8).sort((a, b) => b.ms - a.ms).slice(0, 15) }),
     };
   }
 
@@ -214,43 +391,33 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     await settle();
   }
 
-  const report = (scenes: Record<string, BenchResult>): BenchReport => ({
+  const report = (scenes: Record<string, BenchResult>, again?: Work): BenchReport => ({
     kind: 'bench', version: __APP_VERSION__, preset: benchPreset, aircraft: benchAircraft,
-    browser: browserSummary(), ...getRenderer().info(), loaded, scenes,
+    browser: browserSummary(), ...getRenderer().info(), started, loaded, scenes,
+    device: deviceDetails(engine), loading: loading ?? loadingDetails(), ...(again && { again }), errors,
   });
 
-  /** Every scene, with a table over the view: for a phone or a headset. */
+  let onMeasure = () => {};
+  /** Every scene, or those in ?scenes=, with ?layers= what each layer costs too: for a phone or a headset. */
   async function runAll() {
-    const box = document.createElement('pre');
-    box.style.cssText = 'position:fixed;inset:auto 0 0 0;z-index:9999;margin:0;padding:8px;background:#000c;color:#fff;font:12px/1.5 monospace;overflow:auto;max-height:60vh';
-    document.body.append(box);
-    const names = Object.keys(SCENES), results: Record<string, BenchResult> = {};
-    for (const [i, name] of names.entries()) {
-      box.textContent = t.bench.running(`${benchPreset}, ${name}`, i + 1, names.length);
-      results[name] = await run(name);
+    const tell = (message: BenchMessage) => parent.postMessage(message, location.origin);
+    try {
+      const names = params.get('scenes')?.split(',') ?? Object.keys(SCENES), scenes: Record<string, BenchResult> = {};
+      onMeasure = () => tell({ bench: 'measuring' });
+      engine.onContextLostObservable.add(() => tell({ bench: 'failed', error: 'WebGL context lost' }));
+      for (const [index, name] of names.entries()) {
+        tell({ bench: 'scene', name, index, of: names.length });
+        scenes[name] = await run(name, { work: true, layers: params.has('layers'), details: true });
+      }
+      await place(SCENES[names[0]]);
+      await settle();
+      tell({ bench: 'done', report: report(scenes, measureWork()) });
+    } catch (err) {
+      tell({ bench: 'failed', error: err instanceof Error ? err.stack ?? err.message : String(err) });
     }
-    const out = report(results);
-    const sent = await sendPerf(out);
-    // ?bench=all: the next preset on a new page, to start each from nothing.
-    const next = params.get('bench') === 'all' && GRAPHICS_PRESETS[GRAPHICS_PRESETS.indexOf(benchPreset) + 1];
-    if (next) {
-      params.set('preset', next);
-      location.search = params.toString();
-      return;
-    }
-    const row = (cells: (string | number)[]) => cells.map((c, i) => (i ? String(c).padStart(8) : String(c).padEnd(16))).join('');
-    box.textContent = [
-      `${out.preset} · ${out.width}×${out.height} · ${out.browser} · ${out.gpu}`,
-      t.bench.done,
-      sent ? t.bench.sent : t.bench.notSent,
-      row(['', 'fps', 'p95 ms', 'max ms', 'cpu', 'gpu', 'draws', 'k tris']),
-      ...Object.entries(results).map(([name, r]) => row([
-        name, r.fps, r.interval.p95, r.interval.max, r.cpu.median, r.gpu ?? '-', r.draws, r.triangles,
-      ])),
-    ].join('\n');
   }
 
-  return { names: Object.keys(SCENES), run, show, report, runAll, scene: () => getRenderer().scene };
+  return { names: Object.keys(SCENES), run, runWhole, show, report, runAll, scene: () => getRenderer().scene };
 }
 
 /** Starts it once the flight has loaded: by itself, or (bench=manual) left to e2e/bench.ts. */

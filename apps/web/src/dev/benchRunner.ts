@@ -1,0 +1,200 @@
+// The page round the benchmark on a phone or a headset (docs/PERFORMANCE.md), opened with
+// ?bench=all (the bench server's /b). It runs the benchmark (bench.ts) in a frame, a new one for
+// each preset so each starts from nothing, first in full screen as people fly, then in the
+// browser's window. The page itself stays, so one tap is enough for the full screen and to keep
+// the screen on. Each preset is sent to the computer as soon as it is done; opened again after
+// the browser closed it, it goes on with what is left.
+// &preset=low,high and &runs=window do fewer.
+import NoSleep from 'nosleep.js';
+import { GRAPHICS_PRESETS } from '@f-light/core/settings';
+import { setLanguage, t } from '../i18n';
+import type { BenchMessage, BenchReport } from './bench';
+import { sendPerf } from './sendPerf';
+
+/** full: every scene, and what each layer of it costs. window: the same scenes, quicker. */
+const RUNS = ['full', 'window'] as const;
+type RunKind = typeof RUNS[number];
+interface Run { screen: RunKind; preset: string }
+/** Kept in the browser, to go on after it closed the page. */
+interface Session { id: string; name: string; done: string[]; at: number }
+
+const KEY = 'f-light-bench', RESUME_MS = 3 * 3600_000;
+/** No news from the frame for this long while on screen: that preset is given up. */
+const STUCK_MS = 180_000;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const idOf = (run: Run) => `${run.screen} ${run.preset}`;
+
+function load(): Session | undefined {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? '') as Session;
+  } catch {
+    return undefined;
+  }
+}
+const save = (session: Session) => localStorage.setItem(KEY, JSON.stringify({ ...session, at: Date.now() }));
+
+/**
+ * Keeps the screen on. The browsers' wake lock needs HTTPS, which the bench server does not
+ * have: there, a playing video does it. The video is nosleep.js's, with sound (silence), as
+ * Chrome wants; not its player, which jumps about in it several times a second, and stops.
+ */
+function keepAwake() {
+  type Lock = { released: boolean; release(): Promise<void> };
+  const { wakeLock } = navigator as { wakeLock?: { request(type: 'screen'): Promise<Lock> } };
+  let lock: Lock | undefined, video: HTMLVideoElement | undefined, stopped = false;
+  if (!wakeLock) {
+    const { noSleepVideo } = new NoSleep() as unknown as { noSleepVideo: HTMLVideoElement };
+    // As large as the page, or Chrome does not count it; the game covers it.
+    video = element('video', 'position:fixed;inset:0;width:100%;height:100%;z-index:0');
+    video.append(...Array.from(noSleepVideo.children));
+    video.loop = video.playsInline = true;
+    video.addEventListener('pause', () => { if (!stopped) start(); });
+    document.body.append(video);
+  }
+  const start = () => {
+    if (document.hidden) return;
+    if (video) void video.play().catch(() => { /* on() says so */ });
+    else void wakeLock!.request('screen').then((got) => { lock = got; }, () => { /* on() says so */ });
+  };
+  const back = () => start(); // the browser drops both while the page is away
+  document.addEventListener('visibilitychange', back);
+  start();
+  return {
+    on: () => (video ? !video.paused : !!lock && !lock.released),
+    stop() {
+      stopped = true;
+      document.removeEventListener('visibilitychange', back);
+      video?.remove();
+      void lock?.release();
+    },
+  };
+}
+
+/** The screen's own frame time, ms. */
+async function refreshMs() {
+  const times: number[] = [];
+  await new Promise<void>((done) => {
+    const step = (now: number) => {
+      times.push(now);
+      if (times.length > 60) done();
+      else requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+  const steps = times.slice(1).map((time, i) => time - times[i]).sort((a, b) => a - b);
+  return Number(steps[30].toFixed(2));
+}
+
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, css: string, text = '') {
+  const el = document.createElement(tag);
+  el.style.cssText = css;
+  el.textContent = text;
+  return el;
+}
+
+export function startRunner() {
+  setLanguage(null);
+  const params = new URLSearchParams(location.search), last = load();
+  const pick = <T extends string>(all: readonly T[], asked: string | null) => asked ? all.filter((one) => asked.split(',').includes(one)) : all;
+  const runs: Run[] = pick(RUNS, params.get('runs')).filter((screen) => screen === 'window' || document.fullscreenEnabled)
+    .flatMap((screen) => pick(GRAPHICS_PRESETS, params.get('preset')).map((preset) => ({ screen, preset })));
+  const unfinished = last && last.done.length > 0 && Date.now() - last.at < RESUME_MS && runs.some((run) => !last.done.includes(idOf(run)));
+
+  document.body.style.cssText = 'margin:0;background:#10161d;color:#fff;font:18px/1.5 sans-serif';
+  const card = element('div', 'position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;gap:16px;justify-content:center;max-width:32em;margin:auto;padding:24px');
+  const about = element('p', 'margin:0', t.bench.about);
+  const label = element('label', 'display:flex;flex-direction:column;gap:4px', t.bench.device);
+  const name = element('input', 'font:inherit;padding:12px;border-radius:8px;border:1px solid #888;background:#fff;color:#000');
+  name.value = last?.name ?? '';
+  name.placeholder = t.bench.deviceExample;
+  label.append(name);
+  const button = (text: string, resume: boolean) => {
+    const el = element('button', 'font:inherit;padding:14px;border:0;border-radius:8px;background:#2f7de1;color:#fff', text);
+    el.addEventListener('click', () => void go(resume));
+    return el;
+  };
+  card.append(about, label, ...unfinished ? [button(t.bench.resume, true)] : [], button(t.bench.start, false));
+  const status = element('div', 'position:fixed;inset:auto 0 0 0;z-index:3;padding:6px 10px;background:#000c;font-size:14px;pointer-events:none');
+  status.hidden = true;
+  document.body.append(card, status);
+
+  /** One preset in a new frame; undefined if it failed. */
+  function runOne(run: Run, index: number) {
+    const query = new URLSearchParams({ bench: 'run', preset: run.preset });
+    if (run.screen === 'full') query.set('layers', '1');
+    for (const key of ['scenes', 'aircraft', 'season', 'map']) if (params.get(key)) query.set(key, params.get(key)!);
+    const frame = element('iframe', 'position:fixed;inset:0;z-index:1;width:100%;height:100%;border:0');
+    frame.src = `${location.pathname}?${query}`;
+    const where = `${index + 1}/${runs.length} ${t.graphics.presets[run.preset as keyof typeof t.graphics.presets]}`;
+    status.textContent = t.bench.loading(where);
+    status.hidden = false;
+    return new Promise<{ report?: BenchReport; error?: string }>((resolve) => {
+      let quiet = 0;
+      const end = (result: { report?: BenchReport; error?: string }) => {
+        removeEventListener('message', hear);
+        clearInterval(watch);
+        frame.remove();
+        resolve(result);
+      };
+      const hear = (event: MessageEvent<BenchMessage>) => {
+        if (event.source !== frame.contentWindow || event.origin !== location.origin || !event.data?.bench) return;
+        quiet = 0;
+        const message = event.data;
+        // Nothing is drawn over the game while it is measured.
+        if (message.bench === 'measuring') status.hidden = true;
+        else if (message.bench === 'scene') {
+          status.textContent = t.bench.running(`${where}, ${message.name}`, message.index + 1, message.of);
+          status.hidden = false;
+        } else if (message.bench === 'done') end({ report: message.report });
+        else end({ error: message.error });
+      };
+      const watch = setInterval(() => { if (!document.hidden && (quiet += 1000) > STUCK_MS) end({ error: 'stuck' }); }, 1000);
+      addEventListener('message', hear);
+      document.body.append(frame);
+    });
+  }
+
+  async function go(resume: boolean) {
+    const session: Session = resume && last ? { ...last, name: name.value.trim() }
+      : { id: new Date().toISOString().slice(0, 19), name: name.value.trim(), done: [], at: Date.now() };
+    save(session);
+    const left = runs.filter((run) => !session.done.includes(idOf(run)));
+    const awake = keepAwake(); // like the full screen, it needs the tap that brought us here
+    if (left[0]?.screen === 'full') {
+      await document.documentElement.requestFullscreen().catch(() => { /* refused: the report says so */ });
+      const { orientation } = screen as { orientation?: { lock?: (to: string) => Promise<void> } };
+      await orientation?.lock?.('landscape').catch(() => { /* a computer or a headset: as it is */ });
+    }
+    card.hidden = true;
+    card.style.display = 'none';
+    const refresh = await refreshMs();
+    const waiting: object[] = [];
+    const send = async () => { while (waiting.length && await sendPerf(waiting[0])) waiting.shift(); };
+    for (const run of left) {
+      if (run.screen === 'window' && document.fullscreenElement) {
+        await document.exitFullscreen().catch(() => { /* already out */ });
+        await sleep(1500); // the browser's bars come back
+      }
+      const { report, error } = await runOne(run, runs.indexOf(run));
+      waiting.push({
+        ...(report ?? { kind: 'bench', preset: run.preset, error }),
+        session: session.id, name: session.name, screen: run.screen, refresh, awake: awake.on(),
+      });
+      await send();
+      session.done.push(idOf(run));
+      save(session);
+    }
+    if (document.fullscreenElement) await document.exitFullscreen().catch(() => { /* already out */ });
+    for (let i = 0; waiting.length && i < 20; i++) {
+      status.textContent = t.bench.sending;
+      status.hidden = false;
+      await sleep(3000);
+      await send();
+    }
+    status.hidden = true;
+    awake.stop();
+    card.replaceChildren(element('p', 'margin:0', `${t.bench.done} ${waiting.length ? t.bench.notSent : t.bench.sent}`));
+    card.hidden = false;
+    card.style.display = 'flex';
+  }
+}

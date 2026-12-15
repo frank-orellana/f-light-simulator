@@ -36,10 +36,17 @@ export const es: Messages = {
   controllerFilesNote: 'Exporta uno a un archivo para guardarlo o usarlo en otro dispositivo.',
   stickModeShort: (mode: number) => `Modo ${mode}`,
   bench: {
+    about: 'Mide el juego en este dispositivo, primero en pantalla completa y luego en la ventana del navegador. Tarda unos 10 minutos, 20 en un teléfono lento. Ponlo a cargar y no lo toques hasta que diga que terminó. Si la pantalla se apaga, enciéndela: repite lo que faltó.',
+    device: 'Nombre de este dispositivo',
+    deviceExample: 'Modelo del teléfono, navegador',
+    start: 'Empezar',
+    resume: 'Continuar donde se detuvo',
+    loading: (preset) => `Prueba de rendimiento: ${preset}, cargando`,
+    sending: 'Enviando los resultados a la computadora...',
     running: (scene, i, of) => `Prueba de rendimiento: ${scene} (${i} de ${of})`,
     done: 'Listo. Puedes cerrar esta página.',
     sent: 'Guardado en la computadora (pnpm bench --results).',
-    notSent: 'Sin guardar: la computadora no lo aceptó.',
+    notSent: 'Algunos resultados no se guardaron: la computadora no los aceptó.',
   },
   osd: {
     elements: 'Elementos',

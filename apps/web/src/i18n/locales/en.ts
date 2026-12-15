@@ -32,12 +32,19 @@ export const en = {
   soundNote: 'Motor or engine, wind, wheels rolling, crashes and the stall warning. A first version: made by the game, not recorded.',
   controllerFilesNote: 'Export one to a file to keep it or use it on another device.',
   stickModeShort: (mode: number) => `Mode ${mode}`,
-  // Dev and bench builds only: the benchmark's table (dev/bench.ts).
+  // Dev and bench builds only: the benchmark on a device (dev/benchRunner.ts).
   bench: {
+    about: 'Measures the game on this device, first in full screen, then in the browser\'s window. It takes about 10 minutes, 20 on a slow phone. Charge the device, and don\'t touch it until it says it is done. If the screen goes off, turn it on: it repeats what it missed.',
+    device: 'Name of this device',
+    deviceExample: 'Phone model, browser',
+    start: 'Start',
+    resume: 'Continue where it stopped',
+    loading: (preset: string) => `Benchmark: ${preset}, loading`,
+    sending: 'Sending the results to the computer...',
     running: (scene: string, i: number, of: number) => `Benchmark: ${scene} (${i} of ${of})`,
     done: 'Done. You can close this page.',
     sent: 'Saved on the computer (pnpm bench --results).',
-    notSent: 'Not saved: the computer did not take it.',
+    notSent: 'Some results are not saved: the computer did not take them.',
   },
   osd: {
     elements: 'Elements',

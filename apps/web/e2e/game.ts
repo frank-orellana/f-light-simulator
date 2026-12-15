@@ -10,9 +10,9 @@ export const root = fileURLToPath(new URL('..', import.meta.url));
 export const perf = join(root, '.perf');
 const LOAD_MS = 120_000;
 
-/** Chromium drawing with this computer's GPU. */
-export const launch = () => chromium.launch({
-  args: ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])],
+/** Chromium drawing with this computer's GPU, or with its processor (software). */
+export const launch = (software = false) => chromium.launch({
+  args: software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'] : ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])],
 });
 
 /** A dev server of our own on a free port: quicker than a build, and functions keep their names. */

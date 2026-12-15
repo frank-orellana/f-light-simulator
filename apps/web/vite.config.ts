@@ -71,21 +71,22 @@ const renderReload = (): Plugin => {
  */
 const devPerf = (): Plugin => {
   const take: Connect.NextHandleFunction = (req, res, next) => {
-    if (req.url === '/b') { // short to type on a phone or a headset
-      res.writeHead(302, { location: '/?bench=all' }).end();
+    const [path, query] = (req.url ?? '').split('?');
+    if (path === '/b') { // short to type on a phone or a headset
+      res.writeHead(302, { location: `/?bench=all${query ? `&${query}` : ''}` }).end();
       return;
     }
-    if (req.method !== 'POST' || req.url?.split('?')[0] !== '/dev-perf') return next();
+    if (req.method !== 'POST' || path !== '/dev-perf') return next();
     let body = '';
     req.setEncoding('utf8');
-    req.on('data', (part: string) => { if (body.length < 500_000) body += part; });
+    req.on('data', (part: string) => { if (body.length < 5_000_000) body += part; });
     req.on('end', () => {
       try {
         const data = JSON.parse(body);
         const dir = fileURLToPath(new URL('.perf', import.meta.url)), now = new Date().toISOString();
         mkdirSync(dir, { recursive: true });
         if (data.kind === 'bench') {
-          const name = `${now.slice(0, 19)} ${data.browser} ${data.preset}`.replace(/[^\w-]+/g, '-');
+          const name = `${now.slice(0, 19)} ${data.name} ${data.browser} ${data.screen} ${data.preset}`.replace(/[^\w-]+/g, '-');
           writeFileSync(`${dir}/${name}.json`, `${JSON.stringify(data, null, 1)}\n`);
         } else if (data.kind === 'hitches') appendFileSync(`${dir}/hitches.jsonl`, `${JSON.stringify({ received: now, ...data })}\n`);
         else throw new Error('kind');

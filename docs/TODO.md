@@ -17,9 +17,9 @@ A parent item is done when all its sub-items are.
 ## Again and again
 Not finished once done: write the date of the last time.
 - **Benchmark on the real devices** (S25 Ultra, Quest 3, budget phone): every couple of weeks or
-  after a large visual change. `pnpm bench --serve`, open the address it prints on each, keep it
-  on screen till it says it is done (about 6 minutes), then `pnpm bench --results`
-  (PERFORMANCE.md). **Last: never. First: the evening of 2026-12-15.**
+  after a large visual change. `pnpm bench --serve`, open the address it prints on each and tap
+  Start (10 to 20 minutes), then `pnpm bench --results` (PERFORMANCE.md). Last: 2026-12-15, with
+  its first version; **next: with the new one, to see what the cheaper trees gave.**
 - **Read the telemetry:** `pnpm stats`, weekly, for new errors and slow devices; `--remote` once
   players are on production. Last: 2026-12-15 (local).
 
@@ -166,13 +166,18 @@ Known issues, to deal with later:
       outside WebXR; a RadioMaster Pocket (ExpressELRS) works. High: 44-45 fps, RC view 27.
       Medium: 72 fps (the display's cap), RC view 53. Probably mostly the radio screen's
       video, fixed on 2026-12-15 (DONE.md). See TREES.md, Steps 1 and 2.
-      - [ ] Measure the RC view again on the Quest 3, on High and Medium.
-      - [ ] Measure the RC view again on the budget phone (PowerVR, 7 to 14 fps in this view
-        before).
+      RC view measured again on 2026-12-15: Quest 3 High 64, Medium 90 (its cap). Budget phone
+      (PowerVR, 7 to 14 before) Low 24, Medium 16.
 - [ ] Dev server, dev only:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.
 - [ ] Performance, found with `pnpm bench` (PERFORMANCE.md):
+      - [ ] Keeping the screen on: check on a Samsung (Edge, Chrome, Firefox) that the
+        benchmark's video does it; without HTTPS there is no wake lock.
+      - [ ] The budget phone takes 43 s to show the first scene on Low: see why, with
+        `pnpm bench --results --details`.
+      - [ ] The woods on Medium (46 fps on the Quest 3): most of it is the near trees' leaf
+        clusters. Measure on the devices first.
       - [ ] Draw calls: a tile of houses is three meshes (walls, gables, slopes). As one it would
         be a third of the calls, in the view and in the shadow maps.
       - [ ] Texture memory: 150 MB on Low, 280 on High. The ground photos, the world's base

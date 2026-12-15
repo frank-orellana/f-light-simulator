@@ -7,10 +7,13 @@
 //   pnpm bench --against main~3   builds that commit too, runs both in turns, and compares the
 //                                 times and the pictures
 //   pnpm bench --serve            serves the build on the LAN, for a phone or a headset
-//   pnpm bench --results          shows what devices measured, and their stutters
+//   pnpm bench --results          shows what devices measured, and their stutters; --device s21: of
+//                                 one; --details: also loading, and the long frames
 // Options: --preset low,medium,high (all; with --against: high), --aircraft tourer,
 // --throttle 4 (the CPU slowed this many times, nearer to a phone), --runs 3 (--against: of each),
-// --only flight,ground (scenes), --season summer (a lower sun, longer shadows: winter).
+// --only flight,ground (scenes), --season summer (a lower sun, longer shadows: winter),
+// --size 360x594, --software (drawn by the processor: work then shows what the pixels cost,
+// as on a phone with a slow GPU; not checked against the baseline).
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,7 +24,9 @@ import type { Browser, Page } from 'playwright';
 import { preview } from 'vite';
 import type { BenchReport, BenchResult } from '../src/dev/bench.ts';
 import { help } from '../../../scripts/help.ts';
+import { showResults } from './benchResults.ts';
 import { launch, openGame, perf, root } from './game.ts';
+import { line, median } from './table.ts';
 
 help(import.meta.url);
 
@@ -30,6 +35,7 @@ const { values: args } = parseArgs({
   options: {
     save: { type: 'boolean' }, serve: { type: 'boolean' }, results: { type: 'boolean' }, against: { type: 'string' },
     preset: { type: 'string' }, aircraft: { type: 'string', default: 'tourer' }, only: { type: 'string' }, season: { type: 'string', default: 'summer' },
+    size: { type: 'string', default: '1600x900' }, software: { type: 'boolean' }, device: { type: 'string' }, details: { type: 'boolean' },
     throttle: { type: 'string', default: '4' }, runs: { type: 'string', default: '3' },
   },
 });
@@ -68,14 +74,30 @@ function buildRef(ref: string) {
   }
 }
 
+/** The builds of servers (--serve) that have stopped. */
+function removeOldServed() {
+  const builds = join(perf, 'builds');
+  for (const name of existsSync(builds) ? readdirSync(builds) : []) {
+    const pid = Number(/^serve-(\d+)$/.exec(name)?.[1]);
+    if (!pid) continue;
+    try {
+      process.kill(pid, 0); // only asks if it runs
+    } catch {
+      rmSync(join(builds, name), { recursive: true, force: true });
+    }
+  }
+}
+
+/** On this port, or the next free one: another may be serving to a device. */
 async function serve(outDir: string, port: number, host = '127.0.0.1') {
-  const server = await preview({ root, logLevel: 'warn', build: { outDir }, preview: { port, host, strictPort: true } });
-  return { url: `http://127.0.0.1:${port}/`, server };
+  const server = await preview({ root, logLevel: 'warn', build: { outDir }, preview: { port, host } });
+  return { url: server.resolvedUrls!.local[0], server };
 }
 
 /** One run of the scenes; shots: also takes a picture at the end of each, into this folder. */
 async function measure(browser: Browser, url: string, preset: string, shots?: string): Promise<BenchReport> {
-  const { page, names: all, call } = await openGame(browser, url, { preset, aircraft: args.aircraft!, season: args.season! });
+  const [width, height] = args.size!.split('x').map(Number);
+  const { page, names: all, call } = await openGame(browser, url, { preset, aircraft: args.aircraft!, season: args.season!, size: { width, height } });
   const cdp = await page.context().newCDPSession(page);
   try {
     const names = args.only ? args.only.split(',') : all;
@@ -84,7 +106,7 @@ async function measure(browser: Browser, url: string, preset: string, shots?: st
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(args.throttle) });
     const scenes: Record<string, BenchResult> = {};
     for (const name of names) {
-      scenes[name] = await call<BenchResult>('run', name);
+      scenes[name] = await call<BenchResult>('runWhole', name);
       if (shots) {
         mkdirSync(shots, { recursive: true });
         await page.screenshot({ path: join(shots, `${preset}-${name}.png`) });
@@ -116,15 +138,12 @@ async function difference(page: Page, a: string, b: string) {
   }, urls);
 }
 
-const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
-const line = (cells: (string | number)[]) => cells.map((c, i) => (i ? String(c).padStart(11) : String(c).padEnd(17))).join('');
-
 function showTimes(report: BenchReport) {
   console.log(`\n${report.preset}, ${report.aircraft}, CPU ${args.throttle}× slower, ${report.width}×${report.height}, ${report.gpu}`);
   console.log(`loaded in ${(report.loaded / 1000).toFixed(1)} s`);
-  console.log(line(['ms', 'cpu', 'cpu p95', 'cpu max', 'sim', 'scenery', 'culling', 'gpu', 'draws', 'k tris', 'tex MB', 'KB/frame']));
+  console.log(line(['ms', 'cpu', 'cpu p95', 'cpu max', 'sim', 'scenery', 'culling', 'work', 'draws', 'k tris', 'tex MB', 'KB/frame', 'trees', 'buildings', 'ground']));
   for (const [name, r] of Object.entries(report.scenes)) {
-    console.log(line([name, r.cpu.median, r.cpu.p95, r.cpu.max, r.sim, r.scenery, r.culling, r.gpu ?? '-', r.draws, r.triangles, r.textures, r.garbage ?? '-']));
+    console.log(line([name, r.cpu.median, r.cpu.p95, r.cpu.max, r.sim, r.scenery, r.culling, r.work!.all, r.draws, r.triangles, r.textures, r.garbage ?? '-', r.layers!.trees, r.layers!.buildings, r.layers!.ground]));
   }
 }
 
@@ -186,7 +205,7 @@ async function compare(browser: Browser, before: string, after: string, presets:
     for (const name of Object.keys(seen.before[0].scenes)) {
       const cells: string[] = [];
       for (const [label, of] of [
-        ['cpu', (r) => r.cpu.median], ['cpu p95', (r) => r.cpu.p95], ['gpu', (r) => r.gpu ?? 0],
+        ['cpu', (r) => r.cpu.median], ['cpu p95', (r) => r.cpu.p95], ['work', (r) => r.work?.all ?? 0],
         ['draws', (r) => r.draws], ['k tris', (r) => r.triangles], ['tex MB', (r) => r.textures], ['KB/frame', (r) => r.garbage ?? 0],
       ] as [string, (r: BenchResult) => number][]) {
         const a = seen.before.map((r) => of(r.scenes[name])), b = seen.after.map((r) => of(r.scenes[name]));
@@ -201,42 +220,8 @@ async function compare(browser: Browser, before: string, after: string, presets:
   console.log(`\nPictures: ${join(perf, 'shots')}`);
 }
 
-/** What phones and headsets sent (vite.config.ts, devPerf): the latest of each device and preset. */
-function showResults() {
-  const files = existsSync(perf) ? readdirSync(perf).filter((name) => /^\d{4}-.*\.json$/.test(name)).sort() : [];
-  const latest = new Map<string, { file: string; report: BenchReport }>();
-  for (const file of files) {
-    const report: BenchReport = JSON.parse(readFileSync(join(perf, file), 'utf8'));
-    latest.set(`${report.browser} ${report.gpu} ${report.preset}`, { file, report });
-  }
-  if (!latest.size) console.log('No device has run it yet: pnpm bench --serve');
-  for (const { file, report } of latest.values()) {
-    console.log(`\n${file.slice(0, 10)}  ${report.preset}, ${report.width}×${report.height}, ${report.browser}, ${report.gpu}, ${report.version}`);
-    console.log(line(['', 'fps', 'ms p95', 'ms max', 'cpu', 'cpu p95', 'gpu', 'draws', 'k tris']));
-    for (const [name, r] of Object.entries(report.scenes)) {
-      console.log(line([name, r.fps, r.interval.p95, r.interval.max, r.cpu.median, r.cpu.p95, r.gpu ?? '-', r.draws, r.triangles]));
-    }
-  }
-  const log = join(perf, 'hitches.jsonl');
-  if (!existsSync(log)) return;
-  interface Hitch { view: string; ms: number; cpu: number; shaders: number; meshes: number; textures: number }
-  const groups = new Map<string, number[]>();
-  for (const text of readFileSync(log, 'utf8').trim().split('\n')) {
-    const { browser: device, hitches } = JSON.parse(text) as { browser: string; hitches: Hitch[] };
-    for (const h of hitches) {
-      const why = h.shaders ? 'shaders compiled' : h.meshes || h.textures ? 'meshes or textures made' : h.cpu > h.ms / 2 ? 'script' : 'GPU, garbage or the device';
-      const key = `${device}, ${h.view}: ${why}`;
-      groups.set(key, [...groups.get(key) ?? [], h.ms]);
-    }
-  }
-  console.log('\nStutters while playing on the dev server (delete apps/web/.perf/hitches.jsonl to start over)');
-  for (const [key, times] of [...groups].sort((a, b) => b[1].length - a[1].length)) {
-    console.log(`  ${String(times.length).padStart(5)} × ${Math.round(median(times))} ms, at most ${Math.round(Math.max(...times))}   ${key}`);
-  }
-}
-
 if (args.results) {
-  showResults();
+  showResults(args.device, !!args.details);
   process.exit();
 }
 
@@ -246,16 +231,18 @@ let browser: Browser | undefined;
 let failed = false;
 try {
   const refBuild = args.against ? buildRef(args.against) : undefined;
-  const here = build(root, 'here');
+  // A build of its own to serve: a later one must not change what a device is loading.
+  if (args.serve) removeOldServed();
+  const here = build(root, args.serve ? `serve-${process.pid}` : 'here');
   const { url, server } = await serve(here, 4318, args.serve ? '0.0.0.0' : undefined);
   servers.push(server);
   if (args.serve) {
-    console.log('\nOpen this in the device\'s browser (same Wi-Fi) and leave it on screen about 6 minutes:\n');
+    console.log('\nOpen this in the device\'s browser (same Wi-Fi) and tap Start:\n');
     for (const lan of server.resolvedUrls?.network ?? []) console.log(`    ${lan}b`);
     console.log('\nIt says when it is done; then: pnpm bench --results. Ctrl+C stops this.');
     await new Promise(() => {});
   }
-  browser = await launch();
+  browser = await launch(args.software);
   if (refBuild) {
     const other = await serve(refBuild, 4319);
     servers.push(other.server);
@@ -267,7 +254,7 @@ try {
     writeFileSync(join(perf, 'last.json'), `${JSON.stringify(reports, null, 1)}\n`);
     console.log('');
     if (args.save) saveBaseline(reports);
-    else failed = checkBaseline(reports);
+    else if (!args.software && args.size === '1600x900') failed = checkBaseline(reports);
   }
 } catch (err) {
   console.error(err instanceof Error ? err.message : err);
