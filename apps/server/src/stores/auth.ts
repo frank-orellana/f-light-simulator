@@ -6,6 +6,10 @@ import { memoryAdapter } from 'better-auth/adapters/memory';
 export const HANDLE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
 export interface AuthStore {
+  deletionDeadline(userId: string): Promise<number | null>;
+  scheduleDeletion(userId: string, deadline: number): Promise<number>;
+  cancelDeletion(userId: string, now: number): Promise<boolean>;
+  purgeDue(now: number): Promise<void>;
   /** Better Auth database adapter instance (in-memory for tests, D1 on Workers). */
   adapter: DBAdapterInstance;
   /** Null means free. A held handle has no current owner. */
@@ -24,7 +28,8 @@ export interface MemoryAuthStore extends AuthStore {
 }
 
 /** In-memory AuthStore for tests; uses Better Auth's built-in memory adapter. */
-export function memoryAuthStore(): MemoryAuthStore {
+export function memoryAuthStore(onDelete?: (id: string) => Promise<void>): MemoryAuthStore {
+  const deadlines = new Map<string, number>();
   const holds = new Map<string, number>();
   const locks = new Map<string, number>();
   const tables: Record<string, Record<string, unknown>[]> = {
@@ -36,6 +41,28 @@ export function memoryAuthStore(): MemoryAuthStore {
   return {
     tables,
     adapter: memoryAdapter(tables),
+    async deletionDeadline(id) { return deadlines.get(id) ?? null; },
+    async scheduleDeletion(id, deadline) {
+      if (!deadlines.has(id)) deadlines.set(id, deadline);
+      return deadlines.get(id)!;
+    },
+    async cancelDeletion(id, now) {
+      const deadline = deadlines.get(id);
+      return deadline !== undefined && now < deadline && deadlines.delete(id);
+    },
+    async purgeDue(now) {
+      for (const [id, deadline] of deadlines) {
+        if (deadline > now) continue;
+        for (const table of ['session', 'account', 'user']) {
+          const rows = tables[table];
+          const key = table === 'user' ? 'id' : 'userId';
+          for (let i = rows.length - 1; i >= 0; i--) if (rows[i][key] === id) rows.splice(i, 1);
+        }
+        locks.delete(id);
+        deadlines.delete(id);
+        await onDelete?.(id);
+      }
+    },
     async handleClaim(handle, now) {
       const found = tables.user.find((u) => u.handle === handle);
       if (found) return { ownerId: String(found.id) };

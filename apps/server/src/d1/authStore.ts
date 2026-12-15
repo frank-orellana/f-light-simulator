@@ -342,6 +342,26 @@ export function d1AuthAdapter(db: D1Like): DBAdapterInstance {
 export function d1AuthStore(db: D1Like): AuthStore {
   return {
     adapter: d1AuthAdapter(db),
+    async deletionDeadline(id) {
+      const row = await db.prepare('SELECT delete_at FROM account_deletions WHERE user_id = ?')
+        .bind(id).first<{ delete_at: number }>();
+      return row?.delete_at ?? null;
+    },
+    async scheduleDeletion(id, deadline) {
+      const row = await db.prepare('INSERT INTO account_deletions(user_id, delete_at) VALUES (?, ?) '
+        + 'ON CONFLICT(user_id) DO UPDATE SET delete_at = account_deletions.delete_at RETURNING delete_at')
+        .bind(id, deadline).first<{ delete_at: number }>();
+      return row!.delete_at;
+    },
+    async cancelDeletion(id, now) {
+      const result = await db.prepare('DELETE FROM account_deletions WHERE user_id = ? AND delete_at > ?')
+        .bind(id, now).run();
+      return result.meta.changes > 0;
+    },
+    async purgeDue(now) {
+      await db.prepare('DELETE FROM "user" WHERE id IN (SELECT user_id FROM account_deletions WHERE delete_at <= ?)')
+        .bind(now).run();
+    },
     async handleClaim(handle, now) {
       const row = await db
         .prepare('SELECT id FROM "user" WHERE handle = ? UNION ALL SELECT NULL FROM handle_holds WHERE handle = ? AND expiresAt > ? LIMIT 1')

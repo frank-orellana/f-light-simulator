@@ -18,9 +18,12 @@ export interface Stores {
 }
 
 /** All stores in memory, for tests and quick experiments. */
-export const memoryStores = () => ({
-  events: memoryEventStore(),
-  controllers: memoryControllerStore(),
-  auth: memoryAuthStore(),
-  profiles: memoryProfileStore(),
-});
+export const memoryStores = () => {
+  const profiles = memoryProfileStore();
+  return {
+    events: memoryEventStore(),
+    controllers: memoryControllerStore(),
+    auth: memoryAuthStore(id => profiles.deleteForUser(id)),
+    profiles,
+  };
+};

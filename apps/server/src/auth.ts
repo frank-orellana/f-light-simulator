@@ -28,8 +28,6 @@ export interface AuthConfig {
   emailPassword?: boolean;
   /** Transactional email sender for 6-digit OTP sign-in and password-reset codes. */
   sendEmail?: EmailSender;
-  /** Optional cleanup hook after a user is deleted (mirrors SQL ON DELETE CASCADE in memory stores). */
-  onUserDeleted?: (userId: string) => Promise<void>;
 }
 
 export function createAuth(store: AuthStore, config: AuthConfig) {
@@ -52,7 +50,7 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
   ];
 
   return betterAuth({
-    disabledPaths: ['/update-user'], // Public names go through the moderated identity endpoint.
+    disabledPaths: ['/update-user', '/delete-user', '/delete-user/callback'], // Public names go through the moderated identity endpoint.
     appName: 'f-light',
     basePath: AUTH_BASE_PATH,
     ...(config.baseURL ? { baseURL: config.baseURL } : {}),
@@ -75,14 +73,7 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
         // Optional unique lowercase @handle; edited only via PATCH /v1/account/identity.
         handle: { type: 'string', required: false, input: false },
       },
-      deleteUser: {
-        enabled: true,
-        ...(config.onUserDeleted ? {
-          afterDelete: async (user) => {
-            await config.onUserDeleted!(user.id);
-          },
-        } : {}),
-      },
+
     },
     account: {
       accountLinking: {

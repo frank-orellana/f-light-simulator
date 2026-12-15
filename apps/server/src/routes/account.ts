@@ -129,18 +129,47 @@ export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
         return c.body(null, 204);
       },
     )
+    .get('/deletion', async (c) => {
+      const check = await requireSession(auth, c);
+      if (!check.ok) return check.response;
+      c.header('Cache-Control', 'no-store');
+      return c.json({ deleteAt: await deps.stores.auth.deletionDeadline(check.session.user.id) });
+    })
+    .post('/deletion', rateLimit(deps.allowAuthRequest ?? deps.allowRequest),
+      bodyLimit({ maxSize: 512 }), async (c) => {
+        const check = await requireSession(auth, c);
+        if (!check.ok) return check.response;
+        const origin = c.req.header('origin');
+        if (!origin || !(deps.allowedOrigins.includes(origin) || origin === new URL(c.req.url).origin)
+          || !c.req.header('content-type')?.startsWith('application/json')) return apiError(c, 403, 'invalid_origin');
+        const body = await readJson(c) as { action?: unknown; userId?: unknown } | undefined;
+        const id = check.session.user.id;
+        if (body?.userId !== id) return apiError(c, 409, 'account_changed');
+        const now = deps.now();
+        if (body.action === 'cancel') {
+          if (!await deps.stores.auth.cancelDeletion(id, now)) return apiError(c, 409, 'deletion_unavailable');
+          return c.json({ deleteAt: null });
+        }
+        if (body.action !== 'schedule') return apiError(c, 400, 'invalid_action');
+        if (now - check.session.session.createdAt.getTime() >= 86400000) return apiError(c, 403, 'reauth_required');
+        const grace = deps.deletionGraceMs ?? 7 * 24 * 60 * 60 * 1000;
+        return c.json({ deleteAt: await deps.stores.auth.scheduleDeletion(id, now + grace) });
+      })
     .get('/export', async (c) => {
       const check = await requireSession(auth, c);
       if (!check.ok) return check.response;
 
       const userId = check.session.user.id;
-      const [profileRecord, installs, accounts] = await Promise.all([
+      c.header('Cache-Control', 'no-store');
+      const [deleteAt, profileRecord, installs, accounts] = await Promise.all([
+        deps.stores.auth.deletionDeadline(userId),
         deps.stores.profiles.get(userId),
         deps.stores.profiles.listInstalls(userId),
         auth!.api.listUserAccounts({ headers: c.req.raw.headers }),
       ]);
 
       return c.json({
+        deleteAt,
         exportedAt: new Date(deps.now()).toISOString(),
         user: {
           id: check.session.user.id,

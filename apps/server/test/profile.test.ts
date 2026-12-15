@@ -160,13 +160,37 @@ for (const [name, make] of storeCases) {
     assert.equal(exported.profile.language, 'en');
     assert.deepEqual(exported.installs, [{ installId: INSTALL_ID.toLowerCase(), linkedAt: clock - 1000 }]);
 
-    // Deleting the user removes profile and linked installs
-    const del = await app.request(`${BASE_URL}/v1/auth/delete-user`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
-      body: JSON.stringify({}),
+    const change = (action: string, origin = ORIGIN, id = userId) => app.request(BASE_URL + '/v1/account/deletion', {
+      method: 'POST', headers: { 'content-type': 'application/json', origin, cookie },
+      body: JSON.stringify({ userId: id, action }),
     });
-    assert.equal(del.status, 200);
+    const deadline = async () => {
+      const res = await app.request(BASE_URL + '/v1/account/deletion', { headers: { cookie } });
+      return (await res.json() as { deleteAt: number | null }).deleteAt;
+    };
+    assert.equal((await change('schedule', 'https://untrusted.example')).status, 403);
+    assert.equal((await change('schedule', ORIGIN, 'another')).status, 409);
+    assert.equal(await deadline(), null);
+    const week = 7 * 86400000;
+    assert.equal((await change('schedule')).status, 200);
+    const first = clock + week;
+    clock++;
+    assert.equal((await change('schedule')).status, 200);
+    assert.equal(await deadline(), first);
+    clock = first - 1;
+    assert.equal((await change('cancel')).status, 200);
+    await stores.auth.purgeDue(first);
+    assert.ok(await stores.profiles.get(userId));
+    assert.equal(await deadline(), null);
+    assert.equal((await change('schedule')).status, 200);
+    clock += week;
+    const pending = await app.request(BASE_URL + '/v1/account/export', { headers: { cookie } });
+    assert.equal(pending.headers.get('cache-control'), 'no-store');
+    assert.equal((await pending.json() as { deleteAt: number }).deleteAt, clock);
+    await stores.auth.purgeDue(clock - 1);
+    assert.equal((await change('cancel')).status, 409);
+    await stores.auth.purgeDue(clock);
+    assert.equal((await app.request(BASE_URL + '/v1/account/export', { headers: { cookie } })).status, 401);
     assert.equal(await stores.profiles.get(userId), null);
     assert.deepEqual(await stores.profiles.listInstalls(userId), []);
     if (db) {

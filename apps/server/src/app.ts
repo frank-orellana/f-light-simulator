@@ -14,6 +14,7 @@ export interface AppDeps {
   stores: Stores;
   allowedOrigins: string[];
   now: () => number;
+  deletionGraceMs?: number;
   /** Platform rate limit (e.g. per IP); see rateLimit() in http.ts. */
   allowRequest?: AllowRequest;
   /** Stricter rate limit for auth writes (sign-in, code requests); falls back to allowRequest. */
@@ -37,10 +38,7 @@ export function createApp({ now = Date.now, ...rest }: AppOptions) {
     ? createAuth(deps.stores.auth, {
       ...deps.auth,
       trustedOrigins: deps.auth.trustedOrigins ?? deps.allowedOrigins,
-      onUserDeleted: async (userId) => {
-        await deps.stores.profiles.deleteForUser(userId);
-        await deps.auth?.onUserDeleted?.(userId);
-      },
+
     })
     : undefined;
   const app = new Hono();

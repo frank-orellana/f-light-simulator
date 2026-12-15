@@ -113,12 +113,12 @@ for (const [name, make] of storeCases) {
     assert.equal(sessions2[0].ipAddress, null);
     assert.equal(sessions2[0].userAgent, null);
 
-    // Delete user removes user and sessions
+    // The built-in immediate deletion route cannot bypass the grace period.
     const del = await app.request(jsonReq('/v1/auth/delete-user', {}, { cookie: cookie2 }));
-    assert.equal(del.status, 200);
+    assert.equal(del.status, 404);
     const afterDel = await app.request(`${BASE_URL}/v1/auth/get-session`, { headers: { cookie: cookie2 } });
-    assert.equal(await afterDel.json(), null);
-    assert.equal(readRawSessions().length, 0);
+    assert.ok(await afterDel.json());
+    assert.equal(readRawSessions().length, 1);
   });
 }
 
