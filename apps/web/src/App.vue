@@ -49,7 +49,7 @@ import { createFrameStats } from './platform/frameStats';
 import { createViewCosts } from './platform/viewCosts';
 import { browserSummary, reportError, setTelemetryEnabled, track } from './platform/telemetry';
 import { debug, errorLog } from './platform/debug';
-import { nextView, startRenderer, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
+import { nextView, startRenderer, VIEWS, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { loadTerrain, loadTreeFile } from './render/field';
 import { clearPlaceCache, loadPlaceCatalog, resolveMap, type ResolvedPlaceEntry } from './platform/places';
 import PoiPreviewHud, { type PreviewStats } from './dev/PoiPreviewHud.vue';
@@ -649,6 +649,8 @@ const setupFor = ref<string | null>(null);
 const setupAircraft = computed(() => (setupFor.value ? findAircraft(setupFor.value) : undefined));
 /** Whether the flown aircraft has an FPV camera: its cockpit view is called FPV. */
 const flownLook = computed(() => (flown.value ? findAircraft(flown.value)?.flight?.look : undefined));
+/** The views the view button goes through for the flown aircraft. */
+const flownViews = computed(() => flownLook.value?.views ?? VIEWS);
 const flownFpv = computed(() => !!flownLook.value?.cockpit.fpv);
 const flownDrone = computed(() => !!flown.value && findAircraft(flown.value)?.category === 'drone');
 /** Whether the flown aircraft has flaps: without, the flaps keys and channel do nothing and show nothing. */
@@ -1000,7 +1002,7 @@ function onKey(code: string) {
   }
   if (editingLayout.value) {
     if (code === 'Escape') exitLayout();
-    if (code === keys.view) view.value = nextView(view.value);
+    if (code === keys.view) view.value = nextView(view.value, flownViews.value);
     return;
   }
   if (!flying.value) {
@@ -1016,7 +1018,7 @@ function onKey(code: string) {
     pickLevel(ASSIST_LEVELS[(ASSIST_LEVELS.indexOf(flownLevel.value) + 1) % ASSIST_LEVELS.length]);
   }
   if (code === keys.reset) reset();
-  if (code === keys.view) view.value = nextView(view.value);
+  if (code === keys.view) view.value = nextView(view.value, flownViews.value);
   if (code === keys.fastForward) nextSpeed();
   if (code === keys.resetView) recentreView();
 }
@@ -1072,7 +1074,7 @@ function frame(elapsed: number) {
   if (resetSwitch === 1 && lastResetSwitch === 0) reset();
   lastResetSwitch = resetSwitch;
   const viewSwitch = running ? input.aux?.view : undefined;
-  if (viewSwitch === 1 && lastViewSwitch === 0) view.value = nextView(view.value);
+  if (viewSwitch === 1 && lastViewSwitch === 0) view.value = nextView(view.value, flownViews.value);
   lastViewSwitch = viewSwitch;
   const fastSwitch = running ? input.aux?.fastForward : undefined;
   if (fastSwitch === 1 && lastFastSwitch === 0) nextSpeed();
@@ -1439,7 +1441,7 @@ onErrorCaptured((_err, instance) => {
 
   <InGameMenu
     v-if="flying && !previewSlug" v-model:view="view" v-model:speed="speed"
-    :speeds="SPEEDS" :fpv="flownFpv" :training="!!trainingSnapshot" :race="!!raceSnapshot"
+    :speeds="SPEEDS" :fpv="flownFpv" :views="flownViews" :training="!!trainingSnapshot" :race="!!raceSnapshot"
     @menu="flying = false" @reset="reset"
   />
 
@@ -1452,7 +1454,7 @@ onErrorCaptured((_err, instance) => {
     @exit="exitLayout" @discard="discardLayout" @keep="leavingLayout = false"
   >
     <!-- See the layout over every camera view. -->
-    <template #actions><ViewButton v-model="view" :fpv="flownFpv" /></template>
+    <template #actions><ViewButton v-model="view" :fpv="flownFpv" :views="flownViews" /></template>
   </Osd>
 
   <output v-if="hint" class="hint">{{ hint }}</output>

@@ -13,6 +13,8 @@ const props = defineProps<{
   speeds: readonly number[];
   /** A drone's cockpit view is its FPV camera. */
   fpv?: boolean;
+  /** The flown aircraft's views, in order. */
+  views?: readonly View[];
   /** In a lesson: Reset restarts the lesson. */
   training?: boolean;
   /** In a race: Reset restarts the race. */
@@ -48,7 +50,7 @@ const resetName = () => (props.training ? t.inGame.restartLesson : props.race ? 
       <span class="ic" aria-hidden="true">↺</span><span class="lbl">{{ t.reset }}</span>
       <kbd v-if="keyHints">{{ keyLabel(keyHints.reset) }}</kbd>
     </button>
-    <button :aria-label="t.inGame.viewNow(viewName(view))" @click="view = nextView(view)">
+    <button :aria-label="t.inGame.viewNow(viewName(view))" @click="view = nextView(view, views)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="viewIcon(view)" /></svg>
       <kbd v-if="keyHints">{{ keyLabel(keyHints.view) }}</kbd>
     </button>

@@ -13,7 +13,8 @@ import { lookAhead, type Look } from '@f-light/core/look';
 /** ground: standing beside the runway; onboard: camera on top of the fuselage; chase: follows behind. */
 export const VIEWS = ['ground', 'cockpit', 'onboard', 'chase'] as const;
 export type View = typeof VIEWS[number];
-export const nextView = (view: View) => VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length];
+/** The view after this one in an aircraft's list (all four by default); from one not in it, its first. */
+export const nextView = (view: View, views: readonly View[] = VIEWS) => views[(views.indexOf(view) + 1) % views.length];
 
 /** Layer of meshes only seen from the cockpit view. Babylon's default masks leave it out. */
 export const COCKPIT_LAYER = 0x10000000;

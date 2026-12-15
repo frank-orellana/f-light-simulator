@@ -58,6 +58,8 @@ export interface AirplaneLook {
   chase: { distance: number; height: number };
   /** The view a flight starts in; default 'ground', an RC model seen by its pilot. */
   startView?: 'ground' | 'cockpit' | 'onboard' | 'chase';
+  /** The views the view button goes through, in order; default all four. A lesson can still pick another. */
+  views?: readonly ('ground' | 'cockpit' | 'onboard' | 'chase')[];
 }
 
 /** A helicopter's shapes for the renderer, body axes in metres: most of it from its flight data. */
@@ -289,6 +291,7 @@ export const AIRCRAFT: AircraftSpec[] = [
         cockpit: { eye: [0, 0.03, 0.15], width: 0.06 },
         onboard: { eye: [0, 0.35, -1.1], pitchDown: 0.25, fov: 1.6 },
         chase: { distance: 2.2, height: 0.7 },
+        views: ['ground', 'chase', 'onboard'], // an RC model: its pilot's view, then behind and above it
       },
     },
   },
@@ -307,6 +310,7 @@ export const AIRCRAFT: AircraftSpec[] = [
         onboard: { eye: [0, 2.6, -3.5], pitchDown: 0.2, fov: 1.6 },
         chase: { distance: 14, height: 4 },
         startView: 'cockpit',
+        views: ['cockpit', 'chase', 'onboard'], // full size: the seat, then outside
       },
     },
   },
