@@ -16,9 +16,33 @@ export const fromRows = (rows: readonly BuildingRow[]): Structure[] =>
     ...(ridge > top ? { ridge } : {}),
   }));
 
-/** The map with these buildings added (its buildingsFile, once loaded). */
-export const withBuildings = (map: FieldMap, rows: readonly BuildingRow[]): FieldMap =>
-  (rows.length ? { ...map, structures: [...map.structures, ...fromRows(rows)] } : map);
+/**
+ * The map with these buildings added (its buildingsFile, once loaded). A hangar's door goes on
+ * the long side that faces the nearest runway, taxiway or apron.
+ */
+export function withBuildings(map: FieldMap, rows: readonly BuildingRow[]): FieldMap {
+  if (!rows.length) return map;
+  const paved = map.structures.filter((s) => s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron');
+  const added = fromRows(rows).map((b) => (b.kind === 'hangar' && paved.length ? { ...b, door: doorSide(b, paved) } : b));
+  return { ...map, structures: [...map.structures, ...added] };
+}
+
+/** Which long side of a hangar (local x, -1 or 1) faces the nearest of these paved areas. */
+export function doorSide(hangar: Structure, paved: readonly Structure[]): number {
+  let best = Infinity, toX = 0, toZ = 0;
+  for (const p of paved) {
+    // The nearest point of p's footprint: in p's own axes, clamped to its sides.
+    const h = p.heading ?? 0, sin = Math.sin(h), cos = Math.cos(h);
+    const dx = hangar.x - p.x, dz = hangar.z - p.z;
+    const along = Math.max(-p.length / 2, Math.min(p.length / 2, dx * sin + dz * cos));
+    const across = Math.max(-p.width / 2, Math.min(p.width / 2, dx * cos - dz * sin));
+    const nx = p.x + along * sin + across * cos, nz = p.z + along * cos - across * sin;
+    const d = Math.hypot(nx - hangar.x, nz - hangar.z);
+    if (d < best) { best = d; toX = nx - hangar.x; toZ = nz - hangar.z; }
+  }
+  const h = hangar.heading ?? 0;
+  return toX * Math.cos(h) - toZ * Math.sin(h) < 0 ? -1 : 1;
+}
 
 /**
  * Whether a point (m east, north) falls on one of the buildings, or within `margin` m of its
