@@ -8,7 +8,7 @@ import {
   AXES, RATE_FIELDS, RATES_TYPES, centreAndMax, convertRates, rateAt, tidyAxis,
   type AxisRates, type QuadRates, type RatesType,
 } from '@f-light/core/rates';
-import { CAMERA_TILT_MAX, STICK_RATE_MIN, cameraTilt, ratesOf, type AircraftSetup } from '@f-light/core/setup';
+import { CAMERA_FOV, CAMERA_TILT_MAX, STICK_RATE_MIN, cameraFov, cameraTilt, ratesOf, type AircraftSetup } from '@f-light/core/setup';
 import { t } from '../i18n';
 
 const props = defineProps<{ aircraft: AircraftSpec; setup: AircraftSetup }>();
@@ -19,10 +19,14 @@ const name = computed(() => t.aircraft[props.aircraft.id as keyof typeof t.aircr
 
 // The FPV camera's angle, degrees, while the slider moves; saved on release.
 const tilt = ref<number | undefined>();
+// Its lens: the vertical field of view, degrees, likewise.
+const fov = ref<number | undefined>();
 watch(() => [look.value, props.setup], () => {
   tilt.value = look.value && cameraTilt(look.value, props.setup);
+  fov.value = look.value && cameraFov(look.value, props.setup);
 }, { immediate: true });
 const saveTilt = () => tilt.value !== undefined && emit('change', { ...props.setup, cameraTilt: tilt.value });
+const saveFov = () => fov.value !== undefined && emit('change', { ...props.setup, cameraFov: fov.value });
 
 // An airplane's automatic wheel brakes at idle: unset, the assist level decides (easy, trainer).
 const isAirplane = computed(() => props.aircraft.flight?.model === 'airplane');
@@ -130,6 +134,12 @@ const curves = computed(() => {
           <output>{{ t.degrees(tilt) }}</output>
         </label>
         <p class="explain">{{ t.cameraTiltNote }}</p>
+        <label v-if="fov !== undefined" class="slider">
+          <span>{{ t.cameraFov }}</span>
+          <input v-model.number="fov" type="range" :min="CAMERA_FOV.min" :max="CAMERA_FOV.max" step="1" @change="saveFov">
+          <output>{{ t.degrees(fov) }}</output>
+        </label>
+        <p v-if="fov !== undefined" class="explain">{{ t.cameraFovNote }}</p>
       </template>
 
       <template v-if="rates">

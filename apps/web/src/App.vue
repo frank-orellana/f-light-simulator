@@ -668,9 +668,9 @@ function changeSetup(id: string, setup: AircraftSetup) {
   save();
   const spec = findAircraft(id);
   if (id !== flown.value || !spec?.flight) return;
-  // Rates take effect at once, mid-flight; a new camera angle redraws the aircraft.
+  // Rates take effect at once, mid-flight; a new camera angle or lens redraws the aircraft.
   applySetup(session.aircraft, setup);
-  if (before?.cameraTilt !== setup.cameraTilt) {
+  if (before?.cameraTilt !== setup.cameraTilt || before?.cameraFov !== setup.cameraFov) {
     look = withSetup(spec.flight.look, setup);
     renderer?.setAircraft(look);
   }

@@ -451,6 +451,8 @@ export const en = {
   setupCamera: 'FPV camera',
   setupDefaults: 'Back to defaults',
   cameraTilt: 'Camera angle',
+  cameraFov: 'Camera field of view',
+  cameraFovNote: 'The FPV camera\'s lens, top to bottom. Wider shows more around you and makes speed feel faster; narrower looks closer. Settings > Graphics still adds its Cockpit change on top.',
   cameraTiltNote: 'How far the FPV camera tilts up. Lower shows the front props or ducts and suits slow flying; higher suits flying fast.',
   degrees: (n: number) => `${n}°`,
   setupRates: 'Rates',

@@ -445,6 +445,8 @@ export const es: Messages = {
   setupCamera: 'Cámara FPV',
   setupDefaults: 'Valores por defecto',
   cameraTilt: 'Ángulo de cámara',
+  cameraFov: 'Campo de visión de la cámara',
+  cameraFovNote: 'La lente de la cámara FPV, de arriba abajo. Más amplia muestra más alrededor y la velocidad se siente mayor; más estrecha se ve más de cerca. El cambio de Cabina en Ajustes > Gráficos se suma encima.',
   cameraTiltNote: 'Cuánto se inclina hacia arriba la cámara FPV. Menos muestra las hélices o ductos delanteros y va bien para volar lento; más va bien para volar rápido.',
   degrees: (n: number) => `${n}°`,
   setupRates: 'Tasas',
