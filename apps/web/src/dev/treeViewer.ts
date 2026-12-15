@@ -3,6 +3,7 @@
 // tree 15 m tall, lit and shadowed as in the game, with an orbit camera. To tune the models
 // made by tools/models/trees.py (docs/TREES.md).
 // Not for players: its text is not translated, and it is not in the build.
+//   ?solids=1 (what the physics makes solid, in red over the near trees)
 //   ?season=summer|autumn  &alpha=<rad>&beta=<rad>&radius=<m> (camera)
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
@@ -15,6 +16,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Scene } from '@babylonjs/core/scene';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { FieldMap } from '@f-light/core/map';
+import { treeSolids } from '@f-light/core/trees';
 import { receiveShade } from '../render/sceneryShade';
 import { createSun } from '../render/sun';
 import { loadTrees, treeMeshes } from '../render/vegetation';
@@ -67,6 +69,26 @@ for (const [mesh, { at, tint: tints }] of placed) {
   mesh.thinInstanceSetBuffer('tint', new Float32Array(tints), 4, true);
   mesh.thinInstanceRefreshBoundingInfo();
   mesh.receiveShadows = false; // as in the game: see vegetation.ts
+}
+if (params.get('solids')) {
+  const red = new StandardMaterial('solids', scene);
+  red.emissiveColor = Color3.Red();
+  red.disableLighting = red.wireframe = true;
+  trees.info.kinds.forEach((kind, k) => {
+    const foot = new Vector3(-SPACING, 0, (k - 2) * SPACING), tall = HEIGHT / trees.heights[k];
+    const at = (p: number[]) => new Vector3(p[0] * HEIGHT, p[1] * tall, p[2] * HEIGHT).add(foot);
+    const { leaves, wood } = treeSolids(kind);
+    for (const ball of leaves) {
+      const mesh = MeshBuilder.CreateSphere('solid', { diameter: 2 * ball[3] * tall, segments: 4 }, scene);
+      mesh.position = at(ball);
+      mesh.material = red;
+    }
+    for (const w of wood) {
+      MeshBuilder.CreateTube('solid', {
+        path: [at(w), at(w.slice(4))], radiusFunction: (i) => w[i ? 7 : 3] * HEIGHT, tessellation: 6,
+      }, scene).material = red;
+    }
+  });
 }
 const casting = { casters: () => ({ trees: meshes.billboards, buildings: [] }), version: 0 }; // only the billboards cast in the game
 const count = (k: keyof typeof trees.info.triangles['round']) => Object.values(trees.info.triangles).map((t) => t[k]).join('/');
