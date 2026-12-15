@@ -190,6 +190,14 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   box('rearWall', [w + 2 * t, sill - floor, t], [0, (sill + floor) / 2, back - t / 2], trim);
   box('roof', [w + 2 * t, t, windscreenTop - back], [0, roof + t / 2, (windscreenTop + back) / 2], frame);
   box('bow', [w, t, t], [0, roof, windscreenTop], frame);
+  // Window frames: a rail along each side's sill, the rear side windows behind the doors'
+  // pillars, and the rear window over the back wall in two panes.
+  for (const x of [-side, side]) {
+    box('windowSill', [1.4 * t, 0.6 * t, depth], [x, sill, midZ], frame);
+    box('rearPillar', [t, roof - sill, t], [x, (roof + sill) / 2, back + t / 2], frame);
+  }
+  box('rearSill', [w, 0.6 * t, 1.4 * t], [0, sill, back], frame);
+  box('rearMullion', [0.6 * t, roof - sill, 0.6 * t], [0, (roof + sill) / 2, back], frame);
 
   // The seats: the pilot's under the eye, its back low enough to look back over, and a bench
   // for two against the rear wall.
