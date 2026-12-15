@@ -169,7 +169,7 @@ function drop() {
       </div>
     </template>
     <div v-if="status.crashed && !editing && !hideCrash" class="crash" role="alert">
-      {{ raceCrash ? t.crashedRace[raceCrash](status.resetIn) : t.crashed(status.resetIn) }}
+      {{ raceCrash ? t.crashedRace[raceCrash](status.resetIn, status.inWater) : t.crashed(status.resetIn, status.inWater) }}
     </div>
     <!-- The drone OSD shows turtle mode as Betaflight does (CRASH FLIP). -->
     <div v-else-if="status.turtle && !editing && !shown('droneOsd')" class="crash turtle" role="status">{{ t.turtleMode }}</div>

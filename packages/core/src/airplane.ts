@@ -402,6 +402,6 @@ export class ComponentAirplane implements FlightModel {
 
     integrate(s, this.body, worldForce, moment, dt);
     s.onGround = touch.onGround;
-    if (touch.crashed) s.crashed = true;
+    if (touch.crashed) { s.crashed = true; s.inWater = touch.inWater; }
   }
 }

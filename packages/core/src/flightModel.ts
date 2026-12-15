@@ -12,6 +12,8 @@ export interface AircraftState {
   rates: Vec3; // body angular rates, rad/s
   onGround: boolean;
   crashed: boolean;
+  /** With crashed: it was in water, which can be hard to tell from the ground. */
+  inWater?: boolean;
   /** Motor, battery and propeller, for models that have them. */
   power?: PowerState;
   /**

@@ -12,7 +12,7 @@ export const controls = reactive<Controls>({ roll: 0, pitch: 0, yaw: 0, throttle
 /** The radio screen's video box while it is on the page; the renderer draws into it. */
 export const radioScreen = shallowRef<HTMLElement | null>(null);
 export const status = reactive({
-  height: 0, speed: 0, crashed: false,
+  height: 0, speed: 0, crashed: false, inWater: false,
   turtle: false, // a quad's turtle mode is flipping it back over on its own
   trim: 0, // an airplane's elevator trim, -1..1 (nose up positive)
   stall: false, // the stall warning (core stallWarning)

@@ -1389,7 +1389,7 @@ export class TrainingRunner {
 
     // Hard fail on crash.
     if (state.crashed) {
-      this.triggerFail('crashed');
+      this.triggerFail(state.inWater ? 'crashedWater' : 'crashed');
       this.lastSnapshot = this.buildSnapshot(0, this.lastSnapshot.markers, {}, null);
       return this.lastSnapshot;
     }

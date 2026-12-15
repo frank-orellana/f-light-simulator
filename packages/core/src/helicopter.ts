@@ -570,7 +570,7 @@ export class Helicopter implements FlightModel {
     addScaled(moment, touch.moment, 1);
     integrate(s, this.body, worldForce, moment, dt);
     s.onGround = touch.onGround;
-    if (touch.crashed) s.crashed = true;
+    if (touch.crashed) { s.crashed = true; s.inWater = touch.inWater; }
 
     // What the pilot sees and hears.
     const r = this.rotor, rpm = this.omega / this.omega100;

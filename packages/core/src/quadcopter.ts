@@ -278,7 +278,7 @@ export class Quadcopter implements FlightModel {
     addScaled(moment, touch.moment, 1);
     integrate(s, this.body, worldForce, moment, dt);
     s.onGround = touch.onGround;
-    if (touch.crashed) s.crashed = true;
+    if (touch.crashed) { s.crashed = true; s.inWater = touch.inWater; }
   }
 
   /** The flight controller: sticks and the aircraft's attitude to four motor outputs. */

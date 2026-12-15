@@ -6,10 +6,10 @@ export const es: Messages = {
   returnToField: (seconds: number) => `Vuelve a la zona de vuelo en ${seconds}…`,
   stall: 'PÉRDIDA',
   rotorWarnings: { lowRpm: 'RPM DE ROTOR BAJAS', lowG: 'G BAJA', vortexRing: 'ANILLO DE VÓRTICES', highRpm: 'RPM DE ROTOR ALTAS' },
-  crashed: (seconds: number) => `¡ACCIDENTE! De vuelta en la pista en ${seconds}…`,
+  crashed: (seconds: number, water: boolean) => `${water ? '¡HAS CAÍDO AL AGUA!' : '¡ACCIDENTE!'} De vuelta en la pista en ${seconds}…`,
   crashedRace: {
-    lastGate: (seconds: number) => `¡ACCIDENTE! De vuelta en la última puerta en ${seconds}…`,
-    restart: (seconds: number) => `¡ACCIDENTE! La carrera empieza de nuevo en ${seconds}…`,
+    lastGate: (seconds: number, water: boolean) => `${water ? '¡HAS CAÍDO AL AGUA!' : '¡ACCIDENTE!'} De vuelta en la última puerta en ${seconds}…`,
+    restart: (seconds: number, water: boolean) => `${water ? '¡HAS CAÍDO AL AGUA!' : '¡ACCIDENTE!'} La carrera empieza de nuevo en ${seconds}…`,
   },
   turtleMode: 'MODO TORTUGA. Dándose la vuelta…',
   reset: 'Reiniciar',
@@ -703,6 +703,7 @@ export const es: Messages = {
     restartingIn: (seconds: number) => `Reiniciando paso en ${seconds}…`,
     fails: {
       crashed: 'Choque.',
+      crashedWater: 'Has caído al agua.',
       outOfArea: 'Demasiado lejos de la zona de práctica.',
       leftGround: 'Mantente en el suelo durante el rodaje.',
       touchedGround: 'Mantente en el aire en este paso.',

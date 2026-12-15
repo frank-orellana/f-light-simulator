@@ -4,10 +4,10 @@ export const en = {
   returnToField: (seconds: number) => `Return to the flying zone in ${seconds}…`,
   stall: 'STALL',
   rotorWarnings: { lowRpm: 'LOW ROTOR RPM', lowG: 'LOW G', vortexRing: 'VORTEX RING', highRpm: 'HIGH ROTOR RPM' },
-  crashed: (seconds: number) => `CRASHED. Back on the runway in ${seconds}…`,
+  crashed: (seconds: number, water: boolean) => `${water ? 'CRASHED INTO THE WATER' : 'CRASHED'}. Back on the runway in ${seconds}…`,
   crashedRace: {
-    lastGate: (seconds: number) => `CRASHED. Back at the last gate in ${seconds}…`,
-    restart: (seconds: number) => `CRASHED. The run starts again in ${seconds}…`,
+    lastGate: (seconds: number, water: boolean) => `${water ? 'CRASHED INTO THE WATER' : 'CRASHED'}. Back at the last gate in ${seconds}…`,
+    restart: (seconds: number, water: boolean) => `${water ? 'CRASHED INTO THE WATER' : 'CRASHED'}. The run starts again in ${seconds}…`,
   },
   turtleMode: 'TURTLE MODE. Flipping back over…',
   reset: 'Reset',
@@ -712,6 +712,7 @@ export const en = {
     restartingIn: (seconds: number) => `Restarting step in ${seconds}…`,
     fails: {
       crashed: 'Crashed.',
+      crashedWater: 'Crashed into the water.',
       outOfArea: 'Too far from the lesson area.',
       leftGround: 'Stay on the ground during taxiing.',
       touchedGround: 'Stay airborne for this step.',

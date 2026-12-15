@@ -91,6 +91,8 @@ export interface ContactResult {
   /** A wheel is touching. */
   onGround: boolean;
   crashed: boolean;
+  /** A contact is in water. */
+  inWater: boolean;
   /**
    * Per contact, where it last was outside everything (world axes), and whether that is
    * known: what it hits is left the way it came in (World.touchAt's from).
@@ -99,7 +101,7 @@ export interface ContactResult {
   known: boolean[];
 }
 export const contactResult = (): ContactResult =>
-  ({ force: vec3(), moment: vec3(), onGround: false, crashed: false, outside: [], known: [] });
+  ({ force: vec3(), moment: vec3(), onGround: false, crashed: false, inWater: false, outside: [], known: [] });
 
 /** A contact this far (m) from where it was last outside has lost track of the way it came in. */
 const LOST = 1;
@@ -117,7 +119,7 @@ export function contactForces(
   setVec(out.force, 0, 0, 0);
   setVec(out.moment, 0, 0, 0);
   out.onGround = false;
-  out.crashed = false;
+  out.crashed = out.inWater = false;
   const q = s.orientation;
   while (out.outside.length < contacts.length) { out.outside.push(vec3()); out.known.push(false); }
   for (let i = 0; i < contacts.length; i++) {
@@ -136,6 +138,7 @@ export function contactForces(
     rotateInto(v, q, v);
     addScaled(v, s.velocity, 1);
     const vn = dot(v, n);
+    if (hit.surface === 'water') out.inWater = true;
     if (-vn > c.crashSpeed || hit.surface === 'water' || hit.surface === 'tree') out.crashed = true;
     const hard = c.wheel ? 1 : FRAME;
     const press = Math.max(0, hard * spring.stiffness * depth - Math.sqrt(hard) * spring.damping * vn);

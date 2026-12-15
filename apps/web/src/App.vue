@@ -1198,6 +1198,7 @@ function frame(elapsed: number) {
   status.assistBySwitch = session.status.assistBySwitch;
   status.speed = Math.hypot(...s.velocity);
   status.crashed = s.crashed;
+  status.inWater = s.crashed && !!s.inWater;
   status.turtle = !!s.turtle;
   status.trim = s.trim ?? 0;
   status.stall = stallWarning(s, status.stall);
