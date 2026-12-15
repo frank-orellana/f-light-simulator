@@ -237,6 +237,9 @@ export function startRenderer(
     if (world.coversOrigin) field.showFallbackGround(false);
     fieldMap = map;
     sun.place(map, season);
+    placePilot(map);
+  }
+  function placePilot(map: FieldMap) {
     if (debugPilot) PILOT.set(debugPilot[0], heightAt(map, debugPilot[0], debugPilot[1]) + 1.7, debugPilot[1]);
     else PILOT.set(...map.pilot);
   }
@@ -658,6 +661,7 @@ export function startRenderer(
       setAircraft(look);
     },
     setMap(map) {
+      if (map === fieldMap) return placePilot(map); // built already, behind the menu or for the last flight
       warm = false; // its scenery's shaders
       setMap(map);
       applyDebugLayers();
