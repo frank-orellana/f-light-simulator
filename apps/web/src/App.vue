@@ -9,7 +9,7 @@ import type { Quat, Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import {
-  AIRCRAFT, CADET, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftCategory, type AirplaneLook,
+  AIRCRAFT, CADET, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftCategory, type AircraftSpec, type AirplaneLook,
 } from '@f-light/core/aircraft';
 import { findMap } from '@f-light/core/maps';
 import { isShown } from '@f-light/core/release';
@@ -907,6 +907,7 @@ async function fly(choice: FlightChoice) {
   profile.value.flight = { ...choice, assist: effectiveAssist };
   session.assist = effectiveAssist;
   save();
+  if (!renderer) startRendering(); // tapped before the menu's aircraft was in
   await useMap(choice.map);
   useAircraft(choice.aircraft);
   if (startTraining(choice)) stopRace();
@@ -1379,7 +1380,33 @@ function startRendering() {
   if (raceRunner) renderer.setRace(raceRunner.track, raceStartSlot(raceRunner));
   renderer.setDrawing(!startMenuUp.value);
 }
-watch(startMenuUp, (up) => renderer?.setDrawing(!up));
+watch(startMenuUp, (up) => {
+  if (!up) void startScene();
+  renderer?.setDrawing(!up);
+});
+/**
+ * The 3D view with the last map and aircraft, parked behind the start menu. It waits till the
+ * player has the menu's aircraft in view and picks no other for a moment: built on the same
+ * thread, the scenery holds back every aircraft until it is done.
+ */
+async function startScene() {
+  if (renderer) return;
+  startRendering();
+  if (menuModel) renderer!.prepareModel(menuModel);
+  await useMap(previewSlug.value || profile.value.flight.map);
+}
+const BROWSING_MS = 2000;
+let browsing: ReturnType<typeof setTimeout> | undefined;
+let menuModel: string | undefined; // of the aircraft the menu shows
+/** The menu's aircraft is on its way, or in: its flight model next, while the player looks at it. */
+function menuLoading(on: boolean, aircraft?: AircraftSpec) {
+  clearTimeout(browsing);
+  if (on) return;
+  menuModel = aircraft?.flight?.look.model;
+  if (renderer) {
+    if (menuModel) renderer.prepareModel(menuModel);
+  } else browsing = setTimeout(() => { if (startMenuUp.value && canvas.value) void startScene(); }, BROWSING_MS);
+}
 
 /** From the settings screen: the player chose, so the game no longer changes the preset. */
 const changeGraphics = (graphics: GraphicsSettings) => applyGraphics({ ...graphics, autoPreset: false });
@@ -1391,8 +1418,8 @@ async function applyGraphics(graphics: GraphicsSettings) {
   const restart = graphics.antialias !== profile.value.graphics.antialias;
   profile.value.graphics = graphics;
   save();
-  if (!restart) return;
-  renderer?.stop();
+  if (!restart || !renderer) return;
+  renderer.stop();
   canvasKey.value++;
   await nextTick(); // the new canvas is in the page
   startRendering();
@@ -1482,15 +1509,15 @@ onMounted(async () => {
   if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true);
   loaded.value = true;
   zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value && !(previewSlug.value && previewFreeCamera.value), zoomBy, zoomDone);
-  startRendering();
   catalogReady = loadPlaceCatalog().then((list) => {
     placeCatalog.value = list;
     return list;
   });
-  const mapReady = useMap(previewSlug.value || profile.value.flight.map);
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
+  // Else once the menu's aircraft shows (menuLoading).
+  const mapReady = benchOn || welcomeUp.value || !startMenuUp.value ? startScene() : undefined;
   if (benchOn) {
-    void mapReady.then(async () => {
+    void mapReady!.then(async () => {
       flying.value = true;
       const { startBench } = await import('./dev/bench');
       startBench(() => renderer!, (v) => { view.value = v; });
@@ -1554,6 +1581,7 @@ onErrorCaptured((_err, instance) => {
     :places="placeCatalog"
     :closable="hasFlown" :first-visit="firstVisit" :switch-bound="!!mapping?.flightMode"
     :switch-level="status.assistBySwitch ? status.assist : undefined" @fly="fly" @resume="resumeWith" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
+    @loading="menuLoading"
   />
 
   <PoiPreviewHud

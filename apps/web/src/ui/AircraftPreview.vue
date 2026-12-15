@@ -6,6 +6,8 @@ import { t } from '../i18n';
 
 /** The aircraft on a turntable, turning slowly by itself: drag to turn it. The slot: buttons over it. */
 const props = defineProps<{ aircraft: AircraftSpec; name: string }>();
+/** loading: an aircraft is on its way (true), or is in and drawn, or will not be: no 3D here, or closed before (false). */
+const emit = defineEmits<{ loading: [on: boolean, aircraft?: AircraftSpec] }>();
 
 const canvas = ref<HTMLCanvasElement>();
 const loading = ref(true);
@@ -14,12 +16,21 @@ let observer: ResizeObserver | undefined;
 let drag: { x: number; y: number } | undefined;
 
 onMounted(() => {
-  preview = createPreview(canvas.value!, (on) => { loading.value = on; });
+  try {
+    preview = createPreview(canvas.value!, (on) => {
+      loading.value = on;
+      emit('loading', on, props.aircraft);
+    });
+  } catch (e) {
+    emit('loading', false);
+    throw e;
+  }
   preview.show(props.aircraft);
   observer = new ResizeObserver(() => preview?.resize());
   observer.observe(canvas.value!);
 });
 onBeforeUnmount(() => {
+  if (loading.value) emit('loading', false);
   observer?.disconnect();
   preview?.dispose();
 });

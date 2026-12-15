@@ -55,14 +55,16 @@ const props = defineProps<{
 /**
  * change: each pick, kept even if the menu is closed without flying (not over a paused run);
  * configure: open an aircraft's setup; resume: back to the paused run, with the assist level
- * picked here and, in free flight, maybe another aircraft of the same type.
+ * picked here and, in free flight, maybe another aircraft of the same type; loading: the
+ * aircraft shown is on its way, or is in (or there is none to wait for).
  */
 const emit = defineEmits<{
-  fly: [choice: FlightChoice]; resume: [choice: FlightChoice]; change: [choice: FlightChoice]; configure: [aircraft: string]; settings: []; close: [];
+  fly: [choice: FlightChoice]; resume: [choice: FlightChoice]; change: [choice: FlightChoice]; configure: [aircraft: string]; settings: []; close: []; loading: [on: boolean, aircraft?: AircraftSpec];
 }>();
 
 const mode = ref<FlightMode>(props.initial.mode);
 const screen = ref<MenuScreen>(startScreen(!!props.firstVisit, props.closable, mode.value));
+onMounted(() => { if (screen.value === 'mode') emit('loading', false); });
 // Release builds leave out unreleased modes, aircraft and maps (core release.ts).
 const modes = FLIGHT_MODES.filter((m) => isShown('modes', m));
 const categories = AIRCRAFT_CATEGORIES.filter((c) => firstAircraft(c));
@@ -448,7 +450,7 @@ function swipeEnd(e: PointerEvent) {
               v-for="c in categories" :key="c" :aria-pressed="c === aircraft.category" @click="pickType(c)"
             >{{ t.categories[c] }}</button>
           </div>
-          <AircraftPreview :aircraft="aircraft" :name="text(aircraft).name">
+          <AircraftPreview :aircraft="aircraft" :name="text(aircraft).name" @loading="(on, a) => emit('loading', on, a)">
             <!-- The aircraft before and after this one in its type, a picture of each. -->
             <button
               v-for="p in peeks" :key="p.side" class="peek" :class="p.side"
@@ -578,6 +580,7 @@ function swipeEnd(e: PointerEvent) {
             </button>
             <AircraftPreview
               v-if="trainingAircraftSpec" :aircraft="trainingAircraftSpec" :name="text(trainingAircraftSpec).name"
+              @loading="(on, a) => emit('loading', on, a)"
             />
           </template>
           <p v-else class="desc">{{ t.trainingNoAircraft }}</p>
@@ -638,7 +641,10 @@ function swipeEnd(e: PointerEvent) {
             <button v-if="raceAircraftSpec?.flight" class="text configure" @click="emit('configure', raceAircraftSpec.id)">
               {{ t.setupOpen(text(raceAircraftSpec).name) }}
             </button>
-            <AircraftPreview v-if="raceAircraftSpec" :aircraft="raceAircraftSpec" :name="text(raceAircraftSpec).name" />
+            <AircraftPreview
+              v-if="raceAircraftSpec" :aircraft="raceAircraftSpec" :name="text(raceAircraftSpec).name"
+              @loading="(on, a) => emit('loading', on, a)"
+            />
           </template>
           <p v-else class="desc">{{ t.raceNoAircraft }}</p>
 
