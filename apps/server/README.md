@@ -56,16 +56,20 @@ a request with `Authorization: Bearer <ADMIN_TOKEN>` may write; set the token wi
 
 ## Accounts and profile sync
 Powered by `better-auth/minimal` behind the portable `AuthStore` (`src/stores/auth.ts`,
-`src/d1/authStore.ts`, migration `0005_auth.sql`) and `ProfileStore` (`src/stores/profiles.ts`,
-`src/d1/profileStore.ts`, migration `0006_profiles.sql`). The game stays playable without an
-account.
+`src/d1/authStore.ts`, migrations `0005_auth.sql` & `0007_handles.sql`) and `ProfileStore`
+(`src/stores/profiles.ts`, `src/d1/profileStore.ts`, migration `0006_profiles.sql`). The game
+stays playable without an account.
 
 | Route | Who | What |
 | --- | --- | --- |
-| `ALL /v1/auth/*` | anyone | Better Auth endpoints (`get-session`, `sign-out`, `list-accounts`, `unlink-account`, `delete-user`, Google OAuth `/sign-in/social` + `/callback/google`) |
+| `GET /v1/auth/providers` | anyone | Reports which sign-in methods are enabled (`emailOtp`, `emailPassword`, `google`, `steam`) |
+| `ALL /v1/auth/*` | anyone | Better Auth endpoints (`get-session`, `sign-out`, email OTP `/email-otp/send-verification-otp` + `/sign-in/email-otp`, password `/sign-in/email` + `/change-password`, `list-accounts`, `unlink-account`, `delete-user`, Google OAuth `/sign-in/social` + `/callback/google`) |
 | `GET /v1/auth/steam/start` | anyone | Starts Steam OpenID 2.0 web sign-in (add `?link=1` while signed in to explicitly link Steam) |
 | `GET /v1/auth/steam/callback` | Steam | Verifies OpenID 2.0 via `check_authentication`, fetches Steam persona/avatar, sets session cookie |
 | `POST /v1/auth/steam/ticket` | Steam desktop | Verifies a Steamworks `GetAuthTicketForWebApi` hex ticket via `AuthenticateUserTicket`, sets session cookie |
+| `GET /v1/account/handle-available` | anyone | Validates a `@handle` and checks whether it is available |
+| `PATCH /v1/account/identity` | signed in | Updates free `displayName` and/or unique `@handle` |
+| `POST /v1/account/password` | signed in | Optionally sets an initial password on an email-OTP / Google / Steam account |
 | `GET`, `PUT /v1/profile` | signed in | Reads or saves the player's normalized `Profile` (`version`, `updatedAt`, optional `expectedUpdatedAt` returning `409 conflict` with server `current`) |
 | `POST /v1/account/install` | signed in | Links the browser's telemetry `installId` UUID to the account |
 | `GET /v1/account/export` | signed in | Exports the player's account, linked providers (no tokens/secrets), profile, and linked installs as JSON |

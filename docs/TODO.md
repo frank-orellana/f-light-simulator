@@ -530,38 +530,40 @@ The plan is TREES.md; steps in its order.
 Decided: email, Google and Steam sign-in (Decide early). Server rule: only
 `apps/server/src/index.ts` and `src/d1/` use Cloudflare APIs, plain SQL in `migrations/`, and
 never store IP addresses. The game stays playable without an account.
-- [P] Server: better-auth in `apps/server` (core foundation done; email flow waits on the
-      email method decision in Decide early).
+- [x] Server: better-auth in `apps/server`.
       - [x] Add better-auth (`better-auth/minimal`) with a D1 database adapter (`src/d1/authStore.ts`),
         kept behind the `Stores` seam (`src/stores/auth.ts`) so a move to Node/Postgres only swaps
         the adapter.
-      - [x] Plain SQL migration (`0005_auth.sql`) for its tables (users, sessions, linked accounts,
-        verification codes), matching better-auth's schema.
+      - [x] Plain SQL migrations (`0005_auth.sql`, `0007_handles.sql`) for its tables (users +
+        unique `handle`, sessions, linked accounts, verification codes), matching better-auth's schema.
       - [x] Mount its routes under `/v1/auth/*` in Hono (updated from `/api/auth/*`: Vite strips
         `/api` in dev so `/api/v1/auth/*` reaches it, matching every other `/v1/*` route and CORS).
       - [x] Make sure no IP address or full user agent reaches the database (`disableIpTracking`,
         session create hook, and D1 adapter sanitization; verified by tests).
       - [x] Rate limits on auth writes and Steam OpenID routes (`AUTH_RATE_LIMITER` in
         `wrangler.jsonc`, `allowAuthRequest` in `AppDeps`).
-      - [x] Server tests for auth, Google OAuth URL, Steam OpenID/linking/ticket, privacy, and
-        rate limits (`apps/server/test/authStore.test.ts`, `auth.test.ts`, `steam.test.ts`).
+      - [x] Server tests for auth, email OTP + optional password, unique `@handle`, Google OAuth URL,
+        Steam OpenID/linking/ticket, privacy, and rate limits (`apps/server/test/*.test.ts`).
       - [x] Document local setup (secrets, `.dev.vars`, routes, tests) in `apps/server/README.md`.
-- [ ] Email sign-in (method still to decide in Decide early):
-      - [ ] The flow on the server with the chosen method (plus its server tests).
-      - [ ] Send mail through the chosen email service; sender domain records.
-      - [ ] Mail wording in every locale.
-      - [ ] A sign-in form that works with a controller alone (code entry with an on-screen
-        keyboard if the method needs typing).
-- [ ] Google sign-in (OAuth; server provider config wired in `src/auth.ts` via
-      `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`):
+- [P] Email sign-in (decided: one-time code first, optional password; email delivery service still
+      open in Decide early):
+      - [x] The flow on the server (`emailOTP` 6-digit hashed codes, optional password via
+        `POST /v1/account/password` & `change-password`, non-email default display name, server tests).
+      - [ ] Send mail through the chosen email service; sender domain records (`EmailSender` seam in
+        `apps/server/src/email.ts` currently logs to console in dev).
+      - [x] Mail wording in every locale (`en`, `es` in `apps/server/src/email.ts`).
+      - [P] A sign-in form in Settings > Account (`AccountPanel.vue`: OTP + optional password);
+        on-screen keyboard for controller-only text entry still remains.
+- [P] Google sign-in (OAuth; server provider config wired in `src/auth.ts` and web button wired in
+      `AccountPanel.vue`):
       - [ ] A Google Cloud project with an OAuth client and consent screen (Frank's Google
         account).
       - [ ] Redirect URLs for dev (`/api/v1/auth/callback/google`), production web
         (`/v1/auth/callback/google`), the Electron app and the Capacitor apps.
-      - [ ] The flow in the web game (redirect, back to where the player was).
-- [P] Steam sign-in on the web: Steam offers OpenID 2.0, not OAuth, and better-auth has no
-      Steam provider (server plugin done in `src/steamPlugin.ts`; web button lives in Account
-      screen below).
+      - [x] The flow in the web game (`startGoogleAuth` in `platform/account.ts`, redirects back to
+        the current URL).
+- [x] Steam sign-in on the web: Steam offers OpenID 2.0, not OAuth, and better-auth has no
+      Steam provider (`src/steamPlugin.ts` + `AccountPanel.vue`).
       - [x] A small better-auth plugin (`/v1/auth/steam/start` and `/callback`): redirect to
         Steam with CSRF state cookie, verify with `check_authentication`, read the SteamID,
         and support explicit `?link=1` linking while signed in.
@@ -580,28 +582,30 @@ never store IP addresses. The game stays playable without an account.
       - [ ] Capacitor: system browser tab plus a deep link (Android App Links, iOS Universal
         Links).
       - [ ] Keep the session safely: Electron `safeStorage`; secure storage on mobile.
-- [ ] Account screen in Settings (controller-first, every locale):
-      - [ ] Sign in, sign out, and who is signed in.
-      - [ ] Linked sign-in methods: link and unlink email, Google and Steam (never unlink the
-        last one; enforced server-side via `allowUnlinkingAll: false`).
-      - [ ] Display name (see Accounts: display names in Decide early).
-      - [ ] Delete account, and export my data (server endpoints ready: `POST /v1/auth/delete-user`,
-        `GET /v1/account/export`).
+- [P] Account screen in Settings (`AccountPanel.vue`, `en` + `es` locales):
+      - [x] Sign in (email OTP, optional password, Google, Steam), sign out, and who is signed in.
+      - [x] Linked sign-in methods: link and unlink Google and Steam, optional password (never
+        unlink the last one; enforced both in UI and server-side via `allowUnlinkingAll: false`).
+      - [x] Display name and unique `@handle` (`@f-light/core/account`, live availability check,
+        `PATCH /v1/account/identity`).
+      - [x] Delete account (`POST /v1/auth/delete-user`), and export my data (`GET /v1/account/export`
+        downloading `f-light-account.json`).
       - [ ] A "sign in to keep your progress on all devices" note on the welcome screen and
         after a first result worth keeping (never a wall before playing).
-- [P] Profile sync: implement `ProfileStore` against the server (core `profile.ts`; today
-      `platform/localProfileStore.ts`):
+- [x] Profile sync: implement `ProfileStore` against the server (core `profile.ts` +
+      `profileMerge.ts`; `platform/syncProfileStore.ts`):
       - [x] Server: get and save a profile per account (`GET`/`PUT /v1/profile`, `0006_profiles.sql`,
         `src/stores/profiles.ts`, `src/d1/profileStore.ts`), with `version`, `updatedAt`, and
         optimistic concurrency (`expectedUpdatedAt` → `409 conflict` with server `current`).
-      - [ ] Web: a store that keeps the local profile and syncs it on sign-in, on start and a
-        little after each change; works offline and catches up later.
-      - [ ] Conflicts as decided in Decide early; achievement progress with `mergeProgress`.
-      - [ ] The guest profile at first sign-in, as decided in Decide early.
-      - [ ] Error reporting for sync (`reportError`, new codes such as `profile_sync`).
+      - [x] Web: `syncingProfileStore` keeps the local profile, syncs on start, on sign-in,
+        1.5 s after edits, and when returning online (`window.online`).
+      - [x] Conflicts and guest first-sign-in merge through `mergeProfile` (`packages/core/src/profileMerge.ts`:
+        monotonic `mergeProgress`, 3-way key-wise `controllers`/`setups`, 3-way field-wise preferences;
+        per-field edge cases tracked in Decide early).
+      - [x] Error reporting for sync (`reportError` with `code: 'profile_sync'`).
 - [P] Link the telemetry install id to the account on sign-in (ARCHITECTURE.md, Account sync):
-      server endpoint (`POST /v1/account/install`, `user_installs` table) is in; client call on
-      sign-in and privacy policy wording remain.
+      server endpoint (`POST /v1/account/install`) and client call on sign-in / telemetry opt-in are
+      in; privacy policy wording remains.
 - [ ] Privacy policy and terms pages covering accounts (see Accounts: privacy, age and deletion
       in Decide early).
 
