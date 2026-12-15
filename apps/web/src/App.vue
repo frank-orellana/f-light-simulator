@@ -171,7 +171,7 @@ function keepKnown() {
   const p = pad.value;
   const c = padConfig.value;
   if (!p || !c?.mapping) return;
-  profile.value.controllers[p.key] = withProduct(c);
+  profile.value.controllers[p.calibration] = withProduct(c);
   save();
 }
 /** The on-screen sticks show the controls while flying; shown during training hints too so sticks can highlight. */
@@ -644,12 +644,12 @@ async function setUpController(index: number) {
 
 function saveCalibration(controller: ControllerProfile) {
   const p = pad.value!; // the dialog is only open while the controller is connected
-  const key = p.key;
+  const key = p.calibration;
   profile.value.controllers[key] = withProduct(controller);
   selectPad(p.index);
   calibrating.value = false;
   track({
-    type: 'controller_saved', key, controllerType: controller.type,
+    type: 'controller_saved', key: p.key, controllerType: controller.type,
     name: controller.name, layout: controller.mapping && layoutOf(controller.mapping),
     stickMode: controller.mode,
     // What the same controller's channels depend on, for guessing them for other players.
@@ -661,7 +661,7 @@ function saveCalibration(controller: ControllerProfile) {
 
 /** Settings > Controls: another saved (or pasted) calibration for the connected controller. Its own name stays. */
 function useController(c: ControllerProfile) {
-  const key = pad.value!.key; // the button is only enabled while a controller is connected
+  const key = pad.value!.calibration; // the button is only enabled while a controller is connected
   const name = profile.value.controllers[key]?.name;
   const { name: _, product: __, ...rest } = c;
   profile.value.controllers[key] = withProduct(name ? { ...rest, name } : rest);
@@ -672,17 +672,23 @@ function withProduct(c: ControllerProfile): ControllerProfile {
   const product = pad.value?.info.name;
   return product ? { ...c, product } : c;
 }
-// Controllers saved before their product name was kept get it the next time they connect.
-watch([() => pad.value?.key, loaded], ([key]) => {
-  const saved = key && loaded.value ? profile.value.controllers[key] : undefined;
-  if (saved && !saved.product && pad.value!.info.name) {
-    profile.value.controllers[key!] = withProduct(saved);
+// Adopt a model-only setup on first connection, including after a legacy cloud download.
+watch([pad, loaded, () => profile.value.controllers], ([p, ready, controllers]) => {
+  if (!ready || !p) return;
+  const saved = controllers[p.calibration];
+  const legacy = controllers[p.key];
+  if (!saved && legacy) {
+    controllers[p.calibration] = withProduct(legacy);
+    delete controllers[p.key];
+    save();
+  } else if (saved && !saved.product && p.info.name) {
+    controllers[p.calibration] = withProduct(saved);
     save();
   }
 });
 /** The other saved, calibrated controllers, to copy a setup from in the controller dialog. */
 const otherControllers = computed(() => Object.entries(profile.value.controllers)
-  .filter(([key, c]) => key !== pad.value?.key && c.mapping)
+  .filter(([key, c]) => key !== pad.value?.calibration && c.mapping)
   .map(([key, c]) => ({ key, label: savedControllerLabel(key, c).title, profile: c }))
   .sort((a, b) => a.label.localeCompare(b.label)));
 /** Settings > Controls: a controller file read in, saved under its model. */
@@ -1626,7 +1632,7 @@ onErrorCaptured((_err, instance) => {
   />
   <SettingsScreen
     v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :device-id="pad?.id ?? ''" :device-name="padName"
-    :device-key="pad?.key ?? ''" :show-keyboard="onComputer" :account-user="accountUser"
+    :device-key="pad?.calibration ?? ''" :show-keyboard="onComputer" :account-user="accountUser"
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @account-change="setSignedInAccount" @sync-account="syncingProfileStore.syncNow(profile)"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"

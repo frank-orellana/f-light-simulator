@@ -29,8 +29,11 @@ controller), `profile.ts` (saved setups); `apps/web/src/input/` (sources), `ui/C
 - **Controller:** one device as the browser sees it (`Gamepad`). A yoke with separate pedals
   is two controllers.
 - **Model key:** `controllerKey(id)`, `vid:pid` when the id has USB ids, else the cleaned name.
-  Setups are saved and looked up by it, never by the raw id. The same radio over USB and over
-  Bluetooth usually has two keys.
+  The database, telemetry and portable controller files use this key.
+- **Calibration key:** the model plus platform, OS, reported transport and input layout
+  (mapping, axes and button counts). If USB and Bluetooth report identical data without
+  naming the transport, the browser cannot distinguish them. A legacy model-only setup
+  moves to the selected connection when first used. XR remotes have separate profile/hand keys.
 - **Raw channel:** one number from the controller. Index `0..axes-1` are the axes, then the
   buttons (`readRaw`). A channel is just a number: what it is (stick, switch, button) is
   learned from how it moves.
@@ -177,7 +180,7 @@ maker's input names, are in the controller database: [CONTROLLER_DB.md](CONTROLL
 ## Best guesses
 Being able to say "we know this controller" is what makes setup frictionless. Guesses come
 from, best first:
-1. **The player's own saved setup** for this model key (built).
+1. **The player's own saved setup** for this calibration key (built).
 2. **Built-in profiles** for popular controllers (planned, TODO): setups we made and tested
    ourselves, shipped as data.
 3. **Community defaults** (planned): from `controller_saved` telemetry, once enough installs

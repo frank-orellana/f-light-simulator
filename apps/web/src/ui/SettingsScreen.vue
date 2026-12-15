@@ -5,7 +5,7 @@ import {
   type KeyAction, type KeyBindings, type KeyRates,
 } from '@f-light/core/keys';
 import { STICK_MODES, type StickMode } from '@f-light/core/input';
-import { RACE_GUIDES, type RaceGuide } from '@f-light/core/profile';
+import { calibrationModel, RACE_GUIDES, type RaceGuide } from '@f-light/core/profile';
 import { LOOK_MODES, type LookMode } from '@f-light/core/look';
 import {
   controllerFromText, readControllerFile,
@@ -135,7 +135,8 @@ async function importFile(e: Event) {
   input.value = ''; // the same file can be picked again
   if (!file) return;
   const imported = readControllerFile(await file.text(), file.name);
-  const key = imported && (imported.model || props.deviceKey);
+  const key = imported && (imported.model && imported.model !== calibrationModel(props.deviceKey)
+    ? imported.model : props.deviceKey);
   if (!imported || !key) {
     importMessage.value = imported ? t.importNeedsController : t.importInvalid;
     return;
@@ -272,7 +273,7 @@ async function importFile(e: Event) {
               </div>
               <div class="btns">
                 <button v-if="key !== deviceKey" :disabled="!deviceKey || !c.mapping" @click="emit('useController', cloned(c))">{{ t.useForThis }}</button>
-                <button @click="exportController(key, c, title)">{{ t.exportController }}</button>
+                <button @click="exportController(calibrationModel(key), c, title)">{{ t.exportController }}</button>
                 <button class="danger" @click="remove(key, title)">{{ t.deleteController }}</button>
               </div>
             </div>

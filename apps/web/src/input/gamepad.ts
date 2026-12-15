@@ -9,16 +9,17 @@ import {
   readThrottle,
   type ControlName, type SourceReading, type SwitchSteps,
 } from '@f-light/core/input';
-import { mappingInMode, type Profile } from '@f-light/core/profile';
+import { calibrationKey, mappingInMode, type Profile } from '@f-light/core/profile';
 import { track } from '../platform/telemetry';
 import { defaultControllerName } from '../ui/controllerName';
 import { raw } from '../ui/live';
-import { knownFor, selectedKnown } from './knownControllers';
+import { knownFor, selectedKnown, system } from './knownControllers';
 import type { InputSource } from './sources';
 
 export interface ConnectedPad {
   id: string; // Gamepad.id, as this browser words it: shown to the player, never a key
-  key: string; // the model (controllerKey): configs are saved and looked up by it
+  key: string; // model for the database and telemetry
+  calibration: string; // platform and connection specific
   index: number;
   info: ControllerInfo;
   /** As the browser lays it out: its standard gamepad or not, and how many axes and buttons. */
@@ -35,7 +36,7 @@ export function useGamepad(profile: Ref<Profile>) {
   const pad = computed(() => pads.value.find((p) => p.index === selected.value) ?? pads.value[0] ?? null);
 
   /** What the player saved for its model. */
-  const savedOf = (p: ConnectedPad) => profile.value.controllers[p.key];
+  const savedOf = (p: ConnectedPad) => profile.value.controllers[p.calibration] ?? profile.value.controllers[p.key];
   /** Its known setup from the controller database, while the player has not set it up. */
   const knownOf = (p: ConnectedPad) => (savedOf(p)?.mapping ? null : knownFor(p, profile.value.stickMode));
   /** Its config: the saved one; else a known setup that flies at once (until the player saves). */
@@ -65,15 +66,19 @@ export function useGamepad(profile: Ref<Profile>) {
   const active = computed(() => pads.value.some((p) => !!mappingOf(p)));
 
   /** Notices controllers being connected, unplugged or swapped. */
+  const samePad = (g: Gamepad, p: ConnectedPad) => g.id === p.id && g.index === p.index
+    && g.axes.length === p.axes && g.buttons.length === p.buttons && (g.mapping === 'standard') === p.standard;
   function detect(gamepads: Gamepad[]) {
     const now = pads.value;
-    if (gamepads.length === now.length && gamepads.every((g, i) => g.id === now[i].id && g.index === now[i].index)) return;
+    if (gamepads.length === now.length && gamepads.every((g, i) => samePad(g, now[i]))) return;
     pads.value = gamepads.map((g) => {
-      const known = now.find((p) => p.index === g.index && p.id === g.id);
+      const known = now.find((p) => samePad(g, p));
       if (known) return known;
       const info = describeController({ id: g.id, index: g.index, mapping: g.mapping, axes: g.axes.length, buttons: g.buttons.length });
       const added: ConnectedPad = {
         id: g.id, key: controllerKey(g.id), index: g.index, info,
+        calibration: calibrationKey(controllerKey(g.id), system.platform + '-' + system.os,
+          g.id, g.mapping, g.axes.length, g.buttons.length),
         standard: g.mapping === 'standard', axes: g.axes.length, buttons: g.buttons.length,
       };
       track({

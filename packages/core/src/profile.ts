@@ -70,7 +70,7 @@ export interface Profile {
   language: string | null; // null = follow the browser
   layoutsByForm?: Layouts;
   touch: TouchMode;
-  controllers: Record<string, ControllerProfile>; // keyed by controllerKey (the model)
+  controllers: Record<string, ControllerProfile>; // scoped calibration keys, or a legacy model key
   // The last choice on the start screen; map: see maps.ts; assist: assist.ts; tutorial: tutorials.ts;
   // track: race/tracks.ts.
   flight: { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel; tutorial?: string; track?: string };
@@ -123,9 +123,20 @@ export const defaultProfile = (): Profile => ({
   raceGhost: true,
 });
 
-/** Re-keys saved controllers by model. Profiles saved before 0.3 used the raw Gamepad.id. */
+/** Gamepad has no transport property. Keep distinct reported layouts separate even
+ * when the browser omits the connection name or normalizes it to the same model. */
+export function calibrationKey(model: string, platform: string, id: string, mapping: string, axes: number, buttons: number) {
+  const transport = /bluetooth|\bbt\b/i.test(id) ? 'bluetooth' : /usb/i.test(id) ? 'usb' : 'unknown';
+  return 'cal/' + platform + '/' + transport + '/' + (mapping || 'raw') + '-' + axes + '-' + buttons + '/' + model;
+}
+
+export function calibrationModel(key: string) {
+  return key.replace(/^cal\/[^/]+\/[^/]+\/[^/]+\//, '');
+}
+
+/** Re-key raw Gamepad IDs from before 0.3 without collapsing scoped calibrations. */
 const byModel = (controllers: Record<string, ControllerProfile>) =>
-  Object.fromEntries(Object.entries(controllers).map(([id, c]) => [controllerKey(id), withValidMode(c)]));
+  Object.fromEntries(Object.entries(controllers).map(([id, c]) => [calibrationModel(id) === id ? controllerKey(id) : id, withValidMode(c)]));
 /** Drops a stored mode that isn't one (it then reads as Mode 2). */
 function withValidMode({ mode, ...c }: ControllerProfile): ControllerProfile {
   return isStickMode(mode) ? { ...c, mode } : c;

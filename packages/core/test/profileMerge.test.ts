@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cloudProfile, guestProfile, migrateProfile, profileForDevice, defaultProfile, type ControllerProfile, type Profile } from '../src/profile.ts';
+import { calibrationKey, calibrationModel, cloudProfile, guestProfile, migrateProfile, profileForDevice, defaultProfile, type ControllerProfile, type Profile } from '../src/profile.ts';
 import { mergeProfile } from '../src/profileMerge.ts';
 import { recordRaceResult, recordTutorialCompletion } from '../src/progress.ts';
 
@@ -180,4 +180,20 @@ test('cloud layouts stay separate, device settings stay local and opt-out wins o
   assert.equal(profileForDevice(phone, 'phone', desktop).touch, 'off');
   assert.deepEqual(guestProfile({ ...merged, controllers: { pad: gamepadCalibrated }, language: 'es' }),
     { ...defaultProfile(), graphics: desktop.graphics, flight: desktop.flight, telemetry: false });
+});
+
+test('one controller model retains platform, transport and unknown-layout variants after cloud round trip', () => {
+  const model = '045e:028e';
+  const key = (platform: string, id: string, axes = 4) => calibrationKey(model, platform, id, 'standard', axes, 12);
+  const keys = [key('web-windows', 'USB'), key('web-windows', 'Bluetooth'), key('web-linux', 'USB'),
+    key('web-linux', 'Pad'), key('web-linux', 'Pad', 6)];
+  const a = defaultProfile();
+  const b = defaultProfile();
+  keys.forEach((k, i) => { (i % 2 ? a : b).controllers[k] = { ...gamepadCalibrated, name: String(i) }; });
+  const restored = migrateProfile(cloudProfile(mergeProfile(a, b), 'desktop'));
+  assert.equal(Object.keys(restored.controllers).length, keys.length);
+  keys.forEach((k, i) => {
+    assert.equal(calibrationModel(k), model);
+    assert.equal(restored.controllers[k].name, String(i));
+  });
 });
