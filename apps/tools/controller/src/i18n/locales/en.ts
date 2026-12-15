@@ -438,6 +438,9 @@ export const en = {
     brake: 'Wheel brakes',
     turtle: 'Turtle mode',
     menu: 'Menu (pause)',
+    parkingBrake: 'Parking brake',
+    spoilers: 'Spoilers',
+    trim: 'Elevator trim',
   },
   setupScreen: { groups: {
       all: 'All aircraft', drones: 'Drones', airplanes: 'Airplanes', helicopter: 'Helicopter', simulator: 'Simulator',

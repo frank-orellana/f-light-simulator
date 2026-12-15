@@ -40,6 +40,8 @@ export function createKeyboard(bindings: () => KeyBindings, rates: () => KeyRate
     const out: Partial<Record<AuxName, number>> = { ...switches };
     if (flaps) out.flaps = flaps / FLAP_NOTCHES;
     if (keys.has(k.brake)) out.brake = 1;
+    const trim = axis(k.trimNoseUp, k.trimNoseDown); // held: the trim moves that way
+    if (trim) out.trim = trim;
     return Object.keys(out).length ? { aux: out } : {};
   }
 

@@ -161,3 +161,37 @@ test('a tree trunk between the wingtip and the fuselage is a crash', () => {
   assert.ok(flyBy([{ x: -at, z: 6, height: 5 }]).crashed, 'one wing');
   assert.ok(flyBy([{ x: at, z: 6, height: 5 }]).crashed, 'the other wing');
 });
+
+test('the parking brake holds the wheels whatever the brake control says', () => {
+  const rolling = (c: Partial<Controls>) => {
+    const m = new ComponentAirplane(CADET);
+    m.assist = 'acro';
+    m.state.velocity[2] = 8;
+    run(m, c, 3);
+    return m.state.velocity[2];
+  };
+  assert.ok(rolling({ aux: { parkingBrake: 1, brake: 0 } }) < 1);
+  assert.ok(rolling({ aux: { parkingBrake: 0 } }) > 4, 'off, it rolls');
+});
+
+test('spoilers up: the airplane sinks and slows; trim moves while held and stays when let go', () => {
+  const flying = (c: Partial<Controls>, seconds = 2) => {
+    const m = new ComponentAirplane(CADET);
+    m.assist = 'acro';
+    Object.assign(m.state, { position: [0, 80, 0], velocity: [0, 0, 16], onGround: false });
+    run(m, { throttle: 0.5, ...c }, seconds);
+    return m;
+  };
+  const clean = flying({}), spoiled = flying({ aux: { spoilers: 1 } });
+  assert.ok(spoiled.state.position[1] < clean.state.position[1] - 1, `spoiled ${spoiled.state.position[1]} vs clean ${clean.state.position[1]}`);
+  const energy = (a: ComponentAirplane) => Math.hypot(...a.state.velocity) ** 2 / 2 + 9.81 * a.state.position[1];
+  assert.ok(energy(spoiled) < energy(clean) - 5, `more drag: ${energy(spoiled)} vs ${energy(clean)}`);
+  const m = flying({ aux: { trim: 1 } }, 1);
+  assert.ok(Math.abs(m.trim - 0.25) < 0.01, `a second of trim up: ${m.trim}`);
+  run(m, { aux: { trim: 0 } }, 1);
+  assert.ok(Math.abs(m.trim - 0.25) < 0.01, 'centred, it stays');
+  run(m, { aux: { trim: 0.05 } }, 1);
+  assert.ok(Math.abs(m.trim - 0.25) < 0.01, 'a rocker resting a little off centre moves nothing');
+  m.reset([0, 0, 0]);
+  assert.equal(m.trim, 0);
+});

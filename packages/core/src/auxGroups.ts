@@ -7,7 +7,7 @@ import type { AuxName, Mapping } from './input.ts';
 export const AUX_GROUPS = {
   all: ['flightMode'],
   drones: ['arm', 'turtle'],
-  airplanes: ['flaps', 'gear', 'brake'],
+  airplanes: ['flaps', 'gear', 'brake', 'parkingBrake', 'spoilers', 'trim'],
   helicopter: ['collective', 'throttleHold', 'governor'],
   simulator: ['reset', 'view', 'fastForward', 'menu'],
 } as const satisfies Record<string, readonly AuxName[]>;

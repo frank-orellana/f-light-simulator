@@ -438,6 +438,9 @@ export const es = {
     brake: 'Frenos de ruedas',
     turtle: 'Modo tortuga',
     menu: 'Menú (pausa)',
+    parkingBrake: 'Freno de estacionamiento',
+    spoilers: 'Spoilers',
+    trim: 'Compensador de profundidad',
   },
   setupScreen: { groups: {
       all: 'Todas las aeronaves', drones: 'Drones', airplanes: 'Aviones', helicopter: 'Helicóptero', simulator: 'Simulador',

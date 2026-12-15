@@ -24,6 +24,14 @@ import { Stabiliser } from './stabiliser.ts';
 const G = 9.81;
 /** How hard the automatic brakes hold at idle, a share of full brake. */
 const AUTO_BRAKE = 0.7;
+/** Elevator trim: its full travel, as a share of the elevator stick; how fast a held trim
+ *  control moves it (full travel in 4 s); how far off centre the control must be. */
+const TRIM_MAX = 0.4;
+const TRIM_RATE = 0.25;
+const TRIM_DEAD = 0.1;
+/** Spoilers up: the share of the wing's lift they spoil, and the drag coefficient they add. */
+const SPOILER_LIFT = 0.4;
+const SPOILER_DRAG = 0.08;
 
 /** A moving part of a surface: the fraction of the chord that moves, and its throw. */
 export interface ControlSurface {
@@ -205,6 +213,8 @@ export class ComponentAirplane implements FlightModel {
    */
   autoBrake?: boolean;
   private readonly shaped: Controls = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
+  /** Elevator trim, -1..1 of TRIM_MAX: moved by the trim control (aux), kept when it centres. */
+  trim = 0;
   private readonly stabiliser: Stabiliser;
 
   constructor(spec: AirplaneSpec) {
@@ -245,6 +255,7 @@ export class ComponentAirplane implements FlightModel {
 
   reset(at: Vec3, heading = 0, spawn?: SpawnOptions) {
     this.stabiliser.reset();
+    this.trim = 0;
     if (spawn?.agl && spawn.agl > 0) {
       const speed = spawn.speed ?? 0;
       this.power.reset();
@@ -281,7 +292,10 @@ export class ComponentAirplane implements FlightModel {
     // stabiliser) sees the sticks as shaped.
     const shaped = this.shaped, r = this.stickRates;
     shaped.roll = shapeStick(sticks.roll, r.roll);
-    shaped.pitch = shapeStick(sticks.pitch, r.pitch);
+    // Trim: held off centre, the trim control moves it at TRIM_RATE; it adds to the stick.
+    const trimRate = sticks.aux?.trim ?? 0;
+    if (Math.abs(trimRate) > TRIM_DEAD) this.trim = Math.max(-1, Math.min(1, this.trim + trimRate * TRIM_RATE * dt));
+    shaped.pitch = Math.max(-1, Math.min(1, shapeStick(sticks.pitch, r.pitch) + this.trim * TRIM_MAX));
     shaped.yaw = shapeStick(sticks.yaw, r.yaw);
     shaped.throttle = sticks.throttle;
     shaped.aux = sticks.aux;
@@ -313,6 +327,7 @@ export class ComponentAirplane implements FlightModel {
     moment[0] -= s.rates[1] * h;
     moment[1] += s.rates[0] * h;
 
+    const spoilers = Math.min(1, Math.max(0, c.aux?.spoilers ?? 0));
     // Panels: wing first, so the stabiliser knows the wing's lift for the downwash.
     let wingLift = 0, wingArea = 0, stall = 0;
     for (const p of this.panels) {
@@ -334,6 +349,10 @@ export class ComponentAirplane implements FlightModel {
       if (p.inDownwash && wingArea > 0) alpha -= 2 * (wingLift / wingArea) / (Math.PI * this.wingAspect);
       coefficients(alpha, p.foil, p.aspect, cf, p.flapLift * out.flap);
       cf[1] += p.flapDrag * out.flap;
+      if (p.isWing && spoilers) {
+        cf[0] *= 1 - SPOILER_LIFT * spoilers;
+        cf[1] += SPOILER_DRAG * spoilers;
+      }
       if (p.isWing) {
         wingLift += cf[0] * p.area; wingArea += p.area;
         stall = Math.max(stall, Math.abs(alpha) / p.foil.stall);
@@ -361,7 +380,7 @@ export class ComponentAirplane implements FlightModel {
     // the automatic brakes (autoBrake), or full forward elevator as an old trick for sport/acro.
     const idle = out.throttle < 0.03;
     const auto = this.autoBrake ?? (this.assist === 'easy' || this.assist === 'trainer');
-    const held = Math.min(1, Math.max(0, c.aux?.brake ?? 0));
+    const held = c.aux?.parkingBrake === 1 ? 1 : Math.min(1, Math.max(0, c.aux?.brake ?? 0));
     const brake = Math.max(held, idle ? Math.max(auto ? AUTO_BRAKE : 0, c.pitch < -0.5 ? 0.8 : 0) : 0);
     const touch = contactForces(s, this.contacts, this.spring, steer, world, this.touch, brake);
     addScaled(worldForce, touch.force, 1);

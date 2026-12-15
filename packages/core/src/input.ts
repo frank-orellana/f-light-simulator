@@ -83,9 +83,14 @@ export const AUX_CONTROLS = {
   governor: { kind: 'switch', positions: 2 }, // helicopter: 0 = governor off; unbound, the assist level decides
   turtle: { kind: 'switch', positions: 2 }, // drones: 1 = turtle mode, flipped over by the sticks; unbound, easy and trainer flip on their own
   menu: { kind: 'switch', positions: 2, press: true }, // the game: the menu over the paused flight on each move to 1, and back to flying
-} as const satisfies Record<string, { kind: 'lever'; notches?: number } | { kind: 'switch'; positions: number; press?: true }>;
+  parkingBrake: { kind: 'switch', positions: 2 }, // airplanes: 1 = wheels held, whatever the brake control says
+  spoilers: { kind: 'switch', positions: 2 }, // airplanes: 1 = spoilers up, less lift and more drag to descend or slow down
+  trim: { kind: 'lever', centred: true }, // airplanes: elevator trim, -1..1; held off centre it moves the trim that way, centred it stays
+} as const satisfies Record<string, { kind: 'lever'; notches?: number; centred?: true } | { kind: 'switch'; positions: number; press?: true }>;
 export type AuxName = keyof typeof AUX_CONTROLS;
 export const AUX_NAMES = Object.keys(AUX_CONTROLS) as AuxName[];
+/** A lever that reads -1..1 from its centre (trim), not 0..1 from its low end. */
+export const isCentredAux = (name: AuxName) => 'centred' in AUX_CONTROLS[name];
 /** How many positions a button steps a control through (Binding.step, Binding.each): a switch's
  *  positions, a lever's notches; 0 when buttons cannot step it (a press, a smooth lever). */
 export function auxSteps(name: AuxName): number {
@@ -142,7 +147,9 @@ export function combineInputs(inputs: readonly Controls[]): Controls {
     out.yaw += c.yaw;
     out.throttle = Math.max(out.throttle, c.throttle);
     for (const [name, v] of Object.entries(c.aux ?? {}) as [AuxName, number][]) {
-      aux[name] = AUX_CONTROLS[name].kind === 'lever' || name === 'arm' ? Math.max(aux[name] ?? 0, v) : v;
+      // A centred lever (trim) adds up like a stick: one input can push it either way.
+      aux[name] = isCentredAux(name) ? clamp1((aux[name] ?? 0) + v)
+        : AUX_CONTROLS[name].kind === 'lever' || name === 'arm' ? Math.max(aux[name] ?? 0, v) : v;
     }
   }
   const sticks = { roll: clamp1(out.roll), pitch: clamp1(out.pitch), yaw: clamp1(out.yaw), throttle: out.throttle };
@@ -619,6 +626,7 @@ export function readControls(raw: number[], m: Mapping, steps?: SwitchSteps): Co
     const lever = spec.kind !== 'switch';
     // A lever stepped by buttons (flaps a notch per press) reads as its notch over the last.
     const notches = lever ? auxSteps(name) : 0;
+    if (lever && isCentredAux(name)) { aux[name] = readCentred(raw, b); continue; }
     if (lever && !(notches && (b.each || (b.step && steps)))) { aux[name] = readThrottle(raw, b); continue; }
     const extra = name === 'flightMode' && b.easy ? 1 : 0; // Easy, before the first position
     const total = (lever ? notches : spec.positions) + extra;

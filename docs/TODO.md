@@ -149,8 +149,9 @@ Known issues, to deal with later:
 - [ ] Functions for HOTAS and flight stick buttons (what the T.Flight HOTAS One's buttons do in
       other simulators; each a game action in core `AUX_CONTROLS`, then a default action in the
       seed):
-      - [ ] Elevator trim (MSFS puts it on the throttle's rocker): a centred trim axis, or trim
-        up/down on two buttons, shown in the OSD.
+      - [x] Elevator trim (MSFS puts it on the throttle's rocker): `trim`, a centred lever; held
+        off centre it moves the trim, centred it stays. Keys I and K. Next: show it in the OSD,
+        and trim on two buttons in the controller setup (readControls reads such a pair).
       - [x] Flaps up and down on two buttons (MSFS: two buttons on the throttle's back): step the
         flaps lever a notch per press, as a split pair of buttons. Next: give the HOTAS One's
         two buttons flaps in the seed once the owner says which.
@@ -158,8 +159,10 @@ Known issues, to deal with later:
         left, right, up and back), back to centre when let go; in the first-person view, the
         next or previous camera on up and down.
       - [ ] Recentre the view (MSFS: Reset Cockpit View); in WebXR, recentre the headset.
-      - [ ] Parking brake toggle, separate from the held wheel brake (MSFS: button A).
-      - [ ] Spoilers or airbrake toggle, for gliders and jets (MSFS: button Y).
+      - [x] Parking brake toggle, separate from the held wheel brake (MSFS: button A). Key P.
+        Next: show it in the OSD.
+      - [x] Spoilers or airbrake toggle, for gliders and jets (MSFS: button Y). Key O. Next:
+        draw them on the wing, and give each airplane its own spoiler strength.
       - [ ] Engine start and stop (MSFS: Autostart on X), for the realistic setting.
       - [x] The in-game menu or pause on MENU, as on a gamepad's Start (`menu`, a press). Next:
         a standard gamepad's Start (button 9) as its default.
