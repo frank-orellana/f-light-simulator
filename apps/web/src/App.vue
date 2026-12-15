@@ -110,6 +110,7 @@ let viewLook = lookAhead();
 function recentreView() {
   viewLook = lookAhead();
   renderer?.setLook(viewLook);
+  vr?.recentre(); // in the headset: straight ahead from where the head is now
 }
 watch(view, recentreView);
 const profile = ref<Profile>(defaultProfile());
@@ -196,13 +197,14 @@ const xrTest = new URLSearchParams(location.search).get('xr') === '1' && (import
 const xrSource = createXrRemotes(() => profile.value, () => xrTest);
 const vrReady = ref(false);
 const inVr = ref(false);
+let vr: Awaited<ReturnType<typeof enterVr>> | null = null;
 if (xrTest) void canEnterVr().then((ok) => { vrReady.value = ok; });
 async function startVr() {
   if (!renderer || inVr.value) return;
   view.value = 'ground';
   await nextTick();
   try {
-    const vr = await enterVr(renderer.scene, () => xrRemotes.value, () => { xrSource.detach(); inVr.value = false; });
+    vr = await enterVr(renderer.scene, () => xrRemotes.value, () => { xrSource.detach(); inVr.value = false; vr = null; });
     xrSource.attach(vr.session);
     inVr.value = true;
   } catch (e) {

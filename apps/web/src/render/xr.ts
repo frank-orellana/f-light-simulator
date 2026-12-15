@@ -20,10 +20,12 @@ export async function canEnterVr(): Promise<boolean> {
 /**
  * Enters immersive VR where the current camera is and returns the session; onEnd runs when it
  * ends (the headset's menu, or exit()). The board shows remotes(session) each frame.
+ * recentre(): the headset's view back to that camera's place and direction, from where the
+ * player's head is now (the game's Reset view).
  */
 export async function enterVr(
   scene: Scene, remotes: (session: XRSession) => XrRemote[], onEnd: () => void, onFrame?: (remotes: XrRemote[]) => void,
-): Promise<{ session: XRSession; exit(): Promise<void> }> {
+): Promise<{ session: XRSession; exit(): Promise<void>; recentre(): void }> {
   const xr = await WebXRDefaultExperience.CreateAsync(scene, {
     disableDefaultUI: true, disableTeleportation: true, disablePointerSelection: true,
     disableNearInteraction: true, disableHandTracking: true,
@@ -34,5 +36,11 @@ export async function enterVr(
   const session = xr.baseExperience.sessionManager.session;
   const board = createXrBoard(scene, xr.baseExperience.camera, () => remotes(session), onFrame);
   session.addEventListener('end', () => { board.dispose(); xr.dispose(); onEnd(); }, { once: true });
-  return { session, exit: () => xr.baseExperience.exitXRAsync() };
+  return {
+    session,
+    exit: () => xr.baseExperience.exitXRAsync(),
+    recentre() {
+      if (from && !from.isDisposed()) xr.baseExperience.camera.setTransformationFromNonVRCamera(from, true);
+    },
+  };
 }
