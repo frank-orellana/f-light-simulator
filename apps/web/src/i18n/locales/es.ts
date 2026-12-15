@@ -1036,5 +1036,8 @@ export const es: Messages = {
     checkText: 'Mueve cada control para comprobar que hace lo que dice y luego Guarda. La calibración guiada completa sigue disponible si la prefieres.',
     guessText: 'Son sus controles habituales, supuestos para cómo se lee aquí. Revisa cada uno o haz la calibración guiada.',
     issues: 'Problemas conocidos de este control aquí',
+    usual: (name: string) => `Es un ${name}: sus controles habituales son conocidos`,
+    usualText: 'Cárgalos para empezar de nuevo desde ellos. Nada cambia hasta que guardes.',
+    load: 'Cargar sus controles habituales',
   },
 };

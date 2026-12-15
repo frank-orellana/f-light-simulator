@@ -1049,6 +1049,9 @@ export const en = {
     checkText: 'Move each control to check it does what it says, then Save. A full guided calibration is still there if you prefer.',
     guessText: 'These are its usual controls, guessed for how it reads here. Check each one, or run the guided calibration.',
     issues: 'Known problems with this controller here',
+    usual: (name: string) => `This is a ${name}: its usual controls are known`,
+    usualText: 'Load them to start again from them. Nothing changes until you save.',
+    load: 'Load its usual controls',
   },
 };
 

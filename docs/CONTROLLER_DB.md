@@ -232,6 +232,10 @@ and `useGamepad`), only **shipped** layouts count:
 - A guess (same model, other counts) does not fly: the prompt says it looks like that model
   but reads differently here, and the setup opens starting from its usual controls.
 - A saved setup always wins. Saving or keeping writes it to the player's profile as usual.
+- A known controller the player already set up (or one only guessed) offers **Load its usual
+  controls** in the setup: on the Controls tab while the draft differs from them, beside the
+  guided calibration when nothing is bound, and on the Setup tab. It replaces the draft only;
+  Save keeps it.
 - The setup, the Raw tab and every input label show the maker's names when the controller is
   known ("SA (Axis 5)"), and the setup lists the open known issues for it here.
 - Under `pnpm dev`, the local server's shipped layouts replace the built-in file, so a layout

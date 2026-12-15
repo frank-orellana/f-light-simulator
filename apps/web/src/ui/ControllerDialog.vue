@@ -124,6 +124,27 @@ function copyFrom() {
   dirty.value = true;
   tab.value = 'controls';
 }
+/** The controller database's usual controls for this controller, already set up otherwise:
+ *  offered while the draft differs from them, to start again from them. */
+const usual = computed(() => {
+  const k = selectedKnown.value;
+  if (!k?.profile.mapping) return null;
+  // A radio or gamepad follows the pilot's mode; a flight stick keeps its axes (knownSetup).
+  const twoSticks = k.profile.type === 'radio' || k.profile.type === 'gamepad';
+  const m = twoSticks ? remapMode(copyMapping(k.profile.mapping), k.profile.mode ?? DEFAULT_STICK_MODE, mode.value) : copyMapping(k.profile.mapping);
+  return { name: k.match.model.name, type: k.profile.type, mapping: m };
+});
+const usualDiffers = computed(() => !!usual.value && JSON.stringify(usual.value.mapping) !== JSON.stringify(copyMapping(mapping.value)));
+function loadUsual() {
+  const u = usual.value;
+  if (!u) return;
+  mapping.value = copyMapping(u.mapping);
+  none.value = [];
+  calibratedMode.value = mode.value;
+  type.value = u.type;
+  dirty.value = true;
+  tab.value = 'controls';
+}
 /** Clears every control, to assign them again one by one or by the guided calibration. */
 function startAgain() {
   mapping.value = {};
@@ -273,12 +294,18 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
                   <span class="muted">{{ selectedKnown?.flies ? t.knownController.checkText : t.knownController.guessText }}</span></span>
                 <button @click="guided = true">{{ t.setupScreen.startGuided }}</button>
               </div>
+              <div v-if="!fromDatabase && !empty && usualDiffers" class="note" role="note">
+                <span><b>{{ t.knownController.usual(usual!.name) }}</b><br>
+                  <span class="muted">{{ t.knownController.usualText }}</span></span>
+                <button @click="loadUsual">{{ t.knownController.load }}</button>
+              </div>
               <div v-if="issues.length" class="note warn-note" role="note">
                 <span><b>{{ t.knownController.issues }}</b>
                   <span v-for="i in issues" :key="i.id" class="muted issue">{{ i.title }}</span></span>
               </div>
               <div v-if="empty" class="note" role="status">
                 <span><b>{{ t.setupScreen.noSetup }}</b><br><span class="muted">{{ t.setupScreen.noSetupText }}</span></span>
+                <button v-if="usual" @click="loadUsual">{{ t.knownController.load }}</button>
                 <button class="accent" @click="guided = true">{{ t.setupScreen.startGuided }}</button>
               </div>
               <div class="list">
@@ -322,6 +349,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
                 <button @click="exportFile">{{ t.exportController }}</button>
                 <button @click="fileInput?.click()">{{ t.setupScreen.import }}</button>
                 <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
+                <button v-if="usual" :disabled="!usualDiffers" @click="loadUsual">{{ t.knownController.load }}</button>
                 <button @click="startAgain">{{ t.setupScreen.startAgain }}</button>
               </div>
             </template>
