@@ -1,6 +1,6 @@
 // Everything a new computer needs before `pnpm dev`, safe to run again (each step skips what
 // is done): packages, the local database, the world's terrain tiles around each real map
-// (not in git), then the tests. Plain JavaScript, so it runs before anything is installed.
+// (not in git), the browser the tools use, then the tests. Plain JavaScript, so it runs before anything is installed.
 //   pnpm bootstrap
 import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -24,7 +24,7 @@ step('Local database (the API\'s, in apps/server/.wrangler)',
 // Baked by apps/tools/geodata: it downloads elevation tiles (cached
 // in its data/cache/build) on the first run, a few minutes.
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const geodata = join(root, 'apps', 'geodata');
+const geodata = join(root, 'apps', 'tools', 'geodata');
 if (existsSync(join(geodata, 'package.json'))) {
   step('World terrain around the maps',
     `pnpm --dir "${geodata}" install && pnpm --dir "${geodata}" world-terrain KGHG --out="${join(root, 'apps', 'web', 'public', 'tiles', 'terrain')}"`);
@@ -32,5 +32,6 @@ if (existsSync(join(geodata, 'package.json'))) {
   console.log(`\n== World terrain around the maps: skipped, no geodata at ${geodata}.`
     + '\nCheck it out there and run this again; until then the ground ends at each map\'s own terrain.');
 }
+step('Browser for pnpm bench, shot and prof', 'pnpm --filter @f-light/web exec playwright install chromium');
 step('Tests', 'pnpm test');
 console.log('\nReady: pnpm dev');
