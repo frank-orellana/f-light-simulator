@@ -6,6 +6,9 @@ built, but are listed so today's design doesn't rule them out.
 
 Finished items are in [docs/others/DONE.md](others/DONE.md), in the same sections.
 
+Bigger items are split into sub-items that can each be done, reviewed and ticked on their own.
+A parent item is done when all its sub-items are.
+
 ### Legend
 [ ]: Not started.
 [P]: In progress
@@ -19,14 +22,42 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   and extra monitors are rendered: one Babylon engine/scene with multiple cameras and
   viewports, or separate engines/canvases for independent windows. The radio screen already
   adds a camera pass; every additional view costs rendering time (ARCHITECTURE.md, Performance).
-  Decide which views must run simultaneously and on which platforms.
-- **Accounts and profile sync.** The planned backend is better-auth on Workers + D1, and the
-  game remains offline-first (ARCHITECTURE.md, Account sync). Decide: which sign-in methods to
-  launch with (for example Google OAuth, email/passkey, or platform sign-in such as Steam or
-  Google Play); whether another provider is linked only by an explicit user action or
-  automatically by verified email; and how to resolve two devices' offline edits (field-wise
-  merge, latest update wins, or ask the player). Achievement progress already has a monotonic
-  merge rule.
+  Decide which views must run simultaneously and on which platforms. With Electron decided,
+  extra monitors can be separate `BrowserWindow`s: decide whether they share one scene
+  (one window spanning monitors, or offscreen rendering copied out) or each run their own.
+- **Accounts: linking providers.** Email, Google and Steam are decided (Decided, below). Still
+  open: whether another provider is linked to an existing account only by an explicit user
+  action while signed in, or automatically when its verified email matches. Steam gives no
+  email, so a Steam account can only ever be linked explicitly.
+- **Accounts: offline edits on two devices.** How to resolve two devices' offline profile edits
+  when they sync: field-wise merge, latest update wins, or ask the player. Achievement progress
+  already has a monotonic merge rule (`mergeProgress`).
+- **Accounts: guest profile at first sign-in.** The game stays playable without an account.
+  When a guest signs in to an account that already has a profile (made on another device),
+  decide: merge the guest's progress and setups into it, ask the player which to keep, or
+  keep the guest profile separate on that device.
+- **Accounts: email sign-in method.** Email password, a one-time code by email, a magic link,
+  or a passkey on top of one of these. A password needs reset mail and breach checks; a code
+  or link needs only the mail but makes every sign-in wait for it. A magic link is awkward in
+  Electron and Capacitor (the link opens a browser, not the app); a code typed in the game
+  works everywhere and with a controller too.
+- **Accounts: email delivery.** Which transactional email service sends sign-in and account
+  mail, from which domain (SPF, DKIM and DMARC records), and its cost and free tier.
+- **Accounts: sign-in inside the Steam build.** In the Steam desktop build, sign in silently
+  with the Steam session (no button), or show the same choices as the web? Also decide
+  whether the Steam build offers email and Google at all.
+- **Accounts: Apple and stores on mobile.** Before the iOS release, check the App Store rules
+  on sign-in (guideline 4.8): an app with a third-party sign-in such as Google may have to offer
+  Sign in with Apple or an equivalent option. Decide whether to add Apple, and whether Google
+  Play Games / Game Center sign-in is used only for achievements (`GameAccountBridge`) or also
+  to sign in.
+- **Accounts: display names.** Leaderboards, multiplayer and shared tracks need a public name.
+  Decide: unique handle or free display name; where it comes from by default (never the email);
+  and how names are moderated.
+- **Accounts: privacy, age and deletion.** Minimum age for an account (children's privacy
+  laws), what the privacy policy says is stored, and how a player deletes their account and
+  exports their data (store rules ask for in-app deletion). The telemetry rule stays: no IP
+  addresses.
 - **Map content boundary.** Decide whether map-specific spawns, props and mission triggers live
   in the POI's `place.json`, or in separate, versioned overlays that reference a `placeId`.
   Keeping everything in `place.json` gives one package to build and load; overlays let tracks,
@@ -55,12 +86,27 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   affiliate links), paid up front, free with in-app purchases, or a subscription/supporter
   tier. Decide what stays free (aircraft, tracks, maps) and whether paid access can unlock
   higher-detail streamed map data; this affects accounts, stores and geodata delivery.
-- **Desktop and Steam shell.** Decide whether to ship in Electron, another desktop web wrapper,
-  or defer a desktop build. Before committing, prototype the requirements that could rule a
-  shell out: Steam integration, gamepad access, WebXR through SteamVR/OpenXR, and multiple
-  windows/monitors.
+- **Desktop: operating systems.** Windows first, or Windows, Linux (Steam Deck) and macOS
+  from the start. Each adds a build to test and sign; macOS needs an Apple developer account
+  for notarisation, Windows a code-signing certificate to avoid SmartScreen warnings.
+- **Desktop: distribution outside Steam.** Steam only, or also a direct download (itch.io or
+  our own site) that then needs its own auto-update (electron-updater) and signing.
+- **Desktop: Electron packaging tool.** Electron Forge or electron-builder. Forge is the
+  official tool chain; electron-builder has more targets and its own auto-updater. Pick one
+  with the two decisions above.
+- **Desktop: PC VR route.** Electron's support for WebXR (PC VR through SteamVR's OpenXR) is
+  not certain. If the prototype (Platforms, Electron) shows it doesn't work, decide whether
+  PC VR stays in Chrome and Edge only, or waits for a native client.
 
 ### Decided (keep to these)
+- **Desktop packaging: Electron** (2026-12-15): the desktop and Steam builds wrap the web game
+  in Electron. Prototype first what could still hurt it (Steam overlay and Steamworks, gamepads,
+  WebXR, several windows); the work is under Platforms, "Desktop with Electron".
+- **Accounts: email, Google and Steam** (2026-12-15): players may sign in with email, or with
+  Google or Steam (OAuth on the web; Steam's own sign-in is OpenID and session tickets, not
+  OAuth). Backend as planned: better-auth on Workers + D1, offline-first game, and signing in
+  is never required to play. The work is under Accounts and online, "Accounts"; the choices
+  still open are in Open above.
 - **OSD per aircraft category** (2026-12-13): airplanes, helicopters and drones each have their
   own elements and layout (core `OsdSettings.layouts`, `OSD_ITEM_CATEGORIES`). The drone OSD is
   drawn on a canvas so WebXR can reuse it. Open: are shown elements and flight data fields per
@@ -82,11 +128,15 @@ Known issues, to deal with later:
 - [ ] Quest 3 (2D browser, tested on main 2026-12-09): its own controllers are not gamepads
       outside WebXR; a RadioMaster Pocket (ExpressELRS) works. High: 44-45 fps, RC view 27.
       Medium: 72 fps (the display's cap), RC view 53. Probably mostly the radio screen's
-      video, fixed on 2026-12-15 (DONE.md): measure again here and on the budget phone (PowerVR, 7 to 14 fps in this view before). See TREES.md, Steps 1 and 2.
-- [ ] Dev server: right after Vite re-optimises the Babylon dependencies, the first load can
-      fail a shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon
-      import. A page left open while render code changes can also report "program is null"
-      (hot reload swapping modules under a running scene): dev only.
+      video, fixed on 2026-12-15 (DONE.md). See TREES.md, Steps 1 and 2.
+      - [ ] Measure the RC view again on the Quest 3, on High and Medium.
+      - [ ] Measure the RC view again on the budget phone (PowerVR, 7 to 14 fps in this view
+        before).
+- [ ] Dev server, dev only:
+      - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
+        shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.
+      - [ ] A page left open while render code changes can report "program is null" (hot
+        reload swapping modules under a running scene).
 - [ ] Window bands and roofs show through the boundary wall from outside the flying area
       (depth bias); only free cameras get there.
 - [ ] Boundary haze wall: check it up close on a phone and on a computer.
@@ -94,169 +144,262 @@ Known issues, to deal with later:
       wing buffets from 0.9: heard, and shaking the views on board).
 
 ## Flight and controls
-- [ ] Component flight model: docs/FLIGHT_MODEL.md, steps 5–6 (1–4 done).
+- [ ] Component flight model (docs/FLIGHT_MODEL.md; steps 1–4 done):
+      - [ ] Step 5, wind: steady wind and gusts in `World.air`, a setting for it; slope lift
+        later.
+      - [ ] Step 6, quad then helicopter on the same base: check what is left now that
+        `quadcopter.ts` and `helicopter.ts` exist, and update FLIGHT_MODEL.md.
 - [ ] *(maybe)* JSBSim adapter as a `FlightModel`, only for full-size aircraft, as a separate
       WebAssembly module loaded on demand (LGPL-2.1: library source offered, replaceable
       module, no ban on reverse engineering in our terms; not on consoles).
 - [ ] Controllers (setup, guided calibration for every type, dead zone, switches, built-in
       setups, rigs and suggestions): the known-controller database and maker-name labels are
       built (DONE.md); see docs/CONTROLLERS.md, Gaps for remaining work.
-      - [ ] Verify Pocket over USB and Bluetooth, HOTAS One over USB, Switch Pro and Joy-Cons
-        over Bluetooth, Emax E8 over USB and through Betaflight on a Tinyhawk, and Quest 3
-        remotes in WebXR.
+      - [ ] Verify on real hardware, each on its own:
+            - [ ] RadioMaster Pocket over USB.
+            - [ ] RadioMaster Pocket over Bluetooth.
+            - [ ] HOTAS One over USB.
+            - [ ] Switch Pro over Bluetooth.
+            - [ ] Joy-Cons over Bluetooth.
+            - [ ] Emax E8 over USB.
+            - [ ] Emax E8 through Betaflight on a Tinyhawk.
+            - [ ] Quest 3 remotes in WebXR.
       - [ ] Upload an image for each controller.
-      - [ ] Show known issues to players: the setup already lists the open ones for the controller,
-        browser and system (`openIssues`), but only those marked shipped reach the game and none
-        is. Choose which to ship (confirmed, worded for players, in every language), export, and
-        show them where they help most: when the controller connects.
-      - [ ] Ship the layouts that test well. HOTAS One: its Chromium/Electron layout on Windows is
-        tested (all 15 buttons, stick, twist, throttle, rocker, hat); test the Edge copy (guessed)
-        with Confirm, ship both, `pnpm controllers:export`. Before shipping, in the owner's
-        copy: map the hat twice (its way x and y on Axis 10; one channel without a way is left
-        out), place B3 (9), B4 (10), Next (14) and B5 (15) on the drawing, fix the short name
-        "Prev (13", make Button 1 a button (trigger means a one-way analog axis), and check
-        "B2 (4)": its place is on the throttle but it says "Stick, thumb". Axes 4, 5, 7 and 9
-        moved nothing: check them in the 5/8-axis mode (GUIDE), where the rocker separates.
+      - [ ] Show known issues to players. The setup already lists the open ones for the
+        controller, browser and system (`openIssues`), but only those marked shipped reach the
+        game and none is.
+            - [ ] Choose which issues to ship (confirmed ones only).
+            - [ ] Word each for players, in every language.
+            - [ ] Mark them shipped and export (`pnpm controllers:export`).
+            - [ ] Show them where they help most: when the controller connects.
+      - [ ] Ship the HOTAS One layouts that test well. Its Chromium/Electron layout on Windows
+        is tested (all 15 buttons, stick, twist, throttle, rocker, hat).
+            - [ ] Test the Edge copy (guessed) with Confirm.
+            - [ ] In the owner's copy, before shipping: map the hat twice (its way x and y on
+              Axis 10; one channel without a way is left out).
+            - [ ] In the owner's copy: place B3 (9), B4 (10), Next (14) and B5 (15) on the
+              drawing.
+            - [ ] In the owner's copy: fix the short name "Prev (13".
+            - [ ] In the owner's copy: make Button 1 a button (trigger means a one-way analog
+              axis).
+            - [ ] In the owner's copy: check "B2 (4)": its place is on the throttle but it says
+              "Stick, thumb".
+            - [ ] Axes 4, 5, 7 and 9 moved nothing: check them in the 5/8-axis mode (GUIDE),
+              where the rocker separates.
+            - [ ] Ship both layouts: `pnpm controllers:export`.
       - [ ] HOTAS One in Firefox: its layout is empty; capture it (Firefox orders the channels
         its own way and names it `044f-b68d-T.Flight Hotas One`).
       - [ ] A saved flight stick, yoke or wheel setup still swaps axes when the pilot changes
-        stick mode (`mappingInMode`); known setups no longer do. Make stick mode apply only to
-        radios and gamepads everywhere, and say so in the setup.
-      - [ ] Rudder from the twist or the rocker: the HOTAS One's 5/8-axis mode separates them;
-        let the player pick (a pedal-like rocker, or the twist), and suggest the rocker for
-        rudder only when the twist is not mapped.
+        stick mode (`mappingInMode`); known setups no longer do.
+            - [ ] Make stick mode apply only to radios and gamepads everywhere.
+            - [ ] Say so in the setup.
+      - [ ] Rudder from the twist or the rocker (the HOTAS One's 5/8-axis mode separates them):
+            - [ ] Let the player pick a pedal-like rocker or the twist.
+            - [ ] Suggest the rocker for rudder only when the twist is not mapped.
       - [P] Quest 3 remotes: record what they send and check it against the xr-standard mapping.
+      - [ ] Remaining gaps from CONTROLLERS.md, Gaps (check each against the code first):
+            - [ ] Nudge (a lever or throttle from two buttons), lever stops on a button, up/down
+              stepping on a hat, and a radio switch sent as buttons with none for the middle.
+            - [ ] Split pairs of buttons ramp like keys and hats.
+            - [ ] Built-in profiles, type templates and community defaults (`PRODUCTS` only
+              names models).
+            - [ ] Look up a guessed setup by browser and OS (`ControllerProfile.madeOn` is
+              already recorded).
+            - [ ] Rigs: a setup for controllers used together.
+            - [ ] Suggestions from what the controller has, not only per type.
+            - [ ] The setup's banner for a guessed setup and the pedals prompt.
 - [ ] Functions for HOTAS and flight stick buttons (what the T.Flight HOTAS One's buttons do in
       other simulators; each a game action in core `AUX_CONTROLS`, then a default action in the
       seed):
       - [x] Elevator trim (MSFS puts it on the throttle's rocker): `trim`, a centred lever; held
-        off centre it moves the trim, centred it stays. Keys I and K. Shown in the airplane controls OSD. Next:
-        trim on two buttons in the controller setup (readControls reads such a pair).
+        off centre it moves the trim, centred it stays. Keys I and K. Shown in the airplane
+        controls OSD.
+      - [ ] Trim on two buttons in the controller setup (readControls reads such a pair).
       - [x] Flaps up and down on two buttons (MSFS: two buttons on the throttle's back): step the
-        flaps lever a notch per press, as a split pair of buttons. Next: give the HOTAS One's
-        two buttons flaps in the seed once the owner says which.
+        flaps lever a notch per press, as a split pair of buttons.
+      - [ ] Give the HOTAS One's two buttons flaps in the seed, once the owner says which.
       - [x] Look around with the hat (`lookSide`, `lookUp`, core `look.ts`): held, the view turns,
         and 3 s after it is let go it glides back to the front; in the chase view
-        the camera goes round and over the aircraft; the ground view still follows the aircraft. Keys Z/X and U/J. Three
-        look modes in Settings > General, Flying: back to the front, stays turned, or MSFS-style
-        quick views.
+        the camera goes round and over the aircraft; the ground view still follows the aircraft.
+        Keys Z/X and U/J. Three look modes in Settings > General, Flying: back to the front,
+        stays turned, or MSFS-style quick views.
       - [x] Recentre the view (`resetView`, key C; MSFS: Reset Cockpit View); changing view and
-        resetting recentre too. Next: in WebXR, recentre the headset.
+        resetting recentre too.
+      - [ ] In WebXR, recentre the headset on `resetView`.
       - [x] Parking brake toggle, separate from the held wheel brake (MSFS: button A). Key P.
         Shown in the airplane controls OSD.
-      - [x] Spoilers or airbrake toggle, for gliders and jets (MSFS: button Y). Key O. Next:
-        draw them on the wing, and tune each airplane's own strength (`AirplaneSpec.spoilers`;
-        all use the shared default for now).
-      - [x] The in-game menu or pause on MENU, as on a gamepad's Start (`menu`, a press). Next:
-        a standard gamepad's Start (button 9) as its default.
+      - [x] Spoilers or airbrake toggle, for gliders and jets (MSFS: button Y). Key O.
+      - [ ] Draw the spoilers on the wing.
+      - [ ] Tune each airplane's own spoiler strength (`AirplaneSpec.spoilers`; all use the
+        shared default for now).
+      - [x] The in-game menu or pause on MENU, as on a gamepad's Start (`menu`, a press).
+      - [ ] A standard gamepad's Start (button 9) as the default for `menu`.
       - [ ] Checklist display for full-size aircraft and training steps (MSFS: a base button).
 - [ ] The easy and trainer levels' own rates are still fixed.
 - [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
-      profile, opened from the selection screens, before or during a flight): the FPV camera
-      angle, and rates
-      (a quad's Betaflight rates per axis, an airplane's dual rates and expo). Next: the FPV
-      camera's field of view (now a per-view setting in Settings > Graphics; per camera would
-      fit real lenses), and a rate switch (low/high rates on a controller switch).
+      profile, opened from the selection screens, before or during a flight). Built: the FPV
+      camera angle, and rates (a quad's Betaflight rates per axis, an airplane's dual rates and
+      expo). Next:
+      - [ ] The FPV camera's field of view per camera (now a per-view setting in Settings >
+        Graphics; per camera would fit real lenses).
+      - [ ] A rate switch: low/high rates on a controller switch.
 - [ ] Realism setting, beside the assist level: relaxed (engine running, ready to go, quick
-      resets) or realistic (start the engine, taxi with brakes and nose-wheel steering, flap
-      limits, battery sag and a flight timer for RC, fuel and checklists for full size; wind
-      and turbulence once there are any).
-- [ ] Assist follow-ups: an airplane's easy level could also hold speed (auto throttle); tune
-      the levels with real pilots (easy's dive limit near the ground, 15 m to 3 m, included).
+      resets) or realistic. Each realistic part on its own:
+      - [ ] The setting itself (relaxed / realistic) in core settings and the menus.
+      - [ ] Start the engine.
+      - [ ] Taxi with brakes and nose-wheel steering.
+      - [ ] Flap limits.
+      - [ ] RC: battery sag and a flight timer.
+      - [ ] Full size: fuel and checklists.
+      - [ ] Wind and turbulence, once there are any (flight model step 5).
+- [ ] Assist follow-ups:
+      - [ ] An airplane's easy level could also hold speed (auto throttle).
+      - [ ] Tune the levels with real pilots (easy's dive limit near the ground, 15 m to 3 m,
+        included).
 - [ ] Mouse: pitch and roll with the mouse.
 - [ ] Phone as a controller: a page or app on the same network that controls the PC session
       with touch sticks.
-- [ ] Marshfield: building heights from lidar (3DEP surface minus ground) instead of
-      guesses; hangar doors facing the taxiway.
-      Trees beyond the 2 km square: see Trees and vegetation.
+      - [ ] Pairing the phone with the PC session (shares the room mechanism; see Realtime
+        networking in Decide early).
+      - [ ] The phone page: touch sticks and the main switches, controller-first menus aside.
+      - [ ] Controls from the phone into the game as one more controller.
+- [ ] Marshfield:
+      - [ ] Building heights from lidar (3DEP surface minus ground) instead of guesses.
+      - [ ] Hangar doors facing the taxiway.
+      - Trees beyond the 2 km square: see Trees and vegetation.
 
 ## Trees and vegetation
 The plan is TREES.md; steps in its order.
-- [ ] Measure trees: fixed camera spots, a baseline per preset on a desktop, the budget
-      phone and Quest 3.
+- [ ] Measure trees: fixed camera spots, a baseline per preset, on each device:
+      - [ ] A desktop.
+      - [ ] The budget phone.
+      - [ ] Quest 3.
 - [ ] Smaller tree tiles *(maybe)*: only if the baseline shows culling is too coarse.
 - [ ] Check the fade on Low (no antialiasing): trees at the edge of their reach dither as
       dots. If it shows too much, a longer fade, or a smoother 8 × 8 pattern.
 - [ ] Tree models (tools/models/trees.py, our own Blender script): a species family with
       LOD0 leaf cards, LOD1 and hemi-octahedral impostors; KTX2 atlases; alpha to
-      coverage. The oak is built end to end (TREES.md Step 3): measure it on the devices,
-      then maple, birch, red maple, pine, spruce or cedar, scrub.
+      coverage. The oak is built end to end (TREES.md Step 3).
+      - [ ] Measure the oak on the devices.
+      - [ ] Maple.
+      - [ ] Birch.
+      - [ ] Red maple.
+      - [ ] Pine.
+      - [ ] Spruce or cedar.
+      - [ ] Scrub.
 - [ ] Trees as near clusters, billboards and impostors for every tree (branch tree-lab,
-      TREES.md "The trees now"): try it, measure it on the devices, then merge or drop;
-      marked areas (airfields, places of interest) for the near trees.
+      TREES.md "The trees now"):
+      - [ ] Try it and measure it on the devices.
+      - [ ] Merge it or drop it.
+      - [ ] Marked areas (airfields, places of interest) for the near trees.
 - [ ] Impostors: blend the three nearest views instead of showing the nearest.
-- [ ] `render/vegetation.ts` out of `field.ts`: the old shapes and the planting move there
-      too; buffers built in a Web Worker.
-- [ ] Wind sway on High; autumn atlas; winter (bare branches) *(maybe)*.
+- [ ] `render/vegetation.ts` out of `field.ts`:
+      - [ ] Move the old shapes and the planting there too.
+      - [ ] Build the buffers in a Web Worker.
+- [ ] Wind sway on High.
+- [ ] Autumn atlas.
+- [ ] Winter (bare branches) *(maybe)*.
 - [ ] Tree file v2 (header, species, sorted by tile), made by geodata and named
       with a format in place.json.
-- [ ] Trees beyond a map's square on the world tiles (`worldTiles` `z/x/y` grid, per-tile local
-      origins for float32 precision), impostors only, sparser, driven by land cover. Short-term
-      stopgap: raise `treeReach` in `apps/tools/geodata/src/place/recipes.ts` from `1000` m toward
-      `2000–2500` m (within the 15 MB per-airport budget) to match `field.ts` High reach.
-- [ ] Bushes and hedgerows near POIs *(maybe)*; grass as ground texture detail only.
+- [ ] Trees beyond a map's square:
+      - [ ] Short-term stopgap: raise `treeReach` in `apps/tools/geodata/src/place/recipes.ts`
+        from `1000` m toward `2000–2500` m (within the 15 MB per-airport budget) to match
+        `field.ts` High reach.
+      - [ ] On the world tiles (`worldTiles` `z/x/y` grid, per-tile local origins for float32
+        precision): impostors only, sparser, driven by land cover.
+- [ ] Bushes and hedgerows near POIs *(maybe)*.
+- [ ] Grass as ground texture detail only.
 
 ## Aircraft and modes
 - [ ] More airplanes, including aerobatic ones.
-- [ ] Full cockpits for the full-size aircraft, starting with the tourer: seats, side and rear
-      windows with frames, door panels, floor and roof trim, a modelled panel with switches and
-      levers that move. Now plain boxes, closed below the windows (`render/cabin.ts`).
-- [ ] Tourer follow-ups: a yoke and rudder pedals in the cabin, moving with the controls; turn
-      coordinator, compass and a fuel gauge in the cabin (fuel burns in the realistic setting and
-      shows in the flight data); flaps and surfaces moving on the 3D model; tune the spiral and phugoid (big pitch swings hands off).
+- [ ] Full cockpits for the full-size aircraft, starting with the tourer. Now plain boxes,
+      closed below the windows (`render/cabin.ts`).
+      - [ ] Seats.
+      - [ ] Side and rear windows with frames.
+      - [ ] Door panels, floor and roof trim.
+      - [ ] A modelled panel with switches and levers that move.
+- [ ] Tourer follow-ups:
+      - [ ] A yoke and rudder pedals in the cabin, moving with the controls.
+      - [ ] Turn coordinator and compass in the cabin.
+      - [ ] Fuel gauge in the cabin; fuel burns in the realistic setting and shows in the
+        flight data.
+      - [ ] Flaps and surfaces moving on the 3D model.
+      - [ ] Tune the spiral and phugoid (big pitch swings hands off).
 - [ ] Helicopter follow-ups (`heliTrainer`, the 450; `heliPiston`, the piston trainer):
-      - a start-up and spool-up procedure: both start spun up at their governed rpm;
-      - a helicopter cabin and instruments (rotor and engine tachometer, manifold pressure)
-        in place of the airplane's;
-      - validate the estimates (docs/aircraft-open-questions.md) with an RC pilot and a
+      - [ ] A start-up and spool-up procedure: both start spun up at their governed rpm.
+      - [ ] A helicopter cabin and instruments (rotor and engine tachometer, manifold pressure)
+        in place of the airplane's.
+      - [ ] Validate the estimates (docs/aircraft-open-questions.md) with an RC pilot and a
         helicopter instructor; the 450 in acro tops out near 360°/s of its 400 (cyclic
-        authority);
-      - 3D models (original, no maker's trade dress); mission mode for the piston trainer;
-      - playtest and tune the helicopter lessons' steps (`rcHeli.ts`, `realHeli.ts`, now
+        authority).
+      - [ ] 3D models (original, no maker's trade dress).
+      - [ ] Mission mode for the piston trainer.
+      - [ ] Playtest and tune the helicopter lessons' steps (`rcHeli.ts`, `realHeli.ts`, now
         authored and unit-tested against `SPORT_450` and `PISTON_TRAINER`).
 - [ ] Whoop 75 follow-ups: fitted to the user's own 75 mm whoop's blackbox (braking ESC,
       momentum drag; docs/FLIGHT_MODEL.md). Still open:
-      - the flip is about 90 ms to 750°/s, against 65 ms in the log (rate PID, feedforward);
-      - check the drag at speed: a timed straight run, or a log with a GPS module (the user
-        may fit one later);
-      - tune the prop wash wobble and ground effect (both estimates) against the real whoop;
-      - the model (tools/models/quad.py): its canopy cheeks are still blocks; the props are
-        flat blades in a blur disc when spinning, no motion blur.
+      - [ ] The flip is about 90 ms to 750°/s, against 65 ms in the log (rate PID, feedforward).
+      - [ ] Check the drag at speed: a timed straight run, or a log with a GPS module (the user
+        may fit one later).
+      - [ ] Tune the prop wash wobble against the real whoop (an estimate).
+      - [ ] Tune ground effect against the real whoop (an estimate).
+      - [ ] The model (tools/models/quad.py): its canopy cheeks are still blocks.
+      - [ ] The model: the props are flat blades in a blur disc when spinning, no motion blur.
 - [ ] Keyboard and quads: outside easy, hovering needs fine W/S taps (the throttle stays where
       it is put); maybe a spring-centred keyboard throttle for quads.
 - [ ] Racer 5 follow-ups: tuning against a real 5" blackbox like the whoop's. Crash speeds are
       per quad now (`QuadSpec.crash`); the racer keeps the defaults (6 m/s landing, 7 m/s frame).
-- [ ] Glider: an airplane without a motor; later thermals and slope lift.
+- [ ] Glider:
+      - [ ] An airplane without a motor.
+      - [ ] Thermals, later.
+      - [ ] Slope lift, later (with flight model step 5).
 - [ ] Show propellers, ailerons and other moving parts.
 - [ ] Training mode: guided lessons across all five disciplines, from taxiing to landing
       (see [TRAINING.md](TRAINING.md)). Phases 1–5 are built: core runner & spawns, pooled 3D
       markers & pulsing surface callouts, weighted 70% grading & timer, redesigned training
-      menu (`Training.dc.html`), and all 5 tracks / 19 lessons (`en`/`es`). Next: Phase 6
-      in-world WebXR board (`render/xrBoard.ts`), live playtest tuning on the 4 newer tracks,
-      and optional leaderboards / account sync.
+      menu (`Training.dc.html`), and all 5 tracks / 19 lessons (`en`/`es`). Next:
+      - [ ] Phase 6: in-world WebXR board (`render/xrBoard.ts`).
+      - [ ] Live playtest tuning on the 4 newer tracks.
+      - [ ] *(optional)* Leaderboards.
+      - [ ] *(optional)* Training progress in account sync.
 - [P] Race mode: gates against the clock, one-way or circuits with laps (see [RACING.md](RACING.md)).
       Steps 1 and 2 are in: core `gates.ts` (shared with training), `race/` (track format, the
       runner, who fits which track), the first town track, and racing on screen (gates, HUD,
       results, the race menu), and step 3: sounds, the next-gate arrow, forgiving poles and
       bars, solid gates (off on Easy), personal bests, the best-lap ghost, telemetry, guide and
-      ghost settings. Play it on a phone and a desktop and tune it. Step 4, the track builder
-      (`apps/tools/builder`, `pnpm --filter builder dev`): first slice and test fly in, copy and
-      paste, grid snapping and dragging steps in the course list; next multi-select, a Marshfield track. Then one gate component for
-      poles, bars and inclined poles, turned sideways. Then the map editor, indoor maps
-      and multiplayer races below.
+      ghost settings. Step 4, the track builder (`apps/tools/builder`,
+      `pnpm --filter builder dev`): first slice and test fly in, copy and paste, grid snapping
+      and dragging steps in the course list.
+      - [ ] Play it on a phone and tune it.
+      - [ ] Play it on a desktop and tune it.
+      - [ ] Track builder: multi-select.
+      - [ ] Track builder: a Marshfield track.
+      - [ ] One gate component for poles, bars and inclined poles, turned sideways.
+      - Then the map editor, indoor maps (Maps) and multiplayer races (Accounts and online).
 - [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead
       (RACING.md, "Multiplayer").
-- [ ] Mission mode: rescues, deliveries, pursuit, air shows (via `Simulation.on` events).
-- [ ] Radio screen follow-ups: tune the analog snow's range (250 to 900 m, an estimate), a
-      tilted 3D radio held in front of the Ground camera (the video as its screen texture, no extra display camera), gimbals that move.
+- [ ] Mission mode (via `Simulation.on` events):
+      - [ ] The mission runner and its first trigger events.
+      - [ ] Rescues.
+      - [ ] Deliveries.
+      - [ ] Pursuit.
+      - [ ] Air shows.
+- [ ] Radio screen follow-ups:
+      - [ ] Tune the analog snow's range (250 to 900 m, an estimate).
+      - [ ] A tilted 3D radio held in front of the Ground camera (the video as its screen
+        texture, no extra display camera).
+      - [ ] Gimbals that move.
 
 ## Aircraft models
 - [ ] 3D models: `pnpm models` builds each airplane in Blender from its flight spec
-      (tools/models), to apps/web/public/models. Cadet done (high and low detail). Next: the
-      Kestrel; moving surfaces and prop from the mixer (parts are named, pivots on the hinges);
-      a prop disc when spinning; model detail in the graphics presets (low file on low) and
-      the low file far away (distance LOD); meshopt compression once the files grow; hand
-      detail and paint in Blender on top of the generated base.
+      (tools/models), to apps/web/public/models. Cadet done (high and low detail). Next:
+      - [ ] The Kestrel.
+      - [ ] Moving surfaces and prop from the mixer (parts are named, pivots on the hinges).
+      - [ ] A prop disc when spinning.
+      - [ ] Model detail in the graphics presets (low file on low).
+      - [ ] The low file far away (distance LOD).
+      - [ ] Meshopt compression once the files grow.
+      - [ ] Hand detail and paint in Blender on top of the generated base.
 
 ## Maps
 - [ ] Terrain: Option 2 (pre-built meshes in the file) or a Web Worker, if meshing at load is
@@ -268,81 +411,229 @@ The plan is TREES.md; steps in its order.
       shadows too, perhaps from a 2048 map (its 4096 one takes 64 MB).
 - [ ] Shadows: the streamed world's trees and buildings cast none. They could join the kept
       map: add them to the casters and change the version when a tile loads.
-- [ ] World terrain: faint lines at the map terrain's chunk edges over the sea (skirts showing
-      through); hosting the tiles (R2 behind the CDN) and baking more of the world. The ground
-      can shift a little when a tile turns into its children (physics stands on the shown
-      tile); a step of up to 2.7 m where Marshfield's own terrain meets the tiles.
+- [ ] World terrain:
+      - [ ] Faint lines at the map terrain's chunk edges over the sea (skirts showing through).
+      - [ ] Host the tiles (R2 behind the CDN).
+      - [ ] Bake more of the world.
+      - [ ] The ground can shift a little when a tile turns into its children (physics stands
+        on the shown tile).
+      - [ ] A step of up to 2.7 m where Marshfield's own terrain meets the tiles.
 - [ ] Plymouth (PYM) and Boston Logan (BOS) as maps: world tiles are baked 10 km around each
       (geodata: `pnpm world-terrain 41.909,-70.729 10` and `42.363,-71.006 10`, not in the bootstrap).
-      Flying between them from Marshfield needs a wider worldReach (22 and 41 km away) and,
-      for Boston, the physics floating origin.
+      - [ ] Plymouth map.
+      - [ ] Boston Logan map.
+      - [ ] Flying between them from Marshfield: a wider worldReach (22 and 41 km away).
+      - [ ] For Boston, the physics floating origin.
 - [ ] Fantasy map: floating mountains.
 - [ ] El Salvador, possibly with my own drone footage as imagery.
-- [ ] Global data, not only US: OurAirports (runways), ESA WorldCover (land cover and
-      trees), Copernicus DEM (height), Overture Maps (buildings).
+- [ ] Global data, not only US:
+      - [ ] OurAirports (runways).
+      - [ ] ESA WorldCover (land cover and trees).
+      - [ ] Copernicus DEM (height).
+      - [ ] Overture Maps (buildings).
 - [ ] Map workflow: how to build custom maps (Blender, glTF, height maps?), loaded from files
       into the `FieldMap` shape.
-- [ ] Map editor (RACING.md, "Map editor"): map objects from a prop catalogue (tunnels,
-      playgrounds, furniture, buildings) with collision boxes, turned boxes in the physics,
-      an objects file per map; shares the track builder's selection, gizmos and undo.
+- [ ] Map editor (RACING.md, "Map editor"); shares the track builder's selection, gizmos and
+      undo:
+      - [ ] A prop catalogue (tunnels, playgrounds, furniture, buildings) with collision boxes.
+      - [ ] Turned boxes in the physics.
+      - [ ] An objects file per map (see Map content boundary in Decide early).
+      - [ ] Placing and editing map objects in the editor.
 - [ ] Indoor maps (RACING.md, "Indoor maps"): floor, walls and ceiling, own lights, the room
       as the flying area; whoop tracks first.
 - [ ] Test field: more reference objects (buildings, hangar, windsock) once textures and
       models are in; measure each with the `performance` reports.
 
 ## Screen and settings
-- [ ] In-game menu follow-ups: B to open the menu in flight, controller focus and A/B hints on
-      the selection screens, a mission screen (missions aren't playable yet), an "active input"
-      on the controller chip, and the remaining choices in the design README under "Built
-      differently from the mocks". The implemented menu and Settings are in DONE.md.
-- [ ] Welcome screen: a "recommended radio controllers" link (affiliate, with its "we may earn a
-      commission" note) once there is a page to link to. "How to set up your controller" opens
-      Settings > Controls until there is a guide page.
-- [ ] Fine-tune camera views per aircraft; check portrait and landscape.
-- [ ] Graphics presets: add shadows, view distance, vegetation rings (TREES.md) and texture
-      quality as they arrive.
-- [ ] Drone OSD: check it in flight, on a phone in both orientations and with the sizes in the
-      layout editor; compare with a real Betaflight OSD (sidebar marks, warning row, timer).
-      Later: RSSI, as Betaflight's default shows it, once there is a link quality to show; the
-      same canvas in WebXR.
+- [ ] In-game menu follow-ups (the implemented menu and Settings are in DONE.md):
+      - [ ] B to open the menu in flight.
+      - [ ] Controller focus and A/B hints on the selection screens.
+      - [ ] A mission screen (missions aren't playable yet).
+      - [ ] An "active input" on the controller chip.
+      - [ ] The remaining choices in the design README under "Built differently from the
+        mocks".
+- [ ] Welcome screen:
+      - [ ] A "recommended radio controllers" link (affiliate, with its "we may earn a
+        commission" note) once there is a page to link to.
+      - [ ] "How to set up your controller" opens Settings > Controls until there is a guide
+        page; link the guide page once it exists.
+- [ ] Camera views:
+      - [ ] Fine-tune camera views per aircraft.
+      - [ ] Check portrait and landscape.
+- [ ] Graphics presets: add each as it arrives:
+      - [ ] Shadows.
+      - [ ] View distance.
+      - [ ] Vegetation rings (TREES.md).
+      - [ ] Texture quality.
+- [ ] Drone OSD:
+      - [ ] Check it in flight, on a phone in both orientations and with the sizes in the
+        layout editor.
+      - [ ] Compare with a real Betaflight OSD (sidebar marks, warning row, timer).
+      - [ ] Later: RSSI, as Betaflight's default shows it, once there is a link quality to show.
+      - [ ] Later: the same canvas in WebXR.
 - [ ] Sound: a first version is in (core `sound.ts` levels, `web/src/audio/sound.ts` synthesises
       them; volume in Settings > General): motor tone from its propeller or rotor, a piston
       engine's own tone, wind from airspeed, wheels rolling, a crash thud, the stall beep, a tick
-      in the menus. Next: listen and tune on real devices (the piston tone, the rolling and the
-      tick are untried first passes); recorded samples per aircraft type; the
-      landing gear (no aircraft retracts it yet). Flaps, the stall buffet and helicopter
-      blade slap are in, untried.
-- [ ] Multiple monitors, for professional simulator setups (in the desktop app if the browser
-      can't).
+      in the menus. Flaps, the stall buffet and helicopter blade slap are in, untried. Next:
+      - [ ] Listen and tune on real devices: the piston tone, the rolling and the tick are
+        untried first passes.
+      - [ ] Listen to flaps, the stall buffet and helicopter blade slap.
+      - [ ] Recorded samples per aircraft type.
+      - [ ] The landing gear (no aircraft retracts it yet).
+- [ ] Multiple monitors, for professional simulator setups: in the Electron desktop app (one
+      window per monitor; see Multiple simultaneous views in Decide early).
 - [ ] VR headsets (e.g. Quest 3), like Assetto Corsa's OpenVR support; WebXR in the browser.
 - [ ] FPV goggles: split screen, stereoscopic or duplicated.
 
 ## Accounts and online
-- [ ] Production deployment: Cloudflare Worker, D1 and the remote migrations.
-- [ ] Accounts and profile sync across platforms (web, Google Play, Steam…), with OAuth and
-      linking further accounts to one profile.
-- [ ] Admin dashboards for the telemetry: frame rate and cost per view by device, GPU,
-      preset and version; errors by code and version; controllers seen and saved; aircraft
-      and assist levels flown. Behind a
-      login, reading D1 (or an export of it).
-- [ ] Multiplayer rooms, public and private: host one, join a private one, or join a random
-      one.
-- [ ] Multiplayer modes: free flight, infinite racing, co-op missions *(maybe)*. Races: see
-      RACING.md, "Multiplayer" (server-held start time and results, gate crossings checked).
+- [ ] Production deployment:
+      - [ ] Cloudflare Worker deployed.
+      - [ ] D1 database and the remote migrations.
+      - [ ] Secrets in the Worker (auth secret, Google client secret, Steam Web API key).
+
+### Accounts
+Decided: email, Google and Steam sign-in (Decide early). Server rule: only
+`apps/server/src/index.ts` and `src/d1/` use Cloudflare APIs, plain SQL in `migrations/`, and
+never store IP addresses. The game stays playable without an account.
+- [ ] Server: better-auth in `apps/server`.
+      - [ ] Add better-auth with a D1 database adapter, kept behind the `Stores` seam so a move
+        to Node/Postgres only swaps the adapter.
+      - [ ] Plain SQL migration for its tables (users, sessions, linked accounts, verification
+        codes), matching better-auth's schema.
+      - [ ] Mount its routes under `/api/auth/*` in Hono; Vite already proxies `/api` in dev.
+      - [ ] Make sure no IP address reaches the database (better-auth's session table has IP
+        and user-agent fields: keep the IP empty).
+      - [ ] Rate limits on sign-in and code requests.
+      - [ ] Server tests for each sign-in flow (`apps/server/test`).
+      - [ ] Document local setup (secrets, test accounts) in apps/server/README.md.
+- [ ] Email sign-in (method still to decide in Decide early):
+      - [ ] The flow on the server with the chosen method.
+      - [ ] Send mail through the chosen email service; sender domain records.
+      - [ ] Mail wording in every locale.
+      - [ ] A sign-in form that works with a controller alone (code entry with an on-screen
+        keyboard if the method needs typing).
+- [ ] Google sign-in (OAuth):
+      - [ ] A Google Cloud project with an OAuth client and consent screen (Frank's Google
+        account).
+      - [ ] Redirect URLs for dev, production web, the Electron app and the Capacitor apps.
+      - [ ] The flow in the web game (redirect, back to where the player was).
+- [ ] Steam sign-in on the web: Steam offers OpenID 2.0, not OAuth, and better-auth has no
+      Steam provider.
+      - [ ] A small better-auth plugin or route: redirect to Steam, verify the answer with
+        Steam (`check_authentication`), read the SteamID.
+      - [ ] Fetch the persona name and avatar with the Steam Web API (key in the Worker's
+        secrets); Steam gives no email.
+- [ ] Steam sign-in in the Steam desktop build (Electron):
+      - [ ] Get a session ticket from Steamworks (`GetAuthTicketForWebApi`) through the
+        Steamworks binding.
+      - [ ] Verify it on the server with the Steam Web API (`AuthenticateUserTicket`) and sign
+        in to, or create, the account for that SteamID.
+      - [ ] Silent or shown sign-in as decided in Decide early.
+- [ ] Sign-in in the Electron and Capacitor apps: Google refuses sign-in inside embedded web
+      views, so open the system browser and come back to the app (a custom URL scheme or deep
+      link, or a loopback address on desktop).
+      - [ ] Electron: system browser plus the app's URL scheme.
+      - [ ] Capacitor: system browser tab plus a deep link (Android App Links, iOS Universal
+        Links).
+      - [ ] Keep the session safely: Electron `safeStorage`; secure storage on mobile.
+- [ ] Account screen in Settings (controller-first, every locale):
+      - [ ] Sign in, sign out, and who is signed in.
+      - [ ] Linked sign-in methods: link and unlink email, Google and Steam (never unlink the
+        last one).
+      - [ ] Display name (see Accounts: display names in Decide early).
+      - [ ] Delete account, and export my data.
+      - [ ] A "sign in to keep your progress on all devices" note on the welcome screen and
+        after a first result worth keeping (never a wall before playing).
+- [ ] Profile sync: implement `ProfileStore` against the server (core `profile.ts`; today
+      `platform/localProfileStore.ts`):
+      - [ ] Server: get and save a profile per account, with `version` and `updatedAt`.
+      - [ ] Web: a store that keeps the local profile and syncs it on sign-in, on start and a
+        little after each change; works offline and catches up later.
+      - [ ] Conflicts as decided in Decide early; achievement progress with `mergeProgress`.
+      - [ ] The guest profile at first sign-in, as decided in Decide early.
+      - [ ] Error reporting for sync (`reportError`, new codes such as `profile_sync`).
+- [ ] Link the telemetry install id to the account on sign-in (ARCHITECTURE.md, Account sync),
+      and say so in the privacy policy.
+- [ ] Privacy policy and terms pages covering accounts (see Accounts: privacy, age and deletion
+      in Decide early).
+
+### Online
+- [ ] Admin dashboards for the telemetry, behind a login, reading D1 (or an export of it):
+      - [ ] Frame rate and cost per view by device, GPU, preset and version.
+      - [ ] Errors by code and version.
+      - [ ] Controllers seen and saved.
+      - [ ] Aircraft and assist levels flown.
+- [ ] Multiplayer rooms, public and private:
+      - [ ] Host one.
+      - [ ] Join a private one.
+      - [ ] Join a random one.
+- [ ] Multiplayer modes:
+      - [ ] Free flight.
+      - [ ] Infinite racing.
+      - [ ] Co-op missions *(maybe)*.
+      - [ ] Races: see RACING.md, "Multiplayer" (server-held start time and results, gate
+        crossings checked).
 - [ ] In-game feedback.
-- [ ] Admin app: statistics, default controller settings, player support, frame rate by
-      device and preset (from `performance` events).
+- [ ] Admin app:
+      - [ ] Statistics.
+      - [ ] Default controller settings.
+      - [ ] Player support.
+      - [ ] Frame rate by device and preset (from `performance` events).
 
 ## Platforms
-- [ ] Android and iOS with Capacitor. The hardware back button acts as Esc there too (the
-      web game's back guard, `platform/backButton.ts`; Capacitor's `backButton` event).
-- [ ] Desktop build (Electron or similar) and Steam. Check that WebXR (PC VR through
-      SteamVR's OpenXR) works inside the chosen shell before committing to it.
+- [ ] Android and iOS with Capacitor:
+      - [ ] Android build.
+      - [ ] iOS build.
+      - [ ] The hardware back button acts as Esc there too (the web game's back guard,
+        `platform/backButton.ts`; Capacitor's `backButton` event).
+      - [ ] Sign-in and deep links (Accounts).
+
+### Desktop with Electron
+Decided (Decide early). Prototype the risky parts first; if one fails, note it in Decide early
+before building further.
+- [ ] Prototype the requirements that could rule Electron out:
+      - [ ] Gamepads and radios through the Gamepad API in Electron (the HOTAS One's
+        Chromium/Electron layout is already tested on Windows; also the Pocket and a standard
+        gamepad), with background throttling off so input keeps flowing.
+      - [ ] Steamworks binding (for example steamworks.js) loads and talks to the Steam client.
+      - [ ] The Steam overlay over the game window (known to be tricky with Electron's GPU
+        process).
+      - [ ] WebXR through SteamVR's OpenXR inside Electron (see Desktop: PC VR route in Decide
+        early).
+      - [ ] Two windows on two monitors at a playable frame rate.
+- [ ] `apps/desktop`: an Electron app in the pnpm workspace that loads the built web game:
+      - [ ] Serve the built `apps/web` files through a custom protocol (not `file://`), so
+        modules, workers and relative paths behave as on the web.
+      - [ ] API base URL pointing to production; bundled places and assets work offline.
+      - [ ] Security defaults: context isolation, sandbox, no Node in the page, a small preload
+        API, a content security policy, no navigation away from the game.
+      - [ ] Fullscreen, window size and quit from the game's menus through the preload API.
+- [ ] `platform/` in the web game: detect the desktop app and use its preload API (Steam,
+      windows, storage) where it exists; the browser build keeps working unchanged.
+- [ ] Steam:
+      - [ ] Steamworks partner account and app (Frank: the account and its app fee are his).
+      - [ ] Steam achievements through `GameAccountBridge` (`syncAchievements`), with the
+        `platformIds` in `data/tutorials.json`.
+      - [ ] Steam Input and Steam Deck: controller-first menus, the Deck's screen size, and
+        the on-screen keyboard for text fields.
+      - [ ] Upload builds with SteamPipe (depots per OS); a beta branch for testing.
+      - [ ] Store page assets (capsules, screenshots, trailer).
+- [ ] Packaging (tool, OSes and distribution as decided in Decide early):
+      - [ ] Build per OS from one script (`pnpm desktop:build` or similar).
+      - [ ] Windows code signing.
+      - [ ] macOS signing and notarisation, if macOS is a target.
+      - [ ] Linux build for the Steam Deck, if Linux is a target.
+      - [ ] Auto-update for a build outside Steam, if there is one.
+      - [ ] A CI job that builds the desktop app.
+- [ ] Multiple monitors in the desktop app (Screen and settings).
 - [ ] Quest 3 immersive VR (WebXR). The basic dev test enters VR in Ground view and flies with
-      a gamepad or real radio without UI (DONE.md). Remaining: supported immersive flight,
-      measure frame rate (72–90 fps, drawn per eye), in-world UI (the DOM is not visible in
-      immersive VR), headset cameras for Ground and Cockpit, and no Chase view (motion sickness).
-      Could ship as a web app in the Meta store.
+      a gamepad or real radio without UI (DONE.md). Could ship as a web app in the Meta store.
+      Remaining:
+      - [ ] Supported immersive flight.
+      - [ ] Measure frame rate (72–90 fps, drawn per eye).
+      - [ ] In-world UI (the DOM is not visible in immersive VR).
+      - [ ] Headset cameras for Ground and Cockpit.
+      - [ ] No Chase view (motion sickness).
       - [P] Capture controls in the 3D scene: the manager's VR check shows the remotes' raw
         channels and expected names, but saving happens on the manager page; naming and choosing
         actions inside VR remain.
@@ -362,11 +653,13 @@ The plan is TREES.md; steps in its order.
 
 - [ ] Airplane and helicopter names and specs are placeholders.
 - [ ] Recommended-radios and controller-setup links are placeholders.
-- [ ] Guided calibration is a first pass: combined
-  controllers and controller-only navigation are not designed. Where the full range
-  step belongs is still undecided.
-- [ ] Controller setup still needs: a controller-only navigation path, and Copy,
-  Export and Import beyond placeholders.
+- [ ] Guided calibration is a first pass:
+      - [ ] Combined controllers are not designed.
+      - [ ] Controller-only navigation is not designed.
+      - [ ] Where the full range step belongs is still undecided.
+- [ ] Controller setup still needs:
+      - [ ] A controller-only navigation path.
+      - [ ] Copy, Export and Import beyond placeholders.
 - [ ] Controller setup: example bindings, devices and the "240 players" figure are
   placeholders. Press steps, up/down, one button per position and Easy too are
   planned features; do not treat their presence here as built.
@@ -374,13 +667,17 @@ The plan is TREES.md; steps in its order.
 - [ ] Mode screen could be skipped while only Free flight is available.
 - [ ] Disclose paid placement next to the radios link if it applies.
 - [ ] Export screenshots or PDFs from the live design if needed.
+- [ ] Account screen and sign-in (Accounts): sign-in choices, linked methods, controller-only
+      code entry.
 
 ## Geodata
 
 ### Next
 - [P] Airport imagery fetcher: fit additional aerial imagery around airports into the ground
-      pipeline (`pnpm build-place`, cached in `data/cache/build`), verify each source's licence
-      and attribution, then use it for Plymouth and Boston (Maps).
+      pipeline (`pnpm build-place`, cached in `data/cache/build`):
+      - [P] Fit the extra imagery into the ground pipeline.
+      - [ ] Verify each source's licence and attribution.
+      - [ ] Use it for Plymouth and Boston (Maps).
 - [ ] **POI detail tiers (Hero / High / Medium / Low) & streaming caps:** classify POIs by target
       fidelity so build time, bundle size, and runtime CDN streaming stay predictable:
       - *Hero*: auto-targets the sharpest native zoom available at the centre, custom/polygon
@@ -389,22 +686,35 @@ The plan is TREES.md; steps in its order.
       - *Medium / Low*: compact baked base with lower streaming zoom cap (`z13`–`z14`) to control
         bandwidth/storage costs (with optional higher-zoom streaming unlocked for supporter/paid
         tiers later).
+      - [ ] A `tier` field per POI in `place.json` and the geodata UI.
+      - [ ] Build settings per tier (imagery zoom, footprint, features).
+      - [ ] Streaming zoom caps per tier at runtime.
+      - [ ] Classify the existing POIs.
 - [ ] **Non-rectangular & tile-painted high-detail zones (`z15`–`z16+`):** extend `detailZones`
       beyond circles/squares so authors can draw polygons or paint specific `z15`/`z16` tiles in
       geodata (e.g., Logan Airport + downtown Boston skyline + harbor islands, without wasting tiles
       over open ocean or empty desert), stored as `detailPolygons` / `detailTiles` in `place.json`.
+      - [ ] `detailPolygons` and `detailTiles` in the `place.json` schema (bump `schema`).
+      - [ ] Draw polygons in the geodata UI.
+      - [ ] Paint tiles in the geodata UI.
+      - [ ] Build and stream from them.
 - [ ] **High-detail local terrain (1–3 m LiDAR / regional DEMs) for terrain-critical POIs:** allow
       select mountain strips, canyons, islands, and sloped bush airfields to build `terrain.bin`
       (and high-zoom terrain tiles) from USGS 3DEP 1 m LiDAR or regional high-res DEMs instead of
       only AWS Terrarium (~10–30 m), preserving crisp ridge lines and real runway slope.
 - [ ] **Tree exclusion from buildings & streets (auto + manual):** coarse 10 m ESA WorldCover pixels
-      can place trees inside buildings or on roads. Automatically exclude streamed/built trees
-      overlapping building footprints (`FLWB` / `buildings.json`) and OSM road corridors (from the
-      `transportation` layer already present in cached OpenFreeMap `z14` `.pbf` tiles), and add
-      manual tree-exclusion polygon overrides per POI in `apps/tools/geodata` for flagship airports.
-- [ ] **Airport details Phase 3:** 3D taxiway designation signs (`A`, `N1`) & hold-short bars from
-      `FLWA` `ref` labels, ramp/gate spawn selection from `FLWA` `gates[]`, and cockpit radio/VOR
-      integration using the published `airportMeta.frequencies` and `airportMeta.navaids`.
+      can place trees inside buildings or on roads.
+      - [ ] Automatically exclude streamed/built trees overlapping building footprints (`FLWB` /
+        `buildings.json`).
+      - [ ] Automatically exclude trees in OSM road corridors (from the `transportation` layer
+        already present in cached OpenFreeMap `z14` `.pbf` tiles).
+      - [ ] Manual tree-exclusion polygon overrides per POI in `apps/tools/geodata` for
+        flagship airports.
+- [ ] **Airport details Phase 3:**
+      - [ ] 3D taxiway designation signs (`A`, `N1`) & hold-short bars from `FLWA` `ref` labels.
+      - [ ] Ramp/gate spawn selection from `FLWA` `gates[]`.
+      - [ ] Cockpit radio/VOR integration using the published `airportMeta.frequencies` and
+        `airportMeta.navaids`.
 - [ ] Retire or shrink POI `far.jpg` once world tile imagery covers 1–2.5 km cleanly: keep compact
       `pilot` (300 m) and `near` (1,000 m) stitched rings in `place.json` for 15–30 cm/px offline
       RC/runway detail in one draw call, and let `worldTerrain.ts` seamlessly texture everything
@@ -412,13 +722,17 @@ The plan is TREES.md; steps in its order.
 - [ ] Cross-airport tile streaming test: fly 10+ km between nearby POIs (e.g. KGHG ↔ KOWD / KPYM)
       to verify seamless terrain + imagery tile handoff, shared cache hits, and tile eviction.
 - [ ] On-demand world tiles in prod (follow-up of the coarse world fallback, in DONE.md):
-      replicate the write-through tile cache behind R2/CDN, review ODbL compliance or add a
-      public-domain/CC-BY building source for prod bundling, and host the airport search index.
-      Sync status could then also compare against the remote prod R2 `index.json`.
+      - [ ] Replicate the write-through tile cache behind R2/CDN.
+      - [ ] Review ODbL compliance, or add a public-domain/CC-BY building source for prod
+        bundling.
+      - [ ] Host the airport search index.
+      - [ ] Sync status could then also compare against the remote prod R2 `index.json`.
 - [ ] Imagery coverage per airport: index which sources in `data/index.sqlite` cover each airport
       and at what resolution.
-- [ ] Landmarks: populate the `landmarks` table via Wikidata SPARQL (US/world peaks, canyons,
-      bridges, towers, dams, parks, with heights and lengths) and USGS GNIS for US place names.
+- [ ] Landmarks: populate the `landmarks` table:
+      - [ ] Via Wikidata SPARQL (US/world peaks, canyons, bridges, towers, dams, parks, with
+        heights and lengths).
+      - [ ] USGS GNIS for US place names.
 - [ ] Production hosting (when prod is set up): Cloudflare R2 bucket behind CDN for built places
       and remote `places/index.json`, wired via `PLACES_BASE_URL` (which points to local geodata
       in dev so we can work end-to-end before prod exists).
@@ -465,10 +779,16 @@ The plan is TREES.md; steps in its order.
   repo format agnostic to how tiles were acquired.
 
 ### POI imagery administrator
-- [ ] Manage POIs as first-class records (create, rename, inspect footprint on map, update,
-      archive/delete) instead of raw timestamped download jobs.
-- [ ] Edit and validate `sources` in `data/index.sqlite` from the admin UI (add sources, test
-      endpoints, configure custom bounding boxes, record verification date and licence notes).
+- [ ] Manage POIs as first-class records instead of raw timestamped download jobs:
+      - [ ] Create and rename.
+      - [ ] Inspect the footprint on the map.
+      - [ ] Update.
+      - [ ] Archive/delete.
+- [ ] Edit and validate `sources` in `data/index.sqlite` from the admin UI:
+      - [ ] Add sources.
+      - [ ] Test endpoints.
+      - [ ] Configure custom bounding boxes.
+      - [ ] Record verification date and licence notes.
 - [ ] Visual coverage map: show all existing POIs and their downloaded zoom levels/bboxes on the
       map so it's easy to see what airports already have imagery and at what resolution.
 - [ ] One-click sync / publish to `f-light-simulator` (or trigger `@f-light/tools ground` / export
