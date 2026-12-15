@@ -266,6 +266,19 @@ export function availablePower(spec: HeliSpec, density: number) {
 }
 
 /** A normally aspirated engine's power at this air density, a share of sea level's (Gagg and Ferrar). */
+/** Sea-level pressure, inHg, and the share of it an idling engine's manifold holds (ESTIMATE). */
+const SEA_LEVEL_INHG = 29.92;
+const IDLE_MANIFOLD = 0.4;
+/**
+ * A piston engine's manifold pressure, inHg (an ESTIMATE): the air's pressure outside (from its
+ * density, as in the standard atmosphere) less what the throttle plate holds back, from about
+ * 40 % at idle to all of it wide open. Stopped, the manifold reads the air outside.
+ */
+export function manifoldPressure(density: number, throttle: number, running = true) {
+  const outside = SEA_LEVEL_INHG * (density / SEA_LEVEL) ** 1.235;
+  if (!running) return outside;
+  return outside * (IDLE_MANIFOLD + (1 - IDLE_MANIFOLD) * Math.max(0, Math.min(1, throttle)));
+}
 const altitudeLapse = (density: number) => Math.max(0, (density / SEA_LEVEL - 0.12) / 0.88);
 
 // ——— Assists ———
@@ -582,6 +595,7 @@ export class Helicopter implements FlightModel {
     r.highRpm = rpm > spec.warn.high;
     r.vortexRing = ring > 0.3 && !s.onGround;
     r.lowG = !s.onGround && loadFactor < 0.5;
+    if (spec.drive.kind === 'piston') r.manifold = manifoldPressure(rho, control.throttle, this.engine > 0);
     const parts = s.parts!;
     parts.rotor = ((parts.rotor ?? 0) + this.spin * this.omega * dt) % (2 * Math.PI);
     parts.tailRotor = ((parts.tailRotor ?? 0) + tailOmega * dt) % (2 * Math.PI);

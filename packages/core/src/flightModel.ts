@@ -43,6 +43,8 @@ export interface RotorState {
   vortexRing: boolean;
   /** Little or no load on the rotor: a teetering rotor loses its control there. */
   lowG: boolean;
+  /** A piston engine's manifold pressure, inHg (an estimate); missing for electric drives. */
+  manifold?: number;
 }
 
 /**

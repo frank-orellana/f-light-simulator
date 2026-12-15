@@ -72,6 +72,9 @@ const tachAngle = (rpm: number) => -125 + Math.min(TACH_TOP, Math.max(0, rpm)) /
 // A helicopter's dual tachometer: 0–120 % over the same sweep.
 const ROTOR_TOP = 120;
 const rotorAngle = (percent: number) => -125 + Math.min(ROTOR_TOP, Math.max(0, percent)) / ROTOR_TOP * 250;
+// A helicopter's manifold pressure: 10–35 inHg over the same sweep.
+const MAP_LOW = 10, MAP_TOP = 35;
+const manifoldAngle = (inHg: number) => -125 + (Math.min(MAP_TOP, Math.max(MAP_LOW, inHg)) - MAP_LOW) / (MAP_TOP - MAP_LOW) * 250;
 const vsiAngle = (fpm: number) => -90 + Math.min(2000, Math.max(-2000, fpm)) / 2000 * 170;
 // Fuel: empty to full over -60..60°. Turn coordinator: a standard rate turn (3°/s, two
 // minutes a full turn) banks its little airplane to the 20° marks.
@@ -104,6 +107,14 @@ const FACES: Record<string, Draw> = {
     g.fillText('E', c * 0.72, c * 1.42);
     g.fillStyle = '#f90';
     g.fillText('R', c * 1.28, c * 1.42);
+  },
+  manifold(g, c) { // a piston helicopter's manifold pressure, inHg (the limit is an estimate)
+    arc(g, c, manifoldAngle(15), manifoldAngle(25), '#2b2');
+    arc(g, c, manifoldAngle(25), manifoldAngle(25.4), '#e22');
+    scale(g, c, -125, 125, 25, 5, (i) => String(10 + 5 * i));
+    g.font = `bold ${c * 0.13}px sans-serif`; g.fillStyle = '#fff'; g.textAlign = 'center';
+    g.fillText('MAP', c, c * 1.38);
+    g.fillText('IN HG', c, c * 1.56);
   },
   vertical(g, c) {
     scale(g, c, -90, 80, 20, 5, (i) => (i ? String(i * 5) : '0'));
@@ -290,6 +301,9 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   const turn = dial('turn', -gap, top - gap);
   const tachometer = dial(heli ? 'rotorTach' : 'tachometer', 2 * gap, top);
   const fuel = dial('fuel', 2 * gap, top - gap);
+  // A helicopter's manifold pressure gauge, left of the airspeed (its power is set by it).
+  const manifold = heli ? dial('manifold', -2 * gap, top) : undefined;
+  const manifoldNeedle = manifold && needle(manifold.at, 0.85 * r);
   const speedNeedle = needle(airspeed.at, 0.85 * r);
   const hundreds = needle(altimeter.at, 0.85 * r);
   const thousands = needle(altimeter.at, 0.55 * r, 0.12 * r);
@@ -416,6 +430,7 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
       if (heli) {
         rpmNeedle.rotation.z = -rotorAngle((s.rotor?.engine ?? 0) * 100) * DEG;
         rotorNeedle!.rotation.z = -rotorAngle((s.rotor?.rpm ?? 0) * 100) * DEG;
+        if (manifoldNeedle) manifoldNeedle.rotation.z = -manifoldAngle(s.rotor?.manifold ?? MAP_LOW) * DEG;
       } else rpmNeedle.rotation.z = -tachAngle(s.power?.rpm ?? 0) * DEG;
       // Fuel not counted (the realistic setting off): the tanks stay full.
       fuelNeedle.rotation.z = -fuelAngle(s.power?.fuel ?? 1) * DEG;
