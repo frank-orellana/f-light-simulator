@@ -6,6 +6,7 @@ import type { D1Like, D1Statement } from '../src/d1/types.ts';
 
 export function sqliteD1(): D1Like & { raw: DatabaseSync } {
   const raw = new DatabaseSync(':memory:');
+  raw.exec('PRAGMA foreign_keys = ON');
   const dir = new URL('../migrations/', import.meta.url);
   for (const f of readdirSync(dir).sort()) raw.exec(readFileSync(new URL(f, dir), 'utf8'));
 

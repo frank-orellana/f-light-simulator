@@ -1,0 +1,342 @@
+// Better Auth database adapter for Cloudflare D1 (and node:sqlite in tests), using plain SQL
+// through D1Like so no ORM or Workers-specific package is needed.
+import {
+  createAdapterFactory,
+  type CleanedWhere,
+  type DBAdapterInstance,
+  type JoinConfig,
+} from 'better-auth/adapters';
+import type { AuthStore } from '../stores/auth.ts';
+import type { D1Like } from './types.ts';
+
+const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+function quote(name: string): string {
+  if (!IDENT.test(name)) throw new Error(`Invalid SQL identifier: ${name}`);
+  return `"${name}"`;
+}
+
+/** Converts JS values to D1/SQLite-bindable primitives. */
+function toSqlValue(value: unknown): string | number | null | Uint8Array {
+  if (value === null || value === undefined) return null;
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === 'boolean') return value ? 1 : 0;
+  if (typeof value === 'string' || typeof value === 'number' || value instanceof Uint8Array) return value;
+  return JSON.stringify(value);
+}
+
+/** Strips IP addresses and full user agents before any session row reaches the database. */
+function sanitizeRow(model: string, data: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(data)) {
+    if (val === undefined) continue;
+    if (model === 'session' && (key === 'ipAddress' || key === 'userAgent')) {
+      out[key] = null;
+    } else {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+const escapeLike = (s: string) => s.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+
+function buildWhere(where?: CleanedWhere[]): { sql: string; params: unknown[] } {
+  if (!where || where.length === 0) return { sql: '', params: [] };
+  const parts: string[] = [];
+  const params: unknown[] = [];
+
+  for (let i = 0; i < where.length; i++) {
+    const clause = where[i];
+    const col = quote(clause.field);
+    const insensitive = clause.mode === 'insensitive'
+      && (typeof clause.value === 'string'
+        || (Array.isArray(clause.value) && clause.value.every((v) => typeof v === 'string')));
+    const prefix = i === 0 ? '' : clause.connector === 'OR' ? ' OR ' : ' AND ';
+    let expr: string;
+
+    switch (clause.operator) {
+      case 'in':
+      case 'not_in': {
+        const list = Array.isArray(clause.value) ? clause.value : [];
+        if (list.length === 0) {
+          expr = clause.operator === 'in' ? '0 = 1' : '1 = 1';
+        } else {
+          const op = clause.operator === 'in' ? 'IN' : 'NOT IN';
+          if (insensitive) {
+            expr = `LOWER(${col}) ${op} (${list.map(() => 'LOWER(?)').join(', ')})`;
+          } else {
+            expr = `${col} ${op} (${list.map(() => '?').join(', ')})`;
+          }
+          for (const v of list) params.push(toSqlValue(v));
+        }
+        break;
+      }
+      case 'contains': {
+        const s = String(clause.value ?? '');
+        if (insensitive) {
+          expr = `LOWER(${col}) LIKE LOWER(?) ESCAPE '\\'`;
+          params.push(`%${escapeLike(s)}%`);
+        } else {
+          expr = `INSTR(${col}, ?) > 0`;
+          params.push(s);
+        }
+        break;
+      }
+      case 'starts_with': {
+        const s = String(clause.value ?? '');
+        if (insensitive) {
+          expr = `LOWER(${col}) LIKE LOWER(?) ESCAPE '\\'`;
+          params.push(`${escapeLike(s)}%`);
+        } else if (s.length === 0) {
+          expr = `${col} IS NOT NULL`;
+        } else {
+          expr = `SUBSTR(${col}, 1, LENGTH(?)) = ?`;
+          params.push(s, s);
+        }
+        break;
+      }
+      case 'ends_with': {
+        const s = String(clause.value ?? '');
+        if (insensitive) {
+          expr = `LOWER(${col}) LIKE LOWER(?) ESCAPE '\\'`;
+          params.push(`%${escapeLike(s)}`);
+        } else if (s.length === 0) {
+          expr = `${col} IS NOT NULL`;
+        } else {
+          expr = `LENGTH(${col}) >= LENGTH(?) AND SUBSTR(${col}, -LENGTH(?)) = ?`;
+          params.push(s, s, s);
+        }
+        break;
+      }
+      case 'ne':
+        if (clause.value === null) {
+          expr = `${col} IS NOT NULL`;
+        } else if (insensitive) {
+          expr = `LOWER(${col}) != LOWER(?)`;
+          params.push(toSqlValue(clause.value));
+        } else {
+          expr = `${col} != ?`;
+          params.push(toSqlValue(clause.value));
+        }
+        break;
+      case 'gt':
+        expr = `${col} > ?`;
+        params.push(toSqlValue(clause.value));
+        break;
+      case 'gte':
+        expr = `${col} >= ?`;
+        params.push(toSqlValue(clause.value));
+        break;
+      case 'lt':
+        expr = `${col} < ?`;
+        params.push(toSqlValue(clause.value));
+        break;
+      case 'lte':
+        expr = `${col} <= ?`;
+        params.push(toSqlValue(clause.value));
+        break;
+      default: // eq
+        if (clause.value === null) {
+          expr = `${col} IS NULL`;
+        } else if (insensitive) {
+          expr = `LOWER(${col}) = LOWER(?)`;
+          params.push(toSqlValue(clause.value));
+        } else {
+          expr = `${col} = ?`;
+          params.push(toSqlValue(clause.value));
+        }
+        break;
+    }
+
+    parts.push(`${prefix}${expr}`);
+  }
+
+  return { sql: ` WHERE ${parts.join('')}`, params };
+}
+
+function buildSelect(select?: string[], join?: JoinConfig): string {
+  if (!select || select.length === 0) return '*';
+  const cols = new Set(select);
+  if (join) {
+    for (const cfg of Object.values(join)) cols.add(cfg.on.from);
+  }
+  return [...cols].map(quote).join(', ');
+}
+
+async function attachJoins(
+  db: D1Like,
+  rows: Record<string, unknown>[],
+  join?: JoinConfig,
+): Promise<Record<string, unknown>[]> {
+  if (!join || rows.length === 0) return rows;
+  const out: Record<string, unknown>[] = [];
+  for (const row of rows) {
+    const joined: Record<string, unknown> = { ...row };
+    for (const [joinModel, cfg] of Object.entries(join)) {
+      const fromVal = row[cfg.on.from];
+      if (fromVal === null || fromVal === undefined) {
+        joined[joinModel] = cfg.relation === 'one-to-one' ? null : [];
+        continue;
+      }
+      const limit = cfg.relation === 'one-to-one' ? 1 : (cfg.limit ?? 100);
+      const { results } = await db
+        .prepare(`SELECT * FROM ${quote(joinModel)} WHERE ${quote(cfg.on.to)} = ? LIMIT ?`)
+        .bind(toSqlValue(fromVal), limit)
+        .all<Record<string, unknown>>();
+      joined[joinModel] = cfg.relation === 'one-to-one' ? (results[0] ?? null) : results;
+    }
+    out.push(joined);
+  }
+  return out;
+}
+
+export function d1AuthAdapter(db: D1Like): DBAdapterInstance {
+  return createAdapterFactory({
+    config: {
+      adapterId: 'd1',
+      adapterName: 'D1 SQLite Adapter',
+      usePlural: false,
+      supportsNumericIds: false,
+      supportsJSON: false,
+      supportsDates: false,
+      supportsBooleans: false,
+      supportsArrays: false,
+    },
+    adapter: () => ({
+      async create<T extends Record<string, unknown>>({ model, data }: { model: string; data: T }): Promise<T> {
+        const clean = sanitizeRow(model, data);
+        const keys = Object.keys(clean);
+        const cols = keys.map(quote).join(', ');
+        const placeholders = keys.map(() => '?').join(', ');
+        const values = keys.map((k) => toSqlValue(clean[k]));
+        const row = await db
+          .prepare(`INSERT INTO ${quote(model)} (${cols}) VALUES (${placeholders}) RETURNING *`)
+          .bind(...values)
+          .first<T>();
+        if (!row) throw new Error(`Failed to insert into ${model}`);
+        return row;
+      },
+
+      async findOne<T>({ model, where, select, join }: {
+        model: string;
+        where: CleanedWhere[];
+        select?: string[];
+        join?: JoinConfig;
+      }): Promise<T | null> {
+        const { sql, params } = buildWhere(where);
+        const cols = buildSelect(select, join);
+        const row = await db
+          .prepare(`SELECT ${cols} FROM ${quote(model)}${sql} LIMIT 1`)
+          .bind(...params)
+          .first<Record<string, unknown>>();
+        if (!row) return null;
+        const [withJoins] = await attachJoins(db, [row], join);
+        return withJoins as T;
+      },
+
+      async findMany<T>({ model, where, limit, select, sortBy, offset, join }: {
+        model: string;
+        where?: CleanedWhere[];
+        limit: number;
+        select?: string[];
+        sortBy?: { field: string; direction: 'asc' | 'desc' };
+        offset?: number;
+        join?: JoinConfig;
+      }): Promise<T[]> {
+        const { sql, params } = buildWhere(where);
+        const cols = buildSelect(select, join);
+        const order = sortBy ? ` ORDER BY ${quote(sortBy.field)} ${sortBy.direction === 'desc' ? 'DESC' : 'ASC'}` : '';
+        const limitSql = ` LIMIT ?`;
+        params.push(limit);
+        const offsetSql = offset !== undefined ? ' OFFSET ?' : '';
+        if (offset !== undefined) params.push(offset);
+        const { results } = await db
+          .prepare(`SELECT ${cols} FROM ${quote(model)}${sql}${order}${limitSql}${offsetSql}`)
+          .bind(...params)
+          .all<Record<string, unknown>>();
+        const withJoins = await attachJoins(db, results, join);
+        return withJoins as T[];
+      },
+
+      async count({ model, where }: { model: string; where?: CleanedWhere[] }): Promise<number> {
+        const { sql, params } = buildWhere(where);
+        const row = await db
+          .prepare(`SELECT COUNT(*) AS n FROM ${quote(model)}${sql}`)
+          .bind(...params)
+          .first<{ n: number }>();
+        return Number(row?.n ?? 0);
+      },
+
+      async update<T>({ model, where, update: patch }: {
+        model: string;
+        where: CleanedWhere[];
+        update: T;
+      }): Promise<T | null> {
+        if (where.length === 0) return null;
+        const clean = sanitizeRow(model, patch as Record<string, unknown>);
+        const keys = Object.keys(clean);
+        const { sql, params } = buildWhere(where);
+        if (keys.length === 0) {
+          return db.prepare(`SELECT * FROM ${quote(model)}${sql} LIMIT 1`).bind(...params).first<T>();
+        }
+        const setSql = keys.map((k) => `${quote(k)} = ?`).join(', ');
+        const setValues = keys.map((k) => toSqlValue(clean[k]));
+        const table = quote(model);
+        return db
+          .prepare(`UPDATE ${table} SET ${setSql} WHERE rowid = (SELECT rowid FROM ${table}${sql} LIMIT 1) RETURNING *`)
+          .bind(...setValues, ...params)
+          .first<T>();
+      },
+
+      async updateMany({ model, where, update: patch }: {
+        model: string;
+        where: CleanedWhere[];
+        update: Record<string, unknown>;
+      }): Promise<number> {
+        const clean = sanitizeRow(model, patch);
+        const keys = Object.keys(clean);
+        if (keys.length === 0) return 0;
+        const setSql = keys.map((k) => `${quote(k)} = ?`).join(', ');
+        const setValues = keys.map((k) => toSqlValue(clean[k]));
+        const { sql, params } = buildWhere(where);
+        const res = await db
+          .prepare(`UPDATE ${quote(model)} SET ${setSql}${sql}`)
+          .bind(...setValues, ...params)
+          .run();
+        return res.meta.changes;
+      },
+
+      async delete({ model, where }: { model: string; where: CleanedWhere[] }): Promise<void> {
+        if (where.length === 0) return;
+        const { sql, params } = buildWhere(where);
+        const table = quote(model);
+        await db
+          .prepare(`DELETE FROM ${table} WHERE rowid = (SELECT rowid FROM ${table}${sql} LIMIT 1)`)
+          .bind(...params)
+          .run();
+      },
+
+      async deleteMany({ model, where }: { model: string; where: CleanedWhere[] }): Promise<number> {
+        const { sql, params } = buildWhere(where);
+        const res = await db
+          .prepare(`DELETE FROM ${quote(model)}${sql}`)
+          .bind(...params)
+          .run();
+        return res.meta.changes;
+      },
+
+      async consumeOne<T>({ model, where }: { model: string; where: CleanedWhere[] }): Promise<T | null> {
+        if (where.length === 0) return null;
+        const { sql, params } = buildWhere(where);
+        const table = quote(model);
+        return db
+          .prepare(`DELETE FROM ${table} WHERE rowid = (SELECT rowid FROM ${table}${sql} LIMIT 1) RETURNING *`)
+          .bind(...params)
+          .first<T>();
+      },
+    }),
+  });
+}
+
+export const d1AuthStore = (db: D1Like): AuthStore => ({ adapter: d1AuthAdapter(db) });

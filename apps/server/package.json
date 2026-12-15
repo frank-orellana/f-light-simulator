@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@f-light/core": "workspace:*",
+    "better-auth": "^1.7.30",
     "hono": "^4.13.23"
   },
   "devDependencies": {
