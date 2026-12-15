@@ -1196,7 +1196,19 @@
    "label": "MENU",
    "kind": "button",
    "order": 16,
-   "actions": [],
+   "actions": [
+    {
+     "name": "menu",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/TODO.md, Functions for HOTAS and flight stick buttons: MENU as a gamepad's Start"
+      }
+     ]
+    }
+   ],
    "status": "looked_up",
    "sources": [
     {

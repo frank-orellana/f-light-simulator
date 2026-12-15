@@ -943,8 +943,20 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797299422904,
-   "actions": []
+   "updatedAt": 1797299717705,
+   "actions": [
+    {
+     "name": "menu",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "MENU opens the game menu, as a gamepad Start"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "t-flight-hotas-one-g0gux2/rocker",
