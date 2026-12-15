@@ -1,7 +1,7 @@
 // GET and PUT /v1/profile: signed-in player profile sync with version and updatedAt.
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import { migrateProfile } from '@f-light/core/profile';
+import { cloudProfile, migrateProfile } from '@f-light/core/profile';
 import type { AppDeps } from '../app.ts';
 import type { AuthInstance } from '../auth.ts';
 import { apiError, rateLimit, readJson } from '../http.ts';
@@ -21,6 +21,7 @@ export function profileRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
     .get('/', async (c) => {
       const check = await requireSession(auth, c);
       if (!check.ok) return check.response;
+      if (c.req.query('owner') && c.req.query('owner') !== check.session.user.id) return apiError(c, 403, 'account_changed');
       const record = await deps.stores.profiles.get(check.session.user.id);
       if (!record) return c.json({ profile: null });
       return c.json(record);
@@ -33,6 +34,7 @@ export function profileRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
         const check = await requireSession(auth, c);
         if (!check.ok) return check.response;
 
+        if (c.req.query('owner') && c.req.query('owner') !== check.session.user.id) return apiError(c, 403, 'account_changed');
         const body = await readJson(c);
         if (body === undefined) return apiError(c, 400, 'bad_json');
         if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -50,7 +52,7 @@ export function profileRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
           return apiError(c, 400, 'invalid_expected_updated_at');
         }
 
-        const normalized = migrateProfile(raw.profile);
+        const normalized = cloudProfile(migrateProfile(raw.profile));
         // Ensure updatedAt advances monotonically so optimistic concurrency detects changes.
         const now = deps.now();
         const prevExpected = raw.expectedUpdatedAt;

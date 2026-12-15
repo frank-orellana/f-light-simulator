@@ -54,6 +54,10 @@ for (const [name, make] of storeCases) {
 
     const { cookie, userId } = await signUp(app);
 
+    for (const method of ['GET', 'PUT']) {
+      const stale = await app.request(BASE_URL + '/v1/profile?owner=other', { method, headers: { cookie } });
+      assert.equal(stale.status, 403);
+    }
     // No profile yet
     const emptyRes = await app.request(`${BASE_URL}/v1/profile`, { headers: { cookie } });
     assert.equal(emptyRes.status, 200);
@@ -84,6 +88,7 @@ for (const [name, make] of storeCases) {
     assert.equal(saved1.updatedAt, clock);
     assert.equal(saved1.profile.language, 'es');
     assert.equal(saved1.profile.soundVolume, 0.4);
+    assert.ok(!('graphics' in saved1.profile) && !('flight' in saved1.profile));
 
     // GET returns the saved profile
     const fetched = await (await app.request(`${BASE_URL}/v1/profile`, { headers: { cookie } })).json() as typeof saved1;

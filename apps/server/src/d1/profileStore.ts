@@ -1,4 +1,4 @@
-import { migrateProfile, type Profile } from '@f-light/core/profile';
+import { cloudProfile, migrateProfile, type CloudProfile } from '@f-light/core/profile';
 import type { LinkedInstall, ProfileRecord, ProfileStore } from '../stores/profiles.ts';
 import type { D1Like } from './types.ts';
 
@@ -11,7 +11,7 @@ interface ProfileRow {
 const toRecord = (row: ProfileRow): ProfileRecord => ({
   version: row.version,
   updatedAt: row.updated_at,
-  profile: migrateProfile(JSON.parse(row.body)),
+  profile: cloudProfile(migrateProfile(JSON.parse(row.body))),
 });
 
 export function d1ProfileStore(db: D1Like): ProfileStore {
@@ -25,7 +25,7 @@ export function d1ProfileStore(db: D1Like): ProfileStore {
 
   return {
     get,
-    async save(userId: string, profile: Profile, expectedUpdatedAt?: number) {
+    async save(userId: string, profile: CloudProfile, expectedUpdatedAt?: number) {
       const body = JSON.stringify(profile);
       const record: ProfileRecord = { version: profile.version, updatedAt: profile.updatedAt, profile };
 

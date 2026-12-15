@@ -1,9 +1,9 @@
-import type { Profile } from '@f-light/core/profile';
+import type { CloudProfile } from '@f-light/core/profile';
 
 export interface ProfileRecord {
   version: number;
   updatedAt: number;
-  profile: Profile;
+  profile: CloudProfile;
 }
 
 export type SaveProfileResult =
@@ -22,7 +22,7 @@ export interface ProfileStore {
    * the stored updatedAt matches (0 means no profile exists yet); otherwise returns
    * `{ saved: false, current }` so the client can merge/resolve conflicts.
    */
-  save(userId: string, profile: Profile, expectedUpdatedAt?: number): Promise<SaveProfileResult>;
+  save(userId: string, profile: CloudProfile, expectedUpdatedAt?: number): Promise<SaveProfileResult>;
   linkInstall(userId: string, installId: string, linkedAt: number): Promise<void>;
   listInstalls(userId: string): Promise<LinkedInstall[]>;
   deleteForUser(userId: string): Promise<void>;
