@@ -7,7 +7,7 @@ import { controls, status } from '../live';
  * An airplane's controls as the pilot moves them: the throttle lever, the rudder pedals, and
  * the yoke (aircraft flown from a cabin) or the stick. Roll right, nose up (pulled) and yaw
  * right are positive (input.ts). The elevator trim, if moved, as a mark beside the stick: down
- * for nose up, as the stick is pulled.
+ * for nose up, as the stick is pulled. The parking brake, when set, as a line under them.
  */
 const props = defineProps<{ yoke: boolean }>();
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));
@@ -26,6 +26,7 @@ const trim = computed(() => clamp(status.trim));
 const trimmed = computed(() => Math.abs(trim.value) >= 0.005);
 const label = computed(() => `${t.osd.fields.throttle} ${(throttle.value * 100).toFixed(0)}%`);
 const trimLabel = computed(() => t.osd.trim(Math.round(trim.value * 100)));
+const parked = computed(() => controls.aux?.parkingBrake === 1);
 </script>
 
 <template>
@@ -54,6 +55,7 @@ const trimLabel = computed(() => t.osd.trim(Math.round(trim.value * 100)));
     </svg>
     <div class="label">{{ label }}</div>
     <div v-if="trimmed" class="label trim">{{ trimLabel }}</div>
+    <div v-if="parked" class="label parked">{{ t.osd.parkingBrake }}</div>
   </div>
 </template>
 
@@ -62,4 +64,5 @@ const trimLabel = computed(() => t.osd.trim(Math.round(trim.value * 100)));
 svg { display: block; }
 .label { font-variant-numeric: tabular-nums; font-weight: 600; }
 .label.trim { color: #7fe0ff; font-size: 0.9em; }
+.label.parked { color: #ff6b5e; font-size: 0.9em; }
 </style>

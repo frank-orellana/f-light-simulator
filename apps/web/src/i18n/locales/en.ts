@@ -35,6 +35,7 @@ export const en = {
   osd: {
     elements: 'Elements',
     trim: (percent: number) => `Trim ${percent > 0 ? '+' : ''}${percent}%`,
+    parkingBrake: 'Parking brake',
     items: {
       flightData: 'Flight data', attitude: 'Attitude and heading', performance: 'Frame rate',
       radioScreen: 'Radio screen', race: 'Race info', homeArrow: 'Arrow to the start',
