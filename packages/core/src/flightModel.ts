@@ -21,6 +21,8 @@ export interface AircraftState {
   stall?: number;
   /** A quad's flight controller is flipping it back over on its own (turtle mode). */
   turtle?: boolean;
+  /** An airplane's elevator trim, -1..1 of its travel (nose up positive), for the OSD. */
+  trim?: number;
   /** Moving parts, for drawing them. For models that have them. */
   parts?: MovingParts;
   /** A helicopter's rotor, engine and warnings. */

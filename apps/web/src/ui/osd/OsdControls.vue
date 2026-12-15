@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { t } from '../../i18n';
-import { controls } from '../live';
+import { controls, status } from '../live';
 
 /**
  * An airplane's controls as the pilot moves them: the throttle lever, the rudder pedals, and
  * the yoke (aircraft flown from a cabin) or the stick. Roll right, nose up (pulled) and yaw
- * right are positive (input.ts).
+ * right are positive (input.ts). The elevator trim, if moved, as a mark beside the stick: down
+ * for nose up, as the stick is pulled.
  */
 const props = defineProps<{ yoke: boolean }>();
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));
@@ -21,7 +22,10 @@ const leverY = computed(() => LEVER_BOTTOM - throttle.value * (LEVER_BOTTOM - LE
 const yokeTransform = computed(() => `translate(90 ${38 + pitch.value * 12}) rotate(${roll.value * 90})`);
 // A pushed pedal goes forward (up); the other comes back.
 const PEDAL_TRAVEL = 6;
+const trim = computed(() => clamp(status.trim));
+const trimmed = computed(() => Math.abs(trim.value) >= 0.005);
 const label = computed(() => `${t.osd.fields.throttle} ${(throttle.value * 100).toFixed(0)}%`);
+const trimLabel = computed(() => t.osd.trim(Math.round(trim.value * 100)));
 </script>
 
 <template>
@@ -40,11 +44,16 @@ const label = computed(() => `${t.osd.fields.throttle} ${(throttle.value * 100).
         <path d="M90 14V62M66 38H114" stroke="#fff3" stroke-width="1" />
         <circle :cx="90 + roll * 24" :cy="38 + pitch * 24" r="6" fill="#ffd23f" />
       </g>
+      <!-- Elevator trim: a scale beside the stick, its centre marked -->
+      <rect x="126" y="10" width="4" height="56" rx="2" fill="#fff4" />
+      <path d="M123 38H133" stroke="#fff6" stroke-width="1" />
+      <path :d="`M121 ${38 + trim * 26}l6 -4v8z`" :fill="trimmed ? '#7fe0ff' : '#fff6'" />
       <!-- Rudder pedals -->
       <rect x="66" :y="84 + yaw * PEDAL_TRAVEL" width="16" height="12" rx="2" fill="#fff" />
       <rect x="98" :y="84 - yaw * PEDAL_TRAVEL" width="16" height="12" rx="2" fill="#fff" />
     </svg>
     <div class="label">{{ label }}</div>
+    <div v-if="trimmed" class="label trim">{{ trimLabel }}</div>
   </div>
 </template>
 
@@ -52,4 +61,5 @@ const label = computed(() => `${t.osd.fields.throttle} ${(throttle.value * 100).
 .controls { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 svg { display: block; }
 .label { font-variant-numeric: tabular-nums; font-weight: 600; }
+.label.trim { color: #7fe0ff; font-size: 0.9em; }
 </style>

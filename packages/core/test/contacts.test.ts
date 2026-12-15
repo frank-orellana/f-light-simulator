@@ -188,6 +188,7 @@ test('spoilers up: the airplane sinks and slows; trim moves while held and stays
   assert.ok(energy(spoiled) < energy(clean) - 5, `more drag: ${energy(spoiled)} vs ${energy(clean)}`);
   const m = flying({ aux: { trim: 1 } }, 1);
   assert.ok(Math.abs(m.trim - 0.25) < 0.01, `a second of trim up: ${m.trim}`);
+  assert.equal(m.state.trim, m.trim, 'shown in the state, for the OSD');
   run(m, { aux: { trim: 0 } }, 1);
   assert.ok(Math.abs(m.trim - 0.25) < 0.01, 'centred, it stays');
   run(m, { aux: { trim: 0.05 } }, 1);

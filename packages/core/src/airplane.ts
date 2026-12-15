@@ -295,6 +295,7 @@ export class ComponentAirplane implements FlightModel {
     // Trim: held off centre, the trim control moves it at TRIM_RATE; it adds to the stick.
     const trimRate = sticks.aux?.trim ?? 0;
     if (Math.abs(trimRate) > TRIM_DEAD) this.trim = Math.max(-1, Math.min(1, this.trim + trimRate * TRIM_RATE * dt));
+    s.trim = this.trim;
     shaped.pitch = Math.max(-1, Math.min(1, shapeStick(sticks.pitch, r.pitch) + this.trim * TRIM_MAX));
     shaped.yaw = shapeStick(sticks.yaw, r.yaw);
     shaped.throttle = sticks.throttle;

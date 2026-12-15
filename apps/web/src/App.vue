@@ -1126,6 +1126,7 @@ function frame(elapsed: number) {
   status.speed = Math.hypot(...s.velocity);
   status.crashed = s.crashed;
   status.turtle = !!s.turtle;
+  status.trim = s.trim ?? 0;
   status.stall = stallWarning(s, status.stall);
   // The fly timer: sim seconds with the throttle up; a clock that went back is a new flight.
   const simTime = session.sim.time;

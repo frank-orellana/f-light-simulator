@@ -37,6 +37,7 @@ export const es: Messages = {
   stickModeShort: (mode: number) => `Modo ${mode}`,
   osd: {
     elements: 'Elementos',
+    trim: (percent: number) => `Compensador ${percent > 0 ? '+' : ''}${percent}%`,
     items: {
       flightData: 'Datos de vuelo', attitude: 'Actitud y rumbo', performance: 'Fotogramas por segundo',
       radioScreen: 'Pantalla de la radio', race: 'Datos de la carrera', homeArrow: 'Flecha hacia el inicio',
