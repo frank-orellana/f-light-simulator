@@ -598,8 +598,8 @@ never store IP addresses. The game stays playable without an account.
         downloading `f-light-account.json`).
       - [ ] A "sign in to keep your progress on all devices" note on the welcome screen and
         after a first result worth keeping (never a wall before playing).
-- [P] Enforce explicit linking across providers. Test matching-email rejection, signed-in
-      linking, preserved identity and last-method protection. Localize the collision message.
+- [P] Finish P1 verification. Test Google cancellation, session expiry and account switching,
+      progress preservation and the localized collision flow in a browser. Verify email-only access after unlinking.
 - [ ] Implement name suggestions, optional persona import and consistent cross-platform labels.
 - [ ] Enforce moderation on the server. Test look-alikes and concurrent claims. Store rename
       times and old-handle holds atomically and test both 30-day boundaries.

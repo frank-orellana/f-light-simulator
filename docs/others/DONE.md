@@ -431,3 +431,8 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] Account policy decisions (2026-12-15). Agreed on explicit linking, canonical names,
       moderation and rename rules, profile scope, sign-out, platform sign-in and guest access.
       [TODO](../TODO.md#accounts-and-online) tracks implementation, mail setup and launch review.
+- [x] P1 linking (2026-12-15). Disabled implicit Google linking and added English and Spanish
+      collision guidance in Settings. Tested verified-email rejection, explicit linking,
+      returning sign-in and preserved identity with a simulated Google provider.
+- [x] P1 unlinking (2026-12-15). Send the internal account ID. Tested Steam account switching
+      during linking, successful unlink and refusal to remove the last method against SQLite.

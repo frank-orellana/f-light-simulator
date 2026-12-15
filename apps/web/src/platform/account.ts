@@ -184,10 +184,10 @@ export async function listLinkedAccounts(): Promise<LinkedAccount[]> {
   return res.ok && Array.isArray(res.data) ? res.data : [];
 }
 
-export async function unlinkProvider(providerId: string, accountId?: string): Promise<ApiResult<void>> {
+export async function unlinkProvider(accountId: string): Promise<ApiResult<void>> {
   const res = await apiFetch('/v1/auth/unlink-account', {
     method: 'POST',
-    body: JSON.stringify(accountId ? { providerId, accountId } : { providerId }),
+    body: JSON.stringify({ accountId }),
   });
   return res.ok ? { ok: true, data: undefined } : res;
 }

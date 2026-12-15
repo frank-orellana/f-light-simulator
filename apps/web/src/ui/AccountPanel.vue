@@ -211,7 +211,7 @@ async function onSavePassword() {
 async function onUnlink(a: LinkedAccount) {
   clearNotice();
   busy.value = true;
-  const res = await unlinkProvider(a.providerId, a.accountId);
+  const res = await unlinkProvider(a.id);
   busy.value = false;
   if (!res.ok) { error.value = formatError(res.code); return; }
   linked.value = await listLinkedAccounts();

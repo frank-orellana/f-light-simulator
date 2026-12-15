@@ -194,7 +194,7 @@ test('Steam OpenID explicit linking attaches Steam to a signed-in account and pr
   const accountsRes = await app.request(`${BASE_URL}/v1/auth/list-accounts`, {
     headers: { cookie: user1Cookie },
   });
-  const accounts = await accountsRes.json() as Array<{ providerId: string; accountId: string }>;
+  const accounts = await accountsRes.json() as Array<{ id: string; providerId: string; accountId: string }>;
   assert.ok(accounts.some((a) => a.providerId === 'steam' && a.accountId === STEAM_ID));
 
   // User 2 cannot link the same SteamID
@@ -210,6 +210,27 @@ test('Steam OpenID explicit linking attaches Steam to a signed-in account and pr
     headers: { cookie: `${user2Cookie}; ${cookieHeader(stealStart)}` },
   });
   assert.equal(stealCb.status, 409);
+
+  // An account switch between the redirect and callback invalidates the link request.
+  const switched = await app.request(BASE_URL + '/v1/auth/steam/start?link=1', {
+    headers: { cookie: user2Cookie },
+  });
+  const returnTo = new URL(switched.headers.get('location')!).searchParams.get('openid.return_to')!;
+  const result = await app.request(openIdCallbackUrl(returnTo), {
+    headers: { cookie: user1Cookie + '; ' + cookieHeader(switched) },
+  });
+  assert.equal(result.status, 401);
+
+  // Better Auth expects the internal row ID, not the external SteamID.
+  const unlink = (accountId: string) => app.request(BASE_URL + '/v1/auth/unlink-account', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: ORIGIN, cookie: user1Cookie },
+    body: JSON.stringify({ accountId }),
+  });
+  assert.equal((await unlink(accounts.find(a => a.providerId === 'steam')!.id)).status, 200);
+  const last = await unlink(accounts.find(a => a.providerId === 'credential')!.id);
+  assert.equal(last.status, 400);
+  assert.equal((await last.json() as { code: string }).code, 'FAILED_TO_UNLINK_LAST_ACCOUNT');
 });
 
 test('Steamworks desktop ticket signs in, sets session cookie, and rejects invalid/banned tickets', async () => {
