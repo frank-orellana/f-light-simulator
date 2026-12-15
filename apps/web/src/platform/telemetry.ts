@@ -119,7 +119,7 @@ export function track(event: NewEvent) {
 export function browserSummary() {
   const ua = navigator.userAgent;
   const browsers: [RegExp, string][] = [
-    [/Edg\/(\d+)/, 'Edge'], [/OPR\/(\d+)/, 'Opera'], [/(?:Firefox|FxiOS)\/(\d+)/, 'Firefox'],
+    [/Edg(?:A|iOS)?\/(\d+)/, 'Edge'], [/OPR\/(\d+)/, 'Opera'], [/(?:Firefox|FxiOS)\/(\d+)/, 'Firefox'],
     [/(?:Chrome|CriOS)\/(\d+)/, 'Chrome'], [/Version\/(\d+)/, 'Safari'], // checked last: Chrome and Firefox are matched first
   ];
   const NAMES: Record<string, string> = {
