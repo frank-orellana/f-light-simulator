@@ -157,7 +157,7 @@ Known issues, to deal with later:
         two buttons flaps in the seed once the owner says which.
       - [x] Look around with the hat (`lookSide`, `lookUp`, core `look.ts`): held, the view turns
         and stays turned; in the chase view the camera goes round and over the aircraft; the
-        ground view still follows the aircraft. Next: keys to look around, and MSFS-style
+        ground view still follows the aircraft. Keys Z/X and U/J. Next: MSFS-style
         quick views (snap left, right, back, back to centre when let go) as an option.
       - [x] Recentre the view (`resetView`, key C; MSFS: Reset Cockpit View); changing view and
         resetting recentre too. Next: in WebXR, recentre the headset.

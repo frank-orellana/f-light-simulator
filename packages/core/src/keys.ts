@@ -9,6 +9,7 @@ export const KEY_ACTIONS = [
   'noseDown', 'noseUp', 'rollLeft', 'rollRight',
   'flapsDown', 'flapsUp', 'reset', 'view', 'fastForward', 'flightMode', 'brake',
   'arm', 'turtle', 'gear', 'throttleHold', 'parkingBrake', 'spoilers', 'trimNoseDown', 'trimNoseUp', 'resetView',
+  'lookLeft', 'lookRight', 'lookUp', 'lookDown',
 ] as const;
 export type KeyAction = typeof KEY_ACTIONS[number];
 /** An empty string: no key (a saved key already had the default of an action added later). */
@@ -32,7 +33,7 @@ export const KEY_GROUPS = {
   drones: ['arm', 'turtle'],
   airplanes: ['flapsDown', 'flapsUp', 'gear', 'brake', 'parkingBrake', 'spoilers', 'trimNoseDown', 'trimNoseUp'],
   helicopter: ['throttleHold'],
-  simulator: ['reset', 'view', 'fastForward', 'resetView'],
+  simulator: ['reset', 'view', 'fastForward', 'resetView', 'lookLeft', 'lookRight', 'lookUp', 'lookDown'],
 } as const satisfies Record<'sticks' | AuxGroup, readonly KeyAction[]>;
 export type KeyGroup = keyof typeof KEY_GROUPS;
 export const KEY_GROUP_NAMES = Object.keys(KEY_GROUPS) as KeyGroup[];
@@ -41,7 +42,8 @@ export const KEY_GROUP_NAMES = Object.keys(KEY_GROUPS) as KeyGroup[];
  * Arrows = elevator and aileron, W/S = throttle, A/D = rudder (Mode 2 sides), F/G = flaps,
  * T = fast forward (time), M = next flight mode (assist level), B = wheel brakes (held),
  * E = arm the motors, Q = turtle mode, L = landing gear, H = throttle hold, P = parking brake,
- * O = spoilers, I/K = elevator trim nose down/up (held), C = reset view (centre).
+ * O = spoilers, I/K = elevator trim nose down/up (held), C = reset view (centre), Z/X = look
+ * left/right and U/J = look up/down (held).
  */
 export const defaultKeys = (): KeyBindings => ({
   throttleUp: 'KeyW', throttleDown: 'KeyS', yawLeft: 'KeyA', yawRight: 'KeyD',
@@ -49,6 +51,7 @@ export const defaultKeys = (): KeyBindings => ({
   flapsDown: 'KeyF', flapsUp: 'KeyG', reset: 'KeyR', view: 'KeyV', fastForward: 'KeyT',
   flightMode: 'KeyM', brake: 'KeyB', arm: 'KeyE', turtle: 'KeyQ', gear: 'KeyL', throttleHold: 'KeyH',
   parkingBrake: 'KeyP', spoilers: 'KeyO', trimNoseDown: 'KeyI', trimNoseUp: 'KeyK', resetView: 'KeyC',
+  lookLeft: 'KeyZ', lookRight: 'KeyX', lookUp: 'KeyU', lookDown: 'KeyJ',
 });
 
 /**

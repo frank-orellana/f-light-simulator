@@ -127,6 +127,7 @@ export const es: Messages = {
     throttleHold: 'Corte de motor (activar y desactivar)',
     parkingBrake: 'Freno de estacionamiento (activar y desactivar)', spoilers: 'Spoilers (subir y bajar)',
     trimNoseDown: 'Compensar morro abajo (mantener)', trimNoseUp: 'Compensar morro arriba (mantener)', resetView: 'Restablecer vista',
+    lookLeft: 'Mirar a la izquierda (mantener)', lookRight: 'Mirar a la derecha (mantener)', lookUp: 'Mirar arriba (mantener)', lookDown: 'Mirar abajo (mantener)',
   },
   keySticks: 'Palancas',
   noKey: 'Ninguna',

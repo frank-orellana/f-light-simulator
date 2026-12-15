@@ -125,6 +125,7 @@ export const en = {
     throttleHold: 'Throttle hold (on and off)',
     parkingBrake: 'Parking brake (on and off)', spoilers: 'Spoilers (up and down)',
     trimNoseDown: 'Trim nose down (hold)', trimNoseUp: 'Trim nose up (hold)', resetView: 'Reset view',
+    lookLeft: 'Look left (hold)', lookRight: 'Look right (hold)', lookUp: 'Look up (hold)', lookDown: 'Look down (hold)',
   },
   keySticks: 'Sticks',
   noKey: 'None',

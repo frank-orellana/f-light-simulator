@@ -42,6 +42,10 @@ export function createKeyboard(bindings: () => KeyBindings, rates: () => KeyRate
     if (keys.has(k.brake)) out.brake = 1;
     const trim = axis(k.trimNoseUp, k.trimNoseDown); // held: the trim moves that way
     if (trim) out.trim = trim;
+    // Held: the view turns that way (core look.ts).
+    const side = axis(k.lookRight, k.lookLeft), up = axis(k.lookUp, k.lookDown);
+    if (side) out.lookSide = side;
+    if (up) out.lookUp = up;
     return Object.keys(out).length ? { aux: out } : {};
   }
 
