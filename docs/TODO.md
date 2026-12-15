@@ -140,8 +140,8 @@ Known issues, to deal with later:
       - [x] Look around with the hat (`lookSide`, `lookUp`, core `look.ts`): held, the view turns,
         and 3 s after it is let go it glides back to the front; in the chase view
         the camera goes round and over the aircraft; the ground view still follows the aircraft. Keys Z/X and U/J. Next: MSFS-style
-        quick views (snap left, right, back, back to centre when let go) and a view that stays
-        turned, as options.
+        quick views (snap left, right, back, back to centre when let go) as an option; a view
+        that stays turned is one (Settings > General, Flying).
       - [x] Recentre the view (`resetView`, key C; MSFS: Reset Cockpit View); changing view and
         resetting recentre too. Next: in WebXR, recentre the headset.
       - [x] Parking brake toggle, separate from the held wheel brake (MSFS: button A). Key P.

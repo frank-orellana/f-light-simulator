@@ -69,11 +69,11 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       coarse browser and OS ("Edge 143 Windows") and the controller as the browser reported it
       (id, mapping, axis and button counts), and exports carry it. The browser does not say USB
       or Bluetooth, but what it reports differs between them (CONTROLLERS.md, Gaps 8).
-- [x] Frame rate shown (2026-12-15): averages the frame times, not each frame's rate, so uneven
-      frames no longer read high (`App.vue`).
 - [x] Flaps for touch players (2026-12-15): Flaps up and Flaps down buttons between the on-screen
       sticks for airplanes with flaps, a notch per press as the keys (`input/touch.ts`).
 - [x] Parking brake in the airplane controls OSD (2026-12-15), as a red line while it is set.
+- [x] A view that stays turned (2026-12-15): Settings > General, Flying, "Looking around: the view
+      stays turned" (profile `lookStays`, off by default); off, it glides back as before.
 
 ## Trees and vegetation
 - [x] Tree draw-call readout: `?debug=1` shows draw calls, instances and triangles per pass
