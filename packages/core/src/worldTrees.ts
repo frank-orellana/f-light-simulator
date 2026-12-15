@@ -120,3 +120,82 @@ export function worldTreeTilesAround(
   }
   return out;
 }
+
+/**
+ * What keeps trees out, in a tile's vector-tile units (0..extent, x east, y south, as MVT
+ * geometry is): building footprints (each a feature's rings, holes included) and roads (a
+ * line and its half width, in the same units).
+ */
+export interface TreeClearings {
+  extent: number;
+  buildings: readonly (readonly (readonly [number, number])[])[][];
+  roads: readonly { line: readonly (readonly [number, number])[]; half: number }[];
+}
+
+/**
+ * The trees that stand clear of the buildings and roads: land cover is 10 m pixels, so it can
+ * put a tree on a house or in a street. Even-odd over a building's rings, so a courtyard keeps
+ * its trees.
+ */
+export function treesClearOf(trees: readonly WorldTree[], c: TreeClearings): WorldTree[] {
+  const blocked = treeBlocker(c);
+  return trees.filter((tree) => !blocked(tree.u * c.extent, (1 - tree.v) * c.extent));
+}
+
+/** Whether a point, in the tile's vector-tile units, is on one of the buildings or roads. */
+export function treeBlocker(c: TreeClearings): (x: number, y: number) => boolean {
+  const CELLS = 32, size = c.extent / CELLS;
+  const cellOf = (v: number) => Math.max(0, Math.min(CELLS - 1, Math.floor(v / size)));
+  const grid = new Map<number, number[]>();
+  const shapes: { building?: readonly (readonly (readonly [number, number])[])[]; road?: (typeof c.roads)[number] }[] = [];
+  const put = (index: number, x0: number, y0: number, x1: number, y1: number) => {
+    for (let j = cellOf(y0); j <= cellOf(y1); j++) {
+      for (let i = cellOf(x0); i <= cellOf(x1); i++) {
+        const k = j * CELLS + i;
+        const list = grid.get(k);
+        if (list) list.push(index); else grid.set(k, [index]);
+      }
+    }
+  };
+  const bounds = (points: readonly (readonly [number, number])[], pad: number) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of points) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    return [x0 - pad, y0 - pad, x1 + pad, y1 + pad] as const;
+  };
+  for (const building of c.buildings) {
+    if (!building.length) continue;
+    shapes.push({ building });
+    put(shapes.length - 1, ...bounds(building.flat(), 0));
+  }
+  for (const road of c.roads) {
+    if (road.line.length < 2) continue;
+    shapes.push({ road });
+    put(shapes.length - 1, ...bounds(road.line, road.half));
+  }
+  const inside = (rings: readonly (readonly (readonly [number, number])[])[], x: number, y: number) => {
+    let odd = false;
+    for (const ring of rings) {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i], [xj, yj] = ring[j];
+        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) odd = !odd;
+      }
+    }
+    return odd;
+  };
+  const near = (line: readonly (readonly [number, number])[], half: number, x: number, y: number) => {
+    for (let i = 1; i < line.length; i++) {
+      const [ax, ay] = line[i - 1], [bx, by] = line[i];
+      const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+      const t = len2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2)) : 0;
+      if (Math.hypot(x - ax - t * dx, y - ay - t * dy) <= half) return true;
+    }
+    return false;
+  };
+  return (x, y) => {
+    for (const index of grid.get(cellOf(y) * CELLS + cellOf(x)) ?? []) {
+      const s = shapes[index];
+      if (s.building ? inside(s.building, x, y) : near(s.road!.line, s.road!.half, x, y)) return true;
+    }
+    return false;
+  };
+}

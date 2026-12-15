@@ -4,6 +4,9 @@
 // Land-cover rasters are fetched once per z13 super-tile (~3.6 km square, 400 x 400 px ≈ 9 m/px)
 // into data/cache/build/landcover/world/<sourceId>/13/<x>_<y>.tif so nearby airports share both
 // the raw land-cover cache and the baked z14 tree tiles.
+//
+// Trees that would stand on a building or in a road (OpenStreetMap through OpenFreeMap, the
+// cached z14 vector tiles) are left out: treeClearings.ts.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
@@ -14,6 +17,7 @@ import {
   type GeoPoint, type TileKey, type WorldTree,
 } from './simCore.ts';
 import { cached } from './tiles.ts';
+import { clearTileTrees } from './treeClearings.ts';
 
 /** Default tree spacing on world tiles, m (sparser than close-in 9 m POI forests). */
 const DEFAULT_SPACING_M = 16;
@@ -125,14 +129,14 @@ export async function bakeSingleEsaTreeTile(
   const { south, west, north, east } = tileBounds(tile);
   await sampler.preloadBBox(south, west, north, east);
   const [widthM, heightM] = tileSizeMeters(tile);
-  const trees = generateTileTrees(
+  const trees = await clearTileTrees(tile, generateTileTrees(
     tile,
     widthM,
     heightM,
     (lat, lon) => sampler.sample(lat, lon),
     { id: 'world-esa-worldcover', kind: 'esa-worldcover', forest },
     spacing,
-  );
+  ));
   return encodeWorldTrees(trees);
 }
 
@@ -183,7 +187,7 @@ export async function bakeWorldTrees(
     for (const tile of pending) {
       done++;
       const rect = tileRect(origin, tile);
-      const trees = generateTileTrees(tile, rect.x1 - rect.x0, rect.z1 - rect.z0, sampleAt, source, spacing);
+      const trees = await clearTileTrees(tile, generateTileTrees(tile, rect.x1 - rect.x0, rect.z1 - rect.z0, sampleAt, source, spacing));
       const data = encodeWorldTrees(trees);
       const file = join(outDir, `${tileName(tile)}.bin`);
       mkdirSync(dirname(file), { recursive: true });
@@ -210,7 +214,7 @@ export async function bakeWorldTrees(
       for (const tile of children) {
         done++;
         const rect = tileRect(origin, tile);
-        const trees = sampleAt ? generateTileTrees(tile, rect.x1 - rect.x0, rect.z1 - rect.z0, sampleAt, source, spacing) : [];
+        const trees = sampleAt ? await clearTileTrees(tile, generateTileTrees(tile, rect.x1 - rect.x0, rect.z1 - rect.z0, sampleAt, source, spacing)) : [];
         const data = encodeWorldTrees(trees);
         const file = join(outDir, `${tileName(tile)}.bin`);
         mkdirSync(dirname(file), { recursive: true });

@@ -45,3 +45,15 @@ test('worldTreeTilesAround covers reach without missing the centre tile or excee
     assert.ok(Math.hypot(dx, dz) <= reach);
   }
 });
+
+test('treesClearOf: trees on a building or a road are left out, a courtyard keeps its tree', async () => {
+  const { treesClearOf } = await import('../src/worldTrees.ts');
+  const tree = (x: number, y: number) => ({ u: x / 4096, v: 1 - y / 4096, height: 10, kind: 0 });
+  // A square building with a courtyard, and an east-west road at y = 3000, 20 units each side.
+  const building = [[[1000, 1000], [1400, 1000], [1400, 1400], [1000, 1400]], [[1150, 1150], [1250, 1150], [1250, 1250], [1150, 1250]]] as [number, number][][];
+  const roads = [{ line: [[0, 3000], [4096, 3000]] as [number, number][], half: 20 }];
+  const trees = [tree(1050, 1050), tree(1200, 1200), tree(2000, 2000), tree(500, 3010), tree(500, 3050)];
+  const kept = treesClearOf(trees, { extent: 4096, buildings: [building], roads });
+  assert.deepEqual(kept.map((t) => [Math.round(t.u * 4096), Math.round((1 - t.v) * 4096)]), [[1200, 1200], [2000, 2000], [500, 3050]]);
+  assert.equal(treesClearOf(trees, { extent: 4096, buildings: [], roads: [] }).length, trees.length);
+});
