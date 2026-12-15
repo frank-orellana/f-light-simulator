@@ -265,7 +265,7 @@ views it is flown in (`validateTrack` checks).
 ### Timing
 
 - **Sim time**, the sum of the physics steps, not the browser clock. App.vue cuts a frame to
-  0.1 s, so below 10 fps the sim runs slower than real time (TODO.md, "Speed feels slower");
+  0.1 s, so below 10 fps the sim runs slower than real time (checked; DONE.md, Decide early);
   sim time stays fair.
 - A crossing's time is interpolated between the previous and this update, from where the
   move crosses the gate's plane: times are finer than a frame and the same at 30 or 144 fps.

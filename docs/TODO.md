@@ -15,13 +15,6 @@ Finished items are in [docs/others/DONE.md](others/DONE.md), in the same section
 Cheap to allow for now, expensive to retrofit. Check these before building nearby code.
 
 ### Open
-- **Slow-device timing and ranked scores.** Simulation-time scoring is already the decision:
-  race times are interpolated within the physics step (`RACING.md`). Decide the remaining
-  policy for runs where the simulation falls behind wall time (the 0.1 s frame cap causes this
-  below 10 fps): accept them, warn, flag them only for online leaderboards, or exclude them
-  from leaderboards and personal bests. If flagging/excluding, choose the real-time-factor
-  threshold and whether the same policy applies to lesson results. Use the dev `Real` speed
-  check (`dev/speedCheck.ts`) to measure before setting a threshold.
 - **Multiple simultaneous views.** Choose how the radio screen, VR eyes, split-screen goggles
   and extra monitors are rendered: one Babylon engine/scene with multiple cameras and
   viewports, or separate engines/canvases for independent windows. The radio screen already
@@ -86,24 +79,12 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
 
 ## Bugs and checks
 Known issues, to deal with later:
-- [P] RadioMaster Pocket (Windows 11, Edge, tested 2026-12-13): over USB-C, SA and SB read as
-      axes and the SI dial as Button 2. This may be a browser quirk. Over Bluetooth, SB was
-      absent from the raw channels; over USB it appears as an axis. Verify the behavior and
-      layout on each connection (see the hardware checks under Flight and controls).
-- [ ] Switch Pro controller (Windows 11, Bluetooth, 2026-12-11): in Firefox its sticks are not
-      seen, only its buttons; Edge works. Find out what Firefox reports (axes count, mapping)
-      and whether it needs its own layout. (Over a USB cable Windows does not show it at all,
-      not even in joy.cpl; the connect screen now says so.)
-- [ ] RadioMaster Pocket over Bluetooth on Android (2026-12-14): Firefox does not see the left
-      stick, SB or SC (it reads a standard gamepad, 4 axes); Chrome does not see SC. Recorded as
-      known issues. Find out whether ELRS or the browser drops them.
-- [ ] Samsung S21 Ultra: no yaw in the raw channels on Firefox (Chrome shows it). Check what
-      Firefox reports for that axis (index, range) and whether the mapping needs it.
 - [ ] Quest 3 (2D browser, tested on main 2026-12-09): its own controllers are not gamepads
       outside WebXR; a RadioMaster Pocket (ExpressELRS) works. High: 44-45 fps, RC view 27.
-      Medium: 72 fps (the display's cap), RC view 53. Profile why the RC view costs so much
-      more (a level look across the whole field: every tree and house in view, long shadow
-      cascades). See TREES.md, Steps 1 and 2.
+      Medium: 72 fps (the display's cap), RC view 53. Probably mostly the radio screen's
+      video, fixed on 2026-12-15 (DONE.md): measure again here and on the budget phone (PowerVR, 7 to 14 fps in this view before). See TREES.md, Steps 1 and 2.
+- [ ] The frame rate shown reads high when frames are uneven (43 shown at a real 28): it averages
+      each frame's rate; average the frame times instead. The `performance` reports are right.
 - [ ] Dev server: right after Vite re-optimises the Babylon dependencies, the first load can
       fail a shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon
       import. A page left open while render code changes can also report "program is null"
@@ -132,6 +113,10 @@ Known issues, to deal with later:
         over Bluetooth, Emax E8 over USB and through Betaflight on a Tinyhawk, and Quest 3
         remotes in WebXR.
       - [ ] Upload an image for each controller.
+      - [ ] Show known issues to players: the setup already lists the open ones for the controller,
+        browser and system (`openIssues`), but only those marked shipped reach the game and none
+        is. Choose which to ship (confirmed, worded for players, in every language), export, and
+        show them where they help most: when the controller connects.
       - [ ] Ship the layouts that test well. HOTAS One: its Chromium/Electron layout on Windows is
         tested (all 15 buttons, stick, twist, throttle, rocker, hat); test the Edge copy (guessed)
         with Confirm, ship both, `pnpm controllers:export`. Before shipping, in the owner's
@@ -158,10 +143,11 @@ Known issues, to deal with later:
       - [x] Flaps up and down on two buttons (MSFS: two buttons on the throttle's back): step the
         flaps lever a notch per press, as a split pair of buttons. Next: give the HOTAS One's
         two buttons flaps in the seed once the owner says which.
-      - [x] Look around with the hat (`lookSide`, `lookUp`, core `look.ts`): held, the view turns
-        and stays turned; in the chase view the camera goes round and over the aircraft; the
-        ground view still follows the aircraft. Keys Z/X and U/J. Next: MSFS-style
-        quick views (snap left, right, back, back to centre when let go) as an option.
+      - [x] Look around with the hat (`lookSide`, `lookUp`, core `look.ts`): held, the view turns,
+        and 3 s after it is let go it glides back to the front; in the chase view
+        the camera goes round and over the aircraft; the ground view still follows the aircraft. Keys Z/X and U/J. Next: MSFS-style
+        quick views (snap left, right, back, back to centre when let go) and a view that stays
+        turned, as options.
       - [x] Recentre the view (`resetView`, key C; MSFS: Reset Cockpit View); changing view and
         resetting recentre too. Next: in WebXR, recentre the headset.
       - [x] Parking brake toggle, separate from the held wheel brake (MSFS: button A). Key P.
@@ -223,6 +209,9 @@ The plan is TREES.md; steps in its order.
 
 ## Aircraft and modes
 - [ ] More airplanes, including aerobatic ones.
+- [ ] Full cockpits for the full-size aircraft, starting with the tourer: seats, side and rear
+      windows with frames, door panels, floor and roof trim, a modelled panel with switches and
+      levers that move. Now plain boxes, closed below the windows (`render/cabin.ts`).
 - [ ] Tourer follow-ups: a yoke and rudder pedals in the cabin, moving with the controls; turn
       coordinator, compass and a fuel gauge (fuel burn); flaps and surfaces moving on the 3D model; flaps for touch
       players; tune the spiral and phugoid (big pitch swings hands off).

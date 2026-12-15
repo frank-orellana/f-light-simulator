@@ -120,6 +120,13 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       in the track builder keeps that slot alone.
 
 ## Screen and settings
+- [x] The view goes back to the front by itself 3 s after looking around (2026-12-15); Reset view
+      (C) still does it at once. Cabins and cockpits are closed below the windows.
+- [x] Ground view performance (2026-12-15): the radio screen's video refilled a mesh list Babylon
+      watches, so every material in the scene was prepared again each frame, and it drew what its
+      camera could not see. Desktop, High: 21.7 to 7.4 ms of script a frame. On a 4 times slower
+      CPU: Low 28 to 60 fps, Medium 13 to 36. The screen's display camera no longer looks through
+      the whole scene either, and house tiles out of reach are skipped as the trees' are.
 - [x] Keys in the Controls settings (2026-12-14): grouped as in the controller setup (Sticks, All
       aircraft, Drones, Airplanes, Helicopter, Simulator; core `KEY_GROUPS`), with new keys that
       flip a switch: arm motors (E), turtle mode (Q), landing gear (L), throttle hold (H). Until
@@ -158,6 +165,12 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] "Don't show this again" on the welcome screen is saved (`showWelcome` in the profile).
 
 ## Controller database
+- [x] Browser and controller quirks from the owner's tests recorded as known issues (checked
+      2026-12-15); nothing to fix on our side: Pocket over USB-C in Edge
+      (`pocket-edge-usb-switches`) and over Bluetooth (`pocket-ble-eight-channels`,
+      `pocket-ble-firefox-android`, `pocket-ble-chrome-android`), Switch Pro over Bluetooth in
+      Firefox (`firefox-switch-pro-bluetooth`), no yaw in Firefox on the Samsung S21 Ultra
+      (`firefox-android-axes`).
 - [x] Shared controller data model in `packages/core`: source and status on facts, validation,
       stable ids, browser/platform detection, layout matching, action mapping, SVG drawings and
       tests.
@@ -178,6 +191,10 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       in-VR mapping remain in TODO.md.
 
 ## Decide early
+- [x] **Slow-device timing**, closed for now (2026-12-15). Flown for a while, the sim always ran
+      at 1.00× real time, and the check itself is right: slowed on purpose to 1.3 fps it read
+      0.13×, as the 0.1 s frame cap gives. It only falls behind below 10 fps. Whether such runs
+      count (accept, flag or exclude) is to be decided with online leaderboards.
 - [x] **Input sources as a list.** `input/sources.ts`.
 - [x] **More than four controls.** `Controls.aux` (collective, flaps, gear, flight mode, arm).
 - [x] **Assist modes as a layer.** Core `assist.ts` (easy, trainer, sport, acro), flown by a
