@@ -150,7 +150,7 @@ Known issues, to deal with later:
       other simulators; each a game action in core `AUX_CONTROLS`, then a default action in the
       seed):
       - [x] Elevator trim (MSFS puts it on the throttle's rocker): `trim`, a centred lever; held
-        off centre it moves the trim, centred it stays. Keys I and K. Next: show it in the OSD,
+        off centre it moves the trim, centred it stays. Keys I and K. Shown in the airplane controls OSD. Next:
         and trim on two buttons in the controller setup (readControls reads such a pair).
       - [x] Flaps up and down on two buttons (MSFS: two buttons on the throttle's back): step the
         flaps lever a notch per press, as a split pair of buttons. Next: give the HOTAS One's
