@@ -69,6 +69,11 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       coarse browser and OS ("Edge 143 Windows") and the controller as the browser reported it
       (id, mapping, axis and button counts), and exports carry it. The browser does not say USB
       or Bluetooth, but what it reports differs between them (CONTROLLERS.md, Gaps 8).
+- [x] Frame rate shown (2026-12-15): averages the frame times, not each frame's rate, so uneven
+      frames no longer read high (`App.vue`).
+- [x] Flaps for touch players (2026-12-15): Flaps up and Flaps down buttons between the on-screen
+      sticks for airplanes with flaps, a notch per press as the keys (`input/touch.ts`).
+- [x] Parking brake in the airplane controls OSD (2026-12-15), as a red line while it is set.
 
 ## Trees and vegetation
 - [x] Tree draw-call readout: `?debug=1` shows draw calls, instances and triangles per pass
@@ -118,6 +123,13 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] Race starts (2026-12-13): a new track has one start slot; a track may list several, and
       each pilot gets a free one at random (`race/runner.ts`, `slotOf`). Test flying from a slot
       in the track builder keeps that slot alone.
+- [x] Spoiler strength per airplane (2026-12-15): `AirplaneSpec.spoilers` (lift spoiled, drag
+      added); missing, the shared defaults.
+- [x] The 450's rate overshoot (2026-12-15): a snapped stick in rate mode overshot 250°/s to
+      about 318; a flybarless rate mode now eases the asked rate in, and it settles at 250 with
+      no overshoot (core test). The full-size keeps its answer.
+- [x] Ground view zoom (2026-12-15): the narrowest view narrows with the aircraft's size, so a
+      whoop still fills about a tenth of the height 30 m out.
 
 ## Screen and settings
 - [x] The frame rate shown is the average frame time's (2026-12-15); it read high when frames were
@@ -175,6 +187,11 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       Size), growing from its corner or edge; the radio screen's video follows its size.
 - [x] Race guide from the pilot's own start slot (2026-12-13), on tracks with several slots.
 - [x] "Don't show this again" on the welcome screen is saved (`showWelcome` in the profile).
+- [x] Drone OSD craft name (2026-12-15): the aircraft's name in capitals on the top row, as
+      Betaflight's default OSD shows it.
+- [x] Sounds (2026-12-15): a piston engine's own tone (a darker square wave), wheels rolling on
+      the ground (low noise growing with ground speed, not for drones or skids), and a soft tick
+      when a menu button is pressed.
 
 ## Controller database
 - [x] Browser and controller quirks from the owner's tests recorded as known issues (checked

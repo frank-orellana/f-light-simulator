@@ -145,9 +145,10 @@ Known issues, to deal with later:
       - [x] Recentre the view (`resetView`, key C; MSFS: Reset Cockpit View); changing view and
         resetting recentre too. Next: in WebXR, recentre the headset.
       - [x] Parking brake toggle, separate from the held wheel brake (MSFS: button A). Key P.
-        Next: show it in the OSD.
+        Shown in the airplane controls OSD.
       - [x] Spoilers or airbrake toggle, for gliders and jets (MSFS: button Y). Key O. Next:
-        draw them on the wing, and give each airplane its own spoiler strength.
+        draw them on the wing, and tune each airplane's own strength (`AirplaneSpec.spoilers`;
+        all use the shared default for now).
       - [ ] Engine start and stop (MSFS: Autostart on X), for the realistic setting.
       - [x] The in-game menu or pause on MENU, as on a gamepad's Start (`menu`, a press). Next:
         a standard gamepad's Start (button 9) as its default.
@@ -206,8 +207,7 @@ The plan is TREES.md; steps in its order.
       windows with frames, door panels, floor and roof trim, a modelled panel with switches and
       levers that move. Now plain boxes, closed below the windows (`render/cabin.ts`).
 - [ ] Tourer follow-ups: a yoke and rudder pedals in the cabin, moving with the controls; turn
-      coordinator, compass and a fuel gauge (fuel burn); flaps and surfaces moving on the 3D model; flaps for touch
-      players; tune the spiral and phugoid (big pitch swings hands off).
+      coordinator, compass and a fuel gauge (fuel burn); flaps and surfaces moving on the 3D model; tune the spiral and phugoid (big pitch swings hands off).
 - [ ] Helicopter follow-ups (`heliTrainer`, the 450; `heliPiston`, the piston trainer):
       - a start-up and spool-up procedure: both start spun up at their governed rpm;
       - views per aircraft (RC: ground, chase, onboard; full size: cockpit, chase,
@@ -217,7 +217,8 @@ The plan is TREES.md; steps in its order.
       - a twist-grip throttle for realistic (acro), where the governor is off and only the
         correlator follows the collective;
       - validate the estimates (docs/aircraft-open-questions.md) with an RC pilot and a
-        helicopter instructor; the 450's rates overshoot (about 320°/s on 250);
+        helicopter instructor; the 450 in acro tops out near 360°/s of its 400 (cyclic
+        authority);
       - 3D models (original, no maker's trade dress); mission mode for the piston trainer;
       - playtest and tune the helicopter lessons' steps (`rcHeli.ts`, `realHeli.ts`, now
         authored and unit-tested against `SPORT_450` and `PISTON_TRAINER`).
@@ -227,7 +228,6 @@ The plan is TREES.md; steps in its order.
       - check the drag at speed: a timed straight run, or a log with a GPS module (the user
         may fit one later);
       - prop wash wobble, ground effect, battery drain (with the realism setting);
-      - the ground view loses it past about 30 m;
       - the model (tools/models/quad.py): its canopy cheeks are still blocks; the props are
         flat blades in a blur disc when spinning, no motion blur.
 - [ ] Keyboard and quads: outside easy, hovering needs fine W/S taps (the throttle stays where
@@ -313,13 +313,14 @@ The plan is TREES.md; steps in its order.
       quality as they arrive.
 - [ ] Drone OSD: check it in flight, on a phone in both orientations and with the sizes in the
       layout editor; compare with a real Betaflight OSD (sidebar marks, warning row, timer).
-      Later: RSSI and the craft name, as Betaflight's default shows them, once there is a link
-      quality to show; the same canvas in WebXR.
+      Later: RSSI, as Betaflight's default shows it, once there is a link quality to show; the
+      same canvas in WebXR.
 - [ ] Sound: a first version is in (core `sound.ts` levels, `web/src/audio/sound.ts` synthesises
-      them; volume in Settings > General): motor tone from its propeller or rotor, wind from
-      airspeed, a crash thud, the stall beep. Next: listen and tune on real devices; a piston
-      engine's own sound (now the same tone as a motor); recorded samples per aircraft type;
-      ground roll, gear and flaps; helicopter blade slap; sounds in menus.
+      them; volume in Settings > General): motor tone from its propeller or rotor, a piston
+      engine's own tone, wind from airspeed, wheels rolling, a crash thud, the stall beep, a tick
+      in the menus. Next: listen and tune on real devices (the piston tone, the rolling and the
+      tick are untried first passes); recorded samples per aircraft type; gear and flaps;
+      helicopter blade slap.
 - [ ] Multiple monitors, for professional simulator setups (in the desktop app if the browser
       can't).
 - [ ] VR headsets (e.g. Quest 3), like Assetto Corsa's OpenVR support; WebXR in the browser.
