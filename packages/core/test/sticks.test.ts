@@ -418,3 +418,9 @@ test('controlsByChannel lists what each raw channel drives', () => {
   assert.equal(byChannel.get(1), undefined);
   assert.equal(controlsByChannel({}).size, 0);
 });
+
+test('stick mode moves only a radio or gamepad mapping', () => {
+  const m = { throttle: { channel: 2, rest: -1, min: -1, max: 1, sign: 1 as const }, pitch: { channel: 1, rest: 0, min: -1, max: 1, sign: 1 as const } };
+  assert.deepEqual(mappingInMode({ type: 'flightstick', mapping: m, mode: 2 }, 1), m);
+  assert.notDeepEqual(mappingInMode({ type: 'radio', mapping: m, mode: 2 }, 1), m);
+});

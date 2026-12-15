@@ -6,7 +6,7 @@ import {
   AUX_NAMES, auxOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, readControls, remapMode, STICK_MODES,
   type AuxName, type Binding, type ControlName, type Mapping, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
-import { CONTROLLER_TYPES, readControllerFile, withDeadZones, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
+import { CONTROLLER_TYPES, readControllerFile, usesStickMode, withDeadZones, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
 import { downloadController, madeOnHere } from './controllerFile';
 import { t } from '../i18n';
 import { raw } from './live';
@@ -48,8 +48,12 @@ const name = ref(props.saved?.name ?? '');
 const mode = ref<StickMode>(props.stickMode);
 const calibratedMode = ref<StickMode>(props.saved?.mode ?? DEFAULT_STICK_MODE);
 const saved = props.saved?.mapping;
+/** A mapping between modes for this kind of controller: only two sticks follow the mode
+ *  (usesStickMode); a flight stick, yoke or wheel keeps its axes. */
+const inMode = (m: Mapping, from: StickMode, to: StickMode, kind: ControllerType = type.value) =>
+  usesStickMode(kind) ? remapMode(m, from, to) : m;
 /** Every control is optional: an empty mapping is a controller with no setup yet. */
-const mapping = ref<Mapping>(saved ? remapMode(copyMapping(saved), calibratedMode.value, mode.value) : {});
+const mapping = ref<Mapping>(saved ? inMode(copyMapping(saved), calibratedMode.value, mode.value) : {});
 const dirty = ref(false);
 /** Stick controls this controller does not have: not counted as not set. */
 const none = ref<ControlName[]>([...(props.saved?.none ?? [])]);
@@ -66,7 +70,7 @@ watch([type, name], () => { dirty.value = true; });
 // guided calibration, whose mapping is already in the mode it was made in.
 let keepMapping = false;
 watch(mode, (now, was) => {
-  if (!keepMapping) mapping.value = remapMode(mapping.value, was, now);
+  if (!keepMapping) mapping.value = inMode(mapping.value, was, now);
   keepMapping = false;
   dirty.value = true;
 });
@@ -116,7 +120,7 @@ const copyKey = ref('');
 function copyFrom() {
   const other = props.others.find((o) => o.key === copyKey.value)?.profile;
   if (!other?.mapping) return;
-  mapping.value = remapMode(copyMapping(other.mapping), other.mode ?? DEFAULT_STICK_MODE, mode.value);
+  mapping.value = inMode(copyMapping(other.mapping), other.mode ?? DEFAULT_STICK_MODE, mode.value, other.type);
   none.value = [...(other.none ?? [])];
   calibratedMode.value = mode.value;
   type.value = other.type;
@@ -130,8 +134,7 @@ const usual = computed(() => {
   const k = selectedKnown.value;
   if (!k?.profile.mapping) return null;
   // A radio or gamepad follows the pilot's mode; a flight stick keeps its axes (knownSetup).
-  const twoSticks = k.profile.type === 'radio' || k.profile.type === 'gamepad';
-  const m = twoSticks ? remapMode(copyMapping(k.profile.mapping), k.profile.mode ?? DEFAULT_STICK_MODE, mode.value) : copyMapping(k.profile.mapping);
+  const m = inMode(copyMapping(k.profile.mapping), k.profile.mode ?? DEFAULT_STICK_MODE, mode.value, k.profile.type);
   return { name: k.match.model.name, type: k.profile.type, mapping: m };
 });
 const usualDiffers = computed(() => !!usual.value && JSON.stringify(usual.value.mapping) !== JSON.stringify(copyMapping(mapping.value)));
@@ -180,7 +183,7 @@ function bindAux(name: AuxName, b: Binding | undefined) {
 }
 /** The draft as it is saved: the mapping in the mode the controller was calibrated in. */
 function draft(): ControllerProfile {
-  const m = remapMode(mapping.value, mode.value, calibratedMode.value);
+  const m = inMode(mapping.value, mode.value, calibratedMode.value);
   return {
     type: type.value,
     name: name.value.trim() || undefined,
@@ -209,7 +212,7 @@ async function importFile(e: Event) {
   const imported = readControllerFile(await file.text(), file.name)?.controller;
   fileError.value = imported?.mapping ? '' : t.importInvalid;
   if (!imported?.mapping) return;
-  mapping.value = remapMode(copyMapping(imported.mapping), imported.mode ?? DEFAULT_STICK_MODE, mode.value);
+  mapping.value = inMode(copyMapping(imported.mapping), imported.mode ?? DEFAULT_STICK_MODE, mode.value, imported.type);
   none.value = [...(imported.none ?? [])];
   calibratedMode.value = mode.value;
   type.value = imported.type;
