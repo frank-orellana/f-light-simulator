@@ -364,6 +364,10 @@ export interface Binding {
   /** A switch on one button per position (raw channels, in position order; channel is the
    *  first): the last one pressed sets the position. */
   each?: number[];
+  /** With each: the switch position that sends no button (a radio's 3-position switch sent as
+   *  two buttons, nothing in the middle). each then lists the other positions' buttons in
+   *  order, and the switch reads as held: the button pressed, else this position. */
+  none?: number;
   /** A switch on an input with fewer positions than the switch has: the switch position each
    *  of the input's own stands for, low end first. A 2-position switch for flight mode as
    *  trainer and acro is [0, 2]. */
@@ -534,6 +538,7 @@ function copyBinding(b: Binding): Binding {
   if (b.easy) out.easy = true;
   if (b.dead) out.dead = b.dead;
   if (b.each) out.each = [...b.each];
+  if (b.none !== undefined) out.none = b.none;
   if (b.positions) out.positions = [...b.positions];
   return out;
 }
@@ -640,6 +645,13 @@ function readEach(raw: number[], each: number[], total: number, s: StepState | u
   return Math.min(s.position, total - 1);
 }
 
+/** Buttons for all a switch's positions but one (Binding.none), read as held: the position of
+ *  the button pressed, else the one with no button. */
+function readEachHeld(raw: number[], each: number[], none: number, total: number): number {
+  const i = each.findIndex((ch) => pressed(raw, ch));
+  return Math.min(i < 0 ? none : i < none ? i : i + 1, total - 1);
+}
+
 /** A stepping switch (Binding.step), as a position counted from 0 over total: round on one
  *  button; up and down on two (with opposite), stopping at the ends. */
 function readStep(raw: number[], b: Binding, total: number, s: StepState): number {
@@ -676,7 +688,8 @@ export function readControls(raw: number[], m: Mapping, steps?: SwitchSteps): Co
     const extra = name === 'flightMode' && b.easy ? 1 : 0; // Easy, before the first position
     const total = (lever ? notches : spec.positions) + extra;
     const scale = (position: number) => (lever ? position / (notches - 1) : position - extra);
-    if (b.each) {
+    if (b.each && b.none !== undefined) aux[name] = scale(readEachHeld(raw, b.each, b.none, total));
+    else if (b.each) {
       const s = steps ? (steps[name] ??= { down: false, position: 0 }) : undefined;
       aux[name] = scale(readEach(raw, b.each, total, s));
     } else if (b.step && steps) {

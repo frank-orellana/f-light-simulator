@@ -36,7 +36,7 @@ const shown = (name: AuxName) => auxValue(name, values.value[name]);
  * Extra buttons being asked for after the switch's first: the one that steps down, or one per
  * position (got: those found so far). null: assigning the switch itself, as usual.
  */
-const extra = ref<{ kind: 'down' | 'otherWay' } | { kind: 'each'; got: number[]; total: number } | null>(null);
+const extra = ref<{ kind: 'down' | 'otherWay' } | { kind: 'each'; got: number[]; total: number; none?: number } | null>(null);
 
 // Assigning by moving it, skipping channels the sticks use and those of other switches of the
 // same aircraft or of every aircraft (and, for extra buttons, the switch's own): a switch may
@@ -66,7 +66,7 @@ function clear(name: AuxName) {
 
 /** A switch's binding without the ways it is used, to set one of them. */
 function plain(b: Binding): Binding {
-  const { step: _s, opposite: _o, each: _e, positions: _p, ...rest } = b;
+  const { step: _s, opposite: _o, each: _e, none: _n, positions: _p, ...rest } = b;
   return rest;
 }
 const button = (b: Binding): Binding => ({ channel: b.channel, rest: b.rest, min: b.min, max: b.max, sign: b.sign });
@@ -82,9 +82,30 @@ function found(name: AuxName, b: Binding) {
     return;
   }
   x.got.push(b.channel);
-  if (x.got.length < x.total) { start(name); return; }
+  if (eachAt(x) < x.total) { start(name); return; }
+  finishEach(name, x);
+}
+type EachAsk = { got: number[]; total: number; none?: number };
+/** The position being asked for: the buttons found so far, and the one with none. */
+const eachAt = (x: EachAsk) => x.got.length + (x.none !== undefined ? 1 : 0);
+function finishEach(name: AuxName, x: EachAsk) {
+  const now = props.mapping[name];
   extra.value = null;
-  emit('bind', name, { ...plain(now), channel: x.got[0], rest: 0, min: 0, max: 1, sign: 1, each: [...x.got] });
+  if (!now || !x.got.length) return;
+  emit('bind', name, {
+    ...plain(now), channel: x.got[0], rest: 0, min: 0, max: 1, sign: 1, each: [...x.got],
+    ...(x.none !== undefined ? { none: x.none } : {}),
+  });
+}
+/** A radio's switch sent as buttons: the position being asked for sends none (its middle). */
+const canSkip = computed(() => extra.value?.kind === 'each' && extra.value.none === undefined && extra.value.total >= 3);
+function noButton(name: AuxName) {
+  const x = extra.value;
+  if (x?.kind !== 'each') return;
+  x.none = eachAt(x);
+  if (eachAt(x) < x.total) { start(name); return; }
+  stop();
+  finishEach(name, x);
 }
 
 type How = 'hold' | 'round' | 'updown' | 'each';
@@ -123,7 +144,7 @@ const prompt = computed(() => {
   const x = extra.value;
   if (x?.kind === 'down') return t.assignDown(t.auxControls[name]);
   if (x?.kind === 'otherWay') return t.assignOtherWay(t.auxControls[name]);
-  if (x?.kind === 'each') return t.assignEach(t.auxControls[name], positionName(name, x.got.length, x.total));
+  if (x?.kind === 'each') return t.assignEach(t.auxControls[name], positionName(name, eachAt(x), x.total));
   return t.assignHelp(t.auxControls[name]);
 });
 
@@ -172,6 +193,7 @@ function invert(name: AuxName) {
       <div v-if="assigning === name" class="found" role="status">
         <span>{{ prompt }}<br><span class="muted">{{ candidate ? t.guided.got(inputLabel(candidate, axes)) : t.waiting }}<template v-if="candidate"> · {{ t.autoNext(countdown) }}</template></span></span>
         <button class="light" :disabled="!candidate" @click="done">{{ t.assignDone }}</button>
+        <button v-if="canSkip" :title="t.noButtonNote" @click="noButton(name)">{{ t.noButton }}</button>
         <button @click="cancel">{{ t.cancel }}</button>
       </div>
       <div v-if="open === name && mapping[name]" class="extra">

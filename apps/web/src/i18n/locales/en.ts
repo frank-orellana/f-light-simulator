@@ -247,6 +247,8 @@ export const en = {
   otherWay: 'Other way on a button',
   otherWayNote: 'A second button that moves it the other way, such as nose down beside nose up.',
   assignEach: (name: string, position: string) => `${name}: press the button for ${position}.`,
+  noButton: 'Sends no button',
+  noButtonNote: 'This position sends nothing, like the middle of a radio switch sent as two buttons.',
   switchLevels: 'Positions',
   switchLevelsNote: 'For a switch with two positions: which flight modes they pick.',
   switchLevelsAll: 'All three',

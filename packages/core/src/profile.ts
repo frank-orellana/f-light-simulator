@@ -203,7 +203,8 @@ const isBinding = (b: unknown): b is Binding => {
     && (v.hat === undefined || v.hat === 'x' || v.hat === 'y') && (v.step === undefined || typeof v.step === 'boolean')
     && (v.easy === undefined || typeof v.easy === 'boolean')
     && (v.dead === undefined || (isNumber(v.dead) && v.dead >= 0 && v.dead <= 0.5))
-    && (v.each === undefined || isIndexList(v.each, 256)) && (v.positions === undefined || isIndexList(v.positions, 8));
+    && (v.each === undefined || isIndexList(v.each, 256)) && (v.positions === undefined || isIndexList(v.positions, 8))
+    && (v.none === undefined || (v.each !== undefined && Number.isInteger(v.none) && v.none >= 0 && v.none <= v.each.length));
 };
 
 const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim() !== '' && v.length <= max;

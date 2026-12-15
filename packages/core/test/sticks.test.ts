@@ -441,3 +441,16 @@ test('the arbiter names the active input: the source that last moved a stick', (
   arb.read([{ id: 'pad', controls: { ...NEUTRAL, roll: 0.5 } }]); // the keyboard gone
   assert.equal(arb.active, null);
 });
+
+test('a radio switch sent as two buttons, nothing in the middle, reads as held', () => {
+  const m = {
+    flightMode: { channel: 4, rest: 0, min: 0, max: 1, sign: 1 as const, each: [4, 5], none: 1 },
+  };
+  const at = (a: number, b: number) => readControls([0, 0, 0, 0, a, b], m, {}).aux?.flightMode;
+  assert.equal(at(1, 0), 0);
+  assert.equal(at(0, 0), 1); // the middle sends nothing
+  assert.equal(at(0, 1), 2);
+  assert.equal(at(0, 0), 1); // back to the middle: not latched
+  const saved = migrateProfile({ version: 2, updatedAt: 1, controllers: { pad: { name: 'Radio', mapping: m } } });
+  assert.equal(saved.controllers.pad?.mapping?.flightMode?.none, 1);
+});

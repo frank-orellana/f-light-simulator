@@ -246,6 +246,8 @@ export const es: Messages = {
   otherWay: 'Otro lado en un botón',
   otherWayNote: 'Un segundo botón que lo mueve hacia el otro lado, como morro abajo junto a morro arriba.',
   assignEach: (name: string, position: string) => `${name}: pulsa el botón para ${position}.`,
+  noButton: 'No envía botón',
+  noButtonNote: 'Esta posición no envía nada, como el centro de un interruptor de la emisora enviado como dos botones.',
   switchLevels: 'Posiciones',
   switchLevelsNote: 'Para un interruptor de dos posiciones: qué modos de vuelo eligen.',
   switchLevelsAll: 'Las tres',
