@@ -71,7 +71,7 @@ export function remapMode(m: Mapping, from: StickMode, to: StickMode): Mapping {
  */
 export const AUX_CONTROLS = {
   collective: { kind: 'lever' }, // helicopter blade pitch
-  flaps: { kind: 'lever' },
+  flaps: { kind: 'lever', notches: 4 }, // up, then 10°, 20° and 30°: buttons step it a notch at a time
   brake: { kind: 'lever' }, // airplane wheel brakes: 0 = off, 1 = full; a button gives full while held
   gear: { kind: 'switch', positions: 2 }, // 0 = up, 1 = down
   flightMode: { kind: 'switch', positions: 3 }, // what each position means is the aircraft's
@@ -82,10 +82,17 @@ export const AUX_CONTROLS = {
   throttleHold: { kind: 'switch', positions: 2 }, // helicopter: 1 = engine to idle, motor off (autorotation)
   governor: { kind: 'switch', positions: 2 }, // helicopter: 0 = governor off; unbound, the assist level decides
   turtle: { kind: 'switch', positions: 2 }, // drones: 1 = turtle mode, flipped over by the sticks; unbound, easy and trainer flip on their own
-} as const satisfies Record<string, { kind: 'lever' } | { kind: 'switch'; positions: number; press?: true }>;
+} as const satisfies Record<string, { kind: 'lever'; notches?: number } | { kind: 'switch'; positions: number; press?: true }>;
 export type AuxName = keyof typeof AUX_CONTROLS;
 export const AUX_NAMES = Object.keys(AUX_CONTROLS) as AuxName[];
 
+/** How many positions a button steps a control through (Binding.step, Binding.each): a switch's
+ *  positions, a lever's notches; 0 when buttons cannot step it (a press, a smooth lever). */
+export function auxSteps(name: AuxName): number {
+  const spec: { kind: string; positions?: number; notches?: number; press?: true } = AUX_CONTROLS[name];
+  if (spec.kind === 'switch') return spec.press ? 0 : spec.positions ?? 2;
+  return spec.notches ?? 0;
+}
 /** Every control a mapping can bind. */
 export type InputName = ControlName | AuxName;
 export const isInputName = (s: string): s is InputName =>
@@ -608,16 +615,20 @@ export function readControls(raw: number[], m: Mapping, steps?: SwitchSteps): Co
     const b = m[name];
     if (!b) continue;
     const spec = AUX_CONTROLS[name];
-    if (spec.kind !== 'switch') { aux[name] = readThrottle(raw, b); continue; }
+    const lever = spec.kind !== 'switch';
+    // A lever stepped by buttons (flaps a notch per press) reads as its notch over the last.
+    const notches = lever ? auxSteps(name) : 0;
+    if (lever && !(notches && (b.each || (b.step && steps)))) { aux[name] = readThrottle(raw, b); continue; }
     const extra = name === 'flightMode' && b.easy ? 1 : 0; // Easy, before the first position
-    const total = spec.positions + extra;
+    const total = (lever ? notches : spec.positions) + extra;
+    const scale = (position: number) => (lever ? position / (notches - 1) : position - extra);
     if (b.each) {
       const s = steps ? (steps[name] ??= { down: false, position: 0 }) : undefined;
-      aux[name] = readEach(raw, b.each, total, s) - extra;
+      aux[name] = scale(readEach(raw, b.each, total, s));
     } else if (b.step && steps) {
       const s = (steps[name] ??= { down: readThrottle(raw, b) > 0.5, back: false, position: 0 });
-      aux[name] = readStep(raw, b, total, s) - extra;
-    } else aux[name] = readSwitch(raw, b, spec.positions);
+      aux[name] = scale(readStep(raw, b, total, s));
+    } else aux[name] = readSwitch(raw, b, (spec as { positions: number }).positions);
   }
   return Object.keys(aux).length ? { ...sticks, aux } : sticks;
 }

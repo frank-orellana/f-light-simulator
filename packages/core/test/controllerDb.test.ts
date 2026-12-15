@@ -411,4 +411,11 @@ test('a known HOTAS: its axes stay put in any stick mode, input order decides, a
   layout.channels[0] = fact('hat', 9, { hat: 'y' });
   assert.equal(mappingFromLayout(db, layout, 2).view?.channel, 9, 'with its way, the hat comes first in input order');
   assert.deepEqual(mappingFromLayout(db, { ...layout, channels: [...layout.channels].reverse() }, 2), mappingFromLayout(db, layout, 2), 'the order channels were mapped in does not matter');
+  // Flaps on two buttons: the first in input order steps them down, the second back up.
+  for (const i of db.inputs) if (i.id === `${model}/b5` || i.id === `${model}/b6`) i.actions = [{ name: 'flaps', status: 'guessed', sources: [] }];
+  layout.channels.push(fact('b6', 15), fact('b5', 14));
+  const flaps = mappingFromLayout(db, layout, 2).flaps!;
+  assert.equal(flaps.channel, 14);
+  assert.equal(flaps.step, true);
+  assert.equal(flaps.opposite?.channel, 15);
 });

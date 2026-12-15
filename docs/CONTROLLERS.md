@@ -120,7 +120,7 @@ sense.
 |---|---|---|---|---|---|---|---|
 | centred (roll, pitch, yaw) | ✓ | – one way only | ✓ as a pair | – | – one way only | ✓ as a pair, like the arrow keys (ramp ○) | ✓ ramps |
 | throttle | ✓ (stick without spring) | ✓ | – | – | ✓ full while held | ○ nudge up and down | ✓ full while held; ○ nudge |
-| lever (flaps, collective) | ✓ | ✓ | – | ✓ (2 or 3 stops) | ✓ full while held; ○ each press steps to the next stop | ○ up and down a stop | ○ up and down a stop |
+| lever (flaps, collective) | ✓ | ✓ | – | ✓ (2 or 3 stops) | ✓ full while held; ✓ flaps: each press steps to the next notch | ✓ flaps: down and up a notch | ○ up and down a stop |
 | switch (gear, arm, flight mode…) | ✓ split into positions | ✓ | – | ✓ | ✓ held (on while pressed) or stepping | ✓ one steps up, one down; ✓ one per position | ○ one direction per position |
 | press (reset, view, fast forward) | ✓ on crossing the middle | ✓ | – | ✓ | ✓ | – each is a press of its own | ○ one direction |
 
@@ -132,8 +132,11 @@ gamepad's shoulder buttons for yaw, a wheel's paddles). Gap: such a pair does no
 Planned additions to `Binding` this needs, each optional, so old setups still read the same:
 - **Nudge:** a lever or throttle moved by two buttons (or a hat axis): held, it moves at a set
   speed; let go, it stays.
-- **Stops for levers:** flaps on a 3-position switch or stepping button read as 0, ½, 1
-  (already true for a switch on an axis); a lever on a button steps through stops.
+- **Stops for levers:** flaps on a 3-position switch read as 0, ½, 1 (a switch on an axis).
+  Built for flaps on buttons: `AUX_CONTROLS.flaps.notches` (4: up, 10°, 20°, 30°, as the flap
+  keys), so a stepping button (`Binding.step`) goes a notch a press, round, and two buttons
+  (`opposite`) go down and up a notch, stopping at the ends. In the controller database, flaps
+  on two buttons make such a pair: the first in input order steps down, the second up.
 - **One button per position** (built: `Binding.each`): the last pressed sets the switch. Some
   radios send a 3-position switch as buttons with none for the middle: not covered yet.
 - **Up/down stepping** (built for two buttons: `Binding.step` with `opposite`); a hat axis

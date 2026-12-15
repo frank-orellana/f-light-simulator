@@ -151,8 +151,9 @@ Known issues, to deal with later:
       seed):
       - [ ] Elevator trim (MSFS puts it on the throttle's rocker): a centred trim axis, or trim
         up/down on two buttons, shown in the OSD.
-      - [ ] Flaps up and down on two buttons (MSFS: two buttons on the throttle's back): step the
-        flaps lever a notch per press, as a split pair of buttons.
+      - [x] Flaps up and down on two buttons (MSFS: two buttons on the throttle's back): step the
+        flaps lever a notch per press, as a split pair of buttons. Next: give the HOTAS One's
+        two buttons flaps in the seed once the owner says which.
       - [ ] Look around with the hat: pan the view in cockpit and chase views (MSFS: quick views
         left, right, up and back), back to centre when let go; in the first-person view, the
         next or previous camera on up and down.

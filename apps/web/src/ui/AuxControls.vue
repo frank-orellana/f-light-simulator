@@ -6,7 +6,7 @@
 import { computed, ref } from 'vue';
 import { AUX_GROUP_NAMES, AUX_GROUPS, auxChannelsTaken } from '@f-light/core/auxGroups';
 import {
-  AUX_CONTROLS, CONTROL_NAMES, readControls,
+  auxSteps, CONTROL_NAMES, readControls,
   type AuxName, type Binding, type Mapping, type SwitchSteps,
 } from '@f-light/core/input';
 import { assistFromSwitch } from '@f-light/core/assist';
@@ -102,8 +102,7 @@ function setHow(name: AuxName, e: Event) {
   if (how === 'hold') emit('bind', name, plain(b));
   else if (how === 'round') emit('bind', name, { ...plain(b), step: true });
   else {
-    const spec = AUX_CONTROLS[name];
-    extra.value = how === 'updown' ? { kind: 'down' } : { kind: 'each', got: [], total: spec.kind === 'switch' ? spec.positions : 2 };
+    extra.value = how === 'updown' ? { kind: 'down' } : { kind: 'each', got: [], total: auxSteps(name) };
     start(name);
   }
 }

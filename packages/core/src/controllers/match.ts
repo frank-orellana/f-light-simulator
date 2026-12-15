@@ -1,6 +1,6 @@
 // Finding the known layout for a connected controller, and turning it into a mapping the game
 // flies with (docs/CONTROLLER_DB.md, "At runtime").
-import { AUX_CONTROLS, isCentred, remapMode, type Binding, type InputName, type Mapping, type StickMode } from '../input.ts';
+import { AUX_CONTROLS, auxSteps, isCentred, remapMode, type AuxName, type Binding, type InputName, type Mapping, type StickMode } from '../input.ts';
 import { canShareInput } from '../auxGroups.ts';
 import {
   ACTION_MODE, isTrusted, modelOfLayout, type ChannelFact, type ControllerDb, type ControllerModel,
@@ -121,6 +121,8 @@ export function guessBinding(input: KnownInput, c: ChannelFact, action: InputNam
     // A lever reads from its low end: where it rests on a throttle stick, or anywhere on a knob.
     if (input.kind === 'stick' && input.selfCentring === false) b.rest = rest = sign === 1 ? min : max;
   }
+  // Flaps on a button: a notch a press (Binding.step), not full flaps while held.
+  if (spec?.kind === 'lever' && onButton && auxSteps(action as AuxName)) b.step = true;
   if (spec?.kind === 'switch' && !spec.press) {
     const own = input.kind === 'switch' ? (input.positions ?? 2) : onButton ? 1 : 2;
     if (onButton && (spec.positions ?? 2) > 2) b.step = true;
@@ -135,7 +137,9 @@ export function guessBinding(input: KnownInput, c: ChannelFact, action: InputNam
 /**
  * A mapping from a layout's channels and their inputs' default actions, in the pilot's stick
  * mode. Stick actions are written in Mode 2. Two inputs for one function: the first in the
- * model's input order wins (not the order the channels were mapped in). Switches share an
+ * model's input order wins (not the order the channels were mapped in), except two buttons for
+ * a control buttons step (flaps, flight mode): the first steps it down the list of positions
+ * (more flaps), the second back up. Switches share an
  * input only as canShareInput allows. A hat mapped without its way (x or y) is left out: one
  * channel carries both ways and rests outside -1..1, so it reads as neither axis nor button.
  */
@@ -150,7 +154,13 @@ export function mappingFromLayout(db: ControllerDb, layout: KnownLayout, mode: S
     const onButton = layout.match.axes !== undefined ? c.channel >= layout.match.axes : input.kind === 'button';
     for (const action of input.actions) {
       const name = action.name;
-      if (m[name]) continue;
+      const had = m[name];
+      if (had) {
+        if (had.step && !had.opposite && onButton && name in AUX_CONTROLS && auxSteps(name as AuxName)) {
+          m[name] = { ...had, opposite: { channel: c.channel, rest: c.rest ?? 0, min: 0, max: 1, sign: c.sign ?? 1 } };
+        }
+        continue;
+      }
       const taken = auxOnChannel.get(c.channel) ?? [];
       if (name in AUX_CONTROLS && taken.some((t) => !(t in AUX_CONTROLS) || !canShareInput(t as never, name as never))) continue;
       let b = guessBinding(input, c, name, onButton);

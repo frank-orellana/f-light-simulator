@@ -3,15 +3,13 @@
 // skipping the channels in use. Used by the controls list and the guided calibration.
 import { ref, shallowRef, watch, type Ref } from 'vue';
 import {
-  AUX_CONTROLS, detectAux, updateRanges, type AuxName, type Binding, type Range,
+  auxSteps, detectAux, updateRanges, type AuxName, type Binding, type Range,
 } from '@f-light/core/input';
 import { useAutoNext } from './useCalibration';
 
 /** A switch that holds a position (not a press action): it can be stepped by a button. */
-export const steppable = (name: AuxName) => {
-  const spec = AUX_CONTROLS[name];
-  return spec.kind === 'switch' && !('press' in spec);
-};
+/** Buttons can step it a position at a time: a switch, or a lever with notches (flaps). */
+export const steppable = (name: AuxName) => auxSteps(name) > 0;
 
 export function useAuxAssign(
   raw: Readonly<Ref<number[]>>,

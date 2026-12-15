@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auxOf, bindingInputs, controlsByChannel, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
+  auxOf, auxSteps, bindingInputs, controlsByChannel, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
   toStick, type Binding, type ControlName, type Controls, type SwitchSteps,
 } from '../src/input.ts';
 import { controllerFromText, mappingInMode, migrateProfile, withDeadZones } from '../src/profile.ts';
@@ -242,6 +242,32 @@ test('flight mode on two buttons steps up and down, stopping at the ends', () =>
   assert.equal(read(1, 0), 2); // stops at the top, no wrap
   read(0, 0);
   assert.equal(read(0, 1), 1);
+});
+
+test('flaps on buttons: a notch a press, or down and up on two, still full while held without kept state', () => {
+  const stick: Binding = { channel: 0, rest: 0, min: -1, max: 1, sign: 1 };
+  const btn = (channel: number): Binding => ({ channel, rest: 0, min: 0, max: 1, sign: 1 });
+  const two = { roll: stick, pitch: stick, yaw: stick, throttle: stick, flaps: { ...btn(4), step: true, opposite: btn(5) } };
+  const steps: SwitchSteps = {};
+  const read = (down: number, up: number) => readControls([0, 0, 0, 0, down, up], two, steps).aux!.flaps;
+  assert.equal(read(0, 0), 0);
+  assert.equal(read(1, 0), 1 / 3); // first notch of three past up
+  read(0, 0);
+  read(1, 0); read(0, 0);
+  assert.equal(read(1, 0), 1);
+  read(0, 0);
+  assert.equal(read(1, 0), 1, 'stops at full flaps');
+  read(0, 0);
+  assert.equal(read(0, 1), 2 / 3);
+  const one = { ...two, flaps: { ...btn(4), step: true } };
+  const s1: SwitchSteps = {};
+  readControls([0, 0, 0, 0, 0], one, s1); // held when first read: not a press
+  for (let i = 0; i < 4; i++) { readControls([0, 0, 0, 0, 1], one, s1); readControls([0, 0, 0, 0, 0], one, s1); }
+  assert.equal(readControls([0, 0, 0, 0, 0], one, s1).aux!.flaps, 0, 'one button goes round to up');
+  assert.equal(readControls([0, 0, 0, 0, 1], one).aux!.flaps, 1, 'no kept state: held reads full');
+  assert.equal(readControls([0, 0, 0, 0, 0.5], { ...two, flaps: { channel: 4, rest: -1, min: -1, max: 1, sign: 1 } }, steps).aux!.flaps, 0.75, 'a lever still reads smooth');
+  assert.equal(auxSteps('flaps'), 4);
+  assert.equal(auxSteps('flightMode'), 3);
 });
 
 test('flight mode on one button per position: the last pressed sets it', () => {
