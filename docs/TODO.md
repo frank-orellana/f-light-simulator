@@ -83,18 +83,12 @@ Known issues, to deal with later:
       outside WebXR; a RadioMaster Pocket (ExpressELRS) works. High: 44-45 fps, RC view 27.
       Medium: 72 fps (the display's cap), RC view 53. Probably mostly the radio screen's
       video, fixed on 2026-12-15 (DONE.md): measure again here and on the budget phone (PowerVR, 7 to 14 fps in this view before). See TREES.md, Steps 1 and 2.
-- [ ] The frame rate shown reads high when frames are uneven (43 shown at a real 28): it averages
-      each frame's rate; average the frame times instead. The `performance` reports are right.
 - [ ] Dev server: right after Vite re-optimises the Babylon dependencies, the first load can
       fail a shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon
       import. A page left open while render code changes can also report "program is null"
       (hot reload swapping modules under a running scene): dev only.
 - [ ] Window bands and roofs show through the boundary wall from outside the flying area
       (depth bias); only free cameras get there.
-- [ ] Automatic graphics preset: phones in low-power mode cap at 30 fps, which may lower it
-      to Low needlessly. Check the `performance` reports.
-- [ ] Runway and taxiway paving: the 5 cm photo texture shimmers in the distance (mipmaps,
-      or a coarser texture far away).
 - [ ] Boundary haze wall: check it up close on a phone and on a computer.
 - [ ] Stall warning: tune the 0.85 on / 0.80 off thresholds in flight (it now beeps too);
       later a buffet before the stall.
@@ -177,8 +171,7 @@ Known issues, to deal with later:
 - [ ] Phone as a controller: a page or app on the same network that controls the PC session
       with touch sticks.
 - [ ] Marshfield: building heights from lidar (3DEP surface minus ground) instead of
-      guesses; hangar doors facing the taxiway; move the 280 KB building list out of the
-      core bundle into a fetched file once the physics can load map data asynchronously.
+      guesses; hangar doors facing the taxiway.
       Trees beyond the 2 km square: see Trees and vegetation.
 
 ## Trees and vegetation
@@ -280,7 +273,8 @@ The plan is TREES.md; steps in its order.
 - [ ] Terrain data: USGS 3DEP 1 m lidar for US maps; Copernicus GLO-30 elsewhere.
 - [ ] Terrain: check the Terrain Tiles attribution wording for each source region.
 - [ ] Shadows: measure the high preset's cascades on phones; fewer cascades or a shorter
-      distance if slow.
+      distance if slow. Far houses no longer cast (2026-12-15); the cascades are still about 30%
+      of High's script time, mostly tree tiles in the third.
 - [ ] Shadows: bake the scenery's (trees, buildings) into each ground tile once (per sun
       step), and keep cascades for the aircraft and the nearest ground only. Fits the world
       tiles: a tile's shadow mask is made when it loads.

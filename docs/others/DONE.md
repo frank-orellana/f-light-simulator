@@ -120,6 +120,18 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       in the track builder keeps that slot alone.
 
 ## Screen and settings
+- [x] The frame rate shown is the average frame time's (2026-12-15); it read high when frames were
+      uneven.
+- [x] Automatic graphics preset on a device held at 30 fps, such as a phone in low-power mode
+      (2026-12-15): when lowering it leaves the rate at 30, it goes back up and stays (core
+      `heldAt30`). The 5 s after a change, while the scenery is built again, do not count.
+- [x] High preset's shadows (2026-12-15): houses cast in the near cascades only, as trees do, and
+      hidden tree tiles are left out of them; the radio's video leaves out houses past 600 m. On a
+      4 times slower CPU: 52 to 42 ms of script a frame, 19 to 23 fps.
+- [x] Shimmering 5 cm paving texture: closed (2026-12-15), no map uses one any more. Runways are
+      drawn with mipmaps and the sharpest ground photo is 29 cm a pixel.
+- [x] Marshfield's building list is fetched, not in the bundle (2026-12-15,
+      `FieldMap.buildingsFile`): the script that starts the game is 280 KB smaller.
 - [x] The view goes back to the front by itself 3 s after looking around (2026-12-15); Reset view
       (C) still does it at once. Cabins and cockpits are closed below the windows.
 - [x] Ground view performance (2026-12-15): the radio screen's video refilled a mesh list Babylon
