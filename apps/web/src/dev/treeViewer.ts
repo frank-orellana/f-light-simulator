@@ -10,7 +10,7 @@ import { Engine } from '@babylonjs/core/Engines/engine';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Scene } from '@babylonjs/core/scene';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
@@ -72,7 +72,7 @@ const casting = { casters: () => ({ trees: meshes.billboards, buildings: [] }), 
 const count = (k: keyof typeof trees.info.triangles['round']) => Object.values(trees.info.triangles).map((t) => t[k]).join('/');
 label.textContent = `kinds ${trees.info.kinds.join('/')} (front to back) | near: trunk ${count('trunk')} + clusters ${count('clusters')} tris + core 12 | billboards 12 tris | impostor 2`;
 
-const aircraft = [new Mesh('aircraft', scene)]; // none to see, but without one Babylon leaves all shadows out
+const aircraft = [MeshBuilder.CreateBox('aircraft', { size: 0.01 }, scene)]; // without one Babylon leaves all shadows out
 engine.runRenderLoop(() => {
   sun.update('all', aircraft, camera.target, casting, camera.target, () => 0);
   scene.render();
