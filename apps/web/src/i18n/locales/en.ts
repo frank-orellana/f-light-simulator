@@ -209,6 +209,8 @@ export const en = {
   restartInPlace: 'After a crash, restart where it happened',
   debugPanel: 'Debug (?debug=1)',
   realBattery: 'Battery and fuel run down',
+  mouseFlight: 'Fly with the mouse',
+  mouseFlightNote: 'On a computer, where the pointer is from the middle of the screen is where the stick is: right and left roll, up pushes the nose down, down pulls it up. Holding a mouse button down pauses it, so the on-screen sticks and buttons still work.',
   realBatteryNote: 'The pack empties as you fly, as a real one does: a few minutes on a drone, longer on an airplane or a helicopter. The tourer burns its fuel in a few hours. Off: unlimited flight time. From the next flight or the next aircraft chosen.',
   lookMode: 'Looking around',
   lookModeNote: 'What the look controls do. Glides back: 3 s after you let go, the view returns to the front. Quick views: held, it snaps left, right, back or up, as in MSFS. Reset view (C) recentres it.',

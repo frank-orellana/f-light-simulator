@@ -210,6 +210,8 @@ export const es: Messages = {
   restartInPlace: 'Tras un choque, reiniciar donde ocurrió',
   debugPanel: 'Depuración (?debug=1)',
   realBattery: 'La batería y el combustible se gastan',
+  mouseFlight: 'Volar con el ratón',
+  mouseFlightNote: 'En un ordenador, la posición del puntero respecto al centro de la pantalla es la del stick: derecha e izquierda alabean, arriba baja el morro y abajo lo sube. Con un botón del ratón pulsado se detiene, para que los sticks y botones en pantalla sigan funcionando.',
   realBatteryNote: 'La batería se vacía al volar, como una real: unos minutos en un dron, más en un avión o un helicóptero. El avión de turismo gasta su combustible en unas horas. Desactivado: tiempo de vuelo ilimitado. Desde el próximo vuelo o el próximo aparato elegido.',
   lookMode: 'Mirar alrededor',
   lookModeNote: 'Qué hacen los mandos de mirar. Vuelve sola: 3 s después de soltarlos, la vista vuelve al frente. Vistas rápidas: mantenidos, la vista salta a la izquierda, la derecha, atrás o arriba, como en MSFS. Restablecer vista (C) la centra.',
