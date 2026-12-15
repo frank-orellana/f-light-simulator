@@ -1,0 +1,156 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { defaultProfile, type ControllerProfile, type Profile } from '../src/profile.ts';
+import { mergeProfile } from '../src/profileMerge.ts';
+import { recordRaceResult, recordTutorialCompletion } from '../src/progress.ts';
+
+const radioCalibrated: ControllerProfile = {
+  type: 'radio',
+  name: 'Pocket',
+  mapping: {
+    roll: { channel: 0, rest: 0, min: -1, max: 1, sign: 1 },
+    pitch: { channel: 1, rest: 0, min: -1, max: 1, sign: 1 },
+    yaw: { channel: 2, rest: 0, min: -1, max: 1, sign: 1 },
+    throttle: { channel: 3, rest: -1, min: -1, max: 1, sign: 1 },
+  },
+};
+
+const gamepadCalibrated: ControllerProfile = {
+  type: 'gamepad',
+  name: 'Xbox Pad',
+  mapping: {
+    roll: { channel: 2, rest: 0, min: -1, max: 1, sign: 1 },
+  },
+};
+
+test('2-way guest sign-in merges progress monotonically, unions controllers/setups, and dismisses welcome', () => {
+  const guestBase = defaultProfile();
+  const guestRace = recordRaceResult(guestBase.progress, 'town|whoop75|acro', { lap: 18.4, time: 58.2, now: 1000 });
+  const guestTut = recordTutorialCompletion(guestRace.progress, 'rc-plane-controls', { score: 90, elapsed: 40, now: 1100 });
+  const guest: Profile = {
+    ...guestBase,
+    updatedAt: 2000,
+    language: 'es',
+    showWelcome: false,
+    controllers: { '1209:4f54': radioCalibrated },
+    setups: { whoop75: { cameraTilt: 30 } },
+    progress: guestTut.progress,
+  };
+
+  const remoteBase = defaultProfile();
+  const remoteRace = recordRaceResult(remoteBase.progress, 'town|whoop75|acro', { lap: 19.1, time: 55.0, now: 1500 });
+  const remoteTut = recordTutorialCompletion(remoteRace.progress, 'rc-plane-turns', { score: 85, elapsed: 50, now: 1600 });
+  const remote: Profile = {
+    ...remoteBase,
+    updatedAt: 5000, // remote is newer overall
+    language: 'en',
+    showWelcome: true,
+    soundVolume: 0.4,
+    controllers: { '045e:02ea': gamepadCalibrated },
+    setups: { whoop75: { cameraFov: 100 }, cadet: { autoBrake: true } },
+    progress: remoteTut.progress,
+  };
+
+  const merged = mergeProfile(guest, remote);
+
+  // Progress: fastest lap from guest (18.4), fastest race from remote (55.0), both tutorials kept!
+  assert.equal(merged.progress.races?.['town|whoop75|acro']?.bestLap, 18.4);
+  assert.equal(merged.progress.races?.['town|whoop75|acro']?.bestTime, 55.0);
+  assert.ok(merged.progress.tutorials['rc-plane-controls']?.completedAt);
+  assert.ok(merged.progress.tutorials['rc-plane-turns']?.completedAt);
+
+  // Controllers & setups: union across both sides, and whoop75 merges distinct setup fields!
+  assert.deepEqual(Object.keys(merged.controllers).sort(), ['045e:02ea', '1209:4f54']);
+  assert.deepEqual(merged.setups.whoop75, { cameraTilt: 30, cameraFov: 100 });
+  assert.deepEqual(merged.setups.cadet, { autoBrake: true });
+
+  // Scalar preferences: newer remote wins, except showWelcome stays dismissed once dismissed anywhere
+  assert.equal(merged.language, 'en');
+  assert.equal(merged.soundVolume, 0.4);
+  assert.equal(merged.showWelcome, false);
+  assert.equal(merged.updatedAt, 5000);
+});
+
+test('2-way merge prefers calibrated controller over uncalibrated placeholder even if uncalibrated is newer', () => {
+  const local: Profile = {
+    ...defaultProfile(),
+    updatedAt: 1000,
+    controllers: { '1209:4f54': radioCalibrated },
+  };
+  const remote: Profile = {
+    ...defaultProfile(),
+    updatedAt: 9000,
+    controllers: { '1209:4f54': { type: 'radio', name: 'Pocket' } },
+  };
+  const merged = mergeProfile(local, remote);
+  assert.ok(merged.controllers['1209:4f54']?.mapping?.roll);
+});
+
+test('3-way offline merge preserves independent edits on two devices and honors deletions', () => {
+  const base: Profile = {
+    ...defaultProfile(),
+    updatedAt: 1000,
+    soundVolume: 0.7,
+    controllers: {
+      '1209:4f54': radioCalibrated,
+      '045e:02ea': gamepadCalibrated,
+    },
+    setups: {
+      whoop75: { cameraTilt: 25, cameraFov: 95 },
+      cadet: { autoBrake: false },
+    },
+  };
+
+  // Device A (older): lowers soundVolume, deletes Xbox pad, tweaks graphics shadows, changes whoop cameraTilt
+  const deviceA: Profile = {
+    ...structuredClone(base),
+    updatedAt: 2000,
+    soundVolume: 0.3,
+    graphics: { ...base.graphics, shadows: 'all' },
+    controllers: { '1209:4f54': radioCalibrated },
+    setups: { whoop75: { cameraTilt: 35, cameraFov: 95 }, cadet: { autoBrake: false } },
+  };
+
+  // Device B (newer): switches language to es, changes lookMode, tweaks graphics fov, changes whoop cameraFov, deletes cadet setup
+  const deviceB: Profile = {
+    ...structuredClone(base),
+    updatedAt: 3000,
+    language: 'es',
+    lookMode: 'stay',
+    graphics: { ...base.graphics, fov: { ...base.graphics.fov, onboard: 105 } },
+    setups: { whoop75: { cameraTilt: 25, cameraFov: 110 } },
+  };
+
+  const merged = mergeProfile(deviceA, deviceB, { base, now: 4000 });
+
+  // Independent scalar & nested edits from BOTH devices survive!
+  assert.equal(merged.soundVolume, 0.3);
+  assert.equal(merged.language, 'es');
+  assert.equal(merged.lookMode, 'stay');
+  assert.equal(merged.graphics.shadows, 'all');
+  assert.equal(merged.graphics.fov.onboard, 105);
+
+  // Deletions from each side are honored when the other side didn't edit that entry!
+  assert.deepEqual(Object.keys(merged.controllers), ['1209:4f54']);
+  assert.equal(merged.setups.cadet, undefined);
+  // Independent setup fields on the same aircraft both survive!
+  assert.deepEqual(merged.setups.whoop75, { cameraTilt: 35, cameraFov: 110 });
+  assert.equal(merged.updatedAt, 4000);
+});
+
+test('3-way merge keeps an edited entry if the other device deleted it', () => {
+  const base: Profile = {
+    ...defaultProfile(),
+    updatedAt: 1000,
+    controllers: { '1209:4f54': radioCalibrated },
+  };
+  const deletedLocally: Profile = { ...structuredClone(base), updatedAt: 3000, controllers: {} };
+  const editedRemotely: Profile = {
+    ...structuredClone(base),
+    updatedAt: 2000,
+    controllers: { '1209:4f54': { ...radioCalibrated, name: 'My Pocket' } },
+  };
+
+  const merged = mergeProfile(deletedLocally, editedRemotely, { base });
+  assert.equal(merged.controllers['1209:4f54']?.name, 'My Pocket');
+});
