@@ -321,7 +321,7 @@ export const es = {
       noConnections: 'Aún no hay conexiones.',
       noLayoutsHere: 'Aún no hay distribuciones para esta conexión.',
       useLayout: 'Asignar esta',
-      issuesElsewhere: 'Añade o edita problemas en Problemas conocidos.',
+      issuesElsewhere: 'Los problemas de cualquier mando están en Problemas conocidos.',
       whichOn: (channel: string) => `¿Qué entrada está en ${channel}?`,
       whichOnHelp: 'Elige la entrada que envía este canal, o pon nombre a una nueva. Se guarda en la distribución mostrada.',
       detailsTitle: 'Datos del mando',

@@ -321,7 +321,7 @@ export const en = {
       noConnections: 'No connections yet.',
       noLayoutsHere: 'No layouts for this connection yet.',
       useLayout: 'Map this one',
-      issuesElsewhere: 'Add or edit issues in Known issues.',
+      issuesElsewhere: 'Issues about any controller are in Known issues.',
       whichOn: (channel: string) => `Which input is on ${channel}?`,
       whichOnHelp: 'Pick the input that sends this channel, or name a new one. It is saved in the layout shown.',
       detailsTitle: 'Controller details',

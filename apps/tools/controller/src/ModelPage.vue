@@ -3,7 +3,7 @@
 // actions, how it connects, how each browser reads it (layouts), and its known issues.
 import { computed, reactive, ref, shallowRef, watch } from 'vue';
 import {
-  FACT_STATUSES, INPUT_KINDS, slug, type ChannelFact, type ControllerDb, type FactStatus, type KnownInput, type KnownLayout, type Source,
+  FACT_STATUSES, INPUT_KINDS, slug, type ChannelFact, type ControllerDb, type FactStatus, type KnownInput, type KnownIssue, type KnownLayout, type Source,
 } from '@f-light/core/controllers/db';
 import { mapChannel, type AnyRecord, type RecordKind } from '@f-light/core/controllers/edit';
 import { controllerSvg, type LiveValue } from '@f-light/core/controllers/drawing';
@@ -27,6 +27,7 @@ import Live from './Live.vue';
 import { usePadValues } from './padValues';
 import DrawingEditor from './DrawingEditor.vue';
 import Modal from './Modal.vue';
+import IssueDialog from './IssueDialog.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
 import { ACTION_GROUPS, TYPE_ICON, actionGroup, actionGroupName, actionName, meter } from './ui';
 
@@ -60,6 +61,7 @@ const model = computed(() => props.db.models.find((m) => m.id === props.modelId)
 const inputs = computed(() => inputsOf(props.db, props.modelId));
 const connections = computed(() => props.db.connections.filter((c) => c.modelId === props.modelId));
 const layoutsOf = (connectionId: string) => props.db.layouts.filter((l) => l.connectionId === connectionId);
+const editingIssue = ref<KnownIssue | 'new' | null>(null);
 const issues = computed(() => props.db.issues.filter((i) => i.modelIds.includes(props.modelId)));
 const inputLabel = (id: string) => inputs.value.find((i) => i.id === id)?.label ?? id;
 const issuesHere = computed(() => new Set(issuesFor(props.db, props.modelId, props.sys).map((i) => i.id)));
@@ -827,10 +829,17 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
           <span v-if="issuesHere.has(i.id)" class="pill here">{{ tr.appliesHere }}</span>
         </div>
         <p v-if="i.details" class="small muted">{{ i.details }}</p>
-        <a v-if="i.url" :href="i.url" target="_blank" rel="noopener noreferrer" class="small">{{ tr.link }} ↗</a>
+        <div class="row">
+          <a v-if="i.url" :href="i.url" target="_blank" rel="noopener noreferrer" class="small">{{ tr.link }} ↗</a>
+          <span class="grow" />
+          <button type="button" class="sm ghost" @click="editingIssue = i">{{ tr.edit }}</button>
+        </div>
       </div>
+      <div><button type="button" :title="tr.tips.addIssue" @click="editingIssue = 'new'">＋ {{ tr.addIssue }}</button></div>
       <p class="small faint">{{ ux.issuesElsewhere }}</p>
     </div>
+    <IssueDialog v-if="editingIssue" :db="db" :busy="busy" :issue="editingIssue === 'new' ? null : editingIssue" :model-id="modelId" :sys="sys"
+      @save="(i) => { emit('save', 'issue', i); editingIssue = null; }" @close="editingIssue = null" />
 
     <DrawingEditor v-if="editingDrawing && model" :type="model.type" :model-name="model.name" :inputs="inputs" :busy="busy"
       @save-many="(list) => emit('saveMany', list)" @close="editingDrawing = false" />
