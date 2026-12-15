@@ -40,7 +40,7 @@ const error = ref('');
 
 const country = ref('');
 const band = ref<number | null>(null);
-const stage = ref<'choice' | 'registration' | 'signin' | 'guest'>('choice');
+const stage = ref<'choice' | 'registration' | 'ready' | 'signin' | 'guest'>('choice');
 const countries = computed(() => {
   const names = new Intl.DisplayNames([i18n.realCurrentLang], { type: 'region' });
   return Object.keys(ACCOUNT_AGES).map(code => ({ code, label: names.of(code) ?? code }))
@@ -55,7 +55,8 @@ async function onEligibility() {
   busy.value = false;
   if (!res.ok) { error.value = formatError(res.code); return; }
   if (!res.data.eligible) emit('optOut');
-  stage.value = res.data.eligible ? 'signin' : 'guest';
+  passwordMode.value = false;
+  stage.value = res.data.eligible ? 'ready' : 'guest';
   country.value = '';
   band.value = null;
 }
@@ -305,7 +306,7 @@ function onSyncClick() {
       </section>
     </template>
 
-    <section v-else-if="!user && stage !== 'signin'" class="card">
+    <section v-else-if="!user && stage !== 'signin' && stage !== 'ready'" class="card">
       <h2>{{ t.account.signInTitle }}</h2>
       <p class="sd">{{ t.account.signInNote }}</p>
       <div v-if="stage === 'choice'" class="btns">
@@ -343,7 +344,8 @@ function onSyncClick() {
       <section class="card">
         <h2>{{ t.account.signInTitle }}</h2>
         <p class="sd">{{ t.account.signInNote }}</p>
-        <button :disabled="busy" @click="stage = 'registration'; clearNotice()">{{ t.account.register }}</button>
+        <p v-if="stage === 'ready'" class="sd">{{ t.account.registerNote }}</p>
+        <button v-else :disabled="busy" @click="stage = 'registration'; clearNotice()">{{ t.account.register }}</button>
 
         <div class="field">
           <label for="acc-email">{{ t.account.email }}</label>
@@ -372,7 +374,7 @@ function onSyncClick() {
                 </button>
                 <button :disabled="busy" @click="onSendOtp">{{ t.account.resendCode }}</button>
               </template>
-              <button v-if="providers.emailPassword" :disabled="busy" @click="passwordMode = true; clearNotice()">
+              <button v-if="providers.emailPassword && stage !== 'ready'" :disabled="busy" @click="passwordMode = true; clearNotice()">
                 {{ t.account.usePasswordInstead }}
               </button>
             </div>
