@@ -101,6 +101,21 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] WebXR: Reset view recentres the headset too (2026-12-15).
 - [x] Dev server: a change to the render code reloads the page (2026-12-15), instead of
       hot-swapping modules under a running scene ("program is null").
+- [x] A standard gamepad's Start (button 9) opens the menu by default (2026-12-15).
+- [x] Stick mode moves only radio and gamepad setups (2026-12-15); flight sticks, yokes and
+      wheels keep their axes, and the setup says so.
+- [x] Rate switch (2026-12-15, `rates`): low/high rates on a controller switch.
+- [x] Trim and other centred levers on two buttons in the controller setup (2026-12-15).
+- [x] Pairs of buttons for roll, pitch or yaw ramp like keys (2026-12-15).
+- [x] A radio switch sent as buttons with none for the middle (2026-12-15).
+- [x] Step a switch or the flaps up and down on a hat (2026-12-15).
+- [x] Nudge the collective on two buttons (2026-12-15).
+- [x] Manifold pressure gauge in the helicopter cabin (2026-12-15).
+- [x] Tourer cabin panel (2026-12-15): throttle and mixture knobs, a flap lever and switches.
+- [x] Windsock on the town airfield (2026-12-15).
+- [x] Controller chip only while a controller is the active input (2026-12-15).
+- [x] Keyboard spring throttle for drones (2026-12-15): a Settings switch; the power goes back to half
+      when the keys are let go.
 
 ## Trees and vegetation
 - [x] Tree draw-call readout: `?debug=1` shows draw calls, instances and triangles per pass
@@ -392,3 +407,9 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       airport search index.)*
 - [x] Per-source `sample_bbox` overrides in `sources` (checked 2026-12-15): already a column in
       `data/index.sqlite` and a field of a source (`apps/tools/geodata/src/db.ts`, `sources.ts`).
+- [x] Add sources and edit their verification date, licence notes and bounding boxes from the
+      admin UI (2026-12-15), with checks on each field.
+- [x] Test a source's endpoint from its editor (2026-12-15).
+- [x] Coverage layer on the map (2026-12-15): job areas with their zoom range and m/px, and built
+      places.
+- [x] Archive a built place from the Places manager (2026-12-15).

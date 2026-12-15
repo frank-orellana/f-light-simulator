@@ -172,8 +172,8 @@ on screen, the rest is on the selection screens.
   The note about the controller's mode switch shows only when such a switch is set up.
 - Stick mode: the mock's descriptions of Modes 1, 3 and 4 are swapped around. The app keeps
   its own (Mode 1: elevator and rudder left, throttle and aileron right).
-- Controller chip: the app has no "active input" yet; in flight it shows while a controller
-  is connected.
+- Controller chip: in flight it shows only while a controller is the active input (the last
+  source moved), not merely while one is connected.
 - Key response (how far and fast keys move the controls) is not in the mock; it stays as its
   own card under Keyboard in Settings > Controls.
 - Sound has a Volume card in Settings > General (not in the mock).
