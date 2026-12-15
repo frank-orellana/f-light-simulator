@@ -201,6 +201,7 @@ export const en = {
   },
   pilot: 'Pilot',
   stickModeNote: 'The mode you fly in. Every controller and the on-screen sticks follow it.',
+  stickModeTwoSticksOnly: 'Stick mode only moves the controls of radios and gamepads. A flight stick, yoke or wheel keeps its axes: its stick is pitch and roll, its lever the throttle.',
   stickModeShared: 'The same setting as in Settings > Controls: saving applies it to all your controllers.',
   radioModeMismatch: (mode: number) =>
     `This radio was calibrated in Mode ${mode}. If you also changed the mode in the radio's own settings and the controls now move the wrong way, run the guided calibration again.`,

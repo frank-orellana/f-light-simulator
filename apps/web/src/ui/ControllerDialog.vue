@@ -337,6 +337,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
                 </select>
               </label>
               <p class="muted">{{ modeMismatch ? t.radioModeMismatch(calibratedMode) : t.stickModeShared }}</p>
+              <p v-if="!usesStickMode(type)" class="muted">{{ t.stickModeTwoSticksOnly }}</p>
               <template v-if="others.length">
                 <label class="field">{{ t.copySetupFrom }}
                   <select v-model="copyKey">

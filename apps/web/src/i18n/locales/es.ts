@@ -200,6 +200,7 @@ export const es: Messages = {
   },
   pilot: 'Piloto',
   stickModeNote: 'El modo en que vuelas. Todos los mandos y los sticks en pantalla lo siguen.',
+  stickModeTwoSticksOnly: 'El modo de sticks solo mueve los controles de emisoras y mandos. Un joystick de vuelo, un yugo o un volante mantiene sus ejes: su palanca es cabeceo y alabeo, y su acelerador el gas.',
   stickModeShared: 'El mismo ajuste que en Ajustes > Controles: al guardar se aplica a todos tus mandos.',
   radioModeMismatch: (mode: number) =>
     `Esta radio se calibró en Modo ${mode}. Si también cambiaste el modo en los ajustes de la propia radio y los controles se mueven al revés, repite la calibración guiada.`,
