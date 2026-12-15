@@ -1496,7 +1496,9 @@ onErrorCaptured((_err, instance) => {
     v-if="showSticks" :mode="profile.stickMode" :touchable="touchable"
     :hint="trainingStickHint" :speed-state="trainingSnapshot?.speedState ?? null"
     :steer-cue="trainingSnapshot?.steerCue ?? null"
+    :flaps="flownFlaps ? touch.flaps.notch : undefined"
     @move="(side, x, y) => (touch.sticks[side] = { x, y })"
+    @flaps="touch.stepFlaps"
   />
 </template>
 
