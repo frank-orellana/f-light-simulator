@@ -1041,6 +1041,7 @@ const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
 /** Throttle above which the fly timer runs, as Betaflight's (which counts above its idle). */
 const FLY_TIMER_THROTTLE = 0.05;
 let lastSimTime = 0;
+let frameTime = 0; // s, averaged over the last frames
 
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
@@ -1144,7 +1145,11 @@ function frame(elapsed: number) {
   status.rotorWarning = !r || s.crashed ? undefined
     : r.lowRpm ? 'lowRpm' : r.lowG ? 'lowG' : r.vortexRing ? 'vortexRing' : r.highRpm ? 'highRpm' : undefined;
   status.orientation = [...s.orientation] as Quat; // a copy: the model turns its own in place, unseen by Vue
-  if (elapsed > 0) status.fps = status.fps ? status.fps * 0.95 + 0.05 / elapsed : 1 / elapsed;
+  // Over the average frame time: an average of each frame's rate reads high when they are uneven.
+  if (elapsed > 0 && elapsed < 1) { // longer: the tab was hidden
+    frameTime = frameTime ? frameTime * 0.95 + elapsed * 0.05 : elapsed;
+    status.fps = 1 / frameTime;
+  }
   if (speedCheck) {
     const { real, simRate } = speedCheck.update(s.position, session.sim.time, running);
     status.devSpeed = real;
