@@ -50,11 +50,25 @@ export interface MadeOn {
   pad?: { id: string; mapping: string; axes: number; buttons: number };
 }
 
-/** Everything that should follow a player between devices. */
+export type FormFactor = 'phone' | 'tablet' | 'desktop' | 'xr';
+type Layout = Pick<Profile, 'touch' | 'osd'>;
+type Layouts = Partial<Record<FormFactor, Layout>>;
+
+function normalizeLayouts(raw: Layouts): Layouts {
+  const layouts: Layouts = {};
+  for (const form of ['phone', 'tablet', 'desktop', 'xr'] as const) {
+    const value = raw[form];
+    if (value) layouts[form] = { touch: value.touch === 'off' ? 'off' : 'on', osd: normalizeOsd(value.osd) };
+  }
+  return layouts;
+}
+
+/** Local play state. Cloud profiles omit device settings and group layouts by form factor. */
 export interface Profile {
   version: 2;
   updatedAt: number;
   language: string | null; // null = follow the browser
+  layoutsByForm?: Layouts;
   touch: TouchMode;
   controllers: Record<string, ControllerProfile>; // keyed by controllerKey (the model)
   // The last choice on the start screen; map: see maps.ts; assist: assist.ts; tutorial: tutorials.ts;
@@ -256,7 +270,7 @@ export function migrateProfile(saved: unknown): Profile {
     // lookStays (one day on 2026-12-15) became lookMode 'stay'.
     const { lookStays, ...saved } = p as Partial<Profile> & { lookStays?: unknown };
     return {
-      ...defaultProfile(), ...saved, graphics: normalizeGraphics(saved.graphics), osd: normalizeOsd(saved.osd),
+      ...defaultProfile(), ...saved, layoutsByForm: saved.layoutsByForm ? normalizeLayouts(saved.layoutsByForm) : undefined, graphics: normalizeGraphics(saved.graphics), osd: normalizeOsd(saved.osd),
       keys: normalizeKeys(saved.keys), keyRates: normalizeKeyRates(saved.keyRates), controllers: byModel(saved.controllers ?? {}),
       setups: normalizeSetups(saved.setups),
       progress: normalizeProgress(saved.progress),
@@ -279,4 +293,23 @@ export function migrateProfile(saved: unknown): Profile {
     return { ...defaultProfile(), ...rest, version: 2, controllers };
   }
   return defaultProfile();
+}
+
+export type CloudProfile = Omit<Profile, 'graphics' | 'flight' | 'touch' | 'osd'> & Partial<Layout>;
+
+/** Keep legacy layouts readable until a client can assign them to a form factor. */
+export function cloudProfile(profile: Profile, form?: FormFactor): CloudProfile {
+  const { graphics, flight, touch, osd, layoutsByForm, ...shared } = profile;
+  if (!form && !layoutsByForm) return { ...shared, touch, osd };
+  return { ...shared, layoutsByForm: form ? { ...layoutsByForm, [form]: { touch, osd } } : layoutsByForm };
+}
+
+export function profileForDevice(raw: unknown, form: FormFactor, local: Profile): Profile {
+  const remote = migrateProfile(raw);
+  const layout = remote.layoutsByForm ? remote.layoutsByForm[form] ?? local : remote;
+  return { ...remote, touch: layout.touch, osd: layout.osd, graphics: local.graphics, flight: local.flight };
+}
+
+export function guestProfile(local: Profile): Profile {
+  return { ...defaultProfile(), graphics: local.graphics, flight: local.flight, telemetry: local.telemetry };
 }

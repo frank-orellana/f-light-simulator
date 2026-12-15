@@ -4,7 +4,7 @@
 // - controllers & aircraft setups: 3-way key-wise merge with base (supports edits and deletes);
 //   2-way union by key without base so guest calibrations/setups are never wiped on first sign-in.
 // - showWelcome: stays dismissed once dismissed on either side (local && remote).
-// - preferences (scalar fields, flight, graphics, osd, keys, keyRates): 3-way field-wise merge
+// - preferences (scalar fields, active form layout, keys, keyRates): 3-way field-wise merge
 //   when base is present; newer updatedAt wins on same-field conflict (local breaks ties).
 import { type ControllerProfile, type Profile } from './profile.ts';
 import { mergeProgress } from './progress.ts';
@@ -206,11 +206,12 @@ export function mergeProfile(
     language: pick(local.language, remote.language, base?.language, localNewer),
     touch: pick(local.touch, remote.touch, base?.touch, localNewer),
     controllers: mergeControllers(local.controllers, remote.controllers, base?.controllers, localNewer),
-    flight: mergeObject(local.flight, remote.flight, base?.flight, localNewer),
+    flight: clone(local.flight),
     setups: mergeSetups(local.setups, remote.setups, base?.setups, localNewer),
     progress: mergeProgress(local.progress, remote.progress),
-    telemetry: pick(local.telemetry, remote.telemetry, base?.telemetry, localNewer),
-    graphics: mergeObject(local.graphics, remote.graphics, base?.graphics, localNewer),
+    telemetry: local.telemetry && remote.telemetry,
+    graphics: clone(local.graphics),
+    layoutsByForm: clone(remote.layoutsByForm),
     osd: mergeObject(local.osd, remote.osd, base?.osd, localNewer),
     keys: mergeObject(local.keys, remote.keys, base?.keys, localNewer),
     keyRates: mergeObject(local.keyRates, remote.keyRates, base?.keyRates, localNewer),

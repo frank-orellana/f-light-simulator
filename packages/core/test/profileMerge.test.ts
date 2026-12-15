@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultProfile, type ControllerProfile, type Profile } from '../src/profile.ts';
+import { cloudProfile, guestProfile, migrateProfile, profileForDevice, defaultProfile, type ControllerProfile, type Profile } from '../src/profile.ts';
 import { mergeProfile } from '../src/profileMerge.ts';
 import { recordRaceResult, recordTutorialCompletion } from '../src/progress.ts';
 
@@ -128,7 +128,7 @@ test('3-way offline merge preserves independent edits on two devices and honors 
   assert.equal(merged.language, 'es');
   assert.equal(merged.lookMode, 'stay');
   assert.equal(merged.graphics.shadows, 'all');
-  assert.equal(merged.graphics.fov.onboard, 105);
+  assert.equal(merged.graphics.fov.onboard, base.graphics.fov.onboard);
 
   // Deletions from each side are honored when the other side didn't edit that entry!
   assert.deepEqual(Object.keys(merged.controllers), ['1209:4f54']);
@@ -153,4 +153,31 @@ test('3-way merge keeps an edited entry if the other device deleted it', () => {
 
   const merged = mergeProfile(deletedLocally, editedRemotely, { base });
   assert.equal(merged.controllers['1209:4f54']?.name, 'My Pocket');
+});
+
+test('cloud layouts stay separate, device settings stay local and opt-out wins offline', () => {
+  const phone = defaultProfile();
+  phone.touch = 'off';
+  phone.osd.show = Object.fromEntries(Object.entries(phone.osd.show).map(([k, v]) => [k, !v])) as typeof phone.osd.show;
+  phone.flight.map = 'phone-map';
+  phone.telemetry = false;
+  const cloud = cloudProfile(phone, 'phone');
+  for (const key of ['graphics', 'flight', 'touch', 'osd']) assert.ok(!(key in cloud));
+  const desktop = defaultProfile();
+  desktop.updatedAt = 500;
+  desktop.graphics.fov.onboard = 105;
+  const remote = profileForDevice(cloud, 'desktop', desktop);
+  const merged = mergeProfile(desktop, remote);
+  assert.equal(merged.touch, 'on');
+  assert.equal(merged.telemetry, false);
+  assert.equal(mergeProfile(phone, desktop).telemetry, false);
+  assert.deepEqual(merged.graphics, desktop.graphics);
+  assert.deepEqual(merged.flight, desktop.flight);
+  const saved = cloudProfile(migrateProfile(cloudProfile(merged, 'desktop')));
+  assert.equal(profileForDevice(saved, 'phone', desktop).touch, 'off');
+  assert.deepEqual(profileForDevice(saved, 'phone', desktop).osd.show, phone.osd.show);
+  assert.equal(profileForDevice(saved, 'desktop', phone).touch, 'on');
+  assert.equal(profileForDevice(phone, 'phone', desktop).touch, 'off');
+  assert.deepEqual(guestProfile({ ...merged, controllers: { pad: gamepadCalibrated }, language: 'es' }),
+    { ...defaultProfile(), graphics: desktop.graphics, flight: desktop.flight, telemetry: false });
 });
