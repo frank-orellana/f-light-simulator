@@ -842,7 +842,19 @@
    "label": "Rocker",
    "kind": "stick",
    "order": 5,
-   "actions": [],
+   "actions": [
+    {
+     "name": "trim",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
+      }
+     ]
+    }
+   ],
    "status": "looked_up",
    "sources": [
     {
@@ -867,19 +879,7 @@
    "label": "POV hat",
    "kind": "hat",
    "order": 6,
-   "actions": [
-    {
-     "name": "view",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ],
+   "actions": [],
    "status": "looked_up",
    "sources": [
     {
@@ -1013,20 +1013,7 @@
    "label": "Button 4",
    "kind": "button",
    "order": 10,
-   "actions": [
-    {
-     "name": "gear",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
-       "at": "2026-12-14",
-       "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
-      }
-     ]
-    }
-   ],
+   "actions": [],
    "status": "guessed",
    "sources": [
     {
@@ -1047,19 +1034,120 @@
   {
    "id": "thrustmaster-tflight-hotas-one/b5",
    "modelId": "thrustmaster-tflight-hotas-one",
-   "label": "Button 5",
+   "label": "Button 5 (X)",
    "kind": "button",
    "order": 11,
+   "actions": [],
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
+     "at": "2026-12-14",
+     "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 54,
+    "y": 42
+   },
+   "momentary": true,
+   "short": "X (5)",
+   "where": "throttle, face"
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/b6",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Button 6 (A)",
+   "kind": "button",
+   "order": 12,
    "actions": [
     {
-     "name": "flaps",
-     "status": "looked_up",
+     "name": "parkingBrake",
+     "status": "guessed",
      "sources": [
       {
-       "kind": "web",
-       "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
-       "at": "2026-12-14",
-       "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
+      }
+     ]
+    }
+   ],
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
+     "at": "2026-12-14",
+     "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 64,
+    "y": 50
+   },
+   "momentary": true,
+   "short": "A (6)",
+   "where": "throttle, face"
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/b7",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Button 7 (B)",
+   "kind": "button",
+   "order": 13,
+   "actions": [
+    {
+     "name": "gear",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
+      }
+     ]
+    }
+   ],
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
+     "at": "2026-12-14",
+     "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "at": {
+    "x": 68,
+    "y": 61
+   },
+   "momentary": true,
+   "short": "B (7)",
+   "where": "throttle, face"
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/b8",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Button 8 (Y)",
+   "kind": "button",
+   "order": 14,
+   "actions": [
+    {
+     "name": "spoilers",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
       }
      ]
     }
@@ -1077,81 +1165,11 @@
    "updatedAt": 1797206400000,
    "at": {
     "x": 54,
-    "y": 42
-   },
-   "momentary": true
-  },
-  {
-   "id": "thrustmaster-tflight-hotas-one/b6",
-   "modelId": "thrustmaster-tflight-hotas-one",
-   "label": "Button 6",
-   "kind": "button",
-   "order": 12,
-   "actions": [],
-   "status": "guessed",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
-     "at": "2026-12-14",
-     "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797206400000,
-   "at": {
-    "x": 64,
-    "y": 50
-   },
-   "momentary": true
-  },
-  {
-   "id": "thrustmaster-tflight-hotas-one/b7",
-   "modelId": "thrustmaster-tflight-hotas-one",
-   "label": "Button 7",
-   "kind": "button",
-   "order": 13,
-   "actions": [],
-   "status": "guessed",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
-     "at": "2026-12-14",
-     "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797206400000,
-   "at": {
-    "x": 68,
-    "y": 61
-   },
-   "momentary": true
-  },
-  {
-   "id": "thrustmaster-tflight-hotas-one/b8",
-   "modelId": "thrustmaster-tflight-hotas-one",
-   "label": "Button 8",
-   "kind": "button",
-   "order": 14,
-   "actions": [],
-   "status": "guessed",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
-     "at": "2026-12-14",
-     "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797206400000,
-   "at": {
-    "x": 54,
     "y": 60
    },
-   "momentary": true
+   "momentary": true,
+   "short": "Y (8)",
+   "where": "throttle, face"
   },
   {
    "id": "thrustmaster-tflight-hotas-one/view-button",
@@ -1161,13 +1179,13 @@
    "order": 15,
    "actions": [
     {
-     "name": "reset",
-     "status": "looked_up",
+     "name": "view",
+     "status": "guessed",
      "sources": [
       {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
       }
      ]
     }
@@ -1226,6 +1244,78 @@
    },
    "momentary": true,
    "where": "base"
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/b10",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Button 10",
+   "kind": "button",
+   "order": 17,
+   "actions": [
+    {
+     "name": "flaps",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
+      }
+     ]
+    }
+   ],
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "owner",
+     "at": "2026-12-15",
+     "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "where": "throttle, back: more flaps (lower) in MSFS",
+   "at": {
+    "x": 24,
+    "y": 70
+   },
+   "momentary": true
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/b9",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Button 9",
+   "kind": "button",
+   "order": 18,
+   "actions": [
+    {
+     "name": "flaps",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
+      }
+     ]
+    }
+   ],
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "owner",
+     "at": "2026-12-15",
+     "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "where": "throttle, back: less flaps (upper) in MSFS",
+   "at": {
+    "x": 24,
+    "y": 60
+   },
+   "momentary": true
   },
   {
    "id": "nintendo-switch-pro/left-x",

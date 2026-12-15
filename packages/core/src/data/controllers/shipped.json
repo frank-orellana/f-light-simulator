@@ -620,21 +620,8 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797299422779,
-   "actions": [
-    {
-     "name": "gear",
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
-       "at": "2026-12-14",
-       "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
-      }
-     ]
-    }
-   ]
+   "updatedAt": 1797300940505,
+   "actions": []
   },
   {
    "id": "t-flight-hotas-one-g0gux2/b5",
@@ -664,21 +651,8 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797299422792,
-   "actions": [
-    {
-     "name": "flaps",
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/",
-       "at": "2026-12-14",
-       "title": "Fly Away Simulation: default HOTAS One bindings in MSFS 2024"
-      }
-     ]
-    }
-   ]
+   "updatedAt": 1797300940518,
+   "actions": []
   },
   {
    "id": "t-flight-hotas-one-g0gux2/b6",
@@ -708,8 +682,20 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797299422804,
-   "actions": []
+   "updatedAt": 1797300940532,
+   "actions": [
+    {
+     "name": "parkingBrake",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "t-flight-hotas-one-g0gux2/b7",
@@ -739,8 +725,20 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797299422815,
-   "actions": []
+   "updatedAt": 1797300940545,
+   "actions": [
+    {
+     "name": "gear",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "t-flight-hotas-one-g0gux2/b8",
@@ -770,8 +768,20 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797299422826,
-   "actions": []
+   "updatedAt": 1797300940556,
+   "actions": [
+    {
+     "name": "spoilers",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "t-flight-hotas-one-g0gux2/button-13",
@@ -803,6 +813,7 @@
    "label": "Button B3 (9)",
    "kind": "button",
    "momentary": true,
+   "where": "Throttle, back: less flaps (upper) in MSFS",
    "at": {
     "x": 24,
     "y": 60
@@ -816,8 +827,20 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797299422849,
-   "actions": []
+   "updatedAt": 1797300940604,
+   "actions": [
+    {
+     "name": "flaps",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "t-flight-hotas-one-g0gux2/button-b4-10",
@@ -825,7 +848,7 @@
    "label": "Button B4 (10)",
    "kind": "button",
    "momentary": true,
-   "where": "Throttle, index finger",
+   "where": "Throttle, back: more flaps (lower) in MSFS",
    "at": {
     "x": 24,
     "y": 70
@@ -839,8 +862,20 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797299422860,
-   "actions": []
+   "updatedAt": 1797300940591,
+   "actions": [
+    {
+     "name": "flaps",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "t-flight-hotas-one-g0gux2/button-b5-15",
@@ -913,7 +948,7 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797299422893,
+   "updatedAt": 1797300940492,
    "actions": []
   },
   {
@@ -943,7 +978,7 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797299717705,
+   "updatedAt": 1797300940580,
    "actions": [
     {
      "name": "menu",
@@ -985,8 +1020,20 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797299422917,
-   "actions": []
+   "updatedAt": 1797300940464,
+   "actions": [
+    {
+     "name": "trim",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "t-flight-hotas-one-g0gux2/stick-x",
@@ -1225,7 +1272,7 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797299422973,
+   "updatedAt": 1797300940568,
    "actions": [
     {
      "name": "view",
