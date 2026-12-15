@@ -8,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { ensureSourcesSeeded, lookupFaaAirport, openIndex } from './db.ts';
+import { ensureSourcesSeeded, getSource, lookupFaaAirport, openIndex, updateSource, upsertSources } from './db.ts';
 import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { createJob, JOBS, jobSummary, listJobSummaries, loadJobs, rebuildIndex, runJob, writeConsumerDoc } from './jobs.ts';
 import type { CreateJobInput } from './jobs.ts';
@@ -20,9 +20,18 @@ import { BUILDER_VERSION, ftToM } from './place/manifest.ts';
 import { getOrBakeWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
 import { SyncError, syncPlaceToWeb, type SyncPlaceResult } from './place/sync.ts';
 import { enrichAirportMapItems, getPoiDetail, listFeaturedPois, loadBuiltPlaces } from './poi.ts';
-import { boxesIntersect, loadTileSourcesFromDb, publicSource } from './sources.ts';
-import type { TileSource } from './sources.ts';
-import { estimateSelection, getTile, HttpError, httpErr, probeAll, sleep, tileWgsBBox } from './tiles.ts';
+import { checkSourceEdit } from './sourceEdit.ts';
+import { boxesIntersect, loadTileSourcesFromDb, publicSource, toTileSources } from './sources.ts';
+import type { SourceRecord, TileSource } from './sources.ts';
+import {
+  estimateSelection,
+  getTile,
+  HttpError,
+  httpErr,
+  probeAll,
+  sleep,
+  tileWgsBBox,
+} from './tiles.ts';
 import type { EstimateRequest } from './tiles.ts';
 
 const HOST = '127.0.0.1';
@@ -480,6 +489,28 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (req.method === 'GET' && p === '/api/sources') {
     reloadSourcesFromDb();
     return send(res, 200, SOURCES.map(publicSource));
+  }
+  if (req.method === 'POST' && p === '/api/sources') {
+    const { fields, errors } = checkSourceEdit(await readBody(req), true);
+    if (errors.length) throw httpErr(400, errors.join(' '));
+    if (getSource(db, fields.id!)) throw httpErr(409, 'A source with that id already exists.');
+    const kind = fields.sample_type === 'terrarium' ? 'dem' : 'imagery';
+    upsertSources(db, [{ kind, coverage: '', licence: '', verification: 'unverified', ...fields } as SourceRecord]);
+    reloadSourcesFromDb();
+    return send(res, 200, getSource(db, fields.id!));
+  }
+  const srcM = p.match(/^\/api\/sources\/([^/]+)$/);
+  if (srcM) {
+    const row = getSource(db, decodeURIComponent(srcM[1]));
+    if (!row) throw httpErr(404, 'no such source');
+    if (req.method === 'GET') return send(res, 200, row);
+    if (req.method === 'PATCH') {
+      const { fields, errors } = checkSourceEdit(await readBody(req));
+      if (errors.length) throw httpErr(400, errors.join(' '));
+      updateSource(db, row.id, fields);
+      reloadSourcesFromDb();
+      return send(res, 200, getSource(db, row.id));
+    }
   }
   if (req.method === 'GET' && p === '/api/airports') {
     return send(res, 200, await searchAirports(q.get('q') || '', db));

@@ -407,3 +407,16 @@ export function lookupFaaAirport(db: DatabaseSync, codes: string[]): FaaAirportD
   }
   return null;
 }
+
+export function getSource(db: DatabaseSync, id: string): SourceRecord | undefined {
+  return db.prepare('SELECT * FROM sources WHERE id = ?').get(id) as unknown as SourceRecord | undefined;
+}
+
+/** Writes only the given columns. Keys must come from checkSourceEdit, which allows known columns only. */
+export function updateSource(db: DatabaseSync, id: string, fields: Partial<SourceRecord>): void {
+  const keys = Object.keys(fields).filter((k) => k !== 'id');
+  if (!keys.length) return;
+  const set = keys.map((k) => `${k} = ?`).join(', ');
+  const values = keys.map((k) => (fields as Record<string, string | number | null>)[k] ?? null);
+  db.prepare(`UPDATE sources SET ${set} WHERE id = ?`).run(...values, id);
+}

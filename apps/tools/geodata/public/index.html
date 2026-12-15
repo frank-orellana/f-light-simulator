@@ -42,6 +42,13 @@ button.ghost{border-color:transparent;background:transparent;color:var(--muted)}
 button.ghost:hover:not(:disabled){background:#e2e8f0;color:var(--ink)}
 button.sm{padding:3px 8px;font-size:11.5px}
 button:disabled{opacity:.45;cursor:default}
+#srcDlg{border:1px solid var(--border-strong);border-radius:var(--radius);padding:14px 16px;width:min(560px,94vw);box-shadow:0 12px 40px rgba(15,23,42,.25)}
+#srcDlg h3{margin:0 0 8px;font-size:14px}
+#srcDlg .grid{display:grid;grid-template-columns:130px 1fr;gap:6px 10px;align-items:center}
+#srcDlg .grid input,#srcDlg .grid select,#srcDlg .grid textarea{width:100%;font:inherit}
+#srcDlg textarea{padding:5px 8px;border:1px solid var(--border-strong);border-radius:6px;resize:vertical}
+#srcDlg .foot{display:flex;gap:6px;justify-content:flex-end;align-items:center;margin-top:10px}
+#srcDlg .foot .small{margin-right:auto}
 .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:5px 0}.row>input[type=text]{flex:1;min-width:120px}
 .small{font-size:11.5px;color:var(--muted)}.err{color:var(--err-fg)}.ok{color:var(--ok-fg)}
 .pills{display:inline-flex;background:#f1f5f9;padding:2px;border-radius:7px;border:1px solid var(--border);gap:2px}
@@ -155,7 +162,7 @@ code{background:#eef2f6;padding:1px 4px;border-radius:4px;font-size:11.5px;user-
     </div>
   </div>
   <div class="row"><span class="tipwrap" data-tip="Tests which sources have real tiles at the pinned Location (skips out-of-region sources locally and rejects 404s or blank solid tiles)."><button id="probeBtn" disabled>Check coverage here</button></span><span class="tipwrap" data-tip="Clear the currently selected source and hide its live preview overlay."><button id="unpickBtn" disabled>Unselect</button></span><span id="probeStat" class="small"></span></div>
-  <div class="row small"><label data-tip="Sources that are blocked for automated download, non-commercial, or still require legal verification before shipping are hidden by default."><input type="checkbox" id="showNotRec"> Show not-recommended sources (<span id="notRecCount">0</span>)</label></div>
+  <div class="row small"><label data-tip="Sources that are blocked for automated download, non-commercial, or still require legal verification before shipping are hidden by default."><input type="checkbox" id="showNotRec"> Show not-recommended sources (<span id="notRecCount">0</span>)</label><span class="tipwrap" data-tip="Add a tile source (XYZ, WMS or Terrarium) to the sources table in data/index.sqlite."><button id="addSrcBtn" class="sm">Add source…</button></span></div>
   <div id="srcList"></div>
 </div>
 
@@ -201,6 +208,26 @@ code{background:#eef2f6;padding:1px 4px;border-radius:4px;font-size:11.5px;user-
 
 <div id="tip"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<dialog id="srcDlg"><form method="dialog" id="srcForm">
+  <h3 id="srcDlgTitle">Source</h3>
+  <div class="grid">
+    <label for="sf_id">Id</label><input type="text" id="sf_id" name="id" placeholder="e.g. my-county-ortho">
+    <label for="sf_name">Name</label><input type="text" id="sf_name" name="name">
+    <label for="sf_sample_type">Type</label><select id="sf_sample_type" name="sample_type"><option value="xyz">XYZ tiles</option><option value="wms">WMS</option><option value="terrarium">Terrarium (elevation)</option></select>
+    <label for="sf_sample_url" data-tip="XYZ and Terrarium need {z}, {x} and {y}. WMS takes the service URL.">Tile URL</label><input type="text" id="sf_sample_url" name="sample_url" placeholder="https://…/{z}/{y}/{x}">
+    <label for="sf_sample_layers">WMS layers</label><input type="text" id="sf_sample_layers" name="sample_layers">
+    <label for="sf_sample_max_native_zoom">Max zoom</label><input type="number" id="sf_sample_max_native_zoom" name="sample_max_native_zoom" min="0" max="22">
+    <label for="sf_region" data-tip="ISO region code such as US, US-MA or SV. Sets the default bounding box.">Region</label><input type="text" id="sf_region" name="region">
+    <label for="sf_sample_bbox" data-tip="Overrides the region's box. West, south, east, north in degrees; separate several boxes with ;">Custom bounding boxes</label><input type="text" id="sf_sample_bbox" name="sample_bbox" placeholder="-71.2,42.2,-70.9,42.5; …">
+    <label for="sf_licence">Licence</label><textarea id="sf_licence" name="licence" rows="2"></textarea>
+    <label for="sf_credit">Attribution</label><input type="text" id="sf_credit" name="credit">
+    <label for="sf_terms_url">Terms URL</label><input type="text" id="sf_terms_url" name="terms_url">
+    <label for="sf_verification">Verification</label><select id="sf_verification" name="verification"><option value="unverified">Unverified</option><option value="partial">Partly verified</option><option value="verified_secondary">Verified (secondary source)</option><option value="verified_official">Verified (official source)</option></select>
+    <label for="sf_verified_on">Verified on</label><span style="display:flex;gap:6px"><input type="date" id="sf_verified_on" name="verified_on"><button type="button" class="sm" id="sfToday">Today</button></span>
+    <label for="sf_notes">Licence notes</label><textarea id="sf_notes" name="notes" rows="3"></textarea>
+  </div>
+  <div class="foot"><span id="srcDlgMsg" class="small"></span><button type="button" id="sfCancel">Cancel</button><button type="submit" class="primary" id="sfSave">Save</button></div>
+</form></dialog>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1227,7 +1254,8 @@ function renderSources(){
     return `<div class="src ${isSel?'sel':''} ${oot?'oot':''}"><label><input type=checkbox name=src value="${s.id}" ${isSel?'checked':''}><span><b data-tip="${isSel?'Click again to unselect this source and hide its map preview.':'Click to select this source for map preview, POI builds, and downloads.'}">${esc(s.name)}</b><br>
     ${kindBdg}<span class="b ${pol.level}" data-tip="${esc(polTip(s))}">${esc(s.automated_download)}</span>${notRecBadge}${cov}<span class="small"><span class="tip" data-tip="Native ground resolution (m/px).">${esc(s.resolution_m||'?')} m</span> · <span class="tip" data-tip="Highest native Web Mercator zoom level available from this source.">max z${s.maxZoom}</span> · ${esc(s.region||'WORLD')} · <span class="tip" data-tip="${esc(commTip)}">commercial: ${esc(s.commercial_redistribution)}</span></span></span></label>
     ${impactHtml}${hiddenTileHint}
-    <details><summary data-tip="Expand for full licence text, project impact notes, automation notes, terms link, and region code.">licence &amp; project notes</summary><div class=small>${esc(s.licence)}<br>${s.project_impact?`<div class="impact ${!s.recommended?'warn':''}"><b>f-light impact:</b> ${esc(s.project_impact)}</div>`:''}${s.automation_notes?esc(s.automation_notes)+'<br>':''}${pol.msg?'<b>'+esc(pol.msg)+'</b><br>':''}${s.terms_url?`<a target=_blank href="${esc(s.terms_url)}">terms</a>`:''} · region: ${esc(s.region)} · role: ${esc(s.pipeline_role||'—')}</div></details></div>`}).join('');
+    <details><summary data-tip="Expand for full licence text, project impact notes, automation notes, terms link, and region code.">licence &amp; project notes</summary><div class=small>${esc(s.licence)}<br>${s.project_impact?`<div class="impact ${!s.recommended?'warn':''}"><b>f-light impact:</b> ${esc(s.project_impact)}</div>`:''}${s.automation_notes?esc(s.automation_notes)+'<br>':''}${pol.msg?'<b>'+esc(pol.msg)+'</b><br>':''}${s.terms_url?`<a target=_blank href="${esc(s.terms_url)}">terms</a>`:''} · region: ${esc(s.region)} · role: ${esc(s.pipeline_role||'—')}<br><button type=button class=sm data-edit-src="${esc(s.id)}">Edit or verify…</button></div></details></div>`}).join('');
+  document.querySelectorAll('[data-edit-src]').forEach(b=>b.onclick=()=>openSrcEdit(b.dataset.editSrc));
   document.querySelectorAll('input[name=src]').forEach(cb=>cb.onchange=()=>cb.checked?pickSource(cb.value):clearSource());
 }
 function updateProbeStat(){
@@ -1374,4 +1402,31 @@ init();pollJobs();
 let bootId=null;
 const liveEv=new EventSource('/api/live');
 liveEv.onmessage=e=>{if(e.data==='reload'||(bootId&&e.data!==bootId))location.reload();bootId=e.data};
+// ---------- source editor (sources table in data/index.sqlite) ----------
+const SF_FIELDS=['id','name','sample_type','sample_url','sample_layers','sample_max_native_zoom','region','sample_bbox','licence','credit','terms_url','verification','verified_on','notes'];
+let srcEditId=null;
+async function openSrcEdit(id){
+  srcEditId=id||null;
+  let row={sample_type:'xyz',verification:'unverified'};
+  if(id){try{row=await api('/api/sources/'+encodeURIComponent(id))}catch(e){return alert(e.message||String(e))}}
+  for(const k of SF_FIELDS){const el=$('#sf_'+k);el.value=row[k]??''}
+  $('#sf_id').disabled=!!id;
+  $('#srcDlgTitle').textContent=id?'Edit source':'Add source';
+  $('#srcDlgMsg').textContent='';$('#srcDlgMsg').className='small';
+  $('#srcDlg').showModal();
+}
+function srcDlgMsg(text,err){$('#srcDlgMsg').textContent=text;$('#srcDlgMsg').className='small'+(err?' err':'')}
+$('#addSrcBtn').onclick=()=>openSrcEdit(null);
+$('#sfCancel').onclick=()=>$('#srcDlg').close();
+$('#sfToday').onclick=()=>{$('#sf_verified_on').value=new Date().toISOString().slice(0,10)};
+$('#srcForm').onsubmit=async e=>{
+  e.preventDefault();
+  const body={};for(const k of SF_FIELDS){if(k==='id'&&srcEditId)continue;body[k]=$('#sf_'+k).value}
+  try{
+    const row=await api(srcEditId?'/api/sources/'+encodeURIComponent(srcEditId):'/api/sources',{method:srcEditId?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    srcEditId=row.id;$('#sf_id').disabled=true;$('#srcDlgTitle').textContent='Edit source';
+    srcDlgMsg('Saved.');
+    S.sources=await api('/api/sources');renderSources();
+  }catch(err){srcDlgMsg(err.message||String(err),true)}
+};
 </script></body></html>
