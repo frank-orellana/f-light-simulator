@@ -2,6 +2,7 @@
 import {
   computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
+import { checklistFor } from '@f-light/core/checklists';
 import { NEUTRAL, type StickMode } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, type LookMode } from '@f-light/core/look';
 import type { Quat, Vec3 } from '@f-light/core/math';
@@ -41,6 +42,7 @@ import { localGameAccount } from './platform/gameAccount';
 import { useGamepad } from './input/gamepad';
 import { createKeyboard } from './input/keyboard';
 import { createMouse } from './input/mouse';
+import Checklist from './ui/Checklist.vue';
 import { createInputs } from './input/sources';
 import { createXrRemotes, xrRemotes } from './input/xrRemotes';
 import { canEnterVr, enterVr } from './render/xr';
@@ -662,6 +664,12 @@ const flownLook = computed(() => (flown.value ? findAircraft(flown.value)?.fligh
 /** The views the view button goes through for the flown aircraft. */
 const flownViews = computed(() => flownLook.value?.views ?? VIEWS);
 const flownFpv = computed(() => !!flownLook.value?.cockpit.fpv);
+/** A full-size aircraft's checklist (core checklists.ts), shown while open. */
+const flownChecklist = computed(() => {
+  const a = flown.value ? findAircraft(flown.value) : undefined;
+  return a && checklistFor(a.category, a.flight?.look.cockpit.cabin);
+});
+const checklistOpen = ref(false);
 const flownDrone = computed(() => !!flown.value && findAircraft(flown.value)?.category === 'drone');
 /** Whether the flown aircraft has flaps: without, the flaps keys and channel do nothing and show nothing. */
 const flownFlaps = computed(() => { const f = flown.value ? findAircraft(flown.value)?.flight : undefined; return !!f && hasFlaps(f); });
@@ -1040,6 +1048,7 @@ function onKey(code: string) {
   if (code === keys.fastForward) nextSpeed();
   if (code === keys.resetView) recentreView();
   if (code === keys.outsideView) toggleOutside();
+  if (code === keys.checklist && flownChecklist.value) checklistOpen.value = !checklistOpen.value;
 }
 
 const sound = createSound();
@@ -1512,6 +1521,10 @@ onErrorCaptured((_err, instance) => {
     @replay="replayLesson" @next="startNextLesson" @menu="flying = false"
   />
 
+  <Checklist
+    v-if="flownChecklist" v-show="flying && checklistOpen" :kind="flownChecklist" :keys="onComputer ? profile.keys : undefined"
+    @close="checklistOpen = false"
+  />
   <RaceHud v-if="flying && raceSnapshot && !raceDone && !raceLoading" :snapshot="raceSnapshot" />
   <div v-if="flying && raceLoading" class="race-loading" role="status">{{ t.race.loading }}</div>
   <RaceSummary

@@ -132,6 +132,7 @@ export const en = {
     trimNoseDown: 'Trim nose down (hold)', trimNoseUp: 'Trim nose up (hold)', resetView: 'Reset view',
     lookLeft: 'Look left (hold)', lookRight: 'Look right (hold)', lookUp: 'Look up (hold)', lookDown: 'Look down (hold)',
     outsideView: 'Cockpit or outside', engineStop: 'Engine stop (stop and start)', rescue: 'Rescue (hold)',
+    checklist: 'Checklist (full-size aircraft)',
   },
   keySticks: 'Sticks',
   noKey: 'None',
@@ -142,8 +143,39 @@ export const en = {
   keyThrottleTime: (seconds: string) => `${seconds} s`,
   keyRatesNote: 'How far a key press moves each control at first; held, roll and yaw build up to full. Power: how long the power keys take from off to full.',
   defaultKeyRates: 'Default response',
+  checklist: {
+    title: 'Checklist',
+    note: 'Tap an item to tick it.',
+    close: 'Close',
+    clear: 'Untick all',
+    phases: {
+      airplane: {
+        beforeTakeoff: 'Before takeoff', takeoff: 'Takeoff', climb: 'Climb',
+        beforeLanding: 'Before landing', afterLanding: 'After landing',
+      },
+      helicopter: {
+        beforeLiftOff: 'Before lift-off', liftOff: 'Lift-off', beforeLanding: 'Before landing', afterLanding: 'After landing',
+      },
+    } as Record<string, Record<string, string>>,
+    items: {
+      airplane: {
+        engine: 'Engine running', parkingBrake: 'Parking brake off', flaps: 'Flaps up or one notch',
+        trim: 'Trim set for takeoff', controls: 'Controls move freely and the right way',
+        throttle: 'Full throttle', centreline: 'Keep the centre line with the rudder', rotate: 'At flying speed, raise the nose gently',
+        flapsUp: 'Flaps up once climbing', climbTrim: 'Trim for the climb',
+        power: 'Power back for the descent', landingFlaps: 'Flaps down in steps', approach: 'Steady approach speed, lined up',
+        brakes: 'Wheel brakes to slow down', flapsAway: 'Flaps up', park: 'Parking brake on',
+      },
+      helicopter: {
+        rotor: 'Rotor at full speed', collectiveDown: 'Collective down', pedals: 'Pedals centred',
+        raise: 'Raise the collective slowly to a hover', heading: 'Hold the heading with the pedals', drift: 'Stop any drift with the cyclic',
+        slow: 'Slow to walking pace over the spot', descend: 'Lower the collective gently',
+        collectiveFull: 'Collective fully down', rotorRpm: 'Rotor speed in the green',
+      },
+    } as Record<string, Record<string, string>>,
+  },
   keyNames: {
-    Space: 'Space', Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab',
+    Space: 'Space', Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab', Backquote: '`',
     Shift: 'Shift', Control: 'Ctrl', Alt: 'Alt', Meta: 'Meta', Escape: 'Esc',
   } as Record<string, string>,
   graphicsError: 'The 3D graphics failed to load, usually because the browser kept an outdated copy. Reload the page. If this keeps happening, clear the browser cache for this site.',

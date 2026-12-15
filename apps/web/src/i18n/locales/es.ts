@@ -135,6 +135,7 @@ export const es: Messages = {
     lookLeft: 'Mirar a la izquierda (mantener)', lookRight: 'Mirar a la derecha (mantener)', lookUp: 'Mirar arriba (mantener)', lookDown: 'Mirar abajo (mantener)',
 
     outsideView: 'Cabina o exterior', engineStop: 'Parar motor (parar y arrancar)', rescue: 'Rescate (mantener)',
+    checklist: 'Lista de comprobación (aparatos reales)',
   },
   keySticks: 'Palancas',
   noKey: 'Ninguna',
@@ -145,8 +146,39 @@ export const es: Messages = {
   keyThrottleTime: (seconds: string) => `${seconds} s`,
   keyRatesNote: 'Cuánto mueve cada control una pulsación al principio; si la mantienes, el alabeo y la guiñada llegan al máximo. Potencia: cuánto tardan las teclas de potencia de cero al máximo.',
   defaultKeyRates: 'Respuesta por defecto',
+  checklist: {
+    title: 'Lista de comprobación',
+    note: 'Toca un punto para marcarlo.',
+    close: 'Cerrar',
+    clear: 'Desmarcar todo',
+    phases: {
+      airplane: {
+        beforeTakeoff: 'Antes del despegue', takeoff: 'Despegue', climb: 'Ascenso',
+        beforeLanding: 'Antes del aterrizaje', afterLanding: 'Después del aterrizaje',
+      },
+      helicopter: {
+        beforeLiftOff: 'Antes de despegar', liftOff: 'Despegue', beforeLanding: 'Antes del aterrizaje', afterLanding: 'Después del aterrizaje',
+      },
+    } as Record<string, Record<string, string>>,
+    items: {
+      airplane: {
+        engine: 'Motor en marcha', parkingBrake: 'Freno de estacionamiento quitado', flaps: 'Flaps arriba o en un punto',
+        trim: 'Compensador para el despegue', controls: 'Mandos libres y en el sentido correcto',
+        throttle: 'Gas a fondo', centreline: 'Mantén la línea central con el timón', rotate: 'A velocidad de vuelo, sube el morro con suavidad',
+        flapsUp: 'Flaps arriba al ascender', climbTrim: 'Compensa para el ascenso',
+        power: 'Reduce potencia para el descenso', landingFlaps: 'Flaps abajo por pasos', approach: 'Velocidad de aproximación estable, alineado',
+        brakes: 'Frenos de rueda para frenar', flapsAway: 'Flaps arriba', park: 'Freno de estacionamiento puesto',
+      },
+      helicopter: {
+        rotor: 'Rotor a toda velocidad', collectiveDown: 'Colectivo abajo', pedals: 'Pedales centrados',
+        raise: 'Sube el colectivo despacio hasta el estacionario', heading: 'Mantén el rumbo con los pedales', drift: 'Detén la deriva con el cíclico',
+        slow: 'Reduce a paso de peatón sobre el punto', descend: 'Baja el colectivo con suavidad',
+        collectiveFull: 'Colectivo abajo del todo', rotorRpm: 'Velocidad del rotor en verde',
+      },
+    } as Record<string, Record<string, string>>,
+  },
   keyNames: {
-    Space: 'Espacio', Enter: 'Intro', Backspace: 'Retroceso', Tab: 'Tab',
+    Space: 'Espacio', Enter: 'Intro', Backspace: 'Retroceso', Tab: 'Tab', Backquote: '`',
     Shift: 'Mayús', Control: 'Ctrl', Alt: 'Alt', Meta: 'Meta', Escape: 'Esc',
   },
   language: 'Idioma',
