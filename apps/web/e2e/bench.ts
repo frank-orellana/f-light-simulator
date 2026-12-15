@@ -143,7 +143,7 @@ function showTimes(report: BenchReport) {
   console.log(`loaded in ${(report.loaded / 1000).toFixed(1)} s`);
   console.log(line(['ms', 'cpu', 'cpu p95', 'cpu max', 'sim', 'scenery', 'culling', 'work', 'draws', 'k tris', 'tex MB', 'KB/frame', 'trees', 'buildings', 'ground']));
   for (const [name, r] of Object.entries(report.scenes)) {
-    console.log(line([name, r.cpu.median, r.cpu.p95, r.cpu.max, r.sim, r.scenery, r.culling, r.work!.all, r.draws, r.triangles, r.textures, r.garbage ?? '-', r.layers!.trees, r.layers!.buildings, r.layers!.ground]));
+    console.log(line([name, r.cpu.median, r.cpu.p95, r.cpu.max, r.sim, r.scenery, r.culling, r.work!.all, r.draws, r.triangles, r.textures, r.garbage ?? '-', r.layers!.trees ?? '?', r.layers!.buildings ?? '?', r.layers!.ground ?? '?']));
   }
 }
 

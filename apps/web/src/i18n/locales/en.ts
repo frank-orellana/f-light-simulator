@@ -35,6 +35,7 @@ export const en = {
   // Dev and bench builds only: the benchmark on a device (dev/benchRunner.ts).
   bench: {
     about: 'Measures the game on this device, first in full screen, then in the browser\'s window. It takes about 10 minutes, 20 on a slow phone. Charge the device, and don\'t touch it until it says it is done. If the screen goes off, turn it on: it repeats what it missed.',
+    presets: (names: string) => `Graphics: ${names}`,
     device: 'Name of this device',
     deviceExample: 'Phone model, browser',
     start: 'Start',

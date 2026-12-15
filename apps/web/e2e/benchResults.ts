@@ -44,7 +44,7 @@ function showDevice(who: string, all: Sent[], details: boolean) {
       const { work, layers } = r;
       console.log(line([
         name, r.fps, r.interval.p95, r.interval.max, r.cpu.median, work?.all ?? '-', work?.script ?? '-',
-        work ? (work.all - work.fewPixels).toFixed(1) : '-', r.draws, r.triangles, layers?.trees ?? '-', layers?.buildings ?? '-', layers?.ground ?? '-',
+        work ? (work.all - work.fewPixels).toFixed(1) : '-', r.draws, r.triangles, ...(['trees', 'buildings', 'ground'].map((layer) => (layers ? layers[layer] ?? '?' : '-'))),
       ]));
     }
     const first = Object.values(one.scenes)[0]?.work?.all;

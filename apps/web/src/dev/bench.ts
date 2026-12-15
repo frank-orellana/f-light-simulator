@@ -101,8 +101,8 @@ export interface BenchResult {
   /** Times it was started over, as the device slept or showed something else. */
   interrupted: number;
   work?: Work;
-  /** ms less of work.all without each layer. */
-  layers?: Record<string, number>;
+  /** ms a frame less without each layer; null: lost in the device's own ups and downs. */
+  layers?: Record<string, number | null>;
   /** Every frame, ms. */
   times?: { interval: number[]; cpu: number[] };
   long?: LongFrame[];
@@ -285,13 +285,21 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     return { all, script, fewPixels };
   }
 
-  function measureLayers(all: number) {
-    const out: Record<string, number> = {};
+  /**
+   * Each layer against the whole scene just before and just after it: phones change their
+   * clocks with the load, so a whole measured earlier says little.
+   */
+  function measureLayers() {
+    const out: Record<string, number | null> = {};
+    let before = draw(400).all;
     for (const [layer, names] of Object.entries(LAYERS)) {
       const meshes = scene.meshes.filter((mesh) => mesh.isVisible && mesh.material && names.test(mesh.material.name));
       for (const mesh of meshes) mesh.isVisible = false;
-      out[layer] = round(all - draw(400).all, 2);
+      const without = draw(400).all;
       for (const mesh of meshes) mesh.isVisible = true;
+      const after = draw(400).all, less = (before + after) / 2 - without;
+      out[layer] = Math.abs(less) > Math.abs(before - after) && less > 0 ? round(less, 2) : null;
+      before = after;
     }
     return out;
   }
@@ -316,7 +324,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     loaded ||= Math.round(performance.now());
     loading ??= loadingDetails();
     const since = Math.round(performance.now() / 1000), work = options.work ? measureWork() : undefined;
-    const layers = work && options.layers ? measureLayers(work.all) : undefined;
+    const layers = work && options.layers ? measureLayers() : undefined;
     onMeasure();
     await frames(5); // past the frame that waited for the work
     const intervals: number[] = [], cpu: number[] = [], sim: number[] = [], scenery: number[] = [];

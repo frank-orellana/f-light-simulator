@@ -4,7 +4,7 @@
 // browser's window. The page itself stays, so one tap is enough for the full screen and to keep
 // the screen on. Each preset is sent to the computer as soon as it is done; opened again after
 // the browser closed it, it goes on with what is left.
-// &preset=low,high and &runs=window do fewer.
+// &presets=low,high and &runs=window do fewer (the start page says which).
 import NoSleep from 'nosleep.js';
 import { GRAPHICS_PRESETS } from '@f-light/core/settings';
 import { setLanguage, t } from '../i18n';
@@ -16,7 +16,7 @@ const RUNS = ['full', 'window'] as const;
 type RunKind = typeof RUNS[number];
 interface Run { screen: RunKind; preset: string }
 /** Kept in the browser, to go on after it closed the page. */
-interface Session { id: string; name: string; done: string[]; at: number }
+interface Session { version: string; id: string; name: string; done: string[]; at: number }
 
 const KEY = 'f-light-bench', RESUME_MS = 3 * 3600_000;
 /** No news from the frame for this long while on screen: that preset is given up. */
@@ -97,12 +97,14 @@ export function startRunner() {
   const params = new URLSearchParams(location.search), last = load();
   const pick = <T extends string>(all: readonly T[], asked: string | null) => asked ? all.filter((one) => asked.split(',').includes(one)) : all;
   const runs: Run[] = pick(RUNS, params.get('runs')).filter((screen) => screen === 'window' || document.fullscreenEnabled)
-    .flatMap((screen) => pick(GRAPHICS_PRESETS, params.get('preset')).map((preset) => ({ screen, preset })));
-  const unfinished = last && last.done.length > 0 && Date.now() - last.at < RESUME_MS && runs.some((run) => !last.done.includes(idOf(run)));
+    .flatMap((screen) => pick(GRAPHICS_PRESETS, params.get('presets')).map((preset) => ({ screen, preset })));
+  const unfinished = last && last.version === __APP_VERSION__ && last.done.length > 0 && Date.now() - last.at < RESUME_MS && runs.some((run) => !last.done.includes(idOf(run)));
 
   document.body.style.cssText = 'margin:0;background:#10161d;color:#fff;font:18px/1.5 sans-serif';
   const card = element('div', 'position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;gap:16px;justify-content:center;max-width:32em;margin:auto;padding:24px');
   const about = element('p', 'margin:0', t.bench.about);
+  const names = [...new Set(runs.map((run) => run.preset))].map((preset) => t.graphics.presets[preset as keyof typeof t.graphics.presets]);
+  const which = element('p', 'margin:0;font-weight:bold', t.bench.presets(names.join(', ')));
   const label = element('label', 'display:flex;flex-direction:column;gap:4px', t.bench.device);
   const name = element('input', 'font:inherit;padding:12px;border-radius:8px;border:1px solid #888;background:#fff;color:#000');
   name.value = last?.name ?? '';
@@ -113,7 +115,7 @@ export function startRunner() {
     el.addEventListener('click', () => void go(resume));
     return el;
   };
-  card.append(about, label, ...unfinished ? [button(t.bench.resume, true)] : [], button(t.bench.start, false));
+  card.append(about, which, label, ...unfinished ? [button(t.bench.resume, true)] : [], button(t.bench.start, false));
   const status = element('div', 'position:fixed;inset:auto 0 0 0;z-index:3;padding:6px 10px;background:#000c;font-size:14px;pointer-events:none');
   status.hidden = true;
   document.body.append(card, status);
@@ -124,6 +126,11 @@ export function startRunner() {
     if (run.screen === 'full') query.set('layers', '1');
     for (const key of ['scenes', 'aircraft', 'season', 'map']) if (params.get(key)) query.set(key, params.get(key)!);
     const frame = element('iframe', 'position:fixed;inset:0;z-index:1;width:100%;height:100%;border:0');
+    // Turned to landscape, a phone's page stayed as tall as it was in portrait: no larger than the screen.
+    if (run.screen === 'full') {
+      frame.style.maxWidth = `${screen.width}px`;
+      frame.style.maxHeight = `${screen.height}px`;
+    }
     frame.src = `${location.pathname}?${query}`;
     const where = `${index + 1}/${runs.length} ${t.graphics.presets[run.preset as keyof typeof t.graphics.presets]}`;
     status.textContent = t.bench.loading(where);
@@ -156,7 +163,7 @@ export function startRunner() {
 
   async function go(resume: boolean) {
     const session: Session = resume && last ? { ...last, name: name.value.trim() }
-      : { id: new Date().toISOString().slice(0, 19), name: name.value.trim(), done: [], at: Date.now() };
+      : { version: __APP_VERSION__, id: new Date().toISOString().slice(0, 19), name: name.value.trim(), done: [], at: Date.now() };
     save(session);
     const left = runs.filter((run) => !session.done.includes(idOf(run)));
     const awake = keepAwake(); // like the full screen, it needs the tap that brought us here
@@ -167,6 +174,7 @@ export function startRunner() {
     }
     card.hidden = true;
     card.style.display = 'none';
+    await sleep(1000); // turned, and the browser's bars gone
     const refresh = await refreshMs();
     const waiting: object[] = [];
     const send = async () => { while (waiting.length && await sendPerf(waiting[0])) waiting.shift(); };

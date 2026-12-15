@@ -172,10 +172,11 @@ Known issues, to deal with later:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.
 - [ ] Performance, found with `pnpm bench` (PERFORMANCE.md):
-      - [ ] Keeping the screen on: check on a Samsung (Edge, Chrome, Firefox) that the
-        benchmark's video does it; without HTTPS there is no wake lock.
-      - [ ] The budget phone takes 43 s to show the first scene on Low: see why, with
-        `pnpm bench --results --details`.
+      - [ ] The budget phone took 43 s to show the first scene on Low, 90 on High, before the
+        scenery stopped being built twice at the start (2026-12-15). Measure again; then the
+        trees' picture (`billboards.png`, 2.7 MB: 14 s there).
+      - [ ] S21 Ultra, Firefox, High: slower on 2026-12-15 than earlier that day in most scenes
+        (chase 55, then 44 fps). Heat, or the trees drawn near to far? `pnpm bench --against`.
       - [ ] The woods on Medium (46 fps on the Quest 3): most of it is the near trees' leaf
         clusters. Measure on the devices first.
       - [ ] Draw calls: a tile of houses is three meshes (walls, gables, slopes). As one it would

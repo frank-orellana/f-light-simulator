@@ -37,6 +37,7 @@ export const es: Messages = {
   stickModeShort: (mode: number) => `Modo ${mode}`,
   bench: {
     about: 'Mide el juego en este dispositivo, primero en pantalla completa y luego en la ventana del navegador. Tarda unos 10 minutos, 20 en un teléfono lento. Ponlo a cargar y no lo toques hasta que diga que terminó. Si la pantalla se apaga, enciéndela: repite lo que faltó.',
+    presets: (names) => `Gráficos: ${names}`,
     device: 'Nombre de este dispositivo',
     deviceExample: 'Modelo del teléfono, navegador',
     start: 'Empezar',

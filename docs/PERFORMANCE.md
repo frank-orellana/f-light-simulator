@@ -57,7 +57,7 @@ most of all in VR.
   bars change the size drawn. It keeps the screen on, and a scene is done again if the screen
   went off anyway. Each preset is saved as soon as it is done; if the browser closed the page,
   open it again and tap Continue. The player's own settings are not touched.
-  `/b?preset=low&runs=window&scenes=woods,ground` does less, and `?bench=1` works with `pnpm dev`.
+  `/b?presets=low&runs=window&scenes=woods,ground` does less, and `?bench=1` works with `pnpm dev`.
 
   | Column | What it says |
   |---|---|
@@ -65,7 +65,7 @@ most of all in VR.
   | `work` | ms a frame, script and GPU one after the other, without waiting for the screen: what is to spare when `fps` is at the screen's cap |
   | `script` | Of `work`, handing the frame over: the processor |
   | `pixels` | Of `work`, what is saved drawing an eighth of the width and height: the GPU filling pixels |
-  | `trees`, `buildings`, `ground` | ms less without them (full screen only) |
+  | `trees`, `buildings`, `ground` | ms less without them (full screen only); `?`: too little to tell from the device's own ups and downs |
 
   The files in `apps/web/.perf` have more: every frame's times, the browser and GPU's details,
   texture formats, memory. Small differences (1 ms or so) are noise.
