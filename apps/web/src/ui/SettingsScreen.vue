@@ -17,17 +17,20 @@ import {
   type GraphicsSettings, type OsdItem, type OsdSettings, type PlacedOsdItem, type RenderScale,
 } from '@f-light/core/settings';
 import { languages, signedDegrees, t } from '../i18n';
+import type { AccountUser } from '../platform/account';
+import AccountPanel from './AccountPanel.vue';
 import { keyLabel } from './keyHints';
 import { savedControllerLabel } from './controllerName';
 import { downloadController } from './controllerFile';
 
-export type SettingsTab = 'general' | 'controls' | 'graphics' | 'osd';
-const TABS: SettingsTab[] = ['general', 'controls', 'graphics', 'osd'];
+export type SettingsTab = 'general' | 'controls' | 'graphics' | 'osd' | 'account';
+const TABS: SettingsTab[] = ['general', 'controls', 'graphics', 'osd', 'account'];
 const TAB_ICONS: Record<SettingsTab, string> = {
   general: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6',
   controls: 'M7 8h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.2 2l-1.3-1.5h-5L8.2 15A3 3 0 0 1 3 13v-1a4 4 0 0 1 4-4zM8 10.5v3M6.5 12h3M16 11.5h.01M18 13.5h.01',
   graphics: 'M3 5h18v11H3zM8 20h8M12 16v4',
   osd: 'M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M9 12h6',
+  account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20a8 8 0 0 1 16 0',
 };
 const TOUCH_MODES: TouchMode[] = ['on', 'off'];
 
@@ -40,9 +43,12 @@ const props = defineProps<{
   devices: { index: number; id: string; name: string; ready: boolean }[];
   deviceIndex?: number;
   showKeyboard: boolean; // a computer, where keys are shown and can be changed
+  accountUser: AccountUser | null;
 }>();
 const emit = defineEmits<{
   close: [];
+  accountChange: [user: AccountUser | null];
+  syncAccount: [];
   language: [lang: string | null];
   telemetry: [on: boolean];
   restartInPlace: [on: boolean];
@@ -414,7 +420,7 @@ async function importFile(e: Event) {
           </section>
         </div>
 
-        <div v-else class="cols">
+        <div v-else-if="tab === 'osd'" class="cols">
           <section class="card">
             <h2>{{ t.osd.elements }}</h2>
             <template v-for="item in OSD_ITEMS" :key="item">
@@ -477,6 +483,13 @@ async function importFile(e: Event) {
             </div>
           </section>
         </div>
+
+        <AccountPanel
+          v-else-if="tab === 'account'"
+          :user="accountUser"
+          @change="emit('accountChange', $event)"
+          @sync="emit('syncAccount')"
+        />
       </main>
     </div>
   </div>

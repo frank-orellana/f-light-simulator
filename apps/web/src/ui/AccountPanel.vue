@@ -1,0 +1,463 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue';
+import { validateDisplayName, validateHandle } from '@f-light/core/account';
+import { i18n, t } from '../i18n';
+import {
+  changePassword, checkHandleAvailable, deleteAccount, exportAccountData, fetchProviders,
+  fetchSession, hasAccountApi, listLinkedAccounts, sendEmailOtp, setInitialPassword,
+  signInWithEmailOtp, signInWithPassword, signOutAccount, startGoogleAuth, startSteamAuth,
+  unlinkProvider, updateIdentity,
+  type AccountUser, type AuthProviders, type LinkedAccount,
+} from '../platform/account';
+
+const props = defineProps<{
+  user: AccountUser | null;
+}>();
+
+const emit = defineEmits<{
+  change: [user: AccountUser | null];
+  sync: [];
+}>();
+
+const providers = ref<AuthProviders>({
+  configured: false, emailOtp: false, emailPassword: false, google: false, steam: false,
+});
+const linked = ref<LinkedAccount[]>([]);
+const busy = ref(false);
+const message = ref('');
+const error = ref('');
+
+// Sign-in form state (one-time code first, optional password toggle)
+const email = ref('');
+const otp = ref('');
+const otpSentTo = ref('');
+const passwordMode = ref(false);
+const password = ref('');
+
+// Signed-in identity editor state
+const displayNameInput = ref('');
+const handleInput = ref('');
+const handleStatus = ref('');
+
+// Optional password editor state
+const currentPw = ref('');
+const newPw = ref('');
+
+const hasCredential = computed(() => linked.value.some((a) => a.providerId === 'credential'));
+const hasGoogle = computed(() => linked.value.some((a) => a.providerId === 'google'));
+const hasSteam = computed(() => linked.value.some((a) => a.providerId === 'steam'));
+const visibleEmail = computed(() =>
+  props.user && !props.user.email.endsWith('@steam.invalid') ? props.user.email : '',
+);
+
+function formatError(code: string): string {
+  const known = t.account.errors as Record<string, string>;
+  return known[code] ?? t.account.errors.generic;
+}
+
+function clearNotice() {
+  message.value = '';
+  error.value = '';
+}
+
+function providerLabel(id: string): string {
+  const names = t.account.providers as Record<string, string>;
+  return names[id] ?? id;
+}
+
+async function refreshDetails() {
+  providers.value = await fetchProviders();
+  if (props.user) {
+    linked.value = await listLinkedAccounts();
+  } else {
+    linked.value = [];
+  }
+}
+
+watch(() => props.user, (u) => {
+  displayNameInput.value = u?.name ?? '';
+  handleInput.value = u?.handle ?? '';
+  handleStatus.value = '';
+  if (u) void listLinkedAccounts().then((list) => { linked.value = list; });
+  else linked.value = [];
+}, { immediate: true });
+
+onMounted(() => {
+  void refreshDetails();
+});
+
+async function onSendOtp() {
+  clearNotice();
+  if (!email.value.trim()) return;
+  busy.value = true;
+  const res = await sendEmailOtp(email.value, 'sign-in', i18n.realCurrentLang);
+  busy.value = false;
+  if (!res.ok) { error.value = formatError(res.code); return; }
+  otpSentTo.value = email.value.trim();
+  message.value = t.account.codeSent(otpSentTo.value);
+}
+
+async function onVerifyOtp() {
+  clearNotice();
+  busy.value = true;
+  const res = await signInWithEmailOtp(otpSentTo.value || email.value, otp.value);
+  busy.value = false;
+  if (!res.ok) { error.value = formatError(res.code); return; }
+  otp.value = '';
+  otpSentTo.value = '';
+  emit('change', res.data);
+}
+
+async function onPasswordSignIn() {
+  clearNotice();
+  busy.value = true;
+  const res = await signInWithPassword(email.value, password.value);
+  busy.value = false;
+  if (!res.ok) { error.value = formatError(res.code); return; }
+  password.value = '';
+  emit('change', res.data);
+}
+
+async function onGoogle(link: boolean) {
+  clearNotice();
+  busy.value = true;
+  const res = await startGoogleAuth(link);
+  busy.value = false;
+  if (!res.ok) error.value = formatError(res.code);
+}
+
+function onSteam(link: boolean) {
+  clearNotice();
+  if (!startSteamAuth(link)) error.value = t.account.errors.network;
+}
+
+async function onSignOut() {
+  clearNotice();
+  busy.value = true;
+  await signOutAccount();
+  busy.value = false;
+  emit('change', null);
+}
+
+async function onCheckHandle() {
+  handleStatus.value = '';
+  const trimmed = handleInput.value.trim();
+  if (!trimmed) return;
+  const checked = validateHandle(trimmed);
+  if (!checked.ok) {
+    handleStatus.value = t.account.handleErrors[checked.error];
+    return;
+  }
+  const res = await checkHandleAvailable(checked.handle);
+  if (!res.ok) return;
+  handleStatus.value = res.data.available
+    ? t.account.handleAvailable(checked.handle)
+    : t.account.handleTaken(checked.handle);
+}
+
+async function onSaveIdentity() {
+  clearNotice();
+  const checkedName = validateDisplayName(displayNameInput.value);
+  if (!checkedName.ok) {
+    error.value = t.account.displayNameErrors[checkedName.error];
+    return;
+  }
+  const trimmedHandle = handleInput.value.trim();
+  let handle: string | null = null;
+  if (trimmedHandle) {
+    const checkedHandle = validateHandle(trimmedHandle);
+    if (!checkedHandle.ok) {
+      error.value = t.account.handleErrors[checkedHandle.error];
+      return;
+    }
+    handle = checkedHandle.handle;
+  }
+
+  busy.value = true;
+  const res = await updateIdentity({ displayName: checkedName.name, handle });
+  busy.value = false;
+  if (!res.ok) { error.value = formatError(res.code); return; }
+  handleStatus.value = '';
+  message.value = t.account.identitySaved;
+  const fresh = await fetchSession();
+  if (fresh) emit('change', fresh);
+}
+
+async function onSavePassword() {
+  clearNotice();
+  if (newPw.value.length < 8) {
+    error.value = t.account.errors.invalid_password;
+    return;
+  }
+  busy.value = true;
+  const res = hasCredential.value
+    ? await changePassword(currentPw.value, newPw.value)
+    : await setInitialPassword(newPw.value);
+  busy.value = false;
+  if (!res.ok) { error.value = formatError(res.code); return; }
+  currentPw.value = '';
+  newPw.value = '';
+  message.value = t.account.passwordSaved;
+  linked.value = await listLinkedAccounts();
+}
+
+async function onUnlink(a: LinkedAccount) {
+  clearNotice();
+  busy.value = true;
+  const res = await unlinkProvider(a.providerId, a.accountId);
+  busy.value = false;
+  if (!res.ok) { error.value = formatError(res.code); return; }
+  linked.value = await listLinkedAccounts();
+}
+
+async function onExport() {
+  clearNotice();
+  busy.value = true;
+  const res = await exportAccountData();
+  busy.value = false;
+  if (!res.ok) { error.value = formatError(res.code); return; }
+  const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'f-light-account.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  message.value = t.account.exported;
+}
+
+async function onDelete() {
+  if (!confirm(t.account.confirmDelete)) return;
+  clearNotice();
+  busy.value = true;
+  const res = await deleteAccount();
+  busy.value = false;
+  if (!res.ok) { error.value = formatError(res.code); return; }
+  message.value = t.account.deleted;
+  emit('change', null);
+}
+
+function onSyncClick() {
+  clearNotice();
+  emit('sync');
+  message.value = t.account.synced;
+}
+</script>
+
+<template>
+  <div class="cols">
+    <template v-if="!hasAccountApi() || !providers.configured">
+      <section class="card">
+        <h2>{{ t.account.signInTitle }}</h2>
+        <p class="sd">{{ t.account.offlineNote }}</p>
+      </section>
+    </template>
+
+    <template v-else-if="!user">
+      <section class="card">
+        <h2>{{ t.account.signInTitle }}</h2>
+        <p class="sd">{{ t.account.signInNote }}</p>
+
+        <div class="field">
+          <label for="acc-email">{{ t.account.email }}</label>
+          <input
+            id="acc-email" v-model="email" type="email" autocomplete="email"
+            :placeholder="t.account.emailPlaceholder" :disabled="busy"
+          >
+        </div>
+
+        <template v-if="!passwordMode">
+          <div v-if="otpSentTo" class="field">
+            <label for="acc-otp">{{ t.account.code }}</label>
+            <input
+              id="acc-otp" v-model="otp" type="text" inputmode="numeric" autocomplete="one-time-code"
+              maxlength="6" :placeholder="t.account.codePlaceholder" :disabled="busy"
+            >
+          </div>
+          <div class="row">
+            <div class="btns">
+              <button v-if="!otpSentTo" class="primary" :disabled="busy || !email.trim() || !providers.emailOtp" @click="onSendOtp">
+                {{ t.account.sendCode }}
+              </button>
+              <template v-else>
+                <button class="primary" :disabled="busy || otp.trim().length < 6" @click="onVerifyOtp">
+                  {{ t.account.verifyAndSignIn }}
+                </button>
+                <button :disabled="busy" @click="onSendOtp">{{ t.account.resendCode }}</button>
+              </template>
+              <button v-if="providers.emailPassword" :disabled="busy" @click="passwordMode = true; clearNotice()">
+                {{ t.account.usePasswordInstead }}
+              </button>
+            </div>
+          </div>
+        </template>
+
+        <template v-else>
+          <div class="field">
+            <label for="acc-pw">{{ t.account.password }}</label>
+            <input id="acc-pw" v-model="password" type="password" autocomplete="current-password" :disabled="busy">
+          </div>
+          <div class="row">
+            <div class="btns">
+              <button class="primary" :disabled="busy || !email.trim() || !password" @click="onPasswordSignIn">
+                {{ t.account.signInWithPassword }}
+              </button>
+              <button v-if="providers.emailOtp" :disabled="busy" @click="passwordMode = false; clearNotice()">
+                {{ t.account.useCodeInstead }}
+              </button>
+            </div>
+          </div>
+        </template>
+
+        <p v-if="message" class="status ok" role="status">{{ message }}</p>
+        <p v-if="error" class="status err" role="alert">{{ error }}</p>
+      </section>
+
+      <section v-if="providers.google || providers.steam" class="card">
+        <h2>{{ t.account.otherMethods }}</h2>
+        <div class="row">
+          <div class="btns">
+            <button v-if="providers.google" :disabled="busy" @click="onGoogle(false)">
+              {{ t.account.continueWithGoogle }}
+            </button>
+            <button v-if="providers.steam" :disabled="busy" @click="onSteam(false)">
+              {{ t.account.continueWithSteam }}
+            </button>
+          </div>
+        </div>
+      </section>
+    </template>
+
+    <template v-else>
+      <section class="card">
+        <h2>{{ t.account.signedInTitle }}</h2>
+        <div class="row">
+          <div class="rl">
+            <b>{{ user.name }}<span v-if="user.handle" class="handle-tag"> @{{ user.handle }}</span></b>
+            <span v-if="visibleEmail" class="hp">{{ visibleEmail }}</span>
+          </div>
+          <div class="btns">
+            <button :disabled="busy" @click="onSyncClick">{{ t.account.syncNow }}</button>
+            <button :disabled="busy" @click="onSignOut">{{ t.account.signOut }}</button>
+          </div>
+        </div>
+        <p v-if="message" class="status ok" role="status">{{ message }}</p>
+        <p v-if="error" class="status err" role="alert">{{ error }}</p>
+      </section>
+
+      <section class="card">
+        <h2>{{ t.account.identityTitle }}</h2>
+        <p class="sd">{{ t.account.identityNote }}</p>
+        <div class="field">
+          <label for="acc-display-name">{{ t.account.displayName }}</label>
+          <input
+            id="acc-display-name" v-model="displayNameInput" type="text" maxlength="32"
+            :placeholder="t.account.displayNamePlaceholder" :disabled="busy"
+          >
+        </div>
+        <div class="field">
+          <label for="acc-handle">{{ t.account.handle }}</label>
+          <input
+            id="acc-handle" v-model="handleInput" type="text" maxlength="25"
+            :placeholder="t.account.handlePlaceholder" :disabled="busy" @blur="onCheckHandle"
+          >
+          <span v-if="handleStatus" class="hp">{{ handleStatus }}</span>
+        </div>
+        <div class="row">
+          <div class="btns">
+            <button class="primary" :disabled="busy" @click="onSaveIdentity">{{ t.account.saveIdentity }}</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>{{ t.account.linkedTitle }}</h2>
+        <p class="sd">{{ t.account.linkedNote }}</p>
+        <div v-for="acc in linked" :key="acc.id" class="item">
+          <div class="rl"><b>{{ providerLabel(acc.providerId) }}</b></div>
+          <button
+            class="danger" :disabled="busy || linked.length <= 1"
+            @click="onUnlink(acc)"
+          >{{ t.account.unlink }}</button>
+        </div>
+        <div v-if="(providers.google && !hasGoogle) || (providers.steam && !hasSteam)" class="row">
+          <div class="btns">
+            <button v-if="providers.google && !hasGoogle" :disabled="busy" @click="onGoogle(true)">
+              {{ t.account.linkGoogle }}
+            </button>
+            <button v-if="providers.steam && !hasSteam" :disabled="busy" @click="onSteam(true)">
+              {{ t.account.linkSteam }}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section v-if="providers.emailPassword" class="card">
+        <h2>{{ t.account.passwordTitle }}</h2>
+        <p class="sd">{{ t.account.setPasswordNote }}</p>
+        <div v-if="hasCredential" class="field">
+          <label for="acc-cur-pw">{{ t.account.currentPassword }}</label>
+          <input id="acc-cur-pw" v-model="currentPw" type="password" autocomplete="current-password" :disabled="busy">
+        </div>
+        <div class="field">
+          <label for="acc-new-pw">{{ t.account.newPassword }}</label>
+          <input id="acc-new-pw" v-model="newPw" type="password" autocomplete="new-password" :disabled="busy">
+        </div>
+        <div class="row">
+          <div class="btns">
+            <button :disabled="busy || newPw.length < 8 || (hasCredential && !currentPw)" @click="onSavePassword">
+              {{ hasCredential ? t.account.changePassword : t.account.setPassword }}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>{{ t.account.dataTitle }}</h2>
+        <p class="sd">{{ t.account.dataNote }}</p>
+        <div class="row">
+          <div class="btns">
+            <button :disabled="busy" @click="onExport">{{ t.account.exportData }}</button>
+            <button class="danger" :disabled="busy" @click="onDelete">{{ t.account.deleteAccount }}</button>
+          </div>
+        </div>
+      </section>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.cols { columns: 2; column-gap: 16px; max-width: 1200px; margin-inline: auto; }
+.card { break-inside: avoid; margin: 0 0 16px; padding: 6px 16px 12px; border-radius: 14px; border: 1px solid #223140; background: #111b25; }
+.card h2 { margin: 10px 0 2px; font: 700 19px 'Barlow Condensed', Barlow, sans-serif; letter-spacing: 0.04em; text-transform: uppercase; color: #6fd0ff; }
+.sd { margin: 0 0 8px; font-size: 13px; line-height: 1.35; color: #a9bac9; }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 0; border-top: 1px solid #1d2b39; }
+.card h2 + .row, .sd + .row { border-top: none; }
+.item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 0; border-top: 1px solid #1d2b39; }
+.sd + .item { border-top: none; }
+.rl { flex: 1 1 180px; min-width: 0; }
+.rl b { display: block; font-weight: 600; }
+.handle-tag { color: #6fd0ff; font-weight: 500; }
+.hp { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; color: #a9bac9; overflow-wrap: anywhere; }
+.field { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; }
+.field label { font-size: 13px; font-weight: 600; color: #c3d0db; }
+.field input {
+  font: inherit; color: inherit; background: #0d141c; border: 1px solid #2c3d4e;
+  border-radius: 10px; min-height: 44px; padding: 0 12px; box-sizing: border-box; width: 100%;
+}
+.field input:focus-visible, button:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
+button {
+  font: inherit; color: inherit; cursor: pointer; border: 1px solid #2c3d4e; background: #17222e;
+  border-radius: 10px; min-height: 44px; padding: 0 14px; font-weight: 600;
+}
+button:disabled { cursor: not-allowed; opacity: 0.45; }
+.primary { background: #ff8a3d; border-color: #ff8a3d; color: #1a0d02; font-weight: 700; }
+.danger { color: #ffb0b0; border-color: #6b3a3a; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.status { margin: 6px 0 2px; font-size: 13px; }
+.status.ok { color: #8ee5a1; }
+.status.err { color: #ffb0b0; }
+@container st (max-width: 899px) {
+  .cols { columns: 1; }
+}
+</style>

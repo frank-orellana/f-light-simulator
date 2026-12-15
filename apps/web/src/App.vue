@@ -1611,8 +1611,9 @@ onErrorCaptured((_err, instance) => {
   />
   <SettingsScreen
     v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :device-id="pad?.id ?? ''" :device-name="padName"
-    :device-key="pad?.key ?? ''" :show-keyboard="onComputer"
+    :device-key="pad?.key ?? ''" :show-keyboard="onComputer" :account-user="accountUser"
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
+    @account-change="setSignedInAccount" @sync-account="syncingProfileStore.syncNow(profile)"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
     @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
