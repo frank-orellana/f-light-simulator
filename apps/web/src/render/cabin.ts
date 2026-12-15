@@ -16,6 +16,8 @@ const KNOTS = 1.9438, FEET = 3.2808, FPM = 196.85; // per m/s, m, m/s
 const TEXTURE = 256;
 /** The yoke per rad of surface: wheel turn (rad) per aileron, travel (m) per elevator. */
 const YOKE_TURN = 2.5, YOKE_TRAVEL = 0.35;
+/** Rudder pedal travel, m per rad of rudder: full rudder (about 0.4 rad) pushes one pedal 8 cm. */
+const PEDAL_TRAVEL = 0.2;
 
 export interface Cabin {
   readonly node: TransformNode;
@@ -319,6 +321,16 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   box('bar', [2 * half, bar, bar], [0, 0, 0], black, wheel);
   for (const x of [-half, half]) box('grip', [bar * 1.2, horn, bar * 1.2], [x, horn / 2, 0], black, wheel);
 
+  // The rudder pedals on the floor under the panel, one for each foot: pushing one moves it
+  // forward and brings the other back, as the rudder cables link them.
+  const pedalY = floor + 0.07 * w, pedalZ = front - 0.1 * w;
+  const pedals = [-1, 1].map((side) => {
+    const pedal = box(side < 0 ? 'pedalLeft' : 'pedalRight', [0.08 * w, 0.12 * w, 0.015 * w], [side * 0.11 * w, pedalY, pedalZ], black);
+    pedal.rotation.x = 0.35; // the top leans toward the firewall, under the toes
+    return pedal;
+  });
+  box('pedalBar', [0.3 * w, 0.015 * w, 0.015 * w], [0, floor + 0.02 * w, pedalZ + 0.05 * w], black);
+
   for (const mesh of node.getChildMeshes()) mesh.layerMask = layer;
 
   return {
@@ -363,6 +375,9 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
         // Full aileron (about 0.3 rad) turns the wheel about 45°; full up elevator pulls 10 cm.
         wheel.rotation.z = -(parts.aileronLeft - parts.aileronRight) / 2 * YOKE_TURN;
         yoke.position.z = hubZ + parts.elevator * YOKE_TRAVEL;
+        // Rudder positive is left rudder (yaw left): the left pedal forward.
+        pedals[0].position.z = pedalZ + parts.rudder * PEDAL_TRAVEL;
+        pedals[1].position.z = pedalZ - parts.rudder * PEDAL_TRAVEL;
       }
     },
     dispose() {
