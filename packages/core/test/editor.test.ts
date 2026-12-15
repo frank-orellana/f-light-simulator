@@ -149,8 +149,9 @@ test('testFromStep: a flying run up to a gate, to the end and back through the s
   assert.equal(whole.sequence.length, town.sequence.length);
   const sf = town.gates.find((g) => g.id === 'sf')!;
   near(whole.slots[0].position[2], sf.position[2] - RUN_UP, 1e-6);
-  const run = testFromStep(town, 2, () => 0);
-  assert.deepEqual(run.sequence.map((s) => s.gate), [...town.sequence.slice(2).map((s) => s.gate), 'sf']);
+  const at = town.sequence.findIndex((s) => s.gate === 'g2'); // found, not counted: the course order changes in the builder
+  const run = testFromStep(town, at, () => 0);
+  assert.deepEqual(run.sequence.map((s) => s.gate), [...town.sequence.slice(at).map((s) => s.gate), 'sf']);
   assert.equal(run.layout, 'oneWay');
   parseTrack(JSON.parse(JSON.stringify(run)));
   const g2 = town.gates.find((g) => g.id === 'g2')!; // heading east: the run up is west of it
