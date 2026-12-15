@@ -220,10 +220,21 @@ export class Quadcopter implements FlightModel {
     setVec(moment, 0, 0, 0);
     let rpm = 0, amps = 0, thrust = 0, volts = Infinity, momentum = 0;
     const dir = this.reversed ? -1 : 1; // turtle mode: props turning backwards push down the body's y
+    // Ground effect: props blowing down at the ground close under them push harder.
+    rotateInto(up, q, setVec(up, 0, 1, 0));
+    const ground = s.position[1] - world.heightAt(s.position[0], s.position[2]);
+    const radius = this.spec.prop.diameter / 2, area = Math.PI * radius * radius;
+    const across = Math.hypot(vb[0], vb[2]);
     for (let i = 0; i < 4; i++) {
       const m = this.motors[i], p = this.at[i];
       crossInto(u, s.rates, p);
-      const pushed = m.step(this.outputs[i], dir * (vb[1] + u[1]), air.density, dt), t = dir * pushed;
+      let pushed = m.step(this.outputs[i], dir * (vb[1] + u[1]), air.density, dt);
+      if (dir > 0 && up[1] > 0 && pushed > 0) {
+        const hub = ground + rotateInto(arm, q, p)[1];
+        const induced = Math.sqrt(pushed / (2 * air.density * area));
+        pushed *= groundEffect(hub, radius, up[1], across / Math.max(induced, 0.1));
+      }
+      const t = dir * pushed;
       setVec(f, -m.massFlow * (vb[0] + u[0]), t, -m.massFlow * (vb[2] + u[2]));
       addScaled(force, f, 1);
       addScaled(moment, crossInto(arm, p, f), 1);
@@ -441,3 +452,16 @@ function outputFor(spec: QuadSpec, thrust: number) {
   }
   return (low + high) / 2;
 }
+
+/**
+ * A prop's thrust near the ground over its thrust out of it (Cheeseman and Bennett): 1 / (1 -
+ * (R / 4z)²), z the hub's height, the gain taken down by the disc's tilt (upright: 1) and by
+ * forward speed over the induced speed, which blows the wake away. z is held to 0.7 R and more:
+ * the formula overstates it lower down (ESTIMATE), so the most is about 15% sitting on the ground.
+ */
+export function groundEffect(height: number, radius: number, upright = 1, advance = 0) {
+  const z = Math.max(height, GROUND_LEAST * radius);
+  const r = radius / (4 * z);
+  return 1 / (1 - r * r * upright / (1 + advance * advance));
+}
+const GROUND_LEAST = 0.7;

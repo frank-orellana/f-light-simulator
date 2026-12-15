@@ -5,7 +5,7 @@ import { assistFromSwitch } from '../src/assist.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { attitude } from '../src/instruments.ts';
 import { fromAxisAngle, rotate, type Vec3 } from '../src/math.ts';
-import { AUTO_ARM_SECONDS, Quadcopter, type QuadSpec } from '../src/quadcopter.ts';
+import { AUTO_ARM_SECONDS, groundEffect, Quadcopter, type QuadSpec } from '../src/quadcopter.ts';
 import { rateAt } from '../src/rates.ts';
 import { gateSolids, type Gate } from '../src/gates.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
@@ -277,4 +277,22 @@ test('acro: each axis turns at its own rate, and the rates can change in flight'
   // Half stick: the curve keeps it well under half the full rate.
   run(q, { throttle: 0.35, yaw: 0.5 }, 0.4);
   assert.ok(q.state.rates[1] * DEG < 120, `half stick ${q.state.rates[1] * DEG}`);
+});
+
+test('ground effect: a prop close over the ground pushes harder, gone a few diameters up, upside down or at speed', () => {
+  const r = WHOOP.prop.diameter / 2;
+  assert.ok(groundEffect(0, r) > 1.1 && groundEffect(0, r) < 1.2, `${groundEffect(0, r)}`);
+  assert.ok(groundEffect(r, r) > 1.05);
+  assert.ok(groundEffect(8 * r, r) < 1.002);
+  assert.equal(groundEffect(0, r, 0), 1);
+  assert.ok(groundEffect(r, r, 1, 3) < 1.01);
+  // At the hover output just over the ground it rises; at 10 m it holds.
+  const climb = (height: number) => {
+    const q = new Quadcopter(WHOOP);
+    q.assist = 'acro';
+    Object.assign(q.state, { position: [0, height, 0], onGround: false });
+    run(q, { throttle: q.hoverOutput }, 0.3);
+    return q.state.velocity[1];
+  };
+  assert.ok(climb(0.06) > climb(10) + 0.1, `${climb(0.06)} against ${climb(10)}`);
 });
