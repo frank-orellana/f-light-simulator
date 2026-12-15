@@ -90,13 +90,11 @@ Known issues, to deal with later:
 - [ ] Window bands and roofs show through the boundary wall from outside the flying area
       (depth bias); only free cameras get there.
 - [ ] Boundary haze wall: check it up close on a phone and on a computer.
-- [ ] Stall warning: tune the 0.85 on / 0.80 off thresholds in flight (it now beeps too);
-      later a buffet before the stall.
+- [ ] Stall warning: tune the 0.85 on / 0.80 off thresholds in flight (it now beeps, and the
+      wing buffets from 0.9: heard, and shaking the views on board).
 
 ## Flight and controls
 - [ ] Component flight model: docs/FLIGHT_MODEL.md, steps 5–6 (1–4 done).
-- [ ] Battery capacity per aircraft and a flight-time setting (unlimited by default). The OSD
-      already shows volts, charge, current and rpm (flight data).
 - [ ] *(maybe)* JSBSim adapter as a `FlightModel`, only for full-size aircraft, as a separate
       WebAssembly module loaded on demand (LGPL-2.1: library source offered, replaceable
       module, no ban on reverse engineering in our terms; not on consoles).
@@ -139,9 +137,9 @@ Known issues, to deal with later:
         two buttons flaps in the seed once the owner says which.
       - [x] Look around with the hat (`lookSide`, `lookUp`, core `look.ts`): held, the view turns,
         and 3 s after it is let go it glides back to the front; in the chase view
-        the camera goes round and over the aircraft; the ground view still follows the aircraft. Keys Z/X and U/J. Next: MSFS-style
-        quick views (snap left, right, back, back to centre when let go) as an option; a view
-        that stays turned is one (Settings > General, Flying).
+        the camera goes round and over the aircraft; the ground view still follows the aircraft. Keys Z/X and U/J. Three
+        look modes in Settings > General, Flying: back to the front, stays turned, or MSFS-style
+        quick views.
       - [x] Recentre the view (`resetView`, key C; MSFS: Reset Cockpit View); changing view and
         resetting recentre too. Next: in WebXR, recentre the headset.
       - [x] Parking brake toggle, separate from the held wheel brake (MSFS: button A). Key P.
@@ -149,11 +147,9 @@ Known issues, to deal with later:
       - [x] Spoilers or airbrake toggle, for gliders and jets (MSFS: button Y). Key O. Next:
         draw them on the wing, and tune each airplane's own strength (`AirplaneSpec.spoilers`;
         all use the shared default for now).
-      - [ ] Engine start and stop (MSFS: Autostart on X), for the realistic setting.
       - [x] The in-game menu or pause on MENU, as on a gamepad's Start (`menu`, a press). Next:
         a standard gamepad's Start (button 9) as its default.
       - [ ] Checklist display for full-size aircraft and training steps (MSFS: a base button).
-      - [ ] Cockpit or outside view toggle (MSFS: a base button), beside `view` (the next view).
 - [ ] The easy and trainer levels' own rates are still fixed.
 - [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
       profile, opened from the selection screens, before or during a flight): the FPV camera
@@ -165,9 +161,8 @@ Known issues, to deal with later:
       resets) or realistic (start the engine, taxi with brakes and nose-wheel steering, flap
       limits, battery sag and a flight timer for RC, fuel and checklists for full size; wind
       and turbulence once there are any).
-- [ ] Assist follow-ups: an airplane's easy level could also hold speed (auto throttle) and
-      pull up near the ground; a rescue switch (level now) for every level; tune the levels
-      with real pilots.
+- [ ] Assist follow-ups: an airplane's easy level could also hold speed (auto throttle); tune
+      the levels with real pilots (easy's dive limit near the ground, 15 m to 3 m, included).
 - [ ] Mouse: pitch and roll with the mouse.
 - [ ] Phone as a controller: a page or app on the same network that controls the PC session
       with touch sticks.
@@ -207,15 +202,12 @@ The plan is TREES.md; steps in its order.
       windows with frames, door panels, floor and roof trim, a modelled panel with switches and
       levers that move. Now plain boxes, closed below the windows (`render/cabin.ts`).
 - [ ] Tourer follow-ups: a yoke and rudder pedals in the cabin, moving with the controls; turn
-      coordinator, compass and a fuel gauge (fuel burn); flaps and surfaces moving on the 3D model; tune the spiral and phugoid (big pitch swings hands off).
+      coordinator, compass and a fuel gauge in the cabin (fuel burns in the realistic setting and
+      shows in the flight data); flaps and surfaces moving on the 3D model; tune the spiral and phugoid (big pitch swings hands off).
 - [ ] Helicopter follow-ups (`heliTrainer`, the 450; `heliPiston`, the piston trainer):
       - a start-up and spool-up procedure: both start spun up at their governed rpm;
-      - views per aircraft (RC: ground, chase, onboard; full size: cockpit, chase,
-        external): the view list is still the same for every aircraft;
       - a helicopter cabin and instruments (rotor and engine tachometer, manifold pressure)
         in place of the airplane's;
-      - a twist-grip throttle for realistic (acro), where the governor is off and only the
-        correlator follows the collective;
       - validate the estimates (docs/aircraft-open-questions.md) with an RC pilot and a
         helicopter instructor; the 450 in acro tops out near 360°/s of its 400 (cyclic
         authority);
@@ -227,7 +219,7 @@ The plan is TREES.md; steps in its order.
       - the flip is about 90 ms to 750°/s, against 65 ms in the log (rate PID, feedforward);
       - check the drag at speed: a timed straight run, or a log with a GPS module (the user
         may fit one later);
-      - prop wash wobble, ground effect, battery drain (with the realism setting);
+      - tune the prop wash wobble and ground effect (both estimates) against the real whoop;
       - the model (tools/models/quad.py): its canopy cheeks are still blocks; the props are
         flat blades in a blur disc when spinning, no motion blur.
 - [ ] Keyboard and quads: outside easy, hovering needs fine W/S taps (the throttle stays where
@@ -249,15 +241,14 @@ The plan is TREES.md; steps in its order.
       bars, solid gates (off on Easy), personal bests, the best-lap ghost, telemetry, guide and
       ghost settings. Play it on a phone and a desktop and tune it. Step 4, the track builder
       (`apps/tools/builder`, `pnpm --filter builder dev`): first slice and test fly in, copy and
-      paste and grid snapping; next multi-select, a Marshfield track. Then one gate component for
+      paste, grid snapping and dragging steps in the course list; next multi-select, a Marshfield track. Then one gate component for
       poles, bars and inclined poles, turned sideways. Then the map editor, indoor maps
       and multiplayer races below.
 - [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead
       (RACING.md, "Multiplayer").
 - [ ] Mission mode: rescues, deliveries, pursuit, air shows (via `Simulation.on` events).
-- [ ] Radio screen follow-ups: analog video look (noise, breakup with distance), an
-      EdgeTX-style telemetry screen for planes, a tilted 3D radio held in front of the Ground
-      camera (the video as its screen texture, no extra display camera), gimbals that move.
+- [ ] Radio screen follow-ups: tune the analog snow's range (250 to 900 m, an estimate), a
+      tilted 3D radio held in front of the Ground camera (the video as its screen texture, no extra display camera), gimbals that move.
 
 ## Aircraft models
 - [ ] 3D models: `pnpm models` builds each airplane in Blender from its flight spec
@@ -318,8 +309,9 @@ The plan is TREES.md; steps in its order.
       them; volume in Settings > General): motor tone from its propeller or rotor, a piston
       engine's own tone, wind from airspeed, wheels rolling, a crash thud, the stall beep, a tick
       in the menus. Next: listen and tune on real devices (the piston tone, the rolling and the
-      tick are untried first passes); recorded samples per aircraft type; gear and flaps;
-      helicopter blade slap.
+      tick are untried first passes); recorded samples per aircraft type; the
+      landing gear (no aircraft retracts it yet). Flaps, the stall buffet and helicopter
+      blade slap are in, untried.
 - [ ] Multiple monitors, for professional simulator setups (in the desktop app if the browser
       can't).
 - [ ] VR headsets (e.g. Quest 3), like Assetto Corsa's OpenVR support; WebXR in the browser.
@@ -338,7 +330,6 @@ The plan is TREES.md; steps in its order.
 - [ ] Multiplayer modes: free flight, infinite racing, co-op missions *(maybe)*. Races: see
       RACING.md, "Multiplayer" (server-held start time and results, gate crossings checked).
 - [ ] In-game feedback.
-- [ ] Developer debug screen.
 - [ ] Admin app: statistics, default controller settings, player support, frame rate by
       device and preset (from `performance` events).
 
@@ -484,8 +475,6 @@ The plan is TREES.md; steps in its order.
       a POI package directly into the simulator's expected path or R2 bucket).
 - [ ] Support importing custom imagery (e.g. personal drone orthophotos such as El Salvador) into
       the same POI repository format with proper attribution metadata.
-- [ ] Optional per-source `sample_bbox` overrides in `sources` for sub-regional or local sources
-      beyond the built-in ISO region table.
 
 ### Bugs and checks
 - [ ] Test remaining European/international WMS/WMTS sources to confirm magic-byte sniffing,
