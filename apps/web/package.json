@@ -10,8 +10,8 @@
     "smoke": "vite build && node e2e/smoke.ts"
   },
   "dependencies": {
-    "@babylonjs/core": "^9.38.1",
-    "@babylonjs/loaders": "^9.38.1",
+    "@babylonjs/core": "^9.40.0",
+    "@babylonjs/loaders": "^9.40.0",
     "@f-light/core": "workspace:*",
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
