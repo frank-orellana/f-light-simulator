@@ -58,6 +58,7 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
   const holder = new TransformNode('aircraft', scene);
   let radius = 1;
   let shown = 0;
+  let loaded = Promise.resolve(); // settles with the latest model's load
   let dirty = true;
   /** A model on its way: the loading screen stays up till it is in and drawn. */
   let pending = false;
@@ -180,7 +181,7 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
       setLoading(true);
       frame();
       if (!model) return;
-      loadModel(scene, model, 'preview').then(({ container, ready }) => {
+      loaded = loadModel(scene, model, 'preview').then(({ container, ready }) => {
         if (load !== shown) return container.dispose(); // another aircraft was picked meanwhile
         container.addAllToScene();
         for (const node of container.rootNodes) node.parent = holder;
@@ -209,7 +210,14 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
       engine.resize();
       fit();
     },
-    dispose() {
+    async dispose() {
+      shown++;
+      engine.stopRenderLoop();
+      // Closed while a model loads: Babylon would go on building it, and decoding its lighting
+      // lookup, with an engine that is gone, and throw. Both end first.
+      await loaded;
+      const lookup = scene.environmentBRDFTexture;
+      while (lookup && !lookup.isReady()) await new Promise((r) => setTimeout(r, 16));
       engine.dispose();
       // Babylon (9.38) puts back its floating-origin matrix functions, shared by the whole page,
       // when the last scene of *an* engine goes: this one's. The game's scene still draws
