@@ -1,7 +1,25 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { inUnits, osdClock } from '@f-light/core/instruments';
+import type { Units } from '@f-light/core/settings';
 import { t } from '../../i18n';
-import { radioScreen } from '../live';
+import { radioScreen, status } from '../live';
+
+/**
+ * telemetry: an airplane's, along the screen's bottom as an EdgeTX radio shows its sensors:
+ * the flight pack's volts and current, height, speed and the timer.
+ */
+const props = defineProps<{ telemetry?: boolean; units?: Units }>();
+const sensors = computed(() => {
+  if (!props.telemetry) return [];
+  const u = inUnits(props.units ?? 'metric'), alt = u.height(status.height), spd = u.speed(status.speed);
+  return [
+    ...(status.volts > 0 ? [`${t.osd.telemetry.volts} ${status.volts.toFixed(1)}V`, `${t.osd.telemetry.current} ${status.amps.toFixed(1)}A`] : []),
+    `${t.osd.telemetry.alt} ${alt.value.toFixed(0)}${alt.unit}`,
+    `${t.osd.telemetry.speed} ${spd.value.toFixed(0)}${spd.unit}`,
+    osdClock(status.flyTime),
+  ];
+});
 
 // A small screen mounted on top of the radio in the pilot's hands. The radio's body hangs
 // below it, mostly off the bottom of the window and behind the on-screen sticks.
@@ -18,6 +36,7 @@ onBeforeUnmount(() => {
   <div class="radio">
     <div class="bezel">
       <div ref="screen" class="screen" role="img" :aria-label="t.views.onboard" />
+      <div v-if="sensors.length" class="tele"><span v-for="v in sensors" :key="v">{{ v }}</span></div>
     </div>
     <div class="mount" />
     <div class="body"><i class="switch left" /><i class="switch right" /></div>
@@ -39,7 +58,13 @@ onBeforeUnmount(() => {
   .radio { --w: min(160px, 38vw, 20vh); --peek: 0px; }
 }
 /* The bezel is a border, not a background: the screen must stay see-through. */
-.bezel { border: 4px solid #111316; border-radius: 6px; box-shadow: 0 2px 6px #0008; }
+.bezel { border: 4px solid #111316; border-radius: 6px; box-shadow: 0 2px 6px #0008; position: relative; }
+/* EdgeTX-style telemetry over the video's bottom edge: small, white on a dark band. */
+.tele {
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; justify-content: space-between;
+  gap: 0 6px; padding: 1px 4px; background: #000a; color: #fff;
+  font: 600 calc(var(--w) * 0.055)/1.3 ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums;
+}
 .screen { width: var(--w); aspect-ratio: 16 / 9; }
 .mount { width: calc(var(--w) * 0.18); height: calc(var(--w) * 0.05); background: #1a1c20; }
 .body {

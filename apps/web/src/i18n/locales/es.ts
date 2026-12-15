@@ -47,9 +47,11 @@ export const es: Messages = {
     attitudeNote: 'Aviones y helicópteros. Los drones tienen su propio horizonte en el OSD del dron.',
     droneOsdNote: 'Solo drones: nombre del aparato, horizonte, mira, batería, modo de vuelo, cronómetro de vuelo y avisos, como los muestra Betaflight.',
     // Como los muestra Betaflight: en inglés y mayúsculas.
+    // Como EdgeTX nombra sus sensores, igual en todos los idiomas.
+    telemetry: { volts: 'Bat', current: 'Curr', alt: 'Alt', speed: 'GSpd' },
     drone: { crashFlip: 'CRASH FLIP', lowBattery: 'LOW BATTERY' },
     controlsNote: 'Solo aviones: la palanca de gases, los pedales y el volante o la palanca de mando según los mueves.',
-    radioScreenNote: 'Solo en la vista desde tierra: la pantalla de la radio en tus manos.',
+    radioScreenNote: 'Solo en la vista desde tierra: la pantalla de la radio en tus manos, con la telemetría de un avión abajo, como la muestra EdgeTX.',
     raceNote: 'Solo en carreras: el tiempo, la vuelta, la puerta y los tiempos por vuelta.',
     homeArrowNote: 'Señala el inicio desde el borde de la pantalla cuando no se ve. No en la vista desde tierra.',
     bySwitch: (mode: string) => `${mode} (interruptor)`,
