@@ -1,8 +1,9 @@
 # f-light server
 
 Cloudflare Worker + D1. It receives anonymous usage telemetry and client error reports
-(`POST /v1/events`, `GET /v1/health`), and keeps the controller database
-(`/v1/controllers`, below). Error reports (`type: 'error'`) go to the `errors` table,
+(`POST /v1/events`, `GET /v1/health`), keeps the controller database (`/v1/controllers`),
+and handles optional player accounts and profile sync (`/v1/auth/*`, `/v1/profile`,
+`/v1/account/*`). Error reports (`type: 'error'`) go to the `errors` table,
 everything else to `events`.
 
 Events of a type the server does not know yet (from a newer client) are skipped, not the
@@ -52,6 +53,44 @@ Known controllers, their inputs, layouts per browser and known issues
 "Dev" is `pnpm dev`, which starts wrangler with `DEV_WRITES=1`. On a deployed server only
 a request with `Authorization: Bearer <ADMIN_TOKEN>` may write; set the token with
 `wrangler secret put ADMIN_TOKEN` (none is set, so nobody can).
+
+## Accounts and profile sync
+Powered by `better-auth/minimal` behind the portable `AuthStore` (`src/stores/auth.ts`,
+`src/d1/authStore.ts`, migration `0005_auth.sql`) and `ProfileStore` (`src/stores/profiles.ts`,
+`src/d1/profileStore.ts`, migration `0006_profiles.sql`). The game stays playable without an
+account.
+
+| Route | Who | What |
+| --- | --- | --- |
+| `ALL /v1/auth/*` | anyone | Better Auth endpoints (`get-session`, `sign-out`, `list-accounts`, `unlink-account`, `delete-user`, Google OAuth `/sign-in/social` + `/callback/google`) |
+| `GET /v1/auth/steam/start` | anyone | Starts Steam OpenID 2.0 web sign-in (add `?link=1` while signed in to explicitly link Steam) |
+| `GET /v1/auth/steam/callback` | Steam | Verifies OpenID 2.0 via `check_authentication`, fetches Steam persona/avatar, sets session cookie |
+| `POST /v1/auth/steam/ticket` | Steam desktop | Verifies a Steamworks `GetAuthTicketForWebApi` hex ticket via `AuthenticateUserTicket`, sets session cookie |
+| `GET`, `PUT /v1/profile` | signed in | Reads or saves the player's normalized `Profile` (`version`, `updatedAt`, optional `expectedUpdatedAt` returning `409 conflict` with server `current`) |
+| `POST /v1/account/install` | signed in | Links the browser's telemetry `installId` UUID to the account |
+| `GET /v1/account/export` | signed in | Exports the player's account, linked providers (no tokens/secrets), profile, and linked installs as JSON |
+
+### Local setup and secrets
+In dev (`pnpm dev`, `DEV_WRITES=1`), auth runs automatically with a local-dev-only fallback
+secret so `/v1/auth/*` works out of the box (Vite proxies `/api/v1/auth/*` → `/v1/auth/*`).
+To test Google or Steam locally, create `apps/server/.dev.vars` (git-ignored):
+
+    AUTH_SECRET=<32+ random characters>
+    AUTH_BASE_URL=http://localhost:5173/api
+    GOOGLE_CLIENT_ID=<google-oauth-client-id>
+    GOOGLE_CLIENT_SECRET=<google-oauth-client-secret>
+    STEAM_WEB_API_KEY=<steam-web-api-key>
+    STEAM_APP_ID=<steam-app-id>
+
+On a deployed Worker, set secrets with `wrangler secret put <NAME>` (`AUTH_SECRET`,
+`GOOGLE_CLIENT_SECRET`, `STEAM_WEB_API_KEY`) and public vars (`AUTH_BASE_URL`,
+`GOOGLE_CLIENT_ID`, `STEAM_APP_ID`) in `wrangler.jsonc`. Without `AUTH_SECRET` in
+production, `/v1/auth/*` returns `503 { "error": "auth_not_configured" }` while telemetry
+and controller routes continue normally.
+
+For automated testing, `pnpm --filter @f-light/server test` runs all auth, Steam, and profile
+sync flows against both in-memory stores and real SQLite (`node:sqlite`) with migrations applied
+(`test/authStore.test.ts`, `test/auth.test.ts`, `test/steam.test.ts`, `test/profile.test.ts`).
 
 ## Develop
     pnpm dev            # from the repo root: web on :5173 and the Worker on :8787
@@ -123,9 +162,10 @@ Then build the web app with `VITE_API_URL=https://<worker-url>`. Without it, tel
 is off.
 
 ## Abuse protection
-- Payloads are validated, unknown fields dropped, bodies capped at 32 KB.
-- Per IP: 30 requests a minute (`ratelimits` in wrangler.jsonc). Per install: 300 events
-  in 10 minutes (`RATE` in src/routes/events.ts).
+- Payloads are validated, unknown fields dropped, telemetry bodies capped at 32 KB, profiles at 128 KB.
+- Per IP: 30 requests a minute (`RATE_LIMITER`) for telemetry/profiles, 15 requests a minute
+  (`AUTH_RATE_LIMITER`) for auth writes and Steam OpenID routes (`ratelimits` in wrangler.jsonc).
+  Per install: 300 events in 10 minutes (`RATE` in src/routes/events.ts).
 - CORS only stops other websites in a browser, not scripts. Anything shipped to the
   browser can be copied, so treat telemetry as untrusted: count distinct installs, not rows.
 
@@ -135,6 +175,10 @@ event is logged to the browser console with its outcome (queued, skipped, not se
 with each batch sent. Batches go out every 5 s instead of 30 s.
 
 ## Privacy
-No IP address or user agent is stored, and request bodies are not logged (the IP is only
-the rate limiter's in-memory key). Error reports carry only a coarse browser summary
-(e.g. "Firefox 146 Android") and the WebGL renderer name. Events and errors are deleted after 180 days by the daily cron. Players can turn telemetry off in the menu.
+No IP address or user agent is stored — telemetry never records them, and auth strips both
+`ipAddress` and `userAgent` to `NULL` before any session row reaches the database (the IP is
+only the rate limiter's in-memory key). Request bodies are not logged. Error reports carry
+only a coarse browser summary (e.g. "Firefox 146 Android") and the WebGL renderer name.
+Events and errors are deleted after 180 days by the daily cron. Players can turn telemetry
+off in the menu, export their account data (`GET /v1/account/export`), or delete their account
+(`POST /v1/auth/delete-user`, cascading to sessions, linked accounts, profile, and installs).

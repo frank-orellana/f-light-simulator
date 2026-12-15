@@ -495,39 +495,48 @@ The plan is TREES.md; steps in its order.
 Decided: email, Google and Steam sign-in (Decide early). Server rule: only
 `apps/server/src/index.ts` and `src/d1/` use Cloudflare APIs, plain SQL in `migrations/`, and
 never store IP addresses. The game stays playable without an account.
-- [ ] Server: better-auth in `apps/server`.
-      - [ ] Add better-auth with a D1 database adapter, kept behind the `Stores` seam so a move
-        to Node/Postgres only swaps the adapter.
-      - [ ] Plain SQL migration for its tables (users, sessions, linked accounts, verification
-        codes), matching better-auth's schema.
-      - [ ] Mount its routes under `/api/auth/*` in Hono; Vite already proxies `/api` in dev.
-      - [ ] Make sure no IP address reaches the database (better-auth's session table has IP
-        and user-agent fields: keep the IP empty).
-      - [ ] Rate limits on sign-in and code requests.
-      - [ ] Server tests for each sign-in flow (`apps/server/test`).
-      - [ ] Document local setup (secrets, test accounts) in apps/server/README.md.
+- [P] Server: better-auth in `apps/server` (core foundation done; email flow waits on the
+      email method decision in Decide early).
+      - [x] Add better-auth (`better-auth/minimal`) with a D1 database adapter (`src/d1/authStore.ts`),
+        kept behind the `Stores` seam (`src/stores/auth.ts`) so a move to Node/Postgres only swaps
+        the adapter.
+      - [x] Plain SQL migration (`0005_auth.sql`) for its tables (users, sessions, linked accounts,
+        verification codes), matching better-auth's schema.
+      - [x] Mount its routes under `/v1/auth/*` in Hono (updated from `/api/auth/*`: Vite strips
+        `/api` in dev so `/api/v1/auth/*` reaches it, matching every other `/v1/*` route and CORS).
+      - [x] Make sure no IP address or full user agent reaches the database (`disableIpTracking`,
+        session create hook, and D1 adapter sanitization; verified by tests).
+      - [x] Rate limits on auth writes and Steam OpenID routes (`AUTH_RATE_LIMITER` in
+        `wrangler.jsonc`, `allowAuthRequest` in `AppDeps`).
+      - [x] Server tests for auth, Google OAuth URL, Steam OpenID/linking/ticket, privacy, and
+        rate limits (`apps/server/test/authStore.test.ts`, `auth.test.ts`, `steam.test.ts`).
+      - [x] Document local setup (secrets, `.dev.vars`, routes, tests) in `apps/server/README.md`.
 - [ ] Email sign-in (method still to decide in Decide early):
-      - [ ] The flow on the server with the chosen method.
+      - [ ] The flow on the server with the chosen method (plus its server tests).
       - [ ] Send mail through the chosen email service; sender domain records.
       - [ ] Mail wording in every locale.
       - [ ] A sign-in form that works with a controller alone (code entry with an on-screen
         keyboard if the method needs typing).
-- [ ] Google sign-in (OAuth):
+- [ ] Google sign-in (OAuth; server provider config wired in `src/auth.ts` via
+      `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`):
       - [ ] A Google Cloud project with an OAuth client and consent screen (Frank's Google
         account).
-      - [ ] Redirect URLs for dev, production web, the Electron app and the Capacitor apps.
+      - [ ] Redirect URLs for dev (`/api/v1/auth/callback/google`), production web
+        (`/v1/auth/callback/google`), the Electron app and the Capacitor apps.
       - [ ] The flow in the web game (redirect, back to where the player was).
-- [ ] Steam sign-in on the web: Steam offers OpenID 2.0, not OAuth, and better-auth has no
-      Steam provider.
-      - [ ] A small better-auth plugin or route: redirect to Steam, verify the answer with
-        Steam (`check_authentication`), read the SteamID.
-      - [ ] Fetch the persona name and avatar with the Steam Web API (key in the Worker's
-        secrets); Steam gives no email.
-- [ ] Steam sign-in in the Steam desktop build (Electron):
+- [P] Steam sign-in on the web: Steam offers OpenID 2.0, not OAuth, and better-auth has no
+      Steam provider (server plugin done in `src/steamPlugin.ts`; web button lives in Account
+      screen below).
+      - [x] A small better-auth plugin (`/v1/auth/steam/start` and `/callback`): redirect to
+        Steam with CSRF state cookie, verify with `check_authentication`, read the SteamID,
+        and support explicit `?link=1` linking while signed in.
+      - [x] Fetch the persona name and avatar with the Steam Web API (`GetPlayerSummaries`,
+        `STEAM_WEB_API_KEY` secret); fallback placeholder email `steam-<id>@steam.invalid`.
+- [P] Steam sign-in in the Steam desktop build (Electron):
       - [ ] Get a session ticket from Steamworks (`GetAuthTicketForWebApi`) through the
         Steamworks binding.
-      - [ ] Verify it on the server with the Steam Web API (`AuthenticateUserTicket`) and sign
-        in to, or create, the account for that SteamID.
+      - [x] Verify it on the server with the Steam Web API (`AuthenticateUserTicket`,
+        `POST /v1/auth/steam/ticket`) and sign in to, or create, the account for that SteamID.
       - [ ] Silent or shown sign-in as decided in Decide early.
 - [ ] Sign-in in the Electron and Capacitor apps: Google refuses sign-in inside embedded web
       views, so open the system browser and come back to the app (a custom URL scheme or deep
@@ -539,21 +548,25 @@ never store IP addresses. The game stays playable without an account.
 - [ ] Account screen in Settings (controller-first, every locale):
       - [ ] Sign in, sign out, and who is signed in.
       - [ ] Linked sign-in methods: link and unlink email, Google and Steam (never unlink the
-        last one).
+        last one; enforced server-side via `allowUnlinkingAll: false`).
       - [ ] Display name (see Accounts: display names in Decide early).
-      - [ ] Delete account, and export my data.
+      - [ ] Delete account, and export my data (server endpoints ready: `POST /v1/auth/delete-user`,
+        `GET /v1/account/export`).
       - [ ] A "sign in to keep your progress on all devices" note on the welcome screen and
         after a first result worth keeping (never a wall before playing).
-- [ ] Profile sync: implement `ProfileStore` against the server (core `profile.ts`; today
+- [P] Profile sync: implement `ProfileStore` against the server (core `profile.ts`; today
       `platform/localProfileStore.ts`):
-      - [ ] Server: get and save a profile per account, with `version` and `updatedAt`.
+      - [x] Server: get and save a profile per account (`GET`/`PUT /v1/profile`, `0006_profiles.sql`,
+        `src/stores/profiles.ts`, `src/d1/profileStore.ts`), with `version`, `updatedAt`, and
+        optimistic concurrency (`expectedUpdatedAt` → `409 conflict` with server `current`).
       - [ ] Web: a store that keeps the local profile and syncs it on sign-in, on start and a
         little after each change; works offline and catches up later.
       - [ ] Conflicts as decided in Decide early; achievement progress with `mergeProgress`.
       - [ ] The guest profile at first sign-in, as decided in Decide early.
       - [ ] Error reporting for sync (`reportError`, new codes such as `profile_sync`).
-- [ ] Link the telemetry install id to the account on sign-in (ARCHITECTURE.md, Account sync),
-      and say so in the privacy policy.
+- [P] Link the telemetry install id to the account on sign-in (ARCHITECTURE.md, Account sync):
+      server endpoint (`POST /v1/account/install`, `user_installs` table) is in; client call on
+      sign-in and privacy policy wording remain.
 - [ ] Privacy policy and terms pages covering accounts (see Accounts: privacy, age and deletion
       in Decide early).
 
