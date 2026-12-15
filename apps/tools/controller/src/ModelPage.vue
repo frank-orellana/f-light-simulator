@@ -6,10 +6,14 @@ import {
   FACT_STATUSES, INPUT_KINDS, slug, type ChannelFact, type ControllerDb, type FactStatus, type KnownInput, type KnownLayout, type Source,
 } from '@f-light/core/controllers/db';
 import { mapChannel, type AnyRecord, type RecordKind } from '@f-light/core/controllers/edit';
-import { controllerSvg } from '@f-light/core/controllers/drawing';
-import { inputsOf, issuesFor, scoreLayout } from '@f-light/core/controllers/match';
+import { controllerSvg, type LiveValue } from '@f-light/core/controllers/drawing';
+import { inputsOf, issuesFor, mappingFromLayout, scoreLayout } from '@f-light/core/controllers/match';
 import type { SystemInfo } from '@f-light/core/controllers/system';
-import { AUX_CONTROLS, isInputName, type AuxName, type InputName } from '@f-light/core/input';
+import {
+  AUX_CONTROLS, AUX_NAMES, CONTROL_NAMES, hatDirection, isInputName, readControls, type AuxName, type InputName, type SwitchSteps,
+} from '@f-light/core/input';
+import { ACTION_MODE } from '@f-light/core/controllers/db';
+import SetupSticks from '@web/ui/SetupSticks.vue';
 import { CONTROLLER_TYPES } from '@f-light/core/profile';
 import { t } from './i18n';
 import { api, shrinkImage, type Seen } from './api';
@@ -197,8 +201,52 @@ const selected = ref<string>();
 /** The input under the pointer in the table: lit on the drawing and on its raw channels. */
 const hovered = ref<string>();
 const hoveredChannels = computed(() => new Set((shown.value?.channels ?? []).filter((c) => c.input === hovered.value).map((c) => c.channel)));
-const svg = computed(() => (model.value ? controllerSvg(model.value.type, inputs.value,
-  { highlight: hovered.value ? new Set([...lit.value, hovered.value]) : lit.value, selected: selected.value }) : ''));
+/** Where each mapped input sits now, read from the connected controller through the layout
+ *  shown, so the drawing moves with it: sticks lean, levers slide, hats point. */
+const liveValues = computed(() => {
+  const out = new Map<string, LiveValue>();
+  const l = live.value;
+  const v = l && props.values.get(l.pad.index);
+  if (!l || !v) return out;
+  for (const c of l.layout.channels) {
+    const input = inputs.value.find((i) => i.id === c.input);
+    const raw = v[c.channel];
+    if (!input || raw === undefined) continue;
+    const sign = c.sign ?? 1;
+    if (input.kind === 'hat' || c.hat) {
+      // One channel for both ways (no hat way set), or one fact per way.
+      const d = hatDirection(raw);
+      const was = out.get(input.id);
+      const now = typeof was === 'object' ? { ...was } : { x: 0, y: 0 };
+      if (c.hat !== 'y') now.x = d.x * (c.hat ? sign : 1);
+      if (c.hat !== 'x') now.y = -d.y * (c.hat ? sign : 1);
+      out.set(input.id, now);
+    } else if (input.kind === 'stick') out.set(input.id, sign * raw);
+    else if (input.kind !== 'button' && input.kind !== 'switch') {
+      const onButton = c.channel >= l.pad.axes;
+      out.set(input.id, onButton ? (sign === 1 ? raw : 1 - raw) : (sign * raw + 1) / 2);
+    }
+  }
+  return out;
+});
+const svg = computed(() => (model.value ? controllerSvg(model.value.type, inputs.value, {
+  highlight: hovered.value ? new Set([...lit.value, hovered.value]) : lit.value, selected: selected.value, live: liveValues.value,
+}) : ''));
+
+// --- As the game reads it: the layout's default actions flown by the game's own code
+// (mappingFromLayout, readControls), in Mode 2 as the actions are written, on the game's sticks.
+const gameMapping = computed(() => (shown.value ? mappingFromLayout(props.db, shown.value, ACTION_MODE) : {}));
+const gameSteps: SwitchSteps = {};
+const gameControls = computed(() => {
+  const v = live.value && props.values.get(live.value.pad.index);
+  return v ? readControls(v, gameMapping.value, gameSteps) : null;
+});
+const gameBound = computed(() => Object.fromEntries(CONTROL_NAMES.map((n) => [n, !!gameMapping.value[n]])));
+const gameAux = computed(() => AUX_NAMES.filter((n) => gameMapping.value[n]).map((n) => {
+  const v = gameControls.value?.aux?.[n];
+  const spec = AUX_CONTROLS[n];
+  return { name: n, value: v === undefined ? '–' : spec.kind === 'switch' ? `${v + 1}/${spec.positions}` : `${Math.round(v * 100)}%` };
+}));
 /** What the other layouts of this controller map an input to, for its tooltip. */
 const elsewhere = (id: string) => {
   const lines = allLayouts.value.filter(({ l }) => l.id !== shown.value?.id).map(({ l, c }) => {
@@ -520,6 +568,19 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
           </div>
           <div class="panel-body">
             <div class="drawing" :title="tr.tips.drawing" @click="pickOnDrawing" v-html="svg" />
+          </div>
+        </div>
+        <div v-if="live && gameControls" class="panel">
+          <div class="panel-head">
+            <h3>{{ ux.gameViewTitle }}</h3>
+            <span class="small muted help" :title="ux.gameViewHelp">{{ ux.whatIsThis }}</span>
+          </div>
+          <div class="panel-body game-view">
+            <SetupSticks :mode="ACTION_MODE" :controls="gameControls" :set="gameBound" />
+            <div v-if="gameAux.length" class="game-aux">
+              <span v-for="a in gameAux" :key="a.name" class="pill">{{ actionName(a.name) }} <b>{{ a.value }}</b></span>
+            </div>
+            <p v-if="!CONTROL_NAMES.some((n) => gameBound[n])" class="small muted">{{ ux.gameViewNone }}</p>
           </div>
         </div>
         <div class="panel">

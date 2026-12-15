@@ -110,7 +110,11 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
     Each channel chip shows its value, a meter and the input the layout maps it to; it lights
     while it moves (amber when it is not mapped). Clicking a chip asks which input is on that
     channel (pick one, or name a new one) and saves it in the layout shown. Only mapped
-    channels light their input on the drawing.
+    channels light their input on the drawing. With the controller connected the drawing moves
+    with it (sticks lean, levers slide, hats point), and **As the game reads it** flies the
+    layout's default actions with the game's own code (`mappingFromLayout`, `readControls`) on
+    the game's two sticks, in Mode 2, with the switches and levers as chips: what a player gets
+    once the layout is shipped.
   - *Connections and layouts:* each connection with its layouts as cards (match, status, Map
     this one, Capture with, Ship, edit match, remove, channels).
   - *Issues* that name this controller.
