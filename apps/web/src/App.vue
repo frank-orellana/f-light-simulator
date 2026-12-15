@@ -36,7 +36,8 @@ import {
   FOV_RANGE, emptyOsdLayout, heldAt30, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings,
   type Orientation, type OsdPlacement, type OsdSettings, type PlacedOsdItem, type Season,
 } from '@f-light/core/settings';
-import { localProfileStore } from './platform/localProfileStore';
+import { syncingProfileStore } from './platform/syncProfileStore';
+import { fetchSession, linkTelemetryInstall, type AccountUser } from './platform/account';
 import { loadGhost, saveGhost } from './platform/ghostStore';
 import { localGameAccount } from './platform/gameAccount';
 import { useGamepad } from './input/gamepad';
@@ -50,7 +51,7 @@ import { createTouchSticks } from './input/touch';
 import { deviceMemory, guessPreset, isHeadset, prefersTouch } from './platform/device';
 import { createFrameStats } from './platform/frameStats';
 import { createViewCosts } from './platform/viewCosts';
-import { browserSummary, reportError, setTelemetryEnabled, track } from './platform/telemetry';
+import { browserSummary, reportError, setTelemetryEnabled, telemetryInstallId, track } from './platform/telemetry';
 import { debug, errorLog } from './platform/debug';
 import { nextView, startRenderer, VIEWS, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { loadTerrain, loadTreeFile } from './render/field';
@@ -224,8 +225,27 @@ const controllerActive = ref(false);
 
 /** The benchmark (dev and bench builds, ?bench=; dev/bench.ts): its own profile, straight into the flight. */
 const benchOn = (import.meta.env.DEV || import.meta.env.MODE === 'bench') && new URLSearchParams(location.search).has('bench');
-const store = benchOn ? benchStore : localProfileStore;
+const store = benchOn ? benchStore : syncingProfileStore;
 const save = () => void store.save(profile.value);
+const accountUser = ref<AccountUser | null>(null);
+
+function applySyncedProfile(merged: Profile) {
+  profile.value = merged;
+  setLanguage(merged.language);
+  setTelemetryEnabled(previewSlug.value ? false : merged.telemetry);
+  session.restartInPlace = merged.restartInPlace;
+  if (!merged.showWelcome) welcomeUp.value = false;
+}
+
+async function setSignedInAccount(user: AccountUser | null) {
+  accountUser.value = user;
+  if (benchOn) return;
+  if (user) {
+    const installId = telemetryInstallId();
+    if (installId) void linkTelemetryInstall(installId);
+  }
+  await syncingProfileStore.setAccount(user?.id ?? null, profile.value);
+}
 
 let trainingRunner: TrainingRunner | null = null;
 const trainingSnapshot = ref<TrainingSnapshot | null>(null);
@@ -942,6 +962,10 @@ function changeShowWelcome(on: boolean) {
 function changeTelemetry(on: boolean) {
   profile.value.telemetry = on;
   setTelemetryEnabled(on);
+  if (on && accountUser.value) {
+    const installId = telemetryInstallId();
+    if (installId) void linkTelemetryInstall(installId);
+  }
   save();
 }
 function changeTouch(mode: TouchMode) {
@@ -1413,10 +1437,16 @@ function graphicsFailure({ shader, errors, gpu }: ShaderFailure) {
 
 // The back button goes back a screen, as Esc does, and never leaves the game.
 const stopBackGuard = guardBackButton(pressEscape);
+const stopProfileSync = syncingProfileStore.onSynced(applySyncedProfile);
 onMounted(async () => {
   profile.value = await store.load();
   setLanguage(profile.value.language);
   setTelemetryEnabled(previewSlug.value ? false : profile.value.telemetry);
+  if (!benchOn && !previewSlug.value) {
+    void fetchSession().then((user) => {
+      if (user) void setSignedInAccount(user);
+    });
+  }
   session.restartInPlace = profile.value.restartInPlace;
   const assist = profile.value.flight.assist;
   session.assist = isAssistLevel(assist) ? assist : DEFAULT_ASSIST;
@@ -1459,6 +1489,7 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => {
   stopBackGuard();
+  stopProfileSync();
   removeEventListener('hashchange', onHashChange);
   renderer?.stop();
   inputs.dispose();

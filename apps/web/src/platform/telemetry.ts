@@ -47,6 +47,11 @@ function getInstallId() {
   return installId;
 }
 
+/** Returns the browser's telemetry install ID when telemetry is on (null when opted out). */
+export function telemetryInstallId(): string | null {
+  return enabled ? getInstallId() : null;
+}
+
 function flush() {
   if (!enabled || !API || queue.length === 0) return;
   const id = getInstallId();
