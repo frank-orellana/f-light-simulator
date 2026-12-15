@@ -16,7 +16,7 @@ export const localProfileStore: ProfileStore = {
   },
   async save(profile) {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ ...profile, updatedAt: Date.now() }));
+      localStorage.setItem(KEY, JSON.stringify(profile));
     } catch (err) {
       // Storage blocked or full: settings last for this visit only.
       reportError({ level: 'warning', code: 'profile_save', message: describeError(err) });

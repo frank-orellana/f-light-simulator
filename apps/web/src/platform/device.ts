@@ -40,3 +40,11 @@ export function guessPreset(): GraphicsPreset {
   if (!prefersTouch()) return cores <= 4 || (memory !== undefined && memory <= 4) ? 'medium' : 'high';
   return cores <= 4 || (memory !== undefined && memory <= 3) ? 'low' : 'medium';
 }
+
+
+/** Short side in CSS pixels stays stable across portrait/landscape rotation. */
+export function formFactor() {
+  if (isHeadset()) return 'xr';
+  if (!prefersTouch()) return 'desktop';
+  return Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone';
+}

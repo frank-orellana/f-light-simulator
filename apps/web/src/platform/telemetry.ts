@@ -151,3 +151,11 @@ export function reportError(error: {
   reported.add(once);
   track({ type: 'error', ...error, browser: browserSummary() });
 }
+
+
+/** A new player on a shared device must not reuse the last account's linked install. */
+export function resetTelemetryInstall() {
+  queue = [];
+  installId = null;
+  installStore.set(null);
+}

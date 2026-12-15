@@ -1,25 +1,21 @@
 // Offline-first ProfileStore that keeps the local profile in localStorage and syncs it with
 // /v1/profile when signed in: on startup, on sign-in, after a short debounce following edits,
 // and whenever the browser comes back online. Conflicts resolve through core mergeProfile.
-import { migrateProfile, type Profile, type ProfileStore } from '@f-light/core/profile';
+import { cloudProfile, guestProfile, migrateProfile, profileForDevice, type CloudProfile, type Profile, type ProfileStore } from '@f-light/core/profile';
 import { mergeProfile } from '@f-light/core/profileMerge';
+import { formFactor } from './device';
 import { describeError } from './errors';
 import { localProfileStore } from './localProfileStore';
-import { reportError } from './telemetry';
+import { reportError, resetTelemetryInstall } from './telemetry';
+import { clearGhosts } from './ghostStore';
 
 const API: string | undefined = import.meta.env.VITE_API_URL;
 const BASE_KEY = 'f-light.profile.syncBase';
 const META_KEY = 'f-light.profile.syncMeta';
 const SAVE_DEBOUNCE_MS = 1500;
 
-interface SyncMeta {
-  userId: string;
-  serverUpdatedAt: number;
-  dirty: boolean;
-}
-
 interface RemoteProfileResponse {
-  profile: Profile | null;
+  profile: CloudProfile | null;
   version?: number;
   updatedAt?: number;
 }
@@ -68,107 +64,75 @@ export function createSyncingProfileStore(local: ProfileStore = localProfileStor
     for (const fn of listeners) fn(profile);
   };
 
-  function readMeta(): SyncMeta | null {
-    const m = readJson<Partial<SyncMeta>>(META_KEY);
-    if (!m || typeof m.userId !== 'string' || typeof m.serverUpdatedAt !== 'number') return null;
-    return { userId: m.userId, serverUpdatedAt: m.serverUpdatedAt, dirty: m.dirty === true };
+  function owner() {
+    return readJson<{ userId: string }>(META_KEY)?.userId;
   }
 
   function readBase(userId: string): Profile | undefined {
-    const meta = readMeta();
-    if (!meta || meta.userId !== userId) return undefined;
-    const raw = readJson<unknown>(BASE_KEY);
+    const raw = owner() === userId && readJson<unknown>(BASE_KEY);
     return raw ? migrateProfile(raw) : undefined;
   }
+  let request: AbortController | undefined;
 
-  function saveSyncState(userId: string, profile: Profile, serverUpdatedAt: number, dirty: boolean) {
-    writeJson(BASE_KEY, profile);
-    writeJson(META_KEY, { userId, serverUpdatedAt, dirty } satisfies SyncMeta);
-  }
-
-  async function pushToServer(
-    userId: string,
-    profile: Profile,
-    expectedUpdatedAt: number,
-    base: Profile | undefined,
-    attempt = 0,
-  ): Promise<{ profile: Profile; updatedAt: number } | null> {
-    if (!API) return null;
-    const res = await fetch(`${API}/v1/profile`, {
-      method: 'PUT',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ profile, expectedUpdatedAt }),
-    });
-    if (res.status === 401 || res.status === 503) return null;
-    if (res.status === 409 && attempt < 2) {
-      const body = await res.json() as { current?: { profile?: unknown; updatedAt?: number } };
-      if (body.current?.profile && typeof body.current.updatedAt === 'number') {
-        const remote = migrateProfile(body.current.profile);
-        const merged = mergeProfile(profile, remote, { base });
-        await local.save(merged);
-        return pushToServer(userId, merged, body.current.updatedAt, remote, attempt + 1);
-      }
-    }
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const saved = await res.json() as { profile: unknown; updatedAt: number };
-    const normalized = migrateProfile(saved.profile);
-    const stamped = { ...normalized, updatedAt: saved.updatedAt };
-    await local.save(stamped);
-    saveSyncState(userId, stamped, saved.updatedAt, false);
-    return { profile: stamped, updatedAt: saved.updatedAt };
+  function cancelSync() {
+    clearTimeout(pendingTimer);
+    request?.abort();
+    inFlight = null;
   }
 
   async function runSync(currentProfile?: Profile): Promise<Profile | null> {
     const userId = activeUserId;
-    if (!userId || !API) return null;
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
-
+    if (!userId || !API || navigator.onLine === false) return null;
+    const form = formFactor();
+    const url = API + '/v1/profile?owner=' + encodeURIComponent(userId);
+    request = new AbortController();
+    const { signal } = request;
+    const init = { credentials: 'include', signal } as const;
     try {
-      const localProfile = currentProfile ?? await local.load();
-      const meta = readMeta();
-      const sameUser = meta?.userId === userId;
-      const base = sameUser ? readBase(userId) : undefined;
-      const dirty = !sameUser || (meta?.dirty ?? true);
+      let candidate = currentProfile ?? await local.load();
+      let base = readBase(userId);
+      const res = await fetch(url, init);
+      if (res.status === 401 || res.status === 403 || res.status === 503) return null;
+      if (!res.ok) throw new Error('GET profile HTTP ' + res.status);
+      let data = await res.json() as RemoteProfileResponse;
 
-      const getRes = await fetch(`${API}/v1/profile`, { credentials: 'include' });
-      if (getRes.status === 401 || getRes.status === 503) return null;
-      if (!getRes.ok) throw new Error(`GET /v1/profile HTTP ${getRes.status}`);
-
-      const remoteData = await getRes.json() as RemoteProfileResponse;
-      if (!remoteData.profile) {
-        // Server has no profile yet: push the local profile as the initial cloud copy.
-        const pushed = await pushToServer(userId, localProfile, 0, undefined);
-        if (pushed) emit(pushed.profile);
-        return pushed?.profile ?? null;
+      // Only publish a confirmed snapshot. A local edit or account change aborts this round.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (signal.aborted) return null;
+        const stamp = data.updatedAt ?? data.profile?.updatedAt ?? 0;
+        const remote = data.profile && { ...profileForDevice(data.profile, form, candidate), updatedAt: stamp };
+        if (remote) candidate = mergeProfile(candidate, remote, { base });
+        const shared = cloudProfile(candidate, form);
+        const unchanged = remote && data.profile?.layoutsByForm?.[form]
+          && JSON.stringify({ ...shared, updatedAt: stamp }) === JSON.stringify(cloudProfile(remote, form));
+        if (!unchanged) {
+          const put = await fetch(url, {
+            ...init, method: 'PUT', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ profile: shared, expectedUpdatedAt: stamp }),
+          });
+          if (put.status === 409) {
+            data = (await put.json() as { current: RemoteProfileResponse }).current;
+            base = remote ?? undefined;
+            continue;
+          }
+          if (!put.ok) throw new Error('PUT profile HTTP ' + put.status);
+          data = await put.json() as RemoteProfileResponse;
+        }
+        if (signal.aborted || !data.profile) return null;
+        const saved = profileForDevice(data.profile, form, candidate);
+        saved.updatedAt = data.updatedAt ?? saved.updatedAt;
+        await local.save(saved);
+        if (signal.aborted) return null;
+        writeJson(BASE_KEY, saved);
+        emit(saved);
+        return saved;
       }
-
-      const remoteUpdatedAt = remoteData.updatedAt ?? remoteData.profile.updatedAt ?? 0;
-      const remoteProfile = { ...migrateProfile(remoteData.profile), updatedAt: remoteUpdatedAt };
-
-      if (!dirty && sameUser && meta?.serverUpdatedAt === remoteUpdatedAt) {
-        return null;
-      }
-
-      const merged = mergeProfile(localProfile, remoteProfile, { base });
-      const remoteUnchanged = JSON.stringify(merged) === JSON.stringify(remoteProfile);
-
-      if (remoteUnchanged) {
-        await local.save(remoteProfile);
-        saveSyncState(userId, remoteProfile, remoteUpdatedAt, false);
-        emit(remoteProfile);
-        return remoteProfile;
-      }
-
-      const pushed = await pushToServer(userId, merged, remoteUpdatedAt, base);
-      if (pushed) emit(pushed.profile);
-      return pushed?.profile ?? null;
+      throw new Error('Profile conflict retry limit reached');
     } catch (err) {
-      reportError({ level: 'warning', code: 'profile_sync', message: describeError(err) });
+      if (!signal.aborted) reportError({ level: 'warning', code: 'profile_sync', message: describeError(err) });
       return null;
     }
   }
-
   function syncNow(currentProfile?: Profile): Promise<Profile | null> {
     if (inFlight) return inFlight;
     const p = runSync(currentProfile).finally(() => {
@@ -184,37 +148,35 @@ export function createSyncingProfileStore(local: ProfileStore = localProfileStor
     pendingTimer = setTimeout(() => { void syncNow(); }, SAVE_DEBOUNCE_MS);
   }
 
-  if (typeof window !== 'undefined') {
-    window.addEventListener('online', () => {
-      if (activeUserId) void syncNow();
-    });
-  }
-
   return {
     async load() {
       return local.load();
     },
     async save(profile) {
+      cancelSync();
+      profile.updatedAt = Date.now();
       await local.save(profile);
-      const meta = readMeta();
-      if (activeUserId) {
-        writeJson(META_KEY, {
-          userId: activeUserId,
-          serverUpdatedAt: meta?.userId === activeUserId ? meta.serverUpdatedAt : 0,
-          dirty: true,
-        } satisfies SyncMeta);
-        scheduleSync();
-      } else if (meta) {
-        writeJson(META_KEY, { ...meta, dirty: true } satisfies SyncMeta);
-      }
+      if (activeUserId) scheduleSync();
     },
     async setAccount(userId, currentProfile) {
-      clearTimeout(pendingTimer);
+      cancelSync();
+      const previous = activeUserId ?? owner();
       activeUserId = userId;
-      if (!userId) {
+      if (previous && previous !== userId) {
+        const guest = guestProfile(currentProfile ?? await local.load());
         removeKey(BASE_KEY);
         removeKey(META_KEY);
-        return null;
+        clearGhosts();
+        resetTelemetryInstall();
+        await local.save(guest);
+        if (activeUserId !== userId) return null;
+        emit(guest);
+        currentProfile = guest;
+      }
+      if (!userId) return null;
+      if (previous !== userId) {
+        removeKey(BASE_KEY);
+        writeJson(META_KEY, { userId });
       }
       return syncNow(currentProfile);
     },

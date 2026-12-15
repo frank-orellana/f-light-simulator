@@ -75,10 +75,11 @@ async function refreshDetails() {
 }
 
 watch(() => props.user, (u) => {
+  if (!u) email.value = otp.value = otpSentTo.value = password.value = currentPw.value = newPw.value = '';
   displayNameInput.value = u?.name ?? '';
   handleInput.value = u?.handle ?? '';
   handleStatus.value = '';
-  if (u) void listLinkedAccounts().then((list) => { linked.value = list; });
+  if (u) void listLinkedAccounts().then((list) => { if (props.user?.id === u.id) linked.value = list; });
   else linked.value = [];
 }, { immediate: true });
 
@@ -141,7 +142,8 @@ function onSteam(link: boolean) {
 async function onSignOut() {
   clearNotice();
   busy.value = true;
-  await signOutAccount();
+  const res = await signOutAccount();
+  if (!res.ok) { busy.value = false; error.value = formatError(res.code); return; }
   busy.value = false;
   emit('change', null);
 }

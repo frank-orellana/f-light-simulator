@@ -22,3 +22,10 @@ export function saveGhost(key: string, ghost: Ghost) {
     reportError({ level: 'warning', code: 'ghost_save', message: describeError(err) });
   }
 }
+
+
+export function clearGhosts() {
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith(KEY)) localStorage.removeItem(key);
+  } catch { /* storage blocked */ }
+}

@@ -237,14 +237,22 @@ function applySyncedProfile(merged: Profile) {
   if (!merged.showWelcome) welcomeUp.value = false;
 }
 
+let accountRevision = 0;
 async function setSignedInAccount(user: AccountUser | null) {
+  const revision = ++accountRevision;
   accountUser.value = user;
   if (benchOn) return;
-  if (user) {
+  const synced = await syncingProfileStore.setAccount(user?.id ?? null, profile.value);
+  if (user && synced?.telemetry && revision === accountRevision) {
     const installId = telemetryInstallId();
     if (installId) void linkTelemetryInstall(installId);
   }
-  await syncingProfileStore.setAccount(user?.id ?? null, profile.value);
+}
+
+async function restoreAccount() {
+  const revision = accountRevision;
+  const user = await fetchSession();
+  if (user !== undefined && revision === accountRevision) await setSignedInAccount(user);
 }
 
 let trainingRunner: TrainingRunner | null = null;
@@ -1445,9 +1453,8 @@ onMounted(async () => {
   setLanguage(profile.value.language);
   setTelemetryEnabled(previewSlug.value ? false : profile.value.telemetry);
   if (!benchOn && !previewSlug.value) {
-    void fetchSession().then((user) => {
-      if (user) void setSignedInAccount(user);
-    });
+    void restoreAccount();
+    addEventListener('online', restoreAccount);
   }
   session.restartInPlace = profile.value.restartInPlace;
   const assist = profile.value.flight.assist;
@@ -1496,6 +1503,7 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => {
   stopBackGuard();
+  removeEventListener('online', restoreAccount);
   stopProfileSync();
   removeEventListener('hashchange', onHashChange);
   renderer?.stop();

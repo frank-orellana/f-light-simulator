@@ -89,9 +89,10 @@ export async function fetchProviders(): Promise<AuthProviders> {
   return res.ok ? res.data : EMPTY_PROVIDERS;
 }
 
-export async function fetchSession(): Promise<AccountUser | null> {
+export async function fetchSession(): Promise<AccountUser | null | undefined> {
   const res = await apiFetch<{ user?: Record<string, unknown> } | null>('/v1/auth/get-session');
-  if (!res.ok || !res.data) return null;
+  if (!res.ok) return res.status === 401 ? null : undefined; // offline is not a sign-out
+  if (!res.data) return null;
   return toAccountUser(res.data.user);
 }
 
