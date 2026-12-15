@@ -3,10 +3,10 @@
 //
 //   node tools/models/trees.ts
 //
-// Writes apps/web/public/trees/. Set BLENDER to Blender's executable if it is not on the PATH
+// Writes apps/web/public/trees/, and what of each kind is solid to packages/core/src/data/trees.json. Set BLENDER to Blender's executable if it is not on the PATH
 // or in its default Windows folder.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = new URL('../../', import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
@@ -34,4 +34,5 @@ if (run.status !== 0 || !line) {
   console.error(log);
   process.exit(1);
 }
+renameSync(join(out, 'solids.json'), join(root, 'packages/core/src/data/trees.json'));
 console.log(line);

@@ -18,6 +18,9 @@
 #   sprigs.png           4 sprigs, the leaf clusters' pictures (untinted)
 #   bark.jpg, bark-normal.jpg   the trunks' bark (tools/models/textures)
 #   trees.json           what the game needs to draw them
+#   solids.json          what of each kind is solid, for the physics (trees.ts puts it in
+#                        packages/core/src/data): the trunk and thick limbs, and a ball per
+#                        leaf cluster, as big as its picture looks full
 #
 # Leaves and bark are photos (CC0, tools/models/textures). The game's axes (x right, y up,
 # z forward) are Blender's (-x, z, -y) once the glTF importer has mirrored them.
@@ -117,6 +120,7 @@ class Builder:
     def __init__(self, crown):
         self.crown = crown
         self.verts, self.normals, self.colours, self.faces, self.uvs, self.uvs2 = [], [], [], [], [], []
+        self.tubes, self.clusters = [], []   # what is solid: paths, and (centre, half size, sprig)
 
     def vert(self, p, n, ao):
         self.verts.append(Vector(p))
@@ -133,6 +137,7 @@ class Builder:
         """A tapered tube along path [(point, radius)], bark UVs repeating along it."""
         if len(path) < 2:
             return
+        self.tubes.append(path)
         rings, length = [], 0.0
         side_prev = None
         for k, (p, r) in enumerate(path):
@@ -320,6 +325,7 @@ def clusters(v, tips):
         else:
             c = crown.point(rng, 0.5, 0.95, floor_of(v))
         cell = rng.randrange(4)
+        build.clusters.append((c, half, cell))
         u0, v0 = (cell % 2) / 2, (cell // 2) / 2
         turn, n, ao = rng.uniform(0, 2 * math.pi), crown.normal(c), crown.occlusion(c)
         idx, uv, uv2 = [], [], []
@@ -337,13 +343,15 @@ os.makedirs(OUT, exist_ok=True)
 
 # Per kind: the trunk and limbs, the leaf cards (only to render: the billboards and the
 # impostor) and the leaf clusters.
-parts, exported, triangles = {}, [], {}
+parts, exported, triangles, solid = {}, [], {}, {}
 for v in KINDS:
     rng = random.Random('cards_' + v['id'])
     trunk = Builder(crown_of(v))
     tips = skeleton(trunk, rng, v)
     leaves = cards(v, rng, tips)
-    t, l, c = trunk.mesh(f'trunk_{v["id"]}'), leaves.mesh(f'leaves_{v["id"]}'), clusters(v, tips).mesh(f'clusters_{v["id"]}')
+    near = clusters(v, tips)
+    t, l, c = trunk.mesh(f'trunk_{v["id"]}'), leaves.mesh(f'leaves_{v["id"]}'), near.mesh(f'clusters_{v["id"]}')
+    solid[v['id']] = (trunk.tubes, near.clusters, max(p.z for p in trunk.verts + near.verts))
     for o in (t, l, c):
         o.hide_render = True
     exported += [t, c]
@@ -672,6 +680,32 @@ for k in range(4):
     o.data.materials.append(colour)
     sprigs.append(shoot(Vector((0, 0, 0)), Vector((0, -1, 0)), SPRIG, 256))
     o.hide_render = True
+
+
+def full(picture):
+    """How far out a sprig's picture is at least half leaves, as a share of its half size: past
+    it are single leaves, which an aircraft brushes through."""
+    size = picture.shape[0]
+    ys, xs = np.mgrid[0:size, 0:size]
+    out, rings = np.hypot(xs + 0.5 - size / 2, ys + 0.5 - size / 2) / (size / 2), 32
+    for k in range(4, rings):
+        ring = (out >= k / rings) & (out < (k + 1) / rings)
+        if (picture[..., 3][ring] > 0.5).mean() < 0.5:
+            return k / rings
+    return 1.0
+
+
+def game(p):
+    return [round(-p.x, 3), round(p.z, 3), round(-p.y, 3)]
+
+
+THICK = 0.01   # limbs thinner than this at their start are twigs: not solid
+cover = [full(s) for s in sprigs]
+json.dump({kind: {
+    'height': round(height, 4),
+    'wood': [[*game(p), round(r, 4), *game(q), round(s, 4)] for path in tubes for (p, r), (q, s) in zip(path, path[1:]) if r >= THICK],
+    'leaves': [[*game(c), round(half * cover[cell], 4)] for c, half, cell in balls],
+} for kind, (tubes, balls, height) in solid.items()}, open(os.path.join(OUT, 'solids.json'), 'w'), separators=(',', ':'))
 save(np.concatenate([np.concatenate(sprigs[0:2], axis=1), np.concatenate(sprigs[2:4], axis=1)], axis=0), 'sprigs.png')
 for name, out in (('Bark012_Color.jpg', 'bark.jpg'), ('Bark012_NormalGL.jpg', 'bark-normal.jpg')):
     image = bpy.data.images.load(os.path.join(TEXTURES, name))   # 1024 px is plenty for a trunk
