@@ -1,4 +1,4 @@
-// What the telemetry says, in one page: frame rates by device, errors, controllers, use.
+// What the telemetry says, in one page: frame rates and aircraft loading by device, errors, controllers, use.
 //   pnpm stats             this computer's dev database, live
 //   pnpm stats --remote    production (runs pnpm db:pull first: needs `wrangler login`)
 //   --days 7               how far back (30)
@@ -53,13 +53,15 @@ console.log(`Last ${args.days} days, ${args.remote ? 'production' : 'this comput
 table('Use', all<Row>(`SELECT type AS event, COUNT(*) AS events, COUNT(DISTINCT install_id) AS installs, MAX(date(received_at / 1000, 'unixepoch')) AS latest
   FROM events WHERE received_at > ? GROUP BY type ORDER BY events DESC`, since));
 
+const gpuName = (gpu?: string) => gpu?.replace(/^ANGLE \([^,]*, (.*?)( \(0x.*)?(,.*)?\)$/, '$1') ?? '?';
+
 // Frame rates: per device and preset, each report weighted by how long it flew.
 type Performance = Extract<TelemetryEvent, { type: 'performance' }>;
 const devices = new Map<string, { installs: Set<string>; seconds: number; frames: number; slow: number; min: number; version: string; views: Map<string, { seconds: number; cpu: number; gpu: number; timed: number }> }>();
 for (const { install_id, app_version, payload } of all<{ install_id: string; app_version: string; payload: string }>(
   `SELECT install_id, app_version, payload FROM events WHERE type = 'performance' AND received_at > ? ORDER BY received_at`, since)) {
   const p = JSON.parse(payload) as Performance;
-  const key = [p.gpu?.replace(/^ANGLE \([^,]*, (.*?)( \(0x.*)?(,.*)?\)$/, '$1') ?? '?', p.browser ?? '?', p.preset].join('|');
+  const key = [gpuName(p.gpu), p.browser ?? '?', p.preset].join('|');
   let d = devices.get(key);
   if (!d) devices.set(key, d = { installs: new Set(), seconds: 0, frames: 0, slow: 0, min: Infinity, version: '', views: new Map() });
   d.installs.add(install_id);
@@ -85,6 +87,27 @@ table('Frame rate by device and preset, slowest first', [...devices].map(([key, 
     latest: d.version,
   };
 }).sort((a, b) => a.fps - b.fps));
+
+// How long the aircraft's models take to show, in the start menu and in flight, and where it goes.
+type ModelLoad = Extract<TelemetryEvent, { type: 'model_load' }>;
+const loads = new Map<string, { installs: Set<string>; loads: ModelLoad[] }>();
+for (const { install_id, payload } of all<{ install_id: string; payload: string }>(
+  `SELECT install_id, payload FROM events WHERE type = 'model_load' AND received_at > ?`, since)) {
+  const p = JSON.parse(payload) as ModelLoad;
+  const key = [gpuName(p.gpu), p.browser ?? '?', p.where, p.first ? 'first' : 'again'].join('|');
+  const l = loads.get(key) ?? { installs: new Set(), loads: [] };
+  loads.set(key, l);
+  l.installs.add(install_id);
+  l.loads.push(p);
+}
+table('Aircraft models by device, slowest first: median s', [...loads].map(([key, { installs, loads: of }]) => {
+  const [gpu, browser, where, time] = key.split('|');
+  const part = (k: 'total' | 'download' | 'parse' | 'compile') => (of.map((p) => p[k]).sort((a, b) => a - b)[of.length >> 1] / 1000).toFixed(1);
+  return {
+    gpu, browser, where, time, total: part('total'), worst: (Math.max(...of.map((p) => p.total)) / 1000).toFixed(1),
+    download: part('download'), parse: part('parse'), compile: part('compile'), loads: of.length, installs: installs.size,
+  };
+}).sort((a, b) => Number(b.total) - Number(a.total)));
 
 table('Errors', all<Row>(`SELECT level, code, COUNT(DISTINCT install_id) AS installs, COUNT(*) AS reports, MAX(app_version) AS version,
   MAX(date(received_at / 1000, 'unixepoch')) AS latest, replace(message, char(10), ' ') AS message
