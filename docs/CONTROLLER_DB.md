@@ -143,6 +143,11 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
     (`mapChannel` in `edit.ts`): another input on that channel is unmapped, and the input
     keeps one channel per way. With no layout for this browser, the dialog offers New layout
     for this browser first. The dialog shows what each of its channels reads now.
+- **Guided stick setup:** with the layout read live, the layout bar's Guided stick setup runs
+  the game's guided calibration for the sticks only (`useCalibration`): move everything, let
+  go, then power, yaw, pitch and roll. Each goes to the input with that action (a new input
+  when none has it), as tested here, in the stick mode picked (radios and gamepads). The
+  other inputs are mapped as before.
 - **Confirm by moving:** with the layout read live, the layout bar's Confirm by moving saves
   each guessed channel as tested once it moves well away from rest (0.5), so a copied or
   suggested layout is confirmed by moving every control once, watching the drawing. Facts are

@@ -3,14 +3,14 @@
 // actions, how it connects, how each browser reads it (layouts), and its known issues.
 import { computed, reactive, ref, shallowRef, watch } from 'vue';
 import {
-  FACT_STATUSES, INPUT_KINDS, slug, type ChannelFact, type ControllerDb, type FactStatus, type KnownInput, type KnownIssue, type KnownLayout, type Source,
+  FACT_STATUSES, INPUT_KINDS, slug, type ChannelFact, type ControllerDb, type FactStatus, type KnownInput, type KnownIssue, type KnownLayout, type Source, type Tested,
 } from '@f-light/core/controllers/db';
 import { mapChannel, type AnyRecord, type RecordKind } from '@f-light/core/controllers/edit';
 import { controllerSvg, type LiveValue } from '@f-light/core/controllers/drawing';
 import { inputsOf, issuesFor, mappingFromLayout, scoreLayout } from '@f-light/core/controllers/match';
 import type { SystemInfo } from '@f-light/core/controllers/system';
 import {
-  AUX_CONTROLS, AUX_NAMES, CONTROL_NAMES, hatDirection, isInputName, readControls, type AuxName, type InputName, type SwitchSteps,
+  AUX_CONTROLS, AUX_NAMES, CONTROL_NAMES, hatDirection, isInputName, readControls, type AuxName, type InputName, type Mapping, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
 import { ACTION_MODE } from '@f-light/core/controllers/db';
 import SetupSticks from '@web/ui/SetupSticks.vue';
@@ -28,6 +28,7 @@ import { usePadValues } from './padValues';
 import DrawingEditor from './DrawingEditor.vue';
 import Modal from './Modal.vue';
 import IssueDialog from './IssueDialog.vue';
+import GuidedSticks from './GuidedSticks.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
 import { ACTION_GROUPS, TYPE_ICON, actionGroup, actionGroupName, actionName, meter } from './ui';
 
@@ -365,7 +366,7 @@ const useHints = (list: Hint[]) => mapActions(list.map((h) => ({ ...h, input: h.
   (h) => appSource(`telemetry: ${(h as Hint).installs} saved setups, ${h.action} on ${channelName(h.channel)}`));
 /** Maps actions to channels in the layout shown, as guessed: each to the input that has the action,
  *  or to a new input named after it. */
-function mapActions(list: (SetupChannel | Hint)[], sourceOf: (h: SetupChannel | Hint) => Source) {
+function mapActions(list: (SetupChannel | Hint)[], sourceOf: (h: SetupChannel | Hint) => Source, tested?: Tested) {
   const l = shown.value;
   if (!l || !list.length) return;
   const out: [RecordKind, AnyRecord][] = [];
@@ -387,10 +388,10 @@ function mapActions(list: (SetupChannel | Hint)[], sourceOf: (h: SetupChannel | 
       out.push(['input', input]);
     }
     const fact: ChannelFact = { input: input.id, channel: h.channel, ...(h.hat && { hat: h.hat }), ...(h.sign === -1 && { sign: -1 as const }),
-      ...('rest' in h && { rest: h.rest }), status: 'guessed', sources: [src] };
+      ...('rest' in h && h.rest !== undefined && { rest: Math.round(h.rest * 1000) / 1000 }), status: tested ? 'tested' : 'guessed', ...(tested && { tested }), sources: [src] };
     channels = mapChannel(channels, fact).channels;
   }
-  out.push(['layout', { ...l, channels }]);
+  out.push(['layout', { ...l, channels, ...(tested && l.status !== 'shipped' && { status: 'tested', tested }) }]);
   emit('saveMany', out);
 }
 
@@ -425,6 +426,15 @@ async function importFile(e: Event) {
   if (other && !ask(ux.importOtherCounts(pad.axes, pad.buttons))) return;
   mapActions(list, (h) => ownerSource(`imported ${name}: ${h.action} on ${channelName(h.channel)}`));
   fileNote.value = ux.imported(list.length, name) + (split.length ? ' ' + ux.importSplit(split.map(actionName).join(', ')) : '');
+}
+
+// --- The game's guided calibration, for the sticks: what it finds goes in as tested.
+const guiding = ref(false);
+function guidedDone(mapping: Mapping, mode: StickMode) {
+  const { list } = channelsFromProfile({ type: model.value?.type ?? 'radio', mapping, mode });
+  const by = localStorage.getItem('controllerDb.testedBy')?.trim();
+  mapActions(list, (h) => ownerSource(`guided setup: ${h.action} on ${channelName(h.channel)}`), { ...testedHere(props.sys), ...(by && { by: by.slice(0, 200) }) });
+  fileNote.value = ux.guidedDone(list.length);
 }
 
 // --- A live channel clicked: which input is on it, in the layout shown.
@@ -593,6 +603,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
       <button v-if="live && (confirmingAll || guessedIn(live.layout).length)" type="button" :class="{ primary: !confirmingAll }" :title="ux.confirmAllTip"
         @click="confirmingAll = !confirmingAll">{{ confirmingAll ? ux.confirmingAll(guessedIn(live.layout).length) : ux.confirmAll(guessedIn(live.layout).length) }}</button>
       <span v-else-if="!live && guessedIn(shown).length" class="small muted" :title="ux.confirmElsewhereTip">{{ ux.confirmElsewhere(guessedIn(shown).length) }}</span>
+      <button v-if="live" type="button" class="primary" :disabled="busy" :title="ux.guidedSticksTip" @click="guiding = true">{{ ux.guidedSticks }}</button>
       <template v-if="shown">
         <button type="button" :disabled="busy" :title="tr.tips.importFile" @click="fileInput?.click()">⤓ {{ ux.importFile }}</button>
         <button type="button" :title="tr.tips.exportFile" @click="exportFile">⤒ {{ ux.exportFile }}</button>
@@ -838,6 +849,8 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
       <div><button type="button" :title="tr.tips.addIssue" @click="editingIssue = 'new'">＋ {{ tr.addIssue }}</button></div>
       <p class="small faint">{{ ux.issuesElsewhere }}</p>
     </div>
+    <GuidedSticks v-if="guiding && live && model" :pad="live.pad.index" :axes="live.pad.axes" :type="model.type" :channel-name="channelName"
+      @done="guidedDone" @close="guiding = false" />
     <IssueDialog v-if="editingIssue" :db="db" :busy="busy" :issue="editingIssue === 'new' ? null : editingIssue" :model-id="modelId" :sys="sys"
       @save="(i) => { emit('save', 'issue', i); editingIssue = null; }" @close="editingIssue = null" />
 
