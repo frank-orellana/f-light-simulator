@@ -94,6 +94,9 @@ Known issues, to deal with later:
       seen, only its buttons; Edge works. Find out what Firefox reports (axes count, mapping)
       and whether it needs its own layout. (Over a USB cable Windows does not show it at all,
       not even in joy.cpl; the connect screen now says so.)
+- [ ] RadioMaster Pocket over Bluetooth on Android (2026-12-14): Firefox does not see the left
+      stick, SB or SC (it reads a standard gamepad, 4 axes); Chrome does not see SC. Recorded as
+      known issues. Find out whether ELRS or the browser drops them.
 - [ ] Samsung S21 Ultra: no yaw in the raw channels on Firefox (Chrome shows it). Check what
       Firefox reports for that axis (index, range) and whether the mapping needs it.
 - [ ] Quest 3 (2D browser, tested on main 2026-12-09): its own controllers are not gamepads
