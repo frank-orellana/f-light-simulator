@@ -64,6 +64,12 @@ const asiAngle = (kt: number) => Math.min(ASI_TOP, Math.max(0, kt)) / ASI_TOP * 
 const TACH_TOP = 3500;
 const tachAngle = (rpm: number) => -125 + Math.min(TACH_TOP, Math.max(0, rpm)) / TACH_TOP * 250;
 const vsiAngle = (fpm: number) => -90 + Math.min(2000, Math.max(-2000, fpm)) / 2000 * 170;
+// Fuel: empty to full over -60..60°. Turn coordinator: a standard rate turn (3°/s, two
+// minutes a full turn) banks its little airplane to the 20° marks.
+const fuelAngle = (share: number) => -60 + Math.min(1, Math.max(0, share)) * 120;
+const STANDARD_RATE = 3 * DEG, STANDARD_BANK = 20 * DEG;
+/** The compass card shows this much of its 360° at a time, degrees. */
+const COMPASS_WINDOW = 60;
 
 const FACES: Record<string, Draw> = {
   airspeed(g, c) {
@@ -83,6 +89,30 @@ const FACES: Record<string, Draw> = {
   vertical(g, c) {
     scale(g, c, -90, 80, 20, 5, (i) => (i ? String(i * 5) : '0'));
     scale(g, c, -90, -260, 20, 5, (i) => (i && i < 4 ? String(i * 5) : ''));
+  },
+  fuel(g, c) {
+    arc(g, c, fuelAngle(0), fuelAngle(0.12), '#e22');
+    scale(g, c, -60, 60, 8, 4, (i) => ['E', '½', 'F'][i]);
+  },
+  turn(g, c) { // the airplane symbol and the ball move; these are the level and rate marks
+    g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = c * 0.04;
+    for (const a of [-90, 90, -90 - STANDARD_BANK / DEG, 90 + STANDARD_BANK / DEG]) {
+      const r = a * DEG;
+      g.beginPath();
+      g.moveTo(c + Math.sin(r) * c * 0.78, c - Math.cos(r) * c * 0.78);
+      g.lineTo(c + Math.sin(r) * c * 0.93, c - Math.cos(r) * c * 0.93);
+      g.stroke();
+    }
+    g.font = `bold ${c * 0.18}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('L', c * 0.3, c * 1.42);
+    g.fillText('R', c * 1.7, c * 1.42);
+    g.font = `${c * 0.12}px sans-serif`;
+    g.fillText('2 MIN', c, c * 1.82);
+    // The ball's glass tube, curved like the real one.
+    g.strokeStyle = '#999'; g.lineWidth = c * 0.16;
+    g.beginPath(); g.arc(c, c * 0.35, c * 1.0, 65 * DEG, 115 * DEG); g.stroke();
+    g.strokeStyle = '#000'; g.lineWidth = c * 0.02;
+    for (const x of [-0.1, 0.1]) { g.beginPath(); g.moveTo(c * (1 + x), c * 1.24); g.lineTo(c * (1 + x), c * 1.44); g.stroke(); }
   },
   heading(g, c) { // the card turns; the lubber line is fixed
     scale(g, c, 0, 360, 72, 6, (i) => (i < 12 ? String(i * 3) : ''));
@@ -160,7 +190,7 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   box('bow', [w, t, t], [0, roof, windscreenTop], frame);
 
   // The gauges in front of the pilot, narrow enough for a phone held upright: the basic six,
-  // with the tachometer where the turn coordinator would be.
+  // and to their right the tachometer over the fuel gauge.
   const r = 0.045 * w; // a little larger than life, to read on a phone
   const gap = 2.3 * r;
   const top = sill - 0.02 * w - r;
@@ -206,12 +236,67 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   const altimeter = dial('altimeter', gap, top);
   const heading = dial('heading', 0, top - gap);
   const vertical = dial('vertical', gap, top - gap);
-  const tachometer = dial('tachometer', -gap, top - gap);
+  const turn = dial('turn', -gap, top - gap);
+  const tachometer = dial('tachometer', 2 * gap, top);
+  const fuel = dial('fuel', 2 * gap, top - gap);
   const speedNeedle = needle(airspeed.at, 0.85 * r);
   const hundreds = needle(altimeter.at, 0.85 * r);
   const thousands = needle(altimeter.at, 0.55 * r, 0.12 * r);
   const climbNeedle = needle(vertical.at, 0.85 * r);
   const rpmNeedle = needle(tachometer.at, 0.85 * r);
+  const fuelNeedle = needle(fuel.at, 0.8 * r);
+  // The turn coordinator's little airplane, banking with the rate of turn, and its ball.
+  const turnPlane = new TransformNode('turnPlane', scene);
+  turnPlane.parent = turn.at;
+  turnPlane.position.z = -0.005;
+  box('turnWings', [1.5 * r, 0.08 * r, 0.002], [0, 0, 0], white, turnPlane);
+  box('turnBody', [0.14 * r, 0.14 * r, 0.002], [0, 0, 0], white, turnPlane);
+  box('turnFin', [0.05 * r, 0.22 * r, 0.002], [0, 0.11 * r, 0], white, turnPlane);
+  const ball = MeshBuilder.CreateDisc('turnBall', { radius: 0.075 * r, tessellation: 16 }, scene);
+  ball.material = glow('turnBall', new Color3(0.05, 0.05, 0.05));
+  ball.parent = turn.at;
+  ball.position.set(0, -0.34 * r, -0.004);
+  const ballBack = MeshBuilder.CreateDisc('turnBallRim', { radius: 0.09 * r, tessellation: 16 }, scene);
+  ballBack.material = white;
+  ballBack.parent = ball;
+  ballBack.position.z = 0.0005;
+
+  // The magnetic compass on top of the glare shield: a card seen through a window, turning
+  // as the aircraft does. Drawn as a tape (headings grow to the right) so it reads at a glance.
+  const compassTexture = new DynamicTexture('compassCard', { width: 1024, height: 128 }, scene, true);
+  textures.push(compassTexture);
+  {
+    const g = compassTexture.getContext() as unknown as CanvasRenderingContext2D;
+    g.fillStyle = '#111'; g.fillRect(0, 0, 1024, 128);
+    g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const NAMES: Record<number, string> = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
+    for (let h = 0; h < 360; h += 5) {
+      const x = h / 360 * 1024;
+      const major = h % 30 === 0;
+      g.lineWidth = major ? 4 : 2;
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, major ? 40 : 24); g.stroke();
+      if (!major) continue;
+      g.font = `bold ${NAMES[h] ? 56 : 44}px sans-serif`;
+      g.fillText(NAMES[h] ?? String(h / 10), x, 88);
+    }
+    compassTexture.update(false);
+  }
+  compassTexture.wrapU = Texture.WRAP_ADDRESSMODE;
+  compassTexture.wrapV = Texture.CLAMP_ADDRESSMODE;
+  compassTexture.uScale = COMPASS_WINDOW / 360;
+  const compassFace = glow('compassFace', Color3.Black());
+  compassFace.emissiveTexture = compassTexture;
+  const compassW = 0.14 * w, compassH = 0.035 * w;
+  const compass = new TransformNode('compass', scene);
+  compass.parent = node;
+  compass.position.set(0, sill + t + compassH / 2 + 0.01 * w, front - 0.02 * w);
+  box('compassCase', [compassW + 0.015 * w, compassH + 0.015 * w, 0.03 * w], [0, 0, 0.016 * w], trim, compass);
+  const glass = MeshBuilder.CreatePlane('compassWindow', { width: compassW, height: compassH }, scene);
+  glass.material = compassFace;
+  glass.parent = compass;
+  box('compassLubber', [0.004 * w, compassH, 0.002], [0, 0, -0.002], orange, compass);
+  /** Turn rate, rad/s, from the heading between frames, smoothed like the real gyro. */
+  let lastHeading: number | undefined, lastTime = 0, turnRate = 0;
   // Fixed marks over the moving parts: the little airplane and the heading's lubber line.
   for (const x of [-1, 1]) box('wingMark', [0.35 * r, 0.06 * r, 0.002], [x * 0.3 * r, 0, -0.005], orange, attitude.at);
   box('dot', [0.08 * r, 0.08 * r, 0.002], [0, 0, -0.005], orange, attitude.at);
@@ -248,8 +333,27 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
       thousands.rotation.z = -(feet / 10000) * 2 * Math.PI;
       climbNeedle.rotation.z = -vsiAngle(s.velocity[1] * FPM) * DEG;
       rpmNeedle.rotation.z = -tachAngle(s.power?.rpm ?? 0) * DEG;
+      // Fuel not counted (the realistic setting off): the tanks stay full.
+      fuelNeedle.rotation.z = -fuelAngle(s.power?.fuel ?? 1) * DEG;
       // The card turns the other way to the aircraft, so the heading sits under the lubber line.
-      heading.face.rotation.z = Math.atan2(fwd[0], fwd[2]);
+      const course = Math.atan2(fwd[0], fwd[2]); // clockwise from north (+z), rad
+      heading.face.rotation.z = course;
+      // Babylon scales about the texture's middle: the window's centre shows 0.5 + uOffset.
+      compassTexture.uOffset = ((course / DEG + 360) % 360) / 360 - 0.5;
+      const now = performance.now() / 1000;
+      if (lastHeading !== undefined && now > lastTime) {
+        let change = course - lastHeading;
+        change -= Math.round(change / (2 * Math.PI)) * 2 * Math.PI;
+        const dt = now - lastTime;
+        turnRate += (change / dt - turnRate) * Math.min(1, dt / 0.3);
+      }
+      lastHeading = course;
+      lastTime = now;
+      turnPlane.rotation.z = -Math.max(-1.6, Math.min(1.6, turnRate / STANDARD_RATE)) * STANDARD_BANK;
+      // The ball: out to the side the aircraft slides towards (air from that side).
+      const speedNow = Math.hypot(...s.velocity);
+      const slip = speedNow > 3 ? (s.velocity[0] * right[0] + s.velocity[1] * right[1] + s.velocity[2] * right[2]) / speedNow : 0;
+      ball.position.x = Math.max(-0.42, Math.min(0.42, slip * 2.5)) * r;
       const pitch = Math.asin(Math.max(-1, Math.min(1, fwd[1])));
       const bank = Math.atan2(-right[1], up[1]); // right wing down: positive
       attitude.face.rotation.z = bank; // banked right, the horizon tilts anticlockwise
