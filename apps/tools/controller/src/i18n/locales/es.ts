@@ -295,6 +295,8 @@ export const es = {
         back: 'Atrás',
         skip: 'No tiene',
         skipTip: 'Este mando no tiene entrada para esto: se deja sin asignar.',
+        flip: 'Al revés',
+        flipTip: 'Muévelo hacia los dos lados: si la imagen va al revés, esto le da la vuelta.',
         nextButton: 'Siguiente',
       },
       exportFile: 'Exportar para el juego',

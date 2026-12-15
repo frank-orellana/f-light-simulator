@@ -70,6 +70,7 @@ function back() { if (!cal.back()) modal.value?.close(); }
     </div>
     <template #footer>
       <button type="button" class="ghost" @click="back">{{ step === 1 ? tr.cancel : g.back }}</button>
+      <button v-if="step >= 3 && candidate && !oneWay" type="button" class="ghost" :title="g.flipTip" @click="cal.flip()">{{ g.flip }}</button>
       <button v-if="step >= 3" type="button" class="ghost" :title="g.skipTip" @click="cal.skip()">{{ g.skip }}</button>
       <button type="button" class="primary" :disabled="!canAdvance" @click="cal.next()">{{ g.nextButton }}</button>
     </template>
