@@ -64,7 +64,8 @@ const SAMPLE_RACE: RaceSnapshot = {
 };
 const extra = (item: PlacedOsdItem) => (item === 'race' ? { snapshot: props.race ?? SAMPLE_RACE, pb: props.racePb }
   : item === 'controls' ? { yoke: !!spec.value?.flight?.look.cockpit.cabin }
-  : item === 'droneOsd' ? { scale: scaleOf(item), name: t.aircraft[props.aircraft as keyof typeof t.aircraft]?.name } : {});
+  : item === 'droneOsd' ? { scale: scaleOf(item), name: t.aircraft[props.aircraft as keyof typeof t.aircraft]?.name }
+  : item === 'radioScreen' ? { telemetry: category.value === 'airplane', units: props.osd.units } : {});
 /** Elements that belong to some views only; shown in every view while editing, to place them. */
 // In the ground view the pilot stands at the start: no arrow needed.
 const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'onboard', 'chase'] };

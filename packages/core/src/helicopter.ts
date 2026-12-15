@@ -307,6 +307,9 @@ const YAW_RATE = { full: 40 * DEG, rc: 400 * DEG };
 const LEVEL_GAIN = 3, BRAKE = 0.03, CLIMB = 3;
 /** Governors: active above this rotor speed (a share), and their gains per share of rpm off. */
 const GOVERNOR_ON = 0.8;
+/** The twist grip: its dead zone, how fast it rolls held at full (share of its range per s), and
+ *  the most throttle it adds or takes from the correlator's. */
+const GRIP_DEAD = 0.1, GRIP_RATE = 0.5, GRIP_RANGE = 0.3; // ESTIMATE
 
 // Scratch, reused every step.
 const up = vec3(), right = vec3(), forward = vec3(), vb = vec3(), force = vec3(), moment = vec3();
@@ -349,6 +352,8 @@ export class Helicopter implements FlightModel {
   /** Rate mode: the cyclic's asked roll and pitch rates, eased in (no overshoot on a stick snap). */
   private readonly asked = [0, 0];
   private governorIntegral = 0;
+  /** The twist grip, -1..1: rolled on or off from the correlator's throttle (governor off). */
+  private grip = 0;
   /** Easy: the drift summed up (forward, right), so the hover leans against the tail rotor's push. */
   private readonly drift = [0, 0];
   private climbIntegral = 0;
@@ -411,7 +416,7 @@ export class Helicopter implements FlightModel {
     this.charge = 1;
     setVec(this.integral, 0, 0, 0);
     this.asked[0] = this.asked[1] = 0;
-    this.governorIntegral = this.climbIntegral = this.pitchCut = 0;
+    this.governorIntegral = this.climbIntegral = this.pitchCut = this.grip = 0;
     this.drift[0] = this.drift[1] = 0;
     const d = this.spec.drive;
     if (d.kind === 'electric') {
@@ -763,7 +768,13 @@ export class Helicopter implements FlightModel {
         const error = target - rpm;
         this.governorIntegral = clamp(this.governorIntegral + error * dt, 0.5);
         throttle = correlator + 8 * error + 4 * this.governorIntegral; // ESTIMATE
-      } else this.governorIntegral = 0;
+      } else {
+        // Governor off: the pilot's twist grip rolls the throttle on or off the correlator's.
+        this.governorIntegral = 0;
+        const roll = c.aux?.twistGrip ?? 0;
+        if (Math.abs(roll) > GRIP_DEAD) this.grip = clamp(this.grip + roll * GRIP_RATE * dt, 1);
+        throttle += this.grip * GRIP_RANGE;
+      }
       throttle = Math.max(d.idle, Math.min(1, throttle));
     } else {
       // The ESC's governor: a voltage share that holds the headspeed (feed-forward from the

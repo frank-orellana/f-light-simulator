@@ -356,9 +356,10 @@ one). Built so far (2026-12-13), first slice:
   before a built-in one with the same id). Dev only; no personal best, ghost or telemetry
   is kept from it. Tested before saving: errors in Checks stop it as they stop a save.
 - Tooltips on every button and field.
+- Later (2026-12-14 and 15): copy and paste, snapping to a grid, dragging a step in the course
+  list onto another, and a check for start slots off the ground.
 
-Next: copy and paste, multi select, snapping to a grid, drag in the course list, and a
-Marshfield track made with it.
+Next: multi select, and a Marshfield track made with it.
 
 ### What it does
 

@@ -5,7 +5,7 @@ import { assistFromSwitch } from '../src/assist.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { attitude } from '../src/instruments.ts';
 import { fromAxisAngle, rotate, type Vec3 } from '../src/math.ts';
-import { AUTO_ARM_SECONDS, Quadcopter, type QuadSpec } from '../src/quadcopter.ts';
+import { AUTO_ARM_SECONDS, groundEffect, Quadcopter, type QuadSpec } from '../src/quadcopter.ts';
 import { rateAt } from '../src/rates.ts';
 import { gateSolids, type Gate } from '../src/gates.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
@@ -277,4 +277,38 @@ test('acro: each axis turns at its own rate, and the rates can change in flight'
   // Half stick: the curve keeps it well under half the full rate.
   run(q, { throttle: 0.35, yaw: 0.5 }, 0.4);
   assert.ok(q.state.rates[1] * DEG < 120, `half stick ${q.state.rates[1] * DEG}`);
+});
+
+test('ground effect: a prop close over the ground pushes harder, gone a few diameters up, upside down or at speed', () => {
+  const r = WHOOP.prop.diameter / 2;
+  assert.ok(groundEffect(0, r) > 1.1 && groundEffect(0, r) < 1.2, `${groundEffect(0, r)}`);
+  assert.ok(groundEffect(r, r) > 1.05);
+  assert.ok(groundEffect(8 * r, r) < 1.002);
+  assert.equal(groundEffect(0, r, 0), 1);
+  assert.ok(groundEffect(r, r, 1, 3) < 1.01);
+  // At the hover output just over the ground it rises; at 10 m it holds.
+  const climb = (height: number) => {
+    const q = new Quadcopter(WHOOP);
+    q.assist = 'acro';
+    Object.assign(q.state, { position: [0, height, 0], onGround: false });
+    run(q, { throttle: q.hoverOutput }, 0.3);
+    return q.state.velocity[1];
+  };
+  assert.ok(climb(0.06) > climb(10) + 0.1, `${climb(0.06)} against ${climb(10)}`);
+});
+
+test('prop wash: sinking straight down into its own wash, a whoop wobbles; hovering or sinking while moving, it does not', () => {
+  const wobble = (sink: number, across = 0) => {
+    const q = hovering('acro');
+    let most = 0;
+    for (let i = 0; i < 240; i++) {
+      q.state.velocity[1] = -sink; q.state.velocity[2] = across;
+      q.step({ ...NEUTRAL, throttle: q.hoverOutput }, 1 / 240, FLAT_WORLD);
+      most = Math.max(most, Math.hypot(q.state.rates[0], q.state.rates[2]));
+    }
+    return most;
+  };
+  const calm = wobble(0), washed = wobble(3), moving = wobble(3, 8);
+  assert.ok(washed > 3 * calm, `${washed} against ${calm} rad/s`);
+  assert.ok(moving < washed / 3, `${moving} moving across`);
 });

@@ -120,11 +120,13 @@ test('checkTrack lists what is wrong, by gate, step or slot', () => {
   t = addGate(t, 'square', [500, 0, 40], 0).track; // outside
   t = removeStep(t, 2); // g2 unused
   t = addSlot(t, [0.5, 0, 0.5], 0).track;
+  t = addSlot(t, [10, 2, 0], 0).track; // floating
   t = addGate(t, 'square', [0, 0, -40], 0).track; // after g1 at z 40, behind it
   const found = codes();
-  for (const c of ['error:buried:g1', 'warning:outside:g2', 'warning:unusedGate:g2', 'warning:slotsTogether:s2', 'warning:facesAway:g1']) {
+  for (const c of ['error:buried:g1', 'warning:outside:g2', 'warning:unusedGate:g2', 'warning:slotsTogether:s2', 'warning:slotOffGround:s3', 'warning:facesAway:g1']) {
     assert.ok(found.includes(c), `${c} in ${found.join(' ')}`);
   }
+  assert.ok(!found.includes('warning:slotOffGround:s1'), 'a slot on the ground is fine');
   assert.equal(canSave(checkTrack(t, { groundAt: () => 0 })), false);
   assert.equal(canSave(checkTrack(findTrack('town-strip-loop')!)), true);
   assert.ok(checkTrack(moveStep(findTrack('town-strip-loop')!, 0, 3)).some((i) => i.code === 'noStartFinish'));

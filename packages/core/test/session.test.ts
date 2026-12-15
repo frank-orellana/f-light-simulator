@@ -281,3 +281,13 @@ test('drone starts are clear of buildings and trees', async () => {
     for (const t of m.trees) assert.ok(Math.hypot(t.x - x, t.z - z) > 4, `${m.id}: clear of a tree`);
   }
 });
+
+test('rescue, held: the easy level flies the aircraft; let go, the chosen level again', () => {
+  const model = new ComponentAirplane(CADET);
+  const session = new FlightSession(map, model);
+  session.assist = 'acro';
+  session.update(1 / 60, { ...NEUTRAL, aux: { rescue: 1 } }, true);
+  assert.equal(model.assist, 'easy');
+  session.update(1 / 60, { ...NEUTRAL, aux: { rescue: 0 } }, true);
+  assert.equal(model.assist, 'acro');
+});

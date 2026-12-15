@@ -109,6 +109,8 @@ export class Quadcopter implements FlightModel {
   /** The flight controller's memory: rate integrals (roll, pitch, yaw), last rates, climb integral. */
   private readonly integral = vec3();
   private readonly lastRate = vec3();
+  /** Seconds spent in its own prop wash: the wobble's clock. */
+  private washTime = 0;
   private climbIntegral = 0;
   private armed = false;
   /**
@@ -134,7 +136,9 @@ export class Quadcopter implements FlightModel {
     // Front right, back right, back left, front left; diagonal pairs turn the same way.
     this.at = [[a, 0, a], [a, 0, -a], [-a, 0, -a], [-a, 0, a]];
     this.spin = [-1, 1, -1, 1];
-    this.motors = this.at.map(() => new ElectricPower(spec.motor, spec.prop, spec.battery));
+    // Each motor's model sees the pack alone, so each drains a quarter of it.
+    const { capacity } = spec.battery;
+    this.motors = this.at.map(() => new ElectricPower(spec.motor, spec.prop, { ...spec.battery, capacity: capacity && capacity / 4 }));
     // Mass: motors, props and ducts at the corners (a ring round each prop), the rest
     // (battery, board) in the middle.
     const outer = 0.45 * mass / 4, centre = mass - 4 * outer;
@@ -184,6 +188,7 @@ export class Quadcopter implements FlightModel {
 
   reset(at: Vec3, heading = 0, spawn?: SpawnOptions) {
     this.state = this.parked(at, heading);
+    this.washTime = 0;
     if (spawn?.agl && spawn.agl > 0) {
       this.armed = true;
       this.waited = AUTO_ARM_SECONDS;
@@ -218,10 +223,21 @@ export class Quadcopter implements FlightModel {
     setVec(moment, 0, 0, 0);
     let rpm = 0, amps = 0, thrust = 0, volts = Infinity, momentum = 0;
     const dir = this.reversed ? -1 : 1; // turtle mode: props turning backwards push down the body's y
+    // Ground effect: props blowing down at the ground close under them push harder.
+    rotateInto(up, q, setVec(up, 0, 1, 0));
+    const ground = s.position[1] - world.heightAt(s.position[0], s.position[2]);
+    const radius = this.spec.prop.diameter / 2, area = Math.PI * radius * radius;
+    const across = Math.hypot(vb[0], vb[2]);
     for (let i = 0; i < 4; i++) {
       const m = this.motors[i], p = this.at[i];
       crossInto(u, s.rates, p);
-      const pushed = m.step(this.outputs[i], dir * (vb[1] + u[1]), air.density, dt), t = dir * pushed;
+      let pushed = m.step(this.outputs[i], dir * (vb[1] + u[1]), air.density, dt);
+      if (dir > 0 && up[1] > 0 && pushed > 0) {
+        const hub = ground + rotateInto(arm, q, p)[1];
+        const induced = Math.sqrt(pushed / (2 * air.density * area));
+        pushed *= groundEffect(hub, radius, up[1], across / Math.max(induced, 0.1));
+      }
+      const t = dir * pushed;
       setVec(f, -m.massFlow * (vb[0] + u[0]), t, -m.massFlow * (vb[2] + u[2]));
       addScaled(force, f, 1);
       addScaled(moment, crossInto(arm, p, f), 1);
@@ -231,6 +247,19 @@ export class Quadcopter implements FlightModel {
     }
     moment[0] += s.rates[2] * momentum;
     moment[2] -= s.rates[0] * momentum;
+    // Prop wash: sinking straight down into its own downwash (about as fast as the props push
+    // air through), the props churn turbulent air and the frame wobbles; moving across, it
+    // leaves the wash behind. Deterministic beats, so a flight replays the same.
+    const induced = Math.sqrt(Math.max(0, thrust) / (2 * air.density * 4 * area)), sink = -vb[1];
+    if (dir > 0 && sink > 0 && induced > 0.1) {
+      const into = Math.max(0, 1 - Math.abs(sink / induced - 1)) / (1 + (across / induced) ** 2);
+      if (into > 0) {
+        this.washTime += dt;
+        const t = this.washTime, k = PROP_WASH * into * thrust * Math.hypot(this.at[0][0], this.at[0][2]);
+        moment[0] += k * (Math.sin(41 * t) + 0.7 * Math.sin(67 * t + 1));
+        moment[2] += k * (Math.sin(47 * t + 2) + 0.7 * Math.sin(73 * t));
+      }
+    }
     // Each motor drew on the same pack: one sag for all four, a little understated.
     Object.assign(this.power, { rpm, amps, thrust, volts, charge: this.motors[0].state.charge });
 
@@ -439,3 +468,18 @@ function outputFor(spec: QuadSpec, thrust: number) {
   }
   return (low + high) / 2;
 }
+
+/**
+ * A prop's thrust near the ground over its thrust out of it (Cheeseman and Bennett): 1 / (1 -
+ * (R / 4z)²), z the hub's height, the gain taken down by the disc's tilt (upright: 1) and by
+ * forward speed over the induced speed, which blows the wake away. z is held to 0.7 R and more:
+ * the formula overstates it lower down (ESTIMATE), so the most is about 15% sitting on the ground.
+ */
+export function groundEffect(height: number, radius: number, upright = 1, advance = 0) {
+  const z = Math.max(height, GROUND_LEAST * radius);
+  const r = radius / (4 * z);
+  return 1 / (1 - r * r * upright / (1 + advance * advance));
+}
+const GROUND_LEAST = 0.7;
+/** Prop wash: the wobbling torque at its worst, a share of the thrust times a motor's arm. */
+const PROP_WASH = 0.05; // ESTIMATE

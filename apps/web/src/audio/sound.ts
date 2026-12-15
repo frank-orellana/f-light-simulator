@@ -1,6 +1,7 @@
 // The game's sound, synthesised with Web Audio (no sound files yet): the motor or engine's
-// tone, the wind, the wheels rolling, a crash, the stall warning, short cues for races (gates,
-// laps, countdown) and a soft tick in the menus. What to play comes from core sound.ts.
+// tone, the wind, the wheels rolling, a wing's buffet, a rotor's blade slap, a crash, the stall
+// warning, short cues for races (gates,
+// laps, countdown), the flap motor and a soft tick in the menus. What to play comes from core sound.ts.
 // Browsers only start audio after the player touches or types, so it starts on the first one.
 
 import type { SoundLevels } from '@f-light/core/sound';
@@ -8,7 +9,7 @@ import type { SoundLevels } from '@f-light/core/sound';
 /** How fast the sound follows the aircraft, s: smooth, but no lag to notice. */
 const FOLLOW = 0.06;
 /** Loudness of each part at full level, before the player's volume. */
-const MIX = { engine: 0.22, wind: 0.35, roll: 0.3, stall: 0.12, crash: 0.6 };
+const MIX = { engine: 0.22, wind: 0.35, roll: 0.3, buffet: 0.5, slap: 0.35, stall: 0.12, crash: 0.6 };
 /** The stall warning beeps: on for BEEP of every BEEP_EVERY seconds, at STALL_HZ. */
 const BEEP = 0.12, BEEP_EVERY = 0.3, STALL_HZ = 1100;
 /** Drones' small motors whine high: softer and duller than a propeller. */
@@ -17,6 +18,9 @@ const DRONE = { gain: 0.55, filter: 2, maxFilter: 2200 };
 const PISTON = { filter: 1.5, sub: 0.8 };
 /** Wheels rolling: low noise, a little brighter as it speeds up, Hz. */
 const ROLL_HZ = { from: 90, to: 260 };
+/** Buffet: a low rumble shaking at BUFFET.shake Hz. Blade slap: a thump of noise on each blade pass. */
+const BUFFET = { hz: 70, shake: 9 };
+const SLAP = { hz: 300, q: 1.5 };
 /** Quiet for this long, the audio is suspended to save battery, s. */
 const IDLE = 2;
 
@@ -26,8 +30,40 @@ interface Graph {
   engine: { saw: OscillatorNode; sub: OscillatorNode; subGain: GainNode; filter: BiquadFilterNode; gain: GainNode };
   wind: { filter: BiquadFilterNode; gain: GainNode };
   roll: { filter: BiquadFilterNode; gain: GainNode };
+  buffet: Pulsed;
+  slap: Pulsed;
   stall: GainNode;
   noise: AudioBuffer;
+}
+
+/**
+ * Noise through a filter, its loudness pulsed by an oscillator (a square at rate Hz): depth sets
+ * how loud the pulses are (0 is silent).
+ */
+interface Pulsed { rate: OscillatorNode; depth: GainNode }
+
+function pulsedNoise(ctx: AudioContext, noise: AudioBuffer, out: AudioNode, type: BiquadFilterType, hz: number, rate: number, offset: number, q = 1): Pulsed {
+  const source = ctx.createBufferSource();
+  source.buffer = noise;
+  source.loop = true;
+  const filter = ctx.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = hz;
+  filter.Q.value = q;
+  const gain = ctx.createGain();
+  gain.gain.value = 0; // the pulses alone open it
+  source.connect(filter).connect(gain).connect(out);
+  const pulse = ctx.createOscillator();
+  pulse.type = 'square';
+  pulse.frequency.value = rate;
+  const unipolar = ctx.createWaveShaper();
+  unipolar.curve = new Float32Array([0, 1]); // the square's -1..1 as 0..1: off, then on
+  const depth = ctx.createGain();
+  depth.gain.value = 0;
+  pulse.connect(unipolar).connect(depth).connect(gain.gain);
+  source.start(0, offset);
+  pulse.start();
+  return { rate: pulse, depth };
 }
 
 function build(): Graph {
@@ -79,6 +115,10 @@ function build(): Graph {
   rollSource.connect(rollFilter).connect(rollGain).connect(master);
   rollSource.start(0, 0.7); // from another point in the loop than the wind, so they don't match
 
+  // A wing's buffet and a rotor's blade slap: the noise in pulses.
+  const buffet = pulsedNoise(ctx, noise, master, 'lowpass', BUFFET.hz, BUFFET.shake, 1.1);
+  const slap = pulsedNoise(ctx, noise, master, 'bandpass', SLAP.hz, 20, 1.5, SLAP.q);
+
   // Stall warning: a beeping tone.
   const horn = ctx.createOscillator();
   horn.frequency.value = STALL_HZ;
@@ -89,7 +129,7 @@ function build(): Graph {
 
   return {
     ctx, master, engine: { saw, sub, subGain, filter, gain: engineGain },
-    wind: { filter: windFilter, gain: windGain }, roll: { filter: rollFilter, gain: rollGain }, stall, noise,
+    wind: { filter: windFilter, gain: windGain }, roll: { filter: rollFilter, gain: rollGain }, buffet, slap, stall, noise,
   };
 }
 
@@ -110,7 +150,7 @@ function crash(g: Graph, volume: number) {
 }
 
 /** Short sounds for game events: notes (Hz) played one after another, each this long. */
-export type Cue = 'gate' | 'missed' | 'lap' | 'best' | 'finish' | 'count' | 'go' | 'tick';
+export type Cue = 'gate' | 'missed' | 'lap' | 'best' | 'finish' | 'count' | 'go' | 'tick' | 'flaps';
 const CUES: Record<Cue, { notes: number[]; note: number; wave: OscillatorType; level: number }> = {
   gate: { notes: [1320, 1760], note: 0.06, wave: 'triangle', level: 0.32 },
   missed: { notes: [330, 247], note: 0.14, wave: 'square', level: 0.16 },
@@ -120,6 +160,7 @@ const CUES: Record<Cue, { notes: number[]; note: number; wave: OscillatorType; l
   count: { notes: [660], note: 0.16, wave: 'sine', level: 0.3 },
   go: { notes: [1320], note: 0.4, wave: 'sine', level: 0.34 },
   tick: { notes: [1760], note: 0.025, wave: 'sine', level: 0.1 }, // a menu button pressed
+  flaps: { notes: [150, 160, 170, 175], note: 0.12, wave: 'sawtooth', level: 0.05 }, // the flap motor's whine, a notch moved
 };
 
 function playCue(g: Graph, cue: Cue, volume: number) {
@@ -178,7 +219,7 @@ export function createSound() {
       }
       if (ctx.state === 'suspended') void ctx.resume();
       set(graph.master.gain, volume, ctx);
-      const l = levels ?? { engineHz: 0, engine: 0, wind: 0, windHz: 300, piston: false, roll: 0 };
+      const l = levels ?? { engineHz: 0, engine: 0, wind: 0, windHz: 300, piston: false, roll: 0, buffet: 0, slap: 0 };
       const hz = Math.max(l.engineHz, 20);
       const wave: OscillatorType = l.piston ? 'square' : 'sawtooth';
       if (graph.engine.saw.type !== wave) graph.engine.saw.type = wave;
@@ -193,6 +234,9 @@ export function createSound() {
       const roll = drone ? 0 : l.roll; // a drone has no wheels
       set(graph.roll.filter.frequency, ROLL_HZ.from + (ROLL_HZ.to - ROLL_HZ.from) * roll, ctx);
       set(graph.roll.gain.gain, MIX.roll * roll, ctx);
+      set(graph.buffet.depth.gain, MIX.buffet * l.buffet, ctx);
+      set(graph.slap.rate.frequency, hz, ctx); // a thump on each blade pass
+      set(graph.slap.depth.gain, MIX.slap * l.slap, ctx);
       beepClock = stall ? (beepClock + dt) % BEEP_EVERY : 0;
       graph.stall.gain.setTargetAtTime(stall && audible && beepClock < BEEP ? MIX.stall : 0, ctx.currentTime, 0.01);
       if (crashed && !wasCrashed && audible) crash(graph, volume);

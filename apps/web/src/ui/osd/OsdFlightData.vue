@@ -36,6 +36,11 @@ const distance = computed(() => convert.value.distance(status.distance));
       <dt>{{ t.osd.fields.battery }}</dt>
       <dd :class="{ outside: status.charge < 0.2 }">{{ status.volts.toFixed(1) }} <small>V</small> · {{ (status.charge * 100).toFixed(0) }} <small>%</small></dd>
     </template>
+    <template v-if="osd.flightData.battery && status.fuel >= 0">
+      <!-- An engine's fuel, in the battery's place (the realistic setting): orange under a fifth. -->
+      <dt>{{ t.osd.fields.fuel }}</dt>
+      <dd :class="{ outside: status.fuel < 0.2 }">{{ (status.fuel * 100).toFixed(0) }} <small>%</small></dd>
+    </template>
     <template v-if="osd.flightData.current && status.volts">
       <dt>{{ t.osd.fields.current }}</dt><dd>{{ status.amps.toFixed(1) }} <small>A</small></dd>
     </template>

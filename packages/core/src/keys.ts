@@ -9,7 +9,7 @@ export const KEY_ACTIONS = [
   'noseDown', 'noseUp', 'rollLeft', 'rollRight',
   'flapsDown', 'flapsUp', 'reset', 'view', 'fastForward', 'flightMode', 'brake',
   'arm', 'turtle', 'gear', 'throttleHold', 'parkingBrake', 'spoilers', 'trimNoseDown', 'trimNoseUp', 'resetView',
-  'lookLeft', 'lookRight', 'lookUp', 'lookDown',
+  'lookLeft', 'lookRight', 'lookUp', 'lookDown', 'outsideView', 'engineStop', 'rescue',
 ] as const;
 export type KeyAction = typeof KEY_ACTIONS[number];
 /** An empty string: no key (a saved key already had the default of an action added later). */
@@ -20,7 +20,7 @@ export type KeyBindings = Record<KeyAction, string>;
  * keyboard leaves the switch unset, so the aircraft does what it does with no switch (a drone
  * arms on its own; easy and trainer flip a drone back over).
  */
-export const KEY_SWITCHES = ['arm', 'turtle', 'gear', 'throttleHold', 'parkingBrake', 'spoilers'] as const satisfies readonly (KeyAction & AuxName)[];
+export const KEY_SWITCHES = ['arm', 'turtle', 'gear', 'throttleHold', 'parkingBrake', 'spoilers', 'engineStop'] as const satisfies readonly (KeyAction & AuxName)[];
 export type KeySwitch = typeof KEY_SWITCHES[number];
 
 /**
@@ -29,11 +29,11 @@ export type KeySwitch = typeof KEY_SWITCHES[number];
  */
 export const KEY_GROUPS = {
   sticks: ['throttleUp', 'throttleDown', 'yawLeft', 'yawRight', 'noseDown', 'noseUp', 'rollLeft', 'rollRight'],
-  all: ['flightMode'],
+  all: ['flightMode', 'rescue'],
   drones: ['arm', 'turtle'],
-  airplanes: ['flapsDown', 'flapsUp', 'gear', 'brake', 'parkingBrake', 'spoilers', 'trimNoseDown', 'trimNoseUp'],
+  airplanes: ['flapsDown', 'flapsUp', 'gear', 'brake', 'parkingBrake', 'spoilers', 'trimNoseDown', 'trimNoseUp', 'engineStop'],
   helicopter: ['throttleHold'],
-  simulator: ['reset', 'view', 'fastForward', 'resetView', 'lookLeft', 'lookRight', 'lookUp', 'lookDown'],
+  simulator: ['reset', 'view', 'fastForward', 'resetView', 'lookLeft', 'lookRight', 'lookUp', 'lookDown', 'outsideView'],
 } as const satisfies Record<'sticks' | AuxGroup, readonly KeyAction[]>;
 export type KeyGroup = keyof typeof KEY_GROUPS;
 export const KEY_GROUP_NAMES = Object.keys(KEY_GROUPS) as KeyGroup[];
@@ -43,7 +43,8 @@ export const KEY_GROUP_NAMES = Object.keys(KEY_GROUPS) as KeyGroup[];
  * T = fast forward (time), M = next flight mode (assist level), B = wheel brakes (held),
  * E = arm the motors, Q = turtle mode, L = landing gear, H = throttle hold, P = parking brake,
  * O = spoilers, I/K = elevator trim nose down/up (held), C = reset view (centre), Z/X = look
- * left/right and U/J = look up/down (held).
+ * left/right and U/J = look up/down (held), Y = cockpit or outside, N = engine stop and start,
+ * Backspace = rescue (held: back to level).
  */
 export const defaultKeys = (): KeyBindings => ({
   throttleUp: 'KeyW', throttleDown: 'KeyS', yawLeft: 'KeyA', yawRight: 'KeyD',
@@ -52,6 +53,7 @@ export const defaultKeys = (): KeyBindings => ({
   flightMode: 'KeyM', brake: 'KeyB', arm: 'KeyE', turtle: 'KeyQ', gear: 'KeyL', throttleHold: 'KeyH',
   parkingBrake: 'KeyP', spoilers: 'KeyO', trimNoseDown: 'KeyI', trimNoseUp: 'KeyK', resetView: 'KeyC',
   lookLeft: 'KeyZ', lookRight: 'KeyX', lookUp: 'KeyU', lookDown: 'KeyJ',
+  outsideView: 'KeyY', engineStop: 'KeyN', rescue: 'Backspace',
 });
 
 /**

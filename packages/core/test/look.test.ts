@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isAhead, LOOK_RATE, LOOK_STAY, LOOK_UP, lookAhead, stepLook } from '../src/look.ts';
+import { isAhead, LOOK_RATE, LOOK_STAY, LOOK_UP, lookAhead, QUICK_UP, stepLook } from '../src/look.ts';
 import { auxChannelsTaken } from '../src/auxGroups.ts';
 import { readControls, type Binding } from '../src/input.ts';
 
@@ -39,10 +39,21 @@ test('a hat drives looking sideways on its x and up on its y, both on its one ch
 });
 
 test('the player can keep the view where it was turned: it stays, and a new turn still moves it', () => {
-  let look = stepLook(lookAhead(), 1, 0, 0.5, true);
+  let look = stepLook(lookAhead(), 1, 0, 0.5, 'stay');
   const turned = look.yaw;
-  look = stepLook(look, 0, 0, LOOK_STAY + 5, true);
+  look = stepLook(look, 0, 0, LOOK_STAY + 5, 'stay');
   assert.equal(look.yaw, turned, 'still turned long after');
-  look = stepLook(look, -1, 0, 0.5, true);
+  look = stepLook(look, -1, 0, 0.5, 'stay');
   assert.ok(Math.abs(look.yaw) < 1e-9, 'turned back by hand');
+});
+
+test('quick views snap to the side, the back or up while held, and straight ahead once let go', () => {
+  const q = (side: number, up: number) => stepLook(lookAhead(), side, up, 1 / 60, 'quick');
+  assert.equal(q(1, 0).yaw, Math.PI / 2, 'right');
+  assert.equal(q(-1, 0).yaw, -Math.PI / 2, 'left');
+  assert.equal(q(0, -1).yaw, Math.PI, 'back');
+  assert.equal(q(1, -1).yaw, 0.75 * Math.PI, 'back over the right shoulder');
+  assert.equal(q(0, 1).pitch, QUICK_UP, 'up');
+  assert.ok(isAhead(stepLook(q(1, 0), 0, 0, 1 / 60, 'quick')), 'let go: ahead at once');
+  assert.ok(isAhead(q(0.1, -0.1)), 'a stick resting a little off moves nothing');
 });

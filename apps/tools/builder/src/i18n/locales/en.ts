@@ -74,6 +74,7 @@ export const en = {
       buried: 'Buried in the ground',
       outside: 'Outside the flying area',
       slotsTogether: 'Too close to another start slot',
+      slotOffGround: 'Not on the ground: aircraft start on their wheels or skids',
       facesAway: 'The next gate is behind this one',
     },
     testFly: 'Test fly',
@@ -105,6 +106,7 @@ export const en = {
       testFly: 'Fly the track in the game as it is now, from its first slot, saved or not. Nothing flown in a test is kept',
       gameAddress: 'Where the game runs (pnpm --filter @f-light/web dev); test flights open it here',
       pickStep: 'Pick this gate and look at it',
+      dragStep: 'Drag onto another step to move it there',
       pickSlot: 'Pick this start slot and look at it',
       settings: {
         layout: 'Circuit: laps around and back through the start/finish. One-way: from start to the last gate, once',

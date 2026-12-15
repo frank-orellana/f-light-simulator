@@ -74,6 +74,21 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] Parking brake in the airplane controls OSD (2026-12-15), as a red line while it is set.
 - [x] A view that stays turned (2026-12-15): Settings > General, Flying, "Looking around: the view
       stays turned" (profile `lookStays`, off by default); off, it glides back as before.
+- [x] Look modes (2026-12-15): back to the front after 3 s, stays turned, or MSFS-style quick
+      views (left, right, back, up while held, back to the front when let go), in Settings >
+      General, Flying (core `look.ts`, `lookMode` in the profile).
+- [x] Cockpit or outside view (2026-12-15, key Y, `outsideView`): from the cockpit to the outside
+      view used last, and back.
+- [x] Engine stop and start (2026-12-15, key N, `engineStop`): the motor or engine stops and the
+      prop windmills, to practise landing without power.
+- [x] Rescue (2026-12-15, Backspace, `rescue`): held, any aircraft flies at the Easy level.
+- [x] Battery capacity per aircraft and a flight-time setting (2026-12-15): Settings > General,
+      off by default. A whoop lasts about 4 minutes, the racer 3, the 450 about 10, the cadet
+      about 25. The tourer burns its 200 L of fuel at about 40 L an hour at full power, shown in
+      the flight data; dry, the engine stops.
+- [x] Developer debug screen (2026-12-15): `?debug=1` shows position, velocity, attitude, rates,
+      sticks, stall, power, rotor and the aux controls in flight (`ui/DebugPanel.vue`).
+- [x] Cockpit and onboard views shake in the wing's buffet before the stall (2026-12-15).
 
 ## Trees and vegetation
 - [x] Tree draw-call readout: `?debug=1` shows draw calls, instances and triangles per pass
@@ -130,6 +145,20 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       no overshoot (core test). The full-size keeps its answer.
 - [x] Ground view zoom (2026-12-15): the narrowest view narrows with the aircraft's size, so a
       whoop still fills about a tenth of the height 30 m out.
+- [x] Views per aircraft (2026-12-15): the RC helicopter has ground, chase and onboard; the
+      full-size one cockpit, chase and onboard (`AirplaneLook.views`).
+- [x] Helicopter twist grip (2026-12-15, `twistGrip`): with the governor off (the full-size in
+      Acro), held one way it rolls the throttle on or off the correlator's and stays there.
+- [x] Drone ground effect and prop wash (2026-12-15): props close over the ground push up to
+      about 15% harder (Cheeseman and Bennett), and sinking straight down into their own wash
+      wobbles the frame. Both estimates.
+- [x] Airplanes on Easy don't dive near the ground (2026-12-15): below 15 m the steepest
+      nose-down eases to a 5° glide by 3 m.
+- [x] Radio screen (2026-12-15): an airplane's telemetry along its bottom as EdgeTX shows it
+      (pack volts and current, height, ground speed, timer), and analog snow over the video
+      from 250 m out, mostly snow by 900 m.
+- [x] Track builder (2026-12-15): drag a step in the course list onto another to move it there;
+      a check for start slots floating above the ground or sunk into it.
 
 ## Screen and settings
 - [x] The scenery's shadows are drawn once and kept (2026-12-15, `sceneryShade.ts`), in place of
@@ -197,6 +226,8 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] Sounds (2026-12-15): a piston engine's own tone (a darker square wave), wheels rolling on
       the ground (low noise growing with ground speed, not for drones or skids), and a soft tick
       when a menu button is pressed.
+- [x] Sounds (2026-12-15): a wing's buffet just before the stall, a helicopter's blade slap
+      (descending or flaring at moderate speed), and the flap motor's whine when the flaps move.
 
 ## Controller database
 - [x] Browser and controller quirks from the owner's tests recorded as known issues (checked
@@ -315,3 +346,5 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       Earth. *(Next: replicate this write-through tile cache in prod behind R2/CDN, review ODbL
       compliance or add a public-domain/CC-BY building source for prod bundling, and host the
       airport search index.)*
+- [x] Per-source `sample_bbox` overrides in `sources` (checked 2026-12-15): already a column in
+      `data/index.sqlite` and a field of a source (`apps/tools/geodata/src/db.ts`, `sources.ts`).

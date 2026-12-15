@@ -3,7 +3,7 @@ import {
   computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
 import { NEUTRAL, type StickMode } from '@f-light/core/input';
-import { isAhead, lookAhead, stepLook } from '@f-light/core/look';
+import { isAhead, lookAhead, stepLook, type LookMode } from '@f-light/core/look';
 import type { Quat, Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
@@ -49,7 +49,7 @@ import { createFrameStats } from './platform/frameStats';
 import { createViewCosts } from './platform/viewCosts';
 import { browserSummary, reportError, setTelemetryEnabled, track } from './platform/telemetry';
 import { debug, errorLog } from './platform/debug';
-import { nextView, startRenderer, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
+import { nextView, startRenderer, VIEWS, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { loadTerrain, loadTreeFile } from './render/field';
 import { clearPlaceCache, loadPlaceCatalog, resolveMap, type ResolvedPlaceEntry } from './platform/places';
 import PoiPreviewHud, { type PreviewStats } from './dev/PoiPreviewHud.vue';
@@ -58,6 +58,7 @@ import ControllerDialog from './ui/ControllerDialog.vue';
 import ControllerConnect from './ui/ControllerConnect.vue';
 import ControllerStatus from './ui/ControllerStatus.vue';
 import Osd from './ui/osd/Osd.vue';
+import DebugPanel from './ui/DebugPanel.vue';
 import SettingsScreen, { type SettingsTab } from './ui/SettingsScreen.vue';
 import { createZoomGestures } from './platform/zoom';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
@@ -649,6 +650,8 @@ const setupFor = ref<string | null>(null);
 const setupAircraft = computed(() => (setupFor.value ? findAircraft(setupFor.value) : undefined));
 /** Whether the flown aircraft has an FPV camera: its cockpit view is called FPV. */
 const flownLook = computed(() => (flown.value ? findAircraft(flown.value)?.flight?.look : undefined));
+/** The views the view button goes through for the flown aircraft. */
+const flownViews = computed(() => flownLook.value?.views ?? VIEWS);
 const flownFpv = computed(() => !!flownLook.value?.cockpit.fpv);
 const flownDrone = computed(() => !!flown.value && findAircraft(flown.value)?.category === 'drone');
 /** Whether the flown aircraft has flaps: without, the flaps keys and channel do nothing and show nothing. */
@@ -676,7 +679,7 @@ function useAircraft(id: string, keepPlace = false) {
   flown.value = spec.id;
   renderer?.setAircraft(look);
   session.span = spec.span;
-  const model = createFlightModel(spec.flight!);
+  const model = createFlightModel(spec.flight!, profile.value.realBattery);
   applySetup(model, profile.value.setups[spec.id]);
   if (keepPlace) session.swapAircraft(model);
   else {
@@ -891,8 +894,12 @@ function changeSoundVolume(volume: number) {
   profile.value.soundVolume = volume;
   save();
 }
-function changeLookStays(on: boolean) {
-  profile.value.lookStays = on;
+function changeRealBattery(on: boolean) {
+  profile.value.realBattery = on; // from the next flight or reset of the aircraft
+  save();
+}
+function changeLookMode(mode: LookMode) {
+  profile.value.lookMode = mode;
   save();
 }
 function changeShowWelcome(on: boolean) {
@@ -1000,7 +1007,7 @@ function onKey(code: string) {
   }
   if (editingLayout.value) {
     if (code === 'Escape') exitLayout();
-    if (code === keys.view) view.value = nextView(view.value);
+    if (code === keys.view) view.value = nextView(view.value, flownViews.value);
     return;
   }
   if (!flying.value) {
@@ -1016,9 +1023,10 @@ function onKey(code: string) {
     pickLevel(ASSIST_LEVELS[(ASSIST_LEVELS.indexOf(flownLevel.value) + 1) % ASSIST_LEVELS.length]);
   }
   if (code === keys.reset) reset();
-  if (code === keys.view) view.value = nextView(view.value);
+  if (code === keys.view) view.value = nextView(view.value, flownViews.value);
   if (code === keys.fastForward) nextSpeed();
   if (code === keys.resetView) recentreView();
+  if (code === keys.outsideView) toggleOutside();
 }
 
 const sound = createSound();
@@ -1030,7 +1038,23 @@ addEventListener('click', (e) => {
 }, { capture: true });
 const speedCheck = import.meta.env.DEV ? createSpeedCheck() : undefined;
 let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
-let lastMenuSwitch: number | undefined, lastResetViewSwitch: number | undefined;
+let lastMenuSwitch: number | undefined, lastResetViewSwitch: number | undefined, lastOutsideSwitch: number | undefined;
+/** The outside view the cockpit or outside toggle goes back to: the last one flown, chase at first. */
+let lastOutside: View = 'chase';
+
+/**
+ * Cockpit or outside (MSFS's toggle): from the cockpit to the last outside view, and back. An
+ * aircraft without a cockpit view (an RC helicopter) goes between its first view and chase.
+ */
+function toggleOutside() {
+  const views = flownViews.value;
+  const inside: View = views.includes('cockpit') ? 'cockpit' : views[0];
+  if (view.value === inside) view.value = views.includes(lastOutside) && lastOutside !== inside ? lastOutside : 'chase';
+  else {
+    lastOutside = view.value;
+    view.value = inside;
+  }
+}
 let lastPadBack = false;
 /**
  * B on a standard gamepad goes back from the selection screens over a paused run (Esc there:
@@ -1052,6 +1076,8 @@ const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
 const FLY_TIMER_THROTTLE = 0.05;
 let lastSimTime = 0;
 let frameTime = 0; // s, averaged over the last frames
+let lastFlap = 0; // rad: the flaps' angle last frame, for the flap motor's sound
+let flapSoundAt = 0; // ms (performance.now): a lever moved smoothly sounds once, not every frame
 
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
@@ -1070,7 +1096,7 @@ function frame(elapsed: number) {
   if (resetSwitch === 1 && lastResetSwitch === 0) reset();
   lastResetSwitch = resetSwitch;
   const viewSwitch = running ? input.aux?.view : undefined;
-  if (viewSwitch === 1 && lastViewSwitch === 0) view.value = nextView(view.value);
+  if (viewSwitch === 1 && lastViewSwitch === 0) view.value = nextView(view.value, flownViews.value);
   lastViewSwitch = viewSwitch;
   const fastSwitch = running ? input.aux?.fastForward : undefined;
   if (fastSwitch === 1 && lastFastSwitch === 0) nextSpeed();
@@ -1080,13 +1106,16 @@ function frame(elapsed: number) {
   const menuSwitch = running || backToFlight() ? input.aux?.menu : undefined;
   if (menuSwitch === 1 && lastMenuSwitch === 0) flying.value = !flying.value;
   lastMenuSwitch = menuSwitch;
+  const outsideSwitch = running ? input.aux?.outsideView : undefined;
+  if (outsideSwitch === 1 && lastOutsideSwitch === 0) toggleOutside();
+  lastOutsideSwitch = outsideSwitch;
   const resetViewSwitch = running ? input.aux?.resetView : undefined;
   if (resetViewSwitch === 1 && lastResetViewSwitch === 0) recentreView();
   lastResetViewSwitch = resetViewSwitch;
   const side = running ? input.aux?.lookSide ?? 0 : 0, up = running ? input.aux?.lookUp ?? 0 : 0;
   if (running && (side || up || !isAhead(viewLook))) {
     // At real speed, not the sim's: fast forward does not spin the head.
-    viewLook = stepLook(viewLook, side, up, Math.min(elapsed, 0.1), profile.value.lookStays);
+    viewLook = stepLook(viewLook, side, up, Math.min(elapsed, 0.1), profile.value.lookMode);
     renderer?.setLook(viewLook);
   }
   // A long frame (a hitch, a hidden tab) is cut short, then sped up (MAX_ADVANCE).
@@ -1150,6 +1179,7 @@ function frame(elapsed: number) {
   status.volts = pw?.volts ?? 0;
   status.amps = pw?.amps ?? 0;
   status.charge = pw?.charge ?? 0;
+  status.fuel = pw?.fuel ?? -1;
   const r = s.rotor;
   status.rotorRpm = r?.rpm ?? 0;
   status.rotorWarning = !r || s.crashed ? undefined
@@ -1165,6 +1195,12 @@ function frame(elapsed: number) {
     status.devSpeed = real;
     status.devSimRate = simRate;
   }
+  const flap = s.parts?.flap ?? 0;
+  if (running && Math.abs(flap - lastFlap) > 0.01 && performance.now() - flapSoundAt > 500) {
+    sound.play('flaps', profile.value.soundVolume);
+    flapSoundAt = performance.now();
+  }
+  lastFlap = flap;
   sound.update(running ? soundLevels(s) : null, running && status.stall, s.crashed, profile.value.soundVolume, elapsed, flownDrone.value);
   return s;
 }
@@ -1431,9 +1467,11 @@ onErrorCaptured((_err, instance) => {
 
   <InGameMenu
     v-if="flying && !previewSlug" v-model:view="view" v-model:speed="speed"
-    :speeds="SPEEDS" :fpv="flownFpv" :training="!!trainingSnapshot" :race="!!raceSnapshot"
+    :speeds="SPEEDS" :fpv="flownFpv" :views="flownViews" :training="!!trainingSnapshot" :race="!!raceSnapshot"
     @menu="flying = false" @reset="reset"
   />
+
+  <DebugPanel v-if="debug && flying && !previewSlug" :state="() => session.aircraft.state" :controls="controls" />
 
   <Osd
     v-if="(flying && !previewSlug) || editingLayout" :osd="profile.osd" :aircraft="osdAircraft" :editing="editingLayout" :view="view"
@@ -1444,7 +1482,7 @@ onErrorCaptured((_err, instance) => {
     @exit="exitLayout" @discard="discardLayout" @keep="leavingLayout = false"
   >
     <!-- See the layout over every camera view. -->
-    <template #actions><ViewButton v-model="view" :fpv="flownFpv" /></template>
+    <template #actions><ViewButton v-model="view" :fpv="flownFpv" :views="flownViews" /></template>
   </Osd>
 
   <output v-if="hint" class="hint">{{ hint }}</output>
@@ -1479,7 +1517,7 @@ onErrorCaptured((_err, instance) => {
     :device-key="pad?.key ?? ''" :show-keyboard="onComputer"
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-stays="changeLookStays" @sound-volume="changeSoundVolume"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @sound-volume="changeSoundVolume"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />

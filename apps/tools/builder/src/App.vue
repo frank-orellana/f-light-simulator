@@ -220,6 +220,13 @@ function testFly(from?: 'gate' | 'slot') {
   window.open(url.href, 'f-light-test')?.focus();
   message.value = tb.value.testOpened;
 }
+// The course list: a step dragged onto another takes its place (moveStep), as the arrows do one place at a time.
+const dragFrom = ref<number | null>(null);
+const dragTo = ref<number | null>(null);
+function dropStep(to: number) {
+  if (dragFrom.value !== null && dragFrom.value !== to) edit(moveStep(track.value, dragFrom.value, to));
+  dragFrom.value = dragTo.value = null;
+}
 const inCourse = computed(() => !!gate.value && track.value.sequence.some((x) => x.gate === gate.value!.id));
 
 // ---- Gates and slots ----
@@ -475,7 +482,9 @@ onBeforeUnmount(() => {
         <ol class="steps">
           <li
             v-for="(s, i) in track.sequence" :key="i"
-            :class="{ on: selection?.type === 'gate' && selection.id === s.gate }"
+            :class="{ on: selection?.type === 'gate' && selection.id === s.gate, drop: dragTo === i && dragFrom !== i }"
+            draggable="true" :title="tb.tips.dragStep"
+            @dragstart="dragFrom = i" @dragover.prevent="dragTo = i" @drop.prevent="dropStep(i)" @dragend="dragFrom = dragTo = null"
           >
             <button class="link" :title="tb.tips.pickStep" @click="pick({ type: 'gate', id: s.gate }); focusSelection()">
               {{ i + 1 }}. {{ stepLabel(s.gate) }}<i v-if="s.reverse"> · {{ tb.reversed }}</i>
@@ -695,6 +704,8 @@ button.link { background: none; border: none; padding: 2px 0; text-align: left; 
 .steps { list-style: none; margin: 0; padding: 0; }
 .steps li { display: flex; align-items: center; gap: 4px; padding: 1px 4px; border-radius: 5px; }
 .steps li.on { background: #1d3550; }
+.steps li[draggable] { cursor: grab; }
+.steps li.drop { box-shadow: inset 0 2px #6cf; }
 .tools { display: flex; gap: 2px; }
 .tools button { padding: 0 5px; }
 .xyz { display: flex; gap: 6px; }

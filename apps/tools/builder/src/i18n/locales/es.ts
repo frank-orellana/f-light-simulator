@@ -74,6 +74,7 @@ export const es = {
       buried: 'Enterrada en el suelo',
       outside: 'Fuera de la zona de vuelo',
       slotsTogether: 'Demasiado cerca de otro puesto de salida',
+      slotOffGround: 'No está en el suelo: los aparatos salen sobre sus ruedas o patines',
       facesAway: 'La siguiente puerta queda detrás de esta',
     },
     testFly: 'Probar en vuelo',
@@ -105,6 +106,7 @@ export const es = {
       testFly: 'Volar la pista en el juego tal como está ahora, desde su primer puesto, guardada o no. No se guarda nada de una prueba',
       gameAddress: 'Dónde corre el juego (pnpm --filter @f-light/web dev); las pruebas lo abren aquí',
       pickStep: 'Elegir esta puerta e ir a verla',
+      dragStep: 'Arrastrar sobre otro paso para moverlo allí',
       pickSlot: 'Elegir este puesto de salida e ir a verlo',
       settings: {
         layout: 'Circuito: vueltas que pasan por la salida/meta. Ida: de la salida a la última puerta, una vez',

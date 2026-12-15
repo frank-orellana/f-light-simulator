@@ -306,7 +306,8 @@ export class ComponentAirplane implements FlightModel {
     shaped.yaw = shapeStick(sticks.yaw, r.yaw);
     shaped.throttle = sticks.throttle;
     shaped.aux = sticks.aux;
-    const c = this.stabiliser.apply(this.assist, shaped, s, vb, dt);
+    const wheels = s.position[1] - world.heightAt(s.position[0], s.position[2]) - this.restHeight();
+    const c = this.stabiliser.apply(this.assist, shaped, s, vb, dt, wheels);
     setVec(force, 0, 0, 0);
     setVec(moment, 0, 0, 0);
     mix(c, this.spec.mixer ?? {}, out);
@@ -320,7 +321,10 @@ export class ComponentAirplane implements FlightModel {
 
     // Motor and propeller first: the panels behind it feel its wash.
     const prop = this.spec.motor.at;
-    const thrust = this.power.step(out.throttle, dot(vb, this.thrustLine), air.density, dt);
+    // Engine stop (aux): the motor off (no power), or the engine cut (below 0, PistonPower);
+    // switched back, it runs again.
+    const stopped = c.aux?.engineStop === 1 ? (this.power instanceof PistonPower ? -1 : 0) : undefined;
+    const thrust = this.power.step(stopped ?? out.throttle, dot(vb, this.thrustLine), air.density, dt);
     parts.prop = (parts.prop + this.spin * this.power.omega * dt) % (2 * Math.PI);
     const { washSpeed, washRadius } = this.power;
     const swirl = this.spin * this.power.washSwirl * SWIRL_EFFECT;

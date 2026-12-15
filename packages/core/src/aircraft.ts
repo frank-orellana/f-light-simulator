@@ -58,6 +58,8 @@ export interface AirplaneLook {
   chase: { distance: number; height: number };
   /** The view a flight starts in; default 'ground', an RC model seen by its pilot. */
   startView?: 'ground' | 'cockpit' | 'onboard' | 'chase';
+  /** The views the view button goes through, in order; default all four. A lesson can still pick another. */
+  views?: readonly ('ground' | 'cockpit' | 'onboard' | 'chase')[];
 }
 
 /** A helicopter's shapes for the renderer, body axes in metres: most of it from its flight data. */
@@ -85,11 +87,26 @@ export type FlightSpec =
 /** Whether the aircraft has flaps for the flaps lever to move: only airplanes with them on the wing. */
 export const hasFlaps = (flight: FlightSpec) => flight.model === 'airplane' && !!flight.spec.wing.flap;
 
-export function createFlightModel(flight: FlightSpec): FlightModel {
+/**
+ * The flight model for an aircraft. battery: its pack or its fuel runs down as it flies (the
+ * realistic flight time); off, the default, it never empties (capacity and fuel left out).
+ */
+export function createFlightModel(flight: FlightSpec, battery = false): FlightModel {
+  const pack = <T extends { capacity?: number }>(b: T): T => (battery ? b : { ...b, capacity: undefined });
   switch (flight.model) {
-    case 'quad': return new Quadcopter(flight.spec);
-    case 'heli': return new Helicopter(flight.spec);
-    default: return new ComponentAirplane(flight.spec);
+    case 'quad': return new Quadcopter({ ...flight.spec, battery: pack(flight.spec.battery) });
+    case 'heli': {
+      const { drive } = flight.spec;
+      return new Helicopter(drive.kind === 'electric' ? { ...flight.spec, drive: { ...drive, battery: pack(drive.battery) } } : flight.spec);
+    }
+    default: {
+      const { motor } = flight.spec;
+      if ('piston' in motor) {
+        // Fuel, as a battery, only counts in the realistic setting.
+        return new ComponentAirplane(battery ? flight.spec : { ...flight.spec, motor: { ...motor, piston: { ...motor.piston, fuel: undefined } } });
+      }
+      return new ComponentAirplane(flight.spec.battery ? { ...flight.spec, battery: pack(flight.spec.battery) } : flight.spec);
+    }
   }
 }
 
@@ -111,7 +128,7 @@ export const WHOOP: QuadSpec = {
   prop: { diameter: 0.0406, pitch: 0.0356, blades: 3, coefficients: { thrust: 0.238, power: 0.184 } },
   // Each motor's model sees the pack alone: four times its resistance makes it sag as it
   // does for all four together.
-  battery: { cells: 1, resistance: 0.12 },
+  battery: { cells: 1, resistance: 0.12, capacity: 300 },
   // Its blackbox: Betaflight's Actual rates as the real one ships.
   rates: {
     type: 'actual',
@@ -139,7 +156,7 @@ export const RACER: QuadSpec = {
   prop: { diameter: 0.1295, pitch: 0.109, blades: 3 },
   // A 100C pack, about 7 mΩ a cell; four times that, as the whoop's, since each motor's
   // model sees the pack alone.
-  battery: { cells: 4, resistance: 0.03 },
+  battery: { cells: 4, resistance: 0.03, capacity: 1300 },
 };
 
 /** Cadet 140: a high-wing trainer with a flat-bottom wing and a little dihedral. */
@@ -162,7 +179,7 @@ export const CADET: AirplaneSpec = {
     kv: 1000, resistance: 0.08, at: [0, 0, 0.5], prop: { diameter: 0.254, pitch: 0.152 },
     downThrust: 0.035, rightThrust: 0.015,
   },
-  battery: { cells: 3 },
+  battery: { cells: 3, capacity: 2200 },
   gearHeight: 0.18,
 };
 
@@ -180,7 +197,7 @@ export const KESTREL: AirplaneSpec = {
     kv: 600, resistance: 0.06, at: [0, 0, 0.58], prop: { diameter: 0.305, pitch: 0.152 },
     downThrust: 0.06, rightThrust: 0.012,
   },
-  battery: { cells: 4 },
+  battery: { cells: 4, capacity: 2200 },
   gearHeight: 0.2,
   mixer: { differential: 0.3 },
 };
@@ -202,7 +219,7 @@ export const TOURER: AirplaneSpec = {
   // The box is centred on the centre of gravity: its front is at the prop, as on the real one.
   body: { length: 6.4, width: 1.1, height: 1.4, frontDrag: 0.25 }, // cowled and faired: half a box's
   motor: {
-    piston: { power: 120e3, ratedRpm: 2700, idleRpm: 600 }, // 160 hp, as the real one
+    piston: { power: 120e3, ratedRpm: 2700, idleRpm: 600, fuel: 200 }, // 160 hp and 53 US gal usable, as the real one
     at: [0, 0, 3.1], prop: { diameter: 1.9, pitch: 1.4 },
     downThrust: 0.03, rightThrust: 0.02,
   },
@@ -289,6 +306,7 @@ export const AIRCRAFT: AircraftSpec[] = [
         cockpit: { eye: [0, 0.03, 0.15], width: 0.06 },
         onboard: { eye: [0, 0.35, -1.1], pitchDown: 0.25, fov: 1.6 },
         chase: { distance: 2.2, height: 0.7 },
+        views: ['ground', 'chase', 'onboard'], // an RC model: its pilot's view, then behind and above it
       },
     },
   },
@@ -307,6 +325,7 @@ export const AIRCRAFT: AircraftSpec[] = [
         onboard: { eye: [0, 2.6, -3.5], pitchDown: 0.2, fov: 1.6 },
         chase: { distance: 14, height: 4 },
         startView: 'cockpit',
+        views: ['cockpit', 'chase', 'onboard'], // full size: the seat, then outside
       },
     },
   },

@@ -2,7 +2,8 @@
 // receivers of RC trainers. It reads the sticks and the attitude and writes the controls the
 // mixer sees, so the airframe flies as before; acro passes the sticks straight through.
 // - easy: sticks ask for a bank (30° at most) and a pitch (20°); let go, it levels. Rudder
-//   coordinated, and the nose comes down near the stall.
+//   coordinated, and the nose comes down near the stall. Near the ground it will not dive:
+//   below GROUND_HIGH the steepest nose-down it asks for eases to a gentle glide by GROUND_LOW.
 // Every level but acro also keeps the elevator from pulling the wing into a stall.
 // - trainer: the same, up to 45° of bank and 30° of pitch.
 // - sport: sticks ask for a roll and pitch rate, with gyro damping; near the centre it
@@ -19,10 +20,13 @@ const DEG = Math.PI / 180;
 const ROLL = 0.33, PITCH = 0.3;
 /** How fast the attitude returns to the asked one: rad/s per rad off. */
 const LEVEL = 2.5;
+/** Easy near the ground: wheels this high, m, the dive limit starts to ease; by GROUND_LOW it is
+ *  GLIDE, a landing approach's slope, so the stick can still bring it down to land. */
+const GROUND_HIGH = 15, GROUND_LOW = 3, GLIDE = 5 * DEG;
 
-interface Limits { bank: number; pitch: number; rate: number; horizon: boolean; coordinate: boolean; stall: boolean }
+interface Limits { bank: number; pitch: number; rate: number; horizon: boolean; coordinate: boolean; stall: boolean; ground?: boolean }
 const LIMITS: Record<Exclude<AssistLevel, 'acro'>, Limits> = {
-  easy: { bank: 30 * DEG, pitch: 20 * DEG, rate: 60 * DEG, horizon: false, coordinate: true, stall: true },
+  easy: { bank: 30 * DEG, pitch: 20 * DEG, rate: 60 * DEG, horizon: false, coordinate: true, stall: true, ground: true },
   trainer: { bank: 45 * DEG, pitch: 30 * DEG, rate: 120 * DEG, horizon: false, coordinate: true, stall: false },
   sport: { bank: 60 * DEG, pitch: 45 * DEG, rate: 360 * DEG, horizon: true, coordinate: false, stall: false },
 };
@@ -39,8 +43,9 @@ export class Stabiliser {
 
   reset() { this.trim = 0; }
 
-  /** The controls to fly, for these sticks: c itself in acro or on the ground. */
-  apply(level: AssistLevel, c: Controls, s: AircraftState, airspeed: Vec3, dt: number): Controls {
+  /** The controls to fly, for these sticks: c itself in acro or on the ground. height: the
+   *  wheels above the ground, m. */
+  apply(level: AssistLevel, c: Controls, s: AircraftState, airspeed: Vec3, dt: number, height = Infinity): Controls {
     if (level === 'acro' || s.onGround) {
       this.trim = 0;
       return c;
@@ -60,6 +65,10 @@ export class Stabiliser {
     // Attitude asked for, and the rates that get there.
     const bankWanted = c.roll * k.bank;
     let pitchWanted = c.pitch * k.pitch;
+    if (k.ground && height < GROUND_HIGH) {
+      const share = Math.max(0, (height - GROUND_LOW) / (GROUND_HIGH - GROUND_LOW));
+      pitchWanted = Math.max(pitchWanted, -(GLIDE + (k.pitch - GLIDE) * share));
+    }
     if (k.stall && (s.stall ?? 0) > 0.8) pitchWanted = Math.min(pitchWanted, pitch - 0.15); // nose down
     let wantRoll = clamp(LEVEL * (bankWanted - bank), k.rate);
     let wantPitch = clamp(LEVEL * (pitchWanted - pitch), k.rate);

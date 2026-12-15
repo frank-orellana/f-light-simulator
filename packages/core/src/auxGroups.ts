@@ -5,11 +5,11 @@
 import { auxWay, type AuxName, type Mapping } from './input.ts';
 
 export const AUX_GROUPS = {
-  all: ['flightMode'],
+  all: ['flightMode', 'rescue'],
   drones: ['arm', 'turtle'],
-  airplanes: ['flaps', 'gear', 'brake', 'parkingBrake', 'spoilers', 'trim'],
-  helicopter: ['collective', 'throttleHold', 'governor'],
-  simulator: ['reset', 'view', 'fastForward', 'menu', 'lookSide', 'lookUp', 'resetView'],
+  airplanes: ['flaps', 'gear', 'brake', 'parkingBrake', 'spoilers', 'trim', 'engineStop'],
+  helicopter: ['collective', 'throttleHold', 'governor', 'twistGrip'],
+  simulator: ['reset', 'view', 'fastForward', 'menu', 'lookSide', 'lookUp', 'resetView', 'outsideView'],
 } as const satisfies Record<string, readonly AuxName[]>;
 export type AuxGroup = keyof typeof AUX_GROUPS;
 export const AUX_GROUP_NAMES = Object.keys(AUX_GROUPS) as AuxGroup[];
