@@ -455,9 +455,11 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   box('pedalBar', [0.3 * w, 0.015 * w, 0.015 * w], [0, floor + 0.02 * w, pedalZ + 0.05 * w], black);
 
   // What stands still against the same part is one mesh per material: a draw call each, not one
-  // per box. moves: what update() moves, with what hangs on it; new moving parts join it.
+  // per box. moves: what update() moves or setEnabled() hides, with what hangs on it. Anything
+  // new that does must be in it, or it stays where it is drawn now.
   const moves = new Set<TransformNode>([
     ...node.getDescendants(false, (n) => n.name === 'pivot') as TransformNode[], turnPlane, yoke, wheel, ball, ...pedals,
+    knobs, throttleKnob, mixtureKnob, flapLever,
     airspeed.face, attitude.face, altimeter.face, heading.face, vertical.face, turn.face, tachometer.face, fuel.face,
   ]);
   if (cyclic) moves.add(cyclic);
@@ -485,7 +487,7 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
 
   return {
     node,
-    update(s) {
+    update(s) { // what it moves is in moves, above
       const fwd = rotate(s.orientation, [0, 0, 1]);
       const up = rotate(s.orientation, [0, 1, 0]);
       const right = rotate(s.orientation, [1, 0, 0]);
