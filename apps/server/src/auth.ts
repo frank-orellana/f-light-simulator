@@ -1,6 +1,7 @@
 // Better Auth instance builder, runtime-independent (Workers + D1 or Node + memory/Postgres).
 // Uses better-auth/minimal so Kysely is omitted from the bundle; storage comes from AuthStore.
 import { betterAuth } from 'better-auth/minimal';
+import { steamPlugin, type SteamConfig } from './steamPlugin.ts';
 import type { AuthStore } from './stores/auth.ts';
 
 export const AUTH_BASE_PATH = '/v1/auth';
@@ -14,6 +15,8 @@ export interface AuthConfig {
   trustedOrigins?: string[];
   /** Google OAuth credentials (optional; enables provider "google" when both are set). */
   google?: { clientId: string; clientSecret: string };
+  /** Steam OpenID 2.0 + Steamworks session ticket config (optional; enables /v1/auth/steam/*). */
+  steam?: SteamConfig;
   /**
    * Enables email+password sign-in/sign-up. Off by default while the email sign-in method
    * (password vs one-time code vs magic link) is still open in docs/TODO.md.
@@ -31,6 +34,7 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
     database: store.adapter,
     telemetry: { enabled: false },
     emailAndPassword: { enabled: config.emailPassword === true },
+    plugins: config.steam ? [steamPlugin(config.steam)] : [],
     ...(config.google ? {
       socialProviders: {
         google: {

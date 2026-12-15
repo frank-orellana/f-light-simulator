@@ -23,6 +23,9 @@ interface Env {
   /** Google OAuth client id & secret (optional; enables Google sign-in when both are set). */
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** Steam Web API key (Worker secret) and App ID (for persona/avatar and Steamworks tickets). */
+  STEAM_WEB_API_KEY?: string;
+  STEAM_APP_ID?: string;
 }
 
 /** Local-dev-only fallback secret so `pnpm dev` runs auth without needing .dev.vars first. */
@@ -41,6 +44,10 @@ function authConfigFor(env: Env, allowedOrigins: string[]): AuthConfig | undefin
     google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
       ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }
       : undefined,
+    steam: {
+      webApiKey: env.STEAM_WEB_API_KEY || undefined,
+      appId: env.STEAM_APP_ID || undefined,
+    },
   };
 }
 

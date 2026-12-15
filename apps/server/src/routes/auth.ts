@@ -31,6 +31,7 @@ export function authRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
   const limit = rateLimit(deps.allowAuthRequest ?? deps.allowRequest);
 
   app.post('/*', limit);
+  app.get('/steam/*', limit);
   app.all('/*', (c) => {
     if (!auth) return apiError(c, 503, 'auth_not_configured');
     return auth.handler(c.req.raw);

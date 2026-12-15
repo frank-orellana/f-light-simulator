@@ -1,0 +1,288 @@
+// Better Auth plugin for Steam authentication:
+// - Web: OpenID 2.0 redirect + check_authentication verification + GetPlayerSummaries profile.
+// - Steam desktop build (Electron): Steamworks AuthenticateUserTicket verification.
+// Steam provides no email address, so new Steam-only users receive an RFC 2606 non-routable
+// placeholder (`steam-<steamId>@steam.invalid`, emailVerified: false) and Steam can only be
+// linked to an existing account explicitly while signed in.
+import type { BetterAuthPlugin, GenericEndpointContext } from 'better-auth';
+import { APIError, createAuthEndpoint, getSessionFromCtx } from 'better-auth/api';
+import { setSessionCookie } from 'better-auth/cookies';
+
+export const STEAM_PROVIDER_ID = 'steam';
+export const STEAM_OPENID_URL = 'https://steamcommunity.com/openid/login';
+export const STEAM_API_URL = 'https://api.steampowered.com';
+
+const STATE_COOKIE = 'f_light_steam_state';
+const STATE_TTL_MS = 10 * 60 * 1000;
+const STEAM_ID_RE = /^https?:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/;
+const STEAM_ID_RAW_RE = /^\d{17}$/;
+const TICKET_HEX_RE = /^[0-9a-fA-F]{16,4096}$/;
+const IDENTITY_RE = /^[A-Za-z0-9._:-]{1,64}$/;
+
+export interface SteamConfig {
+  /** Steam Web API key (Worker secret STEAM_WEB_API_KEY). Optional for OpenID; required for persona/avatar and tickets. */
+  webApiKey?: string;
+  /** Steamworks App ID (required for AuthenticateUserTicket). */
+  appId?: string;
+  /** Injectable fetch for tests; defaults to globalThis.fetch. */
+  fetch?: typeof fetch;
+}
+
+interface SteamProfile {
+  name: string;
+  image: string | null;
+}
+
+function randomHex(bytes: number): string {
+  const buf = new Uint8Array(bytes);
+  crypto.getRandomValues(buf);
+  return [...buf].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Accepts only same-origin relative paths or URLs on a trusted origin (prevents open redirects). */
+function safeCallbackUrl(raw: string | null, ctx: GenericEndpointContext): string {
+  if (!raw) return '/';
+  if (/^\/(?!\/)/.test(raw)) return raw;
+  try {
+    const parsed = new URL(raw);
+    const baseOrigin = new URL(ctx.context.baseURL).origin;
+    const trusted = Array.isArray(ctx.context.trustedOrigins) ? ctx.context.trustedOrigins : [];
+    if (parsed.origin === baseOrigin || trusted.includes(parsed.origin)) return parsed.toString();
+  } catch {
+    // invalid URL -> fall through to error
+  }
+  throw new APIError('BAD_REQUEST', { message: 'invalid_callback_url' });
+}
+
+async function fetchSteamProfile(steamId: string, config: SteamConfig): Promise<SteamProfile> {
+  const fallback: SteamProfile = { name: `Pilot ${steamId.slice(-6)}`, image: null };
+  if (!config.webApiKey) return fallback;
+  const doFetch = config.fetch ?? fetch;
+  try {
+    const url = new URL('/ISteamUser/GetPlayerSummaries/v2/', STEAM_API_URL);
+    url.searchParams.set('key', config.webApiKey);
+    url.searchParams.set('steamids', steamId);
+    const res = await doFetch(url.toString());
+    if (!res.ok) return fallback;
+    const json = await res.json() as {
+      response?: { players?: Array<{ personaname?: string; avatarfull?: string; avatarmedium?: string; avatar?: string }> };
+    };
+    const player = json.response?.players?.[0];
+    const name = player?.personaname?.trim();
+    const image = player?.avatarfull || player?.avatarmedium || player?.avatar || null;
+    return { name: name ? name.slice(0, 64) : fallback.name, image };
+  } catch {
+    return fallback;
+  }
+}
+
+async function resolveOrCreateSteamUser(
+  ctx: GenericEndpointContext,
+  steamId: string,
+  config: SteamConfig,
+) {
+  const existing = await ctx.context.internalAdapter.findAccountByKey({
+    providerId: STEAM_PROVIDER_ID,
+    accountId: steamId,
+  });
+  if (existing) {
+    const user = await ctx.context.internalAdapter.findUserById(existing.userId);
+    if (!user) throw new APIError('INTERNAL_SERVER_ERROR', { message: 'steam_user_missing' });
+    return user;
+  }
+
+  const profile = await fetchSteamProfile(steamId, config);
+  const created = await ctx.context.internalAdapter.createOAuthUser(
+    {
+      name: profile.name,
+      email: `steam-${steamId}@steam.invalid`,
+      emailVerified: false,
+      image: profile.image,
+    },
+    {
+      providerId: STEAM_PROVIDER_ID,
+      accountId: steamId,
+    },
+  );
+  return created.user;
+}
+
+export function steamPlugin(config: SteamConfig): BetterAuthPlugin {
+  const doFetch = config.fetch ?? fetch;
+
+  return {
+    id: 'steam',
+    endpoints: {
+      steamStart: createAuthEndpoint('/steam/start', { method: 'GET' }, async (ctx) => {
+        const reqUrl = new URL(ctx.request?.url ?? ctx.context.baseURL);
+        const callbackURL = safeCallbackUrl(reqUrl.searchParams.get('callbackURL'), ctx);
+        const wantsLink = reqUrl.searchParams.get('link') === '1';
+
+        let linkUserId: string | null = null;
+        if (wantsLink) {
+          const current = await getSessionFromCtx(ctx);
+          if (!current) throw new APIError('UNAUTHORIZED', { message: 'unauthorized' });
+          linkUserId = current.user.id;
+        }
+
+        const state = randomHex(24);
+        await ctx.context.internalAdapter.createVerificationValue({
+          identifier: `steam:state:${state}`,
+          value: JSON.stringify({ callbackURL, linkUserId }),
+          expiresAt: new Date(Date.now() + STATE_TTL_MS),
+        });
+
+        ctx.setCookie(STATE_COOKIE, state, {
+          httpOnly: true,
+          sameSite: 'lax',
+          path: '/',
+          maxAge: Math.floor(STATE_TTL_MS / 1000),
+          secure: ctx.context.baseURL.startsWith('https://'),
+        });
+
+        const returnTo = `${ctx.context.baseURL}/steam/callback?state=${encodeURIComponent(state)}`;
+        const realm = new URL(ctx.context.baseURL).origin;
+        const redirect = new URL(STEAM_OPENID_URL);
+        redirect.searchParams.set('openid.ns', 'http://specs.openid.net/auth/2.0');
+        redirect.searchParams.set('openid.mode', 'checkid_setup');
+        redirect.searchParams.set('openid.return_to', returnTo);
+        redirect.searchParams.set('openid.realm', realm);
+        redirect.searchParams.set('openid.identity', 'http://specs.openid.net/auth/2.0/identifier_select');
+        redirect.searchParams.set('openid.claimed_id', 'http://specs.openid.net/auth/2.0/identifier_select');
+
+        throw ctx.redirect(redirect.toString());
+      }),
+
+      steamCallback: createAuthEndpoint('/steam/callback', { method: 'GET' }, async (ctx) => {
+        const reqUrl = new URL(ctx.request?.url ?? ctx.context.baseURL);
+        const state = reqUrl.searchParams.get('state');
+        const cookieState = ctx.getCookie(STATE_COOKIE);
+        ctx.setCookie(STATE_COOKIE, '', {
+          httpOnly: true,
+          sameSite: 'lax',
+          path: '/',
+          maxAge: 0,
+          secure: ctx.context.baseURL.startsWith('https://'),
+        });
+
+        if (!state || !cookieState || state !== cookieState) {
+          throw new APIError('BAD_REQUEST', { message: 'invalid_steam_state' });
+        }
+
+        const verification = await ctx.context.internalAdapter.consumeVerificationValue(`steam:state:${state}`);
+        if (!verification || verification.expiresAt.getTime() < Date.now()) {
+          throw new APIError('BAD_REQUEST', { message: 'expired_steam_state' });
+        }
+        const stored = JSON.parse(verification.value) as { callbackURL: string; linkUserId: string | null };
+
+        // Validate OpenID 2.0 response fields before calling Steam's check_authentication endpoint.
+        const mode = reqUrl.searchParams.get('openid.mode');
+        const opEndpoint = reqUrl.searchParams.get('openid.op_endpoint');
+        const claimedId = reqUrl.searchParams.get('openid.claimed_id') ?? '';
+        const returnTo = reqUrl.searchParams.get('openid.return_to') ?? '';
+        const idMatch = STEAM_ID_RE.exec(claimedId);
+
+        if (
+          mode !== 'id_res'
+          || opEndpoint !== STEAM_OPENID_URL
+          || !idMatch
+          || !returnTo.startsWith(`${ctx.context.baseURL}/steam/callback`)
+        ) {
+          throw new APIError('BAD_REQUEST', { message: 'invalid_steam_openid' });
+        }
+        const steamId = idMatch[1];
+
+        // Verify signature directly with Steam (OpenID 2.0 check_authentication).
+        const verifyParams = new URLSearchParams();
+        reqUrl.searchParams.forEach((v, k) => {
+          if (k.startsWith('openid.')) verifyParams.set(k, v);
+        });
+        verifyParams.set('openid.mode', 'check_authentication');
+
+        const verifyRes = await doFetch(STEAM_OPENID_URL, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: verifyParams.toString(),
+        });
+        const verifyBody = verifyRes.ok ? await verifyRes.text() : '';
+        if (!verifyRes.ok || !/^is_valid:true$/m.test(verifyBody)) {
+          throw new APIError('UNAUTHORIZED', { message: 'steam_verification_failed' });
+        }
+
+        if (stored.linkUserId) {
+          const current = await getSessionFromCtx(ctx);
+          if (!current || current.user.id !== stored.linkUserId) {
+            throw new APIError('UNAUTHORIZED', { message: 'unauthorized' });
+          }
+          const existing = await ctx.context.internalAdapter.findAccountByKey({
+            providerId: STEAM_PROVIDER_ID,
+            accountId: steamId,
+          });
+          if (existing && existing.userId !== stored.linkUserId) {
+            throw new APIError('CONFLICT', { message: 'steam_already_linked' });
+          }
+          if (!existing) {
+            await ctx.context.internalAdapter.linkAccount({
+              userId: stored.linkUserId,
+              providerId: STEAM_PROVIDER_ID,
+              accountId: steamId,
+            });
+          }
+          throw ctx.redirect(stored.callbackURL);
+        }
+
+        const user = await resolveOrCreateSteamUser(ctx, steamId, config);
+        const session = await ctx.context.internalAdapter.createSession(user.id);
+        await setSessionCookie(ctx, { session, user });
+        throw ctx.redirect(stored.callbackURL);
+      }),
+
+      steamTicket: createAuthEndpoint('/steam/ticket', { method: 'POST' }, async (ctx) => {
+        if (!config.webApiKey || !config.appId) {
+          throw new APIError('SERVICE_UNAVAILABLE', { message: 'steam_ticket_not_configured' });
+        }
+        const body = (ctx.body ?? {}) as { ticket?: unknown; identity?: unknown };
+        if (typeof body.ticket !== 'string' || !TICKET_HEX_RE.test(body.ticket)) {
+          throw new APIError('BAD_REQUEST', { message: 'invalid_steam_ticket' });
+        }
+        if (body.identity !== undefined && (typeof body.identity !== 'string' || !IDENTITY_RE.test(body.identity))) {
+          throw new APIError('BAD_REQUEST', { message: 'invalid_steam_identity' });
+        }
+
+        const url = new URL('/ISteamUserAuth/AuthenticateUserTicket/v1/', STEAM_API_URL);
+        url.searchParams.set('key', config.webApiKey);
+        url.searchParams.set('appid', config.appId);
+        url.searchParams.set('ticket', body.ticket);
+        if (body.identity) url.searchParams.set('identity', body.identity);
+
+        const res = await doFetch(url.toString());
+        if (!res.ok) throw new APIError('UNAUTHORIZED', { message: 'steam_ticket_rejected' });
+        const json = await res.json() as {
+          response?: {
+            params?: {
+              result?: string;
+              steamid?: string;
+              vacbanned?: boolean;
+              publisherbanned?: boolean;
+            };
+          };
+        };
+        const params = json.response?.params;
+        if (
+          params?.result !== 'OK'
+          || params.vacbanned
+          || params.publisherbanned
+          || !params.steamid
+          || !STEAM_ID_RAW_RE.test(params.steamid)
+        ) {
+          throw new APIError('UNAUTHORIZED', { message: 'steam_ticket_rejected' });
+        }
+
+        const user = await resolveOrCreateSteamUser(ctx, params.steamid, config);
+        const session = await ctx.context.internalAdapter.createSession(user.id);
+        await setSessionCookie(ctx, { session, user });
+        return ctx.json({ user, session });
+      }),
+    },
+  };
+}
