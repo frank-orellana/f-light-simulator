@@ -36,8 +36,8 @@ const baselineFile = join(root, 'e2e', 'bench-baseline.json');
 const LOAD_MS = 120_000;
 
 type Reports = Record<string, BenchReport>; // by preset
-/** What must not depend on the computer, and how much more of it fails: a share, and at least. */
-const GATED = { draws: [0.03, 5], maxDraws: [0.05, 10], triangles: [0.03, 3], shadowDraws: [0.1, 2], textures: [0.03, 2] } as const;
+/** The same in every run and on every computer, so a little more fails: over this share, and at least this much. */
+const GATED = { draws: [0.01, 2], maxDraws: [0.01, 3], triangles: [0.01, 1], shadowDraws: [0, 1], textures: [0.01, 1] } as const;
 type Gated = keyof typeof GATED;
 type Baseline = Record<string, Record<string, Record<Gated, number>>>;
 
