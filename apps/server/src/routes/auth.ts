@@ -30,8 +30,21 @@ export function authRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
   const app = new Hono();
   const limit = rateLimit(deps.allowAuthRequest ?? deps.allowRequest);
 
+  app.get('/providers', (c) => c.json({
+    configured: !!auth,
+    emailOtp: !!deps.auth?.sendEmail,
+    emailPassword: !!auth && deps.auth?.emailPassword !== false,
+    google: !!deps.auth?.google,
+    steam: !!deps.auth?.steam,
+  }));
+
   app.post('/*', limit);
   app.get('/steam/*', limit);
+  app.post('/email-otp/*', (c, next) => {
+    if (!auth) return apiError(c, 503, 'auth_not_configured');
+    if (!deps.auth?.sendEmail) return apiError(c, 503, 'email_delivery_not_configured');
+    return next();
+  });
   app.all('/*', (c) => {
     if (!auth) return apiError(c, 503, 'auth_not_configured');
     return auth.handler(c.req.raw);

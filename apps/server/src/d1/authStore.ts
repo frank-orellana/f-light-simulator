@@ -339,4 +339,39 @@ export function d1AuthAdapter(db: D1Like): DBAdapterInstance {
   });
 }
 
-export const d1AuthStore = (db: D1Like): AuthStore => ({ adapter: d1AuthAdapter(db) });
+export function d1AuthStore(db: D1Like): AuthStore {
+  return {
+    adapter: d1AuthAdapter(db),
+    async findUserIdByHandle(handle: string) {
+      const row = await db
+        .prepare('SELECT "id" FROM "user" WHERE "handle" = ? LIMIT 1')
+        .bind(handle)
+        .first<{ id: string }>();
+      return row?.id ?? null;
+    },
+    async updateIdentity(userId, patch, updatedAt) {
+      const sets: string[] = ['"updatedAt" = ?'];
+      const params: unknown[] = [new Date(updatedAt).toISOString()];
+      if (patch.name !== undefined) {
+        sets.push('"name" = ?');
+        params.push(patch.name);
+      }
+      if (patch.handle !== undefined) {
+        sets.push('"handle" = ?');
+        params.push(patch.handle);
+      }
+      params.push(userId);
+      try {
+        const res = await db
+          .prepare(`UPDATE "user" SET ${sets.join(', ')} WHERE "id" = ?`)
+          .bind(...params)
+          .run();
+        return res.meta.changes > 0 ? 'ok' : 'not_found';
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (/UNIQUE constraint failed/i.test(msg)) return 'handle_taken';
+        throw err;
+      }
+    },
+  };
+}

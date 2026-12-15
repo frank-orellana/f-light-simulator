@@ -1,6 +1,10 @@
 // Better Auth instance builder, runtime-independent (Workers + D1 or Node + memory/Postgres).
 // Uses better-auth/minimal so Kysely is omitted from the bundle; storage comes from AuthStore.
+import { defaultDisplayName, isEmailLike } from '@f-light/core/account';
+import { APIError } from 'better-auth/api';
 import { betterAuth } from 'better-auth/minimal';
+import { emailOTP } from 'better-auth/plugins/email-otp';
+import { buildOtpEmail, emailLocaleFromHeader, type EmailSender } from './email.ts';
 import { steamPlugin, type SteamConfig } from './steamPlugin.ts';
 import type { AuthStore } from './stores/auth.ts';
 
@@ -18,15 +22,35 @@ export interface AuthConfig {
   /** Steam OpenID 2.0 + Steamworks session ticket config (optional; enables /v1/auth/steam/*). */
   steam?: SteamConfig;
   /**
-   * Enables email+password sign-in/sign-up. Off by default while the email sign-in method
-   * (password vs one-time code vs magic link) is still open in docs/TODO.md.
+   * Optional email+password sign-in/sign-up (enabled by default alongside email OTP, so
+   * players sign in with a one-time code first and may optionally set a password).
    */
   emailPassword?: boolean;
+  /** Transactional email sender for 6-digit OTP sign-in and password-reset codes. */
+  sendEmail?: EmailSender;
   /** Optional cleanup hook after a user is deleted (mirrors SQL ON DELETE CASCADE in memory stores). */
   onUserDeleted?: (userId: string) => Promise<void>;
 }
 
 export function createAuth(store: AuthStore, config: AuthConfig) {
+  const plugins = [
+    emailOTP({
+      otpLength: 6,
+      expiresIn: 600,
+      allowedAttempts: 5,
+      storeOTP: 'hashed',
+      async sendVerificationOTP({ email, otp, type }, ctx) {
+        if (!config.sendEmail) {
+          throw new APIError('SERVICE_UNAVAILABLE', { message: 'email_delivery_not_configured' });
+        }
+        const acceptLanguage = ctx?.request?.headers.get('accept-language') ?? ctx?.headers?.get('accept-language');
+        const locale = emailLocaleFromHeader(acceptLanguage);
+        await config.sendEmail(buildOtpEmail(email, otp, type, locale));
+      },
+    }),
+    ...(config.steam ? [steamPlugin(config.steam)] : []),
+  ];
+
   return betterAuth({
     appName: 'f-light',
     basePath: AUTH_BASE_PATH,
@@ -35,8 +59,8 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
     trustedOrigins: config.trustedOrigins ?? [],
     database: store.adapter,
     telemetry: { enabled: false },
-    emailAndPassword: { enabled: config.emailPassword === true },
-    plugins: config.steam ? [steamPlugin(config.steam)] : [],
+    emailAndPassword: { enabled: config.emailPassword !== false },
+    plugins,
     ...(config.google ? {
       socialProviders: {
         google: {
@@ -46,6 +70,10 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
       },
     } : {}),
     user: {
+      additionalFields: {
+        // Optional unique lowercase @handle; edited only via PATCH /v1/account/identity.
+        handle: { type: 'string', required: false, input: false },
+      },
       deleteUser: {
         enabled: true,
         ...(config.onUserDeleted ? {
@@ -67,6 +95,19 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
       ipAddress: { disableIpTracking: true },
     },
     databaseHooks: {
+      user: {
+        create: {
+          // Never default a public display name to the user's email address (e.g. on OTP sign-up).
+          before: async (user) => {
+            const rawName = typeof user.name === 'string' ? user.name.trim() : '';
+            const emailLocal = typeof user.email === 'string' ? user.email.split('@')[0]?.trim().toLowerCase() : '';
+            const leaksEmail = !rawName || isEmailLike(rawName)
+              || (emailLocal !== '' && rawName.toLowerCase() === emailLocal);
+            if (!leaksEmail) return { data: user };
+            return { data: { ...user, name: defaultDisplayName() } };
+          },
+        },
+      },
       session: {
         create: {
           // Strip both IP and full User-Agent before any session row is written.

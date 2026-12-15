@@ -6,6 +6,14 @@ import { memoryAdapter } from 'better-auth/adapters/memory';
 export interface AuthStore {
   /** Better Auth database adapter instance (in-memory for tests, D1 on Workers). */
   adapter: DBAdapterInstance;
+  /** Returns the owning userId for a normalized lowercase handle, or null if unclaimed. */
+  findUserIdByHandle(handle: string): Promise<string | null>;
+  /** Updates display name (`name`) and/or unique `handle` on a user row atomically. */
+  updateIdentity(
+    userId: string,
+    patch: { name?: string; handle?: string | null },
+    updatedAt: number,
+  ): Promise<'ok' | 'handle_taken' | 'not_found'>;
 }
 
 export interface MemoryAuthStore extends AuthStore {
@@ -21,5 +29,24 @@ export function memoryAuthStore(): MemoryAuthStore {
     account: [],
     verification: [],
   };
-  return { tables, adapter: memoryAdapter(tables) };
+  return {
+    tables,
+    adapter: memoryAdapter(tables),
+    async findUserIdByHandle(handle: string) {
+      const found = tables.user.find((u) => u.handle === handle);
+      return found ? String(found.id) : null;
+    },
+    async updateIdentity(userId, patch, updatedAt) {
+      const user = tables.user.find((u) => u.id === userId);
+      if (!user) return 'not_found';
+      if (patch.handle !== undefined && patch.handle !== null) {
+        const conflict = tables.user.find((u) => u.id !== userId && u.handle === patch.handle);
+        if (conflict) return 'handle_taken';
+      }
+      if (patch.name !== undefined) user.name = patch.name;
+      if (patch.handle !== undefined) user.handle = patch.handle;
+      user.updatedAt = new Date(updatedAt);
+      return 'ok';
+    },
+  };
 }

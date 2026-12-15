@@ -47,7 +47,7 @@ export function createApp({ now = Date.now, ...rest }: AppOptions) {
 
   app.use('/v1/*', cors({
     origin: (origin) => (deps.allowedOrigins.includes(origin) ? origin : null),
-    allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization'],
     credentials: true,
     maxAge: 86400,

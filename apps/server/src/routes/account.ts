@@ -1,17 +1,115 @@
 // Signed-in account endpoints beyond Better Auth's built-ins:
+// - GET /v1/account/handle-available?handle=...: validate & check availability of a @handle.
+// - PATCH /v1/account/identity: update free displayName and/or unique @handle.
+// - POST /v1/account/password: optionally set an initial password for an OTP/OAuth/Steam account.
 // - POST /v1/account/install: link the browser's anonymous telemetry install ID to this account.
 // - GET /v1/account/export: export the player's account, linked providers, profile, and installs.
+import { validateDisplayName, validateHandle } from '@f-light/core/account';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { AppDeps } from '../app.ts';
 import type { AuthInstance } from '../auth.ts';
 import { apiError, rateLimit, readJson } from '../http.ts';
-import { requireSession } from './auth.ts';
+import { readSession, requireSession } from './auth.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_LENGTH = 128;
 
 export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
   return new Hono()
+    .get('/handle-available', rateLimit(deps.allowRequest), async (c) => {
+      const raw = c.req.query('handle') ?? '';
+      const checked = validateHandle(raw);
+      if (!checked.ok) return c.json({ available: false, reason: checked.error });
+
+      const ownerId = await deps.stores.auth.findUserIdByHandle(checked.handle);
+      if (!ownerId) return c.json({ available: true, handle: checked.handle });
+      const current = await readSession(auth, c.req.raw.headers);
+      const available = current?.user.id === ownerId;
+      return c.json({ available, handle: checked.handle, ...(available ? {} : { reason: 'taken' }) });
+    })
+    .patch(
+      '/identity',
+      rateLimit(deps.allowAuthRequest ?? deps.allowRequest),
+      bodyLimit({ maxSize: 2048, onError: (c) => apiError(c, 413, 'too_large') }),
+      async (c) => {
+        const check = await requireSession(auth, c);
+        if (!check.ok) return check.response;
+
+        const body = await readJson(c);
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          return apiError(c, 400, 'bad_json');
+        }
+        const raw = body as { displayName?: unknown; handle?: unknown };
+        const patch: { name?: string; handle?: string | null } = {};
+
+        if (raw.displayName !== undefined) {
+          if (typeof raw.displayName !== 'string') return apiError(c, 400, 'invalid_display_name');
+          const checked = validateDisplayName(raw.displayName);
+          if (!checked.ok) return c.json({ error: 'invalid_display_name', detail: checked.error }, 400);
+          patch.name = checked.name;
+        }
+
+        if (raw.handle !== undefined) {
+          if (raw.handle === null || (typeof raw.handle === 'string' && raw.handle.trim() === '')) {
+            patch.handle = null;
+          } else if (typeof raw.handle === 'string') {
+            const checked = validateHandle(raw.handle);
+            if (!checked.ok) return c.json({ error: 'invalid_handle', detail: checked.error }, 400);
+            patch.handle = checked.handle;
+          } else {
+            return apiError(c, 400, 'invalid_handle');
+          }
+        }
+
+        if (patch.name === undefined && patch.handle === undefined) {
+          return apiError(c, 400, 'nothing_to_update');
+        }
+
+        const outcome = await deps.stores.auth.updateIdentity(check.session.user.id, patch, deps.now());
+        if (outcome === 'handle_taken') return apiError(c, 409, 'handle_taken');
+        if (outcome === 'not_found') return apiError(c, 404, 'not_found');
+
+        const currentHandle = (check.session.user as { handle?: string | null }).handle ?? null;
+        return c.json({
+          displayName: patch.name ?? check.session.user.name,
+          handle: patch.handle !== undefined ? patch.handle : currentHandle,
+        });
+      },
+    )
+    .post(
+      '/password',
+      rateLimit(deps.allowAuthRequest ?? deps.allowRequest),
+      bodyLimit({ maxSize: 1024, onError: (c) => apiError(c, 413, 'too_large') }),
+      async (c) => {
+        const check = await requireSession(auth, c);
+        if (!check.ok) return check.response;
+
+        const body = await readJson(c);
+        if (body === undefined) return apiError(c, 400, 'bad_json');
+        const newPassword = (body as { newPassword?: unknown } | null)?.newPassword;
+        if (
+          typeof newPassword !== 'string'
+          || newPassword.length < MIN_PASSWORD_LENGTH
+          || newPassword.length > MAX_PASSWORD_LENGTH
+        ) {
+          return apiError(c, 400, 'invalid_password');
+        }
+
+        try {
+          await auth!.api.setPassword({
+            body: { newPassword },
+            headers: c.req.raw.headers,
+          });
+          return c.json({ ok: true });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (/already has a password/i.test(msg)) return apiError(c, 409, 'password_already_set');
+          throw err;
+        }
+      },
+    )
     .post(
       '/install',
       rateLimit(deps.allowRequest),
@@ -47,6 +145,7 @@ export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
         user: {
           id: check.session.user.id,
           name: check.session.user.name,
+          handle: (check.session.user as { handle?: string | null }).handle ?? null,
           email: check.session.user.email,
           emailVerified: check.session.user.emailVerified,
           image: check.session.user.image ?? null,
