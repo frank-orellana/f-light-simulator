@@ -204,6 +204,7 @@ export const en = {
   switchPosition: (n: number, of: number) => `${n} of ${of}`,
   shareUsage: 'Share anonymous usage data',
   restartInPlace: 'After a crash, restart where it happened',
+  debugPanel: 'Debug (?debug=1)',
   realBattery: 'Battery runs down',
   realBatteryNote: 'The pack empties as you fly, as a real one does: a few minutes on a drone, longer on an airplane or a helicopter. Off: unlimited flight time. From the next flight or the next aircraft chosen.',
   lookMode: 'Looking around',

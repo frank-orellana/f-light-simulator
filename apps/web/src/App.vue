@@ -58,6 +58,7 @@ import ControllerDialog from './ui/ControllerDialog.vue';
 import ControllerConnect from './ui/ControllerConnect.vue';
 import ControllerStatus from './ui/ControllerStatus.vue';
 import Osd from './ui/osd/Osd.vue';
+import DebugPanel from './ui/DebugPanel.vue';
 import SettingsScreen, { type SettingsTab } from './ui/SettingsScreen.vue';
 import { createZoomGestures } from './platform/zoom';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
@@ -1468,6 +1469,8 @@ onErrorCaptured((_err, instance) => {
     :speeds="SPEEDS" :fpv="flownFpv" :views="flownViews" :training="!!trainingSnapshot" :race="!!raceSnapshot"
     @menu="flying = false" @reset="reset"
   />
+
+  <DebugPanel v-if="debug && flying && !previewSlug" :state="() => session.aircraft.state" :controls="controls" />
 
   <Osd
     v-if="(flying && !previewSlug) || editingLayout" :osd="profile.osd" :aircraft="osdAircraft" :editing="editingLayout" :view="view"

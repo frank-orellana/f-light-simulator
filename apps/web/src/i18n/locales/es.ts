@@ -205,6 +205,7 @@ export const es: Messages = {
   switchPosition: (n: number, of: number) => `${n} de ${of}`,
   shareUsage: 'Compartir datos de uso anónimos',
   restartInPlace: 'Tras un choque, reiniciar donde ocurrió',
+  debugPanel: 'Depuración (?debug=1)',
   realBattery: 'La batería se gasta',
   realBatteryNote: 'La batería se vacía al volar, como una real: unos minutos en un dron, más en un avión o un helicóptero. Desactivado: tiempo de vuelo ilimitado. Desde el próximo vuelo o el próximo aparato elegido.',
   lookMode: 'Mirar alrededor',
