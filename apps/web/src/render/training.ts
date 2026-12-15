@@ -581,16 +581,14 @@ export function createTrainingVisuals(
       }
     }
 
+    // Before the loops below run the counts to their ends: glowing costs a pass and its blurs.
+    kit.setGlowing(!!callout || gi + zi + vi + pi + gui + oi > 0);
     for (; gi < GATE_POOL; gi++) gates[gi].node.setEnabled(false);
     for (; zi < ZONE_POOL; zi++) zones[zi].node.setEnabled(false);
     for (; vi < VOLUME_POOL; vi++) volumes[vi].node.setEnabled(false);
     for (; pi < PATH_POOL; pi++) pathNodes[pi].setEnabled(false);
     for (; gui < GUIDE_POOL; gui++) guides[gui].tube.setEnabled(false);
     for (; oi < ORB_POOL; oi++) orbs[oi].node.setEnabled(false);
-
-    if (glowLayer) {
-      kit.setGlowing(gi + zi + vi + pi + gui + oi > 0);
-    }
   }
 
   return {

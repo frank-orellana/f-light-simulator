@@ -1,5 +1,7 @@
 node_modules
 dist
+# Performance measurements (pnpm bench, devices on the dev server)
+.perf
 *.local
 .cache
 # World terrain tiles (pnpm world-terrain): served from our host, not kept in git

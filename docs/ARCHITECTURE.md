@@ -54,7 +54,9 @@ a camera pass, and the radio screen is a second one, so scene cost counts twice.
 - **Presets:** anything that trades looks for speed joins `PRESETS` in core `settings.ts`
   (low, medium, high). The first visit guesses from the device (`platform/device.ts`); an
   automatic preset steps down when the game averages under 40 fps for 20 s (`App.vue`).
-- **Measured:** `performance` telemetry events report the frame rate per device and preset.
+- **Measured:** `pnpm bench` checks draw calls, triangles and texture memory against a baseline,
+  compares commits and runs on phones and headsets (PERFORMANCE.md); `performance` telemetry
+  events report the frame rate per device and preset.
 
 ## Seams for later features (not built yet)
 - **Multiplayer:** `Simulation` holds aircraft by id, takes controls per id, has no browser

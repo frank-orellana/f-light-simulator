@@ -13,6 +13,8 @@ See docs/ARCHITECTURE.md.
 - `packages/core` stays free of DOM, Vue, Babylon and Cloudflare, and is covered by `pnpm test`.
 - Server: only `apps/server/src/index.ts` and `src/d1/` may use Cloudflare APIs, so
   the server can move to Node. Plain SQL in `migrations/`. Never store IP addresses.
+- After changing what is drawn (`apps/web/src/render`, maps, models, Babylon): `pnpm bench`, and
+  look at its pictures (docs/PERFORMANCE.md).
 
 ## Git workflow
 - Other agents work at the same time in other copies of the repo, on the same branch.

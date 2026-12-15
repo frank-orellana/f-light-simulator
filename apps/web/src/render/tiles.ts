@@ -12,7 +12,10 @@ export const TILE = 500;
 /** Level distance from (x, z) to the nearest part of a mesh's box, m (0 inside it). */
 export function levelDistance(mesh: AbstractMesh, x: number, z: number) {
   const { minimumWorld: min, maximumWorld: max } = mesh.getBoundingInfo().boundingBox;
-  return Math.hypot(Math.max(min.x - x, 0, x - max.x), Math.max(min.z - z, 0, z - max.z));
+  // Asked for every tile, some each frame: plain steps, several times faster than Math.hypot.
+  const dx = x < min.x ? min.x - x : x > max.x ? x - max.x : 0;
+  const dz = z < min.z ? min.z - z : z > max.z ? z - max.z : 0;
+  return Math.sqrt(dx * dx + dz * dz);
 }
 
 /** Copies of mesh at each transform, drawn in one call. */

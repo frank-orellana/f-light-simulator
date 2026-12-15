@@ -32,6 +32,8 @@ export const status = reactive({
   fps: 0, // frames drawn per second, smoothed
   // Dev only (dev/speedCheck.ts): ground covered per real second, m/s, and simulated seconds per real one.
   devSpeed: 0, devSimRate: 0,
+  // Dev only: what a frame costs (render/scene.ts, FrameCost), the script's times smoothed.
+  devCost: { cpu: 0, sim: 0, scenery: 0, gpu: 0, draws: 0, triangles: 0 },
   resetIn: 0, // whole seconds until the automatic reset after a crash
   returnIn: 0, // whole seconds left to fly back inside the perimeter; 0 when inside
   // The start as the camera sees it: -1..1 across the screen (x right, y up) when ahead;

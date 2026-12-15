@@ -58,7 +58,8 @@ export interface ScreenPoint {
   bearing: number; distance: number;
 }
 
-export interface FrameCost { cpu: number; draws: number; triangles: number; gpu?: number }
+/** cpu counts sim (onFrame) and scenery (choosing and loading what is near) in. */
+export interface FrameCost { cpu: number; sim: number; scenery: number; draws: number; triangles: number; gpu?: number }
 
 /** A shader that failed to compile, with what is needed to debug it. */
 export interface ShaderFailure { shader: string; errors: string; gpu: string }
@@ -542,7 +543,7 @@ export function startRenderer(
   } catch {
     timed = false; // measuring must never stop the game
   }
-  const cost: FrameCost = { cpu: 0, draws: 0, triangles: 0 };
+  const cost: FrameCost = { cpu: 0, sim: 0, scenery: 0, draws: 0, triangles: 0 };
 
   let lastFrame = performance.now();
   let drawing = true;
@@ -577,7 +578,9 @@ export function startRenderer(
       if (fieldMap) sun.place(fieldMap, season);
     }
 
+    const simStart = performance.now();
     const state = onFrame(dt);
+    const simEnd = performance.now();
     if (!drawing && warm) return;
     const { position, orientation } = state;
 
@@ -606,6 +609,7 @@ export function startRenderer(
       previewMarkers.update(eye);
       field?.update(eye, plane.position);
     }
+    const sceneryEnd = performance.now();
     sun.update(graphics.shadows, shadowCasters, plane.position, field, (freeCamActive && freeCam ? freeCam : main.camera).globalPosition, raceGround);
     if (cabin && !freeCamActive && getView() === 'cockpit') cabin.update(state);
     moving?.update(state);
@@ -616,6 +620,8 @@ export function startRenderer(
     scene.render();
     warm ||= scene.isReady();
     cost.cpu = performance.now() - now;
+    cost.sim = simEnd - simStart;
+    cost.scenery = sceneryEnd - simEnd;
     cost.draws = counters.drawCallsCounter.current;
     cost.triangles = scene.getActiveIndices() / 3;
     if (timed) cost.gpu = engine.getGPUFrameTimeCounter().lastSecAverage / 1e6; // ns
