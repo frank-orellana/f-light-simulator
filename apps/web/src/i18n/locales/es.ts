@@ -413,6 +413,8 @@ export const es: Messages = {
     pressToShow: '¿Ya está enchufado? Pulsa un botón o mueve un stick para que lo veamos.',
     noControllerKeys: '¿Sin mando? Puedes jugar igualmente con el teclado.',
     noControllerTouch: '¿Sin mando? Los sticks en pantalla también funcionan muy bien.',
+    headsetNote: 'Los mandos del visor no vuelan en la ventana del navegador. Conecta un mando o una emisora RC por Bluetooth o USB.',
+    iosNote: 'Para pantalla completa en iPhone, toca Compartir y luego Añadir a pantalla de inicio, y abre el juego desde allí.',
     setup: 'Cómo conectar y configurar tu mando',
     fullscreenContinue: 'Pantalla completa y continuar',
     continue: 'Continuar',

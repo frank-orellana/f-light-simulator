@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { t } from '../i18n';
+import { isHeadset, isIosBrowser } from '../platform/device';
 import { canFullscreen, fullscreen, toggleFullscreen } from './fullscreen';
 
 /**
@@ -32,6 +33,9 @@ onBeforeUnmount(() => clearInterval(timer));
 const hold = () => { held.value = true; };
 
 const fullscreenOffered = computed(() => props.touch && canFullscreen && !fullscreen.value);
+/** Words of their own: a headset's remotes don't fly outside VR; an iPhone plays full screen
+ *  only from the Home Screen. */
+const platformNote = isHeadset() ? t.welcome.headsetNote : isIosBrowser() ? t.welcome.iosNote : '';
 function fullscreenAndGo() {
   toggleFullscreen();
   emit('done', never.value);
@@ -93,6 +97,7 @@ const KINDS = ['gamepad', 'radio', 'yoke', 'stick'] as const;
             <p>{{ touch ? t.welcome.noControllerTouch : t.welcome.noControllerKeys }}</p>
             <button @click="emit('calibrate', never)">{{ t.welcome.setUp }}</button>
           </template>
+          <p v-if="platformNote" class="note">{{ platformNote }}</p>
           <p><a href="#" @click.prevent="emit('setup', never)">{{ t.welcome.setup }}</a></p>
           <div class="actions">
             <button v-if="fullscreenOffered" class="primary" @click="fullscreenAndGo">{{ t.welcome.fullscreenContinue }}</button>
@@ -171,6 +176,7 @@ label { display: flex; align-items: center; gap: 8px; min-height: 32px; font-siz
 }
 .head { display: grid; gap: 6px; }
 .works { color: #6fd0ff; font-weight: 600; }
+.note { font-size: 13px; color: #ffcf7a; }
 .body { display: grid; gap: 10px; align-content: center; }
 .pad { display: grid; gap: 6px; }
 .ok { color: #8be3a1; font-weight: 600; }
