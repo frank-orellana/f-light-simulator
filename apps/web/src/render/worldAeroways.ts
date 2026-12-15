@@ -26,6 +26,7 @@ import {
   WORLD_AEROWAY_ZOOM, worldAerowayTilesAround, type WorldAeroways,
 } from '@f-light/core/worldAeroways';
 import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
+import { receiveShade } from './sceneryShade';
 
 /** Seconds between checking wanted aeroway tiles around the camera. */
 const EVERY = 0.5;
@@ -364,6 +365,7 @@ export function createWorldAeroways(scene: Scene) {
   apronMat.specularColor = Color3.Black();
   apronMat.zOffset = 2;
   apronMat.zOffsetUnits = 30;
+  receiveShade(apronMat);
   apronMat.freeze();
 
   const taxiMat = new StandardMaterial('worldAerowayTaxiway', scene);
@@ -371,6 +373,7 @@ export function createWorldAeroways(scene: Scene) {
   taxiMat.specularColor = Color3.Black();
   taxiMat.zOffset = 1.5;
   taxiMat.zOffsetUnits = 24;
+  receiveShade(taxiMat);
   taxiMat.freeze();
 
   const lineMat = new StandardMaterial('worldAerowayLine', scene);
@@ -378,6 +381,7 @@ export function createWorldAeroways(scene: Scene) {
   lineMat.specularColor = Color3.Black();
   lineMat.zOffset = 1;
   lineMat.zOffsetUnits = 18;
+  receiveShade(lineMat);
   lineMat.freeze();
 
   const loaded = new Map<string, TileEntry>();

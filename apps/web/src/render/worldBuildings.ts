@@ -21,6 +21,7 @@ import {
   decodeWorldBuildings, WORLD_BUILDING_ZOOM, worldBuildingTilesAround, type WorldBuilding,
 } from '@f-light/core/worldBuildings';
 import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
+import { receiveShade } from './sceneryShade';
 
 /** Seconds between checking wanted building tiles around the camera. */
 const EVERY = 0.5;
@@ -166,6 +167,7 @@ export function createWorldBuildings(scene: Scene) {
   const wallMaterial = new StandardMaterial('worldBuildingWall', scene);
   wallMaterial.diffuseColor = Color3.White();
   wallMaterial.specularColor = Color3.Black();
+  receiveShade(wallMaterial);
   wallMaterial.freeze();
 
   // Slight depth bias so roofs always win cleanly over wall/gable edges at long distances.
@@ -174,6 +176,7 @@ export function createWorldBuildings(scene: Scene) {
   roofMaterial.specularColor = Color3.Black();
   roofMaterial.zOffset = -1;
   roofMaterial.zOffsetUnits = -4;
+  receiveShade(roofMaterial);
   roofMaterial.freeze();
 
   const loaded = new Map<string, TileEntry>();

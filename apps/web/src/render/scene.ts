@@ -191,7 +191,7 @@ export function startRenderer(
   let treeStats: { dispose(): void } | undefined, stopped = false;
   if (debug) {
     void import('./treeStats').then(({ createTreeStats }) => {
-      if (!stopped) treeStats = createTreeStats(scene, () => field?.trees ?? NO_MESHES, sun.sun, (shown) => field?.showTrees(shown));
+      if (!stopped) treeStats = createTreeStats(scene, () => field?.trees ?? NO_MESHES, (shown) => field?.showTrees(shown));
     });
   }
 
@@ -585,7 +585,6 @@ export function startRenderer(
     if (fieldMap) boundary.update(getPerimeter(), plane.position);
 
     shadowCasters ??= plane.getChildMeshes().filter(castsShadow);
-    sun.update(graphics.shadows, shadowCasters, field?.casters ?? NO_MESHES, field?.nearCasters ?? NO_MESHES, plane.position);
     if (freeCamActive && freeCam) {
       const eye = freeCam.globalPosition;
       world.update(dt, eye.x, eye.z, eye.y);
@@ -606,6 +605,7 @@ export function startRenderer(
       previewMarkers.update(eye);
       field?.update(eye, plane.position);
     }
+    sun.update(graphics.shadows, shadowCasters, plane.position, field, (freeCamActive && freeCam ? freeCam : main.camera).globalPosition, raceGround);
     if (cabin && !freeCamActive && getView() === 'cockpit') cabin.update(state);
     moving?.update(state);
     heli?.update(state);

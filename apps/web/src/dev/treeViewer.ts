@@ -15,6 +15,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Scene } from '@babylonjs/core/scene';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { FieldMap } from '@f-light/core/map';
+import { receiveShade } from '../render/sceneryShade';
 import { createSun } from '../render/sun';
 import { loadTrees, treeMeshes } from '../render/vegetation';
 
@@ -41,6 +42,7 @@ const grass = new StandardMaterial('grass', scene);
 grass.diffuseColor = new Color3(0.25, 0.45, 0.2);
 grass.specularColor = Color3.Black();
 ground.material = grass;
+receiveShade(grass);
 ground.receiveShadows = true;
 
 const label = document.createElement('div');
@@ -66,12 +68,12 @@ for (const [mesh, { at, tint: tints }] of placed) {
   mesh.thinInstanceRefreshBoundingInfo();
   mesh.receiveShadows = false; // as in the game: see vegetation.ts
 }
-const levels = [...placed.keys()];
+const casting = { casters: meshes.billboards, version: 0 }; // only the billboards cast in the game
 const count = (k: keyof typeof trees.info.triangles['round']) => Object.values(trees.info.triangles).map((t) => t[k]).join('/');
 label.textContent = `kinds ${trees.info.kinds.join('/')} (front to back) | near: trunk ${count('trunk')} + clusters ${count('clusters')} tris + core 12 | billboards 12 tris | impostor 2`;
 
 engine.runRenderLoop(() => {
-  sun.update('all', [], meshes.billboards, levels, camera.target); // only the billboards cast in the game
+  sun.update('all', [], camera.target, casting, camera.target, () => 0);
   scene.render();
 });
 window.addEventListener('resize', () => engine.resize());

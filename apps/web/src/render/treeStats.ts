@@ -1,18 +1,15 @@
 // Developer readout (?debug=1) of what the trees cost, per pass: the main view, the radio
-// screen and each shadow cascade (draw calls, instances of trunks and crowns, triangles),
-// with the frame rate.
+// screen and the scenery's shadows (only in the frames that draw them anew: sceneryShade.ts):
+// draw calls, instances of trunks and crowns, triangles; with the frame rate.
 // Tapping it hides the trees, to compare frames with and without them. See docs/TREES.md,
 // Step 1. Not for players: its text is not translated.
-import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
-import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
-import type { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 
 interface Pass { draws: number; instances: number; triangles: number }
 
 /** showTrees: shows or hides every tree (the field's: it also hides the tiles out of reach). */
-export function createTreeStats(scene: Scene, getTrees: () => readonly Mesh[], sun: DirectionalLight, showTrees: (shown: boolean) => void) {
+export function createTreeStats(scene: Scene, getTrees: () => readonly Mesh[], showTrees: (shown: boolean) => void) {
   const passes = new Map<string, Pass>();
   let pass = 'main';
   const count = (name: string, mesh: Mesh) => {
@@ -37,20 +34,11 @@ export function createTreeStats(scene: Scene, getTrees: () => readonly Mesh[], s
       mesh.onBeforeDrawObservable.add(() => count(pass, mesh));
       mesh.onDisposeObservable.addOnce(() => trees.delete(mesh));
     }
-    for (const target of scene.customRenderTargets) { // the radio screen
+    for (const target of scene.customRenderTargets) { // the radio screen, the scenery's shadows
       if (watched.has(target)) continue;
       watched.add(target);
-      target.onBeforeRenderObservable.add(() => { pass = 'radio'; });
+      target.onBeforeRenderObservable.add(() => { pass = target.name; });
       target.onAfterRenderObservable.add(() => { pass = 'main'; });
-    }
-    const shadows = sun.getShadowGenerator() as ShadowGenerator | null; // ours are ShadowGenerators
-    if (shadows && !watched.has(shadows)) {
-      watched.add(shadows);
-      const map = shadows.getShadowMap() as RenderTargetTexture;
-      let cascade = 0;
-      map.onBeforeRenderObservable.add((layer) => { cascade = layer; });
-      const name = () => `shadow ${cascade}`;
-      shadows.onBeforeShadowMapRenderMeshObservable.add((mesh) => { if (trees.has(mesh)) count(name(), mesh); });
     }
   }
 
@@ -73,7 +61,7 @@ export function createTreeStats(scene: Scene, getTrees: () => readonly Mesh[], s
     const lines = [`trees ${shown ? 'on' : 'OFF'} (tap)  ${(frames * 1000 / (now - since)).toFixed(0)} fps  ${((now - since) / frames).toFixed(1)} ms`];
     let total = 0;
     for (const [name, p] of [...passes].sort(([a], [b]) => a.localeCompare(b))) {
-      lines.push(`${name.padEnd(9)} ${k(p.draws / frames).padStart(4)} draws ${k(p.instances / frames).padStart(5)} inst ${k(p.triangles / frames).padStart(5)} tris`);
+      lines.push(`${name.slice(0, 12).padEnd(12)} ${k(p.draws / frames).padStart(4)} draws ${k(p.instances / frames).padStart(5)} inst ${k(p.triangles / frames).padStart(5)} tris`);
       total += p.draws;
     }
     lines.push(`all passes ${k(total / frames)} draws a frame`);

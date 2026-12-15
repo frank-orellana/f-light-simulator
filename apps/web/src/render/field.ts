@@ -21,6 +21,7 @@ import { decodeTerrain } from '@f-light/core/terrain';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { GRASS, groundMaterial, type WorldBaseTexture } from './groundMaterial';
+import { receiveShade } from './sceneryShade';
 import { terrainMeshes } from './terrain';
 import { DEFAULT_LAYERS } from './cameras';
 import { instances, levelDistance, tiled, TILE } from './tiles';
@@ -362,8 +363,8 @@ export interface Field {
   readonly casters: readonly Mesh[];
   /** The trees' meshes (a part and tile each); grows as trees load. */
   readonly trees: readonly Mesh[];
-  /** The casters too small to shade far away: the tiles of trees and houses; grows as trees load. */
-  readonly nearCasters: readonly Mesh[];
+  /** Another number whenever the casters change, or which of them are shown (but for those out of reach). */
+  readonly version: number;
   /** Whether mesh is a tile of trees or houses with no part within reach (level metres) of (x, z). */
   tileBeyond(mesh: AbstractMesh, x: number, z: number, reach: number): boolean;
   /**
@@ -440,7 +441,7 @@ export function buildField(
   if (reach !== Infinity) for (const mesh of builtStructures.houses) reaches.set(mesh, reach + TILE * 0.71);
   // Where the camera and the aircraft were when the tree tiles were last shown or hidden.
   const lastEye = new Vector3(Infinity, 0, 0), lastAircraft = new Vector3(Infinity, 0, 0);
-  let treesShown = true, buildingsShown = true;
+  let treesShown = true, buildingsShown = true, version = 0;
   // What the scene looks through for each camera every frame: every mesh but the tiles
   // out of reach. Babylon does some work for every candidate, disabled or not, before it
   // skips it: thousands of tiles cost milliseconds a frame on a phone.
@@ -463,13 +464,13 @@ export function buildField(
     return camera && !(camera.layerMask & DEFAULT_LAYERS) ? special : candidates;
   };
   const isTree = new Set<AbstractMesh>(), isHouse = new Set<AbstractMesh>(builtStructures.houses);
-  const nearCasters: Mesh[] = [...builtStructures.houses];
   meshes.push(...casters);
   const forests: { show(season: Season): void }[] = [];
   for (const mesh of meshes) {
     mesh.freezeWorldMatrix();
     mesh.receiveShadows = true;
   }
+  for (const material of new Set(meshes.map((m) => m.material))) receiveShade(material as StandardMaterial);
   // Trees, the map's and those from a file (FieldMap.treeFile): planted when the file and
   // the models have loaded (none if they fail: the photo still shows the woods).
   let removed = false;
@@ -485,7 +486,7 @@ export function buildField(
     for (const mesh of planted.meshes) mesh.freezeWorldMatrix();
     meshes.push(...planted.meshes);
     casters.push(...planted.casters);
-    nearCasters.push(...planted.casters);
+    version++;
     trees.push(...planted.meshes);
     for (const mesh of planted.meshes) isTree.add(mesh);
     near.push(...planted.near);
@@ -497,7 +498,7 @@ export function buildField(
   return {
     casters,
     trees,
-    nearCasters,
+    get version() { return version; },
     tileBeyond: (mesh, x, z, reach) => (isTree.has(mesh) || isHouse.has(mesh)) && levelDistance(mesh, x, z) > reach,
     update(eye, aircraft) {
       if (Vector3.DistanceSquared(eye, lastEye) < MOVED ** 2 && Vector3.DistanceSquared(aircraft, lastAircraft) < MOVED ** 2) return;
@@ -514,15 +515,18 @@ export function buildField(
     },
     showTrees(shown) {
       treesShown = shown;
+      version++;
       lastEye.x = Infinity; // at the next update
     },
     showBuildings(shown) {
       buildingsShown = shown;
+      version++;
       for (const mesh of builtStructures.buildings) mesh.setEnabled(shown);
       stale = true;
       lastEye.x = Infinity; // the tiles in reach, at the next update
     },
     showRunways(shown) {
+      version++;
       for (const mesh of builtStructures.runways) mesh.setEnabled(shown);
       stale = true;
     },
