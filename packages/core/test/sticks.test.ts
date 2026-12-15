@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auxOf, auxSteps, bindingInputs, controlsByChannel, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, hatStepBinding, isNudgePair, LeverNudge, NUDGE_RATE, remapMode, sticksFor, STICK_MODES,
-  toStick, type Binding, type ControlName, type Controls, type SwitchSteps,
+  auxOf, auxSteps, bindingInputs, controlsByChannel, copyMapping, followBinding, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, readThrottle, hatStepBinding, isNudgePair, LeverNudge, NUDGE_RATE, remapMode, sticksFor, STICK_MODES,
+  toStick, type Binding, type ControlName, type Controls, type Mapping, type SwitchSteps,
 } from '../src/input.ts';
 import { controllerFromText, mappingInMode, migrateProfile, withDeadZones } from '../src/profile.ts';
 
@@ -483,4 +483,35 @@ test('two buttons nudge the collective up and down, and it stays when let go', (
   assert.equal(n.read('collective', false, false, 1), NUDGE_RATE); // let go: stays
   assert.equal(n.read('collective', true, false, 5), 1); // stops at the top
   assert.equal(n.read('collective', false, true, 1), 1 - NUDGE_RATE);
+});
+
+test('asked for a control, the way first moved counts, however the stick moves after', () => {
+  const ranges = [{ min: -1, max: 1 }, { min: -1, max: 1 }, { min: 0, max: 1 }];
+  const rest = [0, 0, 0];
+  const follow = (b: Binding | null, ...now: number[]) => followBinding(b, rest, now, ranges, []) ?? b;
+  // A gamepad's stick pushed up reads -1: full power is that way.
+  const up = follow(null, 0, -1, 0)!;
+  assert.equal(readThrottle([0, -1, 0], up), 1);
+  const back = follow(follow(up, 0, 0, 0), 0, 1, 0)!;
+  assert.deepEqual(back, up);
+  assert.equal(readThrottle([0, 1, 0], back), 0); // all the way down: no power, not full again
+  assert.deepEqual(follow(up, 0.7, 0.7, 0), up); // round the edge: still up and down
+  assert.equal(follow(up, 0, 0, 1)!.channel, 2); // let go, and another input: that one
+  assert.equal(follow(follow(null, 0.7, -0.4, 0), 0.6, -1, 0)!.channel, 1); // mostly up after all
+});
+
+test('power on a stick that springs back can be off in its middle', () => {
+  const b: Binding = { channel: 1, rest: 0.02, min: -1, max: 1, sign: -1, fromRest: true };
+  const m = withDeadZones({ throttle: b }, 'gamepad');
+  const power = (v: number) => readControls([0, v], m).throttle;
+  assert.deepEqual([power(0.02), power(0.07), power(-0.03), power(1), power(-1)], [0, 0, 0, 0, 1]);
+  assert.ok(power(-0.5) > 0.4 && power(-0.5) < 0.5);
+  assert.equal(copyMapping(m).throttle!.fromRest, true);
+  // In another mode, power is the other stick's, off in its middle too; and back, the same.
+  const pad: Mapping = { ...mode2, throttle: b, pitch: { channel: 3, rest: 0.01, min: -1, max: 1, sign: 1 } };
+  const one = remapMode(pad, 2, 1);
+  assert.equal(readControls([0, 0, 0, 0.01], one).throttle, 0);
+  assert.equal(readControls([0, 0, 0, -1], one).throttle, 1);
+  assert.equal(readControls([0, 0.02, 0, 0], one).pitch, 0);
+  assert.deepEqual(remapMode(one, 1, 2), pad);
 });

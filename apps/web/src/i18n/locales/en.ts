@@ -235,6 +235,8 @@ export const en = {
   clear: 'Clear',
   notAssigned: 'Not assigned',
   notOnController: 'Not on this controller: keys or touch cover it',
+  assignWay: (name: string, way: string) => `${name}: move or press what you want to use ${way}, then let go.`,
+  assignWays: { lookSide: 'to look right', lookUp: 'to look up', trim: 'to raise the nose', twistGrip: 'to add throttle' },
   assignHelp: (name: string) => `${name}: move it through all its positions, then press Done.`,
   assignDone: 'Done',
   switchHow: 'How it is used',
@@ -1020,6 +1022,10 @@ export const en = {
     saveAndFly: 'Save and fly',
     skip: 'Skip',
     tryAgain: 'Try again',
+    looksOk: 'Move it both ways. Does the picture follow?',
+    wrongWay: 'It goes the wrong way',
+    middleTitle: 'With the stick let go, the power is',
+    middle: { off: 'Off', half: 'Half' },
     found: { title: 'Is this your controller?', text: (name: string) => `${name}. Change anything that is wrong.` },
     type: 'Type',
     stickMode: 'Stick mode',
@@ -1047,7 +1053,7 @@ export const en = {
         throttleHold: 'a 2-position switch', reset: 'a momentary switch or button', view: 'a momentary button',
       },
       gamepad: {
-        throttle: 'the right trigger. The left stick springs back to half power', yaw: 'left stick, or the shoulder buttons', pitch: 'right stick',
+        throttle: 'the right trigger. The left stick springs back to the middle', yaw: 'left stick, or the shoulder buttons', pitch: 'right stick',
         roll: 'right stick', flightMode: 'a shoulder button', arm: 'Start or Menu', flaps: 'D-pad up and down', gear: 'a face button',
         collective: 'left stick up and down', throttleHold: 'a shoulder button', reset: 'Back or View', view: 'the top face button',
       },
@@ -1076,6 +1082,7 @@ export const en = {
       notSet: 'Not set',
       add: 'Add',
       remove: 'Remove',
+      all: 'See more actions',
     },
     connect: {
       title: 'Press any button',
@@ -1088,7 +1095,7 @@ export const en = {
     skipNote: 'Skip it and use the keyboard or touch for this. You can set it up any time in Settings.',
     skipNoteOptional: 'You can set this up later in Settings.',
     springsBack: (input: string) =>
-      `Got it: ${input}. This stick springs back to half power. Try again with the right trigger, or keep it.`,
+      `Got it: ${input}. This stick springs back to the middle. Choose what that means, or try again with the right trigger.`,
     otherWays: 'Other ways to do this',
     alts: {
       stickX: 'Left stick, left and right', shoulder: 'Shoulder buttons', twist: 'Twist the grip',

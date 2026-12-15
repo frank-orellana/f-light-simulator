@@ -6,16 +6,16 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { AircraftCategory } from '@f-light/core/aircraft';
 import { assistFromSwitch } from '@f-light/core/assist';
-import { auxChannelsTaken } from '@f-light/core/auxGroups';
+import { AUX_GROUPS, inputsTaken } from '@f-light/core/auxGroups';
 import {
-  AUX_CONTROLS, AUX_NAMES, auxOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, isCentred, isStickMode,
+  AUX_CONTROLS, AUX_NAMES, auxOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, isCentred, isCentredAux, isStickMode,
   readCentred, readControls, readThrottle, remapMode, STICK_MODES,
   type AuxName, type Binding, type ControlName, type Controls, type Mapping, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
 import { CONTROLLER_TYPES, readControllerFile, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
 import { raw } from './live';
-import { auxValue } from './auxValue';
+import { assignPrompt, auxValue } from './auxValue';
 import { inputLabel } from './inputLabel';
 import ControlDemo from './ControlDemo.vue';
 import ControllerArt from './ControllerArt.vue';
@@ -38,7 +38,7 @@ const emit = defineEmits<{
   done: [mapping: Mapping, type: ControllerType, mode: StickMode]; exit: []; pick: [index: number];
 }>();
 
-/** The actions the more step offers, by aircraft kind. */
+/** The actions the more step offers first, by aircraft kind; the rest behind See more. */
 const EXTRAS: Record<AircraftCategory, AuxName[]> = {
   drone: ['view', 'reset', 'fastForward'],
   airplane: ['flaps', 'gear', 'brake', 'view', 'reset', 'fastForward'],
@@ -61,11 +61,11 @@ const sticks = shallowRef<Mapping | null>(null);
 const auxFound = shallowRef<Partial<Record<AuxName, Binding>>>({});
 const auxStep = ref<AuxStep>('flightMode');
 
-/** A gamepad stick that springs back, picked for power: it rests at half power. Warned about,
- *  and kept only with Next. */
+/** A gamepad stick that springs back, picked for power: the player says what its middle is,
+ *  no power or half, and it is kept only with Next. */
 const springy = (name: ControlName, b: Binding) =>
   type.value === 'gamepad' && name === 'throttle' && !b.hat && b.channel < props.axes && isCentred(b);
-const calibration = useCalibration(raw, (m) => {
+const calibration = useCalibration(raw, () => props.axes, (m) => {
   sticks.value = m;
   phase.value = 'aux';
   auxStep.value = auxSteps.value[0];
@@ -73,24 +73,19 @@ const calibration = useCalibration(raw, (m) => {
 }, springy);
 const { step: calStep, current, candidate, half, oneWay, found, swept, countdown } = calibration;
 watch(raw, calibration.update);
+// The middle of a stick that springs back: half power hovers a drone or a helicopter, but would
+// send an airplane off down the runway by itself.
+const middleOff = ref(props.category === 'airplane');
+watch([candidate, middleOff], ([b, off]) => {
+  if (b && current.value && springy(current.value, b) && !!b.fromRest !== off) candidate.value = { ...b, fromRest: off };
+});
 
-/**
- * Channels a switch being assigned may not take: the sticks', and the other switches' of the
- * same aircraft or of every aircraft (core auxGroups.ts).
- */
-function used(name: AuxName): number[] {
-  const out: number[] = [];
-  for (const b of Object.values(sticks.value ?? {})) {
-    out.push(b.channel);
-    if (b.opposite) out.push(b.opposite.channel);
-  }
-  return [...out, ...auxChannelsTaken(name, auxFound.value)];
-}
-const aux = useAuxAssign(raw, used, (name, b) => {
+const aux = useAuxAssign(raw, (name) => inputsTaken(name, { ...sticks.value, ...auxFound.value }), () => props.axes, (name, b) => {
   auxFound.value = { ...auxFound.value, [name]: b };
   if (phase.value === 'aux') nextAux(name as AuxStep);
 });
 const auxCandidate = aux.candidate;
+const auxHalf = aux.half;
 const auxAssigning = aux.assigning;
 function nextAux(from: AuxStep) {
   const i = auxSteps.value.indexOf(from);
@@ -218,7 +213,7 @@ const status = computed(() => {
   if (stickStep.value) {
     const c = candidate.value;
     if (warn.value) return t.guided.springsBack(inputLabel(preview.value!, props.axes));
-    if (c) return oneWay.value ? t.guided.oneWay(inputLabel(c, props.axes)) : t.guided.got(inputLabel(preview.value!, props.axes));
+    if (c) return oneWay.value ? t.guided.oneWay(inputLabel(c, props.axes)) : `${t.guided.got(inputLabel(preview.value!, props.axes))}. ${t.guided.looksOk}`;
     return half.value ? t.guided.otherWay(inputLabel(half.value, props.axes)) : t.guided.waiting;
   }
   if (phase.value === 'aux') return auxCandidate.value ? t.guided.got(inputLabel(auxCandidate.value, props.axes)) : t.guided.waiting;
@@ -258,7 +253,15 @@ const setControls = computed(() => {
 });
 
 // More actions: each added by moving it, as the switches are.
-const extras = computed(() => EXTRAS[props.category].map((n) => ({
+const ALL_GROUP = { drone: 'drones', airplane: 'airplanes', helicopter: 'helicopter' } as const;
+const allActions = ref(false);
+const actions = computed<AuxName[]>(() => {
+  const first = EXTRAS[props.category];
+  if (!allActions.value) return first;
+  const all: AuxName[] = [...AUX_GROUPS[ALL_GROUP[props.category]], ...AUX_GROUPS.all, ...AUX_GROUPS.simulator];
+  return [...first, ...all.filter((n) => !first.includes(n) && !(auxSteps.value as AuxName[]).includes(n))];
+});
+const extras = computed(() => actions.value.map((n) => ({
   name: n, busy: auxAssigning.value === n, added: !!auxFound.value[n],
 })));
 function toggleExtra(name: AuxName) {
@@ -270,8 +273,12 @@ function toggleExtra(name: AuxName) {
   }
   aux.start(name);
 }
-function extraNote(x: { busy: boolean; added: boolean }) {
-  if (x.busy) return auxCandidate.value ? t.guided.got(inputLabel(auxCandidate.value, props.axes)) : t.guided.more.pressNow;
+function extraNote(x: { name: AuxName; busy: boolean; added: boolean }) {
+  if (x.busy) {
+    if (auxCandidate.value) return t.guided.got(inputLabel(auxCandidate.value, props.axes));
+    if (auxHalf.value) return t.guided.otherWay(inputLabel(auxHalf.value, props.axes));
+    return isCentredAux(x.name) ? assignPrompt(x.name) : t.guided.more.pressNow;
+  }
   return x.added ? t.guided.more.added : t.guided.more.notSet;
 }
 
@@ -328,7 +335,8 @@ const waiting = computed(() => {
 const nextLabel = computed(() => {
   if (step.value === 'done') return t.guided.saveAndFly;
   if (step.value === 'found') return loaded.value ? t.guided.load.check : t.guided.looksRight;
-  if (step.value === 'more' && !EXTRAS[props.category].some((n) => auxFound.value[n])) return t.guided.skip;
+  if (got.value && stickStep.value && !oneWay.value) return t.guided.looksRight;
+  if (step.value === 'more' && !actions.value.some((n) => auxFound.value[n])) return t.guided.skip;
   return t.guided.next;
 });
 
@@ -342,7 +350,7 @@ function next() {
     } else { phase.value = 'calib'; calibration.start(); }
   } else if (phase.value === 'calib') calibration.next();
   else if (phase.value === 'aux') aux.done();
-  else if (phase.value === 'more') { aux.cancel(); phase.value = 'done'; }
+  else if (phase.value === 'more') { if (auxHalf.value) aux.done(); aux.cancel(); phase.value = 'done'; }
   else if (final.value) emit('done', final.value, type.value, mode.value);
 }
 function skip() {
@@ -501,6 +509,7 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
                   {{ x.busy ? t.cancel : x.added ? t.guided.more.remove : t.guided.more.add }}
                 </button>
               </div>
+              <div v-if="!allActions" class="line"><button class="lnk" @click="allActions = true">{{ t.guided.more.all }}</button></div>
             </div>
 
             <template v-if="step === 'done' && doneControls">
@@ -526,7 +535,13 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
             <span v-if="step === 'rest' || autoFound" class="run" :style="{ animationDuration: `${step === 'rest' ? REST_SECONDS : AUTO_NEXT}s` }" />
             <span v-else :style="{ width: `${((AUTO_NEXT - countShare) / (AUTO_NEXT - 1)) * 100}%` }" />
           </div>
+          <div v-if="warn" class="alts" role="group" :aria-label="t.guided.middleTitle">
+            <span>{{ t.guided.middleTitle }}</span>
+            <button :class="{ on: middleOff }" :aria-pressed="middleOff" @click="middleOff = true">{{ t.guided.middle.off }}</button>
+            <button :class="{ on: !middleOff }" :aria-pressed="!middleOff" @click="middleOff = false">{{ t.guided.middle.half }}</button>
+          </div>
           <div v-if="got || skippable" class="links">
+            <button v-if="got && stickStep && !oneWay" class="lnk" @click="calibration.flip">{{ t.guided.wrongWay }}</button>
             <button v-if="got" class="lnk" @click="retry">{{ t.guided.tryAgain }}</button>
             <button v-if="skippable" class="lnk" @click="skip">{{ stickStep ? t.guided.useKeys : t.guided.skip }}</button>
           </div>
@@ -588,7 +603,7 @@ p { margin: 0; color: #c2d0dc; max-width: 560px; }
 .usual, .got { color: #8be3a1; }
 .warn { color: #ff8a3d; }
 .muted { color: #a9bac9; }
-.alts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.alts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: center; }
 .alts button { min-height: 34px; font-size: 13px; padding: 0 12px; border-radius: 999px; }
 .alts .on { background: #eef3f7; border-color: #eef3f7; color: #0d141c; }
 .stage { container-type: size; flex: 1; min-height: 0; align-self: stretch; }

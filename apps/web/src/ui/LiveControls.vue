@@ -3,7 +3,7 @@
 // set, and behind Edit: dead zone, Reassign, Invert and Clear. ? explains the control.
 import { computed, ref } from 'vue';
 import {
-  AUX_NAMES, CONTROL_NAMES, readControls, type Binding, type ControlName, type Mapping,
+  AUX_NAMES, CONTROL_NAMES, isCentred, readControls, type Binding, type ControlName, type Mapping,
 } from '@f-light/core/input';
 import type { ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
@@ -31,6 +31,10 @@ const moved = useMovedInputs(() => props.mapping).controls;
 /** A stick that rests a little off centre (worn or loose) reads as centre within its dead zone. */
 const deadPercent = (name: ControlName) => Math.round((props.mapping[name]?.dead ?? 0) * 100);
 const setDead = (name: ControlName, e: Event) => emit('dead', name, Number((e.target as HTMLInputElement).value) / 100);
+function setMiddle(e: Event) {
+  const { fromRest: _, ...b } = props.mapping.throttle!;
+  emit('bind', 'throttle', (e.target as HTMLSelectElement).value === 'off' ? { ...b, fromRest: true } : b);
+}
 /** The value bar: from the centre for a centred control, from the left for power. */
 function bar(name: ControlName) {
   const v = values.value[name];
@@ -109,6 +113,12 @@ function clear(name: ControlName) {
       <label v-if="name !== 'throttle' && !mapping[name]!.hat" class="dead">
         {{ t.deadZone(deadPercent(name)) }}
         <input type="range" min="0" max="20" step="1" :value="deadPercent(name)" @input="setDead(name, $event)">
+      </label>
+      <!-- A gamepad's stick, let go in its middle: no power there, or half. -->
+      <label v-if="name === 'throttle' && type === 'gamepad' && !mapping[name]!.hat && isCentred(mapping[name]!)">{{ t.guided.middleTitle }}
+        <select :value="mapping[name]!.fromRest ? 'off' : 'half'" @change="setMiddle">
+          <option v-for="m in (['off', 'half'] as const)" :key="m" :value="m">{{ t.guided.middle[m] }}</option>
+        </select>
       </label>
       <button @click="assign(name)">{{ t.setupScreen.reassign }}</button>
       <button @click="emit('invert', name)">{{ t.invert }}</button>

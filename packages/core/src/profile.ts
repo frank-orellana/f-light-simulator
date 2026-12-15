@@ -138,8 +138,8 @@ export function mappingInMode(c: ControllerProfile | undefined, mode: StickMode)
  *  centre (docs/CONTROLLERS.md, Conditioning). Radios and the rest start with none. */
 export const DEAD_ZONE_GUESS: Partial<Record<ControllerType, number>> = { gamepad: 0.08 };
 
-/** A new calibration with its type's dead zone on roll, pitch and yaw, unless already set
- *  (and not on hats, which are on or off). */
+/** A new calibration with its type's dead zone on roll, pitch and yaw, and on power that is
+ *  off at rest, unless already set (and not on hats, which are on or off). */
 export function withDeadZones(m: Mapping, type: ControllerType): Mapping {
   const dead = DEAD_ZONE_GUESS[type];
   if (!dead) return m;
@@ -148,6 +148,7 @@ export function withDeadZones(m: Mapping, type: ControllerType): Mapping {
     const b = out[name];
     if (b && !b.hat && b.dead === undefined) out[name] = { ...b, dead };
   }
+  if (m.throttle?.fromRest && m.throttle.dead === undefined) out.throttle = { ...m.throttle, dead };
   return out;
 }
 
@@ -202,6 +203,7 @@ const isBinding = (b: unknown): b is Binding => {
     && (v.opposite === undefined || (isBinding(v.opposite) && v.opposite.opposite === undefined))
     && (v.hat === undefined || v.hat === 'x' || v.hat === 'y') && (v.step === undefined || typeof v.step === 'boolean')
     && (v.easy === undefined || typeof v.easy === 'boolean')
+    && (v.fromRest === undefined || typeof v.fromRest === 'boolean')
     && (v.dead === undefined || (isNumber(v.dead) && v.dead >= 0 && v.dead <= 0.5))
     && (v.each === undefined || isIndexList(v.each, 256)) && (v.positions === undefined || isIndexList(v.positions, 8))
     && (v.none === undefined || (v.each !== undefined && Number.isInteger(v.none) && v.none >= 0 && v.none <= v.each.length));

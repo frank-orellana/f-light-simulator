@@ -31,7 +31,7 @@ const modal = ref<InstanceType<typeof Modal>>();
 /** A gamepad stick that springs back, picked for power: kept only with Next. */
 const springy = (name: ControlName, b: Binding) =>
   props.type === 'gamepad' && name === 'throttle' && !b.hat && b.channel < props.axes && isCentred(b);
-const cal = useCalibration(raw, (m) => { emit('done', m, asksMode ? mode.value : DEFAULT_STICK_MODE); modal.value?.close(); }, springy);
+const cal = useCalibration(raw, () => props.axes, (m) => { emit('done', m, asksMode ? mode.value : DEFAULT_STICK_MODE); modal.value?.close(); }, springy);
 const { step, current, candidate, half, oneWay, swept, countdown, canAdvance } = cal;
 const stop = watch(values, cal.update);
 onBeforeUnmount(stop);

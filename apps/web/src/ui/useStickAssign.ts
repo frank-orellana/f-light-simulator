@@ -5,7 +5,7 @@
 // what was found (Use it) or tries again. See docs/CONTROLLERS.md, Setup flow.
 import { ref, shallowRef, watch, type Ref } from 'vue';
 import {
-  detectBinding, isCentred, mirrorHalf, updateRanges,
+  followBinding, isCentred, mirrorHalf, updateRanges,
   type Binding, type ControlName, type Range,
 } from '@f-light/core/input';
 import { useAutoNext } from './useCalibration';
@@ -32,8 +32,8 @@ export function useStickAssign(
     if (!name || found.value) return;
     ranges = updateRanges(ranges, now);
     const { channels, hats } = used(name);
-    const b = detectBinding(rest, now, ranges, half.value ? [...channels, half.value.channel] : channels, hats);
     const c = candidate.value;
+    const b = followBinding(c, rest, now, ranges, half.value ? [...channels, half.value.channel] : channels, hats);
     if (!b) { if (c) take(); return; } // let go: take what moved
     const changed = !c || b.channel !== c.channel || b.sign !== c.sign || b.hat !== c.hat || b.min !== c.min || b.max !== c.max;
     if (changed) candidate.value = b;

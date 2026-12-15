@@ -4,14 +4,14 @@
 // and input, Assign by moving it when not set, and behind Edit: how a button is used, the
 // flight mode's levels, Reassign, Invert and Clear. ? explains the control.
 import { computed, ref } from 'vue';
-import { AUX_GROUP_NAMES, AUX_GROUPS, auxChannelsTaken } from '@f-light/core/auxGroups';
+import { AUX_GROUP_NAMES, AUX_GROUPS, inputsTaken } from '@f-light/core/auxGroups';
 import {
-  auxSteps, CONTROL_NAMES, isCentredAux, isNudgeAux, readControls,
+  auxSteps, invertBinding, isCentredAux, isNudgeAux, readControls,
   type AuxName, type Binding, type Mapping, type SwitchSteps,
 } from '@f-light/core/input';
 import { assistFromSwitch } from '@f-light/core/assist';
 import { t } from '../i18n';
-import { auxValue } from './auxValue';
+import { assignPrompt, auxValue } from './auxValue';
 import { inputLabel } from './inputLabel';
 import { raw } from './live';
 import { steppable, useAuxAssign } from './useAuxAssign';
@@ -41,14 +41,14 @@ const extra = ref<{ kind: 'down' | 'otherWay' } | { kind: 'each'; got: number[];
 // Assigning by moving it, skipping channels the sticks use and those of other switches of the
 // same aircraft or of every aircraft (and, for extra buttons, the switch's own): a switch may
 // drive controls of different aircraft, such as flaps on airplanes and turtle on drones.
-const used = (name: AuxName) => [
-  ...CONTROL_NAMES.flatMap((n) => props.mapping[n]?.channel ?? []),
-  ...auxChannelsTaken(name, props.mapping),
+function used(name: AuxName) {
+  const { channels, hats } = inputsTaken(name, props.mapping);
   // (A hat's other way is on its own channel.)
-  ...((extra.value?.kind === 'down' || extra.value?.kind === 'otherWay') && !props.mapping[name]?.hat ? [props.mapping[name]?.channel ?? -1] : []),
-  ...(extra.value?.kind === 'each' ? extra.value.got : []),
-];
-const { assigning, candidate, countdown, start, done, cancel: stop } = useAuxAssign(raw, used, found);
+  if ((extra.value?.kind === 'down' || extra.value?.kind === 'otherWay') && !props.mapping[name]?.hat) channels.push(props.mapping[name]?.channel ?? -1);
+  if (extra.value?.kind === 'each') channels.push(...extra.value.got);
+  return { channels, hats };
+}
+const { assigning, candidate, half, countdown, start, done, cancel: stop } = useAuxAssign(raw, used, () => props.axes, found);
 function cancel() { extra.value = null; stop(); }
 
 const GROUPS = AUX_GROUP_NAMES.map((key) => ({ key, names: AUX_GROUPS[key] as readonly AuxName[] }));
@@ -121,7 +121,7 @@ function howOf(b: Binding): How {
 const needsOtherWay = (name: AuxName, b: Binding) => (isCentredAux(name) || isNudgeAux(name)) && !b.hat && !b.opposite && b.min === 0 && b.max === 1;
 function assignOtherWay(name: AuxName) {
   extra.value = { kind: 'otherWay' };
-  start(name);
+  start(name, true);
 }
 /** Buttons, or a hat stepping it (or a switch already on buttons): they can step or have one per position. */
 const onButtons = (b: Binding) => !!b.each || (b.min === 0 && b.max === 1) || (!!b.hat && !!b.step);
@@ -149,7 +149,8 @@ const prompt = computed(() => {
   if (x?.kind === 'down') return t.assignDown(t.auxControls[name]);
   if (x?.kind === 'otherWay') return t.assignOtherWay(t.auxControls[name]);
   if (x?.kind === 'each') return t.assignEach(t.auxControls[name], positionName(name, eachAt(x), x.total));
-  return t.assignHelp(t.auxControls[name]);
+  if (half.value) return t.guided.otherWay(inputLabel(half.value, props.axes));
+  return assignPrompt(name);
 });
 
 // Flight mode on a 2-position switch: which two levels its positions pick.
@@ -173,7 +174,7 @@ function toggleEasy() {
 }
 function invert(name: AuxName) {
   const b = props.mapping[name];
-  if (b) emit('bind', name, { ...b, sign: b.sign === 1 ? -1 : 1 });
+  if (b) emit('bind', name, isCentredAux(name) ? invertBinding(b) : { ...b, sign: b.sign === 1 ? -1 : 1 });
 }
 </script>
 
@@ -196,7 +197,7 @@ function invert(name: AuxName) {
       </div>
       <div v-if="assigning === name" class="found" role="status">
         <span>{{ prompt }}<br><span class="muted">{{ candidate ? t.guided.got(inputLabel(candidate, axes)) : t.waiting }}<template v-if="candidate"> · {{ t.autoNext(countdown) }}</template></span></span>
-        <button class="light" :disabled="!candidate" @click="done">{{ t.assignDone }}</button>
+        <button class="light" :disabled="!candidate && !half" @click="done">{{ t.assignDone }}</button>
         <button v-if="canSkip" :title="t.noButtonNote" @click="noButton(name)">{{ t.noButton }}</button>
         <button @click="cancel">{{ t.cancel }}</button>
       </div>

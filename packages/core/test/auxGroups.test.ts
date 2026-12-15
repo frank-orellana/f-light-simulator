@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AUX_GROUP_NAMES, AUX_GROUPS, auxChannelsTaken, auxGroup, canShareInput } from '../src/auxGroups.ts';
-import { AUX_NAMES, readControls, type Binding, type Mapping } from '../src/input.ts';
+import { AUX_GROUP_NAMES, AUX_GROUPS, auxGroup, canShareInput, inputsTaken } from '../src/auxGroups.ts';
+import { AUX_NAMES, readControls, type AuxName, type Binding, type Mapping } from '../src/input.ts';
 
 const sw = (channel: number): Binding => ({ channel, rest: 0, min: -1, max: 1, sign: 1 });
 
@@ -22,11 +22,14 @@ test('only controls of different aircraft may share an input', () => {
   assert.ok(!canShareInput('reset', 'flaps')); // the simulator's, every aircraft
 });
 
-test('assigning skips only the channels a control may not share', () => {
+test('assigning skips only the inputs a control may not share', () => {
   const mapping: Mapping = { flightMode: sw(4), arm: sw(5), turtle: sw(6), brake: sw(7), reset: sw(8) };
-  assert.deepEqual(auxChannelsTaken('flaps', mapping), [4, 7, 8]);
-  assert.deepEqual(auxChannelsTaken('turtle', mapping), [4, 5, 8]);
-  assert.deepEqual(auxChannelsTaken('flightMode', mapping), [5, 6, 7, 8]);
+  const channels = (name: AuxName, m = mapping) => inputsTaken(name, m).channels.sort();
+  assert.deepEqual(channels('flaps'), [4, 7, 8]);
+  assert.deepEqual(channels('turtle'), [4, 5, 8]);
+  assert.deepEqual(channels('flightMode'), [5, 6, 7, 8]);
+  // The sticks' too, and both buttons of a pair: one side of a d-pad is not free.
+  assert.deepEqual(channels('lookUp', { yaw: sw(0), lookSide: { ...sw(2), opposite: sw(1) } }), [0, 1, 2]);
 });
 
 test('one switch drives a control of each aircraft', () => {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isAhead, LOOK_RATE, LOOK_STAY, LOOK_UP, lookAhead, QUICK_UP, stepLook } from '../src/look.ts';
-import { auxChannelsTaken } from '../src/auxGroups.ts';
+import { inputsTaken } from '../src/auxGroups.ts';
 import { readControls, type Binding } from '../src/input.ts';
 
 test('looking around: held it turns and stays, round to the back, up only so far', () => {
@@ -30,7 +30,8 @@ test('left alone, the view stays a moment and then goes back to straight ahead',
 test('a hat drives looking sideways on its x and up on its y, both on its one channel', () => {
   const hat = (way: 'x' | 'y'): Binding => ({ channel: 4, rest: 9 / 7, min: -1, max: 1, sign: 1, hat: way });
   const m = { lookSide: hat('x'), lookUp: hat('y') };
-  assert.deepEqual(auxChannelsTaken('lookUp', { lookSide: hat('x') }), [], 'the other way leaves the channel free');
+  assert.deepEqual(inputsTaken('lookUp', { lookSide: hat('x') }), { channels: [], hats: ['4x'] }, 'its other way is free');
+  assert.deepEqual(inputsTaken('lookUp', { yaw: hat('x') }), { channels: [], hats: ['4x'] }, 'beside a stick control as well');
   const right = readControls([0, 0, 0, 0, -1 + 2 * (2 / 7)], m).aux!; // right
   assert.equal(right.lookSide, 1);
   assert.equal(right.lookUp, 0);

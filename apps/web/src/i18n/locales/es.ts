@@ -234,6 +234,8 @@ export const es: Messages = {
   clear: 'Quitar',
   notAssigned: 'Sin asignar',
   notOnController: 'No está en este control: lo cubren las teclas o la pantalla',
+  assignWay: (name: string, way: string) => `${name}: mueve o pulsa lo que quieras usar ${way} y suéltalo.`,
+  assignWays: { lookSide: 'para mirar a la derecha', lookUp: 'para mirar arriba', trim: 'para subir el morro', twistGrip: 'para dar gas' },
   assignHelp: (name: string) => `${name}: muévelo por todas sus posiciones y pulsa Listo.`,
   assignDone: 'Listo',
   switchHow: 'Cómo se usa',
@@ -1009,6 +1011,10 @@ export const es: Messages = {
     saveAndFly: 'Guardar y volar',
     skip: 'Omitir',
     tryAgain: 'Otra vez',
+    looksOk: 'Muévelo hacia los dos lados. ¿La imagen te sigue?',
+    wrongWay: 'Va al revés',
+    middleTitle: 'Con el stick suelto, la potencia está',
+    middle: { off: 'Apagada', half: 'A la mitad' },
     found: { title: '¿Es este tu control?', text: (name: string) => `${name}. Cambia lo que no esté bien.` },
     type: 'Tipo',
     stickMode: 'Modo de sticks',
@@ -1035,7 +1041,7 @@ export const es: Messages = {
         throttleHold: 'un interruptor de 2 posiciones', reset: 'un interruptor momentáneo o un botón', view: 'un botón momentáneo',
       },
       gamepad: {
-        throttle: 'el gatillo derecho. El stick izquierdo vuelve solo a media potencia', yaw: 'el stick izquierdo, o los botones superiores', pitch: 'el stick derecho',
+        throttle: 'el gatillo derecho. El stick izquierdo vuelve solo al centro', yaw: 'el stick izquierdo, o los botones superiores', pitch: 'el stick derecho',
         roll: 'el stick derecho', flightMode: 'un botón superior', arm: 'Start o Menú', flaps: 'la cruceta arriba y abajo', gear: 'un botón frontal',
         collective: 'el stick izquierdo arriba y abajo', throttleHold: 'un botón superior', reset: 'Back o Vista', view: 'el botón frontal de arriba',
       },
@@ -1064,6 +1070,7 @@ export const es: Messages = {
       notSet: 'Sin asignar',
       add: 'Añadir',
       remove: 'Quitar',
+      all: 'Ver más acciones',
     },
     connect: {
       title: 'Pulsa cualquier botón',
@@ -1076,7 +1083,7 @@ export const es: Messages = {
     skipNote: 'Sáltalo y usa el teclado o la pantalla táctil para esto. Puedes configurarlo cuando quieras en Ajustes.',
     skipNoteOptional: 'Puedes configurarlo más tarde en Ajustes.',
     springsBack: (input: string) =>
-      `Listo: ${input}. Este stick vuelve solo a media potencia. Prueba con el gatillo derecho, o déjalo así.`,
+      `Listo: ${input}. Este stick vuelve solo al centro. Elige qué significa eso, o prueba con el gatillo derecho.`,
     otherWays: 'Otras formas de hacerlo',
     alts: {
       stickX: 'Stick izquierdo, a los lados', shoulder: 'Botones superiores', twist: 'Girar la empuñadura',

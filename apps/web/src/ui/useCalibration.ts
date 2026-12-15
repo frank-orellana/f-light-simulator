@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef, type Ref } from 'vue';
 import {
-  CONTROL_NAMES, detectBinding, isCentred, updateRanges,
+  CONTROL_NAMES, followBinding, invertBinding, isCentred, mirrorHalf, updateRanges,
   type Binding, type ControlName, type Mapping, type Range,
 } from '@f-light/core/input';
 
@@ -30,7 +30,7 @@ export function useAutoNext(onDue: () => void) {
 /** hold: an input found that should not move on by itself (a gamepad stick that springs back,
  *  picked for power): the player keeps it with Next or tries again. */
 export function useCalibration(
-  raw: Readonly<Ref<number[]>>, onDone: (m: Mapping) => void,
+  raw: Readonly<Ref<number[]>>, axes: () => number, onDone: (m: Mapping) => void,
   hold: (name: ControlName, b: Binding) => boolean = () => false,
 ) {
   const step = ref(0);
@@ -46,6 +46,7 @@ export function useCalibration(
   const canAdvance = computed(() => step.value < 3 || !!candidate.value);
   let ranges: Range[] = [];
   let rest: number[] = [];
+  let movedFrom = 0; // where the input found last was, to notice it still moving
   let sweptTotal = 0; // all channels' travel so far, to notice the sweep going on
   /** Enough inputs went all the way in the full-range step: it moves on once they rest. */
   const swept = ref(false);
@@ -71,12 +72,18 @@ export function useCalibration(
       const used = taken.filter((b) => !b.hat).flatMap((b) => (b.opposite ? [b.channel, b.opposite.channel] : [b.channel]));
       if (half.value) used.push(half.value.channel);
       const hats = taken.filter((b) => b.hat).map((b) => b.channel + b.hat!);
-      const b = detectBinding(rest, raw.value, ranges, used, hats);
       const c = candidate.value;
+      let b = followBinding(c, rest, raw.value, ranges, used, hats);
+      if (b && b.channel < axes()) b = mirrorHalf(b); // a stick the full-range step saw go one way only
       // Replace only on a real change, so the dialog does not re-render every frame.
       const changed = !!b && (!c || b.channel !== c.channel || b.sign !== c.sign || b.hat !== c.hat || b.min !== c.min || b.max !== c.max);
       if (changed) candidate.value = b;
-      if (candidate.value && !hold(current.value, candidate.value)) tick(changed);
+      if (!candidate.value) return;
+      // Still moving it, to see that the picture follows: no hurry.
+      const at = raw.value[candidate.value.channel];
+      const moving = Math.abs(at - movedFrom) > 0.05;
+      if (moving) movedFrom = at;
+      if (!hold(current.value, candidate.value)) tick(changed || moving);
     }
   }
 
@@ -93,6 +100,13 @@ export function useCalibration(
       if (step.value < 6) step.value++;
       else { step.value = 0; onDone(found.value as Mapping); }
     }
+  }
+
+  /** The input found works the wrong way round: its other way, or its two inputs swapped. */
+  function flip() {
+    const b = candidate.value;
+    if (!b || oneWay.value) return;
+    if (half.value) { candidate.value = half.value; half.value = b; } else candidate.value = invertBinding(b);
   }
 
   /** One step back: the first way of a split control, else the control before (asked again),
@@ -127,5 +141,5 @@ export function useCalibration(
     step.value = 2 + CONTROL_NAMES.length;
   }
 
-  return { step, current, candidate, half, oneWay, found, swept, canAdvance, countdown, start, cancel, next, back, reopen, skip, update };
+  return { step, current, candidate, half, oneWay, found, swept, canAdvance, countdown, start, cancel, next, flip, back, reopen, skip, update };
 }

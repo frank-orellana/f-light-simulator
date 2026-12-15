@@ -46,6 +46,7 @@ export function toStick(axes: StickAxes, c: Controls): { x: number; y: number } 
 export function remapMode(m: Mapping, from: StickMode, to: StickMode): Mapping {
   const out: Mapping = { ...m };
   const [oldSticks, newSticks] = [sticksFor(from), sticksFor(to)];
+  const fromRest = m.throttle?.fromRest; // the stick power moves to springs back as well
   for (const side of [0, 1] as const) {
     for (const axis of ['x', 'y'] as const) {
       const was = oldSticks[side][axis];
@@ -54,8 +55,14 @@ export function remapMode(m: Mapping, from: StickMode, to: StickMode): Mapping {
       if (!bound) { delete out[now]; continue; } // not bound: the new place stays empty too
       const b = { ...bound };
       if ((was === 'throttle') !== (now === 'throttle')) b.sign = b.sign === 1 ? -1 : 1;
-      if (now === 'throttle') { b.rest = b.sign === 1 ? b.min : b.max; delete b.opposite; }
-      else if (was === 'throttle') b.rest = (b.min + b.max) / 2;
+      if (now === 'throttle') {
+        delete b.opposite;
+        if (fromRest) b.fromRest = true;
+        else b.rest = b.sign === 1 ? b.min : b.max;
+      } else if (was === 'throttle') {
+        if (!b.fromRest) b.rest = (b.min + b.max) / 2;
+        delete b.fromRest;
+      }
       out[now] = b;
     }
   }
@@ -380,6 +387,9 @@ export interface Binding {
   /** A centred control's dead zone: the share of travel each side of rest (0..0.5) that reads
    *  as centre; the rest of the travel still reaches full. Worn or loose sticks need some. */
   dead?: number;
+  /** Power on a stick that springs back to its middle: no power there, full pushed all the
+   *  way, instead of half power at rest. */
+  fromRest?: boolean;
 }
 
 /**
@@ -502,6 +512,23 @@ export function detectBinding(
 }
 
 /**
+ * While one control is being asked for: what detectBinding sees now, given what it found before.
+ * The way first moved is the way that was asked, so moving the same input back and forth keeps
+ * its direction. The other axis of the same stick, brought along a little, does not take over.
+ * Null: nothing new.
+ */
+export function followBinding(
+  before: Binding | null, rest: number[], current: number[], ranges: Range[], used: number[], hatsUsed: readonly string[] = [],
+): Binding | null {
+  const now = detectBinding(rest, current, ranges, used, hatsUsed);
+  if (!before || !now) return now;
+  const move = (c: number) => Math.abs(current[c] - rest[c]) / (ranges[c].max - ranges[c].min);
+  const same = now.channel === before.channel && now.hat === before.hat;
+  if (!same && (before.hat || now.hat || move(now.channel) > 1.5 * move(before.channel))) return now;
+  return before.hat ? before : { ...before, min: ranges[before.channel].min, max: ranges[before.channel].max };
+}
+
+/**
  * For assigning a switch or lever: the channel that travelled furthest while the player
  * moved it through all its positions, as a binding (low end = 0). Channels in `used` (the
  * sticks) are skipped, and so is anything that moved less than 30% of a full axis.
@@ -542,6 +569,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 
 function copyBinding(b: Binding): Binding {
   const out: Binding = { channel: b.channel, rest: b.rest, min: b.min, max: b.max, sign: b.sign };
+  if (b.fromRest) out.fromRest = true;
   if (b.opposite) out.opposite = copyBinding(b.opposite);
   if (b.hat) out.hat = b.hat;
   if (b.step) out.step = true;
@@ -638,14 +666,19 @@ export function readCentred(raw: number[], b: Binding): number {
     const span = offset >= 0 ? b.max - b.rest : b.rest - b.min;
     v = span > 0 ? clamp((offset / span) * b.sign, -1, 1) : 0;
   }
+  return pastDead(v, b) + 0; // + 0 turns -0 into 0
+}
+/** A value from its centre (-1..1) through the binding's dead zone. */
+function pastDead(v: number, b: Binding): number {
   const dead = clamp(b.dead ?? 0, 0, 0.5);
-  if (dead) v = Math.abs(v) <= dead ? 0 : Math.sign(v) * (Math.abs(v) - dead) / (1 - dead);
-  return v + 0; // + 0 turns -0 into 0
+  if (!dead) return v;
+  return Math.abs(v) <= dead ? 0 : Math.sign(v) * (Math.abs(v) - dead) / (1 - dead);
 }
 
-/** Throttle has no centre: 0 at the low end of travel, 1 at the high end. */
+/** Throttle has no centre: 0 at the low end of travel (or at rest: Binding.fromRest), 1 at the high end. */
 export function readThrottle(raw: number[], b: Binding): number {
   if (b.hat) return Math.max(0, readHat(raw, b)); // full while held that way
+  if (b.fromRest) return pastDead(readOneWay(raw, b), b);
   const span = b.max - b.min;
   if (span <= 0) return 0;
   const t = clamp(((raw[b.channel] ?? b.rest) - b.min) / span, 0, 1);

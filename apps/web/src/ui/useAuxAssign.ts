@@ -1,62 +1,83 @@
 // Assigning a switch or lever (AUX_CONTROLS) by moving it: from start, every channel's travel
 // is recorded; Done, or a few seconds with no new travel, takes the one that moved furthest,
-// skipping the channels in use. Used by the controls list and the guided calibration.
+// skipping the channels in use. One that works both ways from its middle (look around, trim) is
+// moved the way asked, as the sticks are; an input that gives one way only (a button, such as
+// one side of a d-pad) asks for the other way next. Used by the controls list and the guided
+// calibration.
 import { ref, shallowRef, watch, type Ref } from 'vue';
 import {
-  auxSteps, auxWay, detectAux, hatStepBinding, isHatRest, updateRanges, type AuxName, type Binding, type Range,
+  auxSteps, detectAux, followBinding, hatStepBinding, isCentred, isCentredAux, isHatRest, mirrorHalf, updateRanges,
+  type AuxName, type Binding, type Range,
 } from '@f-light/core/input';
 import { useAutoNext } from './useCalibration';
 
-/** A switch that holds a position (not a press action): it can be stepped by a button. */
 /** Buttons can step it a position at a time: a switch, or a lever with notches (flaps). */
 export const steppable = (name: AuxName) => auxSteps(name) > 0;
 
 export function useAuxAssign(
   raw: Readonly<Ref<number[]>>,
-  /** Channels taken by other controls, for the control being assigned. */
-  used: (name: AuxName) => number[],
+  /** Inputs taken by other controls, for the control being assigned (core inputsTaken). */
+  used: (name: AuxName) => { channels: number[]; hats: string[] },
+  axes: () => number,
   onFound: (name: AuxName, binding: Binding) => void,
 ) {
   const assigning = ref<AuxName | null>(null);
   const candidate = shallowRef<Binding | null>(null);
+  /** The first way of a control that works both ways, on an input that gives one only. */
+  const half = shallowRef<Binding | null>(null);
   let rest: number[] = [];
   let ranges: Range[] = [];
+  let single = false;
   const { countdown, tick } = useAutoNext(() => done());
 
   watch(raw, (now) => {
     if (!assigning.value) return;
     ranges = updateRanges(ranges, now);
-    const b = detectAux(rest, ranges, used(assigning.value));
+    const { channels, hats } = used(assigning.value);
     const c = candidate.value;
+    const b = isCentredAux(assigning.value)
+      ? followBinding(c, rest, now, ranges, half.value ? [...channels, half.value.channel] : channels, hats)
+      : detectAux(rest, ranges, [...channels, ...hats.map((h) => parseInt(h))]);
+    if (!b && c && asksOtherWay(c)) { done(); return; } // let go: now the other way
     // Replace only on a real change, so the screen does not re-render every frame.
     const changed = !!b && (!c || b.channel !== c.channel || b.min !== c.min || b.max !== c.max);
     if (changed) candidate.value = b;
     if (candidate.value) tick(changed);
   });
 
-  function start(name: AuxName) {
+  /** An axis seen one way only has the other way too. */
+  const whole = (b: Binding) => (b.channel < axes() ? mirrorHalf(b) : b);
+  const asksOtherWay = (b: Binding) => !single && !!assigning.value && isCentredAux(assigning.value) && !half.value && !isCentred(whole(b));
+
+  /** oneWay: only one way is asked, such as the other way of a control already on a button. */
+  function start(name: AuxName, oneWay = false) {
+    single = oneWay;
     assigning.value = name;
     rest = [...raw.value];
     ranges = [];
-    candidate.value = null;
+    candidate.value = half.value = null;
   }
+  /** Takes what was found. With only the first way found, that one alone. */
   function done() {
-    const name = assigning.value, b = candidate.value;
-    assigning.value = null;
+    const name = assigning.value, b = candidate.value, first = half.value;
     candidate.value = null;
-    if (!name || !b) return;
+    if (name && b && asksOtherWay(b)) { half.value = b; return; }
+    assigning.value = half.value = null;
+    if (!name || !(b ?? first)) return;
+    if (isCentredAux(name)) {
+      onFound(name, !b ? first! : first ? { ...first, opposite: b } : whole(b));
+      return;
+    }
+    if (!b) return;
     // A button: travels 0..1 and is let go again by now. It steps a switch on each press,
     // or the switch would only hold its position while pressed.
     const button = b.min === 0 && b.max === 1 && (raw.value[b.channel] ?? 0) === b.rest;
-    // A hat for a control of one of its ways (look around): read that way of it.
-    const way = auxWay(name);
-    if (way && isHatRest(b.rest)) { onFound(name, { channel: b.channel, rest: b.rest, min: -1, max: 1, sign: 1, hat: way }); return; }
     // A hat for a switch: the direction pressed steps it (its lowest reading: let go reads above).
     const hatStep = steppable(name) && isHatRest(b.rest) ? hatStepBinding(b.channel, b.rest, b.min) : null;
     if (hatStep) { onFound(name, hatStep); return; }
     onFound(name, steppable(name) && button ? { ...b, step: true } : b);
   }
-  function cancel() { assigning.value = null; candidate.value = null; }
+  function cancel() { assigning.value = candidate.value = half.value = null; }
 
-  return { assigning, candidate, countdown, start, done, cancel };
+  return { assigning, candidate, half, countdown, start, done, cancel };
 }
