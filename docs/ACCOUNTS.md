@@ -73,3 +73,31 @@ At exactly 30 days the old handle becomes available to everyone.
 Apply `0008_handle_holds.sql` before deploying the Worker. D1 checks both restrictions and
 records the old handle in the same update as the unique claim. Expired holds are ignored
 immediately and deleted on subsequent renames or clears. Availability checks are advisory.
+
+## Registration and retention
+
+Guests can play without registration. Existing players can sign in directly. New accounts
+require a self-declared age band and country of residence, including first-time Steam
+accounts. The server checks the declaration and signs an expiry for 15 minutes in an
+HTTP-only cookie. The app does not save the age or country in the profile. A declined
+check leaves guest play available and turns off usage reporting on that device.
+
+The [market table](../packages/core/src/eligibility.ts) is provisional product policy.
+It covers the US and EU only. The top band means 16 or older. Confirm each threshold,
+age assurance, guest telemetry and the treatment of existing accounts with a reviewer.
+Self-declaration does not verify age. EU thresholds for consent-based processing do
+not establish a universal minimum age for accounts. Review the
+[European Commission guidance](https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/legal-grounds-processing-data/are-there-any-specific-safeguards-data-about-children_en),
+[Danish law](https://www.retsinformation.dk/eli/lta/2024/289) and
+[FTC guidance](https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions).
+
+In Settings, a player can download JSON containing public identity, account email,
+linked provider identifiers, cloud profile, installation links and any deletion deadline.
+Session tokens, passwords, provider secrets and local device settings are excluded.
+
+Scheduling requires a session less than 24 hours old. The default cancellation window is
+seven days. Repeating a request does not extend it. Sign-in does not cancel deletion.
+Until the deadline, use Settings on any signed-in device to cancel. The daily 03:00 UTC
+job deletes due accounts, sessions, provider links, cloud profiles and installation links.
+Usage events and errors follow their own 180-day schedule. Sign out to clear local state
+on a shared device. Check backups, provider retention and store requirements before launch.

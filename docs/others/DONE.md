@@ -449,3 +449,10 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] P3 handle changes. Enforced atomic cooldowns and old-handle holds for 30 days in
       memory and D1. Tested clearing, unchanged handles, rollback, concurrent claims and
       exact expiry. Applied migration 0008 to an isolated local Wrangler database.
+
+- [x] P4 registration. Added self-declared US and EU eligibility checks to account creation,
+      guest fallback, and English and Spanish registration and telemetry notices. Tested
+      email, simulated Google and Steam, and silent return for an existing Steam account.
+- [x] P4 lifecycle. Added scheduling, cancellation, a seven-day default grace period, daily
+      purge and a deadline in JSON exports. Tested both stores, cancellation boundaries,
+      recent-session checks and export fields. Verified migration 0009 in isolated local D1.

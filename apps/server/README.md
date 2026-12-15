@@ -56,14 +56,15 @@ a request with `Authorization: Bearer <ADMIN_TOKEN>` may write; set the token wi
 
 ## Accounts and profile sync
 Powered by `better-auth/minimal` behind the portable `AuthStore` (`src/stores/auth.ts`,
-`src/d1/authStore.ts`, migrations `0005_auth.sql`, `0007_handles.sql` and `0008_handle_holds.sql`) and `ProfileStore`
+`src/d1/authStore.ts`, migrations `0005_auth.sql`, `0007_handles.sql`, `0008_handle_holds.sql` and `0009_account_deletion.sql`) and `ProfileStore`
 (`src/stores/profiles.ts`, `src/d1/profileStore.ts`, migration `0006_profiles.sql`). The game
 stays playable without an account.
 
 | Route | Who | What |
 | --- | --- | --- |
+| `POST /v1/auth/eligibility` | guest | Check country and age band before registration. Retain the signed cookie through provider callbacks. |
 | `GET /v1/auth/providers` | anyone | Reports which sign-in methods are enabled (`emailOtp`, `emailPassword`, `google`, `steam`) |
-| `ALL /v1/auth/*` | anyone | Better Auth endpoints (`get-session`, `sign-out`, email OTP `/email-otp/send-verification-otp` + `/sign-in/email-otp`, password `/sign-in/email` + `/change-password`, `list-accounts`, `unlink-account`, `delete-user`, Google OAuth `/sign-in/social` + `/callback/google`) |
+| `ALL /v1/auth/*` | anyone | Better Auth endpoints (`get-session`, `sign-out`, email OTP `/email-otp/send-verification-otp` + `/sign-in/email-otp`, password `/sign-in/email` + `/change-password`, `list-accounts`, `unlink-account`, Google OAuth `/sign-in/social` + `/callback/google`) |
 | `GET /v1/auth/steam/start` | anyone | Starts Steam OpenID 2.0 web sign-in (add `?link=1` while signed in to explicitly link Steam) |
 | `GET /v1/auth/steam/callback` | Steam | Verifies OpenID 2.0 via `check_authentication`, fetches Steam persona/avatar, sets session cookie |
 | `POST /v1/auth/steam/ticket` | Steam desktop | Verifies a Steamworks `GetAuthTicketForWebApi` hex ticket via `AuthenticateUserTicket`, sets session cookie |
@@ -72,6 +73,8 @@ stays playable without an account.
 | `POST /v1/account/password` | signed in | Optionally sets an initial password on an email-OTP / Google / Steam account |
 | `GET`, `PUT /v1/profile` | signed in | Reads or saves the player's normalized `CloudProfile` (optional `owner` query must match the session, `version`, `updatedAt`, optional `expectedUpdatedAt` returning `409 conflict` with server `current`) |
 | `POST /v1/account/install` | signed in | Links the browser's telemetry `installId` UUID to the account |
+| `GET /v1/account/deletion` | signed in | Cancellation deadline as UTC milliseconds or null |
+| `POST /v1/account/deletion` | signed in | JSON with current userId and action schedule or cancel. Requires a trusted Origin. Scheduling requires a session under 24 hours old. |
 | `GET /v1/account/export` | signed in | Exports the player's account, linked providers (no tokens/secrets), profile, and linked installs as JSON |
 
 ### Local setup and secrets
@@ -186,4 +189,6 @@ only the rate limiter's in-memory key). Request bodies are not logged. Error rep
 only a coarse browser summary (e.g. "Firefox 146 Android") and the WebGL renderer name.
 Events and errors are deleted after 180 days by the daily cron. Players can turn telemetry
 off in the menu, export their account data (`GET /v1/account/export`), or delete their account
-(`POST /v1/auth/delete-user`, cascading to sessions, linked accounts, profile, and installs).
+through `POST /v1/account/deletion`. Apply migration 0009 before updating the Worker.
+The daily scheduled job purges due users and cascades to sessions, linked accounts,
+cloud profiles and installation links. See [account lifecycle](../../docs/ACCOUNTS.md#registration-and-retention).

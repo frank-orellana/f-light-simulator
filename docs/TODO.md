@@ -39,7 +39,7 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   sends only to verified destinations. [Resend](https://resend.com/pricing) offers 3,000/month
   with a 100/day cap, [Postmark](https://postmarkapp.com/pricing) 100/month free. Count retries
   and resets too. Recheck limits before launch and revisit SES at scale.
-- **Accounts: launch review.** Set the deletion grace period and confirm age requirements
+- **Accounts: launch review.** Review the seven-day deletion default and confirm age requirements
   with a privacy reviewer for each launch market and store before collecting account data.
 - **Map content boundary.** Decide whether map-specific spawns, props and mission triggers live
   in the POI's `place.json`, or in separate, versioned overlays that reference a `placeId`.
@@ -605,7 +605,7 @@ never store IP addresses. The game stays playable without an account.
         unlink the last one; enforced both in UI and server-side via `allowUnlinkingAll: false`).
       - [x] Display name and unique `@handle` (`@f-light/core/account`, live availability check,
         `PATCH /v1/account/identity`).
-      - [x] Delete account (`POST /v1/auth/delete-user`), and export my data (`GET /v1/account/export`
+      - [x] Schedule or cancel deletion (`POST /v1/account/deletion`), and export my data (`GET /v1/account/export`
         downloading `f-light-account.json`).
       - [ ] A "sign in to keep your progress on all devices" note on the welcome screen and
         after a first result worth keeping (never a wall before playing).
@@ -615,9 +615,11 @@ never store IP addresses. The game stays playable without an account.
 - [ ] Before deploying P3, apply migration 0008_handle_holds.sql to the target D1 database.
       Review existing names against the [moderation rules](ACCOUNTS.md#public-names) before public launch.
 - [ ] Add Sign in with Apple before iOS. Keep mobile achievement bridges separate from auth.
-- [ ] Gate registration by market and age while preserving guest play. Resolve how silent
-      Steam first use handles eligibility before creating an account.
-- [ ] Extend deletion with scheduling, cancellation and final purge. Verify JSON profile export.
+- [ ] Before deploying P4, apply 0009_account_deletion.sql and verify the scheduled purge
+      in staging. Test live OAuth redirects, first Steam launch and cancellation on another device.
+- [ ] Review [registration and retention](ACCOUNTS.md#registration-and-retention) with a privacy
+      reviewer. Check guest telemetry before age is known, existing accounts, age assurance,
+      store deletion requirements and additional countries before opening registration.
 - [ ] P2 device QA: check phone, tablet, desktop and headset layouts on real hardware.
       Try a controller over USB and Bluetooth, including browsers reporting identical layouts.
       Check sign-out across multiple tabs and confirm the next player starts with clean progress.
