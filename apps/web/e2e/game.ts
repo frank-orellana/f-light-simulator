@@ -24,6 +24,10 @@ export async function devServer() {
 
 export interface GameOptions { preset: string; aircraft: string; season: string; map?: string; size?: { width: number; height: number } }
 
+/** Not every copy has the world's tiles, and the internet varies: none for any run. Nor the API. */
+export const withoutWorld = (page: Page, url: string) =>
+  page.route((to) => !to.href.startsWith(url) || /^\/(tiles|places-dev|api)\//.test(to.pathname), (route) => route.fulfill({ status: 404, body: '' }));
+
 /**
  * A page with the flight loaded and globalThis.__bench ready. broken rejects on a page error:
  * one can stop the game's frames, and whoever waits for them.
@@ -35,8 +39,7 @@ export async function openGame(browser: Browser, url: string, { size = { width: 
     page.on('pageerror', (err) => reject(new Error(`Page error: ${err.stack ?? err.message}`)));
   });
   broken.catch(() => {});
-  // Not every copy has the world's tiles, and the internet varies: none for any run. Nor the API.
-  await page.route((to) => !to.href.startsWith(url) || /^\/(tiles|places-dev|api)\//.test(to.pathname), (route) => route.fulfill({ status: 404, body: '' }));
+  await withoutWorld(page, url);
   const query = new URLSearchParams({ bench: 'manual', ...options });
   await page.goto(`${url}?${query}`);
   await Promise.race([page.waitForFunction('globalThis.__bench'), broken]);

@@ -6,6 +6,8 @@
 //   pnpm bench --save             keeps these as the new baseline
 //   pnpm bench --against main~3   builds that commit too, runs both in turns, and compares the
 //                                 times and the pictures
+//   pnpm bench --menu             how long the aircraft take to show in the start menu, and the
+//                                 flight to start; with --against, before and after
 //   pnpm bench --serve            serves the build on the LAN, for a phone or a headset
 //   pnpm bench --results          shows what devices measured, and their stutters; --device s21: of
 //                                 one; --details: also loading, and the long frames
@@ -24,6 +26,7 @@ import type { Browser, Page } from 'playwright';
 import { preview } from 'vite';
 import type { BenchReport, BenchResult } from '../src/dev/bench.ts';
 import { help } from '../../../scripts/help.ts';
+import { measureMenu, type MenuTimes } from './benchMenu.ts';
 import { showResults } from './benchResults.ts';
 import { launch, openGame, perf, root } from './game.ts';
 import { line, median } from './table.ts';
@@ -33,7 +36,7 @@ help(import.meta.url);
 const { values: args } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'), // pnpm passes its own -- on
   options: {
-    save: { type: 'boolean' }, serve: { type: 'boolean' }, results: { type: 'boolean' }, against: { type: 'string' },
+    save: { type: 'boolean' }, menu: { type: 'boolean' }, serve: { type: 'boolean' }, results: { type: 'boolean' }, against: { type: 'string' },
     preset: { type: 'string' }, aircraft: { type: 'string', default: 'tourer' }, only: { type: 'string' }, season: { type: 'string', default: 'summer' },
     size: { type: 'string', default: '1600x900' }, software: { type: 'boolean' }, device: { type: 'string' }, details: { type: 'boolean' },
     throttle: { type: 'string', default: '4' }, runs: { type: 'string', default: '3' },
@@ -220,6 +223,24 @@ async function compare(browser: Browser, before: string, after: string, presets:
   console.log(`\nPictures: ${join(perf, 'shots')}`);
 }
 
+/** The start menu and the start of a flight, of one build or two in turns: the median of the runs, in seconds. */
+async function menu(browser: Browser, urls: Record<string, string>, presets: string[]) {
+  const [width, height] = args.size!.split('x').map(Number);
+  for (const preset of presets) {
+    const seen: Record<string, MenuTimes[]> = {};
+    for (let i = 0; i < Number(args.runs); i++) {
+      for (const [side, url] of Object.entries(urls)) {
+        (seen[side] ??= []).push(await measureMenu(browser, url, { preset, throttle: Number(args.throttle), size: { width, height } }));
+      }
+    }
+    console.log(`\n${preset}, CPU ${args.throttle}× slower: median of ${args.runs} runs, s`);
+    console.log(line(['', 'preview', 'next one', 'to flying', 'its model', 'held', 'longest']));
+    for (const [side, runs] of Object.entries(seen)) {
+      console.log(line([side, ...(['preview', 'next', 'fly', 'model', 'held', 'longest'] as const).map((key) => (median(runs.map((r) => r[key])) / 1000).toFixed(2))]));
+    }
+  }
+}
+
 if (args.results) {
   showResults(args.device, !!args.details);
   process.exit();
@@ -243,11 +264,11 @@ try {
     await new Promise(() => {});
   }
   browser = await launch(args.software);
-  if (refBuild) {
-    const other = await serve(refBuild, 4319);
-    servers.push(other.server);
-    await compare(browser, other.url, url, presets);
-  } else {
+  const other = refBuild ? await serve(refBuild, 4319) : undefined;
+  if (other) servers.push(other.server);
+  if (args.menu) await menu(browser, other ? { before: other.url, after: url } : { now: url }, presets);
+  else if (other) await compare(browser, other.url, url, presets);
+  else {
     const reports: Reports = {};
     for (const preset of presets) showTimes(reports[preset] = await measure(browser, url, preset, join(perf, 'shots', 'last')));
     mkdirSync(perf, { recursive: true });

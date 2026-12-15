@@ -13,9 +13,10 @@ if something is missing and will be wanted again, add an option here rather than
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
 | Know if a change made drawing slower | `pnpm bench` |
 | Compare speed and pictures with another commit | `pnpm bench --against main~3` |
+| Know how long the start menu and the start of a flight take | `pnpm bench --menu`; `--against main~3` compares |
 | Find what makes it slow | `pnpm prof flight`: the functions, garbage, textures and meshes of one scene |
 | Measure on a phone or headset | `pnpm bench --serve`, then `pnpm bench --results` |
-| See what players and testers get: frame rates, errors, controllers | `pnpm stats`; `--remote` for production |
+| See what players and testers get: frame rates, aircraft loading, errors, controllers | `pnpm stats`; `--remote` for production |
 | Copy the production database here | `pnpm db:pull` |
 | Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
 | Rebuild the aircraft or tree models | `pnpm models`, `pnpm trees` (need Blender) |
