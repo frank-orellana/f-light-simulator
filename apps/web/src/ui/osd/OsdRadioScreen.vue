@@ -21,6 +21,11 @@ const sensors = computed(() => {
   ];
 });
 
+// Analog video: clear near the pilot, then snow that thickens with distance, as a small
+// video transmitter's picture breaks up. From CLEAR m it starts, at LOST m it is mostly snow.
+const CLEAR = 250, LOST = 900, MOST = 0.75; // ESTIMATE: a 25 mW transmitter's reach
+const snow = computed(() => MOST * Math.max(0, Math.min(1, (status.distance - CLEAR) / (LOST - CLEAR))));
+
 // A small screen mounted on top of the radio in the pilot's hands. The radio's body hangs
 // below it, mostly off the bottom of the window and behind the on-screen sticks.
 // The renderer draws the onboard camera into the .screen box, under this element, so
@@ -36,6 +41,7 @@ onBeforeUnmount(() => {
   <div class="radio">
     <div class="bezel">
       <div ref="screen" class="screen" role="img" :aria-label="t.views.onboard" />
+      <div v-if="snow > 0" class="snow" :style="{ opacity: snow }" aria-hidden="true" />
       <div v-if="sensors.length" class="tele"><span v-for="v in sensors" :key="v">{{ v }}</span></div>
     </div>
     <div class="mount" />
@@ -59,6 +65,14 @@ onBeforeUnmount(() => {
 }
 /* The bezel is a border, not a background: the screen must stay see-through. */
 .bezel { border: 4px solid #111316; border-radius: 6px; box-shadow: 0 2px 6px #0008; position: relative; }
+/* Analog snow over the video: an SVG noise tile, jumped about a few times a second. */
+.snow {
+  position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='1' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: snow 0.4s steps(4) infinite;
+}
+@keyframes snow { to { background-position: 37px 61px; } }
+@media (prefers-reduced-motion: reduce) { .snow { animation: none; } }
 /* EdgeTX-style telemetry over the video's bottom edge: small, white on a dark band. */
 .tele {
   position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; justify-content: space-between;
