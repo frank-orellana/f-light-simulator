@@ -151,13 +151,12 @@ Known issues, to deal with later:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.
 - [ ] Performance, found with `pnpm bench` (PERFORMANCE.md):
-      - [ ] **Loading** (PERFORMANCE.md, Loading). The aircraft take long to show in the start
-        menu, as if all else had to load first, and again when the flight starts:
-            - [ ] Measure: `model_load` in `pnpm stats`, by device, preview and flight apart; and
-              the start menu in the benchmark.
-            - [ ] The preview's aircraft first: the scenery behind the menu starts once it shows.
-            - [ ] The flight's model ready before Fly is tapped: loaded while its preview turns,
-              or one engine for both, so it is parsed and compiled once.
+      - [ ] **Loading** (PERFORMANCE.md, Loading). The aircraft come first since 2026-12-15; the
+        scenery still holds the script for seconds, and Fly waits for it on slow phones:
+            - [ ] Look at `pnpm stats --remote` after a release: are the aircraft quicker on phones?
+            - [ ] A first visit builds the scenery behind the welcome screen, so on a slow phone the
+              first aircraft may still wait for it.
+            - [ ] Say that it is loading after Fly is tapped: the menu just stands still.
             - [ ] Scenery in pieces, so the script is never held for seconds: the tree file and
               tiles in a worker (TREES.md, Step 4).
             - [ ] Smaller tree pictures: `billboards.png` is 2.7 MB; KTX2, below.

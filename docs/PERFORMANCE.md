@@ -139,18 +139,36 @@ Slow on every phone, and worst when the game starts. What is known (2026-12-15):
 On the budget phone the game itself is up after 20 s; the rest is the scenery.
 - **It is the device, not the network.** The trees' picture (`billboards.png`, 2.7 MB) takes 3 s on
   Low and 17 s on Medium on the same phone and Wi-Fi: its answer waits for a busy script.
-- **The aircraft wait for the scenery.** The models are small (60 to 312 KB). But the game behind
-  the start menu builds the map's scenery and shaders on the same thread at the same time, so the
-  preview's model is fetched, parsed and compiled in between. Read in the code, not measured.
-- **The model loads twice.** The start menu's preview (`preview.ts`) and the flight (`scene.ts`)
-  are two engines with a WebGL context each. Both call `loadModel` (`modelLoad.ts`): the file may
-  come from the browser's cache, but parsing and shaders are done again. Till then the flight
-  shows boxes.
+- **The script can do one thing at a time.** Building the scenery holds it for seconds (9 s in one
+  go on Medium, below), and everything else waits: the menu, the aircraft, the taps.
 
-To measure it: `pnpm bench --results --details` for the scenery; for the aircraft the `model_load`
-telemetry event (download, parse and compile, in the preview or in flight, first time or not),
-which `pnpm dev` also writes to the console with `?debug=1`. `pnpm stats` does not show it yet. The
-benchmark skips the start menu, so it does not see the preview.
+So the order matters (`startScene` and `menuLoading` in `App.vue`):
+1. The start menu's aircraft, alone.
+2. Once the player has picked no other for 2 s, or taps Fly: the 3D view, with the model of the
+   aircraft in the menu (`prepareModel` in `scene.ts`), then the scenery.
+3. Fly on the map already built keeps it. Until 2026-12-15 it was all built again.
+
+`pnpm bench --menu` measures it: seconds on a desktop with the CPU 4× slower, 2026-12-15. The
+drone is picked as soon as the first aircraft shows, and Fly tapped 5 s later.
+
+| | Low before | Low | Medium before | Medium |
+|---|---|---|---|---|
+| The first aircraft shows | 9.7 | 1.9 | 19.1 | 1.9 |
+| Another one picked shows | 0.6 | 0.6 | 0.5 | 0.6 |
+| From Fly until the menu closes | 3.6 | 4.6 | 4.1 | 13.7 |
+| From Fly until the model shows | 5.8 | 3.8 | 15.9 | 11.9 |
+
+From Fly, it now waits for what is left of the scenery, in the menu; a player who looks longer
+waits less. Before, the menu closed sooner, onto a view that then stood still. Left to do: the
+scenery in pieces (TODO.md).
+
+The preview (`preview.ts`) and the flight (`scene.ts`) are two engines with a WebGL context each, so
+a model is still parsed and compiled twice.
+
+On players' devices: `pnpm stats`, "Aircraft models by device", from the `model_load` events (which
+`?debug=1` also writes to the console). Before this, the budget phone's median was 8 s in the
+menu and 24 s in flight, 69 at worst. Since, a flight model's time is mostly spent while
+the player is in the menu. The scenery: `pnpm bench --results --details`.
 
 ## From players
 
