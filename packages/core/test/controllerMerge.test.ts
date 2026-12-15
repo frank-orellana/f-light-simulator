@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateDb, type ControllerDb, type KnownInput, type KnownLayout } from '../src/controllers/db.ts';
-import { putRecord, removeRecord } from '../src/controllers/edit.ts';
+import { mapChannel, putRecord, removeRecord } from '../src/controllers/edit.ts';
 import { likelyDuplicates, matchInputs, mergeModels } from '../src/controllers/merge.ts';
 import { SEED_DB } from '../src/controllers/seed.ts';
 
@@ -72,4 +72,11 @@ test('merging: two inputs cannot become one, and a layout replaces only an empty
   const idWith = (t: KnownLayout) => mergeModels({ ...db, layouts: [...db.layouts, t] }, FROM, INTO, both).find((e) => e.kind === 'layout')!.value.id;
   assert.equal(idWith({ ...twin, channels: [] }), `${INTO}/usb/here`);
   assert.equal(idWith(full), `${INTO}/usb/here-2`);
+});
+
+test('two inputs can each have one way of a hat; the same way has one input', () => {
+  const fact = (id: string, hat: 'x' | 'y') => ({ input: id, channel: 9, hat, status: 'guessed' as const, sources: src });
+  const both = mapChannel([fact('m/side', 'x')], fact('m/up', 'y'));
+  assert.deepEqual([both.channels.length, both.replaced], [2, []]);
+  assert.deepEqual(mapChannel(both.channels, fact('m/other', 'x')).replaced, ['m/side']);
 });

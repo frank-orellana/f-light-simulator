@@ -127,7 +127,8 @@ export function newId(base: string, random: () => number = Math.random): string 
  */
 export function mapChannel(channels: readonly ChannelFact[], fact: ChannelFact): { channels: ChannelFact[]; replaced: string[] } {
   const way = fact.hat ?? '';
-  const replaced = [...new Set(channels.filter((c) => c.channel === fact.channel && c.input !== fact.input).map((c) => c.input))];
-  const kept = channels.filter((c) => !(c.channel === fact.channel && c.input !== fact.input) && !(c.input === fact.input && (c.hat ?? '') === way));
+  const loses = (c: ChannelFact) => c.channel === fact.channel && c.input !== fact.input && !(c.hat && fact.hat && c.hat !== fact.hat);
+  const replaced = [...new Set(channels.filter(loses).map((c) => c.input))];
+  const kept = channels.filter((c) => !loses(c) && !(c.input === fact.input && (c.hat ?? '') === way));
   return { channels: [...kept, fact], replaced };
 }
