@@ -415,6 +415,18 @@ export function controlsByChannel(mapping: Mapping): Map<number, InputName[]> {
   return out;
 }
 
+/** A standard gamepad's Start button (Gamepad API button 9). */
+export const STANDARD_START = 9;
+/**
+ * The raw channel a standard gamepad's Start opens the menu from when its setup gives `menu`
+ * no input and Start nothing else; null otherwise (the player's own binding wins).
+ */
+export function defaultMenuChannel(mapping: Mapping | null | undefined, pad: { standard: boolean; axes: number; buttons: number }): number | null {
+  if (!pad.standard || pad.buttons <= STANDARD_START || mapping?.menu) return null;
+  const channel = pad.axes + STANDARD_START;
+  return mapping && controlsByChannel(mapping).has(channel) ? null : channel;
+}
+
 export function readRaw(pad: {
   axes: ReadonlyArray<number>;
   buttons: ReadonlyArray<{ value: number }>;

@@ -3,7 +3,7 @@ import {
   computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
 import { checklistFor } from '@f-light/core/checklists';
-import { NEUTRAL, type StickMode } from '@f-light/core/input';
+import { defaultMenuChannel, NEUTRAL, type StickMode } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, type LookMode } from '@f-light/core/look';
 import type { Quat, Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates } from '@f-light/core/keys';
@@ -1097,6 +1097,14 @@ function padBack() {
   if (down && !lastPadBack && backToFlight()) flying.value = true;
   lastPadBack = down;
 }
+/** Start on a standard gamepad, 1 while held, when its setup gives the menu nothing and Start
+ *  nothing else (defaultMenuChannel); undefined otherwise. */
+function padStart() {
+  const p = pad.value;
+  const channel = p ? defaultMenuChannel(mapping.value, p) : null;
+  if (!p || channel === null) return undefined;
+  return navigator.getGamepads()[p.index]?.buttons[channel - p.axes]?.pressed ? 1 : 0;
+}
 /** On the selection screens over a paused run, with no setup or settings open: a button can
  *  go back to the flight. */
 const backToFlight = () => startMenuUp.value && !welcomeUp.value && hasFlown.value && !settingsOpen.value
@@ -1133,7 +1141,7 @@ function frame(elapsed: number) {
   lastFastSwitch = fastSwitch;
   // The menu button (a gamepad's Start, a HOTAS's MENU): the menu over the paused flight, and
   // from there back to flying, as Esc. Read also while the menu is up, but not in a setup.
-  const menuSwitch = running || backToFlight() ? input.aux?.menu : undefined;
+  const menuSwitch = running || backToFlight() ? input.aux?.menu ?? padStart() : undefined;
   if (menuSwitch === 1 && lastMenuSwitch === 0) flying.value = !flying.value;
   lastMenuSwitch = menuSwitch;
   const outsideSwitch = running ? input.aux?.outsideView : undefined;
