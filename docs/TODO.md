@@ -129,8 +129,40 @@ Known issues, to deal with later:
         over Bluetooth, Emax E8 over USB and through Betaflight on a Tinyhawk, and Quest 3
         remotes in WebXR.
       - [ ] Upload an image for each controller.
-      - [ ] Ship the layouts that test well.
+      - [ ] Ship the layouts that test well. HOTAS One: its Chromium/Electron layout on Windows is
+        tested (all 15 buttons, stick, twist, throttle, rocker, hat); test the Edge copy (guessed)
+        with Confirm, ship both, `pnpm controllers:export`. Before shipping, in the owner's
+        copy: map the hat twice (its way x and y on Axis 10; one channel without a way is left
+        out), place B3 (9), B4 (10), Next (14) and B5 (15) on the drawing, fix the short name
+        "Prev (13", make Button 1 a button (trigger means a one-way analog axis), and check
+        "B2 (4)": its place is on the throttle but it says "Stick, thumb". Axes 4, 5, 7 and 9
+        moved nothing: check them in the 5/8-axis mode (GUIDE), where the rocker separates.
+      - [ ] HOTAS One in Firefox: its layout is empty; capture it (Firefox orders the channels
+        its own way and names it `044f-b68d-T.Flight Hotas One`).
+      - [ ] A saved flight stick, yoke or wheel setup still swaps axes when the pilot changes
+        stick mode (`mappingInMode`); known setups no longer do. Make stick mode apply only to
+        radios and gamepads everywhere, and say so in the setup.
+      - [ ] Rudder from the twist or the rocker: the HOTAS One's 5/8-axis mode separates them;
+        let the player pick (a pedal-like rocker, or the twist), and suggest the rocker for
+        rudder only when the twist is not mapped.
       - [P] Quest 3 remotes: record what they send and check it against the xr-standard mapping.
+- [ ] Functions for HOTAS and flight stick buttons (what the T.Flight HOTAS One's buttons do in
+      other simulators; each a game action in core `AUX_CONTROLS`, then a default action in the
+      seed):
+      - [ ] Elevator trim (MSFS puts it on the throttle's rocker): a centred trim axis, or trim
+        up/down on two buttons, shown in the OSD.
+      - [ ] Flaps up and down on two buttons (MSFS: two buttons on the throttle's back): step the
+        flaps lever a notch per press, as a split pair of buttons.
+      - [ ] Look around with the hat: pan the view in cockpit and chase views (MSFS: quick views
+        left, right, up and back), back to centre when let go; in the first-person view, the
+        next or previous camera on up and down.
+      - [ ] Recentre the view (MSFS: Reset Cockpit View); in WebXR, recentre the headset.
+      - [ ] Parking brake toggle, separate from the held wheel brake (MSFS: button A).
+      - [ ] Spoilers or airbrake toggle, for gliders and jets (MSFS: button Y).
+      - [ ] Engine start and stop (MSFS: Autostart on X), for the realistic setting.
+      - [ ] The in-game menu or pause on MENU, as on a gamepad's Start.
+      - [ ] Checklist display for full-size aircraft and training steps (MSFS: a base button).
+      - [ ] Cockpit or outside view toggle (MSFS: a base button), beside `view` (the next view).
 - [ ] The easy and trainer levels' own rates are still fixed.
 - [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
       profile, opened from the selection screens, before or during a flight): the FPV camera
