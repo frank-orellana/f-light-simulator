@@ -489,6 +489,7 @@ async function importFile(e: Event) {
           v-else-if="tab === 'account'"
           :user="accountUser"
           @change="emit('accountChange', $event)"
+          @opt-out="emit('telemetry', false)"
           @sync="emit('syncAccount')"
         />
       </main>

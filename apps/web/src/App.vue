@@ -1469,7 +1469,7 @@ onMounted(async () => {
   const g = profile.value.graphics;
   firstVisit.value = !profile.value.updatedAt;
   welcomeUp.value = previewSlug.value ? false : profile.value.showWelcome;
-  if (new URLSearchParams(location.search).get('authReturn') === 'google') {
+  if (['google', 'steam'].includes(new URLSearchParams(location.search).get('authReturn') ?? '')) {
     welcomeUp.value = false;
     settingsTab.value = 'account';
     settingsOpen.value = true;

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
+import { ACCOUNT_AGES } from '@f-light/core/eligibility';
 import { validateDisplayName, validateHandle } from '@f-light/core/account';
 import { i18n, t } from '../i18n';
 import {
-  accountDeletion, changePassword, checkHandleAvailable, exportAccountData, fetchProviders,
+  accountDeletion, changePassword, checkEligibility, checkHandleAvailable, exportAccountData, fetchProviders,
   fetchSession, hasAccountApi, listLinkedAccounts, sendEmailOtp, setInitialPassword,
   signInWithEmailOtp, signInWithPassword, signOutAccount, startGoogleAuth, startSteamAuth,
   unlinkProvider, updateIdentity,
@@ -17,6 +18,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   change: [user: AccountUser | null];
   sync: [];
+  optOut: [];
 }>();
 
 const providers = ref<AuthProviders>({
@@ -35,6 +37,28 @@ watch(() => props.user?.id, async (id) => {
 }, { immediate: true });
 const message = ref('');
 const error = ref('');
+
+const country = ref('');
+const band = ref<number | null>(null);
+const stage = ref<'choice' | 'registration' | 'signin' | 'guest'>('choice');
+const countries = computed(() => {
+  const names = new Intl.DisplayNames([i18n.realCurrentLang], { type: 'region' });
+  return Object.keys(ACCOUNT_AGES).map(code => ({ code, label: names.of(code) ?? code }))
+    .sort((a, b) => a.label.localeCompare(b.label, i18n.realCurrentLang));
+});
+
+async function onEligibility() {
+  if (!country.value || band.value === null) return;
+  clearNotice();
+  busy.value = true;
+  const res = await checkEligibility(country.value, band.value);
+  busy.value = false;
+  if (!res.ok) { error.value = formatError(res.code); return; }
+  if (!res.data.eligible) emit('optOut');
+  stage.value = res.data.eligible ? 'signin' : 'guest';
+  country.value = '';
+  band.value = null;
+}
 
 // Sign-in form state (one-time code first, optional password toggle)
 const email = ref('');
@@ -84,6 +108,7 @@ async function refreshDetails() {
 }
 
 watch(() => props.user, (u) => {
+  if (!u) stage.value = 'choice';
   if (!u) email.value = otp.value = otpSentTo.value = password.value = currentPw.value = newPw.value = '';
   displayNameInput.value = u?.name ?? '';
   handleInput.value = u?.handle ?? '';
@@ -94,9 +119,14 @@ watch(() => props.user, (u) => {
 
 onMounted(() => {
   const url = new URL(location.href);
-  if (url.searchParams.get('authReturn') === 'google') {
-    error.value = url.searchParams.get('error') === 'account_not_linked'
-      ? t.account.errors.account_not_linked : t.account.errors.generic;
+  if (['google', 'steam'].includes(url.searchParams.get('authReturn') ?? '')) {
+    const reason = url.searchParams.get('error');
+    if (reason === 'eligibility_required' || reason === 'unable_to_create_user') {
+      stage.value = 'registration';
+      error.value = t.account.errors.eligibility_required;
+    } else {
+      error.value = reason === 'account_not_linked' ? t.account.errors.account_not_linked : t.account.errors.generic;
+    }
     for (const key of ['authReturn', 'error', 'error_description']) url.searchParams.delete(key);
     history.replaceState(history.state, '', url);
   }
@@ -275,10 +305,45 @@ function onSyncClick() {
       </section>
     </template>
 
+    <section v-else-if="!user && stage !== 'signin'" class="card">
+      <h2>{{ t.account.signInTitle }}</h2>
+      <p class="sd">{{ t.account.signInNote }}</p>
+      <div v-if="stage === 'choice'" class="btns">
+        <button class="primary" @click="stage = 'signin'; clearNotice()">{{ t.account.existing }}</button>
+        <button @click="stage = 'registration'; clearNotice()">{{ t.account.register }}</button>
+      </div>
+      <p v-else-if="stage === 'guest'" role="status">{{ t.account.guestOnly }}</p>
+      <template v-else>
+        <p class="sd">{{ t.account.ageNote }}</p>
+        <div class="field">
+          <label for="acc-country">{{ t.account.country }}</label>
+          <select id="acc-country" v-model="country" :disabled="busy">
+            <option disabled value="">{{ t.account.choose }}</option>
+            <option v-for="item in countries" :key="item.code" :value="item.code">{{ item.label }}</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="acc-age">{{ t.account.age }}</label>
+          <select id="acc-age" v-model="band" :disabled="busy">
+            <option disabled :value="null">{{ t.account.choose }}</option>
+            <option :value="12">{{ t.account.under13 }}</option>
+            <option v-for="n in [13, 14, 15]" :key="n" :value="n">{{ n }}</option>
+            <option :value="16">{{ t.account.over16 }}</option>
+          </select>
+        </div>
+        <div class="btns">
+          <button class="primary" :disabled="busy || !country || band === null" @click="onEligibility">{{ t.account.proceed }}</button>
+          <button :disabled="busy" @click="stage = 'choice'">{{ t.account.existing }}</button>
+        </div>
+      </template>
+      <p v-if="error" class="status err" role="alert">{{ error }}</p>
+    </section>
+
     <template v-else-if="!user">
       <section class="card">
         <h2>{{ t.account.signInTitle }}</h2>
         <p class="sd">{{ t.account.signInNote }}</p>
+        <button :disabled="busy" @click="stage = 'registration'; clearNotice()">{{ t.account.register }}</button>
 
         <div class="field">
           <label for="acc-email">{{ t.account.email }}</label>
@@ -466,11 +531,11 @@ function onSyncClick() {
 .hp { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; color: #a9bac9; overflow-wrap: anywhere; }
 .field { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; }
 .field label { font-size: 13px; font-weight: 600; color: #c3d0db; }
-.field input {
+.field input, .field select {
   font: inherit; color: inherit; background: #0d141c; border: 1px solid #2c3d4e;
   border-radius: 10px; min-height: 44px; padding: 0 12px; box-sizing: border-box; width: 100%;
 }
-.field input:focus-visible, button:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
+.field select:focus-visible, .field input:focus-visible, button:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
 button {
   font: inherit; color: inherit; cursor: pointer; border: 1px solid #2c3d4e; background: #17222e;
   border-radius: 10px; min-height: 44px; padding: 0 14px; font-weight: 600;

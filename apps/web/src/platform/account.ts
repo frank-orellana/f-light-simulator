@@ -96,6 +96,12 @@ export async function fetchSession(): Promise<AccountUser | null | undefined> {
   return toAccountUser(res.data.user);
 }
 
+export function checkEligibility(country: string, band: number) {
+  return apiFetch<{ eligible: boolean }>('/v1/auth/eligibility', {
+    method: 'POST', body: JSON.stringify({ country, band }),
+  });
+}
+
 export async function sendEmailOtp(
   email: string,
   type: 'sign-in' | 'forget-password' = 'sign-in',
