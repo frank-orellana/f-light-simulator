@@ -200,7 +200,15 @@ Known issues, to deal with later:
 - [ ] Controllers (setup, guided calibration for every type, dead zone, switches, built-in
       setups, rigs and suggestions): the known-controller database and maker-name labels are
       built (DONE.md); see docs/CONTROLLERS.md, Gaps for remaining work.
+      - [ ] Xbox and other standard gamepads fly at once, with nothing to set up: a default setup
+        from the browser's standard layout (docs/CONTROLLERS.md, "Type template").
+      - [ ] Power nudged by a stick that springs back: up adds, down takes away, let go it stays.
+      - [ ] Flaps and other switches on two sides of a d-pad in the guided calibration's extra
+        actions (the controls list does it, under Edit).
+      - [ ] The controller setup tested with a pretend gamepad, as `pnpm shot` runs the game: the
+        guided calibration and the controls list, with the d-pad as buttons and as a hat.
       - [ ] Verify on real hardware, each on its own:
+            - [ ] Xbox One controller: the guided calibration again after the fixes of 2026-12-15.
             - [ ] RadioMaster Pocket over USB.
             - [ ] RadioMaster Pocket over Bluetooth.
             - [ ] HOTAS One over USB.

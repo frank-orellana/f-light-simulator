@@ -58,6 +58,12 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] Controller setup lights up what is used (2026-12-13): in the Controls tab, the row of the
       control whose input is being pressed or moved; in the Raw tab, that input (strongly, for
       a moment after it changes; `ui/movedInputs.ts`).
+- [x] Guided calibration with a gamepad (2026-12-15, tried with an Xbox One controller): the
+      picture follows a stick both ways, as the way first moved is kept (pushed down, it went up
+      again); "It goes the wrong way" turns it round; the player picks what the middle of a stick
+      that springs back means for power; See more actions. Look around and trim take both sides
+      of a d-pad.
+- [x] Crashing into water says so (2026-12-15), in flight, races and lessons.
 - [x] Controller setup asks before leaving unsaved changes (2026-12-13): Back, Cancel or Esc
       offer Save and leave, Leave without saving or Keep going, as the guided calibration does.
 - [x] Several controllers connected (2026-12-13): the welcome screen lists each with its own
