@@ -6932,6 +6932,50 @@
    "editedBy": "seed",
    "updatedAt": 1797206400000,
    "connection": "bluetooth"
+  },
+  {
+   "id": "pocket-ble-firefox-android",
+   "title": "RadioMaster Pocket over Bluetooth in Firefox for Android: the left stick, SB and SC are not seen",
+   "details": "Seen by the owner on 2026-12-14. Firefox reads the ELRS joystick as a standard gamepad with 4 axes and 17 buttons; Chrome reads 7 axes.",
+   "browser": "firefox",
+   "modelIds": [
+    "radiomaster-pocket"
+   ],
+   "state": "open",
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "owner",
+     "at": "2026-12-14",
+     "note": "Tested with the Pocket's ELRS Bluetooth joystick"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "os": "android",
+   "connection": "bluetooth"
+  },
+  {
+   "id": "pocket-ble-chrome-android",
+   "title": "RadioMaster Pocket over Bluetooth in Chrome for Android: SC is not seen",
+   "details": "Seen by the owner on 2026-12-14.",
+   "browser": "chromium",
+   "modelIds": [
+    "radiomaster-pocket"
+   ],
+   "state": "open",
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "owner",
+     "at": "2026-12-14",
+     "note": "Tested with the Pocket's ELRS Bluetooth joystick"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "os": "android",
+   "connection": "bluetooth"
   }
  ]
 }
