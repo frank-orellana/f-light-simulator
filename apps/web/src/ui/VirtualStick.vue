@@ -10,7 +10,7 @@ import { controls } from './live';
 /**
  * One on-screen stick. It shows the controls as the sim reads them (keyboard, controller or
  * touch combined), or the finger while touched. touchable: false shows without taking input,
- * e.g. while a controller is in use. Elevator back (nose up) shows the stick pulled down.
+ * e.g. in a screen that only shows the sticks. Elevator back (nose up) shows the stick pulled down.
  */
 const props = defineProps<{
   axes: StickAxes;

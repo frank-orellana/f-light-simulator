@@ -169,7 +169,13 @@ function keepKnown() {
 }
 /** The on-screen sticks show the controls while flying; shown during training hints too so sticks can highlight. */
 const showSticks = computed(() => flying.value && (profile.value.touch === 'on' || !!trainingSnapshot.value?.controlHint));
-const touchable = computed(() => showSticks.value && !radioActive.value);
+/**
+ * Shown sticks always take touch and the mouse, also while a controller flies: the sources
+ * combine (last moved wins per axis), so a drag takes that axis until the controller moves.
+ * A connected controller that the database knows flies without any setup, so blocking the
+ * sticks for it left a computer with a radio plugged in no way to drag them.
+ */
+const touchable = showSticks;
 const trainingInputKind = computed<TrainingInputKind>(() => {
   if (radioActive.value) return padConfig.value?.type ?? pad.value?.info.type ?? 'gamepad';
   return onComputer.value ? 'keyboard' : 'touch';
@@ -855,7 +861,7 @@ async function fly(choice: FlightChoice) {
   track({
     type: 'session_start', aircraft: choice.aircraft, mode: choice.mode,
     assist: session.assist,
-    locale: i18n.realCurrentLang, touch: touchable.value && prefersTouch(),
+    locale: i18n.realCurrentLang, touch: touchable.value && !radioActive.value && prefersTouch(),
   });
 }
 
