@@ -322,12 +322,15 @@ export class ComponentAirplane implements FlightModel {
     parts.flap = wing.flap ? out.flap * wing.flap.throw : 0;
     const spoilers = Math.min(1, Math.max(0, c.aux?.spoilers ?? 0));
     parts.spoiler = spoilers * SPOILER_ANGLE;
+    parts.throttle = Math.max(0, Math.min(1, out.throttle));
+    parts.flapLever = Math.max(0, Math.min(1, out.flap));
 
     // Motor and propeller first: the panels behind it feel its wash.
     const prop = this.spec.motor.at;
     // Engine stop (aux): the motor off (no power), or the engine cut (below 0, PistonPower);
     // switched back, it runs again.
     const stopped = c.aux?.engineStop === 1 ? (this.power instanceof PistonPower ? -1 : 0) : undefined;
+    parts.cutoff = stopped !== undefined;
     const thrust = this.power.step(stopped ?? out.throttle, dot(vb, this.thrustLine), air.density, dt);
     parts.prop = (parts.prop + this.spin * this.power.omega * dt) % (2 * Math.PI);
     const { washSpeed, washRadius } = this.power;

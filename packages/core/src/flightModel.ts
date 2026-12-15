@@ -69,6 +69,11 @@ export interface MovingParts {
   discRoll?: number;
   /** A helicopter's collective lever, 0 down to 1 up: where its blade pitch is in its range. */
   collective?: number;
+  /** An airplane's throttle as set, 0 closed to 1 open; and its flaps lever, 0 up to 1 full. */
+  throttle?: number;
+  flapLever?: number;
+  /** An airplane's engine stopped by the pilot (engine stop): the mixture pulled to cut-off. */
+  cutoff?: boolean;
 }
 export const movingParts = (): MovingParts =>
   ({ aileronLeft: 0, aileronRight: 0, elevator: 0, rudder: 0, flap: 0, prop: 0 });
