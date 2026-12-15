@@ -601,8 +601,8 @@ never store IP addresses. The game stays playable without an account.
 - [P] Finish P1 verification. Test Google cancellation, session expiry and account switching,
       progress preservation and the localized collision flow in a browser. Verify email-only access after unlinking.
 - [ ] Implement name suggestions, optional persona import and consistent cross-platform labels.
-- [ ] Enforce moderation on the server. Test look-alikes and concurrent claims. Store rename
-      times and old-handle holds atomically and test both 30-day boundaries.
+- [ ] Before deploying P3, apply migration 0008_handle_holds.sql to the target D1 database.
+      Review existing names against the [moderation rules](ACCOUNTS.md#public-names) before public launch.
 - [ ] Add Sign in with Apple before iOS. Keep mobile achievement bridges separate from auth.
 - [ ] Gate registration by market and age while preserving guest play. Resolve how silent
       Steam first use handles eligibility before creating an account.

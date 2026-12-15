@@ -56,7 +56,7 @@ a request with `Authorization: Bearer <ADMIN_TOKEN>` may write; set the token wi
 
 ## Accounts and profile sync
 Powered by `better-auth/minimal` behind the portable `AuthStore` (`src/stores/auth.ts`,
-`src/d1/authStore.ts`, migrations `0005_auth.sql` & `0007_handles.sql`) and `ProfileStore`
+`src/d1/authStore.ts`, migrations `0005_auth.sql`, `0007_handles.sql` and `0008_handle_holds.sql`) and `ProfileStore`
 (`src/stores/profiles.ts`, `src/d1/profileStore.ts`, migration `0006_profiles.sql`). The game
 stays playable without an account.
 

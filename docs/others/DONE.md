@@ -443,3 +443,9 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] P2 shared devices. Clear the profile, sync cache, ghosts and linked install ID on
       sign-out or account switch. Tested conflict retries, offline edits, a delayed download
       after sign-out and an upload completing after another player signed in.
+
+- [x] P3 public names. Shared English and Spanish moderation, reserved names and look-alike
+      checks, registration fallback and localized feedback. Tested direct API validation.
+- [x] P3 handle changes. Enforced atomic cooldowns and old-handle holds for 30 days in
+      memory and D1. Tested clearing, unchanged handles, rollback, concurrent claims and
+      exact expiry. Applied migration 0008 to an isolated local Wrangler database.

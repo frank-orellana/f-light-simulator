@@ -51,3 +51,25 @@ does not sign out a player. Recheck the session on reconnect before syncing.
 Run the web sync integration test separately from the workspace checks with
 `pnpm --filter @f-light/web exec node --test e2e/profileSync.test.ts`.
 It runs the web store against simulated storage and HTTP responses.
+
+## Public names
+
+The web client and identity endpoint use the same validation in `packages/core/src/account.ts`.
+The server also checks names during registration. An unsuitable provider or sign-up name
+falls back to Pilot. Existing accounts keep their names until edited or reviewed.
+
+For comparisons, normalize Unicode, remove marks and invisible formatting, and fold common
+look-alikes and digit substitutions. Check reserved roles and f-light variants, plus English
+and Spanish words from [@2toad/profanity](https://github.com/2Toad/Profanity) (MIT).
+Check whole words and compact forms to catch punctuation without treating every substring
+as a match. These heuristics can miss disguises or reject legitimate names. Review examples
+in both languages when changing the lists.
+
+The first handle claim is free. Renaming or clearing it starts a 30-day cooldown for that
+player and a simultaneous 30-day hold on the old handle. Clearing cannot reset the timer.
+Display names remain editable. Saving the same normalized handle leaves both timers alone.
+At exactly 30 days the old handle becomes available to everyone.
+
+Apply `0008_handle_holds.sql` before deploying the Worker. D1 checks both restrictions and
+records the old handle in the same update as the unique claim. Expired holds are ignored
+immediately and deleted on subsequent renames or clears. Availability checks are advisory.
