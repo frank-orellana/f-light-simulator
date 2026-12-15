@@ -42,7 +42,7 @@ export const en = {
       controls: 'Airplane controls', droneOsd: 'Drone OSD (Betaflight)',
     },
     attitudeNote: 'Airplanes and helicopters. Drones have their own horizon in the drone OSD.',
-    droneOsdNote: 'Drones only: horizon, crosshair, battery, flight mode, fly timer and warnings, as Betaflight shows them.',
+    droneOsdNote: 'Drones only: craft name, horizon, crosshair, battery, flight mode, fly timer and warnings, as Betaflight shows them.',
     // As Betaflight shows them, in English capitals in every language.
     drone: { crashFlip: 'CRASH FLIP', lowBattery: 'LOW BATTERY' },
     controlsNote: 'Airplanes only: the throttle lever, the rudder pedals, and the yoke or stick as you move them.',
