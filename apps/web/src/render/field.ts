@@ -21,7 +21,8 @@ import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { GRASS, groundMaterial, type WorldBaseTexture } from './groundMaterial';
 import { terrainMeshes } from './terrain';
-import { instances, levelDistance, tiled } from './tiles';
+import { DEFAULT_LAYERS } from './cameras';
+import { instances, levelDistance, tiled, TILE } from './tiles';
 import { KINDS, loadTrees, planter, type Kind, type Trees } from './vegetation';
 import { buildRunwayOverlay } from './runwayOverlay';
 
@@ -227,6 +228,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   const BUILDING_PARTS = new Set(['hangar', 'hangarEnds', 'hangarRoof', 'door', 'wall', 'window', 'roof', 'walls', 'gables', 'slopes', 'flatRoofs']);
   const meshes: Mesh[] = [...overlays];
   const buildings: Mesh[] = [];
+  const houses: Mesh[] = []; // the tiles among them
   const used = new Set<Material>();
   for (const [name, part] of Object.entries(parts)) {
     const { matrices, colours, where } = placed[name];
@@ -242,6 +244,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       matrices.forEach((m, i) => tiles.add(where[2 * i], where[2 * i + 1], m, colours[i]));
       const built = tiles.build().meshes;
       meshes.push(...built);
+      houses.push(...built);
       if (BUILDING_PARTS.has(name)) buildings.push(...built);
       mesh.dispose(false, false); // not its material: the tiles use it
     } else {
@@ -254,7 +257,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   for (const material of new Set(Object.values(parts).map((p) => p.material))) {
     if (!used.has(material) && material !== photo) material.dispose();
   }
-  return { all: meshes, buildings, runways: overlays };
+  return { all: meshes, buildings, houses, runways: overlays };
 }
 
 type Rgb = readonly [number, number, number];
@@ -353,9 +356,10 @@ export interface Field {
   treeBeyond(mesh: AbstractMesh, x: number, z: number, reach: number): boolean;
   /**
    * Each frame, with the main camera and the aircraft here: shows every tree near either,
-   * past them only the share of the scenery detail. Tree tiles past their reach from both
-   * are disabled, so the scene skips them (thousands, small ones near: their checks cost
-   * more than drawing what is in reach); worked out again once either has moved MOVED.
+   * past them only the share of the scenery detail. Tiles of trees and houses past their
+   * reach from both are disabled, so the scene skips them (thousands, small ones near: their
+   * checks cost more than drawing what is in reach); worked out again once either has moved
+   * MOVED.
    */
   update(eye: Vector3, aircraft: Vector3): void;
   /** Shows or hides every tree (developers' readout, treeStats.ts). */
@@ -420,13 +424,18 @@ export function buildField(
 
   // The perimeter is drawn by boundary.ts, at the active view's.
   const trees: Mesh[] = [], near: Mesh[] = [], reaches = new Map<Mesh, number>();
+  // As their own limit (tiles.ts), from the tile's centre: its nearest part is never farther.
+  if (reach !== Infinity) for (const mesh of builtStructures.houses) reaches.set(mesh, reach + TILE * 0.71);
   // Where the camera and the aircraft were when the tree tiles were last shown or hidden.
   const lastEye = new Vector3(Infinity, 0, 0), lastAircraft = new Vector3(Infinity, 0, 0);
-  let treesShown = true;
-  // What the scene looks through for each camera every frame: every mesh but the tree tiles
+  let treesShown = true, buildingsShown = true;
+  // What the scene looks through for each camera every frame: every mesh but the tiles
   // out of reach. Babylon does some work for every candidate, disabled or not, before it
   // skips it: thousands of tiles cost milliseconds a frame on a phone.
   const candidates = { data: [] as AbstractMesh[], length: 0 };
+  // For a camera that sees none of the scenery's layers (the radio screen's display, which
+  // sees one square): only the meshes on layers of their own.
+  const special = { data: [] as AbstractMesh[], length: 0 };
   let stale = true;
   const added = scene.onNewMeshAddedObservable.add(() => { stale = true; });
   const removedMesh = scene.onMeshRemovedObservable.add(() => { stale = true; });
@@ -434,9 +443,12 @@ export function buildField(
     if (stale) {
       candidates.data = scene.meshes.filter((m) => !(m instanceof Mesh && reaches.has(m)) || m.isEnabled(false));
       candidates.length = candidates.data.length;
+      special.data = scene.meshes.filter((m) => !(m.layerMask & DEFAULT_LAYERS));
+      special.length = special.data.length;
       stale = false;
     }
-    return candidates;
+    const camera = scene.activeCamera;
+    return camera && !(camera.layerMask & DEFAULT_LAYERS) ? special : candidates;
   };
   const isTree = new Set<AbstractMesh>();
   meshes.push(...casters);
@@ -478,7 +490,7 @@ export function buildField(
       lastAircraft.copyFrom(aircraft);
       for (const [mesh, far] of reaches) {
         const seen = Math.min(levelDistance(mesh, eye.x, eye.z), levelDistance(mesh, aircraft.x, aircraft.z));
-        mesh.setEnabled(treesShown && seen <= far + 2 * MOVED); // either may move MOVED before the next pass
+        mesh.setEnabled((isTree.has(mesh) ? treesShown : buildingsShown) && seen <= far + 2 * MOVED); // either may move MOVED before the next pass
       }
       stale = true;
       for (const mesh of near) {
@@ -490,8 +502,10 @@ export function buildField(
       lastEye.x = Infinity; // at the next update
     },
     showBuildings(shown) {
+      buildingsShown = shown;
       for (const mesh of builtStructures.buildings) mesh.setEnabled(shown);
       stale = true;
+      lastEye.x = Infinity; // the tiles in reach, at the next update
     },
     showRunways(shown) {
       for (const mesh of builtStructures.runways) mesh.setEnabled(shown);
