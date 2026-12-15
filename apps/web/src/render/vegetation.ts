@@ -4,7 +4,7 @@
 //   clusters, small pictures of sprigs that always face the camera, lit through from behind
 //   by the sun; on High also a core, the leaves alone on crossed billboards a little smaller
 //   than the tree, so the crown is not see-through;
-// - then crossed billboards: 6 quads through the trunk, each showing the tree from its side;
+// - then crossed billboards: 6 quads (Low: 3) through the trunk, each showing the tree from its side;
 // - far, an impostor: one quad facing the camera that shows the tree as it looks from that
 //   direction (hemi-octahedral views, from straight down to level).
 // Past the trees' reach, nothing (the aerial photo shows the woods). Each level fades into
@@ -406,7 +406,7 @@ uniform vec4 treeCrops[${KINDS.length}];
  * trees have a core. Each fades into the next over the last BAND of its reach.
  */
 const LEVELS: Record<SceneryDetail, { near: number; billboards: number; quads: number; core: boolean }> = {
-  low: { near: 0, billboards: 300, quads: 6, core: false },
+  low: { near: 0, billboards: 200, quads: 3, core: false },
   medium: { near: 100, billboards: 500, quads: 6, core: false },
   high: { near: 150, billboards: 600, quads: 6, core: true },
 };

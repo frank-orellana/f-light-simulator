@@ -44,7 +44,7 @@ there, and now planted for every tree (an experiment on branch tree-lab):
 
 | Preset | Near | Billboards | Impostors |
 |---|---|---|---|
-| Low | none: billboards from the camera | to 300 m | to the trees' reach (900 m) |
+| Low | none: billboards from the camera | 3 quads, to 200 m | to the trees' reach (900 m) |
 | Medium | clusters, to 100 m | to 500 m | to 1,500 m |
 | High | clusters + core, to 150 m | to 600 m | to 2,500 m |
 
@@ -66,6 +66,10 @@ occlusion in vertex colours, UV2 the cluster corners), `billboards.png` (per kin
 `bark-normal.jpg` (1K) and `trees.json`. Leaves and bark are photo-scanned CC0 textures
 (ambientCG LeafSet016, Bark012; `tools/models/textures/`), the leaves' colour neutralised
 so the game's tint colours them.
+
+**Pixels.** Trees overlap many deep, so on slow GPUs they cost by the pixel, empty ones too. The
+quads are cropped to what their pictures show (`crops` in `trees.json`), and a tree out of a
+level's range is dropped in the vertex shader (`distanceFade.ts`). Low has 3 quads a billboard.
 
 **Draw calls.** The billboards are one mesh per kind (their shadows need each kind's
 picture in its UVs); the impostor is one mesh for all kinds (the kind in the tint's w);
