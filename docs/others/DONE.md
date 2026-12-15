@@ -120,6 +120,11 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       in the track builder keeps that slot alone.
 
 ## Screen and settings
+- [x] The scenery's shadows are drawn once and kept (2026-12-15, `sceneryShade.ts`), in place of
+      cascades every frame: one map of the 500 m round the camera, drawn again after 100 m or when
+      the trees, buildings, sun or season change (about 1 ms). Not baked into ground tiles: this
+      way walls and roofs are shaded too, and new trees or scenery need nothing made beforehand.
+      High, 4 times slower CPU: 38 to 24 ms of script a frame, 24 to 37 fps; GPU 18.6 to 3.3 ms.
 - [x] The frame rate shown is the average frame time's (2026-12-15); it read high when frames were
       uneven.
 - [x] Automatic graphics preset on a device held at 30 fps, such as a phone in low-power mode

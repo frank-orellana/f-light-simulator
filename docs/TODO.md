@@ -272,12 +272,11 @@ The plan is TREES.md; steps in its order.
       slow on phones (0.35 s for Marshfield on desktop). Measure first.
 - [ ] Terrain data: USGS 3DEP 1 m lidar for US maps; Copernicus GLO-30 elsewhere.
 - [ ] Terrain: check the Terrain Tiles attribution wording for each source region.
-- [ ] Shadows: measure the high preset's cascades on phones; fewer cascades or a shorter
-      distance if slow. Far houses no longer cast (2026-12-15); the cascades are still about 30%
-      of High's script time, mostly tree tiles in the third.
-- [ ] Shadows: bake the scenery's (trees, buildings) into each ground tile once (per sun
-      step), and keep cascades for the aircraft and the nearest ground only. Fits the world
-      tiles: a tile's shadow mask is made when it loads.
+- [ ] Shadows: measure High on phones and the Quest 3 now that the scenery's are kept
+      (`sceneryShade.ts`). If they are as cheap there as on desktop, give Medium the scenery's
+      shadows too, perhaps from a 2048 map (its 4096 one takes 64 MB).
+- [ ] Shadows: the streamed world's trees and buildings cast none. They could join the kept
+      map: add them to the casters and change the version when a tile loads.
 - [ ] World terrain: faint lines at the map terrain's chunk edges over the sea (skirts showing
       through); hosting the tiles (R2 behind the CDN) and baking more of the world. The ground
       can shift a little when a tile turns into its children (physics stands on the shown
