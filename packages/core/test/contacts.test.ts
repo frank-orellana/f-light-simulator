@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ComponentAirplane, type AirplaneSpec } from '../src/airplane.ts';
-import { CADET } from '../src/aircraft.ts';
+import { CADET, TOURER } from '../src/aircraft.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { TOWN_AIRFIELD as TEST_FIELD } from '../src/town.ts';
 import { fromAxisAngle, rotate } from '../src/math.ts';
@@ -205,4 +205,17 @@ test('spoilers up: the airplane sinks and slows; trim moves while held and stays
   assert.ok(Math.abs(m.trim - 0.25) < 0.01, 'a rocker resting a little off centre moves nothing');
   m.reset([0, 0, 0]);
   assert.equal(m.trim, 0);
+});
+
+test('engine stop: the motor or the engine stops, the prop only windmills; switched back, it runs', () => {
+  for (const spec of [CADET, TOURER]) {
+    const m = new ComponentAirplane(spec);
+    m.assist = 'acro';
+    run(m, { throttle: 0.6 }, 3);
+    const running = m.state.power!.rpm;
+    run(m, { throttle: 0.6, aux: { engineStop: 1 } }, 6);
+    assert.ok(m.state.power!.rpm < running * 0.2, `${spec === CADET ? 'motor' : 'engine'} stopped: ${m.state.power!.rpm} of ${running}`);
+    run(m, { throttle: 0.6, aux: { engineStop: 0 } }, 3);
+    assert.ok(m.state.power!.rpm > running * 0.8, 'running again');
+  }
 });

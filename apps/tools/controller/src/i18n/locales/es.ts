@@ -498,6 +498,9 @@ export const es = {
     lookSide: 'Mirar a izquierda y derecha',
     lookUp: 'Mirar arriba y abajo',
     resetView: 'Restablecer vista',
+    outsideView: 'Cabina o exterior',
+    engineStop: 'Parar motor',
+    rescue: 'Rescate (volver a nivel)',
   },
   setupScreen: { groups: {
       all: 'Todas las aeronaves', drones: 'Drones', airplanes: 'Aviones', helicopter: 'Helicóptero', simulator: 'Simulador',

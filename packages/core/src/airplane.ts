@@ -320,7 +320,10 @@ export class ComponentAirplane implements FlightModel {
 
     // Motor and propeller first: the panels behind it feel its wash.
     const prop = this.spec.motor.at;
-    const thrust = this.power.step(out.throttle, dot(vb, this.thrustLine), air.density, dt);
+    // Engine stop (aux): the motor off (no power), or the engine cut (below 0, PistonPower);
+    // switched back, it runs again.
+    const stopped = c.aux?.engineStop === 1 ? (this.power instanceof PistonPower ? -1 : 0) : undefined;
+    const thrust = this.power.step(stopped ?? out.throttle, dot(vb, this.thrustLine), air.density, dt);
     parts.prop = (parts.prop + this.spin * this.power.omega * dt) % (2 * Math.PI);
     const { washSpeed, washRadius } = this.power;
     const swirl = this.spin * this.power.washSwirl * SWIRL_EFFECT;

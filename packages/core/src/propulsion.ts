@@ -217,9 +217,10 @@ export class PistonPower extends PropDrive {
     this.reset();
   }
 
+  /** throttle below 0: the engine stopped (no fuel, no spark), the prop windmilling. */
   step(throttle: number, axial: number, density: number, dt: number) {
     const air = Math.max(0, (density / SEA_LEVEL_DENSITY - 0.12) / 0.88);
-    const open = this.idleShare + (1 - this.idleShare) * Math.max(0, Math.min(1, throttle));
+    const open = throttle < 0 ? 0 : this.idleShare + (1 - this.idleShare) * Math.min(1, throttle);
     const friction = PISTON_FRICTION * this.maxTorque * this.omega / this.ratedOmega;
     this.torque = this.maxTorque * open * air - friction; // below zero: engine braking
     return this.spin(axial, density, dt);

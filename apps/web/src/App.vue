@@ -1021,6 +1021,7 @@ function onKey(code: string) {
   if (code === keys.view) view.value = nextView(view.value, flownViews.value);
   if (code === keys.fastForward) nextSpeed();
   if (code === keys.resetView) recentreView();
+  if (code === keys.outsideView) toggleOutside();
 }
 
 const sound = createSound();
@@ -1032,7 +1033,23 @@ addEventListener('click', (e) => {
 }, { capture: true });
 const speedCheck = import.meta.env.DEV ? createSpeedCheck() : undefined;
 let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
-let lastMenuSwitch: number | undefined, lastResetViewSwitch: number | undefined;
+let lastMenuSwitch: number | undefined, lastResetViewSwitch: number | undefined, lastOutsideSwitch: number | undefined;
+/** The outside view the cockpit or outside toggle goes back to: the last one flown, chase at first. */
+let lastOutside: View = 'chase';
+
+/**
+ * Cockpit or outside (MSFS's toggle): from the cockpit to the last outside view, and back. An
+ * aircraft without a cockpit view (an RC helicopter) goes between its first view and chase.
+ */
+function toggleOutside() {
+  const views = flownViews.value;
+  const inside: View = views.includes('cockpit') ? 'cockpit' : views[0];
+  if (view.value === inside) view.value = views.includes(lastOutside) && lastOutside !== inside ? lastOutside : 'chase';
+  else {
+    lastOutside = view.value;
+    view.value = inside;
+  }
+}
 let lastPadBack = false;
 /**
  * B on a standard gamepad goes back from the selection screens over a paused run (Esc there:
@@ -1084,6 +1101,9 @@ function frame(elapsed: number) {
   const menuSwitch = running || backToFlight() ? input.aux?.menu : undefined;
   if (menuSwitch === 1 && lastMenuSwitch === 0) flying.value = !flying.value;
   lastMenuSwitch = menuSwitch;
+  const outsideSwitch = running ? input.aux?.outsideView : undefined;
+  if (outsideSwitch === 1 && lastOutsideSwitch === 0) toggleOutside();
+  lastOutsideSwitch = outsideSwitch;
   const resetViewSwitch = running ? input.aux?.resetView : undefined;
   if (resetViewSwitch === 1 && lastResetViewSwitch === 0) recentreView();
   lastResetViewSwitch = resetViewSwitch;

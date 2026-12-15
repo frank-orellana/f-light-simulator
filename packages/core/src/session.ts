@@ -167,7 +167,8 @@ export class FlightSession {
       this.switchedAssist = assistFromSwitch(position, this.chosenAssist);
     }
     this.lastSwitch = position;
-    if ('assist' in model) model.assist = this.switchedAssist ?? this.chosenAssist;
+    // Rescue, held: the easy level levels it whatever the chosen one; let go, back to that one.
+    if ('assist' in model) model.assist = controls.aux?.rescue === 1 ? 'easy' : this.switchedAssist ?? this.chosenAssist;
     this.status.assistBySwitch = this.switchedAssist !== undefined;
     if (running) this.sim.advance(elapsed, () => controls);
     const s = this.aircraft.state;
