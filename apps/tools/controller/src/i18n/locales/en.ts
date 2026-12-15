@@ -449,6 +449,9 @@ export const en = {
     parkingBrake: 'Parking brake',
     spoilers: 'Spoilers',
     trim: 'Elevator trim',
+    lookSide: 'Look left and right',
+    lookUp: 'Look up and down',
+    resetView: 'Reset view',
   },
   setupScreen: { groups: {
       all: 'All aircraft', drones: 'Drones', airplanes: 'Airplanes', helicopter: 'Helicopter', simulator: 'Simulator',

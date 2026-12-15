@@ -155,10 +155,12 @@ Known issues, to deal with later:
       - [x] Flaps up and down on two buttons (MSFS: two buttons on the throttle's back): step the
         flaps lever a notch per press, as a split pair of buttons. Next: give the HOTAS One's
         two buttons flaps in the seed once the owner says which.
-      - [ ] Look around with the hat: pan the view in cockpit and chase views (MSFS: quick views
-        left, right, up and back), back to centre when let go; in the first-person view, the
-        next or previous camera on up and down.
-      - [ ] Recentre the view (MSFS: Reset Cockpit View); in WebXR, recentre the headset.
+      - [x] Look around with the hat (`lookSide`, `lookUp`, core `look.ts`): held, the view turns
+        and stays turned; in the chase view the camera goes round and over the aircraft; the
+        ground view still follows the aircraft. Next: keys to look around, and MSFS-style
+        quick views (snap left, right, back, back to centre when let go) as an option.
+      - [x] Recentre the view (`resetView`, key C; MSFS: Reset Cockpit View); changing view and
+        resetting recentre too. Next: in WebXR, recentre the headset.
       - [x] Parking brake toggle, separate from the held wheel brake (MSFS: button A). Key P.
         Next: show it in the OSD.
       - [x] Spoilers or airbrake toggle, for gliders and jets (MSFS: button Y). Key O. Next:

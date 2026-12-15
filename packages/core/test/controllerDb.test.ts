@@ -418,4 +418,10 @@ test('a known HOTAS: its axes stay put in any stick mode, input order decides, a
   assert.equal(flaps.channel, 14);
   assert.equal(flaps.step, true);
   assert.equal(flaps.opposite?.channel, 15);
+  // Look around on the hat: each control on its own way of the one channel.
+  for (const i of db.inputs) if (i.id === `${model}/hat`) i.actions = (['lookSide', 'lookUp'] as const).map((name) => ({ name, status: 'guessed' as const, sources: [] }));
+  layout.channels = layout.channels.filter((c) => !c.input.endsWith('/hat')).concat(fact('hat', 9, { hat: 'x', rest: 9 / 7 }), fact('hat', 9, { hat: 'y', rest: 9 / 7 }));
+  const looks = mappingFromLayout(db, layout, 2);
+  assert.equal(looks.lookSide?.hat, 'x');
+  assert.equal(looks.lookUp?.hat, 'y');
 });

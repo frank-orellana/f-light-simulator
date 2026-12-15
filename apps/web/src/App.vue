@@ -3,6 +3,7 @@ import {
   computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
 import { NEUTRAL, type StickMode } from '@f-light/core/input';
+import { lookAhead, stepLook } from '@f-light/core/look';
 import type { Quat, Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
@@ -99,6 +100,14 @@ const nextSpeed = () => { speed.value = SPEEDS[(SPEEDS.indexOf(speed.value) + 1)
 const shownView = (): View => (session.aircraft.state.crashed && (view.value === 'cockpit' || view.value === 'onboard') ? 'chase' : view.value);
 // From the ground view the aircraft must stay in sight: a smaller flying area.
 watch(view, (v) => { session.standing = v === 'ground'; }, { immediate: true });
+// Looking around (core look.ts): the look controls turn the view, and it stays turned until
+// Reset view, another view or a reset brings it back to straight ahead.
+let viewLook = lookAhead();
+function recentreView() {
+  viewLook = lookAhead();
+  renderer?.setLook(viewLook);
+}
+watch(view, recentreView);
 const profile = ref<Profile>(defaultProfile());
 const settingsOpen = ref(false); // pauses the simulation while open
 const settingsTab = ref<SettingsTab>('general');
@@ -565,6 +574,7 @@ function startNextLesson(tutorialId: string) {
 
 /** Reset (R, the quick button or a controller's reset): restarts the run, a lesson or race too. */
 const reset = () => {
+  recentreView();
   if (raceRunner) restartRace();
   else if (trainingRunner) replayLesson();
   else session.reset();
@@ -1004,12 +1014,13 @@ function onKey(code: string) {
   if (code === keys.reset) reset();
   if (code === keys.view) view.value = nextView(view.value);
   if (code === keys.fastForward) nextSpeed();
+  if (code === keys.resetView) recentreView();
 }
 
 const sound = createSound();
 const speedCheck = import.meta.env.DEV ? createSpeedCheck() : undefined;
 let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
-let lastMenuSwitch: number | undefined;
+let lastMenuSwitch: number | undefined, lastResetViewSwitch: number | undefined;
 let lastPadBack = false;
 /**
  * B on a standard gamepad goes back from the selection screens over a paused run (Esc there:
@@ -1058,6 +1069,15 @@ function frame(elapsed: number) {
   const menuSwitch = running || backToFlight() ? input.aux?.menu : undefined;
   if (menuSwitch === 1 && lastMenuSwitch === 0) flying.value = !flying.value;
   lastMenuSwitch = menuSwitch;
+  const resetViewSwitch = running ? input.aux?.resetView : undefined;
+  if (resetViewSwitch === 1 && lastResetViewSwitch === 0) recentreView();
+  lastResetViewSwitch = resetViewSwitch;
+  const side = running ? input.aux?.lookSide ?? 0 : 0, up = running ? input.aux?.lookUp ?? 0 : 0;
+  if (side || up) {
+    // At real speed, not the sim's: fast forward does not spin the head.
+    viewLook = stepLook(viewLook, side, up, Math.min(elapsed, 0.1));
+    renderer?.setLook(viewLook);
+  }
   // A long frame (a hitch, a hidden tab) is cut short, then sped up (MAX_ADVANCE).
   const stepDt = Math.min(elapsed, 0.1) * speed.value;
   // A standing start holds the controls at idle through the countdown.

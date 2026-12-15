@@ -8,6 +8,7 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { FovView } from '@f-light/core/settings';
+import { lookAhead, type Look } from '@f-light/core/look';
 
 /** ground: standing beside the runway; onboard: camera on top of the fuselage; chase: follows behind. */
 export const VIEWS = ['ground', 'cockpit', 'onboard', 'chase'] as const;
@@ -21,6 +22,7 @@ export const EXTERIOR_LAYER = 0x40000000;
 export const DEFAULT_LAYERS = 0x0fffffff;
 
 const DEG = Math.PI / 180;
+const AHEAD: Look = lookAhead();
 /** The chase view's width at the airplane, in wingspans: the wings and a fifth more. */
 const CHASE_WIDTH = 1.2;
 /** Radians per second the chase camera circles a crashed aircraft (a turn in about 12 s). */
@@ -42,9 +44,11 @@ export interface CameraRig {
   /**
    * Points the camera at the aircraft for this view. dt: seconds since the last update;
    * fov: degrees the player added to each view's field of view; crashed: the chase camera
-   * circles the aircraft instead of following it.
+   * circles the aircraft instead of following it; look: where the player turned the view
+   * (look.ts): from the cockpit and onboard the head turns, behind it the chase camera goes
+   * round the aircraft and up over it. The ground view always follows the aircraft.
    */
-  update(view: View, dt: number, fov: Record<FovView, number>, crashed?: boolean): void;
+  update(view: View, dt: number, fov: Record<FovView, number>, crashed?: boolean, look?: Look): void;
 }
 
 /** A camera following plane; look() is the aircraft shown, if any. */
@@ -66,11 +70,13 @@ export function createCameraRig(
   }
 
   /** Camera fixed to the aircraft at a body-frame offset, tilted down by pitchDown (rad). */
-  function mounted(offset: Vector3, pitchDown: number) {
+  function mounted(offset: Vector3, pitchDown: number, look: Look) {
     plane.computeWorldMatrix(true);
     camera.position = Vector3.TransformCoordinates(offset, plane.getWorldMatrix());
-    // multiply() applies the tilt in the aircraft's own frame.
-    camera.rotationQuaternion = plane.rotationQuaternion!.multiply(Quaternion.RotationAxis(Vector3.Right(), pitchDown));
+    // multiply() applies the turn and tilt in the aircraft's own frame: the head turns first.
+    camera.rotationQuaternion = plane.rotationQuaternion!
+      .multiply(Quaternion.RotationAxis(Vector3.Up(), look.yaw))
+      .multiply(Quaternion.RotationAxis(Vector3.Right(), pitchDown - look.pitch));
     camera.updateUpVectorFromRotation = true; // bank with the aircraft
   }
 
@@ -93,7 +99,7 @@ export function createCameraRig(
   const chaseAt = new Vector3();
   const heading = new Vector3(0, 0, 1);
   let chasing = false;
-  function chase(dt: number, look: AirplaneLook, crashed: boolean) {
+  function chase(dt: number, look: AirplaneLook, crashed: boolean, turn: Look) {
     if (crashed && chasing) {
       // Round the wreck, slowly: the heading turns instead of following the aircraft.
       const a = CRASH_ORBIT * dt, c = Math.cos(a), s = Math.sin(a);
@@ -106,8 +112,13 @@ export function createCameraRig(
     // Nearer or farther than the look's own distance, at the same angle and framing.
     const distance = chaseDistance(look);
     const scale = distance / look.chase.distance;
-    const goal = heading.scale(-distance);
-    goal.y = look.chase.height * scale;
+    // Looking round: the camera goes round the aircraft by the look's yaw, and up over it (or
+    // down under it) by its pitch, at the same distance.
+    const c = Math.cos(turn.yaw), s = Math.sin(turn.yaw);
+    const side = new Vector3(heading.x * c + heading.z * s, 0, heading.z * c - heading.x * s);
+    const up = Math.cos(turn.pitch);
+    const goal = side.scale(-distance * up);
+    goal.y = look.chase.height * scale + distance * Math.sin(turn.pitch);
     const airplane = !look.quad && !look.heli;
     if (chasing && !airplane) chaseAt.subtractToRef(plane.position, chaseOffset);
     // Snap after a reset or a view change, glide otherwise.
@@ -116,15 +127,16 @@ export function createCameraRig(
       Vector3.LerpToRef(chaseOffset, goal, 1 - Math.exp(-5 * dt), chaseOffset);
       // Round the aircraft, not across: a turn does not bring it nearer.
       const across = Math.hypot(chaseOffset.x, chaseOffset.z);
-      if (airplane && across > 0.01) { chaseOffset.x *= distance / across; chaseOffset.z *= distance / across; }
+      const round = distance * up;
+      if (airplane && across > 0.01) { chaseOffset.x *= round / across; chaseOffset.z *= round / across; }
     }
     plane.position.addToRef(chaseOffset, chaseAt);
     chaseAt.y = Math.max(chaseAt.y, 0.3); // above the ground
     chasing = true;
-    lookAt(chaseAt, plane.position.add(heading.scale(look.length * scale)));
+    lookAt(chaseAt, plane.position.add(side.scale(look.length * scale * up)));
   }
 
-  function update(view: View, dt: number, fov: Record<FovView, number>, crashed = false) {
+  function update(view: View, dt: number, fov: Record<FovView, number>, crashed = false, turn: Look = AHEAD) {
     if (view !== 'chase') chasing = false;
     camera.layerMask = DEFAULT_LAYERS | (view === 'cockpit' ? COCKPIT_LAYER : EXTERIOR_LAYER);
     camera.fovMode = view === 'onboard' ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
@@ -141,10 +153,10 @@ export function createCameraRig(
       camera.fov = Math.max(0.25 * Math.max(small, 0.4), Math.min(0.9, 10 * small / distance));
       return;
     }
-    if (view === 'cockpit') mounted(new Vector3(...aircraft.cockpit.eye), -(aircraft.cockpit.fpv?.tilt ?? 0));
+    if (view === 'cockpit') mounted(new Vector3(...aircraft.cockpit.eye), -(aircraft.cockpit.fpv?.tilt ?? 0), turn);
     // Above the fuselage, behind the wing: shows the nose and both wings, not the tail.
-    else if (view === 'onboard') mounted(new Vector3(...aircraft.onboard.eye), aircraft.onboard.pitchDown);
-    else chase(dt, aircraft, crashed);
+    else if (view === 'onboard') mounted(new Vector3(...aircraft.onboard.eye), aircraft.onboard.pitchDown, turn);
+    else chase(dt, aircraft, crashed, turn);
     camera.fov = fieldOfView(aircraft, view, fov[view]);
   }
 

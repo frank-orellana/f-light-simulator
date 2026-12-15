@@ -86,9 +86,16 @@ export const AUX_CONTROLS = {
   parkingBrake: { kind: 'switch', positions: 2 }, // airplanes: 1 = wheels held, whatever the brake control says
   spoilers: { kind: 'switch', positions: 2 }, // airplanes: 1 = spoilers up, less lift and more drag to descend or slow down
   trim: { kind: 'lever', centred: true }, // airplanes: elevator trim, -1..1; held off centre it moves the trim that way, centred it stays
-} as const satisfies Record<string, { kind: 'lever'; notches?: number; centred?: true } | { kind: 'switch'; positions: number; press?: true }>;
+  // The game: look around, -1..1 (right, up); held off centre the view turns that way and stays
+  // (look.ts). way: on a hat, the one of its two ways that drives it.
+  lookSide: { kind: 'lever', centred: true, way: 'x' },
+  lookUp: { kind: 'lever', centred: true, way: 'y' },
+  resetView: { kind: 'switch', positions: 2, press: true }, // the game: the view back to straight ahead on each move to 1
+} as const satisfies Record<string, { kind: 'lever'; notches?: number; centred?: true; way?: 'x' | 'y' } | { kind: 'switch'; positions: number; press?: true }>;
 export type AuxName = keyof typeof AUX_CONTROLS;
 export const AUX_NAMES = Object.keys(AUX_CONTROLS) as AuxName[];
+/** The hat way (x or y) a control takes on a hat, if it is one of a pair (look around). */
+export const auxWay = (name: AuxName): 'x' | 'y' | undefined => (AUX_CONTROLS[name] as { way?: 'x' | 'y' }).way;
 /** A lever that reads -1..1 from its centre (trim), not 0..1 from its low end. */
 export const isCentredAux = (name: AuxName) => 'centred' in AUX_CONTROLS[name];
 /** How many positions a button steps a control through (Binding.step, Binding.each): a switch's

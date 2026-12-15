@@ -36,6 +36,7 @@ import { buildHeli, type HeliModel } from './heli';
 import { createTrainingVisuals } from './training';
 import { createRaceVisuals, type RaceProgress } from './race';
 import type { RaceTrack } from '@f-light/core/race/track';
+import { lookAhead, type Look } from '@f-light/core/look';
 import { loadModel as loadAircraftModel, type LoadedModel } from './modelLoad';
 import { debug, debugPilot } from '../platform/debug';
 
@@ -82,6 +83,8 @@ export interface Renderer {
   setRace(track: RaceTrack | null, start?: number, numbers?: boolean): void;
   /** Colours the race's gates and guide for where the pilot is on the course. */
   setRaceProgress(progress: RaceProgress): void;
+  /** Where the player turned the view (look.ts), from the next frame. */
+  setLook(look: Look): void;
   /** The race ghost, a see-through copy of the flown aircraft, here; null hides it. */
   setGhost(pose: { position: Vec3; orientation: Quat } | null): void;
   /** Moves the RC pilot's eyes in Ground view (e.g. for a lesson anchor). */
@@ -421,6 +424,7 @@ export function startRenderer(
   const main = createCameraRig(scene, plane, () => current);
   let freeCam: ArcRotateCamera | undefined;
   let freeCamActive = false;
+  let look: Look = lookAhead();
   const debugLayers: DebugLayers = {
     trees: true, buildings: true, runways: true, worldTerrain: true, markers: false, wireframe: false, fog: true,
   };
@@ -587,7 +591,7 @@ export function startRenderer(
       previewMarkers.update(eye);
       field?.update(eye, freeCam.target);
     } else {
-      main.update(getView(), dt, graphics.fov, state.crashed);
+      main.update(getView(), dt, graphics.fov, state.crashed, look);
       const eye = main.camera.globalPosition;
       world.update(dt, eye.x, eye.z, eye.y);
       worldTrees.update(dt, eye.x, eye.z);
@@ -659,6 +663,9 @@ export function startRenderer(
     setRaceProgress(progress) {
       raceProgress = progress;
       race.setProgress(progress);
+    },
+    setLook(to) {
+      look = to;
     },
     setPilot(at) {
       if (debugPilot) return; // a test spot stays put

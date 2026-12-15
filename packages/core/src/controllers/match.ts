@@ -1,6 +1,6 @@
 // Finding the known layout for a connected controller, and turning it into a mapping the game
 // flies with (docs/CONTROLLER_DB.md, "At runtime").
-import { AUX_CONTROLS, auxSteps, isCentred, remapMode, type AuxName, type Binding, type InputName, type Mapping, type StickMode } from '../input.ts';
+import { AUX_CONTROLS, auxSteps, auxWay, isCentred, remapMode, type AuxName, type Binding, type InputName, type Mapping, type StickMode } from '../input.ts';
 import { canShareInput } from '../auxGroups.ts';
 import {
   ACTION_MODE, isTrusted, modelOfLayout, type ChannelFact, type ControllerDb, type ControllerModel,
@@ -147,7 +147,8 @@ export function guessBinding(input: KnownInput, c: ChannelFact, action: InputNam
  */
 export function mappingFromLayout(db: ControllerDb, layout: KnownLayout, mode: StickMode): Mapping {
   const m: Mapping = {};
-  const auxOnChannel = new Map<number, InputName[]>();
+  // Taken per channel and hat way: a hat's x and y drive two controls (look around).
+  const auxOnChannel = new Map<string, InputName[]>();
   const facts = layout.channels
     .map((c) => ({ c, input: db.inputs.find((i) => i.id === c.input) }))
     .filter((f): f is { c: ChannelFact; input: KnownInput } => !!f.input && !(f.input.kind === 'hat' && !f.c.hat))
@@ -163,13 +164,17 @@ export function mappingFromLayout(db: ControllerDb, layout: KnownLayout, mode: S
         }
         continue;
       }
-      const taken = auxOnChannel.get(c.channel) ?? [];
+      // A control of one hat way (look up) only on that way of a hat.
+      const way = name in AUX_CONTROLS ? auxWay(name as AuxName) : undefined;
+      if (c.hat && way && way !== c.hat) continue;
+      const slot = `${c.channel}:${c.hat ?? ''}`;
+      const taken = auxOnChannel.get(slot) ?? [];
       if (name in AUX_CONTROLS && taken.some((t) => !(t in AUX_CONTROLS) || !canShareInput(t as never, name as never))) continue;
       let b = guessBinding(input, c, name, onButton);
       // Roll, pitch and yaw on an input that does not centre would only reach one way.
       if ((name === 'roll' || name === 'pitch' || name === 'yaw') && !isCentred(b)) continue;
       m[name] = b;
-      auxOnChannel.set(c.channel, [...taken, name]);
+      auxOnChannel.set(slot, [...taken, name]);
     }
   }
   return mode === ACTION_MODE ? m : remapMode(m, ACTION_MODE, mode);

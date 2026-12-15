@@ -2,14 +2,14 @@
 // which controls may share one input. A switch can drive controls of different aircraft (flaps
 // on airplanes, turtle mode on drones), as only one aircraft flies at a time; never two
 // controls of the same aircraft, nor one of All or Simulator, which every aircraft uses.
-import type { AuxName, Mapping } from './input.ts';
+import { auxWay, type AuxName, type Mapping } from './input.ts';
 
 export const AUX_GROUPS = {
   all: ['flightMode'],
   drones: ['arm', 'turtle'],
   airplanes: ['flaps', 'gear', 'brake', 'parkingBrake', 'spoilers', 'trim'],
   helicopter: ['collective', 'throttleHold', 'governor'],
-  simulator: ['reset', 'view', 'fastForward', 'menu'],
+  simulator: ['reset', 'view', 'fastForward', 'menu', 'lookSide', 'lookUp', 'resetView'],
 } as const satisfies Record<string, readonly AuxName[]>;
 export type AuxGroup = keyof typeof AUX_GROUPS;
 export const AUX_GROUP_NAMES = Object.keys(AUX_GROUPS) as AuxGroup[];
@@ -33,7 +33,9 @@ export function auxChannelsTaken(name: AuxName, mapping: Mapping): number[] {
   for (const g of AUX_GROUP_NAMES) {
     for (const n of AUX_GROUPS[g] as readonly AuxName[]) {
       const b = mapping[n];
-      if (b && n !== name && !canShareInput(name, n)) out.push(b.channel);
+      // A hat's other way (look up beside look sideways) leaves the channel free.
+      const otherWay = !!b?.hat && !!auxWay(name) && auxWay(name) !== b.hat;
+      if (b && n !== name && !canShareInput(name, n) && !otherWay) out.push(b.channel);
     }
   }
   return out;
