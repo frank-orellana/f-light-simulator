@@ -1456,6 +1456,11 @@ onMounted(async () => {
   const g = profile.value.graphics;
   firstVisit.value = !profile.value.updatedAt;
   welcomeUp.value = previewSlug.value ? false : profile.value.showWelcome;
+  if (new URLSearchParams(location.search).get('authReturn') === 'google') {
+    welcomeUp.value = false;
+    settingsTab.value = 'account';
+    settingsOpen.value = true;
+  }
   if (previewSlug.value) {
     flying.value = true;
     previewGraphics.value = { ...profile.value.graphics, autoPreset: false };

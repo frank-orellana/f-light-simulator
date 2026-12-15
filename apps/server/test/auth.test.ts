@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.ts';
-import type { AuthConfig } from '../src/auth.ts';
+import { createAuth, type AuthConfig } from '../src/auth.ts';
 import { d1Stores } from '../src/d1/index.ts';
 import { memoryStores } from '../src/stores/index.ts';
 import { sqliteD1 } from './sqliteD1.ts';
@@ -167,4 +167,54 @@ test('auth rate limit blocks POST /v1/auth/* while allowing GET get-session and 
 
   assert.equal((await app.request(`${BASE_URL}/v1/auth/get-session`)).status, 200);
   assert.equal((await app.request(`${BASE_URL}/v1/health`)).status, 200);
+});
+
+test('Google matching a verified email requires explicit linking and preserves identity', async () => {
+  const stores = memoryStores();
+  const auth = createAuth(stores.auth, authConfig({
+    trustedOrigins: [ORIGIN],
+    google: { clientId: 'test', clientSecret: 'test' },
+  }));
+  const ctx = await auth.$context;
+  const email = 'pilot@example.com';
+  const login = await auth.handler(jsonReq('/v1/auth/sign-up/email', {
+    email, password: 'test-password-123', name: 'Pilot',
+  }));
+  const cookie = cookieHeader(login);
+  const { user } = await login.json() as { user: { id: string } };
+  await ctx.internalAdapter.updateUser(user.id, { handle: 'pilot01', emailVerified: true });
+  const provider = ctx.socialProviders[0];
+  provider.validateAuthorizationCode = async () => ({ accessToken: 'test' });
+  provider.getUserInfo = async () => ({
+    user: { email, emailVerified: true, name: 'Other Name' }, data: { sub: 'google-id' },
+  });
+
+  const start = (link: boolean, cookie = '') => auth.handler(jsonReq(
+    '/v1/auth/' + (link ? 'link-social' : 'sign-in/social'),
+    { provider: 'google', callbackURL: ORIGIN, errorCallbackURL: ORIGIN + '/retry' },
+    { cookie },
+  ));
+  async function callback(res: Response, cookie = '') {
+    const { url } = await res.json() as { url: string };
+    const state = new URL(url).searchParams.get('state')!;
+    return auth.handler(new Request(BASE_URL + '/v1/auth/callback/google?code=test&state=' + encodeURIComponent(state), {
+      headers: { cookie: [cookie, cookieHeader(res)].filter(Boolean).join('; ') },
+    }));
+  }
+  const rejected = await callback(await start(false));
+  assert.equal(rejected.headers.get('location'), ORIGIN + '/retry?error=account_not_linked');
+  assert.equal(stores.auth.tables.account.length, 1);
+  assert.equal(stores.auth.tables.session.length, 1);
+  assert.equal((await start(true)).status, 401);
+
+  const linked = await callback(await start(true, cookie), cookie);
+  assert.equal(linked.headers.get('location'), ORIGIN);
+  const accounts = await ctx.internalAdapter.findAccounts(user.id);
+  assert.ok(accounts.some(a => a.providerId === 'google'));
+  const returning = await callback(await start(false));
+  assert.equal(returning.headers.get('location'), ORIGIN);
+  assert.ok(cookieHeader(returning).includes('session_token'));
+  const saved = await ctx.internalAdapter.findUserById(user.id);
+  assert.equal(saved?.name, 'Pilot');
+  assert.ok(saved && 'handle' in saved && saved.handle === 'pilot01');
 });

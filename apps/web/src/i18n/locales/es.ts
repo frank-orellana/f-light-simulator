@@ -1218,6 +1218,7 @@ export const es: Messages = {
       network: 'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.',
       rate_limited: 'Demasiados intentos. Espera un minuto e inténtalo de nuevo.',
       email_delivery_not_configured: 'Los códigos por correo todavía no están activos en este servidor.',
+      account_not_linked: 'Ya hay una cuenta con este correo. Inicia sesión en ella y vincula Google desde allí.',
       invalid_password: 'La contraseña debe tener al menos 8 caracteres.',
       handle_taken: 'Ese usuario ya está en uso.',
       generic: 'Algo salió mal. Inténtalo de nuevo.',

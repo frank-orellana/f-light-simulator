@@ -1232,6 +1232,7 @@ export const en = {
       network: 'Could not reach the server. Check your connection and try again.',
       rate_limited: 'Too many attempts. Please wait a minute and try again.',
       email_delivery_not_configured: 'Email codes are not enabled on this server yet.',
+      account_not_linked: 'This email has an account, sign in to it and link from there.',
       invalid_password: 'Password must be at least 8 characters.',
       handle_taken: 'That handle is already taken.',
       generic: 'Something went wrong. Please try again.',

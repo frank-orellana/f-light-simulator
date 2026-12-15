@@ -598,7 +598,7 @@ never store IP addresses. The game stays playable without an account.
         downloading `f-light-account.json`).
       - [ ] A "sign in to keep your progress on all devices" note on the welcome screen and
         after a first result worth keeping (never a wall before playing).
-- [ ] Enforce explicit linking across providers. Test matching-email rejection, signed-in
+- [P] Enforce explicit linking across providers. Test matching-email rejection, signed-in
       linking, preserved identity and last-method protection. Localize the collision message.
 - [ ] Implement name suggestions, optional persona import and consistent cross-platform labels.
 - [ ] Enforce moderation on the server. Test look-alikes and concurrent claims. Store rename

@@ -83,6 +83,13 @@ watch(() => props.user, (u) => {
 }, { immediate: true });
 
 onMounted(() => {
+  const url = new URL(location.href);
+  if (url.searchParams.get('authReturn') === 'google') {
+    error.value = url.searchParams.get('error') === 'account_not_linked'
+      ? t.account.errors.account_not_linked : t.account.errors.generic;
+    for (const key of ['authReturn', 'error', 'error_description']) url.searchParams.delete(key);
+    history.replaceState(history.state, '', url);
+  }
   void refreshDetails();
 });
 

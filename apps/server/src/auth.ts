@@ -86,6 +86,8 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
     account: {
       accountLinking: {
         enabled: true,
+        disableImplicitLinking: true,
+        updateUserInfoOnLink: false,
         // Players may never unlink their last remaining sign-in method.
         allowUnlinkingAll: false,
       },

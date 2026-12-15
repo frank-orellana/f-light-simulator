@@ -153,10 +153,12 @@ export async function resetPasswordWithOtp(email: string, otp: string, password:
 }
 
 export async function startGoogleAuth(link = false, callbackURL = location.href): Promise<ApiResult<void>> {
+  const errorURL = new URL(callbackURL, location.href);
+  errorURL.searchParams.set('authReturn', 'google');
   const endpoint = link ? '/v1/auth/link-social' : '/v1/auth/sign-in/social';
   const res = await apiFetch<{ url?: string }>(endpoint, {
     method: 'POST',
-    body: JSON.stringify({ provider: 'google', callbackURL }),
+    body: JSON.stringify({ provider: 'google', callbackURL, errorCallbackURL: errorURL.href }),
   });
   if (!res.ok) return res;
   if (!res.data?.url) return { ok: false, code: 'missing_redirect', status: 500 };
