@@ -13,6 +13,7 @@
     "bench": "node apps/web/e2e/bench.ts",
     "shot": "node apps/web/e2e/shot.ts",
     "prof": "node apps/web/e2e/prof.ts",
+    "stats": "node apps/server/scripts/stats.ts",
     "db:pull": "pnpm --filter @f-light/server db:pull",
     "controllers:export": "pnpm --filter @f-light/server controllers:export",
     "models": "pnpm --filter @f-light/tools models",
