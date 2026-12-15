@@ -198,6 +198,18 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   }
   box('rearSill', [w, 0.6 * t, 1.4 * t], [0, sill, back], frame);
   box('rearMullion', [0.6 * t, roof - sill, 0.6 * t], [0, (roof + sill) / 2, back], frame);
+  // Trim: a lighter panel inside each door with an armrest and a handle, carpet on the floor
+  // and a headliner under the roof.
+  const panel = paint('cabinDoorPanel', 0.42, 0.4, 0.37);
+  const inner = w / 2; // the doors' inner face
+  for (const x of [-1, 1]) {
+    box('doorPanel', [0.01 * w, 0.36 * w, 0.6 * depth], [x * (inner - 0.005 * w), sill - 0.22 * w, midZ - 0.05 * w], panel);
+    box('armrest', [0.05 * w, 0.035 * w, 0.3 * w], [x * (inner - 0.035 * w), sill - 0.17 * w, -0.05 * w], trim);
+    box('doorHandle', [0.02 * w, 0.02 * w, 0.08 * w], [x * (inner - 0.02 * w), sill - 0.08 * w, 0.18 * w], frame);
+  }
+  box('carpet', [w, 0.006 * w, depth], [0, floor + 0.003 * w, midZ], paint('cabinCarpet', 0.12, 0.13, 0.15));
+  box('headliner', [w, 0.008 * w, windscreenTop - back - t], [0, roof - 0.004 * w, (windscreenTop + back) / 2],
+    paint('cabinHeadliner', 0.68, 0.66, 0.62));
 
   // The seats: the pilot's under the eye, its back low enough to look back over, and a bench
   // for two against the rear wall.
