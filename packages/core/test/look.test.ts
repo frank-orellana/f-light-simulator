@@ -37,3 +37,12 @@ test('a hat drives looking sideways on its x and up on its y, both on its one ch
   assert.equal(readControls([0, 0, 0, 0, -1], m).aux!.lookUp, 1, 'up');
   assert.equal(readControls([0, 0, 0, 0, 9 / 7], m).aux!.lookSide, 0, 'let go');
 });
+
+test('the player can keep the view where it was turned: it stays, and a new turn still moves it', () => {
+  let look = stepLook(lookAhead(), 1, 0, 0.5, true);
+  const turned = look.yaw;
+  look = stepLook(look, 0, 0, LOOK_STAY + 5, true);
+  assert.equal(look.yaw, turned, 'still turned long after');
+  look = stepLook(look, -1, 0, 0.5, true);
+  assert.ok(Math.abs(look.yaw) < 1e-9, 'turned back by hand');
+});

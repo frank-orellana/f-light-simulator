@@ -200,6 +200,8 @@ export const en = {
   switchPosition: (n: number, of: number) => `${n} of ${of}`,
   shareUsage: 'Share anonymous usage data',
   restartInPlace: 'After a crash, restart where it happened',
+  lookStays: 'Looking around: the view stays turned',
+  lookStaysNote: 'Off: 3 s after you let go of the look controls it glides back to the front. Reset view (C) recentres it either way.',
   raceGuide: 'Race guide line',
   raceGuideNote: 'The neon line through a race\'s gates: as each track sets it, or the same for every track.',
   raceGuides: { track: 'Track\'s', full: 'Whole course', ahead: 'Next gates', off: 'Off' },

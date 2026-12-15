@@ -1,7 +1,8 @@
 // Looking around: where the view turns from straight ahead, moved by the look controls
 // (lookSide, lookUp: a hat, a stick, keys). Held off centre it turns at a steady rate; left
 // alone it stays there a moment, then glides back to straight ahead, as chase cameras do in
-// most games. resetView, a new view or a reset bring it back at once.
+// most games, or stays turned if the player chose that (profile lookStays). resetView, a new
+// view or a reset bring it back at once.
 
 export interface Look {
   /** Radians right of straight ahead, -π..π: round to the back either way. */
@@ -32,8 +33,11 @@ export const isAhead = (look: Look) => look.yaw === 0 && look.pitch === 0;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** The look after dt seconds with the controls held at side (right +) and up (up +), -1..1. */
-export function stepLook(look: Look, side: number, up: number, dt: number): Look {
+/**
+ * The look after dt seconds with the controls held at side (right +) and up (up +), -1..1.
+ * stays: left alone, it stays turned instead of going back.
+ */
+export function stepLook(look: Look, side: number, up: number, dt: number, stays = false): Look {
   const turn = (v: number) => (Math.abs(v) > LOOK_DEAD ? Math.max(-1, Math.min(1, v)) * LOOK_RATE * dt : 0);
   const right = turn(side), higher = turn(up);
   if (right || higher) {
@@ -44,7 +48,7 @@ export function stepLook(look: Look, side: number, up: number, dt: number): Look
     };
   }
   const still = look.still + dt;
-  if (still <= LOOK_STAY) return { ...look, still };
+  if (stays || still <= LOOK_STAY) return { ...look, still };
   const left = Math.exp(-LOOK_BACK * dt), yaw = look.yaw * left, pitch = look.pitch * left;
   return Math.hypot(yaw, pitch) < LOOK_AHEAD ? lookAhead() : { yaw, pitch, still };
 }

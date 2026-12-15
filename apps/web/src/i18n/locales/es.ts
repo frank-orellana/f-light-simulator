@@ -200,6 +200,8 @@ export const es: Messages = {
   switchPosition: (n: number, of: number) => `${n} de ${of}`,
   shareUsage: 'Compartir datos de uso anónimos',
   restartInPlace: 'Tras un choque, reiniciar donde ocurrió',
+  lookStays: 'Mirar alrededor: la vista se queda girada',
+  lookStaysNote: 'Desactivado: 3 s después de soltar los mandos de mirar vuelve sola al frente. Restablecer vista (C) la centra en ambos casos.',
   raceGuide: 'Línea guía de carreras',
   raceGuideNote: 'La línea de neón por las puertas de una carrera: como la pone cada pista, o igual en todas.',
   raceGuides: { track: 'De la pista', full: 'Todo el recorrido', ahead: 'Próximas puertas', off: 'No' },
