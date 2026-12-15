@@ -3,7 +3,7 @@ import {
   computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
 import { NEUTRAL, type StickMode } from '@f-light/core/input';
-import { lookAhead, stepLook } from '@f-light/core/look';
+import { isAhead, lookAhead, stepLook } from '@f-light/core/look';
 import type { Quat, Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
@@ -100,8 +100,8 @@ const nextSpeed = () => { speed.value = SPEEDS[(SPEEDS.indexOf(speed.value) + 1)
 const shownView = (): View => (session.aircraft.state.crashed && (view.value === 'cockpit' || view.value === 'onboard') ? 'chase' : view.value);
 // From the ground view the aircraft must stay in sight: a smaller flying area.
 watch(view, (v) => { session.standing = v === 'ground'; }, { immediate: true });
-// Looking around (core look.ts): the look controls turn the view, and it stays turned until
-// Reset view, another view or a reset brings it back to straight ahead.
+// Looking around (core look.ts): the look controls turn the view; left alone it goes back to
+// straight ahead after a moment, and at once with Reset view, another view or a reset.
 let viewLook = lookAhead();
 function recentreView() {
   viewLook = lookAhead();
@@ -1073,7 +1073,7 @@ function frame(elapsed: number) {
   if (resetViewSwitch === 1 && lastResetViewSwitch === 0) recentreView();
   lastResetViewSwitch = resetViewSwitch;
   const side = running ? input.aux?.lookSide ?? 0 : 0, up = running ? input.aux?.lookUp ?? 0 : 0;
-  if (side || up) {
+  if (running && (side || up || !isAhead(viewLook))) {
     // At real speed, not the sim's: fast forward does not spin the head.
     viewLook = stepLook(viewLook, side, up, Math.min(elapsed, 0.1));
     renderer?.setLook(viewLook);

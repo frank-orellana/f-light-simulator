@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LOOK_RATE, LOOK_UP, lookAhead, stepLook } from '../src/look.ts';
+import { isAhead, LOOK_RATE, LOOK_STAY, LOOK_UP, lookAhead, stepLook } from '../src/look.ts';
 import { auxChannelsTaken } from '../src/auxGroups.ts';
 import { readControls, type Binding } from '../src/input.ts';
 
@@ -13,6 +13,18 @@ test('looking around: held it turns and stays, round to the back, up only so far
   assert.ok(look.yaw < 0 && Math.abs(Math.abs(look.yaw) - 3 * Math.PI / 4) < 1e-9, 'past the back, it comes round the other side');
   look = stepLook(look, 0, 1, 10);
   assert.equal(look.pitch, LOOK_UP);
+});
+
+test('left alone, the view stays a moment and then goes back to straight ahead', () => {
+  const turned = stepLook(lookAhead(), -1, 1, 0.5);
+  let look = turned;
+  for (let t = 0; t < LOOK_STAY - 0.1; t += 1 / 60) look = stepLook(look, 0, 0, 1 / 60);
+  assert.deepEqual([look.yaw, look.pitch], [turned.yaw, turned.pitch], 'still there');
+  look = stepLook(look, -1, 0, 1 / 60);
+  for (let t = 0; t < 1; t += 1 / 60) look = stepLook(look, 0, 0, 1 / 60);
+  assert.ok(look.yaw < turned.yaw, 'turned again: the wait starts over');
+  for (let t = 0; t < LOOK_STAY + 2; t += 1 / 60) look = stepLook(look, 0, 0, 1 / 60);
+  assert.ok(isAhead(look), 'exactly ahead');
 });
 
 test('a hat drives looking sideways on its x and up on its y, both on its one channel', () => {
