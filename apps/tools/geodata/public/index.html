@@ -1093,6 +1093,7 @@ function renderPlacesManager(){
             `<button class="sm pmMapBtn" data-slug="${esc(p.slug)}" data-tip="Jump to this airport on the Explore map and show its footprint.">Map</button>`+
             `<button class="sm pm3dBtn" data-slug="${esc(p.slug)}" data-tip="Open this built place in the 3D simulator dev preview.">3D</button>`+
             `<button class="sm pmRebBtn" data-slug="${esc(p.slug)}" ${running?'disabled':''} data-tip="Rebuild this place with current builder v${S.builderVersion}.">Rebuild</button>`+
+            `<button class="sm pmArchBtn" data-slug="${esc(p.slug)}" ${running?'disabled':''} data-tip="Move this built place to data/places-archive/ (kept, not deleted) and drop it from places/index.json. A copy already synced to apps/web stays there.">Archive</button>`+
             `<button class="sm ${p.syncState!=='synced'&&p.shippable?'primary':''} pmSyncOneBtn" data-slug="${esc(p.slug)}" ${syncDis?'disabled':''} data-tip="${p.syncState==='synced'?'Already synced to apps/web/public/places/':p.shippable?'Copy this build into apps/web/public/places/ and update index.json.':'Blocked from shipping (check licence reasons).'}">${p.syncState==='synced'?'Synced':'Sync'}</button>`+
           `</div></td>`+
         `</tr>`;
@@ -1112,6 +1113,12 @@ function renderPlacesManager(){
   root.querySelectorAll('.pmMapBtn').forEach(btn=>btn.onclick=()=>jumpToPlaceOnMap(btn.dataset.slug,true));
   root.querySelectorAll('.pm3dBtn').forEach(btn=>btn.onclick=()=>window.open(`http://localhost:5173/?preview=${encodeURIComponent(btn.dataset.slug)}`,'_blank'));
   root.querySelectorAll('.pmRebBtn').forEach(btn=>btn.onclick=()=>startBatch('slugs',[btn.dataset.slug]));
+  root.querySelectorAll('.pmArchBtn').forEach(btn=>btn.onclick=async()=>{
+    const slug=btn.dataset.slug;
+    if(!confirm(`Archive ${slug}? Its folder moves to data/places-archive/ and it leaves places/index.json. A copy already synced to apps/web stays there.`))return;
+    try{const r=await post(`/api/places/${encodeURIComponent(slug)}/archive`,{});alert(`Archived to ${r.archivedTo}`);loadBuiltPlacesBox()}
+    catch(e){alert(e.message||String(e))}
+  });
   root.querySelectorAll('.pmSyncOneBtn').forEach(btn=>btn.onclick=async()=>{
     S.batchSyncing=true; S.batchMsg=''; renderPlacesManager();
     try{

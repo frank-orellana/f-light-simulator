@@ -17,6 +17,7 @@ import {
 } from './ourairports.ts';
 import { CACHE, DATA, INDEX_DB, PLACES_DIR, PUBLIC_DIR, ROOT, TILES_DIR, UA } from './paths.ts';
 import { BUILDER_VERSION, ftToM } from './place/manifest.ts';
+import { writePlacesIndex } from './place/placesIndex.ts';
 import { getOrBakeWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
 import { SyncError, syncPlaceToWeb, type SyncPlaceResult } from './place/sync.ts';
 import { enrichAirportMapItems, getPoiDetail, listFeaturedPois, loadBuiltPlaces } from './poi.ts';
@@ -644,6 +645,29 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
           : [],
       })),
     });
+  }
+  if (req.method === 'POST' && (m = /^\/api\/places\/([^/]+)\/archive$/.exec(p))) {
+    // Moves a built place out of the places folder (kept, not deleted) and rewrites index.json.
+    const slug = decodeURIComponent(m[1]);
+    const dir = path.join(PLACES_DIR, slug);
+    if (!/^[\w.-]+$/.test(slug) || slug.startsWith('.') || !fs.existsSync(path.join(dir, 'place.json'))) {
+      throw httpErr(404, 'no such built place');
+    }
+    const building = [...BUILD_JOBS.values()].some((j) => j.status === 'running') || ACTIVE_BATCH?.status === 'running';
+    if (building) throw httpErr(409, 'Wait for the running build to finish.');
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+    const archive = path.join(DATA, 'places-archive');
+    const to = path.join(archive, `${slug}-${stamp}`);
+    await fsp.mkdir(archive, { recursive: true });
+    try {
+      await fsp.rename(dir, to);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
+      await fsp.cp(dir, to, { recursive: true });
+      await fsp.rm(dir, { recursive: true });
+    }
+    writePlacesIndex(PLACES_DIR);
+    return send(res, 200, { slug, archivedTo: to });
   }
   if (req.method === 'POST' && p === '/api/batch-build') {
     const body = await readBody<{

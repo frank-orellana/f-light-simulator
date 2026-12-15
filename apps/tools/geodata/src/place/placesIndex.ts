@@ -1,0 +1,24 @@
+// places/index.json: every built place under a places folder, as f-light-simulator reads them.
+// Written after each build (buildPlace.ts) and when a place is archived (server.ts).
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { INDEX_SCHEMA, type PlaceIndex, type PlaceManifest } from './manifest.ts';
+
+/** Rewrites placesDir/index.json from the place.json files in its folders; returns the count. */
+export function writePlacesIndex(placesDir: string): number {
+  const index: PlaceIndex = { schema: INDEX_SCHEMA, generated: new Date().toISOString(), places: [] };
+  for (const d of readdirSync(placesDir, { withFileTypes: true })) {
+    const path = join(placesDir, d.name, 'place.json');
+    if (!d.isDirectory() || !existsSync(path)) continue;
+    const m = JSON.parse(readFileSync(path, 'utf8')) as PlaceManifest;
+    index.places.push({
+      id: m.id, slug: m.slug, name: m.name, kind: m.kind, lat: m.origin.lat, lon: m.origin.lon, version: m.version,
+      path: `${d.name}/place.json`,
+      bytes: m.files.reduce((n, f) => n + f.bytes, statSync(path).size),
+      shippable: m.release.shippable,
+    });
+  }
+  index.places.sort((a, b) => (a.id < b.id ? -1 : 1));
+  writeFileSync(join(placesDir, 'index.json'), JSON.stringify(index, null, 2) + '\n');
+  return index.places.length;
+}
