@@ -29,7 +29,7 @@ export const en = {
   },
   done: 'Done',
   soundVolume: 'Volume',
-  soundNote: 'Motor, wind, crashes and the stall warning. A first version: made by the game, not recorded.',
+  soundNote: 'Motor or engine, wind, wheels rolling, crashes and the stall warning. A first version: made by the game, not recorded.',
   controllerFilesNote: 'Export one to a file to keep it or use it on another device.',
   stickModeShort: (mode: number) => `Mode ${mode}`,
   osd: {

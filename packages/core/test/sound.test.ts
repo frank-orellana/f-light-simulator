@@ -32,6 +32,19 @@ test('a helicopter sounds by its rotor speed', () => {
   assert.ok(s.engineHz > 50 && s.engine > 0.3);
 });
 
+test('a piston engine sounds its own way; wheels rolling on the ground are heard, not in the air', () => {
+  const electric = { rpm: 9000, volts: 11, amps: 10, charge: 1, thrust: 5 };
+  const engine = { rpm: 2400, volts: 0, amps: 0, charge: 1, thrust: 500 };
+  assert.equal(soundLevels(state({ power: electric })).piston, false);
+  assert.equal(soundLevels(state({ power: engine })).piston, true);
+  assert.equal(soundLevels(state({ velocity: [0, 0, 0.2] })).roll, 0, 'standing still');
+  const slow = soundLevels(state({ velocity: [0, 0, 5] })).roll, fast = soundLevels(state({ velocity: [0, 0, 30] })).roll;
+  assert.ok(slow > 0 && slow < fast && fast === 1);
+  assert.equal(soundLevels(state({ velocity: [0, 0, 30], onGround: false })).roll, 0, 'flying');
+  const rotor = { rpm: 1, engine: 0.5, governor: true } as AircraftState['rotor'];
+  assert.equal(soundLevels(state({ rotor, velocity: [0, 0, 5] })).roll, 0, 'skids');
+});
+
 test('volume: kept within 0..1, the default when missing or bad, and in old profiles', () => {
   assert.equal(normalizeVolume(2), 1);
   assert.equal(normalizeVolume(-1), 0);

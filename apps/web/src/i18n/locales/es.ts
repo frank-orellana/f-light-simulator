@@ -32,7 +32,7 @@ export const es: Messages = {
   },
   done: 'Listo',
   soundVolume: 'Volumen',
-  soundNote: 'Motor, viento, choques y el aviso de pérdida. Una primera versión: generada por el juego, no grabada.',
+  soundNote: 'Motor, viento, ruedas rodando, choques y el aviso de pérdida. Una primera versión: generada por el juego, no grabada.',
   controllerFilesNote: 'Exporta uno a un archivo para guardarlo o usarlo en otro dispositivo.',
   stickModeShort: (mode: number) => `Modo ${mode}`,
   osd: {
