@@ -135,8 +135,6 @@ Known issues, to deal with later:
 - [ ] Dev server, dev only:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.
-      - [ ] A page left open while render code changes can report "program is null" (hot
-        reload swapping modules under a running scene).
 - [ ] Window bands and roofs show through the boundary wall from outside the flying area
       (depth bias); only free cameras get there.
 - [ ] Boundary haze wall: check it up close on a phone and on a computer.
@@ -225,23 +223,22 @@ Known issues, to deal with later:
         stays turned, or MSFS-style quick views.
       - [x] Recentre the view (`resetView`, key C; MSFS: Reset Cockpit View); changing view and
         resetting recentre too.
-      - [ ] In WebXR, recentre the headset on `resetView`.
+      - [x] In WebXR, recentre the headset on `resetView` (untried on a headset).
       - [x] Parking brake toggle, separate from the held wheel brake (MSFS: button A). Key P.
         Shown in the airplane controls OSD.
       - [x] Spoilers or airbrake toggle, for gliders and jets (MSFS: button Y). Key O.
-      - [ ] Draw the spoilers on the wing.
+      - [x] Draw the spoilers on the wing: panels stand up 60° on the inner wing (3D models).
       - [ ] Tune each airplane's own spoiler strength (`AirplaneSpec.spoilers`; all use the
         shared default for now).
       - [x] The in-game menu or pause on MENU, as on a gamepad's Start (`menu`, a press).
       - [ ] A standard gamepad's Start (button 9) as the default for `menu`.
-      - [ ] Checklist display for full-size aircraft and training steps (MSFS: a base button).
+      - [x] Checklist display for full-size aircraft (the key left of 1, core `checklists.ts`).
+      - [ ] Checklists as training steps.
 - [ ] The easy and trainer levels' own rates are still fixed.
 - [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
       profile, opened from the selection screens, before or during a flight). Built: the FPV
       camera angle, and rates (a quad's Betaflight rates per axis, an airplane's dual rates and
       expo). Next:
-      - [ ] The FPV camera's field of view per camera (now a per-view setting in Settings >
-        Graphics; per camera would fit real lenses).
       - [ ] A rate switch: low/high rates on a controller switch.
 - [ ] Realism setting, beside the assist level: relaxed (engine running, ready to go, quick
       resets) or realistic. Each realistic part on its own:
@@ -249,14 +246,15 @@ Known issues, to deal with later:
       - [ ] Start the engine.
       - [ ] Taxi with brakes and nose-wheel steering.
       - [ ] Flap limits.
-      - [ ] RC: battery sag and a flight timer.
-      - [ ] Full size: fuel and checklists.
+      - [ ] RC: battery sag and a flight timer. Both are in for everyone now (the pack sags
+        under load; a Timer field in the flight data); decide what the realistic setting adds.
+      - [ ] Full size: fuel and checklists. Both are in (fuel with the flight-time setting, the
+        checklist on a key); decide what the realistic setting adds.
       - [ ] Wind and turbulence, once there are any (flight model step 5).
 - [ ] Assist follow-ups:
       - [ ] An airplane's easy level could also hold speed (auto throttle).
       - [ ] Tune the levels with real pilots (easy's dive limit near the ground, 15 m to 3 m,
         included).
-- [ ] Mouse: pitch and roll with the mouse.
 - [ ] Phone as a controller: a page or app on the same network that controls the PC session
       with touch sticks.
       - [ ] Pairing the phone with the PC session (shares the room mechanism; see Realtime
@@ -265,7 +263,6 @@ Known issues, to deal with later:
       - [ ] Controls from the phone into the game as one more controller.
 - [ ] Marshfield:
       - [ ] Building heights from lidar (3DEP surface minus ground) instead of guesses.
-      - [ ] Hangar doors facing the taxiway.
       - Trees beyond the 2 km square: see Trees and vegetation.
 
 ## Trees and vegetation
@@ -312,23 +309,15 @@ The plan is TREES.md; steps in its order.
 
 ## Aircraft and modes
 - [ ] More airplanes, including aerobatic ones.
-- [ ] Full cockpits for the full-size aircraft, starting with the tourer. Now plain boxes,
-      closed below the windows (`render/cabin.ts`).
-      - [ ] Seats.
-      - [ ] Side and rear windows with frames.
-      - [ ] Door panels, floor and roof trim.
+- [ ] Full cockpits for the full-size aircraft, starting with the tourer. Now boxes: frame,
+      window frames, seats, door panels, carpet and headliner (`render/cabin.ts`).
       - [ ] A modelled panel with switches and levers that move.
 - [ ] Tourer follow-ups:
-      - [ ] A yoke and rudder pedals in the cabin, moving with the controls.
-      - [ ] Turn coordinator and compass in the cabin.
-      - [ ] Fuel gauge in the cabin; fuel burns in the realistic setting and shows in the
-        flight data.
-      - [ ] Flaps and surfaces moving on the 3D model.
       - [ ] Tune the spiral and phugoid (big pitch swings hands off).
 - [ ] Helicopter follow-ups (`heliTrainer`, the 450; `heliPiston`, the piston trainer):
       - [ ] A start-up and spool-up procedure: both start spun up at their governed rpm.
-      - [ ] A helicopter cabin and instruments (rotor and engine tachometer, manifold pressure)
-        in place of the airplane's.
+      - [ ] A manifold pressure gauge in the helicopter cabin (its cyclic, collective and dual
+        tachometer are in).
       - [ ] Validate the estimates (docs/aircraft-open-questions.md) with an RC pilot and a
         helicopter instructor; the 450 in acro tops out near 360°/s of its 400 (cyclic
         authority).
@@ -353,7 +342,6 @@ The plan is TREES.md; steps in its order.
       - [ ] An airplane without a motor.
       - [ ] Thermals, later.
       - [ ] Slope lift, later (with flight model step 5).
-- [ ] Show propellers, ailerons and other moving parts.
 - [ ] Training mode: guided lessons across all five disciplines, from taxiing to landing
       (see [TRAINING.md](TRAINING.md)). Phases 1–5 are built: core runner & spawns, pooled 3D
       markers & pulsing surface callouts, weighted 70% grading & timer, redesigned training
@@ -388,14 +376,11 @@ The plan is TREES.md; steps in its order.
       - [ ] Tune the analog snow's range (250 to 900 m, an estimate).
       - [ ] A tilted 3D radio held in front of the Ground camera (the video as its screen
         texture, no extra display camera).
-      - [ ] Gimbals that move.
 
 ## Aircraft models
 - [ ] 3D models: `pnpm models` builds each airplane in Blender from its flight spec
       (tools/models), to apps/web/public/models. Cadet done (high and low detail). Next:
       - [ ] The Kestrel.
-      - [ ] Moving surfaces and prop from the mixer (parts are named, pivots on the hinges).
-      - [ ] A prop disc when spinning.
       - [ ] Model detail in the graphics presets (low file on low).
       - [ ] The low file far away (distance LOD).
       - [ ] Meshopt compression once the files grow.
@@ -455,8 +440,8 @@ The plan is TREES.md; steps in its order.
 - [ ] Welcome screen:
       - [ ] A "recommended radio controllers" link (affiliate, with its "we may earn a
         commission" note) once there is a page to link to.
-      - [ ] "How to set up your controller" opens Settings > Controls until there is a guide
-        page; link the guide page once it exists.
+      - [ ] Link "How to set up your controller" to the guide page once it exists (it opens
+        Settings > Controls until then).
 - [ ] Camera views:
       - [ ] Fine-tune camera views per aircraft.
       - [ ] Check portrait and landscape.
@@ -468,7 +453,6 @@ The plan is TREES.md; steps in its order.
 - [ ] Drone OSD:
       - [ ] Check it in flight, on a phone in both orientations and with the sizes in the
         layout editor.
-      - [ ] Compare with a real Betaflight OSD (sidebar marks, warning row, timer).
       - [ ] Later: RSSI, as Betaflight's default shows it, once there is a link quality to show.
       - [ ] Later: the same canvas in WebXR.
 - [ ] Sound: a first version is in (core `sound.ts` levels, `web/src/audio/sound.ts` synthesises
@@ -676,7 +660,6 @@ before building further.
 - [ ] Controller setup: example bindings, devices and the "240 players" figure are
   placeholders. Press steps, up/down, one button per position and Easy too are
   planned features; do not treat their presence here as built.
-- [ ] iPhone and Quest need their own welcome wording.
 - [ ] Mode screen could be skipped while only Free flight is available.
 - [ ] Disclose paid placement next to the radios link if it applies.
 - [ ] Export screenshots or PDFs from the live design if needed.
@@ -717,10 +700,12 @@ before building further.
       only AWS Terrarium (~10–30 m), preserving crisp ridge lines and real runway slope.
 - [ ] **Tree exclusion from buildings & streets (auto + manual):** coarse 10 m ESA WorldCover pixels
       can place trees inside buildings or on roads.
-      - [ ] Automatically exclude streamed/built trees overlapping building footprints (`FLWB` /
-        `buildings.json`).
-      - [ ] Automatically exclude trees in OSM road corridors (from the `transportation` layer
-        already present in cached OpenFreeMap `z14` `.pbf` tiles).
+      - [x] Automatically exclude streamed/built trees overlapping building footprints (`FLWB` /
+        `buildings.json` for built places; OSM buildings for the world's tree tiles).
+      - [x] Automatically exclude trees in OSM road corridors (from the `transportation` layer
+        already present in cached OpenFreeMap `z14` `.pbf` tiles), for the world's tree tiles.
+      - [ ] Roads for built places' trees too, from a source that may ship in place bundles (OSM
+        is ODbL; see On-demand world tiles in prod).
       - [ ] Manual tree-exclusion polygon overrides per POI in `apps/tools/geodata` for
         flagship airports.
 - [ ] **Airport details Phase 3:**
