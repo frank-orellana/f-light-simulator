@@ -29,6 +29,7 @@ import DrawingEditor from './DrawingEditor.vue';
 import Modal from './Modal.vue';
 import IssueDialog from './IssueDialog.vue';
 import GuidedSticks from './GuidedSticks.vue';
+import MergeDialog from './MergeDialog.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
 import { ACTION_GROUPS, TYPE_ICON, actionGroup, actionGroupName, actionName, meter } from './ui';
 
@@ -47,6 +48,8 @@ const emit = defineEmits<{
   /** The connected controller this page reads, if any: it does not move the focus here. */
   live: [pad: number | null];
   layoutHere: [pad: LivePad, connectionId: string];
+  /** This controller is the same as into: inputs says which input is which. */
+  merge: [into: string, inputs: Record<string, string | null>];
   'exportPortable': [modelId: string];
   'importPortable': [text: string, modelId: string];
 }>();
@@ -430,6 +433,7 @@ async function importFile(e: Event) {
 
 // --- The game's guided calibration, for the sticks: what it finds goes in as tested.
 const guiding = ref(false);
+const merging = ref(false);
 function guidedDone(mapping: Mapping, mode: StickMode) {
   const { list } = channelsFromProfile({ type: model.value?.type ?? 'radio', mapping, mode });
   const by = localStorage.getItem('controllerDb.testedBy')?.trim();
@@ -585,6 +589,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
         </div>
       </div>
       <button type="button" :title="tr.tips.editDetails" @click="editingDetails = true">✎ {{ ux.editDetails }}</button>
+      <button v-if="db.models.length > 1" type="button" :title="ux.merge.tip" @click="merging = true">⇄ {{ ux.merge.open }}</button>
     </div>
 
     <div class="layout-bar">
@@ -849,6 +854,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
       <div><button type="button" :title="tr.tips.addIssue" @click="editingIssue = 'new'">＋ {{ tr.addIssue }}</button></div>
       <p class="small faint">{{ ux.issuesElsewhere }}</p>
     </div>
+    <MergeDialog v-if="merging" :db="db" :model-id="modelId" :busy="busy" @done="(into, map) => emit('merge', into, map)" @close="merging = false" />
     <GuidedSticks v-if="guiding && live && model" :pad="live.pad.index" :axes="live.pad.axes" :type="model.type" :channel-name="channelName"
       @done="guidedDone" @close="guiding = false" />
     <IssueDialog v-if="editingIssue" :db="db" :busy="busy" :issue="editingIssue === 'new' ? null : editingIssue" :model-id="modelId" :sys="sys"

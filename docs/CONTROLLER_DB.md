@@ -143,6 +143,12 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
     (`mapChannel` in `edit.ts`): another input on that channel is unmapped, and the input
     keeps one channel per way. With no layout for this browser, the dialog offers New layout
     for this browser first. The dialog shows what each of its channels reads now.
+- **Merging:** Merge into… on a controller's page makes two entries for one product into one
+  (`merge.ts`). Entries whose layouts share a key or an id are offered first. Inputs are
+  matched by id, label and button number, to check in the dialog; one with no match is added.
+  Connections, layouts (with the keys and ids they match), issues and the photo move, then
+  the duplicate is removed. For the same fact the better status wins. Keep the seed's entry:
+  a removed one comes back with the next Load the looked-up data.
 - **Guided stick setup:** with the layout read live, the layout bar's Guided stick setup runs
   the game's guided calibration for the sticks only (`useCalibration`): move everything, let
   go, then power, yaw, pitch and roll. Each goes to the input with that action (a new input

@@ -18,6 +18,7 @@ import { PAD_VALUES } from './padValues';
 import CapturePanel from './CapturePanel.vue';
 import IssuesPage from './IssuesPage.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
+import { mergeModels } from '@f-light/core/controllers/merge';
 import XrSeenCard from './XrSeenCard.vue';
 import { TYPE_ICON } from './ui';
 import {
@@ -101,6 +102,17 @@ async function run(task: () => Promise<unknown>, done?: string) {
 const save = (kind: RecordKind, record: AnyRecord) => run(() => api.put(kind, record), tr.saved);
 const saveMany = (list: [RecordKind, AnyRecord][]) => run(async () => { for (const [k, r] of list) await api.put(k, r); }, tr.saved);
 const remove = (kind: RecordKind, id: string) => run(() => api.remove(kind, id), tr.removed);
+/** Moves everything of one controller into another, then removes it. It goes last, so nothing
+ *  is lost if a write fails on the way. */
+const merge = (from: string, into: string, inputs: Record<string, string | null>) => run(async () => {
+  const d = db.value!;
+  const of = (id: string) => d.models.find((m) => m.id === id);
+  for (const e of mergeModels(d, from, into, inputs)) await api.put(e.kind, e.value);
+  if (of(from)?.image && !of(into)?.image) await api.putImage(into, await api.getImage(from));
+  await api.remove('model', from);
+  page.value = { page: 'model', id: into };
+  window.history.replaceState({ cdb: plain(page.value) }, '');
+}, ux.merge.done);
 const loadSeed = () => run(async () => { const r = await api.seed(); tell(tr.seedLoaded(r.written, r.kept)); });
 const loadSeen = async () => { try { seen.value = await api.seen(); } catch (e) { tell(why(e), true); } };
 
@@ -382,6 +394,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
         @pause="(on: boolean, pad: number) => (on ? nav.paused.add(pad) : nav.paused.delete(pad))"
         @live="(pad: number | null) => (nav.shown = pad)"
         @layout-here="(p: LivePad, connectionId: string) => newLayoutHere(p, connectionId, true)"
+        @merge="(into: string, inputs: Record<string, string | null>) => merge((page as { id: string }).id, into, inputs)"
         @image="(blob: Blob | null, id: string) => run(() => (blob ? api.putImage(id, blob) : api.removeImage(id)), tr.saved)"
         @export-portable="(id: string) => exportController(id)"
         @import-portable="(text: string, id: string) => importPortable(text, 'controller', id)"
