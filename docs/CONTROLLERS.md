@@ -86,8 +86,8 @@ hard-coded layout.
 
 Digital inputs (keys, hats, button pairs) jump from 0 to full. For roll, pitch and yaw they
 must start at part of the throw and ramp (`DIGITAL_START`, `DIGITAL_FULL`, `DIGITAL_RAMP`), or
-a tap flicks the aircraft over. Built: keys and hats. Gap: split pairs of buttons (standard
-d-pad, wheel paddles) do not ramp yet.
+a tap flicks the aircraft over. Built: keys, hats and split pairs of buttons (standard
+d-pad, wheel paddles).
 
 ### Conditioning
 Between the raw value and the function:
