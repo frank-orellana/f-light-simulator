@@ -1,5 +1,5 @@
 // A drone's OSD, drawn like Betaflight's default one: craft name, artificial horizon, sidebars,
-// crosshair, battery, flight mode, timer and warnings in white with a black outline, no background.
+// crosshair, battery, current draw and mAh drawn, flight mode, timer and warnings in white with a black outline, no background.
 // Drawn on a 2D canvas with no Vue or DOM beyond the context, so the same drawing can be shown
 // as an OSD element (OsdDrone.vue) and, later, as a texture in front of the camera in WebXR.
 import { HORIZON_MAX } from '@f-light/core/instruments';
@@ -9,6 +9,8 @@ export interface DroneOsdFrame {
   pitch: number; roll: number;
   /** Battery volts; undefined for none. */
   volts?: number;
+  /** Current draw, A, and what the flight has drawn from the pack, mAh; undefined for none. */
+  amps?: number; drawn?: number;
   /** Betaflight's name of the flight mode (core BETAFLIGHT_MODES); undefined for none. */
   mode?: string;
   /** The craft name, shown at the top in capitals as Betaflight does; undefined for none. */
@@ -92,6 +94,9 @@ export function drawDroneOsd(ctx: CanvasRenderingContext2D, w: number, h: number
   if (f.volts !== undefined) text(`${f.volts.toFixed(1)}V`, margin, bottom, 'left');
   if (f.mode) text(f.mode, cx, bottom, 'center');
   text(f.time, w - margin, bottom, 'right');
+  // The row above: current draw over the battery, mAh drawn over the timer.
+  if (f.amps !== undefined) text(`${f.amps.toFixed(1)}A`, margin, bottom - row, 'left');
+  if (f.drawn !== undefined) text(`${Math.round(f.drawn)}mAh`, w - margin, bottom - row, 'right');
 
   // Craft name: top row, centred.
   if (f.name) text(f.name.toUpperCase(), cx, row * 0.6, 'center');
