@@ -191,6 +191,16 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   box('roof', [w + 2 * t, t, windscreenTop - back], [0, roof + t / 2, (windscreenTop + back) / 2], frame);
   box('bow', [w, t, t], [0, roof, windscreenTop], frame);
 
+  // The seats: the pilot's under the eye, its back low enough to look back over, and a bench
+  // for two against the rear wall.
+  const seat = paint('cabinSeat', 0.3, 0.26, 0.22);
+  const cushion = 0.07 * w;
+  box('seat', [0.42 * w, cushion, 0.34 * w], [0, floor + 0.2 * w, -0.02 * w], seat);
+  const seatBack = box('seatBack', [0.42 * w, 0.3 * w, 0.06 * w], [0, floor + 0.37 * w, -0.2 * w], seat);
+  seatBack.rotation.x = -0.15; // reclined a little
+  box('rearSeat', [w, cushion, 0.18 * w], [0, floor + 0.2 * w, back + 0.11 * w], seat);
+  box('rearSeatBack', [w, 0.4 * w, 0.06 * w], [0, floor + 0.43 * w, back + 0.03 * w], seat);
+
   // The gauges in front of the pilot, narrow enough for a phone held upright: the basic six,
   // and to their right the tachometer over the fuel gauge.
   const r = 0.045 * w; // a little larger than life, to read on a phone
