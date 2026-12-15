@@ -77,6 +77,15 @@ export function lowerPreset(g: GraphicsSettings): GraphicsPreset | null {
   return i > 0 ? GRAPHICS_PRESETS[i - 1] : null;
 }
 
+/**
+ * Whether a device holds the frame rate at 30 (a phone in low-power mode): the averages
+ * before and after lowering the quality are both that, so lowering it did not help.
+ */
+export function heldAt30(before: number, after: number) {
+  const at30 = (fps: number) => fps >= 28 && fps <= 31;
+  return at30(before) && at30(after);
+}
+
 export type Units = 'metric' | 'imperial' | 'knots';
 export const UNITS: Units[] = ['metric', 'imperial', 'knots'];
 

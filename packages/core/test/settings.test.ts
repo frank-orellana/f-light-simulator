@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
 import {
-  defaultGraphics, defaultOsd, emptyOsdLayout, lowerPreset, normalizeGraphics, normalizeOsd, osdItemFor, osdLayoutOf, osdOpacity, osdScale, presetOf, withPreset, FOV_RANGE, OSD_SCALE, PRESETS,
+  defaultGraphics, defaultOsd, emptyOsdLayout, heldAt30, lowerPreset, normalizeGraphics, normalizeOsd, osdItemFor, osdLayoutOf, osdOpacity, osdScale, presetOf, withPreset, FOV_RANGE, OSD_SCALE, PRESETS,
 } from '../src/settings.ts';
 
 test('profiles saved before graphics and OSD settings get the defaults', () => {
@@ -137,4 +137,10 @@ test('OSD elements for some aircraft only', () => {
   assert.equal(osdItemFor('droneOsd', 'drone'), true);
   assert.equal(osdItemFor('attitude', 'drone'), false);
   assert.equal(osdItemFor('droneOsd', 'helicopter'), false);
+});
+
+test('a device holding the frame rate at 30 is told from a slow one', () => {
+  assert.ok(heldAt30(30.1, 29.8));
+  assert.ok(!heldAt30(30, 44), 'lowering helped');
+  assert.ok(!heldAt30(24, 30), 'it was slower than the limit');
 });

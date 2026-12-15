@@ -92,6 +92,7 @@ export const en = {
     presets: { low: 'Low', medium: 'Medium', high: 'High', custom: 'Custom' },
     qualityAuto: 'Chosen for this device. It is lowered automatically if the game runs slowly, until you choose one.',
     qualityNote: 'Sets the options below. Lower is faster and saves battery.',
+    heldAt30: (preset: string) => `Graphics quality back to ${preset}: this device is limiting the frame rate to 30`,
     lowered: (preset: string) => `Graphics quality lowered to ${preset} for a smoother frame rate`,
     radioVideo: 'Radio screen video',
     radioVideoNote: 'Sharpness and frame rate of the camera video on the radio\'s screen.',

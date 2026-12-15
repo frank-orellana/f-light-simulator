@@ -32,7 +32,7 @@ import { TrainingRunner, type ResolvedSpawn, type TrainingSnapshot } from '@f-li
 import { findTutorial } from '@f-light/core/tutorials';
 import { applySetup, withSetup, type AircraftSetup } from '@f-light/core/setup';
 import {
-  FOV_RANGE, emptyOsdLayout, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings,
+  FOV_RANGE, emptyOsdLayout, heldAt30, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings,
   type Orientation, type OsdPlacement, type OsdSettings, type PlacedOsdItem, type Season,
 } from '@f-light/core/settings';
 import { localProfileStore as store } from './platform/localProfileStore';
@@ -1167,6 +1167,12 @@ const MIN_REPORT = 10; // shorter stretches say little
 const SLOW_SECONDS = 20;
 const SLOW_FPS = 40;
 const recentFps: number[] = [];
+/** Seconds not counted after the settings change: building the scenery again stutters. */
+const SETTLE_SECONDS = 5;
+let settling = 0;
+/** The settings and frame rate before the preset was last lowered, till its effect is known. */
+let lowered: { from: GraphicsSettings; fps: number } | undefined;
+let held = false; // the device holds the frame rate at 30: no lower preset helps
 const frameStats = createFrameStats(checkFrameRate);
 const viewCosts = createViewCosts();
 
@@ -1188,14 +1194,28 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) repor
 
 function checkFrameRate(fps: number) {
   if (previewSlug.value) return;
+  if (settling > 0) {
+    settling--;
+    return;
+  }
   recentFps.push(fps);
   if (recentFps.length > SLOW_SECONDS) recentFps.shift();
   const g = profile.value.graphics;
   // With a frame-rate limit, slow is what the player asked for.
   if (!g.autoPreset || g.fpsLimit || recentFps.length < SLOW_SECONDS) return;
-  if (recentFps.reduce((a, b) => a + b) / recentFps.length >= SLOW_FPS) return;
+  const average = recentFps.reduce((a, b) => a + b) / recentFps.length;
+  const before = lowered;
+  lowered = undefined;
+  if (before && heldAt30(before.fps, average)) {
+    held = true;
+    void applyGraphics(before.from);
+    showHint(t.graphics.heldAt30(t.graphics.presets[presetOf(before.from) as GraphicsPreset]), 4000);
+    return;
+  }
+  if (average >= SLOW_FPS || (held && average >= 28)) return;
   const lower = lowerPreset(g);
   if (!lower) return;
+  lowered = { from: g, fps: average };
   void applyGraphics(withPreset(g, lower, true));
   showHint(t.graphics.lowered(t.graphics.presets[lower]), 4000);
 }
@@ -1227,6 +1247,7 @@ const changeGraphics = (graphics: GraphicsSettings) => applyGraphics({ ...graphi
 async function applyGraphics(graphics: GraphicsSettings) {
   reportFrames(); // what was measured belongs to the old settings
   recentFps.length = 0;
+  settling = SETTLE_SECONDS;
   const restart = graphics.antialias !== profile.value.graphics.antialias;
   profile.value.graphics = graphics;
   save();
