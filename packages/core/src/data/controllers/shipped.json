@@ -25,20 +25,28 @@
    "updatedAt": 1797206400000
   },
   {
-   "id": "t-flight-hotas-one-g0gux2",
-   "name": "T.Flight Hotas One",
+   "id": "thrustmaster-tflight-hotas-one",
+   "name": "Thrustmaster T.Flight HOTAS One",
    "maker": "Thrustmaster",
    "type": "flightstick",
-   "status": "guessed",
+   "notes": "Xbox and PC HOTAS: stick with twist, detachable throttle with a rudder rocker, POV hat, 14 buttons and 5 axes. Set the selector to PC before plugging in; the GUIDE button toggles between 4/6-axis mode (rocker coupled to the twist) and 5/8-axis mode.",
+   "status": "looked_up",
    "sources": [
     {
-     "kind": "app",
+     "kind": "web",
+     "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
      "at": "2026-12-14",
-     "note": "connected: T.Flight Hotas One (Vendor: 044f Product: b68d)"
+     "title": "T.Flight HOTAS One manual (copy)"
+    },
+    {
+     "kind": "web",
+     "url": "https://support.thrustmaster.com/en/product/t-flight-hotas-one-en/",
+     "at": "2026-12-14",
+     "title": "Thrustmaster support: T.Flight HOTAS One"
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797281868574
+   "updatedAt": 1797310071953
   }
  ],
  "inputs": [
@@ -465,8 +473,8 @@
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/b1",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/b1",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "label": "Button 1 (trigger)",
    "short": "Trigger",
    "kind": "button",
@@ -477,7 +485,7 @@
     "y": 34
    },
    "order": 7,
-   "status": "guessed",
+   "status": "looked_up",
    "sources": [
     {
      "kind": "web",
@@ -492,11 +500,11 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797299436914,
+   "updatedAt": 1797310071678,
    "actions": [
     {
      "name": "brake",
-     "status": "guessed",
+     "status": "looked_up",
      "sources": [
       {
        "kind": "web",
@@ -509,8 +517,48 @@
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/b2",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/b10",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Button B4 (10)",
+   "kind": "button",
+   "momentary": true,
+   "where": "Throttle, back: more flaps (lower) in MSFS",
+   "at": {
+    "x": 24,
+    "y": 70
+   },
+   "order": 17,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "owner",
+     "at": "2026-12-15",
+     "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
+    },
+    {
+     "kind": "owner",
+     "at": "2026-12-14"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797310071856,
+   "actions": [
+    {
+     "name": "flaps",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/b2",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "label": "Button F2 (2)",
    "short": "F2 (2)",
    "kind": "button",
@@ -536,7 +584,7 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797299422755,
+   "updatedAt": 1797310071694,
    "actions": [
     {
      "name": "flightMode",
@@ -552,8 +600,8 @@
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/b3",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/b3",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "label": "Button B1 (3)",
    "short": "B1 (3)",
    "kind": "button",
@@ -579,7 +627,7 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797299422768,
+   "updatedAt": 1797310071710,
    "actions": [
     {
      "name": "arm",
@@ -595,8 +643,8 @@
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/b4",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/b4",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "label": "Button B2 (4)",
    "short": "B2 (4)",
    "kind": "button",
@@ -622,7 +670,7 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797301792327,
+   "updatedAt": 1797310071731,
    "actions": [
     {
      "name": "resetView",
@@ -638,8 +686,8 @@
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/b5",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/b5",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "label": "Button X (5)",
    "short": "X (5)",
    "kind": "button",
@@ -665,12 +713,12 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797300940518,
+   "updatedAt": 1797310071748,
    "actions": []
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/b6",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/b6",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "label": "Button A (6)",
    "short": "A (6)",
    "kind": "button",
@@ -696,7 +744,7 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797300940532,
+   "updatedAt": 1797310071764,
    "actions": [
     {
      "name": "parkingBrake",
@@ -712,8 +760,8 @@
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/b7",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/b7",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "label": "Button B (7)",
    "short": "B (7)",
    "kind": "button",
@@ -739,7 +787,7 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797300940545,
+   "updatedAt": 1797310071778,
    "actions": [
     {
      "name": "gear",
@@ -755,8 +803,8 @@
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/b8",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/b8",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "label": "Button Y (8)",
    "short": "Y (8)",
    "kind": "button",
@@ -782,7 +830,7 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797300940556,
+   "updatedAt": 1797310071795,
    "actions": [
     {
      "name": "spoilers",
@@ -798,32 +846,8 @@
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/button-13",
-   "modelId": "t-flight-hotas-one-g0gux2",
-   "label": "Button Prev (13)",
-   "short": "Prev 13",
-   "kind": "button",
-   "momentary": true,
-   "where": "Base of throttle",
-   "at": {
-    "x": 38,
-    "y": 102
-   },
-   "order": 17,
-   "status": "guessed",
-   "sources": [
-    {
-     "kind": "owner",
-     "at": "2026-12-14"
-    }
-   ],
-   "editedBy": "owner",
-   "updatedAt": 1797299422837,
-   "actions": []
-  },
-  {
-   "id": "t-flight-hotas-one-g0gux2/button-b3-9",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/b9",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "label": "Button B3 (9)",
    "kind": "button",
    "momentary": true,
@@ -832,16 +856,21 @@
     "x": 24,
     "y": 60
    },
-   "order": 21,
+   "order": 18,
    "status": "guessed",
    "sources": [
+    {
+     "kind": "owner",
+     "at": "2026-12-15",
+     "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
+    },
     {
      "kind": "owner",
      "at": "2026-12-14"
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797300940604,
+   "updatedAt": 1797310071871,
    "actions": [
     {
      "name": "flaps",
@@ -857,49 +886,15 @@
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/button-b4-10",
-   "modelId": "t-flight-hotas-one-g0gux2",
-   "label": "Button B4 (10)",
-   "kind": "button",
-   "momentary": true,
-   "where": "Throttle, back: more flaps (lower) in MSFS",
-   "at": {
-    "x": 24,
-    "y": 70
-   },
-   "order": 20,
-   "status": "guessed",
-   "sources": [
-    {
-     "kind": "owner",
-     "at": "2026-12-14"
-    }
-   ],
-   "editedBy": "owner",
-   "updatedAt": 1797300940591,
-   "actions": [
-    {
-     "name": "flaps",
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One"
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "t-flight-hotas-one-g0gux2/button-b5-15",
-   "modelId": "t-flight-hotas-one-g0gux2",
-   "label": "Button B5 (15)",
+   "id": "thrustmaster-tflight-hotas-one/button-13",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Button Prev (13)",
+   "short": "Prev 13",
    "kind": "button",
    "momentary": true,
    "where": "Base of throttle",
    "at": {
-    "x": 66,
+    "x": 38,
     "y": 102
    },
    "order": 19,
@@ -911,20 +906,21 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797299422872,
+   "updatedAt": 1797310071810,
    "actions": []
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/button-next-14",
-   "modelId": "t-flight-hotas-one-g0gux2",
-   "label": "Button Next (14)",
+   "id": "thrustmaster-tflight-hotas-one/button-b5-15",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Button B5 (15)",
    "kind": "button",
    "momentary": true,
+   "where": "Base of throttle",
    "at": {
-    "x": 52,
+    "x": 66,
     "y": 102
    },
-   "order": 18,
+   "order": 21,
    "status": "guessed",
    "sources": [
     {
@@ -933,12 +929,34 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797299422882,
+   "updatedAt": 1797310071841,
    "actions": []
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/hat",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/button-next-14",
+   "modelId": "thrustmaster-tflight-hotas-one",
+   "label": "Button Next (14)",
+   "kind": "button",
+   "momentary": true,
+   "at": {
+    "x": 52,
+    "y": 102
+   },
+   "order": 20,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "owner",
+     "at": "2026-12-14"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797310071826,
+   "actions": []
+  },
+  {
+   "id": "thrustmaster-tflight-hotas-one/hat",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "label": "POV hat",
    "kind": "hat",
    "where": "top of the stick",
@@ -947,22 +965,17 @@
     "y": 14
    },
    "order": 6,
-   "status": "guessed",
+   "status": "looked_up",
    "sources": [
     {
      "kind": "web",
      "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
      "at": "2026-12-14",
      "title": "T.Flight HOTAS One manual (copy)"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-14",
-     "note": "copied from Thrustmaster T.Flight HOTAS One"
     }
    ],
-   "editedBy": "owner",
-   "updatedAt": 1797301792306,
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
    "actions": [
     {
      "name": "lookSide",
@@ -971,7 +984,7 @@
       {
        "kind": "owner",
        "at": "2026-12-15",
-       "note": "Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One"
+       "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
       }
      ]
     },
@@ -982,67 +995,63 @@
       {
        "kind": "owner",
        "at": "2026-12-15",
-       "note": "Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One"
+       "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
       }
      ]
     }
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/menu-button",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/menu-button",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "label": "MENU",
    "kind": "button",
    "momentary": true,
-   "where": "base of stick",
+   "where": "base",
    "at": {
     "x": 118,
     "y": 100
    },
    "order": 16,
-   "status": "guessed",
+   "status": "looked_up",
    "sources": [
     {
      "kind": "web",
      "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
      "at": "2026-12-14",
      "title": "T.Flight HOTAS One manual (copy)"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-14",
-     "note": "copied from Thrustmaster T.Flight HOTAS One"
     }
    ],
-   "editedBy": "owner",
-   "updatedAt": 1797300940580,
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
    "actions": [
     {
      "name": "menu",
      "status": "guessed",
      "sources": [
       {
-       "kind": "owner",
+       "kind": "doc",
        "at": "2026-12-14",
-       "note": "MENU opens the game menu, as a gamepad Start"
+       "note": "docs/TODO.md, Functions for HOTAS and flight stick buttons: MENU as a gamepad's Start"
       }
      ]
     }
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/rocker",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/rocker",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "label": "Rocker",
    "short": "Rocker",
    "kind": "stick",
+   "selfCentring": true,
    "where": "on the throttle; rudder when the GUIDE mode separates it",
    "at": {
     "x": 30,
     "y": 46
    },
    "order": 5,
-   "status": "guessed",
+   "status": "looked_up",
    "sources": [
     {
      "kind": "web",
@@ -1057,7 +1066,7 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797300940464,
+   "updatedAt": 1797310071649,
    "actions": [
     {
      "name": "trim",
@@ -1066,15 +1075,15 @@
       {
        "kind": "owner",
        "at": "2026-12-15",
-       "note": "Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One"
+       "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
       }
      ]
     }
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/stick-x",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/stick-x",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "label": "Stick (left/right)",
    "kind": "stick",
    "stick": "right",
@@ -1085,26 +1094,21 @@
     "y": 58
    },
    "order": 1,
-   "status": "guessed",
+   "status": "looked_up",
    "sources": [
     {
      "kind": "web",
      "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
      "at": "2026-12-14",
      "title": "T.Flight HOTAS One manual (copy)"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-14",
-     "note": "copied from Thrustmaster T.Flight HOTAS One"
     }
    ],
-   "editedBy": "owner",
-   "updatedAt": 1797299422930,
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
    "actions": [
     {
      "name": "roll",
-     "status": "guessed",
+     "status": "looked_up",
      "sources": [
       {
        "kind": "web",
@@ -1122,8 +1126,8 @@
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/stick-y",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/stick-y",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "label": "Stick (forward/back)",
    "kind": "stick",
    "stick": "right",
@@ -1134,26 +1138,21 @@
     "y": 58
    },
    "order": 2,
-   "status": "guessed",
+   "status": "looked_up",
    "sources": [
     {
      "kind": "web",
      "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
      "at": "2026-12-14",
      "title": "T.Flight HOTAS One manual (copy)"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-14",
-     "note": "copied from Thrustmaster T.Flight HOTAS One"
     }
    ],
-   "editedBy": "owner",
-   "updatedAt": 1797299422941,
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
    "actions": [
     {
      "name": "pitch",
-     "status": "guessed",
+     "status": "looked_up",
      "sources": [
       {
        "kind": "web",
@@ -1171,8 +1170,8 @@
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/throttle",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/throttle",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "label": "Throttle",
    "kind": "slider",
    "where": "detachable throttle unit",
@@ -1181,26 +1180,21 @@
     "y": 94
    },
    "order": 4,
-   "status": "guessed",
+   "status": "looked_up",
    "sources": [
     {
      "kind": "web",
      "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
      "at": "2026-12-14",
      "title": "T.Flight HOTAS One manual (copy)"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-14",
-     "note": "copied from Thrustmaster T.Flight HOTAS One"
     }
    ],
-   "editedBy": "owner",
-   "updatedAt": 1797299422952,
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
    "actions": [
     {
      "name": "throttle",
-     "status": "guessed",
+     "status": "looked_up",
      "sources": [
       {
        "kind": "web",
@@ -1217,7 +1211,7 @@
     },
     {
      "name": "collective",
-     "status": "guessed",
+     "status": "looked_up",
      "sources": [
       {
        "kind": "doc",
@@ -1229,8 +1223,8 @@
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/twist",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/twist",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "label": "Twist",
    "kind": "stick",
    "selfCentring": true,
@@ -1240,7 +1234,7 @@
     "y": 96
    },
    "order": 3,
-   "status": "guessed",
+   "status": "looked_up",
    "sources": [
     {
      "kind": "web",
@@ -1253,19 +1247,14 @@
      "url": "https://thrustmaster.com/wp-content/uploads/2024/11/TFHO_Mapping_PC_MSFS24.pdf",
      "at": "2026-12-14",
      "title": "Thrustmaster: HOTAS One mapping for MSFS 2024"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-14",
-     "note": "copied from Thrustmaster T.Flight HOTAS One"
     }
    ],
-   "editedBy": "owner",
-   "updatedAt": 1797299422962,
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
    "actions": [
     {
      "name": "yaw",
-     "status": "guessed",
+     "status": "looked_up",
      "sources": [
       {
        "kind": "web",
@@ -1283,33 +1272,28 @@
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/view-button",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/view-button",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "label": "VIEW",
    "kind": "button",
    "momentary": true,
-   "where": "base of stick",
+   "where": "base",
    "at": {
     "x": 104,
     "y": 100
    },
    "order": 15,
-   "status": "guessed",
+   "status": "looked_up",
    "sources": [
     {
      "kind": "web",
      "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
      "at": "2026-12-14",
      "title": "T.Flight HOTAS One manual (copy)"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-14",
-     "note": "copied from Thrustmaster T.Flight HOTAS One"
     }
    ],
-   "editedBy": "owner",
-   "updatedAt": 1797300940568,
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
    "actions": [
     {
      "name": "view",
@@ -1317,7 +1301,8 @@
      "sources": [
       {
        "kind": "owner",
-       "at": "2026-12-14"
+       "at": "2026-12-15",
+       "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
       }
      ]
     }
@@ -1383,18 +1368,33 @@
    "updatedAt": 1797206400000
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/usb",
-   "modelId": "t-flight-hotas-one-g0gux2",
+   "id": "thrustmaster-tflight-hotas-one/usb",
+   "modelId": "thrustmaster-tflight-hotas-one",
    "kind": "usb",
-   "status": "guessed",
+   "notes": "Selector on PC. Thrustmaster publishes a Windows driver. The Gamepad API order of its axes and buttons is not documented: capture it. 044f:b68c is the id SDL knows it by (Xbox protocol); the id in PC mode is not confirmed.",
+   "status": "looked_up",
    "sources": [
     {
-     "kind": "owner",
-     "at": "2026-12-14"
+     "kind": "web",
+     "url": "https://manuals.plus/thrustmaster/t-flight-hotas-one-joystick-manual",
+     "at": "2026-12-14",
+     "title": "T.Flight HOTAS One manual (copy)"
+    },
+    {
+     "kind": "web",
+     "url": "https://support.thrustmaster.com/en/product/t-flight-hotas-one-en/",
+     "at": "2026-12-14",
+     "title": "Thrustmaster support: T.Flight HOTAS One"
+    },
+    {
+     "kind": "web",
+     "url": "https://discourse.libsdl.org/t/sdl-joystick-add-initial-support-for-gip-flight-sticks/59617",
+     "at": "2026-12-14",
+     "title": "SDL: support for GIP flight sticks"
     }
    ],
-   "editedBy": "owner",
-   "updatedAt": 1797227846715
+   "editedBy": "seed",
+   "updatedAt": 1797206400000
   }
  ],
  "layouts": [
@@ -2546,8 +2546,8 @@
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/usb/chromium-windows-electron",
-   "connectionId": "t-flight-hotas-one-g0gux2/usb",
+   "id": "thrustmaster-tflight-hotas-one/usb/chromium-windows-electron",
+   "connectionId": "thrustmaster-tflight-hotas-one/usb",
    "match": {
     "key": "044f:b68d",
     "ids": [
@@ -2576,10 +2576,10 @@
     "at": "2026-12-14"
    },
    "editedBy": "owner",
-   "updatedAt": 1797299422984,
+   "updatedAt": 1797310071887,
    "channels": [
     {
-     "input": "t-flight-hotas-one-g0gux2/stick-y",
+     "input": "thrustmaster-tflight-hotas-one/stick-y",
      "channel": 1,
      "rest": 0.001,
      "status": "tested",
@@ -2599,7 +2599,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/stick-x",
+     "input": "thrustmaster-tflight-hotas-one/stick-x",
      "channel": 0,
      "rest": 0.001,
      "status": "tested",
@@ -2619,7 +2619,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/twist",
+     "input": "thrustmaster-tflight-hotas-one/twist",
      "channel": 5,
      "rest": 0.004,
      "status": "tested",
@@ -2639,7 +2639,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/menu-button",
+     "input": "thrustmaster-tflight-hotas-one/menu-button",
      "channel": 21,
      "rest": 0,
      "status": "tested",
@@ -2659,7 +2659,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/view-button",
+     "input": "thrustmaster-tflight-hotas-one/view-button",
      "channel": 20,
      "rest": 0,
      "status": "tested",
@@ -2679,7 +2679,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b6",
+     "input": "thrustmaster-tflight-hotas-one/b6",
      "channel": 15,
      "rest": 0,
      "status": "tested",
@@ -2699,7 +2699,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b5",
+     "input": "thrustmaster-tflight-hotas-one/b5",
      "channel": 14,
      "rest": 0,
      "status": "tested",
@@ -2719,7 +2719,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b7",
+     "input": "thrustmaster-tflight-hotas-one/b7",
      "channel": 16,
      "rest": 0,
      "status": "tested",
@@ -2739,7 +2739,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b8",
+     "input": "thrustmaster-tflight-hotas-one/b8",
      "channel": 17,
      "rest": 0,
      "status": "tested",
@@ -2759,7 +2759,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b3",
+     "input": "thrustmaster-tflight-hotas-one/b3",
      "channel": 12,
      "rest": 0,
      "status": "tested",
@@ -2779,7 +2779,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b2",
+     "input": "thrustmaster-tflight-hotas-one/b2",
      "channel": 11,
      "rest": 0,
      "status": "tested",
@@ -2799,7 +2799,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/hat",
+     "input": "thrustmaster-tflight-hotas-one/hat",
      "channel": 9,
      "hat": "x",
      "rest": 1.286,
@@ -2825,7 +2825,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/hat",
+     "input": "thrustmaster-tflight-hotas-one/hat",
      "channel": 9,
      "hat": "y",
      "rest": 1.286,
@@ -2851,7 +2851,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b1",
+     "input": "thrustmaster-tflight-hotas-one/b1",
      "channel": 10,
      "rest": 0,
      "status": "tested",
@@ -2871,7 +2871,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b4",
+     "input": "thrustmaster-tflight-hotas-one/b4",
      "channel": 13,
      "rest": 0,
      "status": "tested",
@@ -2891,7 +2891,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/button-13",
+     "input": "thrustmaster-tflight-hotas-one/button-13",
      "channel": 22,
      "rest": 0,
      "status": "tested",
@@ -2911,7 +2911,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/button-next-14",
+     "input": "thrustmaster-tflight-hotas-one/button-next-14",
      "channel": 23,
      "rest": 0,
      "status": "tested",
@@ -2931,7 +2931,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/button-b5-15",
+     "input": "thrustmaster-tflight-hotas-one/button-b5-15",
      "channel": 24,
      "rest": 0,
      "status": "tested",
@@ -2951,7 +2951,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/button-b4-10",
+     "input": "thrustmaster-tflight-hotas-one/b10",
      "channel": 19,
      "rest": 0,
      "status": "tested",
@@ -2971,7 +2971,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/button-b3-9",
+     "input": "thrustmaster-tflight-hotas-one/b9",
      "channel": 18,
      "rest": 0,
      "status": "tested",
@@ -2991,7 +2991,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/throttle",
+     "input": "thrustmaster-tflight-hotas-one/throttle",
      "channel": 2,
      "sign": -1,
      "rest": -0.506,
@@ -3012,7 +3012,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/rocker",
+     "input": "thrustmaster-tflight-hotas-one/rocker",
      "channel": 7,
      "rest": 0.004,
      "status": "tested",
@@ -3034,8 +3034,8 @@
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/usb/chromium-windows-web",
-   "connectionId": "t-flight-hotas-one-g0gux2/usb",
+   "id": "thrustmaster-tflight-hotas-one/usb/chromium-windows-web",
+   "connectionId": "thrustmaster-tflight-hotas-one/usb",
    "match": {
     "key": "044f:b68d",
     "ids": [
@@ -3069,10 +3069,10 @@
     "at": "2026-12-15"
    },
    "editedBy": "owner",
-   "updatedAt": 1797299422995,
+   "updatedAt": 1797310071903,
    "channels": [
     {
-     "input": "t-flight-hotas-one-g0gux2/menu-button",
+     "input": "thrustmaster-tflight-hotas-one/menu-button",
      "channel": 21,
      "rest": 0,
      "status": "guessed",
@@ -3090,7 +3090,7 @@
      ]
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/view-button",
+     "input": "thrustmaster-tflight-hotas-one/view-button",
      "channel": 20,
      "rest": 0,
      "status": "guessed",
@@ -3108,7 +3108,7 @@
      ]
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b6",
+     "input": "thrustmaster-tflight-hotas-one/b6",
      "channel": 15,
      "rest": 0,
      "status": "guessed",
@@ -3126,7 +3126,7 @@
      ]
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b5",
+     "input": "thrustmaster-tflight-hotas-one/b5",
      "channel": 14,
      "rest": 0,
      "status": "guessed",
@@ -3144,7 +3144,7 @@
      ]
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b7",
+     "input": "thrustmaster-tflight-hotas-one/b7",
      "channel": 16,
      "rest": 0,
      "status": "guessed",
@@ -3162,7 +3162,7 @@
      ]
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b8",
+     "input": "thrustmaster-tflight-hotas-one/b8",
      "channel": 17,
      "rest": 0,
      "status": "guessed",
@@ -3180,7 +3180,7 @@
      ]
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b4",
+     "input": "thrustmaster-tflight-hotas-one/b4",
      "channel": 13,
      "rest": 0,
      "status": "guessed",
@@ -3198,7 +3198,7 @@
      ]
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/button-13",
+     "input": "thrustmaster-tflight-hotas-one/button-13",
      "channel": 22,
      "rest": 0,
      "status": "guessed",
@@ -3216,7 +3216,7 @@
      ]
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/button-next-14",
+     "input": "thrustmaster-tflight-hotas-one/button-next-14",
      "channel": 23,
      "rest": 0,
      "status": "guessed",
@@ -3234,7 +3234,7 @@
      ]
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/button-b5-15",
+     "input": "thrustmaster-tflight-hotas-one/button-b5-15",
      "channel": 24,
      "rest": 0,
      "status": "guessed",
@@ -3252,7 +3252,7 @@
      ]
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/button-b4-10",
+     "input": "thrustmaster-tflight-hotas-one/b10",
      "channel": 19,
      "rest": 0,
      "status": "guessed",
@@ -3270,7 +3270,7 @@
      ]
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/button-b3-9",
+     "input": "thrustmaster-tflight-hotas-one/b9",
      "channel": 18,
      "rest": 0,
      "status": "guessed",
@@ -3288,7 +3288,7 @@
      ]
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/stick-x",
+     "input": "thrustmaster-tflight-hotas-one/stick-x",
      "channel": 0,
      "rest": 0.001,
      "status": "tested",
@@ -3308,7 +3308,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/stick-y",
+     "input": "thrustmaster-tflight-hotas-one/stick-y",
      "channel": 1,
      "rest": 0.001,
      "status": "tested",
@@ -3328,7 +3328,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/twist",
+     "input": "thrustmaster-tflight-hotas-one/twist",
      "channel": 5,
      "rest": 0.004,
      "status": "tested",
@@ -3348,7 +3348,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/throttle",
+     "input": "thrustmaster-tflight-hotas-one/throttle",
      "channel": 2,
      "sign": -1,
      "rest": 0.004,
@@ -3374,7 +3374,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/rocker",
+     "input": "thrustmaster-tflight-hotas-one/rocker",
      "channel": 7,
      "rest": 0.004,
      "status": "tested",
@@ -3394,7 +3394,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/hat",
+     "input": "thrustmaster-tflight-hotas-one/hat",
      "channel": 9,
      "hat": "x",
      "rest": 1.286,
@@ -3420,7 +3420,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/hat",
+     "input": "thrustmaster-tflight-hotas-one/hat",
      "channel": 9,
      "hat": "y",
      "rest": 1.286,
@@ -3446,7 +3446,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b1",
+     "input": "thrustmaster-tflight-hotas-one/b1",
      "channel": 10,
      "rest": 0,
      "status": "tested",
@@ -3466,7 +3466,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b2",
+     "input": "thrustmaster-tflight-hotas-one/b2",
      "channel": 11,
      "rest": 0,
      "status": "tested",
@@ -3486,7 +3486,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b3",
+     "input": "thrustmaster-tflight-hotas-one/b3",
      "channel": 12,
      "rest": 0,
      "status": "tested",
@@ -3508,8 +3508,8 @@
    ]
   },
   {
-   "id": "t-flight-hotas-one-g0gux2/usb/gecko-windows-web",
-   "connectionId": "t-flight-hotas-one-g0gux2/usb",
+   "id": "thrustmaster-tflight-hotas-one/usb/gecko-windows-web",
+   "connectionId": "thrustmaster-tflight-hotas-one/usb",
    "match": {
     "key": "044f:b68d",
     "ids": [
@@ -3543,10 +3543,10 @@
     "at": "2026-12-15"
    },
    "editedBy": "owner",
-   "updatedAt": 1797299423005,
+   "updatedAt": 1797310071918,
    "channels": [
     {
-     "input": "t-flight-hotas-one-g0gux2/stick-x",
+     "input": "thrustmaster-tflight-hotas-one/stick-x",
      "channel": 0,
      "rest": 0.001,
      "status": "tested",
@@ -3566,7 +3566,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/stick-y",
+     "input": "thrustmaster-tflight-hotas-one/stick-y",
      "channel": 1,
      "rest": 0.001,
      "status": "tested",
@@ -3586,7 +3586,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/twist",
+     "input": "thrustmaster-tflight-hotas-one/twist",
      "channel": 5,
      "rest": 0.004,
      "status": "tested",
@@ -3606,7 +3606,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/throttle",
+     "input": "thrustmaster-tflight-hotas-one/throttle",
      "channel": 2,
      "sign": -1,
      "rest": 0.004,
@@ -3632,7 +3632,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/rocker",
+     "input": "thrustmaster-tflight-hotas-one/rocker",
      "channel": 7,
      "rest": 0.004,
      "status": "tested",
@@ -3652,7 +3652,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/hat",
+     "input": "thrustmaster-tflight-hotas-one/hat",
      "channel": 9,
      "hat": "x",
      "rest": 1.286,
@@ -3678,7 +3678,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/hat",
+     "input": "thrustmaster-tflight-hotas-one/hat",
      "channel": 9,
      "hat": "y",
      "rest": 1.286,
@@ -3704,7 +3704,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b1",
+     "input": "thrustmaster-tflight-hotas-one/b1",
      "channel": 10,
      "rest": 0,
      "status": "tested",
@@ -3724,7 +3724,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b2",
+     "input": "thrustmaster-tflight-hotas-one/b2",
      "channel": 11,
      "rest": 0,
      "status": "tested",
@@ -3744,7 +3744,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b3",
+     "input": "thrustmaster-tflight-hotas-one/b3",
      "channel": 12,
      "rest": 0,
      "status": "tested",
@@ -3764,7 +3764,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b4",
+     "input": "thrustmaster-tflight-hotas-one/b4",
      "channel": 13,
      "rest": 0,
      "status": "tested",
@@ -3784,7 +3784,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b5",
+     "input": "thrustmaster-tflight-hotas-one/b5",
      "channel": 14,
      "rest": 0,
      "status": "tested",
@@ -3804,7 +3804,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b6",
+     "input": "thrustmaster-tflight-hotas-one/b6",
      "channel": 15,
      "rest": 0,
      "status": "tested",
@@ -3824,7 +3824,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b7",
+     "input": "thrustmaster-tflight-hotas-one/b7",
      "channel": 16,
      "rest": 0,
      "status": "tested",
@@ -3844,7 +3844,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/b8",
+     "input": "thrustmaster-tflight-hotas-one/b8",
      "channel": 17,
      "rest": 0,
      "status": "tested",
@@ -3864,7 +3864,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/view-button",
+     "input": "thrustmaster-tflight-hotas-one/view-button",
      "channel": 20,
      "rest": 0,
      "status": "tested",
@@ -3884,7 +3884,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/menu-button",
+     "input": "thrustmaster-tflight-hotas-one/menu-button",
      "channel": 21,
      "rest": 0,
      "status": "tested",
@@ -3904,7 +3904,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/button-13",
+     "input": "thrustmaster-tflight-hotas-one/button-13",
      "channel": 22,
      "rest": 0,
      "status": "tested",
@@ -3924,7 +3924,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/button-next-14",
+     "input": "thrustmaster-tflight-hotas-one/button-next-14",
      "channel": 23,
      "rest": 0,
      "status": "tested",
@@ -3944,7 +3944,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/button-b5-15",
+     "input": "thrustmaster-tflight-hotas-one/button-b5-15",
      "channel": 24,
      "rest": 0,
      "status": "tested",
@@ -3964,7 +3964,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/button-b4-10",
+     "input": "thrustmaster-tflight-hotas-one/b10",
      "channel": 19,
      "rest": 0,
      "status": "tested",
@@ -3984,7 +3984,7 @@
      }
     },
     {
-     "input": "t-flight-hotas-one-g0gux2/button-b3-9",
+     "input": "thrustmaster-tflight-hotas-one/b9",
      "channel": 18,
      "rest": 0,
      "status": "tested",
