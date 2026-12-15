@@ -1,0 +1,64 @@
+// Everything that must hold before a push, at once and in a few lines: every project's types
+// and tests. Says nothing more about what passes; shows what fails.
+//   pnpm check          types and tests, under a minute
+//   pnpm check --full   also the production build, its brand check and the smoke test (a flight)
+import { spawn } from 'node:child_process';
+import { availableParallelism } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { help } from './help.ts';
+
+help(import.meta.url);
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const full = process.argv.includes('--full');
+
+// The other projects' build only checks types; the web app's also builds.
+const STEPS = [
+  ['types: web', 'pnpm --filter @f-light/web exec vue-tsc --noEmit'],
+  ...['@f-light/core', '@f-light/server', '@f-light/tools', 'builder', 'controller', 'geodata']
+    .map((name) => [`types: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} build`]),
+  ...['@f-light/core', '@f-light/server', '@f-light/tools'].map((name) => [`tests: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} test`]),
+];
+const FULL = [
+  ['web: build', 'pnpm --filter @f-light/web build'],
+  ['web: smoke test', 'pnpm --filter @f-light/web smoke'],
+];
+
+const run = ([name, command]) => new Promise((resolve) => {
+  const started = Date.now();
+  let output = '';
+  const child = spawn(command, { cwd: root, shell: true });
+  child.stdout.on('data', (d) => { output += d; });
+  child.stderr.on('data', (d) => { output += d; });
+  child.on('close', (code) => {
+    const seconds = ((Date.now() - started) / 1000).toFixed(0);
+    const tests = [...output.matchAll(/(?:ℹ|#) (pass|fail) (\d+)/g)].map(([, what, n]) => `${n} ${what}`).join(', ');
+    console.log(`${code ? 'FAIL' : 'ok  '} ${name.padEnd(20)} ${seconds.padStart(3)} s${tests ? `  ${tests}` : ''}`);
+    resolve(code ? { name, command, output } : undefined);
+  });
+});
+
+const failed = [];
+const queue = [...STEPS];
+await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, async () => {
+  for (let step = queue.shift(); step; step = queue.shift()) {
+    const failure = await run(step);
+    if (failure) failed.push(failure);
+  }
+}));
+// One after another: both write apps/web/dist.
+if (full && !failed.length) {
+  for (const step of FULL) {
+    const failure = await run(step);
+    if (failure) { failed.push(failure); break; }
+  }
+}
+
+/** A test run's failures, without the tests that passed; anything else whole, its end at least. */
+function worth(output) {
+  const lines = output.split('\n');
+  const from = lines.findIndex((text) => /failing tests:/.test(text));
+  return (from < 0 ? lines : lines.slice(from)).slice(0, 120).join('\n');
+}
+for (const { name, command, output } of failed) console.log(`\n== ${name}: ${command}\n${worth(output)}`);
+process.exit(failed.length ? 1 : 0);
