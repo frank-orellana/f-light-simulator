@@ -6,7 +6,7 @@ import {
   type DBAdapterInstance,
   type JoinConfig,
 } from 'better-auth/adapters';
-import type { AuthStore } from '../stores/auth.ts';
+import { HANDLE_WINDOW_MS, type AuthStore } from '../stores/auth.ts';
 import type { D1Like } from './types.ts';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -342,12 +342,12 @@ export function d1AuthAdapter(db: D1Like): DBAdapterInstance {
 export function d1AuthStore(db: D1Like): AuthStore {
   return {
     adapter: d1AuthAdapter(db),
-    async findUserIdByHandle(handle: string) {
+    async handleClaim(handle, now) {
       const row = await db
-        .prepare('SELECT "id" FROM "user" WHERE "handle" = ? LIMIT 1')
-        .bind(handle)
-        .first<{ id: string }>();
-      return row?.id ?? null;
+        .prepare('SELECT id FROM "user" WHERE handle = ? UNION ALL SELECT NULL FROM handle_holds WHERE handle = ? AND expiresAt > ? LIMIT 1')
+        .bind(handle, handle, new Date(now).toISOString())
+        .first<{ id: string | null }>();
+      return row ? { ownerId: row.id } : null;
     },
     async updateIdentity(userId, patch, updatedAt) {
       const sets: string[] = ['"updatedAt" = ?'];
@@ -358,7 +358,9 @@ export function d1AuthStore(db: D1Like): AuthStore {
       }
       if (patch.handle !== undefined) {
         sets.push('"handle" = ?');
-        params.push(patch.handle);
+        // A first claim is free. Renaming or clearing starts both timers.
+        sets.push('handleLockedUntil = CASE WHEN handle IS NOT NULL AND handle IS NOT ? THEN ? ELSE handleLockedUntil END');
+        params.push(patch.handle, patch.handle, new Date(updatedAt + HANDLE_WINDOW_MS).toISOString());
       }
       params.push(userId);
       try {
@@ -369,7 +371,8 @@ export function d1AuthStore(db: D1Like): AuthStore {
         return res.meta.changes > 0 ? 'ok' : 'not_found';
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        if (/UNIQUE constraint failed/i.test(msg)) return 'handle_taken';
+        if (msg.includes('handle_cooldown')) return 'handle_cooldown';
+        if (/UNIQUE constraint failed|handle_taken/i.test(msg)) return 'handle_taken';
         throw err;
       }
     },

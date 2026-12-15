@@ -22,9 +22,10 @@ const storeCases = [
 
 for (const [name, make] of storeCases) {
   test(`${name}: Email OTP sign-in (localized), non-email default name, optional password, and unique @handle`, async () => {
+    let now = Date.now();
     const sent: EmailMessage[] = [];
     const app = createApp({
-      stores: make(),
+      stores: make(), now: () => now,
       allowedOrigins: [ORIGIN],
       auth: {
         secret: TEST_SECRET,
@@ -165,21 +166,37 @@ for (const [name, make] of storeCases) {
     assert.equal(conflict.status, 409);
     assert.deepEqual(await conflict.json(), { error: 'handle_taken' });
 
-    // User 1 can clear their handle, allowing user 2 to claim it
-    const clear = await app.request(`${BASE_URL}/v1/account/identity`, {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
-      body: JSON.stringify({ handle: null }),
-    });
-    assert.equal(clear.status, 200);
-    assert.deepEqual(await clear.json(), { displayName: 'Sky Ace', handle: null });
+    const edit = (session: string, handle: string | null, displayName?: string) =>
+      app.request(BASE_URL + '/v1/account/identity', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', origin: ORIGIN, cookie: session },
+        body: JSON.stringify({ handle, displayName }),
+      });
+    const free = async (handle: string) => {
+      const res = await app.request(BASE_URL + '/v1/account/handle-available?handle=' + handle);
+      return (await res.json() as { available: boolean }).available;
+    };
+    const month = 30 * 24 * 60 * 60 * 1000;
+    assert.equal((await edit(cookie, 'sky_two')).status, 200);
+    now += month - 1;
+    assert.equal(await free('sky_ace'), false);
+    assert.deepEqual(await (await edit(cookie2, 'sky_ace')).json(), { error: 'handle_taken' });
+    assert.deepEqual(await (await edit(cookie, null, 'Rollback')).json(), { error: 'handle_cooldown' });
+    assert.deepEqual(await (await edit(cookie, 'sky_two')).json(), { displayName: 'Sky Ace', handle: 'sky_two' });
+    assert.equal((await edit(cookie, '@Sky_Two', 'Sky Pilot')).status, 200);
 
-    const claim = await app.request(`${BASE_URL}/v1/account/identity`, {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json', origin: ORIGIN, cookie: cookie2 },
-      body: JSON.stringify({ handle: 'sky_ace' }),
-    });
-    assert.equal(claim.status, 200);
+    // A display-name edit must not extend the cooldown. Both timers expire at exactly 30 days.
+    now++;
+    assert.equal(await free('sky_ace'), true);
+    assert.deepEqual(await (await edit(cookie, null)).json(), { displayName: 'Sky Pilot', handle: null });
+    assert.equal((await edit(cookie2, 'sky_ace')).status, 200);
+    assert.deepEqual(await (await edit(cookie, 'new_name')).json(), { error: 'handle_cooldown' });
+    assert.equal(await free('sky_two'), false);
+    now += month;
+    assert.equal(await free('sky_two'), true);
+    const race = await Promise.all([edit(cookie, 'sky_two'), edit(cookie2, 'sky_two')]);
+    assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
+    assert.equal(await free('sky_two'), false);
   });
 }
 

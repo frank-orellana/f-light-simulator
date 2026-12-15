@@ -3,17 +3,19 @@
 import type { DBAdapterInstance } from 'better-auth/adapters';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 
+export const HANDLE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
 export interface AuthStore {
   /** Better Auth database adapter instance (in-memory for tests, D1 on Workers). */
   adapter: DBAdapterInstance;
-  /** Returns the owning userId for a normalized lowercase handle, or null if unclaimed. */
-  findUserIdByHandle(handle: string): Promise<string | null>;
+  /** Null means free. A held handle has no current owner. */
+  handleClaim(handle: string, now: number): Promise<{ ownerId: string | null } | null>;
   /** Updates display name (`name`) and/or unique `handle` on a user row atomically. */
   updateIdentity(
     userId: string,
     patch: { name?: string; handle?: string | null },
     updatedAt: number,
-  ): Promise<'ok' | 'handle_taken' | 'not_found'>;
+  ): Promise<'ok' | 'handle_taken' | 'handle_cooldown' | 'not_found'>;
 }
 
 export interface MemoryAuthStore extends AuthStore {
@@ -23,6 +25,8 @@ export interface MemoryAuthStore extends AuthStore {
 
 /** In-memory AuthStore for tests; uses Better Auth's built-in memory adapter. */
 export function memoryAuthStore(): MemoryAuthStore {
+  const holds = new Map<string, number>();
+  const locks = new Map<string, number>();
   const tables: Record<string, Record<string, unknown>[]> = {
     user: [],
     session: [],
@@ -32,16 +36,24 @@ export function memoryAuthStore(): MemoryAuthStore {
   return {
     tables,
     adapter: memoryAdapter(tables),
-    async findUserIdByHandle(handle: string) {
+    async handleClaim(handle, now) {
       const found = tables.user.find((u) => u.handle === handle);
-      return found ? String(found.id) : null;
+      if (found) return { ownerId: String(found.id) };
+      return (holds.get(handle) ?? 0) > now ? { ownerId: null } : null;
     },
     async updateIdentity(userId, patch, updatedAt) {
       const user = tables.user.find((u) => u.id === userId);
       if (!user) return 'not_found';
-      if (patch.handle !== undefined && patch.handle !== null) {
+      const previous = typeof user.handle === 'string' ? user.handle : null;
+      if (patch.handle !== undefined && patch.handle !== previous) {
+        if ((locks.get(userId) ?? 0) > updatedAt) return 'handle_cooldown';
+        if (patch.handle && (holds.get(patch.handle) ?? 0) > updatedAt) return 'handle_taken';
         const conflict = tables.user.find((u) => u.id !== userId && u.handle === patch.handle);
-        if (conflict) return 'handle_taken';
+        if (patch.handle && conflict) return 'handle_taken';
+        if (previous) {
+          locks.set(userId, updatedAt + HANDLE_WINDOW_MS);
+          holds.set(previous, updatedAt + HANDLE_WINDOW_MS);
+        }
       }
       if (patch.name !== undefined) user.name = patch.name;
       if (patch.handle !== undefined) user.handle = patch.handle;

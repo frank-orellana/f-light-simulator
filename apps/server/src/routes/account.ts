@@ -23,10 +23,10 @@ export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
       const checked = validateHandle(raw);
       if (!checked.ok) return c.json({ available: false, reason: checked.error });
 
-      const ownerId = await deps.stores.auth.findUserIdByHandle(checked.handle);
-      if (!ownerId) return c.json({ available: true, handle: checked.handle });
+      const claim = await deps.stores.auth.handleClaim(checked.handle, deps.now());
+      if (!claim) return c.json({ available: true, handle: checked.handle });
       const current = await readSession(auth, c.req.raw.headers);
-      const available = current?.user.id === ownerId;
+      const available = current?.user.id === claim.ownerId;
       return c.json({ available, handle: checked.handle, ...(available ? {} : { reason: 'taken' }) });
     })
     .patch(
@@ -68,7 +68,7 @@ export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
         }
 
         const outcome = await deps.stores.auth.updateIdentity(check.session.user.id, patch, deps.now());
-        if (outcome === 'handle_taken') return apiError(c, 409, 'handle_taken');
+        if (outcome === 'handle_taken' || outcome === 'handle_cooldown') return apiError(c, 409, outcome);
         if (outcome === 'not_found') return apiError(c, 404, 'not_found');
 
         const currentHandle = (check.session.user as { handle?: string | null }).handle ?? null;
