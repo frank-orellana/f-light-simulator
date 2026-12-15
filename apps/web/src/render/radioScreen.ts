@@ -59,9 +59,24 @@ export function createRadioScreen(
   // The onboard view, drawn into a texture.
   const video = new RenderTargetTexture('radioVideo', videoSize(0, 'low'), scene);
   video.activeCamera = rig.camera;
-  // Every mesh its camera's layer mask allows, but those skipped. Without a list it would
-  // reuse the meshes the scene picked for another camera (the display camera's: none).
-  video.renderListPredicate = (mesh) => !skip(mesh, rig.camera.globalPosition);
+  // The meshes its camera's layer mask allows, in its sight, but those skipped. A list of our
+  // own, not renderListPredicate or renderList: Babylon watches that one, and filling it again
+  // each frame marks every mesh of the scene to have its materials' lights worked out again
+  // (14 ms a frame in the ground view on a desktop). Nor the meshes the scene picked for
+  // another camera, as without a list (the display camera's: none).
+  const list: AbstractMesh[] = [];
+  video.getCustomRenderList = () => {
+    const { data, length } = scene.getActiveMeshCandidates(); // without the hidden trees (field.ts)
+    const eye = rig.camera.globalPosition;
+    list.length = 0;
+    for (let i = 0; i < length; i++) {
+      const mesh = data[i];
+      if (!mesh.isEnabled() || !mesh.isVisible || skip(mesh, eye)) continue;
+      mesh.computeWorldMatrix(); // the aircraft has just moved
+      if (mesh.alwaysSelectAsActiveMesh || mesh.isInFrustum(scene.frustumPlanes)) list.push(mesh);
+    }
+    return list;
+  };
   video.forceLayerMaskCheck = true;
 
   // A square showing the texture, far below the ground, and an orthographic camera that sees
