@@ -65,6 +65,36 @@ test('profile sync isolates owners, retries conflicts and ignores late responses
       return Response.json({ profile, updatedAt: 4 });
     };
     assert.ok(await store.setAccount('bob', guest));
+
+    // An offline edit should upload on reconnect, but its late acknowledgement
+    // must never replace the next player's profile, even if fetch ignores abort.
+    const edited = { ...latest, language: 'es', controllers: local.controllers };
+    const uploading = Promise.withResolvers<void>();
+    const ack = Promise.withResolvers<Response>();
+    globalThis.fetch = async (url, init) => {
+      if (!init?.body) return Response.json({ profile: null });
+      const { profile } = JSON.parse(String(init.body));
+      if (String(url).endsWith('owner=alice')) {
+        assert.deepEqual(profile.controllers, {});
+        return Response.json({ profile, updatedAt: 5 });
+      }
+      assert.equal(profile.language, 'es');
+      assert.equal(profile.telemetry, false);
+      uploading.resolve();
+      return ack.promise;
+    };
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+    await store.save(edited);
+    assert.equal(await store.syncNow(), null);
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    const oldUpload = store.syncNow();
+    await uploading.promise;
+    assert.ok(await store.setAccount('alice', edited));
+    ack.resolve(Response.json({ profile: cloudProfile(edited, 'desktop'), updatedAt: 90 }));
+    assert.equal(await oldUpload, null);
+    assert.deepEqual((await store.load()).controllers, {});
+    assert.equal(latest.language, null);
+    assert.equal(JSON.parse(values.get('f-light.profile.syncMeta')!).userId, 'alice');
   } finally {
     await vite.close();
   }
