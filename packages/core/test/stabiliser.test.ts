@@ -69,3 +69,21 @@ test('the stabilised turn is coordinated: little air from the side', () => {
   }
   assert.ok(slip < 4, `slip ${slip}`);
 });
+
+test('easy near the ground: full down stick eases to a gentle glide, high up it dives', () => {
+  const dive = (height: number) => {
+    const m = upset('cadet', 'easy');
+    Object.assign(m.state, { position: [0, height, 0], orientation: [0, 0, 0, 1] });
+    let lowest = 0;
+    for (let i = 0; i < 2 * 240 && !m.state.onGround; i++) {
+      m.step({ ...NEUTRAL, throttle: 0.3, pitch: -1 }, 1 / 240, FLAT_WORLD);
+      if (m.state.position[1] < 6) lowest = Math.min(lowest, attitude(m.state.orientation).pitch);
+    }
+    return { lowest, crashed: m.state.crashed };
+  };
+  const low = dive(8);
+  assert.ok(low.lowest > -9, `${low.lowest}° near the ground`);
+  assert.ok(!low.crashed);
+  const high = upset('cadet', 'easy');
+  assert.ok(fly(high, { pitch: -1 }, 2).pitch < -15, 'high up it still dives');
+});
