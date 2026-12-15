@@ -161,6 +161,10 @@
 .cdb .chan .who.none { color: var(--faint); font-weight: 400; font-style: italic; }
 .cdb .chan .meter { height: 3px; border-radius: 2px; background: var(--surface-3); position: relative; overflow: hidden; }
 .cdb .chan .meter i { position: absolute; top: 0; bottom: 0; background: var(--faint); border-radius: 2px; }
+.cdb .live-value { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); align-self: center; }
+.cdb .live-value .v { font-variant-numeric: tabular-nums; min-width: 3.5em; text-align: right; }
+.cdb .live-value .meter { width: 64px; height: 4px; border-radius: 2px; background: var(--surface-3); position: relative; overflow: hidden; }
+.cdb .live-value .meter i { position: absolute; top: 0; bottom: 0; background: var(--live); border-radius: 2px; }
 .cdb .chan.lit { border-color: var(--live); box-shadow: 0 0 0 1px var(--live) inset; }
 .cdb .chan.lit .meter i { background: var(--live); }
 .cdb .chan.unmapped { border-style: dashed; }

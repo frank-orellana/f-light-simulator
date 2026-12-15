@@ -14,7 +14,7 @@ import { t } from './i18n';
 import type { LivePad } from './livePads';
 import { ownerSource, testedHere } from './records';
 import Modal from './Modal.vue';
-import { ACTION_GROUPS, actionGroup, actionGroupName, actionName } from './ui';
+import { ACTION_GROUPS, actionGroup, actionGroupName, actionName, meter } from './ui';
 import type { InputName } from '@f-light/core/input';
 
 const props = defineProps<{
@@ -41,6 +41,8 @@ const HAND: FactStatus[] = ['guessed', 'looked_up'];
 const axes = computed(() => props.pad?.axes ?? props.layout?.match.axes ?? 8);
 const buttons = computed(() => props.pad?.buttons ?? props.layout?.match.buttons ?? 16);
 const channelName = (c: number) => (c >= axes.value ? t.inputNames.button(c - axes.value + 1) : t.inputNames.axis(c + 1));
+/** What a channel reads now on the connected controller, to see it while setting it up. */
+const liveValue = (c: number) => (props.pad ? props.values.get(props.pad.index)?.[c] : undefined);
 const labelOf = (id: string) => props.inputs.find((i) => i.id === id)?.label ?? id;
 const mine = computed(() => (props.layout?.channels ?? []).filter((c) => c.input === props.input.id).sort((a, b) => a.channel - b.channel));
 const holder = (c: number) => (props.layout?.channels ?? []).filter((x) => x.channel === c && x.input !== props.input.id).map((x) => labelOf(x.input));
@@ -202,6 +204,8 @@ function saveInput(closeAfter = false) {
         <ul class="channel-list">
           <li v-for="c in mine" :key="`${c.channel}-${c.hat ?? ''}`">
             <code>{{ channelName(c.channel) }}</code><span v-if="c.hat" class="small muted">({{ tr.hat }} {{ c.hat }})</span><span v-if="c.sign === -1" class="small muted">({{ tr.inverted }})</span>
+            <span v-if="liveValue(c.channel) !== undefined" class="live-value" :title="ux.liveValue(channelName(c.channel))">
+              <span class="meter"><i :style="meter(liveValue(c.channel)!, c.channel >= axes)" /></span><span class="v">{{ liveValue(c.channel)!.toFixed(2) }}</span></span>
             <span :class="['pill', c.status]" :title="tr.tips.status">{{ tr.status[c.status] }}</span>
             <span class="grow" />
             <template v-if="confirming === c">
@@ -244,6 +248,8 @@ function saveInput(closeAfter = false) {
                 <optgroup :label="tr.buttonsGroup"><option v-for="o in options.slice(axes)" :key="o.c" :value="o.c">{{ o.text }}</option></optgroup>
               </select>
             </label>
+            <span v-if="map.channel >= 0 && liveValue(map.channel) !== undefined" class="live-value" :title="ux.liveValue(channelName(map.channel))">
+              <span class="meter"><i :style="meter(liveValue(map.channel)!, map.channel >= axes)" /></span><span class="v">{{ liveValue(map.channel)!.toFixed(2) }}</span></span>
             <label v-if="input.kind === 'hat'" class="field" :title="tr.tips.hatWay">{{ tr.hatWay }}
               <select v-model="map.hat"><option value="" /><option value="x">x</option><option value="y">y</option></select>
             </label>

@@ -322,6 +322,7 @@ export const en = {
       dangerZone: 'Remove',
       removeController: 'Remove this controller',
       onlyThisLayout: 'Only in this layout',
+      liveValue: (name: string) => `What ${name} reads now on the connected controller: move the input to see it change.`,
       everyLayout: 'In every layout',
       listenHelp: 'Then move only this input on the controller.',
       captureLegend: 'Green: already mapped',

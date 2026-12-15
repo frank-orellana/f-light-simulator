@@ -322,6 +322,7 @@ export const es = {
       dangerZone: 'Quitar',
       removeController: 'Quitar este mando',
       onlyThisLayout: 'Solo en esta distribución',
+      liveValue: (name: string) => `Lo que lee ${name} ahora en el control conectado: mueve la entrada para verlo cambiar.`,
       everyLayout: 'En todas las distribuciones',
       listenHelp: 'Luego mueve solo esta entrada en el mando.',
       captureLegend: 'Verde: ya asignado',
