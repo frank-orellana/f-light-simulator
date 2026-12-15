@@ -241,7 +241,7 @@ export function normalizeOsd(saved: unknown): OsdSettings {
   if ('landscape' in savedLayouts || 'portrait' in savedLayouts || 'itemScale' in s) {
     // Saved before layouts were per kind of aircraft: { landscape, portrait } and one itemScale.
     const legacy = normalizeLayout(savedLayouts, s.itemScale);
-    if (!isEmptyLayout(legacy)) for (const c of AIRCRAFT_CATEGORIES) layouts[c] = structuredClone(legacy);
+    if (!isEmptyLayout(legacy)) for (const c of AIRCRAFT_CATEGORIES) layouts[c] = normalizeLayout(savedLayouts, s.itemScale); // a fresh copy each: src/ has no structuredClone (ES2022 only)
   } else {
     for (const c of AIRCRAFT_CATEGORIES) {
       const l = obj(savedLayouts[c]);
