@@ -65,6 +65,8 @@ export interface MovingParts {
   tailRotor?: number;
   discPitch?: number;
   discRoll?: number;
+  /** A helicopter's collective lever, 0 down to 1 up: where its blade pitch is in its range. */
+  collective?: number;
 }
 export const movingParts = (): MovingParts =>
   ({ aileronLeft: 0, aileronRight: 0, elevator: 0, rudder: 0, flap: 0, prop: 0 });

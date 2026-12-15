@@ -18,6 +18,10 @@ const TEXTURE = 256;
 const YOKE_TURN = 2.5, YOKE_TRAVEL = 0.35;
 /** Rudder pedal travel, m per rad of rudder: full rudder (about 0.4 rad) pushes one pedal 8 cm. */
 const PEDAL_TRAVEL = 0.2;
+/** A helicopter's cyclic stick leans this many times its rotor disc's tilt (8° of tilt: 16°). */
+const CYCLIC_LEAN = 2;
+/** A helicopter's collective lever: raised this far at the top of its range, rad. */
+const COLLECTIVE_RAISE = 0.35;
 
 export interface Cabin {
   readonly node: TransformNode;
@@ -65,6 +69,9 @@ const ASI_TOP = 200, ASI_SWEEP = 320;
 const asiAngle = (kt: number) => Math.min(ASI_TOP, Math.max(0, kt)) / ASI_TOP * ASI_SWEEP;
 const TACH_TOP = 3500;
 const tachAngle = (rpm: number) => -125 + Math.min(TACH_TOP, Math.max(0, rpm)) / TACH_TOP * 250;
+// A helicopter's dual tachometer: 0–120 % over the same sweep.
+const ROTOR_TOP = 120;
+const rotorAngle = (percent: number) => -125 + Math.min(ROTOR_TOP, Math.max(0, percent)) / ROTOR_TOP * 250;
 const vsiAngle = (fpm: number) => -90 + Math.min(2000, Math.max(-2000, fpm)) / 2000 * 170;
 // Fuel: empty to full over -60..60°. Turn coordinator: a standard rate turn (3°/s, two
 // minutes a full turn) banks its little airplane to the 20° marks.
@@ -87,6 +94,16 @@ const FACES: Record<string, Draw> = {
     arc(g, c, tachAngle(2100), tachAngle(2700), '#2b2');
     arc(g, c, tachAngle(2690), tachAngle(2730), '#e22');
     scale(g, c, -125, 125, 35, 5, (i) => String(i * 5));
+  },
+  rotorTach(g, c) { // a helicopter's dual tachometer, in % of 100 % rotor speed (the piston trainer's)
+    arc(g, c, rotorAngle(97), rotorAngle(108), '#2b2');
+    arc(g, c, rotorAngle(108.5), rotorAngle(110), '#e22');
+    arc(g, c, rotorAngle(85), rotorAngle(97), '#ec2');
+    scale(g, c, -125, 125, 24, 4, (i) => String(i * 20));
+    g.font = `bold ${c * 0.16}px sans-serif`; g.fillStyle = '#fff';
+    g.fillText('E', c * 0.72, c * 1.42);
+    g.fillStyle = '#f90';
+    g.fillText('R', c * 1.28, c * 1.42);
   },
   vertical(g, c) {
     scale(g, c, -90, 80, 20, 5, (i) => (i ? String(i * 5) : '0'));
@@ -137,7 +154,9 @@ const ATTITUDE_PER_DEGREE = 0.011;
  * w: the cabin's inner width, m. Everything is placed relative to the pilot's eye (the
  * node's origin): x right, y up, z forward. layer: the cockpit cameras' layer mask.
  */
-export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer: number): Cabin {
+/** heli: a helicopter's cabin: a cyclic stick and a collective lever in place of the yoke, and
+ *  a dual tachometer (engine and rotor) in place of the engine's. */
+export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer: number, heli = false): Cabin {
   const node = new TransformNode('cabin', scene);
   node.parent = parent;
   const paint = (name: string, r: number, g: number, b: number) => {
@@ -269,13 +288,15 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   const heading = dial('heading', 0, top - gap);
   const vertical = dial('vertical', gap, top - gap);
   const turn = dial('turn', -gap, top - gap);
-  const tachometer = dial('tachometer', 2 * gap, top);
+  const tachometer = dial(heli ? 'rotorTach' : 'tachometer', 2 * gap, top);
   const fuel = dial('fuel', 2 * gap, top - gap);
   const speedNeedle = needle(airspeed.at, 0.85 * r);
   const hundreds = needle(altimeter.at, 0.85 * r);
   const thousands = needle(altimeter.at, 0.55 * r, 0.12 * r);
   const climbNeedle = needle(vertical.at, 0.85 * r);
-  const rpmNeedle = needle(tachometer.at, 0.85 * r);
+  const rpmNeedle = needle(tachometer.at, 0.85 * r); // a helicopter's: the engine's
+  const rotorNeedle = heli ? needle(tachometer.at, 0.7 * r, 0.09 * r) : undefined;
+  if (rotorNeedle) for (const mesh of rotorNeedle.getChildMeshes()) mesh.material = orange;
   const fuelNeedle = needle(fuel.at, 0.8 * r);
   // The turn coordinator's little airplane, banking with the rate of turn, and its ball.
   const turnPlane = new TransformNode('turnPlane', scene);
@@ -350,6 +371,24 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   const half = 0.17 * w, horn = 0.09 * w, bar = 0.022 * w;
   box('bar', [2 * half, bar, bar], [0, 0, 0], black, wheel);
   for (const x of [-half, half]) box('grip', [bar * 1.2, horn, bar * 1.2], [x, horn / 2, 0], black, wheel);
+  yoke.setEnabled(!heli);
+  // A helicopter's cyclic stick between the knees, leaning as the rotor disc tilts, and its
+  // collective lever at the seat's left, raised with the blade pitch.
+  let cyclic: TransformNode | undefined, collective: TransformNode | undefined;
+  if (heli) {
+    cyclic = new TransformNode('cyclic', scene);
+    cyclic.parent = node;
+    cyclic.position.set(0, floor + 0.03 * w, 0.2 * w);
+    const length = 0.36 * w;
+    box('cyclicStick', [0.025 * w, length, 0.025 * w], [0, length / 2, 0], black, cyclic);
+    box('cyclicGrip', [0.04 * w, 0.09 * w, 0.04 * w], [0, length + 0.03 * w, 0], black, cyclic);
+    collective = new TransformNode('collective', scene);
+    collective.parent = node;
+    collective.position.set(-0.3 * w, floor + 0.2 * w, -0.1 * w);
+    const reachOut = 0.35 * w;
+    box('collectiveLever', [0.025 * w, 0.025 * w, reachOut], [0, 0, reachOut / 2], black, collective);
+    box('throttleGrip', [0.045 * w, 0.045 * w, 0.09 * w], [0, 0, reachOut], black, collective);
+  }
 
   // The rudder pedals on the floor under the panel, one for each foot: pushing one moves it
   // forward and brings the other back, as the rudder cables link them.
@@ -374,7 +413,10 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
       hundreds.rotation.z = -(feet / 1000) * 2 * Math.PI;
       thousands.rotation.z = -(feet / 10000) * 2 * Math.PI;
       climbNeedle.rotation.z = -vsiAngle(s.velocity[1] * FPM) * DEG;
-      rpmNeedle.rotation.z = -tachAngle(s.power?.rpm ?? 0) * DEG;
+      if (heli) {
+        rpmNeedle.rotation.z = -rotorAngle((s.rotor?.engine ?? 0) * 100) * DEG;
+        rotorNeedle!.rotation.z = -rotorAngle((s.rotor?.rpm ?? 0) * 100) * DEG;
+      } else rpmNeedle.rotation.z = -tachAngle(s.power?.rpm ?? 0) * DEG;
       // Fuel not counted (the realistic setting off): the tanks stay full.
       fuelNeedle.rotation.z = -fuelAngle(s.power?.fuel ?? 1) * DEG;
       // The card turns the other way to the aircraft, so the heading sits under the lubber line.
@@ -408,6 +450,9 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
         // Rudder positive is left rudder (yaw left): the left pedal forward.
         pedals[0].position.z = pedalZ + parts.rudder * PEDAL_TRAVEL;
         pedals[1].position.z = pedalZ - parts.rudder * PEDAL_TRAVEL;
+        // The disc tilts forward and right positive: the stick's top goes the same way.
+        if (cyclic) cyclic.rotation.set((parts.discPitch ?? 0) * CYCLIC_LEAN, 0, -(parts.discRoll ?? 0) * CYCLIC_LEAN);
+        if (collective) collective.rotation.x = -0.1 - (parts.collective ?? 0) * COLLECTIVE_RAISE; // the front end up
       }
     },
     dispose() {
