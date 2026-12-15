@@ -879,7 +879,30 @@
    "label": "POV hat",
    "kind": "hat",
    "order": 6,
-   "actions": [],
+   "actions": [
+    {
+     "name": "lookSide",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
+      }
+     ]
+    },
+    {
+     "name": "lookUp",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
+      }
+     ]
+    }
+   ],
    "status": "looked_up",
    "sources": [
     {
@@ -1013,7 +1036,19 @@
    "label": "Button 4",
    "kind": "button",
    "order": 10,
-   "actions": [],
+   "actions": [
+    {
+     "name": "resetView",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner"
+      }
+     ]
+    }
+   ],
    "status": "guessed",
    "sources": [
     {

@@ -620,8 +620,20 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797300940505,
-   "actions": []
+   "updatedAt": 1797301792327,
+   "actions": [
+    {
+     "name": "resetView",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "t-flight-hotas-one-g0gux2/b5",
@@ -948,8 +960,31 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797300940492,
-   "actions": []
+   "updatedAt": 1797301792306,
+   "actions": [
+    {
+     "name": "lookSide",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One"
+      }
+     ]
+    },
+    {
+     "name": "lookUp",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One"
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "t-flight-hotas-one-g0gux2/menu-button",
