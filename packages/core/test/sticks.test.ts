@@ -267,6 +267,7 @@ test('flaps on buttons: a notch a press, or down and up on two, still full while
   assert.equal(readControls([0, 0, 0, 0, 1], one).aux!.flaps, 1, 'no kept state: held reads full');
   assert.equal(readControls([0, 0, 0, 0, 0.5], { ...two, flaps: { channel: 4, rest: -1, min: -1, max: 1, sign: 1 } }, steps).aux!.flaps, 0.75, 'a lever still reads smooth');
   assert.equal(auxSteps('flaps'), 4);
+  assert.equal(auxSteps('menu'), 0);
   assert.equal(auxSteps('flightMode'), 3);
 });
 

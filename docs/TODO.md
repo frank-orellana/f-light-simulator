@@ -161,7 +161,8 @@ Known issues, to deal with later:
       - [ ] Parking brake toggle, separate from the held wheel brake (MSFS: button A).
       - [ ] Spoilers or airbrake toggle, for gliders and jets (MSFS: button Y).
       - [ ] Engine start and stop (MSFS: Autostart on X), for the realistic setting.
-      - [ ] The in-game menu or pause on MENU, as on a gamepad's Start.
+      - [x] The in-game menu or pause on MENU, as on a gamepad's Start (`menu`, a press). Next:
+        a standard gamepad's Start (button 9) as its default.
       - [ ] Checklist display for full-size aircraft and training steps (MSFS: a base button).
       - [ ] Cockpit or outside view toggle (MSFS: a base button), beside `view` (the next view).
 - [ ] The easy and trainer levels' own rates are still fixed.

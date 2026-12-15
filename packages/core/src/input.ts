@@ -82,10 +82,10 @@ export const AUX_CONTROLS = {
   throttleHold: { kind: 'switch', positions: 2 }, // helicopter: 1 = engine to idle, motor off (autorotation)
   governor: { kind: 'switch', positions: 2 }, // helicopter: 0 = governor off; unbound, the assist level decides
   turtle: { kind: 'switch', positions: 2 }, // drones: 1 = turtle mode, flipped over by the sticks; unbound, easy and trainer flip on their own
+  menu: { kind: 'switch', positions: 2, press: true }, // the game: the menu over the paused flight on each move to 1, and back to flying
 } as const satisfies Record<string, { kind: 'lever'; notches?: number } | { kind: 'switch'; positions: number; press?: true }>;
 export type AuxName = keyof typeof AUX_CONTROLS;
 export const AUX_NAMES = Object.keys(AUX_CONTROLS) as AuxName[];
-
 /** How many positions a button steps a control through (Binding.step, Binding.each): a switch's
  *  positions, a lever's notches; 0 when buttons cannot step it (a press, a smooth lever). */
 export function auxSteps(name: AuxName): number {
@@ -93,6 +93,7 @@ export function auxSteps(name: AuxName): number {
   if (spec.kind === 'switch') return spec.press ? 0 : spec.positions ?? 2;
   return spec.notches ?? 0;
 }
+
 /** Every control a mapping can bind. */
 export type InputName = ControlName | AuxName;
 export const isInputName = (s: string): s is InputName =>

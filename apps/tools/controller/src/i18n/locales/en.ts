@@ -437,6 +437,7 @@ export const en = {
     governor: 'Rotor governor',
     brake: 'Wheel brakes',
     turtle: 'Turtle mode',
+    menu: 'Menu (pause)',
   },
   setupScreen: { groups: {
       all: 'All aircraft', drones: 'Drones', airplanes: 'Airplanes', helicopter: 'Helicopter', simulator: 'Simulator',

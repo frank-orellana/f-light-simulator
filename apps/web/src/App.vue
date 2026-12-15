@@ -1009,6 +1009,7 @@ function onKey(code: string) {
 const sound = createSound();
 const speedCheck = import.meta.env.DEV ? createSpeedCheck() : undefined;
 let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
+let lastMenuSwitch: number | undefined;
 let lastPadBack = false;
 /**
  * B on a standard gamepad goes back from the selection screens over a paused run (Esc there:
@@ -1018,10 +1019,13 @@ function padBack() {
   const p = pad.value;
   const gp = p?.standard ? navigator.getGamepads()[p.index] : null;
   const down = !!gp?.buttons[1]?.pressed;
-  if (down && !lastPadBack && startMenuUp.value && !welcomeUp.value && hasFlown.value && !settingsOpen.value
-    && !calibrating.value && !setupFor.value) flying.value = true;
+  if (down && !lastPadBack && backToFlight()) flying.value = true;
   lastPadBack = down;
 }
+/** On the selection screens over a paused run, with no setup or settings open: a button can
+ *  go back to the flight. */
+const backToFlight = () => startMenuUp.value && !welcomeUp.value && hasFlown.value && !settingsOpen.value
+  && !calibrating.value && !setupFor.value;
 const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
 /** Throttle above which the fly timer runs, as Betaflight's (which counts above its idle). */
 const FLY_TIMER_THROTTLE = 0.05;
@@ -1049,6 +1053,11 @@ function frame(elapsed: number) {
   const fastSwitch = running ? input.aux?.fastForward : undefined;
   if (fastSwitch === 1 && lastFastSwitch === 0) nextSpeed();
   lastFastSwitch = fastSwitch;
+  // The menu button (a gamepad's Start, a HOTAS's MENU): the menu over the paused flight, and
+  // from there back to flying, as Esc. Read also while the menu is up, but not in a setup.
+  const menuSwitch = running || backToFlight() ? input.aux?.menu : undefined;
+  if (menuSwitch === 1 && lastMenuSwitch === 0) flying.value = !flying.value;
+  lastMenuSwitch = menuSwitch;
   // A long frame (a hitch, a hidden tab) is cut short, then sped up (MAX_ADVANCE).
   const stepDt = Math.min(elapsed, 0.1) * speed.value;
   // A standing start holds the controls at idle through the countdown.

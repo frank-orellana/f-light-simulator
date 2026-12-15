@@ -9,7 +9,7 @@ export const AUX_GROUPS = {
   drones: ['arm', 'turtle'],
   airplanes: ['flaps', 'gear', 'brake'],
   helicopter: ['collective', 'throttleHold', 'governor'],
-  simulator: ['reset', 'view', 'fastForward'],
+  simulator: ['reset', 'view', 'fastForward', 'menu'],
 } as const satisfies Record<string, readonly AuxName[]>;
 export type AuxGroup = keyof typeof AUX_GROUPS;
 export const AUX_GROUP_NAMES = Object.keys(AUX_GROUPS) as AuxGroup[];

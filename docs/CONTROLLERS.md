@@ -108,7 +108,7 @@ The four sticks plus `AUX_CONTROLS` in `input.ts`. Each aux function has a kind:
 | centred | -1..1 | roll, pitch, yaw | returns to centre when let go |
 | lever | 0..1, stays where put | throttle, collective, flaps | a position along a range |
 | switch | position `0..n-1` | gear (2), flightMode (3), arm (2), throttleHold (2), governor (2), turtle (2) | a choice that holds |
-| press | an action on each move to on | reset, view, fastForward | something that happens once |
+| press | an action on each move to on | reset, view, fastForward, menu | something that happens once |
 
 Add a function there, by name, with its kind. Never add a channel number.
 
@@ -122,7 +122,7 @@ sense.
 | throttle | ✓ (stick without spring) | ✓ | – | – | ✓ full while held | ○ nudge up and down | ✓ full while held; ○ nudge |
 | lever (flaps, collective) | ✓ | ✓ | – | ✓ (2 or 3 stops) | ✓ full while held; ✓ flaps: each press steps to the next notch | ✓ flaps: down and up a notch | ○ up and down a stop |
 | switch (gear, arm, flight mode…) | ✓ split into positions | ✓ | – | ✓ | ✓ held (on while pressed) or stepping | ✓ one steps up, one down; ✓ one per position | ○ one direction per position |
-| press (reset, view, fast forward) | ✓ on crossing the middle | ✓ | – | ✓ | ✓ | – each is a press of its own | ○ one direction |
+| press (reset, view, fast forward, menu) | ✓ on crossing the middle | ✓ | – | ✓ | ✓ | – each is a press of its own | ○ one direction |
 
 Centred functions on buttons: one button can only push one way, so roll, pitch or yaw takes
 two, one each way, as the arrow keys do. That works today (the calibration asks for "the other
