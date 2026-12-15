@@ -71,9 +71,10 @@ export function createRadioScreen(
     list.length = 0;
     for (let i = 0; i < length; i++) {
       const mesh = data[i];
-      if (!mesh.isEnabled() || !mesh.isVisible || skip(mesh, eye)) continue;
+      if (!mesh.isVisible || !mesh.isEnabled()) continue;
       mesh.computeWorldMatrix(); // the aircraft has just moved
-      if (mesh.alwaysSelectAsActiveMesh || mesh.isInFrustum(scene.frustumPlanes)) list.push(mesh);
+      // skip last: most are out of sight.
+      if ((mesh.alwaysSelectAsActiveMesh || mesh.isInFrustum(scene.frustumPlanes)) && !skip(mesh, eye)) list.push(mesh);
     }
     return list;
   };
