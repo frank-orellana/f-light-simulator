@@ -55,7 +55,7 @@ export const en = {
     switchCall: (mode: string) => `Flight mode switch: ${mode}`,
     fields: {
       height: 'Height', speed: 'Speed', distance: 'Distance', throttle: 'Throttle', mode: 'Mode',
-      battery: 'Battery', current: 'Current', rpm: 'Motor',
+      battery: 'Battery', current: 'Current', rpm: 'Motor', fuel: 'Fuel',
     },
     rpmUnit: 'rpm',
     flaps: 'Flaps', // shown with the flight data while they are down
@@ -208,8 +208,8 @@ export const en = {
   shareUsage: 'Share anonymous usage data',
   restartInPlace: 'After a crash, restart where it happened',
   debugPanel: 'Debug (?debug=1)',
-  realBattery: 'Battery runs down',
-  realBatteryNote: 'The pack empties as you fly, as a real one does: a few minutes on a drone, longer on an airplane or a helicopter. Off: unlimited flight time. From the next flight or the next aircraft chosen.',
+  realBattery: 'Battery and fuel run down',
+  realBatteryNote: 'The pack empties as you fly, as a real one does: a few minutes on a drone, longer on an airplane or a helicopter. The tourer burns its fuel in a few hours. Off: unlimited flight time. From the next flight or the next aircraft chosen.',
   lookMode: 'Looking around',
   lookModeNote: 'What the look controls do. Glides back: 3 s after you let go, the view returns to the front. Quick views: held, it snaps left, right, back or up, as in MSFS. Reset view (C) recentres it.',
   lookModes: { back: 'Glides back', stay: 'Stays turned', quick: 'Quick views' },

@@ -1179,6 +1179,7 @@ function frame(elapsed: number) {
   status.volts = pw?.volts ?? 0;
   status.amps = pw?.amps ?? 0;
   status.charge = pw?.charge ?? 0;
+  status.fuel = pw?.fuel ?? -1;
   const r = s.rotor;
   status.rotorRpm = r?.rpm ?? 0;
   status.rotorWarning = !r || s.crashed ? undefined

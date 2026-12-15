@@ -88,8 +88,8 @@ export type FlightSpec =
 export const hasFlaps = (flight: FlightSpec) => flight.model === 'airplane' && !!flight.spec.wing.flap;
 
 /**
- * The flight model for an aircraft. battery: its pack runs down as it flies (the realistic
- * flight time); off, the default, it never empties (BatterySpec capacity left out).
+ * The flight model for an aircraft. battery: its pack or its fuel runs down as it flies (the
+ * realistic flight time); off, the default, it never empties (capacity and fuel left out).
  */
 export function createFlightModel(flight: FlightSpec, battery = false): FlightModel {
   const pack = <T extends { capacity?: number }>(b: T): T => (battery ? b : { ...b, capacity: undefined });
@@ -99,7 +99,14 @@ export function createFlightModel(flight: FlightSpec, battery = false): FlightMo
       const { drive } = flight.spec;
       return new Helicopter(drive.kind === 'electric' ? { ...flight.spec, drive: { ...drive, battery: pack(drive.battery) } } : flight.spec);
     }
-    default: return new ComponentAirplane(flight.spec.battery ? { ...flight.spec, battery: pack(flight.spec.battery) } : flight.spec);
+    default: {
+      const { motor } = flight.spec;
+      if ('piston' in motor) {
+        // Fuel, as a battery, only counts in the realistic setting.
+        return new ComponentAirplane(battery ? flight.spec : { ...flight.spec, motor: { ...motor, piston: { ...motor.piston, fuel: undefined } } });
+      }
+      return new ComponentAirplane(flight.spec.battery ? { ...flight.spec, battery: pack(flight.spec.battery) } : flight.spec);
+    }
   }
 }
 
@@ -212,7 +219,7 @@ export const TOURER: AirplaneSpec = {
   // The box is centred on the centre of gravity: its front is at the prop, as on the real one.
   body: { length: 6.4, width: 1.1, height: 1.4, frontDrag: 0.25 }, // cowled and faired: half a box's
   motor: {
-    piston: { power: 120e3, ratedRpm: 2700, idleRpm: 600 }, // 160 hp, as the real one
+    piston: { power: 120e3, ratedRpm: 2700, idleRpm: 600, fuel: 200 }, // 160 hp and 53 US gal usable, as the real one
     at: [0, 0, 3.1], prop: { diameter: 1.9, pitch: 1.4 },
     downThrust: 0.03, rightThrust: 0.02,
   },

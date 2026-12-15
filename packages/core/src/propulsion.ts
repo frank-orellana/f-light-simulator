@@ -45,6 +45,8 @@ export interface PowerState {
   amps: number; // from the battery
   /** Battery charge left, 0..1. */
   charge: number;
+  /** A piston engine's fuel left, 0..1; missing where fuel is not counted. */
+  fuel?: number;
   thrust: number; // N
 }
 
@@ -189,25 +191,33 @@ export interface PistonSpec {
   idleRpm: number;
   /** Crankshaft, flywheel and hub, kg·m². Default 0.5. */
   inertia?: number;
+  /** Usable fuel, litres. Missing: the tanks never run dry. */
+  fuel?: number;
 }
 
 /** Engine friction and pumping at the rated rpm, as a share of the torque: grows with rpm. */
 const PISTON_FRICTION = 0.1;
 const SEA_LEVEL_DENSITY = 1.225;
+/** Fuel burnt per joule of shaft work, litres: avgas at 0.4 lb/hp/h (0.24 kg/kWh) and 0.72 kg/L. */
+const FUEL_PER_JOULE = 0.243 / 3.6e6 / 0.72;
 
 /**
  * About the same torque at any rpm, so power grows with rpm; the throttle sets how much of
  * it. Closed, the engine still idles. Power falls with altitude as the air thins (Gagg and
- * Ferrar). No mixture, carburettor heat or fuel yet; the starter is implied.
+ * Ferrar). Fuel burns with the work done, when the spec counts it; dry, the engine stops. No
+ * mixture or carburettor heat yet; the starter is implied.
  */
 export class PistonPower extends PropDrive {
   private readonly maxTorque: number;
   private readonly ratedOmega: number;
   /** Share of the torque with the throttle closed: what holds idleRpm standing still. */
   private readonly idleShare: number;
+  /** Usable fuel, litres; undefined: not counted. */
+  private readonly tanks?: number;
 
   constructor(engine: PistonSpec, prop: PropSpec) {
     super(prop, engine.inertia ?? 0.5);
+    this.tanks = engine.fuel;
     this.ratedOmega = engine.ratedRpm * TWO_PI / 60;
     this.maxTorque = engine.power / this.ratedOmega;
     const n = engine.idleRpm / 60, idleOmega = n * TWO_PI;
@@ -217,12 +227,22 @@ export class PistonPower extends PropDrive {
     this.reset();
   }
 
+  override reset() {
+    super.reset();
+    this.state.fuel = this.tanks ? 1 : undefined;
+  }
+
   /** throttle below 0: the engine stopped (no fuel, no spark), the prop windmilling. */
   step(throttle: number, axial: number, density: number, dt: number) {
     const air = Math.max(0, (density / SEA_LEVEL_DENSITY - 0.12) / 0.88);
-    const open = throttle < 0 ? 0 : this.idleShare + (1 - this.idleShare) * Math.min(1, throttle);
+    const dry = this.state.fuel === 0;
+    const open = throttle < 0 || dry ? 0 : this.idleShare + (1 - this.idleShare) * Math.min(1, throttle);
     const friction = PISTON_FRICTION * this.maxTorque * this.omega / this.ratedOmega;
-    this.torque = this.maxTorque * open * air - friction; // below zero: engine braking
+    const work = this.maxTorque * open * air;
+    this.torque = work - friction; // below zero: engine braking
+    if (this.tanks && this.state.fuel !== undefined) {
+      this.state.fuel = Math.max(0, this.state.fuel - work * Math.abs(this.omega) * dt * FUEL_PER_JOULE / this.tanks);
+    }
     return this.spin(axial, density, dt);
   }
 }
