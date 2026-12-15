@@ -93,6 +93,9 @@ export const AUX_CONTROLS = {
   resetView: { kind: 'switch', positions: 2, press: true }, // the game: the view back to straight ahead on each move to 1
   outsideView: { kind: 'switch', positions: 2, press: true }, // the game: from the cockpit to outside and back on each move to 1
   engineStop: { kind: 'switch', positions: 2 }, // airplanes: 1 = engine or motor stopped; 0 (or unset) = running
+  // Helicopters with the governor off (full size, acro): the throttle's twist grip, -1..1;
+  // held off centre it rolls on or off from the correlator's setting and stays there.
+  twistGrip: { kind: 'lever', centred: true },
   rescue: { kind: 'switch', positions: 2 }, // every aircraft: held at 1, the easy level flies it back to level, whatever the assist level
 } as const satisfies Record<string, { kind: 'lever'; notches?: number; centred?: true; way?: 'x' | 'y' } | { kind: 'switch'; positions: number; press?: true }>;
 export type AuxName = keyof typeof AUX_CONTROLS;

@@ -501,6 +501,7 @@ export const es = {
     outsideView: 'Cabina o exterior',
     engineStop: 'Parar motor',
     rescue: 'Rescate (volver a nivel)',
+    twistGrip: 'Puño del acelerador (sin gobernador)',
   },
   setupScreen: { groups: {
       all: 'Todas las aeronaves', drones: 'Drones', airplanes: 'Aviones', helicopter: 'Helicóptero', simulator: 'Simulador',

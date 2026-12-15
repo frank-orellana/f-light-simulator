@@ -162,3 +162,17 @@ test('the 450 in sport: a snapped roll stick reaches its 250°/s without oversho
   assert.ok(deg(most) < 270, `at most ${deg(most).toFixed(0)}°/s`);
   assert.ok(Math.abs(deg(Math.abs(h.state.rates[2])) - 250) < 15, `${deg(h.state.rates[2]).toFixed(0)}°/s after a second`);
 });
+
+test('piston trainer in acro, governor off: the twist grip rolled off drops the rotor speed, rolled on raises it', () => {
+  const rpmAfter = (grip: number) => {
+    const h = flying(PISTON_TRAINER, 'acro');
+    const hold = rig(h, 0, 0);
+    run(h, { throttle: h.hoverLever }, 1, hold);
+    run(h, { throttle: h.hoverLever, aux: { twistGrip: grip } }, 1, hold); // rolls half its range
+    run(h, { throttle: h.hoverLever }, 3, hold); // let go: the grip stays where it was put
+    return h.state.rotor!.rpm;
+  };
+  const off = rpmAfter(-1), still = rpmAfter(0), on = rpmAfter(1);
+  assert.ok(off < still - 0.02, `off ${off}, still ${still}`);
+  assert.ok(on > still + 0.01, `on ${on}, still ${still}`);
+});
