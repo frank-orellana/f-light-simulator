@@ -31,13 +31,14 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import type { Scene } from '@babylonjs/core/scene';
 import type { FloatArray } from '@babylonjs/core/types';
+import { TREE_KINDS, type TreeKind } from '@f-light/core/trees';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { tiled } from './tiles';
 
 /** The kinds of tree, in the order of the pictures (trees.py). */
-export const KINDS = ['round', 'tall', 'spread', 'spruce', 'bush'] as const;
-export type Kind = (typeof KINDS)[number];
+export const KINDS = TREE_KINDS;
+export type Kind = TreeKind;
 
 type Crop = [number, number, number, number];
 

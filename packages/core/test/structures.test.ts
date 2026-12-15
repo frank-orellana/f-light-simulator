@@ -168,17 +168,6 @@ test('a gentle hangar roof can be landed on, along its ridge', () => {
   // Main wheels either side of the ridge: it drifts down one slope as it rolls, as it would.
 });
 
-test('a tree: solid trunk and crown, nothing above it or beside it', () => {
-  const world = fieldWorld({ ...TEST_FIELD, structures: [], trees: [] }, [{ x: 100, z: 0, height: 10 }]);
-  const at = (x: number, y: number, z = 0) => world.touchAt([x, y, z], touch());
-  assert.equal(at(100.2, 1).surface, 'tree'); // the trunk, 0.4 m across
-  assert.notEqual(at(101, 1).surface, 'tree'); // beside the trunk, under the crown
-  assert.equal(at(101.5, 6).surface, 'tree'); // in the crown: 2 m radius from 3 m up
-  assert.ok(at(101.5, 6).normal[0] > 0.9); // the way out: sideways, away from the middle
-  assert.notEqual(at(100, 10.5).surface, 'tree'); // above the top
-  assert.notEqual(at(103, 6).surface, 'tree'); // beyond the crown
-});
-
 test('flying into a tree is a crash; over it is not', () => {
   const tree = [{ x: 0, z: 30, height: 10 }];
   const world = fieldWorld({ ...TEST_FIELD, structures: [], trees: [] }, tree);

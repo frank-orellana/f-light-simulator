@@ -339,6 +339,9 @@ The plan is TREES.md; steps in its order.
       - [ ] Try it and measure it on the devices.
       - [ ] Merge it or drop it.
       - [ ] Marked areas (airfields, places of interest) for the near trees.
+- [ ] Trees modelled by hand in Blender (the oak first): `trees.py` to take trunk and leaves from
+      a .blend, and make every level of detail and the solid parts from that one model, so Low's
+      billboards match what is solid too (TREES.md, What is solid).
 - [ ] Impostors: blend the three nearest views instead of showing the nearest.
 - [ ] `render/vegetation.ts` out of `field.ts`:
       - [ ] Move the old shapes and the planting there too.

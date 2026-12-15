@@ -4,6 +4,7 @@
 // hangar or a building, which can be landed on and flown into.
 import { heightAt, waterAt, worldSea, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
 import { normalize, setVec, vec3, type Vec3 } from './math.ts';
+import { treeGrid } from './trees.ts';
 
 export interface Air { density: number; wind: Vec3 }
 
@@ -180,56 +181,6 @@ function structureGrid(structures: readonly Structure[], cell = 32) {
   }
   const none: Structure[] = [];
   return (x: number, z: number) => cells.get(key(Math.floor(x / cell), Math.floor(z / cell))) ?? none;
-}
-
-/** What of a tree is solid, as shares of its height: a thin trunk, and a crown a little
- *  narrower than drawn (clipping a leafy edge is forgiven). */
-const TRUNK = 0.04, CROWN_FROM = 0.3, CROWN = 0.2;
-const TREE_CELL = 16; // m
-
-/**
- * Trees by the ground they stand on, in square cells, as packed numbers: x, z, ground,
- * height per tree. A point costs one lookup, and none while above every tree's top.
- */
-export function treeGrid(trees: readonly Tree[], ground: (x: number, z: number) => number) {
-  const lists = new Map<number, number[]>();
-  const key = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
-  let highest = -Infinity;
-  for (const t of trees) {
-    const g = ground(t.x, t.z), r = CROWN * t.height;
-    highest = Math.max(highest, g + t.height);
-    for (let iz = Math.floor((t.z - r) / TREE_CELL); iz <= Math.floor((t.z + r) / TREE_CELL); iz++) {
-      for (let ix = Math.floor((t.x - r) / TREE_CELL); ix <= Math.floor((t.x + r) / TREE_CELL); ix++) {
-        const k = key(ix, iz);
-        const list = lists.get(k) ?? [];
-        if (!list.length) lists.set(k, list);
-        list.push(t.x, t.z, g, t.height);
-      }
-    }
-  }
-  const cells = new Map<number, Float64Array>();
-  for (const [k, list] of lists) cells.set(k, Float64Array.from(list));
-  /** Fills out when p is inside a tree (the way out is sideways); false otherwise. */
-  return (p: Vec3, out: Touch): boolean => {
-    if (p[1] >= highest) return false;
-    const cell = cells.get(key(Math.floor(p[0] / TREE_CELL), Math.floor(p[2] / TREE_CELL)));
-    if (!cell) return false;
-    for (let i = 0; i < cell.length; i += 4) {
-      const up = p[1] - cell[i + 2], h = cell[i + 3];
-      if (up < 0 || up >= h) continue;
-      const r = (up >= CROWN_FROM * h ? CROWN : TRUNK) * h;
-      const dx = p[0] - cell[i], dz = p[2] - cell[i + 1];
-      const d2 = dx * dx + dz * dz;
-      if (d2 >= r * r) continue;
-      const d = Math.sqrt(d2);
-      out.depth = r - d;
-      if (d > 1e-6) setVec(out.normal, dx / d, 0, dz / d);
-      else setVec(out.normal, 0, 1, 0);
-      out.surface = 'tree';
-      return true;
-    }
-    return false;
-  };
 }
 
 /**

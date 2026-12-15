@@ -132,6 +132,8 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       aircraft, thinning only far away.
 - [x] Tree models in tiles × levels of detail, with floating-origin safe shaders (for the
       models; `render/vegetation.ts`).
+- [x] Trees solid as drawn (2026-12-15): trunk, thick limbs and leaf clusters, with air between
+      them, instead of one cylinder for every species (core `trees.ts`; TREES.md, What is solid).
 - [x] First tree model, an oak, end to end (TREES.md Step 3).
 - [x] Trees kept off buildings and roads (2026-12-15): built places' trees off their
       `buildings.json` footprints (core `buildingCover`); the world's tree tiles off OSM buildings

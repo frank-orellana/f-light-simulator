@@ -24,7 +24,7 @@ history.
 | Season | `Field.setSeason` | Swaps the instance colour buffer (summer, autumn). |
 | Shadows | `sceneryShade.ts` | Only the billboards cast (alpha tested), into two maps round the camera, 300 m and 1250 m (coarser), each drawn once and kept until the camera has moved 60 or 125 m or the trees change. A third, to 3 km, has the buildings only. |
 | Scene | `scene.ts` | Large-world rendering (floating origin, 64-bit matrices); linear fog from 6 to 11.5 km, far beyond the trees. |
-| Physics | core `world.ts` `treeGrid` | 16 m cells; per tree a trunk and a crown cylinder, the same proportions for every species. Every tree is solid on every device. |
+| Physics | core `trees.ts` `treeGrid` | The trunk, limbs and leaf clusters as drawn near (see What is solid). Every tree is solid on every device. |
 
 ### The trees now: clusters near, billboards, impostors far
 
@@ -88,14 +88,29 @@ and gives the scene a candidate list without them: 601 candidates, 1.4 ms.
 **Next:** measure on the devices; marked areas for the near trees; baked normal maps for
 the billboards and sprigs; leaves per species (needles for the spruce); KTX2.
 
+### What is solid
+
+Core `trees.ts` says how each tree stands (`treeShape`: kind, turn, tilt, size) to both the
+renderer and the physics, so both have the same tree. `pnpm trees` also writes
+`packages/core/src/data/trees.json`: per kind the trunk and the thick limbs (tapered), and a ball
+per leaf cluster, as far out as its picture is at least half leaves. Past that are single leaves,
+which an aircraft brushes through; between the clusters is air. Touching the rest is a crash.
+
+A point looks up the trees in its 16 m cell, then, only within a tree's reach, the few parts in
+its box of the model (12 x 12 x 12). On a desktop, among Marshfield's 13,277 trees: about 0.45 µs a
+point at worst (0.15 before, as cylinders), some 0.01 ms a frame; 20 ms to build, once a map.
+
+To see it: `/trees.html?solids=1` (`pnpm dev`) draws the solid parts in red over the near trees.
+
 ### Known problems
 
 - **Near leaves turn.** Each cluster faces the camera with the world's up as its own up,
   which has no direction seen from straight above: flying over a tree, the leaves swing
   round.
-- **Crashes into empty air.** The crown is solid as one cylinder, 0.4 × the height wide,
-  from 0.3 of the height to the top, whatever the species. Around a pointed or rounded
-  crown much of that is air. (The leaf pictures' transparency plays no part.)
+- **Solid as drawn near, not far.** The solid leaves are the near trees' clusters. The
+  billboards (all that Low draws) have leaf cards in other places in the same crown, and High's
+  core fills the gaps between the clusters: an aircraft can pass there. One model for every
+  level of detail would mend both.
 - **Looks** still short of natural.
 - **Loading and speed** not yet measured on the reference devices.
 
