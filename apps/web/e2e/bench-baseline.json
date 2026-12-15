@@ -15,11 +15,11 @@
    "textures": 149.5
   },
   "cockpit": {
-   "draws": 126,
-   "maxDraws": 126,
-   "triangles": 94.8,
+   "draws": 117,
+   "maxDraws": 117,
+   "triangles": 99.6,
    "shadowDraws": 0,
-   "textures": 149.5
+   "textures": 150.8
   },
   "houses": {
    "draws": 67,
@@ -80,11 +80,11 @@
    "textures": 156.2
   },
   "cockpit": {
-   "draws": 211,
-   "maxDraws": 211,
-   "triangles": 129.8,
+   "draws": 202,
+   "maxDraws": 202,
+   "triangles": 134.6,
    "shadowDraws": 0,
-   "textures": 156.2
+   "textures": 157.5
   },
   "houses": {
    "draws": 131,
@@ -145,11 +145,11 @@
    "textures": 281.4
   },
   "cockpit": {
-   "draws": 214,
-   "maxDraws": 214,
-   "triangles": 152.6,
+   "draws": 205,
+   "maxDraws": 205,
+   "triangles": 157.4,
    "shadowDraws": 0,
-   "textures": 281.4
+   "textures": 282.8
   },
   "houses": {
    "draws": 158,

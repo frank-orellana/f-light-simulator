@@ -6,7 +6,8 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Matrix } from '@babylonjs/core/Maths/math.vector';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AircraftState } from '@f-light/core/flightModel';
 import { rotate } from '@f-light/core/math';
@@ -297,6 +298,7 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   const rpmNeedle = needle(tachometer.at, 0.85 * r); // a helicopter's: the engine's
   const rotorNeedle = heli ? needle(tachometer.at, 0.7 * r, 0.09 * r) : undefined;
   if (rotorNeedle) for (const mesh of rotorNeedle.getChildMeshes()) mesh.material = orange;
+  if (rotorNeedle) rpmNeedle.position.z -= 0.003; // the thin one in front, where they meet
   const fuelNeedle = needle(fuel.at, 0.8 * r);
   // The turn coordinator's little airplane, banking with the rate of turn, and its ball.
   const turnPlane = new TransformNode('turnPlane', scene);
@@ -400,6 +402,33 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   });
   box('pedalBar', [0.3 * w, 0.015 * w, 0.015 * w], [0, floor + 0.02 * w, pedalZ + 0.05 * w], black);
 
+  // What stands still against the same part is one mesh per material: a draw call each, not one
+  // per box. moves: what update() moves, with what hangs on it; new moving parts join it.
+  const moves = new Set<TransformNode>([
+    ...node.getDescendants(false, (n) => n.name === 'pivot') as TransformNode[], turnPlane, yoke, wheel, ball, ...pedals,
+    airspeed.face, attitude.face, altimeter.face, heading.face, vertical.face, turn.face, tachometer.face, fuel.face,
+  ]);
+  if (cyclic) moves.add(cyclic);
+  if (collective) moves.add(collective);
+  const still = new Map<TransformNode, Map<unknown, Mesh[]>>();
+  for (const mesh of node.getChildMeshes<Mesh>()) {
+    if (moves.has(mesh)) continue;
+    let on = mesh.parent as TransformNode;
+    while (on !== node && !moves.has(on)) on = on.parent as TransformNode;
+    const byMaterial = still.get(on) ?? new Map<unknown, Mesh[]>();
+    still.set(on, byMaterial);
+    byMaterial.set(mesh.material, [...byMaterial.get(mesh.material) ?? [], mesh]);
+  }
+  for (const [on, byMaterial] of still) {
+    const toPart = Matrix.Invert(on.computeWorldMatrix(true));
+    for (const group of byMaterial.values()) {
+      if (group.length < 2) continue;
+      const one = Mesh.MergeMeshes(group, true, true)!;
+      one.name = `cabin_${group[0].material!.name}`;
+      one.bakeTransformIntoVertices(toPart);
+      one.parent = on;
+    }
+  }
   for (const mesh of node.getChildMeshes()) mesh.layerMask = layer;
 
   return {
