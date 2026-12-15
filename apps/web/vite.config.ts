@@ -1,8 +1,8 @@
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Connect, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -47,13 +47,47 @@ const missingFiles = (): Plugin => ({
   },
 });
 
+/**
+ * Dev and bench builds only: keeps what devices measured (src/dev/sendPerf.ts) in .perf, not in
+ * git: each benchmark in a file, the long frames as lines of hitches.jsonl.
+ */
+const devPerf = (): Plugin => {
+  const take: Connect.NextHandleFunction = (req, res, next) => {
+    if (req.method !== 'POST' || req.url?.split('?')[0] !== '/dev-perf') return next();
+    let body = '';
+    req.setEncoding('utf8');
+    req.on('data', (part: string) => { if (body.length < 500_000) body += part; });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body);
+        const dir = fileURLToPath(new URL('.perf', import.meta.url)), now = new Date().toISOString();
+        mkdirSync(dir, { recursive: true });
+        if (data.kind === 'bench') {
+          const name = `${now.slice(0, 19)} ${data.browser} ${data.preset}`.replace(/[^\w-]+/g, '-');
+          writeFileSync(`${dir}/${name}.json`, `${JSON.stringify(data, null, 1)}\n`);
+        } else if (data.kind === 'hitches') appendFileSync(`${dir}/hitches.jsonl`, `${JSON.stringify({ received: now, ...data })}\n`);
+        else throw new Error('kind');
+        res.statusCode = 204;
+      } catch {
+        res.statusCode = 400;
+      }
+      res.end();
+    });
+  };
+  return {
+    name: 'dev-perf',
+    configureServer: (server) => { server.middlewares.use(take); },
+    configurePreviewServer: (server) => { server.middlewares.use(take); },
+  };
+};
+
 // pnpm dev uses the sibling simple-i18n-ts source when present; builds use the npm package.
 const i18nLib = fileURLToPath(new URL('../../../simple-i18n-ts', import.meta.url));
 const useLocalI18n = existsSync(`${i18nLib}/src/i18n.ts`);
 
 export default defineConfig(({ command }) => ({
   base: './',
-  plugins: [vue(), devVersion(), missingFiles()],
+  plugins: [vue(), devVersion(), missingFiles(), devPerf()],
   define: { __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()) },
   // Babylon is plain ES modules and loads its shaders by dynamic import. Pre-bundled, the
   // shader chunks get new names whenever Vite bundles again (a new Babylon import), and a

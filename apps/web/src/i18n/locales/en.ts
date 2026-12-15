@@ -32,6 +32,12 @@ export const en = {
   soundNote: 'Motor or engine, wind, wheels rolling, crashes and the stall warning. A first version: made by the game, not recorded.',
   controllerFilesNote: 'Export one to a file to keep it or use it on another device.',
   stickModeShort: (mode: number) => `Mode ${mode}`,
+  // Dev and bench builds only: the benchmark's table (dev/bench.ts).
+  bench: {
+    running: (scene: string, i: number, of: number) => `Benchmark: ${scene} (${i} of ${of})`,
+    sent: 'Saved by the dev server in apps/web/.perf.',
+    notSent: 'Not saved: the dev server did not take it.',
+  },
   osd: {
     elements: 'Elements',
     trim: (percent: number) => `Trim ${percent > 0 ? '+' : ''}${percent}%`,
@@ -62,6 +68,9 @@ export const en = {
     // Dev builds only: speed measured from ground covered per real second, and sim time per real time.
     devSpeed: 'Real',
     devSimRate: (rate: string) => `sim ${rate}×`,
+    // Dev builds only: a frame's cost in ms of script and GPU, draw calls and thousands of triangles.
+    devCost: (c: { cpu: string; sim: string; scenery: string; gpu: string; draws: string; triangles: string }) =>
+      `cpu ${c.cpu} (sim ${c.sim}, scenery ${c.scenery}) · gpu ${c.gpu} · ${c.draws} draws · ${c.triangles}k tris`,
     rotor: 'Rotor', // a helicopter's rotor speed
     background: 'Background',
     allElements: 'All elements',

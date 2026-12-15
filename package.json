@@ -8,6 +8,7 @@
     "dev": "pnpm --parallel --filter @f-light/web --filter @f-light/server dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
+    "bench": "pnpm --filter @f-light/web bench",
     "db:pull": "pnpm --filter @f-light/server db:pull",
     "controllers:export": "pnpm --filter @f-light/server controllers:export",
     "models": "pnpm --filter @f-light/tools models",

@@ -35,6 +35,11 @@ export const es: Messages = {
   soundNote: 'Motor, viento, ruedas rodando, choques y el aviso de pérdida. Una primera versión: generada por el juego, no grabada.',
   controllerFilesNote: 'Exporta uno a un archivo para guardarlo o usarlo en otro dispositivo.',
   stickModeShort: (mode: number) => `Modo ${mode}`,
+  bench: {
+    running: (scene, i, of) => `Prueba de rendimiento: ${scene} (${i} de ${of})`,
+    sent: 'Guardado por el servidor de desarrollo en apps/web/.perf.',
+    notSent: 'Sin guardar: el servidor de desarrollo no lo aceptó.',
+  },
   osd: {
     elements: 'Elementos',
     trim: (percent: number) => `Compensador ${percent > 0 ? '+' : ''}${percent}%`,
@@ -64,6 +69,8 @@ export const es: Messages = {
     flaps: 'Flaps',
     devSpeed: 'Real',
     devSimRate: (rate: string) => `sim ${rate}×`,
+    devCost: (c) =>
+      `cpu ${c.cpu} (sim ${c.sim}, escenario ${c.scenery}) · gpu ${c.gpu} · ${c.draws} dibujos · ${c.triangles}k triángulos`,
     rotor: 'Rotor',
     background: 'Fondo',
     allElements: 'Todos los elementos',

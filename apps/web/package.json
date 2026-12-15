@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host",
     "build": "vue-tsc --noEmit && vite build && node ../../tools/brand/check.ts",
+    "bench": "node e2e/bench.ts",
     "smoke": "vite build && node e2e/smoke.ts"
   },
   "dependencies": {

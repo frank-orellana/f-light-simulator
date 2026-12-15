@@ -35,7 +35,7 @@ import {
   FOV_RANGE, emptyOsdLayout, heldAt30, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings,
   type Orientation, type OsdPlacement, type OsdSettings, type PlacedOsdItem, type Season,
 } from '@f-light/core/settings';
-import { localProfileStore as store } from './platform/localProfileStore';
+import { localProfileStore } from './platform/localProfileStore';
 import { loadGhost, saveGhost } from './platform/ghostStore';
 import { localGameAccount } from './platform/gameAccount';
 import { useGamepad } from './input/gamepad';
@@ -69,6 +69,8 @@ import { keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
 import InGameMenu from './ui/InGameMenu.vue';
 import { createSound } from './audio/sound';
+import { benchStore } from './dev/benchProfile';
+import { createHitches } from './dev/hitches';
 import { createSpeedCheck } from './dev/speedCheck';
 import { soundLevels } from '@f-light/core/sound';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
@@ -202,6 +204,9 @@ async function startVr() {
 }
 const inputs = createInputs([keyboard, touch.source, padSource, xrSource]);
 
+/** The benchmark (dev and bench builds, ?bench=; dev/bench.ts): its own profile, straight into the flight. */
+const benchOn = (import.meta.env.DEV || import.meta.env.MODE === 'bench') && new URLSearchParams(location.search).has('bench');
+const store = benchOn ? benchStore : localProfileStore;
 const save = () => void store.save(profile.value);
 
 let trainingRunner: TrainingRunner | null = null;
@@ -1037,6 +1042,7 @@ addEventListener('click', (e) => {
   if (target?.closest('button') && !target.closest('.sticks')) sound.play('tick', profile.value.soundVolume);
 }, { capture: true });
 const speedCheck = import.meta.env.DEV ? createSpeedCheck() : undefined;
+const hitches = import.meta.env.DEV && !benchOn && !navigator.webdriver ? createHitches() : undefined;
 let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
 let lastMenuSwitch: number | undefined, lastResetViewSwitch: number | undefined, lastOutsideSwitch: number | undefined;
 /** The outside view the cockpit or outside toggle goes back to: the last one flown, chase at first. */
@@ -1155,7 +1161,10 @@ function frame(elapsed: number) {
   }
   if (running) {
     frameStats.add(elapsed, radioScreen.value !== null);
-    if (renderer) viewCosts.add(view.value, elapsed, renderer.cost());
+    if (renderer) {
+      viewCosts.add(view.value, elapsed, renderer.cost());
+      hitches?.(elapsed, renderer, view.value);
+    }
     if (frameStats.seconds >= REPORT_EVERY) reportFrames();
   }
   const s = session.aircraft.state;
@@ -1192,6 +1201,12 @@ function frame(elapsed: number) {
   }
   if (speedCheck) {
     const { real, simRate } = speedCheck.update(s.position, session.sim.time, running);
+    if (renderer) {
+      const { cpu, sim, scenery, draws, triangles, gpu } = renderer.cost();
+      const to = status.devCost;
+      for (const [key, v] of [['cpu', cpu], ['sim', sim], ['scenery', scenery]] as const) to[key] += (v - to[key]) * 0.05;
+      Object.assign(to, { gpu: gpu ?? 0, draws, triangles });
+    }
     status.devSpeed = real;
     status.devSimRate = simRate;
   }
@@ -1383,8 +1398,15 @@ onMounted(async () => {
     placeCatalog.value = list;
     return list;
   });
-  void useMap(previewSlug.value || profile.value.flight.map);
+  const mapReady = useMap(previewSlug.value || profile.value.flight.map);
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
+  if (benchOn) {
+    void mapReady.then(async () => {
+      flying.value = true;
+      const { startBench } = await import('./dev/bench');
+      startBench(() => renderer!, (v) => { view.value = v; });
+    });
+  }
   void syncAchievements(profile.value.progress, localGameAccount).then(({ progress, pushed, pulled }) => {
     if (pushed.length || pulled.length) {
       profile.value.progress = progress;
