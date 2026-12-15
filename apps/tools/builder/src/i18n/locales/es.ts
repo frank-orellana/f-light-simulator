@@ -74,6 +74,7 @@ export const es = {
       buried: 'Enterrada en el suelo',
       outside: 'Fuera de la zona de vuelo',
       slotsTogether: 'Demasiado cerca de otro puesto de salida',
+      slotOffGround: 'No está en el suelo: los aparatos salen sobre sus ruedas o patines',
       facesAway: 'La siguiente puerta queda detrás de esta',
     },
     testFly: 'Probar en vuelo',

@@ -74,6 +74,7 @@ export const en = {
       buried: 'Buried in the ground',
       outside: 'Outside the flying area',
       slotsTogether: 'Too close to another start slot',
+      slotOffGround: 'Not on the ground: aircraft start on their wheels or skids',
       facesAway: 'The next gate is behind this one',
     },
     testFly: 'Test fly',

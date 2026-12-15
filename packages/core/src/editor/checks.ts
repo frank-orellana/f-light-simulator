@@ -11,6 +11,7 @@ export type TrackIssueCode =
   | 'buried' // a gate's base below the ground
   | 'outside' // a gate or slot outside the flying area
   | 'slotsTogether' // two slots under SLOT_SPACING apart
+  | 'slotOffGround' // a slot floating above the ground, or sunk into it
   | 'facesAway'; // the next gate lies behind this step's way through
 
 export interface TrackIssue {
@@ -27,6 +28,8 @@ export interface TrackIssue {
 export const SLOT_SPACING = 1.5;
 /** A gate's base this far under the ground is buried, m (a little is a gate dug in). */
 const BURIED = 0.3;
+/** A slot this far above or below the ground is off it, m: aircraft start on their wheels or skids. */
+export const OFF_GROUND = 0.5;
 
 export interface CheckOptions {
   /** The surface height under a point (terrain and roofs); without it, nothing is buried. */
@@ -58,7 +61,9 @@ export function checkTrack(track: RaceTrack, { groundAt, inArea }: CheckOptions 
     if (nextIsBehind(track, i)) issues.push({ level: 'warning', code: 'facesAway', step: i, gate: s.gate });
   });
   track.slots.forEach((s, i) => {
-    if (inArea && !inArea(s.position[0], s.position[2])) issues.push({ level: 'warning', code: 'outside', slot: s.id });
+    const [x, y, z] = s.position;
+    if (inArea && !inArea(x, z)) issues.push({ level: 'warning', code: 'outside', slot: s.id });
+    if (groundAt && Math.abs(y - groundAt(x, z)) > OFF_GROUND) issues.push({ level: 'warning', code: 'slotOffGround', slot: s.id });
     for (const o of track.slots.slice(i + 1)) {
       if (Math.hypot(s.position[0] - o.position[0], s.position[2] - o.position[2]) < SLOT_SPACING) {
         issues.push({ level: 'warning', code: 'slotsTogether', slot: o.id });
