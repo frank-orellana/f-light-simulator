@@ -13,7 +13,18 @@ export interface DrawingOptions {
   selected?: string;
   /** Show labels (default true). */
   labels?: boolean;
+  /**
+   * Where each control sits now, by input id, so the drawing moves with the controller: a
+   * two-way axis -1..1 (right, or back and down, as browsers read a stick), a slider, trigger
+   * or knob 0..1 (low end to high end), a hat its x and y (each -1, 0 or 1, y down).
+   */
+  live?: ReadonlyMap<string, LiveValue>;
 }
+
+export type LiveValue = number | { x: number; y: number };
+
+const clamp1 = (v: number) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
+const one = (v: LiveValue | undefined) => (typeof v === 'number' ? clamp1(v) : undefined);
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const n = (v: number) => Math.round(v * 10) / 10;
@@ -27,8 +38,13 @@ function body(type: ControllerType): string {
     case 'gamepad':
       return '<path class="body" d="M40 30 H160 Q190 30 192 70 Q194 110 168 108 Q150 106 140 88 H60 Q50 106 32 108 Q6 110 8 70 Q10 30 40 30 Z"/>';
     case 'flightstick':
-      return '<rect x="20" y="60" width="160" height="50" rx="10" class="body"/>'
-        + '<rect x="120" y="8" width="44" height="64" rx="16" class="body"/>';
+      // A stick on its base at the right, a throttle lever on its own base at the left (a
+      // HOTAS; a stick alone leaves the left empty, its slider still fits there).
+      return '<path class="body" d="M10 112 V84 Q10 76 18 76 H74 Q82 76 82 84 V112 Z"/>'
+        + '<path class="body" d="M16 76 Q12 50 26 38 Q42 28 62 32 Q78 36 78 52 Q78 66 70 76"/>'
+        + '<path class="body" d="M88 112 L92 90 Q94 80 106 80 H178 Q190 80 192 92 L194 112 Z"/>'
+        + '<ellipse cx="142" cy="82" rx="18" ry="4" class="body"/>'
+        + '<path class="body" d="M132 81 L130 60 Q129 48 122 40 Q114 30 120 16 Q128 4 146 4 Q164 4 168 16 Q172 30 162 42 Q155 50 154 60 L152 81"/>';
     case 'yoke':
       return '<path class="body" d="M30 30 H170 V60 Q170 90 140 90 H60 Q30 90 30 60 Z"/>';
     case 'wheel':
@@ -36,7 +52,9 @@ function body(type: ControllerType): string {
   }
 }
 
-function mark(input: KnownInput, x: number, y: number, title: string, attrs: string): string {
+function mark(input: KnownInput, x: number, y: number, title: string, attrs: string, now?: LiveValue): string {
+  const v = one(now);
+  const lever = v === undefined ? 0 : Math.max(0, v);
   switch (input.kind) {
     case 'stick': return `<g ${attrs}>${title}<circle cx="${n(x)}" cy="${n(y)}" r="12"/><circle cx="${n(x)}" cy="${n(y)}" r="3" class="dot"/></g>`;
     case 'switch': {
@@ -46,10 +64,25 @@ function mark(input: KnownInput, x: number, y: number, title: string, attrs: str
       return `<g ${attrs}>${title}<rect x="${n(x - 3)}" y="${n(y - 6)}" width="6" height="12" rx="1.5"/>${notches}</g>`;
     }
     case 'button': return `<circle ${attrs} cx="${n(x)}" cy="${n(y)}" r="4.5">${title}</circle>`;
-    case 'hat': return `<path ${attrs} d="M${n(x - 2)} ${n(y - 7)}h4v5h5v4h-5v5h-4v-5h-5v-4h5z">${title}</path>`;
-    case 'trigger': return `<rect ${attrs} x="${n(x - 8)}" y="${n(y - 3)}" width="16" height="6" rx="3">${title}</rect>`;
-    case 'slider': return `<rect ${attrs} x="${n(x - 2.5)}" y="${n(y - 11)}" width="5" height="22" rx="2">${title}</rect>`;
-    case 'knob': return `<g ${attrs}>${title}<circle cx="${n(x)}" cy="${n(y)}" r="5.5"/><line x1="${n(x)}" y1="${n(y)}" x2="${n(x)}" y2="${n(y - 5)}"/></g>`;
+    case 'hat': {
+      const cross = `<path d="M${n(x - 2)} ${n(y - 7)}h4v5h5v4h-5v5h-4v-5h-5v-4h5z"/>`;
+      const d = typeof now === 'object' ? now : null;
+      const way = d && (d.x || d.y) ? `<circle cx="${n(x + Math.sign(d.x) * 5)}" cy="${n(y + Math.sign(d.y) * 5)}" r="2" class="knob"/>` : '';
+      return `<g ${attrs}>${title}${cross}${way}</g>`;
+    }
+    case 'trigger': {
+      const fill = v === undefined ? '' : `<rect x="${n(x - 8)}" y="${n(y - 3)}" width="${n(16 * lever)}" height="6" rx="3" class="knob"/>`;
+      return `<g ${attrs}>${title}<rect x="${n(x - 8)}" y="${n(y - 3)}" width="16" height="6" rx="3"/>${fill}</g>`;
+    }
+    case 'slider': {
+      const knob = v === undefined ? '' : `<rect x="${n(x - 4.5)}" y="${n(y + 9 - 18 * lever)}" width="9" height="4" rx="1.5" class="knob"/>`;
+      return `<g ${attrs}>${title}<rect x="${n(x - 2.5)}" y="${n(y - 11)}" width="5" height="22" rx="2"/>${knob}</g>`;
+    }
+    case 'knob': {
+      // Its pointer turns through 270°, from bottom left (low) to bottom right (high).
+      const a = ((v === undefined ? 0.5 : lever) * 270 - 135) * (Math.PI / 180);
+      return `<g ${attrs}>${title}<circle cx="${n(x)}" cy="${n(y)}" r="5.5"/><line x1="${n(x)}" y1="${n(y)}" x2="${n(x + 5 * Math.sin(a))}" y2="${n(y - 5 * Math.cos(a))}"/></g>`;
+    }
   }
 }
 
@@ -99,12 +132,12 @@ const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 &
 export function controllerSvg(type: ControllerType, inputs: KnownInput[], opts: DrawingOptions = {}): string {
   const all = placeOf(inputs);
   // Sticks first, so a press can find its stick.
-  const sticks: { x: number; y: number; ids: string[]; label: string; side?: string; press?: KnownInput }[] = [];
+  const sticks: { x: number; y: number; ids: string[]; inputs: KnownInput[]; label: string; side?: string; press?: KnownInput }[] = [];
   for (const p of all) {
     if (p.input.kind !== 'stick' || !p.placed) continue;
     const s = sticks.find((q) => q.x === p.x && q.y === p.y);
-    if (s) s.ids.push(p.input.id);
-    else sticks.push({ x: p.x, y: p.y, ids: [p.input.id], label: drawnLabel(p.input), side: p.input.stick });
+    if (s) { s.ids.push(p.input.id); s.inputs.push(p.input); }
+    else sticks.push({ x: p.x, y: p.y, ids: [p.input.id], inputs: [p.input], label: drawnLabel(p.input), side: p.input.stick });
   }
   const pressOf = (p: (typeof all)[number]) => {
     if (p.input.kind !== 'button' || !PRESS.test(p.input.label)) return undefined;
@@ -132,13 +165,28 @@ export function controllerSvg(type: ControllerType, inputs: KnownInput[], opts: 
     const on = s.ids.some(lit);
     const sel = s.ids.includes(opts.selected ?? '');
     const id = s.ids[0];
+    // The knob moves with the controller: the y axis up and down, the other one across. A lone
+    // two-way axis (a twist, a rocker, pedals) is a track rather than a stick's circle.
+    const yIn = s.inputs.find((i) => i.axis === 'y');
+    const xIn = s.inputs.find((i) => i !== yIn);
+    const dx = (xIn && one(opts.live?.get(xIn.id))) || 0;
+    const dy = (yIn && one(opts.live?.get(yIn.id))) || 0;
+    const track = s.inputs.length === 1 ? (yIn ? 'v' : 'h') : null;
+    const throwOf = track ? 9 : 8;
+    const kx = s.x + dx * throwOf;
+    const ky = s.y + dy * throwOf;
     const dot = s.press
-      ? `<circle cx="${n(s.x)}" cy="${n(s.y)}" r="3.5" class="dot press${lit(s.press.id) ? ' on' : ''}${opts.selected === s.press.id ? ' sel' : ''}" data-input="${esc(s.press.id)}"><title>${esc(s.press.label)}</title></circle>`
-      : `<circle cx="${n(s.x)}" cy="${n(s.y)}" r="3" class="dot"/>`;
+      ? `<circle cx="${n(kx)}" cy="${n(ky)}" r="3.5" class="dot press${lit(s.press.id) ? ' on' : ''}${opts.selected === s.press.id ? ' sel' : ''}" data-input="${esc(s.press.id)}"><title>${esc(s.press.label)}</title></circle>`
+      : `<circle cx="${n(kx)}" cy="${n(ky)}" r="3" class="dot"/>`;
+    const outline = track === 'h' ? `<rect x="${n(s.x - 13)}" y="${n(s.y - 4)}" width="26" height="8" rx="4"/>`
+      : track === 'v' ? `<rect x="${n(s.x - 4)}" y="${n(s.y - 13)}" width="8" height="26" rx="4"/>`
+      : `<circle cx="${n(s.x)}" cy="${n(s.y)}" r="12"/>`
+        + (dx || dy ? `<line x1="${n(s.x)}" y1="${n(s.y)}" x2="${n(kx)}" y2="${n(ky)}" class="shaft"/>` : '');
     marks.push(`<g class="in stick${on ? ' on' : ''}${sel ? ' sel' : ''}" data-input="${esc(id)}"><title>${esc(s.label)}</title>`
-      + `<circle cx="${n(s.x)}" cy="${n(s.y)}" r="12"/>${dot}</g>`);
-    taken.push(box(s.x, s.y, REACH.stick));
-    labels.push({ text: s.label, x: s.x, y: s.y, reach: REACH.stick });
+      + `${outline}${dot}</g>`);
+    const reach: [number, number] = track === 'h' ? [13, 4] : track === 'v' ? [4, 13] : REACH.stick;
+    taken.push(box(s.x, s.y, reach));
+    labels.push({ text: s.label, x: s.x, y: s.y, reach });
   }
 
   const pads = shown.filter((p) => p.placed && p.input.kind === 'button' && DPAD.test(p.input.label));
@@ -149,7 +197,7 @@ export function controllerSvg(type: ControllerType, inputs: KnownInput[], opts: 
     const attrs = `class="${cls}${way ? ' arrow' : ''}" data-input="${esc(input.id)}"`;
     const title = `<title>${esc(input.label)}</title>`;
     if (way) marks.push(`<path ${attrs} transform="translate(${n(p.x)} ${n(p.y)})" d="${ARROW[way]}">${title}</path>`);
-    else marks.push(mark(input, p.x, p.y, title, attrs));
+    else marks.push(mark(input, p.x, p.y, title, attrs, opts.live?.get(input.id)));
     taken.push(box(p.x, p.y, REACH[input.kind]));
     if (!way) labels.push({ text: drawnLabel(input), x: p.x, y: p.y, reach: REACH[input.kind] });
   }
@@ -182,6 +230,7 @@ export function controllerSvg(type: ControllerType, inputs: KnownInput[], opts: 
     + '<style>.body{fill:none;stroke:currentColor;stroke-opacity:.35;stroke-width:1.2}.screen{fill:currentColor;fill-opacity:.06;stroke:none}'
     + '.in{fill:none;stroke:currentColor;stroke-width:1.2;cursor:pointer}.in .dot{fill:currentColor;stroke:none}.in.arrow{fill:currentColor;fill-opacity:.25}'
     + '.in.on,.in .dot.on{fill:#4cc3ff;stroke:#4cc3ff}.in.on .dot{fill:#fff}'
+    + '.in .knob{fill:currentColor;stroke:none}.in.on .knob{fill:#fff}.in .shaft{stroke-width:2;stroke-linecap:round}'
     + '.in.sel,.in .dot.sel{stroke:#ffb020;stroke-width:2}.label{font:5.5px sans-serif;fill:currentColor;fill-opacity:.8;text-anchor:middle;pointer-events:none}'
     + '.rule{stroke:currentColor;stroke-opacity:.2;stroke-dasharray:2 2}</style>'
     + body(type) + marks.join('') + texts.join('') + '</svg>';

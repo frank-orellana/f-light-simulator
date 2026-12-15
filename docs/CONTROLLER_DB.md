@@ -237,7 +237,12 @@ version, OS, platform). Only those coarse values are stored with a layout; the u
 `controllerSvg` in `packages/core/src/controllers/drawing.ts` draws a controller from its
 inputs: a simple body per type, one mark per input at its `at` place (a 200 by 120 box), and
 inputs with no place in a row underneath. Each label is the input's `short` name, else one
-made from its label; a switch has one notch per position. The dev screen highlights the input
+made from its label; a switch has one notch per position. With `live` readings the drawing
+moves like the controller: a stick's knob leans the way it is pushed, a lone two-way axis (a
+twist, a rocker, pedals) slides along a track, a slider's knob, a trigger's fill and a knob's
+pointer follow their travel, and a hat shows the way it is pressed. The flight stick body is a
+stick on its base at the right and a throttle lever on its own base at the left (a HOTAS). The
+dev screen highlights the input
 that moved and the selected one, and Edit drawing opens an editor: drag inputs to their
 places, nudge with the arrow keys, drop under the line to take one off, set short names.
 

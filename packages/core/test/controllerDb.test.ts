@@ -363,3 +363,24 @@ test('the drawing: an input\'s own short name, and notches for a switch\'s posit
   const svg = controllerSvg('radio', [sw]);
   assert.equal(svg.match(/<line x1/g)?.length, 3, 'three notches');
 });
+
+test('the drawing moves with the controller: stick knobs, a lone axis on a track, a lever and a hat', () => {
+  const inputs = inputsOf(SEED_DB, 'radiomaster-pocket');
+  const still = controllerSvg('radio', inputs);
+  const right = inputs.find((i) => i.stick === 'right' && i.axis === 'x')!;
+  const up = inputs.find((i) => i.stick === 'right' && i.axis === 'y')!;
+  const moved = controllerSvg('radio', inputs, { live: new Map([[right.id, 1], [up.id, -1]]) });
+  assert.notEqual(moved, still);
+  assert.ok(moved.includes(`cx="${right.at!.x + 8}" cy="${right.at!.y - 8}" r="3"`), 'the knob goes right and up');
+  assert.match(moved, /class="shaft"/);
+  assert.equal(controllerSvg('radio', inputs, { live: new Map([[right.id, 9]]) }).includes(`cx="${right.at!.x + 8}"`), true, 'clamped to its throw');
+
+  const base = { ...inputs[0], modelId: 'm', order: 0, actions: [], at: { x: 50, y: 50 } };
+  const twist = { ...base, id: 'm/twist', label: 'Twist', kind: 'stick' as const, stick: undefined, axis: undefined };
+  assert.ok(controllerSvg('flightstick', [twist], { live: new Map([['m/twist', -1]]) }).includes('<rect x="37" y="46" width="26" height="8" rx="4"/><circle cx="41" cy="50"'), 'a lone axis slides along a track');
+  const throttle = { ...base, id: 'm/throttle', label: 'Throttle', kind: 'slider' as const };
+  assert.ok(controllerSvg('flightstick', [throttle], { live: new Map([['m/throttle', 1]]) }).includes('y="41" width="9" height="4"'), 'full throttle at the top');
+  assert.ok(!controllerSvg('flightstick', [throttle]).includes('class="knob"'), 'no knob when nothing is read');
+  const hat = { ...base, id: 'm/hat', label: 'Hat', kind: 'hat' as const };
+  assert.ok(controllerSvg('flightstick', [hat], { live: new Map([['m/hat', { x: 0, y: -1 }]]) }).includes('cx="50" cy="45" r="2" class="knob"'), 'the hat shows its way');
+});
