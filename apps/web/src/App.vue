@@ -1018,6 +1018,12 @@ function onKey(code: string) {
 }
 
 const sound = createSound();
+// Menus: a soft tick when a button is pressed (touch, mouse, or a controller's A), but not the
+// flaps buttons by the on-screen sticks, which are flying.
+addEventListener('click', (e) => {
+  const target = e.target instanceof Element ? e.target : null;
+  if (target?.closest('button') && !target.closest('.sticks')) sound.play('tick', profile.value.soundVolume);
+}, { capture: true });
 const speedCheck = import.meta.env.DEV ? createSpeedCheck() : undefined;
 let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
 let lastMenuSwitch: number | undefined, lastResetViewSwitch: number | undefined;
