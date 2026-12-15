@@ -65,4 +65,6 @@ export const TOWN_AIRFIELD: FieldMap = {
     ...HOUSES.map(({ x, z, heading }) => ({ x, z, halfX: 7, halfZ: 8, heading })),
   ]),
   structures: [...AIRFIELD, ...HOUSES],
+  // A windsock in its segmented circle west of the main runway, in sight of both pilots' spots.
+  airportMeta: { windsock: { x: 45, z: -100, segmentedCircle: true } },
 };
