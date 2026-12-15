@@ -393,7 +393,7 @@ export function startRenderer(
 
   /**
    * Cockpit around the pilot's eye, in units of its inner width w: instrument panel, sills,
-   * roof and pillars. The gaps between them are the windscreen and side windows.
+   * floor, roof and pillars. The gaps between them are the windscreen and side windows.
    * Only cameras in cockpit view see it (COCKPIT_LAYER).
    */
   function buildCockpit(w: number) {
@@ -415,6 +415,11 @@ export function startRenderer(
       box('pillarA', [t, roof - sill, t], [x, (roof + sill) / 2, front], frame, node);
       box('pillarB', [t, roof - sill, t], [x, (roof + sill) / 2, back + 0.3 * w], frame, node);
     }
+    // Closed below the windows, so looking down or back does not see through the aircraft.
+    const floor = sill - 0.5 * w; // the sills' bottom
+    box('floor', [w + 2 * t, t, depth + 2 * t], [0, floor - t / 2, midZ], panel, node);
+    box('firewall', [w + 2 * t, 0.1 * w, t], [0, floor + 0.05 * w, front], panel, node);
+    box('rearWall', [w + 2 * t, sill - floor, t], [0, (sill + floor) / 2, back - t / 2], panel, node);
     box('roof', [w + 2 * t, t, depth], [0, roof, midZ], frame, node);
     box('bow', [w, t, t], [0, roof - t, front], frame, node); // top of the windscreen
     for (const mesh of node.getChildMeshes()) mesh.layerMask = COCKPIT_LAYER;

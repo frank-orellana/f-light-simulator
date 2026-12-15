@@ -150,6 +150,12 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
     post.rotation.x = -Math.atan2(windscreenTop - front, roof - sill);
     box('pillarB', [t, roof - sill, t], [x, (roof + sill) / 2, back + 0.15 * w], frame);
   }
+  // Closed below the windows: a floor, the firewall under the panel and a wall behind
+  // the seats, up to the windows. Looking down or back does not see through the aircraft.
+  const floor = sill - 0.5 * w; // the doors' bottom
+  box('floor', [w + 2 * t, t, depth + 2 * t], [0, floor - t / 2, midZ], trim);
+  box('firewall', [w + 2 * t, sill - panelHeight - floor, t], [0, (sill - panelHeight + floor) / 2, front + t / 2], trim);
+  box('rearWall', [w + 2 * t, sill - floor, t], [0, (sill + floor) / 2, back - t / 2], trim);
   box('roof', [w + 2 * t, t, windscreenTop - back], [0, roof + t / 2, (windscreenTop + back) / 2], frame);
   box('bow', [w, t, t], [0, roof, windscreenTop], frame);
 
