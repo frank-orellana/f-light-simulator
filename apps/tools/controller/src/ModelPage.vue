@@ -276,17 +276,20 @@ const hints = computed<Hint[]>(() => {
   if (!l || !props.seen) return [];
   const ids = new Set(l.match.ids ?? []);
   const tally = new Map<string, Hint>();
-  for (const row of props.seen) {
-    if (row.key !== l.match.key && !row.ids.some((id) => ids.has(id))) continue;
-    for (const setup of row.saved) {
-      if (l.match.axes !== undefined && setup.axes !== undefined && setup.axes !== l.match.axes) continue;
-      for (const [action, b] of Object.entries(setup.layout ?? {})) {
-        if (!isInputName(action) || typeof b?.channel !== 'number') continue;
-        const k = `${action}:${b.channel}:${b.hat ?? ''}`;
-        const h = tally.get(k) ?? { action, channel: b.channel, ...(b.sign === -1 && { sign: -1 as const }), ...(b.hat && { hat: b.hat }), installs: 0 };
-        h.installs += setup.installs;
-        tally.set(k, h);
-      }
+  const setups = props.seen
+    .filter((row) => row.key === l.match.key || row.ids.some((id) => ids.has(id)))
+    .flatMap((row) => row.saved)
+    .filter((setup) => l.match.axes === undefined || setup.axes === undefined || setup.axes === l.match.axes);
+  // Browsers of another engine or OS can number the same controller's channels differently:
+  // setups saved on this layout's system come first, and alone when there are any.
+  const here = setups.filter((setup) => sameSystem(setup.browser, l.match));
+  for (const setup of here.length ? here : setups) {
+    for (const [action, b] of Object.entries(setup.layout ?? {})) {
+      if (!isInputName(action) || typeof b?.channel !== 'number') continue;
+      const k = `${action}:${b.channel}:${b.hat ?? ''}`;
+      const h = tally.get(k) ?? { action, channel: b.channel, ...(b.sign === -1 && { sign: -1 as const }), ...(b.hat && { hat: b.hat }), installs: 0 };
+      h.installs += setup.installs;
+      tally.set(k, h);
     }
   }
   // What is mapped here wins: a suggestion only fills an input with no channel yet, on a free channel.
@@ -298,6 +301,14 @@ const hints = computed<Hint[]>(() => {
     .filter((h, i, list) => list.findIndex((x) => x.action === h.action) === i)
     .filter((h) => !held.has(h.channel) && !(h.input && l.channels.some((c) => c.input === h.input!.id)));
 });
+/** Whether a saved setup's browser ("Edge 159 Windows") is on a layout's engine and OS. */
+function sameSystem(browser: string | undefined, m: KnownLayout['match']): boolean {
+  if (!browser) return false;
+  const b = browser.toLowerCase();
+  const engine = /firefox/.test(b) ? 'gecko' : /safari/.test(b) && !/chrome/.test(b) ? 'webkit' : /edge|chrome|opera|electron|samsung|quest/.test(b) ? 'chromium' : '';
+  const os = ['windows', 'android', 'macos', 'ios', 'linux', 'chromeos'].find((o) => b.includes(o === 'macos' ? 'mac' : o)) ?? '';
+  return (!m.browser || m.browser === engine) && (!m.os || m.os === os);
+}
 /** The suggestion for an input with no channel here; the ones for actions no input has. */
 const hintFor = (id: string) => hints.value.find((h) => h.input?.id === id);
 const newInputHints = computed(() => hints.value.filter((h) => !h.input));
@@ -674,6 +685,12 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
               </tr>
             </tbody>
           </table>
+        </div>
+        <div v-if="hints.length > 1" class="panel-body hints" style="border-top: 1px solid var(--line)">
+          <div class="spread">
+            <span class="small">{{ ux.hintsAll(hints.length, hints.reduce((n, h) => Math.max(n, h.installs), 0)) }}</span>
+            <button type="button" class="sm primary" :disabled="busy" :title="ux.useAllHintsTip" @click="useHints(hints)">{{ ux.useAllHints(hints.length) }}</button>
+          </div>
         </div>
         <div v-if="newInputHints.length" class="panel-body hints" style="border-top: 1px solid var(--line)">
           <div class="spread">

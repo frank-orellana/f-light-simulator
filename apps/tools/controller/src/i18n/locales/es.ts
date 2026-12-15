@@ -227,6 +227,9 @@ export const es = {
     ux: {
       hintHere: (channel: string, n: number) => `Tus configuraciones guardadas en el juego lo ponen en ${channel} (${n === 1 ? '1 configuración' : `${n} configuraciones`}).`,
       hintsNew: (list: string) => `Tus configuraciones guardadas también usan acciones que ninguna entrada de aquí tiene: ${list}.`,
+      hintsAll: (n: number, installs: number) => `Las configuraciones guardadas en el juego (hasta ${installs} cada una) asignan ${n} ${n === 1 ? 'acción más' : 'acciones más'} en los canales libres de esta distribución.`,
+      useAllHints: (n: number) => `Rellenar ${n} desde configuraciones guardadas`,
+      useAllHintsTip: 'Asigna cada sugerencia en la distribución mostrada, como supuesta: a la entrada que tiene la acción, o a una entrada nueva para ella. Primero cuentan las configuraciones guardadas en el navegador y sistema de esta distribución. Confírmalas moviendo los controles.',
       addHintInputs: (n: number) => (n === 1 ? 'Añadir 1 entrada' : `Añadir ${n} entradas`),
       hintsHelp: 'De configuraciones guardadas en la configuración de mandos del juego con este mando. Usar la guarda como supuesta; nunca cambia un canal ya asignado aquí.',
       gameViewTitle: 'Como lo lee el juego',
