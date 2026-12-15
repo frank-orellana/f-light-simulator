@@ -49,10 +49,13 @@ export interface CameraRig {
    * (look.ts): from the cockpit and onboard the head turns, behind it the chase camera goes
    * round the aircraft and up over it. The ground view always follows the aircraft.
    */
-  update(view: View, dt: number, fov: Record<FovView, number>, crashed?: boolean, look?: Look): void;
+  update(view: View, dt: number, fov: Record<FovView, number>, crashed?: boolean, look?: Look, shake?: number): void;
 }
 
 /** A camera following plane; look() is the aircraft shown, if any. */
+/** The most a buffet turns the view on board, rad (about 0.6°). */
+const SHAKE = 0.01;
+
 export function createCameraRig(
   scene: Scene, plane: TransformNode, look: () => AirplaneLook | undefined, name = 'camera',
 ): CameraRig {
@@ -71,6 +74,7 @@ export function createCameraRig(
   }
 
   /** Camera fixed to the aircraft at a body-frame offset, tilted down by pitchDown (rad). */
+  let shakeTime = 0;
   function mounted(offset: Vector3, pitchDown: number, look: Look) {
     plane.computeWorldMatrix(true);
     camera.position = Vector3.TransformCoordinates(offset, plane.getWorldMatrix());
@@ -137,7 +141,12 @@ export function createCameraRig(
     lookAt(chaseAt, plane.position.add(side.scale(look.length * scale * up)));
   }
 
-  function update(view: View, dt: number, fov: Record<FovView, number>, crashed = false, turn: Look = AHEAD) {
+  /**
+   * shake: a wing's buffet, 0..1 (core buffetOf): the views on board shake with it, up to
+   * SHAKE rad, at a few uneven beats a second so it reads as buffeting, not a wobble.
+   */
+  function update(view: View, dt: number, fov: Record<FovView, number>, crashed = false, turn: Look = AHEAD, shake = 0) {
+    shakeTime += dt;
     if (view !== 'chase') chasing = false;
     camera.layerMask = DEFAULT_LAYERS | (view === 'cockpit' ? COCKPIT_LAYER : EXTERIOR_LAYER);
     camera.fovMode = view === 'onboard' ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
@@ -160,6 +169,11 @@ export function createCameraRig(
     // Above the fuselage, behind the wing: shows the nose and both wings, not the tail.
     else if (view === 'onboard') mounted(new Vector3(...aircraft.onboard.eye), aircraft.onboard.pitchDown, turn);
     else chase(dt, aircraft, crashed, turn);
+    if (shake > 0 && view !== 'chase') {
+      const t = shakeTime, a = SHAKE * shake;
+      camera.rotationQuaternion = camera.rotationQuaternion!.multiply(Quaternion.RotationYawPitchRoll(
+        a * 0.5 * Math.sin(t * 61), a * (Math.sin(t * 53) + 0.6 * Math.sin(t * 97)) / 1.6, a * Math.sin(t * 79)));
+    }
     camera.fov = fieldOfView(aircraft, view, fov[view]);
   }
 

@@ -16,6 +16,7 @@ import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { Quat, Vec3 } from '@f-light/core/math';
 import { heightAt, type FieldMap } from '@f-light/core/map';
 import type { AircraftState } from '@f-light/core/flightModel';
+import { buffetOf } from '@f-light/core/sound';
 import type { PartCallout, TrainingMarker } from '@f-light/core/training';
 import type { FovView, GraphicsSettings, RenderScale, SceneryDetail, Season } from '@f-light/core/settings';
 import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, type View } from './cameras';
@@ -595,7 +596,7 @@ export function startRenderer(
       previewMarkers.update(eye);
       field?.update(eye, freeCam.target);
     } else {
-      main.update(getView(), dt, graphics.fov, state.crashed, look);
+      main.update(getView(), dt, graphics.fov, state.crashed, look, buffetOf(state));
       const eye = main.camera.globalPosition;
       world.update(dt, eye.x, eye.z, eye.y);
       worldTrees.update(dt, eye.x, eye.z);

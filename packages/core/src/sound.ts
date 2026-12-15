@@ -44,6 +44,8 @@ export const BUFFET_FROM = 0.9;
 const SLAP_SINK = 1, SLAP_FULL_SINK = 4, SLAP_SPEED = { from: 5, full: 12, to: 35 };
 
 const share = (v: number, from: number, to: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
+/** A wing's buffet, 0..1 (SoundLevels.buffet): heard, and felt in the cockpit view's shake. */
+export const buffetOf = (s: AircraftState) => !s.crashed && !s.onGround && s.stall !== undefined ? share(s.stall, BUFFET_FROM, 1) : 0;
 
 /** The sound of an aircraft's state: quiet once crashed, a helicopter by its rotor. */
 export function soundLevels(s: AircraftState): SoundLevels {
@@ -51,7 +53,7 @@ export function soundLevels(s: AircraftState): SoundLevels {
   const wind = s.crashed ? 0 : Math.min(1, speed / LOUD_WIND) ** 2;
   const windHz = 250 + Math.min(speed, 80) * 25;
   if (s.crashed) return { engineHz: 0, engine: 0, wind, windHz, piston: false, roll: 0, buffet: 0, slap: 0 };
-  const buffet = !s.onGround && s.stall !== undefined ? share(s.stall, BUFFET_FROM, 1) : 0;
+  const buffet = buffetOf(s);
   if (s.rotor) {
     // Shares of 100 %: the rotor sets the tone, the engine how hard it works. Skids don't roll.
     const engineHz = ROTOR_HZ * s.rotor.rpm;
