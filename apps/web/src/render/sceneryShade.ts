@@ -3,10 +3,13 @@
 // camera stays true until the camera has moved on, or the scenery or the sun changes. Drawn
 // anew every frame, these shadows took a third of the frame on the High preset. The
 // aircraft's shadow, the one that moves, has its own small map every frame (sun.ts).
+// There are three maps (TIERS), each wider and coarser than the one before, which fades into
+// it. The last has the buildings only: they are few triangles, and trees many, cut out.
 // Nothing is made beforehand and nothing is known of what casts: whatever trees and scenery
 // the field has are drawn, so new kinds need nothing here. What changes the casters must say
 // so (the version given to update).
 // A material shows these shadows once given to receiveShade, on meshes that receive shadows.
+import { Constants } from '@babylonjs/core/Engines/constants';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
@@ -20,20 +23,44 @@ import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 
 /**
- * The map covers this far round its middle, m, and is this many pixels wide (a pixel is 24 cm).
- * Farther, the shadows are a few pixels wide and the aerial photo already shows them.
+ * Each map covers reach round its middle, m, and is size pixels wide. It is drawn anew once
+ * the camera is step from its middle, and fades out over as much at its edge: so it is whole
+ * to reach - 2 step from the camera, at the least.
  */
-const REACH = 500;
-const SIZE = 4096;
-/** Drawn anew once the camera is this far from its middle, m; the shadows fade out over as much at its edge. */
-const STEP = 100;
+const TIERS = [
+  { reach: 300, step: 60, size: 2048, trees: true }, // a pixel is 29 cm
+  { reach: 1250, step: 125, size: 4096, trees: true }, // 61 cm
+  { reach: 3000, step: 500, size: 2048, trees: false }, // 2.9 m
+];
 /**
- * Looked up this far off the surface, in pixels: about what the soft edges span. Nearer, walls
- * the sun grazes would shade themselves in stripes.
+ * What casts looks itself up this far off its surface, in pixels: about what the soft edges
+ * span. Nearer, walls the sun grazes would shade themselves in stripes. The last map's would be
+ * higher than a house, so what casts does not use it.
  */
 const OFF = 1.85;
 /** Scenery this far above or below the ground at the middle still casts, m. */
 const HEIGHT = 400;
+
+const SAMPLERS = TIERS.map((_, i) => `shadeMap${i}`);
+
+/** What casts shadows on the scenery. */
+export interface Casters { trees: readonly AbstractMesh[]; buildings: readonly AbstractMesh[] }
+
+/**
+ * A soft shadow map without the 16 bytes a pixel of colour Babylon's has beside its depth,
+ * never drawn nor read with this filtering: one byte, as there must be some.
+ */
+export class DepthShadow extends ShadowGenerator {
+  constructor(size: number, light: DirectionalLight) {
+    super(size, light, false, undefined, true);
+    this.usePercentageCloserFiltering = true;
+    this.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
+  }
+  protected override _createTargetRenderTexture() {
+    this._textureType = Constants.TEXTURETYPE_UNSIGNED_BYTE;
+    super._createTargetRenderTexture();
+  }
+}
 
 interface Shade {
   map: RenderTargetTexture;
@@ -41,15 +68,25 @@ interface Shade {
   /** From the world to the map's clip space, as it was last drawn; not drawn yet: undefined. */
   matrix: Matrix | undefined;
 }
-/** Each scene's, while it has one. */
-const shades = new WeakMap<Scene, Shade>();
+/** A scene's maps, one per tier, and where they are from this origin of the shaders' positions. */
+interface Shades {
+  tiers: Shade[];
+  origin: Vector3;
+  matrices: Matrix[];
+  /** Another number whenever the matrices change; undefined: to be worked out again. */
+  stamp: number | undefined;
+}
+/** Each scene's, while it has them. */
+const shades = new WeakMap<Scene, Shades>();
+let stamps = 0;
 
 /** Multiplies the scenery's shade into the sun's other shadow (the aircraft's). */
 class ReceiveShade extends MaterialPluginBase {
-  private readonly relative = new Matrix();
+  /** The buffer last written and the matrices it was given (Shades.stamp). */
+  private sent: { ubo?: UniformBuffer; stamp?: number } = {};
 
-  constructor(material: StandardMaterial) {
-    super(material, 'SceneryShade', 230, { SCENERY_SHADE: false });
+  constructor(material: StandardMaterial, private readonly casts: boolean) {
+    super(material, 'SceneryShade', 230, { SCENERY_SHADE: false, SCENERY_CASTS: false });
     this.registerForExtraEvents = true; // for hardBindForSubMesh
     this._enable(true);
   }
@@ -57,52 +94,73 @@ class ReceiveShade extends MaterialPluginBase {
   override getClassName() { return 'SceneryShade'; }
   override prepareDefines(defines: Record<string, unknown>, scene: Scene, mesh: AbstractMesh) {
     defines.SCENERY_SHADE = shades.has(scene) && mesh.receiveShadows;
+    defines.SCENERY_CASTS = this.casts;
+    this.sent = {}; // the buffer may be laid out again, empty
   }
-  override getSamplers(samplers: string[]) { samplers.push('shadeMap'); }
+  override getSamplers(samplers: string[]) { samplers.push(...SAMPLERS); }
   override getUniforms() {
     return {
-      ubo: [{ name: 'shadeMatrix', size: 16, type: 'mat4' }, { name: 'shadeSize', size: 2, type: 'vec2' }],
+      ubo: TIERS.flatMap((_, i) => [{ name: `shadeMatrix${i}`, size: 16, type: 'mat4' }, { name: `shadeSize${i}`, size: 2, type: 'vec2' }]),
       fragment: `#ifdef SCENERY_SHADE
-uniform mat4 shadeMatrix;
-uniform vec2 shadeSize;
+${TIERS.map((_, i) => `uniform mat4 shadeMatrix${i};\nuniform vec2 shadeSize${i};`).join('\n')}
 #endif`,
     };
   }
-  // Hard: for frozen materials too, as the matrix follows the floating origin.
+  // Hard: for frozen materials too, as the matrices follow the floating origin. Called for every
+  // mesh drawn: what is the same for all is worked out, and sent to the material's buffer, once.
   override hardBindForSubMesh(ubo: UniformBuffer, scene: Scene, _engine: Engine, subMesh: SubMesh) {
-    const shade = shades.get(scene);
-    if (!shade) {
-      // Just gone: until its new shader is ready, the old one is still drawn with.
-      ubo.updateFloat2('shadeSize', 0, 0);
-      subMesh.effect?.setDepthStencilTexture('shadeMap', null);
-      return;
-    }
+    const now = shades.get(scene);
     // Shader positions are relative to the floating origin (scene.ts).
-    const { x, y, z } = scene.floatingOriginOffset;
-    Matrix.TranslationToRef(x, y, z, this.relative);
-    if (shade.matrix) this.relative.multiplyToRef(shade.matrix, this.relative);
-    ubo.updateMatrix('shadeMatrix', this.relative);
-    ubo.updateFloat2('shadeSize', shade.matrix ? shade.size : 0, 1 / shade.size);
-    subMesh.effect?.setDepthStencilTexture('shadeMap', shade.map);
+    if (now && (now.stamp === undefined || !now.origin.equals(scene.floatingOriginOffset))) {
+      now.origin.copyFrom(scene.floatingOriginOffset);
+      const { x, y, z } = now.origin;
+      now.tiers.forEach(({ matrix }, i) => {
+        Matrix.TranslationToRef(x, y, z, now.matrices[i]);
+        if (matrix) now.matrices[i].multiplyToRef(matrix, now.matrices[i]);
+      });
+      now.stamp = ++stamps;
+    }
+    const send = !ubo.useUbo || !now || this.sent.ubo !== ubo || this.sent.stamp !== now.stamp;
+    if (send) this.sent = { ubo, stamp: now?.stamp };
+    for (let i = 0; i < TIERS.length; i++) {
+      // None: just gone; until its new shader is ready, the old one is still drawn with.
+      const shade = now?.tiers[i];
+      if (send) {
+        if (shade?.matrix) ubo.updateMatrix(`shadeMatrix${i}`, now!.matrices[i]);
+        ubo.updateFloat2(`shadeSize${i}`, shade?.matrix ? shade.size : 0, shade ? 1 / shade.size : 0);
+      }
+      subMesh.effect?.setDepthStencilTexture(SAMPLERS[i], shade?.map ?? null);
+    }
   }
   override getCustomCode(shaderType: string): Record<string, string> | null {
     if (shaderType !== 'fragment') return null;
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `
 #ifdef SCENERY_SHADE
-uniform highp sampler2DShadow shadeMap;
+${TIERS.map((_, i) => `uniform highp sampler2DShadow shadeMap${i};`).join('\n')}
 #endif`,
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
   float sceneryShade = 1.0;
 #if defined(SCENERY_SHADE) && defined(SHADOWS)
-  if (shadeSize.x > 0.0) {
-    vec4 at = shadeMatrix * vec4(vPositionW + normalW * ${(OFF * 2 * REACH).toFixed(1)} * shadeSize.y, 1.0);
+  float shadeLeft = 1.0; // the share of the wider maps
+  sceneryShade = 0.0;
+${TIERS.map(({ reach, step, trees }, i) => `
+${trees ? '' : '#ifndef SCENERY_CASTS'}
+  if (shadeLeft > 0.0 && shadeSize${i}.x > 0.0) {
+    vec3 from = vPositionW;
+#ifdef SCENERY_CASTS
+    from += normalW * ${(OFF * 2 * reach).toFixed(1)} * shadeSize${i}.y;
+#endif
+    vec4 at = shadeMatrix${i} * vec4(from, 1.0);
     float edge = max(abs(at.x), abs(at.y));
     if (edge < 1.0) {
-      sceneryShade = computeShadowWithPCF3(at, 0.5, shadeMap, shadeSize, 0.0, 0.0);
-      sceneryShade = mix(sceneryShade, 1.0, smoothstep(${(1 - STEP / REACH).toFixed(3)}, 1.0, edge));
+      float share = shadeLeft * (1.0 - smoothstep(${(1 - step / reach).toFixed(3)}, 1.0, edge));
+      sceneryShade += share * computeShadowWithPCF3(at, 0.5, shadeMap${i}, shadeSize${i}, 0.0, 0.0);
+      shadeLeft -= share;
     }
   }
+${trees ? '' : '#endif'}`).join('')}
+  sceneryShade += shadeLeft;
 #endif`,
       // Only the sun has a shadow map of its own, always read by this function (sun.ts).
       '!shadow=computeShadowWithPCF3\\(': 'shadow=sceneryShade*computeShadowWithPCF3(',
@@ -110,68 +168,111 @@ uniform highp sampler2DShadow shadeMap;
   }
 }
 
-/** Shows the scenery's shadows on this material. Call before it is first drawn. */
-export function receiveShade(material: StandardMaterial) {
-  new ReceiveShade(material);
+/**
+ * Shows the scenery's shadows on this material; casts: whether what it is on casts some itself
+ * (Casters). Call before it is first drawn.
+ */
+export function receiveShade(material: StandardMaterial, casts: boolean) {
+  new ReceiveShade(material, casts);
 }
 
-/** The scenery's shadows from this sun, until disposed of. Mark materials dirty after either. */
-export function createSceneryShade(scene: Scene, sun: DirectionalLight) {
-  const size = Math.min(SIZE, scene.getEngine().getCaps().maxRenderTextureSize);
-  const pixel = (2 * REACH) / size;
+/** One map of the scenery's depth, seen from the sun. */
+function createTier(scene: Scene, sun: DirectionalLight, { reach, step, size: wanted, trees }: typeof TIERS[number]) {
+  const size = Math.min(wanted, scene.getEngine().getCaps().maxRenderTextureSize);
+  const pixel = (2 * reach) / size;
   // A light that lights nothing, to draw the map from.
-  const light = new DirectionalLight('sceneryShade', Vector3.Down(), scene);
+  const light = new DirectionalLight(`sceneryShade${reach}`, Vector3.Down(), scene);
   light.setEnabled(false);
-  light.shadowFrustumSize = 2 * REACH;
+  light.shadowFrustumSize = 2 * reach;
   light.shadowMinZ = 0;
-  light.shadowMaxZ = 2 * (REACH + HEIGHT);
-  const generator = new ShadowGenerator(size, light, true);
-  generator.usePercentageCloserFiltering = true;
-  generator.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
+  light.shadowMaxZ = 2 * (reach + HEIGHT);
+  const generator = new DepthShadow(size, light);
   generator.bias = 0.0001; // the rest is OFF's
   const map = generator.getShadowMap()! as RenderTargetTexture;
   map.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
   const shade: Shade = { map, size, matrix: undefined };
-  map.onAfterRenderObservable.add(() => { shade.matrix = generator.getTransformMatrix().clone(); });
-  shades.set(scene, shade);
+
+  // The trees that cast are hidden past where others stand for them (vegetation.ts): shown
+  // while the map is drawn.
+  let hidden: AbstractMesh[] = [];
+  const showAll = () => {
+    hidden = map.renderList!.filter((mesh) => !mesh.isEnabled(false));
+    for (const mesh of hidden) mesh.setEnabled(true);
+  };
+  const hideAgain = () => { for (const mesh of hidden) mesh.setEnabled(false); };
+  map.onBeforeBindObservable.add(() => {
+    showAll();
+    scene.customLODSelector = (mesh) => mesh;
+  });
+  map.onAfterUnbindObservable.add(() => {
+    hideAgain();
+    scene.customLODSelector = undefined!;
+  });
+  map.onAfterRenderObservable.add(() => {
+    shade.matrix = generator.getTransformMatrix().clone();
+    shades.get(scene)!.stamp = undefined;
+  });
 
   const middle = new Vector3(Infinity, 0, 0), view = new Matrix(), seen = new Vector3();
-  let drawn: { casters?: readonly AbstractMesh[]; version?: number } = {};
+  let drawn = NaN;
   return {
-    /**
-     * Each frame, after the scenery near the eye is shown: draws the map again if it must.
-     * version: another number whenever the casters, or which of them are shown, change.
-     */
-    update(casters: readonly AbstractMesh[], version: number, eye: Vector3, ground: (x: number, z: number) => number) {
-      const moved = Math.hypot(eye.x - middle.x, eye.z - middle.z) > STEP;
-      if (!moved && drawn.casters === casters && drawn.version === version && light.direction.equals(sun.direction)) return;
+    shade,
+    /** Draws the map again if it must; whether it does. */
+    update(casters: (x: number, z: number) => Casters, version: number, eye: Vector3, ground: (x: number, z: number) => number) {
+      const moved = Math.hypot(eye.x - middle.x, eye.z - middle.z) > step;
+      if (!moved && drawn === version && light.direction.equals(sun.direction)) return false;
       // The middle to a whole pixel, so the shadows' edges stay where they were.
       const at = new Vector3(eye.x, ground(eye.x, eye.z), eye.z);
       Matrix.LookAtLHToRef(Vector3.Zero(), sun.direction, Vector3.Up(), view);
       Vector3.TransformCoordinatesToRef(at, view, seen);
       const { x, y } = seen;
-      map.renderList = casters.filter((mesh) => {
-        if (!mesh.isEnabled()) return false;
+      const all = casters(eye.x, eye.z);
+      map.renderList = [...all.buildings, ...trees ? all.trees : []].filter((mesh) => {
         const { centerWorld, radiusWorld } = mesh.getBoundingInfo().boundingSphere;
         Vector3.TransformCoordinatesToRef(centerWorld, view, seen);
-        return Math.abs(seen.x - x) < REACH + radiusWorld && Math.abs(seen.y - y) < REACH + radiusWorld;
+        return Math.abs(seen.x - x) < reach + radiusWorld && Math.abs(seen.y - y) < reach + radiusWorld;
       });
-      if (!map.isReadyForRendering()) return; // pictures or shaders still loading: the next frame
+      showAll();
+      const ready = map.isReadyForRendering();
+      hideAgain();
+      if (!ready) return false; // pictures or shaders still loading: the next frame
       Vector3.TransformCoordinatesToRef(at, view, seen);
-      seen.set(Math.round(x / pixel) * pixel, Math.round(y / pixel) * pixel, seen.z - REACH - HEIGHT);
+      seen.set(Math.round(x / pixel) * pixel, Math.round(y / pixel) * pixel, seen.z - reach - HEIGHT);
       Vector3.TransformCoordinatesToRef(seen, view.invert(), light.position);
       light.direction.copyFrom(sun.direction);
       middle.copyFrom(at);
-      drawn = { casters, version };
+      drawn = version;
       map.resetRefreshCounter();
       if (!scene.customRenderTargets.includes(map)) scene.customRenderTargets.unshift(map);
+      return true;
     },
     dispose() {
-      shades.delete(scene);
       const i = scene.customRenderTargets.indexOf(map);
       if (i >= 0) scene.customRenderTargets.splice(i, 1);
       generator.dispose();
       light.dispose();
+    },
+  };
+}
+
+/** The scenery's shadows from this sun, until disposed of. Mark materials dirty after either. */
+export function createSceneryShade(scene: Scene, sun: DirectionalLight) {
+  const tiers = TIERS.map((tier) => createTier(scene, sun, tier));
+  shades.set(scene, {
+    tiers: tiers.map((tier) => tier.shade), origin: new Vector3(), matrices: tiers.map(() => new Matrix()), stamp: undefined,
+  });
+  return {
+    /**
+     * Each frame: draws again a map that must be, one a frame, the nearest first.
+     * casters: what is to cast, seen from a place; version: another number (across fields
+     * too) whenever that changes other than by the place.
+     */
+    update(casters: (x: number, z: number) => Casters, version: number, eye: Vector3, ground: (x: number, z: number) => number) {
+      tiers.some((tier) => tier.update(casters, version, eye, ground));
+    },
+    dispose() {
+      shades.delete(scene);
+      for (const tier of tiers) tier.dispose();
     },
   };
 }

@@ -10,7 +10,7 @@ import { Engine } from '@babylonjs/core/Engines/engine';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Scene } from '@babylonjs/core/scene';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
@@ -42,7 +42,7 @@ const grass = new StandardMaterial('grass', scene);
 grass.diffuseColor = new Color3(0.25, 0.45, 0.2);
 grass.specularColor = Color3.Black();
 ground.material = grass;
-receiveShade(grass);
+receiveShade(grass, false);
 ground.receiveShadows = true;
 
 const label = document.createElement('div');
@@ -68,12 +68,13 @@ for (const [mesh, { at, tint: tints }] of placed) {
   mesh.thinInstanceRefreshBoundingInfo();
   mesh.receiveShadows = false; // as in the game: see vegetation.ts
 }
-const casting = { casters: meshes.billboards, version: 0 }; // only the billboards cast in the game
+const casting = { casters: () => ({ trees: meshes.billboards, buildings: [] }), version: 0 }; // only the billboards cast in the game
 const count = (k: keyof typeof trees.info.triangles['round']) => Object.values(trees.info.triangles).map((t) => t[k]).join('/');
 label.textContent = `kinds ${trees.info.kinds.join('/')} (front to back) | near: trunk ${count('trunk')} + clusters ${count('clusters')} tris + core 12 | billboards 12 tris | impostor 2`;
 
+const aircraft = [new Mesh('aircraft', scene)]; // none to see, but without one Babylon leaves all shadows out
 engine.runRenderLoop(() => {
-  sun.update('all', [], camera.target, casting, camera.target, () => 0);
+  sun.update('all', aircraft, camera.target, casting, camera.target, () => 0);
   scene.render();
 });
 window.addEventListener('resize', () => engine.resize());

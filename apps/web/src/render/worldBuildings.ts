@@ -167,7 +167,7 @@ export function createWorldBuildings(scene: Scene) {
   const wallMaterial = new StandardMaterial('worldBuildingWall', scene);
   wallMaterial.diffuseColor = Color3.White();
   wallMaterial.specularColor = Color3.Black();
-  receiveShade(wallMaterial);
+  receiveShade(wallMaterial, true);
   wallMaterial.freeze();
 
   // Slight depth bias so roofs always win cleanly over wall/gable edges at long distances.
@@ -176,7 +176,7 @@ export function createWorldBuildings(scene: Scene) {
   roofMaterial.specularColor = Color3.Black();
   roofMaterial.zOffset = -1;
   roofMaterial.zOffsetUnits = -4;
-  receiveShade(roofMaterial);
+  receiveShade(roofMaterial, true);
   roofMaterial.freeze();
 
   const loaded = new Map<string, TileEntry>();

@@ -1,11 +1,10 @@
 // The scene's light: the sky all round, and the noon sun for the map's latitude and season
 // (core sun.ts), which casts the shadows the graphics settings ask for:
 // - aircraft: one shadow map around the aircraft only, so it is sharp however high it flies;
-// - all: the same, and the scenery's, drawn once and kept (sceneryShade.ts). It needs WebGL 2.
+// - all: the same, and the scenery's, drawn once and kept (sceneryShade.ts). They need WebGL 2.
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
-import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
@@ -13,7 +12,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { FieldMap } from '@f-light/core/map';
 import type { Season, ShadowDetail } from '@f-light/core/settings';
 import { DEFAULT_LATITUDE, noonSun } from '@f-light/core/sun';
-import { createSceneryShade } from './sceneryShade';
+import { createSceneryShade, DepthShadow, type Casters } from './sceneryShade';
 
 /**
  * The aircraft's shadow map: the light sits this far before the aircraft (metres, towards
@@ -35,7 +34,7 @@ export function createSun(scene: Scene) {
   sun.shadowMaxZ = BEFORE + REACH;
 
   let detail: ShadowDetail = 'off';
-  let generator: ShadowGenerator | undefined;
+  let generator: DepthShadow | undefined;
   let shade: ReturnType<typeof createSceneryShade> | undefined;
   let listed: readonly AbstractMesh[] | undefined;
 
@@ -45,10 +44,8 @@ export function createSun(scene: Scene) {
     shade?.dispose();
     shade = undefined;
     if (next !== 'off') {
-      generator = new ShadowGenerator(1024, sun, true);
+      generator = new DepthShadow(1024, sun);
       generator.bias = 0.00005; // the aircraft casts and nothing it shades casts: no acne to hide
-      generator.usePercentageCloserFiltering = true; // soft edges
-      generator.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
       if (next === 'all' && !scene.getEngine().isWebGPU && scene.getEngine().version > 1) shade = createSceneryShade(scene, sun);
     }
     listed = undefined;
@@ -69,7 +66,7 @@ export function createSun(scene: Scene) {
      */
     update(
       next: ShadowDetail, aircraft: readonly AbstractMesh[], at: Vector3,
-      scenery: { casters: readonly AbstractMesh[]; version: number } | undefined, eye: Vector3, ground: (x: number, z: number) => number,
+      scenery: { casters(x: number, z: number): Casters; version: number } | undefined, eye: Vector3, ground: (x: number, z: number) => number,
     ) {
       if (next !== detail) {
         detail = next;

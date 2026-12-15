@@ -365,7 +365,7 @@ export function createWorldAeroways(scene: Scene) {
   apronMat.specularColor = Color3.Black();
   apronMat.zOffset = 2;
   apronMat.zOffsetUnits = 30;
-  receiveShade(apronMat);
+  receiveShade(apronMat, false);
   apronMat.freeze();
 
   const taxiMat = new StandardMaterial('worldAerowayTaxiway', scene);
@@ -373,7 +373,7 @@ export function createWorldAeroways(scene: Scene) {
   taxiMat.specularColor = Color3.Black();
   taxiMat.zOffset = 1.5;
   taxiMat.zOffsetUnits = 24;
-  receiveShade(taxiMat);
+  receiveShade(taxiMat, false);
   taxiMat.freeze();
 
   const lineMat = new StandardMaterial('worldAerowayLine', scene);
@@ -381,7 +381,7 @@ export function createWorldAeroways(scene: Scene) {
   lineMat.specularColor = Color3.Black();
   lineMat.zOffset = 1;
   lineMat.zOffsetUnits = 18;
-  receiveShade(lineMat);
+  receiveShade(lineMat, false);
   lineMat.freeze();
 
   const loaded = new Map<string, TileEntry>();
