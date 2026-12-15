@@ -216,6 +216,8 @@ async function startVr() {
 // The mouse flies only while its setting is on and a flight is under way (not in the menus).
 const mouse = createMouse(() => profile.value.mouseFlight && flying.value && !settingsOpen.value && !editingLayout.value);
 const inputs = createInputs([keyboard, touch.source, padSource, xrSource, mouse]);
+/** A controller (gamepad, radio, headset remotes) is the active input: its chip shows in flight. */
+const controllerActive = ref(false);
 
 /** The benchmark (dev and bench builds, ?bench=; dev/bench.ts): its own profile, straight into the flight. */
 const benchOn = (import.meta.env.DEV || import.meta.env.MODE === 'bench') && new URLSearchParams(location.search).has('bench');
@@ -1120,6 +1122,7 @@ let flapSoundAt = 0; // ms (performance.now): a lever moved smoothly sounds once
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
   const input = inputs.read(Math.min(elapsed, 0.1));
+  controllerActive.value = inputs.isActive(padSource) || inputs.isActive(xrSource);
   // aux: undefined first, so aux controls no longer given (controller unplugged) are cleared.
   Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
   if (controls.aux?.flaps !== undefined && !flownFlaps.value) controls.aux = { ...controls.aux, flaps: undefined };
@@ -1481,7 +1484,7 @@ onErrorCaptured((_err, instance) => {
   </div>
 
   <ControllerStatus
-    v-if="loaded && !welcomeUp && !settingsOpen && !editingLayout && (!flying || !!pad)" :connected="!!pad" :ready="!!mapping" :name="padName"
+    v-if="loaded && !welcomeUp && !settingsOpen && !editingLayout && (!flying || !!pad && controllerActive)" :connected="!!pad" :ready="!!mapping" :name="padName"
     :count="pads.length"
     @open="settingsTab = 'controls'; settingsOpen = true"
   />

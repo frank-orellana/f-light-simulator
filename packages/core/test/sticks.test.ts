@@ -424,3 +424,20 @@ test('stick mode moves only a radio or gamepad mapping', () => {
   assert.deepEqual(mappingInMode({ type: 'flightstick', mapping: m, mode: 2 }, 1), m);
   assert.notDeepEqual(mappingInMode({ type: 'radio', mapping: m, mode: 2 }, 1), m);
 });
+
+test('the arbiter names the active input: the source that last moved a stick', () => {
+  const arb = new InputArbiter();
+  const read = (a: number, b: number) => arb.read([
+    { id: 'keys', controls: { ...NEUTRAL, roll: a } }, { id: 'pad', controls: { ...NEUTRAL, roll: b } },
+  ]);
+  read(0, 0);
+  assert.equal(arb.active, null);
+  read(0, 0.5);
+  assert.equal(arb.active, 'pad');
+  read(0, 0.5);
+  assert.equal(arb.active, 'pad');
+  read(1, 0.5);
+  assert.equal(arb.active, 'keys');
+  arb.read([{ id: 'pad', controls: { ...NEUTRAL, roll: 0.5 } }]); // the keyboard gone
+  assert.equal(arb.active, null);
+});

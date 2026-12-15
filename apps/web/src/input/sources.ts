@@ -29,6 +29,11 @@ export function createInputs(sources: InputSource[]) {
       }
       return arbiter.read(readings);
     },
+    /** Whether this source is the active input: the one that last moved a stick. */
+    isActive(source: InputSource) {
+      const i = sources.indexOf(source);
+      return i >= 0 && arbiter.active === `s-${i}`;
+    },
     reset() {
       for (const s of sources) s.reset?.();
       arbiter.reset();

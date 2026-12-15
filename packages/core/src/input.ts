@@ -190,6 +190,8 @@ export interface SourceReading {
 class ChannelArbiter {
   private last = new Map<string, number>();
   private owner: string | null = null;
+  /** The source that moved this channel on the last read, if one did. */
+  moved: string | null = null;
   private readonly kind: AxisKind;
   private readonly threshold: number;
 
@@ -201,7 +203,7 @@ class ChannelArbiter {
   read(entries: readonly (readonly [id: string, value: number])[], claimed: string | null): number {
     if (entries.length === 0) {
       this.last.clear();
-      this.owner = null;
+      this.owner = this.moved = null;
       return 0;
     }
     const present = new Set<string>();
@@ -231,6 +233,7 @@ class ChannelArbiter {
     }
     if (this.owner && !present.has(this.owner)) this.owner = null;
     if (movedId) this.owner = movedId;
+    this.moved = movedId;
 
     const pick = this.owner ?? (claimed && present.has(claimed) ? claimed : null);
     if (pick) {
@@ -281,11 +284,15 @@ export class InputArbiter {
   };
   private readonly aux = new Map<AuxName, ChannelArbiter>();
   private claimed: string | null = null;
+  /** The active input: the source that last moved a stick (or claimed them all); null when
+   *  none has yet or it is gone. */
+  active: string | null = null;
 
   read(readings: readonly SourceReading[]): Controls {
     if (readings.length === 0) {
       for (const name of CONTROL_NAMES) this.sticks[name].read([], null);
       for (const arb of this.aux.values()) arb.read([], null);
+      this.active = null;
       return { ...NEUTRAL };
     }
 
@@ -297,7 +304,9 @@ export class InputArbiter {
       }
       const v = this.sticks[name].read(entries, this.claimed);
       out[name] = name === 'throttle' ? clamp(v, 0, 1) : clamp1(v);
+      this.active = this.sticks[name].moved ?? this.active;
     }
+    if (this.active && !readings.some((r) => r.id === this.active)) this.active = null;
 
     const auxEntries = new Map<AuxName, [string, number][]>();
     for (const r of readings) {
@@ -325,7 +334,7 @@ export class InputArbiter {
 
   /** Lets a freshly calibrated or selected controller claim all axes it binds immediately. */
   claim(id: string) {
-    this.claimed = id;
+    this.claimed = this.active = id;
     for (const name of CONTROL_NAMES) this.sticks[name].claim(id);
     for (const arb of this.aux.values()) arb.claim(id);
   }
