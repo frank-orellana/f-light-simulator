@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { createAuth, type AuthConfig, type AuthInstance } from './auth.ts';
 import { apiError, type AllowRequest } from './http.ts';
+import { authRoutes } from './routes/auth.ts';
 import { controllerRoutes, type ControllerAccess } from './routes/controllers.ts';
 import { eventRoutes } from './routes/events.ts';
 import type { Stores } from './stores/index.ts';
@@ -12,8 +14,12 @@ export interface AppDeps {
   now: () => number;
   /** Platform rate limit (e.g. per IP); see rateLimit() in http.ts. */
   allowRequest?: AllowRequest;
+  /** Stricter rate limit for auth writes (sign-in, code requests); falls back to allowRequest. */
+  allowAuthRequest?: AllowRequest;
   /** Who may change the controller database (local dev, or the admin token). */
   controllerAccess?: ControllerAccess;
+  /** Better Auth configuration. When omitted, /v1/auth/* returns 503 auth_not_configured. */
+  auth?: AuthConfig;
 }
 
 /** What createApp takes: the deps, with the clock optional. */
@@ -25,11 +31,19 @@ export type AppOptions = Omit<AppDeps, 'now'> & { now?: () => number };
  */
 export function createApp({ now = Date.now, ...rest }: AppOptions) {
   const deps: AppDeps = { ...rest, now };
+  const auth: AuthInstance | undefined = deps.auth
+    ? createAuth(deps.stores.auth, {
+      ...deps.auth,
+      trustedOrigins: deps.auth.trustedOrigins ?? deps.allowedOrigins,
+    })
+    : undefined;
   const app = new Hono();
 
   app.use('/v1/*', cors({
     origin: (origin) => (deps.allowedOrigins.includes(origin) ? origin : null),
-    allowMethods: ['GET', 'POST', 'PUT', 'DELETE'],
+    allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
     maxAge: 86400,
   }));
 
@@ -37,6 +51,7 @@ export function createApp({ now = Date.now, ...rest }: AppOptions) {
   app.get('/v1/health', async (c) => c.json({ ok: true, skippedEvents: await deps.stores.events.skipped() }));
   app.route('/v1/events', eventRoutes(deps));
   app.route('/v1/controllers', controllerRoutes(deps));
+  app.route('/v1/auth', authRoutes(deps, auth));
 
   app.notFound((c) => apiError(c, 404, 'not_found'));
   app.onError((err, c) => {
