@@ -6,6 +6,7 @@ import {
 } from '@f-light/core/keys';
 import { STICK_MODES, type StickMode } from '@f-light/core/input';
 import { RACE_GUIDES, type RaceGuide } from '@f-light/core/profile';
+import { LOOK_MODES, type LookMode } from '@f-light/core/look';
 import {
   controllerFromText, readControllerFile,
   type ControllerProfile, type Profile, type TouchMode,
@@ -45,7 +46,7 @@ const emit = defineEmits<{
   language: [lang: string | null];
   telemetry: [on: boolean];
   restartInPlace: [on: boolean];
-  lookStays: [on: boolean];
+  lookMode: [mode: LookMode];
   raceGuide: [guide: RaceGuide];
   raceGhost: [on: boolean];
   showWelcome: [on: boolean];
@@ -198,8 +199,10 @@ async function importFile(e: Event) {
               <button class="sw" role="switch" :aria-checked="profile.restartInPlace" :aria-label="t.restartInPlace" @click="emit('restartInPlace', !profile.restartInPlace)"><i /></button>
             </div>
             <div class="row">
-              <div class="rl"><b>{{ t.lookStays }}</b><span class="hp">{{ t.lookStaysNote }}</span></div>
-              <button class="sw" role="switch" :aria-checked="profile.lookStays" :aria-label="t.lookStays" @click="emit('lookStays', !profile.lookStays)"><i /></button>
+              <div class="rl"><b>{{ t.lookMode }}</b><span class="hp">{{ t.lookModeNote }}</span></div>
+              <div class="seg ctl wide" role="group" :aria-label="t.lookMode">
+                <button v-for="m in LOOK_MODES" :key="m" :aria-pressed="m === profile.lookMode" @click="emit('lookMode', m)">{{ t.lookModes[m] }}</button>
+              </div>
             </div>
             <div class="row">
               <div class="rl"><b>{{ t.raceGuide }}</b><span class="hp">{{ t.raceGuideNote }}</span></div>

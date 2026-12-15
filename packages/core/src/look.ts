@@ -1,7 +1,8 @@
 // Looking around: where the view turns from straight ahead, moved by the look controls
 // (lookSide, lookUp: a hat, a stick, keys). Held off centre it turns at a steady rate; left
 // alone it stays there a moment, then glides back to straight ahead, as chase cameras do in
-// most games, or stays turned if the player chose that (profile lookStays). resetView, a new
+// most games; or, as the player chooses (profile lookMode), stays turned, or snaps to quick
+// views as in MSFS (left, right, back) and back to the front once let go. resetView, a new
 // view or a reset bring it back at once.
 
 export interface Look {
@@ -29,15 +30,37 @@ const LOOK_BACK = 4;
 /** Nearer than this to straight ahead it is there, rad. */
 const LOOK_AHEAD = 0.002;
 
+/**
+ * How the look controls move the view: back (turn it, and 3 s after it is let go it glides
+ * back), stay (turn it, and it stays), quick (MSFS quick views: held, it snaps to the side,
+ * the back or up; let go, it is straight ahead again).
+ */
+export const LOOK_MODES = ['back', 'stay', 'quick'] as const;
+export type LookMode = typeof LOOK_MODES[number];
+/** How far up a quick view looks, rad. */
+export const QUICK_UP = 0.6;
+
 export const isAhead = (look: Look) => look.yaw === 0 && look.pitch === 0;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** A quick view: side and up held past the dead zone pick it; nothing held is straight ahead. */
+function quickView(side: number, up: number): Look {
+  const s = Math.abs(side) > LOOK_DEAD ? Math.sign(side) : 0;
+  const u = Math.abs(up) > LOOK_DEAD ? Math.sign(up) : 0;
+  if (!s && !u) return lookAhead();
+  if (u < 0) return { yaw: s ? s * 0.75 * Math.PI : Math.PI, pitch: 0, still: 0 }; // back, or back over a shoulder
+  if (u > 0) return { yaw: s * Math.PI / 4, pitch: QUICK_UP, still: 0 }; // up, or up and to one side
+  return { yaw: s * Math.PI / 2, pitch: 0, still: 0 };
+}
+
 /**
- * The look after dt seconds with the controls held at side (right +) and up (up +), -1..1.
- * stays: left alone, it stays turned instead of going back.
+ * The look after dt seconds with the controls held at side (right +) and up (up +), -1..1,
+ * in the player's look mode.
  */
-export function stepLook(look: Look, side: number, up: number, dt: number, stays = false): Look {
+export function stepLook(look: Look, side: number, up: number, dt: number, mode: LookMode = 'back'): Look {
+  if (mode === 'quick') return quickView(side, up);
+  const stays = mode === 'stay';
   const turn = (v: number) => (Math.abs(v) > LOOK_DEAD ? Math.max(-1, Math.min(1, v)) * LOOK_RATE * dt : 0);
   const right = turn(side), higher = turn(up);
   if (right || higher) {

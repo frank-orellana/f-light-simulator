@@ -100,6 +100,14 @@ test('the welcome message shows till it is turned off, also for profiles saved b
   assert.equal(defaultProfile().showWelcome, true);
 });
 
+test('the look mode: glides back by default, a saved stays-turned switch becomes stay', () => {
+  assert.equal(defaultProfile().lookMode, 'back');
+  assert.equal(migrateProfile({ version: 2, lookStays: true }).lookMode, 'stay');
+  assert.equal('lookStays' in migrateProfile({ version: 2, lookStays: true }), false, 'the old field dropped');
+  assert.equal(migrateProfile({ version: 2, lookMode: 'quick' }).lookMode, 'quick');
+  assert.equal(migrateProfile({ version: 2, lookMode: 'sideways' }).lookMode, 'back');
+});
+
 test('OSD opacity per element: its own, else the one for all; unknown and invalid dropped', () => {
   const osd = normalizeOsd({ opacity: 0.3, itemOpacity: { attitude: 0.8, radioScreen: 4, sticks: 0.1, performance: 'x' } });
   assert.deepEqual(osd.itemOpacity, { attitude: 0.8, radioScreen: 1 });

@@ -3,7 +3,7 @@ import {
   computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
 import { NEUTRAL, type StickMode } from '@f-light/core/input';
-import { isAhead, lookAhead, stepLook } from '@f-light/core/look';
+import { isAhead, lookAhead, stepLook, type LookMode } from '@f-light/core/look';
 import type { Quat, Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
@@ -891,8 +891,8 @@ function changeSoundVolume(volume: number) {
   profile.value.soundVolume = volume;
   save();
 }
-function changeLookStays(on: boolean) {
-  profile.value.lookStays = on;
+function changeLookMode(mode: LookMode) {
+  profile.value.lookMode = mode;
   save();
 }
 function changeShowWelcome(on: boolean) {
@@ -1086,7 +1086,7 @@ function frame(elapsed: number) {
   const side = running ? input.aux?.lookSide ?? 0 : 0, up = running ? input.aux?.lookUp ?? 0 : 0;
   if (running && (side || up || !isAhead(viewLook))) {
     // At real speed, not the sim's: fast forward does not spin the head.
-    viewLook = stepLook(viewLook, side, up, Math.min(elapsed, 0.1), profile.value.lookStays);
+    viewLook = stepLook(viewLook, side, up, Math.min(elapsed, 0.1), profile.value.lookMode);
     renderer?.setLook(viewLook);
   }
   // A long frame (a hitch, a hidden tab) is cut short, then sped up (MAX_ADVANCE).
@@ -1479,7 +1479,7 @@ onErrorCaptured((_err, instance) => {
     :device-key="pad?.key ?? ''" :show-keyboard="onComputer"
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-stays="changeLookStays" @sound-volume="changeSoundVolume"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @sound-volume="changeSoundVolume"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />
