@@ -38,20 +38,37 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   open: whether another provider is linked to an existing account only by an explicit user
   action while signed in, or automatically when its verified email matches. Steam gives no
   email, so a Steam account can only ever be linked explicitly.
-- **Accounts: offline edits on two devices.** How to resolve two devices' offline profile edits
-  when they sync: field-wise merge, latest update wins, or ask the player. Achievement progress
-  already has a monotonic merge rule (`mergeProgress`).
-- **Accounts: guest profile at first sign-in.** The game stays playable without an account.
-  When a guest signs in to an account that already has a profile (made on another device),
-  decide: merge the guest's progress and setups into it, ask the player which to keep, or
-  keep the guest profile separate on that device.
-- **Accounts: email sign-in method.** Email password, a one-time code by email, a magic link,
-  or a passkey on top of one of these. A password needs reset mail and breach checks; a code
-  or link needs only the mail but makes every sign-in wait for it. A magic link is awkward in
-  Electron and Capacitor (the link opens a browser, not the app); a code typed in the game
-  works everywhere and with a controller too.
-- **Accounts: email delivery.** Which transactional email service sends sign-in and account
-  mail, from which domain (SPF, DKIM and DMARC records), and its cost and free tier.
+- **Accounts: email delivery.** Email sign-in method is decided (one-time code first + optional
+  password; Decided, below). Still open: which transactional email service sends sign-in and
+  account mail, from which domain (SPF, DKIM and DMARC records), and its cost and free tier.
+- **Accounts: handles across multiple linked providers.** Unique `@handle` + free display name
+  are decided (Decided, below). Still open: how to treat handles/names when a player links
+  multiple gaming providers (e.g. Steam + Google Play Games + Game Center).
+  *Suggested approach:* keep **one** canonical f-light `@handle` and `displayName` on the
+  account as the source of truth; linking another provider never auto-overwrites them (instead,
+  offer an optional "Use Steam / Play Games name" button and suggest an available sanitized
+  `@handle` at onboarding). Show `displayName` + `@handle` on cross-platform leaderboards,
+  shared tracks and rooms, and reserve platform persona names for store-native overlays.
+- **Accounts: display name & handle moderation.** Decide profanity/impersonation filtering,
+  reserved handles, and handle change cooldowns.
+- **Accounts: per-field profile merge edge cases.** Profile sync uses a deterministic merger
+  (`packages/core/src/profileMerge.ts`: monotonic `mergeProgress` for lessons/achievements/race
+  bests, 3-way key-wise merge for `controllers` and `setups`, 3-way field-wise / newer-wins for
+  preferences). Individual cases still to decide:
+  - **`graphics` per device vs synced:** a phone on Low and a desktop on High share one account;
+    decide whether `graphics` stays local per device instead of syncing.
+  - **`touch` and `osd` per device vs synced:** a phone wants touch sticks on while a desktop
+    wants them off; decide whether `touch` and/or `osd` stay local per device or per form factor.
+  - **Same controller edited offline on two devices (or different OS/transport):** currently
+    newer `updatedAt` wins (preferring calibrated over uncalibrated); decide whether to prompt or
+    key calibrations by platform when they differ.
+  - **`telemetry` opt-out in 2-way guest merge:** if a guest opted out (`false`) before signing
+    in to an older/newer account with `true`, decide whether opt-out (`false`) should win
+    conservatively.
+  - **`flight` (last aircraft/map/mode):** decide whether to sync the last flight choice across
+    devices (current default: newer wins) or keep it per device.
+  - **Local profile on sign-out:** when signing out, keep the current profile locally as a guest
+    copy (current default) or reset to defaults / restore the pre-sign-in guest copy.
 - **Accounts: sign-in inside the Steam build.** In the Steam desktop build, sign in silently
   with the Steam session (no button), or show the same choices as the web? Also decide
   whether the Steam build offers email and Google at all.
@@ -60,9 +77,6 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   Sign in with Apple or an equivalent option. Decide whether to add Apple, and whether Google
   Play Games / Game Center sign-in is used only for achievements (`GameAccountBridge`) or also
   to sign in.
-- **Accounts: display names.** Leaderboards, multiplayer and shared tracks need a public name.
-  Decide: unique handle or free display name; where it comes from by default (never the email);
-  and how names are moderated.
 - **Accounts: privacy, age and deletion.** Minimum age for an account (children's privacy
   laws), what the privacy policy says is stored, and how a player deletes their account and
   exports their data (store rules ask for in-app deletion). The telemetry rule stays: no IP
@@ -116,6 +130,20 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   OAuth). Backend as planned: better-auth on Workers + D1, offline-first game, and signing in
   is never required to play. The work is under Accounts and online, "Accounts"; the choices
   still open are in Open above.
+- **Accounts: email sign-in = one-time code first, optional password** (2026-12-15): players sign
+  in with a 6-digit email one-time code (works everywhere including Electron, Capacitor and
+  controllers) and may optionally set a password on their account (plus reset it via email code).
+  Email delivery provider stays open in Open above.
+- **Accounts: deterministic profile merger** (2026-12-15): offline edits across two devices and
+  first-time guest sign-in both use a core merger (`packages/core/src/profileMerge.ts`) with
+  per-category rules: monotonic `mergeProgress` for lessons, achievements and race bests; key-wise
+  union / 3-way merge for `controllers` and `setups`; 3-way field-wise merge (newer `updatedAt`
+  wins on same-field conflict) for preferences; `showWelcome` stays dismissed once dismissed
+  anywhere. Per-field edge cases (e.g. device-local `graphics`/`touch`) are listed in Open above.
+- **Accounts: unique `@handle` + free display name** (2026-12-15): like Steam, players have a
+  free editable display name (never defaulting to their email) plus an optional unique `@handle`
+  for leaderboards, multiplayer and shared tracks. Multi-provider handle policy and moderation
+  stay in Open above.
 - **OSD per aircraft category** (2026-12-13): airplanes, helicopters and drones each have their
   own elements and layout (core `OsdSettings.layouts`, `OSD_ITEM_CATEGORIES`). The drone OSD is
   drawn on a canvas so WebXR can reuse it. Open: are shown elements and flight data fields per
