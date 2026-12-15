@@ -70,7 +70,7 @@ stays playable without an account.
 | `GET /v1/account/handle-available` | anyone | Validates a `@handle` and checks whether it is available |
 | `PATCH /v1/account/identity` | signed in | Updates free `displayName` and/or unique `@handle` |
 | `POST /v1/account/password` | signed in | Optionally sets an initial password on an email-OTP / Google / Steam account |
-| `GET`, `PUT /v1/profile` | signed in | Reads or saves the player's normalized `Profile` (`version`, `updatedAt`, optional `expectedUpdatedAt` returning `409 conflict` with server `current`) |
+| `GET`, `PUT /v1/profile` | signed in | Reads or saves the player's normalized `CloudProfile` (optional `owner` query must match the session, `version`, `updatedAt`, optional `expectedUpdatedAt` returning `409 conflict` with server `current`) |
 | `POST /v1/account/install` | signed in | Links the browser's telemetry `installId` UUID to the account |
 | `GET /v1/account/export` | signed in | Exports the player's account, linked providers (no tokens/secrets), profile, and linked installs as JSON |
 

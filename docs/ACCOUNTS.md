@@ -26,3 +26,28 @@ with local test data. Before inviting public users, review privacy and business 
 Decide who will own the domain, code, billing and store listings before signing agreements.
 If publishing as a company, allow time for entity verification before enrolling in stores.
 Keep credentials in the relevant secret manager and out of this repository.
+
+## Profile sync
+
+| Data | Scope |
+| --- | --- |
+| Graphics and last flight selections | Device only |
+| Touch sticks and OSD | Phone, tablet, desktop or XR |
+| Gamepad calibration | Model, platform, OS, reported transport and input layout |
+| Progress, achievements and bests | Account, keeping progress from both sides |
+| Telemetry | Opt-out on either side wins |
+
+The client uses headset detection first, then the primary pointer. A coarse touch device
+with a short screen side of at least 600 CSS pixels uses tablet layouts. The first client
+to sync a legacy cloud layout assigns it to its current form factor. Other forms keep
+their local layout until they have a cloud entry. See [Controllers](CONTROLLERS.md) for
+browser limits on transport detection.
+
+On sign-out or a switch to another owner, cancel pending sync, remove the old sync
+snapshot, clear ghosts and rotate the telemetry identity. Start a clean guest profile
+with device settings and the current telemetry preference. A network failure alone
+does not sign out a player. Recheck the session on reconnect before syncing.
+
+Run the web sync integration test separately from the workspace checks with
+`pnpm --filter @f-light/web exec node --test e2e/profileSync.test.ts`.
+It runs the web store against simulated storage and HTTP responses.

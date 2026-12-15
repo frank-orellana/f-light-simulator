@@ -607,9 +607,9 @@ never store IP addresses. The game stays playable without an account.
 - [ ] Gate registration by market and age while preserving guest play. Resolve how silent
       Steam first use handles eligibility before creating an account.
 - [ ] Extend deletion with scheduling, cancellation and final purge. Verify JSON profile export.
-- [ ] Apply profile scope rules to local storage, uploads, downloads and guest merges.
-      Test legacy profiles, offline opt-out, device switching and sign-out during pending sync.
-      Verify a second player cannot inherit the first player's progress or cached account data.
+- [ ] P2 device QA: check phone, tablet, desktop and headset layouts on real hardware.
+      Try a controller over USB and Bluetooth, including browsers reporting identical layouts.
+      Check sign-out across multiple tabs and confirm the next player starts with clean progress.
 - [x] Profile sync: implement `ProfileStore` against the server (core `profile.ts` +
       `profileMerge.ts`; `platform/syncProfileStore.ts`):
       - [x] Server: get and save a profile per account (`GET`/`PUT /v1/profile`, `0006_profiles.sql`,
@@ -619,7 +619,7 @@ never store IP addresses. The game stays playable without an account.
         1.5 s after edits, and when returning online (`window.online`).
       - [x] Conflicts and guest first-sign-in merge through `mergeProfile` (`packages/core/src/profileMerge.ts`:
         monotonic `mergeProgress`, 3-way key-wise `controllers`/`setups`, 3-way field-wise preferences;
-        scope changes tracked separately above).
+        see [profile scope](ACCOUNTS.md#profile-sync)).
       - [x] Error reporting for sync (`reportError` with `code: 'profile_sync'`).
 - [P] Link the telemetry install id to the account on sign-in (ARCHITECTURE.md, Account sync):
       server endpoint (`POST /v1/account/install`) and client call on sign-in / telemetry opt-in are

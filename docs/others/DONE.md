@@ -436,3 +436,10 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       returning sign-in and preserved identity with a simulated Google provider.
 - [x] P1 unlinking (2026-12-15). Send the internal account ID. Tested Steam account switching
       during linking, successful unlink and refusal to remove the last method against SQLite.
+
+- [x] P2 profile scope. Kept graphics and flight local, partitioned touch and OSD by form
+      factor, scoped gamepad calibrations by platform and reported connection, and made
+      telemetry opt-out win conflicts. Preserved legacy layouts and model-only calibrations.
+- [x] P2 shared devices. Clear the profile, sync cache, ghosts and linked install ID on
+      sign-out or account switch. Tested conflict retries, offline edits, a delayed download
+      after sign-out and an upload completing after another player signed in.
