@@ -1186,12 +1186,15 @@ export const es: Messages = {
     handleAvailable: (h: string) => `@${h} está disponible.`,
     handleTaken: (h: string) => `@${h} ya está en uso.`,
     handleErrors: {
+      profanity: 'Elige un nombre sin lenguaje ofensivo.',
       too_short: 'Al menos 3 caracteres.',
       too_long: 'Como máximo 24 caracteres.',
       invalid_chars: 'Usa letras, números y guiones bajos simples.',
       reserved: 'Ese usuario está reservado.',
     },
     displayNameErrors: {
+      profanity: 'Elige un nombre sin lenguaje ofensivo.',
+      reserved: 'Ese nombre está reservado.',
       empty: 'Escribe un nombre visible.',
       too_long: 'Como máximo 32 caracteres.',
       invalid_chars: 'El nombre contiene caracteres no válidos.',

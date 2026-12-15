@@ -1200,12 +1200,15 @@ export const en = {
     handleAvailable: (h: string) => `@${h} is available.`,
     handleTaken: (h: string) => `@${h} is already taken.`,
     handleErrors: {
+      profanity: 'Please choose a name without offensive language.',
       too_short: 'At least 3 characters.',
       too_long: 'At most 24 characters.',
       invalid_chars: 'Use letters, numbers, and single underscores.',
       reserved: 'That handle is reserved.',
     },
     displayNameErrors: {
+      profanity: 'Please choose a name without offensive language.',
+      reserved: 'That name is reserved.',
       empty: 'Enter a display name.',
       too_long: 'At most 32 characters.',
       invalid_chars: 'Invalid characters in display name.',

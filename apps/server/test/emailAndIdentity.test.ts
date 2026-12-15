@@ -102,6 +102,19 @@ for (const [name, make] of storeCases) {
     };
     assert.deepEqual(avail, { available: true, handle: 'sky_ace' });
 
+    for (const input of [{ displayName: 'Ѕupport' }, { handle: 'pilot_sh1t' }]) {
+      const rejected = await app.request(BASE_URL + '/v1/account/identity', {
+        method: 'PATCH', headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
+        body: JSON.stringify(input),
+      });
+      assert.equal(rejected.status, 400);
+    }
+    const bypass = await app.request(BASE_URL + '/v1/auth/update-user', {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
+      body: JSON.stringify({ name: 'Admin' }),
+    });
+    assert.equal(bypass.status, 404);
+
     const patch = await app.request(`${BASE_URL}/v1/account/identity`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },

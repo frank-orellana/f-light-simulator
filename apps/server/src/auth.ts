@@ -1,6 +1,6 @@
 // Better Auth instance builder, runtime-independent (Workers + D1 or Node + memory/Postgres).
 // Uses better-auth/minimal so Kysely is omitted from the bundle; storage comes from AuthStore.
-import { defaultDisplayName, isEmailLike } from '@f-light/core/account';
+import { defaultDisplayName, isEmailLike, validateDisplayName } from '@f-light/core/account';
 import { APIError } from 'better-auth/api';
 import { betterAuth } from 'better-auth/minimal';
 import { emailOTP } from 'better-auth/plugins/email-otp';
@@ -52,6 +52,7 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
   ];
 
   return betterAuth({
+    disabledPaths: ['/update-user'], // Public names go through the moderated identity endpoint.
     appName: 'f-light',
     basePath: AUTH_BASE_PATH,
     ...(config.baseURL ? { baseURL: config.baseURL } : {}),
@@ -105,7 +106,8 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
             const emailLocal = typeof user.email === 'string' ? user.email.split('@')[0]?.trim().toLowerCase() : '';
             const leaksEmail = !rawName || isEmailLike(rawName)
               || (emailLocal !== '' && rawName.toLowerCase() === emailLocal);
-            if (!leaksEmail) return { data: user };
+            const checked = validateDisplayName(rawName);
+            if (!leaksEmail && checked.ok) return { data: { ...user, name: checked.name } };
             return { data: { ...user, name: defaultDisplayName() } };
           },
         },

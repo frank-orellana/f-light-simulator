@@ -34,3 +34,17 @@ test('email detection and default display name avoid exposing email addresses', 
   assert.equal(suggestHandleFromName('pilot@example.com'), null);
   assert.equal(suggestHandleFromName('Admin'), null);
 });
+
+test('public names reject disguised roles, branding and profanity in both languages', () => {
+  for (const name of ['Аdmіn', 'ＯＦＦＩＣＩＡＬ', 'ѕupp0rt', 'stаff', 'm.o.d', 'F-Light Team', 'a\u200bdmin']) {
+    assert.deepEqual(validateDisplayName(name), { ok: false, error: 'reserved' }, name);
+  }
+  for (const handle of ['4dm1n', 'official_team', 'f_l1ght', 'mod01']) assert.equal(validateHandle(handle).ok, false);
+  for (const name of ['f.u.c.k', 'shіt', 'mierda']) {
+    assert.deepEqual(validateDisplayName(name), { ok: false, error: 'profanity' }, name);
+  }
+  assert.deepEqual(validateHandle('pilot_sh1t'), { ok: false, error: 'profanity' });
+  for (const name of ['Cassidy', 'Model Pilot', 'José', '飛行士', 'Flight School']) {
+    assert.equal(validateDisplayName(name).ok, true, name);
+  }
+});
