@@ -114,6 +114,8 @@ const live = computed(() => {
   const pad = l && padFor(l);
   return pad ? { pad, layout: l! } : null;
 });
+/** The channels of the layout shown not confirmed on the controller yet. */
+const guessedIn = (l: KnownLayout | null | undefined) => (l?.channels ?? []).filter((c) => c.status !== 'tested' && c.status !== 'shipped');
 /** A connected controller of this model that no layout of it matches here (another key). */
 const strayPad = computed(() => (live.value ? null
   : props.pads.find((p) => allLayouts.value.some(({ l }) => l.match.key === p.key || l.match.ids?.includes(p.id)))));
@@ -235,6 +237,41 @@ const liveValues = computed(() => {
 const svg = computed(() => (model.value ? controllerSvg(model.value.type, inputs.value, {
   highlight: hovered.value ? new Set([...lit.value, hovered.value]) : lit.value, selected: selected.value, live: liveValues.value, style: false,
 }) : ''));
+
+// --- Confirming by moving: while on, each guessed channel of the layout read live is saved as
+// tested once it moves well away from rest, so a copied or suggested layout is confirmed by
+// moving each control once (the input dialog's Confirm does one input at a time).
+const confirmingAll = ref(false);
+const confirmed = new Map<number, string>(); // channel -> its name, waiting to be saved
+const confirmedDone = new Set<string>(); // layout and channel already saved, until the db catches up
+let confirmTimer = 0;
+watch(() => shown.value?.id, () => { confirmingAll.value = false; confirmedDone.clear(); });
+watch(() => props.values, (all) => {
+  const l = live.value;
+  const v = l && all.get(l.pad.index);
+  if (!confirmingAll.value || !l || !v) return;
+  for (const c of guessedIn(l.layout)) {
+    const x = v[c.channel];
+    if (x === undefined || confirmed.has(c.channel) || confirmedDone.has(`${l.layout.id}:${c.channel}`)) continue;
+    const rest = c.rest ?? (c.channel >= l.pad.axes ? 0 : firstSeen.get(l.pad.index)?.[c.channel] ?? 0);
+    if (Math.abs(x - rest) > 0.5) confirmed.set(c.channel, channelName(c.channel));
+  }
+  if (confirmed.size && !confirmTimer) confirmTimer = window.setTimeout(saveConfirmed, 400);
+});
+function saveConfirmed() {
+  confirmTimer = 0;
+  const l = live.value?.layout;
+  if (!l || !confirmed.size) return;
+  const by = localStorage.getItem('controllerDb.testedBy')?.trim();
+  const tested = { ...testedHere(props.sys), ...(by && { by: by.slice(0, 200) }) };
+  const channels = l.channels.map((c) => (confirmed.has(c.channel) && c.status !== 'tested' && c.status !== 'shipped'
+    ? { ...c, status: 'tested' as const, tested, sources: [...c.sources, ownerSource(`moved it: ${confirmed.get(c.channel)}`)].slice(-20) } : c));
+  for (const ch of confirmed.keys()) confirmedDone.add(`${l.id}:${ch}`);
+  confirmed.clear();
+  const all = !guessedIn({ ...l, channels }).length;
+  emit('save', 'layout', { ...l, channels, ...(all && l.status !== 'shipped' && { status: 'tested' as const, tested }) });
+  if (all) confirmingAll.value = false;
+}
 
 // --- As the game reads it: the layout's default actions flown by the game's own code
 // (mappingFromLayout, readControls), in Mode 2 as the actions are written, on the game's sticks.
@@ -542,6 +579,9 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
       </template>
       <button v-if="strayPad && !live" type="button" class="primary" :disabled="busy" :title="tr.tips.layoutHere" @click="layoutHere(strayPad)">{{ tr.layoutHere }}</button>
       <button v-if="live" type="button" :title="tr.tips.captureAll" @click="emit('capture', live.layout.id, live.pad.index)">{{ ux.captureAll }}</button>
+      <button v-if="live && (confirmingAll || guessedIn(live.layout).length)" type="button" :class="{ primary: !confirmingAll }" :title="ux.confirmAllTip"
+        @click="confirmingAll = !confirmingAll">{{ confirmingAll ? ux.confirmingAll(guessedIn(live.layout).length) : ux.confirmAll(guessedIn(live.layout).length) }}</button>
+      <span v-else-if="!live && guessedIn(shown).length" class="small muted" :title="ux.confirmElsewhereTip">{{ ux.confirmElsewhere(guessedIn(shown).length) }}</span>
       <template v-if="shown">
         <button type="button" :disabled="busy" :title="tr.tips.importFile" @click="fileInput?.click()">⤓ {{ ux.importFile }}</button>
         <button type="button" :title="tr.tips.exportFile" @click="exportFile">⤒ {{ ux.exportFile }}</button>

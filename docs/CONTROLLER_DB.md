@@ -142,7 +142,12 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
     on that channel. Saving the same mapping again does nothing, so it never loses its status. It is a channel fact in the layout shown only
     (`mapChannel` in `edit.ts`): another input on that channel is unmapped, and the input
     keeps one channel per way. With no layout for this browser, the dialog offers New layout
-    for this browser first.
+    for this browser first. The dialog shows what each of its channels reads now.
+- **Confirm by moving:** with the layout read live, the layout bar's Confirm by moving saves
+  each guessed channel as tested once it moves well away from rest (0.5), so a copied or
+  suggested layout is confirmed by moving every control once, watching the drawing. Facts are
+  only tested in the browser and system their layout is for: shown elsewhere, the bar says
+  so instead.
   - *The control itself:* name, short name on the drawing, kind, positions, when let go,
     stick side and axis, place.
     These are the input record, on the model, so every layout of that controller shares them.
@@ -264,7 +269,11 @@ places, nudge with the arrow keys, drop under the line to take one off, set shor
 this controller (telemetry) suggest a channel for an input with no channel yet in the layout
 shown, under Not mapped in the table and in the input's dialog, with Use (saved as guessed).
 What is mapped here wins: a suggestion never moves a mapped input or takes a mapped channel.
-Actions no input has are offered under the table as new inputs. The input dialog also edits
+Actions no input has are offered under the table as new inputs, and Fill in from saved setups
+maps every suggestion at once. Setups saved on the layout's browser engine and OS are used
+alone when there are any (other browsers can number channels differently). Only setups a
+player saved in the game count: a controller connected but never set up and saved there gives
+no suggestions. The input dialog also edits
 the input's default actions, like the table.
 
 **Game controller files:** Export for the game writes the layout shown as a controller file the
