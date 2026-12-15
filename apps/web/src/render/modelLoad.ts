@@ -11,7 +11,7 @@ export interface LoadedModel {
   /**
    * Resolves once every mesh of the model (added to the scene) can be drawn: its shaders
    * compiled, also while the scene is not drawn (behind the start menu). Reports the times
-   * (model_load), with what showed meanwhile.
+   * (model_load), with what showed meanwhile. Asked again: the same wait.
    */
   ready(placeholder?: ModelPlaceholder): Promise<void>;
 }
@@ -49,5 +49,6 @@ export async function loadModel(scene: Scene, name: string, where: ModelPlace): 
       browser: browserSummary(), gpu: (scene.getEngine() as Engine).getGlInfo?.().renderer,
     });
   }
-  return { container, ready };
+  let waiting: Promise<void> | undefined;
+  return { container, ready: (placeholder) => (waiting ??= ready(placeholder)) };
 }

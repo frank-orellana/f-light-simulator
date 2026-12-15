@@ -77,6 +77,8 @@ export interface DebugLayers {
 
 export interface Renderer {
   setAircraft(look: AirplaneLook): void;
+  /** Loads an aircraft's model before it is flown, so setAircraft shows it at once. Keeps the latest only. */
+  prepareModel(name: string): void;
   /** Builds this map's scenery in place of the last one's. */
   setMap(map: FieldMap): void;
   /** Sets the 3D spatial markers and optional aircraft part callout arrow (empty hides all). */
@@ -359,12 +361,28 @@ export function startRenderer(
   const castsShadow = (mesh: AbstractMesh) =>
     mesh.layerMask !== COCKPIT_LAYER && mesh.name !== PROP_DISC;
 
+  /** A model loaded before its aircraft is flown, not in the scene yet: the one shown in the start menu. */
+  let ahead: { name: string; model: Promise<LoadedModel> } | undefined;
+  function prepareModel(name: string) {
+    if (name === current?.model || name === ahead?.name) return;
+    ahead?.model.then((m) => m.container.dispose(), () => {});
+    const next = ahead = { name, model: loadAircraftModel(scene, name, 'flight') };
+    // Its shaders too. Failed: loaded again when flown, which reports it.
+    next.model.then((m) => m.ready(), () => { if (ahead === next) ahead = undefined; });
+  }
+  function takeModel(name: string) {
+    if (ahead?.name !== name) return loadAircraftModel(scene, name, 'flight');
+    const { model } = ahead;
+    ahead = undefined;
+    return model;
+  }
+
   /** Swaps the boxes for the aircraft's 3D model once it has loaded; keeps them if it fails. */
   let loads = 0;
   async function loadModel(name: string, load: number, boxes: Mesh[]) {
     let loaded: LoadedModel;
     try {
-      loaded = await loadAircraftModel(scene, name, 'flight');
+      loaded = await takeModel(name);
     } catch (e) {
       if (!scene.isDisposed) console.warn(`model ${name}:`, e);
       return;
@@ -660,6 +678,7 @@ export function startRenderer(
       if (JSON.stringify(look) !== shownLook) warm = false; // its shaders
       setAircraft(look);
     },
+    prepareModel,
     setMap(map) {
       if (map === fieldMap) return placePilot(map); // built already, behind the menu or for the last flight
       warm = false; // its scenery's shaders
