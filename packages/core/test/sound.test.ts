@@ -45,6 +45,24 @@ test('a piston engine sounds its own way; wheels rolling on the ground are heard
   assert.equal(soundLevels(state({ rotor, velocity: [0, 0, 5] })).roll, 0, 'skids');
 });
 
+test('a wing buffets just before the stall, only in the air', () => {
+  assert.equal(soundLevels(state({ onGround: false, stall: 0.85 })).buffet, 0, 'warning only');
+  const near = soundLevels(state({ onGround: false, stall: 0.95 })).buffet;
+  assert.ok(near > 0 && near < 1);
+  assert.equal(soundLevels(state({ onGround: false, stall: 1.2 })).buffet, 1, 'stalled');
+  assert.equal(soundLevels(state({ stall: 1.2 })).buffet, 0, 'on the ground');
+});
+
+test('a rotor slaps descending at a moderate forward speed, not in a hover or fast and level', () => {
+  const rotor = { rpm: 1, engine: 0.5, governor: true } as AircraftState['rotor'];
+  const slap = (velocity: [number, number, number]) => soundLevels(state({ rotor, onGround: false, velocity })).slap;
+  assert.equal(slap([0, 0, 15]), 0, 'level');
+  assert.equal(slap([0, -3, 0]), 0, 'straight down, no forward speed');
+  assert.equal(slap([0, -5, 12]), 1, 'descending at 12 m/s');
+  assert.ok(slap([0, -2, 9]) > 0 && slap([0, -2, 9]) < 1);
+  assert.equal(slap([0, -5, 40]), 0, 'too fast');
+});
+
 test('volume: kept within 0..1, the default when missing or bad, and in old profiles', () => {
   assert.equal(normalizeVolume(2), 1);
   assert.equal(normalizeVolume(-1), 0);
