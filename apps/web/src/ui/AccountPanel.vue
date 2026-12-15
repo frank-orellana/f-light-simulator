@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { validateDisplayName, validateHandle } from '@f-light/core/account';
 import { i18n, t } from '../i18n';
 import {
-  changePassword, checkHandleAvailable, deleteAccount, exportAccountData, fetchProviders,
+  accountDeletion, changePassword, checkHandleAvailable, exportAccountData, fetchProviders,
   fetchSession, hasAccountApi, listLinkedAccounts, sendEmailOtp, setInitialPassword,
   signInWithEmailOtp, signInWithPassword, signOutAccount, startGoogleAuth, startSteamAuth,
   unlinkProvider, updateIdentity,
@@ -24,6 +24,15 @@ const providers = ref<AuthProviders>({
 });
 const linked = ref<LinkedAccount[]>([]);
 const busy = ref(false);
+const deleteAt = ref<number | null>();
+watch(() => props.user?.id, async (id) => {
+  deleteAt.value = undefined;
+  if (!id) return;
+  const res = await accountDeletion();
+  if (props.user?.id !== id) return;
+  if (res.ok) deleteAt.value = res.data.deleteAt;
+  else error.value = formatError(res.code);
+}, { immediate: true });
 const message = ref('');
 const error = ref('');
 
@@ -236,14 +245,18 @@ async function onExport() {
 }
 
 async function onDelete() {
-  if (!confirm(t.account.confirmDelete)) return;
+  const id = props.user?.id;
+  if (!id || deleteAt.value === undefined) return;
+  const action = deleteAt.value === null ? 'schedule' : 'cancel';
+  if (action === 'schedule' && !confirm(t.account.confirmDelete)) return;
   clearNotice();
   busy.value = true;
-  const res = await deleteAccount();
+  const res = await accountDeletion(id, action);
   busy.value = false;
+  if (props.user?.id !== id) return;
   if (!res.ok) { error.value = formatError(res.code); return; }
-  message.value = t.account.deleted;
-  emit('change', null);
+  deleteAt.value = res.data.deleteAt;
+  if (action === 'cancel') message.value = t.account.deletionCancelled;
 }
 
 function onSyncClick() {
@@ -424,10 +437,13 @@ function onSyncClick() {
       <section class="card">
         <h2>{{ t.account.dataTitle }}</h2>
         <p class="sd">{{ t.account.dataNote }}</p>
+        <p v-if="deleteAt" role="status">{{ t.account.pendingDeletion(new Date(deleteAt).toLocaleString()) }}</p>
         <div class="row">
           <div class="btns">
             <button :disabled="busy" @click="onExport">{{ t.account.exportData }}</button>
-            <button class="danger" :disabled="busy" @click="onDelete">{{ t.account.deleteAccount }}</button>
+            <button :class="{ danger: deleteAt === null }" :disabled="busy || deleteAt === undefined" @click="onDelete">
+              {{ deleteAt ? t.account.cancelDeletion : t.account.deleteAccount }}
+            </button>
           </div>
         </div>
       </section>

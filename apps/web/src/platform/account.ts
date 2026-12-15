@@ -219,7 +219,7 @@ export async function exportAccountData(): Promise<ApiResult<Record<string, unkn
   return apiFetch<Record<string, unknown>>('/v1/account/export');
 }
 
-export async function deleteAccount(): Promise<ApiResult<void>> {
-  const res = await apiFetch('/v1/auth/delete-user', { method: 'POST', body: '{}' });
-  return res.ok ? { ok: true, data: undefined } : res;
+export function accountDeletion(userId?: string, action?: 'schedule' | 'cancel') {
+  return apiFetch<{ deleteAt: number | null }>('/v1/account/deletion', action
+    ? { method: 'POST', body: JSON.stringify({ userId, action }) } : {});
 }
