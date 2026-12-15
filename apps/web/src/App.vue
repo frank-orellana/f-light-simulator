@@ -776,6 +776,7 @@ async function useMap(id: string | undefined) {
   const tDone = performance.now();
   const want = previewSlug.value || (profile.value.flight.map ?? findMap(undefined).id);
   if (map.id !== want && map.id !== findMap(want).id) return; // another was chosen meanwhile
+  mapLoaded = true;
   renderer?.setMap(map);
   if (session.map !== map) session.setMap(map);
   if (previewSlug.value) {
@@ -1345,6 +1346,7 @@ function checkFrameRate(fps: number) {
 }
 
 let renderer: Renderer | undefined;
+let mapLoaded = false; // the scenery waits for the first map's terrain: built without it, it was all built twice
 let look: AirplaneLook | undefined; // what the renderer shows, kept across restarts
 
 function startRendering() {
@@ -1354,7 +1356,7 @@ function startRendering() {
     () => radioScreen.value,
   );
   if (look) renderer.setAircraft(look);
-  renderer.setMap(session.map);
+  if (mapLoaded) renderer.setMap(session.map);
   if (previewSlug.value) {
     renderer.setDebugLayers(previewLayers);
     if (previewFreeCamera.value) renderer.setFreeCamera(true, [0, 0, 0]);
