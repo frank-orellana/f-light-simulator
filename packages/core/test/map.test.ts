@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { distanceFromStart, flyingArea, geoToLocal, heightAt, insideField, waterAt } from '../src/map.ts';
 import { findMap, MAPS } from '../src/maps.ts';
+import { withBuildings } from '../src/buildings.ts';
+import { MARSHFIELD_BUILDINGS } from './marshfieldBuildings.ts';
 import { MARSHFIELD, RUNWAY_HEADING, RUNWAY_LENGTH } from '../src/marshfield.ts';
 import { TOWN_AIRFIELD as map } from '../src/town.ts';
 import { ComponentAirplane } from '../src/airplane.ts';
@@ -63,14 +65,16 @@ test('Marshfield is on real coordinates: runway 6/24 is 1,189 m long, about 46°
   const [px, , pz] = MARSHFIELD.pilot;
   assert.ok(Math.hypot(s.position[0] - px, s.position[2] - pz) < 60);
   // The pilot stands on open grass; the taxiway is paved; the airport has its hangars.
-  const world = fieldWorld(MARSHFIELD);
+  const world = fieldWorld(withBuildings(MARSHFIELD, MARSHFIELD_BUILDINGS));
   assert.equal(world.heightAt(px, pz), 0);
   assert.equal(world.touchAt([px, -0.01, pz], touch()).surface, 'grass');
   const h = RUNWAY_HEADING, along = -100, across = -72;
   const taxiway = [along * Math.sin(h) + across * Math.cos(h), 0.01, along * Math.cos(h) - across * Math.sin(h)] as const;
   assert.equal(world.touchAt([...taxiway], touch()).surface, 'asphalt');
-  assert.ok(MARSHFIELD.structures.filter((s) => s.kind === 'hangar').length >= 5);
-  assert.ok(MARSHFIELD.structures.filter((s) => s.kind === 'house').length > 1000);
+  const { structures } = withBuildings(MARSHFIELD, MARSHFIELD_BUILDINGS);
+  assert.ok(structures.filter((s) => s.kind === 'hangar').length >= 5);
+  assert.ok(structures.filter((s) => s.kind === 'house').length > 1000);
+  assert.ok(structures.some((s) => s.kind === 'runway'), 'and its paving');
 });
 
 test('Marshfield has water: the sea north-east, none at the start, the runway or the pilot', () => {

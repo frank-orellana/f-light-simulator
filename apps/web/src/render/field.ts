@@ -16,6 +16,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import {
   decodeTrees, heightAt, treeShown, withTerrain, type FieldMap, type FileTree, type Structure,
 } from '@f-light/core/map';
+import { withBuildings, type BuildingRow } from '@f-light/core/buildings';
 import { decodeTerrain } from '@f-light/core/terrain';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
@@ -291,15 +292,24 @@ export function loadTreeFile(file: string): Promise<FileTree[]> {
   return trees;
 }
 const onTerrain = new Map<string, Promise<FieldMap>>();
+/** A map's buildings file (FieldMap.buildingsFile); none if it fails to load. */
+const loadBuildings = (file: string): Promise<BuildingRow[]> => fetch(file).then((r) => r.json()).catch((e: unknown) => {
+  console.warn(`buildings ${file}:`, e);
+  return [];
+});
 /**
- * The map on its terrain file (FieldMap.terrainFile), fetched once: the same object every
- * time. The map as it is without one, or when the file fails to load (flat, with hills).
+ * The map on its terrain file (FieldMap.terrainFile) with its buildings (buildingsFile),
+ * fetched once: the same object every time. The map as it is without a terrain file, or when
+ * it fails to load (flat, with hills).
  */
 export function loadTerrain(map: FieldMap): Promise<FieldMap> {
   if (!map.terrainFile) return Promise.resolve(map);
   let loaded = onTerrain.get(map.id);
   if (!loaded) {
-    loaded = fetch(map.terrainFile).then((r) => r.arrayBuffer()).then((b) => withTerrain(map, decodeTerrain(b)));
+    loaded = Promise.all([
+      fetch(map.terrainFile).then((r) => r.arrayBuffer()),
+      map.buildingsFile ? loadBuildings(map.buildingsFile) : [],
+    ]).then(([terrain, buildings]) => withTerrain(withBuildings(map, buildings), decodeTerrain(terrain)));
     loaded.catch(() => onTerrain.delete(map.id)); // try again next time
     onTerrain.set(map.id, loaded);
   }

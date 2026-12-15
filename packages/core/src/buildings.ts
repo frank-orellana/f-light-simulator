@@ -1,6 +1,6 @@
 // Buildings made from public footprint data (geodata's build-place writes them as rows,
-// copied into src/data/<map>-buildings.json): turned into the map's solid structures.
-import type { Structure } from './map.ts';
+// in the map's buildings.json): turned into the map's solid structures.
+import type { FieldMap, Structure } from './map.ts';
 
 export type BuildingKind = 'house' | 'hangar' | 'building';
 
@@ -15,3 +15,7 @@ export const fromRows = (rows: readonly BuildingRow[]): Structure[] =>
     kind, x, z, width, length, heading, top, surface: 'concrete',
     ...(ridge > top ? { ridge } : {}),
   }));
+
+/** The map with these buildings added (its buildingsFile, once loaded). */
+export const withBuildings = (map: FieldMap, rows: readonly BuildingRow[]): FieldMap =>
+  (rows.length ? { ...map, structures: [...map.structures, ...fromRows(rows)] } : map);

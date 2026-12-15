@@ -7,8 +7,6 @@ import {
   geoToLocal, HILLS, PERIMETER, type FieldMap, type GeoPoint, type Structure,
 } from './map.ts';
 import type { Vec3 } from './math.ts';
-import { fromRows, type BuildingRow } from './buildings.ts';
-import buildings from './data/marshfield-buildings.json' with { type: 'json' };
 import water from './data/marshfield-water.json' with { type: 'json' };
 
 /** Airport reference point; elevation 8.9 ft. */
@@ -55,8 +53,6 @@ const STRUCTURES: Structure[] = [
   paved('apron', -350, -150, -200, -78),
   paved('apron', -180, -40, -107, -78),
   paved('apron', -30, 95, -120, -78),
-  // Buildings from MassGIS footprints (geodata: pnpm build-place KGHG).
-  ...fromRows(buildings as BuildingRow[]),
 ];
 
 const at = (along: number, across: number, y: number): Vec3 => {
@@ -84,6 +80,8 @@ export const MARSHFIELD: FieldMap = {
   treeFile: 'maps/marshfield/trees.bin',
   water,
   structures: STRUCTURES,
+  // From MassGIS footprints (geodata: pnpm build-place KGHG).
+  buildingsFile: 'maps/marshfield/buildings.json',
   // MassGIS 2025 aerial imagery (geodata: pnpm build-place KGHG): the flying area at 2.4 m a pixel, the 2 km
   // around the airport (the ground view's area) at 1 m, and 600 m around the RC pilot at 0.3 m.
   imagery: [

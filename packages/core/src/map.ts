@@ -196,6 +196,8 @@ export interface FieldMap {
    * shape + 2 x place, shape 0 broadleaf or 1 conifer, place 0 upland, 1 swamp or 2 scrub.
    */
   treeFile?: string;
+  /** Buildings beyond the structures above: rows (buildings.ts) as JSON, under the web app's public folder. */
+  buildingsFile?: string;
   /** Aerial photos of the ground, widest first; each sharper one is drawn over the last. */
   imagery?: GroundImage[];
   /** Who the photos are from, as they ask to be credited (a name: not translated). */

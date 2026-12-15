@@ -270,7 +270,9 @@ test('an aircraft with its own start (drones) starts and resets there, distance 
 
 test('drone starts are clear of buildings and trees', async () => {
   const { MARSHFIELD } = await import('../src/marshfield.ts');
-  for (const m of [map, MARSHFIELD]) {
+  const { withBuildings } = await import('../src/buildings.ts');
+  const { MARSHFIELD_BUILDINGS } = await import('./marshfieldBuildings.ts');
+  for (const m of [map, withBuildings(MARSHFIELD, MARSHFIELD_BUILDINGS)]) {
     const [x, , z] = m.droneStart!.position;
     for (const s of m.structures) {
       if (s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron') continue;
