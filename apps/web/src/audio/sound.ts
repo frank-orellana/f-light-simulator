@@ -1,7 +1,7 @@
 // The game's sound, synthesised with Web Audio (no sound files yet): the motor or engine's
 // tone, the wind, the wheels rolling, a wing's buffet, a rotor's blade slap, a crash, the stall
 // warning, short cues for races (gates,
-// laps, countdown) and a soft tick in the menus. What to play comes from core sound.ts.
+// laps, countdown), the flap motor and a soft tick in the menus. What to play comes from core sound.ts.
 // Browsers only start audio after the player touches or types, so it starts on the first one.
 
 import type { SoundLevels } from '@f-light/core/sound';
@@ -150,7 +150,7 @@ function crash(g: Graph, volume: number) {
 }
 
 /** Short sounds for game events: notes (Hz) played one after another, each this long. */
-export type Cue = 'gate' | 'missed' | 'lap' | 'best' | 'finish' | 'count' | 'go' | 'tick';
+export type Cue = 'gate' | 'missed' | 'lap' | 'best' | 'finish' | 'count' | 'go' | 'tick' | 'flaps';
 const CUES: Record<Cue, { notes: number[]; note: number; wave: OscillatorType; level: number }> = {
   gate: { notes: [1320, 1760], note: 0.06, wave: 'triangle', level: 0.32 },
   missed: { notes: [330, 247], note: 0.14, wave: 'square', level: 0.16 },
@@ -160,6 +160,7 @@ const CUES: Record<Cue, { notes: number[]; note: number; wave: OscillatorType; l
   count: { notes: [660], note: 0.16, wave: 'sine', level: 0.3 },
   go: { notes: [1320], note: 0.4, wave: 'sine', level: 0.34 },
   tick: { notes: [1760], note: 0.025, wave: 'sine', level: 0.1 }, // a menu button pressed
+  flaps: { notes: [150, 160, 170, 175], note: 0.12, wave: 'sawtooth', level: 0.05 }, // the flap motor's whine, a notch moved
 };
 
 function playCue(g: Graph, cue: Cue, volume: number) {

@@ -1052,6 +1052,8 @@ const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
 const FLY_TIMER_THROTTLE = 0.05;
 let lastSimTime = 0;
 let frameTime = 0; // s, averaged over the last frames
+let lastFlap = 0; // rad: the flaps' angle last frame, for the flap motor's sound
+let flapSoundAt = 0; // ms (performance.now): a lever moved smoothly sounds once, not every frame
 
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
@@ -1165,6 +1167,12 @@ function frame(elapsed: number) {
     status.devSpeed = real;
     status.devSimRate = simRate;
   }
+  const flap = s.parts?.flap ?? 0;
+  if (running && Math.abs(flap - lastFlap) > 0.01 && performance.now() - flapSoundAt > 500) {
+    sound.play('flaps', profile.value.soundVolume);
+    flapSoundAt = performance.now();
+  }
+  lastFlap = flap;
   sound.update(running ? soundLevels(s) : null, running && status.stall, s.crashed, profile.value.soundVolume, elapsed, flownDrone.value);
   return s;
 }
