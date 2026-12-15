@@ -57,6 +57,8 @@ export interface MovingParts {
   rudder: number;
   flap: number;
   prop: number;
+  /** An airplane's spoiler panels on top of the wing, raised this far, rad (0: down). */
+  spoiler?: number;
   /** A helicopter: how far each rotor has turned (rad, within ±2π), and the main rotor disc's
    *  tilt from the mast, rad: forward and to the right positive. */
   rotor?: number;

@@ -33,6 +33,8 @@ const TRIM_DEAD = 0.1;
  *  the drag coefficient they add. */
 const SPOILER_LIFT = 0.4;
 const SPOILER_DRAG = 0.08;
+/** How far the spoiler panels stand up from the wing when fully raised, rad (drawn only). */
+const SPOILER_ANGLE = 60 * Math.PI / 180;
 
 /** A moving part of a surface: the fraction of the chord that moves, and its throw. */
 export interface ControlSurface {
@@ -318,6 +320,8 @@ export class ComponentAirplane implements FlightModel {
     parts.elevator = (out.tailLeft + out.tailRight) / 2 * stabiliser.elevator.throw;
     parts.rudder = fin ? out.rudder * fin.rudder.throw : 0;
     parts.flap = wing.flap ? out.flap * wing.flap.throw : 0;
+    const spoilers = Math.min(1, Math.max(0, c.aux?.spoilers ?? 0));
+    parts.spoiler = spoilers * SPOILER_ANGLE;
 
     // Motor and propeller first: the panels behind it feel its wash.
     const prop = this.spec.motor.at;
@@ -338,7 +342,6 @@ export class ComponentAirplane implements FlightModel {
     moment[0] -= s.rates[1] * h;
     moment[1] += s.rates[0] * h;
 
-    const spoilers = Math.min(1, Math.max(0, c.aux?.spoilers ?? 0));
     // Panels: wing first, so the stabiliser knows the wing's lift for the downwash.
     let wingLift = 0, wingArea = 0, stall = 0;
     for (const p of this.panels) {

@@ -1,13 +1,14 @@
 // The model's moving parts (tools/models/airplane.py names them, pivots on the hinges): the
 // control surfaces turn about their hinge, the prop spins, and when it spins faster than a
-// screen can show, the blades give way to a faint disc. A few rotations a frame.
+// screen can show, the blades give way to a faint disc; spoiler panels rise from the wing.
+// A few rotations a frame.
 import type { Scene } from '@babylonjs/core/scene';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { AircraftState, MovingParts } from '@f-light/core/flightModel';
 
@@ -87,6 +88,8 @@ export function moveParts(scene: Scene, plane: TransformNode, nodes: readonly Tr
     return d;
   });
 
+  const spoilers = spoilerPanels(scene, plane, nodes);
+
   return {
     update(state) {
       const blur = (state.power?.rpm ?? 0) > BLUR_RPM;
@@ -100,13 +103,68 @@ export function moveParts(scene: Scene, plane: TransformNode, nodes: readonly Tr
         p.base.multiplyToRef(turn, p.node.rotationQuaternion!);
       }
       disc?.setEnabled(blur);
+      const up = parts.spoiler ?? 0;
+      for (const hinge of spoilers) {
+        hinge.setEnabled(up > 0.01); // down, they lie in the wing's skin
+        hinge.rotation.x = up;
+      }
     },
     dispose() {
       disc?.material?.dispose();
       disc?.dispose();
       for (const d of rotorDiscs) d.dispose();
+      for (const hinge of spoilers) (hinge.parent as TransformNode).dispose(); // the panels share the wing's material
       rotorBlur?.dispose();
     },
   };
 }
 
+
+/**
+ * Spoiler panels on top of each inner wing panel (wing_L_inner, wing_R_inner), drawn here
+ * rather than in the model: a thin plate over the middle of the panel, hinged at its front
+ * edge, ahead of the flaps. Laid along the panel's top, dihedral included.
+ */
+function spoilerPanels(scene: Scene, plane: TransformNode, nodes: readonly TransformNode[]): TransformNode[] {
+  const toPlane = plane.computeWorldMatrix(true).clone().invert();
+  return (['L', 'R'] as const).flatMap((tag) => {
+    const wing = nodes.find((n): n is AbstractMesh => n.name === `wing_${tag}_inner` && 'getBoundingInfo' in n);
+    if (!wing) return [];
+    wing.computeWorldMatrix(true);
+    const min = new Vector3(Infinity, Infinity, Infinity), max = new Vector3(-Infinity, -Infinity, -Infinity);
+    for (const corner of wing.getBoundingInfo().boundingBox.vectorsWorld) {
+      const p = Vector3.TransformCoordinates(corner, toPlane);
+      min.minimizeInPlace(p);
+      max.maximizeInPlace(p);
+    }
+    const width = max.x - min.x, depth = max.z - min.z;
+    if (width <= 0 || depth <= 0) return [];
+    // The airfoil's thickness, about 12% of its chord; the rest of the box's height is dihedral.
+    const thick = Math.min(0.12 * depth, max.y - min.y), rise = max.y - min.y - thick;
+    const side = tag === 'R' ? 1 : -1;
+    const from = 0.25, to = 0.85; // of the panel's span, from the root
+    const plateWidth = (to - from) * width, plateDepth = 0.2 * depth;
+    const mid = (from + to) / 2;
+    const hinge = new TransformNode(`spoilerHinge_${tag}`, scene);
+    hinge.parent = plane;
+    hinge.position.set(
+      side > 0 ? min.x + mid * width : max.x - mid * width,
+      min.y + thick + mid * rise + 0.003,
+      max.z - 0.45 * depth, // its front edge, behind the thickest part of the wing
+    );
+    // Turned about the hinge line so it lies on the dihedral; then raised about its own X.
+    const dihedral = Math.atan2(rise, width);
+    const roll = new TransformNode(`spoilerRoll_${tag}`, scene);
+    roll.parent = plane;
+    roll.position.copyFrom(hinge.position);
+    roll.rotation.z = side * dihedral;
+    hinge.parent = roll;
+    hinge.position.setAll(0);
+    const plate = MeshBuilder.CreateBox(`spoiler_${tag}`, { width: plateWidth, height: 0.004 * Math.max(1, width), depth: plateDepth }, scene);
+    plate.material = wing.material;
+    plate.parent = hinge;
+    plate.position.z = -plateDepth / 2; // trailing back from the hinge, so +x rotation lifts it
+    hinge.setEnabled(false);
+    return [hinge];
+  });
+}
