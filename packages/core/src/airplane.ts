@@ -29,7 +29,8 @@ const AUTO_BRAKE = 0.7;
 const TRIM_MAX = 0.4;
 const TRIM_RATE = 0.25;
 const TRIM_DEAD = 0.1;
-/** Spoilers up: the share of the wing's lift they spoil, and the drag coefficient they add. */
+/** Spoilers up, unless the airplane has its own: the share of the wing's lift they spoil, and
+ *  the drag coefficient they add. */
 const SPOILER_LIFT = 0.4;
 const SPOILER_DRAG = 0.08;
 
@@ -77,6 +78,11 @@ export interface AirplaneSpec {
   gearTrack?: number;
   /** How the controls reach the surfaces and the motor. Default: the normal setup. */
   mixer?: MixerSpec;
+  /**
+   * Spoilers or airbrake, fully up: the share of the wing's lift they spoil (0..1) and the
+   * drag coefficient they add on the wing. Missing: the shared defaults (0.4 and 0.08).
+   */
+  spoilers?: { lift?: number; drag?: number };
 }
 
 interface Panel {
@@ -351,8 +357,8 @@ export class ComponentAirplane implements FlightModel {
       coefficients(alpha, p.foil, p.aspect, cf, p.flapLift * out.flap);
       cf[1] += p.flapDrag * out.flap;
       if (p.isWing && spoilers) {
-        cf[0] *= 1 - SPOILER_LIFT * spoilers;
-        cf[1] += SPOILER_DRAG * spoilers;
+        cf[0] *= 1 - (this.spec.spoilers?.lift ?? SPOILER_LIFT) * spoilers;
+        cf[1] += (this.spec.spoilers?.drag ?? SPOILER_DRAG) * spoilers;
       }
       if (p.isWing) {
         wingLift += cf[0] * p.area; wingArea += p.area;

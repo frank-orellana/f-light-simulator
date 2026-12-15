@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ComponentAirplane } from '../src/airplane.ts';
+import { ComponentAirplane, type AirplaneSpec } from '../src/airplane.ts';
 import { CADET } from '../src/aircraft.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { TOWN_AIRFIELD as TEST_FIELD } from '../src/town.ts';
@@ -186,6 +186,16 @@ test('spoilers up: the airplane sinks and slows; trim moves while held and stays
   assert.ok(spoiled.state.position[1] < clean.state.position[1] - 1, `spoiled ${spoiled.state.position[1]} vs clean ${clean.state.position[1]}`);
   const energy = (a: ComponentAirplane) => Math.hypot(...a.state.velocity) ** 2 / 2 + 9.81 * a.state.position[1];
   assert.ok(energy(spoiled) < energy(clean) - 5, `more drag: ${energy(spoiled)} vs ${energy(clean)}`);
+  // An airplane's own spoilers: stronger ones sink it more, none at all change nothing.
+  const own = (spoilers: AirplaneSpec['spoilers']) => {
+    const a = new ComponentAirplane({ ...CADET, spoilers });
+    a.assist = 'acro';
+    Object.assign(a.state, { position: [0, 80, 0], velocity: [0, 0, 16], onGround: false });
+    run(a, { throttle: 0.5, aux: { spoilers: 1 } }, 2);
+    return a.state.position[1];
+  };
+  assert.ok(own({ lift: 0.8, drag: 0.16 }) < spoiled.state.position[1] - 0.5, 'stronger spoilers sink it more');
+  assert.ok(Math.abs(own({ lift: 0, drag: 0 }) - clean.state.position[1]) < 0.01, 'spoilers of no strength change nothing');
   const m = flying({ aux: { trim: 1 } }, 1);
   assert.ok(Math.abs(m.trim - 0.25) < 0.01, `a second of trim up: ${m.trim}`);
   assert.equal(m.state.trim, m.trim, 'shown in the state, for the OSD');
