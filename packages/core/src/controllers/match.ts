@@ -125,7 +125,9 @@ export function guessBinding(input: KnownInput, c: ChannelFact, action: InputNam
   if (spec?.kind === 'lever' && onButton && auxSteps(action as AuxName)) b.step = true;
   if (spec?.kind === 'switch' && !spec.press) {
     const own = input.kind === 'switch' ? (input.positions ?? 2) : onButton ? 1 : 2;
-    if (onButton && (spec.positions ?? 2) > 2) b.step = true;
+    // A button flips a switch a position a press (gear, parking brake: on, then off), as the
+    // game's own setup does when a button is assigned.
+    if (onButton) b.step = true;
     else if (input.kind === 'switch' && own < (spec.positions ?? 2)) {
       // A 2-position switch for a 3-position function: its ends stand for the function's ends.
       b.positions = [0, (spec.positions ?? 2) - 1];
