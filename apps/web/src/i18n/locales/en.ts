@@ -150,6 +150,8 @@ export const en = {
   keyRates: 'Key response',
   keyRateNames: { roll: 'Roll', pitch: 'Pitch', yaw: 'Yaw', throttle: 'Power' },
   keyThrottleTime: (seconds: string) => `${seconds} s`,
+  springThrottle: 'Drones: power springs back to the middle',
+  springThrottleNote: 'Let go of the power keys and the power goes back to half, as a centred throttle stick: hover with short taps up and down. Off: it stays where you put it.',
   keyRatesNote: 'How far a key press moves each control at first; held, roll and yaw build up to full. Power: how long the power keys take from off to full.',
   defaultKeyRates: 'Default response',
   checklist: {

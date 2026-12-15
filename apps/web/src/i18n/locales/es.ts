@@ -151,6 +151,8 @@ export const es: Messages = {
   keyRates: 'Respuesta de las teclas',
   keyRateNames: { roll: 'Alabeo', pitch: 'Cabeceo', yaw: 'Guiñada', throttle: 'Potencia' },
   keyThrottleTime: (seconds: string) => `${seconds} s`,
+  springThrottle: 'Drones: la potencia vuelve al centro',
+  springThrottleNote: 'Al soltar las teclas de potencia, la potencia vuelve a la mitad, como un stick de gas centrado: se mantiene en el aire con toques cortos arriba y abajo. Desactivado: se queda donde la pones.',
   keyRatesNote: 'Cuánto mueve cada control una pulsación al principio; si la mantienes, el alabeo y la guiñada llegan al máximo. Potencia: cuánto tardan las teclas de potencia de cero al máximo.',
   defaultKeyRates: 'Respuesta por defecto',
   checklist: {

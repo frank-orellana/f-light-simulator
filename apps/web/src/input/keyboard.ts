@@ -1,5 +1,5 @@
 import { DigitalSticks, type AuxName, type Controls } from '@f-light/core/input';
-import { KEY_SWITCHES, type KeyBindings, type KeyRates, type KeySwitch } from '@f-light/core/keys';
+import { KEY_SWITCHES, stepKeyThrottle, type KeyBindings, type KeyRates, type KeySwitch } from '@f-light/core/keys';
 import type { InputSource } from './sources';
 
 /** Typing in a text field is not flying. */
@@ -13,7 +13,11 @@ export const FLAP_NOTCHES = 3;
  * An input source flying with the player's key bindings and rates; always in use. onPress also
  * gets every key pressed, for the menus and shortcuts (reset, view).
  */
-export function createKeyboard(bindings: () => KeyBindings, rates: () => KeyRates, onPress: (code: string) => void) {
+export function createKeyboard(
+  bindings: () => KeyBindings, rates: () => KeyRates, onPress: (code: string) => void,
+  /** Whether the throttle keys spring back to the middle now (a drone, with the setting on). */
+  sprung: () => boolean = () => false,
+) {
   const keys = new Set<string>();
   const ramp = new DigitalSticks();
   let throttle = 0;
@@ -58,7 +62,7 @@ export function createKeyboard(bindings: () => KeyBindings, rates: () => KeyRate
     read(dt: number): Controls {
       const k = bindings();
       const r = rates();
-      throttle = Math.max(0, Math.min(1, throttle + axis(k.throttleUp, k.throttleDown) * r.throttle * dt));
+      throttle = stepKeyThrottle(throttle, axis(k.throttleUp, k.throttleDown), r.throttle, dt, sprung());
       return {
         roll: ramp.read('roll', axis(k.rollRight, k.rollLeft), dt, r.roll),
         pitch: ramp.read('pitch', axis(k.noseUp, k.noseDown), dt, r.pitch),

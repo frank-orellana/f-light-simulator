@@ -85,3 +85,14 @@ test('arm: any input that arms the motors arms them (the keyboard over a switch 
   const keys = { ...NEUTRAL, aux: { arm: 1, turtle: 1 } };
   assert.deepEqual(combineInputs([keys, radio]).aux, { arm: 1, turtle: 0 });
 });
+
+test('the keyboard throttle stays where it is put, or springs back to the middle', async () => {
+  const { stepKeyThrottle, SPRING_THROTTLE_REST, normalizeKeyRates } = await import('../src/keys.ts');
+  assert.equal(stepKeyThrottle(0.8, 0, 1, 0.1), 0.8);
+  assert.ok(Math.abs(stepKeyThrottle(0.8, 1, 1, 0.1) - 0.9) < 1e-9);
+  assert.ok(Math.abs(stepKeyThrottle(0.8, 0, 1, 0.1, true) - 0.6) < 1e-9);
+  assert.equal(stepKeyThrottle(0.55, 0, 1, 0.1, true), SPRING_THROTTLE_REST);
+  assert.ok(Math.abs(stepKeyThrottle(0.5, -1, 1, 0.1, true) - 0.4) < 1e-9);
+  assert.equal(normalizeKeyRates({ springThrottle: true }).springThrottle, true);
+  assert.equal(normalizeKeyRates({ springThrottle: 'yes' }).springThrottle, undefined);
+});

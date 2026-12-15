@@ -190,7 +190,10 @@ const trainingStickHint = computed(() =>
   trainingSnapshot.value?.phase === 'running' ? trainingSnapshot.value.controlHint : null);
 
 // Every input source in use is combined; see input/sources.ts. The keyboard always works.
-const keyboard = createKeyboard(() => profile.value.keys, () => profile.value.keyRates, onKey);
+const keyboard = createKeyboard(
+  () => profile.value.keys, () => profile.value.keyRates, onKey,
+  () => !!profile.value.keyRates.springThrottle && flownDrone.value,
+);
 const touch = createTouchSticks(() => touchable.value, () => profile.value.stickMode);
 watch(() => profile.value.stickMode, () => touch.source.reset?.()); // throttle stick back to idle
 // The VR test (dev only, ?xr=1): immersive VR from the Ground view, flying with the Quest's
