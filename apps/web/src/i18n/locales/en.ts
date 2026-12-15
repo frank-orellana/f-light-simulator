@@ -55,7 +55,7 @@ export const en = {
     switchCall: (mode: string) => `Flight mode switch: ${mode}`,
     fields: {
       height: 'Height', speed: 'Speed', distance: 'Distance', throttle: 'Throttle', mode: 'Mode',
-      battery: 'Battery', current: 'Current', rpm: 'Motor', fuel: 'Fuel',
+      battery: 'Battery', current: 'Current', rpm: 'Motor', fuel: 'Fuel', timer: 'Timer',
     },
     rpmUnit: 'rpm',
     flaps: 'Flaps', // shown with the flight data while they are down

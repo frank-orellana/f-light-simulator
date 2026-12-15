@@ -113,7 +113,8 @@ export const osdItemFor = (item: OsdItem, category: AircraftCategory) => OSD_ITE
 /** mode: the assist level flown, for aircraft that have them (assist.ts). */
 // battery: volts under load and the charge left; current: amps drawn; rpm: the motor's or
 // engine's. Shown for aircraft whose model has them (AircraftState.power); battery: electric only.
-export const FLIGHT_DATA_FIELDS = ['height', 'speed', 'distance', 'throttle', 'mode', 'battery', 'current', 'rpm'] as const;
+// timer: the flight timer, time flown with the throttle up (as a radio's or Betaflight's).
+export const FLIGHT_DATA_FIELDS = ['height', 'speed', 'distance', 'throttle', 'mode', 'battery', 'current', 'rpm', 'timer'] as const;
 export type FlightDataField = typeof FLIGHT_DATA_FIELDS[number];
 
 /** Layouts follow the window's shape, so a narrow desktop window uses the portrait one. */
@@ -161,7 +162,7 @@ export const defaultOsd = (): OsdSettings => ({
   opacity: 0.25,
   itemOpacity: {},
   show: { flightData: true, attitude: false, performance: false, radioScreen: true, race: true, homeArrow: true, controls: false, droneOsd: true },
-  flightData: { height: true, speed: true, distance: true, throttle: false, mode: true, battery: true, current: false, rpm: false },
+  flightData: { height: true, speed: true, distance: true, throttle: false, mode: true, battery: true, current: false, rpm: false, timer: false },
   layouts: {},
 });
 

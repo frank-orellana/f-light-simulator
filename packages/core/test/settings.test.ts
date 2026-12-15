@@ -22,7 +22,7 @@ test('valid settings are kept', () => {
     opacity: 0.2,
     itemOpacity: { attitude: 0.6 },
     show: { flightData: false, attitude: true, performance: true, radioScreen: false, race: false, homeArrow: false, controls: true, droneOsd: false },
-    flightData: { height: false, speed: true, distance: false, throttle: true, mode: false, battery: false, current: true, rpm: true },
+    flightData: { height: false, speed: true, distance: false, throttle: true, mode: false, battery: false, current: true, rpm: true, timer: true },
     layouts: {
       drone: { places: { landscape: { attitude: { x: 0.5, y: 0 } }, portrait: { performance: { x: 1, y: 0.2 } } }, itemScale: { radioScreen: 2 } },
     },

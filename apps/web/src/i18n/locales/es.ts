@@ -58,7 +58,7 @@ export const es: Messages = {
     switchCall: (mode: string) => `Interruptor de modo de vuelo: ${mode}`,
     fields: {
       height: 'Altura', speed: 'Velocidad', distance: 'Distancia', throttle: 'Acelerador', mode: 'Modo',
-      battery: 'Batería', current: 'Corriente', rpm: 'Motor', fuel: 'Combustible',
+      battery: 'Batería', current: 'Corriente', rpm: 'Motor', fuel: 'Combustible', timer: 'Cronómetro',
     },
     rpmUnit: 'rpm',
     flaps: 'Flaps',
