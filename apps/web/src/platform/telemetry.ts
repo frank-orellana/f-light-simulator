@@ -2,6 +2,7 @@ import {
   LIMITS, TELEMETRY_VERSION, type ErrorLevel, type TelemetryBatch, type TelemetryEvent,
 } from '@f-light/core/telemetry';
 import { debug, debugLog, errorLog } from './debug';
+import { osFromUserAgent } from '@f-light/core/controllers/system';
 
 // Anonymous usage telemetry. A no-op without VITE_API_URL or when the player opts out.
 // Events are queued and sent every 30 s and when the page is hidden, with sendBeacon
@@ -116,16 +117,16 @@ export function browserSummary() {
     [/Edg\/(\d+)/, 'Edge'], [/OPR\/(\d+)/, 'Opera'], [/(?:Firefox|FxiOS)\/(\d+)/, 'Firefox'],
     [/(?:Chrome|CriOS)\/(\d+)/, 'Chrome'], [/Version\/(\d+)/, 'Safari'], // checked last: Chrome and Firefox are matched first
   ];
-  const systems: [RegExp, string][] = [
-    [/Android/, 'Android'], [/iPhone|iPad/, 'iOS'], [/CrOS/, 'ChromeOS'], [/Windows/, 'Windows'],
-    [/Mac OS X/, 'macOS'], [/Linux/, 'Linux'],
-  ];
+  const NAMES: Record<string, string> = {
+    android: 'Android', ios: 'iOS', chromeos: 'ChromeOS', windows: 'Windows', macos: 'macOS', linux: 'Linux', horizon: 'Android',
+  };
   let browser = 'Other';
   for (const [re, name] of browsers) {
     const m = re.exec(ua);
     if (m) { browser = `${name} ${m[1]}`; break; }
   }
-  const os = systems.find(([re]) => re.test(ua))?.[1] ?? 'Other';
+  // A phone in desktop-site mode claims Linux or a Mac: its touch screen says otherwise.
+  const os = NAMES[osFromUserAgent(ua, navigator.maxTouchPoints)] ?? 'Other';
   return `${browser} ${os}`;
 }
 

@@ -14,7 +14,7 @@ import { ownerSource, testedHere } from './records';
 const props = defineProps<{ db: ControllerDb; busy: boolean }>();
 const emit = defineEmits<{ saveMany: [list: [RecordKind, AnyRecord][]] }>();
 const tr = t.controllerDb;
-const sys = systemFromUserAgent(navigator.userAgent, true);
+const sys = systemFromUserAgent(navigator.userAgent, true, navigator.maxTouchPoints);
 const seen = ref<XrSeen[]>(lastXrSeen());
 
 const rows = computed(() => seen.value.map((s) => {

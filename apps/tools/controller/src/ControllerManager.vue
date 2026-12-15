@@ -31,7 +31,7 @@ type Tab = 'list' | 'seen' | 'issues' | 'vr';
 
 const tr = t.controllerDb;
 const ux = tr.ux;
-const sys = systemFromUserAgent(navigator.userAgent);
+const sys = systemFromUserAgent(navigator.userAgent, false, navigator.maxTouchPoints);
 const db = ref<ControllerDb | null>(null);
 const seen = ref<Seen[] | null>(null);
 const problem = ref('');

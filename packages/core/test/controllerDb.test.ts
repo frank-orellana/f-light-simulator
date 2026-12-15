@@ -87,6 +87,11 @@ test('slug makes stable ids', () => {
 test('system from user agent: browser, engine, OS and platform', () => {
   assert.deepEqual(systemFromUserAgent(EDGE_WIN), { browser: 'edge', engine: 'chromium', version: 143, os: 'windows', platform: 'web' });
   assert.deepEqual(systemFromUserAgent(FIREFOX_WIN), { browser: 'firefox', engine: 'gecko', version: 146, os: 'windows', platform: 'web' });
+  // A phone's desktop-site mode claims Linux; its touch screen gives it away.
+  const desktopSite = 'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0';
+  assert.equal(systemFromUserAgent(desktopSite).os, 'linux');
+  assert.equal(systemFromUserAgent(desktopSite, false, 5).os, 'android');
+  assert.equal(systemFromUserAgent('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', false, 5).os, 'ios');
   assert.deepEqual(systemFromUserAgent(QUEST), { browser: 'quest', engine: 'chromium', version: 40, os: 'horizon', platform: 'quest-browser' });
   assert.equal(systemFromUserAgent(QUEST, true).platform, 'webxr');
   assert.equal(systemFromUserAgent(CHROME_ANDROID).os, 'android');

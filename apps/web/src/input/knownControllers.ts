@@ -10,7 +10,7 @@ import type { StickMode } from '@f-light/core/input';
 import type { PadSeen } from '@f-light/core/controllers/match';
 
 /** Where the game runs, coarse: browser family and major version, OS, platform. */
-export const system = systemFromUserAgent(navigator.userAgent);
+export const system = systemFromUserAgent(navigator.userAgent, false, navigator.maxTouchPoints);
 
 /** The shipped part of the database (packages/core/src/data/controllers/shipped.json). */
 export const knownDb = shallowRef<ControllerDb>(SHIPPED_DB);

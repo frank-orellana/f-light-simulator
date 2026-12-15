@@ -26,15 +26,27 @@ const SYSTEMS: [RegExp, string][] = [
   [/Windows/, 'windows'], [/Mac OS X/, 'macos'], [/Linux/, 'linux'],
 ];
 
-/** The system from a user agent. xr: inside an immersive WebXR session. */
-export function systemFromUserAgent(ua: string, xr = false): SystemInfo {
+/**
+ * The OS a user agent names, corrected for touch: a phone's "desktop site" mode claims Linux
+ * (Android) or a Mac (iPhone, and iPads by default), but desktops seldom have a touch screen.
+ * touchPoints: navigator.maxTouchPoints. A Linux laptop with a touch screen reads as Android.
+ */
+export function osFromUserAgent(ua: string, touchPoints = 0): string {
+  const os = SYSTEMS.find(([re]) => re.test(ua))?.[1] ?? 'other';
+  if (touchPoints > 1 && os === 'linux') return 'android';
+  if (touchPoints > 1 && os === 'macos') return 'ios';
+  return os;
+}
+
+/** The system from a user agent. xr: inside an immersive WebXR session; touchPoints: see osFromUserAgent. */
+export function systemFromUserAgent(ua: string, xr = false, touchPoints = 0): SystemInfo {
   let browser = 'other', engine = 'other', version = 0;
   for (const [re, name, eng] of BROWSERS) {
     const m = re.exec(ua);
     if (m) { browser = name; engine = eng; version = Number(m[1]); break; }
   }
   if (browser === 'other' && /AppleWebKit/.test(ua)) engine = 'webkit';
-  const os = SYSTEMS.find(([re]) => re.test(ua))?.[1] ?? 'other';
+  const os = osFromUserAgent(ua, touchPoints);
   // iOS browsers are all WebKit inside, whatever they call themselves.
   if (os === 'ios') engine = 'webkit';
   const platform: Platform = xr ? 'webxr' : browser === 'electron' ? 'electron' : browser === 'quest' ? 'quest-browser' : 'web';
