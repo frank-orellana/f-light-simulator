@@ -219,6 +219,17 @@ test('Google matching a verified email requires explicit linking and preserves i
   const saved = await ctx.internalAdapter.findUserById(user.id);
   assert.equal(saved?.name, 'Pilot');
   assert.ok(saved && 'handle' in saved && saved.handle === 'pilot01');
+
+  // A new Google identity has to pass the same check as email and Steam.
+  provider.getUserInfo = async () => ({
+    user: { email: 'new@example.com', emailVerified: true, name: 'New Pilot' }, data: { sub: 'new-google' },
+  });
+  const blocked = await callback(await start(false));
+  assert.match(blocked.headers.get('location') ?? '', /retry\?error=/);
+  assert.equal(stores.auth.tables.user.length, 1);
+  const proof = await registrationCookie({ request: req => auth.handler(req) });
+  assert.equal((await callback(await start(false), proof)).headers.get('location'), ORIGIN);
+  assert.equal(stores.auth.tables.user.length, 2);
 });
 
 test('a reserved name at registration falls back to a neutral public name', async () => {

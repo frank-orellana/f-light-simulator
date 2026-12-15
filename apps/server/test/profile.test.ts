@@ -159,6 +159,8 @@ for (const [name, make] of storeCases) {
     assert.equal(exported.linkedAccounts[0].providerId, 'credential');
     assert.equal(exported.linkedAccounts[0].password, undefined);
     assert.equal(exported.profile.language, 'en');
+    assert.ok(!('graphics' in exported.profile || 'flight' in exported.profile));
+    assert.deepEqual(Object.keys(exported.linkedAccounts[0]).sort(), ['accountId', 'createdAt', 'providerId']);
     assert.deepEqual(exported.installs, [{ installId: INSTALL_ID.toLowerCase(), linkedAt: clock - 1000 }]);
 
     const change = (action: string, origin = ORIGIN, id = userId) => app.request(BASE_URL + '/v1/account/deletion', {
@@ -173,6 +175,10 @@ for (const [name, make] of storeCases) {
     assert.equal((await change('schedule', ORIGIN, 'another')).status, 409);
     assert.equal(await deadline(), null);
     const week = 7 * 86400000;
+    const savedClock = clock;
+    clock = Date.now() + 2 * 86400000;
+    assert.equal((await change('schedule')).status, 403);
+    clock = savedClock;
     assert.equal((await change('schedule')).status, 200);
     const first = clock + week;
     clock++;

@@ -38,7 +38,6 @@ export function createApp({ now = Date.now, ...rest }: AppOptions) {
     ? createAuth(deps.stores.auth, {
       ...deps.auth,
       trustedOrigins: deps.auth.trustedOrigins ?? deps.allowedOrigins,
-
     })
     : undefined;
   const app = new Hono();
