@@ -7,7 +7,7 @@ const typing = (e: KeyboardEvent) =>
   e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
 
 /** Flap lever positions past up, as on light aircraft: 10°, 20°, 30°. */
-const FLAP_NOTCHES = 3;
+export const FLAP_NOTCHES = 3;
 
 /**
  * An input source flying with the player's key bindings and rates; always in use. onPress also

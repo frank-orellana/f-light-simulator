@@ -147,10 +147,12 @@ export function createCameraRig(
     if (view === 'ground' || !aircraft) {
       // Standing beside the runway (an RC pilot or a spectator), eyes following the aircraft.
       lookAt(PILOT, plane.position.clone());
-      // Zoomed in on far aircraft: smaller ones (a whoop) closer, so they stay in sight.
+      // Zoomed in on far aircraft: smaller ones (a whoop) closer, so they stay in sight. The
+      // narrowest view (a long lens) narrows with size too: a whoop still fills a tenth of
+      // the height 30 m out.
       const distance = Vector3.Distance(camera.position, plane.position);
       const small = Math.min(1, (aircraft?.span ?? 1.4) / 1.4);
-      camera.fov = Math.max(0.25 * Math.max(small, 0.4), Math.min(0.9, 10 * small / distance));
+      camera.fov = Math.max(0.25 * Math.max(small, 0.12), Math.min(0.9, 10 * small / distance));
       return;
     }
     if (view === 'cockpit') mounted(new Vector3(...aircraft.cockpit.eye), -(aircraft.cockpit.fpv?.tilt ?? 0), turn);

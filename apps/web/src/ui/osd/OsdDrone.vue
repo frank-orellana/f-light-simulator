@@ -9,9 +9,10 @@ import { useOrientation } from './layout';
 /**
  * A drone's Betaflight-style OSD on a canvas (droneOsd.ts), redrawn every frame. Its shape
  * follows the screen's: wide in landscape, narrower in portrait. scale: the element's size in
- * the layout, so the canvas is drawn sharp at that size rather than stretched.
+ * the layout, so the canvas is drawn sharp at that size rather than stretched. name: the craft
+ * name shown at the top.
  */
-const props = defineProps<{ scale?: number }>();
+const props = defineProps<{ scale?: number; name?: string }>();
 const SIZE = { landscape: [360, 200], portrait: [260, 220] } as const;
 const orientation = useOrientation();
 const canvas = ref<HTMLCanvasElement>();
@@ -33,6 +34,7 @@ function draw() {
     pitch, roll,
     volts: battery ? status.volts : undefined,
     mode: status.assist && BETAFLIGHT_MODES[status.assist],
+    name: props.name,
     time: osdClock(status.flyTime),
     warning: status.turtle ? t.osd.drone.crashFlip : battery && status.charge < 0.2 ? t.osd.drone.lowBattery : undefined,
     blink: Math.floor(performance.now() / 400) % 2 === 0,

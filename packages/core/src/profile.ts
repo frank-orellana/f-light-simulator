@@ -66,6 +66,7 @@ export interface Profile {
   stickMode: StickMode; // the pilot's mode: every controller and the touch sticks follow it
   restartInPlace: boolean; // after a crash: see FlightSession.restartInPlace
   showWelcome: boolean; // the welcome message at start, till the player turns it off
+  lookStays: boolean; // a view turned by the look controls stays turned (look.ts); off: it goes back
   soundVolume: number; // 0 (off) to 1: see sound.ts
   raceGuide: RaceGuide; // the neon line through a race's gates: as the track sets it, or the player's
   raceGhost: boolean; // fly against the ghost of the personal best lap
@@ -94,6 +95,7 @@ export const defaultProfile = (): Profile => ({
   stickMode: DEFAULT_STICK_MODE,
   restartInPlace: false,
   showWelcome: true,
+  lookStays: false,
   soundVolume: DEFAULT_SOUND_VOLUME,
   raceGuide: 'track',
   raceGhost: true,
@@ -247,6 +249,7 @@ export function migrateProfile(saved: unknown): Profile {
       stickMode: pilotMode(saved),
       restartInPlace: saved.restartInPlace === true,
       showWelcome: saved.showWelcome !== false,
+      lookStays: saved.lookStays === true,
       soundVolume: normalizeVolume(saved.soundVolume),
       raceGuide: RACE_GUIDES.includes(saved.raceGuide as RaceGuide) ? saved.raceGuide as RaceGuide : 'track',
       raceGhost: saved.raceGhost !== false,
