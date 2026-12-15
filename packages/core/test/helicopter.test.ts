@@ -176,3 +176,15 @@ test('piston trainer in acro, governor off: the twist grip rolled off drops the 
   assert.ok(off < still - 0.02, `off ${off}, still ${still}`);
   assert.ok(on > still + 0.01, `on ${on}, still ${still}`);
 });
+
+test('the collective lever in the moving parts: down on the ground, raised in a climb', () => {
+  const h = new Helicopter(PISTON_TRAINER);
+  h.assist = 'acro';
+  assert.equal(h.state.parts!.collective, 0);
+  run(h, { throttle: 0 }, 0.5);
+  assert.ok(h.state.parts!.collective! < 0.05, `down: ${h.state.parts!.collective}`);
+  const up = flying(PISTON_TRAINER, 'acro');
+  run(up, { throttle: 0.8 }, 0.5);
+  const lever = up.state.parts!.collective!;
+  assert.ok(lever > 0.5 && lever <= 1, `raised: ${lever}`);
+});

@@ -186,6 +186,8 @@ test('spoilers up: the airplane sinks and slows; trim moves while held and stays
   assert.ok(spoiled.state.position[1] < clean.state.position[1] - 1, `spoiled ${spoiled.state.position[1]} vs clean ${clean.state.position[1]}`);
   const energy = (a: ComponentAirplane) => Math.hypot(...a.state.velocity) ** 2 / 2 + 9.81 * a.state.position[1];
   assert.ok(energy(spoiled) < energy(clean) - 5, `more drag: ${energy(spoiled)} vs ${energy(clean)}`);
+  assert.ok(Math.abs(spoiled.state.parts!.spoiler! - Math.PI / 3) < 1e-9, 'the panels stand up 60° on the model');
+  assert.equal(clean.state.parts!.spoiler, 0);
   // An airplane's own spoilers: stronger ones sink it more, none at all change nothing.
   const own = (spoilers: AirplaneSpec['spoilers']) => {
     const a = new ComponentAirplane({ ...CADET, spoilers });

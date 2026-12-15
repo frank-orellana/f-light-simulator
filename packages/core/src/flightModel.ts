@@ -57,12 +57,16 @@ export interface MovingParts {
   rudder: number;
   flap: number;
   prop: number;
+  /** An airplane's spoiler panels on top of the wing, raised this far, rad (0: down). */
+  spoiler?: number;
   /** A helicopter: how far each rotor has turned (rad, within ±2π), and the main rotor disc's
    *  tilt from the mast, rad: forward and to the right positive. */
   rotor?: number;
   tailRotor?: number;
   discPitch?: number;
   discRoll?: number;
+  /** A helicopter's collective lever, 0 down to 1 up: where its blade pitch is in its range. */
+  collective?: number;
 }
 export const movingParts = (): MovingParts =>
   ({ aileronLeft: 0, aileronRight: 0, elevator: 0, rudder: 0, flap: 0, prop: 0 });

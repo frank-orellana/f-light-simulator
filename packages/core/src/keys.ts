@@ -9,7 +9,7 @@ export const KEY_ACTIONS = [
   'noseDown', 'noseUp', 'rollLeft', 'rollRight',
   'flapsDown', 'flapsUp', 'reset', 'view', 'fastForward', 'flightMode', 'brake',
   'arm', 'turtle', 'gear', 'throttleHold', 'parkingBrake', 'spoilers', 'trimNoseDown', 'trimNoseUp', 'resetView',
-  'lookLeft', 'lookRight', 'lookUp', 'lookDown', 'outsideView', 'engineStop', 'rescue',
+  'lookLeft', 'lookRight', 'lookUp', 'lookDown', 'outsideView', 'engineStop', 'rescue', 'checklist',
 ] as const;
 export type KeyAction = typeof KEY_ACTIONS[number];
 /** An empty string: no key (a saved key already had the default of an action added later). */
@@ -33,7 +33,7 @@ export const KEY_GROUPS = {
   drones: ['arm', 'turtle'],
   airplanes: ['flapsDown', 'flapsUp', 'gear', 'brake', 'parkingBrake', 'spoilers', 'trimNoseDown', 'trimNoseUp', 'engineStop'],
   helicopter: ['throttleHold'],
-  simulator: ['reset', 'view', 'fastForward', 'resetView', 'lookLeft', 'lookRight', 'lookUp', 'lookDown', 'outsideView'],
+  simulator: ['reset', 'view', 'fastForward', 'resetView', 'lookLeft', 'lookRight', 'lookUp', 'lookDown', 'outsideView', 'checklist'],
 } as const satisfies Record<'sticks' | AuxGroup, readonly KeyAction[]>;
 export type KeyGroup = keyof typeof KEY_GROUPS;
 export const KEY_GROUP_NAMES = Object.keys(KEY_GROUPS) as KeyGroup[];
@@ -44,7 +44,7 @@ export const KEY_GROUP_NAMES = Object.keys(KEY_GROUPS) as KeyGroup[];
  * E = arm the motors, Q = turtle mode, L = landing gear, H = throttle hold, P = parking brake,
  * O = spoilers, I/K = elevator trim nose down/up (held), C = reset view (centre), Z/X = look
  * left/right and U/J = look up/down (held), Y = cockpit or outside, N = engine stop and start,
- * Backspace = rescue (held: back to level).
+ * Backspace = rescue (held: back to level), ` (left of 1) = the checklist of a full-size aircraft.
  */
 export const defaultKeys = (): KeyBindings => ({
   throttleUp: 'KeyW', throttleDown: 'KeyS', yawLeft: 'KeyA', yawRight: 'KeyD',
@@ -53,7 +53,7 @@ export const defaultKeys = (): KeyBindings => ({
   flightMode: 'KeyM', brake: 'KeyB', arm: 'KeyE', turtle: 'KeyQ', gear: 'KeyL', throttleHold: 'KeyH',
   parkingBrake: 'KeyP', spoilers: 'KeyO', trimNoseDown: 'KeyI', trimNoseUp: 'KeyK', resetView: 'KeyC',
   lookLeft: 'KeyZ', lookRight: 'KeyX', lookUp: 'KeyU', lookDown: 'KeyJ',
-  outsideView: 'KeyY', engineStop: 'KeyN', rescue: 'Backspace',
+  outsideView: 'KeyY', engineStop: 'KeyN', rescue: 'Backspace', checklist: 'Backquote',
 });
 
 /**

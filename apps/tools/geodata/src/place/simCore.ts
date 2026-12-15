@@ -12,7 +12,7 @@ export {
   type DetailZone, type TileKey,
 } from '../../../../../packages/core/src/worldTiles.ts';
 export {
-  encodeWorldTrees, WORLD_TREE_ZOOM, worldTreeTilesAround, type WorldTree,
+  encodeWorldTrees, treesClearOf, WORLD_TREE_ZOOM, worldTreeTilesAround, type TreeClearings, type WorldTree,
 } from '../../../../../packages/core/src/worldTrees.ts';
 export {
   encodeWorldBuildings, WORLD_BUILDING_ZOOM, worldBuildingTilesAround, type WorldBuilding,
@@ -21,4 +21,4 @@ export {
   encodeWorldAeroways, WORLD_AEROWAY_ZOOM, worldAerowayTilesAround,
   type AerowaySurface, type WorldAeroways, type WorldApron, type WorldGate, type WorldHelipad, type WorldTaxiway,
 } from '../../../../../packages/core/src/worldAeroways.ts';
-export type { BuildingKind, BuildingRow } from '../../../../../packages/core/src/buildings.ts';
+export { buildingCover, type BuildingKind, type BuildingRow } from '../../../../../packages/core/src/buildings.ts';

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { inUnits } from '@f-light/core/instruments';
+import { inUnits, osdClock } from '@f-light/core/instruments';
 import type { OsdSettings } from '@f-light/core/settings';
 import { t } from '../../i18n';
 import { controls, status } from '../live';
@@ -46,6 +46,9 @@ const distance = computed(() => convert.value.distance(status.distance));
     </template>
     <template v-if="osd.flightData.rpm && status.power">
       <dt>{{ t.osd.fields.rpm }}</dt><dd>{{ status.rpm.toFixed(0) }} <small>{{ t.osd.rpmUnit }}</small></dd>
+    </template>
+    <template v-if="osd.flightData.timer">
+      <dt>{{ t.osd.fields.timer }}</dt><dd>{{ osdClock(status.flyTime) }}</dd>
     </template>
     <template v-if="status.rotorRpm">
       <!-- Orange outside the rotor's limits. -->

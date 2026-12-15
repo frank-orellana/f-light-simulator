@@ -17,6 +17,8 @@ const SIZE = { landscape: [360, 200], portrait: [260, 220] } as const;
 const orientation = useOrientation();
 const canvas = ref<HTMLCanvasElement>();
 let frame = 0;
+// mAh drawn, counted from the current while the flight timer runs; back to 0 when it restarts.
+let drawn = 0, lastTime = 0;
 
 function draw() {
   frame = requestAnimationFrame(draw);
@@ -30,9 +32,14 @@ function draw() {
   ctx.setTransform(density, 0, 0, density, 0, 0);
   const { pitch, roll } = droneHorizon(status.orientation);
   const battery = status.volts > 0;
+  if (status.flyTime < lastTime) drawn = 0;
+  drawn += status.amps * Math.max(0, status.flyTime - lastTime) / 3.6; // A·s to mAh
+  lastTime = status.flyTime;
   drawDroneOsd(ctx, w, h, {
     pitch, roll,
     volts: battery ? status.volts : undefined,
+    amps: battery ? status.amps : undefined,
+    drawn: battery ? drawn : undefined,
     mode: status.assist && BETAFLIGHT_MODES[status.assist],
     name: props.name,
     time: osdClock(status.flyTime),

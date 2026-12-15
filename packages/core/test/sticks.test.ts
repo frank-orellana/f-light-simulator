@@ -380,6 +380,29 @@ test('InputArbiter: last-moved wins per axis for levers, centred sticks, switche
   });
 });
 
+test('InputArbiter: on-screen sticks dragged with the mouse work while a radio is plugged in', () => {
+  const arbiter = new InputArbiter();
+  const mode2 = sticksFor(2);
+  // The on-screen sticks at rest (Mode 2): throttle at idle, the right stick centred.
+  const touch = (rx: number, ry: number): Controls => ({
+    ...NEUTRAL, ...fromStick(mode2[0], 0, -1), ...fromStick(mode2[1], rx, ry),
+  });
+  const radio = (roll: number): Controls => ({ ...NEUTRAL, roll, throttle: 0.6 });
+
+  let out = arbiter.read([{ id: 'touch', controls: touch(0, 0) }, { id: 'radio', controls: radio(0.02) }]);
+  assert.equal(out.throttle, 0.6); // the idle on-screen throttle doesn't pull the radio's down
+  // Dragging the right stick left takes roll from the radio.
+  out = arbiter.read([{ id: 'touch', controls: touch(-0.8, 0) }, { id: 'radio', controls: radio(0.02) }]);
+  assert.equal(out.roll, -0.8);
+  assert.equal(out.throttle, 0.6);
+  // Let go: the stick springs back to the centre.
+  out = arbiter.read([{ id: 'touch', controls: touch(0, 0) }, { id: 'radio', controls: radio(0.02) }]);
+  assert.equal(out.roll, 0);
+  // The radio's stick moves again and takes roll back.
+  out = arbiter.read([{ id: 'touch', controls: touch(0, 0) }, { id: 'radio', controls: radio(0.5) }]);
+  assert.equal(out.roll, 0.5);
+});
+
 test('controlsByChannel lists what each raw channel drives', () => {
   const b = (channel: number, extra: Partial<Binding> = {}): Binding => ({ channel, rest: 0, min: -1, max: 1, sign: 1, ...extra });
   const byChannel = controlsByChannel({

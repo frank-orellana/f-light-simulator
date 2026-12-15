@@ -5,7 +5,7 @@ import { ComponentAirplane } from '../src/airplane.ts';
 import { FULL_THROWS } from '../src/input.ts';
 import type { Quadcopter } from '../src/quadcopter.ts';
 import { DEFAULT_RATES } from '../src/rates.ts';
-import { applySetup, cameraTilt, normalizeSetups, ratesOf, withSetup } from '../src/setup.ts';
+import { applySetup, cameraFov, cameraTilt, normalizeSetups, ratesOf, withSetup } from '../src/setup.ts';
 
 const whoop = findAircraft('whoop')!.flight!.look;
 const cadet = findAircraft('cadet')!.flight!.look;
@@ -16,6 +16,11 @@ test("a drone's FPV camera angle: its own until set, then the player's", () => {
   assert.ok(Math.abs(withSetup(whoop, { cameraTilt: 12 }).cockpit.fpv!.tilt - 12 * Math.PI / 180) < 1e-9);
   assert.equal(withSetup(whoop, {}), whoop);
   // Airplanes have no FPV camera: nothing to set.
+  assert.equal(cameraFov(whoop), 92);
+  const lens = withSetup(whoop, { cameraFov: 110 }).cockpit.fpv!;
+  assert.ok(Math.abs(lens.fov - 110 * Math.PI / 180) < 1e-9);
+  assert.equal(lens.tilt, whoop.cockpit.fpv!.tilt); // the angle stays the aircraft's own
+  assert.equal(cameraFov(cadet), undefined);
   assert.equal(cameraTilt(cadet), undefined);
   assert.equal(withSetup(cadet, { cameraTilt: 30 }), cadet);
 });
@@ -44,6 +49,9 @@ test("rates: a quad's own until set, an airplane's full throw; applied to a mode
 });
 
 test('stored setups: kept when valid, clamped to the range, dropped otherwise', () => {
+  assert.deepEqual(normalizeSetups({ w: { cameraFov: 200 }, n: { cameraFov: 10 }, x: { cameraFov: 'wide' } }), {
+    w: { cameraFov: 120 }, n: { cameraFov: 60 },
+  });
   assert.deepEqual(normalizeSetups({ whoop: { cameraTilt: 15 }, a: { cameraTilt: 99 }, b: { cameraTilt: 'x' }, c: null }), {
     whoop: { cameraTilt: 15 }, a: { cameraTilt: 60 },
   });

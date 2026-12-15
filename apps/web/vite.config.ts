@@ -48,6 +48,24 @@ const missingFiles = (): Plugin => ({
 });
 
 /**
+ * Dev only: a change to the render code reloads the page instead of hot-swapping modules. A
+ * running Babylon scene keeps the old modules' meshes and shader programs, and swapping them
+ * under it reported "program is null" until a reload.
+ */
+const renderReload = (): Plugin => {
+  const render = fileURLToPath(new URL('src/render/', import.meta.url));
+  return {
+    name: 'render-reload',
+    apply: 'serve',
+    handleHotUpdate({ file, server }) {
+      if (!file.startsWith(render)) return;
+      server.ws.send({ type: 'full-reload' });
+      return [];
+    },
+  };
+};
+
+/**
  * Dev and bench builds only: keeps what devices measured (src/dev/sendPerf.ts) in .perf, not in
  * git: each benchmark in a file, the long frames as lines of hitches.jsonl.
  */
@@ -87,7 +105,7 @@ const useLocalI18n = existsSync(`${i18nLib}/src/i18n.ts`);
 
 export default defineConfig(({ command }) => ({
   base: './',
-  plugins: [vue(), devVersion(), missingFiles(), devPerf()],
+  plugins: [vue(), devVersion(), missingFiles(), renderReload(), devPerf()],
   define: { __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()) },
   // Babylon is plain ES modules and loads its shaders by dynamic import. Pre-bundled, the
   // shader chunks get new names whenever Vite bundles again (a new Babylon import), and a

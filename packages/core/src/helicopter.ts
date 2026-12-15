@@ -426,7 +426,7 @@ export class Helicopter implements FlightModel {
     Object.assign(this.rotor, rotorState(), { rpm: this.spec.governed, engine: this.spec.governed });
     const rest = this.spec.skids.height - this.spec.mass * G / (4 * this.spring.stiffness);
     const parts = movingParts();
-    parts.rotor = parts.tailRotor = parts.discPitch = parts.discRoll = 0;
+    parts.rotor = parts.tailRotor = parts.discPitch = parts.discRoll = parts.collective = 0;
     return { ...parkedState(at, heading, rest), power: this.power, rotor: this.rotor, parts };
   }
 
@@ -587,6 +587,7 @@ export class Helicopter implements FlightModel {
     parts.tailRotor = ((parts.tailRotor ?? 0) + tailOmega * dt) % (2 * Math.PI);
     parts.discPitch = this.discPitch;
     parts.discRoll = this.discRoll;
+    parts.collective = (this.collective - this.range[0]) / (this.range[1] - this.range[0] || 1);
     if (this.power) {
       this.power.thrust = thrust;
       this.power.charge = this.charge;

@@ -10,6 +10,19 @@ export const prefersTouch = () =>
  */
 export const isHeadset = () => /OculusBrowser|PicoBrowser/.test(navigator.userAgent);
 
+/**
+ * An iPhone or iPad browser, not added to the Home Screen: no full screen there (Safari has no
+ * Fullscreen API for pages on iPhone), but a page added to the Home Screen opens without the
+ * browser's bars. iPads ask for the desktop site and say Macintosh, with a touch screen.
+ */
+export const isIosBrowser = () => {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
+    || matchMedia('(display-mode: standalone)').matches;
+  return ios && !standalone;
+};
+
 /** Memory in GB, rounded down by the browser (Chromium only); undefined elsewhere. */
 export const deviceMemory = () => (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
 

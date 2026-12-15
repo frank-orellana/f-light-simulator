@@ -288,7 +288,7 @@ export function startRenderer(
       blur.freeze();
       heli = buildHeli(scene, plane, look.heli, { body, blades: wing, trim, dark, blur });
       if (look.cockpit.cabin) {
-        cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER);
+        cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER, true);
         cabin.node.position.set(...look.cockpit.eye);
       }
       shadowCasters = undefined;

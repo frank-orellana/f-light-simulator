@@ -16,6 +16,12 @@ const KNOTS = 1.9438, FEET = 3.2808, FPM = 196.85; // per m/s, m, m/s
 const TEXTURE = 256;
 /** The yoke per rad of surface: wheel turn (rad) per aileron, travel (m) per elevator. */
 const YOKE_TURN = 2.5, YOKE_TRAVEL = 0.35;
+/** Rudder pedal travel, m per rad of rudder: full rudder (about 0.4 rad) pushes one pedal 8 cm. */
+const PEDAL_TRAVEL = 0.2;
+/** A helicopter's cyclic stick leans this many times its rotor disc's tilt (8° of tilt: 16°). */
+const CYCLIC_LEAN = 2;
+/** A helicopter's collective lever: raised this far at the top of its range, rad. */
+const COLLECTIVE_RAISE = 0.35;
 
 export interface Cabin {
   readonly node: TransformNode;
@@ -63,7 +69,16 @@ const ASI_TOP = 200, ASI_SWEEP = 320;
 const asiAngle = (kt: number) => Math.min(ASI_TOP, Math.max(0, kt)) / ASI_TOP * ASI_SWEEP;
 const TACH_TOP = 3500;
 const tachAngle = (rpm: number) => -125 + Math.min(TACH_TOP, Math.max(0, rpm)) / TACH_TOP * 250;
+// A helicopter's dual tachometer: 0–120 % over the same sweep.
+const ROTOR_TOP = 120;
+const rotorAngle = (percent: number) => -125 + Math.min(ROTOR_TOP, Math.max(0, percent)) / ROTOR_TOP * 250;
 const vsiAngle = (fpm: number) => -90 + Math.min(2000, Math.max(-2000, fpm)) / 2000 * 170;
+// Fuel: empty to full over -60..60°. Turn coordinator: a standard rate turn (3°/s, two
+// minutes a full turn) banks its little airplane to the 20° marks.
+const fuelAngle = (share: number) => -60 + Math.min(1, Math.max(0, share)) * 120;
+const STANDARD_RATE = 3 * DEG, STANDARD_BANK = 20 * DEG;
+/** The compass card shows this much of its 360° at a time, degrees. */
+const COMPASS_WINDOW = 60;
 
 const FACES: Record<string, Draw> = {
   airspeed(g, c) {
@@ -80,9 +95,43 @@ const FACES: Record<string, Draw> = {
     arc(g, c, tachAngle(2690), tachAngle(2730), '#e22');
     scale(g, c, -125, 125, 35, 5, (i) => String(i * 5));
   },
+  rotorTach(g, c) { // a helicopter's dual tachometer, in % of 100 % rotor speed (the piston trainer's)
+    arc(g, c, rotorAngle(97), rotorAngle(108), '#2b2');
+    arc(g, c, rotorAngle(108.5), rotorAngle(110), '#e22');
+    arc(g, c, rotorAngle(85), rotorAngle(97), '#ec2');
+    scale(g, c, -125, 125, 24, 4, (i) => String(i * 20));
+    g.font = `bold ${c * 0.16}px sans-serif`; g.fillStyle = '#fff';
+    g.fillText('E', c * 0.72, c * 1.42);
+    g.fillStyle = '#f90';
+    g.fillText('R', c * 1.28, c * 1.42);
+  },
   vertical(g, c) {
     scale(g, c, -90, 80, 20, 5, (i) => (i ? String(i * 5) : '0'));
     scale(g, c, -90, -260, 20, 5, (i) => (i && i < 4 ? String(i * 5) : ''));
+  },
+  fuel(g, c) {
+    arc(g, c, fuelAngle(0), fuelAngle(0.12), '#e22');
+    scale(g, c, -60, 60, 8, 4, (i) => ['E', '½', 'F'][i]);
+  },
+  turn(g, c) { // the airplane symbol and the ball move; these are the level and rate marks
+    g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = c * 0.04;
+    for (const a of [-90, 90, -90 - STANDARD_BANK / DEG, 90 + STANDARD_BANK / DEG]) {
+      const r = a * DEG;
+      g.beginPath();
+      g.moveTo(c + Math.sin(r) * c * 0.78, c - Math.cos(r) * c * 0.78);
+      g.lineTo(c + Math.sin(r) * c * 0.93, c - Math.cos(r) * c * 0.93);
+      g.stroke();
+    }
+    g.font = `bold ${c * 0.18}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('L', c * 0.3, c * 1.42);
+    g.fillText('R', c * 1.7, c * 1.42);
+    g.font = `${c * 0.12}px sans-serif`;
+    g.fillText('2 MIN', c, c * 1.82);
+    // The ball's glass tube, curved like the real one.
+    g.strokeStyle = '#999'; g.lineWidth = c * 0.16;
+    g.beginPath(); g.arc(c, c * 0.35, c * 1.0, 65 * DEG, 115 * DEG); g.stroke();
+    g.strokeStyle = '#000'; g.lineWidth = c * 0.02;
+    for (const x of [-0.1, 0.1]) { g.beginPath(); g.moveTo(c * (1 + x), c * 1.24); g.lineTo(c * (1 + x), c * 1.44); g.stroke(); }
   },
   heading(g, c) { // the card turns; the lubber line is fixed
     scale(g, c, 0, 360, 72, 6, (i) => (i < 12 ? String(i * 3) : ''));
@@ -105,7 +154,9 @@ const ATTITUDE_PER_DEGREE = 0.011;
  * w: the cabin's inner width, m. Everything is placed relative to the pilot's eye (the
  * node's origin): x right, y up, z forward. layer: the cockpit cameras' layer mask.
  */
-export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer: number): Cabin {
+/** heli: a helicopter's cabin: a cyclic stick and a collective lever in place of the yoke, and
+ *  a dual tachometer (engine and rotor) in place of the engine's. */
+export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer: number, heli = false): Cabin {
   const node = new TransformNode('cabin', scene);
   node.parent = parent;
   const paint = (name: string, r: number, g: number, b: number) => {
@@ -158,9 +209,39 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   box('rearWall', [w + 2 * t, sill - floor, t], [0, (sill + floor) / 2, back - t / 2], trim);
   box('roof', [w + 2 * t, t, windscreenTop - back], [0, roof + t / 2, (windscreenTop + back) / 2], frame);
   box('bow', [w, t, t], [0, roof, windscreenTop], frame);
+  // Window frames: a rail along each side's sill, the rear side windows behind the doors'
+  // pillars, and the rear window over the back wall in two panes.
+  for (const x of [-side, side]) {
+    box('windowSill', [1.4 * t, 0.6 * t, depth], [x, sill, midZ], frame);
+    box('rearPillar', [t, roof - sill, t], [x, (roof + sill) / 2, back + t / 2], frame);
+  }
+  box('rearSill', [w, 0.6 * t, 1.4 * t], [0, sill, back], frame);
+  box('rearMullion', [0.6 * t, roof - sill, 0.6 * t], [0, (roof + sill) / 2, back], frame);
+  // Trim: a lighter panel inside each door with an armrest and a handle, carpet on the floor
+  // and a headliner under the roof.
+  const panel = paint('cabinDoorPanel', 0.42, 0.4, 0.37);
+  const inner = w / 2; // the doors' inner face
+  for (const x of [-1, 1]) {
+    box('doorPanel', [0.01 * w, 0.36 * w, 0.6 * depth], [x * (inner - 0.005 * w), sill - 0.22 * w, midZ - 0.05 * w], panel);
+    box('armrest', [0.05 * w, 0.035 * w, 0.3 * w], [x * (inner - 0.035 * w), sill - 0.17 * w, -0.05 * w], trim);
+    box('doorHandle', [0.02 * w, 0.02 * w, 0.08 * w], [x * (inner - 0.02 * w), sill - 0.08 * w, 0.18 * w], frame);
+  }
+  box('carpet', [w, 0.006 * w, depth], [0, floor + 0.003 * w, midZ], paint('cabinCarpet', 0.12, 0.13, 0.15));
+  box('headliner', [w, 0.008 * w, windscreenTop - back - t], [0, roof - 0.004 * w, (windscreenTop + back) / 2],
+    paint('cabinHeadliner', 0.68, 0.66, 0.62));
+
+  // The seats: the pilot's under the eye, its back low enough to look back over, and a bench
+  // for two against the rear wall.
+  const seat = paint('cabinSeat', 0.3, 0.26, 0.22);
+  const cushion = 0.07 * w;
+  box('seat', [0.42 * w, cushion, 0.34 * w], [0, floor + 0.2 * w, -0.02 * w], seat);
+  const seatBack = box('seatBack', [0.42 * w, 0.3 * w, 0.06 * w], [0, floor + 0.37 * w, -0.2 * w], seat);
+  seatBack.rotation.x = -0.15; // reclined a little
+  box('rearSeat', [w, cushion, 0.18 * w], [0, floor + 0.2 * w, back + 0.11 * w], seat);
+  box('rearSeatBack', [w, 0.4 * w, 0.06 * w], [0, floor + 0.43 * w, back + 0.03 * w], seat);
 
   // The gauges in front of the pilot, narrow enough for a phone held upright: the basic six,
-  // with the tachometer where the turn coordinator would be.
+  // and to their right the tachometer over the fuel gauge.
   const r = 0.045 * w; // a little larger than life, to read on a phone
   const gap = 2.3 * r;
   const top = sill - 0.02 * w - r;
@@ -206,12 +287,69 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   const altimeter = dial('altimeter', gap, top);
   const heading = dial('heading', 0, top - gap);
   const vertical = dial('vertical', gap, top - gap);
-  const tachometer = dial('tachometer', -gap, top - gap);
+  const turn = dial('turn', -gap, top - gap);
+  const tachometer = dial(heli ? 'rotorTach' : 'tachometer', 2 * gap, top);
+  const fuel = dial('fuel', 2 * gap, top - gap);
   const speedNeedle = needle(airspeed.at, 0.85 * r);
   const hundreds = needle(altimeter.at, 0.85 * r);
   const thousands = needle(altimeter.at, 0.55 * r, 0.12 * r);
   const climbNeedle = needle(vertical.at, 0.85 * r);
-  const rpmNeedle = needle(tachometer.at, 0.85 * r);
+  const rpmNeedle = needle(tachometer.at, 0.85 * r); // a helicopter's: the engine's
+  const rotorNeedle = heli ? needle(tachometer.at, 0.7 * r, 0.09 * r) : undefined;
+  if (rotorNeedle) for (const mesh of rotorNeedle.getChildMeshes()) mesh.material = orange;
+  const fuelNeedle = needle(fuel.at, 0.8 * r);
+  // The turn coordinator's little airplane, banking with the rate of turn, and its ball.
+  const turnPlane = new TransformNode('turnPlane', scene);
+  turnPlane.parent = turn.at;
+  turnPlane.position.z = -0.005;
+  box('turnWings', [1.5 * r, 0.08 * r, 0.002], [0, 0, 0], white, turnPlane);
+  box('turnBody', [0.14 * r, 0.14 * r, 0.002], [0, 0, 0], white, turnPlane);
+  box('turnFin', [0.05 * r, 0.22 * r, 0.002], [0, 0.11 * r, 0], white, turnPlane);
+  const ball = MeshBuilder.CreateDisc('turnBall', { radius: 0.075 * r, tessellation: 16 }, scene);
+  ball.material = glow('turnBall', new Color3(0.05, 0.05, 0.05));
+  ball.parent = turn.at;
+  ball.position.set(0, -0.34 * r, -0.004);
+  const ballBack = MeshBuilder.CreateDisc('turnBallRim', { radius: 0.09 * r, tessellation: 16 }, scene);
+  ballBack.material = white;
+  ballBack.parent = ball;
+  ballBack.position.z = 0.0005;
+
+  // The magnetic compass on top of the glare shield: a card seen through a window, turning
+  // as the aircraft does. Drawn as a tape (headings grow to the right) so it reads at a glance.
+  const compassTexture = new DynamicTexture('compassCard', { width: 1024, height: 128 }, scene, true);
+  textures.push(compassTexture);
+  {
+    const g = compassTexture.getContext() as unknown as CanvasRenderingContext2D;
+    g.fillStyle = '#111'; g.fillRect(0, 0, 1024, 128);
+    g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const NAMES: Record<number, string> = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
+    for (let h = 0; h < 360; h += 5) {
+      const x = h / 360 * 1024;
+      const major = h % 30 === 0;
+      g.lineWidth = major ? 4 : 2;
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, major ? 40 : 24); g.stroke();
+      if (!major) continue;
+      g.font = `bold ${NAMES[h] ? 56 : 44}px sans-serif`;
+      g.fillText(NAMES[h] ?? String(h / 10), x, 88);
+    }
+    compassTexture.update(false);
+  }
+  compassTexture.wrapU = Texture.WRAP_ADDRESSMODE;
+  compassTexture.wrapV = Texture.CLAMP_ADDRESSMODE;
+  compassTexture.uScale = COMPASS_WINDOW / 360;
+  const compassFace = glow('compassFace', Color3.Black());
+  compassFace.emissiveTexture = compassTexture;
+  const compassW = 0.14 * w, compassH = 0.035 * w;
+  const compass = new TransformNode('compass', scene);
+  compass.parent = node;
+  compass.position.set(0, sill + t + compassH / 2 + 0.01 * w, front - 0.02 * w);
+  box('compassCase', [compassW + 0.015 * w, compassH + 0.015 * w, 0.03 * w], [0, 0, 0.016 * w], trim, compass);
+  const glass = MeshBuilder.CreatePlane('compassWindow', { width: compassW, height: compassH }, scene);
+  glass.material = compassFace;
+  glass.parent = compass;
+  box('compassLubber', [0.004 * w, compassH, 0.002], [0, 0, -0.002], orange, compass);
+  /** Turn rate, rad/s, from the heading between frames, smoothed like the real gyro. */
+  let lastHeading: number | undefined, lastTime = 0, turnRate = 0;
   // Fixed marks over the moving parts: the little airplane and the heading's lubber line.
   for (const x of [-1, 1]) box('wingMark', [0.35 * r, 0.06 * r, 0.002], [x * 0.3 * r, 0, -0.005], orange, attitude.at);
   box('dot', [0.08 * r, 0.08 * r, 0.002], [0, 0, -0.005], orange, attitude.at);
@@ -233,6 +371,34 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   const half = 0.17 * w, horn = 0.09 * w, bar = 0.022 * w;
   box('bar', [2 * half, bar, bar], [0, 0, 0], black, wheel);
   for (const x of [-half, half]) box('grip', [bar * 1.2, horn, bar * 1.2], [x, horn / 2, 0], black, wheel);
+  yoke.setEnabled(!heli);
+  // A helicopter's cyclic stick between the knees, leaning as the rotor disc tilts, and its
+  // collective lever at the seat's left, raised with the blade pitch.
+  let cyclic: TransformNode | undefined, collective: TransformNode | undefined;
+  if (heli) {
+    cyclic = new TransformNode('cyclic', scene);
+    cyclic.parent = node;
+    cyclic.position.set(0, floor + 0.03 * w, 0.2 * w);
+    const length = 0.36 * w;
+    box('cyclicStick', [0.025 * w, length, 0.025 * w], [0, length / 2, 0], black, cyclic);
+    box('cyclicGrip', [0.04 * w, 0.09 * w, 0.04 * w], [0, length + 0.03 * w, 0], black, cyclic);
+    collective = new TransformNode('collective', scene);
+    collective.parent = node;
+    collective.position.set(-0.3 * w, floor + 0.2 * w, -0.1 * w);
+    const reachOut = 0.35 * w;
+    box('collectiveLever', [0.025 * w, 0.025 * w, reachOut], [0, 0, reachOut / 2], black, collective);
+    box('throttleGrip', [0.045 * w, 0.045 * w, 0.09 * w], [0, 0, reachOut], black, collective);
+  }
+
+  // The rudder pedals on the floor under the panel, one for each foot: pushing one moves it
+  // forward and brings the other back, as the rudder cables link them.
+  const pedalY = floor + 0.07 * w, pedalZ = front - 0.1 * w;
+  const pedals = [-1, 1].map((side) => {
+    const pedal = box(side < 0 ? 'pedalLeft' : 'pedalRight', [0.08 * w, 0.12 * w, 0.015 * w], [side * 0.11 * w, pedalY, pedalZ], black);
+    pedal.rotation.x = 0.35; // the top leans toward the firewall, under the toes
+    return pedal;
+  });
+  box('pedalBar', [0.3 * w, 0.015 * w, 0.015 * w], [0, floor + 0.02 * w, pedalZ + 0.05 * w], black);
 
   for (const mesh of node.getChildMeshes()) mesh.layerMask = layer;
 
@@ -247,9 +413,31 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
       hundreds.rotation.z = -(feet / 1000) * 2 * Math.PI;
       thousands.rotation.z = -(feet / 10000) * 2 * Math.PI;
       climbNeedle.rotation.z = -vsiAngle(s.velocity[1] * FPM) * DEG;
-      rpmNeedle.rotation.z = -tachAngle(s.power?.rpm ?? 0) * DEG;
+      if (heli) {
+        rpmNeedle.rotation.z = -rotorAngle((s.rotor?.engine ?? 0) * 100) * DEG;
+        rotorNeedle!.rotation.z = -rotorAngle((s.rotor?.rpm ?? 0) * 100) * DEG;
+      } else rpmNeedle.rotation.z = -tachAngle(s.power?.rpm ?? 0) * DEG;
+      // Fuel not counted (the realistic setting off): the tanks stay full.
+      fuelNeedle.rotation.z = -fuelAngle(s.power?.fuel ?? 1) * DEG;
       // The card turns the other way to the aircraft, so the heading sits under the lubber line.
-      heading.face.rotation.z = Math.atan2(fwd[0], fwd[2]);
+      const course = Math.atan2(fwd[0], fwd[2]); // clockwise from north (+z), rad
+      heading.face.rotation.z = course;
+      // Babylon scales about the texture's middle: the window's centre shows 0.5 + uOffset.
+      compassTexture.uOffset = ((course / DEG + 360) % 360) / 360 - 0.5;
+      const now = performance.now() / 1000;
+      if (lastHeading !== undefined && now > lastTime) {
+        let change = course - lastHeading;
+        change -= Math.round(change / (2 * Math.PI)) * 2 * Math.PI;
+        const dt = now - lastTime;
+        turnRate += (change / dt - turnRate) * Math.min(1, dt / 0.3);
+      }
+      lastHeading = course;
+      lastTime = now;
+      turnPlane.rotation.z = -Math.max(-1.6, Math.min(1.6, turnRate / STANDARD_RATE)) * STANDARD_BANK;
+      // The ball: out to the side the aircraft slides towards (air from that side).
+      const speedNow = Math.hypot(...s.velocity);
+      const slip = speedNow > 3 ? (s.velocity[0] * right[0] + s.velocity[1] * right[1] + s.velocity[2] * right[2]) / speedNow : 0;
+      ball.position.x = Math.max(-0.42, Math.min(0.42, slip * 2.5)) * r;
       const pitch = Math.asin(Math.max(-1, Math.min(1, fwd[1])));
       const bank = Math.atan2(-right[1], up[1]); // right wing down: positive
       attitude.face.rotation.z = bank; // banked right, the horizon tilts anticlockwise
@@ -259,6 +447,12 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
         // Full aileron (about 0.3 rad) turns the wheel about 45°; full up elevator pulls 10 cm.
         wheel.rotation.z = -(parts.aileronLeft - parts.aileronRight) / 2 * YOKE_TURN;
         yoke.position.z = hubZ + parts.elevator * YOKE_TRAVEL;
+        // Rudder positive is left rudder (yaw left): the left pedal forward.
+        pedals[0].position.z = pedalZ + parts.rudder * PEDAL_TRAVEL;
+        pedals[1].position.z = pedalZ - parts.rudder * PEDAL_TRAVEL;
+        // The disc tilts forward and right positive: the stick's top goes the same way.
+        if (cyclic) cyclic.rotation.set((parts.discPitch ?? 0) * CYCLIC_LEAN, 0, -(parts.discRoll ?? 0) * CYCLIC_LEAN);
+        if (collective) collective.rotation.x = -0.1 - (parts.collective ?? 0) * COLLECTIVE_RAISE; // the front end up
       }
     },
     dispose() {

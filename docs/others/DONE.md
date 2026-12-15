@@ -89,6 +89,18 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] Developer debug screen (2026-12-15): `?debug=1` shows position, velocity, attitude, rates,
       sticks, stall, power, rotor and the aux controls in flight (`ui/DebugPanel.vue`).
 - [x] Cockpit and onboard views shake in the wing's buffet before the stall (2026-12-15).
+- [x] On-screen sticks take the mouse and touch again while a controller is connected
+      (2026-12-15): since known controllers fly without setup, a connected radio had made the
+      shown sticks display-only.
+- [x] Fly with the mouse (2026-12-15): Settings > General, Flying, off by default; the pointer's
+      place rolls and pitches, paused while a button is held (core `mouse.ts`, `input/mouse.ts`).
+- [x] Flight timer in the flight data (2026-12-15): a Timer field, time flown with the throttle up.
+- [x] FPV camera's field of view per aircraft (2026-12-15), in the aircraft setup, 60° to 120°.
+- [x] Checklists for the full-size aircraft (2026-12-15, the key left of 1, core `checklists.ts`): before
+      take-off to after landing, tickable, with the keys for each step.
+- [x] WebXR: Reset view recentres the headset too (2026-12-15).
+- [x] Dev server: a change to the render code reloads the page (2026-12-15), instead of
+      hot-swapping modules under a running scene ("program is null").
 
 ## Trees and vegetation
 - [x] Tree draw-call readout: `?debug=1` shows draw calls, instances and triangles per pass
@@ -100,6 +112,10 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] Tree models in tiles × levels of detail, with floating-origin safe shaders (for the
       models; `render/vegetation.ts`).
 - [x] First tree model, an oak, end to end (TREES.md Step 3).
+- [x] Trees kept off buildings and roads (2026-12-15): built places' trees off their
+      `buildings.json` footprints (core `buildingCover`); the world's tree tiles off OSM buildings
+      and road corridors from the cached OpenFreeMap tiles (core `treesClearOf`,
+      geodata `place/treeClearings.ts`).
 
 ## Aircraft and modes
 - [x] Floating race poles count a pass above and below them, like a bar past its ends. The
@@ -159,6 +175,20 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       from 250 m out, mostly snow by 900 m.
 - [x] Track builder (2026-12-15): drag a step in the course list onto another to move it there;
       a check for start slots floating above the ground or sunk into it.
+- [x] Tourer cabin (2026-12-15): a turn coordinator, a magnetic compass on the glare shield, a
+      fuel gauge, rudder pedals moving with the rudder, the pilot's seat and a rear bench,
+      window frames, door panels with armrests and handles, carpet and a headliner.
+- [x] Helicopter cabin (2026-12-15): a cyclic stick leaning with the rotor disc, a collective
+      lever, and a dual engine and rotor tachometer, in place of the airplane's yoke and
+      tachometer. A manifold pressure gauge is still to do.
+- [x] Spoiler panels drawn on the wing (2026-12-15): they stand up 60° when the spoilers are up.
+- [x] Radio screen gimbals (2026-12-15): the radio's two sticks move with the controls flown,
+      in the pilot's stick mode.
+- [x] Marshfield hangar doors (2026-12-15): hangars from footprints face their door to the
+      nearest runway, taxiway or apron.
+- [x] Already in, found while checking (2026-12-15): the 3D models' moving surfaces and prop
+      from the mixer, and a prop disc when spinning (`render/movingParts.ts`), the tourer's
+      included.
 
 ## Screen and settings
 - [x] The scenery's shadows reach farther (2026-12-15, `sceneryShade.ts`): trees' to 1 km and
@@ -234,6 +264,9 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] "Don't show this again" on the welcome screen is saved (`showWelcome` in the profile).
 - [x] Drone OSD craft name (2026-12-15): the aircraft's name in capitals on the top row, as
       Betaflight's default OSD shows it.
+- [x] Drone OSD against Betaflight's default (2026-12-15): it had the sidebars, warnings and
+      timer; current draw and mAh drawn added.
+- [x] Welcome screen wording of its own on a VR headset and on an iPhone (2026-12-15).
 - [x] Sounds (2026-12-15): a piston engine's own tone (a darker square wave), wheels rolling on
       the ground (low noise growing with ground speed, not for drones or skids), and a soft tick
       when a menu button is pressed.

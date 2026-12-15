@@ -2,6 +2,7 @@
 import {
   computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
+import { checklistFor } from '@f-light/core/checklists';
 import { NEUTRAL, type StickMode } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, type LookMode } from '@f-light/core/look';
 import type { Quat, Vec3 } from '@f-light/core/math';
@@ -40,6 +41,8 @@ import { loadGhost, saveGhost } from './platform/ghostStore';
 import { localGameAccount } from './platform/gameAccount';
 import { useGamepad } from './input/gamepad';
 import { createKeyboard } from './input/keyboard';
+import { createMouse } from './input/mouse';
+import Checklist from './ui/Checklist.vue';
 import { createInputs } from './input/sources';
 import { createXrRemotes, xrRemotes } from './input/xrRemotes';
 import { canEnterVr, enterVr } from './render/xr';
@@ -109,6 +112,7 @@ let viewLook = lookAhead();
 function recentreView() {
   viewLook = lookAhead();
   renderer?.setLook(viewLook);
+  vr?.recentre(); // in the headset: straight ahead from where the head is now
 }
 watch(view, recentreView);
 const profile = ref<Profile>(defaultProfile());
@@ -171,7 +175,13 @@ function keepKnown() {
 }
 /** The on-screen sticks show the controls while flying; shown during training hints too so sticks can highlight. */
 const showSticks = computed(() => flying.value && (profile.value.touch === 'on' || !!trainingSnapshot.value?.controlHint));
-const touchable = computed(() => showSticks.value && !radioActive.value);
+/**
+ * Shown sticks always take touch and the mouse, also while a controller flies: the sources
+ * combine (last moved wins per axis), so a drag takes that axis until the controller moves.
+ * A connected controller that the database knows flies without any setup, so blocking the
+ * sticks for it left a computer with a radio plugged in no way to drag them.
+ */
+const touchable = showSticks;
 const trainingInputKind = computed<TrainingInputKind>(() => {
   if (radioActive.value) return padConfig.value?.type ?? pad.value?.info.type ?? 'gamepad';
   return onComputer.value ? 'keyboard' : 'touch';
@@ -189,20 +199,23 @@ const xrTest = new URLSearchParams(location.search).get('xr') === '1' && (import
 const xrSource = createXrRemotes(() => profile.value, () => xrTest);
 const vrReady = ref(false);
 const inVr = ref(false);
+let vr: Awaited<ReturnType<typeof enterVr>> | null = null;
 if (xrTest) void canEnterVr().then((ok) => { vrReady.value = ok; });
 async function startVr() {
   if (!renderer || inVr.value) return;
   view.value = 'ground';
   await nextTick();
   try {
-    const vr = await enterVr(renderer.scene, () => xrRemotes.value, () => { xrSource.detach(); inVr.value = false; });
+    vr = await enterVr(renderer.scene, () => xrRemotes.value, () => { xrSource.detach(); inVr.value = false; vr = null; });
     xrSource.attach(vr.session);
     inVr.value = true;
   } catch (e) {
     console.error('VR test: could not enter VR', e);
   }
 }
-const inputs = createInputs([keyboard, touch.source, padSource, xrSource]);
+// The mouse flies only while its setting is on and a flight is under way (not in the menus).
+const mouse = createMouse(() => profile.value.mouseFlight && flying.value && !settingsOpen.value && !editingLayout.value);
+const inputs = createInputs([keyboard, touch.source, padSource, xrSource, mouse]);
 
 /** The benchmark (dev and bench builds, ?bench=; dev/bench.ts): its own profile, straight into the flight. */
 const benchOn = (import.meta.env.DEV || import.meta.env.MODE === 'bench') && new URLSearchParams(location.search).has('bench');
@@ -658,6 +671,12 @@ const flownLook = computed(() => (flown.value ? findAircraft(flown.value)?.fligh
 /** The views the view button goes through for the flown aircraft. */
 const flownViews = computed(() => flownLook.value?.views ?? VIEWS);
 const flownFpv = computed(() => !!flownLook.value?.cockpit.fpv);
+/** A full-size aircraft's checklist (core checklists.ts), shown while open. */
+const flownChecklist = computed(() => {
+  const a = flown.value ? findAircraft(flown.value) : undefined;
+  return a && checklistFor(a.category, a.flight?.look.cockpit.cabin);
+});
+const checklistOpen = ref(false);
 const flownDrone = computed(() => !!flown.value && findAircraft(flown.value)?.category === 'drone');
 /** Whether the flown aircraft has flaps: without, the flaps keys and channel do nothing and show nothing. */
 const flownFlaps = computed(() => { const f = flown.value ? findAircraft(flown.value)?.flight : undefined; return !!f && hasFlaps(f); });
@@ -667,9 +686,9 @@ function changeSetup(id: string, setup: AircraftSetup) {
   save();
   const spec = findAircraft(id);
   if (id !== flown.value || !spec?.flight) return;
-  // Rates take effect at once, mid-flight; a new camera angle redraws the aircraft.
+  // Rates take effect at once, mid-flight; a new camera angle or lens redraws the aircraft.
   applySetup(session.aircraft, setup);
-  if (before?.cameraTilt !== setup.cameraTilt) {
+  if (before?.cameraTilt !== setup.cameraTilt || before?.cameraFov !== setup.cameraFov) {
     look = withSetup(spec.flight.look, setup);
     renderer?.setAircraft(look);
   }
@@ -860,7 +879,7 @@ async function fly(choice: FlightChoice) {
   track({
     type: 'session_start', aircraft: choice.aircraft, mode: choice.mode,
     assist: session.assist,
-    locale: i18n.realCurrentLang, touch: touchable.value && prefersTouch(),
+    locale: i18n.realCurrentLang, touch: touchable.value && !radioActive.value && prefersTouch(),
   });
 }
 
@@ -897,6 +916,10 @@ function changeRestartInPlace(on: boolean) {
 }
 function changeSoundVolume(volume: number) {
   profile.value.soundVolume = volume;
+  save();
+}
+function changeMouseFlight(on: boolean) {
+  profile.value.mouseFlight = on;
   save();
 }
 function changeRealBattery(on: boolean) {
@@ -1032,6 +1055,7 @@ function onKey(code: string) {
   if (code === keys.fastForward) nextSpeed();
   if (code === keys.resetView) recentreView();
   if (code === keys.outsideView) toggleOutside();
+  if (code === keys.checklist && flownChecklist.value) checklistOpen.value = !checklistOpen.value;
 }
 
 const sound = createSound();
@@ -1499,6 +1523,7 @@ onErrorCaptured((_err, instance) => {
     v-if="(flying && !previewSlug) || editingLayout" :osd="profile.osd" :aircraft="osdAircraft" :editing="editingLayout" :view="view"
     :hide-crash="!!trainingSnapshot" :race-crash="raceCrash" :lesson="!!trainingSnapshot"
     :leaving="leavingLayout" :race="raceSnapshot && !raceDone ? raceSnapshot : undefined" :race-pb="racePb?.bestLap"
+    :stick-mode="profile.stickMode"
     @move="moveOsdItem" @scale="scaleOsdItem" @reset="resetOsdLayout" @done="finishLayout"
     @category="layoutPick = $event"
     @exit="exitLayout" @discard="discardLayout" @keep="leavingLayout = false"
@@ -1521,6 +1546,10 @@ onErrorCaptured((_err, instance) => {
     @replay="replayLesson" @next="startNextLesson" @menu="flying = false"
   />
 
+  <Checklist
+    v-if="flownChecklist" v-show="flying && checklistOpen" :kind="flownChecklist" :keys="onComputer ? profile.keys : undefined"
+    @close="checklistOpen = false"
+  />
   <RaceHud v-if="flying && raceSnapshot && !raceDone && !raceLoading" :snapshot="raceSnapshot" />
   <div v-if="flying && raceLoading" class="race-loading" role="status">{{ t.race.loading }}</div>
   <RaceSummary
@@ -1539,7 +1568,7 @@ onErrorCaptured((_err, instance) => {
     :device-key="pad?.key ?? ''" :show-keyboard="onComputer"
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @sound-volume="changeSoundVolume"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />

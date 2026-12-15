@@ -68,6 +68,7 @@ export interface Profile {
   restartInPlace: boolean; // after a crash: see FlightSession.restartInPlace
   showWelcome: boolean; // the welcome message at start, till the player turns it off
   realBattery: boolean; // the pack runs down as it flies (createFlightModel); off: unlimited flight time
+  mouseFlight: boolean; // the pointer's place on the screen rolls and pitches (mouse.ts); off by default
   lookMode: LookMode; // how the look controls move the view (look.ts): it goes back, stays, or quick views
   soundVolume: number; // 0 (off) to 1: see sound.ts
   raceGuide: RaceGuide; // the neon line through a race's gates: as the track sets it, or the player's
@@ -98,6 +99,7 @@ export const defaultProfile = (): Profile => ({
   restartInPlace: false,
   showWelcome: true,
   realBattery: false,
+  mouseFlight: false,
   lookMode: 'back',
   soundVolume: DEFAULT_SOUND_VOLUME,
   raceGuide: 'track',
@@ -254,6 +256,7 @@ export function migrateProfile(saved: unknown): Profile {
       restartInPlace: saved.restartInPlace === true,
       showWelcome: saved.showWelcome !== false,
       realBattery: saved.realBattery === true,
+      mouseFlight: saved.mouseFlight === true,
       lookMode: LOOK_MODES.includes(saved.lookMode as LookMode) ? saved.lookMode as LookMode : lookStays === true ? 'stay' : 'back',
       soundVolume: normalizeVolume(saved.soundVolume),
       raceGuide: RACE_GUIDES.includes(saved.raceGuide as RaceGuide) ? saved.raceGuide as RaceGuide : 'track',
