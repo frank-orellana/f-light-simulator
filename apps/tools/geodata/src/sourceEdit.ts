@@ -135,3 +135,12 @@ export function checkSourceEdit(body: Record<string, unknown>, creating = false)
   return { fields, errors };
 }
 
+/** Where to test a source: its test point, else the middle of its first box, else 0,0. */
+export function testPoint(r: SourceRecord, bboxes: [number, number, number, number][] | null): { lat: number; lon: number } {
+  if (r.sample_lat != null && r.sample_lon != null) return { lat: Number(r.sample_lat), lon: Number(r.sample_lon) };
+  if (bboxes?.length) {
+    const [w, s, e, n] = bboxes[0];
+    return { lat: (s + n) / 2, lon: (w + e) / 2 };
+  }
+  return { lat: 0, lon: 0 };
+}

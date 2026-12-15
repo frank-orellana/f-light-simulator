@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bboxErrors, checkSourceEdit } from '../src/sourceEdit.ts';
+import { bboxErrors, checkSourceEdit, testPoint } from '../src/sourceEdit.ts';
 
 test('an edit returns only the fields it was given', () => {
   const r = checkSourceEdit({ verified_on: '2026-12-15', notes: '  checked the terms page ' });
@@ -29,4 +29,9 @@ test('a new source needs an id, a name, a type and a tile URL with {z}, {x} and 
   const wms = checkSourceEdit({ id: 'a-b', name: 'A', sample_type: 'wms', sample_url: 'https://e.com/wms' }, true);
   assert.deepEqual(wms.errors, []);
   assert.equal(checkSourceEdit({ id: 'Bad Id', name: 'A', sample_type: 'xyz', sample_url: 'https://e.com/{z}/{x}/{y}' }, true).errors.length, 1);
+});
+
+test('the test point is the saved one, else the middle of the first box', () => {
+  assert.deepEqual(testPoint({ sample_lat: 1, sample_lon: 2 } as never, null), { lat: 1, lon: 2 });
+  assert.deepEqual(testPoint({} as never, [[-72, 41, -70, 43]]), { lat: 42, lon: -71 });
 });
