@@ -22,7 +22,7 @@ history.
 | Draw | `render/vegetation.ts` `planter` | Near clusters, crossed billboards, impostors (below). Thin instances in tiles of 125, 250 and 500 m. |
 | Cull | `field.ts` `update` | Tiles past their level's reach from both the camera and the aircraft are disabled; levels hand over with a dither fade. |
 | Season | `Field.setSeason` | Swaps the instance colour buffer (summer, autumn). |
-| Shadows | `sceneryShade.ts` | Only the billboards cast (alpha tested), within 500 m of the camera, into a map drawn once and kept until the camera has moved 100 m or the trees change. |
+| Shadows | `sceneryShade.ts` | Only the billboards cast (alpha tested), into two maps round the camera, 300 m and 1250 m (coarser), each drawn once and kept until the camera has moved 60 or 125 m or the trees change. A third, to 3 km, has the buildings only. |
 | Scene | `scene.ts` | Large-world rendering (floating origin, 64-bit matrices); linear fog from 6 to 11.5 km, far beyond the trees. |
 | Physics | core `world.ts` `treeGrid` | 16 m cells; per tree a trunk and a crown cylinder, the same proportions for every species. Every tree is solid on every device. |
 
@@ -176,7 +176,7 @@ What each preset sets for vegetation (values to be tuned with Step 1's measureme
 | LOD1 reach | 300 m | 500 m | 600 m | 400 m |
 | Impostor reach | 1.2 km | 1.8 km | 2.5 km | 1.5 km |
 | Density past LOD1 | 40 % | 70 % | 100 % | 60 % |
-| Tree shadows | none (blob or none) | none | kept map (fades out from 400 m) | kept map |
+| Tree shadows | none (blob or none) | none | kept maps (to 1 km) | kept maps |
 | Wind | off | off | on | off |
 | Atlas size | 512 | 1024 | 2048 | 1024 |
 

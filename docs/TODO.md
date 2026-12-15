@@ -265,7 +265,7 @@ The plan is TREES.md; steps in its order.
 - [ ] Terrain: check the Terrain Tiles attribution wording for each source region.
 - [ ] Shadows: measure High on phones and the Quest 3 now that the scenery's are kept
       (`sceneryShade.ts`). If they are as cheap there as on desktop, give Medium the scenery's
-      shadows too, perhaps from a 2048 map (its 4096 one takes 64 MB).
+      shadows too, perhaps without the 4096 map (it takes 80 MB, the three 120).
 - [ ] Shadows: the streamed world's trees and buildings cast none. They could join the kept
       map: add them to the casters and change the version when a tile loads.
 - [ ] World terrain: faint lines at the map terrain's chunk edges over the sea (skirts showing

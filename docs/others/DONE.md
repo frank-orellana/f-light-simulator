@@ -161,6 +161,10 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       a check for start slots floating above the ground or sunk into it.
 
 ## Screen and settings
+- [x] The scenery's shadows reach farther (2026-12-15, `sceneryShade.ts`): trees' to 1 km and
+      buildings' to at least 2 km (they were 400 m), from three kept maps that fade into each
+      other. Same script time a frame; GPU 0.2 ms more; drawing a map again 1 to 2 ms. The maps
+      no longer have Babylon's unused colour picture: about 120 MB in place of 320.
 - [x] The scenery's shadows are drawn once and kept (2026-12-15, `sceneryShade.ts`), in place of
       cascades every frame: one map of the 500 m round the camera, drawn again after 100 m or when
       the trees, buildings, sun or season change (about 1 ms). Not baked into ground tiles: this
