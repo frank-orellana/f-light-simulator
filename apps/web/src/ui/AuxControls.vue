@@ -6,7 +6,7 @@
 import { computed, ref } from 'vue';
 import { AUX_GROUP_NAMES, AUX_GROUPS, auxChannelsTaken } from '@f-light/core/auxGroups';
 import {
-  auxSteps, CONTROL_NAMES, readControls,
+  auxSteps, CONTROL_NAMES, isCentredAux, readControls,
   type AuxName, type Binding, type Mapping, type SwitchSteps,
 } from '@f-light/core/input';
 import { assistFromSwitch } from '@f-light/core/assist';
@@ -36,7 +36,7 @@ const shown = (name: AuxName) => auxValue(name, values.value[name]);
  * Extra buttons being asked for after the switch's first: the one that steps down, or one per
  * position (got: those found so far). null: assigning the switch itself, as usual.
  */
-const extra = ref<{ kind: 'down' } | { kind: 'each'; got: number[]; total: number } | null>(null);
+const extra = ref<{ kind: 'down' | 'otherWay' } | { kind: 'each'; got: number[]; total: number } | null>(null);
 
 // Assigning by moving it, skipping channels the sticks use and those of other switches of the
 // same aircraft or of every aircraft (and, for extra buttons, the switch's own): a switch may
@@ -44,7 +44,7 @@ const extra = ref<{ kind: 'down' } | { kind: 'each'; got: number[]; total: numbe
 const used = (name: AuxName) => [
   ...CONTROL_NAMES.flatMap((n) => props.mapping[n]?.channel ?? []),
   ...auxChannelsTaken(name, props.mapping),
-  ...(extra.value?.kind === 'down' ? [props.mapping[name]?.channel ?? -1] : []),
+  ...(extra.value?.kind === 'down' || extra.value?.kind === 'otherWay' ? [props.mapping[name]?.channel ?? -1] : []),
   ...(extra.value?.kind === 'each' ? extra.value.got : []),
 ];
 const { assigning, candidate, countdown, start, done, cancel: stop } = useAuxAssign(raw, used, found);
@@ -75,9 +75,10 @@ function found(name: AuxName, b: Binding) {
   const x = extra.value;
   const now = props.mapping[name];
   if (!x || !now) { emit('bind', name, b); return; }
-  if (x.kind === 'down') {
+  if (x.kind !== 'each') {
+    // The button that steps down, or a centred lever's other way (no stepping).
     extra.value = null;
-    emit('bind', name, { ...plain(now), step: true, opposite: button(b) });
+    emit('bind', name, { ...plain(now), ...(x.kind === 'down' ? { step: true } : {}), opposite: button(b) });
     return;
   }
   x.got.push(b.channel);
@@ -92,6 +93,12 @@ function howOf(b: Binding): How {
   if (b.each) return 'each';
   if (!b.step) return 'hold';
   return b.opposite ? 'updown' : 'round';
+}
+/** A centred lever (trim, look) on one button: a second button can move it the other way. */
+const needsOtherWay = (name: AuxName, b: Binding) => isCentredAux(name) && !b.hat && !b.opposite && b.min === 0 && b.max === 1;
+function assignOtherWay(name: AuxName) {
+  extra.value = { kind: 'otherWay' };
+  start(name);
 }
 /** Buttons (or a switch already on buttons): they can step or have one per position. */
 const onButtons = (b: Binding) => !!b.each || (b.min === 0 && b.max === 1);
@@ -115,6 +122,7 @@ const prompt = computed(() => {
   if (!name) return '';
   const x = extra.value;
   if (x?.kind === 'down') return t.assignDown(t.auxControls[name]);
+  if (x?.kind === 'otherWay') return t.assignOtherWay(t.auxControls[name]);
   if (x?.kind === 'each') return t.assignEach(t.auxControls[name], positionName(name, x.got.length, x.total));
   return t.assignHelp(t.auxControls[name]);
 });
@@ -183,6 +191,7 @@ function invert(name: AuxName) {
         <label v-if="name === 'flightMode' && mapping[name]!.step" :title="t.stepEasyNote">
           <input type="checkbox" :checked="!!mapping[name]!.easy" @change="toggleEasy"> {{ t.stepEasy }}
         </label>
+        <button v-if="needsOtherWay(name, mapping[name]!)" :title="t.otherWayNote" @click="assignOtherWay(name)">{{ t.otherWay }}</button>
         <button @click="assign(name)">{{ t.setupScreen.reassign }}</button>
         <button @click="invert(name)">{{ t.invert }}</button>
         <button @click="clear(name)">{{ t.clear }}</button>
