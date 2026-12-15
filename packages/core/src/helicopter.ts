@@ -346,6 +346,8 @@ export class Helicopter implements FlightModel {
   private volts = 0;
   /** Controller memories: rate integrals (roll, pitch, yaw), governor, climb. */
   private readonly integral = vec3();
+  /** Rate mode: the cyclic's asked roll and pitch rates, eased in (no overshoot on a stick snap). */
+  private readonly asked = [0, 0];
   private governorIntegral = 0;
   /** Easy: the drift summed up (forward, right), so the hover leans against the tail rotor's push. */
   private readonly drift = [0, 0];
@@ -408,6 +410,7 @@ export class Helicopter implements FlightModel {
     this.time = 0;
     this.charge = 1;
     setVec(this.integral, 0, 0, 0);
+    this.asked[0] = this.asked[1] = 0;
     this.governorIntegral = this.climbIntegral = this.pitchCut = 0;
     this.drift[0] = this.drift[1] = 0;
     const d = this.spec.drive;
@@ -703,6 +706,15 @@ export class Helicopter implements FlightModel {
         wantPitch = LEVEL_GAIN * (tiltPitch - pitchAngle);
       }
       const bandwidth = spec.flybarless ? 12 : 3; // ESTIMATE: rad/s, how briskly it answers
+      // A flybarless rate mode eases the asked rate in at the loop's own pace: a snapped stick
+      // asked for the full rate at once, and the 450 overshot 250°/s by a quarter before
+      // settling. The full-size answers slowly enough already.
+      if (mode.cyclic === 'rate' && spec.flybarless) {
+        const k = 1 - Math.exp(-bandwidth * dt);
+        this.asked[0] += (wantRoll - this.asked[0]) * k;
+        this.asked[1] += (wantPitch - this.asked[1]) * k;
+        wantRoll = this.asked[0]; wantPitch = this.asked[1];
+      } else { this.asked[0] = now[0]; this.asked[1] = now[1]; }
       const want = [wantRoll, wantPitch];
       const out = [0, 0];
       // Feed-forward: a disc lagging the mast by the rate times its flapping lag needs that much

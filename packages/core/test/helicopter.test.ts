@@ -152,3 +152,13 @@ test('vortex ring: a slow vertical descent with power on warns, a fast forward o
   run(fast, { throttle: fast.hoverLever }, 2, () => { rig(fast, 0, 25)(); fast.state.velocity[1] = -4; });
   assert.ok(!fast.state.rotor!.vortexRing, 'not in forward flight');
 });
+
+test('the 450 in sport: a snapped roll stick reaches its 250°/s without overshooting it', () => {
+  const h = flying(SPORT_450, 'sport', 100);
+  run(h, { throttle: 0.5 }, 1);
+  let most = 0;
+  run(h, { throttle: 0.5, roll: 1 }, 1, () => { most = Math.max(most, Math.abs(h.state.rates[2])); });
+  const deg = (r: number) => r * 180 / Math.PI;
+  assert.ok(deg(most) < 270, `at most ${deg(most).toFixed(0)}°/s`);
+  assert.ok(Math.abs(deg(Math.abs(h.state.rates[2])) - 250) < 15, `${deg(h.state.rates[2]).toFixed(0)}°/s after a second`);
+});
