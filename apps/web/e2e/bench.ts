@@ -7,33 +7,35 @@
 //   pnpm bench --against main~3   builds that commit too, runs both in turns, and compares the
 //                                 times and the pictures
 //   pnpm bench --serve            serves the build on the LAN, for a phone or a headset
+//   pnpm bench --results          shows what devices measured, and their stutters
 // Options: --preset low,medium,high (all; with --against: high), --aircraft tourer,
 // --throttle 4 (the CPU slowed this many times, nearer to a phone), --runs 3 (--against: of each),
 // --only flight,ground (scenes), --season summer (a lower sun, longer shadows: winter).
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { chromium, type Browser, type Page } from 'playwright';
+import type { Browser, Page } from 'playwright';
 import { preview } from 'vite';
 import type { BenchReport, BenchResult } from '../src/dev/bench.ts';
+import { help } from '../../../scripts/help.ts';
+import { launch, openGame, perf, root } from './game.ts';
+
+help(import.meta.url);
 
 const { values: args } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'), // pnpm passes its own -- on
   options: {
-    save: { type: 'boolean' }, serve: { type: 'boolean' }, against: { type: 'string' },
+    save: { type: 'boolean' }, serve: { type: 'boolean' }, results: { type: 'boolean' }, against: { type: 'string' },
     preset: { type: 'string' }, aircraft: { type: 'string', default: 'tourer' }, only: { type: 'string' }, season: { type: 'string', default: 'summer' },
     throttle: { type: 'string', default: '4' }, runs: { type: 'string', default: '3' },
   },
 });
 
-const root = fileURLToPath(new URL('..', import.meta.url));
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
-const perf = join(root, '.perf');
 const baselineFile = join(root, 'e2e', 'bench-baseline.json');
-const LOAD_MS = 120_000;
 
 type Reports = Record<string, BenchReport>; // by preset
 /** The same in every run and on every computer, so a little more fails: over this share, and at least this much. */
@@ -73,33 +75,22 @@ async function serve(outDir: string, port: number, host = '127.0.0.1') {
 
 /** One run of the scenes; shots: also takes a picture at the end of each, into this folder. */
 async function measure(browser: Browser, url: string, preset: string, shots?: string): Promise<BenchReport> {
-  const page: Page = await browser.newPage({ locale: 'en-US', viewport: { width: 1600, height: 900 } });
-  page.setDefaultTimeout(LOAD_MS);
-  // A page error can stop the game's frames, and the scene with them: it ends the run.
-  const broken = new Promise<never>((_, reject) => {
-    page.on('pageerror', (err) => reject(new Error(`Page error: ${err.stack ?? err.message}`)));
-  });
-  broken.catch(() => {});
-  // Not every copy has the world's tiles, and the internet varies: none for any run.
-  await page.route((to) => !to.href.startsWith(url) || to.pathname.startsWith('/tiles/'), (route) => route.fulfill({ status: 404, body: '' }));
+  const { page, names: all, call } = await openGame(browser, url, { preset, aircraft: args.aircraft!, season: args.season! });
   const cdp = await page.context().newCDPSession(page);
   try {
-    await page.goto(`${url}?bench=manual&preset=${preset}&aircraft=${encodeURIComponent(args.aircraft!)}&season=${args.season}`);
-    await page.waitForFunction('globalThis.__bench');
-    const all = await page.evaluate<string[]>('globalThis.__bench.names');
     const names = args.only ? args.only.split(',') : all;
     const wrong = names.filter((name) => !all.includes(name));
     if (wrong.length) throw new Error(`No scene ${wrong.join(', ')}; there are ${all.join(', ')}`);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(args.throttle) });
     const scenes: Record<string, BenchResult> = {};
     for (const name of names) {
-      scenes[name] = await Promise.race([page.evaluate<BenchResult>(`globalThis.__bench.run(${JSON.stringify(name)})`), broken]);
+      scenes[name] = await call<BenchResult>('run', name);
       if (shots) {
         mkdirSync(shots, { recursive: true });
         await page.screenshot({ path: join(shots, `${preset}-${name}.png`) });
       }
     }
-    return await page.evaluate<BenchReport>(`globalThis.__bench.report(${JSON.stringify(scenes)})`);
+    return await call<BenchReport>('report', scenes);
   } finally {
     await page.close();
   }
@@ -210,6 +201,45 @@ async function compare(browser: Browser, before: string, after: string, presets:
   console.log(`\nPictures: ${join(perf, 'shots')}`);
 }
 
+/** What phones and headsets sent (vite.config.ts, devPerf): the latest of each device and preset. */
+function showResults() {
+  const files = existsSync(perf) ? readdirSync(perf).filter((name) => /^\d{4}-.*\.json$/.test(name)).sort() : [];
+  const latest = new Map<string, { file: string; report: BenchReport }>();
+  for (const file of files) {
+    const report: BenchReport = JSON.parse(readFileSync(join(perf, file), 'utf8'));
+    latest.set(`${report.browser} ${report.gpu} ${report.preset}`, { file, report });
+  }
+  if (!latest.size) console.log('No device has run it yet: pnpm bench --serve');
+  for (const { file, report } of latest.values()) {
+    console.log(`\n${file.slice(0, 10)}  ${report.preset}, ${report.width}×${report.height}, ${report.browser}, ${report.gpu}, ${report.version}`);
+    console.log(line(['', 'fps', 'ms p95', 'ms max', 'cpu', 'cpu p95', 'gpu', 'draws', 'k tris']));
+    for (const [name, r] of Object.entries(report.scenes)) {
+      console.log(line([name, r.fps, r.interval.p95, r.interval.max, r.cpu.median, r.cpu.p95, r.gpu ?? '-', r.draws, r.triangles]));
+    }
+  }
+  const log = join(perf, 'hitches.jsonl');
+  if (!existsSync(log)) return;
+  interface Hitch { view: string; ms: number; cpu: number; shaders: number; meshes: number; textures: number }
+  const groups = new Map<string, number[]>();
+  for (const text of readFileSync(log, 'utf8').trim().split('\n')) {
+    const { browser: device, hitches } = JSON.parse(text) as { browser: string; hitches: Hitch[] };
+    for (const h of hitches) {
+      const why = h.shaders ? 'shaders compiled' : h.meshes || h.textures ? 'meshes or textures made' : h.cpu > h.ms / 2 ? 'script' : 'GPU, garbage or the device';
+      const key = `${device}, ${h.view}: ${why}`;
+      groups.set(key, [...groups.get(key) ?? [], h.ms]);
+    }
+  }
+  console.log('\nStutters while playing on the dev server (delete apps/web/.perf/hitches.jsonl to start over)');
+  for (const [key, times] of [...groups].sort((a, b) => b[1].length - a[1].length)) {
+    console.log(`  ${String(times.length).padStart(5)} × ${Math.round(median(times))} ms, at most ${Math.round(Math.max(...times))}   ${key}`);
+  }
+}
+
+if (args.results) {
+  showResults();
+  process.exit();
+}
+
 const presets = args.preset?.split(',') ?? (args.against ? ['high'] : ['low', 'medium', 'high']);
 const servers: { close(): Promise<void> }[] = [];
 let browser: Browser | undefined;
@@ -220,14 +250,12 @@ try {
   const { url, server } = await serve(here, 4318, args.serve ? '0.0.0.0' : undefined);
   servers.push(server);
   if (args.serve) {
-    console.log('On the device, opened in its browser (&preset=low, medium or high):');
-    for (const lan of server.resolvedUrls?.network ?? []) console.log(`  ${lan}?bench=1&preset=high`);
-    console.log('Results go to apps/web/.perf. Ctrl+C stops.');
+    console.log('\nOpen this in the device\'s browser (same Wi-Fi) and leave it on screen about 6 minutes:\n');
+    for (const lan of server.resolvedUrls?.network ?? []) console.log(`    ${lan}b`);
+    console.log('\nIt says when it is done; then: pnpm bench --results. Ctrl+C stops this.');
     await new Promise(() => {});
   }
-  browser = await chromium.launch({
-    args: ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])],
-  });
+  browser = await launch();
   if (refBuild) {
     const other = await serve(refBuild, 4319);
     servers.push(other.server);

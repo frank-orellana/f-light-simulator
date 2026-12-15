@@ -35,8 +35,9 @@ export const en = {
   // Dev and bench builds only: the benchmark's table (dev/bench.ts).
   bench: {
     running: (scene: string, i: number, of: number) => `Benchmark: ${scene} (${i} of ${of})`,
-    sent: 'Saved by the dev server in apps/web/.perf.',
-    notSent: 'Not saved: the dev server did not take it.',
+    done: 'Done. You can close this page.',
+    sent: 'Saved on the computer (pnpm bench --results).',
+    notSent: 'Not saved: the computer did not take it.',
   },
   osd: {
     elements: 'Elements',

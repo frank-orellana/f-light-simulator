@@ -37,8 +37,9 @@ export const es: Messages = {
   stickModeShort: (mode: number) => `Modo ${mode}`,
   bench: {
     running: (scene, i, of) => `Prueba de rendimiento: ${scene} (${i} de ${of})`,
-    sent: 'Guardado por el servidor de desarrollo en apps/web/.perf.',
-    notSent: 'Sin guardar: el servidor de desarrollo no lo aceptó.',
+    done: 'Listo. Puedes cerrar esta página.',
+    sent: 'Guardado en la computadora (pnpm bench --results).',
+    notSent: 'Sin guardar: la computadora no lo aceptó.',
   },
   osd: {
     elements: 'Elementos',

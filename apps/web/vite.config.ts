@@ -71,6 +71,10 @@ const renderReload = (): Plugin => {
  */
 const devPerf = (): Plugin => {
   const take: Connect.NextHandleFunction = (req, res, next) => {
+    if (req.url === '/b') { // short to type on a phone or a headset
+      res.writeHead(302, { location: '/?bench=all' }).end();
+      return;
+    }
     if (req.method !== 'POST' || req.url?.split('?')[0] !== '/dev-perf') return next();
     let body = '';
     req.setEncoding('utf8');

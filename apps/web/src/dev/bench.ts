@@ -1,7 +1,7 @@
 // The benchmark: the same scenes each time, so two runs can be compared (docs/PERFORMANCE.md).
 // In dev and bench builds only, opened with ?bench=1 (&preset=, &aircraft=):
 // - on a device it runs every scene by itself, shows a table and sends it to the dev server,
-//   which keeps it in apps/web/.perf;
+//   which keeps it in apps/web/.perf (?bench=all: on Low, Medium and High, one after another);
 // - with ?bench=manual nothing starts: e2e/bench.ts calls globalThis.__bench.
 // Cameras are placed by the sun: shadows fall towards a camera that looks into it, and hide
 // behind what casts them when it is at the camera's back, so both are here.
@@ -10,6 +10,7 @@ import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation';
 import type { InternalTexture } from '@babylonjs/core/Materials/Textures/internalTexture';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { GRAPHICS_PRESETS } from '@f-light/core/settings';
 import { t } from '../i18n';
 import { browserSummary } from '../platform/telemetry';
 import type { Renderer, View } from '../render/scene';
@@ -17,10 +18,12 @@ import { benchAircraft, benchPreset } from './benchProfile';
 import { sendPerf } from './sendPerf';
 
 /** Looking at a spot on the map from away metres off and up above it; sun: where the sun is. */
-interface Still { at: [number, number]; away: number; up: number; sun: 'ahead' | 'behind' | 'left' }
+interface Still { at: [number, number]; away: number; up: number; sun: 'ahead' | 'behind' | 'left' | 'right' }
 /** The camera moves from one place to another by the same step each frame, looking ahead and down. */
 interface Flight { from: [number, number]; to: [number, number]; up: number; frames: number }
-type Scene = { view: View } | Still | Flight;
+/** The camera at a place, looking at another: x, y (up), z. */
+interface Look { eye: [number, number, number]; look: [number, number, number] }
+type Scene = { view: View } | Still | Flight | Look;
 
 // Marshfield's densest spots, counted within 80 m: 54 houses; 240 trees; 24 houses and 90 trees.
 const HOUSES: [number, number] = [950, 700];
@@ -37,6 +40,7 @@ const SCENES: Record<string, Scene> = {
   overview: { at: [0, 600], away: 500, up: 350, sun: 'ahead' },
   flight: { from: [-75, -200], to: [-75, 1200], up: 40, frames: 700 },
 };
+const params = new URLSearchParams(location.search);
 const FRAMES = 240;
 const MAX_SECONDS = 30; // a scene on a slow device ends here
 
@@ -128,6 +132,10 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     setView('chase');
     await frames(3);
     renderer.setFreeCamera(true);
+    if ('eye' in what) {
+      look(new Vector3(...what.eye), new Vector3(...what.look));
+      return undefined;
+    }
     if ('from' in what) {
       const { from, to, up, frames: length } = what;
       const dx = to[0] - from[0], dz = to[1] - from[1], metres = Math.hypot(dx, dz);
@@ -142,7 +150,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     const level = Math.hypot(direction.x, direction.z) || 1;
     // The way the sunlight goes, along the ground; the camera stands down it, up it or beside it.
     const x = direction.x / level, z = direction.z / level;
-    const [cx, cz] = { ahead: [x, z], behind: [-x, -z], left: [z, -x] }[what.sun];
+    const [cx, cz] = { ahead: [x, z], behind: [-x, -z], left: [z, -x], right: [-z, x] }[what.sun];
     look(new Vector3(what.at[0] + cx * what.away, what.up, what.at[1] + cz * what.away), new Vector3(what.at[0], 0, what.at[1]));
     return undefined;
   }
@@ -200,6 +208,12 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     };
   }
 
+  /** Shows a scene, of the list or any other, and waits until it is whole (e2e/shot.ts, e2e/prof.ts). */
+  async function show(what: string | Scene) {
+    await place(typeof what === 'string' ? SCENES[what] : what);
+    await settle();
+  }
+
   const report = (scenes: Record<string, BenchResult>): BenchReport => ({
     kind: 'bench', version: __APP_VERSION__, preset: benchPreset, aircraft: benchAircraft,
     browser: browserSummary(), ...getRenderer().info(), loaded, scenes,
@@ -212,14 +226,22 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     document.body.append(box);
     const names = Object.keys(SCENES), results: Record<string, BenchResult> = {};
     for (const [i, name] of names.entries()) {
-      box.textContent = t.bench.running(name, i + 1, names.length);
+      box.textContent = t.bench.running(`${benchPreset}, ${name}`, i + 1, names.length);
       results[name] = await run(name);
     }
     const out = report(results);
     const sent = await sendPerf(out);
+    // ?bench=all: the next preset on a new page, to start each from nothing.
+    const next = params.get('bench') === 'all' && GRAPHICS_PRESETS[GRAPHICS_PRESETS.indexOf(benchPreset) + 1];
+    if (next) {
+      params.set('preset', next);
+      location.search = params.toString();
+      return;
+    }
     const row = (cells: (string | number)[]) => cells.map((c, i) => (i ? String(c).padStart(8) : String(c).padEnd(16))).join('');
     box.textContent = [
       `${out.preset} · ${out.width}×${out.height} · ${out.browser} · ${out.gpu}`,
+      t.bench.done,
       sent ? t.bench.sent : t.bench.notSent,
       row(['', 'fps', 'p95 ms', 'max ms', 'cpu', 'gpu', 'draws', 'k tris']),
       ...Object.entries(results).map(([name, r]) => row([
@@ -228,12 +250,12 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     ].join('\n');
   }
 
-  return { names: Object.keys(SCENES), run, report, runAll, scene: () => getRenderer().scene };
+  return { names: Object.keys(SCENES), run, show, report, runAll, scene: () => getRenderer().scene };
 }
 
 /** Starts it once the flight has loaded: by itself, or (bench=manual) left to e2e/bench.ts. */
 export function startBench(getRenderer: () => Renderer, setView: (view: View) => void) {
   const bench = createBench(getRenderer, setView);
   (globalThis as { __bench?: typeof bench }).__bench = bench;
-  if (new URLSearchParams(location.search).get('bench') !== 'manual') void bench.runAll();
+  if (params.get('bench') !== 'manual') void bench.runAll();
 }

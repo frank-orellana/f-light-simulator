@@ -5,7 +5,7 @@ import { GRAPHICS_PRESETS, SEASONS, withPreset, type GraphicsPreset, type Season
 
 const params = new URLSearchParams(location.search);
 const asked = params.get('preset') as GraphicsPreset;
-export const benchPreset: GraphicsPreset = GRAPHICS_PRESETS.includes(asked) ? asked : 'high';
+export const benchPreset: GraphicsPreset = GRAPHICS_PRESETS.includes(asked) ? asked : params.get('bench') === 'all' ? GRAPHICS_PRESETS[0] : 'high';
 export const benchAircraft = params.get('aircraft') ?? 'tourer';
 
 export const benchStore: ProfileStore = {
