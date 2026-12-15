@@ -28,7 +28,7 @@ const changed = computed(() => edited.value.filter((i, n) => {
   return i.at?.x !== was.at?.x || i.at?.y !== was.at?.y || (i.short ?? '') !== (was.short ?? '');
 }));
 const selected = ref<string>();
-const svg = computed(() => controllerSvg(props.type, edited.value, { selected: selected.value }));
+const svg = computed(() => controllerSvg(props.type, edited.value, { selected: selected.value, style: false }));
 const change = (id: string, part: { at?: { x: number; y: number } | null; short?: string }) => draft.set(id, { ...draft.get(id), ...part });
 
 // Dragging: the point under the pointer in the drawing's own units, whole numbers inside its box.

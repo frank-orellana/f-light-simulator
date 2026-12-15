@@ -19,9 +19,23 @@ export interface DrawingOptions {
    * or knob 0..1 (low end to high end), a hat its x and y (each -1, 0 or 1, y down).
    */
   live?: ReadonlyMap<string, LiveValue>;
+  /** Put the drawing's styles in it (default true): see DRAWING_CSS. */
+  style?: boolean;
 }
 
 export type LiveValue = number | { x: number; y: number };
+
+/** The drawing's own styles. A page that redraws it often (live) puts them on the page once and
+ *  asks for drawings without them (style: false): a style element put in again on every redraw
+ *  makes the browser restyle the whole page, and an open dropdown flickers. */
+export const DRAWING_CSS = '.body{fill:none;stroke:currentColor;stroke-opacity:.35;stroke-width:1.2}.screen{fill:currentColor;fill-opacity:.06;stroke:none}'
+  + '.in{fill:none;stroke:currentColor;stroke-width:1.2;cursor:pointer}.in .dot{fill:currentColor;stroke:none}.in.arrow{fill:currentColor;fill-opacity:.25}'
+  + '.in.on,.in .dot.on{fill:#4cc3ff;stroke:#4cc3ff}.in.on .dot{fill:#fff}'
+  + '.in .knob{fill:currentColor;stroke:none}.in.on .knob{fill:#fff}.in .shaft{stroke-width:2;stroke-linecap:round}'
+  + '.in.sel,.in .dot.sel{stroke:#ffb020;stroke-width:2}.label{font:5.5px sans-serif;fill:currentColor;fill-opacity:.8;text-anchor:middle;pointer-events:none}'
+  + '.rule{stroke:currentColor;stroke-opacity:.2;stroke-dasharray:2 2}';
+
+
 
 const clamp1 = (v: number) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
 const one = (v: LiveValue | undefined) => (typeof v === 'number' ? clamp1(v) : undefined);
@@ -227,11 +241,6 @@ export function controllerSvg(type: ControllerType, inputs: KnownInput[], opts: 
   }
   if (unplaced.length) marks.push(`<line x1="4" y1="${DRAWING.height + 3}" x2="${DRAWING.width - 4}" y2="${DRAWING.height + 3}" class="rule"/>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${DRAWING.width} ${height}" class="controller-drawing">`
-    + '<style>.body{fill:none;stroke:currentColor;stroke-opacity:.35;stroke-width:1.2}.screen{fill:currentColor;fill-opacity:.06;stroke:none}'
-    + '.in{fill:none;stroke:currentColor;stroke-width:1.2;cursor:pointer}.in .dot{fill:currentColor;stroke:none}.in.arrow{fill:currentColor;fill-opacity:.25}'
-    + '.in.on,.in .dot.on{fill:#4cc3ff;stroke:#4cc3ff}.in.on .dot{fill:#fff}'
-    + '.in .knob{fill:currentColor;stroke:none}.in.on .knob{fill:#fff}.in .shaft{stroke-width:2;stroke-linecap:round}'
-    + '.in.sel,.in .dot.sel{stroke:#ffb020;stroke-width:2}.label{font:5.5px sans-serif;fill:currentColor;fill-opacity:.8;text-anchor:middle;pointer-events:none}'
-    + '.rule{stroke:currentColor;stroke-opacity:.2;stroke-dasharray:2 2}</style>'
+    + (opts.style === false ? '' : `<style>${DRAWING_CSS}</style>`)
     + body(type) + marks.join('') + texts.join('') + '</svg>';
 }

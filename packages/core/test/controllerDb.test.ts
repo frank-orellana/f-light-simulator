@@ -381,6 +381,7 @@ test('the drawing moves with the controller: stick knobs, a lone axis on a track
   const throttle = { ...base, id: 'm/throttle', label: 'Throttle', kind: 'slider' as const };
   assert.ok(controllerSvg('flightstick', [throttle], { live: new Map([['m/throttle', 1]]) }).includes('y="41" width="9" height="4"'), 'full throttle at the top');
   assert.ok(!controllerSvg('flightstick', [throttle]).includes('class="knob"'), 'no knob when nothing is read');
+  assert.ok(controllerSvg('flightstick', [throttle]).includes('<style>') && !controllerSvg('flightstick', [throttle], { style: false }).includes('<style>'), 'styles left out for a page that has them');
   const hat = { ...base, id: 'm/hat', label: 'Hat', kind: 'hat' as const };
   assert.ok(controllerSvg('flightstick', [hat], { live: new Map([['m/hat', { x: 0, y: -1 }]]) }).includes('cx="50" cy="45" r="2" class="knob"'), 'the hat shows its way');
 });

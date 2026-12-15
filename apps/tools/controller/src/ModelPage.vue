@@ -230,7 +230,7 @@ const liveValues = computed(() => {
   return out;
 });
 const svg = computed(() => (model.value ? controllerSvg(model.value.type, inputs.value, {
-  highlight: hovered.value ? new Set([...lit.value, hovered.value]) : lit.value, selected: selected.value, live: liveValues.value,
+  highlight: hovered.value ? new Set([...lit.value, hovered.value]) : lit.value, selected: selected.value, live: liveValues.value, style: false,
 }) : ''));
 
 // --- As the game reads it: the layout's default actions flown by the game's own code
