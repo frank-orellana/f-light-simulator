@@ -94,7 +94,7 @@ export const es = {
     captureWith: (name: string) => `Capturar con ${name}`,
     connectToCapture: 'Conecta este control en este navegador para capturar sus entradas.',
     ship: 'Publicar',
-    unship: 'Dejar de publicar',
+    unship: 'Despublicar',
     shipUnconfirmed: (n: number) => `${n} ${n === 1 ? 'dato de este mapeo aún no está probado' : 'datos de este mapeo aún no están probados'}. ¿Publicarlo de todos modos?`,
     appliesHere: 'aplica aquí',
     issueStates: { open: 'Abierto', fixed: 'Resuelto' },

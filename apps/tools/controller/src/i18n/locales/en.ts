@@ -94,7 +94,7 @@ export const en = {
     captureWith: (name: string) => `Capture with ${name}`,
     connectToCapture: 'Connect this controller in this browser to capture its inputs.',
     ship: 'Ship',
-    unship: 'Stop shipping',
+    unship: 'Unship',
     shipUnconfirmed: (n: number) => `${n} ${n === 1 ? 'fact in this layout is' : 'facts in this layout are'} not tested yet. Ship it anyway?`,
     appliesHere: 'applies here',
     issueStates: { open: 'Open', fixed: 'Fixed' },
