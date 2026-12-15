@@ -39,6 +39,8 @@ import { tiled } from './tiles';
 export const KINDS = ['round', 'tall', 'spread', 'spruce', 'bush'] as const;
 export type Kind = (typeof KINDS)[number];
 
+type Crop = [number, number, number, number];
+
 /** What trees.py says of the trees (trees.json), for a tree 1 m tall in the game's axes. */
 interface TreesInfo {
   kinds: Kind[];
@@ -48,6 +50,12 @@ interface TreesInfo {
   grid: number; centre: [number, number, number]; radius: number;
   /** Atlas u from which it is bark, in the trunks' UVs. */
   barkU: number;
+  /**
+   * The part of the pictures that shows anything, per kind (billboards: and view): left, bottom,
+   * right, top, 0 to 1. Only that is drawn: trees overlap many deep, and an empty pixel costs a
+   * slow GPU as much as a tree's.
+   */
+  crops: { billboards: Crop[][]; impostor: Crop[] };
   triangles: Record<Kind, { trunk: number; clusters: number }>;
 }
 
@@ -220,7 +228,8 @@ const worldVertex = /* glsl */ `
     vec3 up = vec3(0.0, 1.0, 0.0) - view * view.y;
     up = dot(up, up) > 1e-6 ? normalize(up) : vec3(0.0, 0.0, 1.0);
     vec3 right = cross(view, up);
-    vec2 corner = sign(position.xy) * 0.5;
+    vec4 crop = treeCrops[int(tint.w + 0.5)];
+    vec2 corner = mix(crop.xy, crop.zw, step(0.0, position.xy)) - 0.5;
     worldPos = vec4(centre + (right * corner.x + up * corner.y) * 2.0 * size, 1.0);
     vec3 local = normalize(transpose(mat3(finalWorld)) * view);
     local.y = max(local.y, 0.0);
@@ -303,6 +312,7 @@ class TreeLook extends MaterialPluginBase {
     this._enable(true);
   }
 
+  private crops?: Float32Array;
   private get impostor() { return this.look.leaves === 'impostor'; }
   override getClassName() { return 'TreeLook'; }
   override prepareDefines(defines: Record<string, unknown>) {
@@ -326,11 +336,13 @@ uniform vec4 treeLook;
 uniform vec3 treeCentre;
 uniform vec4 treeSun;
 uniform vec3 treeSunColour;
+uniform vec4 treeCrops[${KINDS.length}];
 #endif`;
     return {
       ubo: [
         { name: 'treeLook', size: 4, type: 'vec4' }, { name: 'treeCentre', size: 3, type: 'vec3' },
         { name: 'treeSun', size: 4, type: 'vec4' }, { name: 'treeSunColour', size: 3, type: 'vec3' },
+        { name: 'treeCrops', size: 4, type: 'vec4', arraySize: KINDS.length },
       ],
       vertex: declarations,
       fragment: declarations,
@@ -351,6 +363,7 @@ uniform vec3 treeSunColour;
       ubo.updateFloat3('treeSunColour', 0, 0, 0);
     }
     if (this.impostor) {
+      ubo.updateFloatArray('treeCrops', this.crops ??= new Float32Array(this.trees.info.crops.impostor.flat()));
       ubo.setTexture('impostorAlbedo', this.trees.impostor);
       ubo.setTexture('impostorNormal', this.trees.impostorNormal);
     }
@@ -392,10 +405,10 @@ uniform vec3 treeSunColour;
  * the camera), the billboards (the impostors reach as far as the trees do); and whether near
  * trees have a core. Each fades into the next over the last BAND of its reach.
  */
-const LEVELS: Record<SceneryDetail, { near: number; billboards: number; core: boolean }> = {
-  low: { near: 0, billboards: 300, core: false },
-  medium: { near: 100, billboards: 500, core: false },
-  high: { near: 150, billboards: 600, core: true },
+const LEVELS: Record<SceneryDetail, { near: number; billboards: number; quads: number; core: boolean }> = {
+  low: { near: 0, billboards: 300, quads: 6, core: false },
+  medium: { near: 100, billboards: 500, quads: 6, core: false },
+  high: { near: 150, billboards: 600, quads: 6, core: true },
 };
 const BAND = 0.15;
 /** Tile sides per level, m: small near, where a tile's trees cost the most. */
@@ -418,23 +431,29 @@ function treeMaterial(scene: Scene, name: string, trees: Trees, texture: Texture
 }
 
 /**
- * Crossed billboards of one kind: 6 quads through the trunk, evenly apart, each showing the
+ * Crossed billboards of one kind: quads of the picture's 6 views through the trunk, evenly apart, each showing the
  * view of the tree from its side (row `row` of rows in the picture). half: the quads' half
  * size (the views frame 1.2 m round (0, 0.5)), smaller to shrink the picture round its
- * centre. Normals out from the crown's centre, so it is lit round.
+ * centre; crops: the part of each view drawn. Normals out from the crown's centre, so it is
+ * lit round.
  */
-function crossedBillboards(scene: Scene, name: string, sides: number, row: number, rows: number, half = 0.6) {
+function crossedBillboards(scene: Scene, name: string, crops: Crop[], quads: number, row: number, rows: number, half = 0.6) {
+  const sides = crops.length;
   const up = Vector3.Up(), c = new Vector3(0, 0.5, 0);
   const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
-  for (let q = 0; q < sides; q++) {
+  for (let q = 0; q < sides; q += sides / quads) {
     const a = (q * Math.PI) / sides, view = new Vector3(Math.sin(a), 0, Math.cos(a));
     const right = Vector3.Cross(view, up), base = positions.length / 3;
-    for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      const p = c.add(right.scale(cx * half)).add(up.scale(cy * half));
-      const n = p.subtract(c).normalize().add(view.scale(0.3)).normalize();
+    const place = (x: number, y: number) => right.scale((2 * x - 1) * half).add(up.scale((2 * y - 1) * half));
+    // As the whole quad's corners have them, so the light does not depend on the crop.
+    const normal = (x: number, y: number) => place(x, y).normalize().add(view.scale(0.3)).normalize();
+    const [x0, y0, x1, y1] = crops[q];
+    for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) {
+      const p = c.add(place(x, y));
+      const n = Vector3.Lerp(Vector3.Lerp(normal(0, 0), normal(1, 0), x), Vector3.Lerp(normal(0, 1), normal(1, 1), x), y);
       positions.push(p.x, p.y, p.z);
       normals.push(n.x, n.y, n.z);
-      uvs.push((q + (cx + 1) / 2) / sides, (row + (cy + 1) / 2) / rows);
+      uvs.push((q + x) / sides, (row + y) / rows);
     }
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
@@ -445,7 +464,7 @@ function crossedBillboards(scene: Scene, name: string, sides: number, row: numbe
   return mesh;
 }
 
-/** The impostor's quad: corners by the sign of x, y; its box holds a tree 1 m tall. */
+/** The impostor's quad: corners by the sign of x, y (the shader crops it); its box holds a tree 1 m tall. */
 function impostorQuad(scene: Scene, name: string, radius: number) {
   const data = new VertexData();
   data.positions = [-radius, -0.25, -radius, radius, -0.25, radius, radius, 1, -radius, -radius, 1, radius];
@@ -479,8 +498,8 @@ export function createWorldImpostorTemplate(scene: Scene, impostors: TreeImposto
   return { quad, material };
 }
 
-export function treeMeshes(scene: Scene, trees: Trees): TreeMeshes {
-  const { kinds, sides, radius } = trees.info;
+export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides): TreeMeshes {
+  const { kinds, crops, radius } = trees.info;
   const bark = treeMaterial(scene, 'treeBark', trees, trees.bark, { leaves: 'none' });
   bark.bumpTexture = trees.barkNormal;
   const leaves = treeMaterial(scene, 'treeClusters', trees, trees.sprigs, { leaves: 'all', facing: true, through: 0.9 });
@@ -506,12 +525,12 @@ export function treeMeshes(scene: Scene, trees: Trees): TreeMeshes {
       return m;
     }),
     cores: kinds.map((k, i) => {
-      const m = crossedBillboards(scene, `treeCore_${k}`, sides, i, kinds.length, 0.48);
+      const m = crossedBillboards(scene, `treeCore_${k}`, crops.billboards[i], quads, i, kinds.length, 0.48);
       m.material = core;
       return m;
     }),
     billboards: kinds.map((k, i) => {
-      const m = crossedBillboards(scene, `treeBillboards_${k}`, sides, 2 * i, 2 * kinds.length);
+      const m = crossedBillboards(scene, `treeBillboards_${k}`, crops.billboards[i], quads, 2 * i, 2 * kinds.length);
       m.material = billboard;
       return m;
     }),
@@ -537,8 +556,8 @@ export interface Planted {
  * drawn near only (add's near), in tiles of their own.
  */
 export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reach: number, split: boolean) {
-  const { near: end0, billboards: end1, core } = LEVELS[scenery];
-  const meshes = treeMeshes(scene, trees);
+  const { near: end0, billboards: end1, quads, core } = LEVELS[scenery];
+  const meshes = treeMeshes(scene, trees, quads);
   const nearMeshes = [meshes.trunks, meshes.clusters, ...core ? [meshes.cores] : []];
   const materials = (list: Mesh[][]) => [...new Set(list.flat().map((m) => m.material!))];
   if (end0) for (const m of materials(nearMeshes)) fadeWithDistance(m, end0 * (1 - BAND), end0);

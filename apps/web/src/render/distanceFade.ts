@@ -5,6 +5,10 @@
 // A level of detail can also fade in, between inFrom and inTo: with the same range as the
 // fade-out of the level before it, the two dithers are each other's complement, so every
 // pixel shows one or the other.
+// With trees as thin instances, a tile holds trees near and far, so most are wholly out of one
+// level's range. Those are dropped in the vertex shader: left to the pixels, the trees beside the
+// camera were drawn as large as the screen in the far levels too, only to discard every pixel
+// (a third of the frame in the woods on a slow GPU).
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
@@ -20,6 +24,9 @@ class DistanceFade extends MaterialPluginBase {
   override getUniforms() {
     return {
       ubo: [{ name: 'fadeRange', size: 4, type: 'vec4' }],
+      vertex: `#ifdef DISTANCE_FADE
+uniform vec4 fadeRange;
+#endif`,
       fragment: `#ifdef DISTANCE_FADE
 uniform vec4 fadeRange;
 #endif`,
@@ -28,8 +35,20 @@ uniform vec4 fadeRange;
   override bindForSubMesh(ubo: UniformBuffer) {
     ubo.updateFloat4('fadeRange', ...this.range);
   }
-  override getCustomCode(shaderType: string) {
-    if (shaderType !== 'fragment') return null;
+  override getCustomCode(shaderType: string): Record<string, string> {
+    if (shaderType !== 'fragment') {
+      return {
+        // A tree is 1 m tall in its own axes, and no part of its pictures is farther from its
+        // foot than 1.6 times its height. Every corner at one point: nothing is drawn.
+        CUSTOM_VERTEX_MAIN_END: `
+#ifdef DISTANCE_FADE
+  {
+    float seen = distance(finalWorld[3].xyz, vEyePosition.xyz), size = 1.6 * length(finalWorld[1].xyz);
+    if (seen - size > fadeRange.w || seen + size < fadeRange.x) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+  }
+#endif`,
+      };
+    }
     return {
       // Positions and the eye are both relative to the floating origin: their distance is true.
       CUSTOM_FRAGMENT_MAIN_BEGIN: `
@@ -52,7 +71,8 @@ uniform vec4 fadeRange;
 
 /**
  * Fades the material out between from and to metres from the camera, and in between inFrom
- * and inTo (by default it is there from the start).
+ * and inTo (by default it is there from the start). For trees (vegetation.ts): instances of a
+ * mesh 1 m tall standing at its origin.
  */
 export function fadeWithDistance(material: Material, from: number, to: number, inFrom = -2, inTo = -1) {
   new DistanceFade(material, [inFrom, inTo, from, to]);

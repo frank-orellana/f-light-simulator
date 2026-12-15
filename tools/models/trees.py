@@ -638,6 +638,27 @@ for v in KINDS:   # bottom up in the billboards' pictures, left to right in the 
     scene.view_settings.view_transform = 'Raw'
     impostor_normal.append(impostor_views((t, l), normal))
     scene.view_settings.view_transform = 'Standard'
+
+
+def bounds(views, margin):
+    """The part of the views (alike in size) that shows anything: left, bottom, right, top, 0 to 1.
+    The game draws no more of the quads: empty pixels cost as much as a tree's."""
+    seen = np.max([v[..., 3] for v in views], axis=0) > 0.3
+    size = seen.shape[0]
+    ys, xs = np.where(seen)
+    low = [max(0, int(v.min()) - margin) / size for v in (xs, ys)]
+    high = [min(size, int(v.max()) + 1 + margin) / size for v in (xs, ys)]
+    return [round(v, 4) for v in low + high]
+
+
+def cells(sheet, size):
+    return [sheet[y:y + size, x:x + size] for y in range(0, sheet.shape[0], size) for x in range(0, sheet.shape[1], size)]
+
+
+crops = {
+    'billboards': [[bounds([view], 3) for view in cells(sheet, VIEW)] for sheet in billboards[::2]],
+    'impostor': [bounds(cells(sheet, CELL), 2) for sheet in impostor],
+}
 for k in range(0, len(billboards), 2):   # the leaves' cover where the tree is, transparent elsewhere
     billboards[k + 1][..., 3] = billboards[k][..., 3]
 save(dilate(np.concatenate(billboards, axis=0), 6), 'billboards.png')
@@ -645,13 +666,13 @@ save(dilate(np.concatenate(crowns, axis=0), 6), 'crowns.png')
 save(dilate(np.concatenate(impostor, axis=1), 4), 'impostor.png')
 save(dilate(np.concatenate(impostor_normal, axis=1), 4), 'impostor-normal.png', data=True)
 
-cells = []
+sprigs = []
 for k in range(4):
     o = sprig(k).mesh(f'sprig{k}')
     o.data.materials.append(colour)
-    cells.append(shoot(Vector((0, 0, 0)), Vector((0, -1, 0)), SPRIG, 256))
+    sprigs.append(shoot(Vector((0, 0, 0)), Vector((0, -1, 0)), SPRIG, 256))
     o.hide_render = True
-save(np.concatenate([np.concatenate(cells[0:2], axis=1), np.concatenate(cells[2:4], axis=1)], axis=0), 'sprigs.png')
+save(np.concatenate([np.concatenate(sprigs[0:2], axis=1), np.concatenate(sprigs[2:4], axis=1)], axis=0), 'sprigs.png')
 for name, out in (('Bark012_Color.jpg', 'bark.jpg'), ('Bark012_NormalGL.jpg', 'bark-normal.jpg')):
     image = bpy.data.images.load(os.path.join(TEXTURES, name))   # 1024 px is plenty for a trunk
     image.colorspace_settings.name = 'Non-Color'
@@ -668,6 +689,7 @@ json.dump({
     'centre': [-centre.x, centre.z, -centre.y],
     'radius': radius,
     'barkU': BARK_U,
+    'crops': crops,
     'triangles': triangles,
 }, open(os.path.join(OUT, 'trees.json'), 'w'), indent=2)
 print('TREES ' + ', '.join(f"{k}: trunk {n['trunk']}, clusters {n['clusters']}" for k, n in triangles.items()))

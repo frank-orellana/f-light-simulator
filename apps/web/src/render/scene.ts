@@ -3,6 +3,7 @@ import '@babylonjs/core/Engines/AbstractEngine/abstractEngine.timeQuery';
 import '@babylonjs/core/Engines/Extensions/engine.query';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation';
+import { RenderingGroup } from '@babylonjs/core/Rendering/renderingGroup';
 import { Scene } from '@babylonjs/core/scene';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
@@ -174,6 +175,9 @@ export function startRenderer(
   });
   const scene = new Scene(engine);
   scene.skipPointerMovePicking = true; // nothing in the scene is picked with the pointer
+  // What is cut out (the trees) from near to far: they overlap many deep, and what is behind a
+  // tree already drawn is skipped. Babylon's own order is by material.
+  scene.setRenderingOrder(0, null, RenderingGroup.frontToBackSortCompare, null);
   scene.clearColor = new Color4(0.55, 0.72, 0.92, 1);
   // Haze: the ground fades into the sky before the cameras' far end (12 km), so the world's
   // terrain (worldTerrain.ts) has no visible edge.
