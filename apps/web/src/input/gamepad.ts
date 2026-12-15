@@ -5,7 +5,7 @@
 import { computed, ref, shallowRef, watchEffect, type Ref } from 'vue';
 import { controllerKey, describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
 import {
-  CONTROL_NAMES, DigitalSticks, InputArbiter, readControls, readRaw,
+  CONTROL_NAMES, DigitalSticks, InputArbiter, rampsLikeKeys, readControls, readRaw,
   type ControlName, type SourceReading, type SwitchSteps,
 } from '@f-light/core/input';
 import { mappingInMode, type Profile } from '@f-light/core/profile';
@@ -115,8 +115,8 @@ export function useGamepad(profile: Ref<Profile>) {
         if (!m) continue;
         const c = readControls(values, m, steps.get(g.index));
         const ramp = ramps.get(g.index)!;
-        // Only d-pad directions ramp; sticks, wheels and pedals read as they are.
-        for (const axis of ['roll', 'pitch', 'yaw'] as const) if (m[axis]?.hat) c[axis] = ramp.read(axis, c[axis], dt);
+        // Only d-pads and pairs of buttons ramp; sticks, wheels and pedals read as they are.
+        for (const axis of ['roll', 'pitch', 'yaw'] as const) if (rampsLikeKeys(m[axis], g.axes.length)) c[axis] = ramp.read(axis, c[axis], dt);
         const bound = new Set<ControlName>();
         for (const name of CONTROL_NAMES) if (m[name]) bound.add(name);
         readings.push({ id: `pad-${g.index}`, controls: c, bound });

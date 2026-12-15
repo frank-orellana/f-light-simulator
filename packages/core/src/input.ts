@@ -583,6 +583,13 @@ export class DigitalSticks {
   }
 }
 
+/** Whether a centred control is on/off inputs that should ramp like keys: a d-pad, or a split
+ *  pair whose two halves are both buttons (raw channels at or past the pad's axes). */
+export function rampsLikeKeys(b: Binding | undefined, axes: number): boolean {
+  if (!b) return false;
+  return !!b.hat || (!!b.opposite && b.channel >= axes && b.opposite.channel >= axes);
+}
+
 /** Self-centring controls: -1..1 around the captured rest position, or a split pair's
  *  difference, through the binding's dead zone. */
 export function readCentred(raw: number[], b: Binding): number {
