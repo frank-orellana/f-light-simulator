@@ -109,6 +109,8 @@ export class Quadcopter implements FlightModel {
   /** The flight controller's memory: rate integrals (roll, pitch, yaw), last rates, climb integral. */
   private readonly integral = vec3();
   private readonly lastRate = vec3();
+  /** Seconds spent in its own prop wash: the wobble's clock. */
+  private washTime = 0;
   private climbIntegral = 0;
   private armed = false;
   /**
@@ -186,6 +188,7 @@ export class Quadcopter implements FlightModel {
 
   reset(at: Vec3, heading = 0, spawn?: SpawnOptions) {
     this.state = this.parked(at, heading);
+    this.washTime = 0;
     if (spawn?.agl && spawn.agl > 0) {
       this.armed = true;
       this.waited = AUTO_ARM_SECONDS;
@@ -244,6 +247,19 @@ export class Quadcopter implements FlightModel {
     }
     moment[0] += s.rates[2] * momentum;
     moment[2] -= s.rates[0] * momentum;
+    // Prop wash: sinking straight down into its own downwash (about as fast as the props push
+    // air through), the props churn turbulent air and the frame wobbles; moving across, it
+    // leaves the wash behind. Deterministic beats, so a flight replays the same.
+    const induced = Math.sqrt(Math.max(0, thrust) / (2 * air.density * 4 * area)), sink = -vb[1];
+    if (dir > 0 && sink > 0 && induced > 0.1) {
+      const into = Math.max(0, 1 - Math.abs(sink / induced - 1)) / (1 + (across / induced) ** 2);
+      if (into > 0) {
+        this.washTime += dt;
+        const t = this.washTime, k = PROP_WASH * into * thrust * Math.hypot(this.at[0][0], this.at[0][2]);
+        moment[0] += k * (Math.sin(41 * t) + 0.7 * Math.sin(67 * t + 1));
+        moment[2] += k * (Math.sin(47 * t + 2) + 0.7 * Math.sin(73 * t));
+      }
+    }
     // Each motor drew on the same pack: one sag for all four, a little understated.
     Object.assign(this.power, { rpm, amps, thrust, volts, charge: this.motors[0].state.charge });
 
@@ -465,3 +481,5 @@ export function groundEffect(height: number, radius: number, upright = 1, advanc
   return 1 / (1 - r * r * upright / (1 + advance * advance));
 }
 const GROUND_LEAST = 0.7;
+/** Prop wash: the wobbling torque at its worst, a share of the thrust times a motor's arm. */
+const PROP_WASH = 0.05; // ESTIMATE

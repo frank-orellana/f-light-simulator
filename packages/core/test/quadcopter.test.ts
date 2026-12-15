@@ -296,3 +296,19 @@ test('ground effect: a prop close over the ground pushes harder, gone a few diam
   };
   assert.ok(climb(0.06) > climb(10) + 0.1, `${climb(0.06)} against ${climb(10)}`);
 });
+
+test('prop wash: sinking straight down into its own wash, a whoop wobbles; hovering or sinking while moving, it does not', () => {
+  const wobble = (sink: number, across = 0) => {
+    const q = hovering('acro');
+    let most = 0;
+    for (let i = 0; i < 240; i++) {
+      q.state.velocity[1] = -sink; q.state.velocity[2] = across;
+      q.step({ ...NEUTRAL, throttle: q.hoverOutput }, 1 / 240, FLAT_WORLD);
+      most = Math.max(most, Math.hypot(q.state.rates[0], q.state.rates[2]));
+    }
+    return most;
+  };
+  const calm = wobble(0), washed = wobble(3), moving = wobble(3, 8);
+  assert.ok(washed > 3 * calm, `${washed} against ${calm} rad/s`);
+  assert.ok(moving < washed / 3, `${moving} moving across`);
+});
