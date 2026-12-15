@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
     "start": "node --watch --watch-preserve-output src/server.ts",
     "serve": "node src/server.ts",
     "seed": "node src/seed.ts",

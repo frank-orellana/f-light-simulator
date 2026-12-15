@@ -6,7 +6,7 @@
 import { computed, ref } from 'vue';
 import { AUX_GROUP_NAMES, AUX_GROUPS, auxChannelsTaken } from '@f-light/core/auxGroups';
 import {
-  auxSteps, CONTROL_NAMES, readControls,
+  auxSteps, CONTROL_NAMES, isCentredAux, isNudgeAux, readControls,
   type AuxName, type Binding, type Mapping, type SwitchSteps,
 } from '@f-light/core/input';
 import { assistFromSwitch } from '@f-light/core/assist';
@@ -36,7 +36,7 @@ const shown = (name: AuxName) => auxValue(name, values.value[name]);
  * Extra buttons being asked for after the switch's first: the one that steps down, or one per
  * position (got: those found so far). null: assigning the switch itself, as usual.
  */
-const extra = ref<{ kind: 'down' } | { kind: 'each'; got: number[]; total: number } | null>(null);
+const extra = ref<{ kind: 'down' | 'otherWay' } | { kind: 'each'; got: number[]; total: number; none?: number } | null>(null);
 
 // Assigning by moving it, skipping channels the sticks use and those of other switches of the
 // same aircraft or of every aircraft (and, for extra buttons, the switch's own): a switch may
@@ -44,7 +44,8 @@ const extra = ref<{ kind: 'down' } | { kind: 'each'; got: number[]; total: numbe
 const used = (name: AuxName) => [
   ...CONTROL_NAMES.flatMap((n) => props.mapping[n]?.channel ?? []),
   ...auxChannelsTaken(name, props.mapping),
-  ...(extra.value?.kind === 'down' ? [props.mapping[name]?.channel ?? -1] : []),
+  // (A hat's other way is on its own channel.)
+  ...((extra.value?.kind === 'down' || extra.value?.kind === 'otherWay') && !props.mapping[name]?.hat ? [props.mapping[name]?.channel ?? -1] : []),
   ...(extra.value?.kind === 'each' ? extra.value.got : []),
 ];
 const { assigning, candidate, countdown, start, done, cancel: stop } = useAuxAssign(raw, used, found);
@@ -66,24 +67,46 @@ function clear(name: AuxName) {
 
 /** A switch's binding without the ways it is used, to set one of them. */
 function plain(b: Binding): Binding {
-  const { step: _s, opposite: _o, each: _e, positions: _p, ...rest } = b;
+  const { step: _s, opposite: _o, each: _e, none: _n, positions: _p, ...rest } = b;
   return rest;
 }
-const button = (b: Binding): Binding => ({ channel: b.channel, rest: b.rest, min: b.min, max: b.max, sign: b.sign });
+const button = (b: Binding): Binding => ({ channel: b.channel, rest: b.rest, min: b.min, max: b.max, sign: b.sign, ...(b.hat ? { hat: b.hat } : {}) });
 
 function found(name: AuxName, b: Binding) {
   const x = extra.value;
   const now = props.mapping[name];
   if (!x || !now) { emit('bind', name, b); return; }
-  if (x.kind === 'down') {
+  if (x.kind !== 'each') {
+    // The button that steps down, or a centred lever's other way (no stepping).
     extra.value = null;
-    emit('bind', name, { ...plain(now), step: true, opposite: button(b) });
+    emit('bind', name, { ...plain(now), ...(x.kind === 'down' ? { step: true } : {}), opposite: button(b) });
     return;
   }
   x.got.push(b.channel);
-  if (x.got.length < x.total) { start(name); return; }
+  if (eachAt(x) < x.total) { start(name); return; }
+  finishEach(name, x);
+}
+type EachAsk = { got: number[]; total: number; none?: number };
+/** The position being asked for: the buttons found so far, and the one with none. */
+const eachAt = (x: EachAsk) => x.got.length + (x.none !== undefined ? 1 : 0);
+function finishEach(name: AuxName, x: EachAsk) {
+  const now = props.mapping[name];
   extra.value = null;
-  emit('bind', name, { ...plain(now), channel: x.got[0], rest: 0, min: 0, max: 1, sign: 1, each: [...x.got] });
+  if (!now || !x.got.length) return;
+  emit('bind', name, {
+    ...plain(now), channel: x.got[0], rest: 0, min: 0, max: 1, sign: 1, each: [...x.got],
+    ...(x.none !== undefined ? { none: x.none } : {}),
+  });
+}
+/** A radio's switch sent as buttons: the position being asked for sends none (its middle). */
+const canSkip = computed(() => extra.value?.kind === 'each' && extra.value.none === undefined && extra.value.total >= 3);
+function noButton(name: AuxName) {
+  const x = extra.value;
+  if (x?.kind !== 'each') return;
+  x.none = eachAt(x);
+  if (eachAt(x) < x.total) { start(name); return; }
+  stop();
+  finishEach(name, x);
 }
 
 type How = 'hold' | 'round' | 'updown' | 'each';
@@ -93,8 +116,17 @@ function howOf(b: Binding): How {
   if (!b.step) return 'hold';
   return b.opposite ? 'updown' : 'round';
 }
-/** Buttons (or a switch already on buttons): they can step or have one per position. */
-const onButtons = (b: Binding) => !!b.each || (b.min === 0 && b.max === 1);
+/** A centred lever (trim, look) or a nudged one (the collective) on one button: a second button
+ *  can move it the other way. */
+const needsOtherWay = (name: AuxName, b: Binding) => (isCentredAux(name) || isNudgeAux(name)) && !b.hat && !b.opposite && b.min === 0 && b.max === 1;
+function assignOtherWay(name: AuxName) {
+  extra.value = { kind: 'otherWay' };
+  start(name);
+}
+/** Buttons, or a hat stepping it (or a switch already on buttons): they can step or have one per position. */
+const onButtons = (b: Binding) => !!b.each || (b.min === 0 && b.max === 1) || (!!b.hat && !!b.step);
+/** A hat steps round or up and down only: it has no positions to hold or buttons to list. */
+const howsFor = (b: Binding): How[] => (b.hat ? ['round', 'updown'] : HOWS);
 function setHow(name: AuxName, e: Event) {
   const b = props.mapping[name];
   if (!b) return;
@@ -115,7 +147,8 @@ const prompt = computed(() => {
   if (!name) return '';
   const x = extra.value;
   if (x?.kind === 'down') return t.assignDown(t.auxControls[name]);
-  if (x?.kind === 'each') return t.assignEach(t.auxControls[name], positionName(name, x.got.length, x.total));
+  if (x?.kind === 'otherWay') return t.assignOtherWay(t.auxControls[name]);
+  if (x?.kind === 'each') return t.assignEach(t.auxControls[name], positionName(name, eachAt(x), x.total));
   return t.assignHelp(t.auxControls[name]);
 });
 
@@ -164,6 +197,7 @@ function invert(name: AuxName) {
       <div v-if="assigning === name" class="found" role="status">
         <span>{{ prompt }}<br><span class="muted">{{ candidate ? t.guided.got(inputLabel(candidate, axes)) : t.waiting }}<template v-if="candidate"> · {{ t.autoNext(countdown) }}</template></span></span>
         <button class="light" :disabled="!candidate" @click="done">{{ t.assignDone }}</button>
+        <button v-if="canSkip" :title="t.noButtonNote" @click="noButton(name)">{{ t.noButton }}</button>
         <button @click="cancel">{{ t.cancel }}</button>
       </div>
       <div v-if="open === name && mapping[name]" class="extra">
@@ -171,7 +205,7 @@ function invert(name: AuxName) {
           v-if="steppable(name) && onButtons(mapping[name]!)" :aria-label="t.switchHow" :title="t.switchHowNote"
           :value="howOf(mapping[name]!)" @change="setHow(name, $event)"
         >
-          <option v-for="h in HOWS" :key="h" :value="h">{{ t.switchHows[h] }}</option>
+          <option v-for="h in howsFor(mapping[name]!)" :key="h" :value="h">{{ t.switchHows[h] }}</option>
         </select>
         <select
           v-if="name === 'flightMode' && !mapping[name]!.step && !mapping[name]!.each"
@@ -183,6 +217,7 @@ function invert(name: AuxName) {
         <label v-if="name === 'flightMode' && mapping[name]!.step" :title="t.stepEasyNote">
           <input type="checkbox" :checked="!!mapping[name]!.easy" @change="toggleEasy"> {{ t.stepEasy }}
         </label>
+        <button v-if="needsOtherWay(name, mapping[name]!)" :title="t.otherWayNote" @click="assignOtherWay(name)">{{ t.otherWay }}</button>
         <button @click="assign(name)">{{ t.setupScreen.reassign }}</button>
         <button @click="invert(name)">{{ t.invert }}</button>
         <button @click="clear(name)">{{ t.clear }}</button>

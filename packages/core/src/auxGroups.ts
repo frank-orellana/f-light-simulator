@@ -5,7 +5,7 @@
 import { auxWay, type AuxName, type Mapping } from './input.ts';
 
 export const AUX_GROUPS = {
-  all: ['flightMode', 'rescue'],
+  all: ['flightMode', 'rescue', 'rates'],
   drones: ['arm', 'turtle'],
   airplanes: ['flaps', 'gear', 'brake', 'parkingBrake', 'spoilers', 'trim', 'engineStop'],
   helicopter: ['collective', 'throttleHold', 'governor', 'twistGrip'],

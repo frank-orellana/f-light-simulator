@@ -95,3 +95,12 @@ test('following views fly as far as the world terrain is baked; the RC pilot kee
   assert.ok(!insideField(MARSHFIELD, 9000, 0, true, 2));
   assert.ok(flyingArea(MARSHFIELD, true, 30) <= MARSHFIELD.perimeter.following);
 });
+
+test("the town airfield's windsock stands on open ground inside the field", async () => {
+  const { TOWN_AIRFIELD } = await import('../src/town.ts');
+  const sock = TOWN_AIRFIELD.airportMeta!.windsock!;
+  for (const s of TOWN_AIRFIELD.structures ?? []) {
+    const inside = Math.abs(sock.x - s.x) < (s.width ?? 0) / 2 + 8 && Math.abs(sock.z - s.z) < (s.length ?? 0) / 2 + 8;
+    assert.ok(!inside, `windsock on ${s.kind} at ${s.x}, ${s.z}`);
+  }
+});

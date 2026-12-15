@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { combineInputs, DigitalSticks, DIGITAL_START, NEUTRAL } from '../src/input.ts';
+import { combineInputs, DigitalSticks, DIGITAL_START, NEUTRAL, rampsLikeKeys } from '../src/input.ts';
 import { AUX_GROUPS } from '../src/auxGroups.ts';
 import { bindKey, defaultKeyRates, defaultKeys, KEY_ACTIONS, KEY_GROUPS, KEY_SWITCHES, normalizeKeyRates, normalizeKeys } from '../src/keys.ts';
 import { migrateProfile } from '../src/profile.ts';
@@ -84,4 +84,25 @@ test('arm: any input that arms the motors arms them (the keyboard over a switch 
   const radio = { ...NEUTRAL, aux: { arm: 0, turtle: 0 } };
   const keys = { ...NEUTRAL, aux: { arm: 1, turtle: 1 } };
   assert.deepEqual(combineInputs([keys, radio]).aux, { arm: 1, turtle: 0 });
+});
+
+test('the keyboard throttle stays where it is put, or springs back to the middle', async () => {
+  const { stepKeyThrottle, SPRING_THROTTLE_REST, normalizeKeyRates } = await import('../src/keys.ts');
+  assert.equal(stepKeyThrottle(0.8, 0, 1, 0.1), 0.8);
+  assert.ok(Math.abs(stepKeyThrottle(0.8, 1, 1, 0.1) - 0.9) < 1e-9);
+  assert.ok(Math.abs(stepKeyThrottle(0.8, 0, 1, 0.1, true) - 0.6) < 1e-9);
+  assert.equal(stepKeyThrottle(0.55, 0, 1, 0.1, true), SPRING_THROTTLE_REST);
+  assert.ok(Math.abs(stepKeyThrottle(0.5, -1, 1, 0.1, true) - 0.4) < 1e-9);
+  assert.equal(normalizeKeyRates({ springThrottle: true }).springThrottle, true);
+  assert.equal(normalizeKeyRates({ springThrottle: 'yes' }).springThrottle, undefined);
+});
+
+test('d-pads and pairs of buttons ramp like keys; sticks and analog pairs do not', () => {
+  const axes = 4;
+  const button = (channel: number) => ({ channel, sign: 1 as const, rest: 0, min: 0, max: 1 });
+  assert.equal(rampsLikeKeys({ ...button(6), opposite: button(7) }, axes), true);
+  assert.equal(rampsLikeKeys({ ...button(6), opposite: button(2) }, axes), false); // a trigger axis
+  assert.equal(rampsLikeKeys({ channel: 0, sign: 1, rest: 0, min: -1, max: 1 }, axes), false);
+  assert.equal(rampsLikeKeys({ channel: 9, sign: 1, rest: 0, min: -1, max: 1, hat: 'x' }, axes), true);
+  assert.equal(rampsLikeKeys(undefined, axes), false);
 });

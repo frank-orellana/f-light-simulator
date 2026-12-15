@@ -501,6 +501,7 @@ export const es = {
     outsideView: 'Cabina o exterior',
     engineStop: 'Parar motor',
     rescue: 'Rescate (volver a nivel)',
+    rates: 'Rates (bajos y altos)',
     twistGrip: 'Puño del acelerador (sin gobernador)',
   },
   setupScreen: { groups: {

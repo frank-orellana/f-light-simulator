@@ -19,6 +19,9 @@ const TEXTURE = 256;
 const YOKE_TURN = 2.5, YOKE_TRAVEL = 0.35;
 /** Rudder pedal travel, m per rad of rudder: full rudder (about 0.4 rad) pushes one pedal 8 cm. */
 const PEDAL_TRAVEL = 0.2;
+/** Push-pull knobs (throttle, mixture), out of the panel closed or cut off; the flaps lever's
+ *  travel down its slot from up to full. Shares of the cabin's width. */
+const KNOB_TRAVEL = 0.06, FLAP_LEVER_TRAVEL = 0.08;
 /** A helicopter's cyclic stick leans this many times its rotor disc's tilt (8° of tilt: 16°). */
 const CYCLIC_LEAN = 2;
 /** A helicopter's collective lever: raised this far at the top of its range, rad. */
@@ -73,6 +76,9 @@ const tachAngle = (rpm: number) => -125 + Math.min(TACH_TOP, Math.max(0, rpm)) /
 // A helicopter's dual tachometer: 0–120 % over the same sweep.
 const ROTOR_TOP = 120;
 const rotorAngle = (percent: number) => -125 + Math.min(ROTOR_TOP, Math.max(0, percent)) / ROTOR_TOP * 250;
+// A helicopter's manifold pressure: 10–35 inHg over the same sweep.
+const MAP_LOW = 10, MAP_TOP = 35;
+const manifoldAngle = (inHg: number) => -125 + (Math.min(MAP_TOP, Math.max(MAP_LOW, inHg)) - MAP_LOW) / (MAP_TOP - MAP_LOW) * 250;
 const vsiAngle = (fpm: number) => -90 + Math.min(2000, Math.max(-2000, fpm)) / 2000 * 170;
 // Fuel: empty to full over -60..60°. Turn coordinator: a standard rate turn (3°/s, two
 // minutes a full turn) banks its little airplane to the 20° marks.
@@ -105,6 +111,14 @@ const FACES: Record<string, Draw> = {
     g.fillText('E', c * 0.72, c * 1.42);
     g.fillStyle = '#f90';
     g.fillText('R', c * 1.28, c * 1.42);
+  },
+  manifold(g, c) { // a piston helicopter's manifold pressure, inHg (the limit is an estimate)
+    arc(g, c, manifoldAngle(15), manifoldAngle(25), '#2b2');
+    arc(g, c, manifoldAngle(25), manifoldAngle(25.4), '#e22');
+    scale(g, c, -125, 125, 25, 5, (i) => String(10 + 5 * i));
+    g.font = `bold ${c * 0.13}px sans-serif`; g.fillStyle = '#fff'; g.textAlign = 'center';
+    g.fillText('MAP', c, c * 1.38);
+    g.fillText('IN HG', c, c * 1.56);
   },
   vertical(g, c) {
     scale(g, c, -90, 80, 20, 5, (i) => (i ? String(i * 5) : '0'));
@@ -291,6 +305,9 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   const turn = dial('turn', -gap, top - gap);
   const tachometer = dial(heli ? 'rotorTach' : 'tachometer', 2 * gap, top);
   const fuel = dial('fuel', 2 * gap, top - gap);
+  // A helicopter's manifold pressure gauge, left of the airspeed (its power is set by it).
+  const manifold = heli ? dial('manifold', -2 * gap, top) : undefined;
+  const manifoldNeedle = manifold && needle(manifold.at, 0.85 * r);
   const speedNeedle = needle(airspeed.at, 0.85 * r);
   const hundreds = needle(altimeter.at, 0.85 * r);
   const thousands = needle(altimeter.at, 0.55 * r, 0.12 * r);
@@ -374,6 +391,41 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   box('bar', [2 * half, bar, bar], [0, 0, 0], black, wheel);
   for (const x of [-half, half]) box('grip', [bar * 1.2, horn, bar * 1.2], [x, horn / 2, 0], black, wheel);
   yoke.setEnabled(!heli);
+  // An airplane's lower panel: the throttle (black) and mixture (red) knobs right of the
+  // column, pulled out as they close; the flaps lever further right, down a notch at a time;
+  // the master and magneto switches on the left.
+  const knobs = new TransformNode('knobs', scene);
+  knobs.parent = node;
+  knobs.setEnabled(!heli);
+  const knobY = sill - 0.3 * w;
+  const plunger = (name: string, x: number, colour: StandardMaterial) => {
+    const at = new TransformNode(name, scene);
+    at.parent = knobs;
+    at.position.set(x, knobY, front);
+    const shaft = MeshBuilder.CreateCylinder(`${name}Shaft`, { diameter: 0.008 * w, height: 0.1 * w, tessellation: 8 }, scene);
+    shaft.rotation.x = Math.PI / 2;
+    shaft.position.z = 0.04 * w; // mostly inside the panel
+    shaft.material = frame;
+    shaft.parent = at;
+    const knob = MeshBuilder.CreateCylinder(`${name}Knob`, { diameter: 0.035 * w, height: 0.02 * w, tessellation: 16 }, scene);
+    knob.rotation.x = Math.PI / 2;
+    knob.position.z = -0.012 * w;
+    knob.material = colour;
+    knob.parent = at;
+    return at;
+  };
+  const throttleKnob = plunger('throttleKnob', 0.1 * w, black);
+  const mixtureKnob = plunger('mixtureKnob', 0.17 * w, paint('mixture', 0.7, 0.08, 0.06));
+  const flapTop = knobY + 0.05 * w;
+  box('flapSlot', [0.01 * w, 0.1 * w, 0.004 * w], [0.32 * w, flapTop - 0.04 * w, front - 0.002 * w], black, knobs);
+  const flapLever = box('flapLever', [0.04 * w, 0.012 * w, 0.03 * w], [0.32 * w, flapTop, front - 0.015 * w], frame, knobs);
+  const switchPlate = paint('switchPlate', 0.75, 0.1, 0.08);
+  for (const [i, name] of ['master', 'avionics', 'magnetos'].entries()) {
+    const x = -0.36 * w + i * 0.05 * w;
+    box(`${name}Base`, [0.03 * w, 0.05 * w, 0.004 * w], [x, knobY, front - 0.002 * w], name === 'master' ? switchPlate : black, knobs);
+    const toggle = box(`${name}Toggle`, [0.012 * w, 0.025 * w, 0.012 * w], [x, knobY + 0.008 * w, front - 0.01 * w], frame, knobs);
+    toggle.rotation.x = -0.4; // on: tipped up
+  }
   // A helicopter's cyclic stick between the knees, leaning as the rotor disc tilts, and its
   // collective lever at the seat's left, raised with the blade pitch.
   let cyclic: TransformNode | undefined, collective: TransformNode | undefined;
@@ -445,6 +497,7 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
       if (heli) {
         rpmNeedle.rotation.z = -rotorAngle((s.rotor?.engine ?? 0) * 100) * DEG;
         rotorNeedle!.rotation.z = -rotorAngle((s.rotor?.rpm ?? 0) * 100) * DEG;
+        if (manifoldNeedle) manifoldNeedle.rotation.z = -manifoldAngle(s.rotor?.manifold ?? MAP_LOW) * DEG;
       } else rpmNeedle.rotation.z = -tachAngle(s.power?.rpm ?? 0) * DEG;
       // Fuel not counted (the realistic setting off): the tanks stay full.
       fuelNeedle.rotation.z = -fuelAngle(s.power?.fuel ?? 1) * DEG;
@@ -482,6 +535,10 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
         // The disc tilts forward and right positive: the stick's top goes the same way.
         if (cyclic) cyclic.rotation.set((parts.discPitch ?? 0) * CYCLIC_LEAN, 0, -(parts.discRoll ?? 0) * CYCLIC_LEAN);
         if (collective) collective.rotation.x = -0.1 - (parts.collective ?? 0) * COLLECTIVE_RAISE; // the front end up
+        throttleKnob.position.z = front - (1 - (parts.throttle ?? 0)) * KNOB_TRAVEL * w;
+        mixtureKnob.position.z = front - (parts.cutoff ? KNOB_TRAVEL * w : 0);
+        // The flaps lever slides down its slot, a notch for each of 10°, 20° and 30°.
+        flapLever.position.y = flapTop - (parts.flapLever ?? 0) * FLAP_LEVER_TRAVEL * w;
       }
     },
     dispose() {

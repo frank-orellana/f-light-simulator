@@ -206,18 +206,17 @@ Known issues, to deal with later:
             - [ ] Ship both layouts: `pnpm controllers:export`.
       - [ ] HOTAS One in Firefox: its layout is empty; capture it (Firefox orders the channels
         its own way and names it `044f-b68d-T.Flight Hotas One`).
-      - [ ] A saved flight stick, yoke or wheel setup still swaps axes when the pilot changes
-        stick mode (`mappingInMode`); known setups no longer do.
-            - [ ] Make stick mode apply only to radios and gamepads everywhere.
-            - [ ] Say so in the setup.
       - [ ] Rudder from the twist or the rocker (the HOTAS One's 5/8-axis mode separates them):
             - [ ] Let the player pick a pedal-like rocker or the twist.
             - [ ] Suggest the rocker for rudder only when the twist is not mapped.
       - [P] Quest 3 remotes: record what they send and check it against the xr-standard mapping.
       - [ ] Remaining gaps from CONTROLLERS.md, Gaps (check each against the code first):
-            - [ ] Nudge (a lever or throttle from two buttons), lever stops on a button, up/down
-              stepping on a hat, and a radio switch sent as buttons with none for the middle.
-            - [ ] Split pairs of buttons ramp like keys and hats.
+            - [x] Nudge a lever from two buttons (the collective; 2026-12-15). Not yet the
+              throttle stick.
+            - [ ] Lever stops on a button.
+            - [x] Up/down stepping on a hat (2026-12-15).
+            - [x] A radio switch sent as buttons with none for the middle (2026-12-15).
+            - [x] Split pairs of buttons ramp like keys and hats (2026-12-15).
             - [ ] Built-in profiles, type templates and community defaults (`PRODUCTS` only
               names models).
             - [ ] Look up a guessed setup by browser and OS (`ControllerProfile.madeOn` is
@@ -231,7 +230,7 @@ Known issues, to deal with later:
       - [x] Elevator trim (MSFS puts it on the throttle's rocker): `trim`, a centred lever; held
         off centre it moves the trim, centred it stays. Keys I and K. Shown in the airplane
         controls OSD.
-      - [ ] Trim on two buttons in the controller setup (readControls reads such a pair).
+      - [x] Trim on two buttons in the controller setup (2026-12-15): Other way, beside Assign.
       - [x] Flaps up and down on two buttons (MSFS: two buttons on the throttle's back): step the
         flaps lever a notch per press, as a split pair of buttons.
       - [ ] Give the HOTAS One's two buttons flaps in the seed, once the owner says which.
@@ -250,7 +249,7 @@ Known issues, to deal with later:
       - [ ] Tune each airplane's own spoiler strength (`AirplaneSpec.spoilers`; all use the
         shared default for now).
       - [x] The in-game menu or pause on MENU, as on a gamepad's Start (`menu`, a press).
-      - [ ] A standard gamepad's Start (button 9) as the default for `menu`.
+      - [x] A standard gamepad's Start (button 9) as the default for `menu` (2026-12-15).
       - [x] Checklist display for full-size aircraft (the key left of 1, core `checklists.ts`).
       - [ ] Checklists as training steps.
 - [ ] The easy and trainer levels' own rates are still fixed.
@@ -258,7 +257,7 @@ Known issues, to deal with later:
       profile, opened from the selection screens, before or during a flight). Built: the FPV
       camera angle, and rates (a quad's Betaflight rates per axis, an airplane's dual rates and
       expo). Next:
-      - [ ] A rate switch: low/high rates on a controller switch.
+      - [x] A rate switch: low/high rates on a controller switch (2026-12-15, `rates`).
 - [ ] Realism setting, beside the assist level: relaxed (engine running, ready to go, quick
       resets) or realistic. Each realistic part on its own:
       - [ ] The setting itself (relaxed / realistic) in core settings and the menus.
@@ -330,13 +329,13 @@ The plan is TREES.md; steps in its order.
 - [ ] More airplanes, including aerobatic ones.
 - [ ] Full cockpits for the full-size aircraft, starting with the tourer. Now boxes: frame,
       window frames, seats, door panels, carpet and headliner (`render/cabin.ts`).
-      - [ ] A modelled panel with switches and levers that move.
+      - [x] A modelled panel with switches and levers that move (2026-12-15): throttle and
+        mixture knobs, flap lever, master, avionics and magneto switches (switches don't move yet).
 - [ ] Tourer follow-ups:
       - [ ] Tune the spiral and phugoid (big pitch swings hands off).
 - [ ] Helicopter follow-ups (`heliTrainer`, the 450; `heliPiston`, the piston trainer):
       - [ ] A start-up and spool-up procedure: both start spun up at their governed rpm.
-      - [ ] A manifold pressure gauge in the helicopter cabin (its cyclic, collective and dual
-        tachometer are in).
+      - [x] A manifold pressure gauge in the helicopter cabin (2026-12-15).
       - [ ] Validate the estimates (docs/aircraft-open-questions.md) with an RC pilot and a
         helicopter instructor; the 450 in acro tops out near 360°/s of its 400 (cyclic
         authority).
@@ -353,8 +352,6 @@ The plan is TREES.md; steps in its order.
       - [ ] Tune ground effect against the real whoop (an estimate).
       - [ ] The model (tools/models/quad.py): its canopy cheeks are still blocks.
       - [ ] The model: the props are flat blades in a blur disc when spinning, no motion blur.
-- [ ] Keyboard and quads: outside easy, hovering needs fine W/S taps (the throttle stays where
-      it is put); maybe a spring-centred keyboard throttle for quads.
 - [ ] Racer 5 follow-ups: tuning against a real 5" blackbox like the whoop's. Crash speeds are
       per quad now (`QuadSpec.crash`); the racer keeps the defaults (6 m/s landing, 7 m/s frame).
 - [ ] Glider:
@@ -445,7 +442,7 @@ The plan is TREES.md; steps in its order.
       - [ ] Placing and editing map objects in the editor.
 - [ ] Indoor maps (RACING.md, "Indoor maps"): floor, walls and ceiling, own lights, the room
       as the flying area; whoop tracks first.
-- [ ] Test field: more reference objects (buildings, hangar, windsock) once textures and
+- [ ] Test field: more reference objects (buildings, hangar; the town airfield has a windsock) once textures and
       models are in; measure each with the `performance` reports.
 
 ## Screen and settings
@@ -453,7 +450,6 @@ The plan is TREES.md; steps in its order.
       - [ ] B to open the menu in flight.
       - [ ] Controller focus and A/B hints on the selection screens.
       - [ ] A mission screen (missions aren't playable yet).
-      - [ ] An "active input" on the controller chip.
       - [ ] The remaining choices in the design README under "Built differently from the
         mocks".
 - [ ] Welcome screen:
@@ -800,14 +796,8 @@ before building further.
       - [ ] Create and rename.
       - [ ] Inspect the footprint on the map.
       - [ ] Update.
-      - [ ] Archive/delete.
-- [ ] Edit and validate `sources` in `data/index.sqlite` from the admin UI:
-      - [ ] Add sources.
-      - [ ] Test endpoints.
-      - [ ] Configure custom bounding boxes.
-      - [ ] Record verification date and licence notes.
-- [ ] Visual coverage map: show all existing POIs and their downloaded zoom levels/bboxes on the
-      map so it's easy to see what airports already have imagery and at what resolution.
+      - [x] Archive (2026-12-15): the Places manager's Archive moves a place to
+        `data/places-archive/`. Delete is by hand.
 - [ ] One-click sync / publish to `f-light-simulator` (or trigger `@f-light/tools ground` / export
       a POI package directly into the simulator's expected path or R2 bucket).
 - [ ] Support importing custom imagery (e.g. personal drone orthophotos such as El Salvador) into

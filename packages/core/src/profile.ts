@@ -19,6 +19,9 @@ export type TouchMode = 'on' | 'off';
 /** Kinds of controller a calibration can be made for: the type picks the wording and suggestions (docs/CONTROLLERS.md). */
 export type ControllerType = 'radio' | 'gamepad' | 'flightstick' | 'yoke' | 'wheel';
 export const CONTROLLER_TYPES: ControllerType[] = ['radio', 'gamepad', 'flightstick', 'yoke', 'wheel'];
+/** Two sticks (a radio, a gamepad) follow the pilot's stick mode. A flight stick, yoke or wheel
+ *  keeps its axes whatever the mode: its stick is pitch and roll, its lever the throttle. */
+export const usesStickMode = (type: ControllerType | undefined) => !type || type === 'radio' || type === 'gamepad';
 
 /** A saved calibration for one controller model. */
 export interface ControllerProfile {
@@ -123,10 +126,12 @@ function pilotMode(saved: Partial<Profile> & { touchStickMode?: unknown }): Stic
 /**
  * A controller's mapping as flown in the pilot's mode. It is saved in the mode it was
  * calibrated in; when the pilot changes mode, the controls move between the physical
- * sticks (see remapMode) and the saved calibration is left as it was.
+ * sticks (see remapMode) and the saved calibration is left as it was. Only for two sticks
+ * (usesStickMode): a flight stick, yoke or wheel is flown as saved.
  */
 export function mappingInMode(c: ControllerProfile | undefined, mode: StickMode): Mapping | undefined {
-  return c?.mapping && remapMode(c.mapping, c.mode ?? DEFAULT_STICK_MODE, mode);
+  if (!c?.mapping || !usesStickMode(c.type)) return c?.mapping;
+  return remapMode(c.mapping, c.mode ?? DEFAULT_STICK_MODE, mode);
 }
 
 /** Dead zone a new calibration starts with, by type: gamepad sticks rarely rest exactly at
@@ -198,7 +203,8 @@ const isBinding = (b: unknown): b is Binding => {
     && (v.hat === undefined || v.hat === 'x' || v.hat === 'y') && (v.step === undefined || typeof v.step === 'boolean')
     && (v.easy === undefined || typeof v.easy === 'boolean')
     && (v.dead === undefined || (isNumber(v.dead) && v.dead >= 0 && v.dead <= 0.5))
-    && (v.each === undefined || isIndexList(v.each, 256)) && (v.positions === undefined || isIndexList(v.positions, 8));
+    && (v.each === undefined || isIndexList(v.each, 256)) && (v.positions === undefined || isIndexList(v.positions, 8))
+    && (v.none === undefined || (v.each !== undefined && Number.isInteger(v.none) && v.none >= 0 && v.none <= v.each.length));
 };
 
 const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim() !== '' && v.length <= max;

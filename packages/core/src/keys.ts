@@ -79,7 +79,11 @@ export function normalizeKeys(saved: unknown): KeyBindings {
  * first (held, it climbs to full; see DigitalSticks); throttle is how fast the throttle keys
  * move power, in full travel per second. Defaults: DIGITAL_START and one second.
  */
-export interface KeyRates { roll: number; pitch: number; yaw: number; throttle: number }
+export interface KeyRates {
+  roll: number; pitch: number; yaw: number; throttle: number;
+  /** Drones: the power keys spring back to the middle when let go, as a centred throttle stick. */
+  springThrottle?: boolean;
+}
 export const KEY_STICK_RATES = { min: 0.1, max: 1 } as const;
 export const KEY_THROTTLE_RATES = { min: 0.25, max: 2 } as const;
 export const defaultKeyRates = (): KeyRates => ({ ...DIGITAL_START, throttle: 1 });
@@ -95,7 +99,21 @@ export function normalizeKeyRates(saved: unknown): KeyRates {
     pitch: num(s.pitch, KEY_STICK_RATES, d.pitch),
     yaw: num(s.yaw, KEY_STICK_RATES, d.yaw),
     throttle: num(s.throttle, KEY_THROTTLE_RATES, d.throttle),
+    ...(s.springThrottle === true ? { springThrottle: true } : {}),
   };
+}
+
+/** Where a sprung throttle rests with no power key held: the middle. */
+export const SPRING_THROTTLE_REST = 0.5;
+/**
+ * The keyboard's throttle after dt: the power keys (way: 1 up, -1 down, 0 neither) move it at
+ * rate (full travel per second). It stays where it is put; sprung, with neither key held, it
+ * goes back to the middle twice as fast.
+ */
+export function stepKeyThrottle(throttle: number, way: number, rate: number, dt: number, spring = false) {
+  if (way || !spring) return Math.max(0, Math.min(1, throttle + way * rate * dt));
+  const back = 2 * rate * dt, off = throttle - SPRING_THROTTLE_REST;
+  return Math.abs(off) <= back ? SPRING_THROTTLE_REST : throttle - Math.sign(off) * back;
 }
 
 /** Binds a key to an action. If another action had that key, it takes this action's old one. */

@@ -8,7 +8,7 @@
 //   pnpm build-place KGHG --world[=km]        also the shared world terrain tiles (default: worldReach)
 //   pnpm build-place KGHG --out=D:/places     another places folder (default data/places, or F_LIGHT_PLACES)
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { openIndex } from './db.ts';
 import { findAirportByCode, getNearbyNavaids, getOurAirportFrequencies, getOurAirportRunways } from './ourairports.ts';
@@ -17,7 +17,7 @@ import { TERRAIN_SOURCE } from './place/elevation.ts';
 import { buildFeatures, FEATURE_FILES } from './place/features.ts';
 import { buildImage } from './place/ground.ts';
 import {
-  BUILDER_ID, ftToM, INDEX_SCHEMA, PLACE_SCHEMA, type PlaceDetailZone, type PlaceFile, type PlaceIndex,
+  BUILDER_ID, ftToM, PLACE_SCHEMA, type PlaceDetailZone, type PlaceFile,
   type PlaceLandmark, type PlaceManifest, type PlacePoi, type PlaceRunway, type PlaceSource, type Vec3,
 } from './place/manifest.ts';
 import {
@@ -25,6 +25,7 @@ import {
   type OnRunway, type PlaceRecipe, type RingOverrides, type RunwayAxes,
 } from './place/recipes.ts';
 import { geoToLocal, localToGeo, type GeoPoint } from './place/simCore.ts';
+import { writePlacesIndex } from './place/placesIndex.ts';
 import { buildTerrain, TERRAIN_HALF } from './place/terrain.ts';
 import { network } from './place/tiles.ts';
 import { bakeWorldImagery, resolveWorldImagerySources } from './place/worldImagery.ts';
@@ -556,18 +557,4 @@ console.log(`place.json: version ${manifest.version}, ${files.length} files, `
 
 // --- places/index.json -------------------------------------------------------------------
 
-const index: PlaceIndex = { schema: INDEX_SCHEMA, generated: new Date().toISOString(), places: [] };
-for (const d of readdirSync(placesDir, { withFileTypes: true })) {
-  const path = join(placesDir, d.name, 'place.json');
-  if (!d.isDirectory() || !existsSync(path)) continue;
-  const m = JSON.parse(readFileSync(path, 'utf8')) as PlaceManifest;
-  index.places.push({
-    id: m.id, slug: m.slug, name: m.name, kind: m.kind, lat: m.origin.lat, lon: m.origin.lon, version: m.version,
-    path: `${d.name}/place.json`,
-    bytes: m.files.reduce((n, f) => n + f.bytes, statSync(path).size),
-    shippable: m.release.shippable,
-  });
-}
-index.places.sort((a, b) => (a.id < b.id ? -1 : 1));
-writeFileSync(join(placesDir, 'index.json'), JSON.stringify(index, null, 2) + '\n');
-console.log(`index.json: ${index.places.length} places`);
+console.log(`index.json: ${writePlacesIndex(placesDir)} places`);

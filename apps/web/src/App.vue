@@ -3,7 +3,7 @@ import {
   computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
 import { checklistFor } from '@f-light/core/checklists';
-import { NEUTRAL, type StickMode } from '@f-light/core/input';
+import { defaultMenuChannel, NEUTRAL, type StickMode } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, type LookMode } from '@f-light/core/look';
 import type { Quat, Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates } from '@f-light/core/keys';
@@ -190,7 +190,10 @@ const trainingStickHint = computed(() =>
   trainingSnapshot.value?.phase === 'running' ? trainingSnapshot.value.controlHint : null);
 
 // Every input source in use is combined; see input/sources.ts. The keyboard always works.
-const keyboard = createKeyboard(() => profile.value.keys, () => profile.value.keyRates, onKey);
+const keyboard = createKeyboard(
+  () => profile.value.keys, () => profile.value.keyRates, onKey,
+  () => !!profile.value.keyRates.springThrottle && flownDrone.value,
+);
 const touch = createTouchSticks(() => touchable.value, () => profile.value.stickMode);
 watch(() => profile.value.stickMode, () => touch.source.reset?.()); // throttle stick back to idle
 // The VR test (dev only, ?xr=1): immersive VR from the Ground view, flying with the Quest's
@@ -216,6 +219,8 @@ async function startVr() {
 // The mouse flies only while its setting is on and a flight is under way (not in the menus).
 const mouse = createMouse(() => profile.value.mouseFlight && flying.value && !settingsOpen.value && !editingLayout.value);
 const inputs = createInputs([keyboard, touch.source, padSource, xrSource, mouse]);
+/** A controller (gamepad, radio, headset remotes) is the active input: its chip shows in flight. */
+const controllerActive = ref(false);
 
 /** The benchmark (dev and bench builds, ?bench=; dev/bench.ts): its own profile, straight into the flight. */
 const benchOn = (import.meta.env.DEV || import.meta.env.MODE === 'bench') && new URLSearchParams(location.search).has('bench');
@@ -1097,6 +1102,14 @@ function padBack() {
   if (down && !lastPadBack && backToFlight()) flying.value = true;
   lastPadBack = down;
 }
+/** Start on a standard gamepad, 1 while held, when its setup gives the menu nothing and Start
+ *  nothing else (defaultMenuChannel); undefined otherwise. */
+function padStart() {
+  const p = pad.value;
+  const channel = p ? defaultMenuChannel(mapping.value, p) : null;
+  if (!p || channel === null) return undefined;
+  return navigator.getGamepads()[p.index]?.buttons[channel - p.axes]?.pressed ? 1 : 0;
+}
 /** On the selection screens over a paused run, with no setup or settings open: a button can
  *  go back to the flight. */
 const backToFlight = () => startMenuUp.value && !welcomeUp.value && hasFlown.value && !settingsOpen.value
@@ -1112,6 +1125,7 @@ let flapSoundAt = 0; // ms (performance.now): a lever moved smoothly sounds once
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
   const input = inputs.read(Math.min(elapsed, 0.1));
+  controllerActive.value = inputs.isActive(padSource) || inputs.isActive(xrSource);
   // aux: undefined first, so aux controls no longer given (controller unplugged) are cleared.
   Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
   if (controls.aux?.flaps !== undefined && !flownFlaps.value) controls.aux = { ...controls.aux, flaps: undefined };
@@ -1133,7 +1147,7 @@ function frame(elapsed: number) {
   lastFastSwitch = fastSwitch;
   // The menu button (a gamepad's Start, a HOTAS's MENU): the menu over the paused flight, and
   // from there back to flying, as Esc. Read also while the menu is up, but not in a setup.
-  const menuSwitch = running || backToFlight() ? input.aux?.menu : undefined;
+  const menuSwitch = running || backToFlight() ? input.aux?.menu ?? padStart() : undefined;
   if (menuSwitch === 1 && lastMenuSwitch === 0) flying.value = !flying.value;
   lastMenuSwitch = menuSwitch;
   const outsideSwitch = running ? input.aux?.outsideView : undefined;
@@ -1474,7 +1488,7 @@ onErrorCaptured((_err, instance) => {
   </div>
 
   <ControllerStatus
-    v-if="loaded && !welcomeUp && !settingsOpen && !editingLayout && (!flying || !!pad)" :connected="!!pad" :ready="!!mapping" :name="padName"
+    v-if="loaded && !welcomeUp && !settingsOpen && !editingLayout && (!flying || !!pad && controllerActive)" :connected="!!pad" :ready="!!mapping" :name="padName"
     :count="pads.length"
     @open="settingsTab = 'controls'; settingsOpen = true"
   />

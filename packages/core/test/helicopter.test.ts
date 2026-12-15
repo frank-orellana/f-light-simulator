@@ -188,3 +188,23 @@ test('the collective lever in the moving parts: down on the ground, raised in a 
   const lever = up.state.parts!.collective!;
   assert.ok(lever > 0.5 && lever <= 1, `raised: ${lever}`);
 });
+
+test('manifold pressure: the air outside stopped, less at idle, all of it wide open, less up high', async () => {
+  const { manifoldPressure } = await import('../src/helicopter.ts');
+  assert.ok(Math.abs(manifoldPressure(1.225, 0, false) - 29.92) < 0.01);
+  assert.ok(manifoldPressure(1.225, 0) < 13);
+  assert.ok(Math.abs(manifoldPressure(1.225, 1) - 29.92) < 0.01);
+  assert.ok(manifoldPressure(1.0, 1) < 25);
+});
+
+test('a piston helicopter shows its manifold pressure, an electric one none', () => {
+  const piston = new Helicopter(PISTON_TRAINER);
+  piston.reset([0, 0, 0]);
+  for (let i = 0; i < 50; i++) piston.step({ ...NEUTRAL, throttle: 0.5 }, 0.01, FLAT_WORLD);
+  const map = piston.state.rotor!.manifold!;
+  assert.ok(map > 10 && map < 30, String(map));
+  const electric = new Helicopter(SPORT_450);
+  electric.reset([0, 0, 0]);
+  electric.step(NEUTRAL, 0.01, FLAT_WORLD);
+  assert.equal(electric.state.rotor!.manifold, undefined);
+});

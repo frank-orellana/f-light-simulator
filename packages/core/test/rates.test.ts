@@ -39,3 +39,11 @@ test('converting: the same feel in another type, as near as its curve allows', (
   near(rateAt('betaflight', bf.roll, 1), 670, 10);
   near(rateAt('betaflight', bf.roll, 0.5), rateAt('actual', DEFAULT_RATES.roll, 0.5), 10);
 });
+
+test('the rate switch flies full throw on its high side, the setup on its low side', async () => {
+  const { flownRates, FULL_THROWS } = await import('../src/input.ts');
+  const low = { roll: { rate: 0.6, expo: 0.3 }, pitch: { rate: 0.6, expo: 0.3 }, yaw: { rate: 0.7, expo: 0 } };
+  assert.equal(flownRates(low, 1), FULL_THROWS);
+  assert.equal(flownRates(low, 0), low);
+  assert.equal(flownRates(low, undefined), low);
+});

@@ -8,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { ensureSourcesSeeded, lookupFaaAirport, openIndex } from './db.ts';
+import { ensureSourcesSeeded, getSource, lookupFaaAirport, openIndex, updateSource, upsertSources } from './db.ts';
 import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { createJob, JOBS, jobSummary, listJobSummaries, loadJobs, rebuildIndex, runJob, writeConsumerDoc } from './jobs.ts';
 import type { CreateJobInput } from './jobs.ts';
@@ -17,12 +17,25 @@ import {
 } from './ourairports.ts';
 import { CACHE, DATA, INDEX_DB, PLACES_DIR, PUBLIC_DIR, ROOT, TILES_DIR, UA } from './paths.ts';
 import { BUILDER_VERSION, ftToM } from './place/manifest.ts';
+import { writePlacesIndex } from './place/placesIndex.ts';
 import { getOrBakeWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
 import { SyncError, syncPlaceToWeb, type SyncPlaceResult } from './place/sync.ts';
 import { enrichAirportMapItems, getPoiDetail, listFeaturedPois, loadBuiltPlaces } from './poi.ts';
-import { boxesIntersect, loadTileSourcesFromDb, publicSource } from './sources.ts';
-import type { TileSource } from './sources.ts';
-import { estimateSelection, getTile, HttpError, httpErr, probeAll, sleep, tileWgsBBox } from './tiles.ts';
+import { checkSourceEdit, testPoint } from './sourceEdit.ts';
+import { boxesIntersect, loadTileSourcesFromDb, publicSource, toTileSources } from './sources.ts';
+import type { SourceRecord, TileSource } from './sources.ts';
+import {
+  estimateSelection,
+  getTile,
+  HttpError,
+  httpErr,
+  isBlankTile,
+  lat2y,
+  lon2x,
+  probeAll,
+  sleep,
+  tileWgsBBox,
+} from './tiles.ts';
 import type { EstimateRequest } from './tiles.ts';
 
 const HOST = '127.0.0.1';
@@ -481,6 +494,49 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     reloadSourcesFromDb();
     return send(res, 200, SOURCES.map(publicSource));
   }
+  if (req.method === 'POST' && p === '/api/sources') {
+    const { fields, errors } = checkSourceEdit(await readBody(req), true);
+    if (errors.length) throw httpErr(400, errors.join(' '));
+    if (getSource(db, fields.id!)) throw httpErr(409, 'A source with that id already exists.');
+    const kind = fields.sample_type === 'terrarium' ? 'dem' : 'imagery';
+    upsertSources(db, [{ kind, coverage: '', licence: '', verification: 'unverified', ...fields } as SourceRecord]);
+    reloadSourcesFromDb();
+    return send(res, 200, getSource(db, fields.id!));
+  }
+  const srcM = p.match(/^\/api\/sources\/([^/]+)(\/test)?$/);
+  if (srcM) {
+    const row = getSource(db, decodeURIComponent(srcM[1]));
+    if (!row) throw httpErr(404, 'no such source');
+    if (req.method === 'GET' && !srcM[2]) return send(res, 200, row);
+    if (req.method === 'PATCH' && !srcM[2]) {
+      const { fields, errors } = checkSourceEdit(await readBody(req));
+      if (errors.length) throw httpErr(400, errors.join(' '));
+      updateSource(db, row.id, fields);
+      reloadSourcesFromDb();
+      return send(res, 200, getSource(db, row.id));
+    }
+    if (req.method === 'POST' && srcM[2]) {
+      const [s] = toTileSources([row]);
+      if (!s) throw httpErr(400, 'This source has no tile endpoint to test.');
+      const at = testPoint(row, s.bboxes);
+      const z = Math.min(Number(row.sample_zoom) || 15, s.maxZoom);
+      const [x, y] = [lon2x(at.lon, z), lat2y(at.lat, z)];
+      const t0 = Date.now();
+      const r = await getTile(s, z, x, y, 1);
+      return send(res, 200, {
+        ...at,
+        z,
+        x,
+        y,
+        status: r.status,
+        ms: Date.now() - t0,
+        bytes: r.status === 'ok' ? r.buf.length : 0,
+        type: r.status === 'ok' ? r.ct : undefined,
+        blank: r.status === 'ok' ? isBlankTile(r.buf, r.ct) : undefined,
+        error: r.status === 'failed' ? r.error : r.status === 'missing' ? 'HTTP ' + r.code : undefined,
+      });
+    }
+  }
   if (req.method === 'GET' && p === '/api/airports') {
     return send(res, 200, await searchAirports(q.get('q') || '', db));
   }
@@ -589,6 +645,29 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
           : [],
       })),
     });
+  }
+  if (req.method === 'POST' && (m = /^\/api\/places\/([^/]+)\/archive$/.exec(p))) {
+    // Moves a built place out of the places folder (kept, not deleted) and rewrites index.json.
+    const slug = decodeURIComponent(m[1]);
+    const dir = path.join(PLACES_DIR, slug);
+    if (!/^[\w.-]+$/.test(slug) || slug.startsWith('.') || !fs.existsSync(path.join(dir, 'place.json'))) {
+      throw httpErr(404, 'no such built place');
+    }
+    const building = [...BUILD_JOBS.values()].some((j) => j.status === 'running') || ACTIVE_BATCH?.status === 'running';
+    if (building) throw httpErr(409, 'Wait for the running build to finish.');
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+    const archive = path.join(DATA, 'places-archive');
+    const to = path.join(archive, `${slug}-${stamp}`);
+    await fsp.mkdir(archive, { recursive: true });
+    try {
+      await fsp.rename(dir, to);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
+      await fsp.cp(dir, to, { recursive: true });
+      await fsp.rm(dir, { recursive: true });
+    }
+    writePlacesIndex(PLACES_DIR);
+    return send(res, 200, { slug, archivedTo: to });
   }
   if (req.method === 'POST' && p === '/api/batch-build') {
     const body = await readBody<{

@@ -36,7 +36,7 @@ export const MAX_VIEWS = 8;
  */
 export interface LayoutEntry {
   channel: number; sign: 1 | -1; rest?: number; hat?: 'x' | 'y'; step?: true;
-  each?: number[]; positions?: number[];
+  each?: number[]; none?: number; positions?: number[];
   opposite?: { channel: number; sign: 1 | -1; rest?: number };
 }
 export type Layout = Partial<Record<InputName, LayoutEntry>>;
@@ -132,7 +132,8 @@ export function layoutOf(mapping: Mapping): Layout {
     out[name] = {
       channel: b.channel, sign: b.sign, rest: tenth(b.rest),
       ...(b.hat && { hat: b.hat }), ...(b.step && { step: true as const }),
-      ...(b.each && { each: [...b.each] }), ...(b.positions && { positions: [...b.positions] }),
+      ...(b.each && { each: [...b.each] }), ...(b.none !== undefined && { none: b.none }),
+      ...(b.positions && { positions: [...b.positions] }),
       ...(b.opposite && { opposite: { channel: b.opposite.channel, sign: b.opposite.sign, rest: tenth(b.opposite.rest) } }),
     };
   }
@@ -168,6 +169,7 @@ function validLayout(v: unknown): boolean {
     && (b.hat === undefined || b.hat === 'x' || b.hat === 'y')
     && (b.step === undefined || b.step === true)
     && (b.each === undefined || indexList(b.each, 256)) && (b.positions === undefined || indexList(b.positions, 8))
+    && (b.none === undefined || (Array.isArray(b.each) && Number.isInteger(b.none) && (b.none as number) >= 0 && (b.none as number) <= b.each.length))
     && (b.opposite === undefined || validInput(b.opposite)));
 }
 
@@ -318,7 +320,8 @@ function pickKnown(e: TelemetryEvent): TelemetryEvent {
       ({ channel: b.channel, sign: b.sign, ...(b.rest !== undefined && { rest: b.rest }) });
     out.layout = Object.fromEntries(Object.entries(e.layout).map(([k, b]) => [k, {
       ...input(b!), ...(b!.hat && { hat: b!.hat }), ...(b!.step && { step: true }),
-      ...(b!.each && { each: [...b!.each] }), ...(b!.positions && { positions: [...b!.positions] }),
+      ...(b!.each && { each: [...b!.each] }), ...(b!.none !== undefined && { none: b!.none }),
+      ...(b!.positions && { positions: [...b!.positions] }),
       ...(b!.opposite && { opposite: input(b!.opposite) }),
     }]));
   }

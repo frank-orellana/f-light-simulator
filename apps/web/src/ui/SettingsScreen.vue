@@ -329,6 +329,13 @@ async function importFile(e: Event) {
                   <output>{{ t.keyThrottleTime((1 / profile.keyRates.throttle).toFixed(1)) }}</output>
                 </div>
               </div>
+              <div class="row">
+                <div class="rl"><b>{{ t.springThrottle }}</b><span class="hp">{{ t.springThrottleNote }}</span></div>
+                <button
+                  class="sw" role="switch" :aria-checked="!!profile.keyRates.springThrottle" :aria-label="t.springThrottle"
+                  @click="emit('keyRates', { ...profile.keyRates, springThrottle: !profile.keyRates.springThrottle })"
+                ><i /></button>
+              </div>
               <div class="row"><span /><button class="ctl" @click="emit('keyRates', defaultKeyRates())">{{ t.defaultKeyRates }}</button></div>
             </section>
           </template>

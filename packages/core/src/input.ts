@@ -70,7 +70,7 @@ export function remapMode(m: Mapping, from: StickMode, to: StickMode): Mapping {
  *   enough, stepping makes no sense)
  */
 export const AUX_CONTROLS = {
-  collective: { kind: 'lever' }, // helicopter blade pitch
+  collective: { kind: 'lever', nudge: true }, // helicopter blade pitch; nudge: two buttons can move it (LeverNudge)
   flaps: { kind: 'lever', notches: 4 }, // up, then 10°, 20° and 30°: buttons step it a notch at a time
   brake: { kind: 'lever' }, // airplane wheel brakes: 0 = off, 1 = full; a button gives full while held
   gear: { kind: 'switch', positions: 2 }, // 0 = up, 1 = down
@@ -97,11 +97,14 @@ export const AUX_CONTROLS = {
   // held off centre it rolls on or off from the correlator's setting and stays there.
   twistGrip: { kind: 'lever', centred: true },
   rescue: { kind: 'switch', positions: 2 }, // every aircraft: held at 1, the easy level flies it back to level, whatever the assist level
-} as const satisfies Record<string, { kind: 'lever'; notches?: number; centred?: true; way?: 'x' | 'y' } | { kind: 'switch'; positions: number; press?: true }>;
+  rates: { kind: 'switch', positions: 2 }, // airplanes and helicopters: 0 = low rates (the aircraft setup's), 1 = high (full throw, no expo); unbound, the setup's
+} as const satisfies Record<string, { kind: 'lever'; notches?: number; centred?: true; nudge?: true; way?: 'x' | 'y' } | { kind: 'switch'; positions: number; press?: true }>;
 export type AuxName = keyof typeof AUX_CONTROLS;
 export const AUX_NAMES = Object.keys(AUX_CONTROLS) as AuxName[];
 /** The hat way (x or y) a control takes on a hat, if it is one of a pair (look around). */
 export const auxWay = (name: AuxName): 'x' | 'y' | undefined => (AUX_CONTROLS[name] as { way?: 'x' | 'y' }).way;
+/** A smooth lever two buttons can nudge up and down (the collective): see LeverNudge. */
+export const isNudgeAux = (name: AuxName) => 'nudge' in AUX_CONTROLS[name];
 /** A lever that reads -1..1 from its centre (trim), not 0..1 from its low end. */
 export const isCentredAux = (name: AuxName) => 'centred' in AUX_CONTROLS[name];
 /** How many positions a button steps a control through (Binding.step, Binding.each): a switch's
@@ -136,6 +139,9 @@ export type StickRates = Record<'roll' | 'pitch' | 'yaw', StickRate>;
 export const FULL_THROWS: StickRates = {
   roll: { rate: 1, expo: 0 }, pitch: { rate: 1, expo: 0 }, yaw: { rate: 1, expo: 0 },
 };
+
+/** The rates flown: the setup's (low rates), or full throw on the rate switch's high side. */
+export const flownRates = (low: StickRates, rateSwitch: number | undefined) => rateSwitch === 1 ? FULL_THROWS : low;
 
 /** A stick through its rate and expo, as a radio's: expo bends it to a cubic near the centre. */
 export const shapeStick = (stick: number, r: StickRate) =>
@@ -186,6 +192,8 @@ export interface SourceReading {
 class ChannelArbiter {
   private last = new Map<string, number>();
   private owner: string | null = null;
+  /** The source that moved this channel on the last read, if one did. */
+  moved: string | null = null;
   private readonly kind: AxisKind;
   private readonly threshold: number;
 
@@ -197,7 +205,7 @@ class ChannelArbiter {
   read(entries: readonly (readonly [id: string, value: number])[], claimed: string | null): number {
     if (entries.length === 0) {
       this.last.clear();
-      this.owner = null;
+      this.owner = this.moved = null;
       return 0;
     }
     const present = new Set<string>();
@@ -227,6 +235,7 @@ class ChannelArbiter {
     }
     if (this.owner && !present.has(this.owner)) this.owner = null;
     if (movedId) this.owner = movedId;
+    this.moved = movedId;
 
     const pick = this.owner ?? (claimed && present.has(claimed) ? claimed : null);
     if (pick) {
@@ -277,11 +286,15 @@ export class InputArbiter {
   };
   private readonly aux = new Map<AuxName, ChannelArbiter>();
   private claimed: string | null = null;
+  /** The active input: the source that last moved a stick (or claimed them all); null when
+   *  none has yet or it is gone. */
+  active: string | null = null;
 
   read(readings: readonly SourceReading[]): Controls {
     if (readings.length === 0) {
       for (const name of CONTROL_NAMES) this.sticks[name].read([], null);
       for (const arb of this.aux.values()) arb.read([], null);
+      this.active = null;
       return { ...NEUTRAL };
     }
 
@@ -293,7 +306,9 @@ export class InputArbiter {
       }
       const v = this.sticks[name].read(entries, this.claimed);
       out[name] = name === 'throttle' ? clamp(v, 0, 1) : clamp1(v);
+      this.active = this.sticks[name].moved ?? this.active;
     }
+    if (this.active && !readings.some((r) => r.id === this.active)) this.active = null;
 
     const auxEntries = new Map<AuxName, [string, number][]>();
     for (const r of readings) {
@@ -321,7 +336,7 @@ export class InputArbiter {
 
   /** Lets a freshly calibrated or selected controller claim all axes it binds immediately. */
   claim(id: string) {
-    this.claimed = id;
+    this.claimed = this.active = id;
     for (const name of CONTROL_NAMES) this.sticks[name].claim(id);
     for (const arb of this.aux.values()) arb.claim(id);
   }
@@ -351,6 +366,10 @@ export interface Binding {
   /** A switch on one button per position (raw channels, in position order; channel is the
    *  first): the last one pressed sets the position. */
   each?: number[];
+  /** With each: the switch position that sends no button (a radio's 3-position switch sent as
+   *  two buttons, nothing in the middle). each then lists the other positions' buttons in
+   *  order, and the switch reads as held: the button pressed, else this position. */
+  none?: number;
   /** A switch on an input with fewer positions than the switch has: the switch position each
    *  of the input's own stands for, low end first. A 2-position switch for flight mode as
    *  trainer and acro is [0, 2]. */
@@ -377,6 +396,14 @@ export function hatDirection(v: number): { x: number; y: number } {
   if (!(v >= -1 - HAT_STEP / 2 && v <= 1 + HAT_STEP / 2)) return { x: 0, y: 0 };
   const k = ((Math.round((v + 1) / HAT_STEP) % 8) + 8) % 8;
   return { x: HAT_X[k], y: HAT_Y[k] };
+}
+/** A switch stepped by one direction of a hat (pressed: the value it read while held): that
+ *  direction as a stepping binding, up/down before left/right on a diagonal; null if let go. */
+export function hatStepBinding(channel: number, rest: number, pressed: number): Binding | null {
+  const d = hatDirection(pressed);
+  const hat = d.y ? 'y' : d.x ? 'x' : null;
+  if (!hat) return null;
+  return { channel, rest, min: -1, max: 1, sign: (hat === 'y' ? d.y : d.x) > 0 ? 1 : -1, hat, step: true };
 }
 const readHat = (raw: number[], b: Binding) => {
   const d = hatDirection(raw[b.channel] ?? b.rest);
@@ -413,6 +440,18 @@ export function controlsByChannel(mapping: Mapping): Map<number, InputName[]> {
     for (const c of channels) out.set(c, [...(out.get(c) ?? []), name]);
   }
   return out;
+}
+
+/** A standard gamepad's Start button (Gamepad API button 9). */
+export const STANDARD_START = 9;
+/**
+ * The raw channel a standard gamepad's Start opens the menu from when its setup gives `menu`
+ * no input and Start nothing else; null otherwise (the player's own binding wins).
+ */
+export function defaultMenuChannel(mapping: Mapping | null | undefined, pad: { standard: boolean; axes: number; buttons: number }): number | null {
+  if (!pad.standard || pad.buttons <= STANDARD_START || mapping?.menu) return null;
+  const channel = pad.axes + STANDARD_START;
+  return mapping && controlsByChannel(mapping).has(channel) ? null : channel;
 }
 
 export function readRaw(pad: {
@@ -509,6 +548,7 @@ function copyBinding(b: Binding): Binding {
   if (b.easy) out.easy = true;
   if (b.dead) out.dead = b.dead;
   if (b.each) out.each = [...b.each];
+  if (b.none !== undefined) out.none = b.none;
   if (b.positions) out.positions = [...b.positions];
   return out;
 }
@@ -555,6 +595,35 @@ export class DigitalSticks {
     if (!dir) return 0;
     const full = Math.max(start, DIGITAL_FULL[axis]);
     return dir * (start + (full - start) * Math.min(1, h.t / DIGITAL_RAMP));
+  }
+}
+
+/** Whether a centred control is on/off inputs that should ramp like keys: a d-pad, or a split
+ *  pair whose two halves are both buttons (raw channels at or past the pad's axes). */
+export function rampsLikeKeys(b: Binding | undefined, axes: number): boolean {
+  if (!b) return false;
+  return !!b.hat || (!!b.opposite && b.channel >= axes && b.opposite.channel >= axes);
+}
+
+/** How fast two buttons nudge a smooth lever: its whole travel in 1 / NUDGE_RATE seconds. */
+export const NUDGE_RATE = 0.5;
+
+/** Whether a lever is on two buttons that nudge it (both raw channels at or past the axes). */
+export function isNudgePair(name: AuxName, b: Binding | undefined, axes: number): boolean {
+  return !!b && isNudgeAux(name) && !!b.opposite && b.channel >= axes && b.opposite.channel >= axes;
+}
+
+/**
+ * A smooth lever (the collective) on two buttons: held, one moves it up and the other down,
+ * at NUDGE_RATE of its travel a second; let go, it stays where it is. Kept per controller.
+ */
+export class LeverNudge {
+  private at = new Map<AuxName, number>();
+  /** up, down: each button held; dt: seconds since the last read. Starts at the low end. */
+  read(name: AuxName, up: boolean, down: boolean, dt: number): number {
+    const v = clamp((this.at.get(name) ?? 0) + ((up ? 1 : 0) - (down ? 1 : 0)) * NUDGE_RATE * dt, 0, 1);
+    this.at.set(name, v);
+    return v;
   }
 }
 
@@ -608,6 +677,13 @@ function readEach(raw: number[], each: number[], total: number, s: StepState | u
   return Math.min(s.position, total - 1);
 }
 
+/** Buttons for all a switch's positions but one (Binding.none), read as held: the position of
+ *  the button pressed, else the one with no button. */
+function readEachHeld(raw: number[], each: number[], none: number, total: number): number {
+  const i = each.findIndex((ch) => pressed(raw, ch));
+  return Math.min(i < 0 ? none : i < none ? i : i + 1, total - 1);
+}
+
 /** A stepping switch (Binding.step), as a position counted from 0 over total: round on one
  *  button; up and down on two (with opposite), stopping at the ends. */
 function readStep(raw: number[], b: Binding, total: number, s: StepState): number {
@@ -644,7 +720,8 @@ export function readControls(raw: number[], m: Mapping, steps?: SwitchSteps): Co
     const extra = name === 'flightMode' && b.easy ? 1 : 0; // Easy, before the first position
     const total = (lever ? notches : spec.positions) + extra;
     const scale = (position: number) => (lever ? position / (notches - 1) : position - extra);
-    if (b.each) {
+    if (b.each && b.none !== undefined) aux[name] = scale(readEachHeld(raw, b.each, b.none, total));
+    else if (b.each) {
       const s = steps ? (steps[name] ??= { down: false, position: 0 }) : undefined;
       aux[name] = scale(readEach(raw, b.each, total, s));
     } else if (b.step && steps) {

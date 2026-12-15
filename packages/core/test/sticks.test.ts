@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auxOf, auxSteps, bindingInputs, controlsByChannel, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
+  auxOf, auxSteps, bindingInputs, controlsByChannel, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, hatStepBinding, isNudgePair, LeverNudge, NUDGE_RATE, remapMode, sticksFor, STICK_MODES,
   toStick, type Binding, type ControlName, type Controls, type SwitchSteps,
 } from '../src/input.ts';
 import { controllerFromText, mappingInMode, migrateProfile, withDeadZones } from '../src/profile.ts';
@@ -417,4 +417,70 @@ test('controlsByChannel lists what each raw channel drives', () => {
   assert.deepEqual(byChannel.get(12), ['flightMode']);
   assert.equal(byChannel.get(1), undefined);
   assert.equal(controlsByChannel({}).size, 0);
+});
+
+test('stick mode moves only a radio or gamepad mapping', () => {
+  const m = { throttle: { channel: 2, rest: -1, min: -1, max: 1, sign: 1 as const }, pitch: { channel: 1, rest: 0, min: -1, max: 1, sign: 1 as const } };
+  assert.deepEqual(mappingInMode({ type: 'flightstick', mapping: m, mode: 2 }, 1), m);
+  assert.notDeepEqual(mappingInMode({ type: 'radio', mapping: m, mode: 2 }, 1), m);
+});
+
+test('the arbiter names the active input: the source that last moved a stick', () => {
+  const arb = new InputArbiter();
+  const read = (a: number, b: number) => arb.read([
+    { id: 'keys', controls: { ...NEUTRAL, roll: a } }, { id: 'pad', controls: { ...NEUTRAL, roll: b } },
+  ]);
+  read(0, 0);
+  assert.equal(arb.active, null);
+  read(0, 0.5);
+  assert.equal(arb.active, 'pad');
+  read(0, 0.5);
+  assert.equal(arb.active, 'pad');
+  read(1, 0.5);
+  assert.equal(arb.active, 'keys');
+  arb.read([{ id: 'pad', controls: { ...NEUTRAL, roll: 0.5 } }]); // the keyboard gone
+  assert.equal(arb.active, null);
+});
+
+test('a radio switch sent as two buttons, nothing in the middle, reads as held', () => {
+  const m = {
+    flightMode: { channel: 4, rest: 0, min: 0, max: 1, sign: 1 as const, each: [4, 5], none: 1 },
+  };
+  const at = (a: number, b: number) => readControls([0, 0, 0, 0, a, b], m, {}).aux?.flightMode;
+  assert.equal(at(1, 0), 0);
+  assert.equal(at(0, 0), 1); // the middle sends nothing
+  assert.equal(at(0, 1), 2);
+  assert.equal(at(0, 0), 1); // back to the middle: not latched
+  const saved = migrateProfile({ version: 2, updatedAt: 1, controllers: { pad: { name: 'Radio', mapping: m } } });
+  assert.equal(saved.controllers.pad?.mapping?.flightMode?.none, 1);
+});
+
+test('a hat steps a switch up and down, one press a notch', () => {
+  const rest = 9 / 7; // let go
+  const up = hatStepBinding(9, rest, -1)!; // up reads -1
+  const down = hatStepBinding(9, rest, 1 / 7)!; // down reads 1/7
+  assert.deepEqual([up.hat, up.sign, down.hat, down.sign], ['y', 1, 'y', -1]);
+  assert.equal(hatStepBinding(9, rest, rest), null);
+  const m = { flightMode: { ...up, opposite: { ...down, step: undefined } } };
+  const steps: SwitchSteps = {};
+  const read = (v: number) => readControls([0, 0, 0, 0, 0, 0, 0, 0, 0, v], m, steps).aux?.flightMode;
+  assert.equal(read(rest), 0);
+  assert.equal(read(-1), 1); // up
+  assert.equal(read(rest), 1);
+  assert.equal(read(-1), 2);
+  assert.equal(read(rest), 2);
+  assert.equal(read(1 / 7), 1); // down
+});
+
+test('two buttons nudge the collective up and down, and it stays when let go', () => {
+  const axes = 4;
+  const b = { channel: 6, rest: 0, min: 0, max: 1, sign: 1 as const, opposite: { channel: 7, rest: 0, min: 0, max: 1, sign: 1 as const } };
+  assert.equal(isNudgePair('collective', b, axes), true);
+  assert.equal(isNudgePair('brake', b, axes), false);
+  assert.equal(isNudgePair('collective', { ...b, opposite: { ...b.opposite, channel: 2 } }, axes), false);
+  const n = new LeverNudge();
+  assert.equal(n.read('collective', true, false, 1), NUDGE_RATE);
+  assert.equal(n.read('collective', false, false, 1), NUDGE_RATE); // let go: stays
+  assert.equal(n.read('collective', true, false, 5), 1); // stops at the top
+  assert.equal(n.read('collective', false, true, 1), 1 - NUDGE_RATE);
 });
