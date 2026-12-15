@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { registrationCookie } from './eligibility.ts';
 import assert from 'node:assert/strict';
 import { defaultProfile, type Profile } from '@f-light/core/profile';
 import { createApp } from '../src/app.ts';
@@ -19,7 +20,7 @@ function cookieHeader(res: Response): string {
 async function signUp(app: ReturnType<typeof createApp>, email = 'pilot@example.com') {
   const res = await app.request(`${BASE_URL}/v1/auth/sign-up/email`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', origin: ORIGIN },
+    headers: { cookie: await registrationCookie(app), 'content-type': 'application/json', origin: ORIGIN },
     body: JSON.stringify({ name: 'Sky Pilot', email, password: 'correct-horse-battery-staple' }),
   });
   assert.equal(res.status, 200);

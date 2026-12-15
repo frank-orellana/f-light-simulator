@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { registrationCookie } from './eligibility.ts';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.ts';
 import { d1Stores } from '../src/d1/index.ts';
@@ -54,7 +55,7 @@ for (const [name, make] of storeCases) {
     // 2. Sign in with the 6-digit OTP -> creates account with non-email display name
     const otpSignIn = await app.request(`${BASE_URL}/v1/auth/sign-in/email-otp`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', origin: ORIGIN },
+      headers: { cookie: await registrationCookie(app), 'content-type': 'application/json', origin: ORIGIN },
       body: JSON.stringify({ email: 'piloto@example.com', otp: sent[0].otp }),
     });
     assert.equal(otpSignIn.status, 200);
@@ -153,7 +154,7 @@ for (const [name, make] of storeCases) {
     assert.equal(sent[1].locale, 'en');
     const signIn2 = await app.request(`${BASE_URL}/v1/auth/sign-in/email-otp`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', origin: ORIGIN },
+      headers: { cookie: await registrationCookie(app), 'content-type': 'application/json', origin: ORIGIN },
       body: JSON.stringify({ email: 'other@example.com', otp: sent[1].otp }),
     });
     const cookie2 = cookieHeader(signIn2);

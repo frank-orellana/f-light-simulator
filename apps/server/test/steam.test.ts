@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { registrationCookie } from './eligibility.ts';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.ts';
 import { d1Stores } from '../src/d1/index.ts';
@@ -106,7 +107,7 @@ for (const [name, make] of storeCases) {
     // 2. Callback verifies with Steam, creates user + session cookie, redirects to callbackURL
     const callbackUrl = openIdCallbackUrl(returnTo);
     const cb = await app.request(callbackUrl, {
-      headers: { cookie: stateCookie, 'cf-connecting-ip': '203.0.113.9', 'user-agent': 'SecretUA' },
+      headers: { cookie: stateCookie + '; ' + await registrationCookie(app), 'cf-connecting-ip': '203.0.113.9', 'user-agent': 'SecretUA' },
     });
     assert.equal(cb.status, 302);
     assert.equal(cb.headers.get('location'), `${ORIGIN}/account`);
@@ -174,7 +175,7 @@ test('Steam OpenID explicit linking attaches Steam to a signed-in account and pr
   // Create user 1 with email
   const signUp1 = await app.request(`${BASE_URL}/v1/auth/sign-up/email`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', origin: ORIGIN },
+    headers: { cookie: await registrationCookie(app), 'content-type': 'application/json', origin: ORIGIN },
     body: JSON.stringify({ name: 'Pilot One', email: 'one@example.com', password: 'password-one-1234' }),
   });
   const user1Cookie = cookieHeader(signUp1);
@@ -200,7 +201,7 @@ test('Steam OpenID explicit linking attaches Steam to a signed-in account and pr
   // User 2 cannot link the same SteamID
   const signUp2 = await app.request(`${BASE_URL}/v1/auth/sign-up/email`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', origin: ORIGIN },
+    headers: { cookie: await registrationCookie(app), 'content-type': 'application/json', origin: ORIGIN },
     body: JSON.stringify({ name: 'Pilot Two', email: 'two@example.com', password: 'password-two-1234' }),
   });
   const user2Cookie = cookieHeader(signUp2);
@@ -263,12 +264,19 @@ test('Steamworks desktop ticket signs in, sets session cookie, and rejects inval
   });
   assert.equal(badFormat.status, 400);
 
+  const silent = () => app.request(BASE_URL + '/v1/auth/steam/ticket', {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN },
+    body: JSON.stringify({ ticket: 'deadbeef0123456789abcdef', identity: 'f-light' }),
+  });
+  assert.equal((await silent()).status, 403);
+
   const ok = await app.request(`${BASE_URL}/v1/auth/steam/ticket`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', origin: ORIGIN },
+    headers: { cookie: await registrationCookie(app), 'content-type': 'application/json', origin: ORIGIN },
     body: JSON.stringify({ ticket: 'deadbeef0123456789abcdef', identity: 'f-light' }),
   });
   assert.equal(ok.status, 200);
+  assert.equal((await silent()).status, 200);
   const cookie = cookieHeader(ok);
   assert.ok(cookie.length > 0);
   const body = await ok.json() as { user: { name: string } };

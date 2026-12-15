@@ -231,7 +231,13 @@ export function steamPlugin(config: SteamConfig): BetterAuthPlugin {
           throw ctx.redirect(stored.callbackURL);
         }
 
-        const user = await resolveOrCreateSteamUser(ctx, steamId, config);
+        const user = await resolveOrCreateSteamUser(ctx, steamId, config).catch(err => {
+          if (!(err instanceof APIError) || err.body?.code !== 'ELIGIBILITY_REQUIRED') throw err;
+          const retry = new URL(stored.callbackURL, ctx.context.baseURL);
+          retry.searchParams.set('authReturn', 'steam');
+          retry.searchParams.set('error', 'eligibility_required');
+          throw ctx.redirect(retry.href);
+        });
         const session = await ctx.context.internalAdapter.createSession(user.id);
         await setSessionCookie(ctx, { session, user });
         throw ctx.redirect(stored.callbackURL);

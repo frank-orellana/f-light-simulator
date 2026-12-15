@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { registrationCookie } from './eligibility.ts';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.ts';
 import { createAuth, type AuthConfig } from '../src/auth.ts';
@@ -67,6 +68,7 @@ for (const [name, make] of storeCases) {
       email: 'ace@example.com',
       password: 'correct-horse-battery-staple',
     }, {
+      cookie: await registrationCookie(app),
       'cf-connecting-ip': '203.0.113.55',
       'x-forwarded-for': '203.0.113.55',
       'user-agent': 'Mozilla/5.0 PrivateBrowser/146',
@@ -179,7 +181,7 @@ test('Google matching a verified email requires explicit linking and preserves i
   const email = 'pilot@example.com';
   const login = await auth.handler(jsonReq('/v1/auth/sign-up/email', {
     email, password: 'test-password-123', name: 'Pilot',
-  }));
+  }, { cookie: await registrationCookie({ request: req => auth.handler(req) }) }));
   const cookie = cookieHeader(login);
   const { user } = await login.json() as { user: { id: string } };
   await ctx.internalAdapter.updateUser(user.id, { handle: 'pilot01', emailVerified: true });
@@ -223,7 +225,25 @@ test('a reserved name at registration falls back to a neutral public name', asyn
   const app = createApp({ stores: memoryStores(), allowedOrigins: [ORIGIN], auth: authConfig() });
   const res = await app.request(jsonReq('/v1/auth/sign-up/email', {
     name: 'Ｆ-light Staff', email: 'newpilot@example.com', password: 'correct-horse-battery-staple',
-  }));
+  }, { cookie: await registrationCookie(app) }));
   assert.equal(res.status, 200);
   assert.equal((await res.json() as { user: { name: string } }).user.name, 'Pilot');
+});
+
+test('registration needs a signed eligibility check and stores no age or residence', async () => {
+  const stores = memoryStores();
+  const app = createApp({ stores, allowedOrigins: [ORIGIN], auth: authConfig() });
+  const register = (cookie = '') => app.request(jsonReq('/v1/auth/sign-up/email', {
+    name: 'Pilot', email: 'agecheck@example.com', password: 'test-password-123',
+  }, { cookie }));
+  const denied = await app.request(jsonReq('/v1/auth/eligibility', { country: 'DE', band: 15 }));
+  assert.deepEqual(await denied.json(), { eligible: false });
+  assert.equal((await register(cookieHeader(denied))).status, 403);
+  assert.equal((await register()).status, 403);
+  const cookie = await registrationCookie(app);
+  assert.equal((await register(cookie + 'x')).status, 403);
+  assert.equal(stores.auth.tables.user.length, 0);
+  assert.equal((await register(cookie)).status, 200);
+  const row = stores.auth.tables.user[0];
+  assert.ok(!('country' in row || 'band' in row));
 });
