@@ -1,7 +1,9 @@
 // Building records in the dev screen: who and where, sources from the app, new models from a
 // connected controller or from telemetry.
-import { slug, today, type ControllerModel, type Connection, type ConnectionKind, type KnownInput, type KnownLayout, type Source, type Tested, type ChannelFact } from '@f-light/core/controllers/db';
-import { newId } from '@f-light/core/controllers/edit';
+import { slug, today, type ControllerDb, type ControllerModel, type Connection, type ConnectionKind, type KnownInput, type KnownLayout, type Source, type Tested, type ChannelFact } from '@f-light/core/controllers/db';
+import { mapChannel, newId } from '@f-light/core/controllers/edit';
+import { inputsOf } from '@f-light/core/controllers/match';
+import { freeId } from '@f-light/core/controllers/merge';
 import type { SystemInfo } from '@f-light/core/controllers/system';
 import type { InputName } from '@f-light/core/input';
 import { AUX_NAMES } from '@f-light/core/input';
@@ -44,12 +46,62 @@ export function newLayout(connectionId: string, match: KnownLayout['match'], id:
 
 const STICKS: InputName[] = ['roll', 'pitch', 'yaw'];
 
+/** The saved setup to start from: one with a mapping, that says its axis count (without it a
+ *  button reads as an axis), then the one most players saved, then the fullest. */
+function bestSetup(row: Seen) {
+  const size = (s: Seen['saved'][number]) => Object.keys(s.layout ?? {}).length;
+  return row.saved.filter(size).sort((a, b) => Number(b.axes !== undefined) - Number(a.axes !== undefined)
+    || b.installs - a.installs || size(b) - size(a))[0] ?? row.saved[0];
+}
+/** Whether there is a mapping to start from. */
+export const hasMapping = (row: Seen) => row.saved.some((s) => Object.keys(s.layout ?? {}).length > 0);
+
+const telemetryMatch = (row: Seen): KnownLayout['match'] => {
+  const setup = bestSetup(row);
+  return {
+    key: row.key, ...(row.ids.length && { ids: row.ids.slice(0, 20).map((x) => x.slice(0, 200)) }),
+    ...(setup?.standard !== undefined && { standard: setup.standard }),
+    ...(setup?.axes !== undefined && { axes: setup.axes }), ...(setup?.buttons !== undefined && { buttons: setup.buttons }),
+  };
+};
+type Saved = NonNullable<Seen['saved'][number]['layout']>[string];
+const telemetryFact = (input: string, b: Saved, src: Source): ChannelFact =>
+  ({ input, channel: b.channel, ...(b.hat && { hat: b.hat }), ...(b.sign === -1 && { sign: -1 as const }), status: 'guessed', sources: [src] });
+
+/**
+ * A layout from telemetry for a controller already known: each action players set up, on the
+ * input that has it, all guessed. Actions no input has are left to the page's suggestions.
+ */
+export function telemetryLayout(db: ControllerDb, modelId: string, connectionId: string, row: Seen): KnownLayout {
+  const src = appSource(`telemetry: ${row.installs} installs, key ${row.key}`);
+  const layout = newLayout(connectionId, telemetryMatch(row), freeId(`${connectionId}/telemetry`, new Set(db.layouts.map((l) => l.id))), src);
+  const inputs = inputsOf(db, modelId);
+  const taken = new Set<string>();
+  for (const [action, b] of Object.entries(bestSetup(row)?.layout ?? {})) {
+    const input = inputs.find((i) => i.actions.some((a) => a.name === action));
+    const at = `${b.channel}${b.hat ?? ''}`;
+    if (!input || taken.has(at) || layout.channels.some((c) => c.input === input.id && c.hat === b.hat)) continue;
+    taken.add(at);
+    layout.channels = mapChannel(layout.channels, telemetryFact(input.id, b, src)).channels;
+  }
+  return layout;
+}
+
+const GENERIC = new Set(['controller', 'gamepad', 'joystick', 'wireless', 'virtual']);
+/** Known controllers whose maker or name shows up in what a device calls itself. */
+export function similarModels(db: ControllerDb, ids: readonly string[]): ControllerModel[] {
+  const said = ids.join(' ').toLowerCase();
+  const score = (m: ControllerModel) => new Set(`${m.maker ?? ''} ${m.name}`.toLowerCase().split(/[^a-z0-9]+/)
+    .filter((w) => w.length > 3 && !GENERIC.has(w) && said.includes(w))).size;
+  return db.models.map((m) => ({ m, n: score(m) })).filter((x) => x.n).sort((a, b) => b.n - a.n).map((x) => x.m);
+}
+
 /**
  * A first model from telemetry: one input per channel players set up, named by its channel,
  * with the action they gave it, all guessed. The owner renames and confirms them.
  */
 export function fromTelemetry(row: Seen, kind: ConnectionKind, via: string | undefined) {
-  const setup = [...row.saved].sort((a, b) => b.installs - a.installs)[0];
+  const setup = bestSetup(row);
   const type = (setup?.controllerType ?? row.detectedType ?? 'gamepad') as ControllerType;
   const name = row.ids[0]?.replace(/\s*\(.*\)\s*$/, '').trim() || row.key;
   const src = appSource(`telemetry: ${row.installs} installs, key ${row.key}`);
@@ -58,13 +110,16 @@ export function fromTelemetry(row: Seen, kind: ConnectionKind, via: string | und
   const axes = setup?.axes ?? 0;
   const inputs: KnownInput[] = [];
   const channels: ChannelFact[] = [];
-  const byChannel = new Map<number, InputName[]>();
-  for (const [action, b] of Object.entries(setup?.layout ?? {})) byChannel.set(b.channel, [...(byChannel.get(b.channel) ?? []), action as InputName]);
-  [...byChannel.keys()].sort((a, b) => a - b).forEach((channel, order) => {
-    const actions = byChannel.get(channel)!;
-    const onButton = setup?.axes !== undefined && channel >= axes;
-    const label = onButton ? `Button ${channel - axes + 1}` : `Axis ${channel + 1}`;
-    const kindOf = onButton ? 'button' : actions.some((a) => STICKS.includes(a)) ? 'stick'
+  // A hat's two ways are two inputs: one input's actions could not say which way each is.
+  const places = new Map<string, { b: Saved; actions: InputName[] }>();
+  for (const [action, b] of Object.entries(setup?.layout ?? {})) {
+    const at = `${b.channel}${b.hat ?? ''}`;
+    places.set(at, { b: places.get(at)?.b ?? b, actions: [...(places.get(at)?.actions ?? []), action as InputName] });
+  }
+  [...places.values()].sort((x, y) => x.b.channel - y.b.channel || (x.b.hat ?? '').localeCompare(y.b.hat ?? '')).forEach(({ b, actions }, order) => {
+    const onButton = setup?.axes !== undefined && b.channel >= axes;
+    const label = onButton ? `Button ${b.channel - axes + 1}` : `Axis ${b.channel + 1}${b.hat ? ` (${b.hat})` : ''}`;
+    const kindOf = onButton ? 'button' : b.hat ? 'hat' : actions.some((a) => STICKS.includes(a)) ? 'stick'
       : actions.some((a) => (AUX_NAMES as string[]).includes(a)) ? 'switch' : 'trigger';
     const id = `${model.id}/${slug(label)}`;
     inputs.push({
@@ -72,14 +127,9 @@ export function fromTelemetry(row: Seen, kind: ConnectionKind, via: string | und
       actions: actions.map((name) => ({ name, status: 'guessed', sources: [src] })),
       status: 'guessed', sources: [src], ...stamp,
     });
-    channels.push({ input: id, channel, status: 'guessed', sources: [src] });
+    channels.push(telemetryFact(id, b, src));
   });
-  const match: KnownLayout['match'] = {
-    key: row.key, ...(row.ids.length && { ids: row.ids.slice(0, 20).map((x) => x.slice(0, 200)) }),
-    ...(setup?.standard !== undefined && { standard: setup.standard }),
-    ...(setup?.axes !== undefined && { axes: setup.axes }), ...(setup?.buttons !== undefined && { buttons: setup.buttons }),
-  };
-  const layout = newLayout(connection.id, match, `${connection.id}/telemetry`, src);
+  const layout = newLayout(connection.id, telemetryMatch(row), `${connection.id}/telemetry`, src);
   layout.channels = channels;
   return { model, connection, inputs, layout };
 }

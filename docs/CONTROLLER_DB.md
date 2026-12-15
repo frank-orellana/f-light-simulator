@@ -143,6 +143,11 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
     (`mapChannel` in `edit.ts`): another input on that channel is unmapped, and the input
     keeps one channel per way. With no layout for this browser, the dialog offers New layout
     for this browser first. The dialog shows what each of its channels reads now.
+- **Device ids:** the same product calls itself different things per browser, system and
+  connection. Each layout keeps the key and ids it matches (`match.key`, `match.ids`), so they
+  are exported and merged with it; there is no separate list per controller. Adding a connected
+  or seen device asks whether it is a controller already known: then it gets a layout there,
+  with its ids, instead of a second entry.
 - **Merging:** Merge into… on a controller's page makes two entries for one product into one
   (`merge.ts`). Entries whose layouts share a key or an id are offered first. Inputs are
   matched by id, label and button number, to check in the dialog; one with no match is added.

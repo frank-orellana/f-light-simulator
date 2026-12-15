@@ -251,6 +251,10 @@ export const es = {
       otherLayouts: 'Otras distribuciones de este mando:',
       noOtherLayouts: 'Este mando aún no tiene otras distribuciones.',
       importFile: 'Importar archivo del juego',
+      isKnown: '¿Es un mando que ya tienes?',
+      isNew: 'No, añadir uno nuevo',
+      looksLike: (names: string) => `Se parece a: ${names}.`,
+      noSetups: 'Los jugadores conectaron este mando, pero no guardaron ninguna configuración, así que no hay asignaciones de partida. Conéctalo y usa la configuración guiada de sticks, o copia otra distribución.',
       merge: {
         open: 'Fusionar con…',
         tip: 'Este mando está duplicado: pasa sus distribuciones, entradas y problemas a otro.',

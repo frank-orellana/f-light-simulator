@@ -2,7 +2,7 @@
 // Adding a controller: from a connected one, from the telemetry, or by hand. Asks only what
 // the browser cannot tell: its name and type, and how it is connected.
 import { reactive, ref } from 'vue';
-import { CONNECTION_KINDS, type ConnectionKind } from '@f-light/core/controllers/db';
+import { CONNECTION_KINDS, type ConnectionKind, type ControllerModel } from '@f-light/core/controllers/db';
 import { CONTROLLER_TYPES, type ControllerType } from '@f-light/core/profile';
 import { t } from './i18n';
 import Modal from './Modal.vue';
@@ -11,16 +11,20 @@ import { TYPE_ICON } from './ui';
 const props = defineProps<{
   title: string; subtitle?: string; submit: string; busy: boolean;
   name?: string; type?: ControllerType; askName?: boolean; askConnection?: boolean;
+  /** Known controllers it may be, instead of a new one; similar: those that look like it. */
+  models?: ControllerModel[]; similar?: ControllerModel[];
+  /** Said under the form, e.g. that no setup was saved to start from. */
+  note?: string;
 }>();
-const emit = defineEmits<{ done: [v: { name: string; type: ControllerType; kind: ConnectionKind; via?: string }]; close: [] }>();
+const emit = defineEmits<{ done: [v: { name: string; type: ControllerType; kind: ConnectionKind; via?: string; modelId?: string }]; close: [] }>();
 const tr = t.controllerDb;
 const ux = tr.ux;
 const modal = ref<InstanceType<typeof Modal>>();
-const form = reactive({ name: props.name ?? '', type: props.type ?? 'gamepad' as ControllerType, kind: 'usb' as ConnectionKind, via: '' });
-const ok = () => !props.askName || !!form.name.trim();
+const form = reactive({ name: props.name ?? '', type: props.type ?? 'gamepad' as ControllerType, kind: 'usb' as ConnectionKind, via: '', modelId: '' });
+const ok = () => !props.askName || !!form.modelId || !!form.name.trim();
 function done() {
   if (!ok()) return;
-  emit('done', { name: form.name.trim(), type: form.type, kind: form.kind, via: form.kind === 'other' ? form.via.trim() || undefined : undefined });
+  emit('done', { name: form.name.trim(), type: form.type, kind: form.kind, via: form.kind === 'other' ? form.via.trim() || undefined : undefined, modelId: form.modelId || undefined });
   modal.value?.close();
 }
 </script>
@@ -28,7 +32,14 @@ function done() {
 <template>
   <Modal ref="modal" :title="title" :subtitle="subtitle" @close="emit('close')">
     <form class="stack" @submit.prevent="done">
-      <template v-if="askName">
+      <label v-if="models?.length" class="field">{{ ux.isKnown }}
+        <select v-model="form.modelId">
+          <option value="">{{ ux.isNew }}</option>
+          <option v-for="m in models" :key="m.id" :value="m.id">{{ m.name }}</option>
+        </select>
+        <span v-if="similar?.length" class="hint">{{ ux.looksLike(similar.slice(0, 2).map((m) => m.name).join(', ')) }}</span>
+      </label>
+      <template v-if="askName && !form.modelId">
         <label class="field">{{ tr.name }}
           <input v-model="form.name" maxlength="200" :placeholder="ux.namePlaceholder" autofocus>
         </label>
@@ -49,6 +60,7 @@ function done() {
         </div>
         <label v-if="form.kind === 'other'" class="field">{{ tr.via }} <input v-model="form.via" maxlength="200" :placeholder="tr.viaExample"></label>
       </template>
+      <p v-if="note" class="small muted">{{ note }}</p>
       <button type="submit" hidden />
     </form>
     <template #footer>

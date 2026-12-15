@@ -251,6 +251,10 @@ export const en = {
       otherLayouts: 'Other layouts of this controller:',
       noOtherLayouts: 'No other layouts of this controller yet.',
       importFile: 'Import a game file',
+      isKnown: 'Is it a controller you already have?',
+      isNew: 'No, add a new one',
+      looksLike: (names: string) => `Looks like: ${names}.`,
+      noSetups: 'Players connected this one but saved no setup for it, so there is no mapping to start from. Connect it and use Guided stick setup, or copy another layout.',
       merge: {
         open: 'Merge into…',
         tip: 'This controller is a duplicate: move its layouts, inputs and issues into another one.',

@@ -11,14 +11,14 @@ import type { ControllerType } from '@f-light/core/profile';
 import { t } from './i18n';
 import { api, ApiError, type Seen } from './api';
 import { useLivePads, type LivePad } from './livePads';
-import { appSource, layoutIdHere, matchHere, newConnection, newLayout, newModel, ownerSource, fromTelemetry } from './records';
+import { appSource, layoutIdHere, matchHere, newConnection, newLayout, newModel, ownerSource, fromTelemetry, hasMapping, similarModels, telemetryLayout } from './records';
 import ModelPage from './ModelPage.vue';
 import Live from './Live.vue';
 import { PAD_VALUES } from './padValues';
 import CapturePanel from './CapturePanel.vue';
 import IssuesPage from './IssuesPage.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
-import { mergeModels } from '@f-light/core/controllers/merge';
+import { connectionLike, freeId, mergeModels } from '@f-light/core/controllers/merge';
 import XrSeenCard from './XrSeenCard.vue';
 import { TYPE_ICON } from './ui';
 import {
@@ -191,9 +191,22 @@ const matchOf = (p: LivePad) => (db.value ? bestLayout(db.value, p, sys) : null)
 // Adding a controller: from a connected one, by hand, or from the telemetry, in a dialog.
 type Adding = { from: 'pad'; pad: LivePad } | { from: 'hand' } | { from: 'seen'; row: Seen };
 const adding = ref<Adding | null>(null);
-async function addDone(v: { name: string; type: ControllerType; kind: ConnectionKind; via?: string }) {
+/** The connected or seen device being added, as the ids it gives itself. */
+const addingIds = computed(() => (adding.value?.from === 'pad' ? [adding.value.pad.id] : adding.value?.from === 'seen' ? adding.value.row.ids : []));
+async function addDone(v: { name: string; type: ControllerType; kind: ConnectionKind; via?: string; modelId?: string }) {
   const a = adding.value;
   if (!a) return;
+  if (v.modelId && a.from !== 'hand') {
+    // One already known, under another id: a layout that matches it, on its connection of that kind.
+    const d = db.value!;
+    const known = connectionLike(d, v.modelId, v.kind, v.via);
+    const conn = known ?? newConnection(v.modelId, v.kind, v.via, ownerSource());
+    const layout = a.from === 'seen' ? telemetryLayout(d, v.modelId, conn.id, a.row)
+      : newLayout(conn.id, matchHere(a.pad, sys), freeId(layoutIdHere(conn.id, sys), new Set(d.layouts.map((l) => l.id))), appSource(`connected: ${a.pad.id.slice(0, 120)}`));
+    await saveMany([...(known ? [] : [['connection', conn] as [RecordKind, AnyRecord]]), ['layout', layout]]);
+    go({ page: 'model', id: v.modelId });
+    return;
+  }
   if (a.from === 'pad') {
     const p = a.pad;
     const src = appSource(`connected: ${p.id.slice(0, 120)}`);
@@ -452,6 +465,8 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
       :submit="adding.from === 'hand' ? tr.add : ux.addAndOpen" :busy="busy"
       :name="adding.from === 'pad' ? adding.pad.info.name ?? adding.pad.id.slice(0, 60) : ''"
       :type="adding.from === 'pad' ? adding.pad.info.type ?? 'gamepad' : 'gamepad'"
+      :models="adding.from === 'hand' ? undefined : modelsSorted" :similar="db ? similarModels(db, addingIds) : []"
+      :note="adding.from === 'seen' && !hasMapping(adding.row) ? ux.noSetups : undefined"
       :ask-name="adding.from !== 'seen'" :ask-connection="adding.from !== 'hand'"
       @done="addDone" @close="adding = null"
     />
