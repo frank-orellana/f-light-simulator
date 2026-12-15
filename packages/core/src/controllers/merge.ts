@@ -1,0 +1,143 @@
+// Joining two entries for the same controller (docs/CONTROLLER_DB.md, "Merging"): the one left
+// takes the other's connections, layouts (with the ids and keys they match), inputs and issues.
+import type { Connection, ControllerDb, ControllerModel, Fact, FactStatus, KnownInput, KnownLayout, LayoutMatch } from './db.ts';
+import type { Entry } from './edit.ts';
+import { inputsOf } from './match.ts';
+
+/** An id not taken yet: the one given, or with -2, -3... */
+export function freeId(id: string, taken: ReadonlySet<string>): string {
+  let out = id;
+  for (let n = 2; taken.has(out); n++) out = `${id}-${n}`;
+  return out;
+}
+
+const tail = (id: string) => id.slice(id.lastIndexOf('/') + 1);
+const same = (a: string | undefined, b: string | undefined) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+/** A button's number in its label: 9 in "Button B3 (9)" and in "Button 9". */
+const buttonNumber = (i: KnownInput) => (i.kind === 'button' ? /\((\d+)\)/.exec(i.label)?.[1] ?? /^button (\d+)/i.exec(i.label)?.[1] : undefined);
+
+/** Which input of one controller is which of the other: from's input id to into's, or null for
+ *  one it does not have. Sure signs first; each input of into is used once. */
+export function matchInputs(db: ControllerDb, from: string, into: string): Record<string, string | null> {
+  const ours = inputsOf(db, from);
+  const theirs = inputsOf(db, into);
+  const out: Record<string, string | null> = Object.fromEntries(ours.map((i) => [i.id, null]));
+  const used = new Set<string>();
+  const rules: ((a: KnownInput, b: KnownInput) => boolean)[] = [
+    (a, b) => tail(a.id) === tail(b.id),
+    (a, b) => same(a.label, b.label),
+    (a, b) => buttonNumber(a) !== undefined && buttonNumber(a) === buttonNumber(b),
+    (a, b) => a.kind === b.kind && same(a.short, b.short),
+  ];
+  for (const rule of rules) for (const a of ours) {
+    if (out[a.id]) continue;
+    const b = theirs.find((x) => !used.has(x.id) && rule(a, x));
+    if (b) { out[a.id] = b.id; used.add(b.id); }
+  }
+  return out;
+}
+
+const RANK: Record<FactStatus, number> = { guessed: 0, looked_up: 1, tested: 2, shipped: 3 };
+/** The better known fact wins; between equals, the owner's over the seed's, then the kept one. */
+const otherWins = (kept: Fact, other: Fact) => RANK[other.status] > RANK[kept.status]
+  || (RANK[other.status] === RANK[kept.status] && kept.editedBy === 'seed' && other.editedBy !== 'seed');
+const joinSources = (a: Fact['sources'], b: Fact['sources']) =>
+  [...a, ...b.filter((s) => !a.some((x) => JSON.stringify(x) === JSON.stringify(s)))];
+
+/** The kept record with what only the other one knows; null when that is nothing. */
+function fillIn<T extends Fact>(kept: T, other: T, skip: readonly string[]): T | null {
+  const extra = Object.entries(other).filter(([k, v]) => v !== undefined && !skip.includes(k) && (kept as Record<string, unknown>)[k] === undefined);
+  return extra.length ? { ...Object.fromEntries(extra), ...kept, sources: joinSources(kept.sources, other.sources) } as T : null;
+}
+
+function joinInput(kept: KnownInput, other: KnownInput): KnownInput | null {
+  if (!otherWins(kept, other)) {
+    const base = !kept.actions.length && other.actions.length ? { ...kept, actions: other.actions } : kept;
+    return fillIn(base, other, ['tested']) ?? (base === kept ? null : base);
+  }
+  return {
+    ...kept, ...other, id: kept.id, modelId: kept.modelId, order: kept.order,
+    actions: other.actions.length ? other.actions : kept.actions, sources: joinSources(kept.sources, other.sources),
+  };
+}
+
+const MATCH_KEYS = ['key', 'standard', 'axes', 'buttons', 'browser', 'minVersion', 'maxVersion', 'os', 'platform'] as const;
+const sameMatch = (a: LayoutMatch, b: LayoutMatch) => MATCH_KEYS.every((k) => a[k] === b[k]);
+
+/** The connection of a controller a new one would repeat: the same kind (and, for "other", the same way). */
+export const connectionLike = (db: ControllerDb, modelId: string, kind: Connection['kind'], via?: string) =>
+  db.connections.find((c) => c.modelId === modelId && c.kind === kind && (kind !== 'other' || same(c.via, via) || (!c.via && !via)));
+
+/**
+ * What to write so that into has everything from has: write these in order, then remove from.
+ * Nothing is lost if that stops half way. inputs says which input is which (matchInputs); one
+ * with no match, or whose match is taken, is added. Layouts are all kept, and replace only an
+ * empty one for the same system. Images are the server's: the caller copies from's.
+ */
+export function mergeModels(db: ControllerDb, from: string, into: string, inputs: Record<string, string | null>): Entry[] {
+  const a = db.models.find((m) => m.id === from);
+  const b = db.models.find((m) => m.id === into);
+  if (!a || !b || from === into) return [];
+  const out: Entry[] = [];
+
+  const model = fillIn<ControllerModel>(b, a, ['image', 'tested']);
+  if (model) out.push({ kind: 'model', value: model });
+
+  const theirs = inputsOf(db, into);
+  const inputIds = new Set(db.inputs.map((i) => i.id));
+  const used = new Set<string>();
+  const inputNow = new Map<string, string>();
+  let order = Math.max(0, ...theirs.map((i) => i.order));
+  for (const i of inputsOf(db, from)) {
+    const match = theirs.find((x) => x.id === inputs[i.id] && !used.has(x.id));
+    if (match) {
+      used.add(match.id);
+      inputNow.set(i.id, match.id);
+      const joined = joinInput(match, i);
+      if (joined) out.push({ kind: 'input', value: joined });
+    } else {
+      const id = freeId(`${into}/${tail(i.id)}`, inputIds);
+      inputIds.add(id);
+      inputNow.set(i.id, id);
+      out.push({ kind: 'input', value: { ...i, id, modelId: into, order: ++order } });
+    }
+  }
+
+  const connIds = new Set(db.connections.map((c) => c.id));
+  const layoutIds = new Set(db.layouts.map((l) => l.id));
+  const layouts: Entry[] = [];
+  for (const c of db.connections.filter((x) => x.modelId === from)) {
+    let conn = connectionLike(db, into, c.kind, c.via);
+    if (!conn) {
+      conn = { ...c, id: freeId(`${into}/${tail(c.id)}`, connIds), modelId: into };
+      connIds.add(conn.id);
+      out.push({ kind: 'connection', value: conn });
+    }
+    const connectionId = conn.id;
+    for (const l of db.layouts.filter((x) => x.connectionId === c.id)) {
+      const empty = db.layouts.find((x) => x.connectionId === connectionId && !x.channels.length && sameMatch(x.match, l.match)
+        && !layouts.some((e) => e.value.id === x.id));
+      const id = empty?.id ?? freeId(`${connectionId}/${tail(l.id)}`, layoutIds);
+      layoutIds.add(id);
+      const value: KnownLayout = { ...l, id, connectionId, channels: l.channels.map((ch) => ({ ...ch, input: inputNow.get(ch.input) ?? ch.input })) };
+      layouts.push({ kind: 'layout', value });
+    }
+  }
+  out.push(...layouts);
+
+  for (const i of db.issues.filter((x) => x.modelIds.includes(from))) {
+    out.push({ kind: 'issue', value: { ...i, modelIds: [...new Set(i.modelIds.map((m) => (m === from ? into : m)))] } });
+  }
+  return out;
+}
+
+/** Other entries that are probably the same controller: a layout of theirs matches a key or an
+ *  id that one of this one's does too. */
+export function likelyDuplicates(db: ControllerDb, modelId: string): string[] {
+  const of = (id: string) => {
+    const conns = new Set(db.connections.filter((c) => c.modelId === id).map((c) => c.id));
+    return db.layouts.filter((l) => conns.has(l.connectionId)).flatMap((l) => [l.match.key, ...(l.match.ids ?? [])]);
+  };
+  const ours = new Set(of(modelId));
+  return db.models.filter((m) => m.id !== modelId && of(m.id).some((k) => ours.has(k))).map((m) => m.id);
+}
