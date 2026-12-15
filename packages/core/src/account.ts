@@ -45,13 +45,13 @@ function moderation(value: string): 'reserved' | 'profanity' | undefined {
   const compact = tokens.join('');
   const plain = value.normalize('NFKD').toLowerCase().replace(/[\p{M}\p{Cf}]/gu, '');
   // Match whole words to avoid blocking ordinary names like "Cassidy" and "Model Pilot".
-  const roleKey = fold(plain.replace(/\d+$/, '')).replace(/[^a-z]/g, '');
-  if (roles.has(compact) || roles.has(roleKey) || tokens.some(t => roles.has(t))
+  const withoutNumber = fold(plain.replace(/\d+$/, '')).replace(/[^a-z]/g, '');
+  if (roles.has(compact) || roles.has(withoutNumber) || tokens.some(t => roles.has(t))
     || /(^|[^a-z])f[^a-z]+[li]ight([^a-z]|$)/.test(folded)
     || /^(admin(istrator)?|official|support|staff|mod(erator)?|f[\W_]*light)\d*$/i.test(plain)
     || /(^|[^a-z])f[\W_]+light([^a-z]|$)/i.test(plain)
     || /^(flight|fiight)(team|simulator|staff|support|official)?$/.test(compact)) return 'reserved';
-  if (blocked.has(compact) || tokens.some(t => blocked.has(t))) return 'profanity';
+  if (blocked.has(compact) || blocked.has(withoutNumber) || tokens.some(t => blocked.has(t))) return 'profanity';
 }
 
 export type HandleError = 'too_short' | 'too_long' | 'invalid_chars' | 'reserved' | 'profanity';

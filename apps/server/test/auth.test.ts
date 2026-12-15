@@ -218,3 +218,12 @@ test('Google matching a verified email requires explicit linking and preserves i
   assert.equal(saved?.name, 'Pilot');
   assert.ok(saved && 'handle' in saved && saved.handle === 'pilot01');
 });
+
+test('a reserved name at registration falls back to a neutral public name', async () => {
+  const app = createApp({ stores: memoryStores(), allowedOrigins: [ORIGIN], auth: authConfig() });
+  const res = await app.request(jsonReq('/v1/auth/sign-up/email', {
+    name: 'Ｆ-light Staff', email: 'newpilot@example.com', password: 'correct-horse-battery-staple',
+  }));
+  assert.equal(res.status, 200);
+  assert.equal((await res.json() as { user: { name: string } }).user.name, 'Pilot');
+});

@@ -40,7 +40,7 @@ test('public names reject disguised roles, branding and profanity in both langua
     assert.deepEqual(validateDisplayName(name), { ok: false, error: 'reserved' }, name);
   }
   for (const handle of ['4dm1n', 'official_team', 'f_l1ght', 'mod01']) assert.equal(validateHandle(handle).ok, false);
-  for (const name of ['f.u.c.k', 'shіt', 'mierda']) {
+  for (const name of ['f.u.c.k', 'shіt', 'mierda', 'sh1t123']) {
     assert.deepEqual(validateDisplayName(name), { ok: false, error: 'profanity' }, name);
   }
   assert.deepEqual(validateHandle('pilot_sh1t'), { ok: false, error: 'profanity' });

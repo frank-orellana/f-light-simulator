@@ -1190,7 +1190,7 @@ export const en = {
     syncNow: 'Sync now',
     synced: 'Synced.',
     identityTitle: 'Public profile',
-    identityNote: 'You can edit your display name anytime. Changing or clearing your handle locks changes and reserves your old handle for 30 days.',
+    identityNote: 'You can edit your display name anytime. If you change or clear your handle, we reserve the old one for 30 days. You can choose another after that.',
     displayName: 'Display name',
     displayNamePlaceholder: 'Pilot',
     handle: 'Unique handle',
