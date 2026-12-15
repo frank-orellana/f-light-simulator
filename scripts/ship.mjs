@@ -1,4 +1,4 @@
-// Pushes what is committed, as CLAUDE.md's Git workflow asks: takes in the others' work, checks
+// Pushes what is committed, as AGENTS.md's Git workflow asks: takes in the others' work, checks
 // the two together, then pushes. Stops, changing nothing more, at the first thing that is wrong.
 //   pnpm ship          pnpm ship --full (pnpm check --full)
 import { execFileSync, spawnSync } from 'node:child_process';
