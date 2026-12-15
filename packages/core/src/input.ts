@@ -70,7 +70,7 @@ export function remapMode(m: Mapping, from: StickMode, to: StickMode): Mapping {
  *   enough, stepping makes no sense)
  */
 export const AUX_CONTROLS = {
-  collective: { kind: 'lever' }, // helicopter blade pitch
+  collective: { kind: 'lever', nudge: true }, // helicopter blade pitch; nudge: two buttons can move it (LeverNudge)
   flaps: { kind: 'lever', notches: 4 }, // up, then 10°, 20° and 30°: buttons step it a notch at a time
   brake: { kind: 'lever' }, // airplane wheel brakes: 0 = off, 1 = full; a button gives full while held
   gear: { kind: 'switch', positions: 2 }, // 0 = up, 1 = down
@@ -98,11 +98,13 @@ export const AUX_CONTROLS = {
   twistGrip: { kind: 'lever', centred: true },
   rescue: { kind: 'switch', positions: 2 }, // every aircraft: held at 1, the easy level flies it back to level, whatever the assist level
   rates: { kind: 'switch', positions: 2 }, // airplanes and helicopters: 0 = low rates (the aircraft setup's), 1 = high (full throw, no expo); unbound, the setup's
-} as const satisfies Record<string, { kind: 'lever'; notches?: number; centred?: true; way?: 'x' | 'y' } | { kind: 'switch'; positions: number; press?: true }>;
+} as const satisfies Record<string, { kind: 'lever'; notches?: number; centred?: true; nudge?: true; way?: 'x' | 'y' } | { kind: 'switch'; positions: number; press?: true }>;
 export type AuxName = keyof typeof AUX_CONTROLS;
 export const AUX_NAMES = Object.keys(AUX_CONTROLS) as AuxName[];
 /** The hat way (x or y) a control takes on a hat, if it is one of a pair (look around). */
 export const auxWay = (name: AuxName): 'x' | 'y' | undefined => (AUX_CONTROLS[name] as { way?: 'x' | 'y' }).way;
+/** A smooth lever two buttons can nudge up and down (the collective): see LeverNudge. */
+export const isNudgeAux = (name: AuxName) => 'nudge' in AUX_CONTROLS[name];
 /** A lever that reads -1..1 from its centre (trim), not 0..1 from its low end. */
 export const isCentredAux = (name: AuxName) => 'centred' in AUX_CONTROLS[name];
 /** How many positions a button steps a control through (Binding.step, Binding.each): a switch's
@@ -601,6 +603,28 @@ export class DigitalSticks {
 export function rampsLikeKeys(b: Binding | undefined, axes: number): boolean {
   if (!b) return false;
   return !!b.hat || (!!b.opposite && b.channel >= axes && b.opposite.channel >= axes);
+}
+
+/** How fast two buttons nudge a smooth lever: its whole travel in 1 / NUDGE_RATE seconds. */
+export const NUDGE_RATE = 0.5;
+
+/** Whether a lever is on two buttons that nudge it (both raw channels at or past the axes). */
+export function isNudgePair(name: AuxName, b: Binding | undefined, axes: number): boolean {
+  return !!b && isNudgeAux(name) && !!b.opposite && b.channel >= axes && b.opposite.channel >= axes;
+}
+
+/**
+ * A smooth lever (the collective) on two buttons: held, one moves it up and the other down,
+ * at NUDGE_RATE of its travel a second; let go, it stays where it is. Kept per controller.
+ */
+export class LeverNudge {
+  private at = new Map<AuxName, number>();
+  /** up, down: each button held; dt: seconds since the last read. Starts at the low end. */
+  read(name: AuxName, up: boolean, down: boolean, dt: number): number {
+    const v = clamp((this.at.get(name) ?? 0) + ((up ? 1 : 0) - (down ? 1 : 0)) * NUDGE_RATE * dt, 0, 1);
+    this.at.set(name, v);
+    return v;
+  }
 }
 
 /** Self-centring controls: -1..1 around the captured rest position, or a split pair's

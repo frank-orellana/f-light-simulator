@@ -6,7 +6,7 @@
 import { computed, ref } from 'vue';
 import { AUX_GROUP_NAMES, AUX_GROUPS, auxChannelsTaken } from '@f-light/core/auxGroups';
 import {
-  auxSteps, CONTROL_NAMES, isCentredAux, readControls,
+  auxSteps, CONTROL_NAMES, isCentredAux, isNudgeAux, readControls,
   type AuxName, type Binding, type Mapping, type SwitchSteps,
 } from '@f-light/core/input';
 import { assistFromSwitch } from '@f-light/core/assist';
@@ -116,8 +116,9 @@ function howOf(b: Binding): How {
   if (!b.step) return 'hold';
   return b.opposite ? 'updown' : 'round';
 }
-/** A centred lever (trim, look) on one button: a second button can move it the other way. */
-const needsOtherWay = (name: AuxName, b: Binding) => isCentredAux(name) && !b.hat && !b.opposite && b.min === 0 && b.max === 1;
+/** A centred lever (trim, look) or a nudged one (the collective) on one button: a second button
+ *  can move it the other way. */
+const needsOtherWay = (name: AuxName, b: Binding) => (isCentredAux(name) || isNudgeAux(name)) && !b.hat && !b.opposite && b.min === 0 && b.max === 1;
 function assignOtherWay(name: AuxName) {
   extra.value = { kind: 'otherWay' };
   start(name);

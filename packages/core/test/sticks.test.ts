@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auxOf, auxSteps, bindingInputs, controlsByChannel, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, hatStepBinding, remapMode, sticksFor, STICK_MODES,
+  auxOf, auxSteps, bindingInputs, controlsByChannel, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, hatStepBinding, isNudgePair, LeverNudge, NUDGE_RATE, remapMode, sticksFor, STICK_MODES,
   toStick, type Binding, type ControlName, type Controls, type SwitchSteps,
 } from '../src/input.ts';
 import { controllerFromText, mappingInMode, migrateProfile, withDeadZones } from '../src/profile.ts';
@@ -470,4 +470,17 @@ test('a hat steps a switch up and down, one press a notch', () => {
   assert.equal(read(-1), 2);
   assert.equal(read(rest), 2);
   assert.equal(read(1 / 7), 1); // down
+});
+
+test('two buttons nudge the collective up and down, and it stays when let go', () => {
+  const axes = 4;
+  const b = { channel: 6, rest: 0, min: 0, max: 1, sign: 1 as const, opposite: { channel: 7, rest: 0, min: 0, max: 1, sign: 1 as const } };
+  assert.equal(isNudgePair('collective', b, axes), true);
+  assert.equal(isNudgePair('brake', b, axes), false);
+  assert.equal(isNudgePair('collective', { ...b, opposite: { ...b.opposite, channel: 2 } }, axes), false);
+  const n = new LeverNudge();
+  assert.equal(n.read('collective', true, false, 1), NUDGE_RATE);
+  assert.equal(n.read('collective', false, false, 1), NUDGE_RATE); // let go: stays
+  assert.equal(n.read('collective', true, false, 5), 1); // stops at the top
+  assert.equal(n.read('collective', false, true, 1), 1 - NUDGE_RATE);
 });
