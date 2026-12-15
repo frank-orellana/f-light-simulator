@@ -1,15 +1,22 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { inUnits, osdClock } from '@f-light/core/instruments';
+import { DEFAULT_STICK_MODE, sticksFor, toStick, type StickMode } from '@f-light/core/input';
 import type { Units } from '@f-light/core/settings';
 import { t } from '../../i18n';
-import { radioScreen, status } from '../live';
+import { controls, radioScreen, status } from '../live';
 
 /**
  * telemetry: an airplane's, along the screen's bottom as an EdgeTX radio shows its sensors:
  * the flight pack's volts and current, height, speed and the timer.
  */
-const props = defineProps<{ telemetry?: boolean; units?: Units }>();
+/** stickMode: which control each of the radio's gimbals moves; they follow the controls being flown. */
+const props = defineProps<{ telemetry?: boolean; units?: Units; stickMode?: StickMode }>();
+/** Each gimbal's stick end, as a CSS offset from its centre (x right, y down, in the gimbal's radii). */
+const gimbals = computed(() => sticksFor(props.stickMode ?? DEFAULT_STICK_MODE).map((axes) => {
+  const p = toStick(axes, controls);
+  return { transform: `translate(${(p.x * 70).toFixed(1)}%, ${(-p.y * 70).toFixed(1)}%)` };
+}));
 const sensors = computed(() => {
   if (!props.telemetry) return [];
   const u = inUnits(props.units ?? 'metric'), alt = u.height(status.height), spd = u.speed(status.speed);
@@ -45,7 +52,10 @@ onBeforeUnmount(() => {
       <div v-if="sensors.length" class="tele"><span v-for="v in sensors" :key="v">{{ v }}</span></div>
     </div>
     <div class="mount" />
-    <div class="body"><i class="switch left" /><i class="switch right" /></div>
+    <div class="body">
+      <i class="switch left" /><i class="switch right" />
+      <i v-for="(g, i) in gimbals" :key="i" class="gimbal" :class="i ? 'right' : 'left'" aria-hidden="true"><b :style="g" /></i>
+    </div>
   </div>
 </template>
 
@@ -94,4 +104,17 @@ onBeforeUnmount(() => {
 }
 .switch.left { left: 18%; transform: rotate(-12deg); }
 .switch.right { right: 18%; transform: rotate(12deg); }
+/* The two gimbals, under the shoulders: a dark well with the stick's end moving in it, as the
+   controls being flown move it (so a keyboard or gamepad pilot sees the radio's sticks too). */
+.gimbal {
+  position: absolute; top: calc(var(--w) * 0.05); width: calc(var(--w) * 0.24); aspect-ratio: 1;
+  border-radius: 50%; background: radial-gradient(#15171a 55%, #2a2e35); box-shadow: inset 0 1px 3px #000c;
+  display: grid; place-items: center;
+}
+.gimbal.left { left: 22%; }
+.gimbal.right { right: 22%; }
+.gimbal b {
+  width: 32%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #c9ced6, #6d737c);
+  box-shadow: 0 1px 2px #000a;
+}
 </style>

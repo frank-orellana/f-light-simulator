@@ -1499,6 +1499,7 @@ onErrorCaptured((_err, instance) => {
     v-if="(flying && !previewSlug) || editingLayout" :osd="profile.osd" :aircraft="osdAircraft" :editing="editingLayout" :view="view"
     :hide-crash="!!trainingSnapshot" :race-crash="raceCrash" :lesson="!!trainingSnapshot"
     :leaving="leavingLayout" :race="raceSnapshot && !raceDone ? raceSnapshot : undefined" :race-pb="racePb?.bestLap"
+    :stick-mode="profile.stickMode"
     @move="moveOsdItem" @scale="scaleOsdItem" @reset="resetOsdLayout" @done="finishLayout"
     @category="layoutPick = $event"
     @exit="exitLayout" @discard="discardLayout" @keep="leavingLayout = false"

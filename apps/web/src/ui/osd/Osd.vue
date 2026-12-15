@@ -11,6 +11,7 @@ import type { AssistLevel } from '@f-light/core/assist';
 import { RACE_LIFT, placementAt, placementOf, placementStyle, useCanRotate, useOrientation } from './layout';
 import OsdRace from './OsdRace.vue';
 import type { RaceSnapshot } from '@f-light/core/race/runner';
+import type { StickMode } from '@f-light/core/input';
 import OsdAttitude from './OsdAttitude.vue';
 import OsdControls from './OsdControls.vue';
 import OsdDrone from './OsdDrone.vue';
@@ -37,6 +38,8 @@ const props = defineProps<{
   leaving?: boolean;
   /** The race being flown (its info is shown only then), and the stored personal best lap. */
   race?: RaceSnapshot; racePb?: number;
+  /** The pilot's transmitter mode, for the radio screen's gimbals. */
+  stickMode?: StickMode;
 }>();
 const emit = defineEmits<{
   move: [orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement];
@@ -65,7 +68,7 @@ const SAMPLE_RACE: RaceSnapshot = {
 const extra = (item: PlacedOsdItem) => (item === 'race' ? { snapshot: props.race ?? SAMPLE_RACE, pb: props.racePb }
   : item === 'controls' ? { yoke: !!spec.value?.flight?.look.cockpit.cabin }
   : item === 'droneOsd' ? { scale: scaleOf(item), name: t.aircraft[props.aircraft as keyof typeof t.aircraft]?.name }
-  : item === 'radioScreen' ? { telemetry: category.value === 'airplane', units: props.osd.units } : {});
+  : item === 'radioScreen' ? { telemetry: category.value === 'airplane', units: props.osd.units, stickMode: props.stickMode } : {});
 /** Elements that belong to some views only; shown in every view while editing, to place them. */
 // In the ground view the pilot stands at the start: no arrow needed.
 const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'onboard', 'chase'] };
