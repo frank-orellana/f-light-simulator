@@ -165,6 +165,13 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       buildings' to at least 2 km (they were 400 m), from three kept maps that fade into each
       other. Same script time a frame; GPU 0.2 ms more; drawing a map again 1 to 2 ms. The maps
       no longer have Babylon's unused colour picture: about 120 MB in place of 320.
+- [x] Performance tests (2026-12-15, PERFORMANCE.md): `pnpm bench` runs fixed scenes and fails
+      when draw calls, triangles, shadow maps redrawn or texture memory grow from the baseline;
+      `--against` compares the times and pictures of two commits; `--serve` runs it on a phone or
+      headset. The dev server keeps a log of stutters and shows what a frame costs.
+- [x] The lessons' glow was drawn in every flight on Medium and High (2026-12-15), nothing in it:
+      only with a marker or callout to show now. Chase view, High, 4 times
+      slower CPU: 23.0 to 19.8 ms of script a frame.
 - [x] The scenery's shadows are drawn once and kept (2026-12-15, `sceneryShade.ts`), in place of
       cascades every frame: one map of the 500 m round the camera, drawn again after 100 m or when
       the trees, buildings, sun or season change (about 1 ms). Not baked into ground tiles: this

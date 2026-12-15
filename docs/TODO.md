@@ -137,6 +137,20 @@ Known issues, to deal with later:
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.
       - [ ] A page left open while render code changes can report "program is null" (hot
         reload swapping modules under a running scene).
+      - [ ] The benchmark on the dev server (`?bench=1`) reports "reading 'program'" of null once
+        while loading (Babylon decoding a lookup picture, `rgbdTextureTools`); it runs on. Not
+        seen in builds or when starting from the menus.
+- [ ] Performance, found with `pnpm bench` (PERFORMANCE.md):
+      - [ ] Run it on the S25 Ultra, the Quest 3 and the budget phone (`pnpm bench --serve`).
+      - [ ] Draw calls: a tile of houses is three meshes (walls, gables, slopes). As one it would
+        be a third of the calls, in the view and in the shadow maps.
+      - [ ] Texture memory: 150 MB on Low, 280 on High. The ground photos, the world's base
+        picture and the trees' are over 100 of them; as KTX2 about a quarter or less.
+      - [ ] Garbage: about 160 KB a frame on High, most of it Babylon binding materials and
+        checking the aircraft's shadow. Every collection is a stutter in VR.
+      - [ ] A VR scene in the benchmark: two eyes, perhaps with an emulated headset (Meta's
+        Immersive Web Emulator) in headless Chromium.
+      - [ ] A CI job for what does not need a GPU: tests, type checks, the smoke test.
 - [ ] Window bands and roofs show through the boundary wall from outside the flying area
       (depth bias); only free cameras get there.
 - [ ] Boundary haze wall: check it up close on a phone and on a computer.
