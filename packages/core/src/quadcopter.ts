@@ -134,7 +134,9 @@ export class Quadcopter implements FlightModel {
     // Front right, back right, back left, front left; diagonal pairs turn the same way.
     this.at = [[a, 0, a], [a, 0, -a], [-a, 0, -a], [-a, 0, a]];
     this.spin = [-1, 1, -1, 1];
-    this.motors = this.at.map(() => new ElectricPower(spec.motor, spec.prop, spec.battery));
+    // Each motor's model sees the pack alone, so each drains a quarter of it.
+    const { capacity } = spec.battery;
+    this.motors = this.at.map(() => new ElectricPower(spec.motor, spec.prop, { ...spec.battery, capacity: capacity && capacity / 4 }));
     // Mass: motors, props and ducts at the corners (a ring round each prop), the rest
     // (battery, board) in the middle.
     const outer = 0.45 * mass / 4, centre = mass - 4 * outer;

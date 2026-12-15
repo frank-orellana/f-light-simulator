@@ -678,7 +678,7 @@ function useAircraft(id: string, keepPlace = false) {
   flown.value = spec.id;
   renderer?.setAircraft(look);
   session.span = spec.span;
-  const model = createFlightModel(spec.flight!);
+  const model = createFlightModel(spec.flight!, profile.value.realBattery);
   applySetup(model, profile.value.setups[spec.id]);
   if (keepPlace) session.swapAircraft(model);
   else {
@@ -891,6 +891,10 @@ function changeRestartInPlace(on: boolean) {
 }
 function changeSoundVolume(volume: number) {
   profile.value.soundVolume = volume;
+  save();
+}
+function changeRealBattery(on: boolean) {
+  profile.value.realBattery = on; // from the next flight or reset of the aircraft
   save();
 }
 function changeLookMode(mode: LookMode) {
@@ -1509,7 +1513,7 @@ onErrorCaptured((_err, instance) => {
     :device-key="pad?.key ?? ''" :show-keyboard="onComputer"
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @sound-volume="changeSoundVolume"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @sound-volume="changeSoundVolume"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />

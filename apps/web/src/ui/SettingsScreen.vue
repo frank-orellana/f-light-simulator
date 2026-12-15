@@ -47,6 +47,7 @@ const emit = defineEmits<{
   telemetry: [on: boolean];
   restartInPlace: [on: boolean];
   lookMode: [mode: LookMode];
+  realBattery: [on: boolean];
   raceGuide: [guide: RaceGuide];
   raceGhost: [on: boolean];
   showWelcome: [on: boolean];
@@ -197,6 +198,10 @@ async function importFile(e: Event) {
             <div class="row">
               <div class="rl"><b>{{ t.restartInPlace }}</b><span class="hp">{{ t.restartInPlaceNote }}</span></div>
               <button class="sw" role="switch" :aria-checked="profile.restartInPlace" :aria-label="t.restartInPlace" @click="emit('restartInPlace', !profile.restartInPlace)"><i /></button>
+            </div>
+            <div class="row">
+              <div class="rl"><b>{{ t.realBattery }}</b><span class="hp">{{ t.realBatteryNote }}</span></div>
+              <button class="sw" role="switch" :aria-checked="profile.realBattery" :aria-label="t.realBattery" @click="emit('realBattery', !profile.realBattery)"><i /></button>
             </div>
             <div class="row">
               <div class="rl"><b>{{ t.lookMode }}</b><span class="hp">{{ t.lookModeNote }}</span></div>

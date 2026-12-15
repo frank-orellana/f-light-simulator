@@ -204,6 +204,8 @@ export const en = {
   switchPosition: (n: number, of: number) => `${n} of ${of}`,
   shareUsage: 'Share anonymous usage data',
   restartInPlace: 'After a crash, restart where it happened',
+  realBattery: 'Battery runs down',
+  realBatteryNote: 'The pack empties as you fly, as a real one does: a few minutes on a drone, longer on an airplane or a helicopter. Off: unlimited flight time. From the next flight or the next aircraft chosen.',
   lookMode: 'Looking around',
   lookModeNote: 'What the look controls do. Glides back: 3 s after you let go, the view returns to the front. Quick views: held, it snaps left, right, back or up, as in MSFS. Reset view (C) recentres it.',
   lookModes: { back: 'Glides back', stay: 'Stays turned', quick: 'Quick views' },
