@@ -362,8 +362,10 @@ export interface Field {
   readonly casters: readonly Mesh[];
   /** The trees' meshes (a part and tile each); grows as trees load. */
   readonly trees: readonly Mesh[];
-  /** Whether mesh is a tree tile with no part within reach (level metres) of (x, z). */
-  treeBeyond(mesh: AbstractMesh, x: number, z: number, reach: number): boolean;
+  /** The casters too small to shade far away: the tiles of trees and houses; grows as trees load. */
+  readonly nearCasters: readonly Mesh[];
+  /** Whether mesh is a tile of trees or houses with no part within reach (level metres) of (x, z). */
+  tileBeyond(mesh: AbstractMesh, x: number, z: number, reach: number): boolean;
   /**
    * Each frame, with the main camera and the aircraft here: shows every tree near either,
    * past them only the share of the scenery detail. Tiles of trees and houses past their
@@ -460,7 +462,8 @@ export function buildField(
     const camera = scene.activeCamera;
     return camera && !(camera.layerMask & DEFAULT_LAYERS) ? special : candidates;
   };
-  const isTree = new Set<AbstractMesh>();
+  const isTree = new Set<AbstractMesh>(), isHouse = new Set<AbstractMesh>(builtStructures.houses);
+  const nearCasters: Mesh[] = [...builtStructures.houses];
   meshes.push(...casters);
   const forests: { show(season: Season): void }[] = [];
   for (const mesh of meshes) {
@@ -482,6 +485,7 @@ export function buildField(
     for (const mesh of planted.meshes) mesh.freezeWorldMatrix();
     meshes.push(...planted.meshes);
     casters.push(...planted.casters);
+    nearCasters.push(...planted.casters);
     trees.push(...planted.meshes);
     for (const mesh of planted.meshes) isTree.add(mesh);
     near.push(...planted.near);
@@ -493,7 +497,8 @@ export function buildField(
   return {
     casters,
     trees,
-    treeBeyond: (mesh, x, z, reach) => isTree.has(mesh) && levelDistance(mesh, x, z) > reach,
+    nearCasters,
+    tileBeyond: (mesh, x, z, reach) => (isTree.has(mesh) || isHouse.has(mesh)) && levelDistance(mesh, x, z) > reach,
     update(eye, aircraft) {
       if (Vector3.DistanceSquared(eye, lastEye) < MOVED ** 2 && Vector3.DistanceSquared(aircraft, lastAircraft) < MOVED ** 2) return;
       lastEye.copyFrom(eye);

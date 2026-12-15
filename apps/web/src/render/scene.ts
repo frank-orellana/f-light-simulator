@@ -44,7 +44,7 @@ export { VIEWS, nextView, type View } from './cameras';
 
 const NO_MESHES: readonly Mesh[] = [];
 /** The radio screen draws the tiles of trees with a part this near its camera, m. */
-const RADIO_TREES = 600;
+const RADIO_TILES = 600;
 /** A quad model's camera parts (tools/models/quad.py). */
 const FPV_CAMERA = ['outside_camera', 'outside_lens', 'outside_glass'];
 
@@ -517,9 +517,9 @@ export function startRenderer(
   canvas.addEventListener('pointercancel', onPointerUp);
   canvas.addEventListener('wheel', onWheel, { passive: false });
   canvas.addEventListener('contextmenu', onContextMenu);
-  // The radio's small video shows near trees only.
+  // The radio's small video shows near trees and houses only.
   const radio = createRadioScreen(
-    scene, plane, () => current, main, (mesh, eye) => !!field?.treeBeyond(mesh, eye.x, eye.z, RADIO_TREES),
+    scene, plane, () => current, main, (mesh, eye) => !!field?.tileBeyond(mesh, eye.x, eye.z, RADIO_TILES),
   );
   let trainingQuality: SceneryDetail = getGraphics().scenery;
   let training = createTrainingVisuals(scene, plane, () => current, main.camera, trainingQuality);
@@ -585,7 +585,7 @@ export function startRenderer(
     if (fieldMap) boundary.update(getPerimeter(), plane.position);
 
     shadowCasters ??= plane.getChildMeshes().filter(castsShadow);
-    sun.update(graphics.shadows, shadowCasters, field?.casters ?? NO_MESHES, field?.trees ?? NO_MESHES, plane.position);
+    sun.update(graphics.shadows, shadowCasters, field?.casters ?? NO_MESHES, field?.nearCasters ?? NO_MESHES, plane.position);
     if (freeCamActive && freeCam) {
       const eye = freeCam.globalPosition;
       world.update(dt, eye.x, eye.z, eye.y);

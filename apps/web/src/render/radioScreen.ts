@@ -48,7 +48,7 @@ export interface RadioScreen {
 }
 
 /**
- * skip: meshes its camera, at eye, leaves out though it could see them (far trees).
+ * skip: meshes its camera, at eye, leaves out though it could see them (far trees and houses).
  */
 export function createRadioScreen(
   scene: Scene, plane: TransformNode, look: () => AirplaneLook | undefined, main: CameraRig,
