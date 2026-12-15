@@ -501,6 +501,7 @@ export const en = {
     outsideView: 'Cockpit or outside',
     engineStop: 'Engine stop',
     rescue: 'Rescue (back to level)',
+    rates: 'Rates (low and high)',
     twistGrip: 'Throttle twist grip (governor off)',
   },
   setupScreen: { groups: {

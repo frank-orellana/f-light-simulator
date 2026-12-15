@@ -97,6 +97,7 @@ export const AUX_CONTROLS = {
   // held off centre it rolls on or off from the correlator's setting and stays there.
   twistGrip: { kind: 'lever', centred: true },
   rescue: { kind: 'switch', positions: 2 }, // every aircraft: held at 1, the easy level flies it back to level, whatever the assist level
+  rates: { kind: 'switch', positions: 2 }, // airplanes and helicopters: 0 = low rates (the aircraft setup's), 1 = high (full throw, no expo); unbound, the setup's
 } as const satisfies Record<string, { kind: 'lever'; notches?: number; centred?: true; way?: 'x' | 'y' } | { kind: 'switch'; positions: number; press?: true }>;
 export type AuxName = keyof typeof AUX_CONTROLS;
 export const AUX_NAMES = Object.keys(AUX_CONTROLS) as AuxName[];
@@ -136,6 +137,9 @@ export type StickRates = Record<'roll' | 'pitch' | 'yaw', StickRate>;
 export const FULL_THROWS: StickRates = {
   roll: { rate: 1, expo: 0 }, pitch: { rate: 1, expo: 0 }, yaw: { rate: 1, expo: 0 },
 };
+
+/** The rates flown: the setup's (low rates), or full throw on the rate switch's high side. */
+export const flownRates = (low: StickRates, rateSwitch: number | undefined) => rateSwitch === 1 ? FULL_THROWS : low;
 
 /** A stick through its rate and expo, as a radio's: expo bends it to a cubic near the centre. */
 export const shapeStick = (stick: number, r: StickRate) =>
