@@ -68,9 +68,14 @@ a camera pass, and the radio screen is a second one, so scene cost counts twice.
   multiplayer room can hold the results. Tracks are versioned JSON per map; the track builder
   and map editor (`apps/tools/builder`, a subproject like geodata) change them only through pure, undoable edit
   operations in core (`editor/edits.ts`). See RACING.md.
-- **Account sync:** implement `ProfileStore` against the server (planned: better-auth on
-  Workers + D1). `version` and `updatedAt` are there for migrations and conflicts. Signing in
-  links the telemetry install id to the account.
+- **Account sync:** the web profile store syncs with Workers and D1. better-auth handles
+  sessions. Use version and updatedAt for migrations and conflicts. Link the telemetry
+  install ID only with telemetry enabled. [Account work](TODO.md#accounts-and-online)
+  tracks these target invariants:
+  - Explicit signed-in linking preserves the canonical handle and display name.
+  - Keep graphics and flight settings local, scope touch and OSD by form factor and
+    distinguish controller calibrations by platform and transport. Opt-out overrides recency.
+  - On sign-out stop pending sync and remove local account state before returning to guest play.
 - **Game accounts & achievements:** `packages/core/src/achievements.ts`, `progress.ts` and
   `gameAccount.ts` hold canonical achievement IDs (with optional `platformIds` per store in
   `data/tutorials.json`), offline-first `Profile.progress` with monotonic `mergeProgress`,

@@ -426,3 +426,8 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] Coverage layer on the map (2026-12-15): job areas with their zoom range and m/px, and built
       places.
 - [x] Archive a built place from the Places manager (2026-12-15).
+
+## Accounts and online
+- [x] Account policy decisions (2026-12-15). Agreed on explicit linking, canonical names,
+      moderation and rename rules, profile scope, sign-out, platform sign-in and guest access.
+      [TODO](../TODO.md#accounts-and-online) tracks implementation, mail setup and launch review.

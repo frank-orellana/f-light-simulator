@@ -34,53 +34,13 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   Decide which views must run simultaneously and on which platforms. With Electron decided,
   extra monitors can be separate `BrowserWindow`s: decide whether they share one scene
   (one window spanning monitors, or offscreen rendering copied out) or each run their own.
-- **Accounts: linking providers.** Email, Google and Steam are decided (Decided, below). Still
-  open: whether another provider is linked to an existing account only by an explicit user
-  action while signed in, or automatically when its verified email matches. Steam gives no
-  email, so a Steam account can only ever be linked explicitly.
-- **Accounts: email delivery.** Email sign-in method is decided (one-time code first + optional
-  password; Decided, below). Still open: which transactional email service sends sign-in and
-  account mail, from which domain (SPF, DKIM and DMARC records), and its cost and free tier.
-- **Accounts: handles across multiple linked providers.** Unique `@handle` + free display name
-  are decided (Decided, below). Still open: how to treat handles/names when a player links
-  multiple gaming providers (e.g. Steam + Google Play Games + Game Center).
-  *Suggested approach:* keep **one** canonical f-light `@handle` and `displayName` on the
-  account as the source of truth; linking another provider never auto-overwrites them (instead,
-  offer an optional "Use Steam / Play Games name" button and suggest an available sanitized
-  `@handle` at onboarding). Show `displayName` + `@handle` on cross-platform leaderboards,
-  shared tracks and rooms, and reserve platform persona names for store-native overlays.
-- **Accounts: display name & handle moderation.** Decide profanity/impersonation filtering,
-  reserved handles, and handle change cooldowns.
-- **Accounts: per-field profile merge edge cases.** Profile sync uses a deterministic merger
-  (`packages/core/src/profileMerge.ts`: monotonic `mergeProgress` for lessons/achievements/race
-  bests, 3-way key-wise merge for `controllers` and `setups`, 3-way field-wise / newer-wins for
-  preferences). Individual cases still to decide:
-  - **`graphics` per device vs synced:** a phone on Low and a desktop on High share one account;
-    decide whether `graphics` stays local per device instead of syncing.
-  - **`touch` and `osd` per device vs synced:** a phone wants touch sticks on while a desktop
-    wants them off; decide whether `touch` and/or `osd` stay local per device or per form factor.
-  - **Same controller edited offline on two devices (or different OS/transport):** currently
-    newer `updatedAt` wins (preferring calibrated over uncalibrated); decide whether to prompt or
-    key calibrations by platform when they differ.
-  - **`telemetry` opt-out in 2-way guest merge:** if a guest opted out (`false`) before signing
-    in to an older/newer account with `true`, decide whether opt-out (`false`) should win
-    conservatively.
-  - **`flight` (last aircraft/map/mode):** decide whether to sync the last flight choice across
-    devices (current default: newer wins) or keep it per device.
-  - **Local profile on sign-out:** when signing out, keep the current profile locally as a guest
-    copy (current default) or reset to defaults / restore the pre-sign-in guest copy.
-- **Accounts: sign-in inside the Steam build.** In the Steam desktop build, sign in silently
-  with the Steam session (no button), or show the same choices as the web? Also decide
-  whether the Steam build offers email and Google at all.
-- **Accounts: Apple and stores on mobile.** Before the iOS release, check the App Store rules
-  on sign-in (guideline 4.8): an app with a third-party sign-in such as Google may have to offer
-  Sign in with Apple or an equivalent option. Decide whether to add Apple, and whether Google
-  Play Games / Game Center sign-in is used only for achievements (`GameAccountBridge`) or also
-  to sign in.
-- **Accounts: privacy, age and deletion.** Minimum age for an account (children's privacy
-  laws), what the privacy policy says is stored, and how a player deletes their account and
-  exports their data (store rules ask for in-app deletion). The telemetry rule stays: no IP
-  addresses.
+- **Accounts: email delivery.** Confirm sender domain and choose Resend (recommended for
+  beta) or Postmark. As of 2026-12-15, [Workers Free](https://developers.cloudflare.com/changelog/post/2026-11-24-email-sending-workers-free/)
+  sends only to verified destinations. [Resend](https://resend.com/pricing) offers 3,000/month
+  with a 100/day cap, [Postmark](https://postmarkapp.com/pricing) 100/month free. Count retries
+  and resets too. Recheck limits before launch and revisit SES at scale.
+- **Accounts: launch review.** Set the deletion grace period and confirm age requirements
+  with a privacy reviewer for each launch market and store before collecting account data.
 - **Map content boundary.** Decide whether map-specific spawns, props and mission triggers live
   in the POI's `place.json`, or in separate, versioned overlays that reference a `placeId`.
   Keeping everything in `place.json` gives one package to build and load; overlays let tracks,
@@ -139,11 +99,30 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   per-category rules: monotonic `mergeProgress` for lessons, achievements and race bests; key-wise
   union / 3-way merge for `controllers` and `setups`; 3-way field-wise merge (newer `updatedAt`
   wins on same-field conflict) for preferences; `showWelcome` stays dismissed once dismissed
-  anywhere. Per-field edge cases (e.g. device-local `graphics`/`touch`) are listed in Open above.
+  anywhere. The scope and opt-out rules below take precedence over timestamps.
 - **Accounts: unique `@handle` + free display name** (2026-12-15): like Steam, players have a
   free editable display name (never defaulting to their email) plus an optional unique `@handle`
-  for leaderboards, multiplayer and shared tracks. Multi-provider handle policy and moderation
-  stay in Open above.
+  for leaderboards, multiplayer and shared tracks.
+- **Account identity and linking** (2026-12-15). Only signed-in players can explicitly link
+  another method. Never link by matching email. After verifying control of a matching email,
+  tell the player "this email has an account, sign in to it and link from there."
+  Keep one canonical `@handle` and `displayName`. Linking never overwrites either. Offer
+  "Use Steam / Play Games name" when available and suggest an available sanitized handle
+  during onboarding. Show both fields on cross-platform leaderboards, shared tracks and
+  rooms. Use platform personas in store-native overlays.
+- **Name moderation** (2026-12-15). Normalize look-alikes before checking both names against
+  an open-source profanity list and reserving admin, official, support, staff, mod and f-light
+  variants. Allow one handle change every 30 days. Hold the previous handle for 30 days.
+- **Profile scope** (2026-12-15). Keep graphics and flight settings on each device. Sync touch
+  and OSD separately for phone, tablet, desktop and XR. Key controller calibrations by
+  controller, platform and transport. Telemetry opt-out wins. On sign-out clear account
+  data from the device and retain device-local preferences.
+- **Platform sign-in** (2026-12-15). Use the Steam session silently in the Steam build.
+  Offer "Link email or Google" for cross-play in Settings only. Add Sign in with Apple
+  before iOS launch. Play Games and Game Center initially provide achievements only.
+- **Account lifecycle** (2026-12-15). Guests can play without registering. Target US 13+
+  and country-specific EU thresholds (13-16), pending review. Provide JSON profile export
+  and in-app deletion with a short grace period.
 - **OSD per aircraft category** (2026-12-13): airplanes, helicopters and drones each have their
   own elements and layout (core `OsdSettings.layouts`, `OSD_ITEM_CATEGORIES`). The drone OSD is
   drawn on a canvas so WebXR can reuse it. Open: are shown elements and flight data fields per
@@ -527,6 +506,25 @@ The plan is TREES.md; steps in its order.
 - [ ] FPV goggles: split screen, stereoscopic or duplicated.
 
 ## Accounts and online
+
+Follow [Accounts](ACCOUNTS.md) in order. P1 identity protection, P2 profile sync and
+shared devices, P3 moderation, P4 lifecycle and privacy, P5 external integrations.
+
+### Account owner and LLC
+
+- [ ] Frank, now: check brand and domain availability, choose the sender domain, confirm
+      Cloudflare usage and access, and keep receipts, licenses and ownership records.
+- [ ] Frank, before beta: confirm the mail provider, configure DNS and secrets, and
+      complete the Google project and redirect checklist below.
+- [ ] Frank, before public registration: arrange market and store privacy review, approve
+      the grace period, privacy notice and terms.
+- [ ] Frank, before public beta, contracts or sales: review liability, state costs and
+      taxes with local advisers and decide whether and when to form an LLC.
+- [ ] If forming an LLC: register it, arrange tax IDs as applicable, open business banking,
+      document IP ownership, and calendar filing and tax deadlines.
+- [ ] Before store enrollment: confirm the publisher and payee, prepare entity verification
+      and tax details, and put domain, billing and service access under the chosen owner.
+
 - [ ] Production deployment:
       - [ ] Cloudflare Worker deployed.
       - [ ] D1 database and the remote migrations.
@@ -555,7 +553,9 @@ never store IP addresses. The game stays playable without an account.
       open in Decide early):
       - [x] The flow on the server (`emailOTP` 6-digit hashed codes, optional password via
         `POST /v1/account/password` & `change-password`, non-email default display name, server tests).
-      - [ ] Send mail through the chosen email service; sender domain records (`EmailSender` seam in
+      - [ ] Configure mail.<domain> with SPF, DKIM and DMARC (p=none, then quarantine after
+        checking alignment reports). Test code delivery and resets through the chosen service.
+        Configure sender domain records (`EmailSender` seam in
         `apps/server/src/email.ts` currently logs to console in dev).
       - [x] Mail wording in every locale (`en`, `es` in `apps/server/src/email.ts`).
       - [P] A sign-in form in Settings > Account (`AccountPanel.vue`: OTP + optional password);
@@ -580,7 +580,7 @@ never store IP addresses. The game stays playable without an account.
         Steamworks binding.
       - [x] Verify it on the server with the Steam Web API (`AuthenticateUserTicket`,
         `POST /v1/auth/steam/ticket`) and sign in to, or create, the account for that SteamID.
-      - [ ] Silent or shown sign-in as decided in Decide early.
+      - [ ] Sign in silently via the session ticket. Offer email or Google linking in Settings only.
 - [ ] Sign-in in the Electron and Capacitor apps: Google refuses sign-in inside embedded web
       views, so open the system browser and come back to the app (a custom URL scheme or deep
       link, or a loopback address on desktop).
@@ -598,6 +598,18 @@ never store IP addresses. The game stays playable without an account.
         downloading `f-light-account.json`).
       - [ ] A "sign in to keep your progress on all devices" note on the welcome screen and
         after a first result worth keeping (never a wall before playing).
+- [ ] Enforce explicit linking across providers. Test matching-email rejection, signed-in
+      linking, preserved identity and last-method protection. Localize the collision message.
+- [ ] Implement name suggestions, optional persona import and consistent cross-platform labels.
+- [ ] Enforce moderation on the server. Test look-alikes and concurrent claims. Store rename
+      times and old-handle holds atomically and test both 30-day boundaries.
+- [ ] Add Sign in with Apple before iOS. Keep mobile achievement bridges separate from auth.
+- [ ] Gate registration by market and age while preserving guest play. Resolve how silent
+      Steam first use handles eligibility before creating an account.
+- [ ] Extend deletion with scheduling, cancellation and final purge. Verify JSON profile export.
+- [ ] Apply profile scope rules to local storage, uploads, downloads and guest merges.
+      Test legacy profiles, offline opt-out, device switching and sign-out during pending sync.
+      Verify a second player cannot inherit the first player's progress or cached account data.
 - [x] Profile sync: implement `ProfileStore` against the server (core `profile.ts` +
       `profileMerge.ts`; `platform/syncProfileStore.ts`):
       - [x] Server: get and save a profile per account (`GET`/`PUT /v1/profile`, `0006_profiles.sql`,
@@ -607,13 +619,13 @@ never store IP addresses. The game stays playable without an account.
         1.5 s after edits, and when returning online (`window.online`).
       - [x] Conflicts and guest first-sign-in merge through `mergeProfile` (`packages/core/src/profileMerge.ts`:
         monotonic `mergeProgress`, 3-way key-wise `controllers`/`setups`, 3-way field-wise preferences;
-        per-field edge cases tracked in Decide early).
+        scope changes tracked separately above).
       - [x] Error reporting for sync (`reportError` with `code: 'profile_sync'`).
 - [P] Link the telemetry install id to the account on sign-in (ARCHITECTURE.md, Account sync):
       server endpoint (`POST /v1/account/install`) and client call on sign-in / telemetry opt-in are
       in; privacy policy wording remains.
-- [ ] Privacy policy and terms pages covering accounts (see Accounts: privacy, age and deletion
-      in Decide early).
+- [ ] Publish privacy and terms pages covering stored fields, telemetry linking, retention,
+      age requirements, export and deletion. Keep IP addresses out of storage.
 
 ### Online
 - [ ] Admin dashboards for the telemetry, behind a login, reading D1 (or an export of it):
