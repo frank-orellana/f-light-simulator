@@ -22,6 +22,8 @@ export interface AuthConfig {
    * (password vs one-time code vs magic link) is still open in docs/TODO.md.
    */
   emailPassword?: boolean;
+  /** Optional cleanup hook after a user is deleted (mirrors SQL ON DELETE CASCADE in memory stores). */
+  onUserDeleted?: (userId: string) => Promise<void>;
 }
 
 export function createAuth(store: AuthStore, config: AuthConfig) {
@@ -44,7 +46,14 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
       },
     } : {}),
     user: {
-      deleteUser: { enabled: true },
+      deleteUser: {
+        enabled: true,
+        ...(config.onUserDeleted ? {
+          afterDelete: async (user) => {
+            await config.onUserDeleted!(user.id);
+          },
+        } : {}),
+      },
     },
     account: {
       accountLinking: {

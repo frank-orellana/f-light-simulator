@@ -2,9 +2,11 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { createAuth, type AuthConfig, type AuthInstance } from './auth.ts';
 import { apiError, type AllowRequest } from './http.ts';
+import { accountRoutes } from './routes/account.ts';
 import { authRoutes } from './routes/auth.ts';
 import { controllerRoutes, type ControllerAccess } from './routes/controllers.ts';
 import { eventRoutes } from './routes/events.ts';
+import { profileRoutes } from './routes/profile.ts';
 import type { Stores } from './stores/index.ts';
 
 /** Everything the routes depend on: built from platform bindings in index.ts, or by tests. */
@@ -35,6 +37,10 @@ export function createApp({ now = Date.now, ...rest }: AppOptions) {
     ? createAuth(deps.stores.auth, {
       ...deps.auth,
       trustedOrigins: deps.auth.trustedOrigins ?? deps.allowedOrigins,
+      onUserDeleted: async (userId) => {
+        await deps.stores.profiles.deleteForUser(userId);
+        await deps.auth?.onUserDeleted?.(userId);
+      },
     })
     : undefined;
   const app = new Hono();
@@ -52,6 +58,8 @@ export function createApp({ now = Date.now, ...rest }: AppOptions) {
   app.route('/v1/events', eventRoutes(deps));
   app.route('/v1/controllers', controllerRoutes(deps));
   app.route('/v1/auth', authRoutes(deps, auth));
+  app.route('/v1/profile', profileRoutes(deps, auth));
+  app.route('/v1/account', accountRoutes(deps, auth));
 
   app.notFound((c) => apiError(c, 404, 'not_found'));
   app.onError((err, c) => {

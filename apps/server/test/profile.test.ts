@@ -1,0 +1,172 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { defaultProfile, type Profile } from '@f-light/core/profile';
+import { createApp } from '../src/app.ts';
+import { d1Stores } from '../src/d1/index.ts';
+import { memoryStores } from '../src/stores/index.ts';
+import { sqliteD1 } from './sqliteD1.ts';
+
+const ORIGIN = 'https://fly.example';
+const BASE_URL = 'https://api.fly.example';
+const TEST_SECRET = 'test-auth-secret-with-at-least-32-characters-0123456789';
+const INSTALL_ID = '3F2C1A9E-8B7D-4C6E-9F10-112233445566';
+
+function cookieHeader(res: Response): string {
+  const list = res.headers.getSetCookie?.() ?? [];
+  return list.map((c) => c.split(';')[0]).filter((pair) => !pair.endsWith('=')).join('; ');
+}
+
+async function signUp(app: ReturnType<typeof createApp>, email = 'pilot@example.com') {
+  const res = await app.request(`${BASE_URL}/v1/auth/sign-up/email`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: ORIGIN },
+    body: JSON.stringify({ name: 'Sky Pilot', email, password: 'correct-horse-battery-staple' }),
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json() as { user: { id: string } };
+  return { cookie: cookieHeader(res), userId: body.user.id };
+}
+
+const storeCases = [
+  ['memory', () => ({ stores: memoryStores(), db: undefined as ReturnType<typeof sqliteD1> | undefined })],
+  ['D1', () => {
+    const db = sqliteD1();
+    return { stores: d1Stores(db), db };
+  }],
+] as const;
+
+for (const [name, make] of storeCases) {
+  test(`${name}: profile GET/PUT, conflict detection, install linking, export, and delete cleanup`, async () => {
+    let clock = 1_700_000_000_000;
+    const { stores, db } = make();
+    const app = createApp({
+      stores,
+      allowedOrigins: [ORIGIN],
+      now: () => clock,
+      auth: { secret: TEST_SECRET, baseURL: BASE_URL, emailPassword: true },
+    });
+
+    // Unauthenticated requests are rejected
+    assert.equal((await app.request(`${BASE_URL}/v1/profile`)).status, 401);
+    assert.equal((await app.request(`${BASE_URL}/v1/profile`, { method: 'PUT', body: '{}' })).status, 401);
+    assert.equal((await app.request(`${BASE_URL}/v1/account/install`, { method: 'POST', body: '{}' })).status, 401);
+    assert.equal((await app.request(`${BASE_URL}/v1/account/export`)).status, 401);
+
+    const { cookie, userId } = await signUp(app);
+
+    // No profile yet
+    const emptyRes = await app.request(`${BASE_URL}/v1/profile`, { headers: { cookie } });
+    assert.equal(emptyRes.status, 200);
+    assert.deepEqual(await emptyRes.json(), { profile: null });
+
+    // Reject bad payloads
+    assert.equal((await app.request(`${BASE_URL}/v1/profile`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: '{bad',
+    })).status, 400);
+    assert.equal((await app.request(`${BASE_URL}/v1/profile`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ profile: { version: 99 } }),
+    })).status, 400);
+
+    // First save with expectedUpdatedAt: 0 succeeds
+    const profile1: Profile = { ...defaultProfile(), language: 'es', soundVolume: 0.4 };
+    const save1 = await app.request(`${BASE_URL}/v1/profile`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ profile: profile1, expectedUpdatedAt: 0 }),
+    });
+    assert.equal(save1.status, 200);
+    const saved1 = await save1.json() as { version: number; updatedAt: number; profile: Profile };
+    assert.equal(saved1.version, 2);
+    assert.equal(saved1.updatedAt, clock);
+    assert.equal(saved1.profile.language, 'es');
+    assert.equal(saved1.profile.soundVolume, 0.4);
+
+    // GET returns the saved profile
+    const fetched = await (await app.request(`${BASE_URL}/v1/profile`, { headers: { cookie } })).json() as typeof saved1;
+    assert.equal(fetched.updatedAt, saved1.updatedAt);
+    assert.equal(fetched.profile.language, 'es');
+
+    // Stale expectedUpdatedAt (another device saving against old state) returns 409 + current
+    clock += 5000;
+    const conflict = await app.request(`${BASE_URL}/v1/profile`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ profile: { ...profile1, language: 'en' }, expectedUpdatedAt: 0 }),
+    });
+    assert.equal(conflict.status, 409);
+    const conflictBody = await conflict.json() as { error: string; current: typeof saved1 };
+    assert.equal(conflictBody.error, 'conflict');
+    assert.equal(conflictBody.current.updatedAt, saved1.updatedAt);
+    assert.equal(conflictBody.current.profile.language, 'es');
+
+    // Retrying with current.updatedAt succeeds
+    const save2 = await app.request(`${BASE_URL}/v1/profile`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        profile: { ...conflictBody.current.profile, language: 'en' },
+        expectedUpdatedAt: conflictBody.current.updatedAt,
+      }),
+    });
+    assert.equal(save2.status, 200);
+    const saved2 = await save2.json() as typeof saved1;
+    assert.equal(saved2.profile.language, 'en');
+    assert.equal(saved2.updatedAt, clock);
+
+    // Link telemetry install id (rejects non-UUID, normalizes case, idempotent)
+    assert.equal((await app.request(`${BASE_URL}/v1/account/install`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ installId: 'not-a-uuid' }),
+    })).status, 400);
+
+    const link1 = await app.request(`${BASE_URL}/v1/account/install`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ installId: INSTALL_ID }),
+    });
+    assert.equal(link1.status, 204);
+    clock += 1000;
+    assert.equal((await app.request(`${BASE_URL}/v1/account/install`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ installId: INSTALL_ID.toLowerCase() }),
+    })).status, 204);
+
+    // Account data export includes user, linked accounts (no secrets), profile, and installs
+    const exportRes = await app.request(`${BASE_URL}/v1/account/export`, { headers: { cookie } });
+    assert.equal(exportRes.status, 200);
+    const exported = await exportRes.json() as {
+      exportedAt: string;
+      user: { id: string; email: string; name: string };
+      linkedAccounts: Array<{ providerId: string; password?: unknown }>;
+      profile: Profile;
+      installs: Array<{ installId: string; linkedAt: number }>;
+    };
+    assert.equal(exported.user.id, userId);
+    assert.equal(exported.user.email, 'pilot@example.com');
+    assert.equal(exported.linkedAccounts.length, 1);
+    assert.equal(exported.linkedAccounts[0].providerId, 'credential');
+    assert.equal(exported.linkedAccounts[0].password, undefined);
+    assert.equal(exported.profile.language, 'en');
+    assert.deepEqual(exported.installs, [{ installId: INSTALL_ID.toLowerCase(), linkedAt: clock - 1000 }]);
+
+    // Deleting the user removes profile and linked installs
+    const del = await app.request(`${BASE_URL}/v1/auth/delete-user`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
+      body: JSON.stringify({}),
+    });
+    assert.equal(del.status, 200);
+    assert.equal(await stores.profiles.get(userId), null);
+    assert.deepEqual(await stores.profiles.listInstalls(userId), []);
+    if (db) {
+      assert.equal((db.raw.prepare('SELECT COUNT(*) AS n FROM user_profiles').get() as { n: number }).n, 0);
+      assert.equal((db.raw.prepare('SELECT COUNT(*) AS n FROM user_installs').get() as { n: number }).n, 0);
+    }
+  });
+}
