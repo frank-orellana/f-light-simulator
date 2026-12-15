@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // One controller: its details and picture, its inputs by the maker's names with their default
 // actions, how it connects, how each browser reads it (layouts), and its known issues.
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, shallowRef, watch } from 'vue';
 import {
   FACT_STATUSES, INPUT_KINDS, slug, type ChannelFact, type ControllerDb, type FactStatus, type KnownInput, type KnownLayout, type Source,
 } from '@f-light/core/controllers/db';
@@ -23,13 +23,15 @@ import { downloadController } from '@web/ui/controllerFile';
 import type { LivePad } from './livePads';
 import { appSource, layoutIdHere, newConnection, ownerSource, testedHere } from './records';
 import InputDialog from './InputDialog.vue';
+import Live from './Live.vue';
+import { usePadValues } from './padValues';
 import DrawingEditor from './DrawingEditor.vue';
 import Modal from './Modal.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
 import { ACTION_GROUPS, TYPE_ICON, actionGroup, actionGroupName, actionName, meter } from './ui';
 
 const props = defineProps<{
-  db: ControllerDb; modelId: string; pads: LivePad[]; values: Map<number, number[]>; sys: SystemInfo; busy: boolean;
+  db: ControllerDb; modelId: string; pads: LivePad[]; sys: SystemInfo; busy: boolean;
   /** Setups saved in the game (telemetry), to suggest mappings from. */
   seen: Seen[] | null;
 }>();
@@ -48,6 +50,7 @@ const emit = defineEmits<{
 }>();
 const tr = t.controllerDb;
 const ux = tr.ux;
+const values = usePadValues();
 const view = ref<'inputs' | 'layouts' | 'issues'>('inputs');
 /** The statuses the owner can pick by hand; tested comes from the capture, shipped from Ship. */
 const HAND: FactStatus[] = ['guessed', 'looked_up'];
@@ -134,7 +137,7 @@ const firstSeen = new Map<number, number[]>();
 const changedAt = new Map<number, number[]>();
 const lastValues = new Map<number, number[]>();
 const now = ref(0);
-watch(() => props.values, (all) => {
+watch(() => values.value, (all) => {
   const t0 = performance.now();
   for (const [index, v] of all) {
     if (!firstSeen.has(index)) firstSeen.set(index, [...v]);
@@ -149,7 +152,7 @@ watch(() => props.values, (all) => {
 const movedChannels = computed(() => {
   const out = new Set<number>();
   const pad = live.value?.pad ?? strayPad.value;
-  const v = pad && props.values.get(pad.index);
+  const v = pad && values.value.get(pad.index);
   if (!pad || !v) return out;
   const rest = firstSeen.get(pad.index) ?? v;
   const at = changedAt.get(pad.index) ?? [];
@@ -160,15 +163,21 @@ const movedChannels = computed(() => {
   });
   return out;
 });
-const lit = computed(() => {
+const litNow = computed(() => {
   const out = new Set<string>();
   for (const c of live.value?.layout.channels ?? []) if (movedChannels.value.has(c.channel)) out.add(c.input);
   return out;
 });
+/** The inputs lit for the table: replaced only when they change, so the table (and its
+ *  dropdowns) does not re-render every frame (padValues.ts). */
+const lit = shallowRef(new Set<string>());
+watch(litNow, (now) => {
+  if (now.size !== lit.value.size || [...now].some((id) => !lit.value.has(id))) lit.value = now;
+});
 /** Raw channels of the connected controller, with what the shown layout maps them to. */
 const liveChannels = computed(() => {
   const pad = live.value?.pad ?? strayPad.value;
-  const v = pad && props.values.get(pad.index);
+  const v = pad && values.value.get(pad.index);
   if (!pad || !v) return [];
   const byChannel = new Map<number, string[]>();
   for (const c of live.value?.layout.channels ?? []) byChannel.set(c.channel, [...(byChannel.get(c.channel) ?? []), inputLabel(c.input)]);
@@ -211,7 +220,7 @@ const hoveredChannels = computed(() => new Set((shown.value?.channels ?? []).fil
 const liveValues = computed(() => {
   const out = new Map<string, LiveValue>();
   const l = live.value;
-  const v = l && props.values.get(l.pad.index);
+  const v = l && values.value.get(l.pad.index);
   if (!l || !v) return out;
   for (const c of l.layout.channels) {
     const input = inputs.value.find((i) => i.id === c.input);
@@ -235,7 +244,7 @@ const liveValues = computed(() => {
   return out;
 });
 const svg = computed(() => (model.value ? controllerSvg(model.value.type, inputs.value, {
-  highlight: hovered.value ? new Set([...lit.value, hovered.value]) : lit.value, selected: selected.value, live: liveValues.value, style: false,
+  highlight: hovered.value ? new Set([...litNow.value, hovered.value]) : litNow.value, selected: selected.value, live: liveValues.value, style: false,
 }) : ''));
 
 // --- Confirming by moving: while on, each guessed channel of the layout read live is saved as
@@ -246,7 +255,7 @@ const confirmed = new Map<number, string>(); // channel -> its name, waiting to 
 const confirmedDone = new Set<string>(); // layout and channel already saved, until the db catches up
 let confirmTimer = 0;
 watch(() => shown.value?.id, () => { confirmingAll.value = false; confirmedDone.clear(); });
-watch(() => props.values, (all) => {
+watch(() => values.value, (all) => {
   const l = live.value;
   const v = l && all.get(l.pad.index);
   if (!confirmingAll.value || !l || !v) return;
@@ -278,7 +287,7 @@ function saveConfirmed() {
 const gameMapping = computed(() => (shown.value ? mappingFromLayout(props.db, shown.value, ACTION_MODE) : {}));
 const gameSteps: SwitchSteps = {};
 const gameControls = computed(() => {
-  const v = live.value && props.values.get(live.value.pad.index);
+  const v = live.value && values.value.get(live.value.pad.index);
   return v ? readControls(v, gameMapping.value, gameSteps) : null;
 });
 const gameBound = computed(() => Object.fromEntries(CONTROL_NAMES.map((n) => [n, !!gameMapping.value[n]])));
@@ -614,7 +623,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
 
     <!-- Inputs and their channels in the layout shown. -->
     <div v-if="view === 'inputs'" class="workspace">
-      <aside class="side">
+      <aside class="side"><Live>
         <div class="panel">
           <div class="panel-head">
             <h3>{{ ux.drawingTitle }}</h3>
@@ -659,7 +668,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
             <p v-else class="small muted">{{ ux.connectToSee }}</p>
           </div>
         </div>
-      </aside>
+      </Live></aside>
 
 
       <div class="panel">
@@ -830,7 +839,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
       :key="openInput.id"
       :input="openInput" :inputs="inputs" :model-name="model.name"
       :layout="shown" :layout-text="shownText" :pad="live?.pad" :stray-pad="strayPad ?? undefined"
-      :values="values" :sys="sys" :busy="busy"
+      :sys="sys" :busy="busy"
       :suggest="hintFor(openInput.id) ? { channel: channelName(hintFor(openInput.id)!.channel), installs: hintFor(openInput.id)!.installs } : undefined"
       @use-suggestion="hintFor(openInput.id) && useHints([hintFor(openInput.id)!])"
       @save="(k: RecordKind, r: AnyRecord) => emit('save', k, r)"

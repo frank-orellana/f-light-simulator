@@ -2,7 +2,7 @@
 // The controller manager (docs/CONTROLLER_DB.md), its own dev app (pnpm --filter controller
 // dev). Lists the known controllers and the connected ones, and opens a model's page, the
 // capture flow, the controllers players connected, the known issues and the VR check.
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from 'vue';
 import type { ConnectionKind, ControllerDb } from '@f-light/core/controllers/db';
 import type { AnyRecord, RecordKind } from '@f-light/core/controllers/edit';
 import { bestLayout } from '@f-light/core/controllers/match';
@@ -13,6 +13,8 @@ import { api, ApiError, type Seen } from './api';
 import { useLivePads, type LivePad } from './livePads';
 import { appSource, layoutIdHere, matchHere, newConnection, newLayout, newModel, ownerSource, fromTelemetry } from './records';
 import ModelPage from './ModelPage.vue';
+import Live from './Live.vue';
+import { PAD_VALUES } from './padValues';
 import CapturePanel from './CapturePanel.vue';
 import IssuesPage from './IssuesPage.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
@@ -46,6 +48,7 @@ const page = ref<Page>({ page: 'list' });
 
 const nav = reactive({ paused: new Set<number>(), shown: null as number | null, back });
 const { pads, values } = useLivePads(nav);
+provide(PAD_VALUES, values);
 
 // Pages are browser history entries, so the browser's back button, Esc, B on a gamepad and
 // the Back button all go to the same place.
@@ -310,7 +313,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
                   <div class="key" :title="p.id">{{ p.key }} · {{ tr.countsShort(p.axes, p.buttons) }}</div>
                 </div>
               </div>
-              <div class="activity" :title="tr.tips.activity" aria-hidden="true"><i v-for="(on, i) in activity(p)" :key="i" :class="{ on }" /></div>
+              <div class="activity" :title="tr.tips.activity" aria-hidden="true"><Live><i v-for="(on, i) in activity(p)" :key="i" :class="{ on }" /></Live></div>
               <template v-if="matchOf(p)">
                 <div class="row">
                   <span :class="['pill', matchOf(p)!.quality]" :title="tr.tips.quality">{{ tr.quality[matchOf(p)!.quality] }}</span>
@@ -373,7 +376,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
 
       <ModelPage
         v-else-if="db && page.page === 'model'"
-        :db="db" :model-id="page.id" :pads="pads" :values="values" :sys="sys" :busy="busy" :seen="seen"
+        :db="db" :model-id="page.id" :pads="pads" :sys="sys" :busy="busy" :seen="seen"
         @save="save" @save-many="saveMany" @remove="(k: RecordKind, id: string) => { remove(k, id); if (k === 'model') back(); }"
         @capture="(layoutId: string, pad: number) => go({ page: 'capture', layoutId, pad })"
         @pause="(on: boolean, pad: number) => (on ? nav.paused.add(pad) : nav.paused.delete(pad))"
@@ -387,7 +390,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
       <template v-else-if="db && page.page === 'capture'">
         <CapturePanel
           v-if="capturePad && captureLayout"
-          :db="db" :layout="captureLayout" :pad="capturePad" :values="values" :sys="sys" :busy="busy"
+          :db="db" :layout="captureLayout" :pad="capturePad" :sys="sys" :busy="busy"
           @pause="(on: boolean) => (on ? nav.paused.add(capturePad!.index) : nav.paused.delete(capturePad!.index))"
           @save-many="saveMany" @done="back"
         />

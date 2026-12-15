@@ -12,10 +12,13 @@ import type { SystemInfo } from '@f-light/core/controllers/system';
 import { AUX_NAMES, CONTROL_NAMES, type InputName } from '@f-light/core/input';
 import { t } from './i18n';
 import type { LivePad } from './livePads';
+import Live from './Live.vue';
+import { usePadValues } from './padValues';
 import { ownerSource, testedHere } from './records';
 import { ACTION_GROUPS, actionGroupName, actionName, meter } from './ui';
 
-const props = defineProps<{ db: ControllerDb; layout: KnownLayout; pad: LivePad; values: Map<number, number[]>; sys: SystemInfo; busy: boolean }>();
+const props = defineProps<{ db: ControllerDb; layout: KnownLayout; pad: LivePad; sys: SystemInfo; busy: boolean }>();
+const values = usePadValues();
 const emit = defineEmits<{ pause: [on: boolean]; saveMany: [list: [RecordKind, AnyRecord][]]; done: [] }>();
 const tr = t.controllerDb;
 const ux = tr.ux;
@@ -46,7 +49,7 @@ let lastChange = 0;
 let lastMoved = '';
 const captured = ref<string[]>([]);
 
-const live = computed(() => props.values.get(props.pad.index) ?? []);
+const live = computed(() => values.value.get(props.pad.index) ?? []);
 function listen() {
   watcher.reset();
   found.value = null;
@@ -171,13 +174,13 @@ const kindHint = computed(() => found.value && tr.looksLike(tr.kinds[found.value
         <section class="panel">
           <div class="panel-head"><h3>{{ ux.liveTitle }}</h3><span class="small muted">{{ ux.captureLegend }}</span></div>
           <div class="panel-body">
-            <div class="channels-grid" aria-hidden="true">
+            <div class="channels-grid" aria-hidden="true"><Live>
               <div v-for="(v, c) in live" :key="c" :class="['chan', { moved: found?.channel === c, skipped: skipped.has(c), known: mapped(c).length }]">
                 <span class="top"><span>{{ channelName(c) }}</span><span class="v">{{ v.toFixed(2) }}</span></span>
                 <span :class="['who', { none: !mapped(c).length }]">{{ mapped(c).length ? mapped(c).map((x) => inputLabel(x.input)).join(', ') : ux.unmappedShort }}</span>
                 <span class="meter"><i :style="meter(v, c >= pad.axes)" /></span>
               </div>
-            </div>
+            </Live></div>
           </div>
         </section>
       </div>
