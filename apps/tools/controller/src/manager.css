@@ -224,8 +224,15 @@
 .cdb .workspace { display: grid; grid-template-columns: minmax(280px, 390px) minmax(0, 1fr); gap: 16px; align-items: start; }
 .cdb .workspace .side { position: sticky; top: 132px; display: flex; flex-direction: column; gap: 12px; }
 @media (max-width: 920px) {
-  .cdb .workspace { grid-template-columns: 1fr; }
+  .cdb .workspace { grid-template-columns: minmax(0, 1fr); }
   .cdb .workspace .side, .cdb .layout-bar { position: static; }
+}
+/* Phones: no fixed minimum widths, tighter padding; wide tables scroll inside their card. */
+@media (max-width: 560px) {
+  .cdb .page { padding: 14px 10px 60px; }
+  .cdb .layout-bar select, .cdb .copy-mappings select, .cdb .search { min-width: 0; width: 100%; flex: 1 1 100%; }
+  .cdb .bar { position: static; }
+  .cdb .table-wrap { max-height: none; }
 }
 .cdb .drawing svg { width: 100%; height: auto; display: block; color: var(--text); }
 .cdb .drawing .in { cursor: pointer; }
