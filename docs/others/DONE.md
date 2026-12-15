@@ -195,6 +195,13 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       buildings' to at least 2 km (they were 400 m), from three kept maps that fade into each
       other. Same script time a frame; GPU 0.2 ms more; drawing a map again 1 to 2 ms. The maps
       no longer have Babylon's unused colour picture: about 120 MB in place of 320.
+- [x] Tools in place of work by hand (2026-12-15, TOOLS.md): `pnpm check`, `ship`, `shot`, `prof`,
+      `stats` and `bench --results`.
+- [x] The most common error in the telemetry, "reading 'program'" of null (2026-12-15): the
+      aircraft menu's preview was closed while its model was still being built. It lets that end
+      first now (`preview.ts`).
+- [x] The full-size cabins' still parts are one mesh per material (2026-12-15, `cabin.ts`):
+      148 to 117 draw calls in the tourer's on Low.
 - [x] Performance tests (2026-12-15, PERFORMANCE.md): `pnpm bench` runs fixed scenes and fails
       when draw calls, triangles, shadow maps redrawn or texture memory grow from the baseline;
       `--against` compares the times and pictures of two commits; `--serve` runs it on a phone or

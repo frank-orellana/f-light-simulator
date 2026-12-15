@@ -14,6 +14,15 @@ A parent item is done when all its sub-items are.
 [P]: In progress
 [X]: Done. Should move to DONE.md
 
+## Again and again
+Not finished once done: write the date of the last time.
+- **Benchmark on the real devices** (S25 Ultra, Quest 3, budget phone): every couple of weeks or
+  after a large visual change. `pnpm bench --serve`, open the address it prints on each, keep it
+  on screen till it says it is done (about 6 minutes), then `pnpm bench --results`
+  (PERFORMANCE.md). **Last: never. First: the evening of 2026-12-15.**
+- **Read the telemetry:** `pnpm stats`, weekly, for new errors and slow devices; `--remote` once
+  players are on production. Last: 2026-12-15 (local).
+
 ## Decide early
 Cheap to allow for now, expensive to retrofit. Check these before building nearby code.
 
@@ -135,11 +144,7 @@ Known issues, to deal with later:
 - [ ] Dev server, dev only:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.
-      - [ ] The benchmark on the dev server (`?bench=1`) reports "reading 'program'" of null once
-        while loading (Babylon decoding a lookup picture, `rgbdTextureTools`); it runs on. Not
-        seen in builds or when starting from the menus.
 - [ ] Performance, found with `pnpm bench` (PERFORMANCE.md):
-      - [ ] Run it on the S25 Ultra, the Quest 3 and the budget phone (`pnpm bench --serve`).
       - [ ] Draw calls: a tile of houses is three meshes (walls, gables, slopes). As one it would
         be a third of the calls, in the view and in the shadow maps.
       - [ ] Texture memory: 150 MB on Low, 280 on High. The ground photos, the world's base

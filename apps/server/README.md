@@ -119,7 +119,8 @@ too. Local data lives in `.wrangler/` (git-ignored).
 The `payload` column is JSON: use `json_extract(payload, '$.name')` and the like.
 
 ## Look at the data from the command line
-Add `--remote` to query production instead of the local database.
+`pnpm stats` sums it up: frame rates by device, errors, controllers and use (`--remote` for
+production, `--days 7`). For the rest, query it; add `--remote` here too for production.
 
     # Controllers in use: distinct installs per controller
     pnpm exec wrangler d1 execute f-light --local --command "

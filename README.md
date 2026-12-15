@@ -11,7 +11,10 @@ types, no DOM). Map, track and controller tools live in `apps/tools/`.
     pnpm bootstrap   # a new computer: packages, local database, world terrain, tests
     pnpm test
     pnpm dev         # web http://localhost:5173 (phone: the "Network" URL) + API on :8787
+    pnpm check       # types and tests of every project
     pnpm build       # type-check and production build
+
+All the commands, by what you want to do: [docs/TOOLS.md](docs/TOOLS.md).
 
 Needs Node 22.18 or newer and pnpm. `pnpm bootstrap` bakes the world terrain with
 `apps/tools/geodata`. Each tool keeps its own translations under its `src/i18n/locales`;
@@ -23,6 +26,7 @@ or off). A phone may need HTTPS for a USB radio.
 ## Docs
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md): layout, rules, seams for later features
 - [TODO.md](docs/TODO.md): open items and next steps
+- [TOOLS.md](docs/TOOLS.md): every command; [PERFORMANCE.md](docs/PERFORMANCE.md): measuring speed
 - [CONTROLLERS.md](docs/CONTROLLERS.md): controllers, setup and guided calibration
 - [FLIGHT_MODEL.md](docs/FLIGHT_MODEL.md): the component flight model
 - [TRAINING.md](docs/TRAINING.md), [TERRAIN.md](docs/TERRAIN.md), [TREES.md](docs/TREES.md)

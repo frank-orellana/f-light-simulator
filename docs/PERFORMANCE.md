@@ -15,6 +15,8 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 | `pnpm bench --save` | Keeps these numbers as the baseline (`apps/web/e2e/bench-baseline.json`, in git). Say why in the commit |
 | `pnpm bench --against main~3` | Builds that commit too, runs both in turns and compares times and pictures (High unless `--preset`) |
 | `pnpm bench --serve` | Serves the build on the LAN, for a phone or a headset (below) |
+| `pnpm bench --results` | Shows what those devices measured, and the stutters noted while playing |
+| `pnpm prof flight` | When a scene costs more: which functions, garbage, textures and meshes |
 
 Options: `--preset high`, `--only flight,ground`, `--aircraft tourer`, `--season winter` (a lower
 sun, so longer shadows), `--throttle 4` (the CPU slowed this many times), `--runs 3` (of each
@@ -42,13 +44,17 @@ most of all in VR.
 
 ## On a phone or a headset
 
-- **The benchmark:** `pnpm bench --serve` prints the addresses to open on the device
-  (`?bench=1&preset=high`). It runs by itself, shows a table, and the computer keeps it in
-  `apps/web/.perf`. With `pnpm dev` it works too, at `:5173/?bench=1`. The player's own settings
-  are not touched. Frame times are only as fine as the browser's clock, and `gpu` is a dash
-  where the browser can't tell.
+- **The benchmark**, every couple of weeks or after a large visual change:
+  1. On the computer: `pnpm bench --serve`. It builds, then prints a short address.
+  2. On the device, on the same Wi-Fi: open it (`http://<the computer>:4318/b`) and keep it on
+     screen, about 2 minutes for each of Low, Medium and High. It says when it is done.
+  3. On the computer: `pnpm bench --results`.
+
+  The player's own settings are not touched. `?bench=1&preset=high` instead of `/b` runs one
+  preset, and it works with `pnpm dev` too. Frame times are only as fine as the browser's clock,
+  and `gpu` is a dash where the browser can't tell.
 - **Stutters while playing** (`pnpm dev` only): frames of over 20 ms that also took twice the
-  usual time go to `apps/web/.perf/hitches.jsonl`, with the view, the place, what the script did
+  usual time go to `apps/web/.perf/hitches.jsonl` (`pnpm bench --results` sums them up), with the view, the place, what the script did
   and whether shaders, meshes or textures were made just then. A long frame with a low `cpu` and
   nothing made was the GPU, the garbage collector or the device itself.
 - **On screen** (`pnpm dev` only): under the frame rate, the script's and GPU's time, draw calls
@@ -56,5 +62,5 @@ most of all in VR.
 
 ## From players
 
-`performance` telemetry events: frame rate and cost per view, device and preset (README of
-`apps/server`).
+`pnpm stats`: frame rates by device and preset, from the `performance` telemetry events (README
+of `apps/server`).

@@ -5,6 +5,11 @@ Stack: Vite, Vue 3, TypeScript, Babylon.js; backend on Cloudflare Workers + D1 (
 pnpm workspace: `apps/web` (the game), `apps/server` (API), `packages/core` (shared).
 See docs/ARCHITECTURE.md.
 
+## Tools
+Use these rather than one-off scripts (all: docs/TOOLS.md; options: `--help`). `pnpm check`: types and
+tests. `pnpm ship`: pull, check, push. `pnpm shot`: a picture of the game. `pnpm bench`, `pnpm prof`:
+performance. `pnpm stats`: telemetry.
+
 ## Rules
 - Use pnpm only.
 - Make the smallest change that solves the task. If asked a question, answer; don't edit.
@@ -20,8 +25,8 @@ See docs/ARCHITECTURE.md.
 - Other agents work at the same time in other copies of the repo, on the same branch.
 - Before starting any task, run `git status` and `git pull --rebase` so you are always working on the latest pushed copy.
 - Commit each requested change in small, separate commits (one concern each), for review.
-- Before every push: `git pull --rebase`, fix any conflicts (re-run tests and type checks if
-  code was merged), then push. Push after each finished task.
+- Push after each finished task, with `pnpm ship`: it pulls with rebase, runs `pnpm check` and
+  pushes. If the pull conflicts, fix that, then run it again.
 
 ## Open
 See docs/TODO.md for open items and next steps.
