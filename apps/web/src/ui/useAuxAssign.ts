@@ -3,7 +3,7 @@
 // skipping the channels in use. Used by the controls list and the guided calibration.
 import { ref, shallowRef, watch, type Ref } from 'vue';
 import {
-  auxSteps, auxWay, detectAux, isHatRest, updateRanges, type AuxName, type Binding, type Range,
+  auxSteps, auxWay, detectAux, hatStepBinding, isHatRest, updateRanges, type AuxName, type Binding, type Range,
 } from '@f-light/core/input';
 import { useAutoNext } from './useCalibration';
 
@@ -51,6 +51,9 @@ export function useAuxAssign(
     // A hat for a control of one of its ways (look around): read that way of it.
     const way = auxWay(name);
     if (way && isHatRest(b.rest)) { onFound(name, { channel: b.channel, rest: b.rest, min: -1, max: 1, sign: 1, hat: way }); return; }
+    // A hat for a switch: the direction pressed steps it (its lowest reading: let go reads above).
+    const hatStep = steppable(name) && isHatRest(b.rest) ? hatStepBinding(b.channel, b.rest, b.min) : null;
+    if (hatStep) { onFound(name, hatStep); return; }
     onFound(name, steppable(name) && button ? { ...b, step: true } : b);
   }
   function cancel() { assigning.value = null; candidate.value = null; }

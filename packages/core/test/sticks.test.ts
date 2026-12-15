@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auxOf, auxSteps, bindingInputs, controlsByChannel, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, remapMode, sticksFor, STICK_MODES,
+  auxOf, auxSteps, bindingInputs, controlsByChannel, copyMapping, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, hatStepBinding, remapMode, sticksFor, STICK_MODES,
   toStick, type Binding, type ControlName, type Controls, type SwitchSteps,
 } from '../src/input.ts';
 import { controllerFromText, mappingInMode, migrateProfile, withDeadZones } from '../src/profile.ts';
@@ -453,4 +453,21 @@ test('a radio switch sent as two buttons, nothing in the middle, reads as held',
   assert.equal(at(0, 0), 1); // back to the middle: not latched
   const saved = migrateProfile({ version: 2, updatedAt: 1, controllers: { pad: { name: 'Radio', mapping: m } } });
   assert.equal(saved.controllers.pad?.mapping?.flightMode?.none, 1);
+});
+
+test('a hat steps a switch up and down, one press a notch', () => {
+  const rest = 9 / 7; // let go
+  const up = hatStepBinding(9, rest, -1)!; // up reads -1
+  const down = hatStepBinding(9, rest, 1 / 7)!; // down reads 1/7
+  assert.deepEqual([up.hat, up.sign, down.hat, down.sign], ['y', 1, 'y', -1]);
+  assert.equal(hatStepBinding(9, rest, rest), null);
+  const m = { flightMode: { ...up, opposite: { ...down, step: undefined } } };
+  const steps: SwitchSteps = {};
+  const read = (v: number) => readControls([0, 0, 0, 0, 0, 0, 0, 0, 0, v], m, steps).aux?.flightMode;
+  assert.equal(read(rest), 0);
+  assert.equal(read(-1), 1); // up
+  assert.equal(read(rest), 1);
+  assert.equal(read(-1), 2);
+  assert.equal(read(rest), 2);
+  assert.equal(read(1 / 7), 1); // down
 });

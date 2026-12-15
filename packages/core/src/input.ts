@@ -395,6 +395,14 @@ export function hatDirection(v: number): { x: number; y: number } {
   const k = ((Math.round((v + 1) / HAT_STEP) % 8) + 8) % 8;
   return { x: HAT_X[k], y: HAT_Y[k] };
 }
+/** A switch stepped by one direction of a hat (pressed: the value it read while held): that
+ *  direction as a stepping binding, up/down before left/right on a diagonal; null if let go. */
+export function hatStepBinding(channel: number, rest: number, pressed: number): Binding | null {
+  const d = hatDirection(pressed);
+  const hat = d.y ? 'y' : d.x ? 'x' : null;
+  if (!hat) return null;
+  return { channel, rest, min: -1, max: 1, sign: (hat === 'y' ? d.y : d.x) > 0 ? 1 : -1, hat, step: true };
+}
 const readHat = (raw: number[], b: Binding) => {
   const d = hatDirection(raw[b.channel] ?? b.rest);
   return (b.hat === 'x' ? d.x : d.y) * b.sign;

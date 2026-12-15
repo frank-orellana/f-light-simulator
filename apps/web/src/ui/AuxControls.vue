@@ -44,7 +44,8 @@ const extra = ref<{ kind: 'down' | 'otherWay' } | { kind: 'each'; got: number[];
 const used = (name: AuxName) => [
   ...CONTROL_NAMES.flatMap((n) => props.mapping[n]?.channel ?? []),
   ...auxChannelsTaken(name, props.mapping),
-  ...(extra.value?.kind === 'down' || extra.value?.kind === 'otherWay' ? [props.mapping[name]?.channel ?? -1] : []),
+  // (A hat's other way is on its own channel.)
+  ...((extra.value?.kind === 'down' || extra.value?.kind === 'otherWay') && !props.mapping[name]?.hat ? [props.mapping[name]?.channel ?? -1] : []),
   ...(extra.value?.kind === 'each' ? extra.value.got : []),
 ];
 const { assigning, candidate, countdown, start, done, cancel: stop } = useAuxAssign(raw, used, found);
@@ -69,7 +70,7 @@ function plain(b: Binding): Binding {
   const { step: _s, opposite: _o, each: _e, none: _n, positions: _p, ...rest } = b;
   return rest;
 }
-const button = (b: Binding): Binding => ({ channel: b.channel, rest: b.rest, min: b.min, max: b.max, sign: b.sign });
+const button = (b: Binding): Binding => ({ channel: b.channel, rest: b.rest, min: b.min, max: b.max, sign: b.sign, ...(b.hat ? { hat: b.hat } : {}) });
 
 function found(name: AuxName, b: Binding) {
   const x = extra.value;
@@ -121,8 +122,10 @@ function assignOtherWay(name: AuxName) {
   extra.value = { kind: 'otherWay' };
   start(name);
 }
-/** Buttons (or a switch already on buttons): they can step or have one per position. */
-const onButtons = (b: Binding) => !!b.each || (b.min === 0 && b.max === 1);
+/** Buttons, or a hat stepping it (or a switch already on buttons): they can step or have one per position. */
+const onButtons = (b: Binding) => !!b.each || (b.min === 0 && b.max === 1) || (!!b.hat && !!b.step);
+/** A hat steps round or up and down only: it has no positions to hold or buttons to list. */
+const howsFor = (b: Binding): How[] => (b.hat ? ['round', 'updown'] : HOWS);
 function setHow(name: AuxName, e: Event) {
   const b = props.mapping[name];
   if (!b) return;
@@ -201,7 +204,7 @@ function invert(name: AuxName) {
           v-if="steppable(name) && onButtons(mapping[name]!)" :aria-label="t.switchHow" :title="t.switchHowNote"
           :value="howOf(mapping[name]!)" @change="setHow(name, $event)"
         >
-          <option v-for="h in HOWS" :key="h" :value="h">{{ t.switchHows[h] }}</option>
+          <option v-for="h in howsFor(mapping[name]!)" :key="h" :value="h">{{ t.switchHows[h] }}</option>
         </select>
         <select
           v-if="name === 'flightMode' && !mapping[name]!.step && !mapping[name]!.each"
