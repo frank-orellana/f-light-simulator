@@ -194,6 +194,7 @@ code{background:#eef2f6;padding:1px 4px;border-radius:4px;font-size:11.5px;user-
   <label data-tip="Raw Tile Archive mode: overlays the Selection Grid so you can paint cells to bulk-download raw XYZ tiles (see Raw Tile Archive in sidebar). Not needed for Build for Simulator."><input type="radio" name="mode" value="tiles"> Select tiles</label>
   <span class="mode-sep"></span>
   <label data-tip="Show or hide the live preview overlay of the selected imagery source on the map."><input type="checkbox" id="showSrc" checked> Source overlay</label>
+  <label data-tip="Outline every downloaded tile job (orange, with its zoom levels) and every built place's imagery rings (green, with their resolution)."><input type="checkbox" id="showCov"> Coverage</label>
   <span class="mode-sep"></span>
   <span class="small" data-tip="Airport marker status:&#10;• Green: built place (latest builder)&#10;• Amber: built place needing rebuild&#10;• Blue: recipe or tile job&#10;• Red: unbuilt airport (z8+)"><span class="dot" style="background:#16a34a"></span>built <span class="dot" style="background:#f59e0b"></span>rebuild <span class="dot" style="background:#2563eb"></span>recipe <span class="dot" style="background:#dc2626"></span>airport</span>
   <span id="rwyBar" class="small"><span id="rwyBarTxt"></span><button id="rwyBarFit" class="sm">Fit</button><button id="rwyBarClr" class="sm">Hide</button></span>
@@ -286,7 +287,7 @@ document.addEventListener('mousedown',()=>{tipTarget=null;tipEl.classList.remove
 // ---- map
 const map=L.map('map',{boxZoom:false}).setView([39,-98],4);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
-const canvas=L.canvas({padding:.5}), gridG=L.layerGroup().addTo(map), selG=L.layerGroup().addTo(map), placeG=L.layerGroup().addTo(map), rwyG=L.layerGroup().addTo(map), apG=L.layerGroup().addTo(map), featG=L.layerGroup().addTo(map);
+const canvas=L.canvas({padding:.5}), gridG=L.layerGroup().addTo(map), selG=L.layerGroup().addTo(map), placeG=L.layerGroup().addTo(map), rwyG=L.layerGroup().addTo(map), apG=L.layerGroup().addTo(map), featG=L.layerGroup().addTo(map), covG=L.layerGroup();
 let marker=null;
 const mode=()=>document.querySelector('input[name=mode]:checked').value;
 
@@ -1403,6 +1404,30 @@ init();pollJobs();
 let bootId=null;
 const liveEv=new EventSource('/api/live');
 liveEv.onmessage=e=>{if(e.data==='reload'||(bootId&&e.data!==bootId))location.reload();bootId=e.data};
+// ---------- coverage map: what is already downloaded or built, and how sharp ----------
+const M_PER_DEG=111320;
+async function drawCoverage(){
+  covG.clearLayers();
+  if(!$('#showCov').checked){map.removeLayer(covG);return}
+  covG.addTo(map);
+  const [jobs,res]=await Promise.all([api('/api/jobs').catch(()=>[]),api('/api/places').catch(()=>({places:[]}))]);
+  for(const j of jobs){
+    const b=j.bbox_wgs84;if(!b)continue;
+    const mpp=156543.03*Math.cos((b[1]+b[3])/2*Math.PI/180)/2**j.zmax;
+    L.rectangle([[b[1],b[0]],[b[3],b[2]]],{color:'#ea580c',weight:1.5,fillOpacity:.08})
+      .bindTooltip(`${esc(j.label)} · ${esc(j.source_name)}<br>z${j.zmin}–${j.zmax} (about ${mpp<1?mpp.toFixed(2):mpp.toFixed(1)} m/px) · ${esc(j.status)}`).addTo(covG);
+  }
+  for(const pl of res.places||[]){
+    for(const r of pl.rings||[]){
+      if(!r.half_m)continue;
+      const dLat=r.half_m/M_PER_DEG,dLon=r.half_m/(M_PER_DEG*Math.cos(pl.lat*Math.PI/180));
+      const mpp=r.pixels?2*r.half_m/r.pixels:null;
+      L.rectangle([[pl.lat-dLat,pl.lon-dLon],[pl.lat+dLat,pl.lon+dLon]],{color:'#16a34a',weight:1.2,fillOpacity:.05})
+        .bindTooltip(`${esc(pl.name)} · ${esc(r.name)} ring, ±${r.half_m} m${mpp?` · ${mpp.toFixed(2)} m/px`:''}`).addTo(covG);
+    }
+  }
+}
+$('#showCov').onchange=()=>drawCoverage().catch(e=>alert(e.message||String(e)));
 // ---------- source editor (sources table in data/index.sqlite) ----------
 const SF_FIELDS=['id','name','sample_type','sample_url','sample_layers','sample_max_native_zoom','region','sample_bbox','sample_lat','sample_lon','sample_zoom','licence','credit','terms_url','verification','verified_on','notes'];
 let srcEditId=null;

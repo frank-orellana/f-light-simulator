@@ -202,6 +202,7 @@ export function jobSummary(job: Job) {
     stats: m.stats,
     zmin: m.request.zmin,
     zmax: m.request.zmax,
+    bbox_wgs84: m.bbox_wgs84,
     created_at: m.created_at,
     abort_reason: m.abort_reason || null,
     running: job.running,
