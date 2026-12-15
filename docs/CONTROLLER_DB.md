@@ -158,8 +158,10 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   and the layout tested, with your name, this browser, OS, platform and the date. The
   controller being captured does not move the page's focus meanwhile; use another controller,
   the mouse or touch for the buttons.
-- **Controller alone:** on a standard-mapping controller the d-pad or left stick moves the
-  focus, left and right also change a focused list, A presses and B goes back.
+- **Controller alone:** on a standard-mapping gamepad the d-pad or left stick moves the
+  focus, left and right also change a focused list, A presses and B goes back. Only a
+  controller detected as a gamepad does this (a radio over Bluetooth can read as standard), and
+  not the one the open controller page reads live, since it is the one being set up.
 
 ## Quest 3 remotes (WebXR)
 

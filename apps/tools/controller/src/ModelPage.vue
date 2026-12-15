@@ -40,6 +40,8 @@ const emit = defineEmits<{
   capture: [layoutId: string, pad: number];
   image: [blob: Blob | null, modelId: string];
   pause: [on: boolean, pad: number];
+  /** The connected controller this page reads, if any: it does not move the focus here. */
+  live: [pad: number | null];
   layoutHere: [pad: LivePad, connectionId: string];
   'exportPortable': [modelId: string];
   'importPortable': [text: string, modelId: string];
@@ -115,6 +117,7 @@ const live = computed(() => {
 /** A connected controller of this model that no layout of it matches here (another key). */
 const strayPad = computed(() => (live.value ? null
   : props.pads.find((p) => allLayouts.value.some(({ l }) => l.match.key === p.key || l.match.ids?.includes(p.id)))));
+watch(() => (live.value?.pad ?? strayPad.value)?.index ?? null, (pad) => emit('live', pad), { immediate: true });
 const layoutLabel = (l: KnownLayout, c: { kind: keyof typeof tr.connectionKinds; via?: string }) => {
   const m = l.match;
   const system = [m.browser, m.os, m.platform && m.platform !== 'web' ? m.platform : ''].filter(Boolean).join(' / ') || tr.anySystem;

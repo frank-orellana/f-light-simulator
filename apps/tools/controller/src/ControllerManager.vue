@@ -44,7 +44,7 @@ function tell(text: string, bad = false) {
 }
 const page = ref<Page>({ page: 'list' });
 
-const nav = reactive({ paused: new Set<number>(), back });
+const nav = reactive({ paused: new Set<number>(), shown: null as number | null, back });
 const { pads, values } = useLivePads(nav);
 
 // Pages are browser history entries, so the browser's back button, Esc, B on a gamepad and
@@ -75,7 +75,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => { window.removeEventListener('popstate', onPop); window.removeEventListener('keydown', onKey); });
 // A controller paused for a capture moves the focus again once the capture is left.
-watch(() => page.value.page, (p) => { if (p !== 'capture') nav.paused.clear(); });
+watch(() => page.value.page, (p) => { if (p !== 'capture') nav.paused.clear(); if (p !== 'model') nav.shown = null; });
 
 const why = (e: unknown) => (e instanceof ApiError
   ? e.code === 'forbidden' ? tr.forbidden : e.code === 'no_server' ? tr.noServer : `${tr.failed} ${e.message}`
@@ -377,6 +377,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
         @save="save" @save-many="saveMany" @remove="(k: RecordKind, id: string) => { remove(k, id); if (k === 'model') back(); }"
         @capture="(layoutId: string, pad: number) => go({ page: 'capture', layoutId, pad })"
         @pause="(on: boolean, pad: number) => (on ? nav.paused.add(pad) : nav.paused.delete(pad))"
+        @live="(pad: number | null) => (nav.shown = pad)"
         @layout-here="(p: LivePad, connectionId: string) => newLayoutHere(p, connectionId, true)"
         @image="(blob: Blob | null, id: string) => run(() => (blob ? api.putImage(id, blob) : api.removeImage(id)), tr.saved)"
         @export-portable="(id: string) => exportController(id)"

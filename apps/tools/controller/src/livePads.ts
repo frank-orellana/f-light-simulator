@@ -18,6 +18,8 @@ export interface LivePad {
 export interface PadNav {
   /** Pads whose inputs are being captured: they do not move the focus. */
   paused: Set<number>;
+  /** The pad the open controller page reads live: it is being set up, so it moves nothing. */
+  shown: number | null;
   back: () => void;
 }
 
@@ -53,7 +55,9 @@ export function useLivePads(nav: PadNav) {
   const values = shallowRef(new Map<number, number[]>());
 
   const navigate = (p: LivePad, v: number[]) => {
-    if (!p.standard || nav.paused.has(p.index)) { held.delete(p.index); return; }
+    // Only a gamepad moves the focus: a radio or a flight stick read as standard (a radio over
+    // Bluetooth on Android) would move it with every stick and change the dropdown in focus.
+    if (!p.standard || p.info.type !== 'gamepad' || nav.paused.has(p.index) || nav.shown === p.index) { held.delete(p.index); return; }
     const b = (i: number) => (v[p.axes + i] ?? 0) > 0.5;
     const now = new Set<string>();
     if (b(12) || v[1] < -0.7) now.add('up');
