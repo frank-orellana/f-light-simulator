@@ -134,15 +134,19 @@ export function guessBinding(input: KnownInput, c: ChannelFact, action: InputNam
 
 /**
  * A mapping from a layout's channels and their inputs' default actions, in the pilot's stick
- * mode. Stick actions are written in Mode 2. Two inputs for one function: the first wins.
- * Switches share an input only as canShareInput allows.
+ * mode. Stick actions are written in Mode 2. Two inputs for one function: the first in the
+ * model's input order wins (not the order the channels were mapped in). Switches share an
+ * input only as canShareInput allows. A hat mapped without its way (x or y) is left out: one
+ * channel carries both ways and rests outside -1..1, so it reads as neither axis nor button.
  */
 export function mappingFromLayout(db: ControllerDb, layout: KnownLayout, mode: StickMode): Mapping {
   const m: Mapping = {};
   const auxOnChannel = new Map<number, InputName[]>();
-  for (const c of layout.channels) {
-    const input = db.inputs.find((i) => i.id === c.input);
-    if (!input) continue;
+  const facts = layout.channels
+    .map((c) => ({ c, input: db.inputs.find((i) => i.id === c.input) }))
+    .filter((f): f is { c: ChannelFact; input: KnownInput } => !!f.input && !(f.input.kind === 'hat' && !f.c.hat))
+    .sort((a, b) => a.input.order - b.input.order || a.c.channel - b.c.channel);
+  for (const { c, input } of facts) {
     const onButton = layout.match.axes !== undefined ? c.channel >= layout.match.axes : input.kind === 'button';
     for (const action of input.actions) {
       const name = action.name;

@@ -384,3 +384,30 @@ test('the drawing moves with the controller: stick knobs, a lone axis on a track
   const hat = { ...base, id: 'm/hat', label: 'Hat', kind: 'hat' as const };
   assert.ok(controllerSvg('flightstick', [hat], { live: new Map([['m/hat', { x: 0, y: -1 }]]) }).includes('cx="50" cy="45" r="2" class="knob"'), 'the hat shows its way');
 });
+
+test('a known HOTAS: its axes stay put in any stick mode, input order decides, a hat needs its way', async () => {
+  const { knownSetup } = await import('../src/controllers/defaults.ts');
+  const db = clone(SEED_DB);
+  const model = 'thrustmaster-tflight-hotas-one';
+  const layout = db.layouts.find((l) => l.connectionId.startsWith(`${model}/`))!;
+  const fact = (input: string, channel: number, extra: Partial<KnownLayout['channels'][number]> = {}) =>
+    ({ input: `${model}/${input}`, channel, status: 'tested' as const, sources: [], ...extra });
+  layout.status = 'shipped';
+  layout.match = { key: layout.match.key, axes: 10, buttons: 15 };
+  // Mapped in another order than the inputs: the hat first, the VIEW button last.
+  layout.channels = [fact('hat', 9, { rest: 9 / 7 }), fact('stick-x', 0), fact('stick-y', 1), fact('throttle', 2, { sign: -1 }), fact('twist', 5), fact('view-button', 20)];
+  for (const i of db.inputs) if (i.id === `${model}/hat` || i.id === `${model}/view-button`) i.actions = [{ name: 'view', status: 'guessed', sources: [] }];
+  const pad: PadSeen = { key: layout.match.key, id: 'T.Flight Hotas One', standard: false, axes: 10, buttons: 15 };
+  const edge = systemFromUserAgent(EDGE_WIN);
+  for (const mode of [1, 2, 3, 4] as const) {
+    const m = knownSetup(db, pad, edge, mode)!.profile.mapping!;
+    assert.equal(m.pitch?.channel, 1, `mode ${mode}: the stick is still pitch`);
+    assert.equal(m.throttle?.channel, 2, `mode ${mode}: the lever is still the throttle`);
+    assert.equal(m.yaw?.channel, 5);
+  }
+  const m = mappingFromLayout(db, layout, 2);
+  assert.equal(m.view?.channel, 20, 'a hat with no way is left out, so VIEW gets it');
+  layout.channels[0] = fact('hat', 9, { hat: 'y' });
+  assert.equal(mappingFromLayout(db, layout, 2).view?.channel, 9, 'with its way, the hat comes first in input order');
+  assert.deepEqual(mappingFromLayout(db, { ...layout, channels: [...layout.channels].reverse() }, 2), mappingFromLayout(db, layout, 2), 'the order channels were mapped in does not matter');
+});

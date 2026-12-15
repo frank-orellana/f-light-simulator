@@ -216,6 +216,10 @@ issues into `packages/core/src/data/controllers/shipped.json`, which the game im
    Another browser with the same counts is a close match; same browser with other counts is a
    guess; another browser *and* other counts is not a match.
 3. `mappingFromLayout` builds the mapping from the layout's channels and the inputs' actions.
+   When two inputs offer the same action, the first in the model's input order wins, never the
+   order the channels were mapped in. A hat mapped without its way (x or y) is left out: its one
+   channel rests at 9/7 and carries both ways. Only a radio or gamepad follows the pilot's stick
+   mode; a flight stick, yoke or wheel keeps its axes (its stick is pitch and roll in any mode).
 
 In the game (`packages/core/src/controllers/defaults.ts`, `apps/web/src/input/knownControllers.ts`
 and `useGamepad`), only **shipped** layouts count:
