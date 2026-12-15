@@ -78,7 +78,39 @@ most of all in VR.
 
 ### Measured so far
 
-2026-12-15, the benchmark's first version (window, portrait, frames a second; scenes where the
+**2026-12-15, evening (60a723c): trees cropped and dropped out of range, scenery built once.**
+Frames a second over the nine scenes; every screen but the S25's in Firefox (120 Hz) is 60 Hz.
+
+| Device | Low | Medium | High |
+|---|---|---|---|
+| S25 Ultra, Edge and Firefox | 58-60 | 60 | 56-60 |
+| S21 Ultra, Chrome | 60 | 59-60 | woods 10-15, houses in woods 19-26, flight 22-30, the rest 27-60 |
+| S21 Ultra, Firefox | 54-60 | 55-60 | woods 9-12, houses in woods 17-21, flight 19-22, the rest 23-60 |
+| HP Omen, Firefox (2560×1440; High 3840×2160) | 57-60 | 60 | woods 25-27, the rest 57-60 |
+| HP Pavilion 15-eh1, Firefox (1920×1080) | 58-60 | woods 29-31, the rest 52-60 | woods 24-25, houses in woods 38-50, the rest 48-60 |
+| Budget phone, Chrome, window | woods 20, the rest 24-30 | woods 6, the rest 11-23 | not run |
+| Budget phone, Chrome, full screen | woods 16, the rest 21-26 | woods 4, the rest 8-18 | not run |
+| Budget phone, Firefox | window 11-18, full screen 6-10 | no news for 3 minutes: given up | window 1-11 |
+
+The budget phone in Chrome, window, before and after these changes:
+
+| | Low | Medium |
+|---|---|---|
+| Woods | 7, now 20 | 3, now 6 |
+| Flight | 17, now 27 | 8, now 14 |
+| Houses in woods | 15, now 28 | 8, now 11 |
+| Chase | 29, now 26 | 23, now 20 |
+| First scene whole | 43 s, now 34 | 85 s, now 55 |
+
+What it says:
+- The woods are the one scene that is slow on nearly every device, on Medium or High.
+- On Low the budget phone is held by the script outside the woods (about 20-25 ms a frame;
+  `pixels` is near 0 in `chase`), so simpler graphics would gain little there.
+- The S21 Ultra in Firefox on High is slower than in the first round (chase 55, now 46), and not
+  from heat: its work was no higher at the end. Not explained.
+- The Quest 3 has not run since the first round.
+
+**2026-12-15, afternoon: the benchmark's first version** (window, portrait, frames a second; scenes where the
 screen slept left out), before trees stopped being drawn in the levels they are out of:
 
 | Device | Low | Medium | High |
@@ -92,6 +124,33 @@ screen slept left out), before trees stopped being drawn in the levels they are 
 
 RC view (`ground`): Quest 3 90 on Medium and 64 on High; budget phone 24, 16 and 5. The budget
 phone took 43 s to show the first scene on Low, 93 s on High.
+
+## Loading
+
+Slow on every phone, and worst when the game starts. What is known (2026-12-15):
+
+| Time until the first scene is whole, s | Low | Medium | High |
+|---|---|---|---|
+| S25 Ultra | 3-4 | 4-6 | 4-6 |
+| S21 Ultra | 6-8 | 13-17 | 13-18 |
+| HP laptops | 5-6 | 8 | 9 |
+| Budget phone, Chrome | 34-35 | 55-58 | 88-92 before the scenery was built once |
+
+On the budget phone the game itself is up after 20 s; the rest is the scenery.
+- **It is the device, not the network.** The trees' picture (`billboards.png`, 2.7 MB) takes 3 s on
+  Low and 17 s on Medium on the same phone and Wi-Fi: its answer waits for a busy script.
+- **The aircraft wait for the scenery.** The models are small (60 to 312 KB). But the game behind
+  the start menu builds the map's scenery and shaders on the same thread at the same time, so the
+  preview's model is fetched, parsed and compiled in between. Read in the code, not measured.
+- **The model loads twice.** The start menu's preview (`preview.ts`) and the flight (`scene.ts`)
+  are two engines with a WebGL context each. Both call `loadModel` (`modelLoad.ts`): the file may
+  come from the browser's cache, but parsing and shaders are done again. Till then the flight
+  shows boxes.
+
+To measure it: `pnpm bench --results --details` for the scenery; for the aircraft the `model_load`
+telemetry event (download, parse and compile, in the preview or in flight, first time or not),
+which `pnpm dev` also writes to the console with `?debug=1`. `pnpm stats` does not show it yet. The
+benchmark skips the start menu, so it does not see the preview.
 
 ## From players
 

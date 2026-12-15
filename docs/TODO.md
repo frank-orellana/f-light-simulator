@@ -18,8 +18,8 @@ A parent item is done when all its sub-items are.
 Not finished once done: write the date of the last time.
 - **Benchmark on the real devices** (S25 Ultra, Quest 3, budget phone): every couple of weeks or
   after a large visual change. `pnpm bench --serve`, open the address it prints on each and tap
-  Start (10 to 20 minutes), then `pnpm bench --results` (PERFORMANCE.md). Last: 2026-12-15, with
-  its first version; **next: with the new one, to see what the cheaper trees gave.**
+  Start (10 to 20 minutes), then `pnpm bench --results`; write them in PERFORMANCE.md, Measured so
+  far. Last: 2026-12-15 (not the Quest 3).
 - **Read the telemetry:** `pnpm stats`, weekly, for new errors and slow devices; `--remote` once
   players are on production. Last: 2026-12-15 (local).
 
@@ -146,18 +146,29 @@ Known issues, to deal with later:
       Medium: 72 fps (the display's cap), RC view 53. Probably mostly the radio screen's
       video, fixed on 2026-12-15 (DONE.md). See TREES.md, Steps 1 and 2.
       RC view measured again on 2026-12-15: Quest 3 High 64, Medium 90 (its cap). Budget phone
-      (PowerVR, 7 to 14 before) Low 24, Medium 16.
+      (PowerVR, 7 to 14 before) Low 24, Medium 17.
 - [ ] Dev server, dev only:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.
 - [ ] Performance, found with `pnpm bench` (PERFORMANCE.md):
-      - [ ] The budget phone took 43 s to show the first scene on Low, 90 on High, before the
-        scenery stopped being built twice at the start (2026-12-15). Measure again; then the
-        trees' picture (`billboards.png`, 2.7 MB: 14 s there).
-      - [ ] S21 Ultra, Firefox, High: slower on 2026-12-15 than earlier that day in most scenes
-        (chase 55, then 44 fps). Heat, or the trees drawn near to far? `pnpm bench --against`.
-      - [ ] The woods on Medium (46 fps on the Quest 3): most of it is the near trees' leaf
-        clusters. Measure on the devices first.
+      - [ ] **Loading** (PERFORMANCE.md, Loading). The aircraft take long to show in the start
+        menu, as if all else had to load first, and again when the flight starts:
+            - [ ] Measure: `model_load` in `pnpm stats`, by device, preview and flight apart; and
+              the start menu in the benchmark.
+            - [ ] The preview's aircraft first: the scenery behind the menu starts once it shows.
+            - [ ] The flight's model ready before Fly is tapped: loaded while its preview turns,
+              or one engine for both, so it is parsed and compiled once.
+            - [ ] Scenery in pieces, so the script is never held for seconds: the tree file and
+              tiles in a worker (TREES.md, Step 4).
+            - [ ] Smaller tree pictures: `billboards.png` is 2.7 MB; KTX2, below.
+      - [ ] The woods on Medium and High, slow on nearly every device (Quest 3 46 fps, HP Pavilion
+        30, S21 Ultra on High 10-15): on Medium, most of it is the near trees' leaf clusters.
+        The most important one for VR.
+      - [ ] The first preset on slow phones: the browser tells the memory only over HTTPS, and
+        Firefox never, so an 8-core budget phone starts on Medium (4 to 18 fps) and takes about
+        25 s to go down to Low (`guessPreset`, `checkFrameRate`).
+      - [ ] S21 Ultra, Firefox, High: slower since 2026-12-15 (chase 55, then 46 fps), not from
+        heat. The trees drawn near to far? Try without `setRenderingOrder` (`scene.ts`).
       - [ ] Draw calls: a tile of houses is three meshes (walls, gables, slopes). As one it would
         be a third of the calls, in the view and in the shadow maps.
       - [ ] Texture memory: 150 MB on Low, 280 on High. The ground photos, the world's base
@@ -308,7 +319,7 @@ Known issues, to deal with later:
 The plan is TREES.md; steps in its order.
 - [ ] Measure trees: fixed camera spots, a baseline per preset, on each device:
       - [ ] A desktop.
-      - [ ] The budget phone.
+      - [x] The budget phone, and other phones and laptops (2026-12-15: PERFORMANCE.md).
       - [ ] Quest 3.
 - [ ] Smaller tree tiles *(maybe)*: only if the baseline shows culling is too coarse.
 - [ ] Check the fade on Low (no antialiasing): trees at the edge of their reach dither as
