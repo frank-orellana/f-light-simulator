@@ -23,6 +23,48 @@
     { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
     { "name": "AUTH_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 15, "period": 60 } }
   ],
-  // Daily at 03:00 UTC: delete events past retention.
+  // Remote targets. Replace the placeholder D1 IDs and origins per environment before deployment.
+  // Keep provider tokens and AUTH_SECRET in Worker secrets. Never set DEV_WRITES remotely.
+  "env": {
+    "staging": {
+      "name": "f-light-server-staging",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "f-light-staging",
+          "database_id": "00000000-0000-0000-0000-000000000001",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "vars": {
+        "ALLOWED_ORIGINS": "https://staging.example.invalid",
+        "AUTH_BASE_URL": "https://api-staging.example.invalid"
+      },
+      "ratelimits": [
+        { "name": "RATE_LIMITER", "namespace_id": "2001", "simple": { "limit": 30, "period": 60 } },
+        { "name": "AUTH_RATE_LIMITER", "namespace_id": "2002", "simple": { "limit": 15, "period": 60 } }
+      ]
+    },
+    "production": {
+      "name": "f-light-server-production",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "f-light-production",
+          "database_id": "00000000-0000-0000-0000-000000000002",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "vars": {
+        "ALLOWED_ORIGINS": "https://play.example.invalid",
+        "AUTH_BASE_URL": "https://api.example.invalid"
+      },
+      "ratelimits": [
+        { "name": "RATE_LIMITER", "namespace_id": "3001", "simple": { "limit": 30, "period": 60 } },
+        { "name": "AUTH_RATE_LIMITER", "namespace_id": "3002", "simple": { "limit": 15, "period": 60 } }
+      ]
+    }
+  },
+  // Daily at 03:00 UTC: purge due accounts and events past retention.
   "triggers": { "crons": ["0 3 * * *"] }
 }
