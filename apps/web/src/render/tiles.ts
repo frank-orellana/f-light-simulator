@@ -40,7 +40,8 @@ export function tiled(source: Mesh, reach: number, side = TILE, colour = 'color'
       let tile = tiles.get(key);
       if (!tile) tiles.set(key, tile = { matrices: [], looks: looks.map(() => []) });
       tile.matrices.push(matrix);
-      looks.forEach((c, i) => tile.looks[i].push(c[0], c[1], c[2], 1));
+      // Houses supply RGB. Tree tints also carry their atlas index, including zero.
+      looks.forEach((c, i) => tile.looks[i].push(c[0], c[1], c[2], c[3] ?? 1));
     },
     /** The tiles' meshes, and what shows look i on all of them. Then dispose of the source. */
     build() {
