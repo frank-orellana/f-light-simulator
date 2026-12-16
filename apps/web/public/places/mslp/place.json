@@ -4,8 +4,8 @@
   "slug": "mslp",
   "name": "El Salvador International Airport Saint Óscar Arnulfo Romero y Galdámez",
   "kind": "airport",
-  "version": 3,
-  "built": "2026-12-14T09:44:44.979Z",
+  "version": 5,
+  "built": "2026-12-16T06:54:05.301Z",
   "builder": "geodata build-place 5",
   "origin": {
     "lat": 13.44447,
