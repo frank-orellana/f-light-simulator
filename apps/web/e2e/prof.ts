@@ -93,13 +93,21 @@ try {
     const size = (t) => t.width * t.height * Math.max(1, t.depth || 1);
     const kinds = {}, kind = (m) => m.name.replace(/@.*/, '').replace(/[-\\d.,]+/g, '#');
     const candidates = scene.getActiveMeshCandidates(), active = scene.getActiveMeshes();
-    const count = (list, key) => { for (let i = 0; i < list.length; i++) (kinds[kind(list.data[i])] ??= { looked: 0, drawn: 0 })[key]++; };
-    count(candidates, 'looked'); count(active, 'drawn');
+    const group = (mesh) => kinds[kind(mesh)] ??= { looked: 0, drawn: 0, disabled: 0, hidden: 0 };
+    // Check whether filtering hidden pools or tiles earlier could shrink the scan.
+    for (let i = 0; i < candidates.length; i++) {
+      const mesh = candidates.data[i], k = group(mesh);
+      k.looked++;
+      if (!mesh.isEnabled()) k.disabled++;
+      else if (!mesh.isVisible) k.hidden++;
+    }
+    for (let i = 0; i < active.length; i++) group(active.data[i]).drawn++;
+    const skipped = (k) => k.disabled || k.hidden ? ' (disabled ' + k.disabled + ', enabled but invisible ' + k.hidden + ')' : '';
     return '\\n## Textures, the largest\\n' + textures.sort((a, b) => size(b) - size(a)).slice(0, ${top})
       .map((t) => '  ' + (t.width + '×' + t.height).padEnd(12) + (t.generateMipMaps ? 'mipmaps  ' : '         ') + (t.label || t.url || '(drawn by the game)').slice(0, 90)).join('\\n')
       + '\\n\\n## Meshes: drawn by the last camera / looked through (' + active.length + ' / ' + candidates.length + ', ' + scene.meshes.length + ' in the scene)\\n'
       + Object.entries(kinds).sort((a, b) => b[1].looked - a[1].looked).slice(0, ${top})
-        .map(([name, k]) => '  ' + (k.drawn + ' / ' + k.looked).padEnd(12) + name).join('\\n');
+        .map(([name, k]) => '  ' + (k.drawn + ' / ' + k.looked).padEnd(12) + name + skipped(k)).join('\\n');
   })()`));
 } catch (err) {
   console.error(err instanceof Error ? err.message : err);
