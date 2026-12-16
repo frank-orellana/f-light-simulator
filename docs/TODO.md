@@ -500,7 +500,6 @@ The plan is TREES.md; steps in its order.
 
 ## Screen and settings
 - [ ] In-game menu follow-ups (the implemented menu and Settings are in DONE.md):
-      - [ ] B to open the menu in flight.
       - [ ] Controller focus and A/B hints on the selection screens.
       - [ ] A mission screen (missions aren't playable yet).
       - [ ] The remaining choices in the design README under "Built differently from the

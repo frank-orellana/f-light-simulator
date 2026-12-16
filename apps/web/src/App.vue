@@ -1146,13 +1146,16 @@ function toggleOutside() {
 let lastPadBack = false;
 /**
  * B on a standard gamepad goes back from the selection screens over a paused run (Esc there:
- * back to the flight). Only there: in flight and in the setups its buttons are the player's.
+ * back to the flight). In flight it opens the menu unless already assigned.
  */
-function padBack() {
+function padBack(running: boolean) {
   const p = pad.value;
   const gp = p?.standard ? navigator.getGamepads()[p.index] : null;
   const down = !!gp?.buttons[1]?.pressed;
-  if (down && !lastPadBack && backToFlight()) flying.value = true;
+  if (down && !lastPadBack) {
+    if (backToFlight()) flying.value = true;
+    else if (running && !calibrating.value && p && defaultMenuChannel(mapping.value, p, 1) !== null) flying.value = false;
+  }
   lastPadBack = down;
 }
 /** Start on a standard gamepad, 1 while held, when its setup gives the menu nothing and Start
@@ -1184,9 +1187,10 @@ function frame(elapsed: number) {
   if (controls.aux?.flaps !== undefined && !flownFlaps.value) controls.aux = { ...controls.aux, flaps: undefined };
   // Paused while a menu or completion overlay covers the screen.
   if (raceLoading.value && flying.value) settleRace(elapsed);
-  padBack();
-  const running = flying.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
+  let running = flying.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
     && !raceDone.value && !raceLoading.value;
+  padBack(running);
+  running &&= flying.value;
   // Reset and view buttons or switches: once per move to on, never while a menu is open
   // (assigning them).
   const resetSwitch = running ? input.aux?.reset : undefined;

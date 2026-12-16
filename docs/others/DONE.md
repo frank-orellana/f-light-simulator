@@ -226,6 +226,7 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       included.
 
 ## Screen and settings
+- [x] Unassigned standard gamepad B opens the flight menu (2026-12-15).
 - [x] The scenery's shadows reach farther (2026-12-15, `sceneryShade.ts`): trees' to 1 km and
       buildings' to at least 2 km (they were 400 m), from three kept maps that fade into each
       other. Same script time a frame; GPU 0.2 ms more; drawing a map again 1 to 2 ms. The maps
