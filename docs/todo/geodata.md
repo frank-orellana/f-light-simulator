@@ -57,8 +57,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
         bundling.
       - [ ] Host the airport search index.
       - [ ] Sync status could then also compare against the remote prod R2 `index.json`.
-- [ ] Imagery coverage per airport: index which sources in `data/index.sqlite` cover each airport
-      and at what resolution.
 - [ ] Landmarks (`pnpm landmarks`, DONE.md):
       - [ ] Run it on the local index (Wikidata was not reachable from the cloud, so its query
         has only run against saved answers).
