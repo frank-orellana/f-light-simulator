@@ -1,5 +1,5 @@
 // Global coarse world tile baker CLI:
-//   pnpm --filter geodata world-global 3 --out=../web/public/tiles   (~1.5-2 MB bundled offline globe)
+//   pnpm --filter geodata world-global 3 --out=../../web/public/tiles   (~1.5-2 MB bundled offline globe)
 //   pnpm --filter geodata world-global 6                              (~75-115 MB server/CDN z6 globe in data/places/tiles)
 //   pnpm --filter geodata world-global 3,6 --terrain-only --force
 import { join } from 'node:path';
