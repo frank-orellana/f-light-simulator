@@ -2,9 +2,24 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createFlightModel, WHOOP, CADET, TOURER } from '../src/aircraft.ts';
 import { NEUTRAL } from '../src/input.ts';
-import { migrateProfile, defaultProfile } from '../src/profile.ts';
+import { migrateProfile, defaultProfile, selectRealism } from '../src/profile.ts';
 import { FLAT_WORLD } from '../src/world.ts';
 import { FULL_CELL } from '../src/propulsion.ts';
+
+test('changing realism supplies a flight-time default without erasing overrides on load', () => {
+  const profile = migrateProfile({ version: 2, realBattery: true });
+  selectRealism(profile, false);
+  assert.equal(profile.realBattery, true);
+  selectRealism(profile, true);
+  profile.realBattery = false;
+  const saved = migrateProfile(JSON.parse(JSON.stringify(profile)));
+  assert.equal(saved.flight.realistic, true);
+  selectRealism(saved, true);
+  assert.equal(saved.realBattery, false);
+  selectRealism(saved, false);
+  selectRealism(saved, true);
+  assert.equal(saved.realBattery, true);
+});
 
 test('unlimited flight time keeps pack sag under load', () => {
   for (const finite of [false, true]) {

@@ -313,7 +313,6 @@ Known issues, to deal with later:
       - [x] A rate switch: low/high rates on a controller switch (2026-12-15, `rates`).
 - [ ] Realism setting, beside the assist level: relaxed (engine running, ready to go, quick
       resets) or realistic. Each realistic part on its own:
-      - [ ] The setting itself (relaxed / realistic) in core settings and the menus.
       - [ ] Start the engine.
       - [ ] Taxi with brakes and nose-wheel steering.
       - [ ] Flap limits.

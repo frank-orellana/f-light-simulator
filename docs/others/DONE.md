@@ -3,6 +3,7 @@
 Finished items, moved here from [TODO.md](../TODO.md) and kept in its section order.
 
 ## Flight simulator
+- [x] Free flight realism presets beside assists, with a separate flight-time override (2026-12-15).
 - [x] Individual airplane spoilers (2026-12-15). In the first second at idle, full
       deployment adds about 1 m of drop on the Cadet at 13 m/s, 2.4 m on the Kestrel at
       16 m/s and 0.9 m on the Tourer at 40 m/s. Simulation targets, pending pilot feedback.

@@ -73,7 +73,7 @@ export interface Profile {
   controllers: Record<string, ControllerProfile>; // scoped calibration keys, or a legacy model key
   // The last choice on the start screen; map: see maps.ts; assist: assist.ts; tutorial: tutorials.ts;
   // track: race/tracks.ts.
-  flight: { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel; tutorial?: string; track?: string };
+  flight: { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel; tutorial?: string; track?: string; realistic?: boolean };
   setups: Record<string, AircraftSetup>; // per aircraft id: see setup.ts
   progress: Progress; // completed lessons and unlocked achievements: see progress.ts
   telemetry: boolean; // anonymous usage data; the player can turn it off
@@ -272,6 +272,12 @@ export function controllerFromText(text: string): ControllerProfile | undefined 
       .filter((n) => isBinding(m[n])).map((n) => [n, { ...(m[n] as Binding) }])) as Mapping;
   }
   return out;
+}
+
+/** Changing presets sets a default once. Re-selecting it preserves the flight-time override. */
+export function selectRealism(profile: Profile, realistic: boolean) {
+  if ((profile.flight.realistic === true) !== realistic) profile.realBattery = realistic;
+  profile.flight.realistic = realistic;
 }
 
 /** Brings a stored profile of any known version up to date; anything else gives the default. */

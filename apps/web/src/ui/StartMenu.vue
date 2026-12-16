@@ -33,6 +33,7 @@ import {
 } from '../platform/places';
 
 export interface FlightChoice {
+  realistic?: boolean;
   aircraft: string;
   mode: FlightMode;
   map?: string;
@@ -63,6 +64,7 @@ const emit = defineEmits<{
 }>();
 
 const mode = ref<FlightMode>(props.initial.mode);
+const realistic = ref(props.initial.realistic === true);
 const screen = ref<MenuScreen>(startScreen(!!props.firstVisit, props.closable, mode.value));
 onMounted(() => { if (screen.value === 'mode') emit('loading', false); });
 // Release builds leave out unreleased modes, aircraft and maps (core release.ts).
@@ -354,7 +356,7 @@ const choice = (): FlightChoice => (mode.value === 'race'
       assist: assist.value,
       tutorial: tutorial.value.id,
     }
-  : { aircraft: aircraft.value.id, mode: mode.value, map: map.value, assist: assist.value });
+  : { aircraft: aircraft.value.id, mode: mode.value, map: map.value, assist: assist.value, realistic: realistic.value });
 /**
  * Only flyable selections are remembered: a coming-soon one couldn't be flown next time either.
  * Over a paused run nothing is kept until Resume or New: Back to <run> cancels the changes.
@@ -363,7 +365,7 @@ const changed = () => {
   if (props.closable) return;
   if (mode.value === 'race' ? raceFlyable.value : mode.value === 'training' ? trainingFlyable.value : !soon.value) emit('change', choice());
 };
-watch([aircraft, mode, map, assist, tutorial, trainingAircraft, trainingMap, raceTrack, raceAircraftId], changed);
+watch([aircraft, mode, map, assist, realistic, tutorial, trainingAircraft, trainingMap, raceTrack, raceAircraftId], changed);
 /** A level tapped: also the one already chosen, to take it back from the switch. */
 function pickLevel(a: AssistLevel) {
   if (a === assist.value) changed();
@@ -376,6 +378,7 @@ function pickLevel(a: AssistLevel) {
 const defaultMap = findMap(undefined).id;
 const resumeAs = computed(() => {
   if (!props.closable) return undefined;
+  if (mode.value === 'freeflight' && realistic.value !== (props.initial.realistic === true)) return undefined;
   const kind = resumeKind(props.initial, choice(), defaultMap);
   return kind === 'same' || (kind === 'swap' && flyable.value) ? kind : undefined;
 });
@@ -503,6 +506,10 @@ function swipeEnd(e: PointerEvent) {
           </div>
           <p class="assist-text">{{ t.assists[assist].description }}</p>
           <p v-if="switchBound" class="note">{{ t.assistSwitchNote }}</p>
+          <div class="chips assists" role="group" :aria-label="t.realism">
+            <button :aria-pressed="!realistic" @click="realistic = false">{{ t.relaxed }}</button>
+            <button :aria-pressed="realistic" @click="realistic = true">{{ t.realistic }}</button>
+          </div>
         </section>
       </div>
       <div class="bar wide">

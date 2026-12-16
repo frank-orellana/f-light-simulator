@@ -3,6 +3,7 @@ import {
   computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
 import { checklistFor } from '@f-light/core/checklists';
+import { selectRealism } from '@f-light/core/profile';
 import { defaultMenuChannel, NEUTRAL, type StickMode } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, type LookMode } from '@f-light/core/look';
 import type { Quat, Vec3 } from '@f-light/core/math';
@@ -894,7 +895,8 @@ function pickLevel(assist: AssistLevel) {
   pickAssist({ ...profile.value.flight, assist });
   showHint(t.inGame.modeToast(t.assists[assist].name));
 }
-function pickAssist({ assist }: FlightChoice) {
+function pickAssist({ assist, realistic }: FlightChoice) {
+  if (realistic !== undefined) selectRealism(profile.value, realistic);
   if (!isAssistLevel(assist)) return;
   profile.value.flight = { ...profile.value.flight, assist };
   session.assist = assist;
@@ -917,7 +919,8 @@ async function fly(choice: FlightChoice) {
 async function startFlight(choice: FlightChoice) {
   const lessonAssist = choice.mode === 'training' ? findTutorial(choice.tutorial)?.assist : undefined;
   const effectiveAssist = lessonAssist ?? (isAssistLevel(choice.assist) ? choice.assist : DEFAULT_ASSIST);
-  profile.value.flight = { ...choice, assist: effectiveAssist };
+  if (choice.realistic !== undefined) selectRealism(profile.value, choice.realistic);
+  profile.value.flight = { ...choice, assist: effectiveAssist, realistic: profile.value.flight.realistic };
   session.assist = effectiveAssist;
   save();
   if (!renderer) startRendering(); // tapped before the menu's aircraft was in
