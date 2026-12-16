@@ -186,8 +186,9 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
   let hidden = document.hidden; // since it was last set to false
   document.addEventListener('visibilitychange', () => { hidden ||= document.hidden; });
 
-  const frames = (n: number) => new Promise<void>((done) => {
+  const frames = (n: number, move?: () => void) => new Promise<void>((done) => {
     const seen = engine.onEndFrameObservable.add(() => {
+      move?.();
       if (--n > 0) return;
       engine.onEndFrameObservable.remove(seen);
       done();
@@ -304,7 +305,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
   }
 
   /** With its work and layers (e2e/bench.ts). */
-  const runWhole = (name: string) => run(name, { work: true, layers: true, completePath: true });
+  const runWhole = (name: string, details = false) => run(name, { work: true, layers: true, completePath: true, details });
 
   /** Measures a scene; starts over if the device slept or the page was away meanwhile. */
   async function run(name: string, options: RunOptions = {}): Promise<BenchResult> {
@@ -400,10 +401,21 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     };
   }
 
+  // Keep placement and loading outside the CPU and allocation sampling windows.
+  let shownPath: Awaited<ReturnType<typeof place>>;
+  async function follow() {
+    const path = shownPath;
+    if (!path) throw new Error('No path to follow');
+    let frame = 0;
+    await frames(path.frames, () => path.move(++frame));
+    return frame;
+  }
+
   /** Shows a scene, of the list or any other, and waits until it is whole (e2e/shot.ts, e2e/prof.ts). */
   async function show(what: string | Scene) {
-    await place(typeof what === 'string' ? SCENES[what] : what);
+    shownPath = await place(typeof what === 'string' ? SCENES[what] : what);
     await settle();
+    return !!shownPath;
   }
 
   const report = (scenes: Record<string, BenchResult>, again?: Work): BenchReport => ({
@@ -432,7 +444,10 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     }
   }
 
-  return { names: Object.keys(SCENES), run, runWhole, show, report, runAll, scene: () => getRenderer().scene };
+  return {
+    names: Object.keys(SCENES), run, runWhole, profileFrames: (name: string) => runWhole(name, true),
+    show, follow, report, runAll, scene: () => getRenderer().scene,
+  };
 }
 
 /** Starts it once the flight has loaded: by itself, or (bench=manual) left to e2e/bench.ts. */

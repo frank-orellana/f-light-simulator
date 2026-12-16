@@ -1,11 +1,17 @@
 // Where a frame goes, when pnpm bench says it costs more: for one scene of the benchmark
 // (pnpm prof ground), the functions that take the script's time and that make garbage, the
 // textures by size, and the meshes drawn and looked through.
+// --capture saves frame data and raw profiles under .perf. --android SERIAL captures over USB.
+// --filter name,file limits printed rows to matching substrings. Moving scenes use the whole path.
 // Options: --preset, --aircraft, --season, --seconds 6, --top 25.
 import { parseArgs } from 'node:util';
-import type { CDPSession } from 'playwright';
+import { chromium, type CDPSession, type Page } from 'playwright';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { BenchResult } from '../src/dev/bench.ts';
 import { help } from '../../../scripts/help.ts';
-import { devServer, launch, openGame } from './game.ts';
+import { devServer, launch, openGame, perf } from './game.ts';
 
 help(import.meta.url);
 
@@ -13,11 +19,21 @@ const { values: args, positionals: [scene = 'chase'] } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'),
   allowPositionals: true,
   options: {
+    capture: { type: 'boolean' }, android: { type: 'string' }, filter: { type: 'string' },
     preset: { type: 'string', default: 'high' }, aircraft: { type: 'string', default: 'tourer' },
     season: { type: 'string', default: 'summer' }, seconds: { type: 'string', default: '6' }, top: { type: 'string', default: '25' },
   },
 });
 const top = Number(args.top), ms = Number(args.seconds) * 1000;
+
+const filters = (args.filter ?? '').toLowerCase().split(',');
+const capture = args.capture || args.android;
+const folder = join(perf, 'profiles', String(Date.now()) + (args.android ? '-android' : '-desktop'));
+function save(file: string, data: unknown) {
+  if (!capture) return;
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, file), JSON.stringify(data));
+}
 
 interface Call { functionName: string; url: string; lineNumber: number }
 const nameOf = ({ functionName, url, lineNumber }: Call) => {
@@ -27,10 +43,16 @@ const nameOf = ({ functionName, url, lineNumber }: Call) => {
 
 /** Lists the functions by their own share, and by their share with what they call. */
 function show(title: string, unit: string, per: number, own: Map<string, number>, withCalls: Map<string, number>) {
-  const list = (from: Map<string, number>) => [...from].sort((a, b) => b[1] - a[1]).slice(0, top);
-  const line = ([name, value]: [string, number]) => `  ${(value / per).toFixed(2).padStart(8)}  ${name}`;
-  console.log(`\n## ${title}: in the function itself, ${unit} a frame\n${list(own).map(line).join('\n')}`);
-  console.log(`\n## ${title}: with what it calls, ${unit} a frame\n${list(withCalls).map(line).join('\n')}`);
+  if (!per) throw new Error('No frames recorded. Check the foreground tab and screen lock.');
+  const rank = (map: Map<string, number>) => [...map].map(([name, value]) => ({
+    name, perFrame: value / per,
+  })).sort((a, b) => b.perFrame - a.perFrame);
+  const self = rank(own), inclusive = rank(withCalls);
+  save(title + '.json', { frames: per, unit, self, inclusive });
+  const list = (rows: typeof self) => rows.filter(({ name }) => filters.some((part) => name.toLowerCase().includes(part))).slice(0, top)
+    .map(({ name, perFrame }) => `  ${perFrame.toFixed(2).padStart(8)}  ${name}`).join('\n');
+  console.log(`\n## ${title}: in the function itself, ${unit} a frame\n${list(self)}`);
+  console.log(`\n## ${title}: with what it calls, ${unit} a frame\n${list(inclusive)}`);
 }
 const add = (to: Map<string, number>, name: string, value: number) => to.set(name, (to.get(name) ?? 0) + value);
 
@@ -54,6 +76,7 @@ async function cpu(cdp: CDPSession, wait: () => Promise<number>) {
   await cdp.send('Profiler.start');
   const frames = await wait();
   const { profile } = await cdp.send('Profiler.stop');
+  save('cpu.cpuprofile', profile);
   const time = new Map<number, number>();
   profile.samples?.forEach((id, i) => time.set(id, (time.get(id) ?? 0) + (profile.timeDeltas?.[i] ?? 0) / 1000));
   const nodes = new Map(profile.nodes.map((n) => [n.id, n]));
@@ -67,26 +90,58 @@ async function garbage(cdp: CDPSession, wait: () => Promise<number>) {
   await cdp.send('HeapProfiler.startSampling', { samplingInterval: 2048, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
   const frames = await wait();
   const { profile } = await cdp.send('HeapProfiler.stopSampling');
+  save('allocations.heapprofile', profile);
   const { own, withCalls } = total(profile.head, (n) => n.callFrame, (n) => n.selfSize / 1024, (n) => n.children);
   show('Garbage', 'KB', frames, own, withCalls);
 }
 
 const server = await devServer();
-const browser = await launch();
+const adb = (...cmd: string[]) => execFileSync('adb', ['-s', args.android!, ...cmd], { encoding: 'utf8' }).trim();
+const port = 'tcp:' + new URL(server.url).port;
+let forward: string | undefined, reversed = false, tab: Page | undefined;
+async function connect() {
+  if (!args.android) return launch();
+  forward = adb('forward', 'tcp:0', 'localabstract:chrome_devtools_remote');
+  adb('reverse', '--no-rebind', port, port);
+  reversed = true;
+  return chromium.connectOverCDP('http://127.0.0.1:' + forward, { timeout: 15000 });
+}
+let browser: Awaited<ReturnType<typeof connect>> | undefined;
 try {
-  const { page, names, call } = await openGame(browser, server.url, { preset: args.preset, aircraft: args.aircraft, season: args.season });
+  browser = await connect();
+  if (args.android) {
+    // Android Chrome exposes its existing context. Only navigate and close our own tab.
+    tab = await browser.contexts()[0].newPage();
+    await tab.bringToFront();
+    const session = await tab.context().newCDPSession(tab);
+    await session.send('Emulation.setDeviceMetricsOverride', {
+      width: 1600, height: 900, deviceScaleFactor: 1, mobile: false,
+    });
+  }
+  const { page, names, call } = await openGame(browser, server.url, { preset: args.preset, aircraft: args.aircraft, season: args.season }, tab);
   if (!names.includes(scene)) throw new Error(`No scene ${scene}; there are ${names.join(', ')}`);
-  await call('show', scene);
+  if (tab && await tab.evaluate(() => document.hidden)) throw new Error('Unlock the phone and keep Chrome in front.');
+  if (capture) {
+    console.log('Saving profiles in', folder);
+    const result = await call<BenchResult>('profileFrames', scene);
+    const report = await call('report', { [scene]: result });
+    save('frames.json', { scene, options: { ...args, android: !!args.android }, report });
+    if (!result.settled || result.interrupted) console.warn('Unsettled or interrupted capture. Repeat before comparing.');
+    console.log(result.width, result.height, result.fps, result.cpu, result.layers);
+  }
+  const moving = await call<boolean>('show', scene);
   const frame = () => page.evaluate<number>('globalThis.__bench.scene().getFrameId()');
   /** Lets the game run; how many frames it drew. */
   const wait = async () => {
+    if (moving) return call<number>('follow');
     const from = await frame();
     await page.waitForTimeout(ms);
     return await frame() - from;
   };
-  console.log(`# ${scene}, ${args.preset}, ${args.aircraft} (dev server, this computer's speed)`);
+  console.log(`# ${scene}, ${args.preset}, ${args.aircraft} (dev server, native speed)`);
   const cdp = await page.context().newCDPSession(page);
   await cpu(cdp, wait);
+  if (moving) await call('show', scene);
   await garbage(cdp, wait);
   console.log(await page.evaluate<string>(`(() => {
     const scene = __bench.scene(), textures = scene.getEngine().getLoadedTexturesCache();
@@ -113,7 +168,10 @@ try {
   console.error(err instanceof Error ? err.message : err);
   process.exitCode = 1;
 } finally {
-  await browser.close();
+  await tab?.close().catch(() => {});
+  await browser?.close().catch(() => {});
+  if (forward) try { adb('forward', '--remove', 'tcp:' + forward); } catch (err) { console.warn(err); }
+  if (reversed) try { adb('reverse', '--remove', port); } catch (err) { console.warn(err); }
   await server.close();
 }
 process.exit();
