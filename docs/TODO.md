@@ -41,10 +41,6 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   and resets too. Recheck limits before launch and revisit SES at scale.
 - **Accounts: launch review.** Review the seven-day deletion default and confirm age requirements
   with a privacy reviewer for each launch market and store before collecting account data.
-- **Aircraft catalogue format.** Decide whether aircraft specs stay in TypeScript
-  (`packages/core/src/aircraft.ts`) or move to versioned, validated JSON beside the glTF
-  models. TypeScript keeps the current typed source; JSON makes static specs easier for
-  generators and other engines to consume. Flight-model behavior can remain code either way.
 - **Realtime networking.** The intended multiplayer model is already server-authoritative,
   without deterministic lockstep (`ARCHITECTURE.md`, Multiplayer). Decide where rooms run:
   Cloudflare Durable Objects or a portable Node WebSocket service. Then decide how the phone
@@ -72,6 +68,11 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   PC VR stays in Chrome and Edge only, or waits for a native client.
 
 ### Decided (keep to these)
+- **Aircraft catalogue format** (2026-12-15). Keep specs and flight factories in typed core
+  TypeScript. A catalogue entry can select a model and its parameters together, and the
+  model generator already consumes those specs. Keep names in locales and glTF independent
+  of behaviour. If a second engine needs the data, export versioned JSON from the same
+  source and validate it on import, without maintaining a second editable catalogue.
 - **Coordinates for world-spanning content** (2026-12-15). Keep tracks, missions and room
   positions confined to one map in its fixed frame (map id, x east, y up, z north in metres,
   absolute y as in RACING.md). For routes and rooms spanning real maps, persist WGS84
