@@ -4,7 +4,7 @@ import { slug, today, type ControllerDb, type ControllerModel, type Connection, 
 import { mapChannel, newId } from '@f-light/core/controllers/edit';
 import { inputsOf } from '@f-light/core/controllers/match';
 import { freeId } from '@f-light/core/controllers/merge';
-import type { SystemInfo } from '@f-light/core/controllers/system';
+import { systemFromSummary, type SystemInfo } from '@f-light/core/controllers/system';
 import type { InputName } from '@f-light/core/input';
 import { AUX_NAMES } from '@f-light/core/input';
 import type { ControllerType } from '@f-light/core/profile';
@@ -56,12 +56,14 @@ function bestSetup(row: Seen) {
 /** Whether there is a mapping to start from. */
 export const hasMapping = (row: Seen) => row.saved.some((s) => Object.keys(s.layout ?? {}).length > 0);
 
+/** What the setup started from was saved on: another browser or OS may number its channels differently. */
 const telemetryMatch = (row: Seen): KnownLayout['match'] => {
   const setup = bestSetup(row);
   return {
     key: row.key, ...(row.ids.length && { ids: row.ids.slice(0, 20).map((x) => x.slice(0, 200)) }),
     ...(setup?.standard !== undefined && { standard: setup.standard }),
     ...(setup?.axes !== undefined && { axes: setup.axes }), ...(setup?.buttons !== undefined && { buttons: setup.buttons }),
+    ...systemFromSummary(setup?.browser),
   };
 };
 type Saved = NonNullable<Seen['saved'][number]['layout']>[string];

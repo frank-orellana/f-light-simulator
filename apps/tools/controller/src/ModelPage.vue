@@ -8,7 +8,7 @@ import {
 import { mapChannel, type AnyRecord, type RecordKind } from '@f-light/core/controllers/edit';
 import { controllerSvg, type LiveValue } from '@f-light/core/controllers/drawing';
 import { inputsOf, issuesFor, mappingFromLayout, scoreLayout } from '@f-light/core/controllers/match';
-import type { SystemInfo } from '@f-light/core/controllers/system';
+import { systemFromSummary, type SystemInfo } from '@f-light/core/controllers/system';
 import {
   AUX_CONTROLS, AUX_NAMES, CONTROL_NAMES, hatDirection, isInputName, readControls, type AuxName, type InputName, type Mapping, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
@@ -356,12 +356,20 @@ const hints = computed<Hint[]>(() => {
 });
 /** Whether a saved setup's browser ("Edge 159 Windows") is on a layout's engine and OS. */
 function sameSystem(browser: string | undefined, m: KnownLayout['match']): boolean {
-  if (!browser) return false;
-  const b = browser.toLowerCase();
-  const engine = /firefox/.test(b) ? 'gecko' : /safari/.test(b) && !/chrome/.test(b) ? 'webkit' : /edge|chrome|opera|electron|samsung|quest/.test(b) ? 'chromium' : '';
-  const os = ['windows', 'android', 'macos', 'ios', 'linux', 'chromeos'].find((o) => b.includes(o === 'macos' ? 'mac' : o)) ?? '';
-  return (!m.browser || m.browser === engine) && (!m.os || m.os === os);
+  const s = systemFromSummary(browser);
+  return !!s && (!m.browser || m.browser === s.browser) && (!m.os || m.os === s.os);
 }
+/** The system a layout for any browser was really made on, to say so: the only one setups were
+ *  saved on with its key, else this one when its controller is connected. */
+function systemOf(l: KnownLayout): Pick<KnownLayout['match'], 'browser' | 'os' | 'platform'> | null {
+  if (l.match.browser && l.match.os) return null;
+  const all = (props.seen ?? []).filter((r) => r.key === l.match.key).flatMap((r) => r.saved).map((s) => systemFromSummary(s.browser));
+  const first = all[0];
+  if (first && all.every((s) => s?.browser === first.browser && s.os === first.os)) return first;
+  const { engine, browser, os, platform } = props.sys;
+  return !all.length && props.pads.some((p) => p.key === l.match.key) ? { browser: engine === 'other' ? browser : engine, os, platform } : null;
+}
+const onlyHere = (l: KnownLayout) => emit('save', 'layout', { ...l, match: { ...l.match, ...systemOf(l) } });
 /** The suggestion for an input with no channel here; the ones for actions no input has. */
 const hintFor = (id: string) => hints.value.find((h) => h.input?.id === id);
 const newInputHints = computed(() => hints.value.filter((h) => !h.input));
@@ -444,11 +452,30 @@ function guidedDone(mapping: Mapping, mode: StickMode) {
 
 // --- A live channel clicked: which input is on it, in the layout shown.
 const chan = ref<number | null>(null);
+/** The channel whose click opened the input's dialog, to offer another input for it there. */
+const openedFrom = ref<number | null>(null);
+function otherInput() {
+  const i = openedFrom.value;
+  open.value = null;
+  if (i !== null) openChannel(i, true);
+}
+function editHeld(id: string) {
+  chan.value = null;
+  open.value = id;
+}
 const chanModal = ref<InstanceType<typeof Modal>>();
 const chanForm = reactive({ input: '', label: '', kind: 'switch' as KnownInput['kind'], invert: false });
 const chanInfo = computed(() => liveChannels.value.find((c) => c.i === chan.value));
-function openChannel(i: number) {
+/** A channel with one input opens that input, to change its mapping or the control; a free one
+ *  (or other: another input for it) asks which input it is. */
+function openChannel(i: number, other = false) {
   if (!shown.value || !live.value) return;
+  const held = [...new Set(shown.value.channels.filter((c) => c.channel === i).map((c) => c.input))];
+  if (!other && held.length === 1 && inputs.value.some((x) => x.id === held[0])) {
+    openedFrom.value = i;
+    open.value = held[0];
+    return;
+  }
   chan.value = i;
   const on = shown.value.channels.find((c) => c.channel === i);
   Object.assign(chanForm, { input: on?.input ?? '', label: '', kind: i >= live.value.pad.axes ? 'button' : 'switch', invert: on?.sign === -1 });
@@ -477,10 +504,12 @@ function saveChannelPick() {
   emit('saveMany', list);
   chanModal.value?.close();
 }
+const chanHeld = computed(() => (chan.value === null ? [] : inputs.value.filter((i) => shown.value?.channels.some((c) => c.channel === chan.value && c.input === i.id))));
 const chanOthers = computed(() => (chan.value === null ? [] : (shown.value?.channels ?? []).filter((c) => c.channel === chan.value).map((c) => inputLabel(c.input))));
 
 // --- Inputs. One opens in a dialog: its channel in the layout shown, and the control itself.
 const open = ref<string | null>(null);
+watch(open, (id) => { if (!id) openedFrom.value = null; });
 const openInput = computed(() => inputs.value.find((i) => i.id === open.value) ?? null);
 const shownText = computed(() => {
   const x = allLayouts.value.find(({ l }) => l.id === shown.value?.id);
@@ -660,7 +689,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
           <div class="panel-body game-view">
             <SetupSticks :mode="ACTION_MODE" :controls="gameControls" :set="gameBound" />
             <div v-if="gameAux.length" class="game-aux">
-              <span v-for="a in gameAux" :key="a.name" class="pill"><AuxDemo :name="a.name" :value="a.now" /> {{ actionName(a.name) }} <b>{{ a.value }}</b></span>
+              <span v-for="a in gameAux" :key="a.name" class="pill plain"><AuxDemo :name="a.name" :value="a.now" /> {{ actionName(a.name) }} <b>{{ a.value }}</b></span>
             </div>
             <p v-if="!CONTROL_NAMES.some((n) => gameBound[n])" class="small muted">{{ ux.gameViewNone }}</p>
           </div>
@@ -674,7 +703,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
             <template v-if="liveChannels.length">
               <div class="channels-grid">
                 <component :is="live ? 'button' : 'div'" v-for="c in liveChannels" :key="c.i" :type="live ? 'button' : undefined"
-                  :class="['chan', { lit: c.moved, unmapped: !c.mapped, hover: hoveredChannels.has(c.i) }]" :title="live ? tr.tips.pickInput(c.name) : (c.mapped ?? tr.notMapped)"
+                  :class="['chan', { lit: c.moved, unmapped: !c.mapped, hover: hoveredChannels.has(c.i) }]" :title="live ? (c.mapped ? tr.tips.editChannel(c.name, c.mapped) : tr.tips.pickInput(c.name)) : (c.mapped ?? tr.notMapped)"
                   @click="live && openChannel(c.i)">
                   <span class="top"><span>{{ c.name }}</span><span class="v">{{ c.value.toFixed(2) }}</span></span>
                   <span :class="['who', { none: !c.mapped }]">{{ c.mapped ?? tr.notMapped }}</span>
@@ -809,6 +838,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
               <div class="row">
                 <button v-if="shown?.id !== l.id" type="button" class="sm" :title="tr.tips.showLayout" @click="picked = l.id; view = 'inputs'">{{ ux.useLayout }}</button>
                 <button v-for="p in padsFor(l)" :key="p.index" type="button" class="sm" :title="tr.tips.captureWith" @click="emit('capture', l.id, p.index)">{{ tr.captureWith(p.info.name ?? p.key) }}</button>
+                <button v-if="systemOf(l)" type="button" class="sm" :disabled="busy" :title="ux.onlySystemTip" @click="onlyHere(l)">{{ ux.onlySystem(`${systemOf(l)!.browser} / ${systemOf(l)!.os}`) }}</button>
                 <button v-if="l.status !== 'shipped'" type="button" class="sm" :title="tr.tips.ship" @click="ship(l, true)">🚀 {{ tr.ship }}</button>
                 <button v-else type="button" class="sm" :title="tr.tips.unship" @click="ship(l, false)">{{ tr.unship }}</button>
                 <button type="button" class="icon" :title="tr.tips.editMatch" :aria-label="tr.editMatch" @click="startMatch(l)">✎</button>
@@ -874,11 +904,16 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
       @save="(k: RecordKind, r: AnyRecord) => emit('save', k, r)"
       @pause="(on: boolean, pad: number) => emit('pause', on, pad)"
       @layout-here="layoutHere"
+      :from-channel="openedFrom === null ? undefined : channelName(openedFrom)"
+      @other-input="otherInput"
       @close="open = null"
     />
 
     <Modal v-if="chan !== null && chanInfo" ref="chanModal" :title="ux.whichOn(chanInfo.name)" :subtitle="shownText" @close="chan = null">
       <p class="small muted">{{ ux.whichOnHelp }}</p>
+      <div v-if="chanHeld.length" class="row">
+        <button v-for="i in chanHeld" :key="i.id" type="button" class="sm" @click="editHeld(i.id)">✎ {{ ux.configure(i.label) }}</button>
+      </div>
       <div class="fields">
         <label class="field full">{{ tr.input }}
           <select v-model="chanForm.input">

@@ -25,6 +25,8 @@ const props = defineProps<{
   sys: SystemInfo; busy: boolean;
   /** Where setups saved in the game put this input, when it has no channel here yet. */
   suggest?: { channel: string; installs: number };
+  /** The live channel it was opened from: another input can be put on it instead. */
+  fromChannel?: string;
 }>();
 const emit = defineEmits<{
   save: [kind: RecordKind, record: AnyRecord];
@@ -32,6 +34,7 @@ const emit = defineEmits<{
   pause: [on: boolean, pad: number];
   layoutHere: [pad: LivePad];
   useSuggestion: [];
+  otherInput: [];
 }>();
 const tr = t.controllerDb;
 const ux = tr.ux;
@@ -261,6 +264,7 @@ function saveInput(closeAfter = false) {
         </div>
         <p v-if="replaces.length" class="callout warn small">{{ tr.replaces(channelName(map.channel), replaces.join(', ')) }}</p>
         <div class="spread">
+          <button v-if="fromChannel" type="button" class="sm ghost" @click="stopListening(); emit('otherInput')">{{ ux.otherInput(fromChannel) }}</button>
           <span v-if="same" class="small muted" role="status">{{ ux.alreadyMapped(channelName(map.channel)) }}</span>
           <span v-else-if="map.channel >= 0" class="small muted" role="status">{{ ux.savesGuessedHand }}</span>
           <span v-else />

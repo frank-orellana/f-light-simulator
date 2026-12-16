@@ -64,8 +64,8 @@ ids are the same everywhere and a later sync to production needs no migration of
   (`putRecord`, `removeRecord` in `controllers/edit.ts`) before it is written; images have
   their own table. The routes are listed in apps/server/README.md.
 - The telemetry view (`GET /v1/controllers/seen`) lists the controller keys players
-  connected, with how many installs, the names browsers gave them, the setups saved and the
-  model each key already matches. Only counts: never which install.
+  connected, with how many installs, the names browsers gave them, the setups saved (when last,
+  and the names players gave) and the model each key already matches. Never which install.
 
 ## Seed
 
@@ -148,6 +148,15 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   are exported and merged with it; there is no separate list per controller. Adding a connected
   or seen device asks whether it is a controller already known: then it gets a layout there,
   with its ids, instead of a second entry.
+- **Seen by players:** one card per controller: every id that matches the same entry shares it,
+  with search, filters, sorting and Details (ids, names given, each saved setup's mapping).
+  Firefox on Windows calls every Xbox-like pad `xinput`, with no maker or model: it cannot be
+  told from another by its id, so its entry is for any such pad.
+- **Any browser:** a layout whose match has no `browser` and `os`. One added from Seen by players
+  gets them from the setup it starts from; Only for … sets them on an older one, from its saved
+  setups or the controller connected here.
+- **Live channels:** a click on a channel with an input opens that input (its mapping, actions
+  and the control); on a free one, it asks which input it is.
 - **Merging:** Merge into… on a controller's page makes two entries for one product into one
   (`merge.ts`). Entries whose layouts share a key or an id are offered first. Inputs are
   matched by id, label and button number, to check in the dialog; one with no match is added.
