@@ -4,6 +4,20 @@ import { createFlightModel, WHOOP, CADET, TOURER } from '../src/aircraft.ts';
 import { NEUTRAL } from '../src/input.ts';
 import { migrateProfile, defaultProfile } from '../src/profile.ts';
 import { FLAT_WORLD } from '../src/world.ts';
+import { FULL_CELL } from '../src/propulsion.ts';
+
+test('unlimited flight time keeps pack sag under load', () => {
+  for (const finite of [false, true]) {
+    const m = createFlightModel({ model: 'quad', spec: WHOOP }, finite);
+    m.reset([0, 0, 0], 0, { agl: 50 });
+    for (let i = 0; i < 60; i++) m.step({ ...NEUTRAL, throttle: 0.8 }, 1 / 240, FLAT_WORLD);
+    const power = m.state.power!;
+    assert.ok(power.volts > 0 && power.volts < FULL_CELL * WHOOP.battery.cells);
+    assert.equal(power.charge < 1, finite);
+    m.reset([0, 0, 0], 0);
+    assert.equal(m.state.power!.charge, 1);
+  }
+});
 
 const charge = (battery: boolean, flight: Parameters<typeof createFlightModel>[0], seconds: number, throttle: number) => {
   const m = createFlightModel(flight, battery);

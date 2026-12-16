@@ -55,6 +55,10 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   PC VR stays in Chrome and Edge only, or waits for a native client.
 
 ### Decided (keep to these)
+- **RC realism** (2026-12-15). Selecting Realistic should enable the existing finite
+  flight time (`realBattery`), Relaxed should default to unlimited. Keep the individual
+  override and preserve saved choices on migration. Both modes keep voltage sag and
+  the elapsed timer. A fresh flight starts with a full pack.
 - **Realtime networking** (2026-12-15). Use one Durable Object per room behind the Worker.
   Serialize joins, countdowns and results there. Keep room rules portable in core,
   with Cloudflare bindings in server index.ts. Use the same WebSocket relay for phone
@@ -310,8 +314,6 @@ Known issues, to deal with later:
       - [ ] Start the engine.
       - [ ] Taxi with brakes and nose-wheel steering.
       - [ ] Flap limits.
-      - [ ] RC: battery sag and a flight timer. Both are in for everyone now (the pack sags
-        under load; a Timer field in the flight data); decide what the realistic setting adds.
       - [ ] Full size: fuel and checklists. Both are in (fuel with the flight-time setting, the
         checklist on a key); decide what the realistic setting adds.
       - [ ] Wind and turbulence, once there are any (flight model step 5).
