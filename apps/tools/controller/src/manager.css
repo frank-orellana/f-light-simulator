@@ -272,3 +272,12 @@
 .cdb .editor-list li { gap: 8px; cursor: pointer; }
 .cdb .editor-list li.sel { background: var(--surface-2); }
 .cdb .map-cell .suggest { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+
+/* Seen by players: filters over the cards, and what is known of each. */
+.cdb .seen-tools { margin-bottom: 14px; gap: 8px; }
+.cdb .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 0; }
+.cdb .facts dt { color: var(--muted); }
+.cdb .facts dd { margin: 0; overflow-wrap: anywhere; }
+.cdb .facts dd code { display: block; }
+.cdb .seen-row + .seen-row { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.cdb .seen-setup { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 12px; }

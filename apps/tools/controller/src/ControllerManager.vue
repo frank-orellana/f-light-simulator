@@ -19,6 +19,7 @@ import CapturePanel from './CapturePanel.vue';
 import IssuesPage from './IssuesPage.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
 import { connectionLike, freeId, mergeModels } from '@f-light/core/controllers/merge';
+import SeenPage from './SeenPage.vue';
 import XrSeenCard from './XrSeenCard.vue';
 import { TYPE_ICON } from './ui';
 import {
@@ -204,6 +205,7 @@ async function addDone(v: { name: string; type: ControllerType; kind: Connection
     const layout = a.from === 'seen' ? telemetryLayout(d, v.modelId, conn.id, a.row)
       : newLayout(conn.id, matchHere(a.pad, sys), freeId(layoutIdHere(conn.id, sys), new Set(d.layouts.map((l) => l.id))), appSource(`connected: ${a.pad.id.slice(0, 120)}`));
     await saveMany([...(known ? [] : [['connection', conn] as [RecordKind, AnyRecord]]), ['layout', layout]]);
+    if (a.from === 'seen') await loadSeen();
     go({ page: 'model', id: v.modelId });
     return;
   }
@@ -423,33 +425,10 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
         <div v-else class="empty"><span class="big">🔌</span><span>{{ tr.padGone }}</span><button type="button" @click="back">← {{ tr.back }}</button></div>
       </template>
 
-      <template v-else-if="db && page.page === 'seen'">
-        <div class="page-head">
-          <div><h1>{{ tr.seenTitle }}</h1><p class="lede">{{ tr.seenHelp }}</p></div>
-          <button type="button" :title="tr.tips.reload" @click="loadSeen">↻ {{ tr.reload }}</button>
-        </div>
-        <div v-if="seen && !seen.length" class="empty"><span class="big">📭</span><span>{{ tr.seenNone }}</span></div>
-        <div v-else class="grid">
-          <div v-for="row in seen ?? []" :key="row.key" class="card">
-            <div class="title"><code>{{ row.key }}</code></div>
-            <div class="small muted" style="overflow-wrap: anywhere">{{ row.ids.join(' · ') }}</div>
-            <div class="row"><span class="pill plain">{{ tr.installs(row.installs) }}</span><span class="pill plain">{{ tr.setups(row.saved.length) }}</span>
-              <span v-if="row.modelId" class="pill tested">{{ ux.inDb }}</span></div>
-            <details v-if="row.saved.length">
-              <summary>{{ ux.savedSetups }}</summary>
-              <ul class="channel-list">
-                <li v-for="(s, i) in row.saved.slice(0, 5)" :key="i" class="small">
-                  {{ s.browser ?? '?' }} · {{ tr.counts(!!s.standard, s.axes ?? 0, s.buttons ?? 0) }} · {{ tr.installs(s.installs) }}
-                </li>
-              </ul>
-            </details>
-            <div class="row foot">
-              <button v-if="row.modelId" type="button" :title="tr.tips.open" @click="go({ page: 'model', id: row.modelId })">{{ tr.open }}</button>
-              <button v-else type="button" class="primary" :title="tr.tips.addThis" @click="adding = { from: 'seen', row }">{{ ux.addController }}</button>
-            </div>
-          </div>
-        </div>
-      </template>
+      <SeenPage
+        v-else-if="db && page.page === 'seen'" :db="db" :rows="seen"
+        @open="(id: string) => go({ page: 'model', id })" @add="(row: Seen) => { adding = { from: 'seen', row }; }" @reload="loadSeen"
+      />
 
       <IssuesPage v-else-if="db && page.page === 'issues'" :db="db" :sys="sys" :busy="busy" @save="save" @remove="remove" />
 
