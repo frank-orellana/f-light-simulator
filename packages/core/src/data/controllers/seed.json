@@ -227,6 +227,23 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797206400000
+  },
+  {
+   "id": "xinput-gamepad",
+   "name": "Xbox-style controller",
+   "type": "gamepad",
+   "notes": "Not one product: Firefox on Windows calls every controller that uses XInput \"xinput\" and gives no maker or model, so this entry is for all of them. XInput gives them the same sticks, triggers and buttons. Extra buttons (back paddles) cannot be told apart.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+     "at": "2026-12-15",
+     "title": "Firefox: Windows gamepad source"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000
   }
  ],
  "inputs": [
@@ -4062,6 +4079,576 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797206400000
+  },
+  {
+   "id": "xinput-gamepad/left-x",
+   "modelId": "xinput-gamepad",
+   "label": "Left stick (left/right)",
+   "kind": "stick",
+   "order": 1,
+   "actions": [
+    {
+     "name": "yaw",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 44, "y": 56 },
+   "stick": "left",
+   "axis": "x",
+   "selfCentring": true
+  },
+  {
+   "id": "xinput-gamepad/left-y",
+   "modelId": "xinput-gamepad",
+   "label": "Left stick (up/down)",
+   "kind": "stick",
+   "order": 2,
+   "actions": [
+    {
+     "name": "throttle",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    },
+    {
+     "name": "collective",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 44, "y": 56 },
+   "stick": "left",
+   "axis": "y",
+   "selfCentring": true
+  },
+  {
+   "id": "xinput-gamepad/right-x",
+   "modelId": "xinput-gamepad",
+   "label": "Right stick (left/right)",
+   "kind": "stick",
+   "order": 3,
+   "actions": [
+    {
+     "name": "roll",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 126, "y": 84 },
+   "stick": "right",
+   "axis": "x",
+   "selfCentring": true
+  },
+  {
+   "id": "xinput-gamepad/right-y",
+   "modelId": "xinput-gamepad",
+   "label": "Right stick (up/down)",
+   "kind": "stick",
+   "order": 4,
+   "actions": [
+    {
+     "name": "pitch",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 126, "y": 84 },
+   "stick": "right",
+   "axis": "y",
+   "selfCentring": true
+  },
+  {
+   "id": "xinput-gamepad/a",
+   "modelId": "xinput-gamepad",
+   "label": "A",
+   "kind": "button",
+   "order": 5,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 158, "y": 64 },
+   "momentary": true
+  },
+  {
+   "id": "xinput-gamepad/b",
+   "modelId": "xinput-gamepad",
+   "label": "B",
+   "kind": "button",
+   "order": 6,
+   "actions": [
+    {
+     "name": "view",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 168, "y": 54 },
+   "momentary": true
+  },
+  {
+   "id": "xinput-gamepad/x",
+   "modelId": "xinput-gamepad",
+   "label": "X",
+   "kind": "button",
+   "order": 7,
+   "actions": [
+    {
+     "name": "gear",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 148, "y": 54 },
+   "momentary": true
+  },
+  {
+   "id": "xinput-gamepad/y",
+   "modelId": "xinput-gamepad",
+   "label": "Y",
+   "kind": "button",
+   "order": 8,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 158, "y": 44 },
+   "momentary": true
+  },
+  {
+   "id": "xinput-gamepad/lb",
+   "modelId": "xinput-gamepad",
+   "label": "LB",
+   "kind": "button",
+   "order": 9,
+   "actions": [
+    {
+     "name": "throttleHold",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    },
+    {
+     "name": "turtle",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 40, "y": 24 },
+   "momentary": true
+  },
+  {
+   "id": "xinput-gamepad/rb",
+   "modelId": "xinput-gamepad",
+   "label": "RB",
+   "kind": "button",
+   "order": 10,
+   "actions": [
+    {
+     "name": "flightMode",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 160, "y": 24 },
+   "momentary": true
+  },
+  {
+   "id": "xinput-gamepad/lt",
+   "modelId": "xinput-gamepad",
+   "label": "LT",
+   "kind": "trigger",
+   "order": 11,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 40, "y": 14 },
+   "momentary": true
+  },
+  {
+   "id": "xinput-gamepad/rt",
+   "modelId": "xinput-gamepad",
+   "label": "RT",
+   "kind": "trigger",
+   "order": 12,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 160, "y": 14 },
+   "momentary": true
+  },
+  {
+   "id": "xinput-gamepad/view",
+   "modelId": "xinput-gamepad",
+   "label": "View",
+   "kind": "button",
+   "order": 13,
+   "actions": [
+    {
+     "name": "reset",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 82, "y": 40 },
+   "momentary": true
+  },
+  {
+   "id": "xinput-gamepad/menu",
+   "modelId": "xinput-gamepad",
+   "label": "Menu",
+   "kind": "button",
+   "order": 14,
+   "actions": [
+    {
+     "name": "arm",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 118, "y": 40 },
+   "momentary": true
+  },
+  {
+   "id": "xinput-gamepad/ls",
+   "modelId": "xinput-gamepad",
+   "label": "Left stick (press)",
+   "kind": "button",
+   "order": 15,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 44, "y": 70 },
+   "momentary": true
+  },
+  {
+   "id": "xinput-gamepad/rs",
+   "modelId": "xinput-gamepad",
+   "label": "Right stick (press)",
+   "kind": "button",
+   "order": 16,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 126, "y": 84 },
+   "momentary": true
+  },
+  {
+   "id": "xinput-gamepad/up",
+   "modelId": "xinput-gamepad",
+   "label": "D-pad up",
+   "kind": "button",
+   "order": 17,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 74, "y": 76 },
+   "momentary": true
+  },
+  {
+   "id": "xinput-gamepad/down",
+   "modelId": "xinput-gamepad",
+   "label": "D-pad down",
+   "kind": "button",
+   "order": 18,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 74, "y": 92 },
+   "momentary": true
+  },
+  {
+   "id": "xinput-gamepad/left",
+   "modelId": "xinput-gamepad",
+   "label": "D-pad left",
+   "kind": "button",
+   "order": 19,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 66, "y": 84 },
+   "momentary": true
+  },
+  {
+   "id": "xinput-gamepad/right",
+   "modelId": "xinput-gamepad",
+   "label": "D-pad right",
+   "kind": "button",
+   "order": 20,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://www.w3.org/TR/gamepad/",
+     "at": "2026-12-15",
+     "title": "W3C Gamepad: standard mapping"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000,
+   "at": { "x": 82, "y": 84 },
+   "momentary": true
   }
  ],
  "connections": [
@@ -4354,6 +4941,23 @@
    "editedBy": "seed",
    "updatedAt": 1797206400000,
    "via": "WebXR (immersive session)"
+  },
+  {
+   "id": "xinput-gamepad/usb",
+   "modelId": "xinput-gamepad",
+   "kind": "usb",
+   "notes": "Also wireless: Firefox does not say how it is connected.",
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+     "at": "2026-12-15",
+     "title": "Firefox: Windows gamepad source"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000
   }
  ],
  "layouts": [
@@ -6618,6 +7222,415 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797206400000
+  },
+  {
+   "id": "xinput-gamepad/usb/gecko-windows",
+   "connectionId": "xinput-gamepad/usb",
+   "match": {
+    "key": "xinput",
+    "ids": [
+     "xinput"
+    ],
+    "standard": true,
+    "axes": 4,
+    "buttons": 17,
+    "browser": "gecko",
+    "os": "windows"
+   },
+   "channels": [
+    {
+     "input": "xinput-gamepad/left-x",
+     "channel": 0,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/left-y",
+     "channel": 1,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ],
+     "sign": -1
+    },
+    {
+     "input": "xinput-gamepad/right-x",
+     "channel": 2,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/right-y",
+     "channel": 3,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/a",
+     "channel": 4,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/b",
+     "channel": 5,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/x",
+     "channel": 6,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/y",
+     "channel": 7,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/lb",
+     "channel": 8,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/rb",
+     "channel": 9,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/lt",
+     "channel": 10,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/rt",
+     "channel": 11,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/view",
+     "channel": 12,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/menu",
+     "channel": 13,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/ls",
+     "channel": 14,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/rs",
+     "channel": 15,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/up",
+     "channel": 16,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/down",
+     "channel": 17,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/left",
+     "channel": 18,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    },
+    {
+     "input": "xinput-gamepad/right",
+     "channel": 19,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+       "at": "2026-12-15",
+       "title": "Firefox: Windows gamepad source"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.w3.org/TR/gamepad/",
+       "at": "2026-12-15",
+       "title": "W3C Gamepad: standard mapping"
+      }
+     ]
+    }
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+     "at": "2026-12-15",
+     "title": "Firefox: Windows gamepad source"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797292800000
   }
  ],
  "issues": [

@@ -90,6 +90,9 @@ export function controllerKey(id: string): string {
   const { vendorId, productId } = parseGamepadId(id);
   return vendorId && productId ? `${vendorId}:${productId}` : id.trim().replace(/\s+/g, ' ').slice(0, KEY_LENGTH);
 }
+/** Whether many models share this key, so it names none of them: Firefox on Windows calls every
+ *  controller that uses XInput (all the Xbox-style ones) "xinput", with the standard layout. */
+export const isSharedKey = (key: string): boolean => key === 'xinput';
 const KEY_LENGTH = 200; // same as the telemetry limit for ids
 
 /** A saved controller's model in words, from its key: "Logitech (046d:c262)", or the name. */
@@ -105,7 +108,7 @@ export function describeController(pad: PadInfo): ControllerInfo {
   const { name, vendorId, productId } = parseGamepadId(pad.id);
   const known = vendorId ? (PRODUCTS[`${vendorId}:${productId}`] ?? VENDORS[vendorId]) : undefined;
   const model = vendorId ? MODELS[`${vendorId}:${productId}`] : undefined;
-  const cleanName = GENERIC.test(name.replace(/\s+/g, ' ')) ? (model ?? null) : name.replace(/\s+/g, ' ');
+  const cleanName = isSharedKey(name) || GENERIC.test(name.replace(/\s+/g, ' ')) ? (model ?? null) : name.replace(/\s+/g, ' ');
   const fc = FC_PATTERN.exec(name);
   if (fc) {
     const relay = { firmware: FC_FIRMWARE[fc[1].toLowerCase()], board: fc[2].trim() };

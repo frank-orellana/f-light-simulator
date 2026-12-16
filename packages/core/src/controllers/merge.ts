@@ -1,6 +1,7 @@
 // Joining two entries for the same controller (docs/CONTROLLER_DB.md, "Merging"): the one left
 // takes the other's connections, layouts (with the ids and keys they match), inputs and issues.
 import type { Connection, ControllerDb, ControllerModel, Fact, FactStatus, KnownInput, KnownLayout, LayoutMatch } from './db.ts';
+import { isSharedKey } from '../controllerInfo.ts';
 import type { Entry } from './edit.ts';
 import { inputsOf } from './match.ts';
 
@@ -131,13 +132,22 @@ export function mergeModels(db: ControllerDb, from: string, into: string, inputs
   return out;
 }
 
+const layoutsOf = (db: ControllerDb, modelId: string) => {
+  const conns = new Set(db.connections.filter((c) => c.modelId === modelId).map((c) => c.id));
+  return db.layouts.filter((l) => conns.has(l.connectionId));
+};
+
+/** An entry for every controller that shares a key (isSharedKey), not for one product: it is
+ *  never merged with another. */
+export function isSharedModel(db: ControllerDb, modelId: string): boolean {
+  const layouts = layoutsOf(db, modelId);
+  return layouts.length > 0 && layouts.every((l) => isSharedKey(l.match.key));
+}
+
 /** Other entries that are probably the same controller: a layout of theirs matches a key or an
- *  id that one of this one's does too. */
+ *  id that one of this one's does too. A key many models share says nothing. */
 export function likelyDuplicates(db: ControllerDb, modelId: string): string[] {
-  const of = (id: string) => {
-    const conns = new Set(db.connections.filter((c) => c.modelId === id).map((c) => c.id));
-    return db.layouts.filter((l) => conns.has(l.connectionId)).flatMap((l) => [l.match.key, ...(l.match.ids ?? [])]);
-  };
+  const of = (id: string) => layoutsOf(db, id).flatMap((l) => [l.match.key, ...(l.match.ids ?? [])]).filter((k) => !isSharedKey(k));
   const ours = new Set(of(modelId));
   return db.models.filter((m) => m.id !== modelId && of(m.id).some((k) => ours.has(k))).map((m) => m.id);
 }

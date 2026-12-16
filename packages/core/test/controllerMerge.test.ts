@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateDb, type ControllerDb, type KnownInput, type KnownLayout } from '../src/controllers/db.ts';
 import { mapChannel, putRecord, removeRecord } from '../src/controllers/edit.ts';
-import { likelyDuplicates, matchInputs, mergeModels } from '../src/controllers/merge.ts';
+import { isSharedModel, likelyDuplicates, matchInputs, mergeModels } from '../src/controllers/merge.ts';
 import { SEED_DB } from '../src/controllers/seed.ts';
 
 const INTO = 'thrustmaster-tflight-hotas-one';
@@ -79,4 +79,13 @@ test('two inputs can each have one way of a hat; the same way has one input', ()
   const both = mapChannel([fact('m/side', 'x')], fact('m/up', 'y'));
   assert.deepEqual([both.channels.length, both.replaced], [2, []]);
   assert.deepEqual(mapChannel(both.channels, fact('m/other', 'x')).replaced, ['m/side']);
+});
+
+test('an id many controllers share never makes two entries duplicates', () => {
+  const db = withDuplicate();
+  db.layouts.find((l) => l.id === `${FROM}/usb/here`)!.match = { key: 'xinput', ids: ['xinput'] };
+  assert.deepEqual(likelyDuplicates(db, FROM), []);
+  assert.deepEqual(likelyDuplicates(db, 'xinput-gamepad'), []);
+  assert.equal(isSharedModel(db, 'xinput-gamepad'), true);
+  assert.equal(isSharedModel(db, INTO), false);
 });

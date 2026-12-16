@@ -196,6 +196,7 @@ test('a saved model key in words', () => {
 
 test('guesses controller type and vendor', () => {
   const pad = (id: string, mapping = '') => describeController({ id, index: 0, mapping, axes: 4, buttons: 16 });
+  assert.deepEqual([pad('xinput', 'standard').name, pad('xinput', 'standard').type], [null, 'gamepad']);
   const radio = pad('RadioMaster TX16S Joystick (Vendor: 1209 Product: 4f54)');
   assert.equal(radio.type, 'radio');
   assert.equal(radio.name, 'RadioMaster TX16S Joystick');

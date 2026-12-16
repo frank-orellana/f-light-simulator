@@ -45,6 +45,16 @@ test('the shipped export starts valid', () => {
   assert.ok(validateDb(SHIPPED_DB).ok);
 });
 
+test('any Xbox-style pad in Firefox on Windows gets the generic entry, with every usual control', () => {
+  const pad = { key: 'xinput', id: 'xinput', standard: true, axes: 4, buttons: 17 };
+  const best = bestLayout(SEED_DB, pad, systemFromUserAgent(FIREFOX_WIN))!;
+  assert.equal(best.model.id, 'xinput-gamepad');
+  assert.equal(best.quality, 'exact');
+  assert.deepEqual(best.layout.channels.map((c) => c.channel), Array.from({ length: 20 }, (_, i) => i));
+  const m = mappingFromLayout(SEED_DB, best.layout, 2);
+  assert.deepEqual([m.yaw?.channel, m.throttle?.channel, m.throttle?.sign, m.roll?.channel, m.pitch?.channel], [0, 1, -1, 2, 3]);
+});
+
 test('validation refuses owner statuses from the seed, tested without who, and broken references', () => {
   const db = clone(SEED_DB);
   db.inputs[0].status = 'tested';
