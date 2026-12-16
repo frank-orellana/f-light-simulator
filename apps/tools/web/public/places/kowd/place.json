@@ -1,0 +1,437 @@
+{
+  "schema": 1,
+  "id": "airport:KOWD",
+  "slug": "kowd",
+  "name": "Norwood Memorial Airport",
+  "kind": "airport",
+  "version": 11,
+  "built": "2026-12-16T06:53:28.598Z",
+  "builder": "geodata build-place 5",
+  "origin": {
+    "lat": 42.19052027,
+    "lon": -71.17293083,
+    "elevation_m": 14.996,
+    "src": {
+      "elevation_ft": 49.2
+    }
+  },
+  "bounds": {
+    "half_m": 7168,
+    "south": 42.1259884321896,
+    "west": -71.25970709269471,
+    "north": 42.2550521078104,
+    "east": -71.08615456730529
+  },
+  "airport": {
+    "icao": "KOWD",
+    "faaSiteNo": "09180.A",
+    "faaCycle": "26_Nov_2026",
+    "patternAltitude_m": null,
+    "src": {
+      "patternAltitude_ft": null
+    },
+    "magVar_deg": -15,
+    "towerType": "ATCT",
+    "windsock": true,
+    "segmentedCircle": false,
+    "beacon": "WG",
+    "frequencies": [
+      {
+        "type": "APP",
+        "description": "BOSTON APP",
+        "mhz": 124.1
+      },
+      {
+        "type": "ATIS",
+        "description": "ATIS",
+        "mhz": 119.95
+      },
+      {
+        "type": "CLD",
+        "description": "CLNC DEL",
+        "mhz": 121.8
+      },
+      {
+        "type": "CTAF",
+        "description": "CTAF",
+        "mhz": 126
+      },
+      {
+        "type": "DEP",
+        "description": "BOSTON DEP",
+        "mhz": 124.1
+      },
+      {
+        "type": "GND",
+        "description": "GND",
+        "mhz": 121.8
+      },
+      {
+        "type": "TWR",
+        "description": "TWR",
+        "mhz": 126
+      }
+    ],
+    "navaids": [
+      {
+        "ident": "OW",
+        "name": "Stoge",
+        "type": "NDB",
+        "khz": 397,
+        "lat": 42.119598388671875,
+        "lon": -71.12830352783203
+      },
+      {
+        "ident": "BO",
+        "name": "Miltt",
+        "type": "NDB",
+        "khz": 375,
+        "lat": 42.273799896240234,
+        "lon": -71.04920196533203
+      },
+      {
+        "ident": "IHM",
+        "name": "Mansfield",
+        "type": "NDB",
+        "khz": 220,
+        "lat": 42.00279998779297,
+        "lon": -71.19709777832031
+      },
+      {
+        "ident": "BOS",
+        "name": "Boston",
+        "type": "VORTAC",
+        "mhz": 112.7,
+        "lat": 42.357398986816406,
+        "lon": -70.989501953125
+      },
+      {
+        "ident": "LI",
+        "name": "Hullz",
+        "type": "NDB",
+        "khz": 346,
+        "lat": 42.3031005859375,
+        "lon": -70.9218978881836
+      },
+      {
+        "ident": "SKR",
+        "name": "Shaker Hill",
+        "type": "NDB",
+        "khz": 251,
+        "lat": 42.4556999206543,
+        "lon": -71.17849731445312
+      },
+      {
+        "ident": "LQ",
+        "name": "Lyndy",
+        "type": "NDB",
+        "khz": 382,
+        "lat": 42.45199966430664,
+        "lon": -70.96330261230469
+      },
+      {
+        "ident": "BE",
+        "name": "Bedds",
+        "type": "NDB",
+        "khz": 332,
+        "lat": 42.479801177978516,
+        "lon": -71.38860321044922
+      },
+      {
+        "ident": "TAN",
+        "name": "Taunton",
+        "type": "NDB",
+        "khz": 227,
+        "lat": 41.87649917602539,
+        "lon": -71.01699829101562
+      },
+      {
+        "ident": "SFZ",
+        "name": "Central",
+        "type": "NDB",
+        "khz": 241,
+        "lat": 41.91910171508789,
+        "lon": -71.48860168457031
+      },
+      {
+        "ident": "IMR",
+        "name": "Marshfield",
+        "type": "NDB",
+        "khz": 368,
+        "lat": 42.097900390625,
+        "lon": -70.67530059814453
+      },
+      {
+        "ident": "AR",
+        "name": "Armin",
+        "type": "NDB",
+        "khz": 356,
+        "lat": 41.81039810180664,
+        "lon": -71.35320281982422
+      }
+    ],
+    "runways": [
+      {
+        "id": "10/28",
+        "length_m": 1217.676,
+        "width_m": 22.86,
+        "surface": "ASPH",
+        "src": {
+          "length_ft": 3995,
+          "width_ft": 75
+        },
+        "ends": [
+          {
+            "id": "10",
+            "trueHeading_deg": 89,
+            "lat": 42.19211094,
+            "lon": -71.17850636,
+            "elevation_m": 14.752,
+            "displacedThreshold_m": 300.838,
+            "marking": "BSC",
+            "vgsi": "P4R",
+            "glideAngle_deg": 4,
+            "src": {
+              "elevation_ft": 48.4,
+              "displacedThreshold_ft": 987
+            }
+          },
+          {
+            "id": "28",
+            "trueHeading_deg": 269,
+            "lat": 42.19234672,
+            "lon": -71.16376827,
+            "elevation_m": 14.051,
+            "displacedThreshold_m": 64.618,
+            "marking": "BSC",
+            "src": {
+              "elevation_ft": 46.1,
+              "displacedThreshold_ft": 212
+            }
+          }
+        ]
+      },
+      {
+        "id": "17/35",
+        "length_m": 1221.334,
+        "width_m": 30.48,
+        "surface": "ASPH",
+        "edgeLights": "MED",
+        "src": {
+          "length_ft": 4007,
+          "width_ft": 100
+        },
+        "ends": [
+          {
+            "id": "17",
+            "trueHeading_deg": 155,
+            "lat": 42.1937905,
+            "lon": -71.17787066,
+            "elevation_m": 14.996,
+            "displacedThreshold_m": null,
+            "marking": "NPI",
+            "vgsi": "P4R",
+            "glideAngle_deg": 3,
+            "src": {
+              "elevation_ft": 49.2,
+              "displacedThreshold_ft": null
+            }
+          },
+          {
+            "id": "35",
+            "trueHeading_deg": 335,
+            "lat": 42.18384311,
+            "lon": -71.17156708,
+            "elevation_m": 14.356,
+            "displacedThreshold_m": null,
+            "marking": "NPI",
+            "vgsi": "P4L",
+            "glideAngle_deg": 3,
+            "approachLights": "MALSF",
+            "ils": "LOC/DME",
+            "src": {
+              "elevation_ft": 47.1,
+              "displacedThreshold_ft": null
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "spawn": {
+    "start": [
+      -357.005,
+      0,
+      254.937
+    ],
+    "startHeading_deg": 154.768,
+    "pilot": [
+      -336.261,
+      1.7,
+      281.294
+    ]
+  },
+  "flatten": [
+    {
+      "name": "KOWD",
+      "x": 148.15,
+      "z": -189.216,
+      "radius": 883.945,
+      "flatten": 0,
+      "blend": 300
+    }
+  ],
+  "imagery": {
+    "rings": [
+      {
+        "name": "far",
+        "file": "far.jpg",
+        "half_m": 2500,
+        "pixels": 2048,
+        "sourceId": "us-ma-massgis-ortho"
+      },
+      {
+        "name": "near",
+        "file": "near.jpg",
+        "half_m": 1000,
+        "pixels": 2048,
+        "sourceId": "us-ma-massgis-ortho"
+      },
+      {
+        "name": "pilot",
+        "file": "pilot.jpg",
+        "half_m": 300,
+        "pixels": 2048,
+        "centre": [
+          -336,
+          281
+        ],
+        "sourceId": "us-ma-massgis-ortho"
+      }
+    ],
+    "tileJob": null
+  },
+  "terrain": {
+    "file": "terrain.bin",
+    "format": "FLTR",
+    "sourceId": "world-terrain-tiles-aws"
+  },
+  "features": {
+    "trees": {
+      "file": "trees.bin",
+      "sourceId": "us-ma-ccap-2016"
+    },
+    "buildings": {
+      "file": "buildings.json",
+      "sourceId": "us-ma-massgis-structures"
+    },
+    "water": {
+      "file": "water.json",
+      "sourceId": "us-ma-ccap-2016"
+    }
+  },
+  "landmarks": [],
+  "worldReach_m": 10000,
+  "detailZones": [
+    {
+      "name": "KOWD",
+      "x": 148.15,
+      "z": -189.216,
+      "radius_m": 2750,
+      "maxZoom": 14
+    }
+  ],
+  "sources": [
+    {
+      "id": "faa-nasr",
+      "licence": "Public Domain (US federal government work, 17 U.S.C. § 105)",
+      "credit": null,
+      "commercialRedistribution": "yes",
+      "attributionRequired": "no",
+      "termsUrl": "https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/2026-12-24",
+      "vintage": "26_Nov_2026"
+    },
+    {
+      "id": "us-ma-massgis-ortho",
+      "licence": "Public domain (MA public records; available for public use and distribution)",
+      "credit": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "requested",
+      "termsUrl": "https://www.mass.gov/info-details/massgis-data-2019-aerial-imagery",
+      "vintage": null
+    },
+    {
+      "id": "world-terrain-tiles-aws",
+      "licence": "Open data (per-source attribution required; see Tilezen Joerd attribution)",
+      "credit": "Terrain tiles by Mapzen / AWS Open Data (USGS 3DEP/SRTM/GMTED2010, EU-DEM Copernicus, Environment Agency, Kartverket, NOAA ETOPO1)",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "yes",
+      "termsUrl": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+      "vintage": null
+    },
+    {
+      "id": "us-ma-ccap-2016",
+      "licence": "Public domain",
+      "credit": null,
+      "commercialRedistribution": "yes",
+      "attributionRequired": "no",
+      "termsUrl": null,
+      "vintage": "2016"
+    },
+    {
+      "id": "us-ma-massgis-structures",
+      "licence": "Public domain",
+      "credit": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "requested",
+      "termsUrl": "https://www.mass.gov/orgs/massgis-bureau-of-geographic-information",
+      "vintage": "current"
+    }
+  ],
+  "release": {
+    "shippable": true,
+    "reasons": []
+  },
+  "files": [
+    {
+      "path": "ATTRIBUTION.txt",
+      "bytes": 1349,
+      "sha256": "ff1640d91824584f18e503640d78dfdbbdbcfb9c604478d137c0b57bff4bdfed"
+    },
+    {
+      "path": "buildings.json",
+      "bytes": 289234,
+      "sha256": "24b9ae907843bf08fd4a296ade73f91c773255a36246af1550d1787db85d889c"
+    },
+    {
+      "path": "far.jpg",
+      "bytes": 927063,
+      "sha256": "6c34ffa77de05cbc0b5c5d5c56b4903a102c8ee4220a0adfe6db4c829edce22f"
+    },
+    {
+      "path": "near.jpg",
+      "bytes": 679562,
+      "sha256": "282b08f32f743ae5870324ca1e19e2eb604a87b43781217cdf357db2edb4ff27"
+    },
+    {
+      "path": "pilot.jpg",
+      "bytes": 582852,
+      "sha256": "7522c979a88cf127c82f086bd1a35e726b95df527da5b4fe0d3cd817b916f885"
+    },
+    {
+      "path": "terrain.bin",
+      "bytes": 1972868,
+      "sha256": "536da154fa157c3130462745a97dd9f128a2eca5755962ce63f3f097c9a6a56b"
+    },
+    {
+      "path": "trees.bin",
+      "bytes": 83368,
+      "sha256": "67b6b408658a36569b9d73342eb1fd40a2c128e6c4a53592ccf68aa072fec270"
+    },
+    {
+      "path": "water.json",
+      "bytes": 11732,
+      "sha256": "f8e4f2e95510c0b1d28bcbbd43535f4b85e11755afedd02e7b3dc797a659417d"
+    }
+  ]
+}

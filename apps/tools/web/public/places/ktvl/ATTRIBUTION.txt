@@ -1,0 +1,23 @@
+FAA NASR airport and runway data
+  Source: faa-nasr (26_Nov_2026)
+  Licence: Public Domain (US federal government work, 17 U.S.C. § 105)
+  Commercial redistribution: yes
+  Terms: https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/2026-12-24
+
+Contains NAIP imagery, USDA Farm Service Agency (suggested wording)
+  Source: us-naip
+  Licence: Public Domain (attribution requested)
+  Commercial redistribution: yes
+  Terms: https://registry.opendata.aws/naip/
+
+Terrain tiles by Mapzen / AWS Open Data (USGS 3DEP/SRTM/GMTED2010, EU-DEM Copernicus, Environment Agency, Kartverket, NOAA ETOPO1)
+  Source: world-terrain-tiles-aws
+  Licence: Open data (per-source attribution required; see Tilezen Joerd attribution)
+  Commercial redistribution: yes
+  Terms: https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+(c) ESA WorldCover project [year] / Contains modified Copernicus Sentinel data ([year]) processed by ESA WorldCover consortium
+  Source: world-esa-worldcover (2021)
+  Licence: CC BY 4.0
+  Commercial redistribution: yes
+  Terms: https://registry.opendata.aws/esa-worldcover-vito/

@@ -1,0 +1,23 @@
+Credit OurAirports (courtesy, not required)
+  Source: ourairports
+  Licence: Public Domain
+  Commercial redistribution: yes
+  Terms: https://ourairports.com/data/
+
+Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)
+  Source: world-eox-s2cloudless (2016)
+  Licence: CC BY 4.0
+  Commercial redistribution: yes
+  Terms: https://s2maps.eu/
+
+Terrain tiles by Mapzen / AWS Open Data (USGS 3DEP/SRTM/GMTED2010, EU-DEM Copernicus, Environment Agency, Kartverket, NOAA ETOPO1)
+  Source: world-terrain-tiles-aws
+  Licence: Open data (per-source attribution required; see Tilezen Joerd attribution)
+  Commercial redistribution: yes
+  Terms: https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+(c) ESA WorldCover project [year] / Contains modified Copernicus Sentinel data ([year]) processed by ESA WorldCover consortium
+  Source: world-esa-worldcover (2021)
+  Licence: CC BY 4.0
+  Commercial redistribution: yes
+  Terms: https://registry.opendata.aws/esa-worldcover-vito/

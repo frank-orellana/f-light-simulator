@@ -1,0 +1,282 @@
+{
+  "schema": 1,
+  "id": "airport:KTVL",
+  "slug": "ktvl",
+  "name": "Lake Tahoe Airport",
+  "kind": "airport",
+  "version": 1,
+  "built": "2026-12-14T08:53:37.692Z",
+  "builder": "geodata build-place 5",
+  "origin": {
+    "lat": 38.89388888,
+    "lon": -119.99533333,
+    "elevation_m": 1910.608,
+    "src": {
+      "elevation_ft": 6268.4
+    }
+  },
+  "bounds": {
+    "half_m": 7168,
+    "south": 38.829320115421496,
+    "west": -120.07795611877852,
+    "north": 38.9584576445785,
+    "east": -119.91271054122147
+  },
+  "airport": {
+    "icao": "KTVL",
+    "faaSiteNo": "02303.7A",
+    "faaCycle": "26_Nov_2026",
+    "patternAltitude_m": null,
+    "src": {
+      "patternAltitude_ft": null
+    },
+    "magVar_deg": 16,
+    "towerType": "NON-ATCT",
+    "ctaf": "-12C",
+    "windsock": true,
+    "segmentedCircle": true,
+    "beacon": "WG",
+    "frequencies": [
+      {
+        "type": "ASOS",
+        "description": "ASOS",
+        "mhz": 124.725
+      },
+      {
+        "type": "CNTR",
+        "description": "OAKLAND CNTR",
+        "mhz": 127.95
+      },
+      {
+        "type": "CTAF",
+        "description": "CTAF",
+        "mhz": 122.85
+      },
+      {
+        "type": "RDO",
+        "description": "RENO RDO",
+        "mhz": 122.25
+      },
+      {
+        "type": "UNIC",
+        "description": "UNICOM",
+        "mhz": 122.85
+      }
+    ],
+    "navaids": [
+      {
+        "ident": "SWR",
+        "name": "Squaw Valley",
+        "type": "VOR-DME",
+        "mhz": 113.2,
+        "lat": 39.180301666259766,
+        "lon": -120.2699966430664
+      }
+    ],
+    "runways": [
+      {
+        "id": "18/36",
+        "length_m": 2603.297,
+        "width_m": 30.48,
+        "surface": "ASPH",
+        "edgeLights": "MED",
+        "src": {
+          "length_ft": 8541,
+          "width_ft": 100
+        },
+        "ends": [
+          {
+            "id": "18",
+            "trueHeading_deg": 193,
+            "lat": 38.9053225,
+            "lon": -119.99198638,
+            "elevation_m": 1906.402,
+            "displacedThreshold_m": 243.84,
+            "marking": "NPI",
+            "vgsi": "P4L",
+            "glideAngle_deg": 3,
+            "approachLights": "MALSF",
+            "ils": "LDA/DME",
+            "src": {
+              "elevation_ft": 6254.6,
+              "displacedThreshold_ft": 800
+            }
+          },
+          {
+            "id": "36",
+            "trueHeading_deg": 13,
+            "lat": 38.88247166,
+            "lon": -119.99869086,
+            "elevation_m": 1910.578,
+            "displacedThreshold_m": 619.658,
+            "marking": "BSC",
+            "reil": true,
+            "rightTraffic": true,
+            "src": {
+              "elevation_ft": 6268.3,
+              "displacedThreshold_ft": 2033
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "spawn": {
+    "start": [
+      263.483,
+      0,
+      1152.038
+    ],
+    "startHeading_deg": -167.086,
+    "pilot": [
+      296.077,
+      1.7,
+      1159.954
+    ]
+  },
+  "flatten": [
+    {
+      "name": "KTVL",
+      "x": -0.459,
+      "z": 0.91,
+      "radius": 1401.29,
+      "flatten": 0,
+      "blend": 300
+    }
+  ],
+  "imagery": {
+    "rings": [
+      {
+        "name": "far",
+        "file": "far.jpg",
+        "half_m": 3000,
+        "pixels": 2048,
+        "sourceId": "us-naip"
+      },
+      {
+        "name": "near",
+        "file": "near.jpg",
+        "half_m": 1700,
+        "pixels": 4096,
+        "sourceId": "us-naip"
+      },
+      {
+        "name": "pilot",
+        "file": "pilot.jpg",
+        "half_m": 400,
+        "pixels": 1024,
+        "centre": [
+          296,
+          1160
+        ],
+        "sourceId": "us-naip"
+      }
+    ],
+    "tileJob": null
+  },
+  "terrain": {
+    "file": "terrain.bin",
+    "format": "FLTR",
+    "sourceId": "world-terrain-tiles-aws"
+  },
+  "features": {
+    "trees": {
+      "file": "trees.bin",
+      "sourceId": "world-esa-worldcover"
+    },
+    "water": {
+      "file": "water.json",
+      "sourceId": "world-esa-worldcover"
+    }
+  },
+  "landmarks": [],
+  "worldReach_m": 10000,
+  "detailZones": [
+    {
+      "name": "KTVL",
+      "x": -0.459,
+      "z": 0.91,
+      "radius_m": 3250,
+      "maxZoom": 15
+    }
+  ],
+  "sources": [
+    {
+      "id": "faa-nasr",
+      "licence": "Public Domain (US federal government work, 17 U.S.C. § 105)",
+      "credit": null,
+      "commercialRedistribution": "yes",
+      "attributionRequired": "no",
+      "termsUrl": "https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/2026-12-24",
+      "vintage": "26_Nov_2026"
+    },
+    {
+      "id": "us-naip",
+      "licence": "Public Domain (attribution requested)",
+      "credit": "Contains NAIP imagery, USDA Farm Service Agency (suggested wording)",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "requested",
+      "termsUrl": "https://registry.opendata.aws/naip/",
+      "vintage": null
+    },
+    {
+      "id": "world-terrain-tiles-aws",
+      "licence": "Open data (per-source attribution required; see Tilezen Joerd attribution)",
+      "credit": "Terrain tiles by Mapzen / AWS Open Data (USGS 3DEP/SRTM/GMTED2010, EU-DEM Copernicus, Environment Agency, Kartverket, NOAA ETOPO1)",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "yes",
+      "termsUrl": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+      "vintage": null
+    },
+    {
+      "id": "world-esa-worldcover",
+      "licence": "CC BY 4.0",
+      "credit": "(c) ESA WorldCover project [year] / Contains modified Copernicus Sentinel data ([year]) processed by ESA WorldCover consortium",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "yes",
+      "termsUrl": "https://registry.opendata.aws/esa-worldcover-vito/",
+      "vintage": "2021"
+    }
+  ],
+  "release": {
+    "shippable": true,
+    "reasons": []
+  },
+  "files": [
+    {
+      "path": "ATTRIBUTION.txt",
+      "bytes": 1124,
+      "sha256": "37584e83453d886aad4955f415406fe23dcd4005efcb80fa1f2eed6aea97363f"
+    },
+    {
+      "path": "far.jpg",
+      "bytes": 1126678,
+      "sha256": "031a7d9186d56dba262de3f8ff68392f3594c34554e65563ee40b75c86139351"
+    },
+    {
+      "path": "near.jpg",
+      "bytes": 2545332,
+      "sha256": "659af95d64e5732c5768e0ee59c3f68053f43a2463d986f855fcf4c9abcce0d0"
+    },
+    {
+      "path": "pilot.jpg",
+      "bytes": 127340,
+      "sha256": "5f61e8c561e90a73968f1dcdd7672deea61f225aca18aa0404de32a589793080"
+    },
+    {
+      "path": "terrain.bin",
+      "bytes": 2653508,
+      "sha256": "047ddc9d9602a4fda34772c00b6d292bae5e1f7ea1f3d72bf666ca5985e96c92"
+    },
+    {
+      "path": "trees.bin",
+      "bytes": 237560,
+      "sha256": "77dbf4efc45973e7ff3ed8ad00de7a315690fc8f68cab05eb8c2a32d03ffd6dc"
+    },
+    {
+      "path": "water.json",
+      "bytes": 3962,
+      "sha256": "1ec4076c2d7de536b060ed02c60d88eb4309eff6e8ac3841a341347cfcdf6562"
+    }
+  ]
+}
