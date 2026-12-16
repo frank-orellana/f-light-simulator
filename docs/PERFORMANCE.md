@@ -488,6 +488,47 @@ outside SubMesh.render. Attribute those separately before blaming any material.
 pending fences. Blackview Low had an 87.3 ms median. The latter warrants a system
 scheduling trace around the slow section. Fences alone cannot distinguish causes.
 
+### Consecutive matrix writes (2026-12-16, kept for High CPU savings)
+
+The profiler now resolves locations through the active Babylon effect. See the
+`uniforms` array in submissions.json. On desktop Low flight the repeated writes on
+billboards, impostors, tinted walls and tinted roofs were all `world`. Sharing frozen
+source matrices would still let Babylon recalculate the floating-origin offset and
+mark its temporary matrix updated on every bind.
+
+FlightEngine remembers just the previous successful single mat4 write, copying the
+values because the source is mutable. It skips a consecutive write only at the same
+location with equal values, distinguishing signed zeros. Matrix arrays invalidate
+the entry. This assumes the game routes mat4 writes through Engine.setMatrices.
+Revisit if adding raw WebGL writes to Babylon programs or relinking them in place.
+
+Desktop Low flight before and after (700 frames, 50,176 draws in both): 50,876 to
+15,470 matrix uploads, including 15,476 to 651 for treeBillboards. Ground stayed at
+10,374. The 699 remaining repeats were boundary viewProjection. Do not expand the
+cache for one call per frame without evidence.
+
+The first variant used Object.is and typed array set. Paired desktop tests reported
+5–26 KB/frame higher heap growth, although allocation sampling did not isolate it.
+With direct comparison and copying, two production runs per side against 7dcf6ff
+at 1× showed High woods 5.2 to 4.8 ms median CPU and flight 4.2 to 3.9 ms.
+Heap estimates were 175.7 to 174.1 and 166.1 to 163.5 KB/frame respectively.
+Both pictures differed by 0.00% as reported. All 27 regression scenes passed.
+
+Phone trials used the same 1600 × 900 dev tab, alternating the inherited engine
+method and the override with a cleared entry. First variant ran baseline first
+and last. Final variant ran candidate first and last. Final median CPU ms/frame:
+
+| Scene | Samsung High original | Samsung High candidate | Blackview Low original | Blackview Low candidate |
+| --- | --- | --- | --- | --- |
+| Chase | 8.0 / 8.1 | 8.3 / 8.2 | 19.4 / 19.1 | 22.7 / 19.4 |
+| Woods | 10.3 / 10.6 | 9.7 / 9.8 | 61.6 / 61.8 | 65.1 / 59.6 |
+| Flight | 8.4 / 8.6 | 7.9 / 8.0 | 38.5 / 36.2 | 36.0 / 36.7 |
+
+First passes were sensitive to warmup. Samsung woods and flight CPU improved in
+both orders. Chase was mixed and no consistent FPS improvement emerged. Blackview
+flight stayed at 11.6–11.7 FPS, woods at 4.1. Prioritize tracing the long intervals
+over further matrix caching. Local logs are matrix*.txt in apps/web/.perf.
+
 ### Remaining experiments
 
 1. Filtering invisible trees alone has limited potential in woods. After deferring training,
