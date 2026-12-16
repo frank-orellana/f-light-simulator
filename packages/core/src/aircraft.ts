@@ -19,7 +19,7 @@ export type Vec3 = [x: number, y: number, z: number];
 /** Box-model proportions for the renderer, in metres. wingY > 0 is a high wing. */
 export interface AirplaneLook {
   /**
-   * The 3D model's name: models/<name>.glb, built by tools/models from the flight spec. The
+   * The 3D model's name: models/<name>.glb, built by apps/tools/asset-pipeline/models from the flight spec. The
    * boxes stand in while it loads, or when there is none.
    */
   model?: string;
@@ -339,7 +339,7 @@ export const AIRCRAFT: AircraftSpec[] = [
       model: 'quad', spec: WHOOP,
       look: {
         // Pale aqua ducts, teal motor bells and a frosted canopy, like the user's own.
-        model: 'whoop', // tools/models/quad.py
+        model: 'whoop', // apps/tools/asset-pipeline/models/quad.py
         quad: { size: 0.075, duct: 0.048, motor: [0.08, 0.5, 0.58] },
         span: 0.1, length: 0.1, chord: 0.1, wingY: 0,
         fuselage: [0.05, 0.07, 0.06], wing: [0.4, 0.78, 0.8], trim: [0.86, 0.93, 0.92],
@@ -357,7 +357,7 @@ export const AIRCRAFT: AircraftSpec[] = [
       model: 'quad', spec: RACER,
       look: {
         // Carbon frame, black canopy pod, black bells on red LED bases, red props.
-        model: 'racer', // tools/models/racer.py
+        model: 'racer', // apps/tools/asset-pipeline/models/racer.py
         quad: { size: 0.21, duct: 0, motor: [0.05, 0.05, 0.055], prop: [0.95, 0.12, 0.08] },
         span: 0.21, length: 0.2, chord: 0.2, wingY: 0,
         fuselage: [0.06, 0.06, 0.065], wing: [0.07, 0.07, 0.075], trim: [0.09, 0.085, 0.085],

@@ -1,5 +1,6 @@
 {
-  "name": "@f-light/tools",
+  "name": "asset-pipeline",
+  "description": "Build-time asset tools for f-light simulator: builds the aircraft and tree models with Blender from the specs in packages/core, and the branding check of everything shipped (docs/aircraft-references.md).",
   "private": true,
   "type": "module",
   "scripts": {

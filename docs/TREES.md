@@ -57,14 +57,14 @@ cedars `spruce`; pines and birches `tall`; scrub `bush`; other broadleaf trees `
 third of them `spread`. The tint (species, place, season) colours the leaves as before;
 each model is scaled to the tree's height (the bush model is lower than 1 m).
 
-**Files.** `pnpm trees` runs `tools/models/trees.py` in Blender (about 30 s) and writes
+**Files.** `pnpm trees` runs `apps/tools/asset-pipeline/models/trees.py` in Blender (about 30 s) and writes
 `apps/web/public/trees/`: `trees.glb` (per kind `trunk_<kind>` and `clusters_<kind>`,
 occlusion in vertex colours, UV2 the cluster corners), `billboards.png` (per kind a row of
 6 views at 256 px and above it a row of leaf cover, so bark stays untinted),
 `crowns.png` (the leaves alone, for the core), `impostor.png` and `impostor-normal.png`
 (8 × 8 views of 64 px per kind, side by side), `sprigs.png`, `bark.jpg`,
 `bark-normal.jpg` (1K) and `trees.json`. Leaves and bark are photo-scanned CC0 textures
-(ambientCG LeafSet016, Bark012; `tools/models/textures/`), the leaves' colour neutralised
+(ambientCG LeafSet016, Bark012; `apps/tools/asset-pipeline/models/textures/`), the leaves' colour neutralised
 so the game's tint colours them.
 
 **Pixels.** Trees overlap many deep, so on slow GPUs they cost by the pixel, empty ones too. The
@@ -127,7 +127,7 @@ To see it: `/trees.html?solids=1` (`pnpm dev`) draws the solid parts in red over
 4. **Few draw calls, few passes.** Instanced per tile and per level of detail; only near
    trees cast real shadows; impostors never do.
 5. **Engine-neutral content.** Tree models in glTF, built by a script (like the aircraft in
-   `tools/models`), so another renderer can load them. Placement data stays in core.
+   `apps/tools/asset-pipeline/models`), so another renderer can load them. Placement data stays in core.
 6. **Measured.** Each step is checked with the `performance` reports and a fixed set of
    camera spots, per preset, on the reference devices.
 
@@ -314,7 +314,7 @@ the far cascade 41 → 0); on Low it is 30 (main 20, radio 10).
 
 ### Step 3: models with levels of detail, the oak first
 
-Built in Blender by `tools/models/trees.py` (or Geometry Nodes), exported as glTF with
+Built in Blender by `apps/tools/asset-pipeline/models/trees.py` (or Geometry Nodes), exported as glTF with
 every level as a named mesh, plus one texture atlas per season (KTX2 with a PNG fallback).
 
 | Level | Distance (high) | Shape | Budget |
@@ -324,7 +324,7 @@ every level as a named mesh, plus one texture atlas per season (KTX2 with a PNG 
 | LOD2 | 600 m–2.5 km | Impostor: one quad facing the camera, hemi-octahedral atlas (8×8 views from above the horizon), colour and normal | 2 tris |
 | Beyond | — | Nothing: the aerial photo (or land-cover colour) shows the woods | 0 |
 
-**The oak, end to end (2026-12-11; replaced, see "The trees now" below).** `pnpm trees` runs `tools/models/trees.py` in Blender
+**The oak, end to end (2026-12-11; replaced, see "The trees now" below).** `pnpm trees` runs `apps/tools/asset-pipeline/models/trees.py` in Blender
 and writes `apps/web/public/trees/`: `oak.glb` (meshes `oak_lod0`, 1,364 tris, and
 `oak_lod1`, 240 tris, no materials), `oak-atlas.png` (four leaf clumps, neutral so the game
 tints them per tree and season, and a bark strip right of u 0.875), the impostor views

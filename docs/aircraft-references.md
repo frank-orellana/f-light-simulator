@@ -2,7 +2,7 @@
 
 The only place real manufacturer and model names may appear. Nothing here is shipped or
 imported by the game: the app, its strings, assets and package metadata carry generic names
-only, and `tools/brand/check.ts` fails the tests and the build if a listed name shows up there.
+only, and `apps/tools/asset-pipeline/brand/check.ts` fails the tests and the build if a listed name shows up there.
 Numbers below are facts used as physics inputs, re-derived in code with their source noted;
 no text, table or image from a manufacturer's documents is copied into the repo.
 
@@ -25,7 +25,7 @@ project owner); **secondary**, a secondary source; **derived**, computed from th
   uses only" approximations of real aircraft give no rights to their names.
 - In code (`packages/core/src/brand.ts`): every aircraft is `brand: generic` unless licensed. A
   licensed name may show only if the aircraft is `licensed`, its `licenseRef` names a file in
-  `docs/licenses/` (checked by `tools/brand/check.ts`) and `ALLOW_LICENSED_BRAND_NAMES` is on.
+  `docs/licenses/` (checked by `apps/tools/asset-pipeline/brand/check.ts`) and `ALLOW_LICENSED_BRAND_NAMES` is on.
   It is off: dormant until a licence exists.
 - Models and textures are original: no manufacturer marks, registrations or operator liveries,
   nothing imported from the web. Placeholder primitives for now.

@@ -414,7 +414,7 @@ Same editor, a second layer: **map objects** next to the track.
 - **Catalogue** (core `props.ts`): for each kind its model file, footprint, and **collision
   boxes** in its own frame. The physics only knows boxes (`world.ts`), so a tunnel is a few
   boxes, a slide a few more. Models are glTF, our own, made by Blender scripts like the
-  aircraft (`tools/models/props.py`), with a low-detail version.
+  aircraft (`apps/tools/asset-pipeline/models/props.py`), with a low-detail version.
 - **First kinds:** building and house (the generators exist), container, tunnel, ramp, wall,
   playground (slide, swings, climbing frame), tables and shelves, inflatable obstacles,
   trees, lights, flags.

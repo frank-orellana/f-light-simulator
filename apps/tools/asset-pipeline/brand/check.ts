@@ -3,37 +3,25 @@
 // (file names, and the names and metadata inside glTF models), package metadata and the
 // built dist/. Docs and Markdown are where real names may be, and are not checked. Licensed
 // aircraft must have their licence on file in docs/licenses/.
-//   node tools/brand/check.ts        (pnpm test and the web build run it)
+//   node apps/tools/asset-pipeline/brand/check.ts        (pnpm test and the web build run it)
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
-import { findBrandTerms } from './terms.ts';
-import { AIRCRAFT } from '../../packages/core/src/aircraft.ts';
+import { AIRCRAFT } from '../../../../packages/core/src/aircraft.ts';
+import { brandProblems, glbJson, licenceProblems } from './scan.ts';
 
-const root = join(import.meta.dirname, '../..');
+const root = join(import.meta.dirname, '../../../..');
 const SHIPPED = [
   'apps/web/src', 'apps/web/public', 'apps/web/dist', 'apps/web/index.html', 'apps/web/package.json',
   'apps/server/src', 'apps/server/package.json', 'packages/core/src', 'packages/core/package.json',
-  'package.json', 'tools/models',
+  'package.json', 'apps/tools/asset-pipeline/models',
 ];
 const TEXT = new Set(['.ts', '.vue', '.js', '.mjs', '.cjs', '.json', '.html', '.css', '.svg', '.txt', '.webmanifest', '.py', '.xml']);
 const SKIP_DIRS = new Set(['node_modules', '.wrangler', 'docs']);
 
-/** The JSON chunk of a binary glTF: node, mesh, material and texture names, and its metadata. */
-function glbJson(bytes: Buffer) {
-  if (bytes.length < 20 || bytes.toString('latin1', 0, 4) !== 'glTF') return '';
-  const length = bytes.readUInt32LE(12);
-  return bytes.toString('utf8', 20, 20 + length);
-}
-
 const problems: string[] = [];
 function check(path: string) {
   const name = relative(root, path).replaceAll('\\', '/');
-  const report = (where: string, text: string) => {
-    for (const { term, index } of findBrandTerms(text)) {
-      const line = text.slice(0, index).split('\n').length;
-      problems.push(`${name}${where === 'name' ? ' (file name)' : `:${line}`}: "${term}"`);
-    }
-  };
+  const report = (where: 'name' | 'content', text: string) => problems.push(...brandProblems(name, where, text));
   report('name', name);
   const ext = extname(path).toLowerCase();
   if (ext === '.md') return;
@@ -51,13 +39,7 @@ function walk(path: string) {
 for (const p of SHIPPED) walk(join(root, p));
 
 // A licensed name needs its licence on file.
-for (const a of AIRCRAFT) {
-  const brand = a.brand;
-  if (brand?.status !== 'licensed') continue;
-  if (!brand.licenseRef || !existsSync(join(root, 'docs/licenses', brand.licenseRef))) {
-    problems.push(`aircraft ${a.id}: licensed, but no licence in docs/licenses/ (${brand.licenseRef ?? 'none given'})`);
-  }
-}
+problems.push(...licenceProblems(AIRCRAFT, (file) => existsSync(join(root, 'docs/licenses', file))));
 
 if (problems.length) {
   console.error(`Brand check failed: real names in shipped files (see docs/aircraft-references.md):\n${problems.join('\n')}`);

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "vue-tsc --noEmit && vite build && node ../../tools/brand/check.ts",
+    "build": "vue-tsc --noEmit && vite build && node ../tools/asset-pipeline/brand/check.ts",
     "bench": "node e2e/bench.ts",
     "smoke": "vite build && node e2e/smoke.ts"
   },
