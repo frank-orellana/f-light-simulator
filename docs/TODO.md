@@ -156,7 +156,8 @@ Known issues, to deal with later:
             - [ ] Look at `pnpm stats --remote` after a release: are the aircraft quicker on phones?
             - [ ] A first visit builds the scenery behind the welcome screen, so on a slow phone the
               first aircraft may still wait for it.
-            - [ ] Say that it is loading after Fly is tapped: the menu just stands still.
+            - [x] Say that it is loading after Fly is tapped (2026-12-16): "Loading…" over the menu
+              until the flight is up (`inGame.starting`).
             - [ ] Scenery in pieces, so the script is never held for seconds: the tree file and
               tiles in a worker (TREES.md, Step 4).
             - [ ] Smaller tree pictures: `billboards.png` is 2.7 MB; KTX2, below.

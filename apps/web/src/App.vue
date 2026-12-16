@@ -901,7 +901,21 @@ function pickAssist({ assist }: FlightChoice) {
   session.assist = assist;
   save();
 }
+/** Fly was tapped and the flight is not up yet: the map and the aircraft load. */
+const starting = ref(false);
 async function fly(choice: FlightChoice) {
+  starting.value = true;
+  try {
+    // Painted before the scenery holds the script, else the menu just stands still: a
+    // frame's callback runs before its paint, so the work waits for the task after it.
+    await nextTick();
+    await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
+    await startFlight(choice);
+  } finally {
+    starting.value = false;
+  }
+}
+async function startFlight(choice: FlightChoice) {
   const lessonAssist = choice.mode === 'training' ? findTutorial(choice.tutorial)?.assist : undefined;
   const effectiveAssist = lessonAssist ?? (isAssistLevel(choice.assist) ? choice.assist : DEFAULT_ASSIST);
   profile.value.flight = { ...choice, assist: effectiveAssist };
@@ -1628,6 +1642,7 @@ onErrorCaptured((_err, instance) => {
   </Osd>
 
   <output v-if="hint" class="hint">{{ hint }}</output>
+  <output v-else-if="starting && !flying" class="hint" role="status">{{ t.inGame.starting }}</output>
 
   <TrainingHud
     v-if="flying && trainingSnapshot" :snapshot="trainingSnapshot"

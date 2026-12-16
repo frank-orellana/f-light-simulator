@@ -446,6 +446,8 @@ export const en = {
   // In flight: the quick buttons (docs/design/source/InGame.dc.html).
   inGame: {
     menu: 'Menu',
+    // After Fly is tapped, while the map and the aircraft load.
+    starting: 'Loading…',
     resume: 'Resume',
     // The assist level, picked in flight (M key): shown in a toast.
     modeToast: (mode: string) => `Flight mode: ${mode}`,

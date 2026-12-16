@@ -440,6 +440,7 @@ export const es: Messages = {
   },
   inGame: {
     menu: 'Menú',
+    starting: 'Cargando…',
     resume: 'Continuar',
     modeToast: (mode: string) => `Modo de vuelo: ${mode}`,
     resetFlight: 'Reiniciar vuelo',
