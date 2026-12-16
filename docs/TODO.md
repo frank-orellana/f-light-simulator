@@ -34,12 +34,6 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   and resets too. Recheck limits before launch and revisit SES at scale.
 - **Accounts: launch review.** Review the seven-day deletion default and confirm age requirements
   with a privacy reviewer for each launch market and store before collecting account data.
-- **Realtime networking.** The intended multiplayer model is already server-authoritative,
-  without deterministic lockstep (`ARCHITECTURE.md`, Multiplayer). Decide where rooms run:
-  Cloudflare Durable Objects or a portable Node WebSocket service. Then decide how the phone
-  controller joins: through the same room's WebSocket/relay, or a direct WebRTC connection.
-  Reuse one pairing and room mechanism for multiplayer and phone control if practical
-  (`RACING.md`, Multiplayer).
 - **Player-created content policy.** Tracks are intended to be shared and rated
   (`RACING.md`); decide what players may publish (tracks first, maps later) and how publishing
   is governed: owner-curated only, review before publication, or open publication with reports
@@ -61,6 +55,13 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   PC VR stays in Chrome and Edge only, or waits for a native client.
 
 ### Decided (keep to these)
+- **Realtime networking** (2026-12-15). Use one Durable Object per room behind the Worker.
+  Serialize joins, countdowns and results there. Keep room rules portable in core,
+  with Cloudflare bindings in server index.ts. Use the same WebSocket relay for phone
+  control. A short-lived single-use pairing code grants input for one pilot only.
+  Discard stale sequences and release held controls on disconnect. Measure relay latency
+  before adding direct WebRTC. Clients simulate locally and the room validates crossings
+  as in RACING.md. D1 stores durable results, never per-frame input.
 - **Multiple simultaneous views** (2026-12-15). Use one engine and scene per window.
   On web and mobile, add a radio render target only when visible in Ground view.
   Split goggles duplicate one image by default, with two camera viewports for stereo.
