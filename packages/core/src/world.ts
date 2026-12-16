@@ -27,7 +27,7 @@ export interface World {
    * nearest face (which, past a thin box's middle, is the far one).
    */
   touchAt(p: Vec3, out: Touch, from?: Vec3): Touch;
-  /** Air at a point. Still air at sea level for now; gusts and thermals later. */
+  /** Air at a point, at the simulation's time (s). Still here; windyWorld (wind.ts) adds wind. */
   air(position: Vec3, time: number): Air;
 }
 
@@ -72,8 +72,80 @@ let lx = 0, lz = 0;
 // The face insideStructure last chose as the way out (TOP, BOTTOM...).
 let lastFace = 0;
 
+/**
+ * A box tilted by pitch or roll: its middle, its own axes in world axes, and the same box level
+ * and centred at the origin, which a point is checked against once moved into the box's axes
+ * (RACING.md, "Turned boxes").
+ */
+interface Turned { c: Vec3; ex: Vec3; ey: Vec3; ez: Vec3; level: Structure }
+const turnedBoxes = new WeakMap<Structure, Turned>();
+const isTurned = (s: Structure) => !!(s.pitch || s.roll);
+
+/** v turned by roll about z, then pitch about x, then heading about y (in place). */
+function turnVec(v: Vec3, heading: number, pitch: number, roll: number): Vec3 {
+  let [x, y, z] = v;
+  const cr = Math.cos(roll), sr = Math.sin(roll);
+  [x, y] = [x * cr - y * sr, x * sr + y * cr];
+  const cp = Math.cos(pitch), sp = Math.sin(pitch); // raising +z: a turn of -pitch about x
+  [y, z] = [y * cp + z * sp, -y * sp + z * cp];
+  const ch = Math.cos(heading), sh = Math.sin(heading);
+  [x, z] = [x * ch + z * sh, -x * sh + z * ch];
+  return setVec(v, x, y, z);
+}
+
+function turnedBox(s: Structure): Turned {
+  let t = turnedBoxes.get(s);
+  if (!t) {
+    const { heading = 0, pitch = 0, roll = 0, bottom = -1 } = s;
+    const half = (s.top - bottom) / 2;
+    const { ridge: _ridge, ...rest } = s;
+    t = {
+      c: [s.x, (s.top + bottom) / 2, s.z],
+      ex: turnVec([1, 0, 0], heading, pitch, roll),
+      ey: turnVec([0, 1, 0], heading, pitch, roll),
+      ez: turnVec([0, 0, 1], heading, pitch, roll),
+      level: { ...rest, x: 0, z: 0, heading: 0, pitch: 0, roll: 0, top: half, bottom: -half },
+    };
+    turnedBoxes.set(s, t);
+  }
+  return t;
+}
+
+/** p (world) in a turned box's own axes, into out. */
+function intoBox(t: Turned, p: Vec3, out: Vec3): Vec3 {
+  const dx = p[0] - t.c[0], dy = p[1] - t.c[1], dz = p[2] - t.c[2];
+  return setVec(out,
+    dx * t.ex[0] + dy * t.ex[1] + dz * t.ex[2],
+    dx * t.ey[0] + dy * t.ey[1] + dz * t.ey[2],
+    dx * t.ez[0] + dy * t.ez[1] + dz * t.ez[2]);
+}
+const boxP = vec3(), boxFrom = vec3();
+const bounds = [0, 0, 0], origin = [0, 0, 0], up = [0, 0, 0];
+
+/** The highest point of a turned box above x, z: where a vertical line leaves it; NaN if it misses. */
+function turnedTopAt(s: Structure, x: number, z: number): number {
+  const t = turnedBox(s), { level } = t;
+  const dx = x - t.c[0], dz = z - t.c[2];
+  // The line (x, c.y + k, z) in the box's axes: origin + k * up.
+  origin[0] = dx * t.ex[0] + dz * t.ex[2]; origin[1] = dx * t.ey[0] + dz * t.ey[2]; origin[2] = dx * t.ez[0] + dz * t.ez[2];
+  up[0] = t.ex[1]; up[1] = t.ey[1]; up[2] = t.ez[1];
+  bounds[0] = level.width / 2; bounds[1] = level.top; bounds[2] = level.length / 2;
+  let lo = -Infinity, hi = Infinity;
+  for (let i = 0; i < 3; i++) {
+    if (Math.abs(up[i]) < 1e-12) {
+      if (Math.abs(origin[i]) >= bounds[i]) return NaN;
+      continue;
+    }
+    const a = (-bounds[i] - origin[i]) / up[i], b = (bounds[i] - origin[i]) / up[i];
+    lo = Math.max(lo, Math.min(a, b));
+    hi = Math.min(hi, Math.max(a, b));
+  }
+  return hi > lo ? t.c[1] + hi : NaN;
+}
+
 /** The height of the structure's top above x, z (its roof, sloping if pitched); NaN outside. */
 export function topAt(s: Structure, x: number, z: number): number {
+  if (isTurned(s)) return turnedTopAt(s, x, z);
   const heading = s.heading ?? 0;
   const dx = x - s.x, dz = z - s.z;
   const cos = Math.cos(heading), sin = Math.sin(heading);
@@ -122,6 +194,17 @@ function faceDepth(face: number, top: number, under: number, hx: number, hz: num
  * `covered` (a bit mask of faces), which another solid hides.
  */
 export function insideStructure(s: Structure, p: Vec3, out: Touch, from?: Vec3, covered = 0): boolean {
+  if (isTurned(s)) {
+    // Into the box's own axes, check it there as a level box, and turn the way out back.
+    const t = turnedBox(s);
+    if (!insideStructure(t.level, intoBox(t, p, boxP), out, from && intoBox(t, from, boxFrom), covered)) return false;
+    const [nx, ny, nz] = out.normal;
+    setVec(out.normal,
+      nx * t.ex[0] + ny * t.ey[0] + nz * t.ez[0],
+      nx * t.ex[1] + ny * t.ey[1] + nz * t.ez[1],
+      nx * t.ex[2] + ny * t.ey[2] + nz * t.ez[2]);
+    return true;
+  }
   const { bottom = -1, heading = 0 } = s;
   const y = p[1];
   if (y >= (s.ridge ?? s.top) || y <= bottom) return false;
@@ -169,7 +252,8 @@ function structureGrid(structures: readonly Structure[], cell = 32) {
   const cells = new Map<number, Structure[]>();
   const key = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
   for (const s of structures) {
-    const r = Math.hypot(s.width, s.length) / 2;
+    // A tilted box can reach as far out as its corners, its height included.
+    const r = isTurned(s) ? Math.hypot(s.width, s.length, s.top - (s.bottom ?? -1)) / 2 : Math.hypot(s.width, s.length) / 2;
     for (let iz = Math.floor((s.z - r) / cell); iz <= Math.floor((s.z + r) / cell); iz++) {
       for (let ix = Math.floor((s.x - r) / cell); ix <= Math.floor((s.x + r) / cell); ix++) {
         const k = key(ix, iz);

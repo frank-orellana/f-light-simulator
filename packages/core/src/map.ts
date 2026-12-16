@@ -128,6 +128,14 @@ export interface Structure {
   ground?: number;
   /** Turned about the vertical axis, rad: positive turns its length from +z towards +x. */
   heading?: number;
+  /**
+   * Tilted about its own across axis (local x), rad: positive raises the +z end of its length.
+   * A ramp, a tunnel's sloping piece. With pitch or roll the box turns about its middle (halfway
+   * between bottom and top), its top is flat (no ridge), and only the physics knows it so far.
+   */
+  pitch?: number;
+  /** Tilted about its own length (local z), after pitch, rad: positive raises its +x side. */
+  roll?: number;
   /** What its top is made of. */
   surface: SurfaceKind;
   /** Hangars: the side with the door, along local x (-1 or 1). */
