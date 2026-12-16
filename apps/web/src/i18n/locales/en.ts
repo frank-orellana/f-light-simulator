@@ -521,6 +521,7 @@ export const en = {
   },
   assistLabel: 'Assists',
   realism: 'Realism',
+  startEngine: 'Start engine',
   relaxed: 'Relaxed',
   realistic: 'Realistic',
   setupOpen: (name: string) => `Set up ${name}`,

@@ -512,6 +512,7 @@ export const es: Messages = {
   },
   assistLabel: 'Ayudas',
   realism: 'Realismo',
+  startEngine: 'Arrancar motor',
   relaxed: 'Relajado',
   realistic: 'Realista',
   setupOpen: (name: string) => `Configurar ${name}`,

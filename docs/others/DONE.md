@@ -3,6 +3,7 @@
 Finished items, moved here from [TODO.md](../TODO.md) and kept in its section order.
 
 ## Flight simulator
+- [x] Realistic airplane ground starts use the engine switch, with a touch start button (2026-12-15).
 - [x] Fresh realistic ground starts open a clean full-size checklist without interrupting resume (2026-12-15).
 - [x] Free flight realism presets beside assists, with a separate flight-time override (2026-12-15).
 - [x] Individual airplane spoilers (2026-12-15). In the first second at idle, full

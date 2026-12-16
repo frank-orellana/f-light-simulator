@@ -32,7 +32,7 @@ export function createKeyboard(
       const k = bindings();
       if (e.code === k.flapsDown) flaps = Math.min(FLAP_NOTCHES, flaps + 1);
       if (e.code === k.flapsUp) flaps = Math.max(0, flaps - 1);
-      for (const name of KEY_SWITCHES) if (e.code === k[name]) switches = { ...switches, [name]: 1 - (switches[name] ?? 0) };
+      for (const name of KEY_SWITCHES) if (e.code === k[name]) setSwitch(name, 1 - (switches[name] ?? 0));
       onPress(e.code);
     }
     keys.add(e.code);
@@ -58,7 +58,11 @@ export function createKeyboard(
   window.addEventListener('keyup', handle);
   window.addEventListener('blur', clear);
 
+  function setSwitch(name: KeySwitch, value: number) {
+    switches = { ...switches, [name]: value };
+  }
   const source = {
+    setSwitch,
     read(dt: number): Controls {
       const k = bindings();
       const r = rates();
@@ -77,6 +81,6 @@ export function createKeyboard(
       window.removeEventListener('keyup', handle);
       window.removeEventListener('blur', clear);
     },
-  } satisfies InputSource;
+  } satisfies InputSource & { setSwitch: typeof setSwitch };
   return source;
 }
