@@ -1,9 +1,11 @@
 // Building records in the dev screen: who and where, sources from the app, new models from a
 // connected controller or from telemetry.
+import { describeController } from '@f-light/core/controllerInfo';
 import { slug, today, type ControllerDb, type ControllerModel, type Connection, type ConnectionKind, type KnownInput, type KnownLayout, type Source, type Tested, type ChannelFact } from '@f-light/core/controllers/db';
 import { mapChannel, newId } from '@f-light/core/controllers/edit';
 import { inputsOf } from '@f-light/core/controllers/match';
 import { freeId } from '@f-light/core/controllers/merge';
+import { sdlName, SDL_SOURCE } from '@f-light/core/controllers/sdlNames';
 import { systemFromSummary, type SystemInfo } from '@f-light/core/controllers/system';
 import type { InputName } from '@f-light/core/input';
 import { AUX_NAMES } from '@f-light/core/input';
@@ -105,9 +107,14 @@ export function similarModels(db: ControllerDb, ids: readonly string[]): Control
 export function fromTelemetry(row: Seen, kind: ConnectionKind, via: string | undefined) {
   const setup = bestSetup(row);
   const type = (setup?.controllerType ?? row.detectedType ?? 'gamepad') as ControllerType;
-  const name = row.ids[0]?.replace(/\s*\(.*\)\s*$/, '').trim() || row.key;
+  const said = row.ids[0]?.replace(/\s*\(.*\)\s*$/, '').trim();
+  // When the browser's name says nothing ("USB Gamepad"), SDL's community list may name the model.
+  const info = row.ids[0] ? describeController({ id: row.ids[0], index: 0, mapping: '', axes: 0, buttons: 0 }) : undefined;
+  const sdl = !said || (info?.name === null && !info.relay) ? sdlName(row.key) : undefined;
+  const name = sdl ?? (said || row.key);
   const src = appSource(`telemetry: ${row.installs} installs, key ${row.key}`);
   const model = newModel(name, type, undefined, src);
+  if (sdl) model.sources.push({ kind: 'web', url: SDL_SOURCE.url, title: 'SDL_GameControllerDB', at: SDL_SOURCE.at, note: `name for ${row.key}` });
   const connection = newConnection(model.id, kind, via, src);
   const axes = setup?.axes ?? 0;
   const inputs: KnownInput[] = [];

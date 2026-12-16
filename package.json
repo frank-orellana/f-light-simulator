@@ -16,6 +16,7 @@
     "stats": "node apps/server/scripts/stats.ts",
     "db:pull": "pnpm --filter @f-light/server db:pull",
     "controllers:export": "pnpm --filter @f-light/server controllers:export",
+    "controllers:sdl-names": "node scripts/import-sdl-names.ts",
     "models": "pnpm --filter @f-light/tools models",
     "trees": "pnpm --filter @f-light/tools trees"
   },

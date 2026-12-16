@@ -77,6 +77,33 @@ every Xbox-style controller in Firefox on Windows, plus the known browser issues
 fact links where it was looked up (on 2026-12-14). What could not be confirmed is marked
 `guessed` and says so in its notes.
 
+## Names from SDL
+
+`packages/core/src/data/controllers/sdl-names.json` holds 858 controller names by USB
+`vendor:product`, taken from [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB)
+(zlib licence, kept in `SDL_GameControllerDB-LICENSE.txt` beside it) at a pinned commit.
+`pnpm controllers:sdl-names` rebuilds it (`scripts/import-sdl-names.ts`; pass a newer commit to
+update). Where ids are shared by unrelated cheap pads (like `0079:0006`) or SDL names them only
+"USB Gamepad", the key gets no name. Only the controller manager reads it (`sdlName` in
+`controllers/sdlNames.ts`): a model made from telemetry is named from it when the browser's
+name says nothing, with SDL as a `web` source. The game does not carry the table.
+
+Why only names (looked at on 2026-12-16):
+
+- SDL's button and axis maps (`a:b0`, `leftx:a0`, `dpup:h0.1`) are written per OS for SDL's own
+  drivers (XInput, DirectInput, evdev, IOKit), not for the browser's Gamepad API. Chrome and
+  Firefox number axes and hats their own way, and Chrome reads hats as one axis. They would be
+  guesses at best, and the pads SDL knows best are the ones browsers already report with the
+  standard layout.
+- It is a gamepad list. It has no EdgeTX, OpenTX, FrSky, RadioMaster or ExpressLRS radios and
+  only a few flight sticks (T16000M, TWCS throttle), so it does not help the controllers this
+  game is mostly for.
+- The browser-side projects are smaller or not for browsers: gamepad-api-mappings (MIT) was last
+  published in 2017 with a handful of entries; gamepad-helper (MIT, LizardByte; another package
+  of that name dates from 2023) names a few Xbox, PlayStation and Switch ids, with pictures under
+  CC BY 3.0; gamepad-node (ISC) is a Node library on native SDL that adds EmulationStation
+  configs, not something a web page can use.
+
 ## The manager (`apps/tools/controller`)
 
 A dev app of its own, like the track builder: `pnpm --filter controller dev` while the local
