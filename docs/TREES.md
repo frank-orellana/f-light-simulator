@@ -288,7 +288,7 @@ the far cascade 41 → 0); on Low it is 30 (main 20, radio 10).
 
 - **A view distance for trees on high too** (e.g. 2.5 km). The scene's fog starts at 6 km,
   too far to hide it, so trees fade out themselves (dithered, in the material) over the
-  last 10–20 % of their reach. Done: 2.5 km on High, a 4 × 4 Bayer dither over the last
+  last 10–20 % of their reach. Done: 2.5 km on High, an 8 × 8 Bayer dither (4 × 4 until 2026-12-16) over the last
   15 % on every preset (`render/distanceFade.ts`).
 - **No trunks far away.** Trunk tiles get their own shorter reach. Done: 800 m. At 400 m the
   fade showed as a dotted row under the wood line across the runway; at 800 m a trunk is

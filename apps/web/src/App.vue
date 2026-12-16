@@ -900,7 +900,21 @@ function pickAssist({ assist }: FlightChoice) {
   session.assist = assist;
   save();
 }
+/** Fly was tapped and the flight is not up yet: the map and the aircraft load. */
+const starting = ref(false);
 async function fly(choice: FlightChoice) {
+  starting.value = true;
+  try {
+    // Painted before the scenery holds the script, else the menu just stands still: a
+    // frame's callback runs before its paint, so the work waits for the task after it.
+    await nextTick();
+    await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
+    await startFlight(choice);
+  } finally {
+    starting.value = false;
+  }
+}
+async function startFlight(choice: FlightChoice) {
   const lessonAssist = choice.mode === 'training' ? findTutorial(choice.tutorial)?.assist : undefined;
   const effectiveAssist = lessonAssist ?? (isAssistLevel(choice.assist) ? choice.assist : DEFAULT_ASSIST);
   profile.value.flight = { ...choice, assist: effectiveAssist };
@@ -1300,11 +1314,16 @@ function frame(elapsed: number) {
 
 // Frame rate: reported every REPORT_EVERY seconds of flying (more often on the dev server,
 // for testing on devices) and when the page is hidden. An
-// automatic graphics preset steps down when the last SLOW_SECONDS averaged under SLOW_FPS.
+// automatic graphics preset steps down when the last SLOW_SECONDS averaged under SLOW_FPS,
+// or sooner, after VERY_SLOW_SECONDS, when far too slow to fly (a budget phone that started a
+// preset too high). Long enough that the scenery's build, which holds a frame for seconds,
+// can't bring a fast device under it.
 const REPORT_EVERY = import.meta.env.DEV ? 10 : 120;
 const MIN_REPORT = 10; // shorter stretches say little
 const SLOW_SECONDS = 20;
 const SLOW_FPS = 40;
+const VERY_SLOW_SECONDS = 10;
+const VERY_SLOW_FPS = 20;
 const recentFps: number[] = [];
 /** Seconds not counted after the settings change: building the scenery again stutters. */
 const SETTLE_SECONDS = 5;
@@ -1341,8 +1360,9 @@ function checkFrameRate(fps: number) {
   if (recentFps.length > SLOW_SECONDS) recentFps.shift();
   const g = profile.value.graphics;
   // With a frame-rate limit, slow is what the player asked for.
-  if (!g.autoPreset || g.fpsLimit || recentFps.length < SLOW_SECONDS) return;
+  if (!g.autoPreset || g.fpsLimit || recentFps.length < VERY_SLOW_SECONDS) return;
   const average = recentFps.reduce((a, b) => a + b) / recentFps.length;
+  if (recentFps.length < SLOW_SECONDS && average >= VERY_SLOW_FPS) return;
   const before = lowered;
   lowered = undefined;
   if (before && heldAt30(before.fps, average)) {
@@ -1627,6 +1647,7 @@ onErrorCaptured((_err, instance) => {
   </Osd>
 
   <output v-if="hint" class="hint">{{ hint }}</output>
+  <output v-else-if="starting && !flying" class="hint" role="status">{{ t.inGame.starting }}</output>
 
   <TrainingHud
     v-if="flying && trainingSnapshot" :snapshot="trainingSnapshot"

@@ -156,7 +156,8 @@ Known issues, to deal with later:
             - [ ] Look at `pnpm stats --remote` after a release: are the aircraft quicker on phones?
             - [ ] A first visit builds the scenery behind the welcome screen, so on a slow phone the
               first aircraft may still wait for it.
-            - [ ] Say that it is loading after Fly is tapped: the menu just stands still.
+            - [x] Say that it is loading after Fly is tapped (2026-12-16): "Loading…" over the menu
+              until the flight is up (`inGame.starting`).
             - [ ] Scenery in pieces, so the script is never held for seconds: the tree file and
               tiles in a worker (TREES.md, Step 4).
             - [ ] Smaller tree pictures: `billboards.png` is 2.7 MB; KTX2, below.
@@ -165,7 +166,11 @@ Known issues, to deal with later:
         The most important one for VR.
       - [ ] The first preset on slow phones: the browser tells the memory only over HTTPS, and
         Firefox never, so an 8-core budget phone starts on Medium (4 to 18 fps) and takes about
-        25 s to go down to Low (`guessPreset`, `checkFrameRate`).
+        25 s to go down to Low (`guessPreset`, `checkFrameRate`):
+            - [x] Down sooner when far too slow (2026-12-16): under 20 fps for 10 s steps the
+              preset down without waiting the 20 s (`VERY_SLOW_SECONDS`), so about 15 s with the
+              settling.
+            - [ ] A better first guess when the browser does not tell the memory.
       - [ ] S21 Ultra, Firefox, High: slower since 2026-12-15 (chase 55, then 46 fps), not from
         heat. The trees drawn near to far? Try without `setRenderingOrder` (`scene.ts`).
       - [ ] Draw calls: a tile of houses is three meshes (walls, gables, slopes). As one it would
@@ -176,9 +181,12 @@ Known issues, to deal with later:
         checking the aircraft's shadow. Every collection is a stutter in VR.
       - [ ] A VR scene in the benchmark: two eyes, perhaps with an emulated headset (Meta's
         Immersive Web Emulator) in headless Chromium.
-      - [ ] A CI job for what does not need a GPU: tests, type checks, the smoke test.
-- [ ] Window bands and roofs show through the boundary wall from outside the flying area
-      (depth bias); only free cameras get there.
+      - [x] A CI job for what does not need a GPU: tests, type checks, the smoke test
+        (2026-12-16, `.github/workflows/check.yml`: `pnpm check --full` on pull requests and
+        by hand, not on every push to main).
+- [x] Window bands and roofs show through the boundary wall from outside the flying area
+      (depth bias); only free cameras get there. 2026-12-16: the wall has twice their bias
+      (`boundary.ts`); check it from outside with a free camera.
 - [ ] Boundary haze wall: check it up close on a phone and on a computer.
 - [ ] Stall warning: tune the 0.85 on / 0.80 off thresholds in flight (it now beeps, and the
       wing buffets from 0.9: heard, and shaking the views on board).
@@ -325,8 +333,9 @@ The plan is TREES.md; steps in its order.
       - [x] The budget phone, and other phones and laptops (2026-12-15: PERFORMANCE.md).
       - [ ] Quest 3.
 - [ ] Smaller tree tiles *(maybe)*: only if the baseline shows culling is too coarse.
-- [ ] Check the fade on Low (no antialiasing): trees at the edge of their reach dither as
-      dots. If it shows too much, a longer fade, or a smoother 8 × 8 pattern.
+- [x] Check the fade on Low (no antialiasing): trees at the edge of their reach dither as
+      dots. If it shows too much, a longer fade, or a smoother 8 × 8 pattern. 2026-12-16: the
+      8 × 8 pattern (`distanceFade.ts`), for every preset; look at it on Low with `pnpm bench`.
 - [ ] Tree models (tools/models/trees.py, our own Blender script): a species family with
       LOD0 leaf cards, LOD1 and hemi-octahedral impostors; KTX2 atlases; alpha to
       coverage. The oak is built end to end (TREES.md Step 3).
