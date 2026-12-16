@@ -5,7 +5,8 @@
   "description": "Track builder for f-light simulator: places gates, the course, start slots and race settings on a map, and saves tracks into packages/core (docs/RACING.md, Track builder).",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc --noEmit && tsc --noEmit -p tsconfig.node.json"
+    "build": "vue-tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "test": "node --test test/*.test.ts"
   },
   "dependencies": {
     "@babylonjs/core": "^9.40.0",

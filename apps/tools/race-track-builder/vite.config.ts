@@ -1,34 +1,12 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { listTracks, saveTrack, TRACK_ID } from './trackFiles.ts';
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const web = fileURLToPath(new URL('../../web', import.meta.url));
 const tracksDir = fileURLToPath(new URL('../../../packages/core/src/data/tracks/', import.meta.url));
 const registry = fileURLToPath(new URL('../../../packages/core/src/race/tracks.ts', import.meta.url));
-
-const TRACK_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
-const camel = (id: string) => id.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase()).replace(/^(\d)/, '_$1');
-
-/**
- * Puts a new track file in the game's list (race/tracks.ts): an import, and an entry in
- * TRACKS. A track already listed is left as it is.
- */
-function register(id: string) {
-  let source = readFileSync(registry, 'utf8');
-  const file = `../data/tracks/${id}.json`;
-  if (source.includes(file)) return;
-  const name = camel(id);
-  const imports = [...source.matchAll(/^import \w+ from '\.\.\/data\/tracks\/[^']+' with \{ type: 'json' \};$/gm)];
-  const last = imports[imports.length - 1];
-  if (!last) throw new Error('tracks.ts: no track imports to add to');
-  const at = last.index! + last[0].length;
-  source = `${source.slice(0, at)}\nimport ${name} from '${file}' with { type: 'json' };${source.slice(at)}`;
-  source = source.replace(/export const TRACKS: readonly RaceTrack\[\] = \[([^\]]*)\];/, (_, list: string) =>
-    `export const TRACKS: readonly RaceTrack[] = [${list}, parseTrack(${name})];`);
-  writeFileSync(registry, source);
-}
 
 /**
  * The builder's local server (dev only): GET /builder-api/tracks lists the track files as
@@ -48,22 +26,16 @@ const tracksApi = (): Plugin => ({
       try {
         const id = decodeURIComponent((req.url ?? '/').replace(/^\//, '').split('?')[0]);
         if (req.method === 'GET' && !id) {
-          const files = readdirSync(tracksDir).filter((f) => f.endsWith('.json')).sort();
-          return send(200, files.map((f) => JSON.parse(readFileSync(tracksDir + f, 'utf8'))));
+          return send(200, listTracks(tracksDir));
         }
         if (req.method === 'PUT' && TRACK_ID.test(id)) {
           let body = '';
           req.on('data', (chunk: Buffer) => { body += chunk.toString('utf8'); });
           req.on('end', () => {
             try {
-              const track = JSON.parse(body) as { id?: unknown };
-              if (track.id !== id) return send(400, { error: 'id' });
-              const isNew = !existsSync(`${tracksDir}${id}.json`);
-              writeFileSync(`${tracksDir}${id}.json`, body.endsWith('\n') ? body : `${body}\n`);
-              register(id);
-              send(200, { saved: id, new: isNew });
+              send(200, saveTrack(tracksDir, registry, id, body));
             } catch (e) {
-              send(400, { error: String(e) });
+              send(400, { error: e instanceof Error && e.message === 'id' ? 'id' : String(e) });
             }
           });
           return;
