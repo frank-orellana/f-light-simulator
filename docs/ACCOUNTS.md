@@ -101,3 +101,84 @@ Until the deadline, use Settings on any signed-in device to cancel. The daily 03
 job deletes due accounts, sessions, provider links, cloud profiles and installation links.
 Usage events and errors follow their own 180-day schedule. Sign out to clear local state
 on a shared device. Check backups, provider retention and store requirements before launch.
+
+## P5 setup
+
+### Local development
+
+No hosted infrastructure or provider subscription is needed. Run `pnpm dev` from the repo
+root and open the URL Vite prints (normally `http://localhost:5173`). Use the same host
+throughout the flow. The Worker applies migrations to local D1. The web app uses
+`VITE_API_URL=/api` in development and Vite forwards provider callbacks under `/v1/auth/`.
+
+1. Open Settings > Account > Create an account. Use a test address such as
+   `pilot@example.com` and the account eligibility screen.
+2. Send a code. Find the six digits in the Worker terminal on the `[f-light dev email]`
+   line. Nothing goes to that inbox. Keep the terminal output private.
+3. Verify the code, set an optional password, sign out and try both login methods.
+   For recovery, choose password sign-in and send a reset code. Check profile sync,
+   JSON export and scheduling and cancelling deletion on the test account.
+4. If another checkout owns port 8787, its terminal and database are in use. To isolate
+   this checkout in PowerShell, set `$env:API_PORT = '8788'` before running `pnpm dev`.
+   Restart the Worker after migrations, server edits or changes to local secrets.
+
+Google is optional. In Google Cloud, configure the consent screen and test users,
+create a Web application OAuth client, and register the exact redirect
+`http://localhost:5173/v1/auth/callback/google`. Put the client ID, secret and
+`AUTH_BASE_URL=http://localhost:5173` in the ignored
+[server configuration](../apps/server/README.md#local-setup-and-secrets) file
+`apps/server/.dev.vars`. Use the actual Vite port in both places if it changes.
+The base URL is an origin without the dev proxy prefix. Never share secret values in chat.
+
+### Staging first
+
+Frank can reuse his Cloudflare account. Choose HTTPS web and API hosts under the same
+registered domain, such as `staging.yourdomain` and `api-staging.yourdomain`. Configure
+the web host and Worker custom domain separately. The repo does not provision DNS.
+Keep staging restricted to testers and use synthetic profiles.
+
+1. From `apps/server`, run `pnpm exec wrangler login` and verify the selected account
+   with `pnpm exec wrangler whoami`. Create `f-light-staging` with
+   `pnpm exec wrangler d1 create f-light-staging --env staging --no-update-config` or use the dashboard.
+2. In [wrangler.jsonc](../apps/server/wrangler.jsonc) replace the staging database ID.
+   Set `ALLOWED_ORIGINS` to the web origin and `AUTH_BASE_URL` to the API origin, without
+   trailing slashes or paths. The named environments use separate bindings and rate limits.
+3. Choose [Resend](https://resend.com/docs/api-reference/emails/send-email) or
+   [Postmark](https://postmarkapp.com/developer/api/email-api). Verify a sending subdomain
+   such as `mail.yourdomain` with the provider's SPF and DKIM records. Start DMARC at
+   `p=none`, confirm alignment and review reports before moving to quarantine. Leave
+   unrelated domain mail records alone. Add `EMAIL_PROVIDER` (`resend` or `postmark`)
+   and `EMAIL_FROM` (a verified mailbox) to staging vars. Use a sending-only Resend key
+   or Postmark server token for `EMAIL_API_KEY`.
+4. For Google, create a staging web client. Register the exact API origin followed by
+   `/v1/auth/callback/google`. Set `GOOGLE_CLIENT_ID` in the staging vars. Keep secrets
+   separate from the web build. Google and Steam can wait while testing email.
+5. Apply migrations and deploy the initially unconfigured Worker. Authentication stays
+   disabled until `AUTH_SECRET` is present. Set provider secrets only for enabled providers.
+   Enter a unique cryptographically random auth secret of at least 32 characters last.
+
+   ```sh
+   pnpm exec wrangler d1 migrations apply f-light-staging --env staging --remote
+   pnpm exec wrangler deploy --env staging --dry-run
+   pnpm exec wrangler deploy --env staging
+   pnpm exec wrangler secret put EMAIL_API_KEY --env staging
+   pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET --env staging
+   pnpm exec wrangler secret put AUTH_SECRET --env staging
+   ```
+
+6. Set `VITE_API_URL` to the staging API origin in the web build environment and run
+   `pnpm --filter @f-light/web build` from the root. Serve `apps/web/dist` on the web
+   host. Confirm `/v1/health` and `/v1/auth/providers` on the API. Check both languages,
+   mailbox delivery, password reset, OAuth sign-in and linking, sign-out on a shared
+   device, profile sync, export, cancellation and final purge via the scheduled job.
+
+### Production and native stores
+
+After staging and the privacy review, repeat with `--env production`, database
+`f-light-production`, live hostnames, a separate web build and fresh secrets. Do not
+reuse staging sessions or data. See [Worker environments](https://developers.cloudflare.com/workers/wrangler/environments/)
+and [Google redirects](https://developers.google.com/identity/protocols/oauth2/web-server).
+
+For Steam desktop, obtain a Steamworks app ID and Web API key, then test the native ticket
+bridge. For mobile, register app IDs, configure verified return links and secure storage,
+and add Sign in with Apple before iOS. These are separate from local web testing.

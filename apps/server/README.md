@@ -80,7 +80,7 @@ stays playable without an account.
 ### Local setup and secrets
 In dev (`pnpm dev`, `DEV_WRITES=1`), auth runs automatically with a local-dev-only fallback
 secret so `/v1/auth/*` works out of the box (Vite proxies `/api/v1/auth/*` → `/v1/auth/*`).
-To test Google or Steam locally, create `apps/server/.dev.vars` (git-ignored):
+For local provider tests, set only the values you need in `apps/server/.dev.vars` (git-ignored).
 
     AUTH_SECRET=<32+ random characters>
     AUTH_BASE_URL=http://localhost:5173
@@ -159,15 +159,17 @@ production, `--days 7`). For the rest, query it; add `--remote` here too for pro
       SELECT received_at, code, message, payload FROM errors
       WHERE level = 'fatal' ORDER BY received_at DESC LIMIT 20"
 
-## Deploy (first time)
-    pnpm exec wrangler login
-    pnpm exec wrangler d1 create f-light          # put the printed id in wrangler.jsonc
-    pnpm exec wrangler d1 migrations apply f-light --remote   # again after adding a migration
-    # set ALLOWED_ORIGINS in wrangler.jsonc to the web app's origin(s)
-    pnpm exec wrangler deploy
+## Deploy
 
-Then build the web app with `VITE_API_URL=https://<worker-url>`. Without it, telemetry
-is off.
+Use the [P5 checklist](../../docs/ACCOUNTS.md#p5-setup). The unnamed Wrangler target is
+for local development. Always specify `--env staging` or `--env production` for remote
+operations. The two named targets contain placeholders until their D1 IDs and origins
+are set. Scope every secret to its target. Never enable `DEV_WRITES` remotely.
+
+The local sender prints codes to the terminal by default. For live delivery, set
+`EMAIL_PROVIDER` to `resend` or `postmark`, `EMAIL_FROM` to a verified sender address and
+`EMAIL_API_KEY` to the provider secret. Missing or incomplete remote configuration leaves
+email codes disabled. No provider credentials belong in Vite.
 
 ## Abuse protection
 - Payloads are validated, unknown fields dropped, telemetry bodies capped at 32 KB, profiles at 128 KB.

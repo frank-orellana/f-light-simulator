@@ -458,3 +458,9 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] P4 lifecycle. Added scheduling, cancellation, a seven-day default grace period, daily
       purge and a deadline in JSON exports. Tested both stores, cancellation boundaries,
       recent-session checks and export fields. Verified migration 0009 in isolated local D1.
+
+- [x] P5 web preparation. Added Resend and Postmark senders, localized password reset,
+      local OAuth callback routing, ignored Worker secret files and named staging and
+      production templates. Verified local terminal OTP, export, deletion scheduling and
+      cancellation, sign-out and Google redirect generation. Both remote targets passed
+      dry runs with placeholder settings. Live integrations remain in TODO.

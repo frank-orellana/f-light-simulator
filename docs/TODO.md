@@ -538,6 +538,9 @@ shared devices, P3 moderation, P4 lifecycle and privacy, P5 external integration
 - [ ] Before store enrollment: confirm the publisher and payee, prepare entity verification
       and tax details, and put domain, billing and service access under the chosen owner.
 
+- [ ] [P5 staging](ACCOUNTS.md#p5-setup). Frank chooses hostnames, verifies the sender and
+      creates provider credentials. Replace staging placeholders, migrate its D1 and verify
+      delivery, redirects, sync, recovery and scheduled deletion with test accounts.
 - [ ] Production deployment:
       - [ ] Cloudflare Worker deployed.
       - [ ] D1 database and the remote migrations.
@@ -568,8 +571,8 @@ never store IP addresses. The game stays playable without an account.
         `POST /v1/account/password` & `change-password`, non-email default display name, server tests).
       - [ ] Configure mail.<domain> with SPF, DKIM and DMARC (p=none, then quarantine after
         checking alignment reports). Test code delivery and resets through the chosen service.
-        Configure sender domain records (`EmailSender` seam in
-        `apps/server/src/email.ts` currently logs to console in dev).
+      - [x] Resend and Postmark adapters with local terminal fallback. Password reset uses
+        a single-use code. Remaining live checks are in the P5 staging checklist.
       - [x] Mail wording in every locale (`en`, `es` in `apps/server/src/email.ts`).
       - [P] A sign-in form in Settings > Account (`AccountPanel.vue`: OTP + optional password);
         on-screen keyboard for controller-only text entry still remains.
@@ -577,7 +580,7 @@ never store IP addresses. The game stays playable without an account.
       `AccountPanel.vue`):
       - [ ] A Google Cloud project with an OAuth client and consent screen (Frank's Google
         account).
-      - [ ] Redirect URLs for dev (`http://localhost:5173/v1/auth/callback/google`), production web
+      - [ ] Register Google redirects for dev (`http://localhost:5173/v1/auth/callback/google`), staging and production web
         (`/v1/auth/callback/google`), the Electron app and the Capacitor apps.
       - [x] The flow in the web game (`startGoogleAuth` in `platform/account.ts`, redirects back to
         the current URL).
