@@ -4,6 +4,7 @@ import {
 } from 'vue';
 import { checklistFor } from '@f-light/core/checklists';
 import { selectRealism } from '@f-light/core/profile';
+import { ComponentAirplane } from '@f-light/core/airplane';
 import { defaultMenuChannel, NEUTRAL, type StickMode } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, type LookMode } from '@f-light/core/look';
 import type { Quat, Vec3 } from '@f-light/core/math';
@@ -723,13 +724,18 @@ const startNumber = ref(0);
 const realisticPlane = computed(() => profile.value.flight.mode === 'freeflight'
   && profile.value.flight.realistic === true && !!flown.value && findAircraft(flown.value)?.category === 'airplane');
 const startEngine = computed(() => realisticPlane.value && controls.aux?.engineStop === 1);
+const taxiing = ref(false);
+const parked = computed(() => controls.aux?.parkingBrake === 1);
 /** New free flights and manual restarts only. Resume and airborne swaps keep their state. */
 function prepareGroundStart() {
   startNumber.value++;
   const flight = profile.value.flight;
   const realistic = flight.mode === 'freeflight' && flight.realistic === true && session.aircraft.state.onGround;
   checklistOpen.value = realistic && !!flownChecklist.value;
-  if (realistic && realisticPlane.value) keyboard.setSwitch('engineStop', 1);
+  if (realistic && realisticPlane.value) {
+    keyboard.setSwitch('engineStop', 1);
+    keyboard.setSwitch('parkingBrake', 1);
+  }
 }
 const flownDrone = computed(() => !!flown.value && findAircraft(flown.value)?.category === 'drone');
 /** Whether the flown aircraft has flaps: without, the flaps keys and channel do nothing and show nothing. */
@@ -758,6 +764,7 @@ function useAircraft(id: string, keepPlace = false) {
   renderer?.setAircraft(look);
   session.span = spec.span;
   const model = createFlightModel(spec.flight!, profile.value.realBattery);
+  if (model instanceof ComponentAirplane) model.realistic = realisticPlane.value;
   applySetup(model, profile.value.setups[spec.id]);
   if (keepPlace) session.swapAircraft(model);
   else {
@@ -1244,6 +1251,7 @@ function frame(elapsed: number) {
   const flightControls = trainingRunner && running ? trainingRunner.filterControls(controls)
     : raceSnapshot.value?.holdControls ? NEUTRAL : controls;
   session.update(stepDt, flightControls, running);
+  taxiing.value = realisticPlane.value && session.aircraft.state.onGround;
   if (raceRunner) {
     const time = session.sim.time;
     const at = session.aircraft.state.position;
@@ -1674,6 +1682,9 @@ onErrorCaptured((_err, instance) => {
 
   <div v-if="flying && !checklistOpen && realisticPlane" class="start-controls">
     <button v-if="startEngine" @click="keyboard.setSwitch('engineStop', 0)">{{ t.startEngine }}</button>
+    <button v-if="taxiing || parked" @click="keyboard.setSwitch('parkingBrake', parked ? 0 : 1)">
+      {{ parked ? t.releaseBrake : t.osd.parkingBrake }}
+    </button>
   </div>
 
   <TrainingHud
@@ -1766,7 +1777,7 @@ kbd {
 }
 .start-controls {
   position: fixed; top: 13%; left: 50%; transform: translateX(-50%); z-index: 6;
-  display: flex; gap: 8px;
+  display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; width: max-content; max-width: 95vw;
 }
 .start-controls button {
   background: #101923ed; color: white; border: 1px solid #ffffff70; border-radius: 10px;

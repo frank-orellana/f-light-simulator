@@ -220,6 +220,7 @@ export class ComponentAirplane implements FlightModel {
    * short strips (the player's, from the aircraft's setup). Unset: in easy and trainer only.
    */
   autoBrake?: boolean;
+  realistic = false;
   private readonly shaped: Controls = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
   /** Elevator trim, -1..1 of TRIM_MAX: moved by the trim control (aux), kept when it centres. */
   trim = 0;
@@ -396,9 +397,9 @@ export class ComponentAirplane implements FlightModel {
     // Wheel braking: the brake control (aux) at any throttle, as much as it is pulled; at idle,
     // the automatic brakes (autoBrake), or full forward elevator as an old trick for sport/acro.
     const idle = out.throttle < 0.03;
-    const auto = this.autoBrake ?? (this.assist === 'easy' || this.assist === 'trainer');
+    const auto = this.autoBrake ?? (!this.realistic && (this.assist === 'easy' || this.assist === 'trainer'));
     const held = c.aux?.parkingBrake === 1 ? 1 : Math.min(1, Math.max(0, c.aux?.brake ?? 0));
-    const brake = Math.max(held, idle ? Math.max(auto ? AUTO_BRAKE : 0, c.pitch < -0.5 ? 0.8 : 0) : 0);
+    const brake = Math.max(held, idle ? Math.max(auto ? AUTO_BRAKE : 0, !this.realistic && c.pitch < -0.5 ? 0.8 : 0) : 0);
     const touch = contactForces(s, this.contacts, this.spring, steer, world, this.touch, brake);
     addScaled(worldForce, touch.force, 1);
     addScaled(moment, touch.moment, 1);

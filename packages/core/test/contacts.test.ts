@@ -58,6 +58,20 @@ test('upside down on the ground is a crash', () => {
   assert.ok(m.state.crashed);
 });
 
+test('realistic trainer taxis under rudder control and coasts until braked', () => {
+  const taxi = (brake: number) => {
+    const m = new ComponentAirplane(CADET);
+    m.realistic = true;
+    m.assist = 'trainer';
+    run(m, { throttle: 0.3, yaw: 1 }, 3);
+    assert.ok(rotate(m.state.orientation, [0, 0, 1])[0] > 0.1);
+    run(m, { aux: { brake } }, 1);
+    assert.ok(m.state.onGround && !m.state.crashed);
+    return Math.hypot(...m.state.velocity);
+  };
+  assert.ok(taxi(0) > taxi(1) + 1);
+});
+
 test('the nose wheel steers with the rudder, both ways', () => {
   for (const sign of [1, -1]) {
     const m = new ComponentAirplane(CADET);
