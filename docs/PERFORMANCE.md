@@ -83,7 +83,7 @@ and loading what is near, `culling` Babylon evaluating active meshes across came
 new objects: the browser stops the game now and then to clear them, which shows as a stutter,
 most of all in VR.
 
-### USB debugging from a PC
+## USB debugging from a PC
 
 Android Chrome needs Android SDK Platform Tools (`adb` on PATH), Playwright Chromium
 for desktop and a data cable. Enable developer options on the device (tap Build number
@@ -136,7 +136,9 @@ pnpm bench --results
 adb -s $serial reverse --remove tcp:$port
 ```
 
-Stop that server with Ctrl+C. Low and Medium auto render one pixel per CSS pixel.
+Stop that server with Ctrl+C. If other builds are running, check the served bundle
+from the actual device URL. A loopback-only listener can shadow a wildcard listener
+on the same port. Use the verified LAN address or a free port in that case. Low and Medium auto render one pixel per CSS pixel.
 High uses device pixel ratio. The standard profiler forces 1600 × 900 at 1×, so
 it can overshoot Low and undershoot High. Always record actual canvas dimensions,
 browser, preset, scene, frame count, interruptions and thermal or battery constraints.
@@ -633,6 +635,55 @@ Even the smaller viewport missed 60 FPS. Keep game quality unchanged. Next isola
 ground and tree fragment costs at a fixed viewport along this section, measuring
 both draw time and the following gap. Check overdraw and redundant shader samples
 before revisiting mesh filtering or a physics rewrite.
+
+### OSD trials on four devices (2026-12-16)
+
+KPad target: smooth Medium and playable High. The first fullscreen Chrome 159
+baseline (Mali-G52) had chase / woods / flight FPS of 39.8 / 17.1 / 30.2 on Low,
+34.4 / 9.0 / 19.7 on Medium, and 16.9 / 2.2 / 10.6 on High. Low and Medium drew
+1000 × 600, High 2000 × 1200. Fullscreen mobile runs can stop at 15 seconds
+(454, 296 and 160 flight frames respectively). Do not compare these partial routes
+directly to the complete paths below.
+
+**OSD isolation.** Production-style bench build based on 259a991. One Chrome tab
+per device, matching landscape CSS viewport and device pixel ratio via CDP.
+Tourer, summer, chase for 240 frames then the complete 700-frame flight each time.
+All 80 scene runs settled without interruption. Run modes A B C D E E D C B A:
+
+- A default flight display, FPS off. Dev mode forces it on and adds extra diagnostics.
+- B same with FPS on, published every frame.
+- C same with FPS published at most every 250 ms. Frame time still sampled every frame.
+- D B with display:none on .osd. Components and status updates still ran.
+- E D with the App.vue status copy and instrument updates skipped. Other UI,
+  input, simulation and rendering continued. Never ship this bypass.
+
+Complete flight FPS, both passes in time order. Dimensions are render pixels.
+
+| Target | A | B | C | D | E |
+| --- | --- | --- | --- | --- | --- |
+| PC High 1600 × 900 | 59.8/60 | 60/60 | 60/60 | 60/60 | 60/59.5 |
+| Samsung High 3198 × 1440 | 44.9/30.6 | 43.4/35.6 | 42.8/39.8 | 42.4/41.6 | 41.8/41.8 |
+| KPad Medium 1000 × 600 | 21.4/21.5 | 20.9/21.0 | 21.1/21.2 | 21.6/21.6 | 21.5/21.6 |
+| Blackview Low 720 × 360 | 29.0/30.3 | 29.6/29.9 | 28.7/29.9 | 30.1/30.3 | 30.7/30.5 |
+
+Default OSD overhead was small on KPad flight. Chase with the counter visible
+was around 37 FPS versus 38–40 by default. Samsung drift swamps the comparison.
+The PC was refresh capped. These parked-aircraft camera tests do not cover a busy
+drone HUD, radio video or every touch control. Prioritize vegetation in woods.
+
+**Counter.** A MutationObserver on .osd .perf counted text changes including
+settling. B to C over the two flight runs combined: KPad 1443 to 239, Blackview
+1278 to 176, Samsung 1124 to 128, PC 681 to 42. Keep the slower publication for
+readability and fewer DOM writes. No reliable game FPS boost. This targets changing
+digits and cannot establish the cause of any whole-overlay flashing during load.
+With the actual change and FPS enabled in a test profile, startup through chase
+produced 36 text changes on KPad and 16 on PC. The final readings matched the
+steady frame rates. Vue can flush later than publication, so individual DOM updates
+can be closer than 250 ms. Screenshots checked on both. Local evidence: apps/web/.perf/osd-{pc,s,k,bv}.txt, profiles/* and osd-trial.patch.
+The temporary patch targets 259a991, a bench server on port 4318 and the three
+tested device layouts. Apply only in a disposable checkout, start pnpm bench --serve
+and use pnpm prof flight --capture --preset PRESET with --android SERIAL for mobile.
+The patch replaces normal profiling for that experiment and must stay out of main.
 
 ### Remaining experiments
 
