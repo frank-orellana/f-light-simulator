@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit",
-    "test": "node --test brand/*.test.ts && node brand/check.ts",
+    "test": "node --test brand/*.test.ts models/*.test.ts && node brand/check.ts",
     "brand": "node brand/check.ts",
     "models": "node models/build.ts",
     "trees": "node models/trees.ts"
