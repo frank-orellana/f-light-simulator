@@ -184,7 +184,8 @@ Known issues, to deal with later:
             - [x] Down sooner when far too slow (2026-12-16): under 20 fps for 10 s steps the
               preset down without waiting the 20 s (`VERY_SLOW_SECONDS`), so about 15 s with the
               settling.
-            - [ ] A better first guess when the browser does not tell the memory.
+            - [x] A better first guess when the browser does not tell the memory (2026-12-16):
+              phones with a budget graphics chip start on Low (core `gpu.ts`).
       - [ ] S21 Ultra, Firefox, High: slower since 2026-12-15 (chase 55, then 46 fps), not from
         heat. The trees drawn near to far? Try without `setRenderingOrder` (`scene.ts`).
       - [ ] Draw calls: a tile of houses is three meshes (walls, gables, slopes). As one it would
@@ -304,7 +305,8 @@ Known issues, to deal with later:
       - [x] The in-game menu or pause on MENU, as on a gamepad's Start (`menu`, a press).
       - [x] A standard gamepad's Start (button 9) as the default for `menu` (2026-12-15).
       - [x] Checklist display for full-size aircraft (the key left of 1, core `checklists.ts`).
-      - [ ] Checklists as training steps.
+      - [x] Checklists as training steps (2026-12-16): before the takeoff (Learn to fly a real
+        plane) and the first lift-off (real helicopter), core `lessons/checklist.ts`.
 - [ ] The easy and trainer levels' own rates are still fixed.
 - [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
       profile, opened from the selection screens, before or during a flight). Built: the FPV
@@ -362,7 +364,8 @@ The plan is TREES.md; steps in its order.
       billboards match what is solid too (TREES.md, What is solid).
 - [ ] Impostors: blend the three nearest views instead of showing the nearest.
 - [ ] `render/vegetation.ts` out of `field.ts`:
-      - [ ] Move the old shapes and the planting there too.
+      - [x] Move the old shapes and the planting there too (2026-12-16): the old shapes were
+        gone already; the planting, leaf colours and tree file loading are in `vegetation.ts`.
       - [ ] Build the buffers in a Web Worker.
 - [ ] Wind sway on High.
 - [ ] Autumn atlas.
@@ -428,14 +431,15 @@ The plan is TREES.md; steps in its order.
       and dragging steps in the course list.
       - [ ] Play it on a phone and tune it.
       - [ ] Play it on a desktop and tune it.
-      - [ ] Track builder: multi-select.
+      - [x] Track builder: multi-select (2026-12-16): Shift+click, Ctrl+A; move, turn, delete.
       - [ ] Track builder: a Marshfield track.
       - [ ] One gate component for poles, bars and inclined poles, turned sideways.
       - Then the map editor, indoor maps (Maps) and multiplayer races (Accounts and online).
 - [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead
       (RACING.md, "Multiplayer").
 - [ ] Mission mode (via `Simulation.on` events):
-      - [ ] The mission runner and its first trigger events.
+      - [x] The mission runner and its first trigger events (2026-12-16): core `mission/`, a
+        versioned format with takeoff, landing, zone and gate triggers; nothing plays it yet.
       - [ ] Rescues.
       - [ ] Deliveries.
       - [ ] Pursuit.
