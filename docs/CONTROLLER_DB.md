@@ -23,7 +23,7 @@ lists, each record with a stable id:
 | Input | `radiomaster-pocket/sa` | the maker's label, kind (stick, switch, button, hat, trigger, slider, knob), stick and axis, positions, self-centring, momentary, where it is, its place on the drawing, default actions |
 | Connection | `radiomaster-pocket/usb` | USB, Bluetooth or other (`via`: "Betaflight on a Tinyhawk 3", "WebXR") |
 | Layout | `radiomaster-pocket/usb/classic-chromium-windows` | how one browser reads the model on one connection: what it must match, and which raw channel each input is on |
-| Known issue | `firefox-switch-pro-bluetooth` | title, details, the models it affects (none: every controller), browser, version range, OS, platform, connection, open or fixed, link |
+| Known issue | `firefox-switch-pro-bluetooth` | title, details, the models it affects (none: every controller), the Gamepad id keys it affects (`xinput`, for pads with no model), browser, version range, OS, platform, connection, open or fixed, link, and where the controller works better (`betterIn`: a browser family or engine, or `desktop`) |
 
 Ids made by the seed are readable slugs. Ids made in the app are the slug of the name plus a
 short random part, so two people adding the same controller in dev never collide when synced.
@@ -306,6 +306,10 @@ and `useGamepad`), only **shipped** layouts count:
   Save keeps it.
 - The setup, the Raw tab and every input label show the maker's names when the controller is
   known ("SA (Axis 5)"), and the setup lists the open known issues for it here.
+- When an open issue for a connected controller here names somewhere it works better
+  (`betterIn`), the game says so once per controller and visit, after the setup prompt
+  ("It works better in Chrome or Edge"), and the setup repeats it under the issues
+  (`apps/web/src/ui/browserAdvice.ts`). Only shipped issues reach the game.
 - Under `pnpm dev`, the local server's shipped layouts replace the built-in file, so a layout
   shipped on the manager is tried in the game at once, before the export.
 
