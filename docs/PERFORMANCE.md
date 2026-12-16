@@ -7,6 +7,40 @@
 The rules for fast code are in ARCHITECTURE.md, "Performance". This is how to measure, and how
 to keep a change from making the game slower without anyone noticing.
 
+## Comparable desktop and Android profiles
+
+Use the same scene, preset, aircraft and season. Start Chrome on an unlocked phone with
+USB debugging authorized. Use the serial from `adb devices`. Keep Chrome in front until
+the tool closes its tab. No LAN server or URL entry is needed.
+
+```sh
+pnpm prof flight --preset low --capture
+pnpm prof flight --preset low --android SERIAL
+pnpm prof chase --preset low --seconds 8 --capture --filter mesh.pure,bindForSubMesh,field.ts
+```
+
+Android implies capture. Both targets use the development server for readable symbols,
+a 1600 × 900 viewport at 1× and the same offline map policy. Check actual render dimensions
+in the report. Chrome on Android uses a temporary tab in the existing context. Normal exit
+removes the tool's ADB forwarding. Keep other workloads quiet and repeat after cooling
+before attributing small differences to code. Use production `pnpm bench` for validation.
+
+Each capture in `apps/web/.perf/profiles/<timestamp>-<target>/` has three passes.
+
+1. `frames.json` contains the bench report with per-frame intervals, CPU times, long
+   frames, layer probes and GPU time when available. Check settled, interrupted, errors
+   and frame counts. This pass runs before enabling either sampler.
+2. `cpu.cpuprofile` is the raw Chrome CPU profile. `Script.json` ranks sampled ms/frame.
+3. `allocations.heapprofile` is the sampled allocation profile. `Garbage.json` ranks
+   KB/frame allocated, including collected objects. This is neither retained heap nor GC time.
+
+Moving scenes replay the entire path separately for each sampler after loading settles.
+Previously `prof flight` stayed at the starting position. Static sampling uses `--seconds`
+per sampler. `--filter` accepts comma-separated case-insensitive substrings and `--top`
+limits printed rows. JSON retains the full ranking. Use self for individual costs and
+inclusive for whole call chains. Nested inclusive times overlap. Sampling changes frame
+pacing, so compare shares within a profile and use the first pass for actual timings.
+
 ## `pnpm bench`: the regression test
 
 Run it after changing what is drawn (`apps/web/src/render`), the maps' scenery, the models or
@@ -361,6 +395,52 @@ All four reports had zero errors. Local files match `apps/web/.perf/*-cull-*.jso
 Flight slowed across passes even after reverting. No clear phone gain, and no Low
 phone sample. Avoid another per-frame scan. First count how often movement invalidates
 the cached list while every tile keeps the same enabled state.
+
+### Ranked profiling targets (2026-12-16)
+
+Eight single captures during development of ffe09e8 on b07aab4. Tourer, summer,
+1600 × 900 render size, Chrome 159 Android and Chromium 160 Windows. All settled,
+zero interruptions or reported errors. Chase used 240 timing frames and 8 seconds per
+sampler. Flight used 700 frames per pass. Median draws matched across devices (94 in
+Low chase, 77 in Low flight, 178 in High flight). Times in ms.
+
+| Device | Preset / scene | FPS | p95 interval | CPU median / p95 | Mesh evaluation median |
+| --- | --- | ---: | ---: | ---: | ---: |
+| RTX 2060 | Low chase | 60.0 | 17.9 | 2.0 / 2.5 | 0.7 |
+| S21 Ultra | Low chase | 60.0 | 20.3 | 5.8 / 9.9 | 1.1 |
+| Blackview BV4900 Pro | Low chase | 24.6 | 66.7 | 21.9 / 35.0 | 5.1 |
+| RTX 2060 | Low flight | 60.0 | 18.1 | 2.0 / 2.9 | 0.7 |
+| S21 Ultra | Low flight | 60.1 | 19.3 | 5.7 / 8.8 | 1.1 |
+| Blackview BV4900 Pro | Low flight | 11.6 | 160.2 | 37.3 / 56.9 | 8.2 |
+| RTX 2060 | High flight | 59.9 | 18.9 | 3.5 / 5.2 | 1.1 |
+| S21 Ultra | High flight | 60.1 | 21.3 | 8.5 / 13.7 | 1.4 |
+
+Priorities below reflect measured costs and uncertainty. Recoverable time requires an
+A/B test. The Blackview needs 20.6 ms less median CPU time in Low flight just to reach
+the 16.67 ms budget. Its worst interval was 283.3 ms at frame 339 with 60.7 ms CPU
+and zero new shaders, meshes or textures. The remaining delay needs separate attribution.
+
+1. **Mesh submission and material binding.** Blackview flight sampled 19.86 ms
+   inclusive in Babylon Mesh.render out of 40.48 ms script (49%). StandardMaterial
+   bindForSubMesh accounted for 9.16 ms inside that. Chase showed 15.98 of 29.90 ms.
+   Samsung flight went from 2.92 to 4.40 ms in Mesh.render from Low to High, including
+   1.41 to 2.42 ms in binding. Count repeated uniform uploads, material switches and
+   readiness checks by material before changing batching. Preserve lighting and shadows.
+2. **Pixel cost and stalls.** Neither phone reported GPU timer samples. Desktop GPU
+   medians were 1.63 and 3.67 ms in Low and High flight. At the flight start, reducing
+   each dimension by 8 in the diagnostic draw loop changed Blackview Low from 85.31 to
+   55.18 ms and Samsung High from 23.50 to 15.75 ms. Blackview layer probes attributed
+   21.48 ms to ground and 20.78 ms to trees. These synchronized readback tests overlap
+   CPU work and cannot be added or extrapolated to the route. Repeat around frames
+   329–343 with system tracing to separate GPU waits, scheduling and thermal effects.
+3. **Active mesh evaluation.** Blackview flight sampled 7.15 ms inclusive here.
+   The field candidate provider took only 0.52 ms including cache rebuilds. Field update
+   took 0.69 ms. Prioritize readiness and matrix work over more cache filtering.
+4. **Simulation allocations.** Blackview flight sampled 172.5 KB/frame, including
+   75.0 KB in airplane step and 50.6 KB within that in contactForces. Step took
+   3.36 ms inclusive and GC across the whole app took 1.04 ms. Check allocations per
+   physics tick since slow frames require more ticks. These traces give little reason
+   to prioritize a WASM port or engine replacement.
 
 ### Remaining experiments
 
