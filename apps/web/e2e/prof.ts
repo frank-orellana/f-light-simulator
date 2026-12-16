@@ -4,6 +4,7 @@
 // --capture saves frame data and raw profiles under .perf. --android SERIAL captures over USB.
 // --filter name,file limits printed rows to matching substrings. Moving scenes use the whole path.
 // --submissions saves per-material WebGL call counts and a separate fence pass instead of CPU sampling.
+// --schedule FRAME traces five seconds of Android scheduling on flight. --half uses an 800x450 diagnostic viewport.
 // Options: --preset, --aircraft, --season, --seconds 6, --top 25.
 import { parseArgs } from 'node:util';
 import { chromium, type CDPSession, type Page } from 'playwright';
@@ -11,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BenchResult } from '../src/dev/bench.ts';
+import { summarize, traceFlight } from './schedule.ts';
 import { submissions } from './submissions.ts';
 import { help } from '../../../scripts/help.ts';
 import { devServer, launch, openGame, perf } from './game.ts';
@@ -21,11 +23,19 @@ const { values: args, positionals: [scene = 'chase'] } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'),
   allowPositionals: true,
   options: {
+    half: { type: 'boolean' }, schedule: { type: 'string' },
     submissions: { type: 'boolean' }, capture: { type: 'boolean' }, android: { type: 'string' }, filter: { type: 'string' },
     preset: { type: 'string', default: 'high' }, aircraft: { type: 'string', default: 'tourer' },
     season: { type: 'string', default: 'summer' }, seconds: { type: 'string', default: '6' }, top: { type: 'string', default: '25' },
   },
 });
+if (args.half && (!args.android || args.schedule === undefined)) throw new Error('--half requires --android and --schedule');
+if (args.schedule !== undefined) {
+  const start = Number(args.schedule);
+  if (!args.android || scene !== 'flight' || args.submissions || !Number.isInteger(start) || start < 1 || start >= 700) {
+    throw new Error('Use prof flight --android SERIAL --schedule FRAME, leaving several seconds before the route ends.');
+  }
+}
 const top = Number(args.top), ms = Number(args.seconds) * 1000;
 
 const filters = (args.filter ?? '').toLowerCase().split(',');
@@ -117,12 +127,32 @@ async function profile() {
     await tab.bringToFront();
     const session = await tab.context().newCDPSession(tab);
     await session.send('Emulation.setDeviceMetricsOverride', {
-      width: 1600, height: 900, deviceScaleFactor: 1, mobile: false,
+      width: args.half ? 800 : 1600, height: args.half ? 450 : 900, deviceScaleFactor: 1, mobile: false,
     });
   }
   const { page, names, call } = await openGame(browser, server.url, { preset: args.preset, aircraft: args.aircraft, season: args.season }, tab);
   if (!names.includes(scene)) throw new Error(`No scene ${scene}; there are ${names.join(', ')}`);
   if (tab && await tab.evaluate(() => document.hidden)) throw new Error('Unlock the phone and keep Chrome in front.');
+  if (args.schedule !== undefined) {
+    await call('show', scene);
+    console.log('Saving schedule in', folder);
+    const start = Number(args.schedule);
+    const trace = await traceFlight(page, args.android!, start);
+    save('schedule.json', { report: await call('report', {}), start, ...trace });
+    const summary = summarize(trace);
+    save('summary.json', summary);
+    console.log(trace.frames.length, trace.events.length, trace.buffer);
+    console.table(summary.rows);
+    const mean = (key: keyof typeof summary.samples[number]) =>
+      Math.round(100 * summary.samples.reduce((sum, row) => sum + row[key], 0) / summary.samples.length) / 100;
+    console.log('Mean ms', {
+      interval: mean('interval'), draw: mean('draw'), gap: mean('gap'),
+      running: mean('running'), ready: mean('ready'), sleep: mean('sleep'),
+    });
+    console.log(summary.samples.length, 'frames, slowest first');
+    console.table([...summary.samples].sort((a, b) => b.interval - a.interval).slice(0, 5));
+    return;
+  }
   if (capture && !args.submissions) {
     console.log('Saving profiles in', folder);
     const result = await call<BenchResult>('profileFrames', scene);
