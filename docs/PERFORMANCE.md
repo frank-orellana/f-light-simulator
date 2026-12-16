@@ -442,6 +442,52 @@ and zero new shaders, meshes or textures. The remaining delay needs separate att
    physics tick since slow frames require more ticks. These traces give little reason
    to prioritize a WASM port or engine replacement.
 
+### WebGL submissions and frame completion (2026-12-16)
+
+Run `pnpm prof flight --preset low --submissions` and add `--android SERIAL` for USB.
+This mode replaces sampling with two independent passes in a disposable tab. Use the
+regular capture for timing. See `apps/web/.perf/profiles/` for the local files.
+
+* `submissions.json` groups WebGL calls by material name during SubMesh.render, with
+  a separate row for calls outside it. Switches count changes of material object,
+  programs count useProgram calls, matrices count uniformMatrix4fv and uniforms count
+  other direct uniform setters. Buffer uploads are excluded. Repeated means a single
+  mat4 matched all 16 float values last observed at the same WebGLUniformLocation.
+  This comparison can span frames. It does not identify a uniform by shader name.
+* `fences.json` samples the previous end-of-frame WebGL fence at the next frame start
+  with zero timeout. The interval runs between frame starts. No forced flush or wait.
+  A pending fence can reflect command buffering, scheduling or GPU work. It cannot
+  establish GPU duration. Check for 699 samples on flight (240 frames on static scenes
+  give 239). Unsupported contexts return an unsupported flag.
+
+One 700-frame flight per row, Tourer, summer, 1600 × 900. Counts are totals.
+
+| Device / preset | Draws | Matrix uploads | Repeated | useProgram | Pending / 699 | Fence pass p95 interval (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desktop Low | 50,176 | 50,876 | 36,105 | 5,199 | 4 | 17.9 |
+| Samsung Low | 50,176 | 50,876 | 36,105 | 5,199 | 455 | 17.4 |
+| Blackview Low | 50,177 | 50,877 | 36,106 | 5,199 | 698 | 154.1 |
+| Desktop High | 121,822 | 137,443 | 110,858 | 23,841 | 11 | 18.0 |
+| Samsung High | 121,822 | 137,443 | 110,858 | 23,841 | 659 | 18.3 |
+
+**First target.** On Blackview Low, treeBillboards repeated 14,825 of 15,476
+uploads, tinted 8,241 of 8,941, treeImpostor 5,936 of 6,632 and tintedRoof all 4,472.
+Ground repeated zero of 10,374. Babylon WebGLPipelineContext._cacheMatrix compares
+updateFlag, so separate matrices with equal values can bypass its cache. Identify
+the uniforms and verify whether frozen tiles can safely share a transform before
+changing code. Avoid global value comparisons in the render loop. The earlier
+Blackview sample attributed 1.48 ms self to uniformMatrix4fv across all uploads.
+A 71% repetition rate does not imply a 71% reduction in rendering time.
+
+**Second target.** On Samsung High, treeCores and treeClusters accounted for
+15,560 of 23,841 useProgram calls. Investigate grouping compatible opaque passes
+while preserving transparency order and depth. Another 25,753 draws occurred
+outside SubMesh.render. Attribute those separately before blaming any material.
+
+**Open question.** Samsung High still had a 16.7 ms median interval with 659
+pending fences. Blackview Low had an 87.3 ms median. The latter warrants a system
+scheduling trace around the slow section. Fences alone cannot distinguish causes.
+
 ### Remaining experiments
 
 1. Filtering invisible trees alone has limited potential in woods. After deferring training,
