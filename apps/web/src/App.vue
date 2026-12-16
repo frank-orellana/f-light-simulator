@@ -61,6 +61,8 @@ import { clearPlaceCache, loadPlaceCatalog, resolveMap, type ResolvedPlaceEntry 
 import PoiPreviewHud, { type PreviewStats } from './dev/PoiPreviewHud.vue';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
+import { browserAdvice } from './ui/browserAdvice';
+import { knownFor } from './input/knownControllers';
 import ControllerConnect from './ui/ControllerConnect.vue';
 import ControllerStatus from './ui/ControllerStatus.vue';
 import Osd from './ui/osd/Osd.vue';
@@ -168,6 +170,14 @@ const knownPrompt = computed(() => {
   const name = knownModelName(k.match);
   return k.flies ? (k.match.quality === 'exact' ? t.knownController.exact : t.knownController.close)(name)
     : t.knownController.guess(name);
+});
+// A controller with known problems in this browser that another browser or the desktop app
+// avoids (the database's issues): said once per controller and visit, after the setup prompt.
+const adviceSeen = reactive(new Set<string>());
+const padAdvice = computed(() => {
+  const p = pad.value;
+  if (!loaded.value || welcomeUp.value || !p || adviceSeen.has(p.key) || suggestCalibration.value || calibrating.value) return null;
+  return browserAdvice(knownFor(p, profile.value.stickMode)?.match.model.id ?? null, p.key);
 });
 /** Keeps the known setup as the player's own, without opening the setup. */
 function keepKnown() {
@@ -1735,6 +1745,10 @@ onErrorCaptured((_err, instance) => {
     <button @click="calibrating = true">{{ padKnown ? t.knownController.check : t.calibrate }}</button>
     <button v-if="padKnown?.flies" @click="keepKnown">{{ t.knownController.keep }}</button>
     <button @click="laterFor.add(pad!.key)">{{ t.later }}</button>
+  </aside>
+  <aside v-else-if="padAdvice" class="calibrate-prompt" role="status">
+    <span>{{ padAdvice.text }}</span>
+    <button @click="adviceSeen.add(pad!.key)">{{ t.knownController.gotIt }}</button>
   </aside>
 
   <ControllerDialog
