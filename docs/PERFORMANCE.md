@@ -83,6 +83,64 @@ and loading what is near, `culling` Babylon evaluating active meshes across came
 new objects: the browser stops the game now and then to clear them, which shows as a stutter,
 most of all in VR.
 
+### USB debugging from a PC
+
+Android Chrome needs Android SDK Platform Tools (`adb` on PATH), Playwright Chromium
+for desktop and a data cable. Enable developer options on the device (tap Build number
+seven times if hidden), then USB debugging. Unlock it, connect it, authorize the trusted
+PC fingerprint and open Chrome. Keep it awake and in front. Revoke debugging access
+afterwards on a shared PC. No root, Wi-Fi, network listener or published build is needed
+for `prof`. Firefox uses a different debugging protocol and is outside this Chrome tool.
+
+With several devices attached, select the exact serial for every command. In PowerShell:
+
+```powershell
+adb devices -l
+$serial = Read-Host 'Serial of the device marked device'
+adb -s $serial shell wm size
+adb -s $serial shell wm density
+pnpm prof flight --android $serial --preset medium
+pnpm prof flight --android $serial --preset medium --submissions
+pnpm prof flight --android $serial --preset medium --schedule 315
+```
+
+Use one mode at a time per device. For unauthorized, unlock and accept the prompt.
+For offline, reconnect and check the cable. For a connection refusal, check Chrome is
+running and `adb -s $serial shell cat /proc/net/unix | Select-String chrome_devtools_remote`.
+An empty result can mean a different browser or Chrome channel.
+
+How it works in `apps/web/e2e/prof.ts`:
+
+1. Start a loopback Vite server. `adb -s $serial reverse --no-rebind tcp:PORT tcp:PORT`
+   maps the device's loopback port to the PC server. This carries the game files.
+2. `adb -s $serial forward tcp:0 localabstract:chrome_devtools_remote` returns a free PC
+   port. Playwright connects to that port over Chrome DevTools Protocol, opens a new
+   tab, sets its viewport, loads the manual benchmark and collects results. The game
+   uses a temporary benchmark profile. Leave other tabs alone during capture.
+3. On normal exit the tool closes its tab, disconnects and removes both mappings.
+   After a forced stop inspect `adb forward --list` and `adb -s $serial reverse --list`.
+   Remove only the identified test mappings with `adb -s $serial forward --remove tcp:HOSTPORT`
+   and `adb -s $serial reverse --remove tcp:PORT`. Never clear another session's tunnels.
+   If a reverse port is occupied, identify its owner or use a different server port.
+
+For actual fullscreen preset results use `pnpm bench --serve` instead. It also listens
+on the LAN, so use a trusted network. Substitute the printed port below. This route
+works over USB even with Wi-Fi off. Tap Start and let the browser enter fullscreen.
+
+```powershell
+$port = 4318
+adb -s $serial reverse --no-rebind tcp:$port tcp:$port
+adb -s $serial shell "am start -a android.intent.action.VIEW -d 'http://127.0.0.1:$port/b?presets=low,medium,high&runs=full&scenes=chase,woods,flight' -p com.android.chrome"
+# After the results have arrived, remove only the mapping just created.
+pnpm bench --results
+adb -s $serial reverse --remove tcp:$port
+```
+
+Stop that server with Ctrl+C. Low and Medium auto render one pixel per CSS pixel.
+High uses device pixel ratio. The standard profiler forces 1600 × 900 at 1×, so
+it can overshoot Low and undershoot High. Always record actual canvas dimensions,
+browser, preset, scene, frame count, interruptions and thermal or battery constraints.
+
 ## On a phone or a headset
 
 - **The benchmark**, every couple of weeks or after a large visual change:
