@@ -655,8 +655,7 @@ function saveCalibration(controller: ControllerProfile) {
     // What the same controller's channels depend on, for guessing them for other players.
     id: p.id, browser: browserSummary(), standard: p.standard, axes: p.axes, buttons: p.buttons,
   });
-  save();
-  reset();
+  save(); // the flight goes on where it was
 }
 
 /** Settings > Controls: another saved (or pasted) calibration for the connected controller. Its own name stays. */
