@@ -101,7 +101,8 @@ export interface FlightModel {
    * When `spawn.agl > 0`, starts airborne at that height above `at` moving forward at `spawn.speed`.
    */
   reset(at: Vec3, heading?: number, spawn?: SpawnOptions): void;
-  step(controls: Controls, dt: number, world: World): void;
+  /** time: the simulation's clock (s), for the air's gusts; 0 when the caller has none. */
+  step(controls: Controls, dt: number, world: World, time?: number): void;
 }
 
 /**

@@ -32,7 +32,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Glider:
       - [ ] An airplane without a motor.
       - [ ] Thermals, later.
-      - [ ] Slope lift, later (with flight model step 5).
 - [ ] Training mode: guided lessons across all five disciplines, from taxiing to landing
       (see [TRAINING.md](../TRAINING.md)). Phases 1–5 are built: core runner & spawns, pooled 3D
       markers & pulsing surface callouts, weighted 70% grading & timer, redesigned training

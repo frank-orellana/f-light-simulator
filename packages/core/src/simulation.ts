@@ -48,7 +48,7 @@ export class Simulation {
       this.time += STEP;
       for (const [id, model] of this.aircraft) {
         const { onGround, crashed } = model.state;
-        model.step(controlsFor(id), STEP, this.world);
+        model.step(controlsFor(id), STEP, this.world, this.time);
         const now = model.state;
         if (!crashed && now.crashed) this.emit('crash', id);
         else if (onGround && !now.onGround) this.emit('takeoff', id);

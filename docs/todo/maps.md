@@ -41,7 +41,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Map editor (RACING.md, "Map editor"); shares the track builder's selection, gizmos and
       undo:
       - [ ] A prop catalogue (tunnels, playgrounds, furniture, buildings) with collision boxes.
-      - [ ] Turned boxes in the physics.
       - [ ] An objects file per map (see Map content boundary in DECISIONS.md).
       - [ ] Placing and editing map objects in the editor.
 - [ ] Indoor maps (RACING.md, "Indoor maps"):
