@@ -5,7 +5,8 @@
   "description": "Controller manager for f-light simulator: browses, edits, captures and ships the controller database on the server (docs/CONTROLLER_DB.md). A dev tool, like the track builder.",
   "scripts": {
     "dev": "vite --host",
-    "build": "vue-tsc --noEmit && tsc --noEmit -p tsconfig.node.json"
+    "build": "vue-tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "test": "node --import ./test/extensionless.mjs --test test/*.test.ts"
   },
   "dependencies": {
     "@babylonjs/core": "^9.40.0",
