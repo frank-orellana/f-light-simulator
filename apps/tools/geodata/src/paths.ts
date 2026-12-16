@@ -15,7 +15,7 @@ export const BUILD_CACHE = resolve(process.env.F_LIGHT_BUILD_CACHE ?? join(CACHE
 /** Built places (build-place): places/<slug>/place.json and its files, places/index.json. */
 export const PLACES_DIR = resolve(process.env.F_LIGHT_PLACES ?? join(DATA, 'places'));
 /** Bundled flagship places shipped inside apps/web/public/places/. */
-export const WEB_PLACES_DIR = resolve(ROOT, '../web/public/places');
+export const WEB_PLACES_DIR = resolve(ROOT, '../../web/public/places');
 /** Static web UI directory. */
 export const PUBLIC_DIR = join(ROOT, 'public');
 /** Polite User-Agent sent on upstream HTTP requests. */
