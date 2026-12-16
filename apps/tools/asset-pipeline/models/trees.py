@@ -648,10 +648,10 @@ for v in KINDS:   # bottom up in the billboards' pictures, left to right in the 
     scene.view_settings.view_transform = 'Standard'
 
 
-def bounds(views, margin):
+def bounds(views, margin, threshold=0.3):
     """The part of the views (alike in size) that shows anything: left, bottom, right, top, 0 to 1.
     The game draws no more of the quads: empty pixels cost as much as a tree's."""
-    seen = np.max([v[..., 3] for v in views], axis=0) > 0.3
+    seen = np.max([v[..., 3] for v in views], axis=0) > threshold
     size = seen.shape[0]
     ys, xs = np.where(seen)
     low = [max(0, int(v.min()) - margin) / size for v in (xs, ys)]
@@ -705,6 +705,8 @@ size = sprigs[0].shape[0]
 ys, xs = np.where(np.max([s[..., 3] for s in sprigs], axis=0) > 0)
 border = min(xs.min(), ys.min(), size - 1 - xs.max(), size - 1 - ys.max())
 crops['sprigScale'] = 1 - 2 * max(0, int(border) - 8) / size
+# glTF UVs run from the top of the PNG. Blender writes the bottom scanline first.
+crops['sprigs'] = [bounds([s[::-1]], 8, 0) for s in sprigs[2:] + sprigs[:2]]
 cover = [full(s) for s in sprigs]
 json.dump({kind: {
     'height': round(height, 4),
