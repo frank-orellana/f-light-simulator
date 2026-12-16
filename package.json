@@ -17,8 +17,8 @@
     "db:pull": "pnpm --filter @f-light/server db:pull",
     "controllers:export": "pnpm --filter @f-light/server controllers:export",
     "controllers:sdl-names": "node scripts/import-sdl-names.ts",
-    "models": "pnpm --filter @f-light/tools models",
-    "trees": "pnpm --filter @f-light/tools trees"
+    "models": "pnpm --filter asset-pipeline models",
+    "trees": "pnpm --filter asset-pipeline trees"
   },
   "engines": {
     "node": ">=22.18"

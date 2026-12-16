@@ -2,7 +2,6 @@ packages:
   - apps/*
   - apps/tools/*
   - packages/*
-  - tools
 
 # pnpm blocks dependency build scripts unless listed. Vite needs esbuild; wrangler needs workerd.
 allowBuilds:

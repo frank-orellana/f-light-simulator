@@ -161,7 +161,7 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] Floating race poles count a pass above and below them, like a bar past its ends. The
       shared pole/bar/inclined-pole component remains a Race mode follow-up in TODO.md.
 - [x] Racer 5 (five-inch, 4S): a second QuadSpec on the same model; open props, built by
-      tools/models/racer.py.
+      apps/tools/asset-pipeline/models/racer.py.
 - [x] Training pursuit: moving 3D orb along a Catmull-Rom spline with adaptive pacing, halo
       progress ring, and ribbon trail (`packages/core/src/training.ts`, `render/training.ts`),
       integrated into `rc-plane-turns`, `fpv-drone-forward`, and `rc-heli-forward`.

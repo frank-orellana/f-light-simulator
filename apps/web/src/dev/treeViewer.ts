@@ -1,7 +1,7 @@
 // Developers' tree viewer (pnpm dev, then /trees.html): every kind of tree in its levels of
 // detail, a row each: near (trunk, leaf clusters and core), billboards and the impostor, each a
 // tree 15 m tall, lit and shadowed as in the game, with an orbit camera. To tune the models
-// made by tools/models/trees.py (docs/TREES.md).
+// made by apps/tools/asset-pipeline/models/trees.py (docs/TREES.md).
 // Not for players: its text is not translated, and it is not in the build.
 //   ?solids=1 (what the physics makes solid, in red over the near trees)
 //   ?season=summer|autumn  &alpha=<rad>&beta=<rad>&radius=<m> (camera)

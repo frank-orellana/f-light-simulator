@@ -1,0 +1,17 @@
+{
+  "name": "asset-pipeline",
+  "description": "Build-time asset tools for f-light simulator: builds the aircraft and tree models with Blender from the specs in packages/core, and the branding check of everything shipped (docs/aircraft-references.md).",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "test": "node --test brand/*.test.ts models/*.test.ts && node brand/check.ts",
+    "brand": "node brand/check.ts",
+    "models": "node models/build.ts",
+    "trees": "node models/trees.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3"
+  }
+}

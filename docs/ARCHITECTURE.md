@@ -12,7 +12,7 @@
 | `apps/tools/race-track-builder` | track builder, a dev tool (RACING.md): panels, gizmos, picking; saves tracks into core through its Vite dev server | core, `apps/web/src` by path (renderer, places); local translations |
 | `apps/tools/controller` | controller manager, a dev tool (CONTROLLER_DB.md): edits, captures and ships the controller database through the server's API | core, `apps/web/src` by path (VR board); local translations |
 | `apps/tools/geodata` | place and terrain data tools (`pnpm build-place <ICAO>`, `pnpm world-terrain`; see TERRAIN.md) | core |
-| `tools` | build-time generators, run by hand: `pnpm models` (aircraft GLBs, Blender: `airplane.py`, `quad.py`), `pnpm trees` (tree models and impostors, Blender: `trees.py`; TREES.md); `brand/` checks the build for forbidden brand terms | core |
+| `apps/tools/asset-pipeline` | build-time generators, run by hand: `pnpm models` (aircraft GLBs, Blender: `airplane.py`, `quad.py`), `pnpm trees` (tree models and impostors, Blender: `trees.py`; TREES.md); `brand/` checks the build for forbidden brand terms | core |
 
 `@f-light/core` is source-only: `import { x } from '@f-light/core/input'` resolves to
 `packages/core/src/input.ts`; Vite and wrangler bundle it.

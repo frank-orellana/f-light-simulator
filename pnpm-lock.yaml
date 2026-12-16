@@ -30,6 +30,15 @@ importers:
         specifier: ^4.171.1
         version: 4.173.1(@types/node@22.20.8)
 
+  apps/tools/asset-pipeline:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.8
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   apps/tools/controller:
     dependencies:
       '@babylonjs/core':
@@ -155,15 +164,6 @@ importers:
       '@2toad/profanity':
         specifier: 3.3.0
         version: 3.3.0
-    devDependencies:
-      '@types/node':
-        specifier: ^22.20.7
-        version: 22.20.8
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
-
-  tools:
     devDependencies:
       '@types/node':
         specifier: ^22.20.7

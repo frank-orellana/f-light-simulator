@@ -345,7 +345,7 @@ The plan is TREES.md; steps in its order.
 - [x] Check the fade on Low (no antialiasing): trees at the edge of their reach dither as
       dots. If it shows too much, a longer fade, or a smoother 8 × 8 pattern. 2026-12-16: the
       8 × 8 pattern (`distanceFade.ts`), for every preset; look at it on Low with `pnpm bench`.
-- [ ] Tree models (tools/models/trees.py, our own Blender script): a species family with
+- [ ] Tree models (apps/tools/asset-pipeline/models/trees.py, our own Blender script): a species family with
       LOD0 leaf cards, LOD1 and hemi-octahedral impostors; KTX2 atlases; alpha to
       coverage. The oak is built end to end (TREES.md Step 3).
       - [ ] Measure the oak on the devices.
@@ -407,7 +407,7 @@ The plan is TREES.md; steps in its order.
         may fit one later).
       - [ ] Tune the prop wash wobble against the real whoop (an estimate).
       - [ ] Tune ground effect against the real whoop (an estimate).
-      - [ ] The model (tools/models/quad.py): its canopy cheeks are still blocks.
+      - [ ] The model (apps/tools/asset-pipeline/models/quad.py): its canopy cheeks are still blocks.
       - [ ] The model: the props are flat blades in a blur disc when spinning, no motion blur.
 - [ ] Racer 5 follow-ups: tuning against a real 5" blackbox like the whoop's. Crash speeds are
       per quad now (`QuadSpec.crash`); the racer keeps the defaults (6 m/s landing, 7 m/s frame).
@@ -452,7 +452,7 @@ The plan is TREES.md; steps in its order.
 
 ## Aircraft models
 - [ ] 3D models: `pnpm models` builds each airplane in Blender from its flight spec
-      (tools/models), to apps/web/public/models. Cadet done (high and low detail). Next:
+      (apps/tools/asset-pipeline/models), to apps/web/public/models. Cadet done (high and low detail). Next:
       - [ ] The Kestrel.
       - [ ] Model detail in the graphics presets (low file on low).
       - [ ] The low file far away (distance LOD).

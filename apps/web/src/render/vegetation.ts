@@ -1,4 +1,4 @@
-// The game's trees (docs/TREES.md), five kinds made by tools/models/trees.py, each drawn in
+// The game's trees (docs/TREES.md), five kinds made by apps/tools/asset-pipeline/models/trees.py, each drawn in
 // up to three levels by distance:
 // - near (Medium and High scenery): the modelled trunk and limbs with photo bark, and leaf
 //   clusters, small pictures of sprigs that always face the camera, lit through from behind
@@ -120,7 +120,7 @@ export async function loadTreeImpostors(scene: Scene): Promise<TreeImpostors> {
   return { info, impostor: picture('impostor.png'), impostorNormal: picture('impostor-normal.png') };
 }
 
-/** Loads the trees from public/trees (tools/models/trees.ts), for this scene. */
+/** Loads the trees from public/trees (apps/tools/asset-pipeline/models/trees.ts), for this scene. */
 export async function loadTrees(scene: Scene): Promise<Trees> {
   const [info, container] = await Promise.all([
     fetch('trees/trees.json').then((r) => r.json() as Promise<TreesInfo>),

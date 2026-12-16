@@ -1,0 +1,47 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { AIRCRAFT } from '../../../../packages/core/src/aircraft.ts';
+import { builderScript, findBlender, markerLine, parseBuildArgs } from './blender.ts';
+
+const BASE = 'C:/Program Files/Blender Foundation';
+
+test('findBlender: BLENDER wins, then the newest default Windows install, then the PATH', () => {
+  const installed = (paths: string[]) => (p: string) => paths.includes(p);
+  assert.equal(findBlender({ BLENDER: '/opt/blender/blender' }, installed([BASE])), '/opt/blender/blender');
+  assert.equal(
+    findBlender({}, installed([BASE, `${BASE}/Blender 4.2/blender.exe`, `${BASE}/Blender 5.1/blender.exe`])),
+    `${BASE}/Blender 5.1/blender.exe`,
+  );
+  // The folder with no known version in it, or no folder at all: Blender on the PATH.
+  assert.equal(findBlender({}, installed([BASE, `${BASE}/Blender 3.6/blender.exe`])), 'blender');
+  assert.equal(findBlender({}, installed([])), 'blender');
+});
+
+test('parseBuildArgs: aircraft ids, and --previews with its folder', () => {
+  assert.deepEqual(parseBuildArgs([]), { ids: [], previews: undefined });
+  assert.deepEqual(parseBuildArgs(['cadet', 'whoop']), { ids: ['cadet', 'whoop'], previews: undefined });
+  assert.deepEqual(parseBuildArgs(['cadet', '--previews', 'out/pics', 'tourer']), { ids: ['cadet', 'tourer'], previews: 'out/pics' });
+  assert.deepEqual(parseBuildArgs(['--previews', 'pics']), { ids: [], previews: 'pics' });
+});
+
+test('builderScript: airplanes, ducted whoops and open-prop quads each get their own script', () => {
+  const byId = (id: string) => AIRCRAFT.find((a) => a.id === id)!.flight!;
+  assert.equal(builderScript(byId('cadet')), 'airplane');
+  assert.equal(builderScript(byId('whoop')), 'quad');
+  assert.equal(builderScript(byId('racer')), 'racer');
+  // Every airplane and quad the game has is built by a script that is here.
+  for (const a of AIRCRAFT) {
+    if (a.flight?.model !== 'airplane' && a.flight?.model !== 'quad') continue;
+    assert.ok(existsSync(join(import.meta.dirname, `${builderScript(a.flight)}.py`)), a.id);
+  }
+});
+
+test('markerLine: the line a script prints when done, or none', () => {
+  const log = 'Blender 5.1\nread spec\nMODEL cadet high 1234 tris\nsaved\n';
+  assert.equal(markerLine(log, 'MODEL'), 'MODEL cadet high 1234 tris');
+  assert.equal(markerLine(log, 'TREES'), undefined);
+  // Only at a line's start.
+  assert.equal(markerLine('no MODEL here\n', 'MODEL'), undefined);
+});

@@ -16,13 +16,13 @@
 #                        (hemi-octahedral), straight colour, alpha = cover
 #   impostor-normal.png  the same views: rg = normal x, y in the view, b = leaves (1) or wood
 #   sprigs.png           4 sprigs, the leaf clusters' pictures (untinted)
-#   bark.jpg, bark-normal.jpg   the trunks' bark (tools/models/textures)
+#   bark.jpg, bark-normal.jpg   the trunks' bark (apps/tools/asset-pipeline/models/textures)
 #   trees.json           what the game needs to draw them
 #   solids.json          what of each kind is solid, for the physics (trees.ts puts it in
 #                        packages/core/src/data): the trunk and thick limbs, and a ball per
 #                        leaf cluster, as big as its picture looks full
 #
-# Leaves and bark are photos (CC0, tools/models/textures). The game's axes (x right, y up,
+# Leaves and bark are photos (CC0, apps/tools/asset-pipeline/models/textures). The game's axes (x right, y up,
 # z forward) are Blender's (-x, z, -y) once the glTF importer has mirrored them.
 import bpy, bmesh, json, math, os, random, sys
 import numpy as np
