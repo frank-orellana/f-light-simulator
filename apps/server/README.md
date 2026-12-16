@@ -83,7 +83,7 @@ secret so `/v1/auth/*` works out of the box (Vite proxies `/api/v1/auth/*` → `
 To test Google or Steam locally, create `apps/server/.dev.vars` (git-ignored):
 
     AUTH_SECRET=<32+ random characters>
-    AUTH_BASE_URL=http://localhost:5173/api
+    AUTH_BASE_URL=http://localhost:5173
     GOOGLE_CLIENT_ID=<google-oauth-client-id>
     GOOGLE_CLIENT_SECRET=<google-oauth-client-secret>
     STEAM_WEB_API_KEY=<steam-web-api-key>

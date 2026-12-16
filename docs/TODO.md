@@ -577,7 +577,7 @@ never store IP addresses. The game stays playable without an account.
       `AccountPanel.vue`):
       - [ ] A Google Cloud project with an OAuth client and consent screen (Frank's Google
         account).
-      - [ ] Redirect URLs for dev (`/api/v1/auth/callback/google`), production web
+      - [ ] Redirect URLs for dev (`http://localhost:5173/v1/auth/callback/google`), production web
         (`/v1/auth/callback/google`), the Electron app and the Capacitor apps.
       - [x] The flow in the web game (`startGoogleAuth` in `platform/account.ts`, redirects back to
         the current URL).

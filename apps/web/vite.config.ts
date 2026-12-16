@@ -126,6 +126,8 @@ export default defineConfig(({ command }) => ({
     // Same-origin API in dev (also from a phone on the LAN): /api/* -> local Worker, the one
     // shared by every copy of the repo unless API_PORT names another (apps/server/scripts/dev.ts).
     proxy: {
+      // Provider redirects use the public auth path directly, without the dev-only /api prefix.
+      '/v1/auth/': { target: `http://127.0.0.1:${process.env.API_PORT ?? 8787}` },
       '/api': { target: `http://127.0.0.1:${process.env.API_PORT ?? 8787}`, rewrite: (path) => path.replace(/^\/api/, '') },
       // Local geodata draft places for zero-copy testing in dev (apps/tools/geodata on :8790).
       '/places-dev': {

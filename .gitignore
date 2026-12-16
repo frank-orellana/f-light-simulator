@@ -8,3 +8,9 @@ dist
 apps/web/public/tiles
 __pycache__/
 .vscode/settings.json
+
+# Worker secrets, including per-environment local overrides.
+apps/server/.dev.vars
+apps/server/.dev.vars.*
+apps/server/.env
+apps/server/.env.*
