@@ -1,6 +1,6 @@
 // Pluggable transactional email seam + localized OTP wording (en, es).
-// Keeping email delivery behind EmailSender lets us plug in the chosen provider
-// (Resend, Postmark, etc.) once decided in docs/TODO.md.
+// The Worker selects a sender using server-only configuration.
+
 
 export type AuthEmailType = 'sign-in' | 'email-verification' | 'forget-password' | 'change-email';
 
@@ -81,3 +81,42 @@ export function buildOtpEmail(
 export const consoleEmailSender: EmailSender = async (msg) => {
   console.log(`[f-light dev email] to=${msg.to} type=${msg.type} locale=${msg.locale} otp=${msg.otp}`);
 };
+
+export interface MailConfig {
+  EMAIL_PROVIDER?: string;
+  EMAIL_FROM?: string;
+  EMAIL_API_KEY?: string;
+}
+
+/** Missing or partial live configuration disables delivery. Never log provider bodies or codes. */
+export function emailSender(config: MailConfig, local: boolean, send: typeof fetch = fetch): EmailSender | undefined {
+  const provider = config.EMAIL_PROVIDER?.trim();
+  if (!provider) return local ? consoleEmailSender : undefined;
+  const from = config.EMAIL_FROM?.trim();
+  const key = config.EMAIL_API_KEY?.trim();
+  if (!from || !key || (provider !== 'resend' && provider !== 'postmark')) return undefined;
+
+  return async ({ to, subject, text }) => {
+    const resend = provider === 'resend';
+    const url = resend ? 'https://api.resend.com/emails' : 'https://api.postmarkapp.com/email';
+    const headers = new Headers({ 'Content-Type': 'application/json', Accept: 'application/json' });
+    if (resend) headers.set('Authorization', 'Bearer ' + key);
+    else headers.set('X-Postmark-Server-Token', key);
+    // Postmark accepts a comma-separated recipient list. Codes must go to one mailbox only.
+    if (!/^[^\s@,;<>]+@[^\s@,;<>]+$/.test(to)) throw new Error('invalid_recipient');
+    const body = resend ? { from, to: [to], subject, text }
+      : { From: from, To: to, Subject: subject, TextBody: text };
+    try {
+      const response = await send(url, {
+        method: 'POST', headers, body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(10000),
+      });
+      if (response.ok) {
+        const result = await response.json() as { id?: string; ErrorCode?: number; MessageID?: string };
+        if (resend ? result.id : result.ErrorCode === 0 && result.MessageID) return;
+      }
+    } catch {
+      // Neither upstream errors nor response text are safe to include in auth logs.
+    }
+    throw new Error('email_delivery_failed');
+  };
+}

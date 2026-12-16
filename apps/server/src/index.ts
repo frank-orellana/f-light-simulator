@@ -2,13 +2,13 @@
 import { createApp } from './app.ts';
 import type { AuthConfig } from './auth.ts';
 import { d1Stores, type D1Like } from './d1/index.ts';
-import { consoleEmailSender } from './email.ts';
+import { emailSender, type MailConfig } from './email.ts';
 
 interface RateLimiter {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
-interface Env {
+interface Env extends MailConfig {
   DB: D1Like;
   ALLOWED_ORIGINS: string; // comma-separated
   RATE_LIMITER: RateLimiter;
@@ -49,8 +49,8 @@ function authConfigFor(env: Env, allowedOrigins: string[]): AuthConfig | undefin
       webApiKey: env.STEAM_WEB_API_KEY || undefined,
       appId: env.STEAM_APP_ID || undefined,
     },
-    // In local dev, log OTP codes to the Worker terminal; production plugs in the chosen email service.
-    sendEmail: env.DEV_WRITES === '1' ? consoleEmailSender : undefined,
+    // Local dev uses the terminal unless a live sender is explicitly configured.
+    sendEmail: emailSender(env, env.DEV_WRITES === '1'),
   };
 }
 
