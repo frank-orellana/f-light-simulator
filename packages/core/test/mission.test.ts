@@ -1,0 +1,139 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { AircraftState, FlightModel } from '../src/flightModel.ts';
+import type { Vec3 } from '../src/math.ts';
+import { MissionError, inZone, parseMission, type Mission } from '../src/mission/mission.ts';
+import { MissionRunner, type MissionEvent } from '../src/mission/runner.ts';
+import { Simulation, STEP } from '../src/simulation.ts';
+
+const state = (position: Vec3, onGround = false, velocity: Vec3 = [0, 0, 0], crashed = false): AircraftState => ({
+  position, velocity, orientation: [0, 0, 0, 1], rates: [0, 0, 0], onGround, crashed,
+});
+
+const delivery = (extra: Record<string, unknown> = {}): Mission => parseMission({
+  version: 1, id: 'delivery', map: 'town',
+  start: { position: [0, 0, 0], heading: 0 },
+  objectives: [
+    { id: 'lift', trigger: { kind: 'takeoff' } },
+    { id: 'gate', trigger: { kind: 'gate', gate: { kind: 'square', position: [0, 5, 50], heading: 0, width: 4, height: 4 } } },
+    { id: 'hover', trigger: { kind: 'zone', zone: { center: [0, 0, 100], radius: 5, above: 10 }, hold: 2 } },
+    { id: 'drop', trigger: { kind: 'landing', zone: { center: [0, 0, 150], radius: 5 }, maxSpeed: 3 } },
+  ],
+  ...extra,
+});
+
+test('parseMission fills defaults and tags the map frame', () => {
+  const m = delivery();
+  assert.equal(m.frame, 'map');
+  assert.equal(m.failOnCrash, true);
+  assert.equal(m.timeLimit, undefined);
+  assert.equal(m.objectives.length, 4);
+});
+
+test('parseMission lists every problem', () => {
+  assert.throws(() => parseMission({
+    version: 2, id: '', map: 'town', frame: 'wgs84', start: { position: [0, 0], heading: 0 },
+    objectives: [
+      { id: 'a', trigger: { kind: 'zone', zone: { center: [0, 0, 0], radius: 0 } } },
+      { id: 'a', trigger: { kind: 'teleport' } },
+    ],
+    timeLimit: -1,
+  }), (e: unknown) => {
+    assert.ok(e instanceof MissionError);
+    for (const p of ['version 2 (expected 1)', 'id', 'frame', 'start', 'a.trigger.zone.radius', 'objectives[1]: id a used twice', 'a.trigger.kind', 'timeLimit']) {
+      assert.ok(e.problems.includes(p), `missing "${p}" in ${e.problems.join(', ')}`);
+    }
+    return true;
+  });
+  assert.throws(() => parseMission({ version: 1, id: 'x', map: 'town', start: { position: [0, 0, 0], heading: 0 }, objectives: [] }), /objectives: none/);
+});
+
+test('inZone: a cylinder, with optional height limits', () => {
+  const z = { center: [10, 2, 10] as Vec3, radius: 3, below: 1, above: 4 };
+  assert.ok(inZone(z, [12, 2, 10]));
+  assert.ok(!inZone(z, [14, 2, 10]), 'too far across');
+  assert.ok(!inZone(z, [10, 7, 10]), 'too high');
+  assert.ok(!inZone(z, [10, 0.5, 10]), 'too low');
+  assert.ok(inZone({ center: [0, 0, 0], radius: 1 }, [0, 500, 0]), 'any height without limits');
+});
+
+test('objectives go in order: takeoff, a gate timed inside the move, a held zone, a slow landing in a zone', () => {
+  const runner = new MissionRunner(delivery());
+  const events: MissionEvent[] = [];
+  runner.on((e) => events.push(e));
+  // A landing first does nothing: the takeoff comes first.
+  runner.handle({ type: 'landing', id: 'p', time: 0.5 }, state([0, 0, 150], true));
+  assert.equal(runner.index, 0);
+  runner.handle({ type: 'takeoff', id: 'p', time: 1 }, state([0, 0.2, 0]));
+  // Through the gate between 2 s and 3 s, three quarters of the way.
+  runner.update(2, state([0, 6, 35]));
+  runner.update(3, state([0, 6, 55]));
+  assert.equal(runner.index, 2);
+  assert.ok(Math.abs(events[1].time - 2.75) < 1e-9, `gate at ${events[1].time}`);
+  // The zone must be held 2 s on end: leaving starts it again.
+  runner.update(4, state([0, 5, 100]));
+  runner.update(5, state([20, 5, 100]));
+  runner.update(6, state([0, 5, 100]));
+  runner.update(7, state([0, 5, 100]));
+  assert.deepEqual(runner.snapshot(7).held, { seconds: 1, needed: 2 });
+  runner.update(8, state([0, 5, 100]));
+  assert.equal(runner.index, 3);
+  // Too fast, then outside the zone, then right.
+  runner.handle({ type: 'landing', id: 'p', time: 10 }, state([0, 0, 150], true, [0, 0, 6]));
+  runner.handle({ type: 'landing', id: 'p', time: 11 }, state([20, 0, 150], true, [0, 0, 1]));
+  assert.equal(runner.phase, 'flying');
+  runner.handle({ type: 'landing', id: 'p', time: 12 }, state([1, 0, 151], true, [0, 0, 1]));
+  assert.equal(runner.phase, 'complete');
+  assert.deepEqual(events.map((e) => e.objective ?? e.type), ['lift', 'gate', 'hover', 'drop', 'complete']);
+  const snap = runner.snapshot(30);
+  assert.equal(snap.time, 12, 'the clock stops at the end');
+  assert.equal(snap.next, null);
+  assert.equal(snap.index, 4);
+});
+
+test('a crash fails the mission unless it allows crashes; the time limit fails it at the limit', () => {
+  const crashy = new MissionRunner(delivery());
+  crashy.handle({ type: 'crash', id: 'p', time: 4 }, state([0, 0, 10], true, [0, 0, 0], true));
+  assert.equal(crashy.phase, 'failed');
+  assert.equal(crashy.reason, 'crash');
+
+  const forgiving = new MissionRunner(delivery({ failOnCrash: false }));
+  forgiving.handle({ type: 'crash', id: 'p', time: 4 }, state([0, 0, 10], true, [0, 0, 0], true));
+  assert.equal(forgiving.phase, 'flying');
+
+  const timed = new MissionRunner(delivery({ timeLimit: 30 }), 100);
+  const events: MissionEvent[] = [];
+  timed.on((e) => events.push(e));
+  timed.update(120, state([0, 0, 0], true));
+  assert.equal(timed.snapshot(120).timeLeft, 10);
+  timed.update(131, state([0, 0, 0], true));
+  assert.equal(timed.phase, 'failed');
+  assert.deepEqual(events, [{ type: 'failed', time: 130, reason: 'timeUp' }]);
+  assert.equal(timed.snapshot(200).time, 30);
+});
+
+test('attach follows one aircraft in the simulation, reading its state at each event', () => {
+  // A stand-in model: climbs off the ground after 0.1 s.
+  let t = 0;
+  const mine = state([0, 0, 0], true);
+  const model = {
+    state: mine,
+    step(_c: unknown, dt: number) { t += dt; mine.onGround = t < 0.1; mine.position = [0, t < 0.1 ? 0 : 1, 0]; },
+    reset() {},
+  } as unknown as FlightModel;
+  const theirs = state([0, 0, 0], true);
+  const other = { state: theirs, step() { theirs.onGround = false; }, reset() {} } as unknown as FlightModel;
+  const sim = new Simulation();
+  sim.add('me', model);
+  sim.add('them', other);
+  const runner = new MissionRunner(parseMission({
+    version: 1, id: 'hop', map: 'town', start: { position: [0, 0, 0], heading: 0 },
+    objectives: [{ id: 'lift', trigger: { kind: 'takeoff' } }],
+  }));
+  const stop = runner.attach(sim, 'me');
+  sim.advance(STEP * 2, () => ({}) as never); // 'them' takes off: not ours
+  assert.equal(runner.phase, 'flying');
+  sim.advance(0.2, () => ({}) as never);
+  assert.equal(runner.phase, 'complete');
+  stop();
+});

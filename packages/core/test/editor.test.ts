@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkTrack, canSave } from '../src/editor/checks.ts';
 import {
-  GATE_DEFAULTS, History, addGate, addSlot, addStep, duplicateGate, headingToNext, moveStep, newTrack, pasteGate, snapToGrid,
+  GATE_DEFAULTS, History, addGate, moveItems, removeItems, addSlot, addStep, duplicateGate, headingToNext, moveStep, newTrack, pasteGate, snapToGrid,
   nextIsBehind, removeGate, removeSlot, removeStep, reverseStep, setSettings, updateGate, updateSlot, wrapAngle,
 } from '../src/editor/edits.ts';
 import { RUN_UP, readTestTrackHash, testFromSlot, testFromStep, testTrackHash } from '../src/editor/testRun.ts';
@@ -192,4 +192,43 @@ test('pasteGate: a copy with its size and rules at a new place; a second start/f
 
 test('snapToGrid rounds across the ground and keeps the height', () => {
   assert.deepEqual(snapToGrid([1.26, 3.33, -0.74], 0.5), [1.5, 3.33, -0.5]);
+});
+
+test('moveItems moves gates and slots as one; a turn swings them about the pivot', () => {
+  let t = newTrack('x', 'town', [0, 0, 0], 0); // sf at [0,0,10], slot s1 at origin
+  t = addGate(t, 'square', [0, 2, 20], 0).track; // g1, in the air
+  const moved = moveItems(t, [{ type: 'gate', id: 'sf' }, { type: 'gate', id: 'g1' }, { type: 'slot', id: 's1' }], [5, 0, 0]);
+  assert.deepEqual(moved.gates.map((g) => g.position), [[5, 0, 10], [5, 2, 20]]);
+  assert.deepEqual(moved.slots[0].position, [5, 0, 0]);
+  assert.equal(t.gates[0].position[0], 0, 'the old track is unchanged');
+  // A quarter turn about the slot: north of it becomes east of it, and the headings turn too.
+  const turned = moveItems(t, [{ type: 'gate', id: 'sf' }, { type: 'slot', id: 's1' }], [0, 0, 0], Math.PI / 2, [0, 0, 0]);
+  near(turned.gates[0].position[0], 10, 1e-3);
+  near(turned.gates[0].position[2], 0, 1e-3);
+  near(turned.gates[0].heading, Math.PI / 2);
+  near(turned.slots[0].heading, Math.PI / 2);
+  assert.deepEqual(turned.gates[1], t.gates[1], 'a gate not picked stays');
+});
+
+test('moveItems keeps gates on the ground on a level move; a climb lifts them all', () => {
+  let t = newTrack('x', 'town', [0, 0, 0], 0);
+  t = addGate(t, 'square', [0, 3, 20], 0).track; // g1: 3 m up, over ground at 0
+  const ground = (x: number) => x / 10; // a slope
+  const items = [{ type: 'gate' as const, id: 'sf' }, { type: 'gate' as const, id: 'g1' }];
+  const level = moveItems(t, items, [10, 0, 0], 0, [0, 0, 0], ground);
+  assert.equal(level.gates[0].position[1], 1, 'on the ground before, on it after');
+  assert.equal(level.gates[1].position[1], 3, 'in the air: its height kept');
+  const up = moveItems(t, items, [0, 2, 0], 0, [0, 0, 0], ground);
+  assert.deepEqual(up.gates.map((g) => g.position[1]), [2, 5]);
+});
+
+test('removeItems deletes several gates, their steps and slots at once', () => {
+  let t = newTrack('x', 'town', [0, 0, 0], 0);
+  t = addGate(t, 'square', [0, 0, 20], 0).track;
+  t = addGate(t, 'square', [0, 0, 30], 0).track;
+  t = addSlot(t, [3, 0, 0], 0).track;
+  const left = removeItems(t, [{ type: 'gate', id: 'g1' }, { type: 'gate', id: 'g2' }, { type: 'slot', id: 's2' }]);
+  assert.deepEqual(left.gates.map((g) => g.id), ['sf']);
+  assert.deepEqual(left.sequence, [{ gate: 'sf' }]);
+  assert.deepEqual(left.slots.map((s) => s.id), ['s1']);
 });

@@ -4,8 +4,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { canSave, checkTrack, type TrackIssue } from '@f-light/core/editor/checks';
 import {
-  History, addGate, addSlot, addStep, duplicateGate, headingToNext, pasteGate, snapToGrid, moveStep, newTrack, removeGate, removeSlot,
-  removeStep, reverseStep, setSettings, updateGate, updateSlot, type GatePatch, type TrackSettings,
+  History, addGate, addSlot, addStep, duplicateGate, headingToNext, moveItems, pasteGate, snapToGrid, moveStep, newTrack, removeGate,
+  removeItems, removeSlot, removeStep, reverseStep, setSettings, updateGate, updateSlot, type GatePatch, type TrackSettings,
 } from '@f-light/core/editor/edits';
 import { testFromSlot, testFromStep, testTrackHash } from '@f-light/core/editor/testRun';
 import { trackToJson } from '@f-light/core/editor/trackJson';
@@ -37,6 +37,11 @@ const track = shallowRef<RaceTrack>(edits.track);
 /** The track as it is on disk; null: never saved (new or imported). */
 const saved = shallowRef<RaceTrack | null>(edits.track);
 const selection = ref<Selection | null>(null);
+/** Others picked along with the selection (Shift+click): they move, turn and go with it. */
+const others = ref<Selection[]>([]);
+const same = (a: Selection, b: Selection | null) => !!b && a.type === b.type && a.id === b.id;
+const isPicked = (type: Selection['type'], id: string) =>
+  same({ type, id }, selection.value) || others.value.some((o) => o.type === type && o.id === id);
 const mode = ref<GizmoMode>('move');
 const message = ref('');
 const busy = ref(false);
@@ -68,12 +73,33 @@ function show(next: RaceTrack) {
   canUndo.value = edits.canUndo;
   canRedo.value = edits.canRedo;
   // The selection may be gone (undo of an add, a delete).
+  const exists = (s: Selection) => (s.type === 'gate' ? next.gates : next.slots).some((x) => x.id === s.id);
   const sel = selection.value;
-  if (sel && !(sel.type === 'gate' ? next.gates : next.slots).some((x) => x.id === sel.id)) pick(null);
+  const kept = others.value.filter(exists);
+  if (sel && !exists(sel)) pick(kept.pop() ?? null, false, kept);
+  else if (kept.length !== others.value.length) pick(sel, false, kept);
 }
-function pick(next: Selection | null) {
+/**
+ * Picks a gate or slot (null: none). add (Shift+click): picks it along with the others, or
+ * leaves it out if it was picked; the last one picked gets the gizmos and the panel.
+ */
+function pick(next: Selection | null, add = false, keep: Selection[] = []) {
+  let rest = keep;
+  if (add && next) {
+    const all = [...others.value, ...(selection.value ? [selection.value] : [])];
+    if (all.some((s) => same(s, next))) {
+      rest = all.filter((s) => !same(s, next));
+      next = rest.pop() ?? null;
+    } else rest = all;
+  }
   selection.value = next;
-  viewport?.select(next);
+  others.value = next ? rest : [];
+  viewport?.select(next, others.value);
+}
+/** Every gate picked (Ctrl+A). */
+function pickAllGates() {
+  const all = track.value.gates.map((g): Selection => ({ type: 'gate', id: g.id }));
+  pick(all.pop() ?? null, false, all);
 }
 const undo = () => show(edits.undo());
 const redo = () => show(edits.redo());
@@ -283,8 +309,10 @@ function duplicate() {
 function remove() {
   const sel = selection.value;
   if (!sel) return;
+  const group = others.value;
   pick(null);
-  edit(sel.type === 'gate' ? removeGate(track.value, sel.id) : removeSlot(track.value, sel.id));
+  if (group.length) edit(removeItems(track.value, [sel, ...group]));
+  else edit(sel.type === 'gate' ? removeGate(track.value, sel.id) : removeSlot(track.value, sel.id));
 }
 function focusSelection() {
   const pose = gate.value ?? slot.value;
@@ -376,7 +404,16 @@ let previewAt = 0;
 function onDrag(sel: Selection, position: Vec3, heading: number, done: boolean) {
   const base = edits.track;
   let next: RaceTrack;
-  if (sel.type === 'gate') {
+  const group = others.value;
+  if (group.length && viewport) {
+    // Several picked: they follow the dragged one, turning about it as it turns.
+    const from = sel.type === 'gate' ? base.gates.find((x) => x.id === sel.id) : base.slots.find((x) => x.id === sel.id);
+    if (!from) return;
+    const at: Vec3 = sel.type === 'gate' ? from.position : [from.position[0], viewport.groundAt(from.position[0], from.position[2]), from.position[2]];
+    const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
+    const dy = sel.type === 'gate' ? position[1] - at[1] : 0;
+    next = moveItems(base, [sel, ...group], [x - at[0], Math.abs(dy) < 1e-6 ? 0 : dy, z - at[2]], heading - from.heading, at, viewport.groundAt);
+  } else if (sel.type === 'gate') {
     const g = base.gates.find((x) => x.id === sel.id);
     if (!g || !viewport) return;
     // A gate standing on the ground stays on it as it moves.
@@ -411,6 +448,7 @@ function onKey(e: KeyboardEvent) {
   else if (ctrl && e.key.toLowerCase() === 'v') paste();
   else if (!ctrl && e.key.toLowerCase() === 'g') snap.value = !snap.value;
   else if (ctrl && e.key.toLowerCase() === 's') void save();
+  else if (ctrl && e.key.toLowerCase() === 'a') pickAllGates();
   else if (e.key === 'Delete' || e.key === 'Backspace') remove();
   else if (!ctrl && e.key.toLowerCase() === 'w') setMode('move');
   else if (!ctrl && e.key.toLowerCase() === 'e') setMode('turn');
@@ -423,7 +461,7 @@ const beforeUnload = (e: BeforeUnloadEvent) => { if (dirty.value) e.preventDefau
 
 onMounted(async () => {
   viewport = createViewport(canvas.value!, {
-    select: pick,
+    select: (next, add) => pick(next, add),
     drag: onDrag,
     error: (m) => { message.value = m; },
   });
@@ -482,11 +520,11 @@ onBeforeUnmount(() => {
         <ol class="steps">
           <li
             v-for="(s, i) in track.sequence" :key="i"
-            :class="{ on: selection?.type === 'gate' && selection.id === s.gate, drop: dragTo === i && dragFrom !== i }"
+            :class="{ on: isPicked('gate', s.gate), drop: dragTo === i && dragFrom !== i }"
             draggable="true" :title="tb.tips.dragStep"
             @dragstart="dragFrom = i" @dragover.prevent="dragTo = i" @drop.prevent="dropStep(i)" @dragend="dragFrom = dragTo = null"
           >
-            <button class="link" :title="tb.tips.pickStep" @click="pick({ type: 'gate', id: s.gate }); focusSelection()">
+            <button class="link" :title="tb.tips.pickStep" @click="pick({ type: 'gate', id: s.gate }, $event.shiftKey); if (!$event.shiftKey) focusSelection()">
               {{ i + 1 }}. {{ stepLabel(s.gate) }}<i v-if="s.reverse"> · {{ tb.reversed }}</i>
             </button>
             <span class="tools">
@@ -501,8 +539,8 @@ onBeforeUnmount(() => {
       <section>
         <h2>{{ tb.slots }}</h2>
         <ul class="steps">
-          <li v-for="s in track.slots" :key="s.id" :class="{ on: selection?.type === 'slot' && selection.id === s.id }">
-            <button class="link" :title="tb.tips.pickSlot" @click="pick({ type: 'slot', id: s.id }); focusSelection()">{{ tb.slot(s.id) }}</button>
+          <li v-for="s in track.slots" :key="s.id" :class="{ on: isPicked('slot', s.id) }">
+            <button class="link" :title="tb.tips.pickSlot" @click="pick({ type: 'slot', id: s.id }, $event.shiftKey); if (!$event.shiftKey) focusSelection()">{{ tb.slot(s.id) }}</button>
           </li>
         </ul>
       </section>
@@ -579,6 +617,10 @@ onBeforeUnmount(() => {
     </main>
 
     <aside class="right">
+      <p v-if="others.length" class="hint picked">
+        {{ tb.pickedMore(others.length) }}
+        <button :title="tb.tips.removePicked" class="danger" @click="remove">{{ tb.removePicked(others.length + 1) }}</button>
+      </p>
       <section v-if="gate">
         <h2>{{ tb.gate(gate.id) }}</h2>
         <label :title="tb.tips.fields.kind">{{ tb.fields.kind }}
@@ -714,6 +756,7 @@ button.link { background: none; border: none; padding: 2px 0; text-align: left; 
 .chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; color: #a9bac9; font-size: 12px; }
 .chip { padding: 2px 8px; border-radius: 12px; }
 .hint { color: #8fa1b3; }
+.picked { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; color: #9fd4ff; }
 .issues { list-style: none; margin: 0; padding: 0; }
 .issues li.error { color: #ff8f80; }
 .issues li.warning { color: #ffc98a; }

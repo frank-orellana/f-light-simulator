@@ -415,6 +415,13 @@ Every lesson ID below matches `packages/core/src/data/tutorials.json` and
 160 m RC strip at `x = 0`, 700 m main runway at `x = 70`, apron at `x = 100`, flat roof at
 `[-42, 6, -20]`, RC pilot at `[-12, 1.7, -30]`).
 
+Checklists as steps (2026-12-16, core `lessons/checklist.ts`): `checklistSteps(kind, phase)`
+makes one step per item of a full-size checklist phase (`checklists.ts`), shown in the
+checklist's own words with its key. Items the controls show (flaps, parking brake, engine,
+throttle, brakes, collective, pedals) pass once they are so; the others are read (a `wait`
+goal). Not graded (weight 0). Used now: Before takeoff at the start of `real-plane-takeoff`,
+Before lift-off at the start of `real-heli-hover`.
+
 ### Track 1: RC planes (`rcPlane` — Cadet 140, Kestrel 160 · Ground view)
 
 | Lesson ID | Assist | Anchor & spawn | Steps (goals & 3D markers) |

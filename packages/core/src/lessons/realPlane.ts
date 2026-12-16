@@ -1,5 +1,6 @@
 // Full-size airplane training track (Tourer) in cockpit view on the 700 m main runway.
 import type { LessonDefinition, ZoneSpec } from '../training.ts';
+import { checklistSteps } from './checklist.ts';
 
 // Hold-short box sits on connector A2 (world [89, 0, -180], facing west toward the main runway),
 // expressed relative to `apronTaxi` ([102, 0, -68], heading Math.PI south).
@@ -118,6 +119,8 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
     recommendedView: 'cockpit',
     spawn: { anchor: 'mainRunway' },
     steps: [
+      // The checklist first, as a pilot reads it before the takeoff.
+      ...checklistSteps('airplane', 'beforeTakeoff'),
       {
         id: 'full-power',
         promptKey: 'realPlaneTakeoff.fullPower',

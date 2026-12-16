@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { sticksFor, type ControlName, type StickMode } from '@f-light/core/input';
+import { CHECKLISTS, type ChecklistKind } from '@f-light/core/checklists';
 import type { KeyAction } from '@f-light/core/keys';
 import type { ControllerType } from '@f-light/core/profile';
 import type { TrainingSnapshot } from '@f-light/core/training';
@@ -19,8 +20,21 @@ const emit = defineEmits<{ retryStep: []; restartLesson: []; skipStep: [] }>();
 const lessonName = computed(() =>
   t.tutorials[props.snapshot.tutorialId as keyof typeof t.tutorials]?.name ?? props.snapshot.tutorialId);
 
+/** A checklist item's step (core lessons/checklist.ts): the checklist's own words, and its key. */
+const checklistCopy = computed(() => {
+  const [head, kind, phase, item] = props.snapshot.promptKey.split('.');
+  const words = head === 'checklist' ? t.checklist.items[kind]?.[item] : undefined;
+  if (!words) return undefined;
+  const key = CHECKLISTS[kind as ChecklistKind]
+    ?.find((p) => p.id === phase)?.items.find((i) => i.id === item) as { key?: KeyAction } | undefined;
+  const code = key?.key && keyHints.value?.[key.key];
+  return {
+    prompt: t.training.checklistItem(t.checklist.phases[kind]?.[phase] ?? phase, words),
+    hint: code ? t.training.checklistKey(keyLabel(code)) : t.training.checklistRead,
+  };
+});
 const stepCopy = computed(() =>
-  t.training.steps[props.snapshot.promptKey as keyof typeof t.training.steps]);
+  t.training.steps[props.snapshot.promptKey as keyof typeof t.training.steps] ?? checklistCopy.value);
 
 const KEYS: Record<ControlName, [KeyAction, KeyAction]> = {
   yaw: ['yawLeft', 'yawRight'],

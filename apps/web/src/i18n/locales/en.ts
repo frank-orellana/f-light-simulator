@@ -703,6 +703,9 @@ export const en = {
       steerRight: 'Drifting left — steer right back to the strip',
     },
     speedGood: 'Good speed — hold steady',
+    checklistItem: (phase: string, item: string) => `${phase} checklist: ${item}`,
+    checklistKey: (key: string) => `Do it now (key ${key}), or check it is already so.`,
+    checklistRead: 'Check it, then the checklist moves on.',
     liveCues: {
       stall: 'Lower nose or add power',
       lowRpm: 'Lower collective — low RPM',

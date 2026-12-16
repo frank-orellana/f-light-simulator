@@ -1,11 +1,14 @@
 // The builder's 3D view: the game's own renderer (the map, its scenery and the race's gates,
 // drawn as races draw them) under a free camera, plus what editing needs: invisible boxes to
-// pick gates and slots with, and gizmos to move and turn the one picked.
+// pick gates and slots with, and gizmos to move and turn the one picked (with the others
+// picked along with it, which show as outlines).
 import '@babylonjs/core/Culling/ray'; // scene.pick
 import { GizmoManager } from '@babylonjs/core/Gizmos/gizmoManager';
 import { Quaternion } from '@babylonjs/core/Maths/math.vector';
 import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AircraftState } from '@f-light/core/flightModel';
@@ -19,8 +22,8 @@ export type Selection = { type: 'gate' | 'slot'; id: string };
 export type GizmoMode = 'move' | 'turn';
 
 export interface ViewportEvents {
-  /** A gate or slot was clicked (null: empty space). */
-  select(selection: Selection | null): void;
+  /** A gate or slot was clicked (null: empty space); add: with Shift, to pick it along with the others. */
+  select(selection: Selection | null, add: boolean): void;
   /** The selected gate or slot is being dragged (done: let go). */
   drag(selection: Selection, position: Vec3, heading: number, done: boolean): void;
   /** A shader failed to compile. */
@@ -30,7 +33,8 @@ export interface ViewportEvents {
 export interface Viewport {
   setMap(map: FieldMap): void;
   setTrack(track: RaceTrack): void;
-  select(selection: Selection | null): void;
+  /** The picked gate or slot (gizmos, panel), and others picked along with it. */
+  select(selection: Selection | null, others?: readonly Selection[]): void;
   setMode(mode: GizmoMode): void;
   /** Moves the camera to look at a point from `radius` m. */
   focus(at: Vec3, radius?: number): void;
@@ -50,6 +54,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   let map: FieldMap | undefined;
   let track: RaceTrack | undefined;
   let selection: Selection | null = null;
+  let others: readonly Selection[] = [];
   const graphics = { ...defaultGraphics(), shadows: 'off' as const };
   // No aircraft: an empty pose where the camera looks keeps the sun's shadows there.
   const parked: AircraftState = {
@@ -67,6 +72,19 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   // Pick boxes: invisible (never drawn; picked by name), one per gate and slot.
   let picks: AbstractMesh[] = [];
   const root = new TransformNode('builderPicks', scene);
+  // With several picked, each shows its pick box as an outline: the gizmos sit on one only.
+  const outline = new StandardMaterial('builderPicked', scene);
+  outline.wireframe = true;
+  outline.disableLighting = true;
+  outline.emissiveColor = new Color3(0.4, 0.8, 1);
+  const isPicked = (meta: Selection) => others.length > 0
+    && [selection, ...others].some((s) => s && s.type === meta.type && s.id === meta.id);
+  function showPicked() {
+    for (const box of picks) {
+      box.material = outline;
+      box.isVisible = isPicked(box.metadata as Selection);
+    }
+  }
 
   function buildPicks() {
     for (const m of picks) m.dispose();
@@ -98,6 +116,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
       box.metadata = { type: 'slot', id: s.id };
       picks.push(box);
     }
+    showPicked();
   }
 
   // The gizmos hold an anchor where the selection stands; dragging it moves the selection.
@@ -219,7 +238,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   const onUp = (e: PointerEvent) => {
     if (!down || e.button !== 0) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-    if (moved < CLICK) events.select(down.hit);
+    if (moved < CLICK) events.select(down.hit, e.shiftKey);
     down = undefined;
   };
   canvas.addEventListener('pointerup', onUp);
@@ -244,8 +263,10 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
       buildPicks();
       if (!dragging) placeAnchor();
     },
-    select(next) {
+    select(next, more = []) {
       selection = next;
+      others = next ? more : [];
+      showPicked();
       applyMode();
       placeAnchor();
       showProgress();
