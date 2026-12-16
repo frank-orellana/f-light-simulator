@@ -8,7 +8,6 @@
 import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import type { Engine } from '@babylonjs/core/Engines/engine';
-import { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation';
 import type { InternalTexture } from '@babylonjs/core/Materials/Textures/internalTexture';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { browserSummary } from '../platform/telemetry';
@@ -175,8 +174,6 @@ function loadingDetails() {
 export function createBench(getRenderer: () => Renderer, setView: (view: View) => void) {
   const { scene } = getRenderer();
   const engine = scene.getEngine() as Engine;
-  const counters = new SceneInstrumentation(scene);
-  counters.captureActiveMeshesEvaluationTime = true;
   const started = Math.round(performance.now());
   let loaded = 0, loading: ReturnType<typeof loadingDetails> | undefined, shaders = 0;
   engine.onAfterShaderCompilationObservable.add(() => { shaders++; });
@@ -337,6 +334,10 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     const maps = scene.lights.filter((light) => light.name.startsWith('sceneryShade'))
       .flatMap((light) => light.getShadowGenerator()?.getShadowMap() ?? [])
       .map((map) => ({ map, seen: map.onAfterRenderObservable.add(() => { if (drawing) shadowDraws++; }) }));
+    // Babylon's counter retains only the last camera (just the radio display in ground).
+    let evaluationStart = 0, evaluationMs = 0;
+    const evaluating = scene.onBeforeActiveMeshesEvaluationObservable.add(() => { evaluationStart = performance.now(); });
+    const evaluated = scene.onAfterActiveMeshesEvaluationObservable.add(() => { evaluationMs += performance.now() - evaluationStart; });
     const long: LongFrame[] = [];
     const made = () => ({ shaders, meshes: scene.meshes.length, textures: engine.getLoadedTexturesCache().length });
     let before = made();
@@ -350,7 +351,8 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
         cpu.push(cost.cpu);
         sim.push(cost.sim);
         scenery.push(cost.scenery);
-        culling.push(counters.activeMeshesEvaluationTimeCounter.current);
+        culling.push(evaluationMs);
+        evaluationMs = 0;
         draws.push(cost.draws);
         triangles.push(cost.triangles / 1000);
         const gpuTime = engine.getGPUFrameTimeCounter().current / 1e6;
@@ -373,6 +375,8 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
         done();
       });
     });
+    scene.onBeforeActiveMeshesEvaluationObservable.remove(evaluating);
+    scene.onAfterActiveMeshesEvaluationObservable.remove(evaluated);
     scene.onBeforeRenderTargetsRenderObservable.remove(begin);
     scene.onAfterRenderTargetsRenderObservable.remove(end);
     for (const { map, seen } of maps) map.onAfterRenderObservable.remove(seen);
