@@ -43,10 +43,17 @@
      "url": "https://support.thrustmaster.com/en/product/t-flight-hotas-one-en/",
      "at": "2026-12-14",
      "title": "Thrustmaster support: T.Flight HOTAS One"
+    },
+    {
+     "kind": "web",
+     "url": "https://github.com/brammmers/edrefcard2/blob/main/www/scripts/bindingsData.py",
+     "at": "2026-12-16",
+     "title": "EDRefCard 2: device button layouts (TFlightHotasOne)",
+     "note": "Same template as the PS4 HOTAS 4 (PlayStation names): stick buttons 1-4, throttle face 5-8, throttle back 9-10, 11-12 the base buttons (VIEW and MENU here, a guess); axes X, Y, twist Rz, throttle Z, rocker"
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797379200000
   },
   {
    "id": "nintendo-switch-pro",
@@ -2294,6 +2301,118 @@
     "y": 30
    },
    "momentary": true
+  },
+  {
+   "id": "nintendo-joy-con-l/up",
+   "modelId": "nintendo-joy-con-l",
+   "label": "Up button",
+   "short": "▲",
+   "kind": "button",
+   "order": 10,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-16",
+     "title": "Wikipedia: Joy-Con"
+    },
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-16",
+     "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797379200000,
+   "momentary": true,
+   "where": "face, below the stick (a d-pad when docked)"
+  },
+  {
+   "id": "nintendo-joy-con-l/down",
+   "modelId": "nintendo-joy-con-l",
+   "label": "Down button",
+   "short": "▼",
+   "kind": "button",
+   "order": 11,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-16",
+     "title": "Wikipedia: Joy-Con"
+    },
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-16",
+     "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797379200000,
+   "momentary": true,
+   "where": "face, below the stick (a d-pad when docked)"
+  },
+  {
+   "id": "nintendo-joy-con-l/left",
+   "modelId": "nintendo-joy-con-l",
+   "label": "Left button",
+   "short": "◀",
+   "kind": "button",
+   "order": 12,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-16",
+     "title": "Wikipedia: Joy-Con"
+    },
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-16",
+     "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797379200000,
+   "momentary": true,
+   "where": "face, below the stick (a d-pad when docked)"
+  },
+  {
+   "id": "nintendo-joy-con-l/right",
+   "modelId": "nintendo-joy-con-l",
+   "label": "Right button",
+   "short": "▶",
+   "kind": "button",
+   "order": 13,
+   "actions": [],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://en.wikipedia.org/wiki/Joy-Con",
+     "at": "2026-12-16",
+     "title": "Wikipedia: Joy-Con"
+    },
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-16",
+     "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797379200000,
+   "momentary": true,
+   "where": "face, below the stick (a d-pad when docked)"
   },
   {
    "id": "nintendo-joy-con-r/stick-x",
@@ -4684,7 +4803,7 @@
    "id": "radiomaster-pocket/bluetooth",
    "modelId": "radiomaster-pocket",
    "kind": "bluetooth",
-   "notes": "EdgeTX cannot be a Bluetooth joystick itself; the ELRS module can (8 axes, no buttons, about 3 m range, off when the Lua script is left). Over Bluetooth the owner saw nothing for SB: 8 channels only (docs/TODO.md).",
+   "notes": "EdgeTX cannot be a Bluetooth joystick itself; the ELRS module can (8 axes from CH1-CH8 and 8 buttons from CH9-CH16, about 3 m range, off when the Lua script is left). Over Bluetooth the owner saw nothing for SB: 8 channels only (docs/TODO.md).",
    "status": "looked_up",
    "sources": [
     {
@@ -4703,10 +4822,16 @@
      "kind": "doc",
      "at": "2026-12-14",
      "note": "docs/TODO.md, the owner's test notes"
+    },
+    {
+     "kind": "web",
+     "url": "https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/BLE/devBLE.cpp",
+     "at": "2026-12-16",
+     "title": "ExpressLRS: BLE joystick (devBLE.cpp)"
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000,
+   "updatedAt": 1797379200000,
    "via": "ExpressLRS module, BLE Joystick (from the ELRS Lua script)"
   },
   {
@@ -5078,10 +5203,16 @@
      "url": "https://oscarliang.com/setup-radiomaster-pocket",
      "at": "2026-12-14",
      "title": "Oscar Liang: setting up the RadioMaster Pocket"
+    },
+    {
+     "kind": "web",
+     "url": "https://manual.edgetx.org/edgetx-how-to/joystick-mapping-information-for-game-developers",
+     "at": "2026-12-16",
+     "title": "EdgeTX: joystick mapping information for game developers"
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797379200000
   },
   {
    "id": "radiomaster-pocket/bluetooth/elrs-ble",
@@ -5089,10 +5220,63 @@
    "match": {
     "key": "e502:bbab",
     "axes": 8,
-    "buttons": 0
+    "buttons": 8
    },
-   "channels": [],
-   "notes": "The ELRS BLE joystick shows as an 8-axis, 0-button gamepad. Its USB-style id is not documented; e502:bbab is the ESP32 BLE gamepad library default, a guess. Channel order not documented: capture it.",
+   "channels": [
+    {
+     "input": "radiomaster-pocket/right-x",
+     "channel": 0,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/BLE/devBLE.cpp",
+       "at": "2026-12-16",
+       "title": "ExpressLRS: BLE joystick (devBLE.cpp)"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/right-y",
+     "channel": 1,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/BLE/devBLE.cpp",
+       "at": "2026-12-16",
+       "title": "ExpressLRS: BLE joystick (devBLE.cpp)"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/left-y",
+     "channel": 4,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/BLE/devBLE.cpp",
+       "at": "2026-12-16",
+       "title": "ExpressLRS: BLE joystick (devBLE.cpp)"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/left-x",
+     "channel": 5,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/BLE/devBLE.cpp",
+       "at": "2026-12-16",
+       "title": "ExpressLRS: BLE joystick (devBLE.cpp)"
+      }
+     ]
+    }
+   ],
+   "notes": "ExpressLRS's BLE joystick (\"ELRS Joystick\"): CH1-CH8 as 8 axes in the HID order X=CH1, Y=CH2, Z=CH5, Rx=CH6, Ry=CH3, Rz=CH4, sliders CH7 and CH8; CH9-CH16 as buttons 1-8, pressed at 2000 or more. It sets no USB ids, so the library default e502:bbab applies. The sticks assume an AETR model (Chromium puts an axis at its HID usage minus 0x30); what CH5-CH8 carry depends on the model's mixer. To confirm on a real device.",
    "status": "guessed",
    "sources": [
     {
@@ -5100,10 +5284,22 @@
      "url": "https://oscarliang.com/expresslrs-bluetooth-joystick/",
      "at": "2026-12-14",
      "title": "Oscar Liang: ExpressLRS Bluetooth joystick"
+    },
+    {
+     "kind": "web",
+     "url": "https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/BLE/devBLE.cpp",
+     "at": "2026-12-16",
+     "title": "ExpressLRS: BLE joystick (devBLE.cpp)"
+    },
+    {
+     "kind": "web",
+     "url": "https://github.com/lemmingDev/ESP32-BLE-Gamepad/blob/master/BleGamepadConfiguration.cpp",
+     "at": "2026-12-16",
+     "title": "ESP32-BLE-Gamepad: default configuration (vid e502, pid bbab)"
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797379200000
   },
   {
    "id": "thrustmaster-tflight-hotas-one/usb/pc",
@@ -5560,7 +5756,7 @@
      ]
     }
    ],
-   "notes": "Standard mapping (W3C): axes 0-3 are the sticks (up reads -1), buttons as in the standard layout, Capture after HOME. The button count Chromium reports is not confirmed.",
+   "notes": "Standard mapping (W3C): axes 0-3 are the sticks (up reads -1), buttons as in the standard layout, Capture after HOME (17). Chromium's driver reports 22 buttons: 18-21 are the Joy-Cons' SL and SR, unused here.",
    "status": "looked_up",
    "sources": [
     {
@@ -5574,10 +5770,16 @@
      "url": "https://www.w3.org/TR/gamepad/",
      "at": "2026-12-14",
      "title": "W3C Gamepad: standard mapping"
+    },
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-16",
+     "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797379200000
   },
   {
    "id": "nintendo-switch-pro/usb/chromium",
@@ -5910,6 +6112,12 @@
        "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
        "at": "2026-12-14",
        "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
       }
      ]
     },
@@ -5923,6 +6131,12 @@
        "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
        "at": "2026-12-14",
        "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
       }
      ]
     },
@@ -5936,32 +6150,50 @@
        "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
        "at": "2026-12-14",
        "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
       }
      ]
     },
     {
      "input": "nintendo-joy-con-l/sl",
      "channel": 8,
-     "status": "guessed",
+     "status": "looked_up",
      "sources": [
       {
        "kind": "web",
        "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
        "at": "2026-12-14",
        "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
       }
      ]
     },
     {
      "input": "nintendo-joy-con-l/sr",
      "channel": 9,
-     "status": "guessed",
+     "status": "looked_up",
      "sources": [
       {
        "kind": "web",
        "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
        "at": "2026-12-14",
        "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
       }
      ]
     },
@@ -5994,18 +6226,89 @@
     {
      "input": "nintendo-joy-con-l/stick-press",
      "channel": 14,
-     "status": "guessed",
+     "status": "looked_up",
      "sources": [
       {
        "kind": "web",
        "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
        "at": "2026-12-14",
        "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-l/left",
+     "channel": 4,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-l/down",
+     "channel": 5,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-l/up",
+     "channel": 6,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-l/right",
+     "channel": 7,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-l/zl",
+     "channel": 10,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
       }
      ]
     }
    ],
-   "notes": "Sideways layout from Chromium's driver; partly inferred. Capture to confirm, and the face buttons.",
+   "notes": "Held sideways, Chromium's driver remaps a lone Joy-Con (L) to the standard layout: the direction buttons are the face buttons (Left 0, Down 1, Up 2, Right 3), SL and SR the shoulders, ZL the left trigger, L Select, minus Start, Capture Home. The stick turns with it (its up/down on axis 0, its left/right on axis 1); signs still to confirm.",
    "status": "guessed",
    "sources": [
     {
@@ -6013,10 +6316,16 @@
      "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
      "at": "2026-12-14",
      "title": "Chromium: Nintendo controller driver"
+    },
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-16",
+     "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797379200000
   },
   {
    "id": "nintendo-joy-con-r/bluetooth/chromium",
@@ -6038,6 +6347,12 @@
        "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
        "at": "2026-12-14",
        "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
       }
      ]
     },
@@ -6051,32 +6366,50 @@
        "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
        "at": "2026-12-14",
        "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
       }
      ]
     },
     {
      "input": "nintendo-joy-con-r/sl",
      "channel": 8,
-     "status": "guessed",
+     "status": "looked_up",
      "sources": [
       {
        "kind": "web",
        "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
        "at": "2026-12-14",
        "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
       }
      ]
     },
     {
      "input": "nintendo-joy-con-r/sr",
      "channel": 9,
-     "status": "guessed",
+     "status": "looked_up",
      "sources": [
       {
        "kind": "web",
        "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
        "at": "2026-12-14",
        "title": "Chromium: Nintendo controller driver"
+      },
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
       }
      ]
     },
@@ -6105,9 +6438,100 @@
        "title": "Chromium: Nintendo controller driver"
       }
      ]
+    },
+    {
+     "input": "nintendo-joy-con-r/a",
+     "channel": 4,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-r/x",
+     "channel": 5,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-r/b",
+     "channel": 6,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-r/y",
+     "channel": 7,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-r/zr",
+     "channel": 11,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-r/plus",
+     "channel": 13,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
+      }
+     ]
+    },
+    {
+     "input": "nintendo-joy-con-r/home",
+     "channel": 20,
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+       "at": "2026-12-16",
+       "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
+      }
+     ]
     }
    ],
-   "notes": "Sideways layout from Chromium's driver; partly inferred. Capture to confirm, and the face buttons.",
+   "notes": "Held sideways, Chromium's driver remaps a lone Joy-Con (R) to the standard layout: A 0, X 1, B 2, Y 3, SL and SR the shoulders, ZR the right trigger, R Select, plus Start, HOME Home, the stick press as the left stick's. The stick turns with it (its up/down on axis 0, its left/right on axis 1); signs still to confirm.",
    "status": "guessed",
    "sources": [
     {
@@ -6115,10 +6539,16 @@
      "url": "https://chromium.googlesource.com/chromium/src/+/77.0.3865.120/device/gamepad/nintendo_controller.cc",
      "at": "2026-12-14",
      "title": "Chromium: Nintendo controller driver"
+    },
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/nintendo_controller.cc",
+     "at": "2026-12-16",
+     "title": "Chromium: Nintendo controller driver (UpdateButtonForLeftSide / RightSide)"
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797379200000
   },
   {
    "id": "nintendo-joy-con-pair/bluetooth/chromium",
