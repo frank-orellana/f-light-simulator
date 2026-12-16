@@ -17,6 +17,7 @@
     "places": "node src/places.ts",
     "build-place": "node src/buildPlace.ts",
     "rebuild-places": "node src/rebuildPlaces.ts",
+    "landmarks": "node src/landmarks.ts",
     "world-terrain": "node src/worldTerrain.ts",
     "world-imagery": "node src/worldImagery.ts",
     "world-trees": "node src/worldTrees.ts",

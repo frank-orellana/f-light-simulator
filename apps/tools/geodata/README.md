@@ -28,6 +28,11 @@ pnpm places GHG                   # by FAA or ICAO id
 pnpm places marshfield            # by name or city
 pnpm places 42.0975 -70.673 15    # within 15 km of a point (R*Tree spatial index)
 
+# Landmarks for place.json (table landmarks): Wikidata (CC0) and USGS GNIS place names (public domain)
+pnpm landmarks wikidata                          # peaks, canyons, bridges, towers, dams, parks, lighthouses in the US
+pnpm landmarks wikidata --bbox -71.5,41.5,-69.8,42.6 --kinds mountain,lighthouse
+pnpm landmarks gnis MA RI                        # GNIS Domestic Names by state (or a downloaded .txt/.zip)
+
 # 4. Build a place for f-light-simulator (docs/POI_MANIFEST.md) into data/places/<slug>/
 pnpm build-place KPYM              # airport from the index + its recipe (src/place/recipes.ts)
 pnpm build-place KGHG --offline    # only what is cached in data/cache/build
@@ -62,6 +67,7 @@ src/
   csv.ts                        RFC 4180 CSV parser (used for FAA NASR & OurAirports)
   defaultSources.ts             Built-in seed list of 54 verified sources (used to bootstrap an empty DB or via `pnpm seed`)
   sources.ts                    SQLite source loader, region bbox geofencing, automation policy
+  landmarks.ts, landmarks/      pnpm landmarks: Wikidata SPARQL and USGS GNIS into the landmarks table
   db.ts                         SQLite schema & helpers (sources, usable_imagery/needs_work views, airports + R*Tree, runways, runway_ends, landmarks, assets)
   seed.ts                       CLI: upsert DEFAULT_SOURCES into data/index.sqlite
   tiles.ts                      Web Mercator tile math, magic-byte sniffing, blank-tile check, probe & estimate

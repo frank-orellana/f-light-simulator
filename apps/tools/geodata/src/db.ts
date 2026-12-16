@@ -123,8 +123,12 @@ CREATE TABLE IF NOT EXISTS landmarks (
   kind TEXT,                    -- mountain, canyon, bridge, building, city, river ...
   lat REAL NOT NULL, lon REAL NOT NULL,
   size_m REAL,                  -- rough extent, for choosing what to fetch around it
-  source TEXT REFERENCES sources(id)
+  source TEXT REFERENCES sources(id),
+  elevation_m REAL,             -- above sea level (peaks)
+  height_m REAL,                -- of the thing itself (towers, dams, bridges)
+  length_m REAL                 -- (bridges, canyons, dams)
 );
+CREATE INDEX IF NOT EXISTS landmarks_source ON landmarks(source);
 
 -- What has been fetched or built for a place: tiles, game files. The cache on disk.
 CREATE TABLE IF NOT EXISTS assets (
@@ -181,6 +185,9 @@ function migrateColumns(db: DatabaseSync, table: string, cols: [string, string][
   }
 }
 
+/** Landmark columns added after the first index. */
+const LANDMARK_COLUMNS: [string, string][] = [['elevation_m', 'REAL'], ['height_m', 'REAL'], ['length_m', 'REAL']];
+
 function migrateSourcesTable(db: DatabaseSync) {
   migrateColumns(db, 'sources', EXTRA_SOURCE_COLUMNS);
 }
@@ -211,9 +218,15 @@ export function openIndex(): DatabaseSync {
   mkdirSync(DATA, { recursive: true });
   const db = new DatabaseSync(INDEX_DB);
   db.exec('PRAGMA journal_mode = WAL;');
+  return initIndex(db);
+}
+
+/** Creates the index's tables in db (and adds columns an older index lacks): openIndex, and tests on ':memory:'. */
+export function initIndex(db: DatabaseSync): DatabaseSync {
   db.exec(SCHEMA);
   migrateSourcesTable(db);
   migrateAirportsTables(db);
+  migrateColumns(db, 'landmarks', LANDMARK_COLUMNS);
   return db;
 }
 

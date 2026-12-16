@@ -59,10 +59,11 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Sync status could then also compare against the remote prod R2 `index.json`.
 - [ ] Imagery coverage per airport: index which sources in `data/index.sqlite` cover each airport
       and at what resolution.
-- [ ] Landmarks: populate the `landmarks` table:
-      - [ ] Via Wikidata SPARQL (US/world peaks, canyons, bridges, towers, dams, parks, with
-        heights and lengths).
-      - [ ] USGS GNIS for US place names.
+- [ ] Landmarks (`pnpm landmarks`, DONE.md):
+      - [ ] Run it on the local index (Wikidata was not reachable from the cloud, so its query
+        has only run against saved answers).
+      - [ ] A peak in both Wikidata and GNIS is two rows: merge near-identical ones when
+        build-place lists a place's landmarks.
 - [ ] Production hosting (when prod is set up): Cloudflare R2 bucket behind CDN for built places
       and remote `places/index.json`, wired via `PLACES_BASE_URL` (which points to local geodata
       in dev so we can work end-to-end before prod exists).
