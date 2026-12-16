@@ -35,6 +35,10 @@ const sendJson = (method: string, body: unknown): RequestInit =>
   ({ method, body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
 
 export const api = {
+  report: (kind: string, token: string) => call<(string | number | null)[][]>(`/reports/${kind}`, {
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+    cache: 'no-store', redirect: 'error',
+  }),
   all: () => call<ControllerDb>(''),
   seen: () => call<Seen[]>('/seen'),
   seed: () => call<{ written: number; kept: number }>('/seed', { method: 'POST' }),

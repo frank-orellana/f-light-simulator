@@ -1,5 +1,12 @@
 export const en = {
   controllerDb: {
+    reports: 'Telemetry',
+    reportToken: 'Admin token (leave blank on a local dev server)',
+    reportOpen: 'View report',
+    reportEmpty: 'No reports yet.',
+    reportFailed: 'Could not load the report. Check the admin token and server.',
+    reportControllers: 'Controllers',
+    controllerColumns: ['Controller key', 'Installs seen', 'Saved layouts (up to 20)'],
     title: 'Controller database',
     back: 'Back',
     here: (system: string) => `This browser: ${system}`,

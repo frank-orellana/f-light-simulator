@@ -70,6 +70,15 @@ export function controllerRoutes({ stores, now, controllerAccess }: AppDeps) {
 
   app.use('*', owner);
 
+  app.use('/reports/*', async (c, next) => {
+    await next();
+    c.header('Cache-Control', 'private, no-store');
+  });
+  app.get('/reports/controllers', async (c) => {
+    const rows = await stores.events.controllers();
+    return c.json(rows.map((r) => [r.key, r.installs, r.saved.length]));
+  });
+
   app.get('/', async (c) => c.json(await store.all()));
 
   // Who can write: lets the dev screen say why it is read-only.

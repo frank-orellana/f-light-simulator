@@ -20,6 +20,7 @@ import IssuesPage from './IssuesPage.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
 import { connectionLike, freeId, mergeModels } from '@f-light/core/controllers/merge';
 import SeenPage from './SeenPage.vue';
+import ReportsPage from './ReportsPage.vue';
 import XrSeenCard from './XrSeenCard.vue';
 import { TYPE_ICON } from './ui';
 import {
@@ -28,8 +29,8 @@ import {
 } from './portable';
 
 type Page = { page: 'list' } | { page: 'model'; id: string } | { page: 'capture'; layoutId: string; pad: number }
-  | { page: 'seen' } | { page: 'issues' } | { page: 'vr' };
-type Tab = 'list' | 'seen' | 'issues' | 'vr';
+  | { page: 'seen' } | { page: 'issues' } | { page: 'vr' } | { page: 'reports' };
+type Tab = 'list' | 'seen' | 'issues' | 'vr' | 'reports';
 
 const tr = t.controllerDb;
 const ux = tr.ux;
@@ -285,6 +286,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
           <button type="button" :class="{ on: tab === 'seen' }" :title="tr.tips.seen" @click="openTab('seen')">{{ tr.seenTitle }}</button>
           <button type="button" :class="{ on: tab === 'issues' }" :title="tr.tips.issues" @click="openTab('issues')">{{ ux.tabIssues }}<span v-if="db" class="count">{{ db.issues.length }}</span></button>
           <button type="button" :class="{ on: tab === 'vr' }" :title="tr.tips.vrTab" @click="openTab('vr')">{{ ux.tabVr }}</button>
+          <button type="button" :class="{ on: tab === 'reports' }" @click="openTab('reports')">{{ tr.reports }}</button>
         </nav>
         <div class="sys">
           <span :title="tr.tips.system">{{ tr.here(describeSystem(sys)) }}</span>
@@ -306,7 +308,8 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
         <template v-if="page.page === 'capture'"><span class="sep">/</span><span>{{ tr.capture }}</span></template>
       </nav>
 
-      <p v-if="problem" class="callout bad" role="alert">{{ problem }}</p>
+      <ReportsPage v-if="page.page === 'reports'" />
+      <p v-else-if="problem" class="callout bad" role="alert">{{ problem }}</p>
 
       <template v-if="db && page.page === 'list'">
         <div class="page-head">
@@ -434,7 +437,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
 
       <XrSeenCard v-else-if="db && page.page === 'vr'" :db="db" :busy="busy" @save-many="saveMany" />
 
-      <p v-if="!db && !problem" class="muted">{{ ux.loading }}</p>
+      <p v-if="!db && !problem && page.page !== 'reports'" class="muted">{{ ux.loading }}</p>
     </div>
 
     <NewControllerDialog

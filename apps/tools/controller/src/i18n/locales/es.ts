@@ -1,5 +1,12 @@
 export const es = {
   controllerDb: {
+    reports: 'Telemetría',
+    reportToken: 'Token de administración (en blanco en desarrollo local)',
+    reportOpen: 'Ver informe',
+    reportEmpty: 'Aún no hay datos.',
+    reportFailed: 'No se pudo cargar el informe. Comprueba el token y el servidor.',
+    reportControllers: 'Controles',
+    controllerColumns: ['Clave del control', 'Instalaciones detectadas', 'Configuraciones guardadas (hasta 20)'],
     title: 'Base de datos de controles',
     back: 'Atrás',
     here: (system: string) => `Este navegador: ${system}`,

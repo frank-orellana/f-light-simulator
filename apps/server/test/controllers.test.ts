@@ -23,6 +23,11 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
   test(`${name}: only dev or the admin token can read everything and write`, async () => {
     const closed = setup({ devWrites: false, adminToken: 's3cret' } as never).app;
     assert.equal((await closed.request('/v1/controllers')).status, 403);
+    const report = '/v1/controllers/reports/controllers';
+    assert.equal((await closed.request(report)).status, 403);
+    const result = await closed.request(report, { headers: { authorization: 'Bearer s3cret' } });
+    assert.equal(result.status, 200);
+    assert.match(result.headers.get('cache-control') ?? '', /no-store/);
     assert.equal((await closed.request('/v1/controllers/seed', { method: 'POST' })).status, 403);
     assert.equal((await closed.request('/v1/controllers/seed', { method: 'POST', headers: { authorization: 'Bearer nope' } })).status, 403);
     assert.equal((await closed.request('/v1/controllers/seed', { method: 'POST', headers: { authorization: 'Bearer s3cret' } })).status, 200);
@@ -121,6 +126,8 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
     assert.deepEqual(seen.map((s: { key: string; installs: number; modelId: string | null }) => [s.key, s.installs, s.modelId]),
       [['abcd:0001', 2, null], ['1209:4f54', 1, 'radiomaster-pocket']]);
     const oddRow = seen[0];
+    assert.deepEqual(await (await app.request('/v1/controllers/reports/controllers')).json(),
+      [['abcd:0001', 2, 1], ['1209:4f54', 1, 0]]);
     assert.deepEqual(oddRow.ids, ['Odd Pad']);
     assert.equal(oddRow.saved.length, 1);
     assert.equal(oddRow.saved[0].installs, 2);
