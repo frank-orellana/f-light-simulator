@@ -19,11 +19,11 @@ export function levelDistance(mesh: AbstractMesh, x: number, z: number) {
 }
 
 /** Copies of mesh at each transform, drawn in one call. */
-export function instances(mesh: Mesh, transforms: Matrix[]) {
+export function instances(mesh: Mesh, transforms: readonly Matrix[]) {
   const buffer = new Float32Array(transforms.length * 16);
   transforms.forEach((m, i) => m.copyToArray(buffer, i * 16));
+  // Setting the matrix buffer also computes the tile bounds across all instances.
   mesh.thinInstanceSetBuffer('matrix', buffer, 16, true);
-  mesh.thinInstanceRefreshBoundingInfo(); // culled as a whole: the box must hold them all
 }
 
 /**

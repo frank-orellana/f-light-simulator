@@ -4,7 +4,7 @@
 // Each z14 tile (~1.8 km square) is drawn as ONE thin-instanced impostor mesh positioned at the
 // tile's centre (per-tile local origin, float32-safe under floating origin). Trees inside the
 // POI's own dense trees.bin reach or on runways/aprons are skipped so there is zero overlap.
-import '@babylonjs/core/Meshes/thinInstanceMesh';
+import { instances } from './tiles';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -229,10 +229,7 @@ export function createWorldTrees(scene: Scene) {
     mesh.position.set(cx, 0, cz);
     mesh.isPickable = false;
     mesh.receiveShadows = false;
-    const matBuf = new Float32Array(matrices.length * 16);
-    for (let i = 0; i < matrices.length; i++) matrices[i].copyToArray(matBuf, i * 16);
-    mesh.thinInstanceSetBuffer('matrix', matBuf, 16, true);
-    mesh.thinInstanceRefreshBoundingInfo();
+    instances(mesh, matrices);
     const sumArr = new Float32Array(summer);
     const autArr = new Float32Array(autumn);
     const active = new Float32Array(season === 'autumn' ? autArr : sumArr);

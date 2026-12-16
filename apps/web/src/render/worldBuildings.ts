@@ -6,7 +6,7 @@
 // floating origin). Walls omit their hidden top face so roofs never z-fight at long view distances.
 // Buildings inside a built POI's own buildings.json reach or overlapping runways/aprons are skipped
 // so there is zero overlap.
-import '@babylonjs/core/Meshes/thinInstanceMesh';
+import { instances } from './tiles';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -153,11 +153,8 @@ function onPaving(structures: readonly Structure[], x: number, z: number): boole
 }
 
 function applyThinInstances(mesh: Mesh, matrices: readonly Matrix[], colors: readonly number[]): void {
-  const matBuf = new Float32Array(matrices.length * 16);
-  for (let i = 0; i < matrices.length; i++) matrices[i].copyToArray(matBuf, i * 16);
-  mesh.thinInstanceSetBuffer('matrix', matBuf, 16, true);
+  instances(mesh, matrices);
   mesh.thinInstanceSetBuffer('color', new Float32Array(colors), 4, true);
-  mesh.thinInstanceRefreshBoundingInfo();
   mesh.isPickable = false;
   mesh.receiveShadows = true;
   mesh.freezeWorldMatrix();
