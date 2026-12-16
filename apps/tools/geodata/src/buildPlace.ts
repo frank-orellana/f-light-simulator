@@ -27,6 +27,7 @@ import {
 import { geoToLocal, localToGeo, type GeoPoint } from './place/simCore.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
 import { buildTerrain, TERRAIN_HALF } from './place/terrain.ts';
+import { TREE_V2_FORMAT } from './place/treeFileV2.ts';
 import { network } from './place/tiles.ts';
 import { bakeWorldImagery, resolveWorldImagerySources } from './place/worldImagery.ts';
 import { bakeWorldTiles } from './place/worldTerrain.ts';
@@ -433,6 +434,9 @@ const imagery = recipe.imagery && recipe.imagery.rings.every((r) => has(`${r.nam
 const terrain = has('terrain.bin') ? { file: 'terrain.bin', format: 'FLTR' as const, sourceId: TERRAIN_SOURCE } : undefined;
 const featureFiles = features && {
   ...(has(FEATURE_FILES.trees) ? { trees: { file: FEATURE_FILES.trees, sourceId: features.landCoverSourceId } } : {}),
+  ...(has(FEATURE_FILES.treesV2)
+    ? { treesV2: { file: FEATURE_FILES.treesV2, format: TREE_V2_FORMAT, sourceId: features.landCoverSourceId } }
+    : {}),
   ...(has(FEATURE_FILES.buildings) && features.footprintsSourceId
     ? { buildings: { file: FEATURE_FILES.buildings, sourceId: features.footprintsSourceId } }
     : {}),

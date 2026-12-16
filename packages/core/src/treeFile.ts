@@ -1,8 +1,8 @@
 // Tree file v2 (TREES.md, Step 5): a map's trees with a header, so the file can grow. It names
 // its species, keeps each tree's species id and seed (in place of v1's kind trick), and sorts
 // the trees by square tile with an index, so the renderer (or a worker) can build one tile at a
-// time and the physics reads the same file. Not produced or read by the game yet: geodata makes
-// it next, and place.json names it with a format (todo/trees.md, Tree file v2).
+// time and the physics reads the same file. Geodata makes it beside v1 (trees-v2.bin) and
+// place.json names it under features.treesV2 with TREE_FILE_FORMAT; the game does not read it yet.
 //
 // Binary format ('FLTE' v2, little-endian):
 //   Header (36 bytes):
@@ -19,6 +19,8 @@
 import type { Tree } from './map.ts';
 
 export const TREE_FILE_VERSION = 2;
+/** The format place.json names the file with (features.treesV2.format), as terrain has 'FLTR'. */
+export const TREE_FILE_FORMAT = 'FLTE' as const;
 const MAGIC = [0x46, 0x4c, 0x54, 0x45]; // 'FLTE'
 const HEADER_BYTES = 36;
 const TILE_BYTES = 12;

@@ -17,8 +17,9 @@ export const INDEX_SCHEMA = 1;
  *   3: shared z14 world tree tiles (FLWT v1) for continuous distant forests
  *   4: FAA NASR runway markings, PAPI/VASI, lighting, windsock, and OurAirports frequencies/navaids
  *   5: auto-scaled imagery rings for large airports and high-detail streaming zones (z14–z15)
+ *   6: the place's trees also as tree file v2 (trees-v2.bin, features.treesV2)
  */
-export const BUILDER_VERSION = 5;
+export const BUILDER_VERSION = 6;
 export const BUILDER_ID = `geodata build-place ${BUILDER_VERSION}`;
 
 /** Extracts the trailing integer version from a manifest's `builder` string (0 if unknown). */
@@ -68,6 +69,11 @@ export interface PlaceManifest {
   features?: {
     /** Int16 quads x, z (dm), height (dm), kind: the simulator's FieldMap.treeFile. */
     trees?: FeatureFile;
+    /**
+     * The same trees as tree file v2 (core treeFile.ts), format 'FLTE'. The game reads `trees`
+     * until it reads this one.
+     */
+    treesV2?: FeatureFile & { format: 'FLTE' };
     /** The simulator's BuildingRow[] as JSON. */
     buildings?: FeatureFile;
     /** The simulator's WaterGrid as JSON. */

@@ -9,6 +9,7 @@ import {
   type SurfaceKind, type VgsiSpec, type WaterGrid,
 } from './map.ts';
 import type { Vec3 } from './math.ts';
+import type { TREE_FILE_FORMAT } from './treeFile.ts';
 import { WorldGround, type DetailZone } from './worldTiles.ts';
 
 export const PLACE_SCHEMA = 1;
@@ -48,7 +49,13 @@ export interface PlaceManifest {
     tileJob: string | null;
   };
   terrain?: { file: string; format: 'FLTR'; sourceId: string };
-  features?: { trees?: PlaceFeatureFile; buildings?: PlaceFeatureFile; water?: PlaceFeatureFile };
+  features?: {
+    trees?: PlaceFeatureFile;
+    /** The same trees as tree file v2 (treeFile.ts, TREE_FILE_FORMAT): not read by the game yet, which reads `trees`. */
+    treesV2?: PlaceFeatureFile & { format: typeof TREE_FILE_FORMAT };
+    buildings?: PlaceFeatureFile;
+    water?: PlaceFeatureFile;
+  };
   landmarks: {
     id: string; name: string; kind: string | null; lat: number; lon: number; x: number; z: number;
     size_m: number | null; sourceId: string | null;
