@@ -422,8 +422,8 @@ The plan is TREES.md; steps in its order.
       runner, who fits which track), the first town track, and racing on screen (gates, HUD,
       results, the race menu), and step 3: sounds, the next-gate arrow, forgiving poles and
       bars, solid gates (off on Easy), personal bests, the best-lap ghost, telemetry, guide and
-      ghost settings. Step 4, the track builder (`apps/tools/builder`,
-      `pnpm --filter builder dev`): first slice and test fly in, copy and paste, grid snapping
+      ghost settings. Step 4, the track builder (`apps/tools/race-track-builder`,
+      `pnpm --filter race-track-builder dev`): first slice and test fly in, copy and paste, grid snapping
       and dragging steps in the course list.
       - [ ] Play it on a phone and tune it.
       - [ ] Play it on a desktop and tune it.

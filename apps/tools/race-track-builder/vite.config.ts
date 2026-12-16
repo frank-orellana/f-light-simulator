@@ -81,7 +81,7 @@ export default defineConfig({
   // The game's maps, tiles, models and trees, as the game serves them.
   publicDir: `${web}/public`,
   resolve: { alias: { '@web': `${web}/src` } },
-  define: { __APP_VERSION__: JSON.stringify('builder') },
+  define: { __APP_VERSION__: JSON.stringify('race-track-builder') },
   // As the game: Babylon served as it is (its shaders load by dynamic import).
   optimizeDeps: { exclude: ['@babylonjs/core', '@babylonjs/loaders'] },
   server: {

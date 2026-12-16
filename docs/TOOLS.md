@@ -22,7 +22,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
 | Rebuild the aircraft or tree models | `pnpm models`, `pnpm trees` (need Blender) |
 | Build a real place, terrain or world tiles | `pnpm --filter geodata build-place <ICAO>` and others (TERRAIN.md) |
-| Edit race tracks, or controllers | `pnpm --filter builder dev`, `pnpm --filter controller dev` |
+| Edit race tracks, or controllers | `pnpm --filter race-track-builder dev`, `pnpm --filter controller dev` |
 
 `bench`, `shot` and `prof` need Playwright's Chromium, once:
 `pnpm --filter @f-light/web exec playwright install chromium` (`pnpm bootstrap` does it). Their

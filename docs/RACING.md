@@ -300,7 +300,7 @@ ghosts of other pilots with accounts.
 | Restart: the Reset quick button (R, or a controller's reset button), or New race with the same settings | `InGameMenu.vue` quick buttons; the race selection screen |
 | Pause, leave or change the race: the Menu button opens the race selection screen (Back to race, Resume, New race); no Restart race or Exit race items | see docs/design/README.md, "In flight and the selection screens" |
 | Wiring | `App.vue`: `startRace`, `toGrid`, `restartRace`; the session's `respawn` and `crashDelay` (2 s) |
-| Track builder and map editor | their own subproject, `apps/tools/builder` (see below) |
+| Track builder and map editor | their own subproject, `apps/tools/race-track-builder` (see below) |
 | Strings | the builder's own `src/i18n/locales` |
 
 Race is in `AVAILABLE_MODES`, so its menus are on in every build (asked for, 2026-12-12).
@@ -314,7 +314,7 @@ across the jump.
 
 ## Track builder
 
-Its own subproject, `apps/tools/builder`, as geodata is `apps/tools/geodata`: it builds tracks and map
+Its own subproject, `apps/tools/race-track-builder`, as geodata is `apps/tools/geodata`: it builds tracks and map
 objects and later publishes them (to the repo now, to a CDN or R2 bucket and the server
 later, next to geodata's built places). A developer tool first, later for players (then
 inside the game, or the same pages served to them).
@@ -325,7 +325,7 @@ and props exactly as races do. Decided at step 4: it imports the game's code fro
 dev free camera) rather than pieces, and serves the game's `public/` folder, so maps, tiles
 and models load as in the game. A `packages/render` can come when a third app needs it.
 
-**Run it:** `pnpm --filter builder dev`, then http://localhost:5180 (`?track=<id>` opens
+**Run it:** `pnpm --filter race-track-builder dev`, then http://localhost:5180 (`?track=<id>` opens
 one). Built so far (2026-12-13), first slice:
 - The game's renderer with its free camera (drag to look around, right-drag or Shift-drag
   to move, wheel to zoom) and two hooks added for tools: `Renderer.scene` and
@@ -343,7 +343,7 @@ one). Built so far (2026-12-13), first slice:
   Ctrl+Y, Ctrl+S, Escape).
 - Checks (core `editor/checks.ts`), listed by gate, step or slot, click to go there;
   errors stop a save.
-- Save: the builder's dev server (a Vite plugin in `apps/tools/builder/vite.config.ts`) writes
+- Save: the builder's dev server (a Vite plugin in `apps/tools/race-track-builder/vite.config.ts`) writes
   `packages/core/src/data/tracks/<id>.json` with core `trackToJson` (a stable layout that
   diffs well) and lists a new track in `race/tracks.ts`, ready to commit. Export and import
   a file.
@@ -399,7 +399,7 @@ Next: a Marshfield track made with it.
   undo keeps the old tracks (`History`, snapshots: tracks are small). Unit-tested in
   `editor.test.ts`. A shared editing session later sends the edits themselves; they can
   return their inverses then.
-- The builder's own code (`apps/tools/builder`) is only selection, gizmos, panels and the camera.
+- The builder's own code (`apps/tools/race-track-builder`) is only selection, gizmos, panels and the camera.
   It renders the track with `render/race.ts`, so what the builder shows is what races show.
 - Selection and gizmos are shared with the map editor: build them generic over "things with
   a place, a turn and a size".
@@ -499,7 +499,7 @@ Small vertical slices, one commit per concern:
    the next-gate arrow, solid gates, personal bests in the profile, recording and the
    best-lap ghost, race telemetry, and player settings for the guide line and the ghost
    (Settings, Flying: `raceGuide`, the track's or one for all; `raceGhost`).
-4. **Track builder** (`apps/tools/builder`): editor camera, gizmos, palette, course list, slots, settings,
+4. **Track builder** (`apps/tools/race-track-builder`): editor camera, gizmos, palette, course list, slots, settings,
    undo, test fly, save into the repo, checks. Then a Marshfield track made with it.
    First slice in (2026-12-13), test fly and tooltips (2026-12-13): all but copy and
    paste, multi-select and grid snapping ("Track builder" above).

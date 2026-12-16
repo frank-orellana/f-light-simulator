@@ -15,7 +15,7 @@ const full = process.argv.includes('--full');
 // The other projects' build only checks types; the web app's also builds.
 const STEPS = [
   ['types: web', 'pnpm --filter @f-light/web exec vue-tsc --noEmit'],
-  ...['@f-light/core', '@f-light/server', '@f-light/tools', 'builder', 'controller', 'geodata']
+  ...['@f-light/core', '@f-light/server', '@f-light/tools', 'race-track-builder', 'controller', 'geodata']
     .map((name) => [`types: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} build`]),
   ...['@f-light/core', '@f-light/server', '@f-light/tools'].map((name) => [`tests: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} test`]),
 ];
