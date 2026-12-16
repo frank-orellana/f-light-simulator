@@ -139,6 +139,29 @@ export function pixelRatio(scale: RenderScale, devicePixelRatio = window.deviceP
   return scale === 'auto' ? 1 : scale * devicePixelRatio;
 }
 
+
+// Floating-origin transforms get a new update flag for every bind, even for consecutive
+// scenery tiles with identical transforms. Babylon reuses the source array, so copy it.
+class FlightEngine extends Engine {
+  private lastLocation?: WebGLUniformLocation;
+  private readonly lastValues = new Float64Array(16);
+
+  override setMatrices(location: WebGLUniformLocation | null, values: Parameters<Engine['setMatrices']>[1]): boolean {
+    if (location && location === this.lastLocation && values.length === 16) {
+      let i = 0;
+      while (i < 16 && Object.is(values[i], this.lastValues[i])) i++;
+      if (i === 16) return true;
+    }
+    const sent = super.setMatrices(location, values);
+    this.lastLocation = undefined;
+    if (sent && location && values.length === 16) {
+      this.lastValues.set(values);
+      this.lastLocation = location;
+    }
+    return sent;
+  }
+}
+
 /**
  * Draws one aircraft. onFrame advances the simulation and returns what to draw.
  * onError runs when a shader fails to compile, e.g. a stale cached copy served HTML.
@@ -159,7 +182,7 @@ export function startRenderer(
   // Large worlds: 64-bit matrices, and everything drawn relative to the camera (a floating
   // origin), so the scenery stays sharp however far from the map's origin. World positions
   // in shaders are then the camera's offset away (scene.floatingOriginOffset).
-  const engine = new Engine(canvas, getGraphics().antialias, { useLargeWorldRendering: true });
+  const engine = new FlightEngine(canvas, getGraphics().antialias, { useLargeWorldRendering: true });
   // Fires only once every fallback of an effect has failed.
   engine.onEffectErrorObservable.add(({ effect, errors }) => {
     const { name } = effect;
