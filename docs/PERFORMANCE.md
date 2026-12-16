@@ -255,6 +255,30 @@ At 3198 x 1440 on the same desktop, three High woods runs per build against bcbe
 overlapped. CPU held at 5.2 ms, with 378 draws and 530.9k triangles on both. This tests a
 larger viewport and does not predict mobile GPU timing.
 
+### Controlled woods runs on phones, 2026-12-16
+
+Chrome, full screen, Tourer, woods only. The test build from 1e39f43 used a fresh frame for
+each pass and set the sprig scale to 1, 0.8125, 0.8125, 1 in that order. This tests the
+transparent border twice in each direction without changing any other code. Reports in
+`apps/web/.perf` contain `sprig-1full` through `sprig-4full` in their names. The temporary
+switch was removed after building. All eight scenes settled without interruptions or errors.
+
+| Device | Full fps | Trimmed fps | Trimmed fps | Full fps | Mean synchronized draw, full → trimmed |
+|---|---:|---:|---:|---:|---:|
+| S21 Ultra High 3198 x 1440 | 18.0 | 20.2 | 19.9 | 15.8 | 80.89 → 70.95 ms |
+| BV4900 Pro Medium 720 x 360 | 3.7 | 4.2 | 4.3 | 3.7 | 407.60 → 389.85 ms |
+
+Keep the crop. Both trimmed runs beat both controls in fps and p95 frame interval on each
+device, with identical draw and triangle counts. Synchronized work on BV was noisy and
+overlapped. Two runs per variant in one scene cannot establish a general speedup. Low has no
+near leaf cards. Earlier mixed-scene reports from 97a7965 showed 20.7 and 4.5 fps in woods,
+but changed scene order and window orientation make those weaker comparisons.
+
+These runs predate the field tree atlas correction. The tile uploader previously replaced
+the fourth tint component with 1, so distant field trees all used the tall silhouette and
+its crop. After d6795ec the shader selects the actual kind, including index 0. Recheck
+distant views against that version before attributing a change in pixel cost to another fix.
+
 ### Remaining experiments
 
 1. Filtering invisible trees alone has limited potential in woods. After deferring training,
