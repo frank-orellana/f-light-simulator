@@ -205,6 +205,31 @@ different distances, and the new test ran ground, woods, flight, chase instead o
 starting with chase. For future phone A/B runs use the same scene order, preset sequence and
 screen mode on both builds. The large S21 full-screen gains did not repeat in the window.
 
+### Foliage and tile construction, 2026-12-16
+
+**Early leaf alpha test, dropped.** On 6668155, changed TreeLook.prepareDefines to set
+ALPHATEST_AFTERALLALPHACOMPUTATIONS false for all and cover leaves. This moves the same
+0.5 cutoff before tint, shadow sampling and lights. Two alternating runs per build on the
+RTX 2060, Tourer, 1600 x 900, CPU 1x, Low and High. Synchronized ms per draw:
+
+| Scene | Low | High |
+|---|---:|---:|
+| Woods | 4.56 → 4.46 | 13.19 → 13.29 |
+| Houses in woods | 2.77 → 3.88 | 7.41 → 7.47 |
+| Flight | 2.46 → 3.98 | 5.65 → 6.19 |
+
+All six picture comparisons reported 0.00% difference with unchanged draws and triangles.
+No consistent gain. Low houses in woods was slower with non-overlapping runs. No phone
+test of this variant. Prioritize reducing the area rasterized before changing discard order again.
+
+**Tile bounds, kept (f7c7337).** Babylon 9.40 calls thinInstanceRefreshBoundingInfo when
+thinInstanceSetBuffer receives a matrix buffer with bounds synchronization enabled. The
+extra refresh transformed the same eight corners per instance again. Field tiles and streamed
+world buildings and trees now share one upload path. This saves work during construction
+and streaming only. A Babylon NullEngine check on translated tiles with 1, 100 and 10,000
+scaled and rotated instances counted one refresh and identical bounds after a second one.
+Recheck if enabling doNotSyncBoundingInfo or changing Babylon's buffer implementation.
+
 ### Remaining experiments
 
 1. Filtering invisible trees alone has limited potential in woods. After deferring training,
