@@ -337,6 +337,31 @@ in the rendering manager and 0.15 ms in App.vue's frame function. Of 49 terrain 
 16 were active. Check whether inexpensive rejection of groups of static meshes before
 Babylon's per-mesh checks pays for itself. Preserve floating origin, radio and shadow views.
 
+### Early frustum checks on frozen scenery (rejected, 2026-12-16)
+
+Tested on 45de2ee. Before Babylon checked readiness and LOD, the candidate provider
+skipped invisible field meshes and tested frozen bounding spheres against the camera
+planes. Low chase went from 296 to 189 candidates with 95 active in both profiles.
+The extra scan and repeated tests on survivors may offset the savings.
+
+Desktop `pnpm bench --against 45de2ee --preset low,high --only chase,ground,flight,woods --runs 2 --throttle 1`
+showed Low median CPU dropping from 2.1 to 1.9 ms in ground and flight. High went
+the other way in all four scenes (ground 4.6 to 6.3 ms). Pictures looked similar,
+with at most 0.17% different pixels. High ground draws varied from 227 to 229.
+
+Samsung S21 Ultra High, 3198x1440, same build with the filter toggled per pass.
+All four reports had zero errors. Local files match `apps/web/.perf/*-cull-*.json`.
+
+| FPS | Original | Filter | Filter | Original |
+| --- | ---: | ---: | ---: | ---: |
+| Chase | 58.8 | 59.2 | 59.0 | 59.3 |
+| Ground | 57.8 | 57.5 | 57.7 | 57.8 |
+| Flight | 40.1 | 38.1 | 37.7 | 37.4 |
+
+Flight slowed across passes even after reverting. No clear phone gain, and no Low
+phone sample. Avoid another per-frame scan. First count how often movement invalidates
+the cached list while every tile keeps the same enabled state.
+
 ### Remaining experiments
 
 1. Filtering invisible trees alone has limited potential in woods. After deferring training,
