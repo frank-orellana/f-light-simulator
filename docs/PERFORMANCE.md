@@ -179,6 +179,32 @@ and 0.00% visible image difference. No regression reproduced at equal distance. 
 baseline lacks frame counts. Keep it until a full-route reference can be recorded and
 compared consistently. Check the new frames column before interpreting flight differences.
 
+### Phone follow-up, 2026-12-16
+
+Chrome, Tourer, 60a723c (Dec 15 evening) to a3c14d4 (Dec 16, 05-51 to 05-52 UTC).
+FPS by matching device, screen and preset. All four new reports settled without interruptions
+or errors. A quick lesson had no noticeable hitch at the first marker. This was a visual check.
+
+| Device and render size | Ground | Woods | Flight | Chase |
+|---|---:|---:|---:|---:|
+| BV Low 720 x 360 | 21.4 → 20.9 | 15.8 → 15.2 | 23.2 → 24.4 | 20.8 → 25.8 |
+| BV Low 360 x 594 | 23.8 → 23.3 | 20.1 → 18.7 | 27.3 → 27.7 | 25.5 → 29.9 |
+| S21 Ultra High 3198 x 1440 | 35.1 → 57.4 | 9.7 → 16.6 | 22.0 → 29.8 | 52.7 → 58.3 |
+| S21 Ultra High 1440 x 2497 | 59.4 → 58.4 | 14.6 → 14.8 | 30.0 → 28.6 | 59.8 → 60.0 |
+
+Median active mesh evaluation fell in all 12 comparable samples (woods, flight, chase):
+1.3–2.1 ms on BV and 0.7–1.7 ms on S21 Ultra. Exclude ground because the timer changed.
+BV window woods illustrates the limit. Evaluation fell from 8.7 to 6.6 ms while FPS fell
+from 20.1 to 18.7. In full-screen woods, hiding trees saved about 65 ms of synchronized
+work on each device. Prioritize foliage pixel cost there. In flight, hiding terrain saved
+18–19 ms on both. These savings are diagnostic estimates, not available frame time.
+
+Keep the deferred training pool for the measured reduction in candidates. This comparison
+cannot isolate its FPS effect. Other render changes landed between versions, flight covered
+different distances, and the new test ran ground, woods, flight, chase instead of nine scenes
+starting with chase. For future phone A/B runs use the same scene order, preset sequence and
+screen mode on both builds. The large S21 full-screen gains did not repeat in the window.
+
 ### Remaining experiments
 
 1. Filtering invisible trees alone has limited potential in woods. After deferring training,
