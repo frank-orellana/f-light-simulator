@@ -23,7 +23,7 @@ sun, so longer shadows), `--throttle 4` (the CPU slowed this many times), `--run
 build, with `--against`), `--size 360x594`. `--software` draws with the processor: `work` then
 shows what pixels cost, as on a phone with a slow GPU (with `--throttle 1`).
 
-**What fails it** is only what comes out the same on every computer: draw calls (median, and the
+**Regression checks** cover draw calls (median, and the
 most in one frame), triangles, shadow maps redrawn and texture memory. **Times** depend on the
 computer and on what else it is doing, so they are shown, not checked; to compare them, use
 `--against`. There a `*` marks a difference larger than the runs of one build have among
@@ -39,7 +39,7 @@ they hide behind what casts them.** To check shadows, look at the pictures of `h
 Pictures and the last numbers are in `apps/web/.perf` (not in git).
 
 Columns: `cpu` is script for a whole frame, of which `sim` the simulation, `scenery` choosing
-and loading what is near, `culling` Babylon finding what the last camera sees. `KB/frame` is
+and loading what is near, `culling` Babylon evaluating active meshes across cameras. `KB/frame` is
 new objects: the browser stops the game now and then to clear them, which shows as a stutter,
 most of all in VR.
 
@@ -124,6 +124,79 @@ screen slept left out), before trees stopped being drawn in the levels they are 
 
 RC view (`ground`): Quest 3 90 on Medium and 64 on High; budget phone 24, 16 and 5. The budget
 phone took 43 s to show the first scene on Low, 93 s on High.
+
+### Render investigation, 2026-12-15
+
+Use the evening run above as the phone reference. The earlier 6.9 fps woods result predates
+cropping and vertex rejection. The BV Chrome 158 window run at 21-26-07 (GE8320, Low,
+360 x 594, Tourer, 60a723c) measured the following in ms per frame.
+
+| Scene | CPU median | Active meshes, last camera | Synchronized draw | Same at 1/8 width and height |
+|---|---:|---:|---:|---:|
+| Ground | 24.2 | 0.6 | 52.87 | 43.34 |
+| Chase | 23.6 | 7.0 | 36.65 | 37.75 |
+| Flight | 19.6 | 7.5 | 31.49 | 28.44 |
+| Woods | 28.2 | 8.7 | 100.39 | 52.00 |
+
+- Before 27a309e, Babylon's counter overwrote the previous camera's time. In ground,
+  `pnpm prof ground --preset low` showed the last camera had just the radio quad active
+  (1 of 42 candidates). The 0.6 ms misses the main camera. New reports sum active mesh
+  evaluation passes per frame. The radio video also builds its own render list in
+  `radioScreen.ts`, outside that timer. The profiler's mesh inventory still describes the last camera.
+- The synchronized columns repeatedly render a fixed view and wait for readback. They exclude
+  normal game updates and serialize CPU and GPU work. Their difference tests sensitivity to
+  pixel count. It cannot isolate foliage or measure GPU time directly. Never add them to CPU.
+- Flight already exceeds 16.67 ms on CPU. Simulation took 3.2 ms of 28.6 ms in the older
+  a837b7c flight run. Profile a specific hot loop before considering WASM or changing engines.
+  The numbers give no basis for predicting 60 fps from object count alone.
+
+The full-screen Chrome layer tests already narrow the search. In woods, hiding trees saved
+62.03 ms on BV Low (720 x 360) and 96.31 ms on S21 Ultra High (3198 x 1440). In the
+flight work sample, hiding ground saved more than hiding trees on both (20.49 vs 11.17 ms
+and 18.23 vs 10.17 ms respectively). These are separate synchronized comparisons against
+adjacent draws. They overlap and cannot be added. Test foliage in woods and terrain in flight.
+
+**Training meshes (86f9ce9).** On desktop Low, `pnpm prof woods --preset low` went from
+131 active / 400 candidates / 1026 scene meshes to 131 / 309 / 935. The 91 unused meshes
+included paths, zones and gates. They are now created at the first marker or part callout.
+The pool stays available after a lesson until a scenery quality change or renderer disposal.
+Start a fresh session for comparisons. Check first-marker latency separately from free flight.
+
+Desktop A/B against 27a309e, Low at 1600 x 900, 4x CPU slowdown, two runs per build
+(ground, woods, flight). Woods CPU median fell from 11.4 to 10.8 ms and p95 from 17.8 to
+13.8 ms with no overlap between runs. Flight went from 10.1 to 9.3 ms but runs overlapped
+and p95 went from 13.8 to 14.1 ms. Ground held at 10.5 ms. Draw and triangle counts were
+unchanged. No pixels exceeded the comparison threshold in woods or flight. Ground differed
+at 0.13% of pixels with no obvious missing objects on inspection. Retest on hardware before
+extrapolating these timings to phones.
+
+**High flight baseline warning (2026-12-16).** The full benchmark flagged 34 shadow redraws
+against 27 saved. Flight advances one step per frame and stops at 700 frames or 15 seconds.
+The original local 5efd008 report covered 596 frames (30 redraws), this run 689 (34).
+`pnpm bench --against 5efd008 --preset high --only flight --throttle 1 --runs 1` reached
+700 frames on both builds. Both had 34 redraws, 176 median draws, 212.9k median triangles
+and 0.00% visible image difference. No regression reproduced at equal distance. The saved
+baseline lacks frame counts. Keep it until a full-route reference can be recorded and
+compared consistently. Check the new frames column before interpreting flight differences.
+
+### Remaining experiments
+
+1. Filtering invisible trees alone has limited potential in woods. After deferring training,
+   `pnpm prof woods --preset low --top 150` found only 7 enabled but invisible tree meshes
+   among 309 candidates, and Medium had 19 of 584. `field.ts` already caches the list and
+   excludes disabled distant tiles. Before adding a spatial index, measure candidate rebuilds
+   during movement. Preserve both aircraft and camera ranges.
+2. `distanceFade.ts` already rejects out-of-range trees in the vertex shader. Test skipping
+   whole tiles inside the inner cutoff only when every tree is safely outside the fade band.
+   Check the radio viewpoint, shadows and transition boundaries. Count saved vertices and
+   additional CPU work. Smaller tiles can also add draws.
+3. In woods, compare tighter silhouette geometry beyond the existing rectangular crops,
+   then opaque and foliage draw order, then shader cost. More triangles may save pixel work. Check both
+   measures before changing any regression threshold.
+
+Keep resolution, density, draw distance, shadows and assets fixed. Compare pictures and
+frame times against the parent with the same timers. Check moving flight and the woods,
+then all presets. The benchmark omits world tiles.
 
 ## Loading
 
