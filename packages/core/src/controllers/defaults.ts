@@ -34,6 +34,14 @@ export function knownSetup(db: ControllerDb, pad: PadSeen, sys: SystemInfo, mode
 }
 
 /** Open known issues that may affect this controller here (any controller's too). */
-export function openIssues(db: ControllerDb, modelId: string | null, sys: SystemInfo): KnownIssue[] {
-  return issuesFor(db, modelId, sys).filter((i) => i.state === 'open');
+export function openIssues(db: ControllerDb, modelId: string | null, sys: SystemInfo, key?: string): KnownIssue[] {
+  return issuesFor(db, modelId, sys, key).filter((i) => i.state === 'open');
+}
+
+/** Where these issues say the controller works better, leaving out where the game runs now:
+ *  browser families or engines, and "desktop" for the desktop app. Empty: nowhere known. */
+export function betterElsewhere(issues: KnownIssue[], sys: SystemInfo): string[] {
+  const here = new Set([sys.browser, sys.engine, ...(sys.platform === 'electron' ? ['desktop'] : [])]);
+  const all = issues.flatMap((i) => i.betterIn ?? []).filter((b) => !here.has(b));
+  return [...new Set(all)];
 }

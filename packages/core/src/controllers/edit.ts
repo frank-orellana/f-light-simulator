@@ -104,11 +104,12 @@ export function shippedDb(db: ControllerDb): ControllerDb {
   const connections = db.connections.filter((c) => connIds.has(c.id));
   const modelIds = new Set(connections.map((c) => c.modelId));
   const models = db.models.filter((m) => modelIds.has(m.id)).map(({ image, ...m }) => m);
-  // An issue for every controller stays; one for models that did not ship goes.
+  // An issue for every controller stays, and one for Gamepad id keys; one only for models
+  // that did not ship goes.
   const issues = db.issues.filter((i) => i.status === 'shipped').flatMap((i) => {
     if (!i.modelIds.length) return [i];
     const ids = i.modelIds.filter((m) => modelIds.has(m));
-    return ids.length ? [{ ...i, modelIds: ids }] : [];
+    return ids.length || i.keys?.length ? [{ ...i, modelIds: ids }] : [];
   });
   return { models, inputs: db.inputs.filter((i) => modelIds.has(i.modelId)), connections, layouts, issues };
 }

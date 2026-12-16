@@ -180,9 +180,11 @@ export function mappingFromLayout(db: ControllerDb, layout: KnownLayout, mode: S
   return mode === ACTION_MODE ? m : remapMode(m, ACTION_MODE, mode);
 }
 
-/** Known issues that may affect this controller here: open ones first. */
-export function issuesFor(db: ControllerDb, modelId: string | null, sys: SystemInfo): KnownIssue[] {
-  return db.issues.filter((i) => (!i.modelIds.length || (modelId !== null && i.modelIds.includes(modelId)))
+/** Known issues that may affect this controller here: open ones first. key: its Gamepad id key,
+ *  for issues about controllers the game has no model for ("xinput"). */
+export function issuesFor(db: ControllerDb, modelId: string | null, sys: SystemInfo, key?: string): KnownIssue[] {
+  return db.issues.filter((i) => ((!i.modelIds.length && !i.keys?.length)
+      || (modelId !== null && i.modelIds.includes(modelId)) || (key !== undefined && !!i.keys?.includes(key)))
     && (i.browser === undefined || i.browser === sys.browser || i.browser === sys.engine)
     && (i.os === undefined || i.os === sys.os)
     && (i.platform === undefined || i.platform === sys.platform)
