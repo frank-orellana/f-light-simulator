@@ -34,8 +34,7 @@ The plan is TREES.md; steps in its order.
 - [ ] Wind sway on High.
 - [ ] Autumn atlas.
 - [ ] Winter (bare branches) *(maybe)*.
-- [ ] Tree file v2:
-      - [ ] The format: a header, species, sorted by tile.
+- [ ] Tree file v2 (the format is core `treeFile.ts`, DONE.md):
       - [ ] Geodata makes it.
       - [ ] place.json names it with a format.
 - [ ] Trees beyond a map's square:
