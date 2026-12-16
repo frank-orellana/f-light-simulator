@@ -417,7 +417,6 @@ The plan is TREES.md; steps in its order.
       - [ ] Phase 6: in-world WebXR board (`render/xrBoard.ts`).
       - [ ] Live playtest tuning on the 4 newer tracks.
       - [ ] *(optional)* Leaderboards.
-      - [ ] *(optional)* Training progress in account sync.
 - [P] Race mode: gates against the clock, one-way or circuits with laps (see [RACING.md](RACING.md)).
       Steps 1 and 2 are in: core `gates.ts` (shared with training), `race/` (track format, the
       runner, who fits which track), the first town track, and racing on screen (gates, HUD,

@@ -146,6 +146,8 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       geodata `place/treeClearings.ts`).
 
 ## Aircraft and modes
+- [x] Training progress sync (2026-12-15). Tested a stale second device against memory
+      and D1. The retry keeps the first completion, best score, fastest time and awards.
 - [x] Floating race poles count a pass above and below them, like a bar past its ends. The
       shared pole/bar/inclined-pole component remains a Race mode follow-up in TODO.md.
 - [x] Racer 5 (five-inch, 4S): a second QuadSpec on the same model; open props, built by

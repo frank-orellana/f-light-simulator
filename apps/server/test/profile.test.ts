@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import { registrationCookie } from './eligibility.ts';
 import assert from 'node:assert/strict';
 import { defaultProfile, type Profile } from '@f-light/core/profile';
+import { mergeProfile } from '@f-light/core/profileMerge';
+import { recordTutorialCompletion } from '@f-light/core/progress';
 import { createApp } from '../src/app.ts';
 import { d1Stores } from '../src/d1/index.ts';
 import { memoryStores } from '../src/stores/index.ts';
@@ -78,6 +80,9 @@ for (const [name, make] of storeCases) {
 
     // First save with expectedUpdatedAt: 0 succeeds
     const profile1: Profile = { ...defaultProfile(), language: 'es', soundVolume: 0.4 };
+    const lesson = 'rc-plane-controls';
+    profile1.progress = recordTutorialCompletion(profile1.progress, lesson,
+      { score: 92, elapsed: 60, now: clock }).progress;
     const save1 = await app.request(`${BASE_URL}/v1/profile`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json', cookie },
@@ -95,13 +100,18 @@ for (const [name, make] of storeCases) {
     const fetched = await (await app.request(`${BASE_URL}/v1/profile`, { headers: { cookie } })).json() as typeof saved1;
     assert.equal(fetched.updatedAt, saved1.updatedAt);
     assert.equal(fetched.profile.language, 'es');
+    assert.deepEqual(fetched.profile.progress, profile1.progress);
 
     // Stale expectedUpdatedAt (another device saving against old state) returns 409 + current
     clock += 5000;
+    const offline = defaultProfile();
+    offline.language = 'en';
+    offline.progress = recordTutorialCompletion(offline.progress, lesson,
+      { score: 80, elapsed: 45, now: clock }).progress;
     const conflict = await app.request(`${BASE_URL}/v1/profile`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json', cookie },
-      body: JSON.stringify({ profile: { ...profile1, language: 'en' }, expectedUpdatedAt: 0 }),
+      body: JSON.stringify({ profile: offline, expectedUpdatedAt: 0 }),
     });
     assert.equal(conflict.status, 409);
     const conflictBody = await conflict.json() as { error: string; current: typeof saved1 };
@@ -114,7 +124,7 @@ for (const [name, make] of storeCases) {
       method: 'PUT',
       headers: { 'content-type': 'application/json', cookie },
       body: JSON.stringify({
-        profile: { ...conflictBody.current.profile, language: 'en' },
+        profile: mergeProfile({ ...offline, updatedAt: clock }, conflictBody.current.profile),
         expectedUpdatedAt: conflictBody.current.updatedAt,
       }),
     });
@@ -122,6 +132,11 @@ for (const [name, make] of storeCases) {
     const saved2 = await save2.json() as typeof saved1;
     assert.equal(saved2.profile.language, 'en');
     assert.equal(saved2.updatedAt, clock);
+    const restored = await (await app.request(`${BASE_URL}/v1/profile`, { headers: { cookie } })).json() as typeof saved1;
+    assert.deepEqual(restored.profile.progress.tutorials[lesson], {
+      completedAt: saved1.updatedAt, bestScore: 92, bestTime: 45,
+    });
+    assert.deepEqual(restored.profile.progress.achievements, profile1.progress.achievements);
 
     // Link telemetry install id (rejects non-UUID, normalizes case, idempotent)
     assert.equal((await app.request(`${BASE_URL}/v1/account/install`, {
