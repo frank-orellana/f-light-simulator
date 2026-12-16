@@ -20,6 +20,7 @@ import GuidedCalibration from './GuidedCalibration.vue';
 import SetupSticks from './SetupSticks.vue';
 import { openIssues } from '@f-light/core/controllers/defaults';
 import { knownDb, selectedKnown, system } from '../input/knownControllers';
+import { browserAdvice } from './browserAdvice';
 
 const props = defineProps<{
   deviceId: string; index: number;
@@ -107,7 +108,9 @@ const chips = computed(() => AUX_NAMES.filter((n) => mapping.value[n])
   .map((n) => ({ name: n, label: t.auxControls[n], now: live.value.aux?.[n], value: auxValue(n, live.value.aux?.[n]) })));
 /** The controller database's model for this controller, and its open known issues here. */
 const knownModel = computed(() => selectedKnown.value?.match.model ?? null);
-const issues = computed(() => openIssues(knownDb.value, knownModel.value?.id ?? null, system));
+const issues = computed(() => openIssues(knownDb.value, knownModel.value?.id ?? null, system, props.deviceKey));
+/** Another browser or the app avoids some of them: say where. */
+const advice = computed(() => browserAdvice(knownModel.value?.id ?? null, props.deviceKey));
 /** Nothing bound: a banner offers the guided calibration. */
 const empty = computed(() => !CONTROL_NAMES.some((n) => mapping.value[n]) && !chips.value.length);
 const unset = computed(() => CONTROL_NAMES.filter((n) => !mapping.value[n] && !none.value.includes(n)).length);
@@ -305,7 +308,8 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
               </div>
               <div v-if="issues.length" class="note warn-note" role="note">
                 <span><b>{{ t.knownController.issues }}</b>
-                  <span v-for="i in issues" :key="i.id" class="muted issue">{{ i.title }}</span></span>
+                  <span v-for="i in issues" :key="i.id" class="muted issue">{{ i.title }}</span>
+                  <span v-if="advice" class="issue">{{ advice.text }}</span></span>
               </div>
               <div v-if="empty" class="note" role="status">
                 <span><b>{{ t.setupScreen.noSetup }}</b><br><span class="muted">{{ t.setupScreen.noSetupText }}</span></span>

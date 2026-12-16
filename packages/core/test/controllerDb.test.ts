@@ -285,6 +285,28 @@ test('only shipped layouts, their models and shipped issues go into the game', a
   assert.ok(validateDb(out).ok);
 });
 
+test('issues by Gamepad id key, and where the controller works better', async () => {
+  const { betterElsewhere, openIssues } = await import('../src/controllers/defaults.ts');
+  const ff = systemFromUserAgent(FIREFOX_WIN);
+  const xinput = openIssues(SEED_DB, null, ff, 'xinput').map((i) => i.id);
+  assert.ok(xinput.includes('firefox-xinput-no-id'), 'found by its key with no model');
+  assert.equal(openIssues(SEED_DB, null, ff, '045e:02ea').some((i) => i.id === 'firefox-xinput-no-id'), false);
+  assert.equal(openIssues(SEED_DB, null, ff).some((i) => i.id === 'firefox-xinput-no-id'), false, 'not every controller');
+  assert.deepEqual(betterElsewhere(openIssues(SEED_DB, null, ff, 'xinput'), ff), ['chromium']);
+  const edge = systemFromUserAgent(EDGE_WIN);
+  const issues = SEED_DB.issues.filter((i) => i.betterIn?.length);
+  assert.deepEqual(betterElsewhere(issues, edge), [], 'never the browser it runs in');
+  assert.deepEqual(betterElsewhere([{ ...issues[0], betterIn: ['chromium', 'desktop'] }], { ...edge, platform: 'electron' }), []);
+  // An issue about a key stays in the game when its model did not ship.
+  const { shippedDb } = await import('../src/controllers/edit.ts');
+  const db = clone(SEED_DB);
+  db.issues.find((i) => i.id === 'firefox-xinput-no-id')!.status = 'shipped';
+  const out = shippedDb(db);
+  assert.deepEqual(out.issues.map((i) => [i.id, i.modelIds, i.keys]), [['firefox-xinput-no-id', [], ['xinput']]]);
+  assert.ok(validateDb(out).ok);
+  assert.equal(validateDb({ ...emptyDb(), issues: [{ ...db.issues[0], betterIn: 'chromium' }] }).ok, false);
+});
+
 test('new ids are the name and a random part', async () => {
   const { newId } = await import('../src/controllers/edit.ts');
   assert.match(newId('My Radio!'), /^my-radio-[a-z0-9]{6}$/);

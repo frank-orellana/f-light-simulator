@@ -146,7 +146,9 @@ export interface KnownIssue extends Fact {
   id: string;
   title: string;
   details?: string;
-  modelIds: string[]; // empty: any controller
+  modelIds: string[]; // empty (and no keys): any controller
+  /** Gamepad id keys it applies to, for controllers with no model in the game ("xinput"). */
+  keys?: string[];
   browser?: string;
   minVersion?: number;
   maxVersion?: number;
@@ -155,6 +157,9 @@ export interface KnownIssue extends Fact {
   connection?: ConnectionKind;
   state: 'open' | 'fixed';
   url?: string;
+  /** Where the controller works better: a browser family or engine ("chromium", "chrome",
+   *  "edge"), or "desktop" for the desktop app. Players with the issue are told. */
+  betterIn?: string[];
 }
 
 /** The whole database, as the server sends it and the seed is written. */
@@ -189,6 +194,9 @@ const optOneOf = <T>(list: readonly T[]): Check => (v) => v === undefined || lis
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isUrl = (v: unknown) => typeof v === 'string' && v.length <= DB_LIMITS.url && /^https?:\/\/\S+$/.test(v);
+/** Absent, or a short list of non-empty strings. */
+const optList = (v: unknown, max: number, len: number) =>
+  v === undefined || (Array.isArray(v) && v.length <= max && v.every((x) => str(len)(x)));
 const isId = (v: unknown) => typeof v === 'string' && /^[a-z0-9][a-z0-9/_:.-]{0,199}$/i.test(v);
 
 function validSource(s: unknown): boolean {
@@ -304,13 +312,14 @@ export function validateIssue(v: unknown, opts: ValidateOptions = {}): Result<Kn
   if (!isObj(v)) return fail('issue');
   if (!isId(v.id) || !str()(v.title) || !optStr(DB_LIMITS.long)(v.details)) return fail('issue.title');
   if (!Array.isArray(v.modelIds) || v.modelIds.length > 50 || !v.modelIds.every(isId)) return fail('issue.modelIds');
+  if (!optList(v.keys, 50, DB_LIMITS.text) || !optList(v.betterIn, 10, 30)) return fail('issue.keys');
   if (!optStr(30)(v.browser) || !optInt(0, 10000)(v.minVersion) || !optInt(0, 10000)(v.maxVersion) || !optStr(30)(v.os)) return fail('issue.browser');
   if (!optOneOf(PLATFORMS)(v.platform) || !optOneOf(CONNECTION_KINDS)(v.connection)) return fail('issue.platform');
   if (!oneOf(['open', 'fixed'])(v.state)) return fail('issue.state');
   if (v.url !== undefined && !isUrl(v.url)) return fail('issue.url');
   const meta = validMeta(v, opts);
   if (meta) return fail(`issue.${meta}`);
-  return { ok: true, value: pick(v, ['id', 'title', 'details', 'modelIds', 'browser', 'minVersion', 'maxVersion', 'os', 'platform', 'connection', 'state', 'url', ...META]) };
+  return { ok: true, value: pick(v, ['id', 'title', 'details', 'modelIds', 'browser', 'minVersion', 'maxVersion', 'os', 'platform', 'connection', 'state', 'url', 'keys', 'betterIn', ...META]) };
 }
 
 /** Checks a whole database (a seed or an import): every record, and that every reference

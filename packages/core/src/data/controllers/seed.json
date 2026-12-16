@@ -8071,6 +8071,9 @@
    "modelIds": [
     "nintendo-switch-pro"
    ],
+   "betterIn": [
+    "chromium"
+   ],
    "state": "open",
    "status": "looked_up",
    "sources": [
@@ -8123,6 +8126,9 @@
    "details": "Reported on macOS and Windows.",
    "modelIds": [
     "nintendo-switch-pro"
+   ],
+   "betterIn": [
+    "chromium"
    ],
    "state": "open",
    "status": "looked_up",
@@ -8211,6 +8217,9 @@
    "title": "Firefox: analog triggers of an Xbox One controller not handled properly",
    "details": "Windows and macOS.",
    "modelIds": [],
+   "betterIn": [
+    "chromium"
+   ],
    "state": "open",
    "status": "looked_up",
    "sources": [
@@ -8384,6 +8393,9 @@
    "modelIds": [
     "radiomaster-pocket"
    ],
+   "betterIn": [
+    "chromium"
+   ],
    "state": "open",
    "status": "guessed",
    "sources": [
@@ -8419,6 +8431,50 @@
    "updatedAt": 1797206400000,
    "os": "android",
    "connection": "bluetooth"
+  },
+  {
+   "id": "firefox-xinput-no-id",
+   "title": "Firefox on Windows: Xbox-style controllers show only as \"xinput\", with no maker or model",
+   "details": "Firefox reads every XInput pad (Xbox and its look-alikes) through XInput, which gives no USB ids, so the game cannot tell which controller it is and cannot load its usual controls. Back paddles and extra buttons are not seen. The owner sees Chrome and Edge name it (2026-12-16); Chromium's own XInput reader also gives no ids, so this depends on how Chromium reads the pad.",
+   "modelIds": [
+    "xinput-gamepad"
+   ],
+   "keys": [
+    "xinput"
+   ],
+   "browser": "firefox",
+   "os": "windows",
+   "state": "open",
+   "betterIn": [
+    "chromium"
+   ],
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://lists.w3.org/Archives/Public/public-webapps-github/2020Jun/0361.html",
+     "at": "2026-12-16",
+     "title": "W3C gamepad issue 129: Firefox ids are \"%04x-%04x-%s\" or \"xinput\""
+    },
+    {
+     "kind": "doc",
+     "at": "2026-12-16",
+     "note": "docs/CONTROLLER_DB.md, Shared ids; no Mozilla bug found for it"
+    },
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/00b1750b7cc977e46ff486e2543f45dc706040a6/device/gamepad/xinput_data_fetcher_win.cc",
+     "at": "2026-12-16",
+     "title": "Chromium xinput_data_fetcher_win.cc: \"Xbox 360 Controller (XInput STANDARD GAMEPAD)\", no ids"
+    },
+    {
+     "kind": "owner",
+     "at": "2026-12-16",
+     "note": "Firefox shows the Xbox One controller only as xinput; Chrome handles controllers better"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797379200000
   }
  ]
 }

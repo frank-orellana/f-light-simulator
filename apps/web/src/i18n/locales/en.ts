@@ -1180,6 +1180,15 @@ export const en = {
     usual: (name: string) => `This is a ${name}: its usual controls are known`,
     usualText: 'Load them to start again from them. Nothing changes until you save.',
     load: 'Load its usual controls',
+    /** A controller with known problems here that another browser or the app avoids. */
+    betterIn: (here: string, there: string) => `This controller has known problems in ${here}. It works better in ${there}.`,
+    gotIt: 'Got it',
+    orList: (items: string[]) => (items.length < 2 ? items[0] ?? '' : `${items.slice(0, -1).join(', ')} or ${items.at(-1)}`),
+    /** Browser families and engines (the database's betterIn), and the desktop app. */
+    places: {
+      here: 'this browser', chromium: 'Chrome or Edge', chrome: 'Chrome', edge: 'Edge', opera: 'Opera',
+      firefox: 'Firefox', safari: 'Safari', desktop: 'the f-light desktop app',
+    },
   },
   account: {
     signInTitle: 'Sign in',
