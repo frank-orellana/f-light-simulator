@@ -244,6 +244,12 @@ export const es: Messages = {
   notOnController: 'No está en este control: lo cubren las teclas o la pantalla',
   assignWay: (name: string, way: string) => `${name}: mueve o pulsa lo que quieras usar ${way} y suéltalo.`,
   assignWays: { lookSide: 'para mirar a la derecha', lookUp: 'para mirar arriba', trim: 'para subir el morro', twistGrip: 'para dar gas' },
+  /** Levers that work both ways from their middle: the way each goes, and the middle. */
+  auxWays: {
+    lookSide: ['Izquierda', 'Derecha'], lookUp: ['Abajo', 'Arriba'], trim: ['Morro abajo', 'Morro arriba'], twistGrip: ['Menos', 'Más'],
+  },
+  auxMiddle: { lookSide: 'Al frente', lookUp: 'Al frente', trim: 'Centrado', twistGrip: 'Centrado' },
+  auxWay: (way: string, percent: string) => `${way} ${percent}`,
   assignHelp: (name: string) => `${name}: muévelo por todas sus posiciones y pulsa Listo.`,
   assignDone: 'Listo',
   switchHow: 'Cómo se usa',

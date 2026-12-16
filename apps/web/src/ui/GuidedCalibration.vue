@@ -18,6 +18,7 @@ import { askWave } from './askWave';
 import { raw } from './live';
 import { assignPrompt, auxValue } from './auxValue';
 import { inputLabel } from './inputLabel';
+import AuxDemo from './AuxDemo.vue';
 import ControlDemo from './ControlDemo.vue';
 import ControllerArt from './ControllerArt.vue';
 import SetupSticks from './SetupSticks.vue';
@@ -277,6 +278,16 @@ function toggleExtra(name: AuxName) {
   }
   aux.start(name);
 }
+/** The picture of an action: live once added, and going the way asked while it is. */
+const liveSteps: SwitchSteps = {};
+const auxLive = computed(() => readControls(raw.value, auxFound.value, liveSteps).aux ?? {});
+function auxNow(name: AuxName) {
+  if (auxAssigning.value !== name) return auxLive.value[name];
+  const way = auxHalf.value ? -1 : 1;
+  const b = auxCandidate.value, now = raw.value; // read every frame: also the clock for the wave
+  if (b) return (readControls(now, { [name]: b }).aux?.[name] ?? 0) * way;
+  return isCentredAux(name) ? askWave() * way : 0;
+}
 function extraNote(x: { name: AuxName; busy: boolean; added: boolean }) {
   if (x.busy) {
     if (auxCandidate.value) return t.guided.got(inputLabel(auxCandidate.value, props.axes));
@@ -319,12 +330,12 @@ const doneRows = computed(() => {
   if (!m || !live) return [];
   const rows = CONTROL_NAMES.map((n) => ({
     key: n as string, name: t.controls[n], input: m[n] ? inputLabel(m[n]!, props.axes) : t.guided.usingKeys,
-    stick: m[n] ? n : null, inverted: !!inverted.value[n], states: [] as State[], lit: false,
+    stick: m[n] ? n : null, aux: null as AuxName | null, inverted: !!inverted.value[n], states: [] as State[], lit: false,
   }));
   for (const n of new Set<AuxName>([...auxSteps.value, ...AUX_NAMES.filter((a) => m[a])])) {
     const st = m[n] ? states(n, live.aux?.[n]) : [];
     rows.push({
-      key: n, name: t.auxControls[n], input: switchInput(n, m[n]), stick: null, inverted: false,
+      key: n, name: t.auxControls[n], input: switchInput(n, m[n]), stick: null, aux: m[n] ? n : null, inverted: false,
       states: st, lit: n !== 'flightMode' && st.some((s) => s.on && s.name !== t.guided.armOff),
     });
   }
@@ -506,7 +517,8 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
 
             <div v-if="step === 'more'" class="card">
               <div v-for="x in extras" :key="x.name" class="line">
-                <span><b>{{ t.auxControls[x.name] }}</b><br>
+                <AuxDemo v-if="x.busy || x.added" :name="x.name" :value="auxNow(x.name)" />
+                <span class="grow"><b>{{ t.auxControls[x.name] }}</b><br>
                   <span :class="x.busy ? 'warn' : x.added ? 'got' : 'muted'">{{ extraNote(x) }}</span>
                 </span>
                 <button @click="toggleExtra(x.name)">
@@ -520,7 +532,9 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
               <SetupSticks class="small" :mode="mode" :controls="doneControls" :set="setControls" />
               <div class="card check">
                 <div v-for="r in doneRows" :key="r.key" class="line" :class="{ lit: r.lit }">
-                  <span><b>{{ r.name }}</b><br><span class="muted">{{ r.input }}</span></span>
+                  <ControlDemo v-if="r.stick" :name="r.stick" :value="doneControls[r.stick]" />
+                  <AuxDemo v-else-if="r.aux" :name="r.aux" :value="doneControls.aux?.[r.aux]" />
+                  <span class="grow"><b>{{ r.name }}</b><br><span class="muted">{{ r.input }}</span></span>
                   <button v-if="r.stick" :aria-pressed="r.inverted" @click="invert(r.stick)">
                     {{ r.inverted ? t.guided.inverted : t.guided.invert }}
                   </button>

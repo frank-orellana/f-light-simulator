@@ -11,7 +11,9 @@ import {
 } from '@f-light/core/input';
 import { assistFromSwitch } from '@f-light/core/assist';
 import { t } from '../i18n';
+import { askWave } from './askWave';
 import { assignPrompt, auxValue } from './auxValue';
+import AuxDemo from './AuxDemo.vue';
 import { inputLabel } from './inputLabel';
 import { raw } from './live';
 import { steppable, useAuxAssign } from './useAuxAssign';
@@ -50,6 +52,21 @@ function used(name: AuxName) {
 }
 const { assigning, candidate, half, countdown, start, done, cancel: stop } = useAuxAssign(raw, used, () => props.axes, found);
 function cancel() { extra.value = null; stop(); }
+
+/** The picture of the one being assigned: what was found, live; until then, one that works both
+ *  ways goes the way asked. */
+const asked = computed(() => {
+  const name = assigning.value;
+  const now = raw.value; // read every frame: also the clock for the wave
+  if (!name) return 0;
+  const b = candidate.value;
+  if (b) {
+    const v = readControls(now, { [name]: b }).aux?.[name] ?? 0;
+    return half.value || extra.value?.kind === 'otherWay' ? -v : v;
+  }
+  if (!isCentredAux(name)) return 0;
+  return half.value || extra.value?.kind === 'otherWay' ? -askWave() : askWave();
+});
 
 const GROUPS = AUX_GROUP_NAMES.map((key) => ({ key, names: AUX_GROUPS[key] as readonly AuxName[] }));
 const open = ref<AuxName | null>(null);
@@ -183,7 +200,7 @@ function invert(name: AuxName) {
     <h2 class="grp">{{ t.setupScreen.groups[g.key] }}</h2>
     <p v-if="g.key === 'all'" class="muted full">{{ t.auxNote }}</p>
     <div v-for="name in g.names" :key="name" class="row" :class="{ hot: moved.has(name) }">
-      <div class="what"><div>
+      <div class="what"><AuxDemo v-if="assigning === name || mapping[name]" class="inline-demo" :name="name" :value="assigning === name ? asked : values[name]" /><div>
         <b>{{ t.auxControls[name] }}</b>
         <span v-if="mapping[name]" class="value">{{ shown(name) }}</span>
         <div class="muted">{{ mapping[name] ? inputLabel(mapping[name]!, axes) : t.notAssigned }}</div>
@@ -229,3 +246,6 @@ function invert(name: AuxName) {
 </template>
 
 <style scoped src="./setupRows.css"></style>
+<style scoped>
+@container (max-width: 340px) { .inline-demo { display: none; } }
+</style>

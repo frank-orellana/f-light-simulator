@@ -13,6 +13,8 @@ import {
   AUX_CONTROLS, AUX_NAMES, CONTROL_NAMES, hatDirection, isInputName, readControls, type AuxName, type InputName, type Mapping, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
 import { ACTION_MODE } from '@f-light/core/controllers/db';
+import AuxDemo from '@web/ui/AuxDemo.vue';
+import { auxValue } from '@web/ui/auxValue';
 import SetupSticks from '@web/ui/SetupSticks.vue';
 import { CONTROLLER_TYPES } from '@f-light/core/profile';
 import { t } from './i18n';
@@ -299,8 +301,7 @@ const gameControls = computed(() => {
 const gameBound = computed(() => Object.fromEntries(CONTROL_NAMES.map((n) => [n, !!gameMapping.value[n]])));
 const gameAux = computed(() => AUX_NAMES.filter((n) => gameMapping.value[n]).map((n) => {
   const v = gameControls.value?.aux?.[n];
-  const spec = AUX_CONTROLS[n];
-  return { name: n, value: v === undefined ? '–' : spec.kind === 'switch' ? `${v + 1}/${spec.positions}` : `${Math.round(v * 100)}%` };
+  return { name: n, now: v, value: v === undefined ? '–' : auxValue(n, v) };
 }));
 /** What the other layouts of this controller map an input to, for its tooltip. */
 const elsewhere = (id: string) => {
@@ -659,7 +660,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
           <div class="panel-body game-view">
             <SetupSticks :mode="ACTION_MODE" :controls="gameControls" :set="gameBound" />
             <div v-if="gameAux.length" class="game-aux">
-              <span v-for="a in gameAux" :key="a.name" class="pill">{{ actionName(a.name) }} <b>{{ a.value }}</b></span>
+              <span v-for="a in gameAux" :key="a.name" class="pill"><AuxDemo :name="a.name" :value="a.now" /> {{ actionName(a.name) }} <b>{{ a.value }}</b></span>
             </div>
             <p v-if="!CONTROL_NAMES.some((n) => gameBound[n])" class="small muted">{{ ux.gameViewNone }}</p>
           </div>

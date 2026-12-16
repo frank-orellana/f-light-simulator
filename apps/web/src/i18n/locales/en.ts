@@ -245,6 +245,12 @@ export const en = {
   notOnController: 'Not on this controller: keys or touch cover it',
   assignWay: (name: string, way: string) => `${name}: move or press what you want to use ${way}, then let go.`,
   assignWays: { lookSide: 'to look right', lookUp: 'to look up', trim: 'to raise the nose', twistGrip: 'to add throttle' },
+  /** Levers that work both ways from their middle: the way each goes, and the middle. */
+  auxWays: {
+    lookSide: ['Left', 'Right'], lookUp: ['Down', 'Up'], trim: ['Nose down', 'Nose up'], twistGrip: ['Less', 'More'],
+  },
+  auxMiddle: { lookSide: 'Ahead', lookUp: 'Ahead', trim: 'Centred', twistGrip: 'Centred' },
+  auxWay: (way: string, percent: string) => `${way} ${percent}`,
   assignHelp: (name: string) => `${name}: move it through all its positions, then press Done.`,
   assignDone: 'Done',
   switchHow: 'How it is used',

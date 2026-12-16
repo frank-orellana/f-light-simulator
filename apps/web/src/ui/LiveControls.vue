@@ -8,6 +8,7 @@ import {
 import type { ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
 import { inputLabel } from './inputLabel';
+import { askWave } from './askWave';
 import { raw } from './live';
 import { useStickAssign } from './useStickAssign';
 import { useMovedInputs } from './movedInputs';
@@ -71,6 +72,13 @@ const prompt = computed(() => {
   if (half.value) return t.guided.otherWay(inputLabel(half.value, props.axes));
   return t.setupScreen.moveNow(t.guided.steps[name].title);
 });
+/** The picture of the one being assigned: what was found, live, or going the way asked. */
+const asked = computed(() => {
+  const name = assigning.value;
+  const now = raw.value; // read every frame: also the clock for the wave
+  if (!name) return 0;
+  return found.value ? readControls(now, { [name]: found.value })[name] : half.value ? -askWave() : askWave();
+});
 function clear(name: ControlName) {
   open.value = null;
   emit('bind', name, undefined);
@@ -81,7 +89,7 @@ function clear(name: ControlName) {
   <h2 class="grp">{{ t.setupScreen.flying }}</h2>
   <div v-for="name in CONTROL_NAMES" :key="name" class="row" :class="{ hot: moved.has(name) }">
     <div class="what">
-      <ControlDemo v-if="mapping[name]" class="inline-demo" :name="name" :value="values[name]" />
+      <ControlDemo v-if="assigning === name || mapping[name]" class="inline-demo" :name="name" :value="assigning === name ? asked : values[name]" />
       <div>
         <b>{{ t.controls[name] }}</b>
         <span v-if="mapping[name]" class="value">{{ values[name].toFixed(2) }}</span>

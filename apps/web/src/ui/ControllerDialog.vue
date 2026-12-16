@@ -11,6 +11,7 @@ import { downloadController, madeOnHere } from './controllerFile';
 import { t } from '../i18n';
 import { raw } from './live';
 import { defaultControllerName } from './controllerName';
+import AuxDemo from './AuxDemo.vue';
 import { auxValue } from './auxValue';
 import LiveControls from './LiveControls.vue';
 import RawChannels from './RawChannels.vue';
@@ -103,7 +104,7 @@ const live = computed(() => readControls(raw.value, mapping.value, steps));
 /** Bound stick controls: the others show greyed, "not set". */
 const bound = computed(() => Object.fromEntries(CONTROL_NAMES.map((n) => [n, !!mapping.value[n]])));
 const chips = computed(() => AUX_NAMES.filter((n) => mapping.value[n])
-  .map((n) => ({ name: n, label: t.auxControls[n], value: auxValue(n, live.value.aux?.[n]) })));
+  .map((n) => ({ name: n, label: t.auxControls[n], now: live.value.aux?.[n], value: auxValue(n, live.value.aux?.[n]) })));
 /** The controller database's model for this controller, and its open known issues here. */
 const knownModel = computed(() => selectedKnown.value?.match.model ?? null);
 const issues = computed(() => openIssues(knownDb.value, knownModel.value?.id ?? null, system));
@@ -279,7 +280,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
         <section class="left" :aria-label="t.setupScreen.live">
           <div class="sticks"><SetupSticks :mode="mode" :controls="live" :set="bound" /></div>
           <div v-if="chips.length" class="aux">
-            <div v-for="c in chips" :key="c.name"><span class="muted">{{ c.label }}</span><br><b>{{ c.value }}</b></div>
+            <div v-for="c in chips" :key="c.name"><AuxDemo class="chip-demo" :name="c.name" :value="c.now" /><span><span class="muted">{{ c.label }}</span><br><b>{{ c.value }}</b></span></div>
           </div>
         </section>
 
@@ -428,7 +429,7 @@ h1 { margin: 0; font-size: 22px; line-height: 1.1; }
 .left { container-type: size; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px; }
 .sticks { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; --pad: min(40cqw, 52cqh, 240px); }
 .aux { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-height: 30cqh; overflow: auto; }
-.aux div { padding: 3px 8px; border-radius: 8px; background: #17222e; border: 1px solid #2c3d4e; font-size: 12px; text-align: center; line-height: 1.25; }
+.aux div { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 8px; background: #17222e; border: 1px solid #2c3d4e; font-size: 12px; text-align: center; line-height: 1.25; }
 .right { min-height: 0; display: flex; flex-direction: column; background: #111b25; }
 .tabs { display: flex; gap: 6px; padding: 10px 12px; }
 .tabs button { flex: 1; font-weight: 600; }
@@ -468,6 +469,7 @@ h1 { margin: 0; font-size: 22px; line-height: 1.1; }
   .sticks { --pad: min(25cqw, 42cqh, 96px); }
   .aux { gap: 3px; }
   .aux div { padding: 0 6px; font-size: 10px; border-radius: 6px; }
+  .chip-demo { width: 28px; height: 21px; }
   .aux br { display: none; }
   .aux b { margin-left: 4px; }
   .note { padding: 5px 8px; margin-bottom: 4px; gap: 4px; }
