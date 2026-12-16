@@ -51,6 +51,14 @@ export function d1EventStore(db: D1Like): EventStore {
         app_version AS appVersion FROM skipped_events ORDER BY count DESC`).all<SkippedType>();
       return results;
     },
+    async flightCounts() {
+      const { results } = await db.prepare(`SELECT json_extract(payload, '$.aircraft') AS aircraft,
+        json_extract(payload, '$.assist') AS assist, COUNT(*) AS total
+        FROM events WHERE type = 'session_start' GROUP BY aircraft, assist
+        ORDER BY total DESC, aircraft, assist LIMIT 200`)
+        .all<{ aircraft: string; assist: string | null; total: number }>();
+      return results;
+    },
     async errorCounts() {
       const { results } = await db.prepare(`SELECT code, app_version AS version, COUNT(*) AS total
         FROM errors GROUP BY code, app_version ORDER BY total DESC, code, version LIMIT 200`)

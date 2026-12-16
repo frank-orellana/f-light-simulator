@@ -46,6 +46,7 @@ export function joinSeen(seen: Omit<SeenController, 'saved'>[], saved: (SavedSet
 
 /** Telemetry events and error reports. */
 export interface EventStore {
+  flightCounts(): Promise<{ aircraft: string; assist: string | null; total: number }[]>;
   errorCounts(): Promise<{ code: string; version: string; total: number }[]>;
   /** Stores a validated batch; error reports and other events may go to separate tables. */
   insert(batch: TelemetryBatch, receivedAt: number): Promise<void>;
@@ -68,6 +69,17 @@ export function memoryEventStore() {
   const skipped = new Map<string, SkippedType>();
   const store: EventStore & { rows: typeof rows } = {
     rows,
+    async flightCounts() {
+      const counts = new Map<string, { aircraft: string; assist: string | null; total: number }>();
+      for (const { batch } of rows) for (const e of batch.events) if (e.type === 'session_start') {
+        const key = JSON.stringify([e.aircraft, e.assist]);
+        const group = counts.get(key) ?? { aircraft: e.aircraft, assist: e.assist ?? null, total: 0 };
+        group.total++;
+        counts.set(key, group);
+      }
+      return [...counts.values()].sort((a, b) => b.total - a.total || a.aircraft.localeCompare(b.aircraft)
+        || (a.assist ?? '').localeCompare(b.assist ?? '')).slice(0, 200);
+    },
     async errorCounts() {
       const counts = new Map<string, { code: string; version: string; total: number }>();
       for (const { batch } of rows) for (const e of batch.events) if (e.type === 'error') {

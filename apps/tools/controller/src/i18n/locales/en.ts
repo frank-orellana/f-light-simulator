@@ -1,5 +1,7 @@
 export const en = {
   controllerDb: {
+    reportFlights: 'Flights · top 200 groups',
+    flightsColumns: ['Aircraft', 'Assist', 'Flight starts'],
     reportErrors: 'Errors · top 200 groups',
     errorsColumns: ['Code', 'Version', 'Reports'],
     reports: 'Telemetry',

@@ -31,6 +31,16 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
       [['load', 'a', 2], ['load', 'b', 1]]);
   });
 
+  test(`${name}: session starts count flights, including older sessions without an assist`, async () => {
+    const { app, stores } = setup();
+    const start = { type: 'session_start', at: 1, aircraft: 'cadet', mode: 'freeflight', locale: 'en', touch: false } as const;
+    await stores.events.insert({ v: 1, installId, appVersion: 'a', events: [
+      start, { ...start, assist: 'easy' }, { ...start, assist: 'easy' }, { ...start, aircraft: 'tourer', assist: 'acro' },
+    ] }, 10);
+    assert.deepEqual(await (await app.request('/v1/controllers/reports/flights')).json(),
+      [['cadet', 'easy', 2], ['cadet', null, 1], ['tourer', 'acro', 1]]);
+  });
+
   test(`${name}: only dev or the admin token can read everything and write`, async () => {
     const closed = setup({ devWrites: false, adminToken: 's3cret' } as never).app;
     assert.equal((await closed.request('/v1/controllers')).status, 403);

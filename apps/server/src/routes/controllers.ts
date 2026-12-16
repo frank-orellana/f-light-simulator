@@ -74,6 +74,10 @@ export function controllerRoutes({ stores, now, controllerAccess }: AppDeps) {
     await next();
     c.header('Cache-Control', 'private, no-store');
   });
+  app.get('/reports/flights', async (c) => {
+    const rows = await stores.events.flightCounts();
+    return c.json(rows.map((r) => [r.aircraft, r.assist, r.total]));
+  });
   app.get('/reports/errors', async (c) => {
     const rows = await stores.events.errorCounts();
     return c.json(rows.map((r) => [r.code, r.version, r.total]));

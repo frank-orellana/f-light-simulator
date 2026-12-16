@@ -6,6 +6,7 @@ import { t } from './i18n';
 const tr = t.controllerDb;
 const reports = computed(() => ({
   controllers: { title: tr.reportControllers, columns: tr.controllerColumns },
+  flights: { title: tr.reportFlights, columns: tr.flightsColumns },
   errors: { title: tr.reportErrors, columns: tr.errorsColumns },
 }));
 const kind = ref<keyof typeof reports.value>('controllers');
