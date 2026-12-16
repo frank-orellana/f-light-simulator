@@ -529,6 +529,53 @@ both orders. Chase was mixed and no consistent FPS improvement emerged. Blackvie
 flight stayed at 11.6–11.7 FPS, woods at 4.1. Prioritize tracing the long intervals
 over further matrix caching. Local logs are matrix*.txt in apps/web/.perf.
 
+### Android scheduling and pixel cost (2026-12-16)
+
+Run on an awake, USB-authorized phone with Chrome in front, other tabs quiet and
+no other Android system trace running. This mode uses Android atrace and requires
+sched events and its realtime clock marker. The frame argument starts a five-second
+sample during the 700-frame flight. Leave enough route after it for ADB startup.
+
+```sh
+pnpm prof flight --android SERIAL --preset low --schedule 315
+pnpm prof flight --android SERIAL --preset low --schedule 315 --half
+```
+
+The second command halves both dimensions in the temporary tab. Repeat in reverse
+order. Under .perf/profiles, schedule.json contains frame timestamps, geometry,
+device details and filtered Chrome scheduler states. summary.json uses the busiest
+CrRendererMain thread as the game renderer. Check its dominance in rows, the actual
+viewport, errors and frame overlap. The kernel clock marker gives approximate
+millisecond alignment. Missing clock sync or buffer overflow invalidates a run.
+CrGpuMain times describe CPU activity on that thread, not GPU execution.
+
+Blackview Low, summer Tourer, four runs in order. FPS uses 699 end-to-end intervals.
+All other columns are mean milliseconds for the same 26 frames (335–360). Draw
+covers engine begin to end including simulation. The gap from the previous end to
+this begin splits into renderer running, runnable waiting for CPU, and sleeping.
+
+| Viewport | FPS | Interval | Draw | Gap | Running | Runnable | Sleeping |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1600 × 900 | 11.58 | 111.35 | 44.54 | 66.81 | 9.37 | 0.06 | 57.38 |
+| 800 × 450 | 25.22 | 40.07 | 20.35 | 19.71 | 6.54 | 0.21 | 12.97 |
+| 800 × 450 | 24.99 | 40.44 | 21.04 | 19.40 | 6.57 | 0.37 | 12.46 |
+| 1600 × 900 | 11.60 | 109.67 | 46.84 | 62.83 | 10.08 | 0.09 | 52.66 |
+
+All four reported zero errors and no scheduler buffer loss. The second pair added
+geometry counters. Draws and triangles matched frame by frame across all 700 frames.
+On the matched segment the renderer ran on CPU for 46.72 of 46.84 ms inside the
+last run's draw window. Faster frames also change the number of fixed physics steps
+per frame, so the entire draw difference cannot be attributed to fragment work.
+
+**Priority change.** CPU scheduling contention explains very little of the gap.
+Quartering pixel count more than doubled throughput with unchanged geometry.
+The renderer sleeping between callbacks is consistent with graphics backpressure
+but cannot distinguish browser pacing, compositing, GPU work or driver delays.
+Even the smaller viewport missed 60 FPS. Keep game quality unchanged. Next isolate
+ground and tree fragment costs at a fixed viewport along this section, measuring
+both draw time and the following gap. Check overdraw and redundant shader samples
+before revisiting mesh filtering or a physics rewrite.
+
 ### Remaining experiments
 
 1. Filtering invisible trees alone has limited potential in woods. After deferring training,
