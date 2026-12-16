@@ -9,7 +9,8 @@
   "scripts": {
     "build": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
-    "start": "node --watch --watch-preserve-output src/server.ts",
+    "dev": "node --watch --watch-preserve-output src/server.ts",
+    "start": "pnpm run dev",
     "serve": "node src/server.ts",
     "seed": "node src/seed.ts",
     "airports": "node src/airports.ts",

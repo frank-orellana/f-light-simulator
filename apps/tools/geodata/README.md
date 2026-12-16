@@ -19,8 +19,9 @@ pnpm install
 pnpm airports
 
 # 2. Launch the Tile Fetcher web UI (auto-reloads on code/UI/SQLite edits; or double-click start.bat)
-pnpm start
+pnpm dev
 # open http://127.0.0.1:8790
+# `pnpm start` remains an alias for the same dev server.
 
 # 3. Search FAA airports/runways and downloaded assets from the CLI
 pnpm places GHG                   # by FAA or ICAO id
