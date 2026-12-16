@@ -209,6 +209,7 @@ async function compare(browser: Browser, before: string, after: string, presets:
       const cells: string[] = [];
       for (const [label, of] of [
         ['cpu', (r) => r.cpu.median], ['cpu p95', (r) => r.cpu.p95], ['work', (r) => r.work?.all ?? 0],
+        ['frames', (r) => r.frames], ['shadow draws', (r) => r.shadowDraws],
         ['draws', (r) => r.draws], ['k tris', (r) => r.triangles], ['tex MB', (r) => r.textures], ['KB/frame', (r) => r.garbage ?? 0],
       ] as [string, (r: BenchResult) => number][]) {
         const a = seen.before.map((r) => of(r.scenes[name])), b = seen.after.map((r) => of(r.scenes[name]));
