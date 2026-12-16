@@ -408,7 +408,7 @@ export function startRenderer(
       if (mesh.material?.name === 'glass' || mesh.name.startsWith('outside_')) mesh.layerMask = EXTERIOR_LAYER;
       if (FPV_CAMERA.includes(mesh.name)) mesh.rotationQuaternion = Quaternion.RotationAxis(Vector3.Right(), -tilt);
     }
-    training.clearHighlight();
+    training?.clearHighlight();
     for (const mesh of boxes) {
       if (!shared.has(mesh.material as StandardMaterial)) mesh.material?.dispose();
       mesh.dispose();
@@ -549,7 +549,7 @@ export function startRenderer(
     scene, plane, () => current, main, (mesh, eye) => !!field?.tileBeyond(mesh, eye.x, eye.z, RADIO_TILES),
   );
   let trainingQuality: SceneryDetail = getGraphics().scenery;
-  let training = createTrainingVisuals(scene, plane, () => current, main.camera, trainingQuality);
+  let training: ReturnType<typeof createTrainingVisuals> | undefined;
   let trainingMarkers: readonly TrainingMarker[] = [];
   let trainingCallout: PartCallout | null = null;
   const raceGround = (x: number, z: number) => (fieldMap ? heightAt(fieldMap, x, z) : 0);
@@ -589,8 +589,8 @@ export function startRenderer(
     if (fieldMap && graphics.scenery !== scenery) setMap(fieldMap);
     if (graphics.scenery !== trainingQuality) {
       trainingQuality = graphics.scenery;
-      training.dispose();
-      training = createTrainingVisuals(scene, plane, () => current, main.camera, trainingQuality);
+      training?.dispose();
+      training = undefined;
       race.dispose();
       race = createRaceVisuals(scene, main.camera, trainingQuality, raceGround);
       race.setTrack(raceTrack, raceStart, raceNumbers);
@@ -639,7 +639,11 @@ export function startRenderer(
     if (cabin && !freeCamActive && getView() === 'cockpit') cabin.update(state);
     moving?.update(state);
     heli?.update(state);
-    training.update(trainingMarkers, trainingCallout, dt);
+    // Keep the marker pools out of every camera's mesh scan until a lesson needs them.
+    if (trainingMarkers.length || trainingCallout) {
+      training ??= createTrainingVisuals(scene, plane, () => current, main.camera, trainingQuality);
+    }
+    training?.update(trainingMarkers, trainingCallout, dt);
     race.update(dt);
     radio.update(getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
     scene.render();
@@ -756,7 +760,7 @@ export function startRenderer(
       canvas.removeEventListener('contextmenu', onContextMenu);
       stopped = true;
       treeStats?.dispose();
-      training.dispose();
+      training?.dispose();
       race.dispose();
       ghost.dispose();
       previewMarkers.dispose();
