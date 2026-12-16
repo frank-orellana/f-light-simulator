@@ -630,7 +630,10 @@ const reset = () => {
   recentreView();
   if (raceRunner) restartRace();
   else if (trainingRunner) replayLesson();
-  else session.reset();
+  else {
+    session.reset();
+    prepareGroundStart();
+  }
 };
 /** Reload bypassing the cache: Firefox honours the non-standard flag, others ignore it. */
 const reloadPage = () => (location as Location & { reload(force?: boolean): void }).reload(true);
@@ -716,6 +719,14 @@ const flownChecklist = computed(() => {
   return a && checklistFor(a.category, a.flight?.look.cockpit.cabin);
 });
 const checklistOpen = ref(false);
+const startNumber = ref(0);
+/** New free flights and manual restarts only. Resume and airborne swaps keep their state. */
+function prepareGroundStart() {
+  startNumber.value++;
+  const flight = profile.value.flight;
+  const realistic = flight.mode === 'freeflight' && flight.realistic === true && session.aircraft.state.onGround;
+  checklistOpen.value = realistic && !!flownChecklist.value;
+}
 const flownDrone = computed(() => !!flown.value && findAircraft(flown.value)?.category === 'drone');
 /** Whether the flown aircraft has flaps: without, the flaps keys and channel do nothing and show nothing. */
 const flownFlaps = computed(() => { const f = flown.value ? findAircraft(flown.value)?.flight : undefined; return !!f && hasFlaps(f); });
@@ -926,6 +937,7 @@ async function startFlight(choice: FlightChoice) {
   if (!renderer) startRendering(); // tapped before the menu's aircraft was in
   await useMap(choice.map);
   useAircraft(choice.aircraft);
+  prepareGroundStart();
   if (startTraining(choice)) stopRace();
   else {
     view.value = look?.startView ?? 'ground';
@@ -1669,7 +1681,7 @@ onErrorCaptured((_err, instance) => {
   />
 
   <Checklist
-    v-if="flownChecklist" v-show="flying && checklistOpen" :kind="flownChecklist" :keys="onComputer ? profile.keys : undefined"
+    v-if="flownChecklist" :key="startNumber" v-show="flying && checklistOpen" :kind="flownChecklist" :keys="onComputer ? profile.keys : undefined"
     @close="checklistOpen = false"
   />
   <RaceHud v-if="flying && raceSnapshot && !raceDone && !raceLoading" :snapshot="raceSnapshot" />

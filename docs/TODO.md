@@ -316,7 +316,6 @@ Known issues, to deal with later:
       - [ ] Start the engine.
       - [ ] Taxi with brakes and nose-wheel steering.
       - [ ] Flap limits.
-      - [ ] Open the checklist on realistic ground starts (see Full-size realism).
       - [ ] Wind and turbulence, once there are any (flight model step 5).
 - [ ] Assist follow-ups:
       - [ ] An airplane's easy level could also hold speed (auto throttle).
