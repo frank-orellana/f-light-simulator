@@ -269,7 +269,7 @@ Wording here is for us; the game's text goes in the locales.
 |---|---|
 | Two self-centring sticks (gamepad, or 4+ centred axes) | Sticks by stick mode, as a radio. "Your controller has two sticks: we set them up like a radio in Mode 2." |
 | A stick that rests at the bottom and stays (radio throttle) | Throttle on it. |
-| Throttle would be on a self-centring stick (gamepad) | Ask what its middle is, no power or half (built). Offer the right trigger instead (rests at off), or nudge with the stick (planned). |
+| Throttle would be on a self-centring stick (gamepad) | Its middle is half power; the player can make it no power, in the guide or later (built). Offer the right trigger instead (rests at off), or nudge with the stick (planned). |
 | A third centred axis on a flight stick (twist) | Yaw on the twist. |
 | No axis left for yaw | Yaw on two buttons (shoulder buttons, paddles, two base buttons) or on the hat's left and right. |
 | Two axes resting at one end (pedals, triggers) and yaw not yet bound | Yaw on the pair, left one yaws left. |
@@ -389,8 +389,9 @@ lists the rest), and a last check where switches react and sticks can be inverte
 is found, the picture follows it both ways and "It goes the wrong way" turns it round. Each step shows the type's usual choice; stick
 steps draw the controller type with the part to move (placeholder drawings) and offer other
 ways (twist, two buttons, the hat, pedals, paddles). Gamepad power asks for the right trigger;
-a stick that springs back does not move on by itself: the player picks whether its middle is no
-power (how airplanes start) or half (drones and helicopters). Look around and trim take two
+the middle of a stick that springs back is half power, for every aircraft, unless the player picks
+no power there (or later, in the setup). While a control is asked for, its stick goes the way
+asked and starts again, never back, with arrowheads running that way behind it (`askWave.ts`). Look around and trim take two
 buttons, such as two sides of a d-pad: one way is asked, then the other. A skipped stick control is saved
 as one the controller does not have (`ControllerProfile.none`). Exit asks to save or discard once
 the sticks are done. A controller with no setup starts in it; with none connected (welcome

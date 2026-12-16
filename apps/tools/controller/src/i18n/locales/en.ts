@@ -290,7 +290,7 @@ export const en = {
         found: (name: string) => `Found: ${name}`,
         foundBoth: (first: string, second: string) => `Found: ${first} and ${second}`,
         oneWay: 'That input moves one way only. Now show the input for the other way.',
-        springy: 'This stick springs back to the middle, which is half power here. Next keeps it anyway.',
+        springy: 'This stick springs back to the middle, which is half power here.',
         next: (s: number) => `next in ${s} s`,
         back: 'Back',
         skip: 'It has none',

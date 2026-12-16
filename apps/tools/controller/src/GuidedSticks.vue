@@ -3,10 +3,12 @@
 // move everything, let go, then power, yaw, pitch and roll one at a time. What it finds goes
 // into the layout shown as tested; the other inputs are mapped as before.
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { DEFAULT_STICK_MODE, isCentred, readCentred, readThrottle, STICK_MODES, type Binding, type ControlName, type Mapping, type StickMode } from '@f-light/core/input';
+import { CONTROL_NAMES, DEFAULT_STICK_MODE, isCentred, readCentred, readThrottle, STICK_MODES, type Binding, type ControlName, type Controls, type Mapping, type StickMode } from '@f-light/core/input';
 import type { ControllerType } from '@f-light/core/profile';
+import { askWave } from '@web/ui/askWave';
 import { useCalibration } from '@web/ui/useCalibration';
 import ControlDemo from '@web/ui/ControlDemo.vue';
+import SetupSticks from '@web/ui/SetupSticks.vue';
 import { t } from './i18n';
 import Live from './Live.vue';
 import Modal from './Modal.vue';
@@ -28,11 +30,11 @@ const asksMode = props.type === 'radio' || props.type === 'gamepad';
 const mode = ref<StickMode>(DEFAULT_STICK_MODE);
 const modal = ref<InstanceType<typeof Modal>>();
 
-/** A gamepad stick that springs back, picked for power: kept only with Next. */
+/** A gamepad stick that springs back, picked for power: its middle is half power. */
 const springy = (name: ControlName, b: Binding) =>
   props.type === 'gamepad' && name === 'throttle' && !b.hat && b.channel < props.axes && isCentred(b);
-const cal = useCalibration(raw, () => props.axes, (m) => { emit('done', m, asksMode ? mode.value : DEFAULT_STICK_MODE); modal.value?.close(); }, springy);
-const { step, current, candidate, half, oneWay, swept, countdown, canAdvance } = cal;
+const cal = useCalibration(raw, () => props.axes, (m) => { emit('done', m, asksMode ? mode.value : DEFAULT_STICK_MODE); modal.value?.close(); });
+const { step, current, candidate, half, oneWay, found: bound, swept, countdown, canAdvance } = cal;
 const stop = watch(values, cal.update);
 onBeforeUnmount(stop);
 cal.start();
@@ -44,11 +46,20 @@ const found = computed(() => {
   const name = b.hat ? `${props.channelName(b.channel)} ${b.hat}` : props.channelName(b.channel);
   return half.value ? g.foundBoth(props.channelName(half.value.channel), name) : g.found(name);
 });
-const demo = (v: number[]) => {
-  const b = candidate.value;
-  if (!b || !current.value) return 0;
-  return current.value === 'throttle' ? readThrottle(v, b) : readCentred(v, b);
-};
+/** The way the control asked for moves: 1 the way asked first, -1 the other way, 0 once found. */
+const askedWay = computed(() => (candidate.value ? 0 : half.value ? -1 : 1));
+/** The sticks as the game's guide shows them: those found live, the one asked for going its way. */
+function sticks(v: number[]): Controls {
+  const middle = props.type === 'gamepad' ? 0.5 : 0; // a gamepad's power rests in its middle too
+  const c: Controls = { roll: 0, pitch: 0, yaw: 0, throttle: middle };
+  for (const n of CONTROL_NAMES) {
+    const b = n === current.value ? candidate.value : bound.value[n];
+    if (b) c[n] = n === 'throttle' ? readThrottle(v, b) : readCentred(v, b);
+    else if (n === current.value) c[n] = n === 'throttle' ? middle + askWave() * (1 - middle) : askWave() * askedWay.value;
+  }
+  return c;
+}
+const set = computed(() => Object.fromEntries(CONTROL_NAMES.map((n) => [n, n === current.value || !!bound.value[n]])));
 function back() { if (!cal.back()) modal.value?.close(); }
 </script>
 
@@ -63,9 +74,14 @@ function back() { if (!cal.back()) modal.value?.close(); }
       <p v-if="step === 1" class="small" :class="swept ? '' : 'faint'">{{ swept ? g.sweptNext(countdown) : g.sweeping }}</p>
       <template v-else-if="step >= 3">
         <p v-if="oneWay" class="small">{{ g.oneWay }}</p>
-        <p v-if="candidate" class="small"><strong>{{ found }}</strong> · {{ springy(current!, candidate) ? g.springy : g.next(countdown) }}</p>
+        <p v-if="candidate" class="small"><strong>{{ found }}</strong> · {{ g.next(countdown) }}<template v-if="springy(current!, candidate)"> · {{ g.springy }}</template></p>
         <p v-else class="small faint">{{ g.waiting }}</p>
-        <Live v-if="candidate && current"><div style="max-width: 160px"><ControlDemo :name="current" :value="demo(raw)" /></div></Live>
+        <Live v-if="current">
+          <div class="guide-view">
+            <ControlDemo :name="current" :value="sticks(raw)[current]" />
+            <SetupSticks :mode="asksMode ? mode : DEFAULT_STICK_MODE" :controls="sticks(raw)" :set="set" :hot="current" :way="askedWay" />
+          </div>
+        </Live>
       </template>
     </div>
     <template #footer>

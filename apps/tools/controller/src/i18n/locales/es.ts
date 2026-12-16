@@ -290,7 +290,7 @@ export const es = {
         found: (name: string) => `Encontrado: ${name}`,
         foundBoth: (first: string, second: string) => `Encontrado: ${first} y ${second}`,
         oneWay: 'Esa entrada solo se mueve en un sentido. Ahora muestra la del otro sentido.',
-        springy: 'Este stick vuelve solo a media potencia. Siguiente lo mantiene igualmente.',
+        springy: 'Este stick vuelve solo al centro, que aquí es media potencia.',
         next: (s: number) => `siguiente en ${s} s`,
         back: 'Atrás',
         skip: 'No tiene',

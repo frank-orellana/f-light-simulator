@@ -1103,7 +1103,7 @@ export const en = {
     skipNote: 'Skip it and use the keyboard or touch for this. You can set it up any time in Settings.',
     skipNoteOptional: 'You can set this up later in Settings.',
     springsBack: (input: string) =>
-      `Got it: ${input}. This stick springs back to the middle. Choose what that means, or try again with the right trigger.`,
+      `Got it: ${input}. This stick springs back to the middle. You can change what that means now or later.`,
     otherWays: 'Other ways to do this',
     alts: {
       stickX: 'Left stick, left and right', shoulder: 'Shoulder buttons', twist: 'Twist the grip',

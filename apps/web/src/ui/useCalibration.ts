@@ -27,11 +27,8 @@ export function useAutoNext(onDue: () => void) {
 }
 
 /** Steps: 0 off, 1 sweep, 2 rest, 3..6 one per control. */
-/** hold: an input found that should not move on by itself (a gamepad stick that springs back,
- *  picked for power): the player keeps it with Next or tries again. */
 export function useCalibration(
   raw: Readonly<Ref<number[]>>, axes: () => number, onDone: (m: Mapping) => void,
-  hold: (name: ControlName, b: Binding) => boolean = () => false,
 ) {
   const step = ref(0);
   const candidate = shallowRef<Binding | null>(null);
@@ -83,7 +80,7 @@ export function useCalibration(
       const at = raw.value[candidate.value.channel];
       const moving = Math.abs(at - movedFrom) > 0.05;
       if (moving) movedFrom = at;
-      if (!hold(current.value, candidate.value)) tick(changed || moving);
+      tick(changed || moving);
     }
   }
 
@@ -102,10 +99,14 @@ export function useCalibration(
     }
   }
 
+  /** Another choice for the input found (what a stick's middle means): the countdown starts over. */
+  function change(b: Binding) { candidate.value = b; tick(true); }
+
   /** The input found works the wrong way round: its other way, or its two inputs swapped. */
   function flip() {
     const b = candidate.value;
     if (!b || oneWay.value) return;
+    tick(true);
     if (half.value) { candidate.value = half.value; half.value = b; } else candidate.value = invertBinding(b);
   }
 
@@ -141,5 +142,5 @@ export function useCalibration(
     step.value = 2 + CONTROL_NAMES.length;
   }
 
-  return { step, current, candidate, half, oneWay, found, swept, canAdvance, countdown, start, cancel, next, flip, back, reopen, skip, update };
+  return { step, current, candidate, half, oneWay, found, swept, canAdvance, countdown, start, cancel, next, change, flip, back, reopen, skip, update };
 }

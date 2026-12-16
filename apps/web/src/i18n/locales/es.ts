@@ -1091,7 +1091,7 @@ export const es: Messages = {
     skipNote: 'Sáltalo y usa el teclado o la pantalla táctil para esto. Puedes configurarlo cuando quieras en Ajustes.',
     skipNoteOptional: 'Puedes configurarlo más tarde en Ajustes.',
     springsBack: (input: string) =>
-      `Listo: ${input}. Este stick vuelve solo al centro. Elige qué significa eso, o prueba con el gatillo derecho.`,
+      `Listo: ${input}. Este stick vuelve solo al centro. Puedes cambiar lo que significa ahora o más adelante.`,
     otherWays: 'Otras formas de hacerlo',
     alts: {
       stickX: 'Stick izquierdo, a los lados', shoulder: 'Botones superiores', twist: 'Girar la empuñadura',

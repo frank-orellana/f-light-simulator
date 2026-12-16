@@ -14,6 +14,7 @@ import {
 } from '@f-light/core/input';
 import { CONTROLLER_TYPES, readControllerFile, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
+import { askWave } from './askWave';
 import { raw } from './live';
 import { assignPrompt, auxValue } from './auxValue';
 import { inputLabel } from './inputLabel';
@@ -61,8 +62,7 @@ const sticks = shallowRef<Mapping | null>(null);
 const auxFound = shallowRef<Partial<Record<AuxName, Binding>>>({});
 const auxStep = ref<AuxStep>('flightMode');
 
-/** A gamepad stick that springs back, picked for power: the player says what its middle is,
- *  no power or half, and it is kept only with Next. */
+/** A gamepad stick that springs back, picked for power: its middle is half power, or none. */
 const springy = (name: ControlName, b: Binding) =>
   type.value === 'gamepad' && name === 'throttle' && !b.hat && b.channel < props.axes && isCentred(b);
 const calibration = useCalibration(raw, () => props.axes, (m) => {
@@ -70,15 +70,11 @@ const calibration = useCalibration(raw, () => props.axes, (m) => {
   phase.value = 'aux';
   auxStep.value = auxSteps.value[0];
   aux.start(auxStep.value);
-}, springy);
+});
 const { step: calStep, current, candidate, half, oneWay, found, swept, countdown } = calibration;
 watch(raw, calibration.update);
-// The middle of a stick that springs back: half power hovers a drone or a helicopter, but would
-// send an airplane off down the runway by itself.
-const middleOff = ref(props.category === 'airplane');
-watch([candidate, middleOff], ([b, off]) => {
-  if (b && current.value && springy(current.value, b) && !!b.fromRest !== off) candidate.value = { ...b, fromRest: off };
-});
+/** A stick's middle: no power, or half as it is found (it can be changed in the setup later). */
+const setMiddle = (off: boolean) => { if (candidate.value) calibration.change({ ...candidate.value, fromRest: off }); };
 
 const aux = useAuxAssign(raw, (name) => inputsTaken(name, { ...sticks.value, ...auxFound.value }), () => props.axes, (name, b) => {
   auxFound.value = { ...auxFound.value, [name]: b };
@@ -202,8 +198,8 @@ const usual = computed(() => {
 /** The binding being found now: a split pair's two halves together once both are shown. */
 const preview = computed<Binding | null>(() =>
   (half.value && candidate.value ? { ...half.value, opposite: candidate.value } : candidate.value));
-/** Power found on a gamepad stick that springs back: warned, not moved on by itself. */
-const warn = computed(() => !!stickStep.value && !!preview.value && !oneWay.value && springy(stickStep.value, preview.value));
+/** Power found on a gamepad stick that springs back: its middle can be changed. */
+const springs = computed(() => !!stickStep.value && !!preview.value && !oneWay.value && springy(stickStep.value, preview.value));
 
 const status = computed(() => {
   const s = step.value;
@@ -212,7 +208,7 @@ const status = computed(() => {
   if (s === 'range') return swept.value ? t.guided.swept : '';
   if (stickStep.value) {
     const c = candidate.value;
-    if (warn.value) return t.guided.springsBack(inputLabel(preview.value!, props.axes));
+    if (springs.value) return t.guided.springsBack(inputLabel(preview.value!, props.axes));
     if (c) return oneWay.value ? t.guided.oneWay(inputLabel(c, props.axes)) : `${t.guided.got(inputLabel(preview.value!, props.axes))}. ${t.guided.looksOk}`;
     return half.value ? t.guided.otherWay(inputLabel(half.value, props.axes)) : t.guided.waiting;
   }
@@ -221,19 +217,25 @@ const status = computed(() => {
 });
 const got = computed(() => (!!stickStep.value && !!candidate.value) || (phase.value === 'aux' && !!auxCandidate.value));
 const autoFound = computed(() => step.value === 'found' && foundMoving.value && !foundManual.value);
-const counting = computed(() => !warn.value
-  && (step.value === 'rest' || autoFound.value || (step.value === 'range' && swept.value) || got.value));
+const counting = computed(() =>
+  step.value === 'rest' || autoFound.value || (step.value === 'range' && swept.value) || got.value);
 /** The auto-advance countdown: whole seconds left; the rest is a CSS run. */
 const countShare = computed(() => (phase.value === 'aux' ? aux.countdown.value : countdown.value));
 /** A step that can be skipped: a stick control (keys or touch cover it) or a switch. */
 const skippable = computed(() => !!stickStep.value || phase.value === 'aux');
 
-// The virtual sticks: what is found so far, live; the asked control waves its way until found.
+/** The way the asked control moves now: 1 the way asked first, -1 the other way of one on two
+ *  inputs, 0 once found. */
+const askedWay = computed(() => (!stickStep.value || candidate.value ? 0 : half.value ? -1 : 1));
+/** A gamepad's sticks rest in their middle, power's too; other types leave power at its lowest. */
+const powerRest = computed(() => (type.value === 'gamepad' ? 0.5 : 0));
+
+// The virtual sticks: what is found so far, live; the asked control goes its way until found.
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const shown = computed<Controls>(() => {
   const r = raw.value; // read every frame: also the clock for the waves
   const now = reducedMotion ? 0 : performance.now() / 1000;
-  const c: Controls = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
+  const c: Controls = { roll: 0, pitch: 0, yaw: 0, throttle: powerRest.value };
   if (step.value === 'range') {
     const w = now * 2;
     return { roll: Math.cos(w), pitch: -Math.sin(w + 2), yaw: Math.cos(w + 2), throttle: (Math.sin(w) + 1) / 2 };
@@ -242,7 +244,9 @@ const shown = computed<Controls>(() => {
   for (const name of CONTROL_NAMES) {
     const b = bound[name] ?? (name === stickStep.value ? preview.value : null);
     if (b) c[name] = name === 'throttle' ? readThrottle(r, b) : readCentred(r, b);
-    else if (name === stickStep.value) c[name] = (1 - Math.cos(now * 2.6)) / 2; // the way to move it
+    else if (name !== stickStep.value) continue;
+    else if (name === 'throttle') c[name] = powerRest.value + askWave() * (1 - powerRest.value);
+    else c[name] = askWave() * askedWay.value;
   }
   return c;
 });
@@ -497,7 +501,7 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
                 <ControllerArt :type="type" :mode="mode" :controls="shown" :hot="stickStep" :all="step === 'range'" />
                 <ControlDemo v-if="stickStep" class="plane" :name="stickStep" :value="shown[stickStep]" />
               </div>
-              <SetupSticks :mode="mode" :controls="shown" :set="setControls" :hot="stickStep" />
+              <SetupSticks :mode="mode" :controls="shown" :set="setControls" :hot="stickStep" :way="askedWay" />
             </template>
 
             <div v-if="step === 'more'" class="card">
@@ -530,15 +534,15 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
         </div>
 
         <div class="status" role="status">
-          <span :class="{ got: got && !warn, warn }">{{ status }}</span>
+          <span :class="{ got }">{{ status }}</span>
           <div v-if="counting" class="count">
             <span v-if="step === 'rest' || autoFound" class="run" :style="{ animationDuration: `${step === 'rest' ? REST_SECONDS : AUTO_NEXT}s` }" />
             <span v-else :style="{ width: `${((AUTO_NEXT - countShare) / (AUTO_NEXT - 1)) * 100}%` }" />
           </div>
-          <div v-if="warn" class="alts" role="group" :aria-label="t.guided.middleTitle">
+          <div v-if="springs" class="alts" role="group" :aria-label="t.guided.middleTitle">
             <span>{{ t.guided.middleTitle }}</span>
-            <button :class="{ on: middleOff }" :aria-pressed="middleOff" @click="middleOff = true">{{ t.guided.middle.off }}</button>
-            <button :class="{ on: !middleOff }" :aria-pressed="!middleOff" @click="middleOff = false">{{ t.guided.middle.half }}</button>
+            <button :class="{ on: candidate?.fromRest }" :aria-pressed="!!candidate?.fromRest" @click="setMiddle(true)">{{ t.guided.middle.off }}</button>
+            <button :class="{ on: !candidate?.fromRest }" :aria-pressed="!candidate?.fromRest" @click="setMiddle(false)">{{ t.guided.middle.half }}</button>
           </div>
           <div v-if="got || skippable" class="links">
             <button v-if="got && stickStep && !oneWay" class="lnk" @click="calibration.flip">{{ t.guided.wrongWay }}</button>

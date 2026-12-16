@@ -6,19 +6,17 @@ import { t } from '../i18n';
 /**
  * The two virtual sticks of controller setup, whatever the controller (docs/CONTROLLERS.md,
  * Live view): laid out by stick mode, each axis labelled by what it does. Display only.
- * set: which controls are bound (the rest are greyed). hot: the control asked for now, with
- * an arrow the way to move it.
+ * set: which controls are bound (the rest are greyed). hot: the control asked for now. way:
+ * arrowheads run over its stick the way to move it, 1 the way asked first, -1 the other way.
  */
 const props = defineProps<{
   mode: StickMode; controls: Controls;
-  set: Partial<Record<ControlName, boolean>>; hot?: ControlName | null;
+  set: Partial<Record<ControlName, boolean>>; hot?: ControlName | null; way?: 1 | -1 | 0;
 }>();
 
-/** The way each control is asked for: power up, yaw and roll right, pitch back (down). */
-const ARROW: Record<ControlName, { arrow: string; x: string; y: string }> = {
-  throttle: { arrow: '↑', x: '50%', y: '14%' }, yaw: { arrow: '→', x: '86%', y: '50%' },
-  pitch: { arrow: '↓', x: '50%', y: '86%' }, roll: { arrow: '→', x: '86%', y: '50%' },
-};
+/** The way each control is asked for, in degrees clockwise from up: power up, yaw and roll
+ *  right, pitch back (down). */
+const TURN: Record<ControlName, number> = { throttle: 0, yaw: 90, pitch: 180, roll: 90 };
 
 const sticks = computed(() => sticksFor(props.mode).map((axes, i) => {
   const { x, y } = toStick(axes, props.controls);
@@ -29,7 +27,7 @@ const sticks = computed(() => sticksFor(props.mode).map((axes, i) => {
     h: name(axes.x), v: name(axes.y),
     hOn: !!props.set[axes.x], vOn: !!props.set[axes.y],
     hHot: props.hot === axes.x, vHot: props.hot === axes.y,
-    hot: hot ? ARROW[hot] : null,
+    hot: !!hot, turn: hot && props.way ? TURN[hot] + (props.way < 0 ? 180 : 0) : null,
     label: t.guided.stickLabel(i ? 'right' : 'left', t.guided.sticks[axes.y], t.guided.sticks[axes.x]),
   };
 }));
@@ -41,7 +39,9 @@ const sticks = computed(() => sticksFor(props.mode).map((axes, i) => {
       <span :class="{ off: !s.vOn, hot: s.vHot }">↕ {{ s.v }}</span>
       <div class="pad" :class="{ hot: s.hot }" role="img" :aria-label="s.label">
         <i class="v" /><i class="h" />
-        <span v-if="s.hot" class="arrow" :style="{ left: s.hot.x, top: s.hot.y }">{{ s.hot.arrow }}</span>
+        <div v-if="s.turn !== null" class="flow" :style="{ transform: `rotate(${s.turn}deg)` }">
+          <svg viewBox="0 0 100 100"><path d="M34 14L50 0L66 14M34 39L50 25L66 39M34 64L50 50L66 64M34 89L50 75L66 89M34 114L50 100L66 114" /></svg>
+        </div>
         <div class="knob" :style="{ left: s.left, top: s.top }" />
       </div>
       <span :class="{ off: !s.hOn, hot: s.hHot }">↔ {{ s.h }}</span>
@@ -64,7 +64,13 @@ const sticks = computed(() => sticksFor(props.mode).map((axes, i) => {
   position: absolute; width: 20%; height: 20%; margin: -10% 0 0 -10%; border-radius: 50%;
   background: #eef3f7; box-shadow: 0 3px 10px #0008;
 }
-.arrow { position: absolute; transform: translate(-50%, -50%); font-size: 26px; line-height: 1; color: #ff8a3d; }
+/* Arrowheads running up (turned the way asked), under the knob, fading at both ends. */
+.flow { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; }
+.flow { -webkit-mask: linear-gradient(transparent 4%, #000 35%, #000 65%, transparent 96%); mask: linear-gradient(transparent 4%, #000 35%, #000 65%, transparent 96%); }
+.flow svg { display: block; width: 100%; height: 100%; overflow: visible; animation: flow 0.9s linear infinite; }
+.flow path { fill: none; stroke: #ff8a3d; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
+@keyframes flow { to { transform: translateY(-25%); } }
+@media (prefers-reduced-motion: reduce) { .flow svg { animation: none; } }
 .off { color: #6d7f90; }
 .hot { color: #ff8a3d; }
 </style>
