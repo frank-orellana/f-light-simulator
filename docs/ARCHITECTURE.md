@@ -72,7 +72,7 @@ a camera pass, and the radio screen is a second one, so scene cost counts twice.
   operations in core (`editor/edits.ts`). See RACING.md.
 - **Account sync:** the web profile store syncs with Workers and D1. better-auth handles
   sessions. Use version and updatedAt for migrations and conflicts. Link the telemetry
-  install ID only with telemetry enabled. [Account work](TODO.md#accounts-and-online)
+  install ID only with telemetry enabled. [Account work](todo/accounts.md)
   tracks these target invariants:
   - Explicit signed-in linking preserves the canonical handle and display name.
   - Keep graphics and flight settings local, scope touch and OSD by form factor and

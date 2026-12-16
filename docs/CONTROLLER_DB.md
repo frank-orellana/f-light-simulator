@@ -4,7 +4,7 @@ What the game knows about real controllers: their inputs by the maker's names, h
 browser reads them, the default action for each input, and the known issues. It is built on
 the server in dev, checked by the owner on real hardware, and shipped into the game as data.
 
-The requirements, one checkbox each, are in [TODO.md, "Controller database"](TODO.md).
+The requirements, one checkbox each, are in [todo/controllers.md](todo/controllers.md).
 How the game reads controllers at all is in [CONTROLLERS.md](CONTROLLERS.md).
 
 ## Records

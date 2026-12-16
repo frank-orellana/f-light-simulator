@@ -1,0 +1,125 @@
+# To do: Geodata
+
+Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Maps and content. Finished items go to [DONE.md](../others/DONE.md).
+
+## Next
+- [P] Airport imagery fetcher: fit additional aerial imagery around airports into the ground
+      pipeline (`pnpm build-place`, cached in `data/cache/build`):
+      - [P] Fit the extra imagery into the ground pipeline.
+      - [ ] Verify each source's licence and attribution.
+      - [ ] Use it for Plymouth and Boston (Maps).
+- [ ] **POI detail tiers (Hero / High / Medium / Low) & streaming caps:** classify POIs by target
+      fidelity so build time, bundle size, and runtime CDN streaming stay predictable:
+      - *Hero*: auto-targets the sharpest native zoom available at the centre, custom/polygon
+        high-detail footprint, full high-zoom streaming (`z15`–`z16`), rich features.
+      - *High* (current default): auto-scaled imagery rings + `z14`/`z15` streaming detail zone.
+      - *Medium / Low*: compact baked base with lower streaming zoom cap (`z13`–`z14`) to control
+        bandwidth/storage costs (with optional higher-zoom streaming unlocked for supporter/paid
+        tiers later).
+      - [ ] A `tier` field per POI in `place.json` and the geodata UI.
+      - [ ] Build settings per tier (imagery zoom, footprint, features).
+      - [ ] Streaming zoom caps per tier at runtime.
+      - [ ] Classify the existing POIs.
+- [ ] **Non-rectangular & tile-painted high-detail zones (`z15`–`z16+`):** extend `detailZones`
+      beyond circles/squares so authors can draw polygons or paint specific `z15`/`z16` tiles in
+      geodata (e.g., Logan Airport + downtown Boston skyline + harbor islands, without wasting tiles
+      over open ocean or empty desert), stored as `detailPolygons` / `detailTiles` in `place.json`.
+      - [ ] `detailPolygons` and `detailTiles` in the `place.json` schema (bump `schema`).
+      - [ ] Draw polygons in the geodata UI.
+      - [ ] Paint tiles in the geodata UI.
+      - [ ] Build and stream from them.
+- [ ] **High-detail local terrain (1–3 m LiDAR / regional DEMs) for terrain-critical POIs:** allow
+      select mountain strips, canyons, islands, and sloped bush airfields to build `terrain.bin`
+      (and high-zoom terrain tiles) from USGS 3DEP 1 m LiDAR or regional high-res DEMs instead of
+      only AWS Terrarium (~10–30 m), preserving crisp ridge lines and real runway slope.
+      - [ ] `terrain.bin` from them for the chosen POIs.
+      - [ ] High-zoom terrain tiles from them.
+- [ ] **Tree exclusion from buildings & streets (auto + manual):** coarse 10 m ESA WorldCover pixels
+      can place trees inside buildings or on roads.
+      - [ ] Roads for built places' trees too, from a source that may ship in place bundles (OSM
+        is ODbL; see On-demand world tiles in prod).
+      - [ ] Manual tree-exclusion polygon overrides per POI in `apps/tools/geodata` for
+        flagship airports.
+- [ ] **Airport details Phase 3:**
+      - [ ] 3D taxiway designation signs (`A`, `N1`) & hold-short bars from `FLWA` `ref` labels.
+      - [ ] Ramp/gate spawn selection from `FLWA` `gates[]`.
+      - [ ] Cockpit radio/VOR integration using the published `airportMeta.frequencies` and
+        `airportMeta.navaids`.
+- [ ] Retire or shrink POI `far.jpg` once world tile imagery covers 1–2.5 km cleanly: keep compact
+      `pilot` (300 m) and `near` (1,000 m) stitched rings in `place.json` for 15–30 cm/px offline
+      RC/runway detail in one draw call, and let `worldTerrain.ts` seamlessly texture everything
+      beyond.
+- [ ] Cross-airport tile streaming test: fly 10+ km between nearby POIs (e.g. KGHG ↔ KOWD / KPYM)
+      to verify seamless terrain + imagery tile handoff, shared cache hits, and tile eviction.
+- [ ] On-demand world tiles in prod (follow-up of the coarse world fallback, in DONE.md):
+      - [ ] Replicate the write-through tile cache behind R2/CDN.
+      - [ ] Review ODbL compliance, or add a public-domain/CC-BY building source for prod
+        bundling.
+      - [ ] Host the airport search index.
+      - [ ] Sync status could then also compare against the remote prod R2 `index.json`.
+- [ ] Imagery coverage per airport: index which sources in `data/index.sqlite` cover each airport
+      and at what resolution.
+- [ ] Landmarks: populate the `landmarks` table:
+      - [ ] Via Wikidata SPARQL (US/world peaks, canyons, bridges, towers, dams, parks, with
+        heights and lengths).
+      - [ ] USGS GNIS for US place names.
+- [ ] Production hosting (when prod is set up): Cloudflare R2 bucket behind CDN for built places
+      and remote `places/index.json`, wired via `PLACES_BASE_URL` (which points to local geodata
+      in dev so we can work end-to-end before prod exists).
+- [ ] *(later)* Racemap generator: store race courses (gates, checkpoints, start/finish) as a
+      separate overlay layer referencing `placeId` rather than baking them into place imagery or
+      terrain, so one airport can host many race maps and imagery updates don't break them.
+
+## Decisions & constraints
+- **Repository boundary & storage.** Code + `src/defaultSources.ts` seed live in Git; `data/` (or
+  `F_LIGHT_DATA`) holds `index.sqlite`, caches, downloaded tiles, and local draft places.
+  Flagship bundled places live in `apps/web/public/places/`; online places and OTA updates will
+  live on Cloudflare R2 behind a CDN (`PLACES_BASE_URL`).
+- **POI contract & `schema` versioning.** `place.json` carries a `schema` integer checked on load
+  (`PLACE_SCHEMA` in `packages/core/src/place.ts` and `apps/tools/geodata/src/place/manifest.ts`). Expect
+  frequent bumps during active development; once mobile/Steam builds ship, bump `schema` only on
+  breaking changes so older clients fail gracefully or ignore incompatible remote entries.
+- **ODbL Collective Database separation (OpenFreeMap / OSM).** Global streamed `z14` buildings
+  (`FLWB`) and airport aeroways (`FLWA`: taxiways, aprons, helipads, gates) are decoded from
+  OpenFreeMap MVT tiles (ODbL 1.0) in their own `tiles/{buildings,aeroways}/14/` world layer with
+  in-app `© OpenStreetMap contributors (ODbL 1.0)` attribution, kept strictly separate from
+  public-domain / CC BY 4.0 `place.json` manifests (FAA NASR, OurAirports, MassGIS, NAIP, EOX,
+  ESA WorldCover, Terrarium). We explicitly skipped X-Plane Scenery Gateway `apt.dat` (GPLv2 +
+  restrictive Gateway API terms for competing simulators).
+- **Licence and attribution gate.** Non-recommended / non-commercial sources are filtered out by
+  default in the geodata UI, but kept in `sources` (viewable via toggle) in case we license them
+  later or need them for reference. Every built place records `sources[]` and `release.shippable`;
+  non-commercial or unverified sources may be used for local testing but are blocked from bundling
+  and publishing.
+- **Download size & cache eviction.** Target `<= 15 MB` per built airport (WebP/KTX2 textures +
+  gzipped terrain). Client-side cache budget: **300 MB** with LRU eviction for downloaded online
+  places (bundled and user-pinned airports are exempt).
+- **Two-tier ground imagery & vegetation (POI core + Web Mercator world tiles).** Keep compact
+  stitched rings (`pilot` 300 m, `near` 1,000 m; `far` 2,500 m until world imagery replaces it) in
+  `place.json` for crisp 15–30 cm/px offline airport detail in one draw call, and stream everything
+  beyond on the existing Web Mercator `z/x/y` `worldTiles` grid (`tiles/terrain/`, `tiles/imagery/`,
+  and future per-tile vegetation). We explicitly rejected expanding per-POI rings to 5–10 km
+  (lowers resolution, bloats bundles, duplicates nearby airports) and rejected tile-aligned
+  stitched JPEGs (still fixed-box and throwaway once tile streaming lands).
+- **Multiple vintages and overlapping POIs.** An airport may have a coarser wide surround (e.g.
+  NAIP) plus a sharper inner core (e.g. MassGIS 15 cm or custom drone orthophoto). Model POIs as
+  layered/composable footprints rather than unrelated download folders.
+- **Beyond XYZ/WMS tile services.** Several high-value sources in `sources` are bulk COG/S3/STAC or
+  GeoTIFF/JP2 archives (e.g. NAIP COGs, Colorado, LINZ, USGS 3DEP lidar, Sentinel-2). Keep the POI
+  repo format agnostic to how tiles were acquired.
+
+## POI imagery administrator
+- [ ] Manage POIs as first-class records instead of raw timestamped download jobs:
+      - [ ] Create and rename.
+      - [ ] Inspect the footprint on the map.
+      - [ ] Update.
+- [ ] One-click sync / publish to `f-light-simulator` (or trigger `@f-light/tools ground` / export
+      a POI package directly into the simulator's expected path or R2 bucket).
+- [ ] Support importing custom imagery (e.g. personal drone orthophotos such as El Salvador) into
+      the same POI repository format with proper attribution metadata.
+
+## Bugs and checks
+- [ ] Test remaining European/international WMS/WMTS sources to confirm magic-byte sniffing,
+      blank-tile detection, and region bounds behave cleanly.
+- [ ] *(maybe)* Split `public/index.html` JS/CSS into separate static files if the admin UI grows
+      much further.

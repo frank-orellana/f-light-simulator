@@ -1,6 +1,6 @@
 # Accounts
 
-Use [TODO](TODO.md#accounts-and-online) for current status and [Done](others/DONE.md#accounts-and-online)
+Use [TODO](todo/accounts.md) for current status and [Done](others/done/2026-12.md#accounts-and-online)
 for completed work. Guests can always fly offline. The following are release criteria.
 
 ## Engineering order
@@ -10,7 +10,7 @@ for completed work. Guests can always fly offline. The following are release cri
    the same signed-in player through callback completion. Preserve names and progress,
    reject transfers between accounts and keep at least one usable sign-in method.
    Test successful links, collisions, cancellation, expired sessions and account switches.
-2. **Separate shared and local settings.** Apply the [profile rules](TODO.md#decide-early)
+2. **Separate shared and local settings.** Apply the [profile rules](DECISIONS.md#accounts)
    to storage, sync and migration. Test offline edits and two players sharing one device.
 3. **Moderate names.** Normalize confusables, enforce reserved names and profanity rules
    on the server, and test simultaneous claims and both 30-day deadlines.
@@ -21,7 +21,7 @@ for completed work. Guests can always fly offline. The following are release cri
 
 ## Owner and business milestones
 
-Frank owns the checklist in [TODO](TODO.md#account-owner-and-llc). Development can proceed
+Frank owns the checklist in [TODO](todo/accounts.md#account-owner-and-llc). Development can proceed
 with local test data. Before inviting public users, review privacy and business exposure.
 Decide who will own the domain, code, billing and store listings before signing agreements.
 If publishing as a company, allow time for entity verification before enrolling in stores.
@@ -132,7 +132,7 @@ The base URL is an origin without the dev proxy prefix. Never share secret value
 
 ### Connection map
 
-Track completion in [Frank's checklist](TODO.md#p5-setup-for-frank). Replace `yourdomain` with
+Track completion in [Frank's checklist](todo/accounts.md#p5-setup-for-frank). Replace `yourdomain` with
 the registered domain. Keep each web/API pair on the same site for session cookies.
 
 | Setting | Staging | Production |

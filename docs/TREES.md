@@ -149,7 +149,7 @@ device, and smaller tiles, are still open.
    the new module, beside the old trees. Measure, then the rest of the species.
 4. Tree file v2 and the worker (Step 5), then trees beyond the square with world tiles.
 
-The tasks are in TODO.md, section Trees and vegetation.
+The tasks are in [todo/trees.md](todo/trees.md).
 
 ### Step 4: a vegetation module
 

@@ -1,0 +1,78 @@
+# To do: Controllers
+
+Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Controls. Finished items go to [DONE.md](../others/DONE.md).
+
+- [ ] Controllers (setup, guided calibration for every type, dead zone, switches, built-in
+      setups, rigs and suggestions): the known-controller database and maker-name labels are
+      built (DONE.md); see docs/CONTROLLERS.md, Gaps for remaining work.
+      - [ ] Xbox and other standard gamepads fly at once, with nothing to set up: a default setup
+        from the browser's standard layout (docs/CONTROLLERS.md, "Type template").
+      - [ ] Power nudged by a stick that springs back: up adds, down takes away, let go it stays.
+      - [ ] Flaps and other switches on two sides of a d-pad in the guided calibration's extra
+        actions (the controls list does it, under Edit).
+      - [ ] The controller setup tested with a pretend gamepad, as `pnpm shot` runs the game: the
+        guided calibration and the controls list, with the d-pad as buttons and as a hat.
+      - [ ] Verify on real hardware, each on its own:
+            - [ ] Xbox One controller: the guided calibration again after the fixes of 2026-12-15.
+            - [ ] RadioMaster Pocket over USB.
+            - [ ] RadioMaster Pocket over Bluetooth.
+            - [ ] HOTAS One over USB.
+            - [ ] Switch Pro over Bluetooth.
+            - [ ] Joy-Cons over Bluetooth.
+            - [ ] Emax E8 over USB.
+            - [ ] Emax E8 through Betaflight on a Tinyhawk.
+            - [ ] Quest 3 remotes in WebXR.
+      - [ ] A setup lost once in Firefox (2026-12-15, cause not proven; storage was not cleared and
+            no error was reported). Suspect: the whole profile is one localStorage value, so a
+            tab left open on older code can save its own over it. If it happens again: take in
+            another tab's changes (the `storage` event) before saving.
+      - [ ] Ship the generic Xbox-style controller (`xinput-gamepad`, Firefox on Windows). Until
+            then the game asks to calibrate such a pad.
+            - [ ] Confirm its layout in Firefox with a real pad.
+            - [ ] Then `pnpm controllers:export`.
+      - [ ] Upload an image for each controller.
+      - [ ] Show known issues to players. The setup already lists the open ones for the
+        controller, browser and system (`openIssues`), but only those marked shipped reach the
+        game and none is.
+            - [ ] Choose which issues to ship (confirmed ones only).
+            - [ ] Word each for players, in every language.
+            - [ ] Mark them shipped and export (`pnpm controllers:export`).
+            - [ ] Show them where they help most: when the controller connects.
+      - [ ] Ship the HOTAS One layouts that test well. Its Chromium/Electron layout on Windows
+        is tested (all 15 buttons, stick, twist, throttle, rocker, hat).
+            - [ ] Test the Edge copy (guessed) with Confirm.
+            - [ ] In the owner's copy, before shipping: map the hat twice (its way x and y on
+              Axis 10; one channel without a way is left out).
+            - [ ] In the owner's copy: place B3 (9), B4 (10), Next (14) and B5 (15) on the
+              drawing.
+            - [ ] In the owner's copy: fix the short name "Prev (13".
+            - [ ] In the owner's copy: make Button 1 a button (trigger means a one-way analog
+              axis).
+            - [ ] In the owner's copy: check "B2 (4)": its place is on the throttle but it says
+              "Stick, thumb".
+            - [ ] Axes 4, 5, 7 and 9 moved nothing: check them in the 5/8-axis mode (GUIDE),
+              where the rocker separates.
+            - [ ] Ship both layouts: `pnpm controllers:export`.
+      - [ ] HOTAS One in Firefox: its layout is empty; capture it (Firefox orders the channels
+        its own way and names it `044f-b68d-T.Flight Hotas One`).
+      - [ ] Rudder from the twist or the rocker (the HOTAS One's 5/8-axis mode separates them):
+            - [ ] Let the player pick a pedal-like rocker or the twist.
+            - [ ] Suggest the rocker for rudder only when the twist is not mapped.
+      - [P] Quest 3 remotes:
+            - [ ] Record what they send.
+            - [ ] Check it against the xr-standard mapping.
+      - [ ] Remaining gaps from CONTROLLERS.md, Gaps (check each against the code first):
+            - [ ] Nudge the throttle stick from two buttons, as the collective already is.
+            - [ ] Lever stops on a button.
+            - [ ] Built-in profiles (`PRODUCTS` only names models).
+            - [ ] Type templates.
+            - [ ] Community defaults.
+            - [ ] Look up a guessed setup by browser and OS (`ControllerProfile.madeOn` is
+              already recorded).
+            - [ ] Rigs: a setup for controllers used together.
+            - [ ] Suggestions from what the controller has, not only per type.
+            - [ ] The setup's banner for a guessed setup and the pedals prompt.
+- [ ] Functions for HOTAS and flight stick buttons (what the T.Flight HOTAS One's buttons do in
+      other simulators; each a game action in core `AUX_CONTROLS`, then a default action in the
+      seed):
+      - [ ] Give the HOTAS One's two buttons flaps in the seed, once the owner says which.

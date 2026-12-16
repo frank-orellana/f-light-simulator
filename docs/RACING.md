@@ -6,7 +6,7 @@ editor built on the same tools adds buildings and props, and later indoor maps. 
 single-player first, but every piece is keyed by pilot id so multiplayer races fit later.
 
 This document holds the requirements, the design and the build plan (Plan, near the end).
-What is left to build is also in TODO.md ("Aircraft and modes", "Maps").
+What is left to build is also in todo/aircraft.md and todo/maps.md.
 
 ## Requirements
 
