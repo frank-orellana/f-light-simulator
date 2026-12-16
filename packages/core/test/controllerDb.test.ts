@@ -293,6 +293,9 @@ test('issues by Gamepad id key, and where the controller works better', async ()
   assert.equal(openIssues(SEED_DB, null, ff, '045e:02ea').some((i) => i.id === 'firefox-xinput-no-id'), false);
   assert.equal(openIssues(SEED_DB, null, ff).some((i) => i.id === 'firefox-xinput-no-id'), false, 'not every controller');
   assert.deepEqual(betterElsewhere(openIssues(SEED_DB, null, ff, 'xinput'), ff), ['chromium']);
+  // Advice is never for every controller: a radio in Firefox gets none.
+  assert.ok(SEED_DB.issues.every((i) => !i.betterIn?.length || i.modelIds.length || i.keys?.length));
+  assert.deepEqual(betterElsewhere(openIssues(SEED_DB, null, ff, '1209:4f54'), ff), []);
   const edge = systemFromUserAgent(EDGE_WIN);
   const issues = SEED_DB.issues.filter((i) => i.betterIn?.length);
   assert.deepEqual(betterElsewhere(issues, edge), [], 'never the browser it runs in');

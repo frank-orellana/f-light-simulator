@@ -8217,6 +8217,14 @@
    "title": "Firefox: analog triggers of an Xbox One controller not handled properly",
    "details": "Windows and macOS.",
    "modelIds": [],
+   "keys": [
+    "xinput",
+    "045e:02d1",
+    "045e:02dd",
+    "045e:02e0",
+    "045e:02ea",
+    "045e:02fd"
+   ],
    "betterIn": [
     "chromium"
    ],
