@@ -29,6 +29,8 @@ performance. `pnpm stats`: telemetry.
   the server can move to Node. Plain SQL in `migrations/`. Never store IP addresses.
 - Axes: x right, y up, z forward. SI units. Fixed 240 Hz step.
 - Never hard-code a gamepad layout.
+- Until launch, keep one version of each file format: change it everywhere and rebuild the files,
+  with no old version or fallback beside it (docs/DECISIONS.md, Maps and content).
 - After changing what is drawn (`apps/web/src/render`, maps, models, Babylon): `pnpm bench`, and
   look at its pictures (docs/PERFORMANCE.md).
 

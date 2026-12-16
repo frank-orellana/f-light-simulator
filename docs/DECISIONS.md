@@ -122,6 +122,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 
 ### Decided
 
+- **One version of each file format until launch** (2026-12-16): when a format changes, replace
+  it: change the writer and every reader, rebuild the files, and remove the old one. No second
+  version beside it and no reader for old files. This changes once the game is live.
 - **Aircraft catalogue format** (2026-12-15). Keep specs and flight factories in typed core
   TypeScript. A catalogue entry can select a model and its parameters together, and the
   model generator already consumes those specs. Keep names in locales and glTF independent
