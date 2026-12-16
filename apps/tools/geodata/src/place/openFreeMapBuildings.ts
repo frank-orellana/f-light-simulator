@@ -18,11 +18,17 @@ const UA = 'geodata world buildings baker';
 const TILEJSON_MAX_AGE_MS = 7 * 24 * 3600 * 1000;
 
 let cachedTemplate: string | undefined;
+/** Whether cachedTemplate was fetched from OpenFreeMap by this process, not read from the cache file. */
+let templateFresh = false;
 
-async function getTileUrlTemplate(): Promise<string> {
-  if (cachedTemplate) return cachedTemplate;
+/**
+ * The tile URL template from OpenFreeMap's TileJSON, which names a dated planet build. Kept a
+ * week in the cache; refresh: fetch it again now (a tile at the old build was missing).
+ */
+async function getTileUrlTemplate(refresh = false): Promise<string> {
+  if (cachedTemplate && !refresh) return cachedTemplate;
   const cacheFile = join(BUILD_CACHE, 'openfreemap', 'tilejson.json');
-  if (!network.noCache && existsSync(cacheFile)) {
+  if (!refresh && !network.noCache && existsSync(cacheFile)) {
     const age = Date.now() - statSync(cacheFile).mtimeMs;
     if (network.offline || age < TILEJSON_MAX_AGE_MS) {
       const j = JSON.parse(readFileSync(cacheFile, 'utf8')) as { tiles?: string[] };
@@ -37,20 +43,34 @@ async function getTileUrlTemplate(): Promise<string> {
   if (!j.tiles?.[0]) throw new Error('OpenFreeMap tilejson missing tiles[]');
   mkdirSync(dirname(cacheFile), { recursive: true });
   writeFileSync(cacheFile, text);
+  templateFresh = true;
   return (cachedTemplate = j.tiles[0]);
 }
 
+/**
+ * The z14 vector tile, from the build cache or OpenFreeMap; null when OpenFreeMap has no tile
+ * there (kept as an empty file). Throws when it could not be fetched (offline, errors, or a
+ * planet build that is gone), so the caller bakes nothing and asks again next time instead of
+ * keeping an empty tile for good.
+ */
 export async function fetchCachedOpenFreeMapPbf(tile: TileKey): Promise<Buffer | null> {
   const file = join(BUILD_CACHE, 'openfreemap', String(tile.z), String(tile.y), `${tile.x}.pbf`);
   if (!network.noCache && existsSync(file)) {
     const buf = readFileSync(file);
     return buf.length ? buf : null;
   }
-  if (network.offline) return null;
-  const tpl = await getTileUrlTemplate();
-  const url = tpl.replace('{z}', String(tile.z)).replace('{x}', String(tile.x)).replace('{y}', String(tile.y));
+  if (network.offline) throw new Error('offline, and OpenFreeMap tile not cached');
+  let tpl = await getTileUrlTemplate();
+  let status = 0;
   for (let attempt = 0; attempt < 3; attempt++) {
+    const url = tpl.replace('{z}', String(tile.z)).replace('{x}', String(tile.x)).replace('{y}', String(tile.y));
     const res = await fetch(url, { headers: { 'User-Agent': UA } });
+    status = res.status;
+    if (res.status === 404 && !templateFresh) {
+      // The cached TileJSON may name a planet build OpenFreeMap has since removed.
+      tpl = await getTileUrlTemplate(true);
+      continue;
+    }
     if (res.status === 404 || res.status === 204) {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, Buffer.alloc(0));
@@ -66,7 +86,7 @@ export async function fetchCachedOpenFreeMapPbf(tile: TileKey): Promise<Buffer |
     }
     await sleep(1000 * (attempt + 1));
   }
-  return null;
+  throw new Error(`OpenFreeMap tile ${tile.z}/${tile.x}/${tile.y}: HTTP ${status}`);
 }
 
 // --- Minimal Protobuf & MVT v2 decoder (building layer only) -----------------------------
