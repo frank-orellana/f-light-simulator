@@ -2,8 +2,17 @@
 
 RC and cockpit flight simulator. Web first, then WebXR, then Android/iOS (Capacitor) and desktop/Steam.
 Stack: Vite, Vue 3, TypeScript, Babylon.js; backend on Cloudflare Workers + D1 (Hono).
-pnpm workspace: `apps/web` (the game), `apps/server` (API), `packages/core` (shared).
-See docs/ARCHITECTURE.md.
+pnpm workspace: `apps/web` (the game), `apps/server` (API), `packages/core` (shared), `apps/tools/*`.
+
+## Read first, and only what your task needs
+- docs/TODO.md: a short index. Open only your area's file in `docs/todo/` (bugs, flight,
+  controllers, trees, aircraft, maps, screen, accounts, online, platforms, design, geodata).
+- docs/DECISIONS.md: decisions to keep to; read your area's section before building nearby code.
+- Working in `apps/server`, `packages/core` or `apps/tools/geodata`: read its own AGENTS.md.
+- Long design docs (TRAINING, CONTROLLERS, CONTROLLER_DB, RACING, TREES, PERFORMANCE,
+  FLIGHT_MODEL, ACCOUNTS) open with a "For agents" block: read it, then only the section named.
+- docs/ARCHITECTURE.md: layout and seams, when a change crosses packages.
+- Don't read docs/others/ (DONE.md, the done log) unless asked about history.
 
 ## Tools
 Use these rather than one-off scripts (all: docs/TOOLS.md; options: `--help`). `pnpm check`: types and
@@ -18,14 +27,17 @@ performance. `pnpm stats`: telemetry.
 - `packages/core` stays free of DOM, Vue, Babylon and Cloudflare, and is covered by `pnpm test`.
 - Server: only `apps/server/src/index.ts` and `src/d1/` may use Cloudflare APIs, so
   the server can move to Node. Plain SQL in `migrations/`. Never store IP addresses.
+- Axes: x right, y up, z forward. SI units. Fixed 240 Hz step.
+- Never hard-code a gamepad layout.
 - After changing what is drawn (`apps/web/src/render`, maps, models, Babylon): `pnpm bench`, and
   look at its pictures (docs/PERFORMANCE.md).
 
 ## Git workflow
 - Other agents work at the same time in other copies of the repo, on the same branch.
+- Before starting any task, run `git status` and `git pull --rebase` so you work on the latest
+  pushed copy.
 - Commit each requested change in small, separate commits (one concern each), for review.
 - Push after each finished task, with `pnpm ship`: it pulls with rebase, runs `pnpm check` and
   pushes. If the pull conflicts, fix that, then run it again.
-
-## Open
-See docs/TODO.md for open items and next steps.
+- When you finish a to-do item, move it in the same commit from its `docs/todo/` file to the
+  current month's file in `docs/others/done/`.

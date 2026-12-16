@@ -1,5 +1,10 @@
 # Controller support
 
+> **For agents.** How the game reads controllers and maps inputs to functions (code below). Reading
+> and mapping: "Raw input kinds", "Functions", "Which input can drive which function". Guessing a
+> setup: "Recognising a controller", "Best guesses". The setup screen: "Live view", "Setup flow".
+> Remaining work: "Gaps" and todo/controllers.md. Known models and layouts: CONTROLLER_DB.md.
+
 Controllers are a main feature of f-light, not an extra. A player plugs in what they own (an
 RC radio, a gamepad, a flight stick, a yoke, a wheel) and flies within seconds, with every
 switch and button doing what they expect. When we cannot guess, setting it up by hand must

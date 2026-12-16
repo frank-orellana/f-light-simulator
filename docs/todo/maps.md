@@ -1,0 +1,53 @@
+# To do: Maps
+
+Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Maps and content. Finished items go to [DONE.md](../others/DONE.md).
+
+- [ ] Terrain meshing at load (0.35 s for Marshfield on desktop):
+      - [ ] Measure it on phones first.
+      - [ ] If slow: Option 2 (pre-built meshes in the file) or a Web Worker.
+- [ ] Terrain data:
+      - [ ] USGS 3DEP 1 m lidar for US maps.
+      - [ ] Copernicus GLO-30 elsewhere.
+- [ ] Terrain: check the Terrain Tiles attribution wording for each source region.
+- [ ] Shadows on High, now that the scenery's are kept (`sceneryShade.ts`):
+      - [ ] Measure them on phones.
+      - [ ] Measure them on the Quest 3.
+      - [ ] If they are as cheap there as on desktop, give Medium the scenery's shadows too,
+        perhaps without the 4096 map (it takes 80 MB, the three 120).
+- [ ] Shadows: the streamed world's trees and buildings cast none. They could join the kept
+      map: add them to the casters and change the version when a tile loads.
+- [ ] World terrain:
+      - [ ] Faint lines at the map terrain's chunk edges over the sea (skirts showing through).
+      - [ ] Host the tiles (R2 behind the CDN).
+      - [ ] Bake more of the world.
+      - [ ] The ground can shift a little when a tile turns into its children (physics stands
+        on the shown tile).
+      - [ ] A step of up to 2.7 m where Marshfield's own terrain meets the tiles.
+- [ ] Plymouth (PYM) and Boston Logan (BOS) as maps: world tiles are baked 10 km around each
+      (geodata: `pnpm world-terrain 41.909,-70.729 10` and `42.363,-71.006 10`, not in the bootstrap).
+      - [ ] Plymouth map.
+      - [ ] Boston Logan map.
+      - [ ] Flying between them from Marshfield: a wider worldReach (22 and 41 km away).
+      - [ ] For Boston, the physics floating origin.
+- [ ] Fantasy map: floating mountains.
+- [ ] El Salvador, possibly with my own drone footage as imagery.
+- [ ] Global data, not only US:
+      - [ ] OurAirports (runways).
+      - [ ] ESA WorldCover (land cover and trees).
+      - [ ] Copernicus DEM (height).
+      - [ ] Overture Maps (buildings).
+- [ ] Map workflow: how to build custom maps (Blender, glTF, height maps?), loaded from files
+      into the `FieldMap` shape.
+- [ ] Map editor (RACING.md, "Map editor"); shares the track builder's selection, gizmos and
+      undo:
+      - [ ] A prop catalogue (tunnels, playgrounds, furniture, buildings) with collision boxes.
+      - [ ] Turned boxes in the physics.
+      - [ ] An objects file per map (see Map content boundary in DECISIONS.md).
+      - [ ] Placing and editing map objects in the editor.
+- [ ] Indoor maps (RACING.md, "Indoor maps"):
+      - [ ] Floor, walls and ceiling.
+      - [ ] Their own lights.
+      - [ ] The room as the flying area.
+      - [ ] Whoop tracks first.
+- [ ] Test field: more reference objects (buildings, hangar; the town airfield has a windsock) once textures and
+      models are in; measure each with the `performance` reports.

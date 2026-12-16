@@ -1,0 +1,76 @@
+# To do: Aircraft and modes
+
+Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), sections Flight, and Maps and content. Finished items go to [DONE.md](../others/DONE.md).
+
+- [ ] More airplanes, including aerobatic ones.
+- [ ] Full cockpits for the full-size aircraft, starting with the tourer. Now boxes: frame,
+      window frames, seats, door panels, carpet and headliner (`render/cabin.ts`).
+      - [ ] The panel's master, avionics and magneto switches move (the panel is in DONE.md).
+- [ ] Tourer follow-ups:
+      - [ ] Tune the spiral and phugoid (big pitch swings hands off).
+- [ ] Helicopter follow-ups (`heliTrainer`, the 450; `heliPiston`, the piston trainer):
+      - [ ] A start-up and spool-up procedure: both start spun up at their governed rpm.
+      - [ ] Validate the estimates (docs/aircraft-open-questions.md); the 450 in acro tops out
+        near 360°/s of its 400 (cyclic authority):
+            - [ ] With an RC pilot.
+            - [ ] With a helicopter instructor.
+      - [ ] 3D models (original, no maker's trade dress).
+      - [ ] Mission mode for the piston trainer.
+      - [ ] Playtest and tune the helicopter lessons' steps (`rcHeli.ts`, `realHeli.ts`, now
+        authored and unit-tested against `SPORT_450` and `PISTON_TRAINER`).
+- [ ] Whoop 75 follow-ups: fitted to the user's own 75 mm whoop's blackbox (braking ESC,
+      momentum drag; docs/FLIGHT_MODEL.md). Still open:
+      - [ ] The flip is about 90 ms to 750°/s, against 65 ms in the log (rate PID, feedforward).
+      - [ ] Check the drag at speed: a timed straight run, or a log with a GPS module (the user
+        may fit one later).
+      - [ ] Tune the prop wash wobble against the real whoop (an estimate).
+      - [ ] Tune ground effect against the real whoop (an estimate).
+      - [ ] The model (apps/tools/asset-pipeline/models/quad.py): its canopy cheeks are still blocks.
+      - [ ] The model: the props are flat blades in a blur disc when spinning, no motion blur.
+- [ ] Racer 5 follow-ups: tuning against a real 5" blackbox like the whoop's. Crash speeds are
+      per quad now (`QuadSpec.crash`); the racer keeps the defaults (6 m/s landing, 7 m/s frame).
+- [ ] Glider:
+      - [ ] An airplane without a motor.
+      - [ ] Thermals, later.
+      - [ ] Slope lift, later (with flight model step 5).
+- [ ] Training mode: guided lessons across all five disciplines, from taxiing to landing
+      (see [TRAINING.md](../TRAINING.md)). Phases 1–5 are built: core runner & spawns, pooled 3D
+      markers & pulsing surface callouts, weighted 70% grading & timer, redesigned training
+      menu (`Training.dc.html`), and all 5 tracks / 19 lessons (`en`/`es`). Next:
+      - [ ] Phase 6: in-world WebXR board (`render/xrBoard.ts`).
+      - [ ] Live playtest tuning on the 4 newer tracks.
+      - [ ] *(optional)* Leaderboards.
+- [P] Race mode: gates against the clock, one-way or circuits with laps (see [RACING.md](../RACING.md)).
+      Steps 1 and 2 are in: core `gates.ts` (shared with training), `race/` (track format, the
+      runner, who fits which track), the first town track, and racing on screen (gates, HUD,
+      results, the race menu), and step 3: sounds, the next-gate arrow, forgiving poles and
+      bars, solid gates (off on Easy), personal bests, the best-lap ghost, telemetry, guide and
+      ghost settings. Step 4, the track builder (`apps/tools/race-track-builder`,
+      `pnpm --filter race-track-builder dev`): first slice and test fly in, copy and paste, grid snapping
+      and dragging steps in the course list.
+      - [ ] Play it on a phone and tune it.
+      - [ ] Play it on a desktop and tune it.
+      - [ ] Track builder: a Marshfield track.
+      - [ ] One gate component for poles, bars and inclined poles, turned sideways.
+      - Then the map editor, indoor maps (Maps) and multiplayer races (Accounts and online).
+- [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead
+      (RACING.md, "Multiplayer").
+- [ ] Mission mode (via `Simulation.on` events):
+      - [ ] Play missions in the game: the core runner (DONE.md) is not wired in yet.
+      - [ ] Rescues.
+      - [ ] Deliveries.
+      - [ ] Pursuit.
+      - [ ] Air shows.
+- [ ] Radio screen follow-ups:
+      - [ ] Tune the analog snow's range (250 to 900 m, an estimate).
+      - [ ] A tilted 3D radio held in front of the Ground camera (the video as its screen
+        texture, no extra display camera).
+
+## Aircraft models
+- [ ] 3D models: `pnpm models` builds each airplane in Blender from its flight spec
+      (apps/tools/asset-pipeline/models), to apps/web/public/models. Cadet done (high and low detail). Next:
+      - [ ] The Kestrel.
+      - [ ] Model detail in the graphics presets (low file on low).
+      - [ ] The low file far away (distance LOD).
+      - [ ] Meshopt compression once the files grow.
+      - [ ] Hand detail and paint in Blender on top of the generated base.

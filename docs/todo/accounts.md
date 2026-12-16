@@ -1,0 +1,152 @@
+# To do: Accounts
+
+Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Accounts. Finished items go to [DONE.md](../others/DONE.md).
+
+Follow [Accounts](../ACCOUNTS.md) in order. P1 identity protection, P2 profile sync and
+shared devices, P3 moderation, P4 lifecycle and privacy, P5 external integrations.
+
+## Account owner and LLC
+
+- [ ] Frank, now:
+      - [ ] Check brand and domain availability.
+      - [ ] Choose the sender domain.
+      - [ ] Confirm Cloudflare usage and access.
+      - [ ] Keep receipts, licenses and ownership records.
+- [ ] Frank, before public registration:
+      - [ ] Arrange market and store privacy review.
+      - [ ] Approve the grace period.
+      - [ ] Approve the privacy notice and terms.
+- [ ] Frank, before public beta, contracts or sales:
+      - [ ] Review liability, state costs and taxes with local advisers.
+      - [ ] Decide whether and when to form an LLC.
+- [ ] If forming an LLC:
+      - [ ] Register it.
+      - [ ] Arrange tax IDs as applicable.
+      - [ ] Open business banking.
+      - [ ] Document IP ownership.
+      - [ ] Calendar filing and tax deadlines.
+- [ ] Before store enrollment:
+      - [ ] Confirm the publisher and payee.
+      - [ ] Prepare entity verification and tax details.
+      - [ ] Put domain, billing and service access under the chosen owner.
+
+## P5 setup for Frank
+
+[Local testing](../ACCOUNTS.md#local-development) works without external accounts. For an
+email-only staging test, start with Cloudflare and **one** mail provider. Google is optional.
+
+### Accounts to set up
+
+- [ ] **Cloudflare** — reuse your existing account:
+      - [ ] Choose the game domain and confirm DNS access.
+      - [ ] Reserve separate web and API hostnames for staging and production.
+- [ ] **Mail** ([Sender setup and DNS](../ACCOUNTS.md#staging-first)):
+      - [ ] Sign up for [Resend](https://resend.com/) (recommended) or
+        [Postmark](https://postmarkapp.com/).
+      - [ ] Add the sending subdomain.
+      - [ ] Copy the provider's DNS records into Cloudflare and verify the domain.
+      - [ ] Create a staging sending key.
+- [ ] **Google sign-in**, in [Google Cloud](https://console.cloud.google.com/)
+      ([Redirects and keys](../ACCOUNTS.md#connection-map)):
+      - [ ] Create a testing project.
+      - [ ] Configure branding, audience and test users.
+      - [ ] Create a Web application OAuth client for each test environment.
+- [ ] **Later, for native stores** ([Native handoff](../ACCOUNTS.md#production-and-native-stores)):
+      - [ ] Enroll in Steamworks for the desktop app and ticket key.
+      - [ ] Enroll in Apple Developer for iOS and Sign in with Apple.
+      - [ ] Enroll in Google Play Console for Android publishing and achievements.
+
+### Connect staging
+
+- [ ] [Create f-light-staging and configure the Worker](../ACCOUNTS.md#staging-first).
+      Replace staging D1 and origin placeholders in [wrangler.jsonc](../../apps/server/wrangler.jsonc).
+- [ ] Apply remote staging migrations.
+- [ ] Deploy the staging Worker and bind its API hostname.
+- [ ] Enter staging-only secrets. Generate AUTH_SECRET even for email-only testing.
+- [ ] Build and host the staging web app with its own VITE_API_URL.
+- [ ] Bind the staging web hostname.
+- [ ] Verify on staging, with test accounts:
+      - [ ] Health and provider flags.
+      - [ ] Real inbox delivery and recovery.
+      - [ ] Linking, sync and deletion.
+      - [ ] Production data is untouched.
+
+### Connect production
+
+- [ ] Complete [launch review](#account-owner-and-llc).
+- [ ] Confirm the live sender and issue a new mail key.
+- [ ] For Google: create a production project and web client, configure the live callback,
+      and complete consent-screen publication and any required verification.
+- [ ] [Provision and deploy production](../ACCOUNTS.md#production-and-native-stores) with
+      f-light-production, new secrets and live origins. Check the target before migrations.
+- [ ] Publish the separate production web build.
+- [ ] Verify live login and recovery with a controlled account.
+- [ ] Confirm sync isolation.
+- [ ] Check the scheduled cleanup job.
+
+## Accounts
+Decided: email, Google and Steam sign-in (DECISIONS.md). Server rule: only
+`apps/server/src/index.ts` and `src/d1/` use Cloudflare APIs, plain SQL in `migrations/`, and
+never store IP addresses. The game stays playable without an account.
+- [P] Email sign-in (decided: one-time code first, optional password; email delivery service still
+      open in DECISIONS.md):
+      - [ ] Configure mail.<domain> with SPF, DKIM and DMARC (p=none, then quarantine after
+        checking alignment reports).
+      - [ ] Test code delivery and resets through the chosen service.
+      - [ ] An on-screen keyboard for controller-only text entry in the sign-in form (the form
+        itself is in DONE.md).
+- [P] Google sign-in (OAuth; server provider config wired in `src/auth.ts` and web button wired in
+      `AccountPanel.vue`):
+      - [ ] A Google Cloud project with an OAuth client and consent screen (Frank's Google
+        account).
+      - [ ] Register Google redirects (`/v1/auth/callback/google`):
+            - [ ] Dev (`http://localhost:5173/v1/auth/callback/google`).
+            - [ ] Staging web.
+            - [ ] Production web.
+            - [ ] The Electron app.
+            - [ ] The Capacitor apps.
+- [P] Steam sign-in in the Steam desktop build (Electron):
+      - [ ] Get a session ticket from Steamworks (`GetAuthTicketForWebApi`) through the
+        Steamworks binding.
+      - [ ] Sign in silently via the session ticket.
+      - [ ] Offer email or Google linking in Settings only.
+- [ ] Sign-in in the Electron and Capacitor apps: Google refuses sign-in inside embedded web
+      views, so open the system browser and come back to the app (a custom URL scheme or deep
+      link, or a loopback address on desktop).
+      - [ ] Electron: system browser plus the app's URL scheme.
+      - [ ] Capacitor: system browser tab plus a deep link (Android App Links, iOS Universal
+        Links).
+      - [ ] Keep the session safely: Electron `safeStorage`; secure storage on mobile.
+- [P] Account screen in Settings (`AccountPanel.vue`, `en` + `es` locales):
+      - [ ] A "sign in to keep your progress on all devices" note on the welcome screen and
+        after a first result worth keeping (never a wall before playing).
+- [P] Finish P1 verification in a browser:
+      - [ ] Google cancellation.
+      - [ ] Session expiry.
+      - [ ] Account switching.
+      - [ ] Progress preservation.
+      - [ ] The localized collision flow.
+      - [ ] Email-only access after unlinking.
+- [ ] Name suggestions.
+- [ ] Optional persona import.
+- [ ] Consistent cross-platform labels.
+- [ ] Before deploying P3, apply migration 0008_handle_holds.sql to the target D1 database.
+- [ ] Before public launch, review existing names against the
+      [moderation rules](../ACCOUNTS.md#public-names).
+- [ ] Add Sign in with Apple before iOS. Keep mobile achievement bridges separate from auth.
+- [ ] Before deploying P4, apply 0009_account_deletion.sql and verify the scheduled purge
+      in staging.
+- [ ] Test live OAuth redirects.
+- [ ] Test the first Steam launch.
+- [ ] Test cancellation on another device.
+- [ ] Review [registration and retention](../ACCOUNTS.md#registration-and-retention) with a privacy
+      reviewer. Check guest telemetry before age is known, existing accounts, age assurance,
+      store deletion requirements and additional countries before opening registration.
+- [ ] P2 device QA:
+      - [ ] Phone, tablet, desktop and headset layouts on real hardware.
+      - [ ] A controller over USB and Bluetooth, including browsers reporting identical layouts.
+      - [ ] Sign-out across multiple tabs; the next player starts with clean progress.
+- [ ] Privacy policy wording for linking the telemetry install id to the account on sign-in
+      (ARCHITECTURE.md, Account sync; the endpoint and client call are in DONE.md).
+- [ ] Publish privacy and terms pages covering stored fields, telemetry linking, retention,
+      age requirements, export and deletion. Keep IP addresses out of storage.

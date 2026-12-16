@@ -1,5 +1,9 @@
 # Measuring performance
 
+> **For agents.** How to measure speed. After changing what is drawn, "`pnpm bench`: the regression
+> test" is all you need; devices: "On a phone or a headset". The dated sections under "Measured
+> so far" are a log: read one only when working on that cost.
+
 The rules for fast code are in ARCHITECTURE.md, "Performance". This is how to measure, and how
 to keep a change from making the game slower without anyone noticing.
 
