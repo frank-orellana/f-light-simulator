@@ -408,6 +408,8 @@ export const es = {
         setupsHelp: 'Se muestra cada configuración distinta guardada, también varias del mismo jugador. Las más nuevas primero.',
         noSetups: 'Nadie ha guardado una configuración con este id todavía.',
         controls: (n: number) => (n === 1 ? '1 control' : `${n} controles`),
+        xboxStyle: 'Mando tipo Xbox',
+        shared: 'Varios mandos posibles',
         xinput: 'Firefox en Windows llama "xinput" a todos los mandos tipo Xbox y oculta su marca y modelo, así que mandos distintos pueden compartir esta entrada.',
       },
       whichOn: (channel: string) => `¿Qué entrada está en ${channel}?`,

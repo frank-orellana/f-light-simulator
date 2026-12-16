@@ -4,7 +4,7 @@
 import { computed, reactive, ref, watch } from 'vue';
 import type { ControllerDb } from '@f-light/core/controllers/db';
 import { inputsOf } from '@f-light/core/controllers/match';
-import { likelyDuplicates, matchInputs } from '@f-light/core/controllers/merge';
+import { isSharedModel, likelyDuplicates, matchInputs } from '@f-light/core/controllers/merge';
 import { t } from './i18n';
 import Modal from './Modal.vue';
 
@@ -17,7 +17,7 @@ const modal = ref<InstanceType<typeof Modal>>();
 const model = props.db.models.find((m) => m.id === props.modelId)!;
 const likely = likelyDuplicates(props.db, props.modelId);
 /** The probable duplicates first, then the same type. */
-const others = props.db.models.filter((m) => m.id !== props.modelId).sort((a, b) =>
+const others = props.db.models.filter((m) => m.id !== props.modelId && !isSharedModel(props.db, m.id)).sort((a, b) =>
   Number(likely.includes(b.id)) - Number(likely.includes(a.id)) || Number(b.type === model.type) - Number(a.type === model.type) || a.name.localeCompare(b.name));
 const into = ref(likely[0] ?? '');
 const inputs = inputsOf(props.db, props.modelId);

@@ -6,6 +6,7 @@ import {
   FACT_STATUSES, INPUT_KINDS, slug, type ChannelFact, type ControllerDb, type FactStatus, type KnownInput, type KnownIssue, type KnownLayout, type Source, type Tested,
 } from '@f-light/core/controllers/db';
 import { mapChannel, type AnyRecord, type RecordKind } from '@f-light/core/controllers/edit';
+import { isSharedModel } from '@f-light/core/controllers/merge';
 import { controllerSvg, type LiveValue } from '@f-light/core/controllers/drawing';
 import { inputsOf, issuesFor, mappingFromLayout, scoreLayout } from '@f-light/core/controllers/match';
 import { systemFromSummary, type SystemInfo } from '@f-light/core/controllers/system';
@@ -619,7 +620,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
         </div>
       </div>
       <button type="button" :title="tr.tips.editDetails" @click="editingDetails = true">✎ {{ ux.editDetails }}</button>
-      <button v-if="db.models.length > 1" type="button" :title="ux.merge.tip" @click="merging = true">⇄ {{ ux.merge.open }}</button>
+      <button v-if="db.models.length > 1 && !isSharedModel(db, modelId)" type="button" :title="ux.merge.tip" @click="merging = true">⇄ {{ ux.merge.open }}</button>
     </div>
 
     <div class="layout-bar">

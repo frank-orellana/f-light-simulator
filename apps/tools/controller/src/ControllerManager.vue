@@ -3,6 +3,7 @@
 // dev). Lists the known controllers and the connected ones, and opens a model's page, the
 // capture flow, the controllers players connected, the known issues and the VR check.
 import { computed, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from 'vue';
+import { isSharedKey } from '@f-light/core/controllerInfo';
 import type { ConnectionKind, ControllerDb } from '@f-light/core/controllers/db';
 import type { AnyRecord, RecordKind } from '@f-light/core/controllers/edit';
 import { bestLayout } from '@f-light/core/controllers/match';
@@ -195,6 +196,8 @@ type Adding = { from: 'pad'; pad: LivePad } | { from: 'hand' } | { from: 'seen';
 const adding = ref<Adding | null>(null);
 /** The connected or seen device being added, as the ids it gives itself. */
 const addingIds = computed(() => (adding.value?.from === 'pad' ? [adding.value.pad.id] : adding.value?.from === 'seen' ? adding.value.row.ids : []));
+/** An id many controllers share names none of them: it is not offered as one already known. */
+const addingShared = computed(() => (adding.value?.from === 'pad' ? isSharedKey(adding.value.pad.key) : adding.value?.from === 'seen' && isSharedKey(adding.value.row.key)));
 async function addDone(v: { name: string; type: ControllerType; kind: ConnectionKind; via?: string; modelId?: string }) {
   const a = adding.value;
   if (!a) return;
@@ -447,7 +450,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
       :submit="adding.from === 'hand' ? tr.add : ux.addAndOpen" :busy="busy"
       :name="adding.from === 'pad' ? adding.pad.info.name ?? adding.pad.id.slice(0, 60) : ''"
       :type="adding.from === 'pad' ? adding.pad.info.type ?? 'gamepad' : 'gamepad'"
-      :models="adding.from === 'hand' ? undefined : modelsSorted" :similar="db ? similarModels(db, addingIds) : []"
+      :models="adding.from === 'hand' || addingShared ? undefined : modelsSorted" :similar="db ? similarModels(db, addingIds) : []"
       :note="adding.from === 'seen' && !hasMapping(adding.row) ? ux.noSetups : undefined"
       :ask-name="adding.from !== 'seen'" :ask-connection="adding.from !== 'hand'"
       @done="addDone" @close="adding = null"

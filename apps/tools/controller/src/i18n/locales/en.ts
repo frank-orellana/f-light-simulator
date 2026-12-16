@@ -408,6 +408,8 @@ export const en = {
         setupsHelp: 'Each different setup saved is listed, also several by the same player. Newest first.',
         noSetups: 'Nobody has saved a setup with this id yet.',
         controls: (n: number) => (n === 1 ? '1 control' : `${n} controls`),
+        xboxStyle: 'Xbox-style controller',
+        shared: 'Several possible controllers',
         xinput: 'Firefox on Windows calls every Xbox-like controller "xinput" and hides its maker and model, so different controllers can share this entry.',
       },
       whichOn: (channel: string) => `Which input is on ${channel}?`,
