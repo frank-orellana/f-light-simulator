@@ -57,7 +57,7 @@ interface TreesInfo {
    * right, top, 0 to 1. Only that is drawn: trees overlap many deep, and an empty pixel costs a
    * slow GPU as much as a tree's.
    */
-  crops: { billboards: Crop[][]; impostor: Crop[] };
+  crops: { billboards: Crop[][]; impostor: Crop[]; sprigScale?: number };
   triangles: Record<Kind, { trunk: number; clusters: number }>;
 }
 
@@ -81,7 +81,7 @@ export interface Trees {
 }
 
 /** Moves each quad's corners (vertices joined by triangles) to the quad's centre. */
-function toCentres(data: VertexData) {
+function toCentres(data: VertexData, sprigScale = 1) {
   const pos = data.positions!, idx = data.indices!, n = pos.length / 3;
   const up = Array.from({ length: n }, (_, i) => i);
   const root = (i: number) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
@@ -89,15 +89,24 @@ function toCentres(data: VertexData) {
     const a = root(idx[t]);
     for (const k of [idx[t + 1], idx[t + 2]]) { const b = root(k); if (b !== a) up[b] = a; }
   }
+  const uv = data.uvs!, corners = data.uvs2!;
   const sums = new Map<number, number[]>();
   for (let i = 0; i < n; i++) {
-    const s = sums.get(root(i)) ?? [0, 0, 0, 0];
+    const s = sums.get(root(i)) ?? [0, 0, 0, 0, 0, 0];
     s[0] += pos[3 * i]; s[1] += pos[3 * i + 1]; s[2] += pos[3 * i + 2]; s[3]++;
+    s[4] += uv[2 * i]; s[5] += uv[2 * i + 1];
     sums.set(root(i), s);
   }
   for (let i = 0; i < n; i++) {
     const s = sums.get(root(i))!;
     for (let k = 0; k < 3; k++) pos[3 * i + k] = s[k] / s[3];
+    // Trim the transparent border about each sprig's centre. Scaling its rotated
+    // offsets and UVs together keeps the leaves the same size and in the same place.
+    for (let k = 0; k < 2; k++) {
+      const centre = s[4 + k] / s[3];
+      uv[2 * i + k] = centre + (uv[2 * i + k] - centre) * sprigScale;
+      corners[2 * i + k] *= sprigScale;
+    }
   }
 }
 
@@ -154,7 +163,7 @@ export async function loadTrees(scene: Scene): Promise<Trees> {
       uv[i + 1] *= 2.8;
     }
   }
-  for (const data of clusters) toCentres(data);
+  for (const data of clusters) toCentres(data, info.crops.sprigScale);
   const picture = (file: string) => {
     const t = new Texture(`trees/${file}`, scene);
     t.hasAlpha = true;

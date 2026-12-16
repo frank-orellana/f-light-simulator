@@ -700,6 +700,11 @@ def game(p):
 
 
 THICK = 0.01   # limbs thinner than this at their start are twigs: not solid
+# Transparent border shared by the rotated leaf cards, with eight texels for filtering.
+size = sprigs[0].shape[0]
+ys, xs = np.where(np.max([s[..., 3] for s in sprigs], axis=0) > 0)
+border = min(xs.min(), ys.min(), size - 1 - xs.max(), size - 1 - ys.max())
+crops['sprigScale'] = 1 - 2 * max(0, int(border) - 8) / size
 cover = [full(s) for s in sprigs]
 json.dump({kind: {
     'height': round(height, 4),
