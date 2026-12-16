@@ -55,10 +55,10 @@ interface TreesInfo {
   barkU: number;
   /**
    * The part of the pictures that shows anything, per kind (billboards: and view): left, bottom,
-   * right, top, 0 to 1. Only that is drawn: trees overlap many deep, and an empty pixel costs a
+   * right, top, 0 to 1. Sprigs follow glTF UVs (top to bottom). Only that is drawn: trees overlap many deep, and an empty pixel costs a
    * slow GPU as much as a tree's.
    */
-  crops: { billboards: Crop[][]; impostor: Crop[]; sprigScale?: number; sprigs?: Crop[] };
+  crops: { billboards: Crop[][]; impostor: Crop[]; sprigs: Crop[] };
   triangles: Record<Kind, { trunk: number; clusters: number }>;
 }
 
@@ -82,7 +82,7 @@ export interface Trees {
 }
 
 /** Moves each quad's corners (vertices joined by triangles) to the quad's centre. */
-function toCentres(data: VertexData, { sprigScale = 1, sprigs }: TreesInfo['crops']) {
+function toCentres(data: VertexData, sprigs: Crop[]) {
   const pos = data.positions!, idx = data.indices!, n = pos.length / 3;
   const up = Array.from({ length: n }, (_, i) => i);
   const root = (i: number) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
@@ -97,8 +97,6 @@ function toCentres(data: VertexData, { sprigScale = 1, sprigs }: TreesInfo['crop
     if (!quads.has(id)) quads.set(id, []);
     quads.get(id)!.push(i);
   }
-  const edge = (1 - sprigScale) / 2;
-  const fallback = [edge, edge, 1 - edge, 1 - edge];
   for (const quad of quads.values()) {
     for (let k = 0; k < 3; k++) {
       const centre = quad.reduce((sum, i) => sum + pos[3 * i + k], 0) / quad.length;
@@ -108,7 +106,7 @@ function toCentres(data: VertexData, { sprigScale = 1, sprigs }: TreesInfo['crop
     // the rotated card's axes in UV order, independent of glTF vertex order.
     const u = Math.min(...quad.map(i => uv[2 * i]));
     const v = Math.min(...quad.map(i => uv[2 * i + 1]));
-    const crop = sprigs?.[2 * u + 4 * v] ?? fallback;
+    const crop = sprigs[2 * u + 4 * v];
     const origin = quad.find(i => uv[2 * i] === u && uv[2 * i + 1] === v)!;
     const right = quad.find(i => uv[2 * i] > u && uv[2 * i + 1] === v)!;
     const down = quad.find(i => uv[2 * i] === u && uv[2 * i + 1] > v)!;
@@ -182,7 +180,7 @@ export async function loadTrees(scene: Scene): Promise<Trees> {
       uv[i + 1] *= 2.8;
     }
   }
-  for (const data of clusters) toCentres(data, info.crops);
+  for (const data of clusters) toCentres(data, info.crops.sprigs);
   const picture = (file: string) => {
     const t = new Texture(`trees/${file}`, scene);
     t.hasAlpha = true;

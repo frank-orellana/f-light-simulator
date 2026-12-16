@@ -700,12 +700,8 @@ def game(p):
 
 
 THICK = 0.01   # limbs thinner than this at their start are twigs: not solid
-# Transparent border shared by the rotated leaf cards, with eight texels for filtering.
-size = sprigs[0].shape[0]
-ys, xs = np.where(np.max([s[..., 3] for s in sprigs], axis=0) > 0)
-border = min(xs.min(), ys.min(), size - 1 - xs.max(), size - 1 - ys.max())
-crops['sprigScale'] = 1 - 2 * max(0, int(border) - 8) / size
-# glTF UVs run from the top of the PNG. Blender writes the bottom scanline first.
+# Keep eight texels beyond every nonzero alpha for filtering. Convert Blender's
+# bottom-up rows and scanlines to the top-down order of the PNG and glTF UVs.
 crops['sprigs'] = [bounds([s[::-1]], 8, 0) for s in sprigs[2:] + sprigs[:2]]
 cover = [full(s) for s in sprigs]
 json.dump({kind: {
