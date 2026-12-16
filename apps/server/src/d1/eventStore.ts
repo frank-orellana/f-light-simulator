@@ -51,6 +51,12 @@ export function d1EventStore(db: D1Like): EventStore {
         app_version AS appVersion FROM skipped_events ORDER BY count DESC`).all<SkippedType>();
       return results;
     },
+    async errorCounts() {
+      const { results } = await db.prepare(`SELECT code, app_version AS version, COUNT(*) AS total
+        FROM errors GROUP BY code, app_version ORDER BY total DESC, code, version LIMIT 200`)
+        .all<{ code: string; version: string; total: number }>();
+      return results;
+    },
     async controllers() {
       const seen = await db.prepare(`SELECT controller_key AS key, COUNT(DISTINCT install_id) AS installs,
           MAX(received_at) AS lastAt, json_group_array(DISTINCT json_extract(payload, '$.id')) AS ids,

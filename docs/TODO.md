@@ -661,7 +661,6 @@ never store IP addresses. The game stays playable without an account.
 ### Online
 - [ ] Admin dashboards for the telemetry, behind a login, reading D1 (or an export of it):
       - [ ] Frame rate and cost per view by device, GPU, preset and version.
-      - [ ] Errors by code and version.
       - [ ] Aircraft and assist levels flown.
 - [ ] Multiplayer rooms, public and private:
       - [ ] Host one.

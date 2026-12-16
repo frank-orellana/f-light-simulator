@@ -1,5 +1,7 @@
 export const en = {
   controllerDb: {
+    reportErrors: 'Errors · top 200 groups',
+    errorsColumns: ['Code', 'Version', 'Reports'],
     reports: 'Telemetry',
     reportToken: 'Admin token (leave blank on a local dev server)',
     reportOpen: 'View report',

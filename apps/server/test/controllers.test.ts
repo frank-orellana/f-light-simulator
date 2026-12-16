@@ -20,6 +20,17 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
     return { app, stores, tick: () => (now += 1000) };
   };
 
+  test(`${name}: the error report separates versions and excludes messages and identifiers`, async () => {
+    const { app, stores } = setup();
+    for (const appVersion of ['a', 'a', 'b']) {
+      await stores.events.insert({ v: 1, installId, appVersion, events: [
+        { type: 'error', code: 'load', level: 'error', at: 1, message: 'private details' },
+      ] }, 10);
+    }
+    assert.deepEqual(await (await app.request('/v1/controllers/reports/errors')).json(),
+      [['load', 'a', 2], ['load', 'b', 1]]);
+  });
+
   test(`${name}: only dev or the admin token can read everything and write`, async () => {
     const closed = setup({ devWrites: false, adminToken: 's3cret' } as never).app;
     assert.equal((await closed.request('/v1/controllers')).status, 403);
