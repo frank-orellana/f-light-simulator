@@ -59,6 +59,8 @@ export interface RunOptions {
   layers?: boolean;
   /** Keeps every frame's times, and what was made during the long ones. */
   details?: boolean;
+  /** Desktop comparisons must reach the same point on the flight path. */
+  completePath?: boolean;
 }
 
 /**
@@ -302,7 +304,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
   }
 
   /** With its work and layers (e2e/bench.ts). */
-  const runWhole = (name: string) => run(name, { work: true, layers: true });
+  const runWhole = (name: string) => run(name, { work: true, layers: true, completePath: true });
 
   /** Measures a scene; starts over if the device slept or the page was away meanwhile. */
   async function run(name: string, options: RunOptions = {}): Promise<BenchResult> {
@@ -370,7 +372,8 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
         before = now2;
         used = uses;
         path?.move(++frame);
-        if (cpu.length < (path?.frames ?? FRAMES) && now - from < MAX_SECONDS * 1000) return;
+        const timedOut = !(path && options.completePath) && now - from >= MAX_SECONDS * 1000;
+        if (cpu.length < (path?.frames ?? FRAMES) && !timedOut) return;
         engine.onEndFrameObservable.remove(seen);
         done();
       });
