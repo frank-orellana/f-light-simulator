@@ -55,6 +55,11 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   PC VR stays in Chrome and Edge only, or waits for a native client.
 
 ### Decided (keep to these)
+- **Full-size realism** (2026-12-15). Share the RC flight-time switch. Realistic
+  defaults to finite fuel on models with a tank, Relaxed to unlimited. A fresh flight
+  refills the tank. Keep checklists available in both modes. In Realistic, open the
+  preflight checklist on a fresh ground start, never on resume or an airborne start.
+  Allow dismissal without blocking controls. Grading belongs to training.
 - **RC realism** (2026-12-15). Selecting Realistic should enable the existing finite
   flight time (`realBattery`), Relaxed should default to unlimited. Keep the individual
   override and preserve saved choices on migration. Both modes keep voltage sag and
@@ -314,8 +319,7 @@ Known issues, to deal with later:
       - [ ] Start the engine.
       - [ ] Taxi with brakes and nose-wheel steering.
       - [ ] Flap limits.
-      - [ ] Full size: fuel and checklists. Both are in (fuel with the flight-time setting, the
-        checklist on a key); decide what the realistic setting adds.
+      - [ ] Open the checklist on realistic ground starts (see Full-size realism).
       - [ ] Wind and turbulence, once there are any (flight model step 5).
 - [ ] Assist follow-ups:
       - [ ] An airplane's easy level could also hold speed (auto throttle).

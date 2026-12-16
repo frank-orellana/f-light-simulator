@@ -50,4 +50,6 @@ test('the tourer burns its fuel in the realistic setting, about 40 L an hour at 
   for (let i = 0; i < 20 * 120; i++) dry.step({ ...NEUTRAL, throttle: 1 }, 1 / 120, FLAT_WORLD);
   assert.equal(dry.state.power!.fuel, 0);
   assert.ok(dry.state.power!.rpm < 2000, `windmilling at ${dry.state.power!.rpm} rpm`);
+  dry.reset([0, 0, 0], 0);
+  assert.equal(dry.state.power!.fuel, 1, 'a fresh flight refills the tank');
 });
