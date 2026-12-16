@@ -9,10 +9,11 @@ import { JOBS, jobSummary } from './jobs.ts';
 import { findAirportByCode, getOurAirportRunways } from './ourairports.ts';
 import type { AirportItem } from './ourairports.ts';
 import { BUILD_CACHE, PLACES_DIR, WEB_PLACES_DIR } from './paths.ts';
-import { BUILDER_VERSION, parseBuilderVersion, type PlaceDetailZone } from './place/manifest.ts';
+import { BUILDER_VERSION, parseBuilderVersion, type PlaceDetailZone, type PlaceFlyingArea } from './place/manifest.ts';
 import { defaultDetailZone, findRecipe, RECIPES, regionalDefaultsFor, resolveImageryRings } from './place/recipes.ts';
 import type { PlaceRecipe } from './place/recipes.ts';
-import { compareTileSources, pointInBBoxes } from './sources.ts';
+import { defaultFlyingArea, defaultSpawn, flattenFor, FLYING_AREA_HALF, longestOf, runwayAxes, spawnOn } from './place/plan.ts';
+import { pointInBBoxes } from './sources.ts';
 import type { TileSource } from './sources.ts';
 import { lat2y, lon2x } from './tiles.ts';
 
@@ -42,6 +43,7 @@ export interface PlaceManifestLike {
   terrain?: { file: string; format?: string; sourceId?: string };
   features?: Record<string, { file: string; sourceId?: string } | undefined>;
   worldReach_m?: number;
+  flyingArea?: PlaceFlyingArea;
   detailZones?: PlaceDetailZone[];
   sources?: {
     id: string;
@@ -505,7 +507,7 @@ export interface PoiQueryParams {
   name?: string;
 }
 
-export async function getPoiDetail(params: PoiQueryParams, sources: TileSource[], db: DatabaseSync | null) {
+export async function getPoiDetail(params: PoiQueryParams, db: DatabaseSync | null) {
   const codeIn = (params.code || params.ident || '').trim();
   const airport = codeIn ? await findAirportByCode(codeIn, db) : null;
   const faaRaw = airport?.faa ?? (db && codeIn ? lookupFaaAirport(db, [codeIn]) : null);
@@ -583,22 +585,6 @@ export async function getPoiDetail(params: PoiQueryParams, sources: TileSource[]
 
   const cache = await scanBuildCacheForPoi(place?.slug ?? recipe?.slug ?? null, lat, lon, place?.manifest.bounds);
 
-  const inRegionSources = sources
-    .filter((s) => pointInBBoxes(s.bboxes, lat, lon))
-    .sort(compareTileSources)
-    .map((s) => ({
-      id: s.id,
-      name: s.name,
-      region: s.region,
-      sourceKind: s.sourceKind,
-      resolution_m: s.resolution_m,
-      maxZoom: s.maxZoom,
-      recommended: s.recommended,
-      policyLevel: s.policy.level,
-      automated_download: s.automated_download,
-      commercial_redistribution: s.commercial_redistribution,
-    }));
-
   return {
     kind: 'airport' as const,
     code: airport?.code || faa?.icao || faa?.id || codeIn || null,
@@ -632,7 +618,9 @@ export async function getPoiDetail(params: PoiQueryParams, sources: TileSource[]
           bundledBuilt: place.bundledBuilt,
           totalBytes: place.totalBytes,
           dir: place.dir,
+          origin: place.manifest.origin ?? null,
           bounds: place.manifest.bounds ?? null,
+          flyingArea: place.manifest.flyingArea ?? null,
           worldReach_m: place.manifest.worldReach_m ?? null,
           detailZones: place.manifest.detailZones ?? [],
           spawn: place.manifest.spawn ?? null,
@@ -666,32 +654,34 @@ export async function getPoiDetail(params: PoiQueryParams, sources: TileSource[]
         { name: 'pilot', half: 300, pixels: 2048, centre: 'pilot' as const },
       ];
       const maxZ = recipe?.imagery?.maxZoom ?? reg?.imagery?.maxZoom ?? 19;
-      // Estimate airport runway footprint radius (m) from FAA/OurAirports runway ends.
-      let airportRadiusM = 700;
-      if (faa?.runways?.length && Number.isFinite(lat) && Number.isFinite(lon)) {
-        const mPerDegLat = 111320;
-        const mPerDegLon = Math.max(1000, 111320 * Math.cos((lat * Math.PI) / 180));
-        const pts: [number, number][] = [];
-        for (const r of faa.runways) {
-          for (const e of r.ends) {
-            if (e.lat != null && e.lon != null) pts.push([(e.lon - lon) * mPerDegLon, (e.lat - lat) * mPerDegLat]);
-          }
-        }
-        if (pts.length >= 2) {
-          const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
-          const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-          const cz = (Math.min(...zs) + Math.max(...zs)) / 2;
-          airportRadiusM = Math.round(Math.max(...pts.map(([x, z]) => Math.hypot(x - cx, z - cz))) + 100);
-        }
-      }
-      const rings = resolveImageryRings(baseRings, airportRadiusM, maxZ, { autoScale: !recipe });
-      const detailZone = defaultDetailZone(airport?.code || faa?.icao || 'POI', 0, 0, airportRadiusM, maxZ >= 16);
-      return { airportRadius_m: airportRadiusM, rings, detailZone };
+      // The same plan buildPlace.ts makes, so the map can show a build before it runs.
+      const at = recipe?.origin ?? { lat: faa?.lat ?? lat, lon: faa?.lon ?? lon };
+      const origin = { lat: at.lat, lon: at.lon, elevation: 0 };
+      const axes = runwayAxes(origin, faa?.runways ?? []);
+      const name = airport?.code || faa?.icao || 'POI';
+      const [level] = flattenFor(name, axes);
+      const airportRadiusM = level?.radius ?? 700;
+      const longest = longestOf(axes);
+      const runway = axes.find((r) => r.id === recipe?.spawn.runway) ?? longest;
+      const spawn = runway ? spawnOn(runway, recipe?.spawn ?? defaultSpawn(runway)) : null;
+      const rings = resolveImageryRings(baseRings, airportRadiusM, maxZ, { autoScale: !recipe }).map((r) => ({
+        ...r,
+        centre: r.centre === 'pilot' && spawn ? [Math.round(spawn.pilot[0]), Math.round(spawn.pilot[2])] : [0, 0],
+      }));
+      const detailZone = defaultDetailZone(name, level?.x ?? 0, level?.z ?? 0, airportRadiusM, maxZ >= 16);
+      return {
+        origin: { lat: origin.lat, lon: origin.lon },
+        airportRadius_m: Math.round(airportRadiusM),
+        rings,
+        detailZone,
+        spawn,
+        flyingArea: spawn ? defaultFlyingArea(spawn.pilot) : null,
+        flyingAreaHalf: FLYING_AREA_HALF,
+      };
     })(),
     tileJobs,
     assets,
     cache,
-    inRegionSources,
     nearbyLandmarks,
     totalLandmarksInDb,
   };

@@ -18,12 +18,13 @@ import { buildFeatures, FEATURE_FILES } from './place/features.ts';
 import { buildImage } from './place/ground.ts';
 import {
   BUILDER_ID, ftToM, PLACE_SCHEMA, type PlaceDetailZone, type PlaceFile,
-  type PlaceLandmark, type PlaceManifest, type PlacePoi, type PlaceRunway, type PlaceSource, type Vec3,
+  type PlaceLandmark, type PlaceManifest, type PlaceRunway, type PlaceSource,
 } from './place/manifest.ts';
 import {
   defaultDetailZone, findRecipe, regionalDefaultsFor, resolveImageryRings,
-  type OnRunway, type PlaceRecipe, type RingOverrides, type RunwayAxes,
+  type PlaceRecipe, type RingOverrides,
 } from './place/recipes.ts';
+import { checkFlyingArea, defaultSpawn, flattenFor, longestOf, runwayAxes, spawnOn } from './place/plan.ts';
 import { geoToLocal, localToGeo, type GeoPoint } from './place/simCore.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
 import { buildTerrain, TERRAIN_HALF } from './place/terrain.ts';
@@ -44,7 +45,7 @@ const flag = (name: string) => {
 };
 const code = args.find((a) => !a.startsWith('--'));
 if (!code) {
-  console.error('usage: build-place <ICAO> [--source=id] [--offline] [--no-cache] [--clean] [--only=ground,terrain,features] [--world[=km]] [--out=dir]');
+  console.error('usage: build-place <ICAO> [--source=id] [--offline] [--no-cache] [--clean] [--only=ground,terrain,features] [--world[=km]] [--flying-area=x,z,half|auto] [--out=dir]');
   process.exit(1);
 }
 network.offline = flag('offline') !== undefined;
@@ -185,22 +186,7 @@ const origin: GeoPoint = knownRecipe?.origin
 
 const mm = (v: number) => Math.round(v * 1000) / 1000;
 
-/** Each runway with both ends located, in the place's axes (ends in the order the id names them). */
-const axes: RunwayAxes[] = runways.flatMap((r) => {
-  const [a, b] = r.id.split('/').map((id) => r.ends.find((e) => e.id === id));
-  if (!a?.lat || !a.lon || !b?.lat || !b.lon) return [];
-  const [ax, az] = geoToLocal(origin, a.lat, a.lon), [bx, bz] = geoToLocal(origin, b.lat, b.lon);
-  const centre: [number, number] = [(ax + bx) / 2, (az + bz) / 2];
-  const heading = Math.atan2(bx - ax, bz - az);
-  const sin = Math.sin(heading), cos = Math.cos(heading);
-  return [{
-    id: r.id, centre, heading, length: Math.hypot(bx - ax, bz - az),
-    axes: (x: number, z: number) => {
-      const dx = x - centre[0], dz = z - centre[1];
-      return { along: dx * sin + dz * cos, across: dx * cos - dz * sin };
-    },
-  }];
-});
+const axes = runwayAxes(origin, runways);
 
 const defaultImagery = (srcId: string) => ({
   sourceId: srcId,
@@ -212,20 +198,10 @@ const defaultImagery = (srcId: string) => ({
   ],
 });
 
-/** The airport, levelled out to just past its runways' ends. */
-const flatten: PlacePoi[] = (() => {
-  if (!axes.length) return [];
-  const ends = axes.flatMap((r) => [-1, 1].map((s) => [
-    r.centre[0] + s * r.length / 2 * Math.sin(r.heading), r.centre[1] + s * r.length / 2 * Math.cos(r.heading),
-  ]));
-  const xs = ends.map((e) => e[0]), zs = ends.map((e) => e[1]);
-  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
-  const radius = Math.max(...ends.map(([x, z]) => Math.hypot(x - cx, z - cz))) + 100;
-  return [{ name: airport.icao ?? airport.id, x: mm(cx), z: mm(cz), radius: mm(radius), flatten: 0, blend: 300 }];
-})();
+const flatten = flattenFor(airport.icao ?? airport.id, axes);
 
 const airportRadiusM = flatten[0]?.radius ?? 700;
-const longestRunway = [...axes].sort((a, b) => b.length - a.length)[0];
+const longestRunway = longestOf(axes);
 const regional = regionalDefaultsFor(airport.state, airport.country);
 const slugGuess = knownRecipe?.slug ?? (airport.icao ?? airport.id).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
 const prevPath = join(placesDir, slugGuess, 'place.json');
@@ -234,15 +210,10 @@ const prevManifest = existsSync(prevPath) ? (JSON.parse(readFileSync(prevPath, '
 const baseRecipe: PlaceRecipe = knownRecipe ?? (() => {
   if (!longestRunway) throw new Error(`${lookupCode}: no runway with both ends located in FAA NASR or OurAirports`);
   const effectiveSource = sourceOverride ?? prevManifest?.imagery?.rings?.[0]?.sourceId ?? regional?.imagery?.sourceId;
-  const startAlong = -Math.max(0, longestRunway.length / 2 - Math.min(120, longestRunway.length * 0.2));
   return {
     icao: airport.icao ?? airport.id,
     slug: slugGuess,
-    spawn: {
-      runway: longestRunway.id,
-      start: { along: Math.round(startAlong), across: 0 },
-      pilot: { along: Math.round(startAlong - 15), across: -30, height: 1.7 },
-    },
+    spawn: defaultSpawn(longestRunway),
     ...(effectiveSource
       ? {
         imagery: regional?.imagery && effectiveSource === regional.imagery.sourceId
@@ -286,13 +257,26 @@ const recipe: PlaceRecipe = withSourceRecipe.imagery
 
 const spawnRunway = axes.find((r) => r.id === recipe.spawn.runway) ?? longestRunway;
 if (!spawnRunway) throw new Error(`${recipe.icao}: no runway ${recipe.spawn.runway} with both ends in the index`);
-const onRunway = ({ along, across }: OnRunway, y: number): Vec3 => {
-  const { centre, heading } = spawnRunway;
-  const sin = Math.sin(heading), cos = Math.cos(heading);
-  return [centre[0] + along * sin + across * cos, y, centre[1] + along * cos - across * sin];
-};
-const start = onRunway(recipe.spawn.start, 0);
-const pilot = onRunway(recipe.spawn.pilot, recipe.spawn.pilot.height);
+const spawn = spawnOn(spawnRunway, recipe.spawn);
+const { pilot } = spawn;
+
+/** The ground view's flying area: --flying-area=x,z,half (or 'auto'), else the last build's, kept even by --clean. */
+const flyingArea = (() => {
+  const given = flag('flying-area');
+  if (given === 'auto') return undefined;
+  if (!given) {
+    const last = prevManifest?.flyingArea;
+    if (!last) return undefined;
+    const kept = checkFlyingArea(last, spawn);
+    if ('area' in kept) return kept.area;
+    console.log(`Flying area reset to the default: ${kept.error}`); // e.g. the recipe's spawn moved
+    return undefined;
+  }
+  const [x, z, half_m] = given.split(',').map(Number);
+  const checked = checkFlyingArea({ x, z, half_m }, spawn);
+  if ('error' in checked) throw new Error(checked.error);
+  return checked.area;
+})();
 
 const highResImagery = (recipe.imagery?.maxZoom ?? 14) >= 16;
 const detailZones: PlaceDetailZone[] | undefined = (() => {
@@ -502,7 +486,8 @@ function listFiles(dir: string): PlaceFile[] {
 }
 const files = listFiles(outDir);
 
-const sameFiles = !clean && previous && JSON.stringify(previous.files) === JSON.stringify(files) && previous.builder === BUILDER;
+const sameFiles = !clean && previous && JSON.stringify(previous.flyingArea) === JSON.stringify(flyingArea)
+  && JSON.stringify(previous.files) === JSON.stringify(files) && previous.builder === BUILDER;
 
 const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 const manifest: PlaceManifest = {
@@ -535,12 +520,9 @@ const manifest: PlaceManifest = {
     ...(navaids.length ? { navaids } : {}),
     runways,
   },
-  spawn: {
-    start: start.map(mm) as Vec3,
-    startHeading_deg: mm(spawnRunway.heading * 180 / Math.PI),
-    pilot: pilot.map(mm) as Vec3,
-  },
+  spawn,
   flatten,
+  ...(flyingArea ? { flyingArea } : {}),
   ...(imagery ? { imagery } : {}),
   ...(terrain ? { terrain } : {}),
   ...(featureFiles ? { features: featureFiles } : {}),

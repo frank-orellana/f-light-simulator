@@ -119,6 +119,14 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       the same POI repository format with proper attribution metadata.
 
 ## Bugs and checks
+- [ ] Tree types by region: ESA WorldCover only says "tree cover", so every place without a local
+      source gets the same mix, 35% conifers (`ESA_WORLDCOVER_FOREST` in
+      `apps/tools/geodata/src/place/recipes.ts`). Lake Tahoe (KTVL) should be almost all pine and fir:
+      - [ ] Find a source of forest type that may ship (e.g. US LANDFIRE or NLCD, Copernicus elsewhere).
+      - [ ] Built places' trees from it.
+      - [ ] World tree tiles from it.
+- [ ] Trees around the pilot at large airports: `treeReach` is 1 km around the reference point, so
+      Lake Tahoe's start (1.15 km north) has no near trees. Centre it on the pilot, or widen it.
 - [ ] Test remaining European/international WMS/WMTS sources to confirm magic-byte sniffing,
       blank-tile detection, and region bounds behave cleanly.
 - [ ] *(maybe)* Split `public/index.html` JS/CSS into separate static files if the admin UI grows

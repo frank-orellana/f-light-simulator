@@ -20,7 +20,8 @@ places/                      data/places, or F_LIGHT_PLACES; or --out=dir
   tiles/trees/14/x/y.bin     shared z14 world tree tiles (FLWT v1; --world, or pnpm world-trees)
 ```
 
-Build: `pnpm build-place <ICAO> [--offline] [--only=ground,terrain,features] [--world[=km]] [--out=dir]`.
+Build: `pnpm build-place <ICAO> [--offline] [--only=ground,terrain,features] [--world[=km]]
+[--flying-area=x,z,half|auto] [--out=dir]`.
 The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its recipe in
 `src/place/recipes.ts`. Downloads are cached in `data/cache/build`; `--offline` uses only that.
 
@@ -52,6 +53,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 | `…ends[]` | `{id: '06', trueHeading_deg, lat, lon, elevation_m, displacedThreshold_m, src: {elevation_ft, displacedThreshold_ft}}` |
 | `spawn` | `{start: Vec3, startHeading_deg, pilot: Vec3}`. The recipe places them on a runway; the builder converts them to x, z. |
 | `flatten` | the simulator's `Poi[]`: `{name, x, z, radius, flatten?, blend?}`. An airport is levelled to `flatten` (m above the origin) within `radius`, blending over `blend`. |
+| `flyingArea` | optional `{x, z, half_m}`: the square an aircraft may fly in from the ground view. Set in the UI or with `--flying-area=x,z,half`, and kept by rebuilds. Absent: 1 km each way around the pilot. The start and the pilot must be inside. |
 | `imagery` | `{rings: [{name, file, half_m, pixels, centre?: [x, z], sourceId}], tileJob}`: north-up JPEG squares, widest first; `tileJob` is the geodata tile job used, or null when the builder fetched the tiles itself. |
 | `terrain` | `{file, format: 'FLTR', sourceId}` |
 | `features` | `{trees?, buildings?, water?}`, each `{file, sourceId}` |
@@ -61,7 +63,8 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 | `release` | `{shippable, reasons[]}`. Shippable only if every source has `commercial_redistribution = 'yes'` and a `verification` starting with `verified`. |
 | `files[]` | `{path, bytes, sha256}` for every file but place.json |
 
-Not in v1 yet: taxiways, aprons and hangars traced by hand (Marshfield keeps them in `marshfield.ts`),
+Taxiways and aprons are not in place.json: the game streams them from `tiles/aeroways`, which
+geodata makes on demand from OpenStreetMap (ODbL, so kept apart). Not in v1 yet: those and hangars traced by hand (Marshfield keeps them in `marshfield.ts`),
 gates and mission triggers, multiple imagery vintages per place.
 
 ## index.json

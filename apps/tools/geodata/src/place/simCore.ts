@@ -3,7 +3,7 @@
 // format (FLTR), the mesh the physics flies over (rtin), and the world tile grid. Imported, not
 // copied, so a place baked here reads back in the game exactly as it was meant.
 export {
-  geoToLocal, localToGeo, random, type GeoPoint, type Poi,
+  geoToLocal, localToGeo, PERIMETER, random, type GeoPoint, type Poi,
 } from '../../../../../packages/core/src/map.ts';
 export { flattenToMesh } from '../../../../../packages/core/src/rtin.ts';
 export { decodeTerrain, encodeTerrain, type TerrainChunk } from '../../../../../packages/core/src/terrain.ts';
@@ -18,7 +18,7 @@ export {
   encodeWorldBuildings, WORLD_BUILDING_ZOOM, worldBuildingTilesAround, type WorldBuilding,
 } from '../../../../../packages/core/src/worldBuildings.ts';
 export {
-  encodeWorldAeroways, WORLD_AEROWAY_ZOOM, worldAerowayTilesAround,
+  decodeWorldAeroways, defaultTaxiwayWidth, encodeWorldAeroways, WORLD_AEROWAY_ZOOM, worldAerowayTilesAround,
   type AerowaySurface, type WorldAeroways, type WorldApron, type WorldGate, type WorldHelipad, type WorldTaxiway,
 } from '../../../../../packages/core/src/worldAeroways.ts';
 export { buildingCover, type BuildingKind, type BuildingRow } from '../../../../../packages/core/src/buildings.ts';

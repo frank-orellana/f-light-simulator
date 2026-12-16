@@ -360,6 +360,9 @@ export interface FaaAirportDetail {
   status: string | null;
   city: string | null;
   state: string | null;
+  /** The reference point. */
+  lat?: number;
+  lon?: number;
   elevation_ft: number | null;
   pattern_altitude_ft: number | null;
   cycle: string;
@@ -376,7 +379,7 @@ export function lookupFaaAirport(db: DatabaseSync, codes: string[]): FaaAirportD
   const clean = [...new Set(codes.map((c) => c.trim().toUpperCase()).filter(Boolean))];
   if (!clean.length) return null;
   const q = db.prepare(`SELECT site_no, id, icao, name, type, use, status, city, state, elevation_ft,
-    pattern_altitude_ft, cycle, mag_var, tower_type, ctaf, windsock, segmented_circle, beacon
+    lat, lon, pattern_altitude_ft, cycle, mag_var, tower_type, ctaf, windsock, segmented_circle, beacon
     FROM airports WHERE icao = ? OR id = ? ORDER BY (icao = ?) DESC LIMIT 1`);
   for (const code of clean) {
     const row = q.get(code, code, code) as unknown as Omit<FaaAirportDetail, 'runways'> | undefined;

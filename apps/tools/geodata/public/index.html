@@ -107,6 +107,16 @@ code{background:#eef2f6;padding:1px 4px;border-radius:4px;font-size:11.5px;user-
 .rwy-lbl{background:rgba(15,23,42,.9);color:#fff;border:1px solid #38bdf8;border-radius:4px;padding:1px 5px;font:700 10.5px/1.15 system-ui,sans-serif;white-space:nowrap;transform:translate(-50%,-50%);box-shadow:0 2px 6px rgba(0,0,0,.4)}
 #rwyBar{display:none;padding-left:8px;border-left:1px solid var(--border)}
 #rwyBar.on{display:inline-flex;gap:5px;align-items:center}
+#layerBox{position:absolute;z-index:1000;left:10px;bottom:10px;width:290px;max-height:calc(100% - 110px);overflow-y:auto;background:rgba(255,255,255,.96);border:1px solid rgba(203,213,225,.9);border-radius:9px;padding:7px 11px;box-shadow:0 4px 14px rgba(15,23,42,.14);font-size:12px}
+#layerBox details{margin:0}#layerBox summary{font-weight:700;font-size:12px;color:var(--ink)}
+#layerBox h4{margin:8px 0 2px;font-size:11px;font-weight:700;color:#475569}
+#layerBox label{display:flex;gap:5px;align-items:center;padding:1.5px 0;cursor:pointer}
+#layerBox h4 label{padding:0}
+#layerBox label i{width:9px;height:9px;border-radius:2px;flex:none}
+#layerBox input{margin:0;flex:none}
+#layerBox .off{opacity:.5}
+.area-handle{background:#e11d48;border:2px solid #fff;box-shadow:0 1px 5px rgba(15,23,42,.5)}
+.area-handle.move{border-radius:50%;cursor:move}.area-handle.size{border-radius:3px;cursor:nesw-resize}
 /* Places & Releases Manager Tab */
 #tabPlaces{flex-direction:column;overflow-y:auto;padding:20px 24px 36px;background:var(--bg)}
 .pm-wrap{max-width:1280px;width:100%;margin:0 auto}
@@ -154,14 +164,14 @@ code{background:#eef2f6;padding:1px 4px;border-radius:4px;font-size:11.5px;user-
 
 <div class="card">
   <div class="card-hd">
-    <h2 data-tip="Pick an aerial imagery source (sorted sharpest &amp; most local first) to preview on the map and use when building a POI."><span class="step">2</span>Imagery Sources</h2>
+    <h2 data-tip="Pick an aerial imagery source (sorted sharpest &amp; most local first) to look at on the map. Looking changes nothing: press Use to build the open airport with a source."><span class="step">2</span>Imagery Sources</h2>
     <div class="pills" role="group" aria-label="Source category filter">
       <button class="pill active" data-skind="imagery" data-tip="Show aerial &amp; satellite imagery sources only (recommended for picking airport imagery).">Imagery</button>
       <button class="pill" data-skind="dem" data-tip="Show elevation / terrain DEM sources only (used automatically for terrain baking; not needed for imagery selection).">Terrain</button>
       <button class="pill" data-skind="all" data-tip="Show both imagery and elevation sources.">All</button>
     </div>
   </div>
-  <div class="row"><span class="tipwrap" data-tip="Tests which sources have real tiles at the pinned Location (skips out-of-region sources locally and rejects 404s or blank solid tiles)."><button id="probeBtn" disabled>Check coverage here</button></span><span class="tipwrap" data-tip="Clear the currently selected source and hide its live preview overlay."><button id="unpickBtn" disabled>Unselect</button></span><span id="probeStat" class="small"></span></div>
+  <div class="row"><span class="tipwrap" data-tip="Tests which sources have real tiles at the pinned Location (skips out-of-region sources locally and rejects 404s or blank solid tiles)."><button id="probeBtn" disabled>Check coverage here</button></span><span class="tipwrap" data-tip="Stop looking at the picked source and take it off the map."><button id="unpickBtn" disabled>Unselect</button></span><span id="probeStat" class="small"></span></div>
   <div class="row small"><label data-tip="Sources that are blocked for automated download, non-commercial, or still require legal verification before shipping are hidden by default."><input type="checkbox" id="showNotRec"> Show not-recommended sources (<span id="notRecCount">0</span>)</label><span class="tipwrap" data-tip="Add a tile source (XYZ, WMS or Terrarium) to the sources table in data/index.sqlite."><button id="addSrcBtn" class="sm">Add source…</button></span></div>
   <div id="srcList"></div>
 </div>
@@ -193,13 +203,11 @@ code{background:#eef2f6;padding:1px 4px;border-radius:4px;font-size:11.5px;user-
   <label data-tip="Default mode: click anywhere to move the Location pin, or click an airport dot to open the POI Builder panel."><input type="radio" name="mode" value="pick" checked> Pick point</label>
   <label data-tip="Raw Tile Archive mode: overlays the Selection Grid so you can paint cells to bulk-download raw XYZ tiles (see Raw Tile Archive in sidebar). Not needed for Build for Simulator."><input type="radio" name="mode" value="tiles"> Select tiles</label>
   <span class="mode-sep"></span>
-  <label data-tip="Show or hide the live preview overlay of the selected imagery source on the map."><input type="checkbox" id="showSrc" checked> Source overlay</label>
-  <label data-tip="Outline every downloaded tile job (orange, with its zoom levels) and every built place's imagery rings (green, with their resolution)."><input type="checkbox" id="showCov"> Coverage</label>
-  <span class="mode-sep"></span>
   <span class="small" data-tip="Airport marker status:&#10;• Green: built place (latest builder)&#10;• Amber: built place needing rebuild&#10;• Blue: recipe or tile job&#10;• Red: unbuilt airport (z8+)"><span class="dot" style="background:#16a34a"></span>built <span class="dot" style="background:#f59e0b"></span>rebuild <span class="dot" style="background:#2563eb"></span>recipe <span class="dot" style="background:#dc2626"></span>airport</span>
   <span id="rwyBar" class="small"><span id="rwyBarTxt"></span><button id="rwyBarFit" class="sm">Fit</button><button id="rwyBarClr" class="sm">Hide</button></span>
   <span id="gridHint" class="small"></span>
-</div></div>
+</div>
+<div id="layerBox" aria-label="Map layers"></div></div>
 <aside id="poiPanel" aria-label="POI details"></aside>
 </section>
 
@@ -230,6 +238,7 @@ code{background:#eef2f6;padding:1px 4px;border-radius:4px;font-size:11.5px;user-
   </div>
   <div class="foot"><span id="srcDlgMsg" class="small"></span><button type="button" id="sfTest" data-tip="Fetches one tile at the test point from the saved endpoint.">Test endpoint</button><button type="button" id="sfCancel">Cancel</button><button type="submit" class="primary" id="sfSave">Save</button></div>
 </form></dialog>
+<script src="/mapLayers.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -239,7 +248,7 @@ const fmt=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':(b/
 const lon2x=(lon,z)=>Math.max(0,Math.min(2**z-1,Math.floor((lon+180)/360*2**z)));
 const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.max(0,Math.min(2**z-1,Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)))};
 const x2lon=(x,z)=>x/2**z*360-180, y2lat=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI;
-const S={tab:'explore',srcKind:'imagery',pmFilter:'all',pmQuery:'',loc:null,sources:[],probe:{},probing:false,probeSeq:0,src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,userShowSrc:true,poi:null,poiFootprintSlug:null,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()},buildJob:null,buildWorld:true,buildFeatures:true,buildNoCache:false,buildClean:false,syncing:false,syncMsg:'',places:[],builderVersion:0,batchJob:null,batchWorld:true,batchAutoSync:true,batchSyncing:false,batchMsg:''};
+const S={tab:'explore',srcKind:'imagery',pmFilter:'all',pmQuery:'',loc:null,sources:[],probe:{},probing:false,probeSeq:0,src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,poi:null,view:{aerial:'none',built:false,rings:true,zones:true,buildings:true,trees:true,water:true,spawn:true,taxi:false,area:false,next:false,cov:false},buildSrc:'',areaEdit:undefined,areaEditing:false,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()},buildJob:null,buildWorld:true,buildFeatures:true,buildNoCache:false,buildClean:false,syncing:false,syncMsg:'',places:[],builderVersion:0,batchJob:null,batchWorld:true,batchAutoSync:true,batchSyncing:false,batchMsg:''};
 
 // ---- top-level tab navigation
 function switchTab(next){
@@ -287,7 +296,9 @@ document.addEventListener('mousedown',()=>{tipTarget=null;tipEl.classList.remove
 // ---- map
 const map=L.map('map',{boxZoom:false}).setView([39,-98],4);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
-const canvas=L.canvas({padding:.5}), gridG=L.layerGroup().addTo(map), selG=L.layerGroup().addTo(map), placeG=L.layerGroup().addTo(map), rwyG=L.layerGroup().addTo(map), apG=L.layerGroup().addTo(map), featG=L.layerGroup().addTo(map), covG=L.layerGroup();
+const canvas=L.canvas({padding:.5}), gridG=L.layerGroup().addTo(map), selG=L.layerGroup().addTo(map), rwyG=L.layerGroup().addTo(map), apG=L.layerGroup().addTo(map), featG=L.layerGroup().addTo(map), covG=L.layerGroup();
+canvas.on('add',()=>{canvas._container.style.pointerEvents='none'}); // the grid must not hide the tooltips below it
+initMapLayers();
 let marker=null;
 const mode=()=>document.querySelector('input[name=mode]:checked').value;
 
@@ -384,52 +395,6 @@ async function loadFeaturedPois(){
 let apT;function loadAp(){clearTimeout(apT);apT=setTimeout(async()=>{apG.clearLayers();if(map.getZoom()<8)return;const b=map.getBounds();
   try{const r=await api(`/api/airports-in?s=${b.getSouth()}&w=${b.getWest()}&n=${b.getNorth()}&e=${b.getEast()}&all=${map.getZoom()>=12?1:0}`);
   r.forEach(a=>{if(!S.featuredCodes.has(a.code.toUpperCase()))addAirportMarker(a,apG)})}catch{}},300)}
-
-function clearPlaceFootprint(){placeG.clearLayers();S.poiFootprintSlug=null}
-function togglePlaceFootprint(pl){
-  if(!pl?.bounds){return}
-  if(S.poiFootprintSlug===pl.slug){clearPlaceFootprint();renderPoiPanel();return}
-  clearPlaceFootprint(); S.poiFootprintSlug=pl.slug;
-  const b=pl.bounds;
-  L.rectangle([[b.south,b.west],[b.north,b.east]],{color:'#1a7f37',weight:2,dashArray:'6 4',fillOpacity:.04,interactive:false}).bindTooltip(`Terrain bounds (±${pl.bounds.half_m||'?'} m)`).addTo(placeG);
-  const o=S.poi;
-  let fitBounds=[[b.south,b.west],[b.north,b.east]];
-  if(o){
-    const mPerDegLat=111320, mPerDegLon=111320*Math.cos(o.lat*Math.PI/180);
-    if(pl.imagery?.rings?.length){
-      const rings=[...pl.imagery.rings].sort((a,b)=>b.half_m-a.half_m);
-      rings.forEach((r,idx)=>{
-        const cx=r.centre?.[0]||0, cz=r.centre?.[1]||0;
-        const clat=o.lat+cz/mPerDegLat, clon=o.lon+cx/mPerDegLon;
-        const dLat=r.half_m/mPerDegLat, dLon=r.half_m/mPerDegLon;
-        const rb=[[clat-dLat,clon-dLon],[clat+dLat,clon+dLon]];
-        const url=`/places/${encodeURIComponent(pl.slug)}/${encodeURIComponent(r.file)}?v=${pl.version||1}`;
-        L.imageOverlay(url,rb,{opacity:.92,interactive:false}).addTo(placeG);
-        L.rectangle(rb,{color:'#2b5fd9',weight:1.2,dashArray:'4 4',fillOpacity:0,interactive:false}).addTo(placeG);
-        if(idx===0)fitBounds=rb;
-      });
-    }
-    if(pl.detailZones?.length){
-      pl.detailZones.forEach(dz=>{
-        const clat=o.lat+(dz.z||0)/mPerDegLat, clon=o.lon+(dz.x||0)/mPerDegLon;
-        L.circle([clat,clon],{radius:dz.radius_m,color:'#0891b2',weight:2,dashArray:'8 5',fillColor:'#06b6d4',fillOpacity:.06,interactive:false})
-          .bindTooltip(`Streaming detail zone: z${dz.maxZoom} · ${(dz.radius_m/1000).toFixed(1)} km radius`).addTo(placeG);
-      });
-    }
-    if(pl.spawn?.start){
-      const [sx,,sz]=pl.spawn.start;
-      L.circleMarker([o.lat+sz/mPerDegLat,o.lon+sx/mPerDegLon],{radius:5,color:'#fff',weight:2,fillColor:'#ff8a3d',fillOpacity:1})
-        .bindTooltip(`Aircraft start (hdg ${Math.round(pl.spawn.startHeading_deg||0)}°)`).addTo(placeG);
-    }
-    if(pl.spawn?.pilot){
-      const [px,,pz]=pl.spawn.pilot;
-      L.circleMarker([o.lat+pz/mPerDegLat,o.lon+px/mPerDegLon],{radius:5,color:'#fff',weight:2,fillColor:'#1a7f37',fillOpacity:1})
-        .bindTooltip('RC pilot position').addTo(placeG);
-    }
-  }
-  map.fitBounds(fitBounds,{padding:[24,24]});
-  renderPoiPanel();
-}
 
 // ---- runway geometry overlay
 function runwayGeom(r){
@@ -550,6 +515,8 @@ $('#rwyBarClr').onclick=clearRunwayOverlay;
 
 function closePoi(){
   $('#poiPanel').classList.remove('open');
+  S.areaEditing=false; S.areaEdit=undefined;
+  syncMapLayers(); renderSources();
   setTimeout(()=>map.invalidateSize(),50);
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#poiPanel').classList.contains('open'))closePoi()});
@@ -557,7 +524,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#poiPanel').clas
 async function openPoi(q){
   const prevCode=(S.poi?.code||S.poi?.ident||'').toUpperCase();
   const nextCode=(q.code||q.ident||'').toUpperCase();
-  if(nextCode&&nextCode!==prevCode){S.buildClean=false;S.syncMsg='';}
+  const fresh=!nextCode||nextCode!==prevCode; // another place: forget what was typed and shown for the last one
+  if(fresh){S.buildClean=false;S.syncMsg='';S.areaEdit=undefined;S.areaEditing=false;S.view.built=S.view.next=false;}
   const panel=$('#poiPanel');
   const wasOpen=panel.classList.contains('open');
   panel.classList.add('open');
@@ -571,18 +539,35 @@ async function openPoi(q){
   if(q.lon!=null&&Number.isFinite(q.lon))usp.set('lon',String(q.lon));
   try{
     S.poi=await api('/api/poi?'+usp.toString());
-    S.buildPilotHalf=''; S.buildNearHalf=''; S.buildFarHalf='';
-    const dz0=S.poi?.place?.detailZones?.[0];
-    S.buildDetailRadius=dz0?String(dz0.radius_m):'';
-    S.buildDetailZoom=dz0?String(dz0.maxZoom):'auto';
+    if(fresh){
+      S.buildPilotHalf=''; S.buildNearHalf=''; S.buildFarHalf='';
+      const dz0=S.poi?.place?.detailZones?.[0];
+      S.buildDetailRadius=dz0?String(dz0.radius_m):'';
+      S.buildDetailZoom=dz0?String(dz0.maxZoom):'auto';
+      S.buildSrc=usualSource(S.poi);
+    }
+    syncMapLayers(); renderSources();
     renderPoiPanel();
   }catch(e){
     panel.innerHTML=`<div class="poi-hd"><div class="poi-hd-top"><div class="poi-hd-title err">Failed to load POI</div><button class="poi-close" onclick="closePoi()">×</button></div></div><div class="poi-body err">${esc(e.message)}</div>`;
   }
 }
 
+/** The source a build of this place uses unless another is chosen: the last build's, the recipe's, the region's. */
+const usualSource=d=>d.place?.imagery?.rings?.[0]?.sourceId||d.recipe?.imagerySourceId||d.regionalFeatures?.imagerySourceId||'';
+const poiBuildCode=d=>d?.faa?(d.code||d.local||''):'';
+/** Why a source cannot be built with, or ''. */
+function cannotBuildWith(s){
+  if(s.kind!=='xyz')return 'The builder only reads XYZ photo tiles.';
+  const at=S.poi; // boxes: west, south, east, north
+  if(at&&s.bboxes?.length&&!s.bboxes.some(([w,so,e,n])=>at.lon>=w&&at.lon<=e&&at.lat>=so&&at.lat<=n))return 'This source does not cover this place.';
+  return '';
+}
+function setBuildSource(id){S.buildSrc=id;syncMapLayers();renderPoiPanel();renderSources()}
+
 function renderPoiPanel(){
   const d=S.poi, panel=$('#poiPanel');
+  const ringsOpen=$('#poiRings')?.open;
   if(!d||!panel.classList.contains('open'))return;
   const sub=[fmtType(d.type),d.city,d.region||d.country,fmtUse(d.faa?.use)].filter(Boolean).join(' · ');
   const g=`https://www.google.com/maps/@${d.lat},${d.lon},17z/data=!3m1!1e3`, o=`https://www.openstreetmap.org/#map=17/${d.lat}/${d.lon}`, bi=`https://www.bing.com/maps?cp=${d.lat}~${d.lon}&lvl=17&style=h`;
@@ -620,7 +605,7 @@ function renderPoiPanel(){
   // Built place & recipe section
   let placeHtml='';
   if(d.place){
-    const pl=d.place, fpOn=S.poiFootprintSlug===pl.slug;
+    const pl=d.place, fpOn=S.view.built;
     const rings=(pl.imagery?.rings||[]).map(r=>{
       const url=`/places/${encodeURIComponent(pl.slug)}/${encodeURIComponent(r.file)}`;
       return `<a class="thumb" target="_blank" href="${url}" data-tip="Open ${esc(r.file)} (${r.pixels}px, ±${r.half_m} m, source: ${esc(r.sourceId)})"><img src="${url}" alt="${esc(r.name)}"><div><b>${esc(r.name)}</b><br>±${r.half_m} m · ${r.pixels}px</div></a>`;
@@ -638,7 +623,7 @@ function renderPoiPanel(){
         :`<span class="b" style="background:#f1f5f9;color:#475569" data-tip="Built in data/places/${esc(pl.slug)}/ for local dev testing, not yet bundled into apps/web/public/places/. Click Sync to App (Bundle) when ready.">Draft only</span>`;
     placeHtml=`<div class="row"><span class="b ok">Built v${pl.version}</span><span class="b ${pl.shippable?'ok':'blocked'}">${pl.shippable?'shippable':'not shippable'}</span>${syncBadge}${builderBadge}<span class="small">${fmt(pl.totalBytes)} · built ${esc((pl.built||'').slice(0,16).replace('T',' '))}</span></div>`+
       (pl.reasons?.length?`<div class="small err">${esc(pl.reasons.join('; '))}</div>`:'')+
-      `<div class="row">${pl.bounds?`<button id="poiFpBtn" data-tip="Overlay the built imagery rings (far/near/pilot), terrain bounds, aircraft start, and pilot marker directly on the map.">${fpOn?'Hide build on map':'View build on map'}</button>`:''}<button id="poi3dBtn" class="primary" data-tip="Open this built place in the simulator's 3D POI Preview mode (http://localhost:5173/?preview=${esc(pl.slug)}) with live FPS, load times, and scene stats. Requires 'pnpm --filter @f-light/web dev' running.">3D Preview</button><a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/place.json" class="small">place.json</a> · <a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/ATTRIBUTION.txt" class="small">ATTRIBUTION.txt</a></div>`+
+      `<div class="row">${pl.bounds?`<button id="poiFpBtn" data-tip="What the last build made: photos, buildings, trees, water, start and pilot. Switch each in Map layers.">${fpOn?'Hide build on map':'Show build on map'}</button>`:''}<button id="poi3dBtn" class="primary" data-tip="Open this built place in the simulator's 3D POI Preview mode (http://localhost:5173/?preview=${esc(pl.slug)}) with live FPS, load times, and scene stats. Requires 'pnpm --filter @f-light/web dev' running.">3D Preview</button><a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/place.json" class="small">place.json</a> · <a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/ATTRIBUTION.txt" class="small">ATTRIBUTION.txt</a></div>`+
       (rings?`<div class="thumbs">${rings}</div>`:'')+
       `<dl class="kv" style="margin-top:6px"><dt>Folder</dt><dd><code>${esc(pl.dir)}</code></dd>`+
       (pl.terrain?`<dt>Terrain</dt><dd>${esc(pl.terrain.file)} (${esc(pl.terrain.format||'')}, ${esc(pl.terrain.sourceId||'')})</dd>`:'')+
@@ -655,12 +640,9 @@ function renderPoiPanel(){
   if(!d.place&&!d.recipe){
     placeHtml='<div class="small">No built place or <span class="tip" data-tip="A recipe is an optional preset in apps/tools/geodata/src/place/recipes.ts for custom spawn spots, imagery rings, or local buildings/land cover. You can still build any FAA airport without a recipe.">recipe</span> for this airport yet.</div>';
   }
-  const canBuild=Boolean(d.faa&&(d.code||d.local));
-  const buildCode=d.code||d.local||'';
-  const prevSrcId=d.place?.imagery?.rings?.[0]?.sourceId||'';
-  const regSrcId=d.regionalFeatures?.imagerySourceId||'';
-  const activeSrcId=S.src?.id||d.recipe?.imagerySourceId||prevSrcId||regSrcId||'';
-  const activeSrcName=S.src?.name||(d.recipe?.imagerySourceId?d.recipe.imagerySourceId:prevSrcId?`${prevSrcId} (from previous build)`:regSrcId?`${regSrcId} (regional default)`:'terrain only (select a source in Step 2 for imagery)');
+  let buildHtml='';
+  const buildCode=poiBuildCode(d), canBuild=Boolean(buildCode);
+  const usualSrc=usualSource(d), buildSrcName=S.sources.find(s=>s.id===S.buildSrc)?.name||'';
   const hasFeatures=Boolean(d.recipe||d.regionalFeatures?.hasFeatures);
   const featLabel=d.regionalFeatures?.label||'Recipe buildings, trees & water';
   const bj=S.buildJob&&S.buildJob.icao===buildCode.toUpperCase()?S.buildJob:null;
@@ -674,15 +656,16 @@ function renderPoiPanel(){
     const progHtml=bj
       ?`<div style="margin-top:6px"><div class="row" style="justify-content:space-between;margin:0"><span><span class="b ${bj.status==='done'?'ok':bj.status==='failed'||bj.status==='cancelled'?'blocked':'caution'}">${esc(bj.status)}</span> <span class="small">${esc(bj.stage||bj.icao)}</span></span><span class="small">${progPct}%</span></div><div class="bar"><i style="width:${progPct}%"></i></div><pre id="poiBuildLog" style="margin:4px 0 0;padding:6px;background:#0f172a;color:#e2e8f0;border-radius:4px;font-size:10.5px;max-height:140px;overflow:auto;white-space:pre-wrap">${esc((bj.log||[]).slice(-30).join('\n'))}</pre></div>`
       :'';
-    const noSrcWarn=!S.src
-      ?(!activeSrcId
-        ?`<div class="small" style="margin:4px 0 6px;padding:6px 8px;border-radius:4px;background:#fef2f2;border:1px solid #fecaca;color:#b3261e"><b>⚠ No imagery source selected</b> — this build will generate terrain only (no aerial photos). Pick a source in Step 2 or click <b>Use</b> under <i>Imagery Sources in Region</i> below.</div>`
-        :`<div class="small" style="margin:4px 0 6px;padding:5px 7px;border-radius:4px;background:#fffbeb;border:1px solid #fde68a;color:#92400e"><b>⚠ No imagery source selected in Step 2</b> — will fall back to <code>${esc(activeSrcName)}</code>.</div>`)
+    const changes=buildChanges(d);
+    const noSrcWarn=!S.buildSrc
+      ?`<div class="small" style="margin:4px 0 6px;padding:6px 8px;border-radius:4px;background:#fef2f2;border:1px solid #fecaca;color:#b3261e"><b>No imagery source.</b> This build will have terrain but no photos. Press <b>Use</b> on a source in Step 2.</div>`
       :'';
-    placeHtml+=`<div style="margin-top:8px;padding-top:8px;border-top:1px solid #eef0f4">`+
-      `<div class="small" style="margin-bottom:4px"><b>Imagery source:</b> ${esc(activeSrcName)}</div>`+
+    buildHtml=`<div>`+
+      `<div class="small"><span class="tip" data-tip="The photos this build uses. It starts as the last build's source. Press Use on a source in Step 2 to change it.">Imagery source</span></div>`+
+      `<div class="row" style="margin-top:2px"><span><code>${esc(S.buildSrc||'none')}</code> ${esc(buildSrcName)}</span>`+
+        (S.buildSrc?`<button class="sm" id="poiSrcShow" data-tip="Look at this source on the map.">Show</button>`:'')+
+        (S.buildSrc!==usualSrc&&usualSrc?`<button class="sm" id="poiSrcReset" ${building?'disabled':''} data-tip="Go back to ${esc(usualSrc)}.">Undo</button>`:'')+`</div>`+
       noSrcWarn+
-      `<div class="row"><button class="primary" id="poiBuildBtn" ${building?'disabled':''} data-tip="Generates terrain, imagery rings, features, and place.json into data/places/. Immediately testable in the simulator dev server via /places-dev without copying files.">${building?'Building…':(d.place?'Rebuild for Simulator':'Build for Simulator')}</button>${stopBtn}${syncBtn}</div>`+
       `<div class="row small"><label data-tip="Bakes surrounding Web Mercator terrain (z9–z13), imagery (512 px, regional ortho → US NAIP → global Sentinel-2 fallback), and z14 distant tree tiles (~10 km around the airport) into data/places/tiles/ so you can fly beyond the airport without hitting a green void or losing forests."><input type="checkbox" id="poiBuildWorld" ${S.buildWorld?'checked':''} ${building?'disabled':''}> Include world terrain, imagery &amp; tree tiles</label></div>`+
       (()=>{
         const rec=d.recommendedBuild;
@@ -693,7 +676,7 @@ function renderPoiPanel(){
         const curDz=d.place?.detailZones?.[0];
         const spanKm=rec?((rec.airportRadius_m*2)/1000).toFixed(1):'?';
         const dzSummary=curDz?`z${curDz.maxZoom} · ${(curDz.radius_m/1000).toFixed(1)} km`:(autoDz?`auto z${autoDz.maxZoom} · ${(autoDz.radius_m/1000).toFixed(1)} km`:'auto');
-        return `<details style="margin:5px 0;padding:5px 7px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:5px">`+
+        return `<details id="poiRings" ${ringsOpen?'open':''} style="margin:5px 0;padding:5px 7px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:5px">`+
           `<summary class="small" style="cursor:pointer;font-weight:600" data-tip="Auto-scales imagery rings for large airports (runway span ${spanKm} km), or enter custom half-sizes (m). Also configures the high-detail streaming zone where the simulator dynamically streams z14/z15 terrain and imagery tiles around this POI.">Imagery rings &amp; streaming detail <span style="font-weight:400;color:#64748b">(${esc(dzSummary)})</span></summary>`+
           `<div class="small" style="margin:5px 0 4px;color:#475569">Auto for ${esc(buildCode)} (${spanKm} km span): pilot ±${autoPilot} m · near ±${autoNear} m · far ±${autoFar} m. Leave blank for Auto.</div>`+
           `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:6px">`+
@@ -719,6 +702,12 @@ function renderPoiPanel(){
       (d.place
         ?`<div class="row small"><label style="color:#92400e" data-tip="Deletes data/places/${esc(d.place.slug)}/ completely before rebuilding so no stale files remain from earlier builds. Asks for confirmation first. Does not affect the bundled copy in apps/web/public/places/ until you Sync."><input type="checkbox" id="poiBuildClean" ${S.buildClean?'checked':''} ${building?'disabled':''}> ⚠ Delete old build before rebuilding</label></div>`
         :'')+
+      (d.place
+        ?`<div class="small" style="margin:6px 0"><b>Changes from v${d.place.version}:</b>${changes.length?`<ul style="margin:2px 0;padding-left:18px">${changes.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:' none in these settings.'}</div>`
+        :'')+
+      `<div class="row"><button class="primary" id="poiBuildBtn" ${building?'disabled':''} data-tip="Makes terrain, photos, scenery and place.json in data/places/. The game's dev server can fly it at once, without copying files.">${building?'Building…':(d.place?'Rebuild':'Build')}</button>`+
+        (d.recommendedBuild?.spawn?`<button id="poiPreviewBtn" data-tip="Draws the next build's photo rings, streaming zone, flying area and live photos (dashed orange). Buildings, trees and water only show once built.">${S.view.next?'Hide preview':(d.place?'Preview changes on map':'Preview on map')}</button>`:'')+
+        `${stopBtn}${syncBtn}</div>`+
       (d.place?`<div class="small" style="margin-top:3px">Draft ready for local sim testing via <code>/places-dev/${esc(d.place.slug)}/place.json</code>.</div>`:'')+
       (S.syncMsg?`<div class="small" style="margin-top:5px;padding:5px 7px;border-radius:4px;background:${S.syncMsg.startsWith('Sync failed')?'#fef2f2;border:1px solid #fecaca;color:#b3261e':'#ecfdf5;border:1px solid #a7f3d0;color:#065f46'}"><b>${S.syncMsg.startsWith('Sync failed')?'✗':'✓'}</b> ${esc(S.syncMsg)}</div>`:'')+
       progHtml+
@@ -748,27 +737,16 @@ function renderPoiPanel(){
   let cacheHtml='';
   if(c&&c.totalBytes>0){
     const rows=[];
-    if(c.footprints)rows.push(`<li><b>Building footprints</b>: ${c.footprints.files} file(s) · ${fmt(c.footprints.bytes)}<br><code class="small">${esc(c.footprints.dir)}</code></li>`);
-    if(c.landcover)rows.push(`<li><b>Land cover</b>: ${c.landcover.files} file(s) · ${fmt(c.landcover.bytes)}<br><span class="small">${c.landcover.items.map(i=>`${esc(i.name)} (${fmt(i.bytes)})`).join(', ')}</span></li>`);
+    if(c.footprints)rows.push(`<li><b class="tip" data-tip="Building outlines from the region's map service. Only this place uses these.">Building footprints</b>: ${c.footprints.files} file(s) · ${fmt(c.footprints.bytes)}<br><code class="small">${esc(c.footprints.dir)}</code></li>`);
+    if(c.landcover)rows.push(`<li><b class="tip" data-tip="What grows or lies where: forest, scrub, water. Trees and water are made from it. Only this place uses these.">Land cover</b>: ${c.landcover.files} file(s) · ${fmt(c.landcover.bytes)}<br><span class="small">${c.landcover.items.map(i=>`${esc(i.name)} (${fmt(i.bytes)})`).join(', ')}</span></li>`);
     c.tiles.forEach(t=>{
       const zTxt=t.zooms.length>1?`z${t.zooms[0]}–z${t.zooms[t.zooms.length-1]} (${t.zooms.map(z=>'z'+z).join(', ')})`:`z${t.zooms[0]}`;
-      rows.push(`<li><b>Cached tiles · ${esc(t.sourceKey)}</b>: ${t.tiles.toLocaleString()} tile(s) · ${fmt(t.bytes)}<br><span class="small">${esc(zTxt)}</span></li>`);
+      rows.push(`<li><b class="tip" data-tip="${esc(t.sourceKey==='terrarium'?'Ground heights, for the terrain.':'Photo tiles of this source, for the photo rings.')} Counted inside this place's square. A neighbouring place reuses the same files.">Cached tiles · ${esc(t.sourceKey)}</b>: ${t.tiles.toLocaleString()} tile(s) · ${fmt(t.bytes)}<br><span class="small tip" data-tip="Zoom levels: each step up is twice as sharp, with four times the tiles.">${esc(zTxt)}</span></li>`);
     });
     cacheHtml=`<ul class="plist">${rows.join('')}</ul>`;
   } else {
-    cacheHtml='<div class="small">No cached build artifacts near this location.</div>';
+    cacheHtml='<div class="small">Nothing kept for this place yet. The first build downloads it.</div>';
   }
-
-  // In-region imagery sources (separated cleanly from elevation/DEM sources, sorted sharpest-first)
-  const imgSrcs=(d.inRegionSources||[]).filter(s=>(s.sourceKind||'imagery')==='imagery');
-  const demSrcs=(d.inRegionSources||[]).filter(s=>(s.sourceKind||'imagery')!=='imagery');
-  const recSrcs=imgSrcs.filter(s=>s.recommended);
-  const notRecSrcs=imgSrcs.filter(s=>!s.recommended);
-  const srcHtml=(recSrcs.length
-    ?`<ul class="plist">`+recSrcs.map(s=>`<li style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span><b>${esc(s.name)}</b><br><span class="b ${s.policyLevel}">${esc(s.automated_download)}</span><span class="small">${esc(s.resolution_m||'?')} m · max z${s.maxZoom} · ${esc(s.region||'WORLD')}</span></span><button class="sm" onclick="selectSourceFromPoi('${esc(s.id)}')">Use</button></li>`).join('')+`</ul>`+
-      (notRecSrcs.length?`<div class="small" style="margin-top:4px">+ ${notRecSrcs.length} not-recommended imagery source(s) in region (enable toggle in Step 2 to view).</div>`:'')
-    :'<div class="small">No recommended imagery sources match this region.</div>')+
-    (demSrcs.length?`<details style="margin-top:6px"><summary>Elevation / terrain sources (${demSrcs.length} — used automatically)</summary><ul class="plist">`+demSrcs.map(s=>`<li><span class="b dem">DEM</span><b>${esc(s.name)}</b> <span class="small">${esc(s.resolution_m||'?')} m · max z${s.maxZoom}</span></li>`).join('')+`</ul></details>`:'');
 
   // Nearby landmarks
   const lmHtml=d.nearbyLandmarks?.length
@@ -788,11 +766,12 @@ function renderPoiPanel(){
         `<dl class="kv"><dt>Identifiers</dt><dd>${esc(idList)}</dd><dt>Elevation</dt><dd>${esc(elevTxt)}</dd>`+
         (d.faa?.pattern_altitude_ft!=null?`<dt>TPA</dt><dd>${d.faa.pattern_altitude_ft} ft MSL</dd>`:'')+
         (d.faa?.site_no?`<dt>FAA site no.</dt><dd>${esc(d.faa.site_no)}</dd>`:'')+
-        `</dl><div style="margin-top:6px">${rwyHtml}</div></div>`+
+        `</dl><div style="margin-top:6px">${rwyHtml}</div>`+
+        `<div class="row" style="margin-top:6px"><button id="poiTaxiBtn" data-tip="Taxiways, aprons, helipads and gates from OpenStreetMap. This tool makes these tiles when the game or this map asks for them. They are kept apart from place.json because of their licence (ODbL).">${S.view.taxi?'Hide taxiways':'Show taxiways'}</button><span class="small">${esc(taxiText(d))}</span></div></div>`+
       `<div class="psec"><h3 data-tip="A Built Place is a ready-to-fly airport package (place.json, terrain, imagery, runways) in data/places/. A Recipe is an optional preset in src/place/recipes.ts for custom spawn spots, imagery rings, or local buildings/land cover.">Built Place &amp; Recipe</h3>${placeHtml}</div>`+
+      `${canBuild?`<div class="psec"><h3>${d.place?'Rebuild for the simulator':'Build for the simulator'}</h3>${buildHtml}</div><div class="psec"><h3><span class="tip" data-tip="Where an aircraft may fly, seen from the ground. The chase and cockpit views may go as far as world tiles are built.">Flying area</span></h3>${flyingAreaHtml(d)}</div>`:''}`+
       `<div class="psec"><h3>Tile Downloads &amp; Assets</h3>${dlHtml}</div>`+
-      `<div class="psec"><h3>Build Cache${c?.totalBytes?`<span>${fmt(c.totalBytes)}</span>`:''}</h3>${cacheHtml}</div>`+
-      `<div class="psec"><h3>Imagery Sources in Region (${recSrcs.length})</h3>${srcHtml}</div>`+
+      `<div class="psec"><h3><span class="tip" data-tip="Downloads kept on this computer so a rebuild does not fetch them again. The folder is shared by every place. This list counts only the part used around this one.">Build cache for this place</span>${c?.totalBytes?`<span>${fmt(c.totalBytes)}</span>`:''}</h3>${cacheHtml}</div>`+
       `<div class="psec"><h3>Nearby Landmarks</h3>${lmHtml}</div>`+
     `</div>`;
 
@@ -800,7 +779,12 @@ function renderPoiPanel(){
   $('#poiZoom').onclick=()=>map.setView([d.lat,d.lon],14);
   $('#poiProbe').onclick=()=>{setLoc(d.lat,d.lon,(d.code?d.code+' ':'')+d.name,d.code,d.name,Math.max(map.getZoom(),13),d.faa)};
   $('#poiRefresh').onclick=()=>openPoi({code:d.code,ident:d.ident,lat:d.lat,lon:d.lon,name:d.name});
-  const fpBtn=$('#poiFpBtn'); if(fpBtn)fpBtn.onclick=()=>togglePlaceFootprint(d.place);
+  const fpBtn=$('#poiFpBtn'); if(fpBtn)fpBtn.onclick=()=>toggleBuilt();
+  const taxiBtn=$('#poiTaxiBtn'); if(taxiBtn)taxiBtn.onclick=()=>{S.view.taxi=!S.view.taxi;syncMapLayers();renderPoiPanel()};
+  const pvBtn=$('#poiPreviewBtn'); if(pvBtn)pvBtn.onclick=togglePreview;
+  const srcShow=$('#poiSrcShow'); if(srcShow)srcShow.onclick=()=>pickSource(S.buildSrc);
+  const srcReset=$('#poiSrcReset'); if(srcReset)srcReset.onclick=()=>setBuildSource(usualSrc);
+  wireFlyingArea(d);
   const p3dBtn=$('#poi3dBtn'); if(p3dBtn&&d.place)p3dBtn.onclick=()=>window.open(`http://localhost:5173/?preview=${encodeURIComponent(d.place.slug)}`,'_blank');
   const rwyAll=$('#poiRwyAll'); if(rwyAll)rwyAll.onclick=()=>{const allOn=$('#poiRwyChkAll')?.checked;toggleAllRunwaysOnMap(!allOn)};
   const rwyChkAll=$('#poiRwyChkAll'); if(rwyChkAll)rwyChkAll.onchange=e=>toggleAllRunwaysOnMap(e.target.checked);
@@ -809,12 +793,8 @@ function renderPoiPanel(){
   panel.querySelectorAll('.poiRwyChk').forEach(cb=>cb.onchange=()=>toggleRunwayOnMap(cb.value,cb.checked));
   const buildBtn=$('#poiBuildBtn');
   if(buildBtn)buildBtn.onclick=()=>{
-    if(!S.src){
-      const msg=!activeSrcId
-        ?`No imagery source is selected!\n\nBuilding ${buildCode} now will generate terrain only (no aerial imagery rings).\n\nClick Cancel to pick an imagery source in Step 2 (or click "Use" under Imagery Sources in Region), or OK to build without imagery.`
-        :`No imagery source is selected in Step 2.\n\nBuilding ${buildCode} now will fall back to:\n${activeSrcName}\n\nClick Cancel to pick a specific imagery source first, or OK to continue with this fallback.`;
-      if(!confirm(msg))return;
-    }
+    if(!S.buildSrc&&!confirm(`Build ${buildCode} without photos?\n\nNo imagery source is chosen, so it will have terrain only. To add photos, cancel and press Use on a source in Step 2.`))return;
+    if(S.areaEdit){const bad=areaProblem(d,S.areaEdit);if(bad)return alert(bad)}
     if(d.place&&S.buildClean){
       const ok=confirm(`Delete old build for ${d.place.slug}?\n\nThis will permanently remove all files in:\n${d.place.dir}\n\nbefore rebuilding (any imagery, terrain, or feature files not included in this build will be gone).\n\nYour bundled copy in apps/web/public/places/ is NOT affected until you click Sync. Continue?`);
       if(!ok)return;
@@ -827,8 +807,9 @@ function renderPoiPanel(){
       farHalf:S.buildFarHalf!==''?Number(S.buildFarHalf):undefined,
       detailRadius:S.buildDetailRadius!==''?Number(S.buildDetailRadius):undefined,
       detailZoom:S.buildDetailZoom&&S.buildDetailZoom!=='auto'?Number(S.buildDetailZoom):undefined,
+      flyingArea:S.areaEdit,
     };
-    startPoiBuild(buildCode,activeSrcId,S.buildWorld,hasFeatures?S.buildFeatures:false,S.buildNoCache,cleanNow,opts);
+    startPoiBuild(buildCode,S.buildSrc,S.buildWorld,hasFeatures?S.buildFeatures:false,S.buildNoCache,cleanNow,opts);
   };
   const stopBtn=$('#poiStopBtn');
   if(stopBtn&&bj)stopBtn.onclick=()=>cancelPoiBuild(bj.id);
@@ -840,11 +821,11 @@ function renderPoiPanel(){
   if(noCacheChk)noCacheChk.onchange=e=>{S.buildNoCache=e.target.checked};
   const cleanChk=$('#poiBuildClean');
   if(cleanChk)cleanChk.onchange=e=>{S.buildClean=e.target.checked};
-  const phEl=$('#poiPilotHalf'); if(phEl)phEl.oninput=e=>{S.buildPilotHalf=e.target.value};
-  const nhEl=$('#poiNearHalf'); if(nhEl)nhEl.oninput=e=>{S.buildNearHalf=e.target.value};
-  const fhEl=$('#poiFarHalf'); if(fhEl)fhEl.oninput=e=>{S.buildFarHalf=e.target.value};
-  const drEl=$('#poiDetailRadius'); if(drEl)drEl.oninput=e=>{S.buildDetailRadius=e.target.value};
-  const dzEl=$('#poiDetailZoom'); if(dzEl)dzEl.onchange=e=>{S.buildDetailZoom=e.target.value};
+  const phEl=$('#poiPilotHalf'); if(phEl){phEl.oninput=e=>{S.buildPilotHalf=e.target.value;syncMapLayers()};phEl.onchange=renderPoiPanel}
+  const nhEl=$('#poiNearHalf'); if(nhEl){nhEl.oninput=e=>{S.buildNearHalf=e.target.value;syncMapLayers()};nhEl.onchange=renderPoiPanel}
+  const fhEl=$('#poiFarHalf'); if(fhEl){fhEl.oninput=e=>{S.buildFarHalf=e.target.value;syncMapLayers()};fhEl.onchange=renderPoiPanel}
+  const drEl=$('#poiDetailRadius'); if(drEl){drEl.oninput=e=>{S.buildDetailRadius=e.target.value;syncMapLayers()};drEl.onchange=renderPoiPanel}
+  const dzEl=$('#poiDetailZoom'); if(dzEl)dzEl.onchange=e=>{S.buildDetailZoom=e.target.value;syncMapLayers();renderPoiPanel()};
   const syncBtn=$('#poiSyncBtn');
   if(syncBtn&&d.place)syncBtn.onclick=()=>syncPoiToApp(d.place.slug);
   const logEl=$('#poiBuildLog');
@@ -877,6 +858,7 @@ async function startPoiBuild(icao,sourceId,world,features,noCache,clean,opts={})
         if(j.status!=='running'){
           clearInterval(buildPollTimer);
           if(j.status==='done'&&S.poi){
+            if(poiBuildCode(S.poi).toUpperCase()===j.icao){S.areaEdit=undefined;S.areaEditing=false;} // it is in place.json now
             loadFeaturedPois();
             loadBuiltPlacesBox();
             openPoi({code:S.poi.code,ident:S.poi.ident,lat:S.poi.lat,lon:S.poi.lon,name:S.poi.name});
@@ -918,12 +900,6 @@ async function syncPoiToApp(slug){
     S.syncing=false;
     renderPoiPanel();
   }
-}
-
-function selectSourceFromPoi(id){
-  const s=S.sources.find(x=>x.id===id);
-  if(s&&!s.recommended&&!S.showNotRec){S.showNotRec=true;$('#showNotRec').checked=true;}
-  pickSource(id);
 }
 
 // ---- built places batch manager
@@ -993,7 +969,7 @@ function jumpToPlaceOnMap(slug,showFootprint=false){
   $('#aq').value=code+' '+p.name;
   setLoc(p.lat,p.lon,code+' '+p.name,code,p.name,13);
   openPoi({code,ident:code,lat:p.lat,lon:p.lon,name:p.name}).then(()=>{
-    if(showFootprint&&S.poi?.place&&S.poiFootprintSlug!==S.poi.place.slug)togglePlaceFootprint(S.poi.place);
+    if(showFootprint&&S.poi?.place)toggleBuilt(true);
   });
 }
 
@@ -1201,7 +1177,7 @@ async function runSyncAll(onlyNeeded){
 }
 
 // ---- sources
-async function init(){S.sources=await api('/api/sources');renderSources();loadFeaturedPois();loadBuiltPlacesBox();
+async function init(){S.sources=await api('/api/sources');renderSources();loadFeaturedPois();loadBuiltPlacesBox();syncMapLayers();
   const zs=$('#zsel');
   for(let z=4;z<=14;z++){
     const km=(40075*Math.cos(40*Math.PI/180)/2**z);
@@ -1251,19 +1227,23 @@ function renderSources(){
     || b.maxZoom-a.maxZoom
     || a.name.localeCompare(b.name)
   );
+  const buildFor=$('#poiPanel').classList.contains('open')?poiBuildCode(S.poi):'';
   $('#srcList').innerHTML=list.map(s=>{const p=S.probe[s.id],pol=s.policy,isSel=S.src?.id===s.id,oot=p?.status==='out_of_area'&&!isSel;
     const isDem=(s.sourceKind||(s.kind==='terrarium'?'dem':'imagery'))!=='imagery';
     const kindBdg=isDem?`<span class="b dem" data-tip="Elevation / DEM terrain data (used automatically for terrain baking, not aerial imagery).">DEM</span>`:'';
     const cov=p?(p.covered?`<span class="b cov" data-tip="${esc(covTip(s,p))}">imagery here</span>`:`<span class="b nocov" data-tip="${esc(covTip(s,p))}">${p.status==='ok'?'blank':p.status==='out_of_area'?'outside region':p.status}</span>`):'';
     const notRecBadge=!s.recommended?`<span class="b blocked" data-tip="Not recommended for shipped f-light simulator builds (blocked automation or commercial/legal status unverified). Map tiles stay hidden by default when selected.">not recommended</span>`:'';
     const commTip=`Commercial redistribution: ${s.commercial_redistribution}.\n"yes" = allowed (respect attribution); anything else = verify licence before bundling in a shipped build.`;
+    const why=cannotBuildWith(s), usable=!isDem&&buildFor, used=usable&&S.buildSrc===s.id;
     const showImpactInline=Boolean(s.project_impact)&&(isSel||(!oot&&(pol.level!=='ok'||!s.recommended)));
     const impactHtml=showImpactInline?`<div class="impact ${!s.recommended?'warn':''}" data-tip="How this source's conditions affect commercial/bundled use in f-light simulator (from data/index.sqlite → sources.project_impact)."><b>f-light impact:</b> ${esc(s.project_impact)}</div>`:'';
-    const hiddenTileHint=isSel&&!s.recommended&&!$('#showSrc').checked?`<div class="small err" style="margin-top:3px">Map tiles are hidden by default for this not-recommended source — check “Source overlay” on the map to preview.</div>`:'';
-    return `<div class="src ${isSel?'sel':''} ${oot?'oot':''}"><label><input type=checkbox name=src value="${s.id}" ${isSel?'checked':''}><span><b data-tip="${isSel?'Click again to unselect this source and hide its map preview.':'Click to select this source for map preview, POI builds, and downloads.'}">${esc(s.name)}</b><br>
+    const hiddenTileHint=isSel&&!s.recommended&&S.view.aerial!=='source'?`<div class="small err" style="margin-top:3px">Map tiles are hidden by default for this not-recommended source — choose “Picked in Step 2” in Map layers to see them.</div>`:'';
+    return `<div class="src ${isSel?'sel':''} ${oot?'oot':''}"><label><input type=checkbox name=src value="${s.id}" ${isSel?'checked':''}><span><b data-tip="${isSel?'Click again to unselect this source and hide its map preview.':'Click to select this source to look at it on the map (and for the Raw Tile Archive).'}">${esc(s.name)}</b> <code>${esc(s.id)}</code><br>
     ${kindBdg}<span class="b ${pol.level}" data-tip="${esc(polTip(s))}">${esc(s.automated_download)}</span>${notRecBadge}${cov}<span class="small"><span class="tip" data-tip="Native ground resolution (m/px).">${esc(s.resolution_m||'?')} m</span> · <span class="tip" data-tip="Highest native Web Mercator zoom level available from this source.">max z${s.maxZoom}</span> · ${esc(s.region||'WORLD')} · <span class="tip" data-tip="${esc(commTip)}">commercial: ${esc(s.commercial_redistribution)}</span></span></span></label>
+    ${usable?`<div class="row" style="margin:4px 0 0 21px">${used?`<span class="b ok">Used by the next build of ${esc(buildFor)}</span>`:`<span class="tipwrap" data-tip="${esc(why||`Build ${buildFor} with this source's photos. Nothing is built until you press Build.`)}"><button type="button" class="sm" data-use-src="${esc(s.id)}" ${why?'disabled':''}>Use for ${esc(buildFor)}</button></span>`}</div>`:''}
     ${impactHtml}${hiddenTileHint}
     <details><summary data-tip="Expand for full licence text, project impact notes, automation notes, terms link, and region code.">licence &amp; project notes</summary><div class=small>${esc(s.licence)}<br>${s.project_impact?`<div class="impact ${!s.recommended?'warn':''}"><b>f-light impact:</b> ${esc(s.project_impact)}</div>`:''}${s.automation_notes?esc(s.automation_notes)+'<br>':''}${pol.msg?'<b>'+esc(pol.msg)+'</b><br>':''}${s.terms_url?`<a target=_blank href="${esc(s.terms_url)}">terms</a>`:''} · region: ${esc(s.region)} · role: ${esc(s.pipeline_role||'—')}<br><button type=button class=sm data-edit-src="${esc(s.id)}">Edit, verify or test…</button></div></details></div>`}).join('');
+  document.querySelectorAll('[data-use-src]').forEach(b=>b.onclick=()=>setBuildSource(b.dataset.useSrc));
   document.querySelectorAll('[data-edit-src]').forEach(b=>b.onclick=()=>openSrcEdit(b.dataset.editSrc));
   document.querySelectorAll('input[name=src]').forEach(cb=>cb.onchange=()=>cb.checked?pickSource(cb.value):clearSource());
 }
@@ -1309,7 +1289,7 @@ const EMPTY_TILE='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEA
 function clearSource(){
   S.src=null; S.est=null;
   if(S.overlay){map.removeLayer(S.overlay); S.overlay=null;}
-  $('#showSrc').checked=S.userShowSrc;
+  syncMapLayers();
   $('#ovr').style.display='none'; $('#ovrChk').checked=false;
   $('#estOut').textContent='Choose a source and select tiles.';
   renderSources(); fillLevels(); updateButtons();
@@ -1319,12 +1299,11 @@ function pickSource(id){S.src=S.sources.find(s=>s.id===id)||null;if(!S.src)retur
   const opts={maxNativeZoom:S.src.maxZoom,maxZoom:22,opacity:.9,zIndex:5,errorTileUrl:EMPTY_TILE};
   if(S.src.bboxes?.length===1){const [w,s,e,n]=S.src.bboxes[0];opts.bounds=L.latLngBounds([s,w],[n,e]);}
   S.overlay=L.tileLayer(`/api/tile/${id}/{z}/{x}/{y}`,opts);
-  const showTiles=S.src.recommended?S.userShowSrc:false;
-  $('#showSrc').checked=showTiles;
-  if(showTiles)S.overlay.addTo(map);
+  if(S.src.recommended)S.view.aerial='source';
+  else if(S.view.aerial==='source')S.view.aerial='none'; // shown only when asked for in Map layers
+  syncMapLayers();
   $('#ovr').style.display=S.src.policy.level==='blocked'?'flex':'none';$('#ovrChk').checked=false;
   renderSources();fillLevels();updateButtons();}
-$('#showSrc').onchange=e=>{if(S.src?.recommended!==false)S.userShowSrc=e.target.checked;if(S.overlay){e.target.checked?S.overlay.addTo(map):map.removeLayer(S.overlay)}if(S.src&&!S.src.recommended)renderSources()};
 
 // ---- levels
 function fillLevels(){const zsel=+$('#zsel').value,max=S.src?S.src.maxZoom:19,anchor=Math.min(zsel,max);
@@ -1415,7 +1394,7 @@ liveEv.onmessage=e=>{if(e.data==='reload'||(bootId&&e.data!==bootId))location.re
 const M_PER_DEG=111320;
 async function drawCoverage(){
   covG.clearLayers();
-  if(!$('#showCov').checked){map.removeLayer(covG);return}
+  if(!S.view.cov){map.removeLayer(covG);return}
   covG.addTo(map);
   const [jobs,res]=await Promise.all([api('/api/jobs').catch(()=>[]),api('/api/places').catch(()=>({places:[]}))]);
   for(const j of jobs){
@@ -1434,7 +1413,6 @@ async function drawCoverage(){
     }
   }
 }
-$('#showCov').onchange=()=>drawCoverage().catch(e=>alert(e.message||String(e)));
 // ---------- source editor (sources table in data/index.sqlite) ----------
 const SF_FIELDS=['id','name','sample_type','sample_url','sample_layers','sample_max_native_zoom','region','sample_bbox','sample_lat','sample_lon','sample_zoom','licence','credit','terms_url','verification','verified_on','notes'];
 let srcEditId=null;

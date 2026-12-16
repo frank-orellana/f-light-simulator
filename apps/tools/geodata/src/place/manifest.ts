@@ -58,6 +58,8 @@ export interface PlaceManifest {
   spawn: { start: Vec3; startHeading_deg: number; pilot: Vec3 };
   /** The simulator's Poi[]: where terrain is sharpest, and airports levelled (flatten, blend). */
   flatten: PlacePoi[];
+  /** The ground view's flying area, when set by hand; absent: a 1 km half side around the pilot. */
+  flyingArea?: PlaceFlyingArea;
   imagery?: {
     /** Aerial photos, widest first; each sharper one is drawn over the last. */
     rings: ImageryRing[];
@@ -136,6 +138,9 @@ export interface PlaceRunwayEnd {
 }
 
 export interface PlacePoi { name: string; x: number; z: number; radius: number; flatten?: number; blend?: number }
+
+/** A square around x, z, half_m either side: where an aircraft may fly, seen from the ground. */
+export interface PlaceFlyingArea { x: number; z: number; half_m: number }
 
 export interface PlaceDetailZone {
   name?: string;

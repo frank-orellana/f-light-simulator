@@ -16,6 +16,8 @@ import {
   airportsInBounds, getNearbyNavaids, getOurAirportFrequencies, getOurAirportRunways, searchAirports,
 } from './ourairports.ts';
 import { CACHE, DATA, INDEX_DB, PLACES_DIR, PUBLIC_DIR, ROOT, TILES_DIR, UA } from './paths.ts';
+import { airportAeroways } from './place/airportAeroways.ts';
+import { saveFlyingArea } from './place/flyingArea.ts';
 import { BUILDER_VERSION, ftToM } from './place/manifest.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
 import { getOrBakeWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
@@ -146,6 +148,7 @@ function startBuildPlace(input: {
   farHalf?: number;
   detailRadius?: number;
   detailZoom?: number;
+  flyingArea?: { x: number; z: number; half_m: number } | null;
 }): BuildPlaceJob {
   const icao = String(input.icao || '').trim().toUpperCase();
   if (!/^[A-Z0-9-]{2,10}$/.test(icao)) throw httpErr(400, 'invalid airport code');
@@ -162,6 +165,8 @@ function startBuildPlace(input: {
   if (input.farHalf != null && Number.isFinite(input.farHalf) && input.farHalf > 0) args.push(`--far-half=${Math.round(input.farHalf)}`);
   if (input.detailRadius != null && Number.isFinite(input.detailRadius) && input.detailRadius >= 0) args.push(`--detail-radius=${Math.round(input.detailRadius)}`);
   if (input.detailZoom != null && Number.isFinite(input.detailZoom) && input.detailZoom >= 13) args.push(`--detail-zoom=${Math.round(input.detailZoom)}`);
+  if (input.flyingArea === null) args.push('--flying-area=auto');
+  else if (input.flyingArea) args.push(`--flying-area=${[input.flyingArea.x, input.flyingArea.z, input.flyingArea.half_m].map(Number).join(',')}`);
   const job: BuildPlaceJob = {
     id,
     icao,
@@ -563,7 +568,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
           lat: Number.isFinite(lat) ? lat : undefined,
           lon: Number.isFinite(lon) ? lon : undefined,
         },
-        SOURCES,
         db,
       ),
     );
@@ -616,6 +620,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       farHalf?: number;
       detailRadius?: number;
       detailZoom?: number;
+      flyingArea?: { x: number; z: number; half_m: number } | null;
     }>(req);
     return send(res, 200, startBuildPlace(body));
   }
@@ -668,6 +673,23 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
     writePlacesIndex(PLACES_DIR);
     return send(res, 200, { slug, archivedTo: to });
+  }
+  if (req.method === 'PUT' && (m = /^\/api\/places\/([^/]+)\/flying-area$/.exec(p))) {
+    const building = [...BUILD_JOBS.values()].some((j) => j.status === 'running') || ACTIVE_BATCH?.status === 'running';
+    if (building) throw httpErr(409, 'Wait for the running build to finish.');
+    const body = await readBody<{ area: { x?: unknown; z?: unknown; half_m?: unknown } | null }>(req);
+    try {
+      const saved = saveFlyingArea(PLACES_DIR, decodeURIComponent(m[1]), body.area ?? null);
+      return send(res, 200, { slug: saved.slug, version: saved.version, flyingArea: saved.flyingArea ?? null });
+    } catch (e) {
+      throw httpErr(400, e instanceof Error ? e.message : String(e));
+    }
+  }
+  if (req.method === 'GET' && p === '/api/aeroways') {
+    const lat = Number(q.get('lat') ?? NaN), lon = Number(q.get('lon') ?? NaN);
+    const radius = Math.min(6000, Math.max(500, Number(q.get('radius')) || 2500));
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw httpErr(400, 'lat and lon are needed');
+    return send(res, 200, await airportAeroways(db, { lat, lon, elevation: 0 }, radius, Number(q.get('runway')) || 0, PLACES_DIR));
   }
   if (req.method === 'POST' && p === '/api/batch-build') {
     const body = await readBody<{
@@ -829,6 +851,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (req.method === 'GET' && (p === '/' || p === '/index.html')) {
     return send(res, 200, await fsp.readFile(path.join(PUBLIC_DIR, 'index.html')), MIME['.html']);
+  }
+
+  if (req.method === 'GET' && p === '/mapLayers.js') {
+    return send(res, 200, await fsp.readFile(path.join(PUBLIC_DIR, 'mapLayers.js')), MIME['.js']);
   }
 
   return send(res, 404, { error: 'not found' });
