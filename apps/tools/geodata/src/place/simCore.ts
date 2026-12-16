@@ -21,4 +21,7 @@ export {
   decodeWorldAeroways, defaultTaxiwayWidth, encodeWorldAeroways, WORLD_AEROWAY_ZOOM, worldAerowayTilesAround,
   type AerowaySurface, type WorldAeroways, type WorldApron, type WorldGate, type WorldHelipad, type WorldTaxiway,
 } from '../../../../../packages/core/src/worldAeroways.ts';
+export {
+  encodeTreeFile, TREE_FILE_FORMAT, type TreeRecord,
+} from '../../../../../packages/core/src/treeFile.ts';
 export { buildingCover, type BuildingKind, type BuildingRow } from '../../../../../packages/core/src/buildings.ts';

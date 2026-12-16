@@ -5,9 +5,10 @@ import { insideField } from '../src/map.ts';
 import { MARSHFIELD, RUNWAY_HEADING, RUNWAY_LENGTH } from '../src/marshfield.ts';
 import {
   fieldMapFromAirport, fieldMapFromManifest, filterPlaces, mergePlaceCatalog, parseEdgeLights,
-  parseRunwayMarking, parseVgsi, placeDataFiles, selectCacheEvictions, type PlaceIndexEntry,
+  parseRunwayMarking, parseVgsi, PLACE_SCHEMA, placeDataFiles, selectCacheEvictions, type PlaceIndexEntry,
   type PlaceManifest,
 } from '../src/place.ts';
+import { TREE_FILE_FORMAT } from '../src/treeFile.ts';
 
 // Marshfield as geodata builds it (pnpm build-place KGHG): the same place as marshfield.ts.
 const place = JSON.parse(readFileSync(new URL('./cases/marshfield.place.json', import.meta.url), 'utf8')) as PlaceManifest;
@@ -73,6 +74,17 @@ test('buildings and water come from the files the manifest names', () => {
   assert.equal(map.structures[1].kind, 'house');
   assert.equal(map.water, water);
   assert.equal(map.terrainFile, 'terrain.bin');
+});
+
+test('a place naming tree file v2 too still gives the game the v1 trees, the same schema', () => {
+  assert.ok(place.features?.trees, 'the case has v1 trees');
+  const withV2: PlaceManifest = {
+    ...place,
+    features: { ...place.features, treesV2: { file: 'trees-v2.bin', format: TREE_FILE_FORMAT, sourceId: place.features!.trees!.sourceId } },
+  };
+  assert.equal(withV2.schema, PLACE_SCHEMA);
+  assert.equal(fieldMapFromManifest(withV2, 'maps/marshfield/').treeFile, fieldMapFromManifest(place, 'maps/marshfield/').treeFile);
+  assert.equal(TREE_FILE_FORMAT, 'FLTE');
 });
 
 test('another schema is refused', () => {

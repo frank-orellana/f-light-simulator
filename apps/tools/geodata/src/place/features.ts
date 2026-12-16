@@ -3,7 +3,7 @@
 //   rectangle, with heights and roofs guessed from size and place (the data has no heights):
 //   buildings.json, the simulator's BuildingRow[];
 // - forest in a land-cover raster becomes trees on a jittered grid, kept off the buildings: trees.bin, Int16 quads
-//   x, z, height (dm), kind (the simulator's FieldMap.treeFile);
+//   x, z, height (dm), kind (the simulator's FieldMap.treeFile), and the same trees as tree file v2: trees-v2.bin;
 // - water in it becomes a grid of 5 m cells: water.json, the simulator's WaterGrid.
 // Answers are cached in the build cache, so building again downloads nothing.
 // Moved here from the simulator's old tools/maps (see git history).
@@ -13,6 +13,7 @@ import sharp from 'sharp';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
 import { buildingCover, geoToLocal, localToGeo, random, type BuildingRow, type GeoPoint } from './simCore.ts';
 import { cached } from './tiles.ts';
+import { treeFileFromQuads } from './treeFileV2.ts';
 
 /**
  * Trees of one land-cover class: where they grow (0 upland, 1 swamp, 2 scrub), the share of
@@ -46,7 +47,7 @@ export interface FeatureRecipe {
 /** Where a place is built: its cache folder names (slug), its frame and its output folder. */
 export interface FeatureContext { slug: string; origin: GeoPoint; outDir: string }
 
-export const FEATURE_FILES = { buildings: 'buildings.json', trees: 'trees.bin', water: 'water.json' };
+export const FEATURE_FILES = { buildings: 'buildings.json', trees: 'trees.bin', treesV2: 'trees-v2.bin', water: 'water.json' };
 
 // --- Buildings -------------------------------------------------------------------------
 
@@ -214,7 +215,9 @@ async function trees(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverS
   // A jittered grid: a tree in a cell where the cell's point is in a stand, as dense as it is.
   const SPACING = 9;
   const rand = random(17);
-  const out: number[] = [];
+  // Each tree's own random choices for v2, from a sequence of their own so v1's trees stay as they were.
+  const seedRand = random(31);
+  const out: number[] = [], seeds: number[] = [];
   for (let z = -s.treeReach; z < s.treeReach; z += SPACING) {
     for (let x = -s.treeReach; x < s.treeReach; x += SPACING) {
       const tx = x + rand() * SPACING, tz = z + rand() * SPACING, here = rand(), conifer = rand(), size = rand();
@@ -224,11 +227,14 @@ async function trees(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverS
       const tall = low + (high - low) * Math.sqrt(size); // more tall trees than short ones
       const kind = (conifer < stand.conifers ? 1 : 0) + 2 * stand.place;
       out.push(Math.round(tx * 10), Math.round(tz * 10), Math.round(tall * 10), kind);
+      seeds.push(Math.floor(seedRand() * 256));
     }
   }
   mkdirSync(ctx.outDir, { recursive: true });
   writeFileSync(join(ctx.outDir, FEATURE_FILES.trees), Buffer.from(new Int16Array(out).buffer));
-  console.log(`${ctx.slug}: ${out.length / 4} trees, ${(out.length * 2 / 1024).toFixed(0)} KB`);
+  const v2 = treeFileFromQuads(out, seeds);
+  writeFileSync(join(ctx.outDir, FEATURE_FILES.treesV2), v2);
+  console.log(`${ctx.slug}: ${out.length / 4} trees, ${(out.length * 2 / 1024).toFixed(0)} KB (v2 ${(v2.byteLength / 1024).toFixed(0)} KB)`);
 }
 
 // --- Water -----------------------------------------------------------------------------
@@ -255,7 +261,7 @@ async function water(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverS
   console.log(`${ctx.slug}: water ${(cells * CELL * CELL / 1e6).toFixed(2)} km², ${(JSON.stringify(rows).length / 1024).toFixed(0)} KB`);
 }
 
-/** Writes buildings.json (when footprints configured), trees.bin and water.json into ctx.outDir. */
+/** Writes buildings.json (when footprints configured), trees.bin, trees-v2.bin and water.json into ctx.outDir. */
 export async function buildFeatures(ctx: FeatureContext, s: FeatureRecipe) {
   const built = s.footprints ? await buildings(ctx, s) : [];
   const esa = s.landCoverKind === 'esa-worldcover' ? new EsaWorldCoverSampler() : undefined;

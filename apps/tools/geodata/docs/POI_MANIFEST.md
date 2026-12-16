@@ -12,6 +12,7 @@ places/                      data/places, or F_LIGHT_PLACES; or --out=dir
     far.jpg near.jpg …       imagery rings
     terrain.bin              FLTR terrain (the simulator's core terrain.ts)
     trees.bin                Int16 quads x, z (dm), height (dm), kind
+    trees-v2.bin             the same trees as tree file v2 ('FLTE', core treeFile.ts)
     buildings.json           BuildingRow[]
     water.json               WaterGrid
     ATTRIBUTION.txt          credits that must ship with the files
@@ -56,7 +57,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 | `flyingArea` | optional `{x, z, half_m}`: the square an aircraft may fly in from the ground view. Set in the UI or with `--flying-area=x,z,half`, and kept by rebuilds. Absent: 1 km each way around the pilot. The start and the pilot must be inside. |
 | `imagery` | `{rings: [{name, file, half_m, pixels, centre?: [x, z], sourceId}], tileJob}`: north-up JPEG squares, widest first; `tileJob` is the geodata tile job used, or null when the builder fetched the tiles itself. |
 | `terrain` | `{file, format: 'FLTR', sourceId}` |
-| `features` | `{trees?, buildings?, water?}`, each `{file, sourceId}` |
+| `features` | `{trees?, treesV2?, buildings?, water?}`, each `{file, sourceId}`; `treesV2` also has `format: 'FLTE'` (tree file v2, core `treeFile.ts`: species per tree, sorted by 125 m tiles with an index). The game reads `trees` (v1) until it reads v2. Optional and additive, so `schema` stays 1 |
 | `landmarks[]` | `{id, name, kind, lat, lon, x, z, size_m, sourceId}` from the `landmarks` table within `bounds` |
 | `worldReach_m` | how far around the origin world terrain tiles should be baked |
 | `sources[]` | `{id, licence, credit, commercialRedistribution, attributionRequired, termsUrl, vintage}` for every source used (FAA NASR always) |
