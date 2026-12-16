@@ -134,7 +134,7 @@ export interface Structure {
    * between bottom and top), its top is flat (no ridge), and only the physics knows it so far.
    */
   pitch?: number;
-  /** Tilted about its own length (local z), after pitch, rad: positive raises its +x side. */
+  /** Tilted about its own length (local z), after pitch, rad: positive moves its top towards +x, as a gate's roll. */
   roll?: number;
   /** What its top is made of. */
   surface: SurfaceKind;

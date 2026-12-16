@@ -423,9 +423,8 @@ Same editor, a second layer: **map objects** next to the track.
 - **First kinds:** building and house (the generators exist), container, tunnel, ramp, wall,
   playground (slide, swings, climbing frame), tables and shelves, inflatable obstacles,
   trees, lights, flags.
-- **Turned boxes.** `Structure` turns about the vertical only. Ramps and tunnels need pitch
-  and roll: give boxes a full orientation (touchAt moves the point into the box's frame first;
-  the rest is the same).
+- **Turned boxes.** Done in the physics: `Structure.pitch` and `roll`, for ramps and tunnels
+  (touchAt moves the point into the box's frame first; the rest is the same). Not drawn yet.
 - **Where it is saved.** A map is its base (terrain, imagery and buildings from geodata, or a
   made-up ground like town's) plus an objects file, `maps/<id>/objects.json`, versioned like
   tracks. Town's hand-written structures move into that file over time ("Maps as data").

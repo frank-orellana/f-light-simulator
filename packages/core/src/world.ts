@@ -84,8 +84,8 @@ const isTurned = (s: Structure) => !!(s.pitch || s.roll);
 /** v turned by roll about z, then pitch about x, then heading about y (in place). */
 function turnVec(v: Vec3, heading: number, pitch: number, roll: number): Vec3 {
   let [x, y, z] = v;
-  const cr = Math.cos(roll), sr = Math.sin(roll);
-  [x, y] = [x * cr - y * sr, x * sr + y * cr];
+  const cr = Math.cos(roll), sr = Math.sin(roll); // top towards +x: a turn of -roll about z
+  [x, y] = [x * cr + y * sr, -x * sr + y * cr];
   const cp = Math.cos(pitch), sp = Math.sin(pitch); // raising +z: a turn of -pitch about x
   [y, z] = [y * cp + z * sp, -y * sp + z * cp];
   const ch = Math.cos(heading), sh = Math.sin(heading);

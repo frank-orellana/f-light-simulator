@@ -4,6 +4,7 @@ import { WHOOP } from '../src/aircraft.ts';
 import { NEUTRAL } from '../src/input.ts';
 import type { Structure } from '../src/map.ts';
 import type { Vec3 } from '../src/math.ts';
+import { gateAxes } from '../src/gates.ts';
 import { Quadcopter } from '../src/quadcopter.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
 import { fieldWorld, insideStructure, topAt, touch } from '../src/world.ts';
@@ -47,15 +48,23 @@ test('a pitched ramp: its top rises along it, and a point on it is pushed out sq
   near(out.depth, 0.02 * Math.cos(p), 1e-9, 'depth along the normal');
 });
 
-test('a rolled box: its +x side goes up, and a side hit is pushed out along the tilted side', () => {
+test('a rolled box: its top moves towards +x, as a gate does, and a side hit is pushed out along the tilted side', () => {
   const r = 30 * DEG, wall = box({ roll: r, width: 1, length: 6, top: 4, bottom: 0 });
-  // The middle is 2 m up; the top end leans towards -x.
+  // The middle is 2 m up; the top end leans towards +x.
   const out = touch();
-  assert.ok(insideStructure(wall, [-2 * Math.sin(r), 2 + 2 * Math.cos(r) - 0.05, 0], out), 'near its top end');
-  near(out.normal[0], -Math.sin(r), 1e-9); near(out.normal[1], Math.cos(r), 1e-9);
-  // Coming in from the +x side, low down: out through that side, which now faces down a little.
-  assert.ok(insideStructure(wall, [0.4, 1.5, 0], out, [1.5, 1.5, 0]));
-  near(out.normal[0], Math.cos(r), 1e-9); near(out.normal[1], Math.sin(r), 1e-9);
+  assert.ok(insideStructure(wall, [2 * Math.sin(r), 2 + 2 * Math.cos(r) - 0.05, 0], out), 'near its top end');
+  near(out.normal[0], Math.sin(r), 1e-9); near(out.normal[1], Math.cos(r), 1e-9);
+  gateAxes({ heading: 0, roll: r }).up.forEach((v, k) => near(out.normal[k], v, 1e-9, 'up, as the gate'));
+  // Coming in from the -x side, low down: out through that side, which now faces up a little.
+  assert.ok(insideStructure(wall, [-0.4, 1.5, 0], out, [-1.5, 1.5, 0]));
+  near(out.normal[0], -Math.cos(r), 1e-9); near(out.normal[1], Math.sin(r), 1e-9);
+});
+
+test('heading, pitch and roll together turn a box as they turn a gate', () => {
+  const turn = { heading: 0.7, pitch: 0.4, roll: -0.5 }, { up } = gateAxes(turn);
+  const b = box({ ...turn, width: 4, length: 4 }), out = touch();
+  assert.ok(insideStructure(b, [up[0] * 0.98, up[1] * 0.98, up[2] * 0.98], out));
+  up.forEach((v, k) => near(out.normal[k], v, 1e-9, 'up, as the gate'));
 });
 
 test('fieldWorld: a turned box is stood on, hit, and found from cells its middle is not in', () => {
@@ -69,8 +78,8 @@ test('fieldWorld: a turned box is stood on, hit, and found from cells its middle
   const out = touch();
   w.touchAt([40, topAt(ramp, 40, 45) - 0.01, 45], out);
   assert.ok(out.depth > 0 && out.normal[2] < 0 && out.surface === 'concrete', 'on the ramp, pushed back off it');
-  // Its top end lies some 19.7 m towards -x of its middle, in the next grid cell.
-  const tip: Vec3 = [80 - 18 * Math.sin(80 * DEG), 20 + 18 * Math.cos(80 * DEG), 0];
+  // Its top end lies some 19.7 m towards +x of its middle, in the next grid cell.
+  const tip: Vec3 = [80 + 18 * Math.sin(80 * DEG), 20 + 18 * Math.cos(80 * DEG), 0];
   w.touchAt(tip, out);
   assert.ok(out.depth > 0, `inside the leaning box near its tip: ${out.depth}`);
 });
