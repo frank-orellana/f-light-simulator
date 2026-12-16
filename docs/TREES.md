@@ -70,6 +70,10 @@ so the game's tint colours them.
 **Pixels.** Trees overlap many deep, so on slow GPUs they cost by the pixel, empty ones too. The
 quads are cropped to what their pictures show (`crops` in `trees.json`), and a tree out of a
 level's range is dropped in the vertex shader (`distanceFade.ts`). Low has 3 quads a billboard.
+For nearby leaf clusters, `trees.py` measures the transparent border common to the four
+sprigs and leaves eight texels for filtering. At load time `toCentres` scales the rotated
+corner offsets and UVs about each card's centre by `crops.sprigScale`. This keeps the leaf
+size, positions, lighting and collision shapes unchanged. Older metadata keeps the full card.
 
 **Draw calls.** The billboards are one mesh per kind (their shadows need each kind's
 picture in its UVs); the impostor is one mesh for all kinds (the kind in the tint's w);

@@ -230,6 +230,31 @@ and streaming only. A Babylon NullEngine check on translated tiles with 1, 100 a
 scaled and rotated instances counted one refresh and identical bounds after a second one.
 Recheck if enabling doNotSyncBoundingInfo or changing Babylon's buffer implementation.
 
+### Trimming near leaf cards, 2026-12-16
+
+459a953 against f9e6f8b, RTX 2060, 1600 x 900, CPU 1x, Tourer, two alternating runs each.
+The four 256 px sprigs have at least 32 transparent texels on each edge. Trimming 24 per
+edge leaves 208 x 208, about 34% less area per card. This affects Medium and High near
+trees only. Low uses crossed billboards. No changes to triangles, draws or texture memory.
+
+| Synchronized draw, ms | Medium | High |
+|---|---:|---:|
+| Woods | 11.13 → 10.13 | 13.23 → 13.34 |
+| Houses in woods | 7.78 → 7.25 | 7.37 → 8.17 |
+| Flight | 4.93 → 5.57 | 8.00 → 5.00 |
+
+Only Medium woods had non-overlapping draw timings. Medium flight CPU p95 rose from
+7.3 to 8.0 ms. No overall FPS claim. All six picture comparisons rounded to 0.00% different.
+At most 19 of 1,440,000 pixels exceeded the benchmark threshold. Flight matched exactly.
+The full suite flagged High flight at 429 frames (200 draws, 261.9k triangles). In the
+paired test both builds covered 700 frames with 177 draws, 214.2k triangles and 35 shadow
+redraws each. Keep route length equal when checking these counts.
+
+At 3198 x 1440 on the same desktop, three High woods runs per build against bcbeee6
+(the same renderer as f9e6f8b) gave 64.05 → 61.79 ms per synchronized draw. The runs
+overlapped. CPU held at 5.2 ms, with 378 draws and 530.9k triangles on both. This tests a
+larger viewport and does not predict mobile GPU timing.
+
 ### Remaining experiments
 
 1. Filtering invisible trees alone has limited potential in woods. After deferring training,
