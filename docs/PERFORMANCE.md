@@ -143,6 +143,13 @@ High uses device pixel ratio. The standard profiler forces 1600 × 900 at 1×, s
 it can overshoot Low and undershoot High. Always record actual canvas dimensions,
 browser, preset, scene, frame count, interruptions and thermal or battery constraints.
 
+CDP viewport emulation does not rotate the physical screen. A landscape game may
+occupy just the upper part of a portrait tab during profiling. Use the full-screen
+runner below to validate real orientation. Verify the physical screen as well as
+the report. Chrome can return landscape metrics while the device stays portrait.
+A blank canvas or a stopped frame counter is a failed trial. Record it separately,
+retry in a fresh tab and check thermal state and console errors before comparing.
+
 ## On a phone or a headset
 
 - **The benchmark**, every couple of weeks or after a large visual change:
@@ -685,6 +692,63 @@ tested device layouts. Apply only in a disposable checkout, start pnpm bench --s
 and use pnpm prof flight --capture --preset PRESET with --android SERIAL for mobile.
 The patch replaces normal profiling for that experiment and must stay out of main.
 
+### Per-sprig bounds and map regeneration (2026-12-16)
+
+The KPad Medium woods probes on 976c3fd saved 48.00 and 39.13 ms per synchronized
+draw with treeClusters hidden. Removing treeBillboards instead saved 35.72 and
+14.43 ms. Blackview Low has no clusters and saved 43.51 and 37.90 ms with
+treeBillboards hidden. These are diagnostic layers, not additive or FPS predictions.
+
+Replace the common 208 × 208 crop with the four nonempty alpha rectangles plus
+eight texels on each side, in PNG order. The current rectangles were measured
+directly from the shipped PNG. The Blender exporter now calculates them for future
+builds. No place, texture, glTF or collision data regenerated here. Match the UV
+rectangle to each card's rotated corner axes once during load. Projected area falls
+by 27.2%, 23.4%, 32.8% and 13.6% respectively. Minimum margin measured across
+all nonzero alpha pixels was 7.987 texels after metadata rounding.
+
+**Fixed data comparison.** Preserve both build directories until every phone
+finishes. Record the tree file hash, counts and draw statistics before rebasing.
+Here both snapshots used Marshfield trees.bin SHA-256 starting F5668EA8AC42,
+13,277 trees, sprigs.png Git blob 2645ec52. Desktop command:
+
+```sh
+pnpm bench --against 976c3fd --preset medium,high --only woods,housesInWoods,flight --runs 2 --throttle 1
+```
+
+All six paired pictures differed by 0.00% as reported. Draws and triangle counts
+matched. Desktop timings were mixed. High woods synchronized draw 12.07 to 11.54 ms,
+High housesInWoods 7.90 to 8.28. Medium woods 10.41 to 10.43. No desktop speed claim.
+Mobile used those two builds on dedicated loopback ports under USB reverse, with
+device-sized CDP viewports. KPad Medium 1000 × 600, FPS in execution order:
+
+| Scene | Original | Crop | Crop | Original |
+| --- | ---: | ---: | ---: | ---: |
+| Woods | 9.2 | 9.9 | 9.9 | 9.2 |
+| Houses in woods | 16.7 | 18.0 | 18.0 | 16.8 |
+| Flight | 21.5 | 22.0 | 22.0 | 21.3 |
+
+Woods held 282 draws and 378.7k triangles. p95 interval fell from 198–199 to
+183–184 ms. Blackview Low woods control 17.2, 17.1, 17.2, 17.0 FPS. Samsung
+High had a blank canvas after navigating between builds in a reused tab. Aborted
+that pass. Fresh tabs worked, but thermal status rose to 1 and both builds slowed
+substantially. No reliable Samsung gain estimate. Local logs fol-*, rect-*,
+one-*, sprig-rect.txt and sprigs-full.txt under apps/web/.perf.
+
+**After rebase.** ec993c4 introduced FLTE trees.bin (DC2469CB2F69), still
+13,277 records. New seed/placement data changed workload. KPad woods now drew
+300 calls and 426.5k triangles. Do not combine the two datasets. Removed the old
+scale field and fallback before final validation. All 27 bench cases passed and
+pictures were reviewed. Fullscreen Chrome results on this build (local *FullTree*
+reports, chase / woods / housesInWoods / flight FPS, time-limited routes):
+
+- KPad Medium 1000 × 600: 35.9 / 9.6 / 17.1 / 19.9.
+- Blackview Low 720 × 360: 25.0 / 16.8 / 27.0 / 25.3.
+- Samsung High 3198 × 1440: 59.4 / 20.6 / 43.4 / 37.4.
+
+All twelve settled with zero reported errors or interruptions. Verified physical
+landscape screens over ADB. Next measure the remaining crossed billboard cost on
+Low and Medium before adding geometry.
 ### Remaining experiments
 
 1. Filtering invisible trees alone has limited potential in woods. After deferring training,
