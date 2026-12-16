@@ -1,7 +1,13 @@
 # Proposal: docs that agents read less of
 
-A suggestion only; nothing here is carried out yet. Sizes are as of 2026-12-16 (about 4 bytes a
-token).
+Carried out on 2026-12-16. Sizes below are from before (about 4 bytes a token). Where it was done
+differently from this text:
+- `docs/TODO.md` stays as the short index (code comments and data point to it), and the area
+  files are `docs/todo/<area>.md`. Online has its own file, apart from accounts.
+- `docs/others/DONE.md` stays as the index of the monthly files in `docs/others/done/`.
+- DECISIONS.md groups the decisions by area with their wording unchanged; none was shortened.
+- The server and core rules stay in the root AGENTS.md too (they are short); the per-app
+  AGENTS.md files add each app's own context.
 
 ## Why
 An agent working from `AGENTS.md` is told to read `docs/TODO.md` (57 KB, about 14,000 tokens),

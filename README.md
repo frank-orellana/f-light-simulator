@@ -26,7 +26,8 @@ or off). A phone may need HTTPS for a USB radio.
 
 ## Docs
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md): layout, rules, seams for later features
-- [TODO.md](docs/TODO.md): open items and next steps
+- [TODO.md](docs/TODO.md): open items, one file per area in `docs/todo/`
+- [DECISIONS.md](docs/DECISIONS.md): decisions to keep to, by area
 - [TOOLS.md](docs/TOOLS.md): every command; [PERFORMANCE.md](docs/PERFORMANCE.md): measuring speed
 - [CONTROLLERS.md](docs/CONTROLLERS.md): controllers, setup and guided calibration
 - [FLIGHT_MODEL.md](docs/FLIGHT_MODEL.md): the component flight model
