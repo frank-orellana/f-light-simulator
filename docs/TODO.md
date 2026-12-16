@@ -313,7 +313,6 @@ Known issues, to deal with later:
       - [x] A rate switch: low/high rates on a controller switch (2026-12-15, `rates`).
 - [ ] Realism setting, beside the assist level: relaxed (engine running, ready to go, quick
       resets) or realistic. Each realistic part on its own:
-      - [ ] Flap limits.
       - [ ] Wind and turbulence, once there are any (flight model step 5).
 - [ ] Assist follow-ups:
       - [ ] An airplane's easy level could also hold speed (auto throttle).

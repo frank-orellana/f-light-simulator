@@ -59,7 +59,10 @@ export interface SurfaceSpec {
 export interface AirplaneSpec {
   mass: number;
   /** flap: on the inner span, up to the ailerons; moved by the flaps lever (aux). */
-  wing: SurfaceSpec & { dihedral?: number; aileron: ControlSurface; flap?: Omit<ControlSurface, 'span'> };
+  wing: SurfaceSpec & { dihedral?: number; aileron: ControlSurface; flap?: Omit<ControlSurface, 'span'> & {
+    /** Equivalent airspeed in m/s for full travel and zero travel, respectively. */
+    speedLimits?: [number, number];
+  } };
   /** dihedral: a V-tail's angle from flat, rad; then the elevator is the ruddervators. */
   stabiliser: SurfaceSpec & { dihedral?: number; elevator: ControlSurface };
   /** at: quarter-chord point at the fin's base. None on a V-tail. */
@@ -316,6 +319,11 @@ export class ComponentAirplane implements FlightModel {
     mix(c, this.spec.mixer ?? {}, out);
     const halfRho = 0.5 * air.density;
     const parts = s.parts!, { wing, stabiliser, fin } = this.spec;
+    if (this.realistic && wing.flap?.speedLimits && out.flap > 0) {
+      const [full, up] = wing.flap.speedLimits;
+      const speed = Math.sqrt(dot(vb, vb) * air.density / 1.225);
+      out.flap = Math.min(out.flap, Math.max(0, (up - speed) / (up - full)));
+    }
     parts.aileronLeft = out.aileronLeft * wing.aileron.throw;
     parts.aileronRight = out.aileronRight * wing.aileron.throw;
     parts.elevator = (out.tailLeft + out.tailRight) / 2 * stabiliser.elevator.throw;

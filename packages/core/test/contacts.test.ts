@@ -58,6 +58,21 @@ test('upside down on the ground is a crash', () => {
   assert.ok(m.state.crashed);
 });
 
+test('Tourer flap travel decreases at speed only in realistic flight', () => {
+  const travel = (speed: number, realistic = true, command = 1) => {
+    const m = new ComponentAirplane(TOURER);
+    m.realistic = realistic;
+    m.reset([0, 0, 0], 0, { agl: 50, speed });
+    m.step({ ...NEUTRAL, aux: { flaps: command } }, 1 / 240, FLAT_WORLD);
+    return m.state.parts!.flapLever;
+  };
+  assert.equal(travel(35), 1);
+  assert.ok(Math.abs(travel(47.5)! - 0.5) < 0.02);
+  assert.equal(travel(47.5, true, 0.25), 0.25);
+  assert.equal(travel(60), 0);
+  assert.equal(travel(60, false), 1);
+});
+
 test('realistic trainer taxis under rudder control and coasts until braked', () => {
   const taxi = (brake: number) => {
     const m = new ComponentAirplane(CADET);
