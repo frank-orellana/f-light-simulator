@@ -16,6 +16,11 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       flight. Not in flight or in the setups, where its buttons are the player's.
 - [x] First-visit graphics guess (2026-12-14): computers with 4 cores or less, or 4 GB of memory
       or less, start at Medium instead of High.
+- [x] Controller setup feedback (2026-12-15): saving a setup no longer resets the flight; look
+      around, levers and switches have pictures (`ui/AuxDemo.vue`); the guided setup shows the
+      way to move with arrowheads; power on a springy stick is half and moves on by itself.
+      Controllers app: Seen by players sorted, filtered and grouped by controller, with details;
+      a live channel opens its input; layouts added from telemetry say their browser.
 - [x] Raw channels mark the assigned inputs (2026-12-13): an outline and, under the value, the
       controls each drives (core `controlsByChannel`); green still means reading other than 0.
 - [x] Whoop 75 fitted to the user's own whoop's blackbox; Blender model like theirs (4 mm ducts);

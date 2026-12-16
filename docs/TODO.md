@@ -212,6 +212,10 @@ Known issues, to deal with later:
             - [ ] Emax E8 over USB.
             - [ ] Emax E8 through Betaflight on a Tinyhawk.
             - [ ] Quest 3 remotes in WebXR.
+      - [ ] A setup lost once in Firefox (2026-12-15, cause not proven; storage was not cleared and
+            no error was reported). Suspect: the whole profile is one localStorage value, so a
+            tab left open on older code can save its own over it. If it happens again: take in
+            another tab's changes (the `storage` event) before saving.
       - [ ] Upload an image for each controller.
       - [ ] Show known issues to players. The setup already lists the open ones for the
         controller, browser and system (`openIssues`), but only those marked shipped reach the
