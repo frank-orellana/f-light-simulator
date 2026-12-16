@@ -1211,6 +1211,7 @@ const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
 /** Throttle above which the fly timer runs, as Betaflight's (which counts above its idle). */
 const FLY_TIMER_THROTTLE = 0.05;
 let lastSimTime = 0;
+let nextFpsReadout = 0;
 let frameTime = 0; // s, averaged over the last frames
 let lastFlap = 0; // rad: the flaps' angle last frame, for the flap motor's sound
 let flapSoundAt = 0; // ms (performance.now): a lever moved smoothly sounds once, not every frame
@@ -1331,7 +1332,12 @@ function frame(elapsed: number) {
   // Over the average frame time: an average of each frame's rate reads high when they are uneven.
   if (elapsed > 0 && elapsed < 1) { // longer: the tab was hidden
     frameTime = frameTime ? frameTime * 0.95 + elapsed * 0.05 : elapsed;
-    status.fps = 1 / frameTime;
+    // Sample every frame, but keep the counter readable during loading and uneven frames.
+    const now = performance.now();
+    if (now >= nextFpsReadout) {
+      status.fps = 1 / frameTime;
+      nextFpsReadout = now + 250;
+    }
   }
   if (speedCheck) {
     const { real, simRate } = speedCheck.update(s.position, session.sim.time, running);
