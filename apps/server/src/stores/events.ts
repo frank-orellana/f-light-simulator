@@ -1,4 +1,39 @@
-import type { TelemetryBatch } from '@f-light/core/telemetry';
+import type { TelemetryBatch, TelemetryEvent } from '@f-light/core/telemetry';
+
+export type PerformanceSample = { version: string; event: Extract<TelemetryEvent, { type: 'performance' }> };
+export const PERFORMANCE_WINDOW = 500;
+
+/** FPS is time-weighted. Costs are per frame, excluding unmeasured GPU time. */
+export function viewReport(samples: PerformanceSample[]) {
+  const groups = new Map<string, {
+    labels: (string | number | null)[]; seconds: number; frames: number; cpu: number;
+    gpu: number; gpuFrames: number; draws: number; triangles: number;
+  }>();
+  for (const { version, event: e } of samples) {
+    for (const [view, cost] of Object.entries(e.views ?? {})) {
+      if (!(cost.seconds > 0)) continue;
+      const labels = [e.browser ?? null, e.cores ?? null, e.memory ?? null, e.gpu ?? null, e.preset, version, view];
+      const key = JSON.stringify(labels);
+      const group = groups.get(key) ?? { labels, seconds: 0, frames: 0, cpu: 0, gpu: 0, gpuFrames: 0, draws: 0, triangles: 0 };
+      const frames = cost.seconds * cost.fps;
+      group.seconds += cost.seconds;
+      group.frames += frames;
+      group.cpu += frames * cost.cpu;
+      group.draws += frames * cost.draws;
+      group.triangles += frames * cost.triangles;
+      if (cost.gpu !== undefined) {
+        group.gpu += frames * cost.gpu;
+        group.gpuFrames += frames;
+      }
+      groups.set(key, group);
+    }
+  }
+  const mean = (sum: number, weight: number) => weight ? Math.round(100 * sum / weight) / 100 : null;
+  return [...groups.values()].sort((a, b) => b.seconds - a.seconds).map((g) => [
+    ...g.labels, Math.round(g.seconds), mean(g.frames, g.seconds), mean(g.cpu, g.frames),
+    mean(g.gpu, g.gpuFrames), mean(g.draws, g.frames), mean(g.triangles, g.frames),
+  ]);
+}
 
 /** Events of one type the server did not know, counted (skipped_events). */
 export interface SkippedType {
@@ -46,6 +81,7 @@ export function joinSeen(seen: Omit<SeenController, 'saved'>[], saved: (SavedSet
 
 /** Telemetry events and error reports. */
 export interface EventStore {
+  recentPerformance(): Promise<PerformanceSample[]>;
   flightCounts(): Promise<{ aircraft: string; assist: string | null; total: number }[]>;
   errorCounts(): Promise<{ code: string; version: string; total: number }[]>;
   /** Stores a validated batch; error reports and other events may go to separate tables. */
@@ -69,6 +105,13 @@ export function memoryEventStore() {
   const skipped = new Map<string, SkippedType>();
   const store: EventStore & { rows: typeof rows } = {
     rows,
+    async recentPerformance() {
+      const samples: PerformanceSample[] = [];
+      for (const { batch } of rows) for (const event of batch.events) {
+        if (event.type === 'performance') samples.push({ version: batch.appVersion, event });
+      }
+      return samples.reverse().slice(0, PERFORMANCE_WINDOW);
+    },
     async flightCounts() {
       const counts = new Map<string, { aircraft: string; assist: string | null; total: number }>();
       for (const { batch } of rows) for (const e of batch.events) if (e.type === 'session_start') {

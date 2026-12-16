@@ -1,5 +1,7 @@
 export const es = {
   controllerDb: {
+    reportPerformance: 'Coste por vista · últimos 500 informes de rendimiento',
+    performanceColumns: ['Navegador / SO', 'Núcleos', 'RAM (GB)', 'GPU', 'Calidad', 'Versión', 'Vista', 'Segundos', 'FPS', 'CPU (ms)', 'GPU (ms)', 'Llamadas de dibujo', 'Triángulos (miles)'],
     reportFlights: 'Vuelos · 200 grupos principales',
     flightsColumns: ['Aeronave', 'Ayuda', 'Vuelos iniciados'],
     reportErrors: 'Errores · 200 grupos principales',

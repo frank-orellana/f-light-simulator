@@ -17,6 +17,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Find what makes it slow | `pnpm prof flight`: the functions, garbage, textures and meshes of one scene |
 | Measure on a phone or headset | `pnpm bench --serve`, then `pnpm bench --results` |
 | See what players and testers get: frame rates, aircraft loading, errors, controllers | `pnpm stats`; `--remote` for production |
+| Open owner reports | `pnpm --filter controller dev` → Telemetry. Leave the token blank for local dev writes. For a remote API use HTTPS and the server's admin token. The token stays in the tab's form until you leave the report page. |
 | Copy the production database here | `pnpm db:pull` |
 | Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
 | Rebuild the aircraft or tree models | `pnpm models`, `pnpm trees` (need Blender) |

@@ -6,6 +6,7 @@ import { t } from './i18n';
 const tr = t.controllerDb;
 const reports = computed(() => ({
   controllers: { title: tr.reportControllers, columns: tr.controllerColumns },
+  performance: { title: tr.reportPerformance, columns: tr.performanceColumns },
   flights: { title: tr.reportFlights, columns: tr.flightsColumns },
   errors: { title: tr.reportErrors, columns: tr.errorsColumns },
 }));

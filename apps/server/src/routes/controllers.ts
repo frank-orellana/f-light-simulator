@@ -7,6 +7,7 @@ import { validateDb, validateModel, validateInput, validateConnection, validateL
 import { putRecord, removeRecord, RECORD_KINDS, seedImport, shippedDb, type Entry, type RecordKind } from '@f-light/core/controllers/edit';
 import { SEED_DB } from '@f-light/core/controllers/seed';
 import type { AppDeps } from '../app.ts';
+import { viewReport } from '../stores/events.ts';
 import { apiError, readJson } from '../http.ts';
 
 /** Who may change the database: anyone on a local dev server, or whoever has the admin token. */
@@ -74,6 +75,7 @@ export function controllerRoutes({ stores, now, controllerAccess }: AppDeps) {
     await next();
     c.header('Cache-Control', 'private, no-store');
   });
+  app.get('/reports/performance', async (c) => c.json(viewReport(await stores.events.recentPerformance())));
   app.get('/reports/flights', async (c) => {
     const rows = await stores.events.flightCounts();
     return c.json(rows.map((r) => [r.aircraft, r.assist, r.total]));

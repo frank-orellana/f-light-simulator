@@ -659,8 +659,6 @@ never store IP addresses. The game stays playable without an account.
       age requirements, export and deletion. Keep IP addresses out of storage.
 
 ### Online
-- [ ] Admin dashboards for the telemetry, behind a login, reading D1 (or an export of it):
-      - [ ] Frame rate and cost per view by device, GPU, preset and version.
 - [ ] Multiplayer rooms, public and private:
       - [ ] Host one.
       - [ ] Join a private one.

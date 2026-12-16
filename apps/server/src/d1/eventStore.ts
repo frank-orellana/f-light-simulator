@@ -1,6 +1,7 @@
 import type { TelemetryBatch } from '@f-light/core/telemetry';
 import { joinSeen, MAX_SEEN, MAX_SKIPPED_TYPES, type EventStore, type SavedSetup, type SkippedType } from '../stores/events.ts';
 import type { D1Like } from './types.ts';
+import { PERFORMANCE_WINDOW } from '../stores/events.ts';
 
 const INSERT = `INSERT INTO events (received_at, install_id, app_version, type, controller_key, payload)
   VALUES (?, ?, ?, ?, ?, ?)`;
@@ -50,6 +51,12 @@ export function d1EventStore(db: D1Like): EventStore {
       const { results } = await db.prepare(`SELECT type, count, first_at AS firstAt, last_at AS lastAt,
         app_version AS appVersion FROM skipped_events ORDER BY count DESC`).all<SkippedType>();
       return results;
+    },
+    async recentPerformance() {
+      const { results } = await db.prepare(`SELECT app_version AS version, payload FROM events
+        WHERE type = 'performance' ORDER BY id DESC LIMIT ?`).bind(PERFORMANCE_WINDOW)
+        .all<{ version: string; payload: string }>();
+      return results.map(({ version, payload }) => ({ version, event: JSON.parse(payload) }));
     },
     async flightCounts() {
       const { results } = await db.prepare(`SELECT json_extract(payload, '$.aircraft') AS aircraft,

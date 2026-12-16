@@ -41,6 +41,23 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
       [['cadet', 'easy', 2], ['cadet', null, 1], ['tourer', 'acro', 1]]);
   });
 
+  test(`${name}: view reports weight FPS by duration and costs by frames without inventing GPU samples`, async () => {
+    const { app, stores } = setup();
+    const perf = { type: 'performance', at: 1, seconds: 30, fps: { avg: 40, min: 30, max: 60 },
+      slow: 0, preset: 'low', autoPreset: true, radioScreen: 0, width: 800, height: 600,
+      browser: 'Browser', cores: 8, gpu: 'Test GPU' } as const;
+    const cost = { seconds: 10, fps: 60, cpu: 5, draws: 50, triangles: 2000 };
+    await stores.events.insert({ v: 1, installId, appVersion: 'a', events: [
+      perf, { ...perf, views: { chase: cost, ground: cost } },
+      { ...perf, views: { chase: { ...cost, seconds: 20, fps: 30, cpu: 15, gpu: 12 } } },
+    ] }, 10);
+    const labels = ['Browser', 8, null, 'Test GPU', 'low', 'a'];
+    assert.deepEqual(await (await app.request('/v1/controllers/reports/performance')).json(), [
+      [...labels, 'chase', 30, 40, 10, 12, 50, 2000],
+      [...labels, 'ground', 10, 60, 5, null, 50, 2000],
+    ]);
+  });
+
   test(`${name}: only dev or the admin token can read everything and write`, async () => {
     const closed = setup({ devWrites: false, adminToken: 's3cret' } as never).app;
     assert.equal((await closed.request('/v1/controllers')).status, 403);

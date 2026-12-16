@@ -448,6 +448,7 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] Archive a built place from the Places manager (2026-12-15).
 
 ## Accounts and online
+- [x] Owner dashboard in controller manager → Telemetry. Per-view costs use the latest 500 performance events, grouped by browser, CPU cores, memory, GPU, preset and version (2026-12-15).
 - [x] Owner telemetry report counts flight starts by aircraft and assist level (2026-12-15).
 - [x] Owner telemetry report groups errors by code and version without raw messages (2026-12-15).
 - [x] Controller manager Telemetry tab shows installs and saved layouts by controller key (2026-12-15).
