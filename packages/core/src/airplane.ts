@@ -293,11 +293,11 @@ export class ComponentAirplane implements FlightModel {
     return Math.max(0, overlap) / p.width;
   }
 
-  step(sticks: Controls, dt: number, world: World) {
+  step(sticks: Controls, dt: number, world: World, time = 0) {
     const s = this.state;
     if (s.crashed) return;
     const q = s.orientation;
-    const air = world.air(s.position, 0);
+    const air = world.air(s.position, time);
     setVec(airVelocity, s.velocity[0] - air.wind[0], s.velocity[1] - air.wind[1], s.velocity[2] - air.wind[2]);
     const vb = unrotateInto(this.airspeed, q, airVelocity);
     // The radio's rates and expo come first, as on a real one: the receiver's gyro (the

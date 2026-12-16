@@ -461,12 +461,12 @@ export class Helicopter implements FlightModel {
     return (this.hover.collective - low) / (high - low);
   }
 
-  step(c: Controls, dt: number, world: World) {
+  step(c: Controls, dt: number, world: World, time = 0) {
     const s = this.state, spec = this.spec, { rotor, tail } = spec;
     if (s.crashed) return;
     this.time += dt;
     const q = s.orientation;
-    const air = world.air(s.position, 0), rho = air.density;
+    const air = world.air(s.position, time), rho = air.density;
     setVec(f, s.velocity[0] - air.wind[0], s.velocity[1] - air.wind[1], s.velocity[2] - air.wind[2]);
     unrotateInto(vb, q, f);
     this.airspeed[0] = vb[0]; this.airspeed[1] = vb[1]; this.airspeed[2] = vb[2];

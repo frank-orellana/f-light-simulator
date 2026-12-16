@@ -3,11 +3,8 @@
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Flight. Finished items go to [DONE.md](../others/DONE.md).
 
 - [ ] Component flight model (docs/FLIGHT_MODEL.md; steps 1–4 and 6 done):
-      - [ ] Step 5, wind:
-            - [ ] Steady wind in `World.air`.
-            - [ ] Gusts in `World.air`.
-            - [ ] A setting for it.
-            - [ ] Slope lift, later.
+      - [ ] Step 5, wind (steady wind, gusts and slope lift are in core `wind.ts`, DONE.md):
+            - [ ] A setting for it: wrap the session's world in `windyWorld` when it is on.
 - [ ] *(maybe)* JSBSim adapter as a `FlightModel`, only for full-size aircraft, as a separate
       WebAssembly module loaded on demand (LGPL-2.1: library source offered, replaceable
       module, no ban on reverse engineering in our terms; not on consoles).

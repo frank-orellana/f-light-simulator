@@ -203,11 +203,11 @@ export class Quadcopter implements FlightModel {
   /** The motor outputs, 0..1, as the flight controller set them last step. */
   get motorOutputs(): readonly number[] { return this.outputs; }
 
-  step(c: Controls, dt: number, world: World) {
+  step(c: Controls, dt: number, world: World, time = 0) {
     const s = this.state;
     if (s.crashed) return;
     const q = s.orientation;
-    const air = world.air(s.position, 0);
+    const air = world.air(s.position, time);
     setVec(f, s.velocity[0] - air.wind[0], s.velocity[1] - air.wind[1], s.velocity[2] - air.wind[2]);
     unrotateInto(vb, q, f);
     this.airspeed[0] = vb[0]; this.airspeed[1] = vb[1]; this.airspeed[2] = vb[2];
