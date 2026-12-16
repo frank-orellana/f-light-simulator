@@ -214,3 +214,29 @@ test('Email OTP returns 503 when no email sender is configured', async () => {
   });
   assert.equal(res.status, 503);
 });
+
+test('localized password reset sends only for existing accounts and consumes the code once', async () => {
+  const sent: EmailMessage[] = [];
+  const app = createApp({
+    stores: d1Stores(sqliteD1()), allowedOrigins: [ORIGIN],
+    auth: { secret: TEST_SECRET, baseURL: BASE_URL, sendEmail: async msg => { sent.push(msg); } },
+  });
+  const post = (path: string, body: object, cookie = '') => app.request(BASE_URL + '/v1/auth/' + path, {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN, 'accept-language': 'es', cookie },
+    body: JSON.stringify(body),
+  });
+  const email = 'reset@example.com';
+  const request = () => post('email-otp/request-password-reset', { email });
+  assert.equal((await request()).status, 200);
+  assert.equal(sent.length, 0);
+  const signup = await post('sign-up/email', { name: 'Pilot', email, password: 'first-password' }, await registrationCookie(app));
+  assert.equal(signup.status, 200);
+  assert.equal((await request()).status, 200);
+  assert.equal(sent[0].type, 'forget-password');
+  assert.equal(sent[0].locale, 'es');
+  const password = 'updated-password';
+  const reset = () => post('email-otp/reset-password', { email, otp: sent[0].otp, password });
+  assert.equal((await reset()).status, 200);
+  assert.ok((await reset()).status >= 400);
+  assert.equal((await post('sign-in/email', { email, password })).status, 200);
+});

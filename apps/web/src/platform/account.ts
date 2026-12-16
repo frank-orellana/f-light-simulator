@@ -107,10 +107,12 @@ export async function sendEmailOtp(
   type: 'sign-in' | 'forget-password' = 'sign-in',
   locale?: string,
 ): Promise<ApiResult<void>> {
-  const res = await apiFetch('/v1/auth/email-otp/send-verification-otp', {
+  const reset = type === 'forget-password';
+  const route = reset ? 'request-password-reset' : 'send-verification-otp';
+  const res = await apiFetch('/v1/auth/email-otp/' + route, {
     method: 'POST',
     headers: locale ? { 'accept-language': locale } : undefined,
-    body: JSON.stringify({ email: email.trim(), type }),
+    body: JSON.stringify({ email: email.trim(), type: reset ? undefined : type }),
   });
   return res.ok ? { ok: true, data: undefined } : res;
 }

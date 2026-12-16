@@ -6,7 +6,7 @@ import { i18n, t } from '../i18n';
 import {
   accountDeletion, changePassword, checkEligibility, checkHandleAvailable, exportAccountData, fetchProviders,
   fetchSession, hasAccountApi, listLinkedAccounts, sendEmailOtp, setInitialPassword,
-  signInWithEmailOtp, signInWithPassword, signOutAccount, startGoogleAuth, startSteamAuth,
+  resetPasswordWithOtp, signInWithEmailOtp, signInWithPassword, signOutAccount, startGoogleAuth, startSteamAuth,
   unlinkProvider, updateIdentity,
   type AccountUser, type AuthProviders, type LinkedAccount,
 } from '../platform/account';
@@ -66,6 +66,7 @@ const email = ref('');
 const otp = ref('');
 const otpSentTo = ref('');
 const passwordMode = ref(false);
+const resetting = ref(false);
 const password = ref('');
 
 // Signed-in identity editor state
@@ -109,7 +110,10 @@ async function refreshDetails() {
 }
 
 watch(() => props.user, (u) => {
-  if (!u) stage.value = 'choice';
+  if (!u) {
+    stage.value = 'choice';
+    passwordMode.value = resetting.value = false;
+  }
   if (!u) email.value = otp.value = otpSentTo.value = password.value = currentPw.value = newPw.value = '';
   displayNameInput.value = u?.name ?? '';
   handleInput.value = u?.handle ?? '';
@@ -134,20 +138,39 @@ onMounted(() => {
   void refreshDetails();
 });
 
-async function onSendOtp() {
+function clearCode() {
+  otpSentTo.value = otp.value = newPw.value = '';
+  resetting.value = false;
+  clearNotice();
+}
+
+async function onSendOtp(reset = false) {
   clearNotice();
   if (!email.value.trim()) return;
   busy.value = true;
-  const res = await sendEmailOtp(email.value, 'sign-in', i18n.realCurrentLang);
+  const res = await sendEmailOtp(email.value, reset ? 'forget-password' : 'sign-in', i18n.realCurrentLang);
   busy.value = false;
   if (!res.ok) { error.value = formatError(res.code); return; }
   otpSentTo.value = email.value.trim();
-  message.value = t.account.codeSent(otpSentTo.value);
+  resetting.value = reset;
+  passwordMode.value = false;
+  otp.value = password.value = '';
+  message.value = reset ? t.account.resetSent : t.account.codeSent(otpSentTo.value);
 }
 
 async function onVerifyOtp() {
   clearNotice();
   busy.value = true;
+  if (resetting.value) {
+    const result = await resetPasswordWithOtp(otpSentTo.value, otp.value, newPw.value);
+    busy.value = false;
+    if (!result.ok) { error.value = formatError(result.code); return; }
+    resetting.value = false;
+    passwordMode.value = true;
+    newPw.value = otp.value = otpSentTo.value = '';
+    message.value = t.account.passwordSaved;
+    return;
+  }
   const res = await signInWithEmailOtp(otpSentTo.value || email.value, otp.value);
   busy.value = false;
   if (!res.ok) { error.value = formatError(res.code); return; }
@@ -311,7 +334,7 @@ function onSyncClick() {
       <p class="sd">{{ t.account.signInNote }}</p>
       <div v-if="stage === 'choice'" class="btns">
         <button class="primary" @click="stage = 'signin'; clearNotice()">{{ t.account.existing }}</button>
-        <button @click="stage = 'registration'; clearNotice()">{{ t.account.register }}</button>
+        <button @click="stage = 'registration'; clearCode()">{{ t.account.register }}</button>
       </div>
       <p v-else-if="stage === 'guest'" role="status">{{ t.account.guestOnly }}</p>
       <template v-else>
@@ -345,18 +368,22 @@ function onSyncClick() {
         <h2>{{ t.account.signInTitle }}</h2>
         <p class="sd">{{ t.account.signInNote }}</p>
         <p v-if="stage === 'ready'" class="sd">{{ t.account.registerNote }}</p>
-        <button v-else :disabled="busy" @click="stage = 'registration'; clearNotice()">{{ t.account.register }}</button>
+        <button v-else :disabled="busy" @click="stage = 'registration'; clearCode()">{{ t.account.register }}</button>
 
         <div class="field">
           <label for="acc-email">{{ t.account.email }}</label>
           <input
             id="acc-email" v-model="email" type="email" autocomplete="email"
-            :placeholder="t.account.emailPlaceholder" :disabled="busy"
+            :placeholder="t.account.emailPlaceholder" :disabled="busy" @input="clearCode"
           >
         </div>
 
         <template v-if="!passwordMode">
           <div v-if="otpSentTo" class="field">
+            <template v-if="resetting">
+              <label for="acc-reset-pw">{{ t.account.newPassword }}</label>
+              <input id="acc-reset-pw" v-model="newPw" type="password" autocomplete="new-password" :disabled="busy">
+            </template>
             <label for="acc-otp">{{ t.account.code }}</label>
             <input
               id="acc-otp" v-model="otp" type="text" inputmode="numeric" autocomplete="one-time-code"
@@ -365,16 +392,16 @@ function onSyncClick() {
           </div>
           <div class="row">
             <div class="btns">
-              <button v-if="!otpSentTo" class="primary" :disabled="busy || !email.trim() || !providers.emailOtp" @click="onSendOtp">
+              <button v-if="!otpSentTo" class="primary" :disabled="busy || !email.trim() || !providers.emailOtp" @click="onSendOtp(resetting)">
                 {{ t.account.sendCode }}
               </button>
               <template v-else>
-                <button class="primary" :disabled="busy || otp.trim().length < 6" @click="onVerifyOtp">
-                  {{ t.account.verifyAndSignIn }}
+                <button class="primary" :disabled="busy || otp.trim().length < 6 || (resetting && newPw.length < 8)" @click="onVerifyOtp">
+                  {{ resetting ? t.account.resetPassword : t.account.verifyAndSignIn }}
                 </button>
-                <button :disabled="busy" @click="onSendOtp">{{ t.account.resendCode }}</button>
+                <button :disabled="busy" @click="onSendOtp(resetting)">{{ t.account.resendCode }}</button>
               </template>
-              <button v-if="providers.emailPassword && stage !== 'ready'" :disabled="busy" @click="passwordMode = true; clearNotice()">
+              <button v-if="providers.emailPassword && stage !== 'ready'" :disabled="busy" @click="passwordMode = true; clearCode()">
                 {{ t.account.usePasswordInstead }}
               </button>
             </div>
@@ -390,6 +417,9 @@ function onSyncClick() {
             <div class="btns">
               <button class="primary" :disabled="busy || !email.trim() || !password" @click="onPasswordSignIn">
                 {{ t.account.signInWithPassword }}
+              </button>
+              <button v-if="providers.emailOtp" :disabled="busy || !email.trim()" @click="onSendOtp(true)">
+                {{ t.account.sendReset }}
               </button>
               <button v-if="providers.emailOtp" :disabled="busy" @click="passwordMode = false; clearNotice()">
                 {{ t.account.useCodeInstead }}
