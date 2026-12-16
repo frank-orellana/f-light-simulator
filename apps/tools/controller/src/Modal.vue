@@ -16,11 +16,16 @@ const close = () => {
   if (props.beforeClose?.() === false) return;
   dlg.value?.close();
 };
+// A click on the page around it closes it, but only one that also began there: selecting text
+// and letting go outside the dialog is a click on the backdrop too.
+let pressedOutside = false;
+const onPress = (e: PointerEvent) => { pressedOutside = e.target === dlg.value; };
+const onBackdrop = () => { if (pressedOutside) close(); };
 defineExpose({ close });
 </script>
 
 <template>
-  <dialog ref="dlg" :class="['dlg', { wide }]" :aria-label="title" @close="emit('close')" @cancel.prevent="close" @click.self="close">
+  <dialog ref="dlg" :class="['dlg', { wide }]" :aria-label="title" @close="emit('close')" @cancel.prevent="close" @pointerdown="onPress" @click.self="onBackdrop">
     <div class="dlg-in">
       <header class="dlg-head">
         <div>
