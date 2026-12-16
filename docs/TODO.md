@@ -327,8 +327,9 @@ The plan is TREES.md; steps in its order.
       - [x] The budget phone, and other phones and laptops (2026-12-15: PERFORMANCE.md).
       - [ ] Quest 3.
 - [ ] Smaller tree tiles *(maybe)*: only if the baseline shows culling is too coarse.
-- [ ] Check the fade on Low (no antialiasing): trees at the edge of their reach dither as
-      dots. If it shows too much, a longer fade, or a smoother 8 × 8 pattern.
+- [x] Check the fade on Low (no antialiasing): trees at the edge of their reach dither as
+      dots. If it shows too much, a longer fade, or a smoother 8 × 8 pattern. 2026-12-16: the
+      8 × 8 pattern (`distanceFade.ts`), for every preset; look at it on Low with `pnpm bench`.
 - [ ] Tree models (tools/models/trees.py, our own Blender script): a species family with
       LOD0 leaf cards, LOD1 and hemi-octahedral impostors; KTX2 atlases; alpha to
       coverage. The oak is built end to end (TREES.md Step 3).

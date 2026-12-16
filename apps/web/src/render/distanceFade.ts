@@ -58,9 +58,12 @@ uniform vec4 fadeRange;
     float shown = (seen - fadeRange.x) / (fadeRange.y - fadeRange.x);
     float gone = (seen - fadeRange.z) / (fadeRange.w - fadeRange.z);
     if (shown < 1.0 || gone > 0.0) {
-      // A 4 x 4 Bayer dither: 16 thresholds spread evenly over 0..1, built from the 2 x 2 one.
-      vec2 cell = mod(floor(gl_FragCoord.xy), 4.0), low = mod(cell, 2.0), high = floor(cell / 2.0);
-      float bayer = (4.0 * (2.0 * mod(low.x + low.y, 2.0) + low.y) + 2.0 * mod(high.x + high.y, 2.0) + high.y) / 16.0 + 1.0 / 32.0;
+      // An 8 x 8 Bayer dither: 64 thresholds spread evenly over 0..1, built from the 2 x 2 one,
+      // so a fade steps in finer grains than 4 x 4's 16 (seen as dots on Low, no antialiasing).
+      vec2 cell = mod(floor(gl_FragCoord.xy), 8.0);
+      vec2 b0 = mod(cell, 2.0), b1 = mod(floor(cell / 2.0), 2.0), b2 = floor(cell / 4.0);
+      float bayer = (16.0 * (2.0 * mod(b0.x + b0.y, 2.0) + b0.y) + 4.0 * (2.0 * mod(b1.x + b1.y, 2.0) + b1.y)
+        + 2.0 * mod(b2.x + b2.y, 2.0) + b2.y) / 64.0 + 1.0 / 128.0;
       if (shown < bayer || gone >= bayer) discard;
     }
   }
