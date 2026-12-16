@@ -359,7 +359,11 @@ one). Built so far (2026-12-13), first slice:
 - Later (2026-12-14 and 15): copy and paste, snapping to a grid, dragging a step in the course
   list onto another, and a check for start slots off the ground.
 
-Next: multi select, and a Marshfield track made with it.
+Multi-select (2026-12-16): Shift+click in the view or the lists picks several gates and slots,
+Ctrl+A every gate; they move and turn together about the one with the gizmos, and Delete takes
+them all (core `moveItems`, `removeItems`). No box select yet.
+
+Next: a Marshfield track made with it.
 
 ### What it does
 

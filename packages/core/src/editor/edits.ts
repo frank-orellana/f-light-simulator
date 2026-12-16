@@ -163,6 +163,59 @@ export function removeSlot(track: RaceTrack, id: string): RaceTrack {
   return { ...track, slots: track.slots.filter((s) => s.id !== id) };
 }
 
+/** A gate or start slot, as the builder picks them; several picked move and go together. */
+export interface ItemRef { type: 'gate' | 'slot'; id: string }
+
+/**
+ * Moves gates and slots together, as one: each is turned `turn` rad about `pivot` across the
+ * ground (its heading turns as much), then moved by `delta`. A gate that stood on the ground
+ * (groundAt) stays on it when the move is level; slots keep y 0 (the surface is used).
+ * Positions are rounded to the millimetre.
+ */
+export function moveItems(
+  track: RaceTrack, items: readonly ItemRef[], delta: Vec3, turn = 0, pivot: Vec3 = [0, 0, 0],
+  groundAt?: (x: number, z: number) => number,
+): RaceTrack {
+  const gates = new Set(items.filter((i) => i.type === 'gate').map((i) => i.id));
+  const slots = new Set(items.filter((i) => i.type === 'slot').map((i) => i.id));
+  if (!gates.size && !slots.size) return track;
+  const cos = Math.cos(turn), sin = Math.sin(turn);
+  const mm = (v: number) => Math.round(v * 1000) / 1000;
+  // Heading 0 is +z, turning towards +x: an offset turns the same way.
+  const across = (p: Vec3): [number, number] => {
+    const dx = p[0] - pivot[0], dz = p[2] - pivot[2];
+    return [pivot[0] + dx * cos + dz * sin + delta[0], pivot[2] - dx * sin + dz * cos + delta[2]];
+  };
+  return {
+    ...track,
+    gates: track.gates.map((g) => {
+      if (!gates.has(g.id)) return g;
+      const [x, z] = across(g.position);
+      const grounded = !!groundAt && Math.abs(delta[1]) < 1e-6
+        && Math.abs(g.position[1] - groundAt(g.position[0], g.position[2])) < 0.05;
+      const y = grounded ? groundAt!(x, z) : g.position[1] + delta[1];
+      return { ...g, position: [mm(x), mm(y), mm(z)], heading: wrapAngle(g.heading + turn) };
+    }),
+    slots: track.slots.map((s) => {
+      if (!slots.has(s.id)) return s;
+      const [x, z] = across(s.position);
+      return { ...s, position: [mm(x), 0, mm(z)], heading: wrapAngle(s.heading + turn) };
+    }),
+  };
+}
+
+/** Removes gates (and their course steps) and slots at once. */
+export function removeItems(track: RaceTrack, items: readonly ItemRef[]): RaceTrack {
+  const gates = new Set(items.filter((i) => i.type === 'gate').map((i) => i.id));
+  const slots = new Set(items.filter((i) => i.type === 'slot').map((i) => i.id));
+  return {
+    ...track,
+    gates: track.gates.filter((g) => !gates.has(g.id)),
+    sequence: track.sequence.filter((s) => !gates.has(s.gate)),
+    slots: track.slots.filter((s) => !slots.has(s.id)),
+  };
+}
+
 /**
  * Changes the track's settings, keeping them consistent: a one-way run is one lap of the
  * laps format; the endless formats fly no set laps; a laps circuit flies one or more.
