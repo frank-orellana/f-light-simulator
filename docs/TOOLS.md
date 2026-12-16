@@ -8,7 +8,7 @@ if something is missing and will be wanted again, add an option here rather than
 |---|---|
 | Set up a new computer | `pnpm bootstrap` |
 | Play it while developing | `pnpm dev` |
-| Know if everything still holds (types and tests, every project) | `pnpm check` (under a minute); `--full` adds the build and a smoke test |
+| Know if everything still holds (types and tests, every project) | `pnpm check` (under a minute); `--full` adds the build and a smoke test; GitHub runs `--full` on pull requests |
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
 | Know if a change made drawing slower | `pnpm bench` |

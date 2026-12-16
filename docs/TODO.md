@@ -181,7 +181,9 @@ Known issues, to deal with later:
         checking the aircraft's shadow. Every collection is a stutter in VR.
       - [ ] A VR scene in the benchmark: two eyes, perhaps with an emulated headset (Meta's
         Immersive Web Emulator) in headless Chromium.
-      - [ ] A CI job for what does not need a GPU: tests, type checks, the smoke test.
+      - [x] A CI job for what does not need a GPU: tests, type checks, the smoke test
+        (2026-12-16, `.github/workflows/check.yml`: `pnpm check --full` on pull requests and
+        by hand, not on every push to main).
 - [x] Window bands and roofs show through the boundary wall from outside the flying area
       (depth bias); only free cameras get there. 2026-12-16: the wall has twice their bias
       (`boundary.ts`); check it from outside with a free camera.
