@@ -27,13 +27,6 @@ Not finished once done: write the date of the last time.
 Cheap to allow for now, expensive to retrofit. Check these before building nearby code.
 
 ### Open
-- **Multiple simultaneous views.** Choose how the radio screen, VR eyes, split-screen goggles
-  and extra monitors are rendered: one Babylon engine/scene with multiple cameras and
-  viewports, or separate engines/canvases for independent windows. The radio screen already
-  adds a camera pass; every additional view costs rendering time (ARCHITECTURE.md, Performance).
-  Decide which views must run simultaneously and on which platforms. With Electron decided,
-  extra monitors can be separate `BrowserWindow`s: decide whether they share one scene
-  (one window spanning monitors, or offscreen rendering copied out) or each run their own.
 - **Accounts: email delivery.** Confirm sender domain and choose Resend (recommended for
   beta) or Postmark. As of 2026-12-15, [Workers Free](https://developers.cloudflare.com/changelog/post/2026-11-24-email-sending-workers-free/)
   sends only to verified destinations. [Resend](https://resend.com/pricing) offers 3,000/month
@@ -68,6 +61,13 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   PC VR stays in Chrome and Edge only, or waits for a native client.
 
 ### Decided (keep to these)
+- **Multiple simultaneous views** (2026-12-15). Use one engine and scene per window.
+  On web and mobile, add a radio render target only when visible in Ground view.
+  Split goggles duplicate one image by default, with two camera viewports for stereo.
+  WebXR owns the two eye views instead. Disable the radio pass in both headset modes
+  to bound cost. On Electron, give each extra monitor its own window and scene fed
+  by snapshots from the primary simulation. This avoids cross-window frame copies
+  but duplicates GPU resources. Gate extra windows on the two-monitor prototype.
 - **Aircraft catalogue format** (2026-12-15). Keep specs and flight factories in typed core
   TypeScript. A catalogue entry can select a model and its parameters together, and the
   model generator already consumes those specs. Keep names in locales and glTF independent
