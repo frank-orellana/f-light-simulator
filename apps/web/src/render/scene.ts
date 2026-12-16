@@ -139,7 +139,6 @@ export function pixelRatio(scale: RenderScale, devicePixelRatio = window.deviceP
   return scale === 'auto' ? 1 : scale * devicePixelRatio;
 }
 
-
 // Floating-origin transforms get a new update flag for every bind, even for consecutive
 // scenery tiles with identical transforms. Babylon reuses the source array, so copy it.
 class FlightEngine extends Engine {
@@ -149,13 +148,17 @@ class FlightEngine extends Engine {
   override setMatrices(location: WebGLUniformLocation | null, values: Parameters<Engine['setMatrices']>[1]): boolean {
     if (location && location === this.lastLocation && values.length === 16) {
       let i = 0;
-      while (i < 16 && Object.is(values[i], this.lastValues[i])) i++;
+      while (i < 16) {
+        const a = values[i], b = this.lastValues[i];
+        if (a !== b || (a === 0 && 1 / a !== 1 / b)) break; // preserve signed zero
+        i++;
+      }
       if (i === 16) return true;
     }
     const sent = super.setMatrices(location, values);
     this.lastLocation = undefined;
     if (sent && location && values.length === 16) {
-      this.lastValues.set(values);
+      for (let i = 0; i < 16; i++) this.lastValues[i] = values[i];
       this.lastLocation = location;
     }
     return sent;
