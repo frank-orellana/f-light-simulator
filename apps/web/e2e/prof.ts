@@ -3,6 +3,7 @@
 // textures by size, and the meshes drawn and looked through.
 // --capture saves frame data and raw profiles under .perf. --android SERIAL captures over USB.
 // --filter name,file limits printed rows to matching substrings. Moving scenes use the whole path.
+// --submissions saves per-material WebGL call counts and a separate fence pass instead of CPU sampling.
 // Options: --preset, --aircraft, --season, --seconds 6, --top 25.
 import { parseArgs } from 'node:util';
 import { chromium, type CDPSession, type Page } from 'playwright';
@@ -10,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BenchResult } from '../src/dev/bench.ts';
+import { submissions } from './submissions.ts';
 import { help } from '../../../scripts/help.ts';
 import { devServer, launch, openGame, perf } from './game.ts';
 
@@ -19,7 +21,7 @@ const { values: args, positionals: [scene = 'chase'] } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'),
   allowPositionals: true,
   options: {
-    capture: { type: 'boolean' }, android: { type: 'string' }, filter: { type: 'string' },
+    submissions: { type: 'boolean' }, capture: { type: 'boolean' }, android: { type: 'string' }, filter: { type: 'string' },
     preset: { type: 'string', default: 'high' }, aircraft: { type: 'string', default: 'tourer' },
     season: { type: 'string', default: 'summer' }, seconds: { type: 'string', default: '6' }, top: { type: 'string', default: '25' },
   },
@@ -27,7 +29,7 @@ const { values: args, positionals: [scene = 'chase'] } = parseArgs({
 const top = Number(args.top), ms = Number(args.seconds) * 1000;
 
 const filters = (args.filter ?? '').toLowerCase().split(',');
-const capture = args.capture || args.android;
+const capture = args.capture || args.android || args.submissions;
 const folder = join(perf, 'profiles', String(Date.now()) + (args.android ? '-android' : '-desktop'));
 function save(file: string, data: unknown) {
   if (!capture) return;
@@ -107,7 +109,7 @@ async function connect() {
   return chromium.connectOverCDP('http://127.0.0.1:' + forward, { timeout: 15000 });
 }
 let browser: Awaited<ReturnType<typeof connect>> | undefined;
-try {
+async function profile() {
   browser = await connect();
   if (args.android) {
     // Android Chrome exposes its existing context. Only navigate and close our own tab.
@@ -121,7 +123,7 @@ try {
   const { page, names, call } = await openGame(browser, server.url, { preset: args.preset, aircraft: args.aircraft, season: args.season }, tab);
   if (!names.includes(scene)) throw new Error(`No scene ${scene}; there are ${names.join(', ')}`);
   if (tab && await tab.evaluate(() => document.hidden)) throw new Error('Unlock the phone and keep Chrome in front.');
-  if (capture) {
+  if (capture && !args.submissions) {
     console.log('Saving profiles in', folder);
     const result = await call<BenchResult>('profileFrames', scene);
     const report = await call('report', { [scene]: result });
@@ -130,6 +132,18 @@ try {
     console.log(result.width, result.height, result.fps, result.cpu, result.layers);
   }
   const moving = await call<boolean>('show', scene);
+  if (args.submissions) {
+    console.log('Saving submission counts in', folder);
+    const counts = await page.evaluate(submissions, { moving, fences: false });
+    const report = await call('report', {});
+    save('submissions.json', { scene, report, ...counts });
+    console.table(counts.materials?.slice(0, top));
+    await call('show', scene);
+    const result = await page.evaluate(submissions, { moving, fences: true });
+    save('fences.json', result);
+    console.log('Pending fences', result.pending, 'of', result.samples?.length);
+    return;
+  }
   const frame = () => page.evaluate<number>('globalThis.__bench.scene().getFrameId()');
   /** Lets the game run; how many frames it drew. */
   const wait = async () => {
@@ -164,6 +178,9 @@ try {
       + Object.entries(kinds).sort((a, b) => b[1].looked - a[1].looked).slice(0, ${top})
         .map(([name, k]) => '  ' + (k.drawn + ' / ' + k.looked).padEnd(12) + name + skipped(k)).join('\\n');
   })()`));
+}
+try {
+  await profile();
 } catch (err) {
   console.error(err instanceof Error ? err.message : err);
   process.exitCode = 1;
