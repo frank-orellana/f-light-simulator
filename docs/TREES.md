@@ -20,8 +20,8 @@ history.
 | Stage | Where | What it does |
 |---|---|---|
 | Generate | geodata (`pnpm build-place`), listed in the place's `place.json` (`features.trees`, read by core `place.ts`) | Land-cover raster over a 2 km square, a 9 m jittered grid, a tree per cell by stand density. Kind = shape (broadleaf, conifer) + 2 × place (upland, swamp, scrub). |
-| Store | `apps/web/public/maps/<map>/trees.bin` | Int16 quads: x, z (dm), height (dm), kind. No header, no version, not sorted. Marshfield: 13,277 trees, 104 KB, mean height 15.5 m (6.7k upland broadleaf, 2.2k upland conifer, 3.8k swamp broadleaf, 0.5k swamp conifer, 84 scrub). |
-| Load | `render/vegetation.ts` `loadTreeFile`, core `decodeTrees` | Fetched once on the main thread, decoded into one JS object per tree. Fetched twice in effect: for the renderer and for the physics (`App.vue` `solidTrees`), sharing the promise. |
+| Store | `trees.bin` in `apps/web/public/places/<place>` and `maps/marshfield` | Core `treeFile.ts`, 'FLTE': a header with the species, trees sorted by 125 m tile with an index, 8 bytes a tree: x, z, height (dm), species, seed. Marshfield: 13,277 trees, 106 KB, mean height 15.5 m (6.7k upland broadleaf, 2.2k upland conifer, 3.8k swamp broadleaf, 0.5k swamp conifer, 84 scrub). |
+| Load | `render/vegetation.ts` `loadTreeFile`, core `treeFile.ts` `decodeTrees` | Fetched once on the main thread, decoded into one JS object per tree. Fetched twice in effect: for the renderer and for the physics (`App.vue` `solidTrees`), sharing the promise. |
 | Thin out | core `treeShown(index, share)` | Far from both the camera and the aircraft only: low 30 %, medium 55 %, high 100 % of trees, by index. Near (300 m low, 500 m medium) every tree is drawn. |
 | Place | `render/vegetation.ts` `plantTrees` | Per tree one of five models (by species), a `Matrix.Compose` on `heightAt` with random turn, lean and width; leaf colour by species and place, summer and autumn kept per instance. |
 | Draw | `render/vegetation.ts` `planter` | Near clusters, crossed billboards, impostors (below). Thin instances in tiles of 125, 250 and 500 m. |
@@ -152,7 +152,7 @@ device, and smaller tiles, are still open.
    every tree solid. Ships alone and should fix most of the Quest 3 gap.
 3. One species end to end (Step 3 + 4): an oak with LOD0, LOD1 and an impostor, through
    the new module, beside the old trees. Measure, then the rest of the species.
-4. Tree file v2 and the worker (Step 5), then trees beyond the square with world tiles.
+4. The worker (Step 5), then trees beyond the square with world tiles.
 
 The tasks are in [todo/trees.md](todo/trees.md).
 
@@ -176,12 +176,8 @@ The tasks are in [todo/trees.md](todo/trees.md).
 
 ### Step 5: data and streaming
 
-- **Tree file v2.** A header (magic, version, origin, tile size, species table), trees
-  sorted by tile with an index, species id and seed per tree in place of the kind trick.
-  Still small Int16 records; the physics decodes the same file.
-- **Produced in geodata** (`pnpm build-place`), next to terrain and imagery, and
-  named with a format in `place.json` (`features.trees.format`, as terrain has `FLTR`);
-  core `place.ts` mirrors the manifest types, so both repos change together.
+- **The tree file** has the header, tile index, species and seeds (Today, Store). Left: each
+  tree's look from its seed, and building a tile at a time from the index.
 - **Beyond the 2 km square.** Today `recipes.ts` sets `treeReach = 1000` m (a 2 km square), even
   though `field.ts` already draws impostors out to 1.5 km (Medium) / 2.5 km (High). Raising
   `treeReach` to 2,000–2,500 m is a quick stopgap for single POIs (staying within the 15 MB

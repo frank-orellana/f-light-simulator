@@ -7,17 +7,11 @@ import { terrainHeight, terrainReach, type Terrain } from './terrain.ts';
 import { WorldGround, type DetailZone } from './worldTiles.ts';
 
 export interface Tree { x: number; z: number; height: number }
-/** A tree from a map's tree file: kind as FieldMap.treeFile describes it. */
+/**
+ * A tree from a map's tree file. kind: shape + 2 x place, shape 0 broadleaf or 1 conifer,
+ * place 0 upland, 1 swamp or 2 scrub (treeFile.ts, TREE_SPECIES).
+ */
 export interface FileTree extends Tree { kind: number }
-
-/** Reads a tree file (FieldMap.treeFile): Int16 quads x, z, height (dm), kind. */
-export function decodeTrees(buffer: ArrayBuffer): FileTree[] {
-  const data = new Int16Array(buffer), trees: FileTree[] = [];
-  for (let i = 0; i + 3 < data.length; i += 4) {
-    trees.push({ x: data[i] / 10, z: data[i + 1] / 10, height: data[i + 2] / 10, kind: data[i + 3] });
-  }
-  return trees;
-}
 
 /**
  * Whether the tree at this place in its list is among the share drawn far away at a lower
@@ -200,10 +194,7 @@ export interface FieldMap {
   hills: { from: number; ramp: number; height: number };
   trees: Tree[];
   structures: Structure[];
-  /**
-   * Trees beyond the list above, for the renderer: Int16 quads x, z, height (dm), kind:
-   * shape + 2 x place, shape 0 broadleaf or 1 conifer, place 0 upland, 1 swamp or 2 scrub.
-   */
+  /** Trees beyond the list above: a tree file (treeFile.ts), under the web app's public folder. */
   treeFile?: string;
   /** Buildings beyond the structures above: rows (buildings.ts) as JSON, under the web app's public folder. */
   buildingsFile?: string;

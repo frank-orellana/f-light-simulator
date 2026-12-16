@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decodeTrees } from '../src/map.ts';
 import {
-  decodeTreeFile, encodeTreeFile, isTreeFileV2, TREE_FILE_VERSION, treesInTile, treeTileAt, type TreeFileInput, type TreeRecord,
+  decodeTreeFile, decodeTrees, encodeTreeFile, TREE_FILE_VERSION, TREE_SPECIES, treesInTile, treeTileAt, type TreeFileInput, type TreeRecord,
 } from '../src/treeFile.ts';
 
 const SPECIES = ['oak', 'pine', 'redMaple'];
@@ -19,13 +18,12 @@ function forest(count: number): TreeFileInput {
   return { origin: { x: 120, z: -40 }, tileSize: 256, species: SPECIES, trees };
 }
 
-test('tree file v2: a header with the version, origin, tile size and species, and 8 bytes a tree', () => {
+test('tree file: a header with the version, origin, tile size and species, and 8 bytes a tree', () => {
   const input = forest(500);
   const bytes = encodeTreeFile(input);
-  assert.ok(isTreeFileV2(bytes));
   assert.equal(String.fromCharCode(...bytes.subarray(0, 4)), 'FLTE');
   const file = decodeTreeFile(bytes);
-  assert.equal(TREE_FILE_VERSION, 2);
+  assert.equal(TREE_FILE_VERSION, 1);
   assert.deepEqual(file.origin, input.origin);
   assert.equal(file.tileSize, 256);
   assert.deepEqual(file.species, SPECIES);
@@ -34,7 +32,7 @@ test('tree file v2: a header with the version, origin, tile size and species, an
   assert.equal(bytes.byteLength, header + file.tiles.length * 12 + 500 * 8);
 });
 
-test('tree file v2: every tree comes back, to the decimetre, with its species and seed', () => {
+test('tree file: every tree comes back, to the decimetre, with its species and seed', () => {
   const input = forest(800);
   const file = decodeTreeFile(encodeTreeFile(input));
   const key = (t: TreeRecord) => `${Math.round(t.x * 10)},${Math.round(t.z * 10)},${t.species},${t.seed}`;
@@ -48,7 +46,7 @@ test('tree file v2: every tree comes back, to the decimetre, with its species an
   }
 });
 
-test('tree file v2: trees sorted by tile with an index; each tile holds exactly its own trees', () => {
+test('tree file: trees sorted by tile with an index; each tile holds exactly its own trees', () => {
   const file = decodeTreeFile(encodeTreeFile(forest(1000)));
   let next = 0;
   for (let i = 0; i < file.tiles.length; i++) {
@@ -66,7 +64,7 @@ test('tree file v2: trees sorted by tile with an index; each tile holds exactly 
   assert.deepEqual(treesInTile(file, 100, 100), [], 'an empty tile');
 });
 
-test('tree file v2: a tile keeps its trees in the order given', () => {
+test('tree file: a tile keeps its trees in the order given', () => {
   const trees: TreeRecord[] = [
     { x: 10, z: 10, height: 5, species: 0, seed: 1 },
     { x: 300, z: 10, height: 5, species: 0, seed: 2 },
@@ -78,7 +76,7 @@ test('tree file v2: a tile keeps its trees in the order given', () => {
   assert.deepEqual(file.tiles.map((t) => [t.ix, t.iz, t.count]), [[-1, 0, 1], [0, 0, 2], [3, 0, 1]]);
 });
 
-test('tree file v2: trees that do not fit are refused, not wrapped', () => {
+test('tree file: trees that do not fit are refused, not wrapped', () => {
   const ok: TreeRecord = { x: 0, z: 0, height: 10, species: 0, seed: 0 };
   const file = (t: Partial<TreeRecord>) => encodeTreeFile({ origin: { x: 0, z: 0 }, tileSize: 100, species: ['oak'], trees: [{ ...ok, ...t }] });
   assert.throws(() => file({ x: 3300 }), /too far/);
@@ -88,15 +86,23 @@ test('tree file v2: trees that do not fit are refused, not wrapped', () => {
   assert.doesNotThrow(() => file({ x: 3276.7, z: -3276.7, seed: 255 }));
 });
 
-test('tree file v2: a wrong magic, another version or a cut file is refused; v1 files are told apart', () => {
+test('tree file: a wrong magic, another version or a cut file is refused', () => {
   const bytes = encodeTreeFile(forest(20));
   assert.throws(() => decodeTreeFile(bytes.subarray(0, 20)), /truncated/);
   assert.throws(() => decodeTreeFile(bytes.subarray(0, bytes.length - 1)), /truncated/);
   const other = bytes.slice();
   other[4] = 3;
   assert.throws(() => decodeTreeFile(other), /version 3/);
-  const v1 = new Int16Array([100, 200, 150, 1, -30, 40, 90, 0]);
-  assert.ok(!isTreeFileV2(v1));
-  assert.throws(() => decodeTreeFile(v1), /magic/);
-  assert.equal(decodeTrees(v1.buffer).length, 2, 'v1 still reads as before');
+  assert.throws(() => decodeTreeFile(new Int16Array([100, 200, 150, 1])), /magic/);
+  assert.throws(() => decodeTreeFile(new Uint8Array(0)), /magic/);
+});
+
+test('decodeTrees: the kind (shape + 2 x place) comes from the species name, whatever its place in the table', () => {
+  const at = (species: number) => ({ x: species, z: 0, height: 10, species, seed: 0 });
+  const file = (species: string[]) => encodeTreeFile({ origin: { x: 0, z: 0 }, tileSize: 125, species, trees: species.map((_, i) => at(i)) });
+  assert.deepEqual(decodeTrees(file([...TREE_SPECIES])).map((t) => t.kind), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(decodeTrees(file(['swamp conifer', 'broadleaf'])), [
+    { x: 0, z: 0, height: 10, kind: 3 }, { x: 1, z: 0, height: 10, kind: 0 },
+  ]);
+  assert.throws(() => decodeTrees(file(['palm'])), /palm/);
 });

@@ -1,12 +1,12 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "airport:KTVL",
   "slug": "ktvl",
   "name": "Lake Tahoe Airport",
   "kind": "airport",
-  "version": 1,
-  "built": "2026-12-14T08:53:37.692Z",
-  "builder": "geodata build-place 5",
+  "version": 2,
+  "built": "2026-12-16T22:20:43.168Z",
+  "builder": "geodata build-place 6",
   "origin": {
     "lat": 38.89388888,
     "lon": -119.99533333,
@@ -182,6 +182,7 @@
   "features": {
     "trees": {
       "file": "trees.bin",
+      "format": "FLTE",
       "sourceId": "world-esa-worldcover"
     },
     "water": {
@@ -270,8 +271,8 @@
     },
     {
       "path": "trees.bin",
-      "bytes": 237560,
-      "sha256": "77dbf4efc45973e7ff3ed8ad00de7a315690fc8f68cab05eb8c2a32d03ffd6dc"
+      "bytes": 240604,
+      "sha256": "c2d96f2787a147b8e3377103de8d0a906d17981b949b1ff6707517b302573c90"
     },
     {
       "path": "water.json",

@@ -12,7 +12,7 @@ import type { Vec3 } from './math.ts';
 import type { TREE_FILE_FORMAT } from './treeFile.ts';
 import { WorldGround, type DetailZone } from './worldTiles.ts';
 
-export const PLACE_SCHEMA = 1;
+export const PLACE_SCHEMA = 2;
 export const INDEX_SCHEMA = 1;
 
 export interface PlaceManifest {
@@ -52,9 +52,7 @@ export interface PlaceManifest {
   };
   terrain?: { file: string; format: 'FLTR'; sourceId: string };
   features?: {
-    trees?: PlaceFeatureFile;
-    /** The same trees as tree file v2 (treeFile.ts, TREE_FILE_FORMAT): not read by the game yet, which reads `trees`. */
-    treesV2?: PlaceFeatureFile & { format: typeof TREE_FILE_FORMAT };
+    trees?: PlaceFeatureFile & { format: typeof TREE_FILE_FORMAT };
     buildings?: PlaceFeatureFile;
     water?: PlaceFeatureFile;
   };

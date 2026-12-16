@@ -225,7 +225,7 @@ export function clearPlaceCache(slug?: string): void {
 /**
  * Loads a place's place.json, its buildings and water JSON files, and builds a FieldMap.
  * If a built-in fallback map exists for the same id, preserves fields not yet represented
- * in place.json v1 (droneStart, anchors, hand-traced taxiways/aprons).
+ * in place.json (droneStart, anchors, hand-traced taxiways/aprons).
  */
 export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Promise<FieldMap> {
   const key = `${entry.slug}@${entry.version}:${entry.manifestUrl}`;
@@ -251,7 +251,7 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
       }
       const built = fieldMapFromManifest(manifest, entry.basePath, { buildings, water });
       if (!fallback || fallback.id !== built.id) return built;
-      // Preserve hand-crafted fields not yet in place.json v1 (taxiways, aprons, droneStart, anchors).
+      // Preserve hand-crafted fields not yet in place.json (taxiways, aprons, droneStart, anchors).
       const extraPaving = fallback.structures.filter((s) => s.kind === 'taxiway' || s.kind === 'apron');
       return {
         ...built,

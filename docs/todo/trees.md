@@ -34,10 +34,8 @@ The plan is TREES.md; steps in its order.
 - [ ] Wind sway on High.
 - [ ] Autumn atlas.
 - [ ] Winter (bare branches) *(maybe)*.
-- [ ] Tree file v2 (core `treeFile.ts`; geodata writes `trees-v2.bin` and place.json names it
-      under `features.treesV2`, DONE.md):
-      - [ ] The game reads it (scenery and physics, `render/vegetation.ts` `loadTreeFile`), then
-        geodata stops writing v1 and `features.trees` takes the v2 file.
+- [ ] A tree's look from its seed in the tree file, not its place in the list (`trees.ts`
+      `treeRandom`), so a tile can be built alone and a rebuild does not reshuffle the looks.
 - [ ] Trees beyond a map's square:
       - [ ] Short-term stopgap: raise `treeReach` in `apps/tools/geodata/src/place/recipes.ts`
         from `1000` m toward `2000–2500` m (within the 15 MB per-airport budget) to match

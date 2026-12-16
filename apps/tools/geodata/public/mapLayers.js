@@ -4,7 +4,7 @@
 // Coordinates: metres east (x) and north (z) of the place's origin, as in place.json.
 
 const COLOURS={far:'#1d4ed8',near:'#7c3aed',pilot:'#db2777',zone:'#0891b2',terrain:'#1a7f37',area:'#e11d48',next:'#ea580c'};
-const TREE_COLOURS=['#7fbf3f','#14532d','#a3a635','#3f6212','#c2a25a','#8a6d3b']; // kind: shape (0 broadleaf, 1 conifer) + 2 x (upland, swamp, scrub)
+const TREE_COLOURS={'broadleaf':'#7fbf3f','conifer':'#14532d','swamp broadleaf':'#a3a635','swamp conifer':'#3f6212','scrub broadleaf':'#c2a25a','scrub conifer':'#8a6d3b'}; // by species (core treeFile.ts TREE_SPECIES)
 const BUILDING_COLOURS={hangar:'#0ea5e9',house:'#f59e0b',building:'#a855f7'};
 const km=m=>`${(m/1000).toFixed(m%1000?1:0)} km`;
 const metres=m=>`${Math.round(m).toLocaleString()} m`;
@@ -55,11 +55,10 @@ function sceneryLayer(){
       }
       if(s.trees){
         const r=Math.max(1.5,5*sx);
-        for(let kind=0;kind<6;kind++){
-          g.fillStyle=TREE_COLOURS[kind];
-          for(let i=0;i<s.trees.length;i+=4){
-            if(s.trees[i+3]!==kind)continue;
-            const x=p0.x+s.trees[i]/10*sx, y=p0.y+s.trees[i+1]/10*sz;
+        for(const {name,xz} of s.trees.species){
+          g.fillStyle=TREE_COLOURS[name]||COLOURS.far;
+          for(let i=0;i<xz.length;i+=2){
+            const x=p0.x+xz[i]*sx, y=p0.y+xz[i+1]*sz;
             if(x>=-r&&y>=-r&&x<=size.x+r&&y<=size.y+r)g.fillRect(x-r/2,y-r/2,r,r);
           }
         }
@@ -155,6 +154,18 @@ function drawGroup(name,key,draw){
   if(key)draw(ML.groups[name]);
 }
 
+/** A tree file (core treeFile.ts, 'FLTE') as {count, species: [{name, xz: [x, z, …] in m}]}. */
+function readTrees(buffer){
+  const v=new DataView(buffer), text=(at,n)=>String.fromCharCode(...new Uint8Array(buffer,at,n));
+  if(buffer.byteLength<36||text(0,4)!=='FLTE'||v.getUint16(4,true)!==1)throw new Error('trees.bin is in an old format: build the place again');
+  const ox=v.getFloat64(8,true), oz=v.getFloat64(16,true), tiles=v.getUint32(28,true), count=v.getUint32(32,true), species=[];
+  let at=36;
+  for(let i=v.getUint16(6,true);i>0;i--){const n=v.getUint8(at);species.push({name:text(at+1,n),xz:[]});at+=1+n}
+  at=Math.ceil(at/4)*4+tiles*12;
+  for(let i=0;i<count;i++,at+=8)species[v.getUint8(at+6)].xz.push(ox+v.getInt16(at,true)/10,oz+v.getInt16(at+2,true)/10);
+  return {count,species};
+}
+
 /** The built files behind the map: buildings, trees and water. Read once per version. */
 function builtData(pl){
   const key=`${pl.slug}@${pl.version}@${pl.built}`;
@@ -164,7 +175,7 @@ function builtData(pl){
     const f=pl.features?.[kind]; if(!f)return;
     const r=await fetch(`/places/${encodeURIComponent(pl.slug)}/${encodeURIComponent(f.file)}?v=${pl.version}`);
     if(!r.ok)throw new Error(`${f.file}: ${r.status}`);
-    entry[kind]=json?await r.json():new Int16Array(await r.arrayBuffer());
+    entry[kind]=json?await r.json():readTrees(await r.arrayBuffer());
   };
   Promise.all([read('buildings',true),read('trees',false),read('water',true)])
     .catch(e=>{entry.error=e.message||String(e);delete ML.data[key]})
@@ -323,10 +334,9 @@ function renderLayerBox(data,taxi){
   const radio=(value,label,enabled,tip)=>`<label class="${enabled?'':'off'}" data-tip="${esc(tip)}"><input type="radio" name="aerial" value="${value}" ${v.aerial===value?'checked':''} ${enabled?'':'disabled'}> <span>${label}</span></label>`;
   const check=(key,label,tip,colour)=>`<label data-tip="${esc(tip)}"><input type="checkbox" data-layer="${key}" ${v[key]?'checked':''}> ${colour?`<i style="background:${colour}"></i>`:''}<span>${label}</span></label>`;
   const count=list=>!v.built?'':list?` (${list.length.toLocaleString()})`:data?.loading?' (loading…)':' (none)';
-  let trees=count(data?.trees);
-  if(data?.trees?.length){
-    const n=data.trees.length/4; let conifers=0;
-    for(let i=3;i<data.trees.length;i+=4)conifers+=data.trees[i]%2;
+  let trees=count(data?.trees?[]:null);
+  if(v.built&&data?.trees?.count){
+    const {count:n,species}=data.trees, conifers=species.reduce((sum,t)=>sum+(t.name.includes('conifer')?t.xz.length/2:0),0);
     trees=` (${n.toLocaleString()}, ${Math.round(conifers/n*100)}% conifers)`;
   }
   const open=box.querySelector('details')?.open??true, canNext=!!(S.buildSrc&&d?.recommendedBuild?.spawn);
@@ -345,7 +355,7 @@ function renderLayerBox(data,taxi){
     ${check('rings','Photo ring outlines','Where each built photo ends. Blue: far. Violet: near. Pink: pilot.',COLOURS.far)}
     ${check('zones','Terrain edge, streaming zone','Green: how far the place’s own ground reaches. Teal: where sharper world tiles stream.',COLOURS.zone)}
     ${check('buildings',`Buildings${count(data?.buildings)}`,'Blue: hangars. Orange: houses. Purple: others.',BUILDING_COLOURS.house)}
-    ${check('trees',`Trees${trees}`,'Light green: broadleaf. Dark green: conifer. Olive: in swamps. Brown: scrub.',TREE_COLOURS[1])}
+    ${check('trees',`Trees${trees}`,'Light green: broadleaf. Dark green: conifer. Olive: in swamps. Brown: scrub.',TREE_COLOURS.conifer)}
     ${check('water','Water','Where the game has water.','#0e74d6')}
     ${check('spawn','Aircraft start and pilot','Orange: the aircraft. Green: the RC pilot.','#ff8a3d')}
     </div>${data?.error?`<div class="err">${esc(data.error)}</div>`:''}`:''}

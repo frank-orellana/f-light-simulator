@@ -1,12 +1,12 @@
-// Tree file v2 (TREES.md, Step 5): a map's trees with a header, so the file can grow. It names
-// its species, keeps each tree's species id and seed (in place of v1's kind trick), and sorts
-// the trees by square tile with an index, so the renderer (or a worker) can build one tile at a
-// time and the physics reads the same file. Geodata makes it beside v1 (trees-v2.bin) and
-// place.json names it under features.treesV2 with TREE_FILE_FORMAT; the game does not read it yet.
+// Tree file (TREES.md, Step 5): a map's trees with a header, so the file can grow. It names
+// its species, keeps each tree's species id and seed, and sorts the trees by square tile with
+// an index, so the renderer (or a worker) can build one tile at a time. Geodata writes it
+// (trees.bin) and place.json names it under features.trees with TREE_FILE_FORMAT; the scenery
+// and the physics both read it (decodeTrees).
 //
-// Binary format ('FLTE' v2, little-endian):
+// Binary format ('FLTE', little-endian):
 //   Header (36 bytes):
-//     0  'FLTE' (4 ASCII)            4  version, Uint16 = 2       6  species count, Uint16
+//     0  'FLTE' (4 ASCII)            4  version, Uint16 = 1       6  species count, Uint16
 //     8  origin x, Float64 (m)       16 origin z, Float64 (m)     24 tile size, Float32 (m)
 //     28 tile count, Uint32          32 tree count, Uint32
 //   Species table: per species, name length (Uint8) and its ASCII name; then zero bytes to a
@@ -16,11 +16,15 @@
 //     first, count: Uint32 (the tile's trees in the tree list)
 //   Trees, 8 bytes each: x, z: Int16 (dm from the origin), height: Uint16 (dm),
 //     species: Uint8 (into the table), seed: Uint8 (the tree's own random choices).
-import type { Tree } from './map.ts';
+import type { FileTree, Tree } from './map.ts';
 
-export const TREE_FILE_VERSION = 2;
-/** The format place.json names the file with (features.treesV2.format), as terrain has 'FLTR'. */
+export const TREE_FILE_VERSION = 1;
+/** The format place.json names the file with (features.trees.format), as terrain has 'FLTR'. */
 export const TREE_FILE_FORMAT = 'FLTE' as const;
+/** The species geodata writes, each at its FileTree.kind (shape + 2 x place). */
+export const TREE_SPECIES = [
+  'broadleaf', 'conifer', 'swamp broadleaf', 'swamp conifer', 'scrub broadleaf', 'scrub conifer',
+] as const;
 const MAGIC = [0x46, 0x4c, 0x54, 0x45]; // 'FLTE'
 const HEADER_BYTES = 36;
 const TILE_BYTES = 12;
@@ -53,12 +57,6 @@ export interface TreeFile {
 export type TreeFileInput = Omit<TreeFile, 'tiles'>;
 
 const decimetres = (v: number) => Math.round(v * 10);
-
-/** Whether a buffer is a tree file v2 (else, a headerless v1 file of Int16 quads). */
-export function isTreeFileV2(buffer: ArrayBuffer | ArrayBufferView): boolean {
-  const bytes = asBytes(buffer);
-  return bytes.byteLength >= 4 && MAGIC.every((b, i) => bytes[i] === b);
-}
 
 /**
  * The file for these trees: sorted by tile (a tile's trees keep their order) with the index.
@@ -128,10 +126,10 @@ function asBytes(buffer: ArrayBuffer | ArrayBufferView): Uint8Array {
   return buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
 }
 
-/** Reads a tree file v2; throws on a wrong magic, another version or a cut-off file. */
+/** Reads a tree file; throws on a wrong magic, another version or a cut-off file. */
 export function decodeTreeFile(buffer: ArrayBuffer | ArrayBufferView): TreeFile {
   const bytes = asBytes(buffer);
-  if (!isTreeFileV2(bytes)) throw new Error('tree file: bad magic');
+  if (bytes.byteLength < 4 || MAGIC.some((b, i) => bytes[i] !== b)) throw new Error('tree file: bad magic');
   if (bytes.byteLength < HEADER_BYTES) throw new Error('tree file: truncated header');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const version = view.getUint16(4, true);
@@ -170,6 +168,17 @@ export function decodeTreeFile(buffer: ArrayBuffer | ArrayBufferView): TreeFile 
     };
   }
   return { origin, tileSize, species, tiles, trees };
+}
+
+/** A tree file's trees as the scenery and the physics take them; throws on a species not in TREE_SPECIES. */
+export function decodeTrees(buffer: ArrayBuffer | ArrayBufferView): FileTree[] {
+  const file = decodeTreeFile(buffer);
+  const kinds = file.species.map((name) => {
+    const kind = (TREE_SPECIES as readonly string[]).indexOf(name);
+    if (kind < 0) throw new Error(`tree file: unknown species '${name}'`);
+    return kind;
+  });
+  return file.trees.map(({ x, z, height, species }) => ({ x, z, height, kind: kinds[species] }));
 }
 
 /** The tile a map point is in (column, row from the file's origin). */

@@ -13,7 +13,7 @@
 //     u: Uint16 (0..65535 -> 0..1 west..east)
 //     v: Uint16 (0..65535 -> 0..1 south..north)
 //     height_dm: Uint16 (decimetres, 0..6553.5 m)
-//     kind: Uint8 (shape + 2 * place, same encoding as trees.bin)
+//     kind: Uint8 (shape + 2 * place, as map.ts FileTree.kind)
 //     flags: Uint8 (reserved = 0)
 import { localToGeo, type GeoPoint } from './map.ts';
 import { tileOf, tileRect, type TileKey } from './worldTiles.ts';

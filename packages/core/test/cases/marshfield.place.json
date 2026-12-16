@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "airport:KGHG",
   "slug": "marshfield",
   "name": "Marshfield Municipal (George Harlow Field)",
@@ -127,6 +127,7 @@
   "features": {
     "trees": {
       "file": "trees.bin",
+      "format": "FLTE",
       "sourceId": "us-ma-ccap-2016"
     },
     "buildings": {
@@ -224,8 +225,8 @@
     },
     {
       "path": "trees.bin",
-      "bytes": 106216,
-      "sha256": "f5668ea8ac42691c22b10f3377ceca51e8d1d64ca72659ed2b6cea5e90b39401"
+      "bytes": 108960,
+      "sha256": "dc2469cb2f695a773604be2196da7fc34bb61a763a30e0b3aaf1e8f0992ba018"
     },
     {
       "path": "water.json",
