@@ -1,3 +1,4 @@
+import type { Effect } from '@babylonjs/core/Materials/effect';
 import type { Scene } from '@babylonjs/core/scene';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 
@@ -62,6 +63,8 @@ export async function submissions({ moving, fences }: { moving: boolean; fences:
     try { return render.apply(this, args); } finally { current = parent; }
   };
   // A location belongs to one linked program. Compare only single mat4 writes.
+  const locations = new WeakMap<WebGLUniformLocation, string>();
+  const uniforms = new Map<string, { material: string; name: string; writes: number; repeated: number }>();
   const lastMatrix = new WeakMap<WebGLUniformLocation, Float32Array>();
   type MatrixArgs = [WebGLUniformLocation | null, boolean, ArrayLike<number>, number?, number?];
   function checkMatrix([location, , data, start = 0, length = 0]: MatrixArgs) {
@@ -78,7 +81,20 @@ export async function submissions({ moving, fences }: { moving: boolean; fences:
       if (!Object.is(previous[i], value)) same = false;
       previous[i] = value;
     }
-    if (same) current.repeated++;
+    let name = locations.get(location);
+    if (!name) {
+      const effect = (engine as unknown as { _currentEffect?: Effect })._currentEffect;
+      name = effect?.getUniformNames().find(key => effect.getUniform(key) === location) ?? '(unknown)';
+      locations.set(location, name);
+    }
+    const key = JSON.stringify([current.name, name]);
+    if (!uniforms.has(key)) uniforms.set(key, { material: current.name, name, writes: 0, repeated: 0 });
+    const count = uniforms.get(key)!;
+    count.writes++;
+    if (same) {
+      current.repeated++;
+      count.repeated++;
+    }
   }
   const restore: (() => void)[] = [];
   // Count actual WebGL calls, including those outside normal mesh submission.
@@ -101,7 +117,7 @@ export async function submissions({ moving, fences }: { moving: boolean; fences:
   try {
     const frames = await run();
     const materials = [...counts.values()].sort((a, b) => b.draws - a.draws);
-    return { frames, materials };
+    return { frames, materials, uniforms: [...uniforms.values()].sort((a, b) => b.repeated - a.repeated) };
   } finally {
     proto.render = render;
     restore.forEach(undo => undo());
