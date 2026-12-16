@@ -76,6 +76,19 @@ test('gusts: change with time, average out to the steady wind, rms near the set 
   assert.ok(max - steady < 2 * 2.4, 'bounded: never more than the waves add up to');
 });
 
+test('gusts: small seeds next to each other give unrelated gusts', () => {
+  const along = [1, 2, 3, 4, 5].map((seed) => {
+    const w = windyWorld(FLAT_WORLD, { ...gusty, seed });
+    return Array.from({ length: 3000 }, (_, t) => w.air([0, 10, 0], t * 0.1).wind[2] + gusty.speed);
+  });
+  for (let a = 0; a < along.length; a++) {
+    for (let b = a + 1; b < along.length; b++) {
+      const rms = Math.sqrt(along[a].reduce((sum, v, i) => sum + (v - along[b][i]) ** 2, 0) / 3000);
+      assert.ok(rms > 1, `seeds ${a + 1} and ${b + 1} differ by only ${rms} m/s`);
+    }
+  }
+});
+
 test('gusts: smooth at the 240 Hz step, the same for the same seed, different for another', () => {
   const a = windyWorld(FLAT_WORLD, gusty), b = windyWorld(FLAT_WORLD, gusty);
   const c = windyWorld(FLAT_WORLD, { ...gusty, seed: 8 });

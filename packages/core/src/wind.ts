@@ -47,7 +47,8 @@ const SIDE = 0.6, UP = 0.4;
 
 function phases(seed: number): number[] {
   const out: number[] = [];
-  let s = (Math.floor(seed) >>> 0) || 1;
+  // Spread out first: seeds next to each other (1, 2, 3) would give nearly the same phases.
+  let s = Math.imul(Math.floor(seed) + 1, 0x9e3779b1) >>> 0 || 1;
   for (let i = 0; i < 9; i++) {
     s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0;
     out.push((s / 4294967296) * Math.PI * 2);
