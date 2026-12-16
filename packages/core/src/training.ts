@@ -19,7 +19,8 @@ export const DEFAULT_PASS_SCORE = 70;
 /** Seconds a passed or missed ring stays visible in green/red before hiding. */
 const GATE_FLASH_SECONDS = 1.6;
 
-export type ControlHintName = 'roll' | 'pitch' | 'yaw' | 'throttle' | 'collective' | 'flaps' | 'arm';
+export type ControlHintName = 'roll' | 'pitch' | 'yaw' | 'throttle' | 'collective' | 'flaps' | 'arm'
+  | 'brake' | 'parkingBrake' | 'engineStop';
 /** Aircraft part to highlight with a 3D world-space arrow on the model itself. */
 export type PartCallout = 'rudder' | 'elevator' | 'ailerons' | 'throttle';
 /** Preferred camera view for a step on flat screens (WebXR always stays in ground or cockpit). */
@@ -71,6 +72,8 @@ export interface ZoneSpec {
 }
 
 export type StepGoal =
+  /** Done after this many seconds on the step: an item to read (a checklist's "approach"). */
+  | { kind: 'wait'; seconds: number }
   | {
       kind: 'control';
       control: ControlHintName;
@@ -397,6 +400,9 @@ function readControlValue(controls: Controls, name: ControlHintName): number | u
     case 'collective': return controls.aux?.collective ?? controls.throttle;
     case 'flaps': return controls.aux?.flaps ?? 0;
     case 'arm': return controls.aux?.arm;
+    case 'brake': return controls.aux?.brake ?? 0;
+    case 'parkingBrake': return controls.aux?.parkingBrake ?? 0;
+    case 'engineStop': return controls.aux?.engineStop ?? 0;
   }
 }
 
@@ -625,6 +631,8 @@ function evaluateGoal(goal: StepGoal, rt: GoalRuntime, ctx: EvalContext, idPrefi
   };
 
   switch (goal.kind) {
+    case 'wait': return holdCheck(true, goal.seconds);
+
     case 'control': {
       const value = readControlValue(controls, goal.control);
       if (value === undefined) return { done: false, progress: 0 };
@@ -1318,6 +1326,7 @@ export class TrainingRunner {
     let totalEarned = 0, totalPossible = 0;
     const breakdown: ScoreItem[] = [];
     for (const [labelKey, { earned, possible }] of grouped) {
+      if (possible <= 0) continue; // ungraded steps (a checklist walk-through)
       totalEarned += earned;
       totalPossible += possible;
       breakdown.push({ labelKey, earned: Math.round(earned), possible: Math.round(possible) });

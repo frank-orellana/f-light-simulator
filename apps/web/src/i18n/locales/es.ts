@@ -691,6 +691,9 @@ export const es: Messages = {
       steerRight: 'Te desvías a la izquierda — gira a la derecha',
     },
     speedGood: 'Buena velocidad — mantén el ritmo',
+    checklistItem: (phase: string, item: string) => `Lista de comprobación, ${phase.toLowerCase()}: ${item}`,
+    checklistKey: (key: string) => `Hazlo ahora (tecla ${key}), o comprueba que ya está así.`,
+    checklistRead: 'Compruébalo y la lista sigue.',
     liveCues: {
       stall: 'Baja el morro o añade potencia',
       lowRpm: 'Baja colectivo — RPM bajas',

@@ -207,7 +207,7 @@ test('RC and real helicopter lessons have aligned orb starts, tail-in guides, an
 
   // Real heli hover: pedal turn turns left (-pi/2) away from the hangars east of the apron.
   const realHover = findLesson('real-heli-hover')!;
-  const pedalTurn = realHover.steps[2].goal;
+  const pedalTurn = realHover.steps.find((x) => x.id === 'pedal-turn')!.goal;
   assert.equal(pedalTurn.kind, 'heading');
   assert.ok((pedalTurn.turnDelta ?? 0) < 0, 'real-heli pedal turn should rotate left away from the hangars');
 
