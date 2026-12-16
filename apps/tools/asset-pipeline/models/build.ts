@@ -34,6 +34,11 @@ const models = join(root, 'apps/web/public/models');
 for (const aircraft of AIRCRAFT) {
   const flight = aircraft.flight;
   if (!flight || (ids.length && !ids.includes(aircraft.id))) continue;
+  const script = builderScript(flight);
+  if (!script) {
+    console.log(`SKIPPED ${aircraft.id}: no Blender script for a ${flight.model}`);
+    continue;
+  }
   for (const detail of ['high', 'low'] as const) {
     const specFile = join(temp, `${aircraft.id}-${detail}.json`);
     // Parked, the springs have settled: the wheels go where they then touch the ground.
@@ -42,7 +47,7 @@ for (const aircraft of AIRCRAFT) {
     const restHeight = model.state.position[1];
     writeFileSync(specFile, JSON.stringify({ spec: flight.spec, look: flight.look, detail, restHeight }));
     const out = join(models, `${aircraft.id}${detail === 'low' ? '-low' : ''}.glb`);
-    blenderRun(builderScript(flight), [specFile, out, ...(previews ? [join(previews, aircraft.id)] : [])], 'MODEL');
+    blenderRun(script, [specFile, out, ...(previews ? [join(previews, aircraft.id)] : [])], 'MODEL');
   }
   // The start menu's picture of it, beside the turntable: models/<id>-thumb.png.
   blenderRun('thumb', [join(models, `${aircraft.id}.glb`), join(models, `${aircraft.id}-thumb.png`)], 'THUMB');

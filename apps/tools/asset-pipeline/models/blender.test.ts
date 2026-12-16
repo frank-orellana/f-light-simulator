@@ -26,14 +26,16 @@ test('parseBuildArgs: aircraft ids, and --previews with its folder', () => {
   assert.deepEqual(parseBuildArgs(['--previews', 'pics']), { ids: [], previews: 'pics' });
 });
 
-test('builderScript: airplanes, ducted whoops and open-prop quads each get their own script', () => {
+test('builderScript: airplanes, ducted whoops and open-prop quads each get their own script, helicopters none', () => {
   const byId = (id: string) => AIRCRAFT.find((a) => a.id === id)!.flight!;
   assert.equal(builderScript(byId('cadet')), 'airplane');
   assert.equal(builderScript(byId('whoop')), 'quad');
   assert.equal(builderScript(byId('racer')), 'racer');
-  // Every airplane and quad the game has is built by a script that is here.
+  assert.equal(builderScript(byId('heliTrainer')), undefined);
+  assert.equal(builderScript(byId('heliPiston')), undefined);
+  // Every other aircraft the game has is built by a script that is here.
   for (const a of AIRCRAFT) {
-    if (a.flight?.model !== 'airplane' && a.flight?.model !== 'quad') continue;
+    if (!a.flight || a.flight.model === 'heli') continue;
     assert.ok(existsSync(join(import.meta.dirname, `${builderScript(a.flight)}.py`)), a.id);
   }
 });

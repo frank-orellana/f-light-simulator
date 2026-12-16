@@ -26,9 +26,13 @@ export function parseBuildArgs(args: readonly string[]) {
   return { ids, previews };
 }
 
-/** Ducted quads (whoops), open-prop quads and airplanes each have their own builder. */
+/**
+ * Ducted quads (whoops), open-prop quads and airplanes each have their own builder. Helicopters
+ * have none (undefined): the game draws them from their flight data.
+ */
 export function builderScript(flight: NonNullable<AircraftSpec['flight']>) {
   if (flight.model === 'airplane') return 'airplane';
+  if (flight.model === 'heli') return undefined;
   return flight.look.quad?.duct ? 'quad' : 'racer';
 }
 
