@@ -40,9 +40,16 @@ async function wikidata() {
   const db = indexWith(WIKIDATA_SOURCE);
   for (const kind of kinds) {
     const query = wikidataQuery(kind, area, limit);
-    const res = await fetch(`${WIKIDATA_ENDPOINT}?query=${encodeURIComponent(query)}`, {
+    const ask = () => fetch(`${WIKIDATA_ENDPOINT}?query=${encodeURIComponent(query)}`, {
       headers: { Accept: 'application/sparql-results+json', 'User-Agent': UA },
     });
+    let res = await ask();
+    if (res.status === 429) { // too many queries in a row: wait as long as it says, then once more
+      const wait = Math.min(Number(res.headers.get('retry-after')) || 60, 300);
+      console.log(`${kind}: Wikidata asks to wait ${wait} s`);
+      await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+      res = await ask();
+    }
     if (!res.ok) { console.error(`${kind}: Wikidata answered ${res.status}`); continue; }
     const rows = landmarksFromSparql(kind, (await res.json()) as SparqlResults);
     upsertLandmarks(db, WIKIDATA_SOURCE, rows);
