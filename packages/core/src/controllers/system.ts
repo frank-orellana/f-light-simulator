@@ -53,6 +53,18 @@ export function systemFromUserAgent(ua: string, xr = false, touchPoints = 0): Sy
   return { browser, engine, version, os, platform };
 }
 
+/**
+ * The engine and OS in the short text a saved setup carries ("Firefox 146 Windows", the web
+ * app's browserSummary), as a layout's match names them; null when either is not known.
+ */
+export function systemFromSummary(summary: string | undefined): { browser: string; os: string } | null {
+  const s = (summary ?? '').toLowerCase();
+  const os = ['windows', 'android', 'macos', 'ios', 'linux', 'chromeos'].find((o) => s.endsWith(` ${o}`));
+  const browser = os === 'ios' ? 'webkit' : /^firefox/.test(s) ? 'gecko' : /^safari/.test(s) ? 'webkit'
+    : /^(edge|chrome|opera)/.test(s) ? 'chromium' : undefined;
+  return os && browser ? { browser, os } : null;
+}
+
 /** In words for people: "Edge 143 on Windows (web)". */
 export const describeSystem = (s: SystemInfo) =>
   `${s.browser}${s.version ? ` ${s.version}` : ''} on ${s.os} (${s.platform})`;

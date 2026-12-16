@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { validateDb, validateInput, validateLayout, emptyDb, slug, type ControllerDb, type KnownLayout } from '../src/controllers/db.ts';
 import { SEED_DB } from '../src/controllers/seed.ts';
 import { SHIPPED_DB } from '../src/controllers/shipped.ts';
-import { systemFromUserAgent, describeSystem } from '../src/controllers/system.ts';
+import { systemFromSummary, systemFromUserAgent, describeSystem } from '../src/controllers/system.ts';
 import { bestLayout, matchLayouts, mappingFromLayout, channelNames, issuesFor, inputsOf, guessBinding, type PadSeen } from '../src/controllers/match.ts';
 import { controllerSvg } from '../src/controllers/drawing.ts';
 import { readSwitch } from '../src/input.ts';
@@ -97,6 +97,16 @@ test('system from user agent: browser, engine, OS and platform', () => {
   assert.equal(systemFromUserAgent(CHROME_ANDROID).os, 'android');
   assert.equal(systemFromUserAgent(IOS_CHROME).engine, 'webkit');
   assert.equal(describeSystem(systemFromUserAgent(EDGE_WIN)), 'edge 143 on windows (web)');
+});
+
+test("a saved setup's browser text: the engine and OS a layout matches", () => {
+  assert.deepEqual(systemFromSummary('Firefox 162 Windows'), { browser: 'gecko', os: 'windows' });
+  assert.deepEqual(systemFromSummary('Edge 159 Android'), { browser: 'chromium', os: 'android' });
+  assert.deepEqual(systemFromSummary('Chrome 150 iOS'), { browser: 'webkit', os: 'ios' }, 'iOS browsers are all WebKit');
+  assert.deepEqual(systemFromSummary('Safari 18 macOS'), { browser: 'webkit', os: 'macos' });
+  assert.equal(systemFromSummary('Other Linux'), null);
+  assert.equal(systemFromSummary('Chrome 150 Other'), null);
+  assert.equal(systemFromSummary(undefined), null);
 });
 
 const pocketUsb: PadSeen = { key: '1209:4f54', id: 'EdgeTX Radio Master Pocket Joystick (Vendor: 1209 Product: 4f54)', standard: false, axes: 8, buttons: 24 };

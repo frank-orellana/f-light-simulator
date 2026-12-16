@@ -116,7 +116,7 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
     const saved = { type: 'controller_saved', at: 2, key: 'abcd:0001', controllerType: 'gamepad', browser: 'Chrome 143 Windows', standard: false, axes: 6, buttons: 12,
       layout: { roll: { channel: 0, sign: 1 } } };
     assert.equal((await post(installId, [pocket, odd, saved])).status, 204);
-    assert.equal((await post(other, [odd, saved])).status, 204);
+    assert.equal((await post(other, [odd, { ...saved, name: 'My pad' }])).status, 204);
     const seen = await (await app.request('/v1/controllers/seen')).json();
     assert.deepEqual(seen.map((s: { key: string; installs: number; modelId: string | null }) => [s.key, s.installs, s.modelId]),
       [['abcd:0001', 2, null], ['1209:4f54', 1, 'radiomaster-pocket']]);
@@ -124,6 +124,8 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
     assert.deepEqual(oddRow.ids, ['Odd Pad']);
     assert.equal(oddRow.saved.length, 1);
     assert.equal(oddRow.saved[0].installs, 2);
+    assert.deepEqual(oddRow.saved[0].names, ['My pad'], 'the same setup, with the names given');
+    assert.ok(oddRow.saved[0].lastAt > 0);
     assert.equal(oddRow.saved[0].standard, false);
     assert.equal(oddRow.saved[0].axes, 6);
     assert.deepEqual(oddRow.saved[0].layout, { roll: { channel: 0, sign: 1 } });

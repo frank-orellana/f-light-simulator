@@ -16,6 +16,8 @@ export const MAX_SKIPPED_TYPES = 100;
 export interface SavedSetup {
   id?: string; browser?: string; standard?: boolean; axes?: number; buttons?: number;
   controllerType: string; layout?: unknown; installs: number;
+  /** What players called the controller, and when this setup was last saved (ms). */
+  names: string[]; lastAt: number;
 }
 
 /** A controller players connected (controller_seen and controller_saved), by model key. */
@@ -36,7 +38,7 @@ export function joinSeen(seen: Omit<SeenController, 'saved'>[], saved: (SavedSet
   const out = new Map(seen.map((s) => [s.key, { ...s, saved: [] as SavedSetup[] }]));
   for (const { key, ...setup } of saved) {
     let row = out.get(key);
-    if (!row) out.set(key, row = { key, installs: setup.installs, lastAt: 0, ids: setup.id ? [setup.id] : [], detectedType: null, saved: [] });
+    if (!row) out.set(key, row = { key, installs: setup.installs, lastAt: setup.lastAt, ids: setup.id ? [setup.id] : [], detectedType: null, saved: [] });
     if (row.saved.length < MAX_SEEN.setups) row.saved.push(setup);
   }
   return [...out.values()].sort((a, b) => b.installs - a.installs).slice(0, MAX_SEEN.keys);
@@ -85,8 +87,10 @@ export function memoryEventStore() {
         } else if (e.type === 'controller_saved') {
           const setup = { id: e.id, browser: e.browser, standard: e.standard, axes: e.axes, buttons: e.buttons, controllerType: e.controllerType, layout: e.layout };
           const k = JSON.stringify([e.key, setup]);
-          const s = saved.get(k) ?? { key: e.key, ...setup, installs: 0, set: new Set<string>() };
+          const s = saved.get(k) ?? { key: e.key, ...setup, installs: 0, names: [], lastAt: 0, set: new Set<string>() };
           s.set.add(r.installId); s.installs = s.set.size;
+          s.lastAt = Math.max(s.lastAt, r.receivedAt);
+          if (e.name && !s.names.includes(e.name)) s.names.push(e.name);
           saved.set(k, s);
         }
       }

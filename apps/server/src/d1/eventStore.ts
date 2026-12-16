@@ -15,6 +15,9 @@ const COUNT_SKIPPED = `INSERT INTO skipped_events (type, count, first_at, last_a
   ON CONFLICT (type) DO UPDATE SET
     count = count + excluded.count, last_at = excluded.last_at, app_version = excluded.app_version`;
 
+/** A JSON list the database grouped, without its empty ones. */
+const texts = (json: unknown) => (JSON.parse(String(json)) as (string | null)[]).filter((x): x is string => !!x);
+
 export function d1EventStore(db: D1Like): EventStore {
   return {
     async insert(batch: TelemetryBatch, receivedAt: number) {
@@ -58,14 +61,15 @@ export function d1EventStore(db: D1Like): EventStore {
           json_extract(payload, '$.browser') AS browser, json_extract(payload, '$.standard') AS standard,
           json_extract(payload, '$.axes') AS axes, json_extract(payload, '$.buttons') AS buttons,
           json_extract(payload, '$.controllerType') AS controllerType, json_extract(payload, '$.layout') AS layout,
-          COUNT(DISTINCT install_id) AS installs
+          COUNT(DISTINCT install_id) AS installs, MAX(received_at) AS lastAt,
+          json_group_array(DISTINCT json_extract(payload, '$.name')) AS names
         FROM events WHERE type = 'controller_saved'
         GROUP BY 1, 2, 3, 4, 5, 6, 7, 8 ORDER BY installs DESC LIMIT ${MAX_SEEN.keys * MAX_SEEN.setups}`)
         .all<Record<string, string | number | null>>();
       return joinSeen(
-        seen.results.map((r) => ({ ...r, ids: (JSON.parse(r.ids) as (string | null)[]).filter((x): x is string => !!x) })),
+        seen.results.map((r) => ({ ...r, ids: texts(r.ids) })),
         saved.results.map((r) => {
-          const out: Record<string, unknown> = { key: r.key, controllerType: r.controllerType, installs: r.installs };
+          const out: Record<string, unknown> = { key: r.key, controllerType: r.controllerType, installs: r.installs, lastAt: r.lastAt, names: texts(r.names) };
           for (const k of ['id', 'browser', 'axes', 'buttons'] as const) if (r[k] !== null) out[k] = r[k];
           if (r.standard !== null) out.standard = r.standard === 1;
           if (r.layout !== null) out.layout = JSON.parse(String(r.layout));
