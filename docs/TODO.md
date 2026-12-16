@@ -172,8 +172,6 @@ Known issues, to deal with later:
             - [ ] Look at `pnpm stats --remote` after a release: are the aircraft quicker on phones?
             - [ ] A first visit builds the scenery behind the welcome screen, so on a slow phone the
               first aircraft may still wait for it.
-            - [x] Say that it is loading after Fly is tapped (2026-12-16): "Loading…" over the menu
-              until the flight is up (`inGame.starting`).
             - [ ] Scenery in pieces, so the script is never held for seconds: the tree file and
               tiles in a worker (TREES.md, Step 4).
             - [ ] Smaller tree pictures: `billboards.png` is 2.7 MB; KTX2, below.
@@ -183,11 +181,6 @@ Known issues, to deal with later:
       - [ ] The first preset on slow phones: the browser tells the memory only over HTTPS, and
         Firefox never, so an 8-core budget phone starts on Medium (4 to 18 fps) and takes about
         25 s to go down to Low (`guessPreset`, `checkFrameRate`):
-            - [x] Down sooner when far too slow (2026-12-16): under 20 fps for 10 s steps the
-              preset down without waiting the 20 s (`VERY_SLOW_SECONDS`), so about 15 s with the
-              settling.
-            - [x] A better first guess when the browser does not tell the memory (2026-12-16):
-              phones with a budget graphics chip start on Low (core `gpu.ts`).
       - [ ] S21 Ultra, Firefox, High: slower since 2026-12-15 (chase 55, then 46 fps), not from
         heat. The trees drawn near to far? Try without `setRenderingOrder` (`scene.ts`).
       - [ ] Draw calls: a tile of houses is three meshes (walls, gables, slopes). As one it would
@@ -198,20 +191,19 @@ Known issues, to deal with later:
         checking the aircraft's shadow. Every collection is a stutter in VR.
       - [ ] A VR scene in the benchmark: two eyes, perhaps with an emulated headset (Meta's
         Immersive Web Emulator) in headless Chromium.
-      - [x] A CI job for what does not need a GPU: tests, type checks, the smoke test
-        (2026-12-16, `.github/workflows/check.yml`: `pnpm check --full` on pull requests and
-        by hand, not on every push to main).
-- [x] Window bands and roofs show through the boundary wall from outside the flying area
-      (depth bias); only free cameras get there. 2026-12-16: the wall has twice their bias
-      (`boundary.ts`); check it from outside with a free camera.
+- [ ] Check with a free camera from outside the flying area that window bands and roofs no
+      longer show through the boundary wall (fixed 2026-12-16, DONE.md).
 - [ ] Boundary haze wall: check it up close on a phone and on a computer.
 - [ ] Stall warning: tune the 0.85 on / 0.80 off thresholds in flight (it now beeps, and the
       wing buffets from 0.9: heard, and shaking the views on board).
 
 ## Flight and controls
 - [ ] Component flight model (docs/FLIGHT_MODEL.md; steps 1–4 and 6 done):
-      - [ ] Step 5, wind: steady wind and gusts in `World.air`, a setting for it; slope lift
-        later.
+      - [ ] Step 5, wind:
+            - [ ] Steady wind in `World.air`.
+            - [ ] Gusts in `World.air`.
+            - [ ] A setting for it.
+            - [ ] Slope lift, later.
 - [ ] *(maybe)* JSBSim adapter as a `FlightModel`, only for full-size aircraft, as a separate
       WebAssembly module loaded on demand (LGPL-2.1: library source offered, replaceable
       module, no ban on reverse engineering in our terms; not on consoles).
@@ -239,9 +231,10 @@ Known issues, to deal with later:
             no error was reported). Suspect: the whole profile is one localStorage value, so a
             tab left open on older code can save its own over it. If it happens again: take in
             another tab's changes (the `storage` event) before saving.
-      - [ ] Ship the generic Xbox-style controller (`xinput-gamepad`, Firefox on Windows): confirm
-            its layout in Firefox with a real pad, then `pnpm controllers:export`. Until then the
-            game asks to calibrate such a pad.
+      - [ ] Ship the generic Xbox-style controller (`xinput-gamepad`, Firefox on Windows). Until
+            then the game asks to calibrate such a pad.
+            - [ ] Confirm its layout in Firefox with a real pad.
+            - [ ] Then `pnpm controllers:export`.
       - [ ] Upload an image for each controller.
       - [ ] Show known issues to players. The setup already lists the open ones for the
         controller, browser and system (`openIssues`), but only those marked shipped reach the
@@ -270,16 +263,15 @@ Known issues, to deal with later:
       - [ ] Rudder from the twist or the rocker (the HOTAS One's 5/8-axis mode separates them):
             - [ ] Let the player pick a pedal-like rocker or the twist.
             - [ ] Suggest the rocker for rudder only when the twist is not mapped.
-      - [P] Quest 3 remotes: record what they send and check it against the xr-standard mapping.
+      - [P] Quest 3 remotes:
+            - [ ] Record what they send.
+            - [ ] Check it against the xr-standard mapping.
       - [ ] Remaining gaps from CONTROLLERS.md, Gaps (check each against the code first):
-            - [x] Nudge a lever from two buttons (the collective; 2026-12-15). Not yet the
-              throttle stick.
+            - [ ] Nudge the throttle stick from two buttons, as the collective already is.
             - [ ] Lever stops on a button.
-            - [x] Up/down stepping on a hat (2026-12-15).
-            - [x] A radio switch sent as buttons with none for the middle (2026-12-15).
-            - [x] Split pairs of buttons ramp like keys and hats (2026-12-15).
-            - [ ] Built-in profiles, type templates and community defaults (`PRODUCTS` only
-              names models).
+            - [ ] Built-in profiles (`PRODUCTS` only names models).
+            - [ ] Type templates.
+            - [ ] Community defaults.
             - [ ] Look up a guessed setup by browser and OS (`ControllerProfile.madeOn` is
               already recorded).
             - [ ] Rigs: a setup for controllers used together.
@@ -288,36 +280,12 @@ Known issues, to deal with later:
 - [ ] Functions for HOTAS and flight stick buttons (what the T.Flight HOTAS One's buttons do in
       other simulators; each a game action in core `AUX_CONTROLS`, then a default action in the
       seed):
-      - [x] Elevator trim (MSFS puts it on the throttle's rocker): `trim`, a centred lever; held
-        off centre it moves the trim, centred it stays. Keys I and K. Shown in the airplane
-        controls OSD.
-      - [x] Trim on two buttons in the controller setup (2026-12-15): Other way, beside Assign.
-      - [x] Flaps up and down on two buttons (MSFS: two buttons on the throttle's back): step the
-        flaps lever a notch per press, as a split pair of buttons.
       - [ ] Give the HOTAS One's two buttons flaps in the seed, once the owner says which.
-      - [x] Look around with the hat (`lookSide`, `lookUp`, core `look.ts`): held, the view turns,
-        and 3 s after it is let go it glides back to the front; in the chase view
-        the camera goes round and over the aircraft; the ground view still follows the aircraft.
-        Keys Z/X and U/J. Three look modes in Settings > General, Flying: back to the front,
-        stays turned, or MSFS-style quick views.
-      - [x] Recentre the view (`resetView`, key C; MSFS: Reset Cockpit View); changing view and
-        resetting recentre too.
-      - [x] In WebXR, recentre the headset on `resetView` (untried on a headset).
-      - [x] Parking brake toggle, separate from the held wheel brake (MSFS: button A). Key P.
-        Shown in the airplane controls OSD.
-      - [x] Spoilers or airbrake toggle, for gliders and jets (MSFS: button Y). Key O.
-      - [x] Draw the spoilers on the wing: panels stand up 60° on the inner wing (3D models).
-      - [x] The in-game menu or pause on MENU, as on a gamepad's Start (`menu`, a press).
-      - [x] A standard gamepad's Start (button 9) as the default for `menu` (2026-12-15).
-      - [x] Checklist display for full-size aircraft (the key left of 1, core `checklists.ts`).
-      - [x] Checklists as training steps (2026-12-16): before the takeoff (Learn to fly a real
-        plane) and the first lift-off (real helicopter), core `lessons/checklist.ts`.
 - [ ] The easy and trainer levels' own rates are still fixed.
 - [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
       profile, opened from the selection screens, before or during a flight). Built: the FPV
       camera angle, and rates (a quad's Betaflight rates per axis, an airplane's dual rates and
-      expo). Next:
-      - [x] A rate switch: low/high rates on a controller switch (2026-12-15, `rates`).
+      expo).
 - [ ] Realism setting, beside the assist level: relaxed (engine running, ready to go, quick
       resets) or realistic. Each realistic part on its own:
       - [ ] Wind and turbulence, once there are any (flight model step 5).
@@ -339,12 +307,9 @@ Known issues, to deal with later:
 The plan is TREES.md; steps in its order.
 - [ ] Measure trees: fixed camera spots, a baseline per preset, on each device:
       - [ ] A desktop.
-      - [x] The budget phone, and other phones and laptops (2026-12-15: PERFORMANCE.md).
       - [ ] Quest 3.
 - [ ] Smaller tree tiles *(maybe)*: only if the baseline shows culling is too coarse.
-- [x] Check the fade on Low (no antialiasing): trees at the edge of their reach dither as
-      dots. If it shows too much, a longer fade, or a smoother 8 × 8 pattern. 2026-12-16: the
-      8 × 8 pattern (`distanceFade.ts`), for every preset; look at it on Low with `pnpm bench`.
+- [ ] Look at the 8 × 8 tree fade on Low with `pnpm bench` (changed 2026-12-16, DONE.md).
 - [ ] Tree models (apps/tools/asset-pipeline/models/trees.py, our own Blender script): a species family with
       LOD0 leaf cards, LOD1 and hemi-octahedral impostors; KTX2 atlases; alpha to
       coverage. The oak is built end to end (TREES.md Step 3).
@@ -360,19 +325,21 @@ The plan is TREES.md; steps in its order.
       - [ ] Try it and measure it on the devices.
       - [ ] Merge it or drop it.
       - [ ] Marked areas (airfields, places of interest) for the near trees.
-- [ ] Trees modelled by hand in Blender (the oak first): `trees.py` to take trunk and leaves from
-      a .blend, and make every level of detail and the solid parts from that one model, so Low's
-      billboards match what is solid too (TREES.md, What is solid).
+- [ ] Trees modelled by hand in Blender, so Low's billboards match what is solid too (TREES.md,
+      What is solid):
+      - [ ] Model the oak by hand in Blender.
+      - [ ] `trees.py` takes the trunk and leaves from a .blend.
+      - [ ] `trees.py` makes every level of detail and the solid parts from that one model.
 - [ ] Impostors: blend the three nearest views instead of showing the nearest.
 - [ ] `render/vegetation.ts` out of `field.ts`:
-      - [x] Move the old shapes and the planting there too (2026-12-16): the old shapes were
-        gone already; the planting, leaf colours and tree file loading are in `vegetation.ts`.
       - [ ] Build the buffers in a Web Worker.
 - [ ] Wind sway on High.
 - [ ] Autumn atlas.
 - [ ] Winter (bare branches) *(maybe)*.
-- [ ] Tree file v2 (header, species, sorted by tile), made by geodata and named
-      with a format in place.json.
+- [ ] Tree file v2:
+      - [ ] The format: a header, species, sorted by tile.
+      - [ ] Geodata makes it.
+      - [ ] place.json names it with a format.
 - [ ] Trees beyond a map's square:
       - [ ] Short-term stopgap: raise `treeReach` in `apps/tools/geodata/src/place/recipes.ts`
         from `1000` m toward `2000–2500` m (within the 15 MB per-airport budget) to match
@@ -386,16 +353,15 @@ The plan is TREES.md; steps in its order.
 - [ ] More airplanes, including aerobatic ones.
 - [ ] Full cockpits for the full-size aircraft, starting with the tourer. Now boxes: frame,
       window frames, seats, door panels, carpet and headliner (`render/cabin.ts`).
-      - [x] A modelled panel with switches and levers that move (2026-12-15): throttle and
-        mixture knobs, flap lever, master, avionics and magneto switches (switches don't move yet).
+      - [ ] The panel's master, avionics and magneto switches move (the panel is in DONE.md).
 - [ ] Tourer follow-ups:
       - [ ] Tune the spiral and phugoid (big pitch swings hands off).
 - [ ] Helicopter follow-ups (`heliTrainer`, the 450; `heliPiston`, the piston trainer):
       - [ ] A start-up and spool-up procedure: both start spun up at their governed rpm.
-      - [x] A manifold pressure gauge in the helicopter cabin (2026-12-15).
-      - [ ] Validate the estimates (docs/aircraft-open-questions.md) with an RC pilot and a
-        helicopter instructor; the 450 in acro tops out near 360°/s of its 400 (cyclic
-        authority).
+      - [ ] Validate the estimates (docs/aircraft-open-questions.md); the 450 in acro tops out
+        near 360°/s of its 400 (cyclic authority):
+            - [ ] With an RC pilot.
+            - [ ] With a helicopter instructor.
       - [ ] 3D models (original, no maker's trade dress).
       - [ ] Mission mode for the piston trainer.
       - [ ] Playtest and tune the helicopter lessons' steps (`rcHeli.ts`, `realHeli.ts`, now
@@ -432,15 +398,13 @@ The plan is TREES.md; steps in its order.
       and dragging steps in the course list.
       - [ ] Play it on a phone and tune it.
       - [ ] Play it on a desktop and tune it.
-      - [x] Track builder: multi-select (2026-12-16): Shift+click, Ctrl+A; move, turn, delete.
       - [ ] Track builder: a Marshfield track.
       - [ ] One gate component for poles, bars and inclined poles, turned sideways.
       - Then the map editor, indoor maps (Maps) and multiplayer races (Accounts and online).
 - [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead
       (RACING.md, "Multiplayer").
 - [ ] Mission mode (via `Simulation.on` events):
-      - [x] The mission runner and its first trigger events (2026-12-16): core `mission/`, a
-        versioned format with takeoff, landing, zone and gate triggers; nothing plays it yet.
+      - [ ] Play missions in the game: the core runner (DONE.md) is not wired in yet.
       - [ ] Rescues.
       - [ ] Deliveries.
       - [ ] Pursuit.
@@ -460,13 +424,18 @@ The plan is TREES.md; steps in its order.
       - [ ] Hand detail and paint in Blender on top of the generated base.
 
 ## Maps
-- [ ] Terrain: Option 2 (pre-built meshes in the file) or a Web Worker, if meshing at load is
-      slow on phones (0.35 s for Marshfield on desktop). Measure first.
-- [ ] Terrain data: USGS 3DEP 1 m lidar for US maps; Copernicus GLO-30 elsewhere.
+- [ ] Terrain meshing at load (0.35 s for Marshfield on desktop):
+      - [ ] Measure it on phones first.
+      - [ ] If slow: Option 2 (pre-built meshes in the file) or a Web Worker.
+- [ ] Terrain data:
+      - [ ] USGS 3DEP 1 m lidar for US maps.
+      - [ ] Copernicus GLO-30 elsewhere.
 - [ ] Terrain: check the Terrain Tiles attribution wording for each source region.
-- [ ] Shadows: measure High on phones and the Quest 3 now that the scenery's are kept
-      (`sceneryShade.ts`). If they are as cheap there as on desktop, give Medium the scenery's
-      shadows too, perhaps without the 4096 map (it takes 80 MB, the three 120).
+- [ ] Shadows on High, now that the scenery's are kept (`sceneryShade.ts`):
+      - [ ] Measure them on phones.
+      - [ ] Measure them on the Quest 3.
+      - [ ] If they are as cheap there as on desktop, give Medium the scenery's shadows too,
+        perhaps without the 4096 map (it takes 80 MB, the three 120).
 - [ ] Shadows: the streamed world's trees and buildings cast none. They could join the kept
       map: add them to the casters and change the version when a tile loads.
 - [ ] World terrain:
@@ -497,8 +466,11 @@ The plan is TREES.md; steps in its order.
       - [ ] Turned boxes in the physics.
       - [ ] An objects file per map (see Map content boundary in Decide early).
       - [ ] Placing and editing map objects in the editor.
-- [ ] Indoor maps (RACING.md, "Indoor maps"): floor, walls and ceiling, own lights, the room
-      as the flying area; whoop tracks first.
+- [ ] Indoor maps (RACING.md, "Indoor maps"):
+      - [ ] Floor, walls and ceiling.
+      - [ ] Their own lights.
+      - [ ] The room as the flying area.
+      - [ ] Whoop tracks first.
 - [ ] Test field: more reference objects (buildings, hangar; the town airfield has a windsock) once textures and
       models are in; measure each with the `performance` reports.
 
@@ -538,7 +510,9 @@ The plan is TREES.md; steps in its order.
 - [ ] Multiple monitors, for professional simulator setups: in the Electron desktop app (one
       window per monitor; see Multiple simultaneous views in Decide early).
 - [ ] VR headsets (e.g. Quest 3), like Assetto Corsa's OpenVR support; WebXR in the browser.
-- [ ] FPV goggles: split screen, stereoscopic or duplicated.
+- [ ] FPV goggles, split screen (Multiple simultaneous views in Decide early):
+      - [ ] Duplicated image (the default).
+      - [ ] Stereoscopic, with two camera viewports.
 
 ## Accounts and online
 
@@ -547,16 +521,28 @@ shared devices, P3 moderation, P4 lifecycle and privacy, P5 external integration
 
 ### Account owner and LLC
 
-- [ ] Frank, now: check brand and domain availability, choose the sender domain, confirm
-      Cloudflare usage and access, and keep receipts, licenses and ownership records.
-- [ ] Frank, before public registration: arrange market and store privacy review, approve
-      the grace period, privacy notice and terms.
-- [ ] Frank, before public beta, contracts or sales: review liability, state costs and
-      taxes with local advisers and decide whether and when to form an LLC.
-- [ ] If forming an LLC: register it, arrange tax IDs as applicable, open business banking,
-      document IP ownership, and calendar filing and tax deadlines.
-- [ ] Before store enrollment: confirm the publisher and payee, prepare entity verification
-      and tax details, and put domain, billing and service access under the chosen owner.
+- [ ] Frank, now:
+      - [ ] Check brand and domain availability.
+      - [ ] Choose the sender domain.
+      - [ ] Confirm Cloudflare usage and access.
+      - [ ] Keep receipts, licenses and ownership records.
+- [ ] Frank, before public registration:
+      - [ ] Arrange market and store privacy review.
+      - [ ] Approve the grace period.
+      - [ ] Approve the privacy notice and terms.
+- [ ] Frank, before public beta, contracts or sales:
+      - [ ] Review liability, state costs and taxes with local advisers.
+      - [ ] Decide whether and when to form an LLC.
+- [ ] If forming an LLC:
+      - [ ] Register it.
+      - [ ] Arrange tax IDs as applicable.
+      - [ ] Open business banking.
+      - [ ] Document IP ownership.
+      - [ ] Calendar filing and tax deadlines.
+- [ ] Before store enrollment:
+      - [ ] Confirm the publisher and payee.
+      - [ ] Prepare entity verification and tax details.
+      - [ ] Put domain, billing and service access under the chosen owner.
 
 ### P5 setup for Frank
 
@@ -565,90 +551,79 @@ email-only staging test, start with Cloudflare and **one** mail provider. Google
 
 #### Accounts to set up
 
-- [ ] **Cloudflare** — reuse your existing account. Choose the game domain and confirm
-      DNS access. Reserve separate web and API hostnames for staging and production.
-- [ ] **Mail** — sign up for [Resend](https://resend.com/) (recommended) or
-      [Postmark](https://postmarkapp.com/). Add the sending subdomain, copy the provider's
-      DNS records into Cloudflare, verify the domain and create a staging sending key.
-      [Sender setup and DNS](ACCOUNTS.md#staging-first).
-- [ ] **Google sign-in** — in [Google Cloud](https://console.cloud.google.com/), create a
-      testing project, configure branding, audience and test users, then create a Web
-      application OAuth client for each test environment. [Redirects and keys](ACCOUNTS.md#connection-map).
-- [ ] **Later, for native stores** — enroll in Steamworks for the desktop app and ticket
-      key, Apple Developer for iOS and Sign in with Apple, and Google Play Console for
-      Android publishing and achievements. [Native handoff](ACCOUNTS.md#production-and-native-stores).
+- [ ] **Cloudflare** — reuse your existing account:
+      - [ ] Choose the game domain and confirm DNS access.
+      - [ ] Reserve separate web and API hostnames for staging and production.
+- [ ] **Mail** ([Sender setup and DNS](ACCOUNTS.md#staging-first)):
+      - [ ] Sign up for [Resend](https://resend.com/) (recommended) or
+        [Postmark](https://postmarkapp.com/).
+      - [ ] Add the sending subdomain.
+      - [ ] Copy the provider's DNS records into Cloudflare and verify the domain.
+      - [ ] Create a staging sending key.
+- [ ] **Google sign-in**, in [Google Cloud](https://console.cloud.google.com/)
+      ([Redirects and keys](ACCOUNTS.md#connection-map)):
+      - [ ] Create a testing project.
+      - [ ] Configure branding, audience and test users.
+      - [ ] Create a Web application OAuth client for each test environment.
+- [ ] **Later, for native stores** ([Native handoff](ACCOUNTS.md#production-and-native-stores)):
+      - [ ] Enroll in Steamworks for the desktop app and ticket key.
+      - [ ] Enroll in Apple Developer for iOS and Sign in with Apple.
+      - [ ] Enroll in Google Play Console for Android publishing and achievements.
 
 #### Connect staging
 
 - [ ] [Create f-light-staging and configure the Worker](ACCOUNTS.md#staging-first).
       Replace staging D1 and origin placeholders in [wrangler.jsonc](../apps/server/wrangler.jsonc).
-- [ ] Apply remote staging migrations, deploy the staging Worker, bind its API hostname,
-      and enter staging-only secrets. Generate AUTH_SECRET even for email-only testing.
-- [ ] Build and host the staging web app with its own VITE_API_URL. Bind the web hostname.
-- [ ] Verify health, provider flags, real inbox delivery, recovery, linking, sync and deletion.
-      Use test accounts and confirm production data is untouched.
+- [ ] Apply remote staging migrations.
+- [ ] Deploy the staging Worker and bind its API hostname.
+- [ ] Enter staging-only secrets. Generate AUTH_SECRET even for email-only testing.
+- [ ] Build and host the staging web app with its own VITE_API_URL.
+- [ ] Bind the staging web hostname.
+- [ ] Verify on staging, with test accounts:
+      - [ ] Health and provider flags.
+      - [ ] Real inbox delivery and recovery.
+      - [ ] Linking, sync and deletion.
+      - [ ] Production data is untouched.
 
 #### Connect production
 
-- [ ] Complete [launch review](#account-owner-and-llc). Confirm the live sender and issue a
-      new mail key. For Google, create a production project and web client, configure the
-      live callback and complete consent-screen publication and any required verification.
+- [ ] Complete [launch review](#account-owner-and-llc).
+- [ ] Confirm the live sender and issue a new mail key.
+- [ ] For Google: create a production project and web client, configure the live callback,
+      and complete consent-screen publication and any required verification.
 - [ ] [Provision and deploy production](ACCOUNTS.md#production-and-native-stores) with
       f-light-production, new secrets and live origins. Check the target before migrations.
-- [ ] Publish the separate production web build. Verify live login and recovery with a
-      controlled account, confirm sync isolation and check the scheduled cleanup job.
+- [ ] Publish the separate production web build.
+- [ ] Verify live login and recovery with a controlled account.
+- [ ] Confirm sync isolation.
+- [ ] Check the scheduled cleanup job.
 
 ### Accounts
 Decided: email, Google and Steam sign-in (Decide early). Server rule: only
 `apps/server/src/index.ts` and `src/d1/` use Cloudflare APIs, plain SQL in `migrations/`, and
 never store IP addresses. The game stays playable without an account.
-- [x] Server: better-auth in `apps/server`.
-      - [x] Add better-auth (`better-auth/minimal`) with a D1 database adapter (`src/d1/authStore.ts`),
-        kept behind the `Stores` seam (`src/stores/auth.ts`) so a move to Node/Postgres only swaps
-        the adapter.
-      - [x] Plain SQL migrations (`0005_auth.sql`, `0007_handles.sql`) for its tables (users +
-        unique `handle`, sessions, linked accounts, verification codes), matching better-auth's schema.
-      - [x] Mount its routes under `/v1/auth/*` in Hono (updated from `/api/auth/*`: Vite strips
-        `/api` in dev so `/api/v1/auth/*` reaches it, matching every other `/v1/*` route and CORS).
-      - [x] Make sure no IP address or full user agent reaches the database (`disableIpTracking`,
-        session create hook, and D1 adapter sanitization; verified by tests).
-      - [x] Rate limits on auth writes and Steam OpenID routes (`AUTH_RATE_LIMITER` in
-        `wrangler.jsonc`, `allowAuthRequest` in `AppDeps`).
-      - [x] Server tests for auth, email OTP + optional password, unique `@handle`, Google OAuth URL,
-        Steam OpenID/linking/ticket, privacy, and rate limits (`apps/server/test/*.test.ts`).
-      - [x] Document local setup (secrets, `.dev.vars`, routes, tests) in `apps/server/README.md`.
 - [P] Email sign-in (decided: one-time code first, optional password; email delivery service still
       open in Decide early):
-      - [x] The flow on the server (`emailOTP` 6-digit hashed codes, optional password via
-        `POST /v1/account/password` & `change-password`, non-email default display name, server tests).
       - [ ] Configure mail.<domain> with SPF, DKIM and DMARC (p=none, then quarantine after
-        checking alignment reports). Test code delivery and resets through the chosen service.
-      - [x] Resend and Postmark adapters with local terminal fallback. Password reset uses
-        a single-use code. Remaining live checks are in the P5 staging checklist.
-      - [x] Mail wording in every locale (`en`, `es` in `apps/server/src/email.ts`).
-      - [P] A sign-in form in Settings > Account (`AccountPanel.vue`: OTP + optional password);
-        on-screen keyboard for controller-only text entry still remains.
+        checking alignment reports).
+      - [ ] Test code delivery and resets through the chosen service.
+      - [ ] An on-screen keyboard for controller-only text entry in the sign-in form (the form
+        itself is in DONE.md).
 - [P] Google sign-in (OAuth; server provider config wired in `src/auth.ts` and web button wired in
       `AccountPanel.vue`):
       - [ ] A Google Cloud project with an OAuth client and consent screen (Frank's Google
         account).
-      - [ ] Register Google redirects for dev (`http://localhost:5173/v1/auth/callback/google`), staging and production web
-        (`/v1/auth/callback/google`), the Electron app and the Capacitor apps.
-      - [x] The flow in the web game (`startGoogleAuth` in `platform/account.ts`, redirects back to
-        the current URL).
-- [x] Steam sign-in on the web: Steam offers OpenID 2.0, not OAuth, and better-auth has no
-      Steam provider (`src/steamPlugin.ts` + `AccountPanel.vue`).
-      - [x] A small better-auth plugin (`/v1/auth/steam/start` and `/callback`): redirect to
-        Steam with CSRF state cookie, verify with `check_authentication`, read the SteamID,
-        and support explicit `?link=1` linking while signed in.
-      - [x] Fetch the persona name and avatar with the Steam Web API (`GetPlayerSummaries`,
-        `STEAM_WEB_API_KEY` secret); fallback placeholder email `steam-<id>@steam.invalid`.
+      - [ ] Register Google redirects (`/v1/auth/callback/google`):
+            - [ ] Dev (`http://localhost:5173/v1/auth/callback/google`).
+            - [ ] Staging web.
+            - [ ] Production web.
+            - [ ] The Electron app.
+            - [ ] The Capacitor apps.
 - [P] Steam sign-in in the Steam desktop build (Electron):
       - [ ] Get a session ticket from Steamworks (`GetAuthTicketForWebApi`) through the
         Steamworks binding.
-      - [x] Verify it on the server with the Steam Web API (`AuthenticateUserTicket`,
-        `POST /v1/auth/steam/ticket`) and sign in to, or create, the account for that SteamID.
-      - [ ] Sign in silently via the session ticket. Offer email or Google linking in Settings only.
+      - [ ] Sign in silently via the session ticket.
+      - [ ] Offer email or Google linking in Settings only.
 - [ ] Sign-in in the Electron and Capacitor apps: Google refuses sign-in inside embedded web
       views, so open the system browser and come back to the app (a custom URL scheme or deep
       link, or a loopback address on desktop).
@@ -657,43 +632,36 @@ never store IP addresses. The game stays playable without an account.
         Links).
       - [ ] Keep the session safely: Electron `safeStorage`; secure storage on mobile.
 - [P] Account screen in Settings (`AccountPanel.vue`, `en` + `es` locales):
-      - [x] Sign in (email OTP, optional password, Google, Steam), sign out, and who is signed in.
-      - [x] Linked sign-in methods: link and unlink Google and Steam, optional password (never
-        unlink the last one; enforced both in UI and server-side via `allowUnlinkingAll: false`).
-      - [x] Display name and unique `@handle` (`@f-light/core/account`, live availability check,
-        `PATCH /v1/account/identity`).
-      - [x] Schedule or cancel deletion (`POST /v1/account/deletion`), and export my data (`GET /v1/account/export`
-        downloading `f-light-account.json`).
       - [ ] A "sign in to keep your progress on all devices" note on the welcome screen and
         after a first result worth keeping (never a wall before playing).
-- [P] Finish P1 verification. Test Google cancellation, session expiry and account switching,
-      progress preservation and the localized collision flow in a browser. Verify email-only access after unlinking.
-- [ ] Implement name suggestions, optional persona import and consistent cross-platform labels.
+- [P] Finish P1 verification in a browser:
+      - [ ] Google cancellation.
+      - [ ] Session expiry.
+      - [ ] Account switching.
+      - [ ] Progress preservation.
+      - [ ] The localized collision flow.
+      - [ ] Email-only access after unlinking.
+- [ ] Name suggestions.
+- [ ] Optional persona import.
+- [ ] Consistent cross-platform labels.
 - [ ] Before deploying P3, apply migration 0008_handle_holds.sql to the target D1 database.
-      Review existing names against the [moderation rules](ACCOUNTS.md#public-names) before public launch.
+- [ ] Before public launch, review existing names against the
+      [moderation rules](ACCOUNTS.md#public-names).
 - [ ] Add Sign in with Apple before iOS. Keep mobile achievement bridges separate from auth.
 - [ ] Before deploying P4, apply 0009_account_deletion.sql and verify the scheduled purge
-      in staging. Test live OAuth redirects, first Steam launch and cancellation on another device.
+      in staging.
+- [ ] Test live OAuth redirects.
+- [ ] Test the first Steam launch.
+- [ ] Test cancellation on another device.
 - [ ] Review [registration and retention](ACCOUNTS.md#registration-and-retention) with a privacy
       reviewer. Check guest telemetry before age is known, existing accounts, age assurance,
       store deletion requirements and additional countries before opening registration.
-- [ ] P2 device QA: check phone, tablet, desktop and headset layouts on real hardware.
-      Try a controller over USB and Bluetooth, including browsers reporting identical layouts.
-      Check sign-out across multiple tabs and confirm the next player starts with clean progress.
-- [x] Profile sync: implement `ProfileStore` against the server (core `profile.ts` +
-      `profileMerge.ts`; `platform/syncProfileStore.ts`):
-      - [x] Server: get and save a profile per account (`GET`/`PUT /v1/profile`, `0006_profiles.sql`,
-        `src/stores/profiles.ts`, `src/d1/profileStore.ts`), with `version`, `updatedAt`, and
-        optimistic concurrency (`expectedUpdatedAt` → `409 conflict` with server `current`).
-      - [x] Web: `syncingProfileStore` keeps the local profile, syncs on start, on sign-in,
-        1.5 s after edits, and when returning online (`window.online`).
-      - [x] Conflicts and guest first-sign-in merge through `mergeProfile` (`packages/core/src/profileMerge.ts`:
-        monotonic `mergeProgress`, 3-way key-wise `controllers`/`setups`, 3-way field-wise preferences;
-        see [profile scope](ACCOUNTS.md#profile-sync)).
-      - [x] Error reporting for sync (`reportError` with `code: 'profile_sync'`).
-- [P] Link the telemetry install id to the account on sign-in (ARCHITECTURE.md, Account sync):
-      server endpoint (`POST /v1/account/install`) and client call on sign-in / telemetry opt-in are
-      in; privacy policy wording remains.
+- [ ] P2 device QA:
+      - [ ] Phone, tablet, desktop and headset layouts on real hardware.
+      - [ ] A controller over USB and Bluetooth, including browsers reporting identical layouts.
+      - [ ] Sign-out across multiple tabs; the next player starts with clean progress.
+- [ ] Privacy policy wording for linking the telemetry install id to the account on sign-in
+      (ARCHITECTURE.md, Account sync; the endpoint and client call are in DONE.md).
 - [ ] Publish privacy and terms pages covering stored fields, telemetry linking, retention,
       age requirements, export and deletion. Keep IP addresses out of storage.
 
@@ -749,8 +717,10 @@ before building further.
       - [ ] Steamworks partner account and app (Frank: the account and its app fee are his).
       - [ ] Steam achievements through `GameAccountBridge` (`syncAchievements`), with the
         `platformIds` in `data/tutorials.json`.
-      - [ ] Steam Input and Steam Deck: controller-first menus, the Deck's screen size, and
-        the on-screen keyboard for text fields.
+      - [ ] Steam Input and Steam Deck:
+            - [ ] Controller-first menus.
+            - [ ] The Deck's screen size.
+            - [ ] The on-screen keyboard for text fields.
       - [ ] Upload builds with SteamPipe (depots per OS); a beta branch for testing.
       - [ ] Store page assets (capsules, screenshots, trailer).
 - [ ] Packaging (tool, OSes and distribution as decided in Decide early):
@@ -769,9 +739,9 @@ before building further.
       - [ ] In-world UI (the DOM is not visible in immersive VR).
       - [ ] Headset cameras for Ground and Cockpit.
       - [ ] No Chase view (motion sickness).
-      - [P] Capture controls in the 3D scene: the manager's VR check shows the remotes' raw
-        channels and expected names, but saving happens on the manager page; naming and choosing
-        actions inside VR remain.
+      - [ ] Capture controls in the 3D scene: naming and choosing actions inside VR (the
+        manager's VR check already shows the remotes' raw channels and expected names; saving
+        happens on the manager page).
       - [ ] Optional HTTPS dev server on the LAN: choose a plugin only if the documented
         `adb reverse` and browser-flag options are insufficient.
 - [ ] PC VR in the browser (Chrome and Edge run WebXR on OpenXR, e.g. SteamVR).
@@ -801,8 +771,10 @@ before building further.
 - [ ] Mode screen could be skipped while only Free flight is available.
 - [ ] Disclose paid placement next to the radios link if it applies.
 - [ ] Export screenshots or PDFs from the live design if needed.
-- [ ] Account screen and sign-in (Accounts): sign-in choices, linked methods, controller-only
-      code entry.
+- [ ] Account screen and sign-in (Accounts):
+      - [ ] Sign-in choices.
+      - [ ] Linked methods.
+      - [ ] Controller-only code entry.
 
 ## Geodata
 
@@ -836,12 +808,10 @@ before building further.
       select mountain strips, canyons, islands, and sloped bush airfields to build `terrain.bin`
       (and high-zoom terrain tiles) from USGS 3DEP 1 m LiDAR or regional high-res DEMs instead of
       only AWS Terrarium (~10–30 m), preserving crisp ridge lines and real runway slope.
+      - [ ] `terrain.bin` from them for the chosen POIs.
+      - [ ] High-zoom terrain tiles from them.
 - [ ] **Tree exclusion from buildings & streets (auto + manual):** coarse 10 m ESA WorldCover pixels
       can place trees inside buildings or on roads.
-      - [x] Automatically exclude streamed/built trees overlapping building footprints (`FLWB` /
-        `buildings.json` for built places; OSM buildings for the world's tree tiles).
-      - [x] Automatically exclude trees in OSM road corridors (from the `transportation` layer
-        already present in cached OpenFreeMap `z14` `.pbf` tiles), for the world's tree tiles.
       - [ ] Roads for built places' trees too, from a source that may ship in place bundles (OSM
         is ODbL; see On-demand world tiles in prod).
       - [ ] Manual tree-exclusion polygon overrides per POI in `apps/tools/geodata` for
@@ -919,8 +889,6 @@ before building further.
       - [ ] Create and rename.
       - [ ] Inspect the footprint on the map.
       - [ ] Update.
-      - [x] Archive (2026-12-15): the Places manager's Archive moves a place to
-        `data/places-archive/`. Delete is by hand.
 - [ ] One-click sync / publish to `f-light-simulator` (or trigger `@f-light/tools ground` / export
       a POI package directly into the simulator's expected path or R2 bucket).
 - [ ] Support importing custom imagery (e.g. personal drone orthophotos such as El Salvador) into

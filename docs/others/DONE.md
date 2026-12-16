@@ -2,6 +2,20 @@
 
 Finished items, moved here from [TODO.md](../TODO.md) and kept in its section order.
 
+## Bugs and checks
+- [x] "Loading…" over the menu after Fly is tapped, until the flight is up (2026-12-16,
+      `inGame.starting`).
+- [x] The first preset on slow phones goes down sooner when far too slow (2026-12-16): under
+      20 fps for 10 s steps the preset down without waiting the 20 s (`VERY_SLOW_SECONDS`), so
+      about 15 s with the settling.
+- [x] A better first preset guess when the browser does not tell the memory (2026-12-16): phones
+      with a budget graphics chip start on Low (core `gpu.ts`).
+- [x] A CI job for what does not need a GPU: tests, type checks, the smoke test (2026-12-16,
+      `.github/workflows/check.yml`: `pnpm check --full` on pull requests and by hand, not on
+      every push to main).
+- [x] Window bands and roofs no longer show through the boundary wall from outside the flying
+      area (2026-12-16): the wall has twice their depth bias (`boundary.ts`).
+
 ## Flight simulator
 - [x] Realistic Tourer flap travel tapers from full to zero between 40 and 55 m/s equivalent airspeed (2026-12-15).
 - [x] Realistic airplanes start parked and taxi with rudder steering and manual brakes by default (2026-12-15).
@@ -137,6 +151,34 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] Controller chip only while a controller is the active input (2026-12-15).
 - [x] Keyboard spring throttle for drones (2026-12-15): a Settings switch; the power goes back to half
       when the keys are let go.
+- [x] Controller gaps (2026-12-15): nudge a lever from two buttons (the collective), up/down
+      stepping on a hat, a radio switch sent as buttons with none for the middle, split pairs of
+      buttons ramp like keys and hats.
+- [x] Functions for HOTAS and flight stick buttons:
+      - [x] Elevator trim (MSFS puts it on the throttle's rocker): `trim`, a centred lever; held
+        off centre it moves the trim, centred it stays. Keys I and K. Shown in the airplane
+        controls OSD.
+      - [x] Trim on two buttons in the controller setup (2026-12-15): Other way, beside Assign.
+      - [x] Flaps up and down on two buttons (MSFS: two buttons on the throttle's back): step the
+        flaps lever a notch per press, as a split pair of buttons.
+      - [x] Look around with the hat (`lookSide`, `lookUp`, core `look.ts`): held, the view turns,
+        and 3 s after it is let go it glides back to the front; in the chase view
+        the camera goes round and over the aircraft; the ground view still follows the aircraft.
+        Keys Z/X and U/J. Three look modes in Settings > General, Flying: back to the front,
+        stays turned, or MSFS-style quick views.
+      - [x] Recentre the view (`resetView`, key C; MSFS: Reset Cockpit View); changing view and
+        resetting recentre too.
+      - [x] In WebXR, recentre the headset on `resetView` (untried on a headset).
+      - [x] Parking brake toggle, separate from the held wheel brake (MSFS: button A). Key P.
+        Shown in the airplane controls OSD.
+      - [x] Spoilers or airbrake toggle, for gliders and jets (MSFS: button Y). Key O.
+      - [x] Draw the spoilers on the wing: panels stand up 60° on the inner wing (3D models).
+      - [x] The in-game menu or pause on MENU, as on a gamepad's Start (`menu`, a press).
+      - [x] A standard gamepad's Start (button 9) as the default for `menu` (2026-12-15).
+      - [x] Checklist display for full-size aircraft (the key left of 1, core `checklists.ts`).
+      - [x] Checklists as training steps (2026-12-16): before the takeoff (Learn to fly a real
+        plane) and the first lift-off (real helicopter), core `lessons/checklist.ts`.
+- [x] Aircraft setup: a rate switch, low/high rates on a controller switch (2026-12-15, `rates`).
 
 ## Trees and vegetation
 - [x] Tree draw-call readout: `?debug=1` shows draw calls, instances and triangles per pass
@@ -154,6 +196,12 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       `buildings.json` footprints (core `buildingCover`); the world's tree tiles off OSM buildings
       and road corridors from the cached OpenFreeMap tiles (core `treesClearOf`,
       geodata `place/treeClearings.ts`).
+- [x] Trees measured on the budget phone, and other phones and laptops (2026-12-15:
+      PERFORMANCE.md).
+- [x] The tree fade on Low uses a smoother 8 × 8 pattern (2026-12-16, `distanceFade.ts`), for
+      every preset.
+- [x] The planting, leaf colours and tree file loading moved to `render/vegetation.ts`
+      (2026-12-16); the old shapes were gone already.
 
 ## Aircraft and modes
 - [x] Training progress sync (2026-12-15). Tested a stale second device against memory
@@ -229,6 +277,12 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
 - [x] Already in, found while checking (2026-12-15): the 3D models' moving surfaces and prop
       from the mixer, and a prop disc when spinning (`render/movingParts.ts`), the tourer's
       included.
+- [x] Tourer cockpit: a modelled panel (2026-12-15): throttle and mixture knobs, flap lever,
+      master, avionics and magneto switches (the switches don't move yet: TODO.md).
+- [x] A manifold pressure gauge in the helicopter cabin (2026-12-15).
+- [x] Track builder: multi-select (2026-12-16): Shift+click, Ctrl+A; move, turn, delete.
+- [x] The mission runner and its first trigger events (2026-12-16): core `mission/`, a versioned
+      format with takeoff, landing, zone and gate triggers; nothing plays it yet (TODO.md).
 
 ## Screen and settings
 - [x] Unassigned standard gamepad B opens the flight menu (2026-12-15).
@@ -486,3 +540,61 @@ Finished items, moved here from [TODO.md](../TODO.md) and kept in its section or
       production templates. Verified local terminal OTP, export, deletion scheduling and
       cancellation, sign-out and Google redirect generation. Both remote targets passed
       dry runs with placeholder settings. Live integrations remain in TODO.
+
+- [x] Server: better-auth in `apps/server`.
+      - [x] Add better-auth (`better-auth/minimal`) with a D1 database adapter (`src/d1/authStore.ts`),
+        kept behind the `Stores` seam (`src/stores/auth.ts`) so a move to Node/Postgres only swaps
+        the adapter.
+      - [x] Plain SQL migrations (`0005_auth.sql`, `0007_handles.sql`) for its tables (users +
+        unique `handle`, sessions, linked accounts, verification codes), matching better-auth's schema.
+      - [x] Mount its routes under `/v1/auth/*` in Hono (updated from `/api/auth/*`: Vite strips
+        `/api` in dev so `/api/v1/auth/*` reaches it, matching every other `/v1/*` route and CORS).
+      - [x] Make sure no IP address or full user agent reaches the database (`disableIpTracking`,
+        session create hook, and D1 adapter sanitization; verified by tests).
+      - [x] Rate limits on auth writes and Steam OpenID routes (`AUTH_RATE_LIMITER` in
+        `wrangler.jsonc`, `allowAuthRequest` in `AppDeps`).
+      - [x] Server tests for auth, email OTP + optional password, unique `@handle`, Google OAuth URL,
+        Steam OpenID/linking/ticket, privacy, and rate limits (`apps/server/test/*.test.ts`).
+      - [x] Document local setup (secrets, `.dev.vars`, routes, tests) in `apps/server/README.md`.
+- [x] Email sign-in on the server: `emailOTP` 6-digit hashed codes, optional password via
+      `POST /v1/account/password` & `change-password`, non-email default display name, server
+      tests.
+- [x] Resend and Postmark adapters with local terminal fallback. Password reset uses a
+      single-use code. Remaining live checks are in the P5 staging checklist (TODO.md).
+- [x] Mail wording in every locale (`en`, `es` in `apps/server/src/email.ts`).
+- [x] A sign-in form in Settings > Account (`AccountPanel.vue`: OTP + optional password); the
+      on-screen keyboard for controller-only entry is still in TODO.md.
+- [x] Google sign-in flow in the web game (`startGoogleAuth` in `platform/account.ts`, redirects
+      back to the current URL).
+- [x] Steam sign-in on the web: Steam offers OpenID 2.0, not OAuth, and better-auth has no
+      Steam provider (`src/steamPlugin.ts` + `AccountPanel.vue`).
+      - [x] A small better-auth plugin (`/v1/auth/steam/start` and `/callback`): redirect to
+        Steam with CSRF state cookie, verify with `check_authentication`, read the SteamID,
+        and support explicit `?link=1` linking while signed in.
+      - [x] Fetch the persona name and avatar with the Steam Web API (`GetPlayerSummaries`,
+        `STEAM_WEB_API_KEY` secret); fallback placeholder email `steam-<id>@steam.invalid`.
+- [x] Steam desktop ticket verified on the server with the Steam Web API
+      (`AuthenticateUserTicket`, `POST /v1/auth/steam/ticket`); signs in to, or creates, the
+      account for that SteamID.
+- [x] Account screen in Settings (`AccountPanel.vue`, `en` + `es` locales):
+      - [x] Sign in (email OTP, optional password, Google, Steam), sign out, and who is signed in.
+      - [x] Linked sign-in methods: link and unlink Google and Steam, optional password (never
+        unlink the last one; enforced both in UI and server-side via `allowUnlinkingAll: false`).
+      - [x] Display name and unique `@handle` (`@f-light/core/account`, live availability check,
+        `PATCH /v1/account/identity`).
+      - [x] Schedule or cancel deletion (`POST /v1/account/deletion`), and export my data (`GET /v1/account/export`
+        downloading `f-light-account.json`).
+- [x] Profile sync: implement `ProfileStore` against the server (core `profile.ts` +
+      `profileMerge.ts`; `platform/syncProfileStore.ts`):
+      - [x] Server: get and save a profile per account (`GET`/`PUT /v1/profile`, `0006_profiles.sql`,
+        `src/stores/profiles.ts`, `src/d1/profileStore.ts`), with `version`, `updatedAt`, and
+        optimistic concurrency (`expectedUpdatedAt` → `409 conflict` with server `current`).
+      - [x] Web: `syncingProfileStore` keeps the local profile, syncs on start, on sign-in,
+        1.5 s after edits, and when returning online (`window.online`).
+      - [x] Conflicts and guest first-sign-in merge through `mergeProfile` (`packages/core/src/profileMerge.ts`:
+        monotonic `mergeProgress`, 3-way key-wise `controllers`/`setups`, 3-way field-wise preferences;
+        see [profile scope](ACCOUNTS.md#profile-sync)).
+      - [x] Error reporting for sync (`reportError` with `code: 'profile_sync'`).
+- [x] Telemetry install id linked to the account on sign-in: server endpoint
+      (`POST /v1/account/install`) and client call on sign-in / telemetry opt-in (privacy policy
+      wording is in TODO.md).
