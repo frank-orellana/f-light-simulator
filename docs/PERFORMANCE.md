@@ -283,6 +283,23 @@ the fourth tint component with 1, so distant field trees all used the tall silho
 its crop. After d6795ec the shader selects the actual kind, including index 0. Recheck
 distant views against that version before attributing a change in pixel cost to another fix.
 
+### Rebuilt Marshfield check, 2026-12-16
+
+After rebasing onto 0d44ae3, keep main's updated reference for the rebuilt tree data.
+On bd7732d all 27 desktop scenes passed with the original thresholds. The complete Low,
+Medium and High routes measured 77, 182 and 178 median draws and 88.5k, 166.8k and
+208.7k median triangles. These supersede the earlier flight counts.
+
+Full-screen Chrome checks with the corrected distant tree shapes, in order, fps:
+
+| Device | Overview | Flight | Woods | Chase |
+|---|---:|---:|---:|---:|
+| BV Low 720 x 360 | 22.5 | 23.7 | 15.1 | 26.4 |
+| S21 Ultra High 3198 x 1440 | 47.4 | 39.9 | 19.3 | 59.0 |
+
+All eight settled without interruptions or errors. These are compatibility checks.
+Tree placement also changed, so the measurements do not isolate the atlas fix.
+
 ### Remaining experiments
 
 1. Filtering invisible trees alone has limited potential in woods. After deferring training,
