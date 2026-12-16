@@ -10,7 +10,7 @@ import { CONTROLLER_TYPES, readControllerFile, usesStickMode, withDeadZones, typ
 import { downloadController, madeOnHere } from './controllerFile';
 import { t } from '../i18n';
 import { raw } from './live';
-import { defaultControllerName } from './controllerName';
+import { defaultControllerName, knownModelName } from './controllerName';
 import AuxDemo from './AuxDemo.vue';
 import { auxValue } from './auxValue';
 import LiveControls from './LiveControls.vue';
@@ -78,7 +78,7 @@ watch(mode, (now, was) => {
 /** A radio flown in another mode than it was calibrated in: worth a reminder (see the note). */
 const modeMismatch = computed(() => type.value === 'radio' && !!saved && calibratedMode.value !== mode.value);
 
-const placeholder = computed(() => defaultControllerName(props.info, props.index, type.value));
+const placeholder = computed(() => defaultControllerName(props.info, props.deviceKey, props.index, type.value));
 const usbIds = computed(() => {
   const { vendor, vendorId, productId, relay } = props.info;
   const maker = relay ? t.relayedBy(relay.firmware, relay.board) : vendor;
@@ -136,7 +136,7 @@ const usual = computed(() => {
   if (!k?.profile.mapping) return null;
   // A radio or gamepad follows the pilot's mode; a flight stick keeps its axes (knownSetup).
   const m = inMode(copyMapping(k.profile.mapping), k.profile.mode ?? DEFAULT_STICK_MODE, mode.value, k.profile.type);
-  return { name: k.match.model.name, type: k.profile.type, mapping: m };
+  return { name: knownModelName(k.match), type: k.profile.type, mapping: m };
 });
 const usualDiffers = computed(() => !!usual.value && JSON.stringify(usual.value.mapping) !== JSON.stringify(copyMapping(mapping.value)));
 function loadUsual() {

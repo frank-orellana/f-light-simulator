@@ -84,7 +84,7 @@ import TrainingHud, { type TrainingInputKind } from './ui/TrainingHud.vue';
 import TrainingSummary from './ui/TrainingSummary.vue';
 import RaceHud from './ui/RaceHud.vue';
 import RaceSummary from './ui/RaceSummary.vue';
-import { savedControllerLabel } from './ui/controllerName';
+import { knownModelName, savedControllerLabel } from './ui/controllerName';
 import { guardBackButton, pressEscape } from './platform/backButton';
 
 /** The aircraft was put somewhere (any reset): a race must not count gates across the jump. */
@@ -165,8 +165,9 @@ const suggestCalibration = computed(() =>
 const knownPrompt = computed(() => {
   const k = padKnown.value;
   if (!k) return t.newController(padName.value);
-  return k.flies ? (k.match.quality === 'exact' ? t.knownController.exact : t.knownController.close)(k.match.model.name)
-    : t.knownController.guess(k.match.model.name);
+  const name = knownModelName(k.match);
+  return k.flies ? (k.match.quality === 'exact' ? t.knownController.exact : t.knownController.close)(name)
+    : t.knownController.guess(name);
 });
 /** Keeps the known setup as the player's own, without opening the setup. */
 function keepKnown() {

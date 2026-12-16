@@ -11,7 +11,7 @@ import {
 } from '@f-light/core/input';
 import { calibrationKey, mappingInMode, type Profile } from '@f-light/core/profile';
 import { track } from '../platform/telemetry';
-import { defaultControllerName } from '../ui/controllerName';
+import { defaultControllerName, knownModelName } from '../ui/controllerName';
 import { raw } from '../ui/live';
 import { knownFor, selectedKnown, system } from './knownControllers';
 import type { InputSource } from './sources';
@@ -46,8 +46,10 @@ export function useGamepad(profile: Ref<Profile>) {
     return known?.flies ? { ...known.profile, ...(saved?.name && { name: saved.name }) } : saved;
   };
   const mappingOf = (p: ConnectedPad) => mappingInMode(configOf(p), profile.value.stickMode);
-  const nameOf = (p: ConnectedPad) => configOf(p)?.name ?? knownOf(p)?.match.model.name
-    ?? defaultControllerName(p.info, p.index, configOf(p)?.type);
+  const nameOf = (p: ConnectedPad) => {
+    const known = knownOf(p);
+    return configOf(p)?.name ?? (known ? knownModelName(known.match) : defaultControllerName(p.info, p.key, p.index, configOf(p)?.type));
+  };
 
   /** The selected controller's saved config for its model, if any. */
   const config = computed(() => (pad.value ? configOf(pad.value) : undefined));

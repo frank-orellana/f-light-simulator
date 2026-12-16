@@ -377,6 +377,7 @@ export const en = {
   },
   controllerName: 'Name',
   controllerKinds: { radio: 'Radio', gamepad: 'Gamepad', flightstick: 'Flight stick', yoke: 'Yoke', wheel: 'Wheel' },
+  xboxStyleController: 'Xbox-style controller',
   numberedController: (kind: string, n: number) => `${kind} ${n}`,
   copySetupFrom: 'Start from another of your controllers',
   chooseController: 'Choose a controller…',

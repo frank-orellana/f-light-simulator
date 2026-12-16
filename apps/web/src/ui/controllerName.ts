@@ -1,9 +1,16 @@
-import { describeKey, type ControllerInfo } from '@f-light/core/controllerInfo';
+import { describeKey, isSharedKey, type ControllerInfo } from '@f-light/core/controllerInfo';
+import type { LayoutMatchResult } from '@f-light/core/controllers/match';
 import { calibrationModel, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
 
+/** What to call a model the controller database knows: one entry stands for every Xbox-style
+ *  controller, where the browser hides which it is. */
+export const knownModelName = (match: LayoutMatchResult) =>
+  (isSharedKey(match.layout.match.key) ? t.xboxStyleController : match.model.name);
+
 /** The product name when the controller reports a useful one, else e.g. "Radio 1". */
-export function defaultControllerName(info: ControllerInfo, index: number, type?: ControllerType | null) {
+export function defaultControllerName(info: ControllerInfo, key: string, index: number, type?: ControllerType | null) {
+  if (isSharedKey(key)) return t.xboxStyleController;
   if (info.relay) return t.radioVia(info.relay.firmware);
   if (info.name) return info.name;
   const kind = type ?? info.type;
@@ -15,7 +22,8 @@ export function defaultControllerName(info: ControllerInfo, index: number, type?
  * the name hides it, and the kind. connected: what the plugged-in controller calls itself.
  */
 export function savedControllerLabel(key: string, c: ControllerProfile, connected?: string) {
-  const model = c.product || connected || describeKey(calibrationModel(key));
+  const id = calibrationModel(key);
+  const model = isSharedKey(id) ? t.xboxStyleController : c.product || connected || describeKey(id);
   const title = c.name || model;
   return { title, detail: [c.name ? model : '', t.controllerKinds[c.type]].filter(Boolean).join(' · ') };
 }
