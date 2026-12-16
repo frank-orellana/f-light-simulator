@@ -1,5 +1,7 @@
 # To do
 
+**Frank:** [P5 accounts and deployment checklist](#p5-setup-for-frank) · [LLC and launch decisions](#account-owner-and-llc)
+
 Features still to build, roughly in order within each section. Design notes for several of
 them are in ARCHITECTURE.md ("Seams for later features"). Ideas marked *(maybe)* may never be
 built, but are listed so today's design doesn't rule them out.
@@ -547,8 +549,6 @@ shared devices, P3 moderation, P4 lifecycle and privacy, P5 external integration
 
 - [ ] Frank, now: check brand and domain availability, choose the sender domain, confirm
       Cloudflare usage and access, and keep receipts, licenses and ownership records.
-- [ ] Frank, before beta: confirm the mail provider, configure DNS and secrets, and
-      complete the Google project and redirect checklist below.
 - [ ] Frank, before public registration: arrange market and store privacy review, approve
       the grace period, privacy notice and terms.
 - [ ] Frank, before public beta, contracts or sales: review liability, state costs and
@@ -558,13 +558,45 @@ shared devices, P3 moderation, P4 lifecycle and privacy, P5 external integration
 - [ ] Before store enrollment: confirm the publisher and payee, prepare entity verification
       and tax details, and put domain, billing and service access under the chosen owner.
 
-- [ ] [P5 staging](ACCOUNTS.md#p5-setup). Frank chooses hostnames, verifies the sender and
-      creates provider credentials. Replace staging placeholders, migrate its D1 and verify
-      delivery, redirects, sync, recovery and scheduled deletion with test accounts.
-- [ ] Production deployment:
-      - [ ] Cloudflare Worker deployed.
-      - [ ] D1 database and the remote migrations.
-      - [ ] Secrets in the Worker (auth secret, Google client secret, Steam Web API key).
+### P5 setup for Frank
+
+[Local testing](ACCOUNTS.md#local-development) works without external accounts. For an
+email-only staging test, start with Cloudflare and **one** mail provider. Google is optional.
+
+#### Accounts to set up
+
+- [ ] **Cloudflare** — reuse your existing account. Choose the game domain and confirm
+      DNS access. Reserve separate web and API hostnames for staging and production.
+- [ ] **Mail** — sign up for [Resend](https://resend.com/) (recommended) or
+      [Postmark](https://postmarkapp.com/). Add the sending subdomain, copy the provider's
+      DNS records into Cloudflare, verify the domain and create a staging sending key.
+      [Sender setup and DNS](ACCOUNTS.md#staging-first).
+- [ ] **Google sign-in** — in [Google Cloud](https://console.cloud.google.com/), create a
+      testing project, configure branding, audience and test users, then create a Web
+      application OAuth client for each test environment. [Redirects and keys](ACCOUNTS.md#connection-map).
+- [ ] **Later, for native stores** — enroll in Steamworks for the desktop app and ticket
+      key, Apple Developer for iOS and Sign in with Apple, and Google Play Console for
+      Android publishing and achievements. [Native handoff](ACCOUNTS.md#production-and-native-stores).
+
+#### Connect staging
+
+- [ ] [Create f-light-staging and configure the Worker](ACCOUNTS.md#staging-first).
+      Replace staging D1 and origin placeholders in [wrangler.jsonc](../apps/server/wrangler.jsonc).
+- [ ] Apply remote staging migrations, deploy the staging Worker, bind its API hostname,
+      and enter staging-only secrets. Generate AUTH_SECRET even for email-only testing.
+- [ ] Build and host the staging web app with its own VITE_API_URL. Bind the web hostname.
+- [ ] Verify health, provider flags, real inbox delivery, recovery, linking, sync and deletion.
+      Use test accounts and confirm production data is untouched.
+
+#### Connect production
+
+- [ ] Complete [launch review](#account-owner-and-llc). Confirm the live sender and issue a
+      new mail key. For Google, create a production project and web client, configure the
+      live callback and complete consent-screen publication and any required verification.
+- [ ] [Provision and deploy production](ACCOUNTS.md#production-and-native-stores) with
+      f-light-production, new secrets and live origins. Check the target before migrations.
+- [ ] Publish the separate production web build. Verify live login and recovery with a
+      controlled account, confirm sync isolation and check the scheduled cleanup job.
 
 ### Accounts
 Decided: email, Google and Steam sign-in (Decide early). Server rule: only

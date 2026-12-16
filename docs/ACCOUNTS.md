@@ -130,6 +130,33 @@ create a Web application OAuth client, and register the exact redirect
 `apps/server/.dev.vars`. Use the actual Vite port in both places if it changes.
 The base URL is an origin without the dev proxy prefix. Never share secret values in chat.
 
+### Connection map
+
+Track completion in [Frank's checklist](TODO.md#p5-setup-for-frank). Replace `yourdomain` with
+the registered domain. Keep each web/API pair on the same site for session cookies.
+
+| Setting | Staging | Production |
+| --- | --- | --- |
+| Worker name | f-light-server-staging | f-light-server-production |
+| D1 database bound as DB | f-light-staging | f-light-production |
+| Worker ALLOWED_ORIGINS | https://staging.yourdomain | https://play.yourdomain |
+| Worker AUTH_BASE_URL and web build VITE_API_URL | https://api-staging.yourdomain | https://api.yourdomain |
+| Google authorized redirect URI | https://api-staging.yourdomain/v1/auth/callback/google | https://api.yourdomain/v1/auth/callback/google |
+
+In [wrangler.jsonc](../apps/server/wrangler.jsonc), edit only the target's `env` block.
+Each D1 ID goes in `d1_databases[0].database_id`. Put origins, `EMAIL_PROVIDER`,
+`EMAIL_FROM` and optional `GOOGLE_CLIENT_ID` in that environment's `vars`.
+Put `AUTH_SECRET`, `EMAIL_API_KEY` and optional `GOOGLE_CLIENT_SECRET` in Worker secrets.
+Use a password manager to generate a different random 64-character auth secret for each
+environment. No provider issues this value. Only the public API origin goes into Vite.
+
+After each Worker deployment, attach the API hostname to that Worker using
+[Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
+For the web host, one option is two [Cloudflare Pages projects](https://developers.cloudflare.com/pages/get-started/direct-upload/).
+Upload the matching build output to each project and add its web hostname under Custom domains.
+Check the project's asset limits before choosing this host. The Worker deploy command
+does not publish the game.
+
 ### Staging first
 
 Frank can reuse his Cloudflare account. Choose HTTPS web and API hosts under the same
@@ -148,7 +175,7 @@ Keep staging restricted to testers and use synthetic profiles.
    such as `mail.yourdomain` with the provider's SPF and DKIM records. Start DMARC at
    `p=none`, confirm alignment and review reports before moving to quarantine. Leave
    unrelated domain mail records alone. Add `EMAIL_PROVIDER` (`resend` or `postmark`)
-   and `EMAIL_FROM` (a verified mailbox) to staging vars. Use a sending-only Resend key
+   and `EMAIL_FROM` (a verified mailbox) to staging vars. Use a [sending-only Resend key](https://resend.com/docs/dashboard/api-keys/introduction)
    or Postmark server token for `EMAIL_API_KEY`.
 4. For Google, create a staging web client. Register the exact API origin followed by
    `/v1/auth/callback/google`. Set `GOOGLE_CLIENT_ID` in the staging vars. Keep secrets
@@ -179,6 +206,35 @@ After staging and the privacy review, repeat with `--env production`, database
 reuse staging sessions or data. See [Worker environments](https://developers.cloudflare.com/workers/wrangler/environments/)
 and [Google redirects](https://developers.google.com/identity/protocols/oauth2/web-server).
 
+From `apps/server`, create the production D1 database once. Copy its ID into the production
+block and fill in the live values from the [connection map](#connection-map) before continuing.
+Omit the Google secret if Google is disabled. Check the target with `pnpm exec wrangler whoami` first.
+
+```sh
+pnpm exec wrangler d1 create f-light-production --env production --no-update-config
+# Stop here to enter the new database ID and production variables.
+pnpm exec wrangler d1 migrations apply f-light-production --env production --remote
+pnpm exec wrangler deploy --env production --dry-run
+pnpm exec wrangler deploy --env production
+pnpm exec wrangler secret put EMAIL_API_KEY --env production
+pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET --env production
+pnpm exec wrangler secret put AUTH_SECRET --env production
+```
+
+Build from the repository root in PowerShell. Use the staging origin for staging.
+Publish `apps/web/dist` to the matching web project before building another target.
+
+```powershell
+$env:VITE_API_URL = 'https://api.yourdomain'
+pnpm --filter @f-light/web build
+Remove-Item Env:VITE_API_URL
+```
+
+Check the [Google production requirements](https://developers.google.com/identity/protocols/oauth2/production-readiness/policy-compliance)
+before enabling the live client. Verify the deployed game calls the live API in the browser
+Network panel and confirm the test account does not appear in staging.
+
 For Steam desktop, obtain a Steamworks app ID and Web API key, then test the native ticket
-bridge. For mobile, register app IDs, configure verified return links and secure storage,
+bridge. Put `STEAM_APP_ID` in Worker vars and `STEAM_WEB_API_KEY` in Worker secrets for
+the matching environment. For mobile, register app IDs, configure verified return links and secure storage,
 and add Sign in with Apple before iOS. These are separate from local web testing.
