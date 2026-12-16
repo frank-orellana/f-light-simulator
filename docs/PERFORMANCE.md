@@ -31,6 +31,8 @@ themselves. Commits from before the benchmark can't be compared.
 
 The scenes are in `apps/web/src/dev/bench.ts`: the game's views with the aircraft parked, the
 densest houses and woods of Marshfield, and a flight over both by the same steps each time.
+Desktop flight runs all 700 frames, even when throttled. Phone and headset scenes still stop
+after 15 seconds. Check the frame counts before comparing routes with an older build.
 The world's tiles are left out, as not every copy of the repo has them. The cameras are placed
 by the sun: **looking into the sun, shadows fall towards the camera; with the sun behind it
 they hide behind what casts them.** To check shadows, look at the pictures of `houses`,
@@ -170,14 +172,16 @@ unchanged. No pixels exceeded the comparison threshold in woods or flight. Groun
 at 0.13% of pixels with no obvious missing objects on inspection. Retest on hardware before
 extrapolating these timings to phones.
 
-**High flight baseline warning (2026-12-16).** The full benchmark flagged 34 shadow redraws
-against 27 saved. Flight advances one step per frame and stops at 700 frames or 15 seconds.
+**High flight baseline mismatch (resolved 2026-12-16).** The full benchmark flagged 34 shadow redraws
+against 27 saved. Flight advances one step per frame and used to stop at 700 frames or 15 seconds.
 The original local 5efd008 report covered 596 frames (30 redraws), this run 689 (34).
 `pnpm bench --against 5efd008 --preset high --only flight --throttle 1 --runs 1` reached
 700 frames on both builds. Both had 34 redraws, 176 median draws, 212.9k median triangles
-and 0.00% visible image difference. No regression reproduced at equal distance. The saved
-baseline lacks frame counts. Keep it until a full-route reference can be recorded and
-compared consistently. Check the new frames column before interpreting flight differences.
+and 0.00% visible image difference. No regression reproduced at equal distance. The old baseline lacked
+frame counts. Re-recording Medium and High flight with `pnpm bench --only flight --save`
+at 4x CPU slowdown gave 700 frames each, 182 and 176 median draws and 0 and 34 shadow
+redraws. A native-speed full route gave 182 and 177 draws and 0 and 35 redraws. Low already
+matched a full route. No thresholds or other scenes changed.
 
 ### Phone follow-up, 2026-12-16
 
