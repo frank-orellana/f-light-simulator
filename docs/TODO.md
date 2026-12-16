@@ -166,7 +166,11 @@ Known issues, to deal with later:
         The most important one for VR.
       - [ ] The first preset on slow phones: the browser tells the memory only over HTTPS, and
         Firefox never, so an 8-core budget phone starts on Medium (4 to 18 fps) and takes about
-        25 s to go down to Low (`guessPreset`, `checkFrameRate`).
+        25 s to go down to Low (`guessPreset`, `checkFrameRate`):
+            - [x] Down sooner when far too slow (2026-12-16): under 20 fps for 10 s steps the
+              preset down without waiting the 20 s (`VERY_SLOW_SECONDS`), so about 15 s with the
+              settling.
+            - [ ] A better first guess when the browser does not tell the memory.
       - [ ] S21 Ultra, Firefox, High: slower since 2026-12-15 (chase 55, then 46 fps), not from
         heat. The trees drawn near to far? Try without `setRenderingOrder` (`scene.ts`).
       - [ ] Draw calls: a tile of houses is three meshes (walls, gables, slopes). As one it would
