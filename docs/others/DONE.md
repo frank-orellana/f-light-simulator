@@ -3,6 +3,8 @@
 Finished items, moved here from [TODO.md](../TODO.md) and kept in its section order.
 
 ## Flight simulator
+- [x] Component flight model step 6 (2026-12-15). Verified the shared rotorcraft
+      physics interfaces and documented the remaining wind dependency in FLIGHT_MODEL.md.
 - [x] Aircraft menu redesign: the start menu's aircraft choice includes the aircraft setup
       screen (`ui/AircraftSetup.vue`).
 - [x] In-game menu and Settings (2026-12-14): quick buttons and toasts, redesigned Settings,

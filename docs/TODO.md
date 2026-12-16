@@ -197,11 +197,9 @@ Known issues, to deal with later:
       wing buffets from 0.9: heard, and shaking the views on board).
 
 ## Flight and controls
-- [ ] Component flight model (docs/FLIGHT_MODEL.md; steps 1–4 done):
+- [ ] Component flight model (docs/FLIGHT_MODEL.md; steps 1–4 and 6 done):
       - [ ] Step 5, wind: steady wind and gusts in `World.air`, a setting for it; slope lift
         later.
-      - [ ] Step 6, quad then helicopter on the same base: check what is left now that
-        `quadcopter.ts` and `helicopter.ts` exist, and update FLIGHT_MODEL.md.
 - [ ] *(maybe)* JSBSim adapter as a `FlightModel`, only for full-size aircraft, as a separate
       WebAssembly module loaded on demand (LGPL-2.1: library source offered, replaceable
       module, no ban on reverse engineering in our terms; not on consoles).

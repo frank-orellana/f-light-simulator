@@ -178,8 +178,9 @@ sizes. The visual model (`AirplaneLook`) stays separate; later both can come fro
 with named parts.
 
 ## Drones and helicopters
-They reuse the rigid body, contacts, world and mixer. Only the components differ:
-- **Quad** (`quadcopter.ts`, the Whoop 75): four of the electric drives above on an X
+Both implement `FlightModel`, use the same spawn helpers, resolve contacts through
+`contactForces` and advance the rigid body with `integrate`. Each mixes its own controls.
+- **Quad** (`quadcopter.ts`, the Whoop 75 and Racer 5): four of the electric drives above on an X
   frame. Thrust pushes along the body's y at each corner, the drive torque yaws the frame,
   and the feet are skids. Its flight controller works like Betaflight: "actual" rates, a rate
   PID per axis, and an airmode mixer. The assist level (`assist.ts`) picks its mode:
@@ -205,8 +206,10 @@ They reuse the rigid body, contacts, world and mixer. Only the components differ
   same levels through `stabiliser.ts`, like an RC gyro receiver. Easy and trainer are angle
   mode with a coordinated rudder; sport is horizon; acro passes the sticks through. Its gains
   scale with airspeed over span, and it never pulls the wing into a stall.
-- **Helicopter:** a main rotor disk (collective and cyclic, inflow lag, ground effect), a
-  tail rotor and a heading-hold gyro. Coaxial for the hover trainer.
+- **Helicopter** (`helicopter.ts`): both the electric and piston trainers have a single
+  main rotor with cyclic and collective, a geared tail rotor and skid contacts. Rotor
+  inertia and the one-way clutch let the rotor keep turning in autorotation. See
+  [the rotor model](helicopter-physics-decision.md).
 
 ## Other models
 JSBSim, if it comes, implements the same `FlightModel` and reads the same `World`. JSBSim
@@ -265,7 +268,9 @@ Each step ends with something flyable and tested.
    sag swung between full and no current when the pack's resistance matched the motor's
    (now solved together).
 5. **Wind:** steady wind and gusts in `World.air`, a setting for it, and slope lift later.
-6. **Quad,** then **helicopter,** on the same base.
+6. **Quad and helicopter** on the same base (done, reviewed 2026-12-15). No shared
+   integration work remains. Both pass zero for time to `world.air`, so step 5 must
+   supply simulation time for gusts. Racer blackbox tuning is separate aircraft work.
 
 ## Open questions
 - Semi-implicit Euler at 240 Hz should be stable for stiff contacts at these masses; if not,
