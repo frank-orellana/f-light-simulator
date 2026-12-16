@@ -4,7 +4,7 @@
 import type { FlightModel, SpawnOptions } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import { length, rotate, type Vec3 } from './math.ts';
-import { flyingArea, insideField, waterAt, type FieldMap, type MapAnchor, type Structure, type Tree } from './map.ts';
+import { flyingArea, flyingAreaCentre, insideField, waterAt, type FieldMap, type MapAnchor, type Structure, type Tree } from './map.ts';
 import { Simulation } from './simulation.ts';
 import { fieldWorld } from './world.ts';
 import { assistFromSwitch, DEFAULT_ASSIST, type AssistLevel } from './assist.ts';
@@ -30,6 +30,9 @@ export interface SessionStatus {
   returnIn: number;
   /** Half the side of the active flying area, m (flyingArea). */
   perimeter: number;
+  /** The middle of that area, x and z, m. */
+  perimeterX: number;
+  perimeterZ: number;
   /** The flight mode switch picked the assist level flown, not the menu (FlightSession.assist). */
   assistBySwitch: boolean;
 }
@@ -40,7 +43,7 @@ const wholeSeconds = (left: number | undefined) => (left === undefined ? 0 : Mat
 
 export class FlightSession {
   readonly sim: Simulation;
-  readonly status: SessionStatus = { distance: 0, outside: false, resetIn: 0, returnIn: 0, perimeter: 0, assistBySwitch: false };
+  readonly status: SessionStatus = { distance: 0, outside: false, resetIn: 0, returnIn: 0, perimeter: 0, perimeterX: 0, perimeterZ: 0, assistBySwitch: false };
   private crashLeft: number | undefined; // counts down while crashed and running
   private outsideLeft: number | undefined; // counts down while outside, flying and running
 
@@ -225,6 +228,7 @@ export class FlightSession {
     this.status.distance = Math.hypot(position[0] - x, position[2] - z);
     this.status.outside = !this.inside(position[0], position[2]);
     this.status.perimeter = flyingArea(this.map, this.standing, this.span);
+    [this.status.perimeterX, this.status.perimeterZ] = flyingAreaCentre(this.map, this.standing);
     this.status.resetIn = wholeSeconds(this.crashLeft);
     this.status.returnIn = wholeSeconds(this.outsideLeft);
   }

@@ -43,6 +43,8 @@ export interface PlaceManifest {
   };
   spawn: { start: Vec3; startHeading_deg: number; pilot: Vec3 };
   flatten: Poi[];
+  /** The ground view's flying area: a square around x, z. Absent: PERIMETER.ground around the pilot. */
+  flyingArea?: { x: number; z: number; half_m: number };
   imagery?: {
     rings: { name: string; file: string; half_m: number; pixels: number; centre?: [number, number]; sourceId: string }[];
     tileJob: string | null;
@@ -311,7 +313,11 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
   return {
     id: place.slug,
     origin,
-    perimeter: PERIMETER,
+    perimeter: {
+      ...PERIMETER,
+      ground: place.flyingArea?.half_m ?? PERIMETER.ground,
+      centre: place.flyingArea ? [place.flyingArea.x, place.flyingArea.z] : [place.spawn.pilot[0], place.spawn.pilot[2]],
+    },
     worldReach: place.worldReach_m,
     ...(detailZones ? { detailZones } : {}),
     start: place.spawn.start,
@@ -418,7 +424,7 @@ export function fieldMapFromAirport(airport: BasicAirportSpec): FieldMap {
   return {
     id: airport.slug,
     origin,
-    perimeter: PERIMETER,
+    perimeter: { ...PERIMETER, centre: [pilot[0], pilot[2]] },
     worldReach: 10000,
     detailZones,
     start,

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { insideField } from '../src/map.ts';
 import { MARSHFIELD, RUNWAY_HEADING, RUNWAY_LENGTH } from '../src/marshfield.ts';
 import {
   fieldMapFromAirport, fieldMapFromManifest, filterPlaces, mergePlaceCatalog, parseEdgeLights,
@@ -32,6 +33,19 @@ test('a built place becomes the field map it was built from', () => {
   near(poi.z, want.z, 0.01, 'poi z');
   near(poi.radius, want.radius, 0.01, 'poi radius');
   assert.equal(poi.flatten, 0);
+});
+
+test('the ground view flies around the pilot, however far the runway end is from the origin', () => {
+  // Lake Tahoe (KTVL) starts 1152 m north of its reference point.
+  const spawn: PlaceManifest['spawn'] = { start: [263, 0, 1152], startHeading_deg: -167, pilot: [296, 1.7, 1160] };
+  const map = fieldMapFromManifest({ ...place, spawn }, '');
+  assert.ok(insideField(map, 263, 1152, true));
+  assert.ok(insideField(map, 296, 2100, true));
+  assert.ok(!insideField(map, 296, 100, true));
+  assert.ok(insideField(map, 0, -9000), 'following views stay centred on the origin');
+  const own = fieldMapFromManifest({ ...place, spawn, flyingArea: { x: 0, z: 500, half_m: 1500 } }, '');
+  assert.ok(insideField(own, 1400, -900, true));
+  assert.ok(!insideField(own, 1600, 0, true));
 });
 
 test('its runway runs end to end, as wide as the FAA says', () => {

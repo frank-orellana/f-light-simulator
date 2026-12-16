@@ -15,6 +15,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { Quat, Vec3 } from '@f-light/core/math';
+import type { SessionStatus } from '@f-light/core/session';
 import { heightAt, type FieldMap } from '@f-light/core/map';
 import type { AircraftState } from '@f-light/core/flightModel';
 import { buffetOf } from '@f-light/core/sound';
@@ -169,7 +170,7 @@ class FlightEngine extends Engine {
  * Draws one aircraft. onFrame advances the simulation and returns what to draw.
  * onError runs when a shader fails to compile, e.g. a stale cached copy served HTML.
  * Graphics settings are read every frame, except antialias: changing it needs a new
- * canvas, so the caller restarts the renderer. getPerimeter: half the side of the
+ * canvas, so the caller restarts the renderer. getPerimeter: half the side and middle of the
  * active flying area (m), where the haze wall stands. getRadioScreen: the element to draw the
  * onboard video into, or null when it is not on the page.
  */
@@ -177,7 +178,7 @@ export function startRenderer(
   canvas: HTMLCanvasElement,
   onFrame: (elapsed: number) => AircraftState,
   getView: () => View,
-  getPerimeter: () => number,
+  getPerimeter: () => Pick<SessionStatus, 'perimeter' | 'perimeterX' | 'perimeterZ'>,
   onError: (failure: ShaderFailure) => void,
   getGraphics: () => GraphicsSettings,
   getRadioScreen: () => HTMLElement | null,
@@ -637,7 +638,10 @@ export function startRenderer(
 
     plane.position.set(...position);
     plane.rotationQuaternion!.set(...orientation);
-    if (fieldMap) boundary.update(getPerimeter(), plane.position);
+    if (fieldMap) {
+      const area = getPerimeter();
+      boundary.update(area.perimeter, area.perimeterX, area.perimeterZ, plane.position);
+    }
 
     shadowCasters ??= plane.getChildMeshes().filter(castsShadow);
     if (freeCamActive && freeCam) {

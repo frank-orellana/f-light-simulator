@@ -1427,7 +1427,7 @@ let look: AirplaneLook | undefined; // what the renderer shows, kept across rest
 
 function startRendering() {
   renderer = startRenderer(
-    canvas.value!, frame, shownView, () => session.status.perimeter, graphicsFailure,
+    canvas.value!, frame, shownView, () => session.status, graphicsFailure,
     () => (previewSlug.value ? previewGraphics.value : profile.value.graphics),
     () => radioScreen.value,
   );

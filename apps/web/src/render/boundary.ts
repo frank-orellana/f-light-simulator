@@ -20,7 +20,9 @@ attribute vec3 position;
 uniform mat4 world;
 uniform mat4 viewProjection;
 varying vec3 vWorld;
+varying vec2 vSide;
 void main() {
+  vSide = position.xz;
   vec4 p = world * vec4(position, 1.0);
   vWorld = p.xyz;
   gl_Position = viewProjection * p;
@@ -29,6 +31,7 @@ void main() {
 const fragment = /* glsl */ `
 precision highp float;
 varying vec3 vWorld;
+varying vec2 vSide;
 uniform vec3 eye;
 uniform vec3 aircraft;
 uniform vec3 haze;
@@ -44,7 +47,7 @@ float grid(vec2 p, float every, float width) {
 void main() {
   float fade = 1.0 - smoothstep(height * 0.4, height, vWorld.y);
   // The wall's own horizontal measure: whichever of x and z runs along it.
-  vec2 along = vec2(abs(vWorld.x) > abs(vWorld.z) ? vWorld.z : vWorld.x, vWorld.y);
+  vec2 along = vec2(abs(vSide.x) > abs(vSide.y) ? vWorld.z : vWorld.x, vWorld.y);
   float width = 0.15 + distance(eye, vWorld) * 0.0015;
   float close = 1.0 - smoothstep(near * 0.15, near, distance(aircraft, vWorld));
   float lines = grid(along, 10.0, width) * close;
@@ -54,8 +57,8 @@ void main() {
 }`;
 
 export interface Boundary {
-  /** Each frame: the active perimeter's half side (m), and where the aircraft is. */
-  update(half: number, aircraft: Vector3): void;
+  /** Each frame: the active perimeter's half side and middle (m), and where the aircraft is. */
+  update(half: number, x: number, z: number, aircraft: Vector3): void;
   dispose(): void;
 }
 
@@ -103,7 +106,8 @@ export function createBoundary(scene: Scene, haze: Vector3): Boundary {
   wall.alwaysSelectAsActiveMesh = true; // it surrounds the camera: never culled
 
   return {
-    update(half, at) {
+    update(half, x, z, at) {
+      wall.position.set(x, 0, z);
       wall.scaling.set(half, HEIGHT, half);
       aircraft.copyFrom(at);
     },
