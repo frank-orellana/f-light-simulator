@@ -72,7 +72,8 @@ ids are the same everywhere and a later sync to production needs no migration of
 `packages/core/src/data/controllers/seed.json`, loaded with **Load the seed** on the dev
 screen. It covers the owner's controllers: RadioMaster Pocket, Thrustmaster T.Flight HOTAS
 One, Switch Pro Controller, Joy-Con L, R and the pair, Emax E8 (direct and through Betaflight
-on a Tinyhawk 3), and the Quest 3 Touch Plus remotes, plus the known browser issues. Every
+on a Tinyhawk 3), the Quest 3 Touch Plus remotes, and one entry for
+every Xbox-style controller in Firefox on Windows, plus the known browser issues. Every
 fact links where it was looked up (on 2026-12-14). What could not be confirmed is marked
 `guessed` and says so in its notes.
 
@@ -150,8 +151,11 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   with its ids, instead of a second entry.
 - **Seen by players:** one card per controller: every id that matches the same entry shares it,
   with search, filters, sorting and Details (ids, names given, each saved setup's mapping).
-  Firefox on Windows calls every Xbox-like pad `xinput`, with no maker or model: it cannot be
-  told from another by its id, so its entry is for any such pad.
+- **Shared ids:** Firefox on Windows calls every XInput (Xbox-like) pad `xinput`, with no maker
+  or model (`isSharedKey` in `controllerInfo.ts`). It names no product, so it is never merged
+  into one: it belongs to the seed's `xinput-gamepad`, "Xbox-style controller", whose one layout
+  fits them all, and has its own card in Seen by players. The game calls such a pad that too,
+  unless the player named it. Two of them on one computer share one saved setup.
 - **Any browser:** a layout whose match has no `browser` and `os`. One added from Seen by players
   gets them from the setup it starts from; Only for … sets them on an older one, from its saved
   setups or the controller connected here.

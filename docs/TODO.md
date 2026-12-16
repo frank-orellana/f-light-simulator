@@ -237,6 +237,9 @@ Known issues, to deal with later:
             no error was reported). Suspect: the whole profile is one localStorage value, so a
             tab left open on older code can save its own over it. If it happens again: take in
             another tab's changes (the `storage` event) before saving.
+      - [ ] Ship the generic Xbox-style controller (`xinput-gamepad`, Firefox on Windows): confirm
+            its layout in Firefox with a real pad, then `pnpm controllers:export`. Until then the
+            game asks to calibrate such a pad.
       - [ ] Upload an image for each controller.
       - [ ] Show known issues to players. The setup already lists the open ones for the
         controller, browser and system (`openIssues`), but only those marked shipped reach the
