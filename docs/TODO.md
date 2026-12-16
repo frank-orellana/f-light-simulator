@@ -301,8 +301,6 @@ Known issues, to deal with later:
         Shown in the airplane controls OSD.
       - [x] Spoilers or airbrake toggle, for gliders and jets (MSFS: button Y). Key O.
       - [x] Draw the spoilers on the wing: panels stand up 60° on the inner wing (3D models).
-      - [ ] Tune each airplane's own spoiler strength (`AirplaneSpec.spoilers`; all use the
-        shared default for now).
       - [x] The in-game menu or pause on MENU, as on a gamepad's Start (`menu`, a press).
       - [x] A standard gamepad's Start (button 9) as the default for `menu` (2026-12-15).
       - [x] Checklist display for full-size aircraft (the key left of 1, core `checklists.ts`).

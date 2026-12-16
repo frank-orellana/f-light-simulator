@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ComponentAirplane, type AirplaneSpec } from '../src/airplane.ts';
-import { CADET, TOURER } from '../src/aircraft.ts';
+import { CADET, KESTREL, TOURER } from '../src/aircraft.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { TOWN_AIRFIELD as TEST_FIELD } from '../src/town.ts';
 import { fromAxisAngle, rotate } from '../src/math.ts';
@@ -172,6 +172,27 @@ test('the parking brake holds the wheels whatever the brake control says', () =>
   };
   assert.ok(rolling({ aux: { parkingBrake: 1, brake: 0 } }) < 1);
   assert.ok(rolling({ aux: { parkingBrake: 0 } }) > 4, 'off, it rolls');
+});
+
+test('full spoilers give a controlled first second of descent and dissipate energy', () => {
+  // Approach speed (m/s), additional drop (m) and specific energy lost (J/kg).
+  for (const [spec, speed, targetDrop, targetLoss] of [
+    [CADET, 13, 1, 15], [KESTREL, 16, 2.4, 28], [TOURER, 40, 0.9, 32],
+  ] as const) {
+    const approach = (spoilers: number) => {
+      const m = new ComponentAirplane(spec);
+      m.assist = 'acro';
+      m.reset([0, 0, 0], 0, { agl: 80, speed });
+      run(m, { throttle: 0, aux: { spoilers } }, 1);
+      const height = m.state.position[1];
+      return { height, energy: Math.hypot(...m.state.velocity) ** 2 / 2 + 9.81 * height };
+    };
+    const clean = approach(0), deployed = approach(1);
+    const drop = clean.height - deployed.height;
+    const loss = clean.energy - deployed.energy;
+    assert.ok(Math.abs(drop - targetDrop) < 0.2, `${speed} m/s: extra drop ${drop} m`);
+    assert.ok(Math.abs(loss - targetLoss) < 4, `${speed} m/s: energy loss ${loss} J/kg`);
+  }
 });
 
 test('spoilers up: the airplane sinks and slows; trim moves while held and stays when let go', () => {

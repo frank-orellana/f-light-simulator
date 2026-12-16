@@ -162,6 +162,7 @@ export const RACER: QuadSpec = {
 /** Cadet 140: a high-wing trainer with a flat-bottom wing and a little dihedral. */
 export const CADET: AirplaneSpec = {
   mass: 1.5,
+  spoilers: { lift: 0.32, drag: 0.065 }, // gradual sink for the trainer
   wing: {
     // 7° of dihedral: the real 4° plus what the high wing adds, so a bank holds hands-off.
     span: 1.4, chord: 0.24, at: [0, 0.09, 0], dihedral: 0.12, airfoil: 'flatBottom',
@@ -186,6 +187,7 @@ export const CADET: AirplaneSpec = {
 /** Kestrel 160: a heavier low-wing trainer, semi-symmetric wing, 4S power. */
 export const KESTREL: AirplaneSpec = {
   mass: 2.2,
+  spoilers: { lift: 0.45, drag: 0.09 }, // steeper approaches on the sport model
   wing: {
     span: 1.6, chord: 0.27, at: [0, -0.05, 0], dihedral: 0.15, airfoil: 'semiSymmetric',
     aileron: { chord: 0.25, throw: 0.3 },
@@ -210,6 +212,7 @@ export const KESTREL: AirplaneSpec = {
  */
 export const TOURER: AirplaneSpec = {
   mass: 1000,
+  spoilers: { lift: 0.25, drag: 0.05 }, // preserve lift on the flap-equipped wing
   wing: {
     span: 11, chord: 1.48, at: [0, 1, 0.1], incidence: 0.04, dihedral: 0.2, airfoil: 'naca2412',
     aileron: { chord: 0.25, throw: 0.3 }, flap: { chord: 0.3, throw: 0.52 }, // 30°
