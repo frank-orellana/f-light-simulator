@@ -41,11 +41,6 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   and resets too. Recheck limits before launch and revisit SES at scale.
 - **Accounts: launch review.** Review the seven-day deletion default and confirm age requirements
   with a privacy reviewer for each launch market and store before collecting account data.
-- **Map content boundary.** Decide whether map-specific spawns, props and mission triggers live
-  in the POI's `place.json`, or in separate, versioned overlays that reference a `placeId`.
-  Keeping everything in `place.json` gives one package to build and load; overlays let tracks,
-  missions and map objects evolve independently of terrain and imagery. Tracks already use
-  versioned JSON per map (`RACING.md`); decide which other map content should use that overlay.
 - **Coordinates for world-spanning content.** Choose the canonical stored coordinates for
   tracks, missions and multiplayer positions: local metres relative to a map; latitude,
   longitude and altitude; or geographic coordinates as canonical data with local metres
@@ -82,6 +77,12 @@ Cheap to allow for now, expensive to retrofit. Check these before building nearb
   PC VR stays in Chrome and Edge only, or waits for a native client.
 
 ### Decided (keep to these)
+- **Map content boundary** (2026-12-15). Keep terrain, imagery, surveyed buildings,
+  runways and gates in the geodata build. Put authored props and reusable spawns in
+  `maps/<id>/objects.json` (RACING.md). Tracks own their grids and missions own their
+  triggers in separate versioned files. Resolve each against the stable map id (place id
+  for a built POI), never a build timestamp. Reject missing references in the editor so
+  rebuilding imagery cannot silently move a start or drop a trigger.
 - **Desktop packaging: Electron** (2026-12-15): the desktop and Steam builds wrap the web game
   in Electron. Prototype first what could still hurt it (Steam overlay and Steamworks, gamepads,
   WebXR, several windows); the work is under Platforms, "Desktop with Electron".
