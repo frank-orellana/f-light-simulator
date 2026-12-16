@@ -1,5 +1,9 @@
 # Flight model design: component model
 
+> **For agents.** The component flight model in core. Read "Overview" and "The interface", then only
+> the part you touch ("Components", "The mixer", "Drones and helicopters"). Tests: "Testing"
+> (cases in `packages/core/test/cases/`). Status: "Steps"; open work: todo/flight.md.
+
 Status: steps 1 to 4 done (see "Steps"). It replaced the placeholder `SimpleTrainer` for RC
 airplanes first, then drones and helicopters. JSBSim may join later for full-size aircraft
 behind the same interface (see "Other models" below).

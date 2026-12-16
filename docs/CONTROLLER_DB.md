@@ -1,5 +1,10 @@
 # Controller database
 
+> **For agents.** The known-controller database. Types and checks: core `controllers/db.ts`; the
+> tool: `apps/tools/controller`. Record shapes: "Records"; adding or checking a controller: "The
+> manager (`apps/tools/controller`)" and "Seed"; into the game: "Shipping" (`pnpm
+> controllers:export`); "At runtime". Open work: todo/controllers.md.
+
 What the game knows about real controllers: their inputs by the maker's names, how each
 browser reads them, the default action for each input, and the known issues. It is built on
 the server in dev, checked by the owner on real hardware, and shipped into the game as data.

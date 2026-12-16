@@ -1,5 +1,10 @@
 # Trees and vegetation
 
+> **For agents.** How trees work today and the plan. Code: `render/vegetation.ts`, core tree decoding,
+> geodata for planting, models in `apps/tools/asset-pipeline/models/trees.py`. Read "Today" and
+> "The plan"; "History" is background only. Open work: todo/trees.md. Measure every change with
+> `pnpm bench` (PERFORMANCE.md).
+
 How trees are made, loaded, placed, drawn, shadowed and made solid today, what is wrong
 with it, and the plan to make vegetation look good and stay fast on every device (the 2019
 budget phone, Quest 3, desktops). Ideas from

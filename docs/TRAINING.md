@@ -1,5 +1,11 @@
 # Training mode
 
+> **For agents.** Spec and plan for Training mode. Code: core `training.ts`, `tutorials.ts`, `lessons/`,
+> `data/tutorials.json`; web `render/training.ts`. To change a lesson, read "Curriculum
+> specification" (its track only); the step engine, "Core architecture"; what may be HTML and
+> what must be in the 3D scene, "HTML vs 3D environment (WebXR boundary)". What is left:
+> "Implementation plan" and todo/aircraft.md, Training mode.
+
 Training mode guides a pilot from first stick movements to confident takeoffs, circuits,
 hovers, aerobatics and landings across all five aircraft disciplines: RC planes, full-size
 planes, RC helicopters, full-size helicopters, and FPV drones. It also covers **Training

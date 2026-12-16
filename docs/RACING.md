@@ -1,5 +1,10 @@
 # Race mode
 
+> **For agents.** Requirements, design and plan for races, the track builder and the map editor. Code:
+> core `gates.ts`, `race/`; the builder in `apps/tools/race-track-builder`. Gates: "Gates"; the
+> track format: "Tracks"; runner and timing: "Core: the race runner"; the builder: "Track
+> builder"; status: "Plan". Open work: todo/aircraft.md (Race mode) and todo/maps.md.
+
 Race mode is gates against the clock: fly a track of gates in order, as fast as possible.
 Tracks are data. A track builder in the game makes them, at first for developers. A map
 editor built on the same tools adds buildings and props, and later indoor maps. Races are

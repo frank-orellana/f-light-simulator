@@ -1,5 +1,10 @@
 # Accounts
 
+> **For agents.** Release criteria and setup for accounts. Code: `apps/server` (see its README),
+> web `ui/AccountPanel.vue` and `platform/account.ts`, core `profileMerge.ts`. Order of work:
+> "Engineering order"; sync: "Profile sync"; names: "Public names"; local setup and deployment:
+> "P5 setup". Status: todo/accounts.md; rules: DECISIONS.md, Accounts.
+
 Use [TODO](todo/accounts.md) for current status and [Done](others/done/2026-12.md#accounts-and-online)
 for completed work. Guests can always fly offline. The following are release criteria.
 
