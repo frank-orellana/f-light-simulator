@@ -25,14 +25,15 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector3, type Matrix } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import type { Scene } from '@babylonjs/core/scene';
 import type { FloatArray } from '@babylonjs/core/types';
-import { TREE_KINDS, type TreeKind } from '@f-light/core/trees';
-import type { SceneryDetail } from '@f-light/core/settings';
+import { decodeTrees, heightAt, treeShown, type FieldMap, type FileTree, type Tree } from '@f-light/core/map';
+import { TREE_KINDS, treeRandom, treeShape, type TreeKind, type TreeSpecies } from '@f-light/core/trees';
+import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { tiled } from './tiles';
 
@@ -611,4 +612,57 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
       };
     },
   };
+}
+
+type Rgb = readonly [number, number, number];
+/** A kind of tree's leaves: summer green, and the autumn colours it can turn. */
+interface Leaves { summer: Rgb; autumn: readonly Rgb[] }
+// New England's: oaks turn russet and brown, maples orange and scarlet, birches yellow,
+// red maples (in swamps) scarlet; pines and cedars stay green.
+const OAK: Leaves = { summer: [0.24, 0.36, 0.13], autumn: [[0.46, 0.27, 0.1], [0.52, 0.2, 0.08], [0.38, 0.3, 0.13]] };
+const MAPLE: Leaves = { summer: [0.27, 0.41, 0.15], autumn: [[0.9, 0.42, 0.08], [0.78, 0.14, 0.07], [0.9, 0.62, 0.12]] };
+const BIRCH: Leaves = { summer: [0.34, 0.47, 0.17], autumn: [[0.88, 0.72, 0.16], [0.8, 0.62, 0.12]] };
+const RED_MAPLE: Leaves = { summer: [0.22, 0.33, 0.13], autumn: [[0.76, 0.1, 0.07], [0.86, 0.26, 0.06], [0.62, 0.09, 0.1]] };
+const PINE: Leaves = { summer: [0.12, 0.25, 0.12], autumn: [[0.12, 0.24, 0.11]] };
+const CEDAR: Leaves = { summer: [0.1, 0.21, 0.13], autumn: [[0.11, 0.2, 0.12]] };
+const LEAVES: Record<TreeSpecies, Leaves> = { oak: OAK, maple: MAPLE, birch: BIRCH, redMaple: RED_MAPLE, pine: PINE, cedar: CEDAR };
+
+const treeFiles = new Map<string, Promise<FileTree[]>>();
+/** A map's tree file (FieldMap.treeFile), fetched once for the scenery and the physics. */
+export function loadTreeFile(file: string): Promise<FileTree[]> {
+  let trees = treeFiles.get(file);
+  if (!trees) {
+    trees = fetch(file).then((r) => r.arrayBuffer()).then(decodeTrees);
+    trees.catch(() => treeFiles.delete(file)); // try again next time
+    treeFiles.set(file, trees);
+  }
+  return trees;
+}
+
+/**
+ * Trees (core FieldMap.treeFile) as the models above, each standing as core treeShape
+ * says (the physics makes the same solid), coloured by its species in summer and autumn.
+ * share: the part of them drawn far away; the others are in tiles of their own (near), shown
+ * only near the camera or the aircraft.
+ */
+export function plantTrees(
+  scene: Scene, trees: readonly Tree[], map: FieldMap, share: number, reach: number, scenery: SceneryDetail, models: Trees,
+) {
+  const planted = planter(scene, models, scenery, reach, share < 1);
+  const turn = new Quaternion(), size = new Vector3(), centre = new Vector3();
+  for (const [i, t] of trees.entries()) {
+    const r = (k: number) => treeRandom(i, k), ground = heightAt(map, t.x, t.z);
+    const { species, kind, yaw, pitch, roll, size: [wide, tall, deep] } = treeShape(i, t), leaves = LEAVES[species];
+    // Leaves a little lighter or darker; in autumn some trees turn late, half green still.
+    const shade = 0.82 + r(5) * 0.36, late = r(6) < 0.25 ? 0.5 : 1;
+    const turned = leaves.autumn[Math.floor(r(7) * leaves.autumn.length)];
+    const summer = leaves.summer.map((c) => c * shade);
+    const autumn = turned.map((c, k) => (leaves.summer[k] + (c - leaves.summer[k]) * late) * shade);
+    Quaternion.RotationYawPitchRollToRef(yaw, pitch, roll, turn);
+    const matrix = Matrix.Compose(size.set(wide, tall, deep), turn, centre.set(t.x, ground, t.z));
+    planted.add(t.x, t.z, matrix, !treeShown(i, share), TREE_KINDS.indexOf(kind), summer, autumn);
+  }
+  const built = planted.build();
+  const looks: Record<Season, number> = { summer: 0, autumn: 1 };
+  return { ...built, show: (season: Season) => built.show(looks[season]) };
 }
