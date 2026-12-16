@@ -130,6 +130,19 @@ CREATE TABLE IF NOT EXISTS landmarks (
 );
 CREATE INDEX IF NOT EXISTS landmarks_source ON landmarks(source);
 
+-- Which imagery sources cover each airport, and how sharp (pnpm imagery-coverage). Sources
+-- with no bounds (global ones) cover every airport and are left out. Rows go with their
+-- airport or source (a new FAA cycle, a source removed): run it again after either changes.
+CREATE TABLE IF NOT EXISTS airport_imagery (
+  site_no TEXT NOT NULL REFERENCES airports(site_no) ON DELETE CASCADE,
+  source TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+  resolution_m REAL,            -- ground sample distance, m a pixel (9999 when unknown)
+  max_zoom INTEGER,             -- the source's deepest native zoom
+  recommended INTEGER NOT NULL, -- 1: commercial redistribution and automated download allowed
+  PRIMARY KEY (site_no, source)
+);
+CREATE INDEX IF NOT EXISTS airport_imagery_source ON airport_imagery(source);
+
 -- What has been fetched or built for a place: tiles, game files. The cache on disk.
 CREATE TABLE IF NOT EXISTS assets (
   place TEXT NOT NULL,          -- 'airport:KGHG', 'area:marshfield', 'landmark:wikidata:Q118841'
