@@ -300,6 +300,39 @@ Full-screen Chrome checks with the corrected distant tree shapes, in order, fps:
 All eight settled without interruptions or errors. These are compatibility checks.
 Tree placement also changed, so the measurements do not isolate the atlas fix.
 
+### Ground photo sampling, 2026-12-16
+
+In `groundMaterial.ts`, check the top photo's coverage before sampling any lower layers.
+Only skip a lower level when a higher level is fully opaque. Keep the original blend order
+in the fade bands, the grain, all three images and the same anisotropic filtering.
+
+Two alternating desktop runs per build against 65fc95c at 1600 x 900 and native CPU speed.
+High flight synchronized work fell from 4.24 to 3.43 ms with no overlap. Other desktop work
+samples overlapped. Both flight pictures matched exactly. In overview no pixels exceeded
+the visible difference threshold. Chase differed at 107 pixels on High and 158 on Low.
+The full regression suite passed.
+
+Phone test on Chrome 159, full screen, Tourer. Same build with the two shader sources,
+original, revised, revised, original. Each pass ran chase, overview, flight and then the
+benchmark's repeat of chase (`again.all`). Logs contain `-photo-` and the pass number.
+All 24 scene samples ran without interruption. Mean synchronized draw times, ms:
+
+| Device | Initial chase | Overview | Flight work sample | Repeat chase |
+|---|---:|---:|---:|---:|
+| BV Low 720 x 360 | 59.05 → 59.11 | 64.80 → 69.06 | 50.48 → 50.31 | 51.74 → 45.25 |
+| S21 Ultra High 3198 x 1440 | 29.75 → 30.58 | 45.73 → 39.61 | 34.23 → 33.42 | 35.42 → 31.40 |
+
+Repeat chase improved in both pairs on both devices. Initial chase did not. BV overview
+was slower on average. No clear live FPS improvement on BV (roughly 23–24 fps throughout).
+S21 flight ranged from 39 to 27.5 fps in the two controls, so avoid attributing its FPS
+change to the shader. These results support a saving in some views only.
+
+`pnpm prof chase --preset low --seconds 8 --top 55` on desktop found 95 active meshes out
+of 296 candidates. The 2.33 ms script sample included 0.62 ms evaluating meshes, 0.90 ms
+in the rendering manager and 0.15 ms in App.vue's frame function. Of 49 terrain blocks
+16 were active. Check whether inexpensive rejection of groups of static meshes before
+Babylon's per-mesh checks pays for itself. Preserve floating origin, radio and shadow views.
+
 ### Remaining experiments
 
 1. Filtering invisible trees alone has limited potential in woods. After deferring training,

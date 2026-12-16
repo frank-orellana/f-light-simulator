@@ -39,13 +39,14 @@ uniform sampler2D photo2;
 uniform sampler2D worldBase;
 #endif
 
-vec3 photoLayer(vec3 under, sampler2D image, vec4 s, vec2 at) {
-  if (s.z <= 0.0) return under;
-  vec2 local = at - s.xy;
-  vec2 d = s.z - abs(local);
-  float shown = clamp(min(d.x, d.y) / s.w, 0.0, 1.0);
+float coverage(vec4 s, vec2 at) {
+  vec2 d = s.z - abs(at - s.xy);
+  return clamp(min(d.x, d.y) / s.w, 0.0, 1.0);
+}
+
+vec3 photoLayer(vec3 under, sampler2D image, vec4 s, vec2 at, float shown) {
   if (shown <= 0.0) return under;
-  return mix(under, texture2D(image, (local + s.z) / (2.0 * s.z)).rgb, shown);
+  return mix(under, texture2D(image, (at - s.xy + s.z) / (2.0 * s.z)).rgb, shown);
 }
 
 // Value noise, 0..1.
@@ -57,7 +58,7 @@ float groundNoise(vec2 p) {
     mix(groundHash(i + vec2(0.0, 1.0)), groundHash(i + 1.0), u.x), u.y);
 }
 
-vec3 groundColour(vec3 world, vec3 eye) {
+vec3 groundBase(vec3 world) {
   // Sea: at sea level, not below it (skirts hanging below the ground stay grass).
   vec3 base = abs(world.y - sea.w) <= 0.05 ? sea.rgb : grass;
 #ifdef WORLD_BASE
@@ -69,9 +70,24 @@ vec3 groundColour(vec3 world, vec3 eye) {
     }
   }
 #endif
-  vec3 colour = photoLayer(base, photo0, square0, world.xz);
-  colour = photoLayer(colour, photo1, square1, world.xz);
-  colour = photoLayer(colour, photo2, square2, world.xz);
+  return base;
+}
+
+vec3 groundColour(vec3 world, vec3 eye) {
+  // Skip lower photos only where a sharper layer completely covers them.
+  // At the edges keep the original coarse-to-fine blending order.
+  vec3 colour = vec3(0.0);
+  float top = coverage(square2, world.xz);
+  if (top < 1.0) {
+    float middle = coverage(square1, world.xz);
+    if (middle < 1.0) {
+      float bottom = coverage(square0, world.xz);
+      if (bottom < 1.0) colour = groundBase(world);
+      colour = photoLayer(colour, photo0, square0, world.xz, bottom);
+    }
+    colour = photoLayer(colour, photo1, square1, world.xz, middle);
+  }
+  colour = photoLayer(colour, photo2, square2, world.xz, top);
   // Grain at 0.3 m and 1.5 m, gone by 120 m away (where it would only shimmer).
   float near = 1.0 - smoothstep(30.0, 120.0, distance(eye, world));
   if (near > 0.0) {
