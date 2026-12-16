@@ -178,8 +178,9 @@ Known issues, to deal with later:
       - [ ] A VR scene in the benchmark: two eyes, perhaps with an emulated headset (Meta's
         Immersive Web Emulator) in headless Chromium.
       - [ ] A CI job for what does not need a GPU: tests, type checks, the smoke test.
-- [ ] Window bands and roofs show through the boundary wall from outside the flying area
-      (depth bias); only free cameras get there.
+- [x] Window bands and roofs show through the boundary wall from outside the flying area
+      (depth bias); only free cameras get there. 2026-12-16: the wall has twice their bias
+      (`boundary.ts`); check it from outside with a free camera.
 - [ ] Boundary haze wall: check it up close on a phone and on a computer.
 - [ ] Stall warning: tune the 0.85 on / 0.80 off thresholds in flight (it now beeps, and the
       wing buffets from 0.9: heard, and shaking the views on board).

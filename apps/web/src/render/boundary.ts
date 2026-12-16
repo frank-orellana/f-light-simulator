@@ -82,6 +82,10 @@ export function createBoundary(scene: Scene, haze: Vector3): Boundary {
   });
   material.backFaceCulling = false; // seen from inside and out
   material.disableDepthWrite = true; // what is behind it still draws
+  // Twice the depth bias of roofs and windows (field.ts, inFront), so the haze covers them
+  // too when they stand just behind the wall; it writes no depth, so it hides nothing else.
+  material.zOffset = -2;
+  material.zOffsetUnits = -8;
   material.alphaMode = Constants.ALPHA_COMBINE;
   material.setVector3('haze', haze);
   material.setFloat('height', HEIGHT);
