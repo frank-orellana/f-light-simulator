@@ -12,12 +12,12 @@ help(import.meta.url);
 const root = fileURLToPath(new URL('..', import.meta.url));
 const full = process.argv.includes('--full');
 
-// The other projects' build only checks types; the web app's also builds.
+// The other projects' build only checks types; the web app's also builds. Each has unit tests.
+const PROJECTS = ['@f-light/core', '@f-light/server', 'asset-pipeline', 'race-track-builder', 'controller', 'geodata'];
 const STEPS = [
   ['types: web', 'pnpm --filter @f-light/web exec vue-tsc --noEmit'],
-  ...['@f-light/core', '@f-light/server', 'asset-pipeline', 'race-track-builder', 'controller', 'geodata']
-    .map((name) => [`types: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} build`]),
-  ...['@f-light/core', '@f-light/server', 'asset-pipeline'].map((name) => [`tests: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} test`]),
+  ...PROJECTS.map((name) => [`types: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} build`]),
+  ...PROJECTS.map((name) => [`tests: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} test`]),
 ];
 const FULL = [
   ['web: build', 'pnpm --filter @f-light/web build'],
