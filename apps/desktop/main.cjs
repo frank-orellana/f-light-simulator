@@ -33,7 +33,6 @@ async function serve(request) {
 app.whenReady().then(async () => {
   if (!existsSync(join(root, 'index.html'))) throw new Error('Run pnpm desktop:build first.');
   protocol.handle('flight', serve);
-  session.defaultSession.setPermissionRequestHandler((_page, _permission, answer) => answer(false));
   session.defaultSession.webRequest.onHeadersReceived({ urls: ['flight://game/*'] }, (details, done) => {
     done({ responseHeaders: {
       ...details.responseHeaders,
@@ -49,6 +48,10 @@ app.whenReady().then(async () => {
     webPreferences: {
       sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false,
     },
+  });
+  session.defaultSession.setPermissionRequestHandler((page, permission, answer, details) => {
+    answer(permission === 'fullscreen' && details.isMainFrame && page === window.webContents &&
+      details.requestingUrl.startsWith(origin + '/'));
   });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());

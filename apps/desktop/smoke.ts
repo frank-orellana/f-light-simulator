@@ -27,7 +27,13 @@ try {
         health.ok && (await health.json()).ok;
     });
     if (!ready) throw new Error('Check the renderer sandbox and local Worker.');
-    await flyFromWelcome(page);
+    await flyFromWelcome(page, async () => {
+      const button = page.getByRole('button', { name: 'Full screen', exact: true });
+      for (const enter of [true, false]) {
+        await button.click();
+        await page.waitForFunction(expected => !!document.fullscreenElement === expected, enter, { timeout: 5000 });
+      }
+    });
   } finally {
     if (errors.length) throw new Error(errors.join('\n'));
   }
