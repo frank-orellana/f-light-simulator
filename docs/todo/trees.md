@@ -5,8 +5,17 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 The plan is TREES.md; steps in its order.
 - [ ] The Blender tree set (PERFORMANCE.md, "The Blender tree set"): better looking and up to twice as
       fast as the game's on phones.
-      - [ ] Decide on it; then make it the game's only set, and delete the near trees (`trees.glb`,
-        sprigs, crowns, bark), the code that draws them and the `tree_set` switch.
+      On hold: the user finds them better from afar but awful up close (17 December 2026). The game
+      keeps its own trees till then.
+      - [ ] Try a mix: Blender's pictures from afar, and near the camera real models of the same Blender
+        trees, so the shape does not change where one takes over. The models deleted on 17 December looked
+        good up close (code: d26d7f5, `dev/reviewTrees.ts`; models: `../data/trees/review/*/rect1.glb`)
+        but were drawn to a distance, so a wood had hundreds. Draw only the nearest few, the first two or
+        three rows (say 10 to 20 trees, by count), with the leaves' short program (`TreeLook`), and measure
+        on the kPad: 35 m of them halved it, before that program.
+      - [ ] Or the game's own leaf clusters near and Blender's pictures beyond: cheaper to try, but the tree
+        changes shape at the hand-over.
+      - [ ] If chosen: make it the game's only set, and delete what it replaces and the `tree_set` switch.
       - [ ] Check that what is solid matches its shapes.
 - [ ] Measure trees: fixed camera spots, a baseline per preset, on each device:
       - [ ] A desktop.
