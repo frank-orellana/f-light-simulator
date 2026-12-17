@@ -2,8 +2,27 @@
 
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Desktop. Finished items go to [DONE.md](../others/DONE.md).
 
+## Shared release checks
+
+Use [the bundled preview](../TOOLS.md) for local play. Package the release build from
+`apps/web/dist`. Keep the API endpoint explicit per target and check the installed app
+with and without connectivity.
+
+- [ ] Check the packaged asset list and size (especially generated world tiles). Decide
+      which places ship offline and how updates work within each store's size limits.
+- [ ] Run cold launch, free flight, suspend/resume and saved profile checks on each
+      target. Record load time and sustained frame times on real hardware.
+
+## Mobile
+
 - [ ] Android and iOS with Capacitor:
-      - [ ] Android build.
+      - [ ] Android project, application ID, SDK/JDK and Gradle build. Set Capacitor
+        `webDir` to the web build and sync before assembling the debug APK.
+      - [ ] CI emulator test with Espresso-Web for welcome through free flight, native
+        Back and resume. Check WebGL, touch and gamepads on a phone.
+      - [ ] Google Play signing, version codes and release AAB. Test split installs with
+        bundletool, then the internal track and pre-launch report. Check target SDK,
+        data safety and account deletion before submission.
       - [ ] iOS build.
       - [ ] The hardware back button acts as Esc there too (the web game's back guard,
         `platform/backButton.ts`; Capacitor's `backButton` event).
@@ -13,6 +32,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 Decided (DECISIONS.md). Prototype the risky parts first; if one fails, note it in DECISIONS.md
 before building further.
 - [ ] Prototype the requirements that could rule Electron out:
+      - [ ] Minimal unpackaged Windows harness for the built game. Launch with Playwright
+        Electron and a temporary profile. Reuse `apps/web/e2e/freeFlight.ts` on the first
+        window, check renderer errors and quit. Repeat with the packaged executable in CI.
       - [ ] Gamepads and radios through the Gamepad API in Electron (the HOTAS One's
         Chromium/Electron layout is already tested on Windows; also the Pocket and a standard
         gamepad), with background throttling off so input keeps flowing.
@@ -49,6 +71,17 @@ before building further.
       - [ ] Auto-update for a build outside Steam, if there is one.
       - [ ] A CI job that builds the desktop app.
 - [ ] Multiple monitors in the desktop app (Screen and settings).
+## Quest and other platforms
+
+- [ ] Prepare a hosted HTTPS PWA with manifest, stable ID, scope, launch URL and icons.
+      Test windowed launch, cache updates and offline behavior on Quest 3.
+- [ ] Decide whether to offer a free windowed site and a paid direct-to-VR store app.
+      Verify upfront pricing eligibility and purchase validation for hosted content
+      before committing. A launch URL or debug flag cannot prove ownership.
+- [ ] Prototype a [Meta Quest PWA](https://developers.meta.com/vr/documentation/web/pwa-overview/)
+      with Bubblewrap `--metaquest`, signing and Digital Asset Links. Sideload on Quest 3.
+      Test immersive launch directly into WebXR, session failure, exit and re-entry.
+      Automate launch paths with mocked XR and verify tracking and comfort on hardware.
 - [ ] Quest 3 immersive VR (WebXR). The basic dev test enters VR in Ground view and flies with
       a gamepad or real radio without UI (DONE.md). Could ship as a web app in the Meta store.
       Remaining:
