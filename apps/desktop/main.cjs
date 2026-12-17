@@ -49,6 +49,9 @@ app.whenReady().then(async () => {
       sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false,
     },
   });
+  // With background throttling off for controllers, document.hidden stays false.
+  const syncAudio = () => window.webContents.setAudioMuted(!window.isVisible() || window.isMinimized());
+  for (const event of ['hide', 'show', 'minimize', 'restore']) window.on(event, syncAudio);
   session.defaultSession.setPermissionRequestHandler((page, permission, answer, details) => {
     answer(permission === 'fullscreen' && details.isMainFrame && page === window.webContents &&
       details.requestingUrl.startsWith(origin + '/'));

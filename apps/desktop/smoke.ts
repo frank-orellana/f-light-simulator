@@ -34,6 +34,18 @@ try {
         await page.waitForFunction(expected => !!document.fullscreenElement === expected, enter, { timeout: 5000 });
       }
     });
+    const game = await electron.browserWindow(page);
+    for (const action of ['hide', 'show', 'minimize', 'restore'] as const) {
+      await game.evaluate((window, action) => {
+        window[action]();
+      }, action);
+      const muted = action === 'hide' || action === 'minimize';
+      const deadline = Date.now() + 5000;
+      while (await game.evaluate(window => window.webContents.isAudioMuted()) !== muted) {
+        if (Date.now() > deadline) throw new Error('Unexpected audio state after ' + action);
+        await page.waitForTimeout(50);
+      }
+    }
   } finally {
     if (errors.length) throw new Error(errors.join('\n'));
   }
