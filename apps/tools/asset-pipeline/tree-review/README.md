@@ -77,3 +77,80 @@ pipeline for distance. Measure crossover distances per device. Record triangles,
 alpha overdraw, draw calls, resident texture bytes, CPU time and FPS on fixed
 desktop and Quest 3 routes with pnpm bench and device profiling before setting
 budgets. Material counts alone cannot predict draw calls or frame rates.
+
+## Four-tree optimization trial
+
+Run from the repo root after generating the reference sheets. This overwrites
+the review derivatives under ../data/trees/review. Run the GPU test separately
+from pnpm bench and other GPU work.
+
+```powershell
+$p = 'apps/tools/asset-pipeline/tree-review'
+$b = 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe'
+$ids = 'O2','P1','O1','P3'
+foreach ($id in $ids) {
+    & $b -b -t 8 --python-exit-code 1 -P "$p/generate.py" -- --master $id
+    if ($LASTEXITCODE) { throw $id }
+    & $b -b "../data/trees/review/$id-master.blend" -t 8 --python-exit-code 1 -P "$p/derive.py"
+    if ($LASTEXITCODE) { throw $id }
+}
+& $b -b --factory-startup --python-exit-code 1 -P "$p/package.py" -- @ids
+node "$p/measure.mjs"
+& $b -b --factory-startup --python-exit-code 1 -P "$p/distance.py" -- @ids
+& "$p/compare.ps1"
+```
+
+Each packed master preserves the source curves, cards and textures. For each
+ID open comparison.png in its folder. Inspect rect0.glb and rect1.glb for the
+recommended near and intermediate meshes. The fit and fold GLBs use the same
+centres and orientations. All are normalized to one tree height. model.json
+records source height, card counts, triangle counts, frame and directions.
+
+- The branch sweep retains more sides on thick wood and lowers the radius
+  cutoff on long limbs. The two levels use different cutoffs and foliage cell
+  sizes. There is no whole-tree decimation. The new tubes approximate the
+  control paths without the master’s Bezier smoothing.
+- A transparent bake of 28 nearby source cards represents a leafy spray.
+  The rotated spatial grid blends the mean with a source shoot. Each cluster
+  gets a seeded orientation fixed in model space. mask.png retains coverage
+  separately. Fitted octagons cut the clear corners. Folded cards use a ridge.
+  Very close views can expose repeated sprays and thin disconnected tips.
+- solids.json holds tapered wood segments and coarse foliage spheres in game
+  axes. Verify contact behavior in flight before adoption. The distance folder
+  holds six billboard views with leaf masks, 64 hemi-octahedral views and
+  normals with the leaf channel. WebGL renders the rectangular LOD0 using
+  the production view directions, cell sizes, crop and dilation functions.
+  Each trial has its own frame. These are review atlases, outside the live
+  multi-species texture layout. No transition distance was selected.
+
+### Desktop measurements on 16 December 2026
+
+Chromium WebGL2, ANGLE D3D11, RTX 2060, 1280 square, 64 trees in an 8 by 8
+grid with two instanced draws. Bark and spray use two 512 square RGBA8
+textures with mip chains (2.67 MiB combined per tree type, shared across
+instances and detail levels). The separate mask is offline. No shadow,
+wind, terrain or physics pass. Views rotate among ground, 40 degrees and
+overhead. Scale fits each species' bounding sphere, so projected areas vary.
+Compare shapes within one model most directly.
+
+| Tree | Rect triangles L0 / L1 | Rect cards L0 / L1 | Rect ms L0 / L1 | Fit ms L0 / L1 | Fold ms L0 / L1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| O2 | 26720 / 5644 | 6146 / 1273 | .658 / .275 | .900 / .313 | .892 / .333 |
+| P1 | 8838 / 1990 | 2139 / 429 | .442 / .221 | .542 / .238 | .571 / .271 |
+| O1 | 34728 / 7634 | 5365 / 1220 | .729 / .342 | 1.012 / .375 | .917 / .400 |
+| P3 | 9598 / 2500 | 2424 / 468 | .442 / .229 | .583 / .267 | .538 / .267 |
+
+All variants reached 60 FPS in a separate 30-frame browser-paced pass. The
+table reports elapsed time per 64-tree frame from the median of five batches
+of 24 frames after warmup, including amortized synchronous readback. These are
+throughput measurements. CPU submission measured 0 to .004 ms per frame,
+near timer resolution. results.json includes all five times, mesh buffer
+bytes, measured paced FPS and reciprocal batch throughput.
+
+At 40 degrees additive coverage counts fragments before depth and alpha
+rejection (saturates at 255 layers). O2 L0 fitted cards reduced estimated
+coverage from 4.31M to 2.32M fragments and P1 from 4.20M to 2.43M, yet
+rectangles were faster in this run. Keep both choices for mobile/Quest tests.
+Use O2 and P1 rectangles for the next in-game comparison. Check pine tip
+continuity and crown thinning across LOD transitions. No Quest measurements
+or in-game candidate frame rates are implied by the simulator baseline.

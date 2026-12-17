@@ -140,4 +140,9 @@ def render(key, points):
 
 
 key = sys.argv[-1]
-render(key, build(key))
+points = build(key)
+if '--master' in sys.argv:
+    bpy.ops.file.pack_all()
+    bpy.ops.wm.save_as_mainfile(filepath=str(OUT/f'{key}-master.blend'), compress=True)
+else:
+    render(key, points)
