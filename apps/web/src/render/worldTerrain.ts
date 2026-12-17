@@ -21,10 +21,14 @@ import {
 } from '@f-light/core/worldTiles';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
 import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
+import type { BuildQueue } from './buildQueue';
 
 /** Seconds between choosing tiles: the camera moves little in between. */
 const EVERY = 0.5;
-/** Tiles kept loaded (shown or not) before the least recently wanted are dropped. */
+/**
+ * Tiles kept loaded (shown or not) before the least recently wanted are dropped. Never one wanted
+ * now, however many those are: it would load again at once, and every one after it, for ever.
+ */
 const KEEP = 160;
 const KEEP_IMAGERY = 200;
 /** Resolution of the composite worldBase texture draped under the map's own terrain. */
@@ -169,7 +173,7 @@ function loadImageElement(url: string): Promise<HTMLImageElement> {
   });
 }
 
-export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: boolean) => void) {
+export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOrigin?: (covered: boolean) => void) {
   const material = new StandardMaterial('worldGround', scene);
   material.diffuseColor = Color3.White(); // the vertices' colours
   material.specularColor = Color3.Black();
@@ -413,16 +417,18 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
     loaded.set(name, entry);
     fetchTerrainTile(name)
       .then((buffer) => {
-        if (map !== forMap || loaded.get(name) !== entry) return; // moved on meanwhile
         const rawChunk = decodeTerrain(buffer).chunks[0];
-        const built = tileMesh(scene, material, forMap, tile, rawChunk, skip);
-        entry.chunk = built.chunk;
-        entry.mesh = built.mesh;
-        entry.hasGeometry = built.hasGeometry;
-        entry.mesh.setEnabled(false);
-        entry.status = 'ok';
-        applyImagery(entry);
-        wait = 0; // immediately descend to finer child terrain tiles
+        builds.add(entry, () => {
+          if (map !== forMap || loaded.get(name) !== entry) return; // moved on meanwhile
+          const built = tileMesh(scene, material, forMap, tile, rawChunk, skip);
+          entry.chunk = built.chunk;
+          entry.mesh = built.mesh;
+          entry.hasGeometry = built.hasGeometry;
+          entry.mesh.setEnabled(false);
+          entry.status = 'ok';
+          applyImagery(entry);
+          wait = 0; // immediately descend to finer child terrain tiles
+        });
       })
       .catch(() => {
         if (loaded.get(name) === entry) {
@@ -584,7 +590,7 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
         setCoversOrigin(covered);
       }
       if (loaded.size > KEEP) {
-        const old = [...loaded.entries()].filter(([name]) => !shown.has(name)).sort((a, b) => a[1].used - b[1].used);
+        const old = [...loaded.entries()].filter(([, e]) => e.used !== clock).sort((a, b) => a[1].used - b[1].used);
         for (const [name] of old.slice(0, loaded.size - KEEP)) drop(name);
       }
       if (imagery.size > KEEP_IMAGERY) {
@@ -594,7 +600,7 @@ export function createWorldTerrain(scene: Scene, onCoversOrigin?: (covered: bool
           if (k) inUse.add(k);
         }
         const old = [...imagery.entries()]
-          .filter(([name, e]) => !inUse.has(name) && !e.overlapsBase && e.tile.z >= WORLD_TILES.minZoom)
+          .filter(([name, e]) => e.used !== clock && !inUse.has(name) && !e.overlapsBase && e.tile.z >= WORLD_TILES.minZoom)
           .sort((a, b) => a[1].used - b[1].used);
         for (const [name] of old.slice(0, imagery.size - KEEP_IMAGERY)) dropImagery(name);
       }

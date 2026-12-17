@@ -15,12 +15,13 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { heightAt, type FieldMap, type Structure } from '@f-light/core/map';
 import type { SceneryDetail } from '@f-light/core/settings';
-import { terrainReach } from '@f-light/core/terrain';
+import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import {
   decodeWorldBuildings, WORLD_BUILDING_ZOOM, worldBuildingTilesAround, type WorldBuilding,
 } from '@f-light/core/worldBuildings';
 import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
+import { sameGround, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
 
 /** Seconds between checking wanted building tiles around the camera. */
@@ -115,7 +116,7 @@ interface TileEntry {
   buildings?: WorldBuilding[];
   meshes: Mesh[];
   builtScenery?: SceneryDetail;
-  builtGroundRev?: number;
+  builtGround?: TerrainChunk[];
   used: number;
 }
 
@@ -160,7 +161,7 @@ function applyThinInstances(mesh: Mesh, matrices: readonly Matrix[], colors: rea
   mesh.freezeWorldMatrix();
 }
 
-export function createWorldBuildings(scene: Scene) {
+export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   const wallMaterial = new StandardMaterial('worldBuildingWall', scene);
   wallMaterial.diffuseColor = Color3.White();
   wallMaterial.specularColor = Color3.Black();
@@ -211,7 +212,7 @@ export function createWorldBuildings(scene: Scene) {
     for (const m of entry.meshes) m.dispose(false, false); // keep shared material
     entry.meshes = [];
     entry.builtScenery = undefined;
-    entry.builtGroundRev = undefined;
+    entry.builtGround = undefined;
   }
 
   function buildTileMeshes(entry: TileEntry) {
@@ -278,7 +279,7 @@ export function createWorldBuildings(scene: Scene) {
     }
 
     entry.builtScenery = scenery;
-    entry.builtGroundRev = map.world?.revision ?? 0;
+    entry.builtGround = map.world?.chunksIn(r) ?? [];
 
     const name = tileName(entry.tile);
     const meshes: Mesh[] = [];
@@ -317,6 +318,14 @@ export function createWorldBuildings(scene: Scene) {
     entry.meshes = meshes;
   }
 
+  /** Whether it was never built, or what it was built for has changed since. */
+  const outdated = (entry: TileEntry) => entry.status === 'ready' && (entry.builtScenery !== scenery
+    || !sameGround(entry.builtGround, map?.world?.chunksIn(tileRect(map.origin!, entry.tile)) ?? []));
+
+  function queueBuild(entry: TileEntry) {
+    if (outdated(entry)) builds.add(entry, () => { if (loaded.get(tileName(entry.tile)) === entry && outdated(entry)) buildTileMeshes(entry); });
+  }
+
   function load(tile: TileKey) {
     const name = tileName(tile), forMap = map!;
     const entry: TileEntry = { tile, status: 'loading', meshes: [], used: clock };
@@ -331,7 +340,7 @@ export function createWorldBuildings(scene: Scene) {
         try {
           entry.buildings = decodeWorldBuildings(buf);
           entry.status = 'ready';
-          buildTileMeshes(entry);
+          queueBuild(entry);
         } catch {
           entry.status = 'missing';
         }
@@ -388,7 +397,6 @@ export function createWorldBuildings(scene: Scene) {
       const reach = PRESET[scenery].reach;
       const wanted = worldBuildingTilesAround(map.origin!, x, z, reach, WORLD_BUILDING_ZOOM);
       const active = new Set<string>();
-      const groundRev = map.world?.revision ?? 0;
       for (const tile of wanted) {
         const name = tileName(tile);
         active.add(name);
@@ -397,13 +405,7 @@ export function createWorldBuildings(scene: Scene) {
           if (hasGroundFor(tile)) load(tile);
         } else {
           entry.used = clock;
-          if (entry.status === 'ready' && (
-            entry.builtScenery !== scenery
-            || entry.builtGroundRev !== groundRev
-            || (!entry.meshes.length && entry.buildings?.length)
-          )) {
-            buildTileMeshes(entry);
-          }
+          queueBuild(entry);
           for (const m of entry.meshes) m.setEnabled(enabled);
         }
       }

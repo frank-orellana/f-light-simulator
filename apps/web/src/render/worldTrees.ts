@@ -11,10 +11,11 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { heightAt, treeShown, type FieldMap, type Structure } from '@f-light/core/map';
 import type { SceneryDetail, Season } from '@f-light/core/settings';
-import { terrainReach } from '@f-light/core/terrain';
+import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import { decodeWorldTrees, WORLD_TREE_ZOOM, worldTreeTilesAround, type WorldTree } from '@f-light/core/worldTrees';
 import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
+import { sameGround, type BuildQueue } from './buildQueue';
 import { createWorldImpostorTemplate, KINDS, loadTreeImpostors, type Kind, type TreeImpostors } from './vegetation';
 
 /** Seconds between checking wanted tree tiles around the camera. */
@@ -58,7 +59,7 @@ interface TileEntry {
   autumn?: Float32Array;
   builtScenery?: SceneryDetail;
   builtSkip?: TreeBox;
-  builtGroundRev?: number;
+  builtGround?: TerrainChunk[];
   builtSurfaceRev?: number;
   used: number;
 }
@@ -96,7 +97,7 @@ function onPaving(structures: readonly Structure[], x: number, z: number): boole
   return false;
 }
 
-export function createWorldTrees(scene: Scene) {
+export function createWorldTrees(scene: Scene, builds: BuildQueue) {
   const loaded = new Map<string, TileEntry>();
   let map: FieldMap | undefined;
   let paving: Structure[] = [];
@@ -169,7 +170,7 @@ export function createWorldTrees(scene: Scene) {
     entry.autumn = undefined;
     entry.builtScenery = undefined;
     entry.builtSkip = undefined;
-    entry.builtGroundRev = undefined;
+    entry.builtGround = undefined;
     entry.builtSurfaceRev = undefined;
   }
 
@@ -225,7 +226,7 @@ export function createWorldTrees(scene: Scene) {
 
     entry.builtScenery = scenery;
     entry.builtSkip = treeSkip;
-    entry.builtGroundRev = map.world?.revision ?? 0;
+    entry.builtGround = map.world?.chunksIn(r) ?? [];
     entry.builtSurfaceRev = map.world?.surfaceRevision ?? 0;
     if (!matrices.length) return;
 
@@ -248,6 +249,17 @@ export function createWorldTrees(scene: Scene) {
     entry.autumn = autArr;
   }
 
+  /** Whether it was never built, or what it was built for has changed since. */
+  const outdated = (entry: TileEntry) => entry.status === 'ready' && (
+    entry.builtScenery !== scenery
+    || !sameBox(entry.builtSkip, treeSkip)
+    || entry.builtSurfaceRev !== (map?.world?.surfaceRevision ?? 0)
+    || !sameGround(entry.builtGround, map?.world?.chunksIn(tileRect(map.origin!, entry.tile)) ?? []));
+
+  function queueBuild(entry: TileEntry) {
+    if (outdated(entry)) builds.add(entry, () => { if (loaded.get(tileName(entry.tile)) === entry && outdated(entry)) buildTileMesh(entry); });
+  }
+
   function load(tile: TileKey) {
     const name = tileName(tile), forMap = map!;
     const entry: TileEntry = { tile, status: 'loading', used: clock };
@@ -262,7 +274,7 @@ export function createWorldTrees(scene: Scene) {
         try {
           entry.trees = decodeWorldTrees(buf);
           entry.status = 'ready';
-          if (template) buildTileMesh(entry);
+          queueBuild(entry);
         } catch {
           entry.status = 'missing';
         }
@@ -309,9 +321,7 @@ export function createWorldTrees(scene: Scene) {
     setSkip(box: TreeBox | undefined) {
       if (sameBox(box, treeSkip)) return;
       treeSkip = box;
-      for (const entry of loaded.values()) {
-        if (entry.status === 'ready' && !sameBox(entry.builtSkip, treeSkip)) buildTileMesh(entry);
-      }
+      wait = 0;
     },
     setSeason(next: Season) {
       if (season === next) return;
@@ -343,17 +353,7 @@ export function createWorldTrees(scene: Scene) {
           if (hasGroundFor(tile)) load(tile);
         } else {
           entry.used = clock;
-          const groundRev = map.world?.revision ?? 0;
-          const surfaceRev = map.world?.surfaceRevision ?? 0;
-          if (entry.status === 'ready' && (
-            entry.builtScenery !== scenery
-            || !sameBox(entry.builtSkip, treeSkip)
-            || entry.builtGroundRev !== groundRev
-            || entry.builtSurfaceRev !== surfaceRev
-            || (!entry.mesh && entry.trees?.length)
-          )) {
-            buildTileMesh(entry);
-          }
+          queueBuild(entry);
           entry.mesh?.setEnabled(enabled);
         }
       }

@@ -19,13 +19,14 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { heightAt, type FieldMap } from '@f-light/core/map';
-import { terrainReach } from '@f-light/core/terrain';
+import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import {
   createAerowaySurfaceChecker, decodeWorldAeroways, defaultTaxiwayWidth,
   WORLD_AEROWAY_ZOOM, worldAerowayTilesAround, type WorldAeroways,
 } from '@f-light/core/worldAeroways';
 import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
+import { sameGround, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
 
 /** Seconds between checking wanted aeroway tiles around the camera. */
@@ -51,7 +52,7 @@ interface TileEntry {
   status: 'loading' | 'ready' | 'missing';
   data?: WorldAeroways;
   meshes: Mesh[];
-  builtGroundRev?: number;
+  builtGround?: TerrainChunk[];
   used: number;
 }
 
@@ -358,7 +359,7 @@ async function fetchRemoteCached(url: string): Promise<Response | undefined> {
   return fetch(url);
 }
 
-export function createWorldAeroways(scene: Scene) {
+export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
   const apronTex = createApronTexture(scene);
   const apronMat = new StandardMaterial('worldAerowayApron', scene);
   apronMat.diffuseTexture = apronTex;
@@ -416,7 +417,7 @@ export function createWorldAeroways(scene: Scene) {
   function clearMeshes(entry: TileEntry) {
     for (const m of entry.meshes) m.dispose(false, false); // keep shared materials
     entry.meshes = [];
-    entry.builtGroundRev = undefined;
+    entry.builtGround = undefined;
   }
 
   function buildTileMeshes(entry: TileEntry) {
@@ -470,7 +471,7 @@ export function createWorldAeroways(scene: Scene) {
       appendRibbon(lineBuf, [[x - hHalf * 0.7, z], [x + hHalf * 0.7, z]], barW, 0, cx, cz, LINE_LIFT, groundAt);
     }
 
-    entry.builtGroundRev = activeMap.world?.revision ?? 0;
+    entry.builtGround = activeMap.world?.chunksIn(r) ?? [];
 
     const name = tileName(entry.tile);
     const meshes: Mesh[] = [];
@@ -481,6 +482,14 @@ export function createWorldAeroways(scene: Scene) {
     const mLine = buildMesh(`worldAeroLine@${name}`, lineBuf, scene, lineMat, cx, cz, enabled);
     if (mLine) meshes.push(mLine);
     entry.meshes = meshes;
+  }
+
+  /** Whether it was never built, or the ground under it has changed since. */
+  const outdated = (entry: TileEntry) => entry.status === 'ready'
+    && !sameGround(entry.builtGround, map?.world?.chunksIn(tileRect(map.origin!, entry.tile)) ?? []);
+
+  function queueBuild(entry: TileEntry) {
+    if (outdated(entry)) builds.add(entry, () => { if (loaded.get(tileName(entry.tile)) === entry && outdated(entry)) buildTileMeshes(entry); });
   }
 
   function load(tile: TileKey) {
@@ -505,7 +514,7 @@ export function createWorldAeroways(scene: Scene) {
             const rect = tileRect(forMap.origin!, tile);
             forMap.world?.setSurface(name, createAerowaySurfaceChecker(entry.data, rect, defaultWidthM));
           }
-          buildTileMeshes(entry);
+          queueBuild(entry);
         } catch {
           entry.status = 'missing';
         }
@@ -551,7 +560,6 @@ export function createWorldAeroways(scene: Scene) {
       wait = EVERY;
       const wanted = worldAerowayTilesAround(map.origin!, x, z, REACH, WORLD_AEROWAY_ZOOM);
       const active = new Set<string>();
-      const groundRev = map.world?.revision ?? 0;
       for (const tile of wanted) {
         const name = tileName(tile);
         active.add(name);
@@ -560,16 +568,7 @@ export function createWorldAeroways(scene: Scene) {
           if (hasGroundFor(tile)) load(tile);
         } else {
           entry.used = clock;
-          if (entry.status === 'ready' && (
-            entry.builtGroundRev !== groundRev
-            || (!entry.meshes.length && (
-              (entry.data?.taxiways.length ?? 0) > 0
-              || (entry.data?.aprons.length ?? 0) > 0
-              || (entry.data?.helipads.length ?? 0) > 0
-            ))
-          )) {
-            buildTileMeshes(entry);
-          }
+          queueBuild(entry);
           for (const m of entry.meshes) m.setEnabled(enabled);
         }
       }

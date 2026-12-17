@@ -13,6 +13,9 @@ Known issues, to deal with later:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.
 - [ ] Performance, found with `pnpm bench` (PERFORMANCE.md):
+      - [ ] A cross-country flight in `pnpm bench` with the streamed world, from tiles kept on disk: it
+        leaves that world out, so it missed the stutter of December 2026 (PERFORMANCE.md). Count the
+        frames over 50 and 100 ms and the tiles asked for while standing still (should be 0).
       - [ ] **Loading** (PERFORMANCE.md, Loading). The aircraft come first since 2026-12-15; the
         scenery still holds the script for seconds, and Fly waits for it on slow phones:
             - [ ] Look at `pnpm stats --remote` after a release: are the aircraft quicker on phones?

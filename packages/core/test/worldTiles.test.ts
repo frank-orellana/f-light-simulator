@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { geoToLocal } from '../src/map.ts';
 import {
   ancestorTile, MAX_DETAIL_ZOOM, polygonMeetsRect, sampleSubChunk, tileBounds, tileName, tileOf, tileRect, tilesAround,
-  tilesNest, WORLD_TILES, type TileKey,
+  tilesNest, WORLD_TILES, WorldGround, type TileKey,
 } from '../src/worldTiles.ts';
 
 const ORIGIN = { lat: 42.0984, lon: -70.6722, elevation: 3 }; // Marshfield
@@ -168,4 +168,20 @@ test('tilesAround streams a painted tile down to its own zoom, and nowhere else 
   // Its maxZoom holds it back: 14 stops there.
   const held = tilesAround(ORIGIN, 0, 0, 100, WORLD_TILES, { tiles: [{ ...painted, maxZoom: 14 }] });
   assert.equal(Math.max(...held.map((t) => t.z)), 14);
+});
+
+test('the ground under a rectangle changes only with the tiles that meet it', () => {
+  const ground = new WorldGround(ORIGIN), chunk = () => ({ size: 2, heights: new Float32Array(4) });
+  const here = tileOf(ORIGIN.lat, ORIGIN.lon, 13), beside = { ...here, x: here.x + 1 }, r = tileRect(ORIGIN, here);
+  const a = chunk(), b = chunk();
+  assert.deepEqual(ground.chunksIn(r), []);
+  ground.show(here, a);
+  ground.show({ ...here, x: here.x + 5 }, b); // far away
+  const inside = { x0: r.x0 + 1, z0: r.z0 + 1, x1: r.x1 - 1, z1: r.z1 - 1 };
+  assert.equal(ground.chunksIn(inside).length, 1);
+  assert.equal(ground.chunksIn(inside)[0], a);
+  ground.show(beside, b);
+  assert.equal(ground.chunksIn({ ...inside, x1: r.x1 + 1 }).length, 2);
+  ground.hide(here);
+  assert.deepEqual(ground.chunksIn(inside), []);
 });

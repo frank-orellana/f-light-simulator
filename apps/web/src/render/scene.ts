@@ -5,6 +5,7 @@ import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation';
 import { RenderingGroup } from '@babylonjs/core/Rendering/renderingGroup';
 import { Scene } from '@babylonjs/core/scene';
+import { Effect } from '@babylonjs/core/Materials/effect';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -25,6 +26,7 @@ import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, typ
 import { createBoundary } from './boundary';
 import { buildField, inFront, type Field } from './field';
 import { createSun } from './sun';
+import { createBuildQueue } from './buildQueue';
 import { createWorldTerrain } from './worldTerrain';
 import { createWorldTrees } from './worldTrees';
 import { createWorldBuildings } from './worldBuildings';
@@ -53,6 +55,9 @@ const FPV_CAMERA = ['outside_camera', 'outside_lens', 'outside_glass'];
 
 // glTF and the other formats, each fetched only when a file of its kind loads.
 registerBuiltInLoaders();
+// A shader stays compiled when the last mesh drawn with it goes: the next ground tile to arrive
+// in flight needs it again, and compiling holds a frame for 100 ms and more.
+Effect.PersistentMode = true;
 
 export interface ScreenPoint {
   x: number; y: number; ahead: boolean;
@@ -217,10 +222,11 @@ export function startRenderer(
   // The flying area's edge fades to a paler sky colour.
   const boundary = createBoundary(scene, new Vector3(0.75, 0.83, 0.93));
   const sun = createSun(scene);
-  const world = createWorldTerrain(scene, (covered) => field?.showFallbackGround(!covered));
-  const worldTrees = createWorldTrees(scene);
-  const worldBuildings = createWorldBuildings(scene);
-  const worldAeroways = createWorldAeroways(scene);
+  const builds = createBuildQueue();
+  const world = createWorldTerrain(scene, builds, (covered) => field?.showFallbackGround(!covered));
+  const worldTrees = createWorldTrees(scene, builds);
+  const worldBuildings = createWorldBuildings(scene, builds);
+  const worldAeroways = createWorldAeroways(scene, builds);
   const previewMarkers = createPreviewMarkers(scene);
   // What the trees cost, per pass (developers: ?debug=1).
   let treeStats: { dispose(): void } | undefined, stopped = false;
@@ -664,6 +670,7 @@ export function startRenderer(
       previewMarkers.update(eye);
       field?.update(eye, plane.position);
     }
+    builds.run();
     const sceneryEnd = performance.now();
     sun.update(graphics.shadows, shadowCasters, plane.position, field, (freeCamActive && freeCam ? freeCam : main.camera).globalPosition, raceGround);
     if (cabin && !freeCamActive && getView() === 'cockpit') cabin.update(state);

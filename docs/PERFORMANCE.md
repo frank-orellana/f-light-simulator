@@ -208,6 +208,33 @@ and timing frames as the player gets them, in physical landscape. Neither was th
 Every earlier device number in this file includes both costs, so experiments judged on them may be
 worth another look.
 
+### The stutter every few seconds (17 December 2026)
+
+Frames of 100-400 ms every 3-10 s in flight, when the sim also falls behind real time (a frame may
+advance it by 0.1 s at most). `hitches.jsonl` showed it: most long frames had their time in `scenery`.
+All of it was the streamed world, which `pnpm bench` leaves out, so no benchmark saw it:
+
+1. **Tiles in use were thrown away.** `worldTerrain.ts` keeps 160 tiles; Boston's detail area wants more, so
+   each pass dropped some it needed and loaded them again: 150 a second, even standing still. A tile wanted
+   in this pass is never dropped now.
+2. **One change of ground rebuilt everything on it.** Any terrain tile shown or hidden, however far, rebuilt
+   every streamed tile of trees, buildings and taxiways in one frame. Now a tile is rebuilt only when the
+   ground under it changed (`WorldGround.chunksIn`). Tiles left with nothing to draw were rebuilt twice a second.
+3. **All in one frame.** What arrives together is now built over the next frames (`buildQueue.ts`). **Build
+   anything that streams in through that queue.**
+4. **The same shader compiled again.** Babylon drops a shader when the last mesh using it goes, and the next
+   ground tile waited 100 ms for it: `Effect.PersistentMode` keeps them.
+
+| 40 s cross-country, Medium, before → after | FPS | Frames over 100 ms | Worst, ms |
+|---|---:|---:|---:|
+| kPad, Boston | 31 → 58 | 35 → 0 | 234 → 84 |
+| kPad, Norwood | 55 → 59 | 12 → 0 | 217 → 67 |
+| S21 Ultra, Boston | 58 → 60 | 0 → 0 | 67 → 17 |
+| S21 Ultra, Norwood | 59 → 60 | 0 → 0 | 100 → 33 |
+
+**The HUD is not a cost** once nothing blurs the view behind it: hiding all of it saves 0-1.5 ms of a 50 ms
+frame on the kPad, and Vue's updates take under 1 ms a frame. Plain transparency over the view is fine.
+
 ### The Blender tree set (17 December 2026)
 
 A trial, not the default yet (`?tree_set=blender`, apps/tools/asset-pipeline/tree-review/README.md): every

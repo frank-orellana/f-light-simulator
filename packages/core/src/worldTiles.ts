@@ -260,16 +260,20 @@ export class WorldGround {
   private tiles = new Map<string, GroundTile>();
   private surfaces = new Map<string, WorldSurfaceChecker>();
   private last?: GroundTile;
-  private _revision = 0;
   private _surfaceRevision = 0;
   readonly origin: GeoPoint;
   constructor(origin: GeoPoint) {
     this.origin = origin;
   }
 
-  /** Monotonic counter incremented whenever visible world terrain tiles change. */
-  get revision(): number {
-    return this._revision;
+  /**
+   * The ground shown in a rectangle: what stands there has to move only when these change. (A
+   * count of all changes had every tree and house built again for a tile far away.)
+   */
+  chunksIn(r: { x0: number; z0: number; x1: number; z1: number }): TerrainChunk[] {
+    const out: TerrainChunk[] = [];
+    for (const t of this.tiles.values()) if (t.x0 < r.x1 && t.x1 > r.x0 && t.z0 < r.z1 && t.z1 > r.z0) out.push(t.chunk);
+    return out;
   }
 
   /** Monotonic counter incremented whenever streamed aeroway surface tiles change. */
@@ -279,12 +283,11 @@ export class WorldGround {
 
   show(tile: TileKey, chunk: TerrainChunk) {
     this.tiles.set(tileName(tile), { ...tileRect(this.origin, tile), chunk });
-    this._revision++;
   }
 
   hide(tile: TileKey) {
     if (this.tiles.get(tileName(tile)) === this.last) this.last = undefined;
-    if (this.tiles.delete(tileName(tile))) this._revision++;
+    this.tiles.delete(tileName(tile));
   }
 
   /** Registers a streamed aeroway surface hit-tester for a tile (taxiways, aprons, helipads). */
