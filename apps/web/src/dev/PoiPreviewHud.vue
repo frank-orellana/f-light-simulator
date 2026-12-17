@@ -310,7 +310,6 @@ function pickView(v: View) {
   background: rgba(13, 20, 28, 0.9);
   color: #eef3f7;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(6px);
   font: 12px/1.35 system-ui, -apple-system, Segoe UI, sans-serif;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
 }

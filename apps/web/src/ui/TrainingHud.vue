@@ -207,7 +207,6 @@ const timerText = computed(() => {
   background: #0d141cd8;
   color: #eef3f7;
   font: 14px/1.35 Barlow, system-ui, sans-serif;
-  backdrop-filter: blur(6px);
 }
 .training-hud.step_complete { border-color: #5ee07e; }
 .training-hud.failed { border-color: #ff5c5c; }
@@ -331,7 +330,6 @@ const timerText = computed(() => {
   font: 700 16px/1.25 Barlow, system-ui, sans-serif;
   letter-spacing: 0.01em;
   box-shadow: 0 0 18px #ff9a2e38, 0 4px 16px #0006;
-  backdrop-filter: blur(4px);
   text-shadow: 0 1px 4px #000a;
 }
 .center-cue.ok {

@@ -143,7 +143,6 @@ const achievementLabel = (a: AchievementSpec) => {
   box-sizing: border-box;
   overflow: auto;
   background: rgba(5, 9, 13, 0.72);
-  backdrop-filter: blur(4px);
 }
 .summary-card {
   margin: auto;

@@ -80,7 +80,7 @@ kbd { margin-left: 0; }
 }
 .qb button {
   display: flex; align-items: center; gap: 7px; white-space: nowrap;
-  background: rgb(13 20 28 / 0.78); backdrop-filter: blur(6px);
+  background: rgb(13 20 28 / 0.78);
 }
 .qb button[aria-pressed="true"] { border-color: #ffd34d; color: #ffd34d; }
 .speed { min-width: 22px; font-weight: 700; text-align: center; }
