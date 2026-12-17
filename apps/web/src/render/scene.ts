@@ -652,7 +652,7 @@ export function startRenderer(
       worldAeroways.update(dt, eye.x, eye.z);
       airfieldAids?.update(eye, dt);
       previewMarkers.update(eye);
-      field?.update(eye, freeCam.target, true);
+      field?.update(eye, freeCam.target);
     } else {
       main.update(getView(), dt, graphics.fov, state.crashed, look, buffetOf(state));
       const eye = main.camera.globalPosition;

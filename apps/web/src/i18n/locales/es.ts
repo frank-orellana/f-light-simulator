@@ -2,9 +2,7 @@ import type { Messages } from './en';
 
 export const es: Messages = {
   title: 'f-light simulator',
-  treeTrial: { title: 'Árboles cercanos', old: 'Original', new: 'Experimental', focusOak: 'Enfocar roble', focusPine: 'Enfocar pino',
-    tree_oak: 'Roble', tree_pine: 'Pino', tree_card: 'Tarjetas', tree_lod: 'LOD', tree_range: 'Alcance (m)', preset: 'Preajuste',
-    low: 'Bajo usa imágenes planas. Selecciona Medio o Alto.', ready: 'Follaje fijo cargado', wait: 'Follaje fijo sin cargar' },
+  treeTrial: { title: 'Árboles', game: 'Juego', blender: 'Blender', focusOak: 'Enfocar roble', focusPine: 'Enfocar pino' },
   noController: 'No se detecta el radio. Mueve un stick o acciona un interruptor.',
   returnToField: (seconds: number) => `Vuelve a la zona de vuelo en ${seconds}…`,
   stall: 'PÉRDIDA',

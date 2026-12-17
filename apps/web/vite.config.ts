@@ -22,19 +22,16 @@ function currentVersion() {
   }
 }
 
-// Only the review GLBs are exposed. The sibling data directory also holds private drafts.
-const reviewTrees = (): Plugin => ({
-  name: 'review-trees', apply: 'serve',
+/** Dev only: the tree set to compare the game's with (src/dev/treeSet.ts), from the shared data folder. */
+const treeSet = (): Plugin => ({
+  name: 'tree-set', apply: 'serve',
   configureServer(server) {
-    server.middlewares.use('/tree-review', (req, res) => {
-      const path = (req.url ?? '').split('?')[0];
-      if (!/^\/(O[12]|P[13])\/(rect|fit|fold)[01]\.glb$/.test(path)) {
-        res.writeHead(404).end();
-        return;
-      }
-      const file = join(process.env.F_LIGHT_DATA || join(repoRoot, '../data'), 'trees/review', path);
-      res.setHeader('Content-Type', 'model/gltf-binary');
-      createReadStream(file).on('error', () => res.writeHead(404).end()).pipe(res);
+    server.middlewares.use('/tree-set', (req, res) => {
+      const [, name, type] = /^\/((?:billboards|impostor|impostor-normal)\.(png)|trees\.json)(?:\?|$)/.exec(req.url ?? '') ?? [];
+      if (!name) return void res.writeHead(404).end();
+      res.setHeader('Content-Type', type ? 'image/png' : 'application/json');
+      createReadStream(join(process.env.F_LIGHT_DATA || join(repoRoot, '../data'), 'trees/blender', name))
+        .on('error', () => res.writeHead(404).end()).pipe(res);
     });
   },
 });
@@ -128,7 +125,7 @@ const useLocalI18n = existsSync(`${i18nLib}/src/i18n.ts`);
 
 export default defineConfig(({ command }) => ({
   base: './',
-  plugins: [vue(), devVersion(), reviewTrees(), missingFiles(), renderReload(), devPerf()],
+  plugins: [vue(), devVersion(), treeSet(), missingFiles(), renderReload(), devPerf()],
   define: { __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()) },
   // Babylon is plain ES modules and loads its shaders by dynamic import. Pre-bundled, the
   // shader chunks get new names whenever Vite bundles again (a new Babylon import), and a

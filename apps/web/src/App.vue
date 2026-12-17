@@ -57,7 +57,6 @@ import { browserSummary, reportError, setTelemetryEnabled, telemetryInstallId, t
 import { debug, errorLog } from './platform/debug';
 import { nextView, startRenderer, VIEWS, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { treeShape } from '@f-light/core/trees';
-import { treeSelection } from './dev/treeSelection';
 import { loadTerrain, loadTreeFile } from './render/field';
 import { clearPlaceCache, loadPlaceCatalog, resolveMap, type ResolvedPlaceEntry } from './platform/places';
 import PoiPreviewHud, { type PreviewStats } from './dev/PoiPreviewHud.vue';
@@ -868,8 +867,7 @@ function setPreviewLayer(key: keyof DebugLayers, value: boolean) {
 function setPreviewPreset(p: GraphicsPreset) {
   previewGraphics.value = withPreset(previewGraphics.value, p, false);
 }
-function refreshPreviewTrees(experimental: boolean) {
-  if (experimental && previewGraphics.value.scenery === 'low') setPreviewPreset('medium');
+function refreshPreviewTrees() {
   renderer?.setMap(session.map, true);
 }
 function focusPreviewTrees(kind: 'oak' | 'pine') {
@@ -887,8 +885,7 @@ function setPreviewSeason(season: Season) {
 }
 function readPreviewMetrics() {
   if (!renderer) return undefined;
-  return { cost: renderer.cost(), cam: renderer.cameraPosition(),
-    fixed: renderer.scene.meshes.some(m => m.name.startsWith('treeReview_')) };
+  return { cost: renderer.cost(), cam: renderer.cameraPosition() };
 }
 async function reloadPreview() {
   if (!previewSlug.value) return;
@@ -1599,7 +1596,6 @@ onMounted(async () => {
   if (previewSlug.value) {
     flying.value = true;
     previewGraphics.value = { ...profile.value.graphics, autoPreset: false };
-    if (previewGraphics.value.scenery === 'low' && treeSelection().model === 'new') setPreviewPreset('medium');
     profile.value.flight = { ...profile.value.flight, map: previewSlug.value };
   }
   if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true);

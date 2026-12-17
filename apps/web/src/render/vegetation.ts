@@ -38,7 +38,7 @@ import { decodeTrees } from '@f-light/core/treeFile';
 import { TREE_KINDS, treeLook, treeRandom, treeShape, type TreeKind, type TreeSpecies } from '@f-light/core/trees';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
-import { treeSelection } from '../dev/treeSelection';
+import { treeFolder } from '../dev/treeSet';
 import { tiled } from './tiles';
 
 /** The kinds of tree, in the order of the pictures (trees.py). */
@@ -62,11 +62,15 @@ interface TreesInfo {
    * slow GPU as much as a tree's.
    */
   crops: { billboards: Crop[][]; impostor: Crop[]; sprigs: Crop[] };
+  /**
+   * Per kind, the crown from straight above, one more column of the billboards: the part that shows
+   * anything, and how high the roof it is drawn on stands in the middle and at its edge.
+   */
+  tops?: { crop: Crop; middle: number; edge: number }[];
   triangles: Record<Kind, { trunk: number; clusters: number }>;
 }
 
 export interface Trees {
-  review?: { models: Awaited<ReturnType<typeof import('../dev/reviewTrees').reviewTrees>>; batch: typeof import('../dev/reviewTrees').nearby };
   info: TreesInfo;
   /** Per kind: trunk and limbs (UVs on the bark photo), and the leaf clusters (corners at their centres). */
   trunks: VertexData[];
@@ -140,9 +144,10 @@ export interface TreeImpostors {
 
 /** Loads only the impostor atlas and metadata for distant world trees (owned by the caller). */
 export async function loadTreeImpostors(scene: Scene): Promise<TreeImpostors> {
-  const info = await fetch('trees/trees.json').then((r) => r.json() as Promise<TreesInfo>);
+  const folder = treeFolder();
+  const info = await fetch(`${folder}/trees.json`).then((r) => r.json() as Promise<TreesInfo>);
   const picture = (file: string) => {
-    const t = new Texture(`trees/${file}`, scene);
+    const t = new Texture(`${folder}/${file}`, scene);
     t.hasAlpha = true;
     t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
     return t;
@@ -184,38 +189,29 @@ function treeGeometry(info: TreesInfo, container: AssetContainer) {
 }
 
 /** Load only the levels the planter draws. The tree viewer uses all levels. */
-export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high', field = false): Promise<Trees> {
-  const { near, core } = LEVELS[scenery];
-  let review: Trees['review'];
-  if (import.meta.env.DEV && field && near && treeSelection().model === 'new') {
-    const { reviewTrees, nearby } = await import('../dev/reviewTrees');
-    try {
-      review = { models: await reviewTrees(scene), batch: nearby };
-    } catch (err) {
-      console.warn('Experimental trees unavailable', err);
-    }
-  }
+export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): Promise<Trees> {
+  const { near, core } = levelsOf(scenery), folder = treeFolder();
   const [info, container] = await Promise.all([
-    fetch('trees/trees.json').then((r) => r.json() as Promise<TreesInfo>),
-    near && !review ? LoadAssetContainerAsync('trees/trees.glb', scene) : undefined,
+    fetch(`${folder}/trees.json`).then((r) => r.json() as Promise<TreesInfo>),
+    near ? LoadAssetContainerAsync('trees/trees.glb', scene) : undefined,
   ]);
   const picture = (file: string) => {
-    const t = new Texture(`trees/${file}`, scene);
+    const t = new Texture(`${folder}/${file}`, scene);
     t.hasAlpha = true;
     t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE; // a view must not take in its neighbour's
     return t;
   };
   const geometry = container ? treeGeometry(info, container) : { trunks: [], clusters: [], heights: [], corners: [] };
   let textures: Trees['near'];
-  if (near && !review) {
+  if (near) {
     const sprigs = new Texture('trees/sprigs.png', scene, false, false); // v as glTF has it
     sprigs.hasAlpha = true;
     textures = { sprigs, bark: new Texture('trees/bark.jpg', scene), barkNormal: new Texture('trees/bark-normal.jpg', scene) };
   }
   return {
-    info, ...geometry, near: textures, review,
+    info, ...geometry, near: textures,
     billboards: picture('billboards.png'),
-    crowns: core && !review ? picture('crowns.png') : undefined,
+    crowns: core ? picture('crowns.png') : undefined,
     impostor: picture('impostor.png'),
     impostorNormal: picture('impostor-normal.png'),
   };
@@ -229,6 +225,8 @@ interface Look {
   facing?: boolean;
   /** How much sunlight comes through the leaves, seen against the sun. */
   through?: number;
+  /** Billboards with a roof: each only where it is seen well, not edge-on (treePlane). */
+  planes?: boolean;
 }
 
 const vertexDefinitions = /* glsl */ `
@@ -237,6 +235,10 @@ attribute vec4 tint;
 varying vec4 vTint;
 #ifdef TREE_FACING
 attribute vec2 treeCorner;
+#endif
+#ifdef TREE_PLANES
+attribute vec2 treePlane;
+varying float vTreeShown;
 #endif
 #ifdef TREE_IMPOSTOR
 varying vec2 vImpostorUV;
@@ -253,7 +255,18 @@ varying vec3 vImpostorView;
 // through the tree's centre; which view of the tree it shows from the camera's direction in
 // the tree's own axes (its turn undone), in its kind's views (tint.w). Up in each view is
 // the world's up as seen along it, as the views were made (trees.py: aim).
+// Planes: how well the camera sees a billboard, the same all over it. One seen edge-on shows only
+// streaks, and from above the crossed ones make a star: there the roof takes over.
 const worldVertex = /* glsl */ `
+#ifdef TREE_PLANES
+  {
+    vec3 view = normalize(vEyePosition.xyz - (finalWorld * vec4(0.0, 0.5, 0.0, 1.0)).xyz);
+    bool roof = dot(treePlane, treePlane) < 0.5;
+    vec3 plane = normalize(mat3(finalWorld) * (roof ? vec3(0.0, 1.0, 0.0) : vec3(treePlane.x, 0.0, treePlane.y)));
+    vTreeShown = roof ? smoothstep(0.55, 0.7, view.y) : smoothstep(0.24, 0.3, abs(dot(plane, view)));
+    if (vTreeShown == 0.0) worldPos = finalWorld[3];
+  }
+#endif
 #ifdef TREE_FACING
   {
     vec3 view = normalize(vEyePosition.xyz - worldPos.xyz);
@@ -296,6 +309,9 @@ const worldVertex = /* glsl */ `
 const fragmentDefinitions = /* glsl */ `
 #ifdef TREE_LOOK
 varying vec4 vTint;
+#ifdef TREE_PLANES
+varying float vTreeShown;
+#endif
 #ifdef TREE_IMPOSTOR
 varying vec2 vImpostorUV;
 varying vec3 vImpostorRight;
@@ -329,6 +345,9 @@ const fragmentLeaves = /* glsl */ `
 #else
     vec4 seen = texture2D(diffuseSampler, vDiffuseUV);
     if (seen.a < alphaCutOff) discard;
+#ifdef TREE_PLANES
+    if (vTreeShown < 1.0 && vTreeShown < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+#endif
     vec3 n = normalize(vNormalW);
     vec3 leaf = seen.rgb;
 #ifdef TREE_COVER
@@ -357,7 +376,7 @@ const fragmentLeaves = /* glsl */ `
 class TreeLook extends MaterialPluginBase {
   constructor(material: Material, private readonly trees: Pick<Trees, 'info' | 'impostor' | 'impostorNormal'>, private readonly look: Look) {
     super(material, 'TreeLook', 220, {
-      TREE_LOOK: false, TREE_LEAVES: false, TREE_COVER: false, TREE_IMPOSTOR: false, TREE_FACING: false, TREE_THROUGH: false,
+      TREE_LOOK: false, TREE_LEAVES: false, TREE_COVER: false, TREE_IMPOSTOR: false, TREE_FACING: false, TREE_THROUGH: false, TREE_PLANES: false,
     });
     this._enable(true);
   }
@@ -373,10 +392,12 @@ class TreeLook extends MaterialPluginBase {
     defines.TREE_IMPOSTOR = this.impostor;
     defines.TREE_FACING = !!this.look.facing;
     defines.TREE_THROUGH = !!this.look.through;
+    defines.TREE_PLANES = !!this.look.planes;
   }
   override getAttributes(attributes: string[]) {
     attributes.push('tint');
     if (this.look.facing) attributes.push('treeCorner');
+    if (this.look.planes) attributes.push('treePlane');
   }
   override getSamplers(samplers: string[]) {
     if (this.impostor) samplers.push('impostorAlbedo', 'impostorNormal');
@@ -460,6 +481,8 @@ const LEVELS: Record<SceneryDetail, { near: number; billboards: number; quads: n
   medium: { near: 100, billboards: 500, quads: 6, core: false },
   high: { near: 150, billboards: 600, quads: 6, core: true },
 };
+/** A set to compare (dev/treeSet.ts) has no models, and a roof, with which 3 billboards look like 6. */
+const levelsOf = (scenery: SceneryDetail) => ({ ...LEVELS[scenery], ...(treeFolder() !== 'trees' && { near: 0, quads: 3, core: false }) });
 const BAND = 0.15;
 /** Tile sides per level, m: small near, where a tile's trees cost the most. */
 const SIDES = [125, 250, 500];
@@ -487,8 +510,8 @@ function treeMaterial(scene: Scene, name: string, trees: Trees, texture: Texture
  * centre; crops: the part of each view drawn. Normals out from the crown's centre, so it is
  * lit round.
  */
-function crossedBillboards(scene: Scene, name: string, crops: Crop[], quads: number, row: number, rows: number, half = 0.6) {
-  const sides = crops.length;
+function crossedBillboards(scene: Scene, name: string, crops: Crop[], quads: number, row: number, rows: number, half = 0.6, top?: NonNullable<TreesInfo['tops']>[number]) {
+  const sides = crops.length, cols = sides + (top ? 1 : 0), planes: number[] = [];
   const up = Vector3.Up(), c = new Vector3(0, 0.5, 0);
   const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
   for (let q = 0; q < sides; q += sides / quads) {
@@ -503,14 +526,28 @@ function crossedBillboards(scene: Scene, name: string, crops: Crop[], quads: num
       const n = Vector3.Lerp(Vector3.Lerp(normal(0, 0), normal(1, 0), x), Vector3.Lerp(normal(0, 1), normal(1, 1), x), y);
       positions.push(p.x, p.y, p.z);
       normals.push(n.x, n.y, n.z);
-      uvs.push((q + x) / sides, (row + y) / rows);
+      uvs.push((q + x) / cols, (row + y) / rows);
+      planes.push(view.x, view.z);
     }
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  if (top) {
+    // The roof: the picture from above on four faces, up to the crown's middle.
+    const [x0, y0, x1, y1] = top.crop, base = positions.length / 3;
+    for (const [x, y] of [[(x0 + x1) / 2, (y0 + y1) / 2], [x0, y0], [x1, y0], [x1, y1], [x0, y1]]) {
+      const middle = positions.length / 3 === base, n = new Vector3(1 - 2 * x, middle ? 1 : 0.8, 1 - 2 * y).normalize();
+      positions.push((1 - 2 * x) * half, middle ? top.middle : top.edge, (1 - 2 * y) * half);
+      normals.push(n.x, n.y, n.z);
+      uvs.push((sides + x) / cols, (row + y) / rows);
+      planes.push(0, 0);
+    }
+    for (let i = 0; i < 4; i++) indices.push(base, base + 1 + i, base + 1 + (i + 1) % 4);
   }
   const data = new VertexData();
   Object.assign(data, { positions, normals, uvs, indices });
   const mesh = new Mesh(name, scene);
   data.applyToMesh(mesh);
+  if (top) mesh.setVerticesData('treePlane', planes, false, 2);
   return mesh;
 }
 
@@ -549,12 +586,12 @@ export function createWorldImpostorTemplate(scene: Scene, impostors: TreeImposto
 }
 
 export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides): TreeMeshes {
-  const { kinds, crops, radius } = trees.info;
+  const { kinds, crops, radius, tops } = trees.info;
   const bark = trees.near && treeMaterial(scene, 'treeBark', trees, trees.near.bark, { leaves: 'none' });
   if (bark && trees.near) bark.bumpTexture = trees.near.barkNormal;
   const leaves = trees.near && treeMaterial(scene, 'treeClusters', trees, trees.near.sprigs, { leaves: 'all', facing: true, through: 0.9 });
   const core = trees.crowns && treeMaterial(scene, 'treeCores', trees, trees.crowns, { leaves: 'all' });
-  const billboard = treeMaterial(scene, 'treeBillboards', trees, trees.billboards, { leaves: 'cover' });
+  const billboard = treeMaterial(scene, 'treeBillboards', trees, trees.billboards, { leaves: 'cover', planes: !!tops });
   const mesh = (name: string, data: VertexData, material: Material) => {
     const m = new Mesh(name, scene);
     data.applyToMesh(m);
@@ -580,7 +617,7 @@ export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides)
       return m;
     }),
     billboards: kinds.map((k, i) => {
-      const m = crossedBillboards(scene, `treeBillboards_${k}`, crops.billboards[i], quads, 2 * i, 2 * kinds.length);
+      const m = crossedBillboards(scene, `treeBillboards_${k}`, crops.billboards[i], quads, 2 * i, 2 * kinds.length, 0.6, tops?.[i]);
       m.material = billboard;
       return m;
     }),
@@ -606,22 +643,8 @@ export interface Planted {
  * drawn near only (add's near), in tiles of their own.
  */
 export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reach: number, split: boolean) {
-  const { near: presetNear, billboards: end1, quads, core } = LEVELS[scenery];
-  const end0 = trees.review ? treeSelection().range ?? presetNear : presetNear;
+  const { near: end0, billboards: end1, quads, core } = levelsOf(scenery);
   const meshes = treeMeshes(scene, trees, quads);
-  const fixed = trees.review?.models.map(({ id, trunk, leaves }) => {
-    const parts = [trunk, leaves].map(({ data, texture }, index) => {
-      const m = new Mesh('treeReview_' + id + '_' + index, scene);
-      data.applyToMesh(m);
-      const material = treeMaterial(scene, m.name, trees, texture, index ? { leaves: 'all', through: 0.9 } : { leaves: 'none' });
-      material.backFaceCulling = false;
-      material.alphaCutOff = 0.35;
-      m.material = material;
-      fadeWithDistance(material, end0 * (1 - BAND), end0);
-      return m;
-    });
-    return trees.review!.batch(parts, end0);
-  });
   const nearMeshes = [meshes.trunks, meshes.clusters, ...core ? [meshes.cores] : []];
   const materials = (list: Mesh[][]) => [...new Set(list.flat().map((m) => m.material!))];
   if (end0) for (const m of materials(nearMeshes)) fadeWithDistance(m, end0 * (1 - BAND), end0);
@@ -629,7 +652,7 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
   fadeWithDistance(meshes.impostor.material!, reach * (1 - BAND), reach, end1 * (1 - BAND), end1);
   // Per level, per kind: the meshes of its trees.
   const levels: { sources: Mesh[][]; end: number; side: number }[] = [
-    ...end0 && !fixed ? [{ sources: meshes.trunks.map((t, k) => [t, meshes.clusters[k], ...core ? [meshes.cores[k]] : []]), end: end0, side: SIDES[0] }] : [],
+    ...end0 ? [{ sources: meshes.trunks.map((t, k) => [t, meshes.clusters[k], ...core ? [meshes.cores[k]] : []]), end: end0, side: SIDES[0] }] : [],
     { sources: meshes.billboards.map((b) => [b]), end: end1, side: SIDES[1] },
     { sources: meshes.billboards.map(() => [meshes.impostor]), end: reach, side: SIDES[2] },
   ];
@@ -647,7 +670,6 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
   };
   const far = sets(), near = split ? sets() : far;
   return {
-    fixed,
     /** A tree of kind k: its matrix (a tree 1 m tall at the origin to its place), its tints per look. */
     add(x: number, z: number, matrix: Matrix, nearOnly: boolean, kind: number, ...looks: number[][]) {
       const tiles = nearOnly ? near : far, tinted = looks.map((c) => [c[0], c[1], c[2], kind]);
@@ -715,28 +737,9 @@ export function plantTrees(
     const autumn = turned.map((c, k) => (leaves.summer[k] + (c - leaves.summer[k]) * late) * shade);
     Quaternion.RotationYawPitchRollToRef(yaw, pitch, roll, turn);
     const matrix = Matrix.Compose(size.set(wide, tall, deep), turn, centre.set(t.x, ground, t.z));
-    if (planted.fixed) {
-      const group = planted.fixed[species === 'pine' || species === 'cedar' ? 1 : 0];
-      const colours = [summer, autumn].map(rgb => [...rgb.map((v, k) => v / leaves.summer[k]), 0]);
-      group.add(t.x, t.z, Matrix.Compose(size.set(wide, t.height, deep), turn, centre), colours, t.height);
-    }
     planted.add(t.x, t.z, matrix, !treeShown(i, share), TREE_KINDS.indexOf(kind), summer, autumn);
   }
   const built = planted.build();
   const looks: Record<Season, number> = { summer: 0, autumn: 1 };
-  for (const group of planted.fixed ?? []) built.meshes.push(...group.parts);
-  return {
-    ...built,
-    update: (eye: Vector3, aircraft: Vector3, margin: number, shown: boolean) => {
-      if (!planted.fixed) return;
-      for (const group of planted.fixed) {
-        for (const part of group.parts) part.setEnabled(shown);
-        if (shown) group.update(eye, aircraft, margin);
-      }
-    },
-    show: (season: Season) => {
-      built.show(looks[season]);
-      for (const group of planted.fixed ?? []) group.show(looks[season]);
-    },
-  };
+  return { ...built, show: (season: Season) => built.show(looks[season]) };
 }

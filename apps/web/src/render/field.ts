@@ -310,7 +310,7 @@ export interface Field {
    * checks cost more than drawing what is in reach); worked out again once either has moved
    * MOVED.
    */
-  update(eye: Vector3, aircraft: Vector3, orbit?: boolean): void;
+  update(eye: Vector3, aircraft: Vector3): void;
   /** Shows or hides every tree (developers' readout, treeStats.ts). */
   showTrees(shown: boolean): void;
   /** Shows or hides buildings, houses, and hangars (dev preview). */
@@ -404,7 +404,7 @@ export function buildField(
   };
   const isTree = new Set<AbstractMesh>(), isHouse = new Set<AbstractMesh>(builtStructures.houses);
   meshes.push(...builtStructures.all);
-  const forests: ReturnType<typeof plantTrees>[] = [];
+  const forests: { show(season: Season): void }[] = [];
   for (const mesh of meshes) {
     mesh.freezeWorldMatrix();
     mesh.receiveShadows = true;
@@ -414,7 +414,7 @@ export function buildField(
   // Trees, the map's and those from a file (FieldMap.treeFile): planted when the file and
   // the models have loaded (none if they fail: the photo still shows the woods).
   let removed = false;
-  void Promise.all([map.treeFile ? loadTreeFile(map.treeFile) : [], loadTrees(scene, scenery, true)]).then(([fromFile, models]) => {
+  void Promise.all([map.treeFile ? loadTreeFile(map.treeFile) : [], loadTrees(scene, scenery)]).then(([fromFile, models]) => {
     if (removed) return;
     if (onTreeBox) {
       const box = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
@@ -445,11 +445,10 @@ export function buildField(
     trees,
     get version() { return version; },
     tileBeyond: (mesh, x, z, reach) => (isTree.has(mesh) || isHouse.has(mesh)) && levelDistance(mesh, x, z) > reach,
-    update(eye, aircraft, orbit) {
+    update(eye, aircraft) {
       if (Vector3.DistanceSquared(eye, lastEye) < MOVED ** 2 && Vector3.DistanceSquared(aircraft, lastAircraft) < MOVED ** 2) return;
       lastEye.copyFrom(eye);
       lastAircraft.copyFrom(aircraft);
-      for (const forest of forests) forest.update(eye, orbit ? eye : aircraft, MOVED, treesShown);
       for (const [mesh, far] of reaches) {
         const seen = Math.min(levelDistance(mesh, eye.x, eye.z), levelDistance(mesh, aircraft.x, aircraft.z));
         mesh.setEnabled((isTree.has(mesh) ? treesShown : buildingsShown) && seen <= far + 2 * MOVED); // either may move MOVED before the next pass

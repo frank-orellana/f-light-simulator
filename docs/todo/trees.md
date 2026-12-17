@@ -3,6 +3,11 @@
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Rendering and performance. Finished items go to [DONE.md](../others/DONE.md).
 
 The plan is TREES.md; steps in its order.
+- [ ] The Blender tree set (PERFORMANCE.md, "The Blender tree set"): better looking and up to twice as
+      fast as the game's on phones.
+      - [ ] Decide on it; then make it the game's only set, and delete the near trees (`trees.glb`,
+        sprigs, crowns, bark), the code that draws them and the `tree_set` switch.
+      - [ ] Check that what is solid matches its shapes.
 - [ ] Measure trees: fixed camera spots, a baseline per preset, on each device:
       - [ ] A desktop.
       - [ ] Quest 3.

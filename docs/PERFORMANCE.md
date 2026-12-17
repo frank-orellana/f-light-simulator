@@ -208,6 +208,24 @@ and timing frames as the player gets them, in physical landscape. Neither was th
 Every earlier device number in this file includes both costs, so experiments judged on them may be
 worth another look.
 
+### The Blender tree set (17 December 2026)
+
+A trial, not the default yet (`?tree_set=blender`, apps/tools/asset-pipeline/tree-review/README.md): every
+preset draws three crossed pictures a tree from the camera out, with no leaf clusters, bark or core near.
+Two things make three pictures enough (`treePlane`, `vegetation.ts`): a picture seen edge-on is not drawn,
+and from above one more picture, the crown seen from the top, lies over them as a roof. Without the roof the
+crossed pictures make stars from above.
+
+| Frames a second, the game's trees → Blender's | Low woods | Medium woods | High woods |
+|---|---:|---:|---:|
+| kPad | 50 → 48 | 19 → 41 | 5 → 12 |
+| Blackview | 36 → 35 | 11 → 20 | 3 → 7 |
+| S21 Ultra | 60 (cap) | 60 (cap) | 50 → 60 (cap) |
+
+In chase nothing got slower. Meshes near the camera were tried first and were far slower. No worthwhile
+gain: two pictures in place of three (Low), impostors from nearer, drawing front to back (3-8 %). The kPad
+pays about 20 % for antialiasing on Medium.
+
 ### Measured so far
 
 **2026-12-15, evening (60a723c): trees cropped and dropped out of range, scenery built once.**
