@@ -157,11 +157,17 @@ export const defaultGraphics = (): GraphicsSettings => ({
   ...PRESETS.medium, season: 'summer', fpsLimit: 0, fov: { cockpit: 0, onboard: 0, chase: 0 }, autoPreset: true,
 });
 
+let frameRateByDefault = false;
+/** Dev builds start with the frame rate shown (main.ts); the player can still turn it off. */
+export function showFrameRateByDefault(on: boolean) {
+  frameRateByDefault = on;
+}
+
 export const defaultOsd = (): OsdSettings => ({
   units: 'metric',
   opacity: 0.25,
   itemOpacity: {},
-  show: { flightData: true, attitude: false, performance: false, radioScreen: true, race: true, homeArrow: true, controls: false, droneOsd: true },
+  show: { flightData: true, attitude: false, performance: frameRateByDefault, radioScreen: true, race: true, homeArrow: true, controls: false, droneOsd: true },
   flightData: { height: true, speed: true, distance: true, throttle: false, mode: true, battery: true, current: false, rpm: false, timer: false },
   layouts: {},
 });
