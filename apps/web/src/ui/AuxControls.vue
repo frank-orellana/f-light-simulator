@@ -200,7 +200,8 @@ function invert(name: AuxName) {
     <h2 class="grp">{{ t.setupScreen.groups[g.key] }}</h2>
     <p v-if="g.key === 'all'" class="muted full">{{ t.auxNote }}</p>
     <div v-for="name in g.names" :key="name" class="row" :class="{ hot: moved.has(name) }">
-      <div class="what"><AuxDemo v-if="assigning === name || mapping[name]" class="inline-demo" :name="name" :value="assigning === name ? asked : values[name]" /><div>
+      <div class="what"><AuxDemo v-if="assigning === name || mapping[name]" class="inline-demo" :name="name" :value="assigning === name ? asked : values[name]"
+        :asking="assigning !== name ? undefined : half || extra?.kind === 'otherWay' ? -1 : 1" :found="!!candidate" :other-found="!!half || extra?.kind === 'otherWay'" /><div>
         <b>{{ t.auxControls[name] }}</b>
         <span v-if="mapping[name]" class="value">{{ shown(name) }}</span>
         <div class="muted">{{ mapping[name] ? inputLabel(mapping[name]!, axes) : t.notAssigned }}</div>

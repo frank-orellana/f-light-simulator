@@ -517,7 +517,7 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
 
             <div v-if="step === 'more'" class="card">
               <div v-for="x in extras" :key="x.name" class="line">
-                <AuxDemo v-if="x.busy || x.added" :name="x.name" :value="auxNow(x.name)" />
+                <AuxDemo v-if="x.busy || x.added" :name="x.name" :value="auxNow(x.name)" :asking="!x.busy ? undefined : auxHalf ? -1 : 1" :found="!!auxCandidate" :other-found="!!auxHalf" />
                 <span class="grow"><b>{{ t.auxControls[x.name] }}</b><br>
                   <span :class="x.busy ? 'warn' : x.added ? 'got' : 'muted'">{{ extraNote(x) }}</span>
                 </span>

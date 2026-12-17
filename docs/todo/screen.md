@@ -7,8 +7,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
         terrain, building and tree detail and better textures. First the menu entry and what is
         cheap to do; list the rest here.
       - [ ] Improve the flaps OSD element.
-      - [ ] Look left/right and up/down hints: just an arrowhead blinking where the player must
-        press, orange, then green when done.
       - [ ] Frame rate overlay: confirm its detail is dev only, lay it out vertically, and stop the
         flicker (it changes size all the time).
       - [ ] Pilot (ground) view: it says "The ground view zooms itself" but never does. Zoom by

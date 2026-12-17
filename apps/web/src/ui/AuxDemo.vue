@@ -1,18 +1,31 @@
 <script setup lang="ts">
 // A small picture of a switch or lever as it is now, beside ControlDemo for the sticks: look
-// around as a head that turns, a lever with its handle, a switch as its positions.
+// around as an arrowhead each way, a lever with its handle, a switch as its positions.
 import { computed } from 'vue';
 import { AUX_CONTROLS, isCentredAux, type AuxName } from '@f-light/core/input';
 import ControlDemo from './ControlDemo.vue';
 
-/** value: the control's reading (AUX_CONTROLS): -1..1, 0..1 or a switch's position. */
-const props = withDefaults(defineProps<{ name: AuxName; value?: number }>(), { value: 0 });
+/**
+ * value: the control's reading (AUX_CONTROLS): -1..1, 0..1 or a switch's position.
+ * asking: look around is being assigned: the way to press now; found: pressed; otherFound: the
+ * other way was asked for first, and found.
+ */
+const props = withDefaults(defineProps<{
+  name: AuxName; value?: number; asking?: 1 | -1; found?: boolean; otherFound?: boolean;
+}>(), { value: 0 });
 
 const spec = computed(() => AUX_CONTROLS[props.name]);
-/** The head from above, its sight ahead (up); from the side, its sight to the right. */
-const head = computed(() => (props.name === 'lookSide' ? `rotate(${(props.value * 90).toFixed(0)} 24 22)`
-  : props.name === 'lookUp' ? `rotate(${(-props.value * 60).toFixed(0)} 14 18)` : null));
-const on = computed(() => Math.abs(props.value) > 0.05);
+/** Orange and blinking: press here; green: pressed, or done; dim: the other way. */
+const arrows = computed(() => {
+  if (props.name !== 'lookSide' && props.name !== 'lookUp') return null;
+  const paths = props.name === 'lookSide' ? { [-1]: 'M18 7L6 18L18 29Z', 1: 'M30 7L42 18L30 29Z' }
+    : { [-1]: 'M13 22H35L24 33Z', 1: 'M13 14H35L24 3Z' };
+  return ([-1, 1] as const).map((way) => ({
+    d: paths[way],
+    state: !props.asking ? (props.value * way > 0.05 ? 'done' : 'off')
+      : way === props.asking ? (props.found ? 'done' : 'ask') : props.otherFound ? 'done' : 'off',
+  }));
+});
 /** The lever's handle and where its filled part starts: the middle, or the low end. */
 const lever = computed(() => {
   const centred = isCentredAux(props.name);
@@ -35,17 +48,8 @@ const lights = computed(() => {
     v-else class="demo" viewBox="0 0 48 36" fill="none" stroke="#6fd0ff" stroke-width="2.5"
     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
   >
-    <template v-if="head">
-      <!-- Straight ahead, to compare with. -->
-      <path :d="name === 'lookSide' ? 'M24 12V2' : 'M24 18H46'" stroke="#4b6072" stroke-width="1.5" stroke-dasharray="2 3" />
-      <g :transform="head">
-        <path
-          :d="name === 'lookSide' ? 'M24 22L15 3H33Z' : 'M14 18L38 9V27Z'" stroke="none"
-          :fill="on ? '#3ecf8e' : '#6fd0ff'" :opacity="on ? 0.8 : 0.35"
-        />
-        <circle :cx="name === 'lookSide' ? 24 : 14" :cy="name === 'lookSide' ? 22 : 18" r="8" fill="#17222e" />
-        <path :d="name === 'lookSide' ? 'M21 14L24 10L27 14' : 'M22 15L26 18L22 21'" fill="#17222e" />
-      </g>
+    <template v-if="arrows">
+      <path v-for="a in arrows" :key="a.d" :d="a.d" :class="a.state" />
     </template>
     <template v-else-if="spec.kind === 'lever'">
       <path d="M24 5V31" stroke="#4b6072" stroke-width="4" />
@@ -63,4 +67,9 @@ const lights = computed(() => {
 
 <style scoped>
 .demo { width: 48px; height: 36px; flex: none; }
+.off { stroke: #4b6072; fill: none; }
+.ask { stroke: #ff9a3d; fill: #ff9a3d; animation: ask 0.5s steps(1) infinite alternate; }
+.done { stroke: #3ecf8e; fill: #3ecf8e; }
+@keyframes ask { to { opacity: 0.2; } }
+@media (prefers-reduced-motion: reduce) { .ask { animation: none; } }
 </style>
