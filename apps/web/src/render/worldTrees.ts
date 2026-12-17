@@ -44,6 +44,11 @@ const BROADLEAF: readonly (readonly Leaves[])[] = [
 ];
 const pick = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
+/** A square of ground, x and z in the map's frame (m). */
+export interface TreeBox { x0: number; z0: number; x1: number; z1: number }
+const sameBox = (a: TreeBox | undefined, b: TreeBox | undefined) => a === b
+  || (!!a && !!b && a.x0 === b.x0 && a.z0 === b.z0 && a.x1 === b.x1 && a.z1 === b.z1);
+
 interface TileEntry {
   tile: TileKey;
   status: 'loading' | 'ready' | 'missing';
@@ -52,7 +57,7 @@ interface TileEntry {
   summer?: Float32Array;
   autumn?: Float32Array;
   builtScenery?: SceneryDetail;
-  builtSkip?: number;
+  builtSkip?: TreeBox;
   builtGroundRev?: number;
   builtSurfaceRev?: number;
   used: number;
@@ -96,7 +101,8 @@ export function createWorldTrees(scene: Scene) {
   let map: FieldMap | undefined;
   let paving: Structure[] = [];
   let terrainSkip = 0;
-  let treeSkip = 0;
+  /** Where the place's own trees stand: no streamed ones there. */
+  let treeSkip: TreeBox | undefined;
   let scenery: SceneryDetail = 'high';
   let season: Season = 'summer';
   let enabled = true;
@@ -188,7 +194,7 @@ export function createWorldTrees(scene: Scene) {
       const x = r.x0 + t.u * width;
       const z = r.z0 + t.v * depth;
       // Skip trees inside the POI's own dense trees.bin square or on runways/taxiways/aprons.
-      if (treeSkip > 0 && Math.abs(x) < treeSkip && Math.abs(z) < treeSkip) continue;
+      if (treeSkip && x > treeSkip.x0 && x < treeSkip.x1 && z > treeSkip.z0 && z < treeSkip.z1) continue;
       if (paving.length && onPaving(paving, x, z)) continue;
       if (map.world?.surfaceAt(x, z, 6)) continue;
 
@@ -294,14 +300,17 @@ export function createWorldTrees(scene: Scene) {
       map = next?.origin ? next : undefined;
       paving = map ? map.structures.filter((s) => s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron') : [];
       terrainSkip = map?.terrain ? terrainReach(map.terrain) : 0;
-      treeSkip = map?.treeFile ? 1000 : 0;
+      // Until the file says where its trees are (setSkip): 1 km round the pilot, as geodata plants them.
+      treeSkip = map?.treeFile
+        ? { x0: map.pilot[0] - 1000, z0: map.pilot[2] - 1000, x1: map.pilot[0] + 1000, z1: map.pilot[2] + 1000 } : undefined;
       wait = 0;
     },
-    setSkipReach(reach: number) {
-      if (Math.abs(reach - treeSkip) < 1) return;
-      treeSkip = reach;
+    /** Where the place's own trees stand, once their file has loaded; undefined: it has none. */
+    setSkip(box: TreeBox | undefined) {
+      if (sameBox(box, treeSkip)) return;
+      treeSkip = box;
       for (const entry of loaded.values()) {
-        if (entry.status === 'ready' && entry.builtSkip !== treeSkip) buildTileMesh(entry);
+        if (entry.status === 'ready' && !sameBox(entry.builtSkip, treeSkip)) buildTileMesh(entry);
       }
     },
     setSeason(next: Season) {
@@ -338,7 +347,7 @@ export function createWorldTrees(scene: Scene) {
           const surfaceRev = map.world?.surfaceRevision ?? 0;
           if (entry.status === 'ready' && (
             entry.builtScenery !== scenery
-            || entry.builtSkip !== treeSkip
+            || !sameBox(entry.builtSkip, treeSkip)
             || entry.builtGroundRev !== groundRev
             || entry.builtSurfaceRev !== surfaceRev
             || (!entry.mesh && entry.trees?.length)

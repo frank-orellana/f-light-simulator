@@ -26,6 +26,7 @@ import { terrainMeshes } from './terrain';
 import { DEFAULT_LAYERS } from './cameras';
 import { instances, levelDistance, tiled, TILE } from './tiles';
 import { loadTreeFile, loadTrees, plantTrees } from './vegetation';
+import type { TreeBox } from './worldTrees';
 import { buildRunwayOverlay } from './runwayOverlay';
 
 
@@ -335,7 +336,7 @@ export function buildField(
   scenery: SceneryDetail,
   season: Season,
   worldBase?: WorldBaseTexture,
-  onTreeReach?: (reach: number) => void,
+  onTreeBox?: (box: TreeBox | undefined) => void,
 ): Field {
   const meshes: Mesh[] = [];
   const { trees: share, dense, reach, treeReach } = SCENERY[scenery];
@@ -415,10 +416,13 @@ export function buildField(
   let removed = false;
   void Promise.all([map.treeFile ? loadTreeFile(map.treeFile) : [], loadTrees(scene, scenery)]).then(([fromFile, models]) => {
     if (removed) return;
-    if (onTreeReach) {
-      let maxExtent = 0;
-      for (const t of fromFile) maxExtent = Math.max(maxExtent, Math.abs(t.x), Math.abs(t.z));
-      onTreeReach(maxExtent);
+    if (onTreeBox) {
+      const box = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
+      for (const t of fromFile) {
+        box.x0 = Math.min(box.x0, t.x); box.x1 = Math.max(box.x1, t.x);
+        box.z0 = Math.min(box.z0, t.z); box.z1 = Math.max(box.z1, t.z);
+      }
+      onTreeBox(fromFile.length ? box : undefined);
     }
     const planted = plantTrees(scene, [...map.trees, ...fromFile], map, share, treeReach, scenery, models);
     for (const mesh of planted.meshes) mesh.freezeWorldMatrix();

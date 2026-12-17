@@ -261,7 +261,7 @@ export function startRenderer(
     worldBuildings.setMap(map, scenery);
     worldAeroways.setMap(map);
     previewMarkers.setMap(map);
-    field = buildField(scene, map, paint, scenery, season, world.baseTexture, (reach) => worldTrees.setSkipReach(reach));
+    field = buildField(scene, map, paint, scenery, season, world.baseTexture, (box) => worldTrees.setSkip(box));
     airfieldAids = createAirfieldAids(scene, map);
     if (world.coversOrigin) field.showFallbackGround(false);
     fieldMap = map;

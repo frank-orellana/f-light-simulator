@@ -4,9 +4,9 @@
   "slug": "mslp",
   "name": "El Salvador International Airport Saint Óscar Arnulfo Romero y Galdámez",
   "kind": "airport",
-  "version": 6,
-  "built": "2026-12-16T22:21:04.396Z",
-  "builder": "geodata build-place 6",
+  "version": 7,
+  "built": "2026-12-17T00:37:44.338Z",
+  "builder": "geodata build-place 7",
   "origin": {
     "lat": 13.44447,
     "lon": -89.055784,
@@ -270,8 +270,8 @@
     },
     {
       "path": "trees.bin",
-      "bytes": 151144,
-      "sha256": "d3935f0d40c1dd39d0eca04b92f8f3aef2cf743c31a9e213b12faab5318c2841"
+      "bytes": 165320,
+      "sha256": "dac58150bdd7671fea6e2b1899fdb1a6394f2d71d5d3d57b3d88e104ad9245cf"
     },
     {
       "path": "water.json",
