@@ -22,8 +22,6 @@ Known issues, to deal with later:
       - [ ] **Loading** (PERFORMANCE.md, Loading). The aircraft come first since 2026-12-15; the
         scenery still holds the script for seconds, and Fly waits for it on slow phones:
             - [ ] Look at `pnpm stats --remote` after a release: are the aircraft quicker on phones?
-            - [ ] A first visit builds the scenery behind the welcome screen, so on a slow phone the
-              first aircraft may still wait for it.
             - [ ] Scenery in pieces, so the script is never held for seconds: the tree file and
               tiles in a worker (TREES.md, Step 4).
             - [ ] Smaller tree pictures: `billboards.png` is 2.7 MB; KTX2, below.

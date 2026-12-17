@@ -10,8 +10,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Look left/right and up/down hints: just an arrowhead blinking where the player must
         press, orange, then green when done.
       - [ ] A way to rotate the screen while in fullscreen.
-      - [ ] Welcome screen: a shorter wait (3 s) when it isn't the first visit, loading what is
-        needed next meanwhile.
       - [ ] Frame rate overlay: confirm its detail is dev only, lay it out vertically, and stop the
         flicker (it changes size all the time).
       - [ ] Pilot (ground) view: it says "The ground view zooms itself" but never does. Zoom by

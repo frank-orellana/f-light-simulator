@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { AircraftSpec } from '@f-light/core/aircraft';
-import { createPreview, type Preview } from '../render/preview';
+import { putOn, turntable, type Turntable } from './turntable';
 import { t } from '../i18n';
 
 /** The aircraft on a turntable, turning slowly by itself: drag to turn it. The slot: buttons over it. */
@@ -9,54 +9,62 @@ const props = defineProps<{ aircraft: AircraftSpec; name: string }>();
 /** loading: an aircraft is on its way (true), or is in and drawn, or will not be: no 3D here, or closed before (false). */
 const emit = defineEmits<{ loading: [on: boolean, aircraft?: AircraftSpec] }>();
 
-const canvas = ref<HTMLCanvasElement>();
+const holder = ref<HTMLElement>();
 const loading = ref(true);
-let preview: Preview | undefined;
+let table: Turntable | undefined;
 let observer: ResizeObserver | undefined;
 let drag: { x: number; y: number } | undefined;
 
 onMounted(() => {
   try {
-    preview = createPreview(canvas.value!, (on) => {
-      loading.value = on;
-      emit('loading', on, props.aircraft);
-    });
+    table = turntable();
   } catch (e) {
     emit('loading', false);
     throw e;
   }
-  preview.show(props.aircraft);
-  observer = new ResizeObserver(() => preview?.resize());
-  observer.observe(canvas.value!);
+  holder.value!.append(table.canvas);
+  table.onLoading = (on) => {
+    loading.value = on;
+    emit('loading', on, props.aircraft);
+  };
+  putOn(table, props.aircraft);
+  table.onLoading(table.loading);
+  table.preview.setShown(true);
+  observer = new ResizeObserver(() => table?.preview.resize());
+  observer.observe(holder.value!);
 });
 onBeforeUnmount(() => {
   if (loading.value) emit('loading', false);
   observer?.disconnect();
-  preview?.dispose();
+  // Another screen's turntable may have taken it over already: then it is not ours to stop.
+  if (!table || table.canvas.parentElement !== holder.value) return;
+  table.onLoading = undefined;
+  table.preview.setShown(false);
+  table.canvas.remove();
 });
-watch(() => props.aircraft, (a) => preview?.show(a));
+watch(() => props.aircraft, (a) => { if (table) putOn(table, a); });
 
 function down(e: PointerEvent) {
   drag = { x: e.clientX, y: e.clientY };
-  preview?.hold(true);
+  table?.preview.hold(true);
   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 }
 function move(e: PointerEvent) {
   if (!drag) return;
-  preview?.turn((e.clientX - drag.x) * 0.012, (e.clientY - drag.y) * 0.01);
+  table?.preview.turn((e.clientX - drag.x) * 0.012, (e.clientY - drag.y) * 0.01);
   drag = { x: e.clientX, y: e.clientY };
 }
 function up() {
   if (!drag) return;
   drag = undefined;
-  preview?.hold(false);
+  table?.preview.hold(false);
 }
 </script>
 
 <template>
   <div class="stage">
-    <canvas
-      ref="canvas" role="img" :aria-label="t.previewLabel(name)"
+    <div
+      ref="holder" class="holder" role="img" :aria-label="t.previewLabel(name)"
       @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up"
     />
     <div v-if="loading" class="loading" role="status">
@@ -72,8 +80,9 @@ function up() {
   position: relative; flex: 1 0 220px; border-radius: 14px;
   background: radial-gradient(ellipse at 50% 60%, #22364a, #101a24 70%);
 }
-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
-canvas:active { cursor: grabbing; }
+.holder { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+.holder:active { cursor: grabbing; }
+.holder :deep(canvas) { width: 100%; height: 100%; display: block; }
 .drag { position: absolute; left: 12px; top: 10px; font-size: 13px; color: #a9bac9; pointer-events: none; }
 .loading {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;

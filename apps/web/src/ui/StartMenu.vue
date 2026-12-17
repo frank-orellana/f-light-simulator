@@ -26,6 +26,7 @@ import {
 } from '@f-light/core/tutorials';
 import { t } from '../i18n';
 import AircraftPreview from './AircraftPreview.vue';
+import { disposeTurntable, putOn, turntable } from './turntable';
 import { canFullscreen, fullscreen, toggleFullscreen } from './fullscreen';
 import { MAP_ART, SKY } from './mapArt';
 import {
@@ -66,7 +67,22 @@ const emit = defineEmits<{
 const mode = ref<FlightMode>(props.initial.mode);
 const realistic = ref(props.initial.realistic === true);
 const screen = ref<MenuScreen>(startScreen(!!props.firstVisit, props.closable, mode.value));
-onMounted(() => { if (screen.value === 'mode') emit('loading', false); });
+onMounted(() => {
+  if (screen.value !== 'mode') return;
+  // No aircraft on this screen: the likely one loads meanwhile, for the next.
+  try {
+    const table = turntable(), next = aircraft.value;
+    table.onLoading = (on) => {
+      if (!on) table.preview.setShown(false); // drawn once, off the page: its shaders are in
+      emit('loading', on, next);
+    };
+    table.preview.setShown(true);
+    putOn(table, next);
+  } catch {
+    emit('loading', false); // no 3D here: the preview says so when it is asked for
+  }
+});
+onBeforeUnmount(() => disposeTurntable());
 // Release builds leave out unreleased modes, aircraft and maps (core release.ts).
 const modes = FLIGHT_MODES.filter((m) => isShown('modes', m));
 const categories = AIRCRAFT_CATEGORIES.filter((c) => firstAircraft(c));

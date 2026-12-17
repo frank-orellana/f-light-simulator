@@ -1606,8 +1606,8 @@ onMounted(async () => {
     return list;
   });
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
-  // Else once the menu's aircraft shows (menuLoading).
-  const mapReady = benchOn || welcomeUp.value || !startMenuUp.value ? startScene() : undefined;
+  // Else once the menu's aircraft shows (menuLoading), also under the welcome screen.
+  const mapReady = benchOn || !startMenuUp.value ? startScene() : undefined;
   if (benchOn) {
     void mapReady!.then(async () => {
       flying.value = true;
@@ -1665,11 +1665,12 @@ onErrorCaptured((_err, instance) => {
   />
 
   <WelcomeScreen
-    v-if="welcomeUp" :controllers="pads" :touch="prefersTouch()"
+    v-if="welcomeUp" :controllers="pads" :touch="prefersTouch()" :first-visit="firstVisit"
     @done="closeWelcome" @calibrate="welcomeSetUp"
     @setup="closeWelcome($event); settingsTab = 'controls'; settingsOpen = true"
   />
-  <StartMenu v-if="startMenuUp && !welcomeUp" :initial="profile.flight" :progress="profile.progress"
+  <!-- Under the welcome screen too: its aircraft loads meanwhile. -->
+  <StartMenu v-if="startMenuUp" :inert="welcomeUp" :initial="profile.flight" :progress="profile.progress"
     :places="placeCatalog"
     :closable="hasFlown" :first-visit="firstVisit" :switch-bound="!!mapping?.flightMode"
     :switch-level="status.assistBySwitch ? status.assist : undefined" @fly="fly" @resume="resumeWith" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"

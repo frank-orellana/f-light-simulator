@@ -10,24 +10,30 @@ import { canFullscreen, fullscreen, toggleFullscreen } from './fullscreen';
  * menu by itself after a few seconds, unless the player starts reading (taps or types in it).
  * controllers: every connected controller (by Gamepad.index), its name and whether it is set
  * up. touch: a phone or tablet, where full screen and the on-screen sticks are offered.
+ * firstVisit: never played here, so it stays long enough to read.
  */
-const props = defineProps<{ controllers: { index: number; name: string; ready: boolean }[]; touch: boolean }>();
+const props = defineProps<{ controllers: { index: number; name: string; ready: boolean }[]; touch: boolean; firstVisit: boolean }>();
 /** never: "Don't show this again" was ticked. calibrate: index, the controller to set up
  *  (none connected: the setup waits for one). */
 const emit = defineEmits<{ done: [never: boolean]; calibrate: [never: boolean, index?: number]; setup: [never: boolean] }>();
 
-const SECONDS = 10;
+const SECONDS = props.firstVisit ? 10 : 3;
 const left = ref(SECONDS);
 const held = ref(false);
 const never = ref(false);
 const counting = computed(() => !props.controllers.length && !held.value);
 let timer: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
+  // By the clock, not by ticks: the game loads meanwhile and holds some of them back.
+  let last = performance.now();
+  let rest = SECONDS;
   timer = setInterval(() => {
-    if (!counting.value) return;
-    left.value -= 1;
-    if (left.value <= 0) emit('done', never.value);
-  }, 1000);
+    const now = performance.now();
+    if (counting.value) rest -= (now - last) / 1000;
+    last = now;
+    left.value = Math.ceil(rest);
+    if (rest <= 0) emit('done', never.value);
+  }, 250);
 });
 onBeforeUnmount(() => clearInterval(timer));
 const hold = () => { held.value = true; };

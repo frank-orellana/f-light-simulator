@@ -1,4 +1,4 @@
-// The start menu's aircraft on a turntable: its 3D model, framed whole whatever its size (a
+// The start menu's aircraft on a turntable (one for the whole menu, see ui/turntable.ts): its 3D model, framed whole whatever its size (a
 // 10 cm whoop or an 11 m tourer), turning slowly and turned by dragging. Its own small engine
 // and scene, drawn only while turning or when something changes. Later the same turntable can
 // stand in a VR menu.
@@ -12,7 +12,7 @@ import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { loadModel } from './modelLoad';
+import { loadModel, type LoadedModel } from './modelLoad';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -24,6 +24,8 @@ registerBuiltInLoaders();
 
 export interface Preview {
   show(aircraft: AircraftSpec): void;
+  /** On a page or not: nothing is drawn while it is off. */
+  setShown(on: boolean): void;
   /** Turns the view: yaw round the aircraft and pitch up or down, rad. */
   turn(yaw: number, pitch: number): void;
   /** Holds the turntable still while the user is dragging it. */
@@ -58,7 +60,10 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
   const holder = new TransformNode('aircraft', scene);
   let radius = 1;
   let shown = 0;
-  let loaded = Promise.resolve(); // settles with the latest model's load
+  /** Every model asked for, kept while the menu is open: shown again, it is there at once. */
+  const models = new Map<string, Promise<LoadedModel>>();
+  let onStage: LoadedModel['container'] | undefined;
+  let seen = false;
   let dirty = true;
   /** A model on its way: the loading screen stays up till it is in and drawn. */
   let pending = false;
@@ -73,6 +78,7 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
   let pauseUntil = 0;
   let lastTime = 0;
   engine.runRenderLoop(() => {
+    if (!seen) return;
     const now = performance.now();
     const spinning = !reducedMotion?.matches && !loading && !pending && !held && now >= pauseUntil;
     if (spinning) {
@@ -163,7 +169,19 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
   }
 
   function clear() {
+    onStage?.removeAllFromScene();
+    if (onStage) for (const node of onStage.rootNodes) node.parent = null;
+    onStage = undefined;
     for (const child of holder.getChildren()) child.dispose(false, true);
+  }
+  function modelOf(name: string) {
+    let model = models.get(name);
+    if (!model) {
+      model = loadModel(scene, name, 'preview');
+      models.set(name, model);
+      model.catch(() => models.delete(name)); // tried again next time
+    }
+    return model;
   }
 
   return {
@@ -181,8 +199,9 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
       setLoading(true);
       frame();
       if (!model) return;
-      loaded = loadModel(scene, model, 'preview').then(({ container, ready }) => {
-        if (load !== shown) return container.dispose(); // another aircraft was picked meanwhile
+      void modelOf(model).then(({ container, ready }) => {
+        if (load !== shown) return; // another aircraft was picked meanwhile
+        onStage = container;
         container.addAllToScene();
         for (const node of container.rootNodes) node.parent = holder;
         void ready();
@@ -210,12 +229,17 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
       engine.resize();
       fit();
     },
+    setShown(on) {
+      seen = on;
+      dirty = true;
+      lastTime = 0;
+    },
     async dispose() {
       shown++;
       engine.stopRenderLoop();
       // Closed while a model loads: Babylon would go on building it, and decoding its lighting
       // lookup, with an engine that is gone, and throw. Both end first.
-      await loaded;
+      await Promise.allSettled(models.values());
       const lookup = scene.environmentBRDFTexture;
       while (lookup && !lookup.isReady()) await new Promise((r) => setTimeout(r, 16));
       engine.dispose();
