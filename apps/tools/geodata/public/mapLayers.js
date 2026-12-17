@@ -86,7 +86,7 @@ function outline(group,o,x,z,half,style,html){
 
 // ---- what is built, and what the next build would be
 
-const DEFAULT_AREA_HALF=1000; // core PERIMETER.ground
+const DEFAULT_AREA_HALF=1500; // core PERIMETER.ground
 /** The flying area of the built place as the game has it, or null. */
 const builtArea=pl=>pl?.spawn?.pilot?(pl.flyingArea||{x:Math.round(pl.spawn.pilot[0]),z:Math.round(pl.spawn.pilot[2]),half_m:DEFAULT_AREA_HALF}):null;
 /** The frame, start and pilot the map works in: the built place's, else the plan's. */
@@ -419,7 +419,7 @@ function flyingAreaHtml(d){
   if(!a)return '<div class="small">Needs a runway with both ends located.</div>';
   const problem=areaProblem(d,a), edited=S.areaEdit!==undefined, isDefault=S.areaEdit===null||(!edited&&!d.place?.flyingArea);
   const field=(id,label,value,tip)=>`<label class="small" data-tip="${esc(tip)}">${label}<input type="number" id="${id}" step="50" value="${value}" ${S.areaEditing?'':'disabled'} style="width:100%;margin-top:2px"></label>`;
-  return `<div class="small">From the ground view, a model aircraft that leaves this square has to fly back or it is returned to the start.${isDefault?' Now the default: 1 km each way around the pilot.':''}</div>`+
+  return `<div class="small">From the ground view, a model aircraft that leaves this square has to fly back or it is returned to the start.${isDefault?' Now the default: 1.5 km each way around the pilot.':''}</div>`+
     `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin:6px 0">`+
       field('areaX','Middle, m east',a.x,'Metres east of the place’s origin, the airport reference point.')+
       field('areaZ','Middle, m north',a.z,'Metres north of the place’s origin.')+
@@ -427,7 +427,7 @@ function flyingAreaHtml(d){
     (problem?`<div class="small err">${esc(problem)}</div>`:'')+
     `<div class="row">`+(S.areaEditing
       ?(d.place?`<button class="primary" id="areaSaveBtn" ${problem||!edited?'disabled':''} data-tip="Writes it to place.json now. Sync afterwards to ship it.">Save without rebuilding</button>`:'')+
-        (isDefault?'':`<button id="areaAutoBtn" data-tip="1 km each way around the pilot.">Use default</button>`)+
+        (isDefault?'':`<button id="areaAutoBtn" data-tip="1.5 km each way around the pilot.">Use default</button>`)+
         `<button id="areaCancelBtn">Cancel</button>`
       :`<button id="areaEditBtn" data-tip="Shows handles on the map: drag the middle to move the area, the corner to resize it.">Edit on map</button>`)+`</div>`+
     (S.areaEditing&&!d.place?'<div class="small">Saved when you build this airport.</div>':'');

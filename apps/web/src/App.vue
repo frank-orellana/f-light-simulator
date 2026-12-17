@@ -1334,6 +1334,8 @@ function frame(elapsed: number) {
   }
   const s = session.aircraft.state;
   Object.assign(status, session.status);
+  const { perimeter, perimeterX, perimeterZ } = session.status;
+  status.reach = perimeter && Math.max(Math.abs(s.position[0] - perimeterX), Math.abs(s.position[2] - perimeterZ)) / perimeter;
   status.height = s.position[1];
   status.assist = session.aircraft.assist;
   status.assistBySwitch = session.status.assistBySwitch;

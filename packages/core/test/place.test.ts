@@ -41,7 +41,7 @@ test('the ground view flies around the pilot, however far the runway end is from
   const map = fieldMapFromManifest({ ...place, spawn }, '');
   assert.ok(insideField(map, 263, 1152, true));
   assert.ok(insideField(map, 296, 2100, true));
-  assert.ok(!insideField(map, 296, 100, true));
+  assert.ok(!insideField(map, 296, -400, true));
   assert.ok(insideField(map, 0, -9000), 'following views stay centred on the origin');
   const own = fieldMapFromManifest({ ...place, spawn, flyingArea: { x: 0, z: 500, half_m: 1500 } }, '');
   assert.ok(insideField(own, 1400, -900, true));

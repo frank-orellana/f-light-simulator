@@ -24,7 +24,7 @@ test('an airport without a recipe is planned as it was built', () => {
 
 test('a flying area holds the start and the pilot', () => {
   const area = defaultFlyingArea(spawn.pilot);
-  assert.deepEqual(area, { x: 296, z: 1160, half_m: 1000 });
+  assert.deepEqual(area, { x: 296, z: 1160, half_m: 1500 });
   assert.deepEqual(checkFlyingArea(area, spawn), { area });
   assert.match((checkFlyingArea({ x: 0, z: 0, half_m: 1000 }, spawn) as { error: string }).error, /start is outside/);
   assert.ok('error' in checkFlyingArea({ ...area, half_m: 2600 }, spawn));

@@ -356,8 +356,8 @@ export const insideField = (map: FieldMap, x: number, z: number, standing = fals
   return squareDistance(x - cx, z - cz) <= flyingArea(map, standing, span);
 };
 
-/** The flying areas every map has for now: 2 km square from the ground, 5 km following. */
-export const PERIMETER = { ground: 1000, following: 2500 };
+/** The flying areas every map has for now: 3 km square from the ground, 5 km following. */
+export const PERIMETER = { ground: 1500, following: 2500 };
 /** Hills beyond the flying area: begin just past it, rise over 1.5 km. */
 export const HILLS = { from: PERIMETER.following + 150, ramp: 1500, height: 120 };
 

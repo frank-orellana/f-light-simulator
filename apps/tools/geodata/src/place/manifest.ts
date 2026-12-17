@@ -66,7 +66,7 @@ export interface PlaceManifest {
   spawn: { start: Vec3; startHeading_deg: number; pilot: Vec3 };
   /** The simulator's Poi[]: where terrain is sharpest, and airports levelled (flatten, blend). */
   flatten: PlacePoi[];
-  /** The ground view's flying area, when set by hand; absent: a 1 km half side around the pilot. */
+  /** The ground view's flying area, when set by hand; absent: a 1.5 km half side around the pilot. */
   flyingArea?: PlaceFlyingArea;
   imagery?: {
     /** Aerial photos, widest first; each sharper one is drawn over the last. */
