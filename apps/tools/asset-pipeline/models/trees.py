@@ -28,6 +28,9 @@ import bpy, bmesh, json, math, os, random, sys
 import numpy as np
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from tree_views import CELL, FRAME, GRID, SIDES, VIEW, bounds, cells, dilate, game_to_blender, side_direction, view_direction
+
 args = sys.argv[sys.argv.index('--') + 1:]
 OUT = args[0]
 
@@ -445,13 +448,6 @@ def photo_atlas(size=1024):
 
 # ---- the pictures: billboard views, impostor views and the sprigs --------------------------------
 
-SIDES = 6       # billboard views, every 180 / SIDES deg (a quad shows one from the front, its mirror from behind)
-VIEW = 256      # px per billboard view
-FRAME = 1.2     # m a billboard view covers, round (0, 0.5) in the game
-GRID = 8        # impostor views per side
-CELL = 64       # px per impostor view
-
-
 def emitting(image, what):
     """A material that shows what the pictures need, emitted as it is and cut out by the
     atlas's alpha: 'colour' (leaves untinted: the game tints them) times the occlusion;
@@ -557,35 +553,6 @@ def save(pixels, name, data=False):
     image.save()
 
 
-def dilate(img, steps):
-    """Spreads colour into uncovered pixels, so filtering at the edges does not pull in black."""
-    rgb, cover = img[..., :3].copy(), img[..., 3] > 0.5
-    known = cover.copy()
-    for _ in range(steps):
-        total = np.zeros_like(rgb)
-        count = np.zeros(known.shape, np.float32)
-        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            shifted = np.roll(np.roll(known, dy, 0), dx, 1)
-            total += np.roll(np.roll(rgb * known[..., None], dy, 0), dx, 1)
-            count += shifted
-        grow = (~known) & (count > 0)
-        rgb[grow] = total[grow] / count[grow][:, None]
-        known |= grow
-    img[..., :3] = rgb
-    return img
-
-
-def game_to_blender(v):
-    return Vector((-v[0], -v[2], v[1]))
-
-
-def view_direction(i, j):
-    """The view of impostor cell (i, j), from the tree towards the camera, in the game's axes."""
-    a = Vector((i / (GRID - 1), j / (GRID - 1))) * 2 - Vector((1, 1))
-    px, pz = (a.x + a.y) / 2, (a.x - a.y) / 2
-    return Vector((px, 1 - abs(px) - abs(pz), pz)).normalized()
-
-
 def aim(d_game, centre):
     """Camera on the view's direction, its up the world's up as seen along it (as the game does)."""
     d = game_to_blender(d_game)
@@ -607,7 +574,7 @@ def side_views(objs, material):
         o.data.materials.append(material)
         o.hide_render = False
     centre = Vector((0, 0, 0.5))
-    views = [shoot(centre, Vector((-math.sin(a), -math.cos(a), 0)), FRAME, VIEW) for a in (k * math.pi / SIDES for k in range(SIDES))]
+    views = [shoot(centre, side_direction(k), FRAME, VIEW) for k in range(SIDES)]
     for o in objs:
         o.hide_render = True
     return np.concatenate(views, axis=1)
@@ -646,21 +613,6 @@ for v in KINDS:   # bottom up in the billboards' pictures, left to right in the 
     scene.view_settings.view_transform = 'Raw'
     impostor_normal.append(impostor_views((t, l), normal))
     scene.view_settings.view_transform = 'Standard'
-
-
-def bounds(views, margin, threshold=0.3):
-    """The part of the views (alike in size) that shows anything: left, bottom, right, top, 0 to 1.
-    The game draws no more of the quads: empty pixels cost as much as a tree's."""
-    seen = np.max([v[..., 3] for v in views], axis=0) > threshold
-    size = seen.shape[0]
-    ys, xs = np.where(seen)
-    low = [max(0, int(v.min()) - margin) / size for v in (xs, ys)]
-    high = [min(size, int(v.max()) + 1 + margin) / size for v in (xs, ys)]
-    return [round(v, 4) for v in low + high]
-
-
-def cells(sheet, size):
-    return [sheet[y:y + size, x:x + size] for y in range(0, sheet.shape[0], size) for x in range(0, sheet.shape[1], size)]
 
 
 crops = {
