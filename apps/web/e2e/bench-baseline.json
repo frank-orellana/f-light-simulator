@@ -8,9 +8,9 @@
    "textures": 128.7
   },
   "ground": {
-   "draws": 64,
-   "maxDraws": 150,
-   "triangles": 69.1,
+   "draws": 87,
+   "maxDraws": 173,
+   "triangles": 92.2,
    "shadowDraws": 0,
    "textures": 128.7
   },
@@ -73,9 +73,9 @@
    "textures": 146.6
   },
   "ground": {
-   "draws": 242,
-   "maxDraws": 242,
-   "triangles": 168.4,
+   "draws": 281,
+   "maxDraws": 281,
+   "triangles": 204.4,
    "shadowDraws": 0,
    "textures": 146.6
   },
@@ -138,9 +138,9 @@
    "textures": 279.3
   },
   "ground": {
-   "draws": 223,
-   "maxDraws": 223,
-   "triangles": 182.8,
+   "draws": 274,
+   "maxDraws": 274,
+   "triangles": 228.4,
    "shadowDraws": 0,
    "textures": 279.3
   },
