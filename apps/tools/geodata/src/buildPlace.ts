@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { openIndex } from './db.ts';
+import { mergeLandmarks } from './landmarks/merge.ts';
 import { findAirportByCode, getNearbyNavaids, getOurAirportFrequencies, getOurAirportRunways } from './ourairports.ts';
 import { PLACES_DIR } from './paths.ts';
 import { TERRAIN_SOURCE } from './place/elevation.ts';
@@ -427,13 +428,13 @@ const half = TERRAIN_HALF;
 const [south, west] = localToGeo(origin, -half, -half);
 const [north, east] = localToGeo(origin, half, half);
 
-const landmarks: PlaceLandmark[] = (db.prepare(`SELECT id, name, kind, lat, lon, size_m, source FROM landmarks
+const landmarks: PlaceLandmark[] = mergeLandmarks((db.prepare(`SELECT id, name, kind, lat, lon, size_m, source FROM landmarks
   WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? ORDER BY id`).all(south, north, west, east) as unknown as {
   id: string; name: string; kind: string | null; lat: number; lon: number; size_m: number | null; source: string | null;
 }[]).map((l) => {
   const [x, z] = geoToLocal(origin, l.lat, l.lon);
   return { id: l.id, name: l.name, kind: l.kind, lat: l.lat, lon: l.lon, x: mm(x), z: mm(z), size_m: l.size_m, sourceId: l.source };
-});
+}));
 
 const used = [...new Set([
   airportSourceId,

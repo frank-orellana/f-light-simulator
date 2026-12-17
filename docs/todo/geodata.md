@@ -59,8 +59,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Sync status could then also compare against the remote prod R2 `index.json`.
 - [ ] Landmarks (`pnpm landmarks`, DONE.md):
       - [ ] Run it on the local index (tried on a copy of it, 2026-12-16: both sources work).
-      - [ ] A peak in both Wikidata and GNIS is two rows: merge near-identical ones when
-        build-place lists a place's landmarks.
 - [ ] Production hosting (when prod is set up): Cloudflare R2 bucket behind CDN for built places
       and remote `places/index.json`, wired via `PLACES_BASE_URL` (which points to local geodata
       in dev so we can work end-to-end before prod exists).

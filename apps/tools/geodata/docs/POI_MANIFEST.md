@@ -57,7 +57,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 | `imagery` | `{rings: [{name, file, half_m, pixels, centre?: [x, z], sourceId}], tileJob}`: north-up JPEG squares, widest first; `tileJob` is the geodata tile job used, or null when the builder fetched the tiles itself. |
 | `terrain` | `{file, format: 'FLTR', sourceId}` |
 | `features` | `{trees?, buildings?, water?}`, each `{file, sourceId}`; `trees` also has `format: 'FLTE'` (core `treeFile.ts`: species and a seed per tree, sorted by 125 m tiles with an index) |
-| `landmarks[]` | `{id, name, kind, lat, lon, x, z, size_m, sourceId}` from the `landmarks` table within `bounds` |
+| `landmarks[]` | `{id, name, kind, lat, lon, x, z, size_m, sourceId}` from the `landmarks` table within `bounds`; rows of one kind under nearly the same name within 500 m are one (Wikidata's kept: `src/landmarks/merge.ts`) |
 | `worldReach_m` | how far around the origin world terrain tiles should be baked |
 | `sources[]` | `{id, licence, credit, commercialRedistribution, attributionRequired, termsUrl, vintage}` for every source used (FAA NASR always) |
 | `release` | `{shippable, reasons[]}`. Shippable only if every source has `commercial_redistribution = 'yes'` and a `verification` starting with `verified`. |
