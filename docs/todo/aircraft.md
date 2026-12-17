@@ -58,7 +58,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Play missions in the game: the core runner (DONE.md) is not wired in yet.
       - [ ] Rescues: a rescue mission to play (the runner's slow hover is in, DONE.md).
       - [ ] Deliveries.
-      - [ ] Pursuit.
+      - [ ] Pursuit: a pursuit mission to play, its target drawn (the runner's pursuit is in, DONE.md).
       - [ ] Air shows.
 - [ ] Radio screen follow-ups:
       - [ ] Tune the analog snow's range (250 to 900 m, an estimate).

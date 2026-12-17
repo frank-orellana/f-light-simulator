@@ -1,13 +1,14 @@
 // The mission runner: one pilot's run through a mission's objectives, in order. It listens to
 // Simulation.on for takeoffs, landings and crashes (ARCHITECTURE.md, "Seams": missions
 // subscribe to the simulation and read state), and is told the aircraft's state after each
-// advance for the triggers that depend on where it is (zones, gates). Times are sim time; a
-// gate's crossing is timed inside the move, as races do, so results do not hang on frame rate.
+// advance for the triggers that depend on where it is and how it turns (zones, gates,
+// pursuits). Times are sim time; a gate's crossing is timed inside the move,
+// as races do, so results do not hang on frame rate.
 import type { AircraftState } from '../flightModel.ts';
 import { gateCrossing } from '../gates.ts';
 import type { Vec3 } from '../math.ts';
 import type { SimEvent, Simulation } from '../simulation.ts';
-import { inZone, type Mission, type MissionObjective } from './mission.ts';
+import { inZone, pathPoint, type Mission, type MissionObjective } from './mission.ts';
 
 export type MissionPhase = 'flying' | 'complete' | 'failed';
 export type MissionFailure = 'crash' | 'timeUp';
@@ -34,8 +35,10 @@ export interface MissionSnapshot {
   time: number;
   /** Seconds left of the time limit; null without one. */
   timeLeft: number | null;
-  /** A zone held: seconds held so far and needed; null otherwise. */
+  /** A zone held, or a pursuit's target kept near: seconds so far and needed; null otherwise. */
   held: { seconds: number; needed: number } | null;
+  /** Where a pursuit's target is now; null otherwise. */
+  target: Vec3 | null;
   reason: MissionFailure | null;
 }
 
@@ -49,6 +52,8 @@ export class MissionRunner {
   private prev: { time: number; position: Vec3 } | null = null;
   /** When the aircraft last came into the next objective's zone (a held zone); null when outside. */
   private entered: number | null = null;
+  /** The next objective's pursuit: the target's distance along its path, and seconds near it. */
+  private chase: { last: number; distance: number; seconds: number } | null = null;
   private lastTime: number;
   private listeners = new Set<(e: MissionEvent) => void>();
 
@@ -108,6 +113,15 @@ export class MissionRunner {
     } else if (t.kind === 'gate' && prev) {
       const crossing = gateCrossing(prev.position, state.position, t.gate);
       if (crossing?.result === 'passed') this.done(prev.time + crossing.t * (time - prev.time));
+    } else if (t.kind === 'pursuit') {
+      const chase = this.chase ??= { last: time, distance: 0, seconds: 0 };
+      const dt = Math.max(0, time - chase.last);
+      chase.last = time;
+      chase.distance += t.speed * dt;
+      const target = pathPoint(t.path, chase.distance, t.loop);
+      const p = state.position;
+      if (dt > 0 && Math.hypot(p[0] - target[0], p[1] - target[1], p[2] - target[2]) <= t.radius) chase.seconds += dt;
+      if (chase.seconds >= t.seconds) this.done(time);
     }
   }
 
@@ -115,7 +129,8 @@ export class MissionRunner {
     const end = this.endTime ?? time;
     const elapsed = Math.max(0, end - this.startTime);
     const next = this.phase === 'flying' ? this.next() : null;
-    const hold = next?.trigger.kind === 'zone' && next.trigger.hold ? next.trigger.hold : 0;
+    const t = next?.trigger;
+    const hold = t?.kind === 'zone' && t.hold ? t.hold : 0;
     return {
       phase: this.phase,
       index: this.index,
@@ -123,7 +138,9 @@ export class MissionRunner {
       next,
       time: elapsed,
       timeLeft: this.mission.timeLimit === undefined ? null : Math.max(0, this.mission.timeLimit - elapsed),
-      held: hold ? { seconds: this.entered === null ? 0 : Math.min(hold, time - this.entered), needed: hold } : null,
+      held: hold ? { seconds: this.entered === null ? 0 : Math.min(hold, time - this.entered), needed: hold }
+        : t?.kind === 'pursuit' ? { seconds: this.chase?.seconds ?? 0, needed: t.seconds } : null,
+      target: t?.kind === 'pursuit' ? pathPoint(t.path, this.chase?.distance ?? 0, t.loop) : null,
       reason: this.reason,
     };
   }
@@ -144,6 +161,7 @@ export class MissionRunner {
     this.emit({ type: 'objective', time, index: this.index, objective: objective.id });
     this.index++;
     this.entered = null;
+    this.chase = null;
     if (this.index >= this.mission.objectives.length) {
       this.phase = 'complete';
       this.endTime = time;

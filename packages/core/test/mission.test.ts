@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AircraftState, FlightModel } from '../src/flightModel.ts';
 import type { Vec3 } from '../src/math.ts';
-import { MissionError, inZone, parseMission, type Mission } from '../src/mission/mission.ts';
+import { MissionError, inZone, parseMission, pathLength, pathPoint, type Mission } from '../src/mission/mission.ts';
 import { MissionRunner, type MissionEvent } from '../src/mission/runner.ts';
 import { Simulation, STEP } from '../src/simulation.ts';
 
@@ -143,8 +143,30 @@ const mission = (trigger: Record<string, unknown>, extra: Record<string, unknown
   objectives: [{ id: 'it', trigger }], ...extra,
 });
 
-test('parseMission checks the rescue hover', () => {
-  assert.throws(() => mission({ kind: 'zone', zone: { center: [0, 0, 0], radius: 5 }, maxSpeed: 0 }), /it\.trigger\.maxSpeed/);
+test('parseMission checks the rescue and pursuit triggers', () => {
+  assert.throws(() => parseMission({
+    version: 1, id: 'x', map: 'town', start: { position: [0, 0, 0], heading: 0 },
+    objectives: [
+      { id: 'a', trigger: { kind: 'zone', zone: { center: [0, 0, 0], radius: 5 }, maxSpeed: 0 } },
+      { id: 'b', trigger: { kind: 'pursuit', path: [[0, 0, 0]], speed: 0, radius: -1, seconds: 'x', loop: 1 } },
+    ],
+  }), (e: unknown) => {
+    assert.ok(e instanceof MissionError);
+    assert.deepEqual(e.problems, ['a.trigger.maxSpeed', 'b.trigger.path', 'b.trigger.speed', 'b.trigger.radius',
+      'b.trigger.seconds', 'b.trigger.loop']);
+    return true;
+  });
+});
+
+test('pathPoint walks straight legs, held at the end or round again with loop', () => {
+  const square: Vec3[] = [[0, 0, 0], [10, 0, 0], [10, 0, 10], [0, 0, 10]];
+  assert.equal(pathLength(square), 30);
+  assert.equal(pathLength(square, true), 40);
+  assert.deepEqual(pathPoint(square, 15), [10, 0, 5]);
+  assert.deepEqual(pathPoint(square, 99), [0, 0, 10], 'held at the end');
+  assert.deepEqual(pathPoint(square, -5), [0, 0, 0], 'held at the start');
+  assert.deepEqual(pathPoint(square, 35, true), [0, 0, 5], 'the closing leg');
+  assert.deepEqual(pathPoint(square, 45, true), [5, 0, 0], 'round again');
 });
 
 test('a rescue hover counts only while slow enough in the zone', () => {
@@ -162,4 +184,36 @@ test('a rescue hover counts only while slow enough in the zone', () => {
   runner.update(8, state([0, 2, 0], false, [0, 0.2, 0]));
   assert.equal(runner.phase, 'complete');
   assert.equal(runner.snapshot().time, 8);
+});
+
+test('a pursuit counts the seconds near a target moving along its path, not on end', () => {
+  const runner = new MissionRunner(mission({ kind: 'pursuit', path: [[0, 10, 0], [0, 10, 100]], speed: 10, radius: 3, seconds: 4 }));
+  assert.deepEqual(runner.snapshot(0).target, [0, 10, 0]);
+  runner.update(0, state([0, 10, -2]));
+  // Flies with the target for 2 s, falls 10 m behind for 2 s, then catches up again.
+  runner.update(1, state([0, 10, 9]));
+  runner.update(2, state([0, 10, 19]));
+  assert.deepEqual(runner.snapshot(2), {
+    phase: 'flying', index: 0, count: 1, next: runner.mission.objectives[0], time: 2, timeLeft: null,
+    held: { seconds: 2, needed: 4 }, target: [0, 10, 20], reason: null,
+  });
+  runner.update(3, state([0, 10, 20]));
+  runner.update(4, state([0, 10, 30]));
+  assert.equal(runner.snapshot(4).held?.seconds, 2, 'not counted while behind');
+  runner.update(5, state([0, 10, 49]));
+  assert.equal(runner.phase, 'flying');
+  runner.update(6, state([0, 10, 60]));
+  assert.equal(runner.phase, 'complete');
+  assert.equal(runner.snapshot().target, null);
+});
+
+test('a pursuit target waits at the end of its path, or goes round with loop', () => {
+  const held = new MissionRunner(mission({ kind: 'pursuit', path: [[0, 0, 0], [0, 0, 10]], speed: 5, radius: 1, seconds: 9 }));
+  held.update(0, state([0, 0, 0]));
+  held.update(10, state([0, 0, 0]));
+  assert.deepEqual(held.snapshot(10).target, [0, 0, 10]);
+  const round = new MissionRunner(mission({ kind: 'pursuit', path: [[0, 0, 0], [0, 0, 10]], speed: 5, radius: 1, seconds: 9, loop: true }));
+  round.update(0, state([0, 0, 0]));
+  round.update(5, state([0, 0, 0]));
+  assert.deepEqual(round.snapshot(5).target, [0, 0, 5], '25 m round a 20 m loop');
 });
