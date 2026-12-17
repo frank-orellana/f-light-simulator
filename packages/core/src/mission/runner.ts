@@ -2,13 +2,18 @@
 // Simulation.on for takeoffs, landings and crashes (ARCHITECTURE.md, "Seams": missions
 // subscribe to the simulation and read state), and is told the aircraft's state after each
 // advance for the triggers that depend on where it is and how it turns (zones, gates,
-// pursuits). Times are sim time; a gate's crossing is timed inside the move,
+// pursuits, loops and rolls). Times are sim time; a gate's crossing is timed inside the move,
 // as races do, so results do not hang on frame rate.
 import type { AircraftState } from '../flightModel.ts';
 import { gateCrossing } from '../gates.ts';
-import type { Vec3 } from '../math.ts';
+import { rotate, type Vec3 } from '../math.ts';
 import type { SimEvent, Simulation } from '../simulation.ts';
-import { inZone, pathPoint, type Mission, type MissionObjective } from './mission.ts';
+import { inZone, MANOEUVRE_WINDOW, pathPoint, type Mission, type MissionObjective } from './mission.ts';
+
+/** How much of a whole turn a loop or roll must reach: a little short, for where it starts and stops. */
+export const FULL_TURN = 0.9 * 2 * Math.PI;
+/** A loop must point the nose this near straight up on the way round (sine of 53°), so a steep turn is no loop. */
+export const NOSE_UP = 0.8;
 
 export type MissionPhase = 'flying' | 'complete' | 'failed';
 export type MissionFailure = 'crash' | 'timeUp';
@@ -54,6 +59,8 @@ export class MissionRunner {
   private entered: number | null = null;
   /** The next objective's pursuit: the target's distance along its path, and seconds near it. */
   private chase: { last: number; distance: number; seconds: number } | null = null;
+  /** The next objective's figure: each step's turn about the aircraft's own axis (rad), and whether the nose was up. */
+  private turns: { time: number; angle: number; noseUp: boolean }[] = [];
   private lastTime: number;
   private listeners = new Set<(e: MissionEvent) => void>();
 
@@ -122,6 +129,17 @@ export class MissionRunner {
       const p = state.position;
       if (dt > 0 && Math.hypot(p[0] - target[0], p[1] - target[1], p[2] - target[2]) <= t.radius) chase.seconds += dt;
       if (chase.seconds >= t.seconds) this.done(time);
+    } else if (t.kind === 'manoeuvre') {
+      // Turned about the aircraft's own pitch axis (a loop) or roll axis (a roll) since the
+      // last update, from its body rates; a turn one way and back cancels out.
+      if (state.onGround || !prev) { this.turns = []; return; }
+      const dt = Math.max(0, time - prev.time);
+      const rate = state.rates[t.manoeuvre === 'loop' ? 0 : 2];
+      this.turns.push({ time, angle: rate * dt, noseUp: rotate(state.orientation, [0, 0, 1])[1] >= NOSE_UP });
+      const since = time - (t.within ?? MANOEUVRE_WINDOW);
+      while (this.turns.length && this.turns[0].time <= since) this.turns.shift();
+      const turned = Math.abs(this.turns.reduce((sum, s) => sum + s.angle, 0));
+      if (turned >= FULL_TURN && (t.manoeuvre === 'roll' || this.turns.some((s) => s.noseUp))) this.done(time);
     }
   }
 
@@ -162,6 +180,7 @@ export class MissionRunner {
     this.index++;
     this.entered = null;
     this.chase = null;
+    this.turns = [];
     if (this.index >= this.mission.objectives.length) {
       this.phase = 'complete';
       this.endTime = time;

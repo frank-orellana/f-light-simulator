@@ -64,8 +64,9 @@ a camera pass, and the radio screen is a second one, so scene cost counts twice.
   determinism across devices (no lockstep).
 - **Missions:** subscribe to `Simulation.on` and read state. New triggers (gates, rescue
   zones) become new events. Core `mission/`: versioned mission JSON (`parseMission`, the map's
-  frame) and `MissionRunner`, with takeoff, landing (in a zone, slow enough), zone (held) and
-  gate triggers; nothing in the game plays missions yet.
+  frame) and `MissionRunner`, with takeoff, landing (in a zone, slow enough), zone (held, slow
+  enough), gate, pursuit (a moving target) and manoeuvre (loop, roll) triggers; nothing in the
+  game plays missions yet.
 - **Races:** `RaceRunner` (core `race/`) holds pilots by id and times in sim time, so a
   multiplayer room can hold the results. Tracks are versioned JSON per map; the track builder
   and map editor (`apps/tools/race-track-builder`, a subproject like geodata) change them only through pure, undoable edit

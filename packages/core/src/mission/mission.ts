@@ -23,13 +23,21 @@ export interface MissionZone { center: Vec3; radius: number; below?: number; abo
  * - pursuit: staying within radius m of a target that moves along path at speed m/s from
  *   path[0] once this objective is next, for seconds in all (not on end). The target stops at
  *   the path's end, or goes round again with loop.
+ * - manoeuvre: an air show figure, a whole loop or roll within `within` seconds (default
+ *   MANOEUVRE_WINDOW): see MissionRunner for how each is told.
  */
 export type MissionTrigger =
   | { kind: 'takeoff' }
   | { kind: 'landing'; zone?: MissionZone; maxSpeed?: number }
   | { kind: 'zone'; zone: MissionZone; hold?: number; maxSpeed?: number }
   | { kind: 'gate'; gate: Gate }
-  | { kind: 'pursuit'; path: Vec3[]; speed: number; radius: number; seconds: number; loop?: boolean };
+  | { kind: 'pursuit'; path: Vec3[]; speed: number; radius: number; seconds: number; loop?: boolean }
+  | { kind: 'manoeuvre'; manoeuvre: Manoeuvre; within?: number };
+
+export type Manoeuvre = 'loop' | 'roll';
+export const MANOEUVRES: readonly Manoeuvre[] = ['loop', 'roll'];
+/** Seconds a loop or roll may take, by default. */
+export const MANOEUVRE_WINDOW = 20;
 
 export interface MissionObjective {
   /** Stable within the mission ('pickup', 'drop'…): the words are in the locales, by mission and id. */
@@ -93,6 +101,10 @@ function checkTrigger(t: unknown, where: string, fail: (p: string) => void) {
       if (!(Array.isArray(t.path) && t.path.length >= 2 && t.path.every(isVec3))) fail(`${where}.path`);
       for (const k of ['speed', 'radius', 'seconds'] as const) if (!positive(t[k])) fail(`${where}.${k}`);
       if (t.loop !== undefined && typeof t.loop !== 'boolean') fail(`${where}.loop`);
+      return;
+    case 'manoeuvre':
+      if (!MANOEUVRES.includes(t.manoeuvre as Manoeuvre)) fail(`${where}.manoeuvre`);
+      if (t.within !== undefined && !positive(t.within)) fail(`${where}.within`);
       return;
     case 'gate': {
       const g = t.gate;
