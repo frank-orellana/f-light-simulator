@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
 import {
-  defaultGraphics, defaultOsd, emptyOsdLayout, heldAt30, lowerPreset, normalizeGraphics, normalizeOsd, osdItemFor, osdLayoutOf, osdOpacity, osdScale, presetOf, withPreset, FOV_RANGE, OSD_SCALE, PRESETS,
+  defaultGraphics, defaultOsd, emptyOsdLayout, heldAt30, lowerPreset, normalizeGraphics, normalizeOsd, osdItemFor, osdLayoutOf, osdOpacity, osdScale, presetOf, showFrameRateByDefault, withPreset, FOV_RANGE, OSD_SCALE, PRESETS,
 } from '../src/settings.ts';
 
 test('profiles saved before graphics and OSD settings get the defaults', () => {
@@ -151,4 +151,22 @@ test('a device holding the frame rate at 30 is told from a slow one', () => {
   assert.ok(heldAt30(30.1, 29.8));
   assert.ok(!heldAt30(30, 44), 'lowering helped');
   assert.ok(!heldAt30(24, 30), 'it was slower than the limit');
+});
+
+test('the frame rate starts on in dev builds only, and the player can turn it off', () => {
+  try {
+    showFrameRateByDefault(false);
+    assert.equal(defaultOsd().show.performance, false);
+    assert.equal(migrateProfile({ version: 2, updatedAt: 1 }).osd.show.performance, false);
+    showFrameRateByDefault(true);
+    assert.equal(defaultOsd().show.performance, true);
+    assert.equal(defaultProfile().osd.show.performance, true);
+    assert.equal(normalizeOsd({}).show.performance, true);
+    // The player's choice wins, either way.
+    assert.equal(normalizeOsd({ show: { performance: false } }).show.performance, false);
+    showFrameRateByDefault(false);
+    assert.equal(normalizeOsd({ show: { performance: true } }).show.performance, true);
+  } finally {
+    showFrameRateByDefault(false);
+  }
 });

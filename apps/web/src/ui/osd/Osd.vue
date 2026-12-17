@@ -73,8 +73,7 @@ const extra = (item: PlacedOsdItem) => (item === 'race' ? { snapshot: props.race
 // In the ground view the pilot stands at the start: no arrow needed.
 const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'onboard', 'chase'] };
 const IN_LESSONS_HIDDEN: OsdItem[] = ['flightData', 'attitude'];
-// Dev builds always show the frame rate (and the measured speed under it).
-const on = (item: OsdItem) => props.osd.show[item] || (item === 'performance' && import.meta.env.DEV);
+const on = (item: OsdItem) => props.osd.show[item];
 const shown = (item: OsdItem) => on(item) && osdItemFor(item, category.value) && (props.editing
   || ((ONLY_IN[item]?.includes(props.view) ?? true) && !(props.lesson && IN_LESSONS_HIDDEN.includes(item))
     && (item !== 'race' || !!props.race)));
