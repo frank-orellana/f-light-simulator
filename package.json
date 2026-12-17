@@ -6,6 +6,8 @@
   "scripts": {
     "bootstrap": "node scripts/bootstrap.mjs",
     "dev": "pnpm --parallel --filter @f-light/web --filter @f-light/server dev",
+    "preview": "pnpm --parallel --filter @f-light/web --filter @f-light/server preview",
+    "preview:smoke": "node apps/web/e2e/smoke.ts --preview",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "check": "node scripts/check.mjs",

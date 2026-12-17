@@ -123,10 +123,14 @@ const devPerf = (): Plugin => {
 const i18nLib = fileURLToPath(new URL('../../../simple-i18n-ts', import.meta.url));
 const useLocalI18n = existsSync(`${i18nLib}/src/i18n.ts`);
 
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, mode }) => ({
   base: './',
   plugins: [vue(), devVersion(), treeSet(), missingFiles(), renderReload(), devPerf()],
-  define: { __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()) },
+  define: {
+    __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()),
+    // Keep preview traffic on the local Worker even with a release API in the environment.
+    ...(mode === 'preview' && { 'import.meta.env.VITE_API_URL': JSON.stringify('/api') }),
+  },
   // Babylon is plain ES modules and loads its shaders by dynamic import. Pre-bundled, the
   // shader chunks get new names whenever Vite bundles again (a new Babylon import), and a
   // page still open (a phone on the LAN) then fetches the old names and gets index.html

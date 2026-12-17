@@ -12,6 +12,7 @@ check), live in `apps/tools/`.
     pnpm bootstrap   # a new computer: packages, local database, world terrain, tests
     pnpm test
     pnpm dev         # web http://localhost:5173 (phone: the "Network" URL) + API on :8787
+    pnpm preview     # build and play on http://localhost:4173 + local API on :8787
     pnpm check       # types and tests of every project
     pnpm build       # type-check and production build
 

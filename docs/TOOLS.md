@@ -8,6 +8,8 @@ if something is missing and will be wanted again, add an option here rather than
 |---|---|
 | Set up a new computer | `pnpm bootstrap` |
 | Play it while developing | `pnpm dev` |
+| Play the bundled game against the local API | `pnpm preview` (rebuilds on each start, no hot reload). Open the printed URL, normally http://localhost:4173. Use the Network URL on a trusted LAN. |
+| Check that bundle and API together | In another terminal, `pnpm preview:smoke` (append the printed port if different). Needs Playwright Chromium as below. |
 | Know if everything still holds (types and tests, every project) | `pnpm check` (under a minute); `--full` adds the build and a smoke test; GitHub runs `--full` on pull requests |
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
@@ -24,7 +26,18 @@ if something is missing and will be wanted again, add an option here rather than
 | Build a real place, terrain or world tiles | `pnpm --filter geodata build-place <ICAO>` and others (TERRAIN.md) |
 | Edit race tracks, or controllers | `pnpm --filter race-track-builder dev`, `pnpm --filter controller dev` |
 
-`bench`, `shot` and `prof` need Playwright's Chromium, once:
+`pnpm preview` uses Vite's production optimizations and release content with `/api`
+proxied to the same local Worker as dev (`API_PORT` overrides 8787). The output stays
+in `apps/web/.perf/preview`, separate from the distributable `apps/web/dist`. Turn on
+the frame rate in settings. For repeatable measurements use `pnpm bench` or
+`pnpm bench --serve`. The smoke test uses software rendering.
+
+For a USB-connected Quest with debugging enabled, run `adb reverse tcp:4173 tcp:4173`
+and open `http://localhost:4173/?debug=1&xr=1` in the headset browser for the Ground
+VR prototype. Use the printed port throughout. Plain HTTP on a LAN IP lacks the
+secure context WebXR needs. Leave debug off for ordinary performance tests.
+
+`bench`, `shot`, `prof` and `preview:smoke` need Playwright's Chromium, once:
 `pnpm --filter @f-light/web exec playwright install chromium` (`pnpm bootstrap` does it). Their
 pictures and numbers go to `apps/web/.perf` (not in git). More on them: PERFORMANCE.md.
 
