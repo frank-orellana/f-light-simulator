@@ -413,7 +413,7 @@ export function buildField(
   // Trees, the map's and those from a file (FieldMap.treeFile): planted when the file and
   // the models have loaded (none if they fail: the photo still shows the woods).
   let removed = false;
-  void Promise.all([map.treeFile ? loadTreeFile(map.treeFile) : [], loadTrees(scene)]).then(([fromFile, models]) => {
+  void Promise.all([map.treeFile ? loadTreeFile(map.treeFile) : [], loadTrees(scene, scenery)]).then(([fromFile, models]) => {
     if (removed) return;
     if (onTreeReach) {
       let maxExtent = 0;

@@ -29,6 +29,7 @@ import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import type { Scene } from '@babylonjs/core/scene';
 import type { FloatArray } from '@babylonjs/core/types';
 import { heightAt, treeShown, type FieldMap, type FileTree, type Tree } from '@f-light/core/map';
@@ -71,11 +72,11 @@ export interface Trees {
   corners: FloatArray[];
   /** Per kind, how tall the model is (about 1 m: a bush is lower). */
   heights: number[];
-  bark: Texture; barkNormal: Texture; sprigs: Texture;
+  near?: { bark: Texture; barkNormal: Texture; sprigs: Texture };
   /** Billboard views: per kind, a row of colour and above it a row of leaf cover. */
   billboards: Texture;
   /** The same of the leaves alone, colour only. */
-  crowns: Texture;
+  crowns?: Texture;
   /** The impostors' views: colour; normal (rg), leaves (b). Alpha: cover. Kinds left to right. */
   impostor: Texture;
   impostorNormal: Texture;
@@ -146,12 +147,7 @@ export async function loadTreeImpostors(scene: Scene): Promise<TreeImpostors> {
   return { info, impostor: picture('impostor.png'), impostorNormal: picture('impostor-normal.png') };
 }
 
-/** Loads the trees from public/trees (apps/tools/asset-pipeline/models/trees.ts), for this scene. */
-export async function loadTrees(scene: Scene): Promise<Trees> {
-  const [info, container] = await Promise.all([
-    fetch('trees/trees.json').then((r) => r.json() as Promise<TreesInfo>),
-    LoadAssetContainerAsync('trees/trees.glb', scene),
-  ]);
+function treeGeometry(info: TreesInfo, container: AssetContainer) {
   // The geometry in the game's axes: the importer's mirror for glTF baked in (transform turns
   // the winding back with it). The importer also draws its meshes clockwise, where our new
   // meshes draw counter-clockwise: turn the faces once more, or the bark's culling keeps only
@@ -181,21 +177,33 @@ export async function loadTrees(scene: Scene): Promise<Trees> {
     }
   }
   for (const data of clusters) toCentres(data, info.crops.sprigs);
+  return { trunks, clusters, heights, corners: clusters.map((data) => data.uvs2!) };
+}
+
+/** Load only the levels the planter draws. The tree viewer uses all levels. */
+export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): Promise<Trees> {
+  const { near, core } = LEVELS[scenery];
+  const [info, container] = await Promise.all([
+    fetch('trees/trees.json').then((r) => r.json() as Promise<TreesInfo>),
+    near ? LoadAssetContainerAsync('trees/trees.glb', scene) : undefined,
+  ]);
   const picture = (file: string) => {
     const t = new Texture(`trees/${file}`, scene);
     t.hasAlpha = true;
     t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE; // a view must not take in its neighbour's
     return t;
   };
-  const sprigs = new Texture('trees/sprigs.png', scene, false, false); // v as glTF has it
-  sprigs.hasAlpha = true;
+  const geometry = container ? treeGeometry(info, container) : { trunks: [], clusters: [], heights: [], corners: [] };
+  let textures: Trees['near'];
+  if (near) {
+    const sprigs = new Texture('trees/sprigs.png', scene, false, false); // v as glTF has it
+    sprigs.hasAlpha = true;
+    textures = { sprigs, bark: new Texture('trees/bark.jpg', scene), barkNormal: new Texture('trees/bark-normal.jpg', scene) };
+  }
   return {
-    info, trunks, clusters, heights, sprigs,
-    corners: clusters.map((data) => data.uvs2!),
-    bark: new Texture('trees/bark.jpg', scene),
-    barkNormal: new Texture('trees/bark-normal.jpg', scene),
+    info, ...geometry, near: textures,
     billboards: picture('billboards.png'),
-    crowns: picture('crowns.png'),
+    crowns: core ? picture('crowns.png') : undefined,
     impostor: picture('impostor.png'),
     impostorNormal: picture('impostor-normal.png'),
   };
@@ -528,10 +536,10 @@ export function createWorldImpostorTemplate(scene: Scene, impostors: TreeImposto
 
 export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides): TreeMeshes {
   const { kinds, crops, radius } = trees.info;
-  const bark = treeMaterial(scene, 'treeBark', trees, trees.bark, { leaves: 'none' });
-  bark.bumpTexture = trees.barkNormal;
-  const leaves = treeMaterial(scene, 'treeClusters', trees, trees.sprigs, { leaves: 'all', facing: true, through: 0.9 });
-  const core = treeMaterial(scene, 'treeCores', trees, trees.crowns, { leaves: 'all' });
+  const bark = trees.near && treeMaterial(scene, 'treeBark', trees, trees.near.bark, { leaves: 'none' });
+  if (bark && trees.near) bark.bumpTexture = trees.near.barkNormal;
+  const leaves = trees.near && treeMaterial(scene, 'treeClusters', trees, trees.near.sprigs, { leaves: 'all', facing: true, through: 0.9 });
+  const core = trees.crowns && treeMaterial(scene, 'treeCores', trees, trees.crowns, { leaves: 'all' });
   const billboard = treeMaterial(scene, 'treeBillboards', trees, trees.billboards, { leaves: 'cover' });
   const mesh = (name: string, data: VertexData, material: Material) => {
     const m = new Mesh(name, scene);
@@ -546,13 +554,13 @@ export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides)
   new TreeLook(far, trees, { leaves: 'impostor' });
   impostor.material = far;
   return {
-    trunks: kinds.map((k, i) => mesh(`treeTrunk_${k}`, trees.trunks[i], bark)),
-    clusters: kinds.map((k, i) => {
+    trunks: !bark ? [] : kinds.map((k, i) => mesh(`treeTrunk_${k}`, trees.trunks[i], bark)),
+    clusters: !leaves ? [] : kinds.map((k, i) => {
       const m = mesh(`treeClusters_${k}`, trees.clusters[i], leaves);
       m.setVerticesData('treeCorner', trees.corners[i], false, 2);
       return m;
     }),
-    cores: kinds.map((k, i) => {
+    cores: !core ? [] : kinds.map((k, i) => {
       const m = crossedBillboards(scene, `treeCore_${k}`, crops.billboards[i], quads, i, kinds.length, 0.48);
       m.material = core;
       return m;
@@ -610,14 +618,6 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
     return tiles;
   };
   const far = sets(), near = split ? sets() : far;
-  // The meshes of no level, and their materials if no level uses them.
-  const used = new Set([...far.keys()].map((m) => m.material));
-  for (const m of [...meshes.cores, ...meshes.trunks, ...meshes.clusters].filter((m) => !far.has(m))) {
-    const material = m.material;
-    m.dispose();
-    if (material && !used.has(material)) { used.add(material); material.dispose(); }
-  }
-
   return {
     /** A tree of kind k: its matrix (a tree 1 m tall at the origin to its place), its tints per look. */
     add(x: number, z: number, matrix: Matrix, nearOnly: boolean, kind: number, ...looks: number[][]) {
