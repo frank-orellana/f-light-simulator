@@ -32,9 +32,6 @@ with and without connectivity.
 Decided (DECISIONS.md). Prototype the risky parts first; if one fails, note it in DECISIONS.md
 before building further.
 - [ ] Prototype the requirements that could rule Electron out:
-      - [ ] Minimal unpackaged Windows harness for the built game. Launch with Playwright
-        Electron and a temporary profile. Reuse `apps/web/e2e/freeFlight.ts` on the first
-        window, check renderer errors and quit. Repeat with the packaged executable in CI.
       - [ ] Gamepads and radios through the Gamepad API in Electron (the HOTAS One's
         Chromium/Electron layout is already tested on Windows; also the Pocket and a standard
         gamepad), with background throttling off so input keeps flowing.
@@ -45,8 +42,6 @@ before building further.
         early).
       - [ ] Two windows on two monitors at a playable frame rate.
 - [ ] `apps/desktop`: an Electron app in the pnpm workspace that loads the built web game:
-      - [ ] Serve the built `apps/web` files through a custom protocol (not `file://`), so
-        modules, workers and relative paths behave as on the web.
       - [ ] API base URL pointing to production; bundled places and assets work offline.
       - [ ] Security defaults: context isolation, sandbox, no Node in the page, a small preload
         API, a content security policy, no navigation away from the game.
@@ -69,8 +64,9 @@ before building further.
       - [ ] macOS signing and notarisation, if macOS is a target.
       - [ ] Linux build for the Steam Deck, if Linux is a target.
       - [ ] Auto-update for a build outside Steam, if there is one.
-      - [ ] A CI job that builds the desktop app.
+      - [ ] A CI job that builds the desktop app and runs the flight smoke test on the packaged executable.
 - [ ] Multiple monitors in the desktop app (Screen and settings).
+
 ## Quest and other platforms
 
 - [ ] Prepare a hosted HTTPS PWA with manifest, stable ID, scope, launch URL and icons.

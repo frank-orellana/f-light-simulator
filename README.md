@@ -13,6 +13,8 @@ check), live in `apps/tools/`.
     pnpm test
     pnpm dev         # web http://localhost:5173 (phone: the "Network" URL) + API on :8787
     pnpm preview     # build and play on http://localhost:4173 + local API on :8787
+    pnpm desktop:build  # build the Windows Electron prototype (repeat after web changes)
+    pnpm desktop        # launch it, using the local API if running
     pnpm check       # types and tests of every project
     pnpm build       # type-check and production build
 

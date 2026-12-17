@@ -1,0 +1,15 @@
+{
+  "name": "@f-light/desktop",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "node smoke.ts"
+  },
+  "devDependencies": {
+    "electron": "45.8.0",
+    "playwright": "^1.66.0"
+  }
+}
