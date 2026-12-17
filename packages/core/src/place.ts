@@ -10,10 +10,19 @@ import {
 } from './map.ts';
 import type { Vec3 } from './math.ts';
 import type { TREE_FILE_FORMAT } from './treeFile.ts';
-import { WorldGround, type DetailZone } from './worldTiles.ts';
+import { WorldGround, type DetailPolygon, type DetailTile, type DetailZone } from './worldTiles.ts';
 
-export const PLACE_SCHEMA = 2;
+export const PLACE_SCHEMA = 3;
 export const INDEX_SCHEMA = 1;
+
+/**
+ * A place's detail tier (docs/todo/geodata.md, POI detail tiers): how sharp its world tiles
+ * stream. Hero the sharpest, high the default, medium and low lighter on bandwidth.
+ */
+export type PlaceTier = 'hero' | 'high' | 'medium' | 'low';
+export const PLACE_TIERS: readonly PlaceTier[] = ['hero', 'high', 'medium', 'low'];
+/** The finest world tile zoom a place of each tier streams in its detail areas (hero is held at MAX_DETAIL_ZOOM for now). */
+export const TIER_MAX_ZOOM: Record<PlaceTier, number> = { hero: 16, high: 15, medium: 14, low: 13 };
 
 export interface PlaceManifest {
   schema: number;
@@ -21,6 +30,8 @@ export interface PlaceManifest {
   slug: string;
   name: string;
   kind: 'airport' | 'landmark' | 'area';
+  /** Absent: high. */
+  tier?: PlaceTier;
   version: number;
   built: string;
   builder: string;
@@ -62,6 +73,9 @@ export interface PlaceManifest {
   }[];
   worldReach_m: number;
   detailZones?: { name?: string; x: number; z: number; radius_m: number; maxZoom: number }[];
+  /** Detail areas as polygons, corners [x, z] in m, and as painted Web Mercator tiles. */
+  detailPolygons?: { name?: string; points: [number, number][]; maxZoom: number }[];
+  detailTiles?: { z: number; x: number; y: number }[];
   sources: {
     id: string; licence: string; credit: string | null; commercialRedistribution: string | null;
     attributionRequired: string | null; termsUrl: string | null; vintage: string | null;
@@ -312,9 +326,7 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
   const origin = { lat: place.origin.lat, lon: place.origin.lon, elevation: place.origin.elevation_m };
   const rwyStructs = runwayStructures(place);
   const airportMeta = buildAirportMeta(origin, rwyStructs, place.airport);
-  const detailZones: DetailZone[] | undefined = place.detailZones?.length
-    ? place.detailZones.map((z) => ({ ...(z.name ? { name: z.name } : {}), x: z.x, z: z.z, radius: z.radius_m, maxZoom: z.maxZoom }))
-    : undefined;
+  const { detailZones, detailPolygons, detailTiles } = placeDetailAreas(place);
   return {
     id: place.slug,
     origin,
@@ -325,6 +337,8 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
     },
     worldReach: place.worldReach_m,
     ...(detailZones ? { detailZones } : {}),
+    ...(detailPolygons ? { detailPolygons } : {}),
+    ...(detailTiles ? { detailTiles } : {}),
     start: place.spawn.start,
     startHeading: place.spawn.startHeading_deg * DEG,
     pilot: place.spawn.pilot,
@@ -338,6 +352,39 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
     ...(place.terrain ? { terrainFile: at(place.terrain.file), terrainCredit: credits(place, [place.terrain.sourceId]) } : {}),
     ...(airportMeta ? { airportMeta } : {}),
   };
+}
+
+/**
+ * A place's detail areas as FieldMap holds them, each held to its tier's TIER_MAX_ZOOM (a
+ * painted tile to its own zoom too). Throws on an unknown tier, a polygon of fewer than three
+ * corners or a painted tile that is not on the Web Mercator grid.
+ */
+export function placeDetailAreas(place: Pick<PlaceManifest, 'id' | 'tier' | 'detailZones' | 'detailPolygons' | 'detailTiles'>) {
+  const tier = place.tier ?? 'high';
+  if (!PLACE_TIERS.includes(tier)) throw new Error(`${place.id}: unknown tier '${tier}'`);
+  const cap = (zoom: number) => Math.min(zoom, TIER_MAX_ZOOM[tier]);
+  const named = (name?: string) => (name ? { name } : {});
+  const detailZones: DetailZone[] | undefined = place.detailZones?.length
+    ? place.detailZones.map((z) => ({ ...named(z.name), x: z.x, z: z.z, radius: z.radius_m, maxZoom: cap(z.maxZoom) }))
+    : undefined;
+  const detailPolygons: DetailPolygon[] | undefined = place.detailPolygons?.length
+    ? place.detailPolygons.map((p, i) => {
+      if (p.points.length < 3 || p.points.some((q) => q.length !== 2 || !q.every(Number.isFinite))) {
+        throw new Error(`${place.id}: detail polygon ${p.name ?? i} needs three or more [x, z] corners`);
+      }
+      return { ...named(p.name), points: p.points.map(([x, z]) => [x, z] as [number, number]), maxZoom: cap(p.maxZoom) };
+    })
+    : undefined;
+  const detailTiles: DetailTile[] | undefined = place.detailTiles?.length
+    ? place.detailTiles.map((t) => {
+      const n = 2 ** t.z;
+      if (!Number.isInteger(t.z) || t.z < 0 || !Number.isInteger(t.x) || !Number.isInteger(t.y) || t.x < 0 || t.y < 0 || t.x >= n || t.y >= n) {
+        throw new Error(`${place.id}: detail tile ${t.z}/${t.x}/${t.y} is not a tile`);
+      }
+      return { z: t.z, x: t.x, y: t.y, maxZoom: cap(t.z) };
+    })
+    : undefined;
+  return { tier, detailZones, detailPolygons, detailTiles };
 }
 
 /** The files to read for fieldMapFromManifest's data, relative to the place's folder. */

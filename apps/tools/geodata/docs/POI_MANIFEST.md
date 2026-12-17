@@ -42,9 +42,10 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 
 | Field | Meaning |
 |---|---|
-| `schema` | `1` |
+| `schema` | `3` |
 | `id` | `airport:KPYM`, `landmark:wikidata:Q…` or `area:<slug>` |
 | `slug`, `name`, `kind` | folder name; display name; `airport` \| `landmark` \| `area` |
+| `tier` | optional `hero` \| `high` \| `medium` \| `low` (absent: `high`), from `--tier` and kept by rebuilds: the game holds every detail area's zoom to the tier's cap (core `TIER_MAX_ZOOM`: 16, 15, 14, 13) |
 | `version`, `built`, `builder` | build counter; ISO time; `geodata build-place 1` |
 | `origin` | `{lat, lon, elevation_m, src?: {elevation_ft}}`: the FAA reference point, unless the recipe pins the frame of a map that already ships (Marshfield) |
 | `bounds` | `{half_m, south, west, north, east}`: the square the place's own terrain covers |
@@ -59,6 +60,9 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 | `features` | `{trees?, buildings?, water?}`, each `{file, sourceId}`; `trees` also has `format: 'FLTE'` (core `treeFile.ts`: species and a seed per tree, sorted by 125 m tiles with an index) |
 | `landmarks[]` | `{id, name, kind, lat, lon, x, z, size_m, sourceId}` from the `landmarks` table within `bounds`; rows of one kind under nearly the same name within 500 m are one (Wikidata's kept: `src/landmarks/merge.ts`) |
 | `worldReach_m` | how far around the origin world terrain tiles should be baked |
+| `detailZones[]` | optional `{name?, x, z, radius_m, maxZoom}`: circles where world tiles stream past z13 |
+| `detailPolygons[]` | optional `{name?, points: [[x, z], …], maxZoom}`: the same as polygons (three or more corners), kept by rebuilds |
+| `detailTiles[]` | optional `{z, x, y}`: painted Web Mercator tiles; tiles in and around each stream down to its own zoom (at most 15 today), kept by rebuilds |
 | `sources[]` | `{id, licence, credit, commercialRedistribution, attributionRequired, termsUrl, vintage}` for every source used (FAA NASR always) |
 | `release` | `{shippable, reasons[]}`. Shippable only if every source has `commercial_redistribution = 'yes'` and a `verification` starting with `verified`. |
 | `files[]` | `{path, bytes, sha256}` for every file but place.json |

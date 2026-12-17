@@ -16,18 +16,17 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - *Medium / Low*: compact baked base with lower streaming zoom cap (`z13`–`z14`) to control
         bandwidth/storage costs (with optional higher-zoom streaming unlocked for supporter/paid
         tiers later).
-      - [ ] A `tier` field per POI in `place.json` and the geodata UI.
+      - [P] A `tier` field per POI: in `place.json` and `--tier` (2026-12-17); the geodata UI left.
       - [ ] Build settings per tier (imagery zoom, footprint, features).
-      - [ ] Streaming zoom caps per tier at runtime.
       - [ ] Classify the existing POIs.
 - [ ] **Non-rectangular & tile-painted high-detail zones (`z15`–`z16+`):** extend `detailZones`
       beyond circles/squares so authors can draw polygons or paint specific `z15`/`z16` tiles in
       geodata (e.g., Logan Airport + downtown Boston skyline + harbor islands, without wasting tiles
       over open ocean or empty desert), stored as `detailPolygons` / `detailTiles` in `place.json`.
-      - [ ] `detailPolygons` and `detailTiles` in the `place.json` schema (bump `schema`).
       - [ ] Draw polygons in the geodata UI.
       - [ ] Paint tiles in the geodata UI.
-      - [ ] Build and stream from them.
+      - [P] Build and stream from them: streaming is in (core `tilesAround`, 2026-12-17); build
+        (sharper baked imagery and terrain inside them) left.
 - [ ] **High-detail local terrain (1–3 m LiDAR / regional DEMs) for terrain-critical POIs:** allow
       select mountain strips, canyons, islands, and sloped bush airfields to build `terrain.bin`
       (and high-zoom terrain tiles) from USGS 3DEP 1 m LiDAR or regional high-res DEMs instead of

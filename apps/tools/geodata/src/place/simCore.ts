@@ -9,7 +9,7 @@ export { flattenToMesh } from '../../../../../packages/core/src/rtin.ts';
 export { decodeTerrain, encodeTerrain, type TerrainChunk } from '../../../../../packages/core/src/terrain.ts';
 export {
   MAX_DETAIL_ZOOM, TILE_K, tileBounds, tileName, tileRect, tilesAround, WORLD_TILES,
-  type DetailZone, type TileKey,
+  type DetailPolygon, type DetailTile, type DetailZone, type TileKey,
 } from '../../../../../packages/core/src/worldTiles.ts';
 export {
   encodeWorldTrees, treesClearOf, WORLD_TREE_ZOOM, worldTreeTilesAround, type TreeClearings, type WorldTree,
@@ -25,3 +25,4 @@ export {
   encodeTreeFile, TREE_FILE_FORMAT, TREE_SPECIES, type TreeRecord,
 } from '../../../../../packages/core/src/treeFile.ts';
 export { buildingCover, type BuildingKind, type BuildingRow } from '../../../../../packages/core/src/buildings.ts';
+export { PLACE_TIERS, placeDetailAreas, TIER_MAX_ZOOM } from '../../../../../packages/core/src/place.ts';

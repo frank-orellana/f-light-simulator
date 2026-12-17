@@ -6,7 +6,7 @@
 // origin; headings from true north, clockwise). A value converted from its source keeps the raw
 // value in a sibling `src` object, the unit in the key: { length_m: 1417.3, src: { length_ft: 4650 } }.
 
-export const PLACE_SCHEMA = 2;
+export const PLACE_SCHEMA = 3;
 export const INDEX_SCHEMA = 1;
 
 /**
@@ -18,7 +18,8 @@ export const INDEX_SCHEMA = 1;
  *   4: FAA NASR runway markings, PAPI/VASI, lighting, windsock, and OurAirports frequencies/navaids
  *   5: auto-scaled imagery rings for large airports and high-detail streaming zones (z14–z15)
  *   6: trees.bin is a tree file with a header, species and tiles ('FLTE'); place schema 2
- *   7: trees in a square round the pilot, not the reference point (the tree file counted from it)
+ *   7: trees in a square round the pilot, not the reference point (the tree file counted from it);
+ *      place schema 3 (tier, detailPolygons, detailTiles)
  */
 export const BUILDER_VERSION = 7;
 export const BUILDER_ID = `geodata build-place ${BUILDER_VERSION}`;
@@ -37,6 +38,9 @@ export type Vec3 = [number, number, number];
 
 export type PlaceKind = 'airport' | 'landmark' | 'area';
 
+/** How sharp a place's world tiles stream: core place.ts TIER_MAX_ZOOM (hero 16, high 15, medium 14, low 13). */
+export type PlaceTier = 'hero' | 'high' | 'medium' | 'low';
+
 export interface PlaceManifest {
   schema: typeof PLACE_SCHEMA;
   /** Stable id: 'airport:KPYM', 'landmark:wikidata:Q…', 'area:<slug>'. */
@@ -45,6 +49,8 @@ export interface PlaceManifest {
   slug: string;
   name: string;
   kind: PlaceKind;
+  /** Detail tier; absent: high. Caps every detail area's zoom in the game. */
+  tier?: PlaceTier;
   /** Goes up by one each build whose files differ from the last. */
   version: number;
   /** When it was built, ISO 8601 UTC. */
@@ -82,6 +88,9 @@ export interface PlaceManifest {
   worldReach_m: number;
   /** High-detail streaming zones where world terrain & imagery tiles split past z13 (up to z14/z15). */
   detailZones?: PlaceDetailZone[];
+  /** The same as polygons (for an airport and its skyline, without the sea between) and as painted z15/z16 tiles. */
+  detailPolygons?: PlaceDetailPolygon[];
+  detailTiles?: PlaceDetailTile[];
   /** Every source the files were made from, with what its licence asks. */
   sources: PlaceSource[];
   /** Whether it may go into a shipped build, and if not, why. */
@@ -152,6 +161,17 @@ export interface PlaceDetailZone {
   /** Maximum streamed tile zoom inside this zone (14 or 15). */
   maxZoom: number;
 }
+
+export interface PlaceDetailPolygon {
+  name?: string;
+  /** Corners [x, z] in metres, in order round it, at least three. */
+  points: [number, number][];
+  /** Maximum streamed tile zoom for tiles meeting it. */
+  maxZoom: number;
+}
+
+/** A painted Web Mercator tile: tiles in and around it stream down to its own zoom. */
+export interface PlaceDetailTile { z: number; x: number; y: number }
 
 export interface ImageryRing {
   /** 'far', 'near', 'pilot'. */
