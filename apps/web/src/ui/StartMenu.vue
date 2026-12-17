@@ -27,7 +27,7 @@ import {
 import { t } from '../i18n';
 import AircraftPreview from './AircraftPreview.vue';
 import { disposeTurntable, putOn, turntable } from './turntable';
-import { canFullscreen, fullscreen, toggleFullscreen } from './fullscreen';
+import { canFullscreen, canRotateScreen, fullscreen, rotateScreen, toggleFullscreen } from './fullscreen';
 import { MAP_ART, SKY } from './mapArt';
 import {
   getBasicAirport, rememberBasicAirport, searchRemoteAirports, type ResolvedPlaceEntry,
@@ -442,6 +442,11 @@ function swipeEnd(e: PointerEvent) {
       >
         <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4" />
+        </svg>
+      </button>
+      <button v-if="canRotateScreen" class="icon" :aria-label="t.rotateScreen" :title="t.rotateScreen" @click="rotateScreen">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 8h9v13H3zM15 15h6v6h-6M14 3a7 7 0 0 1 7 7M18.4 8L21 10.4L23 7.6" />
         </svg>
       </button>
       <button v-if="closable" class="text back" :aria-label="backLabel" @click="emit('close')">

@@ -15,6 +15,7 @@ export const en = {
   view: 'View',
   fastForward: 'Fast forward: 1×, 2× or 4× speed',
   fullscreen: 'Full screen',
+  rotateScreen: 'Rotate the screen',
   vrTest: 'VR test',
   // fpv: a drone's cockpit view, through its camera.
   views: { ground: 'Ground', cockpit: 'Cockpit', onboard: 'Onboard', chase: 'Chase', fpv: 'FPV' },

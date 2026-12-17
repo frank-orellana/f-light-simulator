@@ -4,7 +4,7 @@
 // Paused panel (docs/design/README.md, "In flight and the selection screens").
 import { t } from '../i18n';
 import { nextView, type View } from '../render/scene';
-import { canFullscreen, fullscreen, toggleFullscreen } from './fullscreen';
+import { canFullscreen, canRotateScreen, fullscreen, rotateScreen, toggleFullscreen } from './fullscreen';
 import { keyHints, keyLabel } from './keyHints';
 
 const view = defineModel<View>('view', { required: true });
@@ -60,6 +60,9 @@ const resetName = () => (props.training ? t.inGame.restartLesson : props.race ? 
     </button>
     <button v-if="canFullscreen" :aria-label="t.fullscreen" :aria-pressed="fullscreen" @click="toggleFullscreen">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg>
+    </button>
+    <button v-if="canRotateScreen" :aria-label="t.rotateScreen" @click="rotateScreen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h9v13H3zM15 15h6v6h-6M14 3a7 7 0 0 1 7 7M18.4 8L21 10.4L23 7.6" /></svg>
     </button>
   </nav>
 </template>

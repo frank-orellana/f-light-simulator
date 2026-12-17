@@ -9,7 +9,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Improve the flaps OSD element.
       - [ ] Look left/right and up/down hints: just an arrowhead blinking where the player must
         press, orange, then green when done.
-      - [ ] A way to rotate the screen while in fullscreen.
       - [ ] Frame rate overlay: confirm its detail is dev only, lay it out vertically, and stop the
         flicker (it changes size all the time).
       - [ ] Pilot (ground) view: it says "The ground view zooms itself" but never does. Zoom by

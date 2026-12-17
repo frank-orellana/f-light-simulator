@@ -16,6 +16,7 @@ export const es: Messages = {
   reset: 'Reiniciar',
   fastForward: 'Avance rápido: velocidad 1×, 2× o 4×',
   fullscreen: 'Pantalla completa',
+  rotateScreen: 'Girar la pantalla',
   vrTest: 'Prueba de RV',
   view: 'Vista',
   views: { ground: 'Tierra', cockpit: 'Cabina', onboard: 'A bordo', chase: 'Persecución', fpv: 'FPV' },
