@@ -29,7 +29,7 @@ current month's done file in the same commit, so area files hold no `[x]` lines.
 - [Screen and settings](todo/screen.md): menus, welcome screen, camera views, presets, OSD, sound, VR and goggles
 - [Accounts](todo/accounts.md): Frank's LLC and P5 checklists, sign-in, account screen, privacy
 - [Online](todo/online.md): multiplayer rooms and modes, feedback, admin app
-- [Platforms](todo/platforms.md): Capacitor, Electron desktop, Steam, Quest VR, consoles
+- [Platforms](todo/platforms.md): features that differ by platform ([PLATFORMS.md](PLATFORMS.md)), Capacitor, Electron desktop, Steam, Quest VR, consoles
 - [Design](todo/design.md): open points in the screen designs
 - [Geodata](todo/geodata.md): imagery, POI tiers, terrain, airport details, hosting
 
