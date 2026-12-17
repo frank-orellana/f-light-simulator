@@ -154,3 +154,91 @@ rectangles were faster in this run. Keep both choices for mobile/Quest tests.
 Use O2 and P1 rectangles for the next in-game comparison. Check pine tip
 continuity and crown thinning across LOD transitions. No Quest measurements
 or in-game candidate frame rates are implied by the simulator baseline.
+
+## Live trials in the game and Geodata
+
+From the repo root run `pnpm --filter @f-light/web dev`. Use the port Vite prints.
+The local GLBs must be under ../data/trees/review or the corresponding F_LIGHT_DATA
+directory. The dev server exposes only the 24 named GLBs. No experimental assets
+are in the production build. The original trees are the default.
+
+Open Geodata's **3D Preview** for a built place. Its shortcut uses port 5173.
+If another checkout occupies that port, use the new server's URL with
+`?preview=marshfield&tree_model=new` or substitute the place slug. Draft places
+require the Geodata server (default 8790). Under **Nearby trees** choose
+**Focus oak** or **Focus pine**, then **Original** or **Experimental**.
+Switching rebuilds scenery at the same camera position. Wait for the foliage
+status and load activity to settle before comparing FPS, CPU, draws and triangles.
+Zoom out through the transition and check the scene from overhead too.
+
+For free flight append `?tree_model=new` or `?tree_model=old` to the game URL.
+Use Medium or High scenery. Low uses the original billboards from the camera.
+Selecting the experiment in a Low preview sets that preview to Medium.
+
+| URL key | Choices (first is default) |
+| --- | --- |
+| tree_model | old, new |
+| tree_oak | O2, O1 |
+| tree_pine | P1, P3 |
+| tree_lod | 1, 0 |
+| tree_card | rect, fit, fold |
+| tree_range | 35, 60, preset (100 m Medium or 150 m High) |
+
+This is a visual trial. One fixed-card level replaces near place trees within
+the selected range. Broadleaf and scrub positions use the oak, conifers use
+the pine. The original distant vegetation, shadow casters, world tiles and
+collision remain. Shape changes at the transition and visual differences
+from collision are expected. Missing models fall back to the original set.
+
+### Repeat the measurements
+
+Run the UI test and then the game trial separately. The UI test uses an
+isolated local server by default. Set TREE_PREVIEW_URL to a running dev URL
+including its trailing slash to exercise local Geodata and world streaming.
+
+```powershell
+pnpm exec node apps/web/e2e/treePreview.ts
+$env:TREE_PRESET = 'medium'
+$env:TREE_CASES = 'old,close,mid,new,repeat'
+$env:TREE_SCENES = 'woods'
+pnpm exec node apps/web/e2e/treeTrial.ts
+adb devices -l
+# Replace SERIAL with one or more authorized device serials, Chrome in front
+pnpm exec node apps/web/e2e/treeTrial.ts SERIAL
+```
+
+The trial writes per-scene JSON and PNG under apps/web/.perf/tree-trial-*.
+It uses the benchmark's summer Tourer at Marshfield with external world and API
+traffic blocked. old and repeat are controls. close, mid and new test LOD1
+rectangles at 35 m, 60 m and preset range respectively. near tests LOD0,
+alternate uses O1/P3, fit and fold change cards, all at 35 m. TREE_SMALL=1
+requests 720 by 360. Check recorded dimensions. Leave it unset for 1280 by 720.
+Use TREE_SCENES=flight for the moving route. Slow devices stop after 15 seconds
+per sample. Avoid comparing incomplete routes.
+
+### USB and desktop results, 17 December 2026
+
+Medium woods FPS at 1280 by 720, Chrome on Android via ADB and Chromium
+on desktop. Dashes indicate combinations without a comparable final run.
+
+| Device | Original | 35 m | 60 m | 100 m | Original again |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| RTX 2060 | 60.0 | 60.0 | — | — | 60.1 |
+| Galaxy S21 Ultra | 60.2 | 58.1 | 48.1 | 38.7 | 60.0 |
+| kPad | 6.9 | 3.5 | 2.1 | 1.9 | 6.9 |
+| BV4900 Pro | 2.0 | 0.5 | — | — | 2.0 |
+
+The BV controls came from the earlier sweep. Its 35 m retry after an interrupted
+run captured only eight frames. The kPad captured 53, the S21 and desktop 240.
+At 35 m the S21 p95 frame interval rose from 20.6 to 23 ms, the kPad from
+263 to 531 ms. Median script time went from 8.9 to 8.3 ms and 18 to 18.7 ms
+respectively. Draws fell from 284 to 222, estimated scene texture memory from
+146.6 to 140 MiB, while submitted triangles went from 364k to 831k.
+The 700-frame Medium flight route reached 60 FPS on desktop and 59.9 on the
+S21 at 35 m. Much of that route is above the fixed foliage range.
+
+On S21 High at 35 m, O2/P1 LOD1 rectangles reached 53.1 FPS, O1/P3 51.5,
+fitted 51.0, folded 40.5 and O2/P1 LOD0 rectangles 36.5. The original fell
+from 59.7 to 49.6 across this sweep. Treat small differences as inconclusive.
+Keep the original default, especially on low-end devices. Use the 35 m trial
+to investigate tighter culling and cheaper geometry before wider adoption.

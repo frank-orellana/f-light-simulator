@@ -22,7 +22,10 @@ export async function devServer() {
   return { url: server.resolvedUrls!.local[0], close: () => server.close() };
 }
 
-export interface GameOptions { preset: string; aircraft: string; season: string; map?: string; size?: { width: number; height: number } }
+export interface GameOptions {
+  preset: string; aircraft: string; season: string; map?: string; size?: { width: number; height: number };
+  tree_range?: string; tree_model?: string; tree_card?: string; tree_oak?: string; tree_pine?: string; tree_lod?: string;
+}
 
 /** Not every copy has the world's tiles, and the internet varies: none for any run. Nor the API. */
 export const withoutWorld = (page: Page, url: string) =>
