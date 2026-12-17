@@ -17,14 +17,27 @@ export interface MissionZone { center: Vec3; radius: number; below?: number; abo
  * What finishes an objective.
  * - takeoff: leaving the ground (anywhere).
  * - landing: touching down, in a zone if given, no faster than maxSpeed m/s if given.
- * - zone: being in the zone, for hold seconds on end if given (a hover over a spot).
+ * - zone: being in the zone, for hold seconds on end if given (a hover over a spot), no
+ *   faster than maxSpeed m/s if given (a rescue: low and still over the person).
  * - gate: flying through a gate (gates.ts), along its heading.
+ * - pursuit: staying within radius m of a target that moves along path at speed m/s from
+ *   path[0] once this objective is next, for seconds in all (not on end). The target stops at
+ *   the path's end, or goes round again with loop.
+ * - manoeuvre: an air show figure, a whole loop or roll within `within` seconds (default
+ *   MANOEUVRE_WINDOW): see MissionRunner for how each is told.
  */
 export type MissionTrigger =
   | { kind: 'takeoff' }
   | { kind: 'landing'; zone?: MissionZone; maxSpeed?: number }
-  | { kind: 'zone'; zone: MissionZone; hold?: number }
-  | { kind: 'gate'; gate: Gate };
+  | { kind: 'zone'; zone: MissionZone; hold?: number; maxSpeed?: number }
+  | { kind: 'gate'; gate: Gate }
+  | { kind: 'pursuit'; path: Vec3[]; speed: number; radius: number; seconds: number; loop?: boolean }
+  | { kind: 'manoeuvre'; manoeuvre: Manoeuvre; within?: number };
+
+export type Manoeuvre = 'loop' | 'roll';
+export const MANOEUVRES: readonly Manoeuvre[] = ['loop', 'roll'];
+/** Seconds a loop or roll may take, by default. */
+export const MANOEUVRE_WINDOW = 20;
 
 export interface MissionObjective {
   /** Stable within the mission ('pickup', 'drop'…): the words are in the locales, by mission and id. */
@@ -82,6 +95,16 @@ function checkTrigger(t: unknown, where: string, fail: (p: string) => void) {
     case 'zone':
       checkZone(t.zone, `${where}.zone`, fail);
       if (t.hold !== undefined && !(isNumber(t.hold) && t.hold >= 0)) fail(`${where}.hold`);
+      if (t.maxSpeed !== undefined && !positive(t.maxSpeed)) fail(`${where}.maxSpeed`);
+      return;
+    case 'pursuit':
+      if (!(Array.isArray(t.path) && t.path.length >= 2 && t.path.every(isVec3))) fail(`${where}.path`);
+      for (const k of ['speed', 'radius', 'seconds'] as const) if (!positive(t[k])) fail(`${where}.${k}`);
+      if (t.loop !== undefined && typeof t.loop !== 'boolean') fail(`${where}.loop`);
+      return;
+    case 'manoeuvre':
+      if (!MANOEUVRES.includes(t.manoeuvre as Manoeuvre)) fail(`${where}.manoeuvre`);
+      if (t.within !== undefined && !positive(t.within)) fail(`${where}.within`);
       return;
     case 'gate': {
       const g = t.gate;
@@ -145,4 +168,36 @@ export function inZone(zone: MissionZone, p: Vec3): boolean {
   if (dx * dx + dz * dz > zone.radius * zone.radius) return false;
   const dy = p[1] - zone.center[1];
   return dy >= -(zone.below ?? Infinity) && dy <= (zone.above ?? Infinity);
+}
+
+/** A path's length, m, back to its start with loop. */
+export function pathLength(path: readonly Vec3[], loop = false): number {
+  let total = 0;
+  const n = path.length;
+  for (let i = 0; i < (loop ? n : n - 1); i++) {
+    const a = path[i], b = path[(i + 1) % n];
+    total += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  }
+  return total;
+}
+
+/**
+ * The point distance m along a path of straight legs: held at the end, or wrapped round
+ * with loop.
+ */
+export function pathPoint(path: readonly Vec3[], distance: number, loop = false): Vec3 {
+  const n = path.length;
+  const total = pathLength(path, loop);
+  if (n < 2 || total <= 0) return [...path[0]];
+  let d = loop ? ((distance % total) + total) % total : Math.max(0, Math.min(total, distance));
+  for (let i = 0; i < (loop ? n : n - 1); i++) {
+    const a = path[i], b = path[(i + 1) % n];
+    const leg = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    if (d <= leg && leg > 0) {
+      const f = d / leg;
+      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+    }
+    d -= leg;
+  }
+  return [...path[loop ? 0 : n - 1]];
 }

@@ -56,10 +56,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       (RACING.md, "Multiplayer").
 - [ ] Mission mode (via `Simulation.on` events):
       - [ ] Play missions in the game: the core runner (DONE.md) is not wired in yet.
-      - [ ] Rescues.
+      - [ ] Rescues: a rescue mission to play (the runner's slow hover is in, DONE.md).
       - [ ] Deliveries.
-      - [ ] Pursuit.
-      - [ ] Air shows.
+      - [ ] Pursuit: a pursuit mission to play, its target drawn (the runner's pursuit is in, DONE.md).
+      - [ ] Air shows: a show to fly, its figures shown (the runner's loops and rolls are in, DONE.md).
 - [ ] Radio screen follow-ups:
       - [ ] Tune the analog snow's range (250 to 900 m, an estimate).
       - [ ] A tilted 3D radio held in front of the Ground camera (the video as its screen
