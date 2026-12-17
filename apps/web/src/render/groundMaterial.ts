@@ -119,6 +119,7 @@ class PhotoGround extends MaterialPluginBase {
   override getClassName() { return 'PhotoGround'; }
   override prepareDefines(defines: Record<string, unknown>) {
     defines.PHOTO_GROUND = true;
+    defines.SPECULARTERM = false; // the lights would have every pixel work out a shine that is black
     defines.WORLD_BASE = !!this.worldBase;
   }
   override getSamplers(samplers: string[]) {

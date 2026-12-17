@@ -24,6 +24,7 @@ import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -306,46 +307,48 @@ uniform sampler2D impostorNormal;
 #endif
 `;
 
-// Leaves take the tree's tint (its kind and the season); bark keeps its colour.
-const fragmentColour = /* glsl */ `
-#ifdef TREE_IMPOSTOR
-  {
-    vec4 seen = texture2D(impostorAlbedo, vImpostorUV);
-    if (seen.a < 0.5) discard;
-    float leaves = step(0.5, texture2D(impostorNormal, vImpostorUV).b);
-    baseColor.rgb = seen.rgb * mix(vec3(1.0), vTint.rgb, leaves);
-  }
-#elif defined(TREE_COVER)
-  {
-    float leaves = step(0.5, texture2D(diffuseSampler, vDiffuseUV + vec2(0.0, treeLook.w)).r);
-    baseColor.rgb *= mix(vec3(1.0), vTint.rgb, leaves);
-  }
-#elif defined(TREE_TINT)
-  baseColor.rgb *= vTint.rgb;
-#endif
-`;
-
-// The impostor's normal, from the view's (x right, y up, z towards the camera).
-const fragmentNormal = /* glsl */ `
-#ifdef TREE_IMPOSTOR
-  {
-    vec2 across = texture2D(impostorNormal, vImpostorUV).rg * 2.0 - 1.0;
-    float towards = sqrt(max(0.0, 1.0 - dot(across, across)));
-    normalW = normalize(across.x * vImpostorRight + across.y * vImpostorUp + towards * vImpostorView);
-  }
-#endif
-`;
-
+// Leaves have a short program of their own in place of the standard material's, which ends here.
+// They overlap many deep, so on a slow GPU the woods cost what a leaf's pixel costs, and the
+// standard one's general lighting took half the frame on a Mali-G52 (docs/PERFORMANCE.md,
+// "What slowed the phones"). The light is the standard material's own sum, the sky and the
+// sun on the normal; no fog, as it starts past the farthest tree (scene.ts).
+// Leaves take the tree's tint (its kind and the season); bark in the same picture keeps its colour.
 // Sunlight through the leaves (after Habel et al. 2007, much simplified): bright looking
 // towards the sun, on the leaves facing away from it; occlusion (vertex colours) dims it
 // deep in the crown, where light would have come through many leaves.
-const fragmentThrough = /* glsl */ `
-#ifdef TREE_THROUGH
+const fragmentLeaves = /* glsl */ `
+#ifdef TREE_LEAVES
   {
-    vec3 toSun = -treeSun.xyz;
-    float against = 0.3 + 0.7 * pow(max(dot(-viewDirectionW, toSun), 0.0), 4.0);
-    float behind = 0.35 + 0.65 * (1.0 - max(dot(normalW, toSun), 0.0));
-    color.rgb += baseColor.rgb * treeSunColour * (treeSun.w * against * behind);
+#ifdef TREE_IMPOSTOR
+    vec4 seen = texture2D(impostorAlbedo, vImpostorUV);
+    if (seen.a < 0.5) discard;
+    vec3 far = texture2D(impostorNormal, vImpostorUV).rgb; // the normal in the view, and which parts are leaves
+    vec2 across = far.rg * 2.0 - 1.0;
+    vec3 n = across.x * vImpostorRight + across.y * vImpostorUp + sqrt(max(0.0, 1.0 - dot(across, across))) * vImpostorView;
+    vec3 leaf = seen.rgb * mix(vec3(1.0), vTint.rgb, step(0.5, far.b));
+#else
+    vec4 seen = texture2D(diffuseSampler, vDiffuseUV);
+    if (seen.a < alphaCutOff) discard;
+    vec3 n = normalize(vNormalW);
+    vec3 leaf = seen.rgb;
+#ifdef TREE_COVER
+    leaf *= mix(vec3(1.0), vTint.rgb, step(0.5, texture2D(diffuseSampler, vDiffuseUV + vec2(0.0, treeLook.w)).r));
+#else
+    leaf *= vTint.rgb;
+#endif
+#if defined(VERTEXCOLOR) || defined(INSTANCESCOLOR) && defined(INSTANCES)
+    leaf *= vColor.rgb;
+#endif
+#endif
+    float facing = dot(n, -treeSun.xyz);
+    vec3 light = min(mix(treeGround, treeSky, n.y * 0.5 + 0.5) + max(facing, 0.0) * treeSunColour, 1.0);
+#ifdef TREE_THROUGH
+    float into = max(dot(normalize(vPositionW - vEyePosition.xyz), -treeSun.xyz), 0.0);
+    into *= into;
+    light += treeSunColour * (treeSun.w * (0.3 + 0.7 * into * into) * (0.35 + 0.65 * (1.0 - max(facing, 0.0))));
+#endif
+    gl_FragColor = vec4(leaf * light, 1.0);
+    return;
   }
 #endif
 `;
@@ -354,7 +357,7 @@ const fragmentThrough = /* glsl */ `
 class TreeLook extends MaterialPluginBase {
   constructor(material: Material, private readonly trees: Pick<Trees, 'info' | 'impostor' | 'impostorNormal'>, private readonly look: Look) {
     super(material, 'TreeLook', 220, {
-      TREE_LOOK: false, TREE_TINT: false, TREE_COVER: false, TREE_IMPOSTOR: false, TREE_FACING: false, TREE_THROUGH: false,
+      TREE_LOOK: false, TREE_LEAVES: false, TREE_COVER: false, TREE_IMPOSTOR: false, TREE_FACING: false, TREE_THROUGH: false,
     });
     this._enable(true);
   }
@@ -364,7 +367,8 @@ class TreeLook extends MaterialPluginBase {
   override getClassName() { return 'TreeLook'; }
   override prepareDefines(defines: Record<string, unknown>) {
     defines.TREE_LOOK = true;
-    defines.TREE_TINT = this.look.leaves === 'all';
+    defines.TREE_LEAVES = this.look.leaves !== 'none';
+    defines.SPECULARTERM = false; // bark does not shine
     defines.TREE_COVER = this.look.leaves === 'cover';
     defines.TREE_IMPOSTOR = this.impostor;
     defines.TREE_FACING = !!this.look.facing;
@@ -383,12 +387,15 @@ uniform vec4 treeLook;
 uniform vec3 treeCentre;
 uniform vec4 treeSun;
 uniform vec3 treeSunColour;
+uniform vec3 treeSky;
+uniform vec3 treeGround;
 uniform vec4 treeCrops[${KINDS.length}];
 #endif`;
     return {
       ubo: [
         { name: 'treeLook', size: 4, type: 'vec4' }, { name: 'treeCentre', size: 3, type: 'vec3' },
         { name: 'treeSun', size: 4, type: 'vec4' }, { name: 'treeSunColour', size: 3, type: 'vec3' },
+        { name: 'treeSky', size: 3, type: 'vec3' }, { name: 'treeGround', size: 3, type: 'vec3' },
         { name: 'treeCrops', size: 4, type: 'vec4', arraySize: KINDS.length },
       ],
       vertex: declarations,
@@ -400,15 +407,13 @@ uniform vec4 treeCrops[${KINDS.length}];
     // The cover row is a row of views above the colour (billboards.png: two rows per kind).
     ubo.updateFloat4('treeLook', grid, radius, kinds.length, 1 / (2 * kinds.length));
     ubo.updateFloat3('treeCentre', centre[0], centre[1], centre[2]);
-    const sun = this.look.through ? this._material.getScene().getLightByName('sun') as DirectionalLight | null : null;
-    if (sun) {
-      const d = sun.direction, c = sun.diffuse, i = sun.intensity;
-      ubo.updateFloat4('treeSun', d.x, d.y, d.z, this.look.through!);
-      ubo.updateFloat3('treeSunColour', c.r * i, c.g * i, c.b * i);
-    } else {
-      ubo.updateFloat4('treeSun', 0, -1, 0, 0);
-      ubo.updateFloat3('treeSunColour', 0, 0, 0);
-    }
+    const scene = this._material.getScene();
+    const sun = scene.getLightByName('sun') as DirectionalLight, sky = scene.getLightByName('sky') as HemisphericLight;
+    const d = sun.direction, light = (name: string, { r, g, b }: Color3, i: number) => ubo.updateFloat3(name, r * i, g * i, b * i);
+    ubo.updateFloat4('treeSun', d.x, d.y, d.z, this.look.through ?? 0);
+    light('treeSunColour', sun.diffuse, sun.intensity);
+    light('treeSky', sky.diffuse, sky.intensity);
+    light('treeGround', sky.groundColor, sky.intensity);
     if (this.impostor) {
       ubo.updateFloatArray('treeCrops', this.crops ??= new Float32Array(this.trees.info.crops.impostor.flat()));
       ubo.setTexture('impostorAlbedo', this.trees.impostor);
@@ -440,9 +445,7 @@ uniform vec4 treeCrops[${KINDS.length}];
     }
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: fragmentDefinitions,
-      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: fragmentColour,
-      CUSTOM_FRAGMENT_BEFORE_LIGHTS: fragmentNormal,
-      CUSTOM_FRAGMENT_BEFORE_FOG: fragmentThrough,
+      CUSTOM_FRAGMENT_MAIN_BEGIN: fragmentLeaves,
     };
   }
 }

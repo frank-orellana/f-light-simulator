@@ -183,6 +183,31 @@ retry in a fresh tab and check thermal state and console errors before comparing
 - **On screen** (`pnpm dev` only): under the frame rate, the script's and GPU's time, draw calls
   and triangles.
 
+### What slowed the phones (17 December 2026)
+
+**Read this one first.** Two causes, found by taking one thing away at a time from a running scene
+and timing frames as the player gets them, in physical landscape. Neither was the number of trees.
+
+1. **`backdrop-filter: blur` over the canvas.** Five small quick-menu buttons had it. The browser then
+   copies and blurs the live picture for each, every frame: 8 ms or more on the kPad, 12-17 ms on the
+   Blackview, in every scene. **Never put `backdrop-filter`, or a `filter` or `mix-blend-mode` that takes
+   in the canvas, over the flying view**: use a plain darker background.
+   `scene.render()` timings can't show this: only whole frames do.
+2. **The standard material's pixel program on leaves.** Leaves overlap many deep, and each layer ran
+   Babylon's general lighting, with two `pow` for a shine then multiplied by black. `TreeLook` now ends
+   the program early with the same light in a few lines. The ground's black shine is gone too
+   (`SPECULARTERM` off). Pictures differ by 0.00-0.04 %.
+
+| Frames a second, before → after both | Chase | Woods |
+|---|---:|---:|
+| kPad Low 1000 × 432 | 40 → 60 (cap) | 22 → 50 |
+| kPad Medium | 41 → 60 (cap) | 12 → 19 |
+| Blackview Low 674 × 280 | 27 → 52-57 | 21 → 36-43 |
+| S21 Ultra High 2921 × 930 | 60 (cap) | 34 → 49 |
+
+Every earlier device number in this file includes both costs, so experiments judged on them may be
+worth another look.
+
 ### Measured so far
 
 **2026-12-15, evening (60a723c): trees cropped and dropped out of range, scenery built once.**
