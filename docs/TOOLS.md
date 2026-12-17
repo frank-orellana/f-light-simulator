@@ -11,6 +11,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Play the bundled game against the local API | `pnpm preview` (rebuilds on each start, no hot reload). Open the printed URL, normally http://localhost:4173. Use the Network URL on a trusted LAN. |
 | Check that bundle and API together | In another terminal, `pnpm preview:smoke` (append the printed port if different). Needs Playwright Chromium as below. |
 | Build and run the Windows Electron prototype | `pnpm desktop:build` then `pnpm desktop`. Repeat the build after web changes. |
+| Build and test a standalone Windows folder | `pnpm desktop:windows` ([details](#standalone-windows-test)) |
 | Test the desktop bundle | `pnpm desktop:smoke` with the local API running. Opens a temporary profile, checks the API and sandbox, flies and closes. |
 | Know if everything still holds (types and tests, every project) | `pnpm check` (under a minute); `--full` adds the build and a smoke test; GitHub runs `--full` on pull requests |
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
@@ -49,6 +50,33 @@ The Electron runtime downloads on first use. The game has its own saved profile.
 For local API features and the smoke test, leave `pnpm preview` or `pnpm dev` running,
 or run `pnpm --filter @f-light/server dev` in another terminal. If using a custom
 `API_PORT`, set it in both terminals. This is an unpackaged desktop test build.
+
+### Standalone Windows test
+
+Run `pnpm desktop:windows` on Windows. It builds the offline game into `apps/web/dist`,
+runs the brand check, then creates a fresh `apps/desktop/.perf/windows-*/` folder.
+Wait for the smoke test to pass. Open the printed `f-light.exe` or copy **the whole
+folder** to a test PC. The game needs neither pnpm nor a running Worker. Each build
+keeps its own files. Remove old test folders when finished. Run the normal web build
+again before deploying web files because it shares the output directory.
+
+The offline build disables API and remote place configuration. Its Electron shell
+also blocks the local proxy. It stores the player profile under `f-light-offline`,
+independent of the development window. This unsigned test uses Electron's prebuilt
+runtime and `resources/app`. Signing, installer tooling and production accounts remain open.
+
+Both desktop tests use temporary profiles. They check launch mode, sandbox, bundled
+catalog, API availability or isolation, fullscreen on and off, free flight, mute on hide
+and minimize, and audio restoration. They relaunch to verify the saved welcome choice.
+The Windows job runs on pull requests and manual Check runs with software rendering.
+To retest an existing folder, run `node apps/desktop/smoke.ts "<full path to f-light.exe>"`.
+
+Before packaging, check which generated tiles are present. Every listed place must be
+shippable and its files must match the manifest sizes and SHA-256 hashes. Unlisted
+place files fail the build. The command prints uncompressed sizes by folder. On
+2026-12-17 the local Windows build measured 408.00 MiB, including 357.60 MiB for
+Electron and the shell, 26.50 MiB for five places and 3.98 MiB for generated tiles.
+A clean checkout omits generated tiles. These numbers describe this checkout only.
 
 ## Browser test tools
 

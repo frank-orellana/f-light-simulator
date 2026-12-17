@@ -130,6 +130,10 @@ export default defineConfig(({ command, mode }) => ({
     __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()),
     // Keep preview traffic on the local Worker even with a release API in the environment.
     ...(mode === 'preview' && { 'import.meta.env.VITE_API_URL': JSON.stringify('/api') }),
+    ...(mode === 'offline' && {
+      'import.meta.env.VITE_API_URL': '""',
+      'import.meta.env.VITE_PLACES_BASE_URL': '""',
+    }),
   },
   // Babylon is plain ES modules and loads its shaders by dynamic import. Pre-bundled, the
   // shader chunks get new names whenever Vite bundles again (a new Babylon import), and a

@@ -8,6 +8,7 @@
 | `apps/web/src/audio` | Web Audio synthesiser, plays core `sound.ts` levels | core |
 | `apps/web/src/i18n` | locales, via simple-i18n-ts | |
 | `apps/web/src/ui` + `App.vue` | Vue components and wiring; shows state, sends input, no game rules | all of the above |
+| `apps/desktop` | Electron main process, Windows packaging and flight test | built web game, local Worker in development, shared Playwright flight |
 | `apps/server` | API (Hono on Cloudflare Workers, D1) | core |
 | `apps/tools/race-track-builder` | track builder, a dev tool (RACING.md): panels, gizmos, picking; saves tracks into core through its Vite dev server | core, `apps/web/src` by path (renderer, places); local translations |
 | `apps/tools/controller` | controller manager, a dev tool (CONTROLLER_DB.md): edits, captures and ships the controller database through the server's API | core, `apps/web/src` by path (VR board); local translations |

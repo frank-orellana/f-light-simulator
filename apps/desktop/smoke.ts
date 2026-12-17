@@ -5,11 +5,20 @@ import { _electron, type ElectronApplication } from 'playwright';
 import { flyFromWelcome } from '../web/e2e/freeFlight.ts';
 
 const profile = mkdtempSync(join(tmpdir(), 'f-light-desktop-'));
+const executablePath = process.argv[2];
+const launch = () => _electron.launch({
+  executablePath,
+  args: [
+    ...(executablePath ? [] : [import.meta.dirname]),
+    '--user-data-dir=' + profile, '--lang=en-US',
+    ...(process.env.CI ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []),
+  ],
+});
 let electron: ElectronApplication | undefined;
 try {
-  electron = await _electron.launch({
-    args: [import.meta.dirname, '--user-data-dir=' + profile, '--lang=en-US'],
-  });
+  electron = await launch();
+  if (await electron.evaluate(({ app }) => app.isPackaged) !== !!executablePath)
+    throw new Error('Unexpected Electron launch mode');
   const errors: string[] = [];
   electron.context().on('weberror', error => errors.push(error.error().message));
   electron.context().on('console', message => {
@@ -21,12 +30,15 @@ try {
   try {
     await page.waitForURL('flight://game/');
     await page.waitForLoadState();
-    const ready = await page.evaluate(async () => {
+    const ready = await page.evaluate(async offline => {
       const health = await fetch('/api/v1/health');
+      const catalog = await fetch('/places/index.json');
       return isSecureContext && !('require' in window) && !('process' in window) &&
-        health.ok && (await health.json()).ok;
-    });
-    if (!ready) throw new Error('Check the renderer sandbox and local Worker.');
+        (await catalog.json()).places.length > 0 &&
+        (offline ? health.status === 404 : health.ok && (await health.json()).ok);
+    }, !!executablePath);
+    if (!ready) throw new Error('Check the renderer sandbox, bundled places and API mode.');
+    await page.getByRole('checkbox').check();
     await flyFromWelcome(page, async () => {
       const button = page.getByRole('button', { name: 'Full screen', exact: true });
       for (const enter of [true, false]) {
@@ -49,7 +61,13 @@ try {
   } finally {
     if (errors.length) throw new Error(errors.join('\n'));
   }
-  console.log('Electron smoke passed: free flight started.');
+  await electron.close();
+  electron = await launch();
+  const reopened = await electron.firstWindow();
+  await reopened.getByRole('button', { name: 'Fly', exact: true }).waitFor();
+  if (await reopened.getByRole('button', { name: /^Continue/ }).isVisible())
+    throw new Error('Welcome preference lost after restart');
+  console.log('Electron smoke passed: free flight, window controls and saved preference after restart.');
 } finally {
   await electron?.close();
   rmSync(profile, { recursive: true, force: true, maxRetries: 5 });

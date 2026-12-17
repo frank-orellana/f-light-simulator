@@ -10,6 +10,7 @@
     "preview:smoke": "node apps/web/e2e/smoke.ts --preview",
     "desktop:build": "pnpm --filter @f-light/web exec vite build --mode preview --outDir ../desktop/dist --emptyOutDir --logLevel warn",
     "desktop": "pnpm --filter @f-light/desktop start",
+    "desktop:windows": "pnpm --filter @f-light/web exec vite build --mode offline --logLevel warn && node apps/tools/asset-pipeline/brand/check.ts && node apps/desktop/windows.ts",
     "desktop:smoke": "pnpm --filter @f-light/desktop smoke",
     "build": "pnpm -r build",
     "test": "pnpm -r test",

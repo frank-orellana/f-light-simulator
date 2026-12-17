@@ -5,7 +5,7 @@ touch sticks, a gamepad or a real RC radio over USB. Web first, then Android and
 (Capacitor) and desktop (Steam).
 
 pnpm workspace: `apps/web` (the game: Vite, Vue 3, Babylon.js), `apps/server` (API on
-Cloudflare Workers and D1, see its README), `packages/core` (simulation, rules and shared
+Cloudflare Workers and D1, see its README), `apps/desktop` (Electron), `packages/core` (simulation, rules and shared
 types, no DOM). Map, track and controller tools, and the asset pipeline (models, brand
 check), live in `apps/tools/`.
 
@@ -15,6 +15,7 @@ check), live in `apps/tools/`.
     pnpm preview     # build and play on http://localhost:4173 + local API on :8787
     pnpm desktop:build  # build the Windows Electron prototype (repeat after web changes)
     pnpm desktop        # launch it, using the local API if running
+    pnpm desktop:windows  # build and test a standalone offline Windows folder
     pnpm check       # types and tests of every project
     pnpm build       # type-check and production build
 

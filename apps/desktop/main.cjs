@@ -15,6 +15,7 @@ async function serve(request) {
   const url = new URL(request.url);
   if (url.host !== 'game') return new Response(null, { status: 403 });
   if (url.pathname.startsWith('/api/v1/')) {
+    if (app.isPackaged) return new Response(null, { status: 404 });
     // Only the local Worker. Keep the renderer on the game origin.
     const target = 'http://127.0.0.1:' + port + url.pathname.slice(4) + url.search;
     return net.fetch(target, {
