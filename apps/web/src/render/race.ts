@@ -46,6 +46,7 @@ const TESS: Record<SceneryDetail, { tube: number; round: number; guide: number }
   low: { tube: 6, round: 24, guide: 12 },
   medium: { tube: 8, round: 36, guide: 20 },
   high: { tube: 10, round: 48, guide: 28 },
+  ultra: { tube: 16, round: 72, guide: 40 },
 };
 
 interface BuiltGate {

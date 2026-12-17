@@ -33,7 +33,7 @@ export function createSun(scene: Scene) {
   sun.shadowMinZ = 0;
   sun.shadowMaxZ = BEFORE + REACH;
 
-  let detail: ShadowDetail = 'off';
+  let detail: ShadowDetail = 'off', sharper = false;
   let generator: DepthShadow | undefined;
   let shade: ReturnType<typeof createSceneryShade> | undefined;
   let listed: readonly AbstractMesh[] | undefined;
@@ -44,9 +44,9 @@ export function createSun(scene: Scene) {
     shade?.dispose();
     shade = undefined;
     if (next !== 'off') {
-      generator = new DepthShadow(1024, sun);
+      generator = new DepthShadow(sharper ? 2048 : 1024, sun);
       generator.bias = 0.00005; // the aircraft casts and nothing it shades casts: no acne to hide
-      if (next === 'all' && !scene.getEngine().isWebGPU && scene.getEngine().version > 1) shade = createSceneryShade(scene, sun);
+      if (next === 'all' && !scene.getEngine().isWebGPU && scene.getEngine().version > 1) shade = createSceneryShade(scene, sun, sharper);
     }
     listed = undefined;
     // Frozen materials (most) would not notice the shadows come or go.
@@ -60,16 +60,18 @@ export function createSun(scene: Scene) {
       sun.direction.set(-x, -y, -z);
     },
     /**
-     * Each frame, once the scenery near the eye is shown: the shadows asked for, of the
+     * Each frame, once the scenery near the eye is shown: the shadows asked for (sharp: from
+     * larger maps near the eye, on Ultra), of the
      * aircraft's meshes (a new list when they change), with the aircraft at this place, and of
      * the scenery round the eye (see sceneryShade.ts) on this ground.
      */
     update(
-      next: ShadowDetail, aircraft: readonly AbstractMesh[], at: Vector3,
+      next: ShadowDetail, sharp: boolean, aircraft: readonly AbstractMesh[], at: Vector3,
       scenery: { casters(x: number, z: number): Casters; version: number } | undefined, eye: Vector3, ground: (x: number, z: number) => number,
     ) {
-      if (next !== detail) {
+      if (next !== detail || sharp !== sharper) {
         detail = next;
+        sharper = sharp;
         makeGenerator(next);
       }
       if (!generator) return;

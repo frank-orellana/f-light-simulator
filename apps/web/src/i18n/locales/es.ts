@@ -109,9 +109,9 @@ export const es: Messages = {
   controller: 'Mando o radio',
   graphics: {
     quality: 'Calidad gráfica',
-    presets: { low: 'Baja', medium: 'Media', high: 'Alta', custom: 'Personalizada' },
+    presets: { low: 'Baja', medium: 'Media', high: 'Alta', ultra: 'Ultra', custom: 'Personalizada' },
     qualityAuto: 'Elegida para este dispositivo. Se baja sola si el juego va lento, hasta que elijas una.',
-    qualityNote: 'Ajusta las opciones de abajo. Más baja es más fluida y ahorra batería.',
+    qualityNote: 'Ajusta las opciones de abajo. Más baja es más fluida y ahorra batería. Ultra necesita una buena tarjeta gráfica.',
     heldAt30: (preset: string) => `Calidad gráfica de nuevo en ${preset}: este dispositivo limita la fluidez a 30 imágenes por segundo`,
     lowered: (preset: string) => `Calidad gráfica bajada a ${preset} para mayor fluidez`,
     radioVideo: 'Vídeo de la pantalla de la radio',

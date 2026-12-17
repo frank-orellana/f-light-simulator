@@ -19,6 +19,7 @@ export const NEON_GLOW: Record<SceneryDetail, { size: number; blur: number; inte
   low: { size: 0, blur: 0, intensity: 0 },
   medium: { size: 256, blur: 20, intensity: 0.65 },
   high: { size: 512, blur: 36, intensity: 0.78 },
+  ultra: { size: 1024, blur: 72, intensity: 0.78 },
 };
 
 export interface NeonKit {

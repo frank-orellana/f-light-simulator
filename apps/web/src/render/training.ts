@@ -53,6 +53,11 @@ const QUALITY: Record<SceneryDetail, QualitySpec> = {
     guidePoints: 48, guideTess: 16,
     orbSegs: 36, orbHaloTess: 64,
   },
+  ultra: {
+    gateTess: 96, zoneTess: 96,
+    guidePoints: 64, guideTess: 20,
+    orbSegs: 48, orbHaloTess: 96,
+  },
 };
 
 /** Model node/mesh names (GLB and box fallback) to glow for each PartCallout. */

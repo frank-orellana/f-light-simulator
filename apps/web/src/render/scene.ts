@@ -5,6 +5,7 @@ import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation';
 import { RenderingGroup } from '@babylonjs/core/Rendering/renderingGroup';
 import { Scene } from '@babylonjs/core/scene';
+import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import { Effect } from '@babylonjs/core/Materials/effect';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
@@ -258,11 +259,22 @@ export function startRenderer(
 
   // The field is rebuilt when the scenery detail changes, and recoloured with the season.
   let field: Field | undefined, airfieldAids: AirfieldAids | undefined, fieldMap: FieldMap | undefined, scenery: SceneryDetail, season: Season;
+  // Ultra: textures seen aslant (the ground, runways) stay sharp farther away.
+  const SHARP = 16, usual = new WeakMap<BaseTexture, number>();
+  const sharpenOne = (texture: BaseTexture) => {
+    if (!usual.has(texture)) usual.set(texture, texture.anisotropicFilteringLevel);
+    const own = usual.get(texture)!;
+    texture.anisotropicFilteringLevel = scenery === 'ultra' && own > 1 ? SHARP : own;
+  };
+  const sharpen = () => { for (const texture of scene.textures) sharpenOne(texture); };
+  // Once whoever makes it has set its own level.
+  scene.onNewTextureAddedObservable.add((texture) => { queueMicrotask(() => sharpenOne(texture)); });
   function setMap(map: FieldMap) {
     field?.dispose();
     airfieldAids?.dispose();
     ({ scenery, season } = getGraphics());
-    world.setMap(map);
+    world.setMap(map, scenery);
+    sharpen();
     worldTrees.setMap(map, scenery, season);
     worldBuildings.setMap(map, scenery);
     worldAeroways.setMap(map);
@@ -672,7 +684,7 @@ export function startRenderer(
     }
     builds.run();
     const sceneryEnd = performance.now();
-    sun.update(graphics.shadows, shadowCasters, plane.position, field, (freeCamActive && freeCam ? freeCam : main.camera).globalPosition, raceGround);
+    sun.update(graphics.shadows, graphics.scenery === 'ultra', shadowCasters, plane.position, field, (freeCamActive && freeCam ? freeCam : main.camera).globalPosition, raceGround);
     if (cabin && !freeCamActive && getView() === 'cockpit') cabin.update(state);
     moving?.update(state);
     heli?.update(state);

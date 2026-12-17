@@ -27,8 +27,8 @@ export type VideoQuality = 'low' | 'medium' | 'high';
 export const VIDEO_QUALITIES: VideoQuality[] = ['low', 'medium', 'high'];
 
 /** How much scenery is drawn: trees, and how far houses and trees show; see render/field.ts. */
-export type SceneryDetail = 'low' | 'medium' | 'high';
-export const SCENERY_DETAILS: SceneryDetail[] = ['low', 'medium', 'high'];
+export type SceneryDetail = 'low' | 'medium' | 'high' | 'ultra';
+export const SCENERY_DETAILS: SceneryDetail[] = ['low', 'medium', 'high', 'ultra'];
 
 /** What casts shadows in the sun: nothing, the aircraft only, or the scenery too; see render/sun.ts. */
 export type ShadowDetail = 'off' | 'aircraft' | 'all';
@@ -59,14 +59,16 @@ export interface GraphicsSettings {
  * Graphics presets: the settings that trade looks for speed. The frame-rate limit (battery)
  * and the field of view (taste) are the player's and are left alone. More settings join
  * the presets as the graphics grow (texture quality). The season is taste too.
+ * Ultra is for strong graphics cards, and only ever the player's choice: no device starts on it.
  */
-export const GRAPHICS_PRESETS = ['low', 'medium', 'high'] as const;
+export const GRAPHICS_PRESETS = ['low', 'medium', 'high', 'ultra'] as const;
 export type GraphicsPreset = typeof GRAPHICS_PRESETS[number];
 type PresetValues = Pick<GraphicsSettings, 'renderScale' | 'antialias' | 'radioVideo' | 'scenery' | 'shadows'>;
 export const PRESETS: Record<GraphicsPreset, PresetValues> = {
   low: { renderScale: 'auto', antialias: false, radioVideo: 'low', scenery: 'low', shadows: 'off' },
   medium: { renderScale: 'auto', antialias: true, radioVideo: 'medium', scenery: 'medium', shadows: 'aircraft' },
   high: { renderScale: 1, antialias: true, radioVideo: 'high', scenery: 'high', shadows: 'all' },
+  ultra: { renderScale: 1, antialias: true, radioVideo: 'high', scenery: 'ultra', shadows: 'all' },
 };
 
 /** The preset these settings match, or custom when the player changed any of its values. */

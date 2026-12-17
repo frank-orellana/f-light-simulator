@@ -96,7 +96,7 @@ label.textContent = `kinds ${trees.info.kinds.join('/')} (front to back) | near:
 
 const aircraft = [MeshBuilder.CreateBox('aircraft', { size: 0.01 }, scene)]; // without one Babylon leaves all shadows out
 engine.runRenderLoop(() => {
-  sun.update('all', aircraft, camera.target, casting, camera.target, () => 0);
+  sun.update('all', false, aircraft, camera.target, casting, camera.target, () => 0);
   scene.render();
 });
 window.addEventListener('resize', () => engine.resize());

@@ -28,6 +28,7 @@ const PRESET: Record<SceneryDetail, { reach: number; share: number }> = {
   low: { reach: 1200, share: 0.45 },
   medium: { reach: 1800, share: 0.75 },
   high: { reach: 2800, share: 1.0 },
+  ultra: { reach: 5000, share: 1.0 },
 };
 
 type Rgb = readonly [number, number, number];

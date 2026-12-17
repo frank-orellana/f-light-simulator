@@ -2,10 +2,17 @@
 
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Screen. Finished items go to [DONE.md](../others/DONE.md).
 
-- [ ] Frank's list of 2026-12-17 (the geodata part is in geodata.md, the loading part in bugs.md):
-      - [ ] Ultra graphics: High stays about as it is; Ultra, for high-end devices, shows more
-        terrain, building and tree detail and better textures. First the menu entry and what is
-        cheap to do; list the rest here.
+- [ ] Ultra graphics, what is left (the preset is in since 2026-12-17):
+      - [ ] Try it on a computer with a strong graphics card: frame rate, memory, and whether it
+        looks different enough from High.
+      - [ ] The ground up close, the weakest part of every picture: the photo is blurred at a few
+        metres. Detail textures by land cover (grass, soil, asphalt) mixed in near the eye.
+      - [ ] Sharper ground photos where the source has them (USGS NAIP: 0.6 m a pixel).
+      - [ ] Larger tree pictures (`sprigs`, `billboards`), and trees cast shadows past 1.2 km.
+      - [ ] Grass and bushes near the runway.
+      - [ ] Buildings: windows, doors and roof shapes near the eye.
+      - [ ] Water that reflects the sky; ambient occlusion; supersampling (a 1.5× resolution).
+      - [ ] Aircraft models with finer textures.
 - [ ] In-game menu follow-ups (the implemented menu and Settings are in DONE.md):
       - [ ] Controller focus and A/B hints on the selection screens.
       - [ ] A mission screen (missions aren't playable yet).

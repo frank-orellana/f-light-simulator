@@ -109,9 +109,9 @@ export const en = {
   controller: 'Controller',
   graphics: {
     quality: 'Graphics quality',
-    presets: { low: 'Low', medium: 'Medium', high: 'High', custom: 'Custom' },
+    presets: { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra', custom: 'Custom' },
     qualityAuto: 'Chosen for this device. It is lowered automatically if the game runs slowly, until you choose one.',
-    qualityNote: 'Sets the options below. Lower is faster and saves battery.',
+    qualityNote: 'Sets the options below. Lower is faster and saves battery. Ultra needs a strong graphics card.',
     heldAt30: (preset: string) => `Graphics quality back to ${preset}: this device is limiting the frame rate to 30`,
     lowered: (preset: string) => `Graphics quality lowered to ${preset} for a smoother frame rate`,
     radioVideo: 'Radio screen video',

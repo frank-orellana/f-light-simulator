@@ -61,6 +61,7 @@ const SCENERY: Record<SceneryDetail, { trees: number; dense: number; reach: numb
   low: { trees: 0.3, dense: 300, reach: 900, treeReach: 900 },
   medium: { trees: 0.55, dense: 500, reach: 1500, treeReach: 1500 },
   high: { trees: 1, dense: Infinity, reach: Infinity, treeReach: 2500 },
+  ultra: { trees: 1, dense: Infinity, reach: Infinity, treeReach: 5000 },
 };
 /** The tree tiles are shown or hidden again once the camera or the aircraft has moved this far, m. */
 const MOVED = 10;

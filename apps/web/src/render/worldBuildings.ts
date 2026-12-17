@@ -36,6 +36,7 @@ const PRESET: Record<SceneryDetail, { reach: number; minArea: number }> = {
   low: { reach: 1000, minArea: 60 },
   medium: { reach: 1600, minArea: 30 },
   high: { reach: 2600, minArea: 0 },
+  ultra: { reach: 4500, minArea: 0 },
 };
 
 const pick = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };

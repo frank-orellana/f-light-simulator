@@ -125,7 +125,7 @@ test('accepts frame-rate reports, keeping known fields only', () => {
   const { userAgent: _, ...kept } = perf;
   assert.deepEqual(r.batch.events[0], { ...kept, fps: { avg: 55.2, min: 31, max: 61 } });
   assert.equal(validateBatch(batch([{ ...perf, slow: 2 }])).ok, false);
-  assert.equal(validateBatch(batch([{ ...perf, preset: 'ultra' }])).ok, false);
+  assert.equal(validateBatch(batch([{ ...perf, preset: 'best' }])).ok, false);
   assert.equal(validateBatch(batch([{ ...perf, fps: { avg: Infinity, min: 0, max: 0 } }])).ok, false);
 });
 

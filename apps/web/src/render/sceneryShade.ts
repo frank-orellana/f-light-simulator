@@ -255,9 +255,12 @@ function createTier(scene: Scene, sun: DirectionalLight, { reach, step, size: wa
   };
 }
 
-/** The scenery's shadows from this sun, until disposed of. Mark materials dirty after either. */
-export function createSceneryShade(scene: Scene, sun: DirectionalLight) {
-  const tiers = TIERS.map((tier) => createTier(scene, sun, tier));
+/**
+ * The scenery's shadows from this sun, until disposed of. Mark materials dirty after either.
+ * sharp: the nearest map twice as fine (Ultra).
+ */
+export function createSceneryShade(scene: Scene, sun: DirectionalLight, sharp: boolean) {
+  const tiers = TIERS.map((tier, i) => createTier(scene, sun, sharp && i === 0 ? { ...tier, size: 2 * tier.size } : tier));
   shades.set(scene, {
     tiers: tiers.map((tier) => tier.shade), origin: new Vector3(), matrices: tiers.map(() => new Matrix()), stamp: undefined,
   });

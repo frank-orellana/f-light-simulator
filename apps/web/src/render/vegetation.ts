@@ -480,6 +480,7 @@ const LEVELS: Record<SceneryDetail, { near: number; billboards: number; quads: n
   low: { near: 0, billboards: 200, quads: 3, core: false },
   medium: { near: 100, billboards: 500, quads: 6, core: false },
   high: { near: 150, billboards: 600, quads: 6, core: true },
+  ultra: { near: 300, billboards: 1200, quads: 6, core: true },
 };
 /** A set to compare (dev/treeSet.ts) has no models, and a roof, with which 3 billboards look like 6. */
 const levelsOf = (scenery: SceneryDetail) => ({ ...LEVELS[scenery], ...(treeFolder() !== 'trees' && { near: 0, quads: 3, core: false }) });

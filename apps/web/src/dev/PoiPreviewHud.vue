@@ -78,7 +78,7 @@ const VIEWS: readonly { id: View; label: string }[] = [
   { id: 'cockpit', label: 'Cockpit' },
 ];
 
-const PRESETS: readonly GraphicsPreset[] = ['low', 'medium', 'high'];
+const PRESETS: readonly GraphicsPreset[] = ['low', 'medium', 'high', 'ultra'];
 
 const LAYER_ITEMS: readonly { key: keyof DebugLayers; label: string }[] = [
   { key: 'trees', label: 'Trees' },

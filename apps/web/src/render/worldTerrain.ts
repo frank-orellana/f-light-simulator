@@ -17,8 +17,9 @@ import { applyPoiFlatten, type FieldMap } from '@f-light/core/map';
 import { FLAT, rtinFor } from '@f-light/core/rtin';
 import { decodeTerrain, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import {
-  ancestorTile, COARSE_ZOOMS, sampleSubChunk, tileName, tileRect, tilesAround, WORLD_TILES, type TileKey,
+  ancestorTile, COARSE_ZOOMS, sampleSubChunk, tileName, tileRect, tilesAround, WORLD_TILES, type TileChoice, type TileKey,
 } from '@f-light/core/worldTiles';
+import type { SceneryDetail } from '@f-light/core/settings';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
 import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
 import type { BuildQueue } from './buildQueue';
@@ -33,6 +34,8 @@ const KEEP = 160;
 const KEEP_IMAGERY = 200;
 /** Resolution of the composite worldBase texture draped under the map's own terrain. */
 const BASE_PX = 2048;
+/** On Ultra the ground (its shape and its photo) is as fine this many times farther away. */
+const ULTRA_SPLIT = 1.6;
 const TILE_CACHE = 'f-light-world-tiles-v1';
 
 interface Loaded {
@@ -182,7 +185,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   const loaded = new Map<string, Loaded>();
   const coarseTerrain = new Map<string, CoarseTerrainEntry>();
   const imagery = new Map<string, ImageryEntry>();
-  let map: FieldMap | undefined, skip = 0, wait = 0, clock = 0, enabled = true, coversOrigin = false;
+  let map: FieldMap | undefined, skip = 0, wait = 0, choice: TileChoice = WORLD_TILES, clock = 0, enabled = true, coversOrigin = false;
   const setCoversOrigin = (next: boolean) => {
     if (coversOrigin === next) return;
     coversOrigin = next;
@@ -495,7 +498,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       return coversOrigin;
     },
     /** The map whose surroundings to draw; none without a place on Earth (an invented map). */
-    setMap(next: FieldMap | undefined) {
+    setMap(next: FieldMap | undefined, scenery: SceneryDetail) {
+      choice = scenery === 'ultra' ? { ...WORLD_TILES, split: WORLD_TILES.split * ULTRA_SPLIT } : WORLD_TILES;
       if (next === map) return;
       for (const name of [...loaded.keys()]) drop(name);
       for (const name of [...imagery.keys()]) dropImagery(name);
@@ -534,7 +538,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       clock += dt;
       if ((wait -= dt) > 0) return;
       wait = EVERY;
-      const wanted = tilesAround(map.origin!, x, z, Math.max(0, height), WORLD_TILES, {
+      const wanted = tilesAround(map.origin!, x, z, Math.max(0, height), choice, {
         zones: map.detailZones, polygons: map.detailPolygons, tiles: map.detailTiles,
       });
       // Each wanted tile, or the nearest loaded parent standing in for it.
