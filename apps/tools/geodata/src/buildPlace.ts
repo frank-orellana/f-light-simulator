@@ -302,11 +302,10 @@ const detailZones: PlaceDetailZone[] | undefined = (() => {
   if (!clean && prevManifest?.detailZones?.length) return prevManifest.detailZones;
   return [defaultDetailZone(name, cx, cz, airportRadiusM, highResImagery)];
 })();
-// The tier from --tier, else the last build's; polygons and painted tiles from the last build
-// (drawn by hand until the geodata UI draws them), all checked as the game will read them.
-const tier = (tierFlag ?? (clean ? undefined : prevManifest?.tier)) as PlaceTier | undefined;
-const detailPolygons = clean ? undefined : prevManifest?.detailPolygons;
-const detailTiles = clean ? undefined : prevManifest?.detailTiles;
+// The tier from --tier, else the last build's; polygons and painted tiles from the last build.
+// Set by hand, so kept even by --clean, as the flying area is. Checked as the game will read them.
+const tier = (tierFlag ?? prevManifest?.tier) as PlaceTier | undefined;
+const { detailPolygons, detailTiles } = prevManifest ?? {};
 placeDetailAreas({ id: code, tier, detailZones, detailPolygons, detailTiles });
 
 const outDir = join(placesDir, recipe.slug);
@@ -497,7 +496,10 @@ function listFiles(dir: string): PlaceFile[] {
 }
 const files = listFiles(outDir);
 
-const sameFiles = !clean && previous && JSON.stringify(previous.flyingArea) === JSON.stringify(flyingArea)
+/** What changes place.json without changing a file: a new version too, or the game keeps its cached copy. */
+const settings = (m: Pick<PlaceManifest, 'tier' | 'flyingArea' | 'detailZones' | 'detailPolygons' | 'detailTiles'>) =>
+  JSON.stringify([m.tier, m.flyingArea, m.detailZones, m.detailPolygons, m.detailTiles]);
+const sameFiles = !clean && previous && settings(previous) === settings({ tier, flyingArea, detailZones, detailPolygons, detailTiles })
   && JSON.stringify(previous.files) === JSON.stringify(files) && previous.builder === BUILDER;
 
 const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
