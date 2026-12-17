@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type FileTree } from '../src/map.ts';
-import { TREE_KINDS, treeGrid, treeShape, treeSolids, type TreeKind } from '../src/trees.ts';
+import { TREE_KINDS, treeGrid, treeLook, treeShape, treeSolids, type TreeKind } from '../src/trees.ts';
 import { touch } from '../src/world.ts';
 
 /** A tree of this kind, 15 m tall at the origin, after others far away that fill the list up to it. */
@@ -67,4 +67,27 @@ test('the way out of a tree leads out of the part that was hit', () => {
   assert.ok(Math.abs(out.normal[1]) < 0.2, 'sideways from the trunk');
   const { normal: [x, y, z], depth } = out, far = depth + 0.01;
   assert.ok(!at(0.1 + x * far, 0.5 + y * far, 0.05 + z * far));
+});
+
+test("a file's tree looks the same wherever it is in the list: its seed, not its place, decides", () => {
+  const oak = { x: 10, z: 20, height: 14, kind: 0, seed: 42 };
+  const alone = treeShape(0, oak);
+  for (const index of [1, 17, 5000]) assert.deepEqual(treeShape(index, oak), alone);
+  // Another seed, another look; a tree with no seed (the map's own) still goes by its place.
+  assert.notDeepEqual(treeShape(0, { ...oak, seed: 43 }), alone);
+  const own = { x: 10, z: 20, height: 14, kind: 0 };
+  assert.equal(treeLook(9, own), 9);
+  assert.deepEqual(treeShape(9, own), treeShape(9, { ...own, seed: 9 }));
+});
+
+test("the solid trees follow the seed too: a tree moved in the list stays as solid where it was", () => {
+  const far = { x: 1000, z: 1000, height: 5, kind: 0, seed: 1 };
+  const tree = { x: 0, z: 0, height: 15, kind: 4, seed: 200 };
+  const first = treeGrid([tree], () => 0), later = treeGrid([far, far, far, tree], () => 0);
+  for (let y = 0.5; y < 15; y += 0.5) {
+    for (const r of [0, 0.5, 1, 2, 3, 4]) {
+      const a = first([r, y, 0], touch()), b = later([r, y, 0], touch());
+      assert.equal(a, b, `${r} m out, ${y} m up`);
+    }
+  }
 });

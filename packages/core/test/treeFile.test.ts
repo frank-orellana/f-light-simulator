@@ -102,7 +102,13 @@ test('decodeTrees: the kind (shape + 2 x place) comes from the species name, wha
   const file = (species: string[]) => encodeTreeFile({ origin: { x: 0, z: 0 }, tileSize: 125, species, trees: species.map((_, i) => at(i)) });
   assert.deepEqual(decodeTrees(file([...TREE_SPECIES])).map((t) => t.kind), [0, 1, 2, 3, 4, 5]);
   assert.deepEqual(decodeTrees(file(['swamp conifer', 'broadleaf'])), [
-    { x: 0, z: 0, height: 10, kind: 3 }, { x: 1, z: 0, height: 10, kind: 0 },
+    { x: 0, z: 0, height: 10, kind: 3, seed: 0 }, { x: 1, z: 0, height: 10, kind: 0, seed: 0 },
   ]);
   assert.throws(() => decodeTrees(file(['palm'])), /palm/);
+});
+
+test('decodeTrees: each tree keeps its seed', () => {
+  const trees = [7, 0, 255].map((seed, i) => ({ x: i, z: 0, height: 10, species: 0, seed }));
+  const file = encodeTreeFile({ origin: { x: 0, z: 0 }, tileSize: 125, species: [...TREE_SPECIES], trees });
+  assert.deepEqual(decodeTrees(file).map((t) => t.seed), [7, 0, 255]);
 });

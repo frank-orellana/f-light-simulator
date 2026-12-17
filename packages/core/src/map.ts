@@ -11,7 +11,11 @@ export interface Tree { x: number; z: number; height: number }
  * A tree from a map's tree file. kind: shape + 2 x place, shape 0 broadleaf or 1 conifer,
  * place 0 upland, 1 swamp or 2 scrub (treeFile.ts, TREE_SPECIES).
  */
-export interface FileTree extends Tree { kind: number }
+export interface FileTree extends Tree {
+  kind: number;
+  /** 0 to 255, the file's own: the tree's looks come from it, not from its place in the list. */
+  seed?: number;
+}
 
 /**
  * Whether the tree at this place in its list is among the share drawn far away at a lower

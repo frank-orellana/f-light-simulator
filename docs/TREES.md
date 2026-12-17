@@ -176,8 +176,8 @@ The tasks are in [todo/trees.md](todo/trees.md).
 
 ### Step 5: data and streaming
 
-- **The tree file** has the header, tile index, species and seeds (Today, Store). Left: each
-  tree's look from its seed, and building a tile at a time from the index.
+- **The tree file** has the header, tile index, species and seeds (Today, Store). Each tree's
+  look comes from its seed (core `treeLook`). Left: building a tile at a time from the index.
 - **Beyond the 2 km square.** Today `recipes.ts` sets `treeReach = 1000` m (a 2 km square), even
   though `field.ts` already draws impostors out to 1.5 km (Medium) / 2.5 km (High). Raising
   `treeReach` to 2,000–2,500 m is a quick stopgap for single POIs (staying within the 15 MB
