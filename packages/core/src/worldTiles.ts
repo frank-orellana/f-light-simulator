@@ -71,6 +71,70 @@ export interface DetailZone {
 export const MAX_DETAIL_ZOOM = 15;
 
 /**
+ * A high-detail zone drawn as a polygon in a map's local frame (m), for places a circle fits
+ * badly (an airport, a skyline and harbour islands, without the open sea between): tiles
+ * meeting it may split down to maxZoom, as in a DetailZone.
+ */
+export interface DetailPolygon {
+  name?: string;
+  /** Corners [x, z], in order round it (either way), at least three. */
+  points: readonly (readonly [number, number])[];
+  maxZoom: number;
+}
+
+/** A painted high-detail tile: tiles inside or around it may split down to maxZoom (at most its own zoom). */
+export interface DetailTile extends TileKey { maxZoom: number }
+
+/** Where world tiles may split past TileChoice.maxZoom: circles, polygons and painted tiles. */
+export interface DetailAreas {
+  zones?: readonly DetailZone[];
+  polygons?: readonly DetailPolygon[];
+  tiles?: readonly DetailTile[];
+}
+
+/** Whether the point x, z is inside the polygon (even-odd rule). */
+function insidePolygon(points: DetailPolygon['points'], x: number, z: number) {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [xi, zi] = points[i], [xj, zj] = points[j];
+    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Whether segments a-b and c-d cross or touch. */
+function segmentsMeet(ax: number, az: number, bx: number, bz: number, cx: number, cz: number, dx: number, dz: number) {
+  const side = (px: number, pz: number, qx: number, qz: number, rx: number, rz: number) => Math.sign((qx - px) * (rz - pz) - (qz - pz) * (rx - px));
+  const d1 = side(cx, cz, dx, dz, ax, az), d2 = side(cx, cz, dx, dz, bx, bz);
+  const d3 = side(ax, az, bx, bz, cx, cz), d4 = side(ax, az, bx, bz, dx, dz);
+  if (d1 !== d2 && d3 !== d4) return true;
+  const on = (px: number, pz: number, qx: number, qz: number, rx: number, rz: number) =>
+    Math.min(px, qx) <= rx && rx <= Math.max(px, qx) && Math.min(pz, qz) <= rz && rz <= Math.max(pz, qz);
+  return (d1 === 0 && on(cx, cz, dx, dz, ax, az)) || (d2 === 0 && on(cx, cz, dx, dz, bx, bz))
+    || (d3 === 0 && on(ax, az, bx, bz, cx, cz)) || (d4 === 0 && on(ax, az, bx, bz, dx, dz));
+}
+
+/** Whether a polygon and a rectangle (x0 < x1, z0 < z1) share any ground. */
+export function polygonMeetsRect(points: DetailPolygon['points'], r: { x0: number; z0: number; x1: number; z1: number }) {
+  if (points.some(([x, z]) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1)) return true;
+  if (insidePolygon(points, (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2)) return true;
+  const corners = [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]];
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    for (let k = 0; k < 4; k++) {
+      const [cx, cz] = corners[k], [dx, dz] = corners[(k + 1) % 4];
+      if (segmentsMeet(points[j][0], points[j][1], points[i][0], points[i][1], cx, cz, dx, dz)) return true;
+    }
+  }
+  return false;
+}
+
+/** Whether tile a is inside tile b, or b inside a (one holds the other, or they are the same). */
+export function tilesNest(a: TileKey, b: TileKey) {
+  const [fine, coarse] = a.z >= b.z ? [a, b] : [b, a], shift = fine.z - coarse.z;
+  return Math.floor(fine.x / 2 ** shift) === coarse.x && Math.floor(fine.y / 2 ** shift) === coarse.y;
+}
+
+/**
  * The world's terrain: zoom 9 tiles (about 60 km at 40°, for high above) to zoom 13 (3.6 km,
  * a sample every 28 m), drawn as far as the cameras see (12 km). Places that matter bring
  * finer ground of their own (FieldMap.terrainFile).
@@ -130,7 +194,7 @@ export function sampleSubChunk(ancestor: TileKey, chunk: TerrainChunk, child: Ti
  * The tiles to draw around a camera at x, z in the map's local frame, height metres above
  * the ground: they cover reach around it without gaps or overlaps, each as fine as its
  * distance asks (TileChoice.split), at most maxZoom (or a higher zoom inside any overlapping
- * DetailZone, capped at MAX_DETAIL_ZOOM).
+ * DetailZone, DetailPolygon or painted DetailTile, capped at MAX_DETAIL_ZOOM).
  */
 export function tilesAround(
   origin: GeoPoint,
@@ -138,9 +202,12 @@ export function tilesAround(
   z: number,
   height: number,
   choice: TileChoice,
-  detailZones?: readonly DetailZone[],
+  detail?: readonly DetailZone[] | DetailAreas,
 ): TileKey[] {
   const { minZoom, maxZoom, reach, split } = choice;
+  const areas: DetailAreas = Array.isArray(detail) ? { zones: detail } : (detail ?? {}) as DetailAreas;
+  const { zones: detailZones, polygons, tiles: painted } = areas;
+  const deeper = (cap: number, zoom: number) => Math.max(cap, Math.min(MAX_DETAIL_ZOOM, Math.floor(zoom)));
   const out: TileKey[] = [];
   const visit = (tile: TileKey) => {
     const r = tileRect(origin, tile);
@@ -152,11 +219,11 @@ export function tilesAround(
         const zInfo = detailZones[i];
         const zdx = Math.max(r.x0 - zInfo.x, 0, zInfo.x - r.x1);
         const zdz = Math.max(r.z0 - zInfo.z, 0, zInfo.z - r.z1);
-        if (Math.hypot(zdx, zdz) <= zInfo.radius) {
-          cap = Math.max(cap, Math.min(MAX_DETAIL_ZOOM, Math.floor(zInfo.maxZoom)));
-        }
+        if (Math.hypot(zdx, zdz) <= zInfo.radius) cap = deeper(cap, zInfo.maxZoom);
       }
     }
+    if (polygons) for (const p of polygons) if (p.maxZoom > cap && polygonMeetsRect(p.points, r)) cap = deeper(cap, p.maxZoom);
+    if (painted) for (const t of painted) if (t.maxZoom > cap && tilesNest(tile, t)) cap = deeper(cap, Math.min(t.maxZoom, t.z));
     const side = r.x1 - r.x0;
     if (tile.z < cap && Math.hypot(dx, dz, height) < split * side) {
       for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) visit({ z: tile.z + 1, x: tile.x * 2 + i, y: tile.y * 2 + j });

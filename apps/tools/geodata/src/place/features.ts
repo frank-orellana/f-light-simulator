@@ -45,8 +45,12 @@ export interface FeatureRecipe {
   treeless: (x: number, z: number) => boolean;
 }
 
-/** Where a place is built: its cache folder names (slug), its frame and its output folder. */
-export interface FeatureContext { slug: string; origin: GeoPoint; outDir: string }
+/**
+ * Where a place is built: its cache folder names (slug), its frame and its output folder;
+ * pilot, where the pilot stands (x, z in that frame), centres the trees' square (the origin
+ * when absent), so a start far from the reference point still has trees round it.
+ */
+export interface FeatureContext { slug: string; origin: GeoPoint; outDir: string; pilot?: [number, number] }
 
 export const FEATURE_FILES = { buildings: 'buildings.json', trees: 'trees.bin', water: 'water.json' };
 
@@ -161,13 +165,13 @@ async function buildings(ctx: FeatureContext, s: FeatureRecipe) {
  * Land-cover classes over (at least) the square of side 2 x reach, size pixels a side, north
  * up, with the extent they cover: the service widens the box to square pixels in degrees.
  */
-async function landCover(ctx: FeatureContext, s: FeatureRecipe, reach: number, size = 2 * reach) {
+async function landCover(ctx: FeatureContext, s: FeatureRecipe, reach: number, size = 2 * reach, [cx, cz]: Point = [0, 0]) {
   const { origin } = ctx;
-  const [south, west] = localToGeo(origin, -reach, -reach);
-  const [north, east] = localToGeo(origin, reach, reach);
+  const [south, west] = localToGeo(origin, cx - reach, cz - reach);
+  const [north, east] = localToGeo(origin, cx + reach, cz + reach);
   const url = `${s.landCover}/exportImage?bbox=${west},${south},${east},${north}&bboxSR=4326&imageSR=4326`
     + `&size=${size},${size}&format=tiff&pixelType=U8&interpolation=RSP_NearestNeighbor&compression=None`;
-  const key = `landcover/${ctx.slug}_${reach}_${size}`;
+  const key = `landcover/${ctx.slug}_${reach}_${size}${cx || cz ? `_${Math.round(cx)}_${Math.round(cz)}` : ''}`;
   const tiff = await cached(`${key}.tif`, `${url}&f=image`);
   const { extent } = JSON.parse((await cached(`${key}.json`, `${url}&f=json`)).toString());
   // Tiles with no data at all (the open sea) come back broken: read them as 0.
@@ -187,54 +191,75 @@ function classes(origin: GeoPoint, cover: Awaited<ReturnType<typeof landCover>>)
   };
 }
 
-/** Returns a synchronous land-cover class sampler in local metres (x east, z north). */
+/** Returns a synchronous land-cover class sampler in local metres (x east, z north), reach around centre. */
 async function classSampler(
   ctx: FeatureContext,
   s: FeatureRecipe,
   reach: number,
   size: number,
   esa?: EsaWorldCoverSampler,
+  [cx, cz]: Point = [0, 0],
 ): Promise<(x: number, z: number) => number> {
   const { origin } = ctx;
   if (s.landCoverKind === 'esa-worldcover') {
     const sampler = esa ?? new EsaWorldCoverSampler();
-    const [south, west] = localToGeo(origin, -reach, -reach);
-    const [north, east] = localToGeo(origin, reach, reach);
+    const [south, west] = localToGeo(origin, cx - reach, cz - reach);
+    const [north, east] = localToGeo(origin, cx + reach, cz + reach);
     await sampler.preloadBBox(south, west, north, east);
     return (x: number, z: number) => {
       const [lat, lon] = localToGeo(origin, x, z);
       return sampler.sample(lat, lon);
     };
   }
-  return classes(origin, await landCover(ctx, s, reach, size));
+  return classes(origin, await landCover(ctx, s, reach, size, [cx, cz]));
 }
 
 /** The tree file's tiles, m: the near ring's (TREES.md, Step 4). */
 const TREE_TILE = 125;
 
-async function trees(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverSampler, built: readonly BuildingRow[] = []) {
-  const classAt = await classSampler(ctx, s, s.treeReach, 2 * s.treeReach, esa);
-  // Land cover is coarse (10 m pixels), so it can put a tree inside a building: keep them 1.5 m off the walls.
-  const onBuilding = buildingCover(built, 1.5);
-  // A jittered grid: a tree in a cell where the cell's point is in a stand, as dense as it is.
+/** What decides where trees grow: the land-cover recipe, and the class and buildings there. */
+export interface TreeGround {
+  forest: FeatureRecipe['forest'];
+  treeless: FeatureRecipe['treeless'];
+  classAt: (x: number, z: number) => number;
+  onBuilding: (x: number, z: number) => boolean;
+}
+
+/**
+ * The trees in the square reach around centre (x, z in the place's frame): a jittered grid, a
+ * tree in a cell where the cell's point is in a stand, as dense as it is. The same ground and
+ * square give the same trees.
+ */
+export function plantTreeRecords(ground: TreeGround, reach: number, [cx, cz]: Point = [0, 0]): TreeRecord[] {
+  const { forest, treeless, classAt, onBuilding } = ground;
   const SPACING = 9;
   const rand = random(17);
   // Each tree's own random choices, from a sequence of their own so they do not move the trees.
   const seedRand = random(31);
   const out: TreeRecord[] = [];
-  for (let z = -s.treeReach; z < s.treeReach; z += SPACING) {
-    for (let x = -s.treeReach; x < s.treeReach; x += SPACING) {
+  for (let z = cz - reach; z < cz + reach; z += SPACING) {
+    for (let x = cx - reach; x < cx + reach; x += SPACING) {
       const tx = x + rand() * SPACING, tz = z + rand() * SPACING, here = rand(), conifer = rand(), size = rand();
-      const stand = s.forest[classAt(tx, tz)];
-      if (!stand || here >= stand.density || s.treeless(tx, tz) || onBuilding(tx, tz)) continue;
+      const stand = forest[classAt(tx, tz)];
+      if (!stand || here >= stand.density || treeless(tx, tz) || onBuilding(tx, tz)) continue;
       const [low, high] = stand.height;
       const tall = low + (high - low) * Math.sqrt(size); // more tall trees than short ones
       const species = (conifer < stand.conifers ? 1 : 0) + 2 * stand.place;
       out.push({ x: tx, z: tz, height: tall, species, seed: Math.floor(seedRand() * 256) });
     }
   }
+  return out;
+}
+
+async function trees(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverSampler, built: readonly BuildingRow[] = []) {
+  const centre: Point = ctx.pilot ?? [0, 0];
+  const classAt = await classSampler(ctx, s, s.treeReach, 2 * s.treeReach, esa, centre);
+  // Land cover is coarse (10 m pixels), so it can put a tree inside a building: keep them 1.5 m off the walls.
+  const onBuilding = buildingCover(built, 1.5);
+  const out = plantTreeRecords({ forest: s.forest, treeless: s.treeless, classAt, onBuilding }, s.treeReach, centre);
   mkdirSync(ctx.outDir, { recursive: true });
-  const file = encodeTreeFile({ origin: { x: 0, z: 0 }, tileSize: TREE_TILE, species: [...TREE_SPECIES], trees: out });
+  // Offsets in the file are counted from the square's centre, so they fit however far off the pilot stands.
+  const file = encodeTreeFile({ origin: { x: centre[0], z: centre[1] }, tileSize: TREE_TILE, species: [...TREE_SPECIES], trees: out });
   writeFileSync(join(ctx.outDir, FEATURE_FILES.trees), file);
   console.log(`${ctx.slug}: ${out.length} trees, ${(file.byteLength / 1024).toFixed(0)} KB`);
 }

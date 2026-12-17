@@ -5,8 +5,8 @@ import { insideField } from '../src/map.ts';
 import { MARSHFIELD, RUNWAY_HEADING, RUNWAY_LENGTH } from '../src/marshfield.ts';
 import {
   fieldMapFromAirport, fieldMapFromManifest, filterPlaces, mergePlaceCatalog, parseEdgeLights,
-  parseRunwayMarking, parseVgsi, placeDataFiles, selectCacheEvictions, type PlaceIndexEntry,
-  type PlaceManifest,
+  parseRunwayMarking, parseVgsi, placeDataFiles, placeDetailAreas, selectCacheEvictions, TIER_MAX_ZOOM,
+  type PlaceIndexEntry, type PlaceManifest,
 } from '../src/place.ts';
 
 // Marshfield as geodata builds it (pnpm build-place KGHG): the same place as marshfield.ts.
@@ -77,6 +77,53 @@ test('buildings and water come from the files the manifest names', () => {
 
 test('another schema is refused', () => {
   assert.throws(() => fieldMapFromManifest({ ...place, schema: 1 }, ''));
+  assert.throws(() => fieldMapFromManifest({ ...place, schema: 2 }, ''), /schema 2, expected 3/);
+});
+
+const zone = { name: 'hub', x: 0, z: 0, radius_m: 2500, maxZoom: 15 };
+const polygon = { name: 'harbour', points: [[0, 0], [2000, 0], [2000, 900], [0, 900]] as [number, number][], maxZoom: 15 };
+
+test('detail polygons and painted tiles reach the field map', () => {
+  const map = fieldMapFromManifest({ ...place, detailZones: [zone], detailPolygons: [polygon], detailTiles: [{ z: 15, x: 9876, y: 12121 }] }, '');
+  assert.deepEqual(map.detailZones, [{ name: 'hub', x: 0, z: 0, radius: 2500, maxZoom: 15 }]);
+  assert.deepEqual(map.detailPolygons, [{ name: 'harbour', points: polygon.points, maxZoom: 15 }]);
+  assert.deepEqual(map.detailTiles, [{ z: 15, x: 9876, y: 12121, maxZoom: 15 }]);
+  // None given, none there.
+  const plain = fieldMapFromManifest({ ...place, detailZones: undefined }, '');
+  assert.equal(plain.detailZones ?? plain.detailPolygons ?? plain.detailTiles, undefined);
+});
+
+test('a bad polygon, a tile off the grid or an unknown tier is refused', () => {
+  const two = { ...polygon, points: [[0, 0], [1, 1]] as [number, number][] };
+  assert.throws(() => fieldMapFromManifest({ ...place, detailPolygons: [two] }, ''), /three or more/);
+  assert.throws(() => placeDetailAreas({ id: 'x', detailTiles: [{ z: 2, x: 4, y: 0 }] }), /2\/4\/0/);
+  assert.throws(() => placeDetailAreas({ id: 'x', detailTiles: [{ z: 15, x: 1.5, y: 0 }] }), /not a tile/);
+  assert.throws(() => placeDetailAreas({ id: 'x', tier: 'ultra' as never }), /unknown tier/);
+});
+
+test('a place\'s tier caps the zoom its detail areas stream to; no tier is high', () => {
+  const areas = { id: 'x', detailZones: [{ ...zone, maxZoom: 15 }], detailPolygons: [polygon], detailTiles: [{ z: 16, x: 1, y: 1 }] };
+  const zooms = (tier?: PlaceManifest['tier']) => {
+    const a = placeDetailAreas({ ...areas, tier });
+    return [a.detailZones![0].maxZoom, a.detailPolygons![0].maxZoom, a.detailTiles![0].maxZoom];
+  };
+  assert.deepEqual(zooms(), [15, 15, 15]);
+  assert.deepEqual(zooms('high'), [15, 15, 15]);
+  assert.deepEqual(zooms('hero'), [15, 15, 16]); // a painted z16 tile keeps 16; the streamer holds it at MAX_DETAIL_ZOOM
+  assert.deepEqual(zooms('medium'), [14, 14, 14]);
+  assert.deepEqual(zooms('low'), [13, 13, 13]); // the world tiles' own finest: no deeper detail at all
+  assert.deepEqual(TIER_MAX_ZOOM, { hero: 16, high: 15, medium: 14, low: 13 });
+  assert.equal(placeDetailAreas({ ...areas, tier: 'medium' }).tier, 'medium');
+  assert.equal(fieldMapFromManifest({ ...place, tier: 'low', detailZones: [zone] }, '').detailZones![0].maxZoom, 13);
+});
+
+test('every place the game ships is schema 3 and reads', () => {
+  for (const slug of ['kbos', 'kowd', 'ktvl', 'marshfield', 'mslp']) {
+    const url = new URL(`../../../apps/web/public/places/${slug}/place.json`, import.meta.url);
+    const shipped = JSON.parse(readFileSync(url, 'utf8')) as PlaceManifest;
+    assert.equal(shipped.schema, 3, slug);
+    assert.doesNotThrow(() => placeDetailAreas(shipped), slug);
+  }
 });
 
 const entry = (slug: string, version: number, shippable = true, path = `${slug}/place.json`): PlaceIndexEntry => ({

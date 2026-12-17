@@ -4,14 +4,18 @@
 // themselves: town.ts, marshfield.ts; the list of them: maps.ts.
 import type { Vec3 } from './math.ts';
 import { terrainHeight, terrainReach, type Terrain } from './terrain.ts';
-import { WorldGround, type DetailZone } from './worldTiles.ts';
+import { WorldGround, type DetailPolygon, type DetailTile, type DetailZone } from './worldTiles.ts';
 
 export interface Tree { x: number; z: number; height: number }
 /**
  * A tree from a map's tree file. kind: shape + 2 x place, shape 0 broadleaf or 1 conifer,
  * place 0 upland, 1 swamp or 2 scrub (treeFile.ts, TREE_SPECIES).
  */
-export interface FileTree extends Tree { kind: number }
+export interface FileTree extends Tree {
+  kind: number;
+  /** 0 to 255, the file's own: the tree's looks come from it, not from its place in the list. */
+  seed?: number;
+}
 
 /**
  * Whether the tree at this place in its list is among the share drawn far away at a lower
@@ -226,6 +230,9 @@ export interface FieldMap {
   worldReach?: number;
   /** Zones where streamed world terrain and imagery split past z13 (up to z14/z15). */
   detailZones?: DetailZone[];
+  /** The same as polygons, and as painted tiles (worldTiles.ts DetailAreas). */
+  detailPolygons?: DetailPolygon[];
+  detailTiles?: DetailTile[];
   /** Official airport metadata (windsocks, magnetic variation, frequencies, navaids). */
   airportMeta?: AirportMeta;
 }

@@ -33,7 +33,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { FloatArray } from '@babylonjs/core/types';
 import { heightAt, treeShown, type FieldMap, type FileTree, type Tree } from '@f-light/core/map';
 import { decodeTrees } from '@f-light/core/treeFile';
-import { TREE_KINDS, treeRandom, treeShape, type TreeKind, type TreeSpecies } from '@f-light/core/trees';
+import { TREE_KINDS, treeLook, treeRandom, treeShape, type TreeKind, type TreeSpecies } from '@f-light/core/trees';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { tiled } from './tiles';
@@ -672,12 +672,12 @@ export function loadTreeFile(file: string): Promise<FileTree[]> {
  * only near the camera or the aircraft.
  */
 export function plantTrees(
-  scene: Scene, trees: readonly Tree[], map: FieldMap, share: number, reach: number, scenery: SceneryDetail, models: Trees,
+  scene: Scene, trees: readonly (Tree & { seed?: number })[], map: FieldMap, share: number, reach: number, scenery: SceneryDetail, models: Trees,
 ) {
   const planted = planter(scene, models, scenery, reach, share < 1);
   const turn = new Quaternion(), size = new Vector3(), centre = new Vector3();
   for (const [i, t] of trees.entries()) {
-    const r = (k: number) => treeRandom(i, k), ground = heightAt(map, t.x, t.z);
+    const look = treeLook(i, t), r = (k: number) => treeRandom(look, k), ground = heightAt(map, t.x, t.z);
     const { species, kind, yaw, pitch, roll, size: [wide, tall, deep] } = treeShape(i, t), leaves = LEAVES[species];
     // Leaves a little lighter or darker; in autumn some trees turn late, half green still.
     const shade = 0.82 + r(5) * 0.36, late = r(6) < 0.25 ? 0.5 : 1;

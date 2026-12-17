@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { geoToLocal } from '../src/map.ts';
 import {
-  ancestorTile, sampleSubChunk, tileBounds, tileName, tileOf, tileRect, tilesAround, WORLD_TILES, type TileKey,
+  ancestorTile, MAX_DETAIL_ZOOM, polygonMeetsRect, sampleSubChunk, tileBounds, tileName, tileOf, tileRect, tilesAround,
+  tilesNest, WORLD_TILES, type TileKey,
 } from '../src/worldTiles.ts';
 
 const ORIGIN = { lat: 42.0984, lon: -70.6722, elevation: 3 }; // Marshfield
@@ -105,4 +106,66 @@ test('tilesAround splits deeper inside a DetailZone without gaps or overlaps', (
       assert.equal(keys.has(tileName(ancestorTile(t, z))), false);
     }
   }
+});
+
+/** No tile is an ancestor of another: no overlaps. */
+function noOverlaps(tiles: TileKey[]) {
+  const keys = new Set(tiles.map(tileName));
+  for (const t of tiles) {
+    for (let z = t.z - 1; z >= WORLD_TILES.minZoom; z--) assert.equal(keys.has(tileName(ancestorTile(t, z))), false);
+  }
+}
+
+test('polygonMeetsRect: inside, around, crossing and apart', () => {
+  const square = [[0, 0], [100, 0], [100, 100], [0, 100]] as [number, number][];
+  assert.ok(polygonMeetsRect(square, { x0: 40, z0: 40, x1: 60, z1: 60 }));      // the rect inside
+  assert.ok(polygonMeetsRect(square, { x0: -50, z0: -50, x1: 150, z1: 150 }));  // the polygon inside
+  assert.ok(polygonMeetsRect(square, { x0: 90, z0: -10, x1: 110, z1: 10 }));    // a corner in each
+  assert.ok(polygonMeetsRect(square, { x0: 40, z0: -50, x1: 60, z1: 150 }));    // crossing, no corner in either
+  assert.ok(!polygonMeetsRect(square, { x0: 101, z0: 0, x1: 200, z1: 100 }));   // beside it
+  // An L: the rect in its notch meets nothing, though inside its bounding box.
+  const ell = [[0, 0], [100, 0], [100, 30], [30, 30], [30, 100], [0, 100]] as [number, number][];
+  assert.ok(!polygonMeetsRect(ell, { x0: 50, z0: 50, x1: 90, z1: 90 }));
+  assert.ok(polygonMeetsRect(ell, { x0: 50, z0: 10, x1: 90, z1: 20 }));
+});
+
+test('tilesNest: a tile holds its children and grandchildren, not its neighbours\'', () => {
+  const t = { z: 13, x: 2468, y: 3029 };
+  assert.ok(tilesNest(t, t));
+  assert.ok(tilesNest({ z: 15, x: 2468 * 4 + 3, y: 3029 * 4 }, t));
+  assert.ok(tilesNest(t, { z: 15, x: 2468 * 4 + 3, y: 3029 * 4 }));
+  assert.ok(!tilesNest({ z: 15, x: 2469 * 4, y: 3029 * 4 }, t));
+});
+
+test('tilesAround splits deeper where a detail polygon is, and not in the open beside it', () => {
+  // A strip 3 km east, 600 m wide: the camera between it and a matching strip west that has no polygon.
+  const strip = [[2700, -1500], [3300, -1500], [3300, 1500], [2700, 1500]] as [number, number][];
+  const tiles = tilesAround(ORIGIN, 0, 0, 100, WORLD_TILES, { polygons: [{ points: strip, maxZoom: 15 }] });
+  noOverlaps(tiles);
+  const mirrored = strip.map(([x, z]) => [-x, z] as [number, number]);
+  const meeting = (points: [number, number][]) => tiles.filter((t) => polygonMeetsRect(points, tileRect(ORIGIN, t))).map((t) => t.z);
+  // Close to the camera, tiles split past z13 only where they meet the polygon.
+  assert.ok(meeting(strip).some((z) => z > WORLD_TILES.maxZoom));
+  assert.ok(meeting(mirrored).every((z) => z <= WORLD_TILES.maxZoom));
+  assert.ok(tiles.filter((t) => t.z > WORLD_TILES.maxZoom).every((t) => polygonMeetsRect(strip, tileRect(ORIGIN, ancestorTile(t, t.z - 1)))));
+  // A circle or polygon list given as before still works: an array is DetailZones.
+  assert.deepEqual(tilesAround(ORIGIN, 0, 0, 100, WORLD_TILES, []), tilesAround(ORIGIN, 0, 0, 100, WORLD_TILES));
+});
+
+test('tilesAround streams a painted tile down to its own zoom, and nowhere else deeper', () => {
+  const [lat, lon] = [ORIGIN.lat, ORIGIN.lon];
+  const painted = tileOf(lat, lon, 15);
+  const tiles = tilesAround(ORIGIN, 0, 0, 100, WORLD_TILES, { tiles: [{ ...painted, maxZoom: painted.z }] });
+  noOverlaps(tiles);
+  const deep = tiles.filter((t) => t.z > WORLD_TILES.maxZoom);
+  assert.ok(deep.some((t) => tileName(t) === tileName(painted)));
+  // Deeper tiles only on the way down to it: each is the painted tile or holds it... or a sibling split off on the way.
+  for (const t of deep) assert.ok(tilesNest(ancestorTile(t, t.z - 1), painted), tileName(t));
+  // A painted z16 tile goes no deeper than the world tiles do (MAX_DETAIL_ZOOM).
+  const z16 = tileOf(lat, lon, 16);
+  const capped = tilesAround(ORIGIN, 0, 0, 100, WORLD_TILES, { tiles: [{ ...z16, maxZoom: 16 }] });
+  assert.equal(Math.max(...capped.map((t) => t.z)), MAX_DETAIL_ZOOM);
+  // Its maxZoom holds it back: 14 stops there.
+  const held = tilesAround(ORIGIN, 0, 0, 100, WORLD_TILES, { tiles: [{ ...painted, maxZoom: 14 }] });
+  assert.equal(Math.max(...held.map((t) => t.z)), 14);
 });

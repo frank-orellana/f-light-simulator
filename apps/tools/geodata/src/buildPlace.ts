@@ -11,13 +11,14 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { openIndex } from './db.ts';
+import { mergeLandmarks } from './landmarks/merge.ts';
 import { findAirportByCode, getNearbyNavaids, getOurAirportFrequencies, getOurAirportRunways } from './ourairports.ts';
 import { PLACES_DIR } from './paths.ts';
 import { TERRAIN_SOURCE } from './place/elevation.ts';
 import { buildFeatures, FEATURE_FILES } from './place/features.ts';
 import { buildImage } from './place/ground.ts';
 import {
-  BUILDER_ID, ftToM, PLACE_SCHEMA, type PlaceDetailZone, type PlaceFile,
+  BUILDER_ID, ftToM, PLACE_SCHEMA, type PlaceDetailZone, type PlaceFile, type PlaceTier,
   type PlaceLandmark, type PlaceManifest, type PlaceRunway, type PlaceSource,
 } from './place/manifest.ts';
 import {
@@ -25,7 +26,7 @@ import {
   type PlaceRecipe, type RingOverrides,
 } from './place/recipes.ts';
 import { checkFlyingArea, defaultSpawn, flattenFor, longestOf, runwayAxes, spawnOn } from './place/plan.ts';
-import { geoToLocal, localToGeo, TREE_FILE_FORMAT, type GeoPoint } from './place/simCore.ts';
+import { geoToLocal, localToGeo, PLACE_TIERS, placeDetailAreas, TREE_FILE_FORMAT, type GeoPoint } from './place/simCore.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
 import { buildTerrain, TERRAIN_HALF } from './place/terrain.ts';
 import { network } from './place/tiles.ts';
@@ -45,7 +46,7 @@ const flag = (name: string) => {
 };
 const code = args.find((a) => !a.startsWith('--'));
 if (!code) {
-  console.error('usage: build-place <ICAO> [--source=id] [--offline] [--no-cache] [--clean] [--only=ground,terrain,features] [--world[=km]] [--flying-area=x,z,half|auto] [--out=dir]');
+  console.error('usage: build-place <ICAO> [--source=id] [--offline] [--no-cache] [--clean] [--only=ground,terrain,features] [--world[=km]] [--flying-area=x,z,half|auto] [--tier=hero|high|medium|low] [--out=dir]');
   process.exit(1);
 }
 network.offline = flag('offline') !== undefined;
@@ -70,6 +71,10 @@ const ringOverrides: RingOverrides = {
   nearHalf: numFlag('near-half'),
   farHalf: numFlag('far-half'),
 };
+const tierFlag = flag('tier') || undefined;
+if (tierFlag !== undefined && !(PLACE_TIERS as readonly string[]).includes(tierFlag)) {
+  throw new Error(`--tier=${tierFlag}: one of ${PLACE_TIERS.join(', ')}`);
+}
 const detailRadiusFlag = numFlag('detail-radius');
 const detailZoomFlag = numFlag('detail-zoom');
 
@@ -297,6 +302,12 @@ const detailZones: PlaceDetailZone[] | undefined = (() => {
   if (!clean && prevManifest?.detailZones?.length) return prevManifest.detailZones;
   return [defaultDetailZone(name, cx, cz, airportRadiusM, highResImagery)];
 })();
+// The tier from --tier, else the last build's; polygons and painted tiles from the last build
+// (drawn by hand until the geodata UI draws them), all checked as the game will read them.
+const tier = (tierFlag ?? (clean ? undefined : prevManifest?.tier)) as PlaceTier | undefined;
+const detailPolygons = clean ? undefined : prevManifest?.detailPolygons;
+const detailTiles = clean ? undefined : prevManifest?.detailTiles;
+placeDetailAreas({ id: code, tier, detailZones, detailPolygons, detailTiles });
 
 const outDir = join(placesDir, recipe.slug);
 const manifestPath = join(outDir, 'place.json');
@@ -364,7 +375,7 @@ if (doStep('terrain')) {
 }
 if (features && doStep('features')) {
   markStep('Features');
-  await buildFeatures({ slug: recipe.slug, origin, outDir }, features);
+  await buildFeatures({ slug: recipe.slug, origin, outDir, pilot: [pilot[0], pilot[2]] }, features);
 }
 
 if (worldKm !== undefined) {
@@ -427,13 +438,13 @@ const half = TERRAIN_HALF;
 const [south, west] = localToGeo(origin, -half, -half);
 const [north, east] = localToGeo(origin, half, half);
 
-const landmarks: PlaceLandmark[] = (db.prepare(`SELECT id, name, kind, lat, lon, size_m, source FROM landmarks
+const landmarks: PlaceLandmark[] = mergeLandmarks((db.prepare(`SELECT id, name, kind, lat, lon, size_m, source FROM landmarks
   WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? ORDER BY id`).all(south, north, west, east) as unknown as {
   id: string; name: string; kind: string | null; lat: number; lon: number; size_m: number | null; source: string | null;
 }[]).map((l) => {
   const [x, z] = geoToLocal(origin, l.lat, l.lon);
   return { id: l.id, name: l.name, kind: l.kind, lat: l.lat, lon: l.lon, x: mm(x), z: mm(z), size_m: l.size_m, sourceId: l.source };
-});
+}));
 
 const used = [...new Set([
   airportSourceId,
@@ -496,6 +507,7 @@ const manifest: PlaceManifest = {
   slug: recipe.slug,
   name: recipe.name ?? ourAirport?.name ?? title(airport.name),
   kind: 'airport',
+  ...(tier ? { tier } : {}),
   version: previous ? previous.version + (sameFiles ? 0 : 1) : 1,
   built: sameFiles ? previous.built : new Date().toISOString(),
   builder: BUILDER,
@@ -529,6 +541,8 @@ const manifest: PlaceManifest = {
   landmarks,
   worldReach_m: recipe.worldReach_m,
   ...(detailZones?.length ? { detailZones } : {}),
+  ...(detailPolygons?.length ? { detailPolygons } : {}),
+  ...(detailTiles?.length ? { detailTiles } : {}),
   sources,
   release: { shippable: reasons.length === 0, reasons },
   files,

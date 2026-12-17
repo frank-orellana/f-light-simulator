@@ -178,7 +178,7 @@ export function decodeTrees(buffer: ArrayBuffer | ArrayBufferView): FileTree[] {
     if (kind < 0) throw new Error(`tree file: unknown species '${name}'`);
     return kind;
   });
-  return file.trees.map(({ x, z, height, species }) => ({ x, z, height, kind: kinds[species] }));
+  return file.trees.map(({ x, z, height, species, seed }) => ({ x, z, height, kind: kinds[species], seed }));
 }
 
 /** The tile a map point is in (column, row from the file's origin). */

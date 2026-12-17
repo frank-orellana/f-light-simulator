@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { initIndex, upsertSources } from '../src/db.ts';
 import { DEFAULT_SOURCES } from '../src/defaultSources.ts';
 import { GNIS_SOURCE, gnisStateUrl, landmarksFromGnis } from '../src/landmarks/gnis.ts';
+import { landmarkKey, mergeLandmarks, SAME_LANDMARK_M } from '../src/landmarks/merge.ts';
 import { upsertLandmarks } from '../src/landmarks/store.ts';
 import {
   landmarksFromSparql, parseWktPoint, WIKIDATA_KINDS, WIKIDATA_SOURCE, wikidataQuery, type SparqlResults,
@@ -140,4 +141,36 @@ test('initIndex: an older landmarks table gets the new columns', () => {
   const cols = (db.prepare('PRAGMA table_info(landmarks)').all() as { name: string }[]).map((c) => c.name);
   for (const c of ['elevation_m', 'height_m', 'length_m']) assert.ok(cols.includes(c), c);
   db.close();
+});
+
+// --- Merging in build-place ---------------------------------------------------------------
+
+const lm = (id: string, name: string, kind: string | null, x: number, z: number, size_m: number | null = null) =>
+  ({ id, name, kind, x, z, size_m, sourceId: id.split(':')[0] });
+
+test('landmarkKey: case, accents, punctuation, notes in brackets and Mt or Mtn do not matter', () => {
+  assert.equal(landmarkKey('Mt. Washington'), landmarkKey('Mount Washington (New Hampshire)'));
+  assert.equal(landmarkKey('Pico de Orizaba'), landmarkKey('PICO DE ORIZABA'));
+  assert.equal(landmarkKey('Volcán de Santa Ana'), 'volcan de santa ana');
+  assert.equal(landmarkKey('Bald Mtn'), 'bald mountain');
+  assert.notEqual(landmarkKey('Mount Tom'), landmarkKey('Mount Toby'));
+});
+
+test('mergeLandmarks: a peak in both Wikidata and GNIS is one row, Wikidata\'s, with the larger size', () => {
+  const out = mergeLandmarks([
+    lm('gnis:1', 'Mt Monadnock', 'mountain', 100, 200),
+    lm('wikidata:Q1', 'Mount Monadnock', 'mountain', 340, 150, 2000),
+  ]);
+  assert.deepEqual(out, [lm('wikidata:Q1', 'Mount Monadnock', 'mountain', 340, 150, 2000)]);
+  // Whichever comes first, Wikidata's row stays, in the first one's place.
+  const flipped = mergeLandmarks([lm('wikidata:Q1', 'Mount Monadnock', 'mountain', 340, 150, null), lm('gnis:1', 'Mt Monadnock', 'mountain', 100, 200, 800), lm('gnis:2', 'Gap Mountain', 'mountain', 0, 0)]);
+  assert.deepEqual(flipped.map((l) => [l.id, l.size_m]), [['wikidata:Q1', 800], ['gnis:2', null]]);
+});
+
+test('mergeLandmarks: another kind, another name or too far apart stays two rows', () => {
+  const keep = (rows: ReturnType<typeof lm>[]) => assert.equal(mergeLandmarks(rows).length, rows.length);
+  keep([lm('wikidata:Q1', 'Mount Tom', 'mountain', 0, 0), lm('gnis:1', 'Mount Tom', 'city', 0, 0)]);
+  keep([lm('wikidata:Q1', 'Mount Tom', 'mountain', 0, 0), lm('gnis:1', 'Mount Toby', 'mountain', 0, 0)]);
+  keep([lm('wikidata:Q1', 'Bald Mountain', 'mountain', 0, 0), lm('gnis:1', 'Bald Mountain', 'mountain', SAME_LANDMARK_M + 1, 0)]);
+  assert.equal(mergeLandmarks([lm('gnis:2', 'Bald Mountain', 'mountain', 0, 0), lm('gnis:1', 'Bald Mtn', 'mountain', 0, SAME_LANDMARK_M)]).length, 1);
 });

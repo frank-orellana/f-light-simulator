@@ -16,18 +16,17 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - *Medium / Low*: compact baked base with lower streaming zoom cap (`z13`–`z14`) to control
         bandwidth/storage costs (with optional higher-zoom streaming unlocked for supporter/paid
         tiers later).
-      - [ ] A `tier` field per POI in `place.json` and the geodata UI.
+      - [P] A `tier` field per POI: in `place.json` and `--tier` (2026-12-17); the geodata UI left.
       - [ ] Build settings per tier (imagery zoom, footprint, features).
-      - [ ] Streaming zoom caps per tier at runtime.
       - [ ] Classify the existing POIs.
 - [ ] **Non-rectangular & tile-painted high-detail zones (`z15`–`z16+`):** extend `detailZones`
       beyond circles/squares so authors can draw polygons or paint specific `z15`/`z16` tiles in
       geodata (e.g., Logan Airport + downtown Boston skyline + harbor islands, without wasting tiles
       over open ocean or empty desert), stored as `detailPolygons` / `detailTiles` in `place.json`.
-      - [ ] `detailPolygons` and `detailTiles` in the `place.json` schema (bump `schema`).
       - [ ] Draw polygons in the geodata UI.
       - [ ] Paint tiles in the geodata UI.
-      - [ ] Build and stream from them.
+      - [P] Build and stream from them: streaming is in (core `tilesAround`, 2026-12-17); build
+        (sharper baked imagery and terrain inside them) left.
 - [ ] **High-detail local terrain (1–3 m LiDAR / regional DEMs) for terrain-critical POIs:** allow
       select mountain strips, canyons, islands, and sloped bush airfields to build `terrain.bin`
       (and high-zoom terrain tiles) from USGS 3DEP 1 m LiDAR or regional high-res DEMs instead of
@@ -59,8 +58,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Sync status could then also compare against the remote prod R2 `index.json`.
 - [ ] Landmarks (`pnpm landmarks`, DONE.md):
       - [ ] Run it on the local index (tried on a copy of it, 2026-12-16: both sources work).
-      - [ ] A peak in both Wikidata and GNIS is two rows: merge near-identical ones when
-        build-place lists a place's landmarks.
 - [ ] Production hosting (when prod is set up): Cloudflare R2 bucket behind CDN for built places
       and remote `places/index.json`, wired via `PLACES_BASE_URL` (which points to local geodata
       in dev so we can work end-to-end before prod exists).
@@ -123,8 +120,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Find a source of forest type that may ship (e.g. US LANDFIRE or NLCD, Copernicus elsewhere).
       - [ ] Built places' trees from it.
       - [ ] World tree tiles from it.
-- [ ] Trees around the pilot at large airports: `treeReach` is 1 km around the reference point, so
-      Lake Tahoe's start (1.15 km north) has no near trees. Centre it on the pilot, or widen it.
 - [ ] Test remaining European/international WMS/WMTS sources to confirm magic-byte sniffing,
       blank-tile detection, and region bounds behave cleanly.
 - [ ] *(maybe)* Split `public/index.html` JS/CSS into separate static files if the admin UI grows

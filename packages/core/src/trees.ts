@@ -32,7 +32,7 @@ const BROADLEAF: readonly (readonly TreeSpecies[])[] = [
 /** A tree that is not from a file: an upland conifer. */
 const CONIFER = 1;
 
-/** A tree's own random number k, 0 to 1: the same every time for its place in the list. */
+/** A tree's own random number k, 0 to 1: the same every time for the same look (treeLook). */
 export function treeRandom(index: number, k: number) {
   const v = Math.sin((index + k * 0.137) * 12.9898) * 43758.5453;
   return v - Math.floor(v);
@@ -47,9 +47,16 @@ export interface TreeShape {
   size: Vec3;
 }
 
+/**
+ * What a tree's random choices (treeRandom) are drawn from: a file's tree its own seed, so a
+ * tile can be built alone and a rebuild that adds or drops trees leaves the others' looks; a
+ * tree without one (the map's own), its place in the list.
+ */
+export const treeLook = (index: number, tree: Tree & { seed?: number }) => tree.seed ?? index;
+
 /** How the tree at this place in the map's list stands (the map's own trees first, then its file's). */
-export function treeShape(index: number, tree: Tree & { kind?: number }): TreeShape {
-  const r = (k: number) => treeRandom(index, k), { height, kind: code = CONIFER } = tree;
+export function treeShape(index: number, tree: Tree & { kind?: number; seed?: number }): TreeShape {
+  const look = treeLook(index, tree), r = (k: number) => treeRandom(look, k), { height, kind: code = CONIFER } = tree;
   const conifer = code % 2 === 1, where = Math.floor(code / 2), broadleaf = BROADLEAF[where];
   const species = conifer ? (where === 1 ? 'cedar' : 'pine') : broadleaf[Math.floor(r(4) * broadleaf.length)];
   // Spruces and cedars cones; pines and birches tall and narrow; scrub bushes; the other
