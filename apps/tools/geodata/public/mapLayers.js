@@ -329,6 +329,24 @@ function syncMapLayers(){
   renderLayerBox(data,taxi);
 }
 
+/** Everything on the map over the street map, whichever button put it there: {label, tip, hide}. */
+function shownLayers(name){
+  const v=S.view, pl=S.poi?.place, out=[];
+  const redraw=()=>{syncMapLayers();renderPoiPanel();renderSources()};
+  const add=(on,label,tip,hide)=>{if(on)out.push({label,tip,hide:()=>{hide();redraw()}})};
+  const off=k=>()=>{v[k]=false};
+  for(const [id,job] of Object.entries(S.previews))out.push({label:`Saved tiles: ${job.label}`,tip:'Tiles of a download job, shown with its Preview on map button. They cover the photo underneath.',hide:()=>preview(id)});
+  const photo={source:['Photo: '+S.src?.id,'Live tiles of the source picked in Step 2.'],built:[`Photo: built ${name}`,'The photo files of the last build.'],next:['Photo: next build, '+S.buildSrc,'Live tiles of the source the next build uses.']}[v.aerial];
+  if(photo)add(true,...photo,()=>{v.aerial='none'});
+  add(v.built&&pl,`Built scenery ${name}`,'What the last build made, drawn over the photo. Choose its parts below.',off('built'));
+  add(v.next&&S.poi,`Next build ${name}`,'Dashed: what the next build would make.',off('next'));
+  add(v.taxi&&S.poi,'Taxiways','Taxiways and aprons from OpenStreetMap.',off('taxi'));
+  add(v.area&&S.poi,'Flying area','Where an aircraft may fly.',off('area'));
+  add(S.rwyOverlay.ids.size,`Runways ${S.rwyOverlay.code||''}`,'Runways drawn from the panel’s table.',clearRunwayOverlay);
+  add(v.cov,'Coverage','Every downloaded tile job and built place.',()=>{v.cov=false;drawCoverage().catch(e=>alert(e.message||String(e)))});
+  return out;
+}
+
 function renderLayerBox(data,taxi){
   const box=$('#layerBox'), d=S.poi, pl=d?.place, v=S.view, name=d?.code||d?.name||'';
   const radio=(value,label,enabled,tip)=>`<label class="${enabled?'':'off'}" data-tip="${esc(tip)}"><input type="radio" name="aerial" value="${value}" ${v.aerial===value?'checked':''} ${enabled?'':'disabled'}> <span>${label}</span></label>`;
@@ -339,18 +357,25 @@ function renderLayerBox(data,taxi){
     const {count:n,species}=data.trees, conifers=species.reduce((sum,t)=>sum+(t.name.includes('conifer')?t.xz.length/2:0),0);
     trees=` (${n.toLocaleString()}, ${Math.round(conifers/n*100)}% conifers)`;
   }
-  const open=box.querySelector('details')?.open??true, canNext=!!(S.buildSrc&&d?.recommendedBuild?.spawn);
-  box.innerHTML=`<details ${open?'open':''}><summary>Map layers</summary>
-    <h4>Aerial photo, one at a time</h4>
+  const opened=Object.fromEntries([...box.querySelectorAll('details')].map(x=>[x.dataset.part,x.open]));
+  // The place's own parts start closed, so the box leaves the map in view; what is on shows as chips at the top.
+  const part=(id,title,tip,body)=>`<details class="part" data-part="${id}" ${opened[id]?'open':''}><summary data-tip="${esc(tip)}">${title}</summary>${body}</details>`;
+  const canNext=!!(S.buildSrc&&d?.recommendedBuild?.spawn);
+  const chips=shownLayers(name).map((c,i)=>`<span class="chip" data-tip="${esc(c.tip)}">${esc(c.label)}<button type="button" data-chip="${i}" aria-label="Hide ${esc(c.label)}" data-tip="Hide it">×</button></span>`).join('');
+  box.innerHTML=`<details data-part="box" ${opened.box??true?'open':''}><summary>Map layers</summary>
+    <h4>On the map now</h4>
+    <div class="chips">${chips||'<span class="small">Only the street map.</span>'}</div>
+    <h4 data-tip="Photos cover each other, so choosing one hides the last.">Photo underneath: choose one</h4>
     ${radio('none','None, only the street map',true,'OpenStreetMap, always underneath.')}
     ${radio('source',S.src?`Picked in Step 2: <code>${esc(S.src.id)}</code>`:'Picked in Step 2 (none yet)',!!S.src,'Live tiles of the source you are looking at. Looking does not change what a build uses.')}
     ${radio('built',pl?.imagery?`Built ${esc(name)} v${pl.version}: <code>${esc(pl.imagery.rings?.[0]?.sourceId)}</code>`:'Built place (none here)',!!pl?.imagery,'The photo files of the last build: what the game shows.')}
     ${radio('next',canNext?`Next build of ${esc(name)}: <code>${esc(S.buildSrc)}</code>`:'Next build (no airport open)',canNext,'Live tiles of the source the next build uses, over its widest photo ring. Whole tiles, so a little beyond it.')}
-    ${d?`<h4>${esc(name||'This place')}</h4>
+    <h4 data-tip="These are drawn over whichever photo is chosen above.">Drawn on top: any of them together</h4>
+    ${d?part('place',`${esc(name||'This place')}: outlines`,`${d.code?`${d.code} is the airport code of ${d.name}`:d.name||'This place'}, the place open in the panel on the right. Its taxiways, its flying area and what the next build would make, whether it is built or not.`,`
     ${check('taxi',`Taxiways and aprons${taxi?.loading?' (loading…)':taxi?.error?' (failed)':taxi?.data?` (${taxi.data.taxiways.length})`:''}`,'From OpenStreetMap: the tiles the game streams, made by this tool on demand.','#facc15')}
     ${check('area','Flying area','Where an aircraft may fly. Thick: seen from the ground. Dotted: from the chase and cockpit views. Edit it in the panel.',COLOURS.area)}
-    ${check('next','Next build (dashed)','Photo rings and streaming zone as the next build would make them. Buildings, trees and water only show once built.',COLOURS.next)}`:''}
-    ${pl?`<h4><label data-tip="Everything in this group: what the last build made."><input type="checkbox" data-layer="built" ${v.built?'checked':''}> Built scenery, v${pl.version}</label></h4>
+    ${check('next','Next build (dashed)','Photo rings and streaming zone as the next build would make them. Buildings, trees and water only show once built.',COLOURS.next)}`):''}
+    ${pl?part('built',`<input type="checkbox" data-layer="built" data-tip="Shows or hides everything in this group." ${v.built?'checked':''}> ${esc(name)}: built scenery, v${pl.version}`,`What the last build of ${d.name||name} made: what the game has. Photos are chosen above; this is what stands on them.`,`
     <div class="${v.built?'':'off'}">
     ${check('rings','Photo ring outlines','Where each built photo ends. Blue: far. Violet: near. Pink: pilot.',COLOURS.far)}
     ${check('zones','Terrain edge, streaming zone','Green: how far the place’s own ground reaches. Teal: where sharper world tiles stream.',COLOURS.zone)}
@@ -358,10 +383,10 @@ function renderLayerBox(data,taxi){
     ${check('trees',`Trees${trees}`,'Light green: broadleaf. Dark green: conifer. Olive: in swamps. Brown: scrub.',TREE_COLOURS.conifer)}
     ${check('water','Water','Where the game has water.','#0e74d6')}
     ${check('spawn','Aircraft start and pilot','Orange: the aircraft. Green: the RC pilot.','#ff8a3d')}
-    </div>${data?.error?`<div class="err">${esc(data.error)}</div>`:''}`:''}
-    <h4>All places</h4>
-    ${check('cov','Coverage','Every downloaded tile job (orange) and every built place’s photo rings (green).','#16a34a')}
+    </div>`)+(data?.error?`<div class="err">${esc(data.error)}</div>`:''):''}
+    ${check('cov','Coverage of all places','Every downloaded tile job (orange) and every built place’s photo rings (green).','#16a34a')}
   </details>`;
+  box.querySelectorAll('[data-chip]').forEach(b=>b.onclick=()=>shownLayers(name)[b.dataset.chip]?.hide());
   box.querySelectorAll('input[name=aerial]').forEach(r=>r.onchange=()=>{v.aerial=r.value;syncMapLayers();renderSources()});
   box.querySelectorAll('[data-layer]').forEach(c=>c.onchange=()=>{
     const k=c.dataset.layer; v[k]=c.checked;

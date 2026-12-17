@@ -8,11 +8,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Water in the US from the USGS National Hydrography Dataset (public domain, surveyed outlines:
       `hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer`, layers 9 and 12; leave out marshes,
       FType 466). Its service answered some requests with 502 on 2026-12-17, so keep ESA to fall back on.
-- [ ] Map layers: several show at once (the source picked in step 2, the built scenery) but the
-      selector marks only one. Make it clear which go together.
-- [ ] A tooltip on the "KTVL" title: what it means.
-- [ ] The KTVL and Built scenery sections of the layer selector start collapsed.
-- [ ] Built dates, and any other times shown, in local time with the time zone.
 
 ## Next
 - [P] Airport imagery fetcher: fit additional aerial imagery around airports into the ground

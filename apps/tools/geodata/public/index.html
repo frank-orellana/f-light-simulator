@@ -115,6 +115,11 @@ code{background:#eef2f6;padding:1px 4px;border-radius:4px;font-size:11.5px;user-
 #layerBox label i{width:9px;height:9px;border-radius:2px;flex:none}
 #layerBox input{margin:0;flex:none}
 #layerBox .off{opacity:.5}
+#layerBox .part{margin:3px 0}#layerBox .part>summary{font-size:11.5px;font-weight:600;color:#334155}#layerBox .part>summary input{vertical-align:-2px}
+#layerBox .part>label,#layerBox .part>div{margin-left:13px}
+#layerBox .chips{display:flex;flex-wrap:wrap;gap:4px}
+#layerBox .chip{display:inline-flex;align-items:center;gap:3px;max-width:100%;padding:1px 3px 1px 7px;border-radius:999px;background:#dbeafe;color:#1e40af;font-size:11px;font-weight:600;overflow-wrap:anywhere}
+#layerBox .chip button{border:0;background:none;padding:0 3px;color:inherit;font-size:13px;line-height:1;cursor:pointer}
 .area-handle{background:#e11d48;border:2px solid #fff;box-shadow:0 1px 5px rgba(15,23,42,.5)}
 .area-handle.move{border-radius:50%;cursor:move}.area-handle.size{border-radius:3px;cursor:nesw-resize}
 /* Places & Releases Manager Tab */
@@ -244,11 +249,14 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const api=(p,o)=>fetch(p,o).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.statusText);return j});
 const post=(p,b)=>api(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});
+/** A stored (UTC) time in this computer's time zone, the zone named. */
+const when=t=>{const d=new Date(t);return t&&!isNaN(d)?d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}):''};
+const clock=()=>new Date().toLocaleTimeString(undefined,{timeZoneName:'short'});
 const fmt=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':(b/1e3).toFixed(0)+' KB';
 const lon2x=(lon,z)=>Math.max(0,Math.min(2**z-1,Math.floor((lon+180)/360*2**z)));
 const lat2y=(lat,z)=>{const r=lat*Math.PI/180;return Math.max(0,Math.min(2**z-1,Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)))};
 const x2lon=(x,z)=>x/2**z*360-180, y2lat=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI;
-const S={tab:'explore',srcKind:'imagery',pmFilter:'all',pmQuery:'',loc:null,sources:[],probe:{},probing:false,probeSeq:0,src:null,sel:new Set(),est:null,overlay:null,previews:{},showNotRec:false,poi:null,view:{aerial:'none',built:false,rings:true,zones:true,buildings:true,trees:true,water:true,spawn:true,taxi:false,area:false,next:false,cov:false},buildSrc:'',areaEdit:undefined,areaEditing:false,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()},buildJob:null,buildWorld:true,buildFeatures:true,buildNoCache:false,buildClean:false,syncing:false,syncMsg:'',places:[],builderVersion:0,batchJob:null,batchWorld:true,batchAutoSync:true,batchSyncing:false,batchMsg:''};
+const S={tab:'explore',srcKind:'imagery',pmFilter:'all',pmQuery:'',loc:null,sources:[],probe:{},probing:false,probeSeq:0,src:null,sel:new Set(),est:null,overlay:null,previews:{},jobLabels:{},showNotRec:false,poi:null,view:{aerial:'none',built:false,rings:true,zones:true,buildings:true,trees:true,water:true,spawn:true,taxi:false,area:false,next:false,cov:false},buildSrc:'',areaEdit:undefined,areaEditing:false,featuredCodes:new Set(),rwyOverlay:{code:null,runways:[],ids:new Set()},buildJob:null,buildWorld:true,buildFeatures:true,buildNoCache:false,buildClean:false,syncing:false,syncMsg:'',places:[],builderVersion:0,batchJob:null,batchWorld:true,batchAutoSync:true,batchSyncing:false,batchMsg:''};
 
 // ---- top-level tab navigation
 function switchTab(next){
@@ -432,6 +440,7 @@ function runwayGeom(r){
 }
 
 function renderRunwayOverlay(fit=false){
+  syncMapLayers(); // its list of what is on the map
   rwyG.clearLayers();
   const ov=S.rwyOverlay;
   const active=(ov.runways||[]).filter(r=>ov.ids.has(r.id));
@@ -621,7 +630,7 @@ function renderPoiPanel(){
       :pl.syncState==='stale'
         ?`<span class="b caution" style="background:#dbeafe;color:#1e40af" data-tip="Local build (v${pl.version}) differs from the bundled copy in apps/web/public/places/${esc(pl.slug)}/ (v${pl.bundledVersion||'?'}). Click Sync to App (Bundle) to ship this update.">Needs sync (bundled v${pl.bundledVersion||'?'})</span>`
         :`<span class="b" style="background:#f1f5f9;color:#475569" data-tip="Built in data/places/${esc(pl.slug)}/ for local dev testing, not yet bundled into apps/web/public/places/. Click Sync to App (Bundle) when ready.">Draft only</span>`;
-    placeHtml=`<div class="row"><span class="b ok">Built v${pl.version}</span><span class="b ${pl.shippable?'ok':'blocked'}">${pl.shippable?'shippable':'not shippable'}</span>${syncBadge}${builderBadge}<span class="small">${fmt(pl.totalBytes)} · built ${esc((pl.built||'').slice(0,16).replace('T',' '))}</span></div>`+
+    placeHtml=`<div class="row"><span class="b ok">Built v${pl.version}</span><span class="b ${pl.shippable?'ok':'blocked'}">${pl.shippable?'shippable':'not shippable'}</span>${syncBadge}${builderBadge}<span class="small">${fmt(pl.totalBytes)} · built ${esc(when(pl.built))}</span></div>`+
       (pl.reasons?.length?`<div class="small err">${esc(pl.reasons.join('; '))}</div>`:'')+
       `<div class="row">${pl.bounds?`<button id="poiFpBtn" data-tip="What the last build made: photos, buildings, trees, water, start and pilot. Switch each in Map layers.">${fpOn?'Hide build on map':'Show build on map'}</button>`:''}<button id="poi3dBtn" class="primary" data-tip="Open this built place in the simulator's 3D POI Preview mode (http://localhost:5173/?preview=${esc(pl.slug)}) with live FPS, load times, and scene stats. Requires 'pnpm --filter @f-light/web dev' running.">3D Preview</button><a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/place.json" class="small">place.json</a> · <a target="_blank" href="/places/${encodeURIComponent(pl.slug)}/ATTRIBUTION.txt" class="small">ATTRIBUTION.txt</a></div>`+
       (rings?`<div class="thumbs">${rings}</div>`:'')+
@@ -878,7 +887,7 @@ async function syncPoiToApp(slug){
   renderPoiPanel();
   try{
     const r=await post('/api/sync-place',{slug});
-    const ts=new Date().toLocaleTimeString();
+    const ts=clock();
     const filesTxt=r.files?`, ${r.files} files`:'';
     S.syncMsg=`Sync done (${ts}) — copied ${r.slug} v${r.version} (${fmt(r.bytes)}${filesTxt}) to apps/web/public/places/ and updated index.json.`;
     const code=(S.poi?.code||S.poi?.local||'').toUpperCase();
@@ -1060,7 +1069,7 @@ function renderPlacesManager(){
         const feats=(p.featureKinds||[]).join(', ');
         const syncDis=!p.shippable||running||S.batchSyncing||p.syncState==='synced';
         return `<tr>`+
-          `<td><div><span class="b cov">${esc(p.icao||p.slug)}</span><b>${esc(p.name)}</b></div><div class="small"><code>${esc(p.slug)}</code> · built ${esc((p.built||'').slice(0,10))}</div></td>`+
+          `<td><div><span class="b cov">${esc(p.icao||p.slug)}</span><b>${esc(p.name)}</b></div><div class="small"><code>${esc(p.slug)}</code> · built ${esc(when(p.built))}</div></td>`+
           `<td><div>${shipBdg}</div><div style="margin-top:3px">${licBdg}</div></td>`+
           `<td>${bldBdg}<div class="small" style="margin-top:2px">place v${p.version}</div></td>`+
           `<td><div class="small"><b>${esc(p.imagerySource||'none')}</b> · ${esc(ringTxt)}</div><div class="small">${esc(dzTxt)}${feats?` · ${esc(feats)}`:''}</div></td>`+
@@ -1153,7 +1162,7 @@ async function runSyncAll(onlyNeeded){
   renderPlacesManager();
   try{
     const r=await post('/api/sync-all',{onlyNeeded});
-    const ts=new Date().toLocaleTimeString();
+    const ts=clock();
     if(r.synced?.length){
       const names=r.synced.map(x=>`${x.slug} v${x.version}`).join(', ');
       S.batchMsg=`Sync done (${ts}) — synced ${r.synced.length} place(s): ${names} (${fmt(r.totalBytes)}) to apps/web/public/places/.`;
@@ -1376,6 +1385,7 @@ const JOB_STATUS_TIP={
   interrupted:'Server restarted while this job was running. Click "Resume / retry" to continue.'
 };
 let jt;async function pollJobs(){clearTimeout(jt);let jobs=[];try{jobs=await api('/api/jobs')}catch{}
+  for(const j of jobs)S.jobLabels[j.id]=j.label;
   $('#jobs').innerHTML=jobs.length?jobs.map(j=>{const st=j.stats,done=st.ok+st.missing+st.failed,pct=st.total?Math.round(done/st.total*100):0,run=j.running;
     return `<div class=job><b>${esc(j.label)}</b> · ${esc(j.source_name)} · <span class="tip" data-tip="Downloaded Web Mercator zoom range (min–max).">z${j.zmin}–${j.zmax}</span><br><span class="tip ${/error|abort/.test(j.status)?'err':j.status==='completed'?'ok':''}" data-tip="${esc(JOB_STATUS_TIP[j.status]||j.status)}">${esc(j.status)}</span> <span class="tip" data-tip="Processed tiles (saved + missing + failed) out of total planned tiles.">${done.toLocaleString()}/${st.total.toLocaleString()} (${pct}%)</span> · <span class="tip" data-tip="Total disk size of saved tiles in this job.">${fmt(st.bytes)}</span> · <span class="tip" data-tip="Tiles where the server returned 404/204 (or outside source region). Logged in missing.jsonl and skipped on resume — not an error.">missing ${st.missing}</span> · <span class="tip" data-tip="Tiles that failed after retries (HTTP error, timeout, or non-image response). Use 'Resume / retry' to retry them.">failed ${st.failed}</span>${st.tiny?` · <span class="tip" data-tip="Saved tiles that appear solid/blank (under 1.2 KB or uniform solid-color JPEG). Still saved on disk and counted in manifest.json.">blank-ish ${st.tiny}</span>`:''}
     <div class=bar><i style="width:${pct}%"></i></div>${j.abort_reason?`<div class=err>${esc(j.abort_reason)}</div>`:''}
@@ -1383,8 +1393,8 @@ let jt;async function pollJobs(){clearTimeout(jt);let jobs=[];try{jobs=await api
     <div class=row>${run?`<button onclick="jobAct('${j.id}','cancel')" data-tip="Stop this job cleanly after in-flight tiles finish and update manifest.json + tiles.jsonl.">Cancel</button>`:`<button onclick="jobAct('${j.id}','resume')" data-tip="Continue this job, skipping tiles already saved on disk and known 404s in missing.jsonl, and retrying any remaining/failed tiles.">Resume / retry</button>`}<button onclick="preview('${j.id}','${j.folder}','${j.ext}',${j.zmin},${j.zmax})" data-tip="Overlay the locally downloaded tiles from disk on the map (above the live source preview) to inspect what was saved.">${S.previews[j.id]?'Hide':'Preview'} on map</button></div></div>`}).join(''):'No jobs yet.';
   if(jobs.some(j=>j.running))jt=setTimeout(pollJobs,1500)}
 async function jobAct(id,a){await post(`/api/jobs/${id}/${a}`,{});pollJobs()}
-function preview(id,folder,ext,zmin,zmax){if(S.previews[id]){map.removeLayer(S.previews[id]);delete S.previews[id]}
-  else{S.previews[id]=L.tileLayer(`/dl/${encodeURIComponent(folder)}/tiles/{z}/{x}/{y}.${ext}`,{minNativeZoom:zmin,maxNativeZoom:zmax,maxZoom:22,zIndex:10,errorTileUrl:'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}).addTo(map)}pollJobs();renderPoiPanel()}
+function preview(id,folder,ext,zmin,zmax){if(S.previews[id]){map.removeLayer(S.previews[id].layer);delete S.previews[id]}
+  else{S.previews[id]={label:S.jobLabels[id]||S.poi?.tileJobs?.find(j=>j.id===id)?.label||id,layer:L.tileLayer(`/dl/${encodeURIComponent(folder)}/tiles/{z}/{x}/{y}.${ext}`,{minNativeZoom:zmin,maxNativeZoom:zmax,maxZoom:22,zIndex:10,errorTileUrl:'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}).addTo(map)}}pollJobs();syncMapLayers();renderPoiPanel()}
 init();pollJobs();
 // ---- live reload (reloads browser when index.html, SQLite sources, or server.ts updates)
 let bootId=null;
@@ -1430,7 +1440,7 @@ async function openSrcEdit(id){
 function srcDlgMsg(text,err){$('#srcDlgMsg').textContent=text;$('#srcDlgMsg').className='small'+(err?' err':'')}
 $('#addSrcBtn').onclick=()=>openSrcEdit(null);
 $('#sfCancel').onclick=()=>$('#srcDlg').close();
-$('#sfToday').onclick=()=>{$('#sf_verified_on').value=new Date().toISOString().slice(0,10)};
+$('#sfToday').onclick=()=>{$('#sf_verified_on').value=new Date().toLocaleDateString('sv')};
 $('#srcForm').onsubmit=async e=>{
   e.preventDefault();
   const body={};for(const k of SF_FIELDS){if(k==='id'&&srcEditId)continue;body[k]=$('#sf_'+k).value}
