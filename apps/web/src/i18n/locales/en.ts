@@ -77,11 +77,8 @@ export const en = {
     rpmUnit: 'rpm',
     flaps: 'Flaps', // shown with the flight data while they are down
     // Dev builds only: speed measured from ground covered per real second, and sim time per real time.
-    devSpeed: 'Real',
-    devSimRate: (rate: string) => `sim ${rate}×`,
-    // Dev builds only: a frame's cost in ms of script and GPU, draw calls and thousands of triangles.
-    devCost: (c: { cpu: string; sim: string; scenery: string; gpu: string; draws: string; triangles: string }) =>
-      `cpu ${c.cpu} (sim ${c.sim}, scenery ${c.scenery}) · gpu ${c.gpu} · ${c.draws} draws · ${c.triangles}k tris`,
+    // And a frame's cost: script and GPU, draw calls and triangles.
+    dev: { speed: 'Real', simRate: 'Sim rate', cpu: 'CPU', sim: 'Sim', scenery: 'Scenery', gpu: 'GPU', draws: 'Draws', triangles: 'Triangles' },
     rotor: 'Rotor', // a helicopter's rotor speed
     background: 'Background',
     allElements: 'All elements',
@@ -90,7 +87,7 @@ export const en = {
     units: 'Units',
     unitNames: { metric: 'Metric (m, km/h)', imperial: 'Imperial (ft, mph)', knots: 'Aviation (ft, knots)' },
     heading: (degrees: string) => `HDG ${degrees}°`,
-    fps: (fps: string, ms: string) => `${fps} fps · ${ms} ms`,
+    fps: 'fps',
     layout: 'Layout',
     layoutNote: 'Place the elements where you want them and set their size. Airplanes, helicopters and drones each keep their own layout, and portrait and landscape screens each their own.',
     editLayout: 'Edit layout',

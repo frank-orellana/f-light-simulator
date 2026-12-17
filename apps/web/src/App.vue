@@ -1236,7 +1236,8 @@ const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
 /** Throttle above which the fly timer runs, as Betaflight's (which counts above its idle). */
 const FLY_TIMER_THROTTLE = 0.05;
 let lastSimTime = 0;
-let nextFpsReadout = 0;
+let nextFpsReadout = 0, nextDevReadout = 0;
+const devCost = { ...status.devCost }; // before it is shown
 let frameTime = 0; // s, averaged over the last frames
 let lastFlap = 0; // rad: the flaps' angle last frame, for the flap motor's sound
 let flapSoundAt = 0; // ms (performance.now): a lever moved smoothly sounds once, not every frame
@@ -1368,12 +1369,15 @@ function frame(elapsed: number) {
     const { real, simRate } = speedCheck.update(s.position, session.sim.time, running);
     if (renderer) {
       const { cpu, sim, scenery, draws, triangles, gpu } = renderer.cost();
-      const to = status.devCost;
-      for (const [key, v] of [['cpu', cpu], ['sim', sim], ['scenery', scenery]] as const) to[key] += (v - to[key]) * 0.05;
-      Object.assign(to, { gpu: gpu ?? 0, draws, triangles });
+      for (const [key, v] of [['cpu', cpu], ['sim', sim], ['scenery', scenery]] as const) devCost[key] += (v - devCost[key]) * 0.05;
+      Object.assign(devCost, { gpu: gpu ?? 0, draws, triangles });
     }
-    status.devSpeed = real;
-    status.devSimRate = simRate;
+    if (performance.now() >= nextDevReadout) { // each frame, they were a blur
+      Object.assign(status.devCost, devCost);
+      status.devSpeed = real;
+      status.devSimRate = simRate;
+      nextDevReadout = performance.now() + 500;
+    }
   }
   const flap = s.parts?.flap ?? 0;
   if (running && Math.abs(flap - lastFlap) > 0.01 && performance.now() - flapSoundAt > 500) {
