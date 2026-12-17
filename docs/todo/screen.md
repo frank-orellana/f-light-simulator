@@ -2,6 +2,24 @@
 
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Screen. Finished items go to [DONE.md](../others/DONE.md).
 
+- [ ] Frank's list of 2026-12-17 (the geodata part is in geodata.md, the loading part in bugs.md):
+      - [ ] Pause the sound while the screen is hidden.
+      - [ ] Ultra graphics: High stays about as it is; Ultra, for high-end devices, shows more
+        terrain, building and tree detail and better textures. First the menu entry and what is
+        cheap to do; list the rest here.
+      - [ ] Improve the flaps OSD element.
+      - [ ] Look left/right and up/down hints: just an arrowhead blinking where the player must
+        press, orange, then green when done.
+      - [ ] Map names don't show in portrait on a phone.
+      - [ ] A way to rotate the screen while in fullscreen.
+      - [ ] Welcome screen: a shorter wait (3 s) when it isn't the first visit, loading what is
+        needed next meanwhile.
+      - [ ] Frame rate overlay: confirm its detail is dev only, lay it out vertically, and stop the
+        flicker (it changes size all the time).
+      - [ ] Pilot (ground) view: it says "The ground view zooms itself" but never does. Zoom by
+        itself for planes and for the remote, and let the player zoom.
+      - [ ] Ground view: which field of view is it? Trees look closer than they are.
+      - [ ] RC flying area: as far as the point where the radio's picture is lost in snow.
 - [ ] In-game menu follow-ups (the implemented menu and Settings are in DONE.md):
       - [ ] Controller focus and A/B hints on the selection screens.
       - [ ] A mission screen (missions aren't playable yet).

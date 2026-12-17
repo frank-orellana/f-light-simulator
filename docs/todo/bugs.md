@@ -9,6 +9,9 @@ Known issues, to deal with later:
       video, fixed on 2026-12-15 (DONE.md). See TREES.md, Steps 1 and 2.
       RC view measured again on 2026-12-15: Quest 3 High 64, Medium 90 (its cap). Budget phone
       (PowerVR, 7 to 14 before) Low 24, Medium 17.
+- [ ] Selection screen: the model takes 15 s to show on the BV and kPad phones, 8 s on the S21
+      Ultra, before a map is even chosen; and changing the map loads the model again
+      (2026-12-17, Frank).
 - [ ] Dev server, dev only:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.

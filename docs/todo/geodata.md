@@ -2,6 +2,14 @@
 
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Maps and content. Finished items go to [DONE.md](../others/DONE.md).
 
+## Frank's list of 2026-12-17
+- [ ] Water at the Tahoe airport (KTVL) is wrong: another source, or correcting it by hand?
+- [ ] Map layers: several show at once (the source picked in step 2, the built scenery) but the
+      selector marks only one. Make it clear which go together.
+- [ ] A tooltip on the "KTVL" title: what it means.
+- [ ] The KTVL and Built scenery sections of the layer selector start collapsed.
+- [ ] Built dates, and any other times shown, in local time with the time zone.
+
 ## Next
 - [P] Airport imagery fetcher: fit additional aerial imagery around airports into the ground
       pipeline (`pnpm build-place`, cached in `data/cache/build`):
