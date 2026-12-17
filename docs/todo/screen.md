@@ -9,7 +9,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Improve the flaps OSD element.
       - [ ] Look left/right and up/down hints: just an arrowhead blinking where the player must
         press, orange, then green when done.
-      - [ ] Map names don't show in portrait on a phone.
       - [ ] A way to rotate the screen while in fullscreen.
       - [ ] Welcome screen: a shorter wait (3 s) when it isn't the first visit, loading what is
         needed next meanwhile.

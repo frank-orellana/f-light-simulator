@@ -898,7 +898,8 @@ h3.label { font-size: 17px; }
 }
 .maps {
   flex: 1; min-height: 0; overflow: auto; padding: 16px; align-content: start;
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px;
+  /* As high as each card needs: rows that may shrink cut off the names when one column is too long. */
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); grid-auto-rows: max-content; gap: 16px;
 }
 .maps button { padding: 0; overflow: hidden; text-align: left; border: 3px solid #2c3d4e; }
 .maps [aria-pressed='true'] { border-color: #ff8a3d; }
