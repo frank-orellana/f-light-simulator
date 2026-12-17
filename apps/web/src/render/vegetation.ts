@@ -675,10 +675,22 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
       const tiles = nearOnly ? near : far, tinted = looks.map((c) => [c[0], c[1], c[2], kind]);
       for (const { sources } of levels) for (const source of sources[kind]) tiles.get(source)!.add(x, z, matrix, ...tinted);
     },
-    build(): Planted {
-      const built = (tiles: typeof far) => [...tiles].map(([source, set]) => ({ source, ...set.build() }));
-      const farParts = built(far), nearParts = near === far ? [] : built(near);
-      for (const source of far.keys()) source.dispose(false, false); // not the materials: the tiles use them
+    /** Makes the tiles one at a time, yielding each mesh. Left halfway, the materials go too. */
+    *build(): Generator<Mesh, Planted> {
+      let whole = false;
+      const built = function* (tiles: typeof far) {
+        const parts = [];
+        for (const [source, set] of tiles) parts.push({ source, ...yield* set.steps() });
+        return parts;
+      };
+      let farParts, nearParts;
+      try {
+        farParts = yield* built(far);
+        nearParts = near === far ? [] : yield* built(near);
+        whole = true;
+      } finally {
+        for (const source of far.keys()) source.dispose(false, !whole); // whole: the tiles use the materials
+      }
       const parts = [...farParts, ...nearParts];
       return {
         meshes: parts.flatMap((p) => p.meshes),
@@ -716,14 +728,20 @@ export function loadTreeFile(file: string): Promise<FileTree[]> {
   return trees;
 }
 
+/** ms of planting at a time (plantTrees), the page answering in between. */
+const SLICE = 8;
+
 /**
  * Trees (core FieldMap.treeFile) as the models above, each standing as core treeShape
  * says (the physics makes the same solid), coloured by its species in summer and autumn.
  * share: the part of them drawn far away; the others are in tiles of their own (near), shown
  * only near the camera or the aircraft.
+ * A map has thousands of tiles, seconds of work on a phone: made a little each frame, hidden.
+ * Nothing once stopped() says so.
  */
-export function plantTrees(
+export async function plantTrees(
   scene: Scene, trees: readonly (Tree & { seed?: number })[], map: FieldMap, share: number, reach: number, scenery: SceneryDetail, models: Trees,
+  stopped: () => boolean,
 ) {
   const planted = planter(scene, models, scenery, reach, share < 1);
   const turn = new Quaternion(), size = new Vector3(), centre = new Vector3();
@@ -739,7 +757,22 @@ export function plantTrees(
     const matrix = Matrix.Compose(size.set(wide, tall, deep), turn, centre.set(t.x, ground, t.z));
     planted.add(t.x, t.z, matrix, !treeShown(i, share), TREE_KINDS.indexOf(kind), summer, autumn);
   }
-  const built = planted.build();
+  const steps = planted.build(), made: Mesh[] = [];
+  let built: Planted | undefined, until = performance.now() + SLICE;
+  while (!built) {
+    const step = steps.next();
+    if (step.done) { built = step.value; break; }
+    step.value.setEnabled(false);
+    made.push(step.value);
+    if (performance.now() < until) continue;
+    await new Promise((r) => setTimeout(r));
+    if (stopped()) {
+      for (const mesh of made) mesh.dispose();
+      steps.return(undefined as never);
+      return undefined;
+    }
+    until = performance.now() + SLICE;
+  }
   const looks: Record<Season, number> = { summer: 0, autumn: 1 };
   return { ...built, show: (season: Season) => built.show(looks[season]) };
 }

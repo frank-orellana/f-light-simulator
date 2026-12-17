@@ -4,7 +4,7 @@
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import type { Matrix } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 
 /** Side of the tiles of houses and the old trees, in metres. */
 export const TILE = 500;
@@ -27,6 +27,23 @@ export function instances(mesh: Mesh, transforms: readonly Matrix[]) {
 }
 
 /**
+ * A mesh with the same material and a copy of the geometry (instances are kept in the geometry:
+ * shared, every tile would draw the last's). Not Mesh.clone: it walks every property there is,
+ * some 5 ms a tile on a phone, seconds for a map's trees.
+ */
+function copyOf(source: Mesh, name: string) {
+  const mesh = new Mesh(name, source.getScene());
+  source.geometry!.copy(name).applyToMesh(mesh);
+  mesh.material = source.material;
+  mesh.sideOrientation = source.sideOrientation;
+  mesh.hasVertexAlpha = source.hasVertexAlpha;
+  mesh.alphaIndex = source.alphaIndex;
+  mesh.isPickable = source.isPickable;
+  mesh.receiveShadows = source.receiveShadows;
+  return mesh;
+}
+
+/**
  * Copies of one mesh, gathered into tiles of side metres by where they stand: a copy of the
  * mesh per tile, each one draw call, hidden from cameras farther than reach.
  * Colours: per copy, one list per look (season), the first shown, in the instance
@@ -45,10 +62,14 @@ export function tiled(source: Mesh, reach: number, side = TILE, colour = 'color'
     },
     /** The tiles' meshes, and what shows look i on all of them. Then dispose of the source. */
     build() {
+      const steps = this.steps();
+      for (;;) { const step = steps.next(); if (step.done) return step.value; }
+    },
+    /** The same a tile at a time, each mesh as it is made: for many, over several frames. */
+    *steps() {
       const meshes: Mesh[] = [], shows: ((look: number) => void)[] = [];
       for (const [key, { matrices, looks }] of tiles) {
-        const mesh = source.clone(`${source.name}@${key}`);
-        mesh.makeGeometryUnique(); // instances are kept in the geometry: shared, every tile would draw the last's
+        const mesh = copyOf(source, `${source.name}@${key}`);
         instances(mesh, matrices);
         if (reach !== Infinity) mesh.addLODLevel(reach + side * 0.71, null);
         if (looks.length) {
@@ -57,6 +78,7 @@ export function tiled(source: Mesh, reach: number, side = TILE, colour = 'color'
           shows.push((look) => { colours.set(looks[look]); mesh.thinInstanceBufferUpdated(colour); });
         }
         meshes.push(mesh);
+        yield mesh;
       }
       return { meshes, show: (look: number) => { for (const s of shows) s(look); } };
     },

@@ -421,7 +421,7 @@ export function buildField(
   // Trees, the map's and those from a file (FieldMap.treeFile): planted when the file and
   // the models have loaded (none if they fail: the photo still shows the woods).
   let removed = false;
-  void Promise.all([map.treeFile ? loadTreeFile(map.treeFile) : [], loadTrees(scene, scenery)]).then(([fromFile, models]) => {
+  void Promise.all([map.treeFile ? loadTreeFile(map.treeFile) : [], loadTrees(scene, scenery)]).then(async ([fromFile, models]) => {
     if (removed) return;
     if (onTreeBox) {
       const box = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
@@ -431,7 +431,8 @@ export function buildField(
       }
       onTreeBox(fromFile.length ? box : undefined);
     }
-    const planted = plantTrees(scene, [...map.trees, ...fromFile], map, share, treeReach, scenery, models);
+    const planted = await plantTrees(scene, [...map.trees, ...fromFile], map, share, treeReach, scenery, models, () => removed);
+    if (!planted) return;
     for (const mesh of planted.meshes) mesh.freezeWorldMatrix();
     meshes.push(...planted.meshes);
     treeCasters.push(...planted.casters);
