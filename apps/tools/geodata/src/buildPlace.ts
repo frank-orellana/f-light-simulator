@@ -365,7 +365,7 @@ if (doStep('terrain')) {
 }
 if (features && doStep('features')) {
   markStep('Features');
-  await buildFeatures({ slug: recipe.slug, origin, outDir }, features);
+  await buildFeatures({ slug: recipe.slug, origin, outDir, pilot: [pilot[0], pilot[2]] }, features);
 }
 
 if (worldKm !== undefined) {

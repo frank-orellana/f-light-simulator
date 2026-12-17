@@ -121,8 +121,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Find a source of forest type that may ship (e.g. US LANDFIRE or NLCD, Copernicus elsewhere).
       - [ ] Built places' trees from it.
       - [ ] World tree tiles from it.
-- [ ] Trees around the pilot at large airports: `treeReach` is 1 km around the reference point, so
-      Lake Tahoe's start (1.15 km north) has no near trees. Centre it on the pilot, or widen it.
 - [ ] Test remaining European/international WMS/WMTS sources to confirm magic-byte sniffing,
       blank-tile detection, and region bounds behave cleanly.
 - [ ] *(maybe)* Split `public/index.html` JS/CSS into separate static files if the admin UI grows

@@ -18,8 +18,9 @@ export const INDEX_SCHEMA = 1;
  *   4: FAA NASR runway markings, PAPI/VASI, lighting, windsock, and OurAirports frequencies/navaids
  *   5: auto-scaled imagery rings for large airports and high-detail streaming zones (z14–z15)
  *   6: trees.bin is a tree file with a header, species and tiles ('FLTE'); place schema 2
+ *   7: trees in a square round the pilot, not the reference point (the tree file counted from it)
  */
-export const BUILDER_VERSION = 6;
+export const BUILDER_VERSION = 7;
 export const BUILDER_ID = `geodata build-place ${BUILDER_VERSION}`;
 
 /** Extracts the trailing integer version from a manifest's `builder` string (0 if unknown). */
