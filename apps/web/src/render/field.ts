@@ -381,6 +381,13 @@ export function buildField(
   // Where the camera and the aircraft were when the tree tiles were last shown or hidden.
   const lastEye = new Vector3(Infinity, 0, 0), lastAircraft = new Vector3(Infinity, 0, 0);
   let treesShown = true, buildingsShown = true, version = ++versions;
+  // The tiles' boxes, which never move: asking each mesh for its own took 12 ms a pass on a slow processor.
+  let boxes: { mesh: Mesh; tree: boolean; near: boolean; far: number; x0: number; z0: number; x1: number; z1: number }[] = [];
+  /** Level distance from p to the box, squared, m. */
+  const apart = (b: typeof boxes[number], { x, z }: Vector3) => {
+    const dx = x < b.x0 ? b.x0 - x : x > b.x1 ? x - b.x1 : 0, dz = z < b.z0 ? b.z0 - z : z > b.z1 ? z - b.z1 : 0;
+    return dx * dx + dz * dz;
+  };
   // What the scene looks through for each camera every frame: every mesh but the tiles
   // out of reach. Babylon does some work for every candidate, disabled or not, before it
   // skips it: thousands of tiles cost milliseconds a frame on a phone.
@@ -449,14 +456,20 @@ export function buildField(
       if (Vector3.DistanceSquared(eye, lastEye) < MOVED ** 2 && Vector3.DistanceSquared(aircraft, lastAircraft) < MOVED ** 2) return;
       lastEye.copyFrom(eye);
       lastAircraft.copyFrom(aircraft);
-      for (const [mesh, far] of reaches) {
-        const seen = Math.min(levelDistance(mesh, eye.x, eye.z), levelDistance(mesh, aircraft.x, aircraft.z));
-        mesh.setEnabled((isTree.has(mesh) ? treesShown : buildingsShown) && seen <= far + 2 * MOVED); // either may move MOVED before the next pass
+      if (boxes.length !== reaches.size) {
+        const nearOnes = new Set(near);
+        boxes = [...reaches].map(([mesh, far]) => {
+          const { minimumWorld: min, maximumWorld: max } = mesh.getBoundingInfo().boundingBox;
+          return { mesh, tree: isTree.has(mesh), near: nearOnes.has(mesh), far: (far + 2 * MOVED) ** 2, x0: min.x, z0: min.z, x1: max.x, z1: max.z }; // either may move MOVED before the next pass
+        });
+      }
+      for (const box of boxes) {
+        const { mesh } = box, away = Math.min(apart(box, eye), apart(box, aircraft));
+        const shown = (box.tree ? treesShown : buildingsShown) && away <= box.far;
+        if (mesh.isEnabled(false) !== shown) mesh.setEnabled(shown);
+        if (box.near) mesh.isVisible = away <= dense * dense;
       }
       stale = true;
-      for (const mesh of near) {
-        mesh.isVisible = levelDistance(mesh, eye.x, eye.z) <= dense || levelDistance(mesh, aircraft.x, aircraft.z) <= dense;
-      }
     },
     showTrees(shown) {
       treesShown = shown;
