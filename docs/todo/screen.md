@@ -6,9 +6,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Ultra graphics: High stays about as it is; Ultra, for high-end devices, shows more
         terrain, building and tree detail and better textures. First the menu entry and what is
         cheap to do; list the rest here.
-      - [ ] Pilot (ground) view: it says "The ground view zooms itself" but never does. Zoom by
-        itself for planes and for the remote, and let the player zoom.
-      - [ ] Ground view: which field of view is it? Trees look closer than they are.
 - [ ] In-game menu follow-ups (the implemented menu and Settings are in DONE.md):
       - [ ] Controller focus and A/B hints on the selection screens.
       - [ ] A mission screen (missions aren't playable yet).

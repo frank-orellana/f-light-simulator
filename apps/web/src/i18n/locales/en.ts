@@ -20,7 +20,7 @@ export const en = {
   // fpv: a drone's cockpit view, through its camera.
   views: { ground: 'Ground', cockpit: 'Cockpit', onboard: 'Onboard', chase: 'Chase', fpv: 'FPV' },
   zoomHint: (view: string, angle: string, change: string) => `${view} field of view: ${angle} (${change})`,
-  zoomGround: 'The Ground view zooms by itself.',
+  zoomTimes: (view: string, times: string) => `${view} zoom: ${times}×`,
   settings: 'Settings',
   close: 'Close',
   settingsTabs: { general: 'General', controls: 'Controls', graphics: 'Graphics', osd: 'On-screen display', account: 'Account' },
@@ -133,7 +133,7 @@ export const en = {
     antialias: 'Anti-aliasing',
     antialiasNote: 'Smooths jagged edges. Changing it restarts the 3D view.',
     fov: 'Field of view',
-    fovNote: 'Wider or narrower than each aircraft\'s own setting.',
+    fovNote: 'Wider or narrower than each aircraft\'s own setting. The Ground view zooms by itself to keep the aircraft in sight; this is on top of that.',
     degrees: (n: string) => `${n}°`,
   },
   keyboard: 'Keyboard',

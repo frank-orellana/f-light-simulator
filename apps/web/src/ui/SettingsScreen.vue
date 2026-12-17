@@ -12,7 +12,7 @@ import {
   type ControllerProfile, type Profile, type TouchMode,
 } from '@f-light/core/profile';
 import {
-  FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, GRAPHICS_PRESETS, OSD_ITEMS, PLACED_OSD_ITEMS, RENDER_SCALES, SCENERY_DETAILS,
+  groundZoom, FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, GRAPHICS_PRESETS, OSD_ITEMS, PLACED_OSD_ITEMS, RENDER_SCALES, SCENERY_DETAILS,
   SEASONS, SHADOW_DETAILS, UNITS, VIDEO_QUALITIES, osdOpacity, presetOf, withPreset, type FlightDataField, type FovView,
   type GraphicsSettings, type OsdItem, type OsdSettings, type PlacedOsdItem, type RenderScale,
 } from '@f-light/core/settings';
@@ -414,7 +414,7 @@ async function importFile(e: Event) {
                   type="range" :min="-FOV_RANGE" :max="FOV_RANGE" step="1" :value="profile.graphics.fov[v]" :aria-label="t.views[v]"
                   @input="setFov(v, Number(($event.target as HTMLInputElement).value))"
                 >
-                <output>{{ signedDegrees(profile.graphics.fov[v]) }}</output>
+                <output>{{ v === 'ground' ? `${groundZoom(profile.graphics.fov[v]).toFixed(1)}×` : signedDegrees(profile.graphics.fov[v]) }}</output>
               </div>
             </div>
             <p class="note">{{ t.graphics.fovNote }}</p>

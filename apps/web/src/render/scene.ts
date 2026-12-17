@@ -116,7 +116,7 @@ export interface Renderer {
   /** Dev preview: active camera world position [x, y, z]. */
   cameraPosition(): Vec3;
   /** The field of view drawn for a view with this change applied, in degrees. */
-  fieldOfView(view: FovView, changeDegrees: number): number;
+  fieldOfView(view: Exclude<FovView, 'ground'>, changeDegrees: number): number;
   /**
    * Where a world point is on screen, as the main camera last saw it: x and y -1..1 from the
    * centre (right, up), stretched past 1 off screen; ahead false when it is behind the camera

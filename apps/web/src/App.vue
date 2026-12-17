@@ -35,7 +35,7 @@ import { TrainingRunner, type ResolvedSpawn, type TrainingSnapshot } from '@f-li
 import { findTutorial } from '@f-light/core/tutorials';
 import { applySetup, withSetup, type AircraftSetup } from '@f-light/core/setup';
 import {
-  FOV_RANGE, emptyOsdLayout, heldAt30, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings,
+  FOV_RANGE, emptyOsdLayout, groundZoom, heldAt30, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings,
   type Orientation, type OsdPlacement, type OsdSettings, type PlacedOsdItem, type Season,
 } from '@f-light/core/settings';
 import { syncingProfileStore } from './platform/syncProfileStore';
@@ -1389,10 +1389,10 @@ function frame(elapsed: number) {
   const flap = s.parts?.flap ?? 0;
   status.flap = flap;
   status.flapMax = flownFlapMax.value;
-    flapSoundAt = performance.now();
-  }
   if (running && Math.abs(flap - lastFlap) > 0.01 && performance.now() - flapSoundAt > 500) {
     sound.play('flaps', profile.value.soundVolume);
+    flapSoundAt = performance.now();
+  }
   lastFlap = flap;
   sound.update(running ? soundLevels(s) : null, running && status.stall, s.crashed, profile.value.soundVolume, elapsed, flownDrone.value);
   return s;
@@ -1546,13 +1546,13 @@ watch(view, (v) => { if (flying.value) showHint(t.inGame.viewToast(t.views[flown
 watch(speed, (x) => { if (flying.value) showHint(t.inGame.speedToast(`${x}×`)); });
 function zoomBy(degrees: number) {
   const current = view.value;
-  if (current === 'ground') {
-    showHint(t.zoomGround); // that view zooms by itself
-    return;
-  }
   const fov = profile.value.graphics.fov;
   zoomRaw = Math.max(-FOV_RANGE, Math.min(FOV_RANGE, (zoomRaw ?? fov[current]) + degrees));
   fov[current] = Math.round(zoomRaw);
+  if (current === 'ground') { // its angle follows the aircraft's distance: the player's part only
+    showHint(t.zoomTimes(t.views.ground, groundZoom(fov.ground).toFixed(1)));
+    return;
+  }
   // The angle itself, not only the change: zooming out always makes it larger.
   const angle = Math.round(renderer?.fieldOfView(current, fov[current]) ?? 0);
   const name = t.views[flownFpv.value && current === 'cockpit' ? 'fpv' : current];

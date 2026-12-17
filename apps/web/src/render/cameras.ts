@@ -7,7 +7,7 @@ import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { AirplaneLook } from '@f-light/core/aircraft';
-import type { FovView } from '@f-light/core/settings';
+import { groundZoom, type FovView } from '@f-light/core/settings';
 import { lookAhead, type Look } from '@f-light/core/look';
 
 /** ground: standing beside the runway; onboard: camera on top of the fuselage; chase: follows behind. */
@@ -35,9 +35,22 @@ export const PILOT = new Vector3(0, 1.7, 0);
  * Field of view in radians: the view's own value plus the player's change. Vertical,
  * except onboard, which is horizontal (see fovMode in update).
  */
-export function fieldOfView(look: AirplaneLook | undefined, view: FovView, changeDegrees: number) {
+export function fieldOfView(look: AirplaneLook | undefined, view: Exclude<FovView, 'ground'>, changeDegrees: number) {
   const own = { cockpit: look?.cockpit.fpv?.fov ?? 1.2, onboard: look?.onboard.fov ?? 1.3, chase: 0.9 }[view];
   return Math.max(0.2, own + changeDegrees * DEG);
+}
+
+// The ground view's field of view, vertical, rad. Near the pilot it is about as wide as eyes
+// would have it on a screen; it narrows as the aircraft goes away, to keep its span at SEEN of
+// the view's height, down to a long lens. Any narrower than needed, and the trees behind look
+// close by.
+const WIDEST = 0.8, LONG_LENS = 0.25, SEEN = 1 / 30;
+export function groundFieldOfView(look: AirplaneLook | undefined, distance: number, changeDegrees: number) {
+  const span = look?.span ?? 1.4;
+  // The long lens is longer for small aircraft (a whoop), so they stay in sight.
+  const longest = LONG_LENS * Math.max(0.12, Math.min(1, span / 1.4));
+  const own = Math.max(longest, Math.min(WIDEST, span / SEEN / distance));
+  return Math.max(0.01, Math.min(1.4, own / groundZoom(changeDegrees)));
 }
 
 export interface CameraRig {
@@ -157,12 +170,7 @@ export function createCameraRig(
     if (view === 'ground' || !aircraft) {
       // Standing beside the runway (an RC pilot or a spectator), eyes following the aircraft.
       lookAt(PILOT, plane.position.clone());
-      // Zoomed in on far aircraft: smaller ones (a whoop) closer, so they stay in sight. The
-      // narrowest view (a long lens) narrows with size too: a whoop still fills a tenth of
-      // the height 30 m out.
-      const distance = Vector3.Distance(camera.position, plane.position);
-      const small = Math.min(1, (aircraft?.span ?? 1.4) / 1.4);
-      camera.fov = Math.max(0.25 * Math.max(small, 0.12), Math.min(0.9, 10 * small / distance));
+      camera.fov = groundFieldOfView(aircraft, Vector3.Distance(camera.position, plane.position), fov.ground);
       return;
     }
     if (view === 'cockpit') mounted(new Vector3(...aircraft.cockpit.eye), -(aircraft.cockpit.fpv?.tilt ?? 0), turn);

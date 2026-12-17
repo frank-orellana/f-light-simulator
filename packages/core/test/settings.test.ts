@@ -14,7 +14,7 @@ test('profiles saved before graphics and OSD settings get the defaults', () => {
 
 test('valid settings are kept', () => {
   const graphics = {
-    renderScale: 0.5, antialias: false, fpsLimit: 30, fov: { cockpit: -5, onboard: 10, chase: 0 },
+    renderScale: 0.5, antialias: false, fpsLimit: 30, fov: { ground: 0, cockpit: -5, onboard: 10, chase: 0 },
     radioVideo: 'high', scenery: 'low', shadows: 'all', season: 'autumn', autoPreset: false,
   };
   const osd = {
@@ -34,7 +34,7 @@ test('valid settings are kept', () => {
 
 test('invalid or partial settings fall back field by field', () => {
   const g = normalizeGraphics({ renderScale: 2, antialias: 'yes', fpsLimit: 45, fov: { cockpit: 99, onboard: 'x' } });
-  assert.deepEqual(g, { ...defaultGraphics(), fov: { cockpit: FOV_RANGE, onboard: 0, chase: 0 }, autoPreset: false });
+  assert.deepEqual(g, { ...defaultGraphics(), fov: { ground: 0, cockpit: FOV_RANGE, onboard: 0, chase: 0 }, autoPreset: false });
 
   const o = normalizeOsd({
     units: 'furlongs', show: { attitude: true, radar: true },
