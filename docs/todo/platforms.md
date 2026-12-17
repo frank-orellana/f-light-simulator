@@ -32,9 +32,8 @@ with and without connectivity.
 Decided (DECISIONS.md). Prototype the risky parts first; if one fails, note it in DECISIONS.md
 before building further.
 - [ ] Prototype the requirements that could rule Electron out:
-      - [ ] Gamepads and radios through the Gamepad API in Electron (the HOTAS One's
-        Chromium/Electron layout is already tested on Windows; also the Pocket and a standard
-        gamepad), with background throttling off so input keeps flowing.
+      - [ ] Verify the Pocket and a standard gamepad in Electron, including background
+        input with throttling off. T.Flight confirmed working on Windows.
       - [ ] Steamworks binding (for example steamworks.js) loads and talks to the Steam client.
       - [ ] The Steam overlay over the game window (known to be tricky with Electron's GPU
         process).
@@ -45,7 +44,7 @@ before building further.
       - [ ] API base URL pointing to production; bundled places and assets work offline.
       - [ ] Security defaults: context isolation, sandbox, no Node in the page, a small preload
         API, a content security policy, no navigation away from the game.
-      - [ ] Fullscreen, window size and quit from the game's menus through the preload API.
+      - [ ] Window size and quit from the game's menus through the preload API.
 - [ ] `platform/` in the web game: detect the desktop app and use its preload API (Steam,
       windows, storage) where it exists; the browser build keeps working unchanged.
 - [ ] Steam:
