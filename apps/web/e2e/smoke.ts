@@ -3,14 +3,15 @@
 // console error, or if the 3D view can't be drawn.
 //   pnpm --filter @f-light/web smoke     (builds first; needs a Playwright Chromium:
 //                                         pnpm --filter @f-light/web exec playwright install chromium)
-// The production build is used because it calls no local API or geodata server, so the
+//   pnpm preview:smoke [port]           (against a running pnpm preview and its local API)
+// By default the production build is used because it calls no local API or geodata server, so the
 // test needs nothing else running. Under Playwright, navigator.webdriver is true and the
 // game ignores real controllers (src/input/gamepad.ts), so a plugged-in radio can't interfere.
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser } from 'playwright';
 import { preview } from 'vite';
+import { flyFromWelcome } from './freeFlight.ts';
 
-const FLY_MS = 5000; // how long to fly before checking
 const TIMEOUT_MS = 60_000; // per step: loading the map and models can be slow without a GPU
 
 // Optional files that a copy doesn't have (world tiles are not kept in git) are 404s by
@@ -18,8 +19,9 @@ const TIMEOUT_MS = 60_000; // per step: loading the map and models can be slow w
 const IGNORED = [/Failed to load resource: the server responded with a status of 404/];
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const server = await preview({ root, logLevel: 'warn', preview: { port: 4317, host: '127.0.0.1' } });
-const url = server.resolvedUrls?.local[0];
+const previewPort = process.argv[2] === '--preview' ? process.argv[3] ?? '4173' : undefined;
+const server = previewPort ? undefined : await preview({ root, logLevel: 'warn', preview: { port: 4317, host: '127.0.0.1' } });
+const url = server ? server.resolvedUrls?.local[0] : `http://127.0.0.1:${Number(previewPort)}/`;
 if (!url) throw new Error('vite preview gave no URL');
 
 const errors: string[] = [];
@@ -36,23 +38,19 @@ try {
     if (!IGNORED.some((re) => re.test(text))) errors.push(`console error: ${text} (${msg.location().url})`);
   });
 
+  let localApi = false;
+  page.on('response', (response) => {
+    if (response.url().startsWith(url + 'api/v1/') && response.ok() &&
+        response.headers()['content-type']?.includes('application/json')) localApi = true;
+  });
   await page.goto(url);
-  // A new player: the welcome screen, then the start menu on the flight modes.
-  await page.getByRole('button', { name: /^Continue/ }).click();
-  await page.getByRole('button', { name: /Free flight/ }).click();
-  const flyButton = page.getByRole('button', { name: 'Fly', exact: true });
-  await flyButton.click();
-  // The start menu closes once the map and aircraft are loaded and the flight starts.
-  await flyButton.waitFor({ state: 'detached' });
-  await page.waitForTimeout(FLY_MS);
-
-  if (await page.locator('.graphics-error').isVisible()) errors.push('the 3D view could not be drawn (graphics error shown)');
-  if (!(await page.locator('canvas').isVisible())) errors.push('no canvas on the page');
+  await flyFromWelcome(page);
+  if (previewPort && !localApi) errors.push('no successful game request to the local API');
 } catch (err) {
   errors.push(`step failed: ${err instanceof Error ? err.message : String(err)}`);
 } finally {
   await browser?.close();
-  await server.close();
+  await server?.close();
 }
 
 if (errors.length) {
