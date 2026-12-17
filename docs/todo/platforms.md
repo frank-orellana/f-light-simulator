@@ -8,7 +8,7 @@ Use [the bundled preview](../TOOLS.md) for local play. Package the release build
 `apps/web/dist`. Keep the API endpoint explicit per target and check the installed app
 with and without connectivity.
 
-- [ ] Check the packaged asset list and size (especially generated world tiles). Decide
+- [ ] Compare store download sizes with [the Windows inventory](../TOOLS.md#standalone-windows-test). Decide
       which places ship offline and how updates work within each store's size limits.
 - [ ] Run cold launch, free flight, suspend/resume and saved profile checks on each
       target. Record load time and sustained frame times on real hardware.
@@ -41,7 +41,7 @@ before building further.
         early).
       - [ ] Two windows on two monitors at a playable frame rate.
 - [ ] `apps/desktop`: an Electron app in the pnpm workspace that loads the built web game:
-      - [ ] API base URL pointing to production; bundled places and assets work offline.
+      - [ ] Production API and sign-in for the connected package. Keep the offline flight test.
       - [ ] Security defaults: context isolation, sandbox, no Node in the page, a small preload
         API, a content security policy, no navigation away from the game.
       - [ ] Window size and quit from the game's menus through the preload API.
@@ -63,7 +63,6 @@ before building further.
       - [ ] macOS signing and notarisation, if macOS is a target.
       - [ ] Linux build for the Steam Deck, if Linux is a target.
       - [ ] Auto-update for a build outside Steam, if there is one.
-      - [ ] A CI job that builds the desktop app and runs the flight smoke test on the packaged executable.
 - [ ] Multiple monitors in the desktop app (Screen and settings).
 
 ## Quest and other platforms
