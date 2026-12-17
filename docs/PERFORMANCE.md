@@ -801,6 +801,17 @@ unchanged draws and triangles throughout, with texture estimates down to 128.7 a
 146.6 MiB. High stayed at 279.3 MiB. Compared with the prior local run, High ground
 had one fewer draw and 1.4k fewer triangles. Leave the High baseline unchanged.
 
+After rebasing onto 476fe3a, rerunning woods and housesInWoods on all tiers flagged
+Medium woods against the older budget (287 draws, 387.2k triangles). Both 476fe3a
+and 8fc3af6 measured 293 draws and 396.5k triangles with 0.00% picture difference.
+Leave geometry budgets untouched pending review of the scenery change. A one-run
+CPU slowdown did not repeat beyond normal variation. Five alternating runs per build
+(woods, Medium, throttle 1, 240 frames) gave median CPU 4.8 → 4.9 ms, p95 6.2 → 6.2,
+work 11.62 → 11.79 ms and textures 156.6 → 146.6 MiB. The tool also flagged
+152 → 155.3 KB/frame allocated. Cause unverified, recheck before attributing it
+to loading. Windows retained temporary worktree files, so the repeat used the
+existing builds with the same comparison loop (local .perf/bench-repeat.ts).
+
 ### Remaining experiments
 
 1. Filtering invisible trees alone has limited potential in woods. After deferring training,
