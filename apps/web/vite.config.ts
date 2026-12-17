@@ -1,6 +1,7 @@
+import { join } from 'node:path';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, type Connect, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
@@ -20,6 +21,23 @@ function currentVersion() {
     return release; // no git: the release alone
   }
 }
+
+// Only the review GLBs are exposed. The sibling data directory also holds private drafts.
+const reviewTrees = (): Plugin => ({
+  name: 'review-trees', apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use('/tree-review', (req, res) => {
+      const path = (req.url ?? '').split('?')[0];
+      if (!/^\/(O[12]|P[13])\/(rect|fit|fold)[01]\.glb$/.test(path)) {
+        res.writeHead(404).end();
+        return;
+      }
+      const file = join(process.env.F_LIGHT_DATA || join(repoRoot, '../data'), 'trees/review', path);
+      res.setHeader('Content-Type', 'model/gltf-binary');
+      createReadStream(file).on('error', () => res.writeHead(404).end()).pipe(res);
+    });
+  },
+});
 
 /** Dev only: each page load gets the version as of then (__APP_VERSION__ reads it). */
 const devVersion = (): Plugin => ({
@@ -110,7 +128,7 @@ const useLocalI18n = existsSync(`${i18nLib}/src/i18n.ts`);
 
 export default defineConfig(({ command }) => ({
   base: './',
-  plugins: [vue(), devVersion(), missingFiles(), renderReload(), devPerf()],
+  plugins: [vue(), devVersion(), reviewTrees(), missingFiles(), renderReload(), devPerf()],
   define: { __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()) },
   // Babylon is plain ES modules and loads its shaders by dynamic import. Pre-bundled, the
   // shader chunks get new names whenever Vite bundles again (a new Babylon import), and a

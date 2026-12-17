@@ -81,7 +81,7 @@ export interface Renderer {
   /** Loads an aircraft's model before it is flown, so setAircraft shows it at once. Keeps the latest only. */
   prepareModel(name: string): void;
   /** Builds this map's scenery in place of the last one's. */
-  setMap(map: FieldMap): void;
+  setMap(map: FieldMap, rebuild?: boolean): void;
   /** Sets the 3D spatial markers and optional aircraft part callout arrow (empty hides all). */
   setTraining(markers: readonly TrainingMarker[], callout?: PartCallout | null): void;
   /** Shows a race track's gates, guide and start pads (null hides them). */
@@ -652,7 +652,7 @@ export function startRenderer(
       worldAeroways.update(dt, eye.x, eye.z);
       airfieldAids?.update(eye, dt);
       previewMarkers.update(eye);
-      field?.update(eye, freeCam.target);
+      field?.update(eye, freeCam.target, true);
     } else {
       main.update(getView(), dt, graphics.fov, state.crashed, look, buffetOf(state));
       const eye = main.camera.globalPosition;
@@ -713,8 +713,8 @@ export function startRenderer(
       setAircraft(look);
     },
     prepareModel,
-    setMap(map) {
-      if (map === fieldMap) return placePilot(map); // built already, behind the menu or for the last flight
+    setMap(map, rebuild = false) {
+      if (!rebuild && map === fieldMap) return placePilot(map); // built already, behind the menu or for the last flight
       warm = false; // its scenery's shaders
       setMap(map);
       applyDebugLayers();

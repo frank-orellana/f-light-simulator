@@ -37,6 +37,7 @@ import { decodeTrees } from '@f-light/core/treeFile';
 import { TREE_KINDS, treeLook, treeRandom, treeShape, type TreeKind, type TreeSpecies } from '@f-light/core/trees';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
+import { treeSelection } from '../dev/treeSelection';
 import { tiled } from './tiles';
 
 /** The kinds of tree, in the order of the pictures (trees.py). */
@@ -64,6 +65,7 @@ interface TreesInfo {
 }
 
 export interface Trees {
+  review?: { models: Awaited<ReturnType<typeof import('../dev/reviewTrees').reviewTrees>>; batch: typeof import('../dev/reviewTrees').nearby };
   info: TreesInfo;
   /** Per kind: trunk and limbs (UVs on the bark photo), and the leaf clusters (corners at their centres). */
   trunks: VertexData[];
@@ -181,11 +183,20 @@ function treeGeometry(info: TreesInfo, container: AssetContainer) {
 }
 
 /** Load only the levels the planter draws. The tree viewer uses all levels. */
-export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): Promise<Trees> {
+export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high', field = false): Promise<Trees> {
   const { near, core } = LEVELS[scenery];
+  let review: Trees['review'];
+  if (import.meta.env.DEV && field && near && treeSelection().model === 'new') {
+    const { reviewTrees, nearby } = await import('../dev/reviewTrees');
+    try {
+      review = { models: await reviewTrees(scene), batch: nearby };
+    } catch (err) {
+      console.warn('Experimental trees unavailable', err);
+    }
+  }
   const [info, container] = await Promise.all([
     fetch('trees/trees.json').then((r) => r.json() as Promise<TreesInfo>),
-    near ? LoadAssetContainerAsync('trees/trees.glb', scene) : undefined,
+    near && !review ? LoadAssetContainerAsync('trees/trees.glb', scene) : undefined,
   ]);
   const picture = (file: string) => {
     const t = new Texture(`trees/${file}`, scene);
@@ -195,15 +206,15 @@ export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): 
   };
   const geometry = container ? treeGeometry(info, container) : { trunks: [], clusters: [], heights: [], corners: [] };
   let textures: Trees['near'];
-  if (near) {
+  if (near && !review) {
     const sprigs = new Texture('trees/sprigs.png', scene, false, false); // v as glTF has it
     sprigs.hasAlpha = true;
     textures = { sprigs, bark: new Texture('trees/bark.jpg', scene), barkNormal: new Texture('trees/bark-normal.jpg', scene) };
   }
   return {
-    info, ...geometry, near: textures,
+    info, ...geometry, near: textures, review,
     billboards: picture('billboards.png'),
-    crowns: core ? picture('crowns.png') : undefined,
+    crowns: core && !review ? picture('crowns.png') : undefined,
     impostor: picture('impostor.png'),
     impostorNormal: picture('impostor-normal.png'),
   };
@@ -592,8 +603,22 @@ export interface Planted {
  * drawn near only (add's near), in tiles of their own.
  */
 export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reach: number, split: boolean) {
-  const { near: end0, billboards: end1, quads, core } = LEVELS[scenery];
+  const { near: presetNear, billboards: end1, quads, core } = LEVELS[scenery];
+  const end0 = trees.review ? treeSelection().range ?? presetNear : presetNear;
   const meshes = treeMeshes(scene, trees, quads);
+  const fixed = trees.review?.models.map(({ id, trunk, leaves }) => {
+    const parts = [trunk, leaves].map(({ data, texture }, index) => {
+      const m = new Mesh('treeReview_' + id + '_' + index, scene);
+      data.applyToMesh(m);
+      const material = treeMaterial(scene, m.name, trees, texture, index ? { leaves: 'all', through: 0.9 } : { leaves: 'none' });
+      material.backFaceCulling = false;
+      material.alphaCutOff = 0.35;
+      m.material = material;
+      fadeWithDistance(material, end0 * (1 - BAND), end0);
+      return m;
+    });
+    return trees.review!.batch(parts, end0);
+  });
   const nearMeshes = [meshes.trunks, meshes.clusters, ...core ? [meshes.cores] : []];
   const materials = (list: Mesh[][]) => [...new Set(list.flat().map((m) => m.material!))];
   if (end0) for (const m of materials(nearMeshes)) fadeWithDistance(m, end0 * (1 - BAND), end0);
@@ -601,7 +626,7 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
   fadeWithDistance(meshes.impostor.material!, reach * (1 - BAND), reach, end1 * (1 - BAND), end1);
   // Per level, per kind: the meshes of its trees.
   const levels: { sources: Mesh[][]; end: number; side: number }[] = [
-    ...end0 ? [{ sources: meshes.trunks.map((t, k) => [t, meshes.clusters[k], ...core ? [meshes.cores[k]] : []]), end: end0, side: SIDES[0] }] : [],
+    ...end0 && !fixed ? [{ sources: meshes.trunks.map((t, k) => [t, meshes.clusters[k], ...core ? [meshes.cores[k]] : []]), end: end0, side: SIDES[0] }] : [],
     { sources: meshes.billboards.map((b) => [b]), end: end1, side: SIDES[1] },
     { sources: meshes.billboards.map(() => [meshes.impostor]), end: reach, side: SIDES[2] },
   ];
@@ -619,6 +644,7 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
   };
   const far = sets(), near = split ? sets() : far;
   return {
+    fixed,
     /** A tree of kind k: its matrix (a tree 1 m tall at the origin to its place), its tints per look. */
     add(x: number, z: number, matrix: Matrix, nearOnly: boolean, kind: number, ...looks: number[][]) {
       const tiles = nearOnly ? near : far, tinted = looks.map((c) => [c[0], c[1], c[2], kind]);
@@ -686,9 +712,28 @@ export function plantTrees(
     const autumn = turned.map((c, k) => (leaves.summer[k] + (c - leaves.summer[k]) * late) * shade);
     Quaternion.RotationYawPitchRollToRef(yaw, pitch, roll, turn);
     const matrix = Matrix.Compose(size.set(wide, tall, deep), turn, centre.set(t.x, ground, t.z));
+    if (planted.fixed) {
+      const group = planted.fixed[species === 'pine' || species === 'cedar' ? 1 : 0];
+      const colours = [summer, autumn].map(rgb => [...rgb.map((v, k) => v / leaves.summer[k]), 0]);
+      group.add(t.x, t.z, Matrix.Compose(size.set(wide, t.height, deep), turn, centre), colours, t.height);
+    }
     planted.add(t.x, t.z, matrix, !treeShown(i, share), TREE_KINDS.indexOf(kind), summer, autumn);
   }
   const built = planted.build();
   const looks: Record<Season, number> = { summer: 0, autumn: 1 };
-  return { ...built, show: (season: Season) => built.show(looks[season]) };
+  for (const group of planted.fixed ?? []) built.meshes.push(...group.parts);
+  return {
+    ...built,
+    update: (eye: Vector3, aircraft: Vector3, margin: number, shown: boolean) => {
+      if (!planted.fixed) return;
+      for (const group of planted.fixed) {
+        for (const part of group.parts) part.setEnabled(shown);
+        if (shown) group.update(eye, aircraft, margin);
+      }
+    },
+    show: (season: Season) => {
+      built.show(looks[season]);
+      for (const group of planted.fixed ?? []) group.show(looks[season]);
+    },
+  };
 }
