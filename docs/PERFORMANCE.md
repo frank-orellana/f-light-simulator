@@ -749,6 +749,58 @@ reports, chase / woods / housesInWoods / flight FPS, time-limited routes):
 All twelve settled with zero reported errors or interruptions. Verified physical
 landscape screens over ADB. Next measure the remaining crossed billboard cost on
 Low and Medium before adding geometry.
+
+### Texture cost on older devices (16 December 2026)
+
+On 9778271, a temporary pnpm prof probe ran chase, woods and flight in that order
+per column, in one tab per device. These are **woods FPS** with browser bars visible
+on Android, even though the page reported fullscreen. Compare within rows only.
+
+| Device and buffer | Original | Tree AF 1x | Ground AF 1x | Half detail | Flat ground | Restored |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Blackview Low 674×280 | 21.2 | — | — | 21.2 | 21.2 | 21.0 |
+| KPad Medium 1000×432 | 11.8 | 11.8 | 11.7 | 11.7 | 11.8 | 11.7 |
+| S21 Ultra High 3018×930 | 32.3 | 31.1 | 29.7 | 30.6 | 29.2 | 26.4 |
+| PC High 1600×900 | 60.0 | 60.0 | 60.0 | 60.0 | 57.6 | 60.0 |
+
+To repeat, change one setting per pass after loading. Restore defaults between passes.
+Set Babylon anisotropy to 1 on trees (normally 4) or pilot/near/far.jpg (normally 8).
+Blackview exposed no EXT_texture_filter_anisotropic. For half detail set WebGL2
+TEXTURE_BASE_LEVEL to 1 on both groups of mipmapped textures. For flat ground set
+only those photos to mip 11. Check getTexParameter and getError after each scene.
+Local artifacts are .perf/texture-probe.patch and .perf/profiles/17974679* under apps/web.
+
+These probes retain allocations and shader samples. They test the cost of accessing
+fine detail, not removing texture reads. No persuasive gain in chase or flight either.
+Blackview chase rose from 26.7 to 29.6 even with original settings restored. Samsung
+drift exceeded any apparent benefit and desktop was mostly refresh limited. Keep
+visible detail. Next isolate overlapping foliage fragments with fixed camera, coverage
+and resolution before changing materials.
+
+A separate loading issue showed up in the texture inventory. The planter constructed
+every level, then discarded unused meshes and materials while textures stayed cached.
+Low now skips trees.glb, bark.jpg, bark-normal.jpg, sprigs.png and crowns.png
+(3,322,523 source bytes). Medium skips crowns.png (1,926,685 bytes). High and the
+tree viewer keep all levels. These are cold asset sizes before transport compression.
+
+Fullscreen Chrome on d092194, verified by ADB screenshots. Compare with FullTree
+above. All 12 scenes settled without interruptions or reported errors. Estimates use
+the benchmark's internal texture cache, not an OS measurement of resident GPU memory.
+
+| Device | Estimated MiB before → after | Chase | Woods | Houses in woods | Flight |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Blackview Low 720×360 | 150.7 → 128.7 | 25.8 | 16.6 | 27.0 | 25.8 |
+| KPad Medium 1000×600 | 156.7 → 146.7 | 36.2 | 9.6 | 17.1 | 19.7 |
+| S21 Ultra High 3198×1440 | 279.5 → 279.5 | 59.7 | 21.3 | 44.8 | 40.8 |
+
+Treat this as a memory and asset saving. One pass per device cannot establish a
+frame rate or startup time improvement. Local reports are named *TexCheck*.
+
+Desktop pnpm bench passed all 27 scenes. Pictures reviewed. Low and Medium had
+unchanged draws and triangles throughout, with texture estimates down to 128.7 and
+146.6 MiB. High stayed at 279.3 MiB. Compared with the prior local run, High ground
+had one fewer draw and 1.4k fewer triangles. Leave the High baseline unchanged.
+
 ### Remaining experiments
 
 1. Filtering invisible trees alone has limited potential in woods. After deferring training,
