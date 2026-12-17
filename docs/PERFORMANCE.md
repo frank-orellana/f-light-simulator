@@ -812,6 +812,101 @@ work 11.62 → 11.79 ms and textures 156.6 → 146.6 MiB. The tool also flagged
 to loading. Windows retained temporary worktree files, so the repeat used the
 existing builds with the same comparison loop (local .perf/bench-repeat.ts).
 
+### Foliage trials for the Blender work (16 December 2026)
+
+06c1246, regenerated Marshfield, Tourer summer. Temporary production-mode bench
+builds, no streamed world. A fresh page per pass, chase for setup, then woods and
+housesInWoods in order. Android used USB Chrome in physical landscape with bars
+visible. Compare only within a device, tier and run series. These are stationary
+views, not transition quality or streaming tests. The unmodified renderer passed all
+27 desktop benchmark scenes. Screenshots reviewed.
+
+- **Fit** used the same 30 billboard views as the rectangular control. For each
+  256 px colour cell, intersect the existing crop with four diagonal half-planes
+  enclosing alpha > 0.3, allowing six units in x ± y for margins. Interpolate UVs
+  and normals as before. Across all cells, summed planar area fell 20.8%, while
+  triangles rose from 2 to 6 per card. Low takes only alternating views. This is
+  neither a measurement of shaded pixels nor a test of the near sprig geometry.
+- **Tint** replaced the billboard cover lookup with tint on the whole card. This
+  includes branches, an intentional visual compromise to isolate one texture read.
+- **50 m** kept the existing 15% fade. On Low the current multi-angle impostors
+  take over at 50 instead of 200 m. On Medium the crossed cards take over from 3D
+  trees at 50 instead of 100 m. Each changes one boundary, keeping tree placement.
+- All variants including controls traced the same atlas at load time. Exclude
+  startup timings. Local reproduction files under apps/web/.perf are fol-all.patch
+  (temporary vegetation and prof changes), cards-*.txt, ring*.txt and the profile
+  folders named in those logs. On the base revision, build with Vite --mode bench,
+  preview on loopback port 5385 and run pnpm prof flight --capture --preset low
+  with optional --android SERIAL. Set MODES to the comma-separated order below.
+  The probe takes over the capture path and uses woods,housesInWoods by default.
+
+KPad Medium 1000×432, FPS in pass order. First series used
+`base,fit,tint,tint,fit,base`. Both fitted runs lost FPS among houses while adding
+55.2k triangles (193.4k → 248.6k). Both tint runs gained about 3% there. PC Low
+1600×900 and Samsung Low 805×248 were essentially capped at 60 in both views.
+
+| View | Base | Fit | Tint | Tint | Fit | Base |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Woods | 11.6 | 11.7 | 11.8 | 11.8 | 11.7 | 11.5 |
+| Houses in woods | 39.8 | 38.5 | 40.9 | 41.2 | 37.9 | 39.6 |
+
+Second series on KPad Medium, `base,ring,ring,base`. Woods FPS was 11.6 / 12.2 /
+12.1 / 11.6. The p95 frame interval worsened from 92.4 and 92.6 ms to 112.6
+and 136 ms. Houses in woods went 40.0 / 41.5 / 41.5 / 39.9. Do not shorten
+the near range on that evidence.
+
+KPad Low 1000×432, `base,fit,tint,ring,ring,tint,fit,base`. Each pair below
+lists the earlier and later pass. All KPad scenes settled with no errors or
+interruptions. The same camera can submit different tiles at other aspect ratios.
+
+| Woods | FPS | p95 interval (ms) | Draws | k triangles |
+| --- | --- | --- | ---: | ---: |
+| Base | 22.0 / 21.8 | 76.5 / 79.3 | 146 | 149.3 |
+| Fit | 22.5 / 22.5 | 75.4 / 72.8 | 146 | 162.2 |
+| Tint | 23.0 / 23.0 | 71.9 / 71.4 | 146 | 149.3 |
+| 50 m | 22.5 / 22.5 | 73.1 / 73.0 | 145 | 149.3 |
+
+Houses in woods held 40.0–40.1 FPS throughout, even when earlier impostors cut
+draws from 89 to 67. Desktop Low pictures showed a different distant canopy at
+50 m. Check motion, shadows and transitions before considering any such change.
+
+Blackview Low 674×280, same eight passes as KPad Low after the device was
+unlocked. All 16 scenes settled without errors or interruptions (ringbv-low.txt).
+
+| Variant | Woods FPS | Woods p95 interval (ms) | Houses in woods FPS |
+| --- | --- | --- | --- |
+| Base | 21.0 / 20.7 | 70.7 / 81.6 | 29.0 / 29.2 |
+| Fit | 20.5 / 21.6 | 77.4 / 67.9 | 29.7 / 28.9 |
+| Tint | 21.3 / 21.4 | 73.8 / 73.8 | 29.2 / 28.5 |
+| 50 m | 17.6 / 17.8 | 112.5 / 103.8 | 30.4 / 30.1 |
+
+Keep the Low 200 m transition. The 50 m variant lost about 15% in woods on
+Blackview despite one fewer draw. It cut draws from 90 to 68 among houses.
+The fitted cards had mixed results. Whole-card tint gained little on this device.
+
+**Instance uploads.** With UPLOADS=1, MODES=base and VIEWS=woods,flight on PC
+Low, recorded WebGL bufferData and bufferSubData after chase setup. Matched
+ARRAY_BUFFER bindings to world0 on thin-instanced trees. Of 1,437 calls across
+240 + 700 frames, zero wrote ARRAY_BUFFER, including all 599 tracked buffers
+(local cardmat.txt). This excludes setup and streaming. tiles.ts sets static
+matrices per tile. The engine's mat4 uniform cache described above is separate.
+
+**Blender handoff, in priority order.**
+
+1. Preserve separate colour, cutout alpha and leaf mask in source. Try baking
+   summer colour into one sample for a diagnostic, retaining the ordinary shader
+   for other seasons. Compare against varied per-tree tints before accepting any
+   loss of variation. Alpha already controls coverage. Do not overwrite it.
+2. Supply the rectangular version plus optional silhouette coordinates per view.
+   Compare the same tree at the same placements. Measure sprigs independently.
+   Do not impose a triangle ceiling from this atlas or commit to hand tracing.
+3. Keep variants in a shared atlas. Test a per-instance UV index with the same
+   mesh and material, checking tile counts, mip bleed and shadows. Test KTX2
+   separately for transfer, transcode time, GPU format and alpha quality.
+4. Defer wind and seasonal animation until static assets have a baseline.
+   Repeat in fullscreen on both older devices before changing presets. None of the
+   diagnostic variants shipped.
+
 ### Remaining experiments
 
 1. Filtering invisible trees alone has limited potential in woods. After deferring training,
@@ -823,9 +918,8 @@ existing builds with the same comparison loop (local .perf/bench-repeat.ts).
    whole tiles inside the inner cutoff only when every tree is safely outside the fade band.
    Check the radio viewpoint, shadows and transition boundaries. Count saved vertices and
    additional CPU work. Smaller tiles can also add draws.
-3. In woods, compare tighter silhouette geometry beyond the existing rectangular crops,
-   then opaque and foliage draw order, then shader cost. More triangles may save pixel work. Check both
-   measures before changing any regression threshold.
+3. In woods, compare opaque and foliage draw order. See the foliage trials above
+   before repeating silhouette or shader tests on the same atlas.
 
 Keep resolution, density, draw distance, shadows and assets fixed. Compare pictures and
 frame times against the parent with the same timers. Check moving flight and the woods,
