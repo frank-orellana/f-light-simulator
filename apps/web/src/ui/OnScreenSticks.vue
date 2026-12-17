@@ -4,6 +4,7 @@ import { sticksFor, type StickMode } from '@f-light/core/input';
 import type { ControlHint, SpeedState, SteerCue } from '@f-light/core/training';
 import { FLAP_NOTCHES } from '../input/keyboard';
 import { t } from '../i18n';
+import FlapsGauge from './osd/FlapsGauge.vue';
 import VirtualStick from './VirtualStick.vue';
 
 /**
@@ -46,8 +47,9 @@ onBeforeUnmount(() => {
   <div ref="el" class="sticks">
     <VirtualStick :axes="axes[0]" :touchable="touchable" :hint="hint" :speed-state="speedState" :steer-cue="steerCue" @move="(x, y) => emit('move', 'left', x, y)" />
     <div v-if="touchable && flaps !== undefined" class="flaps" role="group" :aria-label="t.auxControls.flaps">
-      <button type="button" :title="t.keyActions.flapsUp" :disabled="flaps <= 0" @click="emit('flaps', -1)">{{ t.keyActions.flapsUp }}</button>
-      <button type="button" :title="t.keyActions.flapsDown" :disabled="flaps >= FLAP_NOTCHES" @click="emit('flaps', 1)">{{ t.keyActions.flapsDown }}</button>
+      <button type="button" :title="t.keyActions.flapsUp" :disabled="flaps <= 0" :aria-label="t.keyActions.flapsUp" @click="emit('flaps', -1)">▲</button>
+      <FlapsGauge class="gauge" />
+      <button type="button" :title="t.keyActions.flapsDown" :disabled="flaps >= FLAP_NOTCHES" :aria-label="t.keyActions.flapsDown" @click="emit('flaps', 1)">▼</button>
     </div>
     <VirtualStick :axes="axes[1]" :touchable="touchable" :hint="hint" :speed-state="speedState" :steer-cue="steerCue" @move="(x, y) => emit('move', 'right', x, y)" />
   </div>
@@ -60,10 +62,14 @@ onBeforeUnmount(() => {
   z-index: 2; /* in front of the OSD: the radio's body sits behind the sticks */
 }
 .sticks > * { pointer-events: auto; }
-.flaps { display: flex; flex-direction: column; gap: 8px; align-self: center; }
+.flaps {
+  display: flex; flex-direction: column; gap: 6px; align-self: center; padding: 6px; border-radius: 12px;
+  background: rgb(13 20 28 / 0.78); font-family: system-ui, sans-serif;
+}
+.gauge { align-self: center; }
 .flaps button {
-  font: inherit; font-size: 0.85em; font-weight: 600; color: #fff; padding: 8px 12px; min-width: 88px;
-  background: #0008; border: 1px solid #fff4; border-radius: 8px; touch-action: manipulation;
+  font: inherit; font-size: 0.85em; font-weight: 600; color: #fff; min-height: 40px;
+  background: #17222e; border: 1px solid #2c3d4e; border-radius: 8px; touch-action: manipulation;
 }
 .flaps button:disabled { opacity: 0.4; }
 </style>

@@ -752,6 +752,11 @@ function prepareGroundStart() {
 const flownDrone = computed(() => !!flown.value && findAircraft(flown.value)?.category === 'drone');
 /** Whether the flown aircraft has flaps: without, the flaps keys and channel do nothing and show nothing. */
 const flownFlaps = computed(() => { const f = flown.value ? findAircraft(flown.value)?.flight : undefined; return !!f && hasFlaps(f); });
+/** Their angle fully down, rad; 0 without. */
+const flownFlapMax = computed(() => {
+  const f = flown.value ? findAircraft(flown.value)?.flight : undefined;
+  return f?.model === 'airplane' ? f.spec.wing.flap?.throw ?? 0 : 0;
+});
 function changeSetup(id: string, setup: AircraftSetup) {
   const before = profile.value.setups[id];
   profile.value.setups = { ...profile.value.setups, [id]: setup };
@@ -1380,10 +1385,12 @@ function frame(elapsed: number) {
     }
   }
   const flap = s.parts?.flap ?? 0;
-  if (running && Math.abs(flap - lastFlap) > 0.01 && performance.now() - flapSoundAt > 500) {
-    sound.play('flaps', profile.value.soundVolume);
+  status.flap = flap;
+  status.flapMax = flownFlapMax.value;
     flapSoundAt = performance.now();
   }
+  if (running && Math.abs(flap - lastFlap) > 0.01 && performance.now() - flapSoundAt > 500) {
+    sound.play('flaps', profile.value.soundVolume);
   lastFlap = flap;
   sound.update(running ? soundLevels(s) : null, running && status.stall, s.crashed, profile.value.soundVolume, elapsed, flownDrone.value);
   return s;

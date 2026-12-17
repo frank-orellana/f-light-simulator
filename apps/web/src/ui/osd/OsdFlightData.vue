@@ -4,6 +4,7 @@ import { inUnits, osdClock } from '@f-light/core/instruments';
 import type { OsdSettings } from '@f-light/core/settings';
 import { t } from '../../i18n';
 import { controls, status } from '../live';
+import FlapsGauge from './FlapsGauge.vue';
 
 const props = defineProps<{ osd: OsdSettings }>();
 const convert = computed(() => inUnits(props.osd.units));
@@ -55,8 +56,8 @@ const distance = computed(() => convert.value.distance(status.distance));
       <dt>{{ t.osd.rotor }}</dt>
       <dd :class="{ outside: status.rotorWarning === 'lowRpm' || status.rotorWarning === 'highRpm' }">{{ (status.rotorRpm * 100).toFixed(0) }} <small>%</small></dd>
     </template>
-    <template v-if="controls.aux?.flaps">
-      <dt>{{ t.osd.flaps }}</dt><dd>{{ (controls.aux.flaps * 100).toFixed(0) }} <small>%</small></dd>
+    <template v-if="status.flapMax">
+      <dt>{{ t.osd.flaps }}</dt><dd class="flaps"><FlapsGauge />{{ (status.flap * 180 / Math.PI).toFixed(0) }}°</dd>
     </template>
   </dl>
 </template>
@@ -65,6 +66,8 @@ const distance = computed(() => convert.value.distance(status.distance));
 dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; }
 dt { color: #bcd; }
 dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+/* Room for two digits, so the box keeps its size. */
+.flaps { display: flex; align-items: center; justify-content: space-between; gap: 2px; min-width: 88px; }
 small { color: #bcd; font-weight: 400; }
 .outside, .outside small { color: #ffb347; }
 </style>

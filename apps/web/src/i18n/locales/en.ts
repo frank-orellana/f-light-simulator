@@ -75,7 +75,7 @@ export const en = {
       battery: 'Battery', current: 'Current', rpm: 'Motor', fuel: 'Fuel', timer: 'Timer',
     },
     rpmUnit: 'rpm',
-    flaps: 'Flaps', // shown with the flight data while they are down
+    flaps: 'Flaps', // with the flight data of an airplane that has them
     // Dev builds only: speed measured from ground covered per real second, and sim time per real time.
     // And a frame's cost: script and GPU, draw calls and triangles.
     dev: { speed: 'Real', simRate: 'Sim rate', cpu: 'CPU', sim: 'Sim', scenery: 'Scenery', gpu: 'GPU', draws: 'Draws', triangles: 'Triangles' },

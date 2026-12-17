@@ -15,6 +15,7 @@ export const status = reactive({
   height: 0, speed: 0, crashed: false, inWater: false,
   turtle: false, // a quad's turtle mode is flipping it back over on its own
   trim: 0, // an airplane's elevator trim, -1..1 (nose up positive)
+  flap: 0, flapMax: 0, // an airplane's flaps now and fully down, rad; flapMax 0: it has none
   stall: false, // the stall warning (core stallWarning)
   rotorRpm: 0, // a helicopter's rotor speed, a share of 100 %; 0: no rotor
   // Motor or engine and battery (AircraftState.power); power false for models without them,
