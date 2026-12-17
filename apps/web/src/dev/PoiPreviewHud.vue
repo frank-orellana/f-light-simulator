@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { t } from '../i18n';
+import { treeOptions } from './treeSelection';
 import type { GraphicsPreset, GraphicsSettings, Season } from '@f-light/core/settings';
 import type { Vec3 } from '@f-light/core/math';
 import type { DebugLayers, FrameCost, View } from '../render/scene';
@@ -16,6 +18,7 @@ export interface PreviewStats {
   runways: number;
   buildings: number;
   trees: number;
+  targets: Partial<Record<'oak' | 'pine', Vec3>>;
   imageryRings: number;
   worldReachKm: number;
   startPos?: Vec3;
@@ -33,7 +36,7 @@ const props = defineProps<{
   layers: DebugLayers;
   graphics: GraphicsSettings;
   preset: GraphicsPreset | 'custom';
-  readMetrics: () => { cost: FrameCost; cam: Vec3 } | undefined;
+  readMetrics: () => { cost: FrameCost; cam: Vec3; fixed: boolean } | undefined;
 }>();
 
 const emit = defineEmits<{
@@ -44,11 +47,26 @@ const emit = defineEmits<{
   'set-preset': [preset: GraphicsPreset];
   'set-season': [season: Season];
   'set-shadows': [on: boolean];
+  'refresh-trees': [experimental: boolean];
+  'focus-trees': [kind: 'oak' | 'pine'];
   'reset-camera': [];
   'focus-point': [target: Vec3];
   reload: [];
   exit: [];
 }>();
+
+const params = new URLSearchParams(location.search);
+const selection = ref<Record<string, string>>(Object.fromEntries(Object.entries(treeOptions).map(([key, values]) =>
+  [key, values.find(v => v === params.get(key)) ?? values[0]])));
+const fixed = ref(false);
+function changeTree(key: string, value: string) {
+  selection.value[key] = value;
+  const url = new URL(location.href);
+  url.searchParams.set(key, value);
+  history.replaceState(history.state, '', url);
+  fixed.value = false;
+  emit('refresh-trees', selection.value.tree_model === 'new');
+}
 
 const fps = ref(0);
 const frameMs = ref(0);
@@ -92,6 +110,7 @@ function tick(now: number) {
       trianglesK.value = Math.round(m.cost.triangles / 100) / 10;
       cpuMs.value = Math.round(m.cost.cpu * 10) / 10;
       camPos.value = m.cam;
+      fixed.value = m.fixed;
     }
     frames = 0;
     lastSample = now;
@@ -176,6 +195,28 @@ function pickView(v: View) {
           <span class="k">Trees</span>
           <span class="v">{{ props.stats.trees.toLocaleString() }}</span>
         </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-hd">{{ t.treeTrial.title }}</div>
+        <div class="row">
+          <button v-for="value in treeOptions.tree_model" :key="value" :class="{active: selection.tree_model === value}"
+            @click="changeTree('tree_model', value)">{{ t.treeTrial[value] }}</button>
+          <button :disabled="!props.stats.targets.oak" @click="emit('focus-trees', 'oak')">{{ t.treeTrial.focusOak }}</button>
+          <button :disabled="!props.stats.targets.pine" @click="emit('focus-trees', 'pine')">{{ t.treeTrial.focusPine }}</button>
+        </div>
+        <template v-if="selection.tree_model === 'new'">
+          <div class="row trial">
+            <template v-for="(choices, key) in treeOptions" :key="key">
+              <label v-if="key !== 'tree_model'">{{ t.treeTrial[key] }}
+                <select :value="selection[key]" @change="changeTree(key, ($event.target as HTMLSelectElement).value)">
+                  <option v-for="v in choices" :key="v" :value="v">{{ v === 'preset' ? t.treeTrial.preset : v }}</option>
+                </select>
+              </label>
+            </template>
+          </div>
+          <small :class="{ 'warn-txt': !fixed }">{{ props.graphics.scenery === 'low' ? t.treeTrial.low : fixed ? t.treeTrial.ready : t.treeTrial.wait }}</small>
+        </template>
       </div>
 
       <div class="sec">
@@ -431,6 +472,9 @@ button.reload {
   border-color: #4caf50;
   color: #b9f6ca;
 }
+.trial { margin: 6px 0; }
+.trial label { display: flex; gap: 3px; align-items: center; }
+.trial select { color: white; background: #243748; border: 1px solid #789; border-radius: 4px; padding: 3px; }
 .markers-row {
   margin-top: 5px;
 }

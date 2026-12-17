@@ -56,6 +56,8 @@ import { createViewCosts } from './platform/viewCosts';
 import { browserSummary, reportError, setTelemetryEnabled, telemetryInstallId, track } from './platform/telemetry';
 import { debug, errorLog } from './platform/debug';
 import { nextView, startRenderer, VIEWS, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
+import { treeShape } from '@f-light/core/trees';
+import { treeSelection } from './dev/treeSelection';
 import { loadTerrain, loadTreeFile } from './render/field';
 import { clearPlaceCache, loadPlaceCatalog, resolveMap, type ResolvedPlaceEntry } from './platform/places';
 import PoiPreviewHud, { type PreviewStats } from './dev/PoiPreviewHud.vue';
@@ -796,6 +798,7 @@ const previewPreset = computed(() => presetOf(previewGraphics.value));
 const previewStats = reactive<PreviewStats>({
   slug: previewSlug.value,
   name: previewSlug.value,
+  targets: {},
   manifestMs: 0,
   terrainMs: 0,
   totalMs: 0,
@@ -865,6 +868,17 @@ function setPreviewLayer(key: keyof DebugLayers, value: boolean) {
 function setPreviewPreset(p: GraphicsPreset) {
   previewGraphics.value = withPreset(previewGraphics.value, p, false);
 }
+function refreshPreviewTrees(experimental: boolean) {
+  if (experimental && previewGraphics.value.scenery === 'low') setPreviewPreset('medium');
+  renderer?.setMap(session.map, true);
+}
+function focusPreviewTrees(kind: 'oak' | 'pine') {
+  const target = previewStats.targets[kind];
+  if (!target) return;
+  previewFreeCamera.value = true;
+  renderer?.setFreeCamera(true);
+  renderer?.resetFreeCamera(target, 24);
+}
 function setPreviewShadows(on: boolean) {
   previewGraphics.value = { ...previewGraphics.value, shadows: on ? 'aircraft' : 'off' };
 }
@@ -873,7 +887,8 @@ function setPreviewSeason(season: Season) {
 }
 function readPreviewMetrics() {
   if (!renderer) return undefined;
-  return { cost: renderer.cost(), cam: renderer.cameraPosition() };
+  return { cost: renderer.cost(), cam: renderer.cameraPosition(),
+    fixed: renderer.scene.meshes.some(m => m.name.startsWith('treeReview_')) };
 }
 async function reloadPreview() {
   if (!previewSlug.value) return;
@@ -910,7 +925,20 @@ async function solidTrees() {
   if (session.map !== map) return; // changed meanwhile
   const allTrees = [...map.trees, ...fromFile];
   session.setTrees(allTrees);
-  if (previewSlug.value) previewStats.trees = allTrees.length;
+  if (previewSlug.value) {
+    previewStats.trees = allTrees.length;
+    previewStats.targets = {};
+    const best = { oak: Infinity, pine: Infinity };
+    for (const [i, tree] of allTrees.entries()) {
+      const distance = (tree.x - map.start[0]) ** 2 + (tree.z - map.start[2]) ** 2;
+      if (tree.height <= 4 || distance >= Math.max(best.oak, best.pine)) continue;
+      const { species } = treeShape(i, tree);
+      const kind = species === 'pine' || species === 'cedar' ? 'pine' : 'oak';
+      if (distance >= best[kind]) continue;
+      best[kind] = distance;
+      previewStats.targets[kind] = [tree.x, groundAt(tree.x, tree.z) + tree.height * 0.5, tree.z];
+    }
+  }
 }
 /**
  * The assist level takes effect as soon as it is picked, also mid-flight, and over the flight
@@ -1571,6 +1599,7 @@ onMounted(async () => {
   if (previewSlug.value) {
     flying.value = true;
     previewGraphics.value = { ...profile.value.graphics, autoPreset: false };
+    if (previewGraphics.value.scenery === 'low' && treeSelection().model === 'new') setPreviewPreset('medium');
     profile.value.flight = { ...profile.value.flight, map: previewSlug.value };
   }
   if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true);
@@ -1667,6 +1696,8 @@ onErrorCaptured((_err, instance) => {
     @set-preset="setPreviewPreset"
     @set-shadows="setPreviewShadows"
     @set-season="setPreviewSeason"
+    @refresh-trees="refreshPreviewTrees"
+    @focus-trees="focusPreviewTrees"
     @reset-camera="renderer?.resetFreeCamera([0, 0, 0])"
     @focus-point="focusPreviewPoint"
     @reload="reloadPreview"

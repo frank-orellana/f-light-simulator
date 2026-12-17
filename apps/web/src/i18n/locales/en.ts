@@ -1,5 +1,8 @@
 export const en = {
   title: 'f-light simulator',
+  treeTrial: { title: 'Nearby trees', old: 'Original', new: 'Experimental', focusOak: 'Focus oak', focusPine: 'Focus pine',
+    tree_oak: 'Oak', tree_pine: 'Pine', tree_card: 'Cards', tree_lod: 'LOD', tree_range: 'Range (m)', preset: 'Preset',
+    low: 'Low uses billboards. Select Medium or High.', ready: 'Fixed foliage loaded', wait: 'Fixed foliage not loaded' },
   noController: 'No radio detected. Move a stick or press a switch.',
   returnToField: (seconds: number) => `Return to the flying zone in ${seconds}…`,
   stall: 'STALL',
