@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-17T00:37:44.421Z",
+  "generated": "2026-12-17T21:38:56.931Z",
   "places": [
     {
       "id": "airport:KBOS",
@@ -33,9 +33,9 @@
       "kind": "airport",
       "lat": 38.89388888,
       "lon": -119.99533333,
-      "version": 3,
+      "version": 4,
       "path": "ktvl/place.json",
-      "bytes": 6730931,
+      "bytes": 6730339,
       "shippable": true
     },
     {
@@ -57,9 +57,9 @@
       "kind": "airport",
       "lat": 13.44447,
       "lon": -89.055784,
-      "version": 7,
+      "version": 8,
       "path": "mslp/place.json",
-      "bytes": 3636790,
+      "bytes": 3636720,
       "shippable": true
     }
   ]

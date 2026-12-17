@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { plantTreeRecords, type TreeGround } from '../src/place/features.ts';
+import { dropSmallPatches, plantTreeRecords, type TreeGround } from '../src/place/features.ts';
 import { decodeTrees } from '../../../../packages/core/src/treeFile.ts';
 import { encodeTreeFile, TREE_SPECIES } from '../src/place/simCore.ts';
 
@@ -51,4 +51,13 @@ test('a tree file counted from the pilot holds trees farther than its offsets re
   assert.equal(back.length, trees.length);
   const far = back.reduce((m, t) => Math.max(m, t.z), 0);
   assert.ok(far > 3400 && far < 3510, `${far}`);
+});
+
+test('dropSmallPatches: small patches by the runway go, large ones and those elsewhere stay', () => {
+  // The runway is the two left columns. A small patch touching it, a small one away, a large one touching it.
+  const rows = ['##....', '......', '....##', '......', '######', '######'];
+  const wet = Uint8Array.from(rows.join(''), (c) => Number(c === '#'));
+  dropSmallPatches(wet, 6, 4, (i) => i < 2);
+  const left = rows.map((_, j) => [...wet.slice(j * 6, j * 6 + 6)].map((w) => (w ? '#' : '.')).join(''));
+  assert.deepEqual(left, ['......', '......', '....##', '......', '######', '######']);
 });

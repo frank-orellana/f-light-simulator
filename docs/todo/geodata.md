@@ -3,7 +3,11 @@
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Maps and content. Finished items go to [DONE.md](../others/DONE.md).
 
 ## Frank's list of 2026-12-17
-- [ ] Water at the Tahoe airport (KTVL) is wrong: another source, or correcting it by hand?
+- [ ] Water by hand: draw "water" and "not water" areas of a place in the geodata map, kept in its
+      place.json like the flying area, for what the land cover still gets wrong (streams, ponds).
+- [ ] Water in the US from the USGS National Hydrography Dataset (public domain, surveyed outlines:
+      `hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer`, layers 9 and 12; leave out marshes,
+      FType 466). Its service answered some requests with 502 on 2026-12-17, so keep ESA to fall back on.
 - [ ] Map layers: several show at once (the source picked in step 2, the built scenery) but the
       selector marks only one. Make it clear which go together.
 - [ ] A tooltip on the "KTVL" title: what it means.

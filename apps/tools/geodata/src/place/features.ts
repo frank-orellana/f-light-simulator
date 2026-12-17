@@ -266,18 +266,44 @@ async function trees(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverS
 
 // --- Water -----------------------------------------------------------------------------
 
+/** Beside a runway the world's land cover reads dark asphalt as water, so a patch smaller than this, m², is none. */
+const MIN_AIRPORT_WATER = 50_000;
+
+/** Clears every patch of wet cells (n by n, joined by their sides) that is suspect and smaller than minCells. */
+export function dropSmallPatches(wet: Uint8Array, n: number, minCells: number, suspect: (i: number, j: number) => boolean) {
+  const seen = new Uint8Array(wet.length);
+  for (let start = 0; start < wet.length; start++) {
+    if (!wet[start] || seen[start]) continue;
+    const patch = [start];
+    seen[start] = 1;
+    let near = false;
+    for (let k = 0; k < patch.length; k++) {
+      const at = patch[k], i = at % n, j = (at - i) / n;
+      near ||= suspect(i, j);
+      for (const next of [i > 0 ? at - 1 : -1, i < n - 1 ? at + 1 : -1, at - n, at + n]) {
+        if (wet[next] && !seen[next]) { seen[next] = 1; patch.push(next); }
+      }
+    }
+    if (near && patch.length < minCells) for (const at of patch) wet[at] = 0;
+  }
+}
+
 /** Water over the whole flying area: rows of 5 m cells from the south, as runs of columns. */
 async function water(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverSampler) {
   const CELL = 5, reach = s.waterReach, n = 2 * reach / CELL;
   const classAt = await classSampler(ctx, s, reach, 2000, esa);
-  const wet = new Set(s.water);
+  const classes = new Set(s.water);
+  const middle = (i: number) => -reach + (i + 0.5) * CELL;
+  const wet = new Uint8Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (classes.has(classAt(middle(i), middle(j)))) wet[j * n + i] = 1;
+  if (esa) dropSmallPatches(wet, n, MIN_AIRPORT_WATER / CELL ** 2, (i, j) => s.airport(middle(i), middle(j)));
   const rows: number[][] = [];
   let cells = 0;
   for (let j = 0; j < n; j++) {
     const runs: number[] = [];
     let from = -1;
     for (let i = 0; i <= n; i++) {
-      const isWet = i < n && wet.has(classAt(-reach + (i + 0.5) * CELL, -reach + (j + 0.5) * CELL));
+      const isWet = i < n && wet[j * n + i] === 1;
       if (isWet && from < 0) from = i;
       if (!isWet && from >= 0) { runs.push(from, i); cells += i - from; from = -1; }
     }
