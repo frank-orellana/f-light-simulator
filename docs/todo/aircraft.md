@@ -56,7 +56,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       (RACING.md, "Multiplayer").
 - [ ] Mission mode (via `Simulation.on` events):
       - [ ] Play missions in the game: the core runner (DONE.md) is not wired in yet.
-      - [ ] Rescues.
+      - [ ] Rescues: a rescue mission to play (the runner's slow hover is in, DONE.md).
       - [ ] Deliveries.
       - [ ] Pursuit.
       - [ ] Air shows.

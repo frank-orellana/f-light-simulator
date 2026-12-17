@@ -99,7 +99,8 @@ export class MissionRunner {
     if (!next || state.crashed) return;
     const t = next.trigger;
     if (t.kind === 'zone') {
-      if (!inZone(t.zone, state.position)) this.entered = null;
+      const slow = t.maxSpeed === undefined || Math.hypot(...state.velocity) <= t.maxSpeed;
+      if (!slow || !inZone(t.zone, state.position)) this.entered = null;
       else {
         this.entered ??= time;
         if (time - this.entered >= (t.hold ?? 0)) this.done(time);

@@ -137,3 +137,29 @@ test('attach follows one aircraft in the simulation, reading its state at each e
   assert.equal(runner.phase, 'complete');
   stop();
 });
+
+const mission = (trigger: Record<string, unknown>, extra: Record<string, unknown> = {}) => parseMission({
+  version: 1, id: 'one', map: 'town', start: { position: [0, 0, 0], heading: 0 },
+  objectives: [{ id: 'it', trigger }], ...extra,
+});
+
+test('parseMission checks the rescue hover', () => {
+  assert.throws(() => mission({ kind: 'zone', zone: { center: [0, 0, 0], radius: 5 }, maxSpeed: 0 }), /it\.trigger\.maxSpeed/);
+});
+
+test('a rescue hover counts only while slow enough in the zone', () => {
+  const runner = new MissionRunner(mission({ kind: 'zone', zone: { center: [0, 0, 0], radius: 5, above: 4 }, hold: 3, maxSpeed: 1 }));
+  runner.update(0, state([0, 2, 0], false, [0, 0, 4]));
+  runner.update(1, state([0, 2, 0], false, [0, 0, 4]));
+  assert.equal(runner.snapshot(1).held?.seconds, 0, 'too fast: not held');
+  runner.update(2, state([0, 2, 0], false, [0.5, 0, 0]));
+  runner.update(4, state([0, 2, 0], false, [0.5, 0, 0]));
+  runner.update(4.5, state([0, 2, 0], false, [2, 0, 0]));
+  assert.equal(runner.snapshot(4.5).held?.seconds, 0, 'speeding up starts it again');
+  runner.update(5, state([0, 2, 0], false, [0, 0.2, 0]));
+  runner.update(7.9, state([0, 2, 0], false, [0, 0.2, 0]));
+  assert.equal(runner.phase, 'flying');
+  runner.update(8, state([0, 2, 0], false, [0, 0.2, 0]));
+  assert.equal(runner.phase, 'complete');
+  assert.equal(runner.snapshot().time, 8);
+});

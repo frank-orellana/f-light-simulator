@@ -17,13 +17,14 @@ export interface MissionZone { center: Vec3; radius: number; below?: number; abo
  * What finishes an objective.
  * - takeoff: leaving the ground (anywhere).
  * - landing: touching down, in a zone if given, no faster than maxSpeed m/s if given.
- * - zone: being in the zone, for hold seconds on end if given (a hover over a spot).
+ * - zone: being in the zone, for hold seconds on end if given (a hover over a spot), no
+ *   faster than maxSpeed m/s if given (a rescue: low and still over the person).
  * - gate: flying through a gate (gates.ts), along its heading.
  */
 export type MissionTrigger =
   | { kind: 'takeoff' }
   | { kind: 'landing'; zone?: MissionZone; maxSpeed?: number }
-  | { kind: 'zone'; zone: MissionZone; hold?: number }
+  | { kind: 'zone'; zone: MissionZone; hold?: number; maxSpeed?: number }
   | { kind: 'gate'; gate: Gate };
 
 export interface MissionObjective {
@@ -82,6 +83,7 @@ function checkTrigger(t: unknown, where: string, fail: (p: string) => void) {
     case 'zone':
       checkZone(t.zone, `${where}.zone`, fail);
       if (t.hold !== undefined && !(isNumber(t.hold) && t.hold >= 0)) fail(`${where}.hold`);
+      if (t.maxSpeed !== undefined && !positive(t.maxSpeed)) fail(`${where}.maxSpeed`);
       return;
     case 'gate': {
       const g = t.gate;
