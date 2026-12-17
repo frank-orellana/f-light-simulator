@@ -22,8 +22,8 @@ Known issues, to deal with later:
       - [ ] **Loading** (PERFORMANCE.md, Loading). The aircraft come first since 2026-12-15; the
         scenery still holds the script for seconds, and Fly waits for it on slow phones:
             - [ ] Look at `pnpm stats --remote` after a release: are the aircraft quicker on phones?
-            - [ ] Scenery in pieces, so the script is never held for seconds: the tree file and
-              tiles in a worker (TREES.md, Step 4).
+            - [ ] The map's ground and buildings in pieces too (`buildField`: one task of 2 s with
+              the CPU 4× slower; the trees are done): `terrainMeshes` first.
             - [ ] Smaller tree pictures: `billboards.png` is 2.7 MB; KTX2, below.
       - [ ] The woods on Medium and High, slow on nearly every device (Quest 3 46 fps, HP Pavilion
         30, S21 Ultra on High 10-15): on Medium, most of it is the near trees' leaf clusters.

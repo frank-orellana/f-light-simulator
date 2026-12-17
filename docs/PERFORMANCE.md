@@ -1013,7 +1013,8 @@ On the budget phone the game itself is up after 20 s; the rest is the scenery.
   go on Medium, below), and everything else waits: the menu, the aircraft, the taps.
 
 So the order matters (`startScene` and `menuLoading` in `App.vue`):
-1. The start menu's aircraft, alone.
+1. The start menu's aircraft, alone. It loads under the welcome and the mode screen, and the menu
+   keeps every aircraft it has loaded (`turntable.ts`): choosing a map does not load it again.
 2. Once the player has picked no other for 2 s, or taps Fly: the 3D view, with the model of the
    aircraft in the menu (`prepareModel` in `scene.ts`), then the scenery.
 3. Fly on the map already built keeps it. Until 2026-12-15 it was all built again.
@@ -1029,8 +1030,14 @@ drone is picked as soon as the first aircraft shows, and Fly tapped 5 s later.
 | From Fly until the model shows | 5.8 | 3.8 | 15.9 | 11.9 |
 
 From Fly, it now waits for what is left of the scenery, in the menu; a player who looks longer
-waits less. Before, the menu closed sooner, onto a view that then stood still. Left to do: the
-scenery in pieces (TODO.md).
+waits less. Before, the menu closed sooner, onto a view that then stood still.
+
+**The trees held the script longest** (found 2026-12-17 with the CPU 4× slower: one task of 12 s,
+which froze the menu while its aircraft loaded). 9 s of it was `Mesh.clone`, which walks every
+property there is for each of thousands of tiles: never clone a mesh by the hundred, make a new one
+on a copy of the geometry (`tiles.ts`). Now 3 s in all, and in pieces of 8 ms (`plantTrees`). From
+the welcome's end to the first aircraft: 14 s before, 2 s now. Left: one task of 2 s, the
+map's ground and buildings (`buildField`).
 
 The preview (`preview.ts`) and the flight (`scene.ts`) are two engines with a WebGL context each, so
 a model is still parsed and compiled twice.
