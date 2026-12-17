@@ -3,7 +3,6 @@
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Screen. Finished items go to [DONE.md](../others/DONE.md).
 
 - [ ] Frank's list of 2026-12-17 (the geodata part is in geodata.md, the loading part in bugs.md):
-      - [ ] Pause the sound while the screen is hidden.
       - [ ] Ultra graphics: High stays about as it is; Ultra, for high-end devices, shows more
         terrain, building and tree detail and better textures. First the menu entry and what is
         cheap to do; list the rest here.
