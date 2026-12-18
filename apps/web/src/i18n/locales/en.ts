@@ -451,6 +451,8 @@ export const en = {
   },
   // In flight: the quick buttons (docs/design/source/InGame.dc.html).
   inGame: {
+    // A headset's flat browser with no gamepad: how to fly. vr: the VR button is offered.
+    headsetFly: (vr: boolean) => `The headset's controllers don't fly in the browser window. Connect a gamepad or RC radio, point at the on-screen sticks and hold the trigger${vr ? ', or press VR test to fly with them in VR' : ''}.`,
     menu: 'Menu',
     // After Fly is tapped, while the map and the aircraft load.
     starting: 'Loading…',
@@ -491,7 +493,7 @@ export const en = {
     pressToShow: 'Already plugged in? Press a button or move a stick so we can see it.',
     noControllerKeys: 'No controller? You can still play with your keyboard.',
     noControllerTouch: 'No controller? Touch sticks work great too.',
-    headsetNote: "The headset's own controllers don't fly in the browser window. Connect a gamepad or RC radio by Bluetooth or USB.",
+    headsetNote: "The headset's own controllers don't fly in the browser window. Connect a gamepad or RC radio by Bluetooth or USB, or point at the on-screen sticks and hold the trigger.",
     iosNote: 'For full screen on iPhone, tap Share, then Add to Home Screen, and open the game from there.',
     setup: 'How to connect and set up your controller',
     fullscreenContinue: 'Go full screen and continue',

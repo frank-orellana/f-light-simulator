@@ -176,6 +176,9 @@ const knownPrompt = computed(() => {
 // A controller with known problems in this browser that another browser or the desktop app
 // avoids (the database's issues): said once per controller and visit, after the setup prompt.
 const adviceSeen = reactive(new Set<string>());
+/** A headset's flat browser with no controller: how to fly, once a visit (the remotes fly only in VR). */
+const headsetTipSeen = ref(false);
+const headsetTip = computed(() => isHeadset() && flying.value && !inVr.value && !pad.value && !headsetTipSeen.value);
 const padAdvice = computed(() => {
   const p = pad.value;
   if (!loaded.value || welcomeUp.value || !p || adviceSeen.has(p.key) || suggestCalibration.value || calibrating.value) return null;
@@ -1799,6 +1802,10 @@ onErrorCaptured((_err, instance) => {
     <span>{{ padAdvice.text }}</span>
     <button @click="adviceSeen.add(pad!.key)">{{ t.knownController.gotIt }}</button>
   </aside>
+  <aside v-else-if="headsetTip" class="calibrate-prompt top" role="status">
+    <span>{{ t.inGame.headsetFly(vrReady) }}</span>
+    <button @click="headsetTipSeen = true">{{ t.knownController.gotIt }}</button>
+  </aside>
 
   <ControllerDialog
     v-if="calibrating && pad" :device-id="pad.id" :device-key="pad.key" :index="pad.index" :info="pad.info" :axes="pad.axes"
@@ -1829,6 +1836,8 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   border-radius: 8px; background: #000d; color: #fff; font: 14px/1.4 system-ui, sans-serif;
 }
 .calibrate-prompt button { min-height: 32px; padding: 0 14px; }
+/* In flight with the on-screen sticks: at the top, clear of them and the flaps between them. */
+.calibrate-prompt.top { bottom: auto; top: calc(64px + env(safe-area-inset-top)); }
 /* Over the start menu: above its bar, so it never covers Fly (StartMenu.vue, .bar). */
 .calibrate-prompt.over-menu { bottom: calc(92px + env(safe-area-inset-bottom)); }
 @media ((orientation: portrait) and (max-width: 500px)) or ((orientation: landscape) and (max-height: 500px)) {
