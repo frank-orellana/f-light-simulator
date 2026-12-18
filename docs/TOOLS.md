@@ -10,6 +10,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Play it while developing | `pnpm dev` |
 | Play the bundled game against the local API | `pnpm preview` (rebuilds on each start, no hot reload). Open the printed URL, normally http://localhost:4173. Use the Network URL on a trusted LAN. |
 | Check that bundle and API together | In another terminal, `pnpm preview:smoke` (append the printed port if different). Needs Playwright Chromium as below. |
+| Build and test on an Android device | `pnpm android`, install with adb, then `pnpm android:smoke SERIAL` ([instructions](#android-debug-build)) |
 | Build and run the Windows Electron prototype | `pnpm desktop:build` then `pnpm desktop`. Repeat the build after web changes. |
 | Build and test a standalone Windows folder | `pnpm desktop:windows` ([details](#standalone-windows-test)) |
 | Test the desktop bundle | `pnpm desktop:smoke` with the local API running. Opens a temporary profile, checks the API and sandbox, flies and closes. |
@@ -41,6 +42,53 @@ For a USB-connected Quest with debugging enabled, run `adb reverse tcp:4173 tcp:
 and open `http://localhost:4173/?debug=1&xr=1` in the headset browser for the Ground
 VR prototype. Use the printed port throughout. Plain HTTP on a LAN IP lacks the
 secure context WebXR needs. Leave debug off for ordinary performance tests.
+
+## Android debug build
+
+Run `pnpm android` with JDK 21, Android SDK platform 36, build-tools 35.0.0
+and platform-tools. Set `JAVA_HOME` and `ANDROID_HOME` and put adb on PATH.
+On Windows the wrapper also looks for JDK 21 under `.cache/android/` and the SDK
+under `%LOCALAPPDATA%\Android\Sdk`. The checked-in Gradle wrapper downloads Gradle.
+Capacitor sync generates the local Gradle project paths after pnpm installs packages.
+
+This rebuilds `apps/web/dist` in Android mode with no remote API or remote places,
+checks branding, syncs Capacitor and assembles a debug APK. Rebuild before deploying
+the web app. The debug ID is `com.flightsimulator.flight.debug`. The base ID is
+provisional until Play registration. The debug key belongs to the build machine.
+
+With an unlocked device and USB debugging authorized, substitute its serial below.
+
+```sh
+adb devices -l
+adb -s SERIAL install -r apps/web/android/app/build/outputs/apk/debug/app-debug.apk
+pnpm android:smoke SERIAL
+```
+
+The test stops and starts only the debug app, keeps its saved data and connects
+Playwright to its WebView via a temporary adb forward. Start with a fresh profile
+or the free flight selection. Leave the device unlocked and untouched during the
+test. It taps Fly, checks WebGL after five seconds, presses native Back to open
+the menu and uses Home and relaunch to check the activity resumes. Elapsed times
+include adb and test setup. They are diagnostic, not benchmark measurements.
+
+### Android device results, 2026-12-17
+
+Debug APK 0.2.0, 41,815,584 bytes. Elapsed seconds below are one repeat run
+from process stop through menu detection and flight canvas visibility. The test
+also waited five seconds before checking WebGL. First launches can take longer.
+
+| Device | Android / WebView | Menu | Flight | Result |
+|---|---|---:|---:|---|
+| Samsung SM-G998U1 | 15 / 159 | 1.80 s | 4.27 s | Touch launch, WebGL 2, Back and resume passed |
+| kPad | 11 / 157 | 2.24 s | 6.94 s | Touch launch, WebGL 2, Back and resume passed |
+| BV4900Pro | 10 / 159 | 4.80 s first run | about 20 s first run | First flight, Back and resume worked. Subsequent cold starts stalled before the touch and WebGL checks. |
+
+BV4900Pro diagnostics: blank activity, no renderer process for the app, and
+`adb -s SERIAL shell dumpsys activity services com.flightsimulator.flight.debug`
+showed the WebView sandbox service with `app=null` and no binder. Reinstalling with
+`-r` did not resolve it. Check startup again after a normal device restart. The cause
+is unconfirmed. The smoke test checks backgrounding via Android activity state.
+It does not verify audio suspension or a sustained frame rate.
 
 ## Desktop prototype
 

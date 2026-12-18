@@ -130,7 +130,7 @@ export default defineConfig(({ command, mode }) => ({
     __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()),
     // Keep preview traffic on the local Worker even with a release API in the environment.
     ...(mode === 'preview' && { 'import.meta.env.VITE_API_URL': JSON.stringify('/api') }),
-    ...(mode === 'offline' && {
+    ...((mode === 'offline' || mode === 'android') && {
       'import.meta.env.VITE_API_URL': '""',
       'import.meta.env.VITE_PLACES_BASE_URL': '""',
     }),

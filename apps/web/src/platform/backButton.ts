@@ -9,6 +9,11 @@ const GUARD = { fLightBack: true };
  * browsers may skip history entries added before the player has touched the page.
  */
 export function guardBackButton(back: () => void): () => void {
+  if (import.meta.env.MODE === 'android') {
+    const listener = import('@capacitor/app').then(({ App }) => App.addListener('backButton', back));
+    return () => { void listener.then(handle => handle.remove()); };
+  }
+
   let armed = false;
   const arm = () => {
     if (armed) return;

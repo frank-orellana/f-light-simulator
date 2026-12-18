@@ -16,16 +16,15 @@ with and without connectivity.
 ## Mobile
 
 - [ ] Android and iOS with Capacitor:
-      - [ ] Android project, application ID, SDK/JDK and Gradle build. Set Capacitor
-        `webDir` to the web build and sync before assembling the debug APK.
+      - [ ] Diagnose [BV4900Pro blank cold starts](../TOOLS.md#android-device-results-2026-12-17) after the first successful flight.
       - [ ] CI emulator test with Espresso-Web for welcome through free flight, native
-        Back and resume. Check WebGL, touch and gamepads on a phone.
+        Back and resume. Repeat [the USB test](../TOOLS.md#android-debug-build) on an emulator.
+      - [ ] Verify background audio, touch sticks, gamepads, rotation and system bar insets.
+      - [ ] Confirm the permanent Play application ID before uploading. Add connected API configuration.
       - [ ] Google Play signing, version codes and release AAB. Test split installs with
         bundletool, then the internal track and pre-launch report. Check target SDK,
         data safety and account deletion before submission.
       - [ ] iOS build.
-      - [ ] The hardware back button acts as Esc there too (the web game's back guard,
-        `platform/backButton.ts`; Capacitor's `backButton` event).
       - [ ] Sign-in and deep links (Accounts).
 
 ## Desktop with Electron

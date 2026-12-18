@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">f-light simulator</string>
+    <string name="title_activity_main">f-light simulator</string>
+    <string name="package_name">com.flightsimulator.flight</string>
+    <string name="custom_url_scheme">com.flightsimulator.flight</string>
+</resources>
