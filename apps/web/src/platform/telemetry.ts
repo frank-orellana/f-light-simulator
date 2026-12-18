@@ -1,6 +1,7 @@
 import {
   LIMITS, TELEMETRY_VERSION, type ErrorLevel, type TelemetryBatch, type TelemetryEvent,
 } from '@f-light/core/telemetry';
+import { batchesToSend, holdEvents, parseOutbox, type HeldBatch } from '@f-light/core/telemetryOutbox';
 import { debug, debugLog, errorLog } from './debug';
 import { osFromUserAgent } from '@f-light/core/controllers/system';
 
@@ -13,6 +14,7 @@ type NewEvent = TelemetryEvent extends infer E ? (E extends TelemetryEvent ? Omi
 const API = import.meta.env.VITE_API_URL;
 const INSTALL_KEY = 'f-light.install';
 const SEEN_KEY = 'f-light.seen'; // controller key -> last controller_seen time
+const OUTBOX_KEY = 'f-light.telemetry-outbox';
 const DAY = 24 * 60 * 60 * 1000;
 
 let enabled = false;
@@ -52,19 +54,35 @@ export function telemetryInstallId(): string | null {
   return enabled ? getInstallId() : null;
 }
 
+// Events that could not go (offline, or the browser refused the beacon) wait here, across
+// reloads, and go first the next time the device is online (core telemetryOutbox.ts).
+const outbox = storage<unknown>(OUTBOX_KEY, []);
+
+/** Sends one batch; false when it surely did not go (sendBeacon only says it was queued). */
+function send(held: HeldBatch, id: string) {
+  const batch: TelemetryBatch = { v: TELEMETRY_VERSION, installId: id, ...held };
+  const url = `${API}/v1/events`;
+  const body = new Blob([JSON.stringify(batch)], { type: 'text/plain' });
+  const accepted = navigator.onLine !== false && (navigator.sendBeacon?.(url, body) ?? false);
+  debugLog(`telemetry: ${accepted ? 'sent' : 'held'} ${batch.events.length} event(s) → ${url}`, { accepted, batch });
+  return accepted;
+}
+
 function flush() {
-  if (!enabled || !API || queue.length === 0) return;
+  if (!enabled || !API) return;
+  const held = parseOutbox(outbox.get());
+  if (queue.length === 0 && held.length === 0) return;
   const id = getInstallId();
-  while (queue.length) {
-    const batch: TelemetryBatch = {
-      v: TELEMETRY_VERSION, installId: id, appVersion: __APP_VERSION__,
-      events: queue.splice(0, LIMITS.events),
-    };
-    const url = `${API}/v1/events`;
-    const body = new Blob([JSON.stringify(batch)], { type: 'text/plain' });
-    const accepted = navigator.sendBeacon?.(url, body) ?? false; // best effort: dropped on failure
-    debugLog(`telemetry: sent ${batch.events.length} event(s) → ${url}`, { accepted, batch });
+  const now = Date.now();
+  const meta = { appVersion: __APP_VERSION__ };
+  let left: HeldBatch[] = [];
+  const waiting = [...batchesToSend(held, now), ...batchesToSend([{ ...meta, events: queue.splice(0) }], now)];
+  for (const batch of waiting) {
+    // Once one fails, the rest wait too: the device is most likely offline.
+    const { events, ...batchMeta } = batch;
+    if (left.length || !send(batch, id)) left = holdEvents(left, events, batchMeta, now);
   }
+  if (held.length || left.length) outbox.set(left);
 }
 
 export function setTelemetryEnabled(on: boolean) {
@@ -75,10 +93,11 @@ export function setTelemetryEnabled(on: boolean) {
   else if (!on) state = 'off (opted out)';
   // installId may still be null: it is only created when something is sent.
   debugLog(`telemetry: ${state}`, { endpoint: API ?? null, installId });
-  if (!enabled) { queue = []; return; }
+  if (!enabled) { queue = []; outbox.set([]); return; }
   if (!timer) {
     timer = setInterval(flush, debug || import.meta.env.DEV ? 5_000 : 30_000);
     addEventListener('pagehide', flush);
+    addEventListener('online', flush);
     document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
   }
 }
@@ -156,6 +175,7 @@ export function reportError(error: {
 /** A new player on a shared device must not reuse the last account's linked install. */
 export function resetTelemetryInstall() {
   queue = [];
+  outbox.set([]);
   installId = null;
   installStore.set(null);
 }
