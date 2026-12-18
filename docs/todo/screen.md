@@ -45,6 +45,20 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Listen to flaps, the stall buffet and helicopter blade slap.
       - [ ] Recorded samples per aircraft type.
       - [ ] The landing gear (no aircraft retracts it yet).
+      - [ ] Gamepad-only players: browsers start audio only after a touch or a key
+        (`audio/sound.ts`), so a player who only presses controller buttons hears nothing. In
+        Electron, lift the rule (the `autoplay-policy` switch); in browsers, start it on the
+        first click or tap of Fly, or say so. *All browsers, Electron.*
+      - [ ] Behind other windows in Electron (Alt+Tab, not minimised) the sound goes on: it is
+        muted on hide and minimise only. Decide whether to quiet it when the window loses
+        focus. *Electron.*
+      - [ ] iPhone and iPad: Web Audio is silent with the ringer switch on mute unless the page
+        asks for playback (`navigator.audioSession`, Safari 17), and a call or Siri leaves the
+        audio interrupted: resume it after. *iOS Safari, iOS app.*
+      - [ ] The apps: quiet on Capacitor's `pause`, back on `resume`. *Android and iOS apps.*
+- [ ] Esc in full screen: browsers and Electron leave full screen on Esc, and the game may not
+      get the key that also opens the menu. Check what happens, decide what Esc does there, and
+      try the Keyboard Lock API (Chromium, Electron). *Computer browsers, Electron.*
 - [ ] Multiple monitors, for professional simulator setups: in the Electron desktop app (one
       window per monitor; see Multiple simultaneous views in DECISIONS.md).
 - [ ] VR headsets (e.g. Quest 3), like Assetto Corsa's OpenVR support; WebXR in the browser.

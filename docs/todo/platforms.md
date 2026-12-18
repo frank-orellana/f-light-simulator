@@ -13,6 +13,62 @@ with and without connectivity.
 - [ ] Run cold launch, free flight, suspend/resume and saved profile checks on each
       target. Record load time and sustained frame times on real hardware.
 
+## Platform differences
+
+Features that work in Chrome on a computer but need their own code or a test elsewhere. The
+whole list, with the code each touches: [PLATFORMS.md](../PLATFORMS.md). Each item ends with the
+platforms it affects. Sound and full screen on the keyboard are in [Screen and settings](screen.md).
+
+- [ ] Full screen in the apps: hide the system bars (Android immersive mode, the iOS status bar).
+      The Full screen button stays hidden on iPhone (`canFullscreen`). *Android and iOS apps.*
+- [ ] Full screen in Electron: the window's own full screen (F11, and kept across launches through
+      the preload API), not only the page's. *Electron.*
+- [ ] Turning the screen: `screen.orientation.lock` works only in full screen in Android browsers
+      and never on iPhone. The apps need a plugin, or a fixed orientation in their settings.
+      *Android and iOS apps.*
+- [ ] Hidden window in Electron: with background throttling off, `document.hidden` stays false, so
+      the game keeps drawing while minimised, and the frame report and telemetry sent on
+      `visibilitychange` wait until quit. Send hidden and shown from the preload API and treat them
+      as `document.hidden` (keep reading the controllers). *Electron.*
+- [ ] Back from the background on a phone: the page stops, and the flight carries on from where it
+      was (App.vue cuts the long frame). Open the menu over the paused flight on return instead
+      (`visibilitychange`; Capacitor's `pause` and `resume`). *Phones, tablets, apps, Quest.*
+- [ ] Keep the screen on while flying with a controller and no touches: the Screen Wake Lock API in
+      browsers (only the benchmark uses it now), a keep-awake plugin in the apps,
+      `powerSaveBlocker` in Electron. *Phones, tablets, apps, Electron.*
+- [ ] Saving a file (controller file, account data export; `<a download>` with a blob URL):
+      Android's WebView ignores it, so use Capacitor's Filesystem and Share in the apps. Check the
+      save dialog in Electron and downloads on Quest and iOS Safari. *Apps, Electron, Quest, iOS.*
+- [ ] Opening a file (controller import, `<input type="file">`): check the picker in the Android
+      and iOS apps, Electron and Quest. *Apps, Electron, Quest.*
+- [ ] Saves in `localStorage` (profile, settings, OSD layout): Safari clears them after 7 days
+      without a visit for a site not on the Home Screen, and iOS can clear an app's WebView
+      storage. Ask for persistent storage (`navigator.storage.persist`), and in the apps keep the
+      profile with Capacitor Preferences. Profile sync only helps signed-in players. *iOS Safari,
+      iOS app, other browsers.*
+- [ ] Links out (the setup guide, recommended controllers, privacy policy): Electron denies new
+      windows and navigation, so a link does nothing. Open allowed addresses in the system browser
+      (`shell.openExternal`), and with Capacitor's Browser plugin in the apps. *Electron, apps.*
+- [ ] Platform detection in one place: core `controllers/system.ts` knows Electron, the Quest
+      browser and WebXR, but telemetry's `browserSummary` reports Electron as Chrome and
+      `platform/device.ts` has its own checks. Add the Capacitor apps and the Steam build, with the
+      app's version, and send them in telemetry. *Electron, Steam, apps.*
+- [ ] The first graphics preset and layout (`guessPreset`, `formFactor`) on: the Steam Deck (a
+      touch screen: taken for a tablet with touch sticks?), Electron on weak laptops, iPads (they
+      say Macintosh) and the apps. In Electron, read the GPU's state (`app.getGPUFeatureStatus`)
+      to notice software rendering. *Steam Deck, Electron, iPad, apps.*
+- [ ] Touch sticks: the system's edge gestures near the sticks (Android's back swipe, the iPhone
+      home bar, Safari's swipe back), Safari's long-press and double-tap, and several fingers at
+      once in the apps' WebViews. *Phones, tablets, apps.*
+- [ ] VR in the phone apps: Android's WebView and iOS have no WebXR. Check the VR button stays
+      hidden there (`canEnterVr`). *Apps, iOS.*
+- [ ] Offline in the browser: no web app manifest or service worker, so the site needs a
+      connection; only the desktop app plays its bundled places offline. Decide with the Quest PWA
+      (below) whether phones and computers get an installable site. *Web.*
+- [ ] Browser tests: the Playwright tests run in Chromium only. Run the smoke test (welcome to free
+      flight, Full screen, a setting kept after reload) in Firefox and WebKit too. *Firefox,
+      Safari.*
+
 ## Mobile
 
 Android APK tests start at Android 11 (kPad). Keep the BV4900Pro for web performance tests only.
@@ -42,8 +98,15 @@ before building further.
       - [ ] Two windows on two monitors at a playable frame rate.
 - [ ] `apps/desktop`: an Electron app in the pnpm workspace that loads the built web game:
       - [ ] Production API and sign-in for the connected package. Keep the offline flight test.
+            - [ ] The content security policy in `main.cjs` (`connect-src 'self'`) blocks the
+              production API, remote places (`VITE_PLACES_BASE_URL`) and telemetry: allow only
+              those origins.
       - [ ] Security defaults: context isolation, sandbox, no Node in the page, a small preload
         API, a content security policy, no navigation away from the game.
+      - [ ] The default menu in the packaged game: `autoHideMenuBar` shows it again on Alt, and
+        its shortcuts reload (Ctrl+R), open developer tools (Ctrl+Shift+I), zoom and close the
+        window (Ctrl+W). Remove it there (`Menu.setApplicationMenu(null)`); developer tools in
+        dev only.
       - [ ] Window size and quit from the game's menus through the preload API.
 - [ ] `platform/` in the web game: detect the desktop app and use its preload API (Steam,
       windows, storage) where it exists; the browser build keeps working unchanged.
