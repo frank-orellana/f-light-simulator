@@ -7,8 +7,11 @@ import { api } from '../api.ts';
 import StepPanel from '../parts/StepPanel.vue';
 import { startedBuild, store } from '../store.ts';
 import type { PlaceDetail } from '../types.ts';
-import { go, when } from '../util.ts';
+import { go, mb, when } from '../util.ts';
 import { useView } from '../view.ts';
+
+/** Bytes the next build will likely be (placesApi.ts estimateNextBuild). */
+const estimated = computed(() => props.detail.estimate.files.reduce((n, f) => n + f.bytes, 0));
 
 const props = defineProps<{ detail: PlaceDetail; nextSource: string | null }>();
 const emit = defineEmits<{ reload: [] }>();
@@ -104,6 +107,7 @@ const elapsed = (a: string, b?: string) => Math.max(0, Math.round(((b ? +new Dat
           <span v-if="changes.areas" class="chg" :data-tip="changes.areas">{{ t.build.changed }}</span></div>
         <div class="li"><span class="k">{{ t.areas.world }}</span><span class="v">{{ world ? `${(next?.world_m ?? 10000) / 1000} km` : t.build.noWorld }}</span><span v-if="changes.world" class="chg" :data-tip="changes.world">{{ t.build.changed }}</span></div>
         <div class="li"><span class="k">{{ t.steps.names.scenery }}</span><span class="v">{{ s.features === false ? t.build.noScenery : t.build.scenery }}</span></div>
+        <div class="li"><span class="k" :data-tip="t.areas.estimateTip">{{ t.build.size }}</span><span class="v">{{ t.build.sizeEstimate(mb(estimated)) }}</span></div>
         <div class="li"><span class="k">{{ t.overview.builder }}</span><span class="v">v{{ store.builderVersion }}</span><span v-if="changes.builder" class="chg" :data-tip="changes.builder">{{ t.build.changed }}</span></div>
       </div>
       <details class="adv">

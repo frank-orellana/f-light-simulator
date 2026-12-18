@@ -14,7 +14,7 @@ const props = defineProps<{ detail: PlaceDetail }>();
 const emit = defineEmits<{ reload: [] }>();
 const pl = computed(() => props.detail.poi.place);
 const inApp = computed(() => pl.value?.bundledVersion != null);
-const isOnline = computed(() => Boolean(props.detail.settings.online));
+const isOnline = computed(() => props.detail.online);
 const want = ref(inApp.value);
 const wantOnline = ref(isOnline.value || props.detail.status === 'notReleased');
 watch(inApp, (v) => { want.value = v; });

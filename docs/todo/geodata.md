@@ -31,9 +31,9 @@ is not built yet is greyed out with "Later" in the UI:
 - [ ] Spots: a `spawns` list in `place.json` (kind, start, heading, pilot, range, default), with
       helpers from runway ends and gates; the game picks one by aircraft. Schema bump.
 - [ ] Flying "Inside an area": every view kept inside a drawn area (the game limits only RC today).
-- [ ] Size estimate of the next build before building (Areas and Build show the current build).
-- [ ] Deep links: the game opening a place to fly (`?place=`), the track builder's `?map=<place>`
-      for "New track here"; race tracks drawn on the place's map.
+- [ ] A game link that opens a place to fly outside the dev preview (`?place=`); the tool's
+      "Fly in the game" uses the dev preview (`?preview=<slug>&fly`) for now.
+- [ ] Size estimate per tile once sharp areas are world tiles (today it counts the rings).
 - [ ] Scenery fixes saved in `place.json`: no buildings here, hide one, trees here / no trees
       here, water fixes (see Water by hand), roads and bridges, objects.
 - [ ] Your own photos (drone orthophotos) as a Photos source.

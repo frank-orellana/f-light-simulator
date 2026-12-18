@@ -125,6 +125,9 @@ export interface PlaceDetail {
   status: PlaceStatus;
   defaultBudget_mb: number;
   defaultWorld_km: number;
+  online: boolean;
+  /** The next build's likely files and sizes (placesApi.ts estimateNextBuild). */
+  estimate: { files: PlaceFile[]; fromOthers: boolean };
   poi: Poi;
   tracks: Track[];
 }

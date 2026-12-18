@@ -15,7 +15,7 @@ const busy = ref(false);
 const msg = ref('');
 const pl = computed(() => props.detail.poi.place);
 /** In the dev places index (Online or bundled): the track builder only sees those. */
-const listed = computed(() => Boolean(pl.value) && (Boolean(props.detail.settings.online) || pl.value!.bundledVersion != null));
+const listed = computed(() => Boolean(pl.value) && props.detail.online);
 const poi = computed(() => props.detail.poi);
 const s = computed(() => props.detail.settings);
 const budget = computed(() => s.value.budget_mb ?? props.detail.defaultBudget_mb);
@@ -86,7 +86,7 @@ async function setKind(kind: PlaceKind): Promise<void> {
           <span v-else class="tag old">v{{ pl.bundledVersion }}</span>
         </dd>
         <dt :data-tip="t.release.onlineTip">{{ t.release.online }}</dt>
-        <dd><span class="tag" :class="detail.settings.online ? 'b' : 'off'">{{ detail.settings.online ? t.overview.online(pl.version) : t.overview.notOnline }}</span></dd>
+        <dd><span class="tag" :class="detail.online ? 'b' : 'off'">{{ detail.online ? t.overview.online(pl.version) : t.overview.notOnline }}</span></dd>
       </dl>
       <div v-if="detail.status === 'notReleased' || detail.status === 'newer'" class="small muted" style="margin-top:4px">
         {{ t.overview.notReleasedYet(pl.version) }} <a @click="go({ page: 'place', slug: slugOf, step: 'release' })">{{ t.overview.releaseIt }}</a>

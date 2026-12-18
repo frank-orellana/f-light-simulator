@@ -154,9 +154,13 @@ const budgetOptions = [20, 30, 50];
     </div>
 
     <h3>{{ t.areas.size }}</h3>
-    <SizeBar v-if="pl" :files="pl.files" :budget-mb="s.budget_mb ?? detail.defaultBudget_mb" :overridden="s.budget_mb !== undefined" />
-    <div v-else class="small muted">{{ t.areas.sizeAfterBuild }}</div>
-    <div class="hint">{{ t.areas.estimateLater }}</div>
+    <div class="small muted" :data-tip="t.areas.estimateTip">{{ t.areas.nextEstimated }}</div>
+    <SizeBar :files="detail.estimate.files" :budget-mb="s.budget_mb ?? detail.defaultBudget_mb" :overridden="s.budget_mb !== undefined" />
+    <div class="hint">{{ detail.estimate.fromOthers ? t.areas.estimateOthers : t.areas.estimateOwn }}</div>
+    <template v-if="pl">
+      <div class="small muted" style="margin-top:8px">{{ t.areas.currentBuild }}</div>
+      <SizeBar :files="pl.files" :budget-mb="s.budget_mb ?? detail.defaultBudget_mb" />
+    </template>
     <div class="budgetset" :data-tip="t.areas.budgetTip">
       {{ t.areas.budget }}
       <select :value="s.budget_mb ?? ''" @change="save({ budget_mb: ($event.target as HTMLSelectElement).value === '' ? null : Number(($event.target as HTMLSelectElement).value) })">

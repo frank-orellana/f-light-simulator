@@ -60,7 +60,9 @@ const summaries = computed<Record<Step, string>>(() => {
     photos: sourceName(nextSource.value) || t.steps.sum.worldPhotos,
     areas: t.tiers[d.settings.tier ?? 'high'],
     spots: b?.spawn || d.poi.recommendedBuild?.spawn ? t.steps.sum.spots : t.steps.sum.noSpots,
-    scenery: Object.entries(b?.features ?? {}).filter(([, v]) => v).map(([k]) => t.scenery.short[k as 'trees'] ?? k).join(', ') || t.steps.sum.noScenery,
+    scenery: !b
+      ? (d.settings.features !== false && d.poi.regionalFeatures?.hasFeatures ? t.steps.sum.sceneryNext : t.steps.sum.noScenery)
+      : Object.entries(b.features ?? {}).filter(([, v]) => v).map(([k]) => t.scenery.short[k as 'trees'] ?? k).join(', ') || t.steps.sum.noScenery,
     build: building.value ? t.steps.sum.building : !b ? t.steps.sum.notBuilt : b.needsRebuild ? t.steps.sum.rebuild : t.steps.sum.built,
     release: b?.bundledVersion != null ? t.steps.sum.inApp(b.bundledVersion) : t.steps.sum.notReleased,
   };

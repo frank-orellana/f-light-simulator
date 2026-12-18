@@ -622,7 +622,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       }
       return send(res, 200, startBuildPlace(slug, args));
     }
-    if (req.method === 'POST' && action === 'bundle') return send(res, 200, await syncPlaceToWeb(slug));
+    if (req.method === 'POST' && action === 'bundle') {
+      // Bundled needs Online, so the same version is everywhere (design/README.md, Published vs bundled).
+      if (ensureSettings(slug, await builtOf())) saveSettings(slug, { online: true });
+      return send(res, 200, await syncPlaceToWeb(slug));
+    }
     if (req.method === 'DELETE' && action === 'bundle') {
       await unbundlePlace(slug);
       return send(res, 200, { slug });

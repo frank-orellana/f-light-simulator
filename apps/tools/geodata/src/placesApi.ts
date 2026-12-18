@@ -7,6 +7,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { BUILD_CACHE, DATA, PLACES_DIR, ROOT, TILES_DIR, WEB_PLACES_DIR } from './paths.ts';
 import { loadBuiltPlaces, getPoiDetail, type BuiltPlaceInfo } from './poi.ts';
 import type { PlaceManifest } from './place/manifest.ts';
+import { FEATURE_FILES } from './place/features.ts';
+import { imageryForSource, resolveImageryRings } from './place/recipes.ts';
 import {
   DEFAULT_BUDGET_MB, DEFAULT_WORLD_KM, listSettings, readSettings, saveSettings, settingsFromManifest,
   type PlaceKind, type PlaceSettings,
@@ -87,7 +89,7 @@ export async function listPlaceRows(): Promise<PlaceRow[]> {
       lat: s.lat,
       lon: s.lon,
       status: statusOf(b, Boolean(s.online)),
-      online: Boolean(s.online),
+      online: isListed(slug, b),
       buildable: s.kind !== 'airport' || Boolean(s.code),
       version: b?.version ?? null,
       builderVersion: b?.builderVersion ?? null,
@@ -118,11 +120,66 @@ export async function placeDetail(slug: string, db: DatabaseSync) {
     settings,
     savedSettings: Boolean(readSettings(slug)),
     status: statusOf(built ?? undefined, Boolean(settings.online)),
+    /** In the places index: published, or bundled (which needs published). */
+    online: isListed(slug, built ?? undefined),
     defaultBudget_mb: DEFAULT_BUDGET_MB,
     defaultWorld_km: DEFAULT_WORLD_KM,
     poi,
     tracks: await tracksFor(slug),
+    estimate: await estimateNextBuild(settings, poi.recommendedBuild?.airportRadius_m ?? 700),
   };
+}
+
+/** A file the next build will likely write, and its likely size. */
+export interface EstimatedFile { path: string; bytes: number }
+
+const median = (v: number[]) => (v.length ? [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)] : undefined);
+const readBuilt = (b: BuiltPlaceInfo) => {
+  try {
+    return JSON.parse(readFileSync(join(b.dir, 'place.json'), 'utf8')) as PlaceManifest;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * The next build's files and sizes before building: the rings its settings make (bytes per pixel
+ * from this place's build, else the median of every build), and terrain and scenery as this
+ * place's last build had them, else the median of other builds. Photo rings keep their pixels when
+ * they grow, so their size barely moves; the photos' source and the scenery switch are what count.
+ */
+export async function estimateNextBuild(s: PlaceSettings, airportRadius_m: number): Promise<{ files: EstimatedFile[]; fromOthers: boolean }> {
+  const all = (await loadBuiltPlaces()).map((b) => ({ slug: b.slug, m: readBuilt(b) })).filter((x) => x.m) as { slug: string; m: PlaceManifest }[];
+  const mine = all.find((x) => x.slug === s.slug)?.m;
+  const sizeIn = (m: PlaceManifest, path: string) => m.files.find((f) => f.path === path)?.bytes;
+  let fromOthers = false;
+  const typical = (path: string, fallback: number) => {
+    const own = mine && sizeIn(mine, path);
+    if (own !== undefined) return own;
+    fromOthers = true;
+    return median(all.flatMap((x) => sizeIn(x.m, path) ?? [])) ?? fallback;
+  };
+  const perPixel = (m: PlaceManifest) => (m.imagery?.rings ?? []).flatMap((r) => {
+    const bytes = sizeIn(m, r.file);
+    return bytes && r.pixels ? [bytes / r.pixels ** 2] : [];
+  });
+  const files: EstimatedFile[] = [];
+  if (s.imagerySourceId) {
+    const plan = imageryForSource(s.imagerySourceId);
+    const rings = resolveImageryRings(plan.rings, airportRadius_m, plan.maxZoom, {
+      overrides: { pilotHalf: s.rings?.pilot, nearHalf: s.rings?.near, farHalf: s.rings?.far },
+    });
+    const ownRate = mine && mine.imagery?.rings[0]?.sourceId === s.imagerySourceId ? median(perPixel(mine)) : undefined;
+    if (ownRate === undefined) fromOthers = true;
+    const rate = ownRate ?? median(all.flatMap((x) => perPixel(x.m))) ?? 0.45;
+    for (const r of rings) files.push({ path: `${r.name}.jpg`, bytes: Math.round(r.pixels ** 2 * rate) });
+  }
+  files.push({ path: 'terrain.bin', bytes: typical('terrain.bin', 1_500_000) });
+  if (s.features !== false) {
+    for (const f of Object.values(FEATURE_FILES)) files.push({ path: f, bytes: typical(f, 0) });
+  }
+  files.push({ path: 'ATTRIBUTION.txt', bytes: typical('ATTRIBUTION.txt', 1500) });
+  return { files: files.filter((f) => f.bytes > 0), fromOthers };
 }
 
 export interface TrackInfo {
