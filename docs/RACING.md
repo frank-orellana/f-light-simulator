@@ -332,7 +332,8 @@ dev free camera) rather than pieces, and serves the game's `public/` folder, so 
 and models load as in the game. A `packages/render` can come when a third app needs it.
 
 **Run it:** `pnpm --filter race-track-builder dev`, then http://localhost:5180 (`?track=<id>` opens
-one). Built so far (2026-12-13), first slice:
+one; `?map=<place>` opens a map or published place for a new track, and the new-track map list has
+every place in the catalog). Built so far (2026-12-13), first slice:
 - The game's renderer with its free camera (drag to look around, right-drag or Shift-drag
   to move, wheel to zoom) and two hooks added for tools: `Renderer.scene` and
   `setPointerClaim` (presses on a gizmo or a gate are the builder's, not the camera's).

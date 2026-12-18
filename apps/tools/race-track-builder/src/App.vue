@@ -115,6 +115,8 @@ async function loadTracks() {
 }
 
 let catalog: Awaited<ReturnType<typeof loadPlaceCatalog>> = [];
+/** Maps a new track can go on: the hand-made ones and every place in the catalog. */
+const mapIds = ref<string[]>(MAPS.map((m) => m.id));
 async function useMap(id: string) {
   if (map?.id === id) return;
   const resolved = await resolveMap(id, catalog);
@@ -468,8 +470,18 @@ onMounted(async () => {
   window.addEventListener('keydown', onKey);
   window.addEventListener('beforeunload', beforeUnload);
   catalog = await loadPlaceCatalog().catch(() => []);
+  mapIds.value = [...new Set([...MAPS.map((m) => m.id), ...catalog.map((p) => p.slug)])];
   await loadTracks();
-  const wanted = new URL(location.href).searchParams.get('track');
+  const params = new URL(location.href).searchParams;
+  const wanted = params.get('track');
+  // ?map=<place> (geodata's "New track here"): that map, ready for a new track on it.
+  const onMap = params.get('map');
+  if (onMap && !wanted && mapIds.value.includes(onMap)) {
+    newMap.value = onMap;
+    await useMap(onMap);
+    viewport?.focus(newMapStart(), 90);
+    return;
+  }
   const first = tracks.value.find((x) => x.id === wanted) ?? tracks.value[0];
   if (first) await open(first);
 });
@@ -604,7 +616,7 @@ onBeforeUnmount(() => {
         <h2>{{ tb.newTrack }}</h2>
         <label :title="tb.tips.newTrackId">{{ tb.newTrackId }}<input v-model="newId" placeholder="town-pole-slalom"></label>
         <label :title="tb.tips.newTrackMap">{{ tb.map }}
-          <select v-model="newMap"><option v-for="m in MAPS" :key="m.id" :value="m.id">{{ m.id }}</option></select>
+          <select v-model="newMap"><option v-for="m in mapIds" :key="m" :value="m">{{ m }}</option></select>
         </label>
         <button :title="tb.tips.newTrack" @click="createTrack">{{ tb.newTrack }}</button>
       </section>
