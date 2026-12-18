@@ -25,15 +25,22 @@ The tool is about **places**, so there are only two levels:
 
 1. **Places** (home): the list of places, with one plain status and one "next" button each.
    Batch actions work on ticked rows. The attention banner offers "Fix all".
-2. **A place**, worked through in 5 steps, left to right:
+2. **A place**, worked through in 6 steps, left to right:
 
 | Step | Question it answers | What the map shows |
 |---|---|---|
-| Airport | What is this place? Runways, elevation, landmarks (read-only info) | Runways and taxiways |
+| Overview | What does the current build have? Version, builder, photos, areas, scenery, size by part, licences, files; plus the airport (runways, radio, landmarks) | The current build |
 | Photos | Which aerial imagery? | The selected source, with a compare slider |
-| Area | How big, how sharp, what to fix by hand? | Rings, flying area, sharp zones, water, no-tree areas |
-| Build | Build it (or rebuild) | What the next build covers vs. the last one |
+| Areas | Where may aircraft fly, and where is the ground sharper? | Sharp areas and their tiles, RC pilot range |
+| Scenery | Taxiways, buildings, water, trees | Taxiways, trees, no-tree areas, water fixes |
+| Build | Build it (or rebuild) | What the next build covers vs. the current one |
 | Ship | Put it in the app, and in which builds | The built place |
+
+Every row of the Places list opens the place at Overview (whole row, or its Open button);
+the coloured button next to Open is only the next thing to do.
+
+Every control has a tooltip (`data-tip`, same behaviour as today). The current texts were kept
+where they were right, and shortened or rewritten in plain words where they weren't.
 
 The step bar shows where each step stands (done, current, needs attention) with a one-line summary,
 so you can jump straight to the step you need.
@@ -66,19 +73,64 @@ admin pages, not part of building a place.
 | "Show not recommended" checkbox | "N more can't ship · show" row |
 | Raw Tile Archive card, "Select tiles" map mode, Saved tile jobs | Tile archive page |
 | POI panel: identifiers, runways table, taxiways | Place › Airport |
-| Imagery rings & streaming detail | Area › Detail level, and Build › Advanced |
-| Flying area editor | Area › Flying area tool |
+| Imagery rings & streaming detail (radius, max zoom) | Areas › sharp areas (level, Bundled/Streamed) |
+| Flying area editor | Areas › Flying (Anywhere / Inside an area) and RC pilot range |
+| Show taxiways | Scenery › Taxiways (Bundled / Streamed / Off, source) |
+| Built place info (version, files, sources, cache) | Place › Overview |
 | Include buildings/trees/water, world tiles, no cache, clean | Build summary and Build › Advanced |
 | "Changes from v…" list | "changed" marks in the Build summary |
 | Build / Stop / progress | Build screen, then the Building screen |
 | Sync to App (Bundle), shippable, sync badges | Place › Ship (licence checklist, three-stage strip) |
-| Files, sources & licences, build cache | Build › "Last build" links; Ship › Licences |
+| Files, sources & licences, build cache | Overview; Ship › Licences |
 | Tile downloads & SQLite assets of a POI | Tile archive page, filtered to the place |
 | Nearby landmarks | Place › Airport |
 | Show build on map, Preview changes on map | Build › map legend: "What will be built" / "Last build" |
 | 3D Preview | Place header: "Open in 3D" |
 | Source edit dialog | Sources page side drawer |
 | Places manager KPIs, filters, Rebuild outdated / all, Sync all | Places list: attention banner, filters, selection bar |
+
+## Sharp areas instead of rings (proposed decision change)
+
+Today a place's photos are three stitched JPEGs (pilot ±300 m, near ±1,000 m, far ±2,500 m) made
+from cached tiles in `ground.ts`, and the game streams world tiles up to z13, or z15 inside
+`detailZones` / `detailPolygons` / `detailTiles`. The photos are therefore stored twice, can't be
+shared with the world or a neighbouring airport, and there are two ideas of "detail" (ring sizes,
+stream radius and zoom) that don't line up.
+
+Proposal: **a place is only tiles.** Each sharp area is a shape (polygon, circle, painted tiles)
+with a level and *Bundled* or *Streamed*:
+
+- **Bundled**: the builder bakes every z/x/y tile touching the shape, at its level and every coarser
+  level under it, into the place (`tiles/imagery/z/x/y`), from the same `data/cache/build` tiles.
+  Whole tiles, even outside the shape. Offline from first launch, counted in the 15 MB.
+- **Streamed**: only the shape and level go into place.json (what `detailZones` etc. are today);
+  the game fetches tiles near the camera (geodata in dev, CDN in prod) and keeps them in its cache.
+- Terrain follows the same areas, up to its own limit (Terrarium z15).
+- Detail levels fill in starting areas: High = Runways z18 bundled (drawn from the FAA runways
+  plus 60 m), Airport z16 bundled, Around 3 km z15 streamed. Hero goes to z19/z17, 5 km.
+
+What it needs in the game: `MAX_DETAIL_ZOOM` above 15 (to 19), and the tile loader looking in the
+place's bundled tiles before streaming. This reverses two lines of "Two-tier ground imagery" in the
+to-do's Decisions (keep stitched rings for one draw call; tile-aligned stitching rejected) and
+replaces the "Retire or shrink POI `far.jpg`" item. The quadtree only splits tiles near the camera,
+so the number drawn stays small. If you agree, the decision text needs updating first.
+
+Level reference (512 px tiles at 42°N): z15 1.8 m/px, tile 910 m · z16 0.9 m, 455 m ·
+z17 44 cm, 228 m · z18 22 cm, 114 m · z19 11 cm, 57 m. A level can't pass the source's native max
+(NAIP stops at z17).
+
+## Flying, trees, taxiways
+
+- **Flying**: *Anywhere* (default) lets chase and cockpit views go wherever world tiles exist; only
+  the RC pilot on the ground keeps a range. *Inside an area* limits every view (races, small fields).
+  Past the bundled world tiles this depends on on-demand world tiles in prod (to-do).
+- **Trees**: *Clear trees from buildings and roads* is on by default. World tiles already do it
+  (`treeClearings.ts`); built places still need roads (to-do "Tree exclusion from buildings &
+  streets"). Drawn *No trees here* and *Trees here* areas sit on top.
+- **Taxiways**: bundled with the place by default (Bundled / Streamed / Off), as their own `aeroways/`
+  layer with the OSM credit, never in place.json, so the ODbL separation holds. The only source
+  today is OpenStreetMap via OpenFreeMap; the FAA publishes no taxiway shapes. Runway markings
+  always come from FAA NASR.
 
 ## Planned work (docs/todo/geodata.md) that fits in this layout
 
