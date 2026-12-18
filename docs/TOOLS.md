@@ -46,9 +46,9 @@ secure context WebXR needs. Leave debug off for ordinary performance tests.
 ## Android debug build
 
 The APK requires Android 11 (API 30) or newer. Use the kPad for minimum-version tests.
-Use the BV4900Pro only with the browser and pnpm bench --serve.
+Use the BV4900Pro only with the browser and `pnpm bench --serve`.
 
-Run pnpm android with JDK 21, Android SDK platform 36, build-tools 35.0.0
+Run `pnpm android` with JDK 21, Android SDK platform 36, build-tools 35.0.0
 and platform-tools. Set `JAVA_HOME` and `ANDROID_HOME` and put adb on PATH.
 On Windows the wrapper also looks for JDK 21 under `.cache/android/` and the SDK
 under `%LOCALAPPDATA%\Android\Sdk`. The checked-in Gradle wrapper downloads Gradle.
@@ -69,21 +69,23 @@ pnpm android:smoke SERIAL
 
 The test stops and starts only the debug app, keeps its saved data and connects
 Playwright to its WebView via a temporary adb forward. Start with a fresh profile
-or the free flight selection. Leave the device unlocked and untouched during the
-test. It taps Fly, checks WebGL after five seconds, presses native Back to open
-the menu and uses Home and relaunch to check the activity resumes. Elapsed times
-include adb and test setup. They are diagnostic, not benchmark measurements.
+or the free flight selection. Enable on-screen sticks and set in-game sound above
+zero. Leave the device unlocked and untouched during the test. It taps Fly, checks
+WebGL and moves both sticks simultaneously, then checks horizontal recentering.
+It checks Web Audio suspension after Home during flight, resumption on return and
+native Back opening the menu. This measures audio context state, not speaker output.
+Timings include adb and test setup.
 
 ### Android device results, 2026-12-17
 
-Debug APK 0.2.0, 41,815,584 bytes. Elapsed seconds below are one repeat run
+Debug APK 0.2.0, 46,004,521 bytes. Elapsed seconds below are one repeat run
 from process stop through menu detection and flight canvas visibility. The test
 also waited five seconds before checking WebGL. First launches can take longer.
 
 | Device | Android / WebView | Menu | Flight | Result |
 |---|---|---:|---:|---|
-| Samsung SM-G998U1 | 15 / 159 | 1.80 s | 4.27 s | Touch launch, WebGL 2, Back and resume passed |
-| kPad | 11 / 157 | 2.24 s | 6.94 s | Touch launch, WebGL 2, Back and resume passed |
+| Samsung SM-G998U1 | 15 / 159 | 1.71 s | 4.57 s | WebGL 2, both sticks, audio suspension, resume and Back passed |
+| kPad | 11 / 157 | 2.22 s | 6.94 s | WebGL 2, both sticks, audio suspension, resume and Back passed |
 
 ## Desktop prototype
 

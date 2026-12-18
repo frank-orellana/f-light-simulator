@@ -20,7 +20,7 @@ Android APK tests start at Android 11 (kPad). Keep the BV4900Pro for web perform
 - [ ] Android and iOS with Capacitor:
       - [ ] CI emulator test with Espresso-Web for welcome through free flight, native
         Back and resume. Repeat [the USB test](../TOOLS.md#android-debug-build) on an emulator.
-      - [ ] Verify background audio, touch sticks, gamepads, rotation and system bar insets.
+      - [ ] Verify gamepads, rotation and system bar insets.
       - [ ] Confirm the permanent Play application ID before uploading. Add connected API configuration.
       - [ ] Google Play signing, version codes and release AAB. Test split installs with
         bundletool, then the internal track and pre-launch report. Check target SDK,

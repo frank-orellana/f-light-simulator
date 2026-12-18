@@ -186,9 +186,22 @@ export function createSound() {
   let wanted = false; // the player has touched or typed: audio may start
   let quietFor = 0, beepClock = 0, wasCrashed = false;
 
+  // Android can pause the activity without changing WebView page visibility.
+  let paused = false;
+  const inactive = () => paused || document.hidden;
+  if (import.meta.env.MODE === 'android') {
+    void import('@capacitor/app').then(({ App }) => {
+      void App.addListener('pause', () => {
+        paused = true;
+        void graph?.ctx.suspend();
+      });
+      void App.addListener('resume', () => { paused = false; });
+    });
+  }
+
   const unlock = () => {
     wanted = true;
-    void graph?.ctx.resume();
+    if (!inactive()) void graph?.ctx.resume();
   };
   for (const type of ['pointerdown', 'keydown'] as const) addEventListener(type, unlock, { capture: true });
   // Another tab or the screen off: no frames come to quiet the sound, so it stops here; the next frame resumes it.
@@ -199,7 +212,7 @@ export function createSound() {
   return {
     /** A short cue for a game event (a gate passed, a lap, the countdown), at the player's volume. */
     play(cue: Cue, volume: number) {
-      if (!wanted || volume <= 0 || document.hidden) return;
+      if (!wanted || volume <= 0 || inactive()) return;
       graph ??= build();
       quietFor = 0;
       if (graph.ctx.state === 'suspended') void graph.ctx.resume();
@@ -212,7 +225,7 @@ export function createSound() {
     update(levels: SoundLevels | null, stall: boolean, crashed: boolean, volume: number, dt: number, drone = false) {
       const audible = !!levels && volume > 0;
       quietFor = audible ? 0 : quietFor + dt;
-      if (!wanted || (!graph && !audible) || document.hidden) return;
+      if (!wanted || (!graph && !audible) || inactive()) return;
       graph ??= build();
       const { ctx } = graph;
       if (quietFor > IDLE) {

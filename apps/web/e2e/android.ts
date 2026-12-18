@@ -52,6 +52,15 @@ try {
     const box = await fly.boundingBox();
     if (!box) throw new Error('Fly button has no bounds');
     const cdp = await page.context().newCDPSession(page);
+    let audioState: string | undefined;
+    const expectAudio = async (expected: string) => {
+      for (let i = 0; i < 30 && audioState !== expected; i++) await delay(100);
+      if (audioState !== expected) throw new Error('Expected Web Audio ' + expected + ', got ' + audioState);
+    };
+    for (const event of ['WebAudio.contextCreated', 'WebAudio.contextChanged'] as const) {
+      cdp.on(event, ({ context }) => { audioState = context.contextState; });
+    }
+    await cdp.send('WebAudio.enable');
     const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -67,17 +76,41 @@ try {
     if (await page.locator('.graphics-error').isVisible()) throw new Error('Graphics failure');
     console.log(model, 'flight after', loaded, 'ms', gl);
     await waitForActivity(true);
-    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
-    await page.locator('.start').waitFor({ timeout: 15000 });
+    // Both thumbs move independently. Keep the vertical axes near their initial values.
+    const sticks = page.locator('.sticks .stick.touchable');
+    const points = await sticks.evaluateAll(elements => elements.map((el, id) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      const knob = el.querySelector<HTMLElement>('.knob')!;
+      const vertical = Math.max(0.05, Math.min(0.95, parseFloat(knob.style.top) / 100));
+      return { id, x: x + width * (id ? 0.75 : 0.25), y: y + height * vertical };
+    }));
+    if (points.length !== 2) throw new Error('Enable both on-screen sticks for the Android test');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points });
+    const checkSticks = (held: boolean) => page.waitForFunction(held => {
+      const knobs = document.querySelectorAll<HTMLElement>('.sticks .stick .knob');
+      return knobs.length === 2 && Array.from(knobs).every((knob, i) =>
+        Math.abs(parseFloat(knob.style.left) - (held ? (i ? 75 : 25) : 50)) < 3);
+    }, held, { timeout: 5000 });
+    try {
+      await checkSticks(true);
+    } finally {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+    await checkSticks(false);
+    console.log(model, 'two-stick touch and release passed');
+    await expectAudio('running');
     adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
     await waitForActivity(false);
     await delay(1500);
+    await expectAudio('suspended');
     start();
     await waitForActivity(true);
     await page.waitForFunction(() => !document.hidden);
-    await page.locator('.start').waitFor();
+    await expectAudio('running');
+    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+    await page.locator('.start').waitFor({ timeout: 15000 });
     if (errors.length) throw new Error(errors.join('\n'));
-    console.log(model, 'Back and resume passed');
+    console.log(model, 'audio suspension, resume and Back passed');
   } finally {
     await browser.close();
   }
