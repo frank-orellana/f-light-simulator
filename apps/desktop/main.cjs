@@ -5,6 +5,7 @@ const { pathToFileURL } = require('node:url');
 
 const root = join(__dirname, 'dist');
 const port = Number(process.env.API_PORT ?? 8787);
+const geodataPort = Number(process.env.GEODATA_PORT ?? 8790);
 const origin = 'flight://game';
 protocol.registerSchemesAsPrivileged([{
   scheme: 'flight',
@@ -21,6 +22,11 @@ async function serve(request) {
     return net.fetch(target, {
       method: request.method, headers: request.headers, body: request.body, redirect: 'manual',
     });
+  }
+  if (url.pathname.startsWith('/places-dev/')) {
+    if (app.isPackaged) return new Response(null, { status: 404 });
+    // The local geodata server's places and world layers, as Vite's proxy gives the preview build.
+    return net.fetch('http://127.0.0.1:' + geodataPort + '/places/' + url.pathname.slice('/places-dev/'.length) + url.search);
   }
 
   // Reject encoded separators, dot segments and Windows drive/stream names.

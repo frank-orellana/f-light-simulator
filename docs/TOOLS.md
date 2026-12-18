@@ -37,7 +37,8 @@ Watch the build stage, elapsed time and module count. Wait for `Web preview read
 and open the Local or Network URL printed below it. The API can be ready earlier.
 
 `pnpm preview` uses Vite's production optimizations and release content with `/api`
-proxied to the same local Worker as dev (`API_PORT` overrides 8787). The output stays
+proxied to the same local Worker as dev (`API_PORT` overrides 8787), and the remote places and
+world layers (taxiways, buildings) from the local geodata server, as in dev (`GEODATA_PORT`, 8790). The output stays
 in `apps/web/.perf/preview`, separate from the distributable `apps/web/dist`. Turn on
 the frame rate in settings. For repeatable measurements use `pnpm bench` or
 `pnpm bench --serve`. The smoke test uses software rendering.

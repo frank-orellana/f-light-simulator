@@ -128,8 +128,12 @@ export default defineConfig(({ command, mode }) => ({
   plugins: [vue(), devVersion(), treeSet(), missingFiles(), renderReload(), devPerf()],
   define: {
     __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()),
-    // Keep preview traffic on the local Worker even with a release API in the environment.
-    ...(mode === 'preview' && { 'import.meta.env.VITE_API_URL': JSON.stringify('/api') }),
+    // Keep preview traffic on the local Worker even with a release API in the environment, and
+    // the places and world layers (taxiways, buildings) on the local geodata server, as in dev.
+    ...(mode === 'preview' && {
+      'import.meta.env.VITE_API_URL': JSON.stringify('/api'),
+      'import.meta.env.VITE_PLACES_BASE_URL': JSON.stringify('places-dev'),
+    }),
     ...((mode === 'offline' || mode === 'android') && {
       'import.meta.env.VITE_API_URL': '""',
       'import.meta.env.VITE_PLACES_BASE_URL': '""',
@@ -146,13 +150,14 @@ export default defineConfig(({ command, mode }) => ({
   server: {
     // The repo root covers packages/core; listing fs.allow replaces Vite's default.
     ...(useLocalI18n && { fs: { allow: [repoRoot, i18nLib] } }),
-    // Same-origin API in dev (also from a phone on the LAN): /api/* -> local Worker, the one
-    // shared by every copy of the repo unless API_PORT names another (apps/server/scripts/dev.ts).
+    // Same-origin API in dev and preview (Vite's preview.proxy defaults to this; also from a phone
+    // on the LAN): /api/* -> local Worker, the one shared by every copy of the repo unless
+    // API_PORT names another (apps/server/scripts/dev.ts).
     proxy: {
       // Provider redirects use the public auth path directly, without the dev-only /api prefix.
       '/v1/auth/': { target: `http://127.0.0.1:${process.env.API_PORT ?? 8787}` },
       '/api': { target: `http://127.0.0.1:${process.env.API_PORT ?? 8787}`, rewrite: (path) => path.replace(/^\/api/, '') },
-      // Local geodata draft places for zero-copy testing in dev (apps/tools/geodata on :8790).
+      // Local geodata draft places for zero-copy testing in dev and preview (apps/tools/geodata on :8790).
       '/places-dev': {
         target: `http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}`,
         rewrite: (path) => path.replace(/^\/places-dev/, '/places'),

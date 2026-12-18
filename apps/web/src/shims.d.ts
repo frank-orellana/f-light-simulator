@@ -8,6 +8,6 @@ declare module '*.vue' {
 declare module '*.css';
 
 // Vite env and build constants (tsconfig has "types": [], so declare only what is used).
-interface ImportMetaEnv { readonly VITE_API_URL?: string; readonly DEV: boolean; readonly MODE: string }
+interface ImportMetaEnv { readonly VITE_API_URL?: string; readonly VITE_PLACES_BASE_URL?: string; readonly DEV: boolean; readonly MODE: string }
 interface ImportMeta { readonly env: ImportMetaEnv }
 declare const __APP_VERSION__: string;

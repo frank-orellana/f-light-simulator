@@ -11,12 +11,13 @@ import {
 
 /**
  * Base URL for remote/online places and OTA updates to bundled places.
- * In dev, defaults to the Vite proxy ('places-dev' -> local apps/tools/geodata on :8790).
- * In prod, set VITE_PLACES_BASE_URL to the Cloudflare R2 / CDN URL once hosted.
+ * In dev and preview, the Vite proxy ('places-dev' -> local apps/tools/geodata on :8790; preview
+ * sets it in vite.config.ts). In prod, set VITE_PLACES_BASE_URL to the R2 / CDN URL once hosted.
+ * Read whole (import.meta.env.VITE_…), so vite.config.ts's define can replace it.
  */
-const env = import.meta.env as unknown as Record<string, string | boolean | undefined>;
+const base = import.meta.env.VITE_PLACES_BASE_URL;
 export const PLACES_BASE_URL: string =
-  (typeof env.VITE_PLACES_BASE_URL === 'string' ? env.VITE_PLACES_BASE_URL.trim() : undefined)
+  (typeof base === 'string' ? base.trim() : undefined)
   ?? (import.meta.env.DEV ? 'places-dev' : '');
 
 const CACHE_NAME = 'f-light-places-v1';
