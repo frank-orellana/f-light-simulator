@@ -179,6 +179,11 @@ const adviceSeen = reactive(new Set<string>());
 /** A headset's flat browser with no controller: how to fly, once a visit (the remotes fly only in VR). */
 const headsetTipSeen = ref(false);
 const headsetTip = computed(() => isHeadset() && flying.value && !inVr.value && !pad.value && !headsetTipSeen.value);
+/** Seconds the headset notice stays before it closes by itself. */
+const HEADSET_TIP_SECONDS = 10;
+watch(headsetTip, (shown) => {
+  if (shown) setTimeout(() => { headsetTipSeen.value = true; }, HEADSET_TIP_SECONDS * 1000);
+});
 const padAdvice = computed(() => {
   const p = pad.value;
   if (!loaded.value || welcomeUp.value || !p || adviceSeen.has(p.key) || suggestCalibration.value || calibrating.value) return null;
@@ -1818,7 +1823,7 @@ onErrorCaptured((_err, instance) => {
     <span>{{ padAdvice.text }}</span>
     <button @click="adviceSeen.add(pad!.key)">{{ t.knownController.gotIt }}</button>
   </aside>
-  <aside v-else-if="headsetTip" class="calibrate-prompt top" role="status">
+  <aside v-else-if="headsetTip" class="calibrate-prompt top small" role="status">
     <span>{{ t.inGame.headsetFly(vrReady) }}</span>
     <button @click="headsetTipSeen = true">{{ t.knownController.gotIt }}</button>
   </aside>
@@ -1854,6 +1859,9 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 .calibrate-prompt button { min-height: 32px; padding: 0 14px; }
 /* In flight with the on-screen sticks: at the top, clear of them and the flaps between them. */
 .calibrate-prompt.top { bottom: auto; top: calc(64px + env(safe-area-inset-top)); }
+/* A hint, not a question: smaller. */
+.calibrate-prompt.small { padding: 6px 10px; font-size: 13px; gap: 6px 10px; }
+.calibrate-prompt.small button { min-height: 28px; padding: 0 10px; font-size: 13px; }
 /* Over the start menu: above its bar, so it never covers Fly (StartMenu.vue, .bar). */
 .calibrate-prompt.over-menu { bottom: calc(92px + env(safe-area-inset-bottom)); }
 @media ((orientation: portrait) and (max-width: 500px)) or ((orientation: landscape) and (max-height: 500px)) {
