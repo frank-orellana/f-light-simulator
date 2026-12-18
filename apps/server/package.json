@@ -15,11 +15,11 @@
   "dependencies": {
     "@f-light/core": "workspace:*",
     "better-auth": "^1.7.30",
-    "hono": "^4.13.23"
+    "hono": "^4.13.27"
   },
   "devDependencies": {
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "typescript": "^5.9.3",
-    "wrangler": "^4.171.1"
+    "wrangler": "^4.175.0"
   }
 }
