@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calibrationKey, calibrationModel, cloudProfile, guestProfile, migrateProfile, profileForDevice, defaultProfile, type ControllerProfile, type Profile } from '../src/profile.ts';
-import { mergeProfile } from '../src/profileMerge.ts';
+import { mergeForSave, mergeProfile } from '../src/profileMerge.ts';
 import { recordRaceResult, recordTutorialCompletion } from '../src/progress.ts';
 
 const radioCalibrated: ControllerProfile = {
@@ -196,4 +196,55 @@ test('one controller model retains platform, transport and unknown-layout varian
     assert.equal(calibrationModel(k), model);
     assert.equal(restored.controllers[k].name, String(i));
   });
+});
+
+test('a tab saving keeps what another tab saved since it loaded', () => {
+  const base: Profile = { ...defaultProfile(), updatedAt: 100 };
+  // The other tab calibrated a radio and turned the sound down.
+  const stored: Profile = { ...base, updatedAt: 200, controllers: { pocket: radioCalibrated }, soundVolume: 0.3 };
+  // This tab, still holding base, calibrated a gamepad and changed the stick mode.
+  const mine: Profile = { ...base, updatedAt: 300, controllers: { pad: gamepadCalibrated }, stickMode: 1 };
+  const saved = mergeForSave(mine, stored, base);
+  assert.deepEqual(Object.keys(saved.controllers).sort(), ['pad', 'pocket']);
+  assert.equal(saved.soundVolume, 0.3);
+  assert.equal(saved.stickMode, 1);
+  assert.equal(saved.updatedAt, 300);
+});
+
+test('a tab saving with nobody else writing, or nothing stored, writes its own profile', () => {
+  const base: Profile = { ...defaultProfile(), updatedAt: 100, controllers: { pocket: radioCalibrated } };
+  const mine: Profile = { ...base, updatedAt: 300, controllers: {} };
+  assert.deepEqual(mergeForSave(mine, structuredClone(base), base), mine); // its delete stays a delete
+  assert.deepEqual(mergeForSave(mine, null, base), mine);
+  assert.deepEqual(mergeForSave(mine, base, null), mine);
+});
+
+test('a tab saving keeps its own deletes, graphics, layouts and opt-in against older stored values', () => {
+  const base: Profile = { ...defaultProfile(), updatedAt: 100, controllers: { pocket: radioCalibrated }, telemetry: false };
+  const stored: Profile = { ...base, updatedAt: 200, soundVolume: 0.2 };
+  const mine: Profile = {
+    ...base, updatedAt: 300, controllers: {}, telemetry: true, showWelcome: !base.showWelcome,
+    graphics: { ...base.graphics, antialias: !base.graphics.antialias },
+    layoutsByForm: { ...base.layoutsByForm, phone: { mine: true } as never },
+  };
+  const saved = mergeForSave(mine, stored, base);
+  assert.deepEqual(saved.controllers, {});
+  assert.equal(saved.telemetry, true);
+  assert.equal(saved.showWelcome, mine.showWelcome);
+  assert.deepEqual(saved.graphics, mine.graphics);
+  assert.deepEqual(saved.layoutsByForm, mine.layoutsByForm);
+  assert.equal(saved.soundVolume, 0.2);
+});
+
+test('a tab saving takes the other tab\'s layouts and graphics when it changed neither', () => {
+  const base: Profile = { ...defaultProfile(), updatedAt: 100 };
+  const stored: Profile = {
+    ...base, updatedAt: 200, layoutsByForm: { ...base.layoutsByForm, phone: { theirs: true } as never },
+    graphics: { ...base.graphics, antialias: !base.graphics.antialias },
+  };
+  const mine: Profile = { ...base, updatedAt: 300, stickMode: 3 };
+  const saved = mergeForSave(mine, stored, base);
+  assert.deepEqual(saved.layoutsByForm, stored.layoutsByForm);
+  assert.deepEqual(saved.graphics, stored.graphics);
+  assert.equal(saved.stickMode, 3);
 });
