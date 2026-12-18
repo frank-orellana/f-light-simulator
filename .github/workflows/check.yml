@@ -49,7 +49,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @f-light/web exec playwright install --with-deps ${{ matrix.browser }}
-      - run: pnpm --filter @f-light/web smoke --browser ${{ matrix.browser }}
+      # Firefox has WebGL without a GPU only in a window, so it runs in a virtual display.
+      - if: matrix.browser == 'firefox'
+        run: xvfb-run -a pnpm --filter @f-light/web smoke --browser firefox --headed
+      - if: matrix.browser != 'firefox'
+        run: pnpm --filter @f-light/web smoke --browser ${{ matrix.browser }}
 
   windows:
     runs-on: windows-latest

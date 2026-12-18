@@ -6,6 +6,7 @@
 //   pnpm preview:smoke [port]           (against a running pnpm preview and its local API)
 //   --browser firefox|webkit             (another engine: playwright install firefox / webkit;
 //                                         GitHub runs both on pull requests)
+//   --headed                             (a visible window; Firefox needs one for WebGL without a GPU)
 // By default the production build is used because it calls no local API or geodata server, so the
 // test needs nothing else running. Under Playwright, navigator.webdriver is true and the
 // game ignores real controllers (src/input/gamepad.ts), so a plugged-in radio can't interfere.
@@ -41,12 +42,13 @@ const errors: string[] = [];
 let browser: Browser | undefined;
 try {
   // SwiftShader: WebGL in software, so the test runs on machines without a GPU too. Firefox
-  // and WebKit draw with the system's software OpenGL (Mesa); headless Firefox turns WebGL
-  // off without a GPU unless forced on.
-  browser = await ENGINES[engine].launch(
-    engine === 'chromium' ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }
-    : engine === 'firefox' ? { firefoxUserPrefs: { 'webgl.force-enabled': true, 'webgl.disabled': false } }
-    : {});
+  // and WebKit draw with the system's software OpenGL (Mesa). Headless Firefox has no WebGL
+  // without a GPU, so GitHub runs it --headed in a virtual display (xvfb-run).
+  browser = await ENGINES[engine].launch({
+    headless: !args.includes('--headed'),
+    ...(engine === 'chromium' ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }
+      : engine === 'firefox' ? { firefoxUserPrefs: { 'webgl.force-enabled': true } } : {}),
+  });
   const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(TIMEOUT_MS);
   page.on('pageerror', (err) => errors.push(`page error: ${err.stack ?? err.message}`));
