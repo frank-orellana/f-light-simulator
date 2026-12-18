@@ -193,6 +193,8 @@ and timing frames as the player gets them, in physical landscape. Neither was th
    Blackview, in every scene. **Never put `backdrop-filter`, or a `filter` or `mix-blend-mode` that takes
    in the canvas, over the flying view**: use a plain darker background.
    `scene.render()` timings can't show this: only whole frames do.
+   `apps/web/test/osdRendering.test.ts` (in `pnpm check`) fails on any `backdrop-filter`, a new
+   `mix-blend-mode`, or a filter on the canvas or the page around it.
 2. **The standard material's pixel program on leaves.** Leaves overlap many deep, and each layer ran
    Babylon's general lighting, with two `pow` for a shine then multiplied by black. `TreeLook` now ends
    the program early with the same light in a few lines. The ground's black shine is gone too

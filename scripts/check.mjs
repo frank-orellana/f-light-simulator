@@ -18,6 +18,8 @@ const STEPS = [
   ['types: web', 'pnpm --filter @f-light/web exec vue-tsc --noEmit'],
   ...PROJECTS.map((name) => [`types: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} build`]),
   ...PROJECTS.map((name) => [`tests: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} test`]),
+  // The web app's types and build are above; its tests are only scans of its sources (no browser).
+  ['tests: web', 'pnpm --filter @f-light/web test'],
 ];
 const FULL = [
   ['web: build', 'pnpm --filter @f-light/web build'],
