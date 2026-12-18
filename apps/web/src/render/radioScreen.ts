@@ -45,6 +45,8 @@ export interface RadioScreen {
     screen: HTMLElement | null, canvas: HTMLCanvasElement, dt: number,
     fov: Record<FovView, number>, quality: VideoQuality,
   ): void;
+  /** Turns it off now (immersive VR, whose camera must stay the active one). */
+  off(): void;
 }
 
 /**
@@ -138,5 +140,5 @@ export function createRadioScreen(
     v.height = box.height / area.height;
   }
 
-  return { update };
+  return { update, off: () => turn(false) };
 }

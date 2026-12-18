@@ -4,6 +4,7 @@
 // ?xr=1) flies with the remotes; the controller manager's VR check (apps/tools/controller) records
 // them. Needs a secure page: https, or localhost through `adb reverse`.
 import { WebXRDefaultExperience } from '@babylonjs/core/XR/webXRDefaultExperience';
+import type { WebXRCamera } from '@babylonjs/core/XR/webXRCamera';
 import type { Scene } from '@babylonjs/core/scene';
 import type { XrRemote } from '../input/xrRead';
 import { createXrBoard } from './xrBoard';
@@ -18,29 +19,26 @@ export async function canEnterVr(): Promise<boolean> {
 }
 
 /**
- * Enters immersive VR where the current camera is and returns the session; onEnd runs when it
- * ends (the headset's menu, or exit()). The board shows remotes(session) each frame.
- * recentre(): the headset's view back to that camera's place and direction, from where the
- * player's head is now (the game's Reset view).
+ * Enters immersive VR where the current camera is and returns the session and the headset's
+ * camera; onEnd runs when it ends (the headset's menu, or exit()). The board shows
+ * remotes(session) each frame. space: 'local-floor' puts the floor at the camera's feet;
+ * 'local' starts the head at the camera's eyes, standing or seated (the game, which then
+ * seats the camera itself: Renderer.setVr).
  */
 export async function enterVr(
   scene: Scene, remotes: (session: XRSession) => XrRemote[], onEnd: () => void, onFrame?: (remotes: XrRemote[]) => void,
-): Promise<{ session: XRSession; exit(): Promise<void>; recentre(): void }> {
+  space: 'local' | 'local-floor' = 'local-floor',
+): Promise<{ session: XRSession; camera: WebXRCamera; exit(): Promise<void> }> {
   const xr = await WebXRDefaultExperience.CreateAsync(scene, {
     disableDefaultUI: true, disableTeleportation: true, disablePointerSelection: true,
     disableNearInteraction: true, disableHandTracking: true,
   });
   const from = scene.activeCamera;
-  await xr.baseExperience.enterXRAsync('immersive-vr', 'local-floor');
-  if (from) xr.baseExperience.camera.setTransformationFromNonVRCamera(from, true);
+  await xr.baseExperience.enterXRAsync('immersive-vr', space);
+  const camera = xr.baseExperience.camera;
+  if (from) camera.setTransformationFromNonVRCamera(from, true);
   const session = xr.baseExperience.sessionManager.session;
-  const board = createXrBoard(scene, xr.baseExperience.camera, () => remotes(session), onFrame);
+  const board = createXrBoard(scene, camera, () => remotes(session), onFrame);
   session.addEventListener('end', () => { board.dispose(); xr.dispose(); onEnd(); }, { once: true });
-  return {
-    session,
-    exit: () => xr.baseExperience.exitXRAsync(),
-    recentre() {
-      if (from && !from.isDisposed()) xr.baseExperience.camera.setTransformationFromNonVRCamera(from, true);
-    },
-  };
+  return { session, camera, exit: () => xr.baseExperience.exitXRAsync() };
 }

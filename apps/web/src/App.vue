@@ -119,7 +119,7 @@ let viewLook = lookAhead();
 function recentreView() {
   viewLook = lookAhead();
   renderer?.setLook(viewLook);
-  vr?.recentre(); // in the headset: straight ahead from where the head is now
+  if (inVr.value) renderer?.recentreVr(); // in the headset: back to the seat, straight ahead
 }
 watch(view, recentreView);
 const profile = ref<Profile>(defaultProfile());
@@ -215,8 +215,9 @@ const keyboard = createKeyboard(
 );
 const touch = createTouchSticks(() => touchable.value, () => profile.value.stickMode);
 watch(() => profile.value.stickMode, () => touch.source.reset?.()); // throttle stick back to idle
-// The VR test (dev only, ?xr=1): immersive VR from the Ground view, flying with the Quest's
-// hand remotes (input/xrRemotes.ts, render/xr.ts).
+// The VR test (dev only, ?xr=1): immersive VR in the Ground, Cockpit or Onboard view (no
+// Chase, for motion sickness), flying with the Quest's hand remotes or any controller
+// (input/xrRemotes.ts, render/xr.ts).
 const xrTest = new URLSearchParams(location.search).get('xr') === '1' && (import.meta.env.DEV || debug);
 const xrSource = createXrRemotes(() => profile.value, () => xrTest);
 const vrReady = ref(false);
@@ -225,11 +226,15 @@ let vr: Awaited<ReturnType<typeof enterVr>> | null = null;
 if (xrTest) void canEnterVr().then((ok) => { vrReady.value = ok; });
 async function startVr() {
   if (!renderer || inVr.value) return;
-  view.value = 'ground';
-  await nextTick();
   try {
-    vr = await enterVr(renderer.scene, () => xrRemotes.value, () => { xrSource.detach(); inVr.value = false; vr = null; });
+    vr = await enterVr(renderer.scene, () => xrRemotes.value, () => {
+      xrSource.detach();
+      renderer?.setVr(null);
+      inVr.value = false;
+      vr = null;
+    }, undefined, 'local');
     xrSource.attach(vr.session);
+    renderer.setVr(vr.camera);
     inVr.value = true;
   } catch (e) {
     console.error('VR test: could not enter VR', e);
@@ -728,7 +733,13 @@ const setupAircraft = computed(() => (setupFor.value ? findAircraft(setupFor.val
 /** Whether the flown aircraft has an FPV camera: its cockpit view is called FPV. */
 const flownLook = computed(() => (flown.value ? findAircraft(flown.value)?.flight?.look : undefined));
 /** The views the view button goes through for the flown aircraft. */
-const flownViews = computed(() => flownLook.value?.views ?? VIEWS);
+/** The flown aircraft's views; in VR without Chase (motion sickness). */
+const flownViews = computed(() => {
+  const views = flownLook.value?.views ?? VIEWS;
+  return inVr.value ? views.filter((v) => v !== 'chase') : views;
+});
+// However it was chosen (a key, a switch, the outside toggle), Chase is not flown in VR.
+watch([view, inVr], () => { if (inVr.value && view.value === 'chase') view.value = flownViews.value[0] ?? 'ground'; });
 const flownFpv = computed(() => !!flownLook.value?.cockpit.fpv);
 /** A full-size aircraft's checklist (core checklists.ts), shown while open. */
 const flownChecklist = computed(() => {

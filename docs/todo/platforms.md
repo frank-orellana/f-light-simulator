@@ -142,14 +142,16 @@ before building further.
       with Bubblewrap `--metaquest`, signing and Digital Asset Links. Sideload on Quest 3.
       Test immersive launch directly into WebXR, session failure, exit and re-entry.
       Automate launch paths with mocked XR and verify tracking and comfort on hardware.
-- [ ] Quest 3 immersive VR (WebXR). The basic dev test enters VR in Ground view and flies with
+- [ ] Quest 3 immersive VR (WebXR). The basic dev test (`?xr=1`) enters VR and flies with
       a gamepad or real radio without UI (DONE.md). Could ship as a web app in the Meta store.
       Remaining:
       - [ ] Supported immersive flight.
       - [ ] Measure frame rate (72–90 fps, drawn per eye).
       - [ ] In-world UI (the DOM is not visible in immersive VR).
-      - [ ] Headset cameras for Ground and Cockpit.
-      - [ ] No Chase view (motion sickness).
+      - [P] Headset cameras for Ground and Cockpit: the headset rides a seat per view (the
+        pilot's spot, or the eye on the aircraft); Reset view recentres. Untried on a headset.
+      - [P] No Chase view (motion sickness): left out of the views in VR; a crash from on board
+        is watched from the ground. Untried on a headset.
       - [ ] Capture controls in the 3D scene: naming and choosing actions inside VR (the
         manager's VR check already shows the remotes' raw channels and expected names; saving
         happens on the manager page).

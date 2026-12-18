@@ -14,6 +14,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { WebXRCamera } from '@babylonjs/core/XR/webXRCamera';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { Quat, Vec3 } from '@f-light/core/math';
@@ -98,6 +99,13 @@ export interface Renderer {
   setRaceProgress(progress: RaceProgress): void;
   /** Where the player turned the view (look.ts), from the next frame. */
   setLook(look: Look): void;
+  /**
+   * Immersive VR (xr.ts): the headset's camera, seated for the view each frame (cameras.ts,
+   * seat), or null when VR ends. Chase is drawn as ground; no radio screen.
+   */
+  setVr(camera: WebXRCamera | null): void;
+  /** In VR: the head back to the seat, facing straight ahead (Reset view). */
+  recentreVr(): void;
   /** The race ghost, a see-through copy of the flown aircraft, here; null hides it. */
   setGhost(pose: { position: Vec3; orientation: Quat } | null): void;
   /** Moves the RC pilot's eyes in Ground view (e.g. for a lesson anchor). */
@@ -500,6 +508,16 @@ export function startRenderer(
   }
 
   const main = createCameraRig(scene, plane, () => current);
+  // Immersive VR: the headset's camera rides on a seat placed for the view (cameras.ts).
+  let vr: WebXRCamera | null = null;
+  let vrRecentre = false;
+  const vrSeat = new TransformNode('vr-seat', scene);
+  /** The headset back to the seat: no offset, facing ahead; the head's tilt is kept. */
+  function recentreHead(camera: WebXRCamera) {
+    const tilt = camera.rotationQuaternion.toEulerAngles();
+    camera.position.setAll(0);
+    Quaternion.RotationYawPitchRollToRef(0, tilt.x, tilt.z, camera.rotationQuaternion);
+  }
   let freeCam: ArcRotateCamera | undefined;
   let freeCamActive = false;
   let look: Look = lookAhead();
@@ -695,7 +713,17 @@ export function startRenderer(
       previewMarkers.update(eye);
       field?.update(eye, freeCam.target);
     } else {
-      main.update(getView(), dt, graphics.fov, state.crashed, look, buffetOf(state));
+      const shown = getView();
+      const view = vr && shown === 'chase' ? 'ground' : shown;
+      main.update(view, dt, graphics.fov, state.crashed, look, buffetOf(state));
+      if (vr && view !== 'chase') {
+        main.seat(vrSeat, view, vrRecentre);
+        if (vrRecentre) recentreHead(vr);
+        vrRecentre = false;
+        vr.minZ = main.camera.minZ;
+        vr.maxZ = main.camera.maxZ;
+        for (const eye of vr.rigCameras) eye.layerMask = main.camera.layerMask;
+      }
       const eye = main.camera.globalPosition;
       world.update(dt, eye.x, eye.z, eye.y);
       worldTrees.update(dt, eye.x, eye.z);
@@ -717,7 +745,7 @@ export function startRenderer(
     }
     training?.update(trainingMarkers, trainingCallout, dt);
     race.update(dt);
-    radio.update(getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
+    radio.update(vr ? null : getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
     scene.render();
     warm ||= scene.isReady();
     cost.cpu = performance.now() - now;
@@ -781,6 +809,17 @@ export function startRenderer(
     },
     setLook(to) {
       look = to;
+    },
+    setVr(camera) {
+      vr = camera;
+      vrRecentre = true;
+      if (!camera) return;
+      camera.parent = vrSeat;
+      radio.off(); // its cameras would be drawn in place of the headset's
+      scene.activeCamera = camera;
+    },
+    recentreVr() {
+      vrRecentre = true;
     },
     setPilot(at) {
       if (debugPilot) return; // a test spot stays put

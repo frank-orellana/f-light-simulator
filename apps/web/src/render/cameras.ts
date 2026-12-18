@@ -63,6 +63,14 @@ export interface CameraRig {
    * round the aircraft and up over it. The ground view always follows the aircraft.
    */
   update(view: View, dt: number, fov: Record<FovView, number>, crashed?: boolean, look?: Look, shake?: number): void;
+  /**
+   * Immersive VR (xr.ts): puts the headset's seat for this view, the place the head moves
+   * from. Ground: the pilot's eyes, level, facing where the aircraft was when the view began
+   * or was recentred (the seat never turns by itself: the player turns their head). Cockpit
+   * and onboard: the view's eye on the aircraft, turning with it, without the look or the shake.
+   * There is no chase view in VR. recentre: face the aircraft again from the ground.
+   */
+  seat(node: TransformNode, view: Exclude<View, 'chase'>, recentre?: boolean): void;
 }
 
 /** A camera following plane; look() is the aircraft shown, if any. */
@@ -185,5 +193,29 @@ export function createCameraRig(
     camera.fov = fieldOfView(aircraft, view, fov[view]);
   }
 
-  return { camera, update };
+  let seatView: View | null = null;
+  let seatYaw = 0;
+  const seatEye = new Vector3();
+  function seat(node: TransformNode, view: Exclude<View, 'chase'>, recentre = false) {
+    node.rotationQuaternion ??= Quaternion.Identity();
+    const aircraft = look();
+    if (view === 'ground' || !aircraft) {
+      if (recentre || view !== seatView) seatYaw = Math.atan2(plane.position.x - PILOT.x, plane.position.z - PILOT.z);
+      seatView = view;
+      node.position.copyFrom(PILOT);
+      Quaternion.RotationYawPitchRollToRef(seatYaw, 0, 0, node.rotationQuaternion);
+      return;
+    }
+    seatView = view;
+    const mount = view === 'cockpit' ? aircraft.cockpit : aircraft.onboard;
+    // A drone's FPV camera keeps its tilt, as goggles show it; onboard's look down was only
+    // framing for the screen, the head looks down itself.
+    const pitchDown = view === 'cockpit' ? -(aircraft.cockpit.fpv?.tilt ?? 0) : 0;
+    plane.computeWorldMatrix(true);
+    Vector3.TransformCoordinatesFromFloatsToRef(mount.eye[0], mount.eye[1], mount.eye[2], plane.getWorldMatrix(), seatEye);
+    node.position.copyFrom(seatEye);
+    plane.rotationQuaternion!.multiplyToRef(Quaternion.RotationAxis(Vector3.Right(), pitchDown), node.rotationQuaternion);
+  }
+
+  return { camera, update, seat };
 }
