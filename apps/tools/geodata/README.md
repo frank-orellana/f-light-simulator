@@ -2,8 +2,8 @@
 
 Real-world data for **f-light simulator**: a unified SQLite index (`data/index.sqlite`) of data
 sources, FAA airports & runways, landmarks, and downloaded assets, paired with CLI lookup tools
-and a local Web UI (Tile Fetcher) to probe coverage, preview imagery, estimate download sizes, and
-save rate-limited tile pyramids for POIs.
+and a local Web UI to make places for the game: pick an airport, choose its photos, set its areas,
+build it, check its licences and release it into the app.
 
 Code only in Git: every download, cache, tile job, and `index.sqlite` live in `data/` (or in
 `F_LIGHT_DATA`, e.g. another drive) and are never committed.
@@ -18,10 +18,11 @@ pnpm install
 # 1. Index FAA airports & runways (current 28-day NASR cycle) and seed sources if empty
 pnpm airports
 
-# 2. Launch the Tile Fetcher web UI (auto-reloads on code/UI/SQLite edits; or double-click start.bat)
+# 2. Launch the web UI (server restarts on code edits, the UI hot-reloads; or double-click start.bat)
 pnpm dev
 # open http://127.0.0.1:8790
-# `pnpm start` remains an alias for the same dev server.
+# `pnpm start` remains an alias for the same dev server. Without --dev the server serves the
+# built UI from dist/ (`pnpm build:ui`); `pnpm serve` does that.
 
 # 3. Search FAA airports/runways and downloaded assets from the CLI
 pnpm places GHG                   # by FAA or ICAO id
@@ -46,13 +47,32 @@ pnpm seed
 pnpm build
 ```
 
-## Web UI workflow (Tile Fetcher)
+## Web UI workflow
 
-1. **Location**: search worldwide airports (OurAirports, enriched with FAA NASR runway & elevation data from `data/index.sqlite`), click a red airport dot (zoom 8+), geocode a place (Enter), type `lat, lon`, or switch the map to *Pick point* and click. External Google/OSM/Bing links are view-only; Google/Bing imagery is never downloaded.
-2. **Source**: loaded directly from the `sources` table in `data/index.sqlite` (edits in SQLite/DBeaver reload automatically). *Check coverage here* skips out-of-region sources locally, fetches 1 sample tile per in-region source, sniffs image magic bytes, and rejects 404s or blank solid-color tiles. Pick one to overlay a live preview on the map. Badges show automation policy (green ok, amber fair-use/unknown, red blocked).
-3. **Area**: choose the selection tile level (z8–z14; z12 tiles are ~7 km wide at 42°N), switch to *Select tiles*, click tiles, Shift+drag to add, Shift+Alt+drag to remove, or use *Radius km around location*.
-4. **Levels & size**: choose min and max z (capped at the source's native max) and press *Estimate size* to count tiles per zoom level and sample up to 10 tiles at the top level.
-5. **Download**: label it and press *Download*. Progress, cancel, resume, and *Preview on map* live in the Jobs list.
+The UI is a Vue app in `src/ui` (design: `design/geodata-ui.html` and `design/README.md`). Its words are
+in `src/i18n/locales` (English and Spanish); every button and label has a tooltip.
+
+- **Places** (home): every place with its build status (Up to date, Built with old builder, Newer than
+  released, Not released, Not built), detail level, where it is available and its size against its
+  budget. "Fix all" rebuilds old builds and releases newer ones; rows can be rebuilt or released in batch.
+  *New place* searches airports as you type, towns and addresses on Enter (Nominatim), or `lat, lon`.
+- **A place** has seven steps over one map with a Layers panel:
+  1. *Overview*: the current build, size, availability, licences, race tracks, airport data, files; Rebuild,
+     Delete build (archived to `data/places-archive/`) and Delete everything.
+  2. *Photos*: coverage is checked automatically; sources that can ship first, sharpest first; the
+     selected one is used by the next build. Map, Compare (slider) and Photos-only views.
+  3. *Areas*: the RC pilot range (drag on the map), detail level, photo rings, streamed area, world
+     around and the size budget. Empty fields mean Default (what the builder picks now).
+  4. *Spots*, 5. *Scenery*: what the build has, and whether to build buildings, trees and water.
+  6. *Build*: the next build's settings (changes marked), Advanced options, live progress and log.
+  7. *Release*: the licence checklist and putting the build into the app (`apps/web/public/places/`).
+- **Sources**: every source with its region, sharpness and whether it can ship; a drawer edits one and
+  tests a tile.
+- **Storage**: what `data/` holds, the tile cache by source (with the places using it; unused sources
+  can be deleted), and optional raw tile downloads (estimate, download, resume).
+
+A place's settings live in `data/place-settings/<slug>.json` (only what differs from Default); a build
+passes them to `build-place` as flags.
 
 ### Safety rails
 - Sources whose `automated_download` is `no` or `tool_only` are blocked (explicit override checkbox if you have written permission).
@@ -75,7 +95,12 @@ src/
   tiles.ts                      Web Mercator tile math, magic-byte sniffing, blank-tile check, probe & estimate
   jobs.ts                       Resumable tile download engine + manifest/index.json/SQLite assets sync
   ourairports.ts                Global OurAirports search + FAA NASR runway enrichment (SQLite fallback if offline)
-  server.ts                     Local HTTP server, API routes, SSE live reload, dynamic port fallback
+  server.ts                     Local HTTP server, API routes, SSE live reload, dynamic port fallback;
+                                serves the UI (Vite middleware with --dev, else dist/)
+  placesApi.ts                  Places list rows, place detail, build flags from settings, storage report
+  place/settings.ts             Per-place settings (data/place-settings/<slug>.json)
+  i18n/                         UI words (locales/en.ts, es.ts)
+  ui/                           The Vue UI: pages/ (Places, Place, Sources, Storage), steps/, parts/
   airports.ts                   CLI: fetch current 28-day FAA NASR cycle into data/index.sqlite
   places.ts                     CLI: query airports, runways, and downloaded assets
   buildPlace.ts                 CLI: build a place (place.json, imagery, terrain, features) + places/index.json
@@ -83,15 +108,17 @@ src/
   place/                        The place builder (moved from the simulator's old tools/maps): manifest types,
                                 recipes, ground, terrain, features, world tiles; simCore.ts imports the
                                 simulator's frame, FLTR encoder and mesh code from ../../../../../packages/core
-public/
-  index.html                    Leaflet Tile Fetcher UI
-start.bat                       Windows one-click launcher (`node --watch src/server.ts --open`)
+public/                         Favicons
+design/                         The UI design (mockup and notes)
+start.bat                       Windows one-click launcher (`node --watch src/server.ts --dev --open`)
 
 data/                           (gitignored; or point F_LIGHT_DATA to another drive)
   index.sqlite                  Unified SQLite database (single runtime source of truth)
   cache/                        airports.csv (OurAirports), *_APT_CSV.zip (FAA NASR), .opened
     build/                      place builder downloads: tiles/<source>/z/y/x, footprints/, landcover/
   places/                       built places (or F_LIGHT_PLACES): index.json, <slug>/place.json …, tiles/terrain/
+  place-settings/               per-place settings saved by the UI
+  places-archive/               builds removed by "Delete build" 
   tiles/                        Downloaded tile jobs (or override with DOWNLOAD_DIR)
     index.json                  All tile jobs (rewritten only when changed)
     README.md                   Consumer instructions

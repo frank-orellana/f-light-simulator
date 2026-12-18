@@ -9,6 +9,32 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       `hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer`, layers 9 and 12; leave out marshes,
       FType 466). Its service answered some requests with 502 on 2026-12-17, so keep ESA to fall back on.
 
+## UI redesign (apps/tools/geodata/design/)
+The new UI is built (Places, the seven place steps, Sources, Storage). What the design shows but
+is not built yet is greyed out with "Later" in the UI:
+- [ ] Decide on "Sharp areas instead of rings" (design/README.md): a place only tiles, each drawn
+      area Bundled or Streamed. Needs the decision text below ("Two-tier ground imagery") changed
+      first, then the builder baking tiles per area and the game reading bundled tiles
+      (`MAX_DETAIL_ZOOM` above 15). Until then Areas shows today's rings and streamed area.
+- [ ] Build places that are not airports (Nature, City, Field): the builder takes only an ICAO.
+- [ ] "Default" for photos and detail level: the builder keeps the last build's source and tier
+      when no flag is given, so after choosing one and going back to Default, a rebuild keeps the
+      chosen one. Pass the default explicitly, or let the builder drop the last build's choice.
+- [ ] Recipes (`src/place/recipes.ts`) into per-place settings, so Delete everything removes them
+      and every setting of a place is in one file.
+- [ ] Spots: a `spawns` list in `place.json` (kind, start, heading, pilot, range, default), with
+      helpers from runway ends and gates; the game picks one by aircraft. Schema bump.
+- [ ] Flying "Inside an area": every view kept inside a drawn area (the game limits only RC today).
+- [ ] Size estimate of the next build before building (Areas and Build show the current build).
+- [ ] "No photos" for a place (terrain only, world photos): a builder option.
+- [ ] Deep links: the game opening a place to fly (`?place=`), the track builder's `?map=<place>`
+      for "New track here"; race tracks drawn on the place's map.
+- [ ] Scenery fixes saved in `place.json`: no buildings here, hide one, trees here / no trees
+      here, water fixes (see Water by hand), roads and bridges, objects.
+- [ ] Your own photos (drone orthophotos) as a Photos source.
+- [ ] Storage: free single unused tiles of sources still in use; Delete everything also deletes
+      cached tiles no other place uses.
+
 ## Next
 - [ ] Places bundled per build (DECISIONS.md, Maps and content): a `bundleIn` list of build
       targets on each place, set in the geodata tool and written to `place.json` and the places
@@ -27,7 +53,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - *Medium / Low*: compact baked base with lower streaming zoom cap (`z13`–`z14`) to control
         bandwidth/storage costs (with optional higher-zoom streaming unlocked for supporter/paid
         tiers later).
-      - [P] A `tier` field per POI: in `place.json` and `--tier` (2026-12-17); the geodata UI left.
       - [ ] Build settings per tier (imagery zoom, footprint, features).
       - [ ] Classify the existing POIs.
 - [ ] **Non-rectangular & tile-painted high-detail zones (`z15`–`z16+`):** extend `detailZones`
@@ -115,12 +140,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
   repo format agnostic to how tiles were acquired.
 
 ## POI imagery administrator
-- [ ] Manage POIs as first-class records instead of raw timestamped download jobs:
-      - [ ] Create and rename.
-      - [ ] Inspect the footprint on the map.
-      - [ ] Update.
-- [ ] One-click sync / publish to `f-light-simulator` (or trigger `@f-light/tools ground` / export
-      a POI package directly into the simulator's expected path or R2 bucket).
+- [ ] Rename a place in the UI.
+- [ ] Publish to the R2 bucket (see Production hosting).
 - [ ] Support importing custom imagery (e.g. personal drone orthophotos such as El Salvador) into
       the same POI repository format with proper attribution metadata.
 
@@ -133,5 +154,3 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] World tree tiles from it.
 - [ ] Test remaining European/international WMS/WMTS sources to confirm magic-byte sniffing,
       blank-tile detection, and region bounds behave cleanly.
-- [ ] *(maybe)* Split `public/index.html` JS/CSS into separate static files if the admin UI grows
-      much further.
