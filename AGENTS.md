@@ -17,7 +17,8 @@ pnpm workspace: `apps/web` (the game), `apps/server` (API), `packages/core` (sha
 ## Tools
 Use these rather than one-off scripts (all: docs/TOOLS.md; options: `--help`). `pnpm check`: types and
 tests. `pnpm ship`: pull, check, push. `pnpm shot`: a picture of the game. `pnpm bench`, `pnpm prof`:
-performance. `pnpm stats`: telemetry.
+performance. `pnpm stats`: telemetry. When adding or changing a root `package.json` script or its
+CLI options, update `dev-console.json` so the developer console shows accurate descriptions and parameters.
 
 ## Rules
 - Use pnpm only.

@@ -1,0 +1,428 @@
+{
+  "$schema": "./apps/tools/console/dev-console.schema.json",
+  "toolsDirs": ["apps/tools"],
+  "services": [
+    {
+      "id": "dev",
+      "kind": "dev",
+      "name": "Development Environment",
+      "description": "Runs the web game (Vite dev server with hot reload) and local Cloudflare Worker API together. Code edits reload automatically.",
+      "command": "pnpm dev",
+      "url": "http://localhost:5173",
+      "healthUrl": "http://127.0.0.1:5173",
+      "port": 5173,
+      "titleHint": "f-light simulator",
+      "cmdHints": ["apps/web", "vite"]
+    },
+    {
+      "id": "preview",
+      "kind": "preview",
+      "name": "Preview Build",
+      "description": "Automatically rebuilds the production-optimized preview bundle (apps/web/.perf/preview) on every start, with no hot reload, and serves it with the local API Worker. Restart after code changes to rebuild.",
+      "command": "pnpm preview",
+      "url": "http://localhost:4173",
+      "healthUrl": "http://127.0.0.1:4173",
+      "port": 4173,
+      "titleHint": "f-light simulator",
+      "cmdHints": ["vite", "preview"]
+    },
+    {
+      "id": "api",
+      "kind": "api",
+      "name": "Local API Worker",
+      "description": "Runs the local Cloudflare Worker API (:8787) shared by dev, preview, desktop prototype, and tool apps.",
+      "command": "pnpm --filter @f-light/server dev",
+      "url": "http://127.0.0.1:8787/v1/health",
+      "healthUrl": "http://127.0.0.1:8787/v1/health",
+      "port": 8787,
+      "cmdHints": ["wrangler"]
+    }
+  ],
+  "scripts": {
+    "bootstrap": {
+      "summary": "One-time machine setup: installs dependencies and Playwright's Chromium browser.",
+      "details": "Run once on a fresh machine or after a clean clone.",
+      "category": "release",
+      "runnable": false,
+      "reason": "One-time machine setup — run from your terminal."
+    },
+    "console": {
+      "summary": "Starts this local Developer Console web app on port 5190.",
+      "details": "For detached standalone mode without Vite, run `pnpm --filter console build:app` then `pnpm --filter console serve`.",
+      "category": "app",
+      "runnable": false,
+      "reason": "Already running as this console."
+    },
+    "dev": {
+      "summary": "Starts the web app (Vite hot reload on :5173) and local API Worker (:8787) together.",
+      "details": "Edits to code hot-reload automatically. Uses API_PORT if overridden.",
+      "category": "app",
+      "runnable": false,
+      "reason": "Long-running server — start/stop/restart from Apps & Health."
+    },
+    "preview": {
+      "summary": "Rebuilds the production-optimized preview bundle into apps/web/.perf/preview and serves it (:4173) with the local API (:8787).",
+      "details": "Rebuilds automatically on every start (no hot reload). Restart it in Apps & Health after making code changes.",
+      "category": "app",
+      "runnable": false,
+      "reason": "Long-running server — start/stop/restart from Apps & Health."
+    },
+    "preview:smoke": {
+      "summary": "Runs an automated Playwright smoke test against an already-running preview server and local API.",
+      "details": "Checks that the preview bundle loads, talks to the local API, and flies without errors. Requires Playwright Chromium.",
+      "category": "quality",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        {
+          "name": "<port>",
+          "description": "Optional port number if preview started on a port other than 4173.",
+          "default": "4173",
+          "example": "4174"
+        }
+      ],
+      "examples": ["", "4174"]
+    },
+    "android": {
+      "summary": "Rebuilds apps/web/dist in Android offline mode, verifies brand assets, syncs Capacitor, and builds a debug APK.",
+      "details": "Requires JDK 21, Android SDK platform 36, build-tools 35.0.0, and platform-tools. Outputs apps/web/android/app/build/outputs/apk/debug/app-debug.apk.",
+      "category": "app",
+      "runnable": true
+    },
+    "android:smoke": {
+      "summary": "Runs the automated Playwright WebView smoke test on a USB-connected Android device.",
+      "details": "Stops/starts the debug app, connects Playwright via adb forward, taps Fly, tests WebGL 2, sticks, audio suspend/resume, and Back button. Keep the device unlocked.",
+      "category": "quality",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        {
+          "name": "<SERIAL>",
+          "description": "Device serial from `adb devices -l`.",
+          "example": "R5CR123456A"
+        }
+      ]
+    },
+    "desktop:build": {
+      "summary": "Builds the web app in preview mode into apps/desktop/dist for the Electron desktop prototype.",
+      "details": "Run this before `desktop` whenever you make changes to apps/web.",
+      "category": "app",
+      "runnable": true
+    },
+    "desktop": {
+      "summary": "Launches the unpackaged Windows Electron desktop prototype from apps/desktop/dist.",
+      "details": "Does NOT rebuild automatically — run `desktop:build` first after web changes. Downloads Electron on first run. Start the local API separately if you need API features.",
+      "category": "app",
+      "runnable": true
+    },
+    "desktop:windows": {
+      "summary": "Builds an offline standalone Windows test folder under apps/desktop/.perf/windows-*/ and runs its smoke test.",
+      "details": "Builds apps/web/dist in offline mode (no API/remote places), checks branding, packages f-light.exe with Electron, and verifies it boots and flies.",
+      "category": "app",
+      "runnable": true
+    },
+    "desktop:smoke": {
+      "summary": "Runs the automated Electron desktop smoke test with a temporary profile.",
+      "details": "Requires the local API Worker (:8787) running. Checks launch mode, sandbox, catalog, fullscreen, flight, and audio mute/restore.",
+      "category": "quality",
+      "runnable": true
+    },
+    "build": {
+      "summary": "Type-checks all workspace packages and builds the production web bundle into apps/web/dist.",
+      "details": "Also runs the brand asset check on apps/web/dist.",
+      "category": "quality",
+      "runnable": true
+    },
+    "test": {
+      "summary": "Runs all unit tests across every workspace package.",
+      "category": "quality",
+      "runnable": true
+    },
+    "check": {
+      "summary": "Runs type-checks and unit tests for every workspace project in parallel (under a minute).",
+      "details": "This is the standard pre-push verification command.",
+      "category": "quality",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        {
+          "name": "--full",
+          "description": "Also runs the full production web build, brand check, and Playwright smoke test (matches GitHub PR checks)."
+        }
+      ],
+      "examples": ["", "--full"]
+    },
+    "ship": {
+      "summary": "Pulls latest remote commits with rebase, runs `pnpm check`, and pushes your committed branch to GitHub.",
+      "details": "Requires a clean git working tree (everything committed). Stops safely without pushing if pull conflicts or any check fails; retries automatically if someone else pushed meanwhile.",
+      "category": "release",
+      "runnable": false,
+      "reason": "Rebases git and pushes to remote — run from your terminal.",
+      "params": [
+        {
+          "name": "--full",
+          "description": "Runs `pnpm check --full` (including web build and smoke test) before pushing."
+        }
+      ]
+    },
+    "bench": {
+      "summary": "Runs headless Playwright performance benchmarks and compares draw calls, triangles, shadows, and texture memory against baseline.",
+      "details": "Saves reports and comparison screenshots into apps/web/.perf. Requires Playwright Chromium.",
+      "category": "perf",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        {
+          "name": "--against <ref>",
+          "description": "Git commit/ref to compare against (builds both and compares frame times + screenshots).",
+          "example": "--against main~3"
+        },
+        {
+          "name": "--menu",
+          "description": "Measures how long the start menu aircraft preview and flight launch take."
+        },
+        {
+          "name": "--save",
+          "description": "Saves current machine-independent metrics as the new e2e/bench-baseline.json."
+        },
+        {
+          "name": "--serve",
+          "description": "Serves the benchmark build on your LAN so you can measure on a phone or VR headset."
+        },
+        {
+          "name": "--results",
+          "description": "Prints results collected from devices (use with --device <name> or --details)."
+        },
+        {
+          "name": "--preset <list>",
+          "description": "Comma-separated graphics presets (low, medium, high).",
+          "default": "low,medium,high"
+        },
+        {
+          "name": "--only <scenes>",
+          "description": "Comma-separated subset of scenes to run (e.g. flight,ground)."
+        },
+        {
+          "name": "--aircraft <id>",
+          "description": "Aircraft ID to benchmark.",
+          "default": "tourer"
+        },
+        {
+          "name": "--season <name>",
+          "description": "Season lighting preset (summer, winter, etc.).",
+          "default": "summer"
+        },
+        {
+          "name": "--throttle <n>",
+          "description": "CPU slowdown multiplier to simulate slower mobile CPUs.",
+          "default": "4"
+        },
+        {
+          "name": "--runs <n>",
+          "description": "Number of repeated runs per scene when using --against.",
+          "default": "3"
+        },
+        {
+          "name": "--size <WxH>",
+          "description": "Viewport size in pixels.",
+          "default": "1600x900"
+        },
+        {
+          "name": "--software",
+          "description": "Forces software WebGL rendering to measure pixel/shader cost."
+        }
+      ],
+      "examples": ["", "--menu", "--against main~3", "--only flight,ground --preset high", "--results --details"]
+    },
+    "shot": {
+      "summary": "Captures clean PNG screenshots of the 3D game from any view, benchmark scene, or world coordinates (without menus).",
+      "details": "Saves PNGs into apps/web/.perf. Requires Playwright Chromium. World coordinates are in meters (x = right/east, y = up/altitude, z = forward/north).",
+      "category": "perf",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        {
+          "name": "[scene/view ...]",
+          "description": "One or more camera views (chase, cockpit, onboard, ground) or benchmark scene names (houses, woods, overview, flight).",
+          "default": "chase",
+          "example": "cockpit"
+        },
+        {
+          "name": "--at x,z",
+          "description": "Target point on the map in meters (x = east, z = north). Camera orbits this point looking into the sun.",
+          "example": "--at 950,700"
+        },
+        {
+          "name": "--away <m>",
+          "description": "Horizontal distance in meters from the --at target.",
+          "default": "60"
+        },
+        {
+          "name": "--up <m>",
+          "description": "Camera height in meters above the --at target.",
+          "default": "35"
+        },
+        {
+          "name": "--sun <dir>",
+          "description": "Sun placement relative to camera: ahead (shadows fall toward camera), behind, left, or right.",
+          "default": "ahead"
+        },
+        {
+          "name": "--eye x,y,z",
+          "description": "Exact camera position in world meters (x, y altitude, z). Pair with --look.",
+          "example": "--eye 0,40,-200 --look 0,0,100"
+        },
+        {
+          "name": "--look x,y,z",
+          "description": "Exact look-at point in world meters when using --eye.",
+          "default": "0,0,0"
+        },
+        {
+          "name": "--aircraft <id>",
+          "description": "Aircraft ID to render.",
+          "default": "tourer"
+        },
+        {
+          "name": "--preset <name>",
+          "description": "Graphics quality preset (low, medium, high).",
+          "default": "high"
+        },
+        {
+          "name": "--season <name>",
+          "description": "Season lighting/foliage preset (summer, autumn, winter, spring).",
+          "default": "summer"
+        },
+        {
+          "name": "--map <id>",
+          "description": "Map ID to load.",
+          "default": "marshfield"
+        },
+        {
+          "name": "--size <WxH>",
+          "description": "Output image resolution in pixels.",
+          "default": "1280x720"
+        },
+        {
+          "name": "--ui",
+          "description": "Keep on-screen HUD buttons and readouts visible (hidden by default)."
+        },
+        {
+          "name": "--out <file.png>",
+          "description": "Custom output PNG file path."
+        }
+      ],
+      "examples": [
+        "cockpit",
+        "--at 950,700 --away 60 --up 35",
+        "--eye 0,40,-200 --look 0,0,100",
+        "chase --season winter --preset high"
+      ]
+    },
+    "prof": {
+      "summary": "Profiles one benchmark scene to find CPU hotspots, GC allocations, largest textures, and mesh/draw counts.",
+      "details": "Use after `bench` shows a slowdown. Outputs profile artifacts into apps/web/.perf.",
+      "category": "perf",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        {
+          "name": "[scene]",
+          "description": "Benchmark scene or view to profile (e.g. flight, ground, chase, woods).",
+          "default": "chase",
+          "example": "flight"
+        },
+        {
+          "name": "--seconds <n>",
+          "description": "Duration in seconds to sample CPU and allocations.",
+          "default": "6"
+        },
+        {
+          "name": "--top <n>",
+          "description": "Maximum number of hotspot rows to print.",
+          "default": "25"
+        },
+        {
+          "name": "--capture",
+          "description": "Save raw frame data and CPU profile files under apps/web/.perf."
+        },
+        {
+          "name": "--submissions",
+          "description": "Measure per-material WebGL call counts and GPU fence pass instead of CPU sampling."
+        },
+        {
+          "name": "--filter <substrings>",
+          "description": "Comma-separated function/file substrings to filter printed rows."
+        },
+        {
+          "name": "--android <SERIAL>",
+          "description": "Profile directly on a USB-connected Android device (combine with --schedule FRAME and optional --half)."
+        },
+        {
+          "name": "--preset <name>",
+          "description": "Graphics quality preset.",
+          "default": "high"
+        },
+        {
+          "name": "--aircraft <id>",
+          "description": "Aircraft ID.",
+          "default": "tourer"
+        },
+        {
+          "name": "--season <name>",
+          "description": "Season preset.",
+          "default": "summer"
+        }
+      ],
+      "examples": ["flight", "ground --seconds 8", "flight --submissions"]
+    },
+    "stats": {
+      "summary": "Prints a one-page telemetry report of frame rates, aircraft load times, errors, and controller usage.",
+      "details": "Reads the local dev D1 SQLite database by default, or production when --remote is passed.",
+      "category": "perf",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        {
+          "name": "--remote",
+          "description": "Pulls the production D1 database first (requires `wrangler login`) and reports on live player data."
+        },
+        {
+          "name": "--days <n>",
+          "description": "Number of past days to include in the report.",
+          "default": "30",
+          "example": "--days 7"
+        }
+      ],
+      "examples": ["", "--days 7", "--remote --days 7"]
+    },
+    "db:pull": {
+      "summary": "Downloads a copy of the production Cloudflare D1 database into apps/server/data/f-light.sqlite.",
+      "details": "Requires an authenticated `wrangler login` session.",
+      "category": "data",
+      "runnable": true
+    },
+    "controllers:export": {
+      "summary": "Exports the local controller database from the dev API into the repository for shipping.",
+      "details": "See docs/CONTROLLER_DB.md for the controller release workflow.",
+      "category": "data",
+      "runnable": true
+    },
+    "controllers:sdl-names": {
+      "summary": "Imports human-readable controller names from SDL GameControllerDB into the controller dataset.",
+      "category": "data",
+      "runnable": true
+    },
+    "models": {
+      "summary": "Rebuilds aircraft 3D models via the asset pipeline.",
+      "details": "Requires Blender installed and on PATH.",
+      "category": "assets",
+      "runnable": true
+    },
+    "trees": {
+      "summary": "Rebuilds 3D tree models and billboard/impostor textures via the asset pipeline.",
+      "details": "Requires Blender installed and on PATH.",
+      "category": "assets",
+      "runnable": true
+    }
+  }
+}
