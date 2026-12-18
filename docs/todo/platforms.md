@@ -149,7 +149,8 @@ before building further.
       - [P] Measure frame rate (72–90 fps, drawn per eye): reports from VR carry `xr` and the
         eyes' pixels, and `pnpm stats` lists them apart ("high VR"). First flight (2026-12-18): 55 fps on
         High against 90 Hz. VR now asks for 72 Hz with fixed foveation, and an automatic preset
-        steps down under 65 fps in VR (the flat screen's comes back after). Check it holds 72.
+        steps down under 65 fps in VR, never below Medium (Low is too poor there), and the flat
+        screen's comes back after. Check Medium holds 72; if not, make Medium cheaper in VR.
       - [ ] In-world UI (the DOM is not visible in immersive VR).
       - [P] Headset cameras for Ground and Cockpit: the headset rides a seat per view (the
         pilot's spot, or the eye on the aircraft); Reset view recentres. Untried on a headset.

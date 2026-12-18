@@ -1443,7 +1443,7 @@ const REPORT_EVERY = import.meta.env.DEV ? 10 : 120;
 const MIN_REPORT = 10; // shorter stretches say little
 const SLOW_SECONDS = 20;
 const SLOW_FPS = 40;
-/** In VR the rate to keep is the headset's: lowered under this share of it (65 at 72 Hz). */
+/** In VR the rate to keep is the headset's: lowered under this share of it (65 at 72 Hz), not below Medium. */
 const VR_SLOW_SHARE = 0.9;
 const VERY_SLOW_SECONDS = 10;
 const VERY_SLOW_FPS = 20;
@@ -1500,12 +1500,10 @@ function checkFrameRate(fps: number) {
   const slow = vr ? VR_SLOW_SHARE * (vr.session.frameRate ?? 72) : SLOW_FPS;
   if (average >= slow || (held && average >= 28)) return;
   const lower = lowerPreset(g);
-  if (!lower) return;
+  // In VR, Low looks too poor to fly (Frank, 2026-12-18): Medium is the floor there.
+  if (!lower || (vr && lower === 'low')) return;
   lowered = { from: g, fps: average };
-  const next = withPreset(g, lower, true);
-  // In VR the canvas's antialiasing stays: changing it restarts the renderer, which would end
-  // VR, and the headset's layer has its own.
-  void applyGraphics(vr ? { ...next, antialias: g.antialias } : next);
+  void applyGraphics(withPreset(g, lower, true));
   showHint(t.graphics.lowered(t.graphics.presets[lower]), 4000);
 }
 
