@@ -3,6 +3,7 @@ import {
 } from '@f-light/core/telemetry';
 import { debug, debugLog, errorLog } from './debug';
 import { osFromUserAgent } from '@f-light/core/controllers/system';
+import { runtime } from './runtime';
 
 // Anonymous usage telemetry. A no-op without VITE_API_URL or when the player opts out.
 // Events are queued and sent every 30 s and when the page is hidden, with sendBeacon
@@ -57,7 +58,7 @@ function flush() {
   const id = getInstallId();
   while (queue.length) {
     const batch: TelemetryBatch = {
-      v: TELEMETRY_VERSION, installId: id, appVersion: __APP_VERSION__,
+      v: TELEMETRY_VERSION, installId: id, appVersion: __APP_VERSION__, runtime: runtime(),
       events: queue.splice(0, LIMITS.events),
     };
     const url = `${API}/v1/events`;

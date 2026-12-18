@@ -84,6 +84,20 @@ test('D1 store: real SQL against SQLite', async () => {
   assert.equal(await store.countSince(installId, 0), 0);
 });
 
+test('D1 store: the build that sent a batch is kept in each row', async () => {
+  const db = sqliteD1();
+  const app = createApp({ stores: d1Stores(db), allowedOrigins: [ORIGIN], now: () => 5000 });
+  const text = JSON.stringify({ v: 1, installId, appVersion: '0.2.0', runtime: 'electron', events: [seen, {
+    type: 'error', at: 4, level: 'error', code: 'x', message: 'y',
+  }] });
+  assert.equal((await post(app, text)).status, 204);
+  assert.equal(JSON.parse(String(db.raw.prepare('SELECT payload FROM events').get()!.payload)).runtime, 'electron');
+  assert.equal(JSON.parse(String(db.raw.prepare('SELECT payload FROM errors').get()!.payload)).runtime, 'electron');
+  assert.equal((await post(app, body([seen]))).status, 204);
+  const last = db.raw.prepare('SELECT payload FROM events ORDER BY id DESC').get()!;
+  assert.equal('runtime' in JSON.parse(String(last.payload)), false);
+});
+
 test('D1 store: errors go to their own table and count toward the rate limit', async () => {
   const db = sqliteD1();
   const stores = d1Stores(db);
