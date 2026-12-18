@@ -41,9 +41,12 @@ const errors: string[] = [];
 let browser: Browser | undefined;
 try {
   // SwiftShader: WebGL in software, so the test runs on machines without a GPU too. Firefox
-  // and WebKit draw with the system's software OpenGL (Mesa) when there is no GPU.
-  browser = await ENGINES[engine].launch(engine === 'chromium'
-    ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {});
+  // and WebKit draw with the system's software OpenGL (Mesa); headless Firefox turns WebGL
+  // off without a GPU unless forced on.
+  browser = await ENGINES[engine].launch(
+    engine === 'chromium' ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }
+    : engine === 'firefox' ? { firefoxUserPrefs: { 'webgl.force-enabled': true, 'webgl.disabled': false } }
+    : {});
   const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(TIMEOUT_MS);
   page.on('pageerror', (err) => errors.push(`page error: ${err.stack ?? err.message}`));
