@@ -18,6 +18,13 @@ export const es: Messages = {
   fullscreen: 'Pantalla completa',
   rotateScreen: 'Girar la pantalla',
   vrTest: 'Prueba de RV',
+  // El menú sobre el vuelo en pausa en RV (render/xrPanels.ts). view: el nombre de la vista siguiente.
+  vrMenu: {
+    title: 'En pausa',
+    view: (name: string) => `Vista: ${name}`,
+    leave: 'Salir de RV',
+    hint: 'Cualquier palanca arriba o abajo para elegir, el gatillo o la palanca a la derecha para aceptar. Menú: volver a volar.',
+  },
   view: 'Vista',
   views: { ground: 'Tierra', cockpit: 'Cabina', onboard: 'A bordo', chase: 'Persecución', fpv: 'FPV' },
   zoomHint: (view: string, angle: string, change: string) => `Campo de visión (${view}): ${angle} (${change})`,

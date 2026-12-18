@@ -5,7 +5,7 @@ import {
 import { checklistFor } from '@f-light/core/checklists';
 import { selectRealism } from '@f-light/core/profile';
 import { ComponentAirplane } from '@f-light/core/airplane';
-import { defaultMenuChannel, NEUTRAL, type StickMode } from '@f-light/core/input';
+import { defaultMenuChannel, NEUTRAL, type Controls, type StickMode } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, type LookMode } from '@f-light/core/look';
 import type { Quat, Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates } from '@f-light/core/keys';
@@ -49,6 +49,7 @@ import Checklist from './ui/Checklist.vue';
 import { createInputs } from './input/sources';
 import { createXrRemotes, xrRemotes } from './input/xrRemotes';
 import { canEnterVr, enterVr } from './render/xr';
+import { flightRows } from './ui/osd/flightRows';
 import { createTouchSticks } from './input/touch';
 import { deviceMemory, guessPreset, isHeadset, prefersTouch } from './platform/device';
 import { createFrameStats } from './platform/frameStats';
@@ -260,6 +261,67 @@ async function startVr() {
     console.error('VR test: could not enter VR', e);
   }
 }
+// In VR (render/xrPanels.ts) the page is not seen: the flight readouts and an alert on a board
+// below the view, and the menu over the paused flight (the Menu control opens and closes it,
+// as on the flat screen). Either stick up and down picks; a remote's trigger, or the stick
+// pushed right, chooses.
+const VR_ITEMS = ['resume', 'reset', 'view', 'resetView', 'leave'] as const;
+/** The stick held up or down moves the pick once, then again this often, ms. */
+const VR_REPEAT = 350;
+let vrIndex = 0, vrMenuShown = false, vrMovedAt = 0, vrMoving = 0, vrChoosing = true;
+function vrItemLabel(item: typeof VR_ITEMS[number]) {
+  if (item === 'resume') return t.inGame.resume;
+  if (item === 'reset') return trainingSnapshot.value ? t.inGame.restartLesson : raceSnapshot.value ? t.inGame.restartRace : t.inGame.resetFlight;
+  if (item === 'view') {
+    const next = nextView(view.value, flownViews.value);
+    return t.vrMenu.view(t.views[flownFpv.value && next === 'cockpit' ? 'fpv' : next]);
+  }
+  return item === 'resetView' ? t.auxControls.resetView : t.vrMenu.leave;
+}
+function vrAlert(): string | undefined {
+  if (status.crashed && !trainingSnapshot.value) {
+    return raceCrash.value ? t.crashedRace[raceCrash.value](status.resetIn, status.inWater) : t.crashed(status.resetIn, status.inWater);
+  }
+  if (status.turtle) return t.turtleMode;
+  if (status.returnIn) return t.returnToField(status.returnIn);
+  if (status.stall) return t.stall;
+  return status.rotorWarning && t.rotorWarnings[status.rotorWarning];
+}
+function chooseVr(item: typeof VR_ITEMS[number]) {
+  if (item === 'leave') { void vr?.exit(); return; }
+  if (item === 'reset') reset();
+  else if (item === 'view') view.value = nextView(view.value, flownViews.value);
+  else if (item === 'resetView') recentreView();
+  flying.value = true;
+}
+/** Each frame in VR: what the boards show, and the menu's picking. input: the controls as read. */
+function stepVrPanels(input: Controls) {
+  if (!renderer) return;
+  const open = !flying.value;
+  if (open && !vrMenuShown) {
+    vrIndex = 0;
+    vrChoosing = true; // a trigger already held does not choose
+  }
+  vrMenuShown = open;
+  if (open) {
+    const now = performance.now();
+    const way = input.pitch < -0.6 ? -1 : input.pitch > 0.6 ? 1 : 0; // pushed up: the item above
+    if (way && (way !== vrMoving || now - vrMovedAt > VR_REPEAT)) {
+      vrIndex = (vrIndex + way + VR_ITEMS.length) % VR_ITEMS.length;
+      vrMovedAt = now;
+    }
+    vrMoving = way;
+    const choose = input.roll > 0.6 || xrRemotes.value.some((r) => (r.values[r.axes] ?? 0) > 0.7);
+    if (choose && !vrChoosing) chooseVr(VR_ITEMS[vrIndex]);
+    vrChoosing = choose;
+  }
+  renderer.setVrPanels({
+    rows: flightRows(profile.value.osd, status, controls),
+    alert: open ? undefined : vrAlert(),
+    menu: open ? { title: t.vrMenu.title, items: VR_ITEMS.map(vrItemLabel), index: vrIndex, hint: t.vrMenu.hint } : undefined,
+  });
+}
+
 // The mouse flies only while its setting is on and a flight is under way (not in the menus).
 const mouse = createMouse(() => profile.value.mouseFlight && flying.value && !settingsOpen.value && !editingLayout.value);
 const inputs = createInputs([keyboard, touch.source, padSource, xrSource, mouse]);
@@ -1429,6 +1491,7 @@ function frame(elapsed: number) {
     flapSoundAt = performance.now();
   }
   lastFlap = flap;
+  if (inVr.value) stepVrPanels(input);
   sound.update(running ? soundLevels(s) : null, running && status.stall, s.crashed, profile.value.soundVolume, elapsed, flownDrone.value);
   return s;
 }

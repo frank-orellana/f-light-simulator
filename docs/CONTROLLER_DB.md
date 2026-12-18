@@ -256,7 +256,8 @@ with **Save what moved as tested** (WebXR, Quest browser, Horizon OS).
 **The VR test** (the game, dev only): open the game with `?xr=1` in the Quest browser, start a
 flight and press **VR test**. It enters immersive VR at the Ground view's eyes and flies with
 the remotes in Mode 2 by default (left stick throttle and yaw, right stick pitch and roll),
-with the same board.
+with the same board. The flight readouts sit on a board below the view, and the left
+remote's Menu button pauses with a menu: either stick up and down picks, the trigger chooses.
 
 **A secure page for WebXR.** The Quest browser only offers VR on https or localhost, and the
 Vite dev server on the LAN is plain http. Three ways, simplest first:

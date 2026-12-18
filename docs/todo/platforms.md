@@ -151,7 +151,11 @@ before building further.
         High against 90 Hz. VR now asks for 72 Hz with fixed foveation, and an automatic preset
         steps down under 65 fps in VR, never below Medium (Low is too poor there), and the flat
         screen's comes back after. Check Medium holds 72; if not, make Medium cheaper in VR.
-      - [ ] In-world UI (the DOM is not visible in immersive VR).
+      - [P] In-world UI (the DOM is not visible in immersive VR): `render/xrPanels.ts`. The
+        flight readouts and an alert on a board below the view, on the seat; the Menu control
+        pauses with a menu (Resume, Reset, the next view, Reset view, Leave VR), picked with a
+        stick and the trigger or the stick right. Untried on a headset. Still to do: pointing
+        with the remotes, the drone OSD in FPV, lessons and races (TRAINING.md, Phase 6).
       - [P] Headset cameras for Ground and Cockpit: the headset rides a seat per view (the
         pilot's spot, or the eye on the aircraft); Reset view recentres. Untried on a headset.
       - [P] No Chase view (motion sickness): left out of the views in VR; a crash from on board

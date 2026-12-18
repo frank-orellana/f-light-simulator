@@ -37,6 +37,7 @@ import { createWorldAeroways } from './worldAeroways';
 import { createAirfieldAids, type AirfieldAids } from './airfieldAids';
 import { createPreviewMarkers } from './previewMarkers';
 import { createRadioScreen } from './radioScreen';
+import { createXrPanels, type VrPanelsFrame, type XrPanels } from './xrPanels';
 import { buildCabin, type Cabin } from './cabin';
 import { moveParts, PROP_DISC, type MovingModel } from './movingParts';
 import { createGhost } from './ghost';
@@ -107,6 +108,8 @@ export interface Renderer {
   setVr(xr: { camera: WebXRCamera; sessionManager: WebXRSessionManager } | null): void;
   /** In VR: the head back to the seat, facing straight ahead (Reset view). */
   recentreVr(): void;
+  /** In VR: the readouts, alert and menu to show (xrPanels.ts), from the next frame drawn. */
+  setVrPanels(frame: VrPanelsFrame): void;
   /** The race ghost, a see-through copy of the flown aircraft, here; null hides it. */
   setGhost(pose: { position: Vec3; orientation: Quat } | null): void;
   /** Moves the RC pilot's eyes in Ground view (e.g. for a lesson anchor). */
@@ -514,6 +517,8 @@ export function startRenderer(
   let vrSession: WebXRSessionManager | null = null;
   let vrRecentre = false;
   const vrSeat = new TransformNode('vr-seat', scene);
+  let vrPanels: XrPanels | null = null;
+  let vrPanelsFrame: VrPanelsFrame = { rows: [] };
   /** The headset back to the seat: no offset, facing ahead; the head's tilt is kept. */
   function recentreHead(camera: WebXRCamera) {
     const tilt = camera.rotationQuaternion.toEulerAngles();
@@ -722,6 +727,7 @@ export function startRenderer(
         // The player's size there: the eyes and head movement scale with it.
         const scale = main.seat(vrSeat, view, vrRecentre);
         if (vrSession && vrSession.worldScalingFactor !== scale) vrSession.worldScalingFactor = scale;
+        vrPanels?.update(vrPanelsFrame, scale, vr.position, vr.rotationQuaternion.toEulerAngles().y);
         if (vrRecentre) recentreHead(vr);
         vrRecentre = false;
         vr.minZ = main.camera.minZ;
@@ -818,6 +824,8 @@ export function startRenderer(
       vr = xr?.camera ?? null;
       vrSession = xr?.sessionManager ?? null;
       vrRecentre = true;
+      vrPanels?.dispose();
+      vrPanels = xr ? createXrPanels(scene, vrSeat) : null;
       const camera = vr;
       if (!camera) return;
       camera.parent = vrSeat;
@@ -826,6 +834,9 @@ export function startRenderer(
     },
     recentreVr() {
       vrRecentre = true;
+    },
+    setVrPanels(frame) {
+      vrPanelsFrame = frame;
     },
     setPilot(at) {
       if (debugPilot) return; // a test spot stays put

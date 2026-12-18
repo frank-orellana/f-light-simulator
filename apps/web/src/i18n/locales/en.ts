@@ -17,6 +17,13 @@ export const en = {
   fullscreen: 'Full screen',
   rotateScreen: 'Rotate the screen',
   vrTest: 'VR test',
+  // The menu over the paused flight in VR (render/xrPanels.ts). view: the next view's name.
+  vrMenu: {
+    title: 'Paused',
+    view: (name: string) => `View: ${name}`,
+    leave: 'Leave VR',
+    hint: 'Either stick up or down to pick, the trigger or the stick right to choose. Menu: back to flying.',
+  },
   // fpv: a drone's cockpit view, through its camera.
   views: { ground: 'Ground', cockpit: 'Cockpit', onboard: 'Onboard', chase: 'Chase', fpv: 'FPV' },
   zoomHint: (view: string, angle: string, change: string) => `${view} field of view: ${angle} (${change})`,
