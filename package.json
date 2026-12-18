@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "bootstrap": "node scripts/bootstrap.mjs",
+    "console": "pnpm --filter console dev",
     "dev": "pnpm --parallel --filter @f-light/web --filter @f-light/server dev",
     "preview": "pnpm --parallel --filter @f-light/web --filter @f-light/server preview",
     "preview:smoke": "node apps/web/e2e/smoke.ts --preview",
