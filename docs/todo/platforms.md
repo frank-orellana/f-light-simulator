@@ -9,7 +9,8 @@ Use [the bundled preview](../TOOLS.md) for local play. Package the release build
 with and without connectivity.
 
 - [ ] Compare store download sizes with [the Windows inventory](../TOOLS.md#standalone-windows-test). Decide
-      which places ship offline and how updates work within each store's size limits.
+      which places each build bundles (`bundleIn`, DECISIONS.md, Maps and content) and how updates
+      work within each store's size limits.
 - [ ] Run cold launch, free flight, suspend/resume and saved profile checks on each
       target. Record load time and sustained frame times on real hardware.
 

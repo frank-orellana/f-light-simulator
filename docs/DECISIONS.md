@@ -2,6 +2,17 @@
 
 Cheap to allow for now, expensive to retrofit. Check the sections for your area before building nearby code. Open questions first in each area, then what is decided (keep to these). The wording is as decided; reasoning lives in the area's design doc.
 
+## Release
+
+### Decided
+
+- **Closed beta first** (2026-12-18): the January beta is closed, for invited testers, on the web
+  (computer and phone browsers), a Windows download and an Android app sideloaded as an APK
+  (Android 11 and newer). Store signing and store testing tracks wait for the developer accounts,
+  which wait for the LLC (todo/accounts.md); until then test builds are unsigned, and those TODOs
+  stay open. A public beta comes after the liability and LLC review "before public beta"
+  (todo/accounts.md). Steam, the Quest store, the iOS app and multiplayer come after the beta.
+
 ## Accounts
 
 ### Open
@@ -54,6 +65,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Account lifecycle** (2026-12-15). Guests can play without registering. Target US 13+
   and country-specific EU thresholds (13-16), pending review. Provide JSON profile export
   and in-app deletion with a short grace period.
+- **Beta: optional sign-in** (2026-12-18): the closed beta offers sign-in (email code and Google)
+  as an option; guests fly without it. So the staging setup (todo/accounts.md, P5 setup for
+  Frank: Cloudflare, mail, Google) and the privacy and terms pages come before the beta.
 
 ## Mobile
 
@@ -69,11 +83,13 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Desktop: operating systems.** Windows first, or Windows, Linux (Steam Deck) and macOS
   from the start. Each adds a build to test and sign; macOS needs an Apple developer account
   for notarisation, Windows a code-signing certificate to avoid SmartScreen warnings.
-- **Desktop: distribution outside Steam.** Steam only, or also a direct download (itch.io or
-  our own site) that then needs its own auto-update (electron-updater) and signing.
 - **Desktop: Electron packaging tool.** Electron Forge or electron-builder. Forge is the
-  official tool chain; electron-builder has more targets and its own auto-updater. Pick one
-  with the two decisions above.
+  official tool chain; electron-builder has more targets and its own auto-updater. Suggested
+  (2026-12-18, not yet confirmed): electron-builder, because the direct download (Decided below)
+  needs an installer and auto-update, and electron-builder gives both in one config: an NSIS
+  installer for Windows and electron-updater reading a feed from a static host (R2, like the
+  places), plus AppImage for the Steam Deck if Linux becomes a target. Forge's Windows updates
+  go through Squirrel and an update server.
 - **Desktop: PC VR route.** Electron's support for WebXR (PC VR through SteamVR's OpenXR) is
   not certain. If the prototype (todo/platforms.md, Desktop with Electron) shows it doesn't work, decide whether
   PC VR stays in Chrome and Edge only, or waits for a native client.
@@ -83,6 +99,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Desktop packaging: Electron** (2026-12-15): the desktop and Steam builds wrap the web game
   in Electron. Prototype first what could still hurt it (Steam overlay and Steamworks, gamepads,
   WebXR, several windows); the work is under Platforms, "Desktop with Electron".
+- **Desktop: a direct download besides Steam** (2026-12-18): the Windows app is also offered as a
+  download outside Steam (our own site, or itch.io), with its own auto-update. The closed beta
+  uses it before any Steam build. Signing waits for the developer accounts (Release above).
 
 ## Online
 
@@ -127,7 +146,25 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 
 ## Maps and content
 
+### Open
+
+- **Places bundled per build: which and how big** (2026-12-18). Pick, for each build target,
+  which places go in its package, within that store's size limits (todo/platforms.md, Shared
+  release checks). The rule for how is under Decided, "Places bundled per build".
+
 ### Decided
+
+- **Places bundled per build** (2026-12-18). Two separate marks on a place:
+  - `release.shippable` (exists): whether its sources allow it to be distributed at all. An
+    unshippable place is never bundled and never published.
+  - `bundleIn` (to add): the build targets whose package includes it, from `web`, `android`,
+    `ios`, `desktop` (the Electron download), `steam` and `quest`. Empty means online only.
+  A shippable place not bundled in a build is still listed in the remote `places/index.json`, so
+  that build downloads it on demand and keeps it in the place cache (TERRAIN.md, POI packages),
+  and a player can pin it for offline flights. A bundled place plays offline from the first
+  launch. Each build's packaging reads `bundleIn` to copy the places in and checks the total
+  against that target's size budget. The web build bundles little, since the browser downloads
+  everything anyway: there, "bundled" means cached by the offline service worker on first visit.
 
 - **One version of each file format until launch** (2026-12-16): when a format changes, replace
   it: change the writer and every reader, rebuild the files, and remove the old one. No second
