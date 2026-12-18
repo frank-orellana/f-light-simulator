@@ -41,6 +41,7 @@ import { createGhost } from './ghost';
 import { buildHeli, type HeliModel } from './heli';
 import { createTrainingVisuals } from './training';
 import { createRaceVisuals, type RaceProgress } from './race';
+import type { Casters } from './sceneryShade';
 import type { RaceTrack } from '@f-light/core/race/track';
 import { lookAhead, type Look } from '@f-light/core/look';
 import { loadModel as loadAircraftModel, type LoadedModel } from './modelLoad';
@@ -599,6 +600,28 @@ export function startRenderer(
   let trainingCallout: PartCallout | null = null;
   const raceGround = (x: number, z: number) => (fieldMap ? heightAt(fieldMap, x, z) : 0);
   let race = createRaceVisuals(scene, main.camera, trainingQuality, raceGround);
+  /**
+   * What casts the scenery's kept shadows (sceneryShade.ts): the field's houses and trees, and a
+   * race's gates, which stand still as they do. Its version changes with either.
+   */
+  let shadeField = NaN, shadeRace = NaN, shadeVersion = 0;
+  const NO_CASTERS: Casters = { trees: [], buildings: [] };
+  const withGates = {
+    casters(x: number, z: number): Casters {
+      const own = field?.casters(x, z) ?? NO_CASTERS;
+      return race.casters.length ? { trees: own.trees, buildings: [...own.buildings, ...race.casters] } : own;
+    },
+    get version() {
+      const f = field?.version ?? -1;
+      if (f !== shadeField || race.version !== shadeRace) {
+        shadeField = f;
+        shadeRace = race.version;
+        shadeVersion++;
+      }
+      return shadeVersion;
+    },
+  };
+  const sceneryCasters = () => (field || race.casters.length ? withGates : undefined);
   let raceTrack: RaceTrack | null = null;
   let raceStart = 0; // the pilot's start slot: the guide to the first gate starts there
   let raceNumbers = false;
@@ -684,7 +707,7 @@ export function startRenderer(
     }
     builds.run();
     const sceneryEnd = performance.now();
-    sun.update(graphics.shadows, graphics.scenery === 'ultra', shadowCasters, plane.position, field, (freeCamActive && freeCam ? freeCam : main.camera).globalPosition, raceGround);
+    sun.update(graphics.shadows, graphics.scenery === 'ultra', shadowCasters, plane.position, sceneryCasters(), (freeCamActive && freeCam ? freeCam : main.camera).globalPosition, raceGround);
     if (cabin && !freeCamActive && getView() === 'cockpit') cabin.update(state);
     moving?.update(state);
     heli?.update(state);

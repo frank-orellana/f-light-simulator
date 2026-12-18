@@ -141,8 +141,9 @@ effect, respawn height). Hitting one hard is a crash, a slow bump is not.
 - **Gates are built once per track** (built), not pooled per frame like training's. Each gate
   is two meshes (the dark frame body merged into one, the neon edges into another, whose
   material shows its state), its number, and a banner on start/finish: about three draw
-  calls a gate. Frozen world matrices and materials; gates cast no shadows. Thin instances
-  are for later, if long tracks show the draw calls on phones.
+  calls a gate. Frozen world matrices and materials. The frame bodies cast shadows with the
+  scenery's (`sceneryShade.ts`, the presets with all shadows), on maps drawn once and kept,
+  not every frame. Thin instances are for later, if long tracks show the draw calls on phones.
 - **State colours:** next gate bright, the one after dimmer, the rest faint, passed gates
   green then faint, a missed gate orange until passed. The next gate pulses and has a
   bobbing arrow over it.

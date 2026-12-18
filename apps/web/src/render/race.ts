@@ -8,6 +8,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -37,11 +38,17 @@ export interface RaceVisuals {
   setProgress(progress: RaceProgress): void;
   update(dt: number): void;
   dispose(): void;
+  /** The gates' frame bodies, which cast shadows with the scenery's (sceneryShade.ts). */
+  readonly casters: readonly AbstractMesh[];
+  /** Another number whenever the casters change, no two tracks' the same. */
+  readonly version: number;
 }
 
 type GateState = 'next' | 'after' | 'passed' | 'missed' | 'idle';
 /** Seconds a passed gate shows green before it goes back to waiting. */
 const PASSED_FLASH = 0.9;
+/** Shared by every RaceVisuals, so a new one's casters never pass for an old one's. */
+let versions = 0;
 const TESS: Record<SceneryDetail, { tube: number; round: number; guide: number }> = {
   low: { tube: 6, round: 24, guide: 12 },
   medium: { tube: 8, round: 36, guide: 20 },
@@ -115,6 +122,8 @@ export function createRaceVisuals(
   let gateOfStep: number[] = [];
   let guides: Mesh[] = [];
   let extras: (Mesh | DynamicTexture | StandardMaterial)[] = [];
+  let casters: Mesh[] = [];
+  let version = ++versions;
   let track: RaceTrack | null = null;
   let progress: RaceProgress = { next: -1, after: -1, missed: false };
 
@@ -247,6 +256,7 @@ export function createRaceVisuals(
       b.material = body;
       done(b, node);
       extras.push(b);
+      casters.push(b);
     }
     const neon = done(kit.addGlow(merge(neonParts)), node);
     neon.material = mats.idle;
@@ -314,6 +324,8 @@ export function createRaceVisuals(
     built = [];
     guides = [];
     extras = [];
+    casters = [];
+    version = ++versions;
     gateOfStep = [];
   }
 
@@ -344,6 +356,8 @@ export function createRaceVisuals(
   }
 
   return {
+    get casters() { return casters; },
+    get version() { return version; },
     setTrack(next, start = 0, numbers = false) {
       clear();
       track = next;
