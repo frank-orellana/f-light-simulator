@@ -1,5 +1,6 @@
 # What needs no GPU: every project's types and tests, the web game's production build and
-# its smoke test (a flight in headless Chromium, WebGL in software): `pnpm check --full`.
+# its smoke test (a flight in headless Chromium, WebGL in software): `pnpm check --full`,
+# then the smoke test in Firefox and WebKit.
 # On pull requests and by hand (Actions > Check > Run workflow) only, so the many pushes
 # straight to main don't use up the Actions minutes.
 name: Check
@@ -27,6 +28,28 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @f-light/web exec playwright install --with-deps chromium
       - run: pnpm check --full
+
+  # The same smoke test in the other two browser engines (Firefox; WebKit stands in for
+  # Safari), each on its own so one failing doesn't hide the other.
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @f-light/web exec playwright install --with-deps ${{ matrix.browser }}
+      - run: pnpm --filter @f-light/web smoke --browser ${{ matrix.browser }}
 
   windows:
     runs-on: windows-latest

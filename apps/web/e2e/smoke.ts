@@ -1,14 +1,16 @@
-// Smoke test: serves the production build, opens it in headless Chromium, starts a free
+// Smoke test: serves the production build, opens it in a headless browser, starts a free
 // flight from the menus and lets it fly for a few seconds. Fails on any page error or
 // console error, or if the 3D view can't be drawn.
 //   pnpm --filter @f-light/web smoke     (builds first; needs a Playwright Chromium:
 //                                         pnpm --filter @f-light/web exec playwright install chromium)
 //   pnpm preview:smoke [port]           (against a running pnpm preview and its local API)
+//   --browser firefox|webkit             (another engine: playwright install firefox / webkit;
+//                                         GitHub runs both on pull requests)
 // By default the production build is used because it calls no local API or geodata server, so the
 // test needs nothing else running. Under Playwright, navigator.webdriver is true and the
 // game ignores real controllers (src/input/gamepad.ts), so a plugged-in radio can't interfere.
 import { fileURLToPath } from 'node:url';
-import { chromium, type Browser } from 'playwright';
+import { chromium, firefox, webkit, type Browser } from 'playwright';
 import { preview } from 'vite';
 import { flyFromWelcome } from './freeFlight.ts';
 
@@ -18,8 +20,19 @@ const TIMEOUT_MS = 60_000; // per step: loading the map and models can be slow w
 // design, and the game falls back without them. Every other console error counts.
 const IGNORED = [/Failed to load resource: the server responded with a status of 404/];
 
+const ENGINES = { chromium, firefox, webkit };
+type Engine = keyof typeof ENGINES;
+
 const root = fileURLToPath(new URL('..', import.meta.url));
-const previewPort = process.argv[2] === '--preview' ? process.argv[3] ?? '4173' : undefined;
+const args = process.argv.slice(2);
+const option = (name: string) => {
+  const at = args.indexOf(name);
+  return at < 0 ? undefined : args[at + 1] && !args[at + 1].startsWith('--') ? args[at + 1] : '';
+};
+const engine = (option('--browser') || 'chromium') as Engine;
+if (!(engine in ENGINES)) throw new Error(`unknown --browser ${engine}: use chromium, firefox or webkit`);
+const previewOption = option('--preview');
+const previewPort = previewOption === undefined ? undefined : previewOption || '4173';
 const server = previewPort ? undefined : await preview({ root, logLevel: 'warn', preview: { port: 4317, host: '127.0.0.1' } });
 const url = server ? server.resolvedUrls?.local[0] : `http://127.0.0.1:${Number(previewPort)}/`;
 if (!url) throw new Error('vite preview gave no URL');
@@ -27,8 +40,10 @@ if (!url) throw new Error('vite preview gave no URL');
 const errors: string[] = [];
 let browser: Browser | undefined;
 try {
-  // SwiftShader: WebGL in software, so the test runs on machines without a GPU too.
-  browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  // SwiftShader: WebGL in software, so the test runs on machines without a GPU too. Firefox
+  // and WebKit draw with the system's software OpenGL (Mesa) when there is no GPU.
+  browser = await ENGINES[engine].launch(engine === 'chromium'
+    ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {});
   const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(TIMEOUT_MS);
   page.on('pageerror', (err) => errors.push(`page error: ${err.stack ?? err.message}`));
@@ -54,7 +69,7 @@ try {
 }
 
 if (errors.length) {
-  console.error(`Smoke test failed:\n${errors.map((e) => `  - ${e}`).join('\n')}`);
+  console.error(`Smoke test failed in ${engine}:\n${errors.map((e) => `  - ${e}`).join('\n')}`);
   process.exit(1);
 }
-console.log('Smoke test passed: free flight started with no errors.');
+console.log(`Smoke test passed in ${engine}: free flight started with no errors.`);

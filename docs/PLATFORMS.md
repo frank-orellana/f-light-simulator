@@ -44,4 +44,4 @@ are now covered by `pnpm desktop:smoke`.
 | VR | `render/xr.ts` | Quest browser and Chrome/Edge on PC; Electron unproven; no WebXR in the phone apps or iOS | todo/platforms.md (Quest, Electron prototype) |
 | Window size and monitors | `render/scene.ts` (resize, pixel ratio) | Steam Deck screen, several monitors in Electron | todo/platforms.md (Steam, Desktop) |
 | Offline web | (no manifest or service worker) | Installable site on phones and computers, Quest PWA | Open |
-| Browser tests | `apps/web/e2e/` | Playwright runs Chromium only | Open |
+| Browser tests | `apps/web/e2e/` | Playwright runs the smoke flight in Chromium, Firefox and WebKit on pull requests | Flight done; Full screen and reload open |
