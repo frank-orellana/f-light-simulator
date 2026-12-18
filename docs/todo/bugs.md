@@ -3,6 +3,8 @@
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Rendering and performance. Finished items go to [DONE.md](../others/DONE.md).
 
 Known issues, to deal with later:
+- [ ] The RC helicopter's cockpit view is broken: it shows the helicopter from behind, not a
+      cockpit, nor from on top as an FPV camera would (2026-12-18, Frank).
 - [ ] Quest 3 (2D browser, tested on main 2026-12-09): its own controllers are not gamepads
       outside WebXR; a RadioMaster Pocket (ExpressELRS) works. High: 44-45 fps, RC view 27.
       Medium: 72 fps (the display's cap), RC view 53. Probably mostly the radio screen's

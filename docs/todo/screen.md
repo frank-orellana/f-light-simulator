@@ -18,6 +18,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] A mission screen (missions aren't playable yet).
       - [ ] The remaining choices in the design README under "Built differently from the
         mocks".
+- [ ] Fly button: too small, and messages sometimes cover it (2026-12-18, Frank).
 - [ ] Welcome screen:
       - [ ] A "recommended radio controllers" link (affiliate, with its "we may earn a
         commission" note) once there is a page to link to.
@@ -26,11 +27,13 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Camera views:
       - [ ] Fine-tune camera views per aircraft.
       - [ ] Check portrait and landscape.
+      - [ ] The change-view icons are confusing, except FPV's, which works (2026-12-18, Frank).
 - [ ] Graphics presets: add each as it arrives:
       - [ ] Shadows.
       - [ ] View distance.
       - [ ] Vegetation rings (TREES.md).
       - [ ] Texture quality.
+- [ ] An easier way to change mode from the OSD (2026-12-18, Frank).
 - [ ] Drone OSD:
       - [ ] Check it in flight, on a phone in both orientations and with the sizes in the
         layout editor.

@@ -29,6 +29,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Boston Logan map.
       - [ ] Flying between them from Marshfield: a wider worldReach (22 and 41 km away).
       - [ ] For Boston, the physics floating origin.
+- [ ] GPS support: start at the closest airport, or spawn anywhere (2026-12-18, Frank).
 - [ ] Fantasy map: floating mountains.
 - [ ] El Salvador, possibly with my own drone footage as imagery.
 - [ ] Global data, not only US:
