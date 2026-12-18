@@ -86,6 +86,7 @@ import OnScreenSticks from './ui/OnScreenSticks.vue';
 import TrainingHud, { type TrainingInputKind } from './ui/TrainingHud.vue';
 import TrainingSummary from './ui/TrainingSummary.vue';
 import RaceHud from './ui/RaceHud.vue';
+import BuildTag from './ui/BuildTag.vue';
 import RaceSummary from './ui/RaceSummary.vue';
 import { knownModelName, savedControllerLabel } from './ui/controllerName';
 import { guardBackButton, pressEscape } from './platform/backButton';
@@ -1761,6 +1762,7 @@ onErrorCaptured((_err, instance) => {
     v-if="flownChecklist" :key="startNumber" v-show="flying && checklistOpen" :kind="flownChecklist" :keys="onComputer ? profile.keys : undefined"
     @close="checklistOpen = false"
   />
+  <BuildTag />
   <RaceHud v-if="flying && raceSnapshot && !raceDone && !raceLoading" :snapshot="raceSnapshot" />
   <div v-if="flying && raceLoading" class="race-loading" role="status">{{ t.race.loading }}</div>
   <RaceSummary
