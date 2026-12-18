@@ -175,6 +175,41 @@ and the area list says how many are shared. A nature place can offer a nearby ai
 start. Big places can go over the 15 MB budget; the size bar says so and suggests streaming an area
 instead (or a separate budget per kind).
 
+
+## How areas are drawn by default
+
+Every area starts **Auto**: made by a rule from data the place already has, and redrawn when that
+data changes. Moving a corner makes it **Edited** (kept as drawn), with *Reset to auto*. It's the same
+idea as Default for settings. In place.json an auto area stores only its rule; an edited one, its shape.
+
+| Area | Airport | Nature | City | Field |
+|---|---|---|---|---|
+| Low flying | each FAA runway + 75 m each side + 300 m past each end, and 150 m around every pilot and takeoff spot | 400 m around each spot | 150 m around each spot | 150 m around the pilot |
+| Main | runways, taxiways and aprons + 400 m (runways + 600 m without taxiway data) | 20 × 15 km rectangle on the picked point | 2 km circle on the picked point | — |
+| Around (streamed) | circle on the airport reference point, runway span + 1.2 km, at least 3 km (today's detail zone rule in `place.ts`) | twice the main area | 8 km circle | — |
+| World around | circle on the centre, 10 km | 30 km | 10 km | 5 km |
+
+The centre is the airport reference point for airports and the picked point otherwise; spots default
+as before (pilot and start from the recipe or the runway ends), so today's centre points still drive
+everything until you draw.
+
+## Size budget
+
+The size bar compares against the place's budget: **Default · 15 MB**, or an override (20, 30 MB,
+custom, no limit) for that place. When over, the suggestions stay (each with what it saves and an
+Apply link), and Release shows the override next to the size. An overridden place isn't flagged as
+over budget in the Places list.
+
+## The same controls everywhere
+
+- The map's **Layers** panel is one list on every step and every place: Base, Areas, Spots, Scenery,
+  Race tracks, Other places. Each step only changes which layers start on. Groups fold, and the
+  whole panel folds to its title. Race tracks can be shown on any step.
+- Areas, Spots and Scenery screens have the same rows and buttons for every kind of place (Polygon,
+  Circle, Paint tiles, From spots; the tree, water and building fixes; Objects).
+- Scenery groups (Airport surfaces, Roads & bridges, Buildings, Water, Trees, Objects) fold, with a
+  short summary on the folded line.
+
 ## Published vs bundled
 
 Two separate decisions, shown separately everywhere (Places list "Available" column, Overview,

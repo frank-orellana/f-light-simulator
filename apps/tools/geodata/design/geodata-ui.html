@@ -40,6 +40,23 @@ a{color:var(--accent)}
 .chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.err{background:var(--err-bg);color:var(--err)}.chip.info{background:var(--info-bg);color:var(--info)}.chip.mute{background:#e2e8f0;color:#475569}
 .tag{font-size:11px;font-weight:700;letter-spacing:.03em;border-radius:5px;padding:1px 6px;background:#e2e8f0;color:#475569}
+.tag.auto{background:#e0f2fe;color:#0369a1}.tag.edit{background:#ede9fe;color:#6d28d9}
+.legend{padding:0;min-width:230px;max-height:calc(100% - 28px);overflow:auto}
+.legend .lh{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;font-weight:700;font-size:12.5px;cursor:pointer;border-bottom:1px solid var(--border)}
+.legend.min .lgbody{display:none}.legend.min .lh{border:0}
+.legend details{border-bottom:1px solid var(--border);padding:6px 12px}
+.legend details:last-child{border:0}
+.legend summary{cursor:pointer;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);display:flex;justify-content:space-between;list-style:none}
+.legend summary::before{content:"▸";margin-right:6px}.legend details[open] summary::before{content:"▾"}
+.legend summary span{flex:1}.legend summary i{font-style:normal;font-weight:600;text-transform:none;letter-spacing:0}
+.legend label{padding:2px 0 2px 14px}
+.legend .lk{padding:3px 0 2px 14px;font-size:12px}
+details.grp{border-bottom:1px solid var(--border);padding:4px 0 8px}
+details.grp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:8px 0 4px}
+details.grp>summary::before{content:"▸";color:var(--muted);width:10px}details.grp[open]>summary::before{content:"▾"}
+details.grp>summary h3{margin:0;flex:none}details.grp>summary .gs{font-size:12px;color:var(--muted);flex:1;text-align:right}
+.budgetset{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;color:var(--muted)}
+.budgetset select{padding:4px 8px;font-size:12.5px;border-radius:6px}
 .tag.old{background:var(--warn-bg);color:var(--warn)}
 .tag.star{background:#fef3c7;color:#92400e}.tag.b{background:var(--ok-bg);color:var(--ok)}.tag.s{background:var(--info-bg);color:var(--info)}
 .muted{color:var(--muted)}.small{font-size:12.5px}
@@ -203,7 +220,7 @@ details.adv summary{font-weight:600;cursor:pointer;color:var(--ink2)}
 .form label{color:var(--muted)}.form input,.form select{width:100%;padding:6px 9px}
 </style></head>
 <body>
-<div id="review"><b>Geodata redesign v6</b>
+<div id="review"><b>Geodata redesign v7</b>
   <button data-s="home" class="on">Places</button>
   <button data-s="new">New place</button>
   <button data-s="overview">Place › Overview</button>
@@ -258,7 +275,7 @@ details.adv summary{font-weight:600;cursor:pointer;color:var(--ink2)}
 <tr><td><input type="checkbox" ></td><td><div class="thumb"></div></td><td class="pname"><b>KBOS Boston Logan</b><span>✈ Airport · Boston, MA · MassGIS 15 cm</span></td><td><span class="chip info" data-tip="The build here (v9) is newer than the released copy (v8). Release it to update online and in the bundles.">Newer than released</span></td><td><span class="tag star">★ Hero</span></td><td style="white-space:nowrap"><span class="tag old" data-tip="Online has v8; this build is v9. Release to update it.">Online v8</span> <span class="tag old" data-tip="Web has v8; this build is v9. Release to update it.">Web v8</span> <span class="tag old" data-tip="Android has v8; this build is v9. Release to update it.">Android v8</span> <span class="tag old" data-tip="Steam has v8; this build is v9. Release to update it.">Steam v8</span></td><td class="small muted">Today</td><td class="acts"><button class="btn sm ghost" data-tip="Open this place: its current build, release, photos, areas, spots, scenery.">Open</button> <button class="btn sm pri" data-tip="Opens Release with v9 ready to go where v8 is.">Release v9</button> <button class="btn sm ghost" data-tip="More: duplicate, delete the build, unpublish, delete the place.">⋯</button></td></tr>
 <tr><td><input type="checkbox" ></td><td><div class="thumb"></div></td><td class="pname"><b>KOWD Norwood Memorial</b><span>✈ Airport · Norwood, MA · USDA NAIP 60 cm</span></td><td><span class="chip ok" data-tip="Its release matches the latest build. Nothing to do.">Up to date</span></td><td><span class="tag">Medium</span></td><td style="white-space:nowrap"><span class="tag b" style="" data-tip="Published: listed in the online places index, so every build can download or stream it.">Online</span> <span class="tag " style="opacity:.45" data-tip="Not bundled in the web build.">Web</span> <span class="tag " style="opacity:.45" data-tip="Not bundled in Android: players download it when they pick it (if online).">Android</span> <span class="tag " style="opacity:.45" data-tip="Not bundled in Steam.">Steam</span><div class="small muted">online only: downloaded on demand</div></td><td class="small muted">Dec 9</td><td class="acts"><button class="btn sm ghost" data-tip="Open this place: its current build, release, photos, areas, spots, scenery.">Open</button>  <button class="btn sm ghost" data-tip="More: duplicate, delete the build, unpublish, delete the place.">⋯</button></td></tr>
 <tr><td><input type="checkbox" ></td><td><div class="thumb"></div></td><td class="pname"><b>KTVL Lake Tahoe</b><span>✈ Airport · South Lake Tahoe, CA · USDA NAIP 60 cm</span></td><td><span class="chip ok" data-tip="Its release matches the latest build.">Up to date</span></td><td><span class="tag">High</span></td><td style="white-space:nowrap"><span class="tag b" style="" data-tip="Published: listed in the online places index, so every build can download or stream it.">Online</span> <span class="tag b" style="" data-tip="Bundled in the web build: cached by the offline service worker on first visit.">Web</span> <span class="tag " style="opacity:.45" data-tip="Not bundled in Android: players download it when they pick it (if online).">Android</span> <span class="tag " style="opacity:.45" data-tip="Not bundled in Steam.">Steam</span></td><td class="small muted">Dec 6</td><td class="acts"><button class="btn sm ghost" data-tip="Open this place: its current build, release, photos, areas, spots, scenery.">Open</button>  <button class="btn sm ghost" data-tip="More: duplicate, delete the build, unpublish, delete the place.">⋯</button></td></tr>
-<tr><td><input type="checkbox"></td><td><div class="thumb"></div></td><td class="pname"><b>Grand Canyon · South Rim</b><span>⛰ Nature · Arizona · USDA NAIP 60 cm</span></td><td><span class="chip warn" data-tip="18.9 MB, over the 15 MB budget. See Areas for what to stream instead.">Over budget</span></td><td><span class="tag">High</span></td><td style="white-space:nowrap"><span class="tag" style="opacity:.45">Online</span> <span class="tag" style="opacity:.45">Web</span> <span class="tag" style="opacity:.45">Android</span> <span class="tag" style="opacity:.45">Steam</span></td><td class="small muted">Dec 18</td><td class="acts"><button class="btn sm ghost" data-tip="Open this place.">Open</button> <button class="btn sm" data-tip="Open Areas to fit the budget.">Fix size</button> <button class="btn sm ghost" data-tip="More: Duplicate · Delete build · Unpublish · Delete everything.">⋯</button></td></tr>
+<tr><td><input type="checkbox"></td><td><div class="thumb"></div></td><td class="pname"><b>Grand Canyon · South Rim</b><span>⛰ Nature · Arizona · USDA NAIP 60 cm</span></td><td><span class="chip mute" data-tip="Built in data/places/ only. Its size (18.9 MB) is over the default 15 MB budget, within its own 20 MB override.">Not released · fly it locally</span></td><td><span class="tag">High</span></td><td style="white-space:nowrap"><span class="tag" style="opacity:.45">Online</span> <span class="tag" style="opacity:.45">Web</span> <span class="tag" style="opacity:.45">Android</span> <span class="tag" style="opacity:.45">Steam</span></td><td class="small muted">Dec 18</td><td class="acts"><button class="btn sm ghost" data-tip="Open this place.">Open</button> <button class="btn sm">Release</button> <button class="btn sm ghost" data-tip="More: Duplicate · Delete build · Unpublish · Delete everything.">⋯</button></td></tr>
 <tr><td><input type="checkbox"></td><td><div class="thumb"></div></td><td class="pname"><b>Boston · Downtown &amp; harbour</b><span>🏙 City · Massachusetts · overlaps KBOS</span></td><td><span class="chip mute" data-tip="Built in data/places/ only.">Not released · fly it locally</span></td><td><span class="tag">High</span></td><td style="white-space:nowrap"><span class="tag" style="opacity:.45">Online</span> <span class="tag" style="opacity:.45">Web</span> <span class="tag" style="opacity:.45">Android</span> <span class="tag" style="opacity:.45">Steam</span></td><td class="small muted">Dec 18</td><td class="acts"><button class="btn sm ghost" data-tip="Open this place.">Open</button> <button class="btn sm">Release</button> <button class="btn sm ghost" data-tip="More: Duplicate · Delete build · Unpublish · Delete everything.">⋯</button></td></tr>
 <tr><td><input type="checkbox" ></td><td><div class="thumb"></div></td><td class="pname"><b>Field near Weymouth</b><span>⌖ Field · point 42.21, −70.94</span></td><td><span class="chip mute" data-tip="Built in data/places/ only. The game's dev server can fly it at once (/places-dev/…), but no build has it.">Not released · fly it locally</span></td><td><span class="tag">Low</span></td><td style="white-space:nowrap"><span class="tag " style="opacity:.45" data-tip="Not published: no build can download it.">Online</span> <span class="tag " style="opacity:.45" data-tip="Not bundled in the web build.">Web</span> <span class="tag " style="opacity:.45" data-tip="Not bundled in Android: players download it when they pick it (if online).">Android</span> <span class="tag " style="opacity:.45" data-tip="Not bundled in Steam.">Steam</span></td><td class="small muted">Dec 17</td><td class="acts"><button class="btn sm ghost" data-tip="Open this place: its current build, release, photos, areas, spots, scenery.">Open</button> <button class="btn sm" data-tip="Check its licences, then publish and choose bundles.">Release</button> <button class="btn sm ghost" data-tip="More: duplicate, delete the build, unpublish, delete the place.">⋯</button></td></tr>
 <tr><td><input type="checkbox" ></td><td><div class="thumb" style="filter:grayscale(1)"></div></td><td class="pname"><b>MSLP San Salvador</b><span>El Salvador · no photos chosen yet</span></td><td><span class="chip mute" data-tip="Saved settings only: nothing is built yet.">Not built</span></td><td><span class="tag">High</span></td><td class="small muted">—</td><td class="small muted">Dec 17</td><td class="acts"><button class="btn sm ghost" data-tip="Open this place: its current build, release, photos, areas, spots, scenery.">Open</button> <button class="btn sm" data-tip="Go on where you left off: Photos.">Continue</button> <button class="btn sm ghost" data-tip="More: duplicate, delete the build, unpublish, delete the place.">⋯</button></td></tr>
@@ -335,14 +352,6 @@ details.adv summary{font-weight:600;cursor:pointer;color:var(--ink2)}
   </div>
   <div class="foot"><button class="btn" data-tip="Opens the folder data/places/kpym/ in Explorer.">Open folder</button><button class="btn danger" data-tip="Deletes data/places/kpym/ (the build) after asking. Your settings stay, so you can build again. What is released stays released: unpublish or unbundle in Release first to remove it everywhere.">Delete build…</button><button class="btn danger" data-tip="Deletes everything about KPYM here: the build, its settings and recipe, and the cached tiles no other place uses (214 MB). It must be unpublished and unbundled first. Afterwards the game still shows KPYM as a basic airport: runways from the airport index, streamed terrain, photos and taxiways.">Delete everything…</button><span class="sp"></span><button class="btn pri" data-tip="Same settings, current builder (v14).">Rebuild</button></div></div>
   <div class="mapwrap" data-map="overview">
-    <div class="legend"><h4>Current build</h4>
-      <label data-tip="The bundled photo tiles of this build."><input type="checkbox" checked><span class="sw" style="background:#a3a37a"></span>Photos</label>
-      <label data-tip="FAA runway outlines, centrelines, thresholds and end labels."><input type="checkbox" checked><span class="sw" style="background:#475569"></span>Runways &amp; taxiways</label>
-      <label data-tip="Buildings of this build."><input type="checkbox"><span class="sw" style="background:#e5e7eb"></span>Buildings</label>
-      <label data-tip="Trees of this build."><input type="checkbox"><span class="sw" style="background:#166534"></span>Trees</label>
-      <label data-tip="Start and pilot spots of every kind of aircraft."><input type="checkbox" checked><span class="sw" style="background:#22c55e"></span>Spots</label>
-      <label data-tip="Race tracks of this place, read-only. Pick which ones on the left."><input type="checkbox" checked><span class="sw" style="background:#ef4444"></span>Race tracks</label>
-    </div>
   </div>
 </section>
 
@@ -382,31 +391,25 @@ details.adv summary{font-weight:600;cursor:pointer;color:var(--ink2)}
     </div>
     <h3 data-tip="Inside each area photos and terrain go down to their levels: bundled ones are in the download, streamed ones are fetched in the game. The highest level wins where areas overlap.">Sharp areas</h3>
     <div class="small muted" style="margin:-2px 0 8px" data-tip="Every setting has a Default: the value the builder uses now for this kind of place and detail level. Places on Default follow builder updates; a value you pick stays fixed, shown in bold, with a reset link.">Default = what the builder uses now; it follows builder updates. Values you change are bold.</div>
-    <div class="area on"><span class="sw" style="background:#f43f5e"></span><span class="nm" data-tip="Where the camera is near the ground: around the spots (pilot, takeoff, start) and along the runway sides and approach ends. The runway surface itself is drawn by the runway layer, so its photo matters less than the grass and shoulders beside it.">Low flying</span><button class="btn sm ghost" data-tip="Delete this area.">✕</button>
+    <div class="area on"><span class="sw" style="background:#f43f5e"></span><span class="nm" data-tip="Where the camera is near the ground: around the spots (pilot, takeoff, start) and along the runway sides and approach ends. The runway surface itself is drawn by the runway layer, so its photo matters less than the grass and shoulders beside it.">Low flying</span> <span class="tag auto" data-tip="Made from the FAA runways (each runway plus 75 m on each side and 300 m past each end) and a 150 m circle around every pilot and takeoff spot. Follows them when spots or runways change. Change the shape on the map and it becomes Edited, with Reset to auto.">Auto</span><button class="btn sm ghost" data-tip="Delete this area.">✕</button>
       <div class="meta"><span>Photos</span><select data-tip="The sharpest photo level here. z18 is about 22 cm a pixel at this latitude; the source allows up to z20."><option>Default · z18, 22 cm</option><option>z19 · 11 cm</option><option>z17 · 44 cm</option></select><span>Terrain</span><select data-tip="Default: the finest the program's terrain source has here. Today that is AWS Terrarium to z15 (about 5 m; in the US it comes from USGS 3DEP 10 m data). When a sharper source is added (3DEP 1 m LiDAR, to-do), areas on Default get it at the next rebuild. Pick a value to fix it for this place. Terrain detail is set apart from the photos. Higher for slopes and ridges, lower (or Flat) for a smooth field. Terrarium stops at z15 (about 5 m); a LiDAR source would go further."><option>Default · Terrarium z15, ~5 m</option><option>Flat</option><option>z14 · coarser</option></select><select data-tip="Bundled: baked into the place, works offline. Streamed: fetched while flying, from geodata in dev and from the CDN in prod."><option>Default · Bundled</option><option>Streamed</option></select><span data-tip="Tiles touching the area at its level, plus the coarser tiles above them, so the game has something to draw from far away too.">48 + 9 tiles · 2.6 MB</span></div></div>
-    <div class="area"><span class="sw" style="background:#a855f7"></span><span class="nm">Airport</span><button class="btn sm ghost">✕</button>
+    <div class="area"><span class="sw" style="background:#a855f7"></span><span class="nm">Airport</span> <span class="tag auto" data-tip="Around the runways, taxiways and aprons, plus 400 m. Without taxiway data: around the runways plus 600 m. Change the shape on the map and it becomes Edited, with Reset to auto.">Auto</span><button class="btn sm ghost">✕</button>
       <div class="meta"><span>Photos</span><select><option>Default · z16, 0.9 m</option></select><span>Terrain</span><select><option>Default · Terrarium z15</option></select><select><option>Default · Bundled</option></select><span>36 + 4 tiles · 2.2 MB</span></div></div>
-    <div class="area"><span class="sw" style="background:#3b82f6"></span><span class="nm">Around the airport</span><button class="btn sm ghost">✕</button>
+    <div class="area"><span class="sw" style="background:#3b82f6"></span><span class="nm">Around the airport</span> <span class="tag auto" data-tip="A circle on the airport's reference point, radius the runway span plus 1.2 km, at least 3 km (today's detail zone rule). Change the shape on the map and it becomes Edited, with Reset to auto.">Auto</span><button class="btn sm ghost">✕</button>
       <div class="meta"><span>Photos</span><select><option>Default · z15, 1.8 m</option></select><span>Terrain</span><select><option>Default · z14, ~10 m</option></select><select><option>Default · Streamed</option></select><span data-tip="Streamed tiles don't count in the download. In the game they load as you fly close, and the device keeps them (300 MB cache).">not in the download</span></div></div>
-    <div class="area"><span class="sw" style="background:#94a3b8"></span><span class="nm">World around</span><span class="tag" data-tip="Every place has this area; it can be resized but not deleted.">always</span>
+    <div class="area"><span class="sw" style="background:#94a3b8"></span><span class="nm">World around</span> <span class="tag auto" data-tip="A circle on the place's centre. Every place has it; resize it, it can't be deleted. Change the shape on the map and it becomes Edited, with Reset to auto.">Auto</span>
       <div class="meta"><span>Radius</span><select data-tip="How far coarse world tiles (z9–z13: terrain, photos, distant trees) are baked into the place, so the horizon is there offline. Today fixed at 10 km (worldReach_m). Beyond it the game streams world tiles, within 12 km of the camera."><option>Default · 10 km</option><option>5 km</option><option>20 km</option><option>30 km</option></select><span>z9–z13 · ~7 m</span><select><option>Bundled</option></select><span>1.9 MB</span></div></div>
     <div class="addrow"><button class="btn sm" data-tip="Click points on the map, double-click to finish.">＋ Polygon</button><button class="btn sm" data-tip="Click the centre, drag the radius.">＋ Circle</button><button class="btn sm" data-tip="Paint tiles at a level of your choice: click or drag over them.">＋ Paint tiles</button><button class="btn sm" data-tip="Rebuild Low flying from the spots (a circle per pilot and takeoff) and, at airports, the runway sides and approach ends.">＋ From spots &amp; runways</button></div>
     <h3>Download size</h3>
     <div class="budget"><div class="row" style="justify-content:space-between"><b>about 10.4 MB</b><span class="small muted">of 15 MB</span></div>
       <div class="track"><i style="width:32%;background:#2563eb"></i><i style="width:17%;background:#16a34a"></i><i style="width:10%;background:#a16207"></i><i style="width:5%;background:#475569"></i></div>
       <div class="lg"><span style="--c:#2563eb">Photo tiles 4.8</span><span style="--c:#16a34a">Trees & buildings 2.6</span><span style="--c:#a16207">Terrain 1.5</span><span style="--c:#475569">Taxiways & other 1.5</span></div></div>
+    <div class="budgetset" data-tip="The limit this place is checked against. Default: 15 MB for every place (download size budget). Override it for a place that needs more, such as a big nature area or a city; the suggestion to stream areas stays as a hint, and Release shows the override next to the size.">Budget for this place <select><option>Default · 15 MB</option><option>20 MB</option><option>30 MB</option><option>Custom…</option><option>No limit</option></select></div>
     <div class="small muted" style="margin-top:8px"><a href="#" data-tip="Opens 'How detail works': levels, bundled vs streamed, and what the game does.">How do levels and streaming work?</a></div>
   </div>
   <div class="foot"><button class="btn ghost">← Photos</button><span class="sp"></span><button class="btn pri">Next: Spots →</button></div></div>
   <div class="mapwrap" data-map="areas">
     <div class="mapbar"><div class="seg"><button class="on" data-tip="Move and reshape areas: drag corners, click an edge to add a corner.">Edit</button><button data-tip="Show the tile grid at the selected area's level.">Show tiles</button></div><div class="seg"><button data-tip="Undo the last change (Ctrl+Z).">Undo</button></div></div>
-    <div class="legend"><h4>Showing</h4>
-      <label><input type="checkbox" checked><span class="sw" style="background:#f43f5e"></span>Low flying · z18 bundled</label>
-      <label><input type="checkbox" checked><span class="sw" style="background:#a855f7"></span>Airport · z16 bundled</label>
-      <label><input type="checkbox" checked><span class="sw" style="background:#3b82f6"></span>Around · z15 streamed</label>
-      <label><input type="checkbox"><span class="sw" style="background:#fb923c"></span>RC pilot range</label>
-      <label data-tip="The tiles of the selected area at its level, so you see what really gets baked, including what falls outside the shape."><input type="checkbox" checked><span class="sw" style="border:1px solid #fff"></span>Tiles of the selected area</label>
-    </div>
     <div class="maphint">Low flying: 48 z18 tiles (squares). Every tile the shape touches is baked, whole.</div>
   </div>
 </section>
@@ -430,11 +433,6 @@ details.adv summary{font-weight:600;cursor:pointer;color:var(--ink2)}
   <div class="foot"><button class="btn ghost">← Areas</button><span class="sp"></span><button class="btn pri">Next: Scenery →</button></div></div>
   <div class="mapwrap" data-map="spots">
     <div class="mapbar"><div class="seg"><button class="on" data-tip="Show every kind's spots.">All</button><button>Airplanes</button><button>RC</button><button>Drones</button><button>Helicopters</button></div></div>
-    <div class="legend"><h4>Spots</h4>
-      <label><span class="sw" style="background:#6366f1"></span>Aircraft start, with heading</label>
-      <label><span class="sw" style="background:#22c55e"></span>Pilot</label>
-      <label><input type="checkbox" checked><span class="sw" style="border:2px dashed #fb923c"></span>RC and drone range</label>
-    </div>
     <div class="maphint">Drag a marker to move it · drag its arrow to turn it · it snaps to runway ends</div>
   </div>
 </section>
@@ -464,14 +462,6 @@ details.adv summary{font-weight:600;cursor:pointer;color:var(--ink2)}
   <div class="foot"><button class="btn ghost">← Spots</button><span class="sp"></span><button class="btn pri">Next: Build →</button></div></div>
   <div class="mapwrap" data-map="scenery">
     <div class="mapbar"><div class="seg"><button class="on" data-tip="Select, move and reshape your changes.">Select</button><button data-tip="Draw a polygon for the chosen change.">Draw</button><button data-tip="Click items to hide them.">Hide items</button></div><div class="seg"><button>Undo</button></div></div>
-    <div class="legend"><h4>Showing</h4>
-      <label><input type="checkbox" checked><span class="sw" style="background:#9ca3af"></span>Taxiways &amp; aprons</label>
-      <label><input type="checkbox" checked><span class="sw" style="background:#166534"></span>Trees</label>
-      <label><input type="checkbox" checked><span class="sw" style="background:#ef4444"></span>Your removals</label>
-      <label><input type="checkbox"><span class="sw" style="background:#e5e7eb"></span>Buildings</label>
-      <label><input type="checkbox"><span class="sw" style="background:#22d3ee"></span>Water fixes</label>
-      <label><input type="checkbox"><span class="sw" style="background:#d946ef"></span>Objects</label>
-    </div>
   </div>
 </section>
 
@@ -494,9 +484,7 @@ details.adv summary{font-weight:600;cursor:pointer;color:var(--ink2)}
     </details>
   </div>
   <div class="foot"><button class="btn ghost">← Scenery</button><span class="sp"></span><button class="btn" data-tip="Draws on the map what the next build covers (dashed orange) next to the current one.">Preview on map</button><button class="btn pri big" data-tip="Makes terrain, photo tiles, scenery and place.json in data/places/kpym/. The game's dev server can fly it at once.">Build</button></div></div>
-  <div class="mapwrap" data-map="build">
-    <div class="legend"><h4>Next build</h4><label><input type="checkbox" checked><span class="sw" style="border:2px dashed #fdba74"></span>What will be built</label><label><input type="checkbox"><span class="sw" style="background:#fff"></span>Current build</label></div>
-  </div>
+  <div class="mapwrap" data-map="build"></div>
 </section>
 
 <section class="frame" id="s-building" data-ws="build" data-note="<b>While it builds.</b> Tiles already in the cache are counted apart, so you can see that nothing is downloaded twice.">
@@ -576,28 +564,25 @@ details.adv summary{font-weight:600;cursor:pointer;color:var(--ink2)}
     <h3>Flying</h3>
     <div class="seg2"><button class="on" data-tip="Chase and cockpit views fly anywhere on world tiles.">Anywhere</button><button data-tip="Every view stays inside an area.">Inside an area</button></div>
     <h3 data-tip="Sets the starting areas. Nature places favour terrain and a long view.">Detail level · Nature</h3>
-    <div class="tiers"><div class="tier"><b>★ Hero</b><span>z18</span></div><div class="tier sel"><b>High</b><span>z17</span></div><div class="tier"><b>Medium</b><span>z16</span></div><div class="tier"><b>Low</b><span>z15</span></div></div>
+    <div class="tiers"><div class="tier" data-tip="Sharpest: Low flying z18, main area z17, a wide streamed area."><b>★ Hero</b><span>z18</span></div><div class="tier sel" data-tip="The default for this kind."><b>High</b><span>z17</span></div><div class="tier" data-tip="Smaller download, softer main area."><b>Medium</b><span>z16</span></div><div class="tier" data-tip="Smallest: main area z15, nothing streamed."><b>Low</b><span>z15</span></div></div>
     <h3>Sharp areas</h3>
-    <div class="area on"><span class="sw" style="background:#f43f5e"></span><span class="nm" data-tip="Where the camera is near the ground: made from the spots (pilot, start, takeoff) with a radius you can change.">Low flying</span><button class="btn sm ghost">✕</button>
+    <div class="area on"><span class="sw" style="background:#f43f5e"></span><span class="nm" data-tip="Where the camera is near the ground: made from the spots (pilot, start, takeoff) with a radius you can change.">Low flying</span> <span class="tag auto" data-tip="A 400 m circle around every pilot and takeoff spot (bigger for Nature). Change the shape on the map and it becomes Edited, with Reset to auto.">Auto</span><button class="btn sm ghost">✕</button>
       <div class="meta"><span>Photos</span><select><option>Default · z17, 44 cm</option></select><span>Terrain</span><select><option>Default · Terrarium z15</option></select><select><option>Default · Bundled</option></select><span>2 spots · 1.6 MB</span></div></div>
-    <div class="area"><span class="sw" style="background:#a855f7"></span><span class="nm" data-tip="Drawn along the canyon from Hermit's Rest to Desert View: the part you'll fly most.">South Rim to river</span><button class="btn sm ghost">✕</button>
+    <div class="area"><span class="sw" style="background:#a855f7"></span><span class="nm" data-tip="Drawn along the canyon from Hermit's Rest to Desert View: the part you'll fly most.">South Rim to river</span> <span class="tag edit" data-tip="Started as the Nature default (a 20 × 15 km rectangle on the point you picked) and redrawn by hand.">Edited · <a href='#'>reset</a></span><button class="btn sm ghost">✕</button>
       <div class="meta"><span>Photos</span><select data-tip="NAIP stops at z17 (60 cm), so z16 here is a size choice, not a source limit."><option>z15 · 1.8 m</option></select><span>Terrain</span><select data-tip="Terrain sharper than photos: cliffs and side canyons need it, and terrain tiles are small. A 1 m LiDAR source (USGS 3DEP, to-do) would go further."><option>Default · Terrarium z15</option><option>USGS 3DEP 1 m (later)</option></select><select><option>Bundled</option></select><span>22 × 14 km · 11.2 MB</span></div></div>
-    <div class="area"><span class="sw" style="background:#3b82f6"></span><span class="nm">The rest of the canyon</span><button class="btn sm ghost">✕</button>
+    <div class="area"><span class="sw" style="background:#3b82f6"></span><span class="nm">The rest of the canyon</span> <span class="tag auto" data-tip="Twice the main area, on the same centre. Change the shape on the map and it becomes Edited, with Reset to auto.">Auto</span><button class="btn sm ghost">✕</button>
       <div class="meta"><span>Photos</span><select><option>Default · z14, 3.5 m</option></select><span>Terrain</span><select><option>Default · z14</option></select><select><option>Default · Streamed</option></select><span>not in the download</span></div></div>
-    <div class="area"><span class="sw" style="background:#94a3b8"></span><span class="nm">World around</span><span class="tag">always</span>
+    <div class="area"><span class="sw" style="background:#94a3b8"></span><span class="nm">World around</span> <span class="tag auto" data-tip="A circle on the place's centre; resize it, it can't be deleted. Change the shape on the map and it becomes Edited, with Reset to auto.">Auto</span>
       <div class="meta"><span>Radius</span><select data-tip="Default for Nature is 30 km: the far rim and the San Francisco Peaks should be on the horizon offline."><option>Default · 30 km (Nature)</option></select><span>z9–z13</span><select><option>Bundled</option></select><span>3.4 MB</span></div></div>
+    <div class="addrow"><button class="btn sm" data-tip="Click points on the map, double-click to finish.">＋ Polygon</button><button class="btn sm" data-tip="Click the centre, drag the radius.">＋ Circle</button><button class="btn sm" data-tip="Paint tiles at a level of your choice: click or drag over them.">＋ Paint tiles</button><button class="btn sm" data-tip="Rebuild Low flying from the spots and, at airports, the runway sides and approach ends.">＋ From spots</button></div>
     <h3>Download size</h3>
-    <div class="budget"><div class="row" style="justify-content:space-between"><b>about 18.9 MB</b><span class="small muted">of 15 MB · <span style="color:var(--warn);font-weight:600" data-tip="Over budget. Options: stream 'South Rim to river' instead of bundling it, lower its photo level to z14, or raise the budget for Nature places.">over</span></span></div>
+    <div class="budget"><div class="row" style="justify-content:space-between"><b>about 18.9 MB</b><span class="small muted">of 20 MB <span class="tag edit" data-tip="Budget overridden for this place (default 15 MB).">override</span> · 3.9 over the default</span></div>
       <div class="track"><i style="width:48%;background:#2563eb"></i><i style="width:45%;background:#a16207"></i><i style="width:7%;background:#16a34a"></i></div>
-      <div class="lg"><span style="--c:#2563eb">Photo tiles 9.1</span><span style="--c:#a16207">Terrain 8.5</span><span style="--c:#16a34a">Trees & water 1.3</span></div></div>
+      <div class="lg"><span style="--c:#2563eb">Photo tiles 9.1</span><span style="--c:#a16207">Terrain 8.5</span><span style="--c:#16a34a">Trees & water 1.3</span></div>
+      <div class="small" style="margin-top:8px;color:var(--warn)" data-tip="Each suggestion shows what it saves; pick one, or override the budget below.">To fit 15 MB: stream &ldquo;South Rim to river&rdquo; (−11.2 MB) or lower its photos to z14 (−6.8 MB). <a href="#">Apply</a></div></div>
+    <div class="budgetset" data-tip="The limit this place is checked against. Default: 15 MB for every place (download size budget). Override it for a place that needs more, such as a big nature area or a city; the suggestion to stream areas stays as a hint, and Release shows the override next to the size.">Budget for this place <select><option>Default · 15 MB</option><option selected>20 MB</option><option>30 MB</option><option>Custom…</option><option>No limit</option></select></div>
   </div><div class="foot"><span class="sp"></span><button class="btn pri">Next: Spots →</button></div></div>
   <div class="mapwrap" data-map="canyon">
-    <div class="legend"><h4>Showing</h4>
-      <label><input type="checkbox" checked><span class="sw" style="background:#f43f5e"></span>Low flying · z17 bundled</label>
-      <label><input type="checkbox" checked><span class="sw" style="background:#a855f7"></span>South Rim to river · bundled</label>
-      <label><input type="checkbox" checked><span class="sw" style="background:#3b82f6"></span>Rest of the canyon · streamed</label>
-      <label data-tip="Grand Canyon Airport is its own place 10 km south. Tiles you both use are fetched and stored once."><input type="checkbox" checked><span class="sw" style="background:#fff"></span>Nearby place: KGCN</label>
-    </div>
   </div>
 </section>
 
@@ -620,30 +605,28 @@ details.adv summary{font-weight:600;cursor:pointer;color:var(--ink2)}
 <!-- ================= BOSTON ================= -->
 <section class="frame" id="s-bos-areas" data-ws="areas" data-place="boston" data-note="<b>Example: Boston, a city place.</b> The kind <b>City</b> starts with a Downtown area drawn over the dense blocks, and Low flying around the spots (Boston Common, a helipad). It overlaps the airport place KBOS: shared tiles count once, and the list says so. Cities fill the budget with buildings, so the size bar shows where it goes and what to stream instead.">
   <div class="panel"><div class="scroll">
-    <h3>Detail level · City</h3>
-    <div class="tiers"><div class="tier"><b>★ Hero</b><span>z18</span></div><div class="tier sel"><b>High</b><span>z17</span></div><div class="tier"><b>Medium</b><span>z16</span></div><div class="tier"><b>Low</b><span>z15</span></div></div>
+    <h3>Flying</h3>
+    <div class="seg2"><button class="on" data-tip="Chase and cockpit views fly anywhere on world tiles.">Anywhere</button><button data-tip="Every view stays inside an area.">Inside an area</button></div>
+    <h3 data-tip="Sets the starting areas. City places favour buildings and photos over terrain.">Detail level · City</h3>
+    <div class="tiers"><div class="tier" data-tip="Sharpest: Low flying z18, main area z17, a wide streamed area."><b>★ Hero</b><span>z18</span></div><div class="tier sel" data-tip="The default for this kind."><b>High</b><span>z17</span></div><div class="tier" data-tip="Smaller download, softer main area."><b>Medium</b><span>z16</span></div><div class="tier" data-tip="Smallest: main area z15, nothing streamed."><b>Low</b><span>z15</span></div></div>
     <h3>Sharp areas</h3>
-    <div class="area on"><span class="sw" style="background:#f43f5e"></span><span class="nm">Low flying</span><button class="btn sm ghost">✕</button>
+    <div class="area on"><span class="sw" style="background:#f43f5e"></span><span class="nm">Low flying</span> <span class="tag auto" data-tip="A 150 m circle around every pilot and takeoff spot. Change the shape on the map and it becomes Edited, with Reset to auto.">Auto</span><button class="btn sm ghost">✕</button>
       <div class="meta"><span>Photos</span><select><option>Default · z18, 22 cm</option></select><span>Terrain</span><select><option>Default · Terrarium z15</option></select><select><option>Default · Bundled</option></select><span>3 spots · 2.1 MB</span></div></div>
-    <div class="area"><span class="sw" style="background:#a855f7"></span><span class="nm" data-tip="Drawn over the Financial District, Back Bay and the waterfront.">Downtown</span><button class="btn sm ghost">✕</button>
+    <div class="area"><span class="sw" style="background:#a855f7"></span><span class="nm" data-tip="Drawn over the Financial District, Back Bay and the waterfront.">Downtown</span> <span class="tag edit" data-tip="Started as the City default (a 2 km circle on the point you picked) and redrawn over the dense blocks.">Edited · <a href='#'>reset</a></span><button class="btn sm ghost">✕</button>
       <div class="meta"><span>Photos</span><select><option>Default · z17, 44 cm</option></select><span>Terrain</span><select data-tip="A city is almost flat, and buildings carry the shape: coarser terrain saves space."><option>z13 · coarser</option></select><select><option>Default · Bundled</option></select><span>4.4 MB</span></div></div>
-    <div class="area"><span class="sw" style="background:#3b82f6"></span><span class="nm">Greater Boston</span><button class="btn sm ghost">✕</button>
+    <div class="area"><span class="sw" style="background:#3b82f6"></span><span class="nm">Greater Boston</span> <span class="tag auto" data-tip="An 8 km circle on the same centre. Change the shape on the map and it becomes Edited, with Reset to auto.">Auto</span><button class="btn sm ghost">✕</button>
       <div class="meta"><span>Photos</span><select><option>Default · z15, 1.8 m</option></select><span>Terrain</span><select><option>Default · z14</option></select><select><option>Default · Streamed</option></select><span>not in the download</span></div></div>
-    <div class="area"><span class="sw" style="background:#94a3b8"></span><span class="nm">World around</span><span class="tag">always</span>
+    <div class="area"><span class="sw" style="background:#94a3b8"></span><span class="nm">World around</span> <span class="tag auto" data-tip="A circle on the place's centre; resize it, it can't be deleted. Change the shape on the map and it becomes Edited, with Reset to auto.">Auto</span>
       <div class="meta"><span>Radius</span><select><option>Default · 10 km</option></select><span>z9–z13</span><select><option>Bundled</option></select><span>1.7 MB</span></div></div>
     <div class="small muted" style="margin-top:6px" data-tip="KBOS bundles the same z16 tiles over the harbour. On a device that has both, they are stored once.">Overlaps KBOS: 64 tiles shared, counted in both downloads, stored once.</div>
+    <div class="addrow"><button class="btn sm" data-tip="Click points on the map, double-click to finish.">＋ Polygon</button><button class="btn sm" data-tip="Click the centre, drag the radius.">＋ Circle</button><button class="btn sm" data-tip="Paint tiles at a level of your choice: click or drag over them.">＋ Paint tiles</button><button class="btn sm" data-tip="Rebuild Low flying from the spots and, at airports, the runway sides and approach ends.">＋ From spots</button></div>
     <h3>Download size</h3>
     <div class="budget"><div class="row" style="justify-content:space-between"><b>about 14.6 MB</b><span class="small muted">of 15 MB</span></div>
       <div class="track"><i style="width:44%;background:#2563eb"></i><i style="width:36%;background:#e5e7eb;outline:1px solid #cbd5e1"></i><i style="width:8%;background:#a16207"></i><i style="width:9%;background:#16a34a"></i></div>
       <div class="lg"><span style="--c:#2563eb">Photo tiles 6.6</span><span style="--c:#cbd5e1">Buildings 5.4</span><span style="--c:#a16207">Terrain 1.2</span><span style="--c:#16a34a">Trees & water 1.4</span></div></div>
+    <div class="budgetset" data-tip="The limit this place is checked against. Default: 15 MB for every place (download size budget). Override it for a place that needs more, such as a big nature area or a city; the suggestion to stream areas stays as a hint, and Release shows the override next to the size.">Budget for this place <select><option>Default · 15 MB</option><option>20 MB</option><option>30 MB</option><option>Custom…</option><option>No limit</option></select></div>
   </div><div class="foot"><span class="sp"></span><button class="btn pri">Next: Spots →</button></div></div>
   <div class="mapwrap" data-map="city">
-    <div class="legend"><h4>Showing</h4>
-      <label><input type="checkbox" checked><span class="sw" style="background:#f43f5e"></span>Low flying</label>
-      <label><input type="checkbox" checked><span class="sw" style="background:#a855f7"></span>Downtown</label>
-      <label><input type="checkbox" checked><span class="sw" style="background:#3b82f6"></span>Greater Boston · streamed</label>
-      <label><input type="checkbox" checked><span class="sw" style="background:#fff"></span>Nearby place: KBOS</label>
-    </div>
   </div>
 </section>
 
@@ -658,7 +641,11 @@ details.adv summary{font-weight:600;cursor:pointer;color:var(--ink2)}
     <h3>Water</h3>
     <div class="tool"><span class="ic" style="background:#cffafe">≈</span><div class="m"><b>Water</b><span>USGS NHD outlines · harbour, Charles River · 2 fixes</span></div><button class="btn sm">Draw fixes</button></div>
     <h3>Trees</h3>
-    <div class="tool"><span class="ic" style="background:#dcfce7">♣</span><div class="m"><b>Trees</b><span>MassGIS canopy · 18,000 · cleared on roads and roofs</span></div><select><option>Default · ESA mix, 35% conifers</option></select></div>
+    <div class="tool"><span class="ic" style="background:#dcfce7">♣</span><div class="m"><b>Trees</b><span>MassGIS canopy · 18,000</span></div><select><option>Default · ESA mix, 35% conifers</option></select></div>
+    <label class="check"><input type="checkbox" checked><span data-tip="Removes trees under buildings and along roads.">Clear trees from buildings and roads (automatic)</span></label>
+    <div class="addrow"><button class="btn sm">− No trees here</button><button class="btn sm">＋ Trees here</button></div>
+    <h3>Objects <span class="tag">Later</span></h3>
+    <div class="tool"><span class="ic" style="background:#fae8ff">⛲</span><div class="m"><b>Objects</b><span>Frog Pond fountain, Public Garden swan boats, any imported model</span></div><button class="btn sm">＋ Place object</button></div>
     <h3>Airport surfaces</h3>
     <div class="tool"><span class="ic" style="background:#e2e8f0">⛕</span><div class="m"><b>Taxiways, aprons, helipads</b><span>1 helipad (MGH) · no airport in this place</span></div><select data-tip="Default for City: Streamed. The helipad still shows; KBOS's taxiways come with the KBOS place."><option>Default · Streamed</option></select></div>
   </div><div class="foot"><span class="sp"></span><button class="btn pri">Next: Build →</button></div></div>
@@ -718,7 +705,7 @@ details.adv summary{font-weight:600;cursor:pointer;color:var(--ink2)}
 <script>
 const STEPS=[['overview','Overview','v8 · old builder'],['photos','Photos','MassGIS 2023'],['areas','Areas','High · 4 areas'],['spots','Spots','5 spots, 4 kinds'],['scenery','Scenery','trees, taxiways'],['build','Build','needs rebuild'],['ship','Release','online v7 · 2 bundles']];
 const STEP_TIPS={overview:'The current build and the airport: everything this place has now.',photos:'Choose the aerial photos.',areas:'Where you may fly, and where the ground is sharper.',spots:'Where the pilot stands and each kind of aircraft starts.',scenery:'Taxiways, roads, buildings, water, trees and objects: from sources, plus your changes.',build:'Build or rebuild the place.',ship:'Publish it online and choose which app builds bundle it. Also where you unpublish or unbundle.'};
-const PL={kpym:{t:'KPYM · Plymouth Municipal',sub:'✈ Airport · Plymouth, MA · 148 ft · runways 06/24, 15/33',chip:'<span class="chip warn" data-tip="Built with builder v12; the current builder is v14.">Built with old builder</span>'},canyon:{t:'Grand Canyon · South Rim',sub:'⛰ Nature · Arizona · rim 2,100 m, river 750 m',chip:'<span class="chip warn" data-tip="18.9 MB, over the 15 MB budget.">Over budget</span>',steps:['v2','USDA NAIP 60 cm','Nature · 4 areas','4 spots','trees, river','built','not released']},boston:{t:'Boston · Downtown & harbour',sub:'🏙 City · Massachusetts · overlaps KBOS',chip:'<span class="chip mute" data-tip="Built in data/places/ only.">Not released · fly it locally</span>',steps:['v1','MassGIS 2023','City · 4 areas','3 spots','21,400 buildings','built','not released']}};
+const PL={kpym:{t:'KPYM · Plymouth Municipal',sub:'✈ Airport · Plymouth, MA · 148 ft · runways 06/24, 15/33',chip:'<span class="chip warn" data-tip="Built with builder v12; the current builder is v14.">Built with old builder</span>'},canyon:{t:'Grand Canyon · South Rim',sub:'⛰ Nature · Arizona · rim 2,100 m, river 750 m',chip:'<span class="chip mute" data-tip="Built in data/places/ only.">Not released · fly it locally</span>',steps:['v2','USDA NAIP 60 cm','Nature · 4 areas','4 spots','trees, river','built','not released']},boston:{t:'Boston · Downtown & harbour',sub:'🏙 City · Massachusetts · overlaps KBOS',chip:'<span class="chip mute" data-tip="Built in data/places/ only.">Not released · fly it locally</span>',steps:['v1','MassGIS 2023','City · 4 areas','3 spots','21,400 buildings','built','not released']}};
 function wsHeader(cur,pk='kpym'){const P=PL[pk];
   const idx=STEPS.findIndex(s=>s[0]===cur);
   const steps=STEPS.map((s,i)=>{const cls=i<idx?'done':i===idx?'cur':(s[0]==='build'?'attn':'');
@@ -731,6 +718,24 @@ function wsHeader(cur,pk='kpym'){const P=PL[pk];
     <button class="btn" data-tip="Opens the game at this place, flying the current build from data/places/.">Fly in the game</button></div>
   <div class="steps">${steps}</div>`;
 }
+const PLACE_LAYERS={
+ kpym:{areas:[['Low flying · z18 bundled','#f43f5e'],['Airport · z16 bundled','#a855f7'],['Around · z15 streamed','#3b82f6'],['World around · 10 km','#94a3b8']],tracks:['Runway slalom','Harbour loop'],near:['KGHG Marshfield · 24 km']},
+ canyon:{areas:[['Low flying · z17 bundled','#f43f5e'],['South Rim to river · bundled','#a855f7'],['Rest of the canyon · streamed','#3b82f6'],['World around · 30 km','#94a3b8']],tracks:['Canyon run'],near:['KGCN Grand Canyon Airport · 10 km']},
+ boston:{areas:[['Low flying · z18 bundled','#f43f5e'],['Downtown · z17 bundled','#a855f7'],['Greater Boston · streamed','#3b82f6'],['World around · 10 km','#94a3b8']],tracks:['Harbour circuit'],near:['KBOS Boston Logan · overlaps']}};
+const ON={overview:['base','spots','tracks','scenery:Runways & taxiways'],photos:['base'],areas:['areas'],spots:['spots'],scenery:['scenery'],build:['next'],ship:['base']};
+function layers(step,pk){const P=PLACE_LAYERS[pk],on=ON[step]||['base'];
+  const has=(g,n)=>on.includes(g)||on.includes(g+':'+n);
+  const grp=(id,title,items,extra='')=>{const n=items.filter(([nm])=>has(id,nm)).length;
+    return `<details ${n?'open':''}><summary data-tip="Click to fold or unfold this group."><span>${title}</span><i>${n}/${items.length}</i></summary>${items.map(([nm,c,tip])=>`<label ${tip?`data-tip="${tip}"`:''}><input type="checkbox" ${has(id,nm)?'checked':''}><span class="sw" style="background:${c}"></span>${nm}</label>`).join('')}${extra}</details>`};
+  return `<div class="legend"><div class="lh" data-tip="Map layers: the same list on every step and every place. Each step turns on what it needs; fold a group, or fold the whole panel.">Layers <span>▾</span></div><div class="lgbody">`+
+   grp('base','Base',[['Photos (current build)','#a3a37a'],['Labels','#fff'],['Tile grid','transparent','The tile grid at the selected area\'s level.']].concat(step==='build'?[['Next build (dashed)','#fdba74'],['Current build','#fff']]:[]))+
+   (step==='build'?grp('next','Next build',[['What will be built','#fdba74']]):'')+
+   grp('areas','Areas',P.areas.concat([['RC and drone ranges','#fb923c']]))+
+   grp('spots','Spots',[['Aircraft starts','#6366f1'],['Pilots','#22c55e']])+
+   grp('scenery','Scenery',[['Runways & taxiways','#475569'],['Buildings','#e5e7eb'],['Trees','#166534'],['Water','#22d3ee'],['Roads & bridges (later)','#b9b3a6'],['Objects (later)','#d946ef'],['Your fixes','#ef4444','Your additions and removals: water, no trees, no buildings, hidden items.']])+
+   grp('tracks','Race tracks',P.tracks.map(t=>[t,'#ef4444','Read-only. Edit it in the race track builder.']),'<div class="lk"><a href="#" data-tip="Opens the race track builder (localhost:5180) on this place.">Open track builder ↗</a></div>')+
+   grp('near','Other places',P.near.map(t=>[t,'#fff','Another place nearby. Tiles you both use are stored once.']))+
+   `</div></div>`}
 function mapSvg(kind){
   const run=`<g transform="rotate(-24 390 310)"><rect x="200" y="298" width="380" height="26" fill="#4b4b4b"/><line x1="215" y1="311" x2="565" y2="311" stroke="#fff" stroke-width="2" stroke-dasharray="14 12"/></g>
     <g transform="rotate(62 400 300)"><rect x="270" y="290" width="270" height="22" fill="#525252"/><line x1="282" y1="301" x2="528" y2="301" stroke="#fff" stroke-width="2" stroke-dasharray="12 12"/></g>`;
@@ -788,7 +793,11 @@ function mapSvg(kind){
 document.querySelectorAll('[data-ws]').forEach(sec=>{const body=document.createElement('div');body.className='ws';
   body.innerHTML=wsHeader(sec.dataset.ws,sec.dataset.place)+'<div class="ws-body"></div>';const wb=body.querySelector('.ws-body');
   [...sec.children].forEach(c=>wb.appendChild(c));sec.appendChild(body)});
-document.querySelectorAll('[data-map]').forEach(m=>m.insertAdjacentHTML('afterbegin',mapSvg(m.dataset.map)));
+document.querySelectorAll('[data-map]').forEach(m=>{m.insertAdjacentHTML('afterbegin',mapSvg(m.dataset.map));const sec=m.closest('.frame');m.insertAdjacentHTML('beforeend',layers(sec.querySelector('[data-ws]')?sec.querySelector('[data-ws]').dataset.ws:sec.dataset.ws,sec.dataset.place||'kpym'))});
+// collapsible groups in Scenery panels
+document.querySelectorAll('.frame').forEach(f=>{if(!f.querySelector('.ws')||!/scenery/.test(f.id))return;const sc=f.querySelector('.panel .scroll');const kids=[...sc.children];sc.innerHTML='';let d=null;
+  kids.forEach(k=>{if(k.tagName==='H3'){d=document.createElement('details');d.className='grp';d.open=true;const sm=document.createElement('summary');sm.appendChild(k);const g=document.createElement('span');g.className='gs';sm.appendChild(g);d.appendChild(sm);sc.appendChild(d)}else if(d){d.appendChild(k);const sp=d.querySelector('.tool .m span');if(sp&&!d.querySelector('.gs').textContent)d.querySelector('.gs').textContent=sp.textContent.split('·').slice(-1)[0].trim()}else sc.appendChild(k)})});
+document.addEventListener('click',e=>{const h=e.target.closest('.legend .lh');if(h)h.parentElement.classList.toggle('min')});
 const note=document.getElementById('note');
 function show(id){document.querySelectorAll('.frame').forEach(f=>f.classList.toggle('on',f.id==='s-'+id));
   document.querySelectorAll('#review button').forEach(b=>b.classList.toggle('on',b.dataset.s===id));
