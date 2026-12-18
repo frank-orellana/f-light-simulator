@@ -117,7 +117,7 @@ export interface Poi {
   tileJobs: TileJob[];
 }
 
-export interface Track { id: string; layout: string | null; format: string | null; gates: number; length_m: number }
+export interface Track { id: string; layout: string | null; format: string | null; gates: number; length_m: number; path: [number, number][] }
 
 export interface PlaceDetail {
   settings: PlaceSettings;

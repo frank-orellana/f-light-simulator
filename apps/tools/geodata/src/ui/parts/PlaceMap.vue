@@ -14,6 +14,9 @@ const props = defineProps<{ detail: PlaceDetail }>();
 const view = useView();
 const el = ref<HTMLDivElement>();
 const folded = ref(false);
+/** Race tracks shown on the map, by id (any step). */
+const shownTracks = ref<string[]>([]);
+let trackGroup: L.LayerGroup;
 const compareX = ref(0.5);
 const status = ref('');
 let map: L.Map;
@@ -42,6 +45,7 @@ onMounted(() => {
   base = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map);
   renderer = L.canvas({ padding: 0.3, tolerance: 5 });
   for (const k of [...Object.values(LAYERS).flat(), 'handles'] as (LayerKey | 'handles')[]) groups[k] = L.layerGroup().addTo(map);
+  trackGroup = L.layerGroup().addTo(map);
   map.on('move zoom resize', clipCompare);
   map.on('zoomend', sizeTaxiways);
   fit();
@@ -299,8 +303,24 @@ function drawPlaces(): void {
   }
 }
 
+// ---------- race tracks ----------
+/** Each shown track: its gates joined in race order (closed when it loops), gate numbers on them. */
+function drawTracks(): void {
+  trackGroup.clearLayers();
+  for (const tr of props.detail.tracks) {
+    if (!shownTracks.value.includes(tr.id) || !tr.path.length) continue;
+    const pts = tr.path.map(([x, z]) => toLatLon(origin.value, x, z));
+    tip(L.polyline(pts, { renderer, color: '#f97316', weight: 3, dashArray: '6 4' }), t.overview.track(tr.gates, tr.length_m, tr.format ?? '')).addTo(trackGroup);
+    pts.forEach((p, i) => {
+      L.marker(p, { interactive: false, icon: L.divIcon({ className: 'gate-no', html: String(i + 1), iconSize: [18, 18] }) }).addTo(trackGroup);
+    });
+  }
+}
+watch(shownTracks, drawTracks, { deep: true });
+
 function redraw(): void {
   if (!map) return;
+  drawTracks();
   drawPhotos();
   drawAreas();
   drawSpots();
@@ -340,7 +360,8 @@ const disabled = (k: LayerKey) => (k === 'photos' && !view.photoSource) || (['bu
         <details>
           <summary><span>{{ t.map.tracks }}</span><i>{{ detail.tracks.length }}</i></summary>
           <div v-if="!detail.tracks.length" class="small muted" style="padding-left:14px">{{ t.map.noTracks }}</div>
-          <label v-for="tr in detail.tracks" :key="tr.id" class="dis" :data-tip="t.map.trackLater"><input type="checkbox" disabled>{{ tr.id }}</label>
+          <label v-for="tr in detail.tracks" :key="tr.id" :data-tip="t.map.trackTip"><input v-model="shownTracks" type="checkbox" :value="tr.id">
+            <span class="sw" style="background:#f97316"></span>{{ tr.id }}</label>
         </details>
       </div>
     </div>

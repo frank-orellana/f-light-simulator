@@ -125,7 +125,11 @@ export async function placeDetail(slug: string, db: DatabaseSync) {
   };
 }
 
-export interface TrackInfo { id: string; layout: string | null; format: string | null; gates: number; length_m: number }
+export interface TrackInfo {
+  id: string; layout: string | null; format: string | null; gates: number; length_m: number;
+  /** Gate centres [x, z] in the place's frame, in race order. */
+  path: [number, number][];
+}
 
 /** Race tracks made for this place in the track builder (their map is the place's slug). */
 export async function tracksFor(slug: string): Promise<TrackInfo[]> {
@@ -141,7 +145,10 @@ export async function tracksFor(slug: string): Promise<TrackInfo[]> {
       const g = t.gates ?? [];
       let length = 0;
       for (let i = 1; i < g.length; i++) length += Math.hypot(g[i].position[0] - g[i - 1].position[0], g[i].position[2] - g[i - 1].position[2]);
-      out.push({ id: t.id, layout: t.layout ?? null, format: t.format ?? null, gates: g.length, length_m: Math.round(length) });
+      out.push({
+        id: t.id, layout: t.layout ?? null, format: t.format ?? null, gates: g.length, length_m: Math.round(length),
+        path: g.map((x) => [Math.round(x.position[0] * 10) / 10, Math.round(x.position[2] * 10) / 10]),
+      });
     } catch {
       /* not a track */
     }

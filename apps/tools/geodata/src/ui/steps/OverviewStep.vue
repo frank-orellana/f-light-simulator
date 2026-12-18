@@ -14,6 +14,8 @@ const emit = defineEmits<{ reload: [] }>();
 const busy = ref(false);
 const msg = ref('');
 const pl = computed(() => props.detail.poi.place);
+/** In the dev places index (Online or bundled): the track builder only sees those. */
+const listed = computed(() => Boolean(pl.value) && (Boolean(props.detail.settings.online) || pl.value!.bundledVersion != null));
 const poi = computed(() => props.detail.poi);
 const s = computed(() => props.detail.settings);
 const budget = computed(() => s.value.budget_mb ?? props.detail.defaultBudget_mb);
@@ -104,6 +106,8 @@ async function setKind(kind: PlaceKind): Promise<void> {
       <div class="m"><b>{{ tr.id }}</b><span>{{ t.overview.track(tr.gates, tr.length_m, tr.format ?? '') }}</span></div>
       <a class="btn sm" :href="`http://localhost:5180/?track=${encodeURIComponent(tr.id)}`" target="_blank" :data-tip="t.overview.editTrackTip">{{ t.overview.editTrack }} ↗</a>
     </div>
+    <a v-if="listed" class="btn sm" style="margin-top:6px" :href="`http://localhost:5180/?map=${encodeURIComponent(slugOf)}`" target="_blank" :data-tip="t.overview.newTrackTip">{{ t.overview.newTrack }} ↗</a>
+    <button v-else class="btn sm" style="margin-top:6px" disabled :data-tip="t.overview.newTrackNeedsOnline">{{ t.overview.newTrack }}</button>
 
     <h3>{{ t.overview.kind }}</h3>
     <div class="seg2">
