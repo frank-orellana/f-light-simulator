@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The race's clock, lap, gate and lap times, as an OSD element the player places (docs/RACING.md,
-// "Web"). The countdown and the missed-gate warning stay in the middle (RaceHud). Reads only
-// the core RaceSnapshot, as a WebXR board will.
+// "Web"), and a missed gate still to fly. The countdown and the moment's missed-gate warning are
+// RaceHud's. Reads only the core RaceSnapshot, as a WebXR board will.
 import type { RaceSnapshot } from '@f-light/core/race/runner';
 import type { OsdSettings } from '@f-light/core/settings';
 import { t } from '../../i18n';
@@ -27,6 +27,7 @@ defineProps<{ osd: OsdSettings; snapshot: RaceSnapshot; pb?: number }>();
       </span>
       <span v-if="pb !== undefined">{{ t.race.pb }} <b>{{ raceTime(pb) }}</b></span>
     </div>
+    <div v-if="snapshot.missed" class="line pen">{{ t.race.missed }}</div>
     <div v-if="snapshot.penalties > 0" class="line pen">{{ t.race.penalties(String(snapshot.penalties)) }}</div>
   </div>
 </template>
