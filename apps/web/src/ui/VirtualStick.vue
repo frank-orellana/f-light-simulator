@@ -92,6 +92,11 @@ function down(e: PointerEvent) {
   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   track(e);
 }
+/**
+ * Let go: the pointer lifted, was cancelled, or the stick lost hold of it without either (a
+ * browser can move a capture elsewhere, the Quest's with its controllers' pointers). Without
+ * the last, the stick stayed held and took no new touch until both sticks were let go.
+ */
 function up(e: PointerEvent) {
   if (e.pointerId !== pointer) return;
   pointer = null;
@@ -112,7 +117,7 @@ function up(e: PointerEvent) {
       }"
       role="group"
       :aria-label="`${t.controls[axes.y]} / ${t.controls[axes.x]}`"
-      @pointerdown.prevent="down" @pointermove="track" @pointerup="up" @pointercancel="up"
+      @pointerdown.prevent="down" @pointermove="track" @pointerup="up" @pointercancel="up" @lostpointercapture="up"
     >
       <svg v-if="guideX" class="guide" :class="[guideX, { warn: steerMatch?.severity === 'warn' }]" viewBox="0 0 100 100" aria-hidden="true">
         <template v-if="guideX === 'horizontal'">
@@ -158,6 +163,10 @@ function up(e: PointerEvent) {
   background: #0006; border: 2px solid #fff8; touch-action: none; user-select: none;
 }
 .stick.touchable { cursor: grab; }
+/* Landscape: a quarter bigger to fly with, within half the height on a short phone. */
+@media (orientation: landscape) {
+  .stick.touchable { width: min(38vw, 200px, 50vh); }
+}
 .stick.guided {
   border-color: #ff9a2e;
   box-shadow: 0 0 0 2px #ff9a2e44, 0 0 18px #ff9a2e55;
