@@ -15,13 +15,17 @@ import type { CreateJobInput } from './jobs.ts';
 import {
   airportsInBounds, getNearbyNavaids, getOurAirportFrequencies, getOurAirportRunways, searchAirports,
 } from './ourairports.ts';
-import { CACHE, DATA, INDEX_DB, PLACES_DIR, PUBLIC_DIR, ROOT, TILES_DIR, UA } from './paths.ts';
+import { CACHE, DATA, INDEX_DB, PLACES_DIR, ROOT, TILES_DIR, UA } from './paths.ts';
+import {
+  buildArgs, deleteUnusedCache, gameServerUp, listPlaceRows, openFolder, placeDetail, settingsOf, storageReport, unbundlePlace,
+} from './placesApi.ts';
+import { deleteSettings, readSettings, saveSettings, slugFor, type PlaceSettings, type SettingsPatch } from './place/settings.ts';
 import { airportAeroways } from './place/airportAeroways.ts';
 import { saveFlyingArea } from './place/flyingArea.ts';
 import { BUILDER_VERSION, ftToM } from './place/manifest.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
 import { getOrBakeWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
-import { SyncError, syncPlaceToWeb, type SyncPlaceResult } from './place/sync.ts';
+import { SyncError, syncPlaceToWeb } from './place/sync.ts';
 import { enrichAirportMapItems, getPoiDetail, listFeaturedPois, loadBuiltPlaces } from './poi.ts';
 import { checkSourceEdit, testPoint } from './sourceEdit.ts';
 import { boxesIntersect, loadTileSourcesFromDb, publicSource, toTileSources } from './sources.ts';
@@ -71,16 +75,7 @@ function notifyLive(msg = 'reload'): void {
 }
 
 function watchFiles(): void {
-  let pubT: ReturnType<typeof setTimeout> | undefined;
   let dbT: ReturnType<typeof setTimeout> | undefined;
-  try {
-    fs.watch(PUBLIC_DIR, () => {
-      clearTimeout(pubT);
-      pubT = setTimeout(() => notifyLive('reload'), 80);
-    }).unref();
-  } catch {
-    /* ignore */
-  }
   try {
     const dbBase = path.basename(INDEX_DB).toLowerCase();
     fs.watch(DATA, (_, fn) => {
@@ -90,7 +85,7 @@ function watchFiles(): void {
         try {
           if (reloadSourcesFromDb()) {
             console.log(`Reloaded ${SOURCES.length} tile sources from SQLite`);
-            notifyLive('reload');
+            notifyLive('sources');
           }
         } catch (e) {
           console.error('SQLite reload error:', e instanceof Error ? e.message : e);
@@ -114,19 +109,20 @@ const MIME: Record<string, string> = {
   '.bin': 'application/octet-stream',
   '.jsonl': 'text/plain',
   '.txt': 'text/plain',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
 };
 
 interface BuildPlaceJob {
   id: string;
+  slug: string;
   icao: string;
-  sourceId?: string;
-  world: boolean;
-  offline: boolean;
-  noCache?: boolean;
-  clean?: boolean;
   status: 'running' | 'done' | 'failed' | 'cancelled';
   progress: number;
   stage: string;
+  /** The builder's steps as they start: [step n/m] lines. */
+  steps: { name: string; at: string }[];
   startedAt: string;
   finishedAt?: string;
   log: string[];
@@ -135,66 +131,39 @@ interface BuildPlaceJob {
 const BUILD_JOBS = new Map<string, BuildPlaceJob>();
 const BUILD_PROCS = new Map<string, ChildProcess>();
 
-function startBuildPlace(input: {
-  icao: string;
-  sourceId?: string;
-  world?: boolean;
-  features?: boolean;
-  offline?: boolean;
-  noCache?: boolean;
-  clean?: boolean;
-  pilotHalf?: number;
-  nearHalf?: number;
-  farHalf?: number;
-  detailRadius?: number;
-  detailZoom?: number;
-  flyingArea?: { x: number; z: number; half_m: number } | null;
-}): BuildPlaceJob {
-  const icao = String(input.icao || '').trim().toUpperCase();
-  if (!/^[A-Z0-9-]{2,10}$/.test(icao)) throw httpErr(400, 'invalid airport code');
-  const id = `${Date.now().toString(36)}-${icao.toLowerCase()}`;
-  const args = [path.join(ROOT, 'src', 'buildPlace.ts'), icao];
-  if (input.sourceId) args.push(`--source=${input.sourceId}`);
-  if (input.world) args.push('--world');
-  if (input.features === false) args.push('--no-features');
-  if (input.offline) args.push('--offline');
-  if (input.noCache) args.push('--no-cache');
-  if (input.clean) args.push('--clean');
-  if (input.pilotHalf != null && Number.isFinite(input.pilotHalf) && input.pilotHalf > 0) args.push(`--pilot-half=${Math.round(input.pilotHalf)}`);
-  if (input.nearHalf != null && Number.isFinite(input.nearHalf) && input.nearHalf > 0) args.push(`--near-half=${Math.round(input.nearHalf)}`);
-  if (input.farHalf != null && Number.isFinite(input.farHalf) && input.farHalf > 0) args.push(`--far-half=${Math.round(input.farHalf)}`);
-  if (input.detailRadius != null && Number.isFinite(input.detailRadius) && input.detailRadius >= 0) args.push(`--detail-radius=${Math.round(input.detailRadius)}`);
-  if (input.detailZoom != null && Number.isFinite(input.detailZoom) && input.detailZoom >= 13) args.push(`--detail-zoom=${Math.round(input.detailZoom)}`);
-  if (input.flyingArea === null) args.push('--flying-area=auto');
-  else if (input.flyingArea) args.push(`--flying-area=${[input.flyingArea.x, input.flyingArea.z, input.flyingArea.half_m].map(Number).join(',')}`);
+const anyBuildRunning = () => [...BUILD_JOBS.values()].some((j) => j.status === 'running') || ACTIVE_BATCH?.status === 'running';
+
+/** Runs build-place for a place with the arguments its settings make (placesApi.ts buildArgs). */
+function startBuildPlace(slug: string, args: string[]): BuildPlaceJob {
+  if (anyBuildRunning()) throw httpErr(409, 'Another build is running. Wait for it, or stop it first.');
+  const id = `${Date.now().toString(36)}-${slug}`;
+  const argv = [path.join(ROOT, 'src', 'buildPlace.ts'), ...args];
   const job: BuildPlaceJob = {
     id,
-    icao,
-    sourceId: input.sourceId || undefined,
-    world: !!input.world,
-    offline: !!input.offline,
-    noCache: !!input.noCache,
-    clean: !!input.clean,
+    slug,
+    icao: args[0],
     status: 'running',
-    progress: 5,
-    stage: 'Starting…',
+    progress: 3,
+    stage: '',
+    steps: [],
     startedAt: new Date().toISOString(),
-    log: [`$ node src/buildPlace.ts ${args.slice(1).join(' ')}`],
+    log: [`$ pnpm build-place ${args.join(' ')}`],
   };
   BUILD_JOBS.set(id, job);
-  const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, argv, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
   BUILD_PROCS.set(id, child);
   const push = (chunk: Buffer) => {
     for (const line of chunk.toString('utf8').split(/\r?\n/)) {
       const trimmed = line.trim();
       if (!trimmed) continue;
       job.log.push(trimmed);
-      if (job.log.length > 200) job.log.shift();
+      if (job.log.length > 400) job.log.shift();
       const stepMatch = /^\[step (\d+)\/(\d+)\]\s*(.+)$/.exec(trimmed);
       if (stepMatch) {
         const cur = Number(stepMatch[1]), tot = Math.max(1, Number(stepMatch[2]));
         job.stage = stepMatch[3];
-        job.progress = Math.min(95, Math.max(8, Math.round(((cur - 0.5) / tot) * 95)));
+        job.steps.push({ name: stepMatch[3], at: new Date().toISOString() });
+        job.progress = Math.min(95, Math.max(5, Math.round(((cur - 0.5) / tot) * 95)));
       }
     }
   };
@@ -204,7 +173,6 @@ function startBuildPlace(input: {
     BUILD_PROCS.delete(id);
     if (job.status === 'cancelled') return;
     job.status = 'failed';
-    job.stage = 'Failed';
     job.error = err.message;
     job.finishedAt = new Date().toISOString();
   });
@@ -215,10 +183,8 @@ function startBuildPlace(input: {
     if (code === 0) {
       job.status = 'done';
       job.progress = 100;
-      job.stage = 'Done';
     } else {
       job.status = 'failed';
-      job.stage = 'Failed';
       job.error = job.log[job.log.length - 1] || `exited with code ${code}`;
     }
   });
@@ -230,7 +196,6 @@ function cancelBuildPlace(id: string): BuildPlaceJob {
   if (!job) throw httpErr(404, 'no such build job');
   if (job.status !== 'running') return job;
   job.status = 'cancelled';
-  job.stage = 'Cancelled';
   job.finishedAt = new Date().toISOString();
   job.log.push('Build cancelled by user.');
   const proc = BUILD_PROCS.get(id);
@@ -280,19 +245,19 @@ async function startBatchBuild(input: {
   mode?: 'outdated' | 'all' | 'slugs';
   slugs?: string[];
   world?: boolean;
-  features?: boolean;
   noCache?: boolean;
   clean?: boolean;
   autoSync?: boolean;
 }): Promise<BatchBuildJob> {
-  if (ACTIVE_BATCH?.status === 'running') {
-    throw httpErr(409, 'A batch build is already running.');
+  if (anyBuildRunning()) {
+    throw httpErr(409, 'A build is already running.');
   }
   const mode = input.mode ?? 'outdated';
   const places = await loadBuiltPlaces();
   const slugSet = new Set((input.slugs ?? []).map((s) => s.toLowerCase()));
   const targets = places.filter((p) => {
-    if (!p.icao) return false;
+    const st = settingsOf(p.slug, p);
+    if (!st || st.kind !== 'airport' || !st.code) return false;
     if (mode === 'outdated') return p.needsRebuild;
     if (mode === 'slugs') return slugSet.has(p.slug);
     return true;
@@ -341,11 +306,8 @@ async function startBatchBuild(input: {
       batch.progress = Math.max(2, Math.round((i / targets.length) * 100));
       pushLog(`\n=== [${i + 1}/${targets.length}] ${p.icao} (${p.slug}) ===`);
 
-      const args = [path.join(ROOT, 'src', 'buildPlace.ts'), p.icao!];
-      if (world) args.push('--world');
-      if (input.features === false) args.push('--no-features');
-      if (input.noCache) args.push('--no-cache');
-      if (input.clean) args.push('--clean');
+      const args = [path.join(ROOT, 'src', 'buildPlace.ts'), ...buildArgs(settingsOf(p.slug, p)!, { world, noCache: input.noCache, clean: input.clean })];
+      const wasBundled = p.syncState !== 'unshipped';
 
       const exitCode = await new Promise<number>((resolve) => {
         const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -387,7 +349,8 @@ async function startBatchBuild(input: {
         continue;
       }
       item.status = 'done';
-      if (autoSync) {
+      // Released again only where it already was: a draft is never bundled by a batch.
+      if (autoSync && wasBundled) {
         try {
           const r = await syncPlaceToWeb(p.slug);
           item.synced = true;
@@ -429,26 +392,6 @@ function cancelBatchBuild(): BatchBuildJob | null {
     }
   }
   return ACTIVE_BATCH;
-}
-
-async function syncAllPlaces(onlyNeeded = true): Promise<{
-  synced: SyncPlaceResult[];
-  skipped: number;
-  totalBytes: number;
-}> {
-  const places = await loadBuiltPlaces();
-  const synced: SyncPlaceResult[] = [];
-  let skipped = 0, totalBytes = 0;
-  for (const p of places) {
-    if (!p.shippable || (onlyNeeded && p.syncState === 'synced')) {
-      skipped++;
-      continue;
-    }
-    const r = await syncPlaceToWeb(p.slug);
-    synced.push(r);
-    totalBytes += r.bytes;
-  }
-  return { synced, skipped, totalBytes };
 }
 
 function send(res: ServerResponse, code: number, body: unknown, type = 'application/json'): void {
@@ -498,6 +441,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (req.method === 'GET' && p === '/api/sources') {
     reloadSourcesFromDb();
     return send(res, 200, SOURCES.map(publicSource));
+  }
+  if (req.method === 'GET' && p === '/api/source-rows') {
+    // Every source, with or without tiles (elevation, buildings, land cover), for the Sources page.
+    return send(res, 200, db.prepare('SELECT * FROM sources ORDER BY name').all());
   }
   if (req.method === 'POST' && p === '/api/sources') {
     const { fields, errors } = checkSourceEdit(await readBody(req), true);
@@ -606,24 +553,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
   if (req.method === 'GET' && p === '/api/jobs') return send(res, 200, listJobSummaries());
 
-  if (req.method === 'POST' && p === '/api/build-place') {
-    const body = await readBody<{
-      icao: string;
-      sourceId?: string;
-      world?: boolean;
-      features?: boolean;
-      offline?: boolean;
-      noCache?: boolean;
-      clean?: boolean;
-      pilotHalf?: number;
-      nearHalf?: number;
-      farHalf?: number;
-      detailRadius?: number;
-      detailZoom?: number;
-      flyingArea?: { x: number; z: number; half_m: number } | null;
-    }>(req);
-    return send(res, 200, startBuildPlace(body));
-  }
   if (req.method === 'GET' && p === '/api/build-place') {
     return send(res, 200, [...BUILD_JOBS.values()].reverse());
   }
@@ -635,54 +564,115 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (req.method === 'POST' && (m = /^\/api\/build-place\/([^/]+)\/cancel$/.exec(p))) {
     return send(res, 200, cancelBuildPlace(m[1]));
   }
+  if (req.method === 'GET' && p === '/api/game') {
+    return send(res, 200, { up: await gameServerUp() });
+  }
   if (req.method === 'GET' && p === '/api/places') {
-    const list = await loadBuiltPlaces();
     return send(res, 200, {
       currentBuilderVersion: BUILDER_VERSION,
-      places: list.map(({ manifest, ...rest }) => ({
-        ...rest,
-        imagerySource: manifest.imagery?.rings?.[0]?.sourceId ?? null,
-        rings: (manifest.imagery?.rings ?? []).map((r) => ({ name: r.name, half_m: r.half_m, pixels: r.pixels })),
-        detailZones: manifest.detailZones ?? [],
-        hasTerrain: Boolean(manifest.terrain),
-        featureKinds: manifest.features
-          ? Object.entries(manifest.features).filter(([, v]) => Boolean(v)).map(([k]) => k)
-          : [],
-      })),
+      places: await listPlaceRows(),
+      batch: ACTIVE_BATCH,
+      builds: [...BUILD_JOBS.values()].filter((j) => j.status === 'running'),
     });
   }
-  if (req.method === 'POST' && (m = /^\/api\/places\/([^/]+)\/archive$/.exec(p))) {
-    // Moves a built place out of the places folder (kept, not deleted) and rewrites index.json.
-    const slug = decodeURIComponent(m[1]);
-    const dir = path.join(PLACES_DIR, slug);
-    if (!/^[\w.-]+$/.test(slug) || slug.startsWith('.') || !fs.existsSync(path.join(dir, 'place.json'))) {
-      throw httpErr(404, 'no such built place');
-    }
-    const building = [...BUILD_JOBS.values()].some((j) => j.status === 'running') || ACTIVE_BATCH?.status === 'running';
-    if (building) throw httpErr(409, 'Wait for the running build to finish.');
-    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
-    const archive = path.join(DATA, 'places-archive');
-    const to = path.join(archive, `${slug}-${stamp}`);
-    await fsp.mkdir(archive, { recursive: true });
+  if (req.method === 'POST' && p === '/api/places') {
+    // A new place: its settings only, until it is built.
+    const body = await readBody<Partial<PlaceSettings>>(req);
+    const code = body.code ? String(body.code).trim().toUpperCase() : undefined;
+    const name = String(body.name || code || '').trim();
+    if (!name) throw httpErr(400, 'A new place needs a name or an airport code.');
+    const slug = slugFor(code || name);
+    const existing = settingsOf(slug, (await loadBuiltPlaces()).find((b) => b.slug === slug));
+    if (existing) return send(res, 200, { slug, existed: true });
     try {
-      await fsp.rename(dir, to);
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
-      await fsp.cp(dir, to, { recursive: true });
-      await fsp.rm(dir, { recursive: true });
-    }
-    writePlacesIndex(PLACES_DIR);
-    return send(res, 200, { slug, archivedTo: to });
-  }
-  if (req.method === 'PUT' && (m = /^\/api\/places\/([^/]+)\/flying-area$/.exec(p))) {
-    const building = [...BUILD_JOBS.values()].some((j) => j.status === 'running') || ACTIVE_BATCH?.status === 'running';
-    if (building) throw httpErr(409, 'Wait for the running build to finish.');
-    const body = await readBody<{ area: { x?: unknown; z?: unknown; half_m?: unknown } | null }>(req);
-    try {
-      const saved = saveFlyingArea(PLACES_DIR, decodeURIComponent(m[1]), body.area ?? null);
-      return send(res, 200, { slug: saved.slug, version: saved.version, flyingArea: saved.flyingArea ?? null });
+      saveSettings(slug, {}, {
+        slug, kind: body.kind ?? (code ? 'airport' : 'field'), name, ...(code ? { code } : {}), lat: Number(body.lat), lon: Number(body.lon),
+      });
     } catch (e) {
       throw httpErr(400, e instanceof Error ? e.message : String(e));
+    }
+    return send(res, 200, { slug, existed: false });
+  }
+  if ((m = /^\/api\/places\/([a-z0-9-]+)(\/[a-z-]+)?$/.exec(p))) {
+    const slug = m[1];
+    const action = m[2]?.slice(1) ?? '';
+    const builtOf = async () => (await loadBuiltPlaces()).find((b) => b.slug === slug) ?? null;
+    if (req.method === 'GET' && !action) {
+      const d = await placeDetail(slug, db);
+      if (!d) throw httpErr(404, 'no such place');
+      return send(res, 200, d);
+    }
+    if (req.method === 'PATCH' && action === 'settings') {
+      const base = settingsOf(slug, await builtOf());
+      if (!base) throw httpErr(404, 'no such place');
+      try {
+        return send(res, 200, saveSettings(slug, await readBody<SettingsPatch>(req), base));
+      } catch (e) {
+        throw httpErr(400, e instanceof Error ? e.message : String(e));
+      }
+    }
+    if (req.method === 'POST' && action === 'build') {
+      const st = settingsOf(slug, await builtOf());
+      if (!st) throw httpErr(404, 'no such place');
+      const run = await readBody<{ world?: boolean; noCache?: boolean; clean?: boolean }>(req);
+      let args: string[];
+      try {
+        args = buildArgs(st, run);
+      } catch (e) {
+        throw httpErr(400, e instanceof Error ? e.message : String(e));
+      }
+      return send(res, 200, startBuildPlace(slug, args));
+    }
+    if (req.method === 'POST' && action === 'bundle') return send(res, 200, await syncPlaceToWeb(slug));
+    if (req.method === 'DELETE' && action === 'bundle') {
+      await unbundlePlace(slug);
+      return send(res, 200, { slug });
+    }
+    if (req.method === 'POST' && action === 'open-folder') {
+      const built = await builtOf();
+      if (!built) throw httpErr(404, 'not built');
+      openFolder(built.dir);
+      return send(res, 200, { dir: built.dir });
+    }
+    if ((req.method === 'POST' && action === 'archive') || (req.method === 'DELETE' && !action)) {
+      // "Delete build" moves the build to data/places-archive/ (kept, not deleted); "Delete everything"
+      // also forgets the settings, and needs the place out of the app first.
+      if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
+      const built = await builtOf();
+      if (!action && built && built.syncState !== 'unshipped') throw httpErr(409, 'Remove it from the app first (Release step).');
+      let archivedTo: string | null = null;
+      if (built) {
+        const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+        const archive = path.join(DATA, 'places-archive');
+        archivedTo = path.join(archive, `${slug}-${stamp}`);
+        await fsp.mkdir(archive, { recursive: true });
+        try {
+          await fsp.rename(built.dir, archivedTo);
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
+          await fsp.cp(built.dir, archivedTo, { recursive: true });
+          await fsp.rm(built.dir, { recursive: true });
+        }
+        writePlacesIndex(PLACES_DIR);
+      }
+      if (action === 'archive' && built && !readSettings(slug)) {
+        // Keep what the build implied, so the place stays in the list and can be built again.
+        const st = settingsOf(slug, built)!;
+        saveSettings(slug, {}, st);
+      }
+      if (!action) deleteSettings(slug);
+      if (!built && action === 'archive') throw httpErr(404, 'not built');
+      return send(res, 200, { slug, archivedTo });
+    }
+    if (req.method === 'PUT' && action === 'flying-area') {
+      if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
+      const body = await readBody<{ area: { x?: unknown; z?: unknown; half_m?: unknown } | null }>(req);
+      try {
+        const saved = saveFlyingArea(PLACES_DIR, slug, body.area ?? null);
+        return send(res, 200, { slug: saved.slug, version: saved.version, flyingArea: saved.flyingArea ?? null });
+      } catch (e) {
+        throw httpErr(400, e instanceof Error ? e.message : String(e));
+      }
     }
   }
   if (req.method === 'GET' && p === '/api/aeroways') {
@@ -692,15 +682,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 200, await airportAeroways(db, { lat, lon, elevation: 0 }, radius, Number(q.get('runway')) || 0, PLACES_DIR));
   }
   if (req.method === 'POST' && p === '/api/batch-build') {
-    const body = await readBody<{
-      mode?: 'outdated' | 'all' | 'slugs';
-      slugs?: string[];
-      world?: boolean;
-      features?: boolean;
-      noCache?: boolean;
-      clean?: boolean;
-      autoSync?: boolean;
-    }>(req);
+    const body = await readBody<{ mode?: 'outdated' | 'all' | 'slugs'; slugs?: string[]; world?: boolean; autoSync?: boolean }>(req);
     return send(res, 200, await startBatchBuild(body));
   }
   if (req.method === 'GET' && p === '/api/batch-build') {
@@ -709,13 +691,16 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (req.method === 'POST' && p === '/api/batch-build/cancel') {
     return send(res, 200, cancelBatchBuild());
   }
-  if (req.method === 'POST' && p === '/api/sync-all') {
-    const body = await readBody<{ onlyNeeded?: boolean }>(req);
-    return send(res, 200, await syncAllPlaces(body.onlyNeeded !== false));
+  if (req.method === 'GET' && p === '/api/storage') {
+    return send(res, 200, await storageReport(q.get('refresh') === '1'));
   }
-  if (req.method === 'POST' && p === '/api/sync-place') {
-    const body = await readBody<{ slug: string }>(req);
-    return send(res, 200, await syncPlaceToWeb(body.slug));
+  if (req.method === 'DELETE' && (m = /^\/api\/storage\/cache\/([\w.-]+)$/.exec(p))) {
+    try {
+      await deleteUnusedCache(m[1]);
+    } catch (e) {
+      throw httpErr(409, e instanceof Error ? e.message : String(e));
+    }
+    return send(res, 200, { deleted: m[1] });
   }
 
   if (req.method === 'POST' && (m = /^\/api\/jobs\/([^/]+)\/(cancel|resume)$/.exec(p))) {
@@ -849,15 +834,31 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
-  if (req.method === 'GET' && (p === '/' || p === '/index.html')) {
-    return send(res, 200, await fsp.readFile(path.join(PUBLIC_DIR, 'index.html')), MIME['.html']);
-  }
+  if (p.startsWith('/api/')) return send(res, 404, { error: 'not found' });
+  return serveUi(req, res, p);
+}
 
-  if (req.method === 'GET' && p === '/mapLayers.js') {
-    return send(res, 200, await fsp.readFile(path.join(PUBLIC_DIR, 'mapLayers.js')), MIME['.js']);
-  }
+// ---------- the UI (src/ui, Vue + Vite) ----------
+const DIST = path.join(ROOT, 'dist');
+type ViteDev = { middlewares: (req: IncomingMessage, res: ServerResponse, next: () => void) => void };
+let VITE: ViteDev | null = null;
 
-  return send(res, 404, { error: 'not found' });
+async function serveUi(req: IncomingMessage, res: ServerResponse, p: string): Promise<void> {
+  if (VITE) {
+    await new Promise<void>((done) => VITE!.middlewares(req, res, () => {
+      send(res, 404, { error: 'not found' });
+      done();
+    }));
+    return;
+  }
+  if (req.method !== 'GET') return send(res, 404, { error: 'not found' });
+  const file = path.resolve(DIST, '.' + decodeURIComponent(p));
+  const inDist = file.startsWith(DIST + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile();
+  const target = inDist ? file : path.join(DIST, 'index.html');
+  if (!fs.existsSync(target)) {
+    return send(res, 503, 'The UI is not built: run pnpm --filter geodata build:ui, or start it with pnpm dev.', 'text/plain; charset=utf-8');
+  }
+  return send(res, 200, await fsp.readFile(target), MIME[path.extname(target)] || 'application/octet-stream');
 }
 
 function listen(server: http.Server, startPort: number, host: string, maxTries = 20): Promise<number> {
@@ -934,6 +935,15 @@ async function main(): Promise<void> {
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
 
+  if (process.argv.includes('--dev')) {
+    // The UI with hot reload, from the same port as the API and the places.
+    const { createServer } = await import('vite');
+    VITE = await createServer({
+      configFile: path.join(ROOT, 'vite.config.ts'),
+      server: { middlewareMode: true, hmr: { server } },
+      appType: 'spa',
+    });
+  }
   const port = await listen(server, PORT, HOST);
   watchFiles();
   const url = `http://${HOST}:${port}`;

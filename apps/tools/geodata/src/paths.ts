@@ -16,7 +16,5 @@ export const BUILD_CACHE = resolve(process.env.F_LIGHT_BUILD_CACHE ?? join(CACHE
 export const PLACES_DIR = resolve(process.env.F_LIGHT_PLACES ?? join(DATA, 'places'));
 /** Bundled flagship places shipped inside apps/web/public/places/. */
 export const WEB_PLACES_DIR = resolve(ROOT, '../../web/public/places');
-/** Static web UI directory. */
-export const PUBLIC_DIR = join(ROOT, 'public');
 /** Polite User-Agent sent on upstream HTTP requests. */
 export const UA = 'geodata/0.2 (personal, manual, rate-limited downloads)';

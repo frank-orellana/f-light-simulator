@@ -1,3 +1,4 @@
 node_modules
+dist
 # Downloads, caches and the index database: rebuilt by the scripts, never committed.
 data/

@@ -1,0 +1,58 @@
+// What a place's map shows, shared by its page, its steps and the map: each step turns on its
+// own layers (design: "The map does what the step needs"); the Layers panel can still change them.
+import { inject, reactive, type InjectionKey } from 'vue';
+import type { DetailZone, FlyingArea } from './types.ts';
+import type { Step } from './util.ts';
+
+export const LAYERS = {
+  base: ['labels', 'photos'],
+  areas: ['rings', 'zone', 'world', 'range', 'next'],
+  spots: ['start', 'pilot'],
+  scenery: ['runways', 'taxiways', 'buildings', 'trees', 'water'],
+  others: ['places'],
+} as const;
+export type LayerGroup = keyof typeof LAYERS;
+export type LayerKey = (typeof LAYERS)[LayerGroup][number];
+
+const ON: Record<Step, LayerKey[]> = {
+  overview: ['labels', 'start', 'pilot', 'runways', 'taxiways', 'rings'],
+  photos: ['labels', 'photos'],
+  areas: ['labels', 'rings', 'zone', 'world', 'range'],
+  spots: ['labels', 'start', 'pilot', 'range', 'runways'],
+  scenery: ['labels', 'runways', 'taxiways', 'buildings', 'trees', 'water'],
+  build: ['labels', 'rings', 'zone', 'next'],
+  release: ['labels', 'rings'],
+};
+
+export interface NextBuild { rings: { name: string; half: number; centre: number[] }[]; zone: DetailZone | null; world_m: number }
+
+export interface PlaceView {
+  layers: Record<LayerKey, boolean>;
+  /** The photo source drawn over the map (Photos step: the selected one). */
+  photoSource: string | null;
+  /** Photos step: the source the current build uses, on the left of the compare slider. */
+  inUseSource: string | null;
+  mode: 'map' | 'compare' | 'photos';
+  /** The RC pilot range being edited, not saved yet. */
+  area: FlyingArea | null;
+  editArea: boolean;
+  next: NextBuild | null;
+  /** Counts up to make the map fit the place again. */
+  fit: number;
+}
+
+export function newView(): PlaceView {
+  return reactive({
+    layers: Object.fromEntries(Object.values(LAYERS).flat().map((k) => [k, false])) as Record<LayerKey, boolean>,
+    photoSource: null, inUseSource: null, mode: 'map', area: null, editArea: false, next: null, fit: 0,
+  });
+}
+
+export function layersFor(view: PlaceView, step: Step): void {
+  for (const k of Object.keys(view.layers) as LayerKey[]) view.layers[k] = ON[step].includes(k);
+  view.mode = 'map';
+  view.editArea = false;
+}
+
+export const VIEW: InjectionKey<PlaceView> = Symbol('view');
+export const useView = () => inject(VIEW)!;

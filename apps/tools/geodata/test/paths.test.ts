@@ -28,7 +28,6 @@ test('paths: data under apps/tools/geodata/data by default; bundled places in ap
   assert.equal(p.PLACES_DIR, join(root, 'data', 'places'));
   assert.equal(p.WEB_PLACES_DIR, resolve(root, '../../web/public/places'));
   assert.equal(p.WEB_PLACES_DIR, resolve(root, '../../../apps/web/public/places'));
-  assert.equal(p.PUBLIC_DIR, join(root, 'public'));
 });
 
 test('paths: F_LIGHT_DATA moves everything; each folder can also be moved on its own', () => {

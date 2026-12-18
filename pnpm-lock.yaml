@@ -105,10 +105,26 @@ importers:
         version: 3.4.3(typescript@5.9.3)
 
   apps/tools/geodata:
+    dependencies:
+      leaflet:
+        specifier: ^1.9.4
+        version: 1.9.4
+      simple-i18n-ts:
+        specifier: ^0.1.1
+        version: 0.1.1
+      vue:
+        specifier: ^3.5.47
+        version: 3.5.47(typescript@5.9.3)
     devDependencies:
+      '@types/leaflet':
+        specifier: ^1.9.20
+        version: 1.9.23
       '@types/node':
         specifier: ^22.20.8
         version: 22.20.8
+      '@vitejs/plugin-vue':
+        specifier: ^6.1.1
+        version: 6.1.1(vite@7.3.8(@types/node@22.20.8))(vue@3.5.47(typescript@5.9.3))
       fflate:
         specifier: ^0.8.4
         version: 0.8.4
@@ -118,6 +134,12 @@ importers:
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
+      vite:
+        specifier: ^7.3.8
+        version: 7.3.8(@types/node@22.20.8)
+      vue-tsc:
+        specifier: ^3.4.3
+        version: 3.4.3(typescript@5.9.3)
 
   apps/tools/race-track-builder:
     dependencies:
@@ -1120,6 +1142,12 @@ packages:
   '@types/fs-extra@8.1.5':
     resolution: {integrity: sha512-0dzKcwO+S8s2kuF5Z9oUWatQJj5Uq/iqphEtE3GQJVRRYm/tD1LglU2UnXi2A8jLq5umkGouOXOR9y0n613ZwQ==}
 
+  '@types/geojson@7946.0.16':
+    resolution: {integrity: sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg==}
+
+  '@types/leaflet@1.9.23':
+    resolution: {integrity: sha512-rpvCoR7fQ2I4tFGIDjuyRAXl25e9YiJ9eE7AdJY5aJF8tkgg4ph3fRb9zafM6ZB1YO5LYziZQwh/vW3IOat/+Q==}
+
   '@types/node-fetch@2.6.13':
     resolution: {integrity: sha512-QGpRVpzSaUs30JBSGPjOg4Uveu384erbHBoT1zeONvyCfwQxIkUshLAOqN/k9EjGviPRmWTTe6aH2qySWKTVSw==}
 
@@ -1586,6 +1614,9 @@ packages:
   kysely@0.29.10:
     resolution: {integrity: sha512-iA90P/U8gpUd2LNn3rm4Y+aZnOdBkN+AWzHHgBPe8tVNC3BtOvmMY1uYngwFSK/bZ71a9b6EXY8hoEwAt2rgNA==}
     engines: {node: '>=22.0.0'}
+
+  leaflet@1.9.4:
+    resolution: {integrity: sha512-nxS1ynzJOmOlHp+iL3FyWqK89GtNL8U8rvlMOsQdTTssxZwCXh8N2NB3GDQOL+YR3XnWyZAxwQixURb+FA74PA==}
 
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
@@ -2674,6 +2705,12 @@ snapshots:
     dependencies:
       '@types/node': 26.6.12
 
+  '@types/geojson@7946.0.16': {}
+
+  '@types/leaflet@1.9.23':
+    dependencies:
+      '@types/geojson': 7946.0.16
+
   '@types/node-fetch@2.6.13':
     dependencies:
       '@types/node': 22.20.8
@@ -3132,6 +3169,8 @@ snapshots:
   kleur@4.1.5: {}
 
   kysely@0.29.10: {}
+
+  leaflet@1.9.4: {}
 
   magic-string@0.30.21:
     dependencies:
