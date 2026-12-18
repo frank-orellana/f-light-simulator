@@ -37,9 +37,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] Choose which issues to ship (confirmed ones only).
             - [ ] Word each for players, in every language.
             - [ ] Mark them shipped and export (`pnpm controllers:export`).
-            - [x] Show them where they help most: when the controller connects. An open issue
-              with `betterIn` names a better browser or the desktop app (2026-12-16); the
-              seed's Firefox issues and `firefox-xinput-no-id` say Chrome or Edge.
       - [ ] Ship the HOTAS One layouts that test well. Its Chromium/Electron layout on Windows
         is tested (all 15 buttons, stick, twist, throttle, rocker, hat).
             - [ ] Test the Edge copy (guessed) with Confirm.
