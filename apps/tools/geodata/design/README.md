@@ -66,7 +66,7 @@ admin pages, not part of building a place.
 
 | Today | New place |
 |---|---|
-| Top tabs "Explore & Build" / "Places & Releases" | Top nav: Places · Sources · Tile archive |
+| Top tabs "Explore & Build" / "Places & Releases" | Top nav: Places · Sources · Storage |
 | Sidebar "Built places" box | Places list (home) |
 | Step 1 Location (airport search, geocode, lat/lon) | "New place" dialog, one search box |
 | Step 2 Imagery + "Check coverage" + "Use" | Place › Photos (auto-check, the selected row is used) |
@@ -81,8 +81,8 @@ admin pages, not part of building a place.
 | Include buildings/trees/water, world tiles, no cache, clean | Build summary and Build › Advanced |
 | "Changes from v…" list | "changed" marks in the Build summary |
 | Build / Stop / progress | Build screen, then the Building screen |
-| Sync to App (Bundle), shippable, sync badges | Place › Ship (licence checklist, three-stage strip) |
-| Files, sources & licences, build cache | Overview; Ship › Licences |
+| Sync to App (Bundle), shippable, sync badges | Place › Release (licence checklist, three-stage strip) |
+| Files, sources & licences, build cache | Overview; Release › Licences |
 | Tile downloads & SQLite assets of a POI | Storage page, filtered to the place |
 | Nearby landmarks | Place › Airport |
 | Show build on map, Preview changes on map | Build › map legend: "What will be built" / "Last build" |
@@ -144,7 +144,14 @@ Every setting offers **Default · <value>** first: what the builder uses now for
 detail level, with the value shown. A place on Default follows builder updates (for example terrain:
 today AWS Terrarium to z15, about 5 m, from USGS 3DEP 10 m data in the US; when a 1 m LiDAR source is
 added, areas on Default get it at the next rebuild). A value you pick stays fixed for that place, is
-shown in bold and has a reset link. In place.json, absent means Default.
+shown in bold and has a reset link. In the place's settings (`place-settings/<slug>.json`), absent means
+Default, and Default is always the builder's fresh pick, never what an earlier build had.
+
+**Photos on Default bake nothing.** The place gets no photo rings or bundled photo tiles; the game streams
+world photos there, as it does for an airport that is not a place (the default world source). The Photos
+step lists it first ("World photos, streamed · nothing in the download"); picking a source bakes its
+photos into the place's areas, and going back to Default removes them at the next build. "No photos"
+is therefore not a separate option.
 
 ## Low flying (was "Runways")
 
@@ -292,8 +299,8 @@ which acts as the library; geodata only places them. Race gates stay in the trac
 - **Polygons and painted tiles** (`detailPolygons` / `detailTiles`): Area › Extra-sharp zones tool.
 - **Water by hand**: Area › Water fixes tool.
 - **Manual tree exclusion**: Area › No trees here tool.
-- **`bundleIn` per build**: Ship › Ship in (Web, Android, Steam) with each bundle's size.
-- **Prod hosting on R2**: Ship › third stage "Online".
+- **`bundleIn` per build**: Release › Bundle in (Web, Android, Steam) with each bundle's size.
+- **Prod hosting on R2**: Release › Online (works in dev today, against this tool's index).
 - **Custom imagery (drone orthophotos)**: an "Add your own photos" row at the end of Photos.
 - **Race maps** (later): a sixth step, or a tab on the place, since they reference `placeId`.
 
@@ -303,6 +310,6 @@ which acts as the library; geodata only places them. Race gates stay in the trac
 2. Place page with the step bar, moving the existing POI panel sections into the steps as they are.
 3. Photos with automatic coverage check and the selected row used for the build.
 4. Build summary and Advanced; Building progress.
-5. Ship with the licence checklist.
+5. Release with the licence checklist.
 6. Area drawing tools, one at a time, as those to-do items are done.
-7. Sources drawer and Tile archive page last: they are used rarely.
+7. Sources drawer and Storage page last: they are used rarely.
