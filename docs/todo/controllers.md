@@ -74,6 +74,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] Rigs: a setup for controllers used together.
             - [ ] Suggestions from what the controller has, not only per type.
             - [ ] The setup's banner for a guessed setup and the pedals prompt.
+- [ ] Multiplayer on one device: several controllers, split screen, up to four players
+      (2026-12-18, Frank). See also Multiple simultaneous views in DECISIONS.md.
 - [ ] Functions for HOTAS and flight stick buttons (what the T.Flight HOTAS One's buttons do in
       other simulators; each a game action in core `AUX_CONTROLS`, then a default action in the
       seed):

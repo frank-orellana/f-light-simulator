@@ -51,6 +51,14 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Play it on a desktop and tune it.
       - [ ] Track builder: a Marshfield track.
       - [ ] One gate component for poles, bars and inclined poles, turned sideways.
+      - Frank's notes after testing, 2026-12-18:
+      - [ ] Two-way gates: a gate that can be flown through in either direction.
+      - [ ] Waypoints: course steps that are not gates, to lead around obstacles.
+      - [ ] Gate shadows are missing.
+      - [ ] The missed-a-gate message is too intrusive.
+      - [ ] The starting point marker and its arrow aren't needed in race mode. Perhaps keep an
+        arrow that points to the next gate for pilots who get lost (step 3 already has a
+        next-gate arrow: check how the two relate).
       - Then the map editor, indoor maps (Maps) and multiplayer races (Accounts and online).
 - [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead
       (RACING.md, "Multiplayer").
@@ -60,6 +68,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Deliveries.
       - [ ] Pursuit: a pursuit mission to play, its target drawn (the runner's pursuit is in, DONE.md).
       - [ ] Air shows: a show to fly, its figures shown (the runner's loops and rolls are in, DONE.md).
+      - [ ] Engine failure landing (2026-12-18, Frank).
 - [ ] Radio screen follow-ups:
       - [ ] Tune the analog snow's range (250 to 900 m, an estimate).
       - [ ] A tilted 3D radio held in front of the Ground camera (the video as its screen

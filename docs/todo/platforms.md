@@ -65,6 +65,8 @@ platforms it affects. Sound and full screen on the keyboard are in [Screen and s
 - [ ] Offline in the browser: no web app manifest or service worker, so the site needs a
       connection; only the desktop app plays its bundled places offline. Decide with the Quest PWA
       (below) whether phones and computers get an installable site. *Web.*
+      - [ ] Frank, 2026-12-18: the sim needs to work offline.
+      - [ ] Save logs while offline and submit them later.
 - [ ] Browser tests: the Playwright tests run in Chromium only. Run the smoke test (welcome to free
       flight, Full screen, a setting kept after reload) in Firefox and WebKit too. *Firefox,
       Safari.*
