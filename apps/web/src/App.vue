@@ -1787,13 +1787,13 @@ onErrorCaptured((_err, instance) => {
 
   <button v-if="vrReady && flying && !inVr" class="vr-test" @click="startVr">{{ t.vrTest }}</button>
 
-  <aside v-if="suggestCalibration" class="calibrate-prompt" role="alert">
+  <aside v-if="suggestCalibration" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="alert">
     <span>{{ knownPrompt }}</span>
     <button @click="calibrating = true">{{ padKnown ? t.knownController.check : t.calibrate }}</button>
     <button v-if="padKnown?.flies" @click="keepKnown">{{ t.knownController.keep }}</button>
     <button @click="laterFor.add(pad!.key)">{{ t.later }}</button>
   </aside>
-  <aside v-else-if="padAdvice" class="calibrate-prompt" role="status">
+  <aside v-else-if="padAdvice" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="status">
     <span>{{ padAdvice.text }}</span>
     <button @click="adviceSeen.add(pad!.key)">{{ t.knownController.gotIt }}</button>
   </aside>
@@ -1827,6 +1827,11 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   border-radius: 8px; background: #000d; color: #fff; font: 14px/1.4 system-ui, sans-serif;
 }
 .calibrate-prompt button { min-height: 32px; padding: 0 14px; }
+/* Over the start menu: above its bar, so it never covers Fly (StartMenu.vue, .bar). */
+.calibrate-prompt.over-menu { bottom: calc(92px + env(safe-area-inset-bottom)); }
+@media ((orientation: portrait) and (max-width: 500px)) or ((orientation: landscape) and (max-height: 500px)) {
+  .calibrate-prompt.over-menu { bottom: calc(64px + env(safe-area-inset-bottom)); }
+}
 .vr-test { position: fixed; right: 16px; top: 50%; z-index: 9; min-height: 44px; padding: 0 18px; }
 kbd {
   display: inline-block; min-width: 1.4em; margin-left: 0.5em; padding: 0 0.3em; box-sizing: border-box;

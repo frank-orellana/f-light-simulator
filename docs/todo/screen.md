@@ -18,7 +18,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] A mission screen (missions aren't playable yet).
       - [ ] The remaining choices in the design README under "Built differently from the
         mocks".
-- [P] Fly button: too small, and messages sometimes cover it (2026-12-18, Frank).
 - [ ] Welcome screen:
       - [ ] A "recommended radio controllers" link (affiliate, with its "we may earn a
         commission" note) once there is a page to link to.

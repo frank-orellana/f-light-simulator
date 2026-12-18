@@ -882,7 +882,7 @@ h3.label { font-size: 17px; }
   display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding: 10px 16px; border-top: 1px solid #223140;
 }
 .bar [role='status'] { flex: 1; font-size: 14px; color: #a9bac9; }
-.fly { min-height: 52px; padding: 0 40px; border-color: #ff8a3d; background: #ff8a3d; color: #1a0d02; font-size: 24px; }
+.fly { min-height: 56px; padding: 0 48px; border-color: #ff8a3d; background: #ff8a3d; color: #1a0d02; font-size: 24px; }
 /* Beside Resume, New flight is the second choice. */
 .fly.second { border-color: #2c3d4e; background: #17222e; color: #eef3f7; }
 .flight-note { display: block; font-size: 12px; color: #6fd0ff; }
@@ -959,7 +959,8 @@ h3.label { font-size: 17px; }
   .start header button::after { content: ''; position: absolute; inset: -5px -3px; } /* a bigger target to tap */
   .bar { padding: 3px 8px; gap: 8px; }
   .bar [role='status'] { font-size: 12px; }
-  .fly { min-height: 36px; padding: 0 28px; font-size: 19px; }
+  /* Still a big target: the one button every visit ends on. */
+  .fly { min-height: 46px; padding: 0 36px; font-size: 22px; }
 }
 /* Small phones: smaller type, and the headings and texts that can go do. */
 @container ((orientation: portrait) and (max-width: 380px)) or ((orientation: landscape) and (max-height: 340px)) {
