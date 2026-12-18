@@ -10,8 +10,11 @@ import { findAirportByCode, getOurAirportRunways } from './ourairports.ts';
 import type { AirportItem } from './ourairports.ts';
 import { BUILD_CACHE, PLACES_DIR, WEB_PLACES_DIR } from './paths.ts';
 import { BUILDER_VERSION, parseBuilderVersion, type PlaceDetailZone, type PlaceFlyingArea } from './place/manifest.ts';
-import { defaultDetailZone, findRecipe, RECIPES, regionalDefaultsFor, resolveImageryRings } from './place/recipes.ts';
-import type { PlaceRecipe } from './place/recipes.ts';
+import { defaultDetailZone, regionalDefaultsFor, resolveImageryRings } from './place/recipes.ts';
+import { listSettings, placeLocation } from './place/settings.ts';
+
+type PlaceRecipe = NonNullable<ReturnType<typeof placeLocation>>;
+const findRecipe = (code: string) => placeLocation(code) ?? undefined;
 import { defaultFlyingArea, defaultSpawn, flattenFor, FLYING_AREA_HALF, longestOf, runwayAxes, spawnOn } from './place/plan.ts';
 import { pointInBBoxes } from './sources.ts';
 import type { TileSource } from './sources.ts';
@@ -362,8 +365,8 @@ export async function listFeaturedPois(sources: TileSource[], db: DatabaseSync |
   for (const p of places) {
     await addByCode(p.icao, { name: p.name, lat: p.lat, lon: p.lon });
   }
-  for (const r of RECIPES) {
-    await addByCode(r.icao);
+  for (const r of listSettings()) {
+    if (r.code) await addByCode(r.code);
   }
 
   return enrichAirportMapItems(items, sources);
@@ -583,6 +586,13 @@ export async function getPoiDetail(params: PoiQueryParams, db: DatabaseSync | nu
     }
   }
 
+  // The region for its sources: the airport's; elsewhere the nearest indexed airport's, as build-place picks.
+  const region: { state: string | null; country: string | null } = faa?.state || airport?.country
+    ? { state: faa?.state ?? null, country: airport?.country ?? (faa?.state ? 'US' : null) }
+    : (db?.prepare(`SELECT state, country FROM airports WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?
+      ORDER BY (lat - ?) * (lat - ?) + (lon - ?) * (lon - ?) LIMIT 1`)
+      .get(lat - 1, lat + 1, lon - 1.5, lon + 1.5, lat, lat, lon, lon) as { state: string | null; country: string | null } | undefined)
+      ?? { state: null, country: 'ZZ' };
   const cache = await scanBuildCacheForPoi(place?.slug ?? recipe?.slug ?? null, lat, lon, place?.manifest.bounds);
 
   return {
@@ -635,25 +645,24 @@ export async function getPoiDetail(params: PoiQueryParams, db: DatabaseSync | nu
       ? {
           icao: recipe.icao,
           slug: recipe.slug,
-          name: recipe.name ?? null,
+          name: recipe.name,
           worldReach_m: recipe.worldReach_m,
-          imagerySourceId: recipe.imagery?.sourceId ?? null,
-          rings: recipe.imagery?.rings ?? [],
-          buildCommand: `pnpm build-place ${recipe.icao}`,
+          imagerySourceId: recipe.imagerySourceId ?? null,
+          buildCommand: `pnpm build-place ${recipe.slug}`,
         }
       : null,
     regionalFeatures: (() => {
-      const reg = regionalDefaultsFor(faa?.state, airport?.country ?? (faa?.state ? 'US' : null));
+      const reg = regionalDefaultsFor(region.state, region.country);
       return reg ? { label: reg.label, hasFeatures: !!reg.features, imagerySourceId: reg.imagery?.sourceId ?? null } : null;
     })(),
     recommendedBuild: (() => {
-      const reg = regionalDefaultsFor(faa?.state, airport?.country ?? (faa?.state ? 'US' : null));
-      const baseRings = recipe?.imagery?.rings ?? reg?.imagery?.rings ?? [
+      const reg = regionalDefaultsFor(region.state, region.country);
+      const baseRings = reg?.imagery?.rings ?? [
         { name: 'far', half: 2500, pixels: 2048 },
         { name: 'near', half: 1000, pixels: 2048 },
         { name: 'pilot', half: 300, pixels: 2048, centre: 'pilot' as const },
       ];
-      const maxZ = recipe?.imagery?.maxZoom ?? reg?.imagery?.maxZoom ?? 19;
+      const maxZ = reg?.imagery?.maxZoom ?? 19;
       // The same plan buildPlace.ts makes, so the map can show a build before it runs.
       const at = recipe?.origin ?? { lat: faa?.lat ?? lat, lon: faa?.lon ?? lon };
       const origin = { lat: at.lat, lon: at.lon, elevation: 0 };
@@ -662,9 +671,9 @@ export async function getPoiDetail(params: PoiQueryParams, db: DatabaseSync | nu
       const [level] = flattenFor(name, axes);
       const airportRadiusM = level?.radius ?? 700;
       const longest = longestOf(axes);
-      const runway = axes.find((r) => r.id === recipe?.spawn.runway) ?? longest;
+      const runway = axes.find((r) => r.id === recipe?.spawn?.runway) ?? longest;
       const spawn = runway ? spawnOn(runway, recipe?.spawn ?? defaultSpawn(runway)) : null;
-      const rings = resolveImageryRings(baseRings, airportRadiusM, maxZ, { autoScale: !recipe }).map((r) => ({
+      const rings = resolveImageryRings(baseRings, airportRadiusM, maxZ, {}).map((r) => ({
         ...r,
         centre: r.centre === 'pilot' && spawn ? [Math.round(spawn.pilot[0]), Math.round(spawn.pilot[2])] : [0, 0],
       }));

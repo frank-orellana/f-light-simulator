@@ -88,7 +88,7 @@ export const en = {
       city: 'Buildings first, coarser terrain.',
       field: 'A small RC or drone field: one pilot spot, Low detail.',
     },
-    onlyAirports: 'The builder only builds airports so far: you can save this place and choose its photos, but not build it yet.',
+    pointHint: 'The place is built around this point: the pilot stands on it and the aircraft starts 20 m north. Move them in Spots once that step can edit.',
     open: (name: string) => `Open ${name} →`, openNone: 'Open →',
   },
   place: {
@@ -118,6 +118,7 @@ export const en = {
     next: (name: string) => `Next: ${name}`,
     sum: {
       version: (v: number, old: boolean) => `v${v}${old ? ' · old builder' : ''}`, notBuilt: 'not built', noPhotos: 'no photos',
+      worldPhotos: 'world photos',
       spots: 'start and pilot', noSpots: 'none yet', noScenery: 'terrain only', building: 'building…', rebuild: 'needs rebuild',
       built: 'built', inApp: (v: number) => `in the app v${v}`, notReleased: 'not released',
     },
@@ -175,13 +176,15 @@ export const en = {
     rebuildTip: (v: number) => `Same settings, current builder (v${v}). Released again where it was.`,
   },
   photos: {
-    lead: 'Which aerial photos should this place use? Sharpest first. Click one to see it on the map; the selected one is used by the next build.',
+    lead: 'Which aerial photos should be baked into this place? Default bakes none and the game streams world photos. Sharpest first; click one to see it on the map. The selected one is used by the next build.',
     checking: 'Checking coverage…', checked: (when: string) => `Checked ${when}`, checkAgain: 'Check again',
     checkedTip: 'One sample tile per source near the place: a real image, not a 404 or a blank tile.',
     world: 'World', canShip: 'Can ship', canShipCredit: 'Can ship · credit', cantShip: 'Can\'t ship', lookOnly: 'look only',
     recommended: 'Recommended', recommendedTip: 'The sharpest source here that can ship.',
     inUseTag: 'In use', inUseTip: 'The current build uses this one.',
-    defaultTip: 'What the builder picks for this place on its own (recipe or region). Choosing it keeps the place on Default.',
+    defaultTip: 'No photos baked into the place: the game streams world photos here, as it does for an airport that is not a place. The next build removes any photo rings it had.',
+    defaultName: 'World photos, streamed',
+    defaultText: 'nothing in the download',
     selectedTip: 'Selected: the next build uses this source.', pickTip: 'Click to use this source for the next build.',
     notXyz: 'The builder only reads XYZ photo tiles, so it can\'t build with this one yet.', cantBuild: 'can\'t build',
     resTip: (z: number) => `Ground size of one pixel at its sharpest (native max zoom z${z}).`, perPixel: 'per pixel',
@@ -247,7 +250,7 @@ export const en = {
     usesRc: 'Uses RC planes › Pilot', usesPlanes: 'Uses Airplanes › Runway start', noOwn: 'No spot of its own',
     fromRunways: 'From runway ends', fromGates: 'From gates', anywhere: 'Anywhere',
     laterTip: 'Several spots per kind need a `spawns` list in place.json (and the game picking one by aircraft): later.',
-    recipeHint: 'Today the start and pilot come from the recipe (src/place/recipes.ts) or the longest runway.',
+    recipeHint: 'The start and pilot come from the place\'s settings (spawn in place-settings/<place>.json), else the longest runway; at a place that is not an airport the pilot stands on its point. Editing them here: later.',
   },
   scenery: {
     airport: 'Airport surfaces', osm: 'OpenStreetMap',
@@ -267,7 +270,7 @@ export const en = {
   },
   build: {
     lead: (n: string) => `This build makes ${n} ready to fly in the game on your computer.`,
-    onlyAirports: 'The builder only builds airports so far.',
+    noCode: 'This airport has no code to look up: set it in its settings file.',
     changed: 'changed', wasSource: (s: string) => `The current build uses ${s}.`, ringsChanged: 'Photo ring sizes differ from the current build.',
     zoneChanged: 'The streamed area differs from the current build.', wasKm: (k: number) => `The current build bakes ${k} km.`,
     builderChange: (a: number, b: number) => `Builder v${a} → v${b}.`,

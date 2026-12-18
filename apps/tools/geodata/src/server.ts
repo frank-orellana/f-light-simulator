@@ -17,7 +17,7 @@ import {
 } from './ourairports.ts';
 import { CACHE, DATA, INDEX_DB, PLACES_DIR, ROOT, TILES_DIR, UA } from './paths.ts';
 import {
-  buildArgs, deleteUnusedCache, gameServerUp, listPlaceRows, openFolder, placeDetail, settingsOf, storageReport, unbundlePlace,
+  buildArgs, deleteUnusedCache, ensureSettings, gameServerUp, listPlaceRows, openFolder, placeDetail, settingsOf, storageReport, unbundlePlace,
 } from './placesApi.ts';
 import { deleteSettings, readSettings, saveSettings, slugFor, type PlaceSettings, type SettingsPatch } from './place/settings.ts';
 import { airportAeroways } from './place/airportAeroways.ts';
@@ -256,8 +256,7 @@ async function startBatchBuild(input: {
   const places = await loadBuiltPlaces();
   const slugSet = new Set((input.slugs ?? []).map((s) => s.toLowerCase()));
   const targets = places.filter((p) => {
-    const st = settingsOf(p.slug, p);
-    if (!st || st.kind !== 'airport' || !st.code) return false;
+    if (!settingsOf(p.slug, p)) return false;
     if (mode === 'outdated') return p.needsRebuild;
     if (mode === 'slugs') return slugSet.has(p.slug);
     return true;
@@ -306,7 +305,7 @@ async function startBatchBuild(input: {
       batch.progress = Math.max(2, Math.round((i / targets.length) * 100));
       pushLog(`\n=== [${i + 1}/${targets.length}] ${p.icao} (${p.slug}) ===`);
 
-      const args = [path.join(ROOT, 'src', 'buildPlace.ts'), ...buildArgs(settingsOf(p.slug, p)!, { world, noCache: input.noCache, clean: input.clean })];
+      const args = [path.join(ROOT, 'src', 'buildPlace.ts'), ...buildArgs(ensureSettings(p.slug, p)!, { world, noCache: input.noCache, clean: input.clean })];
       const wasBundled = p.syncState !== 'unshipped';
 
       const exitCode = await new Promise<number>((resolve) => {
@@ -612,7 +611,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       }
     }
     if (req.method === 'POST' && action === 'build') {
-      const st = settingsOf(slug, await builtOf());
+      const st = ensureSettings(slug, await builtOf());
       if (!st) throw httpErr(404, 'no such place');
       const run = await readBody<{ world?: boolean; noCache?: boolean; clean?: boolean }>(req);
       let args: string[];
@@ -669,6 +668,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const body = await readBody<{ area: { x?: unknown; z?: unknown; half_m?: unknown } | null }>(req);
       try {
         const saved = saveFlyingArea(PLACES_DIR, slug, body.area ?? null);
+        // Kept in the settings too, so the next build has it.
+        if (ensureSettings(slug, await builtOf())) saveSettings(slug, { flyingArea: saved.flyingArea ?? null });
         return send(res, 200, { slug: saved.slug, version: saved.version, flyingArea: saved.flyingArea ?? null });
       } catch (e) {
         throw httpErr(400, e instanceof Error ? e.message : String(e));

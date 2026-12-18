@@ -1,0 +1,18 @@
+{
+  "slug": "marshfield",
+  "kind": "airport",
+  "name": "Marshfield Municipal (George Harlow Field)",
+  "code": "KGHG",
+  "lat": 42.097499,
+  "lon": -70.67302,
+  "origin": { "lat": 42.097499, "lon": -70.67302, "elevation_m": 2.7 },
+  "imagerySourceId": "us-ma-massgis-ortho-2025",
+  "rings": { "pilot": 300, "near": 1000, "far": 2500 },
+  "spawn": { "runway": "06/24", "start": { "along": -185, "across": -8 }, "pilot": { "along": -200, "across": -35, "height": 1.7 } },
+  "featureAreas": {
+    "airport": [{ "centre": [0, 0], "heading_deg": 46.09, "along": [-420, 120], "across": [-270, -60] }],
+    "treeless": [{ "centre": [0, 0], "heading_deg": 46.09, "along": [-900, 900], "across": [-110, 150] }]
+  },
+  "created": "2026-12-18T00:00:00.000Z",
+  "updated": "2026-12-18T00:00:00.000Z"
+}

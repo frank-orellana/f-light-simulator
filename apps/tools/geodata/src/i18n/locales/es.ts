@@ -90,7 +90,7 @@ export const es: typeof en = {
       city: 'Primero los edificios, terreno más basto.',
       field: 'Un campo pequeño de RC o drones: un punto de piloto, detalle Bajo.',
     },
-    onlyAirports: 'Por ahora el constructor solo construye aeropuertos: puedes guardar este lugar y elegir sus fotos, pero aún no construirlo.',
+    pointHint: 'El lugar se construye alrededor de este punto: el piloto está en él y la aeronave sale 20 m al norte. Muévelos en Puntos cuando ese paso permita editar.',
     open: (name: string) => `Abrir ${name} →`, openNone: 'Abrir →',
   },
   place: {
@@ -120,6 +120,7 @@ export const es: typeof en = {
     next: (name: string) => `Siguiente: ${name}`,
     sum: {
       version: (v: number, old: boolean) => `v${v}${old ? ' · constructor antiguo' : ''}`, notBuilt: 'sin construir', noPhotos: 'sin fotos',
+      worldPhotos: 'fotos del mundo',
       spots: 'salida y piloto', noSpots: 'aún ninguno', noScenery: 'solo terreno', building: 'construyendo…', rebuild: 'hay que reconstruir',
       built: 'construido', inApp: (v: number) => `en la app v${v}`, notReleased: 'sin publicar',
     },
@@ -177,13 +178,15 @@ export const es: typeof en = {
     rebuildTip: (v: number) => `Mismos ajustes, constructor actual (v${v}). Se vuelve a publicar donde estaba.`,
   },
   photos: {
-    lead: '¿Qué fotos aéreas debe usar este lugar? Las más nítidas primero. Haz clic en una para verla en el mapa; la elegida es la que usa la próxima versión.',
+    lead: '¿Qué fotos aéreas se hornean en este lugar? Predeterminado no hornea ninguna y el juego carga fotos del mundo. Las más nítidas primero; haz clic en una para verla en el mapa. La elegida es la que usa la próxima versión.',
     checking: 'Comprobando cobertura…', checked: (when: string) => `Comprobado ${when}`, checkAgain: 'Comprobar de nuevo',
     checkedTip: 'Una tesela de muestra por fuente cerca del lugar: una imagen real, no un 404 ni una tesela en blanco.',
     world: 'Mundo', canShip: 'Se puede publicar', canShipCredit: 'Se puede publicar · crédito', cantShip: 'No se puede publicar', lookOnly: 'solo para ver',
     recommended: 'Recomendada', recommendedTip: 'La fuente más nítida aquí que se puede publicar.',
     inUseTag: 'En uso', inUseTip: 'La versión actual usa esta.',
-    defaultTip: 'Lo que el constructor elige solo para este lugar (receta o región). Elegirla deja el lugar en Predeterminado.',
+    defaultTip: 'Sin fotos horneadas en el lugar: el juego carga aquí fotos del mundo, como en un aeropuerto que no es un lugar. La próxima versión quita los anillos de fotos que tuviera.',
+    defaultName: 'Fotos del mundo, en streaming',
+    defaultText: 'nada en la descarga',
     selectedTip: 'Elegida: la próxima versión usa esta fuente.', pickTip: 'Haz clic para usar esta fuente en la próxima versión.',
     notXyz: 'El constructor solo lee teselas de fotos XYZ, así que aún no puede construir con esta.', cantBuild: 'no se puede construir',
     resTip: (z: number) => `Tamaño en el suelo de un píxel en su máxima nitidez (zoom nativo máximo z${z}).`, perPixel: 'por píxel',
@@ -249,7 +252,7 @@ export const es: typeof en = {
     usesRc: 'Usa Aviones RC › Piloto', usesPlanes: 'Usa Aviones › Salida en pista', noOwn: 'Sin punto propio',
     fromRunways: 'Desde las cabeceras', fromGates: 'Desde las puertas', anywhere: 'En cualquier sitio',
     laterTip: 'Varios puntos por tipo requieren una lista `spawns` en place.json (y que el juego elija uno según la aeronave): más adelante.',
-    recipeHint: 'Hoy la salida y el piloto salen de la receta (src/place/recipes.ts) o de la pista más larga.',
+    recipeHint: 'La salida y el piloto salen de los ajustes del lugar (spawn en place-settings/<lugar>.json), si no de la pista más larga; en un lugar que no es aeropuerto el piloto está en su punto. Editarlos aquí: más adelante.',
   },
   scenery: {
     airport: 'Superficies del aeropuerto', osm: 'OpenStreetMap',
@@ -269,7 +272,7 @@ export const es: typeof en = {
   },
   build: {
     lead: (n: string) => `Esta construcción deja ${n} listo para volar en el juego en tu equipo.`,
-    onlyAirports: 'Por ahora el constructor solo construye aeropuertos.',
+    noCode: 'Este aeropuerto no tiene código que buscar: ponlo en su archivo de ajustes.',
     changed: 'cambiado', wasSource: (s: string) => `La versión actual usa ${s}.`, ringsChanged: 'Los tamaños de los anillos difieren de la versión actual.',
     zoneChanged: 'El área en streaming difiere de la versión actual.', wasKm: (k: number) => `La versión actual hornea ${k} km.`,
     builderChange: (a: number, b: number) => `Constructor v${a} → v${b}.`,

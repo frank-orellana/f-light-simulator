@@ -1,12 +1,15 @@
-// Builds a place for f-light-simulator: its airport from data/index.sqlite (FAA NASR) by ICAO,
-// plus what its recipe (place/recipes.ts) adds, into places/<slug>/ (place.json and its files,
-// docs/POI_MANIFEST.md), then rewrites places/index.json. Downloads are cached in
-// data/cache/build, so building again fetches nothing.
-//   pnpm build-place KPYM                     everything but the world tiles
+// Builds a place for f-light-simulator from its settings (place-settings/<slug>.json, place/settings.ts):
+// an airport from data/index.sqlite (FAA NASR, else OurAirports) by its code, or any other place at
+// its point, into places/<slug>/ (place.json and its files, docs/POI_MANIFEST.md), then rewrites
+// places/index.json. What the settings leave out is the builder's fresh default, never an earlier
+// build's. Downloads are cached in data/cache/build, so building again fetches nothing.
+//   pnpm build-place marshfield               by slug, or by airport code (KGHG); a new airport gets settings
 //   pnpm build-place KGHG --offline           only what is cached; a missing tile is an error
 //   pnpm build-place KGHG --only=terrain      some steps: ground, terrain, features
-//   pnpm build-place KGHG --world[=km]        also the shared world terrain tiles (default: worldReach)
+//   pnpm build-place KGHG --world[=km]        also the shared world tiles (default: the settings' reach)
 //   pnpm build-place KGHG --out=D:/places     another places folder (default data/places, or F_LIGHT_PLACES)
+// --source=id|none, --tier, --pilot-half, --near-half, --far-half, --detail-radius, --detail-zoom and
+// --flying-area=x,z,half|auto change this run only; edit the settings file to keep a choice.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -14,22 +17,24 @@ import { openIndex } from './db.ts';
 import { mergeLandmarks } from './landmarks/merge.ts';
 import { findAirportByCode, getNearbyNavaids, getOurAirportFrequencies, getOurAirportRunways } from './ourairports.ts';
 import { PLACES_DIR } from './paths.ts';
-import { TERRAIN_SOURCE } from './place/elevation.ts';
-import { buildFeatures, FEATURE_FILES } from './place/features.ts';
+import { elevation, TERRAIN_SOURCE } from './place/elevation.ts';
+import { buildFeatures, FEATURE_FILES, type FeatureRecipe } from './place/features.ts';
 import { buildImage } from './place/ground.ts';
 import {
   BUILDER_ID, ftToM, PLACE_SCHEMA, type PlaceDetailZone, type PlaceFile, type PlaceTier,
-  type PlaceLandmark, type PlaceManifest, type PlaceRunway, type PlaceSource,
+  type PlaceLandmark, type PlaceManifest, type PlaceRunway, type PlaceSource, type Vec3,
 } from './place/manifest.ts';
 import {
-  defaultDetailZone, findRecipe, regionalDefaultsFor, resolveImageryRings,
-  type PlaceRecipe, type RingOverrides,
+  defaultDetailZone, regionalDefaultsFor, resolveImageryRings, type PlaceRecipe, type RingOverrides,
 } from './place/recipes.ts';
 import { checkFlyingArea, defaultSpawn, flattenFor, longestOf, runwayAxes, spawnOn } from './place/plan.ts';
+import {
+  DEFAULT_WORLD_KM, findSettings, saveSettings, settingsFromManifest, slugFor, type AreaBox, type PlaceSettings,
+} from './place/settings.ts';
 import { geoToLocal, localToGeo, PLACE_TIERS, placeDetailAreas, TREE_FILE_FORMAT, type GeoPoint } from './place/simCore.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
 import { buildTerrain, TERRAIN_HALF } from './place/terrain.ts';
-import { network } from './place/tiles.ts';
+import { network, TILE } from './place/tiles.ts';
 import { bakeWorldImagery, resolveWorldImagerySources } from './place/worldImagery.ts';
 import { bakeWorldTiles } from './place/worldTerrain.ts';
 import { bakeWorldTrees } from './place/worldTrees.ts';
@@ -46,7 +51,7 @@ const flag = (name: string) => {
 };
 const code = args.find((a) => !a.startsWith('--'));
 if (!code) {
-  console.error('usage: build-place <ICAO> [--source=id] [--offline] [--no-cache] [--clean] [--only=ground,terrain,features] [--world[=km]] [--flying-area=x,z,half|auto] [--tier=hero|high|medium|low] [--out=dir]');
+  console.error('usage: build-place <slug | ICAO> [--source=id|none] [--offline] [--no-cache] [--clean] [--only=ground,terrain,features] [--world[=km]] [--flying-area=x,z,half|auto] [--tier=hero|high|medium|low] [--out=dir]');
   process.exit(1);
 }
 network.offline = flag('offline') !== undefined;
@@ -57,7 +62,8 @@ if (network.offline && network.noCache) {
 }
 const only = flag('only')?.split(',').filter(Boolean);
 const noFeatures = flag('no-features') !== undefined;
-const doStep = (s: (typeof STEPS)[number]) => (!only || only.includes(s)) && !(s === 'features' && noFeatures);
+const stepAsked = (s: (typeof STEPS)[number]) => !only || only.includes(s);
+const doStep = (s: (typeof STEPS)[number]) => stepAsked(s) && !(s === 'features' && noFeatures);
 const placesDir = flag('out') || PLACES_DIR;
 const sourceOverride = flag('source')?.trim() || undefined;
 const numFlag = (name: string): number | undefined => {
@@ -66,11 +72,6 @@ const numFlag = (name: string): number | undefined => {
   const n = Number(v);
   return Number.isFinite(n) ? n : undefined;
 };
-const ringOverrides: RingOverrides = {
-  pilotHalf: numFlag('pilot-half'),
-  nearHalf: numFlag('near-half'),
-  farHalf: numFlag('far-half'),
-};
 const tierFlag = flag('tier') || undefined;
 if (tierFlag !== undefined && !(PLACE_TIERS as readonly string[]).includes(tierFlag)) {
   throw new Error(`--tier=${tierFlag}: one of ${PLACE_TIERS.join(', ')}`);
@@ -78,8 +79,23 @@ if (tierFlag !== undefined && !(PLACE_TIERS as readonly string[]).includes(tierF
 const detailRadiusFlag = numFlag('detail-radius');
 const detailZoomFlag = numFlag('detail-zoom');
 
-const knownRecipe = findRecipe(code);
-const lookupCode = (knownRecipe?.icao ?? code).toUpperCase();
+// --- The place's saved ----------------------------------------------------------------
+
+const readManifest = (slug: string): PlaceManifest | undefined => {
+  const f = join(placesDir, slug, 'place.json');
+  return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) as PlaceManifest : undefined;
+};
+/** Saved settings; else a place built before settings existed gets what its build chose; else none yet (a new airport). */
+let saved: PlaceSettings | null = findSettings(code);
+if (!saved) {
+  const built = readManifest(slugFor(code));
+  if (built) {
+    saved = saveSettings(built.slug, {}, settingsFromManifest(built));
+    console.log(`Settings saved from the last build: place-settings/${built.slug}.json`);
+  }
+}
+const isAirport = !saved || saved.kind === 'airport';
+const lookupCode = (saved?.code ?? code).toUpperCase();
 
 // --- The airport, from the index ---------------------------------------------------------
 
@@ -90,18 +106,20 @@ interface AirportRow {
   mag_var: number | null; tower_type: string | null; ctaf: string | null;
   windsock: number | null; segmented_circle: number | null; beacon: string | null;
 }
-const faaAirport = db.prepare(`SELECT site_no, id, icao, name, state, country, lat, lon, elevation_ft, pattern_altitude_ft, cycle,
+const faaAirport = isAirport
+  ? db.prepare(`SELECT site_no, id, icao, name, state, country, lat, lon, elevation_ft, pattern_altitude_ft, cycle,
   mag_var, tower_type, ctaf, windsock, segmented_circle, beacon
   FROM airports WHERE icao = ? OR id = ? ORDER BY (icao = ?) DESC LIMIT 1`)
-  .get(lookupCode, lookupCode.replace(/^K/, ''), lookupCode) as unknown as AirportRow | undefined;
+    .get(lookupCode, lookupCode.replace(/^K/, ''), lookupCode) as unknown as AirportRow | undefined
+  : undefined;
 
-const ourAirport = await findAirportByCode(faaAirport?.icao ?? faaAirport?.id ?? lookupCode, db).catch(() => null);
-if (!faaAirport && !ourAirport) {
+const ourAirport = isAirport ? await findAirportByCode(faaAirport?.icao ?? faaAirport?.id ?? lookupCode, db).catch(() => null) : null;
+if (isAirport && !faaAirport && !ourAirport) {
   throw new Error(`${lookupCode} was not found in FAA NASR (data/index.sqlite) or OurAirports`);
 }
 
 const airportSourceId = faaAirport ? 'faa-nasr' : 'ourairports';
-const airport: AirportRow = faaAirport ?? {
+const airport: AirportRow | undefined = !isAirport ? undefined : faaAirport ?? {
   site_no: '',
   id: ourAirport!.local || ourAirport!.code || ourAirport!.ident,
   icao: ourAirport!.code || ourAirport!.ident,
@@ -121,7 +139,19 @@ const airport: AirportRow = faaAirport ?? {
   beacon: null,
 };
 
-const runways: PlaceRunway[] = faaAirport
+const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+if (!saved) {
+  // A new airport: its settings start from the index, all on Default.
+  const slug = slugFor(airport!.icao ?? airport!.id);
+  saved = saveSettings(slug, {}, {
+    slug, kind: 'airport', name: ourAirport?.name ?? title(airport!.name), code: airport!.icao ?? airport!.id, lat: airport!.lat, lon: airport!.lon,
+  });
+  console.log(`New settings: place-settings/${slug}.json`);
+}
+const place: PlaceSettings = saved;
+const label = airport ? (airport.icao ?? airport.id) : place.slug;
+
+const runways: PlaceRunway[] = !airport ? [] : faaAirport
   ? (() => {
     const runwayRows = db.prepare('SELECT id, length_ft, width_ft, surface, edge_lights FROM runways WHERE site_no = ? ORDER BY id')
       .all(faaAirport.site_no) as unknown as {
@@ -181,11 +211,28 @@ const runways: PlaceRunway[] = faaAirport
   }));
 
 const frequencies = !network.offline && ourAirport ? await getOurAirportFrequencies(ourAirport.ident) : [];
-const navaids = !network.offline ? await getNearbyNavaids(airport.lat, airport.lon) : [];
+const navaids = !network.offline && airport ? await getNearbyNavaids(airport.lat, airport.lon) : [];
 
-const origin: GeoPoint = knownRecipe?.origin
-  ? { lat: knownRecipe.origin.lat, lon: knownRecipe.origin.lon, elevation: knownRecipe.origin.elevation_m }
-  : { lat: airport.lat, lon: airport.lon, elevation: ftToM(airport.elevation_ft) ?? 0 };
+/** Ground height at a point, m: Terrarium at its finest zoom. */
+async function groundAt(lat: number, lon: number): Promise<number> {
+  const n = TILE * 2 ** 15;
+  const px = (lon + 180) / 360 * n;
+  const r = lat * Math.PI / 180;
+  const py = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n;
+  return Math.max(0, Math.round(await elevation(15, px, py) * 10) / 10);
+}
+
+const origin: GeoPoint = place.origin
+  ? { lat: place.origin.lat, lon: place.origin.lon, elevation: place.origin.elevation_m }
+  : airport
+    ? { lat: airport.lat, lon: airport.lon, elevation: ftToM(airport.elevation_ft) ?? 0 }
+    : { lat: place.lat, lon: place.lon, elevation: await groundAt(place.lat, place.lon) };
+
+/** The region, for its sources: the airport's; for another place, the nearest indexed airport's, else anywhere. */
+const region = airport ?? (db.prepare(`SELECT state, country FROM airports WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?
+  ORDER BY (lat - ?) * (lat - ?) + (lon - ?) * (lon - ?) LIMIT 1`)
+  .get(place.lat - 1, place.lat + 1, place.lon - 1.5, place.lon + 1.5, place.lat, place.lat, place.lon, place.lon) as unknown as
+  { state: string | null; country: string | null } | undefined) ?? { state: null, country: 'ZZ' };
 
 // --- Geometry in the local frame ---------------------------------------------------------
 
@@ -193,7 +240,7 @@ const mm = (v: number) => Math.round(v * 1000) / 1000;
 
 const axes = runwayAxes(origin, runways);
 
-const defaultImagery = (srcId: string) => ({
+const defaultImagery = (srcId: string): NonNullable<PlaceRecipe['imagery']> => ({
   sourceId: srcId,
   maxZoom: 19,
   rings: [
@@ -203,78 +250,72 @@ const defaultImagery = (srcId: string) => ({
   ],
 });
 
-const flatten = flattenFor(airport.icao ?? airport.id, axes);
+const flatten = airport ? flattenFor(airport.icao ?? airport.id, axes) : [];
 
 const airportRadiusM = flatten[0]?.radius ?? 700;
 const longestRunway = longestOf(axes);
-const regional = regionalDefaultsFor(airport.state, airport.country);
-const slugGuess = knownRecipe?.slug ?? (airport.icao ?? airport.id).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
-const prevPath = join(placesDir, slugGuess, 'place.json');
-const prevManifest = existsSync(prevPath) ? (JSON.parse(readFileSync(prevPath, 'utf8')) as PlaceManifest) : undefined;
+const regional = regionalDefaultsFor(region.state, region.country);
 
-const baseRecipe: PlaceRecipe = knownRecipe ?? (() => {
-  if (!longestRunway) throw new Error(`${lookupCode}: no runway with both ends located in FAA NASR or OurAirports`);
-  const effectiveSource = sourceOverride ?? prevManifest?.imagery?.rings?.[0]?.sourceId ?? regional?.imagery?.sourceId;
-  return {
-    icao: airport.icao ?? airport.id,
-    slug: slugGuess,
-    spawn: defaultSpawn(longestRunway),
-    ...(effectiveSource
-      ? {
-        imagery: regional?.imagery && effectiveSource === regional.imagery.sourceId
-          ? regional.imagery
-          : defaultImagery(effectiveSource),
-      }
-      : {}),
-    ...(regional?.features ? { features: regional.features } : {}),
-    worldReach_m: 10000,
-    vintage: regional?.vintage ?? {},
-  };
+/** Photos baked into the place: the settings' source (or --source); none means the game streams world photos. */
+const imagerySourceId = sourceOverride === 'none' ? undefined : sourceOverride ?? place.imagerySourceId;
+const ringOverrides: RingOverrides = {
+  pilotHalf: numFlag('pilot-half') ?? place.rings?.pilot,
+  nearHalf: numFlag('near-half') ?? place.rings?.near,
+  farHalf: numFlag('far-half') ?? place.rings?.far,
+};
+const baseImagery = imagerySourceId
+  ? (regional?.imagery && regional.imagery.sourceId === imagerySourceId ? regional.imagery : defaultImagery(imagerySourceId))
+  : undefined;
+const imageryPlan = baseImagery && {
+  ...baseImagery,
+  rings: resolveImageryRings(baseImagery.rings, airportRadiusM, baseImagery.maxZoom, { overrides: ringOverrides }),
+};
+
+const boxTest = (boxes: AreaBox[] | undefined) => boxes?.length
+  ? (x: number, z: number) => boxes.some((b) => {
+    const h = b.heading_deg * Math.PI / 180;
+    const dx = x - b.centre[0], dz = z - b.centre[1];
+    const along = dx * Math.sin(h) + dz * Math.cos(h), across = dx * Math.cos(h) - dz * Math.sin(h);
+    return along > b.along[0] && along < b.along[1] && across > b.across[0] && across < b.across[1];
+  })
+  : undefined;
+const wantFeatures = place.features !== false && !noFeatures;
+const features: FeatureRecipe | undefined = wantFeatures && regional?.features
+  ? (() => {
+    const f = regional.features(axes);
+    return {
+      ...f,
+      airport: boxTest(place.featureAreas?.airport) ?? f.airport,
+      treeless: boxTest(place.featureAreas?.treeless) ?? f.treeless,
+    };
+  })()
+  : undefined;
+const worldReach_m = (place.worldReach_km ?? DEFAULT_WORLD_KM) * 1000;
+const vintage = regional?.vintage ?? {};
+
+const spawn: { start: Vec3; startHeading_deg: number; pilot: Vec3 } = (() => {
+  const s = place.spawn;
+  if (s && !('runway' in s)) {
+    return { start: [s.start[0], 0, s.start[1]], startHeading_deg: s.heading_deg, pilot: [s.pilot[0], 1.7, s.pilot[1]] };
+  }
+  if (!airport) return { start: [0, 0, 20], startHeading_deg: 0, pilot: [0, 1.7, 0] }; // the pilot at the point, facing north
+  const want = s ?? (longestRunway && defaultSpawn(longestRunway));
+  if (!want) throw new Error(`${label}: no runway with both ends located in FAA NASR or OurAirports`);
+  const runway = axes.find((r) => r.id === want.runway) ?? longestRunway;
+  if (!runway) throw new Error(`${label}: no runway ${want.runway} with both ends in the index`);
+  return spawnOn(runway, want);
 })();
-
-const withSourceRecipe: PlaceRecipe = sourceOverride
-  ? {
-    ...baseRecipe,
-    imagery: baseRecipe.imagery
-      ? { ...baseRecipe.imagery, sourceId: sourceOverride }
-      : defaultImagery(sourceOverride),
-  }
-  : baseRecipe;
-
-const hasManualRings = ringOverrides.pilotHalf !== undefined
-  || ringOverrides.nearHalf !== undefined
-  || ringOverrides.farHalf !== undefined;
-
-const recipe: PlaceRecipe = withSourceRecipe.imagery
-  ? {
-    ...withSourceRecipe,
-    imagery: {
-      ...withSourceRecipe.imagery,
-      rings: resolveImageryRings(
-        withSourceRecipe.imagery.rings,
-        airportRadiusM,
-        withSourceRecipe.imagery.maxZoom,
-        { autoScale: !knownRecipe, overrides: hasManualRings ? ringOverrides : undefined },
-      ),
-    },
-  }
-  : withSourceRecipe;
-
-const spawnRunway = axes.find((r) => r.id === recipe.spawn.runway) ?? longestRunway;
-if (!spawnRunway) throw new Error(`${recipe.icao}: no runway ${recipe.spawn.runway} with both ends in the index`);
-const spawn = spawnOn(spawnRunway, recipe.spawn);
 const { pilot } = spawn;
 
-/** The ground view's flying area: --flying-area=x,z,half (or 'auto'), else the last build's, kept even by --clean. */
+/** The ground view's flying area: --flying-area=x,z,half (or 'auto'), else the settings'. */
 const flyingArea = (() => {
   const given = flag('flying-area');
   if (given === 'auto') return undefined;
   if (!given) {
-    const last = prevManifest?.flyingArea;
-    if (!last) return undefined;
-    const kept = checkFlyingArea(last, spawn);
+    if (!place.flyingArea) return undefined;
+    const kept = checkFlyingArea(place.flyingArea, spawn);
     if ('area' in kept) return kept.area;
-    console.log(`Flying area reset to the default: ${kept.error}`); // e.g. the recipe's spawn moved
+    console.log(`Flying area reset to the default: ${kept.error}`); // e.g. the start moved
     return undefined;
   }
   const [x, z, half_m] = given.split(',').map(Number);
@@ -283,32 +324,25 @@ const flyingArea = (() => {
   return checked.area;
 })();
 
-const highResImagery = (recipe.imagery?.maxZoom ?? 14) >= 16;
+const highResImagery = (imageryPlan?.maxZoom ?? 14) >= 16;
 const detailZones: PlaceDetailZone[] | undefined = (() => {
   const cx = flatten[0]?.x ?? 0;
   const cz = flatten[0]?.z ?? 0;
-  const name = airport.icao ?? airport.id;
-  if (detailRadiusFlag === 0 || (detailZoomFlag !== undefined && detailZoomFlag <= 13)) return undefined;
-  if (detailRadiusFlag !== undefined || detailZoomFlag !== undefined) {
-    const def = defaultDetailZone(name, cx, cz, airportRadiusM, highResImagery);
-    return [{
-      name,
-      x: cx,
-      z: cz,
-      radius_m: Math.round(Math.min(10000, Math.max(500, detailRadiusFlag ?? def.radius_m))),
-      maxZoom: Math.min(15, Math.max(14, Math.round(detailZoomFlag ?? def.maxZoom))),
-    }];
-  }
-  if (!clean && prevManifest?.detailZones?.length) return prevManifest.detailZones;
-  return [defaultDetailZone(name, cx, cz, airportRadiusM, highResImagery)];
+  const radius = detailRadiusFlag ?? place.detailZone?.radius_m;
+  const zoom = detailZoomFlag ?? place.detailZone?.maxZoom;
+  if (radius === 0 || (zoom !== undefined && zoom <= 13)) return undefined;
+  const def = defaultDetailZone(label, cx, cz, airportRadiusM, highResImagery);
+  return [{
+    ...def,
+    radius_m: Math.round(Math.min(10000, Math.max(500, radius ?? def.radius_m))),
+    maxZoom: Math.min(15, Math.max(14, Math.round(zoom ?? def.maxZoom))),
+  }];
 })();
-// The tier from --tier, else the last build's; polygons and painted tiles from the last build.
-// Set by hand, so kept even by --clean, as the flying area is. Checked as the game will read them.
-const tier = (tierFlag ?? prevManifest?.tier) as PlaceTier | undefined;
-const { detailPolygons, detailTiles } = prevManifest ?? {};
+const tier = (tierFlag ?? place.tier) as PlaceTier | undefined;
+const { detailPolygons, detailTiles } = place;
 placeDetailAreas({ id: code, tier, detailZones, detailPolygons, detailTiles });
 
-const outDir = join(placesDir, recipe.slug);
+const outDir = join(placesDir, place.slug);
 const manifestPath = join(outDir, 'place.json');
 const previous = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) as PlaceManifest : undefined;
 if (clean && existsSync(outDir)) {
@@ -316,7 +350,7 @@ if (clean && existsSync(outDir)) {
   rmSync(outDir, { recursive: true, force: true });
 }
 mkdirSync(outDir, { recursive: true });
-console.log(`${recipe.icao} → ${outDir}${network.offline ? ' (offline)' : ''}${network.noCache ? ' (no-cache)' : ''}${clean ? ' (clean)' : ''}`);
+console.log(`${label} → ${outDir}${network.offline ? ' (offline)' : ''}${network.noCache ? ' (no-cache)' : ''}${clean ? ' (clean)' : ''}`);
 
 // --- Sources -----------------------------------------------------------------------------
 
@@ -337,14 +371,13 @@ const noWorldImagery = flag('no-world-imagery') !== undefined;
 const forceWorldImagery = flag('force-world-imagery') !== undefined;
 const noWorldTrees = flag('no-world-trees') !== undefined;
 const forceWorldTrees = flag('force-world-trees') !== undefined;
-const features = recipe.features?.(axes);
 const worldImagerySources = worldKm !== undefined && !noWorldImagery
-  ? resolveWorldImagerySources(db, recipe.imagery?.sourceId, { isUs: airport.country === 'US' || !!airport.state })
+  ? resolveWorldImagerySources(db, imageryPlan?.sourceId, { isUs: region.country === 'US' || !!region.state })
   : [];
 const doWorldTrees = worldKm !== undefined && !noWorldTrees && !noFeatures
   && !!(features?.landCover || features?.landCoverKind === 'esa-worldcover');
 const plannedSteps = [
-  ...(recipe.imagery && doStep('ground') ? ['Imagery'] : []),
+  ...(imageryPlan && doStep('ground') ? ['Imagery'] : []),
   ...(doStep('terrain') ? ['Terrain'] : []),
   ...(features && doStep('features') ? ['Features'] : []),
   ...(worldKm !== undefined ? ['World terrain'] : []),
@@ -358,33 +391,40 @@ const markStep = (label: string) => {
   console.log(`[step ${stepIndex}/${plannedSteps.length}] ${label}`);
 };
 
-if (recipe.imagery && doStep('ground')) {
+if (imageryPlan && doStep('ground')) {
   markStep('Imagery');
-  const src = sourceRow(recipe.imagery.sourceId);
+  const src = sourceRow(imageryPlan.sourceId);
   const tiles = src?.sample_url ?? src?.endpoint;
-  if (!tiles?.includes('{z}')) throw new Error(`${recipe.imagery.sourceId}: no {z}/{x}/{y} tile URL in the sources table`);
-  for (const ring of recipe.imagery.rings) {
+  if (!tiles?.includes('{z}')) throw new Error(`${imageryPlan.sourceId}: no {z}/{x}/{y} tile URL in the sources table`);
+  for (const ring of imageryPlan.rings) {
     await buildImage(origin, { file: `${ring.name}.jpg`, half: ring.half, pixels: ring.pixels, centre: ringCentre(ring.centre) },
-      { cacheKey: recipe.imagery.sourceId, tiles, maxZoom: recipe.imagery.maxZoom }, outDir);
+      { cacheKey: imageryPlan.sourceId, tiles, maxZoom: imageryPlan.maxZoom }, outDir);
   }
 }
 if (doStep('terrain')) {
   markStep('Terrain');
   await buildTerrain(origin, flatten, outDir, 'terrain.bin');
 }
+// What the settings no longer ask for goes: photo rings with no photos chosen, scenery turned off.
+if (!imageryPlan && stepAsked('ground')) {
+  for (const f of readdirSync(outDir)) if (/^(far|near|pilot)\.jpg$/.test(f)) rmSync(join(outDir, f));
+}
+if (!features && stepAsked('features')) {
+  for (const f of Object.values(FEATURE_FILES)) rmSync(join(outDir, f), { force: true });
+}
 if (features && doStep('features')) {
   markStep('Features');
-  await buildFeatures({ slug: recipe.slug, origin, outDir, pilot: [pilot[0], pilot[2]] }, features);
+  await buildFeatures({ slug: place.slug, origin, outDir, pilot: [pilot[0], pilot[2]] }, features);
 }
 
 if (worldKm !== undefined) {
   markStep('World terrain');
-  const radius = worldKm ? Number(worldKm) * 1000 : recipe.worldReach_m;
-  await bakeWorldTiles(recipe.slug, origin, radius, flag('world-out') || join(placesDir, 'tiles', 'terrain'), { force: network.noCache });
+  const radius = worldKm ? Number(worldKm) * 1000 : worldReach_m;
+  await bakeWorldTiles(place.slug, origin, radius, flag('world-out') || join(placesDir, 'tiles', 'terrain'), { force: network.noCache });
   if (worldImagerySources.length) {
     markStep('World imagery');
     await bakeWorldImagery(
-      recipe.slug,
+      place.slug,
       origin,
       radius,
       worldImagerySources,
@@ -395,7 +435,7 @@ if (worldKm !== undefined) {
   if (doWorldTrees && features) {
     markStep('World trees');
     await bakeWorldTrees(
-      recipe.slug,
+      place.slug,
       origin,
       radius,
       {
@@ -415,11 +455,11 @@ markStep('Manifest');
 
 const has = (file: string) => existsSync(join(outDir, file));
 
-const imagery = recipe.imagery && recipe.imagery.rings.every((r) => has(`${r.name}.jpg`))
+const imagery = imageryPlan && imageryPlan.rings.every((r) => has(`${r.name}.jpg`))
   ? {
-    rings: recipe.imagery.rings.map((r) => ({
+    rings: imageryPlan.rings.map((r) => ({
       name: r.name, file: `${r.name}.jpg`, half_m: r.half, pixels: r.pixels,
-      ...(r.centre ? { centre: ringCentre(r.centre) } : {}), sourceId: recipe.imagery!.sourceId,
+      ...(r.centre ? { centre: ringCentre(r.centre) } : {}), sourceId: imageryPlan.sourceId,
     })),
     tileJob: null,
   }
@@ -446,8 +486,8 @@ const landmarks: PlaceLandmark[] = mergeLandmarks((db.prepare(`SELECT id, name, 
 }));
 
 const used = [...new Set([
-  airportSourceId,
-  ...(imagery ? [recipe.imagery!.sourceId] : []),
+  ...(airport ? [airportSourceId] : []),
+  ...(imagery && imageryPlan ? [imageryPlan.sourceId] : []),
   ...(terrain ? [TERRAIN_SOURCE] : []),
   ...Object.values(featureFiles ?? {}).map((f) => f.sourceId),
   ...landmarks.flatMap((l) => (l.sourceId ? [l.sourceId] : [])),
@@ -468,7 +508,7 @@ const sources: PlaceSource[] = used.map((id) => {
     commercialRedistribution: row.commercial_redistribution,
     attributionRequired: row.attribution_required,
     termsUrl: row.terms_url,
-    vintage: id === 'faa-nasr' ? airport.cycle : recipe.vintage[id] ?? null,
+    vintage: id === 'faa-nasr' && airport ? airport.cycle : vintage[id] ?? null,
   };
 });
 
@@ -502,38 +542,39 @@ const settings = (m: Pick<PlaceManifest, 'tier' | 'flyingArea' | 'detailZones' |
 const sameFiles = !clean && previous && settings(previous) === settings({ tier, flyingArea, detailZones, detailPolygons, detailTiles })
   && JSON.stringify(previous.files) === JSON.stringify(files) && previous.builder === BUILDER;
 
-const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 const manifest: PlaceManifest = {
   schema: PLACE_SCHEMA,
-  id: `airport:${airport.icao ?? airport.id}`,
-  slug: recipe.slug,
-  name: recipe.name ?? ourAirport?.name ?? title(airport.name),
-  kind: 'airport',
+  id: airport ? `airport:${airport.icao ?? airport.id}` : `area:${place.slug}`,
+  slug: place.slug,
+  name: place.name,
+  kind: airport ? 'airport' : 'area',
   ...(tier ? { tier } : {}),
   version: previous ? previous.version + (sameFiles ? 0 : 1) : 1,
   built: sameFiles ? previous.built : new Date().toISOString(),
   builder: BUILDER,
   origin: {
     lat: origin.lat, lon: origin.lon, elevation_m: origin.elevation,
-    ...(recipe.origin ? {} : { src: { elevation_ft: airport.elevation_ft ?? undefined } }),
+    ...(place.origin || !airport ? {} : { src: { elevation_ft: airport.elevation_ft ?? undefined } }),
   },
   bounds: { half_m: half, south, west, north, east },
-  airport: {
-    icao: airport.icao,
-    faaSiteNo: airport.site_no,
-    faaCycle: airport.cycle,
-    patternAltitude_m: ftToM(airport.pattern_altitude_ft),
-    src: { patternAltitude_ft: airport.pattern_altitude_ft },
-    ...(airport.mag_var != null ? { magVar_deg: airport.mag_var } : {}),
-    ...(airport.tower_type ? { towerType: airport.tower_type } : {}),
-    ...(airport.ctaf ? { ctaf: airport.ctaf } : {}),
-    ...(airport.windsock != null ? { windsock: airport.windsock === 1 } : {}),
-    ...(airport.segmented_circle != null ? { segmentedCircle: airport.segmented_circle === 1 } : {}),
-    ...(airport.beacon ? { beacon: airport.beacon } : {}),
-    ...(frequencies.length ? { frequencies } : {}),
-    ...(navaids.length ? { navaids } : {}),
-    runways,
-  },
+  ...(airport ? {
+    airport: {
+      icao: airport.icao,
+      faaSiteNo: airport.site_no,
+      faaCycle: airport.cycle,
+      patternAltitude_m: ftToM(airport.pattern_altitude_ft),
+      src: { patternAltitude_ft: airport.pattern_altitude_ft },
+      ...(airport.mag_var != null ? { magVar_deg: airport.mag_var } : {}),
+      ...(airport.tower_type ? { towerType: airport.tower_type } : {}),
+      ...(airport.ctaf ? { ctaf: airport.ctaf } : {}),
+      ...(airport.windsock != null ? { windsock: airport.windsock === 1 } : {}),
+      ...(airport.segmented_circle != null ? { segmentedCircle: airport.segmented_circle === 1 } : {}),
+      ...(airport.beacon ? { beacon: airport.beacon } : {}),
+      ...(frequencies.length ? { frequencies } : {}),
+      ...(navaids.length ? { navaids } : {}),
+      runways,
+    },
+  } : {}),
   spawn,
   flatten,
   ...(flyingArea ? { flyingArea } : {}),
@@ -541,7 +582,7 @@ const manifest: PlaceManifest = {
   ...(terrain ? { terrain } : {}),
   ...(featureFiles ? { features: featureFiles } : {}),
   landmarks,
-  worldReach_m: recipe.worldReach_m,
+  worldReach_m,
   ...(detailZones?.length ? { detailZones } : {}),
   ...(detailPolygons?.length ? { detailPolygons } : {}),
   ...(detailTiles?.length ? { detailTiles } : {}),

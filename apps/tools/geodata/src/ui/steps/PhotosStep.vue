@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Photos: which aerial imagery the next build uses. Coverage is checked when the step opens;
-// the selected row is used (no separate "Use" button).
+// Photos: which aerial imagery the next build bakes into the place. Coverage is checked when the step
+// opens; the selected row is used (no separate "Use" button). Default bakes none: the game streams
+// world photos there, as it does for an airport that is not a place.
 import { computed, onMounted, ref } from 'vue';
 import { t } from '../../i18n/index.ts';
 import { api } from '../api.ts';
@@ -10,7 +11,7 @@ import type { PlaceDetail, Source } from '../types.ts';
 import { day, metresPerPixel, pixelText } from '../util.ts';
 import { useView } from '../view.ts';
 
-const props = defineProps<{ detail: PlaceDetail; defaultSource: string | null }>();
+const props = defineProps<{ detail: PlaceDetail }>();
 const emit = defineEmits<{ reload: [] }>();
 const view = useView();
 const checking = ref(false);
@@ -19,7 +20,7 @@ const error = ref('');
 const slug = computed(() => props.detail.settings.slug);
 const lat = computed(() => props.detail.settings.lat);
 const inUse = computed(() => props.detail.poi.place?.imagery?.rings[0]?.sourceId ?? null);
-const selected = computed(() => props.detail.settings.imagerySourceId || props.defaultSource);
+const selected = computed(() => props.detail.settings.imagerySourceId ?? null);
 const probe = computed(() => store.probes[slug.value]);
 const result = (id: string) => probe.value?.results.find((r) => r.id === id);
 
@@ -53,7 +54,14 @@ const whyNot = (s: Source) => (s.kind !== 'xyz' ? t.photos.notXyz : '');
 async function pick(s: Source): Promise<void> {
   view.photoSource = s.id;
   if (whyNot(s) || s.id === selected.value) return;
-  await api.saveSettings(slug.value, { imagerySourceId: s.id === props.defaultSource ? null : s.id });
+  await api.saveSettings(slug.value, { imagerySourceId: s.id });
+  emit('reload');
+}
+/** Back to Default: nothing baked; the next build removes the photo rings. */
+async function pickDefault(): Promise<void> {
+  view.photoSource = null;
+  if (selected.value === null) return;
+  await api.saveSettings(slug.value, { imagerySourceId: null });
   emit('reload');
 }
 </script>
@@ -62,6 +70,17 @@ async function pick(s: Source): Promise<void> {
   <StepPanel step="photos">
     <p class="lead">{{ t.photos.lead }}</p>
     <div v-if="error" class="notice err">{{ error }}</div>
+    <button class="src" :class="{ sel: selected === null }" :data-tip="t.photos.defaultTip" @click="pickDefault">
+      <span class="radio"></span>
+      <span class="m">
+        <b>{{ t.photos.defaultName }}</b>
+        <span class="facts">
+          <span class="tag auto">{{ t.common.default }}</span>
+          <span v-if="inUse === null && props.detail.poi.place" class="tag" :data-tip="t.photos.inUseTip">{{ t.photos.inUseTag }}</span>
+          <span>{{ t.photos.defaultText }}</span>
+        </span>
+      </span>
+    </button>
     <div v-if="checking && !probe" class="small muted">{{ t.photos.checking }}</div>
     <button v-for="s in canShip" :key="s.id" class="src" :class="{ sel: s.id === selected, dim: !!whyNot(s) }"
       :data-tip="whyNot(s) || (s.id === selected ? t.photos.selectedTip : t.photos.pickTip)" @click="pick(s)">
@@ -73,7 +92,6 @@ async function pick(s: Source): Promise<void> {
           <span class="chip ok" :data-tip="s.licence">{{ s.attribution_text ? t.photos.canShipCredit : t.photos.canShip }}</span>
           <span v-if="s.id === recommended" class="tag star" :data-tip="t.photos.recommendedTip">{{ t.photos.recommended }}</span>
           <span v-if="s.id === inUse" class="tag" :data-tip="t.photos.inUseTip">{{ t.photos.inUseTag }}</span>
-          <span v-if="s.id === defaultSource" class="tag auto" :data-tip="t.photos.defaultTip">{{ t.common.default }}</span>
           <span v-if="whyNot(s)" class="tag old">{{ t.photos.cantBuild }}</span>
         </span>
       </span>

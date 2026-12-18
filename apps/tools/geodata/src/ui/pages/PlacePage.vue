@@ -47,9 +47,8 @@ const sub = computed(() => {
 });
 const built = computed(() => detail.value?.poi.place ?? null);
 const sourceName = (id: string | null | undefined) => (id ? store.sources.find((s) => s.id === id)?.name ?? id : '');
-/** What the next build uses for photos: the one picked, else the recipe's or region's. */
-const defaultSource = computed(() => detail.value?.poi.recipe?.imagerySourceId ?? detail.value?.poi.regionalFeatures?.imagerySourceId ?? null);
-const nextSource = computed(() => detail.value?.settings.imagerySourceId || defaultSource.value);
+/** What the next build bakes as photos: the one picked; none on Default (the game streams world photos). */
+const nextSource = computed(() => detail.value?.settings.imagerySourceId ?? null);
 const building = computed(() => store.build?.status === 'running' && store.build.slug === props.slug);
 
 const summaries = computed<Record<Step, string>>(() => {
@@ -58,7 +57,7 @@ const summaries = computed<Record<Step, string>>(() => {
   const b = built.value;
   return {
     overview: b ? t.steps.sum.version(b.version, b.needsRebuild) : t.steps.sum.notBuilt,
-    photos: sourceName(nextSource.value) || t.steps.sum.noPhotos,
+    photos: sourceName(nextSource.value) || t.steps.sum.worldPhotos,
     areas: t.tiers[d.settings.tier ?? 'high'],
     spots: b?.spawn || d.poi.recommendedBuild?.spawn ? t.steps.sum.spots : t.steps.sum.noSpots,
     scenery: Object.entries(b?.features ?? {}).filter(([, v]) => v).map(([k]) => t.scenery.short[k as 'trees'] ?? k).join(', ') || t.steps.sum.noScenery,
@@ -95,7 +94,7 @@ const goStep = (step: Step) => go({ page: 'place', slug: props.slug, step });
     <div v-if="error" class="home"><div class="notice err">{{ error }}</div></div>
     <div v-else-if="detail" class="ws-body">
       <OverviewStep v-if="step === 'overview'" :detail="detail" @reload="load" />
-      <PhotosStep v-else-if="step === 'photos'" :detail="detail" :default-source="defaultSource" @reload="load" />
+      <PhotosStep v-else-if="step === 'photos'" :detail="detail" @reload="load" />
       <AreasStep v-else-if="step === 'areas'" :detail="detail" @reload="load" />
       <SpotsStep v-else-if="step === 'spots'" :detail="detail" />
       <SceneryStep v-else-if="step === 'scenery'" :detail="detail" @reload="load" />

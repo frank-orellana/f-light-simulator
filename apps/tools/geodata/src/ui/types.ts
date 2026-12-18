@@ -122,6 +122,7 @@ export interface PlaceDetail {
   savedSettings: boolean;
   status: PlaceStatus;
   defaultBudget_mb: number;
+  defaultWorld_km: number;
   poi: Poi;
   tracks: Track[];
 }

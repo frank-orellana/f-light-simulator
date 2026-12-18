@@ -36,7 +36,8 @@ pnpm landmarks wikidata --bbox -71.5,41.5,-69.8,42.6 --kinds mountain,lighthouse
 pnpm landmarks gnis MA RI                        # GNIS Domestic Names by state (or a downloaded .txt/.zip)
 
 # 4. Build a place for f-light-simulator (docs/POI_MANIFEST.md) into data/places/<slug>/
-pnpm build-place KPYM              # airport from the index + its recipe (src/place/recipes.ts)
+pnpm build-place plymouth          # a place by slug or airport code, from place-settings/<slug>.json
+pnpm build-place KPYM              # a new airport gets a settings file, all on Default
 pnpm build-place KGHG --offline    # only what is cached in data/cache/build
 pnpm world-terrain KGHG            # shared world terrain tiles around it
 
@@ -71,8 +72,10 @@ in `src/i18n/locales` (English and Spanish); every button and label has a toolti
 - **Storage**: what `data/` holds, the tile cache by source (with the places using it; unused sources
   can be deleted), and optional raw tile downloads (estimate, download, resume).
 
-A place's settings live in `data/place-settings/<slug>.json` (only what differs from Default); a build
-passes them to `build-place` as flags.
+A place's settings live in `place-settings/<slug>.json`, in Git (they are authored, like tracks): only
+what differs from Default, which is the builder's fresh pick (never an earlier build's). `build-place`
+reads them. Default photos bake nothing: the game streams world photos there. Any kind of place builds:
+an airport from its code, any other around its point (pilot on the point, start 20 m north).
 
 ### Safety rails
 - Sources whose `automated_download` is `no` or `tool_only` are blocked (explicit override checkbox if you have written permission).
@@ -106,8 +109,9 @@ src/
   buildPlace.ts                 CLI: build a place (place.json, imagery, terrain, features) + places/index.json
   worldTerrain.ts               CLI: shared world terrain tiles around a place or point
   place/                        The place builder (moved from the simulator's old tools/maps): manifest types,
-                                recipes, ground, terrain, features, world tiles; simCore.ts imports the
+                                regional defaults (recipes.ts), ground, terrain, features, world tiles; simCore.ts imports the
                                 simulator's frame, FLTR encoder and mesh code from ../../../../../packages/core
+place-settings/                 Each place's settings (in Git; place/settings.ts)
 public/                         Favicons
 design/                         The UI design (mockup and notes)
 start.bat                       Windows one-click launcher (`node --watch src/server.ts --dev --open`)
@@ -117,7 +121,6 @@ data/                           (gitignored; or point F_LIGHT_DATA to another dr
   cache/                        airports.csv (OurAirports), *_APT_CSV.zip (FAA NASR), .opened
     build/                      place builder downloads: tiles/<source>/z/y/x, footprints/, landcover/
   places/                       built places (or F_LIGHT_PLACES): index.json, <slug>/place.json …, tiles/terrain/
-  place-settings/               per-place settings saved by the UI
   places-archive/               builds removed by "Delete build" 
   tiles/                        Downloaded tile jobs (or override with DOWNLOAD_DIR)
     index.json                  All tile jobs (rewritten only when changed)

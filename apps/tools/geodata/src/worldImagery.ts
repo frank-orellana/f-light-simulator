@@ -6,7 +6,8 @@
 import { join } from 'node:path';
 import { openIndex } from './db.ts';
 import { PLACES_DIR } from './paths.ts';
-import { findRecipe, regionalDefaultsFor } from './place/recipes.ts';
+import { regionalDefaultsFor } from './place/recipes.ts';
+import { placeLocation } from './place/settings.ts';
 import { network } from './place/tiles.ts';
 import { bakeWorldImagery, resolveWorldImagerySources } from './place/worldImagery.ts';
 
@@ -26,7 +27,7 @@ function locate(arg: string | undefined) {
     return { name: `${lat},${lon}`, origin: { lat, lon, elevation: 0 }, reach: undefined, sourceId: sourceOverride, isUs: false };
   }
   if (!arg) throw new Error('usage: world-imagery <ICAO | lat,lon> [radius km] [--source=id] [--out=dir] [--offline] [--force]');
-  const recipe = findRecipe(arg);
+  const recipe = placeLocation(arg);
   const code = (recipe?.icao ?? arg).toUpperCase();
   const row = db.prepare('SELECT lat, lon, state FROM airports WHERE icao = ? OR id = ? ORDER BY (icao = ?) DESC LIMIT 1')
     .get(code, code.replace(/^K/, ''), code) as { lat: number; lon: number; state: string | null } | undefined;
@@ -39,7 +40,7 @@ function locate(arg: string | undefined) {
     name: recipe?.slug ?? code,
     origin,
     reach: recipe?.worldReach_m,
-    sourceId: sourceOverride ?? recipe?.imagery?.sourceId ?? regional?.imagery?.sourceId,
+    sourceId: sourceOverride ?? recipe?.imagerySourceId ?? regional?.imagery?.sourceId,
     isUs: !!row?.state,
   };
 }

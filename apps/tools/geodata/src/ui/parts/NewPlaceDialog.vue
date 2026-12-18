@@ -114,7 +114,7 @@ async function openIt(): Promise<void> {
               :disabled="k === 'airport' && !chosen?.code" :data-tip="t.newPlace.kindTips[k]" @click="kind = k">{{ t.kinds[k] }}</button>
           </div>
         </div>
-        <div v-if="kind !== 'airport'" class="hint warn-text">{{ t.newPlace.onlyAirports }}</div>
+        <div v-if="kind !== 'airport'" class="hint">{{ t.newPlace.pointHint }}</div>
       </div>
       <div class="ft">
         <button class="btn ghost" @click="emit('close')">{{ t.common.cancel }}</button>

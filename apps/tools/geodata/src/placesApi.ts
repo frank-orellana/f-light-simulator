@@ -1,12 +1,16 @@
 // What the geodata UI asks about places: one row per place (built, or only saved settings),
 // a place's detail, its race tracks, the build command its settings make, and what is stored.
 import { spawn } from 'node:child_process';
-import { existsSync, promises as fsp } from 'node:fs';
+import { existsSync, promises as fsp, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { BUILD_CACHE, DATA, PLACES_DIR, ROOT, TILES_DIR, WEB_PLACES_DIR } from './paths.ts';
 import { loadBuiltPlaces, getPoiDetail, type BuiltPlaceInfo } from './poi.ts';
-import { DEFAULT_BUDGET_MB, listSettings, readSettings, type PlaceKind, type PlaceSettings } from './place/settings.ts';
+import type { PlaceManifest } from './place/manifest.ts';
+import {
+  DEFAULT_BUDGET_MB, DEFAULT_WORLD_KM, listSettings, readSettings, saveSettings, settingsFromManifest,
+  type PlaceKind, type PlaceSettings,
+} from './place/settings.ts';
 
 const TRACKS_DIR = join(ROOT, '../../../packages/core/src/data/tracks');
 
@@ -36,25 +40,18 @@ export interface PlaceRow {
   hasSettings: boolean;
 }
 
-function kindOf(k: string | undefined): PlaceKind {
-  return k === 'nature' || k === 'city' || k === 'field' ? k : 'airport';
-}
-
-/** The settings of a place, or those its last build implies when none were saved. */
+/** The settings of a place, or what its last build chose when none were saved (a place built before settings). */
 export function settingsOf(slug: string, built?: BuiltPlaceInfo | null): PlaceSettings | null {
   const saved = readSettings(slug);
   if (saved) return saved;
   if (!built) return null;
-  return {
-    slug,
-    kind: kindOf(built.kind),
-    name: built.name,
-    ...(built.icao ? { code: built.icao } : {}),
-    lat: built.lat,
-    lon: built.lon,
-    created: built.built,
-    updated: built.built,
-  };
+  return settingsFromManifest(JSON.parse(readFileSync(join(built.dir, 'place.json'), 'utf8')) as PlaceManifest);
+}
+
+/** Saves the settings settingsOf implies, so the builder and later edits start from them. */
+export function ensureSettings(slug: string, built?: BuiltPlaceInfo | null): PlaceSettings | null {
+  const st = settingsOf(slug, built);
+  return st && !readSettings(slug) ? saveSettings(slug, {}, st) : st;
 }
 
 function statusOf(b: BuiltPlaceInfo | undefined): PlaceStatus {
@@ -83,7 +80,7 @@ export async function listPlaceRows(): Promise<PlaceRow[]> {
       lat: s.lat,
       lon: s.lon,
       status: statusOf(b),
-      buildable: s.kind === 'airport' && Boolean(s.code),
+      buildable: s.kind !== 'airport' || Boolean(s.code),
       version: b?.version ?? null,
       builderVersion: b?.builderVersion ?? null,
       bundledVersion: b?.bundledVersion ?? null,
@@ -114,6 +111,7 @@ export async function placeDetail(slug: string, db: DatabaseSync) {
     savedSettings: Boolean(readSettings(slug)),
     status: statusOf(built ?? undefined),
     defaultBudget_mb: DEFAULT_BUDGET_MB,
+    defaultWorld_km: DEFAULT_WORLD_KM,
     poi,
     tracks: await tracksFor(slug),
   };
@@ -143,21 +141,13 @@ export async function tracksFor(slug: string): Promise<TrackInfo[]> {
   return out;
 }
 
-/** build-place arguments for a place's settings, plus the run's own choices. */
+/** build-place arguments: the builder reads the place's settings file; these are the run's own choices. */
 export function buildArgs(s: PlaceSettings, run: { world?: boolean; noCache?: boolean; clean?: boolean }): string[] {
-  if (s.kind !== 'airport' || !s.code) throw new Error('The builder only builds airports so far.');
-  const args = [s.code];
-  if (s.imagerySourceId) args.push(`--source=${s.imagerySourceId}`);
-  if (run.world !== false) args.push(s.worldReach_km !== undefined ? `--world=${s.worldReach_km}` : '--world');
-  if (s.features === false) args.push('--no-features');
+  if (s.kind === 'airport' && !s.code) throw new Error('An airport needs its code.');
+  const args = [s.slug];
+  if (run.world !== false) args.push('--world');
   if (run.noCache) args.push('--no-cache');
   if (run.clean) args.push('--clean');
-  if (s.tier) args.push(`--tier=${s.tier}`);
-  if (s.rings?.pilot) args.push(`--pilot-half=${Math.round(s.rings.pilot)}`);
-  if (s.rings?.near) args.push(`--near-half=${Math.round(s.rings.near)}`);
-  if (s.rings?.far) args.push(`--far-half=${Math.round(s.rings.far)}`);
-  if (s.detailZone?.radius_m !== undefined) args.push(`--detail-radius=${Math.round(s.detailZone.radius_m)}`);
-  if (s.detailZone?.maxZoom !== undefined) args.push(`--detail-zoom=${s.detailZone.maxZoom}`);
   return args;
 }
 

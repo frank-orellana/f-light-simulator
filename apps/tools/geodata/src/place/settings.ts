@@ -1,38 +1,65 @@
-// What the geodata UI keeps about a place between builds: its kind, the choices made in its steps,
-// and the place itself before its first build. One JSON file per place in data/place-settings/.
-// A field left out means Default: what the builder (recipe, region, tier) picks at build time,
-// so a place on Default follows builder updates.
+// A place's settings: everything the builder needs beyond the public data (airport index, sources),
+// one JSON file per place in place-settings/ (in Git: they are authored, like tracks). The UI's
+// steps edit them; `pnpm build-place <slug>` reads them. A field left out means Default: what the
+// builder picks fresh for this kind of place at build time, never what an earlier build had, so a
+// place on Default follows builder updates.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DATA } from '../paths.ts';
-import type { PlaceTier } from './manifest.ts';
+import { ROOT } from '../paths.ts';
+import type {
+  PlaceDetailPolygon, PlaceDetailTile, PlaceFlyingArea, PlaceManifest, PlaceTier,
+} from './manifest.ts';
 
-export const SETTINGS_DIR = join(DATA, 'place-settings');
+export const SETTINGS_DIR = process.env.F_LIGHT_PLACE_SETTINGS ?? join(ROOT, 'place-settings');
 /** Download size budget of a place, MB (docs/todo/geodata.md, Decisions). */
 export const DEFAULT_BUDGET_MB = 15;
+/** World tiles baked around a place by default, km. */
+export const DEFAULT_WORLD_KM = 10;
 
 export const PLACE_KINDS = ['airport', 'nature', 'city', 'field'] as const;
 export type PlaceKind = (typeof PLACE_KINDS)[number];
+
+/** A point given in a runway's axes: along metres from its middle, across to the right. */
+export interface OnRunway { along: number; across: number }
+
+/** Start and pilot: on a runway (airports), or at points of the local frame (any place). */
+export type SpawnSetting =
+  | { runway: string; start: OnRunway; pilot: OnRunway & { height: number } }
+  | { start: [number, number]; heading_deg: number; pilot: [number, number] };
+
+/** A rectangle in the local frame: along and across a heading (deg from north), about centre. */
+export interface AreaBox { centre: [number, number]; heading_deg: number; along: [number, number]; across: [number, number] }
 
 export interface PlaceSettings {
   slug: string;
   kind: PlaceKind;
   name: string;
-  /** Airport code the builder looks up (ICAO or FAA id); absent for other kinds. */
+  /** Airport code the builder looks up (ICAO or FAA id); airports only. */
   code?: string;
+  /** Where the place is: the airport's reference point, or the point picked. */
   lat: number;
   lon: number;
+  /** The local frame's origin when it must not be lat, lon (a map whose structures are measured from it). */
+  origin?: { lat: number; lon: number; elevation_m: number };
   tier?: PlaceTier;
-  /** Photo source id; '' builds without photos; absent: the recipe's or region's. */
+  /** Photo source baked into the place; absent: none, the game streams world photos (as for any airport). */
   imagerySourceId?: string;
-  /** World tiles baked around the place, km; absent: the recipe's worldReach. */
+  /** World tiles baked around the place, km; absent: DEFAULT_WORLD_KM. */
   worldReach_km?: number;
   /** Photo ring half sizes, m; absent: auto from the runway span. */
   rings?: { pilot?: number; near?: number; far?: number };
   /** Streamed detail zone; radius 0 turns it off. Absent: the builder's rule. */
   detailZone?: { radius_m?: number; maxZoom?: number };
+  detailPolygons?: PlaceDetailPolygon[];
+  detailTiles?: PlaceDetailTile[];
+  /** Start and pilot; absent: on the longest runway (airports) or at the place's point. */
+  spawn?: SpawnSetting;
+  /** The RC pilot's square; absent: around the pilot. */
+  flyingArea?: PlaceFlyingArea;
   /** Build buildings, trees and water; absent: yes where the region has sources. */
   features?: boolean;
+  /** Which buildings are the airport's, and where no trees grow; absent: near the runways. */
+  featureAreas?: { airport?: AreaBox[]; treeless?: AreaBox[] };
   /** Download budget, MB; 0: no limit; absent: the default (DEFAULT_BUDGET_MB). */
   budget_mb?: number;
   created: string;
@@ -69,6 +96,45 @@ export function listSettings(): PlaceSettings[] {
     });
 }
 
+/** The place whose slug or airport code this is ('KGHG', 'GHG', 'marshfield'). */
+export function findSettings(code: string): PlaceSettings | null {
+  const c = code.trim().toUpperCase();
+  const slug = code.trim().toLowerCase();
+  const all = listSettings();
+  return all.find((s) => s.slug === slug)
+    ?? all.find((s) => s.code && (s.code === c || s.code === `K${c}` || `K${s.code}` === c))
+    ?? null;
+}
+
+/** What a place's last build chose, as settings: for a place built before it had a settings file. */
+export function settingsFromManifest(m: PlaceManifest): PlaceSettings {
+  const zone = m.detailZones?.[0];
+  const ring = (name: string) => m.imagery?.rings.find((r) => r.name === name)?.half_m;
+  const rings = { pilot: ring('pilot'), near: ring('near'), far: ring('far') };
+  const kind: PlaceKind = m.kind === 'airport' ? 'airport' : 'nature';
+  return {
+    slug: m.slug,
+    kind,
+    name: m.name,
+    ...(m.airport?.icao ? { code: m.airport.icao } : {}),
+    lat: m.origin.lat,
+    lon: m.origin.lon,
+    ...(m.tier ? { tier: m.tier } : {}),
+    ...(m.imagery?.rings[0] ? { imagerySourceId: m.imagery.rings[0].sourceId } : {}),
+    ...(m.worldReach_m ? { worldReach_km: m.worldReach_m / 1000 } : {}),
+    ...(m.imagery ? { rings: Object.fromEntries(Object.entries(rings).filter(([, v]) => v !== undefined)) } : {}),
+    ...(zone ? { detailZone: { radius_m: zone.radius_m, maxZoom: zone.maxZoom } } : {}),
+    ...(m.detailPolygons?.length ? { detailPolygons: m.detailPolygons } : {}),
+    ...(m.detailTiles?.length ? { detailTiles: m.detailTiles } : {}),
+    ...(m.flyingArea ? { flyingArea: m.flyingArea } : {}),
+    ...(m.features ? {} : { features: false }),
+    created: m.built,
+    updated: m.built,
+  };
+}
+
+const finite = (...v: unknown[]) => v.every((n) => typeof n === 'number' && Number.isFinite(n));
+
 /** Problems with a settings change, in plain words; empty when it may be saved. */
 export function checkSettings(s: Partial<PlaceSettings>): string[] {
   const errors: string[] = [];
@@ -76,6 +142,7 @@ export function checkSettings(s: Partial<PlaceSettings>): string[] {
   if (s.lat !== undefined && !(Number.isFinite(s.lat) && Math.abs(s.lat) <= 85)) errors.push('lat: -85 to 85');
   if (s.lon !== undefined && !(Number.isFinite(s.lon) && Math.abs(s.lon) <= 180)) errors.push('lon: -180 to 180');
   if (s.code !== undefined && !/^[A-Z0-9-]{2,10}$/.test(s.code)) errors.push('code: 2 to 10 letters or digits');
+  if (s.kind === 'airport' && s.code === undefined && s.slug !== undefined) errors.push('code: an airport needs its code');
   if (s.tier !== undefined && !['hero', 'high', 'medium', 'low'].includes(s.tier)) errors.push('tier: hero, high, medium or low');
   if (s.worldReach_km !== undefined && !(s.worldReach_km >= 0 && s.worldReach_km <= 60)) errors.push('worldReach_km: 0 to 60');
   for (const [k, v] of Object.entries(s.rings ?? {})) {
@@ -84,6 +151,17 @@ export function checkSettings(s: Partial<PlaceSettings>): string[] {
   const dz = s.detailZone;
   if (dz?.radius_m !== undefined && !(dz.radius_m >= 0 && dz.radius_m <= 10000)) errors.push('detailZone.radius_m: 0 to 10000');
   if (dz?.maxZoom !== undefined && !(Number.isInteger(dz.maxZoom) && dz.maxZoom >= 13 && dz.maxZoom <= 16)) errors.push('detailZone.maxZoom: 13 to 16');
+  if (s.origin !== undefined && !finite(s.origin.lat, s.origin.lon, s.origin.elevation_m)) errors.push('origin: lat, lon and elevation_m');
+  if (s.flyingArea !== undefined && !(finite(s.flyingArea.x, s.flyingArea.z, s.flyingArea.half_m) && s.flyingArea.half_m > 0)) {
+    errors.push('flyingArea: x, z and half_m');
+  }
+  const sp = s.spawn;
+  if (sp !== undefined) {
+    const ok = 'runway' in sp
+      ? typeof sp.runway === 'string' && finite(sp.start?.along, sp.start?.across, sp.pilot?.along, sp.pilot?.across, sp.pilot?.height)
+      : finite(...(sp.start ?? []), ...(sp.pilot ?? []), sp.heading_deg) && sp.start?.length === 2 && sp.pilot?.length === 2;
+    if (!ok) errors.push('spawn: a runway with start and pilot along and across, or start, pilot and heading_deg');
+  }
   if (s.budget_mb !== undefined && !(s.budget_mb >= 0 && s.budget_mb <= 2000)) errors.push('budget_mb: 0 (no limit) to 2000');
   return errors;
 }
@@ -91,11 +169,11 @@ export function checkSettings(s: Partial<PlaceSettings>): string[] {
 /** Fields whose value is null in a patch are reset to Default (removed). */
 export type SettingsPatch = { [K in keyof PlaceSettings]?: PlaceSettings[K] | null };
 
-export function saveSettings(slug: string, patch: SettingsPatch, base?: Omit<PlaceSettings, 'created' | 'updated'>): PlaceSettings {
+export function saveSettings(slug: string, patch: SettingsPatch, base?: Omit<PlaceSettings, 'created' | 'updated'> & Partial<PlaceSettings>): PlaceSettings {
   const now = new Date().toISOString();
   const was = readSettings(slug);
   if (!was && !base) throw new Error(`no settings for ${slug}`);
-  const next: Record<string, unknown> = { ...(was ?? { ...base, created: now }) };
+  const next: Record<string, unknown> = { ...(was ?? { created: now, ...base }) };
   for (const [k, v] of Object.entries(patch)) {
     if (k === 'slug' || k === 'created' || k === 'updated') continue;
     if (v === null) delete next[k];
@@ -112,4 +190,18 @@ export function saveSettings(slug: string, patch: SettingsPatch, base?: Omit<Pla
 
 export function deleteSettings(slug: string): void {
   rmSync(fileOf(slug), { force: true });
+}
+
+/** Where a place is, for the world-tile tools: its code, slug, frame origin and world reach, m. */
+export function placeLocation(code: string) {
+  const s = findSettings(code);
+  return s && {
+    icao: s.code ?? code,
+    slug: s.slug,
+    origin: s.origin ?? { lat: s.lat, lon: s.lon, elevation_m: 0 },
+    worldReach_m: (s.worldReach_km ?? DEFAULT_WORLD_KM) * 1000,
+    imagerySourceId: s.imagerySourceId,
+    spawn: s.spawn && 'runway' in s.spawn ? s.spawn : undefined,
+    name: s.name,
+  };
 }

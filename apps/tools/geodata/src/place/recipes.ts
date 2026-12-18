@@ -1,6 +1,6 @@
-// What the index cannot say about a place: where to stand and start, which photo rings to cut,
-// which footprint and land-cover services to ask, and how to read them. The airport itself
-// (position, elevation, runways) comes from data/index.sqlite (FAA NASR) by ICAO.
+// The builder's defaults by region: which photo rings to cut, which footprint and land-cover
+// services to ask, and how to read them. A place's own choices are in its settings
+// (place/settings.ts); the airport itself (position, elevation, runways) comes from data/index.sqlite.
 import type { FeatureRecipe, Stand } from './features.ts';
 
 /** A runway in the place's local frame: centre, heading from its first end to its second, length. */
@@ -84,65 +84,6 @@ const nearRunways = (runways: RunwayAxes[], within: number, past: number) => (x:
     const { along, across } = r.axes(x, z);
     return Math.abs(along) < r.length / 2 + past && Math.abs(across) < within;
   });
-
-export const RECIPES: PlaceRecipe[] = [
-  {
-    // Marshfield Municipal (George Harlow Field): the simulator's 'marshfield' map, rebuilt.
-    icao: 'KGHG',
-    slug: 'marshfield',
-    name: 'Marshfield Municipal (George Harlow Field)',
-    // The shipped map's origin (core marshfield.ts): the FAA reference point rounded, 8.9 ft.
-    origin: { lat: 42.097499, lon: -70.67302, elevation_m: 2.7 },
-    // On the runway's north-west half, 185 m before the middle, facing 24; the pilot on the
-    // grass between the runway and the parallel taxiway, near the apron.
-    spawn: { runway: '06/24', start: { along: -185, across: -8 }, pilot: { along: -200, across: -35, height: 1.7 } },
-    imagery: MA_IMAGERY,
-    features: () => {
-      // Runway axes as the map's tools always measured them: about the origin, 46.09° true.
-      const runway = (x: number, z: number) => {
-        const h = 46.09 * Math.PI / 180;
-        return { along: x * Math.sin(h) + z * Math.cos(h), across: x * Math.cos(h) - z * Math.sin(h) };
-      };
-      return {
-        ...MA_FEATURES,
-        airport: (x, z) => {
-          // The apron and hangars are 60-270 m north-west of the runway's middle third.
-          const { along, across } = runway(x, z);
-          return along > -420 && along < 120 && across < -60 && across > -270;
-        },
-        treeless: (x, z) => {
-          // Cleared for the runway (2016 land cover still has trees here): its sides up to the
-          // apron and the scrub south-east, and the approaches, 300 m past each end.
-          const { along, across } = runway(x, z);
-          return Math.abs(along) < 900 && across > -110 && across < 150;
-        },
-      };
-    },
-    worldReach_m: 10000,
-    vintage: MA_VINTAGE,
-  },
-  {
-    // Plymouth Municipal: two runways, 06/24 and 15/33. Start and pilot are a first guess,
-    // not yet checked against the photos.
-    icao: 'KPYM',
-    slug: 'plymouth',
-    name: 'Plymouth Municipal',
-    spawn: { runway: '06/24', start: { along: -560, across: 0 }, pilot: { along: -200, across: -45, height: 1.7 } },
-    imagery: MA_IMAGERY,
-    features: (runways) => ({
-      ...MA_FEATURES,
-      airport: nearRunways(runways, 300, 0),
-      treeless: nearRunways(runways, 110, 300),
-    }),
-    worldReach_m: 10000,
-    vintage: MA_VINTAGE,
-  },
-];
-
-export const findRecipe = (code: string) => {
-  const c = code.trim().toUpperCase();
-  return RECIPES.find((r) => r.icao === c || r.icao === `K${c}` || r.slug === code.trim().toLowerCase());
-};
 
 export interface RingSpec {
   name: string;

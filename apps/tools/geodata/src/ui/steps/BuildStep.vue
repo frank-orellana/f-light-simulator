@@ -31,7 +31,7 @@ const next = computed(() => {
   const rings = rec.value.rings.map((r) => ({ ...r, half: s.value.rings?.[r.name as 'pilot'] ?? r.half }));
   const dz = rec.value.detailZone;
   const zone = dz ? { ...dz, ...(s.value.detailZone ?? {}) } : null;
-  const world_m = (s.value.worldReach_km ?? (props.detail.poi.recipe?.worldReach_m ?? 10000) / 1000) * 1000;
+  const world_m = (s.value.worldReach_km ?? props.detail.defaultWorld_km) * 1000;
   return { rings, zone: zone && zone.radius_m > 0 ? zone : null, world_m };
 });
 onMounted(() => { view.next = next.value; });
@@ -95,7 +95,7 @@ const elapsed = (a: string, b?: string) => Math.max(0, Math.round(((b ? +new Dat
     <template v-else>
       <div v-if="job?.status === 'done'" class="notice">{{ t.build.done(when(job.finishedAt)) }} <a @click="go({ page: 'place', slug: s.slug, step: 'release' })">{{ t.build.toRelease }}</a></div>
       <p class="lead">{{ t.build.lead(s.code ?? s.name) }}</p>
-      <div v-if="s.kind !== 'airport' || !s.code" class="notice err">{{ t.build.onlyAirports }}</div>
+      <div v-if="s.kind === 'airport' && !s.code" class="notice err">{{ t.build.noCode }}</div>
       <div class="sum">
         <div class="li"><span class="k">{{ t.steps.names.photos }}</span><span class="v">{{ name(nextSource) }}</span><span v-if="changes.photos" class="chg" :data-tip="changes.photos">{{ t.build.changed }}</span></div>
         <div class="li"><span class="k">{{ t.areas.tier }}</span><span class="v">{{ t.tiers[s.tier ?? 'high'] }}</span></div>
@@ -115,7 +115,7 @@ const elapsed = (a: string, b?: string) => Math.max(0, Math.round(((b ? +new Dat
     </template>
     <template #primary>
       <button v-if="running" class="btn danger" :data-tip="t.build.stopTip" @click="stop">{{ t.common.stop }}</button>
-      <button v-else class="btn pri big" :disabled="busyElsewhere || s.kind !== 'airport' || !s.code" :data-tip="busyElsewhere ? t.build.busy : t.build.buildTip" @click="build">
+      <button v-else class="btn pri big" :disabled="busyElsewhere || (s.kind === 'airport' && !s.code)" :data-tip="busyElsewhere ? t.build.busy : t.build.buildTip" @click="build">
         {{ pl ? t.places.rebuild : t.build.build }}
       </button>
     </template>

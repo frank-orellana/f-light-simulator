@@ -6,7 +6,7 @@
 // Default output: places/tiles/terrain (data/places, or F_LIGHT_PLACES).
 import { join } from 'node:path';
 import { PLACES_DIR } from './paths.ts';
-import { findRecipe } from './place/recipes.ts';
+import { placeLocation } from './place/settings.ts';
 import { network } from './place/tiles.ts';
 import { bakeWorldTiles } from './place/worldTerrain.ts';
 import { openIndex } from './db.ts';
@@ -23,7 +23,7 @@ function locate(arg: string | undefined) {
     return { name: `${lat},${lon}`, origin: { lat, lon, elevation: 0 }, reach: undefined };
   }
   if (!arg) throw new Error('usage: world-terrain <ICAO | lat,lon> [radius km] [--out=dir] [--offline]');
-  const recipe = findRecipe(arg);
+  const recipe = placeLocation(arg);
   const code = (recipe?.icao ?? arg).toUpperCase();
   const row = openIndex().prepare('SELECT lat, lon FROM airports WHERE icao = ? OR id = ? ORDER BY (icao = ?) DESC LIMIT 1')
     .get(code, code.replace(/^K/, ''), code) as { lat: number; lon: number } | undefined;

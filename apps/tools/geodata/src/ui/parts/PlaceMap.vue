@@ -110,7 +110,7 @@ function drawAreas(): void {
     }
   }
   groups.world!.clearLayers();
-  const reach = pl?.worldReach_m ?? (props.detail.settings.worldReach_km != null ? props.detail.settings.worldReach_km * 1000 : poi.value.recipe?.worldReach_m ?? 10000);
+  const reach = pl?.worldReach_m ?? (props.detail.settings.worldReach_km != null ? props.detail.settings.worldReach_km * 1000 : props.detail.defaultWorld_km * 1000);
   if (view.layers.world) tip(L.circle([origin.value.lat, origin.value.lon], { renderer, radius: reach, color: COLOURS.world, weight: 2, dashArray: '2 6', fill: false }), t.map.world(reach)).addTo(groups.world!);
   drawRange();
   groups.next!.clearLayers();

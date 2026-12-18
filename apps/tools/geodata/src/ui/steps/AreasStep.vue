@@ -43,7 +43,7 @@ function setZone(key: 'radius_m' | 'maxZoom', value: string): void {
   else z[key] = Number(value);
   void save({ detailZone: Object.keys(z).length ? z : null });
 }
-const defaultWorldKm = computed(() => Math.round((poi.value.recipe?.worldReach_m ?? 10000) / 1000));
+const defaultWorldKm = computed(() => props.detail.defaultWorld_km);
 
 // RC pilot range: edited on the map, saved straight into the built place.json.
 const range = computed(() => view.area ?? pl.value?.flyingArea ?? rec.value?.flyingArea ?? null);

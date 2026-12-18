@@ -13,7 +13,7 @@ const emit = defineEmits<{ reload: [] }>();
 const s = computed(() => props.detail.settings);
 const f = computed(() => props.detail.poi.place?.features ?? null);
 const regional = computed(() => props.detail.poi.regionalFeatures);
-const available = computed(() => Boolean(props.detail.poi.recipe || regional.value?.hasFeatures));
+const available = computed(() => Boolean(regional.value?.hasFeatures));
 const name = (id: string | undefined) => (id ? store.sources.find((x) => x.id === id)?.name ?? id : '—');
 const from = (kind: 'trees' | 'buildings' | 'water') => (f.value?.[kind] ? name(f.value[kind]!.sourceId) : available.value ? t.scenery.nextBuild : t.scenery.noSource);
 async function setFeatures(on: boolean): Promise<void> {

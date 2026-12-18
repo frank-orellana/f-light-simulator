@@ -16,17 +16,10 @@ is not built yet is greyed out with "Later" in the UI:
       area Bundled or Streamed. Needs the decision text below ("Two-tier ground imagery") changed
       first, then the builder baking tiles per area and the game reading bundled tiles
       (`MAX_DETAIL_ZOOM` above 15). Until then Areas shows today's rings and streamed area.
-- [ ] Build places that are not airports (Nature, City, Field): the builder takes only an ICAO.
-- [ ] "Default" for photos and detail level: the builder keeps the last build's source and tier
-      when no flag is given, so after choosing one and going back to Default, a rebuild keeps the
-      chosen one. Pass the default explicitly, or let the builder drop the last build's choice.
-- [ ] Recipes (`src/place/recipes.ts`) into per-place settings, so Delete everything removes them
-      and every setting of a place is in one file.
 - [ ] Spots: a `spawns` list in `place.json` (kind, start, heading, pilot, range, default), with
       helpers from runway ends and gates; the game picks one by aircraft. Schema bump.
 - [ ] Flying "Inside an area": every view kept inside a drawn area (the game limits only RC today).
 - [ ] Size estimate of the next build before building (Areas and Build show the current build).
-- [ ] "No photos" for a place (terrain only, world photos): a builder option.
 - [ ] Deep links: the game opening a place to fly (`?place=`), the track builder's `?map=<place>`
       for "New track here"; race tracks drawn on the place's map.
 - [ ] Scenery fixes saved in `place.json`: no buildings here, hide one, trees here / no trees
