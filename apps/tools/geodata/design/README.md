@@ -110,8 +110,7 @@ with a level and *Bundled* or *Streamed*:
 - Why coarser levels too: from far away the game draws one coarse tile, not the sharp tiles inside it.
   Baking z17, z16, z15 above a z18 area keeps it sharp-looking from 1,000 ft without streaming; each
   level is a quarter of the one below, so together they add about a third.
-- Detail levels fill in starting areas: High = Runways z18 bundled (drawn from the FAA runways
-  plus 60 m), Airport z16 bundled, Around 3 km z15 streamed. Hero goes to z19/z17, 5 km.
+- Detail levels fill in starting areas: High = Low flying z18 bundled (from the spots and the runway sides), Airport z16 bundled, Around 3 km z15 streamed. Hero goes to z19/z17, 5 km.
 
 What it needs in the game: `MAX_DETAIL_ZOOM` above 15 (to 19), and the tile loader looking in the
 place's bundled tiles before streaming. This reverses two lines of "Two-tier ground imagery" in the
@@ -137,6 +136,44 @@ z17 44 cm, 228 m · z18 22 cm, 114 m · z19 11 cm, 57 m. A level can't pass the 
   always come from FAA NASR.
 
 
+
+
+## Defaults
+
+Every setting offers **Default · <value>** first: what the builder uses now for this kind of place and
+detail level, with the value shown. A place on Default follows builder updates (for example terrain:
+today AWS Terrarium to z15, about 5 m, from USGS 3DEP 10 m data in the US; when a 1 m LiDAR source is
+added, areas on Default get it at the next rebuild). A value you pick stays fixed for that place, is
+shown in bold and has a reset link. In place.json, absent means Default.
+
+## Low flying (was "Runways")
+
+The runway layer draws the runway surface itself (pavement, markings), and taxiways are drawn too, so a
+very sharp photo under the runway is mostly hidden. What needs sharp photos is where the camera is
+near the ground: the grass and shoulders beside the runways, the approach ends, and around the pilot
+and takeoff spots. So the area is **Low flying**, made from the **spots** (a circle per pilot and
+takeoff) plus, at airports, the runway sides and approach ends. Tiles are square (114 m at z18), so a
+strip along a runway still covers the runway and about 50 m each side. The same rule works for any
+place: no runways, still spots.
+
+## Kinds of place
+
+A place has a kind, guessed when it is created and changeable in Overview. The kind only sets the
+starting areas, spots and scenery defaults; all steps are the same for every kind.
+
+| | Airport | Nature (Grand Canyon) | City (Boston) | Field |
+|---|---|---|---|---|
+| Low flying | spots + runway sides, z18 | spots (viewpoints), z17 | spots (park, helipad), z18 | pilot spot, z17 |
+| Main area | Airport z16 | drawn section, terrain sharper than photos | Downtown z17, coarser terrain | — |
+| Streamed around | 3 km z15 | rest of the area z14 | metro z15 | — |
+| World around | 10 km | 30 km (far views) | 10 km | 5 km |
+| Spots | runway ends, gates | in the air (height, speed), viewpoints, nearby airport | park, helipad, in the air | one pilot spot |
+| Scenery defaults | taxiways bundled | trees by region, rivers | buildings first, roads and bridges, landmark models (later) | trees, buildings |
+
+Places can overlap (Boston and KBOS, Grand Canyon and KGCN): shared tiles are fetched and stored once,
+and the area list says how many are shared. A nature place can offer a nearby airport place as a ground
+start. Big places can go over the 15 MB budget; the size bar says so and suggests streaming an area
+instead (or a separate budget per kind).
 
 ## Published vs bundled
 
