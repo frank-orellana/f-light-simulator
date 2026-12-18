@@ -887,9 +887,9 @@ function useAircraft(id: string, keepPlace = false) {
     session.setAircraft(model);
   }
 }
-/** Dev-only 3D POI Preview mode (?preview=<slug>): opens straight into the 3D scene with dev HUD. */
+/** Dev-only 3D POI Preview mode (?preview=<slug>): opens straight into the 3D scene with dev HUD; &fly starts flying, not on the free camera. */
 const previewSlug = ref(import.meta.env.DEV ? (new URLSearchParams(location.search).get('preview')?.trim() || '') : '');
-const previewFreeCamera = ref(true);
+const previewFreeCamera = ref(!new URLSearchParams(location.search).has('fly'));
 const previewTelemetry = ref(false);
 const previewLayers = reactive<DebugLayers>({
   trees: true, buildings: true, runways: true, worldTerrain: true, markers: true, wireframe: false, fog: true,
