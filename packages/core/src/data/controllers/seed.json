@@ -7316,7 +7316,7 @@
     "key": "xr:meta-quest-touch-plus:left",
     "standard": false,
     "axes": 4,
-    "buttons": 8,
+    "buttons": 13,
     "platform": "webxr"
    },
    "channels": [
@@ -7444,32 +7444,30 @@
     },
     {
      "input": "meta-quest-3-touch-plus-left/thumbrest",
-     "channel": 10,
-     "status": "looked_up",
+     "channel": 14,
+     "status": "guessed",
      "sources": [
       {
-       "kind": "web",
-       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
-       "at": "2026-12-14",
-       "title": "WebXR input profiles: meta-quest-touch-plus"
+       "kind": "app",
+       "at": "2026-12-18",
+       "note": "Button 10 rose with the thumb near the stick; not clearly the thumb rest. Check in the manager's VR check."
       }
      ]
     },
     {
      "input": "meta-quest-3-touch-plus-left/menu",
-     "channel": 11,
-     "status": "looked_up",
+     "channel": 16,
+     "status": "guessed",
      "sources": [
       {
-       "kind": "web",
-       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
-       "at": "2026-12-14",
-       "title": "WebXR input profiles: meta-quest-touch-plus"
+       "kind": "app",
+       "at": "2026-12-18",
+       "note": "Read from the owner's Quest 3 remotes in the game's VR test (Quest browser 158): 4 axes, 13 buttons on the left and 12 on the right; buttons 7 to 9 are analog finger sensors (they rise as the hand closes), Menu is button 12."
       }
      ]
     }
    ],
-   "notes": "From the WebXR input profile registry. Not yet checked on the real remotes (docs/TODO.md, Quest 3).",
+   "notes": "From the WebXR input profile registry, with the button count, Menu and the thumb rest corrected from the real remotes (2026-12-18, Quest browser 158): the registry lists 7 or 8 buttons, the Quest browser sends 12 or 13. Trigger, grip, stick press, X and Y (A and B) were seen where the registry has them. Not yet saved as tested in the manager's VR check.",
    "status": "looked_up",
    "sources": [
     {
@@ -7483,6 +7481,11 @@
      "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
      "at": "2026-12-14",
      "title": "W3C WebXR Gamepads Module"
+    },
+    {
+     "kind": "app",
+     "at": "2026-12-18",
+     "note": "Read from the owner's Quest 3 remotes in the game's VR test (Quest browser 158): 4 axes, 13 buttons on the left and 12 on the right; buttons 7 to 9 are analog finger sensors (they rise as the hand closes), Menu is button 12."
     }
    ],
    "editedBy": "seed",
@@ -7495,7 +7498,7 @@
     "key": "xr:meta-quest-touch-plus:right",
     "standard": false,
     "axes": 4,
-    "buttons": 7,
+    "buttons": 12,
     "platform": "webxr"
    },
    "channels": [
@@ -7622,19 +7625,18 @@
     },
     {
      "input": "meta-quest-3-touch-plus-right/thumbrest",
-     "channel": 10,
-     "status": "looked_up",
+     "channel": 14,
+     "status": "guessed",
      "sources": [
       {
-       "kind": "web",
-       "url": "https://github.com/immersive-web/webxr-input-profiles/blob/main/packages/registry/profiles/meta/meta-quest-touch-plus.json",
-       "at": "2026-12-14",
-       "title": "WebXR input profiles: meta-quest-touch-plus"
+       "kind": "app",
+       "at": "2026-12-18",
+       "note": "Button 10 rose with the thumb near the stick; not clearly the thumb rest. Check in the manager's VR check."
       }
      ]
     }
    ],
-   "notes": "From the WebXR input profile registry. Not yet checked on the real remotes (docs/TODO.md, Quest 3).",
+   "notes": "From the WebXR input profile registry, with the button count, Menu and the thumb rest corrected from the real remotes (2026-12-18, Quest browser 158): the registry lists 7 or 8 buttons, the Quest browser sends 12 or 13. Trigger, grip, stick press, X and Y (A and B) were seen where the registry has them. Not yet saved as tested in the manager's VR check.",
    "status": "looked_up",
    "sources": [
     {
@@ -7648,6 +7650,11 @@
      "url": "https://www.w3.org/TR/webxr-gamepads-module-1/",
      "at": "2026-12-14",
      "title": "W3C WebXR Gamepads Module"
+    },
+    {
+     "kind": "app",
+     "at": "2026-12-18",
+     "note": "Read from the owner's Quest 3 remotes in the game's VR test (Quest browser 158): 4 axes, 13 buttons on the left and 12 on the right; buttons 7 to 9 are analog finger sensors (they rise as the hand closes), Menu is button 12."
     }
    ],
    "editedBy": "seed",

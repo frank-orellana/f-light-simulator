@@ -241,6 +241,11 @@ looked-up one from the seed. The Quest's flat browser does not list the remotes 
 so they can only be read inside VR. `input/xrRead.ts` reads them the same way for the game and
 the manager.
 
+The real remotes send more than the registry lists (seen 2026-12-18, Quest browser 158): 13
+buttons on the left and 12 on the right, not 8 and 7. Buttons 7 to 9 are analog finger sensors
+that rise as the hand closes round the remote, so nothing that must not fire by itself goes on
+them; the left Menu is button 12. The seed has these; the thumb rest is still a guess.
+
 **The VR check** (the manager): open the manager in the Quest browser and press **Check in VR**
 under **Quest remotes in VR**. It enters immersive VR over a plain floor (`apps/tools/controller/src/
 vrCheck.ts`). A board under the view (`apps/web/src/render/xrBoard.ts`) lists each remote's
