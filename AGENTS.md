@@ -19,6 +19,9 @@ Use these rather than one-off scripts (all: docs/TOOLS.md; options: `--help`). `
 tests. `pnpm ship`: pull, check, push. `pnpm shot`: a picture of the game. `pnpm bench`, `pnpm prof`:
 performance. `pnpm stats`: telemetry. When adding or changing a root `package.json` script or its
 CLI options, update `dev-console.json` so the developer console shows accurate descriptions and parameters.
+Before starting a dev, preview, API, or tool server yourself, ping `http://127.0.0.1:5190/console-api/health`;
+if the developer console is running, inspect and start/restart/stop services through its HTTP API
+(`apps/tools/console/API.md`) instead of launching duplicate servers.
 
 ## Rules
 - Use pnpm only.
