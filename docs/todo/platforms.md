@@ -146,7 +146,8 @@ before building further.
       a gamepad or real radio without UI (DONE.md). Could ship as a web app in the Meta store.
       Remaining:
       - [ ] Supported immersive flight.
-      - [ ] Measure frame rate (72–90 fps, drawn per eye).
+      - [P] Measure frame rate (72–90 fps, drawn per eye): reports from VR carry `xr` and the
+        eyes' pixels, and `pnpm stats` lists them apart ("high VR"). Needs a flight in the headset.
       - [ ] In-world UI (the DOM is not visible in immersive VR).
       - [P] Headset cameras for Ground and Cockpit: the headset rides a seat per view (the
         pilot's spot, or the eye on the aircraft); Reset view recentres. Untried on a headset.

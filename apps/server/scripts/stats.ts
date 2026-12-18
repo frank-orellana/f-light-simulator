@@ -61,7 +61,7 @@ const devices = new Map<string, { installs: Set<string>; seconds: number; frames
 for (const { install_id, app_version, payload } of all<{ install_id: string; app_version: string; payload: string }>(
   `SELECT install_id, app_version, payload FROM events WHERE type = 'performance' AND received_at > ? ORDER BY received_at`, since)) {
   const p = JSON.parse(payload) as Performance;
-  const key = [gpuName(p.gpu), p.browser ?? '?', p.preset].join('|');
+  const key = [gpuName(p.gpu), p.browser ?? '?', p.xr ? `${p.preset} VR` : p.preset].join('|');
   let d = devices.get(key);
   if (!d) devices.set(key, d = { installs: new Set(), seconds: 0, frames: 0, slow: 0, min: Infinity, version: '', views: new Map() });
   d.installs.add(install_id);

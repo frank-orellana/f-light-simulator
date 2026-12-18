@@ -226,8 +226,10 @@ let vr: Awaited<ReturnType<typeof enterVr>> | null = null;
 if (xrTest) void canEnterVr().then((ok) => { vrReady.value = ok; });
 async function startVr() {
   if (!renderer || inVr.value) return;
+  reportFrames(); // what was measured belongs to the flat screen
   try {
     vr = await enterVr(renderer.scene, () => xrRemotes.value, () => {
+      reportFrames(); // while vr is still set: the report is VR's
       xrSource.detach();
       renderer?.setVr(null);
       inVr.value = false;
@@ -1440,8 +1442,11 @@ function reportFrames() {
   const totals = frameStats.take(), views = viewCosts.take();
   if (!totals || totals.seconds < MIN_REPORT || !renderer) return;
   const g = profile.value.graphics;
+  // In VR: the headset's frames, both eyes' pixels.
+  const layer = vr?.session.renderState.baseLayer;
+  const drawn = layer ? { width: layer.framebufferWidth, height: layer.framebufferHeight, xr: true } : {};
   track({
-    type: 'performance', ...totals, ...renderer.info(), preset: presetOf(g), autoPreset: g.autoPreset,
+    type: 'performance', ...totals, ...renderer.info(), ...drawn, preset: presetOf(g), autoPreset: g.autoPreset,
     browser: browserSummary(), cores: navigator.hardwareConcurrency || undefined, memory: deviceMemory(),
     aircraft: profile.value.flight.aircraft, shadows: g.shadows, scenery: g.scenery, views,
     page: Math.round(performance.now() / 1000),

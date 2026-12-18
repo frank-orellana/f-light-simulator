@@ -90,13 +90,15 @@ export type TelemetryEvent =
     // Frame rate over a stretch of flying (pauses excluded), measured in 1-second windows:
     // fps.min and fps.max are the slowest and fastest windows. slow: share of frames over
     // 50 ms (stutter). radioScreen: share of the time the radio screen was drawn.
-    // width and height: pixels drawn. Device details are coarse: no user agent.
+    // width and height: pixels drawn (in VR, both eyes' together). xr: in immersive VR.
+    // Device details are coarse: no user agent.
     type: 'performance'; at: number; seconds: number;
     fps: { avg: number; min: number; max: number }; slow: number;
     preset: GraphicsPreset | 'custom'; autoPreset: boolean; radioScreen: number;
     width: number; height: number; browser?: string; gpu?: string; cores?: number; memory?: number;
     aircraft?: string; shadows?: ShadowDetail; scenery?: SceneryDetail; views?: Record<string, ViewCost>;
     page?: number; // seconds since the page loaded: whether it runs the latest code
+    xr?: boolean;
   }
   | {
     // How long an aircraft model took to show, ms: download (or bytes fetched before),
@@ -228,7 +230,8 @@ function validEvent(e: unknown): e is TelemetryEvent {
         && optStr(e.aircraft, LIMITS.text)
         && (e.shadows === undefined || SHADOW_DETAILS.includes(e.shadows as ShadowDetail))
         && (e.scenery === undefined || SCENERY_DETAILS.includes(e.scenery as SceneryDetail))
-        && validViews(e.views) && optNum(e.page, 0, 1e7);
+        && validViews(e.views) && optNum(e.page, 0, 1e7)
+        && (e.xr === undefined || typeof e.xr === 'boolean');
     }
     case 'model_load':
       return str(e.model, LIMITS.text) && MODEL_PLACES.includes(e.where as ModelPlace)
@@ -294,7 +297,7 @@ const FIELDS: Record<TelemetryEvent['type'], string[]> = {
   tutorial_finish: ['type', 'at', 'tutorial', 'aircraft', 'completed', 'stepReached', 'attempts', 'seconds', 'xr'],
   performance: [
     'type', 'at', 'seconds', 'fps', 'slow', 'preset', 'autoPreset', 'radioScreen',
-    'width', 'height', 'browser', 'gpu', 'cores', 'memory', 'aircraft', 'shadows', 'scenery', 'page',
+    'width', 'height', 'browser', 'gpu', 'cores', 'memory', 'aircraft', 'shadows', 'scenery', 'page', 'xr',
   ],
   model_load: [
     'type', 'at', 'model', 'where', 'first', 'download', 'parse', 'compile', 'total', 'bytes',

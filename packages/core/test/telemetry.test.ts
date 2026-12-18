@@ -127,6 +127,10 @@ test('accepts frame-rate reports, keeping known fields only', () => {
   assert.equal(validateBatch(batch([{ ...perf, slow: 2 }])).ok, false);
   assert.equal(validateBatch(batch([{ ...perf, preset: 'best' }])).ok, false);
   assert.equal(validateBatch(batch([{ ...perf, fps: { avg: Infinity, min: 0, max: 0 } }])).ok, false);
+  const vr = validateBatch(batch([{ ...perf, xr: true }]));
+  assert.ok(vr.ok);
+  assert.equal((vr.batch.events[0] as { xr?: boolean }).xr, true);
+  assert.equal(validateBatch(batch([{ ...perf, xr: 'yes' }])).ok, false);
 });
 
 test('accepts model load times, keeping known fields only', () => {
