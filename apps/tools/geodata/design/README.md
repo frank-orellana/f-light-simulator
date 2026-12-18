@@ -25,16 +25,17 @@ The tool is about **places**, so there are only two levels:
 
 1. **Places** (home): the list of places, with one plain status and one "next" button each.
    Batch actions work on ticked rows. The attention banner offers "Fix all".
-2. **A place**, worked through in 6 steps, left to right:
+2. **A place**, worked through in 7 steps, left to right:
 
 | Step | Question it answers | What the map shows |
 |---|---|---|
 | Overview | What does the current build have? Version, builder, photos, areas, scenery, size by part, licences, files; plus the airport (runways, radio, landmarks) | The current build |
 | Photos | Which aerial imagery? | The selected source, with a compare slider |
 | Areas | Where may aircraft fly, and where is the ground sharper? | Sharp areas and their tiles, RC pilot range |
-| Scenery | Taxiways, buildings, water, trees | Taxiways, trees, no-tree areas, water fixes |
+| Spots | Where each kind of aircraft starts and its pilot stands | Start and pilot markers, RC range |
+| Scenery | Taxiways, roads, buildings, water, trees, objects: source + your changes | Taxiways, trees, no-tree areas, water fixes |
 | Build | Build it (or rebuild) | What the next build covers vs. the current one |
-| Ship | Put it in the app, and in which builds | The built place |
+| Release | Publish online, and which app builds bundle it; unpublish and unbundle | The built place |
 
 Every row of the Places list opens the place at Overview (whole row, or its Open button);
 the coloured button next to Open is only the next thing to do.
@@ -45,7 +46,7 @@ where they were right, and shortened or rewritten in plain words where they were
 The step bar shows where each step stands (done, current, needs attention) with a one-line summary,
 so you can jump straight to the step you need.
 
-**Sources** and **Tile archive** move to a library at the top level. They are reference and
+**Sources** and **Storage** (was the Raw Tile Archive) move to the top level. They are reference and
 admin pages, not part of building a place.
 
 ## Rules the design follows
@@ -71,7 +72,7 @@ admin pages, not part of building a place.
 | Step 2 Imagery + "Check coverage" + "Use" | Place › Photos (auto-check, the selected row is used) |
 | Imagery/Terrain/All pills | Gone from Photos; Sources page filters |
 | "Show not recommended" checkbox | "N more can't ship · show" row |
-| Raw Tile Archive card, "Select tiles" map mode, Saved tile jobs | Tile archive page |
+| Raw Tile Archive card, "Select tiles" map mode, Saved tile jobs | Storage › Raw downloads (Storage also shows the tile cache by source and place, and frees unused space) |
 | POI panel: identifiers, runways table, taxiways | Place › Airport |
 | Imagery rings & streaming detail (radius, max zoom) | Areas › sharp areas (level, Bundled/Streamed) |
 | Flying area editor | Areas › Flying (Anywhere / Inside an area) and RC pilot range |
@@ -82,7 +83,7 @@ admin pages, not part of building a place.
 | Build / Stop / progress | Build screen, then the Building screen |
 | Sync to App (Bundle), shippable, sync badges | Place › Ship (licence checklist, three-stage strip) |
 | Files, sources & licences, build cache | Overview; Ship › Licences |
-| Tile downloads & SQLite assets of a POI | Tile archive page, filtered to the place |
+| Tile downloads & SQLite assets of a POI | Storage page, filtered to the place |
 | Nearby landmarks | Place › Airport |
 | Show build on map, Preview changes on map | Build › map legend: "What will be built" / "Last build" |
 | 3D Preview | Place header: "Open in 3D" |
@@ -106,6 +107,9 @@ with a level and *Bundled* or *Streamed*:
 - **Streamed**: only the shape and level go into place.json (what `detailZones` etc. are today);
   the game fetches tiles near the camera (geodata in dev, CDN in prod) and keeps them in its cache.
 - Terrain follows the same areas, up to its own limit (Terrarium z15).
+- Why coarser levels too: from far away the game draws one coarse tile, not the sharp tiles inside it.
+  Baking z17, z16, z15 above a z18 area keeps it sharp-looking from 1,000 ft without streaming; each
+  level is a quarter of the one below, so together they add about a third.
 - Detail levels fill in starting areas: High = Runways z18 bundled (drawn from the FAA runways
   plus 60 m), Airport z16 bundled, Around 3 km z15 streamed. Hero goes to z19/z17, 5 km.
 
@@ -131,6 +135,84 @@ z17 44 cm, 228 m · z18 22 cm, 114 m · z19 11 cm, 57 m. A level can't pass the 
   layer with the OSM credit, never in place.json, so the ODbL separation holds. The only source
   today is OpenStreetMap via OpenFreeMap; the FAA publishes no taxiway shapes. Runway markings
   always come from FAA NASR.
+
+
+
+## Published vs bundled
+
+Two separate decisions, shown separately everywhere (Places list "Available" column, Overview,
+Release step):
+
+- **Online (published)**: listed in the online places index (R2 behind the CDN in prod; this
+  tool's local index in dev via `PLACES_BASE_URL`). Every build sees it and downloads it when picked.
+  Turning it off unpublishes it: new players can't get it, players who have it keep it until their
+  cache drops it, and every bundle is turned off too.
+- **Bundled in** Web / Android / Steam (`bundleIn`): also packed inside that build, offline from the
+  first launch. Needs Online, so the same version is everywhere. Turning one off leaves the place out
+  of that build's next package; it stays downloadable while online.
+
+A place can be online and bundled nowhere (KOWD in the mockup). Changes are listed under
+"What will happen" and applied by one button. Online changes right away; bundles at each
+build's next packaging.
+
+Today's "Sync to App (Bundle)" copies the place into `apps/web/public/places/`, which is closest to
+"bundled in every build". Publishing online needs the production hosting item of the to-do, so until
+then the Online switch can only stand for the local dev index.
+
+**Deleting**, two levels (Overview footer and the row "⋯" menu):
+- *Delete build*: removes `data/places/<slug>/`, keeps settings, can be built again; releases stay.
+- *Delete everything*: build, settings and recipe, plus cached tiles no other place uses. It has to be
+  unpublished and unbundled first. The game then shows the airport as it does today without a place:
+  a basic airport from its airport search (`fieldMapFromAirport`), with runways from the airport index
+  and streamed world terrain, photos and taxiways. Recipes in `src/place/recipes.ts` are code; to delete
+  one from the UI, recipes would move into per-place settings in `data/` (the redesign assumes that).
+
+**Versions in Available**: green = the latest build is there; orange with a number (e.g. "Android v7")
+= an older version is there; grey = not there. Build targets come from one list, so desktop, Xbox and
+others appear in the Places column, Overview and Release without design changes. Statuses are named after the build
+("Up to date", "Built with old builder", "Newer than released", "Not released", "Not built"); where it
+is available is a separate column, so one word never has to mean both.
+
+## World around
+
+The "±10 km" is `worldReach_m: 10000`, set in the recipes and in `buildPlace.ts`. Today it can be
+changed only per run (`pnpm build-place KGHG --world=km`), not in the UI or place.json. It is how far
+the builder bakes coarse world tiles (terrain, photos, distant trees, z9–z13) around the place, so the
+horizon is there offline. Separately, the game streams world tiles within 12 km of the camera
+(`WORLD_TILES.reach` in core, fixed). In the design it becomes the fourth area, **World around**,
+always present, with a radius to choose (5, 10, 20 km).
+
+## Spots
+
+Today `place.json` has one `spawn` (start, heading, pilot). `droneStart` exists only on the
+hand-written maps in core. Proposal: a `spawns` list with
+`{ kind: 'airplane' | 'rc' | 'drone' | 'helicopter', name, start, heading_deg, pilot?, range_m?, default? }`.
+Helpers make them from runway ends (thresholds, after displaced thresholds, with the runway heading) and
+gates. A kind without spots uses another kind's (shown as "Uses Airplanes › Ramp"). The RC range moves
+from Flying to each RC or drone spot. Needs a `schema` bump and the game picking the spot by aircraft.
+
+## Race tracks
+
+Overview lists the tracks whose `map` is this place (`packages/core/src/data/tracks/*.json`) and can
+show them on the map, read-only. "Edit ↗" opens the track builder at `localhost:5180/?track=<id>`.
+"New track here" needs the builder to accept a `?map=<place>` parameter (it doesn't yet).
+
+## Content for later
+
+All of them fit the Scenery pattern: each layer comes **from a source**, plus **your changes**
+(add, remove an area, hide one item), saved in place.json and always shippable because they're yours.
+
+| Later | Where |
+|---|---|
+| Simple custom buildings (footprint, height, roof) | Scenery › Buildings › Simple building |
+| Imported building models (glTF) | Scenery › Buildings › Model |
+| No buildings here (e.g. buildings on water), hide one building | Scenery › Buildings |
+| More or less terrain detail per area, or flat | Areas › each area's Terrain level (Flat = today's `flatten`) |
+| Streets and bridges, from a source and drawn | Scenery › Roads & bridges (OSM roads stay a separate ODbL layer) |
+| Objects: playgrounds, fountains, windsocks, any model | Scenery › Objects |
+
+Models are imported, optimised and given LODs in the asset pipeline tool (`apps/tools/asset-pipeline`),
+which acts as the library; geodata only places them. Race gates stay in the track builder.
 
 ## Planned work (docs/todo/geodata.md) that fits in this layout
 
