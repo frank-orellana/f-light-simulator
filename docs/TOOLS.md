@@ -132,6 +132,8 @@ A clean checkout omits generated tiles. These numbers describe this checkout onl
 `bench`, `shot`, `prof` and `preview:smoke` need Playwright's Chromium, once:
 `pnpm --filter @f-light/web exec playwright install chromium` (`pnpm bootstrap` does it). Their
 pictures and numbers go to `apps/web/.perf` (not in git). More on them: PERFORMANCE.md.
+The smoke test also takes `--browser firefox` or `--browser webkit` after a
+`playwright install firefox` or `webkit`, as GitHub does on pull requests.
 
 ## Pictures
 `pnpm shot` takes a view (`chase`, `cockpit`, `onboard`, `ground`), a scene of the benchmark

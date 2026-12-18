@@ -68,9 +68,9 @@ platforms it affects. Sound and full screen on the keyboard are in [Screen and s
       (below) whether phones and computers get an installable site. *Web.*
       - [ ] Frank, 2026-12-18: the sim needs to work offline.
       - [ ] Save logs while offline and submit them later.
-- [ ] Browser tests: the Playwright tests run in Chromium only. Run the smoke test (welcome to free
-      flight, Full screen, a setting kept after reload) in Firefox and WebKit too. *Firefox,
-      Safari.*
+- [P] Browser tests: run the smoke test in Firefox and WebKit too. *Firefox, Safari.*
+      - [x] Welcome to free flight in Firefox and WebKit on pull requests (`smoke --browser`).
+      - [ ] Full screen, and a setting kept after reload, in all three engines.
 
 ## Mobile
 
