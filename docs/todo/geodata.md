@@ -10,6 +10,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       FType 466). Its service answered some requests with 502 on 2026-12-17, so keep ESA to fall back on.
 
 ## Next
+- [ ] Places bundled per build (DECISIONS.md, Maps and content): a `bundleIn` list of build
+      targets on each place, set in the geodata tool and written to `place.json` and the places
+      index; each build's packaging copies only its places and checks its size budget; places
+      left out stay downloadable from the remote index.
 - [P] Airport imagery fetcher: fit additional aerial imagery around airports into the ground
       pipeline (`pnpm build-place`, cached in `data/cache/build`):
       - [P] Fit the extra imagery into the ground pipeline.
