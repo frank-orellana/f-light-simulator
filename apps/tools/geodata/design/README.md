@@ -90,7 +90,7 @@ admin pages, not part of building a place.
 | Source edit dialog | Sources page side drawer |
 | Places manager KPIs, filters, Rebuild outdated / all, Sync all | Places list: attention banner, filters, selection bar |
 
-## Sharp areas instead of rings (proposed decision change)
+## Sharp areas instead of rings (decided 2026-12-18, DECISIONS.md)
 
 Today a place's photos are three stitched JPEGs (pilot ±300 m, near ±1,000 m, far ±2,500 m) made
 from cached tiles in `ground.ts`, and the game streams world tiles up to z13, or z15 inside
@@ -116,7 +116,9 @@ What it needs in the game: `MAX_DETAIL_ZOOM` above 15 (to 19), and the tile load
 place's bundled tiles before streaming. This reverses two lines of "Two-tier ground imagery" in the
 to-do's Decisions (keep stitched rings for one draw call; tile-aligned stitching rejected) and
 replaces the "Retire or shrink POI `far.jpg`" item. The quadtree only splits tiles near the camera,
-so the number drawn stays small. If you agree, the decision text needs updating first.
+so the number drawn stays small. The decision is in DECISIONS.md (Maps and content); the rings go only
+after a bench shows the tiles within their cost, and tiles finer than z15 draw on their z15 ancestor's
+heights with few vertices.
 
 Level reference (512 px tiles at 42°N): z15 1.8 m/px, tile 910 m · z16 0.9 m, 455 m ·
 z17 44 cm, 228 m · z18 22 cm, 114 m · z19 11 cm, 57 m. A level can't pass the source's native max

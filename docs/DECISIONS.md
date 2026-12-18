@@ -166,6 +166,17 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   against that target's size budget. The web build bundles little, since the browser downloads
   everything anyway: there, "bundled" means cached by the offline service worker on first visit.
 
+- **A place's sharp ground is world tiles, not stitched rings** (2026-12-18; replaces "Two-tier
+  ground imagery" in todo/geodata.md). Each area of a place (a polygon, circle or painted tiles,
+  with a zoom level) is either *Bundled*: the builder bakes the z/x/y photo tiles touching it, at
+  its level and every coarser level, into the place; or *Streamed*: only the shape goes in
+  place.json and the game fetches the tiles near the camera. Terrain follows the same areas up to
+  Terrarium z15. The game allows detail zooms past 15 (to the source's native maximum, at most 19),
+  reads a place's bundled tiles before streaming, and draws tiles finer than the terrain on their
+  z15 ancestor's heights with few vertices, so only draw calls and textures grow. The stitched
+  rings stay until `pnpm bench` at a place built both ways shows the tile version within the
+  rings' cost (draw calls, triangles, GPU memory, frame time on Medium and on a Quest); then the
+  rings, their files and their code go, with no fallback.
 - **One version of each file format until launch** (2026-12-16): when a format changes, replace
   it: change the writer and every reader, rebuild the files, and remove the old one. No second
   version beside it and no reader for old files. This changes once the game is live.

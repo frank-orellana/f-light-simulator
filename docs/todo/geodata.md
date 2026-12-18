@@ -12,10 +12,22 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 ## UI redesign (apps/tools/geodata/design/)
 The new UI is built (Places, the seven place steps, Sources, Storage). What the design shows but
 is not built yet is greyed out with "Later" in the UI:
-- [ ] Decide on "Sharp areas instead of rings" (design/README.md): a place only tiles, each drawn
-      area Bundled or Streamed. Needs the decision text below ("Two-tier ground imagery") changed
-      first, then the builder baking tiles per area and the game reading bundled tiles
-      (`MAX_DETAIL_ZOOM` above 15). Until then Areas shows today's rings and streamed area.
+- [ ] Sharp areas as tiles (DECISIONS.md, Maps and content, 2026-12-18). Until done, Areas shows
+      today's rings and streamed circle, and the area tools stay disabled with "Later":
+      - [ ] Game: detail zoom past 15 (`MAX_DETAIL_ZOOM`, to the source's native max, at most 19);
+        tiles finer than z15 drawn on their z15 ancestor's heights with few vertices (`TILE_K`).
+      - [ ] Game: a place's bundled tiles read before streaming (the world loader already tries
+        local `tiles/imagery/` first, render/worldTerrain.ts).
+      - [ ] Builder: bake Bundled areas into the place, each at its level and every coarser level;
+        terrain to z15.
+      - [ ] `place.json`: one `areas` list (shape, level, bundled or streamed) in place of
+        `imagery.rings`, `detailZones`, `detailPolygons` and `detailTiles`; schema bump, every
+        place rebuilt.
+      - [ ] Bench gate: one place built with rings and with tile areas; `pnpm bench` on Medium and
+        on a Quest (draw calls, triangles, GPU memory, frame time). Remove the rings only if the
+        tiles are within their cost; else cap levels per preset.
+      - [ ] UI: draw areas (Polygon, Circle, Paint tiles, From spots), each Bundled or Streamed
+        with its level; detail levels fill in the starting areas (design/README.md).
 - [ ] Spots: a `spawns` list in `place.json` (kind, start, heading, pilot, range, default), with
       helpers from runway ends and gates; the game picks one by aircraft. Schema bump.
 - [ ] Flying "Inside an area": every view kept inside a drawn area (the game limits only RC today).
@@ -73,10 +85,6 @@ is not built yet is greyed out with "Later" in the UI:
       - [ ] Ramp/gate spawn selection from `FLWA` `gates[]`.
       - [ ] Cockpit radio/VOR integration using the published `airportMeta.frequencies` and
         `airportMeta.navaids`.
-- [ ] Retire or shrink POI `far.jpg` once world tile imagery covers 1–2.5 km cleanly: keep compact
-      `pilot` (300 m) and `near` (1,000 m) stitched rings in `place.json` for 15–30 cm/px offline
-      RC/runway detail in one draw call, and let `worldTerrain.ts` seamlessly texture everything
-      beyond.
 - [ ] Cross-airport tile streaming test: fly 10+ km between nearby POIs (e.g. KGHG ↔ KOWD / KPYM)
       to verify seamless terrain + imagery tile handoff, shared cache hits, and tile eviction.
 - [ ] On-demand world tiles in prod (follow-up of the coarse world fallback, in DONE.md):
@@ -125,13 +133,10 @@ is not built yet is greyed out with "Later" in the UI:
 - **Download size & cache eviction.** Target `<= 15 MB` per built airport (WebP/KTX2 textures +
   gzipped terrain). Client-side cache budget: **300 MB** with LRU eviction for downloaded online
   places (bundled and user-pinned airports are exempt).
-- **Two-tier ground imagery & vegetation (POI core + Web Mercator world tiles).** Keep compact
-  stitched rings (`pilot` 300 m, `near` 1,000 m; `far` 2,500 m until world imagery replaces it) in
-  `place.json` for crisp 15–30 cm/px offline airport detail in one draw call, and stream everything
-  beyond on the existing Web Mercator `z/x/y` `worldTiles` grid (`tiles/terrain/`, `tiles/imagery/`,
-  and future per-tile vegetation). We explicitly rejected expanding per-POI rings to 5–10 km
-  (lowers resolution, bloats bundles, duplicates nearby airports) and rejected tile-aligned
-  stitched JPEGs (still fixed-box and throwaway once tile streaming lands).
+- **Ground imagery: a place is world tiles** (changed 2026-12-18, DECISIONS.md, Maps and content):
+  sharp areas Bundled or Streamed on the Web Mercator `z/x/y` grid replace the stitched rings, once
+  a bench shows them within the rings' cost. Still rejected: expanding rings to 5–10 km (lower
+  resolution, bigger bundles, duplicates nearby airports).
 - **Multiple vintages and overlapping POIs.** An airport may have a coarser wide surround (e.g.
   NAIP) plus a sharper inner core (e.g. MassGIS 15 cm or custom drone orthophoto). Model POIs as
   layered/composable footprints rather than unrelated download folders.
