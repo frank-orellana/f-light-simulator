@@ -199,6 +199,23 @@ const WORLD_S2_IMAGERY: PlaceRecipe['imagery'] = {
   ],
 };
 
+/**
+ * The photo rings to cut from a source: its region's when it is one of them (their max zoom and
+ * pixels suit it), else three 2048 px rings up to z19.
+ */
+export function imageryForSource(sourceId: string): NonNullable<PlaceRecipe['imagery']> {
+  const known = [MA_IMAGERY, US_NAIP_IMAGERY, WORLD_S2_IMAGERY].find((i) => i?.sourceId === sourceId);
+  return known ?? {
+    sourceId,
+    maxZoom: 19,
+    rings: [
+      { name: 'far', half: 2500, pixels: 2048 },
+      { name: 'near', half: 1000, pixels: 2048 },
+      { name: 'pilot', half: 300, pixels: 2048, centre: 'pilot' },
+    ],
+  };
+}
+
 export const ESA_WORLDCOVER_FOREST: Record<number, Stand> = {
   10: { place: 0, conifers: 0.35, density: 0.9, height: [9, 20] },  // Tree cover
   20: { place: 2, conifers: 0.2, density: 0.25, height: [2.5, 6] }, // Shrubland

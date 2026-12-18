@@ -25,7 +25,7 @@ import {
   type PlaceLandmark, type PlaceManifest, type PlaceRunway, type PlaceSource, type Vec3,
 } from './place/manifest.ts';
 import {
-  defaultDetailZone, regionalDefaultsFor, resolveImageryRings, type PlaceRecipe, type RingOverrides,
+  defaultDetailZone, imageryForSource, regionalDefaultsFor, resolveImageryRings, type RingOverrides,
 } from './place/recipes.ts';
 import { checkFlyingArea, defaultSpawn, flattenFor, longestOf, runwayAxes, spawnOn } from './place/plan.ts';
 import {
@@ -240,16 +240,6 @@ const mm = (v: number) => Math.round(v * 1000) / 1000;
 
 const axes = runwayAxes(origin, runways);
 
-const defaultImagery = (srcId: string): NonNullable<PlaceRecipe['imagery']> => ({
-  sourceId: srcId,
-  maxZoom: 19,
-  rings: [
-    { name: 'far', half: 2500, pixels: 2048 },
-    { name: 'near', half: 1000, pixels: 2048 },
-    { name: 'pilot', half: 300, pixels: 2048, centre: 'pilot' as const },
-  ],
-});
-
 const flatten = airport ? flattenFor(airport.icao ?? airport.id, axes) : [];
 
 const airportRadiusM = flatten[0]?.radius ?? 700;
@@ -263,9 +253,7 @@ const ringOverrides: RingOverrides = {
   nearHalf: numFlag('near-half') ?? place.rings?.near,
   farHalf: numFlag('far-half') ?? place.rings?.far,
 };
-const baseImagery = imagerySourceId
-  ? (regional?.imagery && regional.imagery.sourceId === imagerySourceId ? regional.imagery : defaultImagery(imagerySourceId))
-  : undefined;
+const baseImagery = imagerySourceId ? imageryForSource(imagerySourceId) : undefined;
 const imageryPlan = baseImagery && {
   ...baseImagery,
   rings: resolveImageryRings(baseImagery.rings, airportRadiusM, baseImagery.maxZoom, { overrides: ringOverrides }),
