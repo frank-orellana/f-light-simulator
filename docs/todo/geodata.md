@@ -90,6 +90,13 @@ is not built yet is greyed out with "Later" in the UI:
 - [ ] Production hosting (when prod is set up): Cloudflare R2 bucket behind CDN for built places
       and remote `places/index.json`, wired via `PLACES_BASE_URL` (which points to local geodata
       in dev so we can work end-to-end before prod exists).
+      - [ ] Release › Online in prod: upload the build's files and its entry to the R2 index;
+        Unpublish removes the entry (players keep cached copies). Today Online sets `online` in the
+        place's settings and only geodata's dev index (`/places/index.json`) follows it.
+      - [ ] Which environment a release goes to (dev index, staging, prod), shown in Release and
+        the Places "Available" column, with the version each one has (prod may lag dev).
+      - [ ] Online versions: in dev the index always serves the latest build; in prod "Newer than
+        released" must compare against the remote index too.
 - [ ] *(later)* Racemap generator: store race courses (gates, checkpoints, start/finish) as a
       separate overlay layer referencing `placeId` rather than baking them into place imagery or
       terrain, so one airport can host many race maps and imagery updates don't break them.

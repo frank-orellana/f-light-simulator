@@ -38,6 +38,7 @@ export interface PlaceRow {
   budget_mb: number;
   updated: string;
   hasSettings: boolean;
+  online: boolean;
 }
 
 /** The settings of a place, or what its last build chose when none were saved (a place built before settings). */
@@ -54,12 +55,18 @@ export function ensureSettings(slug: string, built?: BuiltPlaceInfo | null): Pla
   return st && !readSettings(slug) ? saveSettings(slug, {}, st) : st;
 }
 
-function statusOf(b: BuiltPlaceInfo | undefined): PlaceStatus {
+/** Online serves the latest build (this tool's index in dev), so an online place is never behind. */
+function statusOf(b: BuiltPlaceInfo | undefined, online: boolean): PlaceStatus {
   if (!b) return 'notBuilt';
   if (b.needsRebuild) return 'oldBuilder';
   if (b.syncState === 'stale') return 'newer';
-  if (b.syncState === 'synced') return 'upToDate';
+  if (b.syncState === 'synced' || online) return 'upToDate';
   return 'notReleased';
+}
+
+/** Whether the dev places index lists this place: published, or bundled in the app. */
+export function isListed(slug: string, built: BuiltPlaceInfo | undefined): boolean {
+  return Boolean(settingsOf(slug, built)?.online) || (built !== undefined && built.syncState !== 'unshipped');
 }
 
 export async function listPlaceRows(): Promise<PlaceRow[]> {
@@ -79,7 +86,8 @@ export async function listPlaceRows(): Promise<PlaceRow[]> {
       code: s.code ?? null,
       lat: s.lat,
       lon: s.lon,
-      status: statusOf(b),
+      status: statusOf(b, Boolean(s.online)),
+      online: Boolean(s.online),
       buildable: s.kind !== 'airport' || Boolean(s.code),
       version: b?.version ?? null,
       builderVersion: b?.builderVersion ?? null,
@@ -109,7 +117,7 @@ export async function placeDetail(slug: string, db: DatabaseSync) {
   return {
     settings,
     savedSettings: Boolean(readSettings(slug)),
-    status: statusOf(built ?? undefined),
+    status: statusOf(built ?? undefined, Boolean(settings.online)),
     defaultBudget_mb: DEFAULT_BUDGET_MB,
     defaultWorld_km: DEFAULT_WORLD_KM,
     poi,

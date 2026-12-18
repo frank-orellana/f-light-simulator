@@ -62,6 +62,11 @@ export interface PlaceSettings {
   featureAreas?: { airport?: AreaBox[]; treeless?: AreaBox[] };
   /** Download budget, MB; 0: no limit; absent: the default (DEFAULT_BUDGET_MB). */
   budget_mb?: number;
+  /**
+   * Published: listed in the places index every build downloads from. In dev that index is this tool's
+   * (PLACES_BASE_URL); in prod it will be R2 behind the CDN. Absent: not published.
+   */
+  online?: boolean;
   created: string;
   updated: string;
 }
@@ -128,6 +133,7 @@ export function settingsFromManifest(m: PlaceManifest): PlaceSettings {
     ...(m.detailTiles?.length ? { detailTiles: m.detailTiles } : {}),
     ...(m.flyingArea ? { flyingArea: m.flyingArea } : {}),
     ...(m.features ? {} : { features: false }),
+    online: true, // every built place was in the dev index before places had settings
     created: m.built,
     updated: m.built,
   };

@@ -12,7 +12,7 @@ import PhotosStep from '../steps/PhotosStep.vue';
 import ReleaseStep from '../steps/ReleaseStep.vue';
 import SceneryStep from '../steps/SceneryStep.vue';
 import SpotsStep from '../steps/SpotsStep.vue';
-import { GAME_URL, onBuildsDone, previewUrl, store } from '../store.ts';
+import { flyUrl, onBuildsDone, previewUrl, store } from '../store.ts';
 import type { PlaceDetail } from '../types.ts';
 import { go, STEPS, type Step } from '../util.ts';
 import { layersFor, newView, VIEW } from '../view.ts';
@@ -83,7 +83,7 @@ const goStep = (step: Step) => go({ page: 'place', slug: props.slug, step });
       </template>
       <div class="sp"></div>
       <a v-if="built" class="btn" :class="{ 'is-off': !store.gameUp }" :href="previewUrl(slug)" target="_blank" :data-tip="store.gameUp ? t.place.open3dTip : t.place.gameDownTip">{{ t.place.open3d }}</a>
-      <a class="btn" :href="GAME_URL" target="_blank" :data-tip="store.gameUp ? t.place.flyTip : t.place.gameDownTip">{{ t.place.fly }}</a>
+      <a v-if="built" class="btn" :class="{ 'is-off': !store.gameUp }" :href="flyUrl(slug)" target="_blank" :data-tip="store.gameUp ? t.place.flyTip : t.place.gameDownTip">{{ t.place.fly }}</a>
     </div>
     <div class="steps">
       <button v-for="(s, i) in STEPS" :key="s" class="step" :class="{ done: i < idx, cur: i === idx, attn: i > idx && attention[s] }" :data-tip="t.steps.tips[s]" @click="goStep(s)">

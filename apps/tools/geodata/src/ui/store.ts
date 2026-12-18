@@ -83,4 +83,5 @@ export function startedBatch(job: BatchJob): void {
 /** The game's 3D preview of a built place (apps/web, dev only). */
 export const previewUrl = (slug: string) => `http://localhost:5173/?preview=${encodeURIComponent(slug)}`;
 /** The game itself; it has no link to start at a place yet, so the place is picked there. */
-export const GAME_URL = 'http://localhost:5173/';
+/** The same, flying the aircraft at the place instead of the free camera. */
+export const flyUrl = (slug: string) => `${previewUrl(slug)}&fly`;

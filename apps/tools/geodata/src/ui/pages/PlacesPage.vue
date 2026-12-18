@@ -162,6 +162,7 @@ function sizePct(p: PlaceRow): number {
         <td><StatusChip :status="p.status" :row="p" /></td>
         <td><span class="tag" :class="{ star: p.tier === 'hero' }">{{ t.tiers[p.tier] }}</span></td>
         <td>
+          <span class="tag" :class="p.online ? 'b' : 'off'" :data-tip="p.online ? t.places.online : t.places.notOnline">{{ t.release.online }}</span>
           <span v-if="p.bundledVersion == null" class="tag off" :data-tip="t.places.notInApp">{{ t.release.app }}</span>
           <span v-else-if="p.bundledVersion === p.version && p.status !== 'newer'" class="tag b" :data-tip="t.places.inApp">{{ t.release.app }}</span>
           <span v-else class="tag old" :data-tip="t.places.olderInApp(p.bundledVersion, p.version ?? 0)">{{ t.release.app }} v{{ p.bundledVersion }}</span>

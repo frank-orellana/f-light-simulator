@@ -83,9 +83,10 @@ async function setKind(kind: PlaceKind): Promise<void> {
           <span v-else-if="pl.syncState === 'synced'" class="tag b">v{{ pl.bundledVersion }}</span>
           <span v-else class="tag old">v{{ pl.bundledVersion }}</span>
         </dd>
-        <dt :data-tip="t.release.onlineLater">{{ t.release.online }}</dt><dd><span class="tag off">{{ t.common.later }}</span></dd>
+        <dt :data-tip="t.release.onlineTip">{{ t.release.online }}</dt>
+        <dd><span class="tag" :class="detail.settings.online ? 'b' : 'off'">{{ detail.settings.online ? t.overview.online(pl.version) : t.overview.notOnline }}</span></dd>
       </dl>
-      <div v-if="pl.syncState !== 'synced'" class="small muted" style="margin-top:4px">
+      <div v-if="detail.status === 'notReleased' || detail.status === 'newer'" class="small muted" style="margin-top:4px">
         {{ t.overview.notReleasedYet(pl.version) }} <a @click="go({ page: 'place', slug: slugOf, step: 'release' })">{{ t.overview.releaseIt }}</a>
       </div>
 

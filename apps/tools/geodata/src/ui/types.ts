@@ -18,6 +18,7 @@ export interface PlaceSettings {
   detailZone?: { radius_m?: number; maxZoom?: number };
   features?: boolean;
   budget_mb?: number;
+  online?: boolean;
   created: string;
   updated: string;
 }
@@ -42,6 +43,7 @@ export interface PlaceRow {
   budget_mb: number;
   updated: string;
   hasSettings: boolean;
+  online: boolean;
 }
 
 export interface Runway {

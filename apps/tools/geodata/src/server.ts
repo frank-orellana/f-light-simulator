@@ -17,7 +17,7 @@ import {
 } from './ourairports.ts';
 import { CACHE, DATA, INDEX_DB, PLACES_DIR, ROOT, TILES_DIR, UA } from './paths.ts';
 import {
-  buildArgs, deleteUnusedCache, ensureSettings, gameServerUp, listPlaceRows, openFolder, placeDetail, settingsOf, storageReport, unbundlePlace,
+  buildArgs, deleteUnusedCache, ensureSettings, isListed, gameServerUp, listPlaceRows, openFolder, placeDetail, settingsOf, storageReport, unbundlePlace,
 } from './placesApi.ts';
 import { deleteSettings, readSettings, saveSettings, slugFor, type PlaceSettings, type SettingsPatch } from './place/settings.ts';
 import { airportAeroways } from './place/airportAeroways.ts';
@@ -824,6 +824,14 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
+  if (req.method === 'GET' && p === '/places/index.json' && !q.has('drafts')) {
+    // The dev stand-in for the online index: only published (or bundled) places, so the game downloads
+    // them as it will from the CDN. The game's 3D preview asks with ?drafts to see every build.
+    const built = await loadBuiltPlaces();
+    const index = JSON.parse(await fsp.readFile(path.join(PLACES_DIR, 'index.json'), 'utf8').catch(() => '{"places":[]}')) as { places?: { slug: string }[] };
+    index.places = (index.places ?? []).filter((e) => isListed(e.slug, built.find((b) => b.slug === e.slug)));
+    return send(res, 200, index);
+  }
   if (req.method === 'GET' && p.startsWith('/places/')) {
     const f = path.resolve(PLACES_DIR, decodeURIComponent(p.slice(8)));
     if (!f.startsWith(PLACES_DIR + path.sep)) return send(res, 403, { error: 'forbidden' });
