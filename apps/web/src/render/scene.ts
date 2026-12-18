@@ -15,6 +15,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { WebXRCamera } from '@babylonjs/core/XR/webXRCamera';
+import type { WebXRSessionManager } from '@babylonjs/core/XR/webXRSessionManager';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { Quat, Vec3 } from '@f-light/core/math';
@@ -103,7 +104,7 @@ export interface Renderer {
    * Immersive VR (xr.ts): the headset's camera, seated for the view each frame (cameras.ts,
    * seat), or null when VR ends. Chase is drawn as ground; no radio screen.
    */
-  setVr(camera: WebXRCamera | null): void;
+  setVr(xr: { camera: WebXRCamera; sessionManager: WebXRSessionManager } | null): void;
   /** In VR: the head back to the seat, facing straight ahead (Reset view). */
   recentreVr(): void;
   /** The race ghost, a see-through copy of the flown aircraft, here; null hides it. */
@@ -510,6 +511,7 @@ export function startRenderer(
   const main = createCameraRig(scene, plane, () => current);
   // Immersive VR: the headset's camera rides on a seat placed for the view (cameras.ts).
   let vr: WebXRCamera | null = null;
+  let vrSession: WebXRSessionManager | null = null;
   let vrRecentre = false;
   const vrSeat = new TransformNode('vr-seat', scene);
   /** The headset back to the seat: no offset, facing ahead; the head's tilt is kept. */
@@ -717,7 +719,9 @@ export function startRenderer(
       const view = vr && shown === 'chase' ? 'ground' : shown;
       main.update(view, dt, graphics.fov, state.crashed, look, buffetOf(state));
       if (vr && view !== 'chase') {
-        main.seat(vrSeat, view, vrRecentre);
+        // The player's size there: the eyes and head movement scale with it.
+        const scale = main.seat(vrSeat, view, vrRecentre);
+        if (vrSession && vrSession.worldScalingFactor !== scale) vrSession.worldScalingFactor = scale;
         if (vrRecentre) recentreHead(vr);
         vrRecentre = false;
         vr.minZ = main.camera.minZ;
@@ -810,9 +814,11 @@ export function startRenderer(
     setLook(to) {
       look = to;
     },
-    setVr(camera) {
-      vr = camera;
+    setVr(xr) {
+      vr = xr?.camera ?? null;
+      vrSession = xr?.sessionManager ?? null;
       vrRecentre = true;
+      const camera = vr;
       if (!camera) return;
       camera.parent = vrSeat;
       radio.off(); // its cameras would be drawn in place of the headset's

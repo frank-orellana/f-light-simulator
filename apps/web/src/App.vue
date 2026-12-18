@@ -236,7 +236,7 @@ async function startVr() {
       vr = null;
     }, undefined, 'local');
     xrSource.attach(vr.session);
-    renderer.setVr(vr.camera);
+    renderer.setVr(vr);
     inVr.value = true;
   } catch (e) {
     console.error('VR test: could not enter VR', e);

@@ -28,6 +28,19 @@ const AHEAD: Look = lookAhead();
 const CHASE_WIDTH = 1.2;
 /** Radians per second the chase camera circles a crashed aircraft (a turn in about 12 s). */
 const CRASH_ORBIT = 0.5;
+/** A full-size cockpit's inner width, m: the size a person sits in. */
+const FULL_COCKPIT = 1.1;
+/**
+ * The player's scale in VR on board (cockpit or onboard view): a model's own little pilot, so
+ * an RC airplane's cockpit feels like a real one round the head (the eyes as far apart, and the
+ * head moving as far, as the pilot's would). An FPV camera keeps the player's own size, as
+ * goggles do; so do full-size aircraft and the ground.
+ */
+export function vrScale(aircraft: AirplaneLook | undefined, view: View): number {
+  if (!aircraft || view === 'ground' || view === 'chase' || (view === 'cockpit' && aircraft.cockpit.fpv)) return 1;
+  return Math.min(1, Math.max(0.02, aircraft.cockpit.width / FULL_COCKPIT));
+}
+
 /** The RC pilot's eyes, beside the runway: the map's (FieldMap.pilot), set by the renderer. */
 export const PILOT = new Vector3(0, 1.7, 0);
 
@@ -69,8 +82,9 @@ export interface CameraRig {
    * or was recentred (the seat never turns by itself: the player turns their head). Cockpit
    * and onboard: the view's eye on the aircraft, turning with it, without the look or the shake.
    * There is no chase view in VR. recentre: face the aircraft again from the ground.
+   * Returns the player's scale there (vrScale): on board a model, the size of its pilot.
    */
-  seat(node: TransformNode, view: Exclude<View, 'chase'>, recentre?: boolean): void;
+  seat(node: TransformNode, view: Exclude<View, 'chase'>, recentre?: boolean): number;
 }
 
 /** A camera following plane; look() is the aircraft shown, if any. */
@@ -204,7 +218,7 @@ export function createCameraRig(
       seatView = view;
       node.position.copyFrom(PILOT);
       Quaternion.RotationYawPitchRollToRef(seatYaw, 0, 0, node.rotationQuaternion);
-      return;
+      return 1;
     }
     seatView = view;
     const mount = view === 'cockpit' ? aircraft.cockpit : aircraft.onboard;
@@ -215,6 +229,7 @@ export function createCameraRig(
     Vector3.TransformCoordinatesFromFloatsToRef(mount.eye[0], mount.eye[1], mount.eye[2], plane.getWorldMatrix(), seatEye);
     node.position.copyFrom(seatEye);
     plane.rotationQuaternion!.multiplyToRef(Quaternion.RotationAxis(Vector3.Right(), pitchDown), node.rotationQuaternion);
+    return vrScale(aircraft, view);
   }
 
   return { camera, update, seat };

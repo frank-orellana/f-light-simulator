@@ -5,6 +5,7 @@
 // them. Needs a secure page: https, or localhost through `adb reverse`.
 import { WebXRDefaultExperience } from '@babylonjs/core/XR/webXRDefaultExperience';
 import type { WebXRCamera } from '@babylonjs/core/XR/webXRCamera';
+import type { WebXRSessionManager } from '@babylonjs/core/XR/webXRSessionManager';
 import type { Scene } from '@babylonjs/core/scene';
 import type { XrRemote } from '../input/xrRead';
 import { createXrBoard } from './xrBoard';
@@ -28,7 +29,7 @@ export async function canEnterVr(): Promise<boolean> {
 export async function enterVr(
   scene: Scene, remotes: (session: XRSession) => XrRemote[], onEnd: () => void, onFrame?: (remotes: XrRemote[]) => void,
   space: 'local' | 'local-floor' = 'local-floor',
-): Promise<{ session: XRSession; camera: WebXRCamera; exit(): Promise<void> }> {
+): Promise<{ session: XRSession; camera: WebXRCamera; sessionManager: WebXRSessionManager; exit(): Promise<void> }> {
   const xr = await WebXRDefaultExperience.CreateAsync(scene, {
     disableDefaultUI: true, disableTeleportation: true, disablePointerSelection: true,
     disableNearInteraction: true, disableHandTracking: true,
@@ -40,5 +41,5 @@ export async function enterVr(
   const session = xr.baseExperience.sessionManager.session;
   const board = createXrBoard(scene, camera, () => remotes(session), onFrame);
   session.addEventListener('end', () => { board.dispose(); xr.dispose(); onEnd(); }, { once: true });
-  return { session, camera, exit: () => xr.baseExperience.exitXRAsync() };
+  return { session, camera, sessionManager: xr.baseExperience.sessionManager, exit: () => xr.baseExperience.exitXRAsync() };
 }
