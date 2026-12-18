@@ -228,6 +228,12 @@ const xrSource = createXrRemotes(() => profile.value, () => xrTest);
 const vrReady = ref(false);
 const inVr = ref(false);
 let vr: Awaited<ReturnType<typeof enterVr>> | null = null;
+/**
+ * The flat screen's graphics while in VR, put back when VR ends; and VR's own, as lowered for
+ * the headset's frame rate (checkFrameRate), for the next time in this visit.
+ */
+let flatGraphics: GraphicsSettings | null = null;
+let vrGraphics: GraphicsSettings | null = null;
 if (xrTest) void canEnterVr().then((ok) => { vrReady.value = ok; });
 async function startVr() {
   if (!renderer || inVr.value) return;
@@ -236,6 +242,11 @@ async function startVr() {
     vr = await enterVr(renderer.scene, () => xrRemotes.value, () => {
       reportFrames(); // while vr is still set: the report is VR's
       xrSource.detach();
+      if (flatGraphics && flatGraphics !== profile.value.graphics) {
+        vrGraphics = profile.value.graphics;
+        void applyGraphics(flatGraphics);
+      }
+      flatGraphics = null;
       renderer?.setVr(null);
       inVr.value = false;
       vr = null;
@@ -243,6 +254,8 @@ async function startVr() {
     xrSource.attach(vr.session);
     renderer.setVr(vr);
     inVr.value = true;
+    flatGraphics = profile.value.graphics;
+    if (vrGraphics) void applyGraphics(vrGraphics);
   } catch (e) {
     console.error('VR test: could not enter VR', e);
   }
@@ -1430,6 +1443,8 @@ const REPORT_EVERY = import.meta.env.DEV ? 10 : 120;
 const MIN_REPORT = 10; // shorter stretches say little
 const SLOW_SECONDS = 20;
 const SLOW_FPS = 40;
+/** In VR the rate to keep is the headset's: lowered under this share of it (65 at 72 Hz). */
+const VR_SLOW_SHARE = 0.9;
 const VERY_SLOW_SECONDS = 10;
 const VERY_SLOW_FPS = 20;
 const recentFps: number[] = [];
@@ -1482,11 +1497,15 @@ function checkFrameRate(fps: number) {
     showHint(t.graphics.heldAt30(t.graphics.presets[presetOf(before.from) as GraphicsPreset]), 4000);
     return;
   }
-  if (average >= SLOW_FPS || (held && average >= 28)) return;
+  const slow = vr ? VR_SLOW_SHARE * (vr.session.frameRate ?? 72) : SLOW_FPS;
+  if (average >= slow || (held && average >= 28)) return;
   const lower = lowerPreset(g);
   if (!lower) return;
   lowered = { from: g, fps: average };
-  void applyGraphics(withPreset(g, lower, true));
+  const next = withPreset(g, lower, true);
+  // In VR the canvas's antialiasing stays: changing it restarts the renderer, which would end
+  // VR, and the headset's layer has its own.
+  void applyGraphics(vr ? { ...next, antialias: g.antialias } : next);
   showHint(t.graphics.lowered(t.graphics.presets[lower]), 4000);
 }
 
