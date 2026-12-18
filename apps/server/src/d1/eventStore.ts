@@ -1,4 +1,4 @@
-import type { TelemetryBatch } from '@f-light/core/telemetry';
+import type { TelemetryBatch, TelemetryEvent } from '@f-light/core/telemetry';
 import { joinSeen, MAX_SEEN, MAX_SKIPPED_TYPES, type EventStore, type SavedSetup, type SkippedType } from '../stores/events.ts';
 import type { D1Like } from './types.ts';
 import { PERFORMANCE_WINDOW } from '../stores/events.ts';
@@ -24,13 +24,15 @@ export function d1EventStore(db: D1Like): EventStore {
     async insert(batch: TelemetryBatch, receivedAt: number) {
       // One statement per event in a single batch (D1 caps bound parameters per query).
       // Error reports go to their own table.
+      // The build that sent it goes in each row's payload, so no column (and no migration).
+      const payload = (e: TelemetryEvent) => JSON.stringify(batch.runtime ? { ...e, runtime: batch.runtime } : e);
       await db.batch(batch.events.map((e) => (e.type === 'error'
         ? db.prepare(INSERT_ERROR).bind(
-          receivedAt, batch.installId, batch.appVersion, e.level, e.code, e.message, JSON.stringify(e),
+          receivedAt, batch.installId, batch.appVersion, e.level, e.code, e.message, payload(e),
         )
         : db.prepare(INSERT).bind(
           receivedAt, batch.installId, batch.appVersion, e.type,
-          'key' in e ? e.key : null, JSON.stringify(e),
+          'key' in e ? e.key : null, payload(e),
         ))));
     },
     async countSince(installId, since) {

@@ -1,4 +1,5 @@
 // Wire format for anonymous usage telemetry, shared by the web client and the server.
+import { isRuntime, type Runtime } from './runtime.ts';
 import { FLIGHT_MODES, type FlightMode } from './aircraft.ts';
 import { isAssistLevel, type AssistLevel } from './assist.ts';
 import { isInputName, isStickMode, type InputName, type Mapping, type StickMode } from './input.ts';
@@ -118,6 +119,8 @@ export interface TelemetryBatch {
   v: typeof TELEMETRY_VERSION;
   installId: string;
   appVersion: string;
+  /** The build that sent it (runtime.ts); absent from clients that predate it. */
+  runtime?: Runtime;
   events: TelemetryEvent[];
 }
 
@@ -269,6 +272,8 @@ export function validateBatch(input: unknown): Result {
     ok: true,
     batch: {
       v: TELEMETRY_VERSION, installId: input.installId.toLowerCase(), appVersion: input.appVersion,
+      // A runtime this code does not know (a newer client) is dropped, not a failed batch.
+      ...(isRuntime(input.runtime) ? { runtime: input.runtime } : {}),
       events: (known as TelemetryEvent[]).map(pickKnown),
     },
     skipped: Object.fromEntries(skipped),
