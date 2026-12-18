@@ -55,6 +55,36 @@ test('any Xbox-style pad in Firefox on Windows gets the generic entry, with ever
   assert.deepEqual([m.yaw?.channel, m.throttle?.channel, m.throttle?.sign, m.roll?.channel, m.pitch?.channel], [0, 1, -1, 2, 3]);
 });
 
+test('the game ships the Xbox-style setup: an "xinput" pad in Firefox flies at once and stays the player\'s to change', async () => {
+  const { knownSetup } = await import('../src/controllers/defaults.ts');
+  const ff = systemFromUserAgent(FIREFOX_WIN);
+  const pad = { key: 'xinput', id: 'xinput', standard: true, axes: 4, buttons: 17 };
+  const k = knownSetup(SHIPPED_DB, pad, ff, 2)!;
+  assert.ok(k, 'built into the game, with no server');
+  assert.equal(k.match.model.id, 'xinput-gamepad');
+  assert.equal(k.match.layout.status, 'shipped');
+  assert.equal(k.match.quality, 'exact');
+  assert.equal(k.flies, true, 'configured: no calibration first');
+  assert.equal(k.profile.type, 'gamepad');
+  const m = k.profile.mapping!;
+  assert.deepEqual([m.yaw?.channel, m.throttle?.channel, m.throttle?.sign, m.roll?.channel, m.pitch?.channel], [0, 1, -1, 2, 3]);
+  assert.ok((m.roll?.dead ?? 0) > 0, 'a gamepad gets its dead zone');
+  assert.equal(k.names.size, 20, 'every channel has its Xbox name');
+  // The same as the seed's layout: only its status changed.
+  const seed = SEED_DB.layouts.find((l) => l.id === k.match.layout.id)!;
+  assert.deepEqual(k.match.layout.channels, seed.channels);
+  // Remapping: the setup is the player's own copy; changing it leaves the shipped one as it was.
+  m.throttle!.channel = 7;
+  assert.equal(knownSetup(SHIPPED_DB, pad, ff, 2)!.profile.mapping!.throttle!.channel, 1);
+  // Mode 1 pilots get their own mode, as with any gamepad.
+  assert.equal(knownSetup(SHIPPED_DB, pad, ff, 1)!.profile.mode, 1);
+  // Only for Firefox's "xinput": a named Xbox pad, or Chrome, does not get it.
+  const named = knownSetup(SHIPPED_DB, { ...pad, key: '045e:02ea', id: '045e-02ea-Xbox Wireless Controller' }, ff, 2);
+  assert.notEqual(named?.match.model.id, 'xinput-gamepad');
+  const chrome = knownSetup(SHIPPED_DB, pad, systemFromUserAgent(EDGE_WIN), 2);
+  assert.ok(!chrome || chrome.match.quality !== 'exact', 'another browser is not an exact match');
+});
+
 test('validation refuses owner statuses from the seed, tested without who, and broken references', () => {
   const db = clone(SEED_DB);
   db.inputs[0].status = 'tested';
@@ -292,7 +322,8 @@ test('issues by Gamepad id key, and where the controller works better', async ()
   assert.ok(xinput.includes('firefox-xinput-no-id'), 'found by its key with no model');
   assert.equal(openIssues(SEED_DB, null, ff, '045e:02ea').some((i) => i.id === 'firefox-xinput-no-id'), false);
   assert.equal(openIssues(SEED_DB, null, ff).some((i) => i.id === 'firefox-xinput-no-id'), false, 'not every controller');
-  assert.deepEqual(betterElsewhere(openIssues(SEED_DB, null, ff, 'xinput'), ff), ['chromium']);
+  assert.deepEqual(betterElsewhere(openIssues(SEED_DB, null, ff, 'xinput'), ff), ['chromium'], 'from the trigger issue');
+  assert.equal(SEED_DB.issues.find((i) => i.id === 'firefox-xinput-no-id')!.betterIn, undefined, 'a shared id is no reason to change browser');
   // Advice is never for every controller: a radio in Firefox gets none.
   assert.ok(SEED_DB.issues.every((i) => !i.betterIn?.length || i.modelIds.length || i.keys?.length));
   assert.deepEqual(betterElsewhere(openIssues(SEED_DB, null, ff, '1209:4f54'), ff), []);

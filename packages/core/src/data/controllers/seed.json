@@ -8442,8 +8442,8 @@
   },
   {
    "id": "firefox-xinput-no-id",
-   "title": "Firefox on Windows: Xbox-style controllers show only as \"xinput\", with no maker or model",
-   "details": "Firefox reads every XInput pad (Xbox and its look-alikes) through XInput, which gives no USB ids, so the game cannot tell which controller it is and cannot load its usual controls. Back paddles and extra buttons are not seen. The owner sees Chrome and Edge name it (2026-12-16); Chromium's own XInput reader also gives no ids, so this depends on how Chromium reads the pad.",
+   "title": "Firefox on Windows: every Xbox-style controller shows as \"xinput\" and gets one shared setup",
+   "details": "Firefox reads every XInput pad (Xbox and its look-alikes) through XInput, which gives no USB ids, so the game cannot tell one from another. They share the Xbox layout, so each gets the generic Xbox-style setup, which the player can change. Back paddles and extra buttons are not seen.",
    "modelIds": [
     "xinput-gamepad"
    ],
@@ -8453,9 +8453,6 @@
    "browser": "firefox",
    "os": "windows",
    "state": "open",
-   "betterIn": [
-    "chromium"
-   ],
    "status": "looked_up",
    "sources": [
     {
@@ -8479,10 +8476,15 @@
      "kind": "owner",
      "at": "2026-12-16",
      "note": "Firefox shows the Xbox One controller only as xinput; Chrome handles controllers better"
+    },
+    {
+     "kind": "owner",
+     "at": "2026-12-18",
+     "note": "Not a bug: XInput pads share one layout, so they get the Xbox-style setup and can be remapped"
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797379200000
+   "updatedAt": 1797552000000
   }
  ]
 }

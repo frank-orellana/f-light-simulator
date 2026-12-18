@@ -26,10 +26,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             no error was reported). Suspect: the whole profile is one localStorage value, so a
             tab left open on older code can save its own over it. If it happens again: take in
             another tab's changes (the `storage` event) before saving.
-      - [ ] Ship the generic Xbox-style controller (`xinput-gamepad`, Firefox on Windows). Until
-            then the game asks to calibrate such a pad.
+      - [ ] The generic Xbox-style controller (`xinput-gamepad`, Firefox on Windows) shipped
+            straight into shipped.json on 2026-12-18, not from the dev screen.
             - [ ] Confirm its layout in Firefox with a real pad.
-            - [ ] Then `pnpm controllers:export`.
+            - [ ] Ship it on the dev screen too, or the next `pnpm controllers:export` drops it.
       - [ ] Upload an image for each controller.
       - [ ] Show known issues to players. The setup already lists the open ones for the
         controller, browser and system (`openIssues`), but only those marked shipped reach the

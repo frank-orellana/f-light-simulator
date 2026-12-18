@@ -187,7 +187,8 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   or model (`isSharedKey` in `controllerInfo.ts`). It names no product, so it is never merged
   into one: it belongs to the seed's `xinput-gamepad`, "Xbox-style controller", whose one layout
   fits them all, and has its own card in Seen by players. The game calls such a pad that too,
-  unless the player named it. Two of them on one computer share one saved setup.
+  unless the player named it. Two of them on one computer share one saved setup. Its layout
+  ships, so such a pad flies at once with the Xbox controls and the player can remap them.
 - **Any browser:** a layout whose match has no `browser` and `os`. One added from Seen by players
   gets them from the setup it starts from; Only for … sets them on an older one, from its saved
   setups or the controller connected here.
