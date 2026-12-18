@@ -306,11 +306,12 @@ export const AIRCRAFT: AircraftSpec[] = [
         heli: heliShape(SPORT_450, { size: [0.07, 0.09, 0.2], at: [0, 0.01, 0.05] }),
         span: 0.71, length: 0.64, chord: 0.07, wingY: 0,
         fuselage: [0.95, 0.72, 0.1], wing: [0.08, 0.08, 0.09], trim: [0.16, 0.16, 0.18],
-        // A camera on the canopy's nose.
-        cockpit: { eye: [0, 0.03, 0.15], width: 0.06 },
+        // An FPV camera on the canopy's nose, under the rotor, tilted up a little for forward flight.
+        cockpit: { eye: [0, 0.03, 0.15], width: 0.06, fpv: { tilt: 10 * Math.PI / 180, fov: 1.6 } },
         onboard: { eye: [0, 0.35, -1.1], pitchDown: 0.25, fov: 1.6 },
         chase: { distance: 2.2, height: 0.7 },
-        views: ['ground', 'chase', 'onboard'], // an RC model: its pilot's view, then behind and above it
+        // An RC model: its pilot's view, its FPV camera, then behind and above it.
+        views: ['ground', 'cockpit', 'chase', 'onboard'],
       },
     },
   },

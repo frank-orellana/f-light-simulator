@@ -19,7 +19,7 @@ export interface HeliModel { node: TransformNode; update(state: AircraftState): 
 /** Above this rotor speed (a share of 100 %) the blades blur into a disc. */
 const BLUR = 0.3;
 
-/** inGame: the cabin is hidden from the cockpit camera (the pilot looks out through it); off
+/** inGame: the cabin and the rotor's blur are hidden from the cockpit camera (the pilot looks out through them); off
  *  for the menu's preview, whose camera draws every layer the same. */
 export function buildHeli(scene: Scene, parent: TransformNode, shape: HeliShape, paint: HeliPaint, inGame = true): HeliModel {
   const node = new TransformNode('heliShapes', scene);
@@ -79,6 +79,8 @@ export function buildHeli(scene: Scene, parent: TransformNode, shape: HeliShape,
   }
   const disc = add(MeshBuilder.CreateDisc(PROP_DISC, { radius: rotor.radius, tessellation: 48, sideOrientation: Mesh.DOUBLESIDE }, scene), paint.blur, Vector3.Zero(), head);
   disc.rotation.x = Math.PI / 2; // facing up
+  // Just over the FPV camera it would cover the top of its picture: a real one barely sees the blur.
+  if (inGame) disc.layerMask = EXTERIOR_LAYER;
 
   // Tail rotor beside the fin, turning about the body's x.
   const tailHead = new TransformNode('tailRotor', scene);
