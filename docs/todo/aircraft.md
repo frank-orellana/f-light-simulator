@@ -54,8 +54,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - Frank's notes after testing, 2026-12-18:
       - [ ] Two-way gates: a gate that can be flown through in either direction.
       - [ ] Waypoints: course steps that are not gates, to lead around obstacles.
-      - [ ] Gate shadows are missing.
-      - [ ] The missed-a-gate message is too intrusive.
+      - [P] Gate shadows are missing.
+      - [P] The missed-a-gate message is too intrusive.
       - [ ] The starting point marker and its arrow aren't needed in race mode. Perhaps reuse
         that arrow, the one that now works as a compass pointing to the origin, to point to the
         next gate for pilots who get lost (step 3 already has a next-gate arrow: check how the
