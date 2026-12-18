@@ -33,6 +33,9 @@ if something is missing and will be wanted again, add an option here rather than
 
 ## Browser preview
 
+Watch the build stage, elapsed time and module count. Wait for `Web preview ready`
+and open the Local or Network URL printed below it. The API can be ready earlier.
+
 `pnpm preview` uses Vite's production optimizations and release content with `/api`
 proxied to the same local Worker as dev (`API_PORT` overrides 8787). The output stays
 in `apps/web/.perf/preview`, separate from the distributable `apps/web/dist`. Turn on

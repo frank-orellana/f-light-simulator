@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "preview": "vite build --mode preview --outDir .perf/preview --logLevel warn && vite preview --outDir .perf/preview --host",
+    "preview": "node preview.ts",
     "build": "vue-tsc --noEmit && vite build && node ../tools/asset-pipeline/brand/check.ts",
     "bench": "node e2e/bench.ts",
     "smoke": "vite build && node e2e/smoke.ts",
