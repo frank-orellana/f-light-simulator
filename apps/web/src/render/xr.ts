@@ -10,6 +10,11 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { XrRemote } from '../input/xrRead';
 import { createXrBoard } from './xrBoard';
 
+/** Refresh rate asked of the headset, Hz. */
+const VR_FRAME_RATE = 72;
+/** Fixed foveation, 0 (none) to 1: fewer pixels drawn towards the lenses' edges. */
+const VR_FOVEATION = 0.5;
+
 /** Whether this browser can enter immersive VR. */
 export async function canEnterVr(): Promise<boolean> {
   try {
@@ -39,6 +44,10 @@ export async function enterVr(
   const camera = xr.baseExperience.camera;
   if (from) camera.setTransformationFromNonVRCamera(from, true);
   const session = xr.baseExperience.sessionManager.session;
+  // Frames the headset can keep: 72 Hz where offered (the Quest 3 drew about 55 a second on
+  // High, missing 90 Hz), and fewer pixels towards the lenses' edges, where they blur anyway.
+  if (session.supportedFrameRates?.includes(VR_FRAME_RATE)) session.updateTargetFrameRate?.(VR_FRAME_RATE).catch(() => {});
+  xr.baseExperience.sessionManager.fixedFoveation = VR_FOVEATION;
   const board = createXrBoard(scene, camera, () => remotes(session), onFrame);
   session.addEventListener('end', () => { board.dispose(); xr.dispose(); onEnd(); }, { once: true });
   return { session, camera, sessionManager: xr.baseExperience.sessionManager, exit: () => xr.baseExperience.exitXRAsync() };
