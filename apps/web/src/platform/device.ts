@@ -1,4 +1,4 @@
-import { isWeakMobileGpu } from '@f-light/core/gpu';
+import { isStrongHeadsetGpu, isWeakMobileGpu } from '@f-light/core/gpu';
 import type { GraphicsPreset } from '@f-light/core/settings';
 
 /** True when the main pointer is a finger. Feature detection, not user-agent sniffing. */
@@ -48,14 +48,15 @@ export function gpuName(): string | undefined {
 /**
  * A first guess at the graphics preset, before anything is measured. Device details only
  * hint at speed, so the game also lowers an automatic preset when it runs slowly (App.vue).
- * Phones with few cores or little memory get low, other phones and headsets medium (a
- * Quest 3 runs medium at its full 72 fps), computers high, but medium for computers with
- * few cores or little memory (weak laptops, often with sharp screens). A phone whose browser
- * does not tell the memory (Firefox; Chromium over plain HTTP) gets low when its graphics chip
- * is a budget one (core gpu.ts), so it does not start on medium at a few frames a second.
+ * Phones with few cores or little memory get low, other phones medium, headsets high from a
+ * Quest 3's chip up (84 fps on High in its flat browser) and medium below (Quest 2), computers
+ * high, but medium for computers with few cores or little memory (weak laptops, often with sharp
+ * screens). A phone whose browser does not tell the memory (Firefox; Chromium over plain HTTP)
+ * gets low when its graphics chip is a budget one (core gpu.ts), so it does not start on medium
+ * at a few frames a second.
  */
 export function guessPreset(): GraphicsPreset {
-  if (isHeadset()) return 'medium';
+  if (isHeadset()) return isStrongHeadsetGpu(gpuName()) ? 'high' : 'medium';
   const cores = navigator.hardwareConcurrency || 4;
   const memory = deviceMemory();
   if (!prefersTouch()) return cores <= 4 || (memory !== undefined && memory <= 4) ? 'medium' : 'high';
