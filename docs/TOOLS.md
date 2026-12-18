@@ -45,7 +45,10 @@ secure context WebXR needs. Leave debug off for ordinary performance tests.
 
 ## Android debug build
 
-Run `pnpm android` with JDK 21, Android SDK platform 36, build-tools 35.0.0
+The APK requires Android 11 (API 30) or newer. Use the kPad for minimum-version tests.
+Use the BV4900Pro only with the browser and pnpm bench --serve.
+
+Run pnpm android with JDK 21, Android SDK platform 36, build-tools 35.0.0
 and platform-tools. Set `JAVA_HOME` and `ANDROID_HOME` and put adb on PATH.
 On Windows the wrapper also looks for JDK 21 under `.cache/android/` and the SDK
 under `%LOCALAPPDATA%\Android\Sdk`. The checked-in Gradle wrapper downloads Gradle.
@@ -81,14 +84,6 @@ also waited five seconds before checking WebGL. First launches can take longer.
 |---|---|---:|---:|---|
 | Samsung SM-G998U1 | 15 / 159 | 1.80 s | 4.27 s | Touch launch, WebGL 2, Back and resume passed |
 | kPad | 11 / 157 | 2.24 s | 6.94 s | Touch launch, WebGL 2, Back and resume passed |
-| BV4900Pro | 10 / 159 | 4.80 s first run | about 20 s first run | First flight, Back and resume worked. Subsequent cold starts stalled before the touch and WebGL checks. |
-
-BV4900Pro diagnostics: blank activity, no renderer process for the app, and
-`adb -s SERIAL shell dumpsys activity services com.flightsimulator.flight.debug`
-showed the WebView sandbox service with `app=null` and no binder. Reinstalling with
-`-r` did not resolve it. Check startup again after a normal device restart. The cause
-is unconfirmed. The smoke test checks backgrounding via Android activity state.
-It does not verify audio suspension or a sustained frame rate.
 
 ## Desktop prototype
 

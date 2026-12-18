@@ -55,6 +55,13 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   and country-specific EU thresholds (13-16), pending review. Provide JSON profile export
   and in-app deletion with a short grace period.
 
+## Mobile
+
+### Decided
+
+- **Android 11 minimum** (2026-12-17). Ship and test the Capacitor app on API 30
+  and newer. Keep the Android 10 BV4900Pro as the low-end browser benchmark only.
+
 ## Desktop
 
 ### Open

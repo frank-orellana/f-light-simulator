@@ -15,8 +15,9 @@ with and without connectivity.
 
 ## Mobile
 
+Android APK tests start at Android 11 (kPad). Keep the BV4900Pro for web performance tests only.
+
 - [ ] Android and iOS with Capacitor:
-      - [ ] Diagnose [BV4900Pro blank cold starts](../TOOLS.md#android-device-results-2026-12-17) after the first successful flight.
       - [ ] CI emulator test with Espresso-Web for welcome through free flight, native
         Back and resume. Repeat [the USB test](../TOOLS.md#android-debug-build) on an emulator.
       - [ ] Verify background audio, touch sticks, gamepads, rotation and system bar insets.

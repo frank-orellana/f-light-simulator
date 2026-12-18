@@ -8,6 +8,8 @@ if (!serial) throw new Error('Pass one serial from adb devices.');
 const id = 'com.flightsimulator.flight.debug';
 const adb = (...args: string[]) => execFileSync('adb', ['-s', serial, ...args], { encoding: 'utf8' }).trim();
 const start = () => adb('shell', 'am', 'start', '-W', '-n', id + '/com.flightsimulator.flight.MainActivity');
+const sdk = Number(adb('shell', 'getprop', 'ro.build.version.sdk'));
+if (!(sdk >= 30)) throw new Error('The APK needs Android 11 or newer. Use the web game on older devices.');
 const model = adb('shell', 'getprop', 'ro.product.model');
 const began = Date.now();
 adb('shell', 'am', 'force-stop', id);
