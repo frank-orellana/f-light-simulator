@@ -3,6 +3,7 @@
 // steps edit them; `pnpm build-place <slug>` reads them. A field left out means Default: what the
 // builder picks fresh for this kind of place at build time, never what an earlier build had, so a
 // place on Default follows builder updates.
+import { validFix, type SceneryFix } from './sceneryFixes.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../paths.ts';
@@ -60,6 +61,7 @@ export function spotSource(spots: Partial<Record<SpotKind, SpotSetting>> | undef
 export interface AreaBox { centre: [number, number]; heading_deg: number; along: [number, number]; across: [number, number] }
 
 export interface PlaceSettings {
+  sceneryFixes?: SceneryFix[];
   slug: string;
   kind: PlaceKind;
   name: string;
@@ -173,6 +175,9 @@ const finite = (...v: unknown[]) => v.every((n) => typeof n === 'number' && Numb
 /** Problems with a settings change, in plain words; empty when it may be saved. */
 export function checkSettings(s: Partial<PlaceSettings>): string[] {
   const errors: string[] = [];
+  if (s.sceneryFixes !== undefined && (!Array.isArray(s.sceneryFixes) || s.sceneryFixes.length > 256 || !s.sceneryFixes.every(validFix))) {
+    errors.push('sceneryFixes: expected up to 256 polygons or building centres');
+  }
   if (s.kind !== undefined && !(PLACE_KINDS as readonly string[]).includes(s.kind)) errors.push(`kind: one of ${PLACE_KINDS.join(', ')}`);
   if (s.lat !== undefined && !(Number.isFinite(s.lat) && Math.abs(s.lat) <= 85)) errors.push('lat: -85 to 85');
   if (s.lon !== undefined && !(Number.isFinite(s.lon) && Math.abs(s.lon) <= 180)) errors.push('lon: -180 to 180');

@@ -399,7 +399,7 @@ if (!features && stepAsked('features')) {
 }
 if (features && doStep('features')) {
   markStep('Features');
-  await buildFeatures({ slug: place.slug, origin, outDir, pilot: [pilot[0], pilot[2]] }, features);
+  await buildFeatures({ slug: place.slug, origin, outDir, pilot: [pilot[0], pilot[2]], fixes: place.sceneryFixes }, features);
 }
 
 if (worldKm !== undefined) {

@@ -9,6 +9,7 @@
 // Moved here from the simulator's old tools/maps (see git history).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fixSampler, type SceneryFix } from './sceneryFixes.ts';
 import sharp from 'sharp';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
 import {
@@ -50,7 +51,7 @@ export interface FeatureRecipe {
  * pilot, where the pilot stands (x, z in that frame), centres the trees' square (the origin
  * when absent), so a start far from the reference point still has trees round it.
  */
-export interface FeatureContext { slug: string; origin: GeoPoint; outDir: string; pilot?: [number, number] }
+export interface FeatureContext { fixes?: SceneryFix[]; slug: string; origin: GeoPoint; outDir: string; pilot?: [number, number] }
 
 export const FEATURE_FILES = { buildings: 'buildings.json', trees: 'trees.bin', water: 'water.json' };
 
@@ -121,6 +122,7 @@ function shape(area: number, width: number, airport: boolean, rand: () => number
 
 async function buildings(ctx: FeatureContext, s: FeatureRecipe) {
   const { origin } = ctx;
+  const hidden = fixSampler(ctx.fixes ?? [], 'noBuildings', 'hideOne');
   const seen = new Set<number>();
   const rows: BuildingRow[] = [];
   const CELL = 500;
@@ -145,6 +147,7 @@ async function buildings(ctx: FeatureContext, s: FeatureRecipe) {
           if (Math.max(Math.abs(r.x), Math.abs(r.z)) > s.buildingReach) continue;
           const b = shape(r.area, r.width, s.airport(r.x, r.z), random(id));
           const round = (v: number, places = 1) => Number(v.toFixed(places));
+          if (hidden(round(r.x), round(r.z))) continue;
           rows.push([round(r.x), round(r.z), round(r.width), round(r.length), round(r.heading, 3),
             round(b.eave), round(b.ridge), b.kind]);
         }
@@ -251,12 +254,28 @@ export function plantTreeRecords(ground: TreeGround, reach: number, [cx, cz]: Po
   return out;
 }
 
+export function treeGround(s: FeatureRecipe, source: TreeGround['classAt'], onBuilding: TreeGround['onBuilding'], fixes: SceneryFix[] = []): TreeGround {
+  if (!fixes.length) return { forest: s.forest, treeless: s.treeless, classAt: source, onBuilding };
+  const water = fixSampler(fixes, 'water', 'dry');
+  const trees = fixSampler(fixes, 'treesHere', 'noTrees');
+  const upland = Number(Object.keys(s.forest).find(k => s.forest[Number(k)].place === 0));
+  return {
+    forest: s.forest, onBuilding,
+    classAt(x, z) {
+      if (water(x, z) === 'water') return -1;
+      const edit = trees(x, z);
+      return edit === 'treesHere' ? upland : edit === 'noTrees' ? -1 : source(x, z);
+    },
+    treeless: (x, z) => s.treeless(x, z) && trees(x, z) !== 'treesHere',
+  };
+}
+
 async function trees(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverSampler, built: readonly BuildingRow[] = []) {
   const centre: Point = ctx.pilot ?? [0, 0];
   const classAt = await classSampler(ctx, s, s.treeReach, 2 * s.treeReach, esa, centre);
   // Land cover is coarse (10 m pixels), so it can put a tree inside a building: keep them 1.5 m off the walls.
   const onBuilding = buildingCover(built, 1.5);
-  const out = plantTreeRecords({ forest: s.forest, treeless: s.treeless, classAt, onBuilding }, s.treeReach, centre);
+  const out = plantTreeRecords(treeGround(s, classAt, onBuilding, ctx.fixes), s.treeReach, centre);
   mkdirSync(ctx.outDir, { recursive: true });
   // Offsets in the file are counted from the square's centre, so they fit however far off the pilot stands.
   const file = encodeTreeFile({ origin: { x: centre[0], z: centre[1] }, tileSize: TREE_TILE, species: [...TREE_SPECIES], trees: out });
@@ -297,6 +316,14 @@ async function water(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverS
   const wet = new Uint8Array(n * n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (classes.has(classAt(middle(i), middle(j)))) wet[j * n + i] = 1;
   if (esa) dropSmallPatches(wet, n, MIN_AIRPORT_WATER / CELL ** 2, (i, j) => s.airport(middle(i), middle(j)));
+  // Explicit water survives the airport noise filter, even for a single wet cell.
+  if (ctx.fixes?.some(f => f.kind === 'water' || f.kind === 'dry')) {
+    const sample = fixSampler(ctx.fixes, 'water', 'dry');
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const kind = sample(middle(i), middle(j));
+      if (kind) wet[j * n + i] = kind === 'water' ? 1 : 0;
+    }
+  }
   const rows: number[][] = [];
   let cells = 0;
   for (let j = 0; j < n; j++) {
