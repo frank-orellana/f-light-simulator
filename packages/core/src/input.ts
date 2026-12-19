@@ -273,7 +273,7 @@ class ChannelArbiter {
   }
 
   reset() {
-    this.owner = null;
+    this.owner = this.moved = null;
     this.last.clear();
   }
 }
@@ -350,7 +350,7 @@ export class InputArbiter {
 
   /** Clears ownership and baselines (e.g. after a flight reset) so resets don't look like movement. */
   reset() {
-    this.claimed = null;
+    this.claimed = this.active = null;
     for (const name of CONTROL_NAMES) this.sticks[name].reset();
     for (const arb of this.aux.values()) arb.reset();
   }

@@ -425,6 +425,21 @@ test('stick mode moves only a radio or gamepad mapping', () => {
   assert.notDeepEqual(mappingInMode({ type: 'radio', mapping: m, mode: 2 }, 1), m);
 });
 
+test('reset releases the active input and treats held sticks as a new baseline', () => {
+  const arb = new InputArbiter();
+  const pad = { id: 'pad', controls: { ...NEUTRAL, roll: 0.5 } };
+  const keys = { id: 'keys', controls: NEUTRAL };
+  arb.claim(pad.id);
+  assert.equal(arb.read([keys, pad]).roll, 0.5);
+  arb.reset();
+  assert.equal(arb.active, null);
+  assert.equal(arb.read([keys, pad]).roll, 0);
+  assert.equal(arb.active, null);
+  pad.controls.roll = 1;
+  assert.equal(arb.read([keys, pad]).roll, 1);
+  assert.equal(arb.active, pad.id);
+});
+
 test('the arbiter names the active input: the source that last moved a stick', () => {
   const arb = new InputArbiter();
   const read = (a: number, b: number) => arb.read([

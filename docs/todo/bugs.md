@@ -105,8 +105,7 @@ Known issues, to deal with later:
 - [ ] **Core physics & runners (`packages/core`):**
       - [ ] Add minor edge-case guards & clean dead code in `packages/core` (`normalizeQuat`
         zero-length guard in `math.ts`, `Number.isFinite(r.age)` in `telemetry.ts`, `kind` bounds
-        in `worldTrees.ts`, `InputArbiter.reset()` clearing `moved`/`active`, unused `clip` in
-        `telemetry.ts` and `browserMatches` in `controllers/match.ts`).
+        in `worldTrees.ts`, unused `clip` in `telemetry.ts`).
 - [ ] **Server validation, auth & database hygiene (`apps/server`):**
       - [ ] Tighten `PUT /v1/profile` (`apps/server/src/routes/profile.ts`,
         `packages/core/src/profile.ts`): drop unknown fields, guard `null` entries in

@@ -32,8 +32,6 @@ export interface LayoutMatchResult {
   reasons: string[];
 }
 
-const browserMatches = (want: string, s: SystemInfo) => want === s.browser || want === s.engine;
-
 /** How well one layout fits; null when it cannot be this controller. */
 export function scoreLayout(layout: KnownLayout, pad: PadSeen, sys: SystemInfo): Omit<LayoutMatchResult, 'model'> | null {
   const m = layout.match;
