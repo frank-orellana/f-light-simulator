@@ -14,6 +14,7 @@ export const STEAM_API_URL = 'https://api.steampowered.com';
 
 const STATE_COOKIE = 'f_light_steam_state';
 const STATE_TTL_MS = 10 * 60 * 1000;
+const STEAM_FETCH_TIMEOUT_MS = 10_000;
 const STEAM_ID_RE = /^https?:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/;
 const STEAM_ID_RAW_RE = /^\d{17}$/;
 const TICKET_HEX_RE = /^[0-9a-fA-F]{16,4096}$/;
@@ -42,7 +43,7 @@ function randomHex(bytes: number): string {
 /** Accepts only same-origin relative paths or URLs on a trusted origin (prevents open redirects). */
 function safeCallbackUrl(raw: string | null, ctx: GenericEndpointContext): string {
   if (!raw) return '/';
-  if (/^\/(?!\/)/.test(raw)) return raw;
+  if (/^\/(?![/\\])/.test(raw)) return raw;
   try {
     const parsed = new URL(raw);
     const baseOrigin = new URL(ctx.context.baseURL).origin;
@@ -62,7 +63,7 @@ async function fetchSteamProfile(steamId: string, config: SteamConfig): Promise<
     const url = new URL('/ISteamUser/GetPlayerSummaries/v2/', STEAM_API_URL);
     url.searchParams.set('key', config.webApiKey);
     url.searchParams.set('steamids', steamId);
-    const res = await doFetch(url.toString());
+    const res = await doFetch(url.toString(), { signal: AbortSignal.timeout(STEAM_FETCH_TIMEOUT_MS) });
     if (!res.ok) return fallback;
     const json = await res.json() as {
       response?: { players?: Array<{ personaname?: string; avatarfull?: string; avatarmedium?: string; avatar?: string }> };
@@ -182,11 +183,12 @@ export function steamPlugin(config: SteamConfig): BetterAuthPlugin {
         const returnTo = reqUrl.searchParams.get('openid.return_to') ?? '';
         const idMatch = STEAM_ID_RE.exec(claimedId);
 
+        const expectedReturnTo = `${ctx.context.baseURL}/steam/callback?state=${encodeURIComponent(state)}`;
         if (
           mode !== 'id_res'
           || opEndpoint !== STEAM_OPENID_URL
           || !idMatch
-          || !returnTo.startsWith(`${ctx.context.baseURL}/steam/callback`)
+          || returnTo !== expectedReturnTo
         ) {
           throw new APIError('BAD_REQUEST', { message: 'invalid_steam_openid' });
         }
@@ -199,12 +201,19 @@ export function steamPlugin(config: SteamConfig): BetterAuthPlugin {
         });
         verifyParams.set('openid.mode', 'check_authentication');
 
-        const verifyRes = await doFetch(STEAM_OPENID_URL, {
-          method: 'POST',
-          headers: { 'content-type': 'application/x-www-form-urlencoded' },
-          body: verifyParams.toString(),
-        });
-        const verifyBody = verifyRes.ok ? await verifyRes.text() : '';
+        let verifyRes: Response;
+        let verifyBody = '';
+        try {
+          verifyRes = await doFetch(STEAM_OPENID_URL, {
+            method: 'POST',
+            headers: { 'content-type': 'application/x-www-form-urlencoded' },
+            body: verifyParams.toString(),
+            signal: AbortSignal.timeout(STEAM_FETCH_TIMEOUT_MS),
+          });
+          if (verifyRes.ok) verifyBody = await verifyRes.text();
+        } catch {
+          throw new APIError('SERVICE_UNAVAILABLE', { message: 'steam_unavailable' });
+        }
         if (!verifyRes.ok || !/^is_valid:true$/m.test(verifyBody)) {
           throw new APIError('UNAUTHORIZED', { message: 'steam_verification_failed' });
         }
@@ -261,9 +270,8 @@ export function steamPlugin(config: SteamConfig): BetterAuthPlugin {
         url.searchParams.set('ticket', body.ticket);
         if (body.identity) url.searchParams.set('identity', body.identity);
 
-        const res = await doFetch(url.toString());
-        if (!res.ok) throw new APIError('UNAUTHORIZED', { message: 'steam_ticket_rejected' });
-        const json = await res.json() as {
+        let res: Response;
+        let json: {
           response?: {
             params?: {
               result?: string;
@@ -273,6 +281,14 @@ export function steamPlugin(config: SteamConfig): BetterAuthPlugin {
             };
           };
         };
+        try {
+          res = await doFetch(url.toString(), { signal: AbortSignal.timeout(STEAM_FETCH_TIMEOUT_MS) });
+          if (!res.ok) throw new APIError('UNAUTHORIZED', { message: 'steam_ticket_rejected' });
+          json = await res.json() as typeof json;
+        } catch (err) {
+          if (err instanceof APIError) throw err;
+          throw new APIError('SERVICE_UNAVAILABLE', { message: 'steam_unavailable' });
+        }
         const params = json.response?.params;
         if (
           params?.result !== 'OK'

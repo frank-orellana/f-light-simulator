@@ -108,9 +108,6 @@ Known issues, to deal with later:
         `controllers`/`mappings`, bound `updatedAt` to safe integers / clock skew, and fix
         `d1ProfileStore.save()` `INSERT OR IGNORE` FK handling
         (`apps/server/src/d1/profileStore.ts`).
-      - [ ] Harden Steam OpenID (`apps/server/src/steamPlugin.ts`): bind `openid.return_to` to
-        exact callback + `state`, reject `/\` in `safeCallbackUrl`, and add fetch timeouts +
-        error handling.
       - [ ] Prune expired `session` and `verification` rows in the daily cron
         (`apps/server/src/index.ts`), add missing D1 indexes (`events(type, id)`, `LOWER(email)`,
         `session(expiresAt)`, `verification(expiresAt)`), and cap per-user `user_installs`.

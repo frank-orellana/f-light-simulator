@@ -303,3 +303,79 @@ test('Steamworks desktop ticket signs in, sets session cookie, and rejects inval
   });
   assert.equal(banned.status, 401);
 });
+
+test('Steam OpenID blocks backslash callbackURL, binds return_to to state, and returns 503 on upstream failure', async () => {
+  const app = createApp({
+    stores: memoryStores(),
+    allowedOrigins: [ORIGIN],
+    auth: {
+      secret: TEST_SECRET,
+      baseURL: BASE_URL,
+      steam: { fetch: mockSteamFetch() },
+    },
+  });
+
+  const backslashRedirect = await app.request(`${BASE_URL}/v1/auth/steam/start?callbackURL=${encodeURIComponent('/\\evil.example')}`);
+  assert.equal(backslashRedirect.status, 400);
+
+  for (const tamperedReturnTo of [
+    `${BASE_URL}/v1/auth/steam/callback-evil`,
+    `${BASE_URL}/v1/auth/steam/callback?state=other`,
+  ]) {
+    const start = await app.request(`${BASE_URL}/v1/auth/steam/start`);
+    const returnTo = new URL(start.headers.get('location')!).searchParams.get('openid.return_to')!;
+    const cbUrl = new URL(openIdCallbackUrl(returnTo));
+    cbUrl.searchParams.set('openid.return_to', tamperedReturnTo);
+    const cb = await app.request(cbUrl.toString(), { headers: { cookie: cookieHeader(start) } });
+    assert.equal(cb.status, 400);
+  }
+
+  const failingApp = createApp({
+    stores: memoryStores(),
+    allowedOrigins: [ORIGIN],
+    auth: {
+      secret: TEST_SECRET,
+      baseURL: BASE_URL,
+      steam: {
+        webApiKey: 'test-key',
+        appId: '480',
+        fetch: async () => { throw new Error('network down'); },
+      },
+    },
+  });
+
+  const failStart = await failingApp.request(`${BASE_URL}/v1/auth/steam/start`);
+  const failReturnTo = new URL(failStart.headers.get('location')!).searchParams.get('openid.return_to')!;
+  const failCb = await failingApp.request(openIdCallbackUrl(failReturnTo), {
+    headers: { cookie: cookieHeader(failStart) },
+  });
+  assert.equal(failCb.status, 503);
+
+  const failTicket = await failingApp.request(`${BASE_URL}/v1/auth/steam/ticket`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: ORIGIN },
+    body: JSON.stringify({ ticket: 'deadbeef0123456789abcdef' }),
+  });
+  assert.equal(failTicket.status, 503);
+
+  const badJsonApp = createApp({
+    stores: memoryStores(),
+    allowedOrigins: [ORIGIN],
+    auth: {
+      secret: TEST_SECRET,
+      baseURL: BASE_URL,
+      steam: {
+        webApiKey: 'test-key',
+        appId: '480',
+        fetch: async () => new Response('<html>bad gateway</html>', { status: 200 }),
+      },
+    },
+  });
+
+  const badJsonTicket = await badJsonApp.request(`${BASE_URL}/v1/auth/steam/ticket`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: ORIGIN },
+    body: JSON.stringify({ ticket: 'deadbeef0123456789abcdef' }),
+  });
+  assert.equal(badJsonTicket.status, 503);
+});
