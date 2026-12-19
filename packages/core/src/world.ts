@@ -3,7 +3,7 @@
 // Solid things are the terrain and the map's structures: boxes such as a runway's pavement, a
 // hangar or a building, which can be landed on and flown into.
 import { heightAt, waterAt, worldSea, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
-import { normalize, setVec, vec3, type Vec3 } from './math.ts';
+import { setVec, vec3, type Vec3 } from './math.ts';
 import { treeGrid } from './trees.ts';
 
 export interface Air { density: number; wind: Vec3 }
@@ -335,8 +335,8 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
       const dz = (height(x, z + e) - height(x, z - e)) / (2 * e);
       if (dx === 0 && dz === 0) setVec(out.normal, 0, 1, 0);
       else {
-        const n = normalize([-dx, 1, -dz]);
-        setVec(out.normal, n[0], n[1], n[2]);
+        const len = Math.hypot(dx, 1, dz);
+        setVec(out.normal, -dx / len, 1 / len, -dz / len);
       }
       out.depth = (h - p[1]) * out.normal[1]; // vertical depth, measured along the normal
       return out;

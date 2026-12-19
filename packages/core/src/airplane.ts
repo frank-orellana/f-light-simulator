@@ -194,6 +194,7 @@ const airVelocity = vec3(), u = vec3(), lift = vec3(), f = vec3(), arm = vec3(),
 const force = vec3(), moment = vec3(), worldForce = vec3();
 const cf: [number, number] = [0, 0];
 const out = surfaces();
+const EMPTY_MIXER: MixerSpec = {};
 
 export class ComponentAirplane implements FlightModel {
   state: AircraftState;
@@ -316,7 +317,7 @@ export class ComponentAirplane implements FlightModel {
     const c = this.stabiliser.apply(this.assist, shaped, s, vb, dt, wheels);
     setVec(force, 0, 0, 0);
     setVec(moment, 0, 0, 0);
-    mix(c, this.spec.mixer ?? {}, out);
+    mix(c, this.spec.mixer ?? EMPTY_MIXER, out);
     const halfRho = 0.5 * air.density;
     const parts = s.parts!, { wing, stabiliser, fin } = this.spec;
     if (this.realistic && wing.flap?.speedLimits && out.flap > 0) {

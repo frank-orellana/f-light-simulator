@@ -110,8 +110,6 @@ Known issues, to deal with later:
         per-frame `plane.getDescendants()` rescans in `training.ts` when a callout has no matching
         mesh.
 - [ ] **Core physics & runners (`packages/core`):**
-      - [ ] Eliminate 240 Hz hot-path allocations in `ComponentAirplane.step()`
-        (`this.spec.mixer ?? {}`) and `fieldWorld().touchAt()` (`normalize([-dx, 1, -dz])`).
       - [ ] Eliminate remaining 240 Hz allocations in `Quadcopter.step()`
         (`packages/core/src/quadcopter.ts`) and `Helicopter.step()`
         (`packages/core/src/helicopter.ts`).
