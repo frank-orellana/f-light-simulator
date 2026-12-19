@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "vite --host",
     "preview": "node preview.ts",
-    "build": "vue-tsc --noEmit && vite build && node ../tools/asset-pipeline/brand/check.ts",
+    "build": "vue-tsc --noEmit && pnpm run build:bundle",
+    "build:bundle": "vite build && node ../tools/asset-pipeline/brand/check.ts",
     "bench": "node e2e/bench.ts",
-    "smoke": "vite build && node e2e/smoke.ts",
+    "smoke": "vite build && pnpm run smoke:built",
+    "smoke:built": "node e2e/smoke.ts",
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {

@@ -22,8 +22,8 @@ const STEPS = [
   ['tests: web', 'pnpm --filter @f-light/web test'],
 ];
 const FULL = [
-  ['web: build', 'pnpm --filter @f-light/web build'],
-  ['web: smoke test', 'pnpm --filter @f-light/web smoke'],
+  ['web: build', 'pnpm --filter @f-light/web build:bundle'],
+  ['web: smoke test', 'pnpm --filter @f-light/web smoke:built'],
 ];
 
 const run = ([name, command]) => new Promise((resolve) => {
@@ -51,7 +51,7 @@ await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, as
     if (failure) failed.push(failure);
   }
 }));
-// One after another: both write apps/web/dist.
+// Types already passed. Fly the exact bundle that passed the brand check.
 if (full && !failed.length) {
   for (const step of FULL) {
     const failure = await run(step);
