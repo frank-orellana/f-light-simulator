@@ -19,6 +19,7 @@ export interface PlaceSettings {
   features?: boolean;
   budget_mb?: number;
   online?: boolean;
+  spots?: Partial<Record<SpotKind, SpotSetting>>;
   created: string;
   updated: string;
 }
@@ -59,7 +60,17 @@ export interface PlaceSource { id: string; licence: string; credit: string | nul
 export interface Ring { name: string; file?: string; half_m: number; pixels: number; sourceId?: string; centre?: number[] }
 export interface DetailZone { name?: string; x: number; z: number; radius_m: number; maxZoom: number }
 export interface FlyingArea { x: number; z: number; half_m: number }
-export interface Spawn { start: number[]; startHeading_deg: number; pilot: number[] }
+/** The kinds of aircraft with a start spot each (core aircraft.ts, SPOT_KINDS). */
+export const SPOT_KINDS = ['rcAirplane', 'rcHelicopter', 'drone', 'airplane', 'helicopter'] as const;
+export type SpotKind = (typeof SPOT_KINDS)[number];
+export const RC_SPOT_KINDS: readonly SpotKind[] = ['rcAirplane', 'rcHelicopter', 'drone'];
+/** A resolved spot, as place.json has it: the pilot only for RC kinds and drones. */
+export interface Spot { start: number[]; startHeading_deg: number; pilot?: number[] }
+/** A kind's setting (place settings): placed on a runway or at points, or the same as another kind's. */
+export type SpotSetting =
+  | { runway: string; start: { along: number; across: number }; pilot?: { along: number; across: number; height: number } }
+  | { start: [number, number]; heading_deg: number; pilot?: [number, number] }
+  | { same: SpotKind };
 
 export interface BuiltPlace {
   slug: string;
@@ -80,7 +91,7 @@ export interface BuiltPlace {
   flyingArea: FlyingArea | null;
   worldReach_m: number | null;
   detailZones: DetailZone[];
-  spawn: Spawn | null;
+  spots: Record<SpotKind, Spot> | null;
   imagery: { rings: Ring[] } | null;
   terrain: { file: string; format?: string; sourceId?: string } | null;
   features: Record<string, { file: string; sourceId?: string } | null> | null;
@@ -108,7 +119,8 @@ export interface Poi {
     airportRadius_m: number;
     rings: { name: string; half: number; pixels: number; centre: number[] }[];
     detailZone: DetailZone | null;
-    spawn: Spawn | null;
+    spots: Record<SpotKind, Spot> | null;
+    spotsError: string | null;
     flyingArea: FlyingArea | null;
     flyingAreaHalf: { min: number; max: number };
   } | null;

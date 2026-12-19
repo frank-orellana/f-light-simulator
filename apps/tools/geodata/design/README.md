@@ -266,12 +266,16 @@ always present, with a radius to choose (5, 10, 20 km).
 
 ## Spots
 
-Today `place.json` has one `spawn` (start, heading, pilot). `droneStart` exists only on the
-hand-written maps in core. Proposal: a `spawns` list with
-`{ kind: 'airplane' | 'rc' | 'drone' | 'helicopter', name, start, heading_deg, pilot?, range_m?, default? }`.
-Helpers make them from runway ends (thresholds, after displaced thresholds, with the runway heading) and
-gates. A kind without spots uses another kind's (shown as "Uses Airplanes › Ramp"). The RC range moves
-from Flying to each RC or drone spot. Needs a `schema` bump and the game picking the spot by aircraft.
+Built (2026-12-18): one start spot per kind of aircraft. Aircraft have a `scale` (`rc` or `fullSize`)
+beside their category, which makes five kinds: RC airplane, RC helicopter, drone, airplane,
+helicopter. Each kind is on Default (RC airplane beside the longest runway's first end with its
+pilot; full-size airplane on that runway's threshold; RC helicopter and drone the same as the RC
+airplane; helicopter the same as the airplane), placed on the map (start, heading, and for RC kinds
+the pilot), or the same as another kind. "Same spot for every aircraft" puts every kind on the RC
+airplane's. Settings keep the choices (`spots` in `place-settings/<slug>.json`); the builder writes
+all five resolved into `place.json` (schema 4); the game starts each aircraft at its kind's spot.
+Full-size kinds have no RC pilot. Still to do: several spots per kind for the player to pick, and
+spots from race gates. The RC range stays one square for the place (Areas).
 
 ## Race tracks
 

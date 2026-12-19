@@ -8,6 +8,7 @@ import { BUILD_CACHE, DATA, PLACES_DIR, ROOT, TILES_DIR, WEB_PLACES_DIR } from '
 import { loadBuiltPlaces, getPoiDetail, type BuiltPlaceInfo } from './poi.ts';
 import type { PlaceManifest } from './place/manifest.ts';
 import { FEATURE_FILES } from './place/features.ts';
+import { resolveSpots, runwayAxes } from './place/plan.ts';
 import { imageryForSource, resolveImageryRings } from './place/recipes.ts';
 import {
   DEFAULT_BUDGET_MB, DEFAULT_WORLD_KM, listSettings, readSettings, saveSettings, settingsFromManifest,
@@ -116,6 +117,16 @@ export async function placeDetail(slug: string, db: DatabaseSync) {
     { code: settings.code, ident: settings.code, name: settings.name, lat: settings.lat, lon: settings.lon },
     db,
   );
+  // Each kind's spot as the next build makes it, from these settings (the POI lookup knows only airports).
+  const rb = poi.recommendedBuild;
+  const airport = settings.kind === 'airport';
+  try {
+    rb.spots = resolveSpots(settings.spots, airport ? runwayAxes({ ...rb.origin, elevation: 0 }, poi.faa?.runways ?? []) : [], airport);
+    rb.spotsError = null;
+  } catch (e) {
+    rb.spots = null;
+    rb.spotsError = (e as Error).message;
+  }
   return {
     settings,
     savedSettings: Boolean(readSettings(slug)),

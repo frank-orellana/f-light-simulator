@@ -28,8 +28,8 @@ is not built yet is greyed out with "Later" in the UI:
         tiles are within their cost; else cap levels per preset.
       - [ ] UI: draw areas (Polygon, Circle, Paint tiles, From spots), each Bundled or Streamed
         with its level; detail levels fill in the starting areas (design/README.md).
-- [ ] Spots: a `spawns` list in `place.json` (kind, start, heading, pilot, range, default), with
-      helpers from runway ends and gates; the game picks one by aircraft. Schema bump.
+- [ ] Spots: several per kind for the player to choose from (named, one the default), and spots
+      from a race track's gates; one spot per kind of aircraft today (place.json `spots`).
 - [ ] A game link that opens a place to fly outside the dev preview (`?place=`); the tool's
       "Fly in the game" uses the dev preview (`?preview=<slug>&fly`) for now.
 - [ ] Size estimate per tile once sharp areas are world tiles (today it counts the rings).

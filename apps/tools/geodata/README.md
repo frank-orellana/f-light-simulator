@@ -64,7 +64,9 @@ in `src/i18n/locales` (English and Spanish); every button and label has a toolti
      selected one is used by the next build. Map, Compare (slider) and Photos-only views.
   3. *Areas*: the RC pilot range (drag on the map), detail level, photo rings, streamed area, world
      around and the size budget. Empty fields mean Default (what the builder picks now).
-  4. *Spots*, 5. *Scenery*: what the build has, and whether to build buildings, trees and water.
+  4. *Spots*: where each kind of aircraft starts (RC and full-size airplanes and helicopters, drones)
+     and its RC pilot stands: Default, placed on the map, or the same as another kind.
+  5. *Scenery*: what the build has, and whether to build buildings, trees and water.
   6. *Build*: the next build's settings (changes marked), Advanced options, live progress and log.
   7. *Release*: the licence checklist and putting the build into the app (`apps/web/public/places/`).
 - **Sources**: every source with its region, sharpness and whether it can ship; a drawer edits one and

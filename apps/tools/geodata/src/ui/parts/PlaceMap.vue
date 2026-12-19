@@ -6,7 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { t } from '../../i18n/index.ts';
 import { api } from '../api.ts';
 import { store } from '../store.ts';
-import type { PlaceDetail, Runway } from '../types.ts';
+import { SPOT_KINDS, type PlaceDetail, type Runway, type SpotKind } from '../types.ts';
 import { ftToM, go, heading, toLatLon, toLocal } from '../util.ts';
 import { LAYERS, useView, type LayerGroup, type LayerKey } from '../view.ts';
 
@@ -29,7 +29,8 @@ const cache: { aeroways?: Awaited<ReturnType<typeof fetchAeroways>> | null; buil
 
 const poi = computed(() => props.detail.poi);
 const origin = computed(() => poi.value.place?.origin ?? poi.value.recommendedBuild?.origin ?? { lat: props.detail.settings.lat, lon: props.detail.settings.lon });
-const spawn = computed(() => poi.value.place?.spawn ?? poi.value.recommendedBuild?.spawn ?? null);
+/** Each kind's spot as the next build makes it from the settings, else as built. */
+const spots = computed(() => poi.value.recommendedBuild?.spots ?? poi.value.place?.spots ?? null);
 const COLOURS = { far: '#1d4ed8', near: '#7c3aed', pilot: '#db2777', zone: '#0891b2', world: '#94a3b8', range: '#e11d48', next: '#ea580c', start: '#6366f1', pilotSpot: '#22c55e' };
 const SW: Record<LayerKey, string> = {
   labels: '#cbd5e1', photos: '#a3a37a', rings: COLOURS.near, zone: COLOURS.zone, world: COLOURS.world, range: COLOURS.range, next: COLOURS.next,
@@ -48,6 +49,7 @@ onMounted(() => {
   trackGroup = L.layerGroup().addTo(map);
   map.on('move zoom resize', clipCompare);
   map.on('zoomend', sizeTaxiways);
+  map.on('click', placeClick);
   fit();
   redraw();
 });
@@ -152,21 +154,56 @@ function drawRange(): void {
 }
 
 // ---------- spots ----------
+/** Starts and pilots that sit on the same spot share one marker, naming every kind there. */
+function byPlace(points: { at: number[]; heading?: number; kind: SpotKind }[]) {
+  const out = new Map<string, { at: number[]; heading?: number; kinds: SpotKind[] }>();
+  for (const p of points) {
+    const key = `${p.at[0]},${p.at[2]},${p.heading ?? ''}`;
+    const was = out.get(key);
+    if (was) was.kinds.push(p.kind);
+    else out.set(key, { at: p.at, heading: p.heading, kinds: [p.kind] });
+  }
+  return [...out.values()];
+}
 function drawSpots(): void {
   groups.start!.clearLayers();
   groups.pilot!.clearLayers();
-  const s = spawn.value;
-  if (!s) return;
-  if (view.layers.start && s.start) {
-    tip(L.circleMarker(toLatLon(origin.value, s.start[0], s.start[2]), { renderer, radius: 8, color: '#fff', weight: 3, fillColor: COLOURS.start, fillOpacity: 1 }),
-      t.map.start(heading(s.startHeading_deg ?? 0))).addTo(groups.start!);
-    const h = ((s.startHeading_deg ?? 0) * Math.PI) / 180;
-    L.polyline([toLatLon(origin.value, s.start[0], s.start[2]), toLatLon(origin.value, s.start[0] + Math.sin(h) * 60, s.start[2] + Math.cos(h) * 60)],
-      { renderer, color: COLOURS.start, weight: 3 }).addTo(groups.start!);
+  const all = spots.value;
+  const names = (kinds: SpotKind[]) => kinds.map((k) => t.spots.kinds[k]).join(', ');
+  const startMark = (x: number, z: number, h: number, colour: string, text: string) => {
+    const r = (h * Math.PI) / 180;
+    L.polyline([toLatLon(origin.value, x, z), toLatLon(origin.value, x + Math.sin(r) * 60, z + Math.cos(r) * 60)],
+      { renderer, color: colour, weight: 3 }).addTo(groups.start!);
+    tip(L.circleMarker(toLatLon(origin.value, x, z), { renderer, radius: 8, color: '#fff', weight: 3, fillColor: colour, fillOpacity: 1 }), text).addTo(groups.start!);
+  };
+  const pilotMark = (x: number, z: number, colour: string, text: string) =>
+    tip(L.circleMarker(toLatLon(origin.value, x, z), { renderer, radius: 7, color: '#fff', weight: 3, fillColor: colour, fillOpacity: 1 }), text).addTo(groups.pilot!);
+  if (all && view.layers.start) {
+    for (const g of byPlace(SPOT_KINDS.map((k) => ({ at: all[k].start, heading: all[k].startHeading_deg, kind: k })))) {
+      startMark(g.at[0], g.at[2], g.heading ?? 0, COLOURS.start, t.map.start(names(g.kinds), heading(g.heading ?? 0)));
+    }
   }
-  if (view.layers.pilot && s.pilot) {
-    tip(L.circleMarker(toLatLon(origin.value, s.pilot[0], s.pilot[2]), { renderer, radius: 7, color: '#fff', weight: 3, fillColor: COLOURS.pilotSpot, fillOpacity: 1 }), t.map.pilot).addTo(groups.pilot!);
+  if (all && view.layers.pilot) {
+    for (const g of byPlace(SPOT_KINDS.flatMap((k) => (all[k].pilot ? [{ at: all[k].pilot!, kind: k }] : [])))) {
+      pilotMark(g.at[0], g.at[2], COLOURS.pilotSpot, t.map.pilot(names(g.kinds)));
+    }
   }
+  const p = view.placing;
+  if (p?.start) {
+    const [x, z] = p.start;
+    if (p.heading_deg !== undefined) startMark(x, z, p.heading_deg, COLOURS.next, t.spots.kinds[p.kind]);
+    else tip(L.circleMarker(toLatLon(origin.value, x, z), { renderer, radius: 8, color: '#fff', weight: 3, fillColor: COLOURS.next, fillOpacity: 1 }), t.spots.kinds[p.kind]).addTo(groups.start!);
+    if (p.pilot) pilotMark(p.pilot[0], p.pilot[1], COLOURS.next, t.spots.kinds[p.kind]);
+  }
+}
+/** Spots step: each click places the next part of the spot being placed. */
+function placeClick(e: L.LeafletMouseEvent): void {
+  const p = view.placing;
+  if (!p) return;
+  const [x, z] = toLocal(origin.value, e.latlng.lat, e.latlng.lng).map(Math.round) as [number, number];
+  if (!p.start) p.start = [x, z];
+  else if (p.heading_deg === undefined) p.heading_deg = Math.round((Math.atan2(x - p.start[0], z - p.start[1]) * 180) / Math.PI);
+  else if (p.rc && !p.pilot) p.pilot = [x, z];
 }
 
 // ---------- airport and scenery ----------
@@ -329,7 +366,7 @@ function redraw(): void {
   void drawScenery();
   drawPlaces();
 }
-watch(() => [view.layers, view.photoSource, view.inUseSource, view.mode, view.next, view.editArea, props.detail], redraw, { deep: true });
+watch(() => [view.layers, view.photoSource, view.inUseSource, view.mode, view.next, view.editArea, view.placing, props.detail], redraw, { deep: true });
 watch(() => view.area, drawRange, { deep: true });
 
 const count = (g: LayerGroup) => LAYERS[g].filter((k) => view.layers[k]).length;
@@ -337,7 +374,7 @@ const disabled = (k: LayerKey) => (k === 'photos' && !view.photoSource) || (['bu
 </script>
 
 <template>
-  <div class="mapwrap">
+  <div class="mapwrap" :class="{ placing: view.placing }">
     <div ref="el" class="map"></div>
     <div class="mapbar"><slot name="bar" /></div>
     <template v-if="view.mode === 'compare' && view.photoSource && view.inUseSource && view.inUseSource !== view.photoSource">

@@ -1,7 +1,7 @@
 // What a place's map shows, shared by its page, its steps and the map: each step turns on its
 // own layers (design: "The map does what the step needs"); the Layers panel can still change them.
 import { inject, reactive, type InjectionKey } from 'vue';
-import type { DetailZone, FlyingArea } from './types.ts';
+import type { DetailZone, FlyingArea, SpotKind } from './types.ts';
 import type { Step } from './util.ts';
 
 export const LAYERS = {
@@ -36,6 +36,11 @@ export interface PlaceView {
   /** The RC pilot range being edited, not saved yet. */
   area: FlyingArea | null;
   editArea: boolean;
+  /**
+   * Spots step: the kind whose spot is being placed by clicks on the map (the start, then which
+   * way it faces, then for RC kinds the pilot), and the clicks so far.
+   */
+  placing: { kind: SpotKind; rc: boolean; start?: [number, number]; heading_deg?: number; pilot?: [number, number] } | null;
   next: NextBuild | null;
   /** Counts up to make the map fit the place again. */
   fit: number;
@@ -44,7 +49,7 @@ export interface PlaceView {
 export function newView(): PlaceView {
   return reactive({
     layers: Object.fromEntries(Object.values(LAYERS).flat().map((k) => [k, false])) as Record<LayerKey, boolean>,
-    photoSource: null, inUseSource: null, mode: 'map', area: null, editArea: false, next: null, fit: 0,
+    photoSource: null, inUseSource: null, mode: 'map', area: null, editArea: false, placing: null, next: null, fit: 0,
   });
 }
 
@@ -52,6 +57,7 @@ export function layersFor(view: PlaceView, step: Step): void {
   for (const k of Object.keys(view.layers) as LayerKey[]) view.layers[k] = ON[step].includes(k);
   view.mode = 'map';
   view.editArea = false;
+  view.placing = null;
 }
 
 export const VIEW: InjectionKey<PlaceView> = Symbol('view');

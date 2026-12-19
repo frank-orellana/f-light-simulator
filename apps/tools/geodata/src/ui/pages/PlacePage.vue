@@ -59,7 +59,7 @@ const summaries = computed<Record<Step, string>>(() => {
     overview: b ? t.steps.sum.version(b.version, b.needsRebuild) : t.steps.sum.notBuilt,
     photos: sourceName(nextSource.value) || t.steps.sum.worldPhotos,
     areas: t.tiers[d.settings.tier ?? 'high'],
-    spots: b?.spawn || d.poi.recommendedBuild?.spawn ? t.steps.sum.spots : t.steps.sum.noSpots,
+    spots: d.poi.recommendedBuild?.spots || b?.spots ? t.steps.sum.spots : t.steps.sum.noSpots,
     scenery: !b
       ? (d.settings.features !== false && d.poi.regionalFeatures?.hasFeatures ? t.steps.sum.sceneryNext : t.steps.sum.noScenery)
       : Object.entries(b.features ?? {}).filter(([, v]) => v).map(([k]) => t.scenery.short[k as 'trees'] ?? k).join(', ') || t.steps.sum.noScenery,
@@ -98,7 +98,7 @@ const goStep = (step: Step) => go({ page: 'place', slug: props.slug, step });
       <OverviewStep v-if="step === 'overview'" :detail="detail" @reload="load" />
       <PhotosStep v-else-if="step === 'photos'" :detail="detail" @reload="load" />
       <AreasStep v-else-if="step === 'areas'" :detail="detail" @reload="load" />
-      <SpotsStep v-else-if="step === 'spots'" :detail="detail" />
+      <SpotsStep v-else-if="step === 'spots'" :detail="detail" @reload="load" />
       <SceneryStep v-else-if="step === 'scenery'" :detail="detail" @reload="load" />
       <BuildStep v-else-if="step === 'build'" :detail="detail" :next-source="nextSource" @reload="load" />
       <ReleaseStep v-else-if="step === 'release'" :detail="detail" @reload="load" />

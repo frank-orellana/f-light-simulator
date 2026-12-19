@@ -211,3 +211,5 @@ pre.log{white-space:pre-wrap;margin:8px 0 0;background:#0f172a;color:#e2e8f0;bor
 .area-handle{background:#e11d48;border:2px solid #fff;box-shadow:0 1px 5px rgba(15,23,42,.5)}
 .area-handle.move{border-radius:50%;cursor:move}.area-handle.size{border-radius:3px;cursor:nesw-resize}
 .gate-no{background:#f97316;color:#fff;border:2px solid #fff;border-radius:50%;font:700 10px/14px system-ui;text-align:center;box-shadow:0 1px 3px #0005}
+.mapwrap.placing .map,.mapwrap.placing .leaflet-interactive{cursor:crosshair}
+.maphint .btn.ghost{color:#fff;border-color:#fff6}
