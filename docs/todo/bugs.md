@@ -130,10 +130,8 @@ Known issues, to deal with later:
       - [ ] Include `@f-light/desktop` (with `tsconfig.json` & `build`) and
         `apps/web/e2e/profileSync.test.ts` (avoiding full Babylon dep re-optimization in Vite SSR)
         in `pnpm check`, and expand `tsconfig` coverage to scripts and test folders.
-      - [ ] Harden dev servers: `apps/tools/console/server/standalone.ts` (`distDir + sep`,
-        `decodeURIComponent` try/catch, stream `error` handler, await `server.close()` in
-        `restartSelf`), `devices.ts`/`guard.ts` try/catch on malformed `Cookie`/`Host`,
-        `processManager.ts` overlapping `refreshHealth()` + `readBody` destroy/encoding,
+      - [ ] Harden dev servers: `apps/tools/console/server/processManager.ts` overlapping
+        `refreshHealth()` + `readBody` destroy/encoding,
         `apps/tools/controller/vite.config.ts` `allowDevice` on `/api`, `apps/tools/geodata`
         child-process cleanup in `shutdown()`/`dev.ts`, `start.bat` away from `node --watch`,
         non-airport rebuild/sync handling, `App.vue` SSE/interval unmount cleanup,
