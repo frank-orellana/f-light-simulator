@@ -64,8 +64,6 @@ Known issues, to deal with later:
       - [ ] Guard concurrent async flows in `apps/web/src/App.vue`: request token for
         `fly()`/`startFlight()`/`useMap()`, serialize `applyGraphics()`, re-entrancy guard on
         `startVr()`, and avoid destroying the active XR canvas on `vrGraphics` antialias mismatch.
-      - [ ] Catch `new AudioContext()` failures and `ctx.resume()`/`suspend()` rejections in
-        `apps/web/src/audio/sound.ts`, and add `dispose()`.
       - [ ] Fix `apps/web/src/render/worldTrees.ts` scenery-detail switch disposing
         `template.material` while tiles without ground still reference it, queue
         `worldTrees`/`worldBuildings` rebuilds through `buildQueue.ts`, and add

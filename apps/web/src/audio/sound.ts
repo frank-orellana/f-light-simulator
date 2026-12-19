@@ -181,31 +181,54 @@ function playCue(g: Graph, cue: Cue, volume: number) {
   });
 }
 
+const SILENT: SoundLevels = { engineHz: 0, engine: 0, wind: 0, windHz: 300, piston: false, roll: 0, buffet: 0, slap: 0 };
+
 export function createSound() {
   let graph: Graph | undefined;
+  let unavailable = false;
+  let disposed = false;
   let wanted = false; // the player has touched or typed: audio may start
   let quietFor = 0, beepClock = 0, wasCrashed = false;
+
+  const ensureGraph = (): Graph | undefined => {
+    if (disposed || unavailable) return undefined;
+    if (!graph) {
+      try {
+        graph = build();
+      } catch {
+        unavailable = true;
+        return undefined;
+      }
+    }
+    return graph;
+  };
+  const resume = (ctx: AudioContext) => { void ctx.resume().catch(() => {}); };
+  const suspend = (ctx: AudioContext) => { void ctx.suspend().catch(() => {}); };
 
   // Android can pause the activity without changing WebView page visibility.
   let paused = false;
   const inactive = () => paused || document.hidden;
+  const capHandles: Array<{ remove(): Promise<void> }> = [];
   if (import.meta.env.MODE === 'android') {
     void import('@capacitor/app').then(({ App }) => {
+      if (disposed) return;
       void App.addListener('pause', () => {
         paused = true;
-        void graph?.ctx.suspend();
-      });
-      void App.addListener('resume', () => { paused = false; });
-    });
+        if (graph) suspend(graph.ctx);
+      }).then((h) => { if (disposed) void h.remove().catch(() => {}); else capHandles.push(h); });
+      void App.addListener('resume', () => { paused = false; })
+        .then((h) => { if (disposed) void h.remove().catch(() => {}); else capHandles.push(h); });
+    }).catch(() => {});
   }
 
   const unlock = () => {
     wanted = true;
-    if (!inactive()) void graph?.ctx.resume();
+    if (!inactive() && graph) resume(graph.ctx);
   };
   for (const type of ['pointerdown', 'keydown'] as const) addEventListener(type, unlock, { capture: true });
   // Another tab or the screen off: no frames come to quiet the sound, so it stops here; the next frame resumes it.
-  document.addEventListener('visibilitychange', () => { if (document.hidden) void graph?.ctx.suspend(); });
+  const onVisibility = () => { if (document.hidden && graph) suspend(graph.ctx); };
+  document.addEventListener('visibilitychange', onVisibility);
 
   const set = (param: AudioParam, value: number, ctx: AudioContext) => param.setTargetAtTime(value, ctx.currentTime, FOLLOW);
 
@@ -213,10 +236,11 @@ export function createSound() {
     /** A short cue for a game event (a gate passed, a lap, the countdown), at the player's volume. */
     play(cue: Cue, volume: number) {
       if (!wanted || volume <= 0 || inactive()) return;
-      graph ??= build();
+      const g = ensureGraph();
+      if (!g) return;
       quietFor = 0;
-      if (graph.ctx.state === 'suspended') void graph.ctx.resume();
-      playCue(graph, cue, volume);
+      if (g.ctx.state === 'suspended') resume(g.ctx);
+      playCue(g, cue, volume);
     },
     /**
      * Each frame: levels while flying (null when paused or not flying), the stall warning,
@@ -226,36 +250,45 @@ export function createSound() {
       const audible = !!levels && volume > 0;
       quietFor = audible ? 0 : quietFor + dt;
       if (!wanted || (!graph && !audible) || inactive()) return;
-      graph ??= build();
-      const { ctx } = graph;
+      const g = ensureGraph();
+      if (!g) return;
+      const { ctx } = g;
       if (quietFor > IDLE) {
-        if (ctx.state === 'running') void ctx.suspend();
+        if (ctx.state === 'running') suspend(ctx);
         return;
       }
-      if (ctx.state === 'suspended') void ctx.resume();
-      set(graph.master.gain, volume, ctx);
-      const l = levels ?? { engineHz: 0, engine: 0, wind: 0, windHz: 300, piston: false, roll: 0, buffet: 0, slap: 0 };
+      if (ctx.state === 'suspended') resume(ctx);
+      set(g.master.gain, volume, ctx);
+      const l = levels ?? SILENT;
       const hz = Math.max(l.engineHz, 20);
       const wave: OscillatorType = l.piston ? 'square' : 'sawtooth';
-      if (graph.engine.saw.type !== wave) graph.engine.saw.type = wave;
-      set(graph.engine.saw.frequency, hz, ctx);
-      set(graph.engine.sub.frequency, hz / 2, ctx);
-      set(graph.engine.subGain.gain, l.piston ? PISTON.sub : 0.4, ctx);
-      set(graph.engine.filter.frequency, drone ? Math.min(DRONE.maxFilter, 400 + hz * DRONE.filter)
+      if (g.engine.saw.type !== wave) g.engine.saw.type = wave;
+      set(g.engine.saw.frequency, hz, ctx);
+      set(g.engine.sub.frequency, hz / 2, ctx);
+      set(g.engine.subGain.gain, l.piston ? PISTON.sub : 0.4, ctx);
+      set(g.engine.filter.frequency, drone ? Math.min(DRONE.maxFilter, 400 + hz * DRONE.filter)
         : l.piston ? 250 + hz * PISTON.filter : 400 + hz * 4, ctx);
-      set(graph.engine.gain.gain, MIX.engine * l.engine * (drone ? DRONE.gain : 1), ctx);
-      set(graph.wind.filter.frequency, l.windHz, ctx);
-      set(graph.wind.gain.gain, MIX.wind * l.wind, ctx);
+      set(g.engine.gain.gain, MIX.engine * l.engine * (drone ? DRONE.gain : 1), ctx);
+      set(g.wind.filter.frequency, l.windHz, ctx);
+      set(g.wind.gain.gain, MIX.wind * l.wind, ctx);
       const roll = drone ? 0 : l.roll; // a drone has no wheels
-      set(graph.roll.filter.frequency, ROLL_HZ.from + (ROLL_HZ.to - ROLL_HZ.from) * roll, ctx);
-      set(graph.roll.gain.gain, MIX.roll * roll, ctx);
-      set(graph.buffet.depth.gain, MIX.buffet * l.buffet, ctx);
-      set(graph.slap.rate.frequency, hz, ctx); // a thump on each blade pass
-      set(graph.slap.depth.gain, MIX.slap * l.slap, ctx);
+      set(g.roll.filter.frequency, ROLL_HZ.from + (ROLL_HZ.to - ROLL_HZ.from) * roll, ctx);
+      set(g.roll.gain.gain, MIX.roll * roll, ctx);
+      set(g.buffet.depth.gain, MIX.buffet * l.buffet, ctx);
+      set(g.slap.rate.frequency, hz, ctx); // a thump on each blade pass
+      set(g.slap.depth.gain, MIX.slap * l.slap, ctx);
       beepClock = stall ? (beepClock + dt) % BEEP_EVERY : 0;
-      graph.stall.gain.setTargetAtTime(stall && audible && beepClock < BEEP ? MIX.stall : 0, ctx.currentTime, 0.01);
-      if (crashed && !wasCrashed && audible) crash(graph, volume);
+      g.stall.gain.setTargetAtTime(stall && audible && beepClock < BEEP ? MIX.stall : 0, ctx.currentTime, 0.01);
+      if (crashed && !wasCrashed && audible) crash(g, volume);
       wasCrashed = crashed;
+    },
+    dispose() {
+      disposed = true;
+      for (const type of ['pointerdown', 'keydown'] as const) removeEventListener(type, unlock, { capture: true });
+      document.removeEventListener('visibilitychange', onVisibility);
+      for (const h of capHandles.splice(0)) void h.remove().catch(() => {});
+      void graph?.ctx.close().catch(() => {});
+      graph = undefined;
     },
   };
 }

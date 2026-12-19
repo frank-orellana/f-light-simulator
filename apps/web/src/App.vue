@@ -1766,6 +1766,7 @@ onBeforeUnmount(() => {
   stopProfileSync();
   removeEventListener('hashchange', onHashChange);
   renderer?.stop();
+  sound.dispose();
   inputs.dispose();
   zoom?.dispose();
 });
