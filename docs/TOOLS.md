@@ -15,7 +15,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Build and run the Windows Electron prototype | `pnpm desktop:build` then `pnpm desktop`. Repeat the build after web changes. |
 | Build and test a standalone Windows folder | `pnpm desktop:windows` ([details](#standalone-windows-test)) |
 | Test the desktop bundle | `pnpm desktop:smoke` with the local API running. Opens a temporary profile, checks the API and sandbox, flies and closes. |
-| Know if everything still holds (types and tests, every project) | `pnpm check` (under a minute); `--full` adds the build and a smoke test; GitHub runs `--full` on pull requests |
+| Know if everything still holds (types and tests, every project) | `pnpm check` (under a minute); `--full` adds the build and a smoke test; GitHub runs `--full` on pull requests and every push to main |
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
 | Know if a change made drawing slower | `pnpm bench` |
@@ -119,7 +119,8 @@ runtime and `resources/app`. Signing, installer tooling and production accounts 
 Both desktop tests use temporary profiles. They check launch mode, sandbox, bundled
 catalog, API availability or isolation, fullscreen on and off, free flight, mute on hide
 and minimize, and audio restoration. They relaunch to verify the saved welcome choice.
-The Windows job runs on pull requests and manual Check runs with software rendering.
+The Windows job runs on pull requests, pushes to main and manual Check runs, with software
+rendering.
 To retest an existing folder, run `node apps/desktop/smoke.ts "<full path to f-light.exe>"`.
 
 Before packaging, check which generated tiles are present. Every listed place must be
@@ -135,7 +136,7 @@ A clean checkout omits generated tiles. These numbers describe this checkout onl
 `pnpm --filter @f-light/web exec playwright install chromium` (`pnpm bootstrap` does it). Their
 pictures and numbers go to `apps/web/.perf` (not in git). More on them: PERFORMANCE.md.
 The smoke test also takes `--browser firefox` or `--browser webkit` after a
-`playwright install firefox` or `webkit`, as GitHub does on pull requests.
+`playwright install firefox` or `webkit`, as GitHub does on pull requests and pushes to main.
 
 ## Pictures
 `pnpm shot` takes a view (`chase`, `cockpit`, `onboard`, `ground`), a scene of the benchmark
