@@ -184,3 +184,72 @@ test('D1 auth store: strips IP and userAgent on session writes and cascades user
   assert.equal((db.raw.prepare('SELECT COUNT(*) AS n FROM "session"').get() as { n: number }).n, 0);
   assert.equal((db.raw.prepare('SELECT COUNT(*) AS n FROM "account"').get() as { n: number }).n, 0);
 });
+
+for (const [name, make] of adapterCases) {
+  test(`${name} auth store: pruneExpired removes expired sessions, verifications, and handle holds`, async () => {
+    const { store, db } = make();
+    const adapter = store.adapter({});
+    const now = Date.parse('2026-12-19T12:00:00.000Z');
+    const past = new Date(now - 60_000);
+    const future = new Date(now + 60_000);
+
+    const user = await adapter.create<{ id: string }>({
+      model: 'user',
+      data: { name: 'Pilot', email: 'prune@example.com', emailVerified: false, image: null, createdAt: past, updatedAt: past },
+    });
+    await adapter.create({
+      model: 'session',
+      data: { userId: user.id, token: 'expired-tok', expiresAt: past, createdAt: past, updatedAt: past },
+    });
+    await adapter.create({
+      model: 'session',
+      data: { userId: user.id, token: 'active-tok', expiresAt: future, createdAt: past, updatedAt: past },
+    });
+    await adapter.create({
+      model: 'verification',
+      data: { identifier: 'old', value: '1', expiresAt: past, createdAt: past, updatedAt: past },
+    });
+    await adapter.create({
+      model: 'verification',
+      data: { identifier: 'fresh', value: '2', expiresAt: future, createdAt: past, updatedAt: past },
+    });
+
+    if (db) {
+      db.raw.prepare('INSERT INTO handle_holds (handle, expiresAt) VALUES (?, ?)').run('old_handle', past.toISOString());
+      db.raw.prepare('INSERT INTO handle_holds (handle, expiresAt) VALUES (?, ?)').run('live_handle', future.toISOString());
+    } else {
+      const longAgo = now - 31 * 86_400_000;
+      assert.equal(await store.updateIdentity(user.id, { handle: 'old_handle' }, longAgo), 'ok');
+      assert.equal(await store.updateIdentity(user.id, { handle: 'temp_handle' }, longAgo + 1000), 'ok');
+      const other = await adapter.create<{ id: string }>({
+        model: 'user',
+        data: { name: 'Other', email: 'prune2@example.com', emailVerified: false, image: null, createdAt: past, updatedAt: past },
+      });
+      assert.equal(await store.updateIdentity(other.id, { handle: 'live_handle' }, now - 1000), 'ok');
+      assert.equal(await store.updateIdentity(other.id, { handle: 'new_handle' }, now - 500), 'ok');
+    }
+
+    await store.pruneExpired(now);
+    assert.equal(await adapter.count({ model: 'session' }), 1);
+    assert.equal((await adapter.findOne<{ token: string }>({ model: 'session', where: [{ field: 'token', value: 'active-tok' }] }))?.token, 'active-tok');
+    assert.equal(await adapter.count({ model: 'verification' }), 1);
+    assert.equal((await adapter.findOne<{ identifier: string }>({ model: 'verification', where: [{ field: 'identifier', value: 'fresh' }] }))?.identifier, 'fresh');
+    assert.equal(await store.handleClaim('old_handle', now), null);
+    assert.ok(await store.handleClaim('live_handle', now));
+
+    if (db) {
+      const holds = db.raw.prepare('SELECT handle FROM handle_holds ORDER BY handle').all() as { handle: string }[];
+      assert.deepEqual(holds.map((h) => h.handle), ['live_handle']);
+      const indexes = (db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all() as { name: string }[]).map((r) => r.name);
+      for (const idx of [
+        'events_type_id',
+        'idx_user_email_lower',
+        'idx_session_expiresAt',
+        'idx_verification_expiresAt',
+        'idx_user_installs_user_linked',
+      ]) {
+        assert.ok(indexes.includes(idx), `missing index ${idx}`);
+      }
+    }
+  });
+}

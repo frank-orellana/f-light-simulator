@@ -7,6 +7,7 @@ import { recordTutorialCompletion } from '@f-light/core/progress';
 import { createApp } from '../src/app.ts';
 import { d1Stores } from '../src/d1/index.ts';
 import { memoryStores } from '../src/stores/index.ts';
+import { MAX_USER_INSTALLS } from '../src/stores/profiles.ts';
 import { sqliteD1 } from './sqliteD1.ts';
 
 const ORIGIN = 'https://fly.example';
@@ -205,7 +206,19 @@ for (const [name, make] of storeCases) {
     assert.equal(exported.profile.language, 'en');
     assert.ok(!('graphics' in exported.profile || 'flight' in exported.profile));
     assert.deepEqual(Object.keys(exported.linkedAccounts[0]).sort(), ['accountId', 'createdAt', 'providerId']);
+    assert.equal(exported.installs.length, 1);
     assert.deepEqual(exported.installs, [{ installId: INSTALL_ID.toLowerCase(), linkedAt: clock - 1000 }]);
+
+    // Cap per-user linked installs, keeping the newest MAX_USER_INSTALLS entries.
+    const extraTotal = MAX_USER_INSTALLS + 5;
+    for (let i = 0; i < extraTotal; i++) {
+      const suffix = i.toString(16).padStart(12, '0');
+      await stores.profiles.linkInstall(userId, `00000000-0000-4000-8000-${suffix}`, clock + 10_000 + i);
+    }
+    const capped = await stores.profiles.listInstalls(userId);
+    assert.equal(capped.length, MAX_USER_INSTALLS);
+    assert.equal(capped[0].installId, `00000000-0000-4000-8000-${(5).toString(16).padStart(12, '0')}`);
+    assert.equal(capped[capped.length - 1].installId, `00000000-0000-4000-8000-${(extraTotal - 1).toString(16).padStart(12, '0')}`);
 
     const change = (action: string, origin = ORIGIN, id = userId) => app.request(BASE_URL + '/v1/account/deletion', {
       method: 'POST', headers: { 'content-type': 'application/json', origin, cookie },

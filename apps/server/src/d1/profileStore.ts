@@ -1,5 +1,5 @@
 import { cloudProfile, migrateProfile, type CloudProfile } from '@f-light/core/profile';
-import type { LinkedInstall, ProfileRecord, ProfileStore } from '../stores/profiles.ts';
+import { MAX_USER_INSTALLS, type LinkedInstall, type ProfileRecord, type ProfileStore } from '../stores/profiles.ts';
 import type { D1Like } from './types.ts';
 
 interface ProfileRow {
@@ -70,9 +70,20 @@ export function d1ProfileStore(db: D1Like): ProfileStore {
     },
 
     async linkInstall(userId: string, installId: string, linkedAt: number) {
-      await db.prepare(`INSERT OR IGNORE INTO user_installs (user_id, install_id, linked_at)
-        VALUES (?, ?, ?)`,
-      ).bind(userId, installId, linkedAt).run();
+      await db.batch([
+        db.prepare(`INSERT INTO user_installs (user_id, install_id, linked_at)
+          VALUES (?, ?, ?)
+          ON CONFLICT (user_id, install_id) DO NOTHING`,
+        ).bind(userId, installId, linkedAt),
+        db.prepare(`DELETE FROM user_installs
+          WHERE user_id = ? AND install_id NOT IN (
+            SELECT install_id FROM user_installs
+            WHERE user_id = ?
+            ORDER BY linked_at DESC, install_id DESC
+            LIMIT ?
+          )`,
+        ).bind(userId, userId, MAX_USER_INSTALLS),
+      ]);
     },
 
     async listInstalls(userId: string): Promise<LinkedInstall[]> {

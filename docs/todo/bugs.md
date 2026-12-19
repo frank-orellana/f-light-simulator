@@ -98,9 +98,6 @@ Known issues, to deal with later:
         per-frame `plane.getDescendants()` rescans in `training.ts` when a callout has no matching
         mesh.
 - [ ] **Server validation, auth & database hygiene (`apps/server`):**
-      - [ ] Prune expired `session` and `verification` rows in the daily cron
-        (`apps/server/src/index.ts`), add missing D1 indexes (`events(type, id)`, `LOWER(email)`,
-        `session(expiresAt)`, `verification(expiresAt)`), and cap per-user `user_installs`.
       - [ ] Fix remaining route/store edge cases & test gaps (`account.ts` 413 JSON `onError` /
         malformed JSON 400 / `Origin` checks, `events.ts` rate-limit before `countSkipped`,
         `controllers.ts` atomic deletes, `d1/authStore.ts` N+1 joins, tests for
