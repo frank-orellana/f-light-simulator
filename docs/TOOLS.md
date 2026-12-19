@@ -11,6 +11,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Play the bundled game against the local API | `pnpm preview` (rebuilds on each start, no hot reload). Open the printed URL, normally http://localhost:4173. Use the Network URL on a trusted LAN. |
 | Check that bundle and API together | In another terminal, `pnpm preview:smoke` (append the printed port if different). Needs Playwright Chromium as below. |
 | Open the local servers on a USB phone or headset | `pnpm devices` (again after replugging), then `localhost:5173` on the device; the VR test needs localhost, not the LAN IP |
+| Use a USB device another agent may be using | `pnpm devices status`, then `pnpm devices lock SERIAL --why "..."` before driving it, `pnpm devices unlock SERIAL` after. Locks: `C:\dev\flight-simulator\data\misc\device-locks.json`; they run out (30 min, `--for 2h`) |
 | Build and test on an Android device | `pnpm android`, install with adb, then `pnpm android:smoke SERIAL` ([instructions](#android-debug-build)) |
 | Build and run the Windows Electron prototype | `pnpm desktop:build` then `pnpm desktop`. Repeat the build after web changes. |
 | Build and test a standalone Windows folder | `pnpm desktop:windows` ([details](#standalone-windows-test)) |

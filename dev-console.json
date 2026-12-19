@@ -95,15 +95,16 @@
     },
     "devices": {
       "summary": "Links USB-connected phones and headsets to the local servers, so they open dev (:5173), preview (:4173), the API (:8787) and geodata (:8790) at localhost.",
-      "details": "Runs adb reverse for each port. adb drops the links when a cable is unplugged: run it again after replugging. Use localhost on the device, not the PC's LAN IP: WebXR (the VR test, ?xr=1) needs localhost or https. Requires adb on PATH and USB debugging allowed on the device.",
+      "details": "Runs adb reverse for each port. adb drops the links when a cable is unplugged: run it again after replugging. Use localhost on the device, not the PC's LAN IP: WebXR (the VR test, ?xr=1) needs localhost or https. Requires adb on PATH and USB debugging allowed on the device. Also shares the devices between agents: `status` shows who holds each one, `lock SERIAL` takes one (30 min unless `--for 2h`; `--why` says what for), `unlock SERIAL` releases it. Locks are in C:\\dev\\flight-simulator\\data\\misc\\device-locks.json, beside the repo copies, and run out on their own; the holder's name is the repo copy's folder unless `--by NAME`.",
       "category": "app",
       "runnable": true,
       "supportsArgs": true,
       "params": [
         {
-          "name": "<SERIAL>",
-          "description": "Optional device serial from `adb devices`; leave blank to link every connected device.",
-          "example": "2G0YC5ZG120200"
+          "name": "<SERIAL | status | lock SERIAL | unlock SERIAL>",
+          "description": "Blank links every connected device; a serial from `adb devices` links one; `status`, `lock` and `unlock` share devices between agents.",
+          "example": "2G0YC5ZG120200",
+          "examples": ["", "status", "lock 2G0YC5ZG120200 --for 1h --why \"VR test\"", "unlock 2G0YC5ZG120200"]
         }
       ]
     },

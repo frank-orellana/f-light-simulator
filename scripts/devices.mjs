@@ -1,36 +1,182 @@
-// Lets USB-connected phones and headsets open the local servers at localhost: dev, preview, the
-// API and geodata. adb drops these links when a cable comes out, so run it again after replugging.
-// localhost also counts as a secure origin, so WebXR (the VR test) works there and not at a LAN IP.
-//   pnpm devices            every connected device
-//   pnpm devices SERIAL     one device
+// USB phones and headsets: link them to the local servers, and share them between agents.
+//
+// Linking lets a device open dev, preview, the API and geodata at localhost. adb drops these
+// links when a cable comes out, so run it again after replugging. localhost also counts as a
+// secure origin, so WebXR (the VR test) works there and not at a LAN IP.
+//
+// Several agents work at once, each in its own copy of the repo, with the same devices. Before
+// driving a device (opening pages, tapping, entering VR, profiling), take its lock; release it
+// when done. Locks live beside the repo copies, in ../data/misc/device-locks.json (DEVICE_LOCKS
+// overrides the folder), and run out on their own, so a stopped agent never holds a device for long.
+//
+//   pnpm devices                          link every connected device; show who holds each
+//   pnpm devices SERIAL                   link one device
+//   pnpm devices status                   who holds what, and until when
+//   pnpm devices lock SERIAL [--for 30m] [--why "VR frame rate"] [--by NAME] [--force]
+//   pnpm devices unlock SERIAL [--by NAME] [--force]
+//
+// NAME defaults to the repo copy's folder name (f-light-simulator, f-light-simulator-env-1...).
+// A lock held by someone else is refused, unless it has run out or --force is given. Locking
+// again with the same NAME extends it.
 import { execFileSync } from 'node:child_process';
+import { closeSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const PORTS = [5173, 4173, 8787, 8790];
-const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8' }).trim();
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const DIR = process.env.DEVICE_LOCKS || resolve(ROOT, '..', 'data', 'misc');
+const FILE = join(DIR, 'device-locks.json');
+const MUTEX = join(DIR, 'device-locks.mutex');
+/** A lock's length when --for is not given. */
+const DEFAULT_FOR = '30m';
+/** A mutex older than this was left by a crashed run. */
+const STALE_MUTEX_MS = 10_000;
 
-let listed;
-try {
-  listed = adb('devices');
-} catch {
-  console.error('adb not found: install Android platform-tools and put adb on PATH.');
-  process.exit(1);
-}
-const rows = listed.split('\n').slice(1).map((l) => l.trim().split(/\s+/)).filter((r) => r.length >= 2);
-const wanted = process.argv[2];
-const devices = rows.filter(([serial]) => !wanted || serial === wanted);
-if (devices.length === 0) {
-  console.error(wanted ? `${wanted} is not connected.` : 'No device connected.');
-  process.exit(1);
-}
-let failed = false;
-for (const [serial, state] of devices) {
-  if (state !== 'device') {
-    console.log(`${serial}: ${state}, skipped (unlock it and allow USB debugging)`);
-    failed = true;
-    continue;
+const args = process.argv.slice(2);
+const option = (name) => {
+  const i = args.indexOf(`--${name}`);
+  if (i < 0) return undefined;
+  const value = args[i + 1];
+  args.splice(i, value === undefined || value.startsWith('--') ? 1 : 2);
+  return value === undefined || value.startsWith('--') ? true : value;
+};
+const by = String(option('by') ?? basename(ROOT));
+const why = option('why');
+const length = option('for');
+const force = option('force') === true;
+const [command, serialArg] = args;
+
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8' }).trim();
+
+function connected() {
+  try {
+    return adb('devices').split('\n').slice(1).map((l) => l.trim().split(/\s+/)).filter((r) => r.length >= 2);
+  } catch {
+    console.error('adb not found: install Android platform-tools and put adb on PATH.');
+    process.exit(1);
   }
-  const model = adb('-s', serial, 'shell', 'getprop', 'ro.product.model');
-  for (const port of PORTS) adb('-s', serial, 'reverse', `tcp:${port}`, `tcp:${port}`);
-  console.log(`${serial} (${model}): localhost ${PORTS.join(', ')} linked`);
 }
-if (failed) process.exit(1);
+
+function parseLength(text) {
+  const m = /^(\d+(?:\.\d+)?)\s*(m|h)?$/.exec(String(text));
+  if (!m) throw new Error(`--for takes minutes or hours, like 30m or 2h, not "${text}".`);
+  return Number(m[1]) * (m[2] === 'h' ? 3_600_000 : 60_000);
+}
+
+function readLocks() {
+  try {
+    const locks = JSON.parse(readFileSync(FILE, 'utf8'));
+    const now = Date.now();
+    for (const [serial, lock] of Object.entries(locks)) if (Date.parse(lock.until) <= now) delete locks[serial];
+    return locks;
+  } catch {
+    return {};
+  }
+}
+
+/** Runs change(locks) with the file to itself, then writes what it left. */
+function withLocks(change) {
+  mkdirSync(DIR, { recursive: true });
+  for (let tries = 0; ; tries++) {
+    try {
+      closeSync(openSync(MUTEX, 'wx'));
+      break;
+    } catch {
+      try {
+        if (Date.now() - statSync(MUTEX).mtimeMs > STALE_MUTEX_MS) unlinkSync(MUTEX);
+      } catch { /* gone already */ }
+      if (tries > 200) throw new Error(`${MUTEX} stays taken: delete it if no other run is going.`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+  try {
+    const locks = readLocks();
+    const result = change(locks);
+    writeFileSync(`${FILE}.tmp`, JSON.stringify(locks, null, 2) + '\n');
+    renameSync(`${FILE}.tmp`, FILE);
+    return result;
+  } finally {
+    unlinkSync(MUTEX);
+  }
+}
+
+const describe = (lock) => {
+  const left = Math.max(0, Math.round((Date.parse(lock.until) - Date.now()) / 60_000));
+  return `held by ${lock.by}${lock.why ? ` (${lock.why})` : ''}, ${left} min left`;
+};
+
+function link(serialWanted) {
+  const devices = connected().filter(([serial]) => !serialWanted || serial === serialWanted);
+  if (devices.length === 0) {
+    console.error(serialWanted ? `${serialWanted} is not connected.` : 'No device connected.');
+    process.exit(1);
+  }
+  const locks = readLocks();
+  let failed = false;
+  for (const [serial, state] of devices) {
+    if (state !== 'device') {
+      console.log(`${serial}: ${state}, skipped (unlock it and allow USB debugging)`);
+      failed = true;
+      continue;
+    }
+    const model = adb('-s', serial, 'shell', 'getprop', 'ro.product.model');
+    for (const port of PORTS) adb('-s', serial, 'reverse', `tcp:${port}`, `tcp:${port}`);
+    const lock = locks[serial];
+    console.log(`${serial} (${model}): localhost ${PORTS.join(', ')} linked; ${lock ? describe(lock) : 'free'}`);
+  }
+  if (failed) process.exit(1);
+}
+
+function status() {
+  const locks = readLocks();
+  const devices = connected();
+  const serials = new Set([...devices.map(([s]) => s), ...Object.keys(locks)]);
+  if (serials.size === 0) return console.log('No device connected, none locked.');
+  for (const serial of serials) {
+    const state = devices.find(([s]) => s === serial)?.[1] ?? 'not connected';
+    console.log(`${serial} [${state}]: ${locks[serial] ? describe(locks[serial]) : 'free'}`);
+  }
+}
+
+function lock(serial) {
+  if (!serial) throw new Error('pnpm devices lock SERIAL: which device? (pnpm devices status lists them)');
+  const ms = parseLength(length ?? DEFAULT_FOR);
+  withLocks((locks) => {
+    const held = locks[serial];
+    if (held && held.by !== by && !force) {
+      console.error(`${serial} is ${describe(held)}. Wait, ask, or take it with --force.`);
+      process.exit(2);
+    }
+    locks[serial] = {
+      by, ...(why ? { why: String(why) } : {}),
+      since: held?.by === by ? held.since : new Date().toISOString(),
+      until: new Date(Date.now() + ms).toISOString(),
+    };
+    console.log(`${serial} locked by ${by} for ${Math.round(ms / 60_000)} min. Release it with: pnpm devices unlock ${serial}`);
+  });
+}
+
+function unlock(serial) {
+  if (!serial) throw new Error('pnpm devices unlock SERIAL: which device?');
+  withLocks((locks) => {
+    const held = locks[serial];
+    if (!held) return console.log(`${serial} was free.`);
+    if (held.by !== by && !force) {
+      console.error(`${serial} is ${describe(held)}, not yours (${by}). Use --force to release it anyway.`);
+      process.exit(2);
+    }
+    delete locks[serial];
+    console.log(`${serial} released.`);
+  });
+}
+
+try {
+  if (command === 'status') status();
+  else if (command === 'lock') lock(serialArg);
+  else if (command === 'unlock') unlock(serialArg);
+  else link(command);
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
