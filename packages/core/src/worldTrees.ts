@@ -24,6 +24,12 @@ export const WORLD_TREE_VERSION = 1;
 const HEADER_BYTES = 8;
 const RECORD_BYTES = 8;
 const MAX_U16 = 65535;
+const TREE_KIND_COUNT = 6;
+
+const validKind = (kind: number) => {
+  const k = Math.round(kind);
+  return Number.isInteger(k) && k >= 0 && k < TREE_KIND_COUNT ? k : 0;
+};
 
 export interface WorldTree {
   /** Normalized position within the tile: 0 = west edge, 1 = east edge. */
@@ -53,7 +59,7 @@ export function encodeWorldTrees(trees: readonly WorldTree[]): Uint8Array {
     view.setUint16(off, Math.round(clamp01(t.u) * MAX_U16), true);
     view.setUint16(off + 2, Math.round(clamp01(t.v) * MAX_U16), true);
     view.setUint16(off + 4, Math.max(0, Math.min(MAX_U16, Math.round(t.height * 10))), true);
-    view.setUint8(off + 6, Math.max(0, Math.min(255, Math.round(t.kind))));
+    view.setUint8(off + 6, validKind(t.kind));
     view.setUint8(off + 7, 0);
   }
   return bytes;
@@ -78,11 +84,12 @@ export function decodeWorldTrees(buffer: ArrayBuffer | ArrayBufferView): WorldTr
   const out: WorldTree[] = new Array(count);
   for (let i = 0; i < count; i++) {
     const off = HEADER_BYTES + i * RECORD_BYTES;
+    const rawKind = view.getUint8(off + 6);
     out[i] = {
       u: view.getUint16(off, true) / MAX_U16,
       v: view.getUint16(off + 2, true) / MAX_U16,
       height: view.getUint16(off + 4, true) / 10,
-      kind: view.getUint8(off + 6),
+      kind: rawKind < TREE_KIND_COUNT ? rawKind : 0,
     };
   }
   return out;

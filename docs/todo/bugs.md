@@ -102,8 +102,6 @@ Known issues, to deal with later:
         pause/`fpsLimit`, skip `JSON.stringify` in `xrPanels.ts` when throttled/hidden, and avoid
         per-frame `plane.getDescendants()` rescans in `training.ts` when a callout has no matching
         mesh.
-- [ ] **Core physics & runners (`packages/core`):**
-      - [ ] Validate tree kind bounds in `packages/core/src/worldTrees.ts`.
 - [ ] **Server validation, auth & database hygiene (`apps/server`):**
       - [ ] Tighten `PUT /v1/profile` (`apps/server/src/routes/profile.ts`,
         `packages/core/src/profile.ts`): drop unknown fields, guard `null` entries in

@@ -4,6 +4,7 @@ import {
   decodeWorldTrees, encodeWorldTrees, WORLD_TREE_ZOOM, worldTreeTilesAround, type WorldTree,
 } from '../src/worldTrees.ts';
 import { tileOf, tileRect } from '../src/worldTiles.ts';
+import { treeShape } from '../src/trees.ts';
 
 test('FLWT world trees round-trip encodes and decodes positions, heights and kinds', () => {
   const input: WorldTree[] = [
@@ -56,4 +57,22 @@ test('treesClearOf: trees on a building or a road are left out, a courtyard keep
   const kept = treesClearOf(trees, { extent: 4096, buildings: [building], roads });
   assert.deepEqual(kept.map((t) => [Math.round(t.u * 4096), Math.round((1 - t.v) * 4096)]), [[1200, 1200], [2000, 2000], [500, 3050]]);
   assert.equal(treesClearOf(trees, { extent: 4096, buildings: [], roads: [] }).length, trees.length);
+});
+
+test('FLWT bounds tree kind codes to valid 0..5 range on encode and decode', () => {
+  for (const badKind of [6, 99]) {
+    const encoded = encodeWorldTrees([{ u: 0.5, v: 0.5, height: 10, kind: 1 }]);
+    encoded[8 + 6] = badKind;
+    const decoded = decodeWorldTrees(encoded);
+    assert.equal(decoded[0].kind, 0);
+    assert.doesNotThrow(() => treeShape(0, { x: 0, z: 0, height: 10, kind: decoded[0].kind }));
+  }
+  const encoded = encodeWorldTrees([
+    { u: 0.1, v: 0.1, height: 8, kind: -1 },
+    { u: 0.2, v: 0.2, height: 8, kind: 6 },
+    { u: 0.3, v: 0.3, height: 8, kind: 99 },
+    { u: 0.4, v: 0.4, height: 8, kind: Number.NaN },
+  ]);
+  const decoded = decodeWorldTrees(encoded);
+  assert.deepEqual(decoded.map((t) => t.kind), [0, 0, 0, 0]);
 });
