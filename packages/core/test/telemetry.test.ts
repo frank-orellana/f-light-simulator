@@ -219,3 +219,9 @@ test('browser crash reports become fatal errors that pass validation, with their
   assert.equal(crashReportsToBatch({}, 0), undefined);
   assert.equal(browserSummaryOf('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/150.0 Safari/537.36 Edg/150.0'), 'Edge 150 Windows');
 });
+
+test('invalid crash report ages fall back to the receipt time', () => {
+  const reports = [Infinity, NaN, -1].map((age) => ({ type: 'crash', age, body: {} }));
+  const batch = crashReportsToBatch(reports, 500)!;
+  assert.deepEqual(batch.events.map((e) => e.at), [500, 500, 500]);
+});

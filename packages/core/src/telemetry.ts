@@ -127,8 +127,6 @@ export interface TelemetryBatch {
   events: TelemetryEvent[];
 }
 
-const clip = (s: string, max: number) => s.trim().replace(/\s+/g, ' ').slice(0, max);
-
 const tenth = (v: number) => Math.round(v * 10) / 10 + 0; // + 0 turns -0 into 0
 
 export function layoutOf(mapping: Mapping): Layout {
@@ -383,7 +381,7 @@ export function crashReportsToBatch(input: unknown, now: number): TelemetryBatch
     ];
     const path = typeof r.url === 'string' ? /^[a-z]+:\/\/[^/?#]+(\/[^?#]*)?/i.exec(r.url)?.[1] ?? '/' : undefined;
     events.push({
-      type: 'error', at: now - (typeof r.age === 'number' && r.age > 0 ? r.age : 0), level: 'fatal',
+      type: 'error', at: now - (typeof r.age === 'number' && Number.isFinite(r.age) && r.age > 0 ? r.age : 0), level: 'fatal',
       code: `crash_${reason}`.replace(/[^\w]/g, '_'), message: lines.filter(Boolean).join('\n').slice(0, LIMITS.message),
       source: path?.slice(0, LIMITS.text), browser: typeof r.user_agent === 'string' ? browserSummaryOf(r.user_agent) : undefined,
     });
