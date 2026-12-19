@@ -20,7 +20,7 @@ const executable = join(folder, 'f-light.exe');
 cpSync(dirname(electron), folder, { recursive: true, filter: file => basename(file) !== 'default_app.asar' });
 renameSync(join(folder, basename(electron)), executable);
 mkdirSync(app);
-cpSync(join(desktop, 'main.cjs'), join(app, 'main.cjs'));
+for (const file of ['main.cjs', 'policy.cjs', 'preload.cjs']) cpSync(join(desktop, file), join(app, file));
 const { version } = read(join(web, 'package.json'));
 writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'f-light-offline', version, main: 'main.cjs' }));
 cpSync(join(web, 'dist'), dist, { recursive: true });

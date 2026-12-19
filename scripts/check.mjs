@@ -20,6 +20,8 @@ const STEPS = [
   ...PROJECTS.map((name) => [`tests: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} test`]),
   // The web app's types and build are above; its tests are only scans of its sources (no browser).
   ['tests: web', 'pnpm --filter @f-light/web test'],
+  // The desktop app's rules (policy.cjs); it has no type check of its own yet.
+  ['tests: desktop', 'pnpm --filter @f-light/desktop test'],
 ];
 const FULL = [
   ['web: build', 'pnpm --filter @f-light/web build:bundle'],

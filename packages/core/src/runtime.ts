@@ -17,7 +17,7 @@ export const isRuntime = (value: unknown): value is Runtime =>
 export interface RuntimeHints {
   /** Capacitor's own answer (`Capacitor.getPlatform()`): 'android', 'ios' or 'web'. */
   native?: string;
-  /** The desktop app says it is the Steam build (from its preload API, once there is one). */
+  /** The desktop app says it is the Steam build (its preload API: desktopBridgeFrom). */
   steam?: boolean;
   /** Inside an immersive WebXR session. */
   xr?: boolean;
@@ -32,4 +32,19 @@ export function runtimeFrom(ua: string, hints: RuntimeHints = {}): Runtime {
   const { platform } = systemFromUserAgent(ua, hints.xr, hints.touchPoints);
   if (platform === 'electron') return hints.steam ? 'steam' : 'electron';
   return platform;
+}
+
+/** What the desktop app's preload API tells the page (window.fLightDesktop, apps/desktop/preload.cjs). */
+export interface DesktopBridge {
+  version: 1;
+  /** Steam started the app: the Steam build. */
+  steam: boolean;
+}
+
+/** The desktop app's preload API, checked; undefined in a browser or for anything unexpected. */
+export function desktopBridgeFrom(value: unknown): DesktopBridge | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const v = value as Record<string, unknown>;
+  if (v.version !== 1 || typeof v.steam !== 'boolean') return undefined;
+  return { version: 1, steam: v.steam };
 }
