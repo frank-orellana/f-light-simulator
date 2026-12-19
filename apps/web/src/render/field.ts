@@ -373,7 +373,8 @@ export function buildField(
   }
 
   const builtStructures = buildStructures(scene, map.structures, paint, reach, photo);
-  const treeCasters: Mesh[] = [];
+  // The trees that cast the scenery's shadows: never drawn by a camera (vegetation.ts Planted.casters).
+  const treeCasters: Mesh[] = [], shadowOnly = new Set<AbstractMesh>();
 
   // The perimeter is drawn by boundary.ts, at the active view's.
   const trees: Mesh[] = [], near: Mesh[] = [], reaches = new Map<Mesh, number>();
@@ -401,7 +402,7 @@ export function buildField(
   const removedMesh = scene.onMeshRemovedObservable.add(() => { stale = true; });
   scene.getActiveMeshCandidates = () => {
     if (stale) {
-      candidates.data = scene.meshes.filter((m) => !(m instanceof Mesh && reaches.has(m)) || m.isEnabled(false));
+      candidates.data = scene.meshes.filter((m) => !shadowOnly.has(m) && (!(m instanceof Mesh && reaches.has(m)) || m.isEnabled(false)));
       candidates.length = candidates.data.length;
       special.data = scene.meshes.filter((m) => !(m.layerMask & DEFAULT_LAYERS));
       special.length = special.data.length;
@@ -434,9 +435,10 @@ export function buildField(
     }
     const planted = await plantTrees(scene, [...map.trees, ...fromFile], map, share, treeReach, scenery, models, () => removed);
     if (!planted) return;
-    for (const mesh of planted.meshes) mesh.freezeWorldMatrix();
-    meshes.push(...planted.meshes);
+    for (const mesh of [...planted.meshes, ...planted.casters]) mesh.freezeWorldMatrix();
+    meshes.push(...planted.meshes, ...planted.casters);
     treeCasters.push(...planted.casters);
+    for (const mesh of planted.casters) shadowOnly.add(mesh);
     version = ++versions;
     trees.push(...planted.meshes);
     for (const mesh of planted.meshes) isTree.add(mesh);

@@ -255,6 +255,27 @@ In chase nothing got slower. Meshes near the camera were tried first and were fa
 gain: two pictures in place of three (Low), impostors from nearer, drawing front to back (3-8 %). The kPad
 pays about 20 % for antialiasing on Medium.
 
+### Fewer draws: the billboards of all kinds in one mesh (19 December 2026)
+
+On the Quest 3 in VR, Babylon's drawing took 61% of the CPU: each draw is sent once per eye,
+and the CPU was the limit (TODO platforms, Quest frame rate). Each 250 m tile of billboards
+was one mesh per tree kind, so a tile cost up to five draws; now one (TREES.md, Draw calls).
+`pnpm bench --against 8945ccb --preset low,medium,high --runs 2`, CPU 4× slowed, before → after:
+
+| Preset | Scene | CPU ms | Draws | KB/frame |
+| --- | --- | ---: | ---: | ---: |
+| Low | woods | 10.9 → 10.6 | 131 → 107 | 80 → 68.5 |
+| Low | flight | 8.8 → 7.3 | 71 → 55 | 62.9 → 57.6 |
+| Medium | ground | 20.7 → 15.7 | 281 → 217 | 145.4 → 126.6 |
+| Medium | housesInWoods | 15.3 → 11.9 | 179 → 137 | 123.2 → 109.5 |
+| High | overview | 22.2 → 16.6 | 246 → 219 | 142.2 → 127.9 |
+| High | flight | 19.6 → 15.4 | 168 → 149 | 135.6 → 128.2 |
+
+Pictures 0.00–0.56% different: single pixels along the far tree line, where the shader's
+float maths rounds a quad's edge differently from the processor's. Every scene drew fewer
+draws and less garbage. `pnpm prof SCENE` now lists the meshes the main camera draws (not
+the radio screen's display camera), sorted by count: the way to find the next ones.
+
 ### Measured so far
 
 **2026-12-15, evening (60a723c): trees cropped and dropped out of range, scenery built once.**

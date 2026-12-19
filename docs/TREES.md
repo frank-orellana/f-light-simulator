@@ -80,9 +80,13 @@ sprigs and leaves eight texels for filtering. At load time `toCentres` scales th
 corner offsets and UVs about each card's centre by `crops.sprigScale`. This keeps the leaf
 size, positions, lighting and collision shapes unchanged. Older metadata keeps the full card.
 
-**Draw calls.** The billboards are one mesh per kind (their shadows need each kind's
-picture in its UVs); the impostor is one mesh for all kinds (the kind in the tint's w);
-trunks, clusters and cores one per kind. Only the billboards cast shadows (alpha tested):
+**Draw calls.** Cameras draw the billboards of all kinds in one mesh a tile
+(`mergedBillboards`): each vertex names a corner of a quad or of the roof, and the shader
+places it from the kind's crops (the kind in the tint's w), as `crossedBillboards` does on
+the processor. The shadows still use a mesh per kind (Babylon's shadow pass would not run that
+shader), in tiles of their own that only the scenery shade draws. The impostor is one mesh for
+all kinds too; trunks, clusters and cores one per kind (2026-12-19: Medium ground 281 to 217
+draws, CPU 20.7 to 15.7 ms at 4× slowed). Only the billboards cast shadows (alpha tested):
 the shadow pass would not spread the clusters' corners (a `ShadowDepthWrapper` could).
 First count from the RC pilot's spot, High: main 56 draws, 45k triangles; inside the wood
 at `pilot=-450,-120`, 102 draws, 112k triangles; Low there, 26 draws, 13k triangles.
