@@ -43,6 +43,16 @@ if the developer console is running, inspect and start/restart/stop services thr
 - Before starting any task, run `git status` and `git pull --rebase` so you work on the latest
   pushed copy.
 - Commit each requested change in small, separate commits (one concern each), for review.
+- Every agent adds Git trailers to each commit identifying its interface and model, for example
+  `Agent-Interface: Codex desktop` and `Agent-Model: GPT-6` on separate lines. Use `unknown`
+  for any detail the interface does not expose.
+- Commit review corrections separately from the original work. Add `Review-Of: <commit>`
+  to identify the change under review. For a confirmed defect, add `Fixes: <commit>` pointing
+  to the commit that introduced it, even when that was a review correction. Omit `Fixes`
+  for improvements or when the cause is uncertain.
+- After making corrections, reviewers run `pnpm check --full` on the final revision before
+  approving or merging, or use `pnpm ship --full` when pushing. A review edit to the OSD
+  broke the core type check (`16cd817`) after the original implementation.
 - Push after each finished task, with `pnpm ship`: it pulls with rebase, runs `pnpm check` and
   pushes. If the pull conflicts, fix that, then run it again.
 - When you finish a to-do item, move it in the same commit from its `docs/todo/` file to the
