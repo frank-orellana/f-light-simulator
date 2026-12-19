@@ -227,3 +227,30 @@ export function mergeProfile(
     raceGhost: pick(local.raceGhost, remote.raceGhost, base?.raceGhost, localNewer),
   };
 }
+
+/**
+ * What one browser tab should write when it saves, given what is stored now. Two tabs (or a tab
+ * left open on older code) share one saved profile, and each holds its own copy in memory; a
+ * plain write would undo whatever the other tab saved since. base is this tab's own profile as
+ * it last loaded or saved it: if the stored one still equals it, nobody else wrote and mine goes
+ * as it is; otherwise the two are merged 3-way, so each tab's changes since base are kept.
+ * Unlike mergeProfile (built for devices), the fields mergeProfile takes from one side or joins
+ * with "and" follow the same 3-way rule here, because both tabs are the same device.
+ * Pure function; never mutates its arguments.
+ */
+export function mergeForSave(mine: Profile, stored: Profile | null, base: Profile | null): Profile {
+  if (!stored || !base || equal(stored, base)) return clone(mine);
+  const merged = mergeProfile(mine, stored, { base });
+  const mineNewer = mine.updatedAt >= stored.updatedAt;
+  // 3-way where base is known even when a value is undefined (pick takes that for no base).
+  const three = <T>(a: T, b: T, from: T): T =>
+    clone(equal(a, from) ? b : equal(b, from) ? a : mineNewer ? a : b);
+  return {
+    ...merged,
+    flight: three(mine.flight, stored.flight, base.flight),
+    graphics: three(mine.graphics, stored.graphics, base.graphics),
+    layoutsByForm: three(mine.layoutsByForm, stored.layoutsByForm, base.layoutsByForm),
+    telemetry: three(mine.telemetry, stored.telemetry, base.telemetry),
+    showWelcome: three(mine.showWelcome, stored.showWelcome, base.showWelcome),
+  };
+}
