@@ -17,7 +17,7 @@ const near = (a: number, b: number, within: number, what: string) =>
   assert.ok(Math.abs(a - b) <= within, `${what}: ${a} vs ${b}`);
 
 test('a built place becomes the field map it was built from', () => {
-  const map = fieldMapFromManifest(place, 'maps/marshfield/');
+  const map = fieldMapFromManifest(place, 'places/marshfield/');
   assert.equal(map.id, 'marshfield');
   assert.deepEqual(map.origin, MARSHFIELD.origin);
   assert.equal(map.worldReach, MARSHFIELD.worldReach);
