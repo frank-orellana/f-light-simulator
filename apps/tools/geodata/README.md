@@ -91,6 +91,8 @@ are snapshots of the current spots, runways, tier and kind. Adjust them after mo
 The editor stores `sharpAreas` in place settings. Bundle estimates count each tile and its
 ancestors once per place, using observed file sizes where available. The trial caps a build
 at 4,096 bundled photo tiles. Plans over the cap need a lower zoom, a smaller area or streaming.
+Where `terrain.bin` fully covers a tile it already provides the ground for that photo.
+The estimate and builder omit that duplicate terrain. See the [Marshfield comparison](docs/SHARP_AREAS.md).
 Tile-mode CLI builds must include the ground step. `--world` still builds shared surroundings.
 
 Scenery edits live in `sceneryFixes` in those settings, in metres east and north of the origin.

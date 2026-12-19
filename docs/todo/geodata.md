@@ -12,12 +12,11 @@ The new UI is built (Places, the seven place steps, Sources, Storage). What the 
 is not built yet is greyed out with "Later" in the UI:
 - [P] Sharp areas as tiles (DECISIONS.md, Maps and content). Opt in by drawing or generating
       areas. Keep rings as the default until the following work is complete.
-      - [ ] Performance gate. Run matched ground and flight benchmarks on Quest and repeat on
-        Medium. Reduce cost or cap per preset before replacing the rings. On 2026-12-19 RTX 2060
-        Medium, Marshfield squares matching the rings (z15/16/18) used 109.3 vs 146.6 MB textures
-        but ground draws rose 281 → 285 and triangles 204.4k → 208.4k. Flight draws 167 → 169,
-        triangles 163.7k → 165.7k. Ring build with identical shared terrain still matched baseline.
-        Package size 4.10 → 9.50 MB. Test loading and moving the tile windows on mobile.
+      - [ ] Performance gate. [Marshfield measurements and test setup](../../apps/tools/geodata/docs/SHARP_AREAS.md).
+        The trial reused local heights and reduced the package from 9.50 to 7.85 MB (rings 4.10 MB).
+        Matched runs on Medium and BV4900 Pro Low in both orders saved 37.3 MB in textures.
+        Profile the phone's flight p95 increase (22–22.8 → 27 ms) and check the cost of the
+        eight edge terrain tiles on Quest before replacing rings. Keep the existing baseline.
       - [ ] After the gate replace schema 4 geometry arrays and rings with a single `areas` list,
         migrate every reader and writer and rebuild all places.
       - [ ] Make starter shapes live Auto rules with per-area reset, including airport aprons
