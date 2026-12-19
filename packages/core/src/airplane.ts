@@ -5,7 +5,7 @@ import {
   AIRFOILS, coefficients, flapEffectiveness, liftSlope, type Airfoil, type AirfoilName,
 } from './aero.ts';
 import {
-  contactForces, contactResult, suspension, tricycleContacts, type Contact, type Suspension,
+  contactForces, contactResult, resetContactResult, suspension, tricycleContacts, type Contact, type Suspension,
 } from './contacts.ts';
 import { airborneState, movingParts, parkedState, type AircraftState, type FlightModel, type SpawnOptions } from './flightModel.ts';
 import { flownRates, FULL_THROWS, shapeStick, type Controls, type StickRates } from './input.ts';
@@ -267,6 +267,8 @@ export class ComponentAirplane implements FlightModel {
   }
 
   reset(at: Vec3, heading = 0, spawn?: SpawnOptions) {
+    resetContactResult(this.touch);
+    setVec(this.airspeed, 0, 0, 0);
     this.stabiliser.reset();
     this.trim = 0;
     if (spawn?.agl && spawn.agl > 0) {

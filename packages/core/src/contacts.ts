@@ -103,6 +103,15 @@ export interface ContactResult {
 export const contactResult = (): ContactResult =>
   ({ force: vec3(), moment: vec3(), onGround: false, crashed: false, inWater: false, outside: [], known: [] });
 
+export function resetContactResult(out: ContactResult) {
+  setVec(out.force, 0, 0, 0);
+  setVec(out.moment, 0, 0, 0);
+  out.onGround = false;
+  out.crashed = false;
+  out.inWater = false;
+  out.known.fill(false);
+}
+
 /** A contact this far (m) from where it was last outside has lost track of the way it came in. */
 const LOST = 1;
 

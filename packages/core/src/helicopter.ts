@@ -12,7 +12,7 @@
 // Body axes as everywhere: x right, y up, z forward. Body rates: a pitch up is negative about
 // x, a yaw right positive about y (clockwise seen from above), a roll right negative about z.
 import type { AssistLevel } from './assist.ts';
-import { contactForces, contactResult, suspension, type Contact, type Suspension } from './contacts.ts';
+import { contactForces, contactResult, resetContactResult, suspension, type Contact, type Suspension } from './contacts.ts';
 import { airborneState, movingParts, parkedState, type AircraftState, type FlightModel, type RotorState, type SpawnOptions } from './flightModel.ts';
 import { flownRates, FULL_THROWS, shapeStick, type Controls, type StickRates } from './input.ts';
 import { addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
@@ -427,6 +427,12 @@ export class Helicopter implements FlightModel {
     this.discPitch = this.discRoll = 0;
     this.time = 0;
     this.charge = 1;
+    resetContactResult(this.touch);
+    setVec(this.airspeed, 0, 0, 0);
+    this.loads.thrust = this.loads.torque = this.loads.loading = this.loads.stalled = 0;
+    this.tailLoads.thrust = this.tailLoads.torque = this.tailLoads.loading = this.tailLoads.stalled = 0;
+    this.collective = this.tailPitch = 0;
+    this.rho = SEA_LEVEL;
     setVec(this.integral, 0, 0, 0);
     this.asked[0] = this.asked[1] = 0;
     this.governorIntegral = this.climbIntegral = this.pitchCut = this.grip = 0;

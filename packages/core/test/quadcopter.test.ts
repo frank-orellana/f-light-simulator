@@ -312,3 +312,14 @@ test('prop wash: sinking straight down into its own wash, a whoop wobbles; hover
   assert.ok(washed > 3 * calm, `${washed} against ${calm} rad/s`);
   assert.ok(moving < washed / 3, `${moving} moving across`);
 });
+
+test('airborne reset clears turtle mode and populates motor rpm immediately', () => {
+  const q = tipped(RACER, [0, 0, 1], Math.PI, 'acro');
+  run(q, { roll: 1, aux: { turtle: 1 } }, 0.5);
+  q.reset([0, 0, 0], 0, { agl: 20 });
+  assert.equal(!!q.state.turtle, false);
+  assert.ok(q.state.power!.rpm > 0, `expected warm-started rpm, got ${q.state.power!.rpm}`);
+  const startY = q.state.position[1];
+  run(q, { throttle: q.hoverOutput + 0.1 }, 0.3);
+  assert.ok(q.state.position[1] > startY, `expected climb, got ${q.state.position[1]} from ${startY}`);
+});

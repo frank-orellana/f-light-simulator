@@ -7,7 +7,7 @@
 // Body axes as everywhere: x right, y up, z forward; the props push along +y. Body rates:
 // a pitch up is negative about x, a yaw right positive about y, a roll right negative about z.
 import type { AssistLevel } from './assist.ts';
-import { contactForces, contactResult, suspension, type Contact, type Suspension } from './contacts.ts';
+import { contactForces, contactResult, resetContactResult, suspension, type Contact, type Suspension } from './contacts.ts';
 import { airborneState, parkedState, type AircraftState, type FlightModel, type SpawnOptions } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import { addScaled, crossInto, length, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
@@ -176,12 +176,19 @@ export class Quadcopter implements FlightModel {
 
   private parked(at: Vec3, heading: number): AircraftState {
     for (const m of this.motors) m.reset();
+    resetContactResult(this.touch);
+    setVec(this.airspeed, 0, 0, 0);
+    this.outputs.fill(0);
     setVec(this.integral, 0, 0, 0);
     setVec(this.lastRate, 0, 0, 0);
     this.climbIntegral = 0;
     this.armed = false;
     this.waited = 0;
     this.flown = false;
+    this.flipping = false;
+    this.reversed = false;
+    this.lyingFor = 0;
+    this.flippingFor = 0;
     Object.assign(this.power, { rpm: 0, amps: 0, thrust: 0, charge: 1, volts: this.motors[0].state.volts });
     return { ...parkedState(at, heading, this.restHeight()), power: this.power };
   }
@@ -193,9 +200,20 @@ export class Quadcopter implements FlightModel {
       this.armed = true;
       this.waited = AUTO_ARM_SECONDS;
       this.flown = true;
+      let rpm = 0, amps = 0, thrust = 0, volts = Infinity;
       for (const m of this.motors) {
-        for (let i = 0; i < 30; i++) m.step(this.hoverOutput, 0, 1.225, 1 / 240);
+        let pushed = 0;
+        for (let i = 0; i < 30; i++) pushed = m.step(this.hoverOutput, 0, 1.225, 1 / 240);
+        rpm += m.state.rpm / 4;
+        amps += m.state.amps;
+        thrust += pushed;
+        volts = Math.min(volts, m.state.volts);
       }
+      this.power.rpm = rpm;
+      this.power.amps = amps;
+      this.power.thrust = thrust;
+      this.power.volts = volts;
+      this.power.charge = 1;
       this.state = { ...airborneState(at, heading, spawn.agl, spawn.speed ?? 0), power: this.power };
     }
   }

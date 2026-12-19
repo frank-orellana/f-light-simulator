@@ -108,9 +108,6 @@ Known issues, to deal with later:
       - [ ] Eliminate remaining 240 Hz allocations in `Quadcopter.step()`
         (`packages/core/src/quadcopter.ts`) and `Helicopter.step()`
         (`packages/core/src/helicopter.ts`).
-      - [ ] Clear stale state on `FlightModel.reset()`: quad turtle-mode flags/timers & airborne
-        `power.rpm` (`quadcopter.ts`), heli `loads`/`tailLoads` (`helicopter.ts`), and
-        `this.touch.known`/`force` (`contacts.ts` across all three models).
       - [ ] Add minor edge-case guards & clean dead code in `packages/core` (`normalizeQuat`
         zero-length guard in `math.ts`, `Number.isFinite(r.age)` in `telemetry.ts`, `kind` bounds
         in `worldTrees.ts`, `InputArbiter.reset()` clearing `moved`/`active`, unused `clip` in

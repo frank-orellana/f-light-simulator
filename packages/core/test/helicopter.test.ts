@@ -221,3 +221,18 @@ test('piston helicopter stays finite at low rotor RPM, high forward speed, and t
     assert.ok(Number.isFinite(v), `non-finite value ${v}`);
   }
 });
+
+test('reset clears stale rotor loads so first step matches a fresh helicopter', () => {
+  const fresh = new Helicopter(PISTON_TRAINER);
+  fresh.reset([0, 0, 0]);
+  fresh.step(NEUTRAL, 1 / 240, FLAT_WORLD);
+
+  const reused = new Helicopter(PISTON_TRAINER);
+  reused.reset([0, 0, 0]);
+  for (let i = 0; i < 240; i++) reused.step({ ...NEUTRAL, throttle: 1 }, 1 / 240, FLAT_WORLD);
+  reused.reset([0, 0, 0]);
+  reused.step(NEUTRAL, 1 / 240, FLAT_WORLD);
+
+  assert.equal(reused.state.rotor!.rpm, fresh.state.rotor!.rpm);
+  assert.equal(reused.state.parts!.collective, fresh.state.parts!.collective);
+});
