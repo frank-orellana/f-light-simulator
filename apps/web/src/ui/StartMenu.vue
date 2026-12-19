@@ -82,7 +82,6 @@ onMounted(() => {
     emit('loading', false); // no 3D here: the preview says so when it is asked for
   }
 });
-onBeforeUnmount(() => disposeTurntable());
 // Release builds leave out unreleased modes, aircraft and maps (core release.ts).
 const modes = FLIGHT_MODES.filter((m) => isShown('modes', m));
 const categories = AIRCRAFT_CATEGORIES.filter((c) => firstAircraft(c));
@@ -113,6 +112,11 @@ watch(mapQuery, (q) => {
     remoteAirports.value = hits;
     searchingAirports.value = false;
   }, 250);
+});
+onBeforeUnmount(() => {
+  clearTimeout(searchTimer);
+  searchSeq++;
+  disposeTurntable();
 });
 const assist = ref<AssistLevel>(isAssistLevel(props.initial.assist) ? props.initial.assist : DEFAULT_ASSIST);
 const savedTutorial = findTutorial(props.initial.tutorial);

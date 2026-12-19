@@ -102,8 +102,10 @@ function providerLabel(id: string): string {
 
 async function refreshDetails() {
   providers.value = await fetchProviders();
-  if (props.user) {
-    linked.value = await listLinkedAccounts();
+  const userId = props.user?.id;
+  if (userId) {
+    const list = await listLinkedAccounts();
+    if (props.user?.id === userId) linked.value = list;
   } else {
     linked.value = [];
   }
@@ -221,7 +223,7 @@ async function onCheckHandle() {
     return;
   }
   const res = await checkHandleAvailable(checked.handle);
-  if (!res.ok) return;
+  if (!res.ok || handleInput.value.trim() !== trimmed) return;
   handleStatus.value = res.data.available
     ? t.account.handleAvailable(checked.handle)
     : t.account.handleTaken(checked.handle);
@@ -261,25 +263,31 @@ async function onSavePassword() {
     error.value = t.account.errors.invalid_password;
     return;
   }
+  const userId = props.user?.id;
   busy.value = true;
   const res = hasCredential.value
     ? await changePassword(currentPw.value, newPw.value)
     : await setInitialPassword(newPw.value);
   busy.value = false;
+  if (props.user?.id !== userId) return;
   if (!res.ok) { error.value = formatError(res.code); return; }
   currentPw.value = '';
   newPw.value = '';
   message.value = t.account.passwordSaved;
-  linked.value = await listLinkedAccounts();
+  const list = await listLinkedAccounts();
+  if (props.user?.id === userId) linked.value = list;
 }
 
 async function onUnlink(a: LinkedAccount) {
   clearNotice();
+  const userId = props.user?.id;
   busy.value = true;
   const res = await unlinkProvider(a.id);
   busy.value = false;
+  if (props.user?.id !== userId) return;
   if (!res.ok) { error.value = formatError(res.code); return; }
-  linked.value = await listLinkedAccounts();
+  const list = await listLinkedAccounts();
+  if (props.user?.id === userId) linked.value = list;
 }
 
 async function onExport() {
@@ -294,7 +302,7 @@ async function onExport() {
   a.href = url;
   a.download = 'f-light-account.json';
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
   message.value = t.account.exported;
 }
 

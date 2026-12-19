@@ -185,8 +185,10 @@ const headsetTipSeen = ref(false);
 const headsetTip = computed(() => isHeadset() && flying.value && !inVr.value && !pad.value && !headsetTipSeen.value);
 /** Seconds the headset notice stays before it closes by itself. */
 const HEADSET_TIP_SECONDS = 10;
+let headsetTipTimer: ReturnType<typeof setTimeout> | undefined;
 watch(headsetTip, (shown) => {
-  if (shown) setTimeout(() => { headsetTipSeen.value = true; }, HEADSET_TIP_SECONDS * 1000);
+  clearTimeout(headsetTipTimer);
+  if (shown) headsetTipTimer = setTimeout(() => { headsetTipSeen.value = true; }, HEADSET_TIP_SECONDS * 1000);
 });
 const padAdvice = computed(() => {
   const p = pad.value;
@@ -1297,10 +1299,11 @@ function onKey(code: string) {
 const sound = createSound();
 // Menus: a soft tick when a button is pressed (touch, mouse, or a controller's A), but not the
 // flaps buttons by the on-screen sticks, which are flying.
-addEventListener('click', (e) => {
+const onUiClick = (e: MouseEvent) => {
   const target = e.target instanceof Element ? e.target : null;
   if (target?.closest('button') && !target.closest('.sticks')) sound.play('tick', profile.value.soundVolume);
-}, { capture: true });
+};
+addEventListener('click', onUiClick, { capture: true });
 const speedCheck = import.meta.env.DEV ? createSpeedCheck() : undefined;
 const hitches = import.meta.env.DEV && !benchOn && !navigator.webdriver ? createHitches() : undefined;
 let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
@@ -1551,7 +1554,8 @@ function reportFrames() {
 }
 // Registered before telemetry's own listener (setTelemetryEnabled, after the profile loads),
 // so the report is queued before the queue is sent.
-document.addEventListener('visibilitychange', () => { if (document.hidden) reportFrames(); });
+const onVisibility = () => { if (document.hidden) reportFrames(); };
+document.addEventListener('visibilitychange', onVisibility);
 
 function checkFrameRate(fps: number) {
   if (previewSlug.value) return;
@@ -1772,6 +1776,12 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   stopBackGuard();
   removeEventListener('online', restoreAccount);
+  removeEventListener('keydown', keyPressed);
+  removeEventListener('click', onUiClick, { capture: true });
+  document.removeEventListener('visibilitychange', onVisibility);
+  clearTimeout(headsetTipTimer);
+  clearTimeout(browsing);
+  clearTimeout(hideHint);
   stopProfileSync();
   removeEventListener('hashchange', onHashChange);
   renderer?.stop();

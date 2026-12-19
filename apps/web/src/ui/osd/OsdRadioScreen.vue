@@ -53,7 +53,7 @@ onBeforeUnmount(() => {
     <div class="bezel">
       <div ref="screen" class="screen" role="img" :aria-label="t.views.onboard" />
       <div v-if="snow > 0" class="snow" :style="{ opacity: snow }" aria-hidden="true" />
-      <div v-if="sensors.length" class="tele"><span v-for="v in sensors" :key="v">{{ v }}</span></div>
+      <div v-if="sensors.length" class="tele"><span v-for="(v, i) in sensors" :key="i">{{ v }}</span></div>
     </div>
     <div class="mount" />
     <div class="body">

@@ -85,6 +85,8 @@ function flush() {
   if (held.length || left.length) outbox.set(left);
 }
 
+const onVisibility = () => { if (document.hidden) flush(); };
+
 export function setTelemetryEnabled(on: boolean) {
   enabled = on && !!API;
   decided = true;
@@ -93,12 +95,23 @@ export function setTelemetryEnabled(on: boolean) {
   else if (!on) state = 'off (opted out)';
   // installId may still be null: it is only created when something is sent.
   debugLog(`telemetry: ${state}`, { endpoint: API ?? null, installId });
-  if (!enabled) { queue = []; outbox.set([]); return; }
+  if (!enabled) {
+    queue = [];
+    outbox.set([]);
+    if (timer) {
+      clearInterval(timer);
+      timer = undefined;
+      removeEventListener('pagehide', flush);
+      removeEventListener('online', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+    }
+    return;
+  }
   if (!timer) {
     timer = setInterval(flush, debug || import.meta.env.DEV ? 5_000 : 30_000);
     addEventListener('pagehide', flush);
     addEventListener('online', flush);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+    document.addEventListener('visibilitychange', onVisibility);
   }
 }
 

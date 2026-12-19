@@ -68,11 +68,7 @@ Known issues, to deal with later:
       - [ ] Fix resource leaks & missing cleanup: `trim` material leak on quad switch (`scene.ts`),
         `wing` material leak on drone/heli preview (`preview.ts`), tree textures leaked when
         `field.dispose()` fires mid-`loadTrees()` or on 0-tree maps (`field.ts`/`vegetation.ts`),
-        `WebXRDefaultExperience` leak if `enterXRAsync` rejects (`xr.ts`), `telemetry.ts`
-        `clearInterval` when disabled, `App.vue` unmount cleanup
-        (`click`/`visibilitychange`/`keydown` listeners and timers), `StartMenu.vue`
-        `searchTimer` cleanup, and `AccountPanel.vue` stale async checks + deferred
-        `URL.revokeObjectURL`.
+        and `WebXRDefaultExperience` leak if `enterXRAsync` rejects (`xr.ts`).
       - [ ] Fix `apps/web/src/render/cabin.ts` turn coordinator using wall clock and updating
         while paused, and skip building/updating hidden airplane controls in heli cabin.
       - [ ] Add `reportError` on silent load/VR failures (`places.ts`, `scene.ts`, `preview.ts`,
@@ -93,8 +89,7 @@ Known issues, to deal with later:
         race starts.
       - [ ] Trim remaining per-frame array/Set allocations in
         `apps/web/src/input/gamepad.ts`/`sources.ts`.
-      - [ ] Fix `apps/web/src/ui/osd/OsdRadioScreen.vue` live-string `:key` churn (`:key="i"`),
-        split live `raw.value` reads out of `<select>` templates in
+      - [ ] Split live `raw.value` reads out of `<select>` templates in
         `ControllerDialog.vue`/`LiveControls.vue`/`AuxControls.vue`, gate `OsdDrone.vue` RAF on
         pause/`fpsLimit`, skip `JSON.stringify` in `xrPanels.ts` when throttled/hidden, and avoid
         per-frame `plane.getDescendants()` rescans in `training.ts` when a callout has no matching
