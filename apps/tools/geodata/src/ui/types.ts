@@ -5,6 +5,7 @@ export type PlaceTier = 'hero' | 'high' | 'medium' | 'low';
 export type PlaceStatus = 'notBuilt' | 'oldBuilder' | 'newer' | 'upToDate' | 'notReleased';
 
 export interface PlaceSettings {
+  sharpAreas?: import('../place/sharpAreas.ts').SharpArea[];
   sceneryFixes?: import('../place/sceneryFixes.ts').SceneryFix[];
   slug: string;
   kind: PlaceKind;
@@ -92,6 +93,9 @@ export interface BuiltPlace {
   flyingArea: FlyingArea | null;
   worldReach_m: number | null;
   detailZones: DetailZone[];
+  detailPolygons: { points: [number, number][]; maxZoom: number }[];
+  detailTiles: { z: number; x: number; y: number }[];
+  tileSourceId?: string;
   spots: Record<SpotKind, Spot> | null;
   imagery: { rings: Ring[] } | null;
   terrain: { file: string; format?: string; sourceId?: string } | null;
@@ -133,6 +137,10 @@ export interface Poi {
 export interface Track { id: string; layout: string | null; format: string | null; gates: number; length_m: number; path: [number, number][] }
 
 export interface PlaceDetail {
+  spotAreas: import('../place/sharpAreas.ts').SharpArea[];
+  starters: import('../place/sharpAreas.ts').SharpArea[];
+  native?: number;
+  tierCap: number;
   settings: PlaceSettings;
   savedSettings: boolean;
   status: PlaceStatus;

@@ -10,6 +10,7 @@ export interface AuthStore {
   scheduleDeletion(userId: string, deadline: number): Promise<number>;
   cancelDeletion(userId: string, now: number): Promise<boolean>;
   purgeDue(now: number): Promise<void>;
+  pruneExpired(now: number): Promise<void>;
   /** Better Auth database adapter instance (in-memory for tests, D1 on Workers). */
   adapter: DBAdapterInstance;
   /** Null means free. A held handle has no current owner. */
@@ -61,6 +62,19 @@ export function memoryAuthStore(onDelete?: (id: string) => Promise<void>): Memor
         locks.delete(id);
         deadlines.delete(id);
         await onDelete?.(id);
+      }
+    },
+    async pruneExpired(now) {
+      for (const table of ['session', 'verification'] as const) {
+        const rows = tables[table];
+        for (let i = rows.length - 1; i >= 0; i--) {
+          const exp = rows[i].expiresAt;
+          const ms = exp instanceof Date ? exp.getTime() : typeof exp === 'string' ? Date.parse(exp) : Number.NaN;
+          if (Number.isFinite(ms) && ms <= now) rows.splice(i, 1);
+        }
+      }
+      for (const [handle, exp] of holds) {
+        if (exp <= now) holds.delete(handle);
       }
     },
     async handleClaim(handle, now) {

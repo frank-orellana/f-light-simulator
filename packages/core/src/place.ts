@@ -23,7 +23,7 @@ export const INDEX_SCHEMA = 1;
 export type PlaceTier = 'hero' | 'high' | 'medium' | 'low';
 export const PLACE_TIERS: readonly PlaceTier[] = ['hero', 'high', 'medium', 'low'];
 /** The finest world tile zoom a place of each tier streams in its detail areas (hero is held at MAX_DETAIL_ZOOM for now). */
-export const TIER_MAX_ZOOM: Record<PlaceTier, number> = { hero: 16, high: 15, medium: 14, low: 13 };
+export const TIER_MAX_ZOOM: Record<PlaceTier, number> = { hero: 19, high: 18, medium: 14, low: 13 };
 
 export interface PlaceSpot { start: Vec3; startHeading_deg: number; pilot?: Vec3 }
 
@@ -327,6 +327,10 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
   if (place.schema !== PLACE_SCHEMA) throw new Error(`${place.id}: place schema ${place.schema}, expected ${PLACE_SCHEMA}`);
   const base = basePath.replace(/\/+$/, '');
   const at = (file: string) => (base ? `${base}/${file}` : file);
+  const tiles = new Map<string, string>();
+  for (const { path } of place.files) {
+    if (/^tiles\/(imagery|terrain)\/\d+\/\d+\/\d+\.(jpg|bin)$/.test(path)) tiles.set(path, at(path));
+  }
   const imagery: GroundImage[] | undefined = place.imagery?.rings.map((r) => ({
     file: at(r.file), half: r.half_m, pixels: r.pixels, ...(r.centre ? { centre: r.centre } : {}),
   }));
@@ -338,6 +342,7 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
   const pilot: Vec3 = home.pilot ?? [home.start[0], 1.7, home.start[2]];
   return {
     id: place.slug,
+    ...(tiles.size ? { bundledTiles: tiles, imageryCredit: credits(place, place.sources.map(s => s.id)) } : {}),
     origin,
     perimeter: {
       ...PERIMETER,

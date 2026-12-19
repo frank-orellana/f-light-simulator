@@ -25,6 +25,7 @@ export interface WorldBaseTexture {
   texture: Texture;
   reach: number;
   active: () => boolean;
+  windows: { texture: Texture; x: number; z: number; half: number; ready: boolean }[];
 }
 
 /** Photos drawn at most; a map with fewer repeats its last. */
@@ -46,7 +47,11 @@ float coverage(vec4 s, vec2 at) {
 
 vec3 photoLayer(vec3 under, sampler2D image, vec4 s, vec2 at, float shown) {
   if (shown <= 0.0) return under;
-  return mix(under, texture2D(image, (at - s.xy + s.z) / (2.0 * s.z)).rgb, shown);
+  vec4 pixel = texture2D(image, (at - s.xy + s.z) / (2.0 * s.z));
+#ifdef TILE_WINDOWS
+  shown *= pixel.a;
+#endif
+  return mix(under, pixel.rgb, shown);
 }
 
 // Value noise, 0..1.
@@ -74,6 +79,13 @@ vec3 groundBase(vec3 world) {
 }
 
 vec3 groundColour(vec3 world, vec3 eye) {
+#ifdef TILE_WINDOWS
+  // Some windows extend past the available tiles. Alpha reveals the coarser ground there.
+  vec3 colour = groundBase(world);
+  colour = photoLayer(colour, photo0, square0, world.xz, coverage(square0, world.xz));
+  colour = photoLayer(colour, photo1, square1, world.xz, coverage(square1, world.xz));
+  colour = photoLayer(colour, photo2, square2, world.xz, coverage(square2, world.xz));
+#else
   // Skip lower photos only where a sharper layer completely covers them.
   // At the edges keep the original coarse-to-fine blending order.
   vec3 colour = vec3(0.0);
@@ -88,6 +100,7 @@ vec3 groundColour(vec3 world, vec3 eye) {
     colour = photoLayer(colour, photo1, square1, world.xz, middle);
   }
   colour = photoLayer(colour, photo2, square2, world.xz, top);
+#endif
   // Grain at 0.3 m and 1.5 m, gone by 120 m away (where it would only shimmer).
   float near = 1.0 - smoothstep(30.0, 120.0, distance(eye, world));
   if (near > 0.0) {
@@ -112,7 +125,7 @@ class PhotoGround extends MaterialPluginBase {
     private readonly sea: Vector4,
     private readonly worldBase?: WorldBaseTexture,
   ) {
-    super(material, 'PhotoGround', 200, { PHOTO_GROUND: false, WORLD_BASE: false });
+    super(material, 'PhotoGround', 200, { PHOTO_GROUND: false, WORLD_BASE: false, TILE_WINDOWS: false });
     this._enable(true);
   }
 
@@ -120,6 +133,7 @@ class PhotoGround extends MaterialPluginBase {
   override prepareDefines(defines: Record<string, unknown>) {
     defines.PHOTO_GROUND = true;
     defines.SPECULARTERM = false; // the lights would have every pixel work out a shine that is black
+    defines.TILE_WINDOWS = !!this.worldBase?.windows.length;
     defines.WORLD_BASE = !!this.worldBase;
   }
   override getSamplers(samplers: string[]) {
@@ -150,6 +164,11 @@ uniform float worldReach;
   }
   override bindForSubMesh(ubo: UniformBuffer, scene: Scene) {
     for (let i = 0; i < LAYERS; i++) {
+      const layer = this.worldBase?.windows[i];
+      if (layer) {
+        const half = layer.ready && this.worldBase!.active() ? layer.half : 0;
+        this.squares[i].set(layer.x, layer.z, half, Math.max(1, half / 5));
+      }
       ubo.updateVector4(`square${i}`, this.squares[i]);
       ubo.setTexture(`photo${i}`, this.textures[i]);
     }
@@ -211,7 +230,7 @@ export function groundMaterial(
       textures.push(loaded[n]);
       squares.push(new Vector4(x, z, half, fade));
     } else if (worldBase) {
-      textures.push(worldBase.texture);
+      textures.push(worldBase.windows[i]?.texture ?? worldBase.texture);
       squares.push(new Vector4(0, 0, 0, 1));
     }
   }

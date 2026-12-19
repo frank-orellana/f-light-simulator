@@ -3,6 +3,7 @@
 // steps edit them; `pnpm build-place <slug>` reads them. A field left out means Default: what the
 // builder picks fresh for this kind of place at build time, never what an earlier build had, so a
 // place on Default follows builder updates.
+import { planAreas, validAreas, type SharpArea } from './sharpAreas.ts';
 import { validFix, type SceneryFix } from './sceneryFixes.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -61,6 +62,7 @@ export function spotSource(spots: Partial<Record<SpotKind, SpotSetting>> | undef
 export interface AreaBox { centre: [number, number]; heading_deg: number; along: [number, number]; across: [number, number] }
 
 export interface PlaceSettings {
+  sharpAreas?: SharpArea[];
   sceneryFixes?: SceneryFix[];
   slug: string;
   kind: PlaceKind;
@@ -175,6 +177,12 @@ const finite = (...v: unknown[]) => v.every((n) => typeof n === 'number' && Numb
 /** Problems with a settings change, in plain words; empty when it may be saved. */
 export function checkSettings(s: Partial<PlaceSettings>): string[] {
   const errors: string[] = [];
+  if (s.sharpAreas !== undefined && !validAreas(s.sharpAreas)) errors.push('sharpAreas: invalid shape, coordinates or zoom');
+  if (s.sharpAreas?.length && !errors.length && s.imagerySourceId && s.lat !== undefined && s.lon !== undefined) {
+    try {
+      planAreas({ lat: s.origin?.lat ?? s.lat, lon: s.origin?.lon ?? s.lon, elevation: 0 }, s.sharpAreas, s.tier, 19);
+    } catch (e) { errors.push((e as Error).message); }
+  }
   if (s.sceneryFixes !== undefined && (!Array.isArray(s.sceneryFixes) || s.sceneryFixes.length > 256 || !s.sceneryFixes.every(validFix))) {
     errors.push('sceneryFixes: expected up to 256 polygons or building centres');
   }

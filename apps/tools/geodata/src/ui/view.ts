@@ -42,6 +42,8 @@ export interface PlaceView {
    * way it faces, then for RC kinds the pilot), and the clicks so far.
    */
   placing: { kind: SpotKind; rc: boolean; start?: [number, number]; heading_deg?: number; pilot?: [number, number] } | null;
+  sharpIndex: number;
+  sharp: import('../place/sharpAreas.ts').SharpArea | null;
   drawing: SceneryFix | null;
   fixWarning: 'outside' | 'miss' | 'limit' | null;
   focusFix: SceneryFix | null;
@@ -53,7 +55,7 @@ export interface PlaceView {
 export function newView(): PlaceView {
   return reactive({
     layers: Object.fromEntries(Object.values(LAYERS).flat().map((k) => [k, false])) as Record<LayerKey, boolean>,
-    photoSource: null, inUseSource: null, mode: 'map', area: null, editArea: false, placing: null, drawing: null, fixWarning: null, focusFix: null, next: null, fit: 0,
+    photoSource: null, inUseSource: null, mode: 'map', area: null, editArea: false, placing: null, sharpIndex: -1, sharp: null, drawing: null, fixWarning: null, focusFix: null, next: null, fit: 0,
   });
 }
 
@@ -62,6 +64,7 @@ export function layersFor(view: PlaceView, step: Step): void {
   view.mode = 'map';
   view.editArea = false;
   view.placing = null;
+  view.sharp = null;
   view.drawing = view.focusFix = view.fixWarning = null;
 }
 

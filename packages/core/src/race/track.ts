@@ -12,8 +12,11 @@ export interface RaceGate extends Gate {
   look?: string;
 }
 
-/** One step of the course: a gate, maybe flown against its heading (a figure 8). */
-export interface CourseStep { gate: string; reverse?: boolean }
+/**
+ * One step of the course: a gate, maybe flown against its heading (a figure 8), or either way
+ * (twoWay: through it from either side counts; then reverse does not apply).
+ */
+export interface CourseStep { gate: string; reverse?: boolean; twoWay?: boolean }
 
 /** Where an aircraft starts: on the surface there, or flying (agl and speed, as SpawnOptions). */
 export interface StartSlot {
@@ -157,7 +160,9 @@ export function parseTrack(json: unknown): RaceTrack {
   else t.sequence.forEach((s: unknown, i) => {
     if (!isObject(s) || typeof s.gate !== 'string') return fail(`sequence[${i}]`);
     if (!ids.has(s.gate)) fail(`sequence[${i}]: no gate ${s.gate}`);
-    sequence.push(s.reverse ? { gate: s.gate, reverse: true } : { gate: s.gate });
+    if (s.twoWay !== undefined && typeof s.twoWay !== 'boolean') fail(`sequence[${i}].twoWay`);
+    if (s.twoWay && s.reverse) fail(`sequence[${i}]: a two-way step has no reverse`);
+    sequence.push(s.twoWay ? { gate: s.gate, twoWay: true } : s.reverse ? { gate: s.gate, reverse: true } : { gate: s.gate });
   });
   if (t.layout === 'circuit' && sequence.length < 2) fail('sequence: a circuit needs two gates or more');
   if (t.layout === 'oneWay' && t.format !== 'laps') fail('format: endless formats need a circuit');

@@ -98,7 +98,7 @@ from cached tiles in `ground.ts`, and the game streams world tiles up to z13, or
 shared with the world or a neighbouring airport, and there are two ideas of "detail" (ring sizes,
 stream radius and zoom) that don't line up.
 
-Proposal: **a place is only tiles.** Each sharp area is a shape (polygon, circle, painted tiles)
+Target: **a place is only tiles.** Each sharp area is a shape (polygon, circle, painted tiles)
 with a level and *Bundled* or *Streamed*:
 
 - **Bundled**: the builder bakes every z/x/y tile touching the shape, at its level and every coarser
@@ -112,8 +112,9 @@ with a level and *Bundled* or *Streamed*:
   level is a quarter of the one below, so together they add about a third.
 - Detail levels fill in starting areas: High = Low flying z18 bundled (from the spots and the runway sides), Airport z16 bundled, Around 3 km z15 streamed. Hero goes to z19/z17, 5 km.
 
-What it needs in the game: `MAX_DETAIL_ZOOM` above 15 (to 19), and the tile loader looking in the
-place's bundled tiles before streaming. This reverses two lines of "Two-tier ground imagery" in the
+The opt-in trial (2026-12-19) supports drawing, tile baking, estimates and package-first loading
+through z19. Suggestions are editable snapshots. Live Auto rules and the final single-list
+manifest await the performance gate. This reverses two lines of "Two-tier ground imagery" in the
 to-do's Decisions (keep stitched rings for one draw call; tile-aligned stitching rejected) and
 replaces the "Retire or shrink POI `far.jpg`" item. The quadtree only splits tiles near the camera,
 so the number drawn stays small. The decision is in DECISIONS.md (Maps and content); the rings go only
@@ -303,7 +304,7 @@ which acts as the library; geodata only places them. Race gates stay in the trac
 ## Planned work (docs/todo/geodata.md) that fits in this layout
 
 - **POI tiers**: Area › Detail level cards; tier tag on the Places list.
-- **Polygons and painted tiles** (`detailPolygons` / `detailTiles`): Area › Extra-sharp zones tool.
+- **Polygons and painted tiles** (trial): Areas › Sharp areas.
 - **Scenery edits** (implemented): Scenery › Buildings, water, trees. Settings keep the editable outlines and builds bake the results into the three feature files.
 - **`bundleIn` per build**: Release › Bundle in (Web, Android, Steam) with each bundle's size.
 - **Prod hosting on R2**: Release › Online (works in dev today, against this tool's index).

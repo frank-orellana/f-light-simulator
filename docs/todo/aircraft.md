@@ -52,7 +52,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Track builder: a Marshfield track.
       - [ ] One gate component for poles, bars and inclined poles, turned sideways.
       - Frank's notes after testing, 2026-12-18:
-      - [ ] Two-way gates: a gate that can be flown through in either direction.
+      - [ ] Two-way gates in the track builder: a button on a course step for core `twoWayStep`
+        (the rule is in, DONE.md).
       - [ ] Waypoints: course steps that are not gates, to lead around obstacles.
       - [ ] The starting point marker and its arrow aren't needed in race mode. Perhaps reuse
         that arrow, the one that now works as a compass pointing to the origin, to point to the

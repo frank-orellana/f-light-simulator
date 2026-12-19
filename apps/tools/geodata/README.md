@@ -63,8 +63,10 @@ in `src/i18n/locales` (English and Spanish); every button and label has a toolti
      Delete build (archived to `data/places-archive/`) and Delete everything.
   2. *Photos*: coverage is checked automatically; sources that can ship first, sharpest first; the
      selected one is used by the next build. Map, Compare (slider) and Photos-only views.
-  3. *Areas*: the RC pilot range (drag on the map), detail level, photo rings, streamed area, world
-     around and the size budget. Empty fields mean Default (what the builder picks now).
+  3. *Areas* controls RC range, detail, photo coverage and size budget. To try tile coverage,
+     choose **Use suggested areas** or draw the first circle, polygon or set of painted tiles.
+     **From spots** adds circles at distinct starts and pilot positions. Choose a photo source
+     first for bundled areas. Default photos stream. Rebuild to apply the changes.
   4. *Spots*: where each kind of aircraft starts (RC and full-size airplanes and helicopters, drones)
      and its RC pilot stands: Default, placed on the map, or the same as another kind.
   5. *Scenery*: toggle local features, draw water or dry ground, plant or clear trees, or
@@ -82,6 +84,14 @@ A place's settings live in `place-settings/<slug>.json`, in Git (they are author
 what differs from Default, which is the builder's fresh pick (never an earlier build's). `build-place`
 reads them. Default photos bake nothing: the game streams world photos there. Any kind of place builds:
 an airport from its code, any other around its point (pilot on the point, start 20 m north).
+
+Tile coverage is opt-in during performance testing. The first area replaces the rings and the
+automatic streaming circle on rebuild. Removing the last restores those settings. Suggestions
+are snapshots of the current spots, runways, tier and kind. Adjust them after moving a start.
+The editor stores `sharpAreas` in place settings. Bundle estimates count each tile and its
+ancestors once per place, using observed file sizes where available. The trial caps a build
+at 4,096 bundled photo tiles. Plans over the cap need a lower zoom, a smaller area or streaming.
+Tile-mode CLI builds must include the ground step. `--world` still builds shared surroundings.
 
 Scenery edits live in `sceneryFixes` in those settings, in metres east and north of the origin.
 They apply in order within each layer. Water tests the centres of 5 m cells after automatic cleanup.

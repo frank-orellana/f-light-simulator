@@ -19,7 +19,7 @@ const showBlocked = ref(false);
 const error = ref('');
 const slug = computed(() => props.detail.settings.slug);
 const lat = computed(() => props.detail.settings.lat);
-const inUse = computed(() => props.detail.poi.place?.imagery?.rings[0]?.sourceId ?? null);
+const inUse = computed(() => props.detail.poi.place?.imagery?.rings[0]?.sourceId ?? props.detail.poi.place?.tileSourceId ?? null);
 const selected = computed(() => props.detail.settings.imagerySourceId ?? null);
 const probe = computed(() => store.probes[slug.value]);
 const result = (id: string) => probe.value?.results.find((r) => r.id === id);

@@ -130,9 +130,9 @@ export function moveStep(track: RaceTrack, from: number, to: number): RaceTrack 
   return { ...track, sequence };
 }
 
-/** Flies a step's gate the other way (against its heading), or back. */
+/** Flies a step's gate the other way (against its heading), or back. A two-way step stays as it is. */
 export function reverseStep(track: RaceTrack, index: number): RaceTrack {
-  if (index < 0 || index >= track.sequence.length) return track;
+  if (index < 0 || index >= track.sequence.length || track.sequence[index].twoWay) return track;
   return {
     ...track,
     sequence: track.sequence.map((s, i) => (i !== index ? s : s.reverse ? { gate: s.gate } : { gate: s.gate, reverse: true })),
@@ -245,12 +245,21 @@ export function headingToNext(track: RaceTrack, id: string): number | undefined 
   return dx === 0 && dz === 0 ? undefined : Math.atan2(dx, dz);
 }
 
+/** Lets a step's gate be flown either way (a two-way step), or back to along its heading only. */
+export function twoWayStep(track: RaceTrack, index: number): RaceTrack {
+  if (index < 0 || index >= track.sequence.length) return track;
+  return {
+    ...track,
+    sequence: track.sequence.map((s, i) => (i !== index ? s : s.twoWay ? { gate: s.gate } : { gate: s.gate, twoWay: true })),
+  };
+}
+
 /** Whether the next gate lies behind the way this one is flown (a course that doubles back through a gate's back). */
 export function nextIsBehind(track: RaceTrack, index: number): boolean {
   const steps = track.sequence;
   if (index < 0 || index >= steps.length) return false;
   const nextIndex = index + 1 < steps.length ? index + 1 : track.layout === 'circuit' ? 0 : -1;
-  if (nextIndex < 0 || nextIndex === index) return false;
+  if (nextIndex < 0 || nextIndex === index || steps[index].twoWay) return false;
   const from = track.gates.find((g) => g.id === steps[index].gate), to = track.gates.find((g) => g.id === steps[nextIndex].gate);
   if (!from || !to || from === to) return false;
   const { normal } = gateAxes(from);

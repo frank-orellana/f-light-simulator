@@ -161,9 +161,9 @@ test('tilesAround streams a painted tile down to its own zoom, and nowhere else 
   assert.ok(deep.some((t) => tileName(t) === tileName(painted)));
   // Deeper tiles only on the way down to it: each is the painted tile or holds it... or a sibling split off on the way.
   for (const t of deep) assert.ok(tilesNest(ancestorTile(t, t.z - 1), painted), tileName(t));
-  // A painted z16 tile goes no deeper than the world tiles do (MAX_DETAIL_ZOOM).
-  const z16 = tileOf(lat, lon, 16);
-  const capped = tilesAround(ORIGIN, 0, 0, 100, WORLD_TILES, { tiles: [{ ...z16, maxZoom: 16 }] });
+  const z20 = tileOf(lat, lon, 20);
+  const capped = tilesAround(ORIGIN, 0, 0, 0, WORLD_TILES, { tiles: [{ ...z20, maxZoom: 20 }] });
+  noOverlaps(capped);
   assert.equal(Math.max(...capped.map((t) => t.z)), MAX_DETAIL_ZOOM);
   // Its maxZoom holds it back: 14 stops there.
   const held = tilesAround(ORIGIN, 0, 0, 100, WORLD_TILES, { tiles: [{ ...painted, maxZoom: 14 }] });

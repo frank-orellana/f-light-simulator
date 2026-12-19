@@ -11,8 +11,8 @@
 // --source=id|none, --tier, --pilot-half, --near-half, --far-half, --detail-radius, --detail-zoom and
 // --flying-area=x,z,half|auto change this run only; edit the settings file to keep a choice.
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { renameSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { openIndex } from './db.ts';
 import { mergeLandmarks } from './landmarks/merge.ts';
 import { findAirportByCode, getNearbyNavaids, getOurAirportFrequencies, getOurAirportRunways } from './ourairports.ts';
@@ -31,12 +31,13 @@ import { checkFlyingArea, flattenFor, longestOf, resolveSpots, runwayAxes } from
 import {
   DEFAULT_WORLD_KM, findSettings, saveSettings, settingsFromManifest, slugFor, type AreaBox, type PlaceSettings,
 } from './place/settings.ts';
-import { geoToLocal, localToGeo, PLACE_TIERS, placeDetailAreas, TREE_FILE_FORMAT, type GeoPoint } from './place/simCore.ts';
+import { tileName, geoToLocal, localToGeo, PLACE_TIERS, placeDetailAreas, TREE_FILE_FORMAT, type GeoPoint } from './place/simCore.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
 import { buildTerrain, TERRAIN_HALF } from './place/terrain.ts';
 import { network, TILE } from './place/tiles.ts';
-import { bakeWorldImagery, resolveWorldImagerySources } from './place/worldImagery.ts';
-import { bakeWorldTiles } from './place/worldTerrain.ts';
+import { planAreas } from './place/sharpAreas.ts';
+import { bakeSingleImageryTile, resolveSourcesById, bakeWorldImagery, resolveWorldImagerySources } from './place/worldImagery.ts';
+import { bakeSingleTerrainTile, bakeWorldTiles } from './place/worldTerrain.ts';
 import { bakeWorldTrees } from './place/worldTrees.ts';
 
 const BUILDER = BUILDER_ID;
@@ -253,7 +254,9 @@ const ringOverrides: RingOverrides = {
   nearHalf: numFlag('near-half') ?? place.rings?.near,
   farHalf: numFlag('far-half') ?? place.rings?.far,
 };
-const baseImagery = imagerySourceId ? imageryForSource(imagerySourceId) : undefined;
+const drawn = place.sharpAreas ?? [];
+const source = drawn.length && imagerySourceId ? resolveSourcesById(db, [imagerySourceId])[0] : undefined;
+const baseImagery = !drawn.length && imagerySourceId ? imageryForSource(imagerySourceId) : undefined;
 const imageryPlan = baseImagery && {
   ...baseImagery,
   rings: resolveImageryRings(baseImagery.rings, airportRadiusM, baseImagery.maxZoom, { overrides: ringOverrides }),
@@ -310,7 +313,7 @@ const flyingArea = (() => {
 })();
 
 const highResImagery = (imageryPlan?.maxZoom ?? 14) >= 16;
-const detailZones: PlaceDetailZone[] | undefined = (() => {
+const defaultZones: PlaceDetailZone[] | undefined = (() => {
   const cx = flatten[0]?.x ?? 0;
   const cz = flatten[0]?.z ?? 0;
   const radius = detailRadiusFlag ?? place.detailZone?.radius_m;
@@ -324,12 +327,17 @@ const detailZones: PlaceDetailZone[] | undefined = (() => {
   }];
 })();
 const tier = (tierFlag ?? place.tier) as PlaceTier | undefined;
-const { detailPolygons, detailTiles } = place;
+if (drawn.some(a => a.bundled) && imagerySourceId && !source) throw new Error(`No tile source for ${imagerySourceId}`);
+const plan = planAreas(origin, drawn, tier, source?.maxZoom);
+const detailZones = drawn.length ? plan.zones : defaultZones;
+const detailPolygons = drawn.length ? plan.polygons : place.detailPolygons;
+const detailTiles = drawn.length ? plan.painted : place.detailTiles;
 placeDetailAreas({ id: code, tier, detailZones, detailPolygons, detailTiles });
 
 const outDir = join(placesDir, place.slug);
 const manifestPath = join(outDir, 'place.json');
 const previous = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) as PlaceManifest : undefined;
+if (!stepAsked('ground') && (drawn.length || existsSync(join(outDir, 'tiles')))) throw new Error('Sharp areas require the ground build step');
 if (clean && existsSync(outDir)) {
   console.log(`Cleaning previous build: ${outDir}`);
   rmSync(outDir, { recursive: true, force: true });
@@ -340,6 +348,7 @@ console.log(`${label} → ${outDir}${network.offline ? ' (offline)' : ''}${netwo
 // --- Sources -----------------------------------------------------------------------------
 
 interface SourceRow {
+  automated_download: string | null;
   id: string; name: string; licence: string; credit: string | null; commercial_redistribution: string | null;
   attribution_required: string | null; terms_url: string | null; verification: string | null;
   endpoint: string | null; sample_url: string | null;
@@ -357,11 +366,12 @@ const forceWorldImagery = flag('force-world-imagery') !== undefined;
 const noWorldTrees = flag('no-world-trees') !== undefined;
 const forceWorldTrees = flag('force-world-trees') !== undefined;
 const worldImagerySources = worldKm !== undefined && !noWorldImagery
-  ? resolveWorldImagerySources(db, imageryPlan?.sourceId, { isUs: region.country === 'US' || !!region.state })
+  ? resolveWorldImagerySources(db, imagerySourceId, { isUs: region.country === 'US' || !!region.state })
   : [];
 const doWorldTrees = worldKm !== undefined && !noWorldTrees && !noFeatures
   && !!(features?.landCover || features?.landCoverKind === 'esa-worldcover');
 const plannedSteps = [
+  ...(plan.photos.length ? ['Sharp areas'] : []),
   ...(imageryPlan && doStep('ground') ? ['Imagery'] : []),
   ...(doStep('terrain') ? ['Terrain'] : []),
   ...(features && doStep('features') ? ['Features'] : []),
@@ -376,6 +386,38 @@ const markStep = (label: string) => {
   console.log(`[step ${stepIndex}/${plannedSteps.length}] ${label}`);
 };
 
+const photoCredits = new Set<string>();
+if (stepAsked('ground')) {
+  const tileDir = join(outDir, 'tiles');
+  if (plan.photos.length && source) {
+    markStep('Sharp areas');
+    const policy = sourceRow(source.id)?.automated_download;
+    if (!policy?.startsWith('yes')) throw new Error(`Download blocked: ${source.id}`);
+    const cascade = resolveWorldImagerySources(db, source.id, { isUs: region.country === 'US' || !!region.state }).filter(s => {
+      const row = sourceRow(s.id);
+      return s.id === source.id || (row?.automated_download?.startsWith('yes') && row.commercial_redistribution === 'yes' && row.verification?.startsWith('verified'));
+    });
+    const write = (path: string, data: Uint8Array) => {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, data);
+    };
+    // Stage beside the place, so a missing source tile cannot publish a partial package.
+    const stage = join(placesDir, '.' + place.slug + '-tiles');
+    rmSync(stage, { recursive: true, force: true });
+    try {
+      for (const t of plan.photos) {
+        const bytes = await bakeSingleImageryTile(t, cascade, { used: photoCredits, requireComplete: true, pixels: t.z < source.maxZoom ? 512 : 256 });
+        if (!bytes) throw new Error(`Missing ${source.id} tile ${tileName(t)}`);
+        write(join(stage, 'imagery', tileName(t) + '.jpg'), bytes);
+      }
+      for (const t of plan.terrain) write(join(stage, 'terrain', tileName(t) + '.bin'), await bakeSingleTerrainTile(t));
+      rmSync(tileDir, { recursive: true, force: true });
+      renameSync(stage, tileDir);
+    } finally {
+      rmSync(stage, { recursive: true, force: true });
+    }
+  } else if (existsSync(tileDir)) rmSync(tileDir, { recursive: true, force: true });
+}
 if (imageryPlan && doStep('ground')) {
   markStep('Imagery');
   const src = sourceRow(imageryPlan.sourceId);
@@ -473,7 +515,8 @@ const landmarks: PlaceLandmark[] = mergeLandmarks((db.prepare(`SELECT id, name, 
 const used = [...new Set([
   ...(airport ? [airportSourceId] : []),
   ...(imagery && imageryPlan ? [imageryPlan.sourceId] : []),
-  ...(terrain ? [TERRAIN_SOURCE] : []),
+  ...photoCredits,
+  ...(terrain || plan.terrain.length ? [TERRAIN_SOURCE] : []),
   ...Object.values(featureFiles ?? {}).map((f) => f.sourceId),
   ...landmarks.flatMap((l) => (l.sourceId ? [l.sourceId] : [])),
 ])];

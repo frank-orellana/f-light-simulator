@@ -177,4 +177,15 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
     assert.equal(skipped[0].type, 't0');
     assert.equal(skipped[0].count, 2);
   });
+
+  test(`${name} store: rate limit blocks unknown-only batches before counting skipped events`, async () => {
+    const stores = make();
+    const app = createApp({ stores, allowedOrigins: [ORIGIN], now: () => 1_000_000 });
+    const fifty = body(Array(50).fill(seen));
+    for (let i = 0; i < RATE.events / 50; i++) assert.equal((await post(app, fifty)).status, 204);
+    const res = await post(app, body([{ type: 'newer_thing', at: 1 }]));
+    assert.equal(res.status, 429);
+    const health = await (await app.request('/v1/health')).json() as { skippedEvents: unknown[] };
+    assert.deepEqual(health.skippedEvents, []);
+  });
 }

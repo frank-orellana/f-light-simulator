@@ -20,13 +20,14 @@ export function eventRoutes({ stores, now, allowRequest }: AppDeps) {
       const result = validateBatch(json);
       if (!result.ok) return c.json({ error: 'invalid', detail: result.error }, 400);
       const { batch, skipped } = result;
-      await stores.events.countSkipped(skipped, batch.appVersion, now());
-      if (!batch.events.length) return c.body(null, 204);
-
       // Per-install limit on top of the per-IP one: installs behind one IP stay independent.
       const t = now();
       const recent = await stores.events.countSince(batch.installId, t - RATE.windowMs);
-      if (recent + batch.events.length > RATE.events) return apiError(c, 429, 'rate_limited');
+      if (recent >= RATE.events || recent + batch.events.length > RATE.events) {
+        return apiError(c, 429, 'rate_limited');
+      }
+      await stores.events.countSkipped(skipped, batch.appVersion, t);
+      if (!batch.events.length) return c.body(null, 204);
 
       await stores.events.insert(batch, t);
       return c.body(null, 204);

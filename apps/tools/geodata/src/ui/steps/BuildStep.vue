@@ -35,6 +35,7 @@ const next = computed(() => {
   const dz = rec.value.detailZone;
   const zone = dz ? { ...dz, ...(s.value.detailZone ?? {}) } : null;
   const world_m = (s.value.worldReach_km ?? props.detail.defaultWorld_km) * 1000;
+  if (s.value.sharpAreas?.length) return { rings: [], zone: null, world_m };
   return { rings, zone: zone && zone.radius_m > 0 ? zone : null, world_m };
 });
 onMounted(() => { view.next = next.value; });
@@ -44,12 +45,16 @@ const changes = computed(() => {
   const b = pl.value;
   if (!b) return {} as Record<string, string>;
   const out: Record<string, string> = {};
-  const inUse = b.imagery?.rings[0]?.sourceId ?? null;
+  const inUse = b.imagery?.rings[0]?.sourceId ?? b.tileSourceId ?? null;
   if ((props.nextSource ?? null) !== inUse) out.photos = t.build.wasSource(name(inUse));
   const builtRings = b.imagery?.rings ?? [];
   if (next.value?.rings.some((r) => builtRings.find((x) => x.name === r.name)?.half_m !== r.half)) out.areas = t.build.ringsChanged;
   const z0 = b.detailZones[0];
-  if (next.value && (z0?.radius_m ?? 0) !== (next.value.zone?.radius_m ?? 0)) out.areas = t.build.zoneChanged;
+  if (s.value.sharpAreas?.length) {
+    const bundled = new Set(b.files.filter(f => f.path.startsWith('tiles/')).map(f => f.path));
+    const planned = props.detail.estimate.files.filter(f => f.path.startsWith('tiles/'));
+    if (planned.length !== bundled.size || planned.some(f => !bundled.has(f.path)) || b.imagery?.rings.length) out.areas = t.build.zoneChanged;
+  } else if (next.value && (z0?.radius_m ?? 0) !== (next.value.zone?.radius_m ?? 0)) out.areas = t.build.zoneChanged;
   if (next.value && b.worldReach_m && b.worldReach_m !== next.value.world_m) out.world = t.build.wasKm(b.worldReach_m / 1000);
   if (b.needsRebuild) out.builder = t.build.builderChange(b.builderVersion, b.currentBuilderVersion);
   return out;
@@ -103,7 +108,8 @@ const elapsed = (a: string, b?: string) => Math.max(0, Math.round(((b ? +new Dat
         <div class="li"><span class="k">{{ t.steps.names.photos }}</span><span class="v">{{ name(nextSource) }}</span><span v-if="changes.photos" class="chg" :data-tip="changes.photos">{{ t.build.changed }}</span></div>
         <div class="li"><span class="k">{{ t.areas.tier }}</span><span class="v">{{ t.tiers[s.tier ?? 'high'] }}</span></div>
         <div class="li"><span class="k">{{ t.areas.sharp }}</span>
-          <span class="v">{{ (next?.rings ?? []).map((r) => t.overview.ring(t.areas.ringNames[r.name as 'far'] ?? r.name, r.half)).join(' · ') }}<template v-if="next?.zone"> · {{ t.overview.zone(next.zone.radius_m, next.zone.maxZoom) }}</template></span>
+          <span v-if="s.sharpAreas?.length" class="v">{{ s.sharpAreas.map(a => t.areas[a.shape] + ' z' + Math.min(a.zoom, detail.tierCap, a.bundled ? detail.native ?? 19 : 19)).join(' · ') }}</span>
+          <span v-else class="v">{{ (next?.rings ?? []).map((r) => t.overview.ring(t.areas.ringNames[r.name as 'far'] ?? r.name, r.half)).join(' · ') }}<template v-if="next?.zone"> · {{ t.overview.zone(next.zone.radius_m, next.zone.maxZoom) }}</template></span>
           <span v-if="changes.areas" class="chg" :data-tip="changes.areas">{{ t.build.changed }}</span></div>
         <div class="li"><span class="k">{{ t.areas.world }}</span><span class="v">{{ world ? `${(next?.world_m ?? 10000) / 1000} km` : t.build.noWorld }}</span><span v-if="changes.world" class="chg" :data-tip="changes.world">{{ t.build.changed }}</span></div>
         <div class="li"><span class="k">{{ t.steps.names.scenery }}</span><span class="v">{{ s.features === false ? t.build.noScenery : t.build.scenery }}<span v-if="s.features !== false && s.sceneryFixes?.length"> · {{ t.scenery.drawFixes }} ({{ s.sceneryFixes.length }})</span></span></div>

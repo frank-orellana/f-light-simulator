@@ -5,9 +5,9 @@
 import { computed, ref, shallowRef, watchEffect, type Ref } from 'vue';
 import { controllerKey, describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
 import {
-  AUX_NAMES, CONTROL_NAMES, DigitalSticks, InputArbiter, isNudgePair, LeverNudge, rampsLikeKeys, readControls, readRaw,
-  readThrottle,
-  type ControlName, type SourceReading, type SwitchSteps,
+  AUX_NAMES, CONTROL_NAMES, DigitalSticks, InputArbiter, isNudgePair, LeverNudge, NEUTRAL, rampsLikeKeys, readControls,
+  readRaw, readThrottle,
+  type ControlName, type Controls, type SourceReading, type SwitchSteps,
 } from '@f-light/core/input';
 import { calibrationKey, mappingInMode, type Profile } from '@f-light/core/profile';
 import { track } from '../platform/telemetry';
@@ -29,6 +29,17 @@ export interface ConnectedPad {
 }
 
 const NO_RAW: number[] = [];
+const NO_READINGS: readonly SourceReading[] = [];
+const RAMP_AXES = ['roll', 'pitch', 'yaw'] as const;
+
+function hasPadIndex(list: readonly Gamepad[], index: number): boolean {
+  for (let i = 0; i < list.length; i++) if (list[i].index === index) return true;
+  return false;
+}
+function findPad(list: readonly ConnectedPad[], index: number): ConnectedPad | undefined {
+  for (let i = 0; i < list.length; i++) if (list[i].index === index) return list[i];
+  return undefined;
+}
 
 /** The connected controllers, the selected one with its saved config, and the input source. */
 export function useGamepad(profile: Ref<Profile>) {
@@ -102,6 +113,7 @@ export function useGamepad(profile: Ref<Profile>) {
    */
   const automated = navigator.webdriver === true;
   const readings: SourceReading[] = [];
+  const gamepads: Gamepad[] = [];
   const arbiter = new InputArbiter();
   /** Each controller's stepping switches (buttons), by Gamepad.index. */
   const steps = new Map<number, SwitchSteps>();
@@ -109,39 +121,67 @@ export function useGamepad(profile: Ref<Profile>) {
   const ramps = new Map<number, DigitalSticks>();
   /** Each controller's levers on two buttons (the collective), nudged up and down, by Gamepad.index. */
   const nudges = new Map<number, LeverNudge>();
+  const boundSets = new Map<number, Set<ControlName>>();
+  const readingSlots = new Map<number, { id: string; controls: Controls; bound: Set<ControlName> }>();
   const source: InputSource = {
     read(dt: number) {
       // Browsers only list a controller after a button or stick moves on the page.
-      const gamepads = automated ? [] : Array.from(navigator.getGamepads?.() ?? []).filter((g): g is Gamepad => g !== null);
+      gamepads.length = 0;
+      const rawPads = automated ? null : navigator.getGamepads?.();
+      if (rawPads) {
+        for (let i = 0; i < rawPads.length; i++) {
+          const g = rawPads[i];
+          if (g) gamepads.push(g);
+        }
+      }
       detect(gamepads);
-      for (const index of steps.keys()) if (!gamepads.some((g) => g.index === index)) { steps.delete(index); ramps.delete(index); nudges.delete(index); }
+      for (const index of steps.keys()) {
+        if (!hasPadIndex(gamepads, index)) {
+          steps.delete(index); ramps.delete(index); nudges.delete(index);
+          boundSets.delete(index); readingSlots.delete(index);
+        }
+      }
       readings.length = 0;
       let shown: number[] = NO_RAW;
-      for (const g of gamepads) {
-        const p = pads.value.find((q) => q.index === g.index);
+      for (let gi = 0; gi < gamepads.length; gi++) {
+        const g = gamepads[gi];
+        const p = findPad(pads.value, g.index);
         if (!p) continue;
         const values = readRaw(g);
         if (p === pad.value) shown = values;
         const m = mappingOf(p);
-        if (!steps.has(g.index)) { steps.set(g.index, {}); ramps.set(g.index, new DigitalSticks()); nudges.set(g.index, new LeverNudge()); }
+        if (!steps.has(g.index)) {
+          const bound = new Set<ControlName>();
+          steps.set(g.index, {});
+          ramps.set(g.index, new DigitalSticks());
+          nudges.set(g.index, new LeverNudge());
+          boundSets.set(g.index, bound);
+          readingSlots.set(g.index, { id: `pad-${g.index}`, controls: NEUTRAL, bound });
+        }
         if (!m) continue;
         const c = readControls(values, m, steps.get(g.index));
         const ramp = ramps.get(g.index)!;
         // Only d-pads and pairs of buttons ramp; sticks, wheels and pedals read as they are.
-        for (const axis of ['roll', 'pitch', 'yaw'] as const) if (rampsLikeKeys(m[axis], g.axes.length)) c[axis] = ramp.read(axis, c[axis], dt);
+        for (let ai = 0; ai < RAMP_AXES.length; ai++) {
+          const axis = RAMP_AXES[ai];
+          if (rampsLikeKeys(m[axis], g.axes.length)) c[axis] = ramp.read(axis, c[axis], dt);
+        }
         for (const name of AUX_NAMES) {
           const b = m[name];
           if (!b?.opposite || !isNudgePair(name, b, g.axes.length)) continue;
           const v = nudges.get(g.index)!.read(name, readThrottle(values, b) > 0.5, readThrottle(values, b.opposite) > 0.5, dt);
           c.aux = { ...c.aux, [name]: v };
         }
-        const bound = new Set<ControlName>();
+        const bound = boundSets.get(g.index)!;
+        bound.clear();
         for (const name of CONTROL_NAMES) if (m[name]) bound.add(name);
-        readings.push({ id: `pad-${g.index}`, controls: c, bound });
+        const slot = readingSlots.get(g.index)!;
+        slot.controls = c;
+        readings.push(slot);
       }
       if (shown !== raw.value) raw.value = shown; // the selected controller's, also shown while calibrating
       if (!readings.length) {
-        arbiter.read([]);
+        arbiter.read(NO_READINGS);
         return null;
       }
       return arbiter.read(readings);

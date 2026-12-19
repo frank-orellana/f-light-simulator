@@ -362,6 +362,14 @@ export function d1AuthStore(db: D1Like): AuthStore {
       await db.prepare('DELETE FROM "user" WHERE id IN (SELECT user_id FROM account_deletions WHERE delete_at <= ?)')
         .bind(now).run();
     },
+    async pruneExpired(now) {
+      const cutoff = new Date(now).toISOString();
+      await db.batch([
+        db.prepare('DELETE FROM "session" WHERE "expiresAt" <= ?').bind(cutoff),
+        db.prepare('DELETE FROM "verification" WHERE "expiresAt" <= ?').bind(cutoff),
+        db.prepare('DELETE FROM handle_holds WHERE expiresAt <= ?').bind(cutoff),
+      ]);
+    },
     async handleClaim(handle, now) {
       const row = await db
         .prepare('SELECT id FROM "user" WHERE handle = ? UNION ALL SELECT NULL FROM handle_holds WHERE handle = ? AND expiresAt > ? LIMIT 1')

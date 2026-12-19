@@ -99,6 +99,8 @@ interface Pilot {
   penalties: number;
   missedPending: boolean;
   lastPassed: number | undefined;
+  /** The last gate passed was flown against its heading (a reversed or two-way step). */
+  lastReversed: boolean;
   delta: number | null;
   lastCrossing: number;
   /** Course steps passed in this run, for placing pilots. */
@@ -139,7 +141,7 @@ export class RaceRunner {
     const p: Pilot = {
       id, slot, phase: 'grid', goAt: 0, runStart: undefined, started: false, next: 0, lapStart: 0,
       current: newLap(this.gates.length), laps: [], completed: 0, best: undefined, penalties: 0,
-      missedPending: false, lastPassed: undefined, delta: null, lastCrossing: 0, progress: 0,
+      missedPending: false, lastPassed: undefined, lastReversed: false, delta: null, lastCrossing: 0, progress: 0,
       finishedAt: undefined, prev: undefined, prevTime: 0,
     };
     this.pilots.set(id, p);
@@ -202,14 +204,14 @@ export class RaceRunner {
     const at = (c: GateCrossing) => prevTime + c.t * (time - prevTime);
     const i = p.next;
     const here = this.cross(i, prev, position, true);
-    if (here?.result === 'passed') return this.pass(p, i, at(here));
+    if (here?.result === 'passed') return this.pass(p, i, at(here), here.reversed);
     // Flying the gate after this one while this one is still to do counts as missing it.
     const j = p.started && (i + 1 < this.gates.length || this.track.layout === 'circuit') ? (i + 1) % this.gates.length : -1;
     const skipped = j >= 0 && this.gates[j] !== this.gates[i] ? this.cross(j, prev, position, false) : null;
     if (here?.result === 'missed') this.miss(p, i, at(here));
     else if (skipped?.result === 'passed') {
       const tc = at(skipped);
-      if (this.miss(p, i, tc)) this.pass(p, j, tc);
+      if (this.miss(p, i, tc)) this.pass(p, j, tc, skipped.reversed);
     }
   }
 
@@ -224,7 +226,7 @@ export class RaceRunner {
       return { at: s.position, heading: s.heading, spawn: s.agl ? { agl: s.agl, speed: s.speed } : undefined };
     }
     const g = this.gates[p.lastPassed];
-    const heading = g.heading + (this.track.sequence[p.lastPassed].reverse ? Math.PI : 0);
+    const heading = g.heading + (p.lastReversed ? Math.PI : 0);
     const m = gateMiddle(g);
     const x = m[0] + Math.sin(heading) * RESPAWN_PAST, z = m[2] + Math.cos(heading) * RESPAWN_PAST;
     const agl = Math.max(0, m[1] - groundAt(x, z));
@@ -308,12 +310,21 @@ export class RaceRunner {
     }
   }
 
-  private cross(i: number, prev: Vec3, curr: Vec3, forgiving: boolean) {
-    return gateCrossing(prev, curr, this.gates[i], { forgiving, reverse: this.track.sequence[i].reverse });
+  /**
+   * Crossing course step i in this move, and whether it was flown against the gate's heading.
+   * A two-way step counts either way: along its heading first, else against it.
+   */
+  private cross(i: number, prev: Vec3, curr: Vec3, forgiving: boolean): (GateCrossing & { reversed: boolean }) | null {
+    const step = this.track.sequence[i];
+    const along = gateCrossing(prev, curr, this.gates[i], { forgiving, reverse: step.reverse });
+    if (along || !step.twoWay) return along && { ...along, reversed: !!step.reverse };
+    const against = gateCrossing(prev, curr, this.gates[i], { forgiving, reverse: true });
+    return against && { ...against, reversed: true };
   }
 
-  private pass(p: Pilot, i: number, tc: number) {
+  private pass(p: Pilot, i: number, tc: number, reversed: boolean) {
     p.missedPending = false;
+    p.lastReversed = reversed;
     this.advance(p, i, tc, false);
   }
 

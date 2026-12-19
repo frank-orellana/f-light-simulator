@@ -10,6 +10,8 @@ export interface ControllerStore {
   /** Adds or replaces records (in one transaction). */
   put(entries: Entry[]): Promise<void>;
   remove(entries: { kind: RecordKind; id: string }[]): Promise<void>;
+  /** Applies record deletes, puts, and optional model image removal in one atomic batch. */
+  apply(changes: { put?: Entry[]; remove?: { kind: RecordKind; id: string }[]; removeImage?: string }): Promise<void>;
   image(modelId: string): Promise<ControllerImage | null>;
   putImage(modelId: string, image: ControllerImage): Promise<void>;
   removeImage(modelId: string): Promise<void>;
@@ -33,6 +35,11 @@ export function memoryControllerStore(): ControllerStore {
     async all() { return dbFromRows([...rows.values()]); },
     async put(entries) { for (const e of entries) rows.set(`${e.kind} ${e.value.id}`, { kind: e.kind, body: JSON.stringify(e.value) }); },
     async remove(entries) { for (const e of entries) rows.delete(`${e.kind} ${e.id}`); },
+    async apply({ put = [], remove = [], removeImage }) {
+      for (const e of remove) rows.delete(`${e.kind} ${e.id}`);
+      for (const e of put) rows.set(`${e.kind} ${e.value.id}`, { kind: e.kind, body: JSON.stringify(e.value) });
+      if (removeImage !== undefined) images.delete(removeImage);
+    },
     async image(id) { return images.get(id) ?? null; },
     async putImage(id, image) { images.set(id, image); },
     async removeImage(id) { images.delete(id); },

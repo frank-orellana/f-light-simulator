@@ -17,7 +17,7 @@ import { applyPoiFlatten, type FieldMap } from '@f-light/core/map';
 import { FLAT, rtinFor } from '@f-light/core/rtin';
 import { decodeTerrain, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import {
-  ancestorTile, COARSE_ZOOMS, sampleSubChunk, tileName, tileRect, tilesAround, WORLD_TILES, type TileChoice, type TileKey,
+  ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, tileName, tileRect, tilesAround, WORLD_TILES, type TileChoice, type TileKey,
 } from '@f-light/core/worldTiles';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
@@ -74,7 +74,7 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
   const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
   const { size, heights } = chunk, max = size - 1;
   const dx = (r.x1 - r.x0) / max, dz = (r.z1 - r.z0) / max;
-  const flattenPois = !map.terrain && map.pois?.length ? map.pois : undefined;
+  const flattenPois = tile.z <= MAX_TERRAIN_ZOOM && !map.terrain && map.pois?.length ? map.pois : undefined;
   let meshHeights = heights;
   if (flattenPois) {
     // Pad flatten radius by the tile's grid cell diagonal so coarse z9 triangles (~1 km cells)
@@ -194,12 +194,26 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   let baseTex: DynamicTexture | undefined;
   let baseHandle: WorldBaseTexture | undefined;
   let basePainted = false;
-  let baseDirty = false;
+  // Fine photos inside the local terrain have no world meshes. Reuse the three
+  // ground samplers as camera-centred windows instead of shrinking them to BASE_PX.
+  const windows: { texture: DynamicTexture; x: number; z: number; half: number; ready: boolean }[] = [];
+  const windowPx = 1024;
+  let eyeX = 0, eyeZ = 0;
+  let baseDirty = false, baseChanged = false, photosChanged = false;
   let baseFlushTimer: ReturnType<typeof setTimeout> | undefined;
 
   const parent = (t: TileKey): TileKey => ({ z: t.z - 1, x: t.x >> 1, y: t.y >> 1 });
 
+  async function bundled(path: string) {
+    const url = map?.bundledTiles?.get(path);
+    if (!url) return;
+    const response = await fetch(url).catch(() => undefined);
+    return response?.ok ? response : undefined;
+  }
+
   async function fetchTerrainTile(name: string): Promise<ArrayBuffer> {
+    const packed = map?.bundledTiles && await bundled(`tiles/terrain/${name}.bin`);
+    if (packed && !packed.headers.get('content-type')?.includes('text/html')) return packed.arrayBuffer();
     const local = await fetch(`tiles/terrain/${name}.bin`);
     if (local.ok) return local.arrayBuffer();
     if (PLACES_BASE_URL) {
@@ -211,6 +225,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
 
   async function fetchImageryBlob(name: string): Promise<Blob | undefined> {
     const isImg = (r: Response | undefined) => r?.ok && (r.headers.get('content-type') || '').startsWith('image/');
+    const packed = map?.bundledTiles && await bundled(`tiles/imagery/${name}.jpg`);
+    if (isImg(packed)) return packed!.blob();
     const local = await fetch(`tiles/imagery/${name}.jpg`).catch(() => undefined);
     if (isImg(local)) return local!.blob();
     if (PLACES_BASE_URL) {
@@ -292,11 +308,13 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     if (!baseDirty || !baseTex || !map?.origin || skip <= 0) return;
     baseDirty = false;
     const ctx = baseTex.getContext();
-    ctx.clearRect(0, 0, BASE_PX, BASE_PX);
     const items = [...imagery.values()]
       .filter((e) => e.status === 'ok' && e.overlapsBase && e.img)
       .sort((a, b) => a.tile.z - b.tile.z);
+    if (baseChanged) ctx.clearRect(0, 0, BASE_PX, BASE_PX);
     for (const item of items) {
+      if (!baseChanged) break;
+      if (windows.length && item.tile.z > MAX_TERRAIN_ZOOM) continue;
       const r = tileRect(map.origin, item.tile);
       const dx = ((r.x0 + skip) / (2 * skip)) * BASE_PX;
       const dw = ((r.x1 - r.x0) / (2 * skip)) * BASE_PX;
@@ -304,14 +322,39 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       const dh = ((r.z1 - r.z0) / (2 * skip)) * BASE_PX;
       ctx.drawImage(item.img!, dx - 0.5, dy - 0.5, dw + 1, dh + 1);
     }
+    for (const layer of windows) {
+      if (!photosChanged && layer.ready && Math.max(Math.abs(eyeX - layer.x), Math.abs(eyeZ - layer.z)) <= layer.half * 0.4) continue;
+      const step = layer.half / 2;
+      layer.x = Math.round(eyeX / step) * step;
+      layer.z = Math.round(eyeZ / step) * step;
+      const target = layer.texture.getContext();
+      target.clearRect(0, 0, windowPx, windowPx);
+      const scale = windowPx / (2 * layer.half);
+      for (const item of items) {
+        const r = tileRect(map.origin, item.tile);
+        const x = (r.x0 - layer.x + layer.half) * scale, y = (layer.z + layer.half - r.z1) * scale;
+        const w = (r.x1 - r.x0) * scale, h = (r.z1 - r.z0) * scale;
+        if (x < windowPx && y < windowPx && x + w > 0 && y + h > 0)
+          target.drawImage(item.img!, x - 0.5, y - 0.5, w + 1, h + 1);
+      }
+      layer.texture.update();
+      layer.ready = items.length > 0;
+    }
     basePainted = items.length > 0;
-    baseTex.update(); // default invertY = true matches groundMaterial UVs (v = 1 is north)
+    if (baseChanged) baseTex.update();
+    photosChanged = baseChanged = false;
   }
 
-  function scheduleBaseFlush() {
+  function scheduleBaseFlush(changed = true, photo = true) {
     if (!baseTex || skip <= 0) return;
+    baseChanged ||= changed;
+    photosChanged ||= photo;
     baseDirty = true;
     if (baseFlushTimer === undefined) baseFlushTimer = setTimeout(flushBaseTexture, 60);
+  }
+
+  function insideLocal(r: ReturnType<typeof tileRect>) {
+    return skip > 0 && r.x0 >= -skip && r.x1 <= skip && r.z0 >= -skip && r.z1 <= skip;
   }
 
   function loadImagery(tile: TileKey) {
@@ -336,18 +379,21 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
             URL.revokeObjectURL(objectUrl);
             return;
           }
-          const tex = new Texture(objectUrl, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
-          tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE;
-          tex.anisotropicFilteringLevel = 8;
+          // A tile wholly inside the local grid is painted onto it. No second GPU copy.
+          if (!insideLocal(r)) {
+            const tex = new Texture(objectUrl, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
+            tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+            tex.anisotropicFilteringLevel = 8;
+            entry.texture = tex;
+          }
           entry.objectUrl = objectUrl;
           entry.img = img;
-          entry.texture = tex;
           entry.status = 'ok';
           wait = 0; // immediately descend to finer child imagery tiles
           for (const terrainEntry of loaded.values()) {
             if (terrainEntry.mesh && terrainEntry.hasGeometry) applyImagery(terrainEntry);
           }
-          if (entry.overlapsBase) scheduleBaseFlush();
+          if (entry.overlapsBase) scheduleBaseFlush(!windows.length || tile.z <= MAX_TERRAIN_ZOOM);
         } catch {
           URL.revokeObjectURL(objectUrl);
           if (imagery.get(name) === entry) entry.status = 'missing';
@@ -418,9 +464,15 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     const name = tileName(tile), forMap = map!;
     const entry: Loaded = { tile, status: 'loading', used: clock };
     loaded.set(name, entry);
-    fetchTerrainTile(name)
-      .then((buffer) => {
-        const rawChunk = decodeTerrain(buffer).chunks[0];
+    // The top-down loader keeps the z15 ancestor resident. Each split halves the
+    // sample count per side, so z19 has only 9 x 9 heights and never needs a fetch.
+    const ancestor = ancestorTile(tile, Math.min(tile.z, MAX_TERRAIN_ZOOM));
+    const parentChunk = loaded.get(tileName(ancestor))?.chunk;
+    const chunk = tile.z <= MAX_TERRAIN_ZOOM
+      ? fetchTerrainTile(name).then(buffer => decodeTerrain(buffer).chunks[0])
+      : Promise.resolve().then(() => sampleSubChunk(ancestor, parentChunk!, tile, TILE_K - (tile.z - MAX_TERRAIN_ZOOM)));
+    chunk
+      .then((rawChunk) => {
         builds.add(entry, () => {
           if (map !== forMap || loaded.get(name) !== entry) return; // moved on meanwhile
           const built = tileMesh(scene, material, forMap, tile, rawChunk, skip);
@@ -483,8 +535,9 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       clearTimeout(baseFlushTimer);
       baseFlushTimer = undefined;
     }
-    baseDirty = false;
+    photosChanged = baseChanged = baseDirty = false;
     basePainted = false;
+    for (const w of windows.splice(0)) w.texture.dispose();
     baseTex?.dispose();
     baseTex = undefined;
     baseHandle = undefined;
@@ -519,7 +572,16 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         ctx.clearRect(0, 0, BASE_PX, BASE_PX);
         baseTex.update();
         const reach = skip;
-        baseHandle = { texture: baseTex, reach, active: () => enabled && basePainted };
+        if (!map.imagery?.length && (map.bundledTiles?.size || map.detailPolygons?.length || map.detailTiles?.length
+          || map.detailZones?.some(zone => zone.maxZoom >= MAX_TERRAIN_ZOOM))) {
+          for (const half of [1600, 400, 100]) {
+            const texture = new DynamicTexture('localTiles', windowPx, scene, true);
+            texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+            texture.anisotropicFilteringLevel = 8;
+            windows.push({ texture, x: 0, z: 0, half, ready: false });
+          }
+        }
+        baseHandle = { texture: baseTex, reach, windows, active: () => enabled && basePainted };
       }
       wait = 0;
     },
@@ -538,6 +600,9 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       clock += dt;
       if ((wait -= dt) > 0) return;
       wait = EVERY;
+      eyeX = x;
+      eyeZ = z;
+      if (windows.some(w => w.ready && Math.max(Math.abs(x - w.x), Math.abs(z - w.z)) > w.half * 0.4)) scheduleBaseFlush(false, false);
       const wanted = tilesAround(map.origin!, x, z, Math.max(0, height), choice, {
         zones: map.detailZones, polygons: map.detailPolygons, tiles: map.detailTiles,
       });
@@ -549,7 +614,9 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         const chain: TileKey[] = [];
         for (let t = tile; t.z >= WORLD_TILES.minZoom; t = parent(t)) chain.push(t);
         chain.reverse();
+        const localOnly = skip > 0 && insideLocal(tileRect(map.origin!, tile));
         for (const t of chain) {
+          if (localOnly && insideLocal(tileRect(map.origin!, t))) break;
           const name = tileName(t);
           const entry = loaded.get(name);
           if (!entry) { load(t); break; }
@@ -561,8 +628,9 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
           const img = imagery.get(name);
           if (!img) { loadImagery(t); break; }
           img.used = clock;
-          if (img.status !== 'ok') break;
+          if (img.status !== 'ok' && !(img.status === 'missing' && map.bundledTiles?.has(`tiles/imagery/${tileName(tile)}.jpg`))) break;
         }
+        if (localOnly) continue;
         for (let t = tile; t.z >= WORLD_TILES.minZoom; t = parent(t)) {
           const entry = loaded.get(tileName(t));
           if (!entry) continue;
@@ -604,7 +672,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
           if (k) inUse.add(k);
         }
         const old = [...imagery.entries()]
-          .filter(([name, e]) => e.used !== clock && !inUse.has(name) && !e.overlapsBase && e.tile.z >= WORLD_TILES.minZoom)
+          .filter(([name, e]) => e.used !== clock && !inUse.has(name) && (!e.overlapsBase || e.tile.z > WORLD_TILES.maxZoom) && e.tile.z >= WORLD_TILES.minZoom)
           .sort((a, b) => a[1].used - b[1].used);
         for (const [name] of old.slice(0, imagery.size - KEEP_IMAGERY)) dropImagery(name);
       }

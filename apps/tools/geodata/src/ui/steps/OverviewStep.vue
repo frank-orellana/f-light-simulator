@@ -20,6 +20,7 @@ const poi = computed(() => props.detail.poi);
 const s = computed(() => props.detail.settings);
 const budget = computed(() => s.value.budget_mb ?? props.detail.defaultBudget_mb);
 const sourceName = (id: string | undefined) => (id ? store.sources.find((x) => x.id === id)?.name ?? id : '—');
+const tileCount = computed(() => pl.value?.files.filter(f => f.path.startsWith('tiles/imagery/')).length ?? 0);
 const ringsText = computed(() => (pl.value?.imagery?.rings ?? []).map((r) => t.overview.ring(t.areas.ringNames[r.name as 'far'] ?? r.name, r.half_m)).join(' · ') || '—');
 const zoneText = computed(() => (pl.value?.detailZones ?? []).map((z) => t.overview.zone(z.radius_m, z.maxZoom)).join(' · ') || t.overview.noZone);
 const features = computed(() => Object.entries(pl.value?.features ?? {}).filter(([, v]) => v).map(([k, v]) => `${t.scenery.short[k as 'trees'] ?? k} (${sourceName(v!.sourceId)})`).join(', ') || '—');
@@ -64,9 +65,17 @@ async function setKind(kind: PlaceKind): Promise<void> {
       <dd>v{{ pl.version }} · {{ when(pl.built) }}</dd>
       <dt :data-tip="t.overview.builderTip(pl.currentBuilderVersion)">{{ t.overview.builder }}</dt>
       <dd>v{{ pl.builderVersion }} <span v-if="pl.needsRebuild" class="chip warn" :data-tip="t.status.oldBuilderTip(pl.builderVersion, pl.currentBuilderVersion)">{{ t.overview.old }}</span></dd>
-      <dt>{{ t.overview.photos }}</dt><dd>{{ sourceName(pl.imagery?.rings[0]?.sourceId) }}</dd>
-      <dt :data-tip="t.overview.ringsTip">{{ t.overview.rings }}</dt><dd>{{ ringsText }}</dd>
-      <dt :data-tip="t.overview.zoneTip">{{ t.overview.streamed }}</dt><dd>{{ zoneText }}</dd>
+      <dt>{{ t.overview.photos }}</dt><dd>{{ sourceName(pl.imagery?.rings[0]?.sourceId ?? pl.tileSourceId) }}</dd>
+      <template v-if="tileCount || pl.detailPolygons.length || pl.detailTiles.length">
+        <dt>{{ t.areas.sharp }}</dt><dd>{{ t.areas.tileCount(tileCount) }}</dd>
+        <dt>{{ t.areas.circle }}</dt><dd>{{ zoneText }}</dd>
+        <dt>{{ t.areas.polygon }}</dt><dd>{{ pl.detailPolygons.length }}</dd>
+        <dt>{{ t.areas.paint }}</dt><dd>{{ pl.detailTiles.length }}</dd>
+      </template>
+      <template v-else>
+        <dt :data-tip="t.overview.ringsTip">{{ t.overview.rings }}</dt><dd>{{ ringsText }}</dd>
+        <dt :data-tip="t.overview.zoneTip">{{ t.overview.streamed }}</dt><dd>{{ zoneText }}</dd>
+      </template>
       <dt>{{ t.overview.world }}</dt><dd>{{ pl.worldReach_m ? `${(pl.worldReach_m / 1000).toFixed(0)} km` : '—' }}</dd>
       <dt>{{ t.overview.range }}</dt><dd>{{ pl.flyingArea ? t.overview.rangeSet(pl.flyingArea.half_m) : t.overview.rangeDefault }}</dd>
       <dt>{{ t.overview.scenery }}</dt><dd>{{ features }}</dd>
