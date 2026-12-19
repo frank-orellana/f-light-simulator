@@ -1,6 +1,7 @@
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { placesDevPath } from '../../web/placesProxy.ts';
 import { listTracks, saveTrack, TRACK_ID } from './trackFiles.ts';
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
@@ -58,12 +59,14 @@ export default defineConfig({
   optimizeDeps: { exclude: ['@babylonjs/core', '@babylonjs/loaders'] },
   server: {
     port: 5180,
+    // On the LAN too, to try tracks from a phone or headset (as the game and the controller manager).
+    host: true,
     fs: { allow: [repoRoot] },
     proxy: {
       // Local geodata draft places, as the game uses them in dev (apps/tools/geodata on :8790).
       '/places-dev': {
         target: `http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}`,
-        rewrite: (path) => path.replace(/^\/places-dev/, '/places'),
+        rewrite: placesDevPath,
       },
     },
   },

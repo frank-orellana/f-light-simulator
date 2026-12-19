@@ -5,6 +5,8 @@ import { appendFileSync, createReadStream, existsSync, mkdirSync, readFileSync, 
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, type Connect, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { placesDevPath } from './placesProxy.ts';
+
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const { version: release } = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8'));
@@ -160,7 +162,7 @@ export default defineConfig(({ command, mode }) => ({
       // Local geodata draft places for zero-copy testing in dev and preview (apps/tools/geodata on :8790).
       '/places-dev': {
         target: `http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}`,
-        rewrite: (path) => path.replace(/^\/places-dev/, '/places'),
+        rewrite: placesDevPath,
       },
     },
   },
