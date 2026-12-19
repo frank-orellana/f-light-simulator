@@ -52,6 +52,8 @@ function table(title: string, rows: Row[], most = 20) {
 console.log(`Last ${args.days} days, ${args.remote ? 'production' : 'this computer\'s dev server'}. Installs: browsers, not rows.`);
 table('Use', all<Row>(`SELECT type AS event, COUNT(*) AS events, COUNT(DISTINCT install_id) AS installs, MAX(date(received_at / 1000, 'unixepoch')) AS latest
   FROM events WHERE received_at > ? GROUP BY type ORDER BY events DESC`, since));
+table('Builds', all<Row>(`SELECT COALESCE(json_extract(payload, '$.runtime'), '(not sent)') AS build,
+  COUNT(DISTINCT install_id) AS installs, COUNT(*) AS events FROM events WHERE received_at > ? GROUP BY build ORDER BY installs DESC`, since));
 
 const gpuName = (gpu?: string) => gpu?.replace(/^ANGLE \([^,]*, (.*?)( \(0x.*)?(,.*)?\)$/, '$1') ?? '?';
 

@@ -50,10 +50,11 @@ platforms it affects. Sound and full screen on the keyboard are in [Screen and s
 - [ ] Links out (the setup guide, recommended controllers, privacy policy): Electron denies new
       windows and navigation, so a link does nothing. Open allowed addresses in the system browser
       (`shell.openExternal`), and with Capacitor's Browser plugin in the apps. *Electron, apps.*
-- [ ] Platform detection in one place: core `controllers/system.ts` knows Electron, the Quest
-      browser and WebXR, but telemetry's `browserSummary` reports Electron as Chrome and
-      `platform/device.ts` has its own checks. Add the Capacitor apps and the Steam build, with the
-      app's version, and send them in telemetry. *Electron, Steam, apps.*
+- [P] Platform detection in one place: core `runtime.ts` names the build (web, Quest browser,
+      WebXR, Electron, Steam, the Android and iOS apps) and every telemetry batch sends it with the
+      app's version; `pnpm stats` counts installs per build. Left:
+      - [ ] The Steam build says so through its preload API (`steam` in `platform/runtime.ts`).
+      - [ ] `platform/device.ts` has its own checks: move them onto core's. *Electron, Steam, apps.*
 - [ ] The first graphics preset and layout (`guessPreset`, `formFactor`) on: the Steam Deck (a
       touch screen: taken for a tablet with touch sticks?), Electron on weak laptops, iPads (they
       say Macintosh) and the apps. In Electron, read the GPU's state (`app.getGPUFeatureStatus`)

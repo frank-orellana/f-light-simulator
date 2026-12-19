@@ -9,7 +9,7 @@ Known issues, to deal with later:
       video, fixed on 2026-12-15 (DONE.md). See TREES.md, Steps 1 and 2.
       RC view measured again on 2026-12-15: Quest 3 High 64, Medium 90 (its cap). Budget phone
       (PowerVR, 7 to 14 before) Low 24, Medium 17.
-- [ ] Selection screen: the model takes 15 s to show on the BV and kPad phones, 8 s on the S21
+- [ ] Selection screen: the model takes 15 s to show on the kPad phone, 8 s on the S21
       Ultra, before a map is even chosen; and changing the map loads the model again
       (2026-12-17, Frank).
 - [ ] Dev server, dev only:
@@ -24,10 +24,6 @@ Known issues, to deal with later:
             - [ ] Look at `pnpm stats --remote` after a release: are the aircraft quicker on phones?
             - [ ] Phones, 2026-12-17, dev server, first load (`?debug=1`): kPad, the aircraft
               shows 5.8 s after opening (was about 15), S21 Ultra 5.8 s (preview model 0.4 s).
-              BV4900 Pro: the menu came only after 16 s, its preview model loaded at 16.2 s
-              (4.2 s, 2.6 of it compiling), but the aircraft never showed in the next 90 s
-              (`.stage .drag` absent). Look at it first: the shared 3D view (`ui/turntable.ts`)
-              may not come back onto the page after the off-page preload on that phone.
             - [ ] The map's ground and buildings in pieces too (`buildField`: one task of 2 s with
               the CPU 4× slower; the trees are done): `terrainMeshes` first.
             - [ ] Smaller tree pictures: `billboards.png` is 2.7 MB; KTX2, below.
