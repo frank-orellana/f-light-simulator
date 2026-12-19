@@ -68,7 +68,6 @@ platforms it affects. Sound and full screen on the keyboard are in [Screen and s
       connection; only the desktop app plays its bundled places offline. Decide with the Quest PWA
       (below) whether phones and computers get an installable site. *Web.*
       - [ ] Frank, 2026-12-18: the sim needs to work offline.
-      - [ ] Save logs while offline and submit them later.
 - [P] Browser tests: run the smoke test in Firefox and WebKit too. *Firefox, Safari.*
       - [x] Welcome to free flight in Firefox and WebKit on pull requests (`smoke --browser`).
       - [ ] Full screen, and a setting kept after reload, in all three engines.
