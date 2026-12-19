@@ -10,6 +10,7 @@
     "preview": "pnpm --parallel --filter @f-light/web --filter @f-light/server exec pnpm run preview",
     "preview:smoke": "node apps/web/e2e/smoke.ts --preview",
     "android:smoke": "node apps/web/e2e/android.ts",
+    "devices": "node scripts/devices.mjs",
     "android": "pnpm --filter @f-light/web exec vite build --mode android --logLevel warn && node apps/tools/asset-pipeline/brand/check.ts && pnpm --filter @f-light/web exec cap sync android && node scripts/android.mjs",
     "desktop:build": "pnpm --filter @f-light/web exec vite build --mode preview --outDir ../desktop/dist --emptyOutDir --logLevel warn",
     "desktop": "pnpm --filter @f-light/desktop start",

@@ -83,6 +83,20 @@
       ],
       "examples": ["", "4174"]
     },
+    "devices": {
+      "summary": "Links USB-connected phones and headsets to the local servers, so they open dev (:5173), preview (:4173), the API (:8787) and geodata (:8790) at localhost.",
+      "details": "Runs adb reverse for each port. adb drops the links when a cable is unplugged: run it again after replugging. Use localhost on the device, not the PC's LAN IP: WebXR (the VR test, ?xr=1) needs localhost or https. Requires adb on PATH and USB debugging allowed on the device.",
+      "category": "app",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        {
+          "name": "<SERIAL>",
+          "description": "Optional device serial from `adb devices`; leave blank to link every connected device.",
+          "example": "2G0YC5ZG120200"
+        }
+      ]
+    },
     "android": {
       "summary": "Rebuilds apps/web/dist in Android offline mode, verifies brand assets, syncs Capacitor, and builds a debug APK.",
       "details": "Requires JDK 21, Android SDK platform 36, build-tools 35.0.0, and platform-tools. Outputs apps/web/android/app/build/outputs/apk/debug/app-debug.apk.",
