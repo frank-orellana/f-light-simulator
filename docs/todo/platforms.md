@@ -54,7 +54,6 @@ platforms it affects. Sound and full screen on the keyboard are in [Screen and s
       Electron, the Android and iOS apps) and every telemetry batch sends it with the
       app's version; `pnpm stats` counts installs per build. Left:
       - [ ] The Steam build says so through its preload API (`steam` in `platform/runtime.ts`).
-      - [ ] `platform/device.ts` has its own checks: move them onto core's. *Electron, Steam, apps.*
 - [ ] The first graphics preset and layout (`guessPreset`, `formFactor`) on: the Steam Deck (a
       touch screen: taken for a tablet with touch sticks?), Electron on weak laptops, iPads (they
       say Macintosh) and the apps. In Electron, read the GPU's state (`app.getGPUFeatureStatus`)
