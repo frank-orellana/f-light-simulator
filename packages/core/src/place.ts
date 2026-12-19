@@ -2,6 +2,7 @@
 // its files, turned into a FieldMap. The types mirror geodata/src/place/manifest.ts,
 // which docs/POI_MANIFEST.md there describes: metres and degrees, in a map's local frame (x
 // east, z north, y up from the origin; headings from true north, clockwise).
+import { SPOT_KINDS, type SpotKind } from './aircraft.ts';
 import { fromRows, type BuildingRow } from './buildings.ts';
 import {
   geoToLocal, HILLS, PERIMETER, type AirportFrequency, type AirportMeta, type AirportNavaid,
@@ -12,7 +13,7 @@ import type { Vec3 } from './math.ts';
 import type { TREE_FILE_FORMAT } from './treeFile.ts';
 import { WorldGround, type DetailPolygon, type DetailTile, type DetailZone } from './worldTiles.ts';
 
-export const PLACE_SCHEMA = 3;
+export const PLACE_SCHEMA = 4;
 export const INDEX_SCHEMA = 1;
 
 /**
@@ -23,6 +24,8 @@ export type PlaceTier = 'hero' | 'high' | 'medium' | 'low';
 export const PLACE_TIERS: readonly PlaceTier[] = ['hero', 'high', 'medium', 'low'];
 /** The finest world tile zoom a place of each tier streams in its detail areas (hero is held at MAX_DETAIL_ZOOM for now). */
 export const TIER_MAX_ZOOM: Record<PlaceTier, number> = { hero: 16, high: 15, medium: 14, low: 13 };
+
+export interface PlaceSpot { start: Vec3; startHeading_deg: number; pilot?: Vec3 }
 
 export interface PlaceManifest {
   schema: number;
@@ -53,7 +56,11 @@ export interface PlaceManifest {
     navaids?: Omit<AirportNavaid, 'x' | 'z'>[];
     runways: PlaceRunway[];
   };
-  spawn: { start: Vec3; startHeading_deg: number; pilot: Vec3 };
+  /**
+   * Where each kind of aircraft starts, all five resolved by the builder: x and z (y is ignored),
+   * heading, and the RC pilot's eyes (RC kinds and drones only). The RC airplane's is the map's start.
+   */
+  spots: Record<SpotKind, PlaceSpot>;
   flatten: Poi[];
   /** The ground view's flying area: a square around x, z. Absent: PERIMETER.ground around the pilot. */
   flyingArea?: { x: number; z: number; half_m: number };
@@ -327,21 +334,27 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
   const rwyStructs = runwayStructures(place);
   const airportMeta = buildAirportMeta(origin, rwyStructs, place.airport);
   const { detailZones, detailPolygons, detailTiles } = placeDetailAreas(place);
+  const home = place.spots.rcAirplane;
+  const pilot: Vec3 = home.pilot ?? [home.start[0], 1.7, home.start[2]];
   return {
     id: place.slug,
     origin,
     perimeter: {
       ...PERIMETER,
       ground: place.flyingArea?.half_m ?? PERIMETER.ground,
-      centre: place.flyingArea ? [place.flyingArea.x, place.flyingArea.z] : [place.spawn.pilot[0], place.spawn.pilot[2]],
+      centre: place.flyingArea ? [place.flyingArea.x, place.flyingArea.z] : [pilot[0], pilot[2]],
     },
     worldReach: place.worldReach_m,
     ...(detailZones ? { detailZones } : {}),
     ...(detailPolygons ? { detailPolygons } : {}),
     ...(detailTiles ? { detailTiles } : {}),
-    start: place.spawn.start,
-    startHeading: place.spawn.startHeading_deg * DEG,
-    pilot: place.spawn.pilot,
+    start: home.start,
+    startHeading: home.startHeading_deg * DEG,
+    pilot,
+    spots: Object.fromEntries(SPOT_KINDS.map((k) => {
+      const s = place.spots[k];
+      return [k, { position: s.start, heading: s.startHeading_deg * DEG, ...(s.pilot ? { pilot: s.pilot } : {}) }];
+    })),
     hills: HILLS,
     trees: [],
     ...(place.features?.trees ? { treeFile: at(place.features.trees.file) } : {}),

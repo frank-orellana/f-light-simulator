@@ -6,7 +6,9 @@
 // origin; headings from true north, clockwise). A value converted from its source keeps the raw
 // value in a sibling `src` object, the unit in the key: { length_m: 1417.3, src: { length_ft: 4650 } }.
 
-export const PLACE_SCHEMA = 3;
+import type { SpotKind } from './simCore.ts';
+
+export const PLACE_SCHEMA = 4;
 export const INDEX_SCHEMA = 1;
 
 /**
@@ -20,8 +22,10 @@ export const INDEX_SCHEMA = 1;
  *   6: trees.bin is a tree file with a header, species and tiles ('FLTE'); place schema 2
  *   7: trees in a square round the pilot, not the reference point (the tree file counted from it);
  *      place schema 3 (tier, detailPolygons, detailTiles)
+ *   8: a start spot per kind of aircraft (spots: RC and full-size airplanes and helicopters,
+ *      drones) in place of the one spawn; place schema 4
  */
-export const BUILDER_VERSION = 7;
+export const BUILDER_VERSION = 8;
 export const BUILDER_ID = `geodata build-place ${BUILDER_VERSION}`;
 
 /** Extracts the trailing integer version from a manifest's `builder` string (0 if unknown). */
@@ -32,6 +36,9 @@ export function parseBuilderVersion(builder?: string | null): number {
 
 /** Metres in a foot, exactly. */
 export const FT = 0.3048;
+
+/** Where one kind of aircraft starts: x and z (y ignored), heading, and its RC pilot's eyes. */
+export interface PlaceSpot { start: Vec3; startHeading_deg: number; pilot?: Vec3 }
 
 /** x, y, z in metres, in the place's local frame. */
 export type Vec3 = [number, number, number];
@@ -62,8 +69,11 @@ export interface PlaceManifest {
   /** The square the place's own files cover (its terrain), half_m either side of the origin. */
   bounds: { half_m: number; south: number; west: number; north: number; east: number };
   airport?: PlaceAirport;
-  /** Where aircraft start and where the RC pilot stands; heading from true north, clockwise. */
-  spawn: { start: Vec3; startHeading_deg: number; pilot: Vec3 };
+  /**
+   * Where each kind of aircraft starts (all five, resolved from the settings) and where its RC
+   * pilot stands (RC kinds and drones only); heading from true north, clockwise.
+   */
+  spots: Record<SpotKind, PlaceSpot>;
   /** The simulator's Poi[]: where terrain is sharpest, and airports levelled (flatten, blend). */
   flatten: PlacePoi[];
   /** The ground view's flying area, when set by hand; absent: a 1.5 km half side around the pilot. */

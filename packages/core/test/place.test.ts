@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { insideField } from '../src/map.ts';
+import type { Vec3 } from '../src/math.ts';
 import { MARSHFIELD, RUNWAY_HEADING, RUNWAY_LENGTH } from '../src/marshfield.ts';
 import {
   fieldMapFromAirport, fieldMapFromManifest, filterPlaces, mergePlaceCatalog, parseEdgeLights,
@@ -28,6 +29,9 @@ test('a built place becomes the field map it was built from', () => {
     near(map.pilot[i], MARSHFIELD.pilot[i], 0.01, `pilot ${i}`);
   }
   near(map.startHeading, MARSHFIELD.startHeading, 1e-4, 'start heading');
+  assert.deepEqual(Object.keys(map.spots!), ['rcAirplane', 'rcHelicopter', 'drone', 'airplane', 'helicopter']);
+  assert.equal(map.spots!.airplane!.pilot, undefined, 'a full-size airplane has no RC pilot');
+  assert.ok(map.spots!.rcHelicopter!.pilot);
   const [poi] = map.pois!, [want] = MARSHFIELD.pois!;
   near(poi.x, want.x, 0.01, 'poi x');
   near(poi.z, want.z, 0.01, 'poi z');
@@ -37,13 +41,14 @@ test('a built place becomes the field map it was built from', () => {
 
 test('the ground view flies around the pilot, however far the runway end is from the origin', () => {
   // Lake Tahoe (KTVL) starts 1152 m north of its reference point.
-  const spawn: PlaceManifest['spawn'] = { start: [263, 0, 1152], startHeading_deg: -167, pilot: [296, 1.7, 1160] };
-  const map = fieldMapFromManifest({ ...place, spawn }, '');
+  const rcAirplane = { start: [263, 0, 1152] as Vec3, startHeading_deg: -167, pilot: [296, 1.7, 1160] as Vec3 };
+  const spots = { ...place.spots, rcAirplane };
+  const map = fieldMapFromManifest({ ...place, spots }, '');
   assert.ok(insideField(map, 263, 1152, true));
   assert.ok(insideField(map, 296, 2100, true));
   assert.ok(!insideField(map, 296, -400, true));
   assert.ok(insideField(map, 0, -9000), 'following views stay centred on the origin');
-  const own = fieldMapFromManifest({ ...place, spawn, flyingArea: { x: 0, z: 500, half_m: 1500 } }, '');
+  const own = fieldMapFromManifest({ ...place, spots, flyingArea: { x: 0, z: 500, half_m: 1500 } }, '');
   assert.ok(insideField(own, 1400, -900, true));
   assert.ok(!insideField(own, 1600, 0, true));
 });
@@ -77,7 +82,7 @@ test('buildings and water come from the files the manifest names', () => {
 
 test('another schema is refused', () => {
   assert.throws(() => fieldMapFromManifest({ ...place, schema: 1 }, ''));
-  assert.throws(() => fieldMapFromManifest({ ...place, schema: 2 }, ''), /schema 2, expected 3/);
+  assert.throws(() => fieldMapFromManifest({ ...place, schema: 2 }, ''), /schema 2, expected 4/);
 });
 
 const zone = { name: 'hub', x: 0, z: 0, radius_m: 2500, maxZoom: 15 };
@@ -117,11 +122,11 @@ test('a place\'s tier caps the zoom its detail areas stream to; no tier is high'
   assert.equal(fieldMapFromManifest({ ...place, tier: 'low', detailZones: [zone] }, '').detailZones![0].maxZoom, 13);
 });
 
-test('every place the game ships is schema 3 and reads', () => {
+test('every place the game ships is schema 4 and reads', () => {
   for (const slug of ['kbos', 'kowd', 'ktvl', 'marshfield', 'mslp']) {
     const url = new URL(`../../../apps/web/public/places/${slug}/place.json`, import.meta.url);
     const shipped = JSON.parse(readFileSync(url, 'utf8')) as PlaceManifest;
-    assert.equal(shipped.schema, 3, slug);
+    assert.equal(shipped.schema, 4, slug);
     assert.doesNotThrow(() => placeDetailAreas(shipped), slug);
   }
 });

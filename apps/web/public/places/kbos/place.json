@@ -1,12 +1,12 @@
 {
-  "schema": 3,
+  "schema": 4,
   "id": "airport:KBOS",
   "slug": "kbos",
   "name": "Boston Logan International Airport",
   "kind": "airport",
-  "version": 5,
-  "built": "2026-12-17T00:36:41.442Z",
-  "builder": "geodata build-place 7",
+  "version": 6,
+  "built": "2026-12-19T01:47:12.150Z",
+  "builder": "geodata build-place 8",
   "origin": {
     "lat": 42.36294444,
     "lon": -71.00638888,
@@ -467,18 +467,62 @@
       }
     ]
   },
-  "spawn": {
-    "start": [
-      -863.213,
-      0,
-      1173.249
-    ],
-    "startHeading_deg": 135.163,
-    "pilot": [
-      -852.516,
-      1.7,
-      1205.038
-    ]
+  "spots": {
+    "rcAirplane": {
+      "start": [
+        -863.213,
+        0,
+        1173.249
+      ],
+      "startHeading_deg": 135.163,
+      "pilot": [
+        -852.516,
+        1.7,
+        1205.038
+      ]
+    },
+    "rcHelicopter": {
+      "start": [
+        -863.213,
+        0,
+        1173.249
+      ],
+      "startHeading_deg": 135.163,
+      "pilot": [
+        -852.516,
+        1.7,
+        1205.038
+      ]
+    },
+    "drone": {
+      "start": [
+        -863.213,
+        0,
+        1173.249
+      ],
+      "startHeading_deg": 135.163,
+      "pilot": [
+        -852.516,
+        1.7,
+        1205.038
+      ]
+    },
+    "airplane": {
+      "start": [
+        -926.672,
+        0,
+        1237.069
+      ],
+      "startHeading_deg": 135.163
+    },
+    "helicopter": {
+      "start": [
+        -926.672,
+        0,
+        1237.069
+      ],
+      "startHeading_deg": 135.163
+    }
   },
   "flatten": [
     {

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-18T19:13:05.861Z",
+  "generated": "2026-12-19T01:47:31.531Z",
   "places": [
     {
       "id": "airport:KBOS",
@@ -9,9 +9,9 @@
       "kind": "airport",
       "lat": 42.36294444,
       "lon": -71.00638888,
-      "version": 5,
+      "version": 6,
       "path": "kbos/place.json",
-      "bytes": 8747257,
+      "bytes": 8747980,
       "shippable": true
     },
     {
@@ -21,9 +21,9 @@
       "kind": "airport",
       "lat": 42.19052027,
       "lon": -71.17293083,
-      "version": 13,
+      "version": 14,
       "path": "kowd/place.json",
-      "bytes": 4564142,
+      "bytes": 4564857,
       "shippable": true
     },
     {
@@ -33,9 +33,9 @@
       "kind": "airport",
       "lat": 38.89388888,
       "lon": -119.99533333,
-      "version": 4,
+      "version": 5,
       "path": "ktvl/place.json",
-      "bytes": 6730339,
+      "bytes": 6731060,
       "shippable": true
     },
     {
@@ -45,9 +45,9 @@
       "kind": "airport",
       "lat": 42.097499,
       "lon": -70.67302,
-      "version": 6,
+      "version": 8,
       "path": "marshfield/place.json",
-      "bytes": 4102584,
+      "bytes": 4103289,
       "shippable": true
     },
     {
@@ -57,9 +57,9 @@
       "kind": "airport",
       "lat": 13.44447,
       "lon": -89.055784,
-      "version": 8,
+      "version": 9,
       "path": "mslp/place.json",
-      "bytes": 3636720,
+      "bytes": 3637443,
       "shippable": true
     }
   ]

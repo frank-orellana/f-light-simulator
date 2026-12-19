@@ -26,3 +26,4 @@ export {
 } from '../../../../../packages/core/src/treeFile.ts';
 export { buildingCover, type BuildingKind, type BuildingRow } from '../../../../../packages/core/src/buildings.ts';
 export { PLACE_TIERS, placeDetailAreas, TIER_MAX_ZOOM } from '../../../../../packages/core/src/place.ts';
+export { RC_SPOT_KINDS, SPOT_KINDS, type SpotKind } from '../../../../../packages/core/src/aircraft.ts';

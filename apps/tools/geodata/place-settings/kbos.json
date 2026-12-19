@@ -1,0 +1,22 @@
+{
+  "created": "2026-12-17T00:36:41.442Z",
+  "slug": "kbos",
+  "kind": "airport",
+  "name": "Boston Logan International Airport",
+  "code": "KBOS",
+  "lat": 42.36294444,
+  "lon": -71.00638888,
+  "imagerySourceId": "us-ma-massgis-ortho-2025",
+  "worldReach_km": 10,
+  "rings": {
+    "pilot": 500,
+    "near": 2000,
+    "far": 3500
+  },
+  "detailZone": {
+    "radius_m": 3750,
+    "maxZoom": 15
+  },
+  "online": true,
+  "updated": "2026-12-19T01:47:11.496Z"
+}

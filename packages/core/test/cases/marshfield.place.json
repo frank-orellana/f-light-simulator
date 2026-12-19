@@ -1,5 +1,5 @@
 {
-  "schema": 3,
+  "schema": 4,
   "id": "airport:KGHG",
   "slug": "marshfield",
   "name": "Marshfield Municipal (George Harlow Field)",
@@ -66,18 +66,62 @@
       }
     ]
   },
-  "spawn": {
-    "start": [
-      -138.801,
-      0,
-      -122.574
-    ],
-    "startHeading_deg": 46.083,
-    "pilot": [
-      -168.334,
-      1.7,
-      -113.529
-    ]
+  "spots": {
+    "rcAirplane": {
+      "start": [
+        -138.801,
+        0,
+        -122.574
+      ],
+      "startHeading_deg": 46.083,
+      "pilot": [
+        -168.334,
+        1.7,
+        -113.529
+      ]
+    },
+    "rcHelicopter": {
+      "start": [
+        -138.801,
+        0,
+        -122.574
+      ],
+      "startHeading_deg": 46.083,
+      "pilot": [
+        -168.334,
+        1.7,
+        -113.529
+      ]
+    },
+    "drone": {
+      "start": [
+        -400,
+        0,
+        20
+      ],
+      "startHeading_deg": -104.278,
+      "pilot": [
+        -390.3,
+        1.7,
+        22.5
+      ]
+    },
+    "airplane": {
+      "start": [
+        -406.264,
+        0,
+        -391.216
+      ],
+      "startHeading_deg": 46.083
+    },
+    "helicopter": {
+      "start": [
+        -406.264,
+        0,
+        -391.216
+      ],
+      "startHeading_deg": 46.083
+    }
   },
   "flatten": [
     {

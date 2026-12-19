@@ -15,7 +15,7 @@ import { listSettings, placeLocation } from './place/settings.ts';
 
 type PlaceRecipe = NonNullable<ReturnType<typeof placeLocation>>;
 const findRecipe = (code: string) => placeLocation(code) ?? undefined;
-import { defaultFlyingArea, defaultSpawn, flattenFor, FLYING_AREA_HALF, longestOf, runwayAxes, spawnOn } from './place/plan.ts';
+import { defaultFlyingArea, flattenFor, FLYING_AREA_HALF, runwayAxes, resolveSpots } from './place/plan.ts';
 import { pointInBBoxes } from './sources.ts';
 import type { TileSource } from './sources.ts';
 import { lat2y, lon2x } from './tiles.ts';
@@ -38,7 +38,7 @@ export interface PlaceManifestLike {
   origin?: { lat: number; lon: number; elevation_m?: number };
   bounds?: { half_m?: number; south: number; west: number; north: number; east: number };
   airport?: { icao?: string; faaSiteNo?: string; faaCycle?: string; patternAltitude_m?: number | null };
-  spawn?: { start?: number[]; startHeading_deg?: number; pilot?: number[] };
+  spots?: Record<string, { start: number[]; startHeading_deg: number; pilot?: number[] }>;
   imagery?: {
     rings?: { name: string; file: string; half_m: number; pixels: number; sourceId: string; centre?: number[] }[];
     tileJob?: string | null;
@@ -633,7 +633,7 @@ export async function getPoiDetail(params: PoiQueryParams, db: DatabaseSync | nu
           flyingArea: place.manifest.flyingArea ?? null,
           worldReach_m: place.manifest.worldReach_m ?? null,
           detailZones: place.manifest.detailZones ?? [],
-          spawn: place.manifest.spawn ?? null,
+          spots: place.manifest.spots ?? null,
           imagery: place.manifest.imagery ?? null,
           terrain: place.manifest.terrain ?? null,
           features: place.manifest.features ?? null,
@@ -670,12 +670,18 @@ export async function getPoiDetail(params: PoiQueryParams, db: DatabaseSync | nu
       const name = airport?.code || faa?.icao || 'POI';
       const [level] = flattenFor(name, axes);
       const airportRadiusM = level?.radius ?? 700;
-      const longest = longestOf(axes);
-      const runway = axes.find((r) => r.id === recipe?.spawn?.runway) ?? longest;
-      const spawn = runway ? spawnOn(runway, recipe?.spawn ?? defaultSpawn(runway)) : null;
+      // Each kind's spot as the next build makes it from the settings; null with why when it can't.
+      let spots: ReturnType<typeof resolveSpots> | null = null;
+      let spotsError: string | null = null;
+      try {
+        spots = resolveSpots(recipe?.spots, axes, (recipe?.kind ?? 'airport') === 'airport');
+      } catch (e) {
+        spotsError = (e as Error).message;
+      }
+      const spawn = spots?.rcAirplane ?? null;
       const rings = resolveImageryRings(baseRings, airportRadiusM, maxZ, {}).map((r) => ({
         ...r,
-        centre: r.centre === 'pilot' && spawn ? [Math.round(spawn.pilot[0]), Math.round(spawn.pilot[2])] : [0, 0],
+        centre: r.centre === 'pilot' && spawn?.pilot ? [Math.round(spawn.pilot[0]), Math.round(spawn.pilot[2])] : [0, 0],
       }));
       const detailZone = defaultDetailZone(name, level?.x ?? 0, level?.z ?? 0, airportRadiusM, maxZ >= 16);
       return {
@@ -683,8 +689,9 @@ export async function getPoiDetail(params: PoiQueryParams, db: DatabaseSync | nu
         airportRadius_m: Math.round(airportRadiusM),
         rings,
         detailZone,
-        spawn,
-        flyingArea: spawn ? defaultFlyingArea(spawn.pilot) : null,
+        spots,
+        spotsError,
+        flyingArea: spawn?.pilot ? defaultFlyingArea(spawn.pilot) : null,
         flyingAreaHalf: FLYING_AREA_HALF,
       };
     })(),

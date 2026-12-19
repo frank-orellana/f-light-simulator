@@ -1,12 +1,12 @@
 {
-  "schema": 3,
+  "schema": 4,
   "id": "airport:KOWD",
   "slug": "kowd",
   "name": "Norwood Memorial Airport",
   "kind": "airport",
-  "version": 13,
-  "built": "2026-12-17T00:36:57.594Z",
-  "builder": "geodata build-place 7",
+  "version": 14,
+  "built": "2026-12-19T01:47:13.199Z",
+  "builder": "geodata build-place 8",
   "origin": {
     "lat": 42.19052027,
     "lon": -71.17293083,
@@ -258,18 +258,62 @@
       }
     ]
   },
-  "spawn": {
-    "start": [
-      -357.005,
-      0,
-      254.937
-    ],
-    "startHeading_deg": 154.768,
-    "pilot": [
-      -336.261,
-      1.7,
-      281.294
-    ]
+  "spots": {
+    "rcAirplane": {
+      "start": [
+        -357.005,
+        0,
+        254.937
+      ],
+      "startHeading_deg": 154.768,
+      "pilot": [
+        -336.261,
+        1.7,
+        281.294
+      ]
+    },
+    "rcHelicopter": {
+      "start": [
+        -357.005,
+        0,
+        254.937
+      ],
+      "startHeading_deg": 154.768,
+      "pilot": [
+        -336.261,
+        1.7,
+        281.294
+      ]
+    },
+    "drone": {
+      "start": [
+        -357.005,
+        0,
+        254.937
+      ],
+      "startHeading_deg": 154.768,
+      "pilot": [
+        -336.261,
+        1.7,
+        281.294
+      ]
+    },
+    "airplane": {
+      "start": [
+        -395.371,
+        0,
+        336.35
+      ],
+      "startHeading_deg": 154.768
+    },
+    "helicopter": {
+      "start": [
+        -395.371,
+        0,
+        336.35
+      ],
+      "startHeading_deg": 154.768
+    }
   },
   "flatten": [
     {

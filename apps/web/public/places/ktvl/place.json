@@ -1,12 +1,12 @@
 {
-  "schema": 3,
+  "schema": 4,
   "id": "airport:KTVL",
   "slug": "ktvl",
   "name": "Lake Tahoe Airport",
   "kind": "airport",
-  "version": 4,
-  "built": "2026-12-17T21:38:43.287Z",
-  "builder": "geodata build-place 7",
+  "version": 5,
+  "built": "2026-12-19T01:47:14.298Z",
+  "builder": "geodata build-place 8",
   "origin": {
     "lat": 38.89388888,
     "lon": -119.99533333,
@@ -121,18 +121,62 @@
       }
     ]
   },
-  "spawn": {
-    "start": [
-      263.483,
-      0,
-      1152.038
-    ],
-    "startHeading_deg": -167.086,
-    "pilot": [
-      296.077,
-      1.7,
-      1159.954
-    ]
+  "spots": {
+    "rcAirplane": {
+      "start": [
+        263.483,
+        0,
+        1152.038
+      ],
+      "startHeading_deg": -167.086,
+      "pilot": [
+        296.077,
+        1.7,
+        1159.954
+      ]
+    },
+    "rcHelicopter": {
+      "start": [
+        263.483,
+        0,
+        1152.038
+      ],
+      "startHeading_deg": -167.086,
+      "pilot": [
+        296.077,
+        1.7,
+        1159.954
+      ]
+    },
+    "drone": {
+      "start": [
+        263.483,
+        0,
+        1152.038
+      ],
+      "startHeading_deg": -167.086,
+      "pilot": [
+        296.077,
+        1.7,
+        1159.954
+      ]
+    },
+    "airplane": {
+      "start": [
+        283.598,
+        0,
+        1239.762
+      ],
+      "startHeading_deg": -167.086
+    },
+    "helicopter": {
+      "start": [
+        283.598,
+        0,
+        1239.762
+      ],
+      "startHeading_deg": -167.086
+    }
   },
   "flatten": [
     {

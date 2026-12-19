@@ -1,9 +1,10 @@
 // Where a place's runways lie in its local frame, and what follows from them alone: the ground to
-// level, the spawn, the ground view's flying area. Shared by the builder (buildPlace.ts) and the
+// level, each kind's start spot, the ground view's flying area. Shared by the builder (buildPlace.ts) and the
 // UI (poi.ts), so what the map previews is what a build writes.
-import type { PlaceFlyingArea, PlacePoi, Vec3 } from './manifest.ts';
-import type { OnRunway, PlaceRecipe, RunwayAxes } from './recipes.ts';
-import { geoToLocal, PERIMETER, type GeoPoint } from './simCore.ts';
+import type { PlaceFlyingArea, PlacePoi, PlaceSpot, Vec3 } from './manifest.ts';
+import type { RunwayAxes } from './recipes.ts';
+import { spotSource, type OnRunway, type PlaceSettings, type SpotPlace } from './settings.ts';
+import { geoToLocal, PERIMETER, RC_SPOT_KINDS, SPOT_KINDS, type GeoPoint, type SpotKind } from './simCore.ts';
 
 export interface RunwayWithEnds { id: string; ends: { id: string; lat: number | null; lon: number | null }[] }
 
@@ -43,8 +44,8 @@ export function flattenFor(name: string, axes: readonly RunwayAxes[]): PlacePoi[
 export const longestOf = (axes: readonly RunwayAxes[]): RunwayAxes | undefined =>
   [...axes].sort((a, b) => b.length - a.length)[0];
 
-/** Near the first end of the longest runway, the pilot beside it: for airports without a recipe. */
-export function defaultSpawn(longest: RunwayAxes): PlaceRecipe['spawn'] {
+/** Near the first end of the longest runway, the RC pilot beside it: an RC airplane's Default. */
+export function defaultSpawn(longest: RunwayAxes): Extract<SpotPlace, { runway: string }> {
   const along = -Math.max(0, longest.length / 2 - Math.min(120, longest.length * 0.2));
   return {
     runway: longest.id,
@@ -53,17 +54,67 @@ export function defaultSpawn(longest: RunwayAxes): PlaceRecipe['spawn'] {
   };
 }
 
-/** A recipe's spawn on its runway, as the manifest has it. */
-export function spawnOn(runway: RunwayAxes, spawn: PlaceRecipe['spawn']): { start: Vec3; startHeading_deg: number; pilot: Vec3 } {
+/** On the centre line just past the first end: a full-size airplane's Default, ready to take off. */
+export function thresholdSpawn(runway: RunwayAxes): Extract<SpotPlace, { runway: string }> {
+  return { runway: runway.id, start: { along: Math.round(-runway.length / 2 + Math.min(30, runway.length * 0.1)), across: 0 } };
+}
+
+/** A spot on its runway, as the manifest has it. */
+export function spawnOn(runway: RunwayAxes, spot: Extract<SpotPlace, { runway: string }>): PlaceSpot {
   const { centre, heading } = runway;
   const sin = Math.sin(heading), cos = Math.cos(heading);
   const at = ({ along, across }: OnRunway, y: number): Vec3 =>
     [mm(centre[0] + along * sin + across * cos), y, mm(centre[1] + along * cos - across * sin)];
   return {
-    start: at(spawn.start, 0),
+    start: at(spot.start, 0),
     startHeading_deg: mm(heading * 180 / Math.PI),
-    pilot: at(spawn.pilot, spawn.pilot.height),
+    ...(spot.pilot ? { pilot: at(spot.pilot, spot.pilot.height) } : {}),
   };
+}
+
+/** Where an RC pilot stands when the spot names none: 15 m behind the start and 30 m to its left. */
+export function pilotBeside(spot: PlaceSpot): Vec3 {
+  const h = spot.startHeading_deg * Math.PI / 180, sin = Math.sin(h), cos = Math.cos(h);
+  return [mm(spot.start[0] - 15 * sin - 30 * cos), 1.7, mm(spot.start[2] - 15 * cos + 30 * sin)];
+}
+
+/**
+ * Every kind's start spot, as the builder writes them: its setting, Same as another kind, or
+ * Default (DEFAULT_SPOT). RC kinds and drones always get a pilot, full-size kinds never.
+ * airport: a place with runways; elsewhere Default is the place's point, facing north.
+ */
+export function resolveSpots(
+  spots: PlaceSettings['spots'], axes: readonly RunwayAxes[], airport: boolean,
+): Record<SpotKind, PlaceSpot> {
+  const longest = longestOf(axes);
+  const own = (kind: SpotKind, s: SpotPlace | undefined): PlaceSpot => {
+    if (s && !('runway' in s)) {
+      return {
+        start: [s.start[0], 0, s.start[1]], startHeading_deg: s.heading_deg,
+        ...(s.pilot ? { pilot: [s.pilot[0], 1.7, s.pilot[1]] as Vec3 } : {}),
+      };
+    }
+    if (!s && !airport) return { start: [0, 0, 20], startHeading_deg: 0, pilot: [0, 1.7, 0] };
+    const want = s ?? (longest && (kind === 'airplane' ? thresholdSpawn(longest) : defaultSpawn(longest)));
+    if (!want) throw new Error('no runway with both ends located in FAA NASR or OurAirports');
+    const runway = axes.find((r) => r.id === want.runway);
+    if (!runway) throw new Error(`spots.${kind}: no runway ${want.runway} with both ends located`);
+    return spawnOn(runway, want);
+  };
+  const out = {} as Record<SpotKind, PlaceSpot>;
+  for (const kind of SPOT_KINDS) {
+    const from = spotSource(spots, kind);
+    const s = spots?.[from];
+    let spot = own(from, s && !('same' in s) ? s : undefined);
+    if (RC_SPOT_KINDS.includes(kind)) {
+      // An RC kind on a full-size kind's spot stands its pilot beside it.
+      if (!spot.pilot || !RC_SPOT_KINDS.includes(from)) spot = { ...spot, pilot: pilotBeside(spot) };
+    } else if (spot.pilot) {
+      spot = { start: spot.start, startHeading_deg: spot.startHeading_deg };
+    }
+    out[kind] = spot;
+  }
+  return out;
 }
 
 /** The ground view's flying area when the manifest names none: around the pilot (core place.ts). */
@@ -73,10 +124,10 @@ export const defaultFlyingArea = (pilot: readonly number[]): PlaceFlyingArea =>
 /** The least and most half side, m: past PERIMETER.following the game stops at the scenery's edge. */
 export const FLYING_AREA_HALF = { min: 200, max: PERIMETER.following };
 
-/** Checks an edited area; returns it rounded, or why not. The start and the pilot must be inside. */
+/** Checks an edited area; returns it rounded, or why not. Every RC kind's start and pilot must be inside. */
 export function checkFlyingArea(
   area: { x?: unknown; z?: unknown; half_m?: unknown },
-  spawn: { start: readonly number[]; pilot: readonly number[] },
+  spots: Partial<Record<SpotKind, PlaceSpot>>,
 ): { area: PlaceFlyingArea } | { error: string } {
   const { x, z, half_m: half } = area;
   if (typeof x !== 'number' || typeof z !== 'number' || typeof half !== 'number' || ![x, z, half].every(Number.isFinite)) {
@@ -86,9 +137,12 @@ export function checkFlyingArea(
     return { error: `The flying area's half side must be ${FLYING_AREA_HALF.min} to ${FLYING_AREA_HALF.max} m.` };
   }
   const out = { x: Math.round(x), z: Math.round(z), half_m: Math.round(half) };
-  for (const [name, p] of [['aircraft start', spawn.start], ['pilot', spawn.pilot]] as const) {
-    if (Math.max(Math.abs(p[0] - out.x), Math.abs(p[2] - out.z)) > out.half_m) {
-      return { error: `The ${name} is outside the flying area.` };
+  for (const kind of RC_SPOT_KINDS) {
+    const spot = spots[kind];
+    for (const [name, p] of [['start', spot?.start], ['pilot', spot?.pilot]] as const) {
+      if (p && Math.max(Math.abs(p[0] - out.x), Math.abs(p[2] - out.z)) > out.half_m) {
+        return { error: `The ${kind} ${name} is outside the flying area.` };
+      }
     }
   }
   return { area: out };

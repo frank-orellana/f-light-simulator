@@ -1,0 +1,22 @@
+{
+  "created": "2026-12-17T21:38:43.287Z",
+  "slug": "ktvl",
+  "kind": "airport",
+  "name": "Lake Tahoe Airport",
+  "code": "KTVL",
+  "lat": 38.89388888,
+  "lon": -119.99533333,
+  "imagerySourceId": "us-naip",
+  "worldReach_km": 10,
+  "rings": {
+    "pilot": 400,
+    "near": 1700,
+    "far": 3000
+  },
+  "detailZone": {
+    "radius_m": 3250,
+    "maxZoom": 15
+  },
+  "online": true,
+  "updated": "2026-12-19T01:53:45.521Z"
+}

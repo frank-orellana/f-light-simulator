@@ -7,7 +7,9 @@
   "lon": -70.7287778,
   "imagerySourceId": "us-ma-massgis-ortho-2025",
   "rings": { "pilot": 300, "near": 1000, "far": 2500 },
-  "spawn": { "runway": "06/24", "start": { "along": -560, "across": 0 }, "pilot": { "along": -200, "across": -45, "height": 1.7 } },
+  "spots": {
+    "rcAirplane": { "runway": "06/24", "start": { "along": -560, "across": 0 }, "pilot": { "along": -200, "across": -45, "height": 1.7 } }
+  },
   "created": "2026-12-18T00:00:00.000Z",
   "updated": "2026-12-18T00:00:00.000Z"
 }

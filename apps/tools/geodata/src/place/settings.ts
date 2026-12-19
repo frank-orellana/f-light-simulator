@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../paths.ts';
+import { SPOT_KINDS, type SpotKind } from './simCore.ts';
 import type {
   PlaceDetailPolygon, PlaceDetailTile, PlaceFlyingArea, PlaceManifest, PlaceTier,
 } from './manifest.ts';
@@ -22,10 +23,38 @@ export type PlaceKind = (typeof PLACE_KINDS)[number];
 /** A point given in a runway's axes: along metres from its middle, across to the right. */
 export interface OnRunway { along: number; across: number }
 
-/** Start and pilot: on a runway (airports), or at points of the local frame (any place). */
-export type SpawnSetting =
-  | { runway: string; start: OnRunway; pilot: OnRunway & { height: number } }
-  | { start: [number, number]; heading_deg: number; pilot: [number, number] };
+/**
+ * A start spot: on a runway, in its axes ('06/24': along points from 06 towards 24, facing that
+ * way), or at points of the local frame (any place). The pilot is for RC kinds and drones; left
+ * out, the builder puts it beside the start.
+ */
+export type SpotPlace =
+  | { runway: string; start: OnRunway; pilot?: OnRunway & { height: number } }
+  | { start: [number, number]; heading_deg: number; pilot?: [number, number] };
+/** A kind's spot: its own, or the same as another kind's. */
+export type SpotSetting = SpotPlace | { same: SpotKind };
+
+/**
+ * What a kind left on Default starts at: its own spot (the RC airplane beside the runway's first
+ * end, the full-size airplane on its threshold), or the same as another kind's.
+ */
+export const DEFAULT_SPOT: Record<SpotKind, SpotKind | 'own'> = {
+  rcAirplane: 'own', rcHelicopter: 'rcAirplane', drone: 'rcAirplane', airplane: 'own', helicopter: 'airplane',
+};
+
+/** The kind whose spot this one uses, following Same as and Default; throws if they go in a circle. */
+export function spotSource(spots: Partial<Record<SpotKind, SpotSetting>> | undefined, kind: SpotKind): SpotKind {
+  const seen: SpotKind[] = [];
+  let k = kind;
+  for (;;) {
+    if (seen.includes(k)) throw new Error(`spots: ${[...seen, k].join(' → ')} go round in a circle`);
+    seen.push(k);
+    const s = spots?.[k];
+    const next = s ? ('same' in s ? s.same : undefined) : DEFAULT_SPOT[k] === 'own' ? undefined : DEFAULT_SPOT[k] as SpotKind;
+    if (!next) return k;
+    k = next;
+  }
+}
 
 /** A rectangle in the local frame: along and across a heading (deg from north), about centre. */
 export interface AreaBox { centre: [number, number]; heading_deg: number; along: [number, number]; across: [number, number] }
@@ -52,8 +81,8 @@ export interface PlaceSettings {
   detailZone?: { radius_m?: number; maxZoom?: number };
   detailPolygons?: PlaceDetailPolygon[];
   detailTiles?: PlaceDetailTile[];
-  /** Start and pilot; absent: on the longest runway (airports) or at the place's point. */
-  spawn?: SpawnSetting;
+  /** Each kind of aircraft's start spot; a kind left out is on Default (DEFAULT_SPOT). */
+  spots?: Partial<Record<SpotKind, SpotSetting>>;
   /** The RC pilot's square; absent: around the pilot. */
   flyingArea?: PlaceFlyingArea;
   /** Build buildings, trees and water; absent: yes where the region has sources. */
@@ -161,12 +190,24 @@ export function checkSettings(s: Partial<PlaceSettings>): string[] {
   if (s.flyingArea !== undefined && !(finite(s.flyingArea.x, s.flyingArea.z, s.flyingArea.half_m) && s.flyingArea.half_m > 0)) {
     errors.push('flyingArea: x, z and half_m');
   }
-  const sp = s.spawn;
-  if (sp !== undefined) {
-    const ok = 'runway' in sp
-      ? typeof sp.runway === 'string' && finite(sp.start?.along, sp.start?.across, sp.pilot?.along, sp.pilot?.across, sp.pilot?.height)
-      : finite(...(sp.start ?? []), ...(sp.pilot ?? []), sp.heading_deg) && sp.start?.length === 2 && sp.pilot?.length === 2;
-    if (!ok) errors.push('spawn: a runway with start and pilot along and across, or start, pilot and heading_deg');
+  for (const [kind, sp] of Object.entries(s.spots ?? {}) as [string, SpotSetting][]) {
+    if (!(SPOT_KINDS as readonly string[]).includes(kind)) {
+      errors.push(`spots: no aircraft kind ${kind}`);
+      continue;
+    }
+    const ok = 'same' in sp
+      ? (SPOT_KINDS as readonly string[]).includes(sp.same) && sp.same !== kind
+      : 'runway' in sp
+        ? typeof sp.runway === 'string' && finite(sp.start?.along, sp.start?.across)
+          && (sp.pilot === undefined || finite(sp.pilot.along, sp.pilot.across, sp.pilot.height))
+        : finite(...(sp.start ?? []), sp.heading_deg) && sp.start?.length === 2
+          && (sp.pilot === undefined || (sp.pilot.length === 2 && finite(...sp.pilot)));
+    if (!ok) errors.push(`spots.${kind}: the same as another kind, a runway with start along and across, or start and heading_deg`);
+  }
+  try {
+    for (const k of SPOT_KINDS) spotSource(s.spots, k);
+  } catch (e) {
+    errors.push((e as Error).message);
   }
   if (s.budget_mb !== undefined && !(s.budget_mb >= 0 && s.budget_mb <= 2000)) errors.push('budget_mb: 0 (no limit) to 2000');
   return errors;
@@ -207,7 +248,8 @@ export function placeLocation(code: string) {
     origin: s.origin ?? { lat: s.lat, lon: s.lon, elevation_m: 0 },
     worldReach_m: (s.worldReach_km ?? DEFAULT_WORLD_KM) * 1000,
     imagerySourceId: s.imagerySourceId,
-    spawn: s.spawn && 'runway' in s.spawn ? s.spawn : undefined,
+    kind: s.kind,
+    spots: s.spots,
     name: s.name,
   };
 }

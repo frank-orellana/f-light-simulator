@@ -1,0 +1,21 @@
+{
+  "created": "2026-12-17T21:38:44.951Z",
+  "slug": "mslp",
+  "kind": "airport",
+  "name": "El Salvador International Airport Saint Óscar Arnulfo Romero y Galdámez",
+  "code": "MSLP",
+  "lat": 13.44447,
+  "lon": -89.055784,
+  "imagerySourceId": "world-eox-s2cloudless",
+  "worldReach_km": 10,
+  "rings": {
+    "near": 2000,
+    "far": 3500
+  },
+  "detailZone": {
+    "radius_m": 3750,
+    "maxZoom": 14
+  },
+  "online": true,
+  "updated": "2026-12-19T01:47:14.786Z"
+}

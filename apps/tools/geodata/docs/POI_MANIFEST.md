@@ -42,7 +42,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 
 | Field | Meaning |
 |---|---|
-| `schema` | `3` |
+| `schema` | `4` |
 | `id` | `airport:KPYM`, `landmark:wikidata:Q…` or `area:<slug>` |
 | `slug`, `name`, `kind` | folder name; display name; `airport` \| `landmark` \| `area` |
 | `tier` | optional `hero` \| `high` \| `medium` \| `low` (absent: `high`), from `--tier` and kept by rebuilds: the game holds every detail area's zoom to the tier's cap (core `TIER_MAX_ZOOM`: 16, 15, 14, 13) |
@@ -52,7 +52,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 | `airport` | `{icao, faaSiteNo, faaCycle, patternAltitude_m, src, runways[]}` |
 | `airport.runways[]` | `{id: '06/24', length_m, width_m, surface: FAA code, src: {length_ft, width_ft}, ends[]}` |
 | `…ends[]` | `{id: '06', trueHeading_deg, lat, lon, elevation_m, displacedThreshold_m, src: {elevation_ft, displacedThreshold_ft}}` |
-| `spawn` | `{start: Vec3, startHeading_deg, pilot: Vec3}`. The recipe places them on a runway; the builder converts them to x, z. |
+| `spots` | Each kind of aircraft's start: `{rcAirplane, rcHelicopter, drone, airplane, helicopter}`, each `{start: Vec3, startHeading_deg, pilot?: Vec3}`, all five resolved by the builder from the place's settings (Default, placed, or the same as another kind). `pilot` (the RC pilot's eyes) only on RC kinds and drones. The RC airplane's is the map's start. |
 | `flatten` | the simulator's `Poi[]`: `{name, x, z, radius, flatten?, blend?}`. An airport is levelled to `flatten` (m above the origin) within `radius`, blending over `blend`. |
 | `flyingArea` | optional `{x, z, half_m}`: the square an aircraft may fly in from the ground view. Set in the UI or with `--flying-area=x,z,half`, and kept by rebuilds. Absent: 1 km each way around the pilot. The start and the pilot must be inside. |
 | `imagery` | `{rings: [{name, file, half_m, pixels, centre?: [x, z], sourceId}], tileJob}`: north-up JPEG squares, widest first; `tileJob` is the geodata tile job used, or null when the builder fetched the tiles itself. |

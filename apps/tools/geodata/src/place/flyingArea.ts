@@ -17,7 +17,7 @@ export function saveFlyingArea(
   const manifest = JSON.parse(readFileSync(path, 'utf8')) as PlaceManifest;
   let area: PlaceFlyingArea | undefined;
   if (wanted) {
-    const checked = checkFlyingArea(wanted, manifest.spawn);
+    const checked = checkFlyingArea(wanted, manifest.spots);
     if ('error' in checked) throw new Error(checked.error);
     area = checked.area;
   }

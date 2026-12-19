@@ -17,7 +17,10 @@ test('saveSettings: null resets a field to Default; bad values are refused', () 
   assert.equal(s.tier, undefined);
   assert.equal(s.imagerySourceId, undefined); // Default: no photos baked
   assert.throws(() => saveSettings('kpym', { budget_mb: -1 }));
-  assert.ok(checkSettings({ spawn: { start: [0, 0], heading_deg: 0, pilot: [0] as unknown as [number, number] } }).length);
+  assert.ok(checkSettings({ spots: { drone: { start: [0, 0], heading_deg: 0, pilot: [0] as unknown as [number, number] } } }).length);
+  assert.deepEqual(checkSettings({ spots: { drone: { start: [0, 0], heading_deg: 0 }, helicopter: { same: 'rcAirplane' } } }), []);
+  assert.ok(checkSettings({ spots: { drone: { same: 'drone' } } }).length, 'not the same as itself');
+  assert.match(checkSettings({ spots: { rcAirplane: { same: 'rcHelicopter' } } }).join(), /circle/, 'rcHelicopter is on Default: the same as rcAirplane');
 });
 
 test('findSettings: by slug or airport code, with or without the K', () => {

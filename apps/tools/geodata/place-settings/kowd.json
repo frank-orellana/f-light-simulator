@@ -1,0 +1,22 @@
+{
+  "created": "2026-12-17T00:36:57.594Z",
+  "slug": "kowd",
+  "kind": "airport",
+  "name": "Norwood Memorial Airport",
+  "code": "KOWD",
+  "lat": 42.19052027,
+  "lon": -71.17293083,
+  "imagerySourceId": "us-ma-massgis-ortho",
+  "worldReach_km": 10,
+  "rings": {
+    "pilot": 300,
+    "near": 1000,
+    "far": 2500
+  },
+  "detailZone": {
+    "radius_m": 2750,
+    "maxZoom": 14
+  },
+  "online": true,
+  "updated": "2026-12-19T01:47:12.660Z"
+}

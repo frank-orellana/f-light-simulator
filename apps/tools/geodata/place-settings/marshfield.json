@@ -8,7 +8,10 @@
   "origin": { "lat": 42.097499, "lon": -70.67302, "elevation_m": 2.7 },
   "imagerySourceId": "us-ma-massgis-ortho-2025",
   "rings": { "pilot": 300, "near": 1000, "far": 2500 },
-  "spawn": { "runway": "06/24", "start": { "along": -185, "across": -8 }, "pilot": { "along": -200, "across": -35, "height": 1.7 } },
+  "spots": {
+    "rcAirplane": { "runway": "06/24", "start": { "along": -185, "across": -8 }, "pilot": { "along": -200, "across": -35, "height": 1.7 } },
+    "drone": { "start": [-400, 20], "heading_deg": -104.278, "pilot": [-390.3, 22.5] }
+  },
   "featureAreas": {
     "airport": [{ "centre": [0, 0], "heading_deg": 46.09, "along": [-420, 120], "across": [-270, -60] }],
     "treeless": [{ "centre": [0, 0], "heading_deg": 46.09, "along": [-900, 900], "across": [-110, 150] }]

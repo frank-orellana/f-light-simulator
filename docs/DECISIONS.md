@@ -193,7 +193,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   elevation. Never save or transmit a client's floating offset. Existing tracks need no
   migration. Fictional maps have no geographic frame.
 - **Map content boundary** (2026-12-15). Keep terrain, imagery, surveyed buildings,
-  runways and gates in the geodata build. Put authored props and reusable spawns in
+  runways and gates in the geodata build. Each kind of aircraft's start spot is the place's
+  own: authored in its settings in Git, written into `place.json` `spots` (2026-12-18). Put
+  authored props and named spots that tracks and missions use in
   `maps/<id>/objects.json` (RACING.md). Tracks own their grids and missions own their
   triggers in separate versioned files. Resolve each against the stable map id (place id
   for a built POI), never a build timestamp. Reject missing references in the editor so

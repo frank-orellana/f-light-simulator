@@ -1,12 +1,12 @@
 {
-  "schema": 3,
+  "schema": 4,
   "id": "airport:MSLP",
   "slug": "mslp",
   "name": "El Salvador International Airport Saint Óscar Arnulfo Romero y Galdámez",
   "kind": "airport",
-  "version": 8,
-  "built": "2026-12-17T21:38:44.951Z",
-  "builder": "geodata build-place 7",
+  "version": 9,
+  "built": "2026-12-19T01:47:15.653Z",
+  "builder": "geodata build-place 8",
   "origin": {
     "lat": 13.44447,
     "lon": -89.055784,
@@ -136,18 +136,62 @@
       }
     ]
   },
-  "spawn": {
-    "start": [
-      -1383.838,
-      0,
-      -896.123
-    ],
-    "startHeading_deg": 70.008,
-    "pilot": [
-      -1408.19,
-      1.7,
-      -873.059
-    ]
+  "spots": {
+    "rcAirplane": {
+      "start": [
+        -1383.838,
+        0,
+        -896.123
+      ],
+      "startHeading_deg": 70.008,
+      "pilot": [
+        -1408.19,
+        1.7,
+        -873.059
+      ]
+    },
+    "rcHelicopter": {
+      "start": [
+        -1383.838,
+        0,
+        -896.123
+      ],
+      "startHeading_deg": 70.008,
+      "pilot": [
+        -1408.19,
+        1.7,
+        -873.059
+      ]
+    },
+    "drone": {
+      "start": [
+        -1383.838,
+        0,
+        -896.123
+      ],
+      "startHeading_deg": 70.008,
+      "pilot": [
+        -1408.19,
+        1.7,
+        -873.059
+      ]
+    },
+    "airplane": {
+      "start": [
+        -1468.414,
+        0,
+        -926.893
+      ],
+      "startHeading_deg": 70.008
+    },
+    "helicopter": {
+      "start": [
+        -1468.414,
+        0,
+        -926.893
+      ],
+      "startHeading_deg": 70.008
+    }
   },
   "flatten": [
     {

@@ -28,8 +28,6 @@ export interface PlaceRecipe {
    * already ships with its own (its structures are measured from it).
    */
   origin?: { lat: number; lon: number; elevation_m: number };
-  /** Start and pilot, in the axes of this runway ('06/24': along points from 06 towards 24). */
-  spawn: { runway: string; start: OnRunway; pilot: OnRunway & { height: number } };
   imagery?: {
     sourceId: string;
     maxZoom: number;

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { saveFlyingArea } from '../src/place/flyingArea.ts';
-import { checkFlyingArea, defaultFlyingArea, defaultSpawn, flattenFor, longestOf, runwayAxes, spawnOn } from '../src/place/plan.ts';
+import { checkFlyingArea, defaultFlyingArea, defaultSpawn, flattenFor, longestOf, resolveSpots, runwayAxes, spawnOn } from '../src/place/plan.ts';
 
 // Lake Tahoe (KTVL): its reference point and its only runway, from FAA NASR.
 const origin = { lat: 38.89388888, lon: -119.99533333, elevation: 0 };
@@ -14,6 +14,7 @@ const runways = [{
 }];
 const axes = runwayAxes(origin, runways);
 const spawn = spawnOn(axes[0], defaultSpawn(axes[0]));
+const spots = resolveSpots(undefined, axes, true);
 
 test('an airport without a recipe is planned as it was built', () => {
   assert.deepEqual(spawn, { start: [263.483, 0, 1152.038], startHeading_deg: -167.086, pilot: [296.077, 1.7, 1159.954] });
@@ -22,13 +23,41 @@ test('an airport without a recipe is planned as it was built', () => {
   assert.deepEqual(runwayAxes(origin, [{ id: '01/19', ends: [{ id: '01', lat: 1, lon: 1 }] }]), [], 'one end is not enough');
 });
 
+test('spots on Default: RC kinds beside the runway with their pilot, full-size kinds on the threshold', () => {
+  assert.deepEqual(spots.rcAirplane, spawn);
+  assert.deepEqual(spots.rcHelicopter, spawn);
+  assert.deepEqual(spots.drone, spawn);
+  assert.equal(spots.airplane.pilot, undefined);
+  assert.deepEqual(spots.helicopter, spots.airplane);
+  assert.equal(Math.round(axes[0].axes(spots.airplane.start[0], spots.airplane.start[2]).along), Math.round(-axes[0].length / 2 + 30));
+  assert.equal(spots.airplane.startHeading_deg, spawn.startHeading_deg);
+});
+
+test('spots: placed, Same as, and an RC kind on a full-size spot stands its pilot beside it', () => {
+  const s = resolveSpots({
+    drone: { start: [100, 200], heading_deg: 90, pilot: [90, 195] },
+    rcHelicopter: { same: 'airplane' },
+    airplane: { start: [0, 0], heading_deg: 0, pilot: [5, 5] },
+  }, axes, true);
+  assert.deepEqual(s.drone, { start: [100, 0, 200], startHeading_deg: 90, pilot: [90, 1.7, 195] });
+  assert.deepEqual(s.airplane, { start: [0, 0, 0], startHeading_deg: 0 }, 'no pilot for a full-size kind');
+  assert.deepEqual(s.helicopter, s.airplane);
+  assert.deepEqual(s.rcHelicopter, { start: [0, 0, 0], startHeading_deg: 0, pilot: [-30, 1.7, -15] });
+  assert.throws(() => resolveSpots({ rcAirplane: { same: 'drone' } }, axes, true), /circle/);
+  assert.throws(() => resolveSpots({ airplane: { runway: '09/27', start: { along: 0, across: 0 } } }, axes, true), /no runway 09\/27/);
+  const field = resolveSpots(undefined, [], false);
+  assert.deepEqual(field.rcAirplane, { start: [0, 0, 20], startHeading_deg: 0, pilot: [0, 1.7, 0] });
+  assert.deepEqual(field.airplane, { start: [0, 0, 20], startHeading_deg: 0 });
+});
+
 test('a flying area holds the start and the pilot', () => {
   const area = defaultFlyingArea(spawn.pilot);
   assert.deepEqual(area, { x: 296, z: 1160, half_m: 1500 });
-  assert.deepEqual(checkFlyingArea(area, spawn), { area });
-  assert.match((checkFlyingArea({ x: 0, z: 0, half_m: 1000 }, spawn) as { error: string }).error, /start is outside/);
-  assert.ok('error' in checkFlyingArea({ ...area, half_m: 2600 }, spawn));
-  assert.ok('error' in checkFlyingArea({ x: 1, z: 1 }, spawn));
+  assert.deepEqual(checkFlyingArea(area, spots), { area });
+  assert.match((checkFlyingArea({ x: 0, z: 0, half_m: 1000 }, spots) as { error: string }).error, /rcAirplane start is outside/);
+  assert.ok('error' in checkFlyingArea({ ...area, half_m: 2600 }, spots));
+  assert.ok('error' in checkFlyingArea({ x: 1, z: 1 }, spots));
+  assert.deepEqual(checkFlyingArea(area, { ...spots, airplane: { start: [9000, 0, 0], startHeading_deg: 0 } }), { area }, 'full-size kinds may start outside');
 });
 
 test('saving a flying area changes only that and the version; null goes back to the default', () => {
@@ -38,7 +67,7 @@ test('saving a flying area changes only that and the version; null goes back to 
     const path = join(dir, 'ktvl', 'place.json');
     const place = {
       id: 'airport:KTVL', slug: 'ktvl', name: 'Lake Tahoe', kind: 'airport', version: 1, origin: { lat: 1, lon: 2 },
-      spawn, flatten: [], release: { shippable: true }, files: [],
+      spots, flatten: [], release: { shippable: true }, files: [],
     };
     writeFileSync(path, JSON.stringify(place));
     const area = { x: 300, z: 1000, half_m: 1500 };

@@ -27,7 +27,7 @@ import {
 import {
   defaultDetailZone, imageryForSource, regionalDefaultsFor, resolveImageryRings, type RingOverrides,
 } from './place/recipes.ts';
-import { checkFlyingArea, defaultSpawn, flattenFor, longestOf, runwayAxes, spawnOn } from './place/plan.ts';
+import { checkFlyingArea, flattenFor, longestOf, resolveSpots, runwayAxes } from './place/plan.ts';
 import {
   DEFAULT_WORLD_KM, findSettings, saveSettings, settingsFromManifest, slugFor, type AreaBox, type PlaceSettings,
 } from './place/settings.ts';
@@ -281,19 +281,16 @@ const features: FeatureRecipe | undefined = wantFeatures && regional?.features
 const worldReach_m = (place.worldReach_km ?? DEFAULT_WORLD_KM) * 1000;
 const vintage = regional?.vintage ?? {};
 
-const spawn: { start: Vec3; startHeading_deg: number; pilot: Vec3 } = (() => {
-  const s = place.spawn;
-  if (s && !('runway' in s)) {
-    return { start: [s.start[0], 0, s.start[1]], startHeading_deg: s.heading_deg, pilot: [s.pilot[0], 1.7, s.pilot[1]] };
+/** Each kind of aircraft's start spot, from the settings (plan.ts, resolveSpots). */
+const spots = (() => {
+  try {
+    return resolveSpots(place.spots, axes, Boolean(airport));
+  } catch (e) {
+    throw new Error(`${label}: ${(e as Error).message}`);
   }
-  if (!airport) return { start: [0, 0, 20], startHeading_deg: 0, pilot: [0, 1.7, 0] }; // the pilot at the point, facing north
-  const want = s ?? (longestRunway && defaultSpawn(longestRunway));
-  if (!want) throw new Error(`${label}: no runway with both ends located in FAA NASR or OurAirports`);
-  const runway = axes.find((r) => r.id === want.runway) ?? longestRunway;
-  if (!runway) throw new Error(`${label}: no runway ${want.runway} with both ends in the index`);
-  return spawnOn(runway, want);
 })();
-const { pilot } = spawn;
+/** The RC airplane's pilot: the pilot photo ring and the tree square are centred on them. */
+const pilot = spots.rcAirplane.pilot!;
 
 /** The ground view's flying area: --flying-area=x,z,half (or 'auto'), else the settings'. */
 const flyingArea = (() => {
@@ -301,13 +298,13 @@ const flyingArea = (() => {
   if (given === 'auto') return undefined;
   if (!given) {
     if (!place.flyingArea) return undefined;
-    const kept = checkFlyingArea(place.flyingArea, spawn);
+    const kept = checkFlyingArea(place.flyingArea, spots);
     if ('area' in kept) return kept.area;
     console.log(`Flying area reset to the default: ${kept.error}`); // e.g. the start moved
     return undefined;
   }
   const [x, z, half_m] = given.split(',').map(Number);
-  const checked = checkFlyingArea({ x, z, half_m }, spawn);
+  const checked = checkFlyingArea({ x, z, half_m }, spots);
   if ('error' in checked) throw new Error(checked.error);
   return checked.area;
 })();
@@ -525,9 +522,9 @@ function listFiles(dir: string): PlaceFile[] {
 const files = listFiles(outDir);
 
 /** What changes place.json without changing a file: a new version too, or the game keeps its cached copy. */
-const settings = (m: Pick<PlaceManifest, 'tier' | 'flyingArea' | 'detailZones' | 'detailPolygons' | 'detailTiles'>) =>
-  JSON.stringify([m.tier, m.flyingArea, m.detailZones, m.detailPolygons, m.detailTiles]);
-const sameFiles = !clean && previous && settings(previous) === settings({ tier, flyingArea, detailZones, detailPolygons, detailTiles })
+const settings = (m: Pick<PlaceManifest, 'spots' | 'tier' | 'flyingArea' | 'detailZones' | 'detailPolygons' | 'detailTiles'>) =>
+  JSON.stringify([m.spots, m.tier, m.flyingArea, m.detailZones, m.detailPolygons, m.detailTiles]);
+const sameFiles = !clean && previous && settings(previous) === settings({ spots, tier, flyingArea, detailZones, detailPolygons, detailTiles })
   && JSON.stringify(previous.files) === JSON.stringify(files) && previous.builder === BUILDER;
 
 const manifest: PlaceManifest = {
@@ -563,7 +560,7 @@ const manifest: PlaceManifest = {
       runways,
     },
   } : {}),
-  spawn,
+  spots,
   flatten,
   ...(flyingArea ? { flyingArea } : {}),
   ...(imagery ? { imagery } : {}),
