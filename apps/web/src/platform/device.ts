@@ -1,15 +1,13 @@
-import { isStrongHeadsetGpu, isWeakMobileGpu } from '@f-light/core/gpu';
+// The browser's side of core device.ts: reads what the browser tells and asks core.
+import { formFactorFor, isHeadsetUserAgent, isIosUserAgent, presetFor } from '@f-light/core/device';
 import type { GraphicsPreset } from '@f-light/core/settings';
 
 /** True when the main pointer is a finger. Feature detection, not user-agent sniffing. */
 export const prefersTouch = () =>
   navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
 
-/**
- * A standalone VR headset's browser (Meta Quest, Pico): pointed at with hand controllers,
- * no keyboard, a phone's GPU. Nothing but the user agent tells it from a computer.
- */
-export const isHeadset = () => /OculusBrowser|PicoBrowser/.test(navigator.userAgent);
+/** A standalone VR headset's browser (Meta Quest, Pico): core isHeadsetUserAgent. */
+export const isHeadset = () => isHeadsetUserAgent(navigator.userAgent);
 
 /**
  * An iPhone or iPad browser, not added to the Home Screen: no full screen there (Safari has no
@@ -17,8 +15,7 @@ export const isHeadset = () => /OculusBrowser|PicoBrowser/.test(navigator.userAg
  * browser's bars. iPads ask for the desktop site and say Macintosh, with a touch screen.
  */
 export const isIosBrowser = () => {
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
-    || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const ios = isIosUserAgent(navigator.userAgent, navigator.maxTouchPoints);
   const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
     || matchMedia('(display-mode: standalone)').matches;
   return ios && !standalone;
@@ -45,29 +42,16 @@ export function gpuName(): string | undefined {
   }
 }
 
-/**
- * A first guess at the graphics preset, before anything is measured. Device details only
- * hint at speed, so the game also lowers an automatic preset when it runs slowly (App.vue).
- * Phones with few cores or little memory get low, other phones medium, headsets high from a
- * Quest 3's chip up (84 fps on High in its flat browser) and medium below (Quest 2), computers
- * high, but medium for computers with few cores or little memory (weak laptops, often with sharp
- * screens). A phone whose browser does not tell the memory (Firefox; Chromium over plain HTTP)
- * gets low when its graphics chip is a budget one (core gpu.ts), so it does not start on medium
- * at a few frames a second.
- */
+/** A first guess at the graphics preset, before anything is measured (core presetFor). */
 export function guessPreset(): GraphicsPreset {
-  if (isHeadset()) return isStrongHeadsetGpu(gpuName()) ? 'high' : 'medium';
-  const cores = navigator.hardwareConcurrency || 4;
-  const memory = deviceMemory();
-  if (!prefersTouch()) return cores <= 4 || (memory !== undefined && memory <= 4) ? 'medium' : 'high';
-  if (cores <= 4 || (memory !== undefined && memory <= 3)) return 'low';
-  return memory === undefined && isWeakMobileGpu(gpuName()) ? 'low' : 'medium';
+  const headset = isHeadset(), touch = !headset && prefersTouch();
+  const cores = navigator.hardwareConcurrency, memory = deviceMemory();
+  // The chip's name costs a WebGL context: read it only where presetFor looks at it.
+  const gpu = headset || (touch && (cores || 4) > 4 && memory === undefined) ? gpuName() : undefined;
+  return presetFor({ headset, touch, cores, memory, gpu });
 }
 
-
-/** Short side in CSS pixels stays stable across portrait/landscape rotation. */
-export function formFactor() {
-  if (isHeadset()) return 'xr';
-  if (!prefersTouch()) return 'desktop';
-  return Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone';
-}
+/** The layout (core formFactorFor). Short side in CSS pixels stays stable across portrait/landscape rotation. */
+export const formFactor = () => formFactorFor({
+  headset: isHeadset(), touch: prefersTouch(), shortSide: Math.min(screen.width, screen.height),
+});

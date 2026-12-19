@@ -1,0 +1,59 @@
+// What kind of device the game runs on, from what the browser tells: plain data in, so the
+// first graphics preset and layout are tested here (todo/platforms.md, "Platform detection in
+// one place"). The web game's platform/device.ts reads the browser and asks these.
+import { isStrongHeadsetGpu, isWeakMobileGpu } from './gpu.ts';
+import type { GraphicsPreset } from './settings.ts';
+
+/**
+ * A standalone VR headset's browser (Meta Quest, Pico): pointed at with hand controllers,
+ * no keyboard, a phone's GPU. Nothing but the user agent tells it from a computer.
+ */
+export const isHeadsetUserAgent = (ua: string) => /OculusBrowser|PicoBrowser/.test(ua);
+
+/**
+ * An iPhone, iPad or iPod. iPads ask for the desktop site and say Macintosh, with a touch
+ * screen. touchPoints: navigator.maxTouchPoints.
+ */
+export const isIosUserAgent = (ua: string, touchPoints = 0) =>
+  /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1);
+
+export interface DeviceHints {
+  /** A standalone headset's browser (isHeadsetUserAgent). */
+  headset: boolean;
+  /** The main pointer is a finger. */
+  touch: boolean;
+  /** navigator.hardwareConcurrency; 0 or missing reads as 4. */
+  cores?: number;
+  /** Memory in GB (navigator.deviceMemory, Chromium only); undefined when not told. */
+  memory?: number;
+  /** The graphics chip's name, from WebGL; undefined when it cannot be read. */
+  gpu?: string;
+}
+
+/**
+ * A first guess at the graphics preset, before anything is measured. Device details only
+ * hint at speed, so the game also lowers an automatic preset when it runs slowly (App.vue).
+ * Phones with few cores or little memory get low, other phones medium, headsets high from a
+ * Quest 3's chip up (84 fps on High in its flat browser) and medium below (Quest 2), computers
+ * high, but medium for computers with few cores or little memory (weak laptops, often with sharp
+ * screens). A phone whose browser does not tell the memory (Firefox; Chromium over plain HTTP)
+ * gets low when its graphics chip is a budget one (gpu.ts), so it does not start on medium
+ * at a few frames a second.
+ */
+export function presetFor(device: DeviceHints): GraphicsPreset {
+  if (device.headset) return isStrongHeadsetGpu(device.gpu) ? 'high' : 'medium';
+  const cores = device.cores || 4;
+  const memory = device.memory;
+  if (!device.touch) return cores <= 4 || (memory !== undefined && memory <= 4) ? 'medium' : 'high';
+  if (cores <= 4 || (memory !== undefined && memory <= 3)) return 'low';
+  return memory === undefined && isWeakMobileGpu(device.gpu) ? 'low' : 'medium';
+}
+
+export type FormFactor = 'xr' | 'desktop' | 'tablet' | 'phone';
+
+/** The layout: a touch screen's short side (CSS pixels, the same either way up) tells a tablet from a phone. */
+export function formFactorFor(device: Pick<DeviceHints, 'headset' | 'touch'> & { shortSide: number }): FormFactor {
+  if (device.headset) return 'xr';
+  if (!device.touch) return 'desktop';
+  return device.shortSide >= 600 ? 'tablet' : 'phone';
+}
