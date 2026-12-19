@@ -240,7 +240,7 @@ async function startVr() {
   if (!renderer || inVr.value) return;
   reportFrames(); // what was measured belongs to the flat screen
   try {
-    vr = await enterVr(renderer.scene, () => xrRemotes.value, () => {
+    vr = await enterVr(renderer.scene, null, () => {
       reportFrames(); // while vr is still set: the report is VR's
       xrSource.detach();
       if (flatGraphics && flatGraphics !== profile.value.graphics) {
