@@ -30,7 +30,6 @@ is not built yet is greyed out with "Later" in the UI:
         with its level; detail levels fill in the starting areas (design/README.md).
 - [ ] Spots: a `spawns` list in `place.json` (kind, start, heading, pilot, range, default), with
       helpers from runway ends and gates; the game picks one by aircraft. Schema bump.
-- [ ] Flying "Inside an area": every view kept inside a drawn area (the game limits only RC today).
 - [ ] A game link that opens a place to fly outside the dev preview (`?place=`); the tool's
       "Fly in the game" uses the dev preview (`?preview=<slug>&fly`) for now.
 - [ ] Size estimate per tile once sharp areas are world tiles (today it counts the rings).

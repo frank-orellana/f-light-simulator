@@ -207,8 +207,7 @@ export const es: typeof en = {
   },
   areas: {
     flying: 'Vuelo', flyingTip: 'Dónde pueden volar las aeronaves.',
-    anywhere: 'En cualquier sitio', anywhereTip: 'Las vistas de persecución y cabina vuelan donde haya teselas del mundo. Solo el piloto RC en tierra mantiene un alcance.',
-    inside: 'Dentro de un área', insideTip: 'Todas las vistas quedan dentro de un área dibujada (carreras, campos pequeños). Requiere que el juego limite todas las vistas: más adelante.',
+    anywhereTip: 'Las vistas de persecución y cabina vuelan donde haya teselas del mundo. Solo el piloto RC en tierra mantiene un alcance.',
     range: 'Alcance del piloto RC', rangeNone: 'Alrededor del punto del piloto, cuando el lugar lo tenga.',
     rangeText: (half: number, set: boolean) => `Hasta dónde puede volar el piloto en tierra · ±${m(half)}${set ? '' : ' (predeterminado)'}`,
     rangeEditTip: 'Arrastra el cuadrado en el mapa: el centro lo mueve, la esquina lo cambia de tamaño.', rangeResetTip: 'Volver al cuadrado predeterminado alrededor del piloto.',

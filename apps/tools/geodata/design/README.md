@@ -75,7 +75,7 @@ admin pages, not part of building a place.
 | Raw Tile Archive card, "Select tiles" map mode, Saved tile jobs | Storage › Raw downloads (Storage also shows the tile cache by source and place, and frees unused space) |
 | POI panel: identifiers, runways table, taxiways | Place › Airport |
 | Imagery rings & streaming detail (radius, max zoom) | Areas › sharp areas (level, Bundled/Streamed) |
-| Flying area editor | Areas › Flying (Anywhere / Inside an area) and RC pilot range |
+| Flying area editor | Areas › Flying: the RC pilot range |
 | Show taxiways | Scenery › Taxiways (Bundled / Streamed / Off, source) |
 | Built place info (version, files, sources, cache) | Place › Overview |
 | Include buildings/trees/water, world tiles, no cache, clean | Build summary and Build › Advanced |
@@ -126,9 +126,10 @@ z17 44 cm, 228 m · z18 22 cm, 114 m · z19 11 cm, 57 m. A level can't pass the 
 
 ## Flying, trees, taxiways
 
-- **Flying**: *Anywhere* (default) lets chase and cockpit views go wherever world tiles exist; only
-  the RC pilot on the ground keeps a range. *Inside an area* limits every view (races, small fields).
-  Past the bundled world tiles this depends on on-demand world tiles in prod (to-do).
+- **Flying**: chase and cockpit views go wherever world tiles exist; only the RC pilot on the ground
+  keeps a range. *Inside an area* (every view limited to a drawn area) was dropped on purpose
+  (2026-12-18): races and small fields don't need it. Past the bundled world tiles this depends on
+  on-demand world tiles in prod (to-do).
 - **Trees**: *Clear trees from buildings and roads* is on by default. World tiles already do it
   (`treeClearings.ts`); built places still need roads (to-do "Tree exclusion from buildings &
   streets"). Drawn *No trees here* and *Trees here* areas sit on top.

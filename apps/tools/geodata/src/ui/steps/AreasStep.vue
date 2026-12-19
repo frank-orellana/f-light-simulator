@@ -74,10 +74,7 @@ const budgetOptions = [20, 30, 50];
   <StepPanel step="areas">
     <div v-if="error" class="notice err">{{ error }}</div>
     <h3 :data-tip="t.areas.flyingTip">{{ t.areas.flying }}</h3>
-    <div class="seg2">
-      <button class="on" :data-tip="t.areas.anywhereTip">{{ t.areas.anywhere }}</button>
-      <button disabled :data-tip="t.areas.insideTip">{{ t.areas.inside }} <span class="tag">{{ t.common.later }}</span></button>
-    </div>
+    <p class="hint">{{ t.areas.anywhereTip }}</p>
     <div class="tool" style="margin-top:8px">
       <span class="ic" style="background:#ffedd5">🧍</span>
       <div class="m">

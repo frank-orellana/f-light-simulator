@@ -205,8 +205,7 @@ export const en = {
   },
   areas: {
     flying: 'Flying', flyingTip: 'Where aircraft may fly.',
-    anywhere: 'Anywhere', anywhereTip: 'Chase and cockpit views fly wherever world tiles exist. Only the RC pilot on the ground keeps a range.',
-    inside: 'Inside an area', insideTip: 'Every view stays inside a drawn area (races, small fields). Needs the game to limit every view: later.',
+    anywhereTip: 'Chase and cockpit views fly wherever world tiles exist. Only the RC pilot on the ground keeps a range.',
     range: 'RC pilot range', rangeNone: 'Around the pilot spot, once the place has one.',
     rangeText: (half: number, set: boolean) => `How far the ground pilot can fly · ±${m(half)}${set ? '' : ' (default)'}`,
     rangeEditTip: 'Drag the square on the map: the middle moves it, the corner sizes it.', rangeResetTip: 'Back to the default square around the pilot.',
