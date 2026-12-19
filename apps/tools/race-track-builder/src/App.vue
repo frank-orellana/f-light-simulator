@@ -732,6 +732,13 @@ aside { overflow: auto; padding: 8px; background: #101820; }
 .left { grid-area: left; border-right: 1px solid #2c3d4e; }
 .right { grid-area: right; border-left: 1px solid #2c3d4e; }
 .view { grid-area: view; position: relative; min-width: 0; min-height: 0; }
+/* A phone or a narrow window: the 3D view under the toolbar, the panels below it, the page scrolls. */
+@media (max-width: 900px) {
+  .builder { height: auto; grid-template: 'bar' auto 'view' 60vh 'left' auto 'right' auto / minmax(0, 1fr); }
+  .group { flex-wrap: wrap; }
+  aside { overflow: visible; min-width: 0; }
+  .left, .right { border: 0; border-top: 1px solid #2c3d4e; }
+}
 canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
 .help {
   position: absolute; left: 8px; bottom: 8px; right: 8px; margin: 0; padding: 4px 8px; border-radius: 6px;
