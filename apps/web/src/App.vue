@@ -56,6 +56,7 @@ import { deviceMemory, guessPreset, isHeadset, prefersTouch } from './platform/d
 import { createFrameStats } from './platform/frameStats';
 import { createViewCosts } from './platform/viewCosts';
 import { browserSummary, reportError, setTelemetryEnabled, telemetryInstallId, track } from './platform/telemetry';
+import { crashCrumb } from './platform/errors';
 import { debug, errorLog } from './platform/debug';
 import { nextView, startRenderer, VIEWS, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { treeShape } from '@f-light/core/trees';
@@ -136,6 +137,7 @@ const loaded = ref(false);
  * which pauses there; Back to <run> or Resume closes it again.
  */
 const flying = ref(false);
+watch(flying, (on) => crashCrumb('screen', on ? 'flight' : 'menu'), { immediate: true }); // for a crash report
 const hasFlown = ref(false); // the start screen can then be closed to resume that flight
 const firstVisit = ref(false); // never played: the start menu opens on the modes
 const graphicsFailed = ref(false);
@@ -1103,6 +1105,9 @@ async function startFlight(choice: FlightChoice) {
   }
   flying.value = true;
   hasFlown.value = true;
+  crashCrumb('flight', [choice.mode, choice.aircraft, choice.map ?? profile.value.flight.map, choice.track ?? choice.tutorial ?? '']
+    .filter(Boolean).join(' '));
+  crashCrumb('graphics', presetOf(profile.value.graphics));
   track({
     type: 'session_start', aircraft: choice.aircraft, mode: choice.mode,
     assist: session.assist,

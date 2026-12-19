@@ -1,4 +1,5 @@
 import type { App } from 'vue';
+import { CRASH_KEYS } from '@f-light/core/telemetry';
 import { reportError } from './telemetry';
 
 const MAX_JSON = 4096; // characters of a thrown non-Error object worth keeping
@@ -93,6 +94,36 @@ export function installErrorReporting(app: App) {
     reportError({ level: 'error', code: 'unhandled_rejection', message: describeError(e.reason) });
   });
   watchForCrashes();
+  crashCrumb(CRASH_KEYS.version, __APP_VERSION__);
+}
+
+/** window.crashReport (Chrome and Edge): kept by the browser and sent with a crash report. */
+interface CrashReportContext {
+  initialize(bytes: number): Promise<void> | void;
+  set(key: string, value: string): void;
+  delete(key: string): void;
+}
+const CRUMB_BYTES = 256; // the most one value may hold
+let crumbs: Promise<CrashReportContext | undefined> | undefined;
+
+/**
+ * Leaves a breadcrumb (what the player was doing) that the browser sends with a crash report
+ * if the page crashes: the screen, the aircraft, the map. Undefined removes it. A no-op in
+ * browsers without the API.
+ */
+export function crashCrumb(key: string, value: string | undefined) {
+  crumbs ??= (async () => {
+    const api = (window as { crashReport?: CrashReportContext }).crashReport;
+    if (!api) return undefined;
+    await api.initialize(CRUMB_BYTES);
+    return api;
+  })().catch(() => undefined);
+  void crumbs.then((api) => {
+    try {
+      if (value === undefined) api?.delete(key);
+      else api?.set(key, value.slice(0, CRUMB_BYTES));
+    } catch { /* not initialized, or over the size */ }
+  });
 }
 
 const ALIVE_KEY = 'f-light.alive'; // page id -> last heartbeat, of pages open and on screen

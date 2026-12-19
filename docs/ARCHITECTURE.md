@@ -41,7 +41,14 @@ layout), `session_start`, and `error` (level warning/error/fatal, code, message,
 browser and GPU), which the server stores in its own `errors` table. Report errors with
 `reportError()` in `apps/web/src/platform/telemetry.ts`. `platform/errors.ts` reports uncaught
 errors (codes `uncaught`, `unhandled_rejection`, `vue`); others in use: `shader_compile`,
-`profile_load`, `profile_save`. See apps/server/README.md for queries and deploying.
+`profile_load`, `profile_save`, `load_stuck` (a model still loading after 30 s).
+**Crashes**, where a page can report nothing itself: each page on screen keeps a heartbeat in
+localStorage, and the next page to start reports a stale one as `crash` (every browser).
+Chrome and Edge also send their own crash report (`crash_oom`, `crash_unresponsive`) to
+`POST /v1/reports`, named by the `Reporting-Endpoints` header (vite.config.ts; a release build
+writes it into `_headers`), with breadcrumbs from `crashCrumb()` (screen, flight, graphics).
+Those need a secure page: localhost or https, not a phone on the LAN over http.
+See apps/server/README.md for queries and deploying.
 
 ## Performance
 

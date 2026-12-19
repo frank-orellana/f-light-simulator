@@ -3,7 +3,7 @@ import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
-import { defineConfig, type Connect, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { placesDevPath } from './placesProxy.ts';
 
@@ -121,13 +121,32 @@ const devPerf = (): Plugin => {
   };
 };
 
+/**
+ * Chrome and Edge send a crash report (out of memory, a hung page) to the endpoint the page's
+ * Reporting-Endpoints header names: the API's /v1/reports. Only from a secure page (localhost
+ * or https), and only to https or localhost. Dev and preview send the header themselves; a
+ * build with an absolute API writes it into _headers (Cloudflare Pages) beside index.html.
+ */
+const crashReports = (api: string | undefined): Plugin => {
+  const header = (url: string) => `crash-reporting="${url}/v1/reports"`;
+  return {
+    name: 'crash-reports',
+    configureServer: (server) => { server.middlewares.use((_req, res, next) => { res.setHeader('Reporting-Endpoints', header('/api')); next(); }); },
+    configurePreviewServer: (server) => { server.middlewares.use((_req, res, next) => { res.setHeader('Reporting-Endpoints', header('/api')); next(); }); },
+    generateBundle() {
+      if (!api || !/^https:\/\//.test(api)) return;
+      this.emitFile({ type: 'asset', fileName: '_headers', source: `/*\n  Reporting-Endpoints: ${header(api.replace(/\/$/, ''))}\n` });
+    },
+  };
+};
+
 // pnpm dev uses the sibling simple-i18n-ts source when present; builds use the npm package.
 const i18nLib = fileURLToPath(new URL('../../../simple-i18n-ts', import.meta.url));
 const useLocalI18n = existsSync(`${i18nLib}/src/i18n.ts`);
 
 export default defineConfig(({ command, mode }) => ({
   base: './',
-  plugins: [vue(), devVersion(), treeSet(), missingFiles(), renderReload(), devPerf()],
+  plugins: [vue(), devVersion(), treeSet(), missingFiles(), renderReload(), devPerf(), crashReports(['preview', 'offline', 'android'].includes(mode) ? undefined : loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_').VITE_API_URL)],
   define: {
     __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()),
     // Keep preview traffic on the local Worker even with a release API in the environment, and
