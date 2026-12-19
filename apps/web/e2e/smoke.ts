@@ -30,8 +30,8 @@ const option = (name: string) => {
   const at = args.indexOf(name);
   return at < 0 ? undefined : args[at + 1] && !args[at + 1].startsWith('--') ? args[at + 1] : '';
 };
-const engine = (option('--browser') || 'chromium') as Engine;
-if (!(engine in ENGINES)) throw new Error(`unknown --browser ${engine}: use chromium, firefox or webkit`);
+const engine = (option('--browser') ?? 'chromium') as Engine;
+if (!Object.hasOwn(ENGINES, engine)) throw new Error(`unknown --browser ${engine}: use chromium, firefox or webkit`);
 const previewOption = option('--preview');
 const previewPort = previewOption === undefined ? undefined : previewOption || '4173';
 const server = previewPort ? undefined : await preview({ root, logLevel: 'warn', preview: { port: 4317, host: '127.0.0.1' } });

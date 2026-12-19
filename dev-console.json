@@ -69,7 +69,7 @@
     },
     "preview:smoke": {
       "summary": "Runs an automated Playwright smoke test against an already-running preview server and local API.",
-      "details": "Checks that the preview bundle loads, talks to the local API, and flies without errors. Requires Playwright Chromium.",
+      "details": "Checks that the preview bundle loads, talks to the local API, and flies without errors. Install the selected Playwright browser first.",
       "category": "quality",
       "runnable": true,
       "supportsArgs": true,
@@ -79,6 +79,16 @@
           "description": "Optional port number if preview started on a port other than 4173.",
           "default": "4173",
           "example": "4174"
+        },
+        {
+          "name": "--browser",
+          "description": "Playwright engine (chromium, firefox or webkit).",
+          "default": "chromium",
+          "example": "webkit"
+        },
+        {
+          "name": "--headed",
+          "description": "Show the browser window. Firefox needs this for software WebGL."
         }
       ],
       "examples": ["", "4174"]
