@@ -187,11 +187,22 @@ async function profile() {
   await cpu(cdp, wait);
   if (moving) await call('show', scene);
   await garbage(cdp, wait);
+  // The meshes the main camera drew: the last camera can be another one (the radio screen's).
+  await page.evaluate(`new Promise((done) => {
+    const scene = __bench.scene();
+    const seen = scene.onAfterActiveMeshesEvaluationObservable.add(() => {
+      if (scene.activeCamera?.name !== 'camera') return;
+      const active = scene.getActiveMeshes();
+      globalThis.__mainDrawn = active.data.slice(0, active.length);
+      scene.onAfterActiveMeshesEvaluationObservable.remove(seen);
+      done();
+    });
+  })`);
   console.log(await page.evaluate<string>(`(() => {
     const scene = __bench.scene(), textures = scene.getEngine().getLoadedTexturesCache();
     const size = (t) => t.width * t.height * Math.max(1, t.depth || 1);
     const kinds = {}, kind = (m) => m.name.replace(/@.*/, '').replace(/[-\\d.,]+/g, '#');
-    const candidates = scene.getActiveMeshCandidates(), active = scene.getActiveMeshes();
+    const candidates = scene.getActiveMeshCandidates(), drawn = globalThis.__mainDrawn;
     const group = (mesh) => kinds[kind(mesh)] ??= { looked: 0, drawn: 0, disabled: 0, hidden: 0 };
     // Check whether filtering hidden pools or tiles earlier could shrink the scan.
     for (let i = 0; i < candidates.length; i++) {
@@ -200,12 +211,12 @@ async function profile() {
       if (!mesh.isEnabled()) k.disabled++;
       else if (!mesh.isVisible) k.hidden++;
     }
-    for (let i = 0; i < active.length; i++) group(active.data[i]).drawn++;
+    for (const mesh of drawn) group(mesh).drawn++;
     const skipped = (k) => k.disabled || k.hidden ? ' (disabled ' + k.disabled + ', enabled but invisible ' + k.hidden + ')' : '';
     return '\\n## Textures, the largest\\n' + textures.sort((a, b) => size(b) - size(a)).slice(0, ${top})
       .map((t) => '  ' + (t.width + '×' + t.height).padEnd(12) + (t.generateMipMaps ? 'mipmaps  ' : '         ') + (t.label || t.url || '(drawn by the game)').slice(0, 90)).join('\\n')
-      + '\\n\\n## Meshes: drawn by the last camera / looked through (' + active.length + ' / ' + candidates.length + ', ' + scene.meshes.length + ' in the scene)\\n'
-      + Object.entries(kinds).sort((a, b) => b[1].looked - a[1].looked).slice(0, ${top})
+      + '\\n\\n## Meshes: drawn by the main camera / looked through (' + drawn.length + ' / ' + candidates.length + ', ' + scene.meshes.length + ' in the scene)\\n'
+      + Object.entries(kinds).sort((a, b) => b[1].drawn - a[1].drawn || b[1].looked - a[1].looked).slice(0, ${top})
         .map(([name, k]) => '  ' + (k.drawn + ' / ' + k.looked).padEnd(12) + name + skipped(k)).join('\\n');
   })()`));
 }
