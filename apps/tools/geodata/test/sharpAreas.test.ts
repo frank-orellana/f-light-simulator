@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { planAreas, starterAreas, validAreas, type SharpArea } from '../src/place/sharpAreas.ts';
-import { ancestorTile, tileName, WORLD_TILES } from '../src/place/simCore.ts';
+import { ancestorTile, tileName, tileRect, WORLD_TILES } from '../src/place/simCore.ts';
 import { isValidDynamicTile } from '../src/place/onDemandTiles.ts';
 
 const origin = { lat: 42.097499, lon: -70.67302, elevation: 2.7 };
@@ -46,6 +46,21 @@ test('suggestions cover distinct starts, runway shoulders, approaches and the st
   assert.equal(starterAreas('field', 'high', [], spots)[0].zoom, 17);
   assert.equal(starterAreas('city', 'medium', [], spots).length, 4);
   assert.equal(starterAreas('nature', 'hero', [], spots)[2].shape, 'polygon');
+});
+
+test('local terrain replaces only fully covered tiles, including for partially overlapping areas', () => {
+  const reach = 7168;
+  const areas: SharpArea[] = [circle, { ...paint, points: [[reach + 100, 0]] }];
+  const full = planAreas(origin, areas, 'high', 20);
+  const local = planAreas(origin, areas, 'high', 20, reach);
+  assert.deepEqual(local.photos, full.photos);
+  assert.ok(local.terrain.length < full.terrain.length);
+  assert.deepEqual(local.terrain, full.terrain.filter(t => {
+    const r = tileRect(origin, t);
+    return Math.max(-r.x0, r.x1, -r.z0, r.z1) > reach;
+  }));
+  assert.ok(local.terrain.some(t => t.z === 15));
+  assert.ok(planAreas(origin, [circle], 'high', 20, reach).terrain.every(t => t.z < 15));
 });
 
 test('bad geometry and excessive downloads are rejected before fetching', () => {

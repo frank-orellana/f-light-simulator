@@ -72,14 +72,21 @@ const radius = ([[x, z], [a, b]]: Point[]) => Math.hypot(a - x, b - z);
 
 /** Compile the same coverage for the builder and its estimate. Walk from coarse to fine
  * so a large shape hits the package limit before enumerating millions of leaf tiles. */
-export function planAreas(origin: GeoPoint, areas: SharpArea[], tier: PlaceTier = 'high', native?: number) {
+export function planAreas(origin: GeoPoint, areas: SharpArea[], tier: PlaceTier = 'high', native?: number, localReach = 0) {
   if (!validAreas(areas)) throw new Error('Invalid sharp areas');
   const photos = new Map<string, TileKey>(), terrain = new Map<string, TileKey>();
   const zones: PlaceDetailZone[] = [], polygons: PlaceDetailPolygon[] = [], painted = new Map<string, TileKey>();
   function add(t: TileKey) {
     if (photos.size >= 4096 && !photos.has(tileName(t))) throw new Error('Sharp areas exceed 4096 tiles');
     photos.set(tileName(t), t);
-    if (t.z <= MAX_TERRAIN_ZOOM) terrain.set(tileName(t), t);
+    // Match worldTerrain.insideLocal. The local ground and physics already use
+    // terrain.bin there. Keep every boundary-crossing tile and its coarser parents.
+    if (t.z > MAX_TERRAIN_ZOOM) return;
+    if (localReach > 0) {
+      const r = tileRect(origin, t);
+      if (r.x0 >= -localReach && r.x1 <= localReach && r.z0 >= -localReach && r.z1 <= localReach) return;
+    }
+    terrain.set(tileName(t), t);
   }
   const at = (p: Point, zoom: number) => tileOf(...localToGeo(origin, ...p), zoom);
   for (const a of areas) {

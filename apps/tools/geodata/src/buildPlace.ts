@@ -328,13 +328,14 @@ const defaultZones: PlaceDetailZone[] | undefined = (() => {
 })();
 const tier = (tierFlag ?? place.tier) as PlaceTier | undefined;
 if (drawn.some(a => a.bundled) && imagerySourceId && !source) throw new Error(`No tile source for ${imagerySourceId}`);
-const plan = planAreas(origin, drawn, tier, source?.maxZoom);
+const outDir = join(placesDir, place.slug);
+const localTerrain = doStep('terrain') || (!clean && existsSync(join(outDir, 'terrain.bin')));
+const plan = planAreas(origin, drawn, tier, source?.maxZoom, localTerrain ? TERRAIN_HALF : 0);
 const detailZones = drawn.length ? plan.zones : defaultZones;
 const detailPolygons = drawn.length ? plan.polygons : place.detailPolygons;
 const detailTiles = drawn.length ? plan.painted : place.detailTiles;
 placeDetailAreas({ id: code, tier, detailZones, detailPolygons, detailTiles });
 
-const outDir = join(placesDir, place.slug);
 const manifestPath = join(outDir, 'place.json');
 const previous = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) as PlaceManifest : undefined;
 if (!stepAsked('ground') && (drawn.length || existsSync(join(outDir, 'tiles')))) throw new Error('Sharp areas require the ground build step');

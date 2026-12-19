@@ -7,6 +7,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { BUILD_CACHE, DATA, PLACES_DIR, ROOT, TILES_DIR, WEB_PLACES_DIR } from './paths.ts';
 import { loadBuiltPlaces, getPoiDetail, type BuiltPlaceInfo } from './poi.ts';
 import { PLACE_SCHEMA, type PlaceManifest } from './place/manifest.ts';
+import { TERRAIN_HALF } from './place/terrain.ts';
 import { planAreas, starterAreas } from './place/sharpAreas.ts';
 import { resolveSourcesById } from './place/worldImagery.ts';
 import { tileName, TIER_MAX_ZOOM } from './place/simCore.ts';
@@ -186,7 +187,7 @@ export async function estimateNextBuild(s: PlaceSettings, airportRadius_m: numbe
   });
   const files: EstimatedFile[] = [];
   if (s.sharpAreas?.length) {
-    const plan = planAreas({ ...origin, elevation: 0 }, s.sharpAreas, s.tier, native);
+    const plan = planAreas({ ...origin, elevation: 0 }, s.sharpAreas, s.tier, native, TERRAIN_HALF);
     for (const [prefix, tiles, suffix, fallback] of [
       ['tiles/imagery/', plan.photos, '.jpg', 50000], ['tiles/terrain/', plan.terrain, '.bin', 16000],
     ] as const) {
