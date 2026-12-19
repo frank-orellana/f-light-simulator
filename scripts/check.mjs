@@ -32,11 +32,14 @@ const run = ([name, command]) => new Promise((resolve) => {
   const child = spawn(command, { cwd: root, shell: true });
   child.stdout.on('data', (d) => { output += d; });
   child.stderr.on('data', (d) => { output += d; });
-  child.on('close', (code) => {
+  child.on('error', (error) => { output += `\n${error.message}\n`; });
+  child.on('close', (code, signal) => {
+    const passed = code === 0;
+    if (signal) output = `Terminated by ${signal}\n${output}`;
     const seconds = ((Date.now() - started) / 1000).toFixed(0);
     const tests = [...output.matchAll(/(?:ℹ|#) (pass|fail) (\d+)/g)].map(([, what, n]) => `${n} ${what}`).join(', ');
-    console.log(`${code ? 'FAIL' : 'ok  '} ${name.padEnd(20)} ${seconds.padStart(3)} s${tests ? `  ${tests}` : ''}`);
-    resolve(code ? { name, command, output } : undefined);
+    console.log(`${passed ? 'ok  ' : 'FAIL'} ${name.padEnd(20)} ${seconds.padStart(3)} s${tests ? `  ${tests}` : ''}`);
+    resolve(passed ? undefined : { name, command, output });
   });
 });
 
