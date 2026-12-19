@@ -63,7 +63,9 @@ if (full && !failed.length) {
 function worth(output) {
   const lines = output.split('\n');
   const from = lines.findIndex((text) => /failing tests:/.test(text));
-  return (from < 0 ? lines : lines.slice(from)).slice(0, 120).join('\n');
+  if (from >= 0) return lines.slice(from, from + 120).join('\n');
+  if (lines.length <= 120) return output;
+  return [...lines.slice(0, 10), '...', ...lines.slice(-109)].join('\n');
 }
 for (const { name, command, output } of failed) console.log(`\n== ${name}: ${command}\n${worth(output)}`);
 process.exit(failed.length ? 1 : 0);
