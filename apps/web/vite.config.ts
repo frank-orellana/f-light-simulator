@@ -70,12 +70,12 @@ const missingFiles = (): Plugin => ({
  * under it reported "program is null" until a reload.
  */
 const renderReload = (): Plugin => {
-  const render = fileURLToPath(new URL('src/render/', import.meta.url));
+  const render = fileURLToPath(new URL('src/render/', import.meta.url)).replaceAll('\\', '/');
   return {
     name: 'render-reload',
     apply: 'serve',
     handleHotUpdate({ file, server }) {
-      if (!file.startsWith(render)) return;
+      if (!file.replaceAll('\\', '/').startsWith(render)) return;
       server.ws.send({ type: 'full-reload' });
       return [];
     },

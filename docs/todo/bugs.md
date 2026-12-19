@@ -56,8 +56,6 @@ Known issues, to deal with later:
 ## Housekeeping (2026-12-19 audit)
 
 - [ ] **Web runtime reliability & leaks:**
-      - [ ] Fix Windows `renderReload` HMR plugin (`apps/web/vite.config.ts`) path comparison
-        (`fileURLToPath` backslashes vs Vite forward slashes).
       - [ ] Handle `Error: WebGL not supported` gracefully in `apps/web/src/ui/AircraftPreview.vue`
         (stop re-throwing and stop 30 s `load_stuck` timer when WebGL is unavailable) and
         `apps/web/src/App.vue` (`startRendering()`).
