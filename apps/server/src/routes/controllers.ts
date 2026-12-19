@@ -150,9 +150,11 @@ export function controllerRoutes({ stores, now, controllerAccess }: AppDeps) {
     if (!list.some((r) => r.id === id)) return apiError(c, 404, 'not_found');
     const { removed, updated } = removeRecord(current, kind, id);
     const t = now();
-    await store.remove(removed.map((e) => ({ kind: e.kind, id: e.value.id })));
-    await store.put(updated.map((e) => ({ kind: e.kind, value: { ...e.value, editedBy: 'owner', updatedAt: t } } as Entry)));
-    if (kind === 'model') await store.removeImage(id);
+    await store.apply({
+      remove: removed.map((e) => ({ kind: e.kind, id: e.value.id })),
+      put: updated.map((e) => ({ kind: e.kind, value: { ...e.value, editedBy: 'owner', updatedAt: t } } as Entry)),
+      removeImage: kind === 'model' ? id : undefined,
+    });
     return c.json({ removed: removed.length, updated: updated.length });
   });
 
@@ -180,10 +182,9 @@ export function controllerRoutes({ stores, now, controllerAccess }: AppDeps) {
     const current = await store.all();
     const model = current.models.find((m) => m.id === id);
     if (!model) return apiError(c, 404, 'not_found');
-    await store.removeImage(id);
     const { image: _, ...rest } = model;
     const value = { ...rest, editedBy: 'owner' as const, updatedAt: now() };
-    await store.put([{ kind: 'model', value }]);
+    await store.apply({ put: [{ kind: 'model', value }], removeImage: id });
     return c.json(value);
   });
 

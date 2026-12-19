@@ -230,6 +230,29 @@ for (const [name, make] of storeCases) {
     };
     assert.equal((await change('schedule', 'https://untrusted.example')).status, 403);
     assert.equal((await change('schedule', ORIGIN, 'another')).status, 409);
+    const badDelJson = await app.request(BASE_URL + '/v1/account/deletion', {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
+      body: '{bad',
+    });
+    assert.equal(badDelJson.status, 400);
+    assert.deepEqual(await badDelJson.json(), { error: 'bad_json' });
+    const bigDel = await app.request(BASE_URL + '/v1/account/deletion', {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
+      body: JSON.stringify({ userId, action: 'schedule', pad: 'x'.repeat(600) }),
+    });
+    assert.equal(bigDel.status, 413);
+    assert.deepEqual(await bigDel.json(), { error: 'too_large' });
+    for (const [method, path, body] of [
+      ['POST', '/v1/account/install', { installId: INSTALL_ID }],
+      ['PATCH', '/v1/account/identity', { displayName: 'New Name' }],
+      ['POST', '/v1/account/password', { newPassword: 'another-valid-password' }],
+    ] as const) {
+      const evilOrigin = await app.request(BASE_URL + path, {
+        method, headers: { 'content-type': 'application/json', origin: 'https://evil.example', cookie },
+        body: JSON.stringify(body),
+      });
+      assert.equal(evilOrigin.status, 403, `${method} ${path} should block untrusted Origin`);
+    }
     assert.equal(await deadline(), null);
     const week = 7 * 86400000;
     const savedClock = clock;

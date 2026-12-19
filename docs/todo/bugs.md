@@ -98,10 +98,8 @@ Known issues, to deal with later:
         per-frame `plane.getDescendants()` rescans in `training.ts` when a callout has no matching
         mesh.
 - [ ] **Server validation, auth & database hygiene (`apps/server`):**
-      - [ ] Fix remaining route/store edge cases & test gaps (`account.ts` 413 JSON `onError` /
-        malformed JSON 400 / `Origin` checks, `events.ts` rate-limit before `countSkipped`,
-        `controllers.ts` atomic deletes, `d1/authStore.ts` N+1 joins, tests for
-        handle/identity/password/OTP/cron).
+      - [ ] Fix `d1/authStore.ts` N+1 joins and expand server tests for
+        handle/identity/password/OTP/cron.
 - [ ] **Checks, dev tools, single-format rule & docs hygiene:**
       - [ ] Include `@f-light/desktop` (with `tsconfig.json` & `build`) and
         `apps/web/e2e/profileSync.test.ts` (avoiding full Babylon dep re-optimization in Vite SSR)
