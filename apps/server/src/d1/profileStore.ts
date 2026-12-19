@@ -39,13 +39,14 @@ export function d1ProfileStore(db: D1Like): ProfileStore {
       }
 
       if (expectedUpdatedAt === 0) {
-        const res = await db.prepare(`INSERT OR IGNORE INTO user_profiles (user_id, version, updated_at, body)
-          VALUES (?, ?, ?, ?)`,
+        const res = await db.prepare(`INSERT INTO user_profiles (user_id, version, updated_at, body)
+          VALUES (?, ?, ?, ?)
+          ON CONFLICT (user_id) DO NOTHING`,
         ).bind(userId, profile.version, profile.updatedAt, body).run();
         if (res.meta.changes > 0) return { saved: true, record };
         const current = await get(userId);
         if (current) return { saved: false, current };
-        return { saved: true, record };
+        throw new Error(`Failed to save profile for user ${userId}`);
       }
 
       const res = await db.prepare(`UPDATE user_profiles
@@ -58,11 +59,14 @@ export function d1ProfileStore(db: D1Like): ProfileStore {
       if (current) return { saved: false, current };
 
       // Row did not exist yet (e.g. cleared externally): insert atomically if still absent.
-      const ins = await db.prepare(`INSERT OR IGNORE INTO user_profiles (user_id, version, updated_at, body)
-        VALUES (?, ?, ?, ?)`,
+      const ins = await db.prepare(`INSERT INTO user_profiles (user_id, version, updated_at, body)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT (user_id) DO NOTHING`,
       ).bind(userId, profile.version, profile.updatedAt, body).run();
       if (ins.meta.changes > 0) return { saved: true, record };
-      return { saved: false, current: (await get(userId))! };
+      const after = await get(userId);
+      if (after) return { saved: false, current: after };
+      throw new Error(`Failed to save profile for user ${userId}`);
     },
 
     async linkInstall(userId: string, installId: string, linkedAt: number) {

@@ -264,3 +264,42 @@ test('a tab saving takes the other tab\'s layouts and graphics when it changed n
   assert.deepEqual(saved.graphics, stored.graphics);
   assert.equal(saved.stickMode, 3);
 });
+
+test('migrateProfile drops unknown fields on v1 and v2 and skips null or non-object entries', () => {
+  const v2 = migrateProfile({
+    version: 2,
+    extra: 'drop-me',
+    language: 'es',
+    updatedAt: 123.9,
+    flight: { aircraft: 'tourer', mode: 'race', map: 'marshfield', bogus: true },
+    controllers: {
+      good: radioCalibrated,
+      badNull: null,
+      badArr: [],
+      badStr: 'oops',
+    },
+    layoutsByForm: {
+      phone: { touch: 'off', osd: {} },
+      tablet: null,
+      desktop: [],
+    },
+  });
+  assert.equal('extra' in v2, false);
+  assert.equal('bogus' in v2.flight, false);
+  assert.equal(v2.updatedAt, 123);
+  assert.deepEqual(Object.keys(v2.controllers), ['good']);
+  assert.deepEqual(Object.keys(v2.layoutsByForm ?? {}), ['phone']);
+
+  const v1 = migrateProfile({
+    version: 1,
+    unknownV1: 42,
+    mappings: {
+      good: radioCalibrated.mapping,
+      badNull: null,
+      badNum: 7,
+    },
+  });
+  assert.equal('unknownV1' in v1, false);
+  assert.equal('mappings' in v1, false);
+  assert.deepEqual(Object.keys(v1.controllers), ['good']);
+});

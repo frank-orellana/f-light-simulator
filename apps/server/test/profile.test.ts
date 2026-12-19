@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { registrationCookie } from './eligibility.ts';
 import assert from 'node:assert/strict';
-import { defaultProfile, type Profile } from '@f-light/core/profile';
+import { cloudProfile, defaultProfile, type Profile } from '@f-light/core/profile';
 import { mergeProfile } from '@f-light/core/profileMerge';
 import { recordTutorialCompletion } from '@f-light/core/progress';
 import { createApp } from '../src/app.ts';
@@ -77,6 +77,11 @@ for (const [name, make] of storeCases) {
       headers: { 'content-type': 'application/json', cookie },
       body: JSON.stringify({ profile: { version: 99 } }),
     })).status, 400);
+    assert.equal((await app.request(`${BASE_URL}/v1/profile`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ profile: defaultProfile(), expectedUpdatedAt: Number.MAX_SAFE_INTEGER }),
+    })).status, 400);
 
     // First save with expectedUpdatedAt: 0 succeeds
     const profile1: Profile = { ...defaultProfile(), language: 'es', soundVolume: 0.4 };
@@ -137,6 +142,30 @@ for (const [name, make] of storeCases) {
       completedAt: saved1.updatedAt, bestScore: 92, bestTime: 45,
     });
     assert.deepEqual(restored.profile.progress.achievements, profile1.progress.achievements);
+
+    // Unknown fields are stripped, null controllers skipped, and far-future updatedAt clamped.
+    const skewed = {
+      ...defaultProfile(),
+      language: 'en',
+      updatedAt: clock + 365 * 86400_000,
+      extraSecret: 'strip-me',
+      controllers: { bad: null },
+    };
+    const saveSkewed = await app.request(`${BASE_URL}/v1/profile`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ profile: skewed, expectedUpdatedAt: saved2.updatedAt }),
+    });
+    assert.equal(saveSkewed.status, 200);
+    const savedSkewed = await saveSkewed.json() as typeof saved1;
+    assert.equal('extraSecret' in savedSkewed.profile, false);
+    assert.deepEqual(savedSkewed.profile.controllers, {});
+    assert.equal(savedSkewed.updatedAt, clock + 5 * 60 * 1000);
+    clock = savedSkewed.updatedAt;
+
+    if (db) {
+      await assert.rejects(() => stores.profiles.save('nonexistent-user', cloudProfile(defaultProfile()), 0));
+    }
 
     // Link telemetry install id (rejects non-UUID, normalizes case, idempotent)
     assert.equal((await app.request(`${BASE_URL}/v1/account/install`, {

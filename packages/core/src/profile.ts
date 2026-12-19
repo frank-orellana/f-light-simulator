@@ -54,13 +54,40 @@ export type FormFactor = 'phone' | 'tablet' | 'desktop' | 'xr';
 type Layout = Pick<Profile, 'touch' | 'osd'>;
 type Layouts = Partial<Record<FormFactor, Layout>>;
 
-function normalizeLayouts(raw: Layouts): Layouts {
+function normalizeLayouts(raw: unknown): Layouts | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const input = raw as Record<string, unknown>;
   const layouts: Layouts = {};
+  let count = 0;
   for (const form of ['phone', 'tablet', 'desktop', 'xr'] as const) {
-    const value = raw[form];
-    if (value) layouts[form] = { touch: value.touch === 'off' ? 'off' : 'on', osd: normalizeOsd(value.osd) };
+    const value = input[form];
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      const entry = value as { touch?: unknown; osd?: unknown };
+      layouts[form] = { touch: entry.touch === 'off' ? 'off' : 'on', osd: normalizeOsd(entry.osd) };
+      count++;
+    }
   }
-  return layouts;
+  return count > 0 ? layouts : undefined;
+}
+
+const KNOWN_FLIGHT_MODES = ['freeflight', 'training', 'race', 'mission'] as const;
+const KNOWN_ASSIST_LEVELS = ['easy', 'trainer', 'sport', 'acro'] as const;
+
+function normalizeFlight(raw: unknown): Profile['flight'] {
+  const base = defaultProfile().flight;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+  const f = raw as Record<string, unknown>;
+  const out: Profile['flight'] = {
+    aircraft: typeof f.aircraft === 'string' && f.aircraft.trim() ? f.aircraft.trim() : base.aircraft,
+    mode: KNOWN_FLIGHT_MODES.includes(f.mode as FlightMode) ? f.mode as FlightMode : base.mode,
+  };
+  if (typeof f.map === 'string' && f.map.trim()) out.map = f.map.trim();
+  else if (base.map !== undefined) out.map = base.map;
+  if (KNOWN_ASSIST_LEVELS.includes(f.assist as AssistLevel)) out.assist = f.assist as AssistLevel;
+  if (typeof f.tutorial === 'string' && f.tutorial.trim()) out.tutorial = f.tutorial.trim();
+  if (typeof f.track === 'string' && f.track.trim()) out.track = f.track.trim();
+  if (typeof f.realistic === 'boolean') out.realistic = f.realistic;
+  return out;
 }
 
 /** Local play state. Cloud profiles omit device settings and group layouts by form factor. */
@@ -135,8 +162,16 @@ export function calibrationModel(key: string) {
 }
 
 /** Re-key raw Gamepad IDs from before 0.3 without collapsing scoped calibrations. */
-const byModel = (controllers: Record<string, ControllerProfile>) =>
-  Object.fromEntries(Object.entries(controllers).map(([id, c]) => [calibrationModel(id) === id ? controllerKey(id) : id, withValidMode(c)]));
+function byModel(controllers: unknown): Record<string, ControllerProfile> {
+  if (!controllers || typeof controllers !== 'object' || Array.isArray(controllers)) return {};
+  const out: Record<string, ControllerProfile> = {};
+  for (const [id, c] of Object.entries(controllers as Record<string, unknown>)) {
+    if (!c || typeof c !== 'object' || Array.isArray(c)) continue;
+    const key = calibrationModel(id) === id ? controllerKey(id) : id;
+    out[key] = withValidMode(c as ControllerProfile);
+  }
+  return out;
+}
 /** Drops a stored mode that isn't one (it then reads as Mode 2). */
 function withValidMode({ mode, ...c }: ControllerProfile): ControllerProfile {
   return isStickMode(mode) ? { ...c, mode } : c;
@@ -282,32 +317,53 @@ export function selectRealism(profile: Profile, realistic: boolean) {
 
 /** Brings a stored profile of any known version up to date; anything else gives the default. */
 export function migrateProfile(saved: unknown): Profile {
-  const p = saved as { version?: number; mappings?: Record<string, Mapping> } | null;
-  if (p?.version === 2) {
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return defaultProfile();
+  const p = saved as { version?: unknown; mappings?: unknown };
+  if (p.version === 2) {
     // lookStays (one day on 2026-12-15) became lookMode 'stay'.
-    const { lookStays, ...saved } = p as Partial<Profile> & { lookStays?: unknown };
+    const s = p as Partial<Record<keyof Profile | 'lookStays' | 'touchStickMode', unknown>>;
+    const layoutsByForm = normalizeLayouts(s.layoutsByForm);
+    const updatedAt = typeof s.updatedAt === 'number' && Number.isFinite(s.updatedAt) && s.updatedAt >= 0
+      ? Math.min(Number.MAX_SAFE_INTEGER, Math.floor(s.updatedAt))
+      : 0;
+    const language = typeof s.language === 'string' && s.language.trim() ? s.language.trim().slice(0, 16) : null;
     return {
-      ...defaultProfile(), ...saved, layoutsByForm: saved.layoutsByForm ? normalizeLayouts(saved.layoutsByForm) : undefined, graphics: normalizeGraphics(saved.graphics), osd: normalizeOsd(saved.osd),
-      keys: normalizeKeys(saved.keys), keyRates: normalizeKeyRates(saved.keyRates), controllers: byModel(saved.controllers ?? {}),
-      setups: normalizeSetups(saved.setups),
-      progress: normalizeProgress(saved.progress),
-      stickMode: pilotMode(saved),
-      restartInPlace: saved.restartInPlace === true,
-      showWelcome: saved.showWelcome !== false,
-      realBattery: saved.realBattery === true,
-      mouseFlight: saved.mouseFlight === true,
-      lookMode: LOOK_MODES.includes(saved.lookMode as LookMode) ? saved.lookMode as LookMode : lookStays === true ? 'stay' : 'back',
-      soundVolume: normalizeVolume(saved.soundVolume),
-      raceGuide: RACE_GUIDES.includes(saved.raceGuide as RaceGuide) ? saved.raceGuide as RaceGuide : 'track',
-      raceGhost: saved.raceGhost !== false,
-      touch: saved.touch === 'off' ? 'off' : 'on', // 'auto' before 0.3: now always shown
+      version: 2,
+      updatedAt,
+      language,
+      ...(layoutsByForm ? { layoutsByForm } : {}),
+      touch: s.touch === 'off' ? 'off' : 'on', // 'auto' before 0.3: now always shown
+      controllers: byModel(s.controllers),
+      flight: normalizeFlight(s.flight),
+      setups: normalizeSetups(s.setups),
+      progress: normalizeProgress(s.progress),
+      telemetry: s.telemetry !== false,
+      graphics: normalizeGraphics(s.graphics),
+      osd: normalizeOsd(s.osd),
+      keys: normalizeKeys(s.keys),
+      keyRates: normalizeKeyRates(s.keyRates),
+      stickMode: pilotMode(s as Partial<Profile> & { touchStickMode?: unknown }),
+      restartInPlace: s.restartInPlace === true,
+      showWelcome: s.showWelcome !== false,
+      realBattery: s.realBattery === true,
+      mouseFlight: s.mouseFlight === true,
+      lookMode: LOOK_MODES.includes(s.lookMode as LookMode) ? s.lookMode as LookMode : s.lookStays === true ? 'stay' : 'back',
+      soundVolume: normalizeVolume(s.soundVolume),
+      raceGuide: RACE_GUIDES.includes(s.raceGuide as RaceGuide) ? s.raceGuide as RaceGuide : 'track',
+      raceGhost: s.raceGhost !== false,
     };
   }
-  if (p?.version === 1) {
-    const { mappings = {}, ...rest } = p;
-    const controllers = byModel(Object.fromEntries(Object.entries(mappings)
-      .map(([id, mapping]) => [id, { type: 'radio' as const, mapping }])));
-    return { ...defaultProfile(), ...rest, version: 2, controllers };
+  if (p.version === 1) {
+    const { mappings, ...rest } = p as Record<string, unknown>;
+    const controllers: Record<string, ControllerProfile> = {};
+    if (mappings && typeof mappings === 'object' && !Array.isArray(mappings)) {
+      for (const [id, mapping] of Object.entries(mappings as Record<string, unknown>)) {
+        if (mapping && typeof mapping === 'object' && !Array.isArray(mapping)) {
+          controllers[id] = { type: 'radio', mapping: mapping as Mapping };
+        }
+      }
+    }
+    return migrateProfile({ ...rest, version: 2, controllers });
   }
   return defaultProfile();
 }

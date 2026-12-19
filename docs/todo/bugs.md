@@ -98,11 +98,6 @@ Known issues, to deal with later:
         per-frame `plane.getDescendants()` rescans in `training.ts` when a callout has no matching
         mesh.
 - [ ] **Server validation, auth & database hygiene (`apps/server`):**
-      - [ ] Tighten `PUT /v1/profile` (`apps/server/src/routes/profile.ts`,
-        `packages/core/src/profile.ts`): drop unknown fields, guard `null` entries in
-        `controllers`/`mappings`, bound `updatedAt` to safe integers / clock skew, and fix
-        `d1ProfileStore.save()` `INSERT OR IGNORE` FK handling
-        (`apps/server/src/d1/profileStore.ts`).
       - [ ] Prune expired `session` and `verification` rows in the daily cron
         (`apps/server/src/index.ts`), add missing D1 indexes (`events(type, id)`, `LOWER(email)`,
         `session(expiresAt)`, `verification(expiresAt)`), and cap per-user `user_installs`.
