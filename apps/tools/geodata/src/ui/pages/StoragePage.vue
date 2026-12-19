@@ -97,6 +97,7 @@ async function download(): Promise<void> {
     <h3>{{ t.storage.cache }}</h3>
     <div v-if="unused.length" class="hint">{{ t.storage.unusedHint(unused.length, bytes(unused.reduce((n, c) => n + c.bytes, 0))) }}</div>
     <table v-if="report" class="pl">
+      <tbody>
       <tr><th>{{ t.storage.cols.source }}</th><th>{{ t.storage.cols.levels }}</th><th :data-tip="t.storage.cols.usedByTip">{{ t.storage.cols.usedBy }}</th><th>{{ t.storage.cols.size }}</th><th></th></tr>
       <tr v-for="c in report.cache" :key="c.source">
         <td class="pname"><b>{{ store.sources.find((s) => s.id === c.source)?.name ?? c.source }}</b><span>{{ t.storage.kinds[c.kind] }} · {{ t.storage.files(c.files) }}</span></td>
@@ -105,11 +106,13 @@ async function download(): Promise<void> {
         <td>{{ bytes(c.bytes) }}</td>
         <td class="acts"><button v-if="!c.usedBy.length" class="btn sm danger" :data-tip="t.storage.deleteTip" @click="drop(c.source)">{{ t.common.delete }}</button></td>
       </tr>
+      </tbody>
     </table>
     <div class="hint">{{ t.storage.freeLater }}</div>
 
     <h3 style="margin-top:22px" :data-tip="t.storage.rawTip">{{ t.storage.raw }}</h3>
     <table v-if="jobs.length" class="pl">
+      <tbody>
       <tr><th>{{ t.storage.cols.download }}</th><th>{{ t.storage.cols.source }}</th><th>{{ t.storage.cols.levels }}</th><th>{{ t.storage.cols.state }}</th><th>{{ t.storage.cols.size }}</th><th></th></tr>
       <tr v-for="j in jobs" :key="j.id">
         <td class="pname"><b>{{ j.label }}</b><span><code>{{ j.dir }}</code></span></td>
@@ -125,6 +128,7 @@ async function download(): Promise<void> {
           <button v-else-if="j.status !== 'completed'" class="btn sm" :data-tip="t.storage.resumeTip" @click="api.jobAction(j.id, 'resume').then(loadJobs)">{{ t.storage.resume }}</button>
         </td>
       </tr>
+      </tbody>
     </table>
     <div v-else class="small muted">{{ t.storage.noJobs }}</div>
     <button v-if="!showNew" class="btn" style="margin-top:10px" :data-tip="t.storage.newTip" @click="showNew = true">＋ {{ t.storage.new }}</button>

@@ -84,6 +84,7 @@ async function test(): Promise<void> {
         <input v-model="query" type="search" :placeholder="t.sources.find">
       </div>
       <table class="pl">
+        <tbody>
         <tr>
           <th>{{ t.sources.cols.source }}</th><th :data-tip="t.sources.cols.whereTip">{{ t.sources.cols.where }}</th>
           <th :data-tip="t.sources.cols.sharpTip">{{ t.sources.cols.sharp }}</th><th :data-tip="t.sources.cols.shipTip">{{ t.sources.cols.ship }}</th>
@@ -96,6 +97,7 @@ async function test(): Promise<void> {
           <td><span class="chip" :class="canShip(r) ? 'ok' : unchecked(r) ? 'warn' : 'err'" :data-tip="String(r.project_impact ?? r.licence ?? '')">{{ canShip(r) ? t.release.canShip : unchecked(r) ? t.sources.needsCheck : t.photos.cantShip }}</span></td>
           <td class="small muted">{{ r.verified_on || '—' }}</td>
         </tr>
+        </tbody>
       </table>
     </div>
     <div v-if="editing" class="drawer">

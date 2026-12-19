@@ -143,6 +143,7 @@ function sizePct(p: PlaceRow): number {
       <div class="small">{{ t.places.noneHint }}</div>
     </div>
     <table v-else class="pl">
+      <tbody>
       <tr>
         <th style="width:28px"><input type="checkbox" :checked="allPicked" :data-tip="t.places.selectAll" @change="toggleAll"></th>
         <th>{{ t.places.cols.place }}</th>
@@ -190,6 +191,7 @@ function sizePct(p: PlaceRow): number {
           </span>
         </td>
       </tr>
+      </tbody>
     </table>
 
     <div v-if="picked.size" class="selbar">
