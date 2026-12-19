@@ -28,6 +28,8 @@ export interface ConnectedPad {
   buttons: number;
 }
 
+const NO_RAW: number[] = [];
+
 /** The connected controllers, the selected one with its saved config, and the input source. */
 export function useGamepad(profile: Ref<Profile>) {
   const pads = shallowRef<ConnectedPad[]>([]);
@@ -114,7 +116,7 @@ export function useGamepad(profile: Ref<Profile>) {
       detect(gamepads);
       for (const index of steps.keys()) if (!gamepads.some((g) => g.index === index)) { steps.delete(index); ramps.delete(index); nudges.delete(index); }
       readings.length = 0;
-      let shown: number[] = [];
+      let shown: number[] = NO_RAW;
       for (const g of gamepads) {
         const p = pads.value.find((q) => q.index === g.index);
         if (!p) continue;
@@ -137,7 +139,7 @@ export function useGamepad(profile: Ref<Profile>) {
         for (const name of CONTROL_NAMES) if (m[name]) bound.add(name);
         readings.push({ id: `pad-${g.index}`, controls: c, bound });
       }
-      raw.value = shown; // the selected controller's, also shown while calibrating
+      if (shown !== raw.value) raw.value = shown; // the selected controller's, also shown while calibrating
       if (!readings.length) {
         arbiter.read([]);
         return null;

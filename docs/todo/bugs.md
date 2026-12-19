@@ -100,9 +100,8 @@ Known issues, to deal with later:
       - [ ] Avoid eager GPU/bundle costs in production: gate `previewMarkers` and
         `PoiPreviewHud.vue` behind `DEV`, and lazy-init `race.ts` visuals (`GlowLayer`) when a
         race starts.
-      - [ ] Avoid idle per-frame `raw.value = []` Vue reactivity churn in
-        `apps/web/src/input/gamepad.ts` (and trim per-frame array/Set allocations in
-        `gamepad.ts`/`sources.ts`).
+      - [ ] Trim remaining per-frame array/Set allocations in
+        `apps/web/src/input/gamepad.ts`/`sources.ts`.
       - [ ] Fix `apps/web/src/ui/osd/OsdRadioScreen.vue` live-string `:key` churn (`:key="i"`),
         split live `raw.value` reads out of `<select>` templates in
         `ControllerDialog.vue`/`LiveControls.vue`/`AuxControls.vue`, gate `OsdDrone.vue` RAF on
