@@ -90,8 +90,6 @@ Known issues, to deal with later:
       - [ ] Avoid eager GPU/bundle costs in production: gate `previewMarkers` and
         `PoiPreviewHud.vue` behind `DEV`, and lazy-init `race.ts` visuals (`GlowLayer`) when a
         race starts.
-      - [ ] Trim remaining per-frame array/Set allocations in
-        `apps/web/src/input/gamepad.ts`/`sources.ts`.
       - [ ] Split live `raw.value` reads out of `<select>` templates in
         `ControllerDialog.vue`/`LiveControls.vue`/`AuxControls.vue`, gate `OsdDrone.vue` RAF on
         pause/`fpsLimit`, skip `JSON.stringify` in `xrPanels.ts` when throttled/hidden, and avoid
