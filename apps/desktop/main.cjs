@@ -1,7 +1,8 @@
-const { app, BrowserWindow, net, protocol, session } = require('electron');
-const { existsSync } = require('node:fs');
+const { app, BrowserWindow, Menu, net, powerSaveBlocker, protocol, session, shell } = require('electron');
+const { existsSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
+const policy = require('./policy.cjs');
 
 const root = join(__dirname, 'dist');
 const port = Number(process.env.API_PORT ?? 8787);
@@ -37,25 +38,53 @@ async function serve(request) {
   return net.fetch(pathToFileURL(file).href);
 }
 
+const readText = (path) => { try { return readFileSync(path, 'utf8'); } catch { return ''; } };
+
 app.whenReady().then(async () => {
   if (!existsSync(join(root, 'index.html'))) throw new Error('Run pnpm desktop:build first.');
+  // The packaged game has no menu: its shortcuts reload, open developer tools and close the window.
+  if (app.isPackaged) Menu.setApplicationMenu(null);
   protocol.handle('flight', serve);
+  // Besides its own origin, the page may reach only its build's API and remote places (origins.json).
+  const csp = policy.contentSecurityPolicy(policy.readOrigins(readText(join(root, 'origins.json'))));
   session.defaultSession.webRequest.onHeadersReceived({ urls: ['flight://game/*'] }, (details, done) => {
-    done({ responseHeaders: {
-      ...details.responseHeaders,
-      'Content-Security-Policy': [
-        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
-        "worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'",
-      ],
-    } });
+    done({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [csp] } });
   });
 
+  // The window's own full screen (F11) is kept across launches.
+  const stateFile = join(app.getPath('userData'), 'window.json');
+  const state = policy.readWindowState(readText(stateFile));
   const window = new BrowserWindow({
-    width: 1280, height: 800, autoHideMenuBar: true,
+    width: 1280, height: 800, autoHideMenuBar: true, fullscreen: state.fullScreen,
     webPreferences: {
       sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false,
+      devTools: !app.isPackaged, preload: join(__dirname, 'preload.cjs'),
+      additionalArguments: policy.isSteamLaunch(process.env) ? ['--f-light-steam'] : [],
     },
   });
+  // Only F11 is kept: the page's own Full screen button (the HTML API) is for this launch.
+  let fromKey = false;
+  const saveState = () => {
+    if (!fromKey) return;
+    fromKey = false;
+    try { writeFileSync(stateFile, JSON.stringify({ fullScreen: window.isFullScreen() })); } catch { /* not kept */ }
+  };
+  window.on('enter-full-screen', saveState);
+  window.on('leave-full-screen', saveState);
+  window.webContents.on('before-input-event', (event, input) => {
+    if (!policy.isFullScreenKey(input)) return;
+    event.preventDefault();
+    fromKey = true;
+    window.setFullScreen(!window.isFullScreen());
+  });
+  // Controllers don't count as input to the system: keep the display awake while the game has focus.
+  let awake;
+  const syncAwake = () => {
+    const want = window.isFocused() && window.isVisible() && !window.isMinimized();
+    if (want && awake === undefined) awake = powerSaveBlocker.start('prevent-display-sleep');
+    if (!want && awake !== undefined) { powerSaveBlocker.stop(awake); awake = undefined; }
+  };
+  for (const event of ['focus', 'blur', 'hide', 'show', 'minimize', 'restore']) window.on(event, syncAwake);
   // With background throttling off for controllers, document.hidden stays false.
   const syncAudio = () => window.webContents.setAudioMuted(!window.isVisible() || window.isMinimized());
   for (const event of ['hide', 'show', 'minimize', 'restore']) window.on(event, syncAudio);
@@ -63,8 +92,15 @@ app.whenReady().then(async () => {
     answer(permission === 'fullscreen' && details.isMainFrame && page === window.webContents &&
       details.requestingUrl.startsWith(origin + '/'));
   });
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  window.webContents.on('will-navigate', event => event.preventDefault());
+  // The page never leaves the game; https links open in the system browser instead.
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (policy.opensExternally(url)) shell.openExternal(url).catch(() => {});
+    return { action: 'deny' };
+  });
+  window.webContents.on('will-navigate', (event, url) => {
+    event.preventDefault();
+    if (policy.opensExternally(url)) shell.openExternal(url).catch(() => {});
+  });
   await window.loadURL(origin + '/');
 }).catch(error => {
   console.error(error);

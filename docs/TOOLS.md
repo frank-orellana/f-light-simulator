@@ -116,8 +116,15 @@ also blocks the local proxy. It stores the player profile under `f-light-offline
 independent of the development window. This unsigned test uses Electron's prebuilt
 runtime and `resources/app`. Signing, installer tooling and production accounts remain open.
 
+The shell's rules are in `apps/desktop/policy.cjs`, tested by `pnpm --filter @f-light/desktop test`
+(part of `pnpm check`): the content security policy (the game's origin plus `origins.json`, which
+both desktop builds write from the mode's `VITE_API_URL` and `VITE_PLACES_BASE_URL`), https links
+to the system browser, the Steam build (`SteamAppId`), and F11 full screen kept in `window.json`.
+The packaged game has no menu and no developer tools. The page sees only `window.fLightDesktop`
+(`preload.cjs`).
+
 Both desktop tests use temporary profiles. They check launch mode, sandbox, bundled
-catalog, API availability or isolation, fullscreen on and off, free flight, mute on hide
+catalog, the preload API, API availability or isolation, fullscreen on and off, free flight, mute on hide
 and minimize, and audio restoration. They relaunch to verify the saved welcome choice.
 The Windows job runs on pull requests, pushes to main and manual Check runs, with software
 rendering.

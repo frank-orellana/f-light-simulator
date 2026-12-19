@@ -128,7 +128,7 @@
       ]
     },
     "desktop:build": {
-      "summary": "Builds the web app in preview mode into apps/desktop/dist for the Electron desktop prototype.",
+      "summary": "Builds the web app in preview mode into apps/desktop/dist for the Electron desktop prototype, with origins.json for its content security policy.",
       "details": "Run this before `desktop` whenever you make changes to apps/web.",
       "category": "app",
       "runnable": true

@@ -33,7 +33,9 @@ try {
     const ready = await page.evaluate(async offline => {
       const health = await fetch('/api/v1/health');
       const catalog = await fetch('/places/index.json');
+      const desktop = (window as { fLightDesktop?: { version?: number; steam?: boolean } }).fLightDesktop;
       return isSecureContext && !('require' in window) && !('process' in window) &&
+        desktop?.version === 1 && desktop.steam === false &&
         (await catalog.json()).places.length > 0 &&
         (offline ? health.status === 404 : health.ok && (await health.json()).ok);
     }, !!executablePath);

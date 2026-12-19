@@ -39,3 +39,11 @@ test('batches keep a known runtime and drop an unknown one', () => {
   assert.equal(isRuntime('web'), true);
   assert.equal(isRuntime(3), false);
 });
+
+test('the desktop preload API is read only in its known shape', async () => {
+  const { desktopBridgeFrom } = await import('../src/runtime.ts');
+  assert.deepEqual(desktopBridgeFrom({ version: 1, steam: true }), { version: 1, steam: true });
+  assert.deepEqual(desktopBridgeFrom({ version: 1, steam: false, extra: 1 }), { version: 1, steam: false });
+  for (const v of [undefined, null, 'steam', { version: 2, steam: true }, { version: 1, steam: 'yes' }, { steam: true }])
+    assert.equal(desktopBridgeFrom(v), undefined);
+});

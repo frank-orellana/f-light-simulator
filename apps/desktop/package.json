@@ -6,7 +6,8 @@
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "smoke": "node smoke.ts"
+    "smoke": "node smoke.ts",
+    "test": "node --test policy.test.ts"
   },
   "devDependencies": {
     "electron": "45.8.2",
