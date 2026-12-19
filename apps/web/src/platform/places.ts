@@ -83,25 +83,9 @@ export interface ResolvedPlaceEntry extends PlaceIndexEntry {
   origin: 'bundled' | 'remote';
 }
 
-/** Resolves a relative path against a directory base (handles '../' segments). */
-export function resolveUrlPath(dir: string, rel: string): string {
-  if (/^https?:\/\//i.test(rel) || rel.startsWith('/')) return rel;
-  const base = dir.replace(/\/+$/, '');
-  const parts = (base ? `${base}/${rel}` : rel).split('/');
-  const out: string[] = [];
-  for (const part of parts) {
-    if (!part || part === '.') continue;
-    if (part === '..' && out.length && out[out.length - 1] !== '..') out.pop();
-    else out.push(part);
-  }
-  return out.join('/');
-}
+import { dirnameUrl, resolveUrlPath } from './urlPath';
 
-/** Strips the trailing filename from a URL/path to get its containing folder. */
-export function dirnameUrl(url: string): string {
-  const i = url.lastIndexOf('/');
-  return i >= 0 ? url.slice(0, i) : '';
-}
+export { dirnameUrl, resolveUrlPath };
 
 /** Fetches a PlaceIndex JSON and resolves each entry's manifestUrl and basePath. */
 export async function fetchPlaceIndex(

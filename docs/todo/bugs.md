@@ -56,8 +56,6 @@ Known issues, to deal with later:
 ## Housekeeping (2026-12-19 audit)
 
 - [ ] **Web runtime reliability & leaks:**
-      - [ ] Fix `resolveUrlPath` (`apps/web/src/platform/places.ts`) corrupting `https://` URLs
-        (stripping `//` to `/`) and root-relative bases (stripping leading `/`), with unit tests.
       - [ ] Fix Windows `renderReload` HMR plugin (`apps/web/vite.config.ts`) path comparison
         (`fileURLToPath` backslashes vs Vite forward slashes).
       - [ ] Handle `Error: WebGL not supported` gracefully in `apps/web/src/ui/AircraftPreview.vue`
