@@ -306,6 +306,7 @@ export const en = {
   },
   release: {
     notBuilt: 'Build the place first.',
+    oldBuild: 'Built by an older builder: the game may not read it. Rebuild before putting it in the app or online.',
     licencesTip: 'A place can be released only if every source may be redistributed commercially and has its credit.',
     canShip: 'Can ship', cannotShip: 'Can\'t ship', canShipTip: 'Every source of this build may be redistributed commercially.',
     credit: (c: string) => `Credit: ${c}`, noCredit: 'No credit needed',

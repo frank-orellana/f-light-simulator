@@ -308,6 +308,7 @@ export const es: typeof en = {
   },
   release: {
     notBuilt: 'Construye primero el lugar.',
+    oldBuild: 'Construido con un constructor anterior: puede que el juego no lo lea. Reconstrúyelo antes de ponerlo en la app o en línea.',
     licencesTip: 'Un lugar solo se puede publicar si todas sus fuentes se pueden redistribuir comercialmente y llevan su crédito.',
     canShip: 'Se puede publicar', cannotShip: 'No se puede publicar', canShipTip: 'Todas las fuentes de esta versión se pueden redistribuir comercialmente.',
     credit: (c: string) => `Crédito: ${c}`, noCredit: 'No requiere crédito',

@@ -67,6 +67,7 @@ async function apply(): Promise<void> {
   <StepPanel step="release">
     <div v-if="msg" class="notice">{{ msg }}</div>
     <div v-if="!pl" class="notice">{{ t.release.notBuilt }}</div>
+    <div v-else-if="pl.needsRebuild" class="notice err">{{ t.release.oldBuild }}</div>
     <template v-else>
       <h3 :data-tip="t.release.licencesTip">{{ t.overview.licences }}</h3>
       <div class="small" style="margin-bottom:6px">

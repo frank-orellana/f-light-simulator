@@ -6,7 +6,7 @@ import { join, relative } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { BUILD_CACHE, DATA, PLACES_DIR, ROOT, TILES_DIR, WEB_PLACES_DIR } from './paths.ts';
 import { loadBuiltPlaces, getPoiDetail, type BuiltPlaceInfo } from './poi.ts';
-import type { PlaceManifest } from './place/manifest.ts';
+import { PLACE_SCHEMA, type PlaceManifest } from './place/manifest.ts';
 import { FEATURE_FILES } from './place/features.ts';
 import { resolveSpots, runwayAxes } from './place/plan.ts';
 import { imageryForSource, resolveImageryRings } from './place/recipes.ts';
@@ -69,6 +69,7 @@ function statusOf(b: BuiltPlaceInfo | undefined, online: boolean): PlaceStatus {
 
 /** Whether the dev places index lists this place: published, or bundled in the app. */
 export function isListed(slug: string, built: BuiltPlaceInfo | undefined): boolean {
+  if (built && built.manifest.schema !== PLACE_SCHEMA) return false; // the game can't read it: rebuild first
   return Boolean(settingsOf(slug, built)?.online) || (built !== undefined && built.syncState !== 'unshipped');
 }
 

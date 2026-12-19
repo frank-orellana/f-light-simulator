@@ -3,7 +3,7 @@
 import { promises as fsp } from 'node:fs';
 import path from 'node:path';
 import { PLACES_DIR, WEB_PLACES_DIR } from '../paths.ts';
-import type { PlaceIndex, PlaceManifest } from './manifest.ts';
+import { PLACE_SCHEMA, type PlaceIndex, type PlaceManifest } from './manifest.ts';
 
 export interface SyncPlaceResult {
   slug: string;
@@ -33,6 +33,9 @@ export async function syncPlaceToWeb(slug: string): Promise<SyncPlaceResult> {
     manifest = JSON.parse(await fsp.readFile(manifestPath, 'utf8')) as PlaceManifest;
   } catch {
     throw new SyncError(404, `built place not found: ${clean}`);
+  }
+  if (manifest.schema !== PLACE_SCHEMA) {
+    throw new SyncError(409, `${clean} is built in place schema ${manifest.schema}; the game reads ${PLACE_SCHEMA}: rebuild it first`);
   }
   if (!manifest.release?.shippable) {
     const reasons = manifest.release?.reasons?.join('; ') || 'not marked shippable';
