@@ -40,7 +40,7 @@ are now covered by `pnpm desktop:smoke`.
 | Sign-in | `platform/account.ts` | Google refuses embedded WebViews; Electron and the apps need the system browser and a return link; Steam ticket | todo/accounts.md |
 | Electron menu and shortcuts | `apps/desktop/main.cjs` | The default menu's Alt, reload, developer tools, zoom and close shortcuts stay in the packaged game | Open |
 | Graphics preset and layout guess | `platform/device.ts` | Memory only in Chromium; iPads say Macintosh; the Steam Deck has a touch screen; driver blocklists in Electron | Open |
-| Platform detection | core `runtime.ts`, `controllers/system.ts`, `platform/runtime.ts` | Telemetry sends the build (web, Quest, WebXR, Electron, Steam, the apps); `browserSummary` still says Chrome in Electron, for controller matching | Telemetry done; Steam flag and `device.ts` open |
+| Platform detection | core `runtime.ts`, `controllers/system.ts`, `platform/runtime.ts` | Telemetry sends the build (web, Quest browser, Electron, the apps). WebXR session state belongs to individual events. `browserSummary` still says Chrome in Electron for controller matching. | Steam flag and `device.ts` open |
 | VR | `render/xr.ts` | Quest browser and Chrome/Edge on PC; Electron unproven; no WebXR in the phone apps or iOS | todo/platforms.md (Quest, Electron prototype) |
 | Window size and monitors | `render/scene.ts` (resize, pixel ratio) | Steam Deck screen, several monitors in Electron | todo/platforms.md (Steam, Desktop) |
 | Offline web | (no manifest or service worker) | Installable site on phones and computers, Quest PWA | Open |
