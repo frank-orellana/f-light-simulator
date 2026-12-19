@@ -3,6 +3,9 @@
 // runway; positions come from FAA data and are measured off MassGIS aerial imagery
 // (public domain, credit: MassGIS (Bureau of Geographic Information), Commonwealth of
 // Massachusetts EOTSS).
+// The game loads the geodata place (public/places/marshfield, place.json) and keeps this map's
+// taxiways, aprons and anchors on top of it. This map is the fallback when the place can't load,
+// and reads the same files.
 import {
   geoToLocal, HILLS, PERIMETER, type FieldMap, type GeoPoint, type Structure,
 } from './map.ts';
@@ -77,21 +80,21 @@ export const MARSHFIELD: FieldMap = {
   hills: HILLS,
   // Trees where the land cover says forest (geodata: pnpm build-place KGHG), drawn from a file.
   trees: [],
-  treeFile: 'maps/marshfield/trees.bin',
+  treeFile: 'places/marshfield/trees.bin',
   water,
   structures: STRUCTURES,
   // From MassGIS footprints (geodata: pnpm build-place KGHG).
-  buildingsFile: 'maps/marshfield/buildings.json',
+  buildingsFile: 'places/marshfield/buildings.json',
   // MassGIS 2025 aerial imagery (geodata: pnpm build-place KGHG): the flying area at 2.4 m a pixel, the 2 km
   // around the airport (the ground view's area) at 1 m, and 600 m around the RC pilot at 0.3 m.
   imagery: [
-    { file: 'maps/marshfield/far.jpg', half: 2500, pixels: 2048 },
-    { file: 'maps/marshfield/near.jpg', half: 1000, pixels: 2048 },
-    { file: 'maps/marshfield/pilot.jpg', half: 300, pixels: 2048, centre: xz(at(-200, -35, 0)) },
+    { file: 'places/marshfield/far.jpg', half: 2500, pixels: 2048 },
+    { file: 'places/marshfield/near.jpg', half: 1000, pixels: 2048 },
+    { file: 'places/marshfield/pilot.jpg', half: 300, pixels: 2048, centre: xz(at(-200, -35, 0)) },
   ],
   imageryCredit: 'MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS',
   // The airport, levelled out to just past the runway's ends (geodata: pnpm build-place KGHG).
   pois: [{ name: 'KGHG', x: CENTRE[0], z: CENTRE[1], radius: RUNWAY_LENGTH / 2 + 100, flatten: 0, blend: 300 }],
-  terrainFile: 'maps/marshfield/terrain.bin',
+  terrainFile: 'places/marshfield/terrain.bin',
   terrainCredit: 'USGS 3DEP, via Terrain Tiles on AWS (Mapzen)',
 };
