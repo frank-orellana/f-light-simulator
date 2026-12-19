@@ -11,6 +11,7 @@ import { anchorToWorld, mapAnchor } from '../src/map.ts';
 import { fromAxisAngle, type Vec3 } from '../src/math.ts';
 import { Quadcopter } from '../src/quadcopter.ts';
 import { touch } from '../src/world.ts';
+import { WorldGround } from '../src/worldTiles.ts';
 import { TOWN_AIRFIELD as map } from '../src/town.ts';
 import { CRASH_RESET, FlightSession, OUT_OF_SIGHT_RESET, OUTSIDE_RESET } from '../src/session.ts';
 
@@ -165,6 +166,27 @@ test('restart in place: after a crash, where it happened and facing the same way
   crashAt(30, 50);
   run(session, CRASH_RESET + 0.1);
   assert.deepEqual([model.state.position[0], model.state.position[2]], [map.start[0], map.start[2]]);
+});
+
+test('restart in place resets to start on inWater or worldSea crashes, but stays on paved streamed surfaces', () => {
+  const model = new Parked();
+  const session = new FlightSession(map, model);
+  session.restartInPlace = true;
+  Object.assign(model.state, { position: [30, 0, 50], crashed: true, inWater: true });
+  run(session, CRASH_RESET + 0.1);
+  assert.deepEqual([model.state.position[0], model.state.position[2]], [map.start[0], map.start[2]]);
+
+  const world = new WorldGround({ lat: 42.1, lon: -70.7, elevation: 0 });
+  const seaSession = new FlightSession({ ...map, world }, model);
+  seaSession.restartInPlace = true;
+  Object.assign(model.state, { position: [30, 0, 50], crashed: true, inWater: false });
+  run(seaSession, CRASH_RESET + 0.1);
+  assert.deepEqual([model.state.position[0], model.state.position[2]], [map.start[0], map.start[2]]);
+
+  world.setSurface('apron', () => 'asphalt');
+  Object.assign(model.state, { position: [30, 0, 50], crashed: true, inWater: false });
+  run(seaSession, CRASH_RESET + 0.1);
+  assert.deepEqual([model.state.position[0], model.state.position[2]], [30, 50]);
 });
 
 test('the assist level: the menu choice holds until the flight mode switch is moved; the last touched wins', () => {

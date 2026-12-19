@@ -4,7 +4,7 @@
 import type { FlightModel, SpawnOptions } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import { length, rotate, type Vec3 } from './math.ts';
-import { flyingArea, flyingAreaCentre, insideField, waterAt, type FieldMap, type MapAnchor, type Structure, type Tree } from './map.ts';
+import { flyingArea, flyingAreaCentre, insideField, waterAt, worldSea, type FieldMap, type MapAnchor, type Structure, type Tree } from './map.ts';
 import { Simulation } from './simulation.ts';
 import { fieldWorld } from './world.ts';
 import { assistFromSwitch, DEFAULT_ASSIST, type AssistLevel } from './assist.ts';
@@ -196,12 +196,15 @@ export class FlightSession {
       const { at, heading, spawn } = this.respawn();
       return this.resetTo(at, heading, spawn);
     }
-    const { position: [x, , z] } = this.aircraft.state;
-    const wet = this.map.water !== undefined && waterAt(this.map.water, x, z);
+    const { position: [x, , z], inWater } = this.aircraft.state;
+    const h = this.sim.world.heightAt(x, z);
+    const wet = !!inWater
+      || (this.map.water !== undefined && waterAt(this.map.water, x, z))
+      || (!this.map.world?.surfaceAt(x, z) && worldSea(this.map, x, z, h));
     if (!this.restartInPlace || wet || !this.inside(x, z)) return this.reset();
     this.crashLeft = undefined;
     this.outsideLeft = undefined;
-    this.aircraft.reset([x, this.sim.world.heightAt(x, z), z], this.heading());
+    this.aircraft.reset([x, h, z], this.heading());
     this.onReset();
     this.refresh();
   }

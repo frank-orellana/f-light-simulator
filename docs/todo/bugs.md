@@ -110,8 +110,6 @@ Known issues, to deal with later:
         per-frame `plane.getDescendants()` rescans in `training.ts` when a callout has no matching
         mesh.
 - [ ] **Core physics & runners (`packages/core`):**
-      - [ ] Fix `FlightSession.restart()` (`packages/core/src/session.ts`) ignoring
-        `state.inWater` and `worldSea` when `restartInPlace` is enabled on streamed maps.
       - [ ] Eliminate 240 Hz hot-path allocations in `ComponentAirplane.step()`
         (`this.spec.mixer ?? {}`) and `fieldWorld().touchAt()` (`normalize([-dx, 1, -dz])`).
       - [ ] Eliminate remaining 240 Hz allocations in `Quadcopter.step()`
