@@ -45,7 +45,7 @@ export type Vec3 = [number, number, number];
 
 export type PlaceKind = 'airport' | 'landmark' | 'area';
 
-/** How sharp a place's world tiles stream: core place.ts TIER_MAX_ZOOM (hero 16, high 15, medium 14, low 13). */
+/** How sharp a place's world tiles stream: core place.ts TIER_MAX_ZOOM (hero 19, high 18, medium 14, low 13). */
 export type PlaceTier = 'hero' | 'high' | 'medium' | 'low';
 
 export interface PlaceManifest {
@@ -96,7 +96,7 @@ export interface PlaceManifest {
   landmarks: PlaceLandmark[];
   /** How far around the origin world terrain tiles should be baked for this place, m. */
   worldReach_m: number;
-  /** High-detail streaming zones where world terrain & imagery tiles split past z13 (up to z14/z15). */
+  /** High-detail streaming zones where world terrain & imagery tiles split past z13 (up to z15 terrain and z19 imagery). */
   detailZones?: PlaceDetailZone[];
   /** The same as polygons (for an airport and its skyline, without the sea between) and as painted z15/z16 tiles. */
   detailPolygons?: PlaceDetailPolygon[];
@@ -168,7 +168,7 @@ export interface PlaceDetailZone {
   x: number;
   z: number;
   radius_m: number;
-  /** Maximum streamed tile zoom inside this zone (14 or 15). */
+  /** Maximum streamed tile zoom inside this zone (through 19 for imagery). */
   maxZoom: number;
 }
 

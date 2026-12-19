@@ -48,6 +48,8 @@ export interface PlaceManifestLike {
   worldReach_m?: number;
   flyingArea?: PlaceFlyingArea;
   detailZones?: PlaceDetailZone[];
+  detailPolygons?: { points: [number, number][]; maxZoom: number }[];
+  detailTiles?: { z: number; x: number; y: number }[];
   sources?: {
     id: string;
     licence?: string;
@@ -635,6 +637,11 @@ export async function getPoiDetail(params: PoiQueryParams, db: DatabaseSync | nu
           detailZones: place.manifest.detailZones ?? [],
           spots: place.manifest.spots ?? null,
           imagery: place.manifest.imagery ?? null,
+          tileSourceId: place.manifest.files?.some(f => f.path.startsWith('tiles/imagery/'))
+            ? place.manifest.sources?.find(s => db?.prepare("SELECT 1 FROM sources WHERE id = ? AND kind = 'imagery'").get(s.id))?.id
+            : undefined,
+          detailPolygons: place.manifest.detailPolygons ?? [],
+          detailTiles: place.manifest.detailTiles ?? [],
           terrain: place.manifest.terrain ?? null,
           features: place.manifest.features ?? null,
           sources: place.manifest.sources ?? [],

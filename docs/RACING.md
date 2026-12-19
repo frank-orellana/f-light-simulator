@@ -223,7 +223,7 @@ surface under a gate, and absolute heights work on roofs and indoors. Angles in 
 The types are `RaceTrack`, `RaceGate`, `CourseStep` and `StartSlot` in core
 `race/track.ts`, gates' own fields in `gates.ts`. The first track is
 `data/tracks/town-strip-loop.json`. In short: gates (id, kind, position, heading, pitch,
-roll, width, height, side, reach), the course (gate ids, maybe `reverse`), start slots, and
+roll, width, height, side, reach), the course (gate ids, maybe `reverse`, or `twoWay` to count either way), start slots, and
 the rules above. `parseTrack` lists every problem it finds and fills the defaults
 (standing start, mustPass, lastGate, solid gates, guide `ahead`, 3 laps on a circuit).
 

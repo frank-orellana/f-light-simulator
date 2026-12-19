@@ -80,10 +80,14 @@ function appFor(env: Env) {
 
 export default {
   fetch: (request: Request, env: Env) => appFor(env).fetch(request),
-  // Daily cron (see wrangler.jsonc): delete expired events.
+  // Daily cron (see wrangler.jsonc): purge due deletions, prune expired auth rows, and drop old events.
   async scheduled(_event: unknown, env: Env) {
     const stores = d1Stores(env.DB);
     const now = Date.now();
-    await Promise.all([stores.auth.purgeDue(now), stores.events.deleteOlderThan(now - RETENTION_MS)]);
+    await Promise.all([
+      stores.auth.purgeDue(now),
+      stores.auth.pruneExpired(now),
+      stores.events.deleteOlderThan(now - RETENTION_MS),
+    ]);
   },
 };

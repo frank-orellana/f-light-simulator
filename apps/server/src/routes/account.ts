@@ -16,6 +16,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 128;
 
+const isAllowedOrigin = (origin: string, reqUrl: string, allowed: readonly string[]) =>
+  allowed.includes(origin) || origin === new URL(reqUrl).origin;
+
 export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
   return new Hono()
     .get('/handle-available', rateLimit(deps.allowRequest), async (c) => {
@@ -34,6 +37,10 @@ export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
       rateLimit(deps.allowAuthRequest ?? deps.allowRequest),
       bodyLimit({ maxSize: 2048, onError: (c) => apiError(c, 413, 'too_large') }),
       async (c) => {
+        const origin = c.req.header('origin');
+        if (origin && !isAllowedOrigin(origin, c.req.url, deps.allowedOrigins)) {
+          return apiError(c, 403, 'invalid_origin');
+        }
         const check = await requireSession(auth, c);
         if (!check.ok) return check.response;
 
@@ -83,6 +90,10 @@ export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
       rateLimit(deps.allowAuthRequest ?? deps.allowRequest),
       bodyLimit({ maxSize: 1024, onError: (c) => apiError(c, 413, 'too_large') }),
       async (c) => {
+        const origin = c.req.header('origin');
+        if (origin && !isAllowedOrigin(origin, c.req.url, deps.allowedOrigins)) {
+          return apiError(c, 403, 'invalid_origin');
+        }
         const check = await requireSession(auth, c);
         if (!check.ok) return check.response;
 
@@ -115,6 +126,10 @@ export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
       rateLimit(deps.allowRequest),
       bodyLimit({ maxSize: 1024, onError: (c) => apiError(c, 413, 'too_large') }),
       async (c) => {
+        const origin = c.req.header('origin');
+        if (origin && !isAllowedOrigin(origin, c.req.url, deps.allowedOrigins)) {
+          return apiError(c, 403, 'invalid_origin');
+        }
         const check = await requireSession(auth, c);
         if (!check.ok) return check.response;
 
@@ -136,15 +151,17 @@ export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
       return c.json({ deleteAt: await deps.stores.auth.deletionDeadline(check.session.user.id) });
     })
     .post('/deletion', rateLimit(deps.allowAuthRequest ?? deps.allowRequest),
-      bodyLimit({ maxSize: 512 }), async (c) => {
+      bodyLimit({ maxSize: 512, onError: (c) => apiError(c, 413, 'too_large') }), async (c) => {
         const check = await requireSession(auth, c);
         if (!check.ok) return check.response;
         const origin = c.req.header('origin');
-        if (!origin || !(deps.allowedOrigins.includes(origin) || origin === new URL(c.req.url).origin)
+        if (!origin || !isAllowedOrigin(origin, c.req.url, deps.allowedOrigins)
           || !c.req.header('content-type')?.startsWith('application/json')) return apiError(c, 403, 'invalid_origin');
-        const body = await readJson(c) as { action?: unknown; userId?: unknown } | undefined;
+        const rawBody = await readJson(c);
+        if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) return apiError(c, 400, 'bad_json');
+        const body = rawBody as { action?: unknown; userId?: unknown };
         const id = check.session.user.id;
-        if (body?.userId !== id) return apiError(c, 409, 'account_changed');
+        if (body.userId !== id) return apiError(c, 409, 'account_changed');
         const now = deps.now();
         if (body.action === 'cancel') {
           if (!await deps.stores.auth.cancelDeletion(id, now)) return apiError(c, 409, 'deletion_unavailable');

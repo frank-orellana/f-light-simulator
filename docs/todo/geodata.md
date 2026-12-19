@@ -10,27 +10,23 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 ## UI redesign (apps/tools/geodata/design/)
 The new UI is built (Places, the seven place steps, Sources, Storage). What the design shows but
 is not built yet is greyed out with "Later" in the UI:
-- [ ] Sharp areas as tiles (DECISIONS.md, Maps and content, 2026-12-18). Until done, Areas shows
-      today's rings and streamed circle, and the area tools stay disabled with "Later":
-      - [ ] Game: detail zoom past 15 (`MAX_DETAIL_ZOOM`, to the source's native max, at most 19);
-        tiles finer than z15 drawn on their z15 ancestor's heights with few vertices (`TILE_K`).
-      - [ ] Game: a place's bundled tiles read before streaming (the world loader already tries
-        local `tiles/imagery/` first, render/worldTerrain.ts).
-      - [ ] Builder: bake Bundled areas into the place, each at its level and every coarser level;
-        terrain to z15.
-      - [ ] `place.json`: one `areas` list (shape, level, bundled or streamed) in place of
-        `imagery.rings`, `detailZones`, `detailPolygons` and `detailTiles`; schema bump, every
-        place rebuilt.
-      - [ ] Bench gate: one place built with rings and with tile areas; `pnpm bench` on Medium and
-        on a Quest (draw calls, triangles, GPU memory, frame time). Remove the rings only if the
-        tiles are within their cost; else cap levels per preset.
-      - [ ] UI: draw areas (Polygon, Circle, Paint tiles, From spots), each Bundled or Streamed
-        with its level; detail levels fill in the starting areas (design/README.md).
+- [P] Sharp areas as tiles (DECISIONS.md, Maps and content). Opt in by drawing or generating
+      areas. Keep rings as the default until the following work is complete.
+      - [ ] Performance gate. Run matched ground and flight benchmarks on Quest and repeat on
+        Medium. Reduce cost or cap per preset before replacing the rings. On 2026-12-19 RTX 2060
+        Medium, Marshfield squares matching the rings (z15/16/18) used 109.3 vs 146.6 MB textures
+        but ground draws rose 281 → 285 and triangles 204.4k → 208.4k. Flight draws 167 → 169,
+        triangles 163.7k → 165.7k. Ring build with identical shared terrain still matched baseline.
+        Package size 4.10 → 9.50 MB. Test loading and moving the tile windows on mobile.
+      - [ ] After the gate replace schema 4 geometry arrays and rings with a single `areas` list,
+        migrate every reader and writer and rebuild all places.
+      - [ ] Make starter shapes live Auto rules with per-area reset, including airport aprons
+        and taxiways when licensed. Current suggestions use runway buffers and are snapshots.
+      - [ ] Share bundled tiles between overlapping places and show savings by area.
 - [ ] Spots: several per kind for the player to choose from (named, one the default), and spots
       from a race track's gates; one spot per kind of aircraft today (place.json `spots`).
 - [ ] A game link that opens a place to fly outside the dev preview (`?place=`); the tool's
       "Fly in the game" uses the dev preview (`?preview=<slug>&fly`) for now.
-- [ ] Size estimate per tile once sharp areas are world tiles (today it counts the rings).
 - [ ] Scenery editing for roads, bridges and objects.
 - [ ] Your own photos (drone orthophotos) as a Photos source.
 - [ ] Storage: free single unused tiles of sources still in use; Delete everything also deletes
@@ -49,21 +45,13 @@ is not built yet is greyed out with "Later" in the UI:
 - [ ] **POI detail tiers (Hero / High / Medium / Low) & streaming caps:** classify POIs by target
       fidelity so build time, bundle size, and runtime CDN streaming stay predictable:
       - *Hero*: auto-targets the sharpest native zoom available at the centre, custom/polygon
-        high-detail footprint, full high-zoom streaming (`z15`–`z16`), rich features.
-      - *High* (current default): auto-scaled imagery rings + `z14`/`z15` streaming detail zone.
+        high-detail footprint, high-zoom streaming (up to `z19`), rich features.
+      - *High* (current default): up to `z18` in trial tile mode, otherwise auto-scaled rings and a streamed circle.
       - *Medium / Low*: compact baked base with lower streaming zoom cap (`z13`–`z14`) to control
         bandwidth/storage costs (with optional higher-zoom streaming unlocked for supporter/paid
         tiers later).
       - [ ] Build settings per tier (imagery zoom, footprint, features).
       - [ ] Classify the existing POIs.
-- [ ] **Non-rectangular & tile-painted high-detail zones (`z15`–`z16+`):** extend `detailZones`
-      beyond circles/squares so authors can draw polygons or paint specific `z15`/`z16` tiles in
-      geodata (e.g., Logan Airport + downtown Boston skyline + harbor islands, without wasting tiles
-      over open ocean or empty desert), stored as `detailPolygons` / `detailTiles` in `place.json`.
-      - [ ] Draw polygons in the geodata UI.
-      - [ ] Paint tiles in the geodata UI.
-      - [P] Build and stream from them: streaming is in (core `tilesAround`, 2026-12-17); build
-        (sharper baked imagery and terrain inside them) left.
 - [ ] **High-detail local terrain (1–3 m LiDAR / regional DEMs) for terrain-critical POIs:** allow
       select mountain strips, canyons, islands, and sloped bush airfields to build `terrain.bin`
       (and high-zoom terrain tiles) from USGS 3DEP 1 m LiDAR or regional high-res DEMs instead of

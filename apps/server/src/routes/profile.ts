@@ -9,6 +9,7 @@ import { requireSession } from './auth.ts';
 
 /** Cap profile payload at 128 KB (plenty for controller calibrations, setups, and progress). */
 export const MAX_PROFILE_BYTES = 128 * 1024;
+const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 function isKnownProfileObject(v: unknown): v is { version: number; updatedAt?: unknown } {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
@@ -46,8 +47,9 @@ export function profileRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
         if (
           raw.expectedUpdatedAt !== undefined
           && (typeof raw.expectedUpdatedAt !== 'number'
-            || !Number.isInteger(raw.expectedUpdatedAt)
-            || raw.expectedUpdatedAt < 0)
+            || !Number.isSafeInteger(raw.expectedUpdatedAt)
+            || raw.expectedUpdatedAt < 0
+            || raw.expectedUpdatedAt >= Number.MAX_SAFE_INTEGER)
         ) {
           return apiError(c, 400, 'invalid_expected_updated_at');
         }
@@ -56,9 +58,12 @@ export function profileRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
         // Ensure updatedAt advances monotonically so optimistic concurrency detects changes.
         const now = deps.now();
         const prevExpected = raw.expectedUpdatedAt;
+        const clientAt = Number.isSafeInteger(normalized.updatedAt) && normalized.updatedAt >= 0
+          ? Math.min(normalized.updatedAt, now + MAX_CLOCK_SKEW_MS)
+          : 0;
         const stampedAt = Math.max(
           now,
-          Number.isFinite(normalized.updatedAt) ? Math.floor(normalized.updatedAt) : 0,
+          clientAt,
           prevExpected !== undefined ? prevExpected + 1 : 0,
         );
         const profile = { ...normalized, updatedAt: stampedAt };

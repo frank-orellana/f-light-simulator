@@ -348,3 +348,48 @@ test('an airplane is put back in the air with a speed', () => {
   fly(runner, 'me', [[0, 1, -5], north, [0, 1, 15]], 0);
   assert.deepEqual(runner.respawnPose('me', () => 0, 14).spawn, { agl: 1, speed: 14 });
 });
+
+/** One-way: a, then b flown either way (two-way), then c. b faces north; a and c sit beside it. */
+const twoWay = () => parseTrack({
+  version: 1, id: 'test-two-way', map: 'town', layout: 'oneWay', format: 'laps', start: 'flying',
+  gates: [square('a', [0, 0, 10]), square('b', [10, 0, 20]), square('c', [20, 0, 10], Math.PI)],
+  sequence: [{ gate: 'a' }, { gate: 'b', twoWay: true }, { gate: 'c' }],
+  slots: [{ id: 's1', position: [0, 0, 0], heading: 0 }],
+});
+
+test('a two-way gate counts from either side, and the crash respawn faces the way it was flown', () => {
+  for (const [label, path, facing] of [
+    ['along', [[0, 1, 5], [0, 1, 15], [10, 1, 15], [10, 1, 25]], 0],
+    ['against', [[0, 1, 5], [0, 1, 30], [10, 1, 30], [10, 1, 15]], Math.PI],
+  ] as [string, Vec3[], number][]) {
+    const runner = new RaceRunner(twoWay());
+    runner.addPilot('p');
+    runner.start(0);
+    const events = record(runner);
+    fly(runner, 'p', path, 0);
+    assert.deepEqual(events.filter((e) => e.type === 'gate').map((e) => e.gate), ['a', 'b'], label);
+    assert.equal(events.some((e) => e.type === 'missed'), false, label);
+    near(runner.respawnPose('p', () => 0).heading, facing);
+  }
+});
+
+test('a one-way gate flown from behind still does not count', () => {
+  const t = twoWay();
+  const runner = new RaceRunner({ ...t, sequence: [{ gate: 'a' }, { gate: 'b' }, { gate: 'c' }] });
+  runner.addPilot('p');
+  runner.start(0);
+  const events = record(runner);
+  fly(runner, 'p', [[0, 1, 5], [0, 1, 30], [10, 1, 30], [10, 1, 15]], 0);
+  assert.deepEqual(events.filter((e) => e.type === 'gate').map((e) => e.gate), ['a']);
+});
+
+test('parseTrack keeps twoWay, and refuses it with reverse or as a non-boolean', () => {
+  assert.equal(twoWay().sequence[1].twoWay, true);
+  assert.equal(twoWay().sequence[0].twoWay, undefined);
+  const base = {
+    version: 1, id: 'x', map: 'town', layout: 'oneWay', format: 'laps',
+    gates: [square('a', [0, 0, 10])], slots: [{ id: 's1', position: [0, 0, 0], heading: 0 }],
+  };
+  assert.throws(() => parseTrack({ ...base, sequence: [{ gate: 'a', twoWay: true, reverse: true }] }), /two-way step has no reverse/);
+  assert.throws(() => parseTrack({ ...base, sequence: [{ gate: 'a', twoWay: 'yes' }] }), /twoWay/);
+});

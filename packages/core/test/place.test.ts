@@ -16,6 +16,13 @@ const place = JSON.parse(readFileSync(new URL('./cases/marshfield.place.json', i
 const near = (a: number, b: number, within: number, what: string) =>
   assert.ok(Math.abs(a - b) <= within, `${what}: ${a} vs ${b}`);
 
+test('only manifest-listed package tiles resolve under the place URL', () => {
+  const paths = ['tiles/imagery/18/7/6.jpg', 'tiles/terrain/15/3/1.bin'];
+  const files = [...paths, 'tiles/imagery/../other.jpg', 'trees.bin'].map(path => ({ path, bytes: 1, sha256: '' }));
+  const map = fieldMapFromManifest({ ...place, files, imagery: undefined }, 'places/trial/');
+  assert.deepEqual([...map.bundledTiles!], paths.map(p => [p, 'places/trial/' + p]));
+});
+
 test('a built place becomes the field map it was built from', () => {
   const map = fieldMapFromManifest(place, 'places/marshfield/');
   assert.equal(map.id, 'marshfield');
@@ -112,12 +119,12 @@ test('a place\'s tier caps the zoom its detail areas stream to; no tier is high'
     const a = placeDetailAreas({ ...areas, tier });
     return [a.detailZones![0].maxZoom, a.detailPolygons![0].maxZoom, a.detailTiles![0].maxZoom];
   };
-  assert.deepEqual(zooms(), [15, 15, 15]);
-  assert.deepEqual(zooms('high'), [15, 15, 15]);
-  assert.deepEqual(zooms('hero'), [15, 15, 16]); // a painted z16 tile keeps 16; the streamer holds it at MAX_DETAIL_ZOOM
+  assert.deepEqual(zooms(), [15, 15, 16]);
+  assert.deepEqual(zooms('high'), [15, 15, 16]);
+  assert.deepEqual(zooms('hero'), [15, 15, 16]);
   assert.deepEqual(zooms('medium'), [14, 14, 14]);
   assert.deepEqual(zooms('low'), [13, 13, 13]); // the world tiles' own finest: no deeper detail at all
-  assert.deepEqual(TIER_MAX_ZOOM, { hero: 16, high: 15, medium: 14, low: 13 });
+  assert.deepEqual(TIER_MAX_ZOOM, { hero: 19, high: 18, medium: 14, low: 13 });
   assert.equal(placeDetailAreas({ ...areas, tier: 'medium' }).tier, 'medium');
   assert.equal(fieldMapFromManifest({ ...place, tier: 'low', detailZones: [zone] }, '').detailZones![0].maxZoom, 13);
 });

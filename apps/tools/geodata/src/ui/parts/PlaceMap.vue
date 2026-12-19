@@ -2,6 +2,7 @@
 // A place's map: what its current build has, what the next one will, the airport, and the
 // RC pilot range editor. One Layers panel for every step; the step only picks what starts on.
 import type { FixKind, Point, SceneryFix } from '../../place/sceneryFixes.ts';
+import type { SharpArea } from '../../place/sharpAreas.ts';
 import L from 'leaflet';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { t } from '../../i18n/index.ts';
@@ -19,6 +20,7 @@ const folded = ref(narrow.matches);
 const resetLegend = () => { folded.value = narrow.matches; };
 /** Race tracks shown on the map, by id (any step). */
 const shownTracks = ref<string[]>([]);
+let sharpGroup: L.LayerGroup;
 let fixesGroup: L.LayerGroup;
 let trackGroup: L.LayerGroup;
 const compareX = ref(0.5);
@@ -51,6 +53,7 @@ onMounted(() => {
   base = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map);
   renderer = L.canvas({ padding: 0.3, tolerance: 5 });
   for (const k of [...Object.values(LAYERS).flat(), 'handles'] as (LayerKey | 'handles')[]) groups[k] = L.layerGroup().addTo(map);
+  sharpGroup = L.layerGroup().addTo(map);
   fixesGroup = L.layerGroup().addTo(map);
   trackGroup = L.layerGroup().addTo(map);
   map.on('move zoom resize', clipCompare);
@@ -111,14 +114,15 @@ function dragCompare(e: PointerEvent): void {
 function drawAreas(): void {
   const pl = poi.value.place;
   groups.rings!.clearLayers();
-  if (view.layers.rings && pl?.imagery) {
+  const trial = !!(props.detail.settings.sharpAreas?.length || view.sharp);
+  if (view.layers.rings && pl?.imagery && !trial) {
     for (const r of [...pl.imagery.rings].sort((a, b) => b.half_m - a.half_m)) {
       tip(L.rectangle(square(r.centre?.[0] ?? 0, r.centre?.[1] ?? 0, r.half_m), { renderer, color: COLOURS[r.name as 'far'] ?? COLOURS.far, weight: 2, fillOpacity: 0.04 }),
         t.map.ring(t.areas.ringNames[r.name as 'far'] ?? r.name, r.half_m, (2 * r.half_m) / r.pixels)).addTo(groups.rings!);
     }
   }
   groups.zone!.clearLayers();
-  if (view.layers.zone) {
+  if (view.layers.zone && !trial) {
     for (const z of pl?.detailZones ?? []) {
       tip(L.circle(toLatLon(origin.value, z.x ?? 0, z.z ?? 0), { renderer, radius: z.radius_m, color: COLOURS.zone, weight: 2.5, dashArray: '8 5', fill: false }),
         t.map.zone(z.radius_m, z.maxZoom)).addTo(groups.zone!);
@@ -205,8 +209,19 @@ function drawSpots(): void {
     if (p.pilot) pilotMark(p.pilot[0], p.pilot[1], COLOURS.next, t.spots.kinds[p.kind]);
   }
 }
-/** Spots step: each click places the next part of the spot being placed. */
+/** Route a click to the editor active on this step. */
 function placeClick(e: L.LeafletMouseEvent): void {
+  if (view.sharp) {
+    const a = view.sharp, p = toLocal(origin.value, e.latlng.lat, e.latlng.lng);
+    if (a.shape === 'paint') {
+      const tile = tileAt(p, a.zoom);
+      const found = a.points.findIndex(q => tileAt(q, a.zoom).equals(tile));
+      if (found >= 0) { a.points.splice(found, 1); return; }
+    }
+    if (a.shape === 'circle' && a.points.length === 2) a.points.pop();
+    if (a.points.length < 512) a.points.push(p);
+    return;
+  }
   if (view.drawing) {
     addPoint(view.drawing, e.latlng);
     return;
@@ -218,6 +233,37 @@ function placeClick(e: L.LeafletMouseEvent): void {
   else if (p.heading_deg === undefined) p.heading_deg = Math.round((Math.atan2(x - p.start[0], z - p.start[1]) * 180) / Math.PI);
   else if (p.rc && !p.pilot) p.pilot = [x, z];
 }
+
+// Use Leaflet's Web Mercator grid. A painted tile is highlighted only once.
+function tileAt(p: Point, zoom: number) {
+  return map.project(fixPoint(p), zoom).divideBy(256).floor();
+}
+function drawSharp() {
+  sharpGroup.clearLayers();
+  function outline(a: SharpArea, draft: boolean) {
+    const bundled = a.bundled && !!props.detail.native;
+    const zoom = Math.min(a.zoom, props.detail.tierCap, bundled ? props.detail.native! : 19);
+    const style = { color: bundled ? '#7c3aed' : '#0891b2', weight: draft ? 3 : 2,
+      dashArray: bundled ? undefined : '7 5', fillOpacity: 0.12, interactive: false };
+    const pts = a.points.map(fixPoint);
+    if (a.shape === 'paint') {
+      for (const p of a.points) {
+        const t = tileAt(p, zoom);
+        L.rectangle(L.latLngBounds(map.unproject(t.multiplyBy(256), zoom), map.unproject(t.add([1, 1]).multiplyBy(256), zoom)), style).addTo(sharpGroup);
+      }
+    } else if (a.shape === 'circle' && pts.length === 2) {
+      const [[x, z], [u, v]] = a.points;
+      L.circle(pts[0], { ...style, radius: Math.hypot(u - x, v - z) }).addTo(sharpGroup);
+    } else if (pts.length > 1) L.polygon(pts, style).addTo(sharpGroup);
+    if (draft && a.shape !== 'paint') for (const p of pts) L.circleMarker(p, { ...style, radius: 4 }).addTo(sharpGroup);
+  }
+  if (view.layers.zone || view.layers.next) for (const [i, a] of (props.detail.settings.sharpAreas ?? []).entries()) {
+    if (!view.sharp || i !== view.sharpIndex) outline(a, false);
+  }
+  if (view.sharp) outline(view.sharp, true);
+}
+watch(() => view.sharp, drawSharp, { deep: true });
+watch(() => !!view.sharp, drawAreas);
 
 // ---------- scenery corrections ----------
 const fixColours: Record<FixKind, string> = {
@@ -425,6 +471,7 @@ watch(shownTracks, drawTracks, { deep: true });
 
 function redraw(): void {
   if (!map) return;
+  drawSharp();
   drawFixes();
   drawTracks();
   drawPhotos();
@@ -443,7 +490,7 @@ const disabled = (k: LayerKey) => (k === 'photos' && !view.photoSource) || (['bu
 </script>
 
 <template>
-  <div class="mapwrap" :class="{ placing: view.placing || view.drawing }">
+  <div class="mapwrap" :class="{ placing: view.placing || view.drawing || view.sharp }">
     <div ref="el" class="map"></div>
     <div class="mapbar"><slot name="bar" /></div>
     <template v-if="view.mode === 'compare' && view.photoSource && view.inUseSource && view.inUseSource !== view.photoSource">

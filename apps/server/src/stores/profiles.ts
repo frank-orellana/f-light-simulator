@@ -15,6 +15,8 @@ export interface LinkedInstall {
   linkedAt: number;
 }
 
+export const MAX_USER_INSTALLS = 50;
+
 export interface ProfileStore {
   get(userId: string): Promise<ProfileRecord | null>;
   /**
@@ -57,6 +59,12 @@ export function memoryProfileStore(): ProfileStore {
       let set = installs.get(userId);
       if (!set) { set = new Map(); installs.set(userId, set); }
       if (!set.has(installId)) set.set(installId, linkedAt);
+      if (set.size > MAX_USER_INSTALLS) {
+        const keep = [...set.entries()]
+          .sort((a, b) => (b[1] - a[1]) || (b[0] < a[0] ? -1 : b[0] > a[0] ? 1 : 0))
+          .slice(0, MAX_USER_INSTALLS);
+        installs.set(userId, new Map(keep));
+      }
     },
     async listInstalls(userId) {
       const set = installs.get(userId);

@@ -45,7 +45,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 | `schema` | `4` |
 | `id` | `airport:KPYM`, `landmark:wikidata:Q…` or `area:<slug>` |
 | `slug`, `name`, `kind` | folder name; display name; `airport` \| `landmark` \| `area` |
-| `tier` | optional `hero` \| `high` \| `medium` \| `low` (absent: `high`), from `--tier` and kept by rebuilds: the game holds every detail area's zoom to the tier's cap (core `TIER_MAX_ZOOM`: 16, 15, 14, 13) |
+| `tier` | optional `hero` \| `high` \| `medium` \| `low` (absent: `high`), from `--tier` and kept by rebuilds: the game holds every detail area's zoom to the tier's cap (core `TIER_MAX_ZOOM`: 19, 18, 14, 13) |
 | `version`, `built`, `builder` | build counter; ISO time; `geodata build-place 1` |
 | `origin` | `{lat, lon, elevation_m, src?: {elevation_ft}}`: the FAA reference point, unless the recipe pins the frame of a map that already ships (Marshfield) |
 | `bounds` | `{half_m, south, west, north, east}`: the square the place's own terrain covers |
@@ -62,7 +62,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 | `worldReach_m` | how far around the origin world terrain tiles should be baked |
 | `detailZones[]` | optional `{name?, x, z, radius_m, maxZoom}`: circles where world tiles stream past z13 |
 | `detailPolygons[]` | optional `{name?, points: [[x, z], …], maxZoom}`: the same as polygons (three or more corners), kept by rebuilds |
-| `detailTiles[]` | optional `{z, x, y}`: painted Web Mercator tiles; tiles in and around each stream down to its own zoom (at most 15 today), kept by rebuilds |
+| `detailTiles[]` | optional `{z, x, y}`: painted Web Mercator tiles; tiles in and around each stream down to its own zoom (at most 19 for photos and 15 for terrain), kept by rebuilds |
 | `sources[]` | `{id, licence, credit, commercialRedistribution, attributionRequired, termsUrl, vintage}` for every source used (FAA NASR always) |
 | `release` | `{shippable, reasons[]}`. Shippable only if every source has `commercial_redistribution = 'yes'` and a `verification` starting with `verified`. |
 | `files[]` | `{path, bytes, sha256}` for every file but place.json |
@@ -101,6 +101,11 @@ relative to `places/`.
   may be flown locally in dev but are blocked from bundling or publishing.
 - **Size & cache budget:** Target `<= 15 MB` per built airport; client cache budget is **300 MB**
   with LRU eviction (bundled and pinned airports exempt).
+- **Sharp area trial** (2026-12-19). The authoring list lives in place settings. Schema 4
+  uses its existing geometry arrays and `files[]` inventory. Each bundled area includes
+  `tiles/imagery/z/x/y.jpg` through its level and `tiles/terrain/z/x/y.bin` through z15,
+  starting at z9. Overlap shares files. Streamed areas add geometry only. The game looks up
+  package files before shared world tiles. The trial omits photo rings in tile builds.
 - **Two-tier ground & vegetation (POI core + world tiles):** `place.json` keeps compact close-in
   imagery rings (`pilot` 300 m, `near` 1,000 m; `far` 2,500 m until world imagery tiles replace it)
   for 15–30 cm/px offline runway/RC detail in one draw call, plus close-in `trees.bin` /

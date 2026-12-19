@@ -55,7 +55,7 @@ export interface TileChoice {
 
 /**
  * A high-detail streaming zone in a map's local frame (m): tiles overlapping this circle
- * may split deeper than WORLD_TILES.maxZoom (up to MAX_DETAIL_ZOOM = 15) when the camera is
+ * may split deeper than WORLD_TILES.maxZoom (up to MAX_DETAIL_ZOOM = 19) when the camera is
  * close, streaming sharper terrain and regional imagery on demand without inflating place.json.
  */
 export interface DetailZone {
@@ -67,8 +67,9 @@ export interface DetailZone {
   maxZoom: number;
 }
 
-/** Finest tile zoom allowed inside a DetailZone (matches AWS Terrarium MAX_ZOOM = 15). */
-export const MAX_DETAIL_ZOOM = 15;
+/** Photos can split further than Terrarium. Finer meshes reuse the z15 elevation grid. */
+export const MAX_TERRAIN_ZOOM = 15;
+export const MAX_DETAIL_ZOOM = 19;
 
 /**
  * A high-detail zone drawn as a polygon in a map's local frame (m), for places a circle fits

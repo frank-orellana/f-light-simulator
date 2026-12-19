@@ -18,6 +18,14 @@ export function d1ControllerStore(db: D1Like): ControllerStore {
       if (!entries.length) return;
       await db.batch(entries.map((e) => db.prepare('DELETE FROM controller_records WHERE kind = ? AND id = ?').bind(e.kind, e.id)));
     },
+    async apply({ put = [], remove = [], removeImage }) {
+      const stmts = [
+        ...remove.map((e) => db.prepare('DELETE FROM controller_records WHERE kind = ? AND id = ?').bind(e.kind, e.id)),
+        ...put.map((e) => db.prepare(PUT).bind(e.kind, e.value.id, JSON.stringify(e.value), e.value.updatedAt)),
+        ...(removeImage !== undefined ? [db.prepare('DELETE FROM controller_images WHERE model_id = ?').bind(removeImage)] : []),
+      ];
+      if (stmts.length) await db.batch(stmts);
+    },
     async image(modelId) {
       return db.prepare('SELECT mime, data, updated_at AS updatedAt FROM controller_images WHERE model_id = ?')
         .bind(modelId).first<ControllerImage>();

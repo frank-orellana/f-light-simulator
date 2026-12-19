@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import { registrationCookie } from './eligibility.ts';
 import assert from 'node:assert/strict';
-import { defaultProfile, type Profile } from '@f-light/core/profile';
+import { cloudProfile, defaultProfile, type Profile } from '@f-light/core/profile';
 import { mergeProfile } from '@f-light/core/profileMerge';
 import { recordTutorialCompletion } from '@f-light/core/progress';
 import { createApp } from '../src/app.ts';
 import { d1Stores } from '../src/d1/index.ts';
 import { memoryStores } from '../src/stores/index.ts';
+import { MAX_USER_INSTALLS } from '../src/stores/profiles.ts';
 import { sqliteD1 } from './sqliteD1.ts';
 
 const ORIGIN = 'https://fly.example';
@@ -77,6 +78,11 @@ for (const [name, make] of storeCases) {
       headers: { 'content-type': 'application/json', cookie },
       body: JSON.stringify({ profile: { version: 99 } }),
     })).status, 400);
+    assert.equal((await app.request(`${BASE_URL}/v1/profile`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ profile: defaultProfile(), expectedUpdatedAt: Number.MAX_SAFE_INTEGER }),
+    })).status, 400);
 
     // First save with expectedUpdatedAt: 0 succeeds
     const profile1: Profile = { ...defaultProfile(), language: 'es', soundVolume: 0.4 };
@@ -138,6 +144,30 @@ for (const [name, make] of storeCases) {
     });
     assert.deepEqual(restored.profile.progress.achievements, profile1.progress.achievements);
 
+    // Unknown fields are stripped, null controllers skipped, and far-future updatedAt clamped.
+    const skewed = {
+      ...defaultProfile(),
+      language: 'en',
+      updatedAt: clock + 365 * 86400_000,
+      extraSecret: 'strip-me',
+      controllers: { bad: null },
+    };
+    const saveSkewed = await app.request(`${BASE_URL}/v1/profile`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ profile: skewed, expectedUpdatedAt: saved2.updatedAt }),
+    });
+    assert.equal(saveSkewed.status, 200);
+    const savedSkewed = await saveSkewed.json() as typeof saved1;
+    assert.equal('extraSecret' in savedSkewed.profile, false);
+    assert.deepEqual(savedSkewed.profile.controllers, {});
+    assert.equal(savedSkewed.updatedAt, clock + 5 * 60 * 1000);
+    clock = savedSkewed.updatedAt;
+
+    if (db) {
+      await assert.rejects(() => stores.profiles.save('nonexistent-user', cloudProfile(defaultProfile()), 0));
+    }
+
     // Link telemetry install id (rejects non-UUID, normalizes case, idempotent)
     assert.equal((await app.request(`${BASE_URL}/v1/account/install`, {
       method: 'POST',
@@ -176,7 +206,19 @@ for (const [name, make] of storeCases) {
     assert.equal(exported.profile.language, 'en');
     assert.ok(!('graphics' in exported.profile || 'flight' in exported.profile));
     assert.deepEqual(Object.keys(exported.linkedAccounts[0]).sort(), ['accountId', 'createdAt', 'providerId']);
+    assert.equal(exported.installs.length, 1);
     assert.deepEqual(exported.installs, [{ installId: INSTALL_ID.toLowerCase(), linkedAt: clock - 1000 }]);
+
+    // Cap per-user linked installs, keeping the newest MAX_USER_INSTALLS entries.
+    const extraTotal = MAX_USER_INSTALLS + 5;
+    for (let i = 0; i < extraTotal; i++) {
+      const suffix = i.toString(16).padStart(12, '0');
+      await stores.profiles.linkInstall(userId, `00000000-0000-4000-8000-${suffix}`, clock + 10_000 + i);
+    }
+    const capped = await stores.profiles.listInstalls(userId);
+    assert.equal(capped.length, MAX_USER_INSTALLS);
+    assert.equal(capped[0].installId, `00000000-0000-4000-8000-${(5).toString(16).padStart(12, '0')}`);
+    assert.equal(capped[capped.length - 1].installId, `00000000-0000-4000-8000-${(extraTotal - 1).toString(16).padStart(12, '0')}`);
 
     const change = (action: string, origin = ORIGIN, id = userId) => app.request(BASE_URL + '/v1/account/deletion', {
       method: 'POST', headers: { 'content-type': 'application/json', origin, cookie },
@@ -188,6 +230,29 @@ for (const [name, make] of storeCases) {
     };
     assert.equal((await change('schedule', 'https://untrusted.example')).status, 403);
     assert.equal((await change('schedule', ORIGIN, 'another')).status, 409);
+    const badDelJson = await app.request(BASE_URL + '/v1/account/deletion', {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
+      body: '{bad',
+    });
+    assert.equal(badDelJson.status, 400);
+    assert.deepEqual(await badDelJson.json(), { error: 'bad_json' });
+    const bigDel = await app.request(BASE_URL + '/v1/account/deletion', {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
+      body: JSON.stringify({ userId, action: 'schedule', pad: 'x'.repeat(600) }),
+    });
+    assert.equal(bigDel.status, 413);
+    assert.deepEqual(await bigDel.json(), { error: 'too_large' });
+    for (const [method, path, body] of [
+      ['POST', '/v1/account/install', { installId: INSTALL_ID }],
+      ['PATCH', '/v1/account/identity', { displayName: 'New Name' }],
+      ['POST', '/v1/account/password', { newPassword: 'another-valid-password' }],
+    ] as const) {
+      const evilOrigin = await app.request(BASE_URL + path, {
+        method, headers: { 'content-type': 'application/json', origin: 'https://evil.example', cookie },
+        body: JSON.stringify(body),
+      });
+      assert.equal(evilOrigin.status, 403, `${method} ${path} should block untrusted Origin`);
+    }
     assert.equal(await deadline(), null);
     const week = 7 * 86400000;
     const savedClock = clock;

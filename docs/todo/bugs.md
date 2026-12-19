@@ -90,33 +90,19 @@ Known issues, to deal with later:
       - [ ] Avoid eager GPU/bundle costs in production: gate `previewMarkers` and
         `PoiPreviewHud.vue` behind `DEV`, and lazy-init `race.ts` visuals (`GlowLayer`) when a
         race starts.
-      - [ ] Trim remaining per-frame array/Set allocations in
-        `apps/web/src/input/gamepad.ts`/`sources.ts`.
       - [ ] Split live `raw.value` reads out of `<select>` templates in
         `ControllerDialog.vue`/`LiveControls.vue`/`AuxControls.vue`, gate `OsdDrone.vue` RAF on
         pause/`fpsLimit`, skip `JSON.stringify` in `xrPanels.ts` when throttled/hidden, and avoid
         per-frame `plane.getDescendants()` rescans in `training.ts` when a callout has no matching
         mesh.
 - [ ] **Server validation, auth & database hygiene (`apps/server`):**
-      - [ ] Tighten `PUT /v1/profile` (`apps/server/src/routes/profile.ts`,
-        `packages/core/src/profile.ts`): drop unknown fields, guard `null` entries in
-        `controllers`/`mappings`, bound `updatedAt` to safe integers / clock skew, and fix
-        `d1ProfileStore.save()` `INSERT OR IGNORE` FK handling
-        (`apps/server/src/d1/profileStore.ts`).
-      - [ ] Prune expired `session` and `verification` rows in the daily cron
-        (`apps/server/src/index.ts`), add missing D1 indexes (`events(type, id)`, `LOWER(email)`,
-        `session(expiresAt)`, `verification(expiresAt)`), and cap per-user `user_installs`.
-      - [ ] Fix remaining route/store edge cases & test gaps (`account.ts` 413 JSON `onError` /
-        malformed JSON 400 / `Origin` checks, `events.ts` rate-limit before `countSkipped`,
-        `controllers.ts` atomic deletes, `d1/authStore.ts` N+1 joins, tests for
-        handle/identity/password/OTP/cron).
+      - [ ] Fix `d1/authStore.ts` N+1 joins and expand server tests for
+        handle/identity/password/OTP/cron.
 - [ ] **Checks, dev tools, single-format rule & docs hygiene:**
       - [ ] Include `@f-light/desktop` (with `tsconfig.json` & `build`) and
         `apps/web/e2e/profileSync.test.ts` (avoiding full Babylon dep re-optimization in Vite SSR)
         in `pnpm check`, and expand `tsconfig` coverage to scripts and test folders.
-      - [ ] Harden dev servers: `apps/tools/console/server/processManager.ts` overlapping
-        `refreshHealth()` + `readBody` destroy/encoding,
-        `apps/tools/controller/vite.config.ts` `allowDevice` on `/api`, `apps/tools/geodata`
+      - [ ] Harden dev servers: `apps/tools/geodata`
         child-process cleanup in `shutdown()`/`dev.ts`, `start.bat` away from `node --watch`,
         non-airport rebuild/sync handling, `App.vue` SSE/interval unmount cleanup,
         `asset-pipeline/models/build.ts` temp dir cleanup + `brand/check.ts` covering
