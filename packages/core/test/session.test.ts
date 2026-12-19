@@ -257,9 +257,9 @@ test('swapAircraft puts a crashed aircraft back on the ground where it was', () 
 
 test('an aircraft with its own start (drones) starts and resets there, distance from it', () => {
   const session = new FlightSession(map, new Parked());
-  session.startAt = map.droneStart;
+  session.startAt = map.spots!.drone;
   session.reset();
-  const [x, , z] = map.droneStart!.position;
+  const [x, , z] = map.spots!.drone!.position;
   assert.equal(session.aircraft.state.position[0], x);
   assert.equal(session.aircraft.state.position[2], z);
   assert.equal(session.status.distance, 0);
@@ -273,7 +273,7 @@ test('drone starts are clear of buildings and trees', async () => {
   const { withBuildings } = await import('../src/buildings.ts');
   const { MARSHFIELD_BUILDINGS } = await import('./marshfieldBuildings.ts');
   for (const m of [map, withBuildings(MARSHFIELD, MARSHFIELD_BUILDINGS)]) {
-    const [x, , z] = m.droneStart!.position;
+    const [x, , z] = m.spots!.drone!.position;
     for (const s of m.structures) {
       if (s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron') continue;
       assert.ok(Math.hypot(s.x - x, s.z - z) > Math.hypot(s.width, s.length) / 2 + 2, `${m.id}: clear of ${s.kind} at ${s.x}, ${s.z}`);

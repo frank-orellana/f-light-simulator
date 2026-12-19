@@ -2,6 +2,7 @@
 // beyond as a backdrop), with trees and structures. Plain data and pure functions, so the renderer and the physics read the
 // same map, and maps can later come from files (see TODO "Maps as data"). The maps
 // themselves: town.ts, marshfield.ts; the list of them: maps.ts.
+import type { SpotKind } from './aircraft.ts';
 import type { Vec3 } from './math.ts';
 import { terrainHeight, terrainReach, type Terrain } from './terrain.ts';
 import { WorldGround, type DetailPolygon, type DetailTile, type DetailZone } from './worldTiles.ts';
@@ -188,10 +189,11 @@ export interface FieldMap {
   /** The RC pilot's eyes, for the ground view. */
   pilot: Vec3;
   /**
-   * Where drones start instead, with their pilot: among houses and trees, the place to fly
-   * one, rather than on the runway.
+   * Where each kind of aircraft starts instead of start, with its RC pilot (none for full-size
+   * aircraft): drones among houses and trees, a full-size airplane on the runway's threshold.
+   * A kind left out starts at start.
    */
-  droneStart?: MapAnchor;
+  spots?: Partial<Record<SpotKind, MapAnchor>>;
   /** Named spots on the airfield used by training lessons, races and missions. */
   anchors?: Record<string, MapAnchor>;
   /** Hills begin this far from the centre (in the square's own measure), rise over ramp. */

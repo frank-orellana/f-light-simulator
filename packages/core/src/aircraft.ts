@@ -7,6 +7,23 @@ import { Quadcopter, type QuadSpec } from './quadcopter.ts';
 
 export type AircraftCategory = 'airplane' | 'helicopter' | 'drone';
 export const AIRCRAFT_CATEGORIES: AircraftCategory[] = ['airplane', 'helicopter', 'drone'];
+/** A model flown from the ground by radio, or a full-size aircraft flown from its seat. */
+export type AircraftScale = 'rc' | 'fullSize';
+
+/**
+ * The kinds of aircraft a place gives its own start spot (FieldMap.spots, place.json spots):
+ * RC and full-size airplanes and helicopters, and drones (all RC).
+ */
+export type SpotKind = 'rcAirplane' | 'rcHelicopter' | 'drone' | 'airplane' | 'helicopter';
+export const SPOT_KINDS: readonly SpotKind[] = ['rcAirplane', 'rcHelicopter', 'drone', 'airplane', 'helicopter'];
+/** The spot kinds of RC aircraft, whose pilot stands on the ground. */
+export const RC_SPOT_KINDS: readonly SpotKind[] = ['rcAirplane', 'rcHelicopter', 'drone'];
+
+export function spotKindOf(a: { category: AircraftCategory; scale: AircraftScale }): SpotKind {
+  if (a.category === 'drone') return 'drone';
+  if (a.scale === 'rc') return a.category === 'helicopter' ? 'rcHelicopter' : 'rcAirplane';
+  return a.category;
+}
 
 export type FlightMode = 'training' | 'freeflight' | 'race' | 'mission';
 export const FLIGHT_MODES: FlightMode[] = ['training', 'freeflight', 'race', 'mission'];
@@ -239,6 +256,7 @@ export const TOURER: AirplaneSpec = {
 export interface AircraftSpec {
   id: string;
   category: AircraftCategory;
+  scale: AircraftScale;
   span: number; // m, for the spec line
   mass: number; // kg
   /** Generic unless licensed (brand.ts); missing: generic. Its name is t.aircraft[id]. */
@@ -251,7 +269,7 @@ export interface AircraftSpec {
 
 export const AIRCRAFT: AircraftSpec[] = [
   {
-    id: 'cadet', category: 'airplane', span: 1.4, mass: 1.5,
+    id: 'cadet', category: 'airplane', scale: 'rc', span: 1.4, mass: 1.5,
     flight: {
       model: 'airplane', spec: CADET,
       look: {
@@ -266,7 +284,7 @@ export const AIRCRAFT: AircraftSpec[] = [
     },
   },
   {
-    id: 'kestrel', category: 'airplane', span: 1.6, mass: 2.2,
+    id: 'kestrel', category: 'airplane', scale: 'rc', span: 1.6, mass: 2.2,
     flight: {
       model: 'airplane', spec: KESTREL,
       look: {
@@ -281,7 +299,7 @@ export const AIRCRAFT: AircraftSpec[] = [
     },
   },
   {
-    id: 'tourer', category: 'airplane', span: 11, mass: 1000,
+    id: 'tourer', category: 'airplane', scale: 'fullSize', span: 11, mass: 1000,
     flight: {
       model: 'airplane', spec: TOURER,
       look: {
@@ -298,7 +316,7 @@ export const AIRCRAFT: AircraftSpec[] = [
   },
   {
     // A 450-class flybarless RC helicopter (helicopters.ts).
-    id: 'heliTrainer', category: 'helicopter', span: 0.71, mass: SPORT_450.mass,
+    id: 'heliTrainer', category: 'helicopter', scale: 'rc', span: 0.71, mass: SPORT_450.mass,
     modes: ['freeflight', 'training', 'race'],
     flight: {
       model: 'heli', spec: SPORT_450,
@@ -317,7 +335,7 @@ export const AIRCRAFT: AircraftSpec[] = [
   },
   {
     // A two-seat piston trainer helicopter (helicopters.ts).
-    id: 'heliPiston', category: 'helicopter', span: 7.67, mass: PISTON_TRAINER.mass,
+    id: 'heliPiston', category: 'helicopter', scale: 'fullSize', span: 7.67, mass: PISTON_TRAINER.mass,
     modes: ['training', 'freeflight', 'mission'],
     flight: {
       model: 'heli', spec: PISTON_TRAINER,
@@ -335,7 +353,7 @@ export const AIRCRAFT: AircraftSpec[] = [
     },
   },
   {
-    id: 'whoop', category: 'drone', span: 0.1, mass: 0.0345,
+    id: 'whoop', category: 'drone', scale: 'rc', span: 0.1, mass: 0.0345,
     flight: {
       model: 'quad', spec: WHOOP,
       look: {
@@ -353,7 +371,7 @@ export const AIRCRAFT: AircraftSpec[] = [
     },
   },
   {
-    id: 'racer', category: 'drone', span: 0.21, mass: 0.45,
+    id: 'racer', category: 'drone', scale: 'rc', span: 0.21, mass: 0.45,
     flight: {
       model: 'quad', spec: RACER,
       look: {

@@ -3,6 +3,9 @@
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), sections Flight, and Maps and content. Finished items go to [DONE.md](../others/DONE.md).
 
 - [ ] More airplanes, including aerobatic ones.
+- [ ] No RC pilot for full-size aircraft (`scale: 'fullSize'`): their start spots have none now,
+      but the ground view still stands at the map's RC pilot. Drop the ground view for them, or
+      make it a spectator spot (2026-12-18, Frank leaning to remove).
 - [ ] Full cockpits for the full-size aircraft, starting with the tourer. Now boxes: frame,
       window frames, seats, door panels, carpet and headliner (`render/cabin.ts`).
       - [ ] The panel's master, avionics and magneto switches move (the panel is in DONE.md).

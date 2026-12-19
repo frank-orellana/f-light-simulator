@@ -61,7 +61,7 @@ export class FlightSession {
    */
   restartInPlace = false;
   /**
-   * Where this aircraft starts instead of the map's start (drones: FieldMap.droneStart). Set
+   * Where this aircraft starts instead of the map's start (FieldMap.spots, by the kind of aircraft). Set
    * after the map: another map clears it.
    */
   startAt: MapAnchor | undefined;

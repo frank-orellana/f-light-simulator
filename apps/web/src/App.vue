@@ -12,6 +12,7 @@ import type { KeyBindings, KeyRates } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import {
   AIRCRAFT, CADET, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftCategory, type AircraftSpec, type AirplaneLook,
+  spotKindOf,
 } from '@f-light/core/aircraft';
 import { findMap } from '@f-light/core/maps';
 import { isShown } from '@f-light/core/release';
@@ -882,8 +883,8 @@ function useAircraft(id: string, keepPlace = false) {
   applySetup(model, profile.value.setups[spec.id]);
   if (keepPlace) session.swapAircraft(model);
   else {
-    // Drones start among the houses and trees, where the map has such a place.
-    session.startAt = spec.category === 'drone' ? session.map.droneStart : undefined;
+    // Each kind of aircraft starts at its own spot where the map has one (drones among the houses).
+    session.startAt = session.map.spots?.[spotKindOf(spec)];
     session.setAircraft(model);
   }
 }

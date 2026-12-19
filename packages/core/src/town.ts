@@ -34,7 +34,7 @@ const AIRFIELD: Structure[] = [
   { kind: 'building', x: -42, z: -20, width: 16, length: 34, top: 6, surface: 'concrete' },
 ];
 
-/** A few houses among the trees east of the hangars, where drones start (TOWN_AIRFIELD.droneStart). */
+/** A few houses among the trees east of the hangars, where drones start (TOWN_AIRFIELD.spots.drone). */
 const HOUSES: Structure[] = ([[166, 96, 0.1], [194, 96, -0.15], [165, 118, 1.6], [195, 119, 1.45], [180, 134, 0]] as const)
   .map(([x, z, heading]): Structure => ({ kind: 'house', x, z, width: 9, length: 12, heading, top: 3.2, ridge: 6, surface: 'concrete' }));
 
@@ -53,7 +53,7 @@ export const TOWN_AIRFIELD: FieldMap = {
     apronTaxi: { position: [102, 0, -68], heading: Math.PI },
     roof: { position: [-42, 6, -20], heading: 0, pilot: [-12, 1.7, -30] },
   },
-  droneStart: { position: [180, 0, 100], heading: 0, pilot: [180, 1.7, 88] },
+  spots: { drone: { position: [180, 0, 100], heading: 0, pilot: [180, 1.7, 88] } },
   hills: HILLS,
   trees: scatterTrees(7, HILLS.from, [
     { x: 0, z: 0, halfX: 30, halfZ: 160 }, // the small strip
