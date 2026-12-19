@@ -31,6 +31,9 @@ export const FLIGHT_MODES: FlightMode[] = ['training', 'freeflight', 'race', 'mi
 export const AVAILABLE_MODES: FlightMode[] = ['training', 'freeflight', 'race'];
 
 export type Rgb = [r: number, g: number, b: number];
+/** From the RC pilot on the ground, the seat (or a drone's camera), on board, or behind. */
+export type AircraftView = 'ground' | 'cockpit' | 'onboard' | 'chase';
+export const AIRCRAFT_VIEWS: readonly AircraftView[] = ['ground', 'cockpit', 'onboard', 'chase'];
 export type Vec3 = [x: number, y: number, z: number];
 
 /** Box-model proportions for the renderer, in metres. wingY > 0 is a high wing. */
@@ -73,10 +76,10 @@ export interface AirplaneLook {
   struts?: boolean;
   /** Chase camera: how far behind and how high above the aircraft. */
   chase: { distance: number; height: number };
-  /** The view a flight starts in; default 'ground', an RC model seen by its pilot. */
-  startView?: 'ground' | 'cockpit' | 'onboard' | 'chase';
-  /** The views the view button goes through, in order; default all four. A lesson can still pick another. */
-  views?: readonly ('ground' | 'cockpit' | 'onboard' | 'chase')[];
+  /** The view an RC flight starts in; default 'ground', the model seen by its pilot (full size: startViewOf). */
+  startView?: AircraftView;
+  /** The views the view button goes through, in order; default all four (full size: never ground, viewsOf). */
+  views?: readonly AircraftView[];
 }
 
 /** A helicopter's shapes for the renderer, body axes in metres: most of it from its flight data. */
@@ -267,6 +270,19 @@ export interface AircraftSpec {
   flight?: FlightSpec & { look: AirplaneLook };
 }
 
+/**
+ * The views the view button goes through: the look's list, never the RC pilot's ground view for
+ * a full-size aircraft (it has no RC pilot: it is flown from the seat).
+ */
+export function viewsOf(a: Pick<AircraftSpec, 'scale' | 'flight'>): readonly AircraftView[] {
+  const views = a.flight?.look.views ?? AIRCRAFT_VIEWS;
+  return a.scale === 'fullSize' ? views.filter((v) => v !== 'ground') : views;
+}
+
+/** The view a flight starts in: a full-size aircraft from the seat, else the look's (default ground). */
+export const startViewOf = (a: Pick<AircraftSpec, 'scale' | 'flight'>): AircraftView =>
+  a.scale === 'fullSize' ? 'cockpit' : a.flight?.look.startView ?? 'ground';
+
 export const AIRCRAFT: AircraftSpec[] = [
   {
     id: 'cadet', category: 'airplane', scale: 'rc', span: 1.4, mass: 1.5,
@@ -310,7 +326,6 @@ export const AIRCRAFT: AircraftSpec[] = [
         cockpit: { eye: [0, 0.85, 0.4], width: 1.1, cabin: true },
         onboard: { eye: [0, 3.2, -8], pitchDown: 0.18, fov: 1.6 },
         chase: { distance: 24, height: 6 },
-        startView: 'cockpit', // full size: flown from the seat
       },
     },
   },
@@ -347,8 +362,7 @@ export const AIRCRAFT: AircraftSpec[] = [
         cockpit: { eye: [0.25, 0.55, 0.85], width: 1.05, cabin: true },
         onboard: { eye: [0, 2.6, -3.5], pitchDown: 0.2, fov: 1.6 },
         chase: { distance: 14, height: 4 },
-        startView: 'cockpit',
-        views: ['cockpit', 'chase', 'onboard'], // full size: the seat, then outside
+        views: ['cockpit', 'chase', 'onboard'], // the seat, then outside
       },
     },
   },

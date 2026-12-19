@@ -12,7 +12,7 @@ import type { KeyBindings, KeyRates } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import {
   AIRCRAFT, CADET, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftCategory, type AircraftSpec, type AirplaneLook,
-  spotKindOf,
+  spotKindOf, startViewOf, viewsOf,
 } from '@f-light/core/aircraft';
 import { findMap } from '@f-light/core/maps';
 import { isShown } from '@f-light/core/release';
@@ -374,6 +374,7 @@ watch(view, () => {
 }, { flush: 'sync' });
 
 function setTrainingView(next: View) {
+  if (!flownViews.value.includes(next)) next = flownViews.value[0] ?? next; // a full-size aircraft has no ground view
   applyingTrainingView = true;
   view.value = next;
   applyingTrainingView = false;
@@ -818,11 +819,17 @@ const flownLook = computed(() => (flown.value ? findAircraft(flown.value)?.fligh
 /** The views the view button goes through for the flown aircraft. */
 /** The flown aircraft's views; in VR without Chase (motion sickness). */
 const flownViews = computed(() => {
-  const views = flownLook.value?.views ?? VIEWS;
+  const spec = flown.value ? findAircraft(flown.value) : undefined;
+  const views = spec ? viewsOf(spec) : VIEWS;
   return inVr.value ? views.filter((v) => v !== 'chase') : views;
 });
 // However it was chosen (a key, a switch, the outside toggle), Chase is not flown in VR.
 watch([view, inVr], () => { if (inVr.value && view.value === 'chase') view.value = flownViews.value[0] ?? 'ground'; });
+// However it was chosen (a swap to it mid-flight, a lesson), a full-size aircraft is never seen from an RC
+// pilot; only the bench still measures from there (its ground view is the worst case for trees).
+watch([view, flown], () => {
+  if (!benchOn && view.value === 'ground' && flown.value && findAircraft(flown.value)?.scale === 'fullSize') view.value = 'cockpit';
+});
 const flownFpv = computed(() => !!flownLook.value?.cockpit.fpv);
 /** A full-size aircraft's checklist (core checklists.ts), shown while open. */
 const flownChecklist = computed(() => {
@@ -1090,7 +1097,8 @@ async function startFlight(choice: FlightChoice) {
   prepareGroundStart();
   if (startTraining(choice)) stopRace();
   else {
-    view.value = look?.startView ?? 'ground';
+    const spec = findAircraft(choice.aircraft);
+    view.value = spec ? startViewOf(spec) : 'ground';
     startRace(choice);
   }
   flying.value = true;

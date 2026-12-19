@@ -7,7 +7,7 @@ import { rotate } from '../src/math.ts';
 import { Simulation } from '../src/simulation.ts';
 import { FLAT_WORLD } from '../src/world.ts';
 import { controllerFromText, controllerToFile, defaultProfile, migrateProfile, readControllerFile } from '../src/profile.ts';
-import { AIRCRAFT, AVAILABLE_MODES, CADET, createFlightModel, FLIGHT_MODES, hasFlaps, isFlyable, spotKindOf, TOURER } from '../src/aircraft.ts';
+import { AIRCRAFT, AVAILABLE_MODES, CADET, createFlightModel, FLIGHT_MODES, hasFlaps, isFlyable, spotKindOf, startViewOf, TOURER, viewsOf } from '../src/aircraft.ts';
 import { describeController, describeKey, parseGamepadId } from '../src/controllerInfo.ts';
 
 const idle = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
@@ -340,4 +340,12 @@ test('each aircraft has a start spot kind: RC or full-size airplane or helicopte
     heliTrainer: 'rcHelicopter', heliPiston: 'helicopter', whoop: 'drone', racer: 'drone',
   });
   for (const a of AIRCRAFT) assert.equal(a.scale === 'fullSize', Boolean(a.flight?.look.cockpit.cabin), `${a.id}: full size has a cabin`);
+});
+
+test('a full-size aircraft starts in the cockpit and has no ground view; RC ones keep theirs', () => {
+  const views = Object.fromEntries(AIRCRAFT.map((a) => [a.id, [startViewOf(a), ...viewsOf(a)].join(' ')]));
+  assert.equal(views.tourer, 'cockpit cockpit onboard chase');
+  assert.equal(views.heliPiston, 'cockpit cockpit chase onboard');
+  assert.equal(views.cadet, 'ground ground cockpit onboard chase');
+  assert.equal(views.whoop.split(' ')[0], 'cockpit', 'drones still start through their camera');
 });
