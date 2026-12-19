@@ -1,7 +1,8 @@
 // Telemetry kept while the device is offline, to send once it is back: plain lists in and out,
 // so the web client only stores and sends them. Errors come first when there is no room, since
 // they are what a beta needs most; the oldest of a kind go first.
-import { LIMITS, type TelemetryBatch, type TelemetryEvent } from './telemetry.ts';
+import { LIMITS, validEvent, type TelemetryBatch, type TelemetryEvent } from './telemetry.ts';
+import { isRuntime } from './runtime.ts';
 
 /**
  * events: at most this many kept, under the server's 300 per install per 10 minutes, so a full
@@ -51,6 +52,14 @@ export function batchesToSend(held: HeldBatch[], now: number): HeldBatch[] {
 /** A stored outbox read back: anything that is not a list of held batches counts as empty. */
 export function parseOutbox(value: unknown): HeldBatch[] {
   if (!Array.isArray(value)) return [];
-  return value.filter((b): b is HeldBatch => !!b && typeof b === 'object'
-    && typeof (b as HeldBatch).appVersion === 'string' && Array.isArray((b as HeldBatch).events));
+  const batches: HeldBatch[] = [];
+  for (const b of value) {
+    if (!b || typeof b.appVersion !== 'string' || !b.appVersion || b.appVersion.length > 32 || !Array.isArray(b.events)) continue;
+    // Never let stored fields override the current install ID or wire version.
+    batches.push({
+      appVersion: b.appVersion, events: b.events.filter(validEvent),
+      ...(isRuntime(b.runtime) ? { runtime: b.runtime } : {}),
+    });
+  }
+  return batches;
 }

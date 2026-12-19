@@ -37,6 +37,12 @@ test('a full outbox drops the oldest events first, and errors last', () => {
   assert.equal(allErrors[0].events[0].at, now - 300 + 5);
 });
 
+test('corrupt entries cannot block valid reports or override the sending identity', () => {
+  const held = parseOutbox([{ ...meta, runtime: 'electron', installId: 'old', v: 99,
+    events: [null, { type: 'error', at: now }, start(now)] }]);
+  assert.deepEqual(batchesToSend(held, now), [{ ...meta, runtime: 'electron', events: [start(now)] }]);
+});
+
 test('a stored outbox that is not one reads as empty', () => {
   assert.deepEqual(parseOutbox(null), []);
   assert.deepEqual(parseOutbox({ events: [] }), []);

@@ -187,7 +187,7 @@ function validViews(v: unknown): boolean {
     && num(c.draws, 0, 1e6) && num(c.triangles, 0, 1e6) && optNum(c.gpu, 0, 10000));
 }
 
-function validEvent(e: unknown): e is TelemetryEvent {
+export function validEvent(e: unknown): e is TelemetryEvent {
   if (!isObj(e) || typeof e.at !== 'number' || !Number.isFinite(e.at)) return false;
   switch (e.type) {
     case 'controller_seen':
