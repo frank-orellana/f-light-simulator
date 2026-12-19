@@ -117,9 +117,6 @@ Known issues, to deal with later:
         `this.touch.known`/`force` (`contacts.ts` across all three models).
       - [ ] Guard `Helicopter.step()` NaN/sign-flip edge cases (`blowback` near `mu = sqrt(2)` and
         `maxDrive() <= 0` at high altitude/overspeed).
-      - [ ] Fix `RaceRunner` clobbering `p.next = 0` with `1` on circuit finish
-        (`packages/core/src/race/runner.ts`) and `TrainingRunner` double-counting progress on
-        sequential `all` goal transitions (`packages/core/src/training.ts`).
       - [ ] Add minor edge-case guards & clean dead code in `packages/core` (`normalizeQuat`
         zero-length guard in `math.ts`, `Number.isFinite(r.age)` in `telemetry.ts`, `kind` bounds
         in `worldTrees.ts`, `InputArbiter.reset()` clearing `moved`/`active`, unused `clip` in

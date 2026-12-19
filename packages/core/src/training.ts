@@ -873,7 +873,7 @@ function evaluateGoal(goal: StepGoal, rt: GoalRuntime, ctx: EvalContext, idPrefi
         if (rt.seqIndex < goal.goals.length) {
           const cur = evaluateGoal(goal.goals[rt.seqIndex], children[rt.seqIndex], ctx, `${idPrefix}-${rt.seqIndex}`);
           if (cur.done) rt.seqIndex++;
-          const prog = (rt.seqIndex + (rt.seqIndex < goal.goals.length ? cur.progress : 0)) / goal.goals.length;
+          const prog = (rt.seqIndex + (!cur.done && rt.seqIndex < goal.goals.length ? cur.progress : 0)) / goal.goals.length;
           return { done: rt.seqIndex >= goal.goals.length, progress: clamp01(prog) };
         }
         return { done: true, progress: 1 };

@@ -86,7 +86,7 @@ test('TrainingRunner advances through sequential control, gateSequence, altitude
   // Move roll, then pitch.
   snap = runner.update(0.1, makeState(), { ...NEUTRAL, roll: 0.7 });
   assert.equal(snap.stepIndex, 0);
-  assert.ok(snap.stepProgress >= 0.5);
+  assert.equal(snap.stepProgress, 0.5);
   snap = runner.update(0.1, makeState(), { ...NEUTRAL, pitch: -0.8 });
   assert.equal(snap.phase, 'step_complete');
 

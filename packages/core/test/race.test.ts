@@ -304,6 +304,9 @@ test('pilots are placed by finish, then by progress', () => {
   fly(runner, 'b', [[0, 1, -5], north, south, [0, 1, 1]], 0, 8);
   fly(runner, 'c', [[0, 1, -5], north], 0);
   assert.deepEqual(runner.standings(), ['a', 'b', 'c']);
+  assert.equal(runner.snapshot('a', 20).phase, 'finished');
+  assert.equal(runner.snapshot('a', 20).nextStep, -1);
+  assert.equal(runner.snapshot('a', 20).gate, 1);
   assert.equal(runner.snapshot('b', 20).position, 2);
   assert.equal(runner.snapshot('b', 20).pilots, 3);
 });

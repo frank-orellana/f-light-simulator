@@ -357,7 +357,7 @@ export class RaceRunner {
     }
     if (circuit && i === 0) {
       this.endLap(p, tc);
-      p.next = 1;
+      if (p.phase !== 'finished') p.next = 1;
       return;
     }
     this.split(p, i, tc, missed);
