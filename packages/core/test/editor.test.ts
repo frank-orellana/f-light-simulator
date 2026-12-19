@@ -5,6 +5,7 @@ import { checkTrack, canSave } from '../src/editor/checks.ts';
 import {
   GATE_DEFAULTS, History, addGate, moveItems, removeItems, addSlot, addStep, duplicateGate, headingToNext, moveStep, newTrack, pasteGate, snapToGrid,
   nextIsBehind, removeGate, removeSlot, removeStep, reverseStep, setSettings, updateGate, updateSlot, wrapAngle,
+  twoWayStep,
 } from '../src/editor/edits.ts';
 import { RUN_UP, readTestTrackHash, testFromSlot, testFromStep, testTrackHash } from '../src/editor/testRun.ts';
 import { trackToJson } from '../src/editor/trackJson.ts';
@@ -231,4 +232,14 @@ test('removeItems deletes several gates, their steps and slots at once', () => {
   assert.deepEqual(left.gates.map((g) => g.id), ['sf']);
   assert.deepEqual(left.sequence, [{ gate: 'sf' }]);
   assert.deepEqual(left.slots.map((s) => s.id), ['s1']);
+});
+
+test('twoWayStep toggles a step to either way and back; reverseStep leaves a two-way step; JSON keeps it', () => {
+  const track = findTrack('town-strip-loop')!;
+  const both = twoWayStep(track, 1);
+  assert.equal(both.sequence[1].twoWay, true);
+  assert.equal(twoWayStep(both, 1).sequence[1].twoWay, undefined);
+  assert.equal(reverseStep(both, 1), both);
+  assert.equal(nextIsBehind(both, 1), false);
+  assert.equal(parseTrack(JSON.parse(trackToJson(both))).sequence[1].twoWay, true);
 });
