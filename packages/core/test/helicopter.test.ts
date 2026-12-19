@@ -208,3 +208,16 @@ test('a piston helicopter shows its manifold pressure, an electric one none', ()
   electric.step(NEUTRAL, 0.01, FLAT_WORLD);
   assert.equal(electric.state.rotor!.manifold, undefined);
 });
+
+test('piston helicopter stays finite at low rotor RPM, high forward speed, and thin air', () => {
+  const thinWorld = { ...FLAT_WORLD, air: () => ({ density: 0.01, wind: [0, 0, 0] as [number, number, number] }) };
+  const heli = new Helicopter(PISTON_TRAINER);
+  heli.reset([0, 0, 0], 0, { agl: 200, speed: 60 });
+  for (let i = 0; i < 480; i++) {
+    heli.step({ ...NEUTRAL, throttle: 1, aux: { throttleHold: 1 } }, 1 / 240, thinWorld);
+  }
+  const s = heli.state;
+  for (const v of [...s.position, ...s.velocity, ...s.orientation, ...s.rates, s.parts!.discPitch!, s.parts!.discRoll!]) {
+    assert.ok(Number.isFinite(v), `non-finite value ${v}`);
+  }
+});

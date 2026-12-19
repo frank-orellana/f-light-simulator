@@ -115,8 +115,6 @@ Known issues, to deal with later:
       - [ ] Clear stale state on `FlightModel.reset()`: quad turtle-mode flags/timers & airborne
         `power.rpm` (`quadcopter.ts`), heli `loads`/`tailLoads` (`helicopter.ts`), and
         `this.touch.known`/`force` (`contacts.ts` across all three models).
-      - [ ] Guard `Helicopter.step()` NaN/sign-flip edge cases (`blowback` near `mu = sqrt(2)` and
-        `maxDrive() <= 0` at high altitude/overspeed).
       - [ ] Add minor edge-case guards & clean dead code in `packages/core` (`normalizeQuat`
         zero-length guard in `math.ts`, `Number.isFinite(r.age)` in `telemetry.ts`, `kind` bounds
         in `worldTrees.ts`, `InputArbiter.reset()` clearing `moved`/`active`, unused `clip` in

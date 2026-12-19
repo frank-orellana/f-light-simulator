@@ -557,7 +557,7 @@ export class Helicopter implements FlightModel {
     // Disc tilt: follows the cyclic and the blowback of forward flight, lags the mast.
     const tip = Math.max(1, this.omega * rotor.radius);
     const mu = edgewise / tip, lambda = (climb + this.induced) / tip;
-    const blowback = Math.max(0, 2 * mu * (4 / 3 * this.collective - lambda) / (1 - mu * mu / 2));
+    const blowback = Math.min(Math.PI / 2, Math.max(0, 2 * mu * (4 / 3 * this.collective - lambda) / Math.max(0.2, 1 - mu * mu / 2)));
     const plane = Math.hypot(vb[0], vb[2]) || 1;
     const wantPitch = -control.pitch * rotor.cyclic - blowback * vb[2] / plane;
     const wantRoll = control.roll * rotor.cyclic - blowback * vb[0] / plane;
@@ -694,7 +694,8 @@ export class Helicopter implements FlightModel {
     // for more torque than the engine has (3 % kept for the governor), or the rotor droops past
     // 3 %, and goes back up when they stop (ESTIMATE: the gains).
     const load = this.loads.torque + this.tailLoads.torque * spec.tail.gear;
-    const excess = load / this.maxDrive() - 0.97;
+    const max = this.maxDrive();
+    const excess = max > 1e-6 ? load / max - 0.97 : (load > 0 ? 1 : 0);
     const droop = Math.max(0, spec.governed - this.omega / this.omega100 - 0.03);
     const cut = Math.max(-5, Math.min(30, 150 * excess + 60 * droop)) * DEG;
     if (mode.protect) this.pitchCut = Math.max(0, Math.min(high - low, this.pitchCut + cut * dt));
