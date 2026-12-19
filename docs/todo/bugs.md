@@ -3,6 +3,9 @@
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Rendering and performance. Finished items go to [DONE.md](../others/DONE.md).
 
 Known issues, to deal with later:
+- [ ] WebKit build 2413 (Playwright 1.66.1) fails the smoke test with a fatal `shader_compile`
+      before the first frame; 2405 (1.66.0) passes. Does Safari show it too? Then raise the
+      Playwright pin (DECISIONS.md, Tooling) (2026-12-19).
 - [ ] Quest 3 (2D browser, tested on main 2026-12-09): its own controllers are not gamepads
       outside WebXR; a RadioMaster Pocket (ExpressELRS) works. High: 44-45 fps, RC view 27.
       Medium: 72 fps (the display's cap), RC view 53. Probably mostly the radio screen's

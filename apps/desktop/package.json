@@ -9,7 +9,7 @@
     "smoke": "node smoke.ts"
   },
   "devDependencies": {
-    "electron": "45.8.0",
-    "playwright": "^1.66.0"
+    "electron": "45.8.2",
+    "playwright": "1.66.0"
   }
 }
