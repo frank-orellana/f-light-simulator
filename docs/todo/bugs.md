@@ -145,3 +145,16 @@ Known issues, to deal with later:
       - [ ] Maintainability refactors (gradual): break up `apps/web/src/App.vue` (1,996 lines)
         into composables and deduplicate `fetchRemoteCached`/`hasGroundFor`/building & leaf
         helpers across `world*.ts` and `field.ts`.
+
+## Repository (Frank, on GitHub)
+
+- [ ] Delete the 20 merged branches; GitHub refuses branch deletes from cloud tasks (2026-12-19).
+      Every one has a merged PR and no commits that main lacks: asset-pipeline-and-tool-tests,
+      core-wind-boxes-trees, docs/beta-decisions, docs/platform-differences, docs/todo-reorg,
+      easy-todos-5, easy-todos-6, feat/telemetry-offline, feat/telemetry-runtime,
+      firefox-controller-notice, fix/fps-overlay-can-be-turned-off, fix/openfreemap-empty-tiles,
+      fix/profile-other-tab, geodata-trees-v2-landmarks-coverage, joystick-mouse-and-todos-4,
+      medium-todos-1, sdl-controller-names, seed-joycon-elrs, sim-todos-batch-3,
+      test/smoke-firefox-webkit. Keep perf/mesh-evaluation (13 commits never merged) until decided.
+- [ ] Settings > General > "Automatically delete head branches", so merged PR branches go by
+      themselves.
