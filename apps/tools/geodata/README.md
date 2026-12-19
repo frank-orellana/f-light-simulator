@@ -100,6 +100,7 @@ src/
   tiles.ts                      Web Mercator tile math, magic-byte sniffing, blank-tile check, probe & estimate
   jobs.ts                       Resumable tile download engine + manifest/index.json/SQLite assets sync
   ourairports.ts                Global OurAirports search + FAA NASR runway enrichment (SQLite fallback if offline)
+  dev.ts                        pnpm dev: runs server.ts --dev, restarts it when a server file really changes (not src/ui)
   server.ts                     Local HTTP server, API routes, SSE live reload, dynamic port fallback;
                                 serves the UI (Vite middleware with --dev, else dist/)
   placesApi.ts                  Places list rows, place detail, build flags from settings, storage report

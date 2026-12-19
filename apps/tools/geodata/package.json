@@ -9,7 +9,7 @@
   "scripts": {
     "build": "vue-tsc --noEmit -p tsconfig.ui.json && tsc --noEmit",
     "test": "node --test test/*.test.ts",
-    "dev": "node --watch --watch-preserve-output src/server.ts --dev",
+    "dev": "node src/dev.ts",
     "start": "pnpm run dev",
     "serve": "node src/server.ts",
     "seed": "node src/seed.ts",
