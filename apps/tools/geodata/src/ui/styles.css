@@ -92,7 +92,7 @@ table.pl{width:100%;border-collapse:separate;border-spacing:0;background:#fff;bo
 .mapwrap{flex:1;position:relative;min-width:0;background:#556b4a}
 .mapwrap .map{position:absolute;inset:0}
 .legend{position:absolute;right:14px;top:14px;z-index:500;background:rgba(255,255,255,.96);border-radius:10px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.18);min-width:230px;max-height:calc(100% - 28px);overflow:auto}
-.legend .lh{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;font-weight:700;font-size:12.5px;cursor:pointer;border-bottom:1px solid var(--border)}
+.legend .lh{position:sticky;top:0;width:100%;background:#fff;color:inherit;border:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;font-weight:700;font-size:12.5px;border-bottom:1px solid var(--border)}
 .legend.min .lgbody{display:none}.legend.min .lh{border:0}
 .legend details{border-bottom:1px solid var(--border);padding:6px 12px}
 .legend details:last-child{border:0}
@@ -213,3 +213,32 @@ pre.log{white-space:pre-wrap;margin:8px 0 0;background:#0f172a;color:#e2e8f0;bor
 .gate-no{background:#f97316;color:#fff;border:2px solid #fff;border-radius:50%;font:700 10px/14px system-ui;text-align:center;box-shadow:0 1px 3px #0005}
 .mapwrap.placing .map,.mapwrap.placing .leaflet-interactive{cursor:crosshair}
 .maphint .btn.ghost{color:#fff;border-color:#fff6}
+
+/* On narrow screens the map and step content share one vertical scroll. */
+@media (max-width:860px){
+  .top{height:auto;flex-wrap:wrap;padding:6px 12px;gap:4px 10px}
+  .top .stat{flex:1;min-width:0;justify-content:flex-end;font-size:11px;line-height:1.25}
+  .top .stat i{flex:none}
+  .top .sp,.ws-hd .sp{display:none}
+  .nav{order:1;width:100%}
+  .nav a{flex:1;text-align:center;padding:6px 4px}
+  .ws{flex:none}
+  .ws-hd{flex-wrap:wrap;padding:10px 12px;gap:6px 10px}
+  .ws-hd .back{order:-1;margin-right:auto}
+  .ws-hd .chip{order:-1}
+  .ws-hd .title{width:100%;overflow-wrap:anywhere}
+  .ws-hd .title b{font-size:16px}
+  .ws-hd .btn,.panel .foot .btn{padding:7px 10px}
+  .steps{padding:0 12px}
+  .step{flex:none;height:46px;padding:10px 4px 10px 0;white-space:nowrap}
+  .step br,.step small{display:none}
+  .ws-body{flex:none;flex-direction:column}
+  .mapwrap{order:-1;flex:none;height:clamp(240px,42svh,420px);overflow:hidden;isolation:isolate}
+  .legend{top:10px;right:10px;min-width:0;width:min(240px,calc(100% - 64px));max-height:calc(100% - 36px)}
+  .legend.min{width:auto}
+  .legend .lh{min-height:42px}
+  .legend label{min-height:36px}
+  .panel{width:100%;border-right:0}
+  .panel .scroll,.panel .foot{flex:none;padding:14px 12px}
+  .panel .kv{grid-template-columns:30% 1fr;overflow-wrap:anywhere}
+}

@@ -13,7 +13,9 @@ import { LAYERS, useView, type LayerGroup, type LayerKey } from '../view.ts';
 const props = defineProps<{ detail: PlaceDetail }>();
 const view = useView();
 const el = ref<HTMLDivElement>();
-const folded = ref(false);
+const narrow = window.matchMedia('(max-width: 860px)');
+const folded = ref(narrow.matches);
+const resetLegend = () => { folded.value = narrow.matches; };
 /** Race tracks shown on the map, by id (any step). */
 const shownTracks = ref<string[]>([]);
 let trackGroup: L.LayerGroup;
@@ -40,6 +42,7 @@ const tip = (layer: L.Layer & { bindTooltip: L.Layer['bindTooltip'] }, text: str
 const square = (x: number, z: number, half: number) => L.latLngBounds(toLatLon(origin.value, x - half, z - half), toLatLon(origin.value, x + half, z + half));
 
 onMounted(() => {
+  narrow.addEventListener('change', resetLegend);
   map = L.map(el.value!, { zoomControl: true, attributionControl: true }).setView([origin.value.lat, origin.value.lon], 14);
   map.createPane('compare').style.zIndex = '240';
   map.createPane('photo').style.zIndex = '250';
@@ -53,7 +56,10 @@ onMounted(() => {
   fit();
   redraw();
 });
-onBeforeUnmount(() => map?.remove());
+onBeforeUnmount(() => {
+  narrow.removeEventListener('change', resetLegend);
+  map?.remove();
+});
 
 function fit(): void {
   const b = poi.value.place?.bounds;
@@ -385,7 +391,7 @@ const disabled = (k: LayerKey) => (k === 'photos' && !view.photoSource) || (['bu
     <div v-if="status" class="maphint">{{ status }}</div>
     <slot name="hint" />
     <div class="legend" :class="{ min: folded }">
-      <div class="lh" :data-tip="t.map.layersTip" @click="folded = !folded"><span>{{ t.map.layers }}</span><span>{{ folded ? '▸' : '▾' }}</span></div>
+      <button type="button" class="lh" :aria-expanded="!folded" :data-tip="t.map.layersTip" @click="folded = !folded"><span>{{ t.map.layers }}</span><span aria-hidden="true">{{ folded ? '▸' : '▾' }}</span></button>
       <div class="lgbody">
         <details v-for="(keys, g) in LAYERS" :key="g" :open="count(g) > 0">
           <summary><span>{{ t.map.groups[g] }}</span><i>{{ count(g) }}/{{ keys.length }}</i></summary>
