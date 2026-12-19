@@ -238,8 +238,11 @@ export function mergeProfile(
  * with "and" follow the same 3-way rule here, because both tabs are the same device.
  * Pure function; never mutates its arguments.
  */
-export function mergeForSave(mine: Profile, stored: Profile | null, base: Profile | null): Profile {
-  if (!stored || !base || equal(stored, base)) return clone(mine);
+export function mergeForSave(
+  mine: Profile, stored: Profile | null, base: Profile | null, mode: 'merge' | 'replace' = 'merge',
+): Profile {
+  // An account change must discard the previous player's data, including edits from other tabs.
+  if (mode === 'replace' || !stored || !base || equal(stored, base)) return clone(mine);
   const merged = mergeProfile(mine, stored, { base });
   const mineNewer = mine.updatedAt >= stored.updatedAt;
   // 3-way where base is known even when a value is undefined (pick takes that for no base).
@@ -248,7 +251,7 @@ export function mergeForSave(mine: Profile, stored: Profile | null, base: Profil
   return {
     ...merged,
     flight: three(mine.flight, stored.flight, base.flight),
-    graphics: three(mine.graphics, stored.graphics, base.graphics),
+    graphics: mergeObject(mine.graphics, stored.graphics, base.graphics, mineNewer),
     layoutsByForm: three(mine.layoutsByForm, stored.layoutsByForm, base.layoutsByForm),
     telemetry: three(mine.telemetry, stored.telemetry, base.telemetry),
     showWelcome: three(mine.showWelcome, stored.showWelcome, base.showWelcome),

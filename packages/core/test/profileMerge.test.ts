@@ -198,6 +198,22 @@ test('one controller model retains platform, transport and unknown-layout varian
   });
 });
 
+test('tabs can change separate graphics settings', () => {
+  const base = defaultProfile();
+  const mine = { ...base, graphics: { ...base.graphics, autoPreset: !base.graphics.autoPreset } };
+  const stored = { ...base, graphics: { ...base.graphics, antialias: !base.graphics.antialias } };
+  assert.deepEqual(mergeForSave(mine, stored, base).graphics, {
+    ...mine.graphics, antialias: stored.graphics.antialias,
+  });
+});
+
+test('signing out replaces even a profile edited in another tab', () => {
+  const base = defaultProfile();
+  const stored = { ...base, updatedAt: 200, controllers: { pocket: radioCalibrated } };
+  const guest = guestProfile(base);
+  assert.deepEqual(mergeForSave(guest, stored, base, 'replace'), guest);
+});
+
 test('a tab saving keeps what another tab saved since it loaded', () => {
   const base: Profile = { ...defaultProfile(), updatedAt: 100 };
   // The other tab calibrated a radio and turned the sound down.

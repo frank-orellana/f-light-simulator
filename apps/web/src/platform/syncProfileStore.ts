@@ -5,7 +5,7 @@ import { cloudProfile, guestProfile, migrateProfile, profileForDevice, type Clou
 import { mergeProfile } from '@f-light/core/profileMerge';
 import { formFactor } from './device';
 import { describeError } from './errors';
-import { localProfileStore } from './localProfileStore';
+import { localProfileStore, type LocalProfileStore } from './localProfileStore';
 import { reportError, resetTelemetryInstall } from './telemetry';
 import { clearGhosts } from './ghostStore';
 
@@ -54,7 +54,7 @@ export interface SyncingProfileStore extends ProfileStore {
   onSynced(listener: (profile: Profile) => void): () => void;
 }
 
-export function createSyncingProfileStore(local: ProfileStore = localProfileStore): SyncingProfileStore {
+export function createSyncingProfileStore(local: LocalProfileStore = localProfileStore): SyncingProfileStore {
   let activeUserId: string | null = null;
   let pendingTimer: ReturnType<typeof setTimeout> | undefined;
   let inFlight: Promise<Profile | null> | null = null;
@@ -168,7 +168,7 @@ export function createSyncingProfileStore(local: ProfileStore = localProfileStor
         removeKey(META_KEY);
         clearGhosts();
         resetTelemetryInstall();
-        await local.save(guest);
+        await local.save(guest, 'replace');
         if (activeUserId !== userId) return null;
         emit(guest);
         currentProfile = guest;

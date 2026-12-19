@@ -19,7 +19,11 @@ const stored = (): Profile | null => {
   return text ? migrateProfile(JSON.parse(text)) : null;
 };
 
-export const localProfileStore: ProfileStore = {
+export interface LocalProfileStore extends ProfileStore {
+  save(profile: Profile, mode?: 'merge' | 'replace'): Promise<void>;
+}
+
+export const localProfileStore: LocalProfileStore = {
   async load() {
     try {
       const profile = stored() ?? defaultProfile();
@@ -31,11 +35,11 @@ export const localProfileStore: ProfileStore = {
       return defaultProfile();
     }
   },
-  async save(profile) {
+  async save(profile, mode) {
     try {
       let current: Profile | null = null;
       try { current = stored(); } catch { /* corrupt: written over, as before */ }
-      localStorage.setItem(KEY, JSON.stringify(mergeForSave(profile, current, base)));
+      localStorage.setItem(KEY, JSON.stringify(mergeForSave(profile, current, base, mode)));
       base = copy(profile);
     } catch (err) {
       // Storage blocked or full: settings last for this visit only.
