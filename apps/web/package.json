@@ -20,7 +20,7 @@
     "@f-light/core": "workspace:*",
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
-    "simple-i18n-ts": "^0.1.1",
+    "simple-i18n-ts": "^0.2.1",
     "vue": "^3.5.47"
   },
   "devDependencies": {

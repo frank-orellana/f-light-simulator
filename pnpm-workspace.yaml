@@ -7,3 +7,6 @@ packages:
 allowBuilds:
   esbuild: true
   workerd: true
+
+minimumReleaseAgeExclude:
+  - simple-i18n-ts@0.2.1
