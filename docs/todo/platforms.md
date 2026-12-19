@@ -151,10 +151,19 @@ before building further.
         High against 90 Hz. VR now asks for 72 Hz with fixed foveation, and an automatic preset
         steps down under 65 fps in VR, never below Medium (Low is too poor there), and the flat
         screen's comes back after. Check Medium holds 72; if not, make Medium cheaper in VR.
+        Measured 2026-12-18 on Quest 3 (browser 158, Babylon 9.40), Medium, ground view: 61–65 fps
+        at 72 Hz, CPU-bound (GPU about 40% busy). Babylon's drawing is 61% of CPU time: about
+        390 draw calls for 188 meshes, every one sent once per eye (40%), and the 4300-mesh
+        visibility pass run once per eye (13%); the game's own code is about 3%. Shadows off gave
+        +4 fps, trees off +4, fog and buildings nothing. Multiview (one pass for both eyes, through
+        Babylon's WebXR layers feature, preferMultiviewOnInit, needs engine.multiview) falls to
+        2 fps with the page idle; the layers projection layer without multiview runs as before,
+        so no gain; quad layers for sharper panels were skipped with it. Next: why multiview
+        stalls, or one visibility pass for both eyes.
       - [P] In-world UI (the DOM is not visible in immersive VR): `render/xrPanels.ts`. The
         flight readouts and an alert on a board below the view, on the seat; the Menu control
         pauses with a menu (Resume, Reset, the next view, Reset view, Leave VR), picked with a
-        stick and the trigger or the stick right. Untried on a headset. Still to do: pointing
+        stick and the trigger or the stick right. The paused flight keeps drawing in VR. Still to do: pointing
         with the remotes, the drone OSD in FPV, lessons and races (TRAINING.md, Phase 6).
       - [P] Headset cameras for Ground and Cockpit: the headset rides a seat per view (the
         pilot's spot, or the eye on the aircraft); Reset view recentres. Untried on a headset.
