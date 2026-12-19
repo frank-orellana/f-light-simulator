@@ -10,6 +10,6 @@
   },
   "devDependencies": {
     "electron": "45.8.2",
-    "playwright": "^1.66.1"
+    "playwright": "1.66.0"
   }
 }

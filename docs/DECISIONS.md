@@ -245,3 +245,8 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   (latest) with TypeScript 7.1.2 fails at start with `ERR_PACKAGE_PATH_NOT_EXPORTED` for
   `typescript/lib/tsc`. Upgrade when a `vue-tsc` release says it supports TypeScript 7 and
   `pnpm check --full` passes with it. Until then, TypeScript 6 is the newest that Vue supports.
+- **Playwright held at 1.66.0** (2026-12-19): 1.66.1 brings a newer WebKit build (2405 to 2413),
+  and in it the smoke test fails with a fatal `shader_compile` before the first frame. Chromium
+  and Firefox pass. Keep the exact pin in `apps/web` and `apps/desktop` until that's understood:
+  check whether Safari shows the same error, then raise the pin when the WebKit smoke test passes
+  (todo/bugs.md).
