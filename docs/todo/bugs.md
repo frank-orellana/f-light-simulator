@@ -103,9 +103,7 @@ Known issues, to deal with later:
         per-frame `plane.getDescendants()` rescans in `training.ts` when a callout has no matching
         mesh.
 - [ ] **Core physics & runners (`packages/core`):**
-      - [ ] Add minor edge-case guards & clean dead code in `packages/core` (`normalizeQuat`
-        zero-length guard in `math.ts`, `kind` bounds
-        in `worldTrees.ts`).
+      - [ ] Validate tree kind bounds in `packages/core/src/worldTrees.ts`.
 - [ ] **Server validation, auth & database hygiene (`apps/server`):**
       - [ ] Tighten `PUT /v1/profile` (`apps/server/src/routes/profile.ts`,
         `packages/core/src/profile.ts`): drop unknown fields, guard `null` entries in

@@ -22,6 +22,7 @@ export const multiply = (a: Quat, b: Quat): Quat => [
 ];
 export const normalizeQuat = (q: Quat): Quat => {
   const l = Math.hypot(...q);
+  if (l === 0) return [0, 0, 0, 1];
   return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
 };
 export const rotate = (q: Quat, v: Vec3): Vec3 => {
