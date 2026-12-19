@@ -1,13 +1,22 @@
 import { fileURLToPath, URL } from 'node:url';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { placesDevPath } from '../../web/placesProxy.ts';
+import { allowDevice } from '../console/server/guard.ts';
 import { listTracks, saveTrack, TRACK_ID } from './trackFiles.ts';
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const web = fileURLToPath(new URL('../../web', import.meta.url));
 const tracksDir = fileURLToPath(new URL('../../../packages/core/src/data/tracks/', import.meta.url));
 const registry = fileURLToPath(new URL('../../../packages/core/src/race/tracks.ts', import.meta.url));
+
+/** It writes track files, and is open to the LAN: only this PC and paired devices (guard.ts). */
+const pairedOnly = (): Plugin => {
+  const guard = (server: Pick<ViteDevServer, 'middlewares'>) => {
+    server.middlewares.use((req, res, next) => { if (allowDevice(req, res)) next(); });
+  };
+  return { name: 'paired-only', configureServer: guard, configurePreviewServer: guard };
+};
 
 /**
  * The builder's local server (dev only): GET /builder-api/tracks lists the track files as
@@ -50,7 +59,7 @@ const tracksApi = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [vue(), tracksApi()],
+  plugins: [pairedOnly(), vue(), tracksApi()],
   // The game's maps, tiles, models and trees, as the game serves them.
   publicDir: `${web}/public`,
   resolve: { alias: { '@web': `${web}/src` } },

@@ -43,8 +43,10 @@ import {
   tileWgsBBox,
 } from './tiles.ts';
 import type { EstimateRequest } from './tiles.ts';
+import { allowDevice } from '../../console/server/guard.ts';
 
-const HOST = '127.0.0.1';
+// On the LAN too; anyone but this PC must be paired with the developer console (allowDevice).
+const HOST = '0.0.0.0';
 const PORT = Number(process.env.PORT) || 8790;
 
 let db: DatabaseSync;
@@ -927,6 +929,7 @@ async function main(): Promise<void> {
   await rebuildIndex();
 
   const server = http.createServer((req, res) => {
+    if (!allowDevice(req, res)) return;
     handle(req, res).catch((e: unknown) => {
       const code = e instanceof HttpError || e instanceof SyncError ? e.code : 500;
       const msg = e instanceof Error ? e.message : String(e);
@@ -959,7 +962,7 @@ async function main(): Promise<void> {
   }
   const port = await listen(server, PORT, HOST);
   watchFiles();
-  const url = `http://${HOST}:${port}`;
+  const url = `http://127.0.0.1:${port}`;
   console.log(
     `f-light geodata UI: ${url}${port !== PORT ? ` (port ${PORT} was in use)` : ''}\n` +
       `Sources: ${SOURCES.length} tile-capable (${INDEX_DB})\n` +
