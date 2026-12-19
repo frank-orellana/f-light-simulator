@@ -233,3 +233,15 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 
 - **Controller-first menus.** Every screen works with a gamepad alone (consoles, TVs, Steam
   Deck); touch and mouse are extras.
+
+## Tooling
+
+### Decided
+
+- **TypeScript stays on 5.9 for now** (2026-12-19): `vue-tsc`, which type-checks the game and
+  the tools' Vue screens, doesn't run on TypeScript 7. TypeScript 7 (native compiler) shipped
+  without the JavaScript API that Vue's language tools (Volar) build on, and the TypeScript
+  team's 7.0 notes tell Vue projects to stay on 6.0. Checked on 2026-12-19: `vue-tsc` 3.4.3
+  (latest) with TypeScript 7.1.2 fails at start with `ERR_PACKAGE_PATH_NOT_EXPORTED` for
+  `typescript/lib/tsc`. Upgrade when a `vue-tsc` release says it supports TypeScript 7 and
+  `pnpm check --full` passes with it. Until then, TypeScript 6 is the newest that Vue supports.
