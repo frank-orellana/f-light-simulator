@@ -206,6 +206,8 @@ export interface FieldMap {
   buildingsFile?: string;
   /** Aerial photos of the ground, widest first; each sharper one is drawn over the last. */
   imagery?: GroundImage[];
+  /** Manifest-listed tiles, keyed by relative path. Only try files this place actually bundles. */
+  bundledTiles?: ReadonlyMap<string, string>;
   /** Who the photos are from, as they ask to be credited (a name: not translated). */
   imageryCredit?: string;
   water?: WaterGrid;
@@ -230,7 +232,7 @@ export interface FieldMap {
    * (geodata: pnpm world-terrain), m: the views following the aircraft may fly that far.
    */
   worldReach?: number;
-  /** Zones where streamed world terrain and imagery split past z13 (up to z14/z15). */
+  /** Zones where streamed world terrain and imagery split past z13 (terrain through z15, photos through z19). */
   detailZones?: DetailZone[];
   /** The same as polygons, and as painted tiles (worldTiles.ts DetailAreas). */
   detailPolygons?: DetailPolygon[];

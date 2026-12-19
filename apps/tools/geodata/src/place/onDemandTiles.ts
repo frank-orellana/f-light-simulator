@@ -13,7 +13,7 @@ import { bakeSingleOpenFreeMapAerowayTile } from './openFreeMapAeroways.ts';
 import { bakeSingleOpenFreeMapBuildingTile } from './openFreeMapBuildings.ts';
 import { ESA_WORLDCOVER_FOREST } from './recipes.ts';
 import {
-  MAX_DETAIL_ZOOM, tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_TILES,
+  MAX_TERRAIN_ZOOM, MAX_DETAIL_ZOOM, tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_TILES,
   WORLD_TREE_ZOOM, type TileKey,
 } from './simCore.ts';
 import { bakeCoarseTerrainTile } from './worldGlobal.ts';
@@ -100,7 +100,7 @@ function imagerySourcesForTile(db: DatabaseSync, tile: TileKey): WorldImagerySou
 export function isValidDynamicTile(kind: DynamicTileKind, tile: TileKey): boolean {
   const { z, x, y } = tile;
   if (!Number.isInteger(z) || !Number.isInteger(x) || !Number.isInteger(y)) return false;
-  if (z < 0 || z > 15) return false;
+  if (z < 0 || z > (kind === 'imagery' ? MAX_DETAIL_ZOOM : MAX_TERRAIN_ZOOM)) return false;
   const max = 2 ** z;
   if (x < 0 || x >= max || y < 0 || y >= max) return false;
   if (kind === 'trees') return z === WORLD_TREE_ZOOM;
@@ -152,10 +152,10 @@ export async function getOrBakeWorldTile(
           : await bakeSingleTerrainTile(tile);
         detail = 'terrarium';
       } else if (kind === 'imagery') {
-        const sources = imagerySourcesForTile(db, tile);
+        const sources = imagerySourcesForTile(db, tile).filter(s => tile.z <= MAX_TERRAIN_ZOOM || tile.z <= s.maxZoom);
         if (!sources.length) return null;
         out = await bakeSingleImageryTile(tile, sources, {
-          pixels: 512,
+          pixels: tile.z >= sources[0].maxZoom ? 256 : 512,
           quality: tile.z <= 6 ? 78 : 80,
         });
         detail = sources[0].id;
