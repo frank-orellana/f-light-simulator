@@ -1,7 +1,7 @@
 # f-light server
 
 Cloudflare Worker + D1. It receives anonymous usage telemetry and client error reports
-(`POST /v1/events`, `GET /v1/health`), keeps the controller database (`/v1/controllers`),
+(`POST /v1/events`, `GET /v1/health`, browser crash reports at `POST /v1/reports`), keeps the controller database (`/v1/controllers`),
 and handles optional player accounts and profile sync (`/v1/auth/*`, `/v1/profile`,
 `/v1/account/*`). Error reports (`type: 'error'`) go to the `errors` table,
 everything else to `events`.

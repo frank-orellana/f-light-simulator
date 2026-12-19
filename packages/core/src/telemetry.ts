@@ -7,6 +7,7 @@ import { RACE_FORMATS, type RaceFormat } from './race/track.ts';
 import {
   GRAPHICS_PRESETS, SCENERY_DETAILS, SHADOW_DETAILS, type GraphicsPreset, type SceneryDetail, type ShadowDetail,
 } from './settings.ts';
+import { osFromUserAgent } from './controllers/system.ts';
 
 export const TELEMETRY_VERSION = 1;
 export const LIMITS = { events: 50, name: 40, id: 200, text: 64, message: 500, bytes: 32 * 1024 };
@@ -329,4 +330,58 @@ function pickKnown(e: TelemetryEvent): TelemetryEvent {
     }]));
   }
   return out as unknown as TelemetryEvent;
+}
+
+/** Coarse browser and OS, e.g. "Firefox 146 Android": what reports keep, never the user agent. */
+export function browserSummaryOf(ua: string, touchPoints = 0): string {
+  const browsers: [RegExp, string][] = [
+    [/Edg(?:A|iOS)?\/(\d+)/, 'Edge'], [/OPR\/(\d+)/, 'Opera'], [/(?:Firefox|FxiOS)\/(\d+)/, 'Firefox'],
+    [/(?:Chrome|CriOS)\/(\d+)/, 'Chrome'], [/Version\/(\d+)/, 'Safari'], // checked last: Chrome and Firefox are matched first
+  ];
+  const NAMES: Record<string, string> = {
+    android: 'Android', ios: 'iOS', chromeos: 'ChromeOS', windows: 'Windows', macos: 'macOS', linux: 'Linux', horizon: 'Android',
+  };
+  let browser = 'Other';
+  for (const [re, name] of browsers) {
+    const m = re.exec(ua);
+    if (m) { browser = `${name} ${m[1]}`; break; }
+  }
+  // A phone in desktop-site mode claims Linux or a Mac: its touch screen says otherwise.
+  return `${browser} ${NAMES[osFromUserAgent(ua, touchPoints)] ?? 'Other'}`;
+}
+
+/** Crash reports come from the browser, not from an install: they are stored under this id. */
+export const BROWSER_REPORT_INSTALL = '00000000-0000-0000-0000-000000000000';
+/** Breadcrumb keys the game sets with window.crashReport (CRASH_KEYS.version: its version). */
+export const CRASH_KEYS = { version: 'version' } as const;
+
+/**
+ * Chrome's and Edge's crash reports (the Reporting API, POSTed as application/reports+json to
+ * the page's crash-reporting endpoint) as fatal error events, with the breadcrumbs the page left
+ * (window.crashReport) in the message. Other report types are ignored. Undefined: not reports.
+ */
+export function crashReportsToBatch(input: unknown, now: number): TelemetryBatch | undefined {
+  if (!Array.isArray(input)) return undefined;
+  const clip = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : undefined);
+  let appVersion = 'unknown';
+  const events: TelemetryEvent[] = [];
+  for (const r of input.slice(0, LIMITS.events) as { type?: unknown; age?: unknown; url?: unknown; user_agent?: unknown; body?: Record<string, unknown> }[]) {
+    if (!r || r.type !== 'crash' || typeof r.body !== 'object' || !r.body) continue;
+    const b = r.body;
+    const crumbs = typeof b.crash_report_api === 'object' && b.crash_report_api ? b.crash_report_api as Record<string, unknown> : {};
+    appVersion = clip(crumbs[CRASH_KEYS.version], 32) || appVersion;
+    const reason = clip(b.reason, 20) || 'unknown';
+    const lines = [
+      `${reason}${b.page_visibility ? ` (${clip(b.page_visibility, 20)})` : ''}${b.is_top_level === false ? ' in a frame' : ''}`,
+      ...Object.entries(crumbs).filter(([k]) => k !== CRASH_KEYS.version).map(([k, v]) => `${clip(k, 40)}: ${clip(v, 200)}`),
+      clip(b.stack, LIMITS.message) ?? '',
+    ];
+    const path = typeof r.url === 'string' ? /^[a-z]+:\/\/[^/?#]+(\/[^?#]*)?/i.exec(r.url)?.[1] ?? '/' : undefined;
+    events.push({
+      type: 'error', at: now - (typeof r.age === 'number' && r.age > 0 ? r.age : 0), level: 'fatal',
+      code: `crash_${reason}`.replace(/[^\w]/g, '_'), message: lines.filter(Boolean).join('\n').slice(0, LIMITS.message),
+      source: path?.slice(0, LIMITS.text), browser: typeof r.user_agent === 'string' ? browserSummaryOf(r.user_agent) : undefined,
+    });
+  }
+  return { v: TELEMETRY_VERSION, installId: BROWSER_REPORT_INSTALL, appVersion, events };
 }

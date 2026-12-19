@@ -7,6 +7,7 @@ import { authRoutes } from './routes/auth.ts';
 import { controllerRoutes, type ControllerAccess } from './routes/controllers.ts';
 import { eventRoutes } from './routes/events.ts';
 import { profileRoutes } from './routes/profile.ts';
+import { reportRoutes } from './routes/reports.ts';
 import type { Stores } from './stores/index.ts';
 
 /** Everything the routes depend on: built from platform bindings in index.ts, or by tests. */
@@ -53,6 +54,7 @@ export function createApp({ now = Date.now, ...rest }: AppOptions) {
   // skippedEvents: types of events sent by clients newer than this server, not stored.
   app.get('/v1/health', async (c) => c.json({ ok: true, skippedEvents: await deps.stores.events.skipped() }));
   app.route('/v1/events', eventRoutes(deps));
+  app.route('/v1/reports', reportRoutes(deps));
   app.route('/v1/controllers', controllerRoutes(deps));
   app.route('/v1/auth', authRoutes(deps, auth));
   app.route('/v1/profile', profileRoutes(deps, auth));

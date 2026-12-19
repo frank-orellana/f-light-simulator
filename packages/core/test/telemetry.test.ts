@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { controllerKey } from '../src/controllerInfo.ts';
-import { layoutOf, validateBatch, LIMITS } from '../src/telemetry.ts';
+import { browserSummaryOf, crashReportsToBatch, layoutOf, validateBatch, BROWSER_REPORT_INSTALL, LIMITS } from '../src/telemetry.ts';
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
 
 const installId = '3f2c1a9e-8b7d-4c6e-9f10-112233445566';
@@ -199,4 +199,23 @@ test('accepts lesson starts and finishes, keeping known fields only', () => {
   assert.equal(validateBatch(batch([{ ...finish, stepReached: 0 }])).ok, false);
   assert.equal(validateBatch(batch([{ ...finish, attempts: 0 }])).ok, false);
   assert.equal(validateBatch(batch([{ ...finish, completed: 'yes' }])).ok, false);
+});
+
+test('browser crash reports become fatal errors that pass validation, with their breadcrumbs', () => {
+  const ua = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36';
+  const out = crashReportsToBatch([
+    { type: 'csp-violation', url: 'https://f-light.example/', body: {} },
+    {
+      type: 'crash', age: 500, url: 'https://f-light.example/play/?map=x', user_agent: ua,
+      body: { reason: 'oom', page_visibility: 'visible', is_top_level: true, crash_report_api: { version: '0.4.0+abc', screen: 'race' } },
+    },
+  ], 10_000)!;
+  assert.equal(out.installId, BROWSER_REPORT_INSTALL);
+  assert.equal(out.appVersion, '0.4.0+abc');
+  assert.deepEqual(out.events.map((e) => e.type === 'error' && [e.at, e.code, e.message, e.source, e.browser]), [
+    [9_500, 'crash_oom', 'oom (visible)\nscreen: race', '/play/', 'Chrome 159 Android'],
+  ]);
+  assert.equal(validateBatch(JSON.parse(JSON.stringify(out))).ok, true);
+  assert.equal(crashReportsToBatch({}, 0), undefined);
+  assert.equal(browserSummaryOf('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/150.0 Safari/537.36 Edg/150.0'), 'Edge 150 Windows');
 });

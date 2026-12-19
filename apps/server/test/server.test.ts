@@ -116,6 +116,25 @@ test('platform rate limit blocks events before storing, not health', async () =>
   assert.deepEqual(checked, ['/v1/events']);
 });
 
+test('browser crash reports are stored as fatal errors; other reports are ignored', async () => {
+  const stores = memoryStores();
+  const app = createApp({ stores, allowedOrigins: [ORIGIN] });
+  const send = (reports: unknown) => app.request('/v1/reports', {
+    method: 'POST', body: JSON.stringify(reports), headers: { 'content-type': 'application/reports+json', origin: ORIGIN },
+  });
+  const preflight = await app.request('/v1/reports', {
+    method: 'OPTIONS', headers: { origin: ORIGIN, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' },
+  });
+  assert.equal(preflight.headers.get('access-control-allow-origin'), ORIGIN);
+  assert.equal((await send([{ type: 'deprecation', body: {} }])).status, 204);
+  assert.equal(stores.events.rows.length, 0);
+  assert.equal((await send([{ type: 'crash', url: `${ORIGIN}/`, body: { reason: 'unresponsive', crash_report_api: { version: '1.0' } } }])).status, 204);
+  const e = stores.events.rows[0].batch.events[0];
+  assert.equal(e.type === 'error' && `${e.level} ${e.code}`, 'fatal crash_unresponsive');
+  assert.equal(stores.events.rows[0].batch.appVersion, '1.0');
+  assert.equal((await send({ nope: 1 })).status, 400);
+});
+
 for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Stores(sqliteD1())]] as const) {
   test(`${name} store: events of unknown types are skipped and counted, shown by health`, async () => {
     let now = 5000;
