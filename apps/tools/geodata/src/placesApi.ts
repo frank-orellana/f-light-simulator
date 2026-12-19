@@ -7,6 +7,9 @@ import type { DatabaseSync } from 'node:sqlite';
 import { BUILD_CACHE, DATA, PLACES_DIR, ROOT, TILES_DIR, WEB_PLACES_DIR } from './paths.ts';
 import { loadBuiltPlaces, getPoiDetail, type BuiltPlaceInfo } from './poi.ts';
 import { PLACE_SCHEMA, type PlaceManifest } from './place/manifest.ts';
+import { planAreas, starterAreas } from './place/sharpAreas.ts';
+import { resolveSourcesById } from './place/worldImagery.ts';
+import { tileName, TIER_MAX_ZOOM } from './place/simCore.ts';
 import { FEATURE_FILES } from './place/features.ts';
 import { resolveSpots, runwayAxes } from './place/plan.ts';
 import { imageryForSource, resolveImageryRings } from './place/recipes.ts';
@@ -121,14 +124,20 @@ export async function placeDetail(slug: string, db: DatabaseSync) {
   // Each kind's spot as the next build makes it, from these settings (the POI lookup knows only airports).
   const rb = poi.recommendedBuild;
   const airport = settings.kind === 'airport';
+  const axes = airport ? runwayAxes({ ...rb.origin, elevation: 0 }, poi.faa?.runways ?? []) : [];
   try {
-    rb.spots = resolveSpots(settings.spots, airport ? runwayAxes({ ...rb.origin, elevation: 0 }, poi.faa?.runways ?? []) : [], airport);
+    rb.spots = resolveSpots(settings.spots, axes, airport);
     rb.spotsError = null;
   } catch (e) {
     rb.spots = null;
     rb.spotsError = (e as Error).message;
   }
+  const native = settings.imagerySourceId ? resolveSourcesById(db, [settings.imagerySourceId])[0]?.maxZoom : undefined;
   return {
+    native,
+    spotAreas: rb.spots ? starterAreas(settings.kind, settings.tier ?? 'high', axes, rb.spots, true) : [],
+    starters: rb.spots ? starterAreas(settings.kind, settings.tier ?? 'high', axes, rb.spots) : [],
+    tierCap: TIER_MAX_ZOOM[settings.tier ?? 'high'],
     settings,
     savedSettings: Boolean(readSettings(slug)),
     status: statusOf(built ?? undefined, Boolean(settings.online)),
@@ -138,7 +147,7 @@ export async function placeDetail(slug: string, db: DatabaseSync) {
     defaultWorld_km: DEFAULT_WORLD_KM,
     poi,
     tracks: await tracksFor(slug),
-    estimate: await estimateNextBuild(settings, poi.recommendedBuild?.airportRadius_m ?? 700),
+    estimate: await estimateNextBuild(settings, rb.airportRadius_m ?? 700, rb.origin, native),
   };
 }
 
@@ -160,7 +169,7 @@ const readBuilt = (b: BuiltPlaceInfo) => {
  * place's last build had them, else the median of other builds. Photo rings keep their pixels when
  * they grow, so their size barely moves; the photos' source and the scenery switch are what count.
  */
-export async function estimateNextBuild(s: PlaceSettings, airportRadius_m: number): Promise<{ files: EstimatedFile[]; fromOthers: boolean }> {
+export async function estimateNextBuild(s: PlaceSettings, airportRadius_m: number, origin = s.origin ?? { lat: s.lat, lon: s.lon }, native?: number): Promise<{ files: EstimatedFile[]; fromOthers: boolean }> {
   const all = (await loadBuiltPlaces()).map((b) => ({ slug: b.slug, m: readBuilt(b) })).filter((x) => x.m) as { slug: string; m: PlaceManifest }[];
   const mine = all.find((x) => x.slug === s.slug)?.m;
   const sizeIn = (m: PlaceManifest, path: string) => m.files.find((f) => f.path === path)?.bytes;
@@ -176,7 +185,20 @@ export async function estimateNextBuild(s: PlaceSettings, airportRadius_m: numbe
     return bytes && r.pixels ? [bytes / r.pixels ** 2] : [];
   });
   const files: EstimatedFile[] = [];
-  if (s.imagerySourceId) {
+  if (s.sharpAreas?.length) {
+    const plan = planAreas({ ...origin, elevation: 0 }, s.sharpAreas, s.tier, native);
+    for (const [prefix, tiles, suffix, fallback] of [
+      ['tiles/imagery/', plan.photos, '.jpg', 50000], ['tiles/terrain/', plan.terrain, '.bin', 16000],
+    ] as const) {
+      const own = new Map(mine?.files.filter(f => f.path.startsWith(prefix)).map(f => [f.path, f.bytes]));
+      const typical = median([...own.values()]) ?? median(all.flatMap(x => x.m.files.filter(f => f.path.startsWith(prefix)).map(f => f.bytes))) ?? fallback;
+      for (const tile of tiles) {
+        const path = prefix + tileName(tile) + suffix;
+        if (!own.has(path)) fromOthers = true;
+        files.push({ path, bytes: own.get(path) ?? typical });
+      }
+    }
+  } else if (s.imagerySourceId) {
     const plan = imageryForSource(s.imagerySourceId);
     const rings = resolveImageryRings(plan.rings, airportRadius_m, plan.maxZoom, {
       overrides: { pilotHalf: s.rings?.pilot, nearHalf: s.rings?.near, farHalf: s.rings?.far },
