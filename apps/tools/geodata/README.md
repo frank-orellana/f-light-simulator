@@ -67,7 +67,10 @@ in `src/i18n/locales` (English and Spanish); every button and label has a toolti
      around and the size budget. Empty fields mean Default (what the builder picks now).
   4. *Spots*: where each kind of aircraft starts (RC and full-size airplanes and helicopters, drones)
      and its RC pilot stands: Default, placed on the map, or the same as another kind.
-  5. *Scenery*: what the build has, and whether to build buildings, trees and water.
+  5. *Scenery*: toggle local features, draw water or dry ground, plant or clear trees, or
+     remove buildings. Tap corners inside the dashed boundary, undo as needed and save.
+     **Hide one** selects a building from the current build. Select a saved edit to locate it.
+     Rebuild after adding or deleting edits.
   6. *Build*: the next build's settings (changes marked), Advanced options, live progress and log.
   7. *Release*: the licence checklist and putting the build into the app (`apps/web/public/places/`).
 - **Sources**: every source with its region, sharpness and whether it can ship; a drawer edits one and
@@ -79,6 +82,13 @@ A place's settings live in `place-settings/<slug>.json`, in Git (they are author
 what differs from Default, which is the builder's fresh pick (never an earlier build's). `build-place`
 reads them. Default photos bake nothing: the game streams world photos there. Any kind of place builds:
 an airport from its code, any other around its point (pilot on the point, start 20 m north).
+
+Scenery edits live in `sceneryFixes` in those settings, in metres east and north of the origin.
+They apply in order within each layer. Water tests the centres of 5 m cells after automatic cleanup.
+Buildings use the rounded footprint centre, including for individual selections. Trees use the
+regional upland mix and stay off buildings and drawn water. Edits affect the local build only.
+The game consumes the results in `water.json`, `buildings.json` and `trees.bin` via the existing
+manifest. The editable outlines stay in Git and survive clean builds.
 
 ### Safety rails
 - Sources whose `automated_download` is `no` or `tool_only` are blocked (explicit override checkbox if you have written permission).
@@ -105,7 +115,7 @@ src/
   server.ts                     Local HTTP server, API routes, SSE live reload, dynamic port fallback;
                                 serves the UI (Vite middleware with --dev, else dist/)
   placesApi.ts                  Places list rows, place detail, build flags from settings, storage report
-  place/settings.ts             Per-place settings (data/place-settings/<slug>.json)
+  place/settings.ts             Per-place settings (place-settings/<slug>.json)
   i18n/                         UI words (locales/en.ts, es.ts)
   ui/                           The Vue UI: pages/ (Places, Place, Sources, Storage), steps/, parts/
   airports.ts                   CLI: fetch current 28-day FAA NASR cycle into data/index.sqlite

@@ -653,7 +653,9 @@ export async function getPoiDetail(params: PoiQueryParams, db: DatabaseSync | nu
       : null,
     regionalFeatures: (() => {
       const reg = regionalDefaultsFor(region.state, region.country);
-      return reg ? { label: reg.label, hasFeatures: !!reg.features, imagerySourceId: reg.imagery?.sourceId ?? null } : null;
+      const f = reg?.features?.([]);
+      const reach = f && { buildings: f.buildingReach, trees: f.treeReach, water: f.waterReach };
+      return reg ? { reach, label: reg.label, hasFeatures: !!reg.features, imagerySourceId: reg.imagery?.sourceId ?? null } : null;
     })(),
     recommendedBuild: (() => {
       const reg = regionalDefaultsFor(region.state, region.country);

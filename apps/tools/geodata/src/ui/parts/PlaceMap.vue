@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // A place's map: what its current build has, what the next one will, the airport, and the
 // RC pilot range editor. One Layers panel for every step; the step only picks what starts on.
+import type { FixKind, Point, SceneryFix } from '../../place/sceneryFixes.ts';
 import L from 'leaflet';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { t } from '../../i18n/index.ts';
@@ -10,7 +11,7 @@ import { SPOT_KINDS, type PlaceDetail, type Runway, type SpotKind } from '../typ
 import { ftToM, go, heading, toLatLon, toLocal } from '../util.ts';
 import { LAYERS, useView, type LayerGroup, type LayerKey } from '../view.ts';
 
-const props = defineProps<{ detail: PlaceDetail }>();
+const props = defineProps<{ detail: PlaceDetail; scenery: boolean }>();
 const view = useView();
 const el = ref<HTMLDivElement>();
 const narrow = window.matchMedia('(max-width: 860px)');
@@ -18,6 +19,7 @@ const folded = ref(narrow.matches);
 const resetLegend = () => { folded.value = narrow.matches; };
 /** Race tracks shown on the map, by id (any step). */
 const shownTracks = ref<string[]>([]);
+let fixesGroup: L.LayerGroup;
 let trackGroup: L.LayerGroup;
 const compareX = ref(0.5);
 const status = ref('');
@@ -49,6 +51,7 @@ onMounted(() => {
   base = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map);
   renderer = L.canvas({ padding: 0.3, tolerance: 5 });
   for (const k of [...Object.values(LAYERS).flat(), 'handles'] as (LayerKey | 'handles')[]) groups[k] = L.layerGroup().addTo(map);
+  fixesGroup = L.layerGroup().addTo(map);
   trackGroup = L.layerGroup().addTo(map);
   map.on('move zoom resize', clipCompare);
   map.on('zoomend', sizeTaxiways);
@@ -204,6 +207,10 @@ function drawSpots(): void {
 }
 /** Spots step: each click places the next part of the spot being placed. */
 function placeClick(e: L.LeafletMouseEvent): void {
+  if (view.drawing) {
+    addPoint(view.drawing, e.latlng);
+    return;
+  }
   const p = view.placing;
   if (!p) return;
   const [x, z] = toLocal(origin.value, e.latlng.lat, e.latlng.lng).map(Math.round) as [number, number];
@@ -211,6 +218,58 @@ function placeClick(e: L.LeafletMouseEvent): void {
   else if (p.heading_deg === undefined) p.heading_deg = Math.round((Math.atan2(x - p.start[0], z - p.start[1]) * 180) / Math.PI);
   else if (p.rc && !p.pilot) p.pilot = [x, z];
 }
+
+// ---------- scenery corrections ----------
+const fixColours: Record<FixKind, string> = {
+  water: '#0369a1', dry: '#b45309', treesHere: '#15803d', noTrees: '#be123c', noBuildings: '#7e22ce', hideOne: '#7e22ce',
+};
+function extent(kind: FixKind) {
+  const key = kind === 'treesHere' || kind === 'noTrees' ? 'trees'
+    : kind === 'water' || kind === 'dry' ? 'water' : 'buildings';
+  const pilot = key === 'trees' && spots.value?.rcAirplane.pilot;
+  return { x: pilot ? pilot[0] : 0, z: pilot ? pilot[2] : 0, half: poi.value.regionalFeatures?.reach?.[key] ?? 0 };
+}
+function addPoint(f: SceneryFix, at: L.LatLng) {
+  const [x, z] = toLocal(origin.value, at.lat, at.lng);
+  const box = extent(f.kind);
+  view.fixWarning = null;
+  if (Math.max(Math.abs(x - box.x), Math.abs(z - box.z)) > box.half) {
+    view.fixWarning = 'outside';
+    return;
+  }
+  if (f.kind === 'hideOne') {
+    const hit = cache.buildings?.find(([bx, bz, width, length, heading]) => {
+      const dx = x - bx, dz = z - bz, sin = Math.sin(heading), cos = Math.cos(heading);
+      return Math.abs(dx * sin + dz * cos) <= length / 2 && Math.abs(dx * cos - dz * sin) <= width / 2;
+    });
+    if (hit) f.points = [[hit[0], hit[1]]];
+    else view.fixWarning = 'miss';
+  } else if (f.points.length < 256) f.points.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10]);
+  else view.fixWarning = 'limit';
+}
+const fixPoint = ([x, z]: Point) => toLatLon(origin.value, x, z);
+function drawFixes() {
+  fixesGroup.clearLayers();
+  if (!props.scenery) return;
+  const draft = view.drawing;
+  if (draft) {
+    const { x, z, half } = extent(draft.kind);
+    L.rectangle(square(x, z, half), { interactive: false, color: '#475569', weight: 2, fill: false, dashArray: '6 5' }).addTo(fixesGroup);
+  }
+  function draw(f: SceneryFix, editing: boolean) {
+    const pts = f.points.map(fixPoint);
+    const opt = { color: fixColours[f.kind], weight: editing || view.focusFix === f ? 4 : 2, interactive: false };
+    if (pts.length >= 3) L.polygon(pts, opt).addTo(fixesGroup);
+    else if (pts.length === 2) L.polyline(pts, opt).addTo(fixesGroup);
+    if (editing || pts.length === 1) for (const p of pts) L.circleMarker(p, { ...opt, radius: 5, fillOpacity: 0.7 }).addTo(fixesGroup);
+  }
+  if (props.detail.settings.features !== false) for (const f of props.detail.settings.sceneryFixes ?? []) draw(f, false);
+  if (draft) draw(draft, true);
+}
+watch(() => [view.drawing, view.focusFix, props.scenery], drawFixes, { deep: true });
+watch(() => view.focusFix, f => {
+  if (f) map.fitBounds(L.latLngBounds(f.points.map(fixPoint)), { maxZoom: 18, padding: [45, 45] });
+});
 
 // ---------- airport and scenery ----------
 function runwayCorners(r: Runway): [number, number][] | null {
@@ -300,11 +359,14 @@ async function drawScenery(): Promise<void> {
   const key = `${pl.slug}@${pl.version}`;
   if (cache.built !== key) {
     cache.built = key;
+    delete cache.water;
+    delete cache.trees;
+    delete cache.buildings;
     const read = async (kind: 'buildings' | 'trees' | 'water') => {
       const f = pl.features?.[kind];
       if (!f) return;
       const r = await fetch(`/places/${encodeURIComponent(pl.slug)}/${encodeURIComponent(f.file)}?v=${pl.version}`);
-      if (!r.ok) return;
+      if (!r.ok || cache.built !== key) return;
       if (kind === 'trees') cache.trees = readTrees(await r.arrayBuffer());
       else if (kind === 'buildings') cache.buildings = await r.json();
       else cache.water = await r.json();
@@ -363,6 +425,7 @@ watch(shownTracks, drawTracks, { deep: true });
 
 function redraw(): void {
   if (!map) return;
+  drawFixes();
   drawTracks();
   drawPhotos();
   drawAreas();
@@ -380,7 +443,7 @@ const disabled = (k: LayerKey) => (k === 'photos' && !view.photoSource) || (['bu
 </script>
 
 <template>
-  <div class="mapwrap" :class="{ placing: view.placing }">
+  <div class="mapwrap" :class="{ placing: view.placing || view.drawing }">
     <div ref="el" class="map"></div>
     <div class="mapbar"><slot name="bar" /></div>
     <template v-if="view.mode === 'compare' && view.photoSource && view.inUseSource && view.inUseSource !== view.photoSource">

@@ -5,6 +5,7 @@ export type PlaceTier = 'hero' | 'high' | 'medium' | 'low';
 export type PlaceStatus = 'notBuilt' | 'oldBuilder' | 'newer' | 'upToDate' | 'notReleased';
 
 export interface PlaceSettings {
+  sceneryFixes?: import('../place/sceneryFixes.ts').SceneryFix[];
   slug: string;
   kind: PlaceKind;
   name: string;
@@ -113,7 +114,7 @@ export interface Poi {
   faa: { cycle?: string; pattern_altitude_ft?: number | null; ctaf?: string | null; runways: Runway[] } | null;
   place: BuiltPlace | null;
   recipe: { slug: string; worldReach_m: number; imagerySourceId: string | null } | null;
-  regionalFeatures: { label: string; hasFeatures: boolean; imagerySourceId: string | null } | null;
+  regionalFeatures: { reach?: Record<'buildings' | 'trees' | 'water', number>; label: string; hasFeatures: boolean; imagerySourceId: string | null } | null;
   recommendedBuild: {
     origin: { lat: number; lon: number };
     airportRadius_m: number;

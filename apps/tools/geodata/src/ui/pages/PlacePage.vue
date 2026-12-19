@@ -102,7 +102,7 @@ const goStep = (step: Step) => go({ page: 'place', slug: props.slug, step });
       <SceneryStep v-else-if="step === 'scenery'" :detail="detail" @reload="load" />
       <BuildStep v-else-if="step === 'build'" :detail="detail" :next-source="nextSource" @reload="load" />
       <ReleaseStep v-else-if="step === 'release'" :detail="detail" @reload="load" />
-      <PlaceMap :detail="detail">
+      <PlaceMap :scenery="step === 'scenery'" :detail="detail">
         <template #bar><div id="map-bar"></div></template>
         <template #hint><div id="map-hint"></div></template>
       </PlaceMap>

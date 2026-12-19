@@ -106,7 +106,7 @@ const elapsed = (a: string, b?: string) => Math.max(0, Math.round(((b ? +new Dat
           <span class="v">{{ (next?.rings ?? []).map((r) => t.overview.ring(t.areas.ringNames[r.name as 'far'] ?? r.name, r.half)).join(' · ') }}<template v-if="next?.zone"> · {{ t.overview.zone(next.zone.radius_m, next.zone.maxZoom) }}</template></span>
           <span v-if="changes.areas" class="chg" :data-tip="changes.areas">{{ t.build.changed }}</span></div>
         <div class="li"><span class="k">{{ t.areas.world }}</span><span class="v">{{ world ? `${(next?.world_m ?? 10000) / 1000} km` : t.build.noWorld }}</span><span v-if="changes.world" class="chg" :data-tip="changes.world">{{ t.build.changed }}</span></div>
-        <div class="li"><span class="k">{{ t.steps.names.scenery }}</span><span class="v">{{ s.features === false ? t.build.noScenery : t.build.scenery }}</span></div>
+        <div class="li"><span class="k">{{ t.steps.names.scenery }}</span><span class="v">{{ s.features === false ? t.build.noScenery : t.build.scenery }}<span v-if="s.features !== false && s.sceneryFixes?.length"> · {{ t.scenery.drawFixes }} ({{ s.sceneryFixes.length }})</span></span></div>
         <div class="li"><span class="k" :data-tip="t.areas.estimateTip">{{ t.build.size }}</span><span class="v">{{ t.build.sizeEstimate(mb(estimated)) }}</span></div>
         <div class="li"><span class="k">{{ t.overview.builder }}</span><span class="v">v{{ store.builderVersion }}</span><span v-if="changes.builder" class="chg" :data-tip="changes.builder">{{ t.build.changed }}</span></div>
       </div>

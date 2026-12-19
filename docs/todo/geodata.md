@@ -3,8 +3,6 @@
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Maps and content. Finished items go to [DONE.md](../others/DONE.md).
 
 ## Frank's list of 2026-12-17
-- [ ] Water by hand: draw "water" and "not water" areas of a place in the geodata map, kept in its
-      place.json like the flying area, for what the land cover still gets wrong (streams, ponds).
 - [ ] Water in the US from the USGS National Hydrography Dataset (public domain, surveyed outlines:
       `hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer`, layers 9 and 12; leave out marshes,
       FType 466). Its service answered some requests with 502 on 2026-12-17, so keep ESA to fall back on.
@@ -33,8 +31,7 @@ is not built yet is greyed out with "Later" in the UI:
 - [ ] A game link that opens a place to fly outside the dev preview (`?place=`); the tool's
       "Fly in the game" uses the dev preview (`?preview=<slug>&fly`) for now.
 - [ ] Size estimate per tile once sharp areas are world tiles (today it counts the rings).
-- [ ] Scenery fixes saved in `place.json`: no buildings here, hide one, trees here / no trees
-      here, water fixes (see Water by hand), roads and bridges, objects.
+- [ ] Scenery editing for roads, bridges and objects.
 - [ ] Your own photos (drone orthophotos) as a Photos source.
 - [ ] Storage: free single unused tiles of sources still in use; Delete everything also deletes
       cached tiles no other place uses.
@@ -73,12 +70,10 @@ is not built yet is greyed out with "Later" in the UI:
       only AWS Terrarium (~10–30 m), preserving crisp ridge lines and real runway slope.
       - [ ] `terrain.bin` from them for the chosen POIs.
       - [ ] High-zoom terrain tiles from them.
-- [ ] **Tree exclusion from buildings & streets (auto + manual):** coarse 10 m ESA WorldCover pixels
+- [ ] **Automatic tree exclusion from streets:** coarse 10 m ESA WorldCover pixels
       can place trees inside buildings or on roads.
       - [ ] Roads for built places' trees too, from a source that may ship in place bundles (OSM
         is ODbL; see On-demand world tiles in prod).
-      - [ ] Manual tree-exclusion polygon overrides per POI in `apps/tools/geodata` for
-        flagship airports.
 - [ ] **Airport details Phase 3:**
       - [ ] 3D taxiway designation signs (`A`, `N1`) & hold-short bars from `FLWA` `ref` labels.
       - [ ] Ramp/gate spawn selection from `FLWA` `gates[]`.

@@ -304,8 +304,7 @@ which acts as the library; geodata only places them. Race gates stay in the trac
 
 - **POI tiers**: Area › Detail level cards; tier tag on the Places list.
 - **Polygons and painted tiles** (`detailPolygons` / `detailTiles`): Area › Extra-sharp zones tool.
-- **Water by hand**: Area › Water fixes tool.
-- **Manual tree exclusion**: Area › No trees here tool.
+- **Scenery edits** (implemented): Scenery › Buildings, water, trees. Settings keep the editable outlines and builds bake the results into the three feature files.
 - **`bundleIn` per build**: Release › Bundle in (Web, Android, Steam) with each bundle's size.
 - **Prod hosting on R2**: Release › Online (works in dev today, against this tool's index).
 - **Custom imagery (drone orthophotos)**: an "Add your own photos" row at the end of Photos.

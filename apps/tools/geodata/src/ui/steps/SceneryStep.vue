@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Scenery: each layer comes from a source, plus your changes on top. What exists today is
-// switchable; the fixes (no trees here, water, hidden buildings) are marked Later.
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
+import { validFix, type FixKind, type SceneryFix } from '../../place/sceneryFixes.ts';
+import { useView } from '../view.ts';
 import { t } from '../../i18n/index.ts';
 import { api } from '../api.ts';
 import StepPanel from '../parts/StepPanel.vue';
@@ -16,9 +16,33 @@ const regional = computed(() => props.detail.poi.regionalFeatures);
 const available = computed(() => Boolean(regional.value?.hasFeatures));
 const name = (id: string | undefined) => (id ? store.sources.find((x) => x.id === id)?.name ?? id : '—');
 const from = (kind: 'trees' | 'buildings' | 'water') => (f.value?.[kind] ? name(f.value[kind]!.sourceId) : available.value ? t.scenery.nextBuild : t.scenery.noSource);
-async function setFeatures(on: boolean): Promise<void> {
-  await api.saveSettings(s.value.slug, { features: on ? null : false });
-  emit('reload');
+const view = useView();
+onMounted(() => { view.photoSource = s.value.imagerySourceId ?? null; });
+const fixes = computed(() => s.value.sceneryFixes ?? []);
+const saving = ref(false);
+const error = ref('');
+const disabled = computed(() => !available.value || s.value.features === false || !!view.drawing || saving.value);
+function start(kind: FixKind) {
+  error.value = '';
+  view.fixWarning = view.focusFix = null;
+  view.drawing = { kind, points: [] };
+  if (kind === 'hideOne') view.layers.buildings = true;
+}
+async function update(patch: Record<string, unknown>) {
+  saving.value = true;
+  error.value = '';
+  try {
+    await api.saveSettings(s.value.slug, patch);
+    view.drawing = view.focusFix = null;
+    emit('reload');
+  } catch (e) {
+    error.value = String(e);
+  } finally {
+    saving.value = false;
+  }
+}
+function save(list: SceneryFix[]) {
+  return update({ sceneryFixes: list.length ? list : null });
 }
 </script>
 
@@ -37,21 +61,41 @@ async function setFeatures(on: boolean): Promise<void> {
     <details class="grp" open>
       <summary><h3>{{ t.scenery.local }}</h3><span class="gs">{{ regional?.label ?? '' }}</span></summary>
       <label class="check">
-        <input type="checkbox" :checked="s.features !== false" :disabled="!available" @change="setFeatures(($event.target as HTMLInputElement).checked)">
+        <input type="checkbox" :checked="s.features !== false" :disabled="!available || !!view.drawing || saving" @change="update({ features: ($event.target as HTMLInputElement).checked ? null : false })">
         <span>{{ t.scenery.include }}<br><span class="small muted">{{ available ? t.scenery.includeHint : t.scenery.noRegional }}</span></span>
       </label>
-      <div class="tool"><span class="ic">⌂</span><div class="m"><b>{{ t.scenery.buildings }}</b><span>{{ from('buildings') }}</span></div></div>
+      <div class="tool"><span class="ic">⌂</span><div class="m"><b>{{ t.scenery.buildings }}</b><span>{{ regional?.reach?.buildings ? from('buildings') : t.scenery.noSource }}</span></div></div>
       <div class="addrow">
-        <button class="btn sm" disabled :data-tip="t.scenery.laterTip">− {{ t.scenery.noBuildings }} <span class="tag">{{ t.common.later }}</span></button>
-        <button class="btn sm" disabled :data-tip="t.scenery.laterTip">{{ t.scenery.hideOne }}</button>
+        <button class="btn sm" :disabled="disabled || !regional?.reach?.buildings" @click="start('noBuildings')">− {{ t.scenery.noBuildings }}</button>
+        <button class="btn sm" :disabled="disabled || !regional?.reach?.buildings || !f?.buildings" :data-tip="t.scenery.pickBuilding" @click="start('hideOne')">{{ t.scenery.hideOne }}</button>
       </div>
       <div class="tool" style="margin-top:8px"><span class="ic" style="background:#cffafe">≈</span><div class="m"><b>{{ t.scenery.water }}</b><span>{{ from('water') }}</span></div>
-        <button class="btn sm" disabled :data-tip="t.scenery.waterLater">{{ t.scenery.drawFixes }}</button></div>
+      </div>
+      <div class="addrow">
+        <button class="btn sm" :disabled="disabled" @click="start('water')">＋ {{ t.scenery.water }}</button>
+        <button class="btn sm" :disabled="disabled" @click="start('dry')">− {{ t.scenery.dry }}</button>
+      </div>
       <div class="tool"><span class="ic" style="background:#dcfce7">♣</span><div class="m"><b>{{ t.scenery.trees }}</b><span>{{ from('trees') }}</span></div></div>
       <label class="check"><input type="checkbox" disabled><span :data-tip="t.scenery.clearTip">{{ t.scenery.clear }} <span class="tag">{{ t.common.later }}</span></span></label>
       <div class="addrow">
-        <button class="btn sm" disabled :data-tip="t.scenery.laterTip">− {{ t.scenery.noTrees }}</button>
-        <button class="btn sm" disabled :data-tip="t.scenery.laterTip">＋ {{ t.scenery.treesHere }}</button>
+        <button class="btn sm" :disabled="disabled" @click="start('noTrees')">− {{ t.scenery.noTrees }}</button>
+        <button class="btn sm" :disabled="disabled" @click="start('treesHere')">＋ {{ t.scenery.treesHere }}</button>
+      </div>
+      <p class="hint">{{ t.scenery.fixHint }}</p>
+      <div v-if="view.drawing" class="notice">
+        <b>{{ t.scenery[view.drawing.kind] }} · {{ view.drawing.points.length }}</b>
+        <p>{{ view.drawing.kind === 'hideOne' ? t.scenery.pickBuilding : t.scenery.drawHint }}</p>
+        <p v-if="view.fixWarning">{{ t.scenery[view.fixWarning] }}</p>
+        <div class="addrow">
+          <button class="btn sm" :disabled="saving || !view.drawing.points.length" @click="view.drawing.points.pop(); view.fixWarning = null">{{ t.scenery.undo }}</button>
+          <button class="btn sm" :disabled="saving" @click="view.drawing = null; error = ''">{{ t.common.cancel }}</button>
+          <button class="btn sm pri" :disabled="saving || !validFix(view.drawing)" @click="save([...fixes, view.drawing])">{{ t.common.save }}</button>
+        </div>
+      </div>
+      <p v-if="error" role="alert">{{ error }}</p>
+      <div v-for="(fix, i) in fixes" :key="i" class="addrow">
+        <button class="btn sm" :disabled="!!view.drawing || s.features === false" @click="view.focusFix = fix">{{ i + 1 }} · {{ t.scenery[fix.kind] }}</button>
+        <button class="btn sm" :disabled="saving || !!view.drawing" @click="save(fixes.filter((_, j) => i !== j))">{{ t.common.delete }}</button>
       </div>
     </details>
 
