@@ -1,14 +1,22 @@
 import { fileURLToPath, URL } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { allowDevice } from '../console/server/guard.ts';
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const web = fileURLToPath(new URL('../../web', import.meta.url));
 
+const pairedOnly = (): Plugin => {
+  const guard = (server: Pick<ViteDevServer, 'middlewares'>) => {
+    server.middlewares.use((req, res, next) => { if (allowDevice(req, res)) next(); });
+  };
+  return { name: 'paired-only', configureServer: guard, configurePreviewServer: guard };
+};
+
 // The controller manager (docs/CONTROLLER_DB.md): its own dev app, sharing the game's
 // WebXR board by path (@web), with its own translations.
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [pairedOnly(), vue()],
   // The game's icons, as the game serves them.
   publicDir: `${web}/public`,
   resolve: { alias: { '@web': `${web}/src` } },
