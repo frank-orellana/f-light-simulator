@@ -335,6 +335,7 @@ export class Helicopter implements FlightModel {
   /** The radio's dual rate and expo on the cyclic and pedals (the aircraft's setup). */
   stickRates: StickRates = FULL_THROWS;
   private readonly shaped: Controls = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
+  private readonly commands = { roll: 0, pitch: 0, throttle: 0, governing: false };
   /** Body-axis velocity through the air, for instruments. */
   readonly airspeed = vec3();
   private readonly body: Body;
@@ -678,7 +679,7 @@ export class Helicopter implements FlightModel {
     const rollAngle = Math.atan2(-right[1], up[1]);
     const pitchAngle = Math.asin(Math.max(-1, Math.min(1, forward[1])));
     const lever = c.aux?.collective ?? c.throttle;
-    const [low, high] = this.range;
+    const range = this.range, low = range[0], high = range[1];
     const grounded = s.onGround && lever < 0.15;
 
     // Collective.
@@ -710,7 +711,7 @@ export class Helicopter implements FlightModel {
 
     // Cyclic: a share of the most disc tilt, from the sticks or the assists.
     let roll = c.roll, pitch = c.pitch;
-    const now = [-s.rates[2], -s.rates[0], s.rates[1]];
+    const rollRate = -s.rates[2], pitchRate = -s.rates[0];
     if (mode.cyclic !== 'direct') {
       let wantRoll = c.roll * mode.rate, wantPitch = c.pitch * mode.rate;
       if (mode.cyclic === 'attitude') {
@@ -741,28 +742,28 @@ export class Helicopter implements FlightModel {
         this.asked[0] += (wantRoll - this.asked[0]) * k;
         this.asked[1] += (wantPitch - this.asked[1]) * k;
         wantRoll = this.asked[0]; wantPitch = this.asked[1];
-      } else { this.asked[0] = now[0]; this.asked[1] = now[1]; }
-      const want = [wantRoll, wantPitch];
-      const out = [0, 0];
+      } else { this.asked[0] = rollRate; this.asked[1] = pitchRate; }
       // Feed-forward: a disc lagging the mast by the rate times its flapping lag needs that much
       // more tilt to keep turning.
       const lag = 16 / (spec.rotor.lock * Math.max(this.omega, 0.2 * this.omega100));
       for (let i = 0; i < 2; i++) {
-        const error = want[i] - now[i];
+        const want = i === 0 ? wantRoll : wantPitch;
+        const error = want - (i === 0 ? rollRate : pitchRate);
         if (!grounded) this.integral[i] = clamp(this.integral[i] + error * dt, 1);
         else this.integral[i] = 0;
-        const tilt = want[i] * lag + bandwidth / this.authority[i] * (error + bandwidth / 4 * this.integral[i]);
-        out[i] = clamp(tilt / spec.rotor.cyclic, 1);
+        const tilt = want * lag + bandwidth / this.authority[i] * (error + bandwidth / 4 * this.integral[i]);
+        const command = clamp(tilt / spec.rotor.cyclic, 1);
+        if (i === 0) roll = command;
+        else pitch = command;
       }
-      roll = out[0]; pitch = out[1];
     }
 
     // Pedals: tail rotor pitch.
-    const [least, most] = spec.tail.pitch;
+    const least = spec.tail.pitch[0], most = spec.tail.pitch[1];
     let tailPitch = (least + most) / 2 + this.spin * c.yaw * (most - least) / 2;
     if (mode.pedals === 'rate') {
       const want = c.yaw * (spec.flybarless ? YAW_RATE.rc : YAW_RATE.full);
-      const error = want - now[2];
+      const error = want - s.rates[1];
       const bandwidth = spec.flybarless ? 20 : 4; // ESTIMATE
       if (!grounded) this.integral[2] = clamp(this.integral[2] + error * dt, 2);
       else this.integral[2] = 0;
@@ -781,7 +782,7 @@ export class Helicopter implements FlightModel {
     const rpm = this.omega / this.omega100, target = spec.governed;
     let throttle: number, governing = false;
     if (d.kind === 'piston') {
-      const share = (this.collective - this.range[0]) / (this.range[1] - this.range[0] || 1);
+      const share = (this.collective - low) / (high - low || 1);
       const correlator = d.correlator[0] + (d.correlator[1] - d.correlator[0]) * share;
       throttle = correlator;
       if (hold) throttle = d.idle;
@@ -814,7 +815,9 @@ export class Helicopter implements FlightModel {
       } else throttle = forward / (d.battery.cells * FULL_CELL) * 1.05;
       throttle = Math.max(0, Math.min(1, throttle));
     }
-    return { roll, pitch, throttle, governing };
+    const out = this.commands;
+    out.roll = roll; out.pitch = pitch; out.throttle = throttle; out.governing = governing;
+    return out;
   }
 
   /** The collective's range in the current assist level. */

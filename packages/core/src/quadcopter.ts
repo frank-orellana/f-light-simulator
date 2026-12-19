@@ -106,6 +106,9 @@ export class Quadcopter implements FlightModel {
   private readonly touch = contactResult();
   private readonly power: PowerState = { rpm: 0, volts: 0, amps: 0, charge: 1, thrust: 0 };
   private readonly outputs = [0, 0, 0, 0];
+  private readonly measured = vec3();
+  private readonly target = vec3();
+  private readonly command = vec3();
   /** The flight controller's memory: rate integrals (roll, pitch, yaw), last rates, climb integral. */
   private readonly integral = vec3();
   private readonly lastRate = vec3();
@@ -279,13 +282,15 @@ export class Quadcopter implements FlightModel {
       }
     }
     // Each motor drew on the same pack: one sag for all four, a little understated.
-    Object.assign(this.power, { rpm, amps, thrust, volts, charge: this.motors[0].state.charge });
+    const power = this.power;
+    power.rpm = rpm; power.amps = amps; power.thrust = thrust;
+    power.volts = volts; power.charge = this.motors[0].state.charge;
 
     // The frame's drag along each body axis, and a little damping of its turning.
     const halfRho = 0.5 * air.density, { width, height } = this.spec.body, { top, side } = this.spec.drag;
-    const areas = [width * height, width * width * 0.6, width * height];
-    const cd = [side, top, side];
-    for (let i = 0; i < 3; i++) force[i] -= halfRho * cd[i] * areas[i] * vb[i] * Math.abs(vb[i]);
+    const sideDrag = halfRho * side * (width * height);
+    const topDrag = halfRho * top * (width * width * 0.6);
+    for (let i = 0; i < 3; i++) force[i] -= (i === 1 ? topDrag : sideDrag) * vb[i] * Math.abs(vb[i]);
     const damping = 2e-6;
     addScaled(moment, s.rates, -damping);
 
@@ -297,6 +302,10 @@ export class Quadcopter implements FlightModel {
     integrate(s, this.body, worldForce, moment, dt);
     s.onGround = touch.onGround;
     if (touch.crashed) { s.crashed = true; s.inWater = touch.inWater; }
+  }
+
+  private rate(stick: number, axis: 'roll' | 'pitch' | 'yaw', override?: AxisRates) {
+    return (override ? rateAt('actual', override, stick) : rateAt(this.rates.type, this.rates[axis], stick)) * DEG;
   }
 
   /** The flight controller: sticks and the aircraft's attitude to four motor outputs. */
@@ -336,11 +345,8 @@ export class Quadcopter implements FlightModel {
     const pitch = Math.asin(Math.max(-1, Math.min(1, forward[1])));
 
     // Turn rates asked for, rad/s: roll right, pitch up, yaw right.
-    const rate = (stick: number, axis: 'roll' | 'pitch' | 'yaw') => (mode.rate
-      ? rateAt('actual', mode.rate, stick)
-      : rateAt(this.rates.type, this.rates[axis], stick)) * DEG;
-    let wantRoll = rate(c.roll, 'roll'), wantPitch = rate(c.pitch, 'pitch');
-    const wantYaw = rate(c.yaw, 'yaw');
+    let wantRoll = this.rate(c.roll, 'roll', mode.rate), wantPitch = this.rate(c.pitch, 'pitch', mode.rate);
+    const wantYaw = this.rate(c.yaw, 'yaw', mode.rate);
     if (mode.angle > 0) {
       let tiltRoll = c.roll * mode.angle, tiltPitch = c.pitch * mode.angle;
       if (mode.hold) {
@@ -365,9 +371,9 @@ export class Quadcopter implements FlightModel {
     }
 
     // Rate PID per axis, on angular acceleration, scaled by what the motors can do.
-    const now = [-s.rates[2], -s.rates[0], s.rates[1]];
-    const want = [wantRoll, wantPitch, wantYaw];
-    const cmd = [0, 0, 0];
+    const now = setVec(this.measured, -s.rates[2], -s.rates[0], s.rates[1]);
+    const want = setVec(this.target, wantRoll, wantPitch, wantYaw);
+    const cmd = this.command;
     const grounded = s.onGround && c.throttle < 0.1;
     for (let i = 0; i < 3; i++) {
       const p = i === 2 ? 12 : 30, k = i === 2 ? 20 : 40, d = i === 2 ? 0 : 0.6;
@@ -399,7 +405,7 @@ export class Quadcopter implements FlightModel {
     // throttle, squeezed only when together they ask for more than the motors' range.
     let low = Infinity, high = -Infinity;
     for (let i = 0; i < 4; i++) {
-      const [x, , z] = this.at[i];
+      const x = this.at[i][0], z = this.at[i][2];
       out[i] = -Math.sign(x) * cmd[0] + Math.sign(z) * cmd[1] - this.spin[i] * cmd[2];
       low = Math.min(low, out[i]); high = Math.max(high, out[i]);
     }
@@ -436,7 +442,8 @@ export class Quadcopter implements FlightModel {
     s.turtle = auto && (lying || this.flipping);
     if (this.flipping !== this.reversed) {
       // The ESCs stop the motors before turning them the other way.
-      if (this.motors.some((m) => m.state.rpm > REVERSE_RPM)) {
+      for (let i = 0; i < this.motors.length; i++) {
+        if (this.motors[i].state.rpm <= REVERSE_RPM) continue;
         out.fill(0);
         return true;
       }
@@ -459,7 +466,7 @@ export class Quadcopter implements FlightModel {
     // A backwards prop pushes down the body's y: about x, the motors in front (z > 0) turn it
     // positive; about z, those on the left (x < 0).
     for (let i = 0; i < 4; i++) {
-      const [x, , z] = this.at[i];
+      const x = this.at[i][0], z = this.at[i][2];
       out[i] = Math.min(1, TURTLE * this.hoverOutput) * Math.max(0, Math.min(1, Math.sign(z) * wx - Math.sign(x) * wz));
     }
     return true;
