@@ -92,4 +92,47 @@ export function installErrorReporting(app: App) {
   addEventListener('unhandledrejection', (e) => {
     reportError({ level: 'error', code: 'unhandled_rejection', message: describeError(e.reason) });
   });
+  watchForCrashes();
+}
+
+const ALIVE_KEY = 'f-light.alive'; // page id -> last heartbeat, of pages open and on screen
+const BEAT_MS = 5_000;
+const STALE_MS = 30_000;
+
+/**
+ * A page that crashes (out of memory, a GPU driver fault) runs no more code, so it cannot say so.
+ * Each page on screen writes a heartbeat instead and removes it when hidden or closed (a phone may
+ * kill a hidden page; that is no crash). The next page to start finds a stale heartbeat: that page
+ * died on screen, and is reported then. Other open pages keep theirs fresh, so they never count.
+ */
+function watchForCrashes() {
+  const id = Math.random().toString(36).slice(2);
+  const read = (): Record<string, number> => {
+    try { return JSON.parse(localStorage.getItem(ALIVE_KEY) ?? '{}') as Record<string, number>; } catch { return {}; }
+  };
+  const write = (all: Record<string, number>) => {
+    try { localStorage.setItem(ALIVE_KEY, JSON.stringify(all)); } catch { /* storage blocked */ }
+  };
+  const now = Date.now();
+  const all = read();
+  const dead = Object.entries(all).filter(([, at]) => now - at > STALE_MS);
+  for (const [page] of dead) delete all[page];
+  write(all);
+  if (dead.length) {
+    const ago = Math.round((now - Math.max(...dead.map(([, at]) => at))) / 60_000);
+    reportError({ level: 'fatal', code: 'crash', message: `the last page stopped on screen without closing, about ${ago} min ago` });
+  }
+  const beat = () => write({ ...read(), [id]: Date.now() });
+  const gone = () => { const rest = read(); delete rest[id]; write(rest); };
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const shown = () => {
+    clearInterval(timer);
+    if (document.hidden) { timer = undefined; gone(); return; }
+    beat();
+    timer = setInterval(beat, BEAT_MS);
+  };
+  document.addEventListener('visibilitychange', shown);
+  addEventListener('pagehide', () => { clearInterval(timer); gone(); });
+  addEventListener('pageshow', shown); // back from the back-forward cache
+  shown();
 }
