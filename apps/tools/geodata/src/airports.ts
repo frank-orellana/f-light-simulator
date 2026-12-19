@@ -60,6 +60,7 @@ if (process.argv.includes('--cached') && cachedZips.length) {
     cycle = await currentCycle();
     const [y, m, d] = cycle.split('-');
     const name = `${d}_${MONTHS[Number(m) - 1]}_${y}_APT_CSV.zip`;
+    cycle = name.replace('_APT_CSV.zip', ''); // the same name as from the cache, so builds don't differ by it
     zip = join(CACHE, name);
     if (!existsSync(zip)) {
       console.log(`Downloading ${name}`);
