@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { AircraftSpec } from '@f-light/core/aircraft';
 import { putOn, turntable, type Turntable } from './turntable';
 import { t } from '../i18n';
+import { reportError } from '../platform/telemetry';
 
 /** The aircraft on a turntable, turning slowly by itself: drag to turn it. The slot: buttons over it. */
 const props = defineProps<{ aircraft: AircraftSpec; name: string }>();
@@ -11,6 +12,19 @@ const emit = defineEmits<{ loading: [on: boolean, aircraft?: AircraftSpec] }>();
 
 const holder = ref<HTMLElement>();
 const loading = ref(true);
+/** Still loading after STUCK_MS: something hangs (a stale cache, a browser bug); a reload is offered. */
+const STUCK_MS = 30_000;
+const stuck = ref(false);
+let stuckTimer: ReturnType<typeof setTimeout> | undefined;
+watch(loading, (on) => {
+  clearTimeout(stuckTimer);
+  stuck.value = false;
+  if (on) stuckTimer = setTimeout(() => {
+    stuck.value = true;
+    reportError({ level: 'error', code: 'load_stuck', message: `aircraft preview ${props.aircraft.id}`, source: 'preview' });
+  }, STUCK_MS);
+}, { immediate: true });
+const reload = () => location.reload();
 let table: Turntable | undefined;
 let observer: ResizeObserver | undefined;
 let drag: { x: number; y: number } | undefined;
@@ -34,6 +48,7 @@ onMounted(() => {
   observer.observe(holder.value!);
 });
 onBeforeUnmount(() => {
+  clearTimeout(stuckTimer);
   if (loading.value) emit('loading', false);
   observer?.disconnect();
   // Another screen's turntable may have taken it over already: then it is not ours to stop.
@@ -69,6 +84,10 @@ function up() {
     />
     <div v-if="loading" class="loading" role="status">
       <span class="spinner" aria-hidden="true" />{{ t.loadingModel }}
+      <template v-if="stuck">
+        <span>{{ t.loadingStuck }}</span>
+        <button type="button" class="reload" @click="reload">{{ t.reload }}</button>
+      </template>
     </div>
     <span v-else class="drag">{{ t.dragToRotate }}</span>
     <slot />
@@ -87,6 +106,10 @@ function up() {
 .loading {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 10px; font-size: 13px; color: #a9bac9; pointer-events: none;
+}
+.reload {
+  pointer-events: auto; padding: 8px 16px; border-radius: 10px; border: 1px solid #2c3d4e;
+  background: #1b2a39; color: #e8eef4; font: inherit; font-weight: 600; cursor: pointer;
 }
 .spinner {
   width: 28px; height: 28px; border-radius: 50%; border: 3px solid #2c3d4e; border-top-color: #ff8a3d;

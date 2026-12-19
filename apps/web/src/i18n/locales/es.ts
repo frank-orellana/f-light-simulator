@@ -478,6 +478,7 @@ export const es: Messages = {
   nextAircraft: 'Aeronave siguiente',
   dragToRotate: 'Arrastra para girar',
   loadingModel: 'Cargando el modelo…',
+  loadingStuck: 'Está tardando más de lo normal. Recargar la página suele arreglarlo.',
   welcome: {
     headline: 'Este juego funciona mejor con un mando conectado',
     headlineTouch: 'Vuela con la pantalla táctil, o conecta un mando o radio para sentirlo mejor',

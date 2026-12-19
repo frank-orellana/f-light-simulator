@@ -488,6 +488,7 @@ export const en = {
   nextAircraft: 'Next aircraft',
   dragToRotate: 'Drag to rotate',
   loadingModel: 'Loading the model…',
+  loadingStuck: 'This is taking longer than it should. Reloading the page usually fixes it.',
   welcome: {
     headline: 'This game works better with a controller connected',
     headlineTouch: 'Fly with touch, or connect a controller or radio for the best feel',
