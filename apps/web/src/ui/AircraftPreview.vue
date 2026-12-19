@@ -4,6 +4,7 @@ import type { AircraftSpec } from '@f-light/core/aircraft';
 import { putOn, turntable, type Turntable } from './turntable';
 import { t } from '../i18n';
 import { reportError } from '../platform/telemetry';
+import { describeError } from '../platform/errors';
 
 /** The aircraft on a turntable, turning slowly by itself: drag to turn it. The slot: buttons over it. */
 const props = defineProps<{ aircraft: AircraftSpec; name: string }>();
@@ -12,6 +13,7 @@ const emit = defineEmits<{ loading: [on: boolean, aircraft?: AircraftSpec] }>();
 
 const holder = ref<HTMLElement>();
 const loading = ref(true);
+const failed = ref(false);
 /** Still loading after STUCK_MS: something hangs (a stale cache, a browser bug); a reload is offered. */
 const STUCK_MS = 30_000;
 const stuck = ref(false);
@@ -33,8 +35,11 @@ onMounted(() => {
   try {
     table = turntable();
   } catch (e) {
+    failed.value = true;
+    loading.value = false;
     emit('loading', false);
-    throw e;
+    reportError({ level: 'error', code: 'webgl_unavailable', message: describeError(e), source: 'preview' });
+    return;
   }
   holder.value!.append(table.canvas);
   table.onLoading = (on) => {
@@ -60,6 +65,7 @@ onBeforeUnmount(() => {
 watch(() => props.aircraft, (a) => { if (table) putOn(table, a); });
 
 function down(e: PointerEvent) {
+  if (!table) return;
   drag = { x: e.clientX, y: e.clientY };
   table?.preview.hold(true);
   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -88,6 +94,10 @@ function up() {
         <span>{{ t.loadingStuck }}</span>
         <button type="button" class="reload" @click="reload">{{ t.reload }}</button>
       </template>
+    </div>
+    <div v-else-if="failed" class="loading" role="alert">
+      <span>{{ t.graphicsError }}</span>
+      <button type="button" class="reload" @click="reload">{{ t.reload }}</button>
     </div>
     <span v-else class="drag">{{ t.dragToRotate }}</span>
     <slot />

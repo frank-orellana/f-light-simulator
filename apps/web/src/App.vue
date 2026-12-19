@@ -56,7 +56,7 @@ import { deviceMemory, guessPreset, isHeadset, prefersTouch } from './platform/d
 import { createFrameStats } from './platform/frameStats';
 import { createViewCosts } from './platform/viewCosts';
 import { browserSummary, reportError, setTelemetryEnabled, telemetryInstallId, track } from './platform/telemetry';
-import { crashCrumb } from './platform/errors';
+import { crashCrumb, describeError } from './platform/errors';
 import { debug, errorLog } from './platform/debug';
 import { nextView, startRenderer, VIEWS, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { treeShape } from '@f-light/core/trees';
@@ -1093,7 +1093,7 @@ async function startFlight(choice: FlightChoice) {
   profile.value.flight = { ...choice, assist: effectiveAssist, realistic: profile.value.flight.realistic };
   session.assist = effectiveAssist;
   save();
-  if (!renderer) startRendering(); // tapped before the menu's aircraft was in
+  if (!renderer && !startRendering()) return; // tapped before the menu's aircraft was in
   await useMap(choice.map);
   useAircraft(choice.aircraft);
   prepareGroundStart();
@@ -1588,12 +1588,19 @@ let renderer: Renderer | undefined;
 let mapLoaded = false; // the scenery waits for the first map's terrain: built without it, it was all built twice
 let look: AirplaneLook | undefined; // what the renderer shows, kept across restarts
 
-function startRendering() {
-  renderer = startRenderer(
-    canvas.value!, frame, shownView, () => session.status, graphicsFailure,
-    () => (previewSlug.value ? previewGraphics.value : profile.value.graphics),
-    () => radioScreen.value,
-  );
+function startRendering(): Renderer | undefined {
+  try {
+    renderer = startRenderer(
+      canvas.value!, frame, shownView, () => session.status, graphicsFailure,
+      () => (previewSlug.value ? previewGraphics.value : profile.value.graphics),
+      () => radioScreen.value,
+    );
+  } catch (e) {
+    renderer = undefined;
+    graphicsFailed.value = true;
+    reportError({ level: 'fatal', code: 'webgl_unavailable', message: describeError(e), source: 'renderer' });
+    return undefined;
+  }
   if (look) renderer.setAircraft(look);
   if (mapLoaded) renderer.setMap(session.map);
   if (previewSlug.value) {
@@ -1603,6 +1610,7 @@ function startRendering() {
   if (trainingSnapshot.value) renderer.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
   if (raceRunner) renderer.setRace(raceRunner.track, raceStartSlot(raceRunner));
   renderer.setDrawing(drawing.value);
+  return renderer;
 }
 /** The 3D view stops behind the start menu, but not in VR: the headset would have no picture. */
 const drawing = computed(() => !startMenuUp.value || inVr.value);
@@ -1617,8 +1625,9 @@ watch(drawing, (on) => renderer?.setDrawing(on));
  */
 async function startScene() {
   if (renderer) return;
-  startRendering();
-  if (menuModel) renderer!.prepareModel(menuModel);
+  const active = startRendering();
+  if (!active) return;
+  if (menuModel) active.prepareModel(menuModel);
   await useMap(previewSlug.value || profile.value.flight.map);
 }
 const BROWSING_MS = 2000;

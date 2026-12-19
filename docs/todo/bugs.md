@@ -52,9 +52,6 @@ Known issues, to deal with later:
 ## Housekeeping (2026-12-19 audit)
 
 - [ ] **Web runtime reliability & leaks:**
-      - [ ] Handle `Error: WebGL not supported` gracefully in `apps/web/src/ui/AircraftPreview.vue`
-        (stop re-throwing and stop 30 s `load_stuck` timer when WebGL is unavailable) and
-        `apps/web/src/App.vue` (`startRendering()`).
       - [ ] Fix stale GLB `loadModel` race in `apps/web/src/render/scene.ts` (`loads++` for
         non-GLB aircraft such as helicopters/Kestrel; check `scene.isDisposed` after `await` in
         `scene.ts` and `modelLoad.ts`) and call `field?.dispose()` + cancel `ahead` in
