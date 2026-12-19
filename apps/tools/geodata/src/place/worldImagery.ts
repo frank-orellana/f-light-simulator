@@ -200,6 +200,7 @@ async function compositeSubTile(
   z: number,
   x: number,
   y: number,
+  used?: Set<string>,
 ): Promise<Buffer | undefined> {
   let base: Buffer | undefined;
   let missing: Uint8Array | undefined;
@@ -211,6 +212,7 @@ async function compositeSubTile(
     const { mask, count } = findNoDataMask(rgb);
     if (count === TILE * TILE) continue; // entirely black/no-data
 
+    used?.add(src.id);
     if (!base) {
       base = Buffer.from(rgb);
       missing = mask;
@@ -259,12 +261,12 @@ async function bakeFromChildren(tile: TileKey, outDir: string): Promise<Buffer |
 export async function bakeSingleImageryTile(
   tile: TileKey,
   sources: readonly WorldImagerySource[],
-  options?: { pixels?: number; quality?: number },
+  options?: { pixels?: number; quality?: number; used?: Set<string>; requireComplete?: boolean },
 ): Promise<Buffer | undefined> {
   const quality = options?.quality ?? 80;
   const pixels = options?.pixels ?? OUT_PX;
   if (pixels <= TILE) {
-    const sub = await compositeSubTile(sources, tile.z, tile.x, tile.y);
+    const sub = await compositeSubTile(sources, tile.z, tile.x, tile.y, options?.used);
     if (!sub) return undefined;
     return sharp(sub, { raw: { width: TILE, height: TILE, channels: 3 } })
       .resize(pixels, pixels)
@@ -275,7 +277,8 @@ export async function bakeSingleImageryTile(
   let filled = 0;
   for (let dy = 0; dy < 2; dy++) {
     for (let dx = 0; dx < 2; dx++) {
-      const sub = await compositeSubTile(sources, tile.z + 1, tile.x * 2 + dx, tile.y * 2 + dy);
+      const sub = await compositeSubTile(sources, tile.z + 1, tile.x * 2 + dx, tile.y * 2 + dy, options?.used);
+      if (!sub && options?.requireComplete) return undefined;
       if (!sub) continue;
       filled++;
       const ox = dx * TILE, oy = dy * TILE;
