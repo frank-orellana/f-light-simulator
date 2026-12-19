@@ -1588,12 +1588,14 @@ function startRendering() {
   }
   if (trainingSnapshot.value) renderer.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
   if (raceRunner) renderer.setRace(raceRunner.track, raceStartSlot(raceRunner));
-  renderer.setDrawing(!startMenuUp.value);
+  renderer.setDrawing(drawing.value);
 }
+/** The 3D view stops behind the start menu, but not in VR: the headset would have no picture. */
+const drawing = computed(() => !startMenuUp.value || inVr.value);
 watch(startMenuUp, (up) => {
   if (!up) void startScene();
-  renderer?.setDrawing(!up);
 });
+watch(drawing, (on) => renderer?.setDrawing(on));
 /**
  * The 3D view with the last map and aircraft, parked behind the start menu. It waits till the
  * player has the menu's aircraft in view and picks no other for a moment: built on the same
