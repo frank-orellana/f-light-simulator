@@ -14,11 +14,13 @@ test('local hosts: this PC, its network and machine names; public names are not'
   for (const host of [
     'localhost', 'api.localhost', '127.0.0.1', '127.8.0.1', '10.0.0.5', '172.16.0.1', '172.31.255.1',
     '192.168.1.20', '169.254.3.4', '[::1]', '::1', '[fd12:3456::1]', 'fe80::1', '::ffff:192.168.1.2',
+    new URL('http://[::ffff:192.168.1.2]').hostname, '[fc00::1]', '[febf::1]',
     'frank-omen-win', 'frank-omen-win.local', 'pc.lan', 'pc.home.arpa', 'box.internal', 'LOCALHOST.',
   ]) assert.ok(isLocalHost(host), host);
   for (const host of [
     'f-light-server.someone.workers.dev', 'api.example.com', '8.8.8.8', '172.32.0.1', '172.15.0.1',
     '192.169.0.1', '[2001:db8::1]', '::ffff:8.8.8.8', 'localhost.example.com', '',
+    '[fc::1]', '[fd1::1]', '[fe8::1]', '[fec0::1]', new URL('http://[::ffff:8.8.8.8]').hostname,
   ]) assert.ok(!isLocalHost(host), host);
 });
 

@@ -56,7 +56,14 @@ export function isLocalHost(hostname: string): boolean {
     if (host === '::1') return true;
     const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(host);
     if (mapped) return localIPv4(mapped[1]);
-    return /^f[cd][0-9a-f]{0,2}:/.test(host) || /^fe[89ab][0-9a-f]?:/.test(host);
+    // URL.hostname serializes mapped IPv4 as two hexadecimal groups.
+    const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
+    if (hex) {
+      const hi = parseInt(hex[1], 16), lo = parseInt(hex[2], 16);
+      return localIPv4([hi >> 8, hi & 255, lo >> 8, lo & 255].join('.'));
+    }
+    // A shortened first group has leading zeroes, e.g. fc:: is 00fc::, outside fc00::/7.
+    return /^(?:f[cd][0-9a-f]{2}|fe[89ab][0-9a-f]):/.test(host);
   }
   if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return localIPv4(host);
   if (host === 'localhost' || !host.includes('.')) return true;
