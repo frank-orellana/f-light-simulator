@@ -43,7 +43,26 @@ export interface MissionObjective {
   /** Stable within the mission ('pickup', 'drop'…): the words are in the locales, by mission and id. */
   id: string;
   trigger: MissionTrigger;
+  /** A delivery: the load comes aboard when this objective is done, or is delivered by it. */
+  cargo?: CargoStep;
 }
+
+export type CargoStep = 'load' | 'unload';
+export const CARGO_STEPS: readonly CargoStep[] = ['load', 'unload'];
+
+/**
+ * A delivery's load (objectives with cargo 'load' and 'unload'). While it is aboard, a landing
+ * coming down faster than maxDescent m/s, or a crash (even where the mission allows crashes),
+ * breaks it and fails the mission.
+ */
+export interface MissionCargo { maxDescent: number }
+
+/**
+ * An engine failure to land from: the engine stops `at` seconds after the start, or when the
+ * objective `after` is done (one of the two). MissionRunner says when; the game closes the
+ * throttle from then on (withEngineOut).
+ */
+export interface EngineFailure { at?: number; after?: string }
 
 export interface Mission {
   version: number;
@@ -61,6 +80,10 @@ export interface Mission {
   failOnCrash: boolean;
   /** Aircraft ids the menu suggests. */
   suggested?: string[];
+  /** A delivery's load, when objectives load and unload one. */
+  cargo?: MissionCargo;
+  /** The engine stops partway, for a forced landing. */
+  engineFailure?: EngineFailure;
 }
 
 export class MissionError extends Error {
@@ -145,6 +168,27 @@ export function parseMission(json: unknown): Mission {
     ids.add(o.id);
     checkTrigger(o.trigger, `${o.id}.trigger`, fail);
   });
+  // A load comes aboard before it is delivered, one at a time; the cargo settings go with it.
+  if (Array.isArray(m.objectives)) {
+    let aboard = false, uses = false;
+    for (const o of m.objectives as unknown[]) {
+      if (!isObject(o) || o.cargo === undefined) continue;
+      uses = true;
+      if (!CARGO_STEPS.includes(o.cargo as CargoStep)) { fail(`${String(o.id)}.cargo`); continue; }
+      if (o.cargo === 'load' && aboard) fail(`${String(o.id)}.cargo: a load is already aboard`);
+      if (o.cargo === 'unload' && !aboard) fail(`${String(o.id)}.cargo: nothing aboard to unload`);
+      aboard = o.cargo === 'load';
+    }
+    if (uses && m.cargo === undefined) fail('cargo: needed by objectives that load or unload');
+  }
+  if (m.cargo !== undefined && !(isObject(m.cargo) && positive(m.cargo.maxDescent))) fail('cargo.maxDescent');
+  if (m.engineFailure !== undefined) {
+    const f = m.engineFailure;
+    const at = isObject(f) && f.at !== undefined, after = isObject(f) && f.after !== undefined;
+    if (!isObject(f) || at === after) fail('engineFailure: at or after, one of the two');
+    else if (at && !(isNumber(f.at) && f.at >= 0)) fail('engineFailure.at');
+    else if (after && !(typeof f.after === 'string' && ids.has(f.after))) fail('engineFailure.after');
+  }
   if (m.timeLimit !== undefined && !positive(m.timeLimit)) fail('timeLimit');
   if (m.failOnCrash !== undefined && typeof m.failOnCrash !== 'boolean') fail('failOnCrash');
   if (m.suggested !== undefined && !(Array.isArray(m.suggested) && m.suggested.every((s) => typeof s === 'string'))) fail('suggested');
@@ -159,6 +203,8 @@ export function parseMission(json: unknown): Mission {
     ...(m.timeLimit !== undefined ? { timeLimit: m.timeLimit as number } : {}),
     failOnCrash: (m.failOnCrash as boolean | undefined) ?? true,
     ...(m.suggested ? { suggested: m.suggested as string[] } : {}),
+    ...(m.cargo !== undefined ? { cargo: m.cargo as MissionCargo } : {}),
+    ...(m.engineFailure !== undefined ? { engineFailure: m.engineFailure as EngineFailure } : {}),
   };
 }
 

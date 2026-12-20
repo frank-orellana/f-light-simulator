@@ -2,10 +2,12 @@
 // Simulation.on for takeoffs, landings and crashes (ARCHITECTURE.md, "Seams": missions
 // subscribe to the simulation and read state), and is told the aircraft's state after each
 // advance for the triggers that depend on where it is and how it turns (zones, gates,
-// pursuits, loops and rolls). Times are sim time; a gate's crossing is timed inside the move,
-// as races do, so results do not hang on frame rate.
+// pursuits, loops and rolls, and an engine failure's time). It carries a delivery's load from
+// its load objective to its unload one. Times are sim time; a gate's crossing is timed inside
+// the move, as races do, so results do not hang on frame rate.
 import type { AircraftState } from '../flightModel.ts';
 import { gateCrossing } from '../gates.ts';
+import type { Controls } from '../input.ts';
 import { rotate, type Vec3 } from '../math.ts';
 import type { SimEvent, Simulation } from '../simulation.ts';
 import { inZone, MANOEUVRE_WINDOW, pathPoint, type Mission, type MissionObjective } from './mission.ts';
@@ -16,9 +18,11 @@ export const FULL_TURN = 0.9 * 2 * Math.PI;
 export const NOSE_UP = 0.8;
 
 export type MissionPhase = 'flying' | 'complete' | 'failed';
-export type MissionFailure = 'crash' | 'timeUp';
+/** crash, the time limit, or a delivery's load broken by a hard landing or a crash. */
+export type MissionFailure = 'crash' | 'timeUp' | 'cargoDamaged';
 
-export type MissionEventType = 'objective' | 'complete' | 'failed';
+/** engineFailure: the mission's engine failure, now (MissionRunner.engineOut from then on). */
+export type MissionEventType = 'objective' | 'complete' | 'failed' | 'engineFailure';
 export interface MissionEvent {
   type: MissionEventType;
   time: number;
@@ -45,7 +49,14 @@ export interface MissionSnapshot {
   /** Where a pursuit's target is now; null otherwise. */
   target: Vec3 | null;
   reason: MissionFailure | null;
+  /** A delivery's load is aboard. */
+  loaded: boolean;
+  /** The engine has failed (the mission's engineFailure). */
+  engineOut: boolean;
 }
+
+/** The controls as flown with the engine out: an airplane's throttle held closed. */
+export const withEngineOut = (controls: Controls): Controls => ({ ...controls, throttle: 0 });
 
 export class MissionRunner {
   readonly mission: Mission;
@@ -53,6 +64,10 @@ export class MissionRunner {
   phase: MissionPhase = 'flying';
   index = 0;
   reason: MissionFailure | null = null;
+  /** A delivery's load is aboard. */
+  loaded = false;
+  /** The engine has failed: the game flies withEngineOut from now on. */
+  engineOut = false;
   private endTime: number | null = null;
   private prev: { time: number; position: Vec3 } | null = null;
   /** When the aircraft last came into the next objective's zone (a held zone); null when outside. */
@@ -90,6 +105,11 @@ export class MissionRunner {
     const next = this.next();
     if (e.type === 'crash') {
       if (this.mission.failOnCrash) this.fail(e.time, 'crash');
+      else if (this.loaded) this.fail(e.time, 'cargoDamaged');
+      return;
+    }
+    if (e.type === 'landing' && this.loaded && -state.velocity[1] > (this.mission.cargo?.maxDescent ?? Infinity)) {
+      this.fail(e.time, 'cargoDamaged');
       return;
     }
     if (!next) return;
@@ -107,6 +127,8 @@ export class MissionRunner {
     this.prev = { time, position: [...state.position] };
     this.lastTime = time;
     if (this.phase !== 'flying' || this.timeUp(time)) return;
+    const at = this.mission.engineFailure?.at;
+    if (at !== undefined && time - this.startTime >= at) this.cutEngine(this.startTime + at);
     const next = this.next();
     if (!next || state.crashed) return;
     const t = next.trigger;
@@ -160,6 +182,8 @@ export class MissionRunner {
         : t?.kind === 'pursuit' ? { seconds: this.chase?.seconds ?? 0, needed: t.seconds } : null,
       target: t?.kind === 'pursuit' ? pathPoint(t.path, this.chase?.distance ?? 0, t.loop) : null,
       reason: this.reason,
+      loaded: this.loaded,
+      engineOut: this.engineOut,
     };
   }
 
@@ -177,6 +201,7 @@ export class MissionRunner {
   private done(time: number) {
     const objective = this.mission.objectives[this.index];
     this.emit({ type: 'objective', time, index: this.index, objective: objective.id });
+    if (objective.cargo) this.loaded = objective.cargo === 'load';
     this.index++;
     this.entered = null;
     this.chase = null;
@@ -185,7 +210,13 @@ export class MissionRunner {
       this.phase = 'complete';
       this.endTime = time;
       this.emit({ type: 'complete', time });
-    }
+    } else if (this.mission.engineFailure?.after === objective.id) this.cutEngine(time);
+  }
+
+  private cutEngine(time: number) {
+    if (this.engineOut) return;
+    this.engineOut = true;
+    this.emit({ type: 'engineFailure', time });
   }
 
   private fail(time: number, reason: MissionFailure) {
