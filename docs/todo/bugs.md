@@ -17,10 +17,6 @@ Known issues, to deal with later:
       (2026-12-17, Frank).
 - [ ] Security check, 2026-12-20 (Duet). Fixed in PR 72: Steam sign-in took an unsigned
       claimed_id, and a tab in callbackURL redirected off-site. Left for later:
-      - [ ] Verify the controller, track builder and geodata servers enforce the dashboard
-        guard on every write. The installed guard already rejects cross-host browser origins
-        and checks Host before granting local access. Cover paired-device requests too,
-        and preserve same-host calls between the dev server and API on different ports.
       - [ ] Check the hosted game response for a content security policy and add one
         where missing. Cover Capacitor in `apps/web/index.html` too. Use desktop policy.cjs
         as a reference and verify loading with the smoke test and `pnpm shot`.
