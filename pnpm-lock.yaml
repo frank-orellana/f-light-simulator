@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       web-dev-dashboard:
-        specifier: link:../../web-dev-dashboard
-        version: link:../../web-dev-dashboard
+        specifier: git+https://github.com/frank-orellana/web-dev-dashboard.git#main
+        version: https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/54a9ac46968ca3108cc1e80428b0a273c78e534b
 
   apps/desktop:
     devDependencies:
@@ -83,8 +83,8 @@ importers:
         specifier: ^3.4.1
         version: 3.4.3(typescript@5.9.3)
       web-dev-dashboard:
-        specifier: link:../../../../../web-dev-dashboard
-        version: link:../../../../../web-dev-dashboard
+        specifier: git+https://github.com/frank-orellana/web-dev-dashboard.git#main
+        version: https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/54a9ac46968ca3108cc1e80428b0a273c78e534b
 
   apps/tools/geodata:
     dependencies:
@@ -123,8 +123,8 @@ importers:
         specifier: ^3.4.3
         version: 3.4.3(typescript@5.9.3)
       web-dev-dashboard:
-        specifier: link:../../../../../web-dev-dashboard
-        version: link:../../../../../web-dev-dashboard
+        specifier: git+https://github.com/frank-orellana/web-dev-dashboard.git#main
+        version: https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/54a9ac46968ca3108cc1e80428b0a273c78e534b
 
   apps/tools/race-track-builder:
     dependencies:
@@ -157,8 +157,8 @@ importers:
         specifier: ^3.4.1
         version: 3.4.3(typescript@5.9.3)
       web-dev-dashboard:
-        specifier: link:../../../../../web-dev-dashboard
-        version: link:../../../../../web-dev-dashboard
+        specifier: git+https://github.com/frank-orellana/web-dev-dashboard.git#main
+        version: https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/54a9ac46968ca3108cc1e80428b0a273c78e534b
 
   apps/web:
     dependencies:
@@ -1983,6 +1983,12 @@ packages:
       typescript:
         optional: true
 
+  web-dev-dashboard@https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/54a9ac46968ca3108cc1e80428b0a273c78e534b:
+    resolution: {gitHosted: true, integrity: sha512-wvm3jN6kRfT0JRT7ZiBrkrq4rQaos+W3EuMAIObQaWpyQT7QU3FRndcNBHDyiagqsLR5SCQwv4OJtGq14Z3BzA==, tarball: https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/54a9ac46968ca3108cc1e80428b0a273c78e534b}
+    version: 0.1.0
+    engines: {node: '>=22.18'}
+    hasBin: true
+
   web-streams-polyfill@4.0.0-beta.3:
     resolution: {integrity: sha512-QW95TCTaHmsYfHDybGMwO5IJIM93I/6vTRk+daHTWFPhwh+C8Cg7j7XyKrwrj8Ib6vYXe0ocYNrmzY4xAAN6ug==}
     engines: {node: '>= 14'}
@@ -3578,6 +3584,8 @@ snapshots:
       '@vue/shared': 3.5.48
     optionalDependencies:
       typescript: 5.9.3
+
+  web-dev-dashboard@https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/54a9ac46968ca3108cc1e80428b0a273c78e534b: {}
 
   web-streams-polyfill@4.0.0-beta.3: {}
 

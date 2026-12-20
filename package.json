@@ -32,7 +32,7 @@
     "trees": "pnpm --filter asset-pipeline trees"
   },
   "devDependencies": {
-    "web-dev-dashboard": "link:../../web-dev-dashboard"
+    "web-dev-dashboard": "git+https://github.com/frank-orellana/web-dev-dashboard.git#main"
   },
   "engines": {
     "node": ">=22.18"
