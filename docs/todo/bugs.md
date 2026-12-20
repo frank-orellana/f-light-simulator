@@ -17,11 +17,10 @@ Known issues, to deal with later:
       (2026-12-17, Frank).
 - [ ] Security check, 2026-12-20 (Duet). Fixed in PR 72: Steam sign-in took an unsigned
       claimed_id, and a tab in callbackURL redirected off-site. Left for later:
-      - [ ] Local tool servers (geodata listens on 0.0.0.0; controller and track builder too): a
-        web page open on this PC can POST text/plain JSON to them (no CORS preflight), and a
-        rebinding domain can pass as same-origin. Check that web-dev-dashboard's `allowDevice`
-        refuses a write whose Origin is not the server's own, and a Host that is not localhost,
-        an IP or a one-word machine name. The guard is in the web-dev-dashboard repository.
+      - [ ] Verify the controller, track builder and geodata servers enforce the dashboard
+        guard on every write. The installed guard already rejects cross-host browser origins
+        and checks Host before granting local access. Cover paired-device requests too,
+        and preserve same-host calls between the dev server and API on different ports.
       - [ ] No content security policy on the hosted web game or the Android app (the desktop
         app has one, policy.cjs). Add one as a header where the game is hosted, and in
         `apps/web/index.html` for Capacitor; run the smoke test and `pnpm shot` after.
