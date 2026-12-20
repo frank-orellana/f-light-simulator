@@ -19,6 +19,32 @@ const STEAM_ID_RE = /^https?:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/;
 const STEAM_ID_RAW_RE = /^\d{17}$/;
 const TICKET_HEX_RE = /^[0-9a-fA-F]{16,4096}$/;
 const IDENTITY_RE = /^[A-Za-z0-9._:-]{1,64}$/;
+/**
+ * Fields Steam must have signed. check_authentication only checks the fields listed in
+ * openid.signed, so an answer that leaves claimed_id out could name any Steam account.
+ */
+const REQUIRED_SIGNED = ['op_endpoint', 'claimed_id', 'identity', 'return_to', 'response_nonce', 'assoc_handle'];
+
+/**
+ * The OpenID answer's fields, each once: a repeated field could show us one value and Steam
+ * another (we read the first, the check would send the last). Null when a field repeats.
+ */
+export function openIdFields(params: URLSearchParams): Map<string, string> | null {
+  const fields = new Map<string, string>();
+  let repeated = false;
+  params.forEach((v, k) => {
+    if (!k.startsWith('openid.')) return;
+    if (fields.has(k)) repeated = true;
+    fields.set(k, v);
+  });
+  return repeated ? null : fields;
+}
+
+/** Whether openid.signed covers every field we rely on. */
+export function signsRequiredFields(signed: string | undefined): boolean {
+  const list = new Set((signed ?? '').split(','));
+  return REQUIRED_SIGNED.every((f) => list.has(f));
+}
 
 export interface SteamConfig {
   /** Steam Web API key (Worker secret STEAM_WEB_API_KEY). Optional for OpenID; required for persona/avatar and tickets. */
@@ -180,10 +206,13 @@ export function steamPlugin(config: SteamConfig): BetterAuthPlugin {
         const stored = JSON.parse(verification.value) as { callbackURL: string; linkUserId: string | null };
 
         // Validate OpenID 2.0 response fields before calling Steam's check_authentication endpoint.
-        const mode = reqUrl.searchParams.get('openid.mode');
-        const opEndpoint = reqUrl.searchParams.get('openid.op_endpoint');
-        const claimedId = reqUrl.searchParams.get('openid.claimed_id') ?? '';
-        const returnTo = reqUrl.searchParams.get('openid.return_to') ?? '';
+        const fields = openIdFields(reqUrl.searchParams);
+        if (!fields) throw new APIError('BAD_REQUEST', { message: 'invalid_steam_openid' });
+        const mode = fields.get('openid.mode');
+        const opEndpoint = fields.get('openid.op_endpoint');
+        const claimedId = fields.get('openid.claimed_id') ?? '';
+        const identity = fields.get('openid.identity') ?? '';
+        const returnTo = fields.get('openid.return_to') ?? '';
         const idMatch = STEAM_ID_RE.exec(claimedId);
 
         const expectedReturnTo = `${ctx.context.baseURL}/steam/callback?state=${encodeURIComponent(state)}`;
@@ -191,17 +220,18 @@ export function steamPlugin(config: SteamConfig): BetterAuthPlugin {
           mode !== 'id_res'
           || opEndpoint !== STEAM_OPENID_URL
           || !idMatch
+          || identity !== claimedId
           || returnTo !== expectedReturnTo
+          || !signsRequiredFields(fields.get('openid.signed'))
         ) {
           throw new APIError('BAD_REQUEST', { message: 'invalid_steam_openid' });
         }
         const steamId = idMatch[1];
 
-        // Verify signature directly with Steam (OpenID 2.0 check_authentication).
+        // Verify signature directly with Steam (OpenID 2.0 check_authentication), with exactly
+        // the fields checked above.
         const verifyParams = new URLSearchParams();
-        reqUrl.searchParams.forEach((v, k) => {
-          if (k.startsWith('openid.')) verifyParams.set(k, v);
-        });
+        fields.forEach((v, k) => verifyParams.set(k, v));
         verifyParams.set('openid.mode', 'check_authentication');
 
         let verifyRes: Response;
