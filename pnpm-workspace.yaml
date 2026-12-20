@@ -9,7 +9,7 @@ allowBuilds:
   workerd: true
   # The developer console (github.com/frank-orellana/web-dev-dashboard) builds its server and UI
   # when installed from git. The key names the exact commit: update it with the dependency.
-  "web-dev-dashboard@https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/54a9ac46968ca3108cc1e80428b0a273c78e534b": true
+  "web-dev-dashboard@https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/e4cda0d87e43b5f04e5410d9e5d872b89e86d664": true
 
 minimumReleaseAgeExclude:
   - simple-i18n-ts@0.2.1
