@@ -19,14 +19,6 @@ const step = (title, command) => {
 };
 
 step('Packages', 'pnpm install');
-// The developer console is the web-dev-dashboard package, linked from its own folder beside the repo.
-const dashboard = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'web-dev-dashboard');
-if (existsSync(join(dashboard, 'package.json'))) {
-  step('Developer console', `pnpm --dir "${dashboard}" install && pnpm --dir "${dashboard}" build:app`);
-} else {
-  console.log(`\n== Developer console: skipped, no web-dev-dashboard at ${dashboard}.`
-    + '\nClone github.com/frank-orellana/web-dev-dashboard there and run this again.');
-}
 step('Local database (the API\'s, in apps/server/.wrangler)',
   'pnpm --filter @f-light/server exec wrangler d1 migrations apply f-light --local');
 // Baked by apps/tools/geodata: it downloads elevation tiles (cached

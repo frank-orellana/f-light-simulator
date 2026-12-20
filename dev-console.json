@@ -49,7 +49,7 @@
     },
     "console": {
       "summary": "Starts the developer console (the web-dev-dashboard package) on port 5190.",
-      "details": "Serves the built UI from node_modules/web-dev-dashboard. After changing its UI, run `pnpm --dir node_modules/web-dev-dashboard build:app`. For hot reload while working on the dashboard itself, run `pnpm dev` in that package with CONSOLE_ROOT set to this folder.",
+      "details": "The dashboard is installed from github.com/frank-orellana/web-dev-dashboard (see the root package.json). To update it, run `pnpm update web-dev-dashboard`; pnpm then asks for the new commit's key in pnpm-workspace.yaml allowBuilds. Its UI and server are built on install.",
       "category": "app",
       "runnable": false,
       "reason": "Already running as this console."
