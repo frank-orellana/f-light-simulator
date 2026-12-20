@@ -257,7 +257,7 @@ async function bakeFromChildren(tile: TileKey, outDir: string): Promise<Buffer |
     .toBuffer();
 }
 
-/** Bakes one 512 x 512 (or 256 x 256) world imagery tile by compositing its 2 x 2 children at z + 1. */
+/** Above 256 px, composite four children at z + 1 and resize before the single JPEG encode. */
 export async function bakeSingleImageryTile(
   tile: TileKey,
   sources: readonly WorldImagerySource[],
@@ -289,6 +289,7 @@ export async function bakeSingleImageryTile(
   }
   if (!filled) return undefined;
   return sharp(out, { raw: { width: OUT_PX, height: OUT_PX, channels: 3 } })
+    .resize(pixels, pixels)
     .jpeg({ quality, mozjpeg: true })
     .toBuffer();
 }

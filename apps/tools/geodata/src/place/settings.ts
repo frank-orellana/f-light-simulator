@@ -62,6 +62,7 @@ export function spotSource(spots: Partial<Record<SpotKind, SpotSetting>> | undef
 export interface AreaBox { centre: [number, number]; heading_deg: number; along: [number, number]; across: [number, number] }
 
 export interface PlaceSettings {
+  includeIntermediateZooms?: boolean;
   sharpAreas?: SharpArea[];
   sceneryFixes?: SceneryFix[];
   slug: string;
@@ -177,10 +178,11 @@ const finite = (...v: unknown[]) => v.every((n) => typeof n === 'number' && Numb
 /** Problems with a settings change, in plain words; empty when it may be saved. */
 export function checkSettings(s: Partial<PlaceSettings>): string[] {
   const errors: string[] = [];
+  if (s.includeIntermediateZooms !== undefined && typeof s.includeIntermediateZooms !== 'boolean') errors.push('includeIntermediateZooms: expected a boolean');
   if (s.sharpAreas !== undefined && !validAreas(s.sharpAreas)) errors.push('sharpAreas: invalid shape, coordinates or zoom');
   if (s.sharpAreas?.length && !errors.length && s.imagerySourceId && s.lat !== undefined && s.lon !== undefined) {
     try {
-      planAreas({ lat: s.origin?.lat ?? s.lat, lon: s.origin?.lon ?? s.lon, elevation: 0 }, s.sharpAreas, s.tier, 19);
+      planAreas({ lat: s.origin?.lat ?? s.lat, lon: s.origin?.lon ?? s.lon, elevation: 0 }, s.sharpAreas, s.tier, 19, 0, s.includeIntermediateZooms);
     } catch (e) { errors.push((e as Error).message); }
   }
   if (s.sceneryFixes !== undefined && (!Array.isArray(s.sceneryFixes) || s.sceneryFixes.length > 256 || !s.sceneryFixes.every(validFix))) {

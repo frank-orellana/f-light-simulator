@@ -169,8 +169,11 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **A place's sharp ground is world tiles, not stitched rings** (2026-12-18; replaces "Two-tier
   ground imagery" in todo/geodata.md). Each area of a place (a polygon, circle or painted tiles,
   with a zoom level) is either *Bundled*: the builder bakes the z/x/y photo tiles touching it, at
-  its level and every coarser level, into the place; or *Streamed*: only the shape goes in
-  place.json and the game fetches the tiles near the camera. Terrain follows the same areas up to
+  its selected level by default, or *Streamed*, where only the shape goes in place.json and the
+  game fetches tiles near the camera. Each place stores a photo once. Finer photos replace fully
+  covered parents. Distant views use shared world imagery. The per-place **Include intermediate
+  zoom levels** option also packs all parents through z9 for distant offline views. The game skips
+  gaps before bundled photos. Independently, terrain follows the same areas up to
   Terrarium z15. The game allows detail zooms past 15 (to the source's native maximum, at most 19),
   reads a place's bundled tiles before streaming, and draws tiles finer than the terrain on their
   z15 ancestor's heights with few vertices, so only draw calls and textures grow. The stitched

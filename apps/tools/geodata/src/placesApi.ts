@@ -187,7 +187,7 @@ export async function estimateNextBuild(s: PlaceSettings, airportRadius_m: numbe
   });
   const files: EstimatedFile[] = [];
   if (s.sharpAreas?.length) {
-    const plan = planAreas({ ...origin, elevation: 0 }, s.sharpAreas, s.tier, native, TERRAIN_HALF);
+    const plan = planAreas({ ...origin, elevation: 0 }, s.sharpAreas, s.tier, native, TERRAIN_HALF, s.includeIntermediateZooms);
     for (const [prefix, tiles, suffix, fallback] of [
       ['tiles/imagery/', plan.photos, '.jpg', 50000], ['tiles/terrain/', plan.terrain, '.bin', 16000],
     ] as const) {
@@ -196,7 +196,8 @@ export async function estimateNextBuild(s: PlaceSettings, airportRadius_m: numbe
       for (const tile of tiles) {
         const path = prefix + tileName(tile) + suffix;
         if (!own.has(path)) fromOthers = true;
-        files.push({ path, bytes: own.get(path) ?? typical });
+        const pixels = suffix === '.jpg' ? plan.photoPixels.get(tileName(tile))! : 512;
+        files.push({ path, bytes: own.get(path) ?? Math.round(typical * (pixels / 512) ** 2) });
       }
     }
   } else if (s.imagerySourceId) {

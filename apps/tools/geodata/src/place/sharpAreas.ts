@@ -8,6 +8,8 @@ export interface SharpArea {
   shape: 'circle' | 'polygon' | 'paint';
   zoom: number;
   bundled: boolean;
+  /** Suggested areas can match the original ring resolution. Manual zooms use full tiles. */
+  metresPerPixel?: number;
   /** Circle centre and rim, polygon vertices or one point per painted tile. */
   points: Point[];
 }
@@ -18,8 +20,14 @@ export function starterAreas(kind: PlaceKind, tier: PlaceTier, axes: RunwayAxes[
   const areas: SharpArea[] = [];
   const hero = tier === 'hero';
   const low = Math.min(TIER_MAX_ZOOM[tier], kind === 'field' || kind === 'nature' ? 17 : 19);
+  // Match the standard pilot, near and far crops on High. Hero keeps maximum resolution.
+  const sides: Record<number, number> = { 18: 600, 16: 2000, 15: 5000 };
+  const resolution = (zoom: number) => {
+    const side = tier === 'high' && sides[zoom];
+    return side ? { metresPerPixel: side / 2048 } : {};
+  };
   const circle = (x: number, z: number, r: number, zoom: number, bundled = true) => {
-    areas.push({ shape: 'circle', zoom, bundled, points: [[x, z], [x + r, z]] });
+    areas.push({ shape: 'circle', zoom, bundled, ...(bundled && resolution(zoom)), points: [[x, z], [x + r, z]] });
   };
   for (const { start, pilot } of Object.values(spots)) {
     for (const p of [start, pilot]) {
@@ -37,7 +45,7 @@ export function starterAreas(kind: PlaceKind, tier: PlaceTier, axes: RunwayAxes[
       reach = Math.max(reach, Math.hypot(...point(half, 0)), Math.hypot(...point(-half, 0)));
       for (const [extra, width, zoom] of [[300, 75, low], [600, 600, hero ? 17 : 16]]) {
         const h = half + extra;
-        areas.push({ shape: 'polygon', bundled: true, zoom, points: [point(-h, -width), point(h, -width), point(h, width), point(-h, width)] });
+        areas.push({ shape: 'polygon', bundled: true, zoom, ...resolution(zoom), points: [point(-h, -width), point(h, -width), point(h, width), point(-h, width)] });
       }
     }
     circle(0, 0, Math.max(hero ? 5000 : 3000, reach + 1200), 15, false);
@@ -45,7 +53,7 @@ export function starterAreas(kind: PlaceKind, tier: PlaceTier, axes: RunwayAxes[
     circle(0, 0, 2000, 17);
     circle(0, 0, 8000, 15, false);
   } else {
-    areas.push({ shape: 'polygon', bundled: true, zoom: 15, points: [[-10000, -7500], [10000, -7500], [10000, 7500], [-10000, 7500]] });
+    areas.push({ shape: 'polygon', bundled: true, zoom: 15, ...resolution(15), points: [[-10000, -7500], [10000, -7500], [10000, 7500], [-10000, 7500]] });
     circle(0, 0, 20000, 14, false);
   }
   return areas;
@@ -62,6 +70,7 @@ function hasArea(points: Point[]) {
 
 export function validAreas(areas: SharpArea[]) {
   return Array.isArray(areas) && areas.length <= 100 && areas.every(a => a && typeof a.bundled === 'boolean'
+    && (a.metresPerPixel === undefined || (Number.isFinite(a.metresPerPixel) && a.metresPerPixel > 0))
     && Number.isInteger(a.zoom) && a.zoom >= 13 && a.zoom <= MAX_DETAIL_ZOOM
     && Array.isArray(a.points) && a.points.length <= 512
     && a.points.every(p => Array.isArray(p) && p.length === 2 && p.every(n => Number.isFinite(n) && Math.abs(n) <= 30000))
@@ -72,13 +81,26 @@ const radius = ([[x, z], [a, b]]: Point[]) => Math.hypot(a - x, b - z);
 
 /** Compile the same coverage for the builder and its estimate. Walk from coarse to fine
  * so a large shape hits the package limit before enumerating millions of leaf tiles. */
-export function planAreas(origin: GeoPoint, areas: SharpArea[], tier: PlaceTier = 'high', native?: number, localReach = 0) {
+export function planAreas(origin: GeoPoint, areas: SharpArea[], tier: PlaceTier = 'high', native?: number, localReach = 0, intermediate = false) {
   if (!validAreas(areas)) throw new Error('Invalid sharp areas');
   const photos = new Map<string, TileKey>(), terrain = new Map<string, TileKey>();
   const zones: PlaceDetailZone[] = [], polygons: PlaceDetailPolygon[] = [], painted = new Map<string, TileKey>();
-  function add(t: TileKey) {
-    if (photos.size >= 4096 && !photos.has(tileName(t))) throw new Error('Sharp areas exceed 4096 tiles');
-    photos.set(tileName(t), t);
+  const photoPixels = new Map<string, number>();
+  function add(t: TileKey, area: SharpArea, level: number) {
+    if (t.z === level || intermediate) {
+      const name = tileName(t);
+      if (photos.size >= 4096 && !photos.has(name)) throw new Error('Sharp areas exceed 4096 tiles');
+      photos.set(name, t);
+      // Adding an intermediate level must not change an explicitly chosen photo.
+      if (t.z === level) {
+        let pixels = t.z === native ? 256 : 512;
+        if (area.metresPerPixel) {
+          const rect = tileRect(origin, t);
+          pixels = Math.min(pixels, Math.max(256, Math.ceil((rect.x1 - rect.x0) / area.metresPerPixel)));
+        }
+        photoPixels.set(name, Math.max(pixels, photoPixels.get(name) ?? 0));
+      }
+    }
     // Match worldTerrain.insideLocal. The local ground and physics already use
     // terrain.bin there. Keep every boundary-crossing tile and its coarser parents.
     if (t.z > MAX_TERRAIN_ZOOM) return;
@@ -96,7 +118,7 @@ export function planAreas(origin: GeoPoint, areas: SharpArea[], tier: PlaceTier 
       for (const p of a.points) {
         const tile = at(p, maxZoom);
         painted.set(tileName(tile), tile);
-        if (bundle) for (let z = WORLD_TILES.minZoom; z <= maxZoom; z++) add(ancestorTile(tile, z));
+        if (bundle) for (let z = WORLD_TILES.minZoom; z <= maxZoom; z++) add(ancestorTile(tile, z), a, maxZoom);
       }
       continue;
     }
@@ -108,7 +130,7 @@ export function planAreas(origin: GeoPoint, areas: SharpArea[], tier: PlaceTier 
       const b = tileRect(origin, t);
       if (r ? Math.hypot(Math.max(0, b.x0 - x, x - b.x1), Math.max(0, b.z0 - z, z - b.z1)) > r
         : !polygonMeetsRect(a.points, b)) return;
-      add(t);
+      add(t, a, maxZoom);
       if (t.z < maxZoom) for (const i of [0, 1]) for (const j of [0, 1]) visit({ z: t.z + 1, x: t.x * 2 + i, y: t.y * 2 + j });
     };
     const xs = a.points.map(p => p[0]), zs = a.points.map(p => p[1]);
@@ -118,5 +140,27 @@ export function planAreas(origin: GeoPoint, areas: SharpArea[], tier: PlaceTier 
     if (nw.x > se.x) throw new Error('Sharp areas cannot cross the antimeridian');
     for (let i = nw.x; i <= se.x; i++) for (let j = nw.y; j <= se.y; j++) visit({ z: root, x: i, y: j });
   }
-  return { photos: [...photos.values()], terrain: [...terrain.values()], zones, polygons, painted: [...painted.values()] };
+  if (intermediate) {
+    for (const key of photos.keys()) if (!photoPixels.has(key)) photoPixels.set(key, 512);
+  } else {
+    // Propagate full coverage up across skipped zooms. A selected parent
+    // already contributes its quadrant, so never count it a second time.
+    const counts = new Map<string, number>();
+    const redundant = new Set<string>();
+    function cover(t: TileKey) {
+      if (t.z <= WORLD_TILES.minZoom) return;
+      const parent = ancestorTile(t, t.z - 1), key = tileName(parent);
+      const count = (counts.get(key) ?? 0) + 1;
+      counts.set(key, count);
+      if (count !== 4) return;
+      if (photos.has(key)) redundant.add(key);
+      else cover(parent);
+    }
+    for (const t of photos.values()) cover(t);
+    for (const key of redundant) {
+      photos.delete(key);
+      photoPixels.delete(key);
+    }
+  }
+  return { photos: [...photos.values()], photoPixels, terrain: [...terrain.values()], zones, polygons, painted: [...painted.values()] };
 }

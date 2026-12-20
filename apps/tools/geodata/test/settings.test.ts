@@ -12,6 +12,11 @@ const { checkSettings, findSettings, readSettings, saveSettings, settingsFromMan
 test('saveSettings: null resets a field to Default; bad values are refused', () => {
   saveSettings('kpym', { tier: 'low', imagerySourceId: 'us-naip' }, { slug: 'kpym', kind: 'airport', name: 'Plymouth', code: 'KPYM', lat: 41.9, lon: -70.7 });
   assert.equal(readSettings('kpym')?.tier, 'low');
+  assert.throws(() => saveSettings('kpym', { includeIntermediateZooms: 'false' }));
+  saveSettings('kpym', { includeIntermediateZooms: true });
+  assert.equal(readSettings('kpym')?.includeIntermediateZooms, true);
+  saveSettings('kpym', { includeIntermediateZooms: null });
+  assert.equal(readSettings('kpym')?.includeIntermediateZooms, undefined);
   saveSettings('kpym', { tier: null, imagerySourceId: null });
   const s = readSettings('kpym')!;
   assert.equal(s.tier, undefined);
