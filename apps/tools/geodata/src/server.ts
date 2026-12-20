@@ -43,7 +43,7 @@ import {
   tileWgsBBox,
 } from './tiles.ts';
 import type { EstimateRequest } from './tiles.ts';
-import { allowDevice } from '../../console/server/guard.ts';
+import { allowDevice } from 'web-dev-dashboard/guard';
 
 // On the LAN too; anyone but this PC must be paired with the developer console (allowDevice).
 const HOST = '0.0.0.0';

@@ -1,7 +1,7 @@
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
 import vue from '@vitejs/plugin-vue';
-import { allowDevice } from '../console/server/guard.ts';
+import { allowDevice } from 'web-dev-dashboard/guard';
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const web = fileURLToPath(new URL('../../web', import.meta.url));

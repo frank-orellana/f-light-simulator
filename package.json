@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "bootstrap": "node scripts/bootstrap.mjs",
-    "console": "pnpm --filter console dev",
+    "console": "web-dev-dashboard",
     "dev": "pnpm --parallel --filter @f-light/web --filter @f-light/server dev",
     "preview": "pnpm --parallel --filter @f-light/web --filter @f-light/server exec pnpm run preview",
     "preview:smoke": "node apps/web/e2e/smoke.ts --preview",
@@ -30,6 +30,9 @@
     "controllers:sdl-names": "node scripts/import-sdl-names.ts",
     "models": "pnpm --filter asset-pipeline models",
     "trees": "pnpm --filter asset-pipeline trees"
+  },
+  "devDependencies": {
+    "web-dev-dashboard": "link:../../web-dev-dashboard"
   },
   "engines": {
     "node": ">=22.18"

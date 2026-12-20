@@ -2,7 +2,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { placesDevPath } from '../../web/placesProxy.ts';
-import { allowDevice } from '../console/server/guard.ts';
+import { allowDevice } from 'web-dev-dashboard/guard';
 import { listTracks, saveTrack, TRACK_ID } from './trackFiles.ts';
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
