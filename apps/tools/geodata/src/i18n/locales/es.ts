@@ -99,7 +99,7 @@ export const es: typeof en = {
     runwaysList: (ids: string) => `pistas ${ids}`,
     open3d: 'Abrir en 3D', open3dTip: 'Abre la versión actual en la vista previa 3D del juego (localhost:5173/?preview=…) con FPS, tiempos de carga y datos de la escena.',
     fly: 'Volar en el juego', flyTip: 'Abre el juego (localhost:5173); elige allí este lugar. El servidor de desarrollo vuela la versión de data/places/.',
-    gameDownTip: 'El servidor de desarrollo del juego no está en marcha: inícialo desde la consola de desarrollo, o con pnpm dev.',
+    gameDownTip: 'El servidor de desarrollo del juego no está en marcha: inícialo desde el panel de desarrollo, o con pnpm dev.',
     deleteBuild: 'Borrar versión', deleteBuildTip: 'Mueve data/places/<lugar>/ a data/places-archive/. Los ajustes se quedan, así que puedes volver a construir. Lo publicado sigue publicado.',
     deleteAll: 'Borrar todo', deleteAllTip: 'Mueve la versión a data/places-archive/ y olvida los ajustes del lugar. Después el juego muestra el aeropuerto como antes de ser un lugar.',
     unbundleFirst: 'Primero sácalo de la app (paso Publicar).',

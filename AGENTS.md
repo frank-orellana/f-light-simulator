@@ -18,9 +18,9 @@ pnpm workspace: `apps/web` (the game), `apps/server` (API), `packages/core` (sha
 Use these rather than one-off scripts (all: docs/TOOLS.md; options: `--help`). `pnpm check`: types and
 tests. `pnpm ship`: pull, check, push. `pnpm shot`: a picture of the game. `pnpm bench`, `pnpm prof`:
 performance. `pnpm stats`: telemetry. When adding or changing a root `package.json` script or its
-CLI options, update `dev-console.json` so the developer console shows accurate descriptions and parameters.
-Before starting a dev, preview, API, or tool server yourself, ping `http://127.0.0.1:5190/console-api/health`;
-if the developer console is running, inspect and start/restart/stop services through its HTTP API
+CLI options, update `dev-dashboard.json` so the developer dashboard shows accurate descriptions and parameters.
+Before starting a dev, preview, API, or tool server yourself, ping `http://127.0.0.1:5190/dashboard-api/health`;
+if the developer dashboard is running, inspect and start/restart/stop services through its HTTP API
 (`node_modules/web-dev-dashboard/API.md`) instead of launching duplicate servers.
 USB phones and headsets are shared by every agent: `pnpm devices lock SERIAL --why "..."` before
 driving one (pages, taps, VR, profiling), `pnpm devices unlock SERIAL` when done; respect a lock
