@@ -164,53 +164,29 @@ function buildSelect(select?: string[], join?: JoinConfig): string {
   return [...cols].map(quote).join(', ');
 }
 
-/** D1 binds at most 100 values per statement; the per-parent limit takes one of them. */
-const JOIN_CHUNK = 90;
-
-/**
- * Loads each joined model for all rows at once (one query per model and per 90 parents),
- * not one query per row and model: a findMany of N rows with one join costs 2 queries, not N + 1.
- * One-to-many joins keep their per-parent limit with ROW_NUMBER, in rowid order.
- */
 async function attachJoins(
   db: D1Like,
   rows: Record<string, unknown>[],
   join?: JoinConfig,
 ): Promise<Record<string, unknown>[]> {
   if (!join || rows.length === 0) return rows;
-  const out = rows.map((row) => ({ ...row }));
-  for (const [joinModel, cfg] of Object.entries(join)) {
-    const one = cfg.relation === 'one-to-one';
-    const limit = one ? 1 : (cfg.limit ?? 100);
-    const keyOf = (v: unknown) => JSON.stringify(toSqlValue(v));
-    const values = new Map<string, string | number | Uint8Array>();
-    for (const row of rows) {
-      const v = toSqlValue(row[cfg.on.from]);
-      if (v !== null) values.set(keyOf(v), v);
-    }
-    const found = new Map<string, Record<string, unknown>[]>();
-    const list = [...values.values()];
-    const table = quote(joinModel), to = quote(cfg.on.to);
-    for (let i = 0; i < list.length; i += JOIN_CHUNK) {
-      const chunk = list.slice(i, i + JOIN_CHUNK);
-      const { results } = await db
-        .prepare(`SELECT * FROM (SELECT *, rowid AS "__joinRowid",
-          ROW_NUMBER() OVER (PARTITION BY ${to} ORDER BY rowid) AS "__joinRow"
-          FROM ${table} WHERE ${to} IN (${chunk.map(() => '?').join(', ')})) WHERE "__joinRow" <= ? ORDER BY "__joinRowid"`)
-        .bind(...chunk, limit)
-        .all<Record<string, unknown>>();
-      for (const { __joinRow: _n, __joinRowid: _id, ...match } of results) {
-        const key = keyOf(match[cfg.on.to]);
-        const group = found.get(key);
-        if (group) group.push(match);
-        else found.set(key, [match]);
+  const out: Record<string, unknown>[] = [];
+  for (const row of rows) {
+    const joined: Record<string, unknown> = { ...row };
+    for (const [joinModel, cfg] of Object.entries(join)) {
+      const fromVal = row[cfg.on.from];
+      if (fromVal === null || fromVal === undefined) {
+        joined[joinModel] = cfg.relation === 'one-to-one' ? null : [];
+        continue;
       }
+      const limit = cfg.relation === 'one-to-one' ? 1 : (cfg.limit ?? 100);
+      const { results } = await db
+        .prepare(`SELECT * FROM ${quote(joinModel)} WHERE ${quote(cfg.on.to)} = ? LIMIT ?`)
+        .bind(toSqlValue(fromVal), limit)
+        .all<Record<string, unknown>>();
+      joined[joinModel] = cfg.relation === 'one-to-one' ? (results[0] ?? null) : results;
     }
-    for (const row of out) {
-      const v = toSqlValue(row[cfg.on.from]);
-      const matches = v === null ? [] : (found.get(keyOf(v)) ?? []);
-      row[joinModel] = one ? (matches[0] ?? null) : matches;
-    }
+    out.push(joined);
   }
   return out;
 }
