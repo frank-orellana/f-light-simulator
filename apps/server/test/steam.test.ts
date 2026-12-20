@@ -318,6 +318,14 @@ test('Steam OpenID blocks backslash callbackURL, binds return_to to state, and r
   const backslashRedirect = await app.request(`${BASE_URL}/v1/auth/steam/start?callbackURL=${encodeURIComponent('/\\evil.example')}`);
   assert.equal(backslashRedirect.status, 400);
 
+  // Browsers drop tabs and newlines in a URL: "/\t/evil.example" would land on //evil.example.
+  for (const hidden of ['/\t/evil.example', '/\n/evil.example', '/\r/evil.example', '/\u0000/evil.example']) {
+    const res = await app.request(`${BASE_URL}/v1/auth/steam/start?callbackURL=${encodeURIComponent(hidden)}`);
+    assert.equal(res.status, 400, JSON.stringify(hidden));
+  }
+  const plainPath = await app.request(`${BASE_URL}/v1/auth/steam/start?callbackURL=${encodeURIComponent('/account?tab=1')}`);
+  assert.equal(plainPath.status, 302);
+
   for (const tamperedReturnTo of [
     `${BASE_URL}/v1/auth/steam/callback-evil`,
     `${BASE_URL}/v1/auth/steam/callback?state=other`,
@@ -378,4 +386,43 @@ test('Steam OpenID blocks backslash callbackURL, binds return_to to state, and r
     body: JSON.stringify({ ticket: 'deadbeef0123456789abcdef' }),
   });
   assert.equal(badJsonTicket.status, 503);
+});
+
+test('Steam OpenID refuses answers whose signature leaves out claimed_id, or that repeat a field', async () => {
+  const app = createApp({
+    stores: memoryStores(),
+    allowedOrigins: [ORIGIN],
+    // Steam would say is_valid:true: it checks only the fields openid.signed lists.
+    auth: { secret: TEST_SECRET, baseURL: BASE_URL, steam: { fetch: mockSteamFetch() } },
+  });
+  const VICTIM = '76561198000000001';
+  const victimUrl = `https://steamcommunity.com/openid/id/${VICTIM}`;
+
+  const attempts: Array<(u: URL) => void> = [
+    // claimed_id swapped and dropped from the signed list.
+    (u) => {
+      u.searchParams.set('openid.claimed_id', victimUrl);
+      u.searchParams.set('openid.identity', victimUrl);
+      u.searchParams.set('openid.signed', 'signed,op_endpoint,return_to,response_nonce,assoc_handle');
+    },
+    // return_to not signed.
+    (u) => u.searchParams.set('openid.signed', 'signed,op_endpoint,claimed_id,identity,response_nonce,assoc_handle'),
+    // identity differs from claimed_id.
+    (u) => u.searchParams.set('openid.identity', victimUrl),
+    // claimed_id twice: the first would be read here, the last sent to Steam.
+    (u) => {
+      const real = u.searchParams.get('openid.claimed_id')!;
+      u.searchParams.set('openid.claimed_id', victimUrl);
+      u.searchParams.append('openid.claimed_id', real);
+    },
+  ];
+  for (const [i, tamper] of attempts.entries()) {
+    const start = await app.request(`${BASE_URL}/v1/auth/steam/start`);
+    const returnTo = new URL(start.headers.get('location')!).searchParams.get('openid.return_to')!;
+    const cbUrl = new URL(openIdCallbackUrl(returnTo));
+    tamper(cbUrl);
+    const cb = await app.request(cbUrl.toString(), { headers: { cookie: cookieHeader(start) + '; ' + await registrationCookie(app) } });
+    assert.equal(cb.status, 400, `attempt ${i}`);
+    assert.equal(cookieHeader(cb).includes('session_token'), false, `attempt ${i}`);
+  }
 });
