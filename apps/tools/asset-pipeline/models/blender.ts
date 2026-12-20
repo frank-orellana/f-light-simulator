@@ -1,6 +1,8 @@
 // What the model builds (build.ts, trees.ts) share: finding Blender, reading build.ts's
 // arguments, picking each aircraft's Blender script and reading a run's marker line.
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { AircraftSpec } from '../../../../packages/core/src/aircraft.ts';
 
 /** Blender's default Windows folder, newest version first. */
@@ -38,3 +40,13 @@ export function builderScript(flight: NonNullable<AircraftSpec['flight']>) {
 
 /** The line a Blender script prints when it has done its work (MODEL ..., TREES ...); undefined if none. */
 export const markerLine = (log: string, marker: string) => log.split('\n').find((l) => l.startsWith(marker));
+
+/** Runs work with a fresh folder under the system's temp folder, removed after, whether it worked or threw. */
+export function withTempDir<T>(prefix: string, work: (dir: string) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  try {
+    return work(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}

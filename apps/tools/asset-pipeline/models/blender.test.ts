@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AIRCRAFT } from '../../../../packages/core/src/aircraft.ts';
-import { builderScript, findBlender, markerLine, parseBuildArgs } from './blender.ts';
+import { builderScript, findBlender, markerLine, parseBuildArgs, withTempDir } from './blender.ts';
 
 const BASE = 'C:/Program Files/Blender Foundation';
 
@@ -46,4 +46,16 @@ test('markerLine: the line a script prints when done, or none', () => {
   assert.equal(markerLine(log, 'TREES'), undefined);
   // Only at a line's start.
   assert.equal(markerLine('no MODEL here\n', 'MODEL'), undefined);
+});
+
+test('withTempDir: the folder is there for the work, and gone after, even when it throws', () => {
+  let seen = '';
+  assert.equal(withTempDir('f-light-test-', (dir) => { seen = dir; assert.ok(existsSync(dir)); return 7; }), 7);
+  assert.ok(seen && !existsSync(seen));
+  assert.throws(() => withTempDir('f-light-test-', (dir) => {
+    seen = dir;
+    writeFileSync(join(dir, 'spec.json'), '{}');
+    throw new Error('blender failed');
+  }), /blender failed/);
+  assert.ok(!existsSync(seen));
 });

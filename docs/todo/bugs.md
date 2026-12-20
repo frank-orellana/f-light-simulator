@@ -117,9 +117,9 @@ Known issues, to deal with later:
         in `pnpm check`, and expand `tsconfig` coverage to scripts and test folders.
       - [ ] Harden dev servers: `apps/tools/geodata`
         child-process cleanup in `shutdown()`/`dev.ts`, `start.bat` away from `node --watch`,
-        non-airport rebuild/sync handling, `App.vue` SSE/interval unmount cleanup,
-        `asset-pipeline/models/build.ts` temp dir cleanup. (`brand/check.ts` covers
-        desktop and Android since 2026-12-20, done file.)
+        non-airport rebuild/sync handling, `App.vue` SSE/interval unmount cleanup.
+        (`models/build.ts` temp dir cleanup and `brand/check.ts` covering desktop and
+        Android: done 2026-12-20, done file.)
       - [ ] Align config/i18n/docs drift: `dev-dashboard.json` CLI args (`bench`, `prof`,
         `db:pull`, `models`, `controllers:sdl-names`, `desktop:smoke`, `bootstrap`),
         `docs/TOOLS.md` missing scripts, `geodata/package.json` Node engine `>=22.18` vs `>=24`,
