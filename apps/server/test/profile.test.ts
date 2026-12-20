@@ -286,3 +286,36 @@ for (const [name, make] of storeCases) {
     }
   });
 }
+
+test('a browser on another site cannot write the profile; export and deletion reads are rate limited', async () => {
+  const app = createApp({
+    stores: memoryStores(),
+    allowedOrigins: [ORIGIN],
+    auth: { secret: TEST_SECRET, baseURL: BASE_URL, emailPassword: true },
+  });
+  const { cookie } = await signUp(app);
+  const profile = cloudProfile(defaultProfile());
+  const put = (origin?: string) => app.request(`${BASE_URL}/v1/profile`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', cookie, ...(origin ? { origin } : {}) },
+    body: JSON.stringify({ profile }),
+  });
+  const refused = await put('https://evil.example');
+  assert.equal(refused.status, 403);
+  assert.deepEqual(await refused.json(), { error: 'invalid_origin' });
+  assert.equal((await put(ORIGIN)).status, 200);
+  assert.equal((await put()).status, 200); // no Origin: not a browser on another site
+
+  const limited = createApp({
+    stores: memoryStores(),
+    allowedOrigins: [ORIGIN],
+    // Refuses only the account reads, so signing up still works.
+    allowRequest: async (req) => !new URL(req.url).pathname.startsWith('/v1/account/'),
+    auth: { secret: TEST_SECRET, baseURL: BASE_URL, emailPassword: true },
+  });
+  const signedIn = await signUp(limited);
+  for (const path of ['/v1/account/export', '/v1/account/deletion']) {
+    const res = await limited.request(`${BASE_URL}${path}`, { headers: { cookie: signedIn.cookie } });
+    assert.equal(res.status, 429, path);
+  }
+});

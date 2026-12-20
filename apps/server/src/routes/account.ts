@@ -16,7 +16,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 128;
 
-const isAllowedOrigin = (origin: string, reqUrl: string, allowed: readonly string[]) =>
+/** A browser Origin header the API accepts writes from: an allowed game origin, or its own. */
+export const isAllowedOrigin = (origin: string, reqUrl: string, allowed: readonly string[]) =>
   allowed.includes(origin) || origin === new URL(reqUrl).origin;
 
 export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
@@ -144,7 +145,7 @@ export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
         return c.body(null, 204);
       },
     )
-    .get('/deletion', async (c) => {
+    .get('/deletion', rateLimit(deps.allowRequest), async (c) => {
       const check = await requireSession(auth, c);
       if (!check.ok) return check.response;
       c.header('Cache-Control', 'no-store');
@@ -172,7 +173,7 @@ export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
         const grace = deps.deletionGraceMs ?? 7 * 24 * 60 * 60 * 1000;
         return c.json({ deleteAt: await deps.stores.auth.scheduleDeletion(id, now + grace) });
       })
-    .get('/export', async (c) => {
+    .get('/export', rateLimit(deps.allowAuthRequest ?? deps.allowRequest), async (c) => {
       const check = await requireSession(auth, c);
       if (!check.ok) return check.response;
 
