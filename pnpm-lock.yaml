@@ -14,12 +14,18 @@ importers:
 
   apps/desktop:
     devDependencies:
+      '@types/node':
+        specifier: ^22.20.8
+        version: 22.20.8
       electron:
         specifier: 45.8.2
         version: 45.8.2
       playwright:
         specifier: 1.66.0
         version: 1.66.0
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
 
   apps/server:
     dependencies:

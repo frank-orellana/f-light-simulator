@@ -112,9 +112,11 @@ Known issues, to deal with later:
       - [ ] Fix `d1/authStore.ts` N+1 joins and expand server tests for
         handle/identity/password/OTP/cron.
 - [ ] **Checks, dev tools, single-format rule & docs hygiene:**
-      - [ ] Include `@f-light/desktop` (with `tsconfig.json` & `build`) in `pnpm check`, and
-        expand `tsconfig` coverage to scripts and test folders. (`profileSync.test.ts` runs in
-        it since 2026-12-20, done file.)
+      - [ ] Expand `tsconfig` coverage to scripts and test folders. The web app's tests and e2e
+        need Node's types beside the game's DOM ones: with `@types/node` in its tsconfig, `src/`
+        gets 16 type errors where the two disagree (2026-12-20), so give the tests their own tsconfig.
+        (The desktop app's type check and `profileSync.test.ts` run in `pnpm check` since
+        2026-12-20, done file.)
       - [ ] Harden dev servers: `apps/tools/geodata`
         child-process cleanup in `shutdown()`/`dev.ts`, `start.bat` away from `node --watch`,
         non-airport rebuild/sync handling, `App.vue` SSE/interval unmount cleanup.

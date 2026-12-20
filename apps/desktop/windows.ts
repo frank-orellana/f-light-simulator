@@ -3,10 +3,12 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import electron from 'electron';
+import electronModule from 'electron';
 
 if (process.platform !== 'win32') throw new Error('Build this test folder on Windows.');
 const desktop = import.meta.dirname;
+// Outside Electron, the electron package's export is the path to its executable.
+const electron = electronModule as unknown as string;
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 const web = join(desktop, '../web');
 const output = join(desktop, '.perf');

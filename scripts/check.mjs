@@ -21,7 +21,8 @@ const STEPS = [
   // The web app's types and build are above; its tests are scans of its sources and profile
   // sync's run through Vite's module loader, with no browser.
   ['tests: web', 'pnpm --filter @f-light/web test'],
-  // The desktop app's rules (policy.cjs); it has no type check of its own yet.
+  // The desktop app: its scripts and Electron files' types, and its rules (policy.cjs).
+  ['types: desktop', 'pnpm --filter @f-light/desktop build'],
   ['tests: desktop', 'pnpm --filter @f-light/desktop test'],
 ];
 const FULL = [

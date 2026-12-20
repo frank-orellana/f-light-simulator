@@ -6,11 +6,14 @@
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
+    "build": "tsc -p .",
     "smoke": "node smoke.ts",
     "test": "node --test policy.test.ts"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "electron": "45.8.2",
-    "playwright": "1.66.0"
+    "playwright": "1.66.0",
+    "typescript": "^5.9.3"
   }
 }

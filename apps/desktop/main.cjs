@@ -13,6 +13,7 @@ protocol.registerSchemesAsPrivileged([{
   privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
 }]);
 
+/** @param {Request} request */
 async function serve(request) {
   const url = new URL(request.url);
   if (url.host !== 'game') return new Response(null, { status: 403 });
@@ -38,7 +39,7 @@ async function serve(request) {
   return net.fetch(pathToFileURL(file).href);
 }
 
-const readText = (path) => { try { return readFileSync(path, 'utf8'); } catch { return ''; } };
+const readText = (/** @type {string} */ path) => { try { return readFileSync(path, 'utf8'); } catch { return ''; } };
 
 app.whenReady().then(async () => {
   if (!existsSync(join(root, 'index.html'))) throw new Error('Run pnpm desktop:build first.');
@@ -78,16 +79,17 @@ app.whenReady().then(async () => {
     window.setFullScreen(!window.isFullScreen());
   });
   // Controllers don't count as input to the system: keep the display awake while the game has focus.
+  /** @type {number | undefined} */
   let awake;
   const syncAwake = () => {
     const want = window.isFocused() && window.isVisible() && !window.isMinimized();
     if (want && awake === undefined) awake = powerSaveBlocker.start('prevent-display-sleep');
     if (!want && awake !== undefined) { powerSaveBlocker.stop(awake); awake = undefined; }
   };
-  for (const event of ['focus', 'blur', 'hide', 'show', 'minimize', 'restore']) window.on(event, syncAwake);
+  for (const event of ['focus', 'blur', 'hide', 'show', 'minimize', 'restore']) window.on(/** @type {any} */ (event), syncAwake);
   // With background throttling off for controllers, document.hidden stays false.
   const syncAudio = () => window.webContents.setAudioMuted(!window.isVisible() || window.isMinimized());
-  for (const event of ['hide', 'show', 'minimize', 'restore']) window.on(event, syncAudio);
+  for (const event of ['hide', 'show', 'minimize', 'restore']) window.on(/** @type {any} */ (event), syncAudio);
   session.defaultSession.setPermissionRequestHandler((page, permission, answer, details) => {
     answer(permission === 'fullscreen' && details.isMainFrame && page === window.webContents &&
       details.requestingUrl.startsWith(origin + '/'));
