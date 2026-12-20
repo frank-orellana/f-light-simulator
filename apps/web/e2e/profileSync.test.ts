@@ -1,18 +1,27 @@
-// pnpm --filter @f-light/web exec node --test e2e/profileSync.test.ts
+// pnpm --filter @f-light/web exec node --test e2e/profileSync.test.ts (pnpm check runs it)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'vite';
 import { defaultProfile, cloudProfile, type Profile } from '@f-light/core/profile';
 
 test('profile sync isolates owners, retries conflicts and ignores late responses', async () => {
+  // Its own dependency cache, and no dependency scan: the dev server's cache in node_modules/.vite
+  // (Babylon optimised as the game's config says) stays as it is.
+  const cacheDir = mkdtempSync(join(tmpdir(), 'f-light-sync-test-'));
   const vite = await createServer({
-    configFile: false, server: { middlewareMode: true, hmr: false },
+    configFile: false, server: { middlewareMode: true, hmr: false }, logLevel: 'warn',
+    cacheDir, optimizeDeps: { noDiscovery: true, include: [] },
     define: { 'import.meta.env.VITE_API_URL': JSON.stringify('/api') },
   });
   try {
     const values = new Map<string, string>();
     Object.assign(globalThis, {
       location: { search: '' },
+      // A desktop's screen, for the layout this device saves (platform/device.ts formFactor).
+      screen: { width: 1920, height: 1080 },
       localStorage: {
         getItem: (k: string) => values.get(k) ?? null,
         setItem: (k: string, v: string) => values.set(k, v),
@@ -97,5 +106,6 @@ test('profile sync isolates owners, retries conflicts and ignores late responses
     assert.equal(JSON.parse(values.get('f-light.profile.syncMeta')!).userId, 'alice');
   } finally {
     await vite.close();
+    rmSync(cacheDir, { recursive: true, force: true });
   }
 });

@@ -112,9 +112,9 @@ Known issues, to deal with later:
       - [ ] Fix `d1/authStore.ts` N+1 joins and expand server tests for
         handle/identity/password/OTP/cron.
 - [ ] **Checks, dev tools, single-format rule & docs hygiene:**
-      - [ ] Include `@f-light/desktop` (with `tsconfig.json` & `build`) and
-        `apps/web/e2e/profileSync.test.ts` (avoiding full Babylon dep re-optimization in Vite SSR)
-        in `pnpm check`, and expand `tsconfig` coverage to scripts and test folders.
+      - [ ] Include `@f-light/desktop` (with `tsconfig.json` & `build`) in `pnpm check`, and
+        expand `tsconfig` coverage to scripts and test folders. (`profileSync.test.ts` runs in
+        it since 2026-12-20, done file.)
       - [ ] Harden dev servers: `apps/tools/geodata`
         child-process cleanup in `shutdown()`/`dev.ts`, `start.bat` away from `node --watch`,
         non-airport rebuild/sync handling, `App.vue` SSE/interval unmount cleanup.
