@@ -15,6 +15,26 @@ Known issues, to deal with later:
 - [ ] Selection screen: the model takes 15 s to show on the kPad phone, 8 s on the S21
       Ultra, before a map is even chosen; and changing the map loads the model again
       (2026-12-17, Frank).
+- [ ] Security check, 2026-12-20 (Duet). Fixed in PR 72: Steam sign-in took an unsigned
+      claimed_id, and a tab in callbackURL redirected off-site. Left for later:
+      - [ ] Verify the controller, track builder and geodata servers enforce the dashboard
+        guard on every write. The installed guard already rejects cross-host browser origins
+        and checks Host before granting local access. Cover paired-device requests too,
+        and preserve same-host calls between the dev server and API on different ports.
+      - [ ] Check the hosted game response for a content security policy and add one
+        where missing. Cover Capacitor in `apps/web/index.html` too. Use desktop policy.cjs
+        as a reference and verify loading with the smoke test and `pnpm shot`.
+      - [ ] Restrict `DEV_WRITES=1` to local development. It opens controller writes and
+        falls back to a public signing secret when `AUTH_SECRET` is absent. Test that a
+        deployed Worker refuses dev mode even with an unset `AUTH_BASE_URL`.
+      - [ ] Decide how `POST /v1/account/install` should handle shared devices. The same
+        telemetry install ID can belong to multiple accounts. Check what a link exposes
+        and whether linking needs proof of possession before changing that behavior.
+      - [ ] API responses without `X-Content-Type-Options: nosniff` (controller model images
+        above all); `hono/secure-headers` on /v1/* with a server test.
+      - [ ] CI: pin `pnpm/action-setup` (and the actions/* ones) to commit SHAs, and add
+        Dependabot for GitHub Actions and npm so the pins get updated.
+      - [ ] Enable Dependabot alerts in GitHub repository security settings.
 - [ ] Dev server, dev only:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.
