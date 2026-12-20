@@ -45,7 +45,7 @@ import {
 import type { EstimateRequest } from './tiles.ts';
 import { allowDevice } from 'web-dev-dashboard/guard';
 
-// On the LAN too; anyone but this PC must be paired with the developer console (allowDevice).
+// On the LAN too; anyone but this PC must be paired with the developer dashboard (allowDevice).
 const HOST = '0.0.0.0';
 const PORT = Number(process.env.PORT) || 8790;
 

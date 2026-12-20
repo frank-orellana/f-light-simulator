@@ -1,5 +1,5 @@
 {
-  "$schema": "./node_modules/web-dev-dashboard/dev-console.schema.json",
+  "$schema": "./node_modules/web-dev-dashboard/dev-dashboard.schema.json",
   "toolsDirs": ["apps/tools"],
   "commandDocs": "docs/TOOLS.md",
   "services": [
@@ -48,11 +48,11 @@
       "reason": "One-time machine setup — run from your terminal."
     },
     "console": {
-      "summary": "Starts the developer console (the web-dev-dashboard package) on port 5190.",
+      "summary": "Starts the developer dashboard (the web-dev-dashboard package) on port 5190.",
       "details": "The dashboard is installed from github.com/frank-orellana/web-dev-dashboard (see the root package.json). To update it, run `pnpm update web-dev-dashboard`; pnpm then asks for the new commit's key in pnpm-workspace.yaml allowBuilds. Its UI and server are built on install.",
       "category": "app",
       "runnable": false,
-      "reason": "Already running as this console."
+      "reason": "Already running as this dashboard."
     },
     "dev": {
       "summary": "Starts the web app (Vite hot reload on :5173) and local API Worker (:8787) together.",

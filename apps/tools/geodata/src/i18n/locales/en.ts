@@ -97,7 +97,7 @@ export const en = {
     runwaysList: (ids: string) => `runways ${ids}`,
     open3d: 'Open in 3D', open3dTip: 'Opens the current build in the game\'s 3D preview (localhost:5173/?preview=…) with FPS, load times and scene stats.',
     fly: 'Fly in the game', flyTip: 'Opens the game (localhost:5173); pick this place there. The dev server flies the build from data/places/.',
-    gameDownTip: 'The game\'s dev server is not running: start it from the developer console, or with pnpm dev.',
+    gameDownTip: 'The game\'s dev server is not running: start it from the developer dashboard, or with pnpm dev.',
     deleteBuild: 'Delete build', deleteBuildTip: 'Moves data/places/<place>/ to data/places-archive/. The settings stay, so you can build again. What is released stays released.',
     deleteAll: 'Delete everything', deleteAllTip: 'Moves the build to data/places-archive/ and forgets the place\'s settings. Afterwards the game shows the airport as before it was a place.',
     unbundleFirst: 'Remove it from the app first (Release step).',

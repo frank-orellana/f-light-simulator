@@ -21,7 +21,7 @@ pnpm airports
 # 2. Launch the web UI (server restarts on code edits, the UI hot-reloads; or double-click start.bat)
 pnpm dev
 # open http://127.0.0.1:8790
-# from a phone on the LAN: http://<this PC>:8790, once paired in the developer console (Devices)
+# from a phone on the LAN: http://<this PC>:8790, once paired in the developer dashboard (Devices)
 # `pnpm start` remains an alias for the same dev server. Without --dev the server serves the
 # built UI from dist/ (`pnpm build:ui`); `pnpm serve` does that.
 
