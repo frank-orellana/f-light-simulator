@@ -17,10 +17,6 @@ Known issues, to deal with later:
       (2026-12-17, Frank).
 - [ ] Security check, 2026-12-20 (Duet). Fixed in PR 72: Steam sign-in took an unsigned
       claimed_id, and a tab in callbackURL redirected off-site. Left for later:
-      - [ ] Verify the controller, track builder and geodata servers enforce the dashboard
-        guard on every write. The installed guard already rejects cross-host browser origins
-        and checks Host before granting local access. Cover paired-device requests too,
-        and preserve same-host calls between the dev server and API on different ports.
       - [ ] Check the hosted game response for a content security policy and add one
         where missing. Cover Capacitor in `apps/web/index.html` too. Use desktop policy.cjs
         as a reference and verify loading with the smoke test and `pnpm shot`.
@@ -112,9 +108,11 @@ Known issues, to deal with later:
       - [ ] Fix `d1/authStore.ts` N+1 joins and expand server tests for
         handle/identity/password/OTP/cron.
 - [ ] **Checks, dev tools, single-format rule & docs hygiene:**
-      - [ ] Include `@f-light/desktop` (with `tsconfig.json` & `build`) and
-        `apps/web/e2e/profileSync.test.ts` (avoiding full Babylon dep re-optimization in Vite SSR)
-        in `pnpm check`, and expand `tsconfig` coverage to scripts and test folders.
+      - [ ] Expand `tsconfig` coverage to scripts and test folders. The web app's tests and e2e
+        need Node's types beside the game's DOM ones: with `@types/node` in its tsconfig, `src/`
+        gets 16 type errors where the two disagree (2026-12-20), so give the tests their own tsconfig.
+        (The desktop app's type check and `profileSync.test.ts` run in `pnpm check` since
+        2026-12-20, done file.)
       - [ ] Harden dev servers: `apps/tools/geodata`
         child-process cleanup in `shutdown()`/`dev.ts`, `start.bat` away from `node --watch`,
         non-airport rebuild/sync handling, `App.vue` SSE/interval unmount cleanup.

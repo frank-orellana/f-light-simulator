@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { AircraftState, FlightModel } from '../src/flightModel.ts';
 import type { Vec3 } from '../src/math.ts';
 import { MissionError, inZone, parseMission, pathLength, pathPoint, type Mission } from '../src/mission/mission.ts';
-import { MissionRunner, type MissionEvent } from '../src/mission/runner.ts';
+import { MissionRunner, withEngineOut, type MissionEvent } from '../src/mission/runner.ts';
 import { Simulation, STEP } from '../src/simulation.ts';
 
 const state = (position: Vec3, onGround = false, velocity: Vec3 = [0, 0, 0], crashed = false): AircraftState => ({
@@ -197,7 +197,7 @@ test('a pursuit counts the seconds near a target moving along its path, not on e
   runner.update(2, state([0, 10, 19]));
   assert.deepEqual(runner.snapshot(2), {
     phase: 'flying', index: 0, count: 1, next: runner.mission.objectives[0], time: 2, timeLeft: null,
-    held: { seconds: 2, needed: 4 }, target: [0, 10, 20], reason: null,
+    held: { seconds: 2, needed: 4 }, target: [0, 10, 20], reason: null, loaded: false, engineOut: false,
   });
   runner.update(3, state([0, 10, 20]));
   runner.update(4, state([0, 10, 30]));
@@ -280,4 +280,111 @@ test('a roll: a whole turn about the roll axis; one way and back is none', () =>
     ground.update(t, s);
   }
   assert.equal(ground.phase, 'flying');
+});
+
+const cargoRun = (extra: Record<string, unknown> = {}) => parseMission({
+  version: 1, id: 'parcel', map: 'town', start: { position: [0, 0, 0], heading: 0 },
+  objectives: [
+    { id: 'pickup', trigger: { kind: 'landing', zone: { center: [0, 0, 50], radius: 5 } }, cargo: 'load' },
+    { id: 'lift', trigger: { kind: 'takeoff' } },
+    { id: 'drop', trigger: { kind: 'landing', zone: { center: [0, 0, 150], radius: 5 } }, cargo: 'unload' },
+  ],
+  cargo: { maxDescent: 1.5 },
+  ...extra,
+});
+
+test('parseMission checks a delivery: load before unload, one at a time, with cargo settings', () => {
+  assert.equal(cargoRun().cargo?.maxDescent, 1.5);
+  assert.throws(() => parseMission({
+    version: 1, id: 'x', map: 'town', start: { position: [0, 0, 0], heading: 0 },
+    objectives: [
+      { id: 'a', trigger: { kind: 'takeoff' }, cargo: 'unload' },
+      { id: 'b', trigger: { kind: 'takeoff' }, cargo: 'load' },
+      { id: 'c', trigger: { kind: 'takeoff' }, cargo: 'load' },
+      { id: 'd', trigger: { kind: 'takeoff' }, cargo: 'drop' },
+    ],
+  }), (e: unknown) => {
+    assert.ok(e instanceof MissionError);
+    assert.deepEqual(e.problems, ['a.cargo: nothing aboard to unload', 'c.cargo: a load is already aboard', 'd.cargo',
+      'cargo: needed by objectives that load or unload']);
+    return true;
+  });
+  assert.throws(() => cargoRun({ cargo: { maxDescent: 0 } }), /cargo\.maxDescent/);
+});
+
+test('a delivery: the load comes aboard, goes down gently and is delivered', () => {
+  const runner = new MissionRunner(cargoRun());
+  runner.handle({ type: 'landing', id: 'p', time: 1 }, state([0, 0, 50], true, [0, -3, 0]));
+  assert.ok(runner.loaded, 'aboard (a hard landing before it is aboard breaks nothing)');
+  assert.equal(runner.snapshot(1).loaded, true);
+  runner.handle({ type: 'takeoff', id: 'p', time: 2 }, state([0, 0.2, 50]));
+  runner.handle({ type: 'landing', id: 'p', time: 9 }, state([0, 0, 150], true, [0, -1, 0]));
+  assert.equal(runner.phase, 'complete');
+  assert.equal(runner.loaded, false);
+});
+
+test('a delivery fails on a hard landing with the load aboard, anywhere, or a crash even where crashes are allowed', () => {
+  const hard = new MissionRunner(cargoRun());
+  const events: MissionEvent[] = [];
+  hard.on((e) => events.push(e));
+  hard.handle({ type: 'landing', id: 'p', time: 1 }, state([0, 0, 50], true));
+  hard.handle({ type: 'takeoff', id: 'p', time: 2 }, state([0, 0.2, 50]));
+  hard.handle({ type: 'landing', id: 'p', time: 5 }, state([40, 0, 90], true, [1, -2, 0]));
+  assert.equal(hard.phase, 'failed');
+  assert.equal(hard.reason, 'cargoDamaged');
+  assert.deepEqual(events.at(-1), { type: 'failed', time: 5, reason: 'cargoDamaged' });
+
+  const crash = new MissionRunner(cargoRun({ failOnCrash: false }));
+  crash.handle({ type: 'crash', id: 'p', time: 0.5 }, state([0, 0, 10], true, [0, 0, 0], true));
+  assert.equal(crash.phase, 'flying', 'nothing aboard yet: the crash is allowed');
+  crash.handle({ type: 'landing', id: 'p', time: 1 }, state([0, 0, 50], true));
+  crash.handle({ type: 'crash', id: 'p', time: 3 }, state([0, 0, 60], true, [0, 0, 0], true));
+  assert.equal(crash.reason, 'cargoDamaged');
+});
+
+const forced = (engineFailure: Record<string, unknown>) => parseMission({
+  version: 1, id: 'forced', map: 'town', start: { position: [0, 300, 0], heading: 0, agl: 300, speed: 40 },
+  objectives: [
+    { id: 'climb', trigger: { kind: 'zone', zone: { center: [0, 300, 500], radius: 50 } } },
+    { id: 'land', trigger: { kind: 'landing', zone: { center: [0, 0, 1500], radius: 100 }, maxSpeed: 25 } },
+  ],
+  engineFailure,
+});
+
+test('parseMission checks an engine failure: at a time or after an objective, one of the two', () => {
+  assert.deepEqual(forced({ at: 30 }).engineFailure, { at: 30 });
+  for (const [bad, problem] of [
+    [{}, 'engineFailure: at or after, one of the two'],
+    [{ at: 30, after: 'climb' }, 'engineFailure: at or after, one of the two'],
+    [{ at: -1 }, 'engineFailure.at'],
+    [{ after: 'nowhere' }, 'engineFailure.after'],
+  ] as const) assert.throws(() => forced(bad), (e: unknown) => e instanceof MissionError && e.problems.includes(problem), problem);
+});
+
+test('the engine fails at its time, once, and the landing after it finishes the mission', () => {
+  const runner = new MissionRunner(forced({ at: 20 }), 100);
+  const events: MissionEvent[] = [];
+  runner.on((e) => events.push(e));
+  runner.update(110, state([0, 300, 200]));
+  assert.equal(runner.engineOut, false);
+  runner.update(121, state([0, 290, 600]));
+  runner.update(122, state([0, 280, 640]));
+  assert.ok(runner.engineOut);
+  assert.equal(runner.snapshot(122).engineOut, true);
+  assert.deepEqual(events.filter((e) => e.type === 'engineFailure'), [{ type: 'engineFailure', time: 120 }]);
+  assert.deepEqual(withEngineOut({ roll: 0.2, pitch: -0.1, yaw: 0, throttle: 0.8 }), { roll: 0.2, pitch: -0.1, yaw: 0, throttle: 0 });
+  runner.update(150, state([0, 300, 500]));
+  runner.handle({ type: 'landing', id: 'p', time: 200 }, state([0, 0, 1500], true, [0, -2, 15]));
+  assert.equal(runner.phase, 'complete');
+});
+
+test('an engine failure after an objective comes when that objective is done', () => {
+  const runner = new MissionRunner(forced({ after: 'climb' }));
+  const events: MissionEvent[] = [];
+  runner.on((e) => events.push(e));
+  runner.update(5, state([0, 300, 100]));
+  assert.equal(runner.engineOut, false);
+  runner.update(12, state([0, 300, 510]));
+  assert.ok(runner.engineOut);
+  assert.deepEqual(events.map((e) => e.type), ['objective', 'engineFailure']);
 });

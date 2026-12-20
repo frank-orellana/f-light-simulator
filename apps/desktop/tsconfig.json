@@ -1,0 +1,21 @@
+{
+  // pnpm check's type check of the desktop app (`pnpm --filter @f-light/desktop build`): its Node
+  // scripts (.ts) and Electron's main process, preload and rules (.cjs, checked as JavaScript
+  // with Electron's and Node's types, typed by JSDoc where TypeScript can't tell).
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": true,
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true
+  },
+  "include": ["*.ts", "*.cjs"]
+}

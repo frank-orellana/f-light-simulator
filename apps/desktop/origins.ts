@@ -11,6 +11,9 @@ const [mode, folder] = process.argv.slice(2);
 if (!mode || !folder) throw new Error('Usage: node apps/desktop/origins.ts <mode> <built game folder>');
 const web = join(import.meta.dirname, '../web');
 const vite = createRequire(join(web, 'package.json')).resolve('vite');
-const { loadEnv } = await import(pathToFileURL(vite).href) as typeof import('vite');
+// Vite is the web game's, found from there; its one function used here, typed by hand.
+const { loadEnv } = await import(pathToFileURL(vite).href) as {
+  loadEnv: (mode: string, envDir: string, prefixes: string) => Record<string, string>;
+};
 const connect = policy.buildOrigins(loadEnv(mode, web, 'VITE_'));
 writeFileSync(join(resolve(folder), 'origins.json'), JSON.stringify({ connect }) + '\n');
