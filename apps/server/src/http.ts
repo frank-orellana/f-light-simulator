@@ -31,3 +31,34 @@ export async function readJson(c: Context): Promise<unknown> {
     return undefined;
   }
 }
+
+const LOCAL_SUFFIXES = ['.localhost', '.local', '.lan', '.home.arpa', '.internal'];
+
+/** Whether an IPv4 address (dotted) is this machine, a private network or link-local. */
+function localIPv4(host: string): boolean {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!m) return false;
+  const [a, b] = [Number(m[1]), Number(m[2])];
+  return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+}
+
+/**
+ * Whether a request's host can only be a server on this PC or its network: loopback, private
+ * and link-local addresses (a phone on the LAN through the web app's dev proxy), a bare machine
+ * name, or a local-only domain. A deployed server is reached by a public name, never these,
+ * so dev mode (DEV_WRITES) keys on it.
+ */
+export function isLocalHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (!host) return false;
+  if (host.includes(':')) {
+    // IPv6: loopback, unique local (fc00::/7), link-local (fe80::/10), or a mapped IPv4 one.
+    if (host === '::1') return true;
+    const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(host);
+    if (mapped) return localIPv4(mapped[1]);
+    return /^f[cd][0-9a-f]{0,2}:/.test(host) || /^fe[89ab][0-9a-f]?:/.test(host);
+  }
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return localIPv4(host);
+  if (host === 'localhost' || !host.includes('.')) return true;
+  return LOCAL_SUFFIXES.some((suffix) => host.endsWith(suffix));
+}

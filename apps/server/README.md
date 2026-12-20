@@ -164,7 +164,9 @@ production, `--days 7`). For the rest, query it; add `--remote` here too for pro
 Use the [P5 checklist](../../docs/ACCOUNTS.md#p5-setup). The unnamed Wrangler target is
 for local development. Always specify `--env staging` or `--env production` for remote
 operations. The two named targets contain placeholders until their D1 IDs and origins
-are set. Scope every secret to its target. Never enable `DEV_WRITES` remotely.
+are set. Scope every secret to its target. Never enable `DEV_WRITES` remotely: the Worker
+honours it only for requests to a local host (this PC, a private address, a bare machine name;
+`isLocalHost` in `src/http.ts`), so a deployed one with it set keeps writes and auth closed.
 
 The local sender prints codes to the terminal by default. For live delivery, set
 `EMAIL_PROVIDER` to `resend` or `postmark`, `EMAIL_FROM` to a verified sender address and

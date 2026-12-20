@@ -24,9 +24,6 @@ Known issues, to deal with later:
       - [ ] Check the hosted game response for a content security policy and add one
         where missing. Cover Capacitor in `apps/web/index.html` too. Use desktop policy.cjs
         as a reference and verify loading with the smoke test and `pnpm shot`.
-      - [ ] Restrict `DEV_WRITES=1` to local development. It opens controller writes and
-        falls back to a public signing secret when `AUTH_SECRET` is absent. Test that a
-        deployed Worker refuses dev mode even with an unset `AUTH_BASE_URL`.
       - [ ] Decide how `POST /v1/account/install` should handle shared devices. The same
         telemetry install ID can belong to multiple accounts. Check what a link exposes
         and whether linking needs proof of possession before changing that behavior.
