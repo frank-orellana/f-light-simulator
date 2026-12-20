@@ -21,7 +21,7 @@ performance. `pnpm stats`: telemetry. When adding or changing a root `package.js
 CLI options, update `dev-console.json` so the developer console shows accurate descriptions and parameters.
 Before starting a dev, preview, API, or tool server yourself, ping `http://127.0.0.1:5190/console-api/health`;
 if the developer console is running, inspect and start/restart/stop services through its HTTP API
-(`apps/tools/console/API.md`) instead of launching duplicate servers.
+(`node_modules/web-dev-dashboard/API.md`) instead of launching duplicate servers.
 USB phones and headsets are shared by every agent: `pnpm devices lock SERIAL --why "..."` before
 driving one (pages, taps, VR, profiling), `pnpm devices unlock SERIAL` when done; respect a lock
 held by someone else (`pnpm devices status`).

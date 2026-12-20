@@ -31,7 +31,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Rebuild the aircraft or tree models | `pnpm models`, `pnpm trees` (need Blender) |
 | Build a real place, terrain or world tiles | `pnpm --filter geodata build-place <ICAO>` and others (TERRAIN.md) |
 | Edit race tracks, or controllers | `pnpm --filter race-track-builder dev`, `pnpm --filter controller dev` |
-| Open the developer console (manage dev, preview, tools, health, scripts and other local repos) | `pnpm console` (detached build: `pnpm --filter console build:app` then `pnpm --filter console serve`) |
+| Open the developer console (manage dev, preview, tools, health, scripts and other local repos) | `pnpm console` (the web-dev-dashboard package; after changing its UI, run `pnpm --dir node_modules/web-dev-dashboard build:app`) |
 
 ## Browser preview
 

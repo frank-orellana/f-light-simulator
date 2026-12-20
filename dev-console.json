@@ -1,6 +1,7 @@
 {
-  "$schema": "./apps/tools/console/dev-console.schema.json",
+  "$schema": "./node_modules/web-dev-dashboard/dev-console.schema.json",
   "toolsDirs": ["apps/tools"],
+  "commandDocs": "docs/TOOLS.md",
   "services": [
     {
       "id": "dev",
@@ -47,8 +48,8 @@
       "reason": "One-time machine setup — run from your terminal."
     },
     "console": {
-      "summary": "Starts this local Developer Console web app on port 5190.",
-      "details": "For detached standalone mode without Vite, run `pnpm --filter console build:app` then `pnpm --filter console serve`.",
+      "summary": "Starts the developer console (the web-dev-dashboard package) on port 5190.",
+      "details": "Serves the built UI from node_modules/web-dev-dashboard. After changing its UI, run `pnpm --dir node_modules/web-dev-dashboard build:app`. For hot reload while working on the dashboard itself, run `pnpm dev` in that package with CONSOLE_ROOT set to this folder.",
       "category": "app",
       "runnable": false,
       "reason": "Already running as this console."
