@@ -5,6 +5,7 @@ export type PlaceTier = 'hero' | 'high' | 'medium' | 'low';
 export type PlaceStatus = 'notBuilt' | 'oldBuilder' | 'newer' | 'upToDate' | 'notReleased';
 
 export interface PlaceSettings {
+  includeIntermediateZooms?: boolean;
   sharpAreas?: import('../place/sharpAreas.ts').SharpArea[];
   sceneryFixes?: import('../place/sceneryFixes.ts').SceneryFix[];
   slug: string;

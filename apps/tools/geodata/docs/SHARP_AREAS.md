@@ -4,6 +4,32 @@
 builder and game loader. Quest, phone frame pacing and the migration to a single
 manifest area list are still open. See [the geodata checklist](../../../../docs/todo/geodata.md).
 
+## Selected zooms and optional intermediate photos
+
+The default now packs only selected photo levels. Enable **Include intermediate zoom levels**
+in Areas or Build to add all parents through z9 for distant offline views. The comparisons
+below used the same three Marshfield squares and offline source cache for each build. Offline
+airport metadata differs slightly from the original online run.
+
+| Rebuild | Unique photos | Place bytes |
+|---|---:|---:|
+| Selected zooms, manual full resolution | 98 | 6,141,678 |
+| All zooms, manual full resolution | 143 | 7,851,913 |
+| Selected zooms at the High starter resolution targets | 98 | 4,964,271 |
+
+Four z15 tiles were fully covered by finer photos. Removing them and 41 unselected
+parents saved 1,710,235 bytes. All retained manual photos and all eight terrain tiles
+matched the original file hashes. The last row uses the same shapes with targets of
+5000/2048, 2000/2048 and 600/2048 m per pixel, giving tile widths of 373, 466 and
+388 pixels. The actual starter shapes depend on runways and spots.
+
+A fresh Medium ground and flight trace without shared imagery requested 97 unique bundled
+photos by the end of flight with the option off and 142 with it on. Each URL was requested
+once. The earlier 143 requests in the full trial included one repeated z18 URL. Missing
+shared tiles now have a separate eviction budget. An offline view of distant terrain can
+lose detail without the intermediate photos. The regular Medium ground and flight benchmark
+matched its baseline. The phone and Quest performance checks remain open for this revision.
+
 ## Why the package grew
 
 These are file bytes in the place index, including the manifest. Actual network traffic
@@ -103,11 +129,11 @@ before widening the rollout. These two pairs cannot identify their cause.
 
 ### What adds draws
 
-The repeat runs requested 140 of the 143 bundled photos and all eight terrain tiles
-by the end of ground. By the end of flight they had requested all 143 photos.
+The original repeat runs made 140 bundled photo requests and requested all eight terrain
+tiles by the end of ground. By the end of flight they had made 143 photo requests.
 For a desktop control, filter just the `tiles/terrain/` entries out of the
 served manifest's `files` array in memory. Keep `terrain.bin`, all photo tiles and
-the same detail areas. The control requested all 143 photos and zero terrain tiles.
+the same detail areas. The control made 143 photo requests and zero terrain requests.
 Ground returned to 281 draws and 204.4k triangles, flight to 167 and 163.7k. Texture
 estimates stayed at 109.3 MB. The extra geometry in this comparison comes from the
 edge terrain. Removing it also changes distant ground coverage, so the builder keeps it.
@@ -118,5 +144,5 @@ edge terrain. Removing it also changes distant ground coverage, so the builder k
   this run. Test the headset separately from phone and desktop.
 - Profile phone flight with the same control to separate geometry cost from photo
   decoding and camera window updates. Check full-screen landscape separately.
-- Measure the size and visible quality of smaller intermediate photos before changing
-  any defaults. All retained photos in this trial kept their original resolution.
+- Compare the High starter resolution targets and manual zooms on device, including
+  distant views with shared world photos available and offline.

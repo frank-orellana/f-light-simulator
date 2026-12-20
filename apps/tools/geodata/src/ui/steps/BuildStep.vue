@@ -4,6 +4,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { t } from '../../i18n/index.ts';
 import { api } from '../api.ts';
+import IntermediateZooms from '../parts/IntermediateZooms.vue';
 import StepPanel from '../parts/StepPanel.vue';
 import { startedBuild, store } from '../store.ts';
 import type { PlaceDetail } from '../types.ts';
@@ -19,6 +20,7 @@ const view = useView();
 const world = ref(true);
 const noCache = ref(false);
 const clean = ref(false);
+const savingZooms = ref(false);
 const error = ref('');
 const s = computed(() => props.detail.settings);
 const pl = computed(() => props.detail.poi.place);
@@ -116,6 +118,7 @@ const elapsed = (a: string, b?: string) => Math.max(0, Math.round(((b ? +new Dat
         <div class="li"><span class="k" :data-tip="t.areas.estimateTip">{{ t.build.size }}</span><span class="v">{{ t.build.sizeEstimate(mb(estimated)) }}</span></div>
         <div class="li"><span class="k">{{ t.overview.builder }}</span><span class="v">v{{ store.builderVersion }}</span><span v-if="changes.builder" class="chg" :data-tip="changes.builder">{{ t.build.changed }}</span></div>
       </div>
+      <IntermediateZooms :detail="detail" @reload="emit('reload')" @saving="savingZooms = $event" />
       <details class="adv">
         <summary :data-tip="t.build.advancedTip">{{ t.build.advanced }}</summary>
         <label class="check"><input v-model="world" type="checkbox"><span :data-tip="t.build.worldTip">{{ t.build.world }}<br><span class="small muted">{{ t.build.worldHint }}</span></span></label>
@@ -125,7 +128,7 @@ const elapsed = (a: string, b?: string) => Math.max(0, Math.round(((b ? +new Dat
     </template>
     <template #primary>
       <button v-if="running" class="btn danger" :data-tip="t.build.stopTip" @click="stop">{{ t.common.stop }}</button>
-      <button v-else class="btn pri big" :disabled="busyElsewhere || (s.kind === 'airport' && !s.code)" :data-tip="busyElsewhere ? t.build.busy : t.build.buildTip" @click="build">
+      <button v-else class="btn pri big" :disabled="savingZooms || busyElsewhere || (s.kind === 'airport' && !s.code)" :data-tip="busyElsewhere ? t.build.busy : t.build.buildTip" @click="build">
         {{ pl ? t.places.rebuild : t.build.build }}
       </button>
     </template>

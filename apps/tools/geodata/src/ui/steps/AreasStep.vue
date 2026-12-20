@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { t } from '../../i18n/index.ts';
 import { api } from '../api.ts';
 import SizeBar from '../parts/SizeBar.vue';
+import IntermediateZooms from '../parts/IntermediateZooms.vue';
 import StepPanel from '../parts/StepPanel.vue';
 import type { PlaceDetail, PlaceTier } from '../types.ts';
 import { useView } from '../view.ts';
@@ -21,7 +22,6 @@ const rec = computed(() => poi.value.recommendedBuild);
 const TIERS: PlaceTier[] = ['hero', 'high', 'medium', 'low'];
 
 const areas = computed(() => s.value.sharpAreas ?? []);
-const tileCount = computed(() => props.detail.estimate.files.filter(f => f.path.startsWith('tiles/imagery/')).length);
 const shapes = ['polygon', 'circle', 'paint'] as const;
 const limit = (bundle: boolean) => Math.min(props.detail.tierCap, bundle ? props.detail.native ?? 19 : 19);
 onMounted(() => { view.photoSource = s.value.imagerySourceId ?? null; });
@@ -32,10 +32,11 @@ function begin(shape: SharpArea['shape'], index = -1) {
   view.layers.zone = true;
   const old = areas.value[index];
   const bundled = !!props.detail.native && (old?.bundled ?? true);
-  view.sharp = { shape, zoom: Math.min(old?.zoom ?? 18, limit(bundled)), bundled, points: old?.points.slice() ?? [] };
+  view.sharp = { ...old, shape, zoom: Math.min(old?.zoom ?? 18, limit(bundled)), bundled, points: old?.points.slice() ?? [] };
 }
 function finish() {
   if (!view.sharp) return;
+  if (view.sharp.zoom !== areas.value[view.sharpIndex]?.zoom) delete view.sharp.metresPerPixel;
   const list = areas.value.slice();
   list[view.sharpIndex < 0 ? list.length : view.sharpIndex] = view.sharp;
   void save({ sharpAreas: list });
@@ -142,6 +143,7 @@ const budgetOptions = [20, 30, 50];
     <div v-for="(area, i) in areas" :key="i" class="area">
       <span class="nm">{{ i + 1 }} · {{ t.areas[area.shape] }} z{{ Math.min(area.zoom, limit(area.bundled)) }}</span>
       <span class="tag" :class="area.bundled && detail.native ? 'b' : 's'">{{ area.bundled && detail.native ? t.areas.bundled : t.areas.streamed }}</span>
+      <span v-if="area.metresPerPixel && area.bundled && detail.native" class="small muted" :data-tip="t.areas.suggestedResolution">{{ t.areas.resolution(area.metresPerPixel) }}</span>
       <div class="meta">
         <button class="btn sm" :disabled="!!view.sharp" @click="begin(area.shape, i)">{{ t.common.edit }}</button>
         <button class="btn sm" :disabled="!!view.sharp" @click="save({ sharpAreas: areas.length === 1 ? null : areas.filter((_, j) => j !== i) })">{{ t.common.delete }}</button>
@@ -170,7 +172,7 @@ const budgetOptions = [20, 30, 50];
         <button class="btn sm pri" :disabled="!ready" @click="finish">{{ t.common.save }}</button>
       </div>
     </div>
-    <p v-if="areas.length" class="hint">{{ t.areas.tileCount(tileCount) }}</p>
+    <IntermediateZooms :detail="detail" :disabled="!!view.sharp" @reload="emit('reload')" />
     <template v-if="!areas.length && !view.sharp">
     <div class="hint">{{ t.areas.defaultsHint }}</div>
     <div v-for="name in (['pilot', 'near', 'far'] as const)" :key="name" class="area">

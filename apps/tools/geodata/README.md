@@ -88,9 +88,18 @@ an airport from its code, any other around its point (pilot on the point, start 
 Tile coverage is opt-in during performance testing. The first area replaces the rings and the
 automatic streaming circle on rebuild. Removing the last restores those settings. Suggestions
 are snapshots of the current spots, runways, tier and kind. Adjust them after moving a start.
-The editor stores `sharpAreas` in place settings. Bundle estimates count each tile and its
-ancestors once per place, using observed file sizes where available. The trial caps a build
-at 4,096 bundled photo tiles. Plans over the cap need a lower zoom, a smaller area or streaming.
+The editor stores `sharpAreas` in place settings. By default the builder packs the selected
+photo levels and uses shared world imagery for other distances. Overlapping shapes share each
+z/x/y once. Finer tiles replace a coarser tile only if they cover it completely. High suggestions
+target the standard ring resolutions at z15, z16 and z18. Manual zooms use full tile resolution.
+
+**Include intermediate zoom levels** in Areas or Build saves `includeIntermediateZooms: true`
+for the place, including CLI and batch rebuilds. It adds all coarser photo levels through z9
+for every bundled area, so a z18 selection also has z17 through z9 when offline. This increases
+package size. It leaves streamed areas and elevation unchanged. Turn it off to reset to the
+default, then rebuild. The count and size estimate use the same unique tiles as the builder.
+
+The trial caps a build at 4,096 bundled photo tiles. Plans over the cap need a lower zoom, a smaller area or streaming.
 Where `terrain.bin` fully covers a tile it already provides the ground for that photo.
 The estimate and builder omit that duplicate terrain. See the [Marshfield comparison](docs/SHARP_AREAS.md).
 Tile-mode CLI builds must include the ground step. `--world` still builds shared surroundings.

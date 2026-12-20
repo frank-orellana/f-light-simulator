@@ -101,15 +101,17 @@ stream radius and zoom) that don't line up.
 Target: **a place is only tiles.** Each sharp area is a shape (polygon, circle, painted tiles)
 with a level and *Bundled* or *Streamed*:
 
-- **Bundled**: the builder bakes every z/x/y tile touching the shape, at its level and every coarser
-  level under it, into the place (`tiles/imagery/z/x/y`), from the same `data/cache/build` tiles.
-  Whole tiles, even outside the shape. Offline from first launch, counted in the 15 MB.
+- **Bundled**: bake whole photo tiles touching the shape at the selected level. Count each
+  z/x/y once per place. Omit a coarser photo when finer selections fully cover it. Shared
+  world imagery fills other distances and can be unavailable offline.
 - **Streamed**: only the shape and level go into place.json (what `detailZones` etc. are today);
   the game fetches tiles near the camera (geodata in dev, CDN in prod) and keeps them in its cache.
 - Terrain follows the same areas, up to its own limit (Terrarium z15).
-- Why coarser levels too: from far away the game draws one coarse tile, not the sharp tiles inside it.
-  Baking z17, z16, z15 above a z18 area keeps it sharp-looking from 1,000 ft without streaming; each
-  level is a quarter of the one below, so together they add about a third.
+- **Include intermediate zoom levels** is off by default. Areas and Build share this place
+  setting. Enable it to pack all coarser photos through z9 for distant offline views. For z18,
+  that adds z17 through z9. It changes neither terrain nor streaming. Update the unique photo
+  count and package estimate when toggled. High suggestions at z15, z16 and z18 aim for the
+  original ring resolution. Manual zoom choices retain full tile resolution.
 - Detail levels fill in starting areas: High = Low flying z18 bundled (from the spots and the runway sides), Airport z16 bundled, Around 3 km z15 streamed. Hero goes to z19/z17, 5 km.
 
 The opt-in trial (2026-12-19) supports drawing, tile baking, estimates and package-first loading

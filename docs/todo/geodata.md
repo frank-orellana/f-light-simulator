@@ -14,6 +14,8 @@ is not built yet is greyed out with "Later" in the UI:
       areas. Keep rings as the default until the following work is complete.
       - [ ] Performance gate. [Marshfield measurements and test setup](../../apps/tools/geodata/docs/SHARP_AREAS.md).
         The trial reused local heights and reduced the package from 9.50 to 7.85 MB (rings 4.10 MB).
+        Selected zooms now use 6.14 MB at full detail or 4.96 MB at the High starter targets.
+        Repeat the phone runs below with the new selection and cache behaviour.
         Matched runs on Medium and BV4900 Pro Low in both orders saved 37.3 MB in textures.
         Profile the phone's flight p95 increase (22–22.8 → 27 ms) and check the cost of the
         eight edge terrain tiles on Quest before replacing rings. Keep the existing baseline.
