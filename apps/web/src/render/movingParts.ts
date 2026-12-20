@@ -32,6 +32,9 @@ const PARTS: { name: string; axis: Vector3; angle: (p: MovingParts) => number }[
   { name: 'prop', axis: Vector3.Up(), angle: (p) => p.prop },
 ];
 
+/** Whether a model's node moves: a control surface, the prop, or one of a quad's props. */
+export const isMovingPart = (name: string) => PARTS.some((p) => p.name === name) || /^prop_\d+$/.test(name);
+
 export interface MovingModel {
   update(state: AircraftState): void;
   dispose(): void;

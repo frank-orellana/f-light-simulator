@@ -67,6 +67,8 @@ const CALLOUT_PARTS: Record<PartCallout, readonly string[]> = {
   ailerons: ['aileron_L', 'aileron_R'],
   throttle: ['prop'],
 };
+/** The aircraft's parts a lesson may highlight, looked up by name. */
+export const HIGHLIGHTED_PARTS = new Set(Object.values(CALLOUT_PARTS).flat());
 
 export interface TrainingVisuals {
   /** Updates all pooled 3D markers and optional aircraft control-surface glow/pointer. */

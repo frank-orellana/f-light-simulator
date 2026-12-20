@@ -276,6 +276,29 @@ float maths rounds a quad's edge differently from the processor's. Every scene d
 draws and less garbage. `pnpm prof SCENE` now lists the meshes the main camera draws (not
 the radio screen's display camera), sorted by count: the way to find the next ones.
 
+### Fewer draws: the aircraft's still parts in one mesh per material (19 December 2026)
+
+The next most drawn were the aircraft model's parts, one mesh each (a cadet has 26, a whoop
+33). Those that never move against the aircraft are now merged at load into one mesh per
+material and layer (render/stillParts.ts). These parts stay separate: the moving parts,
+the parts a lesson highlights and the FPV camera. The cockpit's cabin already did the same.
+`pnpm bench --against 16a5ca8 --preset low,medium,high --runs 2`, CPU 4× slowed, before → after:
+
+| Preset | Scene | CPU ms | Draws | KB/frame |
+| --- | --- | ---: | ---: | ---: |
+| Low | ground | 10.6 → 10.2 | 78 → 62 | 88 → 84.3 |
+| Medium | chase | 12.9 → 12 | 155 → 123 | 115.2 → 98 |
+| Medium | ground | 14.7 → 16.1 | 217 → 169 | 122.6 → 108.2 |
+| Medium | cockpit | 16.5 → 15.2 | 172 → 154 | 123.7 → 99.6 |
+| High | ground | 22 → 19.9 | 234 → 186 | 154.7 → 134.1 |
+| High | woods | 23.8 → 21.8 | 320 → 290 | 178.9 → 159.6 |
+
+Draws fell by 2 to 48 wherever they changed, and rose nowhere. CPU time was lower in every
+scene but Medium ground, where it was higher by more than the runs differ. The aircraft's pixels are
+unchanged. The 0.01–0.65% that differs is one-pixel edges along the far tree line and the
+runway. The cockpit
+draws 1.5k more triangles: a merged part is drawn whole when any of it is on screen.
+
 ### Measured so far
 
 **2026-12-15, evening (60a723c): trees cropped and dropped out of range, scenery built once.**

@@ -39,10 +39,11 @@ import { createPreviewMarkers } from './previewMarkers';
 import { createRadioScreen } from './radioScreen';
 import { createXrPanels, type VrPanelsFrame, type XrPanels } from './xrPanels';
 import { buildCabin, type Cabin } from './cabin';
-import { moveParts, PROP_DISC, type MovingModel } from './movingParts';
+import { isMovingPart, moveParts, PROP_DISC, type MovingModel } from './movingParts';
+import { mergeStillParts } from './stillParts';
 import { createGhost } from './ghost';
 import { buildHeli, type HeliModel } from './heli';
-import { createTrainingVisuals } from './training';
+import { createTrainingVisuals, HIGHLIGHTED_PARTS } from './training';
 import { createRaceVisuals, type RaceProgress } from './race';
 import type { Casters } from './sceneryShade';
 import type { RaceTrack } from '@f-light/core/race/track';
@@ -466,6 +467,8 @@ export function startRenderer(
       if (mesh.material?.name === 'glass' || mesh.name.startsWith('outside_')) mesh.layerMask = EXTERIOR_LAYER;
       if (FPV_CAMERA.includes(mesh.name)) mesh.rotationQuaternion = Quaternion.RotationAxis(Vector3.Right(), -tilt);
     }
+    // The rest, one draw per material and layer; the parts found by name stay apart.
+    mergeStillParts(plane, model.meshes, ({ name }) => isMovingPart(name) || HIGHLIGHTED_PARTS.has(name) || FPV_CAMERA.includes(name));
     training?.clearHighlight();
     for (const mesh of boxes) {
       if (!shared.has(mesh.material as StandardMaterial)) mesh.material?.dispose();
