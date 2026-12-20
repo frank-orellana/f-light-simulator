@@ -21,22 +21,20 @@ Known issues, to deal with later:
         guard on every write. The installed guard already rejects cross-host browser origins
         and checks Host before granting local access. Cover paired-device requests too,
         and preserve same-host calls between the dev server and API on different ports.
-      - [ ] No content security policy on the hosted web game or the Android app (the desktop
-        app has one, policy.cjs). Add one as a header where the game is hosted, and in
-        `apps/web/index.html` for Capacitor; run the smoke test and `pnpm shot` after.
-      - [ ] Server: `DEV_WRITES=1` on a deployed Worker would open controller writes and sign
-        sessions with the public dev secret in index.ts. Refuse it when `AUTH_BASE_URL` is
-        https (a pure helper with a test, called from index.ts).
-      - [ ] `POST /v1/account/install` links any install ID to the signed-in account, so someone
-        who learns another player's install ID can attach it to theirs. Decide whether an install
-        already linked to another account is refused.
+      - [ ] Check the hosted game response for a content security policy and add one
+        where missing. Cover Capacitor in `apps/web/index.html` too. Use desktop policy.cjs
+        as a reference and verify loading with the smoke test and `pnpm shot`.
+      - [ ] Restrict `DEV_WRITES=1` to local development. It opens controller writes and
+        falls back to a public signing secret when `AUTH_SECRET` is absent. Test that a
+        deployed Worker refuses dev mode even with an unset `AUTH_BASE_URL`.
+      - [ ] Decide how `POST /v1/account/install` should handle shared devices. The same
+        telemetry install ID can belong to multiple accounts. Check what a link exposes
+        and whether linking needs proof of possession before changing that behavior.
       - [ ] API responses without `X-Content-Type-Options: nosniff` (controller model images
         above all); `hono/secure-headers` on /v1/* with a server test.
       - [ ] CI: pin `pnpm/action-setup` (and the actions/* ones) to commit SHAs, and add
         Dependabot for GitHub Actions and npm so the pins get updated.
-      - [ ] Frank, GitHub settings: the repository is public, so turn on secret scanning with
-        push protection and Dependabot alerts (Settings > Code security). Secret scanning also
-        covers the history, which this check did not read.
+      - [ ] Enable Dependabot alerts in GitHub repository security settings.
 - [ ] Dev server, dev only:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.
