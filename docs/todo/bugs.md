@@ -148,13 +148,19 @@ Known issues, to deal with later:
 
 ## Audit, 2026-12-20 (Duet): performance, security and good practices
 
-Fixed in PR 76 (server only): Better Auth joins on D1 in one query per joined model, not one
-per row (the N+1 half of the server item above; its "expand server tests" half stays open);
-`PUT /v1/profile` refuses another site's Origin like the account writes; `GET
-/v1/account/export` and `/deletion` rate limited. Already listed above and not repeated here:
+Fixed in PR 76 (server only): `PUT /v1/profile` refuses another site's Origin like the
+account writes; `GET /v1/account/export` and `/deletion` rate limited. Already listed above and not repeated here:
 the 2026-12-19 housekeeping (leaks, per-frame garbage, App.vue races) and today's security check.
 Left for later:
 
+- [ ] **The N+1 joins** (server item above): `attachJoins` in `d1/authStore.ts` never runs.
+      Better Auth hands joins to the adapter only with `advanced: { database: { joins: true } }`
+      (off by default, and here); otherwise its own adapter factory fetches the joined rows,
+      one query per row (better-auth 1.7.31, `handleFallbackJoin`). So today a session lookup
+      costs two queries either way, and a list of N rows with a join costs N + 1. Turning the
+      option on would need `attachJoins` batched first (one `IN` query per joined model, with
+      `ROW_NUMBER()` for the per-parent limit: written and reverted in PR 76) and the server
+      tests run with it. Small gain: few Better Auth calls list rows with a join. Decide.
 - [ ] **Security:**
       - [ ] The hosted game's `_headers` (written by `apps/web/vite.config.ts`) sends only
         `Reporting-Endpoints`. With the CSP item above, add `X-Content-Type-Options: nosniff`,
