@@ -55,6 +55,28 @@ test('CORS allows listed origins only', async () => {
   assert.equal(other.headers.get('access-control-allow-origin'), null);
 });
 
+test('every API response carries the security headers, without blocking the game\'s origin', async () => {
+  const app = createApp({ stores: memoryStores(), allowedOrigins: [ORIGIN] });
+  for (const res of [
+    await app.request('/v1/health', { headers: { origin: ORIGIN } }),
+    await post(app, '{nope'),
+    await app.request('/v1/nothing-here'),
+  ]) {
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(res.headers.get('x-frame-options'), 'SAMEORIGIN');
+    assert.match(res.headers.get('strict-transport-security') ?? '', /max-age=\d+/);
+    assert.equal(res.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+    assert.equal(res.headers.get('cross-origin-resource-policy'), null);
+    assert.equal(res.headers.get('cross-origin-opener-policy'), null);
+    assert.equal(res.headers.get('x-powered-by'), null);
+  }
+  const preflight = await app.request('/v1/events', {
+    method: 'OPTIONS', headers: { origin: ORIGIN, 'access-control-request-method': 'POST' },
+  });
+  assert.equal(preflight.headers.get('access-control-allow-origin'), ORIGIN);
+  assert.equal(preflight.headers.get('x-content-type-options'), 'nosniff');
+});
+
 test('rate limits per install', async () => {
   let now = 1_000_000;
   const app = createApp({ stores: memoryStores(), allowedOrigins: [ORIGIN], now: () => now });

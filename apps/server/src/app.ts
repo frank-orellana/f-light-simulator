@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { secureHeaders } from 'hono/secure-headers';
 import { createAuth, type AuthConfig, type AuthInstance } from './auth.ts';
 import { apiError, type AllowRequest } from './http.ts';
 import { accountRoutes } from './routes/account.ts';
@@ -43,6 +44,15 @@ export function createApp({ now = Date.now, ...rest }: AppOptions) {
     : undefined;
   const app = new Hono();
 
+  // nosniff above all: a controller model image is served with the type it was uploaded as,
+  // and must never be read as a script or page. The game loads from another origin (its API
+  // and its pages differ in production) and sign-in may open a window, so resources stay
+  // readable cross-origin and the opener stays; the referrer rule is the browsers' default.
+  app.use('/v1/*', secureHeaders({
+    crossOriginResourcePolicy: false,
+    crossOriginOpenerPolicy: false,
+    referrerPolicy: 'strict-origin-when-cross-origin',
+  }));
   app.use('/v1/*', cors({
     origin: (origin) => (deps.allowedOrigins.includes(origin) ? origin : null),
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

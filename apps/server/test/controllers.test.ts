@@ -134,6 +134,9 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
     const got = await app.request('/v1/controllers/images/radiomaster-pocket');
     assert.equal(got.headers.get('content-type'), 'image/png');
     assert.deepEqual(new Uint8Array(await got.arrayBuffer()), png);
+    // Never sniffed as a page or script, and still loadable by the game from its own origin.
+    assert.equal(got.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(got.headers.get('cross-origin-resource-policy'), null);
     assert.equal((await app.request('/v1/controllers/images/radiomaster-pocket', { method: 'PUT', body: png, headers: { 'content-type': 'text/html' } })).status, 415);
     assert.equal((await app.request('/v1/controllers/images/ghost', { method: 'PUT', body: png, headers: { 'content-type': 'image/png' } })).status, 404);
     const big = new Uint8Array(IMAGE_BYTES + 1);
