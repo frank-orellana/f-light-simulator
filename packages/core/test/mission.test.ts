@@ -295,6 +295,7 @@ const cargoRun = (extra: Record<string, unknown> = {}) => parseMission({
 
 test('parseMission checks a delivery: load before unload, one at a time, with cargo settings', () => {
   assert.equal(cargoRun().cargo?.maxDescent, 1.5);
+  assert.throws(() => cargoRun({ objectives: cargoRun().objectives.slice(0, 2) }), /still aboard/);
   assert.throws(() => parseMission({
     version: 1, id: 'x', map: 'town', start: { position: [0, 0, 0], heading: 0 },
     objectives: [
@@ -358,6 +359,7 @@ test('parseMission checks an engine failure: at a time or after an objective, on
     [{ at: 30, after: 'climb' }, 'engineFailure: at or after, one of the two'],
     [{ at: -1 }, 'engineFailure.at'],
     [{ after: 'nowhere' }, 'engineFailure.after'],
+    [{ after: 'land' }, 'engineFailure.after'],
   ] as const) assert.throws(() => forced(bad), (e: unknown) => e instanceof MissionError && e.problems.includes(problem), problem);
 });
 
@@ -376,6 +378,26 @@ test('the engine fails at its time, once, and the landing after it finishes the 
   runner.update(150, state([0, 300, 500]));
   runner.handle({ type: 'landing', id: 'p', time: 200 }, state([0, 0, 1500], true, [0, -2, 15]));
   assert.equal(runner.phase, 'complete');
+});
+
+test('a timed failure precedes a landing reported before the next frame', () => {
+  const runner = new MissionRunner(forced({ at: 2 }), 10);
+  const events: MissionEvent[] = [];
+  runner.on(e => events.push(e));
+  runner.update(11, state([0, 300, 500]));
+  runner.handle({ type: 'landing', id: 'p', time: 12.01 }, state([0, 0, 1500], true));
+  runner.update(12.02, state([0, 0, 1500], true));
+  assert.deepEqual(events.map(e => [e.type, e.time]), [
+    ['objective', 11], ['engineFailure', 12], ['objective', 12.01], ['complete', 12.01],
+  ]);
+});
+
+test('a final gate crossed before a timed failure ends the mission first', () => {
+  const runner = new MissionRunner(delivery({ objectives: [delivery().objectives[1]], engineFailure: { at: 2 } }));
+  runner.update(1.9, state([0, 5, 49]));
+  runner.update(2.1, state([0, 5, 53]));
+  assert.equal(runner.phase, 'complete');
+  assert.equal(runner.engineOut, false);
 });
 
 test('an engine failure after an objective comes when that objective is done', () => {

@@ -100,8 +100,7 @@ export class MissionRunner {
 
   /** A simulation event for this mission's aircraft, with its state at that moment. */
   handle(e: SimEvent, state: AircraftState) {
-    if (this.phase !== 'flying') return;
-    if (this.timeUp(e.time)) return;
+    if (!this.advanceClock(e.time)) return;
     const next = this.next();
     if (e.type === 'crash') {
       if (this.mission.failOnCrash) this.fail(e.time, 'crash');
@@ -126,11 +125,19 @@ export class MissionRunner {
     const prev = this.prev;
     this.prev = { time, position: [...state.position] };
     this.lastTime = time;
-    if (this.phase !== 'flying' || this.timeUp(time)) return;
-    const at = this.mission.engineFailure?.at;
-    if (at !== undefined && time - this.startTime >= at) this.cutEngine(this.startTime + at);
+    if (this.phase !== 'flying') return;
     const next = this.next();
-    if (!next || state.crashed) return;
+    // A gate can finish the mission before a failure due later in this frame.
+    if (next?.trigger.kind === 'gate' && prev && !state.crashed) {
+      const crossing = gateCrossing(prev.position, state.position, next.trigger.gate);
+      if (crossing?.result === 'passed') {
+        const when = prev.time + crossing.t * (time - prev.time);
+        if (this.advanceClock(when)) this.done(when);
+      }
+      this.advanceClock(time);
+      return;
+    }
+    if (!this.advanceClock(time) || !next || state.crashed) return;
     const t = next.trigger;
     if (t.kind === 'zone') {
       const slow = t.maxSpeed === undefined || Math.hypot(...state.velocity) <= t.maxSpeed;
@@ -139,9 +146,6 @@ export class MissionRunner {
         this.entered ??= time;
         if (time - this.entered >= (t.hold ?? 0)) this.done(time);
       }
-    } else if (t.kind === 'gate' && prev) {
-      const crossing = gateCrossing(prev.position, state.position, t.gate);
-      if (crossing?.result === 'passed') this.done(prev.time + crossing.t * (time - prev.time));
     } else if (t.kind === 'pursuit') {
       const chase = this.chase ??= { last: time, distance: 0, seconds: 0 };
       const dt = Math.max(0, time - chase.last);
@@ -191,11 +195,15 @@ export class MissionRunner {
     return this.mission.objectives[this.index] ?? null;
   }
 
-  private timeUp(time: number): boolean {
+  /** Process deadlines before both simulation events and frame updates. */
+  private advanceClock(time: number): boolean {
+    if (this.phase !== 'flying') return false;
     const limit = this.mission.timeLimit;
-    if (limit === undefined || time - this.startTime <= limit) return false;
+    const at = this.mission.engineFailure?.at;
+    if (at !== undefined && at <= (limit ?? Infinity) && time >= this.startTime + at) this.cutEngine(this.startTime + at);
+    if (limit === undefined || time <= this.startTime + limit) return true;
     this.fail(this.startTime + limit, 'timeUp');
-    return true;
+    return false;
   }
 
   private done(time: number) {

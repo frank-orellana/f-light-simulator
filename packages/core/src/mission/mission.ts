@@ -180,6 +180,7 @@ export function parseMission(json: unknown): Mission {
       aboard = o.cargo === 'load';
     }
     if (uses && m.cargo === undefined) fail('cargo: needed by objectives that load or unload');
+    else if (aboard) fail('cargo: load still aboard at the end');
   }
   if (m.cargo !== undefined && !(isObject(m.cargo) && positive(m.cargo.maxDescent))) fail('cargo.maxDescent');
   if (m.engineFailure !== undefined) {
@@ -187,7 +188,8 @@ export function parseMission(json: unknown): Mission {
     const at = isObject(f) && f.at !== undefined, after = isObject(f) && f.after !== undefined;
     if (!isObject(f) || at === after) fail('engineFailure: at or after, one of the two');
     else if (at && !(isNumber(f.at) && f.at >= 0)) fail('engineFailure.at');
-    else if (after && !(typeof f.after === 'string' && ids.has(f.after))) fail('engineFailure.after');
+    else if (after && (typeof f.after !== 'string' || !ids.has(f.after) ||
+      (Array.isArray(m.objectives) && m.objectives.at(-1)?.id === f.after))) fail('engineFailure.after');
   }
   if (m.timeLimit !== undefined && !positive(m.timeLimit)) fail('timeLimit');
   if (m.failOnCrash !== undefined && typeof m.failOnCrash !== 'boolean') fail('failOnCrash');
