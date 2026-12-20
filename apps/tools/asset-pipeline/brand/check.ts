@@ -1,7 +1,7 @@
 // The branding check (docs/aircraft-references.md): fails if a real manufacturer's or
 // model's name is in anything shipped: the game's source and strings, its public assets
-// (file names, and the names and metadata inside glTF models), package metadata and the
-// built dist/. Docs and Markdown are where real names may be, and are not checked. Licensed
+// (file names, and the names and metadata inside glTF models), package metadata, the
+// built dist/, and the desktop (Electron) and Android (Capacitor) apps' own files. Docs and Markdown are where real names may be, and are not checked. Licensed
 // aircraft must have their licence on file in docs/licenses/.
 //   node apps/tools/asset-pipeline/brand/check.ts        (pnpm test and the web build run it)
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -14,9 +14,17 @@ const SHIPPED = [
   'apps/web/src', 'apps/web/public', 'apps/web/dist', 'apps/web/index.html', 'apps/web/package.json',
   'apps/server/src', 'apps/server/package.json', 'packages/core/src', 'packages/core/package.json',
   'package.json', 'apps/tools/asset-pipeline/models',
+  // The apps around the web game: their sources, manifests and resources (app name, strings,
+  // icons' file names), and what a build copied in.
+  'apps/desktop', 'apps/web/android', 'apps/web/capacitor.config.ts',
 ];
-const TEXT = new Set(['.ts', '.vue', '.js', '.mjs', '.cjs', '.json', '.html', '.css', '.svg', '.txt', '.webmanifest', '.py', '.xml']);
-const SKIP_DIRS = new Set(['node_modules', '.wrangler', 'docs']);
+const TEXT = new Set([
+  '.ts', '.vue', '.js', '.mjs', '.cjs', '.json', '.html', '.css', '.svg', '.txt', '.webmanifest', '.py', '.xml',
+  '.java', '.kt', '.gradle', '.kts', '.properties', '.pro',
+]);
+// Dependencies, local data and build output that isn't shipped (Gradle's build/ and caches;
+// the desktop app's .perf/ test builds, whose web files are dist/'s, checked above).
+const SKIP_DIRS = new Set(['node_modules', '.wrangler', 'docs', 'build', '.gradle', '.idea', '.perf']);
 
 const problems: string[] = [];
 function check(path: string) {
