@@ -43,6 +43,9 @@ function randomHex(bytes: number): string {
 /** Accepts only same-origin relative paths or URLs on a trusted origin (prevents open redirects). */
 function safeCallbackUrl(raw: string | null, ctx: GenericEndpointContext): string {
   if (!raw) return '/';
+  // Browsers drop tabs and newlines inside a URL, so "/\t/evil.example" would turn into
+  // "//evil.example" (another site). No control characters at all, then.
+  if (/[\u0000-\u001f\u007f]/.test(raw)) throw new APIError('BAD_REQUEST', { message: 'invalid_callback_url' });
   if (/^\/(?![/\\])/.test(raw)) return raw;
   try {
     const parsed = new URL(raw);

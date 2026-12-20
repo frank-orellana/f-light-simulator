@@ -318,6 +318,14 @@ test('Steam OpenID blocks backslash callbackURL, binds return_to to state, and r
   const backslashRedirect = await app.request(`${BASE_URL}/v1/auth/steam/start?callbackURL=${encodeURIComponent('/\\evil.example')}`);
   assert.equal(backslashRedirect.status, 400);
 
+  // Browsers drop tabs and newlines in a URL: "/\t/evil.example" would land on //evil.example.
+  for (const hidden of ['/\t/evil.example', '/\n/evil.example', '/\r/evil.example', '/\u0000/evil.example']) {
+    const res = await app.request(`${BASE_URL}/v1/auth/steam/start?callbackURL=${encodeURIComponent(hidden)}`);
+    assert.equal(res.status, 400, JSON.stringify(hidden));
+  }
+  const plainPath = await app.request(`${BASE_URL}/v1/auth/steam/start?callbackURL=${encodeURIComponent('/account?tab=1')}`);
+  assert.equal(plainPath.status, 302);
+
   for (const tamperedReturnTo of [
     `${BASE_URL}/v1/auth/steam/callback-evil`,
     `${BASE_URL}/v1/auth/steam/callback?state=other`,
