@@ -15,6 +15,29 @@ Known issues, to deal with later:
 - [ ] Selection screen: the model takes 15 s to show on the kPad phone, 8 s on the S21
       Ultra, before a map is even chosen; and changing the map loads the model again
       (2026-12-17, Frank).
+- [ ] Security check, 2026-12-20 (Duet). Fixed in PR 72: Steam sign-in took an unsigned
+      claimed_id, and a tab in callbackURL redirected off-site. Left for later:
+      - [ ] Local tool servers (geodata listens on 0.0.0.0; controller and track builder too): a
+        web page open on this PC can POST text/plain JSON to them (no CORS preflight), and a
+        rebinding domain can pass as same-origin. Check that web-dev-dashboard's `allowDevice`
+        refuses a write whose Origin is not the server's own, and a Host that is not localhost,
+        an IP or a one-word machine name. The guard is in the web-dev-dashboard repository.
+      - [ ] No content security policy on the hosted web game or the Android app (the desktop
+        app has one, policy.cjs). Add one as a header where the game is hosted, and in
+        `apps/web/index.html` for Capacitor; run the smoke test and `pnpm shot` after.
+      - [ ] Server: `DEV_WRITES=1` on a deployed Worker would open controller writes and sign
+        sessions with the public dev secret in index.ts. Refuse it when `AUTH_BASE_URL` is
+        https (a pure helper with a test, called from index.ts).
+      - [ ] `POST /v1/account/install` links any install ID to the signed-in account, so someone
+        who learns another player's install ID can attach it to theirs. Decide whether an install
+        already linked to another account is refused.
+      - [ ] API responses without `X-Content-Type-Options: nosniff` (controller model images
+        above all); `hono/secure-headers` on /v1/* with a server test.
+      - [ ] CI: pin `pnpm/action-setup` (and the actions/* ones) to commit SHAs, and add
+        Dependabot for GitHub Actions and npm so the pins get updated.
+      - [ ] Frank, GitHub settings: the repository is public, so turn on secret scanning with
+        push protection and Dependabot alerts (Settings > Code security). Secret scanning also
+        covers the history, which this check did not read.
 - [ ] Dev server, dev only:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.
