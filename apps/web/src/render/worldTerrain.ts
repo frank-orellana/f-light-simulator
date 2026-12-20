@@ -22,6 +22,7 @@ import {
 import type { SceneryDetail } from '@f-light/core/settings';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
 import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
+import { photoChain } from './photoChain';
 import type { BuildQueue } from './buildQueue';
 
 /** Seconds between choosing tiles: the camera moves little in between. */
@@ -623,7 +624,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
           entry.used = clock;
           if (entry.status !== 'ok') break;
         }
-        for (const t of chain) {
+        for (const t of photoChain(chain, map.bundledTiles)) {
           const name = tileName(t);
           const img = imagery.get(name);
           if (!img) { loadImagery(t); break; }
@@ -666,15 +667,24 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         for (const [name] of old.slice(0, loaded.size - KEEP)) drop(name);
       }
       if (imagery.size > KEEP_IMAGERY) {
+        // Missing world tiles have no image memory. Keep their negative entries
+        // separately so probing empty regions cannot evict a real photograph.
+        const missing = [...imagery.entries()].filter(([, e]) => e.status === 'missing');
+        const excess = imagery.size - missing.length - KEEP_IMAGERY;
+        if (missing.length > KEEP_IMAGERY) {
+          const stale = missing.filter(([, e]) => e.used !== clock).sort((a, b) => a[1].used - b[1].used);
+          for (const [name] of stale.slice(0, missing.length - KEEP_IMAGERY)) dropImagery(name);
+        }
+        if (excess <= 0) return;
         const inUse = new Set<string>();
         for (const name of shown.keys()) {
           const k = loaded.get(name)?.imageryKey;
           if (k) inUse.add(k);
         }
         const old = [...imagery.entries()]
-          .filter(([name, e]) => e.used !== clock && !inUse.has(name) && (!e.overlapsBase || e.tile.z > WORLD_TILES.maxZoom) && e.tile.z >= WORLD_TILES.minZoom)
+          .filter(([name, e]) => e.status === 'ok' && e.used !== clock && !inUse.has(name) && (!e.overlapsBase || e.tile.z > WORLD_TILES.maxZoom) && e.tile.z >= WORLD_TILES.minZoom)
           .sort((a, b) => a[1].used - b[1].used);
-        for (const [name] of old.slice(0, imagery.size - KEEP_IMAGERY)) dropImagery(name);
+        for (const [name] of old.slice(0, excess)) dropImagery(name);
       }
     },
     dispose() {
