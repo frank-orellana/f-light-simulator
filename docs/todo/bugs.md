@@ -145,3 +145,50 @@ Known issues, to deal with later:
       test/smoke-firefox-webkit. Keep perf/mesh-evaluation (13 commits never merged) until decided.
 - [ ] Settings > General > "Automatically delete head branches", so merged PR branches go by
       themselves.
+
+## Audit, 2026-12-20 (Duet): performance, security and good practices
+
+Fixed in PR 76 (server only): Better Auth joins on D1 in one query per joined model, not one
+per row (the N+1 half of the server item above; its "expand server tests" half stays open);
+`PUT /v1/profile` refuses another site's Origin like the account writes; `GET
+/v1/account/export` and `/deletion` rate limited. Already listed above and not repeated here:
+the 2026-12-19 housekeeping (leaks, per-frame garbage, App.vue races) and today's security check.
+Left for later:
+
+- [ ] **Security:**
+      - [ ] The hosted game's `_headers` (written by `apps/web/vite.config.ts`) sends only
+        `Reporting-Endpoints`. With the CSP item above, add `X-Content-Type-Options: nosniff`,
+        `Referrer-Policy: strict-origin-when-cross-origin` and `frame-ancestors` (or
+        `X-Frame-Options`), unless the game is to be embedded elsewhere (itch.io?): Frank decides.
+      - [ ] `POST /v1/events` counts an install's recent events, then inserts: batches sent at
+        the same moment can pass the 300 per 10 minutes cap. Low risk behind the per-IP limit;
+        an insert that counts in the same statement, or a D1 batch, would close it.
+      - [ ] `GET /v1/health` is public and reads `skipped_events` from D1 on every call: a
+        health probe hits the database and lists event types the server doesn't know. Answer
+        `{ ok: true }` there and move the list to the admin reports (`app.ts`, after PR 74).
+      - [ ] `GET /v1/controllers/shipped` reads the whole controller database on every public
+        request, with no `Cache-Control`. A short public cache (a few minutes) or the Workers
+        cache would spare D1; check `pnpm controllers:export` still gets fresh data.
+      - [ ] The geodata server checks the dashboard guard on every request (`server.ts`, read
+        2026-12-20), but has no test like the controller and track builder ones: `server.ts`
+        starts on import, so the handler needs to move out of `main()` first.
+      - [ ] `pnpm audit` (all workspaces, dev too) found nothing on 2026-12-20. The root
+        `web-dev-dashboard` dependency is a GitHub tarball: the lockfile pins the commit, but
+        `package.json` says `#main`, so a `pnpm update` takes whatever main is then.
+- [ ] **Performance** (no GPU in the cloud task, so nothing drawn was measured):
+      - [ ] Measured in Node on the cloud machine: one flight step takes 2.5 to 4 µs for every
+        aircraft (0.010 to 0.016 ms of a 60 fps frame) and allocates at most about 20 bytes
+        (about 5 KB a second, against about 160 KB a frame from Babylon, above). The physics
+        is not where frames go; the drawing items above are. Nothing to do unless `pnpm prof`
+        on a phone says otherwise.
+      - [ ] `apps/web/src/render/field.ts`: `FADE` and the `fadeWithDistance` import are unused
+        (the trees fade in `vegetation.ts`, with `BAND`). Dead code only, no effect on frames:
+        remove both, or use `FADE` there (the "dead imports in field.ts" item above).
+- [ ] **Good practices:**
+      - [ ] No linter: only types and tests check the code. typescript-eslint with a few rules
+        (`no-floating-promises`, `no-misused-promises`) would catch the kind of async races
+        the 2026-12-19 housekeeping found in `App.vue` and the render code. Frank decides
+        whether to add it, and whether CI fails on it.
+      - [ ] The flight step's "allocates nothing" goal (FLIGHT_MODEL.md, Goals) has no check;
+        heap counts are too noisy for CI. An opt-in script beside `pnpm bench` could report
+        bytes per step per aircraft, as measured above.
