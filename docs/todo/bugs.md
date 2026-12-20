@@ -27,8 +27,6 @@ Known issues, to deal with later:
       - [ ] Decide how `POST /v1/account/install` should handle shared devices. The same
         telemetry install ID can belong to multiple accounts. Check what a link exposes
         and whether linking needs proof of possession before changing that behavior.
-      - [ ] CI: pin `pnpm/action-setup` (and the actions/* ones) to commit SHAs, and add
-        Dependabot for GitHub Actions and npm so the pins get updated.
       - [ ] Enable Dependabot alerts in GitHub repository security settings.
 - [ ] Dev server, dev only:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a

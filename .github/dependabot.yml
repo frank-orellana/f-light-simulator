@@ -1,0 +1,29 @@
+# Dependabot (docs/todo/bugs.md, security check 2026-12-20): keeps the workflow actions, pinned
+# to commit SHAs in workflows/, and the pnpm workspace's packages up to date. Weekly, grouped,
+# so a week brings a couple of pull requests, each checked by CI before anyone merges it.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+
+  # Every package.json of the workspace, through the root pnpm-lock.yaml.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Held on purpose (docs/DECISIONS.md, Tooling): TypeScript 7 breaks vue-tsc, and
+      # Playwright 1.66.1's WebKit fails the smoke test. Lift these when the holds end.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      - dependency-name: playwright
+      - dependency-name: '@playwright/test'
