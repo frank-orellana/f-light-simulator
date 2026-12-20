@@ -1,6 +1,6 @@
 // What the pilot reads in immersive VR, where the page's HTML is not shown (docs/TRAINING.md,
 // "dual view"): the flight readouts on a board below the view, an alert line over them (a
-// crash, the flying zone), and the menu over the paused flight. Each is a canvas drawn into
+// crash, the flying zone), the menu over the paused flight, and a drone's OSD in its FPV view. Each is a canvas drawn into
 // the scene, redrawn only when its text changes.
 //
 // The boards sit on the headset's seat (cameras.ts, seat), not on the head: they stay put as
@@ -14,6 +14,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
+import { drawDroneOsd, type DroneOsdFrame } from '../ui/osd/droneOsd';
 import type { FlightRow } from '../ui/osd/flightRows';
 
 /** The menu over the paused flight: its items, the one picked, and how to pick. */
@@ -30,6 +31,11 @@ export interface VrPanelsFrame {
   alert?: string;
   /** Shown while the flight is paused. */
   menu?: VrMenu;
+  /**
+   * A drone's OSD, as its goggles show it: over the whole view from the drone's camera, fixed
+   * to that view as the OSD is to the goggles' picture. The readouts then show only an alert.
+   */
+  drone?: DroneOsdFrame;
 }
 
 /** Drawn after the scene, its depth cleared: never behind the cockpit or the scenery. */
@@ -41,6 +47,14 @@ const READOUTS_TILT = 0.55;
 const MENU_DISTANCE = 0.8;
 /** The readouts change every frame (speed, height): redrawn at most this often, ms. */
 const READOUTS_EVERY = 100;
+/**
+ * The drone's OSD: this far ahead of the camera and this wide, m at full size (about 55° of
+ * the view, the middle of a goggles' picture, where Betaflight's OSD fills it), in the flat
+ * OSD's landscape shape. Its horizon moves with every turn: redrawn at most this often, ms.
+ */
+const DRONE_OSD_AT = new Vector3(0, 0, 1);
+const DRONE_OSD_WIDTH = 1.05, DRONE_OSD_SHAPE = 200 / 360;
+const DRONE_OSD_EVERY = 50;
 const ORANGE = '#ffb347', DIM = '#bcd', WHITE = '#fff';
 
 function board(scene: Scene, name: string, width: number, height: number, px: number, parent: TransformNode) {
@@ -107,6 +121,12 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   menuAt.parent = root;
   const menu = board(scene, 'vr-menu', 0.5, 0.42, 768, menuAt);
   menu.mesh.setEnabled(false);
+  const droneAt = new TransformNode('vr-drone-osd', scene);
+  droneAt.parent = root;
+  droneAt.position.copyFrom(DRONE_OSD_AT);
+  const drone = board(scene, 'vr-drone-osd', DRONE_OSD_WIDTH, DRONE_OSD_WIDTH * DRONE_OSD_SHAPE, 1024, droneAt);
+  drone.mesh.setEnabled(false);
+  let droneDrawnAt = -Infinity;
 
   let shownReadouts = '', shownMenu = '', drawnAt = -Infinity;
   let menuOpen = false;
@@ -207,7 +227,16 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       if (open !== menuOpen) {
         menuOpen = open;
         menu.mesh.setEnabled(open);
-        readouts.mesh.setEnabled(!open);
+      }
+      // Nothing to read: no board.
+      const readable = !open && (frame.rows.length > 0 || !!frame.alert);
+      if (readouts.mesh.isEnabled(false) !== readable) readouts.mesh.setEnabled(readable);
+      const goggles = !open && !!frame.drone;
+      if (drone.mesh.isEnabled(false) !== goggles) drone.mesh.setEnabled(goggles);
+      if (goggles && now - droneDrawnAt >= DRONE_OSD_EVERY) {
+        droneDrawnAt = now;
+        drawDroneOsd(drone.ctx, drone.w, drone.h, frame.drone!);
+        drone.texture.update();
       }
       if (frame.menu) {
         const menuKey = JSON.stringify(frame.menu);
@@ -220,6 +249,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     dispose() {
       readouts.dispose();
       menu.dispose();
+      drone.dispose();
       root.dispose();
     },
   };

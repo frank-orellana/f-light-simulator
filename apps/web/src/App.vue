@@ -50,6 +50,7 @@ import Checklist from './ui/Checklist.vue';
 import { createInputs } from './input/sources';
 import { createXrRemotes, xrRemotes } from './input/xrRemotes';
 import { canEnterVr, enterVr } from './render/xr';
+import { createDroneFrames } from './ui/osd/droneFrame';
 import { flightRows } from './ui/osd/flightRows';
 import { createTouchSticks } from './input/touch';
 import { deviceMemory, guessPreset, isHeadset, prefersTouch } from './platform/device';
@@ -292,6 +293,14 @@ function vrAlert(): string | undefined {
   if (status.stall) return t.stall;
   return status.rotorWarning && t.rotorWarnings[status.rotorWarning];
 }
+/** A drone's OSD in its FPV view, as its goggles show it, when the OSD has it on. */
+const vrDroneFrames = createDroneFrames();
+function vrDroneOsd() {
+  if (view.value !== 'cockpit' || !flownFpv.value || !profile.value.osd.show.droneOsd) return undefined;
+  const id = osdAircraft.value;
+  if (findAircraft(id)?.category !== 'drone') return undefined;
+  return vrDroneFrames(t.aircraft[id as keyof typeof t.aircraft]?.name);
+}
 function chooseVr(item: typeof VR_ITEMS[number]) {
   if (item === 'leave') { void vr?.exit(); return; }
   if (item === 'reset') reset();
@@ -320,8 +329,10 @@ function stepVrPanels(input: Controls) {
     if (choose && !vrChoosing) chooseVr(VR_ITEMS[vrIndex]);
     vrChoosing = choose;
   }
+  const drone = open ? undefined : vrDroneOsd();
   renderer.setVrPanels({
-    rows: flightRows(profile.value.osd, status, controls),
+    rows: drone ? [] : flightRows(profile.value.osd, status, controls),
+    drone,
     alert: open ? undefined : vrAlert(),
     menu: open ? { title: t.vrMenu.title, items: VR_ITEMS.map(vrItemLabel), index: vrIndex, hint: t.vrMenu.hint } : undefined,
   });

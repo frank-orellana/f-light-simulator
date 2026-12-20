@@ -150,8 +150,10 @@ before building further.
       - [P] In-world UI (the DOM is not visible in immersive VR): `render/xrPanels.ts`. The
         flight readouts and an alert on a board below the view, on the seat; the Menu control
         pauses with a menu (Resume, Reset, the next view, Reset view, Leave VR), picked with a
-        stick and the trigger or the stick right. The paused flight keeps drawing in VR. Still to do: pointing
-        with the remotes, the drone OSD in FPV, lessons and races (TRAINING.md, Phase 6).
+        stick and the trigger or the stick right. The paused flight keeps drawing in VR. A drone's
+        OSD in its FPV view, as its goggles show it (the readouts board then shows only an alert);
+        untried on a headset. Still to do: pointing with the remotes, lessons and races
+        (TRAINING.md, Phase 6).
       - [P] Headset cameras for Ground and Cockpit: the headset rides a seat per view (the
         pilot's spot, or the eye on the aircraft); Reset view recentres. Untried on a headset.
       - [P] No Chase view (motion sickness): left out of the views in VR; a crash from on board
