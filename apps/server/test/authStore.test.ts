@@ -253,3 +253,51 @@ for (const [name, make] of adapterCases) {
     }
   });
 }
+
+test('D1 auth store: joins load in one query per joined model, keeping the per-parent limit', async () => {
+  const db = sqliteD1();
+  let queries = 0;
+  const counted = { ...db, prepare: (sql: string) => { queries++; return db.prepare(sql); } };
+  const adapter = d1AuthStore(counted).adapter({});
+  const now = new Date('2026-12-20T12:00:00.000Z');
+  const expiresAt = new Date('2026-12-27T12:00:00.000Z');
+  const users: { id: string }[] = [];
+  for (const email of ['a@example.com', 'b@example.com', 'c@example.com']) {
+    users.push(await adapter.create<{ id: string }>({
+      model: 'user',
+      data: { name: 'P', email, emailVerified: false, image: null, createdAt: now, updatedAt: now },
+    }));
+  }
+  const sessions: Record<string, string[]> = {};
+  for (const [u, count] of [[0, 3], [1, 1]] as const) {
+    for (let i = 0; i < count; i++) {
+      const token = `tok-${u}-${i}`;
+      await adapter.create({
+        model: 'session',
+        data: { userId: users[u].id, token, expiresAt, createdAt: now, updatedAt: now },
+      });
+      (sessions[users[u].id] ??= []).push(token);
+    }
+  }
+
+  queries = 0;
+  const listed = await adapter.findMany<{ token: string; userId: string; user: { id: string; email: string } | null }>({
+    model: 'session',
+    join: { user: true },
+  });
+  assert.equal(listed.length, 4);
+  for (const s of listed) assert.equal(s.user?.id, s.userId);
+  assert.equal(queries, 2); // the sessions, then every user they point to
+
+  queries = 0;
+  const withSessions = await adapter.findMany<{ id: string; session: { token: string }[] }>({
+    model: 'user',
+    join: { session: { limit: 2 } },
+  });
+  assert.equal(queries, 2);
+  const tokens = new Map(withSessions.map((u) => [u.id, u.session.map((s) => s.token)]));
+  assert.deepEqual(tokens.get(users[0].id), sessions[users[0].id].slice(0, 2)); // first two, in order
+  assert.deepEqual(tokens.get(users[1].id), sessions[users[1].id]);
+  assert.deepEqual(tokens.get(users[2].id), []);
+  for (const u of withSessions) for (const s of u.session) assert.ok(!('__joinRow' in s) && !('__joinRowid' in s));
+});
