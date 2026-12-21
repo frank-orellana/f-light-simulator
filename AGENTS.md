@@ -5,6 +5,8 @@ Stack: Vite, Vue 3, TypeScript, Babylon.js; backend on Cloudflare Workers + D1 (
 pnpm workspace: `apps/web` (the game), `apps/server` (API), `packages/core` (shared), `apps/tools/*`.
 
 ## Read first, and only what your task needs
+- This week's plan, docs/todo/WEEK-2026-12-21.md: read your own section first (your lane, the folders
+  you own, and the "Now" lines of the others).
 - docs/TODO.md: a short index. Open only your area's file in `docs/todo/` (bugs, flight,
   controllers, trees, aircraft, maps, screen, accounts, online, platforms, design, geodata).
 - docs/DECISIONS.md: decisions to keep to; read your area's section before building nearby code.
