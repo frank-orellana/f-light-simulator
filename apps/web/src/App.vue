@@ -246,7 +246,9 @@ let vr: Awaited<ReturnType<typeof enterVr>> | null = null;
  */
 let flatGraphics: GraphicsSettings | null = null;
 let vrGraphics: GraphicsSettings | null = null;
-if (xrTest) canEnterVr().then((ok) => { vrReady.value = ok; }).catch(reportAsyncError);
+// On a computer with no headset, an emulated Quest 3 in the window (render/xrEmulator.ts).
+const xrEmulated = () => import.meta.env.DEV ? import('./render/xrEmulator').then((m) => m.installXrEmulator()) : Promise.resolve();
+if (xrTest) xrEmulated().then(canEnterVr).then((ok) => { vrReady.value = ok; }).catch(reportAsyncError);
 async function startVr() {
   if (!renderer || inVr.value) return;
   reportFrames(); // what was measured belongs to the flat screen
