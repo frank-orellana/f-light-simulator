@@ -14,6 +14,20 @@ import { readXrRemotes, type XrRemote } from './xrRead';
 
 export { xrKey, type XrRemote } from './xrRead';
 
+/** xr-standard: the trigger is the first button, after the four axes. */
+const XR_TRIGGER = 4;
+
+/**
+ * The remotes' sticks spring back to the middle, so power does not stay where it was put: a
+ * shipped layout's throttle moves to the trigger of the hand whose stick had it (the left in
+ * Mode 2), from released (none) to pulled (full), and that stick's up and down is left free.
+ * A setup the player saved is theirs, as it is. (A setting to keep it on the stick: later.)
+ */
+function throttleOnTrigger(m: Mapping): Mapping {
+  if (!m.throttle || m.throttle.channel === XR_TRIGGER) return m;
+  return { ...m, throttle: { channel: XR_TRIGGER, rest: 0, min: 0, max: 1, sign: 1 } };
+}
+
 /** The remotes seen in the last frame, for the VR channel board. */
 export const xrRemotes = shallowRef<XrRemote[]>([]);
 
@@ -43,8 +57,8 @@ export function createXrRemotes(profile: () => Profile, testDefaults: () => bool
     if (saved) return saved;
     const seen = { key: r.key, id: r.profiles.join(' '), standard: false, axes: r.axes, buttons: r.buttons };
     const known = knownFor(seen, p.stickMode);
-    if (known?.flies) return known.profile.mapping ?? null;
-    return testDefaults() ? seedMapping(r.key, p.stickMode) : null;
+    const shipped = known?.flies ? known.profile.mapping ?? null : testDefaults() ? seedMapping(r.key, p.stickMode) : null;
+    return shipped && throttleOnTrigger(shipped);
   }
 
   const source: InputSource & {
