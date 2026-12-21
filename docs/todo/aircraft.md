@@ -80,8 +80,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Track builder: a Marshfield track.
       - [ ] One gate component for poles, bars and inclined poles, turned sideways.
       - Frank's notes after testing, 2026-12-18:
-      - [ ] Two-way gates in the track builder: a button on a course step for core `twoWayStep`
-        (the rule is in, DONE.md).
       - [ ] Waypoints: course steps that are not gates, to lead around obstacles.
       - Then the map editor, indoor maps (Maps) and multiplayer races (Accounts and online).
 - [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead

@@ -48,6 +48,8 @@ export const es = {
     course: 'Recorrido',
     addStep: 'Pasarla otra vez',
     reverse: 'Pasarla al revés',
+    twoWay: 'Ambos sentidos',
+    twoWayTip: 'Alternar si pasar este paso desde cualquiera de los dos lados cuenta',
     earlier: 'Antes',
     later: 'Después',
     removeStep: 'Quitarla del recorrido',

@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { canSave, checkTrack, type TrackIssue } from '@f-light/core/editor/checks';
 import {
   History, addGate, addSlot, addStep, duplicateGate, headingToNext, moveItems, pasteGate, snapToGrid, moveStep, newTrack, removeGate,
-  removeItems, removeSlot, removeStep, reverseStep, setSettings, updateGate, updateSlot, type GatePatch, type TrackSettings,
+  removeItems, removeSlot, removeStep, reverseStep, twoWayStep, setSettings, updateGate, updateSlot, type GatePatch, type TrackSettings,
 } from '@f-light/core/editor/edits';
 import { testFromSlot, testFromStep, testTrackHash } from '@f-light/core/editor/testRun';
 import { trackToJson } from '@f-light/core/editor/trackJson';
@@ -537,11 +537,12 @@ onBeforeUnmount(() => {
             @dragstart="dragFrom = i" @dragover.prevent="dragTo = i" @drop.prevent="dropStep(i)" @dragend="dragFrom = dragTo = null"
           >
             <button class="link" :title="tb.tips.pickStep" @click="pick({ type: 'gate', id: s.gate }, $event.shiftKey); if (!$event.shiftKey) focusSelection()">
-              {{ i + 1 }}. {{ stepLabel(s.gate) }}<i v-if="s.reverse"> · {{ tb.reversed }}</i>
+              {{ i + 1 }}. {{ stepLabel(s.gate) }}<i v-if="s.twoWay"> ? {{ tb.twoWay }}</i><i v-else-if="s.reverse"> · {{ tb.reversed }}</i>
             </button>
             <span class="tools">
               <button :title="tb.earlier" :disabled="i === 0" @click="edit(moveStep(track, i, i - 1))">↑</button>
               <button :title="tb.later" :disabled="i === track.sequence.length - 1" @click="edit(moveStep(track, i, i + 1))">↓</button>
+              <button :title="tb.twoWayTip" :aria-pressed="!!s.twoWay" @click="edit(twoWayStep(track, i))">{{ tb.twoWay }}</button>
               <button :title="tb.reverse" @click="edit(reverseStep(track, i))">⇄</button>
               <button :title="tb.removeStep" @click="edit(removeStep(track, i))">✕</button>
             </span>

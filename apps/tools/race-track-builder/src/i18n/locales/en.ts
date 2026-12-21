@@ -48,6 +48,8 @@ export const en = {
     course: 'Course',
     addStep: 'Fly it again',
     reverse: 'Fly it the other way',
+    twoWay: 'Either way',
+    twoWayTip: 'Toggle whether passing this step from either side counts',
     earlier: 'Earlier',
     later: 'Later',
     removeStep: 'Take it out of the course',
