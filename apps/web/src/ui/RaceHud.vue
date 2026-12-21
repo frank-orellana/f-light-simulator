@@ -29,21 +29,34 @@ watch(() => props.snapshot.missed, (missed) => {
 }, { immediate: true });
 onBeforeUnmount(() => { clearTimeout(goTimer); clearTimeout(missedTimer); });
 const big = computed(() => (props.snapshot.phase === 'countdown' ? String(props.snapshot.countdown) : showGo.value ? t.race.go : ''));
+const countTone = computed(() => (big.value === t.race.go ? 'go' : props.snapshot.countdown === 1 ? 'last' : ''));
 </script>
 
 <template>
   <div v-if="showMissed" class="race-missed" role="alert">{{ t.race.missed }}</div>
-  <div v-if="big" class="race-count" aria-live="assertive" :class="{ go: big === t.race.go }">{{ big }}</div>
+  <div v-if="big" class="race-count" aria-live="assertive">
+    <span :key="big" class="count-text" :class="countTone">{{ big }}</span>
+  </div>
 </template>
 
 <style scoped>
 .race-missed {
   position: fixed; top: 12%; left: 50%; transform: translateX(-50%); z-index: 6; pointer-events: none;
-  padding: 4px 12px; border-radius: 6px; background: #0009; color: #ffb36b; font: 600 14px/1.4 system-ui, sans-serif;
+  padding: 6px 16px; border-radius: 99px; border: 1px solid #ff5c5cbb; background: #2b0f12d8;
+  color: #ffb8b0; font: 700 15px/1.3 system-ui, sans-serif; box-shadow: 0 4px 16px #0008;
 }
 .race-count {
   position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; pointer-events: none;
-  color: #fff; font: 800 min(28vw, 220px)/1 system-ui, sans-serif; text-shadow: 0 4px 24px #000c;
 }
-.race-count.go { color: #6be39a; }
+.count-text {
+  color: #fff; font: 800 min(26vw, 200px)/1 system-ui, sans-serif; letter-spacing: 0.02em;
+  text-shadow: 0 4px 24px #000c, 0 0 2px #000;
+  animation: count-pop 240ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+.count-text.last { color: #ffb347; text-shadow: 0 4px 28px #ff8a3d66, 0 0 2px #000; }
+.count-text.go { color: #6be39a; text-shadow: 0 4px 32px #6be39a66, 0 0 2px #000; }
+@keyframes count-pop {
+  from { opacity: 0; transform: scale(1.32); }
+  to { opacity: 1; transform: scale(1); }
+}
 </style>
