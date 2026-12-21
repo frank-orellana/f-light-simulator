@@ -4,7 +4,7 @@
 // or a finished lesson or race, a drone's OSD in its FPV view, and a lesson's step or a race's
 // clock on a card to the left. Each is a canvas drawn into the scene, redrawn only when its
 // text changes. The remotes point at the menu: a laser from each, and the item it touches is the
-// one picked. In a lesson, an arrow over a remote's stick shows which way to move it.
+// one picked.
 //
 // The boards sit on the headset's seat (cameras.ts, seat), not on the head: they stay put as
 // the head turns, the readouts like a radio's screen in the hands or an instrument panel. They
@@ -14,13 +14,14 @@ import type { Ray } from '@babylonjs/core/Culling/ray';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { drawDroneOsd, type DroneOsdFrame } from '../ui/osd/droneOsd';
+import { drawRemotes } from './xrRemotesDrawing';
 import type { FlightRow } from '../ui/osd/flightRows';
 
 /** The menu over the paused flight: its items, the one picked, and how to pick. */
@@ -50,22 +51,19 @@ export interface VrCard {
   lines: readonly VrLine[];
   /** 0..1: the step's progress bar; none when undefined. */
   progress?: number;
+  /** The remotes drawn beside the text, what to move lit; and their names. */
+  remotes?: { cues: readonly VrRemoteCue[]; left: string; right: string };
 }
 
 /**
- * Which way to move a remote's stick (a lesson's control hint): its x (right +) or y (pulled
- * back +, as the xr-standard thumbstick reports) the way way says, or either way (0).
+ * Which way to move a remote's input (a lesson's control hint), shown on a drawing of the
+ * remotes on the card: its stick's x (right +) or y (pulled back +, as the xr-standard
+ * thumbstick reports) the way way says, or either way (0); or its trigger, pulled.
  */
-export interface VrStickCue {
+export interface VrRemoteCue {
   hand: 'left' | 'right' | 'none';
-  axis: 'x' | 'y';
+  input: 'x' | 'y' | 'trigger';
   way: 1 | -1 | 0;
-}
-
-/** A remote where the scene sees it: its stick's top, in the world. */
-export interface VrRemoteAt {
-  hand: 'left' | 'right' | 'none';
-  at: Vector3;
 }
 
 export interface VrPanelsFrame {
@@ -76,8 +74,6 @@ export interface VrPanelsFrame {
   cue?: VrLine;
   /** A lesson or race, under way or finished. */
   card?: VrCard;
-  /** Arrows over the remotes' sticks. */
-  sticks?: readonly VrStickCue[];
   /** Shown while the flight is paused. */
   menu?: VrMenu;
   /**
@@ -90,8 +86,8 @@ export interface VrPanelsFrame {
 /** Drawn after the scene, its depth cleared: never behind the cockpit or the scenery. */
 const PANEL_GROUP = 2;
 /** Where the readouts sit from the seat, m at full size: low and ahead, tilted to the eyes. */
-const READOUTS_AT = new Vector3(0, -0.3, 0.55);
-const READOUTS_TILT = 0.55;
+const READOUTS_AT = new Vector3(0.4, -0.3, 0.45);
+const READOUTS_TURN = Math.atan2(0.4, 0.45), READOUTS_TILT = 0.5;
 /** The menu: this far ahead of the head when it opens, at eye height. */
 const MENU_DISTANCE = 0.8;
 /** The readouts change every frame (speed, height): redrawn at most this often, ms. */
@@ -105,20 +101,19 @@ const DRONE_OSD_AT = new Vector3(0, 0, 1);
 const DRONE_OSD_WIDTH = 1.05, DRONE_OSD_SHAPE = 200 / 360;
 const DRONE_OSD_EVERY = 50;
 /**
- * The card: left of the readouts and as low, turned to the eyes, out of the way of the
- * sky ahead (docs/TRAINING.md, "WebXR placement & comfort rules"). Its timer runs: redrawn at
- * most this often, ms.
+ * The card (a lesson's step) follows the view lazily, as the pilot watches the aircraft and not
+ * the card: this far from the head, this far below eye level (rad), a little left of where the
+ * head faces; it stays put while the head turns less than CARD_MARGIN (rad) away, then glides
+ * back at CARD_EASE per second (docs/TRAINING.md, "WebXR placement & comfort rules"). Once the
+ * player has moved it (the grip), it stays where it was put. Its timer runs: redrawn at most
+ * every CARD_EVERY ms.
  */
-const CARD_AT = new Vector3(-0.42, -0.2, 0.5);
-const CARD_TURN = -Math.atan2(0.42, 0.5), CARD_TILT = 0.3;
+const CARD_DISTANCE = 0.6, CARD_DROP = 0.42, CARD_SIDE = -0.28, CARD_MARGIN = 0.45, CARD_EASE = 2.5;
 const CARD_EVERY = 100;
+/** The remotes drawing's arrows glide once in this long, ms. */
+const REMOTES_GLIDE = 900;
 /** A remote's laser while the menu is open: this thick, and this long when it misses, m at full size. */
 const LASER_WIDTH = 0.003, LASER_REACH = 1.5;
-/**
- * A stick's arrow: this tall, this far over the stick, m at full size; it glides its own
- * length the way to move, once every STICK_CYCLE ms.
- */
-const STICK_ARROW = 0.045, STICK_OVER = 0.045, STICK_CYCLE = 900;
 const ORANGE = '#ffb347', DIM = '#bcd', WHITE = '#fff', GREEN = '#7ef09a', RED = '#ff8080', BLUE = '#2f7de1';
 const TONES: Record<VrLine['tone'], string> = { plain: WHITE, dim: DIM, ok: GREEN, warn: ORANGE, bad: RED };
 
@@ -180,7 +175,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   const readoutsAt = new TransformNode('vr-readouts', scene);
   readoutsAt.parent = root;
   readoutsAt.position.copyFrom(READOUTS_AT);
-  readoutsAt.rotation.x = READOUTS_TILT;
+  readoutsAt.rotation.set(READOUTS_TILT, READOUTS_TURN, 0);
   const readouts = board(scene, 'vr-readouts', 0.34, 0.24, 768, readoutsAt);
   const menuAt = new TransformNode('vr-menu', scene);
   menuAt.parent = root;
@@ -194,11 +189,11 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   let droneDrawnAt = -Infinity;
   const cardAt = new TransformNode('vr-card', scene);
   cardAt.parent = root;
-  cardAt.position.copyFrom(CARD_AT);
-  cardAt.rotation.set(CARD_TILT, CARD_TURN, 0);
   const card = board(scene, 'vr-card', 0.4, 0.3, 1024, cardAt);
   card.mesh.setEnabled(false);
   let shownCard = '', cardDrawnAt = -Infinity;
+  /** Where the card faces from the head (rad), and whether the player has put it somewhere. */
+  let cardYaw: number | null = null, cardPinned = false, followedAt = performance.now();
 
   /** Where the menu's items are on its canvas, px: the first's top, each one's height. */
   const menuRows = { top: 0, height: 1, count: 0 };
@@ -219,89 +214,24 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   }
   const laserEnd = new Vector3();
 
+  /** Ray i's laser, length long (m in the world). */
+  function beam(ray: Ray, i: number, length: number, scale: number) {
+    ray.origin.addToRef(ray.direction.scale(length), laserEnd);
+    const mesh = laser(i);
+    mesh.setEnabled(true);
+    Vector3.CenterToRef(ray.origin, laserEnd, mesh.position);
+    mesh.lookAt(laserEnd);
+    mesh.scaling.set(LASER_WIDTH * scale, LASER_WIDTH * scale, length);
+  }
+
   /** The menu item ray touches, or null; shows its laser to the menu or into the distance. */
   function point(ray: Ray, i: number, scale: number): number | null {
     const hit = ray.intersectsMesh(menu.mesh);
     const uv = hit.hit ? hit.getTextureCoordinates() : null;
-    const length = hit.hit ? hit.distance : LASER_REACH * scale;
-    ray.origin.addToRef(ray.direction.scale(length), laserEnd);
-    const beam = laser(i);
-    beam.setEnabled(true);
-    Vector3.CenterToRef(ray.origin, laserEnd, beam.position);
-    beam.lookAt(laserEnd);
-    beam.scaling.set(LASER_WIDTH * scale, LASER_WIDTH * scale, length);
+    beam(ray, i, hit.hit ? hit.distance : LASER_REACH * scale, scale);
     if (!uv) return null;
     const row = Math.floor(((1 - uv.y) * menu.h - menuRows.top) / menuRows.height);
     return row >= 0 && row < menuRows.count ? row : null;
-  }
-
-  // The arrow drawn once pointing up (and a double one, up and down), turned to each way.
-  function arrowTexture(name: string, both: boolean) {
-    const texture = new DynamicTexture(name, { width: 128, height: 256 }, scene, true);
-    texture.hasAlpha = true;
-    const ctx = texture.getContext() as unknown as CanvasRenderingContext2D;
-    ctx.clearRect(0, 0, 128, 256);
-    ctx.fillStyle = GREEN;
-    ctx.strokeStyle = 'rgba(8, 14, 22, 0.9)';
-    ctx.lineWidth = 8;
-    const head = (tip: number, base: number) => {
-      ctx.beginPath();
-      ctx.moveTo(64, tip); ctx.lineTo(118, base); ctx.lineTo(84, base); ctx.lineTo(84, 128);
-      ctx.lineTo(44, 128); ctx.lineTo(44, base); ctx.lineTo(10, base); ctx.closePath();
-      ctx.stroke(); ctx.fill();
-    };
-    if (both) { ctx.save(); ctx.translate(0, 256); ctx.scale(1, -1); head(8, 80); ctx.restore(); }
-    else { ctx.beginPath(); ctx.rect(44, 120, 40, 120); ctx.stroke(); ctx.fill(); }
-    head(8, 80);
-    texture.update();
-    const material = new StandardMaterial(name, scene);
-    material.diffuseTexture = texture;
-    material.useAlphaFromDiffuseTexture = true;
-    material.emissiveColor = Color3.White();
-    material.disableLighting = true;
-    material.backFaceCulling = false;
-    return material;
-  }
-  const oneWay = arrowTexture('vr-stick-arrow', false), bothWays = arrowTexture('vr-stick-arrows', true);
-  /** Per arrow: a node facing the eyes over the stick, turned to the way, and the arrow gliding on it. */
-  const arrows: { at: TransformNode; turn: TransformNode; mesh: Mesh }[] = [];
-  function arrow(i: number) {
-    if (!arrows[i]) {
-      const at = new TransformNode(`vr-stick-${i}`, scene);
-      at.billboardMode = TransformNode.BILLBOARDMODE_ALL;
-      const turn = new TransformNode(`vr-stick-turn-${i}`, scene);
-      turn.parent = at;
-      const mesh = CreatePlane(`vr-stick-arrow-${i}`, { width: 0.5, height: 1 }, scene);
-      mesh.parent = turn;
-      mesh.isPickable = false;
-      mesh.renderingGroupId = PANEL_GROUP;
-      arrows[i] = { at, turn, mesh };
-    }
-    return arrows[i];
-  }
-  const up = new Vector3();
-
-  /** The arrows over the remotes' sticks for cues; none for a remote not seen. */
-  function showSticks(cues: readonly VrStickCue[], remotes: readonly VrRemoteAt[], scale: number, now: number) {
-    let n = 0;
-    Vector3.TransformNormalToRef(Vector3.UpReadOnly, seat.getWorldMatrix(), up);
-    up.normalize();
-    const glide = (now % STICK_CYCLE) / STICK_CYCLE;
-    for (const cue of cues) {
-      const remote = remotes.find((r) => r.hand === cue.hand);
-      if (!remote) continue;
-      const { at, turn, mesh } = arrow(n++);
-      at.setEnabled(true);
-      remote.at.addToRef(up.scale(STICK_OVER * scale), at.position);
-      at.scaling.setAll(STICK_ARROW * scale);
-      // Pulled back (y +) shows down, as the stick goes towards the player; x + shows right.
-      const angle = cue.axis === 'x' ? -Math.PI / 2 : Math.PI;
-      turn.rotation.z = cue.way === 0 ? (cue.axis === 'x' ? Math.PI / 2 : 0) : cue.way > 0 ? angle : angle + Math.PI;
-      mesh.material = cue.way === 0 ? bothWays : oneWay;
-      mesh.position.y = cue.way === 0 ? 0 : glide * 0.5;
-      mesh.visibility = cue.way === 0 ? 1 : 1 - glide * 0.6;
-    }
-    for (let i = n; i < arrows.length; i++) arrows[i].at.setEnabled(false);
   }
 
   let shownReadouts = '', shownMenu = '', drawnAt = -Infinity;
@@ -382,7 +312,11 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   function drawCard(l: VrCard) {
     const { ctx, w, h } = card;
     backdrop(ctx, w, h);
-    const pad = 44, width = w - 2 * pad;
+    const pad = 44, drawing = l.remotes ? 380 : 0, width = w - 2 * pad - drawing;
+    if (l.remotes) {
+      drawRemotes(ctx, w - pad - drawing, pad + 100, drawing, h - 2 * pad - 150, l.remotes.cues,
+        (performance.now() % REMOTES_GLIDE) / REMOTES_GLIDE, l.remotes);
+    }
     ctx.textAlign = 'left';
     ctx.fillStyle = WHITE;
     fitText(ctx, l.title, pad, pad + 44, width, 46, 700);
@@ -410,14 +344,71 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       const top = h - pad - 24;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
       ctx.beginPath();
-      ctx.roundRect(pad, top, width, 20, 10);
+      ctx.roundRect(pad, top, w - 2 * pad, 20, 10);
       ctx.fill();
       ctx.fillStyle = GREEN;
       ctx.beginPath();
-      ctx.roundRect(pad, top, Math.max(20, width * Math.min(1, l.progress)), 20, 10);
+      ctx.roundRect(pad, top, Math.max(20, (w - 2 * pad) * Math.min(1, l.progress)), 20, 10);
       ctx.fill();
     }
     card.texture.update();
+  }
+
+  /**
+   * Moving a board: a remote pointed at it and its grip held carries it at the same distance,
+   * turned to the head. While a grip is held its laser shows, to aim.
+   */
+  let drag: { node: TransformNode; ray: number; distance: number } | null = null;
+  let gripsWere: readonly boolean[] = [];
+  const toRoot = new Matrix(), carried = new Vector3();
+  const movable = [{ board: readouts, node: readoutsAt }, { board: card, node: cardAt }];
+  function carry(rays: readonly Ray[], grips: readonly boolean[], head: Vector3, scale: number): Set<number> {
+    const aiming = new Set<number>();
+    if (drag && !grips[drag.ray]) drag = null;
+    rays.forEach((ray, i) => {
+      if (!grips[i]) return;
+      aiming.add(i);
+      let length = LASER_REACH * scale;
+      for (const { board: b, node } of movable) {
+        if (!b.mesh.isEnabled(false)) continue;
+        const hit = ray.intersectsMesh(b.mesh);
+        if (!hit.hit) continue;
+        length = hit.distance;
+        if (!drag && !gripsWere[i]) {
+          drag = { node, ray: i, distance: hit.distance };
+          if (node === cardAt) cardPinned = true;
+        }
+        break;
+      }
+      beam(ray, i, drag?.ray === i ? drag.distance : length, scale);
+    });
+    gripsWere = grips;
+    if (!drag) return aiming;
+    const ray = rays[drag.ray];
+    ray.origin.addToRef(ray.direction.scale(drag.distance), carried);
+    root.computeWorldMatrix(true).invertToRef(toRoot);
+    Vector3.TransformCoordinatesToRef(carried, toRoot, carried);
+    drag.node.position.copyFrom(carried);
+    const tilt = drag.node.rotation.x;
+    drag.node.rotation.set(tilt, Math.atan2(carried.x - head.x / scale, carried.z - head.z / scale), 0);
+    return aiming;
+  }
+
+  /** The card low in the view, a little left, catching up with the head lazily. */
+  function follow(head: Vector3, facing: number, scale: number, now: number) {
+    const dt = Math.min(0.1, (now - followedAt) / 1000);
+    followedAt = now;
+    if (cardPinned) return;
+    if (cardYaw === null) cardYaw = facing;
+    let off = facing - cardYaw;
+    off = Math.atan2(Math.sin(off), Math.cos(off));
+    if (Math.abs(off) > CARD_MARGIN) cardYaw += (off - Math.sign(off) * CARD_MARGIN * 0.5) * Math.min(1, CARD_EASE * dt);
+    const yaw = cardYaw + CARD_SIDE;
+    const level = Math.cos(CARD_DROP) * CARD_DISTANCE;
+    cardAt.position.set(
+      head.x / scale + Math.sin(yaw) * level, head.y / scale - Math.sin(CARD_DROP) * CARD_DISTANCE, head.z / scale + Math.cos(yaw) * level,
+    );
+    cardAt.rotation.set(CARD_DROP, yaw, 0);
   }
 
   /** The menu in front of the head, level, facing it. */
@@ -435,7 +426,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
      */
     update(
       frame: VrPanelsFrame, scale: number, head: Vector3, facing: number, rays: readonly Ray[] = [],
-      remotes: readonly VrRemoteAt[] = [],
+      grips: readonly boolean[] = [],
     ): number | null {
       if (root.scaling.x !== scale) root.scaling.setAll(scale);
       const now = performance.now();
@@ -466,9 +457,11 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       }
       const coached = !!frame.card;
       if (card.mesh.isEnabled(false) !== coached) card.mesh.setEnabled(coached);
+      if (frame.card) follow(head, facing, scale, now);
       if (frame.card && now - cardDrawnAt >= CARD_EVERY) {
         const cardKey = JSON.stringify(frame.card);
-        if (cardKey !== shownCard) {
+        // The remotes' arrows glide: redrawn as often as the card may be.
+        if (cardKey !== shownCard || frame.card.remotes?.cues.length) {
           shownCard = cardKey;
           cardDrawnAt = now;
           drawCard(frame.card);
@@ -484,8 +477,8 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
         menu.mesh.computeWorldMatrix(true);
         rays.forEach((ray, i) => { pointed = point(ray, i, scale) ?? pointed; });
       }
-      lasers.forEach((beam, i) => { if (!frame.menu || i >= rays.length) beam.setEnabled(false); });
-      showSticks(open ? [] : frame.sticks ?? [], remotes, scale, now);
+      const aiming = open ? new Set<number>() : carry(rays, grips, head, scale);
+      lasers.forEach((mesh, i) => { if (i >= rays.length || (!frame.menu && !aiming.has(i))) mesh.setEnabled(false); });
       return pointed;
     },
     dispose() {
@@ -495,8 +488,6 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       card.dispose();
       for (const beam of lasers) beam.dispose();
       laserMaterial.dispose();
-      for (const a of arrows) { a.mesh.dispose(); a.turn.dispose(); a.at.dispose(); }
-      for (const m of [oneWay, bothWays]) { m.diffuseTexture?.dispose(); m.dispose(); }
       root.dispose();
     },
   };

@@ -40,8 +40,7 @@ import { createWorldAeroways } from './worldAeroways';
 import { createAirfieldAids, type AirfieldAids } from './airfieldAids';
 import { createPreviewMarkers } from './previewMarkers';
 import { createRadioScreen } from './radioScreen';
-import { createXrPanels, type VrPanelsFrame, type VrRemoteAt, type XrPanels } from './xrPanels';
-import type { WebXRInputSource } from '@babylonjs/core/XR/webXRInputSource';
+import { createXrPanels, type VrPanelsFrame, type XrPanels } from './xrPanels';
 import { buildCabin, type Cabin } from './cabin';
 import { isMovingPart, moveParts, PROP_DISC, type MovingModel } from './movingParts';
 import { mergeStillParts } from './stillParts';
@@ -535,20 +534,10 @@ export function startRenderer(
   const VR_EYE_FLOOR = 0.1;
   /** The headset's near clip at most this, m at the player's full size: nearer than every board. */
   const VR_NEAR = 0.3;
+  /** xr-standard: the grip is the second button (it moves boards in VR: xrPanels.ts). */
+  const XR_GRIP = 1;
   /** The remotes' pointing rays, kept from frame to frame. */
   const vrRays: Ray[] = [];
-  /** Each remote's stick on its model (the profile's thumbstick part), once the model is in. */
-  const vrSticks = new WeakMap<WebXRInputSource, AbstractMesh>();
-  function vrRemoteAt(remote: WebXRInputSource): VrRemoteAt {
-    let stick = vrSticks.get(remote);
-    if (!stick) {
-      stick = remote.motionController?.rootMesh?.getChildMeshes(false).find((m) => /thumbstick/i.test(m.name) && m.getTotalVertices() > 0);
-      if (stick) vrSticks.set(remote, stick);
-    }
-    // Without the model (not loaded yet), its grip, where the hand holds it.
-    const at = stick ? stick.getBoundingInfo().boundingBox.centerWorld : (remote.grip ?? remote.pointer).absolutePosition;
-    return { hand: remote.inputSource.handedness, at };
-  }
   /** The headset back to the seat: no offset, facing ahead; the head's tilt is kept. */
   function recentreHead(camera: WebXRCamera) {
     const tilt = camera.rotationQuaternion.toEulerAngles();
@@ -769,7 +758,8 @@ export function startRenderer(
           remote.getWorldPointerRayToRef(ray);
           ray.direction.normalize();
         });
-        vrPointed = vrPanels?.update(vrPanelsFrame, scale, vr.position, vr.rotationQuaternion.toEulerAngles().y, vrRays.slice(0, remotes.length), remotes.map(vrRemoteAt)) ?? null;
+        vrPointed = vrPanels?.update(vrPanelsFrame, scale, vr.position, vr.rotationQuaternion.toEulerAngles().y, vrRays.slice(0, remotes.length),
+          remotes.map((remote) => (remote.inputSource.gamepad?.buttons[XR_GRIP]?.value ?? 0) > 0.5)) ?? null;
         if (vrRecentre) recentreHead(vr);
         vrRecentre = false;
         // Near enough for the boards, which shrink with the player (0.5 m ahead at full size).

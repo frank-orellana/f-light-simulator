@@ -53,7 +53,7 @@ import { createInputs } from './input/sources';
 import { createXrRemotes, xrRemotes } from './input/xrRemotes';
 import { canEnterVr, enterVr } from './render/xr';
 import { createDroneFrames } from './ui/osd/droneFrame';
-import type { VrCard, VrLine, VrStickCue } from './render/xrPanels';
+import type { VrCard, VrLine, VrRemoteCue } from './render/xrPanels';
 import { raceDelta, raceTime } from './ui/raceTime';
 import { flightRows } from './ui/osd/flightRows';
 import { createTouchSticks } from './input/touch';
@@ -355,13 +355,19 @@ function vrLesson(): VrCard | undefined {
   const head: VrLine = s.phase === 'step_complete' ? { text: t.training.stepComplete, tone: 'ok' }
     : s.phase === 'failed' ? { text: s.failResetIn > 0 ? `${copy.fail} ${t.training.restartingIn(s.failResetIn)}` : copy.fail, tone: 'bad' }
       : { text: copy.prompt, tone: 'plain' };
+  const cues = running ? vrRemoteCues() : [];
+  // On the remotes, said as the drawing shows it (the throttle is on a trigger there).
+  const cue = cues.length && !copy.cueOk ? cues.map(remoteCueText).join(' · ') : copy.cue;
   const lines: VrLine[] = running ? [
-    { text: copy.cue, tone: copy.cueOk ? 'ok' : 'plain' },
+    { text: cue, tone: copy.cueOk ? 'ok' : 'plain' },
     { text: copy.hint, tone: 'dim' },
     { text: copy.warning, tone: 'warn' },
     { text: copy.detail, tone: 'dim' },
   ].filter((line): line is VrLine => !!line.text) : [];
-  return { title: copy.lesson, sub: `${copy.step} · ${copy.timer}`, head, lines, progress: running ? s.stepProgress : undefined };
+  return {
+    title: copy.lesson, sub: `${copy.step} · ${copy.timer}`, head, lines, progress: running ? s.stepProgress : undefined,
+    remotes: cues.length ? { cues, left: t.vrMenu.leftRemote, right: t.vrMenu.rightRemote } : undefined,
+  };
 }
 /** A race's card: the clock, lap and gate as osd/OsdRace.vue shows them, or the results. */
 function vrRace(): VrCard | undefined {
@@ -401,22 +407,30 @@ function vrRace(): VrCard | undefined {
   return { title: raceName.value, sub: where.join(' · '), head: { text: raceTime(s.time), tone: 'plain' }, lines: times };
 }
 /**
- * The lesson's control hint on the remotes: which hand's stick flies that control and which
- * way, from the player's setup (xr-standard: the thumbstick is axes 3 and 4, x then y).
+ * The lesson's control hint on the remotes: which hand's stick or trigger flies that control
+ * and which way, from the player's setup (xr-standard: the thumbstick is axes 3 and 4, x then
+ * y; the trigger the first button).
  */
-const XR_STICK_X = 2, XR_STICK_Y = 3;
-function vrSticks(): VrStickCue[] {
+const XR_STICK_X = 2, XR_STICK_Y = 3, XR_TRIGGER = 4;
+function vrRemoteCues(): VrRemoteCue[] {
   const s = trainingSnapshot.value;
   const hint = s?.phase === 'running' ? s.controlHint : null;
   if (!hint) return [];
   const control = hint.control === 'collective' ? 'throttle' : hint.control;
   if (control !== 'roll' && control !== 'pitch' && control !== 'yaw' && control !== 'throttle') return [];
-  return xrSource.bindings(control).flatMap(({ hand, binding }): VrStickCue[] => {
-    const axis = binding.channel === XR_STICK_X ? 'x' : binding.channel === XR_STICK_Y ? 'y' : null;
-    if (!axis) return [];
+  return xrSource.bindings(control).flatMap(({ hand, binding }): VrRemoteCue[] => {
+    const input = binding.channel === XR_STICK_X ? 'x' : binding.channel === XR_STICK_Y ? 'y'
+      : binding.channel === XR_TRIGGER ? 'trigger' : null;
+    if (!input) return [];
     const way = hint.direction === 0 ? 0 : binding.sign * Math.sign(hint.direction) > 0 ? 1 : -1;
-    return [{ hand, axis, way }];
+    return [{ hand, input, way }];
   });
+}
+function remoteCueText(cue: VrRemoteCue): string {
+  const left = cue.hand === 'left';
+  if (cue.input === 'trigger') return t.vrMenu.remoteTrigger(left);
+  const dir = cue.input === 'x' ? (cue.way === 0 ? '◄ ►' : cue.way > 0 ? '►' : '◄') : (cue.way === 0 ? '▲ ▼' : cue.way > 0 ? '▼' : '▲');
+  return t.vrMenu.remoteStick(left, dir);
 }
 /** GO stays up this long after a race's countdown, s of race clock (RaceHud.vue's moment). */
 const VR_GO = 0.9;
@@ -482,7 +496,6 @@ function stepVrPanels(input: Controls) {
     drone,
     alert: open ? undefined : vrAlert(),
     cue: open ? undefined : vrCue(),
-    sticks: open ? undefined : vrSticks(),
     card,
     menu: open ? {
       title: paused ? t.vrMenu.title : card!.head.text,
