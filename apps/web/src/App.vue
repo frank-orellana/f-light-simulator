@@ -553,7 +553,7 @@ function stepVrPanels(input: Controls) {
     rows: drone || lessonMinimal.value ? [] : flightRows(profile.value.osd, status, controls),
     drone,
     alert: open ? undefined : vrAlert(),
-    cue: open ? undefined : vrCue(),
+    cue: open || lessonMinimal.value ? undefined : vrCue(), // a minimal lesson's banner says it
     card,
     menu: open ? {
       title: paused ? t.vrMenu.title : card!.head.text,
@@ -616,6 +616,8 @@ let lastLessonStepView: View | null = null;
 let applyingTrainingView = false;
 /** The lesson holds its steps' view (LessonDefinition.lockView: the controller lesson). */
 let trainingViewLocked = false;
+/** A lesson holding its view (the controller lesson) may fly the chase in VR: the comfort chase (render/cameras.ts). */
+const vrLessonChase = ref(false);
 
 watch(view, (next) => {
   if (!trainingRunner || applyingTrainingView) return;
@@ -682,6 +684,7 @@ function stopTraining() {
   trainingRunner = null;
   trainingSnapshot.value = null;
   trainingViewLocked = false;
+  vrLessonChase.value = false;
   lessonPilot = null;
   trainingUnlocked.value = [];
   trainingUserChangedView = false;
@@ -699,6 +702,7 @@ function startTraining(choice: FlightChoice): boolean {
   reportLessonEnd(); // another lesson picked during this one
   session.startAt = undefined; // lessons place the aircraft themselves
   trainingViewLocked = !!lesson.lockView;
+  vrLessonChase.value = !!lesson.lockView;
   const runner = new TrainingRunner(
     lesson,
     session.map,
@@ -1089,10 +1093,12 @@ const flownLook = computed(() => (flown.value ? findAircraft(flown.value)?.fligh
 const flownViews = computed(() => {
   const spec = flown.value ? findAircraft(flown.value) : undefined;
   const views = spec ? viewsOf(spec) : VIEWS;
-  return inVr.value ? views.filter((v) => v !== 'chase') : views;
+  return inVr.value && !vrLessonChase.value ? views.filter((v) => v !== 'chase') : views;
 });
 // However it was chosen (a key, a switch, the outside toggle), Chase is not flown in VR.
-watch([view, inVr], () => { if (inVr.value && view.value === 'chase') view.value = flownViews.value[0] ?? 'ground'; });
+watch([view, inVr], () => {
+  if (inVr.value && view.value === 'chase' && !vrLessonChase.value) view.value = flownViews.value[0] ?? 'ground';
+});
 // However it was chosen (a swap to it mid-flight, a lesson), a full-size aircraft is never seen from an RC
 // pilot; only the bench still measures from there (its ground view is the worst case for trees).
 watch([view, flown], () => {
