@@ -4,6 +4,7 @@ const HOW_WAY_EN: Record<HowWay, string> = { up: 'up', down: 'down', left: 'left
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const en = {
   title: 'f-light simulator',
+  vrEmulator: { legend: 'Emulated headset · drag: look around · click: trigger · right button: grip · Esc: pause · keys: fly' },
   treeTrial: { title: 'Trees', game: 'Game', blender: 'Blender', focusOak: 'Focus oak', focusPine: 'Focus pine' },
   noController: 'No radio detected. Move a stick or press a switch.',
   returnToField: (seconds: number) => `Return to the flying zone in ${seconds}…`,

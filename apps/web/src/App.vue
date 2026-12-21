@@ -455,6 +455,7 @@ function vrRace(): VrCard | undefined {
 const XR_STICK_X = 2, XR_STICK_Y = 3, XR_TRIGGER = 4;
 function vrRemoteCues(): VrRemoteCue[] {
   const s = trainingSnapshot.value;
+  if (showingPause.value) return [{ hand: 'left', input: 'menu', way: 0 }];
   const hint = s?.phase === 'running' ? s.controlHint : null;
   if (!hint) return [];
   const control = hint.control === 'collective' ? 'throttle' : hint.control;
@@ -607,6 +608,8 @@ let trainingRunner: TrainingRunner | null = null;
 const trainingSnapshot = ref<TrainingSnapshot | null>(null);
 // The pause menu opened: a lesson's step teaching it passes ("Your controller").
 watch(flying, (now) => { if (!now) trainingRunner?.notePause(); });
+/** A lesson's step is showing where pause is ("Your controller"): the Menu button and its key light up. */
+const showingPause = computed(() => trainingSnapshot.value?.phase === 'running' && trainingSnapshot.value.banner === 'pause');
 /** The lesson shows no flight readouts (the player watches the aircraft). */
 const lessonMinimal = computed(() => trainingSnapshot.value?.hud === 'minimal');
 const trainingUnlocked = ref<AchievementSpec[]>([]);
@@ -2135,6 +2138,7 @@ onErrorCaptured((_err, instance) => {
   <InGameMenu
     v-if="flying && !previewSlug" v-model:view="view" v-model:speed="speed"
     :speeds="SPEEDS" :fpv="flownFpv" :views="flownViews" :training="!!trainingSnapshot" :race="!!raceSnapshot"
+    :beckon="showingPause"
     @menu="flying = false" @reset="reset"
   />
 

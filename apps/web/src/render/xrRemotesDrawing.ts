@@ -35,13 +35,29 @@ export function drawRemotes(
     ctx.fill();
     ctx.stroke();
     // The stick.
-    const stick = mine.find((c) => c.input !== 'trigger');
+    const stick = mine.find((c) => c.input === 'x' || c.input === 'y');
     ctx.fillStyle = stick ? LIT : '#5b6b7c';
     ctx.beginPath();
     ctx.arc(cx, cy, r * 0.32, 0, Math.PI * 2);
     ctx.fill();
     if (stick) arrows(ctx, cx, cy, r, stick, phase);
     if (trigger) pullArrow(ctx, cx, cy - r * 1.3, r, phase);
+    // The Menu button, below and left of the stick (the left remote's ≡), pulsing when asked for.
+    const menu = mine.some((c) => c.input === 'menu');
+    if (hand === 'left') {
+      ctx.fillStyle = menu ? LIT : '#5b6b7c';
+      ctx.beginPath();
+      ctx.arc(cx - r * 0.55, cy + r * 0.55, r * 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      if (menu) {
+        ctx.strokeStyle = LIT;
+        ctx.globalAlpha = 1 - phase;
+        ctx.beginPath();
+        ctx.arc(cx - r * 0.55, cy + r * 0.55, r * (0.18 + 0.25 * phase), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
     ctx.fillStyle = TEXT;
     ctx.font = `600 ${Math.round(r * 0.36)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';

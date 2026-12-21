@@ -6,6 +6,7 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const es: Messages = {
   title: 'f-light simulator',
+  vrEmulator: { legend: 'Visor emulado · arrastra: mirar · clic: gatillo · botón derecho: agarre · Esc: pausa · teclas: volar' },
   treeTrial: { title: 'Árboles', game: 'Juego', blender: 'Blender', focusOak: 'Enfocar roble', focusPine: 'Enfocar pino' },
   noController: 'No se detecta el radio. Mueve un stick o acciona un interruptor.',
   returnToField: (seconds: number) => `Vuelve a la zona de vuelo en ${seconds}…`,
