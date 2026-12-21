@@ -83,7 +83,7 @@ const banner = computed(() => (props.snapshot.phase === 'failed' ? copy.value.fa
   </Transition>
 
   <div
-    v-if="snapshot.phase === 'running' && snapshot.liveCue && copy.live"
+    v-if="!minimal && snapshot.phase === 'running' && snapshot.liveCue && copy.live"
     class="center-cue"
     :class="snapshot.liveCue.tone"
     aria-live="polite"
@@ -96,7 +96,7 @@ const banner = computed(() => (props.snapshot.phase === 'failed' ? copy.value.fa
 <style scoped>
 /* "Your controller": the big message, the scene change's fade. */
 .banner {
-  position: fixed; left: 50%; top: 16vh; transform: translateX(-50%); z-index: 6;
+  position: fixed; left: 50%; top: 22vh; transform: translateX(-50%); z-index: 6;
   margin: 0; max-width: min(90vw, 26em); text-align: center; pointer-events: none;
   font-family: Barlow, system-ui, sans-serif; font-weight: 700; font-size: clamp(22px, 4.6vh, 44px); line-height: 1.15;
   color: #f4f6f8; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.9);
@@ -104,7 +104,10 @@ const banner = computed(() => (props.snapshot.phase === 'failed' ? copy.value.fa
 .banner-enter-active, .banner-leave-active { transition: opacity 250ms ease; }
 .banner-enter-from, .banner-leave-to { opacity: 0; }
 .scene-fade { position: fixed; inset: 0; z-index: 5; background: #000; pointer-events: none; }
-.training-hud.minimal { min-width: 0; }
+.training-hud.minimal {
+  /* Top left, out of the way of the airplane and the banner (docs/TRAINING.md, "Card"). */
+  left: max(12px, env(safe-area-inset-left)); transform: none; width: auto; max-width: min(420px, calc(100vw - 24px));
+}
 /* Below the in-game quick buttons, so nothing covers them. */
 .training-hud {
   position: fixed;
