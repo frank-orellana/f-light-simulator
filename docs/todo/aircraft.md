@@ -85,14 +85,11 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead
       (RACING.md, "Multiplayer").
 - [ ] Mission mode (via `Simulation.on` events):
-      - [ ] Play missions in the game: the core runner (DONE.md) is not wired in yet.
       - [ ] Rescues: a rescue mission to play (the runner's slow hover is in, DONE.md).
       - [ ] Deliveries: a delivery mission to play (the runner's load and unload are in, DONE.md).
       - [ ] Pursuit: a pursuit mission to play, its target drawn (the runner's pursuit is in, DONE.md).
       - [ ] Air shows: a show to fly, its figures shown (the runner's loops and rolls are in, DONE.md).
-      - [ ] Engine failure landing (2026-12-18, Frank): a mission to play, the throttle closed in the
-        game from the runner's signal (the runner's engine failure is in, DONE.md); a helicopter
-        needs its model's own engine out for an autorotation.
+      - [ ] Engine failure landing for helicopters: a helicopter needs its model's own engine out for an autorotation.
 - [ ] Radio screen follow-ups:
       - [ ] Tune the analog snow's range (250 to 900 m, an estimate).
       - [ ] A tilted 3D radio held in front of the Ground camera (the video as its screen

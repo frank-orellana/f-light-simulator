@@ -23,6 +23,8 @@ import { AIRPLANE_RESPAWN_SPEED, RaceRunner, type RaceSnapshot } from '@f-light/
 import { findTrack, isTestTrack, raceAircraft, setTestTrack } from '@f-light/core/race/tracks';
 import { parseTrack } from '@f-light/core/race/track';
 import { readTestTrackHash } from '@f-light/core/editor/testRun';
+import { findMission } from '@f-light/core/mission/missions';
+import { MissionRunner, withEngineOut, type MissionSnapshot } from '@f-light/core/mission/runner';
 import { ghostPose, LapRecorder, type Ghost } from '@f-light/core/race/recording';
 import { gateMiddle, gateSolids } from '@f-light/core/gates';
 import { stallWarning } from '@f-light/core/flightModel';
@@ -98,6 +100,8 @@ import TrainingSummary from './ui/TrainingSummary.vue';
 import RaceHud from './ui/RaceHud.vue';
 import BuildTag from './ui/BuildTag.vue';
 import RaceSummary from './ui/RaceSummary.vue';
+import MissionHud from './ui/MissionHud.vue';
+import MissionSummary from './ui/MissionSummary.vue';
 import { knownModelName, savedControllerLabel } from './ui/controllerName';
 import { guardBackButton, pressEscape } from './platform/backButton';
 
@@ -1029,6 +1033,49 @@ function restartRace() {
   reportRaceStart(raceRunner);
 }
 
+let missionRunner: MissionRunner | null = null;
+let detachMission: (() => void) | null = null;
+const missionSnapshot = ref<MissionSnapshot | null>(null);
+const missionId = computed(() => missionRunner?.mission.id ?? '');
+const missionDone = computed(() => !!missionSnapshot.value && missionSnapshot.value.phase !== 'flying');
+
+function stopMission() {
+  detachMission?.();
+  detachMission = null;
+  missionRunner = null;
+  missionSnapshot.value = null;
+}
+
+/** Starts the chosen mission on the loaded map; false (and no mission) when the choice is not one. */
+function startMission(choice: FlightChoice): boolean {
+  const mission = choice.mode === 'mission' ? findMission(choice.track ?? '') : undefined;
+  if (!mission || mission.map !== session.map.id) {
+    stopMission();
+    return false;
+  }
+  stopMission();
+  const { position, heading, agl, speed } = mission.start;
+  const ground = groundAt(position[0], position[2]);
+  const at: Vec3 = [position[0], ground, position[2]];
+  session.startAt = { position: at, heading };
+  session.resetTo(at, heading, agl !== undefined || speed !== undefined ? { agl, speed } : undefined);
+  const runner = new MissionRunner(mission, session.sim.time);
+  detachMission = runner.attach(session.sim, RACER);
+  runner.on((e) => {
+    const cue = e.type === 'objective' ? 'gate' : e.type === 'complete' ? 'finish'
+      : e.type === 'engineFailure' || e.type === 'failed' ? 'missed' : undefined;
+    if (cue) sound.play(cue, profile.value.soundVolume);
+  });
+  missionRunner = runner;
+  missionSnapshot.value = runner.snapshot(session.sim.time);
+  return true;
+}
+
+function restartMission() {
+  if (!missionRunner) return;
+  startMission({ ...profile.value.flight, mode: 'mission', track: missionRunner.mission.id });
+}
+
 function startNextLesson(tutorialId: string) {
   const spec = findTutorial(tutorialId);
   fly({
@@ -1039,10 +1086,11 @@ function startNextLesson(tutorialId: string) {
   }).catch(reportAsyncError);
 }
 
-/** Reset (R, the quick button or a controller's reset): restarts the run, a lesson or race too. */
+/** Reset (R, the quick button or a controller's reset): restarts the run, a lesson, race or mission too. */
 const reset = () => {
   recentreView();
   if (raceRunner) restartRace();
+  else if (missionRunner) restartMission();
   else if (trainingRunner) replayLesson();
   else {
     session.reset();
@@ -1407,11 +1455,14 @@ async function startFlight(choice: FlightChoice) {
   await useMap(choice.map);
   useAircraft(choice.aircraft);
   prepareGroundStart();
-  if (startTraining(choice)) stopRace();
-  else {
+  if (startTraining(choice)) {
+    stopRace();
+    stopMission();
+  } else {
     const spec = findAircraft(choice.aircraft);
     view.value = spec ? startViewOf(spec) : 'ground';
     startRace(choice);
+    startMission(choice);
   }
   flying.value = true;
   hasFlown.value = true;
@@ -1668,7 +1719,7 @@ function padMenu(running: boolean, input: Controls) {
   const confirmDown = !!gp?.buttons[0]?.pressed;
   if (confirmDown && !lastPadConfirm) {
     if (nav) startMenuRef.value?.confirm();
-    else if (flying.value && (raceDone.value || trainingComplete.value) && !settingsOpen.value && !calibrating.value) {
+    else if (flying.value && (raceDone.value || trainingComplete.value || missionDone.value) && !settingsOpen.value && !calibrating.value) {
       (document.activeElement as HTMLElement | null)?.click();
     }
   }
@@ -1744,7 +1795,7 @@ function frame(elapsed: number) {
   // Paused while a menu or completion overlay covers the screen.
   if (raceLoading.value && flying.value) settleRace(elapsed);
   let running = flying.value && !vrGuideOpen.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
-    && !raceDone.value && !raceLoading.value;
+    && !raceDone.value && !raceLoading.value && !missionDone.value;
   padMenu(running, input);
   running &&= flying.value;
   // Reset and view buttons or switches: once per move to on, never while a menu is open
@@ -1777,11 +1828,17 @@ function frame(elapsed: number) {
   }
   // A long frame (a hitch, a hidden tab) is cut short, then sped up (MAX_ADVANCE).
   const stepDt = Math.min(elapsed, 0.1) * speed.value;
-  // A standing start holds the controls at idle through the countdown.
+  // A standing start holds the controls at idle through the countdown; an engine-out mission cuts the throttle.
   const flightControls = trainingRunner && running ? trainingRunner.filterControls(controls, session.aircraft.state, stepDt)
-    : raceSnapshot.value?.holdControls ? NEUTRAL : controls;
+    : raceSnapshot.value?.holdControls ? NEUTRAL
+    : missionRunner?.engineOut ? withEngineOut(controls)
+    : controls;
   // A lesson's step can hold the world still while it shows a control (the controls still read).
   session.update(stepDt, flightControls, running && !trainingSnapshot.value?.freeze);
+  if (missionRunner && running) {
+    missionRunner.update(session.sim.time, session.aircraft.state);
+    missionSnapshot.value = missionRunner.snapshot(session.sim.time);
+  }
   taxiing.value = realisticPlane.value && session.aircraft.state.onGround;
   if (raceRunner) {
     const time = session.sim.time;
@@ -2238,7 +2295,7 @@ onErrorCaptured((_err, instance) => {
 
   <InGameMenu
     v-if="flying && !previewSlug" v-model:view="view" v-model:speed="speed"
-    :speeds="SPEEDS" :fpv="flownFpv" :views="flownViews" :training="!!trainingSnapshot" :race="!!raceSnapshot"
+    :speeds="SPEEDS" :fpv="flownFpv" :views="flownViews" :training="!!trainingSnapshot" :race="!!raceSnapshot" :mission="!!missionSnapshot"
     :beckon="showingPause" :assist="flownLevel" :assist-by-switch="status.assistBySwitch"
     @menu="flying = false" @reset="reset" @cycle-assist="cycleAssist"
   />
@@ -2247,7 +2304,7 @@ onErrorCaptured((_err, instance) => {
 
   <Osd
     v-if="(flying && !previewSlug) || editingLayout" :osd="osdShown" :aircraft="osdAircraft" :editing="editingLayout" :view="view"
-    :hide-crash="!!trainingSnapshot" :race-crash="raceCrash" :lesson="!!trainingSnapshot"
+    :hide-crash="!!trainingSnapshot || !!missionSnapshot" :race-crash="raceCrash" :lesson="!!trainingSnapshot"
     :leaving="leavingLayout" :race="raceSnapshot && !raceDone ? raceSnapshot : undefined" :race-pb="racePb?.bestLap"
     :stick-mode="profile.stickMode"
     @move="moveOsdItem" @scale="scaleOsdItem" @reset="resetOsdLayout" @done="finishLayout"
@@ -2292,6 +2349,11 @@ onErrorCaptured((_err, instance) => {
     :laps="raceRunner.laps(RACER)" :result="raceRunner.result(RACER)" :best="raceRunner.bestLap(RACER)"
     :pb="racePb" :new-best="raceNewBest"
     @again="restartRace" @menu="flying = false"
+  />
+  <MissionHud v-if="flying && missionSnapshot && !missionDone" :mission-id="missionId" :snapshot="missionSnapshot" />
+  <MissionSummary
+    v-if="flying && missionSnapshot && missionDone" :mission-id="missionId" :snapshot="missionSnapshot"
+    @again="restartMission" @menu="flying = false"
   />
 
   <AircraftSetupScreen
