@@ -142,14 +142,16 @@ To make lessons usable in Quest 3 and PC VR without motion sickness or neck stra
      as a small kneeboard or co-pilot-side glareshield tablet, moving cleanly with the cabin.
    - **FPV view (drones):** curved virtual-goggle HUD strip at a comfortable focal distance
      (~2 m) inside the FPV frame, matching real FPV goggle OSD placement.
-2. **Never force Chase view in WebXR.** Chase view is disabled in VR due to motion
-   sickness (see `TODO.md` "Quest 3 immersive VR"). Every lesson's recommended view is
-   `ground` (RC) or `cockpit` (full-size and FPV).
+2. **Never force Chase view in WebXR**, except the comfort chase of "Your controller"
+   (it follows without turning, and fades before the aircraft turns far; Frank tries it
+   first). Chase view is otherwise disabled in VR due to motion sickness. Every other
+   lesson's recommended view is `ground` (RC) or `cockpit` (full-size and FPV).
 3. **No auto-zoom or forced camera rotation in VR Ground view.** On a flat screen, Ground
    view turns and zooms the camera to track the RC model (`render/cameras.ts`). In WebXR,
    the headset controls gaze directly, so RC lessons keep markers and flight envelopes
    within comfortable naked-eye distance of `FieldMap.pilot` (~15–150 m).
-4. **Keep step copy short.** One concise sentence per step (≤ 65 characters where possible)
+4. **Keep step copy short.** One concise sentence per step (≤ 65 characters where possible;
+   a banner about 8 words, see "Your controller")
    so it fits cleanly on both a narrow portrait phone and a low-resolution `DynamicTexture`
    board in VR.
 
@@ -415,33 +417,214 @@ All spatial visuals are owned by one lightweight Babylon module updated each fra
 
 ## Your controller: the first lesson of every track (Frank, 2026-12-21)
 
-Usability comes first. Before any flying skill, each track opens with a lesson on the player's
-own controller: what moves what. It is the same for every input (keyboard, gamepad, radio,
-touch, the headset's remotes) and on a flat screen and in VR alike.
+> **For agents.** This section is the design of the first lesson. It is written to be built in
+> small commits by any agent: read "The screenplay" for what the player sees, "What each layer
+> looks like" for how, then build "Build order" one item at a time. Do not add text the
+> screenplay does not have: the lesson's whole point is that the player is not reading.
 
-- **One per track** (`<track>-controller`, first in `tutorials.json`): rcPlane, realPlane,
-  rcHeli, realHeli and fpvDrone. The RC airplane's meet-rudder, -elevator and -ailerons steps
-  (and the tourer's control checks) move here from `rc-plane-controls` / `real-plane-cockpit`.
-- **Chase view, held:** the whole lesson is seen from behind the aircraft, and the view can't
-  be changed (`LessonDefinition.lockView`): trying shows a short notice ("This lesson stays in
-  the chase view"). In VR, which has no chase view, the headset sits still just behind and
-  beside the aircraft instead (the step's pilot spot), so nothing moves the head.
-- **Steps:** each control in turn (move it, see the surface or rotor move: the pulsing
-  callouts), then the throttle (or collective), then a little free movement: roll a few metres
-  (an airplane), lift off and set down (a helicopter or drone), and the lesson ends.
-- **Shown on the player's own controller** (the step's control hint, read through the
-  player's setup, never a fixed layout):
-  - keyboard: the keys to press, lit on a small key diagram;
-  - gamepad, radio, touch: the stick to move and which way, on a drawing of two sticks (the
-    on-screen sticks already light up);
-  - VR remotes: a drawing of the two remotes on the lesson board with the stick or trigger to
-    move and an animated arrow, where the player is looking (not on the real remotes: arrows
-    there were confusing while watching the aircraft).
-- **The taxi lesson** (`rc-plane-controls`, later renamed `rc-plane-taxi`) keeps its taxi
-  gates and stop box. It starts in the chase view, then a second part "now from the ground,
-  as an RC pilot" switches to the ground view (RC airplanes only).
-- **Views per lesson:** a lesson or a step may start in the chase view and still let the
-  player change it (`StepView`, as today); only the controller lesson holds it.
+Usability comes first. Before any flying skill, each track opens with a lesson on the player's
+own controller: what moves what. It is the same lesson for every input (keyboard, gamepad,
+radio, touch, the headset's remotes), on a flat screen and in VR. The RC airplane's
+(`rc-plane-controller`) is designed here first; the other four tracks follow its pattern once
+Frank has played it (a helicopter or drone uses its own controls and "roll" for "bank").
+
+### Principles (from Frank's notes and VR onboarding guidance)
+
+- **Show, don't tell.** Every control is taught by showing it, not describing it: the control
+  moves on a picture of the player's own controller, then the player moves it, then the
+  aircraft part moves with it. A player who reads nothing still finishes the lesson.
+- **One control at a time**, each in the same rhythm (a *beat*):
+  1. **Show:** a big message names the action in a few words; the world is paused; the
+     controller picture plays the movement in a loop.
+  2. **Try:** as soon as the player moves that control, the picture stops looping and follows
+     the player's hand instead (a mirror), and the part on the aircraft glows and moves.
+  3. **Apply:** the world runs again and the aircraft answers.
+  4. **Notice:** one short line points at what just happened (at most one per control).
+  5. **Done:** "Good!", a second, and a fade to the next scene.
+- **Few words, big.** At most about 8 words per message. Nothing to read longer than a line;
+  no paragraphs anywhere. The present "text guide" (`vrGuide()` in `App.vue`, the remotes'
+  guide card) is replaced by this lesson and is removed.
+- **Look at the aircraft, not at the text.** The player watches the aircraft; everything they
+  need sits near it: the instruction card just above and to the left of it, labels on the
+  aircraft itself, the controller picture on the card. The flight readouts are hidden in this
+  lesson.
+- **Only what is taught works.** Controls not yet taught are held (an autopilot flies them);
+  the view can't be changed (a short notice says so); Pause (Menu or Esc), Skip step and Leave
+  always work.
+- **Forgiving.** Nothing fails hard: off course, too slow or too long (1:30 a scene) fades back
+  to the start of the scene. Rings are wide and not solid.
+
+Advice on Frank's notes (points to change or watch):
+- **The rudder line is backwards.** With the stick right, the rudder's back edge swings right
+  (seen from behind), which pushes the tail left and the nose right: the rudder moves *with*
+  the turn. Use "See the rudder swing right? It turns the nose right." The surprising ones are
+  the elevator (pull the stick *down* for nose *up*) and the ailerons (one goes up, the other
+  down): the notice lines go there.
+- **Chase view in VR** (scenes 1–8 are flown seen from behind): a camera that follows a moving
+  aircraft makes many people sick. It is acceptable only as a *comfort chase*: the viewpoint
+  moves with the aircraft but never turns (it keeps the heading it had when the scene began),
+  follows smoothly, and the scene fades and resets before the aircraft turns far. Scenes
+  where the aircraft turns a lot (7, 8) have the viewpoint stay put instead and watch the
+  aircraft fly around it, like a spectator. Frank tries this first; if it is not comfortable,
+  VR plays those scenes from a fixed viewpoint beside the runway.
+- **Words are not needed for "pause and look"**: freezing the world while the controller is
+  shown already does it.
+- **Sound and touch help more than words in VR**: a soft chime on each "Good!", and the remote
+  to use buzzes once when a beat shows it (WebXR `gamepad.hapticActuators[0].pulse`). A voice
+  reading the big messages is the best guide of all (later; record or synthesise per language).
+
+### The screenplay (RC airplane, `rc-plane-controller`)
+
+Each row is a lesson step (one beat or part of one). "Banner" is the big message; "card" is
+the instruction card by the aircraft; "tag" is the label on the aircraft. Text in quotes is
+the English copy (keys `rcPlaneController.*`; Spanish alongside).
+
+| # | Scene | Banner | Card (picture) | Tag | Goal to advance | Then |
+|---|---|---|---|---|---|---|
+| 1 | Runway, still, chase view. Frozen. | "Let's get started!" | — | — | 2.5 s | — |
+| 1b | Same. Frozen. | "Pause any time: the Menu button" | Menu shown | — | the pause menu opened and closed (pointing at Resume with the trigger, or Menu again) | "Good!" |
+| 2 | Same. Frozen. | "Power: pull the left trigger" | throttle shown | Propeller: "Power" | throttle ≥ 0.5, 0.3 s (try) | — |
+| 3 | Same. Runs. Throttle works. | "Now on the plane: pull it" | throttle mirrored | — | speed ≥ 5 m/s | "Good!" → fade |
+| 4 | In the air: 60 m up, 15 m/s, level, runway heading; autopilot holds speed, height and wings. Frozen. | "Turn the nose: left stick, left and right" | yaw shown | Rudder: "Watch the tail fin" | yaw moved (try) | runs |
+| 5 | Same, runs. | "Move it right" | yaw mirrored | same | yaw ≥ +MEET, 0.5 s | notice: "See the rudder swing right? The nose follows." 2.5 s |
+| 6 | Same. | "Now left" | yaw mirrored | same | yaw ≤ −MEET, 0.5 s | "Good!" → fade, back to the scene's start |
+| 7 | Same start. Frozen. | "Nose up: pull the right stick down" | pitch (down) shown | Elevator: "Watch the tail" | pitch ≥ +MEET (try) | runs |
+| 8 | Runs. | "Pull it down: the nose goes up" | pitch mirrored | same | pitch ≥ +MEET, 0.5 s; or climbed 5 m | notice: "Down for up: like pulling back on a plane." 2.5 s |
+| 9 | Runs. | "Now push it up: the nose goes down" | pitch mirrored | same | pitch ≤ −MEET, 0.5 s | "Good!" → fade, reset |
+| 10 | Same start. Frozen. | "Bank: right stick, left and right" | roll shown | Ailerons: "Watch the wing tips" | roll moved (try) | runs |
+| 11 | Runs. | "Bank right" | roll mirrored | same | bank ≥ 20° right | notice: "One aileron up, one down: the wings tilt." 2.5 s |
+| 12 | Runs. | "Now bank left" | roll mirrored | same | bank ≥ 20° left | "Good!" → fade, reset |
+| 13 | Same start. Runs; autopilot holds speed and height only. | "To turn: bank, and a little rudder" | roll + yaw shown together | — | heading changed 90° | "Good!" → fade |
+| 14 | Same start, three rings ahead: one bending left, two bending right. | "Put it together: fly through the rings" | all three mirrored | — | three rings (wide, soft) | "Good!" → fade |
+| 15 | Ground view (the RC pilot's spot), the plane on the strip in front. Frozen. | "Now as an RC pilot" | — | — | 2.5 s | — |
+| 16 | Runs; autopilot holds nothing. | "Full power: pull the left trigger" | throttle | — | throttle ≥ 0.9 | — |
+| 17 | Runs. | "Then nose up: right stick down" | pitch | — | lift off, 3 m up | "You flew!" → lesson complete |
+
+Notes:
+- **Scenes 4–14 time out at 1:30**, fading back to the scene's start ("Let's try that again",
+  banner). Leaving the area (500 m) or crashing does the same.
+- **The steps between fades reset the aircraft** (`checkpoint` with `teleportOnEnter`), so the
+  player never has to recover from where the last scene left them.
+- **The words name the player's own controller** (see "The controller picture"): "left
+  trigger" is for the remotes; a radio says "left stick up", a gamepad its button names, a
+  keyboard its keys ("Power: press W"). The banner and card come from `trainingCopy.ts`,
+  which already knows the input kind and the player's bindings.
+- **Scene 1b teaches getting around**: the pause menu is where Resume, Reset, Skip step,
+  View and Leave VR live, pointed at with either remote and chosen with its trigger; opening it
+  once is the whole lesson in it. On a flat screen the same beat shows Esc (or the gamepad's
+  Menu, from its mapping).
+- **Taxi, landing and the rest** are later lessons, in the same style (banners, tags, the
+  picture), assuming the player knows this lesson. The taxi lesson (`rc-plane-controls`)
+  keeps its gates and stop box, first in the chase view, then "Now as an RC pilot" in the
+  ground view (RC airplanes only).
+
+### What each layer looks like
+
+Four layers, the same in VR and on a flat screen (in VR all are 3D in the scene; on a flat
+screen the banner and card are HTML, the tags 3D).
+
+**Banner** (the big message):
+- VR: a board 1.5 m away, placed once in front of where the player looks when it appears
+  (world-locked, never head-locked), a little above eye height; text ~70 mm tall (about 2.7°),
+  bold. Fades in 250 ms, out 250 ms. No box: white text with a soft dark shadow, or a dark
+  translucent plate when the sky behind is bright.
+- Flat: centred across the upper third of the screen, large (about 5 % of screen height),
+  same fade.
+- One at a time; a new banner replaces the old one.
+
+**Card** (the instruction and the controller picture):
+- Shows a one- or two-word title (the action: "Power", "Turn", "Nose up", "Bank") and the
+  **controller picture**; no sentences.
+- VR: placed relative to the aircraft as seen from the head: about 20° left and 12° above
+  the line to the aircraft, 1.2 m away, facing the eyes, following lazily as the aircraft
+  moves (the existing `follow()` in `xrPanels.ts`, re-aimed at the aircraft instead of the
+  view). It can still be moved with the grip and then stays.
+- Flat: top left of the screen, beside the aircraft (chase view keeps the aircraft centred).
+- Hidden on banner-only steps (1, 15).
+
+**Tag** (a label on the aircraft part):
+- A short label ("Watch the tail fin") with a thin leader line to the part, which glows and
+  pulses (the existing callouts in `render/training.ts`). It faces the camera and keeps a
+  steady size on screen. In 3D for both VR and flat screens.
+
+**Controller picture** (what to press):
+- The remotes (VR): a picture of the one remote to use, large, the control glowing and moving:
+  the trigger squeezing, the stick tilting left-right or down-up. In "show" it loops the
+  movement; in "try" it follows the player's own hand. Best as a small 3D copy of the real
+  remote model (Babylon loads it for the hand already: clone its mesh, light its
+  `xr-standard-trigger` or `xr-standard-thumbstick` component, turn the stick node); the 2D
+  drawing in `xrRemotesDrawing.ts` is the fallback. The real remote in the hand also glows on
+  the same component and buzzes once.
+- Radio and gamepad: the two sticks (the on-screen sticks' drawing, `VirtualStick.vue`), the
+  one to move lit, an arrow showing the way; a gamepad's trigger or buttons named from the
+  player's mapping.
+- Keyboard: the keys, as key caps, the ones to press lit (`VirtualStick.vue`'s `keyed`), and
+  for power the throttle keys.
+- Touch: the on-screen sticks themselves light up (they are where the thumbs are).
+- Never a fixed layout: everything comes from the player's bindings (`xrSource.bindings`,
+  `keyHints`, the gamepad mapping).
+
+**Typography:**
+- Barlow (already bundled) SemiBold or Bold; Barlow Condensed only for numbers. Meta's
+  guidance: sans-serif, large x-height, heavier weights in VR, no thin strokes, no text in
+  depth effects.
+- Sizes in VR as angles: banner ~2.7°, card title ~1.5°, tag ~1°, nothing under ~0.8°.
+  Essential content within the central ~55° of the view.
+- High contrast: near-white (#F4F6F8) on a dark plate (rgba(16,20,26,0.8)); accent #FFAA44
+  for "this one" (the lit control, the glow), as the stick pads use.
+
+**Sound and touch (VR):** a chime on every "Good!", a soft tick when a beat starts; the remote
+to use pulses once (0.6 strength, 80 ms) when its control is shown.
+
+### What the lesson engine needs (core, `training.ts`)
+
+New, all optional, so other lessons are unchanged:
+- `LessonStep.banner?: string`: i18n key of the big message shown while the step runs.
+- `LessonStep.freeze?: boolean`: the world is paused during the step (the App does not step
+  the flight model; the runner still reads the controls, so "try" goals pass).
+- `LessonStep.tag?: { part: PartCallout | 'propeller'; textKey: string }`: the label on a part.
+- `LessonStep.autopilot?: readonly ('speed' | 'height' | 'wings')[]`: what the autopilot
+  holds while the player is not taught it (core `assist.ts` gains a hold for each; the player's
+  input on those axes is replaced, not added).
+- `LessonStep.after?: { textKey: string; seconds: number }`: the notice line (or "Good!") shown
+  as a banner once the goal is met, before the next step; replaces `STEP_COMPLETE_PAUSE` for
+  that step.
+- `LessonStep.fade?: boolean`: entering the step fades out and in (with `teleportOnEnter`);
+  the snapshot gives `fade: 0..1` for the renderer (VR: a dark sphere round the head; flat:
+  a full-window fade).
+- `StepFail` gains `{ kind: 'timeout'; seconds: number }`, resetting to the scene's first step.
+- `LessonStep.sceneStart?: boolean`: a failure goes back to the nearest step marked so.
+- `LessonDefinition.hud?: 'minimal'`: no flight readouts (flat OSD and VR readouts board).
+- Goal `bank: { min?: number; max?: number }` (degrees, + right) if not already expressible.
+- `TrainingSnapshot` carries `banner`, `tag`, `freeze`, `fade` and the step's `controlHint`
+  as before; the copy is resolved in the web app (`trainingCopy.ts`).
+- `MEET_THROW` (35 %) for every "move it" goal: keys reach it (pitch keys stop at 40 %), and
+  the test "every control goal can be reached with keys" keeps it so.
+
+### Build order (one commit each, `pnpm check` each)
+
+1. Core schema: the fields above, runner behaviour (freeze flag passed through, `after`,
+   timeout and scene start, fade timing), with tests driving `TrainingRunner` through a
+   scripted beat (show → try → apply → notice → next) and a timeout reset.
+2. Autopilot holds (`assist.ts`): speed, height, wings level; a test that the RC trainer flies
+   level for 60 s on its own at the scene's checkpoint.
+3. Web, flat: the banner (new `TrainingBanner.vue`), the card reduced to a title and the
+   picture, readouts hidden with `hud: 'minimal'`, the world paused while `freeze`, the fade.
+4. Web, 3D tags (`render/training.ts`): label and leader line on the callout part.
+5. VR: banner board and fade sphere (`xrPanels.ts`); card placed relative to the aircraft;
+   the remotes' guide card removed (the lesson replaces it); the haptic pulse and the glow on
+   the real remote's component.
+6. VR: the 3D remote picture (cloned model, animated component), replacing the 2D drawing.
+7. VR comfort chase (`scene.ts`, `cameras.ts`): follows without turning; fixed spectator
+   viewpoint for turning scenes. Frank tries it on the Quest before anything else builds on it.
+8. Content: `rc-plane-controller` rewritten as the screenplay, copy in en and es (short!), its
+   score weights summing to 100, the test above passing.
+9. After Frank has played it: the same pattern for `real-plane-controller`, the helicopters
+   and the drone (`lessons/controller.ts`).
+
+Acceptance (Frank plays it, flat and Quest): a new player finishes without reading anything
+but the banners; never looks away from the aircraft to find the instructions; never sees a
+paragraph; can pause, skip a step and leave at any time; a keyboard player finishes too.
 
 ## Curriculum specification (5 tracks, 24 lessons)
 

@@ -46,6 +46,18 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
           during a hint, with the asked keys lit when the keyboard flies, or only the arrows
           (laid out by the stick mode) with a controller, radio or touch; in VR the remotes'
           drawing on the card. Untried by Frank.
+        - [ ] The screenplay (Frank, 2026-12-21; TRAINING.md, "Your controller": "The
+              screenplay" and "Build order"), RC airplane first; one item per commit:
+          - [ ] 1. Core schema: banner, freeze, tag, autopilot, after, fade, timeout, scene start, `hud`.
+          - [ ] 2. Autopilot holds: speed, height, wings level.
+          - [ ] 3. Flat: banner, card as title and picture, readouts hidden, world paused, fade.
+          - [ ] 4. 3D tags on the aircraft's parts.
+          - [ ] 5. VR: banner board, fade, card placed by the aircraft, haptics and glow on the
+                real remote; the remotes' text guide removed.
+          - [ ] 6. VR: the 3D remote picture.
+          - [ ] 7. VR comfort chase (Frank tries it before more builds on it).
+          - [ ] 8. Content: `rc-plane-controller` as the screenplay, en and es.
+          - [ ] 9. The other four tracks, after Frank has played it.
       - [P] Phase 6: in-world WebXR board (`render/xrPanels.ts`): the step, the cue, the result
         and its choices, Restart step and Skip; untried on a headset. Still to do: the
         achievement banner.
