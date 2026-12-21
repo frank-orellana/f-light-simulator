@@ -2,13 +2,15 @@
 // The VR check and what the hand remotes sent in the last one in this browser (xrRecord.ts),
 // next to the names the database expects on each channel. The owner checked them on the VR
 // board; saving marks the channels that moved, and their inputs, tested in WebXR.
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watchEffect } from 'vue';
 import type { ControllerDb, KnownInput, KnownLayout } from '@f-light/core/controllers/db';
 import type { AnyRecord, RecordKind } from '@f-light/core/controllers/edit';
 import { bestLayout, channelNames } from '@f-light/core/controllers/match';
 import { systemFromUserAgent } from '@f-light/core/controllers/system';
 import { t } from './i18n';
 import { clearXrSeen, lastXrSeen, type XrSeen } from './xrRecord';
+import { drawRemotesSheet } from '@web/render/xrRemotesDrawing';
+import { remotesSheet } from './remotesSheet';
 import { ownerSource, testedHere } from './records';
 
 const props = defineProps<{ db: ControllerDb; busy: boolean }>();
@@ -51,6 +53,24 @@ function save(r: (typeof rows.value)[number]) {
 }
 function clear() { clearXrSeen(); seen.value = []; }
 
+/** What each part of the remotes does, drawn as the lesson card draws them (remotesSheet.ts). */
+const sheet = computed(() => remotesSheet(props.db));
+const sheetCanvas = ref<HTMLCanvasElement | null>(null);
+const SHEET_W = 1200, SHEET_H = 840;
+watchEffect(() => {
+  const c = sheetCanvas.value;
+  if (!c) return;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  c.width = SHEET_W * dpr;
+  c.height = SHEET_H * dpr;
+  const ctx = c.getContext('2d')!;
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, SHEET_W, SHEET_H);
+  const none = new Set<never>();
+  drawRemotesSheet(ctx, SHEET_W, SHEET_H, sheet.value.labels, { left: none, right: none }, sheet.value.titles);
+});
+
 const vrReady = ref(false);
 const inVr = ref(false);
 const vrProblem = ref('');
@@ -64,7 +84,7 @@ async function checkInVr() {
   inVr.value = true;
   try {
     const { startVrCheck } = await import('./vrCheck'); // Babylon loads only for the check
-    await startVrCheck(canvas.value, () => { inVr.value = false; seen.value = lastXrSeen(); });
+    await startVrCheck(canvas.value, sheet.value, () => { inVr.value = false; seen.value = lastXrSeen(); });
   } catch (e) {
     inVr.value = false;
     vrProblem.value = `${tr.failed} ${String(e)}`;
@@ -83,6 +103,11 @@ async function checkInVr() {
     </header>
     <p v-if="vrProblem" class="callout bad">{{ vrProblem }}</p>
     <canvas ref="canvas" class="vr-canvas" />
+    <section class="sheet">
+      <h2>{{ tr.vrSheet.title }}</h2>
+      <p class="muted small">{{ tr.vrSheet.help }}</p>
+      <canvas ref="sheetCanvas" class="sheet-canvas" />
+    </section>
     <div v-if="!seen.length" class="empty"><p>{{ tr.ux.vrNothingYet }}</p></div>
     <p v-else class="muted small" style="margin-bottom: 12px">{{ tr.vrSeenHelp }}</p>
     <div class="grid">
@@ -110,5 +135,7 @@ async function checkInVr() {
 </template>
 
 <style scoped>
+.sheet { margin: 0 0 18px; }
+.sheet-canvas { width: 100%; max-width: 1200px; aspect-ratio: 1200 / 840; border-radius: 12px; display: block; }
 .vr-canvas { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 </style>

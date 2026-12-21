@@ -2,7 +2,7 @@
 // (docs/CONTROLLER_DB.md, "Quest 3 remotes"): each XRInputSource with a Gamepad is its own
 // controller, keyed "xr:<profile>:<hand>", its values axes then buttons. No state and no
 // side effects, so the controller manager (apps/tools/controller) reads remotes the same way.
-import { readRaw } from '@f-light/core/input';
+import { readRaw, type Mapping } from '@f-light/core/input';
 
 /** One hand remote as the session reports it. */
 export interface XrRemote {
@@ -12,6 +12,20 @@ export interface XrRemote {
   values: number[];
   axes: number;
   buttons: number;
+}
+
+/** xr-standard: the trigger is the first button, after the four axes. */
+export const XR_TRIGGER = 4;
+
+/**
+ * The remotes' sticks spring back to the middle, so power does not stay where it was put: a
+ * shipped layout's throttle moves to the trigger of the hand whose stick had it (the left in
+ * Mode 2), from released (none) to pulled (full), and that stick's up and down is left free.
+ * A setup the player saved is theirs, as it is. (A setting to keep it on the stick: later.)
+ */
+export function throttleOnTrigger(m: Mapping): Mapping {
+  if (!m.throttle || m.throttle.channel === XR_TRIGGER) return m;
+  return { ...m, throttle: { channel: XR_TRIGGER, rest: 0, min: 0, max: 1, sign: 1 } };
 }
 
 export const xrKey = (s: { profiles: readonly string[]; handedness: string }) => `xr:${s.profiles[0] ?? 'generic'}:${s.handedness}`;

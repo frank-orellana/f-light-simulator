@@ -161,6 +161,14 @@ export const es = {
     vrStill: (rest: string) => `no se movió (${rest})`,
     vrSave: 'Guardar lo que se movió como probado',
     vrClear: 'Olvidar la comprobación en RV',
+    vrSheet: {
+      title: 'Qué hace cada parte en el juego',
+      help: 'Como vuela el juego con los mandos en RV: modo 2 según las disposiciones de esta base de datos, con la potencia en el gatillo izquierdo. En la comprobación en RV esta hoja aparece sobre el tablero de canales e ilumina lo que pulsas.',
+      leftTop: 'IZQUIERDO · DESDE ARRIBA', leftSide: 'IZQUIERDO · LADO INTERIOR',
+      rightTop: 'DERECHO · DESDE ARRIBA', rightSide: 'DERECHO · LADO INTERIOR',
+      choose: 'Elegir en menús',
+      moveBoards: 'Mantener: mover un panel',
+    },
     kindTips: {
       stick: 'Un eje continuo que se mueve a ambos lados del centro, como una palanca, un balancín o los pedales del timón. Normalmente vuelve al centro; el gas de una emisora puede quedarse donde lo dejas.',
       switch: 'Una palanca o interruptor que se queda donde lo pones, con 2 o 3 posiciones, como SA a SD en una emisora. Si vuelve al soltarlo, pon Al soltar en Vuelve.',

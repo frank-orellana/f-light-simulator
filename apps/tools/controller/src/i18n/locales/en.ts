@@ -161,6 +161,14 @@ export const en = {
     vrStill: (rest: string) => `did not move (${rest})`,
     vrSave: 'Save what moved as tested',
     vrClear: 'Forget the VR check',
+    vrSheet: {
+      title: 'What each part does in the game',
+      help: 'As the game\'s VR flies the remotes: Mode 2 from the layouts in this database, with power on the left trigger. In the VR check this sheet shows above the channel board and lights what you press.',
+      leftTop: 'LEFT · FROM ABOVE', leftSide: 'LEFT · INNER SIDE',
+      rightTop: 'RIGHT · FROM ABOVE', rightSide: 'RIGHT · INNER SIDE',
+      choose: 'Choose in menus',
+      moveBoards: 'Hold: move a board',
+    },
     kindTips: {
       stick: 'A continuous axis that moves on both sides of centre, like a joystick, rocker or rudder pedals. Usually springs back; a radio throttle stick can stay where left.',
       switch: 'A lever or toggle that stays where you flip it, with 2 or 3 positions, like SA to SD on a radio. If it springs back when let go, set When let go to Springs back.',
