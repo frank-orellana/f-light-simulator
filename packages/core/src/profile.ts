@@ -111,6 +111,7 @@ export interface Profile {
   stickMode: StickMode; // the pilot's mode: every controller and the touch sticks follow it
   restartInPlace: boolean; // after a crash: see FlightSession.restartInPlace
   showWelcome: boolean; // the welcome message at start, till the player turns it off
+  vrGuideSeen: boolean; // the remotes' guide shown the first time in VR, then from the pause menu
   skipControlsIntro: boolean; // lessons leave out meeting the controls (LessonStep.intro)
   realBattery: boolean; // the pack runs down as it flies (createFlightModel); off: unlimited flight time
   mouseFlight: boolean; // the pointer's place on the screen rolls and pitches (mouse.ts); off by default
@@ -145,6 +146,7 @@ export const defaultProfile = (): Profile => ({
   showWelcome: true,
   realBattery: false,
   skipControlsIntro: false,
+  vrGuideSeen: false,
   mouseFlight: false,
   lookMode: 'back',
   soundVolume: DEFAULT_SOUND_VOLUME,
@@ -349,6 +351,7 @@ export function migrateProfile(saved: unknown): Profile {
       showWelcome: s.showWelcome !== false,
       realBattery: s.realBattery === true,
       skipControlsIntro: s.skipControlsIntro === true,
+      vrGuideSeen: s.vrGuideSeen === true,
       mouseFlight: s.mouseFlight === true,
       lookMode: LOOK_MODES.includes(s.lookMode as LookMode) ? s.lookMode as LookMode : s.lookStays === true ? 'stay' : 'back',
       soundVolume: normalizeVolume(s.soundVolume),

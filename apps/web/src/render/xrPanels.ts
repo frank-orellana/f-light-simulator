@@ -74,6 +74,11 @@ export interface VrPanelsFrame {
   cue?: VrLine;
   /** A lesson or race, under way or finished. */
   card?: VrCard;
+  /**
+   * The remotes' guide (the first time in VR, or from the pause menu): a card in front of the
+   * head, over the others, which hide.
+   */
+  guide?: VrCard;
   /** Shown while the flight is paused. */
   menu?: VrMenu;
   /**
@@ -190,6 +195,11 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   const cardAt = new TransformNode('vr-card', scene);
   cardAt.parent = root;
   const card = board(scene, 'vr-card', 0.4, 0.3, 1024, cardAt);
+  const guideAt = new TransformNode('vr-guide', scene);
+  guideAt.parent = root;
+  const guide = board(scene, 'vr-guide', 0.66, 0.6, 1024, guideAt);
+  guide.mesh.setEnabled(false);
+  let shownGuide = '';
   card.mesh.setEnabled(false);
   let shownCard = '', cardDrawnAt = -Infinity;
   /** Where the card faces from the head (rad), and whether the player has put it somewhere. */
@@ -309,8 +319,8 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     menu.texture.update();
   }
 
-  function drawCard(l: VrCard) {
-    const { ctx, w, h } = card;
+  function drawCard(l: VrCard, on = card) {
+    const { ctx, w, h } = on;
     backdrop(ctx, w, h);
     const pad = 44, drawing = l.remotes ? 380 : 0, width = w - 2 * pad - drawing;
     if (l.remotes) {
@@ -351,7 +361,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       ctx.roundRect(pad, top, Math.max(20, (w - 2 * pad) * Math.min(1, l.progress)), 20, 10);
       ctx.fill();
     }
-    card.texture.update();
+    on.texture.update();
   }
 
   /**
@@ -411,12 +421,12 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     cardAt.rotation.set(CARD_DROP, yaw, 0);
   }
 
-  /** The menu in front of the head, level, facing it. */
-  function placeMenu(head: Vector3, facing: number, scale: number) {
-    menuAt.position.set(
+  /** A board (the menu, the guide) in front of the head, level, facing it. */
+  function placeMenu(head: Vector3, facing: number, scale: number, node = menuAt) {
+    node.position.set(
       head.x / scale + Math.sin(facing) * MENU_DISTANCE, head.y / scale, head.z / scale + Math.cos(facing) * MENU_DISTANCE,
     );
-    menuAt.rotation.set(0, facing, 0);
+    node.rotation.set(0, facing, 0);
   }
 
   return {
@@ -438,6 +448,20 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
         drawnAt = now;
         lastAlert = frame.alert;
         drawReadouts(frame.rows, frame.alert, frame.cue);
+      }
+      const guiding = !!frame.guide;
+      if (guiding && !guide.mesh.isEnabled(false)) placeMenu(head, facing, scale, guideAt);
+      if (guide.mesh.isEnabled(false) !== guiding) guide.mesh.setEnabled(guiding);
+      if (frame.guide) {
+        const guideKey = JSON.stringify(frame.guide);
+        if (guideKey !== shownGuide) {
+          shownGuide = guideKey;
+          drawCard(frame.guide, guide);
+        }
+        // Only the guide: the rest would show through it.
+        for (const b of [readouts, card, drone]) b.mesh.setEnabled(false);
+        lasers.forEach((mesh) => mesh.setEnabled(false));
+        return null;
       }
       const open = !!frame.menu;
       if (open && !menuOpen) placeMenu(head, facing, scale);
@@ -486,6 +510,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       menu.dispose();
       drone.dispose();
       card.dispose();
+      guide.dispose();
       for (const beam of lasers) beam.dispose();
       laserMaterial.dispose();
       root.dispose();

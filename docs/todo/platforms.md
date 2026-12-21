@@ -157,18 +157,20 @@ before building further.
         way, its countdown and missed gate on the readouts. The remotes point at the menu (a
         laser each; the item touched is picked, the trigger chooses). Untried on a headset.
       - [ ] VR usability first (Frank, 2026-12-21):
-        - [ ] First time in VR: a board teaching the remotes (fly, pause with Menu, pick and
+        - [P] First time in VR: a board teaching the remotes (fly, pause with Menu, pick and
               choose in menus, change view, reset view, leave VR), closed with the trigger; again
               from the pause menu ("Remote controls").
-        - [ ] Throttle on the left trigger by default (the Quest sticks spring back to centre);
+        - [P] Throttle on the left trigger by default (the Quest sticks spring back to centre);
               left stick up and down free; changeable later in the remotes' setup.
-        - [ ] The readouts board out of the way (it sat between the pilot and the airplane):
+        - [P] The readouts board out of the way (it sat between the pilot and the airplane):
               lower and to the right; and movable: point at a board, hold the grip, move it;
               where it was put is kept.
-        - [ ] The lesson board follows the view (lazy follow): it stays low in the view, beside
+        - [P] The lesson board follows the view (lazy follow): it stays low in the view, beside
               the aircraft being watched, and catches up when the head turns past a margin.
-        - [ ] The stick arrows move off the real remotes onto the lesson board, as a drawing
+        - [P] The stick arrows move off the real remotes onto the lesson board, as a drawing
               of the remotes (TRAINING.md, "Your controller").
+              All five built 2026-12-21, untried on a headset. Still to do: keep where a board
+              was moved for the next session; the setting for throttle on the stick.
       - [P] Headset cameras for Ground and Cockpit: the headset rides a seat per view (the
         pilot's spot, or the eye on the aircraft); Reset view recentres. Untried on a headset.
       - [P] No Chase view (motion sickness): left out of the views in VR; a crash from on board

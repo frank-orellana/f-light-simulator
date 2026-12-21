@@ -261,11 +261,13 @@ async function startVr() {
       flatGraphics = null;
       renderer?.setVr(null);
       inVr.value = false;
+      vrGuideOpen.value = false;
       vr = null;
     }, undefined, 'local');
     xrSource.attach(vr.session);
     renderer.setVr(vr);
     inVr.value = true;
+    if (!profile.value.vrGuideSeen) openVrGuide();
     flatGraphics = profile.value.graphics;
     if (vrGraphics) applyGraphics(vrGraphics).catch(reportAsyncError);
   } catch (e) {
@@ -275,9 +277,35 @@ async function startVr() {
 // In VR (render/xrPanels.ts) the page is not seen: the flight readouts and an alert on a board
 // below the view, a lesson's step or a race's clock on a card beside them, and a menu over the
 // paused flight (the Menu control opens and closes it, as on the flat screen) or a finished
-// lesson or race. Either stick
-// up and down picks; a remote's trigger, or the stick pushed right, chooses.
-type VrItem = 'resume' | 'reset' | 'retryStep' | 'skipStep' | 'view' | 'resetView' | 'leave' | 'next' | 'replay' | 'again';
+// lesson or race. Either stick up and down picks; a remote's trigger, or the stick pushed
+// right, chooses. The first time in VR (and from the pause menu) the remotes' guide shows,
+// the flight held, till a trigger is pulled.
+type VrItem = 'resume' | 'reset' | 'retryStep' | 'skipStep' | 'view' | 'resetView' | 'guide' | 'leave' | 'next' | 'replay' | 'again';
+const vrGuideOpen = ref(false);
+/** A trigger held as the guide opened does not close it. */
+let vrGuideHeld = true;
+function openVrGuide() {
+  vrGuideOpen.value = true;
+  vrGuideHeld = true;
+}
+const XR_GUIDE_CONTROLS = ['throttle', 'yaw', 'pitch', 'roll'] as const;
+/** The guide: what each control is on, from the player's setup, and how to get around. */
+function vrGuide(): VrCard {
+  const controls = XR_GUIDE_CONTROLS.flatMap((control): VrLine[] => {
+    const cues = remoteCuesFor(control, control === 'throttle' ? 1 : 0);
+    return cues.length ? [{ text: t.vrGuide.control(t.vrGuide.controls[control], cues.map(remoteCueText).join(' · ')), tone: 'plain' }] : [];
+  });
+  return {
+    title: t.vrGuide.title, sub: t.vrGuide.sub, head: { text: t.vrGuide.head, tone: 'plain' },
+    lines: [
+      ...controls,
+      { text: t.vrGuide.pause, tone: 'dim' },
+      { text: t.vrGuide.choose, tone: 'dim' },
+      { text: t.vrGuide.move, tone: 'dim' },
+      { text: t.vrGuide.start, tone: 'ok' },
+    ],
+  };
+}
 /** The stick held up or down moves the pick once, then again this often, ms. */
 const VR_REPEAT = 350;
 let vrIndex = 0, vrMenuShown = '', vrMovedAt = 0, vrMoving = 0, vrChoosing = true;
@@ -293,7 +321,7 @@ function vrItems(): VrItem[] {
     return [...(lesson.grade.passed && lesson.nextTutorialId ? ['next' as const] : []), 'replay', 'leave'];
   }
   const steps = lesson && lesson.phase !== 'lesson_complete' ? ['retryStep', 'skipStep'] as const : [];
-  return ['resume', 'reset', ...steps, 'view', 'resetView', 'leave'];
+  return ['resume', 'reset', ...steps, 'view', 'resetView', 'guide', 'leave'];
 }
 function vrItemLabel(item: VrItem) {
   if (item === 'resume') return t.inGame.resume;
@@ -301,6 +329,7 @@ function vrItemLabel(item: VrItem) {
   if (item === 'skipStep') return t.training.skipStep;
   if (item === 'replay') return t.training.replay;
   if (item === 'again') return t.race.again;
+  if (item === 'guide') return t.vrMenu.guide;
   if (item === 'next') {
     const id = trainingSnapshot.value?.nextTutorialId;
     const name = id && t.tutorials[id as keyof typeof t.tutorials]?.name;
@@ -418,6 +447,11 @@ function vrRemoteCues(): VrRemoteCue[] {
   if (!hint) return [];
   const control = hint.control === 'collective' ? 'throttle' : hint.control;
   if (control !== 'roll' && control !== 'pitch' && control !== 'yaw' && control !== 'throttle') return [];
+  return remoteCuesFor(control, hint.direction);
+}
+/** Where control is on the remotes, moved direction's way (0: either way). */
+function remoteCuesFor(control: 'roll' | 'pitch' | 'yaw' | 'throttle', direction: number): VrRemoteCue[] {
+  const hint = { direction };
   return xrSource.bindings(control).flatMap(({ hand, binding }): VrRemoteCue[] => {
     const input = binding.channel === XR_STICK_X ? 'x' : binding.channel === XR_STICK_Y ? 'y'
       : binding.channel === XR_TRIGGER ? 'trigger' : null;
@@ -456,6 +490,7 @@ function chooseVr(item: VrItem) {
   if (item === 'next') { startNextLesson(trainingSnapshot.value!.nextTutorialId!); return; }
   if (item === 'replay') { replayLesson(); return; }
   if (item === 'again') { restartRace(); return; }
+  if (item === 'guide') openVrGuide();
   if (item === 'retryStep') retryTrainingStep();
   else if (item === 'skipStep') skipTrainingStep();
   else if (item === 'reset') reset();
@@ -466,6 +501,17 @@ function chooseVr(item: VrItem) {
 /** Each frame in VR: what the boards show, and the menu's picking. input: the controls as read. */
 function stepVrPanels(input: Controls) {
   if (!renderer) return;
+  if (vrGuideOpen.value) {
+    const pulled = xrRemotes.value.some((r) => (r.values[r.axes] ?? 0) > 0.7);
+    if (pulled && !vrGuideHeld) {
+      vrGuideOpen.value = false;
+      vrChoosing = true; // the same pull does not choose in a menu
+      if (!profile.value.vrGuideSeen) { profile.value.vrGuideSeen = true; save(); }
+    }
+    vrGuideHeld = pulled;
+    renderer.setVrPanels({ rows: [], guide: vrGuide() });
+    return;
+  }
   const items = vrItems();
   const open = items.length > 0;
   const shown = items.join();
@@ -1567,7 +1613,7 @@ function frame(elapsed: number) {
   if (controls.aux?.flaps !== undefined && !flownFlaps.value) controls.aux = { ...controls.aux, flaps: undefined };
   // Paused while a menu or completion overlay covers the screen.
   if (raceLoading.value && flying.value) settleRace(elapsed);
-  let running = flying.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
+  let running = flying.value && !vrGuideOpen.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
     && !raceDone.value && !raceLoading.value;
   padBack(running);
   running &&= flying.value;
