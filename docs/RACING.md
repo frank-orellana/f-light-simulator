@@ -259,7 +259,7 @@ Player-made tracks carry their own name as data (not translated).
   added by the caller. `restart(id, time)`: the run again from the grid.
 - `standings()`: finished pilots by time, then the others by progress (laps format), or by
   best lap (endless formats).
-- `snapshot(id)`: a plain `RaceSnapshot` for the HUD, the 3D gates and a later WebXR board,
+- `snapshot(id)`: a plain `RaceSnapshot` for the HUD, the 3D gates and the WebXR card (`render/xrPanels.ts`),
   as `TrainingSnapshot` is for lessons: phase, countdown, time, lap / laps, gate / gates,
   last lap, best lap, split delta against the best, gate states, position (multiplayer).
 

@@ -153,8 +153,9 @@ before building further.
         stick and the trigger or the stick right. The paused flight keeps drawing in VR. A drone's
         OSD in its FPV view, as its goggles show it (the readouts board then shows only an alert);
         untried on a headset. A lesson's step on a board beside the readouts, its result and
-        choices as a menu (TRAINING.md, Phase 6); untried on a headset. Still to do: pointing
-        with the remotes, races.
+        choices as a menu (TRAINING.md, Phase 6); a race's clock, laps and results the same
+        way, its countdown and missed gate on the readouts. Untried on a headset. Still to do:
+        pointing with the remotes.
       - [P] Headset cameras for Ground and Cockpit: the headset rides a seat per view (the
         pilot's spot, or the eye on the aircraft); Reset view recentres. Untried on a headset.
       - [P] No Chase view (motion sickness): left out of the views in VR; a crash from on board

@@ -53,7 +53,8 @@ import { createInputs } from './input/sources';
 import { createXrRemotes, xrRemotes } from './input/xrRemotes';
 import { canEnterVr, enterVr } from './render/xr';
 import { createDroneFrames } from './ui/osd/droneFrame';
-import type { VrLesson, VrLine } from './render/xrPanels';
+import type { VrCard, VrLine } from './render/xrPanels';
+import { raceDelta, raceTime } from './ui/raceTime';
 import { flightRows } from './ui/osd/flightRows';
 import { createTouchSticks } from './input/touch';
 import { deviceMemory, guessPreset, isHeadset, prefersTouch } from './platform/device';
@@ -272,17 +273,22 @@ async function startVr() {
   }
 }
 // In VR (render/xrPanels.ts) the page is not seen: the flight readouts and an alert on a board
-// below the view, a lesson's step on a board beside them, and a menu over the paused flight (the
-// Menu control opens and closes it, as on the flat screen) or a finished lesson. Either stick
+// below the view, a lesson's step or a race's clock on a card beside them, and a menu over the
+// paused flight (the Menu control opens and closes it, as on the flat screen) or a finished
+// lesson or race. Either stick
 // up and down picks; a remote's trigger, or the stick pushed right, chooses.
-type VrItem = 'resume' | 'reset' | 'retryStep' | 'skipStep' | 'view' | 'resetView' | 'leave' | 'next' | 'replay';
+type VrItem = 'resume' | 'reset' | 'retryStep' | 'skipStep' | 'view' | 'resetView' | 'leave' | 'next' | 'replay' | 'again';
 /** The stick held up or down moves the pick once, then again this often, ms. */
 const VR_REPEAT = 350;
 let vrIndex = 0, vrMenuShown = '', vrMovedAt = 0, vrMoving = 0, vrChoosing = true;
-/** The menu's items: paused, or a lesson finished (TrainingSummary.vue's choices); none in flight. */
+/**
+ * The menu's items: paused, or a lesson or race finished (TrainingSummary.vue's and
+ * RaceSummary.vue's choices); none in flight.
+ */
 function vrItems(): VrItem[] {
   const lesson = trainingSnapshot.value;
   if (flying.value) {
+    if (raceRunner && raceDone.value) return ['again', 'leave'];
     if (lesson?.phase !== 'lesson_complete') return [];
     return [...(lesson.grade.passed && lesson.nextTutorialId ? ['next' as const] : []), 'replay', 'leave'];
   }
@@ -294,6 +300,7 @@ function vrItemLabel(item: VrItem) {
   if (item === 'retryStep') return t.training.retryStep;
   if (item === 'skipStep') return t.training.skipStep;
   if (item === 'replay') return t.training.replay;
+  if (item === 'again') return t.race.again;
   if (item === 'next') {
     const id = trainingSnapshot.value?.nextTutorialId;
     const name = id && t.tutorials[id as keyof typeof t.tutorials]?.name;
@@ -324,7 +331,7 @@ function vrDroneOsd() {
   return vrDroneFrames(t.aircraft[id as keyof typeof t.aircraft]?.name);
 }
 /** A lesson's card on its board: its step as TrainingHud.vue shows it, or its result. */
-function vrLesson(): VrLesson | undefined {
+function vrLesson(): VrCard | undefined {
   const s = trainingSnapshot.value;
   if (!s) return undefined;
   const copy = trainingCopy(s, trainingInputKind.value, profile.value.stickMode);
@@ -356,8 +363,56 @@ function vrLesson(): VrLesson | undefined {
   ].filter((line): line is VrLine => !!line.text) : [];
   return { title: copy.lesson, sub: `${copy.step} · ${copy.timer}`, head, lines, progress: running ? s.stepProgress : undefined };
 }
-/** A lesson's coaching cue (TrainingHud.vue's centre cue): under the readouts' alert. */
+/** A race's card: the clock, lap and gate as osd/OsdRace.vue shows them, or the results. */
+function vrRace(): VrCard | undefined {
+  const s = raceSnapshot.value;
+  if (!s || !raceRunner) return undefined;
+  if (raceLoading.value) return { title: raceName.value, sub: '', head: { text: t.race.loading, tone: 'dim' }, lines: [] };
+  if (raceDone.value) {
+    const result = raceRunner.result(RACER), laps = raceRunner.laps(RACER), best = raceRunner.bestLap(RACER);
+    const pb = racePb.value;
+    const lines: VrLine[] = [];
+    if (raceNewBest.time || raceNewBest.lap) lines.push({ text: raceNewBest.time ? t.race.newBest : t.race.newBestLap, tone: 'ok' });
+    if (pb?.bestTime !== undefined || pb?.bestLap !== undefined) {
+      const parts = [pb.bestTime !== undefined ? raceTime(pb.bestTime) : '', pb.bestLap !== undefined ? `${t.race.bestLap} ${raceTime(pb.bestLap)}` : ''];
+      lines.push({ text: `${t.race.personalBest}: ${parts.filter(Boolean).join(' · ')}`, tone: 'dim' });
+    }
+    if (laps.length > 1) {
+      laps.forEach((lap, i) => lines.push({
+        text: `${t.race.lapRow(i + 1)}: ${raceTime(lap.time)}${lap.void ? ` · ${t.race.voidLap}` : lap === best ? ` · ${t.race.bestLap}` : ''}`,
+        tone: lap.void ? 'warn' : lap === best ? 'ok' : 'plain',
+      }));
+    }
+    return {
+      title: raceName.value,
+      sub: result === undefined ? '' : t.race.total,
+      head: result === undefined ? { text: t.race.notCounted, tone: 'bad' } : { text: `${t.race.finished} · ${raceTime(result)}`, tone: 'ok' },
+      lines,
+    };
+  }
+  const where = [t.race.lap(s.lap, s.laps), t.race.gate(s.gate, s.gates)];
+  if (s.pilots > 1) where.push(t.race.position(s.position, s.pilots));
+  const times: VrLine[] = [];
+  if (s.lastLap !== null) times.push({ text: `${t.race.last} ${raceTime(s.lastLap)}`, tone: 'plain' });
+  if (s.bestLap !== null) times.push({ text: `${t.race.best} ${raceTime(s.bestLap)}`, tone: 'plain' });
+  if (s.delta !== null) times.push({ text: raceDelta(s.delta), tone: s.delta <= 0 ? 'ok' : 'warn' });
+  if (racePb.value?.bestLap !== undefined) times.push({ text: `${t.race.pb} ${raceTime(racePb.value.bestLap)}`, tone: 'dim' });
+  if (s.penalties > 0) times.push({ text: t.race.penalties(String(s.penalties)), tone: 'warn' });
+  return { title: raceName.value, sub: where.join(' · '), head: { text: raceTime(s.time), tone: 'plain' }, lines: times };
+}
+/** GO stays up this long after a race's countdown, s of race clock (RaceHud.vue's moment). */
+const VR_GO = 0.9;
+/**
+ * A lesson's coaching cue (TrainingHud.vue's centre cue), or a race's countdown, GO or missed
+ * gate (RaceHud.vue): under the readouts' alert.
+ */
 function vrCue(): VrLine | undefined {
+  const race = raceSnapshot.value;
+  if (race && !raceLoading.value) {
+    if (race.phase === 'countdown') return { text: String(race.countdown), tone: 'plain' };
+    if (race.phase === 'racing' && race.time < VR_GO) return { text: t.race.go, tone: 'ok' };
+    return race.missed ? { text: t.race.missed, tone: 'warn' } : undefined;
+  }
   const s = trainingSnapshot.value;
   const cue = s?.phase === 'running' ? s.liveCue : null;
   const text = cue && trainingCopy(s!, trainingInputKind.value, profile.value.stickMode).live;
@@ -368,6 +423,7 @@ function chooseVr(item: VrItem) {
   if (item === 'leave') { (vr?.exit())?.catch(reportAsyncError); return; }
   if (item === 'next') { startNextLesson(trainingSnapshot.value!.nextTutorialId!); return; }
   if (item === 'replay') { replayLesson(); return; }
+  if (item === 'again') { restartRace(); return; }
   if (item === 'retryStep') retryTrainingStep();
   else if (item === 'skipStep') skipTrainingStep();
   else if (item === 'reset') reset();
@@ -399,16 +455,16 @@ function stepVrPanels(input: Controls) {
     vrChoosing = choose;
   }
   const paused = !flying.value;
-  const lesson = vrLesson();
+  const card = vrLesson() ?? vrRace();
   const drone = open ? undefined : vrDroneOsd();
   renderer.setVrPanels({
     rows: drone ? [] : flightRows(profile.value.osd, status, controls),
     drone,
     alert: open ? undefined : vrAlert(),
     cue: open ? undefined : vrCue(),
-    lesson,
+    card,
     menu: open ? {
-      title: paused ? t.vrMenu.title : lesson!.head.text,
+      title: paused ? t.vrMenu.title : card!.head.text,
       items: items.map(vrItemLabel),
       index: vrIndex,
       hint: paused ? t.vrMenu.hint : t.vrMenu.choose,
