@@ -42,7 +42,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
               held, throttle, a short roll; the taxi lesson starts in chase, then the ground view.
         - [x] The other four tracks' lessons (the tourer's control checks move too): the
               helicopters and drone share `lessons/controller.ts`; untried in play.
-        - [ ] The controller drawing per input: keys lit, sticks with arrows, the remotes.
+        - [P] The controller drawing per input: on screens the sticks along the bottom show
+          during a hint, with the asked keys lit when the keyboard flies, or only the arrows
+          (laid out by the stick mode) with a controller, radio or touch; in VR the remotes'
+          drawing on the card. Untried by Frank.
       - [P] Phase 6: in-world WebXR board (`render/xrPanels.ts`): the step, the cue, the result
         and its choices, Restart step and Skip; untried on a headset. Still to do: the
         achievement banner.

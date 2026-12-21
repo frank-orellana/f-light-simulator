@@ -2210,7 +2210,7 @@ onErrorCaptured((_err, instance) => {
   <OnScreenSticks
     v-if="showSticks" :mode="profile.stickMode" :touchable="touchable"
     :hint="trainingStickHint" :speed-state="trainingSnapshot?.speedState ?? null"
-    :steer-cue="trainingSnapshot?.steerCue ?? null"
+    :steer-cue="trainingSnapshot?.steerCue ?? null" :keyed="trainingInputKind === 'keyboard'"
     :flaps="flownFlaps ? touch.flaps.notch : undefined"
     @move="(side, x, y) => (touch.sticks[side] = { x, y })"
     @flaps="touch.stepFlaps"

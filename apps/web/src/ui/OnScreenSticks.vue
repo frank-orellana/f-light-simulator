@@ -11,7 +11,8 @@ import VirtualStick from './VirtualStick.vue';
  * The two sticks along the bottom of the screen, laid out by the pilot's stick mode, like a
  * radio held in front of the player. touchable: the sticks take touch or mouse input.
  * flaps: the flaps lever's notch, for an airplane with flaps: buttons between the sticks
- * move it a notch (touch players have no keys for it).
+ * move it a notch (touch players have no keys for it). keyed: the keyboard is flying, so the
+ * keys show around the sticks; with a controller only the arrows show.
  */
 const props = defineProps<{
   mode: StickMode;
@@ -20,6 +21,7 @@ const props = defineProps<{
   speedState?: SpeedState | null;
   steerCue?: SteerCue | null;
   flaps?: number;
+  keyed?: boolean;
 }>();
 const emit = defineEmits<{ move: [side: 'left' | 'right', x: number, y: number]; flaps: [step: 1 | -1] }>();
 const axes = computed(() => sticksFor(props.mode)); // [left, right]
@@ -45,13 +47,13 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="el" class="sticks">
-    <VirtualStick :axes="axes[0]" :touchable="touchable" :hint="hint" :speed-state="speedState" :steer-cue="steerCue" @move="(x, y) => emit('move', 'left', x, y)" />
+    <VirtualStick :axes="axes[0]" :touchable="touchable" :hint="hint" :speed-state="speedState" :steer-cue="steerCue" :keyed="keyed" @move="(x, y) => emit('move', 'left', x, y)" />
     <div v-if="touchable && flaps !== undefined" class="flaps" role="group" :aria-label="t.auxControls.flaps">
       <button type="button" :title="t.keyActions.flapsUp" :disabled="flaps <= 0" :aria-label="t.keyActions.flapsUp" @click="emit('flaps', -1)">▲</button>
       <FlapsGauge class="gauge" />
       <button type="button" :title="t.keyActions.flapsDown" :disabled="flaps >= FLAP_NOTCHES" :aria-label="t.keyActions.flapsDown" @click="emit('flaps', 1)">▼</button>
     </div>
-    <VirtualStick :axes="axes[1]" :touchable="touchable" :hint="hint" :speed-state="speedState" :steer-cue="steerCue" @move="(x, y) => emit('move', 'right', x, y)" />
+    <VirtualStick :axes="axes[1]" :touchable="touchable" :hint="hint" :speed-state="speedState" :steer-cue="steerCue" :keyed="keyed" @move="(x, y) => emit('move', 'right', x, y)" />
   </div>
 </template>
 
