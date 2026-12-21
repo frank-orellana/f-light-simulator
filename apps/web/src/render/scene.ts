@@ -746,6 +746,9 @@ export function startRenderer(
         // The player's size there: the eyes and head movement scale with it.
         const scale = main.seat(vrSeat, view, vrRecentre);
         if (vrSession && vrSession.worldScalingFactor !== scale) vrSession.worldScalingFactor = scale;
+        // Recentred before anything reads the head (the floor, the boards placed as they open).
+        if (vrRecentre) recentreHead(vr);
+        vrRecentre = false;
         // The head lowered never takes the eyes under the ground (a whoop sat on the grass):
         // the seat rises instead.
         vrSeat.computeWorldMatrix(true);
@@ -760,8 +763,6 @@ export function startRenderer(
         });
         vrPointed = vrPanels?.update(vrPanelsFrame, scale, vr.position, vr.rotationQuaternion.toEulerAngles().y, vrRays.slice(0, remotes.length),
           remotes.map((remote) => (remote.inputSource.gamepad?.buttons[XR_GRIP]?.value ?? 0) > 0.5)) ?? null;
-        if (vrRecentre) recentreHead(vr);
-        vrRecentre = false;
         // Near enough for the boards, which shrink with the player (0.5 m ahead at full size).
         vr.minZ = Math.min(main.camera.minZ, VR_NEAR * scale);
         vr.maxZ = main.camera.maxZ;
