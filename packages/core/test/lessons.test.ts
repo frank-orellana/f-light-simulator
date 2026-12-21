@@ -107,16 +107,13 @@ test('rc-plane-controls and real-plane-cockpit start off the runway and guide al
   const taxiways = TOWN_AIRFIELD.structures.filter((s) => s.kind === 'taxiway');
   assert.ok(taxiways.length >= 10, `expected full town taxiway network, got ${taxiways.length}`);
 
-  // RC controls & taxi: starts on the RC taxiway (x=-17, off the x=0 strip) and curves onto the RC strip stop box.
+  // RC taxi: starts on the RC taxiway (x=-17, off the x=0 strip) and curves onto the RC strip stop box.
   const controls = findLesson('rc-plane-controls')!;
   assert.equal(controls.spawn.anchor, 'rcTaxi');
   const rcRunner = new TrainingRunner(controls, TOWN_AIRFIELD, () => 0);
   const rcSpawn = rcRunner.start();
   assert.ok(rcSpawn.at[0] < -10, `rc-plane-controls should start off the RC strip, got x=${rcSpawn.at[0]}`);
-  // Skip the 3 control-check steps (rudder, elevator, ailerons) into step 3 (taxi-gates).
-  rcRunner.skipStep();
-  rcRunner.skipStep();
-  rcRunner.skipStep();
+  // The controls are met in rc-plane-controller: the taxi lesson starts at its taxi gates.
   const rcSnap = rcRunner.snapshot();
   assert.equal(rcSnap.stepId, 'taxi-gates');
   const rcGuide = rcSnap.markers.find((m) => m.kind === 'guide');

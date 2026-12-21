@@ -648,7 +648,8 @@ export const es: Messages = {
     fpvDrone: 'Drones FPV',
   },
   tutorials: {
-    'rc-plane-controls': { name: 'Controles y rodaje', description: 'Aprende los sticks y dirige el avión por la pista.' },
+    'rc-plane-controller': { name: 'Tu control', description: 'Qué mueve qué: cada mando en tu propio control, visto desde detrás del avión.' },
+    'rc-plane-controls': { name: 'Rodaje', description: 'Dirige el avión por la calle de rodaje hasta la pista: desde detrás y luego desde el suelo, como piloto RC.' },
     'rc-plane-takeoff': { name: 'Despegue y ascenso', description: 'Corre por la pista, despega y mantén un ascenso estable.' },
     'rc-plane-turns': { name: 'Giros y orientación', description: 'Haz giros suaves y mantén la orientación al volver.' },
     'rc-plane-landing': { name: 'Aproximación y aterrizaje', description: 'Alinéate con la pista, reduce gas y aterriza suave.' },
@@ -671,6 +672,7 @@ export const es: Messages = {
   training: {
     stepOf: (n: number, total: number) => `Paso ${n} de ${total}`,
     stepComplete: 'Paso completado',
+    viewLocked: 'Esta lección se queda en esta vista.',
     lessonComplete: 'Lección completada',
     lessonNotPassed: 'Aún no',
     passMark: (score: number) => `Nota mínima ${score}%`,
@@ -799,17 +801,33 @@ export const es: Messages = {
       },
     },
     steps: {
-      'rcPlaneControls.meetRudder': {
+      'rcPlaneController.meetRudder': {
         prompt: 'Gira izquierda o derecha — observa el timón de cola.',
         hint: 'Mueve el control resaltado a los lados y mantenlo un instante.',
       },
-      'rcPlaneControls.meetElevator': {
+      'rcPlaneController.meetElevator': {
         prompt: 'Sube o baja el morro — observa la aleta trasera (elevador).',
         hint: 'Mueve el control resaltado arriba o abajo y observa la cola.',
       },
-      'rcPlaneControls.meetAilerons': {
+      'rcPlaneController.meetAilerons': {
         prompt: 'Inclina las alas a los lados — observa los alerones en las alas.',
         hint: 'Mueve el control resaltado a los lados: un alerón sube y el otro baja.',
+      },
+      'rcPlaneController.power': {
+        prompt: 'Da gas: el avión avanza rodando.',
+        hint: 'Mueve el mando resaltado hacia donde indica la flecha y mantenlo.',
+      },
+      'rcPlaneController.liftOff': {
+        prompt: 'Al ganar velocidad, sube el morro: despega.',
+        hint: 'Mantén el gas y mueve el mando resaltado suavemente hacia atrás.',
+      },
+      'rcPlaneControls.taxiGatesRc': {
+        prompt: 'Ahora desde el suelo, como piloto RC: rueda otra vez hasta la pista.',
+        hint: 'Visto desde el suelo, izquierda y derecha se invierten cuando el avión viene hacia ti.',
+      },
+      'rcPlaneControls.stopInBoxRc': {
+        prompt: 'Baja el gas a cero y detente dentro del recuadro.',
+        hint: 'Lleva el acelerador al mínimo: el freno automático te detendrá en la zona.',
       },
       'rcPlaneControls.taxiGates': {
         prompt: 'Da un poco de gas y rueda por la calle de rodaje hacia la pista.',

@@ -317,6 +317,11 @@ export interface LessonDefinition {
   recommendedView: 'ground' | 'cockpit';
   /** Optional required assist level (shows a warning if the player switches away). */
   requireAssist?: AssistLevel;
+  /**
+   * The view stays the step's (the controller lesson's chase view): the player's change is
+   * undone, with a notice.
+   */
+  lockView?: boolean;
   /** Minimum percentage score (0..100) to pass this lesson; defaults to DEFAULT_PASS_SCORE (70). */
   passScore?: number;
   spawn: SpawnPose;

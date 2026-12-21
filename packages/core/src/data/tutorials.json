@@ -6,6 +6,7 @@
       "aircraft": ["cadet", "kestrel"],
       "maps": ["town"],
       "tutorials": [
+        { "id": "rc-plane-controller", "achievement": "tutorial_rc_plane_controller", "assist": "trainer" },
         { "id": "rc-plane-controls", "achievement": "tutorial_rc_plane_controls", "assist": "trainer" },
         { "id": "rc-plane-takeoff", "achievement": "tutorial_rc_plane_takeoff", "assist": "trainer" },
         { "id": "rc-plane-turns", "achievement": "tutorial_rc_plane_turns", "assist": "trainer" },

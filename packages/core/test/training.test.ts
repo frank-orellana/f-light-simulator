@@ -764,14 +764,15 @@ test('FPV drone liveCue uses throttle power for gates and safe sink-rate/disarm 
 
 test('skipIntro starts after the intro steps, which are then not graded', async () => {
   const { RC_PLANE_LESSONS } = await import('../src/lessons/rcPlane.ts');
-  const lesson = RC_PLANE_LESSONS.find((l) => l.id === 'rc-plane-controls')!;
+  const lesson = RC_PLANE_LESSONS.find((l) => l.id === 'rc-plane-controller')!;
   const runner = new TrainingRunner(lesson, map, flatGround);
   runner.skipIntro = true;
   runner.start();
   const snap = runner.snapshot();
-  assert.equal(snap.stepId, 'taxi-gates');
+  assert.equal(snap.stepId, 'power');
   assert.equal(snap.pilot, null);
-  assert.ok(!snap.grade.breakdown.some((item) => item.labelKey === 'controls'));
+  // Only the power step's 20 points are left under controls: the three skipped are not graded.
+  assert.equal(snap.grade.breakdown.find((item) => item.labelKey === 'controls')?.possible, 20);
 
   const full = new TrainingRunner(lesson, map, flatGround);
   full.start();

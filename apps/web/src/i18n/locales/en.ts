@@ -660,7 +660,8 @@ export const en = {
     fpvDrone: 'FPV drones',
   },
   tutorials: {
-    'rc-plane-controls': { name: 'Controls & taxi', description: 'Learn the sticks and steer along the strip.' },
+    'rc-plane-controller': { name: 'Your controller', description: 'What moves what: each control on your own controller, seen from behind the airplane.' },
+    'rc-plane-controls': { name: 'Taxi', description: 'Steer along the taxiway onto the strip: from behind, then from the ground as an RC pilot.' },
     'rc-plane-takeoff': { name: 'Takeoff & climb', description: 'Roll down the strip, lift off and hold a steady climb.' },
     'rc-plane-turns': { name: 'Level turns & orientation', description: 'Fly smooth turns and keep your bearings coming back.' },
     'rc-plane-landing': { name: 'Approach & landing', description: 'Line up with the strip, ease off throttle and touch down.' },
@@ -683,6 +684,7 @@ export const en = {
   training: {
     stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
     stepComplete: 'Step complete',
+    viewLocked: 'This lesson stays in this view.',
     lessonComplete: 'Lesson complete',
     lessonNotPassed: 'Not quite yet',
     passMark: (score: number) => `Pass mark ${score}%`,
@@ -811,17 +813,33 @@ export const en = {
       },
     },
     steps: {
-      'rcPlaneControls.meetRudder': {
+      'rcPlaneController.meetRudder': {
         prompt: 'Steer left or right — watch the tail fin (rudder).',
         hint: 'Move the highlighted control left or right and hold briefly.',
       },
-      'rcPlaneControls.meetElevator': {
+      'rcPlaneController.meetElevator': {
         prompt: 'Tilt the nose up or down — watch the rear flap (elevator).',
         hint: 'Move the highlighted control up or down and watch the tail flap tilt.',
       },
-      'rcPlaneControls.meetAilerons': {
+      'rcPlaneController.meetAilerons': {
         prompt: 'Tilt the wings left or right — watch the wing flaps (ailerons).',
         hint: 'Move the highlighted control left or right — one wing flap rises while the other drops.',
+      },
+      'rcPlaneController.power': {
+        prompt: 'Add power: the airplane rolls forward.',
+        hint: 'Move the highlighted control the way the arrow shows and keep it there.',
+      },
+      'rcPlaneController.liftOff': {
+        prompt: 'As it speeds up, raise the nose: lift off.',
+        hint: 'Keep the power on and move the highlighted control gently back.',
+      },
+      'rcPlaneControls.taxiGatesRc': {
+        prompt: 'Now from the ground, as an RC pilot: taxi again onto the strip.',
+        hint: 'Seen from the ground, left and right turn round when the airplane comes towards you.',
+      },
+      'rcPlaneControls.stopInBoxRc': {
+        prompt: 'Cut power to zero and stop inside the glowing box.',
+        hint: 'Pull throttle all the way down — automatic brakes slow you down inside the box.',
       },
       'rcPlaneControls.taxiGates': {
         prompt: 'Add gentle power and taxi along the taxiway onto the strip.',

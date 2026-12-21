@@ -37,8 +37,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       markers & pulsing surface callouts, weighted 70% grading & timer, redesigned training
       menu (`Training.dc.html`), and all 5 tracks / 19 lessons (`en`/`es`). Next:
       - [ ] Your controller, the first lesson of every track (TRAINING.md, "Your controller"):
-        - [ ] Core: `lockView` on a lesson, the notice when the view is changed.
-        - [ ] rcPlane's lesson: the meet steps move there from `rc-plane-controls`, chase view
+        - [x] Core: `lockView` on a lesson, the notice when the view is changed.
+        - [x] rcPlane's lesson (`rc-plane-controller`, built 2026-12-21): the meet steps move there from `rc-plane-controls`, chase view
               held, throttle, a short roll; the taxi lesson starts in chase, then the ground view.
         - [ ] The other four tracks' lessons (the tourer's control checks move too).
         - [ ] The controller drawing per input: keys lit, sticks with arrows, the remotes.

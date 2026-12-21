@@ -598,9 +598,17 @@ const trainingComplete = computed(() => trainingSnapshot.value?.phase === 'lesso
 let trainingUserChangedView = false;
 let lastLessonStepView: View | null = null;
 let applyingTrainingView = false;
+/** The lesson holds its steps' view (LessonDefinition.lockView: the controller lesson). */
+let trainingViewLocked = false;
 
-watch(view, () => {
-  if (trainingRunner && !applyingTrainingView) trainingUserChangedView = true;
+watch(view, (next) => {
+  if (!trainingRunner || applyingTrainingView) return;
+  if (trainingViewLocked && lastLessonStepView && next !== lastLessonStepView) {
+    setTrainingView(lastLessonStepView);
+    showHint(t.training.viewLocked);
+    return;
+  }
+  trainingUserChangedView = true;
 }, { flush: 'sync' });
 
 function setTrainingView(next: View) {
@@ -657,6 +665,7 @@ function stopTraining() {
   reportLessonEnd();
   trainingRunner = null;
   trainingSnapshot.value = null;
+  trainingViewLocked = false;
   lessonPilot = null;
   trainingUnlocked.value = [];
   trainingUserChangedView = false;
@@ -673,6 +682,7 @@ function startTraining(choice: FlightChoice): boolean {
   }
   reportLessonEnd(); // another lesson picked during this one
   session.startAt = undefined; // lessons place the aircraft themselves
+  trainingViewLocked = !!lesson.lockView;
   const runner = new TrainingRunner(
     lesson,
     session.map,
