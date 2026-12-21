@@ -1228,9 +1228,10 @@ async function fly(choice: FlightChoice) {
   starting.value = true;
   try {
     // Painted before the scenery holds the script, else the menu just stands still: a
-    // frame's callback runs before its paint, so the work waits for the task after it.
+    // frame's callback runs before its paint, so the work waits for the task after it. Not in
+    // VR: the page is not drawn there, and its frames never come while the headset draws.
     await nextTick();
-    await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
+    if (!inVr.value) await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
     await startFlight(choice);
   } finally {
     starting.value = false;
