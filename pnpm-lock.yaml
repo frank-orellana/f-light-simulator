@@ -25,7 +25,7 @@ importers:
         version: 10.5.1(eslint@10.17.0)
       web-dev-dashboard:
         specifier: github:frank-orellana/web-dev-dashboard#main
-        version: https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/2e17c0a10e8412b47a7c310fc4f281c33a26b98c
+        version: https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/eafe95fb91b5c03294fd4c42f22b8283eed8244a
 
   apps/desktop:
     devDependencies:
@@ -104,8 +104,8 @@ importers:
         specifier: ^3.4.1
         version: 3.4.3(typescript@5.9.3)
       web-dev-dashboard:
-        specifier: git+https://github.com/frank-orellana/web-dev-dashboard.git#main
-        version: https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/2e17c0a10e8412b47a7c310fc4f281c33a26b98c
+        specifier: github:frank-orellana/web-dev-dashboard#main
+        version: https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/eafe95fb91b5c03294fd4c42f22b8283eed8244a
 
   apps/tools/geodata:
     dependencies:
@@ -144,8 +144,8 @@ importers:
         specifier: ^3.4.3
         version: 3.4.3(typescript@5.9.3)
       web-dev-dashboard:
-        specifier: git+https://github.com/frank-orellana/web-dev-dashboard.git#main
-        version: https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/2e17c0a10e8412b47a7c310fc4f281c33a26b98c
+        specifier: github:frank-orellana/web-dev-dashboard#main
+        version: https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/eafe95fb91b5c03294fd4c42f22b8283eed8244a
 
   apps/tools/race-track-builder:
     dependencies:
@@ -178,8 +178,8 @@ importers:
         specifier: ^3.4.1
         version: 3.4.3(typescript@5.9.3)
       web-dev-dashboard:
-        specifier: git+https://github.com/frank-orellana/web-dev-dashboard.git#main
-        version: https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/2e17c0a10e8412b47a7c310fc4f281c33a26b98c
+        specifier: github:frank-orellana/web-dev-dashboard#main
+        version: https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/eafe95fb91b5c03294fd4c42f22b8283eed8244a
 
   apps/web:
     dependencies:
@@ -2358,8 +2358,8 @@ packages:
       typescript:
         optional: true
 
-  web-dev-dashboard@https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/2e17c0a10e8412b47a7c310fc4f281c33a26b98c:
-    resolution: {gitHosted: true, integrity: sha512-4UBtO9hl4bmy5TmowExx0UVYT21cz9xAxJiCjuRodoio+oKSVcXK/GzLbJFZCcI56LnApqCqk12LdO1xxuv20A==, tarball: https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/2e17c0a10e8412b47a7c310fc4f281c33a26b98c}
+  web-dev-dashboard@https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/eafe95fb91b5c03294fd4c42f22b8283eed8244a:
+    resolution: {gitHosted: true, integrity: sha512-v/mWWEX1Ck3ITGL/fgxYB58YpQpW+vMIKit0pKk4IfTA4Y27fZezG1CIhYOwO94fmh2omeSgmdsiTTQfDU9Sog==, tarball: https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/eafe95fb91b5c03294fd4c42f22b8283eed8244a}
     version: 0.1.0
     engines: {node: '>=22.18'}
     hasBin: true
@@ -4379,7 +4379,7 @@ snapshots:
     optionalDependencies:
       typescript: 5.9.3
 
-  web-dev-dashboard@https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/2e17c0a10e8412b47a7c310fc4f281c33a26b98c: {}
+  web-dev-dashboard@https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/eafe95fb91b5c03294fd4c42f22b8283eed8244a: {}
 
   web-streams-polyfill@4.0.0-beta.3: {}
 

@@ -21,7 +21,8 @@ before(async () => {
   // A paired phone, in a devices file of the test's own (the guard reads DASHBOARD_DEVICES).
   const devices = join(scratch, 'devices.json');
   writeFileSync(devices, JSON.stringify({ devices: [{
-    id: 'phone', name: 'Phone', tokenHash: createHash('sha256').update(token).digest('hex'),
+    id: 'phone', name: 'Phone', tokenHash: createHash('sha256').update('dashboard-only').digest('hex'),
+    toolTokenHash: createHash('sha256').update(token).digest('hex'),
     createdAt: Date.now(), lastSeenAt: Date.now(), expiresAt: null,
   }] }));
   process.env.DASHBOARD_DEVICES = devices;
@@ -73,5 +74,5 @@ test('this PC, a page on this host from another port, and a paired device pass',
   assert.equal(await call({ url: '/builder-api/tracks', from: '127.0.0.1', headers: { origin: 'http://localhost:5173' } }), 200);
   const lan = { host: '192.168.1.10:5180', origin: 'http://192.168.1.10:5173' };
   assert.equal(await call({ url: '/builder-api/tracks', from: '192.168.1.50', headers: { ...lan, authorization: `Bearer ${token}` } }), 200);
-  assert.equal(await call({ url: '/builder-api/tracks', from: '192.168.1.50', headers: { ...lan, cookie: `web_dev_dashboard_device=${token}` } }), 200);
+  assert.equal(await call({ url: '/builder-api/tracks', from: '192.168.1.50', headers: { ...lan, cookie: `web_dev_dashboard_tool=${token}` } }), 200);
 });
