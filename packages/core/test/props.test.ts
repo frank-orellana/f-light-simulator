@@ -4,7 +4,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { MAPS } from '../src/maps.ts';
 import {
   FOOTBRIDGE, PROPS, ObjectsError, anglesOf, boxSpanAt, boxStructure, catalogueProblems, findProp, headroomAt,
-  levelsAt, objectBoxes, objectBoxesOf, parseMapObjects, propCredits, roadBoxes, roadEdges, roadSegments,
+  levelsAt, objectBoxes, objectBoxesOf, parseMapObjects, propCredits, roadBoxes, roadEdges, roadSegments, roadSurface,
+  roadSurfaceAt, ROAD_TOLERANCE,
   type MapObjects, type ObjectBox, type PropKind, type RoadPiece,
 } from '../src/props.ts';
 import { insideStructure, topAt, touch } from '../src/world.ts';
@@ -67,13 +68,14 @@ test('parseMapObjects: lists every problem it finds', () => {
       { id: 'r5', kind: 'kartTrack', points: [{ position: [0, 0, 0] }, { position: [0, 0, 10] }, { position: [0.5, 0, 0] }] },
       { id: 'r6', kind: 'kartTrack', points: [{ position: [0, 0, 0] }, { position: [0.1, 0, 0.1] }] },
       { id: 'r7', kind: 'kartTrack', points: [{ position: [0, 0, 0], bank: 1 }, { position: [10, 0, 0] }] },
+      { id: 'r8', kind: 'kartTrack', points: [{ position: [0, 0, 0] }, { position: [0, 0, 10] }, { position: [10, 0, 5] }] },
     ],
   });
   const all = problems.join('\n');
   for (const p of [
     /version 2/, /^map$/m, /id a used twice/, /a\.position/, /b\.kind: kartTrack is a road/, /c\.kind slide/,
     /d\.scale: footbridge does not stretch/, /f\.scale/, /r1\.kind: kerb is not a road/, /r2\.points: two or more/,
-    /r3\.points: a loop needs three/, /r4: steeper than 45/, /r5: turns too sharply at point 1/, /r6: points 0 and 1 are closer/,
+    /r3\.points: a loop needs three/, /r4: steeper than 45/, /r5: turns too sharply at point 1/, /r8: turns too sharply at point 1/, /r6: points 0 and 1 are closer/,
     /r7\.points\[0\]\.bank/,
   ]) assert.match(all, p);
   assert.doesNotMatch(all, /^e\./m, 'a pillar stretches');
@@ -144,39 +146,130 @@ test('objectBoxesOf: boxes follow the object turned, tilted and stretched', () =
 
 const piece = (points: Vec3[], extra: Partial<RoadPiece> = {}): RoadPiece => ({ id: 'r', kind: 'kartTrack', points: points.map((position) => ({ position })), ...extra });
 const kart = findProp('kartTrack') as PropKind;
+const top = (boxes: ObjectBox[], x: number, z: number) => levelsAt(boxes, x, z)[0];
+const ribbonTop = (road: RoadPiece, x: number, z: number) => roadSurfaceAt(road, kart, x, z)[0];
 
-test('roadBoxes: the road top is on its centreline, climbing and banked, with a deck under it', () => {
-  // Up a ramp 2 m in 20 m, then level on a deck.
-  const road = piece([[0, 0, 0], [0, 2, 20], [0, 2, 40]]);
-  road.points[1].bank = road.points[2].bank = 0.1;
+/**
+ * Samples the drawn ribbon of a road: points inside it, `inset` in from its edges, must stand
+ * on its boxes at the ribbon's height (to within the tolerance); points `inset` out past its
+ * edges (and past a banked slab's leaning side) must stand on nothing, ribbon or boxes.
+ */
+function sampleRibbon(road: RoadPiece, inset = 0.15) {
   const boxes = roadBoxes(road, kart);
-  assert.equal(boxes.length, 2);
-  for (const [z, y] of [[0.5, 0.05], [10, 1], [19, 1.9], [30, 2]]) {
-    assert.ok(near(levelsAt(boxes, 0, z)[0], y, 0.02), `at z ${z}: ${levelsAt(boxes, 0, z)[0]} vs ${y}`);
+  let inside = 0, outside = 0;
+  for (const rows of roadSurface(road, kart)) {
+    for (let k = 0; k + 1 < rows.length; k++) {
+      for (const t of [0.25, 0.75]) {
+        const l = rows[k].left.map((v, i) => v + (rows[k + 1].left[i] - v) * t) as Vec3;
+        const r = rows[k].right.map((v, i) => v + (rows[k + 1].right[i] - v) * t) as Vec3;
+        const w = Math.hypot(r[0] - l[0], r[2] - l[2]);
+        const ux = (r[0] - l[0]) / w, uz = (r[2] - l[2]) / w;
+        // A banked slab's side leans out under its raised edge, as far as it is thick.
+        const lean = (kart.road?.thickness ?? 0) * Math.abs(l[1] - r[1]) / Math.hypot(w, l[1] - r[1]);
+        for (const s of [inset / w, 0.25, 0.5, 0.75, 1 - inset / w]) {
+          const x = l[0] + (r[0] - l[0]) * s, z = l[2] + (r[2] - l[2]) * s;
+          const want = ribbonTop(road, x, z), got = top(boxes, x, z);
+          assert.ok(want !== undefined && got !== undefined && near(want, got, ROAD_TOLERANCE + 1e-6), `at ${x}, ${z}: ribbon ${want}, boxes ${got}`);
+          inside++;
+        }
+        const out = inset + lean;
+        for (const [x, z] of [[l[0] - ux * out, l[2] - uz * out], [r[0] + ux * out, r[2] + uz * out]]) {
+          // Only points truly that far from the ribbon: at a sharp bend's inner corner, a step
+          // out from one stretch lands on the next one's edge.
+          const clear = Array.from({ length: 12 }, (_, k) => (k * Math.PI) / 6)
+            .every((a) => ribbonTop(road, x + Math.cos(a) * (out - ROAD_TOLERANCE), z + Math.sin(a) * (out - ROAD_TOLERANCE)) === undefined);
+          if (!clear || ribbonTop(road, x, z) !== undefined) continue;
+          assert.equal(top(boxes, x, z), undefined, `no solid road outside the ribbon at ${x}, ${z}`);
+          outside++;
+        }
+      }
+    }
   }
-  // Up on the deck it is open below: room under it from the ground to its underside.
-  assert.ok(near(headroomAt(boxes, 0, 0, 30), 2 - (kart.road?.thickness ?? 0), 0.03));
-  assert.equal(headroomAt(boxes, 0, 1.8, 30), 0, 'inside the deck');
-  assert.equal(headroomAt(boxes, 20, 0, 30), Infinity, 'beside it');
-  // Banked: the edges roadEdges gives lie on the boxes' top, the right one lower.
-  const edges = roadEdges(road, kart);
-  const [l, r] = [edges.left[2], edges.right[2]];
-  assert.ok(r[1] < 2 && l[1] > 2);
-  assert.ok(near(r[0], 4 * Math.cos(0.1)) && near(l[0], -4 * Math.cos(0.1)), 'its right is east when it runs north');
-  const inward = (p: Vec3) => [p[0] * 0.95, p[2] - 0.5] as const;
-  const top = (p: Vec3) => levelsAt(boxes, ...inward(p))[0];
-  assert.ok(near(top(r), 2 - 0.95 * (2 - r[1]), 0.03) && near(top(l), 2 + 0.95 * (l[1] - 2), 0.03));
+  return { inside, outside };
+}
+
+test('roadBoxes: a road that widens is solid as far as it is drawn, and no farther (review of PR 78)', () => {
+  const road = piece([[0, 5, 0], [0, 5, 20]]);
+  road.points[0].width = 2;
+  road.points[1].width = 10;
+  const boxes = roadBoxes(road, kart);
+  // 4.8 m either side at z 19: drawn, so solid.
+  assert.ok(near(top(boxes, 4, 19), 5, ROAD_TOLERANCE));
+  assert.ok(near(top(boxes, -4.7, 19), 5, ROAD_TOLERANCE));
+  // 1.2 m either side at z 1: x 2 is off the road.
+  assert.equal(top(boxes, 2, 1), undefined);
+  assert.ok(sampleRibbon(road).outside > 0);
 });
 
-test('roadBoxes: no gap at a corner, even up on a deck', () => {
-  const road = piece([[0, 5, 0], [0, 5, 20], [20, 5, 20]]);
-  const boxes = roadBoxes(road, kart);
-  // The outside of the bend, just inside both edges: the corner a naive pair of boxes misses.
-  assert.equal(levelsAt(boxes, -3.8, 23.8).length, 1);
-  assert.ok(near(levelsAt(boxes, -3.8, 23.8)[0], 5));
-  assert.equal(levelsAt(boxes, -4.5, 24.5).length, 0, 'but not past the edges');
-  // A loop joins its last point to the first.
+test('roadBoxes: a bank that changes along a stretch, up a ramp, matches the ribbon on both sides', () => {
+  const banked = piece([[0, 5, 0], [0, 5, 20]]);
+  banked.points[1].bank = 0.4;
+  // Near the unbanked end, 3 m right of the middle, the road is still close to level (review: 4.39 before).
+  assert.ok(near(top(roadBoxes(banked, kart), 3, 0.1), ribbonTop(banked, 3, 0.1), ROAD_TOLERANCE));
+  assert.ok(Math.abs(ribbonTop(banked, 3, 0.1) - 5) < 0.01);
+  sampleRibbon(banked);
+  // A ramp that banks into a bend, narrows, and climbs over a crest.
+  const ramp = piece([[0, 0, 0], [0, 2, 20], [8, 3, 35], [25, 3, 40]]);
+  Object.assign(ramp.points[1], { bank: 0.15 });
+  Object.assign(ramp.points[2], { bank: 0.3, width: 6 });
+  Object.assign(ramp.points[3], { bank: -0.1 });
+  const { inside, outside } = sampleRibbon(ramp);
+  assert.ok(inside > 50 && outside > 20);
+});
+
+test('roadBoxes: a bend is mitred alike in the ribbon and the boxes, with no solid road outside it', () => {
+  // The review's bend. The ribbon now keeps its 8 m width round the corner (mitred), so its outer
+  // corner is at -4, 24: -3.8, 23.8 is road, drawn and solid; just past the corner is neither.
+  const bend = piece([[0, 5, 0], [0, 5, 20], [20, 5, 20]]);
+  const { left, right } = roadEdges(bend, kart);
+  assert.ok(near(left[1][0], -4) && near(left[1][2], 24) && near(right[1][0], 4) && near(right[1][2], 16));
+  const boxes = roadBoxes(bend, kart);
+  assert.ok(near(ribbonTop(bend, -3.8, 23.8), 5) && near(top(boxes, -3.8, 23.8), 5, ROAD_TOLERANCE));
+  for (const [x, z] of [[-4.2, 24.2], [-4.1, 20], [0, 24.1], [4.1, 10], [10, 15.9]]) {
+    assert.equal(ribbonTop(bend, x, z), undefined, `${x}, ${z} is off the road`);
+    assert.equal(top(boxes, x, z), undefined, `${x}, ${z} has no phantom road`);
+  }
+  sampleRibbon(bend);
+  // Up on a deck, the same: open sky beside the outer corner, the deck's underside under it.
+  const raised = roadBoxes(piece([[0, 5, 0], [0, 5, 20], [20, 5, 20]]), kart);
+  assert.equal(headroomAt(raised, -4.2, 0, 24.2), Infinity);
+  assert.ok(near(headroomAt(raised, -3.8, 0, 23.8), 5 - (kart.road?.thickness ?? 0), ROAD_TOLERANCE));
+  // Gentler bends and a loop, sampled all round.
+  sampleRibbon(piece([[0, 0, 0], [30, 0, 0], [45, 0.5, 15], [45, 1, 40], [20, 1, 50], [-5, 0.5, 35]], { closed: true }));
   assert.equal(roadSegments(piece([[0, 0, 0], [10, 0, 0], [10, 0, 10]], { closed: true })).length, 3);
+});
+
+test('roadBoxes: the road top is on its centreline, and a raised stretch is a deck open below', () => {
+  const road = piece([[0, 0, 0], [0, 2, 20], [0, 2, 40]]);
+  const boxes = roadBoxes(road, kart);
+  for (const [z, y] of [[0.5, 0.05], [10, 1], [19, 1.9], [30, 2]]) {
+    assert.ok(near(top(boxes, 0, z), y, ROAD_TOLERANCE), `at z ${z}: ${top(boxes, 0, z)} vs ${y}`);
+  }
+  assert.ok(near(headroomAt(boxes, 0, 0, 30), 2 - (kart.road?.thickness ?? 0), ROAD_TOLERANCE));
+  assert.equal(headroomAt(boxes, 0, 1.8, 30), 0, 'inside the deck');
+  assert.equal(headroomAt(boxes, 20, 0, 30), Infinity, 'beside it');
+  // A straight stretch of constant width and bank needs one box.
+  assert.equal(roadBoxes(piece([[0, 0, 0], [0, 0, 50]]), kart).length, 1);
+});
+
+test('levelsAt: leaves out tops covered by another solid, keeps separate levels', () => {
+  // A pillar's top inside the deck it holds up is no level (review of PR 78).
+  const bridge = objectBoxes(parseMapObjects({
+    version: 1, map: 'town',
+    objects: [
+      { id: 'b', kind: 'footbridge', position: [0, 0, 0], heading: 0 },
+      { id: 'p', kind: 'pillar', position: [0, 0, 6.5], heading: 0, scale: [1, 1.05, 1] },
+    ],
+  }));
+  assert.deepEqual(levelsAt(bridge, 0, 6.5), [FOOTBRIDGE.deck]);
+  // A tyre wall on a road: its top is a level, the road under it is not.
+  const wall = objectBoxes(parseMapObjects({
+    version: 1, map: 'town',
+    objects: [{ id: 't', kind: 'tyreWall', position: [0, 0.05, 10], heading: 0 }],
+    roads: [{ id: 'r', kind: 'kartTrack', points: [{ position: [0, 0.05, 0] }, { position: [0, 0.05, 20] }] }],
+  }));
+  assert.deepEqual(levelsAt(wall, 0, 10).map((t) => Math.round(t * 100) / 100), [0.75]);
+  assert.deepEqual(levelsAt(wall, 2, 10).map((t) => Math.round(t * 100) / 100), [0.05]);
 });
 
 test('the karting sketch: the track crosses over itself and the footbridge has room under it', () => {
@@ -190,10 +283,15 @@ test('the karting sketch: the track crosses over itself and the footbridge has r
   assert.ok(near(headroomAt(boxes, 0, 0.05, 0), 5.5 - 0.5 - 0.05, 0.01));
   // Under the footbridge: the road, then the deck 4.6 m up.
   assert.ok(near(headroomAt(boxes, -25, 0.05, 0), FOOTBRIDGE.deck - FOOTBRIDGE.thickness - 0.05, 0.01));
-  assert.deepEqual(levelsAt(boxes, -25, 6.5).map((t) => Math.round(t * 10) / 10), [5, 4.6], 'the deck on its pillar');
+  assert.deepEqual(levelsAt(boxes, -25, 6.5), [FOOTBRIDGE.deck], 'the deck on its pillar: the pillar top is inside the deck');
+  assert.equal(headroomAt(boxes, -25, FOOTBRIDGE.deck + 0.01, 6.5), Infinity);
   // The pit lane widens to its last point.
   const pits = file.roads[1];
-  assert.equal(roadSegments(pits, findProp('pitLane')).at(0)?.width, 5.5);
+  const rows = roadSurface(pits, findProp('pitLane')).at(0) ?? [];
+  const width = (i: number) => Math.hypot(rows[i].right[0] - rows[i].left[0], rows[i].right[2] - rows[i].left[2]);
+  assert.ok(near(width(0), 5) && near(width(rows.length - 1), 6));
+  // Every stretch of the sketch's track stands where it is drawn.
+  sampleRibbon(file.roads[0]);
 });
 
 test('every objects file in core parses, for a known map', () => {

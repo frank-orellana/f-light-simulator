@@ -202,8 +202,8 @@ export interface MapObjects {
 
 /** The steepest a road may climb or bank, rad. */
 export const ROAD_MAX_SLOPE = Math.PI / 4;
-/** The sharpest a road may turn at one point, rad. */
-export const ROAD_MAX_TURN = (2 * Math.PI) / 3;
+/** The sharpest a road may turn at one point, rad: a tighter bend takes more points. */
+export const ROAD_MAX_TURN = Math.PI / 2;
 /** The least distance between two points of a road, m. */
 export const ROAD_MIN_STEP = 0.5;
 
@@ -385,6 +385,13 @@ export function objectBoxesOf(o: MapObject, kind: PropKind): ObjectBox[] {
 }
 
 // --- Roads.
+//
+// A road's surface is one shape shared by its look and its collision: the ribbon. At each
+// centreline point it has a left and a right edge (roadEdges), mitred at a turn so the road
+// keeps its width round a bend, and banked. Between two points the edges run straight, so the
+// width and the bank change evenly. roadSurface gives the rows the renderer draws its mesh
+// through (more of them where the bank changes, which twists the ribbon), and roadBoxes the
+// collision boxes, cut until each stays within ROAD_TOLERANCE of that same ribbon.
 
 /** One straight stretch of a road, from a point to the next: its direction and tilt. */
 export interface RoadSegment {
@@ -392,32 +399,23 @@ export interface RoadSegment {
   to: Vec3;
   /** Along the ground, m. */
   run: number;
-  /** As a Structure's, rad: heading from +z towards +x, pitch raising its far end, roll (bank) lowering its right edge. */
+  /** As a Structure's, rad: heading from +z towards +x, pitch raising its far end. */
   heading: number;
   pitch: number;
-  roll: number;
-  width: number;
 }
 
 const widthAt = (piece: RoadPiece, kind: PropKind | undefined, i: number) =>
   piece.points[i].width ?? piece.width ?? kind?.road?.width ?? 1;
 
 /** The road's straight stretches, first to last (and back to the first on a loop). */
-export function roadSegments(piece: RoadPiece, kind?: PropKind): RoadSegment[] {
+export function roadSegments(piece: RoadPiece): RoadSegment[] {
   const n = piece.points.length, count = piece.closed ? n : n - 1;
   const out: RoadSegment[] = [];
   for (let i = 0; i < count; i++) {
-    const j = (i + 1) % n;
-    const from = piece.points[i].position, to = piece.points[j].position;
+    const from = piece.points[i].position, to = piece.points[(i + 1) % n].position;
     const dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2];
     const run = Math.hypot(dx, dz);
-    out.push({
-      from, to, run,
-      heading: Math.atan2(dx, dz),
-      pitch: Math.atan2(dy, run),
-      roll: ((piece.points[i].bank ?? 0) + (piece.points[j].bank ?? 0)) / 2,
-      width: (widthAt(piece, kind, i) + widthAt(piece, kind, j)) / 2,
-    });
+    out.push({ from, to, run, heading: Math.atan2(dx, dz), pitch: Math.atan2(dy, run) });
   }
   return out;
 }
@@ -441,62 +439,240 @@ export function roadProblems(piece: RoadPiece): string[] {
 }
 
 /**
- * The road's edges, a point on each side of every centreline point, banked: for the ribbon's
- * mesh, its kerbs and what the builder shows. Directions at a point are the average of the
- * stretches either side of it.
+ * The road's edges at each centreline point, banked (the right edge lower for a positive
+ * bank) and mitred: at a turn they lie along the line halfway between the two stretches, far
+ * enough out that the road keeps its width on both. The corners of the ribbon.
  */
 export function roadEdges(piece: RoadPiece, kind?: PropKind): { left: Vec3[]; right: Vec3[] } {
-  const segments = roadSegments(piece, kind);
+  const segments = roadSegments(piece);
   const n = piece.points.length;
   const left: Vec3[] = [], right: Vec3[] = [];
   for (let i = 0; i < n; i++) {
     const before = i > 0 ? segments[i - 1] : piece.closed ? segments[segments.length - 1] : undefined;
     const after = i < segments.length ? segments[i] : undefined;
     const ha = before?.heading ?? after?.heading ?? 0, hb = after?.heading ?? ha;
-    const heading = ha + turnBetween(hb, ha) / 2;
+    const turn = turnBetween(hb, ha);
+    const heading = ha + turn / 2;
     const half = widthAt(piece, kind, i) / 2, bank = piece.points[i].bank ?? 0;
     const p = piece.points[i].position;
-    // Its right, level: +x when heading north.
+    // Its right, level: +x when heading north. Out along the mitre: wider by 1 / cos(turn / 2).
     const rx = Math.cos(heading), rz = -Math.sin(heading);
-    const across = half * Math.cos(bank), drop = half * Math.sin(bank);
+    const across = (half * Math.cos(bank)) / Math.cos(turn / 2), drop = half * Math.sin(bank);
     right.push([p[0] + rx * across, p[1] - drop, p[2] + rz * across]);
     left.push([p[0] - rx * across, p[1] + drop, p[2] - rz * across]);
   }
   return { left, right };
 }
 
-/**
- * A road's collision boxes: one per stretch, its top on the centreline, as thick as its kind
- * says, so a stretch up on a deck has an underside and is open below. Each box runs a little
- * past its ends where the road turns or bends over a crest, so the joints have no gaps.
- */
-export function roadBoxes(piece: RoadPiece, kind: PropKind): ObjectBox[] {
-  const segments = roadSegments(piece, kind);
-  const thickness = kind.road?.thickness ?? 0.3;
-  const joint = (a: RoadSegment | undefined, b: RoadSegment | undefined, width: number) => {
-    if (!a || !b) return 0;
-    const turn = Math.min(Math.abs(turnBetween(b.heading, a.heading)), ROAD_MAX_TURN);
-    const bend = Math.min(Math.abs(b.pitch - a.pitch), Math.PI / 2);
-    return JOINT_OVERLAP + (width / 2) * Math.tan(turn / 2) + thickness * Math.tan(bend / 2) + Math.abs(Math.sin(b.roll - a.roll)) * width / 2;
-  };
-  const last = segments.length - 1;
-  return segments.map((s, i) => {
-    const before = i > 0 ? segments[i - 1] : piece.closed ? segments[last] : undefined;
-    const after = i < last ? segments[i + 1] : piece.closed ? segments[0] : undefined;
-    const back = joint(before, s, s.width), ahead = joint(s, after, s.width);
-    const length = Math.hypot(s.run, s.to[1] - s.from[1]);
-    const axes = axesOf(s.heading, s.pitch, s.roll);
-    const [ey, ez] = [axes[1], axes[2]];
-    // The middle of its top face, moved along the stretch for the extra at each end, then down
-    // half its thickness.
-    const shift = (ahead - back) / 2;
-    const middle: Vec3 = [0, 1, 2].map((k) =>
-      (s.from[k] + s.to[k]) / 2 + ez[k] * shift - ey[k] * thickness / 2) as Vec3;
-    return box(kind.id, piece.id, middle, [s.width, thickness, length + back + ahead], axes, kind.surface);
-  });
+/** How far a road's collision boxes may stray from its ribbon, m: up, down or sideways. */
+export const ROAD_TOLERANCE = 0.05;
+/** How many times a stretch may be cut in half, for its rows or its boxes. */
+const MAX_CUTS = 12;
+
+/** A row across the ribbon: its left and right edge. */
+export interface RoadRow { left: Vec3; right: Vec3 }
+
+const lerp3 = (a: Vec3, b: Vec3, t: number): Vec3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const len = (a: Vec3) => Math.hypot(a[0], a[1], a[2]);
+const unit = (a: Vec3): Vec3 => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const crossV = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+/** How far a quad's last corner is from the plane through its other three: its twist. */
+function twistOf(a: RoadRow, b: RoadRow): number {
+  const n = crossV(sub(a.right, a.left), sub(b.right, a.left));
+  const l = len(n);
+  return l < 1e-12 ? 0 : Math.abs(dot(sub(b.left, a.left), n)) / l;
 }
 
-/** How far road boxes overlap at a joint even when the road runs straight on, m: no seam to slip through. */
+/**
+ * The ribbon, one list of rows per stretch (its first row at the stretch's start point, its
+ * last at its end point): the drawn surface is two triangles between each two rows, and the
+ * renderer's mesh runs through them. A stretch whose bank changes is twisted, so it gets rows
+ * in between, close enough that the triangles stay within ROAD_TOLERANCE of it.
+ */
+export function roadSurface(piece: RoadPiece, kind?: PropKind): RoadRow[][] {
+  const { left, right } = roadEdges(piece, kind);
+  const n = piece.points.length, count = piece.closed ? n : n - 1;
+  const out: RoadRow[][] = [];
+  for (let i = 0; i < count; i++) {
+    const j = (i + 1) % n;
+    const row = (t: number): RoadRow => ({ left: lerp3(left[i], left[j], t), right: lerp3(right[i], right[j], t) });
+    const list: RoadRow[] = [row(0)];
+    const cut = (t0: number, t1: number, depth: number) => {
+      if (depth < MAX_CUTS && twistOf(row(t0), row(t1)) > ROAD_TOLERANCE / 2) {
+        cut(t0, (t0 + t1) / 2, depth + 1);
+        cut((t0 + t1) / 2, t1, depth + 1);
+      } else list.push(row(t1));
+    };
+    cut(0, 1, 0);
+    out.push(list);
+  }
+  return out;
+}
+
+type Triangle = [Vec3, Vec3, Vec3];
+
+/** The ribbon as triangles, as drawn. */
+const ribbonTriangles = (surface: RoadRow[][]): Triangle[] => surface.flatMap((rows) =>
+  rows.slice(1).flatMap((q, k): Triangle[] => { const p = rows[k]; return [[p.left, p.right, q.right], [p.left, q.right, q.left]]; }));
+
+/** Where x, z is in a triangle seen from above: its height there, or undefined. */
+function heightIn(t: Triangle, x: number, z: number): number | undefined {
+  const [a, b, c] = t;
+  const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+  if (Math.abs(d) < 1e-12) return undefined;
+  const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d;
+  const v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d;
+  const e = -1e-9;
+  return u >= e && v >= e && u + v <= 1 - e ? u * a[1] + v * b[1] + (1 - u - v) * c[1] : undefined;
+}
+
+/** How far x, z is from a triangle seen from above, m (0 inside it). */
+function distanceTo(t: Triangle, x: number, z: number): number {
+  if (heightIn(t, x, z) !== undefined) return 0;
+  let least = Infinity;
+  for (let i = 0; i < 3; i++) {
+    const p = t[i], q = t[(i + 1) % 3];
+    const dx = q[0] - p[0], dz = q[2] - p[2], l2 = dx * dx + dz * dz;
+    const s = l2 > 0 ? Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[2]) * dz) / l2)) : 0;
+    least = Math.min(least, Math.hypot(x - p[0] - dx * s, z - p[2] - dz * s));
+  }
+  return least;
+}
+
+/** The heights of a set of triangles above x, z, highest first, within a centimetre counted once. */
+function heightsAt(triangles: readonly Triangle[], x: number, z: number): number[] {
+  const hs = triangles.map((t) => heightIn(t, x, z)).filter((h): h is number => h !== undefined).sort((a, b) => b - a);
+  return hs.filter((h, i) => i === 0 || hs[i - 1] - h > 0.01);
+}
+
+/** The heights of the ribbon itself above x, z, as drawn, highest first: for the builder and the tests. */
+export const roadSurfaceAt = (piece: RoadPiece, kind: PropKind | undefined, x: number, z: number): number[] =>
+  heightsAt(ribbonTriangles(roadSurface(piece, kind)), x, z);
+
+/**
+ * A road's collision boxes. Each stretch is cut square across into pieces, and each piece gets
+ * the box that just holds its part of the ribbon: at a mitred end that box reaches into the
+ * next stretch's ribbon, which is how a bend closes with no gap. A piece is cut again until its
+ * box's top keeps within ROAD_TOLERANCE of the drawn ribbon everywhere and reaches no farther
+ * than that past its edges, so there is no solid road where none is drawn and no hole where it
+ * is. Each box is as thick as the road, so a stretch up on a deck is open below.
+ */
+export function roadBoxes(piece: RoadPiece, kind: PropKind): ObjectBox[] {
+  const thickness = kind.road?.thickness ?? 0.3;
+  const surface = roadSurface(piece, kind);
+  const triangles = ribbonTriangles(surface);
+  const vertices = surface.flatMap((rows) => rows.flatMap((r) => [r.left, r.right]));
+  // Each triangle's extent seen from above: x from, z from, x to, z to.
+  const bounds = triangles.map((t) => [Math.min(t[0][0], t[1][0], t[2][0]), Math.min(t[0][2], t[1][2], t[2][2]), Math.max(t[0][0], t[1][0], t[2][0]), Math.max(t[0][2], t[1][2], t[2][2])]);
+  const out: ObjectBox[] = [];
+  const n = piece.points.length;
+  surface.forEach((rows, i) => {
+    const p0 = piece.points[i].position, p1 = piece.points[(i + 1) % n].position;
+    const own = ribbonTriangles([rows]);
+    const d = unit([p1[0] - p0[0], 0, p1[2] - p0[2]]);
+    const slope = (p1[1] - p0[1]) / Math.hypot(p1[0] - p0[0], p1[2] - p0[2]);
+    const station = (v: Vec3) => dot(sub(v, p0), d);
+    const corners = rows.flatMap((r) => [r.left, r.right]);
+    const s0 = Math.min(...corners.map(station)), s1 = Math.max(...corners.map(station));
+    const right: Vec3 = [d[2], 0, -d[0]];
+    const across = (v: Vec3) => dot(sub(v, p0), right);
+    /** A part of the stretch: between stations a and b along it, and h0 and h1 across it. */
+    type Part = [number, number, number, number];
+    /** The stretch's ribbon in a part: its triangles cut to it, as corners. */
+    const partCorners = ([a, b, h0, h1]: Part): Vec3[] => {
+      const pts: Vec3[] = [];
+      for (const t of own) {
+        let poly: Vec3[] = [...t];
+        for (const [measure, limit, keep] of [[station, a, 1], [station, b, -1], [across, h0, 1], [across, h1, -1]] as const) {
+          if (!Number.isFinite(limit)) continue;
+          const next: Vec3[] = [];
+          poly.forEach((p, k) => {
+            const q = poly[(k + 1) % poly.length];
+            const dp = (measure(p) - limit) * keep, dq = (measure(q) - limit) * keep;
+            if (dp >= 0) next.push(p);
+            if ((dp >= 0) !== (dq >= 0)) next.push(lerp3(p, q, dp / (dp - dq)));
+          });
+          poly = next;
+        }
+        pts.push(...poly);
+      }
+      return pts;
+    };
+    const boxFor = (part: Part) => {
+      const pts = partCorners(part);
+      if (pts.length < 3) return undefined;
+      // Its top: climbing as the stretch does, banked as best fits the ribbon in this part.
+      const hs = pts.map(across), ss = pts.map(station);
+      const ys = pts.map((p, k) => p[1] - p0[1] - slope * ss[k]);
+      const mh = hs.reduce((t, h) => t + h, 0) / hs.length, my = ys.reduce((t, y) => t + y, 0) / ys.length;
+      const shh = hs.reduce((t, h) => t + (h - mh) ** 2, 0);
+      const bank = shh > 1e-9 ? hs.reduce((t, h, k) => t + (h - mh) * (ys[k] - my), 0) / shh : 0;
+      const ez = unit([d[0], slope, d[2]]);
+      const ex = unit(sub([right[0], bank, right[2]], [ez[0] * bank * ez[1], ez[1] * bank * ez[1], ez[2] * bank * ez[1]]));
+      const ey = crossV(ez, ex);
+      const ms = ss.reduce((t, v) => t + v, 0) / ss.length;
+      const centre: Vec3 = [p0[0] + d[0] * ms + right[0] * mh, p0[1] + slope * ms + my, p0[2] + d[2] * ms + right[2] * mh];
+      const xs = pts.map((p) => dot(sub(p, centre), ex)), zs = pts.map((p) => dot(sub(p, centre), ez));
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+      // How far it strays: points of its top off the ribbon, or above or below it. Its top is
+      // checked on a grid and at every corner of the ribbon's triangles under it.
+      let worst = 0;
+      for (const p of pts) worst = Math.max(worst, Math.abs(dot(sub(p, centre), ey)));
+      const planeAt = (x: number, z: number) => centre[1] - (ey[0] * (x - centre[0]) + ey[2] * (z - centre[2])) / ey[1];
+      // Only the ribbon near this part counts: its top seen from above, a little wider.
+      const reach = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([u, v]) => [centre[0] + ex[0] * u + ez[0] * v, centre[2] + ex[2] * u + ez[2] * v]);
+      const lo = [Math.min(...reach.map((r) => r[0])) - 1, Math.min(...reach.map((r) => r[1])) - 1];
+      const hi = [Math.max(...reach.map((r) => r[0])) + 1, Math.max(...reach.map((r) => r[1])) + 1];
+      const nearby = triangles.filter((_, k) => bounds[k][0] <= hi[0] && bounds[k][2] >= lo[0] && bounds[k][1] <= hi[1] && bounds[k][3] >= lo[1]);
+      const check = (x: number, z: number) => {
+        const off = nearby.length ? Math.min(...nearby.map((t) => distanceTo(t, x, z))) : Infinity;
+        if (off > 0) { worst = Math.max(worst, Math.min(off, 1)); return; }
+        const y = planeAt(x, z);
+        worst = Math.max(worst, Math.min(...heightsAt(nearby, x, z).map((h) => Math.abs(h - y))));
+      };
+      for (let gu = 0; gu <= 4; gu++) for (let gv = 0; gv <= 4; gv++) {
+        const u = x0 + ((x1 - x0) * gu) / 4, v = z0 + ((z1 - z0) * gv) / 4;
+        check(centre[0] + ex[0] * u + ez[0] * v, centre[2] + ex[2] * u + ez[2] * v);
+      }
+      for (const p of vertices) {
+        if (p[0] < lo[0] || p[0] > hi[0] || p[2] < lo[1] || p[2] > hi[1]) continue;
+        const w: Vec3 = [p[0], planeAt(p[0], p[2]), p[2]];
+        const u = dot(sub(w, centre), ex), v = dot(sub(w, centre), ez);
+        if (u > x0 && u < x1 && v > z0 && v < z1) check(p[0], p[2]);
+      }
+      const middle: Vec3 = [0, 1, 2].map((k) => centre[k] + ex[k] * (x0 + x1) / 2 + ez[k] * (z0 + z1) / 2 - ey[k] * thickness / 2) as Vec3;
+      const hMin = Math.min(...hs), hMax = Math.max(...hs);
+      return {
+        worst, hMin, hMax,
+        box: box(kind.id, piece.id, middle, [x1 - x0 + JOINT_OVERLAP, thickness, z1 - z0 + JOINT_OVERLAP], [ex, ey, ez], kind.surface),
+      };
+    };
+    // Cut a part that strays in half: along the stretch while it is longer than it is wide,
+    // else across it (where the bank changes along the stretch, the ribbon is curved across).
+    const cut = (part: Part, depth: number) => {
+      const made = boxFor(part);
+      if (!made) return;
+      const [a, b, h0, h1] = part;
+      if (made.worst > ROAD_TOLERANCE && depth < MAX_CUTS) {
+        if (b - a > (made.hMax - made.hMin) / 4) {
+          cut([a, (a + b) / 2, h0, h1], depth + 1);
+          cut([(a + b) / 2, b, h0, h1], depth + 1);
+        } else {
+          const h = (made.hMin + made.hMax) / 2;
+          cut([a, b, h0, h], depth + 1);
+          cut([a, b, h, h1], depth + 1);
+        }
+      } else out.push(made.box);
+    };
+    cut([s0, s1, -Infinity, Infinity], 0);
+  });
+  return out;
+}
+
+/** How far road boxes overlap their neighbours along the road, m: no seam to slip through. */
 const JOINT_OVERLAP = 0.01;
 
 /** Every collision box of a map's objects and roads, in world axes. */
@@ -545,11 +721,14 @@ export function boxSpanAt(b: ObjectBox, x: number, z: number): [number, number] 
 }
 
 /**
- * The tops of the boxes above x, z, highest first: the levels a thing placed there can stand
- * on (a deck, a road, a roof), besides the ground. Levels within a centimetre count once.
+ * The levels a thing placed at x, z can stand on, besides the ground: the tops of the boxes
+ * above it (a deck, a road, a roof), highest first, leaving out a top covered by another box
+ * (a pillar's under the deck it holds up). Levels within a centimetre count once.
  */
 export function levelsAt(boxes: readonly ObjectBox[], x: number, z: number): number[] {
-  const tops = boxes.map((b) => boxSpanAt(b, x, z)?.[1]).filter((t): t is number => t !== undefined).sort((a, b) => b - a);
+  const spans = boxes.map((b) => boxSpanAt(b, x, z)).filter((s): s is [number, number] => s !== undefined);
+  const covered = (y: number) => spans.some(([bottom, top]) => bottom <= y && y < top);
+  const tops = spans.map((s) => s[1]).filter((t) => !covered(t + 0.01)).sort((a, b) => b - a);
   return tops.filter((t, i) => i === 0 || tops[i - 1] - t > 0.01);
 }
 

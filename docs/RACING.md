@@ -441,9 +441,13 @@ Same editor, a second layer: **map objects** next to the track.
   `parseMapObjects`, which lists every problem. `objectBoxes` gives every object's and road's
   collision boxes in world axes (road boxes have their top on the centreline and an underside
   their kind's thickness below it, so a raised stretch is a deck open below), `boxStructure`
-  makes one a `Structure` for `fieldWorld`, `roadEdges` gives the banked edges for the ribbon's
-  mesh and the kerbs, and `levelsAt` and `headroomAt` give the levels to snap to and the room
-  under a deck. An example with the overpass: `test/cases/karting-overpass.objects.json`.
+  makes one a `Structure` for `fieldWorld`. A road's look and collision share one surface, the
+  ribbon: `roadEdges` (its banked, mitred edges) and `roadSurface` (the rows its mesh runs
+  through); `roadBoxes` are cut until each keeps within `ROAD_TOLERANCE` (5 cm) of it, with no
+  solid road outside it and no hole in it (`roadSurfaceAt` gives the drawn heights, for the
+  builder and tests). A turn is at most 90° at one point. `levelsAt` gives the levels to snap
+  to (tops covered by another solid left out) and `headroomAt` the room under a deck. Working out
+  the boxes takes about 0.3 s for the example on a desktop, so do it once when a map loads. An example with the overpass: `test/cases/karting-overpass.objects.json`.
 
 ### Requirements from Frank (2026-12-21)
 
