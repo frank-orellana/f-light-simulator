@@ -533,9 +533,19 @@ function setTrainingView(next: View) {
   lastLessonStepView = next;
 }
 
+/**
+ * The lesson's usual RC pilot spot (its spawn's). A step may stand the pilot elsewhere
+ * (TrainingSnapshot.pilot): each frame of a lesson puts the pilot where its step says.
+ */
+let lessonPilot: Vec3 | null = null;
+function placeLessonPilot() {
+  if (trainingSnapshot.value) renderer?.setPilot(trainingSnapshot.value.pilot ?? lessonPilot ?? session.map.pilot);
+}
+
 function applySpawn(spawn: ResolvedSpawn) {
   session.resetTo(spawn.at, spawn.heading, spawn.options);
-  renderer?.setPilot(spawn.pilot ?? session.map.pilot);
+  lessonPilot = spawn.pilot ?? session.map.pilot;
+  renderer?.setPilot(lessonPilot);
 }
 
 /** This lesson's telemetry: the choice that started it; reported: its end was sent. */
@@ -569,6 +579,7 @@ function stopTraining() {
   reportLessonEnd();
   trainingRunner = null;
   trainingSnapshot.value = null;
+  lessonPilot = null;
   trainingUnlocked.value = [];
   trainingUserChangedView = false;
   lastLessonStepView = null;
@@ -1579,6 +1590,7 @@ function frame(elapsed: number) {
     trainingSnapshot.value = snap;
     renderer?.setTraining(snap.markers, snap.partCallout);
   }
+  placeLessonPilot();
   if (renderer && profile.value.osd.show.homeArrow) {
     renderer.screenPoint(session.start(), home);
     status.homeX = home.x;

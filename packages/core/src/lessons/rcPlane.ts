@@ -1,9 +1,16 @@
 // RC airplane training track (Cadet 140 / Kestrel 160) on the RC strip anchor.
 import type { LessonDefinition, ZoneSpec } from '../training.ts';
+import type { Vec3 } from '../math.ts';
 
 // Stop box sits on the RC strip (world [0, 0, 36]), expressed relative to `rcTaxi` ([-17, 0, -30]).
 const TAXI_STOP_BOX: ZoneSpec = { center: [17, 0, 66], shape: 'rect', size: [12, 0, 30] };
 const LANDING_STRIP_ZONE: ZoneSpec = { center: [0, 0, 55], shape: 'rect', size: [14, 0, 145] };
+
+/**
+ * Meeting the controls, the pilot stands beside the airplane, behind its left wing, to see each
+ * surface move from the ground view (VR has no chase view, and no zoom); then back to the strip.
+ */
+const BESIDE: Vec3 = [-2.2, 1.6, -2.2];
 
 export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
   {
@@ -16,6 +23,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         id: 'meet-rudder',
         promptKey: 'rcPlaneControls.meetRudder',
         view: 'chase',
+        pilot: BESIDE,
         callout: 'rudder',
         lockControls: ['throttle'],
         controlHint: { control: 'yaw', direction: 0 },
@@ -28,6 +36,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         id: 'meet-elevator',
         promptKey: 'rcPlaneControls.meetElevator',
         view: 'chase',
+        pilot: BESIDE,
         callout: 'elevator',
         lockControls: ['throttle'],
         controlHint: { control: 'pitch', direction: 0 },
@@ -40,6 +49,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         id: 'meet-ailerons',
         promptKey: 'rcPlaneControls.meetAilerons',
         view: 'chase',
+        pilot: BESIDE,
         callout: 'ailerons',
         lockControls: ['throttle'],
         controlHint: { control: 'roll', direction: 0 },

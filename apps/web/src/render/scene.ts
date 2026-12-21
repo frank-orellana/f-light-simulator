@@ -873,7 +873,9 @@ export function startRenderer(
     vrPointed: () => vrPointed,
     setPilot(at) {
       if (debugPilot) return; // a test spot stays put
+      if (PILOT.x === at[0] && PILOT.y === at[1] && PILOT.z === at[2]) return;
       PILOT.set(at[0], at[1], at[2]);
+      vrRecentre = true; // moved: the headset faces the aircraft again from there
     },
     setFreeCamera(on, resetTarget) {
       freeCamActive = on;

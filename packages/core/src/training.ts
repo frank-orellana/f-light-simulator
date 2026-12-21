@@ -273,6 +273,12 @@ export interface LessonStep {
   id: string;
   /** Locale key under `training.steps.<lessonId>.<stepId>` (or explicit key). */
   promptKey: string;
+  /**
+   * Where the RC pilot stands for this step, near the aircraft to watch it closely (its
+   * surfaces move): [right, eye height, forward] (m) from the lesson's spawn anchor. Steps
+   * without it stand at the anchor's pilot spot.
+   */
+  pilot?: Vec3;
   /** Optional per-step camera view override on flat screens (e.g. 'chase' to inspect surfaces). */
   view?: StepView;
   /** Optional 3D arrow/glow highlighting a moving surface or prop on the aircraft. */
@@ -351,6 +357,8 @@ export interface TrainingSnapshot {
   stepProgress: number;
   view: StepView;
   partCallout: PartCallout | null;
+  /** The RC pilot's eyes for this step (LessonStep.pilot), world m; null: the usual spot. */
+  pilot: Vec3 | null;
   controlHint: ControlHint | null;
   /** Tutorial speed-band feedback for steps with speedGuide; null otherwise. */
   speedState: SpeedState | null;
@@ -1790,6 +1798,7 @@ export class TrainingRunner {
       stepProgress,
       view: step.view ?? this.lesson.recommendedView,
       partCallout: this.phase === 'running' ? (step.callout ?? null) : null,
+      pilot: step.pilot ? anchorToWorld(resolveAnchor(this.map, this.lesson.spawn), step.pilot, this.groundAt) : null,
       controlHint: step.controlHint ?? null,
       speedState: this.phase === 'running' ? speedState : null,
       steerCue: this.phase === 'running' ? steerCue : null,
