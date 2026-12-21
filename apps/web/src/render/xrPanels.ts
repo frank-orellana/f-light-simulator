@@ -545,8 +545,9 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
           shownGuide = guideKey;
           drawCard(frame.guide, guide);
         }
-        // Only the guide: the rest would show through it.
-        for (const b of [readouts, card, drone]) b.mesh.setEnabled(false);
+        // Only the guide: the rest would show through it, the menu it was opened from too.
+        for (const b of [readouts, card, drone, menu]) b.mesh.setEnabled(false);
+        menuOpen = false;
         lasers.forEach((mesh) => mesh.setEnabled(false));
         return null;
       }
