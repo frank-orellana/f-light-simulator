@@ -613,6 +613,7 @@ export const en = {
   raceNoAircraft: 'No aircraft fits through this track’s gates yet.',
   raceReady: (track: string, aircraft: string, map: string) => `${track} · ${aircraft} at ${map}`,
   raceTracks: {
+    'marshfield-tree-pylons': { name: 'Tree-line pylons', description: 'Three laps beside the runway, weaving between the nearby trees. A flying start, six pylons and two broad arches for RC planes.' },
     'town-strip-loop': { name: 'Strip loop', description: 'Three laps round the RC strip: square and wide gates, a pole, a bar and a turn back home.' },
   },
   race: {

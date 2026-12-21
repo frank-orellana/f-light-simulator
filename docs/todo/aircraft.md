@@ -77,7 +77,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       and dragging steps in the course list.
       - [ ] Play it on a phone and tune it.
       - [ ] Play it on a desktop and tune it.
-      - [ ] Track builder: a Marshfield track.
+      - [ ] Frank: fly and tune Marshfield Tree-line pylons (`marshfield-tree-pylons`) in the track builder.
       - [ ] One gate component for poles, bars and inclined poles, turned sideways.
       - Frank's notes after testing, 2026-12-18:
       - [ ] Waypoints: course steps that are not gates, to lead around obstacles.
