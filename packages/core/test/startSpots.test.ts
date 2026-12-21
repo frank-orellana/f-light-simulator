@@ -15,7 +15,7 @@ const track = (patch: Partial<RaceTrack> = {}): RaceTrack => ({
   ],
   sequence: [{ gate: 'sf' }, { gate: 'g1' }],
   slots: [{ id: 's1', position: [-2, 0, 20], heading: Math.PI / 2 }],
-  missedGate: 'mustPass', crash: 'lastGate', solidGates: true,
+  missedGate: 'mustPass', crash: 'lastGate', solidGates: true, guide: 'ahead',
   ...patch,
 });
 const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-3, `${a} ≈ ${b}`);
