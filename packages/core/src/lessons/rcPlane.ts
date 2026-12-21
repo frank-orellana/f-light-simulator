@@ -112,6 +112,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         view: 'chase', checkpoint: AIR, teleportOnEnter: true, fade: true, sceneStart: true,
         autopilot: ['speed', 'height'], lockControls: ['throttle', 'pitch'],
         controlHint: { control: 'roll', direction: 1 },
+        alsoHints: [{ control: 'yaw', direction: 1 }],
         after: { textKey: 'good', seconds: 1.5 },
         scoreWeight: 10, scoreLabelKey: 'turns',
         goal: { kind: 'heading', turnDelta: Math.PI / 2 },

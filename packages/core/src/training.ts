@@ -303,6 +303,8 @@ export interface LessonStep {
   /** Controls held neutral while on this step (e.g. ['throttle'] during ground control checks). */
   lockControls?: readonly ControlHintName[];
   controlHint?: ControlHint;
+  /** Other controls the step uses beside controlHint, shown with it (a turn: a little rudder with the bank). */
+  alsoHints?: readonly ControlHint[];
   /** Optional tutorial speed guide: highlights when target speed is reached or exceeded. */
   speedGuide?: SpeedGuide;
   /** Optional lateral centerline guide for rudder/roll steering cues. */
@@ -404,6 +406,8 @@ export interface TrainingSnapshot {
   /** The RC pilot's eyes for this step (LessonStep.pilot), world m; null: the usual spot. */
   pilot: Vec3 | null;
   controlHint: ControlHint | null;
+  /** LessonStep.alsoHints; empty when none. */
+  alsoHints: readonly ControlHint[];
   /** Tutorial speed-band feedback for steps with speedGuide; null otherwise. */
   speedState: SpeedState | null;
   /** Lateral steering nudge when drifting off the lesson centerline; null when centred. */
@@ -1934,6 +1938,7 @@ export class TrainingRunner {
       partCallout: this.phase === 'running' ? (step.callout ?? null) : null,
       pilot: step.pilot ? anchorToWorld(resolveAnchor(this.map, this.lesson.spawn), step.pilot, this.groundAt) : null,
       controlHint: step.controlHint ?? null,
+      alsoHints: step.alsoHints ?? [],
       speedState: this.phase === 'running' ? speedState : null,
       steerCue: this.phase === 'running' ? steerCue : null,
       liveCue: this.phase === 'running' ? liveCue : null,

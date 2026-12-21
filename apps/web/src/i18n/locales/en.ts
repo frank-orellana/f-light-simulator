@@ -739,7 +739,7 @@ export const en = {
       bankRight: 'Bank right',
       bankLeft: 'Now bank left',
       rollNotice: 'One aileron up, one down: the wings tilt.',
-      turn: 'To turn right: bank, and a little rudder',
+      turn: (bank: string, rudder: string) => `Turn right: bank (${bank}), a little rudder (${rudder})`,
       rings: 'Put it together: fly through the rings',
       rcStart: 'Now as an RC pilot',
       rcPower: (how: string) => `Full power: ${how}`,

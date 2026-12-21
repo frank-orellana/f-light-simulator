@@ -152,7 +152,12 @@ function bannerText(s: TrainingSnapshot, inputKind: TrainingInputKind, stickMode
   const how = s.banner === 'pause' ? menuHow(inputKind, !!remotes)
     : control === 'roll' || control === 'pitch' || control === 'yaw' || control === 'throttle'
       ? controlHow(control, h!.direction, inputKind, stickMode, remotes) : '';
-  return words(how);
+  // A control used beside it (a turn's rudder), in words too.
+  const also = s.alsoHints[0];
+  const alsoControl = also?.control === 'collective' ? 'throttle' : also?.control;
+  const alsoHow = alsoControl === 'roll' || alsoControl === 'pitch' || alsoControl === 'yaw' || alsoControl === 'throttle'
+    ? controlHow(alsoControl, also!.direction, inputKind, stickMode, remotes) : '';
+  return words(how, alsoHow);
 }
 
 /** remotes: in VR, so the words name the remotes' sticks and triggers. */

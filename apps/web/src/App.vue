@@ -222,8 +222,11 @@ const trainingInputKind = computed<TrainingInputKind>(() => {
   if (radioActive.value) return padConfig.value?.type ?? pad.value?.info.type ?? 'gamepad';
   return onComputer.value ? 'keyboard' : 'touch';
 });
-const trainingStickHint = computed(() =>
-  trainingSnapshot.value?.phase === 'running' ? trainingSnapshot.value.controlHint : null);
+/** The running step's controls to show: its control, then any it uses beside it (a turn's rudder). */
+const trainingStickHints = computed(() => {
+  const s = trainingSnapshot.value;
+  return s?.phase === 'running' && s.controlHint ? [s.controlHint, ...s.alsoHints] : [];
+});
 
 // Every input source in use is combined; see input/sources.ts. The keyboard always works.
 const keyboard = createKeyboard(
@@ -454,13 +457,12 @@ function vrRace(): VrCard | undefined {
  */
 const XR_STICK_X = 2, XR_STICK_Y = 3, XR_TRIGGER = 4;
 function vrRemoteCues(): VrRemoteCue[] {
-  const s = trainingSnapshot.value;
   if (showingPause.value) return [{ hand: 'left', input: 'menu', way: 0 }];
-  const hint = s?.phase === 'running' ? s.controlHint : null;
-  if (!hint) return [];
-  const control = hint.control === 'collective' ? 'throttle' : hint.control;
-  if (control !== 'roll' && control !== 'pitch' && control !== 'yaw' && control !== 'throttle') return [];
-  return remoteCuesFor(control, hint.direction);
+  return trainingStickHints.value.flatMap((hint) => {
+    const control = hint.control === 'collective' ? 'throttle' : hint.control;
+    if (control !== 'roll' && control !== 'pitch' && control !== 'yaw' && control !== 'throttle') return [];
+    return remoteCuesFor(control, hint.direction);
+  });
 }
 /** Where control is on the remotes, moved direction's way (0: either way). */
 function remoteCuesFor(control: 'roll' | 'pitch' | 'yaw' | 'throttle', direction: number): VrRemoteCue[] {
@@ -2236,7 +2238,7 @@ onErrorCaptured((_err, instance) => {
 
   <OnScreenSticks
     v-if="showSticks" :mode="profile.stickMode" :touchable="touchable"
-    :hint="trainingStickHint" :speed-state="trainingSnapshot?.speedState ?? null"
+    :hints="trainingStickHints" :speed-state="trainingSnapshot?.speedState ?? null"
     :steer-cue="trainingSnapshot?.steerCue ?? null" :keyed="trainingInputKind === 'keyboard'"
     :flaps="flownFlaps ? touch.flaps.notch : undefined"
     @move="(side, x, y) => (touch.sticks[side] = { x, y })"

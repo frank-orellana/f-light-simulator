@@ -727,7 +727,7 @@ export const es: Messages = {
       bankRight: 'Inclínate a la derecha',
       bankLeft: 'Ahora a la izquierda',
       rollNotice: 'Un alerón sube y el otro baja: las alas se inclinan.',
-      turn: 'Para girar a la derecha: alabea y un poco de timón',
+      turn: (bank: string, rudder: string) => `Gira a la derecha: alabea (${bank}), un poco de timón (${rudder})`,
       rings: 'Todo junto: pasa por los aros',
       rcStart: 'Ahora como piloto RC',
       rcPower: (how: string) => `Toda la potencia: ${how}`,

@@ -16,7 +16,8 @@ import { controls } from './live';
 const props = defineProps<{
   axes: StickAxes;
   touchable: boolean;
-  hint?: ControlHint | null;
+  /** The lesson step's controls (controlHint, then alsoHints): the first on this stick shows. */
+  hints?: readonly ControlHint[];
   speedState?: SpeedState | null;
   steerCue?: SteerCue | null;
   keyed?: boolean;
@@ -34,17 +35,17 @@ const steerMatch = computed(() =>
 
 const guideX = computed<GuideX | null>(() => {
   if (steerMatch.value) return steerMatch.value.direction > 0 ? 'right' : 'left';
-  const h = props.hint;
-  if (!h || h.control !== props.axes.x) return null;
+  const h = props.hints?.find((x) => x.control === props.axes.x);
+  if (!h) return null;
   return h.direction === 0 ? 'horizontal' : h.direction > 0 ? 'right' : 'left';
 });
 
 const guideY = computed<GuideY | null>(() => {
   // If this is the throttle stick and the tutorial says we are going too fast, point down.
   if (throttleSpeed.value === 'high') return 'down';
-  const h = props.hint;
+  const h = props.hints?.find((x) => (x.control === 'collective' ? 'throttle' : x.control) === props.axes.y);
   const control = h?.control === 'collective' ? 'throttle' : h?.control;
-  if (!h || control !== props.axes.y) return null;
+  if (!h) return null;
   // When target taxi speed is already reached, hide the "throttle up" arrow so the pilot holds steady.
   if (control === 'throttle' && h.direction > 0 && throttleSpeed.value === 'ok') return null;
   // Pitch positive (nose up / pull back) moves the stick DOWN; throttle positive moves it UP.
