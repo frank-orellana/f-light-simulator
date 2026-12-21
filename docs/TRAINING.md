@@ -184,7 +184,7 @@ without a browser.
    Currently `FieldMap` has only one `start` and `startHeading`. Add an optional
    `anchors?: Record<string, { position: Vec3; heading: number; pilot?: Vec3 }>` on
    `FieldMap` (or derive named anchors cleanly for `town`):
-   - `rcStrip`: `[0, 0, -40]`, heading `0`, pilot `[-12, 1.7, -30]` (current `TOWN_AIRFIELD.start`)
+   - `rcStrip`: `[0, 0, -40]`, heading `0`, pilot `[-8, 1.7, -28]` (current `TOWN_AIRFIELD.start`)
    - `mainRunway`: `[70, 0, -300]`, heading `0` (south threshold of the 700 m runway, for `tourer`)
    - `apron`: `[100, 0, -15]`, heading `0` (concrete apron, for `heliPiston` hover & approach)
    - `rcPad`: `[0, 0, -10]`, heading `0`, pilot `[-12, 1.7, -30]` (open hover spot directly in front of the RC pilot)
