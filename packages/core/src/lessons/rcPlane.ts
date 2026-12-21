@@ -1,5 +1,7 @@
 // RC airplane training track (Cadet 140 / Kestrel 160) on the RC strip anchor.
-import { MEET_THROW, type LessonDefinition, type ZoneSpec } from '../training.ts';
+import {
+  MEET_THROW, type AutopilotHold, type LessonDefinition, type LessonStep, type PartCallout, type StepFail, type ZoneSpec,
+} from '../training.ts';
 import type { Vec3 } from '../math.ts';
 
 // Stop box sits on the RC strip (world [0, 0, 36]), expressed relative to `rcTaxi` ([-17, 0, -30]).
@@ -12,77 +14,145 @@ const LANDING_STRIP_ZONE: ZoneSpec = { center: [0, 0, 55], shape: 'rect', size: 
  */
 const BESIDE: Vec3 = [-2.2, 1.6, -2.2];
 
+/** The controller lesson's scenes in the air: 60 m up at a steady 15 m/s along the strip. */
+const AIR = { anchor: 'rcStrip', offset: [0, 60, 0] as Vec3, speed: 15 };
+/** Too long (1:30), too far or down: back to the scene's start. */
+const AIR_FAILS: readonly StepFail[] = [
+  { kind: 'timeout', seconds: 90 },
+  { kind: 'maxDistance', radius: 600 },
+];
+
+/**
+ * One control met in the air: shown with the world paused (the stick moved either way passes),
+ * then moved each way in turn; the autopilot flies the rest. The scene starts faded in at AIR.
+ */
+function airScene(
+  control: 'yaw' | 'pitch' | 'roll', autopilot: readonly AutopilotHold[], callout: PartCallout, tag: string,
+  moves: readonly { id: string; banner: string; direction: 1 | -1; after?: string; weight: number; hold?: number }[],
+): LessonStep[] {
+  const others = (['throttle', 'roll', 'pitch', 'yaw'] as const).filter((c) => c !== control);
+  const shared = {
+    view: 'chase' as const, intro: true, callout, tag: { part: callout, textKey: tag },
+    autopilot, lockControls: others, fail: AIR_FAILS,
+  };
+  return [
+    {
+      ...shared, id: `${control}-show`, promptKey: `rcPlaneController.${control}`, banner: `${control}Show`,
+      checkpoint: AIR, teleportOnEnter: true, fade: true, sceneStart: true, freeze: true,
+      controlHint: { control, direction: 0 }, scoreWeight: 0,
+      goal: { kind: 'control', control, absMin: MEET_THROW, holdSeconds: 0.1 },
+    },
+    ...moves.map((m): LessonStep => ({
+      ...shared, id: m.id, promptKey: `rcPlaneController.${control}`, banner: m.banner,
+      controlHint: { control, direction: m.direction },
+      after: { textKey: m.after ?? 'good', seconds: m.after ? 3 : 1.5 },
+      scoreWeight: m.weight, scoreLabelKey: 'controls',
+      goal: m.direction > 0
+        ? { kind: 'control', control, min: MEET_THROW, holdSeconds: m.hold ?? 0.5 }
+        : { kind: 'control', control, max: -MEET_THROW, holdSeconds: m.hold ?? 0.5 },
+    })),
+  ];
+}
+
 export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
   {
-    // Your controller (docs/TRAINING.md, "Your controller"): what moves what, seen from behind
-    // the airplane, the view held; then power and a lift-off, and that's it.
+    // Your controller (docs/TRAINING.md, "Your controller": the screenplay): one control at a
+    // time, each shown (the world paused), tried, seen on the airplane, then the next scene.
     id: 'rc-plane-controller',
     track: 'rcPlane',
     recommendedView: 'ground',
     lockView: true,
+    hud: 'minimal',
     spawn: { anchor: 'rcStrip' },
     steps: [
+      // On the strip: hello, pausing, power.
       {
-        id: 'meet-rudder',
-        promptKey: 'rcPlaneController.meetRudder',
-        view: 'chase',
-        pilot: BESIDE,
-        intro: true,
-        callout: 'rudder',
-        lockControls: ['throttle'],
-        controlHint: { control: 'yaw', direction: 0 },
-        scoreWeight: 15,
-        scoreLabelKey: 'controls',
-        hintAfter: 10,
-        goal: { kind: 'control', control: 'yaw', absMin: MEET_THROW, holdSeconds: 0.35 },
+        id: 'start', promptKey: 'rcPlaneController.start', banner: 'start',
+        view: 'chase', pilot: BESIDE, sceneStart: true, freeze: true, intro: true,
+        scoreWeight: 0, goal: { kind: 'wait', seconds: 2.5 },
       },
       {
-        id: 'meet-elevator',
-        promptKey: 'rcPlaneController.meetElevator',
-        view: 'chase',
-        pilot: BESIDE,
-        intro: true,
-        callout: 'elevator',
-        lockControls: ['throttle'],
-        controlHint: { control: 'pitch', direction: 0 },
-        scoreWeight: 15,
-        scoreLabelKey: 'controls',
-        hintAfter: 10,
-        goal: { kind: 'control', control: 'pitch', absMin: MEET_THROW, holdSeconds: 0.35 },
+        id: 'pause', promptKey: 'rcPlaneController.pause', banner: 'pause',
+        view: 'chase', pilot: BESIDE, freeze: true, intro: true,
+        after: { textKey: 'good', seconds: 1.2 },
+        scoreWeight: 0, goal: { kind: 'pause' },
       },
       {
-        id: 'meet-ailerons',
-        promptKey: 'rcPlaneController.meetAilerons',
-        view: 'chase',
-        pilot: BESIDE,
-        intro: true,
-        callout: 'ailerons',
-        lockControls: ['throttle'],
-        controlHint: { control: 'roll', direction: 0 },
-        scoreWeight: 15,
-        scoreLabelKey: 'controls',
-        hintAfter: 10,
-        goal: { kind: 'control', control: 'roll', absMin: MEET_THROW, holdSeconds: 0.35 },
-      },
-      {
-        id: 'power',
-        promptKey: 'rcPlaneController.power',
-        view: 'chase',
+        id: 'power-show', promptKey: 'rcPlaneController.power', banner: 'powerShow',
+        view: 'chase', pilot: BESIDE, freeze: true, intro: true,
+        callout: 'throttle', tag: { part: 'propeller', textKey: 'tagPower' },
         controlHint: { control: 'throttle', direction: 1 },
-        scoreWeight: 20,
-        scoreLabelKey: 'controls',
-        hintAfter: 10,
-        goal: { kind: 'speed', speedKind: 'ground', min: 4, holdSeconds: 0.5 },
+        scoreWeight: 5, scoreLabelKey: 'controls',
+        goal: { kind: 'control', control: 'throttle', min: 0.5, holdSeconds: 0.3 },
       },
       {
-        id: 'lift-off',
-        promptKey: 'rcPlaneController.liftOff',
-        view: 'chase',
+        id: 'power-apply', promptKey: 'rcPlaneController.power', banner: 'powerApply',
+        view: 'chase', pilot: BESIDE, intro: true, lockControls: ['roll', 'pitch', 'yaw'],
+        controlHint: { control: 'throttle', direction: 1 },
+        after: { textKey: 'good', seconds: 1.5 },
+        scoreWeight: 10, scoreLabelKey: 'controls',
+        goal: { kind: 'speed', speedKind: 'ground', min: 5, holdSeconds: 0.3 },
+      },
+      // In the air, the autopilot flying what is not taught: the rudder.
+      ...airScene('yaw', ['speed', 'height', 'wings'], 'rudder', 'tagRudder', [
+        { id: 'yaw-right', banner: 'yawRight', direction: 1, after: 'yawNotice', weight: 8 },
+        { id: 'yaw-left', banner: 'yawLeft', direction: -1, weight: 7 },
+      ]),
+      ...airScene('pitch', ['speed', 'wings'], 'elevator', 'tagElevator', [
+        { id: 'pitch-up', banner: 'pitchUp', direction: 1, after: 'pitchNotice', weight: 8 },
+        { id: 'pitch-down', banner: 'pitchDown', direction: -1, weight: 7 },
+      ]),
+      ...airScene('roll', ['speed', 'height'], 'ailerons', 'tagAilerons', [
+        { id: 'bank-right', banner: 'bankRight', direction: 1, after: 'rollNotice', weight: 8, hold: 1 },
+        { id: 'bank-left', banner: 'bankLeft', direction: -1, weight: 7, hold: 1 },
+      ]),
+      // A turn: bank and a little rudder.
+      {
+        id: 'turn', promptKey: 'rcPlaneController.turn', banner: 'turn',
+        view: 'chase', checkpoint: AIR, teleportOnEnter: true, fade: true, sceneStart: true,
+        autopilot: ['speed', 'height'], lockControls: ['throttle', 'pitch'],
+        controlHint: { control: 'roll', direction: 1 },
+        after: { textKey: 'good', seconds: 1.5 },
+        scoreWeight: 10, scoreLabelKey: 'turns',
+        goal: { kind: 'heading', turnDelta: Math.PI / 2 },
+        fail: AIR_FAILS,
+      },
+      // All together: three wide, soft rings, left then right.
+      {
+        id: 'rings', promptKey: 'rcPlaneController.rings', banner: 'rings',
+        view: 'chase', checkpoint: AIR, teleportOnEnter: true, fade: true, sceneStart: true,
+        autopilot: ['speed'], lockControls: ['throttle'],
+        after: { textKey: 'good', seconds: 1.5 },
+        goal: {
+          kind: 'gateSequence', forgiving: true, weight: 15, labelKey: 'rings',
+          gates: [
+            { at: [-20, 60, 80], radius: 9, headingOffset: -0.5 },
+            { at: [-10, 60, 165], radius: 9, headingOffset: 0.5 },
+            { at: [30, 60, 235], radius: 9, headingOffset: 0.9 },
+          ],
+        },
+        fail: AIR_FAILS,
+      },
+      // As an RC pilot, from the ground: full power and lift off.
+      {
+        id: 'rc-start', promptKey: 'rcPlaneController.rcStart', banner: 'rcStart',
+        view: 'ground', checkpoint: { anchor: 'rcStrip' }, teleportOnEnter: true, fade: true, sceneStart: true,
+        freeze: true, scoreWeight: 0, goal: { kind: 'wait', seconds: 2.5 },
+      },
+      {
+        id: 'rc-power', promptKey: 'rcPlaneController.power', banner: 'rcPower',
+        view: 'ground', lockControls: ['roll', 'pitch', 'yaw'],
+        controlHint: { control: 'throttle', direction: 1 },
+        scoreWeight: 5, scoreLabelKey: 'controls',
+        goal: { kind: 'control', control: 'throttle', min: 0.9, holdSeconds: 0.3 },
+      },
+      {
+        id: 'rc-lift', promptKey: 'rcPlaneController.liftOff', banner: 'rcLift',
+        view: 'ground',
         controlHint: { control: 'pitch', direction: 1 },
-        scoreWeight: 35,
-        scoreLabelKey: 'takeoff',
-        hintAfter: 12,
-        goal: { kind: 'takeoff', minAgl: 2 },
+        after: { textKey: 'flew', seconds: 2.5 },
+        scoreWeight: 10, scoreLabelKey: 'takeoff',
+        goal: { kind: 'takeoff', minAgl: 3 },
       },
     ],
   },
