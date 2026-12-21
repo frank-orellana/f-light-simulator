@@ -24,8 +24,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] Quest 3 remotes in WebXR.
       - [ ] A setup lost once in Firefox (2026-12-15, cause not proven; storage was not cleared and
             no error was reported). Suspect: the whole profile is one localStorage value, so a
-            tab left open on older code can save its own over it. If it happens again: take in
-            another tab's changes (the `storage` event) before saving.
+            tab left open on older code can save its own over it. Since PR 60 (2026-12-19) a
+            save merges what another tab stored first (`mergeForSave`, core `profileMerge.ts`).
+            Close this if it does not happen again.
       - [ ] The generic Xbox-style controller (`xinput-gamepad`, Firefox on Windows) shipped
             straight into shipped.json on 2026-12-18, not from the dev screen.
             - [ ] Confirm its layout in Firefox with a real pad.
@@ -71,6 +72,19 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] Rigs: a setup for controllers used together.
             - [ ] Suggestions from what the controller has, not only per type.
             - [ ] The setup's banner for a guessed setup and the pedals prompt.
+- [ ] More controllers from free databases. Done 2026-12-16: names for vague pads from
+      SDL_GameControllerDB (CONTROLLER_DB.md, "Names from SDL", with why its button maps and
+      three npm projects were left out). Not looked at yet, each to check for content and
+      licence (commercial use) before importing anything:
+      - [ ] Chromium's own remapping tables (`device/gamepad/gamepad_standard_mappings_*`,
+        BSD-3): which vendor:product ids Chrome turns into the standard layout, per OS. Facts the
+        game can trust for Chrome and Edge.
+      - [ ] Firefox's `dom/gamepad/GamepadRemapping.cpp` (MPL 2.0): the same for Firefox. Take
+        facts (ids and button order), not code.
+      - [ ] SDL's `controller_list.h` (zlib): the controller type (Xbox, PlayStation, Switch) by
+        vendor:product, for face-button labels and drawings.
+      - [ ] The USB ID list (`usb.ids`, GPL-2.0 or BSD-3, take it under BSD): maker and product names,
+        including the STM and pid.codes ids that EdgeTX and other radios report.
 - [ ] Multiplayer on one device: several controllers, split screen, up to four players
       (2026-12-18, Frank). See also Multiple simultaneous views in DECISIONS.md.
 - [ ] Functions for HOTAS and flight stick buttons (what the T.Flight HOTAS One's buttons do in
