@@ -797,7 +797,7 @@ export function startRenderer(
     if (trainingMarkers.length || trainingCallout) {
       training ??= createTrainingVisuals(scene, plane, () => current, main.camera, trainingQuality);
     }
-    training?.update(trainingMarkers, trainingCallout, dt);
+    training?.update(trainingMarkers, trainingCallout, dt, !!vr);
     race.update(dt);
     radio.update(vr ? null : getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
     scene.render();

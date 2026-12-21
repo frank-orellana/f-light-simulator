@@ -71,8 +71,11 @@ const CALLOUT_PARTS: Record<PartCallout, readonly string[]> = {
 export const HIGHLIGHTED_PARTS = new Set(Object.values(CALLOUT_PARTS).flat());
 
 export interface TrainingVisuals {
-  /** Updates all pooled 3D markers and optional aircraft control-surface glow/pointer. */
-  update(markers: readonly TrainingMarker[], callout: PartCallout | null, dt: number): void;
+  /**
+   * Updates all pooled 3D markers and optional aircraft control-surface glow/pointer. vr: the
+   * bloom runs on the flat screen's camera only, so in VR the gates wear a halo instead.
+   */
+  update(markers: readonly TrainingMarker[], callout: PartCallout | null, dt: number, vr?: boolean): void;
   /** Restores any glowing aircraft meshes to their original material before rebuilding the aircraft. */
   clearHighlight(): void;
   dispose(): void;
@@ -202,6 +205,30 @@ export function createTrainingVisuals(
     ...(orbAuraPassed ? [orbAuraPassed] : []),
   ];
 
+  // Gates: the one to fly through green, the others grey (Frank, 2026-12-21), a problem red.
+  const neonGate = neon('trainNeonGate', [0.06, 0.82, 0.3], [0.45, 1.0, 0.6]);
+  const neonGateIdle = neon('trainNeonGateIdle', [0.3, 0.33, 0.38], [0.62, 0.65, 0.7], 0.7);
+  const gateMat = (state: TrainingMarker['state']) =>
+    state === 'active' ? neonGate : state === 'warning' ? neonWarn : neonGateIdle;
+  /** The halo round a gate where nothing blooms (VR, Low): soft, added to what is behind. */
+  const halo = (id: string, r: number, g: number, b: number, alpha: number) => {
+    const m = new StandardMaterial(id, scene);
+    m.disableLighting = true;
+    m.diffuseColor = Color3.Black();
+    m.specularColor = Color3.Black();
+    m.emissiveColor = new Color3(r, g, b);
+    m.alpha = alpha;
+    m.alphaMode = Constants.ALPHA_ADD;
+    m.backFaceCulling = false;
+    m.disableDepthWrite = true;
+    m.freeze();
+    materials.push(m);
+    return m;
+  };
+  const haloGate = halo('trainHaloGate', 0.2, 1.0, 0.45, 0.32);
+  const haloIdle = halo('trainHaloIdle', 0.5, 0.52, 0.56, 0.12);
+  const haloWarn = halo('trainHaloWarn', 1.0, 0.25, 0.2, 0.3);
+
   const neonStateMat = (state: TrainingMarker['state']) =>
     state === 'passed' ? neonPassed : state === 'next' ? neonNext : state === 'warning' ? neonWarn : neonActive;
 
@@ -229,8 +256,17 @@ export function createTrainingVisuals(
     arch.isPickable = false;
     arch.parent = node;
 
+    const ringHalo = MeshBuilder.CreateTorus(`trainGateRingHalo${i}`, { diameter: 2, thickness: 0.2, tessellation: q.gateTess }, scene);
+    ringHalo.rotation.x = Math.PI / 2;
+    const archHalo = MeshBuilder.CreateTube(`trainGateArchHalo${i}`, { path: archPath, radius: 0.1, tessellation: Math.max(10, q.guideTess) }, scene);
+    for (const h of [ringHalo, archHalo]) {
+      h.isPickable = false;
+      h.parent = node;
+      h.setEnabled(false);
+    }
+
     node.setEnabled(false);
-    return { node, ring, arch };
+    return { node, ring, arch, ringHalo, archHalo };
   });
 
   // Ground zones: translucent floor tint + crisp static neon-tube border.
@@ -477,7 +513,8 @@ export function createTrainingVisuals(
     }
   }
 
-  function update(markers: readonly TrainingMarker[], callout: PartCallout | null, dt: number) {
+  function update(markers: readonly TrainingMarker[], callout: PartCallout | null, dt: number, vr = false) {
+    const haloed = vr || !glowLayer;
     time += dt;
     updateCallout(callout);
     let gi = 0, zi = 0, vi = 0, pi = 0, gui = 0, oi = 0;
@@ -488,7 +525,7 @@ export function createTrainingVisuals(
         // Static neon tube: standing arch on the ground (no underground glow) or full ring in the sky.
         const g = gates[gi++];
         const r = m.radius ?? 5;
-        const mat = neonStateMat(m.state);
+        const mat = gateMat(m.state);
         const isArch = !!m.arch;
         g.node.position.set(m.position[0], isArch ? (m.groundY ?? 0) : m.position[1], m.position[2]);
         g.node.rotation.set(isArch ? 0 : (m.pitch ?? 0), m.heading ?? 0, 0);
@@ -497,6 +534,11 @@ export function createTrainingVisuals(
         g.arch.setEnabled(isArch);
         g.ring.material = mat;
         g.arch.material = mat;
+        const hm = m.state === 'active' ? haloGate : m.state === 'warning' ? haloWarn : haloIdle;
+        g.ringHalo.setEnabled(haloed && !isArch);
+        g.archHalo.setEnabled(haloed && isArch);
+        g.ringHalo.material = hm;
+        g.archHalo.material = hm;
         g.node.setEnabled(true);
       } else if (m.kind === 'zone' && zi < ZONE_POOL) {
         const z = zones[zi++];
