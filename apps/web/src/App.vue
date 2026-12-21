@@ -635,6 +635,16 @@ watch(flying, (now) => { if (!now) trainingRunner?.notePause(); });
 const showingPause = computed(() => trainingSnapshot.value?.phase === 'running' && trainingSnapshot.value.banner === 'pause');
 /** The lesson shows no flight readouts (the player watches the aircraft). */
 const lessonMinimal = computed(() => trainingSnapshot.value?.hud === 'minimal');
+/**
+ * The OSD as shown: a minimal lesson hides the readouts but keeps the radio (the RC pilot's
+ * transmitter in the Ground view), as the player has it.
+ */
+const osdShown = computed(() => {
+  const osd = profile.value.osd;
+  if (!lessonMinimal.value || editingLayout.value) return osd;
+  const show = Object.fromEntries(Object.keys(osd.show).map((k) => [k, k === 'radioScreen' && osd.show.radioScreen])) as typeof osd.show;
+  return { ...osd, show };
+});
 const trainingUnlocked = ref<AchievementSpec[]>([]);
 const trainingComplete = computed(() => trainingSnapshot.value?.phase === 'lesson_complete');
 let trainingUserChangedView = false;
@@ -2236,7 +2246,7 @@ onErrorCaptured((_err, instance) => {
   <DebugPanel v-if="debug && flying && !previewSlug" :state="() => session.aircraft.state" :controls="controls" />
 
   <Osd
-    v-if="(flying && !previewSlug && !lessonMinimal) || editingLayout" :osd="profile.osd" :aircraft="osdAircraft" :editing="editingLayout" :view="view"
+    v-if="(flying && !previewSlug) || editingLayout" :osd="osdShown" :aircraft="osdAircraft" :editing="editingLayout" :view="view"
     :hide-crash="!!trainingSnapshot" :race-crash="raceCrash" :lesson="!!trainingSnapshot"
     :leaving="leavingLayout" :race="raceSnapshot && !raceDone ? raceSnapshot : undefined" :race-pb="racePb?.bestLap"
     :stick-mode="profile.stickMode"
