@@ -82,6 +82,8 @@ export interface ZoneSpec {
 export type StepGoal =
   /** Done after this many seconds on the step: an item to read (a checklist's "approach"). */
   | { kind: 'wait'; seconds: number }
+  /** The player opened the pause menu (TrainingRunner.notePause) since the step began. */
+  | { kind: 'pause' }
   | {
       kind: 'control';
       control: ControlHintName;
@@ -641,6 +643,7 @@ interface EvalContext {
   markers: TrainingMarker[];
   params: Record<string, number | string>;
   onGatePassed: (index: number, total: number) => void;
+  paused: boolean;
 }
 
 function makeGateMarker(
@@ -693,6 +696,7 @@ function evaluateGoal(goal: StepGoal, rt: GoalRuntime, ctx: EvalContext, idPrefi
 
   switch (goal.kind) {
     case 'wait': return holdCheck(true, goal.seconds);
+    case 'pause': return { done: ctx.paused, progress: ctx.paused ? 1 : 0 };
 
     case 'control': {
       const value = readControlValue(controls, goal.control);
@@ -991,6 +995,8 @@ export class TrainingRunner {
   private fadingIn = false;
   private lastSnapshot!: TrainingSnapshot;
   private readonly autopilot = new Autopilot();
+  /** The pause menu was opened during the step (the 'pause' goal). */
+  private pausedInStep = false;
 
   constructor(
     lesson: LessonDefinition,
@@ -1058,6 +1064,11 @@ export class TrainingRunner {
     return spawn;
   }
 
+  /** The player opened the pause menu (the 'pause' goal passes on the next update). */
+  notePause() {
+    if (this.phase === 'running') this.pausedInStep = true;
+  }
+
   /** The first step of the scene the step is in, or null in a lesson without scenes. */
   private sceneStartOf(index: number): number | null {
     for (let i = index; i >= 0; i--) if (this.lesson.steps[i].sceneStart) return i;
@@ -1108,8 +1119,14 @@ export class TrainingRunner {
    */
   filterControls(controls: Controls, state?: AircraftState, dt = 0): Controls {
     if (this.phase === 'lesson_complete') return controls;
+    // Locked first: the autopilot then flies what it holds, locked or not.
     const holds = this.currentStep.autopilot;
-    if (holds?.length && state) controls = this.autopilot.apply(holds, controls, state, dt);
+    const free = this.lockedOut(controls);
+    return holds?.length && state ? this.autopilot.apply(holds, free, state, dt) : free;
+  }
+
+  /** The controls with the step's locked ones neutral. */
+  private lockedOut(controls: Controls): Controls {
     const locked = this.currentStep.lockControls;
     if (!locked?.length) return controls;
     const out: Controls = {
@@ -1140,6 +1157,7 @@ export class TrainingRunner {
     this.prevPos = undefined;
     if (!keepRetries) this.stepRetries = 0;
     const step = this.lesson.steps[index];
+    this.pausedInStep = false;
     if (step.sceneStart) this.sceneTime = 0;
     this.fadingIn = !!step.fade;
     // Moved by the lesson: the autopilot's aims are taken again where it now is.
@@ -1615,6 +1633,7 @@ export class TrainingRunner {
       markers,
       params,
       onGatePassed: (gateIndex, totalGates) => this.emit({ type: 'gate_passed', gateIndex, totalGates }),
+      paused: this.pausedInStep,
     }, step.id);
 
     // Show upcoming contiguous steps' gates/zones ('next') ahead of crossing the current step's gates.
