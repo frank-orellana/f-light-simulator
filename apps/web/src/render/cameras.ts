@@ -33,11 +33,12 @@ const FULL_COCKPIT = 1.1;
 /**
  * The player's scale in VR on board (cockpit or onboard view): a model's own little pilot, so
  * an RC airplane's cockpit feels like a real one round the head (the eyes as far apart, and the
- * head moving as far, as the pilot's would). An FPV camera keeps the player's own size, as
- * goggles do; so do full-size aircraft and the ground.
+ * head moving as far, as the pilot's would). A drone's FPV camera the same, the size of the
+ * drone (cockpit.width): the head moved stays at the camera, and the world looks as big as it
+ * does to a whoop. Full-size aircraft and the ground keep the player's own size.
  */
 export function vrScale(aircraft: AirplaneLook | undefined, view: View): number {
-  if (!aircraft || view === 'ground' || view === 'chase' || (view === 'cockpit' && aircraft.cockpit.fpv)) return 1;
+  if (!aircraft || view === 'ground' || view === 'chase') return 1;
   return Math.min(1, Math.max(0.02, aircraft.cockpit.width / FULL_COCKPIT));
 }
 
@@ -81,13 +82,21 @@ export interface CameraRig {
    * from. Ground: the pilot's eyes, level, facing where the aircraft was when the view began
    * or was recentred (the seat never turns by itself: the player turns their head). Cockpit
    * and onboard: the view's eye on the aircraft, turning with it, without the look or the shake.
-   * There is no chase view in VR. recentre: face the aircraft again from the ground.
+   * Chase (only the controller lesson's, docs/TRAINING.md): the comfort chase, behind and
+   * above the aircraft, following where it goes but never turning; once the aircraft has
+   * turned far from the seat's heading, a cut puts the seat behind it again.
+   * recentre: face the aircraft again from the ground, or cut behind it in the chase.
    * Returns the player's scale there (vrScale): on board a model, the size of its pilot.
+   * dt: seconds since the last seat, for the chase's smooth follow.
    */
-  seat(node: TransformNode, view: Exclude<View, 'chase'>, recentre?: boolean): number;
+  seat(node: TransformNode, view: View, recentre?: boolean, dt?: number): number;
 }
 
 /** A camera following plane; look() is the aircraft shown, if any. */
+/** VR's comfort chase: behind the aircraft by this many spans (at least VR_CHASE_MIN m), this
+ *  far above it (m); it eases after it over VR_CHASE_EASE s, and cuts behind it again once it
+ *  has turned VR_CHASE_TURN from the seat's heading. */
+const VR_CHASE_BACK = 2.2, VR_CHASE_MIN = 3, VR_CHASE_UP = 0.6, VR_CHASE_EASE = 0.15, VR_CHASE_TURN = Math.PI / 3;
 /** The most a buffet turns the view on board, rad (about 0.6°). */
 const SHAKE = 0.01;
 
@@ -209,10 +218,30 @@ export function createCameraRig(
 
   let seatView: View | null = null;
   let seatYaw = 0;
+  let chaseYaw = 0;
   const seatEye = new Vector3();
-  function seat(node: TransformNode, view: Exclude<View, 'chase'>, recentre = false) {
+  /** Where the comfort chase sits, behind the aircraft in the seat's own heading (chaseYaw). */
+  function chaseSpot(aircraft: AirplaneLook | undefined, out: Vector3) {
+    const back = Math.max(VR_CHASE_BACK * (aircraft?.span ?? 1), VR_CHASE_MIN);
+    return out.set(plane.position.x - Math.sin(chaseYaw) * back, plane.position.y + VR_CHASE_UP, plane.position.z - Math.cos(chaseYaw) * back);
+  }
+
+  function seat(node: TransformNode, view: View, recentre = false, dt = 1 / 72) {
     node.rotationQuaternion ??= Quaternion.Identity();
     const aircraft = look();
+    if (view === 'chase') {
+      const heading = plane.rotationQuaternion!.toEulerAngles().y;
+      const turned = Math.abs(Math.atan2(Math.sin(heading - chaseYaw), Math.cos(heading - chaseYaw)));
+      const cut = recentre || seatView !== 'chase' || turned > VR_CHASE_TURN;
+      if (cut) chaseYaw = heading;
+      seatView = view;
+      chaseSpot(aircraft, seatEye);
+      // A cut jumps there; otherwise the seat eases after the aircraft (no turn: comfortable).
+      if (cut) node.position.copyFrom(seatEye);
+      else Vector3.LerpToRef(node.position, seatEye, 1 - Math.exp(-dt / VR_CHASE_EASE), node.position);
+      Quaternion.RotationYawPitchRollToRef(chaseYaw, 0, 0, node.rotationQuaternion);
+      return 1;
+    }
     if (view === 'ground' || !aircraft) {
       if (recentre || view !== seatView) seatYaw = Math.atan2(plane.position.x - PILOT.x, plane.position.z - PILOT.z);
       seatView = view;

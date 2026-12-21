@@ -52,6 +52,14 @@ and open `http://localhost:4173/?debug=1&xr=1` in the headset browser for the Gr
 VR prototype. Use the printed port throughout. Plain HTTP on a LAN IP lacks the
 secure context WebXR needs. Leave debug off for ordinary performance tests.
 
+VR on the computer, with no headset: open `http://localhost:5173/?xr=1` in the dev server
+(`pnpm dev`) and press VR test. An emulated Quest 3 (Meta's Immersive Web Emulation
+Runtime, `iwer`, dev only: `apps/web/src/render/xrEmulator.ts`) runs the game's own WebXR
+code, so the boards, the remotes and the menus are the headset's, seen in the window with
+one eye. Drag to look around; the right remote points at the cursor; a click pulls its
+trigger (choose, close the guide); the right button held is its grip (carry a board). The
+keyboard flies, and Esc opens the pause menu. A computer with a headset of its own uses it instead.
+
 ## Android debug build
 
 The APK requires Android 11 (API 30) or newer. Use the kPad for minimum-version tests.

@@ -194,7 +194,7 @@ test('syncAchievements pushes unsynced unlocks, pulls remote unlocks, reports tr
   assert.equal(first.progress.achievements.tutorial_fpv_drone_hover?.synced?.steam, 3000);
   assert.equal(first.progress.achievements.tutorial_rc_plane_controls?.synced?.steam, 3000);
   assert.equal(first.progress.achievements.tutorial_rc_plane_takeoff?.synced?.steam, undefined);
-  assert.deepEqual(reportedProgress, [{ id: 'track_rc_plane', current: 2, target: 4 }]);
+  assert.deepEqual(reportedProgress, [{ id: 'track_rc_plane', current: 2, target: 5 }]);
 
   // Second sync retries only the one that failed.
   const second = await syncAchievements(first.progress, steamBridge, 4000);

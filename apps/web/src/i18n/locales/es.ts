@@ -1,7 +1,12 @@
-import type { Messages } from './en';
+import type { HowWay, Messages } from './en';
+
+/** A way to move a stick, for the training's how phrases. */
+const HOW_WAY_ES: Record<HowWay, string> = { up: 'arriba', down: 'abajo', left: 'a la izquierda', right: 'a la derecha', sides: 'a los lados', upDown: 'arriba y abajo' };
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const es: Messages = {
   title: 'f-light simulator',
+  vrEmulator: { legend: 'Visor emulado · arrastra: mirar · clic: gatillo · botón derecho: agarre · Esc: pausa · teclas: volar' },
   treeTrial: { title: 'Árboles', game: 'Juego', blender: 'Blender', focusOak: 'Enfocar roble', focusPine: 'Enfocar pino' },
   noController: 'No se detecta el radio. Mueve un stick o acciona un interruptor.',
   returnToField: (seconds: number) => `Vuelve a la zona de vuelo en ${seconds}…`,
@@ -19,11 +24,27 @@ export const es: Messages = {
   rotateScreen: 'Girar la pantalla',
   vrTest: 'Prueba de RV',
   // El menú sobre el vuelo en pausa en RV (render/xrPanels.ts). view: el nombre de la vista siguiente.
+  vrGuide: {
+    title: 'Tus controles',
+    sub: 'Cómo volar y moverte en RV',
+    head: 'Vuela con las dos manos, como con una emisora RC',
+    controls: { throttle: 'Potencia', yaw: 'Girar a izquierda y derecha (guiñada)', pitch: 'Morro arriba y abajo (cabeceo)', roll: 'Inclinar a izquierda y derecha (alabeo)' },
+    control: (name: string, how: string) => `${name}: ${how}`,
+    pause: 'Botón Menú (control izquierdo): pausa. El menú de pausa cambia la vista, la recentra, reinicia y sale de RV.',
+    choose: 'En un menú: apunta con un control y aprieta su gatillo, o mueve una palanca arriba o abajo y a la derecha.',
+    move: 'Apunta a un panel y mantén el agarre para moverlo.',
+    start: 'Aprieta un gatillo para empezar a volar.',
+  },
   vrMenu: {
     title: 'En pausa',
     view: (name: string) => `Vista: ${name}`,
     leave: 'Salir de RV',
     hint: 'Apunta con un control o mueve cualquier palanca arriba o abajo para elegir, el gatillo o la palanca a la derecha para aceptar. Menú: volver a volar.',
+    leftRemote: 'Izquierdo',
+    guide: 'Controles',
+    remoteStick: (left: boolean, dir: string) => `Palanca ${left ? 'izquierda' : 'derecha'} ${dir}`,
+    remoteTrigger: (left: boolean) => `Aprieta el gatillo ${left ? 'izquierdo' : 'derecho'}`,
+    rightRemote: 'Derecho',
     choose: 'Apunta con un control o mueve cualquier palanca arriba o abajo para elegir, el gatillo o la palanca a la derecha para aceptar.',
   },
   view: 'Vista',
@@ -284,6 +305,8 @@ export const es: Messages = {
   realBattery: 'La batería y el combustible se gastan',
   mouseFlight: 'Volar con el ratón',
   mouseFlightNote: 'En un ordenador, la posición del puntero respecto al centro de la pantalla es la del stick: derecha e izquierda alabean, arriba baja el morro y abajo lo sube. Con un botón del ratón pulsado se detiene, para que los sticks y botones en pantalla sigan funcionando.',
+  skipControlsIntro: 'Saltar la presentación de los mandos en las lecciones',
+  skipControlsIntroNote: 'Las lecciones empiezan tras los pasos que muestran qué palanca mueve cada superficie de control. Siguen indicando hacia dónde mover las palancas.',
   realBatteryNote: 'La batería se vacía al volar, como una real: unos minutos en un dron, más en un avión o un helicóptero. El avión de turismo gasta su combustible en unas horas. Desactivado: tiempo de vuelo ilimitado. Desde el próximo vuelo o el próximo aparato elegido.',
   lookMode: 'Mirar alrededor',
   lookModeNote: 'Qué hacen los mandos de mirar. Vuelve sola: 3 s después de soltarlos, la vista vuelve al frente. Vistas rápidas: mantenidos, la vista salta a la izquierda, la derecha, atrás o arriba, como en MSFS. Restablecer vista (C) la centra.',
@@ -630,7 +653,12 @@ export const es: Messages = {
     fpvDrone: 'Drones FPV',
   },
   tutorials: {
-    'rc-plane-controls': { name: 'Controles y rodaje', description: 'Aprende los sticks y dirige el avión por la pista.' },
+    'rc-plane-controller': { name: 'Tu control', description: 'Qué mueve qué: cada mando en tu propio control, visto desde detrás del avión.' },
+    'real-plane-controller': { name: 'Tu control', description: 'Qué mueve qué: cada mando en tu propio control, visto desde detrás del avión.' },
+    'rc-heli-controller': { name: 'Tu control', description: 'Qué mueve qué: despega un poco y prueba cada mando, visto desde detrás del helicóptero.' },
+    'real-heli-controller': { name: 'Tu control', description: 'Qué mueve qué: despega un poco y prueba cada mando, visto desde detrás del helicóptero.' },
+    'fpv-drone-controller': { name: 'Tu control', description: 'Qué mueve qué: despega un poco y prueba cada mando, visto desde detrás del dron.' },
+    'rc-plane-controls': { name: 'Rodaje', description: 'Dirige el avión por la calle de rodaje hasta la pista: desde detrás y luego desde el suelo, como piloto RC.' },
     'rc-plane-takeoff': { name: 'Despegue y ascenso', description: 'Corre por la pista, despega y mantén un ascenso estable.' },
     'rc-plane-turns': { name: 'Giros y orientación', description: 'Haz giros suaves y mantén la orientación al volver.' },
     'rc-plane-landing': { name: 'Aproximación y aterrizaje', description: 'Alinéate con la pista, reduce gas y aterriza suave.' },
@@ -653,6 +681,7 @@ export const es: Messages = {
   training: {
     stepOf: (n: number, total: number) => `Paso ${n} de ${total}`,
     stepComplete: 'Paso completado',
+    viewLocked: 'Esta lección se queda en esta vista.',
     lessonComplete: 'Lección completada',
     lessonNotPassed: 'Aún no',
     passMark: (score: number) => `Nota mínima ${score}%`,
@@ -668,6 +697,48 @@ export const es: Messages = {
         : score !== undefined ? `Completada · ${score}%`
         : 'Completada',
     rowLowScore: (best: number, pass: number) => `Mejor ${best}% · pide ${pass}%`,
+    // "Tu control" (docs/TRAINING.md): how, el control del jugador en palabras; banners, los
+    // mensajes grandes (pocas palabras); tags, las etiquetas en las partes del avión.
+    how: {
+      trigger: (left: boolean) => `aprieta el gatillo ${left ? 'izquierdo' : 'derecho'}`,
+      stick: (left: boolean, way: HowWay) => `palanca ${left ? 'izquierda' : 'derecha'} ${HOW_WAY_ES[way]}`,
+      drag: (left: boolean, way: HowWay) => `arrastra la palanca ${left ? 'izquierda' : 'derecha'} ${HOW_WAY_ES[way]}`,
+      keys: (keys: string) => `pulsa ${keys}`,
+      menuRemote: 'el botón Menú del control izquierdo',
+      menuKey: (key: string) => `pulsa ${key}`,
+      menuButton: 'el botón de pausa',
+    },
+    banners: {
+      start: '¡Empecemos!',
+      pause: (how: string) => `Pausa cuando quieras: ${how}`,
+      good: '¡Bien!',
+      flew: '¡Volaste!',
+      powerShow: (how: string) => `Potencia: ${how}`,
+      powerApply: (how: string) => `Ahora en el avión: ${how}`,
+      yawShow: (how: string) => `Girar el morro: ${how}`,
+      yawRight: 'Muévela a la derecha',
+      yawLeft: 'Ahora a la izquierda',
+      yawNotice: '¿Ves el timón ir a la derecha? El morro lo sigue.',
+      pitchShow: (how: string) => `Morro arriba: ${how}`,
+      pitchUp: (how: string) => `${capital(how)}: el morro sube`,
+      pitchDown: (how: string) => `Ahora ${how}: el morro baja`,
+      pitchNotice: 'Atrás para subir, adelante para bajar.',
+      rollShow: (how: string) => `Alabear: ${how}`,
+      bankRight: 'Inclínate a la derecha',
+      bankLeft: 'Ahora a la izquierda',
+      rollNotice: 'Un alerón sube y el otro baja: las alas se inclinan.',
+      turn: 'Para girar a la derecha: alabea y un poco de timón',
+      rings: 'Todo junto: pasa por los aros',
+      rcStart: 'Ahora como piloto RC',
+      rcPower: (how: string) => `Toda la potencia: ${how}`,
+      rcLift: (how: string) => `Luego morro arriba: ${how}`,
+    },
+    tags: {
+      tagPower: 'Potencia',
+      tagRudder: 'Mira la deriva',
+      tagElevator: 'Mira la cola',
+      tagAilerons: 'Mira las puntas de las alas',
+    },
     scoreLabels: {
       controls: 'Controles',
       boxes: 'Cajas de pista',
@@ -750,6 +821,7 @@ export const es: Messages = {
       crashed: 'Choque.',
       crashedWater: 'Has caído al agua.',
       outOfArea: 'Demasiado lejos de la zona de práctica.',
+      timeout: 'Probemos otra vez.',
       leftGround: 'Mantente en el suelo durante el rodaje.',
       touchedGround: 'Mantente en el aire en este paso.',
       overshotBox: 'Te pasaste del recuadro de parada.',
@@ -781,17 +853,43 @@ export const es: Messages = {
       },
     },
     steps: {
-      'rcPlaneControls.meetRudder': {
-        prompt: 'Gira izquierda o derecha — observa el timón de cola.',
-        hint: 'Mueve el control resaltado a los lados y mantenlo un instante.',
+      'rcPlaneController.start': { prompt: 'Tu control', hint: '' },
+      'rcPlaneController.pause': { prompt: 'Pausa', hint: '' },
+      'rcPlaneController.power': { prompt: 'Potencia', hint: '' },
+      'rcPlaneController.yaw': { prompt: 'Timón', hint: '' },
+      'rcPlaneController.pitch': { prompt: 'Profundidad', hint: '' },
+      'rcPlaneController.roll': { prompt: 'Alerones', hint: '' },
+      'rcPlaneController.turn': { prompt: 'Girar', hint: '' },
+      'rcPlaneController.rings': { prompt: 'Aros', hint: '' },
+      'rcPlaneController.rcStart': { prompt: 'Piloto RC', hint: '' },
+      'rcPlaneController.liftOff': { prompt: 'Despegue', hint: '' },
+      'rotorController.lift': {
+        prompt: 'Sube la potencia suavemente: despega un poco.',
+        hint: 'Mueve el mando resaltado hacia donde indica la flecha, despacio, hasta que deje el suelo.',
       },
-      'rcPlaneControls.meetElevator': {
-        prompt: 'Sube o baja el morro — observa la aleta trasera (elevador).',
-        hint: 'Mueve el control resaltado arriba o abajo y observa la cola.',
+      'rotorController.meetYaw': {
+        prompt: 'Gira a izquierda o derecha: mira cómo gira el morro.',
+        hint: 'Mueve el mando resaltado a izquierda o derecha y mantenlo un momento.',
       },
-      'rcPlaneControls.meetAilerons': {
-        prompt: 'Inclina las alas a los lados — observa los alerones en las alas.',
-        hint: 'Mueve el control resaltado a los lados: un alerón sube y el otro baja.',
+      'rotorController.meetPitch': {
+        prompt: 'Inclina adelante o atrás: se mueve hacia ese lado.',
+        hint: 'Mueve el mando resaltado un poco arriba o abajo y vuelve al centro.',
+      },
+      'rotorController.meetRoll': {
+        prompt: 'Inclina a izquierda o derecha: se desliza hacia ese lado.',
+        hint: 'Mueve el mando resaltado un poco a izquierda o derecha y vuelve al centro.',
+      },
+      'rotorController.setDown': {
+        prompt: 'Baja la potencia suavemente: aterriza.',
+        hint: 'Baja el mando resaltado poco a poco hasta que se pose en el suelo.',
+      },
+      'rcPlaneControls.taxiGatesRc': {
+        prompt: 'Ahora desde el suelo, como piloto RC: rueda otra vez hasta la pista.',
+        hint: 'Visto desde el suelo, izquierda y derecha se invierten cuando el avión viene hacia ti.',
+      },
+      'rcPlaneControls.stopInBoxRc': {
+        prompt: 'Baja el gas a cero y detente dentro del recuadro.',
+        hint: 'Lleva el acelerador al mínimo: el freno automático te detendrá en la zona.',
       },
       'rcPlaneControls.taxiGates': {
         prompt: 'Da un poco de gas y rueda por la calle de rodaje hacia la pista.',

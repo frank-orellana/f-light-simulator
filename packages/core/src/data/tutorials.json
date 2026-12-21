@@ -6,6 +6,7 @@
       "aircraft": ["cadet", "kestrel"],
       "maps": ["town"],
       "tutorials": [
+        { "id": "rc-plane-controller", "achievement": "tutorial_rc_plane_controller", "assist": "trainer" },
         { "id": "rc-plane-controls", "achievement": "tutorial_rc_plane_controls", "assist": "trainer" },
         { "id": "rc-plane-takeoff", "achievement": "tutorial_rc_plane_takeoff", "assist": "trainer" },
         { "id": "rc-plane-turns", "achievement": "tutorial_rc_plane_turns", "assist": "trainer" },
@@ -19,6 +20,7 @@
       "aircraft": ["tourer"],
       "maps": ["town"],
       "tutorials": [
+        { "id": "real-plane-controller", "achievement": "tutorial_real_plane_controller", "assist": "trainer" },
         { "id": "real-plane-cockpit", "achievement": "tutorial_real_plane_cockpit", "assist": "trainer" },
         { "id": "real-plane-takeoff", "achievement": "tutorial_real_plane_takeoff", "assist": "trainer" },
         { "id": "real-plane-circuit", "achievement": "tutorial_real_plane_circuit", "assist": "trainer" },
@@ -32,6 +34,7 @@
       "aircraft": ["heliTrainer"],
       "maps": ["town"],
       "tutorials": [
+        { "id": "rc-heli-controller", "achievement": "tutorial_rc_heli_controller", "assist": "trainer" },
         { "id": "rc-heli-hover", "achievement": "tutorial_rc_heli_hover", "assist": "trainer" },
         { "id": "rc-heli-orientation", "achievement": "tutorial_rc_heli_orientation", "assist": "trainer" },
         { "id": "rc-heli-forward", "achievement": "tutorial_rc_heli_forward", "assist": "trainer" },
@@ -45,6 +48,7 @@
       "aircraft": ["heliPiston"],
       "maps": ["town"],
       "tutorials": [
+        { "id": "real-heli-controller", "achievement": "tutorial_real_heli_controller", "assist": "trainer" },
         { "id": "real-heli-hover", "achievement": "tutorial_real_heli_hover", "assist": "trainer" },
         { "id": "real-heli-transition", "achievement": "tutorial_real_heli_transition", "assist": "trainer" },
         { "id": "real-heli-approach", "achievement": "tutorial_real_heli_approach", "assist": "trainer" }
@@ -57,6 +61,7 @@
       "aircraft": ["whoop", "racer"],
       "maps": ["town"],
       "tutorials": [
+        { "id": "fpv-drone-controller", "achievement": "tutorial_fpv_drone_controller", "assist": "trainer" },
         { "id": "fpv-drone-hover", "achievement": "tutorial_fpv_drone_hover", "assist": "easy" },
         { "id": "fpv-drone-forward", "achievement": "tutorial_fpv_drone_forward", "assist": "trainer" },
         { "id": "fpv-drone-acro", "achievement": "tutorial_fpv_drone_acro", "assist": "acro" },

@@ -43,10 +43,13 @@ export const TOWN_AIRFIELD: FieldMap = {
   perimeter: PERIMETER,
   start: [0, 0, -40],
   startHeading: 0,
-  pilot: [-12, 1.7, -30],
+  // The RC pilot stands between the strip and its taxiway, nearer the strip than the hover
+  // pad's pilot: close to the airplane at the start and to the takeoff lesson's first gate.
+  pilot: [-8, 1.7, -28],
   anchors: {
-    rcStrip: { position: [0, 0, -40], heading: 0, pilot: [-12, 1.7, -30] },
-    rcTaxi: { position: [-17, 0, -30], heading: 0, pilot: [-11, 1.7, -40] },
+    rcStrip: { position: [0, 0, -40], heading: 0, pilot: [-8, 1.7, -28] },
+    // Up the taxiway from the airplane, towards the taxi lesson's first gates.
+    rcTaxi: { position: [-17, 0, -30], heading: 0, pilot: [-11, 1.7, -22] },
     rcPad: { position: [0, 0, -10], heading: 0, pilot: [-12, 1.7, -30] },
     mainRunway: { position: [70, 0, -300], heading: 0 },
     apron: { position: [100, 0, -15], heading: 0 },

@@ -1,11 +1,13 @@
 // Full-size helicopter training track (Piston Trainer) in cockpit view on the apron.
 // Note: PISTON_TRAINER skids sit 1.0 m below CG, so 2.0–6.0 m CG AGL corresponds to 1–5 m skid height.
 import type { LessonDefinition, ZoneSpec } from '../training.ts';
+import { rotorController } from './controller.ts';
 import { checklistSteps } from './checklist.ts';
 
 const APRON_PAD: ZoneSpec = { center: [0, 0, 0], shape: 'circle', size: [12, 0, 12] };
 
 export const REAL_HELI_LESSONS: readonly LessonDefinition[] = [
+  rotorController('real-heli-controller', 'realHeli', { anchor: 'apron' }, 'collective'),
   {
     id: 'real-heli-hover',
     track: 'realHeli',

@@ -44,6 +44,13 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] A prop catalogue (tunnels, playgrounds, furniture, buildings) with collision boxes.
       - [ ] An objects file per map (see Map content boundary in DECISIONS.md).
       - [ ] Placing and editing map objects in the editor.
+      - [ ] 3D from the start (Frank, 2026-12-21; RACING.md, "Requirements from Frank"):
+            road pieces (kart and car circuits) as centrelines with a height and bank per
+            point, decks with an underside (the karting circuit's overpass), placing snapped to
+            the surface at that level.
+      - [ ] Models from outside sources whose licence allows a commercial game (CC0, or CC BY
+            with a credits screen), each with its source and licence recorded.
+      - [ ] Real circuits from OpenStreetMap (`highway=raceway`) through the geodata tool.
 - [ ] Indoor maps (RACING.md, "Indoor maps"):
       - [ ] Floor, walls and ceiling.
       - [ ] Their own lights.

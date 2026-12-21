@@ -11,6 +11,7 @@ import { controls } from './live';
  * One on-screen stick. It shows the controls as the sim reads them (keyboard, controller or
  * touch combined), or the finger while touched. touchable: false shows without taking input,
  * e.g. in a screen that only shows the sticks. Elevator back (nose up) shows the stick pulled down.
+ * keyed: show the keys around the stick, lit when a lesson asks for them (the keyboard is flying).
  */
 const props = defineProps<{
   axes: StickAxes;
@@ -18,6 +19,7 @@ const props = defineProps<{
   hint?: ControlHint | null;
   speedState?: SpeedState | null;
   steerCue?: SteerCue | null;
+  keyed?: boolean;
 }>();
 const emit = defineEmits<{ move: [x: number, y: number] }>();
 
@@ -106,7 +108,7 @@ function up(e: PointerEvent) {
 </script>
 
 <template>
-  <div class="wrap" :class="{ keyed: keyHints }">
+  <div class="wrap" :class="{ keyed: keyed && keyHints }">
     <div
       class="stick"
       :class="{
@@ -149,7 +151,7 @@ function up(e: PointerEvent) {
       </svg>
       <div class="knob" :style="{ left: `${(shown.x + 1) * 50}%`, top: `${(1 - shown.y) * 50}%` }" />
     </div>
-    <template v-if="keyHints">
+    <template v-if="keyed && keyHints">
       <kbd v-for="(action, side) in keys" :key="side" :class="[side, { active: keyHighlighted(side) }]" aria-hidden="true">{{ keyLabel(keyHints[action]) }}</kbd>
     </template>
   </div>

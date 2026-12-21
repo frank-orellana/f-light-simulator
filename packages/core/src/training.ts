@@ -3,6 +3,7 @@
 // shared by flat-screen HTML overlays, Babylon 3D markers, and future WebXR in-world boards.
 // Zero DOM, Vue, or Babylon dependencies; covered by `pnpm test`.
 import type { AssistLevel } from './assist.ts';
+import { Autopilot } from './autopilot.ts';
 import type { AircraftState, SpawnOptions } from './flightModel.ts';
 import { gateAxes, gateCrossing, type Gate } from './gates.ts';
 import type { Controls } from './input.ts';
@@ -16,6 +17,13 @@ export const STEP_COMPLETE_PAUSE = 1.1;
 export const FAIL_RESET_DELAY = 4;
 /** Default percentage grade (0..100) required to complete a lesson. */
 export const DEFAULT_PASS_SCORE = 70;
+/**
+ * How far a stick must be moved to "meet" a control in a lesson: a clear move, and less
+ * than keys give (pitch keys stop at DIGITAL_FULL.pitch, input.ts), so every input passes.
+ */
+export const MEET_THROW = 0.35;
+/** Seconds of a scene change's fade out, and again of its fade in (LessonStep.fade). */
+export const FADE_SECONDS = 0.4;
 /** Seconds a passed or missed ring stays visible in green/red before hiding. */
 const GATE_FLASH_SECONDS = 1.6;
 
@@ -74,6 +82,8 @@ export interface ZoneSpec {
 export type StepGoal =
   /** Done after this many seconds on the step: an item to read (a checklist's "approach"). */
   | { kind: 'wait'; seconds: number }
+  /** The player opened the pause menu (TrainingRunner.notePause) since the step began. */
+  | { kind: 'pause' }
   | {
       kind: 'control';
       control: ControlHintName;
@@ -195,7 +205,9 @@ export type StepFail =
   | { kind: 'maxDistance'; radius: number; reasonKey?: string }
   | { kind: 'offGround'; reasonKey?: string }
   | { kind: 'onGround'; reasonKey?: string }
-  | { kind: 'overshoot'; zone: ZoneSpec; margin?: number; reasonKey?: string };
+  | { kind: 'overshoot'; zone: ZoneSpec; margin?: number; reasonKey?: string }
+  /** Too long in the scene (LessonStep.sceneStart; the lesson if none): back to its start. */
+  | { kind: 'timeout'; seconds: number; reasonKey?: string };
 
 export interface StepPathMarker {
   kind: 'path';
@@ -273,6 +285,17 @@ export interface LessonStep {
   id: string;
   /** Locale key under `training.steps.<lessonId>.<stepId>` (or explicit key). */
   promptKey: string;
+  /**
+   * Where the RC pilot stands for this step, near the aircraft to watch it closely (its
+   * surfaces move): [right, eye height, forward] (m) from the lesson's spawn anchor. Steps
+   * without it stand at the anchor's pilot spot.
+   */
+  pilot?: Vec3;
+  /**
+   * Meeting the controls (which stick moves which surface), at the lesson's start: left out
+   * when the pilot asks (TrainingRunner.skipIntro), and then not graded.
+   */
+  intro?: boolean;
   /** Optional per-step camera view override on flat screens (e.g. 'chase' to inspect surfaces). */
   view?: StepView;
   /** Optional 3D arrow/glow highlighting a moving surface or prop on the aircraft. */
@@ -298,7 +321,27 @@ export interface LessonStep {
   markers?: readonly StepMarkerSpec[];
   goal: StepGoal;
   fail?: readonly StepFail[];
+  // "Your controller" (TRAINING.md): a beat of show, try, apply, notice.
+  /** i18n key of the big message shown while the step runs. */
+  banner?: string;
+  /** The world is paused during the step (the flight model is not stepped); the controls are still read. */
+  freeze?: boolean;
+  /** A label on a part of the aircraft. */
+  tag?: StepTag;
+  /** What an autopilot holds for the player while the step runs (the controls not yet taught). */
+  autopilot?: readonly AutopilotHold[];
+  /** Shown as the big message once the goal is met, for `seconds`, before the next step. */
+  after?: { textKey: string; seconds: number };
+  /** Entering the step fades out and in (with teleportOnEnter: the aircraft moved unseen). */
+  fade?: boolean;
+  /** A scene's first step: a failure (or timeout) in the scene goes back here, to its checkpoint. */
+  sceneStart?: boolean;
 }
+
+/** A label pointing at a part of the aircraft, textKey its i18n key. */
+export interface StepTag { part: PartCallout | 'propeller'; textKey: string }
+/** speed: airspeed as it was; height: as it was; wings: level. */
+export type AutopilotHold = 'speed' | 'height' | 'wings';
 
 export interface LessonDefinition {
   id: string;
@@ -306,6 +349,13 @@ export interface LessonDefinition {
   recommendedView: 'ground' | 'cockpit';
   /** Optional required assist level (shows a warning if the player switches away). */
   requireAssist?: AssistLevel;
+  /**
+   * The view stays the step's (the controller lesson's chase view): the player's change is
+   * undone, with a notice.
+   */
+  lockView?: boolean;
+  /** minimal: no flight readouts (the controller lesson: the player watches the aircraft). */
+  hud?: 'minimal';
   /** Minimum percentage score (0..100) to pass this lesson; defaults to DEFAULT_PASS_SCORE (70). */
   passScore?: number;
   spawn: SpawnPose;
@@ -351,6 +401,8 @@ export interface TrainingSnapshot {
   stepProgress: number;
   view: StepView;
   partCallout: PartCallout | null;
+  /** The RC pilot's eyes for this step (LessonStep.pilot), world m; null: the usual spot. */
+  pilot: Vec3 | null;
   controlHint: ControlHint | null;
   /** Tutorial speed-band feedback for steps with speedGuide; null otherwise. */
   speedState: SpeedState | null;
@@ -368,6 +420,17 @@ export interface TrainingSnapshot {
   /** Lesson grade and weighted score breakdown (finalised when phase === 'lesson_complete'). */
   grade: LessonGrade;
   nextTutorialId: string | null;
+  /** The big message's i18n key, or null (LessonStep.banner, then LessonStep.after). */
+  banner: string | null;
+  /** The world is paused: the App does not step the flight model. */
+  freeze: boolean;
+  tag: StepTag | null;
+  /** What the autopilot holds now (empty: nothing). */
+  autopilot: readonly AutopilotHold[];
+  /** How dark a scene change has made the view, 0 (clear) to 1 (black). */
+  fade: number;
+  /** LessonDefinition.hud. */
+  hud: 'minimal' | null;
 }
 
 export type TrainingEvent =
@@ -580,6 +643,7 @@ interface EvalContext {
   markers: TrainingMarker[];
   params: Record<string, number | string>;
   onGatePassed: (index: number, total: number) => void;
+  paused: boolean;
 }
 
 function makeGateMarker(
@@ -632,6 +696,7 @@ function evaluateGoal(goal: StepGoal, rt: GoalRuntime, ctx: EvalContext, idPrefi
 
   switch (goal.kind) {
     case 'wait': return holdCheck(true, goal.seconds);
+    case 'pause': return { done: ctx.paused, progress: ctx.paused ? 1 : 0 };
 
     case 'control': {
       const value = readControlValue(controls, goal.control);
@@ -924,7 +989,14 @@ export class TrainingRunner {
   private stepScores: ScoreItem[][] = [];
   private prevPos: Vec3 | undefined;
   private failKey: string | null = null;
+  /** Seconds since the scene began (LessonStep.sceneStart), for the timeout fail. */
+  private sceneTime = 0;
+  /** The step began dark (a scene change): it fades in over its first FADE_SECONDS. */
+  private fadingIn = false;
   private lastSnapshot!: TrainingSnapshot;
+  private readonly autopilot = new Autopilot();
+  /** The pause menu was opened during the step (the 'pause' goal). */
+  private pausedInStep = false;
 
   constructor(
     lesson: LessonDefinition,
@@ -960,12 +1032,20 @@ export class TrainingRunner {
   }
 
   /** Starts (or restarts) the lesson from step 0 and requests the initial spawn. */
+  /** Leave out the lesson's opening intro steps (meeting the controls): the pilot knows them. */
+  skipIntro = false;
+
   start(): ResolvedSpawn {
     this.elapsed = 0;
+    this.sceneTime = 0;
     this.attempts = 1;
     this.stepRetries = 0;
-    this.stepScores = this.lesson.steps.map(() => []);
-    this.enterStep(0, false);
+    const steps = this.lesson.steps;
+    let first = 0;
+    while (this.skipIntro && first < steps.length - 1 && steps[first].intro) first++;
+    // Left out, not failed: nothing to earn there.
+    this.stepScores = steps.map((step, i) => (i < first ? [{ labelKey: step.scoreLabelKey ?? 'step', earned: 0, possible: 0 }] : []));
+    this.enterStep(first, false);
     const spawn = this.currentCheckpoint();
     this.emit({ type: 'spawn_requested', spawn });
     return spawn;
@@ -975,10 +1055,46 @@ export class TrainingRunner {
   restartStep(): ResolvedSpawn {
     this.attempts++;
     this.stepRetries++;
-    this.enterStep(this.stepIndex, false, true);
+    const scene = this.sceneStartOf(this.stepIndex);
+    const faded = this.lessonFades();
+    this.enterStep(scene ?? this.stepIndex, false, true);
+    if (faded) this.fadingIn = true;
     const spawn = this.currentCheckpoint();
     this.emit({ type: 'spawn_requested', spawn });
     return spawn;
+  }
+
+  /** The player opened the pause menu (the 'pause' goal passes on the next update). */
+  notePause() {
+    if (this.phase === 'running') this.pausedInStep = true;
+  }
+
+  /** The first step of the scene the step is in, or null in a lesson without scenes. */
+  private sceneStartOf(index: number): number | null {
+    for (let i = index; i >= 0; i--) if (this.lesson.steps[i].sceneStart) return i;
+    return null;
+  }
+
+  /** Whether the lesson changes scenes with fades (so its resets fade too). */
+  private lessonFades(): boolean {
+    return this.lesson.steps.some((step) => step.fade);
+  }
+
+  /** How dark the view is now (TrainingSnapshot.fade). */
+  private fadeNow(): number {
+    const out = (left: number) => Math.min(1, Math.max(0, 1 - left / FADE_SECONDS));
+    if (this.phase === 'step_complete' && this.lesson.steps[this.stepIndex + 1]?.fade) return out(this.phaseTimer);
+    if (this.phase === 'failed' && this.lessonFades()) return out(this.phaseTimer);
+    if (this.phase === 'running' && this.fadingIn) return Math.max(0, 1 - this.stepTime / FADE_SECONDS);
+    return 0;
+  }
+
+  /** The big message now. */
+  private bannerNow(): string | null {
+    const step = this.currentStep;
+    if (this.phase === 'running') return step.banner ?? null;
+    if (this.phase === 'step_complete') return step.after?.textKey ?? null;
+    return null;
   }
 
   /** Advances to the next step (awards 0 points for the skipped step). */
@@ -997,9 +1113,22 @@ export class TrainingRunner {
   }
 
   /** Neutralises any controls locked by the current step (e.g. throttle during pre-flight checks). */
-  filterControls(controls: Controls): Controls {
+  /**
+   * The controls the aircraft flies on this step: the locked ones neutral, and the ones the
+   * step's autopilot holds flown by it (given the aircraft's state and the frame's seconds).
+   */
+  filterControls(controls: Controls, state?: AircraftState, dt = 0): Controls {
+    if (this.phase === 'lesson_complete') return controls;
+    // Locked first: the autopilot then flies what it holds, locked or not.
+    const holds = this.currentStep.autopilot;
+    const free = this.lockedOut(controls);
+    return holds?.length && state ? this.autopilot.apply(holds, free, state, dt) : free;
+  }
+
+  /** The controls with the step's locked ones neutral. */
+  private lockedOut(controls: Controls): Controls {
     const locked = this.currentStep.lockControls;
-    if (!locked?.length || this.phase === 'lesson_complete') return controls;
+    if (!locked?.length) return controls;
     const out: Controls = {
       roll: controls.roll,
       pitch: controls.pitch,
@@ -1028,6 +1157,11 @@ export class TrainingRunner {
     this.prevPos = undefined;
     if (!keepRetries) this.stepRetries = 0;
     const step = this.lesson.steps[index];
+    this.pausedInStep = false;
+    if (step.sceneStart) this.sceneTime = 0;
+    this.fadingIn = !!step.fade;
+    // Moved by the lesson: the autopilot's aims are taken again where it now is.
+    if (step.sceneStart || step.teleportOnEnter || index === 0) this.autopilot.reset();
     this.goalRt = createGoalRuntime(step.goal);
     this.pathStates = (step.markers ?? []).map((m) =>
       m.kind === 'path' ? Array.from({ length: Math.max(0, m.points.length - 1) }, () => 'pending') : []);
@@ -1375,6 +1509,8 @@ export class TrainingRunner {
         } else {
           this.completeLesson();
         }
+      } else {
+        this.lastSnapshot = { ...this.lastSnapshot, fade: this.fadeNow(), banner: this.bannerNow() };
       }
       return this.lastSnapshot;
     }
@@ -1392,6 +1528,7 @@ export class TrainingRunner {
     // phase === 'running'
     this.elapsed += dt;
     this.stepTime += dt;
+    this.sceneTime += dt;
 
     const prevPos: Vec3 = this.prevPos ?? [...state.position];
     this.prevPos = [...state.position];
@@ -1419,6 +1556,10 @@ export class TrainingRunner {
           return this.lastSnapshot;
         } else if (f.kind === 'onGround' && state.onGround) {
           this.triggerFail(f.reasonKey ?? 'touchedGround');
+          this.lastSnapshot = this.buildSnapshot(0, this.lastSnapshot.markers, {}, null);
+          return this.lastSnapshot;
+        } else if (f.kind === 'timeout' && this.sceneTime >= f.seconds) {
+          this.triggerFail(f.reasonKey ?? 'timeout');
           this.lastSnapshot = this.buildSnapshot(0, this.lastSnapshot.markers, {}, null);
           return this.lastSnapshot;
         } else if (f.kind === 'overshoot') {
@@ -1492,6 +1633,7 @@ export class TrainingRunner {
       markers,
       params,
       onGatePassed: (gateIndex, totalGates) => this.emit({ type: 'gate_passed', gateIndex, totalGates }),
+      paused: this.pausedInStep,
     }, step.id);
 
     // Show upcoming contiguous steps' gates/zones ('next') ahead of crossing the current step's gates.
@@ -1574,7 +1716,7 @@ export class TrainingRunner {
         transitionMarkers = [...markers, ...nextPreview];
       }
       this.phase = 'step_complete';
-      this.phaseTimer = STEP_COMPLETE_PAUSE;
+      this.phaseTimer = (step.after?.seconds ?? STEP_COMPLETE_PAUSE) + (nextStep?.fade ? FADE_SECONDS : 0);
       this.lastSnapshot = this.buildSnapshot(1, transitionMarkers, params, warningKey, speedState, null, null);
       return this.lastSnapshot;
     }
@@ -1790,6 +1932,7 @@ export class TrainingRunner {
       stepProgress,
       view: step.view ?? this.lesson.recommendedView,
       partCallout: this.phase === 'running' ? (step.callout ?? null) : null,
+      pilot: step.pilot ? anchorToWorld(resolveAnchor(this.map, this.lesson.spawn), step.pilot, this.groundAt) : null,
       controlHint: step.controlHint ?? null,
       speedState: this.phase === 'running' ? speedState : null,
       steerCue: this.phase === 'running' ? steerCue : null,
@@ -1802,6 +1945,12 @@ export class TrainingRunner {
       attempts: this.attempts,
       grade: this.computeGrade(),
       nextTutorialId: this.nextTutorialId,
+      banner: this.bannerNow(),
+      freeze: this.phase === 'running' && !!step.freeze,
+      tag: this.phase === 'running' ? (step.tag ?? null) : null,
+      autopilot: this.phase === 'lesson_complete' ? [] : (step.autopilot ?? []),
+      fade: this.fadeNow(),
+      hud: this.lesson.hud ?? null,
     };
   }
 }

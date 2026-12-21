@@ -1,5 +1,10 @@
+/** A way to move a stick, for the training's how phrases. */
+export type HowWay = 'up' | 'down' | 'left' | 'right' | 'sides' | 'upDown';
+const HOW_WAY_EN: Record<HowWay, string> = { up: 'up', down: 'down', left: 'left', right: 'right', sides: 'left and right', upDown: 'up and down' };
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const en = {
   title: 'f-light simulator',
+  vrEmulator: { legend: 'Emulated headset · drag: look around · click: trigger · right button: grip · Esc: pause · keys: fly' },
   treeTrial: { title: 'Trees', game: 'Game', blender: 'Blender', focusOak: 'Focus oak', focusPine: 'Focus pine' },
   noController: 'No radio detected. Move a stick or press a switch.',
   returnToField: (seconds: number) => `Return to the flying zone in ${seconds}…`,
@@ -18,11 +23,27 @@ export const en = {
   rotateScreen: 'Rotate the screen',
   vrTest: 'VR test',
   // The menu over the paused flight in VR (render/xrPanels.ts). view: the next view's name.
+  vrGuide: {
+    title: 'Your remotes',
+    sub: 'How to fly and get around in VR',
+    head: 'Fly with both hands, as with an RC radio',
+    controls: { throttle: 'Power', yaw: 'Turn left and right (yaw)', pitch: 'Nose up and down (pitch)', roll: 'Bank left and right (roll)' },
+    control: (name: string, how: string) => `${name}: ${how}`,
+    pause: 'Menu button (left remote): pause. The pause menu changes the view, recentres it, restarts and leaves VR.',
+    choose: 'In a menu: point a remote at it and pull its trigger, or push a stick up or down and right.',
+    move: 'Point at a board and hold the grip to move it.',
+    start: 'Pull a trigger to start flying.',
+  },
   vrMenu: {
     title: 'Paused',
     view: (name: string) => `View: ${name}`,
     leave: 'Leave VR',
     hint: 'Point with a remote or push either stick up or down to pick, the trigger or the stick right to choose. Menu: back to flying.',
+    leftRemote: 'Left',
+    guide: 'Remote controls',
+    remoteStick: (left: boolean, dir: string) => `${left ? 'Left' : 'Right'} stick ${dir}`,
+    remoteTrigger: (left: boolean) => `Pull the ${left ? 'left' : 'right'} trigger`,
+    rightRemote: 'Right',
     /** Under a finished lesson's choices. */
     choose: 'Point with a remote or push either stick up or down to pick, the trigger or the stick right to choose.',
   },
@@ -286,6 +307,8 @@ export const en = {
   realBattery: 'Battery and fuel run down',
   mouseFlight: 'Fly with the mouse',
   mouseFlightNote: 'On a computer, where the pointer is from the middle of the screen is where the stick is: right and left roll, up pushes the nose down, down pulls it up. Holding a mouse button down pauses it, so the on-screen sticks and buttons still work.',
+  skipControlsIntro: 'Skip meeting the controls in lessons',
+  skipControlsIntroNote: 'Lessons start after the steps that show which stick moves which control surface. They still show which way to move the sticks.',
   realBatteryNote: 'The pack empties as you fly, as a real one does: a few minutes on a drone, longer on an airplane or a helicopter. The tourer burns its fuel in a few hours. Off: unlimited flight time. From the next flight or the next aircraft chosen.',
   lookMode: 'Looking around',
   lookModeNote: 'What the look controls do. Glides back: 3 s after you let go, the view returns to the front. Quick views: held, it snaps left, right, back or up, as in MSFS. Reset view (C) recentres it.',
@@ -642,7 +665,12 @@ export const en = {
     fpvDrone: 'FPV drones',
   },
   tutorials: {
-    'rc-plane-controls': { name: 'Controls & taxi', description: 'Learn the sticks and steer along the strip.' },
+    'rc-plane-controller': { name: 'Your controller', description: 'What moves what: each control on your own controller, seen from behind the airplane.' },
+    'real-plane-controller': { name: 'Your controller', description: 'What moves what: each control on your own controller, seen from behind the airplane.' },
+    'rc-heli-controller': { name: 'Your controller', description: 'What moves what: lift off a little and try each control, seen from behind the helicopter.' },
+    'real-heli-controller': { name: 'Your controller', description: 'What moves what: lift off a little and try each control, seen from behind the helicopter.' },
+    'fpv-drone-controller': { name: 'Your controller', description: 'What moves what: lift off a little and try each control, seen from behind the drone.' },
+    'rc-plane-controls': { name: 'Taxi', description: 'Steer along the taxiway onto the strip: from behind, then from the ground as an RC pilot.' },
     'rc-plane-takeoff': { name: 'Takeoff & climb', description: 'Roll down the strip, lift off and hold a steady climb.' },
     'rc-plane-turns': { name: 'Level turns & orientation', description: 'Fly smooth turns and keep your bearings coming back.' },
     'rc-plane-landing': { name: 'Approach & landing', description: 'Line up with the strip, ease off throttle and touch down.' },
@@ -665,6 +693,7 @@ export const en = {
   training: {
     stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
     stepComplete: 'Step complete',
+    viewLocked: 'This lesson stays in this view.',
     lessonComplete: 'Lesson complete',
     lessonNotPassed: 'Not quite yet',
     passMark: (score: number) => `Pass mark ${score}%`,
@@ -680,6 +709,48 @@ export const en = {
         : score !== undefined ? `Completed · ${score}%`
         : 'Completed',
     rowLowScore: (best: number, pass: number) => `Best ${best}% · needs ${pass}%`,
+    // "Your controller" (docs/TRAINING.md): how, the player's own control in words; banners, the
+    // big messages (a few words); tags, the labels on the airplane's parts.
+    how: {
+      trigger: (left: boolean) => `pull the ${left ? 'left' : 'right'} trigger`,
+      stick: (left: boolean, way: HowWay) => `${left ? 'left' : 'right'} stick ${HOW_WAY_EN[way]}`,
+      drag: (left: boolean, way: HowWay) => `drag the ${left ? 'left' : 'right'} stick ${HOW_WAY_EN[way]}`,
+      keys: (keys: string) => `press ${keys}`,
+      menuRemote: 'the Menu button, left remote',
+      menuKey: (key: string) => `press ${key}`,
+      menuButton: 'the pause button',
+    },
+    banners: {
+      start: "Let's get started!",
+      pause: (how: string) => `Pause any time: ${how}`,
+      good: 'Good!',
+      flew: 'You flew!',
+      powerShow: (how: string) => `Power: ${how}`,
+      powerApply: (how: string) => `Now on the plane: ${how}`,
+      yawShow: (how: string) => `Turn the nose: ${how}`,
+      yawRight: 'Move it right',
+      yawLeft: 'Now left',
+      yawNotice: 'See the rudder swing right? The nose follows.',
+      pitchShow: (how: string) => `Nose up: ${how}`,
+      pitchUp: (how: string) => `${capital(how)}: the nose goes up`,
+      pitchDown: (how: string) => `Now ${how}: the nose goes down`,
+      pitchNotice: 'Back to climb, forward to dive.',
+      rollShow: (how: string) => `Bank: ${how}`,
+      bankRight: 'Bank right',
+      bankLeft: 'Now bank left',
+      rollNotice: 'One aileron up, one down: the wings tilt.',
+      turn: 'To turn right: bank, and a little rudder',
+      rings: 'Put it together: fly through the rings',
+      rcStart: 'Now as an RC pilot',
+      rcPower: (how: string) => `Full power: ${how}`,
+      rcLift: (how: string) => `Then nose up: ${how}`,
+    },
+    tags: {
+      tagPower: 'Power',
+      tagRudder: 'Watch the tail fin',
+      tagElevator: 'Watch the tail',
+      tagAilerons: 'Watch the wing tips',
+    },
     scoreLabels: {
       controls: 'Controls',
       boxes: 'Strip boxes',
@@ -762,6 +833,7 @@ export const en = {
       crashed: 'Crashed.',
       crashedWater: 'Crashed into the water.',
       outOfArea: 'Too far from the lesson area.',
+      timeout: "Let's try that again.",
       leftGround: 'Stay on the ground during taxiing.',
       touchedGround: 'Stay airborne for this step.',
       overshotBox: 'You rolled past the stop box.',
@@ -793,17 +865,43 @@ export const en = {
       },
     },
     steps: {
-      'rcPlaneControls.meetRudder': {
-        prompt: 'Steer left or right — watch the tail fin (rudder).',
+      'rcPlaneController.start': { prompt: 'Your controller', hint: '' },
+      'rcPlaneController.pause': { prompt: 'Pause', hint: '' },
+      'rcPlaneController.power': { prompt: 'Power', hint: '' },
+      'rcPlaneController.yaw': { prompt: 'Rudder', hint: '' },
+      'rcPlaneController.pitch': { prompt: 'Elevator', hint: '' },
+      'rcPlaneController.roll': { prompt: 'Ailerons', hint: '' },
+      'rcPlaneController.turn': { prompt: 'Turning', hint: '' },
+      'rcPlaneController.rings': { prompt: 'Rings', hint: '' },
+      'rcPlaneController.rcStart': { prompt: 'RC pilot', hint: '' },
+      'rcPlaneController.liftOff': { prompt: 'Lift off', hint: '' },
+      'rotorController.lift': {
+        prompt: 'Raise the power gently: lift off a little.',
+        hint: 'Move the highlighted control the way the arrow shows, slowly, until it leaves the ground.',
+      },
+      'rotorController.meetYaw': {
+        prompt: 'Turn left or right: watch the nose swing round.',
         hint: 'Move the highlighted control left or right and hold briefly.',
       },
-      'rcPlaneControls.meetElevator': {
-        prompt: 'Tilt the nose up or down — watch the rear flap (elevator).',
-        hint: 'Move the highlighted control up or down and watch the tail flap tilt.',
+      'rotorController.meetPitch': {
+        prompt: 'Tilt forward or back: it moves that way.',
+        hint: 'Move the highlighted control up or down a little, then back to the middle.',
       },
-      'rcPlaneControls.meetAilerons': {
-        prompt: 'Tilt the wings left or right — watch the wing flaps (ailerons).',
-        hint: 'Move the highlighted control left or right — one wing flap rises while the other drops.',
+      'rotorController.meetRoll': {
+        prompt: 'Tilt left or right: it slides that way.',
+        hint: 'Move the highlighted control left or right a little, then back to the middle.',
+      },
+      'rotorController.setDown': {
+        prompt: 'Lower the power gently: set it down.',
+        hint: 'Ease the highlighted control down until it sits on the ground.',
+      },
+      'rcPlaneControls.taxiGatesRc': {
+        prompt: 'Now from the ground, as an RC pilot: taxi again onto the strip.',
+        hint: 'Seen from the ground, left and right turn round when the airplane comes towards you.',
+      },
+      'rcPlaneControls.stopInBoxRc': {
+        prompt: 'Cut power to zero and stop inside the glowing box.',
+        hint: 'Pull throttle all the way down — automatic brakes slow you down inside the box.',
       },
       'rcPlaneControls.taxiGates': {
         prompt: 'Add gentle power and taxi along the taxiway onto the strip.',

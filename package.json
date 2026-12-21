@@ -38,7 +38,7 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.76.0",
     "vue-eslint-parser": "^10.5.1",
-    "web-dev-dashboard": "^0.1.0"
+    "web-dev-dashboard": "^0.2.0"
   },
   "engines": {
     "node": ">=22.18"

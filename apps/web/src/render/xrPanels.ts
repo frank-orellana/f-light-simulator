@@ -14,13 +14,14 @@ import type { Ray } from '@babylonjs/core/Culling/ray';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { drawDroneOsd, type DroneOsdFrame } from '../ui/osd/droneOsd';
+import { drawRemotes } from './xrRemotesDrawing';
 import type { FlightRow } from '../ui/osd/flightRows';
 
 /** The menu over the paused flight: its items, the one picked, and how to pick. */
@@ -50,7 +51,24 @@ export interface VrCard {
   lines: readonly VrLine[];
   /** 0..1: the step's progress bar; none when undefined. */
   progress?: number;
+  /** The remotes drawn beside the text, what to move lit; and their names. */
+  remotes?: { cues: readonly VrRemoteCue[]; left: string; right: string };
 }
+
+/**
+ * Which way to move a remote's input (a lesson's control hint), shown on a drawing of the
+ * remotes on the card: its stick's x (right +) or y (pulled back +, as the xr-standard
+ * thumbstick reports) the way way says, or either way (0); or its trigger, pulled.
+ */
+export interface VrRemoteCue {
+  hand: 'left' | 'right' | 'none';
+  /** menu: the left remote's Menu button (pause). */
+  input: 'x' | 'y' | 'trigger' | 'menu';
+  way: 1 | -1 | 0;
+}
+
+/** The aircraft's direction from the head, in the boards' frame (rad: yaw as facing, pitch up +). */
+export interface VrFocus { yaw: number; pitch: number }
 
 export interface VrPanelsFrame {
   rows: readonly FlightRow[];
@@ -60,6 +78,11 @@ export interface VrPanelsFrame {
   cue?: VrLine;
   /** A lesson or race, under way or finished. */
   card?: VrCard;
+  /**
+   * The remotes' guide (the first time in VR, or from the pause menu): a card in front of the
+   * head, over the others, which hide.
+   */
+  guide?: VrCard;
   /** Shown while the flight is paused. */
   menu?: VrMenu;
   /**
@@ -72,8 +95,8 @@ export interface VrPanelsFrame {
 /** Drawn after the scene, its depth cleared: never behind the cockpit or the scenery. */
 const PANEL_GROUP = 2;
 /** Where the readouts sit from the seat, m at full size: low and ahead, tilted to the eyes. */
-const READOUTS_AT = new Vector3(0, -0.3, 0.55);
-const READOUTS_TILT = 0.55;
+const READOUTS_AT = new Vector3(0.4, -0.3, 0.45);
+const READOUTS_TURN = Math.atan2(0.4, 0.45), READOUTS_TILT = 0.5;
 /** The menu: this far ahead of the head when it opens, at eye height. */
 const MENU_DISTANCE = 0.8;
 /** The readouts change every frame (speed, height): redrawn at most this often, ms. */
@@ -87,13 +110,23 @@ const DRONE_OSD_AT = new Vector3(0, 0, 1);
 const DRONE_OSD_WIDTH = 1.05, DRONE_OSD_SHAPE = 200 / 360;
 const DRONE_OSD_EVERY = 50;
 /**
- * The card: left of the readouts and as low, turned to the eyes, out of the way of the
- * sky ahead (docs/TRAINING.md, "WebXR placement & comfort rules"). Its timer runs: redrawn at
- * most this often, ms.
+ * The card (a lesson's step) follows the view lazily, as the pilot watches the aircraft and not
+ * the card: this far from the head, this far below eye level (rad), a little left of where the
+ * head faces; it stays put while the head turns less than CARD_MARGIN (rad) away, then glides
+ * back at CARD_EASE per second (docs/TRAINING.md, "WebXR placement & comfort rules"). Once the
+ * player has moved it (the grip), it stays where it was put. Its timer runs: redrawn at most
+ * every CARD_EVERY ms.
  */
-const CARD_AT = new Vector3(-0.42, -0.2, 0.5);
-const CARD_TURN = -Math.atan2(0.42, 0.5), CARD_TILT = 0.3;
+const CARD_DISTANCE = 0.6, CARD_DROP = 0.42, CARD_SIDE = -0.28, CARD_MARGIN = 0.45, CARD_EASE = 2.5;
 const CARD_EVERY = 100;
+/**
+ * By the aircraft (the comfort chase, docs/TRAINING.md "Card"): the card this far left of the
+ * line to the aircraft and this far above it (rad), at CARD_BY_DISTANCE m, gliding after it at
+ * CARD_EASE; the player watches the aircraft and reads beside it.
+ */
+const CARD_BY_SIDE = -0.4, CARD_BY_UP = 0.28, CARD_BY_DISTANCE = 0.8;
+/** The remotes drawing's arrows glide once in this long, ms. */
+const REMOTES_GLIDE = 900;
 /** A remote's laser while the menu is open: this thick, and this long when it misses, m at full size. */
 const LASER_WIDTH = 0.003, LASER_REACH = 1.5;
 const ORANGE = '#ffb347', DIM = '#bcd', WHITE = '#fff', GREEN = '#7ef09a', RED = '#ff8080', BLUE = '#2f7de1';
@@ -157,7 +190,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   const readoutsAt = new TransformNode('vr-readouts', scene);
   readoutsAt.parent = root;
   readoutsAt.position.copyFrom(READOUTS_AT);
-  readoutsAt.rotation.x = READOUTS_TILT;
+  readoutsAt.rotation.set(READOUTS_TILT, READOUTS_TURN, 0);
   const readouts = board(scene, 'vr-readouts', 0.34, 0.24, 768, readoutsAt);
   const menuAt = new TransformNode('vr-menu', scene);
   menuAt.parent = root;
@@ -171,11 +204,17 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   let droneDrawnAt = -Infinity;
   const cardAt = new TransformNode('vr-card', scene);
   cardAt.parent = root;
-  cardAt.position.copyFrom(CARD_AT);
-  cardAt.rotation.set(CARD_TILT, CARD_TURN, 0);
   const card = board(scene, 'vr-card', 0.4, 0.3, 1024, cardAt);
+  const guideAt = new TransformNode('vr-guide', scene);
+  guideAt.parent = root;
+  const guide = board(scene, 'vr-guide', 0.66, 0.6, 1024, guideAt);
+  guide.mesh.setEnabled(false);
+  let shownGuide = '';
   card.mesh.setEnabled(false);
   let shownCard = '', cardDrawnAt = -Infinity;
+  /** Where the card faces from the head (rad), and whether the player has put it somewhere. */
+  let cardYaw: number | null = null, cardPinned = false, followedAt = performance.now();
+  let cardUp: number | null = null;
 
   /** Where the menu's items are on its canvas, px: the first's top, each one's height. */
   const menuRows = { top: 0, height: 1, count: 0 };
@@ -196,17 +235,21 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   }
   const laserEnd = new Vector3();
 
+  /** Ray i's laser, length long (m in the world). */
+  function beam(ray: Ray, i: number, length: number, scale: number) {
+    ray.origin.addToRef(ray.direction.scale(length), laserEnd);
+    const mesh = laser(i);
+    mesh.setEnabled(true);
+    Vector3.CenterToRef(ray.origin, laserEnd, mesh.position);
+    mesh.lookAt(laserEnd);
+    mesh.scaling.set(LASER_WIDTH * scale, LASER_WIDTH * scale, length);
+  }
+
   /** The menu item ray touches, or null; shows its laser to the menu or into the distance. */
   function point(ray: Ray, i: number, scale: number): number | null {
     const hit = ray.intersectsMesh(menu.mesh);
     const uv = hit.hit ? hit.getTextureCoordinates() : null;
-    const length = hit.hit ? hit.distance : LASER_REACH * scale;
-    ray.origin.addToRef(ray.direction.scale(length), laserEnd);
-    const beam = laser(i);
-    beam.setEnabled(true);
-    Vector3.CenterToRef(ray.origin, laserEnd, beam.position);
-    beam.lookAt(laserEnd);
-    beam.scaling.set(LASER_WIDTH * scale, LASER_WIDTH * scale, length);
+    beam(ray, i, hit.hit ? hit.distance : LASER_REACH * scale, scale);
     if (!uv) return null;
     const row = Math.floor(((1 - uv.y) * menu.h - menuRows.top) / menuRows.height);
     return row >= 0 && row < menuRows.count ? row : null;
@@ -287,10 +330,14 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     menu.texture.update();
   }
 
-  function drawCard(l: VrCard) {
-    const { ctx, w, h } = card;
+  function drawCard(l: VrCard, on = card) {
+    const { ctx, w, h } = on;
     backdrop(ctx, w, h);
-    const pad = 44, width = w - 2 * pad;
+    const pad = 44, drawing = l.remotes ? 380 : 0, width = w - 2 * pad - drawing;
+    if (l.remotes) {
+      drawRemotes(ctx, w - pad - drawing, pad + 100, drawing, h - 2 * pad - 150, l.remotes.cues,
+        (performance.now() % REMOTES_GLIDE) / REMOTES_GLIDE, l.remotes);
+    }
     ctx.textAlign = 'left';
     ctx.fillStyle = WHITE;
     fitText(ctx, l.title, pad, pad + 44, width, 46, 700);
@@ -318,22 +365,97 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       const top = h - pad - 24;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
       ctx.beginPath();
-      ctx.roundRect(pad, top, width, 20, 10);
+      ctx.roundRect(pad, top, w - 2 * pad, 20, 10);
       ctx.fill();
       ctx.fillStyle = GREEN;
       ctx.beginPath();
-      ctx.roundRect(pad, top, Math.max(20, width * Math.min(1, l.progress)), 20, 10);
+      ctx.roundRect(pad, top, Math.max(20, (w - 2 * pad) * Math.min(1, l.progress)), 20, 10);
       ctx.fill();
     }
-    card.texture.update();
+    on.texture.update();
   }
 
-  /** The menu in front of the head, level, facing it. */
-  function placeMenu(head: Vector3, facing: number, scale: number) {
-    menuAt.position.set(
+  /**
+   * Moving a board: a remote pointed at it and its grip held carries it at the same distance,
+   * turned to the head. While a grip is held its laser shows, to aim.
+   */
+  let drag: { node: TransformNode; ray: number; distance: number } | null = null;
+  let gripsWere: readonly boolean[] = [];
+  const toRoot = new Matrix(), carried = new Vector3();
+  const movable = [{ board: readouts, node: readoutsAt }, { board: card, node: cardAt }];
+  function carry(rays: readonly Ray[], grips: readonly boolean[], head: Vector3, scale: number): Set<number> {
+    const aiming = new Set<number>();
+    if (drag && !grips[drag.ray]) drag = null;
+    rays.forEach((ray, i) => {
+      if (!grips[i]) return;
+      aiming.add(i);
+      let length = LASER_REACH * scale;
+      for (const { board: b, node } of movable) {
+        if (!b.mesh.isEnabled(false)) continue;
+        const hit = ray.intersectsMesh(b.mesh);
+        if (!hit.hit) continue;
+        length = hit.distance;
+        if (!drag && !gripsWere[i]) {
+          drag = { node, ray: i, distance: hit.distance };
+          if (node === cardAt) cardPinned = true;
+        }
+        break;
+      }
+      beam(ray, i, drag?.ray === i ? drag.distance : length, scale);
+    });
+    gripsWere = grips;
+    if (!drag) return aiming;
+    const ray = rays[drag.ray];
+    ray.origin.addToRef(ray.direction.scale(drag.distance), carried);
+    root.computeWorldMatrix(true).invertToRef(toRoot);
+    Vector3.TransformCoordinatesToRef(carried, toRoot, carried);
+    drag.node.position.copyFrom(carried);
+    const tilt = drag.node.rotation.x;
+    drag.node.rotation.set(tilt, Math.atan2(carried.x - head.x / scale, carried.z - head.z / scale), 0);
+    return aiming;
+  }
+
+  /**
+   * The card low in the view, a little left, catching up with the head lazily; or, given the
+   * aircraft's direction from the head (focus), up and left of it.
+   */
+  function follow(head: Vector3, facing: number, scale: number, now: number, focus?: VrFocus) {
+    const dt = Math.min(0.1, (now - followedAt) / 1000);
+    followedAt = now;
+    if (cardPinned) return;
+    if (focus) {
+      const ease = Math.min(1, CARD_EASE * dt);
+      const yawTo = focus.yaw + CARD_BY_SIDE, upTo = focus.pitch + CARD_BY_UP;
+      cardYaw ??= yawTo;
+      cardUp ??= upTo;
+      cardYaw += Math.atan2(Math.sin(yawTo - cardYaw), Math.cos(yawTo - cardYaw)) * ease;
+      cardUp += (upTo - cardUp) * ease;
+      const level = Math.cos(cardUp) * CARD_BY_DISTANCE;
+      cardAt.position.set(
+        head.x / scale + Math.sin(cardYaw) * level, head.y / scale + Math.sin(cardUp) * CARD_BY_DISTANCE, head.z / scale + Math.cos(cardYaw) * level,
+      );
+      cardAt.rotation.set(-cardUp, cardYaw, 0);
+      return;
+    }
+    cardUp = null;
+    if (cardYaw === null) cardYaw = facing;
+    let off = facing - cardYaw;
+    off = Math.atan2(Math.sin(off), Math.cos(off));
+    if (Math.abs(off) > CARD_MARGIN) cardYaw += (off - Math.sign(off) * CARD_MARGIN * 0.5) * Math.min(1, CARD_EASE * dt);
+    const yaw = cardYaw + CARD_SIDE;
+    const level = Math.cos(CARD_DROP) * CARD_DISTANCE;
+    cardAt.position.set(
+      head.x / scale + Math.sin(yaw) * level, head.y / scale - Math.sin(CARD_DROP) * CARD_DISTANCE, head.z / scale + Math.cos(yaw) * level,
+    );
+    cardAt.rotation.set(CARD_DROP, yaw, 0);
+  }
+
+  /** A board (the menu, the guide) in front of the head, level, facing it. */
+  function placeMenu(head: Vector3, facing: number, scale: number, node = menuAt) {
+    node.position.set(
       head.x / scale + Math.sin(facing) * MENU_DISTANCE, head.y / scale, head.z / scale + Math.cos(facing) * MENU_DISTANCE,
     );
-    menuAt.rotation.set(0, facing, 0);
+    node.rotation.set(0, facing, 0);
   }
 
   return {
@@ -341,7 +463,11 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
      * rays: the remotes' pointing, in the world (direction of length 1). Returns the menu item
      * one of them touches, or null.
      */
-    update(frame: VrPanelsFrame, scale: number, head: Vector3, facing: number, rays: readonly Ray[] = []): number | null {
+    update(
+      frame: VrPanelsFrame, scale: number, head: Vector3, facing: number, rays: readonly Ray[] = [],
+      grips: readonly boolean[] = [],
+      focus?: VrFocus,
+    ): number | null {
       if (root.scaling.x !== scale) root.scaling.setAll(scale);
       const now = performance.now();
       const readoutsKey = JSON.stringify([frame.rows, frame.alert, frame.cue]);
@@ -352,6 +478,20 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
         drawnAt = now;
         lastAlert = frame.alert;
         drawReadouts(frame.rows, frame.alert, frame.cue);
+      }
+      const guiding = !!frame.guide;
+      if (guiding && !guide.mesh.isEnabled(false)) placeMenu(head, facing, scale, guideAt);
+      if (guide.mesh.isEnabled(false) !== guiding) guide.mesh.setEnabled(guiding);
+      if (frame.guide) {
+        const guideKey = JSON.stringify(frame.guide);
+        if (guideKey !== shownGuide) {
+          shownGuide = guideKey;
+          drawCard(frame.guide, guide);
+        }
+        // Only the guide: the rest would show through it.
+        for (const b of [readouts, card, drone]) b.mesh.setEnabled(false);
+        lasers.forEach((mesh) => mesh.setEnabled(false));
+        return null;
       }
       const open = !!frame.menu;
       if (open && !menuOpen) placeMenu(head, facing, scale);
@@ -371,9 +511,11 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       }
       const coached = !!frame.card;
       if (card.mesh.isEnabled(false) !== coached) card.mesh.setEnabled(coached);
+      if (frame.card) follow(head, facing, scale, now, focus);
       if (frame.card && now - cardDrawnAt >= CARD_EVERY) {
         const cardKey = JSON.stringify(frame.card);
-        if (cardKey !== shownCard) {
+        // The remotes' arrows glide: redrawn as often as the card may be.
+        if (cardKey !== shownCard || frame.card.remotes?.cues.length) {
           shownCard = cardKey;
           cardDrawnAt = now;
           drawCard(frame.card);
@@ -389,7 +531,8 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
         menu.mesh.computeWorldMatrix(true);
         rays.forEach((ray, i) => { pointed = point(ray, i, scale) ?? pointed; });
       }
-      lasers.forEach((beam, i) => { if (!frame.menu || i >= rays.length) beam.setEnabled(false); });
+      const aiming = open ? new Set<number>() : carry(rays, grips, head, scale);
+      lasers.forEach((mesh, i) => { if (i >= rays.length || (!frame.menu && !aiming.has(i))) mesh.setEnabled(false); });
       return pointed;
     },
     dispose() {
@@ -397,6 +540,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       menu.dispose();
       drone.dispose();
       card.dispose();
+      guide.dispose();
       for (const beam of lasers) beam.dispose();
       laserMaterial.dispose();
       root.dispose();

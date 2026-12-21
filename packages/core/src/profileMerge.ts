@@ -4,6 +4,7 @@
 // - controllers & aircraft setups: 3-way key-wise merge with base (supports edits and deletes);
 //   2-way union by key without base so guest calibrations/setups are never wiped on first sign-in.
 // - showWelcome: stays dismissed once dismissed on either side (local && remote).
+// - vrGuideSeen: seen once on either side is seen (local || remote).
 // - preferences (scalar fields, active form layout, keys, keyRates): 3-way field-wise merge
 //   when base is present; newer updatedAt wins on same-field conflict (local breaks ties).
 import { type ControllerProfile, type Profile } from './profile.ts';
@@ -220,6 +221,8 @@ export function mergeProfile(
     // Once dismissed on any device, the welcome screen stays dismissed.
     showWelcome: local.showWelcome && remote.showWelcome,
     realBattery: pick(local.realBattery, remote.realBattery, base?.realBattery, localNewer),
+    vrGuideSeen: local.vrGuideSeen || remote.vrGuideSeen,
+    skipControlsIntro: pick(local.skipControlsIntro, remote.skipControlsIntro, base?.skipControlsIntro, localNewer),
     mouseFlight: pick(local.mouseFlight, remote.mouseFlight, base?.mouseFlight, localNewer),
     lookMode: pick(local.lookMode, remote.lookMode, base?.lookMode, localNewer),
     soundVolume: pick(local.soundVolume, remote.soundVolume, base?.soundVolume, localNewer),

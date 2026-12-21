@@ -36,6 +36,31 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       (see [TRAINING.md](../TRAINING.md)). Phases 1–5 are built: core runner & spawns, pooled 3D
       markers & pulsing surface callouts, weighted 70% grading & timer, redesigned training
       menu (`Training.dc.html`), and all 5 tracks / 19 lessons (`en`/`es`). Next:
+      - [ ] Your controller, the first lesson of every track (TRAINING.md, "Your controller"):
+        - [x] Core: `lockView` on a lesson, the notice when the view is changed.
+        - [x] rcPlane's lesson (`rc-plane-controller`, built 2026-12-21): the meet steps move there from `rc-plane-controls`, chase view
+              held, throttle, a short roll; the taxi lesson starts in chase, then the ground view.
+        - [x] The other four tracks' lessons (the tourer's control checks move too): the
+              helicopters and drone share `lessons/controller.ts`; untried in play.
+        - [P] The controller drawing per input: on screens the sticks along the bottom show
+          during a hint, with the asked keys lit when the keyboard flies, or only the arrows
+          (laid out by the stick mode) with a controller, radio or touch; in VR the remotes'
+          drawing on the card. Untried by Frank.
+        - [ ] The screenplay (Frank, 2026-12-21; TRAINING.md, "Your controller": "The
+              screenplay" and "Build order"), RC airplane first; one item per commit:
+          - [x] 1. Core schema: banner, freeze, tag, autopilot, after, fade, timeout, scene start, `hud`
+                (the runner and snapshot; the web app does not use them yet).
+          - [x] 2. Autopilot holds: speed, height, wings level (`autopilot.ts`, through the rescue switch).
+          - [x] 3. Flat: banner, card as title and picture, readouts hidden, world paused, fade.
+          - [ ] 4. 3D tags on the aircraft's parts.
+          - [ ] 5. VR: banner board, fade, card placed by the aircraft, haptics and glow on the
+                real remote; the remotes' text guide removed. Done: the card by the aircraft in
+                the chase, the banner as the card's head, no readouts. Still to do: the banner's
+                own board, the fade, haptics, the glow, removing the text guide.
+          - [ ] 6. VR: the 3D remote picture.
+          - [P] 7. VR comfort chase (`cameras.ts` seat): follows without turning, cuts behind after 60°. Frank tries it.
+          - [x] 8. Content: `rc-plane-controller` as the screenplay, en and es (played through in a test).
+          - [ ] 9. The other four tracks, after Frank has played it.
       - [P] Phase 6: in-world WebXR board (`render/xrPanels.ts`): the step, the cue, the result
         and its choices, Restart step and Skip; untried on a headset. Still to do: the
         achievement banner.

@@ -28,7 +28,8 @@ is not built yet is greyed out with "Later" in the UI:
       from a race track's gates; one spot per kind of aircraft today (place.json `spots`).
 - [ ] A game link that opens a place to fly outside the dev preview (`?place=`); the tool's
       "Fly in the game" uses the dev preview (`?preview=<slug>&fly`) for now.
-- [ ] Scenery editing for roads, bridges and objects.
+- [ ] Scenery editing for roads, bridges and objects: in the map editor of the track builder, into
+      the same objects file, not a second editor here (Frank, 2026-12-21; RACING.md, Map editor).
 - [ ] Your own photos (drone orthophotos) as a Photos source.
 - [ ] Storage: free single unused tiles of sources still in use; Delete everything also deletes
       cached tiles no other place uses.

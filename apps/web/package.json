@@ -28,6 +28,7 @@
   "devDependencies": {
     "@capacitor/cli": "8.7.1",
     "@vitejs/plugin-vue": "^6.1.2",
+    "iwer": "^2.9.2",
     "nosleep.js": "^0.12.0",
     "playwright": "1.66.0",
     "typescript": "^5.9.3",

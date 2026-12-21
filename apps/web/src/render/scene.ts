@@ -10,7 +10,7 @@ import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture
 import { Effect } from '@babylonjs/core/Materials/effect';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
-import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
@@ -529,8 +529,16 @@ export function startRenderer(
   let vrPanelsFrame: VrPanelsFrame = { rows: [] };
   let vrInput: WebXRInput | null = null;
   let vrPointed: number | null = null;
+  /** The eyes in the world; never lower than this over the ground, m at the player's full size. */
+  const vrEye = new Vector3();
+  const VR_EYE_FLOOR = 0.1;
+  /** The headset's near clip at most this, m at the player's full size: nearer than every board. */
+  const VR_NEAR = 0.3;
+  /** xr-standard: the grip is the second button (it moves boards in VR: xrPanels.ts). */
+  const XR_GRIP = 1;
   /** The remotes' pointing rays, kept from frame to frame. */
   const vrRays: Ray[] = [];
+  const vrSeatInverse = new Matrix(), vrFocus = new Vector3();
   /** The headset back to the seat: no offset, facing ahead; the head's tilt is kept. */
   function recentreHead(camera: WebXRCamera) {
     const tilt = camera.rotationQuaternion.toEulerAngles();
@@ -733,22 +741,40 @@ export function startRenderer(
       field?.update(eye, freeCam.target);
     } else {
       const shown = getView();
-      const view = vr && shown === 'chase' ? 'ground' : shown;
+      // In VR the App lets the chase through only for a lesson that holds it (the comfort chase).
+      const view = shown;
       main.update(view, dt, graphics.fov, state.crashed, look, buffetOf(state));
-      if (vr && view !== 'chase') {
+      if (vr) {
         // The player's size there: the eyes and head movement scale with it.
-        const scale = main.seat(vrSeat, view, vrRecentre);
+        const scale = main.seat(vrSeat, view, vrRecentre, dt);
         if (vrSession && vrSession.worldScalingFactor !== scale) vrSession.worldScalingFactor = scale;
+        // Recentred before anything reads the head (the floor, the boards placed as they open).
+        if (vrRecentre) recentreHead(vr);
+        vrRecentre = false;
+        // The head lowered never takes the eyes under the ground (a whoop sat on the grass):
+        // the seat rises instead.
+        vrSeat.computeWorldMatrix(true);
+        Vector3.TransformCoordinatesToRef(vr.position, vrSeat.getWorldMatrix(), vrEye);
+        const floor = raceGround(vrEye.x, vrEye.z) + VR_EYE_FLOOR * scale;
+        if (vrEye.y < floor) vrSeat.position.y += floor - vrEye.y;
         const remotes = vrInput?.controllers ?? [];
         remotes.forEach((remote, i) => {
           const ray = vrRays[i] ??= new Ray(Vector3.Zero(), Vector3.Forward());
           remote.getWorldPointerRayToRef(ray);
           ray.direction.normalize();
         });
-        vrPointed = vrPanels?.update(vrPanelsFrame, scale, vr.position, vr.rotationQuaternion.toEulerAngles().y, vrRays.slice(0, remotes.length)) ?? null;
-        if (vrRecentre) recentreHead(vr);
-        vrRecentre = false;
-        vr.minZ = main.camera.minZ;
+        // In the comfort chase the lesson's card sits by the aircraft: its direction from the head.
+        let focus: { yaw: number; pitch: number } | undefined;
+        if (view === 'chase') {
+          vrSeat.getWorldMatrix().invertToRef(vrSeatInverse);
+          Vector3.TransformCoordinatesToRef(plane.position, vrSeatInverse, vrFocus);
+          vrFocus.subtractInPlace(vr.position);
+          focus = { yaw: Math.atan2(vrFocus.x, vrFocus.z), pitch: Math.atan2(vrFocus.y, Math.hypot(vrFocus.x, vrFocus.z)) };
+        }
+        vrPointed = vrPanels?.update(vrPanelsFrame, scale, vr.position, vr.rotationQuaternion.toEulerAngles().y, vrRays.slice(0, remotes.length),
+          remotes.map((remote) => (remote.inputSource.gamepad?.buttons[XR_GRIP]?.value ?? 0) > 0.5), focus) ?? null;
+        // Near enough for the boards, which shrink with the player (0.5 m ahead at full size).
+        vr.minZ = Math.min(main.camera.minZ, VR_NEAR * scale);
         vr.maxZ = main.camera.maxZ;
         for (const eye of vr.rigCameras) eye.layerMask = main.camera.layerMask;
       }
@@ -861,7 +887,9 @@ export function startRenderer(
     vrPointed: () => vrPointed,
     setPilot(at) {
       if (debugPilot) return; // a test spot stays put
+      if (PILOT.x === at[0] && PILOT.y === at[1] && PILOT.z === at[2]) return;
       PILOT.set(at[0], at[1], at[2]);
+      vrRecentre = true; // moved: the headset faces the aircraft again from there
     },
     setFreeCamera(on, resetTarget) {
       freeCamActive = on;

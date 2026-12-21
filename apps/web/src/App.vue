@@ -53,7 +53,7 @@ import { createInputs } from './input/sources';
 import { createXrRemotes, xrRemotes } from './input/xrRemotes';
 import { canEnterVr, enterVr } from './render/xr';
 import { createDroneFrames } from './ui/osd/droneFrame';
-import type { VrCard, VrLine } from './render/xrPanels';
+import type { VrCard, VrLine, VrRemoteCue } from './render/xrPanels';
 import { raceDelta, raceTime } from './ui/raceTime';
 import { flightRows } from './ui/osd/flightRows';
 import { createTouchSticks } from './input/touch';
@@ -246,7 +246,9 @@ let vr: Awaited<ReturnType<typeof enterVr>> | null = null;
  */
 let flatGraphics: GraphicsSettings | null = null;
 let vrGraphics: GraphicsSettings | null = null;
-if (xrTest) canEnterVr().then((ok) => { vrReady.value = ok; }).catch(reportAsyncError);
+// On a computer with no headset, an emulated Quest 3 in the window (render/xrEmulator.ts).
+const xrEmulated = () => import.meta.env.DEV ? import('./render/xrEmulator').then((m) => m.installXrEmulator()) : Promise.resolve();
+if (xrTest) xrEmulated().then(canEnterVr).then((ok) => { vrReady.value = ok; }).catch(reportAsyncError);
 async function startVr() {
   if (!renderer || inVr.value) return;
   reportFrames(); // what was measured belongs to the flat screen
@@ -261,11 +263,13 @@ async function startVr() {
       flatGraphics = null;
       renderer?.setVr(null);
       inVr.value = false;
+      vrGuideOpen.value = false;
       vr = null;
     }, undefined, 'local');
     xrSource.attach(vr.session);
     renderer.setVr(vr);
     inVr.value = true;
+    if (!profile.value.vrGuideSeen) openVrGuide();
     flatGraphics = profile.value.graphics;
     if (vrGraphics) applyGraphics(vrGraphics).catch(reportAsyncError);
   } catch (e) {
@@ -275,9 +279,35 @@ async function startVr() {
 // In VR (render/xrPanels.ts) the page is not seen: the flight readouts and an alert on a board
 // below the view, a lesson's step or a race's clock on a card beside them, and a menu over the
 // paused flight (the Menu control opens and closes it, as on the flat screen) or a finished
-// lesson or race. Either stick
-// up and down picks; a remote's trigger, or the stick pushed right, chooses.
-type VrItem = 'resume' | 'reset' | 'retryStep' | 'skipStep' | 'view' | 'resetView' | 'leave' | 'next' | 'replay' | 'again';
+// lesson or race. Either stick up and down picks; a remote's trigger, or the stick pushed
+// right, chooses. The first time in VR (and from the pause menu) the remotes' guide shows,
+// the flight held, till a trigger is pulled.
+type VrItem = 'resume' | 'reset' | 'retryStep' | 'skipStep' | 'view' | 'resetView' | 'guide' | 'leave' | 'next' | 'replay' | 'again';
+const vrGuideOpen = ref(false);
+/** A trigger held as the guide opened does not close it. */
+let vrGuideHeld = true;
+function openVrGuide() {
+  vrGuideOpen.value = true;
+  vrGuideHeld = true;
+}
+const XR_GUIDE_CONTROLS = ['throttle', 'yaw', 'pitch', 'roll'] as const;
+/** The guide: what each control is on, from the player's setup, and how to get around. */
+function vrGuide(): VrCard {
+  const controls = XR_GUIDE_CONTROLS.flatMap((control): VrLine[] => {
+    const cues = remoteCuesFor(control, control === 'throttle' ? 1 : 0);
+    return cues.length ? [{ text: t.vrGuide.control(t.vrGuide.controls[control], cues.map(remoteCueText).join(' · ')), tone: 'plain' }] : [];
+  });
+  return {
+    title: t.vrGuide.title, sub: t.vrGuide.sub, head: { text: t.vrGuide.head, tone: 'plain' },
+    lines: [
+      ...controls,
+      { text: t.vrGuide.pause, tone: 'dim' },
+      { text: t.vrGuide.choose, tone: 'dim' },
+      { text: t.vrGuide.move, tone: 'dim' },
+      { text: t.vrGuide.start, tone: 'ok' },
+    ],
+  };
+}
 /** The stick held up or down moves the pick once, then again this often, ms. */
 const VR_REPEAT = 350;
 let vrIndex = 0, vrMenuShown = '', vrMovedAt = 0, vrMoving = 0, vrChoosing = true;
@@ -293,7 +323,7 @@ function vrItems(): VrItem[] {
     return [...(lesson.grade.passed && lesson.nextTutorialId ? ['next' as const] : []), 'replay', 'leave'];
   }
   const steps = lesson && lesson.phase !== 'lesson_complete' ? ['retryStep', 'skipStep'] as const : [];
-  return ['resume', 'reset', ...steps, 'view', 'resetView', 'leave'];
+  return ['resume', 'reset', ...steps, 'view', 'resetView', 'guide', 'leave'];
 }
 function vrItemLabel(item: VrItem) {
   if (item === 'resume') return t.inGame.resume;
@@ -301,6 +331,7 @@ function vrItemLabel(item: VrItem) {
   if (item === 'skipStep') return t.training.skipStep;
   if (item === 'replay') return t.training.replay;
   if (item === 'again') return t.race.again;
+  if (item === 'guide') return t.vrMenu.guide;
   if (item === 'next') {
     const id = trainingSnapshot.value?.nextTutorialId;
     const name = id && t.tutorials[id as keyof typeof t.tutorials]?.name;
@@ -334,7 +365,7 @@ function vrDroneOsd() {
 function vrLesson(): VrCard | undefined {
   const s = trainingSnapshot.value;
   if (!s) return undefined;
-  const copy = trainingCopy(s, trainingInputKind.value, profile.value.stickMode);
+  const copy = trainingCopy(s, trainingInputKind.value, profile.value.stickMode, remoteCuesFor);
   if (s.phase === 'lesson_complete') {
     const { grade } = s;
     const secs = Math.max(0, Math.round(s.elapsed));
@@ -352,16 +383,32 @@ function vrLesson(): VrCard | undefined {
     };
   }
   const running = s.phase === 'running';
+  if (s.hud === 'minimal') {
+    // "Your controller": the action's name, the big message, the label to watch, the remote.
+    const cues = running ? vrRemoteCues() : [];
+    const banner = s.phase === 'failed' ? copy.fail : copy.banner;
+    return {
+      title: copy.prompt, sub: '', head: { text: banner, tone: s.phase === 'failed' ? 'bad' : 'plain' },
+      lines: copy.tag ? [{ text: copy.tag, tone: 'dim' }] : [],
+      remotes: cues.length ? { cues, left: t.vrMenu.leftRemote, right: t.vrMenu.rightRemote } : undefined,
+    };
+  }
   const head: VrLine = s.phase === 'step_complete' ? { text: t.training.stepComplete, tone: 'ok' }
     : s.phase === 'failed' ? { text: s.failResetIn > 0 ? `${copy.fail} ${t.training.restartingIn(s.failResetIn)}` : copy.fail, tone: 'bad' }
       : { text: copy.prompt, tone: 'plain' };
+  const cues = running ? vrRemoteCues() : [];
+  // On the remotes, said as the drawing shows it (the throttle is on a trigger there).
+  const cue = cues.length && !copy.cueOk ? cues.map(remoteCueText).join(' · ') : copy.cue;
   const lines: VrLine[] = running ? [
-    { text: copy.cue, tone: copy.cueOk ? 'ok' : 'plain' },
+    { text: cue, tone: copy.cueOk ? 'ok' : 'plain' },
     { text: copy.hint, tone: 'dim' },
     { text: copy.warning, tone: 'warn' },
     { text: copy.detail, tone: 'dim' },
   ].filter((line): line is VrLine => !!line.text) : [];
-  return { title: copy.lesson, sub: `${copy.step} · ${copy.timer}`, head, lines, progress: running ? s.stepProgress : undefined };
+  return {
+    title: copy.lesson, sub: `${copy.step} · ${copy.timer}`, head, lines, progress: running ? s.stepProgress : undefined,
+    remotes: cues.length ? { cues, left: t.vrMenu.leftRemote, right: t.vrMenu.rightRemote } : undefined,
+  };
 }
 /** A race's card: the clock, lap and gate as osd/OsdRace.vue shows them, or the results. */
 function vrRace(): VrCard | undefined {
@@ -400,6 +447,38 @@ function vrRace(): VrCard | undefined {
   if (s.penalties > 0) times.push({ text: t.race.penalties(String(s.penalties)), tone: 'warn' });
   return { title: raceName.value, sub: where.join(' · '), head: { text: raceTime(s.time), tone: 'plain' }, lines: times };
 }
+/**
+ * The lesson's control hint on the remotes: which hand's stick or trigger flies that control
+ * and which way, from the player's setup (xr-standard: the thumbstick is axes 3 and 4, x then
+ * y; the trigger the first button).
+ */
+const XR_STICK_X = 2, XR_STICK_Y = 3, XR_TRIGGER = 4;
+function vrRemoteCues(): VrRemoteCue[] {
+  const s = trainingSnapshot.value;
+  if (showingPause.value) return [{ hand: 'left', input: 'menu', way: 0 }];
+  const hint = s?.phase === 'running' ? s.controlHint : null;
+  if (!hint) return [];
+  const control = hint.control === 'collective' ? 'throttle' : hint.control;
+  if (control !== 'roll' && control !== 'pitch' && control !== 'yaw' && control !== 'throttle') return [];
+  return remoteCuesFor(control, hint.direction);
+}
+/** Where control is on the remotes, moved direction's way (0: either way). */
+function remoteCuesFor(control: 'roll' | 'pitch' | 'yaw' | 'throttle', direction: number): VrRemoteCue[] {
+  const hint = { direction };
+  return xrSource.bindings(control).flatMap(({ hand, binding }): VrRemoteCue[] => {
+    const input = binding.channel === XR_STICK_X ? 'x' : binding.channel === XR_STICK_Y ? 'y'
+      : binding.channel === XR_TRIGGER ? 'trigger' : null;
+    if (!input) return [];
+    const way = hint.direction === 0 ? 0 : binding.sign * Math.sign(hint.direction) > 0 ? 1 : -1;
+    return [{ hand, input, way }];
+  });
+}
+function remoteCueText(cue: VrRemoteCue): string {
+  const left = cue.hand === 'left';
+  if (cue.input === 'trigger') return t.vrMenu.remoteTrigger(left);
+  const dir = cue.input === 'x' ? (cue.way === 0 ? '◄ ►' : cue.way > 0 ? '►' : '◄') : (cue.way === 0 ? '▲ ▼' : cue.way > 0 ? '▼' : '▲');
+  return t.vrMenu.remoteStick(left, dir);
+}
 /** GO stays up this long after a race's countdown, s of race clock (RaceHud.vue's moment). */
 const VR_GO = 0.9;
 /**
@@ -424,6 +503,7 @@ function chooseVr(item: VrItem) {
   if (item === 'next') { startNextLesson(trainingSnapshot.value!.nextTutorialId!); return; }
   if (item === 'replay') { replayLesson(); return; }
   if (item === 'again') { restartRace(); return; }
+  if (item === 'guide') openVrGuide();
   if (item === 'retryStep') retryTrainingStep();
   else if (item === 'skipStep') skipTrainingStep();
   else if (item === 'reset') reset();
@@ -434,6 +514,17 @@ function chooseVr(item: VrItem) {
 /** Each frame in VR: what the boards show, and the menu's picking. input: the controls as read. */
 function stepVrPanels(input: Controls) {
   if (!renderer) return;
+  if (vrGuideOpen.value) {
+    const pulled = xrRemotes.value.some((r) => (r.values[r.axes] ?? 0) > 0.7);
+    if (pulled && !vrGuideHeld) {
+      vrGuideOpen.value = false;
+      vrChoosing = true; // the same pull does not choose in a menu
+      if (!profile.value.vrGuideSeen) { profile.value.vrGuideSeen = true; save(); }
+    }
+    vrGuideHeld = pulled;
+    renderer.setVrPanels({ rows: [], guide: vrGuide() });
+    return;
+  }
   const items = vrItems();
   const open = items.length > 0;
   const shown = items.join();
@@ -460,10 +551,10 @@ function stepVrPanels(input: Controls) {
   const card = vrLesson() ?? vrRace();
   const drone = open ? undefined : vrDroneOsd();
   renderer.setVrPanels({
-    rows: drone ? [] : flightRows(profile.value.osd, status, controls),
+    rows: drone || lessonMinimal.value ? [] : flightRows(profile.value.osd, status, controls),
     drone,
     alert: open ? undefined : vrAlert(),
-    cue: open ? undefined : vrCue(),
+    cue: open || lessonMinimal.value ? undefined : vrCue(), // a minimal lesson's banner says it
     card,
     menu: open ? {
       title: paused ? t.vrMenu.title : card!.head.text,
@@ -515,14 +606,30 @@ async function restoreAccount() {
 
 let trainingRunner: TrainingRunner | null = null;
 const trainingSnapshot = ref<TrainingSnapshot | null>(null);
+// The pause menu opened: a lesson's step teaching it passes ("Your controller").
+watch(flying, (now) => { if (!now) trainingRunner?.notePause(); });
+/** A lesson's step is showing where pause is ("Your controller"): the Menu button and its key light up. */
+const showingPause = computed(() => trainingSnapshot.value?.phase === 'running' && trainingSnapshot.value.banner === 'pause');
+/** The lesson shows no flight readouts (the player watches the aircraft). */
+const lessonMinimal = computed(() => trainingSnapshot.value?.hud === 'minimal');
 const trainingUnlocked = ref<AchievementSpec[]>([]);
 const trainingComplete = computed(() => trainingSnapshot.value?.phase === 'lesson_complete');
 let trainingUserChangedView = false;
 let lastLessonStepView: View | null = null;
 let applyingTrainingView = false;
+/** The lesson holds its steps' view (LessonDefinition.lockView: the controller lesson). */
+let trainingViewLocked = false;
+/** A lesson holding its view (the controller lesson) may fly the chase in VR: the comfort chase (render/cameras.ts). */
+const vrLessonChase = ref(false);
 
-watch(view, () => {
-  if (trainingRunner && !applyingTrainingView) trainingUserChangedView = true;
+watch(view, (next) => {
+  if (!trainingRunner || applyingTrainingView) return;
+  if (trainingViewLocked && lastLessonStepView && next !== lastLessonStepView) {
+    setTrainingView(lastLessonStepView);
+    showHint(t.training.viewLocked);
+    return;
+  }
+  trainingUserChangedView = true;
 }, { flush: 'sync' });
 
 function setTrainingView(next: View) {
@@ -533,9 +640,19 @@ function setTrainingView(next: View) {
   lastLessonStepView = next;
 }
 
+/**
+ * The lesson's usual RC pilot spot (its spawn's). A step may stand the pilot elsewhere
+ * (TrainingSnapshot.pilot): each frame of a lesson puts the pilot where its step says.
+ */
+let lessonPilot: Vec3 | null = null;
+function placeLessonPilot() {
+  if (trainingSnapshot.value) renderer?.setPilot(trainingSnapshot.value.pilot ?? lessonPilot ?? session.map.pilot);
+}
+
 function applySpawn(spawn: ResolvedSpawn) {
   session.resetTo(spawn.at, spawn.heading, spawn.options);
-  renderer?.setPilot(spawn.pilot ?? session.map.pilot);
+  lessonPilot = spawn.pilot ?? session.map.pilot;
+  renderer?.setPilot(lessonPilot);
 }
 
 /** This lesson's telemetry: the choice that started it; reported: its end was sent. */
@@ -569,6 +686,9 @@ function stopTraining() {
   reportLessonEnd();
   trainingRunner = null;
   trainingSnapshot.value = null;
+  trainingViewLocked = false;
+  vrLessonChase.value = false;
+  lessonPilot = null;
   trainingUnlocked.value = [];
   trainingUserChangedView = false;
   lastLessonStepView = null;
@@ -584,12 +704,15 @@ function startTraining(choice: FlightChoice): boolean {
   }
   reportLessonEnd(); // another lesson picked during this one
   session.startAt = undefined; // lessons place the aircraft themselves
+  trainingViewLocked = !!lesson.lockView;
+  vrLessonChase.value = !!lesson.lockView;
   const runner = new TrainingRunner(
     lesson,
     session.map,
     (x, z) => session.sim.world.heightAt(x, z),
     nextLessonInTrack(lesson.id),
   );
+  runner.skipIntro = profile.value.skipControlsIntro;
   trainingUnlocked.value = [];
   trainingUserChangedView = false;
   lastLessonStepView = null;
@@ -973,10 +1096,12 @@ const flownLook = computed(() => (flown.value ? findAircraft(flown.value)?.fligh
 const flownViews = computed(() => {
   const spec = flown.value ? findAircraft(flown.value) : undefined;
   const views = spec ? viewsOf(spec) : VIEWS;
-  return inVr.value ? views.filter((v) => v !== 'chase') : views;
+  return inVr.value && !vrLessonChase.value ? views.filter((v) => v !== 'chase') : views;
 });
 // However it was chosen (a key, a switch, the outside toggle), Chase is not flown in VR.
-watch([view, inVr], () => { if (inVr.value && view.value === 'chase') view.value = flownViews.value[0] ?? 'ground'; });
+watch([view, inVr], () => {
+  if (inVr.value && view.value === 'chase' && !vrLessonChase.value) view.value = flownViews.value[0] ?? 'ground';
+});
 // However it was chosen (a swap to it mid-flight, a lesson), a full-size aircraft is never seen from an RC
 // pilot; only the bench still measures from there (its ground view is the worst case for trees).
 watch([view, flown], () => {
@@ -1228,9 +1353,10 @@ async function fly(choice: FlightChoice) {
   starting.value = true;
   try {
     // Painted before the scenery holds the script, else the menu just stands still: a
-    // frame's callback runs before its paint, so the work waits for the task after it.
+    // frame's callback runs before its paint, so the work waits for the task after it. Not in
+    // VR: the page is not drawn there, and its frames never come while the headset draws.
     await nextTick();
-    await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
+    if (!inVr.value) await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
     await startFlight(choice);
   } finally {
     starting.value = false;
@@ -1302,6 +1428,10 @@ function changeSoundVolume(volume: number) {
 }
 function changeMouseFlight(on: boolean) {
   profile.value.mouseFlight = on;
+  save();
+}
+function changeSkipControlsIntro(on: boolean) {
+  profile.value.skipControlsIntro = on; // from the next lesson started
   save();
 }
 function changeRealBattery(on: boolean) {
@@ -1518,7 +1648,7 @@ function frame(elapsed: number) {
   if (controls.aux?.flaps !== undefined && !flownFlaps.value) controls.aux = { ...controls.aux, flaps: undefined };
   // Paused while a menu or completion overlay covers the screen.
   if (raceLoading.value && flying.value) settleRace(elapsed);
-  let running = flying.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
+  let running = flying.value && !vrGuideOpen.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
     && !raceDone.value && !raceLoading.value;
   padBack(running);
   running &&= flying.value;
@@ -1553,9 +1683,10 @@ function frame(elapsed: number) {
   // A long frame (a hitch, a hidden tab) is cut short, then sped up (MAX_ADVANCE).
   const stepDt = Math.min(elapsed, 0.1) * speed.value;
   // A standing start holds the controls at idle through the countdown.
-  const flightControls = trainingRunner && running ? trainingRunner.filterControls(controls)
+  const flightControls = trainingRunner && running ? trainingRunner.filterControls(controls, session.aircraft.state, stepDt)
     : raceSnapshot.value?.holdControls ? NEUTRAL : controls;
-  session.update(stepDt, flightControls, running);
+  // A lesson's step can hold the world still while it shows a control (the controls still read).
+  session.update(stepDt, flightControls, running && !trainingSnapshot.value?.freeze);
   taxiing.value = realisticPlane.value && session.aircraft.state.onGround;
   if (raceRunner) {
     const time = session.sim.time;
@@ -1578,6 +1709,7 @@ function frame(elapsed: number) {
     trainingSnapshot.value = snap;
     renderer?.setTraining(snap.markers, snap.partCallout);
   }
+  placeLessonPilot();
   if (renderer && profile.value.osd.show.homeArrow) {
     renderer.screenPoint(session.start(), home);
     status.homeX = home.x;
@@ -2006,13 +2138,14 @@ onErrorCaptured((_err, instance) => {
   <InGameMenu
     v-if="flying && !previewSlug" v-model:view="view" v-model:speed="speed"
     :speeds="SPEEDS" :fpv="flownFpv" :views="flownViews" :training="!!trainingSnapshot" :race="!!raceSnapshot"
+    :beckon="showingPause"
     @menu="flying = false" @reset="reset"
   />
 
   <DebugPanel v-if="debug && flying && !previewSlug" :state="() => session.aircraft.state" :controls="controls" />
 
   <Osd
-    v-if="(flying && !previewSlug) || editingLayout" :osd="profile.osd" :aircraft="osdAircraft" :editing="editingLayout" :view="view"
+    v-if="(flying && !previewSlug && !lessonMinimal) || editingLayout" :osd="profile.osd" :aircraft="osdAircraft" :editing="editingLayout" :view="view"
     :hide-crash="!!trainingSnapshot" :race-crash="raceCrash" :lesson="!!trainingSnapshot"
     :leaving="leavingLayout" :race="raceSnapshot && !raceDone ? raceSnapshot : undefined" :race-pb="racePb?.bestLap"
     :stick-mode="profile.stickMode"
@@ -2070,7 +2203,7 @@ onErrorCaptured((_err, instance) => {
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @account-change="setSignedInAccount" @sync-account="syncingProfileStore.syncNow(profile)"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @skip-controls-intro="changeSkipControlsIntro" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />
@@ -2104,7 +2237,7 @@ onErrorCaptured((_err, instance) => {
   <OnScreenSticks
     v-if="showSticks" :mode="profile.stickMode" :touchable="touchable"
     :hint="trainingStickHint" :speed-state="trainingSnapshot?.speedState ?? null"
-    :steer-cue="trainingSnapshot?.steerCue ?? null"
+    :steer-cue="trainingSnapshot?.steerCue ?? null" :keyed="trainingInputKind === 'keyboard'"
     :flaps="flownFlaps ? touch.flaps.notch : undefined"
     @move="(side, x, y) => (touch.sticks[side] = { x, y })"
     @flaps="touch.stepFlaps"

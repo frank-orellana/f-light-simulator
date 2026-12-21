@@ -1,11 +1,13 @@
 // RC helicopter training track (450 Electric Sport) in ground view at rcPad.
 import type { LessonDefinition, ZoneSpec } from '../training.ts';
+import { rotorController } from './controller.ts';
 
 /** Heading offset at rcPad [0, 0, -10] facing away from the RC pilot [-12, 1.7, -30] (tail-in). */
 const TAIL_IN = Math.atan2(12, 20);
 const RC_HELI_PAD: ZoneSpec = { center: [0, 0, 0], shape: 'circle', size: [5, 0, 5] };
 
 export const RC_HELI_LESSONS: readonly LessonDefinition[] = [
+  rotorController('rc-heli-controller', 'rcHeli', { anchor: 'rcPad', headingOffset: TAIL_IN }, 'collective'),
   {
     id: 'rc-heli-hover',
     track: 'rcHeli',

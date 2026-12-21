@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createFlightModel, findAircraft } from '../src/aircraft.ts';
+import { DIGITAL_FULL } from '../src/input.ts';
 import { LESSONS, findLesson, nextLessonInTrack } from '../src/lessons.ts';
 import { FlightSession } from '../src/session.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
@@ -107,16 +108,13 @@ test('rc-plane-controls and real-plane-cockpit start off the runway and guide al
   const taxiways = TOWN_AIRFIELD.structures.filter((s) => s.kind === 'taxiway');
   assert.ok(taxiways.length >= 10, `expected full town taxiway network, got ${taxiways.length}`);
 
-  // RC controls & taxi: starts on the RC taxiway (x=-17, off the x=0 strip) and curves onto the RC strip stop box.
+  // RC taxi: starts on the RC taxiway (x=-17, off the x=0 strip) and curves onto the RC strip stop box.
   const controls = findLesson('rc-plane-controls')!;
   assert.equal(controls.spawn.anchor, 'rcTaxi');
   const rcRunner = new TrainingRunner(controls, TOWN_AIRFIELD, () => 0);
   const rcSpawn = rcRunner.start();
   assert.ok(rcSpawn.at[0] < -10, `rc-plane-controls should start off the RC strip, got x=${rcSpawn.at[0]}`);
-  // Skip the 3 control-check steps (rudder, elevator, ailerons) into step 3 (taxi-gates).
-  rcRunner.skipStep();
-  rcRunner.skipStep();
-  rcRunner.skipStep();
+  // The controls are met in rc-plane-controller: the taxi lesson starts at its taxi gates.
   const rcSnap = rcRunner.snapshot();
   assert.equal(rcSnap.stepId, 'taxi-gates');
   const rcGuide = rcSnap.markers.find((m) => m.kind === 'guide');
@@ -136,9 +134,7 @@ test('rc-plane-controls and real-plane-cockpit start off the runway and guide al
   const realRunner = new TrainingRunner(cockpit, TOWN_AIRFIELD, () => 0);
   const realSpawn = realRunner.start();
   assert.ok(realSpawn.at[0] > 95, `real-plane-cockpit should start on the apron off the main runway, got x=${realSpawn.at[0]}`);
-  realRunner.skipStep(); // check-roll
-  realRunner.skipStep(); // check-pitch
-  realRunner.skipStep(); // check-rudder -> taxi-runway
+  // The control checks are in real-plane-controller: the cockpit lesson starts at its taxi.
   const realSnap = realRunner.snapshot();
   assert.equal(realSnap.stepId, 'taxi-runway');
   const realGuide = realSnap.markers.find((m) => m.kind === 'guide');
@@ -252,4 +248,17 @@ test('FPV drone lessons have forward-curving orb exit and monotonic landing guid
   }
   const end = guide.points[guide.points.length - 1];
   assert.ok(Math.hypot(end[0] - 0, end[2] - -10) < 1 && end[1] <= 0.5, `FPV landing guide should end at rcPad (got ${end})`);
+});
+
+test('every control goal can be reached with keys (pitch keys stop at DIGITAL_FULL.pitch)', () => {
+  for (const lesson of LESSONS) {
+    for (const step of lesson.steps) {
+      const goal = step.goal;
+      if (goal.kind !== 'control' || !(goal.control in DIGITAL_FULL)) continue;
+      const reach = DIGITAL_FULL[goal.control as keyof typeof DIGITAL_FULL];
+      for (const need of [goal.absMin, goal.min, goal.max === undefined ? undefined : -goal.max]) {
+        if (need !== undefined) assert.ok(need <= reach, `${lesson.id}/${step.id} asks ${need} of ${goal.control}, keys give ${reach}`);
+      }
+    }
+  }
 });
