@@ -24,6 +24,14 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Link "How to set up your controller" to the guide page once it exists (it opens
         Settings > Controls until then).
 - [ ] Camera views:
+      - [ ] Remove the onboard view (Frank, 2026-12-21: the chase view covers it, and he likes it on
+        no aircraft). The views left: FPV or cockpit, chase, and the RC pilot's ground view; full-size
+        aircraft already skip the ground view (`viewsOf`, core `aircraft.ts`). Everywhere it is
+        named: `AIRCRAFT_VIEWS`, the `views` lists and `onboard` mounts in core `aircraft.ts`,
+        `FOV_VIEWS` in `settings.ts` (one format: no fallback for saved settings), `cameras.ts`, the
+        in-game menu's icons, the OSD, locales, lessons that lock a view, tests and `pnpm shot`.
+            - [ ] Keep the onboard camera for the RC airplanes' radio screen only (`radioScreen.ts`), as
+              a small FPV camera on the model; it leaves the view button (Frank, 2026-12-21).
       - [ ] Fine-tune camera views per aircraft.
       - [ ] Check portrait and landscape.
       - [ ] The change-view icons are confusing, except FPV's, which works (2026-12-18, Frank).
