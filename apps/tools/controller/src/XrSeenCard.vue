@@ -56,7 +56,7 @@ const inVr = ref(false);
 const vrProblem = ref('');
 const canvas = ref<HTMLCanvasElement | null>(null);
 onMounted(() => {
-  void navigator.xr?.isSessionSupported('immersive-vr').then((ok) => { vrReady.value = ok; }, () => {});
+  navigator.xr?.isSessionSupported('immersive-vr').then((ok) => { vrReady.value = ok; }, () => {});
 });
 async function checkInVr() {
   if (!canvas.value || inVr.value) return;

@@ -39,7 +39,7 @@ function finish() {
   if (view.sharp.zoom !== areas.value[view.sharpIndex]?.zoom) delete view.sharp.metresPerPixel;
   const list = areas.value.slice();
   list[view.sharpIndex < 0 ? list.length : view.sharpIndex] = view.sharp;
-  void save({ sharpAreas: list });
+  save({ sharpAreas: list }).catch(console.error);
 }
 function addStarters(onlySpots: boolean) {
   const list = areas.value.slice();
@@ -48,7 +48,7 @@ function addStarters(onlySpots: boolean) {
     const bundled = !!props.detail.native && a.bundled;
     list.push({ ...a, bundled, zoom: Math.min(a.zoom, limit(bundled)) });
   }
-  void save({ sharpAreas: list });
+  save({ sharpAreas: list }).catch(console.error);
 }
 const ready = computed(() => {
   const a = view.sharp;
@@ -72,14 +72,14 @@ function setRing(name: 'pilot' | 'near' | 'far', value: string): void {
   const rings = { ...(s.value.rings ?? {}) };
   if (!value || !Number.isFinite(n)) delete rings[name];
   else rings[name] = n;
-  void save({ rings: Object.keys(rings).length ? rings : null });
+  save({ rings: Object.keys(rings).length ? rings : null }).catch(console.error);
 }
 const autoZone = computed(() => rec.value?.detailZone ?? null);
 function setZone(key: 'radius_m' | 'maxZoom', value: string): void {
   const z = { ...(s.value.detailZone ?? {}) };
   if (value === '') delete z[key];
   else z[key] = Number(value);
-  void save({ detailZone: Object.keys(z).length ? z : null });
+  save({ detailZone: Object.keys(z).length ? z : null }).catch(console.error);
 }
 const defaultWorldKm = computed(() => props.detail.defaultWorld_km);
 

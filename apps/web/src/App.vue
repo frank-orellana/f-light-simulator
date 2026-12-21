@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { reportAsyncError } from './platform/errors';
+
 import {
   computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
@@ -241,7 +243,7 @@ let vr: Awaited<ReturnType<typeof enterVr>> | null = null;
  */
 let flatGraphics: GraphicsSettings | null = null;
 let vrGraphics: GraphicsSettings | null = null;
-if (xrTest) void canEnterVr().then((ok) => { vrReady.value = ok; });
+if (xrTest) canEnterVr().then((ok) => { vrReady.value = ok; }).catch(reportAsyncError);
 async function startVr() {
   if (!renderer || inVr.value) return;
   reportFrames(); // what was measured belongs to the flat screen
@@ -251,7 +253,7 @@ async function startVr() {
       xrSource.detach();
       if (flatGraphics && flatGraphics !== profile.value.graphics) {
         vrGraphics = profile.value.graphics;
-        void applyGraphics(flatGraphics);
+        applyGraphics(flatGraphics).catch(reportAsyncError);
       }
       flatGraphics = null;
       renderer?.setVr(null);
@@ -262,7 +264,7 @@ async function startVr() {
     renderer.setVr(vr);
     inVr.value = true;
     flatGraphics = profile.value.graphics;
-    if (vrGraphics) void applyGraphics(vrGraphics);
+    if (vrGraphics) applyGraphics(vrGraphics).catch(reportAsyncError);
   } catch (e) {
     console.error('VR test: could not enter VR', e);
   }
@@ -302,7 +304,7 @@ function vrDroneOsd() {
   return vrDroneFrames(t.aircraft[id as keyof typeof t.aircraft]?.name);
 }
 function chooseVr(item: typeof VR_ITEMS[number]) {
-  if (item === 'leave') { void vr?.exit(); return; }
+  if (item === 'leave') { (vr?.exit())?.catch(reportAsyncError); return; }
   if (item === 'reset') reset();
   else if (item === 'view') view.value = nextView(view.value, flownViews.value);
   else if (item === 'resetView') recentreView();
@@ -347,7 +349,7 @@ const controllerActive = ref(false);
 /** The benchmark (dev and bench builds, ?bench=; dev/bench.ts): its own profile, straight into the flight. */
 const benchOn = (import.meta.env.DEV || import.meta.env.MODE === 'bench') && new URLSearchParams(location.search).has('bench');
 const store = benchOn ? benchStore : syncingProfileStore;
-const save = () => void store.save(profile.value);
+const save = () => { store.save(profile.value).catch(reportAsyncError); };
 const accountUser = ref<AccountUser | null>(null);
 
 function applySyncedProfile(merged: Profile) {
@@ -366,10 +368,11 @@ async function setSignedInAccount(user: AccountUser | null) {
   const synced = await syncingProfileStore.setAccount(user?.id ?? null, profile.value);
   if (user && synced?.telemetry && revision === accountRevision) {
     const installId = telemetryInstallId();
-    if (installId) void linkTelemetryInstall(installId);
+    if (installId) linkTelemetryInstall(installId).catch(reportAsyncError);
   }
 }
 
+function onOnline() { restoreAccount().catch(reportAsyncError); }
 async function restoreAccount() {
   const revision = accountRevision;
   const user = await fetchSession();
@@ -478,12 +481,12 @@ function startTraining(choice: FlightChoice): boolean {
         profile.value.progress = res.progress;
         trainingUnlocked.value = res.unlocked;
         save();
-        void syncAchievements(profile.value.progress, localGameAccount).then(({ progress, pushed, pulled }) => {
+        syncAchievements(profile.value.progress, localGameAccount).then(({ progress, pushed, pulled }) => {
           if (pushed.length || pulled.length) {
             profile.value.progress = progress;
             save();
           }
-        });
+        }).catch(reportAsyncError);
       } else {
         profile.value.progress = recordTutorialScore(profile.value.progress, lesson.id, e.grade.score);
         save();
@@ -725,7 +728,7 @@ async function flyTestTrack(): Promise<boolean> {
   await fly({ ...flight, mode: 'race', track: test.id, map: test.map, aircraft });
   return true;
 }
-const onHashChange = () => { void flyTestTrack(); };
+const onHashChange = () => { flyTestTrack().catch(reportAsyncError); };
 
 /** Restart race (Reset, the menu, Race again): back to the slot, the countdown again. */
 function restartRace() {
@@ -738,12 +741,12 @@ function restartRace() {
 
 function startNextLesson(tutorialId: string) {
   const spec = findTutorial(tutorialId);
-  void fly({
+  fly({
     ...profile.value.flight,
     mode: 'training',
     tutorial: tutorialId,
     assist: spec?.assist ?? profile.value.flight.assist,
-  });
+  }).catch(reportAsyncError);
 }
 
 /** Reset (R, the quick button or a controller's reset): restarts the run, a lesson or race too. */
@@ -975,7 +978,7 @@ async function useMap(id: string | undefined) {
     renderer?.setDebugLayers(previewLayers);
     if (previewFreeCamera.value) renderer?.setFreeCamera(true, [0, 0, 0]);
   }
-  void solidTrees();
+  solidTrees().catch(reportAsyncError);
 }
 function setPreviewFreeCamera(on: boolean) {
   previewFreeCamera.value = on;
@@ -1184,7 +1187,7 @@ function changeTelemetry(on: boolean) {
   setTelemetryEnabled(on);
   if (on && accountUser.value) {
     const installId = telemetryInstallId();
-    if (installId) void linkTelemetryInstall(installId);
+    if (installId) linkTelemetryInstall(installId).catch(reportAsyncError);
   }
   save();
 }
@@ -1585,7 +1588,7 @@ function checkFrameRate(fps: number) {
   lowered = undefined;
   if (before && heldAt30(before.fps, average)) {
     held = true;
-    void applyGraphics(before.from);
+    applyGraphics(before.from).catch(reportAsyncError);
     showHint(t.graphics.heldAt30(t.graphics.presets[presetOf(before.from) as GraphicsPreset]), 4000);
     return;
   }
@@ -1595,7 +1598,7 @@ function checkFrameRate(fps: number) {
   // In VR, Low looks too poor to fly (Frank, 2026-12-18): Medium is the floor there.
   if (!lower || (vr && lower === 'low')) return;
   lowered = { from: g, fps: average };
-  void applyGraphics(withPreset(g, lower, true));
+  applyGraphics(withPreset(g, lower, true)).catch(reportAsyncError);
   showHint(t.graphics.lowered(t.graphics.presets[lower]), 4000);
 }
 
@@ -1630,7 +1633,7 @@ function startRendering(): Renderer | undefined {
 /** The 3D view stops behind the start menu, but not in VR: the headset would have no picture. */
 const drawing = computed(() => !startMenuUp.value || inVr.value);
 watch(startMenuUp, (up) => {
-  if (!up) void startScene();
+  if (!up) startScene().catch(reportAsyncError);
 });
 watch(drawing, (on) => renderer?.setDrawing(on));
 /**
@@ -1655,7 +1658,7 @@ function menuLoading(on: boolean, aircraft?: AircraftSpec) {
   menuModel = aircraft?.flight?.look.model;
   if (renderer) {
     if (menuModel) renderer.prepareModel(menuModel);
-  } else browsing = setTimeout(() => { if (startMenuUp.value && canvas.value) void startScene(); }, BROWSING_MS);
+  } else browsing = setTimeout(() => { if (startMenuUp.value && canvas.value) startScene().catch(reportAsyncError); }, BROWSING_MS);
 }
 
 /** From the settings screen: the player chose, so the game no longer changes the preset. */
@@ -1719,7 +1722,7 @@ function closeWelcome(never: boolean) {
 function welcomeSetUp(never: boolean, index?: number) {
   closeWelcome(never);
   if (index === undefined || index === pad.value?.index) calibrating.value = true;
-  else void setUpController(index);
+  else setUpController(index).catch(reportAsyncError);
 }
 
 /** Nothing can be drawn: often a stale cached copy that served HTML as shader code. */
@@ -1736,8 +1739,8 @@ onMounted(async () => {
   setLanguage(profile.value.language);
   setTelemetryEnabled(previewSlug.value ? false : profile.value.telemetry);
   if (!benchOn && !previewSlug.value) {
-    void restoreAccount();
-    addEventListener('online', restoreAccount);
+    restoreAccount().catch(reportAsyncError);
+    addEventListener('online', onOnline);
   }
   session.restartInPlace = profile.value.restartInPlace;
   const assist = profile.value.flight.assist;
@@ -1767,26 +1770,26 @@ onMounted(async () => {
   // Else once the menu's aircraft shows (menuLoading), also under the welcome screen.
   const mapReady = benchOn || !startMenuUp.value ? startScene() : undefined;
   if (benchOn) {
-    void mapReady!.then(async () => {
+    mapReady!.then(async () => {
       flying.value = true;
       const { startBench } = await import('./dev/bench');
       startBench(() => renderer!, (v) => { view.value = v; });
-    });
+    }).catch(reportAsyncError);
   }
-  void syncAchievements(profile.value.progress, localGameAccount).then(({ progress, pushed, pulled }) => {
+  syncAchievements(profile.value.progress, localGameAccount).then(({ progress, pushed, pulled }) => {
     if (pushed.length || pulled.length) {
       profile.value.progress = progress;
       save();
     }
-  });
+  }).catch(reportAsyncError);
   if (import.meta.env.DEV) {
     addEventListener('hashchange', onHashChange);
-    void flyTestTrack();
+    flyTestTrack().catch(reportAsyncError);
   }
 });
 onBeforeUnmount(() => {
   stopBackGuard();
-  removeEventListener('online', restoreAccount);
+  removeEventListener('online', onOnline);
   removeEventListener('keydown', keyPressed);
   removeEventListener('click', onUiClick, { capture: true });
   document.removeEventListener('visibilitychange', onVisibility);

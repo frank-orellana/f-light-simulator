@@ -5,6 +5,7 @@
 // - manual: nothing starts; e2e/bench.ts calls globalThis.__bench.
 // Cameras are placed by the sun: shadows fall towards a camera that looks into it, and hide
 // behind what casts them when it is at the camera's back, so both are here.
+import { reportAsyncError } from '../platform/errors';
 import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import type { Engine } from '@babylonjs/core/Engines/engine';
@@ -454,5 +455,5 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
 export function startBench(getRenderer: () => Renderer, setView: (view: View) => void) {
   const bench = createBench(getRenderer, setView);
   (globalThis as { __bench?: typeof bench }).__bench = bench;
-  if (params.get('bench') !== 'manual') void bench.runAll();
+  if (params.get('bench') !== 'manual') bench.runAll().catch(reportAsyncError);
 }

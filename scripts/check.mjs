@@ -1,6 +1,6 @@
-// Everything that must hold before a push, at once and in a few lines: every project's types
+// Everything that must hold before a push, at once and in a few lines: lint, every project's types
 // and tests. Says nothing more about what passes; shows what fails.
-//   pnpm check          types and tests, under a minute
+//   pnpm check          lint, types and tests
 //   pnpm check --full   also the production build, its brand check and the smoke test (a flight)
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -15,6 +15,7 @@ const full = process.argv.includes('--full');
 // The other projects' build only checks types; the web app's also builds. Each has unit tests.
 const PROJECTS = ['@f-light/core', '@f-light/server', 'asset-pipeline', 'race-track-builder', 'controller', 'geodata'];
 const STEPS = [
+  ['lint', 'pnpm lint'],
   ['types: web', 'pnpm --filter @f-light/web exec vue-tsc --noEmit'],
   ...PROJECTS.map((name) => [`types: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} build`]),
   ...PROJECTS.map((name) => [`tests: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} test`]),

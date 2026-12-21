@@ -1,5 +1,6 @@
 // Loads built places (place.json manifests and their data files) into FieldMaps.
 // Bundled places live under public/places/index.json; remote/dev places are merged in later.
+import { reportAsyncError } from './errors';
 import type { BuildingRow } from '@f-light/core/buildings';
 import type { FieldMap, WaterGrid } from '@f-light/core/map';
 import { findMap, MAPS } from '@f-light/core/maps';
@@ -234,7 +235,7 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
       ]);
       if (useCache) {
         const urls = [entry.manifestUrl, buildingsUrl, waterUrl].filter((u): u is string => !!u);
-        void touchRemoteCache(entry, urls);
+        touchRemoteCache(entry, urls).catch(reportAsyncError);
       }
       const built = fieldMapFromManifest(manifest, entry.basePath, { buildings, water });
       if (!fallback || fallback.id !== built.id) return built;

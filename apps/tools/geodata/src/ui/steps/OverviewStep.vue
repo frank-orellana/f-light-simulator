@@ -43,11 +43,11 @@ async function act(fn: () => Promise<unknown>, done: string): Promise<void> {
 }
 const rebuild = () => act(async () => startedBatch(await api.batch({ mode: 'slugs', slugs: [slugOf.value], autoSync: true })), t.overview.rebuildStarted);
 function deleteBuild(): void {
-  if (confirm(t.place.confirmDeleteBuild(s.value.name))) void act(() => api.deleteBuild(slugOf.value), t.place.buildDeleted);
+  if (confirm(t.place.confirmDeleteBuild(s.value.name))) act(() => api.deleteBuild(slugOf.value), t.place.buildDeleted).catch(console.error);
 }
 function deleteAll(): void {
   if (!confirm(t.place.confirmDeleteAll(s.value.name))) return;
-  void act(() => api.deleteEverything(slugOf.value), t.place.allDeleted).then(() => go({ page: 'places' }));
+  act(() => api.deleteEverything(slugOf.value), t.place.allDeleted).then(() => go({ page: 'places' })).catch(console.error);
 }
 async function setKind(kind: PlaceKind): Promise<void> {
   await api.saveSettings(slugOf.value, { kind });

@@ -83,11 +83,11 @@ const fixAll = () => act(async () => {
 });
 function deleteBuild(p: PlaceRow): void {
   if (!confirm(t.place.confirmDeleteBuild(p.name))) return;
-  void act(() => api.deleteBuild(p.slug), t.place.buildDeleted);
+  act(() => api.deleteBuild(p.slug), t.place.buildDeleted).catch(console.error);
 }
 function deleteEverything(p: PlaceRow): void {
   if (!confirm(t.place.confirmDeleteAll(p.name))) return;
-  void act(() => api.deleteEverything(p.slug), t.place.allDeleted);
+  act(() => api.deleteEverything(p.slug), t.place.allDeleted).catch(console.error);
 }
 const kindIcon: Record<PlaceKind, string> = { airport: '✈', nature: '⛰', city: '🏙', field: '⌖' };
 function sizePct(p: PlaceRow): number {

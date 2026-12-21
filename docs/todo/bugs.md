@@ -188,10 +188,6 @@ Left for later:
         (the trees fade in `vegetation.ts`, with `BAND`). Dead code only, no effect on frames:
         remove both, or use `FADE` there (the "dead imports in field.ts" item above).
 - [ ] **Good practices:**
-      - [ ] No linter: only types and tests check the code. typescript-eslint with a few rules
-        (`no-floating-promises`, `no-misused-promises`) would catch the kind of async races
-        the 2026-12-19 housekeeping found in `App.vue` and the render code. Frank decides
-        whether to add it, and whether CI fails on it.
       - [ ] The flight step's "allocates nothing" goal (FLIGHT_MODEL.md, Goals) has no check;
         heap counts are too noisy for CI. An opt-in script beside `pnpm bench` could report
         bytes per step per aircraft, as measured above.

@@ -38,7 +38,7 @@ async function check(): Promise<void> {
 onMounted(() => {
   view.photoSource = selected.value;
   view.inUseSource = inUse.value;
-  if (!probe.value || Date.now() - probe.value.at > 10 * 60_000) void check();
+  if (!probe.value || Date.now() - probe.value.at > 10 * 60_000) check().catch(console.error);
 });
 
 const photos = computed(() => store.sources.filter((s) => s.sourceKind === 'imagery' || (s.kind !== 'terrarium' && s.sourceKind !== 'dem')));

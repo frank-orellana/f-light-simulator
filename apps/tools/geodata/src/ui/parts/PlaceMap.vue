@@ -478,8 +478,8 @@ function redraw(): void {
   drawAreas();
   drawSpots();
   drawRunways();
-  void drawTaxiways();
-  void drawScenery();
+  drawTaxiways().catch(console.error);
+  drawScenery().catch(console.error);
   drawPlaces();
 }
 watch(() => [view.layers, view.photoSource, view.inUseSource, view.mode, view.next, view.editArea, view.placing, props.detail], redraw, { deep: true });

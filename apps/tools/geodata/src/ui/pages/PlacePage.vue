@@ -31,8 +31,8 @@ async function load(): Promise<void> {
     error.value = e instanceof Error ? e.message : String(e);
   }
 }
-void load();
-const stop = onBuildsDone(load);
+load().catch(console.error);
+const stop = onBuildsDone(() => { load().catch(console.error); });
 onBeforeUnmount(stop);
 watch(() => props.step, (s) => layersFor(view, s), { immediate: true });
 

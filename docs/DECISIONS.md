@@ -241,6 +241,12 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 
 ### Decided
 
+- **Typed linting** (2026-12-20). ESLint with typescript-eslint and Vue essential rules checks
+  application sources under apps/**/src and packages/core/src, including Vue scripts and templates.
+  Enforce no-floating-promises (ignoreVoid false), no-misused-promises and await-thenable in
+  pnpm check and CI. Handle background failures explicitly. Formatting and component naming
+  are outside this lint configuration. Lifecycle races still need guards and tests.
+
 - **TypeScript stays on 5.9 for now** (2026-12-19): `vue-tsc`, which type-checks the game and
   the tools' Vue screens, doesn't run on TypeScript 7. TypeScript 7 (native compiler) shipped
   without the JavaScript API that Vue's language tools (Volar) build on, and the TypeScript

@@ -2,6 +2,8 @@
 // game keeps one extra history entry; going back from it calls back() and puts it again, so a
 // back press goes to the previous screen (as Esc does) or does nothing.
 
+import { reportAsyncError } from './errors';
+
 const GUARD = { fLightBack: true };
 
 /**
@@ -10,8 +12,11 @@ const GUARD = { fLightBack: true };
  */
 export function guardBackButton(back: () => void): () => void {
   if (import.meta.env.MODE === 'android') {
-    const listener = import('@capacitor/app').then(({ App }) => App.addListener('backButton', back));
-    return () => { void listener.then(handle => handle.remove()); };
+    const listener = import('@capacitor/app').then(({ App }) => App.addListener('backButton', back)).catch((error) => {
+      reportAsyncError(error);
+      return undefined;
+    });
+    return () => { listener.then(handle => handle?.remove()).catch(reportAsyncError); };
   }
 
   let armed = false;

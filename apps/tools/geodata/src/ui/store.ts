@@ -49,7 +49,8 @@ export async function checkGame(): Promise<void> {
 /** Polls the running build and batch until both stop, then reloads the list. */
 export function poll(): void {
   clearTimeout(pollTimer);
-  pollTimer = setTimeout(async () => {
+  pollTimer = setTimeout(() => { refresh().catch(console.error); }, 1200);
+  async function refresh() {
     let running = false;
     try {
       if (store.build?.status === 'running') {
@@ -68,7 +69,7 @@ export function poll(): void {
       await loadPlaces();
       listeners.forEach((fn) => fn());
     }
-  }, 1200);
+  }
 }
 
 export function startedBuild(job: BuildJob): void {

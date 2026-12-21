@@ -65,7 +65,7 @@ function setMode(k: SpotKind, mode: string): void {
   if (mode === 'default') delete spots[k];
   else if (mode.startsWith('same:')) spots[k] = { same: mode.slice(5) as SpotKind };
   else return place(k);
-  void save(spots);
+  save(spots).catch(console.error);
 }
 
 // Same spot for all: every other kind uses the RC airplane's.
@@ -77,7 +77,7 @@ function setSameForAll(on: boolean): void {
     if (on) spots[k] = { same: 'rcAirplane' };
     else delete spots[k];
   }
-  void save(spots);
+  save(spots).catch(console.error);
 }
 
 // Placing on the map: the start, then which way it faces, then (RC kinds) the pilot.
@@ -94,10 +94,10 @@ const placingHint = computed(() => {
 watch(() => view.placing && { ...view.placing }, (p) => {
   if (!p?.start || p.heading_deg === undefined || (p.rc && !p.pilot)) return;
   view.placing = null;
-  void save({
+  save({
     ...(s.value.spots ?? {}),
     [p.kind]: { start: p.start, heading_deg: p.heading_deg, ...(p.pilot ? { pilot: p.pilot } : {}) },
-  });
+  }).catch(console.error);
 });
 const cancelPlacing = () => { view.placing = null; };
 onBeforeUnmount(cancelPlacing);

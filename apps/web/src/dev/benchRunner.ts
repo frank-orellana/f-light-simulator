@@ -5,6 +5,7 @@
 // the screen on. Each preset is sent to the computer as soon as it is done; opened again after
 // the browser closed it, it goes on with what is left.
 // &presets=low,high and &runs=window do fewer (the start page says which).
+import { reportAsyncError } from '../platform/errors';
 import NoSleep from 'nosleep.js';
 import { GRAPHICS_PRESETS } from '@f-light/core/settings';
 import { setLanguage, t } from '../i18n';
@@ -65,7 +66,7 @@ function keepAwake() {
       stopped = true;
       document.removeEventListener('visibilitychange', back);
       video?.remove();
-      void lock?.release();
+      (lock?.release())?.catch(reportAsyncError);
     },
   };
 }
@@ -112,7 +113,7 @@ export function startRunner() {
   label.append(name);
   const button = (text: string, resume: boolean) => {
     const el = element('button', 'font:inherit;padding:14px;border:0;border-radius:8px;background:#2f7de1;color:#fff', text);
-    el.addEventListener('click', () => void go(resume));
+    el.addEventListener('click', () => { go(resume).catch(reportAsyncError); });
     return el;
   };
   card.append(about, which, label, ...unfinished ? [button(t.bench.resume, true)] : [], button(t.bench.start, false));

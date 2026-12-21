@@ -1,3 +1,4 @@
+import { reportAsyncError } from './platform/errors';
 import { createApp } from 'vue';
 import { showUnreleased } from '@f-light/core/release';
 import { showFrameRateByDefault } from '@f-light/core/settings';
@@ -9,7 +10,7 @@ showFrameRateByDefault(import.meta.env.DEV); // dev builds start with the frame 
 // The benchmark on a device (dev and bench builds only): a page that runs the game in frames.
 const bench = (import.meta.env.DEV || import.meta.env.MODE === 'bench') && new URLSearchParams(location.search).get('bench');
 if (bench && bench !== 'run' && bench !== 'manual') {
-  void import('./dev/benchRunner').then(({ startRunner }) => startRunner());
+  import('./dev/benchRunner').then(({ startRunner }) => startRunner()).catch(reportAsyncError);
 } else {
   const app = createApp(App);
   installErrorReporting(app);

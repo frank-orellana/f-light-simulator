@@ -1,6 +1,7 @@
 // Dev only: frames that took much longer than the ones round them, with what the script did in
 // them and what was built or loaded meanwhile, so a stutter felt on a phone or a headset can be
 // looked up after: the dev server adds them to apps/web/.perf/hitches.jsonl.
+import { reportAsyncError } from '../platform/errors';
 import { browserSummary } from '../platform/telemetry';
 import type { Renderer, View } from '../render/scene';
 import { sendPerf } from './sendPerf';
@@ -46,7 +47,7 @@ export function createHitches() {
     if (ms < 1000) usual = usual ? usual * 0.95 + Math.min(ms, usual * 3) * 0.05 : ms;
     if (!list.length || performance.now() - sentAt < SEND_EVERY) return;
     sentAt = performance.now();
-    void sendPerf({ kind: 'hitches', version: __APP_VERSION__, browser: browserSummary(), ...renderer.info(), skipped, hitches: list });
+    sendPerf({ kind: 'hitches', version: __APP_VERSION__, browser: browserSummary(), ...renderer.info(), skipped, hitches: list }).catch(reportAsyncError);
     list = [];
     skipped = 0;
   };

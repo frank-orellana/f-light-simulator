@@ -1,3 +1,4 @@
+import { reportAsyncError } from '../platform/errors';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import '@babylonjs/core/Engines/AbstractEngine/abstractEngine.timeQuery';
 import '@babylonjs/core/Engines/Extensions/engine.query';
@@ -246,9 +247,9 @@ export function startRenderer(
   // What the trees cost, per pass (developers: ?debug=1).
   let treeStats: { dispose(): void } | undefined, stopped = false;
   if (debug) {
-    void import('./treeStats').then(({ createTreeStats }) => {
+    import('./treeStats').then(({ createTreeStats }) => {
       if (!stopped) treeStats = createTreeStats(scene, () => field?.trees ?? NO_MESHES, (shown) => field?.showTrees(shown));
-    });
+    }).catch(reportAsyncError);
   }
 
   const paint = (name: string, r: number, g: number, b: number) => {
@@ -344,7 +345,7 @@ export function startRenderer(
     if (look.quad) {
       // Drawn from simple shapes until its model has loaded (or if it fails to).
       quadNode = buildQuad(look.quad, body, wing);
-      if (look.model) void loadModel(look.model, ++loads, quadNode.getChildMeshes());
+      if (look.model) loadModel(look.model, ++loads, quadNode.getChildMeshes()).catch(reportAsyncError);
       shadowCasters = undefined;
       return;
     }
@@ -372,7 +373,7 @@ export function startRenderer(
     if (look.cockpit.cabin) cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER);
     else cockpit = buildCockpit(look.cockpit.width);
     (cabin?.node ?? cockpit)!.position.set(...look.cockpit.eye);
-    if (look.model) void loadModel(look.model, ++loads, boxes);
+    if (look.model) loadModel(look.model, ++loads, boxes).catch(reportAsyncError);
     shadowCasters = undefined;
   }
 
@@ -449,7 +450,7 @@ export function startRenderer(
     const model = loaded.container;
     if (load !== loads) return model.dispose(); // another aircraft was picked meanwhile
     model.addAllToScene();
-    void loaded.ready('shapes');
+    loaded.ready('shapes').catch(reportAsyncError);
     // The loader's root node turns glTF's right-handed axes into the scene's.
     for (const node of model.rootNodes) node.parent = plane;
     moving = moveParts(scene, plane, [...model.transformNodes, ...model.meshes]);

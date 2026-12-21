@@ -164,8 +164,13 @@
       "category": "quality",
       "runnable": true
     },
+    "lint": {
+      "summary": "Checks TypeScript and Vue application sources for promise handling and essential Vue errors.",
+      "category": "quality",
+      "runnable": true
+    },
     "check": {
-      "summary": "Runs type-checks and unit tests for every workspace project in parallel (under a minute).",
+      "summary": "Runs lint, type checks and unit tests for every workspace project.",
       "details": "This is the standard pre-push verification command.",
       "category": "quality",
       "runnable": true,

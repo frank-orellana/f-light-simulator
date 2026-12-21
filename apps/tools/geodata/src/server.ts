@@ -290,7 +290,7 @@ async function startBatchBuild(input: {
     if (batch.log.length > 250) batch.log.shift();
   };
 
-  void (async () => {
+  (async () => {
     let anyFailed = false;
     for (let i = 0; i < targets.length; i++) {
       if (BATCH_CANCEL) {
@@ -375,7 +375,12 @@ async function startBatchBuild(input: {
       batch.progress = 100;
       batch.stage = `Done (${targets.length}/${targets.length})`;
     }
-  })();
+  })().catch((error) => {
+    batch.status = 'failed';
+    batch.stage = String(error);
+    batch.finishedAt = new Date().toISOString();
+    pushLog(String(error));
+  });
 
   return batch;
 }
@@ -971,4 +976,4 @@ async function main(): Promise<void> {
   if (await shouldOpenBrowser()) openBrowser(url);
 }
 
-main();
+main().catch((error) => { console.error(error); process.exitCode = 1; });

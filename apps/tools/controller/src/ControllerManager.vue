@@ -259,7 +259,7 @@ const activity = (p: LivePad) => {
 
 const tab = computed<Tab>(() => (page.value.page === 'model' || page.value.page === 'capture' ? 'list' : page.value.page));
 function openTab(to: Tab) {
-  if (to === 'seen') void loadSeen();
+  if (to === 'seen') loadSeen().catch(console.error);
   if (tab.value === to && page.value.page === to) return;
   go({ page: to } as Page);
 }

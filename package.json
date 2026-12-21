@@ -29,9 +29,15 @@
     "controllers:export": "pnpm --filter @f-light/server controllers:export",
     "controllers:sdl-names": "node scripts/import-sdl-names.ts",
     "models": "pnpm --filter asset-pipeline models",
-    "trees": "pnpm --filter asset-pipeline trees"
+    "trees": "pnpm --filter asset-pipeline trees",
+    "lint": "eslint \"apps/**/src/**/*.{ts,vue}\" \"packages/core/src/**/*.ts\" --max-warnings 0"
   },
   "devDependencies": {
+    "eslint": "^10.17.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "vue-eslint-parser": "^10.5.1",
     "web-dev-dashboard": "github:frank-orellana/web-dev-dashboard#main"
   },
   "engines": {

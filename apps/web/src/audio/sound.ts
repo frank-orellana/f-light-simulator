@@ -4,6 +4,7 @@
 // laps, countdown), the flap motor and a soft tick in the menus. What to play comes from core sound.ts.
 // Browsers only start audio after the player touches or types, so it starts on the first one.
 
+import { reportAsyncError } from '../platform/errors';
 import type { SoundLevels } from '@f-light/core/sound';
 
 /** How fast the sound follows the aircraft, s: smooth, but no lag to notice. */
@@ -212,12 +213,12 @@ export function createSound() {
   if (import.meta.env.MODE === 'android') {
     void import('@capacitor/app').then(({ App }) => {
       if (disposed) return;
-      void App.addListener('pause', () => {
+      App.addListener('pause', () => {
         paused = true;
         if (graph) suspend(graph.ctx);
-      }).then((h) => { if (disposed) void h.remove().catch(() => {}); else capHandles.push(h); });
-      void App.addListener('resume', () => { paused = false; })
-        .then((h) => { if (disposed) void h.remove().catch(() => {}); else capHandles.push(h); });
+      }).then((h) => { if (disposed) void h.remove().catch(() => {}); else capHandles.push(h); }).catch(reportAsyncError);
+      App.addListener('resume', () => { paused = false; })
+        .then((h) => { if (disposed) void h.remove().catch(() => {}); else capHandles.push(h); }).catch(reportAsyncError);
     }).catch(() => {});
   }
 
@@ -287,7 +288,7 @@ export function createSound() {
       for (const type of ['pointerdown', 'keydown'] as const) removeEventListener(type, unlock, { capture: true });
       document.removeEventListener('visibilitychange', onVisibility);
       for (const h of capHandles.splice(0)) void h.remove().catch(() => {});
-      void graph?.ctx.close().catch(() => {});
+      graph?.ctx.close().catch(() => {});
       graph = undefined;
     },
   };

@@ -17,7 +17,8 @@ if something is missing and will be wanted again, add an option here rather than
 | Build and run the Windows Electron prototype | `pnpm desktop:build` then `pnpm desktop`. Repeat the build after web changes. |
 | Build and test a standalone Windows folder | `pnpm desktop:windows` ([details](#standalone-windows-test)) |
 | Test the desktop bundle | `pnpm desktop:smoke` with the local API running. Opens a temporary profile, checks the API and sandbox, flies and closes. |
-| Know if everything still holds (types and tests, every project) | `pnpm check` (under a minute); `--full` adds the build and a smoke test; GitHub runs `--full` on pull requests and every push to main |
+| Check promise handling and Vue correctness in application sources | `pnpm lint`; also runs in `pnpm check` and CI |
+| Know if everything still holds (lint, types and tests) | `pnpm check`; `--full` adds the build and a smoke test; GitHub runs `--full` on pull requests and every push to main |
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
 | Know if a change made drawing slower | `pnpm bench` |

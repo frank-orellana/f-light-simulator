@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { reportAsyncError } from '../platform/errors';
+
 import { computed, onMounted, ref, watch } from 'vue';
 import { ACCOUNT_AGES } from '@f-light/core/eligibility';
 import { validateDisplayName, validateHandle } from '@f-light/core/account';
@@ -120,7 +122,7 @@ watch(() => props.user, (u) => {
   displayNameInput.value = u?.name ?? '';
   handleInput.value = u?.handle ?? '';
   handleStatus.value = '';
-  if (u) void listLinkedAccounts().then((list) => { if (props.user?.id === u.id) linked.value = list; });
+  if (u) listLinkedAccounts().then((list) => { if (props.user?.id === u.id) linked.value = list; }).catch(reportAsyncError);
   else linked.value = [];
 }, { immediate: true });
 
@@ -137,7 +139,7 @@ onMounted(() => {
     for (const key of ['authReturn', 'error', 'error_description']) url.searchParams.delete(key);
     history.replaceState(history.state, '', url);
   }
-  void refreshDetails();
+  refreshDetails().catch(reportAsyncError);
 });
 
 function clearCode() {

@@ -1,6 +1,7 @@
 // Offline-first ProfileStore that keeps the local profile in localStorage and syncs it with
 // /v1/profile when signed in: on startup, on sign-in, after a short debounce following edits,
 // and whenever the browser comes back online. Conflicts resolve through core mergeProfile.
+import { reportAsyncError } from './errors';
 import { cloudProfile, guestProfile, migrateProfile, profileForDevice, type CloudProfile, type Profile, type ProfileStore } from '@f-light/core/profile';
 import { mergeProfile } from '@f-light/core/profileMerge';
 import { formFactor } from './device';
@@ -145,7 +146,7 @@ export function createSyncingProfileStore(local: LocalProfileStore = localProfil
   function scheduleSync() {
     if (!activeUserId || !API) return;
     clearTimeout(pendingTimer);
-    pendingTimer = setTimeout(() => { void syncNow(); }, SAVE_DEBOUNCE_MS);
+    pendingTimer = setTimeout(() => { syncNow().catch(reportAsyncError); }, SAVE_DEBOUNCE_MS);
   }
 
   return {

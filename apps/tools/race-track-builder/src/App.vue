@@ -142,7 +142,7 @@ async function open(next: RaceTrack) {
 function onPickTrack(e: Event) {
   const id = (e.target as HTMLSelectElement).value;
   const next = tracks.value.find((x) => x.id === id);
-  if (next) void open(next);
+  if (next) open(next).catch(console.error);
 }
 
 const newId = ref('');
@@ -156,7 +156,7 @@ function createTrack() {
   const id = newId.value.trim();
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(id)) return void (message.value = tb.value.newTrackId);
   if (tracks.value.some((x) => x.id === id)) return void (message.value = tb.value.idTaken);
-  void (async () => {
+  (async () => {
     const otherMap = map?.id !== newMap.value;
     await useMap(newMap.value);
     if (otherMap) viewport!.focus(newMapStart(), 90);
@@ -170,7 +170,7 @@ function createTrack() {
     show(withGate);
     newId.value = '';
     message.value = '';
-  })();
+  })().catch(console.error);
 }
 
 // ---- Saving ----
@@ -449,7 +449,7 @@ function onKey(e: KeyboardEvent) {
   else if (ctrl && e.key.toLowerCase() === 'c') copyGate();
   else if (ctrl && e.key.toLowerCase() === 'v') paste();
   else if (!ctrl && e.key.toLowerCase() === 'g') snap.value = !snap.value;
-  else if (ctrl && e.key.toLowerCase() === 's') void save();
+  else if (ctrl && e.key.toLowerCase() === 's') save().catch(console.error);
   else if (ctrl && e.key.toLowerCase() === 'a') pickAllGates();
   else if (e.key === 'Delete' || e.key === 'Backspace') remove();
   else if (!ctrl && e.key.toLowerCase() === 'w') setMode('move');
