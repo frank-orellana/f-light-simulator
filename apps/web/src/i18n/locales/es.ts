@@ -398,6 +398,7 @@ export const es: Messages = {
     },
   },
   back: 'Volver',
+  padSelect: 'Elegir',
   controllerType: 'Tipo de control',
   controllerTypes: {
     radio: 'Radio RC (transmisor)', gamepad: 'Mando de juego',

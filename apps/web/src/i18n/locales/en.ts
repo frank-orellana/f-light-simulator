@@ -403,6 +403,7 @@ export const en = {
     },
   },
   back: 'Back',
+  padSelect: 'Select',
   controllerType: 'Controller type',
   controllerTypes: {
     radio: 'RC radio (transmitter)', gamepad: 'Game controller',

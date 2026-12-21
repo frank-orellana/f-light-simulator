@@ -14,7 +14,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Water that reflects the sky; ambient occlusion; supersampling (a 1.5× resolution).
       - [ ] Aircraft models with finer textures.
 - [ ] In-game menu follow-ups (the implemented menu and Settings are in DONE.md):
-      - [ ] Controller focus and A/B hints on the selection screens.
       - [ ] A mission screen (missions aren't playable yet).
       - [ ] The remaining choices in the design README under "Built differently from the
         mocks".

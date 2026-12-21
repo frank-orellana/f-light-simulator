@@ -1626,20 +1626,77 @@ function toggleOutside() {
     view.value = inside;
   }
 }
+const startMenuRef = ref<InstanceType<typeof StartMenu>>();
 let lastPadBack = false;
+let lastPadConfirm = false;
+let padNavDir = '';
+let padNavNext = 0;
+const NAV_DEADZONE = 0.55;
+/** Selection screens are active and no modal covers them: controller sticks and A/B navigate them. */
+const menuNavActive = () => startMenuUp.value && !welcomeUp.value && !settingsOpen.value
+  && !calibrating.value && !setupFor.value;
 /**
- * B on a standard gamepad goes back from the selection screens over a paused run (Esc there:
- * back to the flight). In flight it opens the menu unless already assigned.
+ * Standard gamepad A/B and calibrated stick/D-pad navigation on the selection screens, plus B
+ * to open the menu in flight when unassigned and A to confirm Race/Training summary dialogs.
  */
-function padBack(running: boolean) {
+function padMenu(running: boolean, input: Controls) {
   const p = pad.value;
   const gp = p?.standard ? navigator.getGamepads()[p.index] : null;
-  const down = !!gp?.buttons[1]?.pressed;
-  if (down && !lastPadBack) {
-    if (backToFlight()) flying.value = true;
-    else if (running && !calibrating.value && p && defaultMenuChannel(mapping.value, p, 1) !== null) flying.value = false;
+  const nav = menuNavActive();
+  const backDown = !!gp?.buttons[1]?.pressed;
+  if (backDown && !lastPadBack) {
+    if (nav) {
+      if (!startMenuRef.value?.goBack() && hasFlown.value) flying.value = true;
+    } else if (running && !calibrating.value && p && defaultMenuChannel(mapping.value, p, 1) !== null) {
+      flying.value = false;
+    }
   }
-  lastPadBack = down;
+  lastPadBack = backDown;
+
+  const confirmDown = !!gp?.buttons[0]?.pressed;
+  if (confirmDown && !lastPadConfirm) {
+    if (nav) startMenuRef.value?.confirm();
+    else if (flying.value && (raceDone.value || trainingComplete.value) && !settingsOpen.value && !calibrating.value) {
+      (document.activeElement as HTMLElement | null)?.click();
+    }
+  }
+  lastPadConfirm = confirmDown;
+
+  if (!nav || !p) {
+    padNavDir = '';
+    return;
+  }
+  let dx = 0, dy = 0;
+  if (gp) {
+    if (gp.buttons[14]?.pressed) dx = -1;
+    else if (gp.buttons[15]?.pressed) dx = 1;
+    if (gp.buttons[12]?.pressed) dy = -1;
+    else if (gp.buttons[13]?.pressed) dy = 1;
+    if (!dx && !dy) {
+      const ax = gp.axes[0] ?? 0, ay = gp.axes[1] ?? 0;
+      if (Math.abs(ax) > NAV_DEADZONE || Math.abs(ay) > NAV_DEADZONE) {
+        if (Math.abs(ax) >= Math.abs(ay)) dx = ax > 0 ? 1 : -1;
+        else dy = ay > 0 ? 1 : -1;
+      }
+    }
+  } else if (Math.abs(input.roll) > NAV_DEADZONE || Math.abs(input.pitch) > NAV_DEADZONE) {
+    if (Math.abs(input.roll) >= Math.abs(input.pitch)) dx = input.roll > 0 ? 1 : -1;
+    else dy = input.pitch > 0 ? 1 : -1;
+  }
+  const key = dx || dy ? `${dx},${dy}` : '';
+  if (!key) {
+    padNavDir = '';
+    return;
+  }
+  const now = performance.now();
+  if (key !== padNavDir) {
+    padNavDir = key;
+    padNavNext = now + 380;
+    startMenuRef.value?.navigate(dx, dy);
+  } else if (now >= padNavNext) {
+    padNavNext = now + 160;
+    startMenuRef.value?.navigate(dx, dy);
+  }
 }
 /** Start on a standard gamepad, 1 while held, when its setup gives the menu nothing and Start
  *  nothing else (defaultMenuChannel); undefined otherwise. */
@@ -1676,7 +1733,7 @@ function frame(elapsed: number) {
   if (raceLoading.value && flying.value) settleRace(elapsed);
   let running = flying.value && !vrGuideOpen.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
     && !raceDone.value && !raceLoading.value;
-  padBack(running);
+  padMenu(running, input);
   running &&= flying.value;
   // Reset and view buttons or switches: once per move to on, never while a menu is open
   // (assigning them).
@@ -2136,10 +2193,10 @@ onErrorCaptured((_err, instance) => {
     @setup="closeWelcome($event); settingsTab = 'controls'; settingsOpen = true"
   />
   <!-- Under the welcome screen too: its aircraft loads meanwhile. -->
-  <StartMenu v-if="startMenuUp" :inert="welcomeUp" :initial="profile.flight" :progress="profile.progress"
+  <StartMenu v-if="startMenuUp" ref="startMenuRef" :inert="welcomeUp" :initial="profile.flight" :progress="profile.progress"
     :places="placeCatalog"
     :closable="hasFlown" :first-visit="firstVisit" :switch-bound="!!mapping?.flightMode"
-    :switch-level="status.assistBySwitch ? status.assist : undefined" @fly="fly" @resume="resumeWith" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
+    :switch-level="status.assistBySwitch ? status.assist : undefined" :pad-hints="!!pad?.standard" @fly="fly" @resume="resumeWith" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
     @loading="menuLoading"
   />
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import '@fontsource/barlow/400.css';
 import '@fontsource/barlow/600.css';
 import '@fontsource/barlow-condensed/700.css';
@@ -29,6 +29,7 @@ import AircraftPreview from './AircraftPreview.vue';
 import { disposeTurntable, putOn, turntable } from './turntable';
 import { canFullscreen, canRotateScreen, fullscreen, rotateScreen, toggleFullscreen } from './fullscreen';
 import { MAP_ART, SKY } from './mapArt';
+import { ensureFocus, moveFocus } from './controllerFocus';
 import {
   getBasicAirport, rememberBasicAirport, searchRemoteAirports, type ResolvedPlaceEntry,
 } from '../platform/places';
@@ -52,7 +53,7 @@ export interface FlightChoice {
  * now instead of the one chosen here.
  */
 const props = defineProps<{
-  initial: FlightChoice; progress?: Progress; places?: readonly ResolvedPlaceEntry[]; closable: boolean; firstVisit?: boolean; switchBound?: boolean; switchLevel?: AssistLevel;
+  initial: FlightChoice; progress?: Progress; places?: readonly ResolvedPlaceEntry[]; closable: boolean; firstVisit?: boolean; switchBound?: boolean; switchLevel?: AssistLevel; padHints?: boolean;
 }>();
 /**
  * change: each pick, kept even if the menu is closed without flying (not over a paused run);
@@ -429,13 +430,42 @@ function swipeEnd(e: PointerEvent) {
   swipeFrom = undefined;
   if (Math.abs(d) > 40) step(d < 0 ? 1 : -1);
 }
+
+const root = ref<HTMLElement>();
+const padNav = ref(false);
+watch(() => props.padHints, (on) => { if (on) padNav.value = true; }, { immediate: true });
+watch(screen, async () => {
+  if (!padNav.value) return;
+  await nextTick();
+  if (root.value) ensureFocus(root.value);
+});
+function navigate(dx: number, dy: number) {
+  padNav.value = true;
+  if (root.value) moveFocus(root.value, dx, dy);
+}
+function confirm() {
+  padNav.value = true;
+  if (!root.value) return;
+  const el = ensureFocus(root.value);
+  if (el && el.tagName !== 'INPUT') el.click();
+}
+function goBack(): boolean {
+  if (!back.value) return false;
+  screen.value = back.value;
+  return true;
+}
+defineExpose({ navigate, confirm, goBack });
 </script>
 
 <template>
-  <div class="start">
+  <div ref="root" class="start" :class="{ 'pad-nav': padNav }" @pointerdown="padNav = false">
     <header class="wide">
       <button v-if="back" class="icon" :aria-label="t.back" :title="t.back" @click="screen = back">‹</button>
       <h1>{{ title }}</h1>
+      <span v-if="padHints" class="pad-hints" aria-hidden="true">
+        <span class="hint-chip"><kbd>A</kbd> {{ t.padSelect }}</span>
+        <span v-if="back || closable" class="hint-chip"><kbd>B</kbd> {{ back ? t.back : backLabel }}</span>
+      </span>
       <span v-if="screen !== 'mode'" class="mode">{{ t.modes[mode].name }}</span>
       <button class="text" :aria-label="t.settings" @click="emit('settings')">
         <span class="long">{{ t.settings }}</span><span class="short" aria-hidden="true">⚙︎</span>
@@ -774,7 +804,16 @@ button {
   border: 1px solid #2c3d4e; background: #17222e; border-radius: 10px;
 }
 button:disabled { opacity: 0.45; cursor: default; }
-button:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
+button:focus-visible, .pad-nav button:focus, .pad-nav input:focus {
+  outline: 3px solid #6fd0ff; outline-offset: 2px;
+}
+.pad-hints { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #a9bac9; white-space: nowrap; }
+.hint-chip { display: inline-flex; align-items: center; gap: 5px; }
+.hint-chip kbd {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px;
+  border-radius: 99px; border: 1px solid #4d6780; background: #1a2736; color: #eef3f7;
+  font: 700 12px/1 system-ui, sans-serif;
+}
 .icon { width: 44px; font-size: 22px; flex: none; }
 .text { padding: 0 14px; font-weight: 600; }
 .desc { font-size: 13px; color: #a9bac9; }
