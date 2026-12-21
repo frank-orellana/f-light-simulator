@@ -42,7 +42,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 
 | Field | Meaning |
 |---|---|
-| `schema` | `4` |
+| `schema` | `5` |
 | `id` | `airport:KPYM`, `landmark:wikidata:Q…` or `area:<slug>` |
 | `slug`, `name`, `kind` | folder name; display name; `airport` \| `landmark` \| `area` |
 | `tier` | optional `hero` \| `high` \| `medium` \| `low` (absent: `high`), from `--tier` and kept by rebuilds: the game holds every detail area's zoom to the tier's cap (core `TIER_MAX_ZOOM`: 19, 18, 14, 13) |
@@ -65,6 +65,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 | `detailTiles[]` | optional `{z, x, y}`: painted Web Mercator tiles; tiles in and around each stream down to its own zoom (at most 19 for photos and 15 for terrain), kept by rebuilds |
 | `sources[]` | `{id, licence, credit, commercialRedistribution, attributionRequired, termsUrl, vintage}` for every source used (FAA NASR always) |
 | `release` | `{shippable, reasons[]}`. Shippable only if every source has `commercial_redistribution = 'yes'` and a `verification` starting with `verified`. |
+| `bundleIn` | the build targets whose package includes the place, from `web`, `android`, `ios`, `desktop` (the Electron download), `steam`, `quest`; empty: online only. Written from the place's settings (`bundleIn`); only a shippable place may be bundled. Packaging keeps a target's places and checks them against its budget: `pnpm places:bundle --target <t>` (core `placeBundles.ts`). |
 | `files[]` | `{path, bytes, sha256}` for every file but place.json |
 
 Taxiways and aprons are not in place.json: the game streams them from `tiles/aeroways`, which
@@ -74,10 +75,11 @@ gates and mission triggers, multiple imagery vintages per place.
 ## index.json
 
 ```json
-{ "schema": 1, "generated": "2026-12-11T…Z",
+{ "schema": 2, "generated": "2026-12-11T…Z",
   "places": [{ "id": "airport:KGHG", "slug": "marshfield", "name": "…", "kind": "airport",
                "lat": 42.097499, "lon": -70.67302, "version": 1,
-               "path": "marshfield/place.json", "bytes": 4096742, "shippable": true }] }
+               "path": "marshfield/place.json", "bytes": 4096742, "shippable": true,
+               "bundleIn": ["web", "android"] }] }
 ```
 
 `lat`/`lon` are the origin, `bytes` covers all the place's files including place.json, and `path` is
@@ -90,7 +92,8 @@ relative to `places/`.
      via Vite proxy (`/places-dev/*`), so airports can be flown and inspected immediately without
      copying files or touching production.
   2. **Bundled:** Flagship airports synced into `apps/web/public/places/` so they work offline on
-     web, Capacitor, and desktop/Steam.
+     web, Capacitor, and desktop/Steam. Each build keeps only the places whose `bundleIn` names it
+     (`pnpm places:bundle --target <t> --dist <build>`, run by `pnpm android` and the desktop builds).
   3. **Online (future prod):** Uploaded to Cloudflare R2 behind a CDN (`PLACES_BASE_URL`), with a
      remote `places/index.json`. Until prod exists, `PLACES_BASE_URL` points to local geodata in dev.
 - **Catalog merge & OTA updates:** `apps/web` merges its bundled `places/index.json` with the remote

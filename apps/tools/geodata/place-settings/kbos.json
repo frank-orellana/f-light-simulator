@@ -1,4 +1,5 @@
 {
+  "bundleIn": ["web", "android", "ios", "desktop", "steam", "quest"],
   "created": "2026-12-17T00:36:41.442Z",
   "slug": "kbos",
   "kind": "airport",

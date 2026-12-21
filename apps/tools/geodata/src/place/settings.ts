@@ -9,8 +9,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import { ROOT } from '../paths.ts';
 import { SPOT_KINDS, type SpotKind } from './simCore.ts';
+import { BUILD_TARGETS } from './manifest.ts';
 import type {
-  PlaceDetailPolygon, PlaceDetailTile, PlaceFlyingArea, PlaceManifest, PlaceTier,
+  BuildTarget, PlaceDetailPolygon, PlaceDetailTile, PlaceFlyingArea, PlaceManifest, PlaceTier,
 } from './manifest.ts';
 
 export const SETTINGS_DIR = process.env.F_LIGHT_PLACE_SETTINGS ?? join(ROOT, 'place-settings');
@@ -101,6 +102,11 @@ export interface PlaceSettings {
    * (PLACES_BASE_URL); in prod it will be R2 behind the CDN. Absent: not published.
    */
   online?: boolean;
+  /**
+   * The builds whose package includes the place (DECISIONS.md, "Places bundled per build").
+   * Absent or empty: online only, downloaded when flown. Only a shippable place may be bundled.
+   */
+  bundleIn?: BuildTarget[];
   created: string;
   updated: string;
 }
@@ -168,6 +174,7 @@ export function settingsFromManifest(m: PlaceManifest): PlaceSettings {
     ...(m.flyingArea ? { flyingArea: m.flyingArea } : {}),
     ...(m.features ? {} : { features: false }),
     online: true, // every built place was in the dev index before places had settings
+    ...(m.bundleIn?.length ? { bundleIn: m.bundleIn } : {}),
     created: m.built,
     updated: m.built,
   };
@@ -223,6 +230,11 @@ export function checkSettings(s: Partial<PlaceSettings>): string[] {
     for (const k of SPOT_KINDS) spotSource(s.spots, k);
   } catch (e) {
     errors.push((e as Error).message);
+  }
+  if (s.bundleIn !== undefined && !(Array.isArray(s.bundleIn)
+    && s.bundleIn.every((t) => (BUILD_TARGETS as readonly string[]).includes(t))
+    && new Set(s.bundleIn).size === s.bundleIn.length)) {
+    errors.push(`bundleIn: a list of build targets, each once (${BUILD_TARGETS.join(', ')})`);
   }
   if (s.budget_mb !== undefined && !(s.budget_mb >= 0 && s.budget_mb <= 2000)) errors.push('budget_mb: 0 (no limit) to 2000');
   return errors;

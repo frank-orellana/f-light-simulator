@@ -1,5 +1,5 @@
 {
-  "schema": 4,
+  "schema": 5,
   "id": "airport:KBOS",
   "slug": "kbos",
   "name": "Boston Logan International Airport",
@@ -646,6 +646,14 @@
     "shippable": true,
     "reasons": []
   },
+  "bundleIn": [
+    "web",
+    "android",
+    "ios",
+    "desktop",
+    "steam",
+    "quest"
+  ],
   "files": [
     {
       "path": "ATTRIBUTION.txt",

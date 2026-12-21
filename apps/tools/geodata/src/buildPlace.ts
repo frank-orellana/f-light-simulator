@@ -566,9 +566,12 @@ function listFiles(dir: string): PlaceFile[] {
 const files = listFiles(outDir);
 
 /** What changes place.json without changing a file: a new version too, or the game keeps its cached copy. */
-const settings = (m: Pick<PlaceManifest, 'spots' | 'tier' | 'flyingArea' | 'detailZones' | 'detailPolygons' | 'detailTiles'>) =>
-  JSON.stringify([m.spots, m.tier, m.flyingArea, m.detailZones, m.detailPolygons, m.detailTiles]);
-const sameFiles = !clean && previous && settings(previous) === settings({ spots, tier, flyingArea, detailZones, detailPolygons, detailTiles })
+const settings = (m: Pick<PlaceManifest, 'spots' | 'tier' | 'flyingArea' | 'detailZones' | 'detailPolygons' | 'detailTiles' | 'bundleIn'>) =>
+  JSON.stringify([m.spots, m.tier, m.flyingArea, m.detailZones, m.detailPolygons, m.detailTiles, m.bundleIn]);
+// The builds that pack this place, as its settings say; packaging refuses an unshippable one.
+const bundleIn = place.bundleIn ?? [];
+if (bundleIn.length && reasons.length) console.warn(`bundleIn: ${bundleIn.join(', ')}, but the place is not shippable, so no build may bundle it`);
+const sameFiles = !clean && previous && settings(previous) === settings({ spots, tier, flyingArea, detailZones, detailPolygons, detailTiles, bundleIn })
   && JSON.stringify(previous.files) === JSON.stringify(files) && previous.builder === BUILDER;
 
 const manifest: PlaceManifest = {
@@ -617,6 +620,7 @@ const manifest: PlaceManifest = {
   ...(detailTiles?.length ? { detailTiles } : {}),
   sources,
   release: { shippable: reasons.length === 0, reasons },
+  bundleIn,
   files,
 };
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');

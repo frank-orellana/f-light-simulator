@@ -1,5 +1,5 @@
 {
-  "schema": 4,
+  "schema": 5,
   "id": "airport:MSLP",
   "slug": "mslp",
   "name": "El Salvador International Airport Saint Óscar Arnulfo Romero y Galdámez",
@@ -291,6 +291,14 @@
     "shippable": true,
     "reasons": []
   },
+  "bundleIn": [
+    "web",
+    "android",
+    "ios",
+    "desktop",
+    "steam",
+    "quest"
+  ],
   "files": [
     {
       "path": "ATTRIBUTION.txt",

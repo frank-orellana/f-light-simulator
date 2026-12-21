@@ -35,10 +35,10 @@ is not built yet is greyed out with "Later" in the UI:
       cached tiles no other place uses.
 
 ## Next
-- [ ] Places bundled per build (DECISIONS.md, Maps and content): a `bundleIn` list of build
-      targets on each place, set in the geodata tool and written to `place.json` and the places
-      index; each build's packaging copies only its places and checks its size budget; places
-      left out stay downloadable from the remote index.
+- [ ] Places bundled per build, what is left (the rest in done/2026-12.md): a `bundleIn` picker in
+      the geodata UI (the settings field and its check exist; edit place-settings/<slug>.json until
+      then), packaging for the iOS, Steam and Quest builds once they have scripts, and the budgets
+      in core `placeBundles.ts` checked against each store (todo/platforms.md, Shared release checks).
 - [P] Airport imagery fetcher: fit additional aerial imagery around airports into the ground
       pipeline (`pnpm build-place`, cached in `data/cache/build`):
       - [P] Fit the extra imagery into the ground pipeline.

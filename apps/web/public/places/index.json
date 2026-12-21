@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "generated": "2026-12-19T01:47:31.531Z",
   "places": [
     {
@@ -11,8 +11,16 @@
       "lon": -71.00638888,
       "version": 6,
       "path": "kbos/place.json",
-      "bytes": 8747980,
-      "shippable": true
+      "bytes": 8748078,
+      "shippable": true,
+      "bundleIn": [
+        "web",
+        "android",
+        "ios",
+        "desktop",
+        "steam",
+        "quest"
+      ]
     },
     {
       "id": "airport:KOWD",
@@ -23,8 +31,16 @@
       "lon": -71.17293083,
       "version": 14,
       "path": "kowd/place.json",
-      "bytes": 4564857,
-      "shippable": true
+      "bytes": 4564955,
+      "shippable": true,
+      "bundleIn": [
+        "web",
+        "android",
+        "ios",
+        "desktop",
+        "steam",
+        "quest"
+      ]
     },
     {
       "id": "airport:KTVL",
@@ -35,8 +51,16 @@
       "lon": -119.99533333,
       "version": 5,
       "path": "ktvl/place.json",
-      "bytes": 6731060,
-      "shippable": true
+      "bytes": 6731158,
+      "shippable": true,
+      "bundleIn": [
+        "web",
+        "android",
+        "ios",
+        "desktop",
+        "steam",
+        "quest"
+      ]
     },
     {
       "id": "airport:KGHG",
@@ -47,8 +71,16 @@
       "lon": -70.67302,
       "version": 8,
       "path": "marshfield/place.json",
-      "bytes": 4103289,
-      "shippable": true
+      "bytes": 4103387,
+      "shippable": true,
+      "bundleIn": [
+        "web",
+        "android",
+        "ios",
+        "desktop",
+        "steam",
+        "quest"
+      ]
     },
     {
       "id": "airport:MSLP",
@@ -59,8 +91,16 @@
       "lon": -89.055784,
       "version": 9,
       "path": "mslp/place.json",
-      "bytes": 3637443,
-      "shippable": true
+      "bytes": 3637541,
+      "shippable": true,
+      "bundleIn": [
+        "web",
+        "android",
+        "ios",
+        "desktop",
+        "steam",
+        "quest"
+      ]
     }
   ]
 }

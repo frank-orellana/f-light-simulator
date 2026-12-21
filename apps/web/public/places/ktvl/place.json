@@ -1,5 +1,5 @@
 {
-  "schema": 4,
+  "schema": 5,
   "id": "airport:KTVL",
   "slug": "ktvl",
   "name": "Lake Tahoe Airport",
@@ -287,6 +287,14 @@
     "shippable": true,
     "reasons": []
   },
+  "bundleIn": [
+    "web",
+    "android",
+    "ios",
+    "desktop",
+    "steam",
+    "quest"
+  ],
   "files": [
     {
       "path": "ATTRIBUTION.txt",

@@ -1,4 +1,5 @@
 {
+  "bundleIn": ["web", "android", "ios", "desktop", "steam", "quest"],
   "created": "2026-12-17T21:38:43.287Z",
   "slug": "ktvl",
   "kind": "airport",

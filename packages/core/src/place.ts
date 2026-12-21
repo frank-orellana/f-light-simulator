@@ -13,8 +13,15 @@ import type { Vec3 } from './math.ts';
 import type { TREE_FILE_FORMAT } from './treeFile.ts';
 import { WorldGround, type DetailPolygon, type DetailTile, type DetailZone } from './worldTiles.ts';
 
-export const PLACE_SCHEMA = 4;
-export const INDEX_SCHEMA = 1;
+export const PLACE_SCHEMA = 5;
+export const INDEX_SCHEMA = 2;
+
+/**
+ * The builds a place can be bundled in (DECISIONS.md, Maps and content, "Places bundled per
+ * build"): the web game, the Android and iOS apps, the Electron download, Steam and the Quest.
+ */
+export const BUILD_TARGETS = ['web', 'android', 'ios', 'desktop', 'steam', 'quest'] as const;
+export type BuildTarget = typeof BUILD_TARGETS[number];
 
 /**
  * A place's detail tier (docs/todo/geodata.md, POI detail tiers): how sharp its world tiles
@@ -88,6 +95,8 @@ export interface PlaceManifest {
     attributionRequired: string | null; termsUrl: string | null; vintage: string | null;
   }[];
   release: { shippable: boolean; reasons: string[] };
+  /** The builds whose package includes this place; empty: online only (downloaded when flown). */
+  bundleIn: BuildTarget[];
   files: { path: string; bytes: number; sha256: string }[];
 }
 
@@ -126,6 +135,8 @@ export interface PlaceIndexEntry {
   path: string;
   bytes: number;
   shippable: boolean;
+  /** As in its place.json. */
+  bundleIn: BuildTarget[];
 }
 
 /** places/index.json. */
