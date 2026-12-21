@@ -29,6 +29,7 @@ import InputDialog from './InputDialog.vue';
 import Live from './Live.vue';
 import { usePadValues } from './padValues';
 import DrawingEditor from './DrawingEditor.vue';
+import { remoteHandOf, remoteSvg } from './remoteSvg';
 import Modal from './Modal.vue';
 import IssueDialog from './IssueDialog.vue';
 import GuidedSticks from './GuidedSticks.vue';
@@ -48,6 +49,8 @@ const emit = defineEmits<{
   capture: [layoutId: string, pad: number];
   image: [blob: Blob | null, modelId: string];
   pause: [on: boolean, pad: number];
+  /** Load the looked-up data for this controller only. */
+  loadSeed: [modelId: string];
   /** The connected controller this page reads, if any: it does not move the focus here. */
   live: [pad: number | null];
   layoutHere: [pad: LivePad, connectionId: string];
@@ -252,9 +255,17 @@ const liveValues = computed(() => {
   }
   return out;
 });
-const svg = computed(() => (model.value ? controllerSvg(model.value.type, inputs.value, {
-  highlight: hovered.value ? new Set([...litNow.value, hovered.value]) : litNow.value, selected: selected.value, live: liveValues.value, style: false,
-}) : ''));
+/** A VR hand remote is drawn as the game's lessons draw it (remoteSvg.ts); the rest by type. */
+const remoteHand = computed(() => (model.value ? remoteHandOf(model.value.id, inputs.value) : null));
+const svg = computed(() => {
+  if (!model.value) return '';
+  const highlight = hovered.value ? new Set([...litNow.value, hovered.value]) : litNow.value;
+  if (remoteHand.value) {
+    return remoteSvg(remoteHand.value, inputs.value, (i) => (i.actions.length ? i.actions.map((a) => actionName(a.name)).join(', ') : i.label),
+      { highlight, selected: selected.value });
+  }
+  return controllerSvg(model.value.type, inputs.value, { highlight, selected: selected.value, live: liveValues.value, style: false });
+});
 
 // --- Confirming by moving: while on, each guessed channel of the layout read live is saved as
 // tested once it moves well away from rest, so a copied or suggested layout is confirmed by
@@ -619,6 +630,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
           <span class="help" :title="sourceText(model)">{{ tr.sources(model.sources.length) }}</span>
         </div>
       </div>
+      <button type="button" :title="tr.tips.loadSeedOne" :disabled="busy" @click="emit('loadSeed', model.id)">⤓ {{ tr.loadSeedOne }}</button>
       <button type="button" :title="tr.tips.editDetails" @click="editingDetails = true">✎ {{ ux.editDetails }}</button>
       <button v-if="db.models.length > 1 && !isSharedModel(db, modelId)" type="button" :title="ux.merge.tip" @click="merging = true">⇄ {{ ux.merge.open }}</button>
     </div>

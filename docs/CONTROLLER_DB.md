@@ -247,13 +247,15 @@ that rise as the hand closes round the remote, so nothing that must not fire by 
 them; the left Menu is button 12. The seed has these; the thumb rest is still a guess. The
 left Menu pauses (the menu action, as in Quest apps); until 2026-12-21 the seed gave it reset,
 so each press restarted a lesson step. The manager's database keeps the old action until
-**Load the looked-up data** is pressed.
+its **Looked-up data** is loaded.
 
-**What each part does** (the manager's **VR remotes** page): both remotes drawn from above and
-from their inner side, each part labelled with what it does in the game's VR, from this
-database's layouts (Mode 2, power on the left trigger as in the game) and the game's own uses
-(the triggers choose in menus, a grip held moves a board). Same shapes as the lessons'
-drawing (`apps/web/src/render/xrRemotesDrawing.ts`; `apps/tools/controller/src/remotesSheet.ts`).
+**The remotes' drawing.** A hand remote's page draws it as the lessons do, from above and from
+its inner side, each part labelled with its input's actions (`apps/tools/controller/src/remoteSvg.ts`,
+shapes from `apps/web/src/render/xrRemotesDrawing.ts`). In the VR check a sheet of both remotes
+shows what each part does in the game's VR, from this database's layouts (Mode 2, power on the
+left trigger as in the game) and the game's own uses (the triggers choose in menus, a grip held
+moves a board), lit while pressed (`remotesSheet.ts`). A controller's **Looked-up data** button
+loads the seed for that controller only, with the same rule as the whole load.
 
 **The VR check** (the manager): open the manager in the Quest browser and press **Check in VR**
 under **Quest remotes in VR**. It enters immersive VR over a plain floor (`apps/tools/controller/src/
