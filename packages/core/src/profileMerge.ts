@@ -223,6 +223,7 @@ export function mergeProfile(
     realBattery: pick(local.realBattery, remote.realBattery, base?.realBattery, localNewer),
     vrGuideSeen: local.vrGuideSeen || remote.vrGuideSeen,
     skipControlsIntro: pick(local.skipControlsIntro, remote.skipControlsIntro, base?.skipControlsIntro, localNewer),
+    lessonStickHelp: pick(local.lessonStickHelp, remote.lessonStickHelp, base?.lessonStickHelp, localNewer),
     mouseFlight: pick(local.mouseFlight, remote.mouseFlight, base?.mouseFlight, localNewer),
     lookMode: pick(local.lookMode, remote.lookMode, base?.lookMode, localNewer),
     soundVolume: pick(local.soundVolume, remote.soundVolume, base?.soundVolume, localNewer),

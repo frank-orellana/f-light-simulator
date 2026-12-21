@@ -113,6 +113,7 @@ export interface Profile {
   showWelcome: boolean; // the welcome message at start, till the player turns it off
   vrGuideSeen: boolean; // the remotes' guide shown the first time in VR, then from the pause menu
   skipControlsIntro: boolean; // lessons leave out meeting the controls (LessonStep.intro)
+  lessonStickHelp: boolean; // lessons show which way to move the sticks while steering (the rings): on until turned off
   realBattery: boolean; // the pack runs down as it flies (createFlightModel); off: unlimited flight time
   mouseFlight: boolean; // the pointer's place on the screen rolls and pitches (mouse.ts); off by default
   lookMode: LookMode; // how the look controls move the view (look.ts): it goes back, stays, or quick views
@@ -146,6 +147,7 @@ export const defaultProfile = (): Profile => ({
   showWelcome: true,
   realBattery: false,
   skipControlsIntro: false,
+  lessonStickHelp: true,
   vrGuideSeen: false,
   mouseFlight: false,
   lookMode: 'back',
@@ -351,6 +353,7 @@ export function migrateProfile(saved: unknown): Profile {
       showWelcome: s.showWelcome !== false,
       realBattery: s.realBattery === true,
       skipControlsIntro: s.skipControlsIntro === true,
+      lessonStickHelp: s.lessonStickHelp !== false,
       vrGuideSeen: s.vrGuideSeen === true,
       mouseFlight: s.mouseFlight === true,
       lookMode: LOOK_MODES.includes(s.lookMode as LookMode) ? s.lookMode as LookMode : s.lookStays === true ? 'stay' : 'back',

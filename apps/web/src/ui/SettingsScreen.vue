@@ -55,6 +55,7 @@ const emit = defineEmits<{
   lookMode: [mode: LookMode];
   realBattery: [on: boolean];
   skipControlsIntro: [on: boolean];
+  lessonStickHelp: [on: boolean];
   mouseFlight: [on: boolean];
   raceGuide: [guide: RaceGuide];
   raceGhost: [on: boolean];
@@ -211,6 +212,10 @@ async function importFile(e: Event) {
             <div class="row">
               <div class="rl"><b>{{ t.skipControlsIntro }}</b><span class="hp">{{ t.skipControlsIntroNote }}</span></div>
               <button class="sw" role="switch" :aria-checked="profile.skipControlsIntro" :aria-label="t.skipControlsIntro" @click="emit('skipControlsIntro', !profile.skipControlsIntro)"><i /></button>
+            </div>
+            <div class="row">
+              <div class="rl"><b>{{ t.lessonStickHelp }}</b><span class="hp">{{ t.lessonStickHelpNote }}</span></div>
+              <button class="sw" role="switch" :aria-checked="profile.lessonStickHelp" :aria-label="t.lessonStickHelp" @click="emit('lessonStickHelp', !profile.lessonStickHelp)"><i /></button>
             </div>
             <div class="row">
               <div class="rl"><b>{{ t.realBattery }}</b><span class="hp">{{ t.realBatteryNote }}</span></div>

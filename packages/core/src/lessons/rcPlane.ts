@@ -16,6 +16,8 @@ const BESIDE: Vec3 = [-2.2, 1.6, -2.2];
 
 /** The controller lesson's scenes in the air: 60 m up at a steady 15 m/s along the strip. */
 const AIR = { anchor: 'rcStrip', offset: [0, 60, 0] as Vec3, speed: 15 };
+/** The rings start 50 m further back, time to line up and correct before the first (Frank, 2026-12-21). */
+const RINGS_START = { ...AIR, offset: [0, 60, -50] as Vec3 };
 /** Too long (1:30), too far or down: back to the scene's start. */
 const AIR_FAILS: readonly StepFail[] = [
   { kind: 'timeout', seconds: 90 },
@@ -121,7 +123,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
       // All together: three wide, soft rings, left then right.
       {
         id: 'rings', promptKey: 'rcPlaneController.rings', banner: 'rings',
-        view: 'chase', checkpoint: AIR, teleportOnEnter: true, fade: true, sceneStart: true,
+        view: 'chase', checkpoint: RINGS_START, teleportOnEnter: true, fade: true, sceneStart: true,
         autopilot: ['speed'], lockControls: ['throttle'],
         after: { textKey: 'good', seconds: 1.5 },
         goal: {

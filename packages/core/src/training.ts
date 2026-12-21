@@ -264,6 +264,8 @@ export interface LiveCue {
   /** Optional directional indicator (e.g. '▲', '▼', '◄', '►', '↑', '↓'). */
   dir?: string;
   tone: LiveCueTone;
+  /** The stick move the cue asks for, to show on the controller (the rings' steering). */
+  hint?: ControlHint;
 }
 
 export interface ScoreItem {
@@ -1798,17 +1800,23 @@ export class TrainingRunner {
         if (isVtol) {
           if (dy > 5.5) return { key: 'morePower', dir: '▲', tone: 'action' };
           if (dy < -5.5) return { key: 'lessPower', dir: '▼', tone: 'action' };
-        } else if (dy > 5.5) {
-          if (controls.throttle < 0.6) return { key: 'moreThrottle', dir: '▲', tone: 'action' };
-          if (state.velocity[1] < 0.6) return { key: 'pullUp', dir: '▼', tone: 'action' };
-        } else if (dy < -5.5) {
-          if (controls.throttle > 0.55) return { key: 'lessThrottle', dir: '▼', tone: 'action' };
-          if (state.velocity[1] > -0.2) return { key: 'noseDown', dir: '▲', tone: 'action' };
+        } else {
+          // Power only when the player has it (not while the autopilot holds the speed).
+          const power = !step.lockControls?.includes('throttle');
+          if (dy > 5.5) {
+            if (power && controls.throttle < 0.6) return { key: 'moreThrottle', dir: '▲', tone: 'action', hint: { control: 'throttle', direction: 1 } };
+            if (state.velocity[1] < 0.6) return { key: 'pullUp', dir: '▼', tone: 'action', hint: { control: 'pitch', direction: 1 } };
+          } else if (dy < -5.5) {
+            if (power && controls.throttle > 0.55) return { key: 'lessThrottle', dir: '▼', tone: 'action', hint: { control: 'throttle', direction: -1 } };
+            if (state.velocity[1] > -0.2) return { key: 'noseDown', dir: '▲', tone: 'action', hint: { control: 'pitch', direction: -1 } };
+          }
         }
         if (hd > 14 && Math.abs(bearingErr) > 0.32) {
+          // Rotors turn the nose; an airplane banks to turn.
+          const turn: ControlHint['control'] = isVtol ? 'yaw' : 'roll';
           return bearingErr < 0
-            ? { key: 'turnLeft', dir: '◄', tone: 'action' }
-            : { key: 'turnRight', dir: '►', tone: 'action' };
+            ? { key: 'turnLeft', dir: '◄', tone: 'action', hint: { control: turn, direction: -1 } }
+            : { key: 'turnRight', dir: '►', tone: 'action', hint: { control: turn, direction: 1 } };
         }
       }
       return null;

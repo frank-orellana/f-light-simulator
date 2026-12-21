@@ -210,7 +210,7 @@ function keepKnown() {
   save();
 }
 /** The on-screen sticks show the controls while flying; shown during training hints too so sticks can highlight. */
-const showSticks = computed(() => flying.value && (profile.value.touch === 'on' || !!trainingSnapshot.value?.controlHint));
+const showSticks = computed(() => flying.value && (profile.value.touch === 'on' || trainingStickHints.value.length > 0));
 /**
  * Shown sticks always take touch and the mouse, also while a controller flies: the sources
  * combine (last moved wins per axis), so a drag takes that axis until the controller moves.
@@ -222,10 +222,15 @@ const trainingInputKind = computed<TrainingInputKind>(() => {
   if (radioActive.value) return padConfig.value?.type ?? pad.value?.info.type ?? 'gamepad';
   return onComputer.value ? 'keyboard' : 'touch';
 });
-/** The running step's controls to show: its control, then any it uses beside it (a turn's rudder). */
+/**
+ * The running step's controls to show: its control, then any it uses beside it (a turn's rudder);
+ * with none, the live steering cue's stick move (the rings), unless stick help is off.
+ */
 const trainingStickHints = computed(() => {
   const s = trainingSnapshot.value;
-  return s?.phase === 'running' && s.controlHint ? [s.controlHint, ...s.alsoHints] : [];
+  if (s?.phase !== 'running') return [];
+  if (s.controlHint) return [s.controlHint, ...s.alsoHints];
+  return profile.value.lessonStickHelp && s.liveCue?.hint ? [s.liveCue.hint] : [];
 });
 
 // Every input source in use is combined; see input/sources.ts. The keyboard always works.
@@ -285,7 +290,7 @@ async function startVr() {
 // lesson or race. Either stick up and down picks; a remote's trigger, or the stick pushed
 // right, chooses. The first time in VR (and from the pause menu) the remotes' guide shows,
 // the flight held, till a trigger is pulled.
-type VrItem = 'resume' | 'reset' | 'retryStep' | 'skipStep' | 'view' | 'resetView' | 'guide' | 'leave' | 'next' | 'replay' | 'again';
+type VrItem = 'resume' | 'reset' | 'retryStep' | 'skipStep' | 'stickHelp' | 'view' | 'resetView' | 'guide' | 'leave' | 'next' | 'replay' | 'again';
 const vrGuideOpen = ref(false);
 /** A trigger held as the guide opened does not close it. */
 let vrGuideHeld = true;
@@ -325,7 +330,7 @@ function vrItems(): VrItem[] {
     if (lesson?.phase !== 'lesson_complete') return [];
     return [...(lesson.grade.passed && lesson.nextTutorialId ? ['next' as const] : []), 'replay', 'leave'];
   }
-  const steps = lesson && lesson.phase !== 'lesson_complete' ? ['retryStep', 'skipStep'] as const : [];
+  const steps = lesson && lesson.phase !== 'lesson_complete' ? ['retryStep', 'skipStep', 'stickHelp'] as const : [];
   return ['resume', 'reset', ...steps, 'view', 'resetView', 'guide', 'leave'];
 }
 function vrItemLabel(item: VrItem) {
@@ -335,6 +340,7 @@ function vrItemLabel(item: VrItem) {
   if (item === 'replay') return t.training.replay;
   if (item === 'again') return t.race.again;
   if (item === 'guide') return t.vrMenu.guide;
+  if (item === 'stickHelp') return t.vrMenu.stickHelp(profile.value.lessonStickHelp);
   if (item === 'next') {
     const id = trainingSnapshot.value?.nextTutorialId;
     const name = id && t.tutorials[id as keyof typeof t.tutorials]?.name;
@@ -506,6 +512,7 @@ function chooseVr(item: VrItem) {
   if (item === 'replay') { replayLesson(); return; }
   if (item === 'again') { restartRace(); return; }
   if (item === 'guide') openVrGuide();
+  else if (item === 'stickHelp') changeLessonStickHelp(!profile.value.lessonStickHelp);
   if (item === 'retryStep') retryTrainingStep();
   else if (item === 'skipStep') skipTrainingStep();
   else if (item === 'reset') reset();
@@ -1434,6 +1441,10 @@ function changeMouseFlight(on: boolean) {
   profile.value.mouseFlight = on;
   save();
 }
+function changeLessonStickHelp(on: boolean) {
+  profile.value.lessonStickHelp = on;
+  save();
+}
 function changeSkipControlsIntro(on: boolean) {
   profile.value.skipControlsIntro = on; // from the next lesson started
   save();
@@ -2213,7 +2224,7 @@ onErrorCaptured((_err, instance) => {
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @account-change="setSignedInAccount" @sync-account="syncingProfileStore.syncNow(profile)"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @skip-controls-intro="changeSkipControlsIntro" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @skip-controls-intro="changeSkipControlsIntro" @lesson-stick-help="changeLessonStickHelp" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />
