@@ -23,7 +23,8 @@ import { closeSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unl
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PORTS = [5173, 4173, 8787, 8790];
+/** The game (dev, preview), the API, geodata, and the controller manager (its VR check needs localhost on the Quest). */
+const PORTS = [5173, 4173, 8787, 8790, 5181];
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = process.env.DEVICE_LOCKS || resolve(ROOT, '..', 'data', 'misc');
 const FILE = join(DIR, 'device-locks.json');
