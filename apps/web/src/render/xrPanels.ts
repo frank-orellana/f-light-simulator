@@ -2,17 +2,22 @@
 // "dual view"): the flight readouts on a board below the view, an alert line over them (a
 // crash, the flying zone) and a lesson's or race's cue over them, the menu over the paused flight
 // or a finished lesson or race, a drone's OSD in its FPV view, and a lesson's step or a race's
-// clock on a card to the left. Each is a canvas drawn into the scene, redrawn only when its text changes.
+// clock on a card to the left. Each is a canvas drawn into the scene, redrawn only when its
+// text changes. The remotes point at the menu: a laser from each, and the item it touches is the
+// one picked.
 //
 // The boards sit on the headset's seat (cameras.ts, seat), not on the head: they stay put as
 // the head turns, the readouts like a radio's screen in the hands or an instrument panel. They
 // are drawn over the scene (their own rendering group), so a cockpit's walls never hide them,
 // and scaled with the player (vrScale), so they keep their size and distance in the eyes.
+import type { Ray } from '@babylonjs/core/Culling/ray';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { drawDroneOsd, type DroneOsdFrame } from '../ui/osd/droneOsd';
@@ -89,6 +94,8 @@ const DRONE_OSD_EVERY = 50;
 const CARD_AT = new Vector3(-0.42, -0.2, 0.5);
 const CARD_TURN = -Math.atan2(0.42, 0.5), CARD_TILT = 0.3;
 const CARD_EVERY = 100;
+/** A remote's laser while the menu is open: this thick, and this long when it misses, m at full size. */
+const LASER_WIDTH = 0.003, LASER_REACH = 1.5;
 const ORANGE = '#ffb347', DIM = '#bcd', WHITE = '#fff', GREEN = '#7ef09a', RED = '#ff8080', BLUE = '#2f7de1';
 const TONES: Record<VrLine['tone'], string> = { plain: WHITE, dim: DIM, ok: GREEN, warn: ORANGE, bad: RED };
 
@@ -170,6 +177,41 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   card.mesh.setEnabled(false);
   let shownCard = '', cardDrawnAt = -Infinity;
 
+  /** Where the menu's items are on its canvas, px: the first's top, each one's height. */
+  const menuRows = { top: 0, height: 1, count: 0 };
+  const laserMaterial = new StandardMaterial('vr-laser', scene);
+  laserMaterial.emissiveColor = new Color3(0.55, 0.8, 1);
+  laserMaterial.disableLighting = true;
+  laserMaterial.alpha = 0.8;
+  const lasers: Mesh[] = [];
+  function laser(i: number) {
+    if (!lasers[i]) {
+      const mesh = CreateBox(`vr-laser-${i}`, { size: 1 }, scene);
+      mesh.isPickable = false;
+      mesh.renderingGroupId = PANEL_GROUP;
+      mesh.material = laserMaterial;
+      lasers[i] = mesh;
+    }
+    return lasers[i];
+  }
+  const laserEnd = new Vector3();
+
+  /** The menu item ray touches, or null; shows its laser to the menu or into the distance. */
+  function point(ray: Ray, i: number, scale: number): number | null {
+    const hit = ray.intersectsMesh(menu.mesh);
+    const uv = hit.hit ? hit.getTextureCoordinates() : null;
+    const length = hit.hit ? hit.distance : LASER_REACH * scale;
+    ray.origin.addToRef(ray.direction.scale(length), laserEnd);
+    const beam = laser(i);
+    beam.setEnabled(true);
+    Vector3.CenterToRef(ray.origin, laserEnd, beam.position);
+    beam.lookAt(laserEnd);
+    beam.scaling.set(LASER_WIDTH * scale, LASER_WIDTH * scale, length);
+    if (!uv) return null;
+    const row = Math.floor(((1 - uv.y) * menu.h - menuRows.top) / menuRows.height);
+    return row >= 0 && row < menuRows.count ? row : null;
+  }
+
   let shownReadouts = '', shownMenu = '', drawnAt = -Infinity;
   let menuOpen = false;
   let lastAlert: string | undefined;
@@ -227,6 +269,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     fitText(ctx, m.title, pad, pad + 48, w - 2 * pad, 52, 700);
     const top = pad + 80, hintRoom = 70;
     const item = Math.min(84, (h - top - hintRoom - pad) / Math.max(1, m.items.length));
+    Object.assign(menuRows, { top, height: item, count: m.items.length });
     m.items.forEach((label, i) => {
       const y = top + i * item;
       if (i === m.index) {
@@ -294,7 +337,11 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   }
 
   return {
-    update(frame: VrPanelsFrame, scale: number, head: Vector3, facing: number) {
+    /**
+     * rays: the remotes' pointing, in the world (direction of length 1). Returns the menu item
+     * one of them touches, or null.
+     */
+    update(frame: VrPanelsFrame, scale: number, head: Vector3, facing: number, rays: readonly Ray[] = []): number | null {
       if (root.scaling.x !== scale) root.scaling.setAll(scale);
       const now = performance.now();
       const readoutsKey = JSON.stringify([frame.rows, frame.alert, frame.cue]);
@@ -332,19 +379,26 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
           drawCard(frame.card);
         }
       }
+      let pointed: number | null = null;
       if (frame.menu) {
         const menuKey = JSON.stringify(frame.menu);
         if (menuKey !== shownMenu) {
           shownMenu = menuKey;
           drawMenu(frame.menu);
         }
+        menu.mesh.computeWorldMatrix(true);
+        rays.forEach((ray, i) => { pointed = point(ray, i, scale) ?? pointed; });
       }
+      lasers.forEach((beam, i) => { if (!frame.menu || i >= rays.length) beam.setEnabled(false); });
+      return pointed;
     },
     dispose() {
       readouts.dispose();
       menu.dispose();
       drone.dispose();
       card.dispose();
+      for (const beam of lasers) beam.dispose();
+      laserMaterial.dispose();
       root.dispose();
     },
   };

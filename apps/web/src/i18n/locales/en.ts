@@ -22,9 +22,9 @@ export const en = {
     title: 'Paused',
     view: (name: string) => `View: ${name}`,
     leave: 'Leave VR',
-    hint: 'Either stick up or down to pick, the trigger or the stick right to choose. Menu: back to flying.',
+    hint: 'Point with a remote or push either stick up or down to pick, the trigger or the stick right to choose. Menu: back to flying.',
     /** Under a finished lesson's choices. */
-    choose: 'Either stick up or down to pick, the trigger or the stick right to choose.',
+    choose: 'Point with a remote or push either stick up or down to pick, the trigger or the stick right to choose.',
   },
   // fpv: a drone's cockpit view, through its camera.
   views: { ground: 'Ground', cockpit: 'Cockpit', onboard: 'Onboard', chase: 'Chase', fpv: 'FPV' },

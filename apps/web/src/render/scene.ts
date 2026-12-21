@@ -17,6 +17,8 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { WebXRCamera } from '@babylonjs/core/XR/webXRCamera';
 import type { WebXRSessionManager } from '@babylonjs/core/XR/webXRSessionManager';
+import type { WebXRInput } from '@babylonjs/core/XR/webXRInput';
+import { Ray } from '@babylonjs/core/Culling/ray';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { Quat, Vec3 } from '@f-light/core/math';
@@ -107,11 +109,13 @@ export interface Renderer {
    * Immersive VR (xr.ts): the headset's camera, seated for the view each frame (cameras.ts,
    * seat), or null when VR ends. Chase is drawn as ground; no radio screen.
    */
-  setVr(xr: { camera: WebXRCamera; sessionManager: WebXRSessionManager } | null): void;
+  setVr(xr: { camera: WebXRCamera; sessionManager: WebXRSessionManager; input: WebXRInput } | null): void;
   /** In VR: the head back to the seat, facing straight ahead (Reset view). */
   recentreVr(): void;
   /** In VR: the readouts, alert and menu to show (xrPanels.ts), from the next frame drawn. */
   setVrPanels(frame: VrPanelsFrame): void;
+  /** In VR: the menu item a remote points at, as last drawn; null when none. */
+  vrPointed(): number | null;
   /** The race ghost, a see-through copy of the flown aircraft, here; null hides it. */
   setGhost(pose: { position: Vec3; orientation: Quat } | null): void;
   /** Moves the RC pilot's eyes in Ground view (e.g. for a lesson anchor). */
@@ -523,6 +527,10 @@ export function startRenderer(
   const vrSeat = new TransformNode('vr-seat', scene);
   let vrPanels: XrPanels | null = null;
   let vrPanelsFrame: VrPanelsFrame = { rows: [] };
+  let vrInput: WebXRInput | null = null;
+  let vrPointed: number | null = null;
+  /** The remotes' pointing rays, kept from frame to frame. */
+  const vrRays: Ray[] = [];
   /** The headset back to the seat: no offset, facing ahead; the head's tilt is kept. */
   function recentreHead(camera: WebXRCamera) {
     const tilt = camera.rotationQuaternion.toEulerAngles();
@@ -731,7 +739,13 @@ export function startRenderer(
         // The player's size there: the eyes and head movement scale with it.
         const scale = main.seat(vrSeat, view, vrRecentre);
         if (vrSession && vrSession.worldScalingFactor !== scale) vrSession.worldScalingFactor = scale;
-        vrPanels?.update(vrPanelsFrame, scale, vr.position, vr.rotationQuaternion.toEulerAngles().y);
+        const remotes = vrInput?.controllers ?? [];
+        remotes.forEach((remote, i) => {
+          const ray = vrRays[i] ??= new Ray(Vector3.Zero(), Vector3.Forward());
+          remote.getWorldPointerRayToRef(ray);
+          ray.direction.normalize();
+        });
+        vrPointed = vrPanels?.update(vrPanelsFrame, scale, vr.position, vr.rotationQuaternion.toEulerAngles().y, vrRays.slice(0, remotes.length)) ?? null;
         if (vrRecentre) recentreHead(vr);
         vrRecentre = false;
         vr.minZ = main.camera.minZ;
@@ -827,6 +841,8 @@ export function startRenderer(
     setVr(xr) {
       vr = xr?.camera ?? null;
       vrSession = xr?.sessionManager ?? null;
+      vrInput = xr?.input ?? null;
+      vrPointed = null;
       vrRecentre = true;
       vrPanels?.dispose();
       vrPanels = xr ? createXrPanels(scene, vrSeat) : null;
@@ -842,6 +858,7 @@ export function startRenderer(
     setVrPanels(frame) {
       vrPanelsFrame = frame;
     },
+    vrPointed: () => vrPointed,
     setPilot(at) {
       if (debugPilot) return; // a test spot stays put
       PILOT.set(at[0], at[1], at[2]);

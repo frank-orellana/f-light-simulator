@@ -6,6 +6,7 @@
 import { WebXRDefaultExperience } from '@babylonjs/core/XR/webXRDefaultExperience';
 import type { WebXRCamera } from '@babylonjs/core/XR/webXRCamera';
 import type { WebXRSessionManager } from '@babylonjs/core/XR/webXRSessionManager';
+import type { WebXRInput } from '@babylonjs/core/XR/webXRInput';
 import type { Scene } from '@babylonjs/core/scene';
 import type { XrRemote } from '../input/xrRead';
 import { createXrBoard } from './xrBoard';
@@ -35,7 +36,7 @@ export async function canEnterVr(): Promise<boolean> {
 export async function enterVr(
   scene: Scene, remotes: ((session: XRSession) => XrRemote[]) | null, onEnd: () => void, onFrame?: (remotes: XrRemote[]) => void,
   space: 'local' | 'local-floor' = 'local-floor',
-): Promise<{ session: XRSession; camera: WebXRCamera; sessionManager: WebXRSessionManager; exit(): Promise<void> }> {
+): Promise<{ session: XRSession; camera: WebXRCamera; sessionManager: WebXRSessionManager; input: WebXRInput; exit(): Promise<void> }> {
   const xr = await WebXRDefaultExperience.CreateAsync(scene, {
     disableDefaultUI: true, disableTeleportation: true, disablePointerSelection: true,
     disableNearInteraction: true, disableHandTracking: true,
@@ -56,5 +57,5 @@ export async function enterVr(
   xr.baseExperience.sessionManager.fixedFoveation = VR_FOVEATION;
   const board = remotes && createXrBoard(scene, camera, () => remotes(session), onFrame);
   session.addEventListener('end', () => { board?.dispose(); xr.dispose(); onEnd(); }, { once: true });
-  return { session, camera, sessionManager: xr.baseExperience.sessionManager, exit: () => xr.baseExperience.exitXRAsync() };
+  return { session, camera, sessionManager: xr.baseExperience.sessionManager, input: xr.input, exit: () => xr.baseExperience.exitXRAsync() };
 }

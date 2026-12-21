@@ -444,6 +444,8 @@ function stepVrPanels(input: Controls) {
   vrMenuShown = shown;
   if (open) {
     const now = performance.now();
+    const pointed = renderer.vrPointed(); // a remote at an item picks it
+    if (pointed !== null && pointed < items.length) vrIndex = pointed;
     const way = input.pitch < -0.6 ? -1 : input.pitch > 0.6 ? 1 : 0; // pushed up: the item above
     if (way && (way !== vrMoving || now - vrMovedAt > VR_REPEAT)) {
       vrIndex = (vrIndex + way + items.length) % items.length;
