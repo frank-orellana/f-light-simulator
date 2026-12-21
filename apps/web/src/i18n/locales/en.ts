@@ -786,6 +786,7 @@ export const en = {
       crashed: 'Crashed.',
       crashedWater: 'Crashed into the water.',
       outOfArea: 'Too far from the lesson area.',
+      timeout: "Let's try that again.",
       leftGround: 'Stay on the ground during taxiing.',
       touchedGround: 'Stay airborne for this step.',
       overshotBox: 'You rolled past the stop box.',

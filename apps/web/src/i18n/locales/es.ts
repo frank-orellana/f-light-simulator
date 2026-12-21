@@ -774,6 +774,7 @@ export const es: Messages = {
       crashed: 'Choque.',
       crashedWater: 'Has caído al agua.',
       outOfArea: 'Demasiado lejos de la zona de práctica.',
+      timeout: 'Probemos otra vez.',
       leftGround: 'Mantente en el suelo durante el rodaje.',
       touchedGround: 'Mantente en el aire en este paso.',
       overshotBox: 'Te pasaste del recuadro de parada.',

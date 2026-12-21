@@ -5,7 +5,7 @@ import { NEUTRAL, type Controls } from '../src/input.ts';
 import { fromAxisAngle, type Vec3 } from '../src/math.ts';
 import { TOWN_AIRFIELD as map } from '../src/town.ts';
 import {
-  FAIL_RESET_DELAY, STEP_COMPLETE_PAUSE, TrainingRunner, resolveSpawnPose,
+  FADE_SECONDS, FAIL_RESET_DELAY, MEET_THROW, STEP_COMPLETE_PAUSE, TrainingRunner, resolveSpawnPose,
   type LessonDefinition, type TrainingEvent,
 } from '../src/training.ts';
 
@@ -778,4 +778,82 @@ test('skipIntro starts after the intro steps, which are then not graded', async 
   full.start();
   assert.equal(full.snapshot().stepId, 'meet-rudder');
   assert.ok(full.snapshot().pilot, 'the pilot stands beside the airplane');
+});
+
+test('a controller-lesson beat: banner, freeze, tag, the after line, a faded scene change and a timeout back to the scene start', () => {
+  const air = { anchor: 'rcStrip', offset: [0, 60, 0] as Vec3, speed: 15 };
+  const lesson: LessonDefinition = {
+    id: 'beat-test',
+    track: 'rcPlane',
+    recommendedView: 'ground',
+    hud: 'minimal',
+    spawn: { anchor: 'rcStrip' },
+    steps: [
+      {
+        id: 'show', promptKey: 'show', banner: 'b.show', freeze: true, sceneStart: true,
+        tag: { part: 'rudder', textKey: 'b.tail' },
+        goal: { kind: 'control', control: 'yaw', absMin: MEET_THROW },
+      },
+      {
+        id: 'apply', promptKey: 'apply', banner: 'b.right', autopilot: ['speed', 'height'],
+        after: { textKey: 'b.good', seconds: 2 },
+        goal: { kind: 'control', control: 'yaw', min: MEET_THROW, holdSeconds: 0.5 },
+      },
+      {
+        id: 'air', promptKey: 'air', banner: 'b.air', sceneStart: true, fade: true,
+        checkpoint: air, teleportOnEnter: true,
+        goal: { kind: 'control', control: 'roll', min: MEET_THROW },
+        fail: [{ kind: 'timeout', seconds: 90 }],
+      },
+      {
+        id: 'later', promptKey: 'later',
+        goal: { kind: 'control', control: 'pitch', min: MEET_THROW },
+        fail: [{ kind: 'timeout', seconds: 90 }],
+      },
+    ],
+  };
+  const right: Controls = { ...NEUTRAL, yaw: 0.5 };
+  const runner = new TrainingRunner(lesson, map, flatGround);
+  runner.start();
+  const ground = makeState();
+
+  // Show: the world paused, the banner and the tag up, until the stick moves.
+  let snap = runner.update(0.5, ground, NEUTRAL);
+  assert.equal(snap.banner, 'b.show');
+  assert.equal(snap.freeze, true);
+  assert.deepEqual(snap.tag, { part: 'rudder', textKey: 'b.tail' });
+  assert.equal(snap.hud, 'minimal');
+  assert.equal(snap.fade, 0);
+  runner.update(0.1, ground, right);
+  runner.update(STEP_COMPLETE_PAUSE + 0.01, ground, right);
+
+  // Apply: the world runs, the autopilot holds the rest; held right, the after line shows for its seconds.
+  snap = runner.update(0.1, ground, right);
+  assert.equal(snap.stepId, 'apply');
+  assert.equal(snap.freeze, false);
+  assert.deepEqual(snap.autopilot, ['speed', 'height']);
+  snap = runner.update(0.5, ground, right);
+  assert.equal(snap.phase, 'step_complete');
+  assert.equal(snap.banner, 'b.good');
+  assert.equal(snap.fade, 0);
+  // Into the next scene: the view darkens over the last FADE_SECONDS, then clears.
+  snap = runner.update(2 + FADE_SECONDS / 2, ground, right);
+  assert.ok(snap.fade > 0.4 && snap.fade < 0.6, `half dark, got ${snap.fade}`);
+  snap = runner.update(FADE_SECONDS, ground, NEUTRAL);
+  assert.equal(snap.stepId, 'air');
+  assert.equal(snap.fade, 1);
+  snap = runner.update(FADE_SECONDS / 2, ground, NEUTRAL);
+  assert.ok(Math.abs(snap.fade - 0.5) < 0.01);
+
+  // A timeout late in the scene goes back to its start, faded, at its checkpoint.
+  runner.update(0.1, makeState({ position: [0, 60, 0], onGround: false }), { ...NEUTRAL, roll: 0.5 });
+  runner.update(STEP_COMPLETE_PAUSE + 0.01, ground, NEUTRAL);
+  assert.equal(runner.snapshot().stepId, 'later');
+  snap = runner.update(90, makeState({ position: [0, 60, 0], onGround: false }), NEUTRAL);
+  assert.equal(snap.phase, 'failed');
+  assert.equal(snap.failKey, 'timeout');
+  snap = runner.update(FAIL_RESET_DELAY + 0.01, ground, NEUTRAL);
+  assert.equal(snap.stepId, 'air');
+  assert.equal(snap.fade, 1);
+  assert.deepEqual(runner.currentCheckpoint().options, { agl: 60, speed: 15 });
 });
