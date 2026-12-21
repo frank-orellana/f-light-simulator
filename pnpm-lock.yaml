@@ -24,8 +24,8 @@ importers:
         specifier: ^10.5.1
         version: 10.5.1(eslint@10.17.0)
       web-dev-dashboard:
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.2.0
+        version: 0.2.0
 
   apps/desktop:
     devDependencies:
@@ -104,8 +104,8 @@ importers:
         specifier: ^3.4.4
         version: 3.4.4(typescript@5.9.3)
       web-dev-dashboard:
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.2.0
+        version: 0.2.0
 
   apps/tools/geodata:
     dependencies:
@@ -144,8 +144,8 @@ importers:
         specifier: ^3.4.4
         version: 3.4.4(typescript@5.9.3)
       web-dev-dashboard:
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.2.0
+        version: 0.2.0
 
   apps/tools/race-track-builder:
     dependencies:
@@ -178,8 +178,8 @@ importers:
         specifier: ^3.4.4
         version: 3.4.4(typescript@5.9.3)
       web-dev-dashboard:
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.2.0
+        version: 0.2.0
 
   apps/web:
     dependencies:
@@ -2353,8 +2353,8 @@ packages:
       typescript:
         optional: true
 
-  web-dev-dashboard@0.1.0:
-    resolution: {integrity: sha512-xex2w9i/HBga8F2oGSHS7QUSxrZvRJI6Ptkjm2dADWG3BmfI95gqm48DARXhyxDpPVq4y60BFVGbiH3/uIWWRg==}
+  web-dev-dashboard@0.2.0:
+    resolution: {integrity: sha512-gLks9FA2sohsoNG+gYeDrrRrtsOGPYNF2nn0fnMNoP/SHxgRQHHZ/X//5Y8HDt39gMGO5LrbN/riuFmbA6D5Qw==}
     engines: {node: '>=22.18'}
     hasBin: true
 
@@ -4365,7 +4365,7 @@ snapshots:
     optionalDependencies:
       typescript: 5.9.3
 
-  web-dev-dashboard@0.1.0: {}
+  web-dev-dashboard@0.2.0: {}
 
   web-streams-polyfill@4.0.0-beta.3: {}
 
