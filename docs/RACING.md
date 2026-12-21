@@ -433,6 +433,45 @@ Same editor, a second layer: **map objects** next to the track.
 - **Drawing.** Objects of one kind are thin instances of one mesh; static, frozen; they
   join the shadow casters and the graphics presets' detail like buildings.
 
+### Requirements from Frank (2026-12-21)
+
+The map editor lives in the track builder (one editor, not a second tool), and it is used a
+lot: karting and real car circuits, playgrounds, fountains, trees and other 3D things, on
+made-up maps and real places alike.
+
+- **3D from the start, not a flat layer.** Anything can stand above or below anything else.
+  The first test is the town's karting circuit with an overpass: the track runs over its own
+  footbridge, and pilots fly under it. So:
+  - A **road piece** (karting track, car circuit, path) is a ribbon along a centreline of points,
+    each point with its own height and bank, not a shape drawn on the ground. It can rise onto a
+    bridge, cross itself at another level, and go back down.
+  - **Decks and undersides are real.** A bridge or overpass is solid on its top and its
+    underside, open below (`Structure.bottom` above the ground: the physics has it already), with
+    pillars or walls as their own pieces. Ramps and banking use the turned boxes (`pitch`,
+    `roll`: in the physics, not drawn yet).
+  - **Placing snaps to the surface under the pointer at that level**: the ground, a deck or a
+    roof. A gate, a prop or a start slot can go under a bridge or on top of it.
+  - **The checks know about levels**: the track checker and "Who may fly a track" measure the
+    clearance under a bridge like a gate's opening.
+- **Models from outside sources may be used**, as long as the licence allows a commercial game
+  and does not forbid changes. Each catalogue kind records where its model came from, its
+  licence and the credit to show, as the controller database does for its facts. A model is
+  converted to glTF and given our own low-detail version and collision boxes. Sources to look at
+  first, all checked again before use:
+  - Kenney (kenney.nl): game asset kits, CC0.
+  - Quaternius (quaternius.com): low-poly model packs, CC0.
+  - Poly Haven (polyhaven.com): models, textures and skies, CC0.
+  - ambientCG (ambientcg.com): textures (asphalt, kerbs, grass, concrete), CC0.
+  - Poly Pizza (poly.pizza): low-poly models, each CC0 or CC BY: check each one.
+  - Sketchfab: per model; CC BY is fine with a credit, never NC (non-commercial) or ND (no
+    changes), and nothing ripped from other games.
+  CC BY needs a credits screen in the game (none yet: build it with the first such model).
+  Our own Blender scripts (`apps/tools/asset-pipeline/models/props.py`) stay the default for
+  simple shapes.
+- **Real places:** circuits that OpenStreetMap maps as `highway=raceway` (kart and car tracks)
+  can be imported by the geodata tool into the same objects file, then fixed in the editor.
+  OSM data is ODbL: keep it apart as geodata keeps buildings (todo/geodata.md, ODbL).
+
 ## Indoor maps
 
 For whoops above all: a gym, a warehouse, a house.
