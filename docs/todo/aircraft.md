@@ -83,10 +83,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Two-way gates in the track builder: a button on a course step for core `twoWayStep`
         (the rule is in, DONE.md).
       - [ ] Waypoints: course steps that are not gates, to lead around obstacles.
-      - [ ] The starting point marker and its arrow aren't needed in race mode. Perhaps reuse
-        that arrow, the one that now works as a compass pointing to the origin, to point to the
-        next gate for pilots who get lost (step 3 already has a next-gate arrow: check how the
-        two relate).
       - Then the map editor, indoor maps (Maps) and multiplayer races (Accounts and online).
 - [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead
       (RACING.md, "Multiplayer").

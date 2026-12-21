@@ -24,7 +24,7 @@ import { findTrack, isTestTrack, raceAircraft, setTestTrack } from '@f-light/cor
 import { parseTrack } from '@f-light/core/race/track';
 import { readTestTrackHash } from '@f-light/core/editor/testRun';
 import { ghostPose, LapRecorder, type Ghost } from '@f-light/core/race/recording';
-import { gateSolids } from '@f-light/core/gates';
+import { gateMiddle, gateSolids } from '@f-light/core/gates';
 import { stallWarning } from '@f-light/core/flightModel';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { defaultProfile, type ControllerProfile, type Profile, type RaceGuide, type TouchMode } from '@f-light/core/profile';
@@ -1342,6 +1342,7 @@ function pickLevel(assist: AssistLevel) {
   pickAssist({ ...profile.value.flight, assist });
   showHint(t.inGame.modeToast(t.assists[assist].name));
 }
+const cycleAssist = () => pickLevel(ASSIST_LEVELS[(ASSIST_LEVELS.indexOf(flownLevel.value) + 1) % ASSIST_LEVELS.length]);
 function pickAssist({ assist, realistic }: FlightChoice) {
   if (realistic !== undefined) selectRealism(profile.value, realistic);
   if (!isAssistLevel(assist)) return;
@@ -1565,9 +1566,7 @@ function onKey(code: string) {
     flying.value = false;
     return;
   }
-  if (code === keys.flightMode && !trainingSnapshot.value) {
-    pickLevel(ASSIST_LEVELS[(ASSIST_LEVELS.indexOf(flownLevel.value) + 1) % ASSIST_LEVELS.length]);
-  }
+  if (code === keys.flightMode && !trainingSnapshot.value) cycleAssist();
   if (code === keys.reset) reset();
   if (code === keys.view) view.value = nextView(view.value, flownViews.value);
   if (code === keys.fastForward) nextSpeed();
@@ -1632,6 +1631,8 @@ function padStart() {
 const backToFlight = () => startMenuUp.value && !welcomeUp.value && hasFlown.value && !settingsOpen.value
   && !calibrating.value && !setupFor.value;
 const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
+let raceArrowGateId: string | null = null;
+let raceArrowTarget: Vec3 | null = null;
 /** Throttle above which the fly timer runs, as Betaflight's (which counts above its idle). */
 const FLY_TIMER_THROTTLE = 0.05;
 let lastSimTime = 0;
@@ -1712,8 +1713,14 @@ function frame(elapsed: number) {
     renderer?.setTraining(snap.markers, snap.partCallout);
   }
   placeLessonPilot();
-  if (renderer && profile.value.osd.show.homeArrow) {
-    renderer.screenPoint(session.start(), home);
+  const activeNextGate = raceRunner && raceSnapshot.value && !raceDone.value ? raceSnapshot.value.nextGate : null;
+  if (activeNextGate !== raceArrowGateId) {
+    raceArrowGateId = activeNextGate;
+    const gate = activeNextGate ? raceRunner?.track.gates.find((g) => g.id === activeNextGate) : undefined;
+    raceArrowTarget = gate ? gateMiddle(gate) : null;
+  }
+  if (renderer && (raceArrowTarget || profile.value.osd.show.homeArrow)) {
+    renderer.screenPoint(raceArrowTarget ?? session.start(), home);
     status.homeX = home.x;
     status.homeY = home.y;
     status.homeAhead = home.ahead;
@@ -2140,8 +2147,8 @@ onErrorCaptured((_err, instance) => {
   <InGameMenu
     v-if="flying && !previewSlug" v-model:view="view" v-model:speed="speed"
     :speeds="SPEEDS" :fpv="flownFpv" :views="flownViews" :training="!!trainingSnapshot" :race="!!raceSnapshot"
-    :beckon="showingPause"
-    @menu="flying = false" @reset="reset"
+    :beckon="showingPause" :assist="flownLevel" :assist-by-switch="status.assistBySwitch"
+    @menu="flying = false" @reset="reset" @cycle-assist="cycleAssist"
   />
 
   <DebugPanel v-if="debug && flying && !previewSlug" :state="() => session.aircraft.state" :controls="controls" />

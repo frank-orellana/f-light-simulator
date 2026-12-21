@@ -494,6 +494,7 @@ export const en = {
     resetFlight: 'Reset flight',
     restartLesson: 'Restart lesson',
     restartRace: 'Restart race',
+    modeNow: (mode: string) => `Change flight mode, now ${mode}`,
     speedNow: (speed: string) => `Time speed, now ${speed}`,
     viewNow: (view: string) => `Change view, now ${view}`,
     // Toasts: the quick buttons show icons only.
@@ -614,6 +615,7 @@ export const en = {
   race: {
     lap: (n: number, total: number) => (total ? `Lap ${n}/${total}` : `Lap ${n}`),
     gate: (n: number, total: number) => `Gate ${n}/${total}`,
+    nextGate: 'Next gate',
     go: 'GO',
     loading: 'Loading the track…',
     time: 'Time',

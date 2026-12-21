@@ -157,7 +157,7 @@ function drop() {
 
 <template>
   <div ref="area" class="osd" :class="{ editing }">
-    <OsdHomeArrow v-if="shown('homeArrow') && !editing" />
+    <OsdHomeArrow v-if="(race ? !!race.nextGate : shown('homeArrow')) && !editing" :race="!!race" :missed="race?.missed" />
     <template v-for="item in PLACED_OSD_ITEMS" :key="item">
       <div
         v-if="shown(item)" class="item" :class="[item, { selected: editing && selected === item }]"

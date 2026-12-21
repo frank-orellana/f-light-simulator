@@ -484,6 +484,7 @@ export const es: Messages = {
     resetFlight: 'Reiniciar vuelo',
     restartLesson: 'Reiniciar lección',
     restartRace: 'Reiniciar carrera',
+    modeNow: (mode: string) => `Cambiar modo de vuelo, ahora ${mode}`,
     speedNow: (speed: string) => `Velocidad del tiempo, ahora ${speed}`,
     viewNow: (view: string) => `Cambiar vista, ahora ${view}`,
     viewToast: (view: string) => `Vista: ${view}`,
@@ -603,6 +604,7 @@ export const es: Messages = {
   race: {
     lap: (n: number, total: number) => (total ? `Vuelta ${n}/${total}` : `Vuelta ${n}`),
     gate: (n: number, total: number) => `Puerta ${n}/${total}`,
+    nextGate: 'Siguiente puerta',
     go: 'YA',
     loading: 'Cargando el circuito…',
     time: 'Tiempo',

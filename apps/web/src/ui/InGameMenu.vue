@@ -2,6 +2,7 @@
 // In flight and in lessons: the quick buttons in the top left corner (menu, reset, view, time
 // speed, fullscreen). Menu opens the selection screens, which pause the run (App); there is no
 // Paused panel (docs/design/README.md, "In flight and the selection screens").
+import type { AssistLevel } from '@f-light/core/assist';
 import { t } from '../i18n';
 import { nextView, type View } from '../render/scene';
 import { canFullscreen, canRotateScreen, fullscreen, rotateScreen, toggleFullscreen } from './fullscreen';
@@ -21,21 +22,24 @@ const props = defineProps<{
   race?: boolean;
   /** A lesson is showing where pause is: the Menu button pulses. */
   beckon?: boolean;
+  /** Current flight assist mode; shown as a quick cycle button outside lessons when not controlled by a switch. */
+  assist?: AssistLevel;
+  assistBySwitch?: boolean;
 }>();
-const emit = defineEmits<{ menu: []; reset: [] }>();
+const emit = defineEmits<{ menu: []; reset: []; cycleAssist: [] }>();
 
 const viewName = (v: View) => t.views[props.fpv && v === 'cockpit' ? 'fpv' : v];
 /**
- * Each view's icon (24 × 24 strokes): FPV and onboard a plane with view lines, cockpit a
- * gauge, chase a plane with a trail, ground the pilot's transmitter.
+ * Each view's icon (24 × 24 strokes): FPV crosshair brackets, cockpit yoke, chase airplane from
+ * behind, ground RC transmitter with screen, onboard a plane with view lines.
  */
 const PLANE_VIEW = 'M12.6 10.8L5.8 20.6M2.8 15.1L9.8 14.9L12 21.5M3.4 19.8L6.6 19.4L7.4 22.6M12.6 10.8L12.7 3.8M12.6 10.8L19.1 8.3';
 const ICONS = {
-  fpv: PLANE_VIEW,
+  fpv: 'M8.5 5.5h-2v13h2M6.5 12H8M15.5 5.5h2v13h-2M17.5 12H16M12 9v6M9.5 12h5',
   onboard: PLANE_VIEW,
-  cockpit: 'M3 17h18M4.5 17a7.5 7.5 0 0 1 15 0M12 17l3.6-5M12 9.5v1.5M6.6 11.6l1 1M17.4 11.6l-1 1M7 20.5h10',
-  chase: 'M20 3.1L11.5 13.3M8.7 6.9L16.5 7.3L18.3 14.9M8.9 12.1L12.5 12.1L13.1 15.6M9.6 15.6L8 17.4M6.8 19L5.6 20.3',
-  ground: 'M6 11h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM15.5 11V3M8.5 16.2a1.5 1.5 0 1 0 .01 0M15.5 16.2a1.5 1.5 0 1 0 .01 0',
+  cockpit: 'M6.2 6.2C4.4 9 4.4 14.5 8 15.2h8c3.6-.7 3.6-6.2 1.8-9M12 15.2V20M9.5 11.5h5',
+  chase: 'M14.2 15a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 1 1 4.4 0M12 12.8V5.5M8.8 10.2h6.4M9.8 15L3.2 13.4M14.2 15l6.6-1.6',
+  ground: 'M8.5 3.5h7a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM12 9.5v2M6.5 11.5h11a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2zM9.5 16a1.2 1.2 0 1 0-2.4 0 1.2 1.2 0 1 0 2.4 0M16.9 16a1.2 1.2 0 1 0-2.4 0 1.2 1.2 0 1 0 2.4 0M11.2 16h1.6',
 };
 const viewIcon = (v: View) => ICONS[props.fpv && v === 'cockpit' ? 'fpv' : v];
 const nextSpeed = () => { speed.value = props.speeds[(props.speeds.indexOf(speed.value) + 1) % props.speeds.length]; };
@@ -55,6 +59,14 @@ const resetName = () => (props.training ? t.inGame.restartLesson : props.race ? 
     <button :aria-label="t.inGame.viewNow(viewName(view))" @click="view = nextView(view, views)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="viewIcon(view)" /></svg>
       <kbd v-if="keyHints">{{ keyLabel(keyHints.view) }}</kbd>
+    </button>
+    <button
+      v-if="assist && !training && !assistBySwitch"
+      :aria-label="t.inGame.modeNow(t.assists[assist].name)"
+      @click="emit('cycleAssist')"
+    >
+      <span class="mode">{{ t.assists[assist].name }}</span>
+      <kbd v-if="keyHints">{{ keyLabel(keyHints.flightMode) }}</kbd>
     </button>
     <button :aria-label="t.inGame.speedNow(`${speed}×`)" :aria-pressed="speed > 1" @click="nextSpeed">
       <span class="speed">{{ speed }}×</span>
@@ -91,6 +103,7 @@ kbd { margin-left: 0; }
 }
 .qb button[aria-pressed="true"] { border-color: #ffd34d; color: #ffd34d; }
 .speed { min-width: 22px; font-weight: 700; text-align: center; }
+.mode { font-weight: 700; }
 svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Phones: icons only on the quick buttons, no key hints. */

@@ -34,13 +34,11 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
               a small FPV camera on the model; it leaves the view button (Frank, 2026-12-21).
       - [ ] Fine-tune camera views per aircraft.
       - [ ] Check portrait and landscape.
-      - [ ] The change-view icons are confusing, except FPV's, which works (2026-12-18, Frank).
 - [ ] Graphics presets: add each as it arrives:
       - [ ] Shadows.
       - [ ] View distance.
       - [ ] Vegetation rings (TREES.md).
       - [ ] Texture quality.
-- [ ] An easier way to change mode from the OSD (2026-12-18, Frank).
 - [ ] Drone OSD:
       - [ ] Check it in flight, on a phone in both orientations and with the sizes in the
         layout editor.
