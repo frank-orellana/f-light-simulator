@@ -7,7 +7,7 @@ import {
 import { checklistFor } from '@f-light/core/checklists';
 import { selectRealism } from '@f-light/core/profile';
 import { ComponentAirplane } from '@f-light/core/airplane';
-import { defaultMenuChannel, NEUTRAL, type Controls, type StickMode } from '@f-light/core/input';
+import { AUX_CONTROLS, CONTROL_NAMES, defaultMenuChannel, NEUTRAL, type AuxName, type Controls, type InputName, type StickMode } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, type LookMode } from '@f-light/core/look';
 import type { Quat, Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates } from '@f-light/core/keys';
@@ -299,8 +299,9 @@ function openVrGuide() {
   vrGuideOpen.value = true;
   vrGuideHeld = true;
 }
-/** What the guide names on the remotes: the flying controls, then the buttons the game uses. */
-const XR_GUIDE_INPUTS = ['throttle', 'yaw', 'pitch', 'roll', 'menu', 'view'] as const;
+/** What the guide names on the remotes: the flying controls, then every other action the setup binds. */
+const XR_GUIDE_INPUTS: InputName[] = [...CONTROL_NAMES, ...(Object.keys(AUX_CONTROLS) as AuxName[])];
+const guidePart = (name: InputName) => (t.vrGuide.parts as Partial<Record<InputName, string>>)[name] ?? t.auxControls[name as AuxName] ?? name;
 /** Each part of a remote by its xr-standard channel (axes 2 and 3 the stick; buttons from 4: trigger, grip, -, stick press, X/A, Y/B; the Quest's Menu 16). */
 const XR_PARTS: Record<number, RemotePart> = { 2: 'stick', 3: 'stick', 4: 'trigger', 5: 'grip', 7: 'stick', 8: 'low', 9: 'high', 16: 'system' };
 /** The guide: both remotes drawn, each part named from the player's setup and the game's own uses. */
@@ -312,7 +313,7 @@ function vrGuide(): VrCard {
     if (!list.includes(text)) list.push(text);
   };
   for (const name of XR_GUIDE_INPUTS) {
-    for (const { hand, binding } of xrSource.bindings(name)) add(hand, XR_PARTS[binding.channel], t.vrGuide.parts[name]);
+    for (const { hand, binding } of xrSource.bindings(name)) add(hand, XR_PARTS[binding.channel], guidePart(name));
   }
   for (const hand of ['left', 'right'] as const) {
     add(hand, 'trigger', t.vrGuide.parts.choose);
