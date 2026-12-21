@@ -54,6 +54,7 @@ import { createXrRemotes, xrRemotes } from './input/xrRemotes';
 import { canEnterVr, enterVr } from './render/xr';
 import { createDroneFrames } from './ui/osd/droneFrame';
 import type { VrCard, VrLine, VrRemoteCue } from './render/xrPanels';
+import type { RemoteHand, RemotePart } from './render/xrRemotesDrawing';
 import { raceDelta, raceTime } from './ui/raceTime';
 import { flightRows } from './ui/osd/flightRows';
 import { createTouchSticks } from './input/touch';
@@ -298,22 +299,32 @@ function openVrGuide() {
   vrGuideOpen.value = true;
   vrGuideHeld = true;
 }
-const XR_GUIDE_CONTROLS = ['throttle', 'yaw', 'pitch', 'roll'] as const;
-/** The guide: what each control is on, from the player's setup, and how to get around. */
+/** What the guide names on the remotes: the flying controls, then the buttons the game uses. */
+const XR_GUIDE_INPUTS = ['throttle', 'yaw', 'pitch', 'roll', 'menu', 'view'] as const;
+/** Each part of a remote by its xr-standard channel (axes 2 and 3 the stick; buttons from 4: trigger, grip, -, stick press, X/A, Y/B; the Quest's Menu 16). */
+const XR_PARTS: Record<number, RemotePart> = { 2: 'stick', 3: 'stick', 4: 'trigger', 5: 'grip', 7: 'stick', 8: 'low', 9: 'high', 16: 'system' };
+/** The guide: both remotes drawn, each part named from the player's setup and the game's own uses. */
 function vrGuide(): VrCard {
-  const controls = XR_GUIDE_CONTROLS.flatMap((control): VrLine[] => {
-    const cues = remoteCuesFor(control, control === 'throttle' ? 1 : 0);
-    return cues.length ? [{ text: t.vrGuide.control(t.vrGuide.controls[control], cues.map(remoteCueText).join(' · ')), tone: 'plain' }] : [];
-  });
+  const labels: Record<RemoteHand, Partial<Record<RemotePart, string[]>>> = { left: {}, right: {} };
+  const add = (hand: string, part: RemotePart | undefined, text: string) => {
+    if ((hand !== 'left' && hand !== 'right') || !part) return;
+    const list = (labels[hand][part] ??= []);
+    if (!list.includes(text)) list.push(text);
+  };
+  for (const name of XR_GUIDE_INPUTS) {
+    for (const { hand, binding } of xrSource.bindings(name)) add(hand, XR_PARTS[binding.channel], t.vrGuide.parts[name]);
+  }
+  for (const hand of ['left', 'right'] as const) {
+    add(hand, 'trigger', t.vrGuide.parts.choose);
+    add(hand, 'grip', t.vrGuide.parts.move);
+  }
+  const joined = (hand: RemoteHand) => Object.fromEntries(Object.entries(labels[hand]).map(([part, list]) => [part, list!.join(' · ')]));
   return {
-    title: t.vrGuide.title, sub: t.vrGuide.sub, head: { text: t.vrGuide.head, tone: 'plain' },
-    lines: [
-      ...controls,
-      { text: t.vrGuide.pause, tone: 'dim' },
-      { text: t.vrGuide.choose, tone: 'dim' },
-      { text: t.vrGuide.move, tone: 'dim' },
-      { text: t.vrGuide.start, tone: 'ok' },
-    ],
+    title: t.vrGuide.title, sub: '', head: { text: t.vrGuide.start, tone: 'ok' }, lines: [],
+    sheet: {
+      labels: { left: joined('left'), right: joined('right') },
+      titles: { left: { top: t.vrGuide.leftTop, side: t.vrGuide.leftSide }, right: { top: t.vrGuide.rightTop, side: t.vrGuide.rightSide } },
+    },
   };
 }
 /** The stick held up or down moves the pick once, then again this often, ms. */

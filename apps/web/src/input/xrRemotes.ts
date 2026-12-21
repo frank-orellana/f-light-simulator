@@ -6,7 +6,7 @@
 import { shallowRef } from 'vue';
 import { mappingFromLayout } from '@f-light/core/controllers/match';
 import { SEED_DB } from '@f-light/core/controllers/seed';
-import { CONTROL_NAMES, InputArbiter, readControls, type Binding, type ControlName, type Controls, type Mapping, type SourceReading, type StickMode, type SwitchSteps } from '@f-light/core/input';
+import { CONTROL_NAMES, InputArbiter, readControls, type Binding, type ControlName, type Controls, type InputName, type Mapping, type SourceReading, type StickMode, type SwitchSteps } from '@f-light/core/input';
 import { mappingInMode, type Profile } from '@f-light/core/profile';
 import { knownFor } from './knownControllers';
 import type { InputSource } from './sources';
@@ -51,7 +51,7 @@ export function createXrRemotes(profile: () => Profile, testDefaults: () => bool
     attach(s: XRSession): void;
     detach(): void;
     /** Which hand's input flies control, and how (for the lesson's arrow on that remote). */
-    bindings(control: ControlName): { hand: XrRemote['hand']; binding: Binding }[];
+    bindings(control: InputName): { hand: XrRemote['hand']; binding: Binding }[];
   } = {
     attach(s) { session = s; },
     detach() { session = null; xrRemotes.value = []; arbiter.reset(); steps.clear(); },

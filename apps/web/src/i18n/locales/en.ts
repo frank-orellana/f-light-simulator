@@ -25,13 +25,12 @@ export const en = {
   // The menu over the paused flight in VR (render/xrPanels.ts). view: the next view's name.
   vrGuide: {
     title: 'Your remotes',
-    sub: 'How to fly and get around in VR',
-    head: 'Fly with both hands, as with an RC radio',
-    controls: { throttle: 'Power', yaw: 'Turn left and right (yaw)', pitch: 'Nose up and down (pitch)', roll: 'Bank left and right (roll)' },
-    control: (name: string, how: string) => `${name}: ${how}`,
-    pause: 'Menu button (left remote): pause. The pause menu changes the view, recentres it, restarts and leaves VR.',
-    choose: 'In a menu: point a remote at it and pull its trigger, or push a stick up or down and right.',
-    move: 'Point at a board and hold the grip to move it.',
+    // Each part's name on the drawing: what it does.
+    parts: {
+      throttle: 'Power', yaw: 'Turn the nose', pitch: 'Nose up and down', roll: 'Bank',
+      menu: 'Pause', view: 'Change view', choose: 'Choose in menus', move: 'Hold: move a board',
+    },
+    leftTop: 'LEFT · FROM ABOVE', leftSide: 'LEFT · SIDE', rightTop: 'RIGHT · FROM ABOVE', rightSide: 'RIGHT · SIDE',
     start: 'Pull a trigger to start flying.',
   },
   vrMenu: {

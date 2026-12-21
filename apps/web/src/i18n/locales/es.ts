@@ -26,13 +26,11 @@ export const es: Messages = {
   // El menú sobre el vuelo en pausa en RV (render/xrPanels.ts). view: el nombre de la vista siguiente.
   vrGuide: {
     title: 'Tus controles',
-    sub: 'Cómo volar y moverte en RV',
-    head: 'Vuela con las dos manos, como con una emisora RC',
-    controls: { throttle: 'Potencia', yaw: 'Girar a izquierda y derecha (guiñada)', pitch: 'Morro arriba y abajo (cabeceo)', roll: 'Inclinar a izquierda y derecha (alabeo)' },
-    control: (name: string, how: string) => `${name}: ${how}`,
-    pause: 'Botón Menú (control izquierdo): pausa. El menú de pausa cambia la vista, la recentra, reinicia y sale de RV.',
-    choose: 'En un menú: apunta con un control y aprieta su gatillo, o mueve una palanca arriba o abajo y a la derecha.',
-    move: 'Apunta a un panel y mantén el agarre para moverlo.',
+    parts: {
+      throttle: 'Potencia', yaw: 'Girar el morro', pitch: 'Morro arriba y abajo', roll: 'Alabear',
+      menu: 'Pausa', view: 'Cambiar vista', choose: 'Elegir en menús', move: 'Mantener: mover un panel',
+    },
+    leftTop: 'IZQUIERDO · DESDE ARRIBA', leftSide: 'IZQUIERDO · LADO', rightTop: 'DERECHO · DESDE ARRIBA', rightSide: 'DERECHO · LADO',
     start: 'Aprieta un gatillo para empezar a volar.',
   },
   vrMenu: {

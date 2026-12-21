@@ -21,7 +21,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { drawDroneOsd, type DroneOsdFrame } from '../ui/osd/droneOsd';
-import { drawRemotes } from './xrRemotesDrawing';
+import { drawRemotes, drawRemotesSheet, type RemoteHand, type RemotePart, type RemoteView } from './xrRemotesDrawing';
 import type { FlightRow } from '../ui/osd/flightRows';
 
 /** The menu over the paused flight: its items, the one picked, and how to pick. */
@@ -53,6 +53,8 @@ export interface VrCard {
   progress?: number;
   /** The remotes drawn beside the text, what to move lit; and their names. */
   remotes?: { cues: readonly VrRemoteCue[]; left: string; right: string };
+  /** Both remotes, each part labelled (the remotes' guide): drawn under the title, in place of the lines. */
+  sheet?: { labels: Record<RemoteHand, Partial<Record<RemotePart, string>>>; titles: Record<RemoteHand, Record<RemoteView, string>> };
 }
 
 /**
@@ -335,6 +337,10 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   function drawCard(l: VrCard, on = card) {
     const { ctx, w, h } = on;
     backdrop(ctx, w, h);
+    if (l.sheet) {
+      drawSheetCard(l, on);
+      return;
+    }
     // The remotes, when shown, take the card under the words, its whole width.
     const pad = 44, width = w - 2 * pad;
     ctx.textAlign = 'left';
@@ -376,6 +382,29 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       ctx.roundRect(pad, top, Math.max(20, (w - 2 * pad) * Math.min(1, l.progress)), 20, 10);
       ctx.fill();
     }
+    on.texture.update();
+  }
+
+  /** The remotes' guide: the title, the remotes' sheet, and the head (how to go on) under it. */
+  function drawSheetCard(l: VrCard, on: typeof card) {
+    const { ctx, w, h } = on;
+    const pad = 36, top = pad + 64, bottom = h - pad - 56;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = WHITE;
+    fitText(ctx, l.title, pad, pad + 44, w - 2 * pad, 46, 700);
+    // The sheet keeps its shape (1200 by 840), centred in the room.
+    const room = Math.min(w - 2 * pad, (bottom - top) * 1200 / 840);
+    const sw = room, sh = room * 840 / 1200;
+    ctx.save();
+    ctx.translate((w - sw) / 2, top + (bottom - top - sh) / 2);
+    ctx.scale(sw / 1200, sh / 840);
+    const none = new Set<RemotePart>();
+    drawRemotesSheet(ctx, 1200, 840, l.sheet!.labels, { left: none, right: none }, l.sheet!.titles);
+    ctx.restore();
+    ctx.fillStyle = TONES[l.head.tone];
+    ctx.textAlign = 'center';
+    fitText(ctx, l.head.text, w / 2, h - pad - 12, w - 2 * pad, 40, 700);
+    ctx.textAlign = 'left';
     on.texture.update();
   }
 
