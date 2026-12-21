@@ -299,6 +299,18 @@ test('seed import never overwrites the owner', async () => {
   assert.equal(again.db.inputs[0].status, 'tested');
 });
 
+test('one controller\'s seed: its model, inputs, connections and layouts only', async () => {
+  const { seedImport, seedOfModel } = await import('../src/controllers/edit.ts');
+  const id = 'meta-quest-3-touch-plus-left';
+  const one = seedOfModel(SEED_DB, id);
+  assert.deepEqual(one.models.map((m) => m.id), [id]);
+  assert.ok(one.inputs.length > 0 && one.inputs.every((i) => i.modelId === id));
+  assert.ok(one.layouts.length > 0 && one.connections.every((c) => c.modelId === id));
+  const r = seedImport(emptyDb(), one);
+  assert.ok(validateDb(r.db).ok);
+  assert.equal(r.db.models.length, 1);
+});
+
 test('only shipped layouts, their models and shipped issues go into the game', async () => {
   const { shippedDb } = await import('../src/controllers/edit.ts');
   assert.deepEqual(shippedDb(SEED_DB), emptyDb());

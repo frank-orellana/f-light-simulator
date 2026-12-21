@@ -117,6 +117,11 @@ const merge = (from: string, into: string, inputs: Record<string, string | null>
   window.history.replaceState({ cdb: plain(page.value) }, '');
 }, ux.merge.done);
 const loadSeed = () => run(async () => { const r = await api.seed(); tell(tr.seedLoaded(r.written, r.kept)); });
+/** One controller's looked-up data, from its page. */
+const loadSeedOf = (modelId: string) => run(async () => {
+  const r = await api.seed(modelId);
+  tell(r.written || r.kept ? tr.seedLoaded(r.written, r.kept) : tr.seedNoneFor);
+});
 const loadSeen = async () => { try { seen.value = await api.seen(); } catch (e) { tell(why(e), true); } };
 
 onMounted(load);
@@ -410,7 +415,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
       <ModelPage
         v-else-if="db && page.page === 'model'"
         :db="db" :model-id="page.id" :pads="pads" :sys="sys" :busy="busy" :seen="seen"
-        @save="save" @save-many="saveMany" @remove="(k: RecordKind, id: string) => { remove(k, id); if (k === 'model') back(); }"
+        @save="save" @save-many="saveMany" @load-seed="loadSeedOf" @remove="(k: RecordKind, id: string) => { remove(k, id); if (k === 'model') back(); }"
         @capture="(layoutId: string, pad: number) => go({ page: 'capture', layoutId, pad })"
         @pause="(on: boolean, pad: number) => (on ? nav.paused.add(pad) : nav.paused.delete(pad))"
         @live="(pad: number | null) => (nav.shown = pad)"

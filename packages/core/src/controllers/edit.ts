@@ -74,6 +74,19 @@ export function removeRecord(db: ControllerDb, kind: RecordKind, id: string): { 
  *  looked up. Anything the owner edited, tested or shipped stays as it is. */
 export const seedMayReplace = (r: AnyRecord) => r.editedBy === 'seed' && (r.status === 'guessed' || r.status === 'looked_up');
 
+/** The seed's records for one controller: the model, its inputs and connections, their layouts. */
+export function seedOfModel(seed: ControllerDb, modelId: string): ControllerDb {
+  const connections = seed.connections.filter((c) => c.modelId === modelId);
+  const connIds = new Set(connections.map((c) => c.id));
+  return {
+    models: seed.models.filter((m) => m.id === modelId),
+    inputs: seed.inputs.filter((i) => i.modelId === modelId),
+    connections,
+    layouts: seed.layouts.filter((l) => connIds.has(l.connectionId)),
+    issues: [],
+  };
+}
+
 /** What a seed import writes: records that are new, or that the seed wrote and nobody since. */
 export function seedImport(current: ControllerDb, seed: ControllerDb): { db: ControllerDb; written: Entry[]; kept: number } {
   const written: Entry[] = [];

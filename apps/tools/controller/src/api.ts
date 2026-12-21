@@ -41,7 +41,8 @@ export const api = {
   }),
   all: () => call<ControllerDb>(''),
   seen: () => call<Seen[]>('/seen'),
-  seed: () => call<{ written: number; kept: number }>('/seed', { method: 'POST' }),
+  /** modelId: only that controller's looked-up records. */
+  seed: (modelId?: string) => call<{ written: number; kept: number }>(modelId ? `/seed?model=${encodeURIComponent(modelId)}` : '/seed', { method: 'POST' }),
   put: <T extends AnyRecord>(kind: RecordKind, record: T) => call<T>(`/records/${kind}`, sendJson('PUT', record)),
   remove: (kind: RecordKind, id: string) => call<{ removed: number }>(`/records/${kind}?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
   imageUrl: (modelId: string, updatedAt = 0) => `${BASE}/images/${encodeURIComponent(modelId)}?v=${updatedAt}`,

@@ -4,7 +4,7 @@
 import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { validateDb, validateModel, validateInput, validateConnection, validateLayout, validateIssue } from '@f-light/core/controllers/db';
-import { putRecord, removeRecord, RECORD_KINDS, seedImport, shippedDb, type Entry, type RecordKind } from '@f-light/core/controllers/edit';
+import { putRecord, removeRecord, RECORD_KINDS, seedImport, seedOfModel, shippedDb, type Entry, type RecordKind } from '@f-light/core/controllers/edit';
 import { SEED_DB } from '@f-light/core/controllers/seed';
 import type { AppDeps } from '../app.ts';
 import { viewReport } from '../stores/events.ts';
@@ -106,10 +106,12 @@ export function controllerRoutes({ stores, now, controllerAccess }: AppDeps) {
   });
 
   // Adds the looked-up seed: new records, and seed records nobody has changed since.
+  // ?model=<id>: only that controller's (its model, inputs, connections and layouts).
   app.post('/seed', async (c) => {
     const seed = validateDb(SEED_DB, { seed: true });
     if (!seed.ok) return c.json({ error: 'invalid_seed', detail: seed.error }, 500);
-    const { db, written, kept } = seedImport(await store.all(), seed.value);
+    const model = c.req.query('model');
+    const { db, written, kept } = seedImport(await store.all(), model ? seedOfModel(seed.value, model) : seed.value);
     const check = validateDb(db);
     if (!check.ok) return c.json({ error: 'conflict', detail: check.error }, 409);
     await store.put(written);
