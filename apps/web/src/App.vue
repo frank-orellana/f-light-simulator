@@ -7,7 +7,8 @@ import {
 import { checklistFor } from '@f-light/core/checklists';
 import { selectRealism } from '@f-light/core/profile';
 import { ComponentAirplane } from '@f-light/core/airplane';
-import { AUX_CONTROLS, CONTROL_NAMES, defaultMenuChannel, NEUTRAL, type AuxName, type Controls, type InputName, type StickMode } from '@f-light/core/input';
+import { inUnits, osdClock } from '@f-light/core/instruments';
+import { AUX_CONTROLS, CONTROL_NAMES, defaultMenuChannel, NEUTRAL, sticksFor, toStick, type AuxName, type Controls, type InputName, type StickMode } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, type LookMode } from '@f-light/core/look';
 import type { Quat, Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates } from '@f-light/core/keys';
@@ -57,6 +58,7 @@ import { canEnterVr, enterVr } from './render/xr';
 import { createDroneFrames } from './ui/osd/droneFrame';
 import type { VrCard, VrLine, VrRemoteCue } from './render/xrPanels';
 import type { RemoteHand, RemotePart } from './render/xrRemotesDrawing';
+import type { VrRadio } from './render/xrRadio';
 import { raceDelta, raceTime } from './ui/raceTime';
 import { flightRows } from './ui/osd/flightRows';
 import { createTouchSticks } from './input/touch';
@@ -536,6 +538,26 @@ function chooseVr(item: VrItem) {
   else if (item === 'resetView') recentreView();
   flying.value = true;
 }
+/**
+ * The RC pilot's transmitter in VR's Ground view, when the OSD's radio is on: its gimbals and
+ * the telemetry the flat radio shows (ui/osd/OsdRadioScreen.vue), without the video.
+ */
+function vrRadio(): VrRadio | undefined {
+  const osd = profile.value.osd;
+  if (view.value !== 'ground' || !osd.show.radioScreen) return undefined;
+  const [left, right] = sticksFor(profile.value.stickMode).map((axes) => {
+    const p = toStick(axes, controls);
+    return { x: Math.round(p.x * 50) / 50, y: Math.round(p.y * 50) / 50 };
+  });
+  const u = inUnits(osd.units), alt = u.height(status.height), spd = u.speed(status.speed);
+  const lines = osdCategory.value === 'airplane' ? [
+    ...(status.volts > 0 ? [`${t.osd.telemetry.volts} ${status.volts.toFixed(1)}V`, `${t.osd.telemetry.current} ${status.amps.toFixed(1)}A`] : []),
+    `${t.osd.telemetry.alt} ${alt.value.toFixed(0)}${alt.unit}`,
+    `${t.osd.telemetry.speed} ${spd.value.toFixed(0)}${spd.unit}`,
+    osdClock(status.flyTime),
+  ] : [osdClock(status.flyTime)];
+  return { gimbals: [left, right], lines };
+}
 /** Each frame in VR: what the boards show, and the menu's picking. input: the controls as read. */
 function stepVrPanels(input: Controls) {
   if (!renderer) return;
@@ -583,6 +605,7 @@ function stepVrPanels(input: Controls) {
     // Paused, the menu is what is read: the lesson's card, following the head, would cross it.
     card: paused ? undefined : card,
     fade: trainingSnapshot.value?.fade,
+    radio: open ? undefined : vrRadio(),
     menu: open ? {
       title: paused ? t.vrMenu.title : card!.head.text,
       items: items.map(vrItemLabel),

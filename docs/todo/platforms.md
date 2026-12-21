@@ -171,13 +171,15 @@ before building further.
               of the remotes (TRAINING.md, "Your controller").
               All five built 2026-12-21, untried on a headset. Still to do: keep where a board
               was moved for the next session; the setting for throttle on the stick.
-        - [ ] The radio in VR's Ground view (Frank, 2026-12-21: "if it's not too costly"). The
+        - [P] The radio in VR's Ground view (Frank, 2026-12-21: "if it's not too costly"). The
               flat screen's radio draws the aircraft's onboard camera, a second render of the
               scene (`render/radioScreen.ts`); in VR it is off (`scene.ts`, `radio.update(vr ?
               null …)`), the Quest already short of 72 fps. Cheap first: the transmitter on a
               board in the hands (or the real remotes' place), with its gimbals and the
               telemetry line, no video. The video after single-pass stereo or a cheaper radio
               pass, measured on the Quest (`pnpm stats`, "high VR").
+              Done cheap (`render/xrRadio.ts`): a board low in front, gimbals and telemetry, the
+              grip moves it; untried on the headset. Left: the video.
       - [P] Headset cameras for Ground and Cockpit: the headset rides a seat per view (the
         pilot's spot, or the eye on the aircraft); Reset view recentres. Untried on a headset.
       - [P] No Chase view (motion sickness): left out of the views in VR; a crash from on board
