@@ -433,6 +433,18 @@ Same editor, a second layer: **map objects** next to the track.
 - **Drawing.** Objects of one kind are thin instances of one mesh; static, frozen; they
   join the shadow casters and the graphics presets' detail like buildings.
 
+- **Built in core (2026-12-21, `props.ts`, tests in `test/props.test.ts`; nothing drawn or in
+  the physics yet).** The catalogue `PROPS` (kinds `kartTrack`, `pitLane`, `footpath`, `kerb`,
+  `tyreWall`, `footbridge`, `pillar`, each with its model files, source, licence and credit,
+  checked by `catalogueProblems`); `MapObject` and `RoadPiece` (a centreline of points, each with
+  its height, bank and width) in the objects file, `src/data/maps/<map>/objects.json`, read by
+  `parseMapObjects`, which lists every problem. `objectBoxes` gives every object's and road's
+  collision boxes in world axes (road boxes have their top on the centreline and an underside
+  their kind's thickness below it, so a raised stretch is a deck open below), `boxStructure`
+  makes one a `Structure` for `fieldWorld`, `roadEdges` gives the banked edges for the ribbon's
+  mesh and the kerbs, and `levelsAt` and `headroomAt` give the levels to snap to and the room
+  under a deck. An example with the overpass: `test/cases/karting-overpass.objects.json`.
+
 ### Requirements from Frank (2026-12-21)
 
 The map editor lives in the track builder (one editor, not a second tool), and it is used a
