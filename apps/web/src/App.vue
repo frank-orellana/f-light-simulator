@@ -365,7 +365,7 @@ function vrDroneOsd() {
 function vrLesson(): VrCard | undefined {
   const s = trainingSnapshot.value;
   if (!s) return undefined;
-  const copy = trainingCopy(s, trainingInputKind.value, profile.value.stickMode);
+  const copy = trainingCopy(s, trainingInputKind.value, profile.value.stickMode, remoteCuesFor);
   if (s.phase === 'lesson_complete') {
     const { grade } = s;
     const secs = Math.max(0, Math.round(s.elapsed));
@@ -383,6 +383,16 @@ function vrLesson(): VrCard | undefined {
     };
   }
   const running = s.phase === 'running';
+  if (s.hud === 'minimal') {
+    // "Your controller": the action's name, the big message, the label to watch, the remote.
+    const cues = running ? vrRemoteCues() : [];
+    const banner = s.phase === 'failed' ? copy.fail : copy.banner;
+    return {
+      title: copy.prompt, sub: '', head: { text: banner, tone: s.phase === 'failed' ? 'bad' : 'plain' },
+      lines: copy.tag ? [{ text: copy.tag, tone: 'dim' }] : [],
+      remotes: cues.length ? { cues, left: t.vrMenu.leftRemote, right: t.vrMenu.rightRemote } : undefined,
+    };
+  }
   const head: VrLine = s.phase === 'step_complete' ? { text: t.training.stepComplete, tone: 'ok' }
     : s.phase === 'failed' ? { text: s.failResetIn > 0 ? `${copy.fail} ${t.training.restartingIn(s.failResetIn)}` : copy.fail, tone: 'bad' }
       : { text: copy.prompt, tone: 'plain' };
@@ -540,7 +550,7 @@ function stepVrPanels(input: Controls) {
   const card = vrLesson() ?? vrRace();
   const drone = open ? undefined : vrDroneOsd();
   renderer.setVrPanels({
-    rows: drone ? [] : flightRows(profile.value.osd, status, controls),
+    rows: drone || lessonMinimal.value ? [] : flightRows(profile.value.osd, status, controls),
     drone,
     alert: open ? undefined : vrAlert(),
     cue: open ? undefined : vrCue(),
@@ -595,6 +605,10 @@ async function restoreAccount() {
 
 let trainingRunner: TrainingRunner | null = null;
 const trainingSnapshot = ref<TrainingSnapshot | null>(null);
+// The pause menu opened: a lesson's step teaching it passes ("Your controller").
+watch(flying, (now) => { if (!now) trainingRunner?.notePause(); });
+/** The lesson shows no flight readouts (the player watches the aircraft). */
+const lessonMinimal = computed(() => trainingSnapshot.value?.hud === 'minimal');
 const trainingUnlocked = ref<AchievementSpec[]>([]);
 const trainingComplete = computed(() => trainingSnapshot.value?.phase === 'lesson_complete');
 let trainingUserChangedView = false;
@@ -1662,7 +1676,8 @@ function frame(elapsed: number) {
   // A standing start holds the controls at idle through the countdown.
   const flightControls = trainingRunner && running ? trainingRunner.filterControls(controls, session.aircraft.state, stepDt)
     : raceSnapshot.value?.holdControls ? NEUTRAL : controls;
-  session.update(stepDt, flightControls, running);
+  // A lesson's step can hold the world still while it shows a control (the controls still read).
+  session.update(stepDt, flightControls, running && !trainingSnapshot.value?.freeze);
   taxiing.value = realisticPlane.value && session.aircraft.state.onGround;
   if (raceRunner) {
     const time = session.sim.time;
@@ -2120,7 +2135,7 @@ onErrorCaptured((_err, instance) => {
   <DebugPanel v-if="debug && flying && !previewSlug" :state="() => session.aircraft.state" :controls="controls" />
 
   <Osd
-    v-if="(flying && !previewSlug) || editingLayout" :osd="profile.osd" :aircraft="osdAircraft" :editing="editingLayout" :view="view"
+    v-if="(flying && !previewSlug && !lessonMinimal) || editingLayout" :osd="profile.osd" :aircraft="osdAircraft" :editing="editingLayout" :view="view"
     :hide-crash="!!trainingSnapshot" :race-crash="raceCrash" :lesson="!!trainingSnapshot"
     :leaving="leavingLayout" :race="raceSnapshot && !raceDone ? raceSnapshot : undefined" :race-pb="racePb?.bestLap"
     :stick-mode="profile.stickMode"

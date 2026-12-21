@@ -13,20 +13,27 @@ const props = defineProps<{
 const emit = defineEmits<{ retryStep: []; restartLesson: []; skipStep: [] }>();
 
 const copy = computed(() => trainingCopy(props.snapshot, props.inputKind, props.stickMode));
+/** "Your controller" (docs/TRAINING.md): a small card (the action's name), the big banner instead of lines. */
+const minimal = computed(() => props.snapshot.hud === 'minimal');
+/** The big message: the step's banner, or what went wrong. */
+const banner = computed(() => (props.snapshot.phase === 'failed' ? copy.value.fail : copy.value.banner));
 </script>
 
 <template>
   <aside
     v-if="snapshot.phase !== 'lesson_complete'"
     class="training-hud"
-    :class="snapshot.phase"
+    :class="[snapshot.phase, { minimal }]"
     role="status"
     aria-live="polite"
   >
     <div class="top">
-      <span class="lesson">{{ copy.lesson }}</span>
-      <span class="step">{{ copy.step }}</span>
-      <span class="timer">{{ copy.timer }}</span>
+      <span v-if="minimal" class="lesson">{{ copy.prompt }}</span>
+      <template v-else>
+        <span class="lesson">{{ copy.lesson }}</span>
+        <span class="step">{{ copy.step }}</span>
+        <span class="timer">{{ copy.timer }}</span>
+      </template>
       <div class="actions">
         <button type="button" :aria-label="t.training.retryStep" :title="t.training.retryStep" @click="emit('retryStep')">
           <span class="wid">{{ t.training.retryStep }}</span><span class="nar" aria-hidden="true">↺</span>
@@ -43,6 +50,9 @@ const copy = computed(() => trainingCopy(props.snapshot, props.inputKind, props.
       </div>
     </div>
 
+    <!-- Until the labels are on the airplane itself (docs/TRAINING.md, build order 4). -->
+    <p v-if="minimal" class="hint-line">{{ copy.tag }}</p>
+    <template v-else>
     <p v-if="snapshot.phase === 'step_complete'" class="prompt done">{{ t.training.stepComplete }}</p>
     <p v-else-if="snapshot.phase === 'failed'" class="prompt fail" role="alert">
       {{ copy.fail }}
@@ -64,7 +74,13 @@ const copy = computed(() => trainingCopy(props.snapshot, props.inputKind, props.
       <div class="bar"><span :style="{ width: `${Math.round(snapshot.stepProgress * 100)}%` }" /></div>
       <span v-if="copy.detail" class="detail">{{ copy.detail }}</span>
     </div>
+    </template>
   </aside>
+
+  <div v-if="snapshot.fade > 0" class="scene-fade" :style="{ opacity: snapshot.fade }" aria-hidden="true" />
+  <Transition name="banner">
+    <p v-if="banner" :key="banner" class="banner" role="status" aria-live="assertive">{{ banner }}</p>
+  </Transition>
 
   <div
     v-if="snapshot.phase === 'running' && snapshot.liveCue && copy.live"
@@ -78,6 +94,17 @@ const copy = computed(() => trainingCopy(props.snapshot, props.inputKind, props.
 </template>
 
 <style scoped>
+/* "Your controller": the big message, the scene change's fade. */
+.banner {
+  position: fixed; left: 50%; top: 16vh; transform: translateX(-50%); z-index: 6;
+  margin: 0; max-width: min(90vw, 26em); text-align: center; pointer-events: none;
+  font-family: Barlow, system-ui, sans-serif; font-weight: 700; font-size: clamp(22px, 4.6vh, 44px); line-height: 1.15;
+  color: #f4f6f8; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.9);
+}
+.banner-enter-active, .banner-leave-active { transition: opacity 250ms ease; }
+.banner-enter-from, .banner-leave-to { opacity: 0; }
+.scene-fade { position: fixed; inset: 0; z-index: 5; background: #000; pointer-events: none; }
+.training-hud.minimal { min-width: 0; }
 /* Below the in-game quick buttons, so nothing covers them. */
 .training-hud {
   position: fixed;
