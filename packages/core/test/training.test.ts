@@ -761,3 +761,20 @@ test('FPV drone liveCue uses throttle power for gates and safe sink-rate/disarm 
   assert.equal(snap.liveCue?.key, 'disarmedOk');
   assert.equal(snap.liveCue?.tone, 'ok');
 });
+
+test('skipIntro starts after the intro steps, which are then not graded', async () => {
+  const { RC_PLANE_LESSONS } = await import('../src/lessons/rcPlane.ts');
+  const lesson = RC_PLANE_LESSONS.find((l) => l.id === 'rc-plane-controls')!;
+  const runner = new TrainingRunner(lesson, map, flatGround);
+  runner.skipIntro = true;
+  runner.start();
+  const snap = runner.snapshot();
+  assert.equal(snap.stepId, 'taxi-gates');
+  assert.equal(snap.pilot, null);
+  assert.ok(!snap.grade.breakdown.some((item) => item.labelKey === 'controls'));
+
+  const full = new TrainingRunner(lesson, map, flatGround);
+  full.start();
+  assert.equal(full.snapshot().stepId, 'meet-rudder');
+  assert.ok(full.snapshot().pilot, 'the pilot stands beside the airplane');
+});

@@ -21,6 +21,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
     steps: [
       {
         id: 'check-roll',
+        intro: true,
         promptKey: 'realPlaneCockpit.checkRoll',
         lockControls: ['throttle'],
         controlHint: { control: 'roll', direction: 0 },
@@ -31,6 +32,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
       },
       {
         id: 'check-pitch',
+        intro: true,
         promptKey: 'realPlaneCockpit.checkPitch',
         lockControls: ['throttle'],
         controlHint: { control: 'pitch', direction: 0 },
@@ -41,6 +43,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
       },
       {
         id: 'check-rudder',
+        intro: true,
         promptKey: 'realPlaneCockpit.checkRudder',
         lockControls: ['throttle'],
         controlHint: { control: 'yaw', direction: 0 },

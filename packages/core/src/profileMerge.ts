@@ -220,6 +220,7 @@ export function mergeProfile(
     // Once dismissed on any device, the welcome screen stays dismissed.
     showWelcome: local.showWelcome && remote.showWelcome,
     realBattery: pick(local.realBattery, remote.realBattery, base?.realBattery, localNewer),
+    skipControlsIntro: pick(local.skipControlsIntro, remote.skipControlsIntro, base?.skipControlsIntro, localNewer),
     mouseFlight: pick(local.mouseFlight, remote.mouseFlight, base?.mouseFlight, localNewer),
     lookMode: pick(local.lookMode, remote.lookMode, base?.lookMode, localNewer),
     soundVolume: pick(local.soundVolume, remote.soundVolume, base?.soundVolume, localNewer),

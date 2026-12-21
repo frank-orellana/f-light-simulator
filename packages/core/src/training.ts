@@ -279,6 +279,11 @@ export interface LessonStep {
    * without it stand at the anchor's pilot spot.
    */
   pilot?: Vec3;
+  /**
+   * Meeting the controls (which stick moves which surface), at the lesson's start: left out
+   * when the pilot asks (TrainingRunner.skipIntro), and then not graded.
+   */
+  intro?: boolean;
   /** Optional per-step camera view override on flat screens (e.g. 'chase' to inspect surfaces). */
   view?: StepView;
   /** Optional 3D arrow/glow highlighting a moving surface or prop on the aircraft. */
@@ -968,12 +973,19 @@ export class TrainingRunner {
   }
 
   /** Starts (or restarts) the lesson from step 0 and requests the initial spawn. */
+  /** Leave out the lesson's opening intro steps (meeting the controls): the pilot knows them. */
+  skipIntro = false;
+
   start(): ResolvedSpawn {
     this.elapsed = 0;
     this.attempts = 1;
     this.stepRetries = 0;
-    this.stepScores = this.lesson.steps.map(() => []);
-    this.enterStep(0, false);
+    const steps = this.lesson.steps;
+    let first = 0;
+    while (this.skipIntro && first < steps.length - 1 && steps[first].intro) first++;
+    // Left out, not failed: nothing to earn there.
+    this.stepScores = steps.map((step, i) => (i < first ? [{ labelKey: step.scoreLabelKey ?? 'step', earned: 0, possible: 0 }] : []));
+    this.enterStep(first, false);
     const spawn = this.currentCheckpoint();
     this.emit({ type: 'spawn_requested', spawn });
     return spawn;

@@ -601,6 +601,7 @@ function startTraining(choice: FlightChoice): boolean {
     (x, z) => session.sim.world.heightAt(x, z),
     nextLessonInTrack(lesson.id),
   );
+  runner.skipIntro = profile.value.skipControlsIntro;
   trainingUnlocked.value = [];
   trainingUserChangedView = false;
   lastLessonStepView = null;
@@ -1314,6 +1315,10 @@ function changeSoundVolume(volume: number) {
 }
 function changeMouseFlight(on: boolean) {
   profile.value.mouseFlight = on;
+  save();
+}
+function changeSkipControlsIntro(on: boolean) {
+  profile.value.skipControlsIntro = on; // from the next lesson started
   save();
 }
 function changeRealBattery(on: boolean) {
@@ -2083,7 +2088,7 @@ onErrorCaptured((_err, instance) => {
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @account-change="setSignedInAccount" @sync-account="syncingProfileStore.syncNow(profile)"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @skip-controls-intro="changeSkipControlsIntro" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />
