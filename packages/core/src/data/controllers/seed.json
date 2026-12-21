@@ -3938,13 +3938,13 @@
    "order": 9,
    "actions": [
     {
-     "name": "reset",
+     "name": "menu",
      "status": "guessed",
      "sources": [
       {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+       "kind": "app",
+       "at": "2026-12-21",
+       "note": "Pause, as in Quest apps. On reset each press restarted the lesson step and recentred the view (owner, Quest 3, 2026-12-21); reset is in the pause menu."
       }
      ]
     }
