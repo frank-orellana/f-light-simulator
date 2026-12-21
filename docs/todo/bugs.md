@@ -12,9 +12,6 @@ Known issues, to deal with later:
       video, fixed on 2026-12-15 (DONE.md). See TREES.md, Steps 1 and 2.
       RC view measured again on 2026-12-15: Quest 3 High 64, Medium 90 (its cap). Budget phone
       (PowerVR, 7 to 14 before) Low 24, Medium 17.
-- [ ] Selection screen: the model takes 15 s to show on the kPad phone, 8 s on the S21
-      Ultra, before a map is even chosen; and changing the map loads the model again
-      (2026-12-17, Frank).
 - [ ] Security check, 2026-12-20 (Duet). Fixed in PR 72: Steam sign-in took an unsigned
       claimed_id, and a tab in callbackURL redirected off-site. Left for later:
       - [ ] Check the hosted game response for a content security policy and add one
@@ -36,6 +33,8 @@ Known issues, to deal with later:
             - [ ] Look at `pnpm stats --remote` after a release: are the aircraft quicker on phones?
             - [ ] Phones, 2026-12-17, dev server, first load (`?debug=1`): kPad, the aircraft
               shows 5.8 s after opening (was about 15), S21 Ultra 5.8 s (preview model 0.4 s).
+              Frank's note of 2026-12-17 (15 s on the kPad, 8 s on the S21 Ultra on the selection
+              screen) is this item; changing the map no longer loads the model again (done file).
             - [ ] The map's ground and buildings in pieces too (`buildField`: one task of 2 s with
               the CPU 4× slower; the trees are done): `terrainMeshes` first.
             - [ ] Smaller tree pictures: `billboards.png` is 2.7 MB; KTX2, below.
@@ -102,8 +101,8 @@ Known issues, to deal with later:
         per-frame `plane.getDescendants()` rescans in `training.ts` when a callout has no matching
         mesh.
 - [ ] **Server validation, auth & database hygiene (`apps/server`):**
-      - [ ] Fix `d1/authStore.ts` N+1 joins and expand server tests for
-        handle/identity/password/OTP/cron.
+      - [ ] Expand server tests for handle/identity/password/OTP/cron. (The N+1 joins in
+        `d1/authStore.ts`: see "The N+1 joins" in the 2026-12-20 audit below.)
 - [ ] **Checks, dev tools, single-format rule & docs hygiene:**
       - [ ] Expand `tsconfig` coverage to scripts and test folders. The web app's tests and e2e
         need Node's types beside the game's DOM ones: with `@types/node` in its tsconfig, `src/`
@@ -120,7 +119,9 @@ Known issues, to deal with later:
         `docs/TOOLS.md` missing scripts, `geodata/package.json` Node engine `>=22.18` vs `>=24`,
         `vue-tsc`/`@types/node` manifest versions, `es.ts` `: typeof en` typing + wording fixes
         (`apps/web/src/i18n/locales/es.ts:455,1272`), hardcoded `'Pilot'` fallback
-        (`platform/account.ts:79`), dead imports in `field.ts`, stale `schema 1` comments
+        (`platform/account.ts:79`), dead code in `field.ts` (`FADE` and the
+        `fadeWithDistance` import are unused; the trees fade in `vegetation.ts`, with `BAND`),
+        stale `schema 1` comments
         (`place.ts`, `POI_MANIFEST.md`).
       - [ ] Decide & clean up pre-launch legacy profile/settings/rates shims
         (`packages/core/src/profile.ts`, `settings.ts`, `rates.ts`,
@@ -132,16 +133,16 @@ Known issues, to deal with later:
 
 ## Repository (Frank, on GitHub)
 
-- [ ] Delete the 20 merged branches; GitHub refuses branch deletes from cloud tasks (2026-12-19).
-      Every one has a merged PR and no commits that main lacks: asset-pipeline-and-tool-tests,
+- [ ] Delete the 27 merged branches; GitHub refuses branch deletes from cloud tasks (2026-12-19,
+      list checked again 2026-12-21). Every one has a merged PR and no commits that main lacks:
+      chore/pin-pnpm, ci/actions-node24, ci/check-on-main, deps/updates-2026-12-19,
+      docs/branch-cleanup-todo, maps/marshfield-one-copy, race/two-way-gates, asset-pipeline-and-tool-tests,
       core-wind-boxes-trees, docs/beta-decisions, docs/platform-differences, docs/todo-reorg,
       easy-todos-5, easy-todos-6, feat/telemetry-offline, feat/telemetry-runtime,
       firefox-controller-notice, fix/fps-overlay-can-be-turned-off, fix/openfreemap-empty-tiles,
       fix/profile-other-tab, geodata-trees-v2-landmarks-coverage, joystick-mouse-and-todos-4,
       medium-todos-1, sdl-controller-names, seed-joycon-elrs, sim-todos-batch-3,
       test/smoke-firefox-webkit. Keep perf/mesh-evaluation (13 commits never merged) until decided.
-- [ ] Settings > General > "Automatically delete head branches", so merged PR branches go by
-      themselves.
 
 ## Audit, 2026-12-20 (Duet): performance, security and good practices
 
@@ -175,19 +176,7 @@ Left for later:
       - [ ] The geodata server checks the dashboard guard on every request (`server.ts`, read
         2026-12-20), but has no test like the controller and track builder ones: `server.ts`
         starts on import, so the handler needs to move out of `main()` first.
-      - [ ] `pnpm audit` (all workspaces, dev too) found nothing on 2026-12-20. The root
-        `web-dev-dashboard` dependency is a GitHub tarball: the lockfile pins the commit, but
-        `package.json` says `#main`, so a `pnpm update` takes whatever main is then.
-- [ ] **Performance** (no GPU in the cloud task, so nothing drawn was measured):
-      - [ ] Measured in Node on the cloud machine: one flight step takes 2.5 to 4 µs for every
-        aircraft (0.010 to 0.016 ms of a 60 fps frame) and allocates at most about 20 bytes
-        (about 5 KB a second, against about 160 KB a frame from Babylon, above). The physics
-        is not where frames go; the drawing items above are. Nothing to do unless `pnpm prof`
-        on a phone says otherwise.
-      - [ ] `apps/web/src/render/field.ts`: `FADE` and the `fadeWithDistance` import are unused
-        (the trees fade in `vegetation.ts`, with `BAND`). Dead code only, no effect on frames:
-        remove both, or use `FADE` there (the "dead imports in field.ts" item above).
 - [ ] **Good practices:**
       - [ ] The flight step's "allocates nothing" goal (FLIGHT_MODEL.md, Goals) has no check;
         heap counts are too noisy for CI. An opt-in script beside `pnpm bench` could report
-        bytes per step per aircraft, as measured above.
+        bytes per step per aircraft, as measured on 2026-12-20 (done file).
