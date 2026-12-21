@@ -413,6 +413,36 @@ All spatial visuals are owned by one lightweight Babylon module updated each fra
     no dynamic shadows cast by training markers (`castsShadow` excludes them).
   - Reuse scratch `Vector3` / `Quaternion` objects in `update()` — zero per-frame garbage.
 
+## Your controller: the first lesson of every track (Frank, 2026-12-21)
+
+Usability comes first. Before any flying skill, each track opens with a lesson on the player's
+own controller: what moves what. It is the same for every input (keyboard, gamepad, radio,
+touch, the headset's remotes) and on a flat screen and in VR alike.
+
+- **One per track** (`<track>-controller`, first in `tutorials.json`): rcPlane, realPlane,
+  rcHeli, realHeli and fpvDrone. The RC airplane's meet-rudder, -elevator and -ailerons steps
+  (and the tourer's control checks) move here from `rc-plane-controls` / `real-plane-cockpit`.
+- **Chase view, held:** the whole lesson is seen from behind the aircraft, and the view can't
+  be changed (`LessonDefinition.lockView`): trying shows a short notice ("This lesson stays in
+  the chase view"). In VR, which has no chase view, the headset sits still just behind and
+  beside the aircraft instead (the step's pilot spot), so nothing moves the head.
+- **Steps:** each control in turn (move it, see the surface or rotor move: the pulsing
+  callouts), then the throttle (or collective), then a little free movement: roll a few metres
+  (an airplane), lift off and set down (a helicopter or drone), and the lesson ends.
+- **Shown on the player's own controller** (the step's control hint, read through the
+  player's setup, never a fixed layout):
+  - keyboard: the keys to press, lit on a small key diagram;
+  - gamepad, radio, touch: the stick to move and which way, on a drawing of two sticks (the
+    on-screen sticks already light up);
+  - VR remotes: a drawing of the two remotes on the lesson board with the stick or trigger to
+    move and an animated arrow, where the player is looking (not on the real remotes: arrows
+    there were confusing while watching the aircraft).
+- **The taxi lesson** (`rc-plane-controls`, later renamed `rc-plane-taxi`) keeps its taxi
+  gates and stop box. It starts in the chase view, then a second part "now from the ground,
+  as an RC pilot" switches to the ground view (RC airplanes only).
+- **Views per lesson:** a lesson or a step may start in the chase view and still let the
+  player change it (`StepView`, as today); only the controller lesson holds it.
+
 ## Curriculum specification (5 tracks, 19 lessons)
 
 Every lesson ID below matches `packages/core/src/data/tutorials.json` and

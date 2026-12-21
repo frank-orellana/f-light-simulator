@@ -36,6 +36,12 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       (see [TRAINING.md](../TRAINING.md)). Phases 1–5 are built: core runner & spawns, pooled 3D
       markers & pulsing surface callouts, weighted 70% grading & timer, redesigned training
       menu (`Training.dc.html`), and all 5 tracks / 19 lessons (`en`/`es`). Next:
+      - [ ] Your controller, the first lesson of every track (TRAINING.md, "Your controller"):
+        - [ ] Core: `lockView` on a lesson, the notice when the view is changed.
+        - [ ] rcPlane's lesson: the meet steps move there from `rc-plane-controls`, chase view
+              held, throttle, a short roll; the taxi lesson starts in chase, then the ground view.
+        - [ ] The other four tracks' lessons (the tourer's control checks move too).
+        - [ ] The controller drawing per input: keys lit, sticks with arrows, the remotes.
       - [P] Phase 6: in-world WebXR board (`render/xrPanels.ts`): the step, the cue, the result
         and its choices, Restart step and Skip; untried on a headset. Still to do: the
         achievement banner.
