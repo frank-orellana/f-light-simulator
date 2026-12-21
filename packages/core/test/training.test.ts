@@ -5,7 +5,7 @@ import { NEUTRAL, type Controls } from '../src/input.ts';
 import { fromAxisAngle, type Vec3 } from '../src/math.ts';
 import { TOWN_AIRFIELD as map } from '../src/town.ts';
 import {
-  FADE_SECONDS, FAIL_RESET_DELAY, MEET_THROW, STEP_COMPLETE_PAUSE, TrainingRunner, resolveSpawnPose,
+  FADE_HOLD_SECONDS, FADE_SECONDS, FAIL_RESET_DELAY, MEET_THROW, STEP_COMPLETE_PAUSE, TrainingRunner, resolveSpawnPose,
   type LessonDefinition, type TrainingEvent,
 } from '../src/training.ts';
 
@@ -838,13 +838,15 @@ test('a controller-lesson beat: banner, freeze, tag, the after line, a faded sce
   assert.equal(snap.phase, 'step_complete');
   assert.equal(snap.banner, 'b.good');
   assert.equal(snap.fade, 0);
-  // Into the next scene: the view darkens over the last FADE_SECONDS, then clears.
+  // Into the next scene: the view darkens over the last FADE_SECONDS, stays dark a moment, then clears.
   snap = runner.update(2 + FADE_SECONDS / 2, ground, right);
   assert.ok(snap.fade > 0.4 && snap.fade < 0.6, `half dark, got ${snap.fade}`);
   snap = runner.update(FADE_SECONDS, ground, NEUTRAL);
   assert.equal(snap.stepId, 'air');
   assert.equal(snap.fade, 1);
-  snap = runner.update(FADE_SECONDS / 2, ground, NEUTRAL);
+  snap = runner.update(FADE_HOLD_SECONDS * 0.9, ground, NEUTRAL);
+  assert.equal(snap.fade, 1, 'still dark while held');
+  snap = runner.update(FADE_HOLD_SECONDS * 0.1 + FADE_SECONDS / 2, ground, NEUTRAL);
   assert.ok(Math.abs(snap.fade - 0.5) < 0.01);
 
   // A timeout late in the scene goes back to its start, faded, at its checkpoint.

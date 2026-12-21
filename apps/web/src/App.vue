@@ -577,6 +577,7 @@ function stepVrPanels(input: Controls) {
     cue: open || lessonMinimal.value ? undefined : vrCue(), // a minimal lesson's banner says it
     // Paused, the menu is what is read: the lesson's card, following the head, would cross it.
     card: paused ? undefined : card,
+    fade: trainingSnapshot.value?.fade,
     menu: open ? {
       title: paused ? t.vrMenu.title : card!.head.text,
       items: items.map(vrItemLabel),
