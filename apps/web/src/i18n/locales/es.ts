@@ -649,6 +649,10 @@ export const es: Messages = {
   },
   tutorials: {
     'rc-plane-controller': { name: 'Tu control', description: 'Qué mueve qué: cada mando en tu propio control, visto desde detrás del avión.' },
+    'real-plane-controller': { name: 'Tu control', description: 'Qué mueve qué: cada mando en tu propio control, visto desde detrás del avión.' },
+    'rc-heli-controller': { name: 'Tu control', description: 'Qué mueve qué: despega un poco y prueba cada mando, visto desde detrás del helicóptero.' },
+    'real-heli-controller': { name: 'Tu control', description: 'Qué mueve qué: despega un poco y prueba cada mando, visto desde detrás del helicóptero.' },
+    'fpv-drone-controller': { name: 'Tu control', description: 'Qué mueve qué: despega un poco y prueba cada mando, visto desde detrás del dron.' },
     'rc-plane-controls': { name: 'Rodaje', description: 'Dirige el avión por la calle de rodaje hasta la pista: desde detrás y luego desde el suelo, como piloto RC.' },
     'rc-plane-takeoff': { name: 'Despegue y ascenso', description: 'Corre por la pista, despega y mantén un ascenso estable.' },
     'rc-plane-turns': { name: 'Giros y orientación', description: 'Haz giros suaves y mantén la orientación al volver.' },
@@ -812,6 +816,26 @@ export const es: Messages = {
       'rcPlaneController.meetAilerons': {
         prompt: 'Inclina las alas a los lados — observa los alerones en las alas.',
         hint: 'Mueve el control resaltado a los lados: un alerón sube y el otro baja.',
+      },
+      'rotorController.lift': {
+        prompt: 'Sube la potencia suavemente: despega un poco.',
+        hint: 'Mueve el mando resaltado hacia donde indica la flecha, despacio, hasta que deje el suelo.',
+      },
+      'rotorController.meetYaw': {
+        prompt: 'Gira a izquierda o derecha: mira cómo gira el morro.',
+        hint: 'Mueve el mando resaltado a izquierda o derecha y mantenlo un momento.',
+      },
+      'rotorController.meetPitch': {
+        prompt: 'Inclina adelante o atrás: se mueve hacia ese lado.',
+        hint: 'Mueve el mando resaltado un poco arriba o abajo y vuelve al centro.',
+      },
+      'rotorController.meetRoll': {
+        prompt: 'Inclina a izquierda o derecha: se desliza hacia ese lado.',
+        hint: 'Mueve el mando resaltado un poco a izquierda o derecha y vuelve al centro.',
+      },
+      'rotorController.setDown': {
+        prompt: 'Baja la potencia suavemente: aterriza.',
+        hint: 'Baja el mando resaltado poco a poco hasta que se pose en el suelo.',
       },
       'rcPlaneController.power': {
         prompt: 'Da gas: el avión avanza rodando.',

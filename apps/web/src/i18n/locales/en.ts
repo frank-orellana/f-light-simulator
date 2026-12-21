@@ -661,6 +661,10 @@ export const en = {
   },
   tutorials: {
     'rc-plane-controller': { name: 'Your controller', description: 'What moves what: each control on your own controller, seen from behind the airplane.' },
+    'real-plane-controller': { name: 'Your controller', description: 'What moves what: each control on your own controller, seen from behind the airplane.' },
+    'rc-heli-controller': { name: 'Your controller', description: 'What moves what: lift off a little and try each control, seen from behind the helicopter.' },
+    'real-heli-controller': { name: 'Your controller', description: 'What moves what: lift off a little and try each control, seen from behind the helicopter.' },
+    'fpv-drone-controller': { name: 'Your controller', description: 'What moves what: lift off a little and try each control, seen from behind the drone.' },
     'rc-plane-controls': { name: 'Taxi', description: 'Steer along the taxiway onto the strip: from behind, then from the ground as an RC pilot.' },
     'rc-plane-takeoff': { name: 'Takeoff & climb', description: 'Roll down the strip, lift off and hold a steady climb.' },
     'rc-plane-turns': { name: 'Level turns & orientation', description: 'Fly smooth turns and keep your bearings coming back.' },
@@ -824,6 +828,26 @@ export const en = {
       'rcPlaneController.meetAilerons': {
         prompt: 'Tilt the wings left or right — watch the wing flaps (ailerons).',
         hint: 'Move the highlighted control left or right — one wing flap rises while the other drops.',
+      },
+      'rotorController.lift': {
+        prompt: 'Raise the power gently: lift off a little.',
+        hint: 'Move the highlighted control the way the arrow shows, slowly, until it leaves the ground.',
+      },
+      'rotorController.meetYaw': {
+        prompt: 'Turn left or right: watch the nose swing round.',
+        hint: 'Move the highlighted control left or right and hold briefly.',
+      },
+      'rotorController.meetPitch': {
+        prompt: 'Tilt forward or back: it moves that way.',
+        hint: 'Move the highlighted control up or down a little, then back to the middle.',
+      },
+      'rotorController.meetRoll': {
+        prompt: 'Tilt left or right: it slides that way.',
+        hint: 'Move the highlighted control left or right a little, then back to the middle.',
+      },
+      'rotorController.setDown': {
+        prompt: 'Lower the power gently: set it down.',
+        hint: 'Ease the highlighted control down until it sits on the ground.',
       },
       'rcPlaneController.power': {
         prompt: 'Add power: the airplane rolls forward.',

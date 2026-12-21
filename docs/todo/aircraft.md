@@ -40,7 +40,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
         - [x] Core: `lockView` on a lesson, the notice when the view is changed.
         - [x] rcPlane's lesson (`rc-plane-controller`, built 2026-12-21): the meet steps move there from `rc-plane-controls`, chase view
               held, throttle, a short roll; the taxi lesson starts in chase, then the ground view.
-        - [ ] The other four tracks' lessons (the tourer's control checks move too).
+        - [x] The other four tracks' lessons (the tourer's control checks move too): the
+              helicopters and drone share `lessons/controller.ts`; untried in play.
         - [ ] The controller drawing per input: keys lit, sticks with arrows, the remotes.
       - [P] Phase 6: in-world WebXR board (`render/xrPanels.ts`): the step, the cue, the result
         and its choices, Restart step and Skip; untried on a headset. Still to do: the

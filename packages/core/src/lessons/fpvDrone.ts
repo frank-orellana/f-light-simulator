@@ -1,9 +1,11 @@
 // FPV drone training track (Whoop 75 / Racer 5) in FPV cockpit view at rcPad.
 import type { LessonDefinition, ZoneSpec } from '../training.ts';
+import { rotorController } from './controller.ts';
 
 const DRONE_PAD: ZoneSpec = { center: [0, 0, 0], shape: 'circle', size: [7, 0, 7] };
 
 export const FPV_DRONE_LESSONS: readonly LessonDefinition[] = [
+  rotorController('fpv-drone-controller', 'fpvDrone', { anchor: 'rcPad' }, 'throttle'),
   {
     id: 'fpv-drone-hover',
     track: 'fpvDrone',

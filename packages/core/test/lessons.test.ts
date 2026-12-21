@@ -133,9 +133,7 @@ test('rc-plane-controls and real-plane-cockpit start off the runway and guide al
   const realRunner = new TrainingRunner(cockpit, TOWN_AIRFIELD, () => 0);
   const realSpawn = realRunner.start();
   assert.ok(realSpawn.at[0] > 95, `real-plane-cockpit should start on the apron off the main runway, got x=${realSpawn.at[0]}`);
-  realRunner.skipStep(); // check-roll
-  realRunner.skipStep(); // check-pitch
-  realRunner.skipStep(); // check-rudder -> taxi-runway
+  // The control checks are in real-plane-controller: the cockpit lesson starts at its taxi.
   const realSnap = realRunner.snapshot();
   assert.equal(realSnap.stepId, 'taxi-runway');
   const realGuide = realSnap.markers.find((m) => m.kind === 'guide');
