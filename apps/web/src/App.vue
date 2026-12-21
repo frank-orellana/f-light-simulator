@@ -53,7 +53,7 @@ import { createInputs } from './input/sources';
 import { createXrRemotes, xrRemotes } from './input/xrRemotes';
 import { canEnterVr, enterVr } from './render/xr';
 import { createDroneFrames } from './ui/osd/droneFrame';
-import type { VrCard, VrLine } from './render/xrPanels';
+import type { VrCard, VrLine, VrStickCue } from './render/xrPanels';
 import { raceDelta, raceTime } from './ui/raceTime';
 import { flightRows } from './ui/osd/flightRows';
 import { createTouchSticks } from './input/touch';
@@ -400,6 +400,24 @@ function vrRace(): VrCard | undefined {
   if (s.penalties > 0) times.push({ text: t.race.penalties(String(s.penalties)), tone: 'warn' });
   return { title: raceName.value, sub: where.join(' · '), head: { text: raceTime(s.time), tone: 'plain' }, lines: times };
 }
+/**
+ * The lesson's control hint on the remotes: which hand's stick flies that control and which
+ * way, from the player's setup (xr-standard: the thumbstick is axes 3 and 4, x then y).
+ */
+const XR_STICK_X = 2, XR_STICK_Y = 3;
+function vrSticks(): VrStickCue[] {
+  const s = trainingSnapshot.value;
+  const hint = s?.phase === 'running' ? s.controlHint : null;
+  if (!hint) return [];
+  const control = hint.control === 'collective' ? 'throttle' : hint.control;
+  if (control !== 'roll' && control !== 'pitch' && control !== 'yaw' && control !== 'throttle') return [];
+  return xrSource.bindings(control).flatMap(({ hand, binding }): VrStickCue[] => {
+    const axis = binding.channel === XR_STICK_X ? 'x' : binding.channel === XR_STICK_Y ? 'y' : null;
+    if (!axis) return [];
+    const way = hint.direction === 0 ? 0 : binding.sign * Math.sign(hint.direction) > 0 ? 1 : -1;
+    return [{ hand, axis, way }];
+  });
+}
 /** GO stays up this long after a race's countdown, s of race clock (RaceHud.vue's moment). */
 const VR_GO = 0.9;
 /**
@@ -464,6 +482,7 @@ function stepVrPanels(input: Controls) {
     drone,
     alert: open ? undefined : vrAlert(),
     cue: open ? undefined : vrCue(),
+    sticks: open ? undefined : vrSticks(),
     card,
     menu: open ? {
       title: paused ? t.vrMenu.title : card!.head.text,
