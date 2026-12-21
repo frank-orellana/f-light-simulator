@@ -74,8 +74,8 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
       {
         id: 'pause', promptKey: 'rcPlaneController.pause', banner: 'pause',
         view: 'chase', pilot: BESIDE, freeze: true, intro: true,
-        after: { textKey: 'good', seconds: 1.2 },
-        scoreWeight: 0, goal: { kind: 'pause' },
+        // Shown, never required: it moves on by itself, or at once when the player pauses.
+        scoreWeight: 0, goal: { kind: 'any', goals: [{ kind: 'wait', seconds: 4 }, { kind: 'pause' }] },
       },
       {
         id: 'power-show', promptKey: 'rcPlaneController.power', banner: 'powerShow',

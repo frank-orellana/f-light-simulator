@@ -62,7 +62,8 @@ export interface VrCard {
  */
 export interface VrRemoteCue {
   hand: 'left' | 'right' | 'none';
-  input: 'x' | 'y' | 'trigger';
+  /** menu: the left remote's Menu button (pause). */
+  input: 'x' | 'y' | 'trigger' | 'menu';
   way: 1 | -1 | 0;
 }
 

@@ -5,7 +5,8 @@
 // - drag: look around;
 // - the right remote points where the cursor is, a click pulls its trigger (choose);
 // - the right button held: its grip (carry a board).
-// The keyboard flies as always.
+// The keyboard flies as always. A strip along the bottom of the window says so.
+import { t } from '../i18n';
 
 /** Head turn per pixel dragged, radians. */
 const LOOK_RATE = 0.004;
@@ -102,6 +103,16 @@ export async function installXrEmulator(): Promise<void> {
     r?.position.set(...right);
     r?.quaternion.set(...facing([target[0] - right[0], target[1] - right[1], target[2] - right[2]]));
   };
+
+  // What the mouse and keys do here: the emulated remotes have no buttons of their own.
+  const legend = document.createElement('div');
+  legend.textContent = t.vrEmulator.legend;
+  Object.assign(legend.style, {
+    position: 'absolute', left: '50%', bottom: '10px', transform: 'translateX(-50%)', zIndex: '1000',
+    padding: '6px 12px', borderRadius: '8px', background: 'rgba(13, 20, 28, 0.85)', color: '#f4f6f8',
+    font: '600 14px Barlow, system-ui, sans-serif', pointerEvents: 'none', whiteSpace: 'nowrap',
+  });
+  box.appendChild(legend);
 
   let press: { x: number; y: number; looking: boolean } | null = null;
   box.addEventListener('contextmenu', (e) => e.preventDefault());

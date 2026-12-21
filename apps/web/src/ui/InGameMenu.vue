@@ -19,6 +19,8 @@ const props = defineProps<{
   training?: boolean;
   /** In a race: Reset restarts the race. */
   race?: boolean;
+  /** A lesson is showing where pause is: the Menu button pulses. */
+  beckon?: boolean;
 }>();
 const emit = defineEmits<{ menu: []; reset: [] }>();
 
@@ -42,7 +44,7 @@ const resetName = () => (props.training ? t.inGame.restartLesson : props.race ? 
 
 <template>
   <nav class="qb" :aria-label="t.inGame.menu">
-    <button :aria-label="t.inGame.menu" @click="emit('menu')">
+    <button :aria-label="t.inGame.menu" :class="{ beckon }" @click="emit('menu')">
       <span class="ic" aria-hidden="true">☰</span><span class="lbl">{{ t.inGame.menu }}</span>
       <kbd v-if="keyHints">{{ keyLabel('Escape') }}</kbd>
     </button>
@@ -73,6 +75,8 @@ button {
   border-radius: 10px; min-height: 44px; min-width: 0; padding: 0 14px;
 }
 button:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
+button.beckon { border-color: #ffaa44; color: #ffaa44; animation: beckon 1s ease-in-out infinite; }
+@keyframes beckon { 50% { box-shadow: 0 0 0 6px #ffaa4466; } }
 kbd { margin-left: 0; }
 .ic { font-size: 18px; line-height: 1; }
 
