@@ -1,5 +1,5 @@
 // RC airplane training track (Cadet 140 / Kestrel 160) on the RC strip anchor.
-import type { LessonDefinition, ZoneSpec } from '../training.ts';
+import { MEET_THROW, type LessonDefinition, type ZoneSpec } from '../training.ts';
 import type { Vec3 } from '../math.ts';
 
 // Stop box sits on the RC strip (world [0, 0, 36]), expressed relative to `rcTaxi` ([-17, 0, -30]).
@@ -34,7 +34,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         scoreWeight: 15,
         scoreLabelKey: 'controls',
         hintAfter: 10,
-        goal: { kind: 'control', control: 'yaw', absMin: 0.45, holdSeconds: 0.35 },
+        goal: { kind: 'control', control: 'yaw', absMin: MEET_THROW, holdSeconds: 0.35 },
       },
       {
         id: 'meet-elevator',
@@ -48,7 +48,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         scoreWeight: 15,
         scoreLabelKey: 'controls',
         hintAfter: 10,
-        goal: { kind: 'control', control: 'pitch', absMin: 0.45, holdSeconds: 0.35 },
+        goal: { kind: 'control', control: 'pitch', absMin: MEET_THROW, holdSeconds: 0.35 },
       },
       {
         id: 'meet-ailerons',
@@ -62,7 +62,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         scoreWeight: 15,
         scoreLabelKey: 'controls',
         hintAfter: 10,
-        goal: { kind: 'control', control: 'roll', absMin: 0.45, holdSeconds: 0.35 },
+        goal: { kind: 'control', control: 'roll', absMin: MEET_THROW, holdSeconds: 0.35 },
       },
       {
         id: 'power',

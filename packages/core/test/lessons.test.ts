@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createFlightModel, findAircraft } from '../src/aircraft.ts';
+import { DIGITAL_FULL } from '../src/input.ts';
 import { LESSONS, findLesson, nextLessonInTrack } from '../src/lessons.ts';
 import { FlightSession } from '../src/session.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
@@ -247,4 +248,17 @@ test('FPV drone lessons have forward-curving orb exit and monotonic landing guid
   }
   const end = guide.points[guide.points.length - 1];
   assert.ok(Math.hypot(end[0] - 0, end[2] - -10) < 1 && end[1] <= 0.5, `FPV landing guide should end at rcPad (got ${end})`);
+});
+
+test('every control goal can be reached with keys (pitch keys stop at DIGITAL_FULL.pitch)', () => {
+  for (const lesson of LESSONS) {
+    for (const step of lesson.steps) {
+      const goal = step.goal;
+      if (goal.kind !== 'control' || !(goal.control in DIGITAL_FULL)) continue;
+      const reach = DIGITAL_FULL[goal.control as keyof typeof DIGITAL_FULL];
+      for (const need of [goal.absMin, goal.min, goal.max === undefined ? undefined : -goal.max]) {
+        if (need !== undefined) assert.ok(need <= reach, `${lesson.id}/${step.id} asks ${need} of ${goal.control}, keys give ${reach}`);
+      }
+    }
+  }
 });

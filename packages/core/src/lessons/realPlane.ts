@@ -1,5 +1,5 @@
 // Full-size airplane training track (Tourer) in cockpit view on the 700 m main runway.
-import type { LessonDefinition, ZoneSpec } from '../training.ts';
+import { MEET_THROW, type LessonDefinition, type ZoneSpec } from '../training.ts';
 import { checklistSteps } from './checklist.ts';
 
 // Hold-short box sits on connector A2 (world [89, 0, -180], facing west toward the main runway),
@@ -32,7 +32,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         scoreWeight: 15,
         scoreLabelKey: 'controls',
         hintAfter: 10,
-        goal: { kind: 'control', control: 'roll', absMin: 0.4, holdSeconds: 0.3 },
+        goal: { kind: 'control', control: 'roll', absMin: MEET_THROW, holdSeconds: 0.3 },
       },
       {
         id: 'check-pitch',
@@ -44,7 +44,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         scoreWeight: 15,
         scoreLabelKey: 'controls',
         hintAfter: 10,
-        goal: { kind: 'control', control: 'pitch', absMin: 0.4, holdSeconds: 0.3 },
+        goal: { kind: 'control', control: 'pitch', absMin: MEET_THROW, holdSeconds: 0.3 },
       },
       {
         id: 'check-rudder',
@@ -56,7 +56,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         scoreWeight: 15,
         scoreLabelKey: 'controls',
         hintAfter: 10,
-        goal: { kind: 'control', control: 'yaw', absMin: 0.4, holdSeconds: 0.3 },
+        goal: { kind: 'control', control: 'yaw', absMin: MEET_THROW, holdSeconds: 0.3 },
       },
       {
         id: 'power',

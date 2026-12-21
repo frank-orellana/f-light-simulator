@@ -16,6 +16,11 @@ export const STEP_COMPLETE_PAUSE = 1.1;
 export const FAIL_RESET_DELAY = 4;
 /** Default percentage grade (0..100) required to complete a lesson. */
 export const DEFAULT_PASS_SCORE = 70;
+/**
+ * How far a stick must be moved to "meet" a control in a lesson: a clear move, and less
+ * than keys give (pitch keys stop at DIGITAL_FULL.pitch, input.ts), so every input passes.
+ */
+export const MEET_THROW = 0.35;
 /** Seconds a passed or missed ring stays visible in green/red before hiding. */
 const GATE_FLASH_SECONDS = 1.6;
 

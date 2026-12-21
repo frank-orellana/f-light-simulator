@@ -3,7 +3,7 @@
 // aircraft, the view held. Lift off a little, meet each control in a low hover, set down.
 // The RC and full-size airplanes have their own (rcPlane.ts, realPlane.ts): their surfaces
 // are met on the ground.
-import type { ControlHintName, LessonDefinition, LessonStep, SpawnPose } from '../training.ts';
+import { MEET_THROW, type ControlHintName, type LessonDefinition, type LessonStep, type SpawnPose } from '../training.ts';
 import type { TutorialTrackId } from '../tutorials.ts';
 
 /** One control met: moved either way and held a moment. */
@@ -16,7 +16,7 @@ function meet(id: string, control: 'yaw' | 'pitch' | 'roll'): LessonStep {
     scoreWeight: 15,
     scoreLabelKey: 'controls',
     hintAfter: 10,
-    goal: { kind: 'control', control, absMin: 0.45, holdSeconds: 0.35 },
+    goal: { kind: 'control', control, absMin: MEET_THROW, holdSeconds: 0.35 },
   };
 }
 
