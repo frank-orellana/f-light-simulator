@@ -15,7 +15,7 @@
 //   pnpm devices lock SERIAL [--for 30m] [--why "VR frame rate"] [--by NAME] [--force]
 //   pnpm devices unlock SERIAL [--by NAME] [--force]
 //
-// NAME defaults to the repo copy's folder name (f-light-simulator, f-light-simulator-env-1...).
+// NAME defaults to the repo copy's folder name (cadet-env-0, cadets-env-1...).
 // A lock held by someone else is refused, unless it has run out or --force is given. Locking
 // again with the same NAME extends it.
 import { execFileSync } from 'node:child_process';
