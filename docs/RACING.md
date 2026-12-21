@@ -237,7 +237,8 @@ Player-made tracks carry their own name as data (not translated).
 | File | Holds |
 |---|---|
 | `gates.ts` (core root, shared with training) | gate shapes, `gatePass`, the boxes of solid gates, the guide curve's points |
-| `race/track.ts` | `RaceTrack` types, `parseTrack` (checks, versions), `fitsTrack`; later `validateTrack` (see Builder) |
+| `race/track.ts` | `RaceTrack` types, `parseTrack` (checks, versions), `fitsTrack` |
+| `race/check.ts` | `checkTrack`: whether a track can be flown in order on its map ("Track checker") |
 | `race/tracks.ts` | the built-in tracks, `findTrack`, `tracksOn(map)` |
 | `race/runner.ts` | `RaceRunner`: per-pilot state machine and timing |
 | `race/results.ts` | ranking, best laps and splits, personal bests to merge into `Profile.progress` |
@@ -266,7 +267,7 @@ Player-made tracks carry their own name as data (not translated).
 Wiring: like the training runner, it observes the `FlightSession`. The session's resets
 need two hooks the race sets: where a crash puts the aircraft back (the last gate passed, or
 the slot), and the start slot as `startAt`. The track must fit inside the flying area of the
-views it is flown in (`validateTrack` checks).
+views it is flown in (`checkTrack` checks).
 
 ### Timing
 
@@ -294,6 +295,32 @@ seen from every view.
 Later: whole-run recordings with the gate events for replays, checking leaderboard times,
 and reproducing bugs; a
 ghosts of other pilots with accounts.
+
+### Track checker
+
+Built 2026-12-21: core `race/check.ts`, `checkTrack(track, map, { structures })`, tests in
+`test/trackCheck.test.ts`, whose first test checks every file in `data/tracks/` and every
+built-in track on its map, loaded with its terrain and buildings files. So a track that
+cannot be flown fails `pnpm test`. Nothing is drawn or shown; the builder's list will read
+the same problems.
+
+- **It flies the course.** A line from the first slot through every gate's middle, along
+  the way the step counts (reversed, or two-way from the side it comes from), `LEAD` (3 m)
+  straight before and after. Between gates the first clear leg of: straight, climbing over
+  (5 to 80 m), or stepping 5 to 40 m to a side. The line is flown with `RaceRunner` itself,
+  every lap, and must count every step in order, miss none and finish.
+- **It checks against the map:** the ground, the map's structures and trees (the tree file
+  is not loaded), and the track's own solid gates. `structures` adds more, such as the map
+  objects' boxes (`props.ts`, `objectBoxes` with `boxStructure`), so a deck is a deck.
+- **Problems are data**: a code, error or warning, and the gate, step, slot, what is in the
+  way and where. Errors: `outsideArea`, `buried`, `inSolid`, `blockedGate` (the straight run
+  through a gate hits something), `unreachable`, `order`, `noAircraft`, `slotsTooClose` (by
+  the widest aircraft that may race, at least 2 m), `slotInGate`. Warnings: `outsideGroundView`,
+  `detour` (the straight line hits something, a way round is clear), `lowClearance`,
+  `slotOnDeck` (it starts on top), `noStartFinish`.
+- **Levels:** the room under a deck along the line (its underside down to what is under the
+  line) counts like a gate's opening: `opening` and `fits` use it. `fitsTrack` and the race
+  menu do not yet; wiring it in changes who is offered a track with a bridge.
 
 ## Web
 
@@ -394,7 +421,7 @@ Next: a Marshfield track made with it.
   `packages/core/src/data/tracks/` so a track can be committed; export and import a file;
   player tracks later in a `TrackStore` (local first, the server once accounts exist),
   shared and rated by players.
-- **Checks** (`validateTrack`), shown as a list: gates buried in terrain or a structure,
+- **Checks** (core `checkTrack`, "Track checker"; the builder's list is still to do), shown as a list: gates buried in terrain or a structure,
   gates outside the flying area, a course that turns back through a gate's back, slots off the
   ground or on top of each other, a start/finish missing on a circuit.
 
