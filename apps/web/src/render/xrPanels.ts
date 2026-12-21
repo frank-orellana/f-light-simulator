@@ -66,6 +66,9 @@ export interface VrRemoteCue {
   way: 1 | -1 | 0;
 }
 
+/** The aircraft's direction from the head, in the boards' frame (rad: yaw as facing, pitch up +). */
+export interface VrFocus { yaw: number; pitch: number }
+
 export interface VrPanelsFrame {
   rows: readonly FlightRow[];
   /** A crash, the flying zone, a stall: over the readouts, orange. */
@@ -115,6 +118,12 @@ const DRONE_OSD_EVERY = 50;
  */
 const CARD_DISTANCE = 0.6, CARD_DROP = 0.42, CARD_SIDE = -0.28, CARD_MARGIN = 0.45, CARD_EASE = 2.5;
 const CARD_EVERY = 100;
+/**
+ * By the aircraft (the comfort chase, docs/TRAINING.md "Card"): the card this far left of the
+ * line to the aircraft and this far above it (rad), at CARD_BY_DISTANCE m, gliding after it at
+ * CARD_EASE; the player watches the aircraft and reads beside it.
+ */
+const CARD_BY_SIDE = -0.4, CARD_BY_UP = 0.28, CARD_BY_DISTANCE = 0.8;
 /** The remotes drawing's arrows glide once in this long, ms. */
 const REMOTES_GLIDE = 900;
 /** A remote's laser while the menu is open: this thick, and this long when it misses, m at full size. */
@@ -204,6 +213,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   let shownCard = '', cardDrawnAt = -Infinity;
   /** Where the card faces from the head (rad), and whether the player has put it somewhere. */
   let cardYaw: number | null = null, cardPinned = false, followedAt = performance.now();
+  let cardUp: number | null = null;
 
   /** Where the menu's items are on its canvas, px: the first's top, each one's height. */
   const menuRows = { top: 0, height: 1, count: 0 };
@@ -404,11 +414,29 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     return aiming;
   }
 
-  /** The card low in the view, a little left, catching up with the head lazily. */
-  function follow(head: Vector3, facing: number, scale: number, now: number) {
+  /**
+   * The card low in the view, a little left, catching up with the head lazily; or, given the
+   * aircraft's direction from the head (focus), up and left of it.
+   */
+  function follow(head: Vector3, facing: number, scale: number, now: number, focus?: VrFocus) {
     const dt = Math.min(0.1, (now - followedAt) / 1000);
     followedAt = now;
     if (cardPinned) return;
+    if (focus) {
+      const ease = Math.min(1, CARD_EASE * dt);
+      const yawTo = focus.yaw + CARD_BY_SIDE, upTo = focus.pitch + CARD_BY_UP;
+      cardYaw ??= yawTo;
+      cardUp ??= upTo;
+      cardYaw += Math.atan2(Math.sin(yawTo - cardYaw), Math.cos(yawTo - cardYaw)) * ease;
+      cardUp += (upTo - cardUp) * ease;
+      const level = Math.cos(cardUp) * CARD_BY_DISTANCE;
+      cardAt.position.set(
+        head.x / scale + Math.sin(cardYaw) * level, head.y / scale + Math.sin(cardUp) * CARD_BY_DISTANCE, head.z / scale + Math.cos(cardYaw) * level,
+      );
+      cardAt.rotation.set(-cardUp, cardYaw, 0);
+      return;
+    }
+    cardUp = null;
     if (cardYaw === null) cardYaw = facing;
     let off = facing - cardYaw;
     off = Math.atan2(Math.sin(off), Math.cos(off));
@@ -437,6 +465,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     update(
       frame: VrPanelsFrame, scale: number, head: Vector3, facing: number, rays: readonly Ray[] = [],
       grips: readonly boolean[] = [],
+      focus?: VrFocus,
     ): number | null {
       if (root.scaling.x !== scale) root.scaling.setAll(scale);
       const now = performance.now();
@@ -481,7 +510,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       }
       const coached = !!frame.card;
       if (card.mesh.isEnabled(false) !== coached) card.mesh.setEnabled(coached);
-      if (frame.card) follow(head, facing, scale, now);
+      if (frame.card) follow(head, facing, scale, now, focus);
       if (frame.card && now - cardDrawnAt >= CARD_EVERY) {
         const cardKey = JSON.stringify(frame.card);
         // The remotes' arrows glide: redrawn as often as the card may be.

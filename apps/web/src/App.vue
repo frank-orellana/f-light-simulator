@@ -365,7 +365,7 @@ function vrDroneOsd() {
 function vrLesson(): VrCard | undefined {
   const s = trainingSnapshot.value;
   if (!s) return undefined;
-  const copy = trainingCopy(s, trainingInputKind.value, profile.value.stickMode);
+  const copy = trainingCopy(s, trainingInputKind.value, profile.value.stickMode, remoteCuesFor);
   if (s.phase === 'lesson_complete') {
     const { grade } = s;
     const secs = Math.max(0, Math.round(s.elapsed));
@@ -383,6 +383,16 @@ function vrLesson(): VrCard | undefined {
     };
   }
   const running = s.phase === 'running';
+  if (s.hud === 'minimal') {
+    // "Your controller": the action's name, the big message, the label to watch, the remote.
+    const cues = running ? vrRemoteCues() : [];
+    const banner = s.phase === 'failed' ? copy.fail : copy.banner;
+    return {
+      title: copy.prompt, sub: '', head: { text: banner, tone: s.phase === 'failed' ? 'bad' : 'plain' },
+      lines: copy.tag ? [{ text: copy.tag, tone: 'dim' }] : [],
+      remotes: cues.length ? { cues, left: t.vrMenu.leftRemote, right: t.vrMenu.rightRemote } : undefined,
+    };
+  }
   const head: VrLine = s.phase === 'step_complete' ? { text: t.training.stepComplete, tone: 'ok' }
     : s.phase === 'failed' ? { text: s.failResetIn > 0 ? `${copy.fail} ${t.training.restartingIn(s.failResetIn)}` : copy.fail, tone: 'bad' }
       : { text: copy.prompt, tone: 'plain' };
@@ -540,10 +550,10 @@ function stepVrPanels(input: Controls) {
   const card = vrLesson() ?? vrRace();
   const drone = open ? undefined : vrDroneOsd();
   renderer.setVrPanels({
-    rows: drone ? [] : flightRows(profile.value.osd, status, controls),
+    rows: drone || lessonMinimal.value ? [] : flightRows(profile.value.osd, status, controls),
     drone,
     alert: open ? undefined : vrAlert(),
-    cue: open ? undefined : vrCue(),
+    cue: open || lessonMinimal.value ? undefined : vrCue(), // a minimal lesson's banner says it
     card,
     menu: open ? {
       title: paused ? t.vrMenu.title : card!.head.text,
@@ -595,6 +605,10 @@ async function restoreAccount() {
 
 let trainingRunner: TrainingRunner | null = null;
 const trainingSnapshot = ref<TrainingSnapshot | null>(null);
+// The pause menu opened: a lesson's step teaching it passes ("Your controller").
+watch(flying, (now) => { if (!now) trainingRunner?.notePause(); });
+/** The lesson shows no flight readouts (the player watches the aircraft). */
+const lessonMinimal = computed(() => trainingSnapshot.value?.hud === 'minimal');
 const trainingUnlocked = ref<AchievementSpec[]>([]);
 const trainingComplete = computed(() => trainingSnapshot.value?.phase === 'lesson_complete');
 let trainingUserChangedView = false;
@@ -602,6 +616,8 @@ let lastLessonStepView: View | null = null;
 let applyingTrainingView = false;
 /** The lesson holds its steps' view (LessonDefinition.lockView: the controller lesson). */
 let trainingViewLocked = false;
+/** A lesson holding its view (the controller lesson) may fly the chase in VR: the comfort chase (render/cameras.ts). */
+const vrLessonChase = ref(false);
 
 watch(view, (next) => {
   if (!trainingRunner || applyingTrainingView) return;
@@ -668,6 +684,7 @@ function stopTraining() {
   trainingRunner = null;
   trainingSnapshot.value = null;
   trainingViewLocked = false;
+  vrLessonChase.value = false;
   lessonPilot = null;
   trainingUnlocked.value = [];
   trainingUserChangedView = false;
@@ -685,6 +702,7 @@ function startTraining(choice: FlightChoice): boolean {
   reportLessonEnd(); // another lesson picked during this one
   session.startAt = undefined; // lessons place the aircraft themselves
   trainingViewLocked = !!lesson.lockView;
+  vrLessonChase.value = !!lesson.lockView;
   const runner = new TrainingRunner(
     lesson,
     session.map,
@@ -1075,10 +1093,12 @@ const flownLook = computed(() => (flown.value ? findAircraft(flown.value)?.fligh
 const flownViews = computed(() => {
   const spec = flown.value ? findAircraft(flown.value) : undefined;
   const views = spec ? viewsOf(spec) : VIEWS;
-  return inVr.value ? views.filter((v) => v !== 'chase') : views;
+  return inVr.value && !vrLessonChase.value ? views.filter((v) => v !== 'chase') : views;
 });
 // However it was chosen (a key, a switch, the outside toggle), Chase is not flown in VR.
-watch([view, inVr], () => { if (inVr.value && view.value === 'chase') view.value = flownViews.value[0] ?? 'ground'; });
+watch([view, inVr], () => {
+  if (inVr.value && view.value === 'chase' && !vrLessonChase.value) view.value = flownViews.value[0] ?? 'ground';
+});
 // However it was chosen (a swap to it mid-flight, a lesson), a full-size aircraft is never seen from an RC
 // pilot; only the bench still measures from there (its ground view is the worst case for trees).
 watch([view, flown], () => {
@@ -1662,7 +1682,8 @@ function frame(elapsed: number) {
   // A standing start holds the controls at idle through the countdown.
   const flightControls = trainingRunner && running ? trainingRunner.filterControls(controls, session.aircraft.state, stepDt)
     : raceSnapshot.value?.holdControls ? NEUTRAL : controls;
-  session.update(stepDt, flightControls, running);
+  // A lesson's step can hold the world still while it shows a control (the controls still read).
+  session.update(stepDt, flightControls, running && !trainingSnapshot.value?.freeze);
   taxiing.value = realisticPlane.value && session.aircraft.state.onGround;
   if (raceRunner) {
     const time = session.sim.time;
@@ -2120,7 +2141,7 @@ onErrorCaptured((_err, instance) => {
   <DebugPanel v-if="debug && flying && !previewSlug" :state="() => session.aircraft.state" :controls="controls" />
 
   <Osd
-    v-if="(flying && !previewSlug) || editingLayout" :osd="profile.osd" :aircraft="osdAircraft" :editing="editingLayout" :view="view"
+    v-if="(flying && !previewSlug && !lessonMinimal) || editingLayout" :osd="profile.osd" :aircraft="osdAircraft" :editing="editingLayout" :view="view"
     :hide-crash="!!trainingSnapshot" :race-crash="raceCrash" :lesson="!!trainingSnapshot"
     :leaving="leavingLayout" :race="raceSnapshot && !raceDone ? raceSnapshot : undefined" :race-pb="racePb?.bestLap"
     :stick-mode="profile.stickMode"

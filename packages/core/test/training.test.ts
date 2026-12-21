@@ -769,14 +769,16 @@ test('skipIntro starts after the intro steps, which are then not graded', async 
   runner.skipIntro = true;
   runner.start();
   const snap = runner.snapshot();
-  assert.equal(snap.stepId, 'power');
+  // Past meeting each control: the turn, in the air, where its scene starts.
+  assert.equal(snap.stepId, 'turn');
   assert.equal(snap.pilot, null);
-  // Only the power step's 20 points are left under controls: the three skipped are not graded.
-  assert.equal(snap.grade.breakdown.find((item) => item.labelKey === 'controls')?.possible, 20);
+  assert.deepEqual(runner.currentCheckpoint().options, { agl: 60, speed: 15 });
+  // Only the RC pilot's power step is left under controls: the skipped ones are not graded.
+  assert.equal(snap.grade.breakdown.find((item) => item.labelKey === 'controls')?.possible, 5);
 
   const full = new TrainingRunner(lesson, map, flatGround);
   full.start();
-  assert.equal(full.snapshot().stepId, 'meet-rudder');
+  assert.equal(full.snapshot().stepId, 'start');
   assert.ok(full.snapshot().pilot, 'the pilot stands beside the airplane');
 });
 
