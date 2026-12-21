@@ -601,6 +601,7 @@ export const es: Messages = {
   raceNoAircraft: 'Todavía no hay ninguna aeronave que quepa por las puertas de este circuito.',
   raceReady: (track: string, aircraft: string, map: string) => `${track} · ${aircraft} en ${map}`,
   raceTracks: {
+    'marshfield-tree-pylons': { name: 'Pilones junto al bosque', description: 'Tres vueltas junto a la pista, entre los árboles cercanos. Salida en vuelo, seis pilones y dos arcos anchos para aviones RC.' },
     'town-strip-loop': { name: 'Vuelta a la pista', description: 'Tres vueltas a la pista de RC: puertas cuadradas y anchas, un poste, una barra y un giro de vuelta.' },
   },
   race: {
@@ -657,11 +658,11 @@ export const es: Messages = {
     fpvDrone: 'Drones FPV',
   },
   tutorials: {
-    'rc-plane-controller': { name: 'Tu control', description: 'Qué mueve qué: cada mando en tu propio control, visto desde detrás del avión.' },
-    'real-plane-controller': { name: 'Tu control', description: 'Qué mueve qué: cada mando en tu propio control, visto desde detrás del avión.' },
-    'rc-heli-controller': { name: 'Tu control', description: 'Qué mueve qué: despega un poco y prueba cada mando, visto desde detrás del helicóptero.' },
-    'real-heli-controller': { name: 'Tu control', description: 'Qué mueve qué: despega un poco y prueba cada mando, visto desde detrás del helicóptero.' },
-    'fpv-drone-controller': { name: 'Tu control', description: 'Qué mueve qué: despega un poco y prueba cada mando, visto desde detrás del dron.' },
+    'rc-plane-controller': { name: 'Cómo volar', description: 'Qué mueve qué: cada mando en tu propio control, visto desde detrás del avión.' },
+    'real-plane-controller': { name: 'Cómo volar', description: 'Qué mueve qué: cada mando en tu propio control, visto desde detrás del avión.' },
+    'rc-heli-controller': { name: 'Cómo volar', description: 'Qué mueve qué: despega un poco y prueba cada mando, visto desde detrás del helicóptero.' },
+    'real-heli-controller': { name: 'Cómo volar', description: 'Qué mueve qué: despega un poco y prueba cada mando, visto desde detrás del helicóptero.' },
+    'fpv-drone-controller': { name: 'Cómo volar', description: 'Qué mueve qué: despega un poco y prueba cada mando, visto desde detrás del dron.' },
     'rc-plane-controls': { name: 'Rodaje', description: 'Dirige el avión por la calle de rodaje hasta la pista: desde detrás y luego desde el suelo, como piloto RC.' },
     'rc-plane-takeoff': { name: 'Despegue y ascenso', description: 'Corre por la pista, despega y mantén un ascenso estable.' },
     'rc-plane-turns': { name: 'Giros y orientación', description: 'Haz giros suaves y mantén la orientación al volver.' },
@@ -857,7 +858,7 @@ export const es: Messages = {
       },
     },
     steps: {
-      'rcPlaneController.start': { prompt: 'Tu control', hint: '' },
+      'rcPlaneController.start': { prompt: 'Cómo volar', hint: '' },
       'rcPlaneController.pause': { prompt: 'Pausa', hint: '' },
       'rcPlaneController.power': { prompt: 'Potencia', hint: '' },
       'rcPlaneController.yaw': { prompt: 'Timón', hint: '' },

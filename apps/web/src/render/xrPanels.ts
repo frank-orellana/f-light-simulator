@@ -17,6 +17,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
@@ -87,6 +88,8 @@ export interface VrPanelsFrame {
   guide?: VrCard;
   /** Shown while the flight is paused. */
   menu?: VrMenu;
+  /** 0..1: how dark the view is (a lesson's scene change, TrainingSnapshot.fade), boards and all. */
+  fade?: number;
   /**
    * A drone's OSD, as its goggles show it: over the whole view from the drone's camera, fixed
    * to that view as the OSD is to the goggles' picture. The readouts then show only an alert.
@@ -96,6 +99,8 @@ export interface VrPanelsFrame {
 
 /** Drawn after the scene, its depth cleared: never behind the cockpit or the scenery. */
 const PANEL_GROUP = 2;
+/** The fade, after the boards. */
+const FADE_GROUP = 3;
 /** Where the readouts sit from the seat, m at full size: low and ahead, tilted to the eyes. */
 const READOUTS_AT = new Vector3(0.4, -0.3, 0.45);
 const READOUTS_TURN = Math.atan2(0.4, 0.45), READOUTS_TILT = 0.5;
@@ -214,6 +219,19 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   const guide = board(scene, 'vr-guide', 0.66, 0.6, 1024, guideAt);
   guide.mesh.setEnabled(false);
   let shownGuide = '';
+  // The scene change's fade: a black sphere round the head, drawn last, over the boards too.
+  const fadeSphere = CreateSphere('vr-fade', { diameter: 0.5, segments: 8, sideOrientation: 1 /* back side, seen from inside */ }, scene);
+  fadeSphere.parent = root;
+  fadeSphere.isPickable = false;
+  fadeSphere.renderingGroupId = FADE_GROUP;
+  const fadeMaterial = new StandardMaterial('vr-fade', scene);
+  fadeMaterial.disableLighting = true;
+  fadeMaterial.diffuseColor = Color3.Black();
+  fadeMaterial.specularColor = Color3.Black();
+  fadeMaterial.emissiveColor = Color3.Black();
+  fadeMaterial.disableDepthWrite = true;
+  fadeSphere.material = fadeMaterial;
+  fadeSphere.setEnabled(false);
   card.mesh.setEnabled(false);
   let shownCard = '', cardDrawnAt = -Infinity;
   /** Where the card faces from the head (rad), and whether the player has put it somewhere. */
@@ -512,6 +530,12 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
         lastAlert = frame.alert;
         drawReadouts(frame.rows, frame.alert, frame.cue);
       }
+      const dark = frame.fade ?? 0;
+      fadeSphere.setEnabled(dark > 0);
+      if (dark > 0) {
+        fadeSphere.position.copyFrom(head);
+        fadeMaterial.alpha = dark;
+      }
       const guiding = !!frame.guide;
       if (guiding && !guide.mesh.isEnabled(false)) placeMenu(head, facing, scale, guideAt);
       if (guide.mesh.isEnabled(false) !== guiding) guide.mesh.setEnabled(guiding);
@@ -521,8 +545,9 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
           shownGuide = guideKey;
           drawCard(frame.guide, guide);
         }
-        // Only the guide: the rest would show through it.
-        for (const b of [readouts, card, drone]) b.mesh.setEnabled(false);
+        // Only the guide: the rest would show through it, the menu it was opened from too.
+        for (const b of [readouts, card, drone, menu]) b.mesh.setEnabled(false);
+        menuOpen = false;
         lasers.forEach((mesh) => mesh.setEnabled(false));
         return null;
       }
@@ -575,6 +600,8 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       drone.dispose();
       card.dispose();
       guide.dispose();
+      fadeSphere.dispose();
+      fadeMaterial.dispose();
       for (const beam of lasers) beam.dispose();
       laserMaterial.dispose();
       root.dispose();
