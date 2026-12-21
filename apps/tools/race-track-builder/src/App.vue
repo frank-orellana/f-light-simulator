@@ -537,7 +537,7 @@ onBeforeUnmount(() => {
             @dragstart="dragFrom = i" @dragover.prevent="dragTo = i" @drop.prevent="dropStep(i)" @dragend="dragFrom = dragTo = null"
           >
             <button class="link" :title="tb.tips.pickStep" @click="pick({ type: 'gate', id: s.gate }, $event.shiftKey); if (!$event.shiftKey) focusSelection()">
-              {{ i + 1 }}. {{ stepLabel(s.gate) }}<i v-if="s.twoWay"> ? {{ tb.twoWay }}</i><i v-else-if="s.reverse"> · {{ tb.reversed }}</i>
+              {{ i + 1 }}. {{ stepLabel(s.gate) }}<i v-if="s.twoWay"> &middot; {{ tb.twoWay }}</i><i v-else-if="s.reverse"> · {{ tb.reversed }}</i>
             </button>
             <span class="tools">
               <button :title="tb.earlier" :disabled="i === 0" @click="edit(moveStep(track, i, i - 1))">↑</button>
