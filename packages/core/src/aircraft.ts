@@ -28,7 +28,7 @@ export function spotKindOf(a: { category: AircraftCategory; scale: AircraftScale
 export type FlightMode = 'training' | 'freeflight' | 'race' | 'mission';
 export const FLIGHT_MODES: FlightMode[] = ['training', 'freeflight', 'race', 'mission'];
 /** Modes that are playable today; the others are listed as coming soon. */
-export const AVAILABLE_MODES: FlightMode[] = ['training', 'freeflight', 'race'];
+export const AVAILABLE_MODES: FlightMode[] = ['training', 'freeflight', 'race', 'mission'];
 
 export type Rgb = [r: number, g: number, b: number];
 /** From the RC pilot on the ground, the seat (or a drone's camera), on board, or behind. */
