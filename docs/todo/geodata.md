@@ -24,8 +24,9 @@ is not built yet is greyed out with "Later" in the UI:
       - [ ] Make starter shapes live Auto rules with per-area reset, including airport aprons
         and taxiways when licensed. Current suggestions use runway buffers and are snapshots.
       - [ ] Share bundled tiles between overlapping places and show savings by area.
-- [ ] Spots: several per kind for the player to choose from (named, one the default), and spots
-      from a race track's gates; one spot per kind of aircraft today (place.json `spots`).
+- [ ] Spots: several per kind for the player to choose from (named, one the default); one spot per
+      kind of aircraft today (place.json `spots`). Slots from a race track's gates are in core
+      (`race/startSpots.ts`); the track builder could offer them as a button.
 - [ ] A game link that opens a place to fly outside the dev preview (`?place=`); the tool's
       "Fly in the game" uses the dev preview (`?preview=<slug>&fly`) for now.
 - [ ] Scenery editing for roads, bridges and objects: in the map editor of the track builder, into
