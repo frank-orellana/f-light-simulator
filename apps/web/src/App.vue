@@ -1660,7 +1660,7 @@ function frame(elapsed: number) {
   // A long frame (a hitch, a hidden tab) is cut short, then sped up (MAX_ADVANCE).
   const stepDt = Math.min(elapsed, 0.1) * speed.value;
   // A standing start holds the controls at idle through the countdown.
-  const flightControls = trainingRunner && running ? trainingRunner.filterControls(controls)
+  const flightControls = trainingRunner && running ? trainingRunner.filterControls(controls, session.aircraft.state, stepDt)
     : raceSnapshot.value?.holdControls ? NEUTRAL : controls;
   session.update(stepDt, flightControls, running);
   taxiing.value = realisticPlane.value && session.aircraft.state.onGround;

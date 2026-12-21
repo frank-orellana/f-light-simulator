@@ -3,6 +3,7 @@
 // shared by flat-screen HTML overlays, Babylon 3D markers, and future WebXR in-world boards.
 // Zero DOM, Vue, or Babylon dependencies; covered by `pnpm test`.
 import type { AssistLevel } from './assist.ts';
+import { Autopilot } from './autopilot.ts';
 import type { AircraftState, SpawnOptions } from './flightModel.ts';
 import { gateAxes, gateCrossing, type Gate } from './gates.ts';
 import type { Controls } from './input.ts';
@@ -989,6 +990,7 @@ export class TrainingRunner {
   /** The step began dark (a scene change): it fades in over its first FADE_SECONDS. */
   private fadingIn = false;
   private lastSnapshot!: TrainingSnapshot;
+  private readonly autopilot = new Autopilot();
 
   constructor(
     lesson: LessonDefinition,
@@ -1100,9 +1102,16 @@ export class TrainingRunner {
   }
 
   /** Neutralises any controls locked by the current step (e.g. throttle during pre-flight checks). */
-  filterControls(controls: Controls): Controls {
+  /**
+   * The controls the aircraft flies on this step: the locked ones neutral, and the ones the
+   * step's autopilot holds flown by it (given the aircraft's state and the frame's seconds).
+   */
+  filterControls(controls: Controls, state?: AircraftState, dt = 0): Controls {
+    if (this.phase === 'lesson_complete') return controls;
+    const holds = this.currentStep.autopilot;
+    if (holds?.length && state) controls = this.autopilot.apply(holds, controls, state, dt);
     const locked = this.currentStep.lockControls;
-    if (!locked?.length || this.phase === 'lesson_complete') return controls;
+    if (!locked?.length) return controls;
     const out: Controls = {
       roll: controls.roll,
       pitch: controls.pitch,
@@ -1133,6 +1142,8 @@ export class TrainingRunner {
     const step = this.lesson.steps[index];
     if (step.sceneStart) this.sceneTime = 0;
     this.fadingIn = !!step.fade;
+    // Moved by the lesson: the autopilot's aims are taken again where it now is.
+    if (step.sceneStart || step.teleportOnEnter || index === 0) this.autopilot.reset();
     this.goalRt = createGoalRuntime(step.goal);
     this.pathStates = (step.markers ?? []).map((m) =>
       m.kind === 'path' ? Array.from({ length: Math.max(0, m.points.length - 1) }, () => 'pending') : []);

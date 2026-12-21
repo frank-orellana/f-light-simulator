@@ -50,7 +50,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
               screenplay" and "Build order"), RC airplane first; one item per commit:
           - [x] 1. Core schema: banner, freeze, tag, autopilot, after, fade, timeout, scene start, `hud`
                 (the runner and snapshot; the web app does not use them yet).
-          - [ ] 2. Autopilot holds: speed, height, wings level.
+          - [x] 2. Autopilot holds: speed, height, wings level (`autopilot.ts`, through the rescue switch).
           - [ ] 3. Flat: banner, card as title and picture, readouts hidden, world paused, fade.
           - [ ] 4. 3D tags on the aircraft's parts.
           - [ ] 5. VR: banner board, fade, card placed by the aircraft, haptics and glow on the
