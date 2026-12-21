@@ -33,11 +33,12 @@ const FULL_COCKPIT = 1.1;
 /**
  * The player's scale in VR on board (cockpit or onboard view): a model's own little pilot, so
  * an RC airplane's cockpit feels like a real one round the head (the eyes as far apart, and the
- * head moving as far, as the pilot's would). An FPV camera keeps the player's own size, as
- * goggles do; so do full-size aircraft and the ground.
+ * head moving as far, as the pilot's would). A drone's FPV camera the same, the size of the
+ * drone (cockpit.width): the head moved stays at the camera, and the world looks as big as it
+ * does to a whoop. Full-size aircraft and the ground keep the player's own size.
  */
 export function vrScale(aircraft: AirplaneLook | undefined, view: View): number {
-  if (!aircraft || view === 'ground' || view === 'chase' || (view === 'cockpit' && aircraft.cockpit.fpv)) return 1;
+  if (!aircraft || view === 'ground' || view === 'chase') return 1;
   return Math.min(1, Math.max(0.02, aircraft.cockpit.width / FULL_COCKPIT));
 }
 

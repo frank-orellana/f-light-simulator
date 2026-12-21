@@ -529,6 +529,11 @@ export function startRenderer(
   let vrPanelsFrame: VrPanelsFrame = { rows: [] };
   let vrInput: WebXRInput | null = null;
   let vrPointed: number | null = null;
+  /** The eyes in the world; never lower than this over the ground, m at the player's full size. */
+  const vrEye = new Vector3();
+  const VR_EYE_FLOOR = 0.1;
+  /** The headset's near clip at most this, m at the player's full size: nearer than every board. */
+  const VR_NEAR = 0.3;
   /** The remotes' pointing rays, kept from frame to frame. */
   const vrRays: Ray[] = [];
   /** The headset back to the seat: no offset, facing ahead; the head's tilt is kept. */
@@ -739,6 +744,12 @@ export function startRenderer(
         // The player's size there: the eyes and head movement scale with it.
         const scale = main.seat(vrSeat, view, vrRecentre);
         if (vrSession && vrSession.worldScalingFactor !== scale) vrSession.worldScalingFactor = scale;
+        // The head lowered never takes the eyes under the ground (a whoop sat on the grass):
+        // the seat rises instead.
+        vrSeat.computeWorldMatrix(true);
+        Vector3.TransformCoordinatesToRef(vr.position, vrSeat.getWorldMatrix(), vrEye);
+        const floor = raceGround(vrEye.x, vrEye.z) + VR_EYE_FLOOR * scale;
+        if (vrEye.y < floor) vrSeat.position.y += floor - vrEye.y;
         const remotes = vrInput?.controllers ?? [];
         remotes.forEach((remote, i) => {
           const ray = vrRays[i] ??= new Ray(Vector3.Zero(), Vector3.Forward());
@@ -748,7 +759,8 @@ export function startRenderer(
         vrPointed = vrPanels?.update(vrPanelsFrame, scale, vr.position, vr.rotationQuaternion.toEulerAngles().y, vrRays.slice(0, remotes.length)) ?? null;
         if (vrRecentre) recentreHead(vr);
         vrRecentre = false;
-        vr.minZ = main.camera.minZ;
+        // Near enough for the boards, which shrink with the player (0.5 m ahead at full size).
+        vr.minZ = Math.min(main.camera.minZ, VR_NEAR * scale);
         vr.maxZ = main.camera.maxZ;
         for (const eye of vr.rigCameras) eye.layerMask = main.camera.layerMask;
       }
