@@ -125,6 +125,8 @@ const CARD_EVERY = 100;
  * CARD_EASE; the player watches the aircraft and reads beside it.
  */
 const CARD_BY_SIDE = -0.4, CARD_BY_UP = 0.28, CARD_BY_DISTANCE = 0.8;
+/** The card keeps at least this much under its words for the remotes, px. */
+const REMOTES_ROOM = 330;
 /** The remotes drawing's arrows glide once in this long, ms. */
 const REMOTES_GLIDE = 900;
 /** A remote's laser while the menu is open: this thick, and this long when it misses, m at full size. */
@@ -333,11 +335,8 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   function drawCard(l: VrCard, on = card) {
     const { ctx, w, h } = on;
     backdrop(ctx, w, h);
-    const pad = 44, drawing = l.remotes ? 380 : 0, width = w - 2 * pad - drawing;
-    if (l.remotes) {
-      drawRemotes(ctx, w - pad - drawing, pad + 100, drawing, h - 2 * pad - 150, l.remotes.cues,
-        (performance.now() % REMOTES_GLIDE) / REMOTES_GLIDE, l.remotes);
-    }
+    // The remotes, when shown, take the card under the words, its whole width.
+    const pad = 44, width = w - 2 * pad;
     ctx.textAlign = 'left';
     ctx.fillStyle = WHITE;
     fitText(ctx, l.title, pad, pad + 44, width, 46, 700);
@@ -346,20 +345,25 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     let y = pad + 110;
     ctx.fillStyle = TONES[l.head.tone];
     ctx.font = '700 54px system-ui, sans-serif';
-    for (const text of wrap(ctx, l.head.text, width).slice(0, 3)) {
+    for (const text of wrap(ctx, l.head.text, width).slice(0, l.remotes ? 2 : 3)) {
       y += 62;
       ctx.fillText(text, pad, y);
     }
     y += 12;
     const barRoom = l.progress === undefined ? 0 : 50;
+    const textEnd = h - pad - barRoom - (l.remotes ? REMOTES_ROOM : 0);
     ctx.font = '500 38px system-ui, sans-serif';
     for (const line of l.lines) {
       ctx.fillStyle = TONES[line.tone];
       for (const text of wrap(ctx, line.text, width).slice(0, 2)) {
-        if (y + 48 > h - pad - barRoom) break;
+        if (y + 48 > textEnd) break;
         y += 48;
         ctx.fillText(text, pad, y);
       }
+    }
+    if (l.remotes) {
+      const from = y + 16, to = h - pad - barRoom;
+      drawRemotes(ctx, pad, from, width, to - from, l.remotes.cues, (performance.now() % REMOTES_GLIDE) / REMOTES_GLIDE, l.remotes);
     }
     if (l.progress !== undefined) {
       const top = h - pad - 24;

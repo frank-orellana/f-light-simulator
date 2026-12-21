@@ -45,7 +45,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
         - [P] The controller drawing per input: on screens the sticks along the bottom show
           during a hint, with the asked keys lit when the keyboard flies, or only the arrows
           (laid out by the stick mode) with a controller, radio or touch; in VR the remotes'
-          drawing on the card. Untried by Frank.
+          drawing on the card, redrawn 2026-12-21 after Frank's reference (whole remotes from
+          above, side view for the trigger); the turn also lights the rudder. Untried by Frank.
         - [ ] The screenplay (Frank, 2026-12-21; TRAINING.md, "Your controller": "The
               screenplay" and "Build order"), RC airplane first; one item per commit:
           - [x] 1. Core schema: banner, freeze, tag, autopilot, after, fade, timeout, scene start, `hud`

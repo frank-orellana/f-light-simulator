@@ -555,6 +555,12 @@ screen the banner and card are HTML, the tags 3D).
   `xr-standard-trigger` or `xr-standard-thumbstick` component, turn the stick node); the 2D
   drawing in `xrRemotesDrawing.ts` is the fallback. The real remote in the hand also glows on
   the same component and buzzes once.
+- The 2D drawing (since 2026-12-21, after Frank's reference drawing of the Touch Plus remotes):
+  both remotes from above (stick, X/Y or A/B, Menu, thumb rest) under the card's words, the
+  part to use glowing with an arrow gliding the way to push; a remote's side view (trigger,
+  grip) beside it when its trigger is asked for; a remote with nothing to do is faded. A step
+  that uses two controls (`alsoHints`, the turn's rudder with the bank) lights both. The
+  controller manager draws the same shapes with what each part does (its VR page and VR check).
 - Radio and gamepad: the two sticks (the on-screen sticks' drawing, `VirtualStick.vue`), the
   one to move lit, an arrow showing the way; a gamepad's trigger or buttons named from the
   player's mapping.
