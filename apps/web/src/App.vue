@@ -557,7 +557,8 @@ function stepVrPanels(input: Controls) {
     drone,
     alert: open ? undefined : vrAlert(),
     cue: open || lessonMinimal.value ? undefined : vrCue(), // a minimal lesson's banner says it
-    card,
+    // Paused, the menu is what is read: the lesson's card, following the head, would cross it.
+    card: paused ? undefined : card,
     menu: open ? {
       title: paused ? t.vrMenu.title : card!.head.text,
       items: items.map(vrItemLabel),

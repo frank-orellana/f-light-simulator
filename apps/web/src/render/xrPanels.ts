@@ -515,7 +515,8 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       }
       const coached = !!frame.card;
       if (card.mesh.isEnabled(false) !== coached) card.mesh.setEnabled(coached);
-      if (frame.card) follow(head, facing, scale, now, focus);
+      // With a menu up (a lesson's end) the card holds still, as the menu does, so they never cross.
+      if (frame.card && !open) follow(head, facing, scale, now, focus);
       if (frame.card && now - cardDrawnAt >= CARD_EVERY) {
         const cardKey = JSON.stringify(frame.card);
         // The remotes' arrows glide: redrawn as often as the card may be.
