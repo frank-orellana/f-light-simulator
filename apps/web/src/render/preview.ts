@@ -2,6 +2,7 @@
 // 10 cm whoop or an 11 m tourer), turning slowly and turned by dragging. Its own small engine
 // and scene, drawn only while turning or when something changes. Later the same turntable can
 // stand in a VR menu.
+import { reportAsyncError } from '../platform/errors';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { EngineStore } from '@babylonjs/core/Engines/engineStore';
 import { OverrideMatrixFunctions } from '@babylonjs/core/Materials/floatingOriginMatrixOverrides';
@@ -31,7 +32,7 @@ export interface Preview {
   /** Holds the turntable still while the user is dragging it. */
   hold(held: boolean): void;
   resize(): void;
-  dispose(): void;
+  dispose(): Promise<void>;
 }
 
 /** The view starts from ahead and to the left, a little above. */
@@ -204,7 +205,7 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
         onStage = container;
         container.addAllToScene();
         for (const node of container.rootNodes) node.parent = holder;
-        void ready();
+        ready().catch(reportAsyncError);
       }, (e: unknown) => {
         if (scene.isDisposed) return;
         console.warn(`model ${model}:`, e);
@@ -241,7 +242,9 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
       // lookup, with an engine that is gone, and throw. Both end first.
       await Promise.allSettled(models.values());
       const lookup = scene.environmentBRDFTexture;
-      while (lookup && !lookup.isReady()) await new Promise((r) => setTimeout(r, 16));
+      // A lost context or failed lookup must not keep a closed preview alive forever.
+      const deadline = performance.now() + 2000;
+      while (lookup && !lookup.isReady() && !scene.isDisposed && performance.now() < deadline) await new Promise((r) => setTimeout(r, 16));
       engine.dispose();
       // Babylon (9.38) puts back its floating-origin matrix functions, shared by the whole page,
       // when the last scene of *an* engine goes: this one's. The game's scene still draws

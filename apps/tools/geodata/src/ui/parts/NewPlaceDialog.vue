@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // New place: one box for airports, towns and coordinates; the kind is guessed from what is picked.
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { t } from '../../i18n/index.ts';
 import { api } from '../api.ts';
 import { loadPlaces, store } from '../store.ts';
@@ -19,6 +19,8 @@ const searching = ref(false);
 const error = ref('');
 let timer: ReturnType<typeof setTimeout> | undefined;
 
+onBeforeUnmount(() => clearTimeout(timer));
+
 const point = computed(() => {
   const m = /^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(q.value);
   return m ? { lat: Number(m[1]), lon: Number(m[2]) } : null;
@@ -35,7 +37,7 @@ watch(q, () => {
     return;
   }
   if (q.value.trim().length < 2) return void (hits.value = []);
-  timer = setTimeout(searchAirports, 220);
+  timer = setTimeout(() => { searchAirports().catch(console.error); }, 220);
 });
 
 async function searchAirports(): Promise<void> {

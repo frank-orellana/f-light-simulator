@@ -41,7 +41,12 @@ export async function enterVr(
     disableNearInteraction: true, disableHandTracking: true,
   });
   const from = scene.activeCamera;
-  await xr.baseExperience.enterXRAsync('immersive-vr', space);
+  try {
+    await xr.baseExperience.enterXRAsync('immersive-vr', space);
+  } catch (error) {
+    xr.dispose();
+    throw error;
+  }
   const camera = xr.baseExperience.camera;
   if (from) camera.setTransformationFromNonVRCamera(from, true);
   const session = xr.baseExperience.sessionManager.session;

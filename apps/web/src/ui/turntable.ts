@@ -2,6 +2,7 @@
 // its shaders and the models it has loaded stay while the menu is open, so opening the list of
 // maps and coming back does not load the aircraft again. It is made under the welcome screen,
 // so the aircraft is in by the time the menu shows.
+import { reportAsyncError } from '../platform/errors';
 import type { AircraftSpec } from '@f-light/core/aircraft';
 import { createPreview, type Preview } from '../render/preview';
 
@@ -41,6 +42,6 @@ export function putOn(table: Turntable, aircraft: AircraftSpec) {
 
 /** The menu closes: the flight needs the memory. */
 export function disposeTurntable() {
-  current?.preview.dispose();
+  current?.preview.dispose().catch(reportAsyncError);
   current = undefined;
 }

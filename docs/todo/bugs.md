@@ -68,8 +68,6 @@ Known issues, to deal with later:
         non-GLB aircraft such as helicopters/Kestrel; check `scene.isDisposed` after `await` in
         `scene.ts` and `modelLoad.ts`) and call `field?.dispose()` + cancel `ahead` in
         `scene.stop()`.
-      - [ ] Add timeout / context-loss exit to `while (lookup && !lookup.isReady())` in
-        `apps/web/src/render/preview.ts` `dispose()`.
       - [ ] Guard concurrent async flows in `apps/web/src/App.vue`: request token for
         `fly()`/`startFlight()`/`useMap()`, serialize `applyGraphics()`, re-entrancy guard on
         `startVr()`, and avoid destroying the active XR canvas on `vrGraphics` antialias mismatch.
@@ -79,8 +77,7 @@ Known issues, to deal with later:
         `buildQueue.clear()` on map switch / `stop()`.
       - [ ] Fix resource leaks & missing cleanup: `trim` material leak on quad switch (`scene.ts`),
         `wing` material leak on drone/heli preview (`preview.ts`), tree textures leaked when
-        `field.dispose()` fires mid-`loadTrees()` or on 0-tree maps (`field.ts`/`vegetation.ts`),
-        and `WebXRDefaultExperience` leak if `enterXRAsync` rejects (`xr.ts`).
+        `field.dispose()` fires mid-`loadTrees()` or on 0-tree maps (`field.ts`/`vegetation.ts`).
       - [ ] Fix `apps/web/src/render/cabin.ts` turn coordinator using wall clock and updating
         while paused, and skip building/updating hidden airplane controls in heli cabin.
       - [ ] Add `reportError` on silent load/VR failures (`places.ts`, `scene.ts`, `preview.ts`,
@@ -115,7 +112,7 @@ Known issues, to deal with later:
         2026-12-20, done file.)
       - [ ] Harden dev servers: `apps/tools/geodata`
         child-process cleanup in `shutdown()`/`dev.ts`, `start.bat` away from `node --watch`,
-        non-airport rebuild/sync handling, `App.vue` SSE/interval unmount cleanup.
+        non-airport rebuild/sync handling.
         (`models/build.ts` temp dir cleanup and `brand/check.ts` covering desktop and
         Android: done 2026-12-20, done file.)
       - [ ] Align config/i18n/docs drift: `dev-dashboard.json` CLI args (`bench`, `prof`,

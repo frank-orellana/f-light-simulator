@@ -12,6 +12,7 @@ const report = ref<StorageReport | null>(null);
 const jobs = ref<TileJob[]>([]);
 const loading = ref(false);
 const msg = ref('');
+let disposed = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const COLOURS = { photos: '#2563eb', terrain: '#a16207', places: '#16a34a', raw: '#94a3b8', other: '#e2e8f0' };
 
@@ -28,10 +29,10 @@ async function load(refresh = false): Promise<void> {
 async function loadJobs(): Promise<void> {
   clearTimeout(timer);
   jobs.value = await api.jobs().catch(() => []);
-  if (jobs.value.some((j) => j.running)) timer = setTimeout(loadJobs, 1500);
+  if (!disposed && jobs.value.some((j) => j.running)) timer = setTimeout(() => { loadJobs().catch(console.error); }, 1500);
 }
-onMounted(() => { void load(); void loadJobs(); });
-onBeforeUnmount(() => clearTimeout(timer));
+onMounted(() => { load().catch(console.error); loadJobs().catch(console.error); });
+onBeforeUnmount(() => { disposed = true; clearTimeout(timer); });
 
 async function drop(source: string): Promise<void> {
   if (!confirm(t.storage.confirmDelete(source))) return;

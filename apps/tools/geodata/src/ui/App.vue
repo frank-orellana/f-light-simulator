@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The geodata UI: Places (home) and a place's steps; Sources and Storage beside them.
-import { onMounted } from 'vue';
+import { onMounted, onBeforeUnmount } from 'vue';
 import { i18n, setLang, t } from '../i18n/index.ts';
 import PlacePage from './pages/PlacePage.vue';
 import PlacesPage from './pages/PlacesPage.vue';
@@ -9,17 +9,20 @@ import StoragePage from './pages/StoragePage.vue';
 import { checkGame, loadPlaces, loadSources, store } from './store.ts';
 import { go, route } from './util.ts';
 
+let timer: ReturnType<typeof setInterval> | undefined;
+let live: EventSource | undefined;
+onBeforeUnmount(() => { clearInterval(timer); live?.close(); });
 onMounted(() => {
   document.documentElement.lang = i18n.realCurrentLang;
-  void loadPlaces();
-  void loadSources();
-  void checkGame();
-  setInterval(checkGame, 15000);
+  loadPlaces().catch(console.error);
+  loadSources().catch(console.error);
+  checkGame().catch(console.error);
+  timer = setInterval(() => { checkGame().catch(console.error); }, 15000);
   // The server tells when its sources table changed, and its boot id: a new one means it restarted.
   let boot = '';
-  const live = new EventSource('/api/live');
+  live = new EventSource('/api/live');
   live.onmessage = (e) => {
-    if (e.data === 'sources') return void loadSources();
+    if (e.data === 'sources') return loadSources().catch(console.error);
     if (boot && e.data !== boot) location.reload();
     boot = e.data;
   };

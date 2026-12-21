@@ -118,12 +118,12 @@ export function crashCrumb(key: string, value: string | undefined) {
     await api.initialize(CRUMB_BYTES);
     return api;
   })().catch(() => undefined);
-  void crumbs.then((api) => {
+  crumbs.then((api) => {
     try {
       if (value === undefined) api?.delete(key);
       else api?.set(key, value.slice(0, CRUMB_BYTES));
     } catch { /* not initialized, or over the size */ }
-  });
+  }).catch(() => { /* Crash breadcrumbs are best effort. */ });
 }
 
 const ALIVE_KEY = 'f-light.alive'; // page id -> last heartbeat, of pages open and on screen
@@ -166,4 +166,12 @@ function watchForCrashes() {
   addEventListener('pagehide', () => { clearInterval(timer); gone(); });
   addEventListener('pageshow', shown); // back from the back-forward cache
   shown();
+}
+
+/** Record failures from background work whose caller cannot await it. */
+export function reportAsyncError(error: unknown): void {
+  reportError({
+    level: 'error', code: 'async_operation', message: describeError(error),
+    source: error instanceof Error ? error.stack?.split('\n')[1]?.trim() : undefined,
+  });
 }
