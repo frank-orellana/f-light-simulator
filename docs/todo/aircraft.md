@@ -36,7 +36,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       (see [TRAINING.md](../TRAINING.md)). Phases 1–5 are built: core runner & spawns, pooled 3D
       markers & pulsing surface callouts, weighted 70% grading & timer, redesigned training
       menu (`Training.dc.html`), and all 5 tracks / 19 lessons (`en`/`es`). Next:
-      - [ ] Phase 6: in-world WebXR board (`render/xrBoard.ts`).
+      - [P] Phase 6: in-world WebXR board (`render/xrPanels.ts`): the step, the cue, the result
+        and its choices, Restart step and Skip; untried on a headset. Still to do: the
+        achievement banner.
       - [ ] Live playtest tuning on the 4 newer tracks.
       - [ ] *(optional)* Leaderboards.
 - [P] Race mode: gates against the clock, one-way or circuits with laps (see [RACING.md](../RACING.md)).

@@ -24,6 +24,7 @@ export const es: Messages = {
     view: (name: string) => `Vista: ${name}`,
     leave: 'Salir de RV',
     hint: 'Cualquier palanca arriba o abajo para elegir, el gatillo o la palanca a la derecha para aceptar. Menú: volver a volar.',
+    choose: 'Cualquier palanca arriba o abajo para elegir, el gatillo o la palanca a la derecha para aceptar.',
   },
   view: 'Vista',
   views: { ground: 'Tierra', cockpit: 'Cabina', onboard: 'A bordo', chase: 'Persecución', fpv: 'FPV' },

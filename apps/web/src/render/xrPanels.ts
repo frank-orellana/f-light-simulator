@@ -1,7 +1,8 @@
 // What the pilot reads in immersive VR, where the page's HTML is not shown (docs/TRAINING.md,
 // "dual view"): the flight readouts on a board below the view, an alert line over them (a
-// crash, the flying zone), the menu over the paused flight, and a drone's OSD in its FPV view. Each is a canvas drawn into
-// the scene, redrawn only when its text changes.
+// crash, the flying zone) and a lesson's coaching cue over them, the menu over the paused flight
+// or a finished lesson, a drone's OSD in its FPV view, and a lesson's step on a board to the
+// left. Each is a canvas drawn into the scene, redrawn only when its text changes.
 //
 // The boards sit on the headset's seat (cameras.ts, seat), not on the head: they stay put as
 // the head turns, the readouts like a radio's screen in the hands or an instrument panel. They
@@ -25,10 +26,32 @@ export interface VrMenu {
   hint: string;
 }
 
+/** A line on the lesson board, in its colour. */
+export interface VrLine {
+  text: string;
+  tone: 'plain' | 'dim' | 'ok' | 'warn' | 'bad';
+}
+
+/** A lesson's card (TrainingHud.vue on the flat screen, TrainingSummary.vue once done). */
+export interface VrLesson {
+  title: string;
+  /** Under the title, dim: the step and the clock. */
+  sub: string;
+  /** Large: the instruction, or the result. */
+  head: VrLine;
+  lines: readonly VrLine[];
+  /** 0..1: the step's progress bar; none when undefined. */
+  progress?: number;
+}
+
 export interface VrPanelsFrame {
   rows: readonly FlightRow[];
   /** A crash, the flying zone, a stall: over the readouts, orange. */
   alert?: string;
+  /** A lesson's coaching cue (more throttle, pull up): under the alert. */
+  cue?: VrLine;
+  /** A lesson under way or finished. */
+  lesson?: VrLesson;
   /** Shown while the flight is paused. */
   menu?: VrMenu;
   /**
@@ -55,7 +78,16 @@ const READOUTS_EVERY = 100;
 const DRONE_OSD_AT = new Vector3(0, 0, 1);
 const DRONE_OSD_WIDTH = 1.05, DRONE_OSD_SHAPE = 200 / 360;
 const DRONE_OSD_EVERY = 50;
-const ORANGE = '#ffb347', DIM = '#bcd', WHITE = '#fff';
+/**
+ * The lesson board: left of the readouts and as low, turned to the eyes, out of the way of the
+ * sky ahead (docs/TRAINING.md, "WebXR placement & comfort rules"). Its timer runs: redrawn at
+ * most this often, ms.
+ */
+const LESSON_AT = new Vector3(-0.42, -0.2, 0.5);
+const LESSON_TURN = -Math.atan2(0.42, 0.5), LESSON_TILT = 0.3;
+const LESSON_EVERY = 100;
+const ORANGE = '#ffb347', DIM = '#bcd', WHITE = '#fff', GREEN = '#7ef09a', RED = '#ff8080', BLUE = '#2f7de1';
+const TONES: Record<VrLine['tone'], string> = { plain: WHITE, dim: DIM, ok: GREEN, warn: ORANGE, bad: RED };
 
 function board(scene: Scene, name: string, width: number, height: number, px: number, parent: TransformNode) {
   const mesh = CreatePlane(name, { width, height }, scene);
@@ -127,22 +159,30 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   const drone = board(scene, 'vr-drone-osd', DRONE_OSD_WIDTH, DRONE_OSD_WIDTH * DRONE_OSD_SHAPE, 1024, droneAt);
   drone.mesh.setEnabled(false);
   let droneDrawnAt = -Infinity;
+  const lessonAt = new TransformNode('vr-lesson', scene);
+  lessonAt.parent = root;
+  lessonAt.position.copyFrom(LESSON_AT);
+  lessonAt.rotation.set(LESSON_TILT, LESSON_TURN, 0);
+  const lesson = board(scene, 'vr-lesson', 0.4, 0.3, 1024, lessonAt);
+  lesson.mesh.setEnabled(false);
+  let shownLesson = '', lessonDrawnAt = -Infinity;
 
   let shownReadouts = '', shownMenu = '', drawnAt = -Infinity;
   let menuOpen = false;
   let lastAlert: string | undefined;
 
-  function drawReadouts(rows: readonly FlightRow[], alert: string | undefined) {
+  function drawReadouts(rows: readonly FlightRow[], alert: string | undefined, cue: VrLine | undefined) {
     const { ctx, w, h } = readouts;
     backdrop(ctx, w, h);
     const pad = 36;
     let y = pad;
-    if (alert) {
-      ctx.fillStyle = ORANGE;
+    for (const line of [alert && { text: alert, tone: 'warn' as const }, cue]) {
+      if (!line) continue;
+      ctx.fillStyle = TONES[line.tone];
       ctx.font = '700 40px system-ui, sans-serif';
-      for (const line of wrap(ctx, alert, w - 2 * pad).slice(0, 2)) {
+      for (const text of wrap(ctx, line.text, w - 2 * pad).slice(0, 2)) {
         y += 44;
-        ctx.fillText(line, pad, y);
+        ctx.fillText(text, pad, y);
       }
       y += 16;
     }
@@ -187,7 +227,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     m.items.forEach((label, i) => {
       const y = top + i * item;
       if (i === m.index) {
-        ctx.fillStyle = '#2f7de1';
+        ctx.fillStyle = BLUE;
         ctx.beginPath();
         ctx.roundRect(pad - 12, y + 6, w - 2 * pad + 24, item - 12, 16);
         ctx.fill();
@@ -199,6 +239,47 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     ctx.font = '400 28px system-ui, sans-serif';
     wrap(ctx, m.hint, w - 2 * pad).slice(0, 2).forEach((line, i) => ctx.fillText(line, pad, h - pad - 36 + i * 34));
     menu.texture.update();
+  }
+
+  function drawLesson(l: VrLesson) {
+    const { ctx, w, h } = lesson;
+    backdrop(ctx, w, h);
+    const pad = 44, width = w - 2 * pad;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = WHITE;
+    fitText(ctx, l.title, pad, pad + 44, width, 46, 700);
+    ctx.fillStyle = DIM;
+    fitText(ctx, l.sub, pad, pad + 90, width, 32, 400);
+    let y = pad + 110;
+    ctx.fillStyle = TONES[l.head.tone];
+    ctx.font = '700 54px system-ui, sans-serif';
+    for (const text of wrap(ctx, l.head.text, width).slice(0, 3)) {
+      y += 62;
+      ctx.fillText(text, pad, y);
+    }
+    y += 12;
+    const barRoom = l.progress === undefined ? 0 : 50;
+    ctx.font = '500 38px system-ui, sans-serif';
+    for (const line of l.lines) {
+      ctx.fillStyle = TONES[line.tone];
+      for (const text of wrap(ctx, line.text, width).slice(0, 2)) {
+        if (y + 48 > h - pad - barRoom) break;
+        y += 48;
+        ctx.fillText(text, pad, y);
+      }
+    }
+    if (l.progress !== undefined) {
+      const top = h - pad - 24;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+      ctx.beginPath();
+      ctx.roundRect(pad, top, width, 20, 10);
+      ctx.fill();
+      ctx.fillStyle = GREEN;
+      ctx.beginPath();
+      ctx.roundRect(pad, top, Math.max(20, width * Math.min(1, l.progress)), 20, 10);
+      ctx.fill();
+    }
+    lesson.texture.update();
   }
 
   /** The menu in front of the head, level, facing it. */
@@ -213,14 +294,14 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     update(frame: VrPanelsFrame, scale: number, head: Vector3, facing: number) {
       if (root.scaling.x !== scale) root.scaling.setAll(scale);
       const now = performance.now();
-      const readoutsKey = JSON.stringify([frame.rows, frame.alert]);
+      const readoutsKey = JSON.stringify([frame.rows, frame.alert, frame.cue]);
       // An alert's first frame shows at once; numbers moving wait their turn.
       const due = now - drawnAt >= READOUTS_EVERY || frame.alert !== lastAlert;
       if (readoutsKey !== shownReadouts && due) {
         shownReadouts = readoutsKey;
         drawnAt = now;
         lastAlert = frame.alert;
-        drawReadouts(frame.rows, frame.alert);
+        drawReadouts(frame.rows, frame.alert, frame.cue);
       }
       const open = !!frame.menu;
       if (open && !menuOpen) placeMenu(head, facing, scale);
@@ -229,7 +310,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
         menu.mesh.setEnabled(open);
       }
       // Nothing to read: no board.
-      const readable = !open && (frame.rows.length > 0 || !!frame.alert);
+      const readable = !open && (frame.rows.length > 0 || !!frame.alert || !!frame.cue);
       if (readouts.mesh.isEnabled(false) !== readable) readouts.mesh.setEnabled(readable);
       const goggles = !open && !!frame.drone;
       if (drone.mesh.isEnabled(false) !== goggles) drone.mesh.setEnabled(goggles);
@@ -237,6 +318,16 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
         droneDrawnAt = now;
         drawDroneOsd(drone.ctx, drone.w, drone.h, frame.drone!);
         drone.texture.update();
+      }
+      const coached = !!frame.lesson;
+      if (lesson.mesh.isEnabled(false) !== coached) lesson.mesh.setEnabled(coached);
+      if (frame.lesson && now - lessonDrawnAt >= LESSON_EVERY) {
+        const lessonKey = JSON.stringify(frame.lesson);
+        if (lessonKey !== shownLesson) {
+          shownLesson = lessonKey;
+          lessonDrawnAt = now;
+          drawLesson(frame.lesson);
+        }
       }
       if (frame.menu) {
         const menuKey = JSON.stringify(frame.menu);
@@ -250,6 +341,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       readouts.dispose();
       menu.dispose();
       drone.dispose();
+      lesson.dispose();
       root.dispose();
     },
   };

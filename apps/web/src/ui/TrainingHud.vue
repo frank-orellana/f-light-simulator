@@ -1,14 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { sticksFor, type ControlName, type StickMode } from '@f-light/core/input';
-import { CHECKLISTS, type ChecklistKind } from '@f-light/core/checklists';
-import type { KeyAction } from '@f-light/core/keys';
-import type { ControllerType } from '@f-light/core/profile';
+import type { StickMode } from '@f-light/core/input';
 import type { TrainingSnapshot } from '@f-light/core/training';
 import { t } from '../i18n';
-import { keyHints, keyLabel } from './keyHints';
-
-export type TrainingInputKind = ControllerType | 'keyboard' | 'touch';
+import { trainingCopy, type TrainingInputKind } from './trainingCopy';
 
 const props = defineProps<{
   snapshot: TrainingSnapshot;
@@ -17,116 +12,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ retryStep: []; restartLesson: []; skipStep: [] }>();
 
-const lessonName = computed(() =>
-  t.tutorials[props.snapshot.tutorialId as keyof typeof t.tutorials]?.name ?? props.snapshot.tutorialId);
-
-/** A checklist item's step (core lessons/checklist.ts): the checklist's own words, and its key. */
-const checklistCopy = computed(() => {
-  const [head, kind, phase, item] = props.snapshot.promptKey.split('.');
-  const words = head === 'checklist' ? t.checklist.items[kind]?.[item] : undefined;
-  if (!words) return undefined;
-  const key = CHECKLISTS[kind as ChecklistKind]
-    ?.find((p) => p.id === phase)?.items.find((i) => i.id === item) as { key?: KeyAction } | undefined;
-  const code = key?.key && keyHints.value?.[key.key];
-  return {
-    prompt: t.training.checklistItem(t.checklist.phases[kind]?.[phase] ?? phase, words),
-    hint: code ? t.training.checklistKey(keyLabel(code)) : t.training.checklistRead,
-  };
-});
-const stepCopy = computed(() =>
-  t.training.steps[props.snapshot.promptKey as keyof typeof t.training.steps] ?? checklistCopy.value);
-
-const KEYS: Record<ControlName, [KeyAction, KeyAction]> = {
-  yaw: ['yawLeft', 'yawRight'],
-  roll: ['rollLeft', 'rollRight'],
-  throttle: ['throttleDown', 'throttleUp'],
-  pitch: ['noseUp', 'noseDown'],
-};
-
-const speedReached = computed(() =>
-  props.snapshot.phase === 'running'
-  && props.snapshot.speedState === 'ok'
-  && props.snapshot.controlHint?.control === 'throttle'
-  && props.snapshot.controlHint.direction > 0);
-
-/** Compact, controller-aware visual action cue (respects stick mode, keys, or controller type). */
-const inputCue = computed(() => {
-  if (speedReached.value) return t.training.speedGood;
-  const h = props.snapshot.controlHint;
-  if (!h || props.snapshot.phase !== 'running') return '';
-  const c = h.control === 'collective' ? 'throttle' : h.control;
-  if (c !== 'roll' && c !== 'pitch' && c !== 'yaw' && c !== 'throttle') return '';
-
-  // Physical direction arrow (for pitch, positive nose-up is pulling the stick/yoke down/back).
-  const isHorizontal = c === 'roll' || c === 'yaw';
-  const sign = c === 'pitch' ? -h.direction : h.direction;
-  const dir = isHorizontal
-    ? (sign === 0 ? '◄ ►' : sign > 0 ? '►' : '◄')
-    : (sign === 0 ? '▲ ▼' : sign > 0 ? '▲' : '▼');
-
-  if (props.inputKind === 'keyboard' && keyHints.value) {
-    const [negAction, posAction] = KEYS[c];
-    const negKey = keyLabel(keyHints.value[negAction]);
-    const posKey = keyLabel(keyHints.value[posAction]);
-    // For pitch, KEYS.pitch is [noseUp (pitch +1), noseDown (pitch -1)].
-    const keys = c === 'pitch'
-      ? (h.direction === 0 ? `${negKey} / ${posKey}` : h.direction > 0 ? negKey : posKey)
-      : (h.direction === 0 ? `${negKey} / ${posKey}` : h.direction > 0 ? posKey : negKey);
-    return `${t.training.cues.pressKeys(keys)} ${dir}`;
-  }
-
-  if (props.inputKind === 'flightstick') {
-    return t.training.cues.flightstick[c](dir);
-  }
-  if (props.inputKind === 'yoke') {
-    return t.training.cues.yoke[c](dir);
-  }
-  if (props.inputKind === 'wheel') {
-    return t.training.cues.wheel[c](dir);
-  }
-
-  // Radio, gamepad, or touch: resolve left vs right stick from the pilot's stick mode.
-  const [left] = sticksFor(props.stickMode);
-  const onLeft = left.x === c || left.y === c;
-  const stickName = onLeft ? t.training.cues.stickLeft : t.training.cues.stickRight;
-  return props.inputKind === 'touch'
-    ? t.training.cues.dragStick(stickName, dir)
-    : t.training.cues.moveStick(stickName, dir);
-});
-
-const statusDetail = computed(() => {
-  const p = props.snapshot.promptParams;
-  if (typeof p.gatesDone === 'number' && typeof p.gatesTotal === 'number') {
-    return t.training.gatesProgress(p.gatesDone, p.gatesTotal);
-  }
-  if (typeof p.holdLeft === 'string' && props.snapshot.stepProgress > 0) {
-    return t.training.holdRemaining(p.holdLeft);
-  }
-  return '';
-});
-
-const warningText = computed(() => {
-  const k = props.snapshot.warningKey;
-  return k ? t.training.warnings[k as keyof typeof t.training.warnings] : '';
-});
-
-const failText = computed(() => {
-  const k = props.snapshot.failKey;
-  return k ? t.training.fails[k as keyof typeof t.training.fails] : '';
-});
-
-const liveCueText = computed(() => {
-  const c = props.snapshot.liveCue;
-  if (!c || props.snapshot.phase !== 'running') return '';
-  return t.training.liveCues[c.key as keyof typeof t.training.liveCues] ?? '';
-});
-
-const timerText = computed(() => {
-  const s = Math.max(0, props.snapshot.elapsed);
-  const mins = Math.floor(s / 60);
-  const rem = (s % 60).toFixed(1).padStart(4, '0');
-  return `${mins}:${rem}`;
-});
+const copy = computed(() => trainingCopy(props.snapshot, props.inputKind, props.stickMode));
 </script>
 
 <template>
@@ -138,9 +24,9 @@ const timerText = computed(() => {
     aria-live="polite"
   >
     <div class="top">
-      <span class="lesson">{{ lessonName }}</span>
-      <span class="step">{{ t.training.stepOf(snapshot.stepIndex + 1, snapshot.stepCount) }}</span>
-      <span class="timer">{{ timerText }}</span>
+      <span class="lesson">{{ copy.lesson }}</span>
+      <span class="step">{{ copy.step }}</span>
+      <span class="timer">{{ copy.timer }}</span>
       <div class="actions">
         <button type="button" :aria-label="t.training.retryStep" :title="t.training.retryStep" @click="emit('retryStep')">
           <span class="wid">{{ t.training.retryStep }}</span><span class="nar" aria-hidden="true">↺</span>
@@ -159,34 +45,34 @@ const timerText = computed(() => {
 
     <p v-if="snapshot.phase === 'step_complete'" class="prompt done">{{ t.training.stepComplete }}</p>
     <p v-else-if="snapshot.phase === 'failed'" class="prompt fail" role="alert">
-      {{ failText }}
+      {{ copy.fail }}
       <span v-if="snapshot.failResetIn > 0" class="countdown">{{ t.training.restartingIn(snapshot.failResetIn) }}</span>
     </p>
-    <p v-else class="prompt">{{ stepCopy?.prompt ?? snapshot.promptKey }}</p>
+    <p v-else class="prompt">{{ copy.prompt }}</p>
 
-    <div v-if="inputCue" class="cue-pill" :class="{ ok: speedReached }">{{ inputCue }}</div>
+    <div v-if="copy.cue" class="cue-pill" :class="{ ok: copy.cueOk }">{{ copy.cue }}</div>
 
-    <p v-if="snapshot.phase === 'running' && snapshot.hintKey && stepCopy?.hint" class="hint-line">
-      {{ stepCopy.hint }}
+    <p v-if="snapshot.phase === 'running' && copy.hint" class="hint-line">
+      {{ copy.hint }}
     </p>
 
-    <p v-if="warningText && snapshot.phase === 'running'" class="warn" role="alert">
-      {{ warningText }}
+    <p v-if="copy.warning && snapshot.phase === 'running'" class="warn" role="alert">
+      {{ copy.warning }}
     </p>
 
     <div v-if="snapshot.phase === 'running'" class="progress-row">
       <div class="bar"><span :style="{ width: `${Math.round(snapshot.stepProgress * 100)}%` }" /></div>
-      <span v-if="statusDetail" class="detail">{{ statusDetail }}</span>
+      <span v-if="copy.detail" class="detail">{{ copy.detail }}</span>
     </div>
   </aside>
 
   <div
-    v-if="snapshot.phase === 'running' && snapshot.liveCue && liveCueText"
+    v-if="snapshot.phase === 'running' && snapshot.liveCue && copy.live"
     class="center-cue"
     :class="snapshot.liveCue.tone"
     aria-live="polite"
   >
-    <span class="cue-text">{{ liveCueText }}</span>
+    <span class="cue-text">{{ copy.live }}</span>
     <span v-if="snapshot.liveCue.dir" class="cue-dir" aria-hidden="true">{{ snapshot.liveCue.dir }}</span>
   </div>
 </template>

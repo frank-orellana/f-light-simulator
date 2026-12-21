@@ -42,8 +42,7 @@ Code already built:
   (full English & Spanish copy for all 5 tracks and 19 lessons)
 
 Code still to build:
-- `apps/web/src/render/xrBoard.ts` (in-world 3D instructor/completion board for WebXR,
-  paired with the Quest 3 WebXR work)
+- The rest of Phase 6 (the in-world board is built in `render/xrPanels.ts`; see the plan)
 - Optional leaderboards / account sync (paired with Accounts and online)
 
 ## Goals
@@ -82,7 +81,7 @@ Code still to build:
 | All 5 lesson tracks (19/19 lessons) | Built | `packages/core/src/lessons/{rcPlane,realPlane,rcHeli,realHeli,fpvDrone}.ts` + `en.ts`/`es.ts`. All 4 RC plane lessons are enabled; the other 4 tracks are authored and unit-tested with real flight models and gated via `comingSoon` in `data/tutorials.json` until live-playtested. |
 | Training pursuit | Built | Catmull-Rom spline neon orb with adaptive rubber-banding and continuous guide line, integrated into `rc-plane-turns`, `fpv-drone-forward`, and `rc-heli-forward`. |
 | Flat-screen HUD & graded summary | Built | `TrainingHud.vue` (controller-aware cues, center `liveCue` pill, Restart step & Restart lesson, live timer, warnings, 4 s fail countdown), `VirtualStick.vue` (green speed-reached & steer cues), `TrainingSummary.vue` (70% pass-mark bar, score breakdown, Replay / Next lesson / Menu). |
-| WebXR in-world board (`xrBoard.ts`) | Missing (Phase 6) | Deferred until Quest 3 WebXR session work begins; `TrainingSnapshot` is already WebXR-ready. |
+| WebXR in-world board (`xrPanels.ts`) | Partial (Phase 6) | The step's card on a board left of the readouts, the live cue on the readouts, the result card with Next lesson, Replay and Leave VR as a menu; Restart step and Skip in the paused menu. Same words as the flat card (`ui/trainingCopy.ts`). Untried on a headset. |
 | Telemetry, leaderboards & account sync | Partial | First visit opens the `mode` screen; `bestScore`/`bestTime` stored locally; `tutorial_start`/`tutorial_finish` telemetry events are sent (built); leaderboards and account login/sync wait on Accounts & online. |
 
 ### In-lesson menu
@@ -123,11 +122,11 @@ The rule is therefore a clean split driven by one core data contract (`TrainingS
 | **Spatial targets**: taxi gates, climb/circuit hoops, landing pads, hover boxes/cylinders, glideslope chevrons | Rendered by the 3D scene | **Yes** (`render/training.ts`) | Same 3D meshes | Real world coordinates (`packages/core`), stereo depth and parallax for free. |
 | **Pursuit orb & ribbon trail** | Rendered by the 3D scene | **Yes** (`render/training.ts`) | Same 3D orb + trail | Orb colour, halo fill ring and fading path ribbon communicate range and progress without text. |
 | **3D directional cues**: ground taxi centerline, next-gate beacon, 3D arrow toward active target | 3D cues + optional 2D edge indicator (like `OsdHomeArrow`) when target is off-screen | **Yes** (`render/training.ts`) | 3D cues only (no 2D edge arrow; pilot turns head or glances at cockpit/pilot-side 3D compass) | Avoids forcing the pilot to hunt for a distant gate on narrow phone screens or wide VR fields of view. |
-| **Active step instruction, step counter (`2 / 5`) & hold/objective progress bar** | Pure HTML card (`ui/TrainingHud.vue`), crisp text, `role="status"` | — | In-world 3D board (`render/xrBoard.ts`) rendered to a `DynamicTexture` quad (same pattern as `render/cabin.ts`) | Both consume `TrainingSnapshot` and the same i18n keys. `xrBoard.ts` redraws its canvas only when text or discrete progress changes (never every frame). |
+| **Active step instruction, step counter (`2 / 5`) & hold/objective progress bar** | Pure HTML card (`ui/TrainingHud.vue`), crisp text, `role="status"` | — | In-world 3D board (`render/xrPanels.ts`) rendered to a `DynamicTexture` quad (same pattern as `render/cabin.ts`) | Both consume `TrainingSnapshot` and the same i18n keys. `xrPanels.ts` redraws its canvas only when text or discrete progress changes (never every frame). |
 | **Stick / control hints** (e.g. "pull elevator back", "add right rudder") | HTML highlight arrows on `OnScreenSticks.vue` / `VirtualStick.vue` + keyboard keycap badge (`keyHints`) | Moving surfaces & rotors on the 3D aircraft (`movingParts.ts`, `heli.ts`) | Diegetic 3D cues: highlighted yoke/collective/pedals in `render/cabin.ts` (Cockpit) or held 3D radio gimbals in Ground view (see TODO "Radio screen follow-ups") | Never hard-code stick sides; read `profile.stickMode` and active input source. |
-| **Step feedback**: gate passed, warning ("slow down", "watch rotor RPM"), step complete | Short HTML banner / status pill | 3D state change on the marker (ring flashes green and fades, hover box fills, orb glows) | 3D marker change + status strip on `xrBoard.ts` | Pair with Web Audio chimes (`platform/audio.ts`, works identically in flat browsers and WebXR). |
-| **Lesson complete / failed / checkpoint retry overlay** (Replay, Next lesson, Menu) | Pure HTML modal (`ui/TrainingSummary.vue`), controller-first focus | — | `xrBoard.ts` switches to completion card, operable with bound controller actions (Reset = retry, Next = advance) or XR pointer | Pilot never has to lift the headset between lessons in a track. |
-| **Achievement unlocked toast** | Pure HTML toast (`ui/AchievementToast.vue`) | — | Brief badge banner at the top of `xrBoard.ts` | Triggered by `recordTutorialCompletion().unlocked`. |
+| **Step feedback**: gate passed, warning ("slow down", "watch rotor RPM"), step complete | Short HTML banner / status pill | 3D state change on the marker (ring flashes green and fades, hover box fills, orb glows) | 3D marker change + status strip on `xrPanels.ts` | Pair with Web Audio chimes (`platform/audio.ts`, works identically in flat browsers and WebXR). |
+| **Lesson complete / failed / checkpoint retry overlay** (Replay, Next lesson, Menu) | Pure HTML modal (`ui/TrainingSummary.vue`), controller-first focus | — | `xrPanels.ts` switches to completion card, operable with bound controller actions (Reset = retry, Next = advance) or XR pointer | Pilot never has to lift the headset between lessons in a track. |
+| **Achievement unlocked toast** | Pure HTML toast (`ui/AchievementToast.vue`) | — | Brief badge banner at the top of `xrPanels.ts` | Triggered by `recordTutorialCompletion().unlocked`. |
 | **Track/lesson browser, aircraft setup, controller calibration, account login** | Pure HTML (`StartMenu.vue`, `AircraftSetup.vue`, `ControllerDialog.vue`, `WelcomeScreen.vue`) | — | Flat browser before entering VR; later a minimal in-world 3D lesson switcher reading `core/tutorials.ts` | Keeps complex forms and calibration in HTML where they belong. |
 
 ### WebXR placement & comfort rules
@@ -135,7 +134,7 @@ The rule is therefore a clean split driven by one core data contract (`TrainingS
 To make lessons usable in Quest 3 and PC VR without motion sickness or neck strain:
 
 1. **Never head-lock instruction panels.** A HUD glued to the pilot's face causes eye strain
-   and hides the horizon. Anchor `xrBoard.ts` to the world or cockpit instead:
+   and hides the horizon. Anchor `xrPanels.ts` to the world or cockpit instead:
    - **Ground view (RC planes, RC helis):** world-anchored angled slate / lectern slightly
      down and to the left of `FieldMap.pilot` (~1.2 m away, out of the main sky sightline,
      readable with a quick glance).
@@ -294,7 +293,7 @@ primitives — and `gateSequence` directly lays the groundwork for **Race mode**
 ### `TrainingSnapshot` (the UI & 3D contract)
 
 `TrainingRunner.snapshot()` returns a plain object read by both `apps/web/src/render/training.ts`
-and `apps/web/src/ui/TrainingHud.vue` (or `render/xrBoard.ts` in WebXR):
+and `apps/web/src/ui/TrainingHud.vue` (or `render/xrPanels.ts` in WebXR):
 
 ```ts
 export interface TrainingMarker {
@@ -531,9 +530,11 @@ Ship in small, reviewable vertical slices (one commit per concern):
      and `es.ts` translations; spawns, checkpoints, and weights verified with real flight models
      in `packages/core/test/lessons.test.ts` (live pilot playtest tuning still open).
 6. **Phase 6 — WebXR in-world training UI (with Quest 3 WebXR) — Next:**
-   - Build `apps/web/src/render/xrBoard.ts` (`DynamicTexture` quad reading
-     `TrainingSnapshot`, anchored per view: pilot lectern in Ground, kneeboard/glareshield
-     in Cockpit, curved goggle strip in FPV).
+   - Built in `apps/web/src/render/xrPanels.ts`: a `DynamicTexture` board reading
+     `TrainingSnapshot` (through `ui/trainingCopy.ts`, the flat card's words), on the
+     headset's seat left of the readouts, low and turned to the eyes: beside the pilot in
+     Ground, in the cockpit in Cockpit and FPV. The result card's choices are the VR menu
+     (stick and trigger). Still to do: the achievement banner, try it on a headset.
    - Suppress flat HTML training overlays when an XR session is active; bind controller
      actions for Retry and Next lesson; disable auto-zoom and Chase view in XR.
    - Profile frame rate on Quest 3 (target 72–90 fps stereo) and confirm zero `DynamicTexture`

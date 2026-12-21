@@ -53,6 +53,7 @@ import { createInputs } from './input/sources';
 import { createXrRemotes, xrRemotes } from './input/xrRemotes';
 import { canEnterVr, enterVr } from './render/xr';
 import { createDroneFrames } from './ui/osd/droneFrame';
+import type { VrLesson, VrLine } from './render/xrPanels';
 import { flightRows } from './ui/osd/flightRows';
 import { createTouchSticks } from './input/touch';
 import { deviceMemory, guessPreset, isHeadset, prefersTouch } from './platform/device';
@@ -89,7 +90,8 @@ import { createHitches } from './dev/hitches';
 import { createSpeedCheck } from './dev/speedCheck';
 import { soundLevels } from '@f-light/core/sound';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
-import TrainingHud, { type TrainingInputKind } from './ui/TrainingHud.vue';
+import TrainingHud from './ui/TrainingHud.vue';
+import { trainingCopy, type TrainingInputKind } from './ui/trainingCopy';
 import TrainingSummary from './ui/TrainingSummary.vue';
 import RaceHud from './ui/RaceHud.vue';
 import BuildTag from './ui/BuildTag.vue';
@@ -270,15 +272,33 @@ async function startVr() {
   }
 }
 // In VR (render/xrPanels.ts) the page is not seen: the flight readouts and an alert on a board
-// below the view, and the menu over the paused flight (the Menu control opens and closes it,
-// as on the flat screen). Either stick up and down picks; a remote's trigger, or the stick
-// pushed right, chooses.
-const VR_ITEMS = ['resume', 'reset', 'view', 'resetView', 'leave'] as const;
+// below the view, a lesson's step on a board beside them, and a menu over the paused flight (the
+// Menu control opens and closes it, as on the flat screen) or a finished lesson. Either stick
+// up and down picks; a remote's trigger, or the stick pushed right, chooses.
+type VrItem = 'resume' | 'reset' | 'retryStep' | 'skipStep' | 'view' | 'resetView' | 'leave' | 'next' | 'replay';
 /** The stick held up or down moves the pick once, then again this often, ms. */
 const VR_REPEAT = 350;
-let vrIndex = 0, vrMenuShown = false, vrMovedAt = 0, vrMoving = 0, vrChoosing = true;
-function vrItemLabel(item: typeof VR_ITEMS[number]) {
+let vrIndex = 0, vrMenuShown = '', vrMovedAt = 0, vrMoving = 0, vrChoosing = true;
+/** The menu's items: paused, or a lesson finished (TrainingSummary.vue's choices); none in flight. */
+function vrItems(): VrItem[] {
+  const lesson = trainingSnapshot.value;
+  if (flying.value) {
+    if (lesson?.phase !== 'lesson_complete') return [];
+    return [...(lesson.grade.passed && lesson.nextTutorialId ? ['next' as const] : []), 'replay', 'leave'];
+  }
+  const steps = lesson && lesson.phase !== 'lesson_complete' ? ['retryStep', 'skipStep'] as const : [];
+  return ['resume', 'reset', ...steps, 'view', 'resetView', 'leave'];
+}
+function vrItemLabel(item: VrItem) {
   if (item === 'resume') return t.inGame.resume;
+  if (item === 'retryStep') return t.training.retryStep;
+  if (item === 'skipStep') return t.training.skipStep;
+  if (item === 'replay') return t.training.replay;
+  if (item === 'next') {
+    const id = trainingSnapshot.value?.nextTutorialId;
+    const name = id && t.tutorials[id as keyof typeof t.tutorials]?.name;
+    return name ? `${t.training.nextLesson} · ${name}` : t.training.nextLesson;
+  }
   if (item === 'reset') return trainingSnapshot.value ? t.inGame.restartLesson : raceSnapshot.value ? t.inGame.restartRace : t.inGame.resetFlight;
   if (item === 'view') {
     const next = nextView(view.value, flownViews.value);
@@ -303,9 +323,54 @@ function vrDroneOsd() {
   if (findAircraft(id)?.category !== 'drone') return undefined;
   return vrDroneFrames(t.aircraft[id as keyof typeof t.aircraft]?.name);
 }
-function chooseVr(item: typeof VR_ITEMS[number]) {
+/** A lesson's card on its board: its step as TrainingHud.vue shows it, or its result. */
+function vrLesson(): VrLesson | undefined {
+  const s = trainingSnapshot.value;
+  if (!s) return undefined;
+  const copy = trainingCopy(s, trainingInputKind.value, profile.value.stickMode);
+  if (s.phase === 'lesson_complete') {
+    const { grade } = s;
+    const secs = Math.max(0, Math.round(s.elapsed));
+    return {
+      title: copy.lesson,
+      sub: `${t.training.elapsed(`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`)} · ${t.training.attempts(s.attempts)}`,
+      head: { text: `${grade.passed ? t.training.lessonComplete : t.training.lessonNotPassed} · ${grade.score}%`, tone: grade.passed ? 'ok' : 'bad' },
+      lines: [
+        { text: grade.passed ? t.training.passMark(grade.passScore) : t.training.passNeeded(grade.passScore), tone: 'dim' },
+        ...grade.breakdown.map((item): VrLine => ({
+          text: `${t.training.scoreLabels[item.labelKey as keyof typeof t.training.scoreLabels] ?? item.labelKey}: ${t.training.pointsOf(item.earned, item.possible)}`,
+          tone: item.earned >= item.possible ? 'ok' : 'plain',
+        })),
+      ],
+    };
+  }
+  const running = s.phase === 'running';
+  const head: VrLine = s.phase === 'step_complete' ? { text: t.training.stepComplete, tone: 'ok' }
+    : s.phase === 'failed' ? { text: s.failResetIn > 0 ? `${copy.fail} ${t.training.restartingIn(s.failResetIn)}` : copy.fail, tone: 'bad' }
+      : { text: copy.prompt, tone: 'plain' };
+  const lines: VrLine[] = running ? [
+    { text: copy.cue, tone: copy.cueOk ? 'ok' : 'plain' },
+    { text: copy.hint, tone: 'dim' },
+    { text: copy.warning, tone: 'warn' },
+    { text: copy.detail, tone: 'dim' },
+  ].filter((line): line is VrLine => !!line.text) : [];
+  return { title: copy.lesson, sub: `${copy.step} · ${copy.timer}`, head, lines, progress: running ? s.stepProgress : undefined };
+}
+/** A lesson's coaching cue (TrainingHud.vue's centre cue): under the readouts' alert. */
+function vrCue(): VrLine | undefined {
+  const s = trainingSnapshot.value;
+  const cue = s?.phase === 'running' ? s.liveCue : null;
+  const text = cue && trainingCopy(s!, trainingInputKind.value, profile.value.stickMode).live;
+  if (!cue || !text) return undefined;
+  return { text: cue.dir ? `${text} ${cue.dir}` : text, tone: cue.tone === 'ok' ? 'ok' : cue.tone === 'warn' ? 'bad' : 'plain' };
+}
+function chooseVr(item: VrItem) {
   if (item === 'leave') { (vr?.exit())?.catch(reportAsyncError); return; }
-  if (item === 'reset') reset();
+  if (item === 'next') { startNextLesson(trainingSnapshot.value!.nextTutorialId!); return; }
+  if (item === 'replay') { replayLesson(); return; }
+  if (item === 'retryStep') retryTrainingStep();
+  else if (item === 'skipStep') skipTrainingStep();
+  else if (item === 'reset') reset();
   else if (item === 'view') view.value = nextView(view.value, flownViews.value);
   else if (item === 'resetView') recentreView();
   flying.value = true;
@@ -313,30 +378,41 @@ function chooseVr(item: typeof VR_ITEMS[number]) {
 /** Each frame in VR: what the boards show, and the menu's picking. input: the controls as read. */
 function stepVrPanels(input: Controls) {
   if (!renderer) return;
-  const open = !flying.value;
-  if (open && !vrMenuShown) {
+  const items = vrItems();
+  const open = items.length > 0;
+  const shown = items.join();
+  if (shown !== vrMenuShown) {
     vrIndex = 0;
     vrChoosing = true; // a trigger already held does not choose
   }
-  vrMenuShown = open;
+  vrMenuShown = shown;
   if (open) {
     const now = performance.now();
     const way = input.pitch < -0.6 ? -1 : input.pitch > 0.6 ? 1 : 0; // pushed up: the item above
     if (way && (way !== vrMoving || now - vrMovedAt > VR_REPEAT)) {
-      vrIndex = (vrIndex + way + VR_ITEMS.length) % VR_ITEMS.length;
+      vrIndex = (vrIndex + way + items.length) % items.length;
       vrMovedAt = now;
     }
     vrMoving = way;
     const choose = input.roll > 0.6 || xrRemotes.value.some((r) => (r.values[r.axes] ?? 0) > 0.7);
-    if (choose && !vrChoosing) chooseVr(VR_ITEMS[vrIndex]);
+    if (choose && !vrChoosing) chooseVr(items[vrIndex]);
     vrChoosing = choose;
   }
+  const paused = !flying.value;
+  const lesson = vrLesson();
   const drone = open ? undefined : vrDroneOsd();
   renderer.setVrPanels({
     rows: drone ? [] : flightRows(profile.value.osd, status, controls),
     drone,
     alert: open ? undefined : vrAlert(),
-    menu: open ? { title: t.vrMenu.title, items: VR_ITEMS.map(vrItemLabel), index: vrIndex, hint: t.vrMenu.hint } : undefined,
+    cue: open ? undefined : vrCue(),
+    lesson,
+    menu: open ? {
+      title: paused ? t.vrMenu.title : lesson!.head.text,
+      items: items.map(vrItemLabel),
+      index: vrIndex,
+      hint: paused ? t.vrMenu.hint : t.vrMenu.choose,
+    } : undefined,
   });
 }
 
