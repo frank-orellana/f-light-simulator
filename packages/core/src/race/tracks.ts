@@ -3,9 +3,10 @@
 import { AIRCRAFT, isFlyable, offeredIn, type AircraftSpec } from '../aircraft.ts';
 import townStripLoop from '../data/tracks/town-strip-loop.json' with { type: 'json' };
 import marshfieldTreePylons from '../data/tracks/marshfield-tree-pylons.json' with { type: 'json' };
+import townKarting from '../data/tracks/town-karting.json' with { type: 'json' };
 import { fitsTrack, parseTrack, type RaceTrack } from './track.ts';
 
-export const TRACKS: readonly RaceTrack[] = [parseTrack(townStripLoop), parseTrack(marshfieldTreePylons)];
+export const TRACKS: readonly RaceTrack[] = [parseTrack(townStripLoop), parseTrack(marshfieldTreePylons), parseTrack(townKarting)];
 
 /**
  * A track being tried from the track builder (dev only): found before a built-in one with the

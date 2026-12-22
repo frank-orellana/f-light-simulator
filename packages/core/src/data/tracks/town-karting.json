@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "town-karting",
+  "map": "town",
+  "layout": "circuit",
+  "format": "laps",
+  "laps": 3,
+  "start": "standing",
+  "gates": [
+    { "id": "sf", "kind": "startFinish", "position": [-125, 0.17, 106], "heading": 1.0427219, "width": 3.1, "height": 3 },
+    { "id": "g1", "kind": "arch", "position": [-110, 0.17, 116], "heading": 0.9824332, "width": 3.1, "height": 2.5 },
+    { "id": "g2", "kind": "arch", "position": [-93, 0.17, 127.35], "heading": 0.9821703, "width": 3.1, "height": 2.5 },
+    { "id": "g3", "kind": "arch", "position": [-73, 0.17, 140.7], "heading": 1.0152722, "width": 3.1, "height": 3 },
+    { "id": "g4", "kind": "arch", "position": [-52, 0.17, 152.8], "heading": 1.4680346, "width": 3.1, "height": 3 },
+    { "id": "g5", "kind": "arch", "position": [-41, 0.17, 144], "heading": 3.0339028, "width": 3.1, "height": 3 },
+    { "id": "g6", "kind": "arch", "position": [-50, 0.17, 134.3], "heading": -2.0259875, "width": 3.1, "height": 3 },
+    { "id": "g7", "kind": "arch", "position": [-60, 0.17, 134.7], "heading": -2.2726456, "width": 3.1, "height": 3 },
+    { "id": "g8", "kind": "arch", "position": [-61, 0.17, 125], "heading": 2.5458081, "width": 3.1, "height": 3 },
+    { "id": "g9", "kind": "arch", "position": [-48, 0.17, 117], "heading": 2.4468544, "width": 3.1, "height": 3 },
+    { "id": "g10", "kind": "arch", "position": [-46, 0.253, 107], "heading": -2.3765998, "width": 3.1, "height": 3 },
+    { "id": "g11", "kind": "ring", "position": [-60, 3.359, 104.5], "heading": -1.2480116, "width": 2.6, "height": 2.6 },
+    { "id": "g12", "kind": "ring", "position": [-75, 5.824, 116.7], "heading": -0.9373704, "width": 2.6, "height": 2.6 },
+    { "id": "g13", "kind": "ring", "position": [-92, 6.06, 128], "heading": -0.9834534, "width": 2.6, "height": 2.6 },
+    { "id": "g14", "kind": "ring", "position": [-110, 5.76, 140], "heading": -0.9760371, "width": 2.6, "height": 2.6 },
+    { "id": "g15", "kind": "ring", "position": [-126, 3.178, 151], "heading": -1.1784562, "width": 2.6, "height": 2.6 },
+    { "id": "g16", "kind": "ring", "position": [-139, 1.251, 152], "heading": -1.9237867, "width": 2.6, "height": 2.6 },
+    { "id": "g17", "kind": "arch", "position": [-145, 0.17, 144], "heading": 2.8473581, "width": 3.1, "height": 3 },
+    { "id": "g18", "kind": "arch", "position": [-134, 0.17, 135.5], "heading": 1.9347753, "width": 3.1, "height": 3 },
+    { "id": "g19", "kind": "arch", "position": [-124, 0.17, 136], "heading": 2.3805799, "width": 3.1, "height": 3 },
+    { "id": "g20", "kind": "arch", "position": [-124, 0.17, 125], "heading": -2.5161076, "width": 3.1, "height": 3 },
+    { "id": "g21", "kind": "arch", "position": [-137, 0.17, 118], "heading": -2.3276308, "width": 3.1, "height": 3 },
+    { "id": "g22", "kind": "arch", "position": [-142, 0.17, 108], "heading": 2.9562447, "width": 3.1, "height": 3 },
+    { "id": "g23", "kind": "arch", "position": [-134, 0.17, 102], "heading": 1.6879051, "width": 3.1, "height": 3 }
+  ],
+  "sequence": [
+    { "gate": "sf" }, { "gate": "g1" }, { "gate": "g2" }, { "gate": "g3" }, { "gate": "g4" }, { "gate": "g5" }, { "gate": "g6" }, { "gate": "g7" }, { "gate": "g8" }, { "gate": "g9" }, { "gate": "g10" }, { "gate": "g11" }, { "gate": "g12" }, { "gate": "g13" }, { "gate": "g14" }, { "gate": "g15" }, { "gate": "g16" }, { "gate": "g17" }, { "gate": "g18" }, { "gate": "g19" }, { "gate": "g20" }, { "gate": "g21" }, { "gate": "g22" }, { "gate": "g23" }
+  ],
+  "slots": [
+    { "id": "s1", "position": [-132.774, 0, 101.465], "heading": 1.0427219, "pilot": [-31, 1.7, 91] }
+  ],
+  "missedGate": "mustPass",
+  "crash": "lastGate",
+  "solidGates": true,
+  "guide": "ahead",
+  "suggested": ["racer", "whoop"]
+}
