@@ -4,15 +4,15 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { canSave, checkTrack, type TrackIssue } from '@f-light/core/editor/checks';
 import {
-  addGate, addSlot, addStep, duplicateGate, headingToNext, moveItems, pasteGate, snapToGrid, moveStep, newTrack, removeGate,
-  removeItems, removeSlot, removeStep, reverseStep, twoWayStep, setWaypoints, setSettings, updateGate, updateSlot, type GatePatch, type TrackSettings,
+  addGate, addObject, addSlot, addStep, duplicateGate, duplicateObject, headingToNext, moveItems, pasteGate, snapToGrid, moveStep, newTrack, removeGate,
+  removeItems, removeSlot, removeStep, reverseStep, twoWayStep, setWaypoints, setSettings, updateGate, updateObject, updateSlot, type GatePatch, type TrackSettings,
 } from '@f-light/core/editor/edits';
 import { History } from '@f-light/core/editor/history';
 import { testFromSlot, testFromStep, testTrackHash } from '@f-light/core/editor/testRun';
 import { trackToJson } from '@f-light/core/editor/trackJson';
 import type { GateKind, GateSide } from '@f-light/core/gates';
 import { insideField, type FieldMap } from '@f-light/core/map';
-import { PROPS, OBJECTS_VERSION, type MapObject } from '@f-light/core/props';
+import { findProp, PROPS, type MapObject } from '@f-light/core/props';
 import { MAPS } from '@f-light/core/maps';
 import type { Vec3 } from '@f-light/core/math';
 import { parseTrackDraft, type RaceGate, type RaceTrack, type StartSlot } from '@f-light/core/race/track';
@@ -20,7 +20,7 @@ import { AIRCRAFT, isFlyable } from '@f-light/core/aircraft';
 import { setLanguage, t } from './i18n';
 import { loadTerrain } from '@web/render/field';
 import { loadPlaceCatalog, resolveMap } from '@web/platform/places';
-import { createViewport, type GizmoMode, type Selection, type Viewport } from './viewport';
+import { createViewport, LAYERS, type GizmoMode, type Layer, type Layers, type Selection, type Viewport } from './viewport';
 
 setLanguage(null);
 const tb = computed(() => t.builder);
@@ -34,7 +34,10 @@ const cameraHeading = ref(0);
 let viewport: Viewport | undefined;
 let map: FieldMap | undefined;
 
-interface Entry { track: RaceTrack; token: string; draft: boolean; released: boolean; stale: boolean }
+interface Entry { track: RaceTrack; token: string; draft: boolean; released: boolean; stale: boolean; live: RaceTrack | null }
+/** The course as the game has it, if it does. */
+const releasedOf = (entry?: Entry) => entry?.live ?? (entry?.released && !entry.draft ? entry.track : null);
+const stateOf = (entry?: Entry) => (!entry ? 'unsaved' : entry.stale ? 'conflict' : !entry.draft ? 'released' : entry.released ? 'changes' : 'draft');
 const entries = shallowRef<Entry[]>([]);
 const tracks = computed(() => entries.value.map((entry) => entry.track));
 const current = computed(() => entries.value.find((entry) => entry.track.id === track.value.id));
@@ -43,6 +46,33 @@ const track = shallowRef<RaceTrack>(edits.value);
 /** The track as it is on disk; null: never saved (new or imported). */
 const saved = shallowRef<RaceTrack | null>(edits.value);
 const selection = ref<Selection | null>(null);
+/** What the view shows (viewport.ts, LAYERS), and which version of the place: only to look at. */
+const layers = ref<Layers>({ base: true, mapObjects: true, raceObjects: true, gates: true, line: true, waypoints: true });
+type Preview = 'race' | 'free' | 'released';
+const preview = ref<Preview>('race');
+const hiddenLayers = computed(() => LAYERS.filter((k) => !layers.value[k]).length);
+const inFree = (layer: Layer) => layer === 'base' || layer === 'mapObjects';
+const layerOf = (sel: Selection): Layer => (sel.type === 'object' ? 'raceObjects' : 'gates');
+/** The released course, when it is on the map shown. */
+const releasedHere = computed(() => {
+  const live = releasedOf(current.value);
+  return live?.map === track.value.map ? live : null;
+});
+function setLayers(next: Layers) {
+  layers.value = next;
+  viewport?.setLayers(preview.value === 'free'
+    ? Object.fromEntries(LAYERS.map((k) => [k, inFree(k) && next[k]])) as Layers : next);
+}
+function setPreview(next: Preview) {
+  if (next === preview.value || (next === 'released' && !releasedHere.value)) return;
+  const from = preview.value;
+  preview.value = next;
+  if (next !== 'race') pick(null);
+  if (next === 'released') viewport?.setTrack(releasedHere.value!);
+  else if (from === 'released') viewport?.setTrack(track.value);
+  if (next === 'free' || from === 'free') setLayers(layers.value);
+}
+
 /** Others picked along with the selection (Shift+click): they move, turn and go with it. */
 const others = ref<Selection[]>([]);
 const same = (a: Selection, b: Selection | null) => !!b && a.type === b.type && a.id === b.id;
@@ -65,6 +95,8 @@ const gate = computed<RaceGate | undefined>(() =>
   selection.value?.type === 'gate' ? track.value.gates.find((g) => g.id === selection.value!.id) : undefined);
 const slot = computed<StartSlot | undefined>(() =>
   selection.value?.type === 'slot' ? track.value.slots.find((s) => s.id === selection.value!.id) : undefined);
+const object = computed<MapObject | undefined>(() =>
+  selection.value?.type === 'object' ? track.value.scenery?.objects.find((o) => o.id === selection.value!.id) : undefined);
 const sideOptions = computed<GateSide[]>(() => (gate.value?.kind === 'pole' ? ['left', 'right'] : ['above', 'below']));
 const raceable = AIRCRAFT.filter((a) => isFlyable(a));
 
@@ -73,20 +105,24 @@ function edit(next: RaceTrack) {
   if (next === track.value) return;
   show(edits.apply(next));
 }
+/** The gate, slot or object picked, in this track. */
+const itemIn = (t: RaceTrack, s: Selection) =>
+  (s.type === 'gate' ? t.gates : s.type === 'slot' ? t.slots : t.scenery?.objects ?? []).find((x) => x.id === s.id);
 function show(next: RaceTrack) {
+  setPreview('race'); // editing goes back to the course being edited
   track.value = next;
   viewport?.setTrack(next);
   canUndo.value = edits.canUndo;
   canRedo.value = edits.canRedo;
   // The selection may be gone (undo of an add, a delete).
-  const exists = (s: Selection) => (s.type === 'gate' ? next.gates : next.slots).some((x) => x.id === s.id);
+  const exists = (s: Selection) => !!itemIn(next, s);
   const sel = selection.value;
   const kept = others.value.filter(exists);
   if (sel && !exists(sel)) pick(kept.pop() ?? null, false, kept);
   else if (kept.length !== others.value.length) pick(sel, false, kept);
 }
 /**
- * Picks a gate or slot (null: none). add (Shift+click): picks it along with the others, or
+ * Picks a gate, slot or race-only object (null: none). add (Shift+click): picks it along with the others, or
  * leaves it out if it was picked; the last one picked gets the gizmos and the panel.
  */
 function pick(next: Selection | null, add = false, keep: Selection[] = []) {
@@ -97,6 +133,11 @@ function pick(next: Selection | null, add = false, keep: Selection[] = []) {
       rest = all.filter((s) => !same(s, next));
       next = rest.pop() ?? null;
     } else rest = all;
+  }
+  if (next) {
+    setPreview('race');
+    // What is picked is always shown.
+    if (!layers.value[layerOf(next)]) setLayers({ ...layers.value, [layerOf(next)]: true });
   }
   selection.value = next;
   others.value = next ? rest : [];
@@ -131,6 +172,7 @@ async function useMap(id: string) {
 async function open(next: RaceTrack) {
   if (dirty.value && !confirm(tb.value.leave)) return false;
   pick(null);
+  setPreview('race');
   edits.reset(next);
   guideLeg.value = 0;
   saved.value = next;
@@ -204,7 +246,7 @@ async function persist(release: boolean) {
     if (res.status === 409) throw new Error(tb.value.conflict);
     if (!res.ok) throw new Error(tb.value.invalidDraft);
     const { token } = await res.json() as { token: string };
-    const updated = { track: snapshot, token, draft: !release, released: release || !!entry?.released, stale: !!entry?.stale };
+    const updated = { track: snapshot, token, draft: !release, released: release || !!entry?.released, stale: !!entry?.stale, live: release ? null : releasedOf(entry) };
     entries.value = entry ? entries.value.map((row) => row === entry ? updated : row) : [...entries.value, updated];
     if (track.value.id === snapshot.id) {
       saved.value = snapshot;
@@ -349,7 +391,14 @@ function addStartSlot() {
 function duplicate() {
   const sel = selection.value;
   if (!sel) return;
-  if (sel.type === 'gate') {
+  if (sel.type === 'object') {
+    const o = object.value!;
+    const scale = typeof o.scale === 'object' ? o.scale[0] : o.scale ?? 1;
+    const step = (findProp(o.kind)?.footprint?.width ?? 2) * scale + 0.5;
+    const res = duplicateObject(track.value, sel.id, [Math.cos(o.heading) * step, 0, -Math.sin(o.heading) * step]);
+    edit(res.track);
+    pick({ type: 'object', id: res.id });
+  } else if (sel.type === 'gate') {
     const g = gate.value!;
     // Beside it, a gate's width and a bit to its right.
     const step = Math.max(2, g.width + 2);
@@ -368,14 +417,14 @@ function remove() {
   if (!sel) return;
   const group = others.value;
   pick(null);
-  if (group.length) edit(removeItems(track.value, [sel, ...group]));
+  if (group.length || sel.type === 'object') edit(removeItems(track.value, [sel, ...group]));
   else edit(sel.type === 'gate' ? removeGate(track.value, sel.id) : removeSlot(track.value, sel.id));
 }
 function focusSelection() {
-  const pose = gate.value ?? slot.value;
+  const pose = gate.value ?? object.value ?? slot.value;
   if (!pose || !viewport) return;
   const [x, , z] = pose.position;
-  viewport.focus([x, gate.value ? pose.position[1] : viewport.groundAt(x, z), z], 25);
+  viewport.focus([x, slot.value ? viewport.groundAt(x, z) : pose.position[1], z], 25);
 }
 function faceNext() {
   const g = gate.value;
@@ -433,31 +482,47 @@ function setSlotAxis(axis: 0 | 2, e: Event) {
   setSlot({ position });
 }
 
-// The map layer is read-only here. These edits travel with the course and its undo history.
+// ---- Race-only objects ----
+
+// The map's own objects are read-only here. These travel with the course and its undo history.
 const objectKinds = PROPS.filter(kind => kind.placement === 'object');
 const objectKind = ref(objectKinds[0]?.id);
-function changeScenery(objects: MapObject[]) {
-  const roads = track.value.scenery?.roads ?? [];
-  const scenery = objects.length || roads.length
-    ? { map: track.value.map, version: OBJECTS_VERSION, objects, roads } : undefined;
-  edit({ ...track.value, scenery });
-}
-function placeObject(existing?: MapObject) {
+function placeObject() {
   if (!viewport || !objectKind.value) return;
-  const layer = track.value.scenery;
-  const objects = layer?.objects ?? [];
-  const pose = { position: viewport.target(), heading: viewport.facing() };
-  if (existing) {
-    changeScenery(objects.map(obj => obj === existing ? { ...obj, ...pose } : obj));
-    return;
-  }
-  const taken = new Set([...objects, ...(layer?.roads ?? [])].map(obj => obj.id));
-  let n = 1;
-  while (taken.has('o' + n)) n++;
-  changeScenery([...objects, { id: 'o' + n, kind: objectKind.value, ...pose }]);
+  const res = addObject(track.value, objectKind.value, viewport.target(), viewport.facing());
+  edit(res.track);
+  pick({ type: 'object', id: res.id });
 }
-function removeObject(id: string) {
-  changeScenery(track.value.scenery!.objects.filter(obj => obj.id !== id));
+function setObject(patch: Partial<Omit<MapObject, 'id'>>) {
+  if (object.value) edit(updateObject(track.value, object.value.id, patch));
+}
+function moveObjectHere() {
+  if (viewport) setObject({ position: viewport.target(), heading: viewport.facing() });
+}
+function objectToGround() {
+  if (!object.value || !viewport) return;
+  const [x, , z] = object.value.position;
+  setObject({ position: [x, viewport.groundAt(x, z), z] });
+}
+function setObjectAxis(axis: 0 | 1 | 2, e: Event) {
+  const v = numberOf(e);
+  if (v === undefined || !object.value) return;
+  const position: Vec3 = [...object.value.position];
+  position[axis] = v;
+  setObject({ position });
+}
+/** Kinds that stretch have a scale for each axis; the others one for all three. */
+const stretches = computed(() => !!object.value && !!findProp(object.value.kind)?.stretch);
+const scales = computed<Vec3>(() => {
+  const s = object.value?.scale ?? 1;
+  return typeof s === 'number' ? [s, s, s] : s;
+});
+function setScale(axis: 0 | 1 | 2 | null, e: Event) {
+  const v = numberOf(e);
+  if (v === undefined || v <= 0) return void ((e.target as HTMLInputElement).value = String(scales.value[axis ?? 0]));
+  const next: Vec3 = axis === null ? [v, v, v] : [...scales.value];
+  if (axis !== null) next[axis] = v;
+  setObject({ scale: next[0] === next[1] && next[1] === next[2] ? next[0] : next });
 }
 
 // ---- Course and settings ----
@@ -489,13 +554,13 @@ function onDrag(sel: Selection, position: Vec3, heading: number, done: boolean) 
   const base = edits.value;
   let next: RaceTrack;
   const group = others.value;
-  if (group.length && viewport) {
+  if ((group.length || sel.type === 'object') && viewport) {
     // Several picked: they follow the dragged one, turning about it as it turns.
-    const from = sel.type === 'gate' ? base.gates.find((x) => x.id === sel.id) : base.slots.find((x) => x.id === sel.id);
+    const from = itemIn(base, sel);
     if (!from) return;
-    const at: Vec3 = sel.type === 'gate' ? from.position : [from.position[0], viewport.groundAt(from.position[0], from.position[2]), from.position[2]];
+    const at: Vec3 = sel.type !== 'slot' ? from.position : [from.position[0], viewport.groundAt(from.position[0], from.position[2]), from.position[2]];
     const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
-    const dy = sel.type === 'gate' ? position[1] - at[1] : 0;
+    const dy = sel.type !== 'slot' ? position[1] - at[1] : 0;
     next = moveItems(base, [sel, ...group], [x - at[0], Math.abs(dy) < 1e-6 ? 0 : dy, z - at[2]], heading - from.heading, at, viewport.groundAt);
   } else if (sel.type === 'gate') {
     const g = base.gates.find((x) => x.id === sel.id);
@@ -543,10 +608,14 @@ function onKey(e: KeyboardEvent) {
 }
 const beforeUnload = (e: BeforeUnloadEvent) => { if (dirty.value) e.preventDefault(); };
 
+const sceneryPanel = ref<HTMLElement>();
+/** This course in geodata's release catalogue, with the place it needs. */
+const catalogueUrl = computed(() => `http://${location.hostname}:8790/#/releases/${encodeURIComponent(`race:${track.value.id}`)}`);
+
 onMounted(async () => {
   viewport = createViewport(canvas.value!, {
     heading: (degrees) => { cameraHeading.value = degrees; },
-    select: (next, add) => pick(next, add),
+    select: (next, add) => { if (preview.value === 'race') pick(next, add); }, // a preview is only looked at
     drag: onDrag,
     error: (m) => { message.value = m; },
   });
@@ -572,6 +641,8 @@ onMounted(async () => {
   }
   const first = tracks.value.find((x) => x.id === wanted) ?? tracks.value[0];
   if (first) await open(first);
+  // ?panel=scenery (geodata's "Race scenery"): the race-only objects in sight.
+  if (params.get('panel') === 'scenery') sceneryPanel.value?.scrollIntoView();
 });
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey);
@@ -589,9 +660,11 @@ onBeforeUnmount(() => {
         <span>{{ tb.track }}</span>
         <select :value="track.id" :title="tb.tips.track" @change="onPickTrack">
           <option v-if="!tracks.some((x) => x.id === track.id)" :value="track.id">{{ track.id }}</option>
-          <option v-for="row in entries" :key="row.track.id" :value="row.track.id" :title="tb.tips.track">{{ row.track.id }} ({{ row.track.map }}) · {{ row.draft ? tb.draft : tb.live }}</option>
+          <option v-for="row in entries" :key="row.track.id" :value="row.track.id" :title="tb.tips.track">{{ row.track.id }} ({{ row.track.map }}) · {{ tb.states[stateOf(row)] }}</option>
         </select>
       </label>
+      <span class="state" :class="stateOf(current)" :title="tb.stateTips[stateOf(current)]">{{ tb.states[stateOf(current)] }}</span>
+      <a :href="catalogueUrl" target="_blank" :title="tb.catalogueTip">{{ tb.catalogue }} ↗</a>
       <span class="group">
         <button :disabled="!canUndo" :title="tb.tips.undo" @click="undo">↶ {{ tb.undo }}</button>
         <button :disabled="!canRedo" :title="tb.tips.redo" @click="redo">↷ {{ tb.redo }}</button>
@@ -676,19 +749,18 @@ onBeforeUnmount(() => {
           </li>
         </ul>
       </section>
-      <section>
+      <section ref="sceneryPanel">
         <h2 :title="tb.props.scope">{{ tb.props.title }}</h2>
+        <p class="hint">{{ tb.props.scope }}</p>
         <label :title="tb.props.choose">{{ tb.props.model }}
-          <select v-model="objectKind" :title="tb.props.choose">
-            <option v-for="kind in objectKinds" :key="kind.id" :value="kind.id" :title="tb.props.choose">{{ kind.id }}</option>
+          <select v-model="objectKind">
+            <option v-for="kind in objectKinds" :key="kind.id" :value="kind.id">{{ kind.id }}</option>
           </select>
         </label>
-        <button :title="tb.props.addTip" :disabled="!objectKind" @click="placeObject()">{{ tb.props.add }}</button>
-        <ul class="steps" :title="tb.props.scope">
-          <li v-for="obj in track.scenery?.objects" :key="obj.id" :title="tb.props.scope">
-            <button class="link" :title="tb.props.focus" @click="viewport?.focus(obj.position, 18)">{{ obj.id }} · {{ obj.kind }}</button>
-            <button :title="tb.props.moveTip" @click="placeObject(obj)">{{ tb.props.move }}</button>
-            <button :title="tb.props.removeTip" @click="removeObject(obj.id)">{{ tb.props.remove }}</button>
+        <button :title="tb.props.addTip" :disabled="!objectKind" @click="placeObject">{{ tb.props.add }}</button>
+        <ul class="steps">
+          <li v-for="obj in track.scenery?.objects" :key="obj.id" :class="{ on: isPicked('object', obj.id) }">
+            <button class="link" :title="tb.props.pick" @click="pick({ type: 'object', id: obj.id }, $event.shiftKey); if (!$event.shiftKey) focusSelection()">{{ obj.id }} · {{ obj.kind }}</button>
           </li>
         </ul>
       </section>
@@ -760,6 +832,25 @@ onBeforeUnmount(() => {
 
     <main class="view">
       <canvas ref="canvas" />
+      <div class="look">
+        <label :title="tb.preview.tip">{{ tb.preview.title }}
+          <select :value="preview" @change="setPreview(selectValue($event) as Preview)">
+            <option value="race">{{ tb.preview.race }}</option>
+            <option value="free">{{ tb.preview.free }}</option>
+            <option value="released" :disabled="!releasedHere">{{ releasedHere ? tb.preview.released : tb.preview.noReleased }}</option>
+          </select>
+        </label>
+        <p v-if="preview !== 'race'" class="hint">{{ preview === 'free' ? tb.preview.freeTip : tb.preview.releasedTip }}</p>
+        <details>
+          <summary :title="tb.layers.tip">{{ tb.layers.title }}<template v-if="hiddenLayers"> · {{ tb.layers.hidden(hiddenLayers) }}</template></summary>
+          <label v-for="k in LAYERS" :key="k" class="check" :title="preview === 'free' && !inFree(k) ? tb.layers.notInFree : tb.layers.tips[k]">
+            <input type="checkbox" :checked="layers[k] && (preview !== 'free' || inFree(k))" :disabled="preview === 'free' && !inFree(k)"
+              @change="setLayers({ ...layers, [k]: ($event.target as HTMLInputElement).checked })">
+            {{ tb.layers.names[k] }}
+          </label>
+          <p class="hint">{{ tb.layers.tip }}</p>
+        </details>
+      </div>
       <div class="compass" role="img" :aria-label="tb.cameraHeading(cameraHeading)" :title="tb.cameraHeading(cameraHeading)">
         <div class="compass-dial" aria-hidden="true">
           <div class="compass-needle" :style="{ transform: 'rotate(' + -cameraHeading + 'deg)' }">
@@ -837,6 +928,36 @@ onBeforeUnmount(() => {
           <button :title="tb.tips.focus" @click="focusSelection">{{ tb.focus }} (F)</button>
           <button :title="tb.tips.duplicate" @click="duplicate">{{ tb.duplicate }}</button>
           <button class="danger" :title="tb.tips.remove" @click="remove">{{ tb.remove }}</button>
+        </div>
+      </section>
+      <section v-else-if="object">
+        <h2>{{ tb.object(object.id) }}</h2>
+        <p class="hint">{{ tb.props.scope }}</p>
+        <label :title="tb.props.kindTip">{{ tb.fields.kind }}
+          <select :value="object.kind" @change="setObject({ kind: selectValue($event), scale: undefined })">
+            <option v-for="kind in objectKinds" :key="kind.id" :value="kind.id">{{ kind.id }}</option>
+          </select>
+        </label>
+        <div class="xyz">
+          <label :title="tb.tips.fields.x">{{ tb.fields.x }}<input type="number" step="0.5" :value="round(object.position[0])" @change="setObjectAxis(0, $event)"></label>
+          <label :title="tb.props.yTip">{{ tb.fields.y }}<input type="number" step="0.5" :value="round(object.position[1])" @change="setObjectAxis(1, $event)"></label>
+          <label :title="tb.tips.fields.z">{{ tb.fields.z }}<input type="number" step="0.5" :value="round(object.position[2])" @change="setObjectAxis(2, $event)"></label>
+        </div>
+        <div class="xyz">
+          <label :title="tb.props.headingTip">{{ tb.fields.heading }}<input type="number" step="15" :value="round(object.heading * DEG, 1)" @change="setObject({ heading: (numberOf($event) ?? 0) / DEG })"></label>
+          <label :title="tb.props.pitchTip">{{ tb.fields.pitch }}<input type="number" step="5" :value="round((object.pitch ?? 0) * DEG, 1)" @change="setObject({ pitch: (numberOf($event) ?? 0) / DEG })"></label>
+          <label :title="tb.props.rollTip">{{ tb.fields.roll }}<input type="number" step="5" :value="round((object.roll ?? 0) * DEG, 1)" @change="setObject({ roll: (numberOf($event) ?? 0) / DEG })"></label>
+        </div>
+        <div v-if="stretches" class="xyz">
+          <label v-for="(name, axis) in tb.props.scaleAxes" :key="axis" :title="tb.props.stretchTip">{{ name }}<input type="number" min="0.1" step="0.1" :value="round(scales[axis])" @change="setScale(axis as 0 | 1 | 2, $event)"></label>
+        </div>
+        <label v-else :title="tb.props.scaleTip">{{ tb.props.scale }}<input type="number" min="0.1" step="0.1" :value="round(scales[0])" @change="setScale(null, $event)"></label>
+        <div class="buttons">
+          <button :title="tb.props.groundTip" @click="objectToGround">{{ tb.toGround }}</button>
+          <button :title="tb.props.moveTip" @click="moveObjectHere">{{ tb.props.move }}</button>
+          <button :title="tb.tips.focus" @click="focusSelection">{{ tb.focus }} (F)</button>
+          <button :title="tb.props.duplicateTip" @click="duplicate">{{ tb.duplicate }}</button>
+          <button class="danger" :title="tb.props.removeTip" @click="remove">{{ tb.remove }}</button>
         </div>
       </section>
       <p v-else class="hint">{{ tb.nothingPicked }}</p>

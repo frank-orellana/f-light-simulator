@@ -66,7 +66,7 @@ test('incomplete drafts reopen but cannot enter the game, even through the API',
   assert.throws(() => changeTrack(store, id, draft.token, null), /conflict/);
   changeTrack(store, id, ready.token, null);
   assert.equal(listTracks(store.released).length, 2);
-  assert.ok(library(store).every(row => !row.draft && row.released));
+  assert.ok(library(store).every(row => !row.draft && row.released && !row.live));
   assert.match(readFileSync(store.registry, 'utf8'), /parseTrack\(course_new_course\)/);
 });
 
@@ -81,6 +81,7 @@ test('editing a release leaves it playable and a changed base blocks promotion e
   assert.ok(entry.stale);
   assert.throws(() => changeTrack(store, track.id, entry.token, null), /conflict/);
   assert.equal(entry.track.laps, 8);
+  assert.equal(entry.live?.laps, 7, 'the released course, to compare');
   assert.equal(JSON.parse(readFileSync(path, 'utf8')).laps, 7);
 });
 

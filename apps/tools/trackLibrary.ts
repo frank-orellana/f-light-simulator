@@ -43,6 +43,10 @@ export function library(store: TrackStore) {
     const { live, draft, token, base } = inspect(store, id);
     const track = draft ? parseTrackDraft(draft.track) : parseTrack(JSON.parse(live));
     if (track.id !== id) throw new Error('id');
-    return { track, token, draft: !!draft, released: !!live, stale: !!draft && draft.base !== base };
+    return {
+      track, token, draft: !!draft, released: !!live, stale: !!draft && draft.base !== base,
+      /** With a draft over it: the course as the game has it, to look at beside the draft. */
+      live: draft && live ? parseTrack(JSON.parse(live)) : null,
+    };
   });
 }

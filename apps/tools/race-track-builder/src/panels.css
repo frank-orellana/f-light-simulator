@@ -13,6 +13,10 @@
 .waypoint-actions { display: flex; align-items: center; gap: 4px; }
 .waypoint-actions .link { flex: 1; }
 .dirty { color: #ffb36b; }
+.state { padding: 1px 8px; border-radius: 10px; font-size: 12px; background: #26333f; color: #cfdbe6; }
+.state.released { background: #17402a; color: #9be8b6; }
+.state.draft, .state.changes { background: #1d3550; color: #9fd4ff; }
+.state.conflict { background: #4d2320; color: #ffb0a6; }
 aside { overflow: auto; padding: 8px; background: #101820; }
 .left { grid-area: left; border-right: 1px solid #2c3d4e; }
 .right { grid-area: right; border-left: 1px solid #2c3d4e; }
@@ -40,12 +44,20 @@ canvas { display: block; width: 100%; height: 100%; outline: none; touch-action:
   border-bottom: 10px solid #ffb36b; border-top: 0;
 }
 .compass > span { padding: 0 5px; border-radius: 4px; background: #111c27d9; }
+.look {
+  position: absolute; top: 8px; left: 8px; width: 190px; padding: 6px 8px; border-radius: 6px;
+  background: #111c27e6; border: 1px solid #2c3d4e; font-size: 12px;
+}
+.look summary { cursor: pointer; }
+.look details[open] summary { margin-bottom: 6px; }
+.look .check { margin-bottom: 3px; }
+.look .hint { margin: 4px 0; }
 .help {
   position: absolute; left: 8px; bottom: 8px; right: 8px; margin: 0; padding: 4px 8px; border-radius: 6px;
   background: #0009; color: #cfdbe6; font-size: 12px; pointer-events: none;
 }
 .message {
-  position: absolute; top: 8px; left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 12px;
+  position: absolute; z-index: 1; top: 8px; left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 12px;
   border-radius: 6px; background: #1d2f40; border: 1px solid #3a5670; cursor: pointer; max-width: 80%;
 }
 section { margin-bottom: 14px; }

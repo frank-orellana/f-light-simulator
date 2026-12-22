@@ -14,20 +14,26 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AircraftState } from '@f-light/core/flightModel';
 import { heightAt, type FieldMap } from '@f-light/core/map';
 import type { Vec3 } from '@f-light/core/math';
+import { findProp, objectBoxesOf } from '@f-light/core/props';
 import { raceMap } from '@f-light/core/race/scenery';
 import type { RaceTrack } from '@f-light/core/race/track';
 import { defaultGraphics } from '@f-light/core/settings';
 import { startRenderer, type Renderer } from '@web/render/scene';
 
-export type Selection = { type: 'gate' | 'slot'; id: string };
+export type Selection = { type: 'gate' | 'slot' | 'object'; id: string };
 export type GizmoMode = 'move' | 'turn';
+
+/** What the view draws. For looking only: the track, its checks and test flights keep everything. */
+export const LAYERS = ['base', 'mapObjects', 'raceObjects', 'gates', 'line', 'waypoints'] as const;
+export type Layer = (typeof LAYERS)[number];
+export type Layers = Record<Layer, boolean>;
 
 export interface ViewportEvents {
   /** Camera heading, rounded to a degree clockwise from north. */
   heading(degrees: number): void;
-  /** A gate or slot was clicked (null: empty space); add: with Shift, to pick it along with the others. */
+  /** A gate, slot or race-only object was clicked (null: empty space); add: with Shift, to pick it along with the others. */
   select(selection: Selection | null, add: boolean): void;
-  /** The selected gate or slot is being dragged (done: let go). */
+  /** The selected item is being dragged (done: let go). */
   drag(selection: Selection, position: Vec3, heading: number, done: boolean): void;
   /** A shader failed to compile. */
   error(message: string): void;
@@ -36,7 +42,9 @@ export interface ViewportEvents {
 export interface Viewport {
   setMap(map: FieldMap): void;
   setTrack(track: RaceTrack): void;
-  /** The picked gate or slot (gizmos, panel), and others picked along with it. */
+  /** Shows and hides layers. What is hidden cannot be clicked either. */
+  setLayers(layers: Layers): void;
+  /** The picked item (gizmos, panel), and others picked along with it. */
   select(selection: Selection | null, others?: readonly Selection[]): void;
   setMode(mode: GizmoMode): void;
   /** Moves the camera to look at a point from `radius` m. */
@@ -55,7 +63,9 @@ const CLICK = 5;
 
 export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents): Viewport {
   let map: FieldMap | undefined;
-  let layer: RaceTrack['scenery'];
+  let layers: Layers = { base: true, mapObjects: true, raceObjects: true, gates: true, line: true, waypoints: true };
+  /** What the drawn map was made from: it is built again only when one of these changes. */
+  let drawn: { map: FieldMap; scenery: RaceTrack['scenery']; mapObjects: boolean } | undefined;
   let track: RaceTrack | undefined;
   let selection: Selection | null = null;
   let others: readonly Selection[] = [];
@@ -85,7 +95,8 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     events.heading(heading);
   });
 
-  // Pick boxes: invisible (never drawn; picked by name), one per gate and slot.
+  // Pick boxes: invisible (never drawn; picked by name), one per gate and slot, and an object's
+  // collision boxes, so a gate under a bridge can still be clicked.
   let picks: AbstractMesh[] = [];
   const root = new TransformNode('builderPicks', scene);
   // With several picked, each shows its pick box as an outline: the gizmos sit on one only.
@@ -93,7 +104,8 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   outline.wireframe = true;
   outline.disableLighting = true;
   outline.emissiveColor = new Color3(0.4, 0.8, 1);
-  const isPicked = (meta: Selection) => others.length > 0
+  // A dragged object is an outline until it is let go: drawing it means building the map again.
+  const isPicked = (meta: Selection) => (others.length > 0 || (dragging && meta.type === 'object'))
     && [selection, ...others].some((s) => s && s.type === meta.type && s.id === meta.id);
   function showPicked() {
     for (const box of picks) {
@@ -106,7 +118,19 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     for (const m of picks) m.dispose();
     picks = [];
     if (!track) return;
-    for (const g of track.gates) {
+    if (layers.raceObjects && track.map === map?.id) for (const o of track.scenery?.objects ?? []) {
+      const kind = findProp(o.kind);
+      for (const b of kind ? objectBoxesOf(o, kind) : []) {
+        const box = MeshBuilder.CreateBox(`pick:object:${o.id}`, { width: b.width, height: b.top - b.bottom, depth: b.length }, scene);
+        box.parent = root;
+        box.position.set(b.x, (b.top + b.bottom) / 2, b.z);
+        box.rotation.set(-(b.pitch ?? 0), b.heading ?? 0, -(b.roll ?? 0));
+        box.isVisible = false;
+        box.metadata = { type: 'object', id: o.id };
+        picks.push(box);
+      }
+    }
+    if (layers.gates) for (const g of track.gates) {
       const pole = g.kind === 'pole';
       const w = pole ? 1.2 : Math.max(1, g.width + 0.6), h = Math.max(1, g.height + 0.4);
       // Turned as the gate is (render/race.ts), standing on its base.
@@ -122,7 +146,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
       picks.push(box);
       box.onDisposeObservable.addOnce(() => node.dispose());
     }
-    for (const s of track.slots) {
+    if (layers.gates) for (const s of track.slots) {
       const y = map ? heightAt(map, s.position[0], s.position[2]) : s.position[1];
       const box = MeshBuilder.CreateBox(`pick:slot:${s.id}`, { width: 1.4, height: 0.6, depth: 1.4 }, scene);
       box.parent = root;
@@ -163,6 +187,10 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
       const g = track.gates.find((x) => x.id === selection!.id);
       return g && { position: g.position, heading: g.heading };
     }
+    if (selection.type === 'object') {
+      const o = track.scenery?.objects.find((x) => x.id === selection!.id);
+      return o && { position: o.position, heading: o.heading };
+    }
     const s = track.slots.find((x) => x.id === selection!.id);
     if (!s) return undefined;
     const y = map ? heightAt(map, s.position[0], s.position[2]) : s.position[1];
@@ -171,7 +199,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
 
   function placeAnchor() {
     const pose = selected();
-    if (!pose) {
+    if (!pose || !(selection?.type === 'object' ? layers.raceObjects : layers.gates)) {
       gizmos.attachToNode(null);
       return;
     }
@@ -221,9 +249,9 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   const onTurnMove = (e: PointerEvent) => { if (turning && e.pointerId === turning.pointer) turnTo(e, false); };
   const onTurnEnd = (e: PointerEvent) => {
     if (!turning || e.pointerId !== turning.pointer) return;
+    dragging = false; // first: the view then draws the map and gizmos where it ended
     turnTo(e, true);
     turning = undefined;
-    dragging = false;
   };
   window.addEventListener('pointermove', onTurnMove);
   window.addEventListener('pointerup', onTurnEnd);
@@ -265,20 +293,34 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     renderer.setRaceProgress({ next: step, after: -1, missed: false, guide: 'full' });
   }
 
+  /** The map with the objects shown on it (race/scenery.ts), built again only when they change. */
+  function drawMap() {
+    if (!map) return;
+    const scenery = layers.raceObjects && track?.map === map.id ? track.scenery : undefined;
+    if (drawn && drawn.map === map && drawn.scenery === scenery && drawn.mapObjects === layers.mapObjects) return;
+    drawn = { map, scenery, mapObjects: layers.mapObjects };
+    const base = layers.mapObjects ? map : { ...map, objects: undefined };
+    renderer.setMap(scenery ? raceMap(base, track) : base);
+  }
+
   return {
     setMap(next) {
       map = next;
-      layer = undefined;
-      renderer.setMap(next);
+      drawMap();
       if (track) renderer.setRace(track, 0, true);
       buildPicks();
     },
+    setLayers(next) {
+      layers = { ...next };
+      drawMap();
+      renderer.setDebugLayers({ trees: layers.base, buildings: layers.base });
+      renderer.setRaceLayers(layers);
+      buildPicks();
+      placeAnchor();
+    },
     setTrack(next) {
       track = next;
-      if (map && layer !== next.scenery) {
-        layer = next.scenery;
-        renderer.setMap(raceMap(map, next));
-      }
+      if (!dragging) drawMap();
       renderer.setRace(next, 0, true); // with the gates' course numbers
       showProgress();
       buildPicks();
