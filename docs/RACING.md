@@ -474,9 +474,11 @@ Same editor, a second layer: **map objects** next to the track.
   ribbon: `roadEdges` (its banked, mitred edges) and `roadSurface` (the rows its mesh runs
   through); `roadBoxes` are cut until each keeps within `ROAD_TOLERANCE` (5 cm) of it, with no
   solid road outside it and no hole in it (`roadSurfaceAt` gives the drawn heights, for the
-  builder and tests). A turn is at most 90° at one point. `levelsAt` gives the levels to snap
+  builder and tests). A box lies along its stretch or along one of its edges, so a stretch whose
+  width changes takes a few boxes, not one a metre. A turn is at most 90° at one point. `levelsAt` gives the levels to snap
   to (tops covered by another solid left out) and `headroomAt` the room under a deck. Working out
-  the boxes takes about 0.3 s for the example on a desktop, so do it once when a map loads. An example with the overpass: `test/cases/karting-overpass.objects.json`.
+  the boxes takes about 0.15 to 0.3 s for the example (209 boxes) in Node, so do it once when a
+  map loads. An example with the overpass: `test/cases/karting-overpass.objects.json`.
 
 - Maps with authored objects draw the roads from their ribbon rows and the models in batches by
   material. The game and builder share that renderer. Flight and track checks use the same
