@@ -41,8 +41,19 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       into the `FieldMap` shape.
 - [ ] Map editor (RACING.md, "Map editor"); shares the track builder's selection, gizmos and
       undo:
-      - [ ] A prop catalogue (tunnels, playgrounds, furniture, buildings) with collision boxes.
-      - [ ] An objects file per map (see Map content boundary in DECISIONS.md).
+      - [ ] Draw the objects file's roads and props, and make them solid (the catalogue, the file
+            and their boxes are in core `props.ts`).
+      - [ ] Fewer collision boxes for a road whose width or bank changes: five stretches can take
+            500 boxes and 0.4 s on a desktop. Work them out in the build or a worker, or allow
+            more than 5 cm where nothing drives.
+      - [ ] Prop files and the object editor (PROPS.md, "Plan"):
+            - [ ] 1. The format in core: parser, mesh builder, solid boxes; the kerb, tyre wall,
+                  footbridge and pillar as prop files.
+            - [ ] 2. `pnpm props`: the models, high and low detail.
+            - [ ] 3. Object mode in the track builder.
+            - [ ] 4. Agent tools (MCP), tried on a playground slide. Then decide whether to go on.
+            - [ ] 5. More props: playground, container, tunnel, ramp, furniture; outside models.
+            - [ ] 6. Aircraft look sliders *(maybe)*.
       - [ ] Placing and editing map objects in the editor.
       - [ ] 3D from the start (Frank, 2026-12-21; RACING.md, "Requirements from Frank"):
             road pieces (kart and car circuits) as centrelines with a height and bank per
