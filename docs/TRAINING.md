@@ -544,8 +544,9 @@ screen the banner and card are HTML, the tags 3D).
 
 **Tag** (a label on the aircraft part):
 - A short label ("Watch the tail fin") with a thin leader line to the part, which glows and
-  pulses (the existing callouts in `render/training.ts`). It faces the camera and keeps a
-  steady size on screen. In 3D for both VR and flat screens.
+  pulses (the callouts in `render/training.ts`). It faces the camera and keeps a
+  steady size on screen. In 3D for both VR and flat screens. Built (`render/partTag.ts`): it takes
+  the place of the callout's arrows; the ailerons and the elevator get a line to each side.
 
 **Controller picture** (what to press):
 - The remotes (VR): a picture of the one remote to use, large, the control glowing and moving:
@@ -616,7 +617,7 @@ New, all optional, so other lessons are unchanged:
    level for 60 s on its own at the scene's checkpoint.
 3. Web, flat: the banner (new `TrainingBanner.vue`), the card reduced to a title and the
    picture, readouts hidden with `hud: 'minimal'`, the world paused while `freeze`, the fade.
-4. Web, 3D tags (`render/training.ts`): label and leader line on the callout part.
+4. Web, 3D tags (`render/partTag.ts`): label and leader line on the callout part. Done.
 5. VR: banner board and fade sphere (`xrPanels.ts`); card placed relative to the aircraft;
    the remotes' guide card removed (the lesson replaces it); the haptic pulse and the glow on
    the real remote's component.

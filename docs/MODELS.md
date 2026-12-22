@@ -209,7 +209,7 @@ cases, which now run on both (`behaviour.test.ts`; sizes in `modelAircraft.test.
   with a real one's 4° would hold a bank less well until the flight model adds that itself.
 
 **In the game** (dev builds only, `UNRELEASED` in core `release.ts`): "Cadet 140, new", id
-`cadetModel`, beside the other. In free flight, pause and pick the other to swap them in the air.
+`cadetModel`, beside the other, in free flight, races and the RC airplane lessons. In free flight, pause and pick the other to swap them in the air.
 `pnpm models` writes `models/aircraft/cadet.glb` with the nodes and hinges of `airplane.py`'s models
 (`aileron_L`, `prop`, `wing_R_inner`, …; `glb.ts`), so the game moves both alike. For that:
 

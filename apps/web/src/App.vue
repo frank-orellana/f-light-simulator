@@ -99,7 +99,7 @@ import { createSpeedCheck } from './dev/speedCheck';
 import { soundLevels } from '@f-light/core/sound';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
 import TrainingHud from './ui/TrainingHud.vue';
-import { trainingCopy, type TrainingInputKind } from './ui/trainingCopy';
+import { tagCopy, trainingCopy, type TrainingInputKind } from './ui/trainingCopy';
 import TrainingSummary from './ui/TrainingSummary.vue';
 import RaceHud from './ui/RaceHud.vue';
 import BuildTag from './ui/BuildTag.vue';
@@ -456,12 +456,12 @@ function vrLesson(): VrCard | undefined {
   }
   const running = s.phase === 'running';
   if (s.hud === 'minimal') {
-    // "Your controller": the action's name, the big message, the label to watch, the remote.
+    // "Your controller": the action's name, the big message, the remote.
     const cues = running ? vrRemoteCues() : [];
     const banner = s.phase === 'failed' ? copy.fail : copy.banner;
     return {
       title: copy.prompt, sub: '', head: { text: banner, tone: s.phase === 'failed' ? 'bad' : 'plain' },
-      lines: copy.tag ? [{ text: copy.tag, tone: 'dim' }] : [],
+      lines: [],
       remotes: cues.length ? { cues, left: t.vrMenu.leftRemote, right: t.vrMenu.rightRemote, sticks: withPad && !showingPause.value } : undefined,
     };
   }
@@ -853,6 +853,12 @@ function stopTraining() {
   renderer?.setPilot(session.startAt?.pilot ?? session.map.pilot);
 }
 
+/** The step's markers, and its glowing part with the words on it. */
+function showTraining(s: TrainingSnapshot) {
+  const labelled = s.tag?.part === 'propeller' ? 'throttle' : s.tag?.part;
+  renderer?.setTraining(s.markers, s.partCallout ?? labelled ?? null, tagCopy(s));
+}
+
 function startTraining(choice: FlightChoice): boolean {
   const lesson = choice.mode === 'training' ? findLesson(choice.tutorial) : undefined;
   if (!lesson) {
@@ -915,7 +921,7 @@ function startTraining(choice: FlightChoice): boolean {
   runner.start();
   reportLessonStart(choice, lesson);
   trainingSnapshot.value = runner.snapshot();
-  renderer?.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
+  showTraining(trainingSnapshot.value);
   setTrainingView(trainingSnapshot.value.view);
   return true;
 }
@@ -927,21 +933,21 @@ function replayLesson() {
   trainingRunner.start();
   if (lessonRun.choice) reportLessonStart(lessonRun.choice, lessonRun.lesson);
   trainingSnapshot.value = trainingRunner.snapshot();
-  renderer?.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
+  showTraining(trainingSnapshot.value);
 }
 
 function retryTrainingStep() {
   if (!trainingRunner) return;
   trainingRunner.restartStep();
   trainingSnapshot.value = trainingRunner.snapshot();
-  renderer?.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
+  showTraining(trainingSnapshot.value);
 }
 
 function skipTrainingStep() {
   if (!trainingRunner) return;
   trainingRunner.skipStep();
   trainingSnapshot.value = trainingRunner.snapshot();
-  renderer?.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
+  showTraining(trainingSnapshot.value);
 }
 
 // Race mode (docs/RACING.md): core's RaceRunner keeps the rules; this shows it and feeds it.
@@ -2009,7 +2015,7 @@ function frame(elapsed: number) {
   if (trainingRunner && running) {
     const snap = trainingRunner.update(stepDt, session.aircraft.state, flightControls, session.aircraft.assist);
     trainingSnapshot.value = snap;
-    renderer?.setTraining(snap.markers, snap.partCallout);
+    showTraining(snap);
   }
   placeLessonPilot();
   const activeNextGate = raceRunner && raceSnapshot.value && !raceDone.value ? raceSnapshot.value.nextGate : null;
@@ -2200,7 +2206,7 @@ function startRendering(): Renderer | undefined {
     renderer.setDebugLayers(previewLayers);
     if (previewFreeCamera.value) renderer.setFreeCamera(true, [0, 0, 0]);
   }
-  if (trainingSnapshot.value) renderer.setTraining(trainingSnapshot.value.markers, trainingSnapshot.value.partCallout);
+  if (trainingSnapshot.value) showTraining(trainingSnapshot.value);
   if (raceRunner) renderer.setRace(raceRunner.track, raceStartSlot(raceRunner));
   renderer.setDrawing(drawing.value);
   return renderer;

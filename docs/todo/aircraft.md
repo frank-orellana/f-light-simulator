@@ -53,7 +53,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
                 (the runner and snapshot; the web app does not use them yet).
           - [x] 2. Autopilot holds: speed, height, wings level (`autopilot.ts`, through the rescue switch).
           - [x] 3. Flat: banner, card as title and picture, readouts hidden, world paused, fade.
-          - [ ] 4. 3D tags on the aircraft's parts.
+          - [P] 4. 3D tags on the aircraft's parts (`render/partTag.ts`), flat and VR; untried on the headset.
           - [ ] 5. VR: banner board, fade, card placed by the aircraft, haptics and glow on the
                 real remote; the remotes' text guide removed. Done: the card by the aircraft in
                 the chase, the banner as the card's head, no readouts. Still to do: the banner's

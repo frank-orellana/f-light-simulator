@@ -97,8 +97,8 @@ export interface Renderer {
   prepareModel(name: string): void;
   /** Builds this map's scenery in place of the last one's. */
   setMap(map: FieldMap, rebuild?: boolean): void;
-  /** Sets the 3D spatial markers and optional aircraft part callout arrow (empty hides all). */
-  setTraining(markers: readonly TrainingMarker[], callout?: PartCallout | null): void;
+  /** Sets the 3D spatial markers and optional aircraft part callout, with words on it (tag) or arrows (empty hides all). */
+  setTraining(markers: readonly TrainingMarker[], callout?: PartCallout | null, tag?: string): void;
   /** Shows a race track's gates, guide and start pads (null hides them). */
   /** numbers: each gate's course number above it (the builder; races go without). */
   setRace(track: RaceTrack | null, start?: number, numbers?: boolean): void;
@@ -659,6 +659,7 @@ export function startRenderer(
   let training: ReturnType<typeof createTrainingVisuals> | undefined;
   let trainingMarkers: readonly TrainingMarker[] = [];
   let trainingCallout: PartCallout | null = null;
+  let trainingTag = '';
   const raceGround = (x: number, z: number) => (fieldMap ? heightAt(fieldMap, x, z) : 0);
   let race = createRaceVisuals(scene, main.camera, trainingQuality, raceGround);
   /**
@@ -818,7 +819,7 @@ export function startRenderer(
     if (trainingMarkers.length || trainingCallout) {
       training ??= createTrainingVisuals(scene, plane, () => current, main.camera, trainingQuality);
     }
-    training?.update(trainingMarkers, trainingCallout, dt, !!vr);
+    training?.update(trainingMarkers, trainingCallout, dt, trainingTag, vr ? vrEye : null);
     race.update(dt);
     radio.update(vr ? null : getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
     scene.render();
@@ -864,9 +865,10 @@ export function startRenderer(
       setMap(map);
       applyDebugLayers();
     },
-    setTraining(markers, callout = null) {
+    setTraining(markers, callout = null, tag = '') {
       trainingMarkers = markers;
       trainingCallout = callout;
+      trainingTag = tag;
     },
     setRace(track, start = 0, numbers = false) {
       raceTrack = track;
