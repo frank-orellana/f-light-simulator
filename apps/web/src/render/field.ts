@@ -21,6 +21,7 @@ import { decodeTerrain } from '@f-light/core/terrain';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { GRASS, groundMaterial, type WorldBaseTexture } from './groundMaterial';
+import { DEFAULT_LATITUDE, noonSun } from '@f-light/core/sun';
 import { receiveShade, type Casters } from './sceneryShade';
 import { terrainMeshes } from './terrain';
 import { DEFAULT_LAYERS } from './cameras';
@@ -344,7 +345,10 @@ export function buildField(
   const { trees: share, dense, reach, treeReach } = SCENERY[scenery];
 
   const photo = map.imagery?.length || worldBase
-    ? groundMaterial(scene, map.imagery ?? [], GRASS, map.origin ? -map.origin.elevation : -Infinity, worldBase)
+    ? groundMaterial(
+      scene, map.imagery ?? [], GRASS, map.origin ? -map.origin.elevation : -Infinity, worldBase,
+      map.water, noonSun(map.origin?.lat ?? DEFAULT_LATITUDE, season),
+    )
     : undefined;
   const groundPaint = photo ?? (() => {
     const g = paint('grass', GRASS.r, GRASS.g, GRASS.b);
