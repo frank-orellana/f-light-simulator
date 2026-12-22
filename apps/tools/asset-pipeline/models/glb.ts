@@ -39,13 +39,14 @@ function merged(meshes: readonly PartMesh[]): Omit<PartMesh, 'part' | 'material'
 
 interface Node { name: string; meshes: PartMesh[]; moving?: Moving }
 
-/** The meshes by the node they are in: one for all that is still, and for an aircraft one per moving part and wing piece. */
+/** The meshes by the node they are in: one for all that is still, and for an aircraft one per moving part and wing piece,
+ * and what only the pilot, or only the others, see: cockpit_* and outside_*. */
 function nodesOf(model: Model, meshes: readonly PartMesh[]): Node[] {
   const still: Node = { name: model.id, meshes: [] };
   if (!model.aircraft) return [{ ...still, meshes: [...meshes] }];
   const named = new Map<string, Node>();
   for (const m of meshes) {
-    const name = m.moving?.name ?? (m.piece ? `wing_${m.piece}` : undefined);
+    const name = m.moving?.name ?? (m.piece ? `wing_${m.piece}` : m.seen ? `${m.seen === 'pilot' ? 'cockpit' : 'outside'}_${model.id}` : undefined);
     if (!name) { still.meshes.push(m); continue; }
     const node = named.get(name) ?? { name, meshes: [], moving: m.moving };
     node.meshes.push(m);
@@ -77,9 +78,9 @@ function quaternion([x, y, z]: [Vec3, Vec3, Vec3]): number[] {
   return q.map((v) => Number((v / l).toFixed(7)) + 0);
 }
 
-/** The model as a .glb file. An aircraft's origin is its centre of gravity; what is inside is left out. */
+/** The model as a .glb file. An aircraft's origin is its centre of gravity; what nobody sees is left out. */
 export function modelGlb(model: Model, detail: Detail, readTexture: ReadTexture): Uint8Array {
-  const meshes = modelMeshes(model, detail).filter((m) => !m.inside);
+  const meshes = modelMeshes(model, detail).filter((m) => m.seen !== 'never' && (model.aircraft || m.seen !== 'pilot'));
   const origin: Vec3 = (model.aircraft && (model.aircraft.balance ?? massProperties(model)?.centre)) ?? [0, 0, 0];
   const names = Object.keys(model.materials).filter((name) => meshes.some((m) => m.material === name));
   const chunks: Uint8Array[] = [];

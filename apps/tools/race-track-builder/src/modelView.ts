@@ -23,11 +23,14 @@ import { Scene } from '@babylonjs/core/scene';
 import type { Vec3 } from '@f-light/core/math';
 import { modelMeshes, type Detail } from '@f-light/core/model/mesh';
 import type { Model } from '@f-light/core/model/model';
+import { partAt, partPaths } from '@f-light/core/model/edits';
 import { firstFrames } from '@f-light/core/model/place';
 import { modelBounds, solidBoxes } from '@f-light/core/model/solids';
 import type { Axes } from '@f-light/core/turn';
 
 export type HandleMode = 'move' | 'turn' | 'resize';
+/** A field of view from the seat about as wide as the game's, rad; and outside. */
+const FOV = { seat: 1.2, outside: 0.7 };
 /** What a handle did: a place and turn in the model's axes, or a factor along each of the part's own. */
 export type HandleChange = { at: Vec3; axes?: Axes } | { factors: Vec3 };
 
@@ -37,7 +40,7 @@ export interface ModelViewEvents {
   /** The picked part's handles moved, since the drag began; done: let go. */
   drag(change: HandleChange, done: boolean): void;
 }
-export interface ViewOptions { detail: Detail; solids: boolean; person: boolean; snap: boolean }
+export interface ViewOptions { detail: Detail; solids: boolean; person: boolean; snap: boolean; seat: boolean }
 
 export interface ModelView {
   show(model: Model): void;
@@ -58,7 +61,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.55, 0.68, 0.82, 1);
   const camera = new ArcRotateCamera('camera', 1.05, 1.2, 6, new Vector3(0, 0.5, 0), scene);
-  camera.fov = 0.7;
+  camera.fov = FOV.outside;
   camera.wheelDeltaPercentage = 0.02;
   camera.pinchDeltaPercentage = 0.01;
   camera.upperBetaLimit = Math.PI - 0.05;
@@ -91,8 +94,9 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   let model: Model | undefined;
   let picked: string | null = null;
   let mode: HandleMode = 'move';
-  let options: ViewOptions = { detail: 'high', solids: false, person: true, snap: true };
+  let options: ViewOptions = { detail: 'high', solids: false, person: true, snap: true, seat: false };
   let drawn: Mesh[] = [];
+  const pilotOnly = new Set<Mesh>();
   let boxes: Mesh[] = [];
   const materials = new Map<string, PBRMaterial>();
   const textures = new Map<string, Texture>();
@@ -127,15 +131,18 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     for (const m of [...drawn, ...boxes]) m.dispose();
     drawn = [];
     boxes = [];
+    pilotOnly.clear();
     if (!model) return;
     paint(model);
     for (const part of modelMeshes(model, options.detail)) {
+      if (options.seat && (part.seen === 'outside' || part.seen === 'never')) continue;
       const mesh = new Mesh(`part:${part.part}`, scene), data = new VertexData();
       Object.assign(data, { positions: part.positions, normals: part.normals, uvs: part.uvs, indices: part.indices });
       data.applyToMesh(mesh);
       mesh.material = materials.get(part.material)!;
       mesh.metadata = part.part;
       drawn.push(mesh);
+      if (part.seen === 'pilot') pilotOnly.add(mesh);
     }
     if (options.solids) {
       for (const b of solidBoxes(model)) {
@@ -153,12 +160,13 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     mark();
   }
 
-  /** Outlines the picked part, or all of a picked group. */
+  /** Outlines the picked part, or all of a picked group. From outside, the cockpit shows only when picked. */
   function mark() {
-    const width = camera.radius * 0.0008;
+    const width = options.seat ? 0.0004 : camera.radius * 0.0008;
     for (const m of drawn) {
-      const path = m.metadata as string;
-      m.renderOutline = picked !== null && (path === picked || path.startsWith(`${picked}/`));
+      const path = m.metadata as string, on = picked !== null && (path === picked || path.startsWith(`${picked}/`));
+      m.renderOutline = on;
+      m.setEnabled(on || options.seat || !pilotOnly.has(m));
       m.outlineColor = new Color3(1, 0.6, 0.1);
       m.outlineWidth = width;
     }
@@ -228,6 +236,24 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     mark();
   });
   engine.runRenderLoop(() => scene.render());
+  /** To the pilot's eye looking ahead, or back to where the whole model shows. */
+  function frame() {
+    if (!model) return;
+    const { parts } = model, cockpit = partPaths(parts).find((path) => partAt(parts, path)?.role === 'cockpit');
+    const eye = options.seat && cockpit !== undefined ? firstFrames(parts, cockpit)?.frame.at : undefined;
+    const wasSeat = camera.fov === FOV.seat;
+    camera.fov = eye ? FOV.seat : FOV.outside;
+    if (eye) {
+      camera.setTarget(new Vector3(...eye));
+      Object.assign(camera, { alpha: -Math.PI / 2, beta: Math.PI / 2, radius: 0.002 }); // turning about the eye: looking round
+      return;
+    }
+    const { min, max } = modelBounds(model);
+    const size = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
+    const { alpha, beta } = wasSeat ? { alpha: 1.05, beta: 1.2 } : camera; // a new target turns the camera: keep where it looks from
+    camera.setTarget(new Vector3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2));
+    Object.assign(camera, { alpha, beta, radius: Math.max(0.1, size * 1.6) });
+  }
   const resizing = new ResizeObserver(() => engine.resize());
   resizing.observe(canvas);
 
@@ -247,18 +273,13 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
       applyMode();
     },
     setOptions(next) {
+      const moved = next.seat !== options.seat;
       options = next;
       draw();
       applyMode();
+      if (moved) frame();
     },
-    frame() {
-      if (!model) return;
-      const { min, max } = modelBounds(model);
-      const size = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
-      const { alpha, beta } = camera; // a new target turns the camera: keep where it looks from
-      camera.setTarget(new Vector3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2));
-      Object.assign(camera, { alpha, beta, radius: Math.max(0.1, size * 1.6) });
-    },
+    frame,
     dispose() {
       resizing.disconnect();
       gizmos.dispose();

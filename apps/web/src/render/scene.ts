@@ -476,7 +476,13 @@ export function startRenderer(
     const tilt = current?.cockpit.fpv?.tilt ?? 0;
     for (const mesh of model.meshes) {
       if (mesh.material?.name === 'glass' || mesh.name.startsWith('outside_')) mesh.layerMask = EXTERIOR_LAYER;
+      else if (mesh.name.startsWith('cockpit_')) mesh.layerMask = COCKPIT_LAYER;
       if (FPV_CAMERA.includes(mesh.name)) mesh.rotationQuaternion = Quaternion.RotationAxis(Vector3.Right(), -tilt);
+    }
+    // A model with a cockpit of its own takes the place of the plain one.
+    if (model.meshes.some((m) => m.layerMask === COCKPIT_LAYER)) {
+      cockpit?.dispose();
+      cockpit = undefined;
     }
     // The rest, one draw per material and layer; the parts found by name stay apart.
     mergeStillParts(plane, model.meshes, ({ name }) => isMovingPart(name) || HIGHLIGHTED_PARTS.has(name) || FPV_CAMERA.includes(name));

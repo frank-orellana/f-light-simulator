@@ -38,7 +38,7 @@ const saved = shallowRef<Model | null>(edits.value);
 const conflict = shallowRef<Model | null>(null);
 const picked = ref<string | null>(null);
 const mode = ref<HandleMode>('move');
-const options = ref<ViewOptions>({ detail: 'high', solids: false, person: true, snap: true });
+const options = ref<ViewOptions>({ detail: 'high', solids: false, person: true, snap: true, seat: false });
 const message = ref('');
 const busy = ref(false);
 const canUndo = ref(false);
@@ -58,6 +58,9 @@ const size = computed(() => {
   const [x, y, z] = [0, 1, 2].map((i) => (Math.round((max[i] - min[i]) * 100) / 100).toLocaleString());
   return tm.value.size(x, y, z);
 });
+
+/** The pilot's eye is where the cockpit's origin is. */
+const hasSeat = computed(() => rows.value.some((r) => r.part.role === 'cockpit'));
 
 /** What the aircraft measures, or what it still needs. */
 const flight = computed(() => {
@@ -181,6 +184,7 @@ function start(next: Model, onDisk: boolean) {
   conflict.value = null;
   edits.reset(next);
   saved.value = onDisk ? next : null;
+  if (options.value.seat) setOption({ seat: false });
   show(next);
   view?.frame();
   const url = new URL(location.href);
@@ -330,6 +334,7 @@ onBeforeUnmount(() => {
         <button :aria-pressed="options.solids" :title="tm.tips.solids" @click="setOption({ solids: !options.solids })">{{ tm.solids }}</button>
         <button :aria-pressed="options.detail === 'low'" :title="tm.tips.low" @click="setOption({ detail: options.detail === 'low' ? 'high' : 'low' })">{{ tm.low }}</button>
         <button :aria-pressed="options.person" :title="tm.tips.person" @click="setOption({ person: !options.person })">{{ tm.person }}</button>
+        <button v-if="hasSeat || options.seat" :aria-pressed="options.seat" :title="tm.tips.fromSeat" @click="setOption({ seat: !options.seat })">{{ tm.fromSeat }}</button>
       </span>
       <span class="spacer" />
       <span v-if="dirty" class="dirty" :title="tb.tips.unsaved">{{ tb.unsaved }}</span>

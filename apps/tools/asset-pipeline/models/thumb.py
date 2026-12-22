@@ -9,6 +9,8 @@ from mathutils import Vector
 glb, out = sys.argv[sys.argv.index('--') + 1:][:2]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=glb)
+for o in [o for o in bpy.data.objects if o.name.startswith('cockpit_')]:
+    bpy.data.objects.remove(o)  # seen from the seat only
 meshes = [o for o in bpy.data.objects if o.type == 'MESH']
 corners = [o.matrix_world @ Vector(c) for o in meshes for c in o.bound_box]
 low = Vector(min(c[i] for c in corners) for i in range(3))

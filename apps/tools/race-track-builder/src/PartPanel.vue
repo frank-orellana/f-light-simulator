@@ -4,7 +4,7 @@ import { computed } from 'vue';
 import type { Vec3 } from '@f-light/core/math';
 import type { PartPatch } from '@f-light/core/model/edits';
 import { AIRFOILS } from '@f-light/core/aero';
-import { BOX_FACES, PART_ROLES, type BoxFace, type LoftSection, type ModelPart, type Vec2, type WingControl, type WingPart } from '@f-light/core/model/model';
+import { BOX_FACES, PART_ROLES, PART_SEEN, type BoxFace, type LoftSection, type ModelPart, type Vec2, type WingControl, type WingPart } from '@f-light/core/model/model';
 import { t } from './i18n';
 import PointsField from './PointsField.vue';
 
@@ -166,7 +166,12 @@ function setCount(e: Event) {
     </label>
     <label v-if="part.shape !== 'group'" :title="tm.tips.mass">{{ tm.fields.mass }}<input type="number" min="0" step="0.01" :value="part.mass" @change="emit('patch', { mass: numberOf($event) || undefined })"></label>
 
-    <label class="check" :title="tm.tips.inside"><input type="checkbox" :checked="part.inside" @change="emit('patch', { inside: ($event.target as HTMLInputElement).checked || undefined })">{{ tm.fields.inside }}</label>
+    <label :title="tm.tips.seen">{{ tm.fields.seen }}
+      <select :value="part.seen ?? ''" @change="emit('patch', { seen: (selectValue($event) || undefined) as ModelPart['seen'] })">
+        <option value="">{{ tm.seenByAll }}</option>
+        <option v-for="s in PART_SEEN" :key="s" :value="s">{{ tm.seen[s] }}</option>
+      </select>
+    </label>
 
     <div class="buttons">
       <button :title="tm.tips.copyName" @click="emit('do', 'copyName')">{{ tm.copyName }}</button>

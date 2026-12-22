@@ -38,7 +38,7 @@ const noTextures = () => { throw new Error('no pictures here'); };
 test('glb: the triangles are the mesh builder\'s, facing out in glTF\'s right-handed axes', () => {
   for (const model of MODELS) for (const detail of ['high', 'low'] as const) {
     const { json, numbers } = read(modelGlb(model, detail, noTextures));
-    const wanted = modelMeshes(model, detail).filter((m) => !m.inside).reduce((sum, m) => sum + m.indices.length, 0);
+    const wanted = modelMeshes(model, detail).filter((m) => m.seen !== 'never').reduce((sum, m) => sum + m.indices.length, 0);
     const primitives = json.meshes.flatMap((m) => m.primitives);
     assert.equal(primitives.reduce((sum, p) => sum + json.accessors[p.indices].count, 0), wanted);
     for (const p of primitives) {
@@ -84,7 +84,7 @@ test('glb: an aircraft stands on its centre of gravity, its moving parts apart a
   const cadet = MODELS.find((m) => m.id === 'cadet')!, { json } = read(modelGlb(cadet, 'high', noTextures));
   const nodes = json.nodes as { name: string; mesh: number; translation: number[]; rotation?: number[] }[];
   assert.deepEqual(nodes.map((n) => n.name).sort(), [
-    'aileron_L', 'aileron_R', 'cadet', 'elevator', 'prop', 'rudder', 'wing_L_inner', 'wing_L_outer', 'wing_R_inner', 'wing_R_outer',
+    'aileron_L', 'aileron_R', 'cadet', 'cockpit_cadet', 'elevator', 'outside_cadet', 'prop', 'rudder', 'wing_L_inner', 'wing_L_outer', 'wing_R_inner', 'wing_R_outer',
   ]);
   /** Where a node's own direction goes, in glTF's axes. */
   const turned = (name: string, v: number[]) => {

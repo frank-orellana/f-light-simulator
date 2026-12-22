@@ -30,9 +30,20 @@ export interface ModelMaterial {
 export const BOX_FACES = ['left', 'right', 'bottom', 'top', 'back', 'front'] as const;
 export type BoxFace = typeof BOX_FACES[number];
 
-/** What a part is on an aircraft: how its flight spec is measured from it (aircraft.ts). */
-export const PART_ROLES = ['wing', 'stabiliser', 'fin', 'fuselage', 'propeller', 'wheel', 'noseWheel'] as const;
+/**
+ * What a part is on an aircraft: how its flight spec is measured from it (aircraft.ts). The
+ * cockpit's origin is the pilot's eye.
+ */
+export const PART_ROLES = ['wing', 'stabiliser', 'fin', 'fuselage', 'propeller', 'wheel', 'noseWheel', 'cockpit'] as const;
 export type PartRole = typeof PART_ROLES[number];
+
+/**
+ * Who sees a part, when not everyone: only the pilot, from the seat (the cockpit); only those not
+ * in it (dark windows, which the pilot looks out through); or nobody in the game (a battery, there
+ * for its weight).
+ */
+export const PART_SEEN = ['pilot', 'outside', 'never'] as const;
+export type PartSeen = typeof PART_SEEN[number];
 
 interface PartBase {
   /** Unique among its siblings; a part in a group is named 'group/part'. */
@@ -48,8 +59,8 @@ interface PartBase {
   mirror?: 'x' | 'z' | 'xz';
   /** Only in the high, or only in the low detail model (a plain stand-in). Default both. */
   detail?: 'high' | 'low';
-  /** Inside another part: it counts for the weight, and only the editor draws it. */
-  inside?: boolean;
+  /** Default by everyone. On a group, for all in it that do not say otherwise. */
+  seen?: PartSeen;
   /** Can be hit: gives the collision boxes. On a group, one box round all of it. */
   solid?: boolean;
   role?: PartRole;
@@ -211,7 +222,7 @@ const BASE: Fields = {
   id: need(isId), shape: need(isText), at: may(isVec3), heading: may(isNumber), pitch: may(isNumber), roll: may(isNumber),
   repeat: may((v) => isObject(v) && Object.keys(v).length === 2 && Number.isInteger(v.count) && isPositive(v.count) && v.count <= MAX_REPEAT && isVec3(v.step)),
   mirror: may(oneOf('x', 'z', 'xz')), detail: may(oneOf('high', 'low')), solid: may(isBool),
-  role: may(oneOf(...PART_ROLES)), inside: may(isBool),
+  role: may(oneOf(...PART_ROLES)), seen: may(oneOf(...PART_SEEN)),
 };
 const PAINTED: Fields = { ...BASE, material: need((v) => isText(v) || listOf(isText, 1)(v)), mass: may(isPositive) };
 const SHAPES: Record<ModelPart['shape'], Fields> = {
@@ -377,6 +388,7 @@ export function parseModel(json: unknown): Model {
       if (inner && Array.isArray(inner.list)) {
         inner.list.forEach((v, k) => { if (isObject(v) && !check(v, inner.fields, `${where}.${inner.name}[${k}].`)) sound = false; });
       }
+      if ((p.seen === 'pilot' || p.seen === 'outside') && ['wing', 'stabiliser', 'fin', 'propeller'].includes(p.role as string)) problems.push(`${where}.seen: wings, tails and propellers are seen by everyone`);
       if (inSolid && p.solid) problems.push(`${where}.solid: its group is solid already`);
       if (p.shape === 'group') {
         if (Array.isArray(p.parts)) checkParts(p.parts, `${where}/`, inSolid || p.solid === true);

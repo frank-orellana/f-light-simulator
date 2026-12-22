@@ -1,8 +1,8 @@
 // The flight spec measured from a model file, and the Cadet's beside the one written by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CADET } from '../src/aircraft.ts';
-import { massProperties, measureAirplane } from '../src/model/aircraft.ts';
+import { CADET, findAircraft } from '../src/aircraft.ts';
+import { massProperties, measureAirplane, pilotEye } from '../src/model/aircraft.ts';
 import { modelMeshes } from '../src/model/mesh.ts';
 import { updatePart } from '../src/model/edits.ts';
 import { ModelError, parseModel, type Model } from '../src/model/model.ts';
@@ -89,7 +89,23 @@ test('mesh: what turns stands apart, each side of a wing on its own, with its hi
   const { aileron_R: right, aileron_L: left } = Object.fromEntries(moving);
   assert.ok(right.positions.every((v, i) => i % 3 || v > 0) && left.positions.every((v, i) => i % 3 || v < 0));
   assert.deepEqual(meshes.flatMap((m) => m.piece ?? []).sort(), ['L_inner', 'L_outer', 'R_inner', 'R_outer']);
-  assert.deepEqual(meshes.filter((m) => m.inside).map((m) => m.part), ['battery', 'speedController', 'radio']);
+  assert.deepEqual(meshes.filter((m) => m.seen === 'never').map((m) => m.part), ['battery', 'speedController', 'radio']);
+});
+
+test('the cockpit: a group at the pilot\'s eye, all of it for the pilot only, closed under and behind', () => {
+  const eye = pilotEye(cadet)!;
+  assert.deepEqual(eye, findAircraft('cadetModel')!.flight!.look.cockpit.eye);
+  near(eye[1], 0.047, 0.001, 'eye above the balance');
+  const cockpit = modelMeshes(cadet, 'high').filter((m) => m.part.startsWith('cockpit/'));
+  assert.ok(cockpit.length && cockpit.every((m) => m.seen === 'pilot'));
+  assert.deepEqual(modelMeshes(cadet, 'high').filter((m) => m.material === 'glass').map((m) => m.seen), ['outside', 'outside']);
+  // Moved up, the eye goes with it, and nothing it flies by changes.
+  const raised = updatePart(cadet, 'cockpit', { at: [0, 0.3, 0.02] });
+  near(pilotEye(raised)![1] - eye[1], 0.05, 1e-6, 'raised');
+  assert.deepEqual(measureAirplane(raised), measureAirplane(cadet));
+  assert.equal(pilotEye({ ...cadet, parts: cadet.parts.filter((p) => p.id !== 'cockpit') }), undefined);
+  assert.deepEqual(problemsOf(() => measureAirplane(updatePart(cadet, 'motor', { role: 'cockpit' }))), ['role cockpit: 2 parts, needs 1 at most']);
+  assert.deepEqual(problemsOf(() => parseModel(updatePart(cadet, 'wing', { seen: 'outside' }))), ['wing.seen: wings, tails and propellers are seen by everyone']);
 });
 
 test('parseModel: mistakes in a wing, a loft and the aircraft block', () => {

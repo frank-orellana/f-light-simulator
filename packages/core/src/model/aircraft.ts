@@ -83,6 +83,14 @@ function findRoles(parts: readonly ModelPart[]): Map<PartRole, Found[]> {
   return out;
 }
 
+const balanceOf = ({ aircraft }: Model, masses: MassProperties | undefined) => aircraft?.balance ?? masses?.centre;
+
+/** The pilot's eye from the centre of gravity: the origin of the part with the role cockpit. Undefined: it has none. */
+export function pilotEye(model: Model): Vec3 | undefined {
+  const at = findRoles(model.parts).get('cockpit')?.[0].frames[0].at, balance = balanceOf(model, massProperties(model));
+  return at && balance && [tidy(at[0] - balance[0]), tidy(at[1] - balance[1]), tidy(at[2] - balance[2])];
+}
+
 const tidy = (v: number) => Math.round(v * 1e6) / 1e6 + 0;
 
 /**
@@ -112,9 +120,11 @@ export function measureAirplane(model: Model): AirplaneSpec {
   const wing = surface('wing', 2), stabiliser = surface('stabiliser', 2), fin = surface('fin', 1);
   const fuselage = roles.get('fuselage') ?? [], propeller = one('propeller'), wheels = one('wheel'), noseWheel = one('noseWheel');
   if (!fuselage.length) problems.push('role fuselage: 0 parts, needs 1 or more');
+  const cockpits = (roles.get('cockpit') ?? []).reduce((n, f) => n + f.frames.length, 0);
+  if (cockpits > 1) problems.push(`role cockpit: ${cockpits} parts, needs 1 at most`);
   if (wheels && wheels.frames.length !== 2) problems.push(`${wheels.path}: ${wheels.frames.length} copies, needs 2`);
 
-  const balance = aircraft.balance ?? masses?.centre, mass = aircraft.mass ?? masses?.mass;
+  const balance = balanceOf(model, masses), mass = aircraft.mass ?? masses?.mass;
   if (!balance || !mass) problems.push('no part has a mass');
   const control = (w: { part: WingPart; path: string } | undefined, kind: WingControl['kind'], optional = false) => {
     const found = w?.part.controls?.find((c) => c.kind === kind);

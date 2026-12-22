@@ -92,7 +92,7 @@ export function drawMapObjects(scene: Scene, file: MapObjects, scenery: SceneryD
     const detail = scenery === 'low' || scenery === 'medium' ? 'low' : 'high';
     const batches = new Map<string, { positions: number[]; normals: number[]; indices: number[] }>();
     for (const part of modelMeshes(model, detail)) {
-      if (part.inside) continue;
+      if (part.seen === 'never' || part.seen === 'pilot') continue;
       let batch = batches.get(part.material);
       if (!batch) {
         batch = { positions: [], normals: [], indices: [] };

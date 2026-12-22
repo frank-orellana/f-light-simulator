@@ -9,13 +9,15 @@
     "glass": { "colour": "#3f4b59", "rough": 0.1 },
     "rubber": { "colour": "#303030", "rough": 0.9 },
     "metal": { "colour": "#cbcbcd", "rough": 0.35, "metal": 1 },
-    "black": { "colour": "#505050", "rough": 0.4 }
+    "black": { "colour": "#505050", "rough": 0.4 },
+    "panel": { "colour": "#292b30", "rough": 1 },
+    "frame": { "colour": "#595c61", "rough": 1 }
   },
   "parts": [
     { "id": "cowl", "shape": "loft", "at": [0, 0.17, 0], "sections": [{ "z": 0.47, "width": 0.101, "height": 0.101, "y": -0.005, "round": 0.56 }, { "z": 0.41, "width": 0.129, "height": 0.126, "round": 0.56 }, { "z": 0.18, "width": 0.14, "height": 0.14, "round": 0.56 }], "material": "white", "role": "fuselage", "mass": 0.113 },
     { "id": "fuselage", "shape": "loft", "at": [0, 0.17, 0], "sections": [{ "z": 0.18, "width": 0.14, "height": 0.14, "round": 0.56 }, { "z": 0.06, "width": 0.14, "height": 0.155, "y": 0.0075, "round": 0.56 }, { "z": -0.18, "width": 0.14, "height": 0.155, "y": 0.0075, "round": 0.56 }, { "z": -0.3, "width": 0.119, "height": 0.112, "round": 0.56 }, { "z": -0.718, "width": 0.031, "height": 0.042, "y": 0.03, "round": 0.56 }], "material": "white", "role": "fuselage", "mass": 0.287 },
-    { "id": "windscreen", "shape": "box", "at": [0, 0.2495, 0.1175], "pitch": -0.188, "size": [0.106, 0.004, 0.107], "material": "glass", "mass": 0.01 },
-    { "id": "window", "shape": "plate", "at": [0.0705, 0.17, 0], "heading": 1.5708, "outline": [[-0.12, 0], [0.06, 0], [0.04, 0.073], [-0.09, 0.073]], "thickness": 0.004, "material": "glass", "mirror": "x", "mass": 0.01 },
+    { "id": "windscreen", "shape": "box", "at": [0, 0.2495, 0.1175], "pitch": -0.188, "size": [0.106, 0.004, 0.107], "material": "glass", "mass": 0.01, "seen": "outside" },
+    { "id": "window", "shape": "plate", "at": [0.0705, 0.17, 0], "heading": 1.5708, "outline": [[-0.12, 0], [0.06, 0], [0.04, 0.073], [-0.09, 0.073]], "thickness": 0.004, "material": "glass", "mirror": "x", "mass": 0.01, "seen": "outside" },
     { "id": "wing", "shape": "wing", "at": [0, 0.26, 0], "roll": -0.12, "span": 0.7, "chord": 0.24, "airfoil": "flatBottom", "controls": [{ "kind": "aileron", "from": 0.5, "to": 1, "chord": 0.25, "throw": 0.3 }], "material": "red", "mirror": "x", "role": "wing", "mass": 0.44 },
     { "id": "stabiliser", "shape": "wing", "at": [0, 0.19, -0.605], "pitch": 0.02, "span": 0.25, "chord": 0.1646, "tipChord": 0.1234, "sweep": 0.0021, "airfoil": "symmetric", "thicknessRatio": 0.08, "controls": [{ "kind": "elevator", "from": 0, "to": 1, "chord": 0.4, "throw": 0.3 }], "material": "red", "mirror": "x", "role": "stabiliser", "mass": 0.045 },
     { "id": "fin", "shape": "wing", "at": [0, 0.22, -0.594], "roll": -1.5708, "span": 0.24, "chord": 0.2, "tipChord": 0.108, "sweep": 0.0304, "airfoil": "symmetric", "thicknessRatio": 0.08, "controls": [{ "kind": "rudder", "from": 0, "to": 1, "chord": 0.42, "throw": 0.45 }], "material": "red", "role": "fin", "mass": 0.03 },
@@ -25,9 +27,21 @@
       { "id": "blade", "shape": "plate", "heading": -0.25, "outline": [[-0.014, 0.015], [0.014, 0.015], [0.0125, 0.08], [0.0065, 0.1265], [0, 0.127], [-0.0065, 0.1265], [-0.0125, 0.08]], "thickness": 0.003, "material": "black", "mass": 0.012 },
       { "id": "blade2", "shape": "plate", "heading": 0.25, "roll": 3.14159, "outline": [[-0.014, 0.015], [0.014, 0.015], [0.0125, 0.08], [0.0065, 0.1265], [0, 0.127], [-0.0065, 0.1265], [-0.0125, 0.08]], "thickness": 0.003, "material": "black", "mass": 0.012 }
     ] },
-    { "id": "battery", "shape": "box", "at": [0, 0.15, -0.015], "size": [0.034, 0.026, 0.105], "material": "black", "mass": 0.185, "inside": true },
-    { "id": "speedController", "shape": "box", "at": [0, 0.19, 0.38], "size": [0.03, 0.012, 0.06], "material": "black", "mass": 0.04, "inside": true },
-    { "id": "radio", "shape": "box", "at": [0, 0.15, -0.05], "size": [0.06, 0.04, 0.1], "material": "black", "mass": 0.09, "inside": true },
+    { "id": "cockpit", "shape": "group", "at": [0, 0.25, 0.02], "role": "cockpit", "seen": "pilot", "detail": "high", "parts": [
+      { "id": "panel", "shape": "box", "at": [0, -0.054, 0.084], "size": [0.12, 0.048, 0.0072], "material": "panel" },
+      { "id": "glareShield", "shape": "box", "at": [0, -0.03, 0.072], "size": [0.12, 0.0072, 0.024], "material": "panel" },
+      { "id": "side", "shape": "box", "at": [0.0636, -0.06, 0.018], "size": [0.0072, 0.06, 0.132], "material": "panel", "mirror": "x" },
+      { "id": "frontPillar", "shape": "box", "at": [0.0636, 0.012, 0.084], "size": [0.0072, 0.084, 0.0072], "material": "frame", "mirror": "x" },
+      { "id": "rearPillar", "shape": "box", "at": [0.0636, 0.012, -0.012], "size": [0.0072, 0.084, 0.0072], "material": "frame", "mirror": "x" },
+      { "id": "floor", "shape": "box", "at": [0, -0.0936, 0.018], "size": [0.1344, 0.0072, 0.1464], "material": "panel" },
+      { "id": "firewall", "shape": "box", "at": [0, -0.084, 0.084], "size": [0.1344, 0.012, 0.0072], "material": "panel" },
+      { "id": "rearWall", "shape": "box", "at": [0, -0.06, -0.0516], "size": [0.1344, 0.06, 0.0072], "material": "panel" },
+      { "id": "roof", "shape": "box", "at": [0, 0.054, 0.018], "size": [0.1344, 0.0072, 0.132], "material": "frame" },
+      { "id": "windscreenTop", "shape": "box", "at": [0, 0.0468, 0.084], "size": [0.12, 0.0072, 0.0072], "material": "frame" }
+    ] },
+    { "id": "battery", "shape": "box", "at": [0, 0.15, -0.015], "size": [0.034, 0.026, 0.105], "material": "black", "mass": 0.185, "seen": "never" },
+    { "id": "speedController", "shape": "box", "at": [0, 0.19, 0.38], "size": [0.03, 0.012, 0.06], "material": "black", "mass": 0.04, "seen": "never" },
+    { "id": "radio", "shape": "box", "at": [0, 0.15, -0.05], "size": [0.06, 0.04, 0.1], "material": "black", "mass": 0.09, "seen": "never" },
     { "id": "wheel", "shape": "cylinder", "at": [0.15, 0.035, -0.115], "roll": 1.5708, "radius": 0.035, "height": 0.022, "material": "rubber", "mirror": "x", "role": "wheel", "mass": 0.05 },
     { "id": "gearLeg", "shape": "tube", "radius": 0.003, "path": [[0.03, 0.11, -0.115], [0.135, 0.035, -0.115]], "material": "metal", "mirror": "x", "mass": 0.04 },
     { "id": "noseWheel", "shape": "cylinder", "at": [0, 0.03, 0.3], "roll": 1.5708, "radius": 0.03, "height": 0.018, "material": "rubber", "role": "noseWheel", "mass": 0.02 },
