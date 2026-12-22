@@ -3,7 +3,8 @@
 // roof, a wall), with that surface's friction. A crash is a contact hitting or sliding harder
 // than it can take, or touching water or a tree. Allocation-free per step.
 import type { AircraftState } from './flightModel.ts';
-import { REST_DEPTH } from './rigidBody.ts';
+import { integrate, REST_DEPTH, type Body } from './rigidBody.ts';
+const G = 9.81;
 import {
   addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3,
 } from './math.ts';
@@ -120,8 +121,13 @@ const LOST = 1;
 
 // Scratch vectors, reused every call (the simulation is single-threaded).
 const p = vec3(), v = vec3(), along = vec3(), heading = vec3(), forward = vec3(), side = vec3();
-const f = vec3(), fBody = vec3(), arm = vec3();
+const f = vec3(), fBody = vec3(), arm = vec3(), waterForce = vec3(), waterMoment = vec3();
 const hit = touch();
+
+/** Gentle upward buoyancy and hydrodynamic drag in water, scaled to the aircraft's suspension. */
+const WATER_BUOYANCY = 0.002;
+const WATER_DAMP = 0.18;
+const WATER_RAMP = 0.25; // m submerged to reach full water drag
 
 /** Adds up every contact into `out`. steer: steered wheel angle (rad, positive right). brake: 0..1 on main wheels. */
 export function contactForces(
@@ -150,8 +156,32 @@ export function contactForces(
     rotateInto(v, q, v);
     addScaled(v, s.velocity, 1);
     const vn = dot(v, n);
-    if (hit.surface === 'water') out.inWater = true;
-    if (-vn > c.crashSpeed || hit.surface === 'water' || hit.surface === 'tree') out.crashed = true;
+    if (hit.surface === 'water') {
+      out.inWater = true;
+      out.crashed = true;
+      // Plunge into the water with strong hydrodynamic drag + gentle buoyancy, stopping on the
+      // shallow-beach or deep seabed at hit.waterDepth below the surface.
+      const sub = Math.min(1, depth / WATER_RAMP);
+      const damp = WATER_DAMP * spring.damping * sub;
+      const buoy = WATER_BUOYANCY * spring.stiffness * Math.min(depth, 0.8);
+      setVec(f, -damp * v[0], buoy - damp * v[1], -damp * v[2]);
+      const seabed = depth - hit.waterDepth;
+      if (seabed > 0) {
+        const hard = c.wheel ? 1 : FRAME;
+        const press = Math.max(0, hard * spring.stiffness * seabed - Math.sqrt(hard) * spring.damping * vn);
+        addScaled(f, n, press);
+        setVec(along, v[0], v[1], v[2]);
+        addScaled(along, n, -vn);
+        const slide = Math.hypot(along[0], along[1], along[2]);
+        if (slide > 1e-9) addScaled(f, along, -SCRAPE * press * soft(slide, ROLL_SOFT) / slide);
+      }
+      addScaled(out.force, f, 1);
+      unrotateInto(fBody, q, f);
+      crossInto(arm, c.at, fBody);
+      addScaled(out.moment, arm, 1);
+      continue;
+    }
+    if (-vn > c.crashSpeed || hit.surface === 'tree') out.crashed = true;
     const hard = c.wheel ? 1 : FRAME;
     const press = Math.max(0, hard * spring.stiffness * depth - Math.sqrt(hard) * spring.damping * vn);
     setVec(along, v[0], v[1], v[2]);
@@ -187,4 +217,23 @@ export function contactForces(
     addScaled(out.moment, arm, 1);
   }
   return out;
+}
+
+/**
+ * Continues integrating a crashed-in-water aircraft (engine dead, no control surfaces) so it
+ * plunges smoothly into the water and settles on the shallow beach or deeper seabed.
+ */
+export function stepWaterCrash(
+  s: AircraftState, body: Body, contacts: readonly Contact[], spring: Suspension,
+  world: World, out: ContactResult, dt: number,
+) {
+  setVec(waterForce, 0, -body.mass * G, 0);
+  const t = contactForces(s, contacts, spring, 0, world, out);
+  addScaled(waterForce, t.force, 1);
+  // Gentle rotational water damping keeps the sinking aircraft from spinning wildly.
+  setVec(waterMoment, t.moment[0] - s.rates[0] * body.inertia[0] * 4,
+    t.moment[1] - s.rates[1] * body.inertia[1] * 4,
+    t.moment[2] - s.rates[2] * body.inertia[2] * 4);
+  integrate(s, body, waterForce, waterMoment, dt);
+  s.onGround = false;
 }

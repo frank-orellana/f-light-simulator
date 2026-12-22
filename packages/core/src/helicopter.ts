@@ -12,7 +12,7 @@
 // Body axes as everywhere: x right, y up, z forward. Body rates: a pitch up is negative about
 // x, a yaw right positive about y (clockwise seen from above), a roll right negative about z.
 import type { AssistLevel } from './assist.ts';
-import { contactForces, contactResult, resetContactResult, suspension, type Contact, type Suspension } from './contacts.ts';
+import { contactForces, contactResult, resetContactResult, stepWaterCrash, suspension, type Contact, type Suspension } from './contacts.ts';
 import { airborneState, movingParts, parkedState, type AircraftState, type FlightModel, type RotorState, type SpawnOptions } from './flightModel.ts';
 import { flownRates, FULL_THROWS, shapeStick, type Controls, type StickRates } from './input.ts';
 import { addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
@@ -470,7 +470,10 @@ export class Helicopter implements FlightModel {
 
   step(c: Controls, dt: number, world: World, time = 0) {
     const s = this.state, spec = this.spec, { rotor, tail } = spec;
-    if (s.crashed) return;
+    if (s.crashed) {
+      if (s.inWater) stepWaterCrash(s, this.body, this.contacts, this.spring, world, this.touch, dt);
+      return;
+    }
     this.time += dt;
     const q = s.orientation;
     const air = world.air(s.position, time), rho = air.density;

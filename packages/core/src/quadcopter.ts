@@ -7,7 +7,7 @@
 // Body axes as everywhere: x right, y up, z forward; the props push along +y. Body rates:
 // a pitch up is negative about x, a yaw right positive about y, a roll right negative about z.
 import type { AssistLevel } from './assist.ts';
-import { contactForces, contactResult, resetContactResult, suspension, type Contact, type Suspension } from './contacts.ts';
+import { contactForces, contactResult, resetContactResult, stepWaterCrash, suspension, type Contact, type Suspension } from './contacts.ts';
 import { airborneState, parkedState, type AircraftState, type FlightModel, type SpawnOptions } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import { addScaled, crossInto, length, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
@@ -226,7 +226,10 @@ export class Quadcopter implements FlightModel {
 
   step(c: Controls, dt: number, world: World, time = 0) {
     const s = this.state;
-    if (s.crashed) return;
+    if (s.crashed) {
+      if (s.inWater) stepWaterCrash(s, this.body, this.contacts, this.spring, world, this.touch, dt);
+      return;
+    }
     const q = s.orientation;
     const air = world.air(s.position, time);
     setVec(f, s.velocity[0] - air.wind[0], s.velocity[1] - air.wind[1], s.velocity[2] - air.wind[2]);
