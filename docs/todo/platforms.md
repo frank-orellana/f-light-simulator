@@ -182,7 +182,8 @@ before building further.
               Done cheap (`render/xrRadio.ts`): a board low in front, gimbals and telemetry, the
               grip moves it; untried on the headset. Left: the video.
         - [P] The comfort chase nearer, as large as on a PC (Frank, 2026-12-22): 1.3 spans behind,
-              it was 2.2 and at least 3 m. Untried on the headset.
+              it was 2.2 and at least 3 m. In flight it still trailed 2 m further back; fixed the same day
+              (`vrChase.test.ts`). Untried on the headset.
         - [P] Blurry text (Frank, 2026-12-22): 1.2 times the pixels per side (`VR_PIXELS`, xr.ts),
               no foveation while the guide or the menu is read, both boards denser with larger
               words. To measure on the Quest: the frame rate with those pixels (`pnpm stats`,
