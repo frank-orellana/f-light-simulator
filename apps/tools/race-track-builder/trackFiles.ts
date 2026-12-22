@@ -1,13 +1,12 @@
 // The track files the builder's dev server reads and writes (vite.config.ts): the tracks in
 // packages/core/src/data/tracks, and the game's list of them in race/tracks.ts.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { parseTrack, parseTrackDraft } from '@f-light/core/race/track';
+import { trackToJson } from '@f-light/core/editor/trackJson';
 import { join } from 'node:path';
-
-/** A track id the server writes a file for: lower case, digits and dashes, as a file name. */
-export const TRACK_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
-
-/** The track's import name in tracks.ts: camel case, never starting with a digit. */
-export const trackVar = (id: string) => id.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase()).replace(/^(\d)/, '_$1');
+import { inspect, type TrackStore } from '../trackLibrary.ts';
+export { TRACK_ID, library } from '../trackLibrary.ts';
 
 /**
  * tracks.ts with a track added to the game's list: an import, and an entry in TRACKS. A track
@@ -16,14 +15,16 @@ export const trackVar = (id: string) => id.replace(/-([a-z0-9])/g, (_, c: string
 export function addTrackToRegistry(source: string, id: string) {
   const file = `../data/tracks/${id}.json`;
   if (source.includes(file)) return source;
-  const name = trackVar(id);
+  const name = 'course_' + id.replaceAll('-', '_');
   const imports = [...source.matchAll(/^import \w+ from '\.\.\/data\/tracks\/[^']+' with \{ type: 'json' \};$/gm)];
   const last = imports[imports.length - 1];
   if (!last) throw new Error('tracks.ts: no track imports to add to');
   const at = last.index! + last[0].length;
   source = `${source.slice(0, at)}\nimport ${name} from '${file}' with { type: 'json' };${source.slice(at)}`;
-  return source.replace(/export const TRACKS: readonly RaceTrack\[\] = \[([^\]]*)\];/, (_, list: string) =>
+  const result = source.replace(/export const TRACKS: readonly RaceTrack\[\] = \[([^\]]*)\];/, (_, list: string) =>
     `export const TRACKS: readonly RaceTrack[] = [${list}, parseTrack(${name})];`);
+  if (result === source) throw new Error('registry');
+  return result;
 }
 
 /** Every track file in the folder, read, in file-name order. */
@@ -32,16 +33,41 @@ export function listTracks(tracksDir: string): unknown[] {
     .map((f) => JSON.parse(readFileSync(join(tracksDir, f), 'utf8')));
 }
 
-/**
- * Writes a track the builder has checked to <id>.json (ending in a newline) and lists a new
- * one in the game. Throws if the body is not JSON or names another id ('id').
- */
-export function saveTrack(tracksDir: string, registry: string, id: string, body: string) {
-  const track = JSON.parse(body) as { id?: unknown };
-  if (track.id !== id) throw new Error('id');
-  const path = join(tracksDir, `${id}.json`);
-  const isNew = !existsSync(path);
-  writeFileSync(path, body.endsWith('\n') ? body : `${body}\n`);
-  writeFileSync(registry, addTrackToRegistry(readFileSync(registry, 'utf8'), id));
-  return { saved: id, new: isNew };
+function atomic(path: string, body: string) {
+  const temp = path + '.' + randomUUID() + '.tmp';
+  try {
+    writeFileSync(temp, body);
+    renameSync(temp, path);
+  } finally {
+    rmSync(temp, { force: true });
+  }
+}
+
+// Synchronous compare and replace on the builder server. Never trust a browser-supplied release body.
+export function changeTrack(store: TrackStore, id: string, token: string, body: string | null) {
+  const state = inspect(store, id);
+  if (token !== state.token) throw new Error('conflict');
+  if (body !== null) {
+    const track = parseTrackDraft(JSON.parse(body));
+    if (track.id !== id) throw new Error('id');
+    mkdirSync(store.drafts, { recursive: true });
+    const base = state.draft ? state.draft.base : state.base;
+    atomic(state.path, JSON.stringify({ base, track }, null, 2) + '\n');
+  } else {
+    if (!state.draft || state.draft.base !== state.base) throw new Error('conflict');
+    const track = parseTrack(state.draft.track);
+    if (track.id !== id) throw new Error('id');
+    const source = readFileSync(store.registry, 'utf8');
+    const next = addTrackToRegistry(source, id);
+    atomic(state.released, trackToJson(track));
+    try {
+      if (next !== source) atomic(store.registry, next);
+    } catch (err) {
+      if (state.live) atomic(state.released, state.live);
+      else rmSync(state.released);
+      throw err;
+    }
+    rmSync(state.path);
+  }
+  return { token: inspect(store, id).token };
 }

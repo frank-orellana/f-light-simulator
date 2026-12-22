@@ -125,6 +125,15 @@ const oneOf = <T extends string>(v: unknown, options: readonly T[]): v is T => o
  * listing every problem. Optional fields get their defaults.
  */
 export function parseTrack(json: unknown): RaceTrack {
+  return readTrack(json, false);
+}
+
+/** The editor can reopen a course while gates, steps or start slots are still missing. */
+export function parseTrackDraft(json: unknown): RaceTrack {
+  return readTrack(json, true);
+}
+
+function readTrack(json: unknown, draft: boolean): RaceTrack {
   const problems: string[] = [];
   const fail = (p: string) => { problems.push(p); };
   if (!isObject(json)) throw new TrackError(['not an object']);
@@ -141,7 +150,7 @@ export function parseTrack(json: unknown): RaceTrack {
 
   const gates: RaceGate[] = [];
   const ids = new Set<string>();
-  if (!Array.isArray(t.gates) || t.gates.length === 0) fail('gates: none');
+  if (!Array.isArray(t.gates) || (!draft && t.gates.length === 0)) fail('gates: none');
   else t.gates.forEach((g: unknown, i) => {
     const where = `gates[${i}]`;
     if (!isObject(g)) return fail(where);
@@ -162,7 +171,7 @@ export function parseTrack(json: unknown): RaceTrack {
   });
 
   const sequence: CourseStep[] = [];
-  if (!Array.isArray(t.sequence) || t.sequence.length === 0) fail('sequence: empty');
+  if (!Array.isArray(t.sequence) || (!draft && t.sequence.length === 0)) fail('sequence: empty');
   else t.sequence.forEach((s: unknown, i) => {
     if (!isObject(s) || typeof s.gate !== 'string') return fail(`sequence[${i}]`);
     if (!ids.has(s.gate)) fail(`sequence[${i}]: no gate ${s.gate}`);
@@ -176,11 +185,11 @@ export function parseTrack(json: unknown): RaceTrack {
     }
     sequence.push(step);
   });
-  if (t.layout === 'circuit' && sequence.length < 2) fail('sequence: a circuit needs two gates or more');
+  if (!draft && t.layout === 'circuit' && sequence.length < 2) fail('sequence: a circuit needs two gates or more');
   if (t.layout === 'oneWay' && t.format !== 'laps') fail('format: endless formats need a circuit');
 
   const slots: StartSlot[] = [];
-  if (!Array.isArray(t.slots) || t.slots.length === 0) fail('slots: none');
+  if (!Array.isArray(t.slots) || (!draft && t.slots.length === 0)) fail('slots: none');
   else t.slots.forEach((s: unknown, i) => {
     if (!isObject(s) || typeof s.id !== 'string' || !isVec3(s.position) || !isNumber(s.heading)) return fail(`slots[${i}]`);
     slots.push(s as unknown as StartSlot);

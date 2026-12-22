@@ -14,7 +14,7 @@ import type { GateKind, GateSide } from '@f-light/core/gates';
 import { insideField, type FieldMap } from '@f-light/core/map';
 import { MAPS } from '@f-light/core/maps';
 import type { Vec3 } from '@f-light/core/math';
-import { parseTrack, type RaceGate, type RaceTrack, type StartSlot } from '@f-light/core/race/track';
+import { parseTrackDraft, type RaceGate, type RaceTrack, type StartSlot } from '@f-light/core/race/track';
 import { AIRCRAFT, isFlyable } from '@f-light/core/aircraft';
 import { setLanguage, t } from './i18n';
 import { loadTerrain } from '@web/render/field';
@@ -33,7 +33,10 @@ const cameraHeading = ref(0);
 let viewport: Viewport | undefined;
 let map: FieldMap | undefined;
 
-const tracks = ref<RaceTrack[]>([]);
+interface Entry { track: RaceTrack; token: string; draft: boolean; released: boolean; stale: boolean }
+const entries = shallowRef<Entry[]>([]);
+const tracks = computed(() => entries.value.map((entry) => entry.track));
+const current = computed(() => entries.value.find((entry) => entry.track.id === track.value.id));
 const edits = new History(newTrack('new', 'town'));
 const track = shallowRef<RaceTrack>(edits.value);
 /** The track as it is on disk; null: never saved (new or imported). */
@@ -110,10 +113,8 @@ const redo = () => show(edits.redo());
 
 async function loadTracks() {
   const res = await fetch('/builder-api/tracks');
-  const list = (await res.json()) as unknown[];
-  tracks.value = list.flatMap((json) => {
-    try { return [parseTrack(json)]; } catch { return []; }
-  });
+  if (!res.ok) throw new Error(res.statusText);
+  entries.value = await res.json();
 }
 
 let catalog: Awaited<ReturnType<typeof loadPlaceCatalog>> = [];
@@ -127,7 +128,7 @@ async function useMap(id: string) {
 }
 
 async function open(next: RaceTrack) {
-  if (dirty.value && !confirm(tb.value.leave)) return;
+  if (dirty.value && !confirm(tb.value.leave)) return false;
   pick(null);
   edits.reset(next);
   guideLeg.value = 0;
@@ -140,6 +141,7 @@ async function open(next: RaceTrack) {
   const url = new URL(location.href);
   url.searchParams.set('track', next.id);
   window.history.replaceState(null, '', url);
+  return true;
 }
 
 function onPickTrack(e: Event) {
@@ -159,6 +161,7 @@ function createTrack() {
   const id = newId.value.trim();
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(id)) return void (message.value = tb.value.newTrackId);
   if (tracks.value.some((x) => x.id === id)) return void (message.value = tb.value.idTaken);
+  if (dirty.value && !confirm(tb.value.leave)) return;
   (async () => {
     const otherMap = map?.id !== newMap.value;
     await useMap(newMap.value);
@@ -178,19 +181,37 @@ function createTrack() {
 
 // ---- Saving ----
 
-async function save() {
-  if (!saveable.value) return void (message.value = tb.value.fixErrors);
+const save = () => persist(false);
+const releaseTip = computed(() => current.value?.stale ? tb.value.conflict
+  : dirty.value ? tb.value.tips.save : !saveable.value ? tb.value.fixErrors : tb.value.tips.release);
+async function persist(release: boolean) {
+  if (busy.value || (!release && !dirty.value)) return;
+  const entry = current.value;
+  const snapshot = track.value;
+  if (release) {
+    if (dirty.value || !entry?.draft || !saveable.value || entry.stale) return;
+    if (!confirm(tb.value.confirmRelease(snapshot.id, snapshot.map))) return;
+  }
   busy.value = true;
   message.value = tb.value.saving;
   try {
-    const res = await fetch(`/builder-api/tracks/${encodeURIComponent(track.value.id)}`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: trackToJson(track.value),
+    const res = await fetch('/builder-api/tracks/' + encodeURIComponent(snapshot.id), {
+      method: release ? 'POST' : 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Track-Revision': entry?.token ?? 'new' },
+      body: release ? undefined : trackToJson(snapshot),
     });
-    const body = await res.json() as { saved?: string; new?: boolean; error?: string };
-    if (!res.ok) throw new Error(body.error ?? res.statusText);
-    saved.value = track.value;
-    message.value = body.new ? tb.value.savedNew(track.value.id) : tb.value.saved(track.value.id);
-    await loadTracks();
+    if (res.status === 409) throw new Error(tb.value.conflict);
+    if (!res.ok) throw new Error(tb.value.invalidDraft);
+    const { token } = await res.json() as { token: string };
+    const updated = { track: snapshot, token, draft: !release, released: release || !!entry?.released, stale: !!entry?.stale };
+    entries.value = entry ? entries.value.map((row) => row === entry ? updated : row) : [...entries.value, updated];
+    if (track.value.id === snapshot.id) {
+      saved.value = snapshot;
+      const url = new URL(location.href);
+      url.searchParams.set('track', snapshot.id);
+      window.history.replaceState(null, '', url);
+    }
+    message.value = release ? tb.value.released(snapshot.id) : tb.value.saved(snapshot.id);
   } catch (e) {
     message.value = tb.value.saveFailed(e instanceof Error ? e.message : String(e));
   } finally {
@@ -211,9 +232,8 @@ async function importJson(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (!file) return;
   try {
-    const next = parseTrack(JSON.parse(await file.text()));
-    await open(next);
-    saved.value = null; // not in the repo yet
+    const next = parseTrackDraft(JSON.parse(await file.text()));
+    if (await open(next)) saved.value = null; // not in the repo yet
   } catch (err) {
     message.value = tb.value.importFailed(err instanceof Error ? err.message : String(err));
   } finally {
@@ -506,7 +526,12 @@ onMounted(async () => {
   window.addEventListener('beforeunload', beforeUnload);
   catalog = await loadPlaceCatalog().catch(() => []);
   mapIds.value = [...new Set([...MAPS.map((m) => m.id), ...catalog.map((p) => p.slug)])];
-  await loadTracks();
+  try {
+    await loadTracks();
+  } catch {
+    message.value = tb.value.loadFailed;
+    return;
+  }
   const params = new URL(location.href).searchParams;
   const wanted = params.get('track');
   // ?map=<place> (geodata's "New track here"): that map, ready for a new track on it.
@@ -536,7 +561,7 @@ onBeforeUnmount(() => {
         <span>{{ tb.track }}</span>
         <select :value="track.id" :title="tb.tips.track" @change="onPickTrack">
           <option v-if="!tracks.some((x) => x.id === track.id)" :value="track.id">{{ track.id }}</option>
-          <option v-for="x in tracks" :key="x.id" :value="x.id">{{ x.id }} ({{ x.map }})</option>
+          <option v-for="row in entries" :key="row.track.id" :value="row.track.id" :title="tb.tips.track">{{ row.track.id }} ({{ row.track.map }}) ? {{ row.draft ? tb.draft : tb.live }}</option>
         </select>
       </label>
       <span class="group">
@@ -559,7 +584,10 @@ onBeforeUnmount(() => {
       <button :title="tb.tips.exportJson" @click="exportJson">{{ tb.exportJson }}</button>
       <button :title="tb.tips.importJson" @click="importInput?.click()">{{ tb.importJson }}</button>
       <input ref="importInput" type="file" accept=".json,application/json" hidden @change="importJson">
-      <button class="primary" :disabled="busy || !dirty" :title="saveable ? tb.tips.save : tb.fixErrors" @click="save">{{ tb.save }}</button>
+      <button class="primary" :disabled="busy || !dirty" :title="tb.tips.save" @click="save">{{ tb.save }}</button>
+      <span v-if="current?.draft" :title="releaseTip">
+        <button :disabled="busy || dirty || !saveable || current.stale" :title="releaseTip" @click="persist(true)">{{ tb.release }}</button>
+      </span>
     </header>
 
     <aside class="left">

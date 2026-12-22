@@ -101,3 +101,17 @@ Use separate changes for each item. Check current implementation notes below bef
    imports. Verify install and cache behavior on each target before enabling it.
 7. Hosting and operations. Add staged indexes, authenticated publish, rollback, archive,
    auditing and shared drafts. Test concurrent publication and rollback with cached clients.
+
+## Implementation log, 2026-12-22
+
+Builder GET /builder-api/tracks lists working entries. PUT /builder-api/tracks/<id> requires
+X-Track-Revision (new for creation) and saves {base, track} in content/drafts/tracks.
+POST on that path promotes the saved, strictly parsed track after a revision check. The local
+button confirms the course and map. Layout errors still block Test Fly. The game reads only
+packages/core/src/data/tracks and race/tracks.ts. Commit those changes and the draft removal
+together to share the release. Git history is the only local rollback for committed releases.
+Keep different editor sessions on one builder server per checkout. Compare tokens are not
+a distributed lock. On stale base, export the draft, reconcile against the released JSON,
+move the stale draft aside, reload, import the reconciled file and save. A merge UI is pending.
+Local promotion checks course structure only on the server. The shared licence, full geometry,
+asset and distribution review is still required before introducing remote publication.
