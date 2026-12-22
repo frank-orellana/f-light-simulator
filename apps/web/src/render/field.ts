@@ -378,8 +378,8 @@ export function buildField(
   }
 
   const builtStructures = buildStructures(scene, map.structures, paint, reach, photo);
-  if (map.objects) {
-    const authored = drawMapObjects(scene, map.objects, scenery, paint);
+  const authored = map.objects ? drawMapObjects(scene, map.objects, scenery, paint) : [];
+  if (authored.length) {
     builtStructures.all.push(...authored);
     builtStructures.buildings.push(...authored);
   }
@@ -493,7 +493,8 @@ export function buildField(
     showBuildings(shown) {
       buildingsShown = shown;
       version = ++versions;
-      for (const mesh of builtStructures.buildings) mesh.setEnabled(shown);
+      const placed = new Set(authored); // objects placed on the map are not its buildings
+      for (const mesh of builtStructures.buildings) if (!placed.has(mesh)) mesh.setEnabled(shown);
       stale = true;
       lastEye.x = Infinity; // the tiles in reach, at the next update
     },

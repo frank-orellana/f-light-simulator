@@ -48,7 +48,7 @@ import { mergeStillParts } from './stillParts';
 import { createGhost } from './ghost';
 import { buildHeli, type HeliModel } from './heli';
 import { createTrainingVisuals, HIGHLIGHTED_PARTS } from './training';
-import { createRaceVisuals, type RaceProgress } from './race';
+import { createRaceVisuals, type RaceLayers, type RaceProgress } from './race';
 import type { Casters } from './sceneryShade';
 import type { RaceTrack } from '@f-light/core/race/track';
 import { lookAhead, type Look } from '@f-light/core/look';
@@ -104,6 +104,8 @@ export interface Renderer {
   setRace(track: RaceTrack | null, start?: number, numbers?: boolean): void;
   /** Colours the race's gates and guide for where the pilot is on the course. */
   setRaceProgress(progress: RaceProgress): void;
+  /** Tools (the track builder): hides the race's gates, line or waypoints. */
+  setRaceLayers(layers: RaceLayers): void;
   /** Where the player turned the view (look.ts), from the next frame. */
   setLook(look: Look): void;
   /**
@@ -688,6 +690,7 @@ export function startRenderer(
   let raceStart = 0; // the pilot's start slot: the guide to the first gate starts there
   let raceNumbers = false;
   let raceProgress: RaceProgress = { next: -1, after: -1, missed: false };
+  let raceLayers: RaceLayers = { gates: true, line: true, waypoints: true };
 
   // Frame costs for the performance reports. GPU time where timer queries exist (not on
   // desktop Chrome, which hides them).
@@ -723,6 +726,7 @@ export function startRenderer(
       training = undefined;
       race.dispose();
       race = createRaceVisuals(scene, main.camera, trainingQuality, raceGround);
+      race.setLayers(raceLayers);
       race.setTrack(raceTrack, raceStart, raceNumbers);
       race.setProgress(raceProgress);
     }
@@ -883,6 +887,10 @@ export function startRenderer(
     setRaceProgress(progress) {
       raceProgress = progress;
       race.setProgress(progress);
+    },
+    setRaceLayers(layers) {
+      raceLayers = layers;
+      race.setLayers(layers);
     },
     setLook(to) {
       look = to;

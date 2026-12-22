@@ -29,6 +29,9 @@ export interface RaceProgress {
   guide?: GuideMode;
 }
 
+/** Tools (the track builder): the parts of a race to draw. gates takes the start pads and the next gate's arrow with it. */
+export interface RaceLayers { gates: boolean; line: boolean; waypoints: boolean }
+
 export interface RaceVisuals {
   /**
    * start: the slot the pilot starts from, where the guide to the first gate begins. numbers:
@@ -36,6 +39,8 @@ export interface RaceVisuals {
    */
   setTrack(track: RaceTrack | null, start?: number, numbers?: boolean): void;
   setProgress(progress: RaceProgress): void;
+  /** Everything is drawn until a tool hides some of it. */
+  setLayers(layers: RaceLayers): void;
   update(dt: number): void;
   dispose(): void;
   /** The gates' frame bodies, which cast shadows with the scenery's (sceneryShade.ts). */
@@ -122,6 +127,8 @@ export function createRaceVisuals(
   let gateOfStep: number[] = [];
   let builderPreview = false;
   let guides: Mesh[] = [];
+  let markers: Mesh[] = [], pads: Mesh[] = [];
+  let layers: RaceLayers = { gates: true, line: true, waypoints: true };
   let extras: (Mesh | DynamicTexture | StandardMaterial)[] = [];
   let casters: Mesh[] = [];
   let version = ++versions;
@@ -324,6 +331,8 @@ export function createRaceVisuals(
     for (const e of extras) e.dispose();
     built = [];
     guides = [];
+    markers = [];
+    pads = [];
     extras = [];
     casters = [];
     version = ++versions;
@@ -336,7 +345,7 @@ export function createRaceVisuals(
     const after = progress.after >= 0 ? gateOfStep[progress.after] : -1;
     const target = next >= 0 ? built[next] : undefined;
     arrowAt = target ? target.above : null;
-    arrow.setEnabled(!!target);
+    arrow.setEnabled(!!target && layers.gates);
     arrow.material = progress.missed ? mats.missed : mats.next;
     built.forEach((g, i) => {
       const state: GateState = i === next ? (progress.missed ? 'missed' : 'next')
@@ -351,9 +360,14 @@ export function createRaceVisuals(
     guides.forEach((m, i) => {
       const ahead = progress.next < 0 ? Infinity : (i - progress.next + n) % n;
       const show = mode === 'full' || (mode === 'ahead' && ahead <= 1);
-      m.setEnabled(builderPreview || (show && progress.next >= 0));
+      m.setEnabled(layers.line && (builderPreview || (show && progress.next >= 0)));
       m.material = ahead === 0 ? guideNext : guideRest;
     });
+  }
+  function applyLayers() {
+    for (const g of built) g.node.setEnabled(layers.gates);
+    for (const pad of pads) pad.setEnabled(layers.gates);
+    for (const marker of markers) marker.setEnabled(layers.waypoints);
   }
 
   return {
@@ -417,6 +431,7 @@ export function createRaceVisuals(
           done(marker);
           marker.material = guideNext;
           extras.push(marker);
+          markers.push(marker);
         }
         const m = done(kit.addGlow(MeshBuilder.CreateTube(`raceGuide${step}`, {
           path, radius: numbers ? 0.22 : 0.025, tessellation: tess.tube,
@@ -432,8 +447,10 @@ export function createRaceVisuals(
         pad.position.set(slot.position[0], groundAt(slot.position[0], slot.position[2]) + 0.04, slot.position[2]);
         pad.material = padMat;
         extras.push(done(pad));
+        pads.push(pad);
       }
       applyStates();
+      applyLayers();
     },
     setProgress(p) {
       if (!track) return;
@@ -445,6 +462,11 @@ export function createRaceVisuals(
       const changed = p.next !== progress.next || p.after !== progress.after || p.missed !== progress.missed || p.guide !== progress.guide;
       progress = { ...p };
       if (changed) applyStates();
+    },
+    setLayers(next) {
+      layers = { ...next };
+      applyStates();
+      applyLayers();
     },
     update(dt) {
       clock += dt;
