@@ -9,6 +9,10 @@ const FLASH_MS = 600;
 /** How far a channel must move from where it was last seen moving (its range is -1..1). */
 const MOVE = 0.04;
 
+/** The set from before while its members are the same: what shows it re-renders only on a change. */
+const kept = <T>(was: Set<T> | undefined, now: Set<T>) =>
+  (was && was.size === now.size && [...now].every((v) => was.has(v)) ? was : now);
+
 export interface MovedInputs {
   /** Raw channels (axes, then buttons) that moved in the last moment. */
   channels: ComputedRef<Set<number>>;
@@ -21,7 +25,7 @@ export function useMovedInputs(mapping: () => Mapping): MovedInputs {
   // still counts: it is measured from there, not from the frame before.
   const at: number[] = [];
   const when: number[] = [];
-  const channels = computed(() => {
+  const channels = computed<Set<number>>((was) => {
     const now = performance.now();
     const out = new Set<number>();
     raw.value.forEach((v, i) => {
@@ -29,13 +33,13 @@ export function useMovedInputs(mapping: () => Mapping): MovedInputs {
       else if (Math.abs(v - at[i]) > MOVE) { at[i] = v; when[i] = now; }
       if (when[i] !== undefined && now - when[i] < FLASH_MS) out.add(i);
     });
-    return out;
+    return kept(was, out);
   });
   const byChannel = computed(() => controlsByChannel(mapping()));
-  const controls = computed(() => {
+  const controls = computed<Set<InputName>>((was) => {
     const out = new Set<InputName>();
     for (const c of channels.value) for (const name of byChannel.value.get(c) ?? []) out.add(name);
-    return out;
+    return kept(was, out);
   });
   return { channels, controls };
 }

@@ -14,7 +14,7 @@ import { api, ApiError, type Seen } from './api';
 import { useLivePads, type LivePad } from './livePads';
 import { appSource, layoutIdHere, matchHere, newConnection, newLayout, newModel, ownerSource, fromTelemetry, hasMapping, similarModels, telemetryLayout } from './records';
 import ModelPage from './ModelPage.vue';
-import Live from './Live.vue';
+import Live from '@web/ui/Live.vue';
 import { PAD_VALUES } from './padValues';
 import CapturePanel from './CapturePanel.vue';
 import IssuesPage from './IssuesPage.vue';

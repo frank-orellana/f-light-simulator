@@ -12,6 +12,8 @@ import { t } from '../i18n';
 import { raw } from './live';
 import { defaultControllerName, knownModelName } from './controllerName';
 import AuxDemo from './AuxDemo.vue';
+import Dropdown from './Dropdown.vue';
+import Live from './Live.vue';
 import { auxValue } from './auxValue';
 import LiveControls from './LiveControls.vue';
 import RawChannels from './RawChannels.vue';
@@ -99,7 +101,8 @@ function guidedDone(m: Mapping, newType: ControllerType, newMode: StickMode) {
 }
 
 // The live view: what the aircraft receives from this controller's draft mapping. Its own
-// stepping state, so a button that steps a switch shows it stepping here too.
+// stepping state, so a button that steps a switch shows it stepping here too. live and chips
+// change every frame: only the <Live> part of the template reads them.
 const steps: SwitchSteps = {};
 const live = computed(() => readControls(raw.value, mapping.value, steps));
 /** Bound stick controls: the others show greyed, "not set". */
@@ -112,7 +115,7 @@ const issues = computed(() => openIssues(knownDb.value, knownModel.value?.id ?? 
 /** Another browser or the app avoids some of them: say where. */
 const advice = computed(() => browserAdvice(knownModel.value?.id ?? null, props.deviceKey));
 /** Nothing bound: a banner offers the guided calibration. */
-const empty = computed(() => !CONTROL_NAMES.some((n) => mapping.value[n]) && !chips.value.length);
+const empty = computed(() => !CONTROL_NAMES.some((n) => mapping.value[n]) && !AUX_NAMES.some((n) => mapping.value[n]));
 const unset = computed(() => CONTROL_NAMES.filter((n) => !mapping.value[n] && !none.value.includes(n)).length);
 const status = computed(() => {
   if (!empty.value && unset.value) return t.setupScreen.unset(unset.value);
@@ -241,13 +244,20 @@ function discardAndLeave() {
   leaving.value = null;
   then?.();
 }
+const deviceOptions = computed(() => props.devices.map((d) => ({ value: d.index, text: d.ready ? d.name : t.controllerNotSetUp(d.name) })));
+const typeOptions = computed(() => CONTROLLER_TYPES.map((k) => ({
+  value: k, text: k === props.info.type ? t.detectedType(t.controllerTypes[k]) : t.controllerTypes[k],
+})));
+const modeOptions = computed(() => STICK_MODES.map((m) => ({ value: m, text: t.stickModes[m] })));
+const copyOptions = computed(() => [
+  { value: '', text: t.chooseController, disabled: true }, ...props.others.map((o) => ({ value: o.key, text: o.label })),
+]);
 const closeNow = () => emit('close');
 function close() {
   leave(closeNow);
 }
 /** Another connected controller, picked here or in the guided calibration. */
-function pick(index: number, e?: Event) {
-  if (e) (e.target as HTMLSelectElement).value = String(props.index); // shows this one till it changes
+function pick(index: number) {
   if (index !== props.index) leave(() => emit('pick', index));
 }
 const onKey = (e: KeyboardEvent) => {
@@ -266,12 +276,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
         <button class="back" :aria-label="t.back" @click="close">‹</button>
         <div class="title">
           <h1>{{ t.setupScreen.title }}</h1>
-          <select
-            v-if="devices.length > 1" class="pick" :value="index" :aria-label="t.controllerPick"
-            @change="pick(Number(($event.target as HTMLSelectElement).value), $event)"
-          >
-            <option v-for="d in devices" :key="d.index" :value="d.index">{{ d.ready ? d.name : t.controllerNotSetUp(d.name) }}</option>
-          </select>
+          <Dropdown v-if="devices.length > 1" class="pick" :value="index" :options="deviceOptions" :aria-label="t.controllerPick" @change="pick" />
           <div class="muted sub">{{ name.trim() || placeholder }} · {{ deviceId }}<template v-if="usbIds"> · {{ usbIds }}</template></div>
         </div>
         <button class="accent" @click="guided = true">
@@ -280,12 +285,12 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
       </header>
 
       <div class="body">
-        <section class="left" :aria-label="t.setupScreen.live">
+        <section class="left" :aria-label="t.setupScreen.live"><Live v-if="!guided">
           <div class="sticks"><SetupSticks :mode="mode" :controls="live" :set="bound" /></div>
           <div v-if="chips.length" class="aux">
             <div v-for="c in chips" :key="c.name"><AuxDemo class="chip-demo" :name="c.name" :value="c.now" /><span><span class="muted">{{ c.label }}</span><br><b>{{ c.value }}</b></span></div>
           </div>
-        </section>
+        </Live></section>
 
         <section class="right">
           <div class="tabs" role="tablist">
@@ -330,25 +335,16 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
                 <input v-model="name" type="text" :placeholder="placeholder" maxlength="40">
               </label>
               <label class="field">{{ t.controllerType }}
-                <select v-model="type">
-                  <option v-for="kind in CONTROLLER_TYPES" :key="kind" :value="kind">
-                    {{ kind === info.type ? t.detectedType(t.controllerTypes[kind]) : t.controllerTypes[kind] }}
-                  </option>
-                </select>
+                <Dropdown :value="type" :options="typeOptions" @change="type = $event" />
               </label>
               <label class="field">{{ t.stickMode }}
-                <select v-model.number="mode">
-                  <option v-for="m in STICK_MODES" :key="m" :value="m">{{ t.stickModes[m] }}</option>
-                </select>
+                <Dropdown :value="mode" :options="modeOptions" @change="mode = $event" />
               </label>
               <p class="muted">{{ modeMismatch ? t.radioModeMismatch(calibratedMode) : t.stickModeShared }}</p>
               <p v-if="!usesStickMode(type)" class="muted">{{ t.stickModeTwoSticksOnly }}</p>
               <template v-if="others.length">
                 <label class="field">{{ t.copySetupFrom }}
-                  <select v-model="copyKey">
-                    <option value="" disabled>{{ t.chooseController }}</option>
-                    <option v-for="o in others" :key="o.key" :value="o.key">{{ o.label }}</option>
-                  </select>
+                  <Dropdown :value="copyKey" :options="copyOptions" @change="copyKey = $event" />
                 </label>
                 <p class="muted">{{ t.copySetupNote }}</p>
               </template>

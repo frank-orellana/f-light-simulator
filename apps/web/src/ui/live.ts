@@ -5,8 +5,9 @@ import type { Quat } from '@f-light/core/math';
 
 export type RotorWarning = 'lowRpm' | 'lowG' | 'vortexRing' | 'highRpm';
 
-// Values that change every frame. Read them only in small display components: a template
-// that reads them re-renders every frame, which makes open <select> menus flicker.
+// Values that change every frame. Read them only in small display components or inside <Live>
+// (Live.vue): a template that reads them re-renders every frame, which makes open <select> menus
+// flicker and loads the computer. Beside them use Dropdown.vue, not <select>.
 export const raw = shallowRef<number[]>([]);
 export const controls = reactive<Controls>({ roll: 0, pitch: 0, yaw: 0, throttle: 0 });
 /** The radio screen's video box while it is on the page; the renderer draws into it. */

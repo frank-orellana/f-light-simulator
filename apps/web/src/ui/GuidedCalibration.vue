@@ -8,7 +8,7 @@ import type { AircraftCategory } from '@f-light/core/aircraft';
 import { assistFromSwitch } from '@f-light/core/assist';
 import { AUX_GROUPS, inputsTaken } from '@f-light/core/auxGroups';
 import {
-  AUX_CONTROLS, AUX_NAMES, auxOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, isCentred, isCentredAux, isStickMode,
+  AUX_CONTROLS, AUX_NAMES, auxOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, isCentred, isCentredAux,
   readCentred, readControls, readThrottle, remapMode, STICK_MODES,
   type AuxName, type Binding, type ControlName, type Controls, type Mapping, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
@@ -20,6 +20,8 @@ import { assignPrompt, auxValue } from './auxValue';
 import { inputLabel } from './inputLabel';
 import AuxDemo from './AuxDemo.vue';
 import ControlDemo from './ControlDemo.vue';
+import Dropdown from './Dropdown.vue';
+import Live from './Live.vue';
 import ControllerArt from './ControllerArt.vue';
 import SetupSticks from './SetupSticks.vue';
 import { useAuxAssign } from './useAuxAssign';
@@ -441,7 +443,12 @@ onBeforeUnmount(() => {
   clearTimeout(foundTimer);
   calibration.cancel();
 });
-const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement).value); if (isStickMode(m)) mode.value = m; };
+const deviceOptions = computed(() => props.devices.map((d) => ({ value: d.index, text: d.ready ? d.name : t.controllerNotSetUp(d.name) })));
+const typeOptions = computed(() => CONTROLLER_TYPES.map((k) => ({ value: k, text: t.controllerTypes[k] })));
+const modeOptions = computed(() => STICK_MODES.map((m) => ({ value: m, text: t.stickModes[m] })));
+const copyOptions = computed(() => [
+  { value: '', text: t.chooseController, disabled: true }, ...props.others.map((o) => ({ value: o.key, text: o.label })),
+]);
 </script>
 
 <template>
@@ -471,22 +478,16 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
           <div class="art" :class="{ done: step === 'done' }">
             <div v-if="step === 'found'" class="card">
               <label v-if="devices.length > 1" class="line">{{ t.controller }}
-                <select
-                  :value="deviceIndex" :aria-label="t.controllerPick" @focus="holdFound" @pointerdown="holdFound"
-                  @change="emit('pick', Number(($event.target as HTMLSelectElement).value))"
-                >
-                  <option v-for="d in devices" :key="d.index" :value="d.index">{{ d.ready ? d.name : t.controllerNotSetUp(d.name) }}</option>
-                </select>
+                <Dropdown
+                  :value="deviceIndex" :options="deviceOptions" :aria-label="t.controllerPick" @focus="holdFound" @pointerdown="holdFound"
+                  @change="emit('pick', $event)"
+                />
               </label>
               <label class="line">{{ t.guided.type }}
-                <select v-model="type" @focus="holdFound" @pointerdown="holdFound">
-                  <option v-for="k in CONTROLLER_TYPES" :key="k" :value="k">{{ t.controllerTypes[k] }}</option>
-                </select>
+                <Dropdown :value="type" :options="typeOptions" @focus="holdFound" @pointerdown="holdFound" @change="type = $event" />
               </label>
               <label v-if="asksMode" class="line">{{ t.guided.stickMode }}
-                <select :value="mode" @focus="holdFound" @pointerdown="holdFound" @change="pickMode">
-                  <option v-for="m in STICK_MODES" :key="m" :value="m">{{ t.stickModes[m] }}</option>
-                </select>
+                <Dropdown :value="mode" :options="modeOptions" @focus="holdFound" @pointerdown="holdFound" @change="mode = $event" />
               </label>
               <div class="line load">
                 <span v-if="loaded" class="got">{{ t.guided.load.loaded }}</span>
@@ -495,10 +496,7 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
                   <button class="lnk" @click="openFile">{{ t.guided.load.file }}</button>
                 </span>
                 <div v-else class="row">
-                  <select v-model="copyKey" :aria-label="t.guided.load.copy">
-                    <option value="" disabled>{{ t.chooseController }}</option>
-                    <option v-for="o in others" :key="o.key" :value="o.key">{{ o.label }}</option>
-                  </select>
+                  <Dropdown :value="copyKey" :options="copyOptions" :aria-label="t.guided.load.copy" @change="copyKey = $event" />
                   <button :disabled="!copyKey" @click="useCopy">{{ t.guided.load.use }}</button>
                   <button @click="load = 'none'">{{ t.cancel }}</button>
                 </div>
@@ -507,17 +505,17 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
               </div>
             </div>
 
-            <template v-if="phase === 'calib'">
+            <Live v-if="phase === 'calib'">
               <div class="viz">
                 <ControllerArt :type="type" :mode="mode" :controls="shown" :hot="stickStep" :all="step === 'range'" />
                 <ControlDemo v-if="stickStep" class="plane" :name="stickStep" :value="shown[stickStep]" />
               </div>
               <SetupSticks :mode="mode" :controls="shown" :set="setControls" :hot="stickStep" :way="askedWay" />
-            </template>
+            </Live>
 
             <div v-if="step === 'more'" class="card">
               <div v-for="x in extras" :key="x.name" class="line">
-                <AuxDemo v-if="x.busy || x.added" :name="x.name" :value="auxNow(x.name)" :asking="!x.busy ? undefined : auxHalf ? -1 : 1" :found="!!auxCandidate" :other-found="!!auxHalf" />
+                <Live v-if="x.busy || x.added"><AuxDemo :name="x.name" :value="auxNow(x.name)" :asking="!x.busy ? undefined : auxHalf ? -1 : 1" :found="!!auxCandidate" :other-found="!!auxHalf" /></Live>
                 <span class="grow"><b>{{ t.auxControls[x.name] }}</b><br>
                   <span :class="x.busy ? 'warn' : x.added ? 'got' : 'muted'">{{ extraNote(x) }}</span>
                 </span>
@@ -528,7 +526,7 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
               <div v-if="!allActions" class="line"><button class="lnk" @click="allActions = true">{{ t.guided.more.all }}</button></div>
             </div>
 
-            <template v-if="step === 'done' && doneControls">
+            <Live v-if="step === 'done'"><template v-if="doneControls">
               <SetupSticks class="small" :mode="mode" :controls="doneControls" :set="setControls" />
               <div class="card check">
                 <div v-for="r in doneRows" :key="r.key" class="line" :class="{ lit: r.lit }">
@@ -543,7 +541,7 @@ const pickMode = (e: Event) => { const m = Number((e.target as HTMLSelectElement
                   </div>
                 </div>
               </div>
-            </template>
+            </template></Live>
           </div>
         </div>
 

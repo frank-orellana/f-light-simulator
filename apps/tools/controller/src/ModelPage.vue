@@ -26,7 +26,8 @@ import { downloadController } from '@web/ui/controllerFile';
 import type { LivePad } from './livePads';
 import { appSource, layoutIdHere, newConnection, ownerSource, testedHere } from './records';
 import InputDialog from './InputDialog.vue';
-import Live from './Live.vue';
+import AddAction from './AddAction.vue';
+import Live from '@web/ui/Live.vue';
 import { usePadValues } from './padValues';
 import DrawingEditor from './DrawingEditor.vue';
 import { remoteHandOf, remoteSvg } from './remoteSvg';
@@ -35,7 +36,7 @@ import IssueDialog from './IssueDialog.vue';
 import GuidedSticks from './GuidedSticks.vue';
 import MergeDialog from './MergeDialog.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
-import { ACTION_GROUPS, TYPE_ICON, actionGroup, actionGroupName, actionName, meter } from './ui';
+import { TYPE_ICON, actionGroup, actionGroupName, actionName, meter } from './ui';
 
 const props = defineProps<{
   db: ControllerDb; modelId: string; pads: LivePad[]; sys: SystemInfo; busy: boolean;
@@ -180,8 +181,8 @@ const litNow = computed(() => {
   for (const c of live.value?.layout.channels ?? []) if (movedChannels.value.has(c.channel)) out.add(c.input);
   return out;
 });
-/** The inputs lit for the table: replaced only when they change, so the table (and its
- *  dropdowns) does not re-render every frame (padValues.ts). */
+/** The inputs lit for the table: replaced only when they change, so its rows do not re-render
+ *  every frame (padValues.ts). */
 const lit = shallowRef(new Set<string>());
 watch(litNow, (now) => {
   if (now.size !== lit.value.size || [...now].some((id) => !lit.value.has(id))) lit.value = now;
@@ -750,7 +751,8 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
               <th />
             </tr></thead>
             <tbody>
-              <tr v-for="i in inputs" :id="`in-${i.id}`" :key="i.id" :class="['click', { lit: lit.has(i.id), sel: selected === i.id, hover: hovered === i.id }]"
+              <!-- Each row on its own: lighting one up renders the rows, not the page. -->
+              <Live v-for="i in inputs" :key="i.id"><tr :id="`in-${i.id}`" :class="['click', { lit: lit.has(i.id), sel: selected === i.id, hover: hovered === i.id }]"
                 :title="tr.tips.editInput" @click="open = i.id" @mouseenter="hovered = i.id" @mouseleave="hovered = undefined">
                 <td><strong>{{ i.label }}</strong><div v-if="i.where" class="sub">{{ i.where }}</div></td>
                 <td>
@@ -779,12 +781,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
                     <span v-for="a in i.actions" :key="a.name" :class="['chip', a.status]" :title="sourceText(a)">
                       {{ actionName(a.name) }}<span v-if="actionGroup(a.name) !== 'sticks'" class="tag">{{ actionGroupName(actionGroup(a.name)) }}</span> <button type="button" :aria-label="tr.removeAction(actionName(a.name))" @click="dropAction(i, a.name)">✕</button>
                     </span>
-                    <select class="add-chip" :aria-label="tr.addAction" :title="tr.tips.addAction" @change="addAction(i, ($event.target as HTMLSelectElement).value); ($event.target as HTMLSelectElement).value = ''">
-                      <option value="">＋</option>
-                      <optgroup v-for="g in ACTION_GROUPS" :key="g.key" :label="actionGroupName(g.key)">
-                        <option v-for="n in g.names" :key="n" :value="n" :disabled="i.actions.some((a) => a.name === n)">{{ actionName(n) }}</option>
-                      </optgroup>
-                    </select>
+                    <AddAction :actions="i.actions" label="＋" @add="addAction(i, $event)" />
                   </div>
                 </td>
                 <td><span :class="['pill', i.status]" :title="sourceText(i)">{{ tr.status[i.status] }}</span></td>
@@ -792,7 +789,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
                   <button type="button" class="icon" :title="tr.tips.editInput" :aria-label="tr.edit" @click="open = i.id">✎</button>
                   <button type="button" class="icon danger" :title="tr.tips.removeInput" :aria-label="tr.remove" @click="ask(ux.removeInput(i.label)) && emit('remove', 'input', i.id)">🗑</button>
                 </td>
-              </tr>
+              </tr></Live>
             </tbody>
           </table>
         </div>

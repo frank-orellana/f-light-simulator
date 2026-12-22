@@ -14,6 +14,8 @@ import { t } from '../i18n';
 import { askWave } from './askWave';
 import { assignPrompt, auxValue } from './auxValue';
 import AuxDemo from './AuxDemo.vue';
+import Dropdown from './Dropdown.vue';
+import Live from './Live.vue';
 import { inputLabel } from './inputLabel';
 import { raw } from './live';
 import { steppable, useAuxAssign } from './useAuxAssign';
@@ -144,10 +146,9 @@ function assignOtherWay(name: AuxName) {
 const onButtons = (b: Binding) => !!b.each || (b.min === 0 && b.max === 1) || (!!b.hat && !!b.step);
 /** A hat steps round or up and down only: it has no positions to hold or buttons to list. */
 const howsFor = (b: Binding): How[] => (b.hat ? ['round', 'updown'] : HOWS);
-function setHow(name: AuxName, e: Event) {
+function setHow(name: AuxName, how: How) {
   const b = props.mapping[name];
   if (!b) return;
-  const how = (e.target as HTMLSelectElement).value as How;
   if (how === 'hold') emit('bind', name, plain(b));
   else if (how === 'round') emit('bind', name, { ...plain(b), step: true });
   else {
@@ -175,10 +176,9 @@ const LEVELS = ['', '0,1', '1,2', '0,2'];
 const levelName = (key: string) => (key
   ? key.split(',').map((p) => t.assists[assistFromSwitch(Number(p), 'trainer')].name).join(' / ')
   : t.switchLevelsAll);
-function setLevels(e: Event) {
+function setLevels(key: string) {
   const b = props.mapping.flightMode;
   if (!b) return;
-  const key = (e.target as HTMLSelectElement).value;
   const { positions: _, ...rest } = b;
   emit('bind', 'flightMode', key ? { ...rest, positions: key.split(',').map(Number) } : rest);
 }
@@ -200,10 +200,10 @@ function invert(name: AuxName) {
     <h2 class="grp">{{ t.setupScreen.groups[g.key] }}</h2>
     <p v-if="g.key === 'all'" class="muted full">{{ t.auxNote }}</p>
     <div v-for="name in g.names" :key="name" class="row" :class="{ hot: moved.has(name) }">
-      <div class="what"><AuxDemo v-if="assigning === name || mapping[name]" class="inline-demo" :name="name" :value="assigning === name ? asked : values[name]"
-        :asking="assigning !== name ? undefined : half || extra?.kind === 'otherWay' ? -1 : 1" :found="!!candidate" :other-found="!!half || extra?.kind === 'otherWay'" /><div>
+      <div class="what"><Live><AuxDemo v-if="assigning === name || mapping[name]" class="inline-demo" :name="name" :value="assigning === name ? asked : values[name]"
+        :asking="assigning !== name ? undefined : half || extra?.kind === 'otherWay' ? -1 : 1" :found="!!candidate" :other-found="!!half || extra?.kind === 'otherWay'" /></Live><div>
         <b>{{ t.auxControls[name] }}</b>
-        <span v-if="mapping[name]" class="value">{{ shown(name) }}</span>
+        <span v-if="mapping[name]" class="value"><Live>{{ shown(name) }}</Live></span>
         <div class="muted">{{ mapping[name] ? inputLabel(mapping[name]!, axes) : t.notAssigned }}</div>
       </div></div>
       <div class="acts">
@@ -220,19 +220,17 @@ function invert(name: AuxName) {
         <button @click="cancel">{{ t.cancel }}</button>
       </div>
       <div v-if="open === name && mapping[name]" class="extra">
-        <select
+        <Dropdown
           v-if="steppable(name) && onButtons(mapping[name]!)" :aria-label="t.switchHow" :title="t.switchHowNote"
-          :value="howOf(mapping[name]!)" @change="setHow(name, $event)"
-        >
-          <option v-for="h in howsFor(mapping[name]!)" :key="h" :value="h">{{ t.switchHows[h] }}</option>
-        </select>
-        <select
+          :value="howOf(mapping[name]!)" :options="howsFor(mapping[name]!).map((h) => ({ value: h, text: t.switchHows[h] }))"
+          @change="setHow(name, $event)"
+        />
+        <Dropdown
           v-if="name === 'flightMode' && !mapping[name]!.step && !mapping[name]!.each"
           :aria-label="t.switchLevels" :title="t.switchLevelsNote"
-          :value="mapping[name]!.positions?.join(',') ?? ''" @change="setLevels"
-        >
-          <option v-for="k in LEVELS" :key="k" :value="k">{{ levelName(k) }}</option>
-        </select>
+          :value="mapping[name]!.positions?.join(',') ?? ''" :options="LEVELS.map((k) => ({ value: k, text: levelName(k) }))"
+          @change="setLevels"
+        />
         <label v-if="name === 'flightMode' && mapping[name]!.step" :title="t.stepEasyNote">
           <input type="checkbox" :checked="!!mapping[name]!.easy" @change="toggleEasy"> {{ t.stepEasy }}
         </label>

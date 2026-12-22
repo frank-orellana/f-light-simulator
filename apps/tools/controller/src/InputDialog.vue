@@ -14,9 +14,10 @@ import { t } from './i18n';
 import type { LivePad } from './livePads';
 import { ownerSource, testedHere } from './records';
 import Modal from './Modal.vue';
-import Live from './Live.vue';
+import AddAction from './AddAction.vue';
+import Live from '@web/ui/Live.vue';
 import { usePadValues } from './padValues';
-import { ACTION_GROUPS, actionGroup, actionGroupName, actionName, meter } from './ui';
+import { actionGroup, actionGroupName, actionName, meter } from './ui';
 import type { InputName } from '@f-light/core/input';
 
 const props = defineProps<{
@@ -288,12 +289,7 @@ function saveInput(closeAfter = false) {
           {{ actionName(a.name) }}<span v-if="actionGroup(a.name) !== 'sticks'" class="tag">{{ actionGroupName(actionGroup(a.name)) }}</span>
           <button type="button" :aria-label="tr.removeAction(actionName(a.name))" @click="dropAction(a.name)">✕</button>
         </span>
-        <select class="add-chip" :aria-label="tr.addAction" :title="tr.tips.addAction" :disabled="busy" @change="addAction(($event.target as HTMLSelectElement).value); ($event.target as HTMLSelectElement).value = ''">
-          <option value="">＋ {{ tr.addAction }}</option>
-          <optgroup v-for="g in ACTION_GROUPS" :key="g.key" :label="actionGroupName(g.key)">
-            <option v-for="n in g.names" :key="n" :value="n" :disabled="input.actions.some((a) => a.name === n)">{{ actionName(n) }}</option>
-          </optgroup>
-        </select>
+        <AddAction :actions="input.actions" :label="`＋ ${tr.addAction}`" :disabled="busy" @add="addAction" />
       </div>
     </section>
 

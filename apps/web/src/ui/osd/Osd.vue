@@ -6,6 +6,7 @@ import {
 } from '@f-light/core/settings';
 import { AIRCRAFT_CATEGORIES, findAircraft, type AircraftCategory } from '@f-light/core/aircraft';
 import { t } from '../../i18n';
+import Dropdown from '../Dropdown.vue';
 import { status } from '../live';
 import type { AssistLevel } from '@f-light/core/assist';
 import { RACE_LIFT, placementAt, placementOf, placementStyle, useCanRotate, useOrientation } from './layout';
@@ -192,9 +193,10 @@ function drop() {
         <p>{{ t.osd.layoutHint }}</p>
         <label class="for">
           <span>{{ t.osd.layoutFor }}</span>
-          <select :value="category" @change="emit('category', ($event.target as HTMLSelectElement).value as AircraftCategory)">
-            <option v-for="c in AIRCRAFT_CATEGORIES" :key="c" :value="c">{{ t.osd.layoutCategories[c] }}</option>
-          </select>
+          <Dropdown
+            :value="category" :options="AIRCRAFT_CATEGORIES.map((c) => ({ value: c, text: t.osd.layoutCategories[c] }))"
+            @change="emit('category', $event)"
+          />
         </label>
         <p v-if="canRotate" class="orientation">{{ t.osd.editingLayout[orientation] }}</p>
         <label v-if="selected" class="size">

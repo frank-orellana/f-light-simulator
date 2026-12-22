@@ -12,7 +12,7 @@ import type { SystemInfo } from '@f-light/core/controllers/system';
 import { AUX_NAMES, CONTROL_NAMES, type InputName } from '@f-light/core/input';
 import { t } from './i18n';
 import type { LivePad } from './livePads';
-import Live from './Live.vue';
+import Live from '@web/ui/Live.vue';
 import { usePadValues } from './padValues';
 import { ownerSource, testedHere } from './records';
 import { ACTION_GROUPS, actionGroupName, actionName, meter } from './ui';
