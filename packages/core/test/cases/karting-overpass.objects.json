@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "map": "town",
+  "roads": [
+    {
+      "id": "kart",
+      "kind": "kartTrack",
+      "closed": true,
+      "points": [
+        { "position": [-40, 0.05, 0] },
+        { "position": [40, 0.05, 0] },
+        { "position": [60, 0.05, 20], "bank": -0.08 },
+        { "position": [40, 1.5, 40] },
+        { "position": [15, 5.5, 15] },
+        { "position": [0, 5.5, 0] },
+        { "position": [-15, 5.5, -15] },
+        { "position": [-40, 1.5, -40] },
+        { "position": [-60, 0.05, -20], "bank": 0.08 }
+      ]
+    },
+    {
+      "id": "pits",
+      "kind": "pitLane",
+      "points": [
+        { "position": [-30, 0.05, -14] },
+        { "position": [30, 0.05, -14], "width": 6 }
+      ]
+    }
+  ],
+  "objects": [
+    { "id": "bridge", "kind": "footbridge", "position": [-25, 0, 0], "heading": 0 },
+    { "id": "pillarN", "kind": "pillar", "position": [-25, 0, 6.5], "heading": 0 },
+    { "id": "pillarS", "kind": "pillar", "position": [-25, 0, -6.5], "heading": 0 },
+    { "id": "tyres1", "kind": "tyreWall", "position": [66, 0, 18], "heading": 0.785, "scale": [1, 1, 2] },
+    { "id": "kerb1", "kind": "kerb", "position": [41, 0.05, 4.2], "heading": 1.5708 }
+  ]
+}
