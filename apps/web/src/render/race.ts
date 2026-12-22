@@ -120,6 +120,7 @@ export function createRaceVisuals(
   let clock = 0;
   let built: BuiltGate[] = [];
   let gateOfStep: number[] = [];
+  let builderPreview = false;
   let guides: Mesh[] = [];
   let extras: (Mesh | DynamicTexture | StandardMaterial)[] = [];
   let casters: Mesh[] = [];
@@ -350,7 +351,7 @@ export function createRaceVisuals(
     guides.forEach((m, i) => {
       const ahead = progress.next < 0 ? Infinity : (i - progress.next + n) % n;
       const show = mode === 'full' || (mode === 'ahead' && ahead <= 1);
-      m.setEnabled(show && progress.next >= 0);
+      m.setEnabled(builderPreview || (show && progress.next >= 0));
       m.material = ahead === 0 ? guideNext : guideRest;
     });
   }
@@ -361,6 +362,7 @@ export function createRaceVisuals(
     setTrack(next, start = 0, numbers = false) {
       clear();
       track = next;
+      builderPreview = numbers;
       progress = { next: -1, after: -1, missed: false };
       kit.setGlowing(!!next);
       arrowAt = null;
@@ -392,7 +394,7 @@ export function createRaceVisuals(
           fromDir = [Math.sin(slot.heading), 0, Math.cos(slot.heading)];
         }
         const m = done(kit.addGlow(MeshBuilder.CreateTube(`raceGuide${step}`, {
-          path: curve(from, fromDir, middleOf(step), dirOf(step)), radius: 0.025, tessellation: tess.tube,
+          path: curve(from, fromDir, middleOf(step), dirOf(step)), radius: numbers ? 0.22 : 0.025, tessellation: tess.tube,
         }, scene)));
         m.setEnabled(false);
         guides.push(m);
