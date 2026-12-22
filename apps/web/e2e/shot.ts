@@ -31,7 +31,7 @@ const numbers = (text: string, count: number) => {
   if (all.length !== count || !all.every(Number.isFinite)) throw new Error(`Not ${count} numbers with commas: ${text}`);
   return all;
 };
-const VIEWS = ['ground', 'cockpit', 'onboard', 'chase'];
+const VIEWS = ['ground', 'cockpit', 'chase'];
 
 const server = await devServer();
 const browser = await launch();

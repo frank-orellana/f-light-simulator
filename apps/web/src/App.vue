@@ -127,7 +127,7 @@ const nextSpeed = () => { speed.value = SPEEDS[(SPEEDS.indexOf(speed.value) + 1)
  * The view drawn: from the cockpit or on board, a crash is watched from behind (chase) until
  * the reset; the chosen view comes back after it.
  */
-const shownView = (): View => (session.aircraft.state.crashed && (view.value === 'cockpit' || view.value === 'onboard') ? 'chase' : view.value);
+const shownView = (): View => (session.aircraft.state.crashed && view.value === 'cockpit' ? 'chase' : view.value);
 // From the ground view the aircraft must stay in sight: a smaller flying area.
 watch(view, (v) => { session.standing = v === 'ground'; }, { immediate: true });
 // Looking around (core look.ts): the look controls turn the view; left alone it goes back to

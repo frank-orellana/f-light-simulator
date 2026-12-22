@@ -34,8 +34,8 @@ export const AVAILABLE_MODES: FlightMode[] = ['training', 'freeflight', 'race', 
 
 export type Rgb = [r: number, g: number, b: number];
 /** From the RC pilot on the ground, the seat (or a drone's camera), on board, or behind. */
-export type AircraftView = 'ground' | 'cockpit' | 'onboard' | 'chase';
-export const AIRCRAFT_VIEWS: readonly AircraftView[] = ['ground', 'cockpit', 'onboard', 'chase'];
+export type AircraftView = 'ground' | 'cockpit' | 'chase';
+export const AIRCRAFT_VIEWS: readonly AircraftView[] = ['ground', 'cockpit', 'chase'];
 export type Vec3 = [x: number, y: number, z: number];
 
 /** Box-model proportions for the renderer, in metres. wingY > 0 is a high wing. */
@@ -370,7 +370,7 @@ export const AIRCRAFT: AircraftSpec[] = [
         onboard: { eye: [0, 0.35, -1.1], pitchDown: 0.25, fov: 1.6 },
         chase: { distance: 2.2, height: 0.7 },
         // An RC model: its pilot's view, its FPV camera, then behind and above it.
-        views: ['ground', 'cockpit', 'chase', 'onboard'],
+        views: ['ground', 'cockpit', 'chase'],
       },
     },
   },
@@ -388,7 +388,7 @@ export const AIRCRAFT: AircraftSpec[] = [
         cockpit: { eye: [0.25, 0.55, 0.85], width: 1.05, cabin: true },
         onboard: { eye: [0, 2.6, -3.5], pitchDown: 0.2, fov: 1.6 },
         chase: { distance: 14, height: 4 },
-        views: ['cockpit', 'chase', 'onboard'], // the seat, then outside
+        views: ['cockpit', 'chase'], // the seat, then outside
       },
     },
   },

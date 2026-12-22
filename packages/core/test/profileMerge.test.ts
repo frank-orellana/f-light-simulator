@@ -117,7 +117,7 @@ test('3-way offline merge preserves independent edits on two devices and honors 
     updatedAt: 3000,
     language: 'es',
     lookMode: 'stay',
-    graphics: { ...base.graphics, fov: { ...base.graphics.fov, onboard: 105 } },
+    graphics: { ...base.graphics, fov: { ...base.graphics.fov, chase: 105 } },
     setups: { whoop75: { cameraTilt: 25, cameraFov: 110 } },
   };
 
@@ -128,7 +128,7 @@ test('3-way offline merge preserves independent edits on two devices and honors 
   assert.equal(merged.language, 'es');
   assert.equal(merged.lookMode, 'stay');
   assert.equal(merged.graphics.shadows, 'all');
-  assert.equal(merged.graphics.fov.onboard, base.graphics.fov.onboard);
+  assert.equal(merged.graphics.fov.chase, base.graphics.fov.chase);
 
   // Deletions from each side are honored when the other side didn't edit that entry!
   assert.deepEqual(Object.keys(merged.controllers), ['1209:4f54']);
@@ -165,7 +165,7 @@ test('cloud layouts stay separate, device settings stay local and opt-out wins o
   for (const key of ['graphics', 'flight', 'touch', 'osd']) assert.ok(!(key in cloud));
   const desktop = defaultProfile();
   desktop.updatedAt = 500;
-  desktop.graphics.fov.onboard = 105;
+  desktop.graphics.fov.chase = 105;
   const remote = profileForDevice(cloud, 'desktop', desktop);
   const merged = mergeProfile(desktop, remote);
   assert.equal(merged.touch, 'on');
