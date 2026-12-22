@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "kerb",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "red": { "colour": "#c22a22", "rough": 0.7 },
+    "white": { "colour": "#e8e6e0", "rough": 0.7 }
+  },
+  "parts": [
+    { "id": "section", "shape": "group", "solid": true, "parts": [
+      { "id": "block", "shape": "box", "at": [0, 0.04, -0.75], "size": [0.4, 0.08, 0.5], "material": ["red", "white"], "repeat": { "count": 4, "step": [0, 0, 0.5] } }
+    ] }
+  ]
+}

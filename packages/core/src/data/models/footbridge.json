@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "footbridge",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "concrete": { "colour": "#a8a59d", "rough": 0.9 },
+    "steel": { "colour": "#2f5d8a", "rough": 0.45 }
+  },
+  "parts": [
+    { "id": "deck", "shape": "box", "at": [0, 4.8, 0], "size": [3, 0.4, 16], "material": "concrete", "solid": true },
+    { "id": "railing", "shape": "group", "at": [1.45, 5, 0], "mirror": "x", "solid": true, "parts": [
+      { "id": "post", "shape": "box", "at": [0, 0.525, -7.95], "size": [0.1, 1.05, 0.1], "material": "steel", "repeat": { "count": 11, "step": [0, 0, 1.59] } },
+      { "id": "handrail", "shape": "box", "at": [0, 1.075, 0], "size": [0.1, 0.05, 16], "material": "steel" },
+      { "id": "bar", "shape": "tube", "path": [[0, 0.2, -7.95], [0, 0.2, 7.95]], "radius": 0.015, "material": "steel", "repeat": { "count": 4, "step": [0, 0.2, 0] }, "detail": "high" }
+    ] }
+  ]
+}

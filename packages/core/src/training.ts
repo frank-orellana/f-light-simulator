@@ -24,6 +24,8 @@ export const DEFAULT_PASS_SCORE = 70;
 export const MEET_THROW = 0.35;
 /** Seconds of a scene change's fade out, and again of its fade in (LessonStep.fade). */
 export const FADE_SECONDS = 0.4;
+/** Seconds the view stays dark between them, once the aircraft has moved: a jump seen in VR makes dizzy. */
+export const FADE_HOLD_SECONDS = 0.25;
 /** Seconds a passed or missed ring stays visible in green/red before hiding. */
 const GATE_FLASH_SECONDS = 1.6;
 
@@ -1091,7 +1093,7 @@ export class TrainingRunner {
     const out = (left: number) => Math.min(1, Math.max(0, 1 - left / FADE_SECONDS));
     if (this.phase === 'step_complete' && this.lesson.steps[this.stepIndex + 1]?.fade) return out(this.phaseTimer);
     if (this.phase === 'failed' && this.lessonFades()) return out(this.phaseTimer);
-    if (this.phase === 'running' && this.fadingIn) return Math.max(0, 1 - this.stepTime / FADE_SECONDS);
+    if (this.phase === 'running' && this.fadingIn) return Math.min(1, Math.max(0, 1 - (this.stepTime - FADE_HOLD_SECONDS) / FADE_SECONDS));
     return 0;
   }
 

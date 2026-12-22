@@ -42,7 +42,11 @@ export function createXrBoard(scene: Scene, camera: Camera, remotes: () => XrRem
     ctx.fillStyle = '#101821';
     ctx.fillRect(0, 0, W, H);
     ctx.font = '22px sans-serif';
-    remotes.slice(0, 2).forEach((r, col) => {
+    // Each in its own hand's column (the session lists them in any order); an unhanded one fills a free one.
+    const cols: (XrRemote | undefined)[] = [remotes.find((r) => r.hand === 'left'), remotes.find((r) => r.hand === 'right')];
+    for (const r of remotes.filter((q) => q.hand === 'none')) { const free = cols.findIndex((c) => !c); if (free >= 0) cols[free] = r; }
+    cols.forEach((r, col) => {
+      if (!r) return;
       const x = 16 + col * (W / 2);
       ctx.fillStyle = '#9fd3ff';
       ctx.fillText(`${r.hand} · ${r.profiles[0] ?? '?'}`, x, 34);

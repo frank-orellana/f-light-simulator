@@ -19,6 +19,8 @@ import { isTutorialCompleted, trackCompletion, type Progress } from '@f-light/co
 import { DEFAULT_PASS_SCORE } from '@f-light/core/training';
 import { FIT_CLEARANCE, lapsToFly, trackOpening, type RaceTrack } from '@f-light/core/race/track';
 import { TRACKS, canRace, findTrack, raceAircraft } from '@f-light/core/race/tracks';
+import type { Mission } from '@f-light/core/mission/mission';
+import { MISSIONS, canStartMission, findMission, missionAircraft } from '@f-light/core/mission/missions';
 import {
   TUTORIAL_TRACK_IDS, canStartTutorial, defaultTutorialAircraft, defaultTutorialMap,
   findTutorial, firstTutorial, isTrackComingSoon, isTrackPlayable, isTutorialPlayable, tutorialAircraft, tutorialMaps, tutorialsIn,
@@ -145,6 +147,22 @@ watch(raceTrack, () => {
 });
 const raceAircraftSpec = computed(() => (raceAircraftId.value ? findAircraft(raceAircraftId.value) : undefined));
 const raceFlyable = computed(() => canRace(raceTrack.value.id, raceAircraftId.value));
+const mission = ref<Mission>(findMission(props.initial.track ?? '') ?? MISSIONS[0]);
+const missionAircraftList = computed(() => missionAircraft(mission.value));
+const missionAircraftId = ref<string | undefined>(
+  missionAircraftList.value.some((a) => a.id === props.initial.aircraft)
+    ? props.initial.aircraft
+    : missionAircraftList.value[0]?.id,
+);
+watch(mission, () => {
+  if (!missionAircraftList.value.some((a) => a.id === missionAircraftId.value)) {
+    missionAircraftId.value = missionAircraftList.value[0]?.id;
+  }
+});
+const missionAircraftSpec = computed(() => (missionAircraftId.value ? findAircraft(missionAircraftId.value) : undefined));
+const missionFlyable = computed(() => canStartMission(mission.value.id, missionAircraftId.value));
+const missionText = (m: Mission) =>
+  t.missions[m.id as keyof typeof t.missions] ?? { name: m.id, description: '', objectives: {} };
 const trackText = (track: RaceTrack) =>
   t.raceTracks[track.id as keyof typeof t.raceTracks] ?? { name: track.id, description: '' };
 /** A track's shape in a line: layout, laps (or endless), gates, and the biggest span that fits. */
@@ -236,7 +254,7 @@ function pickBasicAirport(spec: BasicAirportSpec) {
 }
 const activeMap = computed(() => (mode.value === 'training' ? trainingMap.value : map.value));
 const title = computed(() => ({
-  mode: t.title, select: t.flightTitle, training: t.trainingTitle, race: t.raceTitle, maps: t.chooseMap,
+  mode: t.title, select: t.flightTitle, training: t.trainingTitle, race: t.raceTitle, mission: t.missionTitle, maps: t.chooseMap,
 })[screen.value]);
 const back = computed(() => backFrom(screen.value, mode.value));
 const credits = computed(() => {
@@ -257,6 +275,9 @@ const trainingSummary = computed(() => (trainingFlyable.value && trainingAircraf
 const raceSummary = computed(() => (raceAircraftSpec.value
   ? t.raceReady(trackText(raceTrack.value).name, text(raceAircraftSpec.value).name, place(raceTrack.value.map).name)
   : t.raceNoAircraft));
+const missionSummary = computed(() => (missionAircraftSpec.value
+  ? t.missionReady(missionText(mission.value).name, text(missionAircraftSpec.value).name, place(mission.value.map).name)
+  : t.missionNoAircraft));
 
 function pickType(c: AircraftCategory) {
   if (aircraft.value.category !== c) aircraft.value = firstAircraft(c)!;
@@ -347,6 +368,8 @@ function pickMode(m: FlightMode) {
     screen.value = 'training';
   } else if (m === 'race') {
     screen.value = 'race';
+  } else if (m === 'mission') {
+    screen.value = 'mission';
   } else {
     screen.value = 'select';
   }
@@ -369,6 +392,14 @@ const choice = (): FlightChoice => (mode.value === 'race'
       assist: assist.value,
       track: raceTrack.value.id,
     }
+  : mode.value === 'mission'
+  ? {
+      aircraft: missionAircraftId.value ?? aircraft.value.id,
+      mode: 'mission',
+      map: mission.value.map,
+      assist: assist.value,
+      track: mission.value.id,
+    }
   : mode.value === 'training'
   ? {
       aircraft: trainingAircraft.value ?? aircraft.value.id,
@@ -384,9 +415,13 @@ const choice = (): FlightChoice => (mode.value === 'race'
  */
 const changed = () => {
   if (props.closable) return;
-  if (mode.value === 'race' ? raceFlyable.value : mode.value === 'training' ? trainingFlyable.value : !soon.value) emit('change', choice());
+  const ok = mode.value === 'race' ? raceFlyable.value
+    : mode.value === 'mission' ? missionFlyable.value
+    : mode.value === 'training' ? trainingFlyable.value
+    : !soon.value;
+  if (ok) emit('change', choice());
 };
-watch([aircraft, mode, map, assist, realistic, tutorial, trainingAircraft, trainingMap, raceTrack, raceAircraftId], changed);
+watch([aircraft, mode, map, assist, realistic, tutorial, trainingAircraft, trainingMap, raceTrack, raceAircraftId, mission, missionAircraftId], changed);
 /** A level tapped: also the one already chosen, to take it back from the switch. */
 function pickLevel(a: AssistLevel) {
   if (a === assist.value) changed();
@@ -420,7 +455,11 @@ function resume() {
   if (resumeAs.value) emit('resume', choice());
 }
 function fly() {
-  if (mode.value === 'race' ? raceFlyable.value : mode.value === 'training' ? trainingFlyable.value : flyable.value) emit('fly', choice());
+  const ok = mode.value === 'race' ? raceFlyable.value
+    : mode.value === 'mission' ? missionFlyable.value
+    : mode.value === 'training' ? trainingFlyable.value
+    : flyable.value;
+  if (ok) emit('fly', choice());
 }
 
 // A swipe across the aircraft's name steps to the next or previous one.
@@ -735,6 +774,77 @@ defineExpose({ navigate, confirm, goBack });
         </span>
         <button v-if="canResume" class="fly" @click="resume">{{ t.inGame.resume }}</button>
         <button class="fly" :class="{ second: canResume }" :disabled="!raceFlyable" @click="fly">{{ flyLabel }}</button>
+      </div>
+    </template>
+
+    <template v-else-if="screen === 'mission'">
+      <div class="split wide">
+        <section class="pane" :aria-label="t.missionListLabel">
+          <div class="lessons" role="list" :aria-label="t.missionListLabel">
+            <button
+              v-for="(m, i) in MISSIONS" :key="m.id" role="listitem"
+              :aria-current="m.id === mission.id ? 'true' : undefined" :aria-pressed="m.id === mission.id"
+              @click="mission = m"
+            >
+              <span class="lesson-num">{{ i + 1 }}</span>
+              <span class="about">
+                <h3>{{ missionText(m).name }}</h3>
+                <span class="desc ldesc">{{ missionText(m).description }}</span>
+                <span class="desc ldesc">
+                  {{ place(m.map).name }}<template v-if="m.engineFailure"> · {{ t.mission.engineOutTag }}</template>
+                </span>
+              </span>
+            </button>
+          </div>
+        </section>
+
+        <section class="pane settings" :aria-label="t.missionSetup">
+          <h3 class="label">{{ t.aircraftLabel }}</h3>
+          <template v-if="missionAircraftList.length">
+            <div class="chips" role="group" :aria-label="t.aircraftLabel">
+              <button
+                v-for="a in missionAircraftList" :key="a.id" :aria-pressed="a.id === missionAircraftId"
+                @click="missionAircraftId = a.id"
+              >
+                {{ text(a).name }}
+              </button>
+            </div>
+            <p v-if="missionAircraftSpec" class="desc">{{ text(missionAircraftSpec).description }}</p>
+            <button v-if="missionAircraftSpec?.flight" class="text configure" @click="emit('configure', missionAircraftSpec.id)">
+              {{ t.setupOpen(text(missionAircraftSpec).name) }}
+            </button>
+            <AircraftPreview
+              v-if="missionAircraftSpec" :aircraft="missionAircraftSpec" :name="text(missionAircraftSpec).name"
+              @loading="(on, a) => emit('loading', on, a)"
+            />
+          </template>
+          <p v-else class="desc">{{ t.missionNoAircraft }}</p>
+
+          <h3 class="label assists-title">{{ t.assistLabel }}</h3>
+          <div class="chips assists" role="group" :aria-label="t.assistLabel">
+            <button v-for="a in ASSIST_LEVELS" :key="a" :aria-pressed="a === assist" @click="pickLevel(a)">
+              {{ t.assists[a].name }}<span v-if="a === switchLevel" class="badge">{{ t.assistSwitchBadge }}</span>
+            </button>
+          </div>
+          <p class="assist-text">{{ t.assists[assist].description }}</p>
+
+          <div class="map-row">
+            <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <rect width="160" height="90" :fill="SKY" />
+              <path :d="art(mission.map).far" :fill="art(mission.map).farColour" />
+              <path :d="art(mission.map).near" :fill="art(mission.map).nearColour" />
+              <path :d="art(mission.map).feature" :fill="art(mission.map).featureColour" />
+            </svg>
+            <div class="about"><h3>{{ place(mission.map).name }}</h3></div>
+          </div>
+        </section>
+      </div>
+      <div class="bar wide">
+        <span role="status">
+          {{ missionSummary }}<span v-if="flightNote" class="flight-note" :class="{ lost: flightNote.lost }">{{ flightNote.text }}</span>
+        </span>
+        <button v-if="canResume" class="fly" @click="resume">{{ t.inGame.resume }}</button>
+        <button class="fly" :class="{ second: canResume }" :disabled="!missionFlyable" @click="fly">{{ flyLabel }}</button>
       </div>
     </template>
 

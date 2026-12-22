@@ -20,6 +20,8 @@ const props = defineProps<{
   training?: boolean;
   /** In a race: Reset restarts the race. */
   race?: boolean;
+  /** In a mission: Reset restarts the mission. */
+  mission?: boolean;
   /** A lesson is showing where pause is: the Menu button pulses. */
   beckon?: boolean;
   /** Current flight assist mode; shown as a quick cycle button outside lessons when not controlled by a switch. */
@@ -43,7 +45,7 @@ const ICONS = {
 };
 const viewIcon = (v: View) => ICONS[props.fpv && v === 'cockpit' ? 'fpv' : v];
 const nextSpeed = () => { speed.value = props.speeds[(props.speeds.indexOf(speed.value) + 1) % props.speeds.length]; };
-const resetName = () => (props.training ? t.inGame.restartLesson : props.race ? t.inGame.restartRace : t.inGame.resetFlight);
+const resetName = () => (props.training ? t.inGame.restartLesson : props.race ? t.inGame.restartRace : props.mission ? t.inGame.restartMission : t.inGame.resetFlight);
 </script>
 
 <template>
