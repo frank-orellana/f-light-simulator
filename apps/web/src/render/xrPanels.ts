@@ -136,9 +136,11 @@ const CARD_EVERY = 100;
  * line to the aircraft and this far above it (rad), at CARD_BY_DISTANCE m, gliding after it at
  * CARD_EASE; the player watches the aircraft and reads beside it.
  */
-const CARD_BY_SIDE = -0.4, CARD_BY_UP = 0.28, CARD_BY_DISTANCE = 0.8;
+const CARD_BY_SIDE = -0.4, CARD_BY_UP = 0.38, CARD_BY_DISTANCE = 0.8;
 /** The card keeps at least this much under its words for the remotes, px. */
 const REMOTES_ROOM = 330;
+/** The guide's words against the sheet's own: large enough to read at arm's length. */
+const SHEET_WORDS = 1.6;
 /** The remotes drawing's arrows glide once in this long, ms. */
 const REMOTES_GLIDE = 900;
 /** A remote's laser while the menu is open: this thick, and this long when it misses, m at full size. */

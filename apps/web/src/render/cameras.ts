@@ -93,10 +93,10 @@ export interface CameraRig {
 }
 
 /** A camera following plane; look() is the aircraft shown, if any. */
-/** VR's comfort chase: behind the aircraft by this many spans (at least VR_CHASE_MIN m), this
- *  far above it (m); it eases after it over VR_CHASE_EASE s, and cuts behind it again once it
+/** VR's comfort chase: behind the aircraft by this many spans (at least VR_CHASE_MIN m), near
+ *  enough to look as large as on the flat screen, this far above it (m); it eases after it over VR_CHASE_EASE s, and cuts behind it again once it
  *  has turned VR_CHASE_TURN from the seat's heading. */
-const VR_CHASE_BACK = 2.2, VR_CHASE_MIN = 3, VR_CHASE_UP = 0.6, VR_CHASE_EASE = 0.15, VR_CHASE_TURN = Math.PI / 3;
+const VR_CHASE_BACK = 1.3, VR_CHASE_MIN = 1.3, VR_CHASE_UP = 0.35, VR_CHASE_EASE = 0.15, VR_CHASE_TURN = Math.PI / 3;
 /** The most a buffet turns the view on board, rad (about 0.6°). */
 const SHAKE = 0.01;
 
