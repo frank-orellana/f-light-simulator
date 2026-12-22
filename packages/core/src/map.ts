@@ -3,6 +3,7 @@
 // same map, and maps can later come from files (see TODO "Maps as data"). The maps
 // themselves: town.ts, marshfield.ts; the list of them: maps.ts.
 import type { SpotKind } from './aircraft.ts';
+import type { MapObjects } from './props.ts';
 import type { Vec3 } from './math.ts';
 import { terrainHeight, terrainReach, type Terrain } from './terrain.ts';
 import { WorldGround, type DetailPolygon, type DetailTile, type DetailZone } from './worldTiles.ts';
@@ -171,6 +172,8 @@ export interface MapAnchor {
 }
 
 export interface FieldMap {
+  /** Authored scenery, drawn from its models and road ribbons. */
+  objects?: MapObjects;
   id: string;
   /** Where the map's origin is on Earth, for real places: x east, z north, y up from there. */
   origin?: GeoPoint;

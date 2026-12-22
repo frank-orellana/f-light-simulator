@@ -3,8 +3,8 @@
 // and their collision boxes) and the objects placed on a map, in 3D from the start. A road
 // piece is a ribbon along a centreline whose points each have their own height and bank, so it
 // can rise onto a deck and cross itself at another level; a deck is solid on its top and its
-// underside and open below. Nothing here is drawn or put in the physics yet: the renderer and
-// the world take the boxes from objectBoxes when a map starts using an objects file.
+// underside and open below. The renderer reads the ribbon and model parts. The world registers the boxes
+// from objectBoxes when a map uses an objects file.
 import type { Structure, SurfaceKind } from './map.ts';
 import type { Vec3 } from './math.ts';
 import { MODEL_LICENCES, type Model, type ModelLicence, type ModelSource } from './model/model.ts';

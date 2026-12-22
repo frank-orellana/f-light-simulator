@@ -27,6 +27,7 @@ import { DEFAULT_LAYERS } from './cameras';
 import { instances, levelDistance, tiled, TILE } from './tiles';
 import { loadTreeFile, loadTrees, plantTrees } from './vegetation';
 import type { TreeBox } from './worldTrees';
+import { drawMapObjects } from './mapObjects';
 import { buildRunwayOverlay } from './runwayOverlay';
 
 
@@ -373,6 +374,11 @@ export function buildField(
   }
 
   const builtStructures = buildStructures(scene, map.structures, paint, reach, photo);
+  if (map.objects) {
+    const authored = drawMapObjects(scene, map.objects, scenery, paint);
+    builtStructures.all.push(...authored);
+    builtStructures.buildings.push(...authored);
+  }
   // The trees that cast the scenery's shadows: never drawn by a camera (vegetation.ts Planted.casters).
   const treeCasters: Mesh[] = [], shadowOnly = new Set<AbstractMesh>();
 

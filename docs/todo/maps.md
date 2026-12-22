@@ -41,8 +41,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       into the `FieldMap` shape.
 - [ ] Map editor (RACING.md, "Map editor"); shares the track builder's selection, gizmos and
       undo:
-      - [ ] Draw the objects file's roads and props, and make them solid (the catalogue, the file
-            and their boxes are in core `props.ts`).
       - [ ] Fewer collision boxes for a road whose width or bank changes: five stretches can take
             500 boxes and 0.4 s on a desktop. Work them out in the build or a worker, or allow
             more than 5 cm where nothing drives.

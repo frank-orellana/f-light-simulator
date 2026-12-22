@@ -4,6 +4,7 @@
 // hangar or a building, which can be landed on and flown into.
 import { heightAt, waterAt, worldSea, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
 import { setVec, vec3, type Vec3 } from './math.ts';
+import { boxStructure, objectBoxes, type MapObjects } from './props.ts';
 import { treeGrid } from './trees.ts';
 
 export interface Air { density: number; wind: Vec3 }
@@ -273,6 +274,19 @@ function structureGrid(structures: readonly Structure[], cell = 32) {
   return (x: number, z: number) => cells.get(key(Math.floor(x / cell), Math.floor(z / cell))) ?? none;
 }
 
+const authoredStructures = new WeakMap<MapObjects, readonly Structure[]>();
+
+/** Base scenery and authored objects, using the same collision boxes across flights on a map. */
+export function mapStructures(map: FieldMap): readonly Structure[] {
+  if (!map.objects) return map.structures;
+  let structures = authoredStructures.get(map.objects);
+  if (!structures) {
+    structures = objectBoxes(map.objects).map(boxStructure);
+    authoredStructures.set(map.objects, structures);
+  }
+  return [...map.structures, ...structures];
+}
+
 /**
  * A field map's terrain, structures and trees, in still air. trees: the ones that are solid,
  * by default the map's list (the renderer's file trees are given by the app once loaded).
@@ -283,7 +297,7 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
   const height = (x: number, z: number) => heightAt(map, x, z);
   const e = 0.5; // metres either side, for the slope
   const inside = touch();
-  const near = structureGrid(map.structures);
+  const near = structureGrid(mapStructures(map));
   const nearSolid = structureGrid(solids, 16);
   const inTree = treeGrid(trees, height);
   const exit = vec3();

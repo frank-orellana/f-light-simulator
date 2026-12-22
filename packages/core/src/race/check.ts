@@ -8,7 +8,7 @@ import { AIRCRAFT, isFlyable, offeredIn } from '../aircraft.ts';
 import { gateAxes, gateMiddle, gateCrossing, gateRegion, gateSolids, type Gate } from '../gates.ts';
 import { heightAt, insideField, type FieldMap, type Structure } from '../map.ts';
 import type { Vec3 } from '../math.ts';
-import { bottomAt, fieldWorld, insideStructure, topAt, touch } from '../world.ts';
+import { bottomAt, fieldWorld, insideStructure, mapStructures, topAt, touch } from '../world.ts';
 import { COUNTDOWN, RaceRunner, type RaceEvent } from './runner.ts';
 import { FIT_CLEARANCE, lapsToFly, trackOpening, type CourseStep, type RaceTrack } from './track.ts';
 
@@ -140,6 +140,7 @@ export function checkTrack(track: RaceTrack, map: FieldMap, options: TrackCheckO
   const warn = (p: Omit<TrackProblem, 'level'>) => problems.push({ level: 'warning', ...p });
 
   const field: FieldMap = options.structures?.length ? { ...map, structures: [...map.structures, ...options.structures] } : map;
+  const structures = mapStructures(field);
   const bare = fieldWorld(field);
   const byId = new Map(track.gates.map((g) => [g.id, g]));
   const solidsOf = new Map<Structure, string>();
@@ -157,7 +158,7 @@ export function checkTrack(track: RaceTrack, map: FieldMap, options: TrackCheckO
     if (!solidAt(p)) return null;
     const at: Vec3 = [p[0], p[1], p[2]];
     if (p[1] < heightAt(field, p[0], p[2])) return { hit: 'ground', at };
-    for (const s of field.structures) if (insideStructure(s, p, out)) return { hit: s.kind, at };
+    for (const s of structures) if (insideStructure(s, p, out)) return { hit: s.kind, at };
     for (const [s, id] of solidsOf) if (insideStructure(s, p, out)) return { hit: 'gate', other: id, at };
     return { hit: 'tree', at };
   };
@@ -218,7 +219,7 @@ export function checkTrack(track: RaceTrack, map: FieldMap, options: TrackCheckO
       const bottom = Math.max(box.bottom ?? -1, heightAt(field, box.x, box.z) + BASE_SINK);
       for (const y of spread(box.top - bottom, 0.25).map((v) => (bottom + box.top) / 2 + v)) {
         const p: Vec3 = [box.x, y, box.z];
-        const s = field.structures.find((o) => insideStructure(o, p, out));
+        const s = structures.find((o) => insideStructure(o, p, out));
         if (s) { error({ code: 'inSolid', gate: g.id, hit: s.kind, at: p }); found = true; break; }
       }
     }
@@ -336,14 +337,14 @@ export function checkTrack(track: RaceTrack, map: FieldMap, options: TrackCheckO
   // The room under decks along the line: from the deck's underside down to what is under the line.
   let clearance = Infinity;
   let under: { s: Structure; at: Vec3 } | undefined;
-  const decks = field.structures.filter((s) => s.bottom !== undefined && s.bottom > heightAt(field, s.x, s.z) + DECK);
+  const decks = structures.filter((s) => s.bottom !== undefined && s.bottom > heightAt(field, s.x, s.z) + DECK);
   if (decks.length) {
     for (const p of samples(path)) {
       for (const d of decks) {
         const underside = bottomAt(d, p[0], p[2]);
         if (!(p[1] < underside)) continue;
         let below = heightAt(field, p[0], p[2]);
-        for (const o of field.structures) {
+        for (const o of structures) {
           const top = o === d ? NaN : topAt(o, p[0], p[2]);
           if (top <= p[1] && top > below) below = top;
         }

@@ -8,7 +8,7 @@ import type { Vec3 } from '../src/math.ts';
 import { checkTrack, type TrackCheck, type TrackProblem } from '../src/race/check.ts';
 import { parseTrack, type RaceTrack } from '../src/race/track.ts';
 import { TRACKS } from '../src/race/tracks.ts';
-import { boxStructure, objectBoxes, parseMapObjects } from '../src/props.ts';
+import { parseMapObjects } from '../src/props.ts';
 import { decodeTerrain } from '../src/terrain.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
 
@@ -48,10 +48,11 @@ test('every track file and built-in track can be flown in course order on its ma
   for (const t of tracks.values()) {
     if (!maps.has(t.map)) maps.set(t.map, loaded(t.map));
     const objects = new URL('../src/data/maps/' + t.map + '/objects.json', import.meta.url);
-    const structures = existsSync(objects)
-      ? objectBoxes(parseMapObjects(JSON.parse(readFileSync(objects, 'utf8')))).map(boxStructure)
-      : undefined;
-    const check = checkTrack(t, maps.get(t.map)!, { structures });
+    const map = maps.get(t.map)!;
+    const field = !map.objects && existsSync(objects)
+      ? { ...map, objects: parseMapObjects(JSON.parse(readFileSync(objects, 'utf8'))) }
+      : map;
+    const check = checkTrack(t, field);
     assert.ok(check.ok, describe(t, check));
     assert.ok(check.fits.length > 0);
   }

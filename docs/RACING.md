@@ -463,8 +463,7 @@ Same editor, a second layer: **map objects** next to the track.
 - **Drawing.** Objects of one kind are thin instances of one mesh; static, frozen; they
   join the shadow casters and the graphics presets' detail like buildings.
 
-- **Built in core (2026-12-21, `props.ts`, tests in `test/props.test.ts`; nothing drawn or in
-  the physics yet).** The catalogue `PROPS` (kinds `kartTrack`, `pitLane`, `footpath`, `kerb`,
+- **Built in core (2026-12-21, `props.ts`, tests in `test/props.test.ts`).** The catalogue `PROPS` (kinds `kartTrack`, `pitLane`, `footpath`, `kerb`,
   `tyreWall`, `footbridge`, `pillar`, each with its model files, source, licence and credit,
   checked by `catalogueProblems`); `MapObject` and `RoadPiece` (a centreline of points, each with
   its height, bank and width) in the objects file, `src/data/maps/<map>/objects.json`, read by
@@ -478,6 +477,10 @@ Same editor, a second layer: **map objects** next to the track.
   builder and tests). A turn is at most 90° at one point. `levelsAt` gives the levels to snap
   to (tops covered by another solid left out) and `headroomAt` the room under a deck. Working out
   the boxes takes about 0.3 s for the example on a desktop, so do it once when a map loads. An example with the overpass: `test/cases/karting-overpass.objects.json`.
+
+- Maps with authored objects draw the roads from their ribbon rows and the models in batches by
+  material. The game and builder share that renderer. Flight and track checks use the same
+  collision boxes, computed once per objects file.
 
 ### Requirements from Frank (2026-12-21)
 

@@ -9,7 +9,7 @@ import {
   type MapObjects, type ObjectBox, type PropKind, type RoadPiece,
 } from '../src/props.ts';
 import { anglesOf } from '../src/turn.ts';
-import { insideStructure, topAt, touch } from '../src/world.ts';
+import { fieldWorld, insideStructure, topAt, touch } from '../src/world.ts';
 import type { Vec3 } from '../src/math.ts';
 
 /** The footbridge's measures (data/models/footbridge.json). */
@@ -295,6 +295,16 @@ test('the karting sketch: the track crosses over itself and the footbridge has r
   assert.ok(near(width(0), 5) && near(width(rows.length - 1), 6));
   // Every stretch of the sketch's track stands where it is drawn.
   sampleRibbon(file.roads[0]);
+});
+
+test('authored roads are solid in flight with room below the overpass', () => {
+  const town = MAPS.find((map) => map.id === 'town')!;
+  const map = { ...town, structures: [], trees: [], objects: parseMapObjects(sketch()) };
+  const world = fieldWorld(map);
+  assert.ok(near(world.heightAt(0, 0), 5.5, ROAD_TOLERANCE));
+  assert.ok(world.touchAt([0, 5.25, 0], touch()).depth > 0);
+  assert.ok(world.touchAt([0, 2, 0], touch()).depth <= 0);
+  assert.equal(world.touchAt([0, 0.02, 0], touch()).surface, 'asphalt');
 });
 
 test('every objects file in core parses, for a known map', () => {
