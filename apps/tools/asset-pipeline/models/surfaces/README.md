@@ -1,0 +1,9 @@
+# Pictures for model materials
+
+Pictures (`.jpg`, `.png`) that a model file's material may name as its `texture`
+(docs/MODELS.md): wood, tread plate, asphalt. They repeat over a surface, so use seamless ones.
+
+- Each goes inside every model that uses it: 512 × 512 and under 200 KB is plenty.
+- Only our own or CC0 ones (ambientCG, Poly Haven). List each here with its page.
+
+None yet.

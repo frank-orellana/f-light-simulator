@@ -20,10 +20,10 @@ test('findBlender: BLENDER wins, then the newest default Windows install, then t
 });
 
 test('parseBuildArgs: aircraft ids, and --previews with its folder', () => {
-  assert.deepEqual(parseBuildArgs([]), { ids: [], previews: undefined });
-  assert.deepEqual(parseBuildArgs(['cadet', 'whoop']), { ids: ['cadet', 'whoop'], previews: undefined });
-  assert.deepEqual(parseBuildArgs(['cadet', '--previews', 'out/pics', 'tourer']), { ids: ['cadet', 'tourer'], previews: 'out/pics' });
-  assert.deepEqual(parseBuildArgs(['--previews', 'pics']), { ids: [], previews: 'pics' });
+  assert.deepEqual(parseBuildArgs([]), { ids: [], previews: undefined, filesOnly: false });
+  assert.deepEqual(parseBuildArgs(['cadet', 'whoop']), { ids: ['cadet', 'whoop'], previews: undefined, filesOnly: false });
+  assert.deepEqual(parseBuildArgs(['cadet', '--previews', 'out/pics', 'tourer']), { ids: ['cadet', 'tourer'], previews: 'out/pics', filesOnly: false });
+  assert.deepEqual(parseBuildArgs(['--previews', 'pics', '--files']), { ids: [], previews: 'pics', filesOnly: true });
 });
 
 test('builderScript: airplanes, ducted whoops and open-prop quads each get their own script, helicopters none', () => {

@@ -459,8 +459,8 @@
       "runnable": true
     },
     "models": {
-      "summary": "Rebuilds aircraft 3D models via the asset pipeline.",
-      "details": "Requires Blender installed and on PATH.",
+      "summary": "Rebuilds the 3D models: the model files (docs/MODELS.md) and the aircraft.",
+      "details": "Ids after it build only those. --files builds only the model files; the aircraft need Blender installed and on PATH.",
       "category": "assets",
       "runnable": true
     },

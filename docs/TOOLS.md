@@ -32,6 +32,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Copy the production database here | `pnpm db:pull` |
 | Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
 | Rebuild the aircraft or tree models | `pnpm models`, `pnpm trees` (need Blender) |
+| Rebuild the props' models from their model files | `pnpm models --files` (no Blender; the model editor does it when it saves) |
 | Build a real place, terrain or world tiles | `pnpm --filter geodata build-place <ICAO>` and others (TERRAIN.md) |
 | Edit race tracks, or controllers | `pnpm --filter race-track-builder dev`, `pnpm --filter controller dev` |
 | Open the developer dashboard (manage dev, preview, tools, health, scripts and other local repos) | `pnpm console` (web-dev-dashboard reads `dev-dashboard.json`) |

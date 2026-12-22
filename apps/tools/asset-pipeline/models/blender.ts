@@ -21,11 +21,12 @@ export function findBlender(env: NodeJS.ProcessEnv = process.env, exists: (path:
   return 'blender';
 }
 
-/** build.ts's arguments: aircraft ids to build (none: all), and where to write previews. */
+/** build.ts's arguments: ids to build (none: all), where to write previews, and --files: model files only. */
 export function parseBuildArgs(args: readonly string[]) {
+  const filesOnly = args.includes('--files');
   const previews = args.includes('--previews') ? args[args.indexOf('--previews') + 1] : undefined;
   const ids = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--previews');
-  return { ids, previews };
+  return { ids, previews, filesOnly };
 }
 
 /**

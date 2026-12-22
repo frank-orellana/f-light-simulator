@@ -1,18 +1,23 @@
-// Builds the aircraft models with Blender, from the same specs the physics uses: airplanes
-// with airplane.py, the whoop with quad.py, open-prop quads with racer.py.
+// Builds the 3D models: the model files (docs/MODELS.md) with core's mesh builder, and the
+// aircraft with Blender, from the same specs the physics uses: airplanes with airplane.py, the
+// whoop with quad.py, open-prop quads with racer.py.
 //
-//   node apps/tools/asset-pipeline/models/build.ts [aircraft id] [--previews <dir>]
+//   node apps/tools/asset-pipeline/models/build.ts [ids] [--files] [--previews <dir>]
 //
-// Writes apps/web/public/models/<id>.glb (high detail) and <id>-low.glb. Set BLENDER to
+// ids: aircraft or model files; none: all. --files: the model files only (no Blender).
+// Writes apps/web/public/models/<id>.glb (high detail) and <id>-low.glb for aircraft, and the
+// same under models/props for model files. Set BLENDER to
 // Blender's executable if it is not on the PATH or in its default Windows folder.
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AIRCRAFT, createFlightModel } from '../../../../packages/core/src/aircraft.ts';
+import { MODELS } from '../../../../packages/core/src/model/models.ts';
 import { builderScript, findBlender, markerLine, parseBuildArgs, withTempDir } from './blender.ts';
+import { writeGlbs } from './modelFiles.ts';
 
 const root = join(import.meta.dirname, '../../../..');
-const { ids, previews } = parseBuildArgs(process.argv.slice(2));
+const { ids, previews, filesOnly } = parseBuildArgs(process.argv.slice(2));
 
 /** A Blender run that failed; its log is already printed. */
 class BlenderFailed extends Error {}
@@ -58,8 +63,9 @@ function buildAll(temp: string) {
   }
 }
 
+for (const model of MODELS) if (!ids.length || ids.includes(model.id)) for (const line of writeGlbs(model)) console.log(line);
 try {
-  withTempDir('f-light-models-', buildAll);
+  if (!filesOnly) withTempDir('f-light-models-', buildAll);
 } catch (e) {
   if (!(e instanceof BlenderFailed)) throw e;
   process.exitCode = 1;
