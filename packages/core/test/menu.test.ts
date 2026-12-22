@@ -24,7 +24,7 @@ test('aircraft step through their type, flyable or not, and stop at its ends', (
   assert.equal(stepAircraft('whoop', 1)?.id, 'racer');
   assert.equal(stepAircraft('whoop', -1), undefined); // the first: nothing before it
   assert.equal(stepAircraft('racer', 1), undefined);
-  assert.equal(stepAircraft('cadet', 1)?.id, 'kestrel');
+  assert.equal(stepAircraft('cadet', 1)?.id, 'kestrel'); // cadetModel, between them, is in dev builds only
   assert.equal(stepAircraft('tourer', -1)?.id, 'kestrel');
   assert.equal(stepAircraft('nothing', 1), undefined);
   assert.equal(firstAircraft('drone')?.id, 'whoop');

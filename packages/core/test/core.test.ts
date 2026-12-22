@@ -336,7 +336,7 @@ test('race settings: the track\'s guide and the ghost by default; saved values k
 test('each aircraft has a start spot kind: RC or full-size airplane or helicopter, or drone', () => {
   const kinds = Object.fromEntries(AIRCRAFT.map((a) => [a.id, spotKindOf(a)]));
   assert.deepEqual(kinds, {
-    cadet: 'rcAirplane', kestrel: 'rcAirplane', tourer: 'airplane',
+    cadet: 'rcAirplane', cadetModel: 'rcAirplane', kestrel: 'rcAirplane', tourer: 'airplane',
     heliTrainer: 'rcHelicopter', heliPiston: 'helicopter', whoop: 'drone', racer: 'drone',
   });
   for (const a of AIRCRAFT) assert.equal(a.scale === 'fullSize', Boolean(a.flight?.look.cockpit.cabin), `${a.id}: full size has a cabin`);

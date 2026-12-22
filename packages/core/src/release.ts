@@ -13,7 +13,7 @@ export interface Unreleased {
 /** Unfinished features: shown in dev builds, hidden in release builds. */
 export const UNRELEASED: Unreleased = {
   modes: [],
-  aircraft: [],
+  aircraft: ['cadetModel'],
   maps: [],
 };
 

@@ -3,6 +3,8 @@ import type { AircraftBrand } from './brand.ts';
 import type { FlightModel } from './flightModel.ts';
 import { Helicopter, type HeliSpec } from './helicopter.ts';
 import { PISTON_TRAINER, SPORT_450 } from './helicopters.ts';
+import { measureAirplane } from './model/aircraft.ts';
+import { MODELS } from './model/models.ts';
 import { Quadcopter, type QuadSpec } from './quadcopter.ts';
 
 export type AircraftCategory = 'airplane' | 'helicopter' | 'drone';
@@ -255,6 +257,10 @@ export const TOURER: AirplaneSpec = {
   mixer: { throttleToRoll: 0.026 },
 };
 
+/** The Cadet's flight data measured from its model file (docs/MODELS.md, "Aircraft"), when first asked for. */
+let measuredCadet: AirplaneSpec | undefined;
+const cadetFromModel = () => (measuredCadet ??= measureAirplane(MODELS.find((m) => m.id === 'cadet')!));
+
 /** A catalogue entry. Names and descriptions live in the locales under `aircraft.<id>`. */
 export interface AircraftSpec {
   id: string;
@@ -295,6 +301,22 @@ export const AIRCRAFT: AircraftSpec[] = [
         // High wing: the pilot sits in the cabin under the wing, eyes just above the cowl.
         cockpit: { eye: [0, 0.08, 0.02], width: 0.12 },
         onboard: { eye: [0, 0.36, -0.3], pitchDown: 0.2, fov: 1.87 },
+        chase: { distance: 5, height: 1.6 },
+      },
+    },
+  },
+  {
+    // The same Cadet from its model file, to compare: dev builds only (release.ts). Its balance
+    // is 3 cm higher than the one above has it, so what is seen from it is as much lower.
+    id: 'cadetModel', category: 'airplane', scale: 'rc', span: 1.4, mass: 1.5, modes: ['freeflight', 'race'],
+    flight: {
+      model: 'airplane', get spec() { return cadetFromModel(); },
+      look: {
+        model: 'aircraft/cadet',
+        span: 1.4, length: 1, chord: 0.24, wingY: 0.057,
+        fuselage: [0.95, 0.95, 0.95], wing: [0.85, 0.1, 0.1], trim: [0.85, 0.1, 0.1],
+        cockpit: { eye: [0, 0.047, 0.02], width: 0.12 },
+        onboard: { eye: [0, 0.327, -0.3], pitchDown: 0.2, fov: 1.87 },
         chase: { distance: 5, height: 1.6 },
       },
     },

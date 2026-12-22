@@ -553,6 +553,7 @@ export const en = {
   categories: { airplane: 'Airplane', helicopter: 'Helicopter', drone: 'Drone' },
   aircraft: {
     cadet: { name: 'Cadet 140', description: 'High-wing trainer. Stable and forgiving: the place to start.' },
+    cadetModel: { name: 'Cadet 140, new', description: 'The Cadet built in the model editor, flying on data measured from its shape. For comparing with the other one.' },
     kestrel: { name: 'Kestrel 160', description: 'Larger low-wing trainer. Heavier and calmer, with gentler rates.' },
     tourer: { name: 'Tourer', description: 'Full-size four-seat high-wing tourer. Much faster: give it room.' },
     heliTrainer: { name: '450 Electric Sport', description: '450-class flybarless RC helicopter on a 3S pack: governed headspeed and a heading-hold tail. Hover first.' },
