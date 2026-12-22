@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateDb, type ControllerDb, type KnownInput, type KnownLayout } from '../src/controllers/db.ts';
-import { mapChannel, putRecord, removeRecord } from '../src/controllers/edit.ts';
-import { isSharedModel, likelyDuplicates, matchInputs, mergeModels } from '../src/controllers/merge.ts';
+import { mapChannel, putRecord, removeRecord, seedImport } from '../src/controllers/edit.ts';
+import { gamepadParts } from '../src/controllers/gamepadParts.ts';
+import { inputsToCopy, isSharedModel, likelyDuplicates, matchInputs, mergeModels } from '../src/controllers/merge.ts';
 import { SEED_DB } from '../src/controllers/seed.ts';
 
 const INTO = 'thrustmaster-tflight-hotas-one';
@@ -61,7 +62,7 @@ test('merging: layouts, ids, new inputs and issues move over, valid at every ste
   assert.equal(x.short, 'Stick', 'filled in from the other');
 });
 
-test('merging: two inputs cannot become one, and a layout replaces only an empty one for its system', () => {
+test('merging: two controls cannot become one input, and a layout replaces only an empty one for its system', () => {
   const db = withDuplicate();
   const both = { ...matchInputs(db, FROM, INTO), [`${FROM}/button-13`]: `${INTO}/b9` };
   const l = mergeModels(db, FROM, INTO, both).find((e) => e.kind === 'layout')!.value as KnownLayout;
@@ -88,4 +89,61 @@ test('an id many controllers share never makes two entries duplicates', () => {
   assert.deepEqual(likelyDuplicates(db, 'xinput-gamepad'), []);
   assert.equal(isSharedModel(db, 'xinput-gamepad'), true);
   assert.equal(isSharedModel(db, INTO), false);
+});
+
+const XINPUT = 'xinput-gamepad', XBOX = 'xbox-one';
+/** The seed with an Xbox One pad whose inputs a player's setup named by number. */
+function withXbox(): ControllerDb {
+  const db: ControllerDb = JSON.parse(JSON.stringify(SEED_DB));
+  db.models.push({ id: XBOX, name: 'Xbox One Game Controller', type: 'gamepad', ...owner });
+  const named: [string, string, number][] = [['axis-1', 'Axis 1', 0], ['axis-2', 'Axis 2', 1], ['button-a', 'Button A', 4], ['button-6', 'Button 6', 9], ['button-7', 'Left Trigger', 10], ['button-13', 'D-PAD UP', 16]];
+  for (const [id, label] of named) db.inputs.push({ ...input(id, label), id: `${XBOX}/${id}`, modelId: XBOX, actions: [{ name: 'view', status: 'guessed', sources: src }] });
+  db.connections.push({ id: `${XBOX}/usb`, modelId: XBOX, kind: 'usb', ...owner });
+  db.layouts.push({ id: `${XBOX}/usb/here`, connectionId: `${XBOX}/usb`, match: { key: 'Xbox One Game Controller', standard: true, axes: 4, buttons: 17 }, ...owner,
+    channels: named.map(([id,, channel]) => ({ input: `${XBOX}/${id}`, channel, status: 'guessed' as const, sources: src })) });
+  return db;
+}
+const partsOf = (db: ControllerDb, id: string) => [...gamepadParts(db, id).values()];
+
+test('a gamepad\'s inputs are known by their part, however they are named', () => {
+  const db = withXbox();
+  assert.deepEqual(partsOf(db, XBOX), ['left-x', 'left-y', 'a', 'rb', 'lt', 'up']);
+  assert.equal(new Set(partsOf(db, XINPUT)).size, 20);
+  assert.equal(gamepadParts(db, 'nintendo-switch-pro').get('nintendo-switch-pro/b'), 'a', 'by place, not by the letter on it');
+  assert.equal(gamepadParts(db, INTO).size, 0, 'only gamepads');
+  const m = matchInputs(db, XINPUT, XBOX);
+  assert.deepEqual([m[`${XINPUT}/rb`], m[`${XINPUT}/lt`], m[`${XINPUT}/x`]], [`${XBOX}/button-6`, `${XBOX}/button-7`, null]);
+});
+
+test('copying inputs adds only the parts a gamepad lacks, once', () => {
+  const db = withXbox();
+  const added = inputsToCopy(db, XINPUT, XBOX, src[0]);
+  assert.equal(added.length, 14);
+  assert.ok(added.every((i) => i.status === 'guessed' && i.modelId === XBOX));
+  db.inputs.push(...added);
+  assert.ok(validateDb(db).ok);
+  assert.equal(new Set(partsOf(db, XBOX)).size, 20);
+  assert.deepEqual(inputsToCopy(db, XINPUT, XBOX, src[0]), []);
+});
+
+test('the shared Xbox-style entry merges into a product, its doubled inputs as one, and loading the seed does not bring it back', () => {
+  let db = withXbox();
+  // The doubles an older copy left: no channel, another name.
+  for (const [id, label] of [['button-6', 'Button 6'], ['button-x', 'Button X']]) db.inputs.push({ ...input(id, label), id: `${XINPUT}/${id}`, modelId: XINPUT });
+  for (const e of mergeModels(db, XINPUT, XBOX, matchInputs(db, XINPUT, XBOX))) {
+    const r = putRecord(db, e);
+    assert.ok(r.ok, r.ok ? '' : r.error);
+    db = r.value;
+  }
+  db = removeRecord(db, 'model', XINPUT).db;
+  const parts = partsOf(db, XBOX);
+  assert.deepEqual([parts.length, new Set(parts).size], [20, 20]);
+  const lb = db.inputs.find((i) => i.id === `${XBOX}/button-6`)!;
+  assert.deepEqual([lb.label, lb.actions.map((a) => a.name)], ['Button 6', ['view']], 'what the owner chose stays over what was looked up');
+  const layout = db.layouts.find((l) => l.match.key === 'xinput')!;
+  assert.equal(layout.channels.length, 20);
+  assert.equal(layout.channels.find((c) => c.channel === 9)!.input, `${XBOX}/button-6`);
+  const again = seedImport(db, SEED_DB).db;
+  assert.equal(again.models.some((m) => m.id === XINPUT), false);
+  assert.ok(validateDb(again).ok);
 });

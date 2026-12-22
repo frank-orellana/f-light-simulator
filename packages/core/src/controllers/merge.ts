@@ -3,6 +3,7 @@
 import type { Connection, ControllerDb, ControllerModel, Fact, FactStatus, KnownInput, KnownLayout, LayoutMatch } from './db.ts';
 import { isSharedKey } from '../controllerInfo.ts';
 import type { Entry } from './edit.ts';
+import { gamepadParts } from './gamepadParts.ts';
 import { inputsOf } from './match.ts';
 
 /** An id not taken yet: the one given, or with -2, -3... */
@@ -18,16 +19,21 @@ const same = (a: string | undefined, b: string | undefined) => !!a && !!b && a.t
 const buttonNumber = (i: KnownInput) => (i.kind === 'button' ? /\((\d+)\)/.exec(i.label)?.[1] ?? /^button (\d+)/i.exec(i.label)?.[1] : undefined);
 
 /** Which input of one controller is which of the other: from's input id to into's, or null for
- *  one it does not have. Sure signs first; each input of into is used once. */
+ *  one it does not have. Sure signs first; each input of into is used once, except that a
+ *  gamepad's inputs that are the same part (gamepadParts.ts), such as "RB" and "Button 6", all
+ *  go to that one. */
 export function matchInputs(db: ControllerDb, from: string, into: string): Record<string, string | null> {
   const ours = inputsOf(db, from);
   const theirs = inputsOf(db, into);
   const out: Record<string, string | null> = Object.fromEntries(ours.map((i) => [i.id, null]));
   const used = new Set<string>();
+  const ourParts = gamepadParts(db, from), theirParts = gamepadParts(db, into);
+  const samePart = (a: KnownInput, b: KnownInput) => ourParts.has(a.id) && ourParts.get(a.id) === theirParts.get(b.id);
   const rules: ((a: KnownInput, b: KnownInput) => boolean)[] = [
     (a, b) => tail(a.id) === tail(b.id),
     (a, b) => same(a.label, b.label),
     (a, b) => buttonNumber(a) !== undefined && buttonNumber(a) === buttonNumber(b),
+    samePart,
     (a, b) => a.kind === b.kind && same(a.short, b.short),
   ];
   for (const rule of rules) for (const a of ours) {
@@ -35,12 +41,47 @@ export function matchInputs(db: ControllerDb, from: string, into: string): Recor
     const b = theirs.find((x) => !used.has(x.id) && rule(a, x));
     if (b) { out[a.id] = b.id; used.add(b.id); }
   }
+  for (const a of ours) {
+    const b = out[a.id] ? undefined : theirs.find((x) => samePart(a, x));
+    if (b && ours.every((o) => out[o.id] !== b.id || canBeOne(db, o.id, a.id))) out[a.id] = b.id;
+  }
   return out;
 }
 
+/** Whether two inputs of one controller can become one: not when a layout has them on different
+ *  channels, as they are then two controls. */
+export const canBeOne = (db: ControllerDb, a: string, b: string): boolean => !db.layouts.some((l) => {
+  const [x, y] = [a, b].map((id) => l.channels.filter((c) => c.input === id));
+  return x.some((c) => y.some((d) => d.channel !== c.channel));
+});
+
+/** Inputs of from that into does not have yet, as new inputs of into: a start to check, so all
+ *  guessed. Copying the same ones twice adds nothing. note: where they came from. */
+export function inputsToCopy(db: ControllerDb, from: string, into: string, note: Fact['sources'][number]): KnownInput[] {
+  const match = matchInputs(db, from, into);
+  const parts = gamepadParts(db, from);
+  const taken = new Set(db.inputs.map((i) => i.id));
+  const seen = new Set<string>();
+  let order = Math.max(0, ...inputsOf(db, into).map((i) => i.order));
+  return inputsOf(db, from).filter((i) => {
+    const part = parts.get(i.id);
+    if (match[i.id] || (part && seen.has(part))) return false;
+    if (part) seen.add(part);
+    return true;
+  }).map((i) => {
+    const id = freeId(`${into}/${tail(i.id)}`, taken);
+    taken.add(id);
+    return {
+      ...i, id, modelId: into, order: ++order, status: 'guessed', tested: undefined, sources: [...i.sources, note],
+      actions: i.actions.map((a) => ({ name: a.name, status: 'guessed', sources: a.sources })),
+    };
+  });
+}
+
 const RANK: Record<FactStatus, number> = { guessed: 0, looked_up: 1, tested: 2, shipped: 3 };
-/** The better known fact wins; between equals, the owner's over the seed's, then the kept one. */
-const otherWins = (kept: Fact, other: Fact) => RANK[other.status] > RANK[kept.status]
+/** The better known fact wins; between equals, the owner's over the seed's, then the kept one. What
+ *  the owner wrote gives way only to something tried, not to what was looked up. */
+const otherWins = (kept: Fact, other: Fact) => (RANK[other.status] > RANK[kept.status] && !(kept.editedBy === 'owner' && other.editedBy === 'seed' && RANK[other.status] < RANK.tested))
   || (RANK[other.status] === RANK[kept.status] && kept.editedBy === 'seed' && other.editedBy !== 'seed');
 const joinSources = (a: Fact['sources'], b: Fact['sources']) =>
   [...a, ...b.filter((s) => !a.some((x) => JSON.stringify(x) === JSON.stringify(s)))];
@@ -63,7 +104,7 @@ function joinInput(kept: KnownInput, other: KnownInput): KnownInput | null {
 }
 
 const MATCH_KEYS = ['key', 'standard', 'axes', 'buttons', 'browser', 'minVersion', 'maxVersion', 'os', 'platform'] as const;
-const sameMatch = (a: LayoutMatch, b: LayoutMatch) => MATCH_KEYS.every((k) => a[k] === b[k]);
+export const sameMatch = (a: LayoutMatch, b: LayoutMatch) => MATCH_KEYS.every((k) => a[k] === b[k]);
 
 /** The connection of a controller a new one would repeat: the same kind (and, for "other", the same way). */
 export const connectionLike = (db: ControllerDb, modelId: string, kind: Connection['kind'], via?: string) =>
@@ -71,8 +112,8 @@ export const connectionLike = (db: ControllerDb, modelId: string, kind: Connecti
 
 /**
  * What to write so that into has everything from has: write these in order, then remove from.
- * Nothing is lost if that stops half way. inputs says which input is which (matchInputs); one
- * with no match, or whose match is taken, is added. Layouts are all kept, and replace only an
+ * Nothing is lost if that stops half way. inputs says which input is which (matchInputs), and two
+ * may be the same one (canBeOne); any other is added. Layouts are all kept, and replace only an
  * empty one for the same system. Images are the server's: the caller copies from's.
  */
 export function mergeModels(db: ControllerDb, from: string, into: string, inputs: Record<string, string | null>): Entry[] {
@@ -86,23 +127,30 @@ export function mergeModels(db: ControllerDb, from: string, into: string, inputs
 
   const theirs = inputsOf(db, into);
   const inputIds = new Set(db.inputs.map((i) => i.id));
-  const used = new Set<string>();
+  const kept = new Map(theirs.map((i) => [i.id, i]));
+  const changed = new Set<string>();
   const inputNow = new Map<string, string>();
   let order = Math.max(0, ...theirs.map((i) => i.order));
+  const parts = gamepadParts(db, from);
   for (const i of inputsOf(db, from)) {
-    const match = theirs.find((x) => x.id === inputs[i.id] && !used.has(x.id));
+    // One added just now that is the same part of a gamepad: one input, not two.
+    const twin = [...inputNow.keys()].find((o) => parts.has(i.id) && parts.get(o) === parts.get(i.id) && canBeOne(db, o, i.id));
+    const target = kept.get(inputs[i.id] ?? (twin && inputNow.get(twin)) ?? '');
+    const match = target && [...inputNow].every(([o, id]) => id !== target.id || canBeOne(db, o, i.id)) ? target : undefined;
     if (match) {
-      used.add(match.id);
       inputNow.set(i.id, match.id);
       const joined = joinInput(match, i);
-      if (joined) out.push({ kind: 'input', value: joined });
+      if (joined) { kept.set(match.id, joined); changed.add(match.id); }
     } else {
       const id = freeId(`${into}/${tail(i.id)}`, inputIds);
       inputIds.add(id);
       inputNow.set(i.id, id);
-      out.push({ kind: 'input', value: { ...i, id, modelId: into, order: ++order } });
+      kept.set(id, { ...i, id, modelId: into, order: ++order });
+      changed.add(id);
     }
   }
+
+  for (const id of changed) out.push({ kind: 'input', value: kept.get(id)! });
 
   const connIds = new Set(db.connections.map((c) => c.id));
   const layoutIds = new Set(db.layouts.map((l) => l.id));
@@ -137,8 +185,7 @@ const layoutsOf = (db: ControllerDb, modelId: string) => {
   return db.layouts.filter((l) => conns.has(l.connectionId));
 };
 
-/** An entry for every controller that shares a key (isSharedKey), not for one product: it is
- *  never merged with another. */
+/** An entry for every controller that shares a key (isSharedKey), not for one product. */
 export function isSharedModel(db: ControllerDb, modelId: string): boolean {
   const layouts = layoutsOf(db, modelId);
   return layouts.length > 0 && layouts.every((l) => isSharedKey(l.match.key));
