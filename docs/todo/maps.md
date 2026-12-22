@@ -43,7 +43,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       undo:
       - [ ] Fewer collision boxes for a road whose width or bank changes: five stretches can take
             500 boxes and 0.4 s on a desktop. Work them out in the build or a worker, or allow
-            more than 5 cm where nothing drives.
+            more than 5 cm where nothing drives. Cloud lane, item 7 (week plan): longer boxes within
+            the same 5 cm, and a faster search for the nearby triangles.
       - [ ] Model files and the model editor (MODELS.md, "Plan"; steps 1 to 3 and the Cadet proof are done):
             - [ ] 4. Agent tools (MCP), tried on a playground slide. Then decide whether to go on.
             - [ ] Editor: open a model from an object on the map; an aircraft beside it for scale.
@@ -54,7 +55,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] 3D from the start (Frank, 2026-12-21; RACING.md, "Requirements from Frank"):
             road pieces (kart and car circuits) as centrelines with a height and bank per
             point, decks with an underside (the karting circuit's overpass), placing snapped to
-            the surface at that level.
+            the surface at that level. The data, drawing and collision are in (done/2026-12.md,
+            2026-12-22); left: placing at a level in the editor.
       - [ ] Models from outside sources whose licence allows a commercial game (CC0, or CC BY
             with a credits screen), each with its source and licence recorded.
       - [ ] Real circuits from OpenStreetMap (`highway=raceway`) through the geodata tool.

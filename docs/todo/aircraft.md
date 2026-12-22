@@ -79,7 +79,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Play it on a desktop and tune it.
       - [ ] Frank: fly and tune Marshfield Tree-line pylons (`marshfield-tree-pylons`) in the track builder.
       - [ ] One gate component for poles, bars and inclined poles, turned sideways.
-      - Frank's notes after testing, 2026-12-18:
+      - Frank's notes after testing, 2026-12-18: all three done 2026-12-21 (two-way steps and
+        waypoints in the builder, one next-gate arrow and no start marker; done/2026-12.md).
       - Then the map editor, indoor maps (Maps) and multiplayer races (Accounts and online).
 - [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead
       (RACING.md, "Multiplayer").
@@ -96,7 +97,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 
 ## Aircraft models
 - [ ] 3D models: `pnpm models` builds each airplane in Blender from its flight spec
-      (apps/tools/asset-pipeline/models), to apps/web/public/models. Cadet done (high and low detail). Next:
+      (apps/tools/asset-pipeline/models), to apps/web/public/models. Cadet done (high and low detail).
+      The Cadet is also a model file now, built with no Blender (MODELS.md, "Aircraft"; todo/maps.md,
+      Model files); once Frank switches it, new aircraft can start as model files. Next:
       - [ ] The Kestrel.
       - [ ] Model detail in the graphics presets (low file on low).
       - [ ] The low file far away (distance LOD).
